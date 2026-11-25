@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include "file_stat64.h"
 
 static char base_dir[DATA_PATH_MAX];
 static char mod_dirs[DATA_PATH_MODS_MAX][DATA_PATH_MAX];
@@ -69,17 +70,17 @@ int data_path_candidates(const char *relative, char paths[DATA_PATH_CANDIDATES][
 }
 
 /* stat of `path`, spelt in any case (a mod's folders and files are a hand's: path_case.h): 0 when it is there */
-static int stat_any_case(const char *path, struct stat *st)
+static int stat_any_case(const char *path, TNFS_STAT *st)
 {
     char found[DATA_PATH_MAX];
     if (path == NULL || path[0] == '\0') return -1;
-    if (stat(path, st) == 0) return 0;
-    return path_spelled(path, found, sizeof found) ? stat(found, st) : -1;
+    if (tnfs_stat(path, st) == 0) return 0;
+    return path_spelled(path, found, sizeof found) ? tnfs_stat(found, st) : -1;
 }
 
 int data_path_file_size(const char *path, size_t *size)
 {
-    struct stat st;
+    TNFS_STAT st;
     if (stat_any_case(path, &st) != 0) return 0;
     if ((st.st_mode & S_IFMT) != S_IFREG || st.st_size < 0) return -1;
     *size = (size_t)st.st_size;
@@ -88,6 +89,6 @@ int data_path_file_size(const char *path, size_t *size)
 
 int data_path_exists(const char *path)
 {
-    struct stat st;
+    TNFS_STAT st;
     return stat_any_case(path, &st) == 0 && (st.st_mode & S_IFMT) == S_IFREG;
 }
