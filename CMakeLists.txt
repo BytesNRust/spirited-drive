@@ -736,7 +736,8 @@ set(TNFS_SDL3_PLATFORM
     game/platform/sdl3/platform_present_sdl3.c
     game/platform/sdl3/platform_pool_sdl3.c
     game/platform/window_fit.c
-    game/platform/fullscreen_key.c)   # platform_sdl3.c split by responsibility; the tests that link the platform list them all
+    game/platform/fullscreen_key.c
+    game/platform/vsync_plan.c)   # platform_sdl3.c split by responsibility; the tests that link the platform list them all
 add_executable(tnfs
     game/main.c
     game/frontend/config.c
@@ -1481,6 +1482,12 @@ foreach(name large_file car_flat_paint first_profile dialog_text car_livery_unla
     target_include_directories(test_fullscreen_key PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
     target_compile_options(test_fullscreen_key PRIVATE ${TNFS_WARNINGS})
     add_test(NAME fullscreen_key COMMAND test_fullscreen_key)
+    # the swap interval the renderer's vsync is asked for (when it can pace the game)
+    add_executable(test_vsync_plan tests/test_vsync_plan.c game/platform/vsync_plan.c)
+    target_link_libraries(test_vsync_plan PRIVATE tnfs_core)
+    target_include_directories(test_vsync_plan PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(test_vsync_plan PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME vsync_plan COMMAND test_vsync_plan)
     # the CD check of the clean configuration background runs when original/ is there
     target_compile_definitions(test_config_bgnd PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_gallery_layout PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -2493,7 +2500,7 @@ if(NOT EMSCRIPTEN)
     # the test includes platform_sdl3.c and platform_present_sdl3.c (to reach the renderer and the pacing); the rest of the platform is linked
     add_executable(test_platform_present tests/test_platform_present.c game/platform/sdl3/platform_audio_sdl3.c game/platform/sdl3/platform_input_sdl3.c
                    game/platform/sdl3/platform_mods_sdl3.c game/platform/sdl3/platform_user_sdl3.c game/platform/sdl3/platform_pool_sdl3.c
-                   game/platform/sdl3/platform_drop_sdl3.c game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c game/platform/window_fit.c game/platform/fullscreen_key.c)
+                   game/platform/sdl3/platform_drop_sdl3.c game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c game/platform/window_fit.c game/platform/fullscreen_key.c game/platform/vsync_plan.c)
     target_link_libraries(test_platform_present PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
         target_link_libraries(test_platform_present PRIVATE m)
