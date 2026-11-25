@@ -192,6 +192,7 @@
 1.5 replay_conditions_extras
 1.5 replay_conditions_cd
 1.5 lamp_strip_game
+1.5 intro_pointer_hidden
 1.5 mod_install_game_tweak
 1.5 car_new
 1.5 editor_e2e_cockpit

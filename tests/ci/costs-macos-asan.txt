@@ -112,6 +112,7 @@
 22.9 car_lit_all_game_TR1
 22.9 editor_original_track_flow_e
 22.6 lamp_strip_game
+22.6 intro_pointer_hidden
 22.5 light_photo_run
 22.2 editor_e2e_car_a
 21.8 day_plain_present_c

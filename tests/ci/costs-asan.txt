@@ -145,6 +145,7 @@
 10.2 reflectors_dawn_game
 10.0 editor_e2e_car_b
 9.8 lamp_strip_game
+9.8 intro_pointer_hidden
 9.7 editor_tweak_parity_cars_d
 9.6 editor_e2e_diablo
 9.4 editor_tweak_parity_cars_b

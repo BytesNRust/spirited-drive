@@ -2115,6 +2115,8 @@ if(NOT EMSCRIPTEN)
         endforeach()
         add_test(NAME lamp_strip_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lamp_strip_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(lamp_strip_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME intro_pointer_hidden COMMAND sh ${CMAKE_SOURCE_DIR}/tests/intro_pointer_hidden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the game's pointer is not on the intro's movies
+        set_tests_properties(intro_pointer_hidden PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         foreach(part night day)   # the night and the day halves of the same script, side by side
             add_test(NAME vegas_lamps_game_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/vegas_lamps_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
             set_tests_properties(vegas_lamps_game_${part} PROPERTIES TIMEOUT 1000 SKIP_RETURN_CODE 77 ENVIRONMENT "PART=${part}")
@@ -3010,6 +3012,7 @@ set(TNFS_E2E_TESTS
     car_lit_all_game_CY1 car_lit_all_game_CY2 car_lit_all_game_TR1 car_lit_all_game_TR2
     light_drive_results_game
     light_drive_setup_game
+    intro_pointer_hidden
     vegas_lamps_game_night vegas_lamps_game_day
     edition_menus_trackrace
     track_menus_race
