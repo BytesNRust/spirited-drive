@@ -42,6 +42,7 @@
 #include "game/sys/input.h"
 #include "game/sys/pointer.h"
 #include "game/sys/port_extras.h"
+#include "game/sys/log_header.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_old_files.h"
 #include "game/sys/port_profile.h"
@@ -359,7 +360,7 @@ static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /
 
 /* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
  * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
-static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy)
+static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind)
 {
     char copy[1024];
     const int has_copy = first_run_user_copy(copy, sizeof copy);
@@ -369,6 +370,7 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     const char *const dev = NULL;
 #endif
     const DataRootSource source = data_root_resolve(opt->data_explicit ? opt->data_root : NULL, has_copy ? copy : NULL, dev, out, out_size);
+    *kind = source == DATA_ROOT_EXPLICIT ? "the folder given with --data" : source == DATA_ROOT_USER_COPY ? "your copy of the CD" : "the development original/ folder";
     if (source != DATA_ROOT_NEEDS_SETUP) {
         *players_copy = source == DATA_ROOT_USER_COPY;
         return 1;
@@ -381,6 +383,7 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
         port_fatal("no game data: run it once without --data on a machine with a display and choose the CD's folder, or give --data DIR\n");
         return 0;
     }
+    *kind = "your copy of the CD, made on this start";
     *players_copy = 1;   /* port: counted as data_ready once the mods directory is in place (below) */
     snprintf(out, out_size, "%s", copy);
     return 1;
@@ -465,8 +468,9 @@ int main(int argc, char **argv)
     int ok;
     static char data_root[1024];
     int players_copy = 0;
+    const char *data_kind = "unknown";
     port_old_files_migrate();   /* before any setting is read (the switch of the counters, at the wizard or just below), and before there are threads */
-    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy)) return EXIT_FAILURE;
+    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind)) return EXIT_FAILURE;
     if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
     opt.data_root = data_root;
     startup_note("data root");
@@ -479,6 +483,7 @@ int main(int argc, char **argv)
     }
     startup_note("tables");
     if (!mod_set_start(opt.data_root, opt.mods)) return EXIT_FAILURE;   /* port: --mods DIR, then the edition in use's; followed with the settings (mod_set.h) */
+    log_header_write(opt.data_root, data_kind);   /* port: the mode and the data folder, at the head of the log (the settings are read by now) */
     if (!resolve_car(&opt)) return EXIT_FAILURE;
     startup_note("mods");
     if (players_copy && plays_the_game(&opt)) port_stats_event(STATS_DATA_READY);   /* port: the player's copy of the CD ready (once per install, the switch On); stats.cfg goes to the player's folder (--user DIR) */
