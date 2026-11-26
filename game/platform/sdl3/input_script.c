@@ -138,7 +138,10 @@ void input_script_log_window_event(Uint32 type)
     const char *name = type == SDL_EVENT_WINDOW_FOCUS_GAINED ? "focus gained" : type == SDL_EVENT_WINDOW_FOCUS_LOST ? "focus lost"
         : type == SDL_EVENT_WINDOW_OCCLUDED ? "occluded" : type == SDL_EVENT_WINDOW_HIDDEN ? "hidden"
         : type == SDL_EVENT_WINDOW_MINIMIZED ? "minimized" : type == SDL_EVENT_WINDOW_RESTORED ? "restored"
-        : type == SDL_EVENT_WINDOW_EXPOSED ? "exposed" : NULL;
+        : type == SDL_EVENT_WINDOW_EXPOSED ? "exposed" : type == SDL_EVENT_WINDOW_SHOWN ? "shown" : type == SDL_EVENT_WINDOW_MOVED ? "moved"
+        : type == SDL_EVENT_WINDOW_RESIZED ? "resized" : type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ? "pixel size changed"
+        : type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ? "entered full screen" : type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN ? "left full screen"
+        : type == SDL_EVENT_WINDOW_SAFE_AREA_CHANGED ? "safe area changed" : NULL;
     if (name != NULL) port_log("platform: window %s at %llu ms\n", name, (unsigned long long)SDL_GetTicks());
 }
 

@@ -28,6 +28,26 @@
 #endif
 #include "platform/sdl3/platform_sdl3_private.h"
 
+/* port: one line in the log each time what a present goes to changes (the window, the render output in pixels, the presentation rect): the first presents against the later ones */
+static void note_present_geometry(void)
+{
+    static char last[160];
+    static int count;
+    int x = 0, y = 0, ww = 0, wh = 0, w = 0, h = 0;
+    SDL_FRect rect = { 0, 0, 0, 0 };
+    SDL_GetWindowPosition(sdl3_window, &x, &y);
+    SDL_GetWindowSize(sdl3_window, &ww, &wh);
+    SDL_GetRenderOutputSize(sdl3_renderer, &w, &h);
+    SDL_GetRenderLogicalPresentationRect(sdl3_renderer, &rect);
+    char now[sizeof last];
+    SDL_snprintf(now, sizeof now, "window %d,%d %dx%d%s, output %dx%d, rect %.0f,%.0f %.0fx%.0f", x, y, ww, wh,
+                 (SDL_GetWindowFlags(sdl3_window) & SDL_WINDOW_FULLSCREEN) != 0 ? " full screen" : "", w, h, (double)rect.x, (double)rect.y, (double)rect.w, (double)rect.h);
+    count++;
+    if (strcmp(now, last) == 0) return;
+    SDL_strlcpy(last, now, sizeof last);
+    port_log("platform: present %d at %llu ms: %s\n", count, (unsigned long long)SDL_GetTicks(), now);
+}
+
 static uint64_t next_frontend_ns;
 
 bool sdl3_write_frame(const char *path)
@@ -195,6 +215,7 @@ static void present_frame(const uint8_t *pixels, const PlatformColor palette[256
         SDL_UpdateTexture(sdl3_texture, NULL, sdl3_rgb_buffer, sdl3_fb_width * (int)sizeof *sdl3_rgb_buffer);
     }
     SDL_SetRenderDrawColor(sdl3_renderer, 0, 0, 0, 255);   /* the bars beside the frame: opaque black. SDL's own is black with alpha 0, and a Wayland compositor showed the desktop through (GNOME Shell) */
+    note_present_geometry();
     SDL_RenderClear(sdl3_renderer);
     SDL_RenderTexture(sdl3_renderer, sdl3_texture, NULL, NULL);
     SDL_RenderPresent(sdl3_renderer);
