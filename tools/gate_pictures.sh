@@ -56,6 +56,7 @@ status=$?
 if [ "$status" -eq 124 ]; then echo "window_bands: ok"; else bad "window_bands: FAILED (status $status)"; fi
 
 # the menus, the previous main's binary against this one
+rm -rf "${work:?}/menus"   # a run before this one left its car piece there, which is not written twice
 DATA=$data JOBS=${JOBS:-4} EXPECTED=$expected timeout -k 10 1500 "$sh" "$tools/menu_compare.sh" "$ref" "$build/tnfs" "$work/menus" > "$work/menus.log" 2> "$work/menus.err"
 status=$?
 sed -n \
