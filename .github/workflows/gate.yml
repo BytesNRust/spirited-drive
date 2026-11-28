@@ -127,22 +127,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [release, asan]
+        build: [tests, sanitizers]
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
         exclude:
-          - { build: release, shard: 6 }
-          - { build: release, shard: 7 }
-          - { build: release, shard: 8 }
+          - { build: tests, shard: 6 }
+          - { build: tests, shard: 7 }
+          - { build: tests, shard: 8 }
         include:
-          - build: release
+          - build: tests
             shards: 5
+            costs: release
             cache: release
             cmake: -DCMAKE_BUILD_TYPE=Release
-          - build: asan
+          - build: sanitizers
             shards: 8
+            costs: asan
             cache: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
-    name: gate · macos · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }} · shard ${{ matrix.shard }}
+    # the name has no expression: GitHub shows a skipped job's name as written. It adds the matrix's own words itself: "gate · macos (tests, 1)"
+    name: gate · macos
     runs-on: macos-15
     timeout-minutes: 90
     environment: cd-data
@@ -195,7 +198,7 @@ jobs:
       - name: Test (this shard's)
         run: |
           ctest --test-dir build --show-only=json-v1 > tests.json
-          select=$(python3 -I tools/ci_shards.py tests.json tests/ci/costs-${{ matrix.build }}.txt ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
+          select=$(python3 -I tools/ci_shards.py tests.json tests/ci/costs-${{ matrix.costs }}.txt ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: as on Linux, ctest's own lines only
           ctest --test-dir build -I "$select" --timeout 1200 -j "$(sysctl -n hw.ncpu)"
       - name: Skipped parts
