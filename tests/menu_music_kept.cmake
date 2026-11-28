@@ -4,9 +4,11 @@
 # driver hands out when the intro movies are off and nothing sounded before the music), so stopping them by handle cut the music (the owner's
 # "mark:music lost" as Central opened). The music must still be playing a few seconds into Central.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
-# the title, Game Mode's Single, the name box left
+# Game Mode's Single, the name box left. No Esc on the title: it closes itself after 5 s (title.c), and the walk waits only for Game Mode's mark, from its start
+# (150 s: the whole start and the title). An Esc a fixed time after the title's mark came after the title had closed on a slow machine, and the walk then waited for a
+# mark already logged
 set(step 60)
-set(script "0:WAIT:mark:screen=title:${step},4000:ESC,0:WAIT:mark:screen=game_mode:${step},300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
+set(script "0:WAIT:mark:screen=game_mode:150,300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
 set(script "${script},500:TEXT:R,500:ENTER,0:WAIT:mark:screen=central:${step},0:WAIT:mark:never:4")
 # the title's song is picked by the clock, and one of its 12 picks plays nothing (0045638c's skipped track): a walk with no song is walked again
 foreach(attempt 1 2 3)
