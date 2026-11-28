@@ -122,8 +122,10 @@
 5.8 editor_tweak_parity_cars_b
 5.8 editor_traffic_car_panel_copmust
 5.8 editor_tweak_list_cars
-5.7 car_lit_all_game_CY
-5.7 car_lit_all_game_TR
+2.9 car_lit_all_game_CY1
+2.9 car_lit_all_game_CY2
+2.9 car_lit_all_game_TR1
+2.9 car_lit_all_game_TR2
 5.7 reference_mod
 5.6 track_new
 5.5 editor_car_race
@@ -135,10 +137,12 @@
 5.0 editor_light_compare_game
 4.9 tunnel_look_tint_game_early
 4.6 editor_tweak_parity_cars_c
-4.5 car_lit_all_game_AL
+2.2 car_lit_all_game_AL1
+2.2 car_lit_all_game_AL2
 4.4 resource_exchange_cd_1
 4.4 fam_build_cd
-4.4 car_lit_all_game_CL
+2.2 car_lit_all_game_CL1
+2.2 car_lit_all_game_CL2
 4.2 track_light_fingerprint_TR
 4.1 editor_card_ids
 4.1 rain_lamps_masked
@@ -147,7 +151,7 @@
 4.0 editor_tweak_parity_tracks_a
 4.0 track_light_fingerprint_CL
 3.9 horizon_smooth
-3.9 sun_shadow_game
+2.2 sun_shadow_game
 3.7 editor_tweak_parity_cars_d
 3.4 tunnel_flare_flicker
 3.2 car_piece_race_quick
