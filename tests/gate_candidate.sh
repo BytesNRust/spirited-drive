@@ -5,7 +5,7 @@
 # usage: gate_candidate.sh REPO
 set -u
 repo=${1:?usage: gate_candidate.sh REPO}
-command -v git >/dev/null && command -v python3 >/dev/null || { echo "skip: no git or python3"; exit 77; }
+command -v git >/dev/null || { echo "skip: no git"; exit 77; }
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 failures=0
@@ -34,7 +34,8 @@ case "$1 $2" in
     *"--json status"*) echo completed ;;
     *"--json conclusion"*) echo "${FAKE_CONCLUSION:-success}" ;;
     *"--json jobs"*)
-        printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1" "skipped	gate · macos"
+        left_out=skipped   # the conclusion of a job that did not run
+        printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1" "$left_out	gate · macos"
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
         echo "success	gate" ;;
     *--log*)
