@@ -80,6 +80,12 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# The same results on every machine: arm64 compilers fuse a*b+c into one rounding by default and baseline x86-64 does not (Coastal 1's dawn light was another on
+# Apple Silicon, and a generated track's bytes before it; tests/track_light_fingerprint.txt). Off for every file; x86-64 builds have no fused instructions either way.
+if(NOT MSVC)
+    add_compile_options(-ffp-contract=off)
+endif()
+
 if(WIN32)   # MinGW's strict C99 hides M_PI and the POSIX calls the sources use: core/win_posix.h puts them back in front of every C file
     add_compile_definitions(_USE_MATH_DEFINES __USE_MINGW_ANSI_STDIO=1)   # (the latter: printf with %zu, as the C99 the code is)
     add_compile_options("$<$<COMPILE_LANGUAGE:C>:-include${CMAKE_SOURCE_DIR}/core/win_posix.h>")
@@ -227,14 +233,6 @@ if(UNIX)
     target_link_libraries(tnfs_core PUBLIC m)   # track_gen
 endif()
 target_compile_options(tnfs_core PRIVATE ${TNFS_WARNINGS})
-# What goes into a file's print (the generated TRI) must not depend on the machine: arm64 fuses a*b+c into one rounding by default and
-# x86 does not, so the same layout gave different bytes. Off for the files that make the bytes of a package; the editor's join them
-# as they arrive. (Not all of core: tri_reverse runs in a race and is left as recorded replays have it.)
-# terrain_light.c too: the night's and the dawn's light made from the terrain is the same on every machine (fused, Coastal 1's dawn
-# was another on Apple Silicon; tests/track_light_fingerprint.txt).
-if(NOT MSVC)
-    set_source_files_properties(core/formats/track_gen.c core/formats/track_trace.c core/formats/track_trace_sides.c core/formats/track_trace_bank.c core/formats/track_trace_lanes.c core/formats/track_trace_height.c core/formats/track_trace_fence.c core/formats/track_trace_stretch.c core/formats/track_trace_strip.c game/race/terrain_light.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-endif()
 
 # The recovered game logic: platform-independent, links no SDL.
 add_library(tnfs_game STATIC
