@@ -32,8 +32,9 @@ disown "$holder" 2>/dev/null   # its kill at the end is no news
 for _ in $(seq 1 50); do grep -q held "$work/holder" 2>/dev/null && break; sleep 0.1; done
 grep -q held "$work/holder" || { echo "FAIL: the port $base was not taken" >&2; exit 1; }
 
-# the way in as tools/link_loopback.sh's host: the movie, the title, Game Mode: Network; the name box; the games box. Its refusal leaves the network screen up: Escape to Game Mode, Escape, Yes
-script="1000:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,1000:ESC,0:WAIT:mark:screen=game_mode:60"
+# the way in: the boot picture and the title close themselves (no Esc a fixed time after the start or after the title: a late one finds the next screen already marked, and
+# its WAIT times out), the movie is skipped once its mark is there; Game Mode: Network; the name box; the games box. Its refusal leaves the network screen up: Escape to Game Mode, Escape, Yes
+script="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60"
 script="$script,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,4000:DOWN,2000:ENTER"
 script="$script,0:WAIT:net_host: no network service:60,3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"   # Escape leaves the network screen, Escape again asks (a dropped one fails the wait); the box drains keys sent before it reads them
 mkdir -p "$work/user"
