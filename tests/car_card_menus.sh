@@ -72,7 +72,8 @@ click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
 shot() { printf '0:SHOT:%s' "$1"; }   # the frame on screen once it is still, as $work/shots/$1.ppm
 # the way in: our boot screen, EA's first movie, the title (a key ends its wait), Game Mode, Single, the name box, Control Central
 # (the boot screen logs its mark before the script's first step is armed: the first key goes at a time)
-to_central="1500:ESC,$(wait_for movie=),300:ESC,$(wait_for screen=title),300:ESC,$(wait_for screen=game_mode)"
+# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
+to_central="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
 to_central="$to_central,$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 car_on() { printf '%s,%s' "$(click 319 197)" "$(wait_for car=)"; }   # the car arrow's right (central_select.c), the mark its card logs
 # a fresh player starts on car 6, the head to head rival 7; Restomod's list goes 0..7, the added cars, the Warrior (11): two on is car 16

@@ -70,7 +70,8 @@ section_of() {   # the section step $1 belongs to
     echo "$name"
 }
 # the way in: our boot screen, EA's first movie, the title (a key ends its wait), Game Mode; Single, the name box, Control Central
-to_game_mode="1500:ESC,$(wait_for movie=),300:ESC,$(wait_for screen=title),300:ESC,$(wait_for screen=game_mode)"
+# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
+to_game_mode="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
 single="$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 back="$(click 571 453),$(wait_for screen=game_mode)"   # Control Central's Cancel
 # Game Mode's "Manage content" (game_mode.c's ROW[MANAGE], y 291..340)

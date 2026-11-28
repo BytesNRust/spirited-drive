@@ -62,7 +62,8 @@ section_of() {
     for s in $sections; do [ "${s#*:}" -le "$1" ] && name=${s%%:*}; done
     echo "$name"
 }
-to_game_mode="1500:ESC,$(wait_for movie=),300:ESC,$(wait_for screen=title),300:ESC,$(wait_for screen=game_mode)"
+# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
+to_game_mode="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
 single="$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 track_right() { printf '%s,%s' "$(click 535 319)" "$(wait_for "card=$1")"; }   # the track arrow's right (Central's forward box), the card's mark
 track_left() { printf '%s,%s' "$(click 350 319)" "$(wait_for "card=$1")"; }    # its left

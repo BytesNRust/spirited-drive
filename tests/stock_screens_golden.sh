@@ -24,7 +24,8 @@ wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 click() { printf '%s:CLICK:%s:%s' "${3:-300}" "$1" "$2"; }   # the delay before it, 300 ms unless a third argument says
 park() { printf '300:MOUSE:%s:475' $((5 + ${dx:-0})); }                 # the pointer in the corner: the same in every picture, over nothing
 shot() { printf '%s,1500:SHOT:%s' "$(park)" "$1"; }   # the frame on screen once it is still, as $work/shots/$1.ppm
-to_game_mode="1500:ESC,$(wait_for movie=),500:ESC,$(wait_for screen=game_mode)"
+# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
+to_game_mode="$(wait_for movie=),500:ESC,$(wait_for screen=game_mode)"
 # the screens, in one session: the Game Mode screen is shot on the way to Control Central; then the track screen, and a one-lap race (the harness's autopilot) on Rusty Springs to its two results screens.
 # DX shifts the clicks: the 4:3 menus stand in the middle of a wider frame (16:9 is 854 wide, 107 more on each side)
 make_script() {

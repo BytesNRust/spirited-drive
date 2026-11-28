@@ -54,7 +54,8 @@ humans=$((1 + clients + viewers))
 wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line of the game's
 # EA's movie, the title and Game Mode each take their own press (one press per screen): the script waits for each
 # screen's line before pressing on it, then Game Mode: Network; the service; the host/join box
-start="1000:ESC,$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=title "$step_timeout"),1000:ESC,$(wait_for mark:screen=game_mode "$step_timeout")"
+# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
+start="$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=game_mode "$step_timeout")"
 # the name box opens when the network service has answered (seconds, more in a sanitizer build under load): its Enter waits for its mark, not a time
 nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,4000:DOWN,2000:ENTER"
 host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
