@@ -2824,6 +2824,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(gate_pictures PROPERTIES TIMEOUT 60)
     add_test(NAME local_checks COMMAND sh ${CMAKE_SOURCE_DIR}/tests/local_checks.sh ${CMAKE_SOURCE_DIR})
     set_tests_properties(local_checks PROPERTIES TIMEOUT 60)
+    add_test(NAME gate_candidate COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_candidate.sh ${CMAKE_SOURCE_DIR})
+    set_tests_properties(gate_candidate PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 endif()
 # tools/menu_walk.sh fails a walk whose WAIT timed out (a stand-in for the game, no game data; skipped without zsh or timeout)
 if(UNIX)
@@ -2835,7 +2837,7 @@ include(fuzz/fuzz.cmake)
 # a test that cannot run (no CD data, no Pillow, no zsh, not this system) exits 77 and ctest says "Skipped": never "Passed". The tests whose scripts can do that; tests/skip_codes.py
 # fails on a script that skips with exit 0, and on a test of such a script missing here
 set(TNFS_SKIP_TESTS
-    editor_new_car editor_ui_io editor_ui_io_light editor_export_track track_new_generic mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
+    gate_candidate editor_new_car editor_ui_io editor_ui_io_light editor_export_track track_new_generic mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
     car_piece_race_replay car_piece_race_refusals car_piece_race_stock car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times
@@ -2913,7 +2915,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards cd_data_fetch gate_pictures local_checks)
+    editor_loose_text track_groups skip_codes ci_shards cd_data_fetch gate_pictures local_checks gate_candidate)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e

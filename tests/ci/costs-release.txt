@@ -834,3 +834,4 @@
 0.1 zip
 0.5 gate_pictures
 0.3 local_checks
+1.0 gate_candidate
