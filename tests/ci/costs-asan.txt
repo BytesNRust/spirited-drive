@@ -827,3 +827,4 @@
 0.1 wav
 0.1 window_lights
 0.1 zip
+0.5 gate_pictures
