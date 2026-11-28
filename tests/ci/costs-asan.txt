@@ -829,3 +829,4 @@
 0.1 window_lights
 0.1 zip
 0.5 gate_pictures
+0.3 local_checks
