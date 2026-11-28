@@ -75,9 +75,12 @@ click() { printf '300:CLICK:%s:%s' $(( $1 + dx )) "$2"; }
 next_page() { printf '300:MOUSE:%s:%s,300:CLICK:%s:%s' $(( 355 + dx )) 452 $(( 355 + dx )) 452; }
 park() { printf '300:MOUSE:%s:%s' $(( 330 + dx )) 405; }
 
-# the common way in: our boot screen skipped (the first thing the game shows), EA's first movie stopped (which ends the intro), Game Mode; then
-# Single, the name box left, Control Central
-to_game_mode="1500:ESC,0:WAIT:mark:movie=:$step,500:ESC,$(wait_for game_mode)"
+# the common way in: our boot screen closes itself, EA's first movie is stopped once its mark is there (which ends the intro), Game Mode; then
+# Single, the name box left, Control Central. No Esc a fixed time after the start: a late one found the movie already marked, and its WAIT timed out.
+# A binary that never logs the movie's mark to a walk that sends no key (menu_compare walks older ones) times out at step 1 (bounded by STEP_TIMEOUT):
+# the walk says so and walks again with the old way in, the boot screen skipped by an Esc 1.5 s after the start (MENU_WALK_BOOT_ESC=1, below)
+if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; else boot=""; fi
+to_game_mode="${boot}0:WAIT:mark:movie=:$step,500:ESC,$(wait_for game_mode)"
 # Single Player by Return: the menu starts on it with the pointer on it, in the exe's layout (its second place) and in L2b's (the first), so
 # the same steps walk a binary from before L2b too
 to_central="$to_game_mode,500:ENTER,$(wait_for name_box),500:TEXT:R,500:ENTER,$(wait_for central)"
@@ -103,6 +106,7 @@ expand_keys() {
     done
     print -r -- "$out"
 }
+asked_keys=$KEYS   # as the caller gave them, for a second walk (below)
 car_clicks=0 opponent_clicks=0
 if [ -n "$KEYS" ]; then
     for item in ${(s:,:)KEYS}; do
@@ -236,6 +240,12 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
     done
 fi
 pkill -TERM -f "$work/user" 2>/dev/null; sleep 1; pkill -KILL -f "$work/user" 2>/dev/null
+# no movie mark to a walk that sent no key: once more, with the old way in (above). This walk's scratch folder goes with its EXIT trap
+if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 1: WAIT mark:movie= timed out" "$work/user/spirited-drive.log" 2>/dev/null; then
+    echo "menu_walk $target: no mark:movie= within ${step}s with no key sent; walking again with the Esc 1.5 s after the start" >&2
+    env MENU_WALK_BOOT_ESC=1 KEYS="$asked_keys" zsh "${here}/menu_walk.sh" "$bin" "$out" "$target"
+    exit $?
+fi
 # a pack walk: its pictures are the script's SHOTs; each is "ok" (made), "never" (the game never logged the screen it needs) or "failed"
 if [ -n "$pack" ]; then
     : > "$out/pack.status"
