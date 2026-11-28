@@ -170,7 +170,8 @@ static void test_the_catalogue_black(void)
     if (nsx != NULL) CHECK(nsx->rgb[0] == 14 && nsx->rgb[1] == 14 && nsx->rgb[2] == 16);
     if (nero != NULL) CHECK(nero->rgb[0] == 10);
     if (p911 != NULL) CHECK(strcmp(p911->name, "Black") == 0);
-    CHECK(car_paint_black_of("TSupra") == NULL);   /* white, silver and blue only */
+    const CarPaint *supra = car_paint_black_of("TSupra");   /* every car of the catalogue has a black now; the Supra's is Black */
+    CHECK(supra != NULL && strcmp(supra->name, "Black") == 0);
     CHECK(car_paint_black_of("NOPE") == NULL && car_paint_black_of(NULL) == NULL);
     static const char *const STEMS[CAR_PAINT_MODELS] = { "TSupra", "LDiabl", "P911", "CZR1", "F512TR", "DVIPER", "ANSX", "MRX7" };
     for (int model = 0; model < CAR_PAINT_MODELS; model++) {

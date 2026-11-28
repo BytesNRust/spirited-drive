@@ -85,7 +85,7 @@ static void count_and_names(const char *src, size_t len)
     ModPaint p[CAR_TABLE_MAX_PAINTS];
     int changed;
     const int n = paints_of(2, p);   /* the 911 */
-    CHECK(n == 4);
+    CHECK(n == 8);
     /* fewer and then more paints, a long name and a short one: each reads back as written and a write back to the first set is the file's bytes */
     for (int count = 1; count <= 4; count++) {
         ModPaint q[CAR_TABLE_MAX_PAINTS];
@@ -134,11 +134,11 @@ static void refusals(const char *src, size_t len)
     CHECK(car_table_rewrite(src, len, "TRAFFC", p, n, &changed, NULL, NULL, why, sizeof why) == NULL && strstr(why, "no row for TRAFFC") != NULL);   /* a car without a row */
     struct { const char *from, *to; const char *word; } odd[] = {
         { "static const CarPaints TABLE[CAR_PAINT_MODELS] = {", "static const CarPaints TABLE2[CAR_PAINT_MODELS] = {", "no `static const" },
-        { "{ \"P911\", 4, { 16, 56, 72 },", "{ \"P911\", 4, { 16, 56 },", "row of P911 is not laid out" },
-        { "{ \"P911\", 4, { 16, 56, 72 },", "{ \"P911\", 3, { 16, 56, 72 },", "count" },
+        { "{ \"P911\", 8, { 16, 56, 72 },", "{ \"P911\", 8, { 16, 56 },", "row of P911 is not laid out" },
+        { "{ \"P911\", 8, { 16, 56, 72 },", "{ \"P911\", 7, { 16, 56, 72 },", "count" },
         { "{ \"Black\", { 14, 14, 16 } }", "{ \"Black\", { 14, 14, 16, 1 } }", "paint of P911 is not laid out" },
         { "{ \"Black\", { 14, 14, 16 } }", "{ \"Bl\\\"ack\", { 14, 14, 16 } }", "paint of P911 is not laid out" },
-        { "{ \"Speed Yellow\", { 242, 197, 0 } } } },", "{ \"Speed Yellow\", { 242, 197, 0 } } }", "does not end" },
+        { "{ \"Amaranth Violet\", { 98, 46, 112 } } } },", "{ \"Amaranth Violet\", { 98, 46, 112 } } }", "does not end" },
         { "{ \"Guards Red\", { 179, 18, 30 } }", "{ \"Guards Red\", { 179, 18, 300 } }", "paint of P911 is not laid out" },
     };
     for (size_t i = 0; i < sizeof odd / sizeof odd[0]; i++) {
@@ -187,7 +187,7 @@ static void compiles(const char *repo, const char *src, size_t len)
         size_t got = 0;
         char *run = slurp(file, &got);
         CHECK(run != NULL && strstr(run, "Grand Prix White 241,241,238\n") != NULL && strstr(run, "Black 14,14,16\n") != NULL && strstr(run, "Midnight Purple 90,20,120\n") != NULL);
-        CHECK(run != NULL && strstr(run, "Speed Yellow") == NULL && strstr(run, "count 3\n") != NULL);   /* the 911 has three, the Supra (another row) its three */
+        CHECK(run != NULL && strstr(run, "Amaranth Violet") == NULL && strstr(run, "count 6\n") != NULL);   /* the 911 has lost its last color; the Supra (another row) keeps its six */
         free(run);
     }
     free(out);
