@@ -1,19 +1,35 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# What stays on this Mac once the GitHub Gate replaces the local one: the tests CI cannot run. editor_real_workspace_* need a copy of the owner's migrated workspace;
-# editor_ui_io(_light) are macOS tests the Gate runs only with its macOS shards (macos=true). Each must run and pass: ctest calls a skipped test a success, this does not.
-# usage: nix develop -c sh tools/local_checks.sh [BUILD_DIR]   (default build/release, configured with the CD data in original/)
+# What stays on this Mac (Intel, clang) once the GitHub Gate replaces the local one, on the very commit that is to be pushed:
+#   a clean build with no compiler warning (the Gate's Linux build is gcc's, and a branch's macOS build is not run: a clang warning or a break in __APPLE__ code shows here);
+#   the tests CI cannot run: editor_real_workspace_* need a copy of the owner's migrated workspace, editor_ui_io(_light) are macOS tests the Gate runs only with macos=true.
+#   Each must run and pass: ctest calls a skipped test a success, this does not;
+#   the golden frames, the render bands and a window run with bands on x86_64 macOS (tools/gate_pictures.sh without the menus).
+# usage: nix develop -c sh tools/local_checks.sh HASH [BUILD_DIR]   (HASH must be checked out with a clean tree; BUILD_DIR default build/release, configured, CD data in original/)
 set -u
+usage="usage: local_checks.sh HASH [BUILD_DIR]"
+given=${1:?$usage}
 cd "$(dirname "$0")/.." || exit 2
-build=${1:-build/release}
+build=${2:-build/release}
+h=$(git rev-parse --verify -q "$given^{commit}") || { echo "local_checks: no commit '$given'"; exit 2; }
+same_tree() { [ "$(git rev-parse HEAD)" = "$h" ] && [ -z "$(git status --porcelain)" ]; }
+same_tree || { echo "local_checks: $h is not what is checked out with a clean tree (HEAD $(git rev-parse HEAD))"; exit 2; }
 [ -f "$build/CMakeCache.txt" ] || { echo "local_checks: $build is not configured"; exit 2; }
+work=$(mktemp -d) || exit 2
+trap 'rm -rf "${work:?}"' EXIT
+# a clean build: an incremental one shows only the warnings of the files it compiles again, and a second run none
+"${CMAKE:-cmake}" --build "$build" --clean-first > "$work/build.log" 2>&1 || { grep -m20 -E 'error|FAILED' "$work/build.log"; echo "local_checks: the build failed"; exit 1; }
+status=0
+# the linker's own warnings aside, as Checks does; central_draw.c's as the local gate did
+warnings=$(grep 'warning:' "$work/build.log" | grep -v '^ld: warning' | grep -v 'central_draw\.c' | sort -u)
+if [ -n "$warnings" ]; then printf '%s\n' "$warnings" | head -20; echo "local_checks: compiler warnings"; status=1; fi
 tests="editor_real_workspace_ansx editor_real_workspace_ldiabl editor_real_workspace_tracks editor_ui_io editor_ui_io_light"
-"${CMAKE:-cmake}" --build "$build" || { echo "local_checks: the build failed"; exit 1; }
 out=$("${CTEST:-ctest}" --test-dir "$build" -R "^($(echo "$tests" | tr ' ' '|'))\$" -j 3 --output-on-failure 2>&1)
 printf '%s\n' "$out"
-status=0
 for t in $tests; do
     printf '%s\n' "$out" | grep -qE "Test +#[0-9]+: $t \.+ +Passed " || { echo "local_checks: NOT PASSED: $t"; status=1; }
 done
-[ "$status" -eq 0 ] && echo "local_checks: ok, 5 of 5 passed"
+sh tools/gate_pictures.sh - "$build" "$work/pictures" || { echo "local_checks: pictures FAILED"; status=1; }
+same_tree || { echo "local_checks: the tree changed while it ran"; status=1; }
+[ "$status" -eq 0 ] && echo "local_checks: ok $h: 5 of 5 tests, no warnings, pictures ok"
 exit $status

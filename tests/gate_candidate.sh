@@ -18,7 +18,9 @@ cd "$work/clone" || exit 1
 git remote add origin "$work/origin.git"
 git commit -q --allow-empty -m base && git push -q origin main
 base=$(git rev-parse HEAD)
-git commit -q --allow-empty -m batch
+mkdir -p tests/ci
+printf '# a comment\nlinux editor_real_workspace_ansx\nmacos editor_real_workspace_ansx\n' > tests/ci/skipped-tests.txt
+git add tests/ci && git commit -q -m batch
 h=$(git rev-parse HEAD)
 
 # the made-up gh: the dispatch is noted in $work/dispatched; the run it makes (id 7) is of the hash gate-candidate holds then
@@ -31,27 +33,41 @@ case "$1 $2" in
     echo "3 0000000000000000000000000000000000000000" ;;
 "run view")
     case "$*" in
-    *"--json status"*) echo completed ;;
+    *"--json status"*) if [ "${FAKE_HANG:-}" = 1 ]; then echo in_progress; else echo completed; fi ;;
     *"--json conclusion"*) echo "${FAKE_CONCLUSION:-success}" ;;
     *"--json jobs"*)
         left_out=skipped   # the conclusion of a job that did not run
         printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1" "$left_out	gate · macos"
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
+        [ "${FAKE_MACOS:-}" != 1 ] || echo "success	gate · macos (tests, 1)"
         echo "success	gate" ;;
     *--log*)
-        printf 'gate · tests · shard 1\tx\t2026-01-01T00:00:00.0Z cd-data: unpacked\n'
-        [ "${FAKE_NO_CD:-}" = 1 ] || printf 'gate · sanitizers · shard 1\tx\t2026-01-01T00:00:00.0Z cd-data: unpacked\n'
+        line() { printf '%s\tx\t2026-01-01T00:00:00.0Z %s\n' "$1" "$2"; }
+        shard() {   # shard JOB: what a test job's log says
+            line "$1" "cd-data: unpacked"
+            line "$1" "  1/9 Test  #648: editor_real_workspace_ansx .......***Skipped   0.02 sec"
+            case $1 in *sanitizers*) line "$1" "100% tests passed out of 9" ;;   # a newer ctest (macOS runners) with nothing failed
+            *) line "$1" "100% tests passed, 0 tests failed out of 9" ;; esac
+        }
+        shard "gate · tests · shard 1"
+        [ -z "${FAKE_SKIP:-}" ] || line "gate · tests · shard 1" "  2/9 Test  #12: $FAKE_SKIP .......***Skipped   0.02 sec"
+        [ -z "${FAKE_NOT_RUN:-}" ] || line "gate · tests · shard 1" "  3/9 Test  #13: $FAKE_NOT_RUN .......***Not Run   0.00 sec"
+        if [ "${FAKE_NO_CD:-}" = 1 ]; then line "gate · sanitizers · shard 1" "100% tests passed, 0 tests failed out of 7"
+        elif [ "${FAKE_NO_SUMMARY:-}" = 1 ]; then line "gate · sanitizers · shard 1" "cd-data: unpacked"
+        else shard "gate · sanitizers · shard 1"; fi
+        [ "${FAKE_MACOS:-}" != 1 ] || shard "gate · macos (tests, 1)"
         printf 'gate · sanitizers · shard 1\tx\t2026-01-01T00:00:00.0Z \033[36;1mecho cd-data: unpacked\033[0m\n'
-        [ "${FAKE_NO_PICTURES:-}" = 1 ] || printf 'gate · pictures\tx\t2026-01-01T00:00:00.0Z cd-data: unpacked\n' ;;
+        [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "gate · pictures" "cd-data: unpacked" ;;
     esac ;;
 esac
 SH
 chmod +x "$work/gh"
 run() {   # run ENV... : the script on $h; its output in $out, its status in $rc
     rm -f "$work/dispatched" "$work/ran"
-    out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 GATE_POLL_TRIES=3 "$@" sh "$repo/tools/gate_candidate.sh" "$h" 2>&1)
+    out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 GATE_POLL_TRIES=3 GATE_WAIT_POLLS=3 "$@" sh "$repo/tools/gate_candidate.sh" "$h" 2>&1)
     rc=$?
 }
+has() { printf '%s\n' "$out" | grep -q "$@"; }   # has GREP-ARGS: the last run's output holds it
 red() {   # red WORDS ENV...: not status 0, a RED line with the hash and WORDS
     words=$1; shift
     run "$@"
@@ -62,7 +78,11 @@ red() {   # red WORDS ENV...: not status 0, a RED line with the hash and WORDS
 
 run FAKE_NOTHING=1
 [ $rc -eq 0 ] || fail "a good run is status $rc: $out"
-printf '%s\n' "$out" | grep -q "^GREEN $h (run 7, base $base)" || fail "no GREEN line with the hash, run and base: $out"
+printf '%s\n' "$out" | grep -q "^GREEN $h (linux) (run 7, base $base)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
+has -x "tests run: 9 tests, 9 sanitizers; skipped: editor_real_workspace_ansx" || fail "no totals and skipped list: $out"
+has "^NOTE: the batch changes the Gate itself: tests/ci/skipped-tests.txt" || fail "no note of a batch that changes the Gate: $out"
+run FAKE_MACOS=1
+printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) " || fail "a run with macOS does not say so: $out"
 [ "$(git -C "$work/origin.git" rev-parse gate-candidate)" = "$h" ] || fail "gate-candidate does not hold the hash"
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
 grep -q -- "--ref gate-candidate" "$work/dispatched" && grep -q -- "base=$base" "$work/dispatched" || fail "dispatched: $(cat "$work/dispatched")"
@@ -72,6 +92,10 @@ grep -q -- "-f macos=true" "$work/dispatched" || fail "an extra input is not pas
 red "failure" FAKE_CONCLUSION=failure
 red "CD data" FAKE_NO_CD=1
 red "pictures" FAKE_NO_PICTURES=1
+red "skipped and not expected: some_walk" FAKE_SKIP=some_walk
+red "not run: some_test" FAKE_NOT_RUN=some_test
+red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1
+red "gave up" FAKE_HANG=1
 red "no run" FAKE_NO_RUN=1
 red "no run" FAKE_SHA=1111111111111111111111111111111111111111
 

@@ -4,7 +4,7 @@
 # target walked with the reference binary (the previous main's) and with this build's, the pictures compared.
 # The CI log is public and the pictures, the game's logs and the tools' messages carry what they read from the CD: this script prints its own verdict lines only (a check or a
 # target's name, same / DIFF / failed, counts). Everything else goes to files in WORKDIR, which the job deletes. To see why one failed, run it on a machine that has the data.
-# usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio)
+# usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio; REF_TNFS "-": no menus, the Mac's tools/local_checks.sh)
 #   EXPECTED  menu targets whose difference is meant (words of a-z, 0-9, -)
 #   GATE_TOOLS, GATE_SH, GATE_DATA  the folder of the checks, the shell that runs them and the CD data, for tests/gate_pictures.sh
 set -u
@@ -12,14 +12,16 @@ ref=${1:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
 build=${2:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
 work=${3:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
 abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
-ref=$(abs "$ref") build=$(abs "$build") work=$(abs "$work")
+[ "$ref" = - ] || ref=$(abs "$ref")
+build=$(abs "$build")
+work=$(abs "$work")
 repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd) || exit 2
 tools=${GATE_TOOLS:-$repo/tools}
 sh=${GATE_SH:-zsh}
 data=${GATE_DATA:-$repo/original}
 expected=${EXPECTED:-}
 case $expected in *[!a-z0-9\ -]*) echo "gate_pictures: EXPECTED holds more than target names"; exit 2 ;; esac
-[ -x "$ref" ] || { echo "gate_pictures: no reference binary"; exit 2; }
+[ "$ref" = - ] || [ -x "$ref" ] || { echo "gate_pictures: no reference binary"; exit 2; }
 [ -x "$build/tnfs" ] || { echo "gate_pictures: no tnfs in the build"; exit 2; }
 [ -d "$data" ] || { echo "gate_pictures: no CD data"; exit 2; }
 cd "$repo" || exit 2
@@ -55,6 +57,9 @@ SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_BANDS=auto timeout -k 5 "${GA
 status=$?
 if [ "$status" -eq 124 ]; then echo "window_bands: ok"; else bad "window_bands: FAILED (status $status)"; fi
 
+if [ "$ref" = - ]; then
+    echo "menus: not run (no reference)"
+else
 # the menus, the previous main's binary against this one
 rm -rf "${work:?}/menus"   # a run before this one left its car piece there, which is not written twice
 DATA=$data JOBS=${JOBS:-4} EXPECTED=$expected timeout -k 10 1500 "$sh" "$tools/menu_compare.sh" "$ref" "$build/tnfs" "$work/menus" > "$work/menus.log" 2> "$work/menus.err"
@@ -73,6 +78,7 @@ summary=$(grep -xE 'menu_compare: [0-9]+ same, [0-9]+ differ, [0-9]+ failed(, [0
 if [ -n "$summary" ]; then echo "$summary"; fi
 if [ "$status" -ne 0 ]; then bad "menu_compare: FAILED (status $status)"
 elif [ -z "$summary" ]; then bad "menu_compare: FAILED (status 0, no summary)"
+fi
 fi
 
 if [ "$failures" -eq 0 ]; then echo "gate_pictures: ok"; exit 0; fi

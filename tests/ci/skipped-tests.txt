@@ -1,0 +1,8 @@
+# The tests the Gate's runners may skip, "system name" a line (tools/gate_candidate.sh: any other skipped test is RED). The three need a copy of the owner's workspace, which
+# stays on the Mac (tools/local_checks.sh runs them).
+linux editor_real_workspace_ansx
+linux editor_real_workspace_ldiabl
+linux editor_real_workspace_tracks
+macos editor_real_workspace_ansx
+macos editor_real_workspace_ldiabl
+macos editor_real_workspace_tracks

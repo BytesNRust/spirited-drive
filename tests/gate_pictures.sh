@@ -52,6 +52,11 @@ run() {   # run ENV...: the checks with the made-up tools; its output in $out, i
 }
 has() { printf '%s\n' "$out" | grep -qxF "$1" || fail "no line '$1' in: $out"; }
 
+# no reference binary ("-"): the checks that need none, and it says the menus were not run
+out=$(env SECRET=$secret FAKE_MD5="$repo/tests/golden/frames.md5" GATE_TOOLS="$tools" GATE_SH=sh GATE_DATA="$work/data" FAKE_MENUS=walk sh "$repo/tools/gate_pictures.sh" - "$work/build" "$work/out" 2>&1) || fail "no reference: $out"
+has "menus: not run (no reference)"
+has "golden: 15 same, 0 DIFF, 0 missing"
+
 run FAKE_GOLDEN=good
 [ $rc -eq 0 ] || fail "all good is status $rc: $out"
 has "golden: 15 same, 0 DIFF, 0 missing"
