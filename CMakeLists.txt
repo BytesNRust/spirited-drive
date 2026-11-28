@@ -230,8 +230,10 @@ target_compile_options(tnfs_core PRIVATE ${TNFS_WARNINGS})
 # What goes into a file's print (the generated TRI) must not depend on the machine: arm64 fuses a*b+c into one rounding by default and
 # x86 does not, so the same layout gave different bytes. Off for the files that make the bytes of a package; the editor's join them
 # as they arrive. (Not all of core: tri_reverse runs in a race and is left as recorded replays have it.)
+# terrain_light.c too: the night's and the dawn's light made from the terrain is the same on every machine (fused, Coastal 1's dawn
+# was another on Apple Silicon; tests/track_light_fingerprint.txt).
 if(NOT MSVC)
-    set_source_files_properties(core/formats/track_gen.c core/formats/track_trace.c core/formats/track_trace_sides.c core/formats/track_trace_bank.c core/formats/track_trace_lanes.c core/formats/track_trace_height.c core/formats/track_trace_fence.c core/formats/track_trace_stretch.c core/formats/track_trace_strip.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+    set_source_files_properties(core/formats/track_gen.c core/formats/track_trace.c core/formats/track_trace_sides.c core/formats/track_trace_bank.c core/formats/track_trace_lanes.c core/formats/track_trace_height.c core/formats/track_trace_fence.c core/formats/track_trace_stretch.c core/formats/track_trace_strip.c game/race/terrain_light.c PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 
 # The recovered game logic: platform-independent, links no SDL.
@@ -2050,7 +2052,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(light_drive_results_game PROPERTIES TIMEOUT 700 SKIP_RETURN_CODE 77)
         add_test(NAME light_drive_setup_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_drive_setup_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original $<TARGET_FILE:test_editor_light_drive> WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         add_test(NAME first_start_boot_picture COMMAND sh ${CMAKE_SOURCE_DIR}/tests/first_start_boot_picture.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-        set_tests_properties(first_start_boot_picture PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+        set_tests_properties(first_start_boot_picture PROPERTIES TIMEOUT 150 SKIP_RETURN_CODE 77)
         set_tests_properties(light_drive_setup_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         endif()
         add_test(NAME dash_light_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_light_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
