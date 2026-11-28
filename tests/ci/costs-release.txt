@@ -24,7 +24,8 @@
 31.8 track_menus_card
 30.7 car_card_menus_cards
 30.4 car_card_menus_steps
-28.4 editor_headless_track_b
+17.0 editor_headless_track_b
+11.4 editor_headless_track_e
 28.3 car_card_menus_names
 27.9 ui_kit_check
 27.7 showcase_setup_tile_restomod

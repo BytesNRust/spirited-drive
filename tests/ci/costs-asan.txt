@@ -38,7 +38,8 @@
 33.3 editor_first_start_flow
 33.1 tunnel_pool_lamps_game_AL3_day_out
 31.8 car_lit_all_game_CY
-31.7 editor_headless_track_b
+19.0 editor_headless_track_b
+12.7 editor_headless_track_e
 31.7 tunnel_pool_lamps_game_AL1_night_in
 31.6 tunnel_pool_lamps_game_AL3_night_in
 31.5 qfs_encode_cd
