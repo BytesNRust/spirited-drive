@@ -115,7 +115,7 @@ jobs:
           nix develop -c ctest --test-dir build -I "$select" --timeout 1200 -j "$(nproc)"
       - name: Skipped parts
         if: always()
-        run: sh tools/ci_skipped_parts.sh build
+        run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt linux
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
@@ -203,7 +203,7 @@ jobs:
           ctest --test-dir build -I "$select" --timeout 1200 -j "$(sysctl -n hw.ncpu)"
       - name: Skipped parts
         if: always()
-        run: sh tools/ci_skipped_parts.sh build
+        run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # tools/gate_pictures.sh with made-up tools in place of the picture checks: whatever they print, only its verdict lines come out (the CI log is public and the real tools' output
 # carries what they read from the CD), and each way of failing is a failure. No game, no CD data.
-# The same for tools/ci_skipped_parts.sh: the number of SKIPPED-PART lines of a test log, and nothing else of it.
+# The same for tools/ci_skipped_parts.sh: the names of a test log's SKIPPED-PART lines against the expected list, and nothing else of the log.
 # usage: gate_pictures.sh REPO
 set -u
 repo=${1:?usage: gate_pictures.sh REPO}
@@ -80,10 +80,34 @@ refused "menu added-setup: left out" FAKE_MENUS=leftout
 refused "menu_compare: FAILED (status 0, no summary)" FAKE_MENUS=silent
 
 mkdir -p "$work/b/Testing/Temporary"
-printf '%s\nSKIPPED-PART: a: %s\n%s\nSKIPPED-PART: b\n' $secret $secret $secret > "$work/b/Testing/Temporary/LastTest.log"
-out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/b" 2>&1) || fail "ci_skipped_parts: $out"
-[ "$out" = "skipped parts: 2" ] || fail "ci_skipped_parts says: $out"
-if out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/none" 2>&1); then fail "ci_skipped_parts with no test log passed: $out"; fi
+log=$work/b/Testing/Temporary/LastTest.log
+printf '# a comment\nlinux a\nlinux b\nmacos a\n' > "$work/expected"
+parts() {   # parts SYSTEM NAME...: a test log with a SKIPPED-PART line a name, and test output around them; the tool's output in $out, its status in $rc
+    system=$1; shift
+    { echo "$secret"; for n in "$@"; do echo "SKIPPED-PART: $n: $secret"; echo "$secret"; done; } > "$log"
+    out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/b" "$work/expected" "$system" 2>&1)
+    rc=$?
+    case $out in *"$secret"*) fail "ci_skipped_parts let the test log out ($system $*): $out" ;; esac
+}
+parts linux a b; [ $rc -eq 0 ] && [ "$out" = "skipped parts: 2 (a b)" ] || fail "the expected parts: status $rc, $out"
+parts linux; [ $rc -eq 0 ] && [ "$out" = "skipped parts: 0" ] || fail "no skipped part: status $rc, $out"
+parts linux a c; [ $rc -ne 0 ] || fail "a part not on the list passed: $out"
+has "skipped parts: NOT EXPECTED: c"
+parts linux a a; [ $rc -ne 0 ] || fail "a part skipped more often than listed passed: $out"
+has "skipped parts: NOT EXPECTED: a"
+parts macos a b; [ $rc -ne 0 ] || fail "another system's part passed: $out"
+has "skipped parts: NOT EXPECTED: b"
+parts linux "/$secret/x"; [ $rc -ne 0 ] || fail "a part with no name passed: $out"
+has "skipped parts: NOT EXPECTED: (a line with no name)"
+rm "$log"
+if out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/b" "$work/expected" linux 2>&1); then fail "ci_skipped_parts with no test log passed: $out"; fi
+if out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/b" "$work/no-list" linux 2>&1); then fail "ci_skipped_parts with no list passed: $out"; fi
+# the repository's own list: "system name" lines, and every name is one a test says
+grep -v '^#' "$repo/tests/ci/skipped-parts.txt" | while read -r system name rest; do
+    case $system in linux | macos) ;; *) echo "bad system '$system'" ;; esac
+    [ -z "$rest" ] && grep -q "SKIPPED-PART: $name:" "$repo"/tests/*.sh || echo "no test says SKIPPED-PART: $name"
+done > "$work/list.bad"
+[ -s "$work/list.bad" ] && fail "tests/ci/skipped-parts.txt: $(cat "$work/list.bad")"
 
 [ "$failures" -eq 0 ] && echo "gate_pictures: ok"
 exit "$failures"
