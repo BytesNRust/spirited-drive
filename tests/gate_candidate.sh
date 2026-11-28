@@ -20,6 +20,7 @@ git commit -q --allow-empty -m base && git push -q origin main
 base=$(git rev-parse HEAD)
 mkdir -p tests/ci
 printf '# a comment\nlinux editor_real_workspace_ansx\nmacos editor_real_workspace_ansx\n' > tests/ci/skipped-tests.txt
+printf 'linux tests 9\nlinux sanitizers 9\nmacos tests 9\nmacos sanitizers 9\n' > tests/ci/test-counts.txt
 git add tests/ci && git commit -q -m batch
 h=$(git rev-parse HEAD)
 
@@ -29,6 +30,8 @@ cat > "$work/gh" <<'SH'
 case "$1 $2" in
 "workflow run") echo "$*" >> "$W/dispatched"; git -C "$W/origin.git" rev-parse gate-candidate > "$W/ran" ;;
 "run list")
+    if [ "${FAKE_LIST_FAILS_ONCE:-}" = 1 ] && [ ! -f "$W/listed" ]; then : > "$W/listed"; exit 1; fi
+    [ -z "${FAKE_OLD_RUN:-}" ] || echo "5 $FAKE_OLD_RUN"
     if [ -f "$W/ran" ] && [ "${FAKE_NO_RUN:-}" != 1 ]; then echo "7 ${FAKE_SHA:-$(cat "$W/ran")}"; fi
     echo "3 0000000000000000000000000000000000000000" ;;
 "run view")
@@ -39,14 +42,14 @@ case "$1 $2" in
         left_out=skipped   # the conclusion of a job that did not run
         printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1" "$left_out	gate · macos"
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
-        [ "${FAKE_MACOS:-}" != 1 ] || echo "success	gate · macos (tests, 1)"
+        [ "${FAKE_MACOS:-}" != 1 ] || printf '%s\n' "success	gate · macos (tests, 1)" "success	gate · macos (sanitizers, 1)"
         echo "success	gate" ;;
     *--log*)
         line() { printf '%s\tx\t2026-01-01T00:00:00.0Z %s\n' "$1" "$2"; }
         shard() {   # shard JOB: what a test job's log says
             line "$1" "cd-data: unpacked"
             line "$1" "  1/9 Test  #648: editor_real_workspace_ansx .......***Skipped   0.02 sec"
-            case $1 in *sanitizers*) line "$1" "100% tests passed out of 9" ;;   # a newer ctest (macOS runners) with nothing failed
+            case $1 in *sanitizers*) line "$1" "100% tests passed out of ${FAKE_COUNT:-9}" ;;   # a newer ctest (macOS runners) with nothing failed
             *) line "$1" "100% tests passed, 0 tests failed out of 9" ;; esac
         }
         shard "gate · tests · shard 1"
@@ -55,7 +58,8 @@ case "$1 $2" in
         if [ "${FAKE_NO_CD:-}" = 1 ]; then line "gate · sanitizers · shard 1" "100% tests passed, 0 tests failed out of 7"
         elif [ "${FAKE_NO_SUMMARY:-}" = 1 ]; then line "gate · sanitizers · shard 1" "cd-data: unpacked"
         else shard "gate · sanitizers · shard 1"; fi
-        [ "${FAKE_MACOS:-}" != 1 ] || shard "gate · macos (tests, 1)"
+        [ "${FAKE_MACOS:-}" != 1 ] || { shard "gate · macos (tests, 1)"; shard "gate · macos (sanitizers, 1)"; }
+        [ -z "${FAKE_BAD_BYTES:-}" ] || printf 'gate · tests · shard 1\tx\t2026-01-01T00:00:00.0Z \377\376 \303\n'
         printf 'gate · sanitizers · shard 1\tx\t2026-01-01T00:00:00.0Z \033[36;1mecho cd-data: unpacked\033[0m\n'
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "gate · pictures" "cd-data: unpacked" ;;
     esac ;;
@@ -63,7 +67,7 @@ esac
 SH
 chmod +x "$work/gh"
 run() {   # run ENV... : the script on $h; its output in $out, its status in $rc
-    rm -f "$work/dispatched" "$work/ran"
+    rm -f "$work/dispatched" "$work/ran" "$work/listed"
     out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 GATE_POLL_TRIES=3 GATE_WAIT_POLLS=3 "$@" sh "$repo/tools/gate_candidate.sh" "$h" 2>&1)
     rc=$?
 }
@@ -87,6 +91,9 @@ printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) " || fail "a run with ma
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
 grep -q -- "--ref gate-candidate" "$work/dispatched" && grep -q -- "base=$base" "$work/dispatched" || fail "dispatched: $(cat "$work/dispatched")"
 env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true >/dev/null 2>&1
+rm -f "$work/dispatched" "$work/ran"
+out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true 2>&1)
+has "^GREEN $h .* inputs: -f macos=true$" || fail "the GREEN line does not list the inputs: $out"
 grep -q -- "-f macos=true" "$work/dispatched" || fail "an extra input is not passed on: $(cat "$work/dispatched")"
 
 red "failure" FAKE_CONCLUSION=failure
@@ -96,7 +103,21 @@ red "skipped and not expected: some_walk" FAKE_SKIP=some_walk
 red "not run: some_test" FAKE_NOT_RUN=some_test
 red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1
 red "gave up" FAKE_HANG=1
+red "fewer tests than tests/ci/test-counts.txt: sanitizers ran 7, expected 9" FAKE_COUNT=7
 red "no run" FAKE_NO_RUN=1
+# a log with bytes that are no text, read in a UTF-8 locale, is still read
+run FAKE_BAD_BYTES=1 LC_ALL=en_US.UTF-8
+[ $rc -eq 0 ] && has -x "tests run: 9 tests, 9 sanitizers; .*" || fail "a log with odd bytes: status $rc: $out"
+# an awk that fails on the tests: never GREEN
+mkdir "$work/badawk"
+printf '#!/bin/sh\ncase "$*" in *allowed*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v awk)" > "$work/badawk/awk"
+chmod +x "$work/badawk/awk"
+red "awk failed" "PATH=$work/badawk:$PATH"
+# the first list of runs fails while an earlier run of the same hash is there: nothing is pushed or run, the old run is not taken
+run FAKE_LIST_FAILS_ONCE=1 FAKE_OLD_RUN="$h" FAKE_NO_RUN=1
+[ $rc -eq 2 ] && [ ! -f "$work/dispatched" ] || fail "a failed first list: status $rc: $out"
+if has "^GREEN"; then fail "an old run of the same hash is GREEN: $out"; fi
+run FAKE_NOTHING=1
 red "no run" FAKE_SHA=1111111111111111111111111111111111111111
 
 # a hash that is not ahead of main is not run at all

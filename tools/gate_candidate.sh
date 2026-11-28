@@ -2,16 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), runs gate.yml there with the current
 # origin/main as the pictures' base, waits, and prints GREEN or RED with the exact hash tested. GREEN means: a successful run of that very hash, with its pictures job, in which
-# every job that ran took the CD data, every test job gave ctest's summary, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
+# every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
 # whether macOS ran (linux) / (linux+macos). It never pushes to main: after GREEN, `git push origin HASH:refs/heads/main` (refused if main moved, then run this again).
 # usage: gate_candidate.sh [HASH [gh workflow run's own arguments, e.g. -f macos=true -f expected_menus="content"]]      (HASH: default HEAD)
 # Exit 0 GREEN, 1 RED, 2 nothing was run. GATE_WAIT_POLLS bounds the wait for the run's end (default 180, a poll a minute). GH (the gh command), GATE_POLL_SECONDS and
 # GATE_POLL_TRIES are for tests/gate_candidate.sh.
 set -u
+export LC_ALL=C   # a log holds any bytes: a multibyte locale's awk stops at one it cannot decode
 gh=${GH:-gh}
 branch=gate-candidate
 h=$(git rev-parse --verify -q "${1:-HEAD}^{commit}") || { echo "gate_candidate: no commit '${1:-HEAD}'"; exit 2; }
 [ $# -gt 0 ] && shift
+inputs="$*"
 pause=${GATE_POLL_SECONDS:-60}
 tries=${GATE_POLL_TRIES:-20}   # how often the new run is looked for before it is given up
 work=$(mktemp -d) || exit 2
@@ -26,7 +28,9 @@ own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' tools/gate_pictu
 [ -z "$own" ] || echo "NOTE: the batch changes the Gate itself: $own"
 
 runs() { "$gh" run list -w gate.yml -b $branch -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
-last=$(runs | sort -n | tail -1 | cut -d' ' -f1)
+# without this list an earlier run of the same hash would pass for the new one: nothing is run
+before=$(runs) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
+last=$(printf '%s\n' "$before" | sort -n | tail -1 | cut -d' ' -f1)
 
 there=$(git ls-remote origin "refs/heads/$branch" | cut -f1)   # the lease: what the branch holds now, or that it is not there
 git push -q --force-with-lease="refs/heads/$branch:$there" origin "$h:refs/heads/$branch" || { echo "gate_candidate: the push to $branch failed"; exit 2; }
@@ -52,16 +56,18 @@ done
 
 red=
 conclusion=$("$gh" run view "$id" --json conclusion -q .conclusion)
-"$gh" run view "$id" --json jobs -q '.jobs[] | "\(.conclusion)\t\(.name)"' > "$work/jobs"
-"$gh" run view "$id" --log > "$work/log"
+fetched=1
+"$gh" run view "$id" --json jobs -q '.jobs[] | "\(.conclusion)\t\(.name)"' > "$work/jobs" || fetched=0
+"$gh" run view "$id" --log > "$work/log" || fetched=0
 if [ "$conclusion" != success ]; then
     red="the run ended in $conclusion: $(awk -F'\t' '$1 != "success" && $1 != "skipped" && $2 != "gate" { printf "%s; ", $2 }' "$work/jobs")"
 fi
+[ "$fetched" = 1 ] || red="${red:+$red }the run's jobs or log could not be fetched; "
 # every job that ran, the summary "gate" aside, says the data was unpacked (fetch.sh's one line)
 without=$(awk -F'\t' '
     NR == FNR { if ($0 ~ /Z cd-data: unpacked$/) got[$1] = 1; next }
     $1 != "skipped" && $2 != "gate" { n++; if (!($2 in got)) printf "%s; ", $2 }
-    END { if (!n) printf "no job ran; " }' "$work/log" "$work/jobs")
+    END { if (!n) printf "no job ran; " }' "$work/log" "$work/jobs") || without="(the log could not be read); "
 [ -z "$without" ] || red="${red:+$red }no CD data in: $without"
 grep -q "^success	gate · pictures$" "$work/jobs" || red="${red:+$red }no successful pictures job"
 
@@ -87,7 +93,8 @@ awk -F'\t' '
         for (j in test_job) if (!(j in summary)) print "nosummary " j
         for (k in total) print "total " total[k] " " k
         for (s in skipped) print "skipped " s
-    }' "$work/jobs" "$work/allowed" "$work/log" | sort -u > "$work/tests"
+    }' "$work/jobs" "$work/allowed" "$work/log" > "$work/raw" || red="${red:+$red }the tests in the log could not be read (awk failed); "
+sort -u "$work/raw" > "$work/tests" || red="${red:+$red }the tests could not be sorted; "
 pick() { sed -n "s/^$1 //p" "$work/tests" | tr '\n' ' ' | sed 's/ $//'; }
 [ -z "$(pick unexpected)" ] || red="${red:+$red }skipped and not expected: $(pick unexpected); "
 [ -z "$(pick notrun)" ] || red="${red:+$red }not run: $(pick notrun); "
@@ -98,5 +105,19 @@ skipped=$(pick skipped)
 echo "tests run: ${totals:-none}; skipped: ${skipped:-none}"
 if awk -F'\t' '$1 != "skipped" && $2 ~ /macos/ { found = 1 } END { exit !found }' "$work/jobs"; then ran="linux+macos"; else ran=linux; fi
 
+# a test that is no longer registered fails nothing: each kind ran at least its count (raise the counts as tests are added)
+git show "$h:tests/ci/test-counts.txt" > "$work/counts" 2>/dev/null || : > "$work/counts"
+short=$(awk -v ran="$ran" '
+    FILENAME == ARGV[1] { if ($1 == "total") { n = $2; sub(/^total [0-9]+ /, ""); got[$0] = n } next }
+    $1 == "linux" || ($1 == "macos" && ran == "linux+macos") {
+        k = ($1 == "macos" ? "macos " : "") $2; listed[k] = 1
+        if (got[k] + 0 < $3 + 0) printf "%s ran %d, expected %d; ", k, got[k], $3
+    }
+    END {
+        split("tests,sanitizers" (ran == "linux+macos" ? ",macos tests,macos sanitizers" : ""), need, ",")
+        for (i in need) if (!(need[i] in listed)) printf "no expected count for %s; ", need[i]
+    }' "$work/tests" "$work/counts") || short="(the counts could not be compared); "
+[ -z "$short" ] || red="${red:+$red }fewer tests than tests/ci/test-counts.txt: $short"
+
 if [ -n "$red" ]; then verdict RED ": $red(run $id, base $base)"; exit 1; fi
-verdict GREEN " ($ran) (run $id, base $base)"
+verdict GREEN " ($ran) (run $id, base $base)${inputs:+ inputs: $inputs}"

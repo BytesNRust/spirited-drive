@@ -16,7 +16,7 @@ mkdir -p "$r/tools" "$r/build/release"
 cp "$repo/tools/local_checks.sh" "$r/tools/"
 printf 'echo "$*" >> "$W/pictures.args"\necho "gate_pictures: made up"\nexit "${FAKE_PICTURES:-0}"\n' > "$r/tools/gate_pictures.sh"
 printf 'build/\n' > "$r/.gitignore"
-: > "$r/build/release/CMakeCache.txt"
+echo "CMAKE_HOME_DIRECTORY:INTERNAL=$r" > "$r/build/release/CMakeCache.txt"
 git init -q -b main "$r" && git -C "$r" add . && git -C "$r" commit -q -m one || exit 1
 one=$(git -C "$r" rev-parse HEAD)
 cat > "$work/ctest" <<'SH'
@@ -61,6 +61,13 @@ red "NOT PASSED: editor_ui_io_light" FAKE_NAME=editor_ui_io_light FAKE_RESULT=
 red "the build failed" FAKE_BUILD=1
 red "compiler warnings" "FAKE_WARNING=/x/a.c:1:2: warning: unused variable [-Wunused-variable]"
 red "pictures FAILED" FAKE_PICTURES=1
+# a build folder configured from another tree, or one that does not say: nothing is built
+for from in "CMAKE_HOME_DIRECTORY:INTERNAL=$work" "OTHER=1"; do
+    echo "$from" > "$r/build/release/CMakeCache.txt"
+    run "$one" FAKE_NOTHING=1
+    [ $rc -ne 0 ] && [ ! -f "$work/cmake.args" ] || fail "a build folder with '$from' was used: $out"
+done
+echo "CMAKE_HOME_DIRECTORY:INTERNAL=$r" > "$r/build/release/CMakeCache.txt"
 # another commit, or a tree that is not the commit's: nothing is built
 echo x > "$r/new.c"
 run "$one" FAKE_NOTHING=1

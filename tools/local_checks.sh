@@ -5,7 +5,7 @@
 #   the tests CI cannot run: editor_real_workspace_* need a copy of the owner's migrated workspace, editor_ui_io(_light) are macOS tests the Gate runs only with macos=true.
 #   Each must run and pass: ctest calls a skipped test a success, this does not;
 #   the golden frames, the render bands and a window run with bands on x86_64 macOS (tools/gate_pictures.sh without the menus).
-# usage: nix develop -c sh tools/local_checks.sh HASH [BUILD_DIR]   (HASH must be checked out with a clean tree; BUILD_DIR default build/release, configured, CD data in original/)
+# usage: nix develop -c sh tools/local_checks.sh HASH [BUILD_DIR]   (HASH must be checked out with a clean tree; BUILD_DIR default build/release, configured from this tree, CD data in original/)
 set -u
 usage="usage: local_checks.sh HASH [BUILD_DIR]"
 given=${1:?$usage}
@@ -15,6 +15,9 @@ h=$(git rev-parse --verify -q "$given^{commit}") || { echo "local_checks: no com
 same_tree() { [ "$(git rev-parse HEAD)" = "$h" ] && [ -z "$(git status --porcelain)" ]; }
 same_tree || { echo "local_checks: $h is not what is checked out with a clean tree (HEAD $(git rev-parse HEAD))"; exit 2; }
 [ -f "$build/CMakeCache.txt" ] || { echo "local_checks: $build is not configured"; exit 2; }
+# a build folder of another worktree would build and test that tree's sources, whatever is checked out here
+home=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build/CMakeCache.txt")
+[ -n "$home" ] && [ "$(cd "$home" 2>/dev/null && pwd -P)" = "$(pwd -P)" ] || { echo "local_checks: $build is configured from '$home', not from $(pwd -P)"; exit 2; }
 work=$(mktemp -d) || exit 2
 trap 'rm -rf "${work:?}"' EXIT
 # a clean build: an incremental one shows only the warnings of the files it compiles again, and a second run none
