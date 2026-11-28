@@ -75,7 +75,7 @@ run() {
 # (L2b: on top; 310,218 is Multiplayer now), the name box (a click is Enter), Central
 TO_CENTRAL="0:WAIT:mark:movie=:60,300:ESC,0:WAIT:mark:screen=game_mode:60,0:CLICK:310:193,0:WAIT:mark:screen=name_box:60,0:CLICK:600:30,0:WAIT:mark:screen=central:60"
 OPTIONS="3000:CLICK:215:450"
-OUT_OF_CENTRAL="3000:CLICK:575:450,0:WAIT:mark:screen=game_mode:60,0:CLICK:580:449"   # Cancel, then Game Mode's Exit (L2b: the bottom right)
+OUT_OF_CENTRAL="3000:CLICK:575:450,0:WAIT:mark:screen=game_mode:60,0:CLICK:320:315"   # Cancel, then Game Mode's Exit (the third big row; game_mode.c EXIT_UP)
 menu() {
   local copy=$out/mods/$1
   [[ -d $copy ]] && find $copy -delete; mkdir -p $copy; [[ -n $MODS ]] && cp -R $MODS/. $copy/
