@@ -19,7 +19,8 @@ same_tree || { echo "local_checks: $h is not what is checked out with a clean tr
 home=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build/CMakeCache.txt")
 [ -n "$home" ] && [ "$(cd "$home" 2>/dev/null && pwd -P)" = "$(pwd -P)" ] || { echo "local_checks: $build is configured from '$home', not from $(pwd -P)"; exit 2; }
 work=$(mktemp -d) || exit 2
-trap 'rm -rf "${work:?}"' EXIT
+status=1
+trap 'if [ "$status" -eq 0 ]; then rm -rf "${work:?}"; else echo "local_checks: the build and picture logs are in $work"; fi' EXIT
 # a clean build: an incremental one shows only the warnings of the files it compiles again, and a second run none
 "${CMAKE:-cmake}" --build "$build" --clean-first > "$work/build.log" 2>&1 || { grep -m20 -E 'error|FAILED' "$work/build.log"; echo "local_checks: the build failed"; exit 1; }
 status=0

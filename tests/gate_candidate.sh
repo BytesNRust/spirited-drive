@@ -105,6 +105,9 @@ red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1
 red "gave up" FAKE_HANG=1
 red "fewer tests than tests/ci/test-counts.txt: sanitizers ran 7, expected 9" FAKE_COUNT=7
 red "no run" FAKE_NO_RUN=1
+rm -f "$work/dispatched" "$work/ran"
+out=$(env W="$work" GH="$work/gh" sh "$repo/tools/gate_candidate.sh" "$h" -f base=abc 2>&1)
+[ $? -eq 2 ] && [ ! -f "$work/dispatched" ] || fail "a base given as an input was run: $out"
 # a log with bytes that are no text, read in a UTF-8 locale, is still read
 run FAKE_BAD_BYTES=1 LC_ALL=en_US.UTF-8
 [ $rc -eq 0 ] && has -x "tests run: 9 tests, 9 sanitizers; .*" || fail "a log with odd bytes: status $rc: $out"

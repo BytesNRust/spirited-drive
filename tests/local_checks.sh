@@ -61,6 +61,9 @@ red "NOT PASSED: editor_ui_io_light" FAKE_NAME=editor_ui_io_light FAKE_RESULT=
 red "the build failed" FAKE_BUILD=1
 red "compiler warnings" "FAKE_WARNING=/x/a.c:1:2: warning: unused variable [-Wunused-variable]"
 red "pictures FAILED" FAKE_PICTURES=1
+kept=$(printf '%s\n' "$out" | sed -n 's/^local_checks: the build and picture logs are in //p')
+[ -f "$kept/build.log" ] || fail "a failed run does not keep its logs: $out"
+[ -z "$kept" ] || rm -rf "${kept:?}"
 # a build folder configured from another tree, or one that does not say: nothing is built
 for from in "CMAKE_HOME_DIRECTORY:INTERNAL=$work" "OTHER=1"; do
     echo "$from" > "$r/build/release/CMakeCache.txt"

@@ -14,6 +14,8 @@ branch=gate-candidate
 h=$(git rev-parse --verify -q "${1:-HEAD}^{commit}") || { echo "gate_candidate: no commit '${1:-HEAD}'"; exit 2; }
 [ $# -gt 0 ] && shift
 inputs="$*"
+# the base is the script's to say: a second one would change what the pictures are compared with while the verdict names main's
+for a in "$@"; do case $a in base=*|*[!A-Za-z_]base=*) echo "gate_candidate: 'base' is not an input to give"; exit 2 ;; esac; done
 pause=${GATE_POLL_SECONDS:-60}
 tries=${GATE_POLL_TRIES:-20}   # how often the new run is looked for before it is given up
 work=$(mktemp -d) || exit 2
@@ -24,7 +26,8 @@ base=$(git rev-parse FETCH_HEAD)
 [ "$base" != "$h" ] && git merge-base --is-ancestor "$base" "$h" || { echo "gate_candidate: $h is not ahead of origin/main ($base): rebase first"; exit 2; }
 
 # the batch's own gate.yml, cd-data action, shards and lists are what runs: say it when it changes them
-own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' tools/gate_pictures.sh tests/ci | tr '\n' ' ')
+own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' tools/gate_pictures.sh tools/gate_candidate.sh tools/golden_frames.sh tools/frame_compare.sh tools/menu_compare.sh \
+    tools/menu_walk.sh tests/golden tests/ci flake.nix flake.lock | tr '\n' ' ')
 [ -z "$own" ] || echo "NOTE: the batch changes the Gate itself: $own"
 
 runs() { "$gh" run list -w gate.yml -b $branch -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
@@ -119,5 +122,5 @@ short=$(awk -v ran="$ran" '
     }' "$work/tests" "$work/counts") || short="(the counts could not be compared); "
 [ -z "$short" ] || red="${red:+$red }fewer tests than tests/ci/test-counts.txt: $short"
 
-if [ -n "$red" ]; then verdict RED ": $red(run $id, base $base)"; exit 1; fi
+if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base)"; exit 1; fi
 verdict GREEN " ($ran) (run $id, base $base)${inputs:+ inputs: $inputs}"
