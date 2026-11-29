@@ -134,7 +134,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [tests, sanitizers]
+        build: [sanitizers, tests]   # GitHub queues them in this order, and the longest ones must be the first to get one of the 5 macOS slots
         shard: [1, 2, 3]
         exclude:
           - { build: tests, shard: 3 }
@@ -281,8 +281,10 @@ jobs:
 
   # the golden frames, the render bands and a window run on an Intel Mac (clang, x86_64), which no other job with the CD data covers; the build is of everything, for clang's x86_64
   # warnings. The menus stay with the Linux job (tools/gate_pictures.sh with "-" as the reference). The ccache is the one Nightly's Intel job saves on main
+  # after the Linux tests (some 5 minutes): by then the macOS shards hold their slots, and this short job takes one as a short shard frees it
   pictures-intel:
     name: gate · pictures intel
+    needs: test
     runs-on: macos-15-intel
     timeout-minutes: 60
     environment: cd-data

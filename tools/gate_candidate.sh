@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), where that push starts gate.yml
-# (main's required check "gate" counts only a run a push started), with origin/main as the pictures' base and the macOS jobs; dispatches checks.yml there too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
+# (main's required check "gate" counts only a run a push started), with origin/main as the pictures' base and the macOS jobs; once those jobs hold macOS runners (GitHub gives 5 at
+# once: the long ones first; GATE_SLOT_POLLS polls at most, default 5), dispatches checks.yml there too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
 # or RED with the exact hash tested. A batch that touches what the packages are made of (CMake files, the packaging scripts, what they copy, the release workflows) gets Build
 # Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its two pictures jobs (Linux and Intel Mac), in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
@@ -54,11 +55,6 @@ if [ "$there" = "$h" ]; then
     there=
 fi
 git push -q --force-with-lease="refs/heads/$branch:$there" origin "$h:refs/heads/$branch" || { echo "gate_candidate: the push to $branch failed"; exit 2; }
-"$gh" workflow run checks.yml --ref $branch || { echo "gate_candidate: Checks was not dispatched"; exit 2; }
-if [ -n "$packaged" ]; then
-    echo "gate_candidate: the batch touches the packages ($packaged, ...): Build Test too"
-    "$gh" workflow run build-test.yml --ref $branch || { echo "gate_candidate: Build Test was not dispatched"; exit 2; }
-fi
 
 verdict() { echo "$1 $h${2}"; }
 # appeared WORKFLOW LAST: the id of the run of this hash that is newer than LAST, looked for a while
@@ -82,6 +78,19 @@ completed() {
     done
 }
 id=$(appeared gate.yml "$last") || { verdict RED ": no run of this hash appeared (look at the Actions page)"; exit 1; }
+# the other runs' Mac jobs would take runners the Gate's long macOS shards are waiting for, and set the whole wait: they go after those have started, or after a bounded while
+n=0
+while [ "$n" -lt "${GATE_SLOT_POLLS:-5}" ]; do
+    "$gh" run view "$id" --json jobs -q '.jobs[] | "\(.status)\t\(.name)"' |
+        awk -F'\t' '$2 ~ /^gate · macos / { n++; if ($1 != "in_progress" && $1 != "completed") waiting++ } END { exit !(n && !waiting) }' && break
+    n=$((n + 1))
+    sleep "$pause"
+done
+"$gh" workflow run checks.yml --ref $branch || { echo "gate_candidate: Checks was not dispatched (the Gate's run $id goes on)"; exit 2; }
+if [ -n "$packaged" ]; then
+    echo "gate_candidate: the batch touches the packages ($packaged, ...): Build Test too"
+    "$gh" workflow run build-test.yml --ref $branch || { echo "gate_candidate: Build Test was not dispatched"; exit 2; }
+fi
 checks=$(appeared checks.yml "$last_checks") || { verdict RED ": no Checks run of this hash appeared (look at the Actions page)"; exit 1; }
 pack=
 if [ -n "$packaged" ]; then

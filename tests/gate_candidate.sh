@@ -31,7 +31,7 @@ h=$(git rev-parse HEAD)
 cat > "$work/gh" <<'SH'
 #!/bin/sh
 case "$1 $2" in
-"workflow run") echo "$*" >> "$W/dispatched"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac ;;
+"workflow run") echo "$*" >> "$W/dispatched"; echo "dispatch $3" >> "$W/events"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac ;;
 "run list")
     case "$*" in
     *"-w build-test.yml"*"-e workflow_dispatch"*)
@@ -70,6 +70,11 @@ case "$1 $2" in
     case "$*" in
     *"--json status"*) if [ "${FAKE_HANG:-}" = 1 ]; then echo in_progress; else echo completed; fi ;;
     *"--json conclusion"*) echo "${FAKE_CONCLUSION:-success}" ;;
+    *"--json jobs"*'(.status)'*)   # where the macOS shards are: queued the first FAKE_QUEUED askings
+        echo ask >> "$W/asked"
+        if [ "$(wc -l < "$W/asked")" -le "${FAKE_QUEUED:-0}" ]; then at=queued; else at=in_progress; fi
+        echo "$at" >> "$W/events"
+        printf '%s\n' "completed	gate · tests · shard 1" "in_progress	gate · macos (sanitizers, 1)" "$at	gate · macos (sanitizers, 2)" ;;
     *"--json jobs"*)
         left_out=skipped   # the conclusion of a job that did not run
         printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1"
@@ -102,7 +107,7 @@ esac
 SH
 chmod +x "$work/gh"
 run() {   # run ENV... : the script on $h; its output in $out, its status in $rc
-    rm -f "$work/dispatched" "$work/ran" "$work/listed"
+    rm -f "$work/dispatched" "$work/ran" "$work/listed" "$work/asked" "$work/events"
     out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 GATE_POLL_TRIES=3 GATE_WAIT_POLLS=3 "$@" sh "$repo/tools/gate_candidate.sh" "$h" 2>&1)
     rc=$?
 }
@@ -125,6 +130,11 @@ if grep -q "build-test.yml" "$work/dispatched"; then fail "a batch that touches 
 [ "$(git -C "$work/origin.git" rev-parse gate-candidate)" = "$h" ] || fail "gate-candidate does not hold the hash"
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
 grep -q "checks.yml --ref gate-candidate" "$work/dispatched" || fail "Checks is not dispatched: $(cat "$work/dispatched")"
+# the Mac's other runs are dispatched only when the Gate's macOS shards have their runners, or after a bounded while
+run FAKE_QUEUED=2
+[ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued in_progress dispatch checks.yml " ] || fail "Checks does not wait for the macOS shards: status $rc: $(cat "$work/events")"
+run FAKE_QUEUED=99 GATE_SLOT_POLLS=2
+[ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued dispatch checks.yml " ] || fail "shards that stay queued: status $rc: $(cat "$work/events")"
 # the same hash again: the branch holds it already, and the Gate still gets a new run
 run FAKE_NOTHING=1
 [ $rc -eq 0 ] || fail "a second run of the same hash: status $rc: $out"
