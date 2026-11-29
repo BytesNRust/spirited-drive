@@ -46,6 +46,7 @@ On first start, point the game at your CD, folder or ISO. It copies what it need
 
 ## Fixes
 
+- **Network play**: safer handling of data received from other computers.
 - **Windows**: with the display scaled to 125% or 150%, Whole scaling in a window no longer leaves a thick black frame around the picture.
 - **Windows**: frames follow the display's vertical sync when its refresh rate fits the game's, for a steadier picture.
 - **Windows**: game files of 2 GB or more are accepted.
