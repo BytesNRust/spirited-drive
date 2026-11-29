@@ -137,7 +137,8 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          nix develop -c cmake --build build 2>&1 | tee build.log
+          # the leak step has edited tracked files: nix's own "warning: Git tree is dirty" must not reach build.log, which is searched for the compiler's warnings
+          nix develop --no-warn-dirty -c cmake --build build 2>&1 | tee build.log
       # main's gate saves the sanitizers' ccache too (Nightly's alone falls a day of merges behind); never from a branch. One shard is enough: all of them build the same. It holds
       # the compiler's objects of the repository's own sources: no build step reads the CD data
       - name: Save the sanitizers' ccache (main only)

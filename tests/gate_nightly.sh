@@ -127,6 +127,9 @@ for job in test test-macos pictures pictures-intel packages; do
         fail "gate.yml's job $job does not wait for needs.plan.outputs.run"
 done
 grep -q 'secrets: inherit' "$gate" && fail "gate.yml hands its secrets to a called workflow"
+# the leak step edits tracked files: a "nix develop" whose output is searched for compiler warnings must not add its own "warning: Git tree ... is dirty" to it
+dirty=$(grep -n 'nix develop .*tee build\.log' "$gate" | grep -v -- '--no-warn-dirty' || true)
+[ -z "$dirty" ] || fail "gate.yml's build log would hold nix's dirty-tree warning: $dirty"
 has "$bt" "  workflow_call:"
 bad=$(grep -nE 'environment:|cd-data|secrets\.' "$bt" || true)
 [ -z "$bad" ] || fail "build-test.yml, called by the Gate, holds the data's names: $bad"
