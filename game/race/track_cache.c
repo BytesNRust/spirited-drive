@@ -73,7 +73,8 @@ void track_cache_window(const TrackWindowOps *ops, TrackCacheWindow *w, int32_t 
     }
     /* port: the loops above fill the window only from a start near segment 0 (the head's masked sentinel is 242, and `fold` leaves a jump from -9999
      * far past `behind`, so the jump's own reset never runs): anywhere else they load a few segments at the back and none ahead, so the road ahead
-     * is empty. The segments ahead of the camera are loaded here, those the loops loaded again with the same record. */
+     * is empty. The segments ahead of the camera and the ones the window keeps behind it (the mirror's) are loaded here, those the loops loaded again
+     * with the same record; behind first, so that on a ring too short for both the road ahead is the one left. */
     if (unloaded)
-        for (int32_t i = 0; i < w->ahead; i++) ops->load(ops->ctx, x_add(segment, i));
+        for (int32_t i = x_sub(w->ahead, w->behind); i < w->ahead; i++) ops->load(ops->ctx, x_add(segment, i));
 }

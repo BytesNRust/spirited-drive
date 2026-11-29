@@ -43,6 +43,22 @@ static void test_first_call_loads_the_forward_window(void)
     for (int i = 0; i < AHEAD; i++) CHECK(seen.loaded[(210 + i) & (RING - 1)]);
 }
 
+/* and the segments behind it that the window keeps (BEHIND - AHEAD): the mirror reads them. They were left empty, a rear mirror with no road or tunnel in it */
+static void test_first_call_loads_the_segments_behind(void)
+{
+    for (int32_t segment = 0; segment < RING; segment++) {
+        Seen seen;
+        first_call(&seen, segment);
+        int missing = 0;
+        for (int i = 1; i <= BEHIND - AHEAD; i++) missing += !seen.loaded[(segment - i) & (RING - 1)];
+        if (missing != 0) {
+            CHECK_EQ_INT(segment, -1);   /* the segment that failed */
+            CHECK_EQ_INT(missing, 0);
+            return;
+        }
+    }
+}
+
 /* a race's start, near segment 0, still loads what it did: the 14 behind the line and the 30 ahead */
 static void test_a_race_start_is_as_it_was(void)
 {
@@ -56,6 +72,7 @@ static void test_a_race_start_is_as_it_was(void)
 int main(void)
 {
     test_first_call_loads_the_forward_window();
+    test_first_call_loads_the_segments_behind();
     test_a_race_start_is_as_it_was();
     return TEST_REPORT();
 }
