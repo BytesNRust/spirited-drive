@@ -34,6 +34,10 @@ for f in "$own" "$(dirname "$fetch")/blob-workspace.txt"; do
   [ -f "$f" ] || fail "no $f"
   [ -z "$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$f")" ] || sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$f" | grep -qxE '[A-Za-z0-9._-]+ [0-9a-f]{64}' || fail "$f is not 'asset sha256'"
 done
+# the public key new uploads are encrypted for is written down: one line, nothing of a private key
+pub=$(dirname "$fetch")/recipient.txt
+[ "$(grep -v '^#' "$pub" 2>/dev/null | grep -cxE 'age1[0-9a-z]{58}')" = 1 ] && [ "$(grep -vc '^#' "$pub")" = 1 ] || fail "$pub is not one age public key"
+! grep -qi 'AGE-SECRET-KEY' "$pub" || fail "$pub holds a private key"
 # the action unpacks the workspace inside the folder the jobs delete, and only the two jobs that run its tests ask for it
 action=$(dirname "$fetch")/action.yml
 grep -qF '"$RUNNER_TEMP/cd/ws" "$GITHUB_ACTION_PATH/blob-workspace.txt" workspace/tracks/AL1' "$action" || fail "action.yml does not unpack the workspace under RUNNER_TEMP/cd"

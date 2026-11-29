@@ -1,0 +1,3 @@
+# The PUBLIC age key the CD data and the workspace copy are encrypted for (the private one is only the environment cd-data's secret CD_AGE_KEY). Encrypting a new upload needs this line alone:
+# sh tools/pack_workspace.sh BACKUP "$(grep -v '^#' .github/actions/cd-data/recipient.txt)" OUT
+age1m73r08lfk7j2fzncdd8kshvtgrz6ukg96e8auzt8fsm3qwywdatq5xyf6f
