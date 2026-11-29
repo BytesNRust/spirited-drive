@@ -61,7 +61,7 @@ awkout=$(code "$flow" | awk '
     /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { job = $1; seen = 0 }
     /^      - / || /^        uses:/ { if (match($0, /uses: *[^ ]+/)) { u = substr($0, RSTART + 5, RLENGTH - 5); gsub(/^ +/, "", u); if (u !~ /^actions\/checkout@/ && !seen) { if (u == "./.github/actions/cd-data") { seen = 1; held[job] = 1 } else first[job] = u } } }
     /rm -rf "\$\{RUNNER_TEMP:\?\}\/cd"/ { del[job] = 1 }
-    END { for (j in held) { n++; if (j in first) print j " runs " first[j] " before cd-data"; if (!(j in del)) print j " does not delete the data" } if (n != 3) print "jobs that take the data: " n+0 }')
+    END { for (j in held) { n++; if (j in first) print j " runs " first[j] " before cd-data"; if (!(j in del)) print j " does not delete the data" } if (n != 4) print "jobs that take the data: " n+0 }')
 [ -z "$awkout" ] || fail "gate.yml's jobs with the data: $awkout"
 
 # the one cache a gate run saves: the sanitizers' compiler objects, from main only (a branch's objects must never feed main's gate), after the build and before the tests

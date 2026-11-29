@@ -75,6 +75,7 @@ case "$1 $2" in
         printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1"
         [ "${FAKE_NO_MACOS:-}" != 1 ] || echo "$left_out	gate · macos"
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
+        [ "${FAKE_NO_INTEL:-}" = 1 ] || echo "success	gate · pictures intel"
         [ "${FAKE_NO_MACOS:-}" = 1 ] || printf '%s\n' "success	gate · macos (tests, 1)" "success	gate · macos (sanitizers, 1)"
         echo "success	gate" ;;
     *--log*)
@@ -94,7 +95,8 @@ case "$1 $2" in
         [ "${FAKE_NO_MACOS:-}" = 1 ] || { shard "gate · macos (tests, 1)"; shard "gate · macos (sanitizers, 1)"; }
         [ -z "${FAKE_BAD_BYTES:-}" ] || printf 'gate · tests · shard 1\tx\t2026-01-01T00:00:00.0Z \377\376 \303\n'
         printf 'gate · sanitizers · shard 1\tx\t2026-01-01T00:00:00.0Z \033[36;1mecho cd-data: unpacked\033[0m\n'
-        [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "gate · pictures" "cd-data: unpacked" ;;
+        [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "gate · pictures" "cd-data: unpacked"
+        [ "${FAKE_NO_INTEL:-}" = 1 ] || [ "${FAKE_INTEL_NO_CD:-}" = 1 ] || line "gate · pictures intel" "cd-data: unpacked" ;;
     esac ;;
 esac
 SH
@@ -134,6 +136,8 @@ out=$(env W="$work" GH="$work/gh" sh "$repo/tools/gate_candidate.sh" "$h" -f mac
 red "failure" FAKE_CONCLUSION=failure
 red "CD data" FAKE_NO_CD=1
 red "pictures" FAKE_NO_PICTURES=1
+red "no successful pictures intel job" FAKE_NO_INTEL=1
+red "no CD data in: gate · pictures intel" FAKE_INTEL_NO_CD=1
 red "skipped and not expected: some_walk" FAKE_SKIP=some_walk
 red "not run: some_test" FAKE_NOT_RUN=some_test
 red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1

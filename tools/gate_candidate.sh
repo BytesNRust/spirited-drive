@@ -3,7 +3,7 @@
 # The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), where that push starts gate.yml
 # (main's required check "gate" counts only a run a push started), with origin/main as the pictures' base and the macOS jobs; dispatches checks.yml there too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
 # or RED with the exact hash tested. A batch that touches what the packages are made of (CMake files, the packaging scripts, what they copy, the release workflows) gets Build
-# Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its pictures job, in which
+# Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its two pictures jobs (Linux and Intel Mac), in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
 # whether macOS ran (linux) / (linux+macos). It never pushes to main: after GREEN, `git push origin HASH:refs/heads/main` (refused if main moved, then run this again).
 # usage: gate_candidate.sh [HASH]      (default HEAD). A push has no inputs: menus meant to differ are named in a commit of the batch, in a line "Expected-Menus: content".
@@ -108,11 +108,12 @@ without=$(awk -F'\t' '
     END { if (!n) printf "no job ran; " }' "$work/log" "$work/jobs") || without="(the log could not be read); "
 [ -z "$without" ] || red="${red:+$red }no CD data in: $without"
 grep -q "^success	gate · pictures$" "$work/jobs" || red="${red:+$red }no successful pictures job"
+grep -q "^success	gate · pictures intel$" "$work/jobs" || red="${red:+$red }no successful pictures intel job; "
 
 # the tests: each test job's summary from ctest (summed by kind), and the skipped and not run ones by name
 git show "$h:tests/ci/skipped-tests.txt" > "$work/allowed" 2>/dev/null || : > "$work/allowed"
 awk -F'\t' '
-    FILENAME == ARGV[1] { if ($1 != "skipped" && $2 != "gate" && $2 != "gate · pictures") test_job[$2] = 1; next }
+    FILENAME == ARGV[1] { if ($1 != "skipped" && $2 != "gate" && $2 !~ /^gate · pictures/) test_job[$2] = 1; next }
     FILENAME == ARGV[2] { split($0, w, " "); if (w[1] == "linux" || w[1] == "macos") allowed[w[1] " " w[2]] = 1; next }
     !($1 in test_job) { next }
     {
