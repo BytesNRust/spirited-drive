@@ -272,7 +272,7 @@ jobs:
           EXPECTED: ${{ inputs.expected_menus }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            EXPECTED=$(git log --format='%(trailers:key=Expected-Menus,valueonly,separator=%x20)' origin/main..HEAD | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
+            EXPECTED=$(git log --format=%B origin/main..HEAD | sed -n 's/^Expected-Menus:[[:space:]]*//p' | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
           fi
           nix develop -c nix shell --inputs-from . nixpkgs#imagemagick -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
       - name: Delete the CD data

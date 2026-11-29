@@ -171,6 +171,7 @@ whole() {
 whole Checks "$checks" " · build + tests"
 [ -z "$pack" ] || whole "Build Test" "$pack" ""
 
-menus=$(git log --format='%(trailers:key=Expected-Menus,valueonly,separator=%x20)' "$base..$h" | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
+# any line of the messages, not git's trailers: those are the last paragraph only, and a Co-Authored-By paragraph comes after
+menus=$(git log --format=%B "$base..$h" | sed -n 's/^Expected-Menus:[[:space:]]*//p' | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
 if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base, checks $checks${pack:+, packages $pack})"; exit 1; fi
 verdict GREEN " ($ran) (run $id, base $base, checks $checks${pack:+, packages $pack})${menus:+ expected menus: $menus}"

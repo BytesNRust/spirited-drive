@@ -179,7 +179,7 @@ h=$first
 
 # menus meant to differ are a commit's line, and the GREEN line says them
 first=$h
-git commit -q --allow-empty -m menus -m "Expected-Menus: content game-mode"
+git commit -q --allow-empty -m menus -m "Expected-Menus: content game-mode" -m "Co-Authored-By: t <t@t>"   # a paragraph after it, as the commits have
 h=$(git rev-parse HEAD)
 run FAKE_NOTHING=1
 has " expected menus: content game-mode$" || fail "the expected menus are not said: $out"
