@@ -5,9 +5,12 @@
 #include <string.h>
 
 #include "formats/car_brake_lamp.h"
+#include "formats/car_repaint.h"
 #include "formats/police_flash.h"
 #include "raster/car_envmap.h"
 #include "raster/car_scene.h"
+#include "raster/car_tones.h"
+#include "raster/palette_match.h"
 #include "raster/shine_class.h"
 #include "raster/shine_pass.h"
 #include "raster/quad.h"
@@ -39,11 +42,20 @@ typedef struct {
     EnvShine env;
 } Shine;
 
+/* the shine's tones (raster/car_tones.h): made when the shine is first on; the textures are drawn through their remap only while it is on */
+typedef struct {
+    uint8_t *painted;          /* the file as it was painted, to give the texels back; NULL until made */
+    int on;
+    CarTones tones;
+} Tones;
+
 struct ModelScene {
     int wheel_frame;            /* the race wheel frame bound to the tyre slots (car_scene_wheels), 0 after the scene opens */
     CarScene scene;
     Shine shine;
+    Tones tone;
     uint8_t *file;   /* the CFM's bytes: the scene points into them */
+    size_t file_size;
     uint8_t *pixels, *layer;
     size_t capacity;
     CarPreview preview;
@@ -78,6 +90,7 @@ static ModelScene *open_bytes(uint8_t *file, size_t size, const char *name, char
         return NULL;
     }
     m->file = file;
+    m->file_size = size;
     m->lamp.lamps = -1;
     m->wheel_frame = 0;   // car_scene_open binds the still frame
     if (!car_scene_open(&m->scene, m->file, size)) {
@@ -153,6 +166,7 @@ void model_scene_close(ModelScene *m)
     if (m->shine.slot != 0) shine_class_drop_slot(m->shine.slot);   /* the texels' addresses go with the file: none may be found again */
     if (m->has_preview) car_preview_free(&m->preview);
     car_scene_close(&m->scene);
+    free(m->tone.painted);
     free(m->file);
     free(m->pixels);
     free(m->layer);
@@ -280,6 +294,12 @@ static void lamp_layer(ModelScene *m, const CarNightState *night)
     }
 }
 
+/* the picture's day palette without the shine's tones */
+static const uint8_t *own_palette(const ModelScene *m)
+{
+    return m->has_preview ? m->preview.palette[0] : m->scene.palette;
+}
+
 static int has_lamps(const LampLayer *l)
 {
     return l->lit > 0;
@@ -298,11 +318,10 @@ static int grow(ModelScene *m, size_t n)
     return 1;
 }
 
-/* the picture's colours: the palette as the Preview has it (the race's 6 bits) in the state's light, the lamps over it, the police lights' flash */
-/* the palette the picture is shown in: the Preview's (the race's 6 bits) by day, in the state's light at night */
+/* the palette the picture is shown in: the Preview's (the race's 6 bits), with the shine's tones while it is on, by day; in the state's light at night */
 static void shown_palette(const ModelScene *m, const CarNightState *s, uint8_t pal[768])
 {
-    const uint8_t *base = m->has_preview ? m->preview.palette[0] : m->scene.palette;
+    const uint8_t *base = m->tone.on ? m->tone.tones.palette : own_palette(m);
     if (s->tinted || s->lit) {
         car_night_palette(base, s, pal);   /* the brake lamp's entry with it (W2) */
     } else {
@@ -311,9 +330,10 @@ static void shown_palette(const ModelScene *m, const CarNightState *s, uint8_t p
     }
 }
 
+/* the picture's colours: the shown palette, the lamps over it, the police lights' flash */
 static void colour(ModelScene *m, const CarNightState *s, const uint8_t pal[768], int lamps, size_t n, uint8_t *rgba)
 {
-    const uint8_t *base = m->has_preview ? m->preview.palette[0] : m->scene.palette;
+    const uint8_t *base = own_palette(m);
     uint8_t flash[256];
     if (s->police) police_lights_table(NULL, base, s->police_tick, flash);
     m->lamp_pixels = 0;
@@ -336,11 +356,62 @@ static void colour(ModelScene *m, const CarNightState *s, const uint8_t pal[768]
     }
 }
 
+/* the texture of the high bank's entry `i` as an offset into the file and a count of texels; 0 for one that is not a texture */
+static size_t texture_at(const ModelScene *m, uint32_t i, size_t *at)
+{
+    FshEntry e;
+    if (fsh_entry(&m->scene.bank, i, &e) != FSH_OK || e.type != FSH_TYPE_BITMAP || e.name[0] == '!') return 0;
+    const size_t n = (size_t)e.width * e.height;
+    if (n > e.payload_size || e.payload < m->file || (size_t)(e.payload - m->file) + n > m->file_size) return 0;
+    *at = (size_t)(e.payload - m->file);
+    return n;
+}
+
+static int tones_make(ModelScene *m)
+{
+    Tones *t = &m->tone;
+    t->painted = malloc(m->file_size);
+    if (t->painted == NULL) return 0;
+    memcpy(t->painted, m->file, m->file_size);
+    uint32_t uses[256] = { 0 }, paint[256] = { 0 };
+    for (uint32_t i = 0; i < m->scene.bank.count; i++) {
+        size_t at = 0;
+        const size_t n = texture_at(m, i, &at);
+        const ShineClass *cls = n > 0 ? shine_class_find(m->file + at) : NULL;   /* the masks' classes, as the shine reads them */
+        const int classed = cls != NULL && (size_t)cls->width * (size_t)cls->height == n;
+        for (size_t k = 0; k < n; k++) {
+            const uint8_t entry = t->painted[at + k];
+            uses[entry]++;
+            if (classed && (cls->klass[k] == REPAINT_DRAFT_PAINT || cls->klass[k] == REPAINT_DRAFT_BODY)) paint[entry]++;
+        }
+    }
+    uint8_t keep[256] = { 0 };   /* the entries the flat polygons and lines are drawn in: their colours stay */
+    for (uint32_t s = 0; s < m->scene.obj.texture_count; s++)
+        keep[palette_match_nearest(m->scene.quad, m->scene.enabled, m->scene.obj.textures[s].rgb) & 0xFF] = 1;
+    car_tones_make(own_palette(m), uses, paint, keep, &t->tones);
+    return 1;
+}
+
+/* the textures through the tones' remap (`on`), or as the car was painted */
+static void tones_switch(ModelScene *m, int on)
+{
+    Tones *t = &m->tone;
+    if (on && t->painted == NULL && !tones_make(m)) on = 0;   /* out of memory: the shine without them */
+    if (t->on == on) return;
+    t->on = on;
+    for (uint32_t i = 0; i < m->scene.bank.count; i++) {
+        size_t at = 0;
+        const size_t n = texture_at(m, i, &at);
+        for (size_t k = 0; k < n; k++) m->file[at + k] = on ? t->tones.remap[t->painted[at + k]] : t->painted[at + k];
+    }
+}
+
 int model_scene_shine(ModelScene *m, int on, const PreviewIn *in, const char *envmap)
 {
     Shine *sh = &m->shine;
     if (on && sh->painted && sh->slot == 0 && in != NULL) register_shine(m, in);   /* the draft once, the first time it is wanted */
     sh->on = on && sh->textures > 0;
+    tones_switch(m, sh->on);
     if (!sh->on) return 0;
     if (envmap == NULL || !car_envmap_file(envmap, sh->image)) car_envmap_make(sh->image);
     return 1;

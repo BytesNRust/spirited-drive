@@ -28,6 +28,10 @@ enum { W = 320, H = 200, SIDE = 8 };
 
 static char base[256];
 
+/* a box whose texels use every palette entry, as a car's own textures can: blues where the side is, near pairs of greys elsewhere. The tones then
+ * have to merge colours to find room */
+static int full_palette_box;
+
 /* the box of test_car_scene.c: 6 two-sided quads, the +x one textured with "side" (8 x 8); with `wheel` the other five with "tyr1", a texture with no
  * mask whose texels are all palette index 1 (as a wheel's are low indices: W1, the owner's 2026-11-20 test) */
 static uint8_t *make_cfm_of(size_t *len, int wheel)
@@ -58,14 +62,24 @@ static uint8_t *make_cfm_of(size_t *len, int wheel)
     size_t orip_len = 0;
     ExchangeError err = { { 0 } };
     if (!mesh_build(&d, &orip, &orip_len, &err)) return NULL;
-    static uint8_t pal[768], side[SIDE * SIDE], tyre[SIDE * SIDE];
+    static uint8_t pal[768], side[SIDE * SIDE], tyre[4 * SIDE * 4 * SIDE];
     for (int i = 0; i < 256; i++) pal[3 * i] = (uint8_t)(i | 3), pal[3 * i + 1] = (uint8_t)(255 - i), pal[3 * i + 2] = (uint8_t)(i / 2 + 1);   /* low bits the race drops */
     pal[3 * 0xfe] = 172, pal[3 * 0xfe + 1] = 252, pal[3 * 0xfe + 2] = 64;   /* the brake lamp's entry in the CD's files: a phosphor green the race never shows */
     for (int i = 0; i < SIDE * SIDE; i++) side[i] = (uint8_t)(40 + i), tyre[i] = 1;
     for (int i = 3 * SIDE; i < 4 * SIDE; i++) side[i] = 0xfe;   /* a row of brake lamp in the paint: the race paints it, not the mask */
+    int tyre_side = SIDE;
+    if (full_palette_box) {
+        for (int i = 0; i < 0xfa; i++) {
+            const int grey = i / 4 * 4;
+            pal[3 * i] = pal[3 * i + 1] = (uint8_t)grey, pal[3 * i + 2] = (uint8_t)(grey + (i % 2) * 4);
+        }
+        for (int i = 40; i < 104; i++) pal[3 * i] = (uint8_t)(24 + (i % 2) * 4), pal[3 * i + 1] = 52, pal[3 * i + 2] = 100;
+        tyre_side = 4 * SIDE;
+        for (int i = 0; i < tyre_side * tyre_side; i++) tyre[i] = (uint8_t)(i % 0xfa);
+    }
     const ShpiDescEntry e[3] = { { .name = { '!', 'P', 'A', 'L' }, .type = 0x24, .width = 256, .height = 1, .data = pal, .block_size = SHPI_BLOCK_AUTO },
                                  { .name = { 's', 'i', 'd', 'e' }, .type = 0x7b, .width = SIDE, .height = SIDE, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 1 },
-                                 { .name = { 't', 'y', 'r', '1' }, .type = 0x7b, .width = SIDE, .height = SIDE, .data = tyre, .block_size = SHPI_BLOCK_AUTO, .dir_index = 2 } };
+                                 { .name = { 't', 'y', 'r', '1' }, .type = 0x7b, .width = (uint16_t)tyre_side, .height = (uint16_t)tyre_side, .data = tyre, .block_size = SHPI_BLOCK_AUTO, .dir_index = 2 } };
     uint8_t *shpi = NULL;
     size_t shpi_len = 0;
     if (!shpi_build(e, 3, &shpi, &shpi_len, &err)) return free(orip), NULL;
@@ -348,6 +362,145 @@ static void test_the_body_shine(void)
     const Picture b_shine = picture(b, &o, &s, NULL);
     CHECK_EQ_INT(b_shine.hash, b_plain.hash);   /* all matte: no shine, and none of the closed car's */
     model_scene_close(b);
+}
+
+/* the pixels of the last picture whose colour the Preview's palette does not have */
+static int off_the_palette(const CarPreview *pv)
+{
+    int off = 0;
+    for (int i = 0; i < W * H; i++) {
+        if (rgba[4 * i + 3] == 0) continue;
+        int found = 0;
+        for (int e = 0; e < 256 && !found; e++) found = memcmp(rgba + 4 * i, pv->palette[0] + 3 * e, 3) == 0;
+        off += !found;
+    }
+    return off;
+}
+
+/* With the shine on the car's palette has the paint's lift tones (raster/car_tones.h); off, the texels and colours are the Preview's again */
+static void test_the_shine_tones(void)
+{
+    char masks[400], path[500], bright[500];
+    snprintf(masks, sizeof masks, "%s/tone_masks", base);
+    snprintf(bright, sizeof bright, "%s/tone_envmap.png", base);
+    CHECK(make_envmap(bright, 200));
+    PreviewIn in;
+    ModelScene *m = open_box(masks, 0, path, sizeof path, &in);
+    CHECK(m != NULL);
+    if (m == NULL) return;
+    const CarPreview *pv = model_scene_preview(m);
+    int sw = 0, sh = 0;
+    const uint8_t *side = model_scene_texels(m, "side", &sw, &sh);
+    CHECK(pv != NULL && side != NULL && sw == SIDE && sh == SIDE);
+    if (pv == NULL || side == NULL) {
+        model_scene_close(m);
+        return;
+    }
+    uint8_t before[SIDE * SIDE];
+    memcpy(before, side, sizeof before);
+    Orbit o;
+    orbit_init(&o, model_scene_radius(m));
+    orbit_set(&o, 60 * 16, 30 * 16);
+    CHECK(model_scene_shine(m, 1, &in, bright));
+    CHECK(model_scene_render(m, &o, W, H, NULL, rgba));
+    CHECK(off_the_palette(pv) > 0);
+    CHECK_EQ_INT(model_scene_shine(m, 0, &in, NULL), 0);
+    CHECK_MEM(side, before, sizeof before);
+    CHECK(model_scene_render(m, &o, W, H, NULL, rgba));
+    CHECK_EQ_INT(off_the_palette(pv), 0);
+    model_scene_close(m);
+}
+
+/* The box that fills its palette: with the shine on near colours are merged in the textures, off they are the painted ones again, and again after a
+ * second on and off */
+static void test_the_merged_texels_come_back(void)
+{
+    char masks[400], path[500];
+    snprintf(masks, sizeof masks, "%s/full_masks", base);
+    PreviewIn in;
+    full_palette_box = 1;
+    ModelScene *m = open_box(masks, 0, path, sizeof path, &in);
+    full_palette_box = 0;
+    CHECK(m != NULL);
+    if (m == NULL) return;
+    int w = 0, h = 0;
+    const uint8_t *tyre = model_scene_texels(m, "tyr1", &w, &h);
+    CHECK(tyre != NULL && w == 4 * SIDE && h == 4 * SIDE);
+    if (tyre != NULL && w == 4 * SIDE && h == 4 * SIDE) {
+        uint8_t before[16 * SIDE * SIDE];
+        memcpy(before, tyre, sizeof before);
+        for (int again = 0; again < 2; again++) {
+            CHECK(model_scene_shine(m, 1, &in, NULL));
+            CHECK(memcmp(tyre, before, sizeof before) != 0);
+            CHECK_EQ_INT(model_scene_shine(m, 0, &in, NULL), 0);
+            CHECK_MEM(tyre, before, sizeof before);
+        }
+    }
+    model_scene_close(m);
+}
+
+/* the share, in percent, the commonest blue has of the blue pixels of the last picture */
+static int commonest_blue_percent(void)
+{
+    static uint32_t colour[W * H];
+    static int count[W * H];
+    int n = 0, blues = 0, most = 0;
+    for (int i = 0; i < W * H; i++) {
+        const uint8_t *p = rgba + 4 * i;
+        if (p[3] == 0 || p[2] < p[0] + 30) continue;
+        const uint32_t c = (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
+        int k = 0;
+        while (k < n && colour[k] != c) k++;
+        if (k == n) colour[n] = c, count[n++] = 0;
+        if (++count[k] > most) most = count[k];
+        blues++;
+    }
+    return blues > 0 ? 100 * most / blues : 100;
+}
+
+/* the owner's flat blue Corvette (2026-11-29): its palette has no blue lighter than its paint's, and shine on drew the highlights as one colour.
+ * Its textures fill the palette, so entries are merged: shine off gives every texel back (skipped without original/) */
+static void test_the_cds_corvette_shines(void)
+{
+    char path[512], masks[512];
+    snprintf(path, sizeof path, "%s/original/SIMDATA/CARFAMS/CZR1.CFM", TNFS_SOURCE_DIR);
+    snprintf(masks, sizeof masks, "%s/data/car_masks/CZR1", TNFS_SOURCE_DIR);
+    if (access(path, R_OK) != 0) return;
+    static const uint8_t ADMIRAL_BLUE[3] = { 31, 58, 110 };
+    PreviewIn in;
+    memset(&in, 0, sizeof in);
+    in.cfm = path, in.stem = "CZR1", in.masks_dir = masks, in.paint = ADMIRAL_BLUE;
+    char why[200] = "";
+    ModelScene *m = model_scene_open_painted(&in, why, sizeof why);
+    CHECK(m != NULL);
+    if (m == NULL) {
+        fprintf(stderr, "CZR1: %s\n", why);
+        return;
+    }
+    const CarPreview *pv = model_scene_preview(m);
+    Orbit o;
+    orbit_init(&o, model_scene_radius(m));
+    orbit_set(&o, 40 * 16, 20 * 16);
+    CarNightState s;
+    memset(&s, 0, sizeof s);
+    const Picture plain = picture(m, &o, &s, "czr1_shine_off");
+    CHECK(model_scene_shine(m, 1, &in, NULL));
+    picture(m, &o, &s, "czr1_shine_on");
+    const int share = commonest_blue_percent();
+    fprintf(stderr, "CZR1 blue: the commonest colour has %d%% of the blue pixels with the shine on\n", share);
+    CHECK(share < 50);
+    CHECK_EQ_INT(model_scene_shine(m, 0, &in, NULL), 0);
+    const Picture again = picture(m, &o, &s, NULL);
+    CHECK_EQ_INT(again.hash, plain.hash);
+    CHECK(pv != NULL);
+    for (int i = 0; pv != NULL && i < pv->count; i++) {
+        const PreviewTex *tex = &pv->tex[i];
+        int w = 0, h = 0;
+        if (tex->info.level != 0 || tex->index == NULL) continue;
+        const uint8_t *texels = model_scene_texels(m, tex->info.name, &w, &h);
+        CHECK(texels != NULL && memcmp(texels, tex->index, (size_t)w * (size_t)h) == 0);
+    }
+    model_scene_close(m);
 }
 
 /* the CD's 911 with the game's own masks of it (skipped without original/): the front at night shows its headlights, the rear its brake lights */
@@ -815,6 +968,9 @@ int main(void)
     test_the_body_shine();
     test_the_cds_911();
     test_the_cds_police_shines();
+    test_the_shine_tones();
+    test_the_merged_texels_come_back();
+    test_the_cds_corvette_shines();
     test_a_texture_with_no_mask_keeps_its_colours();
     test_the_brake_lamp_is_the_races();
     test_unmarked_lamp_texels_stay_dark();

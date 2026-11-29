@@ -445,6 +445,7 @@
 0.1 car_check_wheels
 0.1 car_distance
 0.1 car_envmap
+0.1 car_tones
 0.1 car_figures
 0.1 car_import_layout
 0.1 car_lights

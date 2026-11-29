@@ -34,7 +34,8 @@ int model_scene_max_rows(void);
 int model_scene_render(ModelScene *m, const Orbit *o, int w, int h, const CarNightState *night, uint8_t *rgba);
 /* the Preview's textures the scene was made with (NULL for a scene of the file as it is) */
 const CarPreview *model_scene_preview(const ModelScene *m);
-/* the texels of the high bank's texture `name` (4 letters) as the scene draws them, w x h; NULL when it has none */
+/* the texels of the high bank's texture `name` (4 letters) as the scene draws them (with the shine on, near colours merged: raster/car_tones.h), w x h; NULL
+ * when it has none */
 const uint8_t *model_scene_texels(const ModelScene *m, const char *name, int *w, int *h);
 /* The wheels as the race frame `frame` has them: 0 still, 1 and 2 the slow pair, 3 the fast blur (car_scene_wheels); a scene made again starts at 0. 1 when set. */
 int model_scene_wheels(ModelScene *m, int frame);
@@ -42,7 +43,8 @@ int model_scene_wheels(ModelScene *m, int frame);
 int model_scene_lamp_pixels(const ModelScene *m);
 /* The body shine as the race draws it (raster/shine_pass.h): on or off, its envmap the PNG at `envmap` (a kit's car_envmap.png, as a mod's replaces the
  * game's) or the game's procedural one when it is NULL or cannot be read. The tables are the race's (car_shine_tables) on the palette the picture is
- * shown in (Day / Night): the car's own, where the race has the screen's. The masks' draft is read the first time it is on, from `in` (the one the
+ * shown in (Day / Night): the car's own, where the race has the screen's. While it is on that palette has a few lighter tones of the paint
+ * (raster/car_tones.h), and the textures are drawn with their near colours merged to make room. The masks' draft is read the first time it is on, from `in` (the one the
  * scene was opened with): a car looked at with the shine off never reads it. Returns 1 when the car shines (a painted scene whose masks mark body texels). */
 int model_scene_shine(ModelScene *m, int on, const PreviewIn *in, const char *envmap);
 /* the high bank's textures the shine knows (a class map each), 0 for none (or none drafted yet) */

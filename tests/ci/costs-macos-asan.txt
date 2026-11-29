@@ -740,6 +740,7 @@
 0.1 view_pick
 0.1 wiper
 0.1 car_envmap
+0.1 car_tones
 0.1 car_mask_class_table
 0.1 drive_bumper
 0.1 editor_idle
