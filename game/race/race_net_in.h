@@ -70,6 +70,8 @@ typedef struct {
  * (+2..+0x4e). 0050a5ba = 1, unlock (004f815c read anew). Port guard: a slot
  * outside 0..7 stores nothing (the original writes around the arrays). */
 void race_net_on_settings(const RaceNetSettingsInOps *ops, RaceNetSettingsIn *s, uint32_t link, const uint8_t *data);
+/* port guard: a car word from the network: an original (0..11) or an added car's number, else 0 */
+int16_t race_net_car_word(int16_t car);
 
 typedef struct {
     void *ctx;
@@ -255,7 +257,7 @@ typedef struct {
     int16_t dropped;                  /* 0052b314 */
     int16_t *flags_a;                 /* 0050a5ac ([1] 0050a5ae: the setup came in) */
     int32_t humans;                   /* 004fb7e0 */
-    const uint8_t *records;           /* 004fb7f8: RACE_NET_INFO bytes a player, the name at +2 */
+    uint8_t *records;                 /* 004fb7f8: RACE_NET_INFO bytes a player, the name at +2 (port: ended here) */
     uint8_t *names;                   /* 0052ad44: RACE_NET_MENU_NAME bytes a player */
 } RaceNetSetupWait;
 

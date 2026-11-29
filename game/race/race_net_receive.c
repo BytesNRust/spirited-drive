@@ -1,6 +1,8 @@
 /* The race's side of the network game: the words received (race_net.h). */
 #include "game/race/race_net.h"
 #include "game/race/race_net_words.h"
+#include "game/race/car_load.h"
+#include "game/race/car_registry.h"
 
 #include "game/gfx/x86_int.h"
 
@@ -14,6 +16,12 @@ void race_net_on_stand_ins(const RaceNetStandInOps *ops, RaceNetStandIns *s, uin
         if (state_word(s->block, 2 + 2 * i) != 0) s->records[i].finish = RACE_NET_GONE_FINISH;
 }
 
+/* port guard: a slot's car is an original or an added one (car_registry.h), else car 0 */
+int16_t race_net_car_word(int16_t car)
+{
+    return (car >= 0 && car < CAR_MODELS) || (car >= CAR_ADDED_FIRST && car < CAR_ADDED_FIRST + CAR_ADDED_MAX) ? car : 0;
+}
+
 void race_net_on_state(const RaceNetLockOps *ops, RaceNetStateIn *s, const uint8_t *data)
 {
     ops->lock(ops->ctx, s->lock);
@@ -21,7 +29,11 @@ void race_net_on_state(const RaceNetLockOps *ops, RaceNetStateIn *s, const uint8
     /* port guard: every name ends, and the counts stay within their names */
     for (int i = 0; i < RACE_NET_PLAYERS + RACE_NET_VIEWERS; i++) s->in[RACE_NET_AT_NAMES + i * RACE_NET_TAG + RACE_NET_TAG - 1] = 0;
     const int16_t humans = state_word(s->in, RACE_NET_AT_HUMANS), others = state_word(s->in, RACE_NET_AT_OTHERS);
-    put_state_word(s->in, RACE_NET_AT_HUMANS, (int16_t)(humans < 0 ? 0 : humans > RACE_NET_PLAYERS ? RACE_NET_PLAYERS : humans));
+    const int16_t players = (int16_t)(humans < 0 ? 0 : humans > RACE_NET_PLAYERS ? RACE_NET_PLAYERS : humans);
+    put_state_word(s->in, RACE_NET_AT_HUMANS, players);
+    /* port guard: "your slot" indexes the players' records: a human's, else 0 (a viewer's) */
+    const int16_t to = state_word(s->in, RACE_NET_AT_TO);
+    if (to < 0 || (to > 0 && to >= players)) put_state_word(s->in, RACE_NET_AT_TO, 0);
     put_state_word(s->in, RACE_NET_AT_OTHERS, (int16_t)(others < 0 ? 0 : others > RACE_NET_VIEWERS ? RACE_NET_VIEWERS : others));
     s->unknown_50a5bc = 1;
     ops->unlock(ops->ctx, s->lock);
@@ -34,7 +46,7 @@ void race_net_on_settings(const RaceNetSettingsInOps *ops, RaceNetSettingsIn *s,
         const int16_t slot = ops->slot_of(ops->ctx, link);
         if (slot >= 0 && slot < RACE_NET_SET_WORDS) {  /* port guard */
             put_state_word(s->settings, RACE_NET_SET_READY + 2 * slot, state_word(data, 4));
-            put_state_word(s->settings, RACE_NET_SET_CARS + 2 * slot, state_word(data, 2));
+            put_state_word(s->settings, RACE_NET_SET_CARS + 2 * slot, race_net_car_word(state_word(data, 2)));
             s->unknown_4f8138[slot] = 1;
         }
     } else {

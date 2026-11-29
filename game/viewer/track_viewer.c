@@ -311,6 +311,7 @@ static int drive_field_entries(RaceField *field, const char *data_root, int mode
         field->entries[1].car = single_rival_car(drive_menus_on, drive_menus.opponent);
     for (int i = 0; entries != NULL && i < drive_link.humans && i < racers; i++) {  /* the machines' entries */
         memcpy(&field->entries[i], entries + sizeof(RaceEntry) * (size_t)i, sizeof field->entries[i]);
+        field->entries[i].name[sizeof field->entries[i].name - 1] = 0;   /* port guard: the name came over the network */
         if (i > 0 && !load_specs(data_root, field->entries[i].car, &human_specs[i])) return 0;
         field->specs[i] = i > 0 ? &human_specs[i] : NULL;
     }

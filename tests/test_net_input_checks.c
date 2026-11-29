@@ -287,6 +287,96 @@ static void test_settings(void)
     }
 }
 
+static void put_word(uint8_t *at, int value) { at[0] = (uint8_t)value, at[1] = (uint8_t)((uint16_t)value >> 8); }
+static int word_of(const uint8_t *at) { return (int16_t)(at[0] | at[1] << 8); }
+
+/* "your slot" indexes the players' records (0x95 apiece) once the race ends */
+static void test_state_slot(void)
+{
+    static const struct { int to, taken; } cases[] = { { 0, 0 }, { 1, 1 }, { 7, 7 }, { 8, 0 }, { -1, 0 }, { 0x7fff, 0 }, { -32768, 0 } };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        uint8_t data[RACE_NET_STATE] = { 0 }, in[RACE_NET_STATE] = { 0 };
+        put_word(data + RACE_NET_AT_HUMANS, 8), put_word(data + RACE_NET_AT_TO, cases[i].to);
+        RaceNetStateIn s = { 0, in, 0 };
+        const RaceNetLockOps ops = { NULL, no_lock, no_lock };
+        race_net_on_state(&ops, &s, data);
+        CHECK_EQ_INT(word_of(in + RACE_NET_AT_TO), cases[i].taken);
+    }
+    /* a slot with no human in it is not this guest's */
+    uint8_t data[RACE_NET_STATE] = { 0 }, in[RACE_NET_STATE] = { 0 };
+    put_word(data + RACE_NET_AT_HUMANS, 2), put_word(data + RACE_NET_AT_TO, 5);
+    RaceNetStateIn s = { 0, in, 0 };
+    const RaceNetLockOps ops = { NULL, no_lock, no_lock };
+    race_net_on_state(&ops, &s, data);
+    CHECK_EQ_INT(word_of(in + RACE_NET_AT_TO), 0);
+}
+
+/* the host's difficulty and laps index the records: settings with one out of range are not taken */
+static void test_settings_difficulty_laps(void)
+{
+    static const struct { int at, value; } wrong[] = { { RACE_NET_SET_524EA3, 3 }, { RACE_NET_SET_524EA3, -1 }, { RACE_NET_SET_524EA3, 0x7fff },
+                                                       { RACE_NET_SET_524EA1, -1 }, { RACE_NET_SET_524EA1, 100 }, { RACE_NET_SET_524EA1, 0x7fff } };
+    const RaceNetSyncOps ops = { NULL, no_op, no_lock, no_lock, no_op, no_send, no_op };
+    for (size_t i = 0; i < sizeof wrong / sizeof wrong[0] + 1; i++) {
+        uint8_t state[RACE_NET_STATE] = { 0 }, in[RACE_NET_STATE] = { 0 }, settings[RACE_NET_SETTINGS] = { 0 };
+        int16_t cars[9] = { 0 }, others[8] = { 0 };
+        const int good = i == sizeof wrong / sizeof wrong[0];
+        if (good) put_word(settings + RACE_NET_SET_524EA3, 2), put_word(settings + RACE_NET_SET_524EA1, 99);
+        else put_word(settings + wrong[i].at, wrong[i].value);
+        RaceNetSync s = { .play = 1, .unknown_50a5ba = 1, .state = state, .in = in, .settings = settings, .unknown_524ea1 = 4, .unknown_524ea3 = 1,
+                          .unknown_524e8b = cars, .unknown_52b2b4 = others };
+        race_net_sync(&ops, &s);
+        CHECK_EQ_INT(s.unknown_524ea1, good ? 99 : 4);
+        CHECK_EQ_INT(s.unknown_524ea3, good ? 2 : 1);
+    }
+}
+
+/* each slot's car: an original (0..11) or an added one; anything else is car 0, in the host's settings and in a guest's choice */
+static void test_slot_cars(void)
+{
+    static const int sent_car[8] = { 5, 11, 16, 79, 12, 80, -1, 0x7fff }, taken[8] = { 5, 11, 16, 79, 0, 0, 0, 0 };
+    const RaceNetSyncOps ops = { NULL, no_op, no_lock, no_lock, no_op, no_send, no_op };
+    uint8_t state[RACE_NET_STATE] = { 0 }, in[RACE_NET_STATE] = { 0 }, settings[RACE_NET_SETTINGS] = { 0 };
+    int16_t cars[9] = { 0 }, others[8] = { 0 };
+    for (int i = 0; i < 8; i++) put_word(settings + RACE_NET_SET_CARS + 2 * i, sent_car[i]);
+    RaceNetSync s = { .play = 1, .unknown_50a5ba = 1, .state = state, .in = in, .settings = settings, .unknown_524e8b = cars, .unknown_52b2b4 = others };
+    race_net_sync(&ops, &s);
+    for (int i = 0; i < 8; i++) CHECK_EQ_INT(cars[1 + i], taken[i]);
+}
+
+static int16_t slot_three(void *ctx, uint32_t link) { return (void)ctx, (void)link, 3; }
+
+static void test_guest_car_choice(void)
+{
+    uint8_t settings[RACE_NET_SETTINGS] = { 0 }, data[RACE_NET_CHOICE] = { 0 };
+    int32_t came[RACE_NET_WORDS_4F8138] = { 0 };
+    put_word(data + 2, 0x7fff);
+    RaceNetSettingsIn s = { .host = 1, .settings = settings, .unknown_4f8138 = came };
+    const RaceNetSettingsInOps ops = { .lock = no_lock, .unlock = no_lock, .slot_of = slot_three };
+    race_net_on_settings(&ops, &s, 1, data);
+    CHECK_EQ_INT(word_of(settings + RACE_NET_SET_CARS + 6), 0);
+}
+
+static void no_deadline(void *ctx, int32_t ticks) { (void)ctx, (void)ticks; }
+static int32_t no_step(void *ctx) { return (void)ctx, 0; }
+static void no_names(void *ctx, int32_t humans) { (void)ctx, (void)humans; }
+
+/* the setup's records: a name is at most 8 characters and ended, in the menus' names and in the record the race copies its entry from */
+static void test_setup_names(void)
+{
+    uint8_t *records = filled(8 * RACE_NET_INFO, 'A'), *names = filled(8 * RACE_NET_MENU_NAME, 0xee);
+    int16_t flags[2] = { 0, 1 };
+    RaceNetSetupWait w = { .play = 1, .flags_a = flags, .humans = 8, .records = records, .names = names };
+    const RaceNetSetupWaitOps ops = { NULL, no_deadline, no_step, no_names };
+    race_net_wait_setup(&ops, &w);
+    for (int i = 0; i < 8; i++) {
+        CHECK_EQ_INT(records[i * RACE_NET_INFO + 2 + 8], 0);
+        CHECK_EQ_INT(names[i * RACE_NET_MENU_NAME + 8], 0);
+        CHECK_EQ_INT(names[i * RACE_NET_MENU_NAME + 9], 0xee);
+    }
+    free(records), free(names);
+}
+
 int main(void)
 {
     test_player_get_index();
@@ -301,5 +391,10 @@ int main(void)
     test_hello_name();
     test_chat();
     test_settings();
+    test_state_slot();
+    test_settings_difficulty_laps();
+    test_slot_cars();
+    test_guest_car_choice();
+    test_setup_names();
     return TEST_REPORT();
 }

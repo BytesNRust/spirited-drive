@@ -1,6 +1,7 @@
 /* The race's side of the network game: the setup exchange and the start (race_net.h). */
 #include "game/race/race_net.h"
 #include "game/race/race_net_words.h"
+#include "game/race/race_state.h"
 
 #include "game/gfx/x86_int.h"
 
@@ -48,6 +49,13 @@ void race_net_send_setup_trailer(const RaceNetSetupSendOps *ops, uint8_t *setup,
 }
 
 /* Each of the humans' names (their record +2) to the menu's, 8 at most and each within its record (port guards) */
+/* port guard: every record's name ends within the entry's field (RaceEntry.name): the race copies its entries from these records, and the records' names
+ * go on to the results and the record tables */
+static void end_names(uint8_t *records)
+{
+    for (int i = 0; i < RACE_NET_PLAYERS; i++) records[i * RACE_NET_INFO + 2 + sizeof ((RaceEntry *)0)->name - 1] = 0;
+}
+
 static void copy_names(uint8_t *names, const uint8_t *records, int32_t humans)
 {
     for (int32_t i = 0; i < humans && i < RACE_NET_PLAYERS; i++) {  /* port guard */
@@ -70,6 +78,7 @@ void race_net_wait_setup(const RaceNetSetupWaitOps *ops, RaceNetSetupWait *w)
         if (w->play == 0) return;
     }
     w->flags_a[RACE_NET_SETUP_FLAG] = 0;
+    end_names(w->records);
     copy_names(w->names, w->records, w->humans);
     ops->names_done(ops->ctx, w->humans);
 }
@@ -115,6 +124,7 @@ void race_net_host_setup(const RaceNetSetupHostOps *ops, RaceNetSetupHost *h, co
     }
     host_setup_wait(ops, h);
     const int32_t humans = setup_dword(h->setup, RACE_NET_SETUP_HUMANS);
+    end_names(h->setup + RACE_NET_SETUP_RECORD_A);   /* a guest's name came with its info */
     copy_names(h->names, h->setup + RACE_NET_SETUP_RECORD_A, humans);
     ops->names_done(ops->ctx, humans);
 }

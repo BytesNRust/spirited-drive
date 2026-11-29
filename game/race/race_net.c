@@ -1,6 +1,7 @@
 /* The race's side of the network game (race_net.h). */
 #include "game/race/race_net.h"
 #include "game/race/race_net_words.h"
+#include "game/sys/free_laps.h"
 
 #include "game/gfx/x86_int.h"
 
@@ -519,7 +520,9 @@ static void sync_client(const RaceNetSyncOps *ops, RaceNetSync *s)
             return;
         }
         const int16_t type = state_word(t, RACE_NET_SET_TYPE), net_car = state_word(t, RACE_NET_SET_524E9D);
-        if (type < 0 || type > 3 || net_car < 0 || net_car > 11) {  /* port guard: both index the menu's tables */
+        const int16_t laps = state_word(t, RACE_NET_SET_524EA1), difficulty = state_word(t, RACE_NET_SET_524EA3);
+        if (type < 0 || type > 3 || net_car < 0 || net_car > 11 ||  /* port guard: type and car index the menu's tables, */
+            difficulty < 0 || difficulty > 2 || laps < 0 || laps > FREE_LAPS_MAX) {  /* the difficulty the records, the laps a race's counts */
             s->unknown_50a5ba = 0;
             ops->unlock(ops->ctx, s->lock);
             return;
@@ -530,7 +533,7 @@ static void sync_client(const RaceNetSyncOps *ops, RaceNetSync *s)
         s->unknown_524e9d = state_word(t, RACE_NET_SET_524E9D), s->unknown_4c5cc2 = state_word(t, RACE_NET_SET_4C5CC2);
         s->unknown_4fbad8 = set_dword(t + RACE_NET_SET_4FBAD8), s->unknown_4fbadc = set_dword(t + RACE_NET_SET_4FBADC);
         for (int i = 0; i < RACE_NET_SET_WORDS; i++)
-            s->unknown_524e8b[1 + i] = state_word(t, RACE_NET_SET_CARS + 2 * i), s->unknown_52b2b4[i] = state_word(t, RACE_NET_SET_52B2B4 + 2 * i);
+            s->unknown_524e8b[1 + i] = race_net_car_word(state_word(t, RACE_NET_SET_CARS + 2 * i)), s->unknown_52b2b4[i] = state_word(t, RACE_NET_SET_52B2B4 + 2 * i);
         s->unknown_50a5ba = 0;
         ops->unlock(ops->ctx, s->lock);
         bump(&s->unknown_52b31a);
