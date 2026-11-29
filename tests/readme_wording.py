@@ -38,7 +38,7 @@ def problems(text, must=MUST, draft=True):
 
 
 def main(repo):
-    found = problems(open(f"{repo}/README.md", encoding="utf-8").read())
+    found = problems(open(f"{repo}/README.md", encoding="utf-8").read(), draft=False)   # the owner approved the announcement text (2026-11-29)
     found += [f"RELEASE_NOTES.md: {p}" for p in problems(open(f"{repo}/RELEASE_NOTES.md", encoding="utf-8").read(), NOTES_MUST, draft=False)]
     win = package_readme(open(f"{repo}/tools/package_windows.sh", encoding="utf-8").read(), "$DIR/README.txt")
     if not win:

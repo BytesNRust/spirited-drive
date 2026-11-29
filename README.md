@@ -25,14 +25,12 @@ Spirited Drive is a from-scratch reimplementation of the 1996 PC classic. It is 
 
 ## Three ways to play
 
-<!-- DRAFT: announcement text from notes/textos-anuncio-2026-11-25.md, not approved as final -->
 - **Stock '96** — *Factory spec, recalls done.* The 1996 game as it shipped: 4:3 picture, original menus. Nothing is changed but its bugs, and what it takes to run on a computer from today.
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
 
 All three play with keyboard, gamepad or wheel, and all three race over the network (on macOS and Linux, not Windows; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
-<!-- DRAFT: announcement text from notes/textos-anuncio-2026-11-25.md, not approved as final -->
 ## What Restomod adds
 
 The game it could have been with a few more years of development: dozens of additions, large and small, all drawn the way a game of its time would have drawn them.
@@ -60,7 +58,6 @@ The game it could have been with a few more years of development: dozens of addi
 
 ## Customize Game: the garage door is open
 
-<!-- DRAFT: announcement text from notes/textos-anuncio-2026-11-25.md, not approved as final -->
 One screen for everything the original hid behind typed codes and for what we added. It is in every mode. Stock and Restored keep the original's spirit: there it offers some of the original cheats as switches, the speed units, and the unlock level, so you can open the extras the 1996 game kept for tournament winners without winning them again. Restomod adds everything new, each thing with its own switch. Open it from Game Mode or Options.
 
 - **The original cheats, as switches**: Explode, Nitro, Turbo and the Warrior. The typed codes still work, and races run with a cheat keep their own record table.
