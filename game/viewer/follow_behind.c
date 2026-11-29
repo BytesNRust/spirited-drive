@@ -336,7 +336,7 @@ static void polygon_body(Pass *p, const TrackSegmentEntry *e, const uint8_t *rec
             cam[c] = clipped[c];
         }
     }
-    if (p->arm->low_lod ? !mirror_visible(p, quad, poly->strip)
+    if (p->arm->low_lod ? !mirror_visible(p, quad, track_wall_strip(poly->strip))
         : near_style ? !track_visible_near(&p->bounds, quad, track_wall_strip(poly->strip), p->arm->mirrored)
                      : !(track_visible_far(&p->ctx.clip, quad, track_wall_strip(poly->strip), p->arm->mirrored) && cam[3][2] > 0))
         return;

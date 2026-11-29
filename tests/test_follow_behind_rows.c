@@ -3,6 +3,8 @@
  * of the two was in neither: a car standing on it was not drawn, and with the camera across the road it passed the lens in view. */
 #include "tests/exe_tables_install.h"
 #include "formats/tri.h"
+#include "formats/tri_reverse.h"
+#include "game/race/track_wall.h"
 #include "game/race/track_cache.h"
 #include "game/race/track_render.h"
 #include "game/viewer/follow_arm.h"
@@ -117,6 +119,106 @@ static void test_run_key(void)
     CHECK_EQ_INT(follow_behind_run_key(500, 508, 511), 504);   /* the record before the range's first: the far end of the ring */
 }
 
+/* the rear mirror's road. A point of the road behind the camera is projected, and some quad of the pass has to cover it: on a reversed circuit
+ * with its rows read as the forward ones (reverse_rows) the mirror's facing test took each polygon's side from the table, not the turned one, and
+ * dropped the road: the mirror showed bare ground */
+enum { SHIFT_WORLD = 11, MIRROR_NEAR = 62259 >> SHIFT_WORLD, EYE_HEIGHT = 0x18000, ROAD_BEHIND = 8, MIRROR_FOV = 70 };
+
+static int32_t road_point[2];
+static int road_covered;
+
+static int in_triangle(const int32_t *a, const int32_t *b, const int32_t *c, const int32_t p[2])
+{
+    const int32_t *const v[3] = { a, b, c };
+    int below = 0, above = 0;
+    for (int i = 0; i < 3; i++) {
+        const int32_t *s = v[i], *e = v[(i + 1) % 3];
+        const int64_t side = (int64_t)(e[0] - s[0]) * (p[1] - s[1]) - (int64_t)(e[1] - s[1]) * (p[0] - s[0]);
+        below |= side < 0, above |= side > 0;
+    }
+    return !(below && above);
+}
+
+static void cover(const int32_t s[8])
+{
+    road_covered |= in_triangle(&s[0], &s[2], &s[4], road_point) || in_triangle(&s[0], &s[4], &s[6], road_point);
+}
+static void cover_uv(void *u, const FshEntry *t, const int32_t uv[8], const int32_t s[8]) { (void)u, (void)t, (void)uv; cover(s); }
+static void cover_full(void *u, const FshEntry *t, const int32_t s[8]) { (void)u, (void)t; cover(s); }
+
+/* every texture slot present, so no polygon is left out for want of one */
+static TrackArt all_textures(void)
+{
+    static const uint8_t texels[64 * 64];
+    static TrackArt a;
+    for (int i = 0; i < TRACK_TEXTURE_SLOTS; i++)
+        for (int v = 0; v < TRACK_TEXTURE_VARIANTS; v++)
+            a.slots[i][v] = (TrackTexture){ 1, 0, { .type = 0x7b, .width = 64, .height = 64, .payload = texels, .payload_size = sizeof texels } };
+    return a;
+}
+
+/* the mirror's pass from `node`, looking back: 1 when the road ROAD_BEHIND nodes behind is covered, 0 when not, -1 when a bend or a crest puts it
+ * off the picture */
+static int mirror_road(const Tri *tri, const TrackArt *textures, int32_t node)
+{
+    TriNode at, back;
+    CHECK(tri_node(tri, (uint32_t)node, &at) == TRI_OK && tri_node(tri, (uint32_t)(node - ROAD_BEHIND), &back) == TRI_OK);
+    View view;
+    view_init(&view, 0, 0, 320, 200, MIRROR_FOV, MIRROR_FOV);
+    TrackCamera cam = { { at.position.x, at.position.y + EYE_HEIGHT, at.position.z }, { 0 }, node };
+    track_camera_rear_matrix(0, (int32_t)at.orientation * 0x400, 0, cam.matrix);
+    DrawContext ctx = { &view, { 0, 0, 320, 200 }, SHIFT_WORLD, { 0, 0, 0x1999 },
+                        { NULL, cover_uv, cover_full, cover_full, NULL, NULL, NULL, NULL, NULL }, MIRROR_NEAR, 0 };
+    track_render_set_reach(&render, DRAW_SEGMENTS);
+    track_render_build(&render, tri, textures, node);
+    follow_arm_window(&render, follow_arm_segments());
+    track_render_build(&render, tri, textures, node);
+    track_render_transform(&render, &cam, &ctx);
+    const int32_t world[3] = { back.position.x, back.position.y, back.position.z };
+    int32_t camera[3];
+    track_point_screen(&cam, &ctx, world, camera, road_point);
+    if (!(camera[2] > MIRROR_NEAR && road_point[0] > 0 && road_point[0] < 320 && road_point[1] > 0 && road_point[1] < 200)) return -1;
+    road_covered = 0;
+    const FollowArm arm = { &render, &cam, &ctx, tri_is_circuit(tri), 0, 0, 1 };
+    follow_behind_draw(&arm, 6, 0);
+    return road_covered;
+}
+
+/* round the lap: a bend or a crest hides the point now and then, either way round (a few in a hundred), so one in ten may miss */
+static void test_the_mirror_road(const Tri *tri, const char *name, const char *what)
+{
+    static TrackArt textures;
+    textures = all_textures();
+    memset(&render, 0, sizeof render);
+    int judged = 0, missed = 0;
+    for (int32_t node = 4 * CAMERA_SEGMENT; node < (int32_t)tri->ring_nodes - 40; node += 3) {
+        const int covered = mirror_road(tri, &textures, node);
+        if (covered < 0) continue;
+        judged++, missed += !covered;
+    }
+    if (missed * 10 > judged) fprintf(stderr, "%s %s: no road in the mirror at %d of %d places\n", name, what, missed, judged);
+    CHECK(judged >= 100);
+    CHECK(missed * 10 <= judged);
+}
+
+/* forwards, and the other way round with the rows as the exe's reverse leaves them and as the forward ones */
+static void test_the_mirror_both_ways(const Tri *tri, const uint8_t *file, size_t size, const char *name)
+{
+    test_the_mirror_road(tri, name, "forwards");
+    uint8_t *turned = malloc(size);
+    const TriReverseOptions options = { 1, NULL, 0 };
+    Tri reversed;
+    CHECK(turned != NULL && tri_reverse_with(file, size, turned, &options) == TRI_OK && tri_open(&reversed, turned, size) == TRI_OK);
+    track_wall_set_inner(1);
+    for (int rows = 0; rows < 2; rows++) {
+        track_wall_set_rows(rows);
+        test_the_mirror_road(&reversed, name, rows ? "reversed, rows as forward" : "reversed");
+    }
+    track_wall_set_inner(0), track_wall_set_rows(0);
+    memset(&render, 0, sizeof render);
+    free(turned);
+}
+
 /* Rusty Springs and Burnt Sienna: the circuits, whose lap seam the arm crosses */
 static const char *const TRACKS[] = { "TR1", "TR6" };
 
@@ -142,6 +244,7 @@ int main(int argc, char **argv)
         memset(&render, 0, sizeof render);
         test_every_row_near_the_camera_once(&tri);
         test_the_scenery_across_the_seam(&tri);
+        test_the_mirror_both_ways(&tri, file, size, TRACKS[t]);
         free(file);
     }
     return TEST_REPORT();
