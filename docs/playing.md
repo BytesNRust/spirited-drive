@@ -91,6 +91,6 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `race_records_cars.dat` | Restomod's records by car: every race's records in a table per car by its `id` (`rx7`, `viper`, `warrior` for the stock cars; an added car's own, see `docs/modding.md`, *Adding a car*), beside `race_records.dat`, which still gets every race. The first time, `race_records.dat`'s rows are copied in, each to its car's table. `race_records_added.dat`, from the version before, is only read while there is no `race_records_cars.dat` |
 | `config.dat`, `Replay.rpl`, saved games | the game's own player file, the last replay and the saves |
 | `Replay.rpx` | the last replay of a race with an added car; it plays back only with that car's mod loaded and unchanged, and with a game whose rules for added cars are those it was made with |
-| `spirited-drive.log` | what the last run said (send it with a bug report; Customize Game's page 3, Open the log folder, shows it) |
+| `spirited-drive.log` | what the last run said (send it with a bug report; Customize Game's page 3, Open the log folder, shows it). The four runs before it are kept as `spirited-drive-1.log` (the newest) to `spirited-drive-4.log`, and the last run that did not end cleanly as `spirited-drive-unclean.log`. These files write your player's folder as `<user>` and your home folder as `~` |
 | `gamedata/` | your copy of the game's files, made at the first start from your CD, a folder or an ISO image |
 | `mods/` | the default place for a mod (an overlay of the game's files) |
