@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-LOG = "spirited-drive.log"
+LOG = "spirited-drive-command.log"   # a run with no window has its own
 FOLDER = "Spirited Drive"
 
 

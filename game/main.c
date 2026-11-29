@@ -450,6 +450,7 @@ int main(int argc, char **argv)
     port_settings_set_display_probe(platform_desktop_size);   /* the profiles' widescreen is the display's own shape */
     set_stats_sender();
     platform_set_user_dir(opt.user);   /* port: before the log opens in it */
+    port_log_set_command_run(opt.update_check || opt.install != NULL || opt.uninstall != NULL || opt.mods_list);   /* no window: the game's runs stay as they are */
     platform_open_log(opt.mods);   /* before anything can stop the run: the report of a run with no game data is in spirited-drive.log too */
     if (opt.mods != NULL && opt.user == NULL) {   /* port: a run with --mods but no --user writes to the player's own folder (settings, records, log): say which, so a test run does not surprise */
         char user[1200];

@@ -13,9 +13,11 @@
 #define PORT_LOG_FORMAT(a, b)
 #endif
 
-/* A log file for the player to attach to a bug report: `path` (the user directory's spirited-drive.log) is opened afresh each run, the last run's kept beside it as `path`.1, and every
+/* A log file for the player to attach to a bug report: `path` (the user directory's spirited-drive.log) is opened afresh each run, the earlier ones' kept beside it, and every
  * line port_log, port_out and port_fatal say goes into it too, verbose or not (the console stays as it was). It stops at PORT_LOG_FILE_MAX bytes with a line saying so.
- * 1 when it is open, 0 when it could not be (the game goes on without). */
+ * 1 when it is open, 0 when it could not be (the game goes on without). While it is open "`path`.lock" is held: a second copy of the game moves nothing and writes
+ * "-second.log"; a run with no window (port_log_set_command_run) writes "-command.log". A log opens with the line "log: format 2": one without it is an older version's, which
+ * is kept (with its "`path`.1") with the folders hidden and is not called unclean. */
 enum { PORT_LOG_FILE_MAX = 4 * 1024 * 1024 };
 int port_log_open_file(const char *path);
 void port_log_close_file(void);
@@ -25,6 +27,14 @@ void port_log_close_file(void);
  * opens with the line "previous run: did not end cleanly (kept as ...-unclean.log)" and keeps that log in "-unclean.log" too, which no later rotation drops (the next unclean one
  * replaces it). */
 void port_log_exit(void);
+
+/* how one try at moving a log went: done; refused, so worth trying again (a scanner holds the file); or hopeless (no such file) */
+typedef enum { LOG_MOVE_DONE, LOG_MOVE_REFUSED, LOG_MOVE_HOPELESS } LogMove;
+/* `attempt` until it is done or hopeless, at most `tries` times with a `pause` between them. 1 when it moved. */
+int log_move_retry(LogMove (*attempt)(void *), void (*pause)(void *), void *ctx, int tries);
+
+/* A run with no window (--install, --uninstall, --mods-list, --update-check): set before the log opens. */
+void port_log_set_command_run(int on);
 
 /* port (test harness): the scripted input (TNFS_INPUT_SCRIPT's WAIT, platform_sdl3.c) waits for a line the game logs. port_log_watch arms a watch for `text` (at most 63 bytes);
  * port_log_watch_hit is 1 once a line containing it has gone through port_log, port_out or port_fatal since, whether or not the console shows it. Lines logged before the watch was

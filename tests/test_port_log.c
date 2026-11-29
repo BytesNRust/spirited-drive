@@ -8,8 +8,17 @@
 #include <sys/stat.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <windows.h>
+#define make_dir(path) _mkdir(path)
+#else
+#include <sys/wait.h>
+#define make_dir(path) mkdir(path, 0700)
+#endif
 
 /* the line a run opens with when the one before it did not end cleanly (the size of the file it makes is what the first test counts) */
+#define FORMAT_LINE "log: format 2\n"   /* every log opens with it: a log without it is an older version's */
 #define UNCLEAN_LINE "previous run: did not end cleanly (kept as spirited-drive-unclean.log)\n"
 
 /* what `f` wrote to stderr / stdout, read back through a file */
@@ -57,11 +66,11 @@ static void test_log_file(void)
     port_log("log %d\n", 2);
     port_out("out %d\n", 3);
     port_fatal("fatal %d\n", 4);
-    CHECK_EQ_INT((int)size_of(path), 6 + 6 + 6 + 8);   /* log_one's, then the three: all kept */
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE) + 6 + 6 + 6 + 8);   /* log_one's, then the three: all kept */
     CHECK_EQ_INT((int)size_of(old), -1);
     CHECK_EQ_INT(port_log_open_file(path), 1);   /* the next run */
-    CHECK_EQ_INT((int)size_of(old), 26);          /* the last one kept */
-    CHECK_EQ_INT((int)size_of(path), (int)strlen(UNCLEAN_LINE));   /* its first line says it did not end cleanly (it was not closed) */
+    CHECK_EQ_INT((int)size_of(old), (int)strlen(FORMAT_LINE) + 26);   /* the last one kept */
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE UNCLEAN_LINE));   /* its first line says it did not end cleanly (it was not closed) */
     for (long n = 0; n < PORT_LOG_FILE_MAX / 1000 + 50; n++)
         port_log("%0999d\n", 7);
     CHECK(size_of(path) < PORT_LOG_FILE_MAX + 2000);   /* the limit holds (at most a line over), with its own line */
@@ -133,16 +142,16 @@ static void test_unclean_marker(void)
     numbered(dir, -1, unclean, sizeof unclean);
     port_log_set_verbose(0);
     CHECK_EQ_INT(port_log_open_file(path), 1);   /* the first run ever: nothing before it to be unclean */
-    CHECK_EQ_INT((int)size_of(path), 0);
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE));
     port_log("run 1\n");
     port_log_exit();
     CHECK(strstr(text_of(path, text, sizeof text), "run 1\nexit: clean\n") != NULL);
     CHECK_EQ_INT(port_log_open_file(path), 1);   /* after a clean end: no marker */
-    CHECK_EQ_INT((int)size_of(path), 0);
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE));
     CHECK_EQ_INT((int)size_of(unclean), -1);
     port_log("run 2\n");                        /* run 2 is never closed */
     CHECK_EQ_INT(port_log_open_file(path), 1);
-    CHECK(strcmp(text_of(path, text, sizeof text), UNCLEAN_LINE) == 0);
+    CHECK(strcmp(text_of(path, text, sizeof text), FORMAT_LINE UNCLEAN_LINE) == 0);
     CHECK(strstr(text_of(unclean, text, sizeof text), "run 2\n") != NULL);   /* its log is kept apart */
     CHECK(strstr(text_of(one, text, sizeof text), "run 2\n") != NULL);       /* and in its place in the five */
     port_log("run 3\n");
@@ -150,7 +159,7 @@ static void test_unclean_marker(void)
     port_log_exit();
     CHECK(strstr(text_of(path, text, sizeof text), "exit: after a fatal error\n") != NULL);
     CHECK_EQ_INT(port_log_open_file(path), 1);
-    CHECK_EQ_INT((int)size_of(path), 0);
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE));
     CHECK(strstr(text_of(unclean, text, sizeof text), "run 2\n") != NULL);   /* the unclean one stays until another comes */
     port_log("run 4\n");
     CHECK_EQ_INT(port_log_open_file(path), 1);   /* run 4 was not closed */
@@ -173,9 +182,11 @@ static void test_hidden_folders(void)
     char path[220], line[400], text[1024];
     numbered(dir, 0, path, sizeof path);
     setenv("HOME", "/hm/pat", 1);
+    setenv("USERPROFILE", "/up/pat", 1);
     unsetenv("TNFS_LOG_RAW");
     port_log_set_verbose(0);
     CHECK_EQ_INT(port_log_open_file(path), 1);
+    port_log("profile %s and %s\n", "/up/pat/a", "\\up\\pat\\b");
     port_log("platform: cannot read %s/mods/a.zip: gone\n", dir);
     port_log("mods: restored a from /hm/pat/Downloads/a.zip\n");
     port_log("an ordinary line %d\n", 7);
@@ -188,6 +199,7 @@ static void test_hidden_folders(void)
     CHECK(strstr(text, "mods: restored a from ~/Downloads/a.zip\n") != NULL);
     CHECK(strstr(text, "an ordinary line 7\n") != NULL);
     CHECK(strstr(text, "seen ~/Downloads/x\n") != NULL);
+    CHECK(strstr(text, "profile ~/a and ~\\b\n") != NULL);
     CHECK(strstr(text, dir) == NULL && strstr(text, "/hm/pat") == NULL);
     /* the console keeps the whole path */
     CHECK_EQ_INT(port_log_open_file(path), 1);
@@ -214,6 +226,8 @@ static void test_hidden_folders(void)
 /* a log that cannot be moved aside (another copy of the game, a scanner, has it): the new run follows it instead of truncating it, and it is not called unclean (a running game has no end yet).
  * Where it is held: on Windows the other copy's open file (a file open for writing cannot be moved there); elsewhere a folder that cannot be written to, which no move survives (a file in it
  * can still be opened; skipped as root, which ignores that) */
+static void remove_log_dir(const char *dir);
+static void put(const char *path, const char *text);
 static void test_log_held(void)
 {
 #ifndef _WIN32
@@ -226,6 +240,8 @@ static void test_log_held(void)
     FILE *last = fopen(path, "wb");   /* the other copy's log, with no end yet */
     CHECK(last != NULL);
     if (last != NULL) fputs("other run\n", last), fflush(last);
+    numbered(dir, 1, other, sizeof other);
+    put(other, "older\n");
 #ifdef _WIN32
     FILE *holding = last;   /* still open while this run starts */
 #else
@@ -241,6 +257,7 @@ static void test_log_held(void)
 #else
     CHECK(chmod(dir, 0700) == 0);
 #endif
+    CHECK(strcmp(text_of(other, text, sizeof text), "older\n") == 0);   /* nothing is shifted when the log cannot move */
     text_of(path, text, sizeof text);
     CHECK(strncmp(text, "other run\n", 10) == 0);                   /* what was there is still there */
     CHECK(strstr(text, "could not be moved aside") != NULL);        /* and the log says so */
@@ -248,8 +265,7 @@ static void test_log_held(void)
     CHECK(strstr(text, "did not end cleanly") == NULL);              /* not called a crash */
     snprintf(other, sizeof other, "%s/spirited-drive-unclean.log", dir);
     CHECK_EQ_INT((int)size_of(other), -1);
-    unlink(path);
-    rmdir(dir);
+    remove_log_dir(dir);
 }
 
 /* a log that stopped at the size limit still gets its end */
@@ -288,15 +304,223 @@ static void test_detail(void)
     port_log_set_verbose(0);
     CHECK_EQ_INT(port_log_open_file(path), 1);
     CHECK_EQ_INT((int)written(detail_one, 2), 0);   /* quiet on the console */
-    CHECK_EQ_INT((int)size_of(path), 0);            /* and not in the file */
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE));   /* and not in the file */
     port_log_set_verbose(1);
     CHECK(written(detail_one, 2) > 0);              /* verbose: on the console */
-    CHECK_EQ_INT((int)size_of(path), 9);            /* and in the file */
+    CHECK_EQ_INT((int)size_of(path), (int)strlen(FORMAT_LINE) + 9);   /* and in the file */
     port_log_set_verbose(0);
     port_log_close_file();
     unlink(path);
     unlink(old);
     rmdir(dir);
+}
+
+/* every file a test can have left in its folder */
+static void remove_log_dir(const char *dir)
+{
+    static const char *const names[] = {"spirited-drive.log", "spirited-drive-1.log", "spirited-drive-2.log", "spirited-drive-3.log", "spirited-drive-4.log",
+                                        "spirited-drive-unclean.log", "spirited-drive.log.1", "spirited-drive.log.lock",
+                                        "spirited-drive-second.log", "spirited-drive-command.log", "spirited-drive.log.moving"};
+    char path[260];
+    port_log_close_file();
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, names[i]);
+        unlink(path);
+    }
+    rmdir(dir);
+}
+
+static void put(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) fputs(text, f), fclose(f);
+}
+
+/* the first run after an upgrade: the older version's two logs (no format line, folders as they were) are not a crash's, and are kept with the folders hidden */
+static void test_upgrade(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_upgrade_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char path[220], other[260], text[512];
+    numbered(dir, 0, path, sizeof path);
+    put(path, "old last: /hm/pat/Games/a\n");
+    snprintf(other, sizeof other, "%s.1", path);
+    put(other, "old before: /hm/pat/Games/b\n");
+    setenv("HOME", "/hm/pat", 1);
+    unsetenv("TNFS_LOG_RAW");
+    port_log_set_verbose(0);
+    CHECK_EQ_INT(port_log_open_file(path), 1);
+    port_log_exit();
+    CHECK(strcmp(text_of(path, text, sizeof text), FORMAT_LINE "exit: clean\n") == 0);   /* nothing said of a crash */
+    CHECK_EQ_INT((int)size_of(other), -1);                                               /* the older second file is gone */
+    numbered(dir, -1, other, sizeof other);
+    CHECK_EQ_INT((int)size_of(other), -1);
+    numbered(dir, 1, other, sizeof other);
+    CHECK(strcmp(text_of(other, text, sizeof text), "old last: ~/Games/a\n") == 0);
+    numbered(dir, 2, other, sizeof other);
+    CHECK(strcmp(text_of(other, text, sizeof text), "old before: ~/Games/b\n") == 0);
+    remove_log_dir(dir);
+}
+
+/* a second copy of the game (--mods-list, --install, a second LAN player) while the first runs: it moves nothing and writes a file of its own */
+static void test_second_copy(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_second_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char path[220], other[260], text[1024];
+    numbered(dir, 0, path, sizeof path);
+    port_log_set_verbose(0);
+#ifdef _WIN32
+    snprintf(other, sizeof other, "%s.lock", path);
+    put(path, FORMAT_LINE "first 1\n");
+    const HANDLE held = CreateFileA(other, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);   /* the first copy's lock */
+    CHECK(held != INVALID_HANDLE_VALUE);
+#else
+    int ready[2], go[2];
+    CHECK(pipe(ready) == 0 && pipe(go) == 0);
+    fflush(NULL);
+    const pid_t child = fork();
+    if (child == 0) {   /* the first copy: it runs while this one starts and ends, and then dies without an end */
+        char c = 0;
+        if (!port_log_open_file(path)) _exit(1);
+        port_log("first 1\n");
+        if (write(ready[1], &c, 1) != 1 || read(go[0], &c, 1) != 1) _exit(1);
+        port_log("first 2\n");
+        _exit(0);
+    }
+    char c = 0;
+    CHECK(read(ready[0], &c, 1) == 1);
+#endif
+    CHECK_EQ_INT(port_log_open_file(path), 1);
+    port_log("second\n");
+    port_log_exit();
+#ifdef _WIN32
+    CloseHandle(held);
+#else
+    CHECK(write(go[1], &c, 1) == 1);
+    int status = -1;
+    CHECK(waitpid(child, &status, 0) == child && status == 0);
+    close(ready[0]), close(ready[1]), close(go[0]), close(go[1]);
+#endif
+    text_of(path, text, sizeof text);
+    CHECK(strstr(text, "first 1\n") != NULL);
+    CHECK(strstr(text, "second\n") == NULL && strstr(text, "exit: ") == NULL);   /* the first one's log is its own */
+#ifndef _WIN32
+    CHECK(strstr(text, "first 2\n") != NULL);
+#endif
+    snprintf(other, sizeof other, "%s/spirited-drive-second.log", dir);
+    CHECK(strstr(text_of(other, text, sizeof text), "second\nexit: clean\n") != NULL);
+    numbered(dir, 1, other, sizeof other);
+    CHECK_EQ_INT((int)size_of(other), -1);
+    numbered(dir, -1, other, sizeof other);
+    CHECK_EQ_INT((int)size_of(other), -1);
+    CHECK_EQ_INT(port_log_open_file(path), 1);   /* the next run: the first copy did not end, and the second's end does not hide it */
+    CHECK(strstr(text_of(path, text, sizeof text), "did not end cleanly") != NULL);
+    port_log_close_file();
+    remove_log_dir(dir);
+}
+
+/* a move that is refused (a scanner has the file) is tried again; one that cannot succeed (no such file) is not */
+typedef struct { LogMove answer[4]; int tried, paused; } Moves;
+static LogMove try_move(void *at)
+{
+    Moves *m = at;
+    const int now = m->tried++;
+    return m->answer[now < 3 ? now : 3];
+}
+static void pause_move(void *at) { ((Moves *)at)->paused++; }
+static void test_move_retry(void)
+{
+    Moves missing = {{LOG_MOVE_HOPELESS, LOG_MOVE_HOPELESS, LOG_MOVE_HOPELESS, LOG_MOVE_HOPELESS}, 0, 0};
+    CHECK_EQ_INT(log_move_retry(try_move, pause_move, &missing, 250), 0);
+    CHECK(missing.tried == 1 && missing.paused == 0);
+    Moves briefly = {{LOG_MOVE_REFUSED, LOG_MOVE_REFUSED, LOG_MOVE_DONE, LOG_MOVE_DONE}, 0, 0};
+    CHECK_EQ_INT(log_move_retry(try_move, pause_move, &briefly, 250), 1);
+    CHECK(briefly.tried == 3 && briefly.paused == 2);
+    Moves always = {{LOG_MOVE_REFUSED, LOG_MOVE_REFUSED, LOG_MOVE_REFUSED, LOG_MOVE_REFUSED}, 0, 0};
+    CHECK_EQ_INT(log_move_retry(try_move, pause_move, &always, 5), 0);
+    CHECK(always.tried == 5 && always.paused == 4);
+#ifdef _WIN32   /* the real moves: a start with no older runs does not wait for them */
+    char dir[] = "/tmp/tnfs_port_log_quick_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char path[220];
+    numbered(dir, 0, path, sizeof path);
+    put(path, FORMAT_LINE "exit: clean\n");
+    const ULONGLONG from = GetTickCount64();
+    CHECK_EQ_INT(port_log_open_file(path), 1);
+    CHECK(GetTickCount64() - from < 400);
+    port_log_close_file();
+    remove_log_dir(dir);
+#endif
+}
+
+/* an older run that cannot move up is not written over by the one after it */
+static void test_shift_blocked(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_blocked_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char path[220], one[220], other[260], text[512];
+    numbered(dir, 0, path, sizeof path);
+    numbered(dir, 1, one, sizeof one);
+    put(path, FORMAT_LINE "last\nexit: clean\n");
+    put(one, "older\n");
+    for (int n = 2; n <= 4; n++) {   /* folders with something in them: nothing replaces them */
+        numbered(dir, n, other, sizeof other);
+        CHECK(make_dir(other) == 0);
+        strcat(other, "/x");
+        put(other, "x");
+    }
+    port_log_set_verbose(0);
+    CHECK_EQ_INT(port_log_open_file(path), 1);
+    port_log_exit();
+    CHECK(strcmp(text_of(one, text, sizeof text), "older\n") == 0);
+    CHECK(strstr(text_of(path, text, sizeof text), "last\nexit: clean\n") != NULL);   /* this run follows the last one */
+    for (int n = 2; n <= 4; n++) {
+        numbered(dir, n, other, sizeof other);
+        strcat(other, "/x");
+        unlink(other);
+        numbered(dir, n, other, sizeof other);
+        rmdir(other);
+    }
+    remove_log_dir(dir);
+}
+
+/* a run with no window (--install, --mods-list, --update-check) leaves the game's runs where they are */
+static void test_command_run(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_command_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char path[220], other[260], text[512];
+    numbered(dir, 0, path, sizeof path);
+    put(path, FORMAT_LINE "a race, no end\n");
+    port_log_set_verbose(0);
+    port_log_set_command_run(1);
+    CHECK_EQ_INT(port_log_open_file(path), 1);
+    port_log("mods: none\n");
+    port_log_exit();
+    port_log_set_command_run(0);
+    CHECK(strcmp(text_of(path, text, sizeof text), FORMAT_LINE "a race, no end\n") == 0);
+    numbered(dir, 1, other, sizeof other);
+    CHECK_EQ_INT((int)size_of(other), -1);
+    snprintf(other, sizeof other, "%s/spirited-drive-command.log", dir);
+    CHECK(strcmp(text_of(other, text, sizeof text), FORMAT_LINE "mods: none\nexit: clean\n") == 0);
+    remove_log_dir(dir);
+}
+
+/* the end is written and the file stays open: another thread can still be saying something when the program ends */
+static void test_line_after_exit(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_late_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char path[220], text[256];
+    numbered(dir, 0, path, sizeof path);
+    port_log_set_verbose(0);
+    CHECK_EQ_INT(port_log_open_file(path), 1);
+    port_log_exit();
+    port_log("late\n");
+    CHECK(strcmp(text_of(path, text, sizeof text), FORMAT_LINE "exit: clean\nlate\n") == 0);
+    remove_log_dir(dir);
 }
 
 /* the scripted input's WAIT: a line containing the text, logged after the watch was armed, from any of the three, quiet or not */
@@ -335,6 +559,12 @@ int main(void)
     test_exit_after_limit();
     test_log_held();
     test_hidden_folders();
+    test_upgrade();
+    test_second_copy();
+    test_move_retry();
+    test_shift_blocked();
+    test_command_run();
+    test_line_after_exit();
     test_watch();
     unsetenv("TNFS_VERBOSE");
     port_log_set_verbose(0);

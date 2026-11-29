@@ -61,8 +61,8 @@ body:
     attributes:
       label: Log file
       description: |
-        Drag spirited-drive.log here (Customize Game, page 3, Open the log folder shows it). Add spirited-drive.log.1 too:
-        opening the game again moves the last run's log there, so after a crash it holds the crash. On macOS they are in
+        Drag spirited-drive.log here (Customize Game, page 3, Open the log folder shows it). After a crash add
+        spirited-drive-unclean.log too (and spirited-drive-1.log, the run before): opening the game again starts a new log. On macOS they are in
         ~/Library/Application Support/Spirited Drive/ (Finder: Go → Go to Folder…, paste the path),
         on Windows in %APPDATA%\Spirited Drive\, on Linux in ~/.local/share/Spirited Drive/.
   - type: textarea

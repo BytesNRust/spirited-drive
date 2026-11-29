@@ -53,7 +53,7 @@ uint64_t sdl3_next_vblank_ns;
 
 bool sdl3_window_focused;  /* the window has the keyboard focus: the system cursor is hidden over it then */
 
-/* port (the bug-report log): GAME_LOG_FILE in the user directory, what the game said this run (the last run's with ".1"), headed with what a report needs */
+/* port (the bug-report log): GAME_LOG_FILE in the user directory, what the game said this run (port_log.h: the earlier runs beside it), headed with what a report needs */
 void sdl3_open_log(void)
 {
     static int opened;   /* once a run: another window's init must not rotate this run's log away */

@@ -32,6 +32,8 @@ int main(void)
     CHECK(says("c:\\users\\pat\\x", "C:\\Home\\Pat", NULL, "c:\\users\\pat\\x"));
     CHECK(says("c:\\home\\pat\\x", "C:\\Home\\Pat", NULL, "~\\x"));
     CHECK(says("C:\\HOME\\PAT\\AppData", "c:\\home\\pat", "c:\\home\\pat\\appdata", "<user>"));
+#elif defined(__APPLE__)   /* the Mac's disks, as they come, do not tell case apart either */
+    CHECK(says("/hm/PAT/x", home, NULL, "~/x"));
 #else           /* elsewhere case matters */
     CHECK(says("/hm/PAT/x", home, NULL, "/hm/PAT/x"));
 #endif
@@ -49,6 +51,20 @@ int main(void)
     CHECK(strcmp(text, "nothing to hide here") == 0);
     log_text_for_report("/hm/pat/x", NULL, NULL, text, sizeof text);
     CHECK(strcmp(text, "/hm/pat/x") == 0);
+    /* either separator in the text for either in the folder (Windows names one folder both ways) */
+    log_text_for_report("in C:/Home/Pat/x and C:\\Home\\Pat\\y", "C:\\Home\\Pat", NULL, text, sizeof text);
+    CHECK(strcmp(text, "in ~/x and ~\\y") == 0);
+    log_text_for_report("C:\\Home\\Pat\\App\\x", NULL, "C:/Home/Pat/App", text, sizeof text);
+    CHECK(strcmp(text, "<user>\\x") == 0);
+    CHECK(says("C:/Home/Pat/x", "C:\\Home\\Pat", NULL, "~/x"));
+    /* a sibling whose name only starts the same is another folder; a full stop or the like after the folder is not part of its name */
+    log_text_for_report("/hm/pat.old /hm/pat-x /hm/pat_1 /hm/pat\xc3\xa9 in /hm/pat. (/hm/pat) /hm/pat- end", "/hm/pat", NULL, text, sizeof text);
+    CHECK(strcmp(text, "/hm/pat.old /hm/pat-x /hm/pat_1 /hm/pat\xc3\xa9 in ~. (~) ~- end") == 0);
+    /* a path written with a prefix of its own */
+    log_text_for_report("\\\\?\\C:\\Home\\Pat\\a file:///C:/Home/Pat/b", "C:\\Home\\Pat", NULL, text, sizeof text);
+    CHECK(strcmp(text, "\\\\?\\~\\a file:///~/b") == 0);
+    log_text_for_report("file:///hm/pat/c", "/hm/pat", NULL, text, sizeof text);
+    CHECK(strcmp(text, "file://~/c") == 0);
     CHECK(log_text_for_report("a /hm/pat/b", "/hm/pat", NULL, text, 5) == 4);   /* cut to the room, NUL-terminated */
     char small[8];
     log_path_for_report("/hm/pat/Games/NFS", home, user, small, sizeof small);

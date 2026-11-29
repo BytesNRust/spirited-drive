@@ -52,7 +52,7 @@ export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 timeout -k 5 60 "$APP/Spirited Drive.exe" --user "$(cygpath -w "$WORK/user")" --mods-list > "$WORK/run.log" 2>&1
 rc=$?
 [ "$rc" -eq 0 ] || fail "the installed program ended with status $rc: $(tail -3 "$WORK/run.log")"
-[ -s "$WORK/user/spirited-drive.log" ] || fail "the installed program left no log"
+[ -s "$WORK/user/spirited-drive-command.log" ] || fail "the installed program left no log"
 done_or_stop
 
 # 3. an update over it (the same folder, no folder below it)
