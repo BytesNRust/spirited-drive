@@ -129,7 +129,7 @@ part_cards() {
     gallery="$gallery,$(key DOWN '0 0 1'),$(key RIGHT '0 1 1'),$(shot g2),$(key ESC '0 1 1'),$(shot g3),$(key DOWN '7 1 1'),$(key DOWN '6 1 1'),$(key DOWN '2 1 1'),$(key DOWN '3 1 1')"
     gallery="$gallery,$(key DOWN '4 1 1'),300:ENTER,$(wait_for car=16),$(click 571 453),$(wait_for screen=game_mode)"
     user_in restomod
-    walk "$piece" "$to_central,$car_16,$(shot a),$rival_16,$(shot r16),$gallery" || fail "Restomod: car 16, its rival card, its gallery, Done and Cancel"
+    extra="TNFS_INPUT_KEYS_APART=1" walk "$piece" "$to_central,$car_16,$(shot a),$rival_16,$(shot r16),$gallery" || fail "Restomod: car 16, its rival card, its gallery, Done and Cancel"
     log | grep -q "car piece: test-car is car 16" || fail "the log does not say the piece is car 16"
     [ "$(log | grep -m1 "^mark:car=")" = "mark:car=6" ] || fail "a fresh player's Control Central does not open on car 6: $(log | grep -m1 "^mark:car=")"
     [ "$(log | grep "^mark:car=" | tail -1)" = "mark:car=16" ] || fail "Control Central was not on car 16 after the gallery"
@@ -186,7 +186,8 @@ part_steps() {
     # Control Central on car 11
     steps="$steps,$(click 180 200),$(wait_for screen=showcase),$(click 230 455),$(wait_for 'gallery=2 0 1'),300:ESC,$(wait_for car=11)"
     user_in restomod
-    walk "$piece" "$to_central,$car_16,$steps" || fail "Restomod: the gallery's Previous and Next open the next car's gallery, the showcase's the next car's page"
+    # two DOWNs in a row must be two presses: on a loaded runner the second was lost, the first still read down (the key latch)
+    extra="TNFS_INPUT_KEYS_APART=1" walk "$piece" "$to_central,$car_16,$steps" || fail "Restomod: the gallery's Previous and Next open the next car's gallery, the showcase's the next car's page"
     log | grep -q "the Warrior's \(figures\|card\)" && fail "the Warrior's page: $(log | grep -m1 "the Warrior's")"
 }
 

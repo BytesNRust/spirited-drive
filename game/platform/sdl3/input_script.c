@@ -30,7 +30,8 @@
  * has been read all that time with no gap over SCRIPT_READ_GAP_MS (the menus present only on a change and poll
  * the pointer while they wait, so that is a screen waiting for its input, however slow the build runs; a load
  * presents nothing either, but reads no pointer) or, on a screen that never stills (a movie, a blinking
- * cursor), after SCRIPT_SETTLE_CAP_MS.
+ * cursor), after SCRIPT_SETTLE_CAP_MS. With TNFS_INPUT_KEYS_APART=1 a key the script has pressed before is pressed again only once the game has read it up (same cap): for a walk whose two presses
+ * must be two on any machine. Not the default: other walks' second ENTER relies on arriving before the next screen is up.
  * ms:WAIT:text:secs (with TNFS_INPUT_SETTLE only): the script holds there, ms after the event before it, until the game logs a line
  * containing `text` (port_log_watch, armed when the event before the WAIT begins, so the mark that event's reaction logs counts; a line logged before it does not) -- the game's marks are the
  * "mark:..." lines (tools/link_loopback.sh) -- and goes on; if no such line comes in `secs` seconds the process says which step
@@ -54,6 +55,7 @@ typedef struct {
     bool placed;    /* CLICK: the pointer moved there, the press due on the next read */
     bool latched;   /* a key's press latched, as the event of a real one does */
     bool watched;   /* WAIT: its watch was armed already, when the event before it began (a reaction logged at once counts) */
+    bool let_go;    /* a key: after its press was read and its hold was over, the game read it up */
 } ScriptEvent;
 static ScriptEvent script[SCRIPT_MAX];
 static int script_count;
@@ -61,6 +63,7 @@ static uint32_t script_start_ms;
 static uint32_t settle_ms, last_present_ms, script_last_ms;  /* TNFS_INPUT_SETTLE */
 static uint32_t last_read_ms, reading_since_ms;               /* the pointer read with no gap since */
 static int script_next;
+static bool keys_apart;   /* TNFS_INPUT_KEYS_APART: a key pressed again only once read up */
 static bool script_shots;   /* a SHOT in the script */
 
 bool input_script_shots(void) { return script_shots; }
@@ -223,7 +226,7 @@ void input_script_load(void)
     char *save = NULL;
     for (char *item = SDL_strtok_r(buf, ",", &save); item != NULL && script_count < SCRIPT_MAX;
          item = SDL_strtok_r(NULL, ",", &save)) {
-        ScriptEvent e = { 0, 0, 0, 0, false, false, false, "", 0, false, false, false };
+        ScriptEvent e = { 0, 0, 0, 0, false, false, false, "", 0, false, false, false, false };
         char name[16] = "";
         const char *wait = SDL_strstr(item, ":WAIT:");
         const char *last = wait != NULL ? SDL_strrchr(item, ':') : NULL;   /* WAIT: ms:WAIT:text:secs, the text may hold colons */
@@ -252,6 +255,8 @@ void input_script_load(void)
         }
     }
     script_start_ms = (uint32_t)SDL_GetTicks();
+    const char *apart = SDL_getenv("TNFS_INPUT_KEYS_APART");
+    keys_apart = apart != NULL && SDL_atoi(apart) != 0;
     const char *settle = SDL_getenv("TNFS_INPUT_SETTLE");
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
@@ -272,6 +277,25 @@ static bool script_done(const ScriptEvent *e, uint32_t now)
     if (e->scancode == -6) return e->queued;                  /* DROP: queued */
     if (e->scancode == -3 || e->scancode == -2) return e->seen || (e->scancode == -2 && e->queued);
     return now >= e->at_ms + SCRIPT_HOLD_MS && (e->seen || e->keyed || e->queued);
+}
+
+/* the last press of script[at]'s key has not been read up by the game yet. Armed now, the two would be one long press to a screen that acts on the change: the latch
+ * keeps a press down for 3 pumps, longer than the script's gap on a slow frame (car_card_menus_steps lost its second DOWN on a loaded runner) */
+static bool same_key_still_down(int at)
+{
+    if (!keys_apart || script[at].scancode <= 0) return false;
+    for (int i = at - 1; i >= 0; i--)
+        if (script[i].scancode == script[at].scancode) return !script[i].let_go;
+    return false;
+}
+
+void input_script_key_read_up(int scancode)
+{
+    const uint32_t now = (uint32_t)SDL_GetTicks() - script_start_ms;
+    for (int i = 0; i < script_count; i++) {
+        ScriptEvent *e = &script[i];
+        if (e->scancode == scancode && e->seen && now >= e->at_ms + SCRIPT_HOLD_MS) e->let_go = true;
+    }
 }
 
 /* TNFS_INPUT_SETTLE: the next event armed (its at_ms now) once the one before is done and, for the pointer's, the
@@ -300,7 +324,8 @@ static void script_sequence(void)
         /* a SHOT also gives the step before it settle_ms to show: a move or a key whose frame is not presented yet leaves the screen "still" */
         const bool still = now - last_present_ms >= settle_ms && now - reading_since_ms >= settle_ms &&
                            (e->scancode != -5 || now - script_last_ms >= settle_ms);
-        if (now < due || (pointer && !still && now < due + SCRIPT_SETTLE_CAP_MS)) return;
+        /* a key no screen reads by its state (the key queue's screens) waits the cap and goes */
+        if (now < due || (((pointer && !still) || same_key_still_down(script_next)) && now < due + SCRIPT_SETTLE_CAP_MS)) return;
         e->at_ms = now;
         if (e->scancode == -5) shot_take(e, script_next + 1);
         if (e->scancode == -4) {   /* WAIT: from now on (its own line first: it holds the text it waits for) */

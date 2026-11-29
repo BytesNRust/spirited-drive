@@ -250,7 +250,7 @@ bool platform_set_clipboard_text(const char *text)
     return text != NULL && SDL_SetClipboardText(text);
 }
 
-bool platform_key_down(int scancode)
+static bool key_is_down(int scancode)
 {
     if (input_script_active() && input_script_key_down(scancode)) return true;
     if (platform_joy_virtual_down(scancode)) return true;   /* port: a pad's binding of that key */
@@ -263,6 +263,13 @@ bool platform_key_down(int scancode)
     if (sc == SDL_SCANCODE_LALT) return state[sc] || state[SDL_SCANCODE_RALT];
     if (sc == SDL_SCANCODE_RETURN) return state[sc] || state[SDL_SCANCODE_KP_ENTER];
     return state[sc];
+}
+
+bool platform_key_down(int scancode)
+{
+    const bool down = key_is_down(scancode);
+    if (!down && input_script_active()) input_script_key_read_up(scancode);
+    return down;
 }
 
 /* the state the input script drives: its events enter the queues and the pointer as a real device's do (input_shared.h) */
