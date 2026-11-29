@@ -52,6 +52,8 @@ for f in "$(dirname "$flow")"/*.yml; do
     else [ "$n" -eq 0 ] || fail "$(basename "$f") has a job named gate: it would satisfy main's required check"
     fi
 done
+code "$flow" | grep -qxF '    branches: [gate-candidate]' || fail "gate.yml does not run on a push to gate-candidate: main's required check counts only such a run"
+code "$flow" | grep -qxF "    if: github.event_name == 'push' || inputs.macos" || fail "gate.yml's macOS jobs do not run on a push"
 code "$flow" | grep -qF 'test "${{ needs.test-macos.result }}" = success' || fail "gate.yml's job gate passes without the macOS jobs"
 
 # every job that holds the key takes the data before any other action, and deletes it whatever happened

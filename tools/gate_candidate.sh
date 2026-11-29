@@ -1,12 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), runs gate.yml there with the current
-# origin/main as the pictures' base and the macOS jobs always, and checks.yml too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
+# The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), where that push starts gate.yml
+# (main's required check "gate" counts only a run a push started), with origin/main as the pictures' base and the macOS jobs; dispatches checks.yml there too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
 # or RED with the exact hash tested. A batch that touches what the packages are made of (CMake files, the packaging scripts, what they copy, the release workflows) gets Build
 # Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its pictures job, in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
 # whether macOS ran (linux) / (linux+macos). It never pushes to main: after GREEN, `git push origin HASH:refs/heads/main` (refused if main moved, then run this again).
-# usage: gate_candidate.sh [HASH [gh workflow run's own arguments, e.g. -f macos=true -f expected_menus="content"]]      (HASH: default HEAD)
+# usage: gate_candidate.sh [HASH]      (default HEAD). A push has no inputs: menus meant to differ are named in a commit of the batch, in a line "Expected-Menus: content".
 # Exit 0 GREEN, 1 RED, 2 nothing was run. GATE_WAIT_POLLS bounds the wait for the run's end (default 180, a poll a minute). GH (the gh command), GATE_POLL_SECONDS and
 # GATE_POLL_TRIES are for tests/gate_candidate.sh.
 set -u
@@ -14,10 +14,7 @@ export LC_ALL=C   # a log holds any bytes: a multibyte locale's awk stops at one
 gh=${GH:-gh}
 branch=gate-candidate
 h=$(git rev-parse --verify -q "${1:-HEAD}^{commit}") || { echo "gate_candidate: no commit '${1:-HEAD}'"; exit 2; }
-[ $# -gt 0 ] && shift
-inputs="$*"
-# the base is the script's to say: a second one would change what the pictures are compared with while the verdict names main's
-for a in "$@"; do case $a in base=*|*[!A-Za-z_]base=*) echo "gate_candidate: 'base' is not an input to give"; exit 2 ;; esac; done
+[ $# -le 1 ] || { echo "gate_candidate: only the hash is given (menus meant to differ: a commit's line Expected-Menus:)"; exit 2; }
 pause=${GATE_POLL_SECONDS:-60}
 tries=${GATE_POLL_TRIES:-20}   # how often the new run is looked for before it is given up
 work=$(mktemp -d) || exit 2
@@ -32,8 +29,8 @@ own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' tools/gate_pictu
     tools/menu_walk.sh tests/golden tests/ci flake.nix flake.lock | tr '\n' ' ')
 [ -z "$own" ] || echo "NOTE: the batch changes the Gate itself: $own"
 
-# runs WORKFLOW: the runs dispatched on the branch, "id hash" a line
-runs() { "$gh" run list -w "$1" -b $branch -e workflow_dispatch -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
+# runs WORKFLOW: the branch's runs of it that count, "id hash" a line: the Gate's of a push, the others' dispatched
+runs() { event=workflow_dispatch; [ "$1" != gate.yml ] || event=push; "$gh" run list -w "$1" -b $branch -e "$event" -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
 newest() { printf '%s\n' "$1" | sort -n | tail -1 | cut -d' ' -f1; }
 # without this list an earlier run of the same hash would pass for the new one: nothing is run
 before=$(runs gate.yml) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
@@ -51,8 +48,12 @@ if [ -n "$packaged" ]; then
 fi
 
 there=$(git ls-remote origin "refs/heads/$branch" | cut -f1)   # the lease: what the branch holds now, or that it is not there
+# the branch holds this hash already (a second run of the same batch): a push of it would change nothing and start nothing, so the branch is removed first
+if [ "$there" = "$h" ]; then
+    git push -q --force-with-lease="refs/heads/$branch:$there" origin ":refs/heads/$branch" || { echo "gate_candidate: $branch could not be removed"; exit 2; }
+    there=
+fi
 git push -q --force-with-lease="refs/heads/$branch:$there" origin "$h:refs/heads/$branch" || { echo "gate_candidate: the push to $branch failed"; exit 2; }
-"$gh" workflow run gate.yml --ref $branch -f base="$base" -f macos=true "$@" || { echo "gate_candidate: the Gate was not dispatched"; exit 2; }
 "$gh" workflow run checks.yml --ref $branch || { echo "gate_candidate: Checks was not dispatched"; exit 2; }
 if [ -n "$packaged" ]; then
     echo "gate_candidate: the batch touches the packages ($packaged, ...): Build Test too"
@@ -169,5 +170,6 @@ whole() {
 whole Checks "$checks" " · build + tests"
 [ -z "$pack" ] || whole "Build Test" "$pack" ""
 
+menus=$(git log --format='%(trailers:key=Expected-Menus,valueonly,separator=%x20)' "$base..$h" | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
 if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base, checks $checks${pack:+, packages $pack})"; exit 1; fi
-verdict GREEN " ($ran) (run $id, base $base, checks $checks${pack:+, packages $pack})${inputs:+ inputs: $inputs}"
+verdict GREEN " ($ran) (run $id, base $base, checks $checks${pack:+, packages $pack})${menus:+ expected menus: $menus}"

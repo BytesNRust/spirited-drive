@@ -13,6 +13,9 @@ fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 git init -q --bare "$work/origin.git"
+# the made-up GitHub starts the Gate's run when a push brings gate-candidate a commit: $work/ran holds it (a push that changes nothing runs no hook)
+printf '#!/bin/sh\nwhile read -r old new ref; do [ "$ref" != refs/heads/gate-candidate ] || case $new in *[!0]*) echo "$new" > "%s/ran" ;; esac; done\n' "$work" > "$work/origin.git/hooks/post-receive"
+chmod +x "$work/origin.git/hooks/post-receive"
 git init -q -b main "$work/clone"
 cd "$work/clone" || exit 1
 git remote add origin "$work/origin.git"
@@ -24,12 +27,11 @@ printf 'linux tests 9\nlinux sanitizers 9\nmacos tests 9\nmacos sanitizers 9\n' 
 git add tests/ci && git commit -q -m batch
 h=$(git rev-parse HEAD)
 
-# the made-up gh: the dispatch is noted in $work/dispatched; the run it makes (id 7) is of the hash gate-candidate holds then
+# the made-up gh: the dispatches are noted in $work/dispatched; the Gate's run (id 7) is the push's
 cat > "$work/gh" <<'SH'
 #!/bin/sh
 case "$1 $2" in
-"workflow run") echo "$*" >> "$W/dispatched"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac
-    git -C "$W/origin.git" rev-parse gate-candidate > "$W/ran" ;;
+"workflow run") echo "$*" >> "$W/dispatched"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac ;;
 "run list")
     case "$*" in
     *"-w build-test.yml"*"-e workflow_dispatch"*)
@@ -38,7 +40,7 @@ case "$1 $2" in
     *"-w checks.yml"*"-e workflow_dispatch"*)
         if [ -f "$W/ran" ] && [ "${FAKE_NO_CHECKS:-}" != 1 ]; then echo "8 $(cat "$W/ran")"; fi
         exit 0 ;;
-    *"-w gate.yml"*) ;;
+    *"-w gate.yml"*"-e push"*) ;;
     *) exit 1 ;;
     esac
     if [ "${FAKE_LIST_FAILS_ONCE:-}" = 1 ] && [ ! -f "$W/listed" ]; then : > "$W/listed"; exit 1; fi
@@ -116,18 +118,18 @@ run FAKE_NOTHING=1
 printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) (run 7, base $base, checks 8)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
 has -x "tests run: 9 tests, 9 sanitizers, 9 macos tests, 9 macos sanitizers; skipped: editor_real_workspace_ansx" || fail "no totals and skipped list: $out"
 has "^NOTE: the batch changes the Gate itself: tests/ci/skipped-tests.txt" || fail "no note of a batch that changes the Gate: $out"
-grep "gate.yml" "$work/dispatched" | grep -q -- "-f macos=true" || fail "the macOS jobs are not asked for: $(cat "$work/dispatched")"
+if grep -q "gate.yml" "$work/dispatched"; then fail "the Gate is dispatched, its run is the push's: $(cat "$work/dispatched")"; fi
 if grep -q "build-test.yml" "$work/dispatched"; then fail "a batch that touches no package got a Build Test"; fi
 [ "$(git -C "$work/origin.git" rev-parse gate-candidate)" = "$h" ] || fail "gate-candidate does not hold the hash"
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
 grep -q "checks.yml --ref gate-candidate" "$work/dispatched" || fail "Checks is not dispatched: $(cat "$work/dispatched")"
-grep -q -- "--ref gate-candidate" "$work/dispatched" && grep -q -- "base=$base" "$work/dispatched" || fail "dispatched: $(cat "$work/dispatched")"
-env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true >/dev/null 2>&1
+# the same hash again: the branch holds it already, and the Gate still gets a new run
+run FAKE_NOTHING=1
+[ $rc -eq 0 ] || fail "a second run of the same hash: status $rc: $out"
+# only the hash is given
 rm -f "$work/dispatched" "$work/ran"
-out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true 2>&1)
-has "^GREEN $h .* inputs: -f macos=true$" || fail "the GREEN line does not list the inputs: $out"
-if grep "checks.yml" "$work/dispatched" | grep -q -- "-f "; then fail "Checks gets the Gate's inputs: $(cat "$work/dispatched")"; fi
-grep -q -- "-f macos=true" "$work/dispatched" || fail "an extra input is not passed on: $(cat "$work/dispatched")"
+out=$(env W="$work" GH="$work/gh" sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true 2>&1)
+[ $? -eq 2 ] && [ ! -f "$work/dispatched" ] && [ ! -f "$work/ran" ] || fail "an argument after the hash was run: $out"
 
 red "failure" FAKE_CONCLUSION=failure
 red "CD data" FAKE_NO_CD=1
@@ -145,9 +147,6 @@ red "no Checks run" FAKE_NO_CHECKS=1
 rm -f "$work/dispatched" "$work/ran"
 out=$(env W="$work" GH="$work/gh" FAKE_NO_CHECKS_DISPATCH=1 sh "$repo/tools/gate_candidate.sh" "$h" 2>&1)
 [ $? -eq 2 ] && has "Checks was not dispatched" || fail "Checks not dispatched: $out"
-rm -f "$work/dispatched" "$work/ran"
-out=$(env W="$work" GH="$work/gh" sh "$repo/tools/gate_candidate.sh" "$h" -f base=abc 2>&1)
-[ $? -eq 2 ] && [ ! -f "$work/dispatched" ] || fail "a base given as an input was run: $out"
 # a log with bytes that are no text, read in a UTF-8 locale, is still read
 run FAKE_BAD_BYTES=1 LC_ALL=en_US.UTF-8
 [ $rc -eq 0 ] && has -x "tests run: 9 tests, 9 sanitizers, .*" || fail "a log with odd bytes: status $rc: $out"
@@ -172,6 +171,14 @@ run FAKE_NOTHING=1
 grep -q "build-test.yml --ref gate-candidate" "$work/dispatched" || fail "no Build Test dispatched: $(cat "$work/dispatched")"
 red "Build Test run 9 ended in failure: macos" FAKE_PACK=failure
 red "no Build Test run" FAKE_NO_PACK=1
+h=$first
+
+# menus meant to differ are a commit's line, and the GREEN line says them
+first=$h
+git commit -q --allow-empty -m menus -m "Expected-Menus: content game-mode"
+h=$(git rev-parse HEAD)
+run FAKE_NOTHING=1
+has " expected menus: content game-mode$" || fail "the expected menus are not said: $out"
 h=$first
 
 # a hash that is not ahead of main is not run at all

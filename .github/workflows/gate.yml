@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The gate in CI, being built (by hand only until the CD data's blob exists; later the merge queue runs it): ctest with the CD data in Release (5 shards) and with
+# The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh: main's required check "gate" counts only a run that a push started) and by hand; ctest with the CD data in Release (5 shards) and with
 # AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the job "gate" is the one check to require:
 # main's ruleset wants it green on the pushed commit, so it passes only with every job, macOS among them, and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
-# The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main and the merge queue. The repository is public: nothing made
+# The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
 # from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed).
 # Never on pull_request_target.
 name: Gate
 
 on:
+  # a batch on its way to main. A push has no inputs: the macOS jobs run, the pictures' base is origin/main, and the menus meant to differ are the words of the batch's commits'
+  # "Expected-Menus:" lines
+  push:
+    branches: [gate-candidate]
   workflow_dispatch:
     inputs:
       leaks:
@@ -125,7 +129,7 @@ jobs:
   # jobs at once and each one spends minutes installing and building before its first test, so 2 for the tests and 3 for the sanitizers go in one round. The costs are not
   # measured on these runners (the shards come out uneven) and there is no leak detection (Apple's clang has none)
   test-macos:
-    if: inputs.macos
+    if: github.event_name == 'push' || inputs.macos
     strategy:
       fail-fast: false
       matrix:
@@ -248,6 +252,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           base=$BASE
+          if [ -z "$base" ] && [ "$GITHUB_EVENT_NAME" = push ]; then base=$(git rev-parse origin/main); fi
           if [ -z "$base" ]; then base=$(gh run list -R "$GITHUB_REPOSITORY" --workflow gate.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty'); fi
           case $base in ''|*[!0-9a-f]*) echo "::error::no reference commit: no green Gate on main yet, give the input base"; exit 1 ;; esac
           git merge-base --is-ancestor "$base" HEAD || { echo "::error::the reference is not in this branch's history"; exit 1; }
@@ -263,7 +268,11 @@ jobs:
       - name: The pictures
         env:
           EXPECTED: ${{ inputs.expected_menus }}
-        run: nix develop -c nix shell --inputs-from . nixpkgs#imagemagick -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            EXPECTED=$(git log --format='%(trailers:key=Expected-Menus,valueonly,separator=%x20)' origin/main..HEAD | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
+          fi
+          nix develop -c nix shell --inputs-from . nixpkgs#imagemagick -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${RUNNER_TEMP:?}/pictures" "${GITHUB_WORKSPACE:?}/original"
