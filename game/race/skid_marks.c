@@ -69,7 +69,9 @@ static int32_t stroke_width(const SkidView *v, int32_t z, int32_t halve)
     if (v->high_res == 0) w /= 2;
     if (v->screen_kind != 0) w /= 2;
     if (halve != 0) w /= 2;
-    return w < 1 ? 1 : w;
+    if (w < 1) w = 1;
+    /* port: the corners are projected to the surface's pixels, so the width is too, after the exe's cap and floor */
+    return v->scale > 1 ? w * v->scale : w;
 }
 
 typedef struct {

@@ -185,7 +185,8 @@ static void dust_puffs(int slot)
         puff_smoke(&v, screen[0], screen[1], scale);
         if (kind != RALLY_GRAVEL_SNOW && (p->seed & 3) < DUST_DIRT_SHARE) {   /* port (snow_weather): the powder is white smoke, with no grit in it */
             const int32_t dx = (p->seed >> 2 & 0x1f) - 0x10, dy = (p->seed >> 7 & 0xf) - 8;
-            puff_dirt(&v, screen[0] + dx * depth / 0x1000, screen[1] + dy * depth / 0x1000, scale / 2);
+            puff_dirt(&v, screen[0] + puff_pixels_at_scale(&v, dx * depth / 0x1000),
+                      screen[1] + puff_pixels_at_scale(&v, dy * depth / 0x1000), scale / 2);
         }
     }
 }

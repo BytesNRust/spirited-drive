@@ -69,6 +69,7 @@ typedef struct {
     const ModelView *mv;        /* the camera (00511fe0 +0x10, 00511fe4) and 00475eac's view */
     int32_t high_res;           /* 004fa0c0: 0 halves the width */
     uint8_t screen_kind;        /* 004fb789: not 0 halves it */
+    int32_t scale;              /* port: the render scale; the width in the surface's pixels (0 as 1) */
 } SkidView;
 
 /* 00459eb8 (watcall (index, node, row, halve; s, t), ret 8). index -999: the

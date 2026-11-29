@@ -2,6 +2,7 @@
 #include "game/race/puffs.h"
 
 #include "game/gfx/sprite_scaled.h"
+#include "game/gfx/x86_int.h"
 #include "game/sys/shape_bank.h"
 
 #include <stdio.h>
@@ -86,10 +87,16 @@ static int32_t at_resolution(const PuffView *v, int32_t size)
     return v->high_res != 0 ? size : size / 2;
 }
 
+/* port: the puff's place is in the surface's pixels, so its size is too, after the exe's halving and cap */
+int32_t puff_pixels_at_scale(const PuffView *v, int32_t n)
+{
+    return v->scale > 1 ? x_mul(n, v->scale) : n;
+}
+
 void puff_smoke(const PuffView *v, int32_t x, int32_t y, int32_t size)
 {
     const int32_t pick = v->rand_below(v->ctx, 2) * 2;
-    sprite_scaled_blend_at(v->target, v->blend, v->smoke[pick], at_resolution(v, size), x, y);
+    sprite_scaled_blend_at(v->target, v->blend, v->smoke[pick], puff_pixels_at_scale(v, at_resolution(v, size)), x, y);
 }
 
 void puff_dirt(const PuffView *v, int32_t x, int32_t y, int32_t size)
@@ -97,7 +104,7 @@ void puff_dirt(const PuffView *v, int32_t x, int32_t y, int32_t size)
     const int32_t pick = v->rand_below(v->ctx, 3);
     size = at_resolution(v, size);
     if (size > DIRT_MOST) size = DIRT_MOST;
-    sprite_scaled_at(v->target, v->dirt[pick], size, x, y);
+    sprite_scaled_at(v->target, v->dirt[pick], puff_pixels_at_scale(v, size), x, y);
 }
 
 void puff_art_free(const PuffFreeOps *ops, PuffArt *art, uint8_t **table)

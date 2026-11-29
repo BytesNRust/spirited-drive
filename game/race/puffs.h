@@ -69,6 +69,7 @@ typedef struct {
     const uint8_t *smoke[PUFF_SHAPES];        /* 00513e88: 'smo1'..'smo4' */
     const uint8_t *dirt[PUFF_SHAPES];         /* 00514298: 'dir1'..'dir4' */
     int32_t high_res;                         /* 004fa0c0 */
+    int32_t scale;                            /* port: the render scale; sizes in the surface's pixels (0 as 1) */
     void *ctx;
     int32_t (*rand_below)(void *ctx, int32_t n);  /* 00443730 */
 } PuffView;
@@ -80,5 +81,8 @@ void puff_smoke(const PuffView *v, int32_t x, int32_t y, int32_t size);
 /* 00456c28 (stdcall x, y, size): dirt[rand(3)], size halved likewise then at
  * most 0x10000, colour 0xff left out (00490b00). */
 void puff_dirt(const PuffView *v, int32_t x, int32_t y, int32_t size);
+
+/* port: a size or distance in the exe's pixels in the surface's, at the view's render scale (0 as 1). */
+int32_t puff_pixels_at_scale(const PuffView *v, int32_t n);
 
 #endif

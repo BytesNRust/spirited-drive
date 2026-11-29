@@ -256,7 +256,7 @@ static int check_skid_wrap(void)
     static SkidMarks marks;
     skid_reset(&marks);
     marks.index = SKID_RECORDS - 1;
-    SkidDraw d = { { &target, remap, &mv, 1, 0 }, &marks, 0 };
+    SkidDraw d = { { &target, remap, &mv, 1, 0, 1 }, &marks, 0 };
     static Car car;
     car.skid_rear = 0x400000, car.tyre_flags_rear = 1, car.node = 50;
     const SkidInputs in = { 0, 0, 0 };

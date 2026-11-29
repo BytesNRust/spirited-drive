@@ -503,6 +503,7 @@
 0.1 difficulty
 0.1 doc
 0.1 draw_rands
+0.1 effect_scale
 0.1 drive_bumper
 0.1 drive_clock
 0.1 drive_interp

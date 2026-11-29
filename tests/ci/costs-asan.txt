@@ -770,6 +770,7 @@
 0.1 car_figures
 0.1 content_backdrop
 0.1 draw_rands
+0.1 effect_scale
 0.1 drive_interp
 0.1 editor_idle
 0.1 editor_night_view

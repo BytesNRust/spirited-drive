@@ -9,6 +9,7 @@
 #include "viewer/sky_art_draw.h"
 #include "viewer/view_spray.h"
 #include "viewer/view_tables.h"
+#include "viewer/view_screen.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -137,7 +138,7 @@ SkidRing skid_ring(void)
 
 static SkidView skid_view(void)
 {
-    return (SkidView){ object_pixels.target, shadow_remap, &model_view, SKID_HIGH_RES, 0 };
+    return (SkidView){ object_pixels.target, shadow_remap, &model_view, SKID_HIGH_RES, 0, view_viewport.render_scale };
 }
 
 /* 004596a8's 00459eb8(index): the newest marks, as they are laid. */

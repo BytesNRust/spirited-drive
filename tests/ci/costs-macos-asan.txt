@@ -780,6 +780,7 @@
 0.1 content_preview
 0.1 dash_mask_psd
 0.1 draw_rands
+0.1 effect_scale
 0.1 editor_workspace
 0.1 exe_tables_ai
 0.1 exe_tables_menu

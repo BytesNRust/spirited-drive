@@ -8,6 +8,7 @@
 #include "viewer/sky_art_draw.h"
 #include "viewer/view_spray.h"
 #include "viewer/view_models.h"
+#include "viewer/view_screen.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -28,7 +29,7 @@ void ported_view_set_puffs(const PuffArt *art, const PuffBlend *blend, int32_t (
 
 PuffView puff_view(void)
 {
-    PuffView v = { object_pixels.target, puff_blend->rows, { 0 }, { 0 }, SKID_HIGH_RES, puff_rand_ctx, puff_rand };
+    PuffView v = { object_pixels.target, puff_blend->rows, { 0 }, { 0 }, SKID_HIGH_RES, view_viewport.render_scale, puff_rand_ctx, puff_rand };
     for (int k = 0; k < PUFF_SHAPES; k++) v.smoke[k] = puff_art->smoke[k], v.dirt[k] = puff_art->dirt[k];
     return v;
 }
