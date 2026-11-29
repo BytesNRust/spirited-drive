@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), runs gate.yml there with the current
-# origin/main as the pictures' base, and checks.yml too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
-# or RED with the exact hash tested. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its pictures job, in which
+# origin/main as the pictures' base and the macOS jobs always, and checks.yml too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
+# or RED with the exact hash tested. A batch that touches what the packages are made of (CMake files, the packaging scripts, what they copy, the release workflows) gets Build
+# Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its pictures job, in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
 # whether macOS ran (linux) / (linux+macos). It never pushes to main: after GREEN, `git push origin HASH:refs/heads/main` (refused if main moved, then run this again).
 # usage: gate_candidate.sh [HASH [gh workflow run's own arguments, e.g. -f macos=true -f expected_menus="content"]]      (HASH: default HEAD)
@@ -39,11 +40,24 @@ before=$(runs gate.yml) || { echo "gate_candidate: cannot list the Gate's runs";
 last=$(newest "$before")
 before=$(runs checks.yml) || { echo "gate_candidate: cannot list the Checks runs"; exit 2; }
 last_checks=$(newest "$before")
+# Build Test, when the batch touches what the packages are made of
+packaged=$(git diff --name-only "$base" "$h" -- CMakeLists.txt '*/CMakeLists.txt' cmake packaging 'tools/package_*' 'tools/*_smoke.sh' tools/check_dmg_contents.sh \
+    tools/release_checksums.sh tools/spirited_icon.py tools/studio_icon.py data LICENSE NOTICE.md LICENSES game/sys/spirited.rc.in 'game/tnfs_version.*' \
+    .github/workflows/build-test.yml .github/workflows/release.yml | head -1)
+last_pack=
+if [ -n "$packaged" ]; then
+    before=$(runs build-test.yml) || { echo "gate_candidate: cannot list the Build Test runs"; exit 2; }
+    last_pack=$(newest "$before")
+fi
 
 there=$(git ls-remote origin "refs/heads/$branch" | cut -f1)   # the lease: what the branch holds now, or that it is not there
 git push -q --force-with-lease="refs/heads/$branch:$there" origin "$h:refs/heads/$branch" || { echo "gate_candidate: the push to $branch failed"; exit 2; }
-"$gh" workflow run gate.yml --ref $branch -f base="$base" "$@" || { echo "gate_candidate: the Gate was not dispatched"; exit 2; }
+"$gh" workflow run gate.yml --ref $branch -f base="$base" -f macos=true "$@" || { echo "gate_candidate: the Gate was not dispatched"; exit 2; }
 "$gh" workflow run checks.yml --ref $branch || { echo "gate_candidate: Checks was not dispatched"; exit 2; }
+if [ -n "$packaged" ]; then
+    echo "gate_candidate: the batch touches the packages ($packaged, ...): Build Test too"
+    "$gh" workflow run build-test.yml --ref $branch || { echo "gate_candidate: Build Test was not dispatched"; exit 2; }
+fi
 
 verdict() { echo "$1 $h${2}"; }
 # appeared WORKFLOW LAST: the id of the run of this hash that is newer than LAST, looked for a while
@@ -68,8 +82,12 @@ completed() {
 }
 id=$(appeared gate.yml "$last") || { verdict RED ": no run of this hash appeared (look at the Actions page)"; exit 1; }
 checks=$(appeared checks.yml "$last_checks") || { verdict RED ": no Checks run of this hash appeared (look at the Actions page)"; exit 1; }
-echo "gate_candidate: run $id and Checks run $checks on $h, base $base"
-for r in "$id" "$checks"; do
+pack=
+if [ -n "$packaged" ]; then
+    pack=$(appeared build-test.yml "$last_pack") || { verdict RED ": no Build Test run of this hash appeared (look at the Actions page)"; exit 1; }
+fi
+echo "gate_candidate: run $id, Checks run $checks${pack:+, Build Test run $pack} on $h, base $base"
+for r in "$id" "$checks" $pack; do
     completed "$r" || { verdict RED ": gave up waiting for run $r to finish (gh failing, or the run still going)"; exit 1; }
 done
 
@@ -138,13 +156,18 @@ short=$(awk -v ran="$ran" '
     }' "$work/tests" "$work/counts") || short="(the counts could not be compared); "
 [ -z "$short" ] || red="${red:+$red }fewer tests than tests/ci/test-counts.txt: $short"
 
-# Checks, the same hash: successful as a whole, and its three systems ran
-checked=$("$gh" run view "$checks" --json conclusion -q .conclusion)
-"$gh" run view "$checks" --json jobs -q '.jobs[] | "\(.conclusion)\t\(.name)"' > "$work/checks" || : > "$work/checks"
-[ "$checked" = success ] || red="${red:+$red }Checks run $checks ended in $checked: $(awk -F'\t' '$1 != "success" && $1 != "skipped" { printf "%s; ", $2 }' "$work/checks") "
-for system in linux macos windows; do
-    grep -q "^success	$system · build + tests$" "$work/checks" || red="${red:+$red }no successful Checks job for $system; "
-done
+[ "$ran" = linux+macos ] || red="${red:+$red }the macOS jobs did not run; "
+# whole WHAT ID SUFFIX: that run of the same hash is successful as a whole, and its job of each of the three systems (the system's name and SUFFIX) is too
+whole() {
+    ended=$("$gh" run view "$2" --json conclusion -q .conclusion)
+    "$gh" run view "$2" --json jobs -q '.jobs[] | "\(.conclusion)\t\(.name)"' > "$work/other" || : > "$work/other"
+    [ "$ended" = success ] || red="${red:+$red }$1 run $2 ended in $ended: $(awk -F'\t' '$1 != "success" && $1 != "skipped" { printf "%s; ", $2 }' "$work/other") "
+    for system in linux macos windows; do
+        grep -qx "success	$system$3" "$work/other" || red="${red:+$red }no successful $1 job for $system; "
+    done
+}
+whole Checks "$checks" " · build + tests"
+[ -z "$pack" ] || whole "Build Test" "$pack" ""
 
-if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base, checks $checks)"; exit 1; fi
-verdict GREEN " ($ran) (run $id, base $base, checks $checks)${inputs:+ inputs: $inputs}"
+if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base, checks $checks${pack:+, packages $pack})"; exit 1; fi
+verdict GREEN " ($ran) (run $id, base $base, checks $checks${pack:+, packages $pack})${inputs:+ inputs: $inputs}"

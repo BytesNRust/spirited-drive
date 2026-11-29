@@ -45,6 +45,15 @@ direct=$(code "$flow" | grep -nE 'golden_frames|frame_compare|menu_compare|menu_
 [ -z "$direct" ] || fail "gate.yml runs a picture tool itself: $direct"
 code "$flow" | grep -q 'sh tools/gate_pictures.sh ' || fail "gate.yml's picture checks are not where this check looks"
 
+# main's ruleset asks for a check named "gate": any workflow's job of that name would satisfy it, so only gate.yml has one, and it passes only with the macOS jobs
+for f in "$(dirname "$flow")"/*.yml; do
+    n=$(code "$f" | grep -cE "^  gate:[[:space:]]*\$|^    name:[[:space:]]*[\"']?gate[\"']?[[:space:]]*\$" || true)
+    if [ "$f" = "$flow" ]; then [ "$n" -eq 2 ] || fail "gate.yml's job gate is not where this check looks"
+    else [ "$n" -eq 0 ] || fail "$(basename "$f") has a job named gate: it would satisfy main's required check"
+    fi
+done
+code "$flow" | grep -qF 'test "${{ needs.test-macos.result }}" = success' || fail "gate.yml's job gate passes without the macOS jobs"
+
 # every job that holds the key takes the data before any other action, and deletes it whatever happened
 awkout=$(code "$flow" | awk '
     /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { job = $1; seen = 0 }

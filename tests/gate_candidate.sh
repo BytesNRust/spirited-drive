@@ -32,6 +32,9 @@ case "$1 $2" in
     git -C "$W/origin.git" rev-parse gate-candidate > "$W/ran" ;;
 "run list")
     case "$*" in
+    *"-w build-test.yml"*"-e workflow_dispatch"*)
+        if [ -f "$W/ran" ] && [ "${FAKE_NO_PACK:-}" != 1 ]; then echo "9 $(cat "$W/ran")"; fi
+        exit 0 ;;
     *"-w checks.yml"*"-e workflow_dispatch"*)
         if [ -f "$W/ran" ] && [ "${FAKE_NO_CHECKS:-}" != 1 ]; then echo "8 $(cat "$W/ran")"; fi
         exit 0 ;;
@@ -43,6 +46,14 @@ case "$1 $2" in
     if [ -f "$W/ran" ] && [ "${FAKE_NO_RUN:-}" != 1 ]; then echo "7 ${FAKE_SHA:-$(cat "$W/ran")}"; fi
     echo "3 0000000000000000000000000000000000000000" ;;
 "run view")
+    if [ "$3" = 9 ]; then
+        case "$*" in
+        *"--json status"*) echo completed ;;
+        *"--json conclusion"*) echo "${FAKE_PACK:-success}" ;;
+        *"--json jobs"*) printf '%s\n' "success	linux" "${FAKE_PACK:-success}	macos" "success	windows" ;;
+        esac
+        exit 0
+    fi
     if [ "$3" = 8 ]; then
         case "$*" in
         *"--json status"*) echo completed ;;
@@ -59,9 +70,10 @@ case "$1 $2" in
     *"--json conclusion"*) echo "${FAKE_CONCLUSION:-success}" ;;
     *"--json jobs"*)
         left_out=skipped   # the conclusion of a job that did not run
-        printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1" "$left_out	gate · macos"
+        printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1"
+        [ "${FAKE_NO_MACOS:-}" != 1 ] || echo "$left_out	gate · macos"
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
-        [ "${FAKE_MACOS:-}" != 1 ] || printf '%s\n' "success	gate · macos (tests, 1)" "success	gate · macos (sanitizers, 1)"
+        [ "${FAKE_NO_MACOS:-}" = 1 ] || printf '%s\n' "success	gate · macos (tests, 1)" "success	gate · macos (sanitizers, 1)"
         echo "success	gate" ;;
     *--log*)
         line() { printf '%s\tx\t2026-01-01T00:00:00.0Z %s\n' "$1" "$2"; }
@@ -77,7 +89,7 @@ case "$1 $2" in
         if [ "${FAKE_NO_CD:-}" = 1 ]; then line "gate · sanitizers · shard 1" "100% tests passed, 0 tests failed out of 7"
         elif [ "${FAKE_NO_SUMMARY:-}" = 1 ]; then line "gate · sanitizers · shard 1" "cd-data: unpacked"
         else shard "gate · sanitizers · shard 1"; fi
-        [ "${FAKE_MACOS:-}" != 1 ] || { shard "gate · macos (tests, 1)"; shard "gate · macos (sanitizers, 1)"; }
+        [ "${FAKE_NO_MACOS:-}" = 1 ] || { shard "gate · macos (tests, 1)"; shard "gate · macos (sanitizers, 1)"; }
         [ -z "${FAKE_BAD_BYTES:-}" ] || printf 'gate · tests · shard 1\tx\t2026-01-01T00:00:00.0Z \377\376 \303\n'
         printf 'gate · sanitizers · shard 1\tx\t2026-01-01T00:00:00.0Z \033[36;1mecho cd-data: unpacked\033[0m\n'
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "gate · pictures" "cd-data: unpacked" ;;
@@ -101,11 +113,11 @@ red() {   # red WORDS ENV...: not status 0, a RED line with the hash and WORDS
 
 run FAKE_NOTHING=1
 [ $rc -eq 0 ] || fail "a good run is status $rc: $out"
-printf '%s\n' "$out" | grep -q "^GREEN $h (linux) (run 7, base $base, checks 8)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
-has -x "tests run: 9 tests, 9 sanitizers; skipped: editor_real_workspace_ansx" || fail "no totals and skipped list: $out"
+printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) (run 7, base $base, checks 8)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
+has -x "tests run: 9 tests, 9 sanitizers, 9 macos tests, 9 macos sanitizers; skipped: editor_real_workspace_ansx" || fail "no totals and skipped list: $out"
 has "^NOTE: the batch changes the Gate itself: tests/ci/skipped-tests.txt" || fail "no note of a batch that changes the Gate: $out"
-run FAKE_MACOS=1
-printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) " || fail "a run with macOS does not say so: $out"
+grep "gate.yml" "$work/dispatched" | grep -q -- "-f macos=true" || fail "the macOS jobs are not asked for: $(cat "$work/dispatched")"
+if grep -q "build-test.yml" "$work/dispatched"; then fail "a batch that touches no package got a Build Test"; fi
 [ "$(git -C "$work/origin.git" rev-parse gate-candidate)" = "$h" ] || fail "gate-candidate does not hold the hash"
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
 grep -q "checks.yml --ref gate-candidate" "$work/dispatched" || fail "Checks is not dispatched: $(cat "$work/dispatched")"
@@ -126,6 +138,7 @@ red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1
 red "gave up" FAKE_HANG=1
 red "fewer tests than tests/ci/test-counts.txt: sanitizers ran 7, expected 9" FAKE_COUNT=7
 red "no run" FAKE_NO_RUN=1
+red "the macOS jobs did not run" FAKE_NO_MACOS=1
 red "Checks run 8 ended in failure: macos · build + tests" FAKE_CHECKS=failure
 red "no successful Checks job for macos" FAKE_CHECKS_NO_MAC=1
 red "no Checks run" FAKE_NO_CHECKS=1
@@ -137,7 +150,7 @@ out=$(env W="$work" GH="$work/gh" sh "$repo/tools/gate_candidate.sh" "$h" -f bas
 [ $? -eq 2 ] && [ ! -f "$work/dispatched" ] || fail "a base given as an input was run: $out"
 # a log with bytes that are no text, read in a UTF-8 locale, is still read
 run FAKE_BAD_BYTES=1 LC_ALL=en_US.UTF-8
-[ $rc -eq 0 ] && has -x "tests run: 9 tests, 9 sanitizers; .*" || fail "a log with odd bytes: status $rc: $out"
+[ $rc -eq 0 ] && has -x "tests run: 9 tests, 9 sanitizers, .*" || fail "a log with odd bytes: status $rc: $out"
 # an awk that fails on the tests: never GREEN
 mkdir "$work/badawk"
 printf '#!/bin/sh\ncase "$*" in *allowed*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v awk)" > "$work/badawk/awk"
@@ -149,6 +162,17 @@ run FAKE_LIST_FAILS_ONCE=1 FAKE_OLD_RUN="$h" FAKE_NO_RUN=1
 if has "^GREEN"; then fail "an old run of the same hash is GREEN: $out"; fi
 run FAKE_NOTHING=1
 red "no run" FAKE_SHA=1111111111111111111111111111111111111111
+
+# a batch that touches what the packages are made of gets Build Test, and it must be green
+first=$h
+mkdir -p tools && echo x > tools/package_x.sh && git add tools && git commit -q -m packages
+h=$(git rev-parse HEAD)
+run FAKE_NOTHING=1
+[ $rc -eq 0 ] && has "^GREEN $h (linux+macos) (run 7, base $base, checks 8, packages 9)$" || fail "a packaging batch: status $rc: $out"
+grep -q "build-test.yml --ref gate-candidate" "$work/dispatched" || fail "no Build Test dispatched: $(cat "$work/dispatched")"
+red "Build Test run 9 ended in failure: macos" FAKE_PACK=failure
+red "no Build Test run" FAKE_NO_PACK=1
+h=$first
 
 # a hash that is not ahead of main is not run at all
 rm -f "$work/dispatched"

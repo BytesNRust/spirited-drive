@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The gate in CI, being built (by hand only until the CD data's blob exists; later the merge queue runs it): ctest with the CD data in Release (5 shards) and with
-# AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 8 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the job "gate" is the one check to require.
+# AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the job "gate" is the one check to require:
+# main's ruleset wants it green on the pushed commit, so it passes only with every job, macOS among them, and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main and the merge queue. The repository is public: nothing made
 # from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed).
 # Never on pull_request_target.
@@ -14,9 +15,9 @@ on:
         type: boolean
         default: false
       macos:
-        description: "The macOS shards too (Apple Silicon): the same tests and the same public log; off by default"
+        description: "The macOS shards too (Apple Silicon): the same tests and the same public log. Without them the check \"gate\" fails"
         type: boolean
-        default: false
+        default: true
       base:
         description: "The previous main's commit, whose menus this build's are compared with (a full or short hash on this branch's history); empty: the last green Gate on main"
         type: string
@@ -120,27 +121,26 @@ jobs:
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
 
-  # the same on Apple Silicon, when asked (inputs.macos): the data action and the public log are Linux's; the sanitizers stay in 8 shards (more would only queue more builds). The costs are not measured on these runners (the shards come out
-  # uneven), there is no leak detection (Apple's clang has none) and GitHub runs only a few macOS jobs at once, so the shards take turns
+  # the same on Apple Silicon (inputs.macos, on unless a run by hand turns it off): the data action and the public log are Linux's. Few, long shards: GitHub runs only 5 macOS
+  # jobs at once and each one spends minutes installing and building before its first test, so 2 for the tests and 3 for the sanitizers go in one round. The costs are not
+  # measured on these runners (the shards come out uneven) and there is no leak detection (Apple's clang has none)
   test-macos:
     if: inputs.macos
     strategy:
       fail-fast: false
       matrix:
         build: [tests, sanitizers]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3]
         exclude:
-          - { build: tests, shard: 6 }
-          - { build: tests, shard: 7 }
-          - { build: tests, shard: 8 }
+          - { build: tests, shard: 3 }
         include:
           - build: tests
-            shards: 5
+            shards: 2
             costs: release
             cache: release
             cmake: -DCMAKE_BUILD_TYPE=Release
           - build: sanitizers
-            shards: 8
+            shards: 3
             costs: asan
             cache: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
@@ -278,4 +278,5 @@ jobs:
         run: |
           test "${{ needs.test.result }}" = success
           test "${{ needs.pictures.result }}" = success
-          test "${{ needs.test-macos.result }}" = "${{ inputs.macos && 'success' || 'skipped' }}"
+          # a failed fetch of the CD data fails its job; a run without the macOS jobs is not enough for main
+          test "${{ needs.test-macos.result }}" = success
