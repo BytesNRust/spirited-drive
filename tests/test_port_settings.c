@@ -67,11 +67,24 @@ static void test_round_trip(void)
     check_same(port_settings_parse(text, n), s);
 }
 
+#include "platform/platform.h"
+
+enum { PORT_TEXT_MAX_TEST = 4096 };
+
 static void test_parse_keys(void)
 {
     const char *thirty = "refresh_hz=30\n", *bad_hz = "refresh_hz=45\n";
     CHECK_EQ_INT(port_settings_parse(thirty, strlen(thirty)).refresh_hz, 30);
     CHECK_EQ_INT(port_settings_parse(bad_hz, strlen(bad_hz)).refresh_hz, 60);
+    const char *autohz = "refresh_hz=auto\n";
+    CHECK_EQ_INT(port_settings_parse(autohz, strlen(autohz)).refresh_hz, PORT_REFRESH_AUTO);
+    CHECK_EQ_INT(PORT_REFRESH_AUTO, PLATFORM_REFRESH_AUTO);   /* the platform's config takes the setting as it is */
+    PortSettings a = port_settings_defaults();
+    a.refresh_hz = PORT_REFRESH_AUTO;
+    char written[PORT_TEXT_MAX_TEST];
+    const size_t n = port_settings_format(&a, written, sizeof written);
+    CHECK(n > 0 && strstr(written, "\nrefresh_hz=auto\n") != NULL);
+    CHECK_EQ_INT(port_settings_parse(written, n).refresh_hz, PORT_REFRESH_AUTO);
     const char *text = "format=21:9\nrefresh_hz=144\n";
     const PortSettings s = port_settings_parse(text, strlen(text));
     CHECK_EQ_INT(s.format, SCREEN_21_9);

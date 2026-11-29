@@ -54,7 +54,6 @@ static struct {
     DriveInterpPose prev, cur;
     uint32_t cur_ms;
     int on;
-    int refresh_hz;             /* the frames a second drawn between steps; 60 until the port's settings give it */
     uint32_t next_frame_ms;
 } drive_interp;
 
@@ -63,7 +62,7 @@ enum { DRIVE_STEP_HZ = 30 };
 
 void drive_run_refresh_set(int32_t hz)
 {
-    drive_interp.refresh_hz = hz;
+    platform_set_refresh_hz(hz);   /* the platform keeps it: with auto it is the display's, whichever the window is on */
 }
 
 /* One step; at the race's end the results. */
@@ -183,7 +182,9 @@ static void run_service(void *ctx)
     r->timer_written = r->w->timer;
     if (r->w->timer > r->w->done) return;
     /* port: no step due: a frame between steps when one is due on the refresh rate */
-    if (drive_interp.on && drive_interp.refresh_hz > DRIVE_STEP_HZ && drive_interp.cur.valid && r->w->running && (int32_t)(now - drive_interp.next_frame_ms) >= 0)
+    const int due = platform_race_frame_due();   /* port: with the vsync pacing, its answer; -1 without */
+    if (drive_interp.on && platform_refresh_hz() > DRIVE_STEP_HZ && drive_interp.cur.valid && r->w->running
+        && (due >= 0 ? due : (int32_t)(now - drive_interp.next_frame_ms) >= 0))
         present_blended(r);
     else platform_sleep_ms(DRIVE_IDLE_MS);
 }
@@ -589,7 +590,7 @@ void present_drive(const Track *t, uint8_t *pixels)
     const uint8_t *shown = drive_output(pixels, &width);
     /* port: the stats overlay (race_stats.h) on a copy of the frame, after the frame is composed and before it is shown */
     race_stats_sample(&race_stats, platform_ticks_ms());
-    const RaceStatsView view = { .figures = race_stats.meter.figures, .refresh_hz = drive_interp.refresh_hz,
+    const RaceStatsView view = { .figures = race_stats.meter.figures, .refresh_hz = platform_refresh_hz(),
                                  .interp = drive_interp.on, .width = width, .height = drive_output_height(),
                                  .segments = ported_view_draw_segments(), .modern = ported_view_modern(),
                                  .filter = ported_view_filter_on(), .fog = ported_view_fog_on() };
@@ -627,7 +628,7 @@ static void present_blended(DriveRun *r)
 {
     render_blended(r->t, r->pixels);
     present_drive(r->t, r->pixels);
-    drive_interp.next_frame_ms = platform_ticks_ms() + 1000u / (uint32_t)drive_interp.refresh_hz;
+    drive_interp.next_frame_ms = platform_ticks_ms() + 1000u / (uint32_t)platform_refresh_hz();
 }
 
 static void run_draw(void *ctx)
@@ -697,7 +698,7 @@ int drive_window(const Track *t, uint8_t *pixels)
     memset(&drive_interp, 0, sizeof drive_interp);
     drive_interp.on = 1;
     const char *hz = getenv("TNFS_REFRESH_HZ");  /* port: port.cfg's rate; the variable overrides it for the checks */
-    drive_interp.refresh_hz = hz != NULL && atoi(hz) >= 30 && atoi(hz) <= 240 ? atoi(hz) : port_settings_load().refresh_hz;
+    drive_run_refresh_set(hz != NULL && atoi(hz) >= 30 && atoi(hz) <= 240 ? atoi(hz) : port_settings_load().refresh_hz);
     drive_input.store_clock = &r.store_clock, drive_input.late = &r.late, drive_input.timer = &w.timer;
     drive_link_run = &w;
     RaceRunOps ops = *drive_run_ops();

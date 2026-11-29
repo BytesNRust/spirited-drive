@@ -170,6 +170,16 @@ static void test_value_steps(void)
     graphics_plus_step(&s, PLUS_REFRESH, +1, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 144);
     graphics_plus_step(&s, PLUS_REFRESH, +1, SCREEN_4_3);
+    CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
+    {
+        char value[16];
+        graphics_plus_value(&s, PLUS_REFRESH, value);
+        CHECK(strcmp(value, "Auto") == 0);
+        PortSettings back = s;
+        graphics_plus_step(&back, PLUS_REFRESH, -1, SCREEN_4_3);
+        CHECK_EQ_INT(back.refresh_hz, 144);
+    }
+    graphics_plus_step(&s, PLUS_REFRESH, +1, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 30);   /* wraps to the 30 fps cap */
     graphics_plus_step(&s, PLUS_REFRESH, +1, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 60);

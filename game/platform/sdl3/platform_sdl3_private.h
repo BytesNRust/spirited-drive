@@ -23,6 +23,9 @@ extern unsigned sdl3_capture_from;
 extern unsigned sdl3_presented_frames;
 extern uint64_t sdl3_next_vblank_ns;
 void sdl3_vsync_display_changed(void);   /* the display's refresh may have changed: platform_present_sdl3.c asks again */
+void sdl3_vsync_reset(void);             /* a new window: its renderer has no vsync yet */
+double sdl3_display_hz(void);            /* what the window's display says it refreshes at; 0 unknown */
+bool sdl3_refresh_is_auto(void);         /* platform_sdl3.c: the rate is the display's */
 extern bool sdl3_window_focused;   /* the window has the keyboard focus: the system cursor is hidden over it then */
 extern char sdl3_user_override[1024];   /* --user DIR */
 extern SDL_AudioStream *sdl3_audio;     /* the open audio stream (platform_audio_sdl3.c), closed by platform_shutdown */

@@ -203,6 +203,15 @@ static void test_values_write_settings(void)
     run_script(&refresh, script_walk(GRAPHICS_OWN_REFRESH, RIGHT, 1, GRAPHICS_OWN_DONE));
     CHECK_EQ_INT(refresh.port.refresh_hz, 120);
 
+    /* Auto follows 144: three steps from 60; its value says so */
+    Rig autohz;
+    rig_init(&autohz);
+    run_script(&autohz, script_walk(GRAPHICS_OWN_REFRESH, RIGHT, 3, GRAPHICS_OWN_DONE));
+    CHECK_EQ_INT(autohz.port.refresh_hz, PORT_REFRESH_AUTO);
+    char autotext[16];
+    graphics_own_value(&autohz.port, GRAPHICS_OWN_REFRESH, autotext);
+    CHECK(strcmp(autotext, "Auto") == 0);
+
     /* Field of view (row 5) steps from the default 0 up to +5 */
     Rig fov;
     rig_init(&fov);

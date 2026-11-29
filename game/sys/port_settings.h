@@ -17,9 +17,11 @@ enum { PORT_LINE_MAX = PSX_DIR_MAX + 32 };
 /* port: the console version time of day the light and its ambient colour come from (the letter of Z<TRACK><letter>.LGT / .LGS is 'B', 'A', 'C') */
 enum { LIGHT_TIME_DAY = 0, LIGHT_TIME_DAWN = 1, LIGHT_TIME_DUSK = 2, LIGHT_TIME_NIGHT = 3 };   /* the night: the dusk's files and sky, under a darker light and a dark fog (drive_light.c) */
 
+enum { PORT_REFRESH_AUTO = -1 };   /* platform.h's PLATFORM_REFRESH_AUTO: the config takes the setting as it is */
+
 typedef struct {
     ScreenFormat format;     /* SCREEN_4_3 */
-    int refresh_hz;          /* 60, 120 or 144; 60 */
+    int refresh_hz;          /* 30, 60, 120, 144 or PORT_REFRESH_AUTO (the display's own); 60 */
     int scale_integer;       /* 0 fill, 1 whole multiples only; 0 */
     int fullscreen;          /* 0 */
     int fov_adjust;          /* degrees added to the vertical field, -10..+20; 0 */

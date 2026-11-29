@@ -38,7 +38,7 @@ static const char *const ROW_KEY[GRAPHICS_OWN_SETTINGS] = {
 };
 static const char *const TITLE = "Graphics Detail";   /* title case, as "Game Mode": the font makes the rest small capitals */
 static const char *const FORMAT_TEXT[3] = { "4:3", "16:9", "21:9" };
-static const int REFRESH[4] = { 30, 60, 120, 144 };   /* 30: the exe's own 30 steps a second, drawn once each */
+static const int REFRESH[5] = { 30, 60, 120, 144, PORT_REFRESH_AUTO };   /* 30: the exe's own 30 steps a second, drawn once each; Auto: the display's rate */
 
 /* The rows' place. The exe's own bands (00423c10 / 00423c20 and graphics_menu.c's copies of them) are about 53 apart,
  * with Done and Cancel in 0x1a4..0x1e0. Twelve settings do not fit at that pitch -- 0x1e0 is the bottom of the screen
@@ -180,7 +180,7 @@ void graphics_own_step(PortSettings *s, int setting, int direction, ScreenFormat
         s->format = (ScreenFormat)wrap((int)s->format, direction, 3);
         break;
     case GRAPHICS_OWN_REFRESH:
-        s->refresh_hz = cycle(REFRESH, 4, s->refresh_hz, direction);
+        s->refresh_hz = cycle(REFRESH, 5, s->refresh_hz, direction);
         break;
     case GRAPHICS_OWN_FULLSCREEN:
         s->fullscreen ^= 1;
@@ -216,7 +216,10 @@ void graphics_own_value(const PortSettings *s, int setting, char out[16])
     case GRAPHICS_OWN_FOG: snprintf(out, 16, "%s", s->fog ? "On" : "Off"); break;
     case GRAPHICS_OWN_FOV: snprintf(out, 16, s->fov_adjust == 0 ? "0" : "%+d", s->fov_adjust); break;
     case GRAPHICS_OWN_FORMAT: snprintf(out, 16, "%s", FORMAT_TEXT[s->format]); break;
-    case GRAPHICS_OWN_REFRESH: snprintf(out, 16, "%d Hz", s->refresh_hz); break;
+    case GRAPHICS_OWN_REFRESH:
+        if (s->refresh_hz == PORT_REFRESH_AUTO) snprintf(out, 16, "%s", "Auto");
+        else snprintf(out, 16, "%d Hz", s->refresh_hz);
+        break;
     case GRAPHICS_OWN_FULLSCREEN: snprintf(out, 16, "%s", s->fullscreen ? "On" : "Off"); break;
     case GRAPHICS_OWN_BANDS:
         if (s->render_bands < 0)

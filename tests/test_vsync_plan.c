@@ -30,5 +30,38 @@ int main(void)
     CHECK(vsync_cap_wait(24999999, 16666666) == 0);               /* half a period ahead: still the vsync's */
     CHECK(vsync_cap_wait(30000000, 16666666) == 30000000 - 24999999);
     CHECK(vsync_cap_wait(66666664, 33333333) == 66666664 - 49999999);
+    /* auto: the display's own rate; unknown, 0 or under the race's 30 steps: 60 */
+    CHECK(refresh_auto_hz(0.0) == 60.0);
+    CHECK(refresh_auto_hz(-1.0) == 60.0);
+    CHECK(refresh_auto_hz(24.0) == 60.0);
+    CHECK(refresh_auto_hz(1e9) == 60.0);
+    CHECK(refresh_auto_hz(59.94) == 59.94);
+    CHECK(refresh_auto_hz(143.98) == 143.98);
+    CHECK(refresh_auto_hz(29.97) == 29.97);
+    /* the race's frames beside a vsync: a present that waits is always due at once, also on a display a little slower or faster than the rate asked for */
+    {
+        const uint64_t p = 16666666;
+        const uint64_t vblanks[] = { 16666666, 16683350, 16611295 };   /* 60.00, 59.94, 60.20 Hz */
+        for (int d = 0; d < 3; d++) {
+            uint64_t next = 0, now = 1000000000;
+            int held = 0;
+            for (int i = 0; i < 6000; i++) {
+                next = vsync_frame_clock(next, now, p);   /* the present has returned */
+                now += 1000000;                           /* the loop comes round */
+                if (!vsync_frame_due(next, now, p)) held++;
+                now += vblanks[d] - 1000000;              /* the next present waits for the vblank */
+            }
+            CHECK_EQ_INT(held, 0);
+        }
+        /* a present that does not wait: the clock holds the frames to the rate (never more than 1 % over it) */
+        uint64_t next = 0, now = 1000000000;
+        const uint64_t start = now;
+        int shown = 0;
+        while (now - start < 10000000000u) {
+            if (vsync_frame_due(next, now, p)) shown++, next = vsync_frame_clock(next, now, p);
+            now += 1000000;
+        }
+        CHECK(shown >= 595 && shown <= 606);
+    }
     return TEST_REPORT();
 }

@@ -44,5 +44,11 @@ int main(void)
     CHECK_EQ_INT(w, 640);
     CHECK_EQ_INT(platform_refresh_period_ns(), 16666666);
     platform_shutdown();
+    /* auto on a display that tells no rate (the dummy driver's, or 0): 60 */
+    PlatformConfig own = { 640, 480, "test", 0, 0, PLATFORM_REFRESH_AUTO };
+    CHECK(platform_init(&own));
+    CHECK(platform_refresh_hz() >= 30);
+    CHECK(present_blank(640, 480));
+    platform_shutdown();
     return TEST_REPORT();
 }

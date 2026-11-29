@@ -31,7 +31,7 @@ static const int16_t TEXT_Y[PLUS_SETTINGS] = { 106, 159, 210, 262, 315 };
 static const char *const LABEL[PLUS_SETTINGS] = { "Screen format", "Refresh rate", "Scaling", "Full screen",
                                                   "Field of view" };
 static const char *const FORMAT_TEXT[3] = { "4:3", "16:9", "21:9" };
-static const int REFRESH[4] = { 30, 60, 120, 144 };   /* 30: the exe's own 30 steps a second, drawn once each */
+static const int REFRESH[5] = { 30, 60, 120, 144, PORT_REFRESH_AUTO };   /* 30: the exe's own 30 steps a second, drawn once each; Auto: the display's rate */
 
 static int wrap(int value, int direction, int count)
 {
@@ -46,9 +46,9 @@ void graphics_plus_step(PortSettings *s, int setting, int direction, ScreenForma
         break;
     case PLUS_REFRESH: {
         int at = 0;
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
             if (REFRESH[i] == s->refresh_hz) at = i;
-        s->refresh_hz = REFRESH[wrap(at, direction, 4)];
+        s->refresh_hz = REFRESH[wrap(at, direction, 5)];
         break;
     }
     case PLUS_SCALE:
@@ -72,7 +72,10 @@ void graphics_plus_value(const PortSettings *s, int setting, char out[16])
 {
     switch (setting) {
     case PLUS_FORMAT: snprintf(out, 16, "%s", FORMAT_TEXT[s->format]); break;
-    case PLUS_REFRESH: snprintf(out, 16, "%d Hz", s->refresh_hz); break;
+    case PLUS_REFRESH:
+        if (s->refresh_hz == PORT_REFRESH_AUTO) snprintf(out, 16, "%s", "Auto");
+        else snprintf(out, 16, "%d Hz", s->refresh_hz);
+        break;
     case PLUS_SCALE: snprintf(out, 16, "%s", s->scale_integer ? "Whole" : "Fill"); break;
     case PLUS_FULLSCREEN: snprintf(out, 16, "%s", s->fullscreen ? "On" : "Off"); break;
     case PLUS_FOV: snprintf(out, 16, s->fov_adjust == 0 ? "0" : "%+d", s->fov_adjust); break;

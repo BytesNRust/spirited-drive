@@ -148,6 +148,46 @@ static void test_vsync_that_does_not_wait(void)
     platform_shutdown();
 }
 
+/* auto: the display's own rate, whatever it is; 60 when it tells none */
+static void test_auto_rate(void)
+{
+    PlatformConfig config = { 64, 48, "test", 0, 0, PLATFORM_REFRESH_AUTO };
+    CHECK(platform_init(&config));
+    const struct { double display; int hz; uint64_t period; } cases[] = { { 0.0, 60, 16666666 }, { 59.94, 60, 16683350 }, { 143.98, 144, 6945409 }, { 75.0, 75, 13333333 } };
+    for (int k = 0; k < 4; k++) {
+        vsync_display_hz = cases[k].display, vsync_display_stale = false;
+        CHECK_EQ_INT(platform_refresh_hz(), cases[k].hz);
+        CHECK_EQ_INT((int)platform_refresh_period_ns(), (int)cases[k].period);
+    }
+    vsync_display_stale = true;
+    platform_shutdown();
+}
+
+/* a race's frames ask the vsync for their own rate, not the one the menus left, and a present that does not wait is held to that rate */
+static void test_race_frames(void)
+{
+    PlatformConfig config = { 64, 48, "test", 0, 0, 120 };
+    CHECK(platform_init(&config));
+    static uint8_t px[64 * 48];
+    static PlatformColor palette[256];
+    CHECK_EQ_INT(platform_race_frame_due(), -1);   /* no vsync here (the dummy driver): the caller's own timer */
+    vsync_wished = 1, vsync_usable = 1, vsync_display_hz = 120.0, vsync_display_stale = false;
+    platform_wait_frontend_frame();                /* the menus: every second vblank for their 60 */
+    CHECK_EQ_INT(vsync_wanted, 2);
+    (void)platform_race_frame_due();
+    CHECK_EQ_INT(vsync_wanted, 1);                 /* the race's 120: every one */
+    vsync_applied = 1;                             /* on, and the dummy driver's present does not wait */
+    int shown = 0;
+    const uint64_t start = SDL_GetTicksNS();
+    while (SDL_GetTicksNS() - start < SDL_NS_PER_SECOND / 2) {
+        if (platform_race_frame_due() == 1) platform_present(px, palette), shown++;
+        else platform_sleep_ms(1);
+    }
+    CHECK(shown >= 10 && shown <= 64);             /* 60 in half a second at 120; a busy machine shows fewer */
+    vsync_wished = vsync_usable = -1, vsync_wanted = vsync_applied = 0, vsync_display_stale = true;
+    platform_shutdown();
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -160,5 +200,7 @@ int main(void)
         for (int threads = 0; threads <= 4; threads += 4) split_case(sizes[k][0], sizes[k][1], threads, (unsigned)k);
     test_frontend_pace();
     test_vsync_that_does_not_wait();
+    test_auto_rate();
+    test_race_frames();
     return TEST_REPORT();
 }

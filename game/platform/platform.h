@@ -14,13 +14,15 @@ typedef struct {
     uint8_t r, g, b;
 } PlatformColor;
 
+enum { PLATFORM_REFRESH_AUTO = -1 };
+
 typedef struct {
     int width;
     int height;
     const char *title;
     int scale_integer;          /* 0 fill the window (letterboxed); 1 whole multiples only, with bands */
     int fullscreen;             /* 1: the desktop's full screen */
-    int refresh_hz;             /* platform_wait_vblank's rate; 0 = 60 */
+    int refresh_hz;             /* platform_wait_vblank's and the race's frames' rate; 0 = 60, PLATFORM_REFRESH_AUTO = the display's own */
 } PlatformConfig;
 
 bool platform_init(const PlatformConfig *config);
@@ -33,8 +35,16 @@ void platform_set_fullscreen_toggle(void (*toggle)(void));
 void platform_framebuffer_size(int *width, int *height);
 /* The desktop's size of the display the window is on; false when it cannot be told. */
 bool platform_desktop_size(int *width, int *height);
-/* One refresh of platform_wait_vblank, in nanoseconds (1e9 / refresh_hz). */
+/* One refresh of platform_wait_vblank, in nanoseconds (1e9 / the rate). With PLATFORM_REFRESH_AUTO the rate is the display's the window is on, read again when the window
+ * moves to another one or its mode changes; 60 when the system tells none. */
 uint64_t platform_refresh_period_ns(void);
+/* port: that rate in whole frames a second (59.94 is 60). */
+int platform_refresh_hz(void);
+/* port: the rate alone, the window kept (the race's pause menu changes it): as PlatformConfig's refresh_hz. */
+void platform_set_refresh_hz(int hz);
+/* port: asked before each frame a race may draw between its steps. The vsync is asked for the race's own rate. -1: the vsync is not pacing, the caller's timer decides;
+ * 1: draw now (a present that waits does the pacing); 0: not yet (the present has not been waiting, the platform's clock holds the rate). */
+int platform_race_frame_due(void);
 void platform_shutdown(void);
 /* The window's icon (and the Dock's on macOS): `count` pictures of w x h RGBA pixels, top row first. The first is the icon at 100% scale and the others
  * its versions for higher scales (the platform picks the closest); nothing without a window. */

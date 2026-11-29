@@ -28,6 +28,7 @@
 #define TNFS_HAVE_REALPATH 1
 #endif
 #include "platform/sdl3/platform_sdl3_private.h"
+#include "game/platform/vsync_plan.h"
 
 SDL_Window *sdl3_window;
 SDL_Renderer *sdl3_renderer;
@@ -115,7 +116,8 @@ bool platform_init(const PlatformConfig *config)
     }
     sdl3_fb_width = config->width;
     sdl3_fb_height = config->height;
-    refresh_hz = config->refresh_hz > 0 ? config->refresh_hz : VBLANK_HZ;
+    platform_set_refresh_hz(config->refresh_hz);
+    sdl3_vsync_reset();
     sdl3_next_vblank_ns = 0;
 
     /* real pixels, not points: on a retina display the integer scale counts the display's pixels (3x, 4x), not the half-size point grid */
@@ -201,7 +203,7 @@ bool platform_reconfigure(const PlatformConfig *config)
     free(sdl3_rgb_buffer);
     sdl3_texture = t, sdl3_rgb_buffer = rgb;
     sdl3_fb_width = config->width, sdl3_fb_height = config->height;
-    refresh_hz = config->refresh_hz > 0 ? config->refresh_hz : VBLANK_HZ;
+    platform_set_refresh_hz(config->refresh_hz);
     sdl3_next_vblank_ns = 0;
     SDL_SetWindowFullscreen(sdl3_window, config->fullscreen != 0);
     /* the change is asynchronous (Windows, macOS): sized before it ends, a window leaving fullscreen is still the screen's size and comes out taller than the screen's usable part */
@@ -211,6 +213,7 @@ bool platform_reconfigure(const PlatformConfig *config)
     SDL_SetRenderLogicalPresentation(sdl3_renderer, sdl3_fb_width, sdl3_fb_height,
                                      config->scale_integer != 0 ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
                                                                 : SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    sdl3_vsync_display_changed();   /* port: full screen on or off may change the display's mode */
     log_window_sizes("reconfigured");
     return true;
 }
@@ -232,9 +235,22 @@ bool platform_desktop_size(int *width, int *height)
     return true;
 }
 
+void platform_set_refresh_hz(int hz)
+{
+    refresh_hz = hz > 0 || hz == PLATFORM_REFRESH_AUTO ? hz : VBLANK_HZ;
+}
+
+bool sdl3_refresh_is_auto(void) { return refresh_hz == PLATFORM_REFRESH_AUTO; }
+
 uint64_t platform_refresh_period_ns(void)
 {
+    if (refresh_hz == PLATFORM_REFRESH_AUTO) return (uint64_t)((double)SDL_NS_PER_SECOND / refresh_auto_hz(sdl3_display_hz()));
     return SDL_NS_PER_SECOND / (uint64_t)refresh_hz;
+}
+
+int platform_refresh_hz(void)
+{
+    return refresh_hz == PLATFORM_REFRESH_AUTO ? (int)(refresh_auto_hz(sdl3_display_hz()) + 0.5) : refresh_hz;
 }
 
 static SDL_Surface *icon_surface(const PlatformIconImage *image)

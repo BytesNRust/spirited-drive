@@ -199,7 +199,7 @@ static void test_named_mode_keeps_its_table(void)
     const PortSettings s = port_settings_load();
     CHECK_EQ_INT(s.profile, PROFILE_RESTOMOD);
     CHECK_EQ_INT(s.city_lift, 1);   /* a snapshot of an older table: never the player's choice */
-    CHECK_EQ_INT(s.refresh_hz, 144);
+    CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(s.camera_kind, 3);
     CHECK_EQ_INT(s.fullscreen, 0);
     CHECK(!has_line("restomod.cfg", "city_lift=1"));

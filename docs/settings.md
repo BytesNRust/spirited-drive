@@ -23,14 +23,16 @@ An older `port.cfg` that still carries settings moves once at startup to the mod
 | key | default | exe | range | menu | env | Stock / Restored / Restomod |
 |---|---|---|---|---|---|---|
 | `format` | `4:3` | `4:3` | `4:3`, `16:9`, `21:9` | Graphics Detail: Screen Format | `TNFS_SCREEN` | 4:3 / the monitor's format / the monitor's format (the table's `widescreen`) |
-| `refresh_hz` | 60 | 30 (the exe's 30 steps a second, each drawn once) | 30, 60, 120, 144 | Graphics Detail: Refresh Rate | `TNFS_REFRESH_HZ` | 30 / 144 / 144 |
+| `refresh_hz` | 60 | 30 (the exe's 30 steps a second, each drawn once) | 30, 60, 120, 144, `auto` (the display's own rate) | Graphics Detail: Refresh Rate | `TNFS_REFRESH_HZ` (30..240) | 30 / auto / auto |
 | `scale` | `fill` | `fill` | `fill`, `integer` | Graphics Detail: Scaling (free in every mode; the window counts real pixels on a retina display, so Whole is 3x/4x there, and spirited-drive.log has its sizes) | none | fill / fill / fill (`scale_integer`) |
 | `fullscreen` | 0 | 0 | 0, 1 | Graphics Detail: Full Screen | none | not set |
 | `fov_adjust` | 0 | 0 | -10..+20 (degrees added to the vertical field) | Graphics Detail: Field Of View | none | not set |
 | `render_scale` | 1 | 1 | 1, 2, 3 (the 3D drawn at that many times the frame's size) | Graphics Detail: Render Scale | `TNFS_RENDER_SCALE` | 1 / 1 / 2 |
 | `render_bands` | auto (-1) | 0 (off, the plain path) | `auto` (-1), or 0 (off) .. 8 threads; the menu offers Off, Auto, 2 and 4 | Graphics Detail: Render Threads | `TNFS_BANDS` (wins over the file) | not set |
 
-The frame's pace: on Windows the renderer's vsync paces the game when the display's refresh shows the game's rate (60 Hz at 60 or 30, 120 Hz at 60, 144 Hz at 144; a 144 Hz screen at 60 does not, so the software sleep stays). If the present does not wait after all (vertical sync forced off in the graphics driver's panel, a minimised window), the software clock holds the game's rate, and the log says so once (`the vsync does not wait`). `TNFS_VSYNC=0` turns it off, `TNFS_VSYNC=1` asks for it on other systems; `spirited-drive.log` has a `platform: vsync` line when it changes. `TNFS_FRAME_STATS=1` adds a line every 600 presents with how evenly they came (on time, early, one late, more, mean and longest frame), to set a run with `TNFS_VSYNC=0` beside one with `TNFS_VSYNC=1`.
+`refresh_hz=auto` draws at the rate of the display the window is on (59.94 and 143.98 Hz as they are), read again when the window moves to another display or the display's mode changes; 60 when the system tells none. It is drawn with the renderer's vsync on every system.
+
+The frame's pace: on Windows (and anywhere with `refresh_hz=auto`) the renderer's vsync paces the game when the display's refresh shows the game's rate (60 Hz at 60 or 30, 120 Hz at 60, 144 Hz at 144; a 144 Hz screen at 60 does not, so the software sleep stays). If the present does not wait after all (vertical sync forced off in the graphics driver's panel, a minimised window), the software clock holds the game's rate, and the log says so once (`the vsync does not wait`). `TNFS_VSYNC=0` turns it off, `TNFS_VSYNC=1` asks for it on other systems; `spirited-drive.log` has a `platform: vsync` line when it changes. `TNFS_FRAME_STATS=1` adds a line every 600 presents with how evenly they came (on time, early, one late, more, mean and longest frame), to set a run with `TNFS_VSYNC=0` beside one with `TNFS_VSYNC=1`.
 
 ### View and 3D
 
@@ -192,7 +194,7 @@ All 62 columns of the table. A column that is not here is not touched by any pro
 | column | group | Stock | Restored | Restomod |
 |---|---|---|---|---|
 | `widescreen` (sets `format`) | settings | 0 (4:3) | 1 (monitor's) | 1 (monitor's) |
-| `refresh_hz` | settings | 30 | 144 | 144 |
+| `refresh_hz` | settings | 30 | auto | auto |
 | `view_ultra` | settings | 0 | 0 | 1 |
 | `perspective` | settings | 0 | 0 | 1 |
 | `texture_filter` | settings | 0 | 0 | 1 |

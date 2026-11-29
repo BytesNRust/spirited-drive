@@ -129,7 +129,7 @@ static void test_tables(void)
     s = port_profile_settings(PROFILE_RESTORED, base, SCREEN_16_9);
     CHECK_EQ_INT(s.analog_pad, 1);
     CHECK_EQ_INT(s.format, SCREEN_16_9);   /* the display's own */
-    CHECK_EQ_INT(s.refresh_hz, 144);
+    CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (owner 2026-11-25) */
     CHECK_EQ_INT(s.last_camera + s.replay_no_ffb, 0);
     CHECK_EQ_INT(s.render_scale, 1);
@@ -170,7 +170,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.perspective, 1);
     CHECK_EQ_INT(s.body_shine, 4);   /* the envmap */
     CHECK_EQ_INT(s.render_scale, 2);
-    CHECK_EQ_INT(s.refresh_hz, 144);
+    CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill */
     CHECK_EQ_INT(s.last_camera, 1);
     CHECK_EQ_INT(s.replay_no_ffb, 1);
@@ -421,18 +421,18 @@ static void test_modes_remember(void)
     CHECK(port_profile_select(PROFILE_RESTORED));
     s = port_settings_load();
     CHECK_EQ_INT(s.fog, 0);
-    CHECK_EQ_INT(s.refresh_hz, 144);
+    CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     s.refresh_hz = 60;
     CHECK(port_settings_save(&s));
     CHECK(port_profile_select(PROFILE_STOCK));
     CHECK_EQ_INT(port_settings_load().refresh_hz, 30);
     CHECK(port_profile_select(PROFILE_RESTOMOD));
     CHECK_EQ_INT(port_settings_load().fog, 0);
-    CHECK_EQ_INT(port_settings_load().refresh_hz, 144);
+    CHECK_EQ_INT(port_settings_load().refresh_hz, PORT_REFRESH_AUTO);
     CHECK(port_profile_select(PROFILE_RESTORED));
     CHECK_EQ_INT(port_settings_load().refresh_hz, 60);
     CHECK(port_profile_reset(PROFILE_RESTORED));
-    CHECK_EQ_INT(port_settings_load().refresh_hz, 144);
+    CHECK_EQ_INT(port_settings_load().refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(port_settings_profile(), PROFILE_RESTORED);   /* the mode stays */
     CHECK(port_profile_select(PROFILE_RESTOMOD));
     CHECK_EQ_INT(port_settings_load().fog, 0);   /* the others keep theirs */

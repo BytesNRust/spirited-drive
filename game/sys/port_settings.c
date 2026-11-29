@@ -127,7 +127,9 @@ static void apply_named(PortSettings *s, const char *key, const char *value)
             if (strcmp(value, FORMAT_NAMES[i]) == 0)
                 s->format = (ScreenFormat)i;
     } else if (strcmp(key, "refresh_hz") == 0) {
-        if (parse_int(value, &n) && (n == 30 || n == 60 || n == 120 || n == 144))
+        if (strcmp(value, "auto") == 0)
+            s->refresh_hz = PORT_REFRESH_AUTO;
+        else if (parse_int(value, &n) && (n == 30 || n == 60 || n == 120 || n == 144))
             s->refresh_hz = (int)n;
     } else if (strcmp(key, "scale") == 0) {
         if (strcmp(value, "fill") == 0)
@@ -218,11 +220,13 @@ size_t port_settings_format(const PortSettings *s, char *out, size_t size)
     char bands_text[8];
     const char *const bands = s->render_bands < 0 ? "auto" : bands_text;
     if (s->render_bands >= 0) snprintf(bands_text, sizeof bands_text, "%d", s->render_bands);
+    char refresh_text[16] = "auto";
+    if (s->refresh_hz != PORT_REFRESH_AUTO) snprintf(refresh_text, sizeof refresh_text, "%d", s->refresh_hz);
     const int n = snprintf(out, size,
-                           "format=%s\nrefresh_hz=%d\nscale=%s\nfullscreen=%d\nfov_adjust=%d\nview_ultra=%d\n"
+                           "format=%s\nrefresh_hz=%s\nscale=%s\nfullscreen=%d\nfov_adjust=%d\nview_ultra=%d\n"
                            "perspective=%d\ntexture_filter=%d\nfog=%d\nf3_ultra=%d\nrender_scale=%d\nlaps=%d\npsx_dir=%s\nlight_effects=%d\ncar_soft_shadow=%d\nlight_time=%s\nweather=%s\n"
                            "render_bands=%s\nbody_shine=%d\nrecords_unified=%d\ncar_colours=%d\nfog_sample=%d\nsky_fill=%d\nsky_fill_below=%d\nradar_all_views=%d\ntach_dim=%d\ngauge_wheel=%d\npolice_glow=%d\nreplay_no_ffb=%d\nlast_camera=%d\ncamera_kind=%d\nlamp_flares=%d\nrally_gravel_shoulder=%d\nclose_houses=%d\nbrake_over_gas=%d\nrain_fx=%d\nrain_grip=%d\ngauge_light=%d\nfinish_gate_light=%d\nrain_lamps=%d\ngauge_exterior=%d\nsign_glow=%d\nreverse_rows=%d\ncity_lift=%d\nvegas_lift=%d\nrally_dry_lamps=%d\ntraffic_halo=%d\nanalog_pad=%d\nrain_v2=%d\nrain_tyre_roll=%d\nsnow_weather=%d\nreflectors=%d\nhandbrake_lamps=%d\nrally_spray=%d\nsnow_fx=%d\nlamp_halos=%d\nshine_soft=%d\nwipers=%d\nweather_fog=%d\nspray_v4=%d\nmenu_pad_cancel=%d\ntunnel_lamps=%d\nwrong_way=%d\nsun_shadow=%d\nlight_edit=%d\nvariant_mirror=%d\nvariant_rally=%d\nvariant_reverse=%d\nedition=%s\nprofile=%s\n",
-                           FORMAT_NAMES[s->format], s->refresh_hz, s->scale_integer ? "integer" : "fill",
+                           FORMAT_NAMES[s->format], refresh_text, s->scale_integer ? "integer" : "fill",
                            s->fullscreen, s->fov_adjust, s->view_ultra, s->perspective, s->texture_filter, s->fog, s->f3_ultra,
                            s->render_scale, s->laps, s->psx_dir, s->light_effects, s->car_soft_shadow, LIGHT_TIME_NAMES[s->light_time], weather_name(s->weather), bands, s->body_shine,
                            s->records_unified, s->car_colours, s->fog_sample, s->sky_fill, s->sky_fill_below, s->radar_all_views, s->tach_dim, s->gauge_wheel, s->police_glow, s->replay_no_ffb, s->last_camera, s->camera_kind, s->lamp_flares, s->rally_gravel_shoulder, s->close_houses, s->brake_over_gas, s->rain_fx, s->rain_grip, s->gauge_light, s->finish_gate_light, s->rain_lamps, s->gauge_exterior, s->sign_glow, s->reverse_rows, s->city_lift, s->vegas_lift, s->rally_dry_lamps, s->traffic_halo, s->analog_pad, s->rain_v2, s->rain_tyre_roll, s->snow_weather, s->reflectors, s->handbrake_lamps, s->rally_spray, s->snow_fx, s->lamp_halos, s->shine_soft, s->wipers, s->weather_fog, s->spray_v4, s->menu_pad_cancel, s->tunnel_lamps, s->wrong_way, s->sun_shadow, s->light_edit, s->variant_mirror, s->variant_rally, s->variant_reverse, s->edition, port_profile_key((Profile)s->profile));
