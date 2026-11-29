@@ -3,6 +3,7 @@
  * Included, not linked, to reach the renderer and the pacing (platform_sdl3.c and platform_present_sdl3.c). */
 #include "platform/sdl3/platform_sdl3.c"
 #include "platform/sdl3/platform_present_sdl3.c"
+#include "platform/sdl3/input_script.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -188,6 +189,26 @@ static void test_race_frames(void)
     platform_shutdown();
 }
 
+/* the line for each press and release of a watched key is a developer's detail: it would fill a player's log */
+static void test_key_lines_are_detail(void)
+{
+    const int was = port_log_verbose();
+    SDL_Event event;
+    memset(&event, 0, sizeof event);
+    event.key.scancode = SDL_SCANCODE_UP;
+    for (int verbose = 0; verbose <= 1; verbose++) {
+        port_log_set_verbose(verbose);
+        port_log_watch("platform: key Up down");
+        event.type = SDL_EVENT_KEY_DOWN;
+        input_script_watch_key_event(&event);
+        CHECK_EQ_INT(port_log_watch_hit(), verbose);
+        event.type = SDL_EVENT_KEY_UP;
+        input_script_watch_key_event(&event);
+    }
+    port_log_watch("");
+    port_log_set_verbose(was);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -202,5 +223,6 @@ int main(void)
     test_vsync_that_does_not_wait();
     test_auto_rate();
     test_race_frames();
+    test_key_lines_are_detail();
     return TEST_REPORT();
 }

@@ -146,7 +146,8 @@ void input_script_log_window_event(Uint32 type)
 }
 
 /* port (--verbose): the arrows and the race's letter keys as the events say they are held, against SDL's keyboard state, to catch a held key the
- * state reads up (a missed key up, a focus lost, a stalled queue): each press, release and disagreement is logged with the time */
+ * state reads up (a missed key up, a focus lost, a stalled queue): each disagreement is logged with the time, and each press and release
+ * with TNFS_VERBOSE only (they would fill a player's log) */
 static const SDL_Scancode WATCHED[] = { SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_A, SDL_SCANCODE_Z };
 enum { WATCHED_COUNT = sizeof WATCHED / sizeof WATCHED[0] };
 static bool watched_held[WATCHED_COUNT], watched_disagree[WATCHED_COUNT];
@@ -158,7 +159,7 @@ void input_script_watch_key_event(const SDL_Event *event)
         if (event->key.scancode != WATCHED[k]) continue;
         if (event->type == SDL_EVENT_KEY_DOWN && event->key.repeat) return;
         watched_held[k] = event->type == SDL_EVENT_KEY_DOWN;
-        port_log("platform: key %s %s at %llu ms\n", SDL_GetScancodeName(WATCHED[k]), watched_held[k] ? "down" : "up", (unsigned long long)SDL_GetTicks());
+        port_log_detail("platform: key %s %s at %llu ms\n", SDL_GetScancodeName(WATCHED[k]), watched_held[k] ? "down" : "up", (unsigned long long)SDL_GetTicks());
     }
 }
 
