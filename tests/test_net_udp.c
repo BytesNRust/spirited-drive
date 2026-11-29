@@ -1,9 +1,25 @@
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE   /* INADDR_LOOPBACK beside _POSIX_C_SOURCE */
 /* The UDP driver (game/net/net_udp.c) over the loopback: two drivers exchange
  * datagrams, find a game by name, drop queued datagrams; a link's receive
  * takes only its peer's data. */
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>   /* socklen_t */
+typedef SOCKET Raw;
+#define raw_close closesocket
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+typedef int Raw;
+#define raw_close close
+#endif
 #include "game/net/net_udp.h"
 #include "game/net/net_server.h"
+#include "game/sys/port_log.h"
 
 #include "tests/test.h"
 
@@ -119,6 +135,133 @@ static void test_find(NetUdp *a, NetUdp *b)
     CHECK(strcmp((const char *)data, "EAGAME.0123") == 0);
 }
 
+static void settle(void)
+{
+    const struct timespec pause = { 0, 100000000 };
+    nanosleep(&pause, NULL);
+}
+
+/* what earlier cases left on a driver (a find's broadcast comes back to its sender) */
+static void empty(NetUdp *u)
+{
+    uint8_t from[NET_UDP_ADDRESS], data[0x200];
+    int32_t message = 0;
+    settle();
+    while (net_udp_query(u) != 0) {
+        net_udp_self(u, from);
+        net_udp_receive(u, from, &message, data, sizeof data);
+    }
+}
+
+static struct sockaddr_in loopback(uint16_t port)
+{
+    struct sockaddr_in in;
+    memset(&in, 0, sizeof in);
+    in.sin_family = AF_INET;
+    in.sin_port = htons(port);
+    in.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    return in;
+}
+
+static void raw_send(Raw s, uint16_t port, const uint8_t *data, int size)
+{
+    const struct sockaddr_in to = loopback(port);
+    CHECK((int)sendto(s, (const void *)data, size, 0, (const struct sockaddr *)&to, sizeof to) == size);
+}
+
+/* datagrams that are not the protocol's: under four bytes they are nothing; past the largest they are cut to it */
+static void test_malformed(NetUdp *b, Raw s)
+{
+    static uint8_t junk[9000];
+    for (size_t i = 0; i < sizeof junk; i++) junk[i] = (uint8_t)(i * 7);
+    memcpy(junk, "\0\0\0\x07", 4);
+    const uint16_t port = net_udp_port(b);
+    for (int n = 0; n < 4; n++) raw_send(s, port, junk, n);
+    settle();
+    CHECK_EQ_INT(net_udp_query(b), 0);
+    static const int sizes[] = { 4, 4 + NET_UDP_MOST, 4 + NET_UDP_MOST + 1, (int)sizeof junk };
+    for (size_t k = 0; k < sizeof sizes / sizeof sizes[0]; k++) {
+        uint8_t from[NET_UDP_ADDRESS], data[NET_UDP_MOST + 16];
+        int32_t message = 0;
+        raw_send(s, port, junk, sizes[k]);
+        net_udp_self(b, from);
+        memset(data, 0xAA, sizeof data);
+        const int32_t want = sizes[k] - 4 > NET_UDP_MOST ? NET_UDP_MOST : sizes[k] - 4;
+        CHECK_EQ_INT(wait_receive(b, from, &message, data, sizeof data), want);
+        CHECK_EQ_INT(message, 7);
+        CHECK_MEM(data, junk + 4, (size_t)want);
+        CHECK(data[want] == 0xAA);
+    }
+    CHECK_EQ_INT(net_udp_query(b), 0);
+}
+
+/* more than the queue holds: the oldest are the ones lost */
+static void test_flood(NetUdp *b, Raw s)
+{
+    enum { EXTRA = 6 };
+    for (int i = 0; i < NET_UDP_QUEUE + EXTRA; i++) {
+        const uint8_t d[5] = { 0, 0, 0, 7, (uint8_t)i };
+        raw_send(s, net_udp_port(b), d, sizeof d);
+    }
+    settle();
+    for (int i = EXTRA; i < NET_UDP_QUEUE + EXTRA; i++) {
+        uint8_t from[NET_UDP_ADDRESS], data[8] = { 0 };
+        int32_t message = 0;
+        net_udp_self(b, from);
+        CHECK_EQ_INT(net_udp_receive(b, from, &message, data, sizeof data), 1);
+        CHECK_EQ_INT(data[0], i);
+    }
+    CHECK_EQ_INT(net_udp_query(b), 0);
+}
+
+/* a datagram to a player who left (a closed port) does not get in the way of the next one received (Windows reports it as an error of a receive) */
+static void test_gone_peer(NetUdp *a, NetUdp *b)
+{
+    uint8_t at_a[NET_UDP_ADDRESS], at_gone[NET_UDP_ADDRESS];
+    net_udp_self(a, at_a);
+    NetUdp *const gone = net_udp_open(0);
+    CHECK(gone != NULL);
+    if (gone == NULL) return;
+    net_udp_self(gone, at_gone);
+    net_udp_close(gone);
+    empty(a);
+    CHECK_EQ_INT(net_udp_send(a, at_gone, NET_ACK, NULL, 0), 1);
+    settle();
+    CHECK_EQ_INT(net_udp_send(b, at_a, NET_ACK, NULL, 0), 1);
+    settle();
+    CHECK_EQ_INT(net_udp_query(a), 1);   /* the first ask finds it */
+    int32_t message = 0;
+    uint8_t from[NET_UDP_ADDRESS], data[8];
+    memcpy(from, at_a, sizeof from);
+    net_udp_receive(a, from, &message, data, sizeof data);
+    CHECK_EQ_INT(message, NET_ACK);
+}
+
+/* the bytes on the wire, which every system must send and read alike: the message big-endian, then the data; an address is the IPv4 and the port in network order */
+static void test_wire(NetUdp *a)
+{
+    const Raw s = socket(AF_INET, SOCK_DGRAM, 0);   /* a fresh one: bound here, before it has sent */
+    struct sockaddr_in mine = loopback(0);
+    socklen_t n = sizeof mine;
+    CHECK(bind(s, (const struct sockaddr *)&mine, sizeof mine) == 0);
+    CHECK(getsockname(s, (struct sockaddr *)&mine, &n) == 0);
+    uint8_t to[NET_UDP_ADDRESS] = { 127, 0, 0, 1 };
+    memcpy(to + 4, &mine.sin_port, 2);
+    CHECK_EQ_INT(net_udp_send(a, to, 0x01020304, (const uint8_t *)"ab", 2), 1);
+    uint8_t got[16] = { 0 };
+    CHECK_EQ_INT((int)recvfrom(s, (void *)got, sizeof got, 0, NULL, NULL), 6);
+    CHECK_MEM(got, "\1\2\3\4ab", 6);
+    raw_close(s);
+}
+
+static void test_port_taken(NetUdp *b)
+{
+    port_log_watch("Address already in use");
+    CHECK(net_udp_open(net_udp_port(b)) == NULL);
+    CHECK_EQ_INT(port_log_watch_hit(), 1);
+    port_log_watch("");
+}
+
 int main(void)
 {
     CHECK(net_udp_present() >= NET_UDP_MOST + 4);
@@ -130,6 +273,14 @@ int main(void)
         test_link(a, b);
         test_peers(a, b, c);
         test_find(a, b);
+        const Raw s = socket(AF_INET, SOCK_DGRAM, 0);   /* the drivers have started Winsock */
+        empty(b);
+        test_malformed(b, s);
+        test_flood(b, s);
+        test_gone_peer(a, b);
+        test_port_taken(b);
+        test_wire(a);
+        raw_close(s);
     }
     net_udp_close(a), net_udp_close(b), net_udp_close(c);
     net_udp_close(NULL);
