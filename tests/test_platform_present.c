@@ -124,6 +124,30 @@ static void test_frontend_pace(void)
     CHECK_EQ_INT((int)wait, 16666666);
 }
 
+/* a driver that accepts the vsync and does not wait for it (forced off in its control panel): the dummy driver's present returns at once, and the pace is still the game's */
+static void test_vsync_that_does_not_wait(void)
+{
+    enum { FRAMES = 60 };
+    PlatformConfig config = { 64, 48, "test", 0, 0, 0 };
+    CHECK(platform_init(&config));
+    static uint8_t px[64 * 48];
+    static PlatformColor palette[256];
+    vsync_wished = 1, vsync_usable = 1, vsync_display_hz = 60.0, vsync_display_stale = false;
+    vsync_wanted = vsync_applied = 1;
+    for (int front = 0; front < 2; front++) {
+        const uint64_t start = SDL_GetTicksNS();
+        for (int i = 0; i < FRAMES; i++) {
+            platform_present(px, palette);
+            if (front) platform_wait_frontend_frame();
+            else platform_wait_vblank();
+        }
+        CHECK((SDL_GetTicksNS() - start) / SDL_NS_PER_MS >= (FRAMES - 3) * 1000 / 60);   /* never faster than 60; a busy machine is only slower */
+        CHECK_EQ_INT(vsync_applied, 1);   /* the case held: the vsync was on all along */
+    }
+    vsync_wished = vsync_usable = -1, vsync_wanted = vsync_applied = 0, vsync_display_stale = true;
+    platform_shutdown();
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -135,5 +159,6 @@ int main(void)
     for (int k = 0; k < 4; k++)
         for (int threads = 0; threads <= 4; threads += 4) split_case(sizes[k][0], sizes[k][1], threads, (unsigned)k);
     test_frontend_pace();
+    test_vsync_that_does_not_wait();
     return TEST_REPORT();
 }

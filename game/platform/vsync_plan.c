@@ -13,7 +13,8 @@ int vsync_plan_interval(double display_hz, int target_hz)
     return 0;
 }
 
-int vsync_kept_pace(uint64_t interval_ns, uint64_t period_ns)
+uint64_t vsync_cap_wait(uint64_t wait_ns, uint64_t period_ns)
 {
-    return period_ns > 0 && interval_ns * 2 >= period_ns;
+    const uint64_t free_ns = period_ns + period_ns / 2;
+    return wait_ns > free_ns ? wait_ns - free_ns : 0;
 }

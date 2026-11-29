@@ -9,8 +9,8 @@
  * none does (a 144 Hz screen at 60, a 75 Hz one at 60, an unknown refresh: the software pace stays). 59.94 at 60 is 1 (61.8 is not: 3 % fast); 120 at 60 is 2; 60 at 30 is 2. */
 int vsync_plan_interval(double display_hz, int target_hz);
 
-/* Whether a present that came back `interval_ns` after the one before it waited for the vblank, for a game frame of `period_ns`: at least half a period. A present that
- * returns at once (the window minimised or hidden) did not, and the software sleep must pace the loop then. */
-int vsync_kept_pace(uint64_t interval_ns, uint64_t period_ns);
+/* The sleep a frame needs with the vsync on. `wait_ns` is how far off the software clock's next boundary is, stepped one period for this frame (pace_step): a period
+ * when the loop is on that clock, more when it is ahead. What passes a period and a half is slept, so a present that does not wait cannot run the game fast. */
+uint64_t vsync_cap_wait(uint64_t wait_ns, uint64_t period_ns);
 
 #endif

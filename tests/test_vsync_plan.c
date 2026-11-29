@@ -24,13 +24,11 @@ int main(void)
     CHECK_EQ_INT(vsync_plan_interval(239.76, 60), 4);
     CHECK_EQ_INT(vsync_plan_interval(60.5, 60), 1);     /* under 1 % */
     CHECK_EQ_INT(vsync_plan_interval(60.7, 60), 0);
-    /* a present that waited for the vblank takes about a period; one that came back at once (minimised, hidden) does not */
-    CHECK_EQ_INT(vsync_kept_pace(16666667, 16666667), 1);
-    CHECK_EQ_INT(vsync_kept_pace(16000000, 16666667), 1);
-    CHECK_EQ_INT(vsync_kept_pace(33333333, 33333333), 1);   /* two vblanks at 30 */
-    CHECK_EQ_INT(vsync_kept_pace(8333334, 16666667), 1);    /* the edge: half a period */
-    CHECK_EQ_INT(vsync_kept_pace(2000000, 16666667), 0);    /* returned at once */
-    CHECK_EQ_INT(vsync_kept_pace(0, 16666667), 0);          /* the first present: no interval yet */
-    CHECK_EQ_INT(vsync_kept_pace(16666667, 0), 0);
+    /* with the vsync on the software clock only holds a loop that runs ahead of it by more than half a period */
+    CHECK(vsync_cap_wait(16666666, 16666666) == 0);               /* on the clock */
+    CHECK(vsync_cap_wait(0, 16666666) == 0);                      /* behind it (a display a little slower than the game) */
+    CHECK(vsync_cap_wait(24999999, 16666666) == 0);               /* half a period ahead: still the vsync's */
+    CHECK(vsync_cap_wait(30000000, 16666666) == 30000000 - 24999999);
+    CHECK(vsync_cap_wait(66666664, 33333333) == 66666664 - 49999999);
     return TEST_REPORT();
 }

@@ -65,13 +65,13 @@ static uint64_t pace_step(uint64_t next, uint64_t now, uint64_t period, uint64_t
 /* port: the renderer's vsync as the pace. Where it can run (Windows by default; TNFS_VSYNC=1 asks for it elsewhere, 0 never) the present blocks until the display's next
  * vblank, so the software sleep that followed it would only beat against the display's clock (a frame now and then shown twice, the next one dropped). The swap interval
  * is the one that makes the display's refresh show the game's rate (vsync_plan_interval); when none does (144 Hz at 60), when the renderer refuses, or on the software
- * renderer / dummy driver (no vblank to wait for) the sleep paces as before. */
+ * renderer / dummy driver (no vblank to wait for) the sleep paces as before. The software clock runs on beside the vsync all the same and holds the loop when it gets
+ * ahead of it (vsync_cap_wait): a present may return at once with the vsync on. */
 static int vsync_applied;            /* the interval the renderer has now (0: off) */
 static int vsync_wanted;             /* the interval the wait that ran last asks for */
 static unsigned vsync_refused_mask;   /* bit n: the renderer refused interval n (an interval that is refused is not asked again; the others still are) */
 static bool vsync_display_stale = true, presented_since_wait;
 static double vsync_display_hz;
-static uint64_t present_end_ns, present_interval_ns;   /* when the last present returned, and how long after the one before it: a present that blocked on the vblank takes about a period */
 
 /* TNFS_FRAME_STATS=1: every FRAME_STATS_EVERY presents one log line of how evenly they came (frame_stats.h); the yardstick is the period of the wait that ran last,
  * and a change of it (the race's rate, the front end's 60) starts the count again */
@@ -104,23 +104,24 @@ static void frame_stats_present(void)
     }
 }
 
+static int vsync_wished = -1, vsync_usable = -1;   /* the switch (read once); the driver and the renderer (once there is a renderer) */
+
 static bool vsync_allowed(void)
 {
-    static int wished = -1, usable = -1;   /* the switch (once); the driver and the renderer (once there is a renderer) */
-    if (wished < 0) {
+    if (vsync_wished < 0) {
         const char *env = SDL_getenv("TNFS_VSYNC");
 #ifdef _WIN32
-        wished = env == NULL || env[0] != '0';
+        vsync_wished = env == NULL || env[0] != '0';
 #else
-        wished = env != NULL && env[0] == '1';
+        vsync_wished = env != NULL && env[0] == '1';
 #endif
     }
-    if (wished == 0 || sdl3_renderer == NULL) return false;
-    if (usable < 0) {
+    if (vsync_wished == 0 || sdl3_renderer == NULL) return false;
+    if (vsync_usable < 0) {
         const char *driver = SDL_GetCurrentVideoDriver(), *renderer = SDL_GetRendererName(sdl3_renderer);
-        usable = driver != NULL && SDL_strcmp(driver, "dummy") != 0 && renderer != NULL && SDL_strcmp(renderer, "software") != 0;
+        vsync_usable = driver != NULL && SDL_strcmp(driver, "dummy") != 0 && renderer != NULL && SDL_strcmp(renderer, "software") != 0;
     }
-    return usable > 0;
+    return vsync_usable > 0;
 }
 
 /* the display's refresh changed (the window moved to another screen, full screen on or off): read it again at the next present */
@@ -153,14 +154,22 @@ static void vsync_apply(void)
     vsync_applied = vsync_wanted;
 }
 
-/* after a present that blocked on the vblank: the pace has been kept, so the sleep is skipped and its clock restarts from here. A present that came back at once (the
- * window minimised or hidden, another window over it) kept nothing: the interval since the last one is far under a period, and the sleep paces as before */
-static bool vsync_kept_the_pace(uint64_t *next_ns, uint64_t period_ns)
+/* The pace after a present with the vsync on: the software clock steps as without it, and the loop sleeps only for what it is ahead of that clock by more than half a
+ * period. A present that waits for the vblank never is; one that returns at once (vsync forced off in the driver's panel, a window minimised or hidden) is held to the
+ * game's rate by it. A second of held frames is logged, once: the vsync is not what paces then. */
+static bool vsync_paced(uint64_t *next_ns, uint64_t period_ns)
 {
+    enum { HELD_TO_LOG = 60 };
+    static int held_in_a_row;
+    static bool said;
     if (vsync_applied <= 0 || !presented_since_wait) return false;
     presented_since_wait = false;
-    if (!vsync_kept_pace(present_interval_ns, period_ns)) return false;
-    *next_ns = 0;
+    uint64_t wait_ns;
+    *next_ns = pace_step(*next_ns, SDL_GetTicksNS(), period_ns, &wait_ns);
+    const uint64_t held_ns = vsync_cap_wait(wait_ns, period_ns);
+    held_in_a_row = held_ns > 0 ? held_in_a_row + 1 : 0;
+    if (held_in_a_row >= HELD_TO_LOG && !said) said = true, port_log("platform: the vsync does not wait for the display: the timer holds the pace\n");
+    if (held_ns >= SDL_NS_PER_MS) platform_sleep_ms((uint32_t)(held_ns / SDL_NS_PER_MS));
     return true;
 }
 
@@ -169,7 +178,7 @@ void platform_wait_vblank(void)
     uint64_t wait_ns;
     vsync_ask((int)(SDL_NS_PER_SECOND / platform_refresh_period_ns()));
     frame_stats_note(platform_refresh_period_ns());
-    if (vsync_kept_the_pace(&sdl3_next_vblank_ns, platform_refresh_period_ns())) return;
+    if (vsync_paced(&sdl3_next_vblank_ns, platform_refresh_period_ns())) return;
     sdl3_next_vblank_ns = pace_step(sdl3_next_vblank_ns, SDL_GetTicksNS(), platform_refresh_period_ns(), &wait_ns);
     if (wait_ns >= SDL_NS_PER_MS) platform_sleep_ms((uint32_t)(wait_ns / SDL_NS_PER_MS));
 }
@@ -184,7 +193,7 @@ void platform_wait_frontend_frame(void)
     uint64_t wait_ns;
     vsync_ask(PLATFORM_FRONTEND_HZ);
     frame_stats_note(platform_frontend_period_ns());
-    if (vsync_kept_the_pace(&next_frontend_ns, platform_frontend_period_ns())) return;
+    if (vsync_paced(&next_frontend_ns, platform_frontend_period_ns())) return;
     next_frontend_ns = pace_step(next_frontend_ns, SDL_GetTicksNS(), platform_frontend_period_ns(), &wait_ns);
     if (wait_ns >= SDL_NS_PER_MS) platform_sleep_ms((uint32_t)(wait_ns / SDL_NS_PER_MS));
 }
@@ -309,8 +318,6 @@ static void present_frame(const uint8_t *pixels, const PlatformColor palette[256
     SDL_RenderTexture(sdl3_renderer, sdl3_texture, NULL, NULL);
     vsync_apply();
     SDL_RenderPresent(sdl3_renderer);
-    const uint64_t returned = SDL_GetTicksNS();
-    present_interval_ns = present_end_ns != 0 ? returned - present_end_ns : 0, present_end_ns = returned;
     presented_since_wait = true;
     frame_stats_present();
 }
