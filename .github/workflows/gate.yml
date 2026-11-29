@@ -82,6 +82,7 @@ jobs:
         with:
           age-key: ${{ secrets.CD_AGE_KEY }}
           repo-token: ${{ secrets.CD_REPO_TOKEN }}
+          workspace: 'true'
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
       - name: Restore the ccache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
@@ -171,6 +172,7 @@ jobs:
         with:
           age-key: ${{ secrets.CD_AGE_KEY }}
           repo-token: ${{ secrets.CD_REPO_TOKEN }}
+          workspace: 'true'
       # the tools the CD tests call: timeout (coreutils' gtimeout under that name only: the rest of macOS' own tools stay), rsvg-convert, and the flake's Pillow
       - name: Install tools
         run: |

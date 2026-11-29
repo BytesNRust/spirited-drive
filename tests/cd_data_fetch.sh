@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The cd-data action's script (.github/actions/cd-data/fetch.sh): without the key or the token it fails and says which; with a gh of our own that "downloads" a made-up archive,
+# The cd-data action's script (.github/actions/cd-data/fetch.sh) and tools/pack_workspace.sh: without the key or the token it fails and says which; with a gh of our own that "downloads" a made-up archive,
 # it unpacks the right one and refuses a wrong key or a wrong hash. The decrypting part needs age and zstd (not in CI's build jobs): left out, and said so, without them. No CD data.
 # usage: cd_data_fetch.sh REPO
 set -eu
@@ -30,7 +30,15 @@ BLOB="$work/path"; refuses "is not an asset name" "$work/d3p" CD_AGE_KEY=x CD_RE
 BLOB=
 # the repository's own blob.txt is empty or well formed
 own=$(dirname "$fetch")/blob.txt
-[ -z "$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$own")" ] || sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$own" | grep -qxE '[A-Za-z0-9._-]+ [0-9a-f]{64}' || fail "$own is not 'asset sha256'"
+for f in "$own" "$(dirname "$fetch")/blob-workspace.txt"; do
+  [ -f "$f" ] || fail "no $f"
+  [ -z "$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$f")" ] || sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$f" | grep -qxE '[A-Za-z0-9._-]+ [0-9a-f]{64}' || fail "$f is not 'asset sha256'"
+done
+# the action unpacks the workspace inside the folder the jobs delete, and only the two jobs that run its tests ask for it
+action=$(dirname "$fetch")/action.yml
+grep -qF '"$RUNNER_TEMP/cd/ws" "$GITHUB_ACTION_PATH/blob-workspace.txt" workspace/tracks/AL1' "$action" || fail "action.yml does not unpack the workspace under RUNNER_TEMP/cd"
+asked=$(awk '/^  [a-z][a-z0-9-]*:[[:space:]]*$/ { job = $1 } /^          workspace: / { printf "%s%s ", job, $2 }' "${1}/.github/workflows/gate.yml")
+[ "$asked" = "test:'true' test-macos:'true' " ] || fail "the jobs that ask for the workspace: $asked"
 mkdir "$work/there"
 refuses "exists already" "$work/there" CD_AGE_KEY=x CD_REPO_TOKEN=x
 
@@ -121,6 +129,28 @@ SH
   refuses "could not decrypt" "$work/d5" CD_AGE_KEY="$other" CD_REPO_TOKEN=good
   echo "cd.tar.zst.age $zeros" > "$work/blob"
   refuses "is not the expected data" "$work/d6" CD_AGE_KEY="$key" CD_REPO_TOKEN=good
+
+  # the workspace copy (tools/pack_workspace.sh, then fetch.sh): the three folders and no other, no .DS_Store, no owner's name in the archive, the files' times kept
+  b=$work/backup
+  mkdir -p "$b/cars/ansx" "$b/cars/ldiabl" "$b/cars/other" "$b/tracks/AL1" "$b/tracks/other"
+  for f in cars/ansx/a cars/ldiabl/b cars/other/c tracks/AL1/d tracks/other/e cars/ansx/.DS_Store; do echo made-up > "$b/$f"; done
+  touch -t 202001020304 "$b/cars/ansx/a"
+  said=$(sh "${1}/tools/pack_workspace.sh" "$b" "$(printf '%s\n' "$key" | age-keygen -y)" "$work/packed" 2>&1) || fail "pack_workspace: $said"
+  line=$(printf '%s\n' "$said" | tail -1)
+  asset=${line% *}
+  [ -f "$work/packed/$asset" ] || fail "pack_workspace made no $asset: $said"
+  echo "$line" > "$work/blob-ws"
+  export FAKE_ASSET="$work/packed/$asset"
+  out=$(CD_AGE_KEY="$key" CD_REPO_TOKEN=good sh "$fetch" "$work/ws" "$work/blob-ws" workspace/tracks/AL1 2>&1) || fail "the workspace: $out"
+  got=$(cd "$work/ws" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
+  [ "$got" = "./workspace/cars/ansx/a ./workspace/cars/ldiabl/b ./workspace/tracks/AL1/d " ] || fail "the workspace holds: $got"
+  [ -n "$(find "$work/ws/workspace/cars/ansx/a" ! -newer "$b/cars/ansx/a")" ] || fail "the workspace's file times were not kept"
+  owners=$(printf '%s\n' "$key" | age -d -i - "$work/packed/$asset" | zstd -dc | python3 -I -c 'import sys, tarfile
+print(sorted({(m.uid, m.gid, m.uname, m.gname) for m in tarfile.open(fileobj=sys.stdin.buffer, mode="r|")}))')
+  [ "$owners" = "[(0, 0, '', '')]" ] || fail "the archive names owners: $owners"
+  echo "cd.tar.zst.age $sha" > "$work/blob"   # the CD's stand-in, rightly named: it holds no workspace
+  if out=$(FAKE_ASSET="$work/cd.tar.zst.age" CD_AGE_KEY="$key" CD_REPO_TOKEN=good sh "$fetch" "$work/d7" "$work/blob" workspace/tracks/AL1 2>&1); then fail "an archive without the workspace was taken: $out"; fi
+  case $out in *"holds no workspace/tracks/AL1"*) ;; *) fail "the failure does not say what the archive lacks: $out";; esac
 else
   echo "note: no age/zstd here: the download and decrypt cases were not run"
 fi

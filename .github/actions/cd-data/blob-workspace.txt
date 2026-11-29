@@ -1,0 +1,2 @@
+# The copy of the workspace that editor_real_workspace reads: its release asset and the sha256 of the decrypted tar.zst, one line "asset sha256" (tools/pack_workspace.sh prints it).
+# Reviewed like blob.txt: a new upload changes this line. While it names nothing, every job that asks for the workspace fails.

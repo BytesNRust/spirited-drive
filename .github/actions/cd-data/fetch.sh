@@ -1,16 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Downloads the encrypted CD data from the private repository, decrypts it with age and unpacks it into DEST (DEST/original). The key is read from the environment and handed to age
-# on stdin: it is never a file. Nothing of the data is printed. DEST must not exist yet, and must be outside the checkout (artifacts and caches take paths in it).
-# usage: fetch.sh DEST BLOB
+# on stdin: it is never a file. Nothing of the data is printed. The same for the copy of a workspace (BLOB blob-workspace.txt). DEST must not exist yet, and must be outside the checkout (artifacts and caches take paths in it).
+# usage: fetch.sh DEST BLOB [HOLDS]
+#   HOLDS  a folder the unpacked archive must hold (default original/SIMDATA, the CD's)
 #   BLOB   a file with one line, "asset sha256" (# comments): the release asset (a tar.zst of original/, encrypted with age) and the sha256 of the decrypted tar.zst
 #   CD_AGE_KEY     the age private key          (secret of the environment cd-data)
 #   CD_REPO_TOKEN  read access to CD_REPO       (secret of the environment cd-data)
 #   CD_REPO CD_TAG the private repository and the release that holds the asset
 set -eu
 die() { echo "cd-data: $*" >&2; exit 1; }
-dest=${1:?usage: fetch.sh DEST BLOB}
-blob=${2:?usage: fetch.sh DEST BLOB}
+dest=${1:?usage: fetch.sh DEST BLOB [HOLDS]}
+blob=${2:?usage: fetch.sh DEST BLOB [HOLDS]}
+holds=${3:-original/SIMDATA}
 [ -n "${CD_AGE_KEY:-}" ] || die "CD_AGE_KEY is empty: the job must name the environment cd-data, and only main and the merge queue get its secrets"
 [ -n "${CD_REPO_TOKEN:-}" ] || die "CD_REPO_TOKEN is empty: the environment cd-data needs a token that can read the data repository"
 for v in CD_REPO CD_TAG; do
@@ -40,5 +42,5 @@ print(h.hexdigest())' "$tmp/cd.tar.zst")
 [ "$sum" = "$CD_SHA256" ] || die "$CD_ASSET is not the expected data: its sha256 is not blob.txt's"
 mkdir -p "$dest"
 zstd -dc "$tmp/cd.tar.zst" 2>/dev/null | tar -x -C "$dest" 2>/dev/null || die "could not unpack $CD_ASSET"   # their messages would name the CD's files: not shown
-[ -d "$dest/original/SIMDATA" ] || die "$CD_ASSET holds no original/SIMDATA"
+[ -d "$dest/$holds" ] || die "$CD_ASSET holds no $holds"
 echo "cd-data: unpacked"

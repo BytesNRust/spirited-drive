@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The CD data for a job of the environment cd-data (notes: only main and the merge queue get its secrets): fetch.sh downloads and decrypts it into the runner's temp folder and
 # links it as original/ in the checkout. Which asset, and the hash it must have, are in blob.txt, reviewed like the code. This step alone sees the key and the token.
+# With workspace: true it also unpacks the copy of the owner's workspace that editor_real_workspace reads (blob-workspace.txt) under the same temp folder, so deleting that folder
+# deletes both, and names it in TNFS_REAL_WORKSPACE for the later steps.
 name: CD data
 description: Download and decrypt the CD data, and link it as original/
 inputs:
@@ -10,6 +12,9 @@ inputs:
   repo-token:
     description: secrets.CD_REPO_TOKEN
     required: true
+  workspace:
+    description: 'true: also the copy of the workspace (the test jobs)'
+    default: 'false'
   repo:
     description: the private data repository
     default: BytesNRust/spirited-drive-data
@@ -37,6 +42,11 @@ runs:
         CD_REPO_TOKEN: ${{ inputs.repo-token }}
         CD_REPO: ${{ inputs.repo }}
         CD_TAG: ${{ inputs.tag }}
+        CD_WORKSPACE: ${{ inputs.workspace }}
       run: |
         sh "$GITHUB_ACTION_PATH/fetch.sh" "${RUNNER_TEMP:?}/cd" "$GITHUB_ACTION_PATH/blob.txt"
         ln -s "$RUNNER_TEMP/cd/original" "${GITHUB_WORKSPACE:?}/original"
+        if [ "$CD_WORKSPACE" = true ]; then
+          sh "$GITHUB_ACTION_PATH/fetch.sh" "$RUNNER_TEMP/cd/ws" "$GITHUB_ACTION_PATH/blob-workspace.txt" workspace/tracks/AL1
+          echo "TNFS_REAL_WORKSPACE=$RUNNER_TEMP/cd/ws/workspace" >> "${GITHUB_ENV:?}"
+        fi
