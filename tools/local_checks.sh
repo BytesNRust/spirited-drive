@@ -1,10 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# What stays on this Mac (Intel, clang) once the GitHub Gate replaces the local one, on the very commit that is to be pushed:
-#   a clean build with no compiler warning (the Gate's Linux build is gcc's, and a branch's macOS build is not run: a clang warning or a break in __APPLE__ code shows here);
-#   the tests CI cannot run: editor_real_workspace_* need a copy of the owner's migrated workspace, editor_ui_io(_light) are macOS tests the Gate runs only with macos=true.
-#   Each must run and pass: ctest calls a skipped test a success, this does not;
-#   the golden frames, the render bands and a window run with bands on x86_64 macOS (tools/gate_pictures.sh without the menus).
+# A fallback to run by hand, NOT a step of the push procedure (tools/gate_candidate.sh GREEN is what lets a batch reach main): for when GitHub cannot be used, or has no Intel
+# runner any more. On the very commit given, on the owner's Intel Mac:
+#   a clean build with no compiler warning (nix's clang, newer than the Gate's Intel runner's);
+#   editor_real_workspace_* (on the copy of the workspace that stays on the disk) and editor_ui_io(_light), on x86_64: the Gate runs them on Apple Silicon and, the first three, on
+#   Linux. Each must run and pass: ctest calls a skipped test a success, this does not;
+#   the golden frames, the render bands and a window run with bands (tools/gate_pictures.sh without the menus), as the Gate's Intel job.
 # usage: nix develop -c sh tools/local_checks.sh HASH [BUILD_DIR]   (HASH must be checked out with a clean tree; BUILD_DIR default build/release, configured from this tree, CD data in original/)
 set -u
 usage="usage: local_checks.sh HASH [BUILD_DIR]"

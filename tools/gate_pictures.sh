@@ -4,7 +4,7 @@
 # target walked with the reference binary (the previous main's) and with this build's, the pictures compared.
 # The CI log is public and the pictures, the game's logs and the tools' messages carry what they read from the CD: this script prints its own verdict lines only (a check or a
 # target's name, same / DIFF / failed, counts). Everything else goes to files in WORKDIR, which the job deletes. To see why one failed, run it on a machine that has the data.
-# usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio; REF_TNFS "-": no menus, the Mac's tools/local_checks.sh)
+# usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio; REF_TNFS "-": no menus, the Gate's Intel job and tools/local_checks.sh)
 #   EXPECTED  menu targets whose difference is meant (words of a-z, 0-9, -)
 #   GATE_TIMEOUT  the command that bounds the game's runs (default timeout, or gtimeout)
 #   GATE_TOOLS, GATE_SH, GATE_DATA  the folder of the checks, the shell that runs them and the CD data, for tests/gate_pictures.sh
