@@ -47,9 +47,9 @@ static void player_boxes(CentralRun *r, int pick)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
-    for (int16_t i = 0; i < st->players; i++) {
+    for (int16_t i = 0; i < st->players && i < 8; i++) {   /* port guard: eight boxes and colours */
         char name[0x20];
-        strcpy(name, st->names + 9 * i);
+        snprintf(name, sizeof name, "%.31s", st->names + 9 * i);
         if (o->text_width(o->ctx, name) > 0x9b)
             for (char *c = name; *c != 0; c++)
                 if (*c >= 'A' && *c <= 'Z') *c = (char)(*c + 0x20);
@@ -238,6 +238,7 @@ void central_opponent_art(CentralRun *r)
         st->was[WAS_OPPONENT] = *st->opponent;
         return;
     }
+    if (*st->opponent < 0 || *st->opponent > 11) *st->opponent = 0;   /* port guard: a host's car past the table */
     if (st->was[WAS_OPPONENT] != *st->opponent) {
         if (st->art[ART_OPPONENT] != 0) r->ops->free(r->ops->ctx, st->art[ART_OPPONENT]);
         snprintf(path, sizeof path, "%scontrol/%s", st->paths, OPPONENT_NAMES[*st->opponent]);

@@ -71,7 +71,7 @@ int32_t net_get_players(const NetPlayersOps *ops, const NetCheck *c, NetSession 
     }
     if (s->server != NULL && net_address_equal(ops->equal, s, s->address, address) != 0) return net_server_players(cb, s);
     NetRequest r = { 0 };  /* 00477b48's zero bytes */
-    uint8_t out[NET_SET_SIZE];
+    uint8_t out[NET_SET_SIZE] = { 0 };   /* port guard: nothing of the stack is sent */
     net_request_send(ops->request, s, &r, NET_PLAYERS_ASK, out, NET_PLAYERS_SIZE,
                      (int32_t)((uint32_t)*ops->timeout * 2));
     if (r.answered == 0) return 0;

@@ -202,7 +202,11 @@ int32_t net_queue_walk(const NetMutexOps *ops, NetQueue *q, const NetQueueVisit 
     ops->unlock(ops->ctx, q->mutex);
     int32_t n = 0;
     for (NetNode *p = q->head; p != NULL && (q->flags & NET_QUEUE_CHANGED) == 0; p = p->next, n++)
-        if (visit->fn(visit->ctx, p, arg) == 0) q->flags |= NET_QUEUE_CHANGED;
+        if (visit->fn(visit->ctx, p, arg) == 0) {
+            q->flags |= NET_QUEUE_CHANGED;
+            n++;
+            break;   /* port guard: a visit that stops the walk may have freed its node: its next is not read */
+        }
     ops->lock(ops->ctx, q->mutex);
     if ((q->flags & NET_QUEUE_CHANGED) == 0) n = -1;
     q->flags |= kept;

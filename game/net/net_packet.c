@@ -212,6 +212,18 @@ void net_packet_conn_shutdown(const NetCloseOps *ops, NetPacketConn *c)
     if (*p->trace_level >= 2) p->trace(p->ctx, NET_CONN_CLOSED_TRACE, NULL, NULL, 0, 1, (uint8_t)c->id);
 }
 
+/* a connection out of both lists: its queues and mutex closed, its memory released */
+static void conn_free(const NetCloseOps *ops, NetPacketConn *c)
+{
+    const NetPacketOps *const p = ops->packet;
+    net_queue_close(p->mutex, &c->spare);
+    net_queue_close(p->mutex, &c->queue_68);
+    net_queue_close(p->mutex, &c->incoming);
+    net_queue_close(p->mutex, &c->queue_a8);
+    p->mutex->close(p->mutex->ctx, c->mutex);
+    ops->release(ops->ctx, c);
+}
+
 /* 0047a50c's data packet: into its receive slot, onto +0xa8 */
 static void receive_data(const NetPacketRecvOps *ops, NetPacketConn *c, int32_t *queued, const uint8_t *header,
                          uint32_t size)
@@ -323,7 +335,9 @@ static void service_deliver(const NetPacketRecvOps *ops, NetPacketConn *c, NetPa
         while (k != NULL && more != 0) {
             if (*p->trace_level >= 3)
                 p->trace(p->ctx, NET_RECV_TRACE, &k->seq, k->wire + 4 + c->sum_size, k->wire[1], 0, (uint8_t)c->id);
-            if (h->deliver(h, k->wire + 4 + c->sum_size, k->wire[1]) != 0) {
+            const int32_t taken = h->deliver(h, k->wire + 4 + c->sum_size, k->wire[1]);
+            if (c->doomed != 0) return;   /* port: the delivery closed this connection */
+            if (taken != 0) {
                 p->mutex->lock(p->mutex->ctx, c->mutex);
                 k->seq = c->next_seq;
                 c->next_seq = (int32_t)((uint32_t)k->seq + 1);
@@ -359,6 +373,10 @@ int32_t net_packet_service(const NetPacketRecvOps *ops, NetPacketConn *c, int32_
         }
     }
     if (h->open != 0) service_deliver(ops, c, h, d);
+    if (c->doomed != 0) {   /* port: closed from inside the delivery: freed here, the handle left alone */
+        conn_free(ops->close, c);
+        return 0;   /* a walk of the connections stops here: this one is gone */
+    }
     if (h->open != 0) {
         int32_t key = (int32_t)net_queue_head_key(p->mutex, &c->queue_a8);
         if (c->word_3c != 0 || (key != -1 && key != c->word_84)) {
@@ -440,12 +458,8 @@ int32_t net_close_packet_connection(const NetCloseOps *ops, NetPacketHandle *h)
         ops->message(ops->ctx, NET_CLOSE_NOT_OPEN);
     }
     if (net_queue_remove_locked(p->mutex, ops->closed, &c->node) != 0) {
-        net_queue_close(p->mutex, &c->spare);
-        net_queue_close(p->mutex, &c->queue_68);
-        net_queue_close(p->mutex, &c->incoming);
-        net_queue_close(p->mutex, &c->queue_a8);
-        p->mutex->close(p->mutex->ctx, c->mutex);
-        ops->release(ops->ctx, c);
+        if (c->busy != 0) c->doomed = 1;   /* port: its delivery is running and still holds it */
+        else conn_free(ops, c);
         h->conn = NULL;
     } else {
         ops->message(ops->ctx, NET_CLOSE_NOT_CLOSED);

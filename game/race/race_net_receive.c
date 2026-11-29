@@ -18,6 +18,11 @@ void race_net_on_state(const RaceNetLockOps *ops, RaceNetStateIn *s, const uint8
 {
     ops->lock(ops->ctx, s->lock);
     memcpy(s->in, data, RACE_NET_STATE);
+    /* port guard: every name ends, and the counts stay within their names */
+    for (int i = 0; i < RACE_NET_PLAYERS + RACE_NET_VIEWERS; i++) s->in[RACE_NET_AT_NAMES + i * RACE_NET_TAG + RACE_NET_TAG - 1] = 0;
+    const int16_t humans = state_word(s->in, RACE_NET_AT_HUMANS), others = state_word(s->in, RACE_NET_AT_OTHERS);
+    put_state_word(s->in, RACE_NET_AT_HUMANS, (int16_t)(humans < 0 ? 0 : humans > RACE_NET_PLAYERS ? RACE_NET_PLAYERS : humans));
+    put_state_word(s->in, RACE_NET_AT_OTHERS, (int16_t)(others < 0 ? 0 : others > RACE_NET_VIEWERS ? RACE_NET_VIEWERS : others));
     s->unknown_50a5bc = 1;
     ops->unlock(ops->ctx, s->lock);
 }
@@ -59,9 +64,11 @@ void race_net_on_hello(RaceNetHelloIn *h, const uint8_t *data)
     h->unknown_50a5be = 1;
     const int64_t at = RACE_NET_AT_NAMES + (int64_t)h->unknown_4fbb0c * RACE_NET_TAG;
     if (at >= 0 && at < RACE_NET_STATE) copy_name(h->state, (int)at, data + 4, RACE_NET_TAG);  /* port guard */
+    if (at >= 0 && at + RACE_NET_TAG - 1 < RACE_NET_STATE) h->state[at + RACE_NET_TAG - 1] = 0;
     if (h->unknown_4fbb0c == 0) return;
-    for (int i = 0; i < RACE_NET_TAG; i++)  /* port guard: entry 0's tag */
+    for (int i = 0; i < RACE_NET_TAG - 1; i++)  /* port guard: entry 0's tag */
         if ((h->tags[i] = data[4 + i]) == 0) return;
+    h->tags[RACE_NET_TAG - 1] = 0;
 }
 
 static void answer_ping(const RaceNetPingOps *ops, uint32_t link, int16_t answer)
@@ -141,14 +148,15 @@ void race_net_on_chat(const RaceNetChatOps *ops, RaceNetChatIn *c, uint32_t link
 {
     uint8_t copy[RACE_NET_CHAT];
     memcpy(copy, data, sizeof copy);
+    copy[RACE_NET_CHAT_TEXT - 1] = copy[RACE_NET_CHAT_MORE - 1] = copy[RACE_NET_CHAT - 1] = 0;   /* port guard: each field ends */
     if (c->host != 0 && link != 0) ops->send(ops->ctx, 0, copy, RACE_NET_CHAT);
     ops->lock(ops->ctx, c->lock);
-    chat_put(c, data + RACE_NET_CHAT_NAME, 0);
+    chat_put(c, copy + RACE_NET_CHAT_NAME, 0);
     chat_next(c);
-    chat_put(c, CHAT_INDENT, 0), chat_put(c, data + RACE_NET_CHAT_TEXT, 1);
+    chat_put(c, CHAT_INDENT, 0), chat_put(c, copy + RACE_NET_CHAT_TEXT, 1);
     chat_next(c);
-    if (data[RACE_NET_CHAT_MORE] != 0) {
-        chat_put(c, CHAT_INDENT, 0), chat_put(c, data + RACE_NET_CHAT_MORE, 1);
+    if (copy[RACE_NET_CHAT_MORE] != 0) {
+        chat_put(c, CHAT_INDENT, 0), chat_put(c, copy + RACE_NET_CHAT_MORE, 1);
         chat_next(c);
     }
     c->unknown_4b9062 = 1;

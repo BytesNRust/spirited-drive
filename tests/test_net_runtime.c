@@ -130,8 +130,76 @@ static void test_link(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* the race drops a link from inside that link's own delivery (a reply that cannot be sent): the connection must outlive the delivery */
+static int closed_inside;
+static int32_t close_in_delivery(NetPacketHandle *h, const uint8_t *data, uint32_t n)
+{
+    (void)data, (void)n;
+    CHECK_EQ_INT(net_runtime_close(&client, h), 1);
+    closed_inside = 1;
+    return 1;
+}
+
+/* the peer's close arrives while the connection is still opening */
+static int32_t shut_while_opening(NetPacketHandle *h)
+{
+    if (h->conn != NULL) net_packet_conn_shutdown(&client.close, h->conn);
+    return 0;
+}
+
+static void join(NetSessionRecord *c, uint8_t *at)
+{
+    hh.session = &hs.s, hh.address = host_peer, hh.deliver = deliver;
+    CHECK(net_runtime_set_game(&client, &c->s, at, "") > 0);
+    ch.session = &c->s, ch.address = client_peer;
+    memcpy(client_peer, c->s.address, NET_ADDRESS);
+}
+
+static void test_close_inside(int opening)
+{
+    joins = 0, host_opening = 0, closed_inside = 0;
+    memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch), memset(&hs, 0, sizeof hs), memset(&cs, 0, sizeof cs);
+    got_n[0] = got_n[1] = 0;
+    net_runtime_init(&host, 0, NULL, NULL, ticks);
+    host.yield = yield, host.accept = accept_join;
+    CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
+    char where[32];
+    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    const char *hosts[] = { where, NULL };
+    net_runtime_init(&client, 0, hosts, NULL, ticks);
+    client.yield = yield;
+    CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
+    uint8_t params[NET_GAME_PARAMS] = "Shelby race";
+    params[0x40] = 4;
+    CHECK_EQ_INT(net_runtime_new_game(&host, &hs.s, params, "", 0x442ec0), 1);
+    Found f = { 0 };
+    const NetGamesCallback cb = { &f, found_game };
+    CHECK(net_runtime_get_games(&client, &cs.s, &cb, 200) != 0);
+    join(&cs, f.address);
+    if (opening) {
+        ch.deliver = deliver, ch.poll = shut_while_opening;
+        net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6);
+        CHECK(ch.conn == NULL);
+    } else {
+        ch.deliver = close_in_delivery;
+        CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
+        CHECK_EQ_INT(net_runtime_send(&host, &hh, (const uint8_t *)"one", 4), 1);
+        CHECK_EQ_INT(net_runtime_send(&host, &hh, (const uint8_t *)"two", 4), 1);
+        for (int i = 0; i < 2000 && !closed_inside; i++) yield(NULL);
+        CHECK_EQ_INT(closed_inside, 1);
+        for (int i = 0; i < 20; i++) yield(NULL);
+        CHECK(ch.conn == NULL);
+    }
+    net_runtime_shutdown(&client);   /* walks the closed list: nothing freed may be on it */
+    net_runtime_shutdown(&host);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 int main(void)
 {
     test_link();
+    test_close_inside(0);
+    test_close_inside(1);
     return TEST_REPORT();
 }

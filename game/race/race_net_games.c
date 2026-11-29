@@ -9,6 +9,14 @@ const char RACE_NET_PLAY[] = "Play";
 const char RACE_NET_VIEW_ONLY[] = "ViewOnly";
 const char RACE_NET_INIT_FAILED[] = "BUG: init network service FAILED";
 
+/* port guard: a string of at most room - 1 characters, ended */
+static void take(uint8_t *to, const uint8_t *from, size_t room)
+{
+    size_t i = 0;
+    for (; i + 1 < room && from[i] != 0; i++) to[i] = from[i];
+    to[i] = 0;
+}
+
 int32_t race_net_game_found(void *ctx, NetSession *s, const uint8_t *info, int32_t players, uint8_t *address)
 {
     const RaceNetGamesFound *const f = ctx;
@@ -18,8 +26,8 @@ int32_t race_net_game_found(void *ctx, NetSession *s, const uint8_t *info, int32
     for (int32_t i = 0; i < g->count; i++)
         if (f->ops->same(f->ops->ctx, s, address, g->list + i * RACE_NET_GAME_SIZE + RACE_NET_GAME_ADDRESS) != 0)
             return 1;
-    strcpy((char *)g->list + g->count * RACE_NET_GAME_SIZE, (const char *)info);
-    strcpy((char *)g->list + g->count * RACE_NET_GAME_SIZE + RACE_NET_GAME_TEXT, (const char *)info + RACE_NET_GAME_TEXT);
+    take(g->list + g->count * RACE_NET_GAME_SIZE, info, RACE_NET_GAME_TEXT);
+    take(g->list + g->count * RACE_NET_GAME_SIZE + RACE_NET_GAME_TEXT, info + RACE_NET_GAME_TEXT, RACE_NET_GAME_INFO - RACE_NET_GAME_TEXT);
     memcpy(g->list + g->count * RACE_NET_GAME_SIZE + RACE_NET_GAME_INFO, info + RACE_NET_GAME_INFO, 0x10);
     memcpy(g->list + g->count * RACE_NET_GAME_SIZE + RACE_NET_GAME_ADDRESS, address, RACE_NET_GAME_ADDRESS_BYTES);
     g->count = (int16_t)(g->count + 1);

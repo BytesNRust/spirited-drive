@@ -81,8 +81,9 @@ void race_net_poll(const RaceNetPollOps *ops, const RaceNetPoll *p)
 /* The ask's name string, up to its NUL (port guard: within the ask's 31 bytes; the original reads on) */
 static void copy_tag(uint8_t *tag, const uint8_t *ask)
 {
-    for (int i = 0; i < RACE_NET_ASK; i++)
+    for (int i = 0; i < RACE_NET_TAG - 1; i++)   /* port guard: within the tag */
         if ((tag[i] = ask[i]) == 0) return;
+    tag[RACE_NET_TAG - 1] = 0;
 }
 
 void race_net_add_new_players(const RaceNetJoinOps *ops, RaceNetQueue *q)
@@ -119,10 +120,11 @@ void race_net_add_new_players(const RaceNetJoinOps *ops, RaceNetQueue *q)
 int32_t race_net_queue_push(RaceNetQueue *q, const uint8_t *name, int16_t viewer, const uint8_t *link)
 {
     if ((uint32_t)q->tail >= RACE_NET_ASKS) return 0;  /* port guard */
-    uint8_t *ask = q->asks[q->tail], *end = (uint8_t *)q->asks + sizeof q->asks;
+    uint8_t *ask = q->asks[q->tail];
     ask[RACE_NET_ASK_VIEWER] = (uint8_t)viewer, ask[RACE_NET_ASK_VIEWER + 1] = (uint8_t)((uint16_t)viewer >> 8);
-    for (uint8_t *at = ask; at < end; at++)  /* port guard: within the ten asks */
-        if ((*at = *name++) == 0) break;
+    int n = 0;
+    for (; n < RACE_NET_TAG - 1 && name[n] != 0; n++) ask[n] = name[n];   /* port guard: the name stops before the viewer word */
+    ask[n] = 0;
     memcpy(ask + RACE_NET_ASK_NAME, link, RACE_NET_NAME);
     const int32_t next = q->tail + 1;
     q->tail = next % RACE_NET_ASKS;
@@ -513,6 +515,12 @@ static void sync_client(const RaceNetSyncOps *ops, RaceNetSync *s)
         ops->lock(ops->ctx, s->lock);
         if (!race_net_track_ok(state_word(t, RACE_NET_SET_TRACK))) {  /* port guard: a track this version has not */
             s->bad_track = 1, s->unknown_50a5ba = 0;
+            ops->unlock(ops->ctx, s->lock);
+            return;
+        }
+        const int16_t type = state_word(t, RACE_NET_SET_TYPE), net_car = state_word(t, RACE_NET_SET_524E9D);
+        if (type < 0 || type > 3 || net_car < 0 || net_car > 11) {  /* port guard: both index the menu's tables */
+            s->unknown_50a5ba = 0;
             ops->unlock(ops->ctx, s->lock);
             return;
         }

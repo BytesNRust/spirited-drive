@@ -108,6 +108,7 @@ struct NetPacketConn {
     NetQueue incoming;        /* +0x8c: the receive slots, keyed by sequence (0047a800): the head the one expected */
     NetQueue queue_a8;        /* +0xa8: keyed by 0047a800 */
     NetChecksum sum;          /* +0xc4: 0049d158 or NULL */
+    int32_t doomed;           /* port: closed from inside its own delivery; net_packet_service frees it afterwards */
 };
 
 typedef struct {

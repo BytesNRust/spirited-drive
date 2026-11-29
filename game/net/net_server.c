@@ -73,10 +73,11 @@ static void serve_game(const NetServeOps *ops, NetRequest *r, NetSession *s, uin
         ours = r->games == NULL && r->id != 0 && id == (uint32_t)r->id && serve_from_server(ops, s, address) != 0;
     if (ours == 0) return;
     if (s->word_9c != 0 && r->games == NULL) s->word_9c = *ops->stamp;
-    uint8_t info[0x44];
+    uint8_t info[0x44] = { 0 };
     for (int i = 0; i < 5; i++) net_put_little(info + 0x30 + 4 * i, net_big(data + 0x38 + 4 * i), 4);
     strncpy((char *)info, (const char *)data + 8, 0x20);
     strncpy((char *)info + 0x20, (const char *)data + 0x28, 0x10);
+    info[0x1f] = info[0x2f] = 0;   /* port guard: the name and the text end */
     r->players = net_big(data + 4);
     r->answered = 1;
     serve_trace(ops, 3, "->GameInfo", message, data, size);
@@ -94,12 +95,14 @@ static void serve_player(const NetServeOps *ops, NetSession *s, uint8_t *address
     const uint32_t id = net_big(data + 4);
     if (id == 0xffffffffu) {
         memcpy(out + 8, s->self, NET_PLAYER_SEEN);
-    } else if ((s->server->players >> (id & 31) & 1) != 0) {
+    } else if (id < NET_PLAYERS && (s->server->players >> id & 1) != 0) {   /* port guard: an entry of the table */
         memcpy(out + 8, s->server->entries + id * NET_PLAYER_SIZE, NET_PLAYER_SEEN);
     } else {
         message = NET_BAD_PLAYER;
         size = 8;
     }
+    /* port: the record starts with that player's IP and port, and anyone may ask: not sent. No joiner reads it (each links to the host only) */
+    if (message == NET_PLAYER_INFO) memset(out + 8, 0, NET_ADDRESS);
     serve_trace(ops, 3, "PlyrInfo->", &message, out, size);
     ops->driver_send(ops->ctx, s->handle, address, message, out, size);
 }
@@ -205,6 +208,7 @@ static void serve_leave(const NetServeOps *ops, NetSession *s, uint8_t *address,
 {
     serve_trace(ops, 2, "->Leave", message, data, size);
     if (s->server == NULL) {
+        if (serve_from_server(ops, s, address) == 0) return;   /* port guard: only the game's server ends a guest's game */
         s->joined = 0;
         s->word_9c = 0;
         return;
@@ -216,9 +220,29 @@ static void serve_leave(const NetServeOps *ops, NetSession *s, uint8_t *address,
     net_put_little(e + NET_PLAYER_SEEN, 0, 4);
 }
 
+/* port guard: the bytes each message's handler reads; a shorter one is not taken */
+static int32_t least_size(int32_t message)
+{
+    switch (message) {
+    case NET_GAME_INFO: return NET_GAME_INFO_SIZE;
+    case NET_PLAYER_INFO: return 8 + NET_PLAYER_SEEN;
+    case NET_PLAYER_GET:
+    case NET_BAD_PLAYER:
+    case NET_RESPONSE: return 8;
+    case NET_PLAYERS_ASK: return 4;
+    case NET_SERVER_ASK: return 0x20;
+    case NET_SET_GAME: return NET_SET_SIZE;
+    default: return 0;
+    }
+}
+
 void net_serve(const NetServeOps *ops, NetRequest *r, uint8_t *address, int32_t message, uint8_t *data, int32_t size)
 {
     NetSession *const s = r->session;
+    if (size < least_size(message)) {
+        serve_trace(ops, 3, "BadMessage", &message, data, size);
+        return;
+    }
     switch (message) {
     case NET_GAME_INFO: serve_game(ops, r, s, address, &message, data, size); return;
     case NET_PLAYER_GET: serve_player(ops, s, address, data); return;
@@ -251,6 +275,7 @@ void net_receive(const NetReceiveOps *ops, NetSession *s, NetRequest *r)
     for (;;) {
         int32_t message = NET_DATA;
         memcpy(address, s->self, NET_ADDRESS);
+        memset(data, 0, sizeof data);   /* port guard: nothing of the message before */
         const int32_t size = ops->driver_receive(ops->ctx, s->handle, address, &message, data, NET_RECEIVE_SIZE);
         if (message == 0) return;
         serve_trace(ops->serve, 5, "->NtwkRecv", &message, data, size);

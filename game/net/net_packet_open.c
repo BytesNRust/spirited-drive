@@ -164,6 +164,7 @@ static int32_t open_finish(const NetOpenOps *ops, NetPacketHandle *h, NetPacketC
     const NetPacketOps *const p = k->packet;
     if (*p->trace_level >= 1) p->trace(p->ctx, NET_OPEN_FAILED, NULL, 0, 0, 0, (uint8_t)c->id);
     net_queue_remove_locked(p->mutex, k->open, &c->node);
+    net_queue_remove_locked(p->mutex, k->closed, &c->node);   /* port: a close from the peer while opening put it there */
     k->release(k->ctx, c);
     h->conn = NULL;
     return 0;
