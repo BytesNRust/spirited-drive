@@ -340,7 +340,6 @@ static int run_game(const Options *opt)
     joy_start_up(opt->german);
     startup_note("pads");
     if (port_extras_load().update_check) platform_update_check_start(TNFS_VERSION);   /* port: one background question to our API (it counts the start), never blocking */
-    port_stats_event(STATS_FIRST_START);   /* port: once per install, only with the same switch On; a dev build sends nothing */
     startup_note("menus");
     frontend_run();
     text_free();
@@ -350,9 +349,17 @@ static int run_game(const Options *opt)
     return 1;
 }
 
+/* port: no option names something else to show: the game with its menus, the one the counters are of */
+static int plays_the_game(const Options *opt)
+{
+    return opt->view == NULL && opt->replay == NULL && opt->movie == NULL && opt->drive == NULL && opt->track == NULL;
+}
+
+static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
+
 /* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
- * CD's folder and makes the copy */
-static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *data_copied)
+ * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
+static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy)
 {
     char copy[1024];
     const int has_copy = first_run_user_copy(copy, sizeof copy);
@@ -361,15 +368,20 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
 #else
     const char *const dev = NULL;
 #endif
-    if (data_root_resolve(opt->data_explicit ? opt->data_root : NULL, has_copy ? copy : NULL, dev, out, out_size) != DATA_ROOT_NEEDS_SETUP) return 1;
+    const DataRootSource source = data_root_resolve(opt->data_explicit ? opt->data_root : NULL, has_copy ? copy : NULL, dev, out, out_size);
+    if (source != DATA_ROOT_NEEDS_SETUP) {
+        *players_copy = source == DATA_ROOT_USER_COPY;
+        return 1;
+    }
     startup_note("setup begins");
-    const int set_up = has_copy && first_run_setup(copy);
+    /* port: a new player's first start is counted at the wizard, so one who gives up there is counted too; after its start box, which says so, never before */
+    const int set_up = has_copy && first_run_setup(copy, plays_the_game(opt) ? count_first_start : NULL);
     startup_note("setup ends");
     if (!set_up) {
         port_fatal("no game data: run it once without --data on a machine with a display and choose the CD's folder, or give --data DIR\n");
         return 0;
     }
-    *data_copied = 1;   /* port: counted as data_ready once the mods directory is in place (below) */
+    *players_copy = 1;   /* port: counted as data_ready once the mods directory is in place (below) */
     snprintf(out, out_size, "%s", copy);
     return 1;
 }
@@ -379,6 +391,9 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
 #ifdef TNFS_SOURCE_DIR
 static void stats_dry_sender(const char *event, const char *version) { port_log("stats: dry run, would send %s v=%s\n", event, version); }
 #endif
+
+/* port: a run that ends at once (Quit at the wizard, data that cannot be read) still starts the curl of what it posted */
+static void flush_stats_at_exit(void) { platform_stats_flush(1000); }
 
 static void set_stats_sender(void)
 {
@@ -391,6 +406,7 @@ static void set_stats_sender(void)
     }
 #endif
     port_stats_set_sender(platform_stats_post);
+    (void)atexit(flush_stats_at_exit);
 }
 
 /* port: `--update-check` runs the update check once in the foreground, no window and no game data, and says what it found in one line:
@@ -448,8 +464,10 @@ int main(int argc, char **argv)
     }
     int ok;
     static char data_root[1024];
-    int data_copied = 0;
-    if (!resolve_data_root(&opt, data_root, sizeof data_root, &data_copied)) return EXIT_FAILURE;
+    int players_copy = 0;
+    port_old_files_migrate();   /* before any setting is read (the switch of the counters, at the wizard or just below), and before there are threads */
+    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy)) return EXIT_FAILURE;
+    if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
     opt.data_root = data_root;
     startup_note("data root");
     {   /* port: the tables of the original's exe, from the player's own copy */
@@ -460,11 +478,10 @@ int main(int argc, char **argv)
         }
     }
     startup_note("tables");
-    port_old_files_migrate();   /* before any setting is read, and before there are threads */
     if (!mod_set_start(opt.data_root, opt.mods)) return EXIT_FAILURE;   /* port: --mods DIR, then the edition in use's; followed with the settings (mod_set.h) */
     if (!resolve_car(&opt)) return EXIT_FAILURE;
     startup_note("mods");
-    if (data_copied) port_stats_event(STATS_DATA_READY);   /* port: the CD's data copied and ready (once per install, the switch On); stats.cfg goes to the player's folder (--user DIR) */
+    if (players_copy && plays_the_game(&opt)) port_stats_event(STATS_DATA_READY);   /* port: the player's copy of the CD ready (once per install, the switch On); stats.cfg goes to the player's folder (--user DIR) */
     if (opt.view != NULL) ok = asset_viewer_main(opt.view, opt.entry, opt.screenshot);
     else if (opt.replay != NULL) ok = track_viewer_drive_replay(opt.data_root, opt.replay);
     else if (opt.movie != NULL) ok = run_movie(&opt);

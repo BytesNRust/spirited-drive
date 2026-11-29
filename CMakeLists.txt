@@ -2741,6 +2741,11 @@ if(NOT EMSCRIPTEN)
     # --user keeps every user file in its folder and touches nothing in the pref dir, the log included, even a run that stops for want of game data; --mods holds none of them (the old <mods>/user/ moves once)
     add_test(NAME pref_isolation COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DWORK=${CMAKE_BINARY_DIR}/pref_isolation -P ${CMAKE_SOURCE_DIR}/tests/pref_isolation.cmake)
     set_tests_properties(pref_isolation PROPERTIES TIMEOUT 60)
+    # the first start's counter at the wizard: once its start box has been seen, never before nor with the switch Off (the dry run of a development build: nothing goes out)
+    if(NOT TNFS_RELEASE)
+        add_test(NAME stats_funnel_wizard COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/stats_funnel_wizard -DPART=wizard -P ${CMAKE_SOURCE_DIR}/tests/stats_funnel.cmake)
+        set_tests_properties(stats_funnel_wizard PROPERTIES TIMEOUT 200)
+    endif()
     # a development build run from the repository with no --data takes ./original (tools/golden_frames.sh runs so)
     if(NOT TNFS_RELEASE AND EXISTS "${CMAKE_SOURCE_DIR}/original/NFS_WIN.EXE")
         add_test(NAME dev_data_default COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/dev_data_default -P ${CMAKE_SOURCE_DIR}/tests/dev_data_default.cmake)
@@ -2748,6 +2753,9 @@ if(NOT EMSCRIPTEN)
         # the anonymous counters of a "release" version run with --mods: the flag in the --user folder, nothing in the pref dir, nothing when Off
         add_test(NAME stats_mods_isolation COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/stats_mods_isolation -P ${CMAKE_SOURCE_DIR}/tests/stats_mods_isolation.cmake)
         set_tests_properties(stats_mods_isolation PROPERTIES TIMEOUT 180)
+        # data_ready: each time the data is the player's own copy, not with --data nor original/
+        add_test(NAME stats_funnel_data COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/stats_funnel_data -DPART=data -P ${CMAKE_SOURCE_DIR}/tests/stats_funnel.cmake)
+        set_tests_properties(stats_funnel_data PROPERTIES TIMEOUT 200)
         # the bumper view at night in rain with the headlights: the same frame each run, no sanitizer error (the tunnel flags read after being freed)
         add_test(NAME rain_night_headlights COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/rain_night_headlights -P ${CMAKE_SOURCE_DIR}/tests/rain_night_headlights.cmake)
         set_tests_properties(rain_night_headlights PROPERTIES TIMEOUT 400)
@@ -2998,6 +3006,7 @@ set(TNFS_E2E_TESTS
     mod_install_game_tri
     car_import_game
     stats_mods_isolation
+    stats_funnel_data
     menu_music_kept
     variant_choice_kept
     live_mode_switch_race

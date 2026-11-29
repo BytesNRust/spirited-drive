@@ -48,6 +48,9 @@ int dialog_chars(const char *text);
     "Choose where they are:\n"                                                                                         \
     "CD or folder: the CD, or a copy of it on your disk.\n"                                                           \
     "ISO image: an ISO image of it.\n\n"                                                                              \
-    "They are copied once into this game's own folder, which takes a minute."
+    "They are copied once into this game's own folder, which takes a minute.\n\n"                              \
+    "The game checks for updates and sends anonymous counts\n"                                                   \
+    "(version and system only). To turn this off:\n"                                                             \
+    "Customize Game, page 3, Updates and anonymous stats."
 
 #endif

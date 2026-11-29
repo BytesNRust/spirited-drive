@@ -3,7 +3,7 @@
  * (the mode's file's update_check, "Updates and anonymous stats") is On: the first start, the data ready after the first-run
  * copy, the first finished race. Nothing but the event's name and the version goes out. Each event is sent once per
  * install: its flag is written to <user dir>/stats.cfg (the player's folder, --user DIR; a mods folder, --mods, is never written) BEFORE it is sent, so a crash can only lose an event, never
- * repeat one. A development build ("-dev") sends nothing. */
+ * repeat one. A development build ("-dev") and an update test build ("-updatetest") send nothing. */
 #ifndef TNFS_PORT_STATS_H
 #define TNFS_PORT_STATS_H
 
@@ -20,7 +20,7 @@ void port_stats_set_sender(StatsSender sender);
 /* The version the events carry; default TNFS_VERSION. NULL back to the default. */
 void port_stats_set_version(const char *version);
 
-/* Sends the event once per install, unless the switch is Off, this is a development build, the flag is already
+/* Sends the event once per install, unless the switch is Off, this is a development or update test build, the flag is already
  * written, or it cannot be written. */
 void port_stats_event(StatsEvent e);
 

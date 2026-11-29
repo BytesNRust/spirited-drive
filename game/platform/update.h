@@ -34,6 +34,10 @@ const char *platform_update_check_why(void);
  * blocking. port_stats.h decides whether and when; this only sends. */
 void platform_stats_post(const char *event, const char *version);
 
+/* Waits, `max_ms` at the most, until every event posted has its sending program started: a run that ends right after a post (Quit at the wizard) would otherwise
+ * take the thread with it before anything went out. Returns at once with nothing posted. */
+void platform_stats_flush(unsigned max_ms);
+
 /* Opens the latest release's download page in the player's browser; 0 when it could not. */
 int platform_open_releases_page(void);
 

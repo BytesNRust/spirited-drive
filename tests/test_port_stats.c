@@ -104,6 +104,20 @@ static void stats_dev_build_sends_nothing(void)
     CHECK_EQ_INT(slot_of("stats.cfg", 0), -1);   /* so the flag is still free for the release */
 }
 
+/* an update test build (CMakeLists.txt's TNFS_UPDATE_TEST_VERSION stamps -updatetest) is a release configuration, not a player */
+static void stats_update_test_build_sends_nothing(void)
+{
+    fresh("0.0.1-updatetest", 1);
+    port_stats_event(STATS_FIRST_START);
+    port_stats_event(STATS_DATA_READY);
+    port_stats_event(STATS_FIRST_RACE);
+    CHECK_EQ_INT(sent, 0);
+    CHECK_EQ_INT(slot_of("stats.cfg", 0), -1);
+    fresh("0.0.1-updatetest+abc", 1);
+    port_stats_event(STATS_FIRST_START);
+    CHECK_EQ_INT(sent, 0);
+}
+
 static void stats_sends_the_version_without_its_build(void)
 {
     fresh("0.9.0-beta.1+abc", 1);
@@ -150,6 +164,7 @@ int main(void)
     stats_off_sends_nothing();
     stats_once_survives_restart();
     stats_dev_build_sends_nothing();
+    stats_update_test_build_sends_nothing();
     stats_sends_the_version_without_its_build();
     stats_flag_is_written_before_sending();
     stats_command_is_bounded();

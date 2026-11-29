@@ -113,19 +113,20 @@ typedef struct {
     char version[40];
 } StatsPost;
 
+static SDL_AtomicInt stats_unstarted;   /* events posted whose curl has not been started yet (platform_stats_flush) */
+
 /* one anonymous event, on its own thread; the answer (204) is thrown away */
 static int SDLCALL stats_thread(void *arg)
 {
     StatsPost *post = arg;
     char cmd[512];
-    if (update_api_command(cmd, sizeof cmd, post->event, post->version)) {
-        ProcessPipe *pipe = open_command(cmd);
-        if (pipe) {
-            char drain[256];
-            while (process_pipe_read(pipe, drain, sizeof drain) > 0) {
-            }
-            (void)process_pipe_close(pipe);
+    ProcessPipe *const pipe = update_api_command(cmd, sizeof cmd, post->event, post->version) ? open_command(cmd) : NULL;
+    (void)SDL_AddAtomicInt(&stats_unstarted, -1);   /* curl runs on its own from here, even if the game ends */
+    if (pipe) {
+        char drain[256];
+        while (process_pipe_read(pipe, drain, sizeof drain) > 0) {
         }
+        (void)process_pipe_close(pipe);
     }
     SDL_free(post);
     return 0;
@@ -141,14 +142,25 @@ void platform_stats_post(const char *event, const char *version)
     if (!post) return;
     memcpy(post->event, event, strlen(event) + 1);
     memcpy(post->version, version, strlen(version) + 1);
+    (void)SDL_AddAtomicInt(&stats_unstarted, 1);
     SDL_Thread *thread = SDL_CreateThread(stats_thread, "stats-event", post);
     if (!thread) {
+        (void)SDL_AddAtomicInt(&stats_unstarted, -1);
         SDL_free(post);
         return;
     }
     SDL_DetachThread(thread);
 #else
     (void)event, (void)version;
+#endif
+}
+
+void platform_stats_flush(unsigned max_ms)
+{
+#if !defined(__EMSCRIPTEN__)
+    for (unsigned waited = 0; waited < max_ms && SDL_GetAtomicInt(&stats_unstarted) > 0; waited += 10) SDL_Delay(10);
+#else
+    (void)max_ms;
 #endif
 }
 

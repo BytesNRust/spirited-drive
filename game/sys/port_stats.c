@@ -43,7 +43,8 @@ void port_stats_event(StatsEvent e)
     if ((unsigned)e >= STATS_EVENT_COUNT || sender == NULL) return;
     if (!port_extras_load().update_check) return;
     const char *const raw = current_version();
-    if (update_is_dev_build(raw) || !update_api_version(raw, version, sizeof version)) return;
+    /* "-updatetest": the update test builds (CMakeLists.txt's TNFS_UPDATE_TEST_VERSION), a release configuration that no player has */
+    if (update_is_dev_build(raw) || strstr(raw, "-updatetest") != NULL || !update_api_version(raw, version, sizeof version)) return;
 
     const char *const name = stats_event_name(e);
     size_t size = 0;

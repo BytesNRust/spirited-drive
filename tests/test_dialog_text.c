@@ -57,6 +57,12 @@ int main(void)
     dialog_wrap(FIRST_RUN_START_TEXT, DIALOG_LINE_MAX, out, sizeof out);
     CHECK(longest_line(out) <= DIALOG_LINE_MAX);
     CHECK(strstr(out, "Special Edition (PC, 1996)") != NULL || strstr(out, "Special\nEdition") != NULL);
+    /* it says what the game sends and where the switch is (the EXTRAS row's own label), before anything is sent */
+    char said[2400];
+    flatten(out, said, sizeof said);
+    CHECK(strstr(said, "anonymous counts") != NULL);
+    CHECK(strstr(said, "Customize Game, page 3") != NULL);
+    CHECK(strstr(said, "Updates and anonymous stats") != NULL);
     dialog_wrap(FIRST_RUN_NO_CHOOSER_TEXT, DIALOG_LINE_MAX, out, sizeof out);
     CHECK(longest_line(out) <= DIALOG_LINE_MAX);
     CHECK(strstr(out, "--data") != NULL);

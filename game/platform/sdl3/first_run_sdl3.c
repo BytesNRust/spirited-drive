@@ -35,10 +35,27 @@ static SDL_MessageBoxFlags box_flags(void)
 #endif
 }
 
+/* development builds only: TNFS_FIRST_RUN_BOX stands in for the message box itself, so a headless test walks the wizard's own code: "quit" a box shown and closed
+ * (the last button, Quit), "none" a box that cannot be shown; NULL: the real box */
+static const char *box_stand_in(void)
+{
+#ifdef TNFS_SOURCE_DIR
+    return SDL_getenv("TNFS_FIRST_RUN_BOX");
+#else
+    return NULL;
+#endif
+}
+
 /* SDL's message box on Wayland is zenity's alone (KDE and others come without it): with the video driver down SDL can be asked for the X11 one, which draws its own box
  * (XWayland) with nothing installed. 1 shown and answered; 0 and the log says why. */
 static bool show_box(const SDL_MessageBoxData *box, int *pressed)
 {
+    const char *const stand_in = box_stand_in();
+    if (stand_in != NULL) {
+        const bool shown = strcmp(stand_in, "none") != 0;
+        port_log("first run: %s (%s)\n", shown ? "start box seen" : "no message box", box->title);
+        return shown;
+    }
     if (SDL_ShowMessageBox(box, pressed)) return true;
     port_log("first run: no message box (%s): %s\n", box->title, SDL_GetError());
     const char *const driver = SDL_GetCurrentVideoDriver();
@@ -52,8 +69,9 @@ static bool show_box(const SDL_MessageBoxData *box, int *pressed)
     return shown;
 }
 
-/* a message box with up to three buttons: the index of the one pressed (the last when it is closed), left to right in the order given */
-static int ask(const char *title, const char *text, const char *const labels[], int count)
+/* a message box with up to three buttons: the index of the one pressed (the last when it is closed, or when no box could be shown: `shown` says which), left to right
+ * in the order given */
+static int ask_seen(const char *title, const char *text, const char *const labels[], int count, bool *shown)
 {
     SDL_MessageBoxButtonData buttons[3];
     for (int i = 0; i < count; i++) {
@@ -63,8 +81,14 @@ static int ask(const char *title, const char *text, const char *const labels[], 
     dialog_wrap(text, DIALOG_LINE_MAX, wrapped, sizeof wrapped);
     const SDL_MessageBoxData box = { box_flags(), NULL, title, wrapped, count, buttons, NULL };
     int pressed = count - 1;
-    if (!show_box(&box, &pressed)) return count - 1;
-    return pressed;
+    *shown = show_box(&box, &pressed);
+    return *shown ? pressed : count - 1;
+}
+
+static int ask(const char *title, const char *text, const char *const labels[], int count)
+{
+    bool shown = false;
+    return ask_seen(title, text, labels, count, &shown);
 }
 
 /* port (profiles): the three profiles as buttons, Stock, Restored, Restomod (the Game Mode selector's order), Restored '96 the one Return and Escape take, with what each
@@ -222,16 +246,18 @@ static bool install_chosen(WizardSource kind, const char *chosen, const char *de
     return ok;
 }
 
-bool first_run_setup(const char *dest)
+bool first_run_setup(const char *dest, void (*seen)(void))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
-    if (display != NULL && strcmp(display, "dummy") == 0) return false;   /* a headless run has nobody to ask */
+    if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return false;   /* a headless run has nobody to ask */
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         port_fatal("first run: no display: %s\n", SDL_GetError());
         return false;
     }
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
-    const int start = ask(GAME_NAME, FIRST_RUN_START_TEXT, START, 3);
+    bool shown = false;
+    const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
+    if (shown && seen != NULL) seen();
     if (start != 0 && start != 1) {
         SDL_Quit();
         return false;
