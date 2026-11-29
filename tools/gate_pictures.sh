@@ -6,6 +6,7 @@
 # target's name, same / DIFF / failed, counts). Everything else goes to files in WORKDIR, which the job deletes. To see why one failed, run it on a machine that has the data.
 # usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio; REF_TNFS "-": no menus, the Mac's tools/local_checks.sh)
 #   EXPECTED  menu targets whose difference is meant (words of a-z, 0-9, -)
+#   GATE_TIMEOUT  the command that bounds the game's runs (default timeout, or gtimeout)
 #   GATE_TOOLS, GATE_SH, GATE_DATA  the folder of the checks, the shell that runs them and the CD data, for tests/gate_pictures.sh
 set -u
 ref=${1:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
@@ -24,6 +25,9 @@ case $expected in *[!a-z0-9\ -]*) echo "gate_pictures: EXPECTED holds more than 
 [ "$ref" = - ] || [ -x "$ref" ] || { echo "gate_pictures: no reference binary"; exit 2; }
 [ -x "$build/tnfs" ] || { echo "gate_pictures: no tnfs in the build"; exit 2; }
 [ -d "$data" ] || { echo "gate_pictures: no CD data"; exit 2; }
+# a system without coreutils has no timeout (GitHub's macOS): said here, not as a status 127 of every check that needs it
+limit=${GATE_TIMEOUT:-$(command -v timeout || command -v gtimeout)}
+command -v "$limit" >/dev/null 2>&1 || { echo "gate_pictures: no timeout or gtimeout (coreutils)"; exit 2; }
 cd "$repo" || exit 2
 mkdir -p "$work/window/mods" "$work/window/user" || exit 2
 failures=0
@@ -52,7 +56,7 @@ echo "frame_compare: $same same, $diff DIFF of 90"
 [ "$status" -eq 0 ] && [ "$same" -eq 90 ] || failures=$((failures + 1))
 
 # a window run with bands: still running when its time is up (timeout's 124), neither crashed nor gone
-SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_BANDS=auto timeout -k 5 "${GATE_WINDOW_SECONDS:-15}" \
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_BANDS=auto "$limit" -k 5 "${GATE_WINDOW_SECONDS:-15}" \
     "$build/tnfs" --data "$data" --mods "$work/window/mods" --user "$work/window/user" --drive TR1 > "$work/window.log" 2>&1
 status=$?
 if [ "$status" -eq 124 ]; then echo "window_bands: ok"; else bad "window_bands: FAILED (status $status)"; fi
@@ -62,7 +66,7 @@ if [ "$ref" = - ]; then
 else
 # the menus, the previous main's binary against this one
 rm -rf "${work:?}/menus"   # a run before this one left its car piece there, which is not written twice
-DATA=$data JOBS=${JOBS:-4} EXPECTED=$expected timeout -k 10 1500 "$sh" "$tools/menu_compare.sh" "$ref" "$build/tnfs" "$work/menus" > "$work/menus.log" 2> "$work/menus.err"
+DATA=$data JOBS=${JOBS:-4} EXPECTED=$expected "$limit" -k 10 1500 "$sh" "$tools/menu_compare.sh" "$ref" "$build/tnfs" "$work/menus" > "$work/menus.log" 2> "$work/menus.err"
 status=$?
 sed -n \
     -e 's/^\([a-z0-9-]*\): same$/menu \1: same/p' \

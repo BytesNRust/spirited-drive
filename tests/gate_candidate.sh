@@ -28,13 +28,32 @@ h=$(git rev-parse HEAD)
 cat > "$work/gh" <<'SH'
 #!/bin/sh
 case "$1 $2" in
-"workflow run") echo "$*" >> "$W/dispatched"; git -C "$W/origin.git" rev-parse gate-candidate > "$W/ran" ;;
+"workflow run") echo "$*" >> "$W/dispatched"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac
+    git -C "$W/origin.git" rev-parse gate-candidate > "$W/ran" ;;
 "run list")
+    case "$*" in
+    *"-w checks.yml"*"-e workflow_dispatch"*)
+        if [ -f "$W/ran" ] && [ "${FAKE_NO_CHECKS:-}" != 1 ]; then echo "8 $(cat "$W/ran")"; fi
+        exit 0 ;;
+    *"-w gate.yml"*) ;;
+    *) exit 1 ;;
+    esac
     if [ "${FAKE_LIST_FAILS_ONCE:-}" = 1 ] && [ ! -f "$W/listed" ]; then : > "$W/listed"; exit 1; fi
     [ -z "${FAKE_OLD_RUN:-}" ] || echo "5 $FAKE_OLD_RUN"
     if [ -f "$W/ran" ] && [ "${FAKE_NO_RUN:-}" != 1 ]; then echo "7 ${FAKE_SHA:-$(cat "$W/ran")}"; fi
     echo "3 0000000000000000000000000000000000000000" ;;
 "run view")
+    if [ "$3" = 8 ]; then
+        case "$*" in
+        *"--json status"*) echo completed ;;
+        *"--json conclusion"*) echo "${FAKE_CHECKS:-success}" ;;
+        *"--json jobs"*)
+            mac=success; [ "${FAKE_CHECKS:-success}" = success ] || mac=$FAKE_CHECKS
+            [ "${FAKE_CHECKS_NO_MAC:-}" != 1 ] || mac=skipped
+            printf '%s\n' "success	linux · build + tests" "$mac	macos · build + tests" "success	windows · build + tests" ;;
+        esac
+        exit 0
+    fi
     case "$*" in
     *"--json status"*) if [ "${FAKE_HANG:-}" = 1 ]; then echo in_progress; else echo completed; fi ;;
     *"--json conclusion"*) echo "${FAKE_CONCLUSION:-success}" ;;
@@ -82,18 +101,20 @@ red() {   # red WORDS ENV...: not status 0, a RED line with the hash and WORDS
 
 run FAKE_NOTHING=1
 [ $rc -eq 0 ] || fail "a good run is status $rc: $out"
-printf '%s\n' "$out" | grep -q "^GREEN $h (linux) (run 7, base $base)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
+printf '%s\n' "$out" | grep -q "^GREEN $h (linux) (run 7, base $base, checks 8)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
 has -x "tests run: 9 tests, 9 sanitizers; skipped: editor_real_workspace_ansx" || fail "no totals and skipped list: $out"
 has "^NOTE: the batch changes the Gate itself: tests/ci/skipped-tests.txt" || fail "no note of a batch that changes the Gate: $out"
 run FAKE_MACOS=1
 printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) " || fail "a run with macOS does not say so: $out"
 [ "$(git -C "$work/origin.git" rev-parse gate-candidate)" = "$h" ] || fail "gate-candidate does not hold the hash"
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
+grep -q "checks.yml --ref gate-candidate" "$work/dispatched" || fail "Checks is not dispatched: $(cat "$work/dispatched")"
 grep -q -- "--ref gate-candidate" "$work/dispatched" && grep -q -- "base=$base" "$work/dispatched" || fail "dispatched: $(cat "$work/dispatched")"
 env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true >/dev/null 2>&1
 rm -f "$work/dispatched" "$work/ran"
 out=$(env W="$work" GH="$work/gh" GATE_POLL_SECONDS=0 sh "$repo/tools/gate_candidate.sh" "$h" -f macos=true 2>&1)
 has "^GREEN $h .* inputs: -f macos=true$" || fail "the GREEN line does not list the inputs: $out"
+if grep "checks.yml" "$work/dispatched" | grep -q -- "-f "; then fail "Checks gets the Gate's inputs: $(cat "$work/dispatched")"; fi
 grep -q -- "-f macos=true" "$work/dispatched" || fail "an extra input is not passed on: $(cat "$work/dispatched")"
 
 red "failure" FAKE_CONCLUSION=failure
@@ -105,6 +126,12 @@ red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1
 red "gave up" FAKE_HANG=1
 red "fewer tests than tests/ci/test-counts.txt: sanitizers ran 7, expected 9" FAKE_COUNT=7
 red "no run" FAKE_NO_RUN=1
+red "Checks run 8 ended in failure: macos · build + tests" FAKE_CHECKS=failure
+red "no successful Checks job for macos" FAKE_CHECKS_NO_MAC=1
+red "no Checks run" FAKE_NO_CHECKS=1
+rm -f "$work/dispatched" "$work/ran"
+out=$(env W="$work" GH="$work/gh" FAKE_NO_CHECKS_DISPATCH=1 sh "$repo/tools/gate_candidate.sh" "$h" 2>&1)
+[ $? -eq 2 ] && has "Checks was not dispatched" || fail "Checks not dispatched: $out"
 rm -f "$work/dispatched" "$work/ran"
 out=$(env W="$work" GH="$work/gh" sh "$repo/tools/gate_candidate.sh" "$h" -f base=abc 2>&1)
 [ $? -eq 2 ] && [ ! -f "$work/dispatched" ] || fail "a base given as an input was run: $out"

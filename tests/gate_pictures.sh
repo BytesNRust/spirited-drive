@@ -41,7 +41,10 @@ echo "$SECRET after"
 SH
 printf '#!/bin/sh\necho %s\nexit "${FAKE_WINDOW:-124}"\n' "$secret" > "$work/build/tnfs"
 cp "$work/build/tnfs" "$work/ref_tnfs"
-chmod +x "$work/build/tnfs" "$work/ref_tnfs"
+# stands for coreutils' "timeout -k KILL SECONDS COMMAND...": the test needs none on the system (GitHub's macOS has none)
+printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$work/limit"
+chmod +x "$work/build/tnfs" "$work/ref_tnfs" "$work/limit"
+export GATE_TIMEOUT="$work/limit"
 
 run() {   # run ENV...: the checks with the made-up tools; its output in $out, its status in $rc
     rm -rf "${work:?}/out"
@@ -72,6 +75,8 @@ refused() {   # refused LINE ENV...: not status 0, LINE said
     [ $rc -ne 0 ] || fail "$* passed: $out"
     has "$line"
 }
+refused_early=$(env GATE_TIMEOUT="$work/none" GATE_DATA="$work/data" sh "$repo/tools/gate_pictures.sh" - "$work/build" "$work/out" 2>&1)
+[ $? -eq 2 ] && [ "$refused_early" = "gate_pictures: no timeout or gtimeout (coreutils)" ] || fail "with no timeout: $refused_early"
 refused "golden: 14 same, 1 DIFF, 0 missing" FAKE_GOLDEN=diff
 refused "golden: 0 same, 0 DIFF, 15 missing" FAKE_GOLDEN=none
 refused "frame DIFF TR1_v0_4x3_exe" FAKE_FRAMES=diff

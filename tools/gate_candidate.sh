@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), runs gate.yml there with the current
-# origin/main as the pictures' base, waits, and prints GREEN or RED with the exact hash tested. GREEN means: a successful run of that very hash, with its pictures job, in which
+# origin/main as the pictures' base, and checks.yml too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
+# or RED with the exact hash tested. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its pictures job, in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
 # whether macOS ran (linux) / (linux+macos). It never pushes to main: after GREEN, `git push origin HASH:refs/heads/main` (refused if main moved, then run this again).
 # usage: gate_candidate.sh [HASH [gh workflow run's own arguments, e.g. -f macos=true -f expected_menus="content"]]      (HASH: default HEAD)
@@ -30,31 +31,46 @@ own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' tools/gate_pictu
     tools/menu_walk.sh tests/golden tests/ci flake.nix flake.lock | tr '\n' ' ')
 [ -z "$own" ] || echo "NOTE: the batch changes the Gate itself: $own"
 
-runs() { "$gh" run list -w gate.yml -b $branch -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
+# runs WORKFLOW: the runs dispatched on the branch, "id hash" a line
+runs() { "$gh" run list -w "$1" -b $branch -e workflow_dispatch -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
+newest() { printf '%s\n' "$1" | sort -n | tail -1 | cut -d' ' -f1; }
 # without this list an earlier run of the same hash would pass for the new one: nothing is run
-before=$(runs) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
-last=$(printf '%s\n' "$before" | sort -n | tail -1 | cut -d' ' -f1)
+before=$(runs gate.yml) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
+last=$(newest "$before")
+before=$(runs checks.yml) || { echo "gate_candidate: cannot list the Checks runs"; exit 2; }
+last_checks=$(newest "$before")
 
 there=$(git ls-remote origin "refs/heads/$branch" | cut -f1)   # the lease: what the branch holds now, or that it is not there
 git push -q --force-with-lease="refs/heads/$branch:$there" origin "$h:refs/heads/$branch" || { echo "gate_candidate: the push to $branch failed"; exit 2; }
 "$gh" workflow run gate.yml --ref $branch -f base="$base" "$@" || { echo "gate_candidate: the Gate was not dispatched"; exit 2; }
+"$gh" workflow run checks.yml --ref $branch || { echo "gate_candidate: Checks was not dispatched"; exit 2; }
 
 verdict() { echo "$1 $h${2}"; }
-id=
-n=0
-while [ "$n" -lt "$tries" ]; do
-    id=$(runs | awk -v h="$h" -v last="${last:-0}" '$2 == h && $1 + 0 > last + 0 { print $1; exit }')
-    [ -n "$id" ] && break
-    n=$((n + 1))
-    sleep "$pause"
-done
-[ -n "$id" ] || { verdict RED ": no run of this hash appeared (look at the Actions page)"; exit 1; }
-echo "gate_candidate: run $id on $h, base $base"
-n=0
-until [ "$("$gh" run view "$id" --json status -q .status)" = completed ]; do
-    n=$((n + 1))
-    [ "$n" -lt "${GATE_WAIT_POLLS:-180}" ] || { verdict RED ": gave up waiting for run $id to finish (gh failing, or the run still going)"; exit 1; }
-    sleep "$pause"
+# appeared WORKFLOW LAST: the id of the run of this hash that is newer than LAST, looked for a while
+appeared() {
+    n=0
+    while [ "$n" -lt "$tries" ]; do
+        found=$(runs "$1" | awk -v h="$h" -v last="${2:-0}" '$2 == h && $1 + 0 > last + 0 { print $1; exit }')
+        [ -n "$found" ] && { echo "$found"; return 0; }
+        n=$((n + 1))
+        sleep "$pause"
+    done
+    return 1
+}
+# completed ID: waits for the run's end, a bounded while
+completed() {
+    n=0
+    until [ "$("$gh" run view "$1" --json status -q .status)" = completed ]; do
+        n=$((n + 1))
+        [ "$n" -lt "${GATE_WAIT_POLLS:-180}" ] || return 1
+        sleep "$pause"
+    done
+}
+id=$(appeared gate.yml "$last") || { verdict RED ": no run of this hash appeared (look at the Actions page)"; exit 1; }
+checks=$(appeared checks.yml "$last_checks") || { verdict RED ": no Checks run of this hash appeared (look at the Actions page)"; exit 1; }
+echo "gate_candidate: run $id and Checks run $checks on $h, base $base"
+for r in "$id" "$checks"; do
+    completed "$r" || { verdict RED ": gave up waiting for run $r to finish (gh failing, or the run still going)"; exit 1; }
 done
 
 red=
@@ -122,5 +138,13 @@ short=$(awk -v ran="$ran" '
     }' "$work/tests" "$work/counts") || short="(the counts could not be compared); "
 [ -z "$short" ] || red="${red:+$red }fewer tests than tests/ci/test-counts.txt: $short"
 
-if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base)"; exit 1; fi
-verdict GREEN " ($ran) (run $id, base $base)${inputs:+ inputs: $inputs}"
+# Checks, the same hash: successful as a whole, and its three systems ran
+checked=$("$gh" run view "$checks" --json conclusion -q .conclusion)
+"$gh" run view "$checks" --json jobs -q '.jobs[] | "\(.conclusion)\t\(.name)"' > "$work/checks" || : > "$work/checks"
+[ "$checked" = success ] || red="${red:+$red }Checks run $checks ended in $checked: $(awk -F'\t' '$1 != "success" && $1 != "skipped" { printf "%s; ", $2 }' "$work/checks") "
+for system in linux macos windows; do
+    grep -q "^success	$system · build + tests$" "$work/checks" || red="${red:+$red }no successful Checks job for $system; "
+done
+
+if [ -n "$red" ]; then verdict RED ": ${red% } (run $id, base $base, checks $checks)"; exit 1; fi
+verdict GREEN " ($ran) (run $id, base $base, checks $checks)${inputs:+ inputs: $inputs}"
