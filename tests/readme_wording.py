@@ -11,7 +11,7 @@ MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Origina
         "the only way to see behind you was the mirror of the cockpit view")
 
 
-NOTES_MUST = ("very beta", "Always in the workshop", "on macOS only for now")   # the owner approved the 0.9.2 notes (2026-11-26): no DRAFT mark, the release guard refuses one
+NOTES_MUST = ("very beta", "Always in the workshop", "on macOS and Linux")   # the owner's final 0.10.0 notes: no DRAFT mark, the release guard refuses one
 
 
 WINDOWS_MUST = ("unknown publisher", "More info", "Run anyway", "Bring your own CD", "Network races are not in the Windows version yet", "%APPDATA%",
