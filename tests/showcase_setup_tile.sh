@@ -25,7 +25,7 @@ to_central="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
 to_central="$to_central,$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 player_page="$(click 180 200),$(wait_for screen=showcase)"   # the player's card: its showcase
 rival_page="$(click 480 170),$(wait_for screen=showcase)"    # the opponent card: the rival's showcase
-over() { printf '300:MOUSE:135:130'; }                           # the pointer on the SETUP tile (VARIANT_LEFT..RIGHT 57..211, TOP..BOTTOM 100..163): the pointer is in both shots
+over() { printf '300:MOUSE:135:130'; }                           # the pointer on the SETUP tile (VARIANT_LEFT..RIGHT 57..211, TOP..BOTTOM 97..160): the pointer is in both shots
 tile() { click 135 130; }
 
 # walk PROFILE SCRIPT: the game run with the input script, which ends on a WAIT for a mark that never comes: 0 when every step before it was taken
@@ -55,7 +55,7 @@ def pixels(path):
         while not data[at:at + 1].isspace(): at += 1
         fields.append(data[start:at])
     return int(fields[1]), data[at + 1:]
-x0, x1, y0, y1 = 57, 211, 100, 163
+x0, x1, y0, y1 = 57, 211, 97, 160
 (wa, pa), (wb, pb) = pixels(sys.argv[1]), pixels(sys.argv[2])
 rows = lambda w, p: [p[(y * w + x0) * 3:(y * w + x1 + 1) * 3] for y in range(y0, y1 + 1)]
 sys.exit(0 if rows(wa, pa) != rows(wb, pb) else 1)

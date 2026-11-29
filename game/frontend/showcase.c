@@ -18,7 +18,7 @@ static const int16_t DOWN_OF[VARIANT + 1] = { 5, 4, 4, 1, 6, 3, 2, 2, 7, GENERAL
 static const int16_t LEFT_OF[VARIANT + 1] = { 1, 2, 0, 2, 0, 6, 7, 5, 7, VARIANT };
 static const int16_t RIGHT_OF[VARIANT + 1] = { 4, 0, 1, 0, 1, 7, 5, 6, 7, PERFORMANCE };
 static const int16_t POINTER_X[VARIANT + 1] = { 533, 376, 217, 419, 208, 382, 230, 35, 320, 134 };
-static const int16_t POINTER_Y[VARIANT + 1] = { 306, 265, 222, 137, 369, 450, 450, 445, 240, 131 };
+static const int16_t POINTER_Y[VARIANT + 1] = { 306, 265, 222, 137, 369, 450, 450, 445, 240, 128 };
 /* 00405fb8: the cars' file names, by 00524e8b */
 static const char *const CARS[SHOWCASE_CARS] = { "rx7", "nsx", "supra", "911", "vette", "viper", "512tr", "diablo" };
 /* the boxes 00463f80 is asked about, in turn, and the item each picks */

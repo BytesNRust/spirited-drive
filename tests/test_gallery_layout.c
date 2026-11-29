@@ -85,6 +85,12 @@ static void test_compose(void)
     check_tile(GL_MECH_X, GL_MECH_Y, GL_MECH_W, GL_MECH_H, 0);
     CHECK(mixed(30, 360, 0, 0));
     CHECK(mixed(630, 470, 0, 0));
+    /* owner 2026-11-27: SETUP's tile (the Color place) leaves General's the gap the CD's tiles leave each other: the free rows or columns between two frames */
+    const int cd_gap = (GL_VID_Y - GL_FRAME) - (GL_PERF_Y + GL_PERF_H + GL_FRAME);
+    CHECK_EQ_INT(cd_gap, 4);
+    CHECK_EQ_INT((GL_GEN_Y - GL_FRAME) - (GL_COL_Y + GL_COL_H + GL_FRAME), cd_gap);
+    CHECK_EQ_INT(VARIANT_TOP, GL_COL_Y - GL_FRAME);   /* the CD pages' pointer box is the tile's frame */
+    CHECK_EQ_INT(VARIANT_BOTTOM, GL_COL_Y + GL_COL_H + GL_FRAME - 1);
     /* the CD's rectangles */
     CHECK(GL_PERF_X == 308 && GL_PERF_Y == 79 && GL_PERF_W == 221 && GL_PERF_H == 123);
     CHECK(GL_GEN_X == 135 && GL_GEN_Y == 167 && GL_VID_X == 308 && GL_VID_Y == 210 && GL_HIST_X == 451 && GL_HIST_Y == 247);
