@@ -127,8 +127,8 @@ jobs:
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
 
   # the same on Apple Silicon (inputs.macos, on unless a run by hand turns it off): the data action and the public log are Linux's. Few, long shards: GitHub runs only 5 macOS
-  # jobs at once and each one spends minutes installing and building before its first test, so 2 for the tests and 3 for the sanitizers go in one round. The costs are not
-  # measured on these runners (the shards come out uneven) and there is no leak detection (Apple's clang has none)
+  # jobs at once and each one spends minutes installing and building before its first test, so 2 for the tests and 3 for the sanitizers go in one round. The sanitizers' costs
+  # are these runners' own (tests/ci/costs-macos-asan.txt); the tests' are Linux's (those shards come out even). There is no leak detection (Apple's clang has none)
   test-macos:
     if: github.event_name == 'push' || inputs.macos
     strategy:
@@ -146,7 +146,7 @@ jobs:
             cmake: -DCMAKE_BUILD_TYPE=Release
           - build: sanitizers
             shards: 3
-            costs: asan
+            costs: macos-asan
             cache: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
     # the name has no expression: GitHub shows a skipped job's name as written. It adds the matrix's own words itself: "gate · macos (tests, 1)"
