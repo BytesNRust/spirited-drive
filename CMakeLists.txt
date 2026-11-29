@@ -2922,7 +2922,8 @@ if(NOT EMSCRIPTEN)
     set_tests_properties(pref_guard PROPERTIES TIMEOUT 180)
     get_property(tnfs_all_tests DIRECTORY PROPERTY TESTS)
     foreach(t IN LISTS tnfs_all_tests)
-        set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "TNFS_PREF_DIR=${CMAKE_BINARY_DIR}/test_pref")
+        # TNFS_LOG_RAW: the log file as written, folders and all (log_path.h): tests look for their own scratch folders' paths in it, and those are under the home folder
+        set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "TNFS_PREF_DIR=${CMAKE_BINARY_DIR}/test_pref" "TNFS_LOG_RAW=1")
     endforeach()
 endif()
 
