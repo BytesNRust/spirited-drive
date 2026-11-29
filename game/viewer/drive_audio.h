@@ -63,7 +63,7 @@ const RaceSoundBankOps *drive_audio_bank_ops(void);
 void drive_audio_pump(void);
 
 /* Opens the device again when none could be opened at the start and one has appeared since (the headset was switched on, a device woke up): called from drive_audio_pump, so by every loop that pumps. One try for each
- * device that appears. 1 when it opened (the mixer is started as at the start, and the hook below was called), else 0. */
+ * device that appears. 1 when it opened (the mixer is started as at the start, the hook below was called and the track asked for meanwhile starts), else 0. */
 int drive_audio_retry(void);
 /* what to do once the device opens late: the owner of the sound (a screen, a race) sets its volumes and loads its banks; cleared by drive_audio_close */
 void drive_audio_on_reopen(void (*hook)(void *user), void *user);

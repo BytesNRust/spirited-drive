@@ -5,6 +5,7 @@
 #include "test.h"
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 static bool device_present;
@@ -26,9 +27,11 @@ bool platform_audio_device_added(void)
     added_events--;
     return true;
 }
+static int music_reads;          /* the track files asked for */
+static char music_read[256];     /* the last one */
 uint8_t *platform_read_file(const char *path, size_t *size)
 {
-    (void)path;
+    if (strstr(path, "/FRONTEND/MUSIC/") != NULL) music_reads++, snprintf(music_read, sizeof music_read, "%s", path);
     *size = 0;
     return NULL;
 }
@@ -39,6 +42,56 @@ uint32_t platform_ticks_ms(void) { return now_ms; }
 
 static int hook_calls;
 static void hook(void *user) { (*(int *)user)++, hook_calls++; }
+
+/* the track asked for while there was no device starts when one comes; one stopped meanwhile does not */
+static void late_music(void)
+{
+    device_present = false, added_events = 0, music_reads = 0;
+    CHECK_EQ_INT(drive_audio_device_open("data"), 0);
+    drive_audio_music_set(1, 100, 0);
+    drive_audio_music_play("rock1.as4");
+    CHECK_EQ_INT(music_reads, 0);
+    device_present = true, added_events = 1;
+    CHECK_EQ_INT(drive_audio_retry(), 1);
+    CHECK_EQ_INT(music_reads, 1);
+    CHECK(strstr(music_read, "ROCK1.AS4") != NULL);
+    drive_audio_close();
+
+    for (int how = 0; how < 3; how++) {
+        device_present = false, added_events = 0, music_reads = 0;
+        CHECK_EQ_INT(drive_audio_device_open("data"), 0);
+        drive_audio_music_set(1, 100, 0);
+        drive_audio_music_play("rock1.as4");
+        if (how == 0) drive_audio_music_stop();
+        else if (how == 1) drive_audio_music_cut();
+        else drive_audio_music_fade();
+        device_present = true, added_events = 1;
+        CHECK_EQ_INT(drive_audio_retry(), 1);
+        CHECK_EQ_INT(music_reads, 0);
+        drive_audio_close();
+    }
+
+    /* music off in the settings: nothing starts; and a close forgets what was asked */
+    device_present = false, added_events = 0, music_reads = 0;
+    CHECK_EQ_INT(drive_audio_device_open("data"), 0);
+    drive_audio_music_set(0, 100, 0);
+    drive_audio_music_play("rock1.as4");
+    device_present = true, added_events = 1;
+    CHECK_EQ_INT(drive_audio_retry(), 1);
+    CHECK_EQ_INT(music_reads, 0);
+    drive_audio_close();
+    device_present = false;
+    CHECK_EQ_INT(drive_audio_device_open("data"), 0);
+    drive_audio_music_set(1, 100, 0);
+    drive_audio_music_play("rock1.as4");
+    drive_audio_close();
+    CHECK_EQ_INT(drive_audio_device_open("data"), 0);
+    drive_audio_music_set(1, 100, 0);
+    device_present = true, added_events = 1;
+    CHECK_EQ_INT(drive_audio_retry(), 1);
+    CHECK_EQ_INT(music_reads, 0);
+    drive_audio_close();
+}
 
 int main(void)
 {
@@ -121,5 +174,6 @@ int main(void)
     CHECK_EQ_INT(drive_audio_device_open("data"), 1);
     CHECK_EQ_INT(hook_calls, 0);
     drive_audio_close();
+    late_music();
     return TEST_REPORT();
 }
