@@ -16,6 +16,10 @@ import re
 import sys
 
 
+# a value TABLES writes by name, as the docs write it
+NAMED = {"PORT_REFRESH_AUTO": "auto"}
+
+
 def strip_comments(text):
     return re.sub(r"//.*", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S))
 
@@ -37,7 +41,8 @@ def table_fields(src):
 def table_rows(src):
     rows = {}
     for m in re.finditer(r"\[PROFILE_(STOCK|RESTORED|RESTOMOD)\]\s*=\s*\{(.*?)\},[^\n]*\n\s*(?=\[PROFILE_|\};)", src, re.S):
-        rows[m.group(1)] = [v.strip() for v in strip_comments(m.group(2)).split(",") if v.strip()]
+        values = [v.strip() for v in strip_comments(m.group(2)).split(",") if v.strip()]
+        rows[m.group(1)] = [NAMED.get(v, v) for v in values]
     return rows
 
 
@@ -48,7 +53,7 @@ def doc_columns(doc):
     said = re.search(r"All (\d+) columns", section)
     cols = []
     for line in section.splitlines():
-        m = re.match(r"\|\s*`(\w+)`[^|]*\|[^|]*\|\s*(-?\d+)[^|]*\|\s*(-?\d+)[^|]*\|\s*(-?\d+)[^|]*\|\s*$", line)
+        m = re.match(r"\|\s*`(\w+)`[^|]*\|[^|]*\|\s*(-?\d+|auto)[^|]*\|\s*(-?\d+|auto)[^|]*\|\s*(-?\d+|auto)[^|]*\|\s*$", line)
         if m:
             cols.append((m.group(1), m.group(2), m.group(3), m.group(4)))
     return (int(said.group(1)) if said else None), cols
@@ -87,7 +92,7 @@ def check(profile, settings, doc):
                 bad.append(f"docs/settings.md shows {name} as {'/'.join(shown_by_name[name])} (Stock/Restored/Restomod), TABLES has {'/'.join(want)}")
         # the settings tables' own "Stock / Restored / Restomod" cell, where it is three plain numbers
         section_end = doc.index("## What each profile sets")
-        for m in re.finditer(r"^\|\s*`(\w+)`.*\|\s*(-?\d+) / (-?\d+) / (-?\d+)\s*\|[^|]*\|\s*$", doc[:section_end], re.M):
+        for m in re.finditer(r"^\|\s*`(\w+)`.*\|\s*(-?\d+|auto) / (-?\d+|auto) / (-?\d+|auto)\s*\|[^|]*\|\s*$", doc[:section_end], re.M):
             name, shown = m.group(1), list(m.group(2, 3, 4))
             if name in fields:
                 i = fields.index(name)
