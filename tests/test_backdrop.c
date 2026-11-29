@@ -54,6 +54,7 @@ static void test_compose(void)
     CHECK_EQ_INT(dst[100 * dst_w + 50], shade[src[((2 * (100 + 80) + 1) * 640 / (2 * dst_w)) * W
                                                   + (2 * 50 + 1) * 640 / (2 * dst_w)]]);
     free(dst);
+    free(src);
 }
 
 int main(void)

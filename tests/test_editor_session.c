@@ -1304,7 +1304,7 @@ static void check_export(const char *real_cd, const char *real_data)
         CHECK(!app_export_car(a, real_out));                          /* the same car into the same parent again: refused, the kit stays open */
         CHECK(strstr(a->open_error, "already there") != NULL);
         CHECK(a->kind == APP_KIND_CAR && !a->car.masks_only);
-        a->open_error[0] = '\0';
+        app_free(a);   /* app_open_any begins the App anew (the command line gives it a fresh one): what this one holds is let go first */
         CHECK(app_open_any(a, kit_dir, "./tnfs", "", NULL) && a->kind == APP_KIND_CAR && app_car_is_kit(a));   /* the command line opens it as a car */
         for (int i = 0; car_export_car(i) != NULL; ++i) {
             if (strcmp(car_export_car(i)->folder, "P911") == 0) a->export_pick = i;

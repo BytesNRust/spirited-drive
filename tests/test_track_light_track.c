@@ -125,7 +125,7 @@ static void test_a_list_strip_marks_only_its_points(void)
         CHECK_EQ_INT(light.data[15 * TRACK_NODE_LIGHT_POINTS + p], p == 1 || p == 3 || p == 7 ? 100 : 200);
         CHECK_EQ_INT(light.data[55 * TRACK_NODE_LIGHT_POINTS + p], p == 0 || p == 10 ? 50 : 200);
     }
-    free(light.data);
+    track_node_light_free(&light);
     track_light_file_free(&f);
 }
 
@@ -149,7 +149,7 @@ static void make_rows(const char *text, uint8_t *rows, uint8_t *tone_id, uint16_
             tone_id[4 * n] = t->rgb[0], tone_id[4 * n + 1] = t->rgb[1], tone_id[4 * n + 2] = t->rgb[2], tone_id[4 * n + 3] = t->percent;
             tone_mask[n] = light.tone_mask[n];
         }
-    free(light.data), free(light.tone_id), free(light.tone_mask);
+    track_node_light_free(&light);   /* apply gives the light more than these three: the tunnels and halls, the plain rows */
     track_light_file_free(&f);
 }
 
@@ -209,7 +209,7 @@ static void test_a_brightness_strip_scales_its_points(void)
     for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) CHECK_EQ_INT(light.data[15 * TRACK_NODE_LIGHT_POINTS + p], p >= 2 && p <= 4 ? 100 : 200);
     CHECK_EQ_INT(light.data[900 * TRACK_NODE_LIGHT_POINTS + 0], 200);   /* left is p6..p10: not the centre */
     CHECK_EQ_INT(light.data[900 * TRACK_NODE_LIGHT_POINTS + 7], 120);
-    free(light.data);
+    track_node_light_free(&light);
     track_light_file_free(&f);
 }
 

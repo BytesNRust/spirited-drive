@@ -766,6 +766,7 @@ static void test_drive_command(void)
     CHECK(arg_pair(&c, "--mods", "/tmp/u/mods/loop") && arg_pair(&c, "--drive", "loop") && arg_pair(&c, "--car", "3") && arg_pair(&c, "--type", "0"));
     CHECK(arg_pair(&c, "--user", "/tmp/u") && arg_pair(&c, "--data", "/cd") && !has_arg(&c, "--racers") && !has_arg(&c, "--node"));
     CHECK(!has_env_key(&c, "TNFS_") && has_env(&c, "HOME=/h"));   /* no masks of a car's project, and none of the person's TNFS_ */
+    car_race_command_free(&c);   /* a command built again starts over: the words of the one before are let go */
     s.car = car_export_car(index_of("Wagon"));
     CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "drive") != NULL);   /* a traffic car is not driven */
     s.car = car_race_menu_car(0), s.photo_ticks = 200, s.shot = "/tmp/f.ppm";

@@ -46,6 +46,7 @@ static void test_round_trip(void)
     CHECK_EQ_INT(tsv_get_hex(&row, 1, bytes, sizeof bytes, &n), TSV_OK);
     CHECK_EQ_INT(n, 0);
     CHECK_EQ_INT(tsv_next(&r, &row), TSV_END);
+    tsv_reader_free(&r);
     tsv_writer_free(&w);
 }
 
@@ -63,6 +64,7 @@ static void test_reader_leniency(void)
     CHECK_EQ_INT(row.cells, 3);
     CHECK(strcmp(row.cell[1], "") == 0);               /* an empty cell stays a cell */
     CHECK_EQ_INT(tsv_next(&r, &row), TSV_END);
+    tsv_reader_free(&r);
 }
 
 static void test_bad_cells(void)
@@ -84,16 +86,19 @@ static void test_bad_cells(void)
     CHECK_EQ_INT(tsv_get_hex(&row, 6, b, sizeof b, &n), TSV_ERR_HEX);   /* odd length */
     CHECK_EQ_INT(tsv_get_hex(&row, 2, b, sizeof b, &n), TSV_ERR_HEX);
     const char big[] = "x\t0102030405\n";
+    tsv_reader_free(&r);   /* an init starts over: the buffer of the one before is let go */
     tsv_reader_init(&r, (const uint8_t *)big, sizeof big - 1);
     CHECK_EQ_INT(tsv_next(&r, &row), TSV_OK);
     CHECK_EQ_INT(tsv_get_hex(&row, 1, b, sizeof b, &n), TSV_ERR_CAPACITY);
     /* hex and decimal both accepted for integers */
     const char nums[] = "0x10\t16\t-0x10\n";
+    tsv_reader_free(&r);
     tsv_reader_init(&r, (const uint8_t *)nums, sizeof nums - 1);
     CHECK_EQ_INT(tsv_next(&r, &row), TSV_OK);
     tsv_get_int(&row, 0, &i); CHECK_EQ_INT(i, 16);
     tsv_get_int(&row, 1, &i); CHECK_EQ_INT(i, 16);
     tsv_get_int(&row, 2, &i); CHECK_EQ_INT(i, -16);
+    tsv_reader_free(&r);
 }
 
 int main(void)

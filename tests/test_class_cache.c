@@ -61,5 +61,7 @@ int main(void)
     run(40, 30, 200, &cache, &skipped, &total);
     CHECK(skipped > total / 2);   /* a few changes a frame leave most rows alone */
     printf("class cache: %d of %d rows skipped\n", skipped, total);
+    for (int i = 0; i < CLASS_CACHE_INPUTS; i++) free(cache.copy[i]);   /* the game's cache is a static kept for the whole run: this one is the test's */
+    free(cache.signature);
     return TEST_REPORT();
 }

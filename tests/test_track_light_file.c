@@ -515,6 +515,7 @@ static void test_lamps_off_zones(void)
     CHECK(track_light_track_parse(none, strlen(none), "AL1", 'N', 2000, &h, NULL));
     track_light_apply(&h.tweaks, &h.light, 0, 0);
     CHECK(h.light.lamps_off == NULL);   /* lamps at the default: the alternation stays */
+    track_light_file_free(&f), track_light_file_free(&g), track_light_file_free(&h);
 }
 
 /* `tunnel_lamp [FROM TO] <strength> [colour] [reach]`: a general line and ranges, what a line leaves out inherited, the last line over a node replacing the earlier, the limits, and no line at all
