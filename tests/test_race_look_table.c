@@ -12,8 +12,8 @@
 
 int main(void)
 {
-    const PortSettings restomod = port_profile_settings(PROFILE_RESTOMOD, port_settings_defaults(), SCREEN_4_3);
-    const PortSettings stock = port_profile_settings(PROFILE_STOCK, port_settings_defaults(), SCREEN_4_3);
+    const PortSettings restomod = port_profile_settings(PROFILE_RESTOMOD, port_settings_defaults());
+    const PortSettings stock = port_profile_settings(PROFILE_STOCK, port_settings_defaults());
     int lines = 0;
     for (const char *p = RACE_LOOK_ON; *p != '\0';) {
         const char *nl = strchr(p, '\n');

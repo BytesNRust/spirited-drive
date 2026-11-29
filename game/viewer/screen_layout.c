@@ -8,6 +8,7 @@ enum {
     OUTSIDE_ROW = 3,
     OUTSIDE_HEIGHT = SCREEN_HEIGHT - HUD_BAR_HEIGHT,
     MIRROR_ROW = 12,
+    WIDTH_16_10 = 768,
     WIDTH_16_9 = 854,
     WIDTH_21_9 = 1120,
     MIRROR_TOP = 38,            /* the mirror against the right edge, as the original's runs off it */
@@ -25,6 +26,7 @@ static const double PI = 3.14159265358979323846;
 int screen_width(ScreenFormat f)
 {
     switch (f) {
+    case SCREEN_16_10: return WIDTH_16_10;
     case SCREEN_16_9: return WIDTH_16_9;
     case SCREEN_21_9: return WIDTH_21_9;
     default: return ORIGINAL_WIDTH;
@@ -164,9 +166,16 @@ ScreenFormat screen_format_nearest(int desktop_w, int desktop_h)
     const double ratio = (double)desktop_w / (double)desktop_h;
     ScreenFormat best = SCREEN_4_3;
     double best_gap = 1e9;
-    for (ScreenFormat f = SCREEN_4_3; f <= SCREEN_21_9; f++) {
+    for (ScreenFormat f = SCREEN_4_3; f < SCREEN_AUTO; f++) {   /* the fixed ones */
         const double gap = fabs(ratio - (double)screen_width(f) / SCREEN_HEIGHT);
         if (gap < best_gap) best = f, best_gap = gap;
     }
     return best;
+}
+
+int screen_auto_width(int display_w, int display_h)
+{
+    if (display_w <= 0 || display_h <= 0) return WIDTH_16_9;
+    const int64_t width = 2 * (((int64_t)SCREEN_HEIGHT * display_w + display_h) / (2 * (int64_t)display_h));
+    return width < ORIGINAL_WIDTH ? ORIGINAL_WIDTH : width > SCREEN_AUTO_MOST ? SCREEN_AUTO_MOST : (int)width;
 }

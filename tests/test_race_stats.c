@@ -177,6 +177,14 @@ static void test_text_says_the_figures(void)
     CHECK(strcmp(t.line[0], "FPS --  frame -- ms") == 0);
     CHECK(strcmp(t.line[1], "Refresh 60 Hz  interp off") == 0);
     CHECK(strcmp(t.line[2], "Render 1120x480  21:9") == 0);
+    const struct { int width; const char *line; } ratios[] = { { 740, "Render 740x480  16:10" }, { 768, "Render 768x480  16:10" }, { 854, "Render 854x480  16:9" }, { 1146, "Render 1146x480  21:9" } };
+    for (int i = 0; i < 4; i++) {
+        RaceStatsView other = v;
+        other.width = ratios[i].width;
+        RaceStatsText said;
+        race_stats_format(&other, &said);
+        CHECK(strcmp(said.line[2], ratios[i].line) == 0);
+    }
     CHECK(strcmp(t.line[3], "Perspective correction off  filter off  fog off") == 0);
     CHECK(strcmp(t.line[4], "View 56 segments") == 0);
 }

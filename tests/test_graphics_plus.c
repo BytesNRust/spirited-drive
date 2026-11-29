@@ -158,13 +158,24 @@ static void run(Rig *r, const int *keys, int count, int with_plus)
 static void test_value_steps(void)
 {
     PortSettings s = port_settings_defaults();
-    graphics_plus_step(&s, PLUS_FORMAT, +1, SCREEN_4_3);
-    CHECK_EQ_INT(s.format, SCREEN_16_9);
-    graphics_plus_step(&s, PLUS_FORMAT, +1, SCREEN_4_3);
-    graphics_plus_step(&s, PLUS_FORMAT, +1, SCREEN_4_3);
-    CHECK_EQ_INT(s.format, SCREEN_4_3);                 /* wraps */
+    /* the menu's order: 4:3, 16:10, 16:9, 21:9, Auto */
+    const ScreenFormat order[] = { SCREEN_16_10, SCREEN_16_9, SCREEN_21_9, SCREEN_AUTO, SCREEN_4_3 };
+    for (int i = 0; i < 5; i++) {
+        graphics_plus_step(&s, PLUS_FORMAT, +1, SCREEN_4_3);
+        CHECK_EQ_INT(s.format, order[i]);   /* wraps to 4:3 */
+    }
     graphics_plus_step(&s, PLUS_FORMAT, -1, SCREEN_4_3);
-    CHECK_EQ_INT(s.format, SCREEN_21_9);
+    CHECK_EQ_INT(s.format, SCREEN_AUTO);
+    char value[16];
+    graphics_plus_value(&s, PLUS_FORMAT, value);
+    CHECK(strcmp(value, "Auto") == 0);
+    s.format = SCREEN_16_10;
+    graphics_plus_value(&s, PLUS_FORMAT, value);
+    CHECK(strcmp(value, "16:10") == 0);
+    s.format = SCREEN_AUTO;
+    graphics_plus_step(&s, PLUS_FULLSCREEN, +1, SCREEN_21_9);
+    CHECK_EQ_INT(s.format, SCREEN_AUTO);   /* Auto already follows the display */
+    s.fullscreen = 0;
     graphics_plus_step(&s, PLUS_REFRESH, +1, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 120);
     graphics_plus_step(&s, PLUS_REFRESH, +1, SCREEN_4_3);
@@ -313,7 +324,7 @@ static void test_right_arrow_turns_to_page_two(void)
     const int keys[] = { RIGHT, SPACE, DOWN, DOWN, DOWN, DOWN, DOWN, ENTER };
     run(&r, keys, 8, 1);
     CHECK_EQ_INT(r.fake.saves, 1);
-    CHECK_EQ_INT(r.fake.saved.format, SCREEN_16_9);
+    CHECK_EQ_INT(r.fake.saved.format, SCREEN_16_10);
 }
 
 static void test_the_key_that_turned_the_page_does_not_step(void)
@@ -331,8 +342,8 @@ static void test_the_key_that_turned_the_page_does_not_step(void)
     const GraphicsMenuState st = { r.config, &r.showing, &r.net_off, &r.active, &r.buttons, &r.screen, &r.inverse,
                                    &r.quit, &r.plus };
     graphics_menu(&st, 0, &ops);
-    CHECK(shown(&r.fake, "16:9"));
-    CHECK(!shown(&r.fake, "21:9"));   /* one step, not two */
+    CHECK(shown(&r.fake, "16:10"));
+    CHECK(!shown(&r.fake, "16:9"));   /* one step, not two */
 }
 
 static void test_page_up_from_page_one_goes_to_page_two(void)

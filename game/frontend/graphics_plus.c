@@ -30,7 +30,7 @@ static const int16_t BAND_BOTTOM[ROWS] = { 0x8c, 0xc1, 0xf2, 0x127, 0x15c, 0x1e0
 static const int16_t TEXT_Y[PLUS_SETTINGS] = { 106, 159, 210, 262, 315 };
 static const char *const LABEL[PLUS_SETTINGS] = { "Screen format", "Refresh rate", "Scaling", "Full screen",
                                                   "Field of view" };
-static const char *const FORMAT_TEXT[3] = { "4:3", "16:9", "21:9" };
+static const char *const FORMAT_TEXT[SCREEN_FORMATS] = { "4:3", "16:9", "21:9", "16:10", "Auto" };   /* by ScreenFormat */
 static const int REFRESH[5] = { 30, 60, 120, 144, PORT_REFRESH_AUTO };   /* 30: the exe's own 30 steps a second, drawn once each; Auto: the display's rate */
 
 static int wrap(int value, int direction, int count)
@@ -42,7 +42,7 @@ void graphics_plus_step(PortSettings *s, int setting, int direction, ScreenForma
 {
     switch (setting) {
     case PLUS_FORMAT:
-        s->format = (ScreenFormat)wrap((int)s->format, direction, 3);
+        s->format = screen_format_step(s->format, direction);
         break;
     case PLUS_REFRESH: {
         int at = 0;
@@ -56,7 +56,7 @@ void graphics_plus_step(PortSettings *s, int setting, int direction, ScreenForma
         break;
     case PLUS_FULLSCREEN:
         s->fullscreen ^= 1;
-        if (s->fullscreen) s->format = fullscreen_format;
+        if (s->fullscreen && s->format != SCREEN_AUTO) s->format = fullscreen_format;   /* Auto already follows the display */
         break;
     case PLUS_FOV: {
         const int steps = (FOV_MAX - FOV_MIN) / FOV_STEP + 1;

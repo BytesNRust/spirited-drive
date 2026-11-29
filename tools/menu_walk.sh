@@ -38,8 +38,8 @@
 #        KEEP_FAILED=1 (keep the scratch dir of a walk that fails, and say so: "kept: ...", for a flake to be read afterwards)
 #        STILL (30): the most seconds the walk waits, after the target's mark and its tail, for the screen to stop changing
 #        QUIET (2): the seconds without a new frame that make the screen still (the menus present a frame only when something changes)
-#        FORMAT (4:3, 16:9 or 21:9; default 4:3): the screen format the walk runs in. The 640x480 menus sit centred on a wider screen, so every click
-#        and pointer move is shifted right by the menu's left edge there ((width - 640) / 2: 107 at 16:9, 240 at 21:9)
+#        FORMAT (4:3, 16:10, 16:9 or 21:9; default 4:3): the screen format the walk runs in. The 640x480 menus sit centred on a wider screen, so every click
+#        and pointer move is shifted right by the menu's left edge there ((width - 640) / 2: 64 at 16:10, 107 at 16:9, 240 at 21:9)
 # A target that goes on with keys after its screen's mark (Best Times' pages) waits `tail` seconds for them before the picture.
 # The picture is the page the game ended on: the walk checks that the last screen the game logged is the target's, and fails (exit 4) when it is not,
 # so a saved <target>.png is always that page.
@@ -60,9 +60,10 @@ settle=${SETTLE:-1500}
 format=${FORMAT:-4:3}
 case $format in
 4:3)  dx=0 ;;
+16:10) dx=64 ;;    # (768 - 640) / 2, WIDTH_16_10
 16:9) dx=107 ;;   # (854 - 640) / 2, screen_layout.c's WIDTH_16_9
 21:9) dx=240 ;;   # (1120 - 640) / 2, WIDTH_21_9
-*) echo "unknown FORMAT: $format (4:3, 16:9 or 21:9)" >&2; exit 2 ;;
+*) echo "unknown FORMAT: $format (4:3, 16:10, 16:9 or 21:9)" >&2; exit 2 ;;
 esac
 
 wait_for() { printf '0:WAIT:mark:screen=%s:%s' "$1" "$step"; }

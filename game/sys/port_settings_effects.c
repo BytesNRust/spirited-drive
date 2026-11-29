@@ -65,7 +65,7 @@ int port_last_camera(void)
     return port_settings_load().last_camera;
 }
 
-int sky_fill_below_applies(const PortSettings *s) { return s->sky_fill_below != 0 && s->format != SCREEN_4_3; }
+int sky_fill_below_applies(const PortSettings *s) { return s->sky_fill_below != 0 && port_screen_width(s->format) > screen_width(SCREEN_4_3); }
 
 int port_sky_fill_below(void)
 {

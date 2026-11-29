@@ -55,13 +55,13 @@ void race_stats_sample(RaceStats *s, uint32_t now_ms)
     race_stats_meter_frame(&s->meter, now_ms);
 }
 
-/* the render's ratio from its size: 4:3 below 1.6, 16:9 below 2.0, else 21:9 (the widths port.cfg's formats make) */
+/* the render's ratio from its size: 4:3 below 1.5, 16:10 below 1.7, 16:9 below 2.0, else 21:9 (the widths port.cfg's formats make) */
 static const char *ratio_name(int width, int height)
 {
-    enum { RATIO_4_3 = 160, RATIO_16_9 = 200 };  /* width * 100 / height */
+    enum { RATIO_4_3 = 150, RATIO_16_10 = 170, RATIO_16_9 = 200 };  /* width * 100 / height */
     if (height <= 0) return "";
     const int ratio = width * 100 / height;
-    return ratio < RATIO_4_3 ? "4:3" : ratio < RATIO_16_9 ? "16:9" : "21:9";
+    return ratio < RATIO_4_3 ? "4:3" : ratio < RATIO_16_10 ? "16:10" : ratio < RATIO_16_9 ? "16:9" : "21:9";
 }
 
 void race_stats_format(const RaceStatsView *v, RaceStatsText *out)

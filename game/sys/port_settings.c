@@ -13,7 +13,25 @@
 #include <string.h>
 #include "game/sys/port_settings_private.h"
 
-static const char *const FORMAT_NAMES[] = { "4:3", "16:9", "21:9" };
+static const char *const FORMAT_NAMES[SCREEN_FORMATS] = { "4:3", "16:9", "21:9", "16:10", "auto" };   /* by ScreenFormat */
+static const ScreenFormat FORMAT_ORDER[SCREEN_FORMATS] = { SCREEN_4_3, SCREEN_16_10, SCREEN_16_9, SCREEN_21_9, SCREEN_AUTO };
+
+const char *screen_format_name(ScreenFormat f) { return FORMAT_NAMES[f >= 0 && f < SCREEN_FORMATS ? f : SCREEN_4_3]; }
+
+int screen_format_named(const char *name)
+{
+    for (int i = 0; i < SCREEN_FORMATS; i++)
+        if (strcmp(name, FORMAT_NAMES[i]) == 0) return i;
+    return -1;
+}
+
+ScreenFormat screen_format_step(ScreenFormat f, int direction)
+{
+    int at = 0;
+    for (int i = 0; i < SCREEN_FORMATS; i++)
+        if (FORMAT_ORDER[i] == f) at = i;
+    return FORMAT_ORDER[(at + direction + SCREEN_FORMATS) % SCREEN_FORMATS];
+}
 static const char *const LIGHT_TIME_NAMES[] = { "day", "dawn", "dusk", "night" };   /* by LIGHT_TIME_* */
 
 /* the LIGHT_TIME_* a name stands for ("dawn" or "a", "day" or "b", "dusk" or "c", "night", any case), or -1 */
@@ -123,9 +141,8 @@ static void apply_named(PortSettings *s, const char *key, const char *value)
 {
     long n;
     if (strcmp(key, "format") == 0) {
-        for (int i = 0; i < 3; i++)
-            if (strcmp(value, FORMAT_NAMES[i]) == 0)
-                s->format = (ScreenFormat)i;
+        const int f = screen_format_named(value);
+        if (f >= 0) s->format = (ScreenFormat)f;
     } else if (strcmp(key, "refresh_hz") == 0) {
         if (strcmp(value, "auto") == 0)
             s->refresh_hz = PORT_REFRESH_AUTO;
@@ -237,8 +254,10 @@ static bool (*display_probe)(int *width, int *height);
 
 void port_settings_set_display_probe(bool (*probe)(int *width, int *height)) { display_probe = probe; }
 
-ScreenFormat port_monitor_format(ScreenFormat fallback)
+int port_screen_width(ScreenFormat f)
 {
+    if (f != SCREEN_AUTO) return screen_width(f);
     int w = 0, h = 0;
-    return display_probe != NULL && display_probe(&w, &h) && w > 0 && h > 0 ? port_profile_monitor_format(w, h) : fallback;
+    if (display_probe == NULL || !display_probe(&w, &h)) w = h = 0;
+    return screen_auto_width(w, h);
 }

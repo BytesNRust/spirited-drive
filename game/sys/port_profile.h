@@ -18,11 +18,8 @@ const char *port_profile_line2(Profile p);
 /* the mode a port.cfg name stands for (any case), or -1 */
 int port_profile_named(const char *name);
 
-/* the widescreen format that fits a display of w x h: 21:9, 16:9 (also 16:10) or 4:3 */
-ScreenFormat port_profile_monitor_format(int width, int height);
-
-/* `s` / `e` with the values of mode `p`'s table (the format Restored '96 and Restomod '26 take is `monitor`) */
-PortSettings port_profile_settings(Profile p, PortSettings s, ScreenFormat monitor);
+/* `s` / `e` with the values of mode `p`'s table (the format Restored '96 and Restomod '26 take is Auto) */
+PortSettings port_profile_settings(Profile p, PortSettings s);
 PortExtras port_profile_extras(Profile p, PortExtras e);
 
 /* 1 when the player may change the setting of file key `key` in mode `p`: then its file's value counts. The machine's keys (profile, psx_dir) are never a mode's. */

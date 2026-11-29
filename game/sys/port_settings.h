@@ -8,7 +8,8 @@
 #include "formats/edition_ini.h"
 #include "game/platform/platform.h"
 
-typedef enum { SCREEN_4_3 = 0, SCREEN_16_9 = 1, SCREEN_21_9 = 2 } ScreenFormat;
+/* the values are kept by name in the files; the menu goes through them in screen_format_step's order */
+typedef enum { SCREEN_4_3 = 0, SCREEN_16_9 = 1, SCREEN_21_9 = 2, SCREEN_16_10 = 3, SCREEN_AUTO = 4, SCREEN_FORMATS = 5 } ScreenFormat;
 
 enum { PSX_DIR_MAX = 256 };   /* port: the longest psx_dir kept; a longer one is cut */
 /* port: the longest line of a settings file read whole: a psx_dir, the other keys are short */
@@ -278,10 +279,14 @@ int port_settings_mode_key(const char *key);
 int port_light_edit(void);
 /* Back to mode `p`'s values: its file emptied. False when the file does not take it. */
 bool port_profile_reset(int p);
-/* Where the display's size comes from (the program sets platform_desktop_size; without one, or when it cannot tell, port_monitor_format gives its fallback). */
+/* Where the display's size comes from (the program sets platform_desktop_size; without one, or when it cannot tell, port_screen_width takes 854). */
 void port_settings_set_display_probe(bool (*probe)(int *width, int *height));
-/* The widescreen format of the display the window is on (4:3 on a 4:3 one); `fallback` when it cannot be told. */
-ScreenFormat port_monitor_format(ScreenFormat fallback);
+/* The frame's width in `f`: the format's own, and for Auto the display's shape (screen_auto_width; 854 when it cannot be told). */
+int port_screen_width(ScreenFormat f);
+/* The name in the files and in TNFS_SCREEN ("4:3", "16:10", "16:9", "21:9", "auto"), the format a name stands for (-1 for none), and the next one in the menu's order. */
+const char *screen_format_name(ScreenFormat f);
+int screen_format_named(const char *name);
+ScreenFormat screen_format_step(ScreenFormat f, int direction);
 
 PortSettings port_settings_defaults(void);
 /* "key=value" per line; unknown keys and out-of-range values are ignored (the default stays). */

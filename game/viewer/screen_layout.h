@@ -9,7 +9,11 @@
 
 enum { SCREEN_HEIGHT = 480, ORIGINAL_WIDTH = 640, HUD_BAR_HEIGHT = 32 };
 
-int screen_width(ScreenFormat f);                       /* 640, 854, 1120 */
+int screen_width(ScreenFormat f);                       /* 640, 768, 854, 1120; Auto has no width of its own: port_screen_width */
+/* Auto's width for a display of display_w x display_h: 480 rows times its shape, the nearest even number, from 640 (4:3) to SCREEN_AUTO_MOST (2.4 to 1,
+ * the real 21:9 screens; wider ones keep bars); 854 when there is no size. */
+enum { SCREEN_AUTO_MOST = 1152 };
+int screen_auto_width(int display_w, int display_h);
 int screen_menu_left(int width);                        /* (width - 640) / 2 */
 
 /* The horizontal field that keeps the horizontal focal length of a 640 wide viewport with fov_x degrees in one of

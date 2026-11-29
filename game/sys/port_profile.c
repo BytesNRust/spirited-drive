@@ -32,17 +32,9 @@ int port_profile_named(const char *name)
     return -1;
 }
 
-ScreenFormat port_profile_monitor_format(int width, int height)
-{
-    if (width <= 0 || height <= 0) return SCREEN_16_9;
-    if (width * 10 >= height * 22) return SCREEN_21_9;   /* 2.2 and wider: 21:9 and the 32:9 around it */
-    if (width * 10 >= height * 15) return SCREEN_16_9;   /* 16:9, and 16:10 (1.6) */
-    return SCREEN_4_3;
-}
-
 /* what a mode sets, column by column; what has no column (laps, time of day, weather, threads, the view's field) is at port_settings_defaults in every mode */
 typedef struct {
-    int widescreen;   /* 1: the monitor's format, else 4:3 */
+    int widescreen;   /* 1: Auto (the display's shape), else 4:3 */
     int refresh_hz, view_ultra, perspective, texture_filter, fog, f3_ultra, render_scale;
     int light_effects, car_soft_shadow, lamp_flares, body_shine, car_colours, fog_sample, sky_fill;
     int movies_wide, extra_liveries, rally_gravel;   /* the mode's file's */
@@ -183,11 +175,11 @@ long port_profile_differences(Profile p, const char *base, const char *now, cons
     return (long)n;
 }
 
-PortSettings port_profile_settings(Profile p, PortSettings s, ScreenFormat monitor)
+PortSettings port_profile_settings(Profile p, PortSettings s)
 {
     const Table *t = &TABLES[p >= 0 && p < PROFILE_COUNT ? p : PROFILE_STOCK];
     s.fullscreen = 1;   /* the three start full screen */
-    s.format = t->widescreen ? monitor : SCREEN_4_3;
+    s.format = t->widescreen ? SCREEN_AUTO : SCREEN_4_3;
     s.refresh_hz = t->refresh_hz, s.view_ultra = t->view_ultra, s.perspective = t->perspective, s.texture_filter = t->texture_filter, s.fog = t->fog;
     s.f3_ultra = t->f3_ultra, s.render_scale = t->render_scale, s.light_effects = t->light_effects, s.car_soft_shadow = t->car_soft_shadow;
     s.lamp_flares = t->lamp_flares, s.body_shine = t->body_shine, s.car_colours = t->car_colours, s.fog_sample = t->fog_sample, s.sky_fill = t->sky_fill;

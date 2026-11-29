@@ -53,7 +53,7 @@ static void from_named(Profile p, const char *text, size_t size, const char *ext
 {
     const PortSettings own = port_settings_parse(text, size);
     char value[8];
-    *s = port_profile_settings(p, own, port_monitor_format(SCREEN_16_9));
+    *s = port_profile_settings(p, own);
     if (value_of(text, size, "fullscreen", value, sizeof value)) s->fullscreen = own.fullscreen;
     *e = port_profile_extras(p, port_extras_parse(extras != NULL ? extras : "", extras_size));
 }

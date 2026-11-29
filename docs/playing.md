@@ -13,7 +13,7 @@ and the rest is greyed out. Each addition below says which modes have it:
 
 - **Graphics Detail** (Options → Graphics, one page). Full screen and scaling are in every mode; format and refresh are in Restored and Restomod;
   the rest is Restomod's:
-  - format 4:3, 16:9 or 21:9, with the same 640x480-style pixels, just wider (Restored, Restomod);
+  - format 4:3, 16:10, 16:9, 21:9 or Auto (the display's own shape, up to the real 21:9), with the same 640x480-style pixels, just wider (Restored, Restomod);
   - scaling: fill, or whole multiples only;
   - full screen (every mode) and refresh 60 / 120 / 144 Hz (Restored, Restomod; the race still steps at the original rate; the frames between steps are
     interpolated);

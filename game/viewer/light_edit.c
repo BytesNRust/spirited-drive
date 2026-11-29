@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MARGIN_X = 4, MARGIN_Y = 26, PAD = 4, MAX_WIDTH = 3360, MAX_HEIGHT = 1440 };
+enum { MARGIN_X = 4, MARGIN_Y = 26, PAD = 4, MAX_WIDTH = 3456, MAX_HEIGHT = 1440 };
 
 static uint8_t scratch[MAX_WIDTH * MAX_HEIGHT];
 

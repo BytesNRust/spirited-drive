@@ -22,7 +22,7 @@ An older `port.cfg` that still carries settings moves once at startup to the mod
 
 | key | default | exe | range | menu | env | Stock / Restored / Restomod |
 |---|---|---|---|---|---|---|
-| `format` | `4:3` | `4:3` | `4:3`, `16:9`, `21:9` | Graphics Detail: Screen Format | `TNFS_SCREEN` | 4:3 / the monitor's format / the monitor's format (the table's `widescreen`) |
+| `format` | `4:3` | `4:3` | `4:3`, `16:10`, `16:9`, `21:9`, `auto` (the frame is 640, 768, 854 or 1120 columns by 480; `auto` takes the shape of the display the window is on, see below) | Graphics Detail: Screen Format | `TNFS_SCREEN` | 4:3 / auto / auto (the table's `widescreen`) |
 | `refresh_hz` | 60 | 30 (the exe's 30 steps a second, each drawn once) | 30, 60, 120, 144, `auto` (the display's own rate) | Graphics Detail: Refresh Rate | `TNFS_REFRESH_HZ` (30..240) | 30 / auto / auto |
 | `scale` | `fill` | `fill` | `fill`, `integer` | Graphics Detail: Scaling (free in every mode; the window counts real pixels on a retina display, so Whole is 3x/4x there, and spirited-drive.log has its sizes) | none | fill / fill / fill (`scale_integer`) |
 | `fullscreen` | 0 | 0 | 0, 1 | Graphics Detail: Full Screen | none | not set |
@@ -33,6 +33,8 @@ An older `port.cfg` that still carries settings moves once at startup to the mod
 `refresh_hz=auto` draws at the rate of the display the window is on (59.94 and 143.98 Hz as they are), read again when the window moves to another display or the display's mode changes; 60 when the system tells none. It is drawn with the renderer's vsync on every system.
 
 The frame's pace: on Windows (and anywhere with `refresh_hz=auto`) the renderer's vsync paces the game when the display's refresh shows the game's rate (60 Hz at 60 or 30, 120 Hz at 60, 144 Hz at 144; a 144 Hz screen at 60 does not, so the software sleep stays). If the present does not wait after all (vertical sync forced off in the graphics driver's panel, a minimised window), the software clock holds the game's rate, and the log says so once (`the vsync does not wait`). `TNFS_VSYNC=0` turns it off, `TNFS_VSYNC=1` asks for it on other systems; `spirited-drive.log` has a `platform: vsync` line when it changes. `TNFS_FRAME_STATS=1` adds a line every 600 presents with how evenly they came (on time, early, one late, more, mean and longest frame), to set a run with `TNFS_VSYNC=0` beside one with `TNFS_VSYNC=1`.
+
+**`format=auto`:** the frame is 480 rows by the display's own shape (the nearest even width), from 640 columns (4:3) to 1152 (2.4 to 1, which covers the real 21:9 screens); a narrower display keeps 4:3 and a wider one (32:9) keeps bars at the sides. 1280x800 gives 768, 1920x1080 854, 3440x1440 1146, 3024x1964 740. It looks at the display the window is on (the primary one before there is a window), not at the window's size: resizing it changes nothing; after a move to another display it is taken at the next race or settings change. 854 when the display cannot be asked. The mode's default in Restored and Restomod; a format a file already has stays (the files hold only what differs from the mode's values, so a player who never picked one is on `auto`). Turning Full Screen on picks the fixed format nearest the display, unless the format is `auto`. The 640x480 menu art is never stretched: it stays centred, the sides dimmed. `TNFS_DESKTOP_SIZE=WxH` (development) pretends a display of that size.
 
 ### View and 3D
 
@@ -68,7 +70,7 @@ The effects' keys used to be called `psx_*` (`psx_light`, `psx_shadow`, `psx_tim
 | `lamp_flares` (older files: `psx_flares`) | 0 | 0 | 0, 1 (a soft halo round lit brake lights and tunnel lamps in low light and fog) | none | `TNFS_LAMP_FLARES` (`TNFS_PSX_FLARES` is read too) | 0 / 0 / 1 | `light_effects` |
 | `police_glow` | 0 | 0 | 0, 1 (a near-white core in the police lights, a stronger halo in poor light) | none | `TNFS_POLICE_GLOW` | 0 / 0 / 1 | `lamp_flares` for the halo |
 | `sky_fill` | 0 | 0 | 0, 1 (the flat sky's art carried up to the view's top) | none | `TNFS_SKY_FILL` (`TNFS_SKY_FILL_MODE` a/b, dev) | 0 / 0 / 1 | |
-| `sky_fill_below` | 0 | 0 | 0, 1 (the same carried down to the view's bottom; 16:9 and 21:9 only, never 4:3) | none | `TNFS_SKY_FILL_BELOW` | 0 / 0 / 1 | |
+| `sky_fill_below` | 0 | 0 | 0, 1 (the same carried down to the view's bottom; on a frame wider than 4:3 only) | none | `TNFS_SKY_FILL_BELOW` | 0 / 0 / 1 | |
 | `rally_gravel_shoulder` | 0 | 0 | 0, 1 (the rolling gravel scrubs with the shoulder's own tyre sound, by speed, no gravel strikes) | none | `TNFS_RALLY_GRAVEL_SHOULDER` | 0 / 0 / 1 | extras `rally_gravel` |
 | `brake_over_gas` | 0 | 0 | 0, 1 (a pad's brake past its dead zone beats the gas: the car brakes and the brake light lights; 0 sums them as the exe does) | none | `TNFS_BRAKE_OVER_GAS` | 0 / 0 / 1 | none |
 | `sign_glow` | 0 | 0 | 0, 1 (at night, with `light_effects` (the headlight beams are part of it), the City's matrix sign, EXPRESS LANES CLOSED (CY1), has its amber bulbs lit like the windows; 0 the exe's) | none | `TNFS_SIGN_GLOW` | 0 / 0 / 1 | `headlight_beams`, CY1 |
@@ -193,7 +195,7 @@ All 62 columns of the table. A column that is not here is not touched by any pro
 
 | column | group | Stock | Restored | Restomod |
 |---|---|---|---|---|
-| `widescreen` (sets `format`) | settings | 0 (4:3) | 1 (monitor's) | 1 (monitor's) |
+| `widescreen` (sets `format`) | settings | 0 (4:3) | 1 (auto) | 1 (auto) |
 | `refresh_hz` | settings | 30 | auto | auto |
 | `view_ultra` | settings | 0 | 0 | 1 |
 | `perspective` | settings | 0 | 0 | 1 |

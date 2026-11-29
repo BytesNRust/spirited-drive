@@ -226,8 +226,12 @@ void platform_framebuffer_size(int *width, int *height)
 
 bool platform_desktop_size(int *width, int *height)
 {
+    const char *as = SDL_getenv("TNFS_DESKTOP_SIZE");   /* port (dev, env only): WxH, the display the checks pretend to have (Auto's width) */
+    int w = 0, h = 0;
+    if (as != NULL && SDL_sscanf(as, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) return *width = w, *height = h, true;
     if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;   /* asked before the window (the profiles' format): the video system first */
-    const SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    const SDL_DisplayID on = sdl3_window != NULL ? SDL_GetDisplayForWindow(sdl3_window) : 0;   /* the window's own; the primary one before there is a window */
+    const SDL_DisplayID display = on != 0 ? on : SDL_GetPrimaryDisplay();
     const SDL_DisplayMode *mode = display != 0 ? SDL_GetDesktopDisplayMode(display) : NULL;
     if (mode == NULL || mode->w <= 0 || mode->h <= 0) return false;
     *width = mode->w;

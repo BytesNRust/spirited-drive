@@ -108,7 +108,7 @@ void drive_wide_finish(void)
 ScreenFormat drive_screen_format(void)
 {
     const char *v = getenv("TNFS_SCREEN");
-    if (v != NULL) return strcmp(v, "21:9") == 0 ? SCREEN_21_9 : strcmp(v, "16:9") == 0 ? SCREEN_16_9 : SCREEN_4_3;
+    if (v != NULL) return screen_format_named(v) >= 0 ? (ScreenFormat)screen_format_named(v) : SCREEN_4_3;
     return port_settings_load().format;
 }
 

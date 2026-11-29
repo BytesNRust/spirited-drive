@@ -131,7 +131,7 @@ bool port_machine_save(int profile, const char *psx_dir)
 /* the values of mode `p`'s table, with the machine's own */
 PortSettings port_mode_values(int p, const char *psx_dir)
 {
-    PortSettings s = port_profile_settings((Profile)p, port_settings_defaults(), port_monitor_format(SCREEN_16_9));
+    PortSettings s = port_profile_settings((Profile)p, port_settings_defaults());
     s.profile = p;
     s.light_edit = machine_load().light_edit;   /* the machine's, in every mode */
     snprintf(s.psx_dir, sizeof s.psx_dir, "%s", psx_dir);

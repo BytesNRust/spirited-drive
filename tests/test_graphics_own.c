@@ -234,11 +234,11 @@ static void test_values_write_settings(void)
     run_script(&fog, script_walk(GRAPHICS_OWN_FOG, RIGHT, 1, GRAPHICS_OWN_DONE));
     CHECK_EQ_INT(fog.port.fog, 1);
 
-    /* Screen format (row 6) steps through its three */
+    /* Screen format (row 6) steps in the menu's order: 4:3, then 16:10 */
     Rig format;
     rig_init(&format);
     run_script(&format, script_walk(GRAPHICS_OWN_FORMAT, RIGHT, 1, GRAPHICS_OWN_DONE));
-    CHECK_EQ_INT(format.port.format, SCREEN_16_9);
+    CHECK_EQ_INT(format.port.format, SCREEN_16_10);
 }
 
 /* 6: Done saves, Cancel puts back, Escape puts back */
@@ -462,6 +462,11 @@ static void test_fullscreen_takes_desktop_format(void)
     graphics_own_step(&s, GRAPHICS_OWN_FULLSCREEN, 1, SCREEN_21_9);
     CHECK_EQ_INT(s.fullscreen, 1);
     CHECK_EQ_INT(s.format, SCREEN_21_9);
+    /* Auto already follows the display: it stays */
+    s = port_settings_defaults();
+    s.format = SCREEN_AUTO, s.profile = PROFILE_RESTOMOD;
+    graphics_own_step(&s, GRAPHICS_OWN_FULLSCREEN, 1, SCREEN_21_9);
+    CHECK_EQ_INT(s.format, SCREEN_AUTO);
     /* not where the mode holds the format */
     s = port_settings_defaults();
     s.format = SCREEN_4_3, s.profile = PROFILE_STOCK;

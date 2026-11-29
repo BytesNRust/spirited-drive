@@ -16,7 +16,7 @@
 PlatformConfig port_platform_config(const char *title)
 {
     const PortSettings s = port_settings_load();
-    return (PlatformConfig){ screen_width(s.format), SCREEN_HEIGHT, title, s.scale_integer, s.fullscreen, s.refresh_hz };
+    return (PlatformConfig){ port_screen_width(s.format), SCREEN_HEIGHT, title, s.scale_integer, s.fullscreen, s.refresh_hz };
 }
 
 static int conditions_on, conditions_time, conditions_weather;

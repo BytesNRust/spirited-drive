@@ -37,7 +37,7 @@ static const char *const ROW_KEY[GRAPHICS_OWN_SETTINGS] = {
     [GRAPHICS_OWN_BANDS] = "render_bands", [GRAPHICS_OWN_SCALE] = "render_scale",
 };
 static const char *const TITLE = "Graphics Detail";   /* title case, as "Game Mode": the font makes the rest small capitals */
-static const char *const FORMAT_TEXT[3] = { "4:3", "16:9", "21:9" };
+static const char *const FORMAT_TEXT[SCREEN_FORMATS] = { "4:3", "16:9", "21:9", "16:10", "Auto" };   /* by ScreenFormat */
 static const int REFRESH[5] = { 30, 60, 120, 144, PORT_REFRESH_AUTO };   /* 30: the exe's own 30 steps a second, drawn once each; Auto: the display's rate */
 
 /* The rows' place. The exe's own bands (00423c10 / 00423c20 and graphics_menu.c's copies of them) are about 53 apart,
@@ -177,14 +177,14 @@ void graphics_own_step(PortSettings *s, int setting, int direction, ScreenFormat
         s->fog ^= 1;
         break;
     case GRAPHICS_OWN_FORMAT:
-        s->format = (ScreenFormat)wrap((int)s->format, direction, 3);
+        s->format = screen_format_step(s->format, direction);
         break;
     case GRAPHICS_OWN_REFRESH:
         s->refresh_hz = cycle(REFRESH, 5, s->refresh_hz, direction);
         break;
     case GRAPHICS_OWN_FULLSCREEN:
         s->fullscreen ^= 1;
-        if (s->fullscreen && port_profile_key_free((Profile)s->profile, "format")) s->format = fullscreen_format;   /* not where the mode holds the format */
+        if (s->fullscreen && s->format != SCREEN_AUTO && port_profile_key_free((Profile)s->profile, "format")) s->format = fullscreen_format;   /* not where the mode holds the format, nor over Auto */
         break;
     case GRAPHICS_OWN_FOV: {
         const int steps = (FOV_MAX - FOV_MIN) / FOV_STEP + 1;

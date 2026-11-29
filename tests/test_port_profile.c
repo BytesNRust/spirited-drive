@@ -87,16 +87,12 @@ static void test_names_and_monitor(void)
     CHECK(strcmp(port_profile_title(PROFILE_STOCK), "Stock '96") == 0);
     CHECK(strcmp(port_profile_file(PROFILE_RESTORED), "restored.cfg") == 0);
     CHECK(strcmp(port_profile_line1(PROFILE_RESTOMOD), "Original block, modern running gear.") == 0);
-    CHECK_EQ_INT(port_profile_monitor_format(3440, 1440), SCREEN_21_9);
-    CHECK_EQ_INT(port_profile_monitor_format(1920, 1080), SCREEN_16_9);
-    CHECK_EQ_INT(port_profile_monitor_format(2560, 1600), SCREEN_16_9);   /* 16:10 */
-    CHECK_EQ_INT(port_profile_monitor_format(1024, 768), SCREEN_4_3);
 }
 
 static void test_tables(void)
 {
     const PortSettings base = port_settings_defaults();
-    PortSettings s = port_profile_settings(PROFILE_STOCK, base, SCREEN_21_9);
+    PortSettings s = port_profile_settings(PROFILE_STOCK, base);
     CHECK_EQ_INT(s.analog_pad, 1);   /* the owner: an axis-bound control is analog in all three, as the exe was with a joystick */
     CHECK_EQ_INT(s.format, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 30);   /* the exe's 30 steps a second, drawn once each */
@@ -126,9 +122,9 @@ static void test_tables(void)
     CHECK_EQ_INT(s.menu_pad_cancel, 0);   /* the exe's pad: both buttons accept */
     CHECK_EQ_INT(s.tunnel_lamps, 0);
     CHECK_EQ_INT(s.wrong_way, 0);   /* the exe's: no warning */
-    s = port_profile_settings(PROFILE_RESTORED, base, SCREEN_16_9);
+    s = port_profile_settings(PROFILE_RESTORED, base);
     CHECK_EQ_INT(s.analog_pad, 1);
-    CHECK_EQ_INT(s.format, SCREEN_16_9);   /* the display's own */
+    CHECK_EQ_INT(s.format, SCREEN_AUTO);   /* the display's own shape */
     CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (owner 2026-11-25) */
     CHECK_EQ_INT(s.last_camera + s.replay_no_ffb, 0);
@@ -157,9 +153,9 @@ static void test_tables(void)
     CHECK_EQ_INT(s.menu_pad_cancel, 0);   /* the exe's pad: both buttons accept */
     CHECK_EQ_INT(s.tunnel_lamps, 0);
     CHECK_EQ_INT(s.wrong_way, 0);   /* the exe's: no warning */
-    s = port_profile_settings(PROFILE_RESTOMOD, base, SCREEN_21_9);
+    s = port_profile_settings(PROFILE_RESTOMOD, base);
     CHECK_EQ_INT(s.analog_pad, 1);
-    CHECK_EQ_INT(s.format, SCREEN_21_9);
+    CHECK_EQ_INT(s.format, SCREEN_AUTO);
     CHECK_EQ_INT(s.light_effects, 1);
     CHECK_EQ_INT(s.lamp_flares, 1);
     CHECK_EQ_INT(s.sky_fill_below, 1);
@@ -212,7 +208,7 @@ static void test_tables(void)
     CHECK_EQ_INT(e.bumper_mirror + e.bumper_radar + e.follow_camera, 3);
     CHECK_EQ_INT(e.variant_time, 1);   /* the time of day also with Mirror and Rally */
     CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).variant_time, 0);
-    CHECK_EQ_INT(port_profile_settings(PROFILE_STOCK, base, SCREEN_4_3).fullscreen, 1);   /* the three start full screen */
+    CHECK_EQ_INT(port_profile_settings(PROFILE_STOCK, base).fullscreen, 1);   /* the three start full screen */
 }
 
 /* what is free, by mode */
@@ -257,6 +253,14 @@ static void test_reading(void)
     port_settings_set_display_probe(probe);
     display_w = 3440, display_h = 1440;
     clear_files();
+    /* each display of the owner's table: Auto's columns; a fixed format keeps its own whatever the display */
+    const struct { int w, h, columns; } screens[] = { { 1280, 800, 768 }, { 1920, 1080, 854 }, { 3440, 1440, 1146 }, { 3024, 1964, 740 }, { 1280, 1024, 640 }, { 5120, 1440, 1152 } };
+    for (int i = 0; i < (int)(sizeof screens / sizeof screens[0]); i++) {
+        display_w = screens[i].w, display_h = screens[i].h;
+        CHECK_EQ_INT(port_screen_width(SCREEN_AUTO), screens[i].columns);
+        CHECK_EQ_INT(port_screen_width(SCREEN_16_9), 854);
+    }
+    display_w = 3440, display_h = 1440;
     /* no file, no mode chosen: Stock, and it is said so */
     CHECK_EQ_INT(port_settings_profile(), PROFILE_STOCK);
     CHECK(!port_settings_profile_chosen());
@@ -277,7 +281,9 @@ static void test_reading(void)
     put_file("port.cfg", "profile=restored\n");
     CHECK(port_settings_profile_chosen());
     put_file("restored.cfg", "refresh_hz=60\nscale=fill\nfog=1\nstats_overlay=1\nlunar_gravity=1\n");
-    CHECK_EQ_INT(port_settings_load().format, SCREEN_21_9);
+    CHECK_EQ_INT(port_settings_load().format, SCREEN_AUTO);   /* nothing saved: the new default */
+    put_file("restored.cfg", "format=21:9\nrefresh_hz=60\nscale=fill\nfog=1\nstats_overlay=1\nlunar_gravity=1\n");
+    CHECK_EQ_INT(port_settings_load().format, SCREEN_21_9);   /* a saved format stays */
     CHECK_EQ_INT(port_settings_load().refresh_hz, 60);
     CHECK_EQ_INT(port_settings_load().scale_integer, 0);
     CHECK_EQ_INT(port_settings_load().fog, 0);

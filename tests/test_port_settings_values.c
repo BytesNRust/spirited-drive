@@ -273,8 +273,21 @@ static void test_sky_fill_below_values(void)
     CHECK_EQ_INT(sky_fill_below_applies(&s), 1);
     s.format = SCREEN_21_9;
     CHECK_EQ_INT(sky_fill_below_applies(&s), 1);
+    s.format = SCREEN_16_10;
+    CHECK_EQ_INT(sky_fill_below_applies(&s), 1);
     s.sky_fill_below = 0;
     CHECK_EQ_INT(sky_fill_below_applies(&s), 0);
+    /* the names in the files and in TNFS_SCREEN, each read back */
+    const ScreenFormat all[SCREEN_FORMATS] = { SCREEN_4_3, SCREEN_16_9, SCREEN_21_9, SCREEN_16_10, SCREEN_AUTO };
+    const char *const names[SCREEN_FORMATS] = { "4:3", "16:9", "21:9", "16:10", "auto" };
+    for (int i = 0; i < SCREEN_FORMATS; i++) {
+        char line[32];
+        snprintf(line, sizeof line, "format=%s\n", names[i]);
+        CHECK_EQ_INT(port_settings_parse(line, strlen(line)).format, all[i]);
+        CHECK(strcmp(screen_format_name(all[i]), names[i]) == 0);
+        CHECK_EQ_INT(screen_format_named(names[i]), all[i]);
+    }
+    CHECK_EQ_INT(screen_format_named("5:4"), -1);
     char text[PORT_CFG_TEXT_MAX];
     s.sky_fill_below = 1;
     const size_t n = port_settings_format(&s, text, sizeof text);

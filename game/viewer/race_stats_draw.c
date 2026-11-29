@@ -9,7 +9,7 @@
 enum {
     MARGIN_X = 4, MARGIN_Y = 26,     /* the corner under the HUD's top row (checked in the captures) */
     PAD = 4,                         /* the backing's edge round the text */
-    MAX_WIDTH = 3360,                /* the widest frame the overlay draws on (21:9 at 1440 rows, 3x the 480) */
+    MAX_WIDTH = 3456,                /* the widest frame the overlay draws on (Auto's 1152 at 1440 rows, 3x the 480) */
     MAX_HEIGHT = 1440
 };
 

@@ -155,7 +155,7 @@ int drive_headless_width(void)
 {
     const char *v = getenv("TNFS_WIDE_WIDTH");
     const int n = v != NULL ? atoi(v) : 0;
-    return n >= SCREEN_W && n <= 2000 ? n : screen_width(drive_screen_format());
+    return n >= SCREEN_W && n <= 2000 ? n : port_screen_width(drive_screen_format());
 }
 
 int drive_screenshot(const Track *t, uint8_t *pixels, uint32_t ticks, const char *screenshot)

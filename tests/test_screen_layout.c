@@ -17,6 +17,7 @@ int main(void)
     CHECK_EQ_INT(screen_width(SCREEN_4_3), 640);
     CHECK_EQ_INT(screen_width(SCREEN_16_9), 854);
     CHECK_EQ_INT(screen_width(SCREEN_21_9), 1120);
+    CHECK_EQ_INT(screen_width(SCREEN_16_10), 768);
     CHECK_EQ_INT(screen_menu_left(640), 0);
     CHECK_EQ_INT(screen_menu_left(854), 107);
     CHECK_EQ_INT(screen_menu_left(1120), 240);
@@ -132,6 +133,18 @@ int main(void)
     CHECK_EQ_INT(screen_format_nearest(3440, 1440), SCREEN_21_9);
     CHECK_EQ_INT(screen_format_nearest(1600, 1200), SCREEN_4_3);
     CHECK_EQ_INT(screen_format_nearest(1280, 1024), SCREEN_4_3);
+    CHECK_EQ_INT(screen_format_nearest(1280, 800), SCREEN_16_10);
+    /* Auto: 480 rows times the display's shape, the nearest even width, from 4:3 to the real 21:9 (1152: 2.4 to 1) */
+    CHECK_EQ_INT(screen_auto_width(1280, 800), 768);
+    CHECK_EQ_INT(screen_auto_width(1920, 1080), 854);
+    CHECK_EQ_INT(screen_auto_width(3440, 1440), 1146);
+    CHECK_EQ_INT(screen_auto_width(2560, 1080), 1138);
+    CHECK_EQ_INT(screen_auto_width(3840, 1600), 1152);
+    CHECK_EQ_INT(screen_auto_width(3024, 1964), 740);   /* a notched laptop */
+    CHECK_EQ_INT(screen_auto_width(1280, 1024), 640);   /* narrower than 4:3: 4:3 */
+    CHECK_EQ_INT(screen_auto_width(1024, 768), 640);
+    CHECK_EQ_INT(screen_auto_width(5120, 1440), 1152);  /* 32:9 keeps bars */
+    CHECK_EQ_INT(screen_auto_width(0, 0), 854);         /* no display to ask */
     /* inside the car on a wide screen: the projection the screen's width (the field widened to keep the 640's focal
      * length), DASH_DROP lower with the dash; the clip box the whole width down to the windshield's bottom moved */
     const ViewLayout *exe0 = &race_view_layouts[1][0];
