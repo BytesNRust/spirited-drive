@@ -5,6 +5,7 @@
 #include "game/race/track_cache.h"
 #include "game/race/track_step.h"
 #include "game/race/track_tables.h"
+#include "game/race/track_wall.h"
 #include "game/sys/fixed_math.h"
 
 #include <string.h>
@@ -95,7 +96,7 @@ static void scene_polygon(const MirrorSceneOps *ops, const MirrorSceneInputs *in
     }
     if (!mirror_quad_visible(box, screen)) return;
     const TrackUv *uv = &TRACK_UVS[p->uv];
-    const int32_t flat = record[RECORD_TEXTURES + p->strip] * FLAT_VARIANTS + uv->variant + MIRROR_VARIANT_ROWS[row];
+    const int32_t flat = record[RECORD_TEXTURES + track_wall_strip(p->strip)] * FLAT_VARIANTS + uv->variant + MIRROR_VARIANT_ROWS[row];
     const FshEntry *t = ops->texture(ops->ctx, flat);
     if (t != NULL) ops->subdivide(ops->ctx, t, uv->u_level, uv->u_cell, cam, screen, in->near);
 }
@@ -174,8 +175,9 @@ void mirror_row(const MirrorRowOps *ops, const uint8_t *cache, int32_t segment_m
         if (*select != p) continue;
         select++;
         if (*count >= MIRROR_POINTS) continue;  /* port guard: 0050909c holds 55 */
-        const uint8_t *point = record + RECORD_ROW + ROW_POINT_BYTES * p;
-        if (ops->point != NULL) ops->point(ops->ctx, segment, p, *count);
+        const int source = track_wall_point(p);   /* port (reverse_rows): as the view ahead reads a reversed circuit's rows (track_build.c) */
+        const uint8_t *point = record + RECORD_ROW + ROW_POINT_BYTES * source;
+        if (ops->point != NULL) ops->point(ops->ctx, segment, source, *count);
         for (int c = 0; c < 3; c++) world[*count][c] = record_word(point + 4 * c);
         *count = x_add(*count, 1);
     }
