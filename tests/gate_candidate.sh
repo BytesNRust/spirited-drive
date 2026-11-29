@@ -77,7 +77,7 @@ case "$1 $2" in
         printf '%s\n' "completed	gate · tests · shard 1" "in_progress	gate · macos (sanitizers, 1)" "$at	gate · macos (sanitizers, 2)" ;;
     *"--json jobs"*)
         left_out=skipped   # the conclusion of a job that did not run
-        printf '%s\n' "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1"
+        printf '%s\n' "success	gate · plan" "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1"
         [ "${FAKE_NO_MACOS:-}" != 1 ] || echo "$left_out	gate · macos"
         [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
         [ "${FAKE_NO_INTEL:-}" = 1 ] || echo "success	gate · pictures intel"

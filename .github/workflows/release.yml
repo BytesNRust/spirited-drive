@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read   # to find the commit's full Gate
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
@@ -37,6 +38,15 @@ jobs:
           git fetch --no-tags origin main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not in main's history: land it on main first, then tag"
+            exit 1
+          fi
+      # the tests with the CD data run on main only (gate.yml, environment cd-data): a tag's jobs get no data, so the green run is asked for, not repeated
+      - name: A green full Gate ran on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! sh tools/gate_full_green.sh "$GITHUB_SHA"; then
+            echo "::error::no green full Gate on $GITHUB_SHA: wait for the night's, or run Actions > Gate on main with 'full' while main is at that commit, then run this again"
             exit 1
           fi
 

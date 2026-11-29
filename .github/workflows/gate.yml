@@ -5,15 +5,25 @@
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
 # from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed).
 # Never on pull_request_target.
+# The full Gate, named "Gate · full": on main every night, or by hand with `full`. Everything at once: Linux with LeakSanitizer, Apple Silicon and Intel (the menus there too), and
+# the packages (build-test.yml, which has no data). A night whose commit already has a green one runs nothing (tools/gate_plan.sh). A red one does not hold the next batch, but no
+# tag is released without a green one on its commit (release.yml). The menus meant to differ since the last green Gate on main are the batches' "Expected-Menus:" lines.
 name: Gate
+run-name: ${{ (github.event_name == 'schedule' || inputs.full) && 'Gate · full' || 'Gate' }}
 
 on:
   # a batch on its way to main. A push has no inputs: the macOS jobs run, the pictures' base is origin/main, and the menus meant to differ are the words of the batch's commits'
   # "Expected-Menus:" lines
   push:
     branches: [gate-candidate]
+  schedule:
+    - cron: '17 5 * * *'   # 05:17 UTC, on main, after Nightly Checks
   workflow_dispatch:
     inputs:
+      full:
+        description: "Everything, as every night: leaks, both Macs with the menus, the packages"
+        type: boolean
+        default: false
       leaks:
         description: "LeakSanitizer on in the sanitizer shards (the tests' own detect_leaks=0 switched on for this run); the log still shows names and results only"
         type: boolean
@@ -38,7 +48,36 @@ concurrency:
   group: gate-${{ github.ref }}
 
 jobs:
+  plan:
+    name: gate · plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # to find a green full Gate on this commit
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      full: ${{ steps.plan.outputs.full }}
+      macos: ${{ steps.plan.outputs.macos }}
+      leaks: ${{ steps.plan.outputs.leaks }}
+      runners: ${{ steps.plan.outputs.runners }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: What this run does
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ github.event_name == 'schedule' || inputs.full }}
+          MACOS: ${{ github.event_name == 'push' || inputs.macos }}
+          LEAKS: ${{ inputs.leaks }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"
+
   test:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -65,7 +104,7 @@ jobs:
     environment: cd-data
     env:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-      ASAN_OPTIONS: detect_leaks=${{ inputs.leaks && '1' || '0' }}
+      ASAN_OPTIONS: detect_leaks=${{ needs.plan.outputs.leaks == 'true' && '1' || '0' }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
@@ -91,7 +130,7 @@ jobs:
           key: ccache-ubuntu-24.04-${{ matrix.build == 'release' && 'release' || 'sanitizers' }}-${{ github.sha }}
           restore-keys: ccache-ubuntu-24.04-${{ matrix.build == 'release' && 'release' || 'sanitizers' }}-
       - name: Leak detection on (this run only)
-        if: inputs.leaks
+        if: needs.plan.outputs.leaks == 'true'
         run: grep -rl 'detect_leaks=0' tests tools | xargs sed -i 's/detect_leaks=0/detect_leaks=1/g'
       - name: Configure
         run: nix develop -c cmake -S . -B build -G Ninja ${{ matrix.cmake }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -126,14 +165,16 @@ jobs:
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
 
-  # the same on Apple Silicon (inputs.macos, on unless a run by hand turns it off): the data action and the public log are Linux's. Few, long shards: GitHub runs only 5 macOS
+  # the same on Apple Silicon (inputs.macos, on unless a run by hand turns it off; a full Gate adds Intel): the data action and the public log are Linux's. Few, long shards: GitHub runs only 5 macOS
   # jobs at once and each one spends minutes installing and building before its first test, so 2 for the tests and 3 for the sanitizers go in one round. The sanitizers' costs
   # are these runners' own (tests/ci/costs-macos-asan.txt); the tests' are Linux's (those shards come out even). There is no leak detection (Apple's clang has none)
   test-macos:
-    if: github.event_name == 'push' || inputs.macos
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'
     strategy:
       fail-fast: false
       matrix:
+        runner: ${{ fromJSON(needs.plan.outputs.runners) }}
         build: [sanitizers, tests]   # GitHub queues them in this order, and the longest ones must be the first to get one of the 5 macOS slots
         shard: [1, 2, 3]
         exclude:
@@ -149,10 +190,10 @@ jobs:
             costs: macos-asan
             cache: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
-    # the name has no expression: GitHub shows a skipped job's name as written. It adds the matrix's own words itself: "gate · macos (tests, 1)"
+    # the name has no expression: GitHub shows a skipped job's name as written. It adds the matrix's own words itself: "gate · macos (macos-15, tests, 1)"
     name: gate · macos
-    runs-on: macos-15
-    timeout-minutes: 90
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.runner == 'macos-15-intel' && 180 || 90 }}   # Intel's sanitizers are not measured yet
     environment: cd-data
     env:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -187,8 +228,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: .ccache
-          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
-          restore-keys: ccache-macos-15-${{ matrix.cache }}-
+          key: ccache-${{ matrix.runner }}-${{ matrix.cache }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.runner }}-${{ matrix.cache }}-
       - name: Configure
         run: cmake -S . -B build -G Ninja ${{ matrix.cmake }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
@@ -217,6 +258,8 @@ jobs:
   # the picture checks (tools/gate_pictures.sh: verdict lines only). The menus are compared with the previous main's binary, built here from its own commit with that commit's
   # flake: it is our public code and holds nothing of the CD, so no binary is stored anywhere. The commit must be in this branch's history: it is built and run beside the data
   pictures:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     name: gate · pictures
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -248,18 +291,17 @@ jobs:
           path: .ccache
           key: ccache-ubuntu-24.04-release-${{ github.sha }}
           restore-keys: ccache-ubuntu-24.04-release-
-      - name: The reference (the previous main)
+      - name: The reference's commit and the menus meant to differ
         env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ needs.plan.outputs.full }}
           BASE: ${{ inputs.base || github.event.merge_group.base_sha }}
+          EXPECTED: ${{ inputs.expected_menus }}
           GH_TOKEN: ${{ github.token }}
+        run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
+      - name: The reference (the previous main)
         run: |
-          base=$BASE
-          if [ -z "$base" ] && [ "$GITHUB_EVENT_NAME" = push ]; then base=$(git rev-parse origin/main); fi
-          if [ -z "$base" ]; then base=$(gh run list -R "$GITHUB_REPOSITORY" --workflow gate.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty'); fi
-          case $base in ''|*[!0-9a-f]*) echo "::error::no reference commit: no green Gate on main yet, give the input base"; exit 1 ;; esac
-          git merge-base --is-ancestor "$base" HEAD || { echo "::error::the reference is not in this branch's history"; exit 1; }
-          echo "reference $(git rev-parse "$base")"
-          git worktree add -q --detach "${RUNNER_TEMP:?}/ref" "$base"
+          git worktree add -q --detach "${RUNNER_TEMP:?}/ref" "${REF_BASE:?}"
           cd "$RUNNER_TEMP/ref"
           nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           nix develop -c cmake --build build --target tnfs
@@ -268,26 +310,25 @@ jobs:
           nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           nix develop -c cmake --build build --target tnfs tnfs-studio
       - name: The pictures
-        env:
-          EXPECTED: ${{ inputs.expected_menus }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            EXPECTED=$(git log --format=%B origin/main..HEAD | sed -n 's/^Expected-Menus:[[:space:]]*//p' | tr '\n' ' ' | sed 's/^ *//; s/ *$//')
-          fi
-          nix develop -c nix shell --inputs-from . nixpkgs#imagemagick -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
+          EXPECTED=$REF_EXPECTED nix develop -c nix shell --inputs-from . nixpkgs#imagemagick -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${RUNNER_TEMP:?}/pictures" "${GITHUB_WORKSPACE:?}/original"
 
-  # the golden frames, the render bands and a window run on an Intel Mac (clang, x86_64), which no other job with the CD data covers; the build is of everything, for clang's x86_64
-  # warnings. The menus stay with the Linux job (tools/gate_pictures.sh with "-" as the reference). The ccache is the one Nightly's Intel job saves on main
+  # the golden frames, the render bands and a window run (in a full Gate the menus too, against the reference's build) on an Intel Mac (clang, x86_64), which no other job with the CD data covers; the build is of everything, for clang's x86_64
+  # warnings. Outside a full Gate the menus stay with the Linux job (tools/gate_pictures.sh with "-" as the reference). The ccache is the one Nightly's Intel job saves on main
   # after the Linux tests (some 5 minutes): by then the macOS shards hold their slots, and this short job takes one as a short shard frees it
   pictures-intel:
+    needs: [plan, test]
+    if: needs.plan.outputs.run == 'true'
     name: gate · pictures intel
-    needs: test
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: ${{ needs.plan.outputs.full == 'true' && 120 || 60 }}
     environment: cd-data
+    permissions:
+      contents: read
+      actions: read   # to find the last green Gate on main
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
@@ -299,6 +340,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           persist-credentials: false
+          fetch-depth: 0   # the reference of a full Gate's menus is a commit of the history
       # first, as in the other jobs: no third-party action or install runs ahead of the step that holds the key
       - uses: ./.github/actions/cd-data
         with:
@@ -311,6 +353,14 @@ jobs:
           mkdir -p "${RUNNER_TEMP:?}/bin"
           ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # what the menus' walks need besides: ImageMagick, rsvg-convert and the flake's Pillow
+      - name: Install the menus' tools
+        if: needs.plan.outputs.full == 'true'
+        run: |
+          brew install --quiet imagemagick librsvg
+          python3 -m venv "${RUNNER_TEMP:?}/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet --only-binary=:all: pillow==12.3.0
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
       - name: Restore the ccache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
@@ -328,22 +378,53 @@ jobs:
           if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi
+      - name: The reference's commit and the menus meant to differ
+        if: needs.plan.outputs.full == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ needs.plan.outputs.full }}
+          BASE: ${{ inputs.base || github.event.merge_group.base_sha }}
+          EXPECTED: ${{ inputs.expected_menus }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
+      - name: The reference (the previous main)
+        if: needs.plan.outputs.full == 'true'
+        run: |
+          git worktree add -q --detach "${RUNNER_TEMP:?}/ref" "${REF_BASE:?}"
+          cd "$RUNNER_TEMP/ref"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build --target tnfs
       - name: The pictures
-        run: sh tools/gate_pictures.sh - build "${RUNNER_TEMP:?}/pictures"
+        env:
+          FULL: ${{ needs.plan.outputs.full }}
+        run: |
+          ref=-
+          [ "$FULL" != true ] || ref=${RUNNER_TEMP:?}/ref/build/tnfs
+          EXPECTED=${REF_EXPECTED:-} sh tools/gate_pictures.sh "$ref" build "${RUNNER_TEMP:?}/pictures"
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${RUNNER_TEMP:?}/pictures" "${GITHUB_WORKSPACE:?}/original"
 
+  # the downloads as a test build makes them (macOS, Windows, Linux), each started by its own job: no data and no secret goes with the call
+  packages:
+    needs: plan
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.full == 'true'
+    uses: ./.github/workflows/build-test.yml
+
   gate:
     name: gate
-    needs: [test, test-macos, pictures, pictures-intel]
+    needs: [plan, test, test-macos, pictures, pictures-intel, packages]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Every shard passed
         run: |
+          test "${{ needs.plan.result }}" = success
+          # only a night skips: its commit has a green full Gate already
+          if [ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: this commit has a green full Gate"; exit 0; fi
           test "${{ needs.test.result }}" = success
           test "${{ needs.pictures.result }}" = success
           test "${{ needs.pictures-intel.result }}" = success
           # a failed fetch of the CD data fails its job; a run without the macOS jobs is not enough for main
           test "${{ needs.test-macos.result }}" = success
+          test "${{ needs.packages.result }}" = "${{ needs.plan.outputs.full == 'true' && 'success' || 'skipped' }}"

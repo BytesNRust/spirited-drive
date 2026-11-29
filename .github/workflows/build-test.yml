@@ -11,6 +11,17 @@
 name: Build Test
 
 on:
+  workflow_call:   # the full Gate's packages (gate.yml): the same build with every option off
+    inputs:
+      studio:
+        type: boolean
+        default: false
+      update_test:
+        type: boolean
+        default: false
+      update_test_version:
+        type: string
+        default: "0.0.1"
   workflow_dispatch:
     inputs:
       studio:

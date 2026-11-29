@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# What a run of gate.yml does, as lines for GITHUB_OUTPUT: run, full, macos, leaks and runners (the Macs). A full run (the nightly one, or `full` by hand) has every option on.
+# A nightly one runs nothing when this commit already has a green full Gate (an unchanged main); a red one, or one that cannot be asked about, runs again.
+# usage: gate_plan.sh      from the environment: EVENT (github.event_name), FULL, MACOS, LEAKS (true or anything else), GITHUB_SHA; GH as gate_full_green.sh
+set -u
+full=false macos=false leaks=false run=true
+runners='["macos-15"]'
+[ "${MACOS:-}" != true ] || macos=true
+[ "${LEAKS:-}" != true ] || leaks=true
+if [ "${FULL:-}" = true ]; then
+    full=true macos=true leaks=true
+    runners='["macos-15","macos-15-intel"]'
+    if [ "${EVENT:-}" = schedule ] && sh "$(dirname "$0")/gate_full_green.sh" "${GITHUB_SHA:-}"; then
+        run=false
+        echo "gate_plan: this commit has a green full Gate already: nothing to do" >&2
+    fi
+fi
+printf '%s\n' "run=$run" "full=$full" "macos=$macos" "leaks=$leaks" "runners=$runners"

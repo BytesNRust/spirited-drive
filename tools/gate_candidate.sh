@@ -26,7 +26,7 @@ base=$(git rev-parse FETCH_HEAD)
 [ "$base" != "$h" ] && git merge-base --is-ancestor "$base" "$h" || { echo "gate_candidate: $h is not ahead of origin/main ($base): rebase first"; exit 2; }
 
 # the batch's own gate.yml, cd-data action, shards and lists are what runs: say it when it changes them
-own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' tools/gate_pictures.sh tools/gate_candidate.sh tools/golden_frames.sh tools/frame_compare.sh tools/menu_compare.sh \
+own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' 'tools/gate_*' tools/golden_frames.sh tools/frame_compare.sh tools/menu_compare.sh \
     tools/menu_walk.sh tests/golden tests/ci flake.nix flake.lock | tr '\n' ' ')
 [ -z "$own" ] || echo "NOTE: the batch changes the Gate itself: $own"
 
@@ -110,10 +110,10 @@ if [ "$conclusion" != success ]; then
     red="the run ended in $conclusion: $(awk -F'\t' '$1 != "success" && $1 != "skipped" && $2 != "gate" { printf "%s; ", $2 }' "$work/jobs")"
 fi
 [ "$fetched" = 1 ] || red="${red:+$red }the run's jobs or log could not be fetched; "
-# every job that ran, the summary "gate" aside, says the data was unpacked (fetch.sh's one line)
+# every job that ran, the plan and the summary "gate" aside, says the data was unpacked (fetch.sh's one line)
 without=$(awk -F'\t' '
     NR == FNR { if ($0 ~ /Z cd-data: unpacked$/) got[$1] = 1; next }
-    $1 != "skipped" && $2 != "gate" { n++; if (!($2 in got)) printf "%s; ", $2 }
+    $1 != "skipped" && $2 != "gate" && $2 != "gate · plan" { n++; if (!($2 in got)) printf "%s; ", $2 }
     END { if (!n) printf "no job ran; " }' "$work/log" "$work/jobs") || without="(the log could not be read); "
 [ -z "$without" ] || red="${red:+$red }no CD data in: $without"
 grep -q "^success	gate · pictures$" "$work/jobs" || red="${red:+$red }no successful pictures job"
@@ -122,7 +122,7 @@ grep -q "^success	gate · pictures intel$" "$work/jobs" || red="${red:+$red }no 
 # the tests: each test job's summary from ctest (summed by kind), and the skipped and not run ones by name
 git show "$h:tests/ci/skipped-tests.txt" > "$work/allowed" 2>/dev/null || : > "$work/allowed"
 awk -F'\t' '
-    FILENAME == ARGV[1] { if ($1 != "skipped" && $2 != "gate" && $2 !~ /^gate · pictures/) test_job[$2] = 1; next }
+    FILENAME == ARGV[1] { if ($1 != "skipped" && $2 != "gate" && $2 != "gate · plan" && $2 !~ /^gate · pictures/) test_job[$2] = 1; next }
     FILENAME == ARGV[2] { split($0, w, " "); if (w[1] == "linux" || w[1] == "macos") allowed[w[1] " " w[2]] = 1; next }
     !($1 in test_job) { next }
     {
