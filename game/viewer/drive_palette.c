@@ -7,6 +7,7 @@
 #include "game/sys/shape_bank.h"
 
 #include "game/race/car_colours.h"
+#include "game/race/hud_colours.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/race/lamp_emissive.h"
@@ -444,6 +445,15 @@ static void palette_finish(RacePalette *p, DriveHud *hud, const DrivePaletteLate
     }
 }
 
+/* port: the lamps come after drive_hud_start and may take an entry the HUD draws with (the map's frame came out red): those colours move to the nearest left.
+ * The strip's black stays: the world's own black is never free for a lamp. */
+static void keep_hud_colours(DriveHud *hud, const RacePalette *p, const uint8_t *at_hud)
+{
+    uint32_t *const colour[] = { &hud->needle_colour, &hud->road_colour, &hud->frame_colour, &hud->mirror.enclosed_colour, &hud->mirror.property8_colour };
+    for (size_t i = 0; i < sizeof colour / sizeof colour[0]; i++) *colour[i] = hud_colour_keep(p, at_hud, *colour[i]);
+    for (int i = 0; i < HUD_MAP_COLOURS; i++) hud->car_colours[i] = (uint8_t)hud_colour_keep(p, at_hud, hud->car_colours[i]);
+}
+
 int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const cars[RACE_CARS], uint8_t *carpal,
                         DriveHud *hud, const DrivePaletteLate *late, const RacePaletteTint *tint, uint8_t rgb[768])
 {
@@ -478,11 +488,14 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
     if (fitted) hide_fitted(&p);   /* the smoke's, the dash's and the mask's colours are the world's: not the slots the cars were given */
     if (late != NULL) late->run(late->ctx, &p);
     if (hud != NULL) drive_hud_start(hud, &p), hud->rgb = rgb;
+    uint8_t at_hud[sizeof p.screen_rgbx];   /* port: the colours the HUD picked its entries by */
+    memcpy(at_hud, p.screen_rgbx, sizeof at_hud);
     AfterBanks after = { late, &p };
     race_palette_map_banks(&p, after_banks, &after);  /* 00447098: the mask's and the smoke's banks */
     if (fitted) memcpy(p.enabled, enabled, sizeof enabled), p.inverse != NULL ? (void)race_palette_inverse(&p) : (void)0;
     emissive_lamps(&p, race, cars, fam, &terrain, track, hud != NULL && hud->cockpit_ready ? hud->cockpit.bank : NULL);
     night_lamps(&p, race, cars, fam, &terrain, track, hud != NULL && hud->cockpit_ready ? hud->cockpit.bank : NULL, hud != NULL && hud->ready ? hud->shade : NULL);
+    if (hud != NULL && hud->ready) keep_hud_colours(hud, &p, at_hud);
     palette_finish(&p, hud, late, fitted, before_fit, rgb);
     return 1;
 }

@@ -41,4 +41,8 @@ typedef struct {
  * port fills all and gives 0 there (palette_shade_table). */
 void hud_colours(RacePalette *p, HudColours *c);
 
+/* port: `index`, picked from the palette as it was when the HUD started (`at_start`, its screen_rgbx then), or, when the lamps have since set that entry aside
+ * (palette_emissive) and recoloured it, the usable entry nearest the colour it had. */
+uint32_t hud_colour_keep(const RacePalette *p, const uint8_t *at_start, uint32_t index);
+
 #endif

@@ -1,6 +1,7 @@
 /* The HUD's colours (hud_colours.h), as 00446bac sets them. */
 #include "game/race/hud_colours.h"
 
+#include "game/gfx/palette_match.h"
 #include "game/sys/palette.h"
 
 #include <string.h>
@@ -30,4 +31,13 @@ void hud_colours(RacePalette *p, HudColours *c)
     memcpy(c->remap, c->shade, sizeof c->remap);
     memcpy(c->map_cars, MAP_CARS, sizeof c->map_cars);
     c->map_cars[MAP_CAR_WHITE] = (uint8_t)c->colours[HUD_COLOUR_WHITE];
+}
+
+uint32_t hud_colour_keep(const RacePalette *p, const uint8_t *at_start, uint32_t index)
+{
+    index &= 0xff;
+    if (!palette_emissive()[index]) return index;
+    const uint8_t *const was = at_start + 4 * index;
+    const PaletteMatch m = { p->inverse, p->screen_rgbx, p->enabled };
+    return (uint32_t)palette_match_rgb(&m, (uint32_t)was[0] | (uint32_t)was[1] << 8 | (uint32_t)was[2] << 16);
 }
