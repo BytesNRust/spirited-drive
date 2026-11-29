@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The checks of every push to any branch and every pull request, side by side; a push to main (or a run by hand) adds the Mac:
+# What runs depends on the event:
+#   a push to a branch           Linux: build and every test.
+#   a pull request, by hand      Linux, macOS and Windows: build and every test.
+#   a push to main               Linux, macOS and Windows build and save their ccache, and Linux also builds with the sanitizers and saves that one: no tests
+#                                (what reaches main was tested before; the caches are what the next branches and the gate start from).
+# So a green branch push says nothing about macOS or Windows: a pull request or a run by hand does.
 #   linux    Ubuntu with the flake's own toolchain (nix develop), Release with Studio: every test; a compiler warning fails.
 #   windows  MSYS2 UCRT64 gcc: everything the Windows version builds, every test, the exe's smoke; a compiler warning fails (plan W1).
-#   macos    Apple Silicon (macos-15), Release with Studio (the editor, the default configuration): every test; a compiler warning fails. On main only: a green
-#            branch says nothing about the Mac (the Apple SDK's warnings, GitHub's macOS without `timeout`); main's own run does, and the one
-#            tools/gate_candidate.sh dispatches on gate-candidate before a batch reaches main (a push to that branch starts none: the dispatched run would cancel it).
+#   macos    Apple Silicon (macos-15), Release with Studio (the editor, the default configuration): every test; a compiler warning fails (the Apple SDK's
+#            warnings, and GitHub's macOS has no `timeout`). tools/gate_candidate.sh dispatches Checks on gate-candidate before a batch reaches main (a push to
+#            that branch starts none: the dispatched run would cancel it).
 # The rest (AddressSanitizer + UndefinedBehaviorSanitizer, Intel, and the game-only release configuration of the downloads) runs every night: nightly-checks.yml.
 # Pushes that touch only docs or notes (*.md, docs/, notes/) run nothing. By hand too (Actions > Checks > Run workflow).
 # The Windows job keeps going past a broken target (ninja -k 0) and runs ctest on all, so its summary lists everything that fails, not the first thing; the logs go up as an artifact.
@@ -77,6 +82,7 @@ jobs:
             echo "::error::the build has compiler warnings"; exit 1
           fi
       - name: Restore the tests' times
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: build/Testing/Temporary/CTestCostData.txt
@@ -84,18 +90,62 @@ jobs:
           restore-keys: ctest-cost-ubuntu-24.04-release-
       # twice the runner's CPUs: many tests wait more than they compute (4 runs each on the 4-CPU runner: -j 4 95..132 s, -j 8 79..103 s)
       - name: Test
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         run: nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(( $(nproc) * 2 ))"
       - name: Save the tests' times
-        if: success() || failure()
+        if: (success() || failure()) && (github.event_name != 'push' || github.ref != 'refs/heads/main')
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: build/Testing/Temporary/CTestCostData.txt
           key: ctest-cost-ubuntu-24.04-release-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # Apple Silicon, Release, Studio built (TNFS_EDITOR is ON by default): every test of the game and of Studio. Main and runs by hand only.
+  # A push to main only: the Linux build with the sanitizers, to save its ccache for the gate and Nightly Checks (the same flags and key as theirs). No tests.
+  linux-sanitizers-cache:
+    name: linux · sanitizers ccache
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-sanitizers-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-sanitizers-
+      - name: Configure
+        run: |
+          nix develop -c ccache -z
+          nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          nix develop -c cmake --build build 2>&1 | tee build.log
+      - name: ccache statistics
+        run: nix develop -c ccache -s
+      - name: Save the ccache (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-sanitizers-${{ github.sha }}
+      - name: No compiler warnings
+        run: |
+          if grep 'warning:' build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+
+  # Apple Silicon, Release, Studio built (TNFS_EDITOR is ON by default): every test of the game and of Studio. Not on a branch's push.
   macos:
     name: macos · build + tests
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -143,6 +193,7 @@ jobs:
             echo "::error::the build has compiler warnings"; exit 1
           fi
       - name: Restore the tests' times
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: build/Testing/Temporary/CTestCostData.txt
@@ -150,9 +201,10 @@ jobs:
           restore-keys: ctest-cost-macos-15-release-
       # twice the runner's CPUs, as on Linux (3-CPU runner, -j 3 Test 135..138 s, -j 6 89..115 s); package_game_only runs alone (RUN_SERIAL)
       - name: Test
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         run: ctest --test-dir build --output-on-failure -j "$(( $(sysctl -n hw.ncpu) * 2 ))"
       - name: Save the tests' times
-        if: success() || failure()
+        if: (success() || failure()) && (github.event_name != 'push' || github.ref != 'refs/heads/main')
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: build/Testing/Temporary/CTestCostData.txt
@@ -160,6 +212,7 @@ jobs:
 
   windows:
     name: windows · build + tests
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-2025
     timeout-minutes: 90
     env:
@@ -220,12 +273,14 @@ jobs:
           key: ccache-windows-ucrt64-${{ github.sha }}
       - name: Test (all of them)
         id: test
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         continue-on-error: true
         run: |
           ctest --test-dir build --output-on-failure --timeout 300 -j "$(nproc)" 2>&1 | tee out/ctest.log
           test "${PIPESTATUS[0]}" -eq 0
       - name: Smoke (the exe starts and leaves cleanly)
         id: smoke
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         continue-on-error: true
         run: |
           sh tests/exe_smoke.sh build/tnfs.exe 2>&1 | tee out/smoke.log
@@ -248,7 +303,7 @@ jobs:
             grep -E '^ *[0-9]+/[0-9]+ Test +#[0-9]+: .*\*\*\*|^\s+[0-9]+ - ' out/ctest.log | sed 's/^ *//' | sort -u | head -300 | sed 's/^/- /' || true
             echo
             echo "### ctest summary"
-            grep -E 'tests passed|tests failed|Total Test time' out/ctest.log || echo "(no ctest summary: the build did not leave a test run)"
+            grep -E 'tests passed|tests failed|Total Test time' out/ctest.log || echo "(no ctest summary: a push to main runs no tests, or the build did not leave a test run)"
             echo
             echo "Warnings in the build: $(grep -c 'warning:' out/build.log || true)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -265,7 +320,7 @@ jobs:
             echo "::error::the build has compiler warnings"; exit 1
           fi
       - name: Fail the job when the build or the tests failed
-        if: steps.build.outcome != 'success' || steps.test.outcome != 'success' || steps.smoke.outcome != 'success'
+        if: steps.build.outcome != 'success' || ((github.event_name != 'push' || github.ref != 'refs/heads/main') && (steps.test.outcome != 'success' || steps.smoke.outcome != 'success'))
         run: |
           echo "build: ${{ steps.build.outcome }}, tests: ${{ steps.test.outcome }}, smoke: ${{ steps.smoke.outcome }} (the list is in the summary)"
           exit 1
