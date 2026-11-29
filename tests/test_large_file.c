@@ -51,7 +51,7 @@ int main(void)
     snprintf(path, sizeof path, "%s/BIG.BIN", dir);
     const int64_t big = (int64_t)BIG_MIB * 1024 * 1024;
     if (!make_big(path, big)) {
-        fprintf(stderr, "skipped: no room for a sparse 2.15 GiB file here\n");
+        fprintf(stderr, "SKIPPED-PART: large_file: no room for a sparse 2.15 GiB file here\n");
         return 0;
     }
     char small[400];
