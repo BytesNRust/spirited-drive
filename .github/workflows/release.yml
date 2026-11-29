@@ -77,7 +77,7 @@ jobs:
         run: tools/check_tag_version.sh "$GITHUB_REF_NAME"
 
       - name: Check the release notes are not a draft (before the long build)
-        run: tools/check_release_notes.sh RELEASE_NOTES.md
+        run: tools/check_release_notes.sh RELEASE_NOTES.md "$GITHUB_REF_NAME"
 
       - name: Install tools
         run: brew install ninja
@@ -175,7 +175,7 @@ jobs:
         run: tools/check_tag_version.sh "$GITHUB_REF_NAME"
 
       - name: Check the release notes are not a draft (before the long build)
-        run: tools/check_release_notes.sh RELEASE_NOTES.md
+        run: tools/check_release_notes.sh RELEASE_NOTES.md "$GITHUB_REF_NAME"
 
       - name: A /tmp for the programs that name one (the native programs read it as D:\tmp)
         run: mkdir -p /d/tmp
@@ -269,7 +269,7 @@ jobs:
         run: tools/check_tag_version.sh "$GITHUB_REF_NAME"
 
       - name: Check the release notes are not a draft (before the long build)
-        run: tools/check_release_notes.sh RELEASE_NOTES.md
+        run: tools/check_release_notes.sh RELEASE_NOTES.md "$GITHUB_REF_NAME"
 
       - name: Install tools and the headers SDL3 is built with
         # SDL opens these libraries itself when it runs (nothing of them travels in the AppImage); what has no header here is left out of the build
