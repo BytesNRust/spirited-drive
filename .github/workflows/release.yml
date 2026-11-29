@@ -333,7 +333,7 @@ jobs:
         run: tools/appimage_smoke.sh dist/*.AppImage ubuntu:22.04 ubuntu:24.04
 
       - name: The .deb installs, upgrades and is removed on clean systems (the player's folder is kept)
-        run: tools/deb_smoke.sh dist/*.deb ubuntu:22.04 ubuntu:24.04
+        run: tools/deb_smoke.sh dist/*.deb ubuntu:22.04 ubuntu:24.04 debian:12
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:

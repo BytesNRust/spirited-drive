@@ -301,7 +301,7 @@ jobs:
         run: tools/appimage_smoke.sh dist/*.AppImage ubuntu:22.04 ubuntu:24.04
 
       - name: The .deb installs, upgrades and is removed on clean systems (the player's folder is kept)
-        run: tools/deb_smoke.sh dist/*.deb ubuntu:22.04 ubuntu:24.04
+        run: tools/deb_smoke.sh dist/*.deb ubuntu:22.04 ubuntu:24.04 debian:12
 
       - name: A real window, under X11 (Xvfb) and Wayland (weston), with pictures of the screen
         # no game data exists here: the first-start dialog and the folder chooser are as far as it goes
