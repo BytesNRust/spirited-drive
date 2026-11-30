@@ -38,9 +38,11 @@ int replay_label_other_mode(const uint8_t *file, size_t size, int current)
     return mode != current ? mode : -1;
 }
 
-void replay_label_mode(char *text, size_t cap, int mode)
+void replay_label_question(char *out, size_t cap, int german, int highlight, int mode)
 {
-    const size_t n = strlen(text);
-    static const char *const SHORT[PROFILE_COUNT] = { "Stock", "Restored", "Restomod" };   /* without the titles' years: the list is narrow */
-    if (mode >= 0 && mode < PROFILE_COUNT && n < cap) snprintf(text + n, cap - n, " - %s", SHORT[mode]);
+    static const char *const MODES[PROFILE_COUNT] = { "Stock", "Restored", "Restomod" };   /* without the titles' years: the box is narrow */
+    const char *const name = mode >= 0 && mode < PROFILE_COUNT ? MODES[mode] : NULL;
+    if (name == NULL) snprintf(out, cap, "%s", german ? (highlight ? "Highlight laden ?" : "Wiederholung laden ?") : (highlight ? "Load highlight ?" : "Load replay ?"));
+    else if (german) snprintf(out, cap, "%s-%s laden ?", name, highlight ? "Highlight" : "Replay");   /* "Wiederholung" with a mode runs past the box */
+    else snprintf(out, cap, "Load %s %s ?", name, highlight ? "highlight" : "replay");
 }

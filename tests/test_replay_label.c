@@ -26,17 +26,25 @@ static void other_mode(void)
     CHECK_EQ_INT(replay_label_other_mode(NULL, 0, PROFILE_STOCK), -1);
 }
 
+/* the confirm box's question: the exe's own words, with the mode named when the replay plays in another one */
+static void questions(void)
+{
+    static const struct { int german, highlight, mode; const char *want; } CASES[] = {
+        { 0, 0, -1, "Load replay ?" }, { 0, 1, -1, "Load highlight ?" }, { 1, 0, -1, "Wiederholung laden ?" }, { 1, 1, -1, "Highlight laden ?" },
+        { 0, 0, PROFILE_RESTOMOD, "Load Restomod replay ?" }, { 0, 1, PROFILE_STOCK, "Load Stock highlight ?" },
+        { 1, 0, PROFILE_RESTORED, "Restored-Replay laden ?" }, { 1, 1, PROFILE_RESTOMOD, "Restomod-Highlight laden ?" },
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        char q[40];
+        replay_label_question(q, sizeof q, CASES[i].german, CASES[i].highlight, CASES[i].mode);
+        CHECK(strcmp(q, CASES[i].want) == 0);
+    }
+}
+
 int main(void)
 {
     other_mode();
-    char row[40] = "RACE1";
-    replay_label_mode(row, sizeof row, PROFILE_RESTOMOD);
-    CHECK(strcmp(row, "RACE1 - Restomod") == 0);
-    replay_label_mode(row, sizeof row, -1);
-    CHECK(strcmp(row, "RACE1 - Restomod") == 0);
-    char tight[9] = "RACE1";
-    replay_label_mode(tight, sizeof tight, PROFILE_STOCK);
-    CHECK(strcmp(tight, "RACE1 - ") == 0);
+    questions();
     char out[64];
     replay_label("RACE1.RPX", REPLAY_CARS_OK, "", out, sizeof out);
     CHECK(strcmp(out, "RACE1") == 0);

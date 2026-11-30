@@ -39,7 +39,7 @@ static ReplayCars added_cars(const char *name, char *id)
     return r;
 }
 static int32_t replay_cars(void *ctx, const char *name, char *id) { (void)ctx; return (int32_t)added_cars(name, id); }
-/* port (replay mode): the list's "NAME - Restomod" */
+/* port (replay mode): the question's "Load Restomod replay ?" */
 static int32_t replay_other_mode(void *ctx, const char *name)
 {
     (void)ctx;

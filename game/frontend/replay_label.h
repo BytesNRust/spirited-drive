@@ -18,7 +18,8 @@ int replay_label_added(const char *name);
 /* port (replay mode): the mode (a Profile) the replay's file plays in (race_replay_play_mode) when it is not `current`; -1 when it is, or with
  * no file */
 int replay_label_other_mode(const uint8_t *file, size_t size, int current);
-/* " - Stock", " - Restored" or " - Restomod" after the row's words, cut to `cap` with its NUL; nothing for a mode below 0 */
-void replay_label_mode(char *text, size_t cap, int mode);
+/* the question before a replay (`highlight`: its highlights) loads: the exe's words, naming the mode when it is not below 0 ("Load Restomod
+ * replay ?"); the list is too narrow to say it on the row */
+void replay_label_question(char *out, size_t cap, int german, int highlight, int mode);
 
 #endif

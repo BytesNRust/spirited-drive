@@ -68,7 +68,7 @@ typedef struct GameListOps {
      * op: always */
     const char *(*load_refused)(void *ctx);
     /* port (replay mode): the mode (a Profile) the replay `name` plays in when it is not the one in use (replay_label_other_mode), else -1;
-     * NULL op: the rows say none */
+     * asked as one is picked, for the question; NULL op: it names none */
     int32_t (*replay_mode)(void *ctx, const char *name);
 } GameListOps;
 

@@ -1,7 +1,8 @@
 /* dep59 step 4, T10: a saved game is a tournament (game_list.c's load_game), so in an edition that closes the tournament (edition_rules.h)
  * picking one says why (GameListOps.load_refused) and loads nothing: the game state, config.dat's image and the tournament word stay as
  * they were, and "Load game ?" is not asked. With no reason (the standard edition, a stock one), it loads as the exe does.
- * Replay mode: the replay list's row says the mode a replay plays in when it is not the one in use (GameListOps.replay_mode). */
+ * Replay mode: the question before a replay loads names the mode it plays in when it is not the one in use (GameListOps.replay_mode);
+ * the list's rows are the names alone. */
 #include "game/frontend/file_list.h"
 #include "game/frontend/game_list.h"
 #include "game/sys/port_profile.h"
@@ -16,7 +17,7 @@ typedef struct {
     const char *why;            /* what load_refused answers */
     int keys_asked, loads, asks;
     char banner[96];
-    char row[40];
+    char row[40], question[40];
 } Fake;
 
 static void v(void *c) { (void)c; }
@@ -59,7 +60,13 @@ static int32_t key(void *c)
     const int at = f->keys_asked++;
     return at < 4 ? KEYS[at] : KEY_ESCAPE;
 }
-static int32_t yes_no(void *c, const char *t) { (void)t; ((Fake *)c)->asks++; return 1; }
+static int32_t yes_no(void *c, const char *t)
+{
+    Fake *f = c;
+    f->asks++;
+    snprintf(f->question, sizeof f->question, "%s", t);
+    return 1;
+}
 static void banner(void *c, const char *t, int32_t n)
 {
     Fake *f = c;
@@ -92,17 +99,15 @@ static void run_list(int32_t mode, Fake *f, uint8_t *game, uint8_t *config, int1
 
 static void run(Fake *f, uint8_t *game, uint8_t *config, int16_t *tournament) { run_list(GAME_LIST_LOAD_GAME, f, game, config, tournament); }
 
-static void test_replay_row_says_its_mode(void)
+static void test_the_question_names_the_other_mode(void)
 {
     static uint8_t game[GAME_LIST_STATE], config[0xac];
     int16_t tournament = 0;
     Fake f;
     memset(&f, 0, sizeof f);
-    run(&f, game, config, &tournament);   /* a saved game's row: no mode */
+    run_list(GAME_LIST_LOAD_REPLAY, &f, game, config, &tournament);
     CHECK(strcmp(f.row, "SLOT1") == 0);
-    memset(&f, 0, sizeof f);
-    run_list(GAME_LIST_DELETE_REPLAY, &f, game, config, &tournament);
-    CHECK(strcmp(f.row, "SLOT1 - Restomod") == 0);
+    CHECK(strcmp(f.question, "Load Restomod replay ?") == 0);
 }
 
 static void test_refused_in_an_edition(void)
@@ -140,6 +145,6 @@ int main(void)
 {
     test_refused_in_an_edition();
     test_loaded_otherwise();
-    test_replay_row_says_its_mode();
+    test_the_question_names_the_other_mode();
     return TEST_REPORT();
 }
