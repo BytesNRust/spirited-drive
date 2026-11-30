@@ -1,0 +1,59 @@
+/* The Multiplayer screen's words (net_texts.h). */
+#include "game/frontend/net_texts.h"
+
+#include <stdio.h>
+
+/* English, German; the three named ones as printf formats with one %s */
+static const char *const TEXTS[NET_TEXT_COUNT][2] = {
+    [NET_TEXT_TITLE] = { "Multiplayer", "Mehrspieler" },
+    [NET_TEXT_HOST] = { "Host a race", "Rennen er\x94" "ffnen" },
+    [NET_TEXT_HOST_SUB] = { "You choose the track", "Du w\x84" "hlst die Strecke" },
+    [NET_TEXT_JOIN] = { "Join a race", "Rennen beitreten" },
+    [NET_TEXT_JOIN_SUB] = { "Then pick your car", "Dann Wagen w\x84" "hlen" },
+    [NET_TEXT_WATCH] = { "Watch a race", "Zuschauen" },
+    [NET_TEXT_WATCH_SUB] = { "Without a car", "Ohne eigenen Wagen" },
+    [NET_TEXT_SEARCHING] = { "Searching...", "Suche..." },
+    [NET_TEXT_NO_RACES] = { "No races", "Keine Rennen" },
+    [NET_TEXT_OPEN] = { "Race open. Others can join now.", "Rennen offen. Andere k\x94nnen beitreten." },
+    [NET_TEXT_HOST_FAILED] = { "Could not open the race.", "Rennen konnte nicht er\x94" "ffnet werden." },
+    [NET_TEXT_NO_NETWORK] = { "Network not available.", "Netzwerk nicht verf\x81gbar." },
+    [NET_TEXT_JOINING] = { "Joining %s's race...", "Verbinde mit %ss Rennen..." },
+    [NET_TEXT_JOINED] = { "Joined %s's race.", "%ss Rennen beigetreten." },
+    [NET_TEXT_NO_ANSWER] = { "%s's race did not answer.", "%ss Rennen antwortet nicht." },
+    [NET_TEXT_FULL] = { "Race full. Watch it?", "Rennen voll. Zuschauen?" },
+    [NET_TEXT_NO_ROOM] = { "No room to watch this race.", "Kein Platz zum Zuschauen." },
+};
+
+const char *net_text_of(NetText id, int german)
+{
+    return id < NET_TEXT_COUNT ? TEXTS[id][german != 0] : "";
+}
+
+void net_text_named(NetText id, int german, const char *name, char *out, size_t size)
+{
+    switch (id) {
+    case NET_TEXT_JOINING: snprintf(out, size, german ? "Verbinde mit %ss Rennen..." : "Joining %s's race...", name); break;
+    case NET_TEXT_JOINED: snprintf(out, size, german ? "%ss Rennen beigetreten." : "Joined %s's race.", name); break;
+    case NET_TEXT_NO_ANSWER: snprintf(out, size, german ? "%ss Rennen antwortet nicht." : "%s's race did not answer.", name); break;
+    default: snprintf(out, size, "%s", net_text_of(id, german)); break;
+    }
+}
+
+int net_check_lines(int german, NetPlatform platform, const char *version, const char *address, char lines[NET_CHECK_LINES][NET_CHECK_TEXT])
+{
+    const int de = german != 0;
+    int n = 0;
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Nichts gefunden:" : "None found:");
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Rennen er\x94" "ffnet?" : "Is a race open?");
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Selbes Netzwerk?" : "Same network?");
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Kein G\x84ste-WLAN?" : "No guest Wi-Fi?");
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s: %s", de ? "Version gleich" : "Same version", version);
+    if (platform == NET_ON_MAC) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Mac: Lokales Netzwerk?" : "Mac: Local Network on?");
+    if (platform == NET_ON_WINDOWS) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Windows: privates Netzwerk?" : "Windows: private network?");
+    if (address[0] != '\0') {
+        snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Deine Adresse" : "Your address");
+        snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "in diesem Netzwerk:" : "on this network:");
+        snprintf(lines[n++], NET_CHECK_TEXT, "%s", address);
+    }
+    return n;
+}
