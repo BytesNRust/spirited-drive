@@ -13,6 +13,7 @@
 #include "game/frontend/cg_setup.h"
 #include "game/race/car_paint.h"
 #include "game/frontend/gallery_label.h"
+#include "game/frontend/net_setup.h"
 #include "game/frontend/gallery_layout.h"
 #include "game/race/car_variant.h"
 #include "game/sys/palette.h"
@@ -213,12 +214,13 @@ typedef struct {
     int car, model, choices;
     int transmission, abs, traction;
     int row;
+    int colours_held;   /* a link game's host plays without car colours (net_setup.h) */
 } Panel;
 
 static int row_on(const Panel *p, int row)
 {
     switch (row) {
-    case ROW_COLOUR: return p->choices > 1;
+    case ROW_COLOUR: return p->choices > 1 && !p->colours_held;
     case ROW_TRANSMISSION: return 1;
     case ROW_ABS: return p->abs != NOT_OFFERED;
     default: return p->traction != NOT_OFFERED;
@@ -268,7 +270,7 @@ static const char *variant_name(const Panel *p, int k)
 static void value_text(const Panel *p, int row, char *out, int size)
 {
     switch (row) {
-    case ROW_COLOUR: snprintf(out, (size_t)size, "%s", variant_name(p, car_variant_current(showcase_variants, showcase_variant_count, p->model))); break;
+    case ROW_COLOUR: snprintf(out, (size_t)size, "%s", p->colours_held ? "Host: off" : variant_name(p, car_variant_current(showcase_variants, showcase_variant_count, p->model))); break;
     case ROW_TRANSMISSION: snprintf(out, (size_t)size, "%s", p->transmission == 0 ? "Automatic" : "Manual"); break;
     case ROW_ABS: snprintf(out, (size_t)size, "%s", p->abs == NOT_OFFERED ? "n/a" : p->abs == 0 ? "On" : "Off"); break;
     default: snprintf(out, (size_t)size, "%s", p->traction == NOT_OFFERED ? "n/a" : p->traction == 0 ? "On" : "Off"); break;
@@ -345,16 +347,28 @@ static int panel_hit(int x, int y, int *step)
     return row;
 }
 
+/* a link game's panel (net_setup.h): the link served once a frame; once it takes the panel away it stays taken */
+static const SetupPanelLink *panel_link;
+static int panel_taken;
+
+static int wait_frame(void)
+{
+    menu_audio_music_service();
+    video_wait_vblank();
+    if (panel_link != NULL && !panel_taken) panel_taken = panel_link->leave(panel_link->ctx);
+    return panel_taken;
+}
+
 static void shutter(const Panel *p, const uint8_t *snap, size_t bytes, int opening)
 {
     Target t;
     if (!setup.art.ok || !target_get(&t)) return;
     menu_audio_sound(SHUTTER_SOUND);
-    for (int k = 0; k < SETUP_FRAMES; k++) {
+    for (int k = 0; k < SETUP_FRAMES && !panel_taken; k++) {
         memcpy(t.to, snap, bytes);
         panel_draw(p, opening ? k : SETUP_FRAMES - 1 - k);
         present();
-        for (int w = 0; w < SHUTTER_TICKS; w++) menu_audio_music_service(), video_wait_vblank();
+        for (int w = 0; w < SHUTTER_TICKS; w++) wait_frame();
     }
     memcpy(t.to, snap, bytes);
 }
@@ -374,19 +388,19 @@ static void let_go(void)
     for (int i = 0; i < RELEASE_FRAMES; i++) {
         const int key = input_get_key();
         if (key == 0 && (pointer_read_buttons() & POINTER_BUTTON_SELECT) == 0) return;
-        menu_audio_music_service();
-        video_wait_vblank();
+        if (wait_frame()) return;
     }
 }
 
-static void setup_open(void *ctx, int car, const uint8_t *palette)
+static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *link)
 {
-    (void)ctx;
+    panel_link = link, panel_taken = 0;
     Target t;
     if (!target_get(&t)) return;
     art_make(palette);
     if (!text_small_init()) port_log("showcase setup: the small font is not loaded\n");
-    Panel p = { car, variant_model(car), car_variant_choices(showcase_variants, showcase_variant_count, variant_model(car)), 0, 0, 0, ROW_TRANSMISSION };
+    Panel p = { car, variant_model(car), car_variant_choices(showcase_variants, showcase_variant_count, variant_model(car)), 0, 0, 0, ROW_TRANSMISSION,
+                link != NULL && link->colours_held };
     cg_setup_get_for(car, &p.transmission, &p.abs, &p.traction);   /* by the page's car, not the one the player had chosen (owner 2026-11-19) */
     p.row = row_on(&p, ROW_COLOUR) ? ROW_COLOUR : ROW_TRANSMISSION;
     const size_t bytes = (size_t)t.w * t.h;
@@ -395,9 +409,9 @@ static void setup_open(void *ctx, int car, const uint8_t *palette)
     memcpy(snap, t.to, bytes);
     ea_select(ea_screen());
     shutter(&p, snap, bytes, 1);
-    panel_redraw(&p, snap, bytes);
+    if (!panel_taken) panel_redraw(&p, snap, bytes);
     int last_key = input_get_key(), last_buttons = pointer_read_buttons(), close = 0;   /* what opened it is still held: not a press */
-    while (!close) {
+    while (!close && !panel_taken) {
         const int key = input_get_key(), buttons = pointer_read_buttons();
         int press = key != last_key && key != 0 ? key : 0, changed = 0;
         if (buttons != last_buttons) {
@@ -423,13 +437,26 @@ static void setup_open(void *ctx, int car, const uint8_t *palette)
         default: break;
         }
         if (changed && !close) panel_redraw(&p, snap, bytes);
-        menu_audio_music_service();
-        video_wait_vblank();
+        wait_frame();
     }
     shutter(&p, snap, bytes, 0);
+    if (panel_taken) memcpy(t.to, snap, bytes);   /* taken away: gone at once, no shutter */
     present();
     free(snap);
     let_go();
+    panel_link = NULL, panel_taken = 0;
+}
+
+static void setup_open(void *ctx, int car, const uint8_t *palette)
+{
+    (void)ctx;
+    panel_run(car, palette, NULL);
+}
+
+void glue_setup_panel(int car, const uint8_t *palette, const SetupPanelLink *link)
+{
+    showcase_variants_reset();   /* as the showcase's start: a changed switch is seen */
+    panel_run(car, palette, link);
 }
 
 const ShowcasePlus *glue_setup_plus(void)

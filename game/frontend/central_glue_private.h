@@ -216,6 +216,8 @@ int32_t cg_display_dark(void *ctx);
 void cg_own_subtitle_text(void *ctx, const char *text, int32_t x, int32_t y);
 void cg_volumes_sync(void);
 void cg_net_service(void *ctx);
+/* port (net_setup.h): ControlCentralOps.net_setup (central_glue_net_setup.c) */
+int32_t cg_net_setup(void *ctx, int car, const uint8_t palette[768]);
 /* the three volumes the menus keep (menu_audio_kept) */
 #define KEPT_VOLUMES { menu_audio_kept()[0], menu_audio_kept()[2], menu_audio_kept()[3] }
 void cg_load_save(void *ctx, int32_t mode);

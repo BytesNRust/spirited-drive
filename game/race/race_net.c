@@ -634,11 +634,16 @@ int32_t race_net_wait(const RaceNetWaitOps *ops, RaceNetWait *w, int16_t stage)
     return 1;
 }
 
+int32_t race_net_start_waiting(const RaceNetReady *r)
+{
+    return r->unknown_50a5bc == 0 && r->unknown_50a5ba == 0 && r->stage_flag == 1;
+}
+
 int32_t race_net_ready(const RaceNetReadyOps *ops, RaceNetReady *r)
 {
     const int16_t asked = r->unknown_52b31a;   /* port: a redraw the frame's own 004104d0 asked for, which Control Central has not read yet */
     ops->sync(ops->ctx);
-    if (r->unknown_52b31a != 0 || r->unknown_50a5bc != 0 || r->unknown_50a5ba != 0 || r->stage_flag != 1) {
+    if (r->unknown_52b31a != 0 || !race_net_start_waiting(r)) {
         if (r->unknown_52b31a == 0) r->unknown_52b31a = asked;   /* port: a client's second 004104d0 put it down: kept, or the host's change is not drawn */
         return 0;
     }

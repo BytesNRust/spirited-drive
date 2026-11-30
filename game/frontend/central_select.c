@@ -291,6 +291,8 @@ static void car_item(CentralRun *r)
         o->showcase(o->ctx);
         o->showcase_after(o->ctx);
         again(r);
+    } else if (st->lost != 0 && o->net_setup != NULL && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {
+        if (o->net_setup(o->ctx, *st->player_car, r->palette)) r->redraw = 1;   /* port (net_setup.h): the panel alone, no pages */
     }
 }
 
