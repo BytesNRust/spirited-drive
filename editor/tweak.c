@@ -105,7 +105,9 @@ int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir,
     if (!studio_psds(dir, psd_dir, why, cap)) return 0;
     snprintf(text, sizeof text, "kind=car\nfolder=%s\nfile=%s\nmodel=%d\ncolors=%d\n", car->folder, car->file, car->model, car->kind == EXPORT_DRIVABLE ? 1 : 0);
     if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
-    if (car->kind == EXPORT_DRIVABLE && paint_count > 0) {
+    if (car->model == EXPORT_WARRIOR_MODEL && paint_count == 0) {   /* an empty list is written down: the Warrior's colors may all have been taken off (dep120) */
+        if (!folder_of(dir, "studio/paints.txt", to, sizeof to) || !write_text(to, "\n")) return say(why, cap, "cannot write %s%s", to, "");
+    } else if (car->kind == EXPORT_DRIVABLE && paint_count > 0) {
         char value[2048], err[160];
         if (!mod_ini_paints_format(paints, paint_count, value, sizeof value, err, sizeof err)) return say(why, cap, "the colors do not format: %s%s", err, "");
         char body[2100];
@@ -184,6 +186,13 @@ static void table_path(const char *repo_data, char *out, size_t cap)
     snprintf(out, cap, "%s/core/formats/car_paint.c", root);
 }
 
+/* studio/paints.txt's line `value` as paints; for the Warrior an empty line is no colors */
+static int parse_colors(const char *value, int model, ModPaint *paints, int *count, char *why, size_t cap)
+{
+    if (model == EXPORT_WARRIOR_MODEL && value[0] == '\0') return *count = 0, 1;
+    return mod_ini_paints_parse(value, paints, count, why, cap);
+}
+
 /* the colors of studio/paints.txt into the car's row of the repo's table, as Copy's colors_state and app_car_copy do; 1, or 0 with `why` */
 static int apply_colors(const char *dir, const char *repo_data, const char *folder, int model, TweakApplied *out, char *why, size_t cap)
 {
@@ -195,7 +204,7 @@ static int apply_colors(const char *dir, const char *repo_data, const char *fold
     int count = 0;
     char err[160] = "";
     value[strcspn(value, "\n")] = '\0';
-    const int parsed = mod_ini_paints_parse(value, paints, &count, err, sizeof err);
+    const int parsed = parse_colors(value, model, paints, &count, err, sizeof err);
     free(value);
     if (!parsed) return say(why, cap, "studio/paints.txt: %s%s", err, "");
     if (count > CAR_TABLE_MAX_PAINTS) return out->colors_skipped = count, 1;   /* the table holds up to CAR_PAINT_MAX: the colors are not compared */
@@ -328,7 +337,7 @@ static int colors_same_as_game(const char *dir, int model)
     int count = 0;
     char err[160] = "";
     value[strcspn(value, "\n")] = '\0';
-    const int parsed = mod_ini_paints_parse(value, paints, &count, err, sizeof err);
+    const int parsed = parse_colors(value, model, paints, &count, err, sizeof err);
     free(value);
     if (!parsed) return 0;
     int same = count == car_paint_count(model);

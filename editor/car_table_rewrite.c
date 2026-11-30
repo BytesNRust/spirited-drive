@@ -85,7 +85,13 @@ static int read_row(Scan *s, const char *stem, int *count, uint8_t own[3], Table
     int declared = 0, n = 0;
     if (!lit(s, "{") || !quoted(s, name, sizeof name) || strcmp(name, stem) != 0 || !lit(s, ",") || !num(s, &declared) || !lit(s, ",") || !rgb(s, own) || !lit(s, ",") || !lit(s, "{"))
         return say(why, why_cap, "the row of %s is not laid out as the writer expects ({ \"STEM\", COUNT, { r, g, b }, { { \"Name\", { r, g, b } }, ... } },)", stem);
-    if (declared < 1 || declared > CAR_TABLE_MAX_PAINTS) return say(why, why_cap, "the row of %s has a count the table does not allow", stem);
+    if (declared < 0 || declared > CAR_TABLE_MAX_PAINTS) return say(why, why_cap, "the row of %s has a count the table does not allow", stem);
+    if (declared == 0) {   /* a row with no paints yet (the Warrior's): `{ { 0 } } },` */
+        if (!lit(s, "{") || !lit(s, "0") || !lit(s, "}") || !lit(s, "}") || !lit(s, "}") || !lit(s, ",")) return say(why, why_cap, "the empty row of %s is not laid out as the writer expects ({ { 0 } } },)", stem);
+        *count = 0;
+        *row_end = s->p;
+        return 1;
+    }
     for (;;) {
         if (n >= CAR_TABLE_MAX_PAINTS) return say(why, why_cap, "the row of %s has more paints than CAR_PAINT_MAX", stem);
         char pn[40];
@@ -109,6 +115,7 @@ static char *row_text(const char *stem, const uint8_t own[3], const TablePaint *
     char *out = malloc(1200);
     if (out == NULL) return NULL;
     size_t used = (size_t)snprintf(out, 1200, "    { \"%s\", %d, { %d, %d, %d },\n      { ", stem, n, own[0], own[1], own[2]);
+    if (n == 0) used += (size_t)snprintf(out + used, 1200 - used, "{ 0 }");
     size_t line = 8;   /* the columns of the paints' line so far: "      { " */
     for (int k = 0; k < n; k++) {
         char e[120];
@@ -132,17 +139,18 @@ static int name_ok(const char *n)
 
 char *car_table_rewrite(const char *src, size_t len, const char *stem, const ModPaint *paints, int count, int *changed, char *before, char *after, char *why, size_t why_cap)
 {
-    static const char DECL[] = "static const CarPaints TABLE[CAR_PAINT_MODELS] = {\n";
+    static const char DECL[] = "static const CarPaints TABLE[CAR_PAINT_ROWS] = {\n";
     if (before != NULL) before[0] = '\0';
     if (after != NULL) after[0] = '\0';
-    if (count < 1 || count > CAR_TABLE_MAX_PAINTS) return say(why, why_cap, "%s", count < 1 ? "the card has no colors: the game needs at least one" : "the game offers up to 8 colors for a car: take the others off the card"), NULL;
+    const int may_be_empty = strcmp(stem, "Traffc") == 0;   /* the Warrior's row starts with none and may go back to that (dep120) */
+    if (count < (may_be_empty ? 0 : 1) || count > CAR_TABLE_MAX_PAINTS) return say(why, why_cap, "%s", count < 1 ? "the card has no colors: the game needs at least one" : "the game offers up to 8 colors for a car: take the others off the card"), NULL;
     for (int k = 0; k < count; k++)
         if (!name_ok(paints[k].name)) return say(why, why_cap, "a color's name cannot be written into the table (1 to 24 printable characters, no quote or backslash): %s", paints[k].name), NULL;
     char *text = malloc(len + 1);
     if (text == NULL) return say(why, why_cap, "%s", "out of memory"), NULL;
     memcpy(text, src, len), text[len] = '\0';
     const char *decl = strstr(text, DECL);
-    if (decl == NULL) return free(text), say(why, why_cap, "car_paint.c has no `%s` line: the table is not as the writer expects", "static const CarPaints TABLE[CAR_PAINT_MODELS] = {"), NULL;
+    if (decl == NULL) return free(text), say(why, why_cap, "car_paint.c has no `%s` line: the table is not as the writer expects", "static const CarPaints TABLE[CAR_PAINT_ROWS] = {"), NULL;
     const char *table_end = strstr(decl, "\n};\n");
     char key[64];
     snprintf(key, sizeof key, "\n    { \"%s\", ", stem);

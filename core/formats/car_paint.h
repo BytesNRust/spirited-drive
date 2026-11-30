@@ -9,7 +9,8 @@
 
 #include <stdint.h>
 
-enum { CAR_PAINT_MODELS = 8, CAR_PAINT_MAX = 8, CAR_PAINT_ENTRIES = 256 };   /* the race models 0..7 (race_models.h's car_model_names) */
+/* the race models 0..7 (race_models.h's car_model_names) have a row each, and so has the Warrior (model 11, dep120): the table's last */
+enum { CAR_PAINT_MODELS = 8, CAR_PAINT_WARRIOR = 11, CAR_PAINT_ROWS = CAR_PAINT_MODELS + 1, CAR_PAINT_MAX = 8, CAR_PAINT_ENTRIES = 256 };
 
 typedef struct {
     const char *name;

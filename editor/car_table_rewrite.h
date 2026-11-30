@@ -17,7 +17,7 @@ extern "C" {
 
 enum { CAR_TABLE_MAX_PAINTS = CAR_PAINT_MAX, CAR_TABLE_LIST = 1200 };   /* the game's table: CAR_PAINT_MAX colours a car (8) */
 
-/* The file's `src` (its text, `len` bytes) with `stem`'s row holding the card's `count` paints (1..CAR_TABLE_MAX_PAINTS; names without a quote or a backslash, printable ASCII).
+/* The file's `src` (its text, `len` bytes) with `stem`'s row holding the card's `count` paints (1..CAR_TABLE_MAX_PAINTS; 0 too for the Warrior's row, "Traffc"; names without a quote or a backslash, printable ASCII).
  * Returns a malloc'd NUL-ended text (free it) when the row differs, with `*changed` 1; the same text copy with `*changed` 0 when the row already has these paints. `before` and `after` (CAR_TABLE_LIST bytes each,
  * when not NULL) are the row's paints as "Name #rrggbb, Name #rrggbb". NULL with `why` in words when the format is not the expected, the row is not there, or the paints cannot be written. */
 char *car_table_rewrite(const char *src, size_t len, const char *stem, const ModPaint *paints, int count, int *changed, char *before, char *after, char *why, size_t why_cap);

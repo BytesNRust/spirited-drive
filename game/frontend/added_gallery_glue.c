@@ -34,6 +34,7 @@
 #include "game/sys/input.h"
 #include "game/sys/palette.h"
 #include "game/sys/pointer.h"
+#include "game/sys/port_extras.h"
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
 #include "game/sys/text.h"
@@ -48,11 +49,9 @@ enum { SHUTTER_TICKS = 9 };
    /* vblanks a shutter frame stays (about 150 ms at 60 Hz) */
 
 /* port (dep59 section 8, the owner's): the Warrior's page. Its year as the owner gave it; its power and weight from its physics
- * (CARSPECS/TRAFFC.PBS, the race's car_model_names[11]); its look fixed: the skin as it comes and its own dark purple, sampled from its
- * Control Central card (CONTROL/WAR1.QFS on Central's palette: the mean of the body's purple, #581C54); (dep120) its photos from the CD's loading pictures (warrior_page.h), that card when one cannot be read */
+ * (CARSPECS/TRAFFC.PBS, the race's car_model_names[11]); its one skin; its own dark purple (warrior_page.h), and (dep120, with Car colours on) the
+ * colours the paint table has for it, none until the owner adds some; its photos from the CD's loading pictures (warrior_page.h), that card when one cannot be read */
 static const char WARRIOR_YEAR[] = "1994", WARRIOR_SPECS[] = "SIMDATA/CARSPECS/TRAFFC.PBS", WARRIOR_CARD[] = "control/war1.qfs";
-static const char WARRIOR_PAINT[] = "Purple";
-static const uint8_t WARRIOR_RGB[3] = { 0x58, 0x1c, 0x54 };
 
 /* port (owner 2026-11-17): the bottom row as the CD showcase pages have it, cut from the 512TR's showcase art (any car's has it; the
  * 512TR's has nothing else light in the row) once a gallery opens; `row_cut` 0 when it could not be read: no bottom row drawn */
@@ -191,11 +190,10 @@ static void warrior_card(Page *p)
     resource_free(data);
     snprintf(c->info.description, sizeof c->info.description, "%s", warrior_page_description(resource_german()));
     c->skins = 1;
-    c->info.paint_count = 1;
-    snprintf(c->info.paints[0].name, sizeof c->info.paints[0].name, "%s", WARRIOR_PAINT);
-    memcpy(c->info.paints[0].rgb, WARRIOR_RGB, 3);
     p->warrior = 1;
-    p->state = (GalleryState){ GALLERY_NEXT, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+    p->state = (GalleryState){ GALLERY_NEXT, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const int count = port_extras_load().extra_liveries != 0 ? car_paint_count(CAR_PAINT_WARRIOR) : 0;
+    warrior_page_colours(c, &p->state, car_paint(CAR_PAINT_WARRIOR, 0), count, port_extras_car_paint(CAR_PAINT_WARRIOR));
 }
 
 /* a tile's picture (dw x dh x 3) from `src` (w x h) cropped to fill, else the placeholder on `ground` */
@@ -519,7 +517,8 @@ int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, const uint8_t scr
         menu_audio_music_service();
         port_log("mark:screen=added_gallery\n");   /* port: the headless walk waits for it */
         const int result = run_page(&p);
-        if (!p.warrior) look_keep(&p);   /* the Warrior's look is fixed: nothing kept */
+        if (!p.warrior) look_keep(&p);
+        else if (!p.state.fixed && !port_extras_set_car_paint(CAR_PAINT_WARRIOR, warrior_page_choice(p.state.paint))) port_log("added gallery: the Warrior's colour was not kept\n");
         if (result == GALLERY_OPEN_RECORDS) {   /* owner 2026-11-18: the car's records, then the page again on the same tile */
             records_screen(&p);
             free(p.still), free(p.art);

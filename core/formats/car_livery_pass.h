@@ -50,7 +50,7 @@ int car_livery_unlamp(uint8_t *cfm, size_t size, const CarLiveryPass *pass);
  * colours (`rgb`, 256 x 3, 8 bits). The race's body shine takes its class maps from it (raster/shine_class.h); the CFM is not changed. Returns the texels marked paint in all. */
 typedef void (*CarLiveryDraftFn)(void *user, int level, const char name[4], int width, int height, const uint8_t *pixels, const uint8_t *keep, const uint8_t rgb[768]);
 int car_livery_draft(uint8_t *cfm, size_t size, const CarLiveryPass *pass, CarLiveryDraftFn fn, void *user);
-/* The draft of a car built as the traffic ones are (the Warrior): the same, plus the high bank's "side", "back" and "topp" (the Warrior's top view), which car_repaint_body_class leaves out. */
+/* The draft of a car built as the traffic ones are (the Warrior): the same, plus the high bank's "side", "back", "topp" (the Warrior's top view) "lite" (its tail lamps in their surround) and "abox" (the panel behind them), which car_repaint_body_class leaves out. */
 int car_livery_draft_whole(uint8_t *cfm, size_t size, const CarLiveryPass *pass, CarLiveryDraftFn fn, void *user);
 
 #endif

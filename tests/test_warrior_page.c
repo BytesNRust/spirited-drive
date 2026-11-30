@@ -1,6 +1,7 @@
 /* The Warrior's page (frontend/warrior_page.h): the car cut out of the CD's loading pictures, and its description. No game data. */
 #include "formats/mod_ini.h"
 #include "game/frontend/warrior_page.h"
+#include "game/sys/port_extras.h"
 #include "test.h"
 
 #include <stdint.h>
@@ -59,8 +60,34 @@ static void test_the_descriptions(void)
     CHECK(strstr(warrior_page_description(1), "geheime Auto") != NULL);
 }
 
+/* the page's Color row: without colours in the table the car's one look, fixed; with them they are offered and the pick is the player's setting */
+static void colours(void)
+{
+    static const CarPaint TWO[2] = { { "Toxic Green", { 9, 200, 9 } }, { "Night", { 8, 8, 20 } } };
+    CarPieceCard c;
+    GalleryState s;
+    memset(&c, 0, sizeof c), memset(&s, 0, sizeof s);
+    c.skins = 1;
+    warrior_page_colours(&c, &s, TWO, 0, PAINT_CATALOGUE);
+    CHECK_EQ_INT(c.info.paint_count, 1);
+    CHECK(strcmp(c.info.paints[0].name, "Purple") == 0 && s.fixed == 1 && s.paint == 1);
+    memset(&c, 0, sizeof c), memset(&s, 0, sizeof s);
+    c.skins = 1;
+    warrior_page_colours(&c, &s, TWO, 2, PAINT_CATALOGUE + 1);
+    CHECK_EQ_INT(c.info.paint_count, 2);
+    CHECK(strcmp(c.info.paints[1].name, "Night") == 0 && c.info.paints[1].rgb[2] == 20);
+    CHECK(s.fixed == 0 && s.paint == 2 && c.skin_masked[0] == 1);
+    warrior_page_colours(&c, &s, TWO, 2, PAINT_OWN);
+    CHECK_EQ_INT(s.paint, 0);
+    warrior_page_colours(&c, &s, TWO, 2, PAINT_CATALOGUE + 5);   /* a choice the table no longer has */
+    CHECK_EQ_INT(s.paint, 0);
+    CHECK_EQ_INT(warrior_page_choice(0), PAINT_OWN);
+    CHECK_EQ_INT(warrior_page_choice(2), PAINT_CATALOGUE + 1);
+}
+
 int main(void)
 {
+    colours();
     test_the_car_is_cut_out();
     test_a_smaller_picture_is_not_read();
     test_three_different_pictures();

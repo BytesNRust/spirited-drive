@@ -152,14 +152,16 @@ static void write_warrior_cfm(const char *rel)
     for (int i = 0; i < 256; i++) pal[3 * i] = (uint8_t)i, pal[3 * i + 1] = pal[3 * i + 2] = (uint8_t)(i / 4);
     memset(side, 200, sizeof side);
     side[9] = side[10] = 0xfe;
-    const ShpiDescEntry e[4] = { { .name = { '!', 'P', 'A', 'L' }, .type = 0x24, .width = 256, .height = 1, .data = pal, .block_size = SHPI_BLOCK_AUTO },
+    const ShpiDescEntry e[6] = { { .name = { '!', 'P', 'A', 'L' }, .type = 0x24, .width = 256, .height = 1, .data = pal, .block_size = SHPI_BLOCK_AUTO },
                                  { .name = { 's', 'i', 'd', 'e' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 1 },
                                  { .name = { 'b', 'a', 'c', 'k' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 2 },
-                                 { .name = { 't', 'o', 'p', 'p' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 3 } };
+                                 { .name = { 't', 'o', 'p', 'p' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 3 },
+                                 { .name = { 'l', 'i', 't', 'e' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 4 },
+                                 { .name = { 'a', 'b', 'o', 'x' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 5 } };
     uint8_t *shpi = NULL, *cfm = NULL;
     size_t shpi_len = 0, len = 0;
     ExchangeError err = { { 0 } };
-    CHECK(shpi_build(e, 4, &shpi, &shpi_len, &err));
+    CHECK(shpi_build(e, 6, &shpi, &shpi_len, &err));
     const uint8_t *const child[CFM_CHILDREN] = { mesh, shpi, mesh, shpi };
     const size_t clen[CFM_CHILDREN] = { sizeof mesh, shpi_len, sizeof mesh, shpi_len };
     CHECK(cfm_build(child, clen, &cfm, &len, &err));
@@ -246,7 +248,7 @@ static void test_table(const char *repo_data)
             CHECK(c->model >= 0 && (c->model < 8 || c->model == 11) && !seen_model[c->model]);   /* the eight, then the Warrior (dep120) */
             CHECK((c->model == 11) == (i == 8));
             seen_model[c->model] = 1;
-            CHECK((car_paint_count(c->model) > 0) == (c->model < 8));   /* the Warrior has no catalogue colours */
+            CHECK(c->model == 11 || car_paint_count(c->model) > 0);   /* the Warrior has only what the owner gives it */
         } else {
             CHECK_EQ_INT(c->model, -1);
         }
@@ -470,11 +472,10 @@ static void test_masks_projects(void)
     CHECK(strstr(why, "did not finish") != NULL);
 }
 
-/* a mask for the Warrior's top view only, all matte */
-static uint8_t *topp_only(void *user, const char name[4], int level, int width, int height)
+/* a mask for one texture of the high detail only (`user`: its name), all matte */
+static uint8_t *one_only(void *user, const char name[4], int level, int width, int height)
 {
-    (void)user;
-    if (level != 0 || memcmp(name, "topp", 4) != 0) return NULL;
+    if (level != 0 || memcmp(name, user, 4) != 0) return NULL;
     uint8_t *m = malloc((size_t)width * (size_t)height);
     if (m != NULL) memset(m, CAR_MASK_MATTE, (size_t)width * (size_t)height);
     return m;
@@ -501,7 +502,8 @@ static void test_the_warrior(void)
     CHECK(exists("warrior/SIMDATA/CARFAMS/TRAFFC.CFM") && exists("warrior/SIMDATA/CARSPECS/TRAFFC.PBS"));
     CHECK(has_line("warrior/mod.ini", "stem=TRAFFC"));
     CHECK(has_line("warrior/mod.ini", "sound_from=traffic"));
-    CHECK(!has_substring("warrior/mod.ini", "(null)") && !has_substring("warrior/mod.ini", "paints=") && !has_substring("warrior/mod.ini", "dash_from="));
+    CHECK(has_substring("warrior/mod.ini", "paints=") == (car_paint_count(11) > 0));
+    CHECK(!has_substring("warrior/mod.ini", "(null)") && !has_substring("warrior/mod.ini", "dash_from="));
     char path[1100];
     snprintf(path, sizeof path, "%s/car_masks/Traffc/side_mask.png", dir);
     size_t n = 0;
@@ -520,10 +522,18 @@ static void test_the_warrior(void)
     snprintf(path, sizeof path, "%s/SIMDATA/CARFAMS/TRAFFC.CFM", dir);
     size_t cfm_size = 0;
     uint8_t *cfm = read_all(path, &cfm_size);
-    const CarLiveryPass pass = { "TRAFFC", 0, 0, topp_only, NULL };
     CHECK(cfm != NULL);
-    if (cfm != NULL) CHECK_EQ_INT(car_livery_unlamp(cfm, cfm_size, &pass), 2);
+    static char TOPP[] = "topp", LITE[] = "lite", ABOX[] = "abox";   /* the tail lamps with their body-coloured surround, and the panel behind them, are textures of their own too */
+    char *const OWN[3] = { TOPP, LITE, ABOX };
+    for (int k = 0; cfm != NULL && k < 3; k++) {
+        const CarLiveryPass pass = { "TRAFFC", 0, 0, one_only, OWN[k] };
+        CHECK_EQ_INT(car_livery_unlamp(cfm, cfm_size, &pass), 2);
+    }
     free(cfm);
+    snprintf(path, sizeof path, "%s/car_masks/Traffc/lite_mask.png", dir);
+    CHECK(access(path, F_OK) == 0);
+    snprintf(path, sizeof path, "%s/car_masks/Traffc/abox_mask.png", dir);
+    CHECK(access(path, F_OK) == 0);
     make_dirs("game/data/car_masks/Traffc");   /* once the owner's masks are in the game: copied, nothing drafted */
     write_mask("game/data/car_masks/Traffc/rear_mask.png", 16, 8, 3);
     path_in(dir, sizeof dir, "warrior2");

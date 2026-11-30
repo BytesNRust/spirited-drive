@@ -1,5 +1,6 @@
 /* See added_gallery_page.h: the colours the SETUP panel previews (dep59 showcase, PR C): the car as it comes (the mean colour of its card),
  * each skin (the mean colour of its first texture that is not a mask) and the page's background tint (the first paint of the mod). */
+#include "formats/car_paint.h"
 #include "game/frontend/added_gallery_page.h"
 
 #include "formats/png.h"
@@ -79,7 +80,8 @@ void added_gallery_tints_make(Page *p)
     char path[CAR_PIECE_DIR_MAX + 16];
     snprintf(path, sizeof path, "%s/card.png", p->card.dir);
     static const uint8_t GREY[3] = { 96, 84, 72 };
-    if (p->warrior || !png_mean(path, p->default_rgb)) memcpy(p->default_rgb, GREY, 3);
+    if (p->warrior) memcpy(p->default_rgb, p->state.fixed ? GREY : car_paint_default(CAR_PAINT_WARRIOR), 3);   /* with colours on offer, the swatch of its own is its purple */
+    else if (!png_mean(path, p->default_rgb)) memcpy(p->default_rgb, GREY, 3);
     memcpy(p->skin_rgb[0], p->default_rgb, 3);
     for (int k = 1; k < p->card.skins && k <= CAR_PIECE_SKINS_MAX; k++) skin_mean(&p->card, k, p->default_rgb, p->skin_rgb[k]);
     p->has_tint = !p->warrior && p->card.info.paint_count > 0;   /* the background takes the mod's first paint: fixed, whatever SETUP picks */

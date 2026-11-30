@@ -119,6 +119,18 @@ cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior:
 cmp -s "$work/r/data/dash_masks/TRAFFC/dash_mask.png" "$repo/data/dash_masks/P911/dash_mask.png" || fail "Warrior: Apply wrote no dash_masks/TRAFFC: $(grep -E '^(status|check|tweak)' "$work/log")"
 grep -q '^tweak traffc-tweak: same as the game' "$work/log" || fail "after Apply the Warrior's tweak is not the game's: $(grep -A3 '^tweak ' "$work/log")"
 
+# ...and a color of the owner's: Add color (a tall window: it is below the fold in 960 x 600), Save, Apply writes it into the Warrior's row; taken off again, Save, Apply leaves the
+# table as it was (the row may have colors already: the new one is counted from what the card has; a full row has no room to try)
+studio $opts --frames 4 --steps tweak-open-row:Traffc,paint-print || fail "Warrior colors: $(tail -3 "$work/log")"
+have=$(grep '^paints:' "$work/log" | tr -cd '#' | wc -c | tr -d ' ')
+cp "$work/r/core/formats/car_paint.c" "$work/table.before"
+if [ "$have" -lt 8 ]; then
+    studio $opts --window 1280x1100 --frames 4 --steps tweak-open-row:Traffc,ui-click:add_color,paint-rgb:$have,9,200,9,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior color: $(grep -E '^(status|check|tweak)|did nothing' "$work/log")"
+    grep -A3 '{ "Traffc", ' "$work/r/core/formats/car_paint.c" | grep -q "{ \"Color $((have + 1))\", { 9, 200, 9 } }" || fail "Warrior: its color is not in the repo's table: $(diff "$work/table.before" "$work/r/core/formats/car_paint.c" | head -6)"
+    studio $opts --window 1280x1100 --frames 4 --steps tweak-open-row:Traffc,ui-click:colour${have}_remove,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior color off: $(grep -E '^(status|check|tweak)|did nothing' "$work/log")"
+    cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior: the color taken off is still in the repo's table: $(diff "$work/table.before" "$work/r/core/formats/car_paint.c" | head -6)"
+fi
+
 # the buttons the list replaces are gone from the menus
 studio $opts --frames 4 --steps print-menu
 for gone in "Export original car" "Open original track" "Add originals" "Copy to game repo" "Locate game"; do

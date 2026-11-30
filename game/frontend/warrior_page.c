@@ -1,6 +1,8 @@
 /* port (dep120): see warrior_page.h. */
 #include "game/frontend/warrior_page.h"
+#include "game/sys/port_extras.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -36,4 +38,23 @@ uint8_t *warrior_page_crop(const uint8_t *pixels, int w, int h, const uint8_t rg
 const char *warrior_page_description(int german)
 {
     return german ? DESCRIPTION_GERMAN : DESCRIPTION;
+}
+
+void warrior_page_colours(CarPieceCard *c, GalleryState *s, const CarPaint *paints, int count, int choice)
+{
+    static const uint8_t PURPLE[3] = { 0x58, 0x1c, 0x54 };   /* sampled from its Control Central card (CONTROL/WAR1.QFS: the mean of the body's purple) */
+    const int offered = count > 0 && paints != NULL;
+    c->info.paint_count = offered ? count : 1;
+    for (int k = 0; k < c->info.paint_count; k++) {
+        snprintf(c->info.paints[k].name, sizeof c->info.paints[k].name, "%.*s", (int)sizeof c->info.paints[k].name - 1, offered ? paints[k].name : "Purple");
+        memcpy(c->info.paints[k].rgb, offered ? paints[k].rgb : PURPLE, 3);
+    }
+    s->fixed = !offered;
+    s->paint = !offered ? 1 : choice >= PAINT_CATALOGUE && choice - PAINT_CATALOGUE < count ? choice - PAINT_CATALOGUE + 1 : 0;
+    c->skin_masked[0] = (uint8_t)offered;   /* Color applies to a skin with masks */
+}
+
+int warrior_page_choice(int paint)
+{
+    return paint > 0 ? PAINT_CATALOGUE + paint - 1 : PAINT_OWN;
 }

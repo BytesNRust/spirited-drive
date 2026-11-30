@@ -22,6 +22,12 @@ static void test_table(void)
     CHECK_EQ_INT(car_paint_count(-1), 0);
     CHECK_EQ_INT(car_paint_count(CAR_PAINT_MODELS), 0);
     CHECK(car_paint(-1, 0) == NULL);
+    /* dep120: the Warrior (model 11) has a row of its own: its purple, and no colours until the owner adds some (it never had a catalogue) */
+    static const uint8_t PURPLE[3] = { 0x58, 0x1c, 0x54 };
+    CHECK(car_paint_default(CAR_PAINT_WARRIOR) != NULL && memcmp(car_paint_default(CAR_PAINT_WARRIOR), PURPLE, 3) == 0);
+    CHECK(car_paint(CAR_PAINT_WARRIOR, car_paint_count(CAR_PAINT_WARRIOR)) == NULL);
+    for (int model = CAR_PAINT_MODELS; model <= CAR_PAINT_WARRIOR + 1; model++)
+        if (model != CAR_PAINT_WARRIOR) CHECK(car_paint_count(model) == 0 && car_paint_default(model) == NULL);
 }
 
 /* a body of four red tones (entries 10..13, the middle two heavy) among a glass entry 1, a tyre entry 2 and trim entry 3 */

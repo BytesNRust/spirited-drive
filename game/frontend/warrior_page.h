@@ -3,6 +3,9 @@
 #ifndef TNFS_WARRIOR_PAGE_H
 #define TNFS_WARRIOR_PAGE_H
 
+#include "formats/car_paint.h"
+#include "game/frontend/added_gallery.h"
+
 #include <stdint.h>
 
 enum {
@@ -21,5 +24,11 @@ uint8_t *warrior_page_crop(const uint8_t *pixels, int w, int h, const uint8_t rg
 
 /* the description, in German or in English; ASCII only (the page's faces) */
 const char *warrior_page_description(int german);
+
+/* the page's Color row into the card `c` and the state `s`: with no paints (`count` 0: the table has none, or Car colours is off) the car's one
+ * look, "Purple", fixed; else the `count` paints of `paints`, the one picked from the player's setting `choice` (port_extras_car_paint) */
+void warrior_page_colours(CarPieceCard *c, GalleryState *s, const CarPaint *paints, int count, int choice);
+/* the setting the page's pick `paint` (0 the car's own, k the k-th) is kept as */
+int warrior_page_choice(int paint);
 
 #endif

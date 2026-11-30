@@ -124,6 +124,29 @@ static void count_and_names(const char *src, size_t len)
     CHECK(car_table_rewrite(src, len, "P911", slash, 1, &changed, NULL, NULL, why, sizeof why) == NULL);
 }
 
+/* dep120: the Warrior's row starts with no colours; the first ones go in and read back */
+static void warrior_row(const char *src, size_t len)
+{
+    char why[300] = "", before[CAR_TABLE_LIST], after[CAR_TABLE_LIST];
+    ModPaint p[2] = { { .name = "Toxic Green", .rgb = { 9, 200, 9 } }, { .name = "Night", .rgb = { 8, 8, 20 } } };
+    int changed = -1;
+    char *out = car_table_rewrite(src, len, "Traffc", p, 2, &changed, before, after, why, sizeof why);
+    if (out == NULL) fprintf(stderr, "Traffc: %s\n", why);
+    CHECK(out != NULL && changed == 1);
+    if (out == NULL) return;
+    CHECK(strstr(out, "{ \"Traffc\", 2, { 88, 28, 84 },") != NULL && strstr(out, "{ \"Night\", { 8, 8, 20 } }") != NULL);
+    char *again = car_table_rewrite(out, strlen(out), "Traffc", p, 2, &changed, NULL, NULL, why, sizeof why);
+    CHECK(again != NULL && changed == 0 && strcmp(again, out) == 0);
+    free(again);
+    /* ...and all of them taken off again: the empty row back, which only the Warrior's may be */
+    char *none = car_table_rewrite(out, strlen(out), "Traffc", p, 0, &changed, NULL, NULL, why, sizeof why);
+    CHECK(none != NULL && changed == 1 && strstr(none, "{ \"Traffc\", 0, { 88, 28, 84 },\n      { { 0 } } },\n};") != NULL);
+    char *still = none != NULL ? car_table_rewrite(none, strlen(none), "Traffc", p, 0, &changed, NULL, NULL, why, sizeof why) : NULL;
+    CHECK(still != NULL && changed == 0 && strcmp(still, none) == 0);
+    CHECK(car_table_rewrite(src, len, "P911", p, 0, &changed, NULL, NULL, why, sizeof why) == NULL && strstr(why, "at least one") != NULL);
+    free(still), free(none), free(out);
+}
+
 static void refusals(const char *src, size_t len)
 {
     char why[300];
@@ -133,7 +156,7 @@ static void refusals(const char *src, size_t len)
     p[0].rgb[0] ^= 1;
     CHECK(car_table_rewrite(src, len, "TRAFFC", p, n, &changed, NULL, NULL, why, sizeof why) == NULL && strstr(why, "no row for TRAFFC") != NULL);   /* a car without a row */
     struct { const char *from, *to; const char *word; } odd[] = {
-        { "static const CarPaints TABLE[CAR_PAINT_MODELS] = {", "static const CarPaints TABLE2[CAR_PAINT_MODELS] = {", "no `static const" },
+        { "static const CarPaints TABLE[CAR_PAINT_ROWS] = {", "static const CarPaints TABLE2[CAR_PAINT_ROWS] = {", "no `static const" },
         { "{ \"P911\", 8, { 16, 56, 72 },", "{ \"P911\", 8, { 16, 56 },", "row of P911 is not laid out" },
         { "{ \"P911\", 8, { 16, 56, 72 },", "{ \"P911\", 7, { 16, 56, 72 },", "count" },
         { "{ \"Black\", { 14, 14, 16 } }", "{ \"Black\", { 14, 14, 16, 1 } }", "paint of P911 is not laid out" },
@@ -205,6 +228,7 @@ int main(int argc, char **argv)
     if (src == NULL) return fprintf(stderr, "cannot read %s\n", path), 1;
     every_row(src, len);
     count_and_names(src, len);
+    warrior_row(src, len);
     refusals(src, len);
     compiles(argv[1], src, len);
     free(src);

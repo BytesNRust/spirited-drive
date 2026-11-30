@@ -25,8 +25,9 @@ typedef struct {
     CarPaint paints[CAR_PAINT_MAX];
 } CarPaints;
 
-/* by the race model (race_models.h's car_model_names): TSupra, LDiabl, P911, CZR1, F512TR, DVIPER, ANSX, MRX7 */
-static const CarPaints TABLE[CAR_PAINT_MODELS] = {
+/* by the race model (race_models.h's car_model_names): TSupra, LDiabl, P911, CZR1, F512TR, DVIPER, ANSX, MRX7; then the Warrior, which no catalogue
+ * has: its row starts empty, for the colours the owner picks in Studio */
+static const CarPaints TABLE[CAR_PAINT_ROWS] = {
     { "TSupra", 6, { 164, 24, 24 },
       { { "Super White", { 244, 244, 242 } }, { "Alpine Silver Metallic", { 169, 173, 178 } },
         { "Baltic Blue Metallic", { 60, 107, 142 } }, { "Black", { 20, 20, 20 } }, { "Deep Jewel Green", { 17, 56, 51 } },
@@ -58,16 +59,24 @@ static const CarPaints TABLE[CAR_PAINT_MODELS] = {
       { { "Brilliant Black", { 17, 17, 17 } }, { "Crystal White", { 242, 242, 238 } },
         { "Silver Stone Metallic", { 169, 173, 178 } }, { "Blaze Red", { 200, 40, 30 } },
         { "Brave Blue Pearl", { 8, 10, 98 } }, { "Montego Blue Pearl", { 21, 38, 63 } } } },
+    { "Traffc", 0, { 88, 28, 84 },
+      { { 0 } } },
 };
+
+/* the table's row of a race model, -1 for one without */
+static int row_of(int model)
+{
+    return model >= 0 && model < CAR_PAINT_MODELS ? model : model == CAR_PAINT_WARRIOR ? CAR_PAINT_MODELS : -1;
+}
 
 int car_paint_count(int model)
 {
-    return model >= 0 && model < CAR_PAINT_MODELS ? TABLE[model].count : 0;
+    return row_of(model) >= 0 ? TABLE[row_of(model)].count : 0;
 }
 
 const CarPaint *car_paint(int model, int k)
 {
-    return k >= 0 && k < car_paint_count(model) ? &TABLE[model].paints[k] : NULL;
+    return k >= 0 && k < car_paint_count(model) ? &TABLE[row_of(model)].paints[k] : NULL;
 }
 
 static const int BLACK_MAX = 32;   /* a catalogue paint is a black when none of its channels passes this */
@@ -75,7 +84,7 @@ static const int BLACK_MAX = 32;   /* a catalogue paint is a black when none of 
 const CarPaint *car_paint_black_of(const char *stem)
 {
     if (stem == NULL) return NULL;
-    for (int model = 0; model < CAR_PAINT_MODELS; model++) {
+    for (int model = 0; model < CAR_PAINT_ROWS; model++) {
         if (strcasecmp(TABLE[model].name, stem) != 0) continue;
         const CarPaint *best = NULL;
         int best_top = BLACK_MAX + 1;
@@ -91,7 +100,7 @@ const CarPaint *car_paint_black_of(const char *stem)
 
 const uint8_t *car_paint_default(int model)
 {
-    return model >= 0 && model < CAR_PAINT_MODELS ? TABLE[model].own : NULL;
+    return row_of(model) >= 0 ? TABLE[row_of(model)].own : NULL;
 }
 
 static float lightness(const float c[3]) { return 0.30f * c[0] + 0.59f * c[1] + 0.11f * c[2]; }
