@@ -66,7 +66,8 @@ printf 'app\n' > "$linux/dist/Spirited-Drive-9.8.7-linux-x86_64.AppImage"
 printf 'deb\n' > "$linux/dist/Spirited-Drive-9.8.7-linux-amd64.deb"
 if command -v sha256sum >/dev/null 2>&1; then shim=; else shim='sha256sum() { shasum -a 256 "$@"; };'; fi
 if [ -n "$step" ] && (cd "$linux" && bash -eo pipefail -c "$shim$step") >/dev/null 2>&1; then
-    cmp -s "$linux/dist/Spirited-Drive-9.8.7-linux-x86_64.AppImage" "$linux/dist/Spirited-Drive-linux-x86_64.AppImage" || bad "the fixed-name AppImage is not a copy of the versioned one"
+    # by their checksums, not by cmp: the release's Windows job runs this test and its MSYS2 has no diffutils
+    [ -f "$linux/dist/Spirited-Drive-linux-x86_64.AppImage" ] && [ "$(sha < "$linux/dist/Spirited-Drive-9.8.7-linux-x86_64.AppImage")" = "$(sha < "$linux/dist/Spirited-Drive-linux-x86_64.AppImage")" ] || bad "the fixed-name AppImage is not a copy of the versioned one"
     [ "$(ls "$linux/dist" | grep -c '\.deb$')" = 1 ] || bad "something besides the AppImage got a second name"
     printf 'a\n' > "$linux/dist/a.dmg"; printf 'b\n' > "$linux/dist/a-windows-x64.zip"; printf 'c\n' > "$linux/dist/a-setup.exe"
     (cd "$linux/dist" && sha a.dmg > SHA256SUMS-macos.txt && sha a-windows-x64.zip a-setup.exe > SHA256SUMS-windows.txt)
