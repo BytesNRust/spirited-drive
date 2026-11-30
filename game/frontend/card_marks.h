@@ -7,6 +7,8 @@
 #ifndef TNFS_CARD_MARKS_H
 #define TNFS_CARD_MARKS_H
 
+#include "game/race/session_rules.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -23,6 +25,14 @@ typedef struct {
  * not take is left out: a stage (0..2) has no reverse and no laps, Lost Vegas (8) and the hidden track (9) no mirror and no
  * rally, and Lost Vegas is always the night, whatever time was picked. */
 CardWords card_words_of(int track, int mirror, int reverse, int rally, int weather, int light_time, int laps);
+
+/* The conditions the card's words and picture are made from: reverse and lunar are picks (0/1), weather a WEATHER_*, light_time a LIGHT_TIME_*, laps the custom
+ * count (0: none) on the way in and the card's count on the way out */
+typedef struct { int reverse, weather, light_time, lunar, laps; } CardConditions;
+
+/* `own` as this machine's settings have them, `race_laps` the race's own count. In a link game the laps are the race's (a custom count is not raced there);
+ * `host`, a guest's lobby rules (lobby_rules.h; NULL: none, or not a guest), gives the rest */
+CardConditions card_conditions_of(CardConditions own, int link_game, int race_laps, const SessionRules *host);
 
 /* The mirror art's own white "Mirror" wiped: a copy of the mirror picture (a bank's bitmap entry: 16-byte header, the
  * size at 4 and 6, the place at 12 and 14, then width x height texels) whose box CARD_WORD_X0..X1 x CARD_WORD_Y0..Y1 takes the

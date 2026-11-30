@@ -1,6 +1,7 @@
 /* The link game's messages (link_sync.h): in through 00446058's handlers,
  * out through 00445e00, and the links that drop, go or join. */
 #include "game/frontend/link_sync.h"
+#include "game/race/lobby_rules.h"
 
 #include "game/frontend/menu_glue.h"
 #include "game/sys/port_log.h"
@@ -117,8 +118,9 @@ void link_chat_in(uint32_t link, const uint8_t *data)
     L->chat_line = c.line, L->chat_arrived = c.unknown_4b9062;
 }
 
-static void on_settings(uint32_t link, const uint8_t *data)
+static void on_settings(uint32_t link, const uint8_t *data, int32_t size)
 {
+    if (menu_words.mode_menu == 0) lobby_rules_take(data, size);   /* port: a guest's: the host's rules after the settings; the redraw is the settings' */
     RaceNetSettingsIn s = { 0, menu_words.mode_menu, L->settings, L->unknown_4f8138, L->flags_a[7] };
     static const RaceNetSettingsInOps ops = { NULL, lock, lock, slot_of };
     race_net_on_settings(&ops, &s, link, data);
@@ -173,7 +175,7 @@ static void handle(void *ctx, int16_t kind, uint32_t link, const uint8_t *data, 
         break;
     }
     case 6: link_chat_in(link, data); break;
-    case 7: on_settings(link, data); break;
+    case 7: on_settings(link, data, size); break;
     case 8: on_state(data); break;
     case 9: break;  /* 0045156c: the serial / modem link's hello, not sent over the network */
     case 10: on_stand_ins(link, data); break;

@@ -82,6 +82,10 @@ The record is `TNFSSYN1`, a version byte, then one byte per field in the order o
 Version 4 added the night as a last byte: byte 20 still says dusk for it, since a reader refuses the whole record with a time past dusk there, so a guest
 older than version 4 races a night host at dusk.
 
+In the lobby the host sends the same record after its settings message (kind 7), and sends the settings again when its rules change by themselves. A guest's
+track card shows the host's weather, time, way round and moon from it. An older guest copies the settings' own bytes and ignores the rest; with an older host
+the card shows the guest's own settings. In a link game the card's laps are the race's, on both sides (a custom count is not raced there).
+
 ### Testing it
 
 `tools/link_loopback.sh BUILD_DIR finish|continue|quit|quitclick [OUT_DIR]` runs a host and a guest on one machine (UDP on localhost, SDL dummy drivers).

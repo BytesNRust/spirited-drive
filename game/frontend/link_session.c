@@ -1,6 +1,7 @@
 /* The link game's session (link_game.h): hosting, joining, giving up, and
  * the words they reset. */
 #include "game/frontend/link_sync.h"
+#include "game/race/lobby_rules.h"
 
 #include "game/frontend/frontend.h"
 #include "game/frontend/menu_glue.h"
@@ -106,6 +107,7 @@ int32_t link_host(const char *name)
                       L->queue.count, (const uint8_t *)frontend_player_name, L->state, L->session_name,
                       L->unknown_50a360 };
     static const RaceNetHostOps ops = { NULL, host_reset, create, message, shut_down, release };
+    lobby_rules_forget();   /* port: a new game's rules are sent, whatever the last one's were */
     const int32_t r = race_net_host_start(&ops, &h, (const uint8_t *)name);
     menu_words.mode_menu = h.host, menu_words.link_lost = h.dropped, menu_words.link_game = h.play;
     L->unknown_4bc6ac = h.unknown_4bc6ac, menu_words.intro_seen = h.unknown_4fbb0c, L->joined = h.joined;
@@ -136,6 +138,7 @@ static void connect_out(const RaceNetConnect *c)
 static int32_t c_connect(void *ctx, uint32_t session, const uint8_t *address, const uint8_t *password)
 {
     (void)session;
+    lobby_rules_forget();   /* port: no rules of an earlier host's */
     connect_out(ctx);
     const int32_t r = net_runtime_set_game(&L->rt, &L->session.s, address, (const char *)password);
     connect_in(ctx);

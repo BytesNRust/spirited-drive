@@ -2,6 +2,7 @@
 #include "game/frontend/central_banner.h"
 #include "game/frontend/central_run.h"
 #include "game/race/car_registry.h"
+#include "game/race/lobby_rules.h"
 
 #include "game/frontend/card_marks.h"
 #include "game/frontend/lunar_card.h"
@@ -154,7 +155,8 @@ void central_track_art(CentralRun *r)
     const int plain = r->ops->card_plain != NULL && r->ops->card_plain(r->ops->ctx);   /* port (dep64): Restomod's card */
     /* port: the moon's picture follows the Lunar pick (dep59 Lunar L2, track_pick.h), so the rally's word carries it too (bit 8): Lunar
      * and Rusty's rally are the same track and variants */
-    const int lunar_now = track_pick_lunar() != 0;
+    const SessionRules *const host = st->lost != 0 ? lobby_rules_get() : NULL;   /* port (online): a link game's guest: the host's moon */
+    const int lunar_now = host != NULL ? host->lunar_springs != 0 : track_pick_lunar() != 0;
     const int r_now = (*st->variant_r != 0) | lunar_now << 8 | plain << 9;   /* port (dep64): and the card's kind, Restomod's or the exe's */
     /* the records and the picture follow the rally when both variants are on (variant_rule.h); Restomod's card is the track's
      * own picture, or the exe's mirror art when the mirror is on, whatever the rest (dep64) */

@@ -245,8 +245,26 @@ static void test_an_added_tracks_card_is_a_stages(void)
     track_registry_clear();
 }
 
+/* a link game's card: the race's laps, and on a guest the host's way round, weather, time and moon, whatever its own settings say */
+static void test_a_link_games_card_shows_what_will_be_raced(void)
+{
+    const CardConditions own = { 0, 2, 0, 0, 12 };   /* the guest's: forward, rain, midday, 12 laps of its own */
+    SessionRules host;
+    memset(&host, 0, sizeof host);
+    host.reverse = 1, host.weather = 1, host.light_time = 3, host.lunar_springs = 1;
+    CardConditions c = card_conditions_of(own, 0, 4, NULL);   /* no link game: its own, its custom laps */
+    CHECK(c.reverse == 0 && c.weather == 2 && c.light_time == 0 && c.lunar == 0 && c.laps == 12);
+    c = card_conditions_of((CardConditions){ 1, 0, 2, 1, 0 }, 0, 4, NULL);
+    CHECK(c.reverse == 1 && c.light_time == 2 && c.lunar == 1 && c.laps == 4);
+    c = card_conditions_of(own, 1, 4, &host);
+    CHECK(c.reverse == 1 && c.weather == 1 && c.light_time == 3 && c.lunar == 1 && c.laps == 4);
+    c = card_conditions_of(own, 1, 8, NULL);   /* the host, or a guest of an older one: its own, the race's laps */
+    CHECK(c.reverse == 0 && c.weather == 2 && c.light_time == 0 && c.lunar == 0 && c.laps == 8);
+}
+
 int main(void)
 {
+    test_a_link_games_card_shows_what_will_be_raced();
     test_the_arrows_step_the_tracks_alone();
     test_the_exe_order_is_kept();
     test_an_edition_walks_its_tracks();

@@ -6,6 +6,8 @@
 #include "formats/edition_ini.h"
 #include "game/frontend/showcase.h"
 #include "game/race/car_registry.h"
+#include "game/race/lobby_rules.h"
+#include "game/race/lunar_springs.h"
 #include "game/sys/track_registry.h"
 
 #include <stdio.h>
@@ -288,6 +290,53 @@ static void test_no_track_card_loader(void)
     track_registry_clear();
 }
 
+/* a link game's guest takes the card's picture from the host's lobby rules (lobby_rules.h): the host's Lunar Springs is the moon's picture, whatever the
+ * guest's own pick; outside a link game, rules left over from one change nothing */
+static char moon_path[96];
+static int moon_loads;
+static int32_t load_moon(void *ctx, const char *path, int32_t flags)
+{
+    (void)ctx, (void)flags;
+    if (strstr(path, "moon") != NULL) moon_loads++, snprintf(moon_path, sizeof moon_path, "%s", path);
+    return 0;
+}
+static int restomods_card(void *ctx) { (void)ctx; return 1; }
+
+static int rusty_rally_draws_the_moon(int link_game)
+{
+    static int32_t art[8];
+    static const uint8_t pal[0x400];
+    static int32_t variant_m, variant_r = 1;
+    int16_t track_word = LUNAR_TRACK_RUSTY, race_word = 0;
+    ControlCentralOps o = { 0 };
+    o.load_bank = load_moon, o.shape = shape, o.blit = blit, o.free = art_free, o.card_plain = restomods_card;
+    ControlCentralState st = { 0 };
+    st.track = &track_word, st.race_type = &race_word, st.variant_m = &variant_m, st.variant_r = &variant_r, st.was = was, st.art = art, st.paths = "";
+    st.lost = (int16_t)link_game;
+    CentralRun r = { 0 };
+    r.st = &st, r.ops = &o, r.pal = pal;
+    was[WAS_TRACK] = CENTRAL_NO_ART;
+    art[ART_TRACK] = 0;
+    moon_loads = 0;
+    central_track_art(&r);
+    return moon_loads > 0;
+}
+
+static void test_a_guests_card_picture_is_the_hosts_moon(void)
+{
+    uint8_t settings[RACE_NET_SETTINGS] = { RACE_NET_SETTINGS_KIND }, message[LOBBY_SETTINGS_MAX];
+    SessionRules host;
+    memset(&host, 0, sizeof host);
+    host.lunar_springs = 1;
+    lobby_rules_forget();
+    CHECK(!rusty_rally_draws_the_moon(1));
+    const int32_t size = lobby_rules_append(settings, &host, message);
+    lobby_rules_take(message, size);
+    CHECK(rusty_rally_draws_the_moon(1));
+    CHECK(!rusty_rally_draws_the_moon(0));
+    lobby_rules_forget();
+}
+
 /* dep59 section 4 (the owner's carousel): in Restomod outside a tournament the player's card opens one carousel over the edition's lineup.
  * An original's showcase leaves on its Next / Previous (showcase_carousel), an added car's page hands back on an original (added_gallery),
  * and the next car in the edition's order (wrapping, the Warrior passed over: no page yet) opens; Done ends on the car shown, picked. In
@@ -409,6 +458,7 @@ int main(void)
     test_no_art_is_no_car();
     test_added_cards();
     test_an_added_track_card();
+    test_a_guests_card_picture_is_the_hosts_moon();
     test_no_track_card_loader();
     test_an_added_car_card_opens_nothing();
     CHECK_EQ_INT(click(5), 1);

@@ -5,11 +5,13 @@
 #include "game/frontend/link_central.h"
 
 #include "game/frontend/frontend.h"
+#include "game/frontend/link_rules.h"
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/net_host.h"
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
+#include "game/race/lobby_rules.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -110,13 +112,33 @@ static const uint8_t *fake_host_track(const uint8_t *data, int32_t size, uint8_t
 
 static void sync_send(void *ctx, uint32_t link, const uint8_t *data, int32_t size)
 {
-    uint8_t copy[RACE_NET_SETTINGS];
-    sync_out(ctx), link_send(link, fake_host_track(data, size, copy), size), sync_in(ctx);
+    uint8_t copy[RACE_NET_SETTINGS], message[LOBBY_SETTINGS_MAX];
+    const uint8_t *out = fake_host_track(data, size, copy);
+    if (menu_words.mode_menu != 0 && size == RACE_NET_SETTINGS) {   /* port: the host's settings take its rules after them (lobby_rules.h) */
+        SessionRules rules;
+        link_rules_compose(NULL, 0, &rules);
+        size = lobby_rules_append(out, &rules, message), out = message;
+    }
+    sync_out(ctx), link_send(link, out, size), sync_in(ctx);
+}
+
+/* port: a host's rules changed by themselves (the weather, the time, the mode move none of the settings' words) send the settings again; looked at twice
+ * a second, since composing them reads the mode's file */
+static void host_rules_watch(void)
+{
+    enum { EVERY = 50 };   /* ticks of the 100 Hz clock */
+    static uint32_t looked;
+    if (menu_words.link_game == 0 || menu_words.mode_menu == 0 || (uint32_t)link_clock() - looked < EVERY) return;
+    looked = (uint32_t)link_clock();
+    SessionRules rules;
+    link_rules_compose(NULL, 0, &rules);
+    if (lobby_rules_due(&rules)) L->flags_a[7] = 1;   /* 0050a5ba: as a guest's choice come in, the host's next 004104d0 sends */
 }
 
 void link_sync(void)
 {
     if (M == NULL) return;
+    host_rules_watch();
     RaceNetSync s;
     sync_in(&s);
     const RaceNetSyncOps ops = { &s, sync_service, lock, lock, sync_poll, sync_send, sync_menu };

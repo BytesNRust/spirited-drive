@@ -41,6 +41,14 @@ CardWords card_words_of(int track, int mirror, int reverse, int rally, int weath
     return w;
 }
 
+CardConditions card_conditions_of(CardConditions own, int link_game, int race_laps, const SessionRules *host)
+{
+    CardConditions c = own;
+    c.laps = !link_game && own.laps > 0 ? own.laps : race_laps;
+    if (host != NULL) c.reverse = host->reverse != 0, c.weather = host->weather, c.light_time = host->light_time, c.lunar = host->lunar_springs != 0;
+    return c;
+}
+
 static int le16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
 
 /* the normal picture's row lined up with the mirror's row j, or -1 when it cannot stand in for the word's texels */
