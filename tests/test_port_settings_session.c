@@ -1,5 +1,6 @@
 /* The port's settings in a session: the host's rules over the player's own settings while one is set, the settings a race keeps, and the menu's changes between races. */
 #include "port_settings_fixture.h"
+#include "game/frontend/link_rules.h"
 
 /* a wet race: rain_grip on and the weather rain, both */
 static void test_rain_grip_needs_the_rain(void)
@@ -168,8 +169,59 @@ static void test_the_host_decides_the_snow(void)
     session_rules_set(NULL);
 }
 
+/* the rules a host in `mode` composes, as a guest reads them off the wire; the host's Restomod file keeps the night whatever mode it is in */
+static SessionRules hosted_after_a_restomod_night(int mode)
+{
+    start_restomod_with(WEATHER_CLEAR);
+    PortSettings s = port_settings_load();
+    s.light_time = LIGHT_TIME_NIGHT;
+    CHECK(port_settings_save(&s));
+    CHECK(port_profile_select(mode));
+    static const uint8_t records[SESSION_SLOTS * 0x40];
+    SessionRules composed, got;
+    link_rules_compose(records, 0, &composed);
+    uint8_t wire[SESSION_RULES_SIZE];
+    session_rules_put(&composed, wire);
+    memset(&got, 0, sizeof got);
+    CHECK_EQ_INT(session_rules_get(wire, sizeof wire, &got), 1);
+    return got;
+}
+
+/* a Restomod guest, its own file by day, under those rules: the time its race is lit with */
+static int guests_time(const SessionRules *host)
+{
+    start_restomod_with(WEATHER_CLEAR);
+    session_rules_set(host);
+    const int t = port_light_time();
+    session_rules_set(NULL);
+    return t;
+}
+
+static void test_a_night_host_gives_a_night_race(void)
+{
+    unsetenv("TNFS_LIGHT_TIME");
+    const SessionRules host = hosted_after_a_restomod_night(PROFILE_RESTOMOD);
+    CHECK_EQ_INT(host.light_time, LIGHT_TIME_NIGHT);
+    CHECK_EQ_INT(guests_time(&host), LIGHT_TIME_NIGHT);
+    clear_files();
+}
+
+/* Stock and Restored keep the day (their light time is not the player's to set): a night kept by Restomod does not reach the guest */
+static void test_a_stock_or_restored_host_sends_no_night(void)
+{
+    unsetenv("TNFS_LIGHT_TIME");
+    for (int mode = PROFILE_STOCK; mode <= PROFILE_RESTORED; mode++) {
+        const SessionRules host = hosted_after_a_restomod_night(mode);
+        CHECK_EQ_INT(host.light_time, LIGHT_TIME_DAY);
+        CHECK_EQ_INT(guests_time(&host), LIGHT_TIME_DAY);
+    }
+    clear_files();
+}
+
 int main(void)
 {
+    test_a_night_host_gives_a_night_race();
+    test_a_stock_or_restored_host_sends_no_night();
     test_the_host_decides_the_snow();
     test_a_save_during_a_race_keeps_the_machines_weather();
     test_a_menu_change_between_two_races_takes_effect();

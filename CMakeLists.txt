@@ -1554,6 +1554,7 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
     target_compile_definitions(test_item_art PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_port_icon_ours PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_sources(test_data_check PRIVATE tests/iso_build.c)   # the synthetic images of the ISO checks
+    target_sources(test_port_settings_session PRIVATE game/frontend/link_rules.c tests/link_rules_stubs.c)   # the rules a host composes (the executable's file)
     target_compile_definitions(test_data_check PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_exe_image PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_exe_tables_menu PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

@@ -1,6 +1,7 @@
 /* The online session's shared rules (session_rules.h): the record, the trailer it rides in after the setup's chunks, and what a receiver without the trailer does with it. */
 #include "game/race/race_net.h"
 #include "game/race/session_rules.h"
+#include "game/sys/port_settings.h"
 #include "tests/test.h"
 
 #include <string.h>
@@ -59,7 +60,7 @@ static void test_snow_weather_rides_at_the_end(void)
     uint8_t buf[SESSION_RULES_SIZE];
     SessionRules r = sample(), got;
     session_rules_put(&r, buf);
-    CHECK_EQ_INT(buf[SESSION_VERSION_AT], 3);
+    CHECK_EQ_INT(buf[SESSION_VERSION_AT], SESSION_RULES_VERSION);
     CHECK_EQ_INT(buf[SESSION_SNOW_AT], 1);
     CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
     CHECK_EQ_INT(got.snow_weather, 1);
@@ -168,7 +169,7 @@ static void test_the_variants_ride_after_the_snow(void)
     uint8_t buf[SESSION_RULES_SIZE];
     SessionRules r = sample(), got;
     r.mirror = 1, r.rally = 0;
-    CHECK_EQ_INT(session_rules_put(&r, buf), 32);
+    CHECK_EQ_INT(session_rules_put(&r, buf), SESSION_RULES_SIZE);
     CHECK_EQ_INT(buf[SESSION_MIRROR_AT], 1);
     CHECK_EQ_INT(buf[SESSION_RALLY_AT], 0);
     CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
@@ -180,7 +181,7 @@ static void test_the_variants_ride_after_the_snow(void)
     buf[SESSION_RALLY_AT] = 2;                                               /* not a switch */
     CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 0);
     session_rules_put(&r, buf);
-    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V2, &got), 0);   /* a version 3 record cut short */
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V2, &got), 0);   /* a record cut short */
     buf[SESSION_VERSION_AT] = 2;                                             /* an older host's: 30 bytes, no variants */
     got.mirror = 7;
     CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V2, &got), 1);
@@ -188,8 +189,40 @@ static void test_the_variants_ride_after_the_snow(void)
     CHECK_EQ_INT(got.snow_weather, 1);
 }
 
+/* the night (version 4): byte 20 keeps the dusk, which every release's reader takes (it refuses the whole record past it), and a byte at the end says night */
+static void test_the_night_rides_at_the_end(void)
+{
+    uint8_t buf[SESSION_RULES_SIZE];
+    SessionRules r = sample(), got;
+    r.light_time = LIGHT_TIME_NIGHT;
+    CHECK_EQ_INT(session_rules_put(&r, buf), 33);
+    CHECK_EQ_INT(buf[SESSION_VERSION_AT], 4);
+    CHECK_EQ_INT(buf[20], LIGHT_TIME_DUSK);
+    CHECK_EQ_INT(buf[SESSION_NIGHT_AT], 1);
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
+    CHECK_EQ_INT(got.light_time, LIGHT_TIME_NIGHT);
+    CHECK_MEM(&got, &r, sizeof r);
+    for (int t = LIGHT_TIME_DAY; t <= LIGHT_TIME_DUSK; t++) {
+        r.light_time = (uint8_t)t;
+        session_rules_put(&r, buf);
+        CHECK_EQ_INT(buf[20], t);
+        CHECK_EQ_INT(buf[SESSION_NIGHT_AT], 0);
+        CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
+        CHECK_EQ_INT(got.light_time, t);
+    }
+    buf[SESSION_NIGHT_AT] = 2;                                          /* not a switch */
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 0);
+    r.light_time = LIGHT_TIME_NIGHT;
+    session_rules_put(&r, buf);
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V3, &got), 0);   /* a version 4 record cut short */
+    buf[SESSION_VERSION_AT] = 3;                                        /* an older host's: 32 bytes, its dusk is a dusk */
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V3, &got), 1);
+    CHECK_EQ_INT(got.light_time, LIGHT_TIME_DUSK);
+}
+
 int main(void)
 {
+    test_the_night_rides_at_the_end();
     test_round_trip();
     test_the_variants_ride_after_the_snow();
     test_refuses_what_is_not_the_record();

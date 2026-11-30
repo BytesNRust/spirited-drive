@@ -36,7 +36,7 @@ void link_rules_compose(const uint8_t *records, int humans, SessionRules *out)
     out->snow_weather = port_snow_weather() != 0;
     out->liveries = e.extra_liveries != 0;
     out->time_of_day = clamp(drive_menus_on ? drive_menus.time_of_day : 1, 2);
-    out->light_time = clamp(port_light_time(), 2);
+    out->light_time = clamp(port_light_time(), LIGHT_TIME_NIGHT);
     out->variants = 1;   /* port (dep56): the host's variants, as its race runs them */
     out->mirror = drive_menus_on && drive_menus.variant_m != 0, out->rally = drive_menus_on && drive_menus.variant_r != 0;
     for (int i = 0; i < humans && i < SESSION_SLOTS; i++) {

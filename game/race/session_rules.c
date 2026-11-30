@@ -1,6 +1,7 @@
 #include "game/race/session_rules.h"
 
 #include "game/race/weather.h"
+#include "game/sys/port_settings.h"
 
 #include <string.h>
 
@@ -12,7 +13,9 @@ int session_rules_put(const SessionRules *r, uint8_t out[SESSION_RULES_SIZE])
     out[SESSION_VERSION_AT] = SESSION_RULES_VERSION;
     out[SESSION_MODE_AT] = r->mode, out[SESSION_DIFFICULTY_AT] = r->difficulty, out[SESSION_WEATHER_AT] = r->weather;
     out[12] = r->reverse, out[13] = r->lunar_springs, out[14] = r->lunar_gravity, out[15] = r->rally_gravel, out[16] = r->cheats;
-    out[17] = r->rain_grip, out[18] = r->liveries, out[19] = r->time_of_day, out[20] = r->light_time;
+    out[17] = r->rain_grip, out[18] = r->liveries, out[19] = r->time_of_day;
+    out[20] = r->light_time == LIGHT_TIME_NIGHT ? LIGHT_TIME_DUSK : r->light_time;
+    out[SESSION_NIGHT_AT] = r->light_time == LIGHT_TIME_NIGHT;
     memcpy(out + SESSION_PAINT_AT, r->paint, SESSION_SLOTS);
     out[SESSION_SNOW_AT] = r->snow_weather;
     out[SESSION_MIRROR_AT] = r->mirror, out[SESSION_RALLY_AT] = r->rally;
@@ -25,13 +28,16 @@ int session_rules_get(const uint8_t *d, size_t size, SessionRules *out)
     const int has_snow = d[SESSION_VERSION_AT] >= 2;   /* a version 1 record is 29 bytes: no snow */
     if (has_snow && (size < SESSION_RULES_SIZE_V2 || d[SESSION_SNOW_AT] > 1)) return 0;
     const int has_variants = d[SESSION_VERSION_AT] >= 3;   /* a version 2 record is 30 bytes: the guest keeps its own */
-    if (has_variants && (size < SESSION_RULES_SIZE || d[SESSION_MIRROR_AT] > 1 || d[SESSION_RALLY_AT] > 1)) return 0;
+    if (has_variants && (size < SESSION_RULES_SIZE_V3 || d[SESSION_MIRROR_AT] > 1 || d[SESSION_RALLY_AT] > 1)) return 0;
+    const int has_night = d[SESSION_VERSION_AT] >= 4;   /* a version 3 record is 32 bytes: its dusk is a dusk */
+    if (has_night && (size < SESSION_RULES_SIZE || d[SESSION_NIGHT_AT] > 1)) return 0;
     if (d[SESSION_MODE_AT] > SESSION_RESTOMOD || d[SESSION_DIFFICULTY_AT] > 2 || d[SESSION_WEATHER_AT] >= WEATHER_COUNT) return 0;
     if (d[12] > 1 || d[13] > 1 || d[14] > 2 || d[15] > 1 || d[16] > 7 || d[17] > 1 || d[18] > 1 || d[19] > 2 || d[20] > 2) return 0;
     SessionRules r;
     r.mode = d[SESSION_MODE_AT], r.difficulty = d[SESSION_DIFFICULTY_AT], r.weather = d[SESSION_WEATHER_AT];
     r.reverse = d[12], r.lunar_springs = d[13], r.lunar_gravity = d[14], r.rally_gravel = d[15], r.cheats = d[16];
     r.rain_grip = d[17], r.liveries = d[18], r.time_of_day = d[19], r.light_time = d[20];
+    if (has_night && d[SESSION_NIGHT_AT] != 0) r.light_time = LIGHT_TIME_NIGHT;
     memcpy(r.paint, d + SESSION_PAINT_AT, SESSION_SLOTS);
     r.snow_weather = has_snow ? d[SESSION_SNOW_AT] : 0;
     r.variants = (uint8_t)has_variants;

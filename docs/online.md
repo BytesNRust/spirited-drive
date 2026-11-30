@@ -79,6 +79,8 @@ Original difficulty, no reverse, its own settings; from a host before the varian
 rally Control Central's link settings gave it.
 
 The record is `TNFSSYN1`, a version byte, then one byte per field in the order of `game/race/session_rules.h`; a later version may add fields at the end.
+Version 4 added the night as a last byte: byte 20 still says dusk for it, since a reader refuses the whole record with a time past dusk there, so a guest
+older than version 4 races a night host at dusk.
 
 ### Testing it
 
