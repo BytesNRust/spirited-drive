@@ -1,5 +1,6 @@
 /* The network transport's packet layer (net_packet.h) */
 #include "game/net/net_packet.h"
+#include "game/net/net_server.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -304,6 +305,7 @@ int32_t net_packet_poll(const NetPacketRecvOps *ops, NetPacketConn *c)
         c->recv_used = (int32_t)((uint32_t)c->recv_used + got);
     }
     uint32_t used = 0, left = (uint32_t)c->recv_used, r;
+    int turn = 0;
     do {
         r = net_packet_receive(ops, c, &queued, c->recv + used, left);
         if (d->flags & NET_DRIVER_SINGLE) {
@@ -311,7 +313,7 @@ int32_t net_packet_poll(const NetPacketRecvOps *ops, NetPacketConn *c)
         } else if (r != 0) {
             used += r, left -= r;
         }
-    } while (r != 0 && h->open != 0);
+    } while (r != 0 && h->open != 0 && ++turn < NET_RECEIVE_TURNS);   /* port guard */
     if ((d->flags & NET_DRIVER_SINGLE) == 0 && used != 0) {
         net_copy(c->recv + used, c->recv, (int32_t)left);
         c->recv_used = (int32_t)left;

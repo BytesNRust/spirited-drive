@@ -12,7 +12,8 @@ enum {
     NET_UDP_ADDRESS = 0x14,  /* the address the protocol copies: IPv4, port (network order), zeros */
     NET_UDP_MOST = 0x118,    /* a datagram's data at most (00481ad4) */
     NET_UDP_HOSTS = 8,       /* direct hosts find asks besides the LAN */
-    NET_UDP_QUEUE = 64       /* datagrams held (the IPX driver's 64 buffers) */
+    NET_UDP_QUEUE = 64,      /* datagrams held (the IPX driver's 64 buffers) */
+    NET_UDP_DRAIN = 4 * NET_UDP_QUEUE   /* port guard: datagrams one call takes off the socket */
 };
 
 typedef struct NetUdp NetUdp;

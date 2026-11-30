@@ -120,6 +120,20 @@ static void test_peers(NetUdp *a, NetUdp *b, NetUdp *c)
     CHECK_EQ_INT(net_udp_query(b), 0);
 }
 
+/* no peer named (the link's "NullFlush", with no link left open): every held datagram of that message goes */
+static void test_link_flush(NetUdp *a, NetUdp *b)
+{
+    uint8_t at_b[NET_UDP_ADDRESS];
+    net_udp_self(b, at_b);
+    uint8_t one[1] = { 'x' };
+    net_udp_send(a, at_b, NET_DATA, one, 1);
+    const struct timespec pause = { 0, 100000000 };
+    nanosleep(&pause, NULL);
+    CHECK_EQ_INT(net_udp_query(b), 1);
+    CHECK_EQ_INT(net_udp_link(b, NULL, NET_DATA, 0), 1);
+    CHECK_EQ_INT(net_udp_query(b), 0);
+}
+
 /* find: NET_SERVER_ASK with the name to each direct host */
 static void test_find(NetUdp *a, NetUdp *b)
 {
@@ -269,6 +283,28 @@ static void test_port_taken(NetUdp *b)
     port_log_watch("");
 }
 
+/* one call takes a bounded number of what waits on the socket: a sender that never stops cannot keep the game inside it */
+static void test_bounded_turn(NetUdp *b)
+{
+    uint8_t at_b[NET_UDP_ADDRESS], from[NET_UDP_ADDRESS], data[8];
+    NetUdp *const sender = net_udp_open(0);
+    CHECK(sender != NULL);
+    if (sender == NULL) return;
+    net_udp_self(b, at_b);
+    enum { SENT = NET_UDP_DRAIN + 44 };
+    for (int i = 0; i < SENT; i++) {
+        uint8_t n[2] = { (uint8_t)i, (uint8_t)(i >> 8) };
+        net_udp_send(sender, at_b, NET_DATA, n, 2);
+    }
+    const struct timespec pause = { 0, 200000000 };
+    nanosleep(&pause, NULL);
+    int32_t message = 0;
+    memcpy(from, at_b, sizeof from);
+    CHECK_EQ_INT(net_udp_receive(b, from, &message, data, sizeof data), 2);
+    CHECK((data[0] | data[1] << 8) <= NET_UDP_DRAIN - NET_UDP_QUEUE);   /* the oldest still held of the first NET_UDP_DRAIN (fewer where the socket buffers less) */
+    net_udp_close(sender);
+}
+
 int main(void)
 {
     CHECK(net_udp_present() >= NET_UDP_MOST + 4);
@@ -288,6 +324,10 @@ int main(void)
         test_port_taken(b);
         test_wire(a);
         raw_close(s);
+        empty(a), empty(b);
+        test_link_flush(a, b);
+        empty(c);
+        test_bounded_turn(c);
     }
     net_udp_close(a), net_udp_close(b), net_udp_close(c);
     net_udp_close(NULL);

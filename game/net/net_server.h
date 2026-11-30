@@ -129,6 +129,9 @@ typedef struct {
                               int32_t size);
 } NetReceiveOps;
 
+/* port guard: the messages one turn of a receive loop takes at most; the rest waits for the next */
+enum { NET_RECEIVE_TURNS = 256 };
+
 /* 00477f74 (watcall (session, request), from 00478c14): until a message
  * word comes back 0: the word set to dat (0xea646174), 0048ec60 (bcopy) the
  * session's +0x28 to an address (0x14 bytes on the stack), the driver's

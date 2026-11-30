@@ -1,10 +1,12 @@
 /* The race's side of the network game: the setup exchange and the start (race_net.h). */
 #include "game/race/race_net.h"
+#include "game/race/race_net_in.h"
 #include "game/race/race_net_words.h"
 #include "game/race/race_state.h"
 
 #include "game/gfx/x86_int.h"
 
+#include <stddef.h>
 #include <string.h>
 
 void race_net_send_info(const RaceNetInfoSendOps *ops, int16_t play, int16_t replay, uint8_t *record)
@@ -49,11 +51,17 @@ void race_net_send_setup_trailer(const RaceNetSetupSendOps *ops, uint8_t *setup,
 }
 
 /* Each of the humans' names (their record +2) to the menu's, 8 at most and each within its record (port guards) */
-/* port guard: every record's name ends within the entry's field (RaceEntry.name): the race copies its entries from these records, and the records' names
- * go on to the results and the record tables */
-static void end_names(uint8_t *records)
+/* port guard: the race copies its entries from these records (RaceEntry, from +2): every name ends within its field (the names go on to the results
+ * and the record tables), and every car is a number a car can have (race_net_car_word), else car 0 */
+static void clean_records(uint8_t *records)
 {
-    for (int i = 0; i < RACE_NET_PLAYERS; i++) records[i * RACE_NET_INFO + 2 + sizeof ((RaceEntry *)0)->name - 1] = 0;
+    for (int i = 0; i < RACE_NET_PLAYERS; i++) {
+        uint8_t *const entry = records + i * RACE_NET_INFO + 2;
+        entry[sizeof ((RaceEntry *)0)->name - 1] = 0;
+        int32_t car;
+        memcpy(&car, entry + offsetof(RaceEntry, car), sizeof car);
+        if (car < 0 || car > INT16_MAX || race_net_car_word((int16_t)car) != car) memset(entry + offsetof(RaceEntry, car), 0, sizeof car);
+    }
 }
 
 static void copy_names(uint8_t *names, const uint8_t *records, int32_t humans)
@@ -75,10 +83,13 @@ void race_net_wait_setup(const RaceNetSetupWaitOps *ops, RaceNetSetupWait *w)
             w->dropped = 1;
             break;
         }
-        if (w->play == 0) return;
+        if (w->play == 0) {
+            clean_records(w->records);   /* port guard: what came before the link went is read all the same */
+            return;
+        }
     }
     w->flags_a[RACE_NET_SETUP_FLAG] = 0;
-    end_names(w->records);
+    clean_records(w->records);
     copy_names(w->names, w->records, w->humans);
     ops->names_done(ops->ctx, w->humans);
 }
@@ -124,7 +135,7 @@ void race_net_host_setup(const RaceNetSetupHostOps *ops, RaceNetSetupHost *h, co
     }
     host_setup_wait(ops, h);
     const int32_t humans = setup_dword(h->setup, RACE_NET_SETUP_HUMANS);
-    end_names(h->setup + RACE_NET_SETUP_RECORD_A);   /* a guest's name came with its info */
+    clean_records(h->setup + RACE_NET_SETUP_RECORD_A);   /* a guest's name and car came with its info */
     copy_names(h->names, h->setup + RACE_NET_SETUP_RECORD_A, humans);
     ops->names_done(ops->ctx, humans);
 }

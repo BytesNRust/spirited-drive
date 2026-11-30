@@ -175,12 +175,29 @@ void race_net_on_chat(const RaceNetChatOps *ops, RaceNetChatIn *c, uint32_t link
     ops->unlock(ops->ctx, c->lock);
 }
 
-int32_t race_net_receive(const RaceNetReceiveOps *ops, int16_t dropped, uint32_t link, const uint8_t *data, int32_t size)
+/* port guard: the fewest bytes of each kind its handler reads, on a host and on a guest; 0: that side is never sent it (the setup and the
+ * state are the host's) */
+static const struct { int16_t host, guest; } LEAST[RACE_NET_KINDS] = {
+    { RACE_NET_INFO, RACE_NET_INFO },                  /* 0: a player's record */
+    { 0, RACE_NET_SETUP_END },                         /* 1: the setup's chunks */
+    { 4, 4 }, { 8, 8 },                                /* 2 inputs (the race counts a guest's by its humans), 3 schedule */
+    { RACE_NET_PING, RACE_NET_PING }, { 4, 4 },        /* 4 ping, 5 stage */
+    { RACE_NET_CHAT, RACE_NET_CHAT },                  /* 6 */
+    { RACE_NET_CHOICE, RACE_NET_SETTINGS },            /* 7: a guest's choice, the host's settings */
+    { 0, RACE_NET_STATE },                             /* 8 */
+    { 2, 2 },                                          /* 9: the serial link's hello, handled by none */
+    { RACE_NET_STANDIN_BLOCK, RACE_NET_STANDIN_BLOCK },  /* 10 */
+};
+
+int32_t race_net_receive(const RaceNetReceiveOps *ops, int16_t dropped, int16_t host, uint32_t link, const uint8_t *data, int32_t size)
 {
-    if (dropped != 0) return 1;
+    if (dropped != 0 || size < 2) return 1;  /* port guard: no kind word */
     const int16_t kind = state_word(data, 0);
     if (kind >= RACE_NET_KINDS) ops->bug(ops->ctx, RACE_NET_BUG_TEXT, kind, link);
-    else if (kind >= 0) ops->handle(ops->ctx, kind, link, data, size);  /* port guard */
+    else if (kind >= 0) {  /* port guard */
+        const int16_t least = host != 0 ? LEAST[kind].host : LEAST[kind].guest;
+        if (least != 0 && size >= least) ops->handle(ops->ctx, kind, link, data, size);
+    }
     return 1;
 }
 

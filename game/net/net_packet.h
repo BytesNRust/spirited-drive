@@ -37,6 +37,7 @@ struct NetPacketHandle {
     int32_t ack_time;      /* +8: 10 by default; a connection's +0x40 takes it */
     int32_t resend_time;   /* +0xc: 25 by default; a sent packet's +8 takes it */
     int32_t data_time;     /* +0x10: 50 by default; a sent data packet's +8 takes it (0047a068) */
+    int32_t give_up_ticks; /* port: an open that has not connected after these ticks is given up; 0: never */
     NetHandleHook poll;    /* +0x14: polled until the connection's +0x10 is set */
     NetHandleHook hook_18; /* +0x18 */
     NetHandleDeliver deliver; /* +0x1c */

@@ -137,10 +137,13 @@ static int32_t open_poll(const NetOpenOps *ops, NetPacketHandle *h, const NetDri
     h->open = NET_OPENING;
     if (*p->trace_level >= 1) p->trace(p->ctx, NET_OPEN_TRACE, NULL, 0, 0, 0, (uint8_t)c->id);
     int32_t r;
+    const uint32_t since = (uint32_t)*k->clock;
     do {
         k->wait->service(k->wait->ctx);
         r = h->poll(h);
         k->wait->service(k->wait->ctx);
+        if (r == 0 && c->connected == 0 && h->give_up_ticks > 0 && (uint32_t)*k->clock - since >= (uint32_t)h->give_up_ticks)
+            r = 1;   /* port: given up as the poll would */
         p->mutex->lock(p->mutex->ctx, c->mutex);
         if (h->open != 0) h->open = NET_OPENING;
         p->mutex->unlock(p->mutex->ctx, c->mutex);

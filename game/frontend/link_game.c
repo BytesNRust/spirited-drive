@@ -123,6 +123,10 @@ static int32_t hook_deliver(NetPacketHandle *h, const uint8_t *data, uint32_t n)
     return link_receive(link_of(handle_index(h)), data, (int32_t)n);
 }
 
+/* port: a host gives a joiner this long to answer (15 s of 100 Hz ticks): its lobby waits meanwhile, and a joiner that never does would hold it
+ * until Esc. A guest opening its host waits as before (the host may be in another screen) */
+enum { JOIN_GIVE_UP_TICKS = 1500 };
+
 /* 00479a6c(entry, 0x20, 0, 0xfa, 6) on an entry 00442e3c filled */
 int32_t link_join(const RaceNetLink *entry)
 {
@@ -132,7 +136,8 @@ int32_t link_join(const RaceNetLink *entry)
     memcpy(L->peers[i], entry->name, NET_ADDRESS);
     *h = (NetPacketHandle){ .word_4 = entry->unknown_04, .ack_time = entry->unknown_08, .resend_time = entry->unknown_0c,
                             .data_time = entry->unknown_10, .poll = hook_escape, .hook_18 = hook_lost,
-                            .deliver = hook_deliver, .session = &L->session.s, .address = L->peers[i] };
+                            .deliver = hook_deliver, .session = &L->session.s, .address = L->peers[i],
+                            .give_up_ticks = menu_words.mode_menu != 0 ? JOIN_GIVE_UP_TICKS : 0 };
     const int32_t r = net_runtime_open(&L->rt, h, 0x20, 0, 0xfa, 6);
     link_entries_sync();
     return r;

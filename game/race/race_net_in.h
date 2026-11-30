@@ -385,8 +385,9 @@ typedef struct {
  * 1 always. With 0052b314 (dropped) nothing; else the kind (the word at
  * data, signed) below 11 goes to its handler, past it to the BUG abort.
  * Port guard: a negative kind does nothing (the original calls through
- * the words before the table). */
-int32_t race_net_receive(const RaceNetReceiveOps *ops, int16_t dropped, uint32_t link, const uint8_t *data, int32_t size);
+ * the words before the table). Port guard: a message shorter than its
+ * handler reads, or one this side (`host`) is never sent, is not taken. */
+int32_t race_net_receive(const RaceNetReceiveOps *ops, int16_t dropped, int16_t host, uint32_t link, const uint8_t *data, int32_t size);
 
 typedef struct {
     void *ctx;

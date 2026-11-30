@@ -189,7 +189,7 @@ static void bug(void *ctx, uint32_t text, int32_t kind, uint32_t link)
 int32_t link_receive(uint32_t link, const uint8_t *data, int32_t size)
 {
     static const RaceNetReceiveOps ops = { NULL, handle, bug };
-    return race_net_receive(&ops, menu_words.link_lost, link, data, size);
+    return race_net_receive(&ops, menu_words.link_lost, menu_words.mode_menu, link, data, size);
 }
 
 /* --- links gone and joining --- */
@@ -267,6 +267,7 @@ static int32_t add_join(void *ctx, const RaceNetLink *entry)
     queue_in();
     static int joined;   /* port: the test harness's host presses Start once each guest has joined (the humans count only moves at the Start) */
     if (r != 0) port_log("mark:joined=%d\n", ++joined);
+    else port_log("tnfs net: a joiner's link was not opened\n");
     return r;
 }
 

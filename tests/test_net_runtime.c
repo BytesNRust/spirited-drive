@@ -196,10 +196,44 @@ static void test_close_inside(int opening)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* a join whose peer never opens its end is given up after the handle's limit, not waited on for ever */
+static void test_open_gives_up(void)
+{
+    joins = 0, host_opening = 1;   /* the host never opens */
+    memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch), memset(&hs, 0, sizeof hs), memset(&cs, 0, sizeof cs);
+    net_runtime_init(&host, 0, NULL, NULL, ticks);
+    host.yield = yield, host.accept = accept_join;
+    CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
+    char where[32];
+    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    const char *hosts[] = { where, NULL };
+    net_runtime_init(&client, 0, hosts, NULL, ticks);
+    client.yield = yield;
+    CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
+    uint8_t params[NET_GAME_PARAMS] = "Shelby race";
+    params[0x40] = 4;
+    CHECK_EQ_INT(net_runtime_new_game(&host, &hs.s, params, "", 0x442ec0), 1);
+    Found f = { 0 };
+    const NetGamesCallback cb = { &f, found_game };
+    CHECK(net_runtime_get_games(&client, &cs.s, &cb, 200) != 0);
+    join(&cs, f.address);
+    ch.deliver = deliver, ch.give_up_ticks = 50;
+    const uint32_t before = ticks(NULL);
+    CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 0);
+    const uint32_t waited = ticks(NULL) - before;
+    CHECK(waited >= 50 && waited < 1000);
+    CHECK(ch.conn == NULL && ch.open == 0);
+    net_runtime_shutdown(&client);
+    net_runtime_shutdown(&host);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 int main(void)
 {
     test_link();
     test_close_inside(0);
     test_close_inside(1);
+    test_open_gives_up();
     return TEST_REPORT();
 }

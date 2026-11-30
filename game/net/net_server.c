@@ -272,7 +272,7 @@ void net_receive(const NetReceiveOps *ops, NetSession *s, NetRequest *r)
 {
     uint8_t address[NET_ADDRESS];
     uint8_t data[NET_RECEIVE_SIZE];
-    for (;;) {
+    for (int turn = 0; turn < NET_RECEIVE_TURNS; turn++) {   /* port guard */
         int32_t message = NET_DATA;
         memcpy(address, s->self, NET_ADDRESS);
         memset(data, 0, sizeof data);   /* port guard: nothing of the message before */

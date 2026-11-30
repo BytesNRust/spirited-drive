@@ -56,7 +56,8 @@ int32_t net_link_receive(const NetLinkOps *ops, NetPacketHandle *h, uint8_t *dat
     NetRequest local = { 0 };  /* 00477b60's zero bytes */
     local.session = h->session;
     uint8_t address[NET_ADDRESS];
-    for (;;) {
+    int turn = 0;
+    for (; turn < NET_RECEIVE_TURNS; turn++) {   /* port guard */
         int32_t message = NET_DATA;
         memcpy(address, h->address, NET_ADDRESS);
         const int32_t got = ops->driver_receive(ops->ctx, h->session->handle, address, &message, data, size);
@@ -70,6 +71,7 @@ int32_t net_link_receive(const NetLinkOps *ops, NetPacketHandle *h, uint8_t *dat
             return got;
         }
     }
+    if (turn == NET_RECEIVE_TURNS) return 0;   /* port guard: not drained, so nothing is flushed */
     NetSession *const s = h->session;
     if (s->word_a4 == 0) {
         if (*ops->trace_level >= 5) ops->trace(ops->ctx, "NullFlush ");

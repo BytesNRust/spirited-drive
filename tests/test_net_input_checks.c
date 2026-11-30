@@ -1,12 +1,16 @@
 /* What arrives from the network is taken for no more than it is: short messages, indexes past their table, strings with no end. Every buffer is
  * allocated at the size the game gives it, so AddressSanitizer sees any step past it. */
+#include "game/net/net_link.h"
+#include "game/net/net_packet.h"
 #include "game/net/net_server.h"
 #include "game/race/race_net.h"
 #include "game/race/race_net_games.h"
 #include "game/race/race_net_players.h"
+#include "game/race/race_state.h"
 
 #include "tests/test.h"
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -176,6 +180,62 @@ static void test_receive_buffer(void)
     CHECK_EQ_INT(receives, 2);
     CHECK_EQ_INT(dirty, 0);
     host_close(&h);
+}
+
+/* a sender that never stops: each receive loop ends its turn all the same (a million receives stands for "never") */
+enum { NEVER = 1000000 };
+static int flood;
+
+static int32_t flood_receive(void *ctx, uint32_t handle, uint8_t *address, int32_t *message, uint8_t *data, int32_t size)
+{
+    (void)ctx, (void)handle, (void)address, (void)data, (void)size;
+    *message = flood++ < NEVER ? NET_ACK : 0;
+    return 0;
+}
+
+static int flushed;
+static void flush_link(void *ctx, uint32_t handle, uint8_t *address, int32_t message, int32_t closing) { (void)ctx, (void)handle, (void)address, (void)message, (void)closing, flushed++; }
+
+static void test_receive_turns(void)
+{
+    Host h;
+    host_open(&h);
+    const NetReceiveOps ops = { .serve = &h.serve, .driver_receive = flood_receive };
+    flood = 0;
+    net_receive(&ops, &h.session, &h.request);
+    CHECK_EQ_INT(flood, NET_RECEIVE_TURNS);
+
+    const int32_t level = 0;
+    const NetLinkOps link = { .trace_level = &level, .serve = &h.serve, .driver_receive = flood_receive, .driver_link = flush_link };
+    NetPacketHandle handle = { .session = &h.session, .address = h.peer };
+    uint8_t data[16];
+    flood = 0, flushed = 0;
+    CHECK_EQ_INT(net_link_receive(&link, &handle, data, sizeof data), 0);
+    CHECK_EQ_INT(flood, NET_RECEIVE_TURNS);
+    CHECK_EQ_INT(flushed, 0);   /* what still waits is the next turn's */
+    host_close(&h);
+}
+
+static int32_t always_ready(void *ctx, NetPacketHandle *h) { return (void)ctx, (void)h, 1; }
+static uint32_t junk_read(void *ctx, NetPacketHandle *h, uint8_t *to, uint32_t size)
+{
+    (void)ctx, (void)h, (void)size;
+    if (flood >= NEVER) return 0;
+    flood++, memset(to, 0, 4);
+    return 4;
+}
+
+static void test_packet_turns(void)
+{
+    const NetDriver driver = { .ready = always_ready, .read = junk_read, .flags = NET_DRIVER_SINGLE };
+    uint8_t *buffer = filled(0x100, 0);
+    NetPacketHandle handle = { .open = 1, .word_4 = 1 };
+    NetPacketConn c = { .link = &handle, .driver = &driver, .word_38 = 1, .recv = buffer, .recv_size = 0x100 };
+    const NetPacketRecvOps ops = { 0 };
+    flood = 0;
+    net_packet_poll(&ops, &c);
+    CHECK(flood <= NET_RECEIVE_TURNS + 1);
+    free(buffer);
 }
 
 /* --- the menu's lists --- */
@@ -377,8 +437,84 @@ static void test_setup_names(void)
     free(records), free(names);
 }
 
+typedef struct {
+    int handled;
+} Taken;
+
+static void took(void *ctx, int16_t kind, uint32_t link, const uint8_t *data, int32_t size)
+{
+    (void)kind, (void)link, (void)data, (void)size;
+    ((Taken *)ctx)->handled++;
+}
+
+static void no_bug(void *ctx, uint32_t text, int32_t kind, uint32_t link) { (void)ctx, (void)text, (void)kind, (void)link; }
+
+static int handled(int kind, int host, int32_t size)
+{
+    Taken t = { 0 };
+    const RaceNetReceiveOps ops = { &t, took, no_bug };
+    uint8_t *data = filled((size_t)size, 0);
+    if (size >= 2) put_word(data, kind);
+    race_net_receive(&ops, 0, (int16_t)host, 1, data, size);
+    free(data);
+    return t.handled;
+}
+
+/* each kind is handled only whole, as its handler reads it, and only on the side that is sent it: a game's setup and its state come from the host */
+static void test_message_sizes(void)
+{
+    static const struct { int kind, host, guest; } least[] = {   /* the fewest bytes; 0: not taken on that side */
+        { 0, 0x4b, 0x4b }, { 1, 0, 2 }, { 2, 4, 4 }, { 3, 8, 8 }, { 4, 4, 4 }, { 5, 4, 4 },
+        { 6, 0xdf, 0xdf }, { 7, 6, 0x4e }, { 8, 0, 0x74 }, { 10, 0x12, 0x12 } };
+    for (size_t i = 0; i < sizeof least / sizeof least[0]; i++) {
+        for (int host = 0; host < 2; host++) {
+            const int n = host ? least[i].host : least[i].guest;
+            if (n == 0) {
+                CHECK_EQ_INT(handled(least[i].kind, host, 0x118), 0);
+                continue;
+            }
+            CHECK_EQ_INT(handled(least[i].kind, host, n), 1);
+            CHECK_EQ_INT(handled(least[i].kind, host, n - 1), 0);
+        }
+    }
+    CHECK_EQ_INT(handled(0, 1, 0), 0);
+    CHECK_EQ_INT(handled(0, 1, 1), 0);
+}
+
+/* the link goes while the guest waits */
+static int32_t link_goes(void *ctx)
+{
+    ((RaceNetSetupWait *)ctx)->play = 0;
+    return 0;
+}
+
+/* the setup's records: a car is an original or an added one's number, else car 0 */
+static void test_setup_cars(void)
+{
+    static const int32_t sent_car[8] = { 11, 16, 79, 80, 12, -1, 0x10005, 0x7fffffff }, taken[8] = { 11, 16, 79, 0, 0, 0, 0, 0 };
+    for (int leaving = 0; leaving < 2; leaving++) {
+        uint8_t *records = filled(8 * RACE_NET_INFO, 0), *names = filled(8 * RACE_NET_MENU_NAME, 0);
+        for (int i = 0; i < 8; i++) memcpy(records + i * RACE_NET_INFO + 2 + offsetof(RaceEntry, car), &sent_car[i], 4);
+        int16_t flags[2] = { 0, 0 };
+        flags[RACE_NET_SETUP_FLAG] = (int16_t)!leaving;
+        RaceNetSetupWait w = { .play = 1, .flags_a = flags, .humans = 8, .records = records, .names = names };
+        const RaceNetSetupWaitOps ops = { &w, no_deadline, leaving ? link_goes : no_step, no_names };
+        race_net_wait_setup(&ops, &w);
+        for (int i = 0; i < 8; i++) {
+            int32_t car;
+            memcpy(&car, records + i * RACE_NET_INFO + 2 + offsetof(RaceEntry, car), 4);
+            CHECK_EQ_INT(car, taken[i]);
+        }
+        free(records), free(names);
+    }
+}
+
 int main(void)
 {
+    test_message_sizes();
+    test_setup_cars();
+    test_receive_turns();
+    test_packet_turns();
     test_player_get_index();
     test_player_get_address();
     test_short_messages();

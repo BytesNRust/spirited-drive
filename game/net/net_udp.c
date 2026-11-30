@@ -375,10 +375,10 @@ int32_t net_udp_self(const NetUdp *u, uint8_t *out)
     return 1;
 }
 
-/* What waits on the socket into the held queue (the oldest dropped when full) */
+/* What waits on the socket into the held queue (the oldest dropped when full), NET_UDP_DRAIN datagrams at most */
 static void drain(NetUdp *u)
 {
-    for (;;) {
+    for (int taken = 0; taken < NET_UDP_DRAIN; taken++) {   /* port guard: a sender that never stops does not keep the caller here */
         uint8_t datagram[DATAGRAM + 1];
         struct sockaddr_in from = { 0 };   /* Windows may leave it as it was for a datagram it cut */
         const int got = sock_receive(u->fd, datagram, (int)sizeof datagram, &from);
@@ -428,7 +428,8 @@ int32_t net_udp_link(NetUdp *u, const uint8_t *address, int32_t message, int32_t
     drain(u);
     int kept = 0;
     for (int i = 0; i < u->held_used; i++)
-        if (!(net_udp_equal(u->held[i].from, address) && u->held[i].message == message)) u->held[kept++] = u->held[i];
+        if (!((address == NULL || net_udp_equal(u->held[i].from, address)) && u->held[i].message == message))   /* port guard: NULL names no peer: any */
+            u->held[kept++] = u->held[i];
     u->held_used = kept;
     return 1;
 }
