@@ -27,6 +27,9 @@ def main(argv):
     missing = [t["name"] for t in tests if not has_scratch(t, f"{var}={build}/")]
     if missing:
         sys.exit(f"tests with no {var}=<build>/... in their environment: {' '.join(missing)}")
+    sending = [t["name"] for t in tests if not has_scratch(t, "TNFS_NO_SEND=1")]
+    if sending:
+        sys.exit(f"tests with no TNFS_NO_SEND=1 in their environment (a release build under test would reach our API): {' '.join(sending)}")
     print(f"pref_guard: all {len(tests)} tests have {var} in the build")
 
 

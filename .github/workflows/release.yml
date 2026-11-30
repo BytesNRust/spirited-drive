@@ -16,6 +16,7 @@ permissions:
   contents: read
 
 env:
+  TNFS_NO_SEND: "1"                                        # no run of ours reaches the counters (game/platform/sdl3/update_sdl3.c)
   SDL_TAG: release-3.4.10                                   # the SDL the game is developed against (macOS: built from this commit)
   SDL_COMMIT: 8e37db5e797b6167f3a00d697d816a684bd259c7      # that tag's commit: a moved tag cannot change the build
   MACOSX_DEPLOYMENT_TARGET: "11.0"

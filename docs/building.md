@@ -23,6 +23,7 @@ nix develop .#web -c sh -c 'emcmake cmake -S . -B build/web -G Ninja && cmake --
 Serve `build/web/` over HTTP (`python3 -m http.server -d build/web`) and open `tnfs.html`.
 
 `-DTNFS_RELEASE=ON` builds for distribution: no fallbacks to the source tree's data.
+Only such a build carries a bare version number (from its tag) and may ask `api.bytesnrust.com` for updates or send the anonymous counters; any other build is `-dev` and sends nothing. `TNFS_NO_SEND=1` keeps a release build silent too (the tests and CI set it).
 
 ## Run
 

@@ -1,9 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 project(tnfs VERSION 0.10.0 LANGUAGES C)
 
-# The version players see: the git tag when the tree sits on one (v0.9.0 -> 0.9.0), else
-# <project version>-dev+<short hash>. TNFS_VERSION_OVERRIDE (e.g. from CI) wins over both.
-set(TNFS_VERSION "${PROJECT_VERSION}-dev")
+# The version players see (cmake/tnfs_version.cmake: a release build on a tag, else a "-dev" one).
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/tnfs_version.cmake)
 find_package(Git QUIET)
 if(GIT_FOUND)
     execute_process(COMMAND ${GIT_EXECUTABLE} describe --tags --exact-match --match "v[0-9]*"
@@ -12,15 +11,11 @@ if(GIT_FOUND)
     execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
                     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} OUTPUT_VARIABLE TNFS_GIT_HASH
                     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(TNFS_GIT_TAG_RC EQUAL 0 AND TNFS_GIT_TAG)
-        string(REGEX REPLACE "^v" "" TNFS_VERSION "${TNFS_GIT_TAG}")
-    elseif(TNFS_GIT_HASH)
-        set(TNFS_VERSION "${PROJECT_VERSION}-dev+${TNFS_GIT_HASH}")
+    if(NOT TNFS_GIT_TAG_RC EQUAL 0)
+        set(TNFS_GIT_TAG "")
     endif()
 endif()
-if(TNFS_VERSION_OVERRIDE)
-    set(TNFS_VERSION "${TNFS_VERSION_OVERRIDE}")
-endif()
+tnfs_version_pick(TNFS_VERSION "${TNFS_RELEASE}" "${TNFS_GIT_TAG}" "${TNFS_GIT_HASH}" "${PROJECT_VERSION}" "${TNFS_VERSION_OVERRIDE}")
 # The update test (Build Test's update_test, the check-app-update-infra and nightly-checks workflows): a RELEASE configuration that stamps an OLD version (0.0.1-updatetest: a pre-release the API takes as it is, so its checks and events carry a version the totals can filter), so that the
 # real update check, which release builds do, finds the live latest release newer and shows the notice. Never set by a release workflow, and never on a
 # tagged commit (a tag is a release: its version is the tag's). TNFS_UPDATE_TEST also lets the game read TNFS_UPDATE_API_BASE (the tests' own server).
@@ -868,6 +863,8 @@ add_executable(tnfs
 )
 if(NOT TNFS_RELEASE)
     target_compile_definitions(tnfs PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # main.c: a development build run from the repository takes ./original when there is no --data
+else()
+    target_compile_definitions(tnfs PRIVATE TNFS_RELEASE_BUILD=1)   # update_sdl3.c: only a release build asks our API or sends it an event
 endif()
 target_link_libraries(tnfs PRIVATE tnfs_game)
 if(WIN32)   # the program's icon (Explorer, the taskbar) and its name (Task Manager, the file's properties): data/icon/spirited.ico and the version block as a resource. The project's languages are C only: without RC the .rc is not compiled and the exe has the system's default icon.
@@ -1468,6 +1465,20 @@ foreach(name log_path net_input_checks large_file car_flat_paint first_profile d
     target_include_directories(test_process_pipe PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
     target_compile_options(test_process_pipe PRIVATE ${TNFS_WARNINGS})
     add_test(NAME process_pipe COMMAND test_process_pipe)
+    # only a release build reaches our API: the real sender over a fake program, as a development build and as a release one (tests/test_update_send.c)
+    find_package(SDL3 CONFIG)
+    if(SDL3_FOUND)
+        foreach(kind dev release)
+            add_executable(test_update_send_${kind} tests/test_update_send.c game/platform/sdl3/update_sdl3.c)
+            target_link_libraries(test_update_send_${kind} PRIVATE tnfs_core SDL3::SDL3)
+            target_include_directories(test_update_send_${kind} PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
+            target_compile_options(test_update_send_${kind} PRIVATE ${TNFS_WARNINGS})
+            add_test(NAME update_send_${kind} COMMAND test_update_send_${kind})
+            add_test(NAME update_send_${kind}_off COMMAND test_update_send_${kind} off)
+        endforeach()
+        target_compile_definitions(test_update_send_release PRIVATE TNFS_RELEASE_BUILD=1)
+    endif()
+    add_test(NAME release_only_sends COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/tests/release_only_sends.cmake)
     # the windowed window kept inside the display's usable area after fullscreen (pure arithmetic)
     add_executable(test_window_fit tests/test_window_fit.c game/platform/window_fit.c)
     target_link_libraries(test_window_fit PRIVATE tnfs_core)
@@ -2935,7 +2946,8 @@ if(NOT EMSCRIPTEN)
     get_property(tnfs_all_tests DIRECTORY PROPERTY TESTS)
     foreach(t IN LISTS tnfs_all_tests)
         # TNFS_LOG_RAW: the log file as written, folders and all (log_path.h): tests look for their own scratch folders' paths in it, and those are under the home folder
-        set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "TNFS_PREF_DIR=${CMAKE_BINARY_DIR}/test_pref" "TNFS_LOG_RAW=1")
+        # TNFS_NO_SEND: not even a release build under test asks our API or sends it an event (update_sdl3.c)
+        set_property(TEST ${t} APPEND PROPERTY ENVIRONMENT "TNFS_PREF_DIR=${CMAKE_BINARY_DIR}/test_pref" "TNFS_LOG_RAW=1" "TNFS_NO_SEND=1")
     endforeach()
 endif()
 

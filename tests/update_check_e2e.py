@@ -30,7 +30,8 @@ def check(ok, what):
 
 def run(exe, env_extra, timeout):
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
-    for k in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY", "TNFS_UPDATE_API_BASE"):
+    for k in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY", "TNFS_UPDATE_API_BASE",
+              "TNFS_NO_SEND"):   # this script asks on purpose (an update test build); the CI sets it for everything else
         env.pop(k, None)
     env.update(env_extra)
     start = time.time()

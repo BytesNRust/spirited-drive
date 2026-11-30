@@ -23,6 +23,9 @@ concurrency:
   # a newer run on the same ref cancels the older one, except on a tag: called by the Release workflow it must never be cut
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+env:
+  TNFS_NO_SEND: "1"                                        # no run of ours reaches the counters (game/platform/sdl3/update_sdl3.c)
+
 jobs:
   macos:
     strategy:

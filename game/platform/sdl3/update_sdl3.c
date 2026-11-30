@@ -38,6 +38,18 @@ static void say(const char *format, ...)
     port_log("update check: %s\n", outcome);
 }
 
+/* NULL when this run may reach our API, else why not. Only a release build may (TNFS_RELEASE_BUILD: a development tree, whatever its version says, would count as a
+ * player); TNFS_NO_SEND, set by the test suite and the CI's smoke runs, stops a release build too. */
+static const char *send_refused(void)
+{
+#if defined(TNFS_RELEASE_BUILD)
+    const char *const off = getenv("TNFS_NO_SEND");
+    return off != NULL && off[0] != '\0' ? "off: TNFS_NO_SEND is set" : NULL;
+#else
+    return "off: not a release build";
+#endif
+}
+
 #if !defined(__EMSCRIPTEN__)
 /* the command started: on Windows curl is System32's own (never the exe's folder, the current one or an earlier PATH entry: CreateProcess searches them first) */
 static ProcessPipe *open_command(const char *cmd)
@@ -136,6 +148,7 @@ static int SDLCALL stats_thread(void *arg)
 void platform_stats_post(const char *event, const char *version)
 {
 #if !defined(__EMSCRIPTEN__)
+    if (send_refused() != NULL) return;
     if (!event || !version || strlen(event) >= sizeof(((StatsPost *)0)->event) || strlen(version) >= sizeof(((StatsPost *)0)->version))
         return;
     StatsPost *post = SDL_calloc(1, sizeof *post);
@@ -169,6 +182,11 @@ void platform_update_check_start(const char *current_version)
     if (!SDL_CompareAndSwapAtomicInt(&started, 0, 1)) return;
     if (!current_version || update_is_dev_build(current_version) || strlen(current_version) >= sizeof current) {
         snprintf(outcome, sizeof outcome, "off: a development build or no version");
+        SDL_SetAtomicInt(&state, UPDATE_NONE);
+        return;
+    }
+    if (send_refused() != NULL) {
+        say("%s", send_refused());
         SDL_SetAtomicInt(&state, UPDATE_NONE);
         return;
     }
