@@ -36,7 +36,7 @@ s="$s,1000:ESC,3000:DOWN,1000:ENTER,0:WAIT:mark:network=watch:60$(shot watching)
 s="$s,3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:$yes"   # to Game Mode, and out
 
 log=$work/log
-(cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERBOSE=1 TNFS_NO_SEND=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_KEYS_APART=1 TNFS_SHOT_DIR="$shots" \
+(cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_VERBOSE=1 TNFS_NO_SEND=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_KEYS_APART=1 TNFS_SHOT_DIR="$shots" \
     TNFS_INPUT_SCRIPT="$s" timeout -k 5 170 "$exe" ${NET_TILES_ARGS:-} --user "$work/user" --net-port "$base" >"$log" 2>&1)
 rc=$?
 grep -qaE "AddressSanitizer|runtime error:|SEGV" "$log" && fail "the game crashed"
