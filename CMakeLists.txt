@@ -1354,6 +1354,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_idle COMMAND test_editor_idle)
         add_test(NAME editor_status_log COMMAND test_editor_status_log)
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
+        add_test(NAME editor_start_menu COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_start_menu.sh $<TARGET_FILE:tnfs-track-editor>)   # a start with no project shows the main menu, never the last project
         add_test(NAME editor_animated_panels COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_animated_panels.sh ${CMAKE_SOURCE_DIR})   # a panel drawn from the clock is named in app_animating
         add_test(NAME editor_selection COMMAND test_editor_selection)
         add_test(NAME editor_point_ops COMMAND test_editor_point_ops)

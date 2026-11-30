@@ -3,7 +3,7 @@
 # sides, Build, Install; then the other ways in (window size, player folder, --changes, an unknown option).
 # The track editor runs headless (Dear ImGui over the SDL software renderer): a project folder is made, N frames are drawn and the last one
 # is written as a PNG that has the window's size, the road's line and the control points drawn in the viewport panel; --save writes the
-# project files; --user makes its folder and keeps the layout in it; an unknown option fails. (Without a PROJECT it shows the start screen and makes nothing; a normal run reopens the last project from the recent list, a headless one does not read it.)
+# project files; --user makes its folder and keeps the layout in it; an unknown option fails. (Without a PROJECT it shows the start screen and makes nothing; no run reopens the last project by itself: editor_start_menu.sh.)
 # usage: editor_headless_track.sh EDITOR [a|b|c|d|e|all]
 . "$(dirname "$0")/editor_headless_common.sh"
 

@@ -7,8 +7,8 @@
  * PROJECT is a folder such as <workspace>/tracks/<id>/ (created with its project.ini and trace.json when missing), or a car's kit folder such as
  * <workspace>/cars/<kit>/ (the workspace: one folder with cars/ and tracks/, --workspace or File > Workspace): a folder with a project.ini is a track, one with a car's mod.ini is a car. The build uses no CD data:
  * the road is made on the generic template and the stage's art is the FAM named by project.ini's art=. --game and --user are for the
- * install (the game's --install; without --user, into the game's own player folder). Without PROJECT the editor reopens the project it had last, or shows
- * the start screen; without --game it takes the Spirited Drive app beside it (inside the DMG) or ./tnfs. The options after --frames run headless: N frames, then they are done, and --shot writes the last frame to a PNG; the
+ * install (the game's --install; without --user, into the game's own player folder). Without PROJECT the editor shows the start screen, whatever was open
+ * last (it is under Recent there); without --game it takes the Spirited Drive app beside it (inside the DMG) or ./tnfs. The options after --frames run headless: N frames, then they are done, and --shot writes the last frame to a PNG; the
  * exit status is 1 when a --save, --build or --install failed. Run it with SDL_VIDEO_DRIVER=dummy and SDL_AUDIO_DRIVER=dummy for a headless
  * run. */
 #include "path_expand.h"
@@ -766,12 +766,6 @@ static int run(App *a, const Options *o)
         if (pref != NULL && snprintf(file, sizeof file, "%srecent.txt", pref) < (int)sizeof file) app_keep_recent(a, file);
         if (pref != NULL && snprintf(file, sizeof file, "%sworkspace.txt", pref) < (int)sizeof file) app_workspace_keep(a, file);
         app_repo_data_apply(a);   /* the repo kept in workspace.txt feeds the data folder: it is read just above, after main() applied the arguments (it used to be applied before, with nothing read yet) */
-        if (a->kind == APP_KIND_NONE && a->recent.count > 0 && recent_present(a->recent.dir[0], a->recent.kind[0])) {   /* nothing given: the project it had last */
-            char last[APP_PATH];
-            snprintf(last, sizeof last, "%s", a->recent.dir[0]);
-            app_open_recent(a, last);
-            a->open_error[0] = '\0';   /* a restore that fails is the start screen, not a message nobody asked for */
-        }
     }
     if (o->workspace != NULL && !app_workspace_set(a, o->workspace)) fprintf(stderr, "--workspace %s: %s\n", o->workspace, a->status);
     const int headless = o->frames > 0;
@@ -910,7 +904,7 @@ int main(int argc, char **argv)
     const char *generic_art = art_generic_find(generic, sizeof generic) ? generic : NULL;
     int opened = 1;
     if (o.dir != NULL) opened = app_open_any(app, o.dir, o.game, o.user != NULL ? o.user : "", generic_art);
-    else app_begin(app, o.game, o.user != NULL ? o.user : "", generic_art);   /* nothing given: the start screen, or what it had last */
+    else app_begin(app, o.game, o.user != NULL ? o.user : "", generic_art);   /* nothing given: the start screen */
     {   // the interactive test drives show the game as the player set it up: the --user folder, or the game's own player folder on a normal start (read only; a test run, with --frames, keeps the fixed values)
         char *own = o.user == NULL && o.frames == 0 ? SDL_GetPrefPath(NULL, "Spirited Drive") : NULL;
         char player[APP_PATH];
