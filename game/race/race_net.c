@@ -608,8 +608,12 @@ int32_t race_net_wait(const RaceNetWaitOps *ops, RaceNetWait *w, int16_t stage)
 
 int32_t race_net_ready(const RaceNetReadyOps *ops, RaceNetReady *r)
 {
+    const int16_t asked = r->unknown_52b31a;   /* port: a redraw the frame's own 004104d0 asked for, which Control Central has not read yet */
     ops->sync(ops->ctx);
-    if (r->unknown_52b31a != 0 || r->unknown_50a5bc != 0 || r->unknown_50a5ba != 0 || r->stage_flag != 1) return 0;
+    if (r->unknown_52b31a != 0 || r->unknown_50a5bc != 0 || r->unknown_50a5ba != 0 || r->stage_flag != 1) {
+        if (r->unknown_52b31a == 0) r->unknown_52b31a = asked;   /* port: a client's second 004104d0 put it down: kept, or the host's change is not drawn */
+        return 0;
+    }
     ops->message(ops->ctx, r->german != 0 ? RACE_NET_WAITING_DE : RACE_NET_WAITING_EN, -1);
     ops->deadline(ops->ctx, -1);
     if (ops->wait(ops->ctx, 1) == 0) return 0;

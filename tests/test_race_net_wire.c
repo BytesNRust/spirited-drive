@@ -26,6 +26,7 @@ static void send(void *ctx, uint32_t link, const uint8_t *data, int32_t size)
 }
 
 static void nothing(void *ctx) { (void)ctx; }
+static void send_never(void *ctx, uint32_t link, const uint8_t *data, int32_t size) { (void)ctx, (void)link, (void)data, (void)size; }
 static void lock_nothing(void *ctx, uint32_t lock) { (void)ctx, (void)lock; }
 static int16_t slot_zero(void *ctx, uint32_t link) { (void)ctx, (void)link; return 0; }
 static int32_t step_done(void *ctx) { (void)ctx; return 0; }
@@ -162,8 +163,51 @@ static void state_block(void)
     expect("state: the rest is the block", w.data[0][20] == 0x5a && w.data[0][RACE_NET_AT_HUMANS] == 3 && w.data[0][RACE_NET_AT_OTHERS] == 1);
 }
 
+/* A guest's frame with nothing new from the host: the ready check's own 004104d0 is the client's real one, which puts 0052b31a down */
+typedef struct {
+    RaceNetReady r;
+    uint8_t state[RACE_NET_STATE], in[RACE_NET_STATE], settings[RACE_NET_SETTINGS];
+    int16_t cars[1 + RACE_NET_PLAYERS], words[RACE_NET_SET_WORDS];
+    int waited;
+} Guest;
+
+static void guest_sync(void *ctx)
+{
+    Guest *g = ctx;
+    RaceNetSync s;
+    memset(&s, 0, sizeof s);
+    s.play = 1, s.unknown_52b31a = g->r.unknown_52b31a;
+    s.state = g->state, s.in = g->in, s.settings = g->settings, s.unknown_524e8b = g->cars, s.unknown_52b2b4 = g->words;
+    const RaceNetSyncOps ops = { g, nothing, lock_nothing, lock_nothing, nothing, send_never, nothing };
+    race_net_sync(&ops, &s);
+    g->r.unknown_52b31a = s.unknown_52b31a;
+}
+
+static void guest_message(void *ctx, uint32_t text, int32_t ticks) { (void)ctx, (void)text, (void)ticks; }
+static void guest_deadline(void *ctx, int32_t ticks) { (void)ctx, (void)ticks; }
+static int32_t guest_wait(void *ctx, int16_t stage) { Guest *g = ctx; (void)stage; g->waited++; return 1; }
+
+static int32_t guest_ready(Guest *g, int16_t asked, int16_t stage)
+{
+    memset(g, 0, sizeof *g);
+    g->r.unknown_52b31a = asked, g->r.stage_flag = stage;
+    const RaceNetReadyOps ops = { g, guest_sync, guest_message, guest_deadline, guest_wait, nothing };
+    return race_net_ready(&ops, &g->r);
+}
+
+/* a redraw the frame's first 004104d0 asked for (the host's new car, track, laps) is still asked for after the ready check */
+static void ready_keeps_the_redraw(void)
+{
+    Guest g;
+    expect("ready: not ready with a redraw asked", guest_ready(&g, 1, 0) == 0);
+    expect("ready: the redraw asked before it is still asked", g.r.unknown_52b31a == 1);
+    expect("ready: none asked, none made up", guest_ready(&g, 0, 0) == 0 && g.r.unknown_52b31a == 0);
+    expect("ready: the host's Start is still taken", guest_ready(&g, 1, 1) == 1 && g.waited == 1 && g.r.unknown_52b31a == 0);
+}
+
 int main(void)
 {
+    ready_keeps_the_redraw();
     info();
     setup_chunks();
     ping_answers();

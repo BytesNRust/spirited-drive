@@ -338,7 +338,8 @@ typedef struct {
  * only with 0052b31a, 0050a5bc and 0050a5ba 0 and 0050a5b6 == 1: the
  * waiting message (00467214(text, -1)), 00410b7c(-1), 00410c18(1); that
  * answering: with 0052b302 0, 004104d0 and 00475c14(0) until 0052b31a is
- * 0; 1. Else 0. */
+ * 0; 1. Else 0.
+ * port: a 0052b31a set on the way in that this 004104d0 put down is left set in r when 0 is returned: the caller writes it back. */
 int32_t race_net_ready(const RaceNetReadyOps *ops, RaceNetReady *r);
 
 enum { RACE_NET_START_ABORTED = 0x4b03f4, RACE_NET_START_ABORTED_G = 0x4b03dc, RACE_NET_START_ABORTED_TICKS = 300 };  /* "Connection Aborted" */

@@ -185,7 +185,9 @@ int32_t link_ready(void)
     RaceNetReady r;
     ready_in(&r);
     const RaceNetReadyOps ops = { &r, ready_sync, ready_message, ready_deadline, ready_wait, ready_service };
-    return race_net_ready(&ops, &r);
+    const int32_t ready = race_net_ready(&ops, &r);
+    menu_words.redraw = r.unknown_52b31a;   /* port: with the redraw it kept */
+    return ready;
 }
 
 static void host_in(RaceNetHostReady *r)
