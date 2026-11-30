@@ -325,6 +325,7 @@ void drive_menu_run(void *menu)
 {
     DriveMenu *m = menu;
     if (!m->ready || m->race->track < 0) return;  /* no map past track 8: 00447564 draws none, --drive opens none; port (dep59 step 5): an added track gets the pause menu with no map picture (race_menu.c) */
+    pointer_range(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);   /* port: the replay's controls may have had it over a wide screen's sides */
     /* 00524834, the screen the Yes / No box (00465f4c) grabs; the menu's own surface when there is no such picture */
     static uint8_t own[VIDEO_WIDTH * VIDEO_HEIGHT];
     int32_t sw = 0, sh = 0;

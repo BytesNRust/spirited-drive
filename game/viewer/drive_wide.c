@@ -99,10 +99,11 @@ void drive_wide_finish(void)
 {
     if (drive_wide.scale <= 1 || drive_wide.layer == NULL || drive_wide.pixels == NULL) {
         place_count = 0;
-        return;
+    } else {
+        bands_rows(0, SCREEN_H, finish_band, NULL);
+        put_places();
     }
-    bands_rows(0, SCREEN_H, finish_band, NULL);
-    put_places();
+    drive_wide_pointer_draw();
 }
 
 ScreenFormat drive_screen_format(void)
@@ -600,6 +601,7 @@ static void compose_classes(const LayerCompose *c, const uint8_t *frame, int in_
     if (placed != NULL) wide_art_placed(placed, art, shadow, 1);   /* the dash placed where the map was is the dash's: half the tint, not the 3D's */
     const ComposeJob cj = { c, classes };
     bands_rows(0, c->layer_h, shadow_band, (void *)&cj);
+    drive_wide_pointer_class(shadow);
     drive_light_world_class(shadow, drive_wide.width, SCREEN_H, drive_wide.scale);
 }
 

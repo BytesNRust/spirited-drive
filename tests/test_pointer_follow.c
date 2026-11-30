@@ -51,5 +51,32 @@ int main(void)
     pointer_follow();
     CHECK_EQ_INT(drawn, 2);
     platform_shutdown();
+
+    /* port: 854 wide, the 640 picture from column 107: the sides do nothing, until a screen sets a range that reaches them */
+    PlatformConfig wide = { 854, 480, "test", 0, 0, 0 };
+    CHECK(platform_init(&wide));
+    int px, py;
+    move(207, 100);
+    pointer_position(&px, &py);
+    CHECK_EQ_INT(px, 100);
+    move(50, 120);
+    pointer_position(&px, &py);
+    CHECK_EQ_INT(px, 100);
+    CHECK_EQ_INT(py, 100);
+    pointer_range(-107, 0, 747, 480);
+    move(50, 130);
+    pointer_position(&px, &py);
+    CHECK_EQ_INT(px, -57);
+    CHECK_EQ_INT(py, 130);
+    move(853, 140);
+    pointer_position(&px, &py);
+    CHECK_EQ_INT(px, 746);
+    pointer_range(0, 0, 640, 480);   /* back to the picture: clamped at once, the sides dead again */
+    pointer_position(&px, &py);
+    CHECK_EQ_INT(px, 640);
+    move(50, 150);
+    pointer_position(&px, &py);
+    CHECK_EQ_INT(px, 640);
+    platform_shutdown();
     return TEST_REPORT();
 }

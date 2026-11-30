@@ -123,7 +123,8 @@ void pointer_sync_from_os(void)
     /* port: on a wide screen the 640 picture is centred; over the darkened sides the pointer does nothing: no
      * move (no highlight) and no click */
     if (width > VIDEO_WIDTH) os_x -= screen_menu_left(width);
-    const int outside = os_x < 0 || os_x >= VIDEO_WIDTH;
+    /* port: except for a screen that set a range wider than the picture (the replay's controls, drawn on the wide frame): there the sides are its too */
+    const int outside = os_x < (range_x0 < 0 ? range_x0 : 0) || os_x >= (range_x1 > VIDEO_WIDTH ? range_x1 : VIDEO_WIDTH);
     unsigned fresh = platform_mouse_take_presses();
     if (outside) os_buttons = 0, fresh = 0;
     tap_note(fresh);

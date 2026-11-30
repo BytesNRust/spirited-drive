@@ -1,5 +1,7 @@
 /* --drive's control panels (drive_panel.h). */
 #include "viewer/drive_panel.h"
+#include "viewer/drive_session.h"
+#include "viewer/track_viewer.h"
 
 #include "game/gfx/blit.h"
 #include "game/gfx/clip.h"
@@ -63,6 +65,10 @@ static void race_pointer(void *ctx, int32_t pointer)
     if (pointer < 0 || pointer > 2) return;  /* port guard: the table has three */
     int x, y;
     pointer_position(&x, &y);
+    if (drive_screen_width() > SCREEN_W) {   /* port: on a wide screen the pointer goes on the wide frame, not on the 640 one that is cut into the HUD's pieces */
+        drive_wide_pointer(shapes[1 + pointer], x, y);
+        return;
+    }
     const RacePointerOps ops = { c, pointer_select, pointer_grab, pointer_draw, pointer_draw, pointer_warp };
     const RacePointerInputs in = { 0, x, y, c->d->race->phase, shapes };
     race_pointer_show(&ops, &in, &c->p->pointer, pointer);

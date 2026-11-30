@@ -81,6 +81,14 @@ extern DriveWide drive_wide;
 /* track_viewer.c: the race's end (once): 0045af80 on the race, the results kept for the menus and printed. */
 void drive_end(void);
 
+/* drive_wide_pointer.c: on a wide screen the pointer of the replay's controls, `shape` with its place on the 640 picture
+ * (x may be on the sides: negative, or 640 and over), kept until drive_wide_pointer_draw has put it on this frame */
+void drive_wide_pointer(const uint8_t *shape, int x, int y);
+/* the pointer's pixels in `classes` (the 2D layer's size, drive_wide.width x 480) made the HUD's: no time of day tints it */
+void drive_wide_pointer_class(uint8_t *classes);
+/* on the finished frame (drive_wide.pixels, at the render scale), over everything; the pointer kept is let go */
+void drive_wide_pointer_draw(void);
+
 /* drive_wide.c */
 ScreenFormat drive_screen_format(void);
 /* port (render scale): the wide path runs when the screen is wider than 640 or the 3D is drawn at more than 1x */

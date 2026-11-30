@@ -850,6 +850,7 @@ add_executable(tnfs
     game/viewer/track_fly.c
     game/viewer/drive_wide.c
     game/viewer/drive_wide_dump.c
+    game/viewer/drive_wide_pointer.c
     game/viewer/drive_wide_wipers.c
     game/viewer/drive_draw.c
     game/viewer/drive_bumper_draw.c
@@ -2868,6 +2869,9 @@ if(NOT EMSCRIPTEN)
         # port (replay bare): a double click on the picture hides the replay's controls and the pointer, another shows them
         add_test(NAME replay_bare_game COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_bare.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_bare)
         set_tests_properties(replay_bare_game PROPERTIES TIMEOUT 200)
+        # port: on a wide screen the pointer of the replay's controls goes over the whole screen and is drawn where the mouse is
+        add_test(NAME replay_pointer_wide COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_pointer_wide.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_pointer_wide)
+        set_tests_properties(replay_pointer_wide PROPERTIES TIMEOUT 200)
         # two races in one process (TNFS_DRIVE_THEN): the second track registers its own reflector masks, not the first's
         add_test(NAME two_tracks_reflectors COMMAND ${CMAKE_SOURCE_DIR}/tests/two_tracks_reflectors.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/two_tracks_reflectors)
         set_tests_properties(two_tracks_reflectors PROPERTIES TIMEOUT 300)
@@ -2952,7 +2956,7 @@ set(TNFS_SKIP_TESTS
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old
     replay_conditions_mode_recorded replay_conditions_mode_grip
-    replay_bare_game two_tracks_reflectors trail_frame_skip wipers)
+    replay_bare_game replay_pointer_wide two_tracks_reflectors trail_frame_skip wipers)
 foreach(t IN LISTS TNFS_SKIP_TESTS)
     if(TEST ${t})
         set_tests_properties(${t} PROPERTIES SKIP_RETURN_CODE 77)

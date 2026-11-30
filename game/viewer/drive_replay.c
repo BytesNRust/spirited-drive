@@ -19,6 +19,8 @@
 #include "game/sys/menu_key.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/pointer.h"
+#include "game/viewer/screen_layout.h"
+#include "game/viewer/track_viewer.h"
 #include "game/sys/port_log.h"
 #include "game/sys/video.h"
 #include "game/race/skid_marks.h"
@@ -223,11 +225,12 @@ static void to_end(void *ctx)
  * the pointer is kept to over a panel (replay_panel.h), is not applied: the pointer goes anywhere, the whole
  * screen its range (a box a menu kept it to before, e.g. Load and Save's list's, would hold it off the bar's Done). The buttons are read without 004417f8's drawing (the menus' overlay would
  * show their screen over the race's frame); 00441990 moves the pointer and not the OS's mouse, as the menus'
- * 00464038 does */
+ * 00464038 does. drive_menu_run and drive_replay_end put the range back: the menus are the 640 picture */
 static void any_window(void *ctx, int32_t a, int32_t b, int32_t c, int32_t d)
 {
     (void)ctx, (void)a, (void)b, (void)c, (void)d;
-    pointer_range(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+    const int side = screen_menu_left(drive_screen_width());   /* port: the whole of a wide screen, its sides too (0 at 640) */
+    pointer_range(-side, 0, VIDEO_WIDTH + side, VIDEO_HEIGHT);
 }
 /* port (replay bare): the controls hidden by a double click on the picture (replay_bare.h). Kept for the whole run, not
  * for one replay, so a replay can be bare from its first frame; never written to a file. */
@@ -571,6 +574,7 @@ static void free_recording(void *ctx, uint8_t *block) { (void)ctx, free(block); 
 
 void drive_replay_end(DriveReplay *r)
 {
+    pointer_range(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);   /* port: any_window's sides are not the menus' */
     if (r->sim == NULL) return;
     RaceState *race = &r->sim->race;
     const RaceReplayEndOps ops = { r, save, free_recording };

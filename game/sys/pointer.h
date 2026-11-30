@@ -38,7 +38,9 @@ void pointer_click_feedback(void);                    /* 00441814 */
 void pointer_on_wait(void (*service)(void));
 void pointer_position(int *x, int *y);                /* 004c6110 / 004c6114 */
 /* 0047723c: the pointer kept to x0 <= x <= x1, y0 <= y <= y1 from now on (004772f8 clamps it at once); the whole
- * 640x480 until a screen sets one. In a window the OS cursor is not warped, only the game's pointer. */
+ * 640x480 until a screen sets one. In a window the OS cursor is not warped, only the game's pointer.
+ * port: on a wide screen the mouse over the darkened sides does nothing, unless the range reaches there (x0 < 0, x1 > 640):
+ * a screen that sets such a range draws the pointer there itself and puts the range back when it is left. */
 void pointer_range(int x0, int y0, int x1, int y1);
 void pointer_mark(void);                              /* 00441858: the marks where it is */
 /* The pointer's art as 00441530 takes it for the race's (00509eb0..: "ptr0", "ptr1", "ptr2"): the raw entry of
