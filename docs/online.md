@@ -5,14 +5,16 @@ Spirited Drive carries it over UDP (`--net-port N`, `--net-host IP:PORT` for a g
 
 ## Playing a network game
 
-Two or more machines race over UDP (the macOS and Linux builds; the web and Windows
-builds have no network yet). Each machine runs its own copy. Without options the game
+Two or more machines race over UDP (the macOS, Windows and Linux builds; the web
+build has no network). Each machine runs its own copy. Without options the game
 finds games on the LAN by itself; to give it options, start it from a terminal:
 
 ```sh
 "/Applications/Spirited Drive.app/Contents/MacOS/tnfs" [--net-port N] [--net-host IP:PORT]...   # the macOS app
 ./build/native/tnfs [--net-port N] [--net-host IP:PORT]...                                      # a build of your own
 ```
+
+On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
 
 - `--net-port N`: the UDP port this machine uses, 15000 by default.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN
@@ -34,7 +36,8 @@ In the menus:
 Set it before Select game.
 
 Firewall: allow incoming UDP on the port (15000) on every machine. Over the
-internet, the host's router must forward that UDP port to the host.
+internet, the host's router must forward that UDP port to the host. On Windows, allow the game when the firewall
+asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
 
 If the machines don't see each other:
 - check they use the same port, or start the joiner with

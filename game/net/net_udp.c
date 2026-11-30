@@ -72,6 +72,9 @@ typedef SOCKET Socket;
 #ifndef SIO_UDP_CONNRESET
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
 #endif
+#ifndef SIO_UDP_NETRESET
+#define SIO_UDP_NETRESET _WSAIOW(IOC_VENDOR, 15)
+#endif
 
 /* Winsock counts these: one sock_stop for each sock_start that succeeded */
 static int sock_start(void)
@@ -98,12 +101,24 @@ static int sock_nonblock(Socket s)
     return ioctlsocket(s, FIONBIO, &on) == 0;
 }
 
-/* Windows reports a datagram sent to a port nobody listens on as an error of the next receive (a player that left): off */
+/* Windows reports a datagram that could not be delivered as an error of the next receive: to a port nobody listens on (a player that left,
+ * CONNRESET), or one whose hops ran out (NETRESET): both off */
 static void sock_ignore_unreachable(Socket s)
 {
-    BOOL off = FALSE;
-    DWORD n = 0;
-    WSAIoctl(s, SIO_UDP_CONNRESET, &off, sizeof off, NULL, 0, &n, NULL, NULL);
+    static const DWORD reports[] = { SIO_UDP_CONNRESET, SIO_UDP_NETRESET };
+    for (int i = 0; i < 2; i++) {
+        BOOL off = FALSE;
+        DWORD n = 0;
+        if (WSAIoctl(s, reports[i], &off, sizeof off, NULL, 0, &n, NULL, NULL) != 0)
+            port_log("net_udp_open: report %d stays on: Winsock error %d\n", i, WSAGetLastError());
+    }
+}
+
+/* Windows lets another program bind a port in use (SO_REUSEADDR) and take its datagrams: not this socket's */
+static int sock_own_port(Socket s)
+{
+    const BOOL on = TRUE;
+    return setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&on, sizeof on) == 0;
 }
 
 /* The next datagram's length (a longer one than the buffer cut to it, as POSIX does), or -1 with none */
@@ -125,6 +140,7 @@ static void sock_close(Socket s) { close(s); }
 static const char *sock_error(void) { return strerror(errno); }
 static int sock_nonblock(Socket s) { return fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK) == 0; }
 static void sock_ignore_unreachable(Socket s) { (void)s; }
+static int sock_own_port(Socket s) { return (void)s, 1; }
 
 static int sock_receive(Socket s, uint8_t *buf, int size, struct sockaddr_in *from)
 {
@@ -196,7 +212,7 @@ NetUdp *net_udp_open(uint16_t port)
     socklen_t n = sizeof in;
     u->fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (u->fd == NO_SOCKET || setsockopt(u->fd, SOL_SOCKET, SO_BROADCAST, (const void *)&on, sizeof on) != 0 ||
-        !sock_nonblock(u->fd) ||
+        !sock_nonblock(u->fd) || !sock_own_port(u->fd) ||
         bind(u->fd, (const struct sockaddr *)&in, sizeof in) != 0 ||
         getsockname(u->fd, (struct sockaddr *)&in, &n) != 0) {
         port_log("net_udp_open: port %u: %s\n", (unsigned)port, sock_error());

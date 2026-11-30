@@ -29,7 +29,7 @@ Spirited Drive is a from-scratch reimplementation of the 1996 PC classic. It is 
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
 
-All three play with keyboard, gamepad or wheel, and all three race over the network (on macOS and Linux, not Windows; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
+All three play with keyboard, gamepad or wheel, and all three race over the network (on macOS, Windows and Linux; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
 ## What Restomod adds
 
@@ -52,7 +52,7 @@ The game it could have been with a few more years of development: dozens of addi
 
 **Always in the workshop.** Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. The engine is solid; this is art and tuning, and it gets better with every update. Stock '96 and Restored '96 are not affected.
 
-**Network races** work in all three modes, over your LAN or the internet, **on macOS and Linux**: the Windows version has none yet. They are **very beta**: they have had little testing, so expect problems and tell us what you find.
+**Network races** work in all three modes, over your LAN or the internet, **on macOS, Windows and Linux**. They are **very beta**: they have had little testing, so expect problems and tell us what you find.
 
 **The engine is open, and an editor is coming.** We did not only rebuild the game: we opened it up. **Spirited Drive Studio** *(work in progress, not available to download yet)* is the editor that goes with it. It will let you tweak what is already in the game, and build entirely new cars and tracks with your own art.
 
@@ -80,7 +80,7 @@ One screen for everything the original hid behind typed codes and for what we ad
 4. On first start the app asks for your game: choose the CD, a folder with its files, or an ISO image. It copies what it needs, and you can put the CD away.
 
 
-**Windows 10 or 11, 64-bit**: the app is not signed yet either, so the first time Windows warns that it is from an unknown publisher: choose **More info**, then **Run anyway**. The Windows version has no network races yet.
+**Windows 10 or 11, 64-bit**: the app is not signed yet either, so the first time Windows warns that it is from an unknown publisher: choose **More info**, then **Run anyway**. For network races, allow the game through the Windows firewall if it asks.
 
 **Linux, 64-bit (x86_64)**, from the [latest release](https://github.com/BytesNRust/spirited-drive/releases/latest)
 

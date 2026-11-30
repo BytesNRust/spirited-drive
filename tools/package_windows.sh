@@ -81,7 +81,7 @@ Bring your own CD. Spirited Drive contains no game data: you need your own copy 
 
 Three ways to play: Stock '96 (the 1996 game as it shipped), Restored '96 (the same game on a modern screen) and Restomod '26 (weather, four times of day, night lighting, cars that shine and more, all of it still 8-bit, palette-indexed art). Not sure? Take Restored '96. You can change it at any time on the Game Mode screen.
 
-Network races are not in the Windows version yet.
+Network races are very beta. Allow the game through the Windows firewall if it asks; the machines need UDP port 15000 open.
 
 Your player folder is %APPDATA%\\Spirited Drive\\ (type it in the Explorer address bar). It keeps your settings, your records and your copy of the game's files, and they stay when you replace the program with a newer one.
 The update notice needs Windows 10 version 1803 or newer (it uses the curl.exe that comes with Windows); without it, or without internet, the game starts as usual and shows no notice.
