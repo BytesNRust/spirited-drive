@@ -1,6 +1,6 @@
-/* Check dash through the app (editor/app_dash.c): a car you drive, its PSDs newer than its masks (the warning), Convert PSD with small PSDs, and then
- * the cockpit photo at night with gauge light 5 from a fake game that writes down what it was asked; a PSD that cannot be read takes no photo; the Race window's own
- * choices are as they were. */
+/* The dash through the app (editor/app_dash.c): a car you drive, its PSDs newer than its masks (the warning), Convert PSD by itself with small PSDs, and then the
+ * Preview's four cockpit photos (day and night, 16:9 and 21:9, gauge light 5) from a fake game that writes down what it was asked; they are marked stale when a dash
+ * mask changes, a photo that fails says why, Stop ends the run, and the Race window's own choices are as they were. */
 #include "app.h"
 #include "app_dash.h"
 #include "psd_fixture.h"
@@ -71,8 +71,12 @@ static const char GAME[] =
     "while [ $# -gt 0 ]; do case \"$1\" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done\n"
     "env | grep '^TNFS_' | sort > \"$FAKE_GAME_DIR/env.txt\"\n"
     "cp \"$user/restomod.cfg\" \"$FAKE_GAME_DIR/restomod.txt\"\n"
+    "format=$(sed -n 's/^format=//p' \"$user/restomod.cfg\"); light=$(sed -n 's/^light_time=//p' \"$user/restomod.cfg\")\n"
+    "echo \"$light $format $TNFS_GAUGE_LIGHT $TNFS_VIEW\" >> \"$FAKE_GAME_DIR/runs.txt\"\n"
+    "[ -e \"$FAKE_GAME_DIR/fail\" ] && [ \"$light $format\" = 'night 16:9' ] && exit 1\n"
+    "case $format in 16:9) w=854;; 21:9) w=1120;; *) w=640;; esac\n"
     "printf 'race car: slot 0 is P911\\n' > \"$user/spirited-drive.log\"\n"
-    "printf 'P6\\n640 480\\n255\\n' > \"$shot\"; head -c 921600 /dev/zero >> \"$shot\"\n";
+    "printf 'P6\\n%d 480\\n255\\n' $w > \"$shot\"; head -c $((w * 480 * 3)) /dev/zero >> \"$shot\"\n";
 
 static int contains_file(const char *rel, const char *needle)
 {
@@ -88,7 +92,7 @@ static int contains_file(const char *rel, const char *needle)
 
 static void run_to_end(App *a)
 {
-    for (int i = 0; i < 6000 && (app_psd_busy(a) || a->dash_check == 1 || app_race_busy(a)); i++) {
+    for (int i = 0; i < 6000 && (app_psd_busy(a) || a->dash.active || app_race_busy(a)); i++) {
         app_psd_poll(a);
         app_dash_poll(a);
         app_race_poll(a);
@@ -142,25 +146,51 @@ static void test_flow(void)
     CHECK(strcmp(app_mask_dash_state(a), "in sync") == 0);
     CHECK(a->dash_stale[0] == '\0' && app_dash_possible(a, why, sizeof why));   /* in sync now, and nothing runs */
 
-    /* one click: Convert PSD, then the cockpit photo at night with gauge light 5, this project's dash masks */
+    /* Take dash photos: four from the cockpit, one after another, with gauge light 5 and this project's dash masks */
     const RaceLook look = a->race_look;
     const int night = a->race_night;
-    CHECK(app_dash_check_start(a) && a->dash_check == 1 && !app_dash_possible(a, why, sizeof why));
+    CHECK(app_dash_start(a) && a->dash.active && !app_dash_possible(a, why, sizeof why) && !app_dash_start(a));
     run_to_end(a);
-    CHECK(a->psd.ok && a->dash_check == 0);
-    CHECK(access(made, F_OK) == 0);   /* made from the PSD, in the project */
-    CHECK(a->race.ok && a->race.photo != NULL && a->race.photo_w == 640);
-    CHECK(contains_file("env.txt", "TNFS_GAUGE_LIGHT=5") && contains_file("env.txt", "TNFS_VIEW=0") && contains_file("env.txt", "dash_masks"));
-    CHECK(contains_file("restomod.txt", "light_time=night"));
+    char text[600];
+    app_dash_describe(a, text, sizeof text);
+    CHECK(strcmp(text, "dash: day-16:9 854x480 day-21:9 1120x480 night-16:9 854x480 night-21:9 1120x480") == 0);
+    CHECK(contains_file("runs.txt", "day 16:9 5 0\nday 21:9 5 0\nnight 16:9 5 0\nnight 21:9 5 0\n") && contains_file("env.txt", "dash_masks"));
     CHECK(memcmp(&a->race_look, &look, sizeof look) == 0 && a->race_night == night);   /* the Race window's own choices are as they were */
-    CHECK(a->dash_stale[0] == '\0');                                                   /* and nothing is older than its PSD now */
+    CHECK(!a->dash.stale);
 
-    /* a PSD that cannot be read: no photo, the status names it, the choices untouched */
-    put("psd/P911/rear.psd", "not a PSD");
-    const int serial = a->race.photo_serial;
-    CHECK(app_dash_check_start(a));
+    /* a dash mask changed afterwards: the photos say so (the folder is read now and then, not at every frame) */
+    age("kit/dash_masks/P911/dash_mask.png", 7200);
+    for (int i = 0; i < 400; i++) app_dash_poll(a);
+    CHECK(a->dash.stale && a->dash.photo[app_dash_cell(1, 1)].rgba != NULL);
+    run_to_end(a);   /* the PSD is now newer than that mask: Convert PSD had started by itself */
+
+    /* one photo that fails says why; the others are taken */
+    put("fail", "");
+    CHECK(app_dash_start(a));
     run_to_end(a);
-    CHECK(!a->psd.ok && strstr(a->status, "rear.psd") != NULL && a->race.photo_serial == serial && a->dash_check == 0);
+    CHECK(a->dash.photo[app_dash_cell(1, 0)].rgba == NULL && a->dash.photo[app_dash_cell(1, 0)].why[0] != '\0');
+    CHECK(a->dash.photo[app_dash_cell(0, 0)].rgba != NULL && a->dash.photo[app_dash_cell(1, 1)].rgba != NULL && !a->dash.stale);
+    char failing[700];
+    path_of(failing, sizeof failing, "fail");
+    unlink(failing);
+
+    /* Stop, and the Drive window's Stop: the run ends, nothing more is taken */
+    CHECK(app_dash_start(a));
+    app_dash_poll(a);
+    app_dash_stop(a);
+    run_to_end(a);
+    CHECK(!a->dash.active && a->dash.photo[app_dash_cell(1, 1)].rgba == NULL && strstr(a->dash.photo[app_dash_cell(1, 1)].why, "stopped") != NULL);
+    CHECK(app_dash_start(a));
+    app_dash_poll(a);
+    app_race_stop(a);
+    run_to_end(a);
+    CHECK(!a->dash.active && a->dash.photo[app_dash_cell(1, 1)].rgba == NULL);
+
+    /* a PSD that cannot be read: the status names it */
+    put("psd/P911/rear.psd", "not a PSD");
+    app_dash_stale_refresh(a);
+    run_to_end(a);
+    CHECK(!a->psd.ok && strstr(a->status, "rear.psd") != NULL);
     app_dash_stale_refresh(a);
     CHECK(!app_psd_busy(a));   /* a state a conversion failed on is not tried again by itself... */
     CHECK(app_psd_start(a) && app_psd_busy(a));   /* ...until Convert PSD is pressed */
@@ -172,9 +202,6 @@ static void test_flow(void)
     CHECK(app_psd_busy(a));
     run_to_end(a);
     CHECK(memcmp(&a->race_look, &look, sizeof look) == 0 && a->race_night == night);
-    /* a car's project with no PSD folder: refused with the folder named */
-    app_psd_setup(a, "/nowhere", "/no-such-root");
-    CHECK(!app_dash_possible(a, why, sizeof why) && strstr(why, "P911") != NULL && !app_dash_check_start(a));
     unsetenv("FAKE_GAME_DIR");
     app_free(a);
     free(a);

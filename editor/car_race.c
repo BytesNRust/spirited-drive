@@ -241,7 +241,7 @@ const char RACE_LOOK_ON[] = "body_shine=4\ncar_colours=1\ncar_soft_shadow=1\ntex
 
 RaceLook car_race_look_default(void)
 {
-    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0 };
+    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0 };
     return look;
 }
 
@@ -290,11 +290,15 @@ int car_race_paint_digit(const ExportCar *car, const uint8_t *rgb)
 
 int car_race_user_files(const char *user, int night, const RaceLook *look, char *why, size_t why_cap)
 {
-    char path[EXPORT_PATH + 32], mode[1024], lines[600];
+    char path[EXPORT_PATH + 32], mode[1024], lines[640];
     static const char PORT[] = "profile=restomod\nfullscreen=0\n";   /* a window, never full screen over the Studio: the key is free in every mode, so the game reads it from either file; both say it */
     const RaceLook fallback = car_race_look_default();
     if (!look_lines(look != NULL ? look : &fallback, lines, sizeof lines)) return refuse(why, why_cap, "the look's settings are too long");
     const RaceLook *l = look != NULL ? look : &fallback;
+    if (l->format == 1 || l->format == 2) {
+        const size_t used = strlen(lines);
+        snprintf(lines + used, sizeof lines - used, "format=%s\n", l->format == 1 ? "16:9" : "21:9");
+    }
     char paint[CAR_PAINT_DIGITS + 16] = "";   /* Preview's colour: the game honours car_paint only with extra_liveries on */
     if (l->paint > 0) {
         if (l->paint_model < 0 || l->paint_model >= CAR_PAINT_DIGITS || l->paint > 15) return refuse(why, why_cap, "the paint %d of car %d is not one the game has", l->paint, l->paint_model);
@@ -662,7 +666,8 @@ int car_race_read_ppm(const char *path, uint8_t **rgba, int *w, int *h, char *wh
     char head[64] = { 0 };
     const size_t got = fread(head, 1, sizeof head - 1, f);
     const int parsed = got >= 12 && sscanf(head, "P6 %d %d %d%n", &width, &height, &max, &used) == 3 && max == 255;
-    if (!parsed || !((width == RACE_PHOTO_W && height == RACE_PHOTO_H) || (width == 2 * RACE_PHOTO_W && height == 2 * RACE_PHOTO_H))) {
+    const int scale = height == RACE_PHOTO_H ? 1 : height == 2 * RACE_PHOTO_H ? 2 : 0;   /* 4:3, and the 16:9 and 21:9 frames of the dash photos */
+    if (!parsed || scale == 0 || (width != scale * RACE_PHOTO_W && width != scale * RACE_PHOTO_W_16X9 && width != scale * RACE_PHOTO_W_21X9)) {
         fclose(f);
         return refuse(why, why_cap, "the game's picture is not a %dx%d or %dx%d PPM", RACE_PHOTO_W, RACE_PHOTO_H, 2 * RACE_PHOTO_W, 2 * RACE_PHOTO_H);
     }

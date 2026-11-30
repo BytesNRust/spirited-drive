@@ -13,7 +13,6 @@ extern "C" {
 #include "car_export.h"
 #include "command_keys.h"
 #include "car_race.h"
-#include "app_dash.h"
 #include "app_sheet.h"
 #include "car_photos.h"
 #include "formats/car_piece.h"
@@ -611,15 +610,6 @@ void masks_panel(App *a, ImTextureID tex)
                     ImGui::EndTooltip();
                 }
             }
-            ImGui::SameLine();
-            char why[800];
-            const bool can_check = app_dash_possible(a, why, sizeof why);
-            ImGui::BeginDisabled(!can_check);
-            if (ImGui::Button("Update + dash photo")) app_dash_check_start(a);
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", can_check ? "Update masks from PSD, then take the cockpit photo at night with the car's own gauge colours: the dash as the game lights it.\nThe photo shows in the Drive window."
-                                                  : why);
             if (ImGui::BeginPopupModal("Replace edited masks?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
                 if (n_edited == 0 || busy) ImGui::CloseCurrentPopup();   // nothing left to ask about (a conversion ran meanwhile)
                 ImGui::TextWrapped("%s edited by hand (or not made by Studio from the PSD): %s.", n_edited == 1 ? "This mask is" : "These masks are", edited);
@@ -792,7 +782,7 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
     static int seen = 0, wait = 0;   // a new photo brings the tab forward (after the dock layout has settled: a focus given in the frame that builds it is lost)
     if (a->race.photo_serial != seen) {
         seen = a->race.photo_serial;
-        wait = 3;
+        if (!a->dash.active) wait = 3;   // the Preview's dash photos are looked at there
     }
     if (wait > 0 && --wait == 0) ImGui::SetNextWindowFocus();
     if (ImGui::Begin(PANEL_RACE)) {

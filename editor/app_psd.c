@@ -168,7 +168,7 @@ int app_psd_auto(App *a, const StaleReport *r)
         return 0;
     }
     if (mask_edit_modified(&a->mask.me)) return 0;   /* the conversion closes the open mask: paint that is not saved is not thrown away by itself (it goes on when it is saved) */
-    if ((a->psd_auto_set && a->psd_auto_sig == sig) || a->dash_check || a->sheet_active || car_race_busy(&a->race) || psd_job_busy(&a->psd)) return 0;
+    if ((a->psd_auto_set && a->psd_auto_sig == sig) || a->dash.active || a->sheet_active || car_race_busy(&a->race) || psd_job_busy(&a->psd)) return 0;
     a->psd_auto_set = 1, a->psd_auto_sig = sig;   /* set before the start: a start that fails (no folder, no room) is not retried every few frames */
     if (!start(a, 0)) return 0;
     snprintf(a->status, sizeof a->status, "A PSD of %s changed: converting the PSDs", a->car.folder);

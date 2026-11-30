@@ -392,7 +392,7 @@ static void test_files_and_temp(void)
     look.scale = 1;   /* the scale alone */
     car_race_look_off(&look, off, sizeof off);
     CHECK(strcmp(off, "640x480") == 0);
-    look = (RaceLook){ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0 };   /* every switch off: each key at 0, none read into another */
+    look = (RaceLook){ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0 };   /* every switch off: each key at 0, none read into another */
     CHECK(car_race_user_files(user, 0, &look, why, sizeof why));
     read_all(path, text, sizeof text);
     CHECK(strstr(text, "body_shine=0\n") != NULL && strstr(text, "car_colours=0\n") != NULL && strstr(text, "car_soft_shadow=0\n") != NULL);

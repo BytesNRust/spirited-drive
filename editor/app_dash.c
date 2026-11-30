@@ -4,11 +4,13 @@
 #include "psd_manifest.h"
 #include "psd_stale.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
-enum { STALE_EVERY = 150 };   /* frames between looks at the files' times (about 2.5 s: on a slow disk a look is dear, and the first one is at the first frame) */
+enum { STALE_EVERY = 150, GAUGE_FROM_CAR = 5 };   /* frames between looks at the files' times (about 2.5 s: on a slow disk a look is dear, and the first one is at the first frame) */
 
 static void say(App *a, const char *text)
 {
@@ -76,45 +78,136 @@ void app_dash_stale_refresh(App *a)
     app_psd_auto(a, &r);   // a PSD saved since its mask was made: the masks are made again
 }
 
+/* what the dash photos are made from changes with the car's masks (mask.generation) and with the dash masks' files: their names, sizes and times in one number */
+static unsigned long long masks_sig(const App *a)
+{
+    char masks[APP_PATH], dash[APP_PATH], manifest[APP_PATH], path[APP_PATH + 256];
+    app_psd_dirs(a, masks, dash, manifest, sizeof masks);
+    unsigned long long sig = a->mask.generation;
+    DIR *d = opendir(dash);
+    if (d == NULL) return sig;
+    for (const struct dirent *e; (e = readdir(d)) != NULL;) {
+        struct stat st;
+        if (e->d_name[0] == '.' || snprintf(path, sizeof path, "%s/%s", dash, e->d_name) >= (int)sizeof path || stat(path, &st) != 0) continue;
+        unsigned long long one = 1469598103934665603ULL;   /* FNV-1a of the name, then the size and the time */
+        for (const char *c = e->d_name; *c != '\0'; c++) one = (one ^ (unsigned char)*c) * 1099511628211ULL;
+        one = (one ^ (unsigned long long)st.st_size) * 1099511628211ULL;
+        one = (one ^ (unsigned long long)st.st_mtime) * 1099511628211ULL;
+        sig += one;   /* the folder's order does not count */
+    }
+    closedir(d);
+    return sig;
+}
+
 int app_dash_possible(const App *a, char *why, size_t why_cap)
 {
-    char dir[APP_PATH];
-    if (drivable(a) == NULL) return snprintf(why, why_cap, "Check dash is for the cars you drive: open one exported with Export original car"), 0;
-    if (!app_psd_psd_dir(a, dir, sizeof dir)) return snprintf(why, why_cap, "No folder named %s in the PSD folder: the dash comes from its dash.psd", a->car.folder), 0;
-    if (app_psd_busy(a) || car_race_busy(&a->race) || a->sheet_active) return snprintf(why, why_cap, "Wait for the run in progress"), 0;
+    if (drivable(a) == NULL) return snprintf(why, why_cap, "The dash is of the cars you drive: open one exported with Export original car"), 0;
+    if (a->dash.active || app_psd_busy(a) || car_race_busy(&a->race) || a->sheet_active) return snprintf(why, why_cap, "Wait for the run in progress"), 0;
     return 1;
 }
 
-int app_dash_check_start(App *a)
+void app_dash_free(App *a)
+{
+    const int serial = a->dash.serial;
+    for (int i = 0; i < DASH_PHOTOS; i++) free(a->dash.photo[i].rgba);
+    memset(&a->dash, 0, sizeof a->dash);
+    a->dash.serial = serial + 1;
+    a->dash.cur = -1;
+}
+
+int app_dash_start(App *a)
 {
     char why[APP_MSG];
     if (!app_dash_possible(a, why, sizeof why)) return say(a, why), 0;
-    if (!app_psd_start(a)) return 0;   // it says why
-    a->dash_check = 1;
-    say(a, "Check dash: converting the PSDs, then the cockpit photo at night");
+    app_dash_free(a);
+    snprintf(a->dash.dir, sizeof a->dash.dir, "%s", a->dir);
+    a->dash.sig = masks_sig(a);
+    a->dash.active = 1;
+    say(a, "taking the dash photos...");
     return 1;
 }
 
-/* the conversion ended well: the cockpit photo at night with the car's own gauge colours, the Race window's own choices put back at once (the job keeps its own copy) */
-static void take_photo(App *a)
+void app_dash_stop(App *a)
 {
-    const RaceLook look = a->race_look;
-    const int night = a->race_night;
-    a->race_look.cockpit = 1, a->race_look.gauge_set = 1, a->race_look.gauge_light = 5;
-    a->race_night = 1;
-    app_race(a, 1);   // the status says how it went
-    a->race_look = look;
-    a->race_night = night;
+    if (!a->dash.active) return;
+    a->dash.stop = 1;
+    if (car_race_busy(&a->race)) car_race_stop(&a->race);
+}
+
+/* the photo job ended: its picture or its reason into the cell it was for */
+static void take(App *a)
+{
+    DashPhoto *p = &a->dash.photo[a->dash.cur];
+    const RaceJob *j = &a->race;
+    const size_t bytes = j->ok && j->photo != NULL ? (size_t)j->photo_w * (size_t)j->photo_h * 4 : 0;
+    p->rgba = bytes != 0 ? malloc(bytes) : NULL;
+    if (p->rgba != NULL) {
+        memcpy(p->rgba, j->photo, bytes);
+        p->w = j->photo_w, p->h = j->photo_h;
+    } else {
+        snprintf(p->why, sizeof p->why, "%s", a->dash.stop ? "not taken: stopped" : j->summary[0] != '\0' ? j->summary : "no photo");
+    }
+    a->dash.serial++;
+}
+
+/* the photo of cell `i`: the cockpit with the car's own gauge colours, the Race window's look otherwise */
+static int start_cell(App *a, int i, char *why, size_t why_cap)
+{
+    const ExportCar *car = drivable(a);
+    const RaceTrack *track = car_race_track(a->race_track);
+    if (car == NULL || track == NULL) return snprintf(why, why_cap, "no car or no track"), 0;
+    RaceLook look;
+    const char *project = app_race_look(a, car, &look);
+    look.cockpit = 1, look.gauge_set = 1, look.gauge_light = GAUGE_FROM_CAR;
+    look.format = 1 + i % 2;
+    return car_race_start_photo(&a->race, a->game, a->export_src.cd, project, car, track->stem, i / 2, &look, why, why_cap);
+}
+
+/* takes the finished photo and starts the next one */
+static void run(App *a)
+{
+    if (!a->dash.active || car_race_busy(&a->race)) return;
+    if (a->dash.cur >= 0) take(a);
+    int next = a->dash.cur + 1;
+    for (; next < DASH_PHOTOS && !a->dash.stop; next++) {
+        char why[APP_MSG] = "";
+        if (start_cell(a, next, why, sizeof why)) {
+            a->dash.cur = next;
+            snprintf(a->status, sizeof a->status, "dash photo %d of %d...", next + 1, DASH_PHOTOS);
+            return;
+        }
+        snprintf(a->dash.photo[next].why, sizeof a->dash.photo[next].why, "%s", why);
+    }
+    int done = 0;
+    for (int i = 0; i < DASH_PHOTOS; i++) done += a->dash.photo[i].rgba != NULL;
+    for (int i = 0; i < DASH_PHOTOS; i++)
+        if (a->dash.photo[i].rgba == NULL && a->dash.photo[i].why[0] == '\0') snprintf(a->dash.photo[i].why, sizeof a->dash.photo[i].why, "not taken: stopped");
+    a->dash.active = 0;
+    a->dash.cur = -1;
+    a->dash.serial++;
+    snprintf(a->status, sizeof a->status, "dash photos: %d of %d%s", done, DASH_PHOTOS, a->dash.stop ? " (stopped)" : "");
 }
 
 int app_dash_poll(App *a)
 {
+    if (a->dash.dir[0] != '\0' && strcmp(a->dash.dir, a->dir) != 0) app_dash_free(a);   /* another project */
     if (a->kind == APP_KIND_CAR && (a->dash_stale_ticks == 0 || ++a->dash_stale_ticks >= STALE_EVERY)) app_dash_stale_refresh(a);   // at once at the first frame, then now and then
-    if (a->dash_check != 1 || app_psd_busy(a)) return a->dash_check == 1;
-    a->dash_check = 0;
-    if (a->psd.ok) {
-        take_photo(a);
-        app_dash_stale_refresh(a);
-    }   // else app_psd_poll's status says what failed
-    return 0;
+    run(a);
+    if (a->dash.dir[0] != '\0' && !a->dash.active && ++a->dash.ticks >= STALE_EVERY) {   /* the dash masks' folder read now and then, not at every frame */
+        a->dash.ticks = 0;
+        a->dash.stale = masks_sig(a) != a->dash.sig;
+    }
+    return a->dash.active;
+}
+
+void app_dash_describe(const App *a, char *out, size_t cap)
+{
+    static const char *const NAMES[DASH_PHOTOS] = { "day-16:9", "day-21:9", "night-16:9", "night-21:9" };
+    size_t used = (size_t)snprintf(out, cap, "dash:");
+    for (int i = 0; i < DASH_PHOTOS && used < cap; i++) {
+        const DashPhoto *p = &a->dash.photo[i];
+        if (p->rgba != NULL) used += (size_t)snprintf(out + used, cap - used, " %s %dx%d", NAMES[i], p->w, p->h);
+        else used += (size_t)snprintf(out + used, cap - used, " %s %s", NAMES[i], p->why[0] != '\0' ? "failed" : "none");
+    }
+    if (a->dash.stale && used < cap) snprintf(out + used, cap - used, " stale");
 }

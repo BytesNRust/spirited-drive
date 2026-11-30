@@ -69,6 +69,7 @@ void app_begin(App *a, const char *game, const char *user, const char *generic_a
     sel_init(&a->sel);
     a->node = a->node_for = -1;
     a->race_look = car_race_look_default();
+    a->dash.cur = -1;
     install_job_init(&a->install);
     psd_job_init(&a->psd);
     a->export_pick = -1;
@@ -165,17 +166,24 @@ int app_race_busy(const App *a)
     return car_race_busy(&a->race);
 }
 
+const char *app_race_look(const App *a, const ExportCar *car, RaceLook *look)
+{
+    *look = a->race_look;   /* Preview's colour, when the catalogue has it: the race shows the car painted as the Preview does */
+    const int p = a->preview_paint;
+    look->paint_model = car->model, look->paint = p >= 0 && p < a->edit.now.paint_count ? car_race_paint_digit(car, a->edit.now.paints[p].rgb) : 0;
+    return app_car_is_kit(a) ? a->car.root : a->car.piece;   /* a kit: its art-generated/ masks, as they are now (car_race stages them); else the piece's */
+}
+
 int app_race(App *a, int photo)
 {
     char why[APP_MSG];
     if (a->kind != APP_KIND_CAR) return set_status(a, "open a car first"), 0;
+    if (a->dash.active) return set_status(a, "wait for the dash photos, or stop them"), 0;
     const RaceTrack *track = car_race_track(a->race_track);
     const ExportCar *car = car_race_original_of(&a->car);
     if (track == NULL || car == NULL) return set_status(a, "Test drive is for the game's own cars: export one with Export original car"), 0;
-    RaceLook look = a->race_look;   /* Preview's colour, when the catalogue has it: the race shows the car painted as the Preview does */
-    const int p = a->preview_paint;
-    look.paint_model = car->model, look.paint = p >= 0 && p < a->edit.now.paint_count ? car_race_paint_digit(car, a->edit.now.paints[p].rgb) : 0;
-    const char *masks_of = app_car_is_kit(a) ? a->car.root : a->car.piece;   /* a kit: its art-generated/ masks, as they are now (car_race stages them); else the piece's */
+    RaceLook look;
+    const char *masks_of = app_race_look(a, car, &look);
     if (a->race_mod[0] != '\0') {   // an installed track: the window's race only (the photo is of the game's own tracks), on the folder the scan finds it in now
         if (photo) return set_status(a, "the in-game photo is for the game's own tracks: choose one of them"), 0;
         RaceModTrack mods[RACE_MOD_TRACKS];
@@ -205,6 +213,7 @@ int app_race_poll(App *a)
 
 void app_race_stop(App *a)
 {
+    if (a->dash.active) a->dash.stop = 1;   /* the window's Stop ends the dash photos too, not only the one in progress */
     car_race_stop(&a->race);
 }
 
@@ -245,6 +254,7 @@ void app_free(App *a)
     app_light_free(a);
     car_race_free(&a->race);
     sheet_free(&a->sheet);
+    for (int i = 0; i < DASH_PHOTOS; i++) free(a->dash.photo[i].rgba);
     install_job_free(&a->install);
     psd_job_free(&a->psd);
     car_build_job_free(&a->car_build);

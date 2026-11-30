@@ -35,6 +35,23 @@ enum {
 };
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
+/* The cockpit photos of the open car (app_dash.h): cell night * 2 + wide */
+enum { DASH_PHOTOS = 4 };
+typedef struct {
+    uint8_t *rgba;               /* w x h, NULL for none */
+    int w, h;
+    char why[200];               /* why there is no photo, "" when none was tried or it was taken */
+} DashPhoto;
+typedef struct {
+    DashPhoto photo[DASH_PHOTOS];
+    int active, cur, stop;       /* they are being taken; the cell in progress (-1 none); being stopped */
+    int serial;                  /* changes when a photo does */
+    int stale;                   /* the masks changed since the photos were taken */
+    unsigned long long sig;      /* the masks as the photos had them */
+    int ticks;                   /* frames since the dash masks were looked at */
+    char dir[APP_PATH];          /* the project they are of */
+} DashPhotos;
+
 typedef enum { APP_KIND_NONE = 0, APP_KIND_TRACK, APP_KIND_CAR, APP_KIND_LIGHT } AppKind;
 /* Studio is two rooms behind one hub: Cars, Tracks (the Track light window is in Tracks), and the main menu with nothing open */
 typedef enum { APP_ROOM_HUB = 0, APP_ROOM_CARS, APP_ROOM_TRACKS } AppRoom;
@@ -188,7 +205,8 @@ typedef struct {
     int model_wheels_fixed;      /* a headless run: Slow shows its first frame, so a picture is the same every time */
     InstallJob install;          /* Install (U): the game's installer, run in the background (install_job.h) */
     int drive_pick;              /* the car Test drive gives the player: the game's car menu's number (0..7, car_race_menu_car); the editor's settings keep it */
-    int dash_check;              /* Check dash (app_dash.h): 1 while its Convert PSD runs (the cockpit photo follows) */
+    DashPhotos dash;             /* the Preview's dash view: the cockpit photos by day and night, 16:9 and 21:9 (app_dash.h) */
+    int preview_dash, preview_wide;   /* the Preview shows the dash view (1) or the textures; its 21:9 (1) or 16:9 photos */
     char dash_stale[320];        /* what is older than its PSD, a sentence ("" when nothing): the Masks window's warning */
     int dash_stale_ticks;        /* frames since it was last worked out; 0: not yet for this project */
     StaleReport stale;           /* each PSD of the car against its mask (psd_stale.h), when stale_ok: the Masks window's state column */
@@ -328,6 +346,8 @@ int app_open(App *a, const char *dir, const char *game, const char *user, const 
  * the open car when it is one of the game's (car_race_original_of). Refused, with the status saying why, when no car is open, it is not an original, the game is not
  * there or a race goes. app_race_poll (every frame) takes the output and the picture; 1 while a job runs. While one runs nothing else is opened (app_ask). */
 int app_race(App *a, int photo);
+/* the open car's runs: `look` the Race window's with the Preview's colour; returns the folder its masks are taken from (a kit's root, else the piece) */
+const char *app_race_look(const App *a, const ExportCar *car, RaceLook *look);
 int app_race_poll(App *a);
 void app_race_stop(App *a);
 int app_race_busy(const App *a);

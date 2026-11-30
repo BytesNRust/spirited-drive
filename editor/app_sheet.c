@@ -39,7 +39,7 @@ int app_sheet_start(App *a)
 {
     char why[APP_MSG];
     const ExportCar *car = a->kind == APP_KIND_CAR ? car_race_original_of(&a->car) : NULL;
-    if (a->sheet_active || car_race_busy(&a->race)) return say(a, "wait for the run in progress, or stop it"), 0;
+    if (a->sheet_active || a->dash.active || car_race_busy(&a->race)) return say(a, "wait for the run in progress, or stop it"), 0;
     if (car == NULL) return say(a, "a sheet is of the game's own cars: open a project made with Export original car"), 0;
     sheet_free(&a->sheet);
     if (!build_car(a, car, why, sizeof why)) return say(a, why), 0;

@@ -33,7 +33,7 @@ enum {
     RACE_SLOTS = 9,
     RACE_LOG_MAX = 131072,
     RACE_PIECE_POLLS = 10,    /* a test drive reads the game's log every this many polls (the frames of the editor) until the piece's line is in it */
-    RACE_PHOTO_W = 640, RACE_PHOTO_H = 480,
+    RACE_PHOTO_W = 640, RACE_PHOTO_H = 480, RACE_PHOTO_W_16X9 = 854, RACE_PHOTO_W_21X9 = 1120,
     RACE_TRAFFIC_PLAYER_MODEL = 0  /* the car the player drives in a race with a traffic or police car to test: the Supra (model 0) */
 };
 
@@ -118,6 +118,7 @@ typedef struct {
     int gauge_set, gauge_light;   /* gauge_set 1: the dash's gauge light is given as gauge_light 0..5 (a cockpit photo's night dash); 0: the profile's own */
     int paint_model;      /* the car's race model 0..11 whose paint is chosen (with `paint` > 0) */
     int paint;            /* the game's car_paint digit: 0 the project's own colours (nothing written), 2 + k the catalogue's paint k (Preview's colour) */
+    int format;           /* the screen's shape (Preview's dash photos): 0 the profile's own, 1 16:9, 2 21:9 */
 } RaceLook;
 RaceLook car_race_look_default(void);
 /* what is off in `look`, for the summary: "Reflections, Texture filter off, 640x480"; "" when all is on at scale 2 */

@@ -3,8 +3,10 @@
 #include "status_bar.h"
 #include "panels.h"
 #include "help_marker.h"
+#include "ui_probe.h"
 
 extern "C" {
+#include "app_dash.h"
 #include "car_preview.h"
 #include "model_view.h"
 #include "formats/car_night.h"
@@ -204,6 +206,80 @@ void lights_header(App *a)
     }
 }
 
+// the dash photos on the screen, uploaded again when one changes
+struct DashShown {
+    SDL_Texture *tex[DASH_PHOTOS] = {};
+    int serial = -1;
+};
+
+DashShown dash_shown;
+
+void dash_drop()
+{
+    for (int i = 0; i < DASH_PHOTOS; ++i)
+        if (dash_shown.tex[i] != nullptr) SDL_DestroyTexture(dash_shown.tex[i]), dash_shown.tex[i] = nullptr;
+    dash_shown.serial = -1;
+}
+
+// the car's cockpit as the game draws it (app_dash.h): Day / Night and 16:9 / 21:9, one photo at a time, as big as the window leaves room for
+void dash_view(App *a, SDL_Renderer *ren)
+{
+    NightSettings &n = a->night;
+    if (ImGui::RadioButton("Day##dash", !n.night)) n.night = 0;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Night##dash", n.night != 0)) n.night = 1;
+    ImGui::SameLine(0.0f, 24.0f);
+    if (ImGui::RadioButton("16:9", !a->preview_wide)) a->preview_wide = 0;
+    ui_probe("dash_16x9");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("21:9", a->preview_wide != 0)) a->preview_wide = 1;
+    ui_probe("dash_21x9");
+
+    char why[APP_MSG];
+    const bool can = app_dash_possible(a, why, sizeof why) != 0;
+    ImGui::BeginDisabled(!can);
+    if (ImGui::Button("Take dash photos")) app_dash_start(a);
+    ui_probe("dash_photos");
+    ImGui::EndDisabled();
+    if (!can && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", why);
+    ImGui::SameLine();
+    if (a->dash.active) {
+        if (ImGui::Button("Stop##dash")) app_dash_stop(a);
+        ImGui::SameLine();
+        ImGui::Text("Photo %d of %d...", a->dash.cur + 1, DASH_PHOTOS);
+        ImGui::SameLine();
+    }
+    help_marker("Four photos from the driver's seat, taken by the game with this project's masks: by day and at night (the gauges in the car's own colours), at 16:9 and 21:9, "
+                "on the Drive window's track. They take a few seconds each.\nThe wipers move in a Test drive, not in these.");
+
+    if (dash_shown.serial != a->dash.serial) {
+        dash_drop();
+        for (int i = 0; i < DASH_PHOTOS; ++i) {
+            const DashPhoto &p = a->dash.photo[i];
+            if (p.rgba == nullptr) continue;
+            dash_shown.tex[i] = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, p.w, p.h);
+            if (dash_shown.tex[i] != nullptr) SDL_UpdateTexture(dash_shown.tex[i], nullptr, p.rgba, p.w * 4);
+        }
+        dash_shown.serial = a->dash.serial;
+    }
+    const int cell = app_dash_cell(n.night, a->preview_wide);
+    const DashPhoto &p = a->dash.photo[cell];
+    if (a->dash.stale && !a->dash.active) ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "The masks changed since these photos");
+    ImGui::Separator();
+    if (dash_shown.tex[cell] != nullptr) {
+        const ImVec2 room = ImGui::GetContentRegionAvail();
+        float w = room.x, h = w * (float)p.h / (float)p.w;
+        if (h > room.y && room.y > 0) h = room.y, w = h * (float)p.w / (float)p.h;
+        ImGui::Image(reinterpret_cast<ImTextureID>(dash_shown.tex[cell]), ImVec2(w, h));
+    } else if (p.why[0] != '\0') {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.35f, 0.35f, 1.0f));
+        ImGui::TextWrapped("%s", p.why);
+        ImGui::PopStyleColor();
+    } else {
+        ImGui::TextDisabled(a->dash.active ? "Not taken yet" : "No photos yet");
+    }
+}
+
 }   // namespace
 
 // one of the four wheel frames (tyr1..tyr4 of the high bank): the race swaps between them by speed, so the window shows them side by side
@@ -249,6 +325,20 @@ void preview_panel(App *a, SDL_Renderer *ren)
     }
     if (wait > 0 && --wait == 0 && a->mask.sel < 0) ImGui::SetNextWindowFocus();   // (a mask being shown has the front)   // a car just opened shows how the race paints it (after the dock layout has settled: a focus given in that frame is lost)
     if (ImGui::Begin(PANEL_PREVIEW)) {
+        const ExportCar *own = car_race_original_of(&a->car);
+        const bool drivable = !a->car.masks_only && own != nullptr && own->kind == EXPORT_DRIVABLE;   // a car with a cockpit
+        if (drivable) {
+            if (ImGui::RadioButton("Textures", !a->preview_dash)) a->preview_dash = 0;
+            ui_probe("preview_textures");
+            ImGui::SameLine();
+            if (ImGui::RadioButton("Dash", a->preview_dash != 0)) a->preview_dash = 1;
+            ui_probe("preview_dash");
+        }
+        if (drivable && a->preview_dash) {
+            dash_view(a, ren);
+            ImGui::End();
+            return;
+        }
         const int count = paint_count(a);
         if (paint >= count) paint = count - 1;
         char current[96] = "Base texture (no colour)";
@@ -341,5 +431,6 @@ void preview_free(void)
 {
     car_preview_free(&shown.preview);
     drop(shown.tex);
+    dash_drop();
     shown.have = false;
 }
