@@ -1,6 +1,8 @@
 /* The network menu's list of players (race_net_players.h) */
 #include "game/race/race_net_players.h"
 
+#include "game/net/net_session.h"
+
 #include <stddef.h>
 #include <string.h>
 
@@ -18,7 +20,10 @@ int32_t race_net_player_found(void *ctx, NetSession *s, const uint8_t *record, i
 {
     RaceNetPlayers *const p = ctx;
     (void)s;
-    if (record[RACE_NET_PLAYER_TEXT] == 'V') return 1;
+    if (record[RACE_NET_PLAYER_TEXT] == 'V') {
+        if (p->viewers < NET_PLAYERS) p->viewers++;
+        return 1;
+    }
     if (p->count < 0 || p->count >= RACE_NET_PLAYERS_BYTES / RACE_NET_PLAYER_SIZE) return 1;   /* port guard: the block holds eight */
     take(p->list + p->count * RACE_NET_PLAYER_SIZE, record + RACE_NET_PLAYER_SELF, RACE_NET_PLAYER_TEXT);
     take(p->list + p->count * RACE_NET_PLAYER_SIZE + RACE_NET_PLAYER_TEXT, record + RACE_NET_PLAYER_TEXT,
@@ -33,6 +38,7 @@ RaceNetPlayers *race_net_players_get(const RaceNetPlayersOps *ops, RaceNetPlayer
                                      const uint8_t *address)
 {
     p->count = 0;
+    p->viewers = 0;
     if (p->list == NULL) p->list = ops->alloc(ops->ctx, RACE_NET_PLAYER_LIST, RACE_NET_PLAYERS_BYTES, 0);
     *key = 0;
     ops->wait_keys_on(ops->ctx);

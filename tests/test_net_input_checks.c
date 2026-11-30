@@ -327,7 +327,7 @@ static void test_packet_turns(void)
 static void test_player_list(void)
 {
     uint8_t *list = filled(RACE_NET_PLAYERS_BYTES, 0xee), *record = filled(NET_RECORD, 'A');
-    RaceNetPlayers p = { 0, list };
+    RaceNetPlayers p = { 0, list, 0 };
     for (int i = 0; i < 33; i++) race_net_player_found(&p, NULL, record, 0);
     CHECK_EQ_INT(p.count, 8);
     for (int i = 0; i < 8; i++) {
@@ -335,6 +335,10 @@ static void test_player_list(void)
         CHECK(memchr(e, 0, RACE_NET_PLAYER_TEXT) != NULL);
         CHECK(memchr(e + RACE_NET_PLAYER_TEXT, 0, RACE_NET_PLAYER_SELF - RACE_NET_PLAYER_TEXT) != NULL);
     }
+    record[RACE_NET_PLAYER_TEXT] = 'V';   /* port: the viewers are not listed, but counted: the Multiplayer screen asks for room */
+    for (int i = 0; i < 5; i++) race_net_player_found(&p, NULL, record, 0);
+    CHECK_EQ_INT(p.count, 8);
+    CHECK_EQ_INT(p.viewers, 5);
     free(list), free(record);
 }
 

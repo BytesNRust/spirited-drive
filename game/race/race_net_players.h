@@ -18,6 +18,7 @@ enum { RACE_NET_PLAYER_SIZE = 0x60, RACE_NET_PLAYER_TEXT = 0x14, RACE_NET_PLAYER
 typedef struct {
     int16_t count;  /* 004bc6cc */
     uint8_t *list;  /* 004bc6ce: the block, made once */
+    int16_t viewers;   /* port: the viewers met and left out */
 } RaceNetPlayers;
 
 extern const char RACE_NET_PLAYER_LIST[];  /* 004afeb0 "player", the block's name */
