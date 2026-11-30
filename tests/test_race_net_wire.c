@@ -205,8 +205,25 @@ static void ready_keeps_the_redraw(void)
     expect("ready: the host's Start is still taken", guest_ready(&g, 1, 1) == 1 && g.waited == 1 && g.r.unknown_52b31a == 0);
 }
 
+/* the host's Start seen without taking it: what the ready check will take, whatever redraw is waiting */
+static void start_seen_not_taken(void)
+{
+    RaceNetReady r;
+    memset(&r, 0, sizeof r);
+    expect("start: none at stage 0", race_net_start_waiting(&r) == 0);
+    r.stage_flag = 1;
+    expect("start: the host's stage 1", race_net_start_waiting(&r) == 1 && r.stage_flag == 1);
+    r.unknown_52b31a = 1;
+    expect("start: seen with a redraw waiting", race_net_start_waiting(&r) == 1);
+    r.unknown_50a5ba = 1;
+    expect("start: not with settings still to send", race_net_start_waiting(&r) == 0);
+    r.unknown_50a5ba = 0, r.unknown_50a5bc = 1;
+    expect("start: not with the other flag up", race_net_start_waiting(&r) == 0);
+}
+
 int main(void)
 {
+    start_seen_not_taken();
     ready_keeps_the_redraw();
     info();
     setup_chunks();

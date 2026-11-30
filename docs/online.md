@@ -84,6 +84,10 @@ A guest of a Stock '96, Restored '96 or Restomod '26 host plays in that mode whi
 Each player's car has the paint that player picked. The rivals' paint is drawn from the race's seed on the host, so every machine shows the same colour
 on every car.
 
+In a Restomod session a click on the car card in Control Central opens the car's SETUP panel: colour, transmission, ABS and traction control. The panel
+closes by itself when the host starts the race or the connection is lost. When the host plays without car colours, the Color row says so. The car's
+showcase pages stay closed in a network game, as in the original, and so does the panel in Stock and Restored sessions.
+
 ## For developers
 
 ### Colours on the wire

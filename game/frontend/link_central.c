@@ -221,6 +221,14 @@ static void ready_deadline(void *ctx, int32_t ticks) { (void)ctx, link_deadline(
 static int32_t ready_wait(void *ctx, int16_t stage) { const int32_t r = link_wait(stage); ready_in(ctx); return r; }
 static void ready_service(void *ctx) { link_service(), ready_in(ctx); }
 
+int32_t link_start_waiting(void)
+{
+    if (M == NULL) return 0;
+    RaceNetReady r;
+    ready_in(&r);
+    return race_net_start_waiting(&r);
+}
+
 int32_t link_ready(void)
 {
     if (M == NULL) return 0;

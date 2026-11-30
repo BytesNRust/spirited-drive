@@ -131,6 +131,9 @@ typedef struct ControlCentralOps {
     int32_t (*track_page)(void *ctx, const uint8_t palette[768]);
     /* port (owner 2026-11-23): the showcase (as `showcase`) of a RIVAL's page, opened by the opponent card: without the SETUP tile (SETUP is the player's car's). NULL: `showcase` */
     void (*showcase_rival)(void *ctx);
+    /* port (net_setup.h): a link game's car card for one of the eight: the SETUP panel over Control Central's `palette`. 1 it was opened
+     * (the frame is drawn again); 0 not in this session, nothing happens, as the original. NULL: the same */
+    int32_t (*net_setup)(void *ctx, int car, const uint8_t palette[768]);
 } ControlCentralOps;
 
 /* The globals 00432ff4 reads and writes; a pointer is written, a value only read. */

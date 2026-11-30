@@ -35,6 +35,7 @@ void link_central_other_version(void);   /* port: a joiner with another network 
 void link_central_host_track_refused(void);
 int32_t link_wait(int16_t stage);     /* 00410c18: nonzero when all came */
 int32_t link_ready(void);             /* 0044633c */
+int32_t link_start_waiting(void);     /* port: race_net_start_waiting on the link as it is */
 void link_host_ready(void);           /* 00446284 */
 int16_t link_any_ready(void);         /* 004109b4 */
 void link_kick(int32_t player);       /* 00432e90 */
