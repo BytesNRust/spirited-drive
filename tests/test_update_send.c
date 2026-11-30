@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static SDL_AtomicInt run_count;
@@ -18,12 +19,22 @@ ProcessPipe *process_pipe_open(const char *command_line)
 {
     (void)command_line;
     (void)SDL_AddAtomicInt(&run_count, 1);
-    static int pipe;
-    return (ProcessPipe *)&pipe;
+    static int fake;
+    return (ProcessPipe *)&fake;
 }
 size_t process_pipe_read(ProcessPipe *pipe, void *buf, size_t cap) { (void)pipe, (void)buf, (void)cap; return 0; }
 int process_pipe_close(ProcessPipe *pipe) { (void)pipe; return 0; }
 void port_log(const char *format, ...) { (void)format; }
+
+/* TNFS_NO_SEND=1 or none, in the C library's own environment (what the game reads) */
+static int set_off(int off)
+{
+#if defined(_WIN32)
+    return _putenv_s("TNFS_NO_SEND", off ? "1" : "") == 0;
+#else
+    return (off ? setenv("TNFS_NO_SEND", "1", 1) : unsetenv("TNFS_NO_SEND")) == 0;
+#endif
+}
 
 /* the programs started by one event and one update check */
 static void send_both(int *events, int *checks, char *why, size_t why_size)
@@ -43,8 +54,7 @@ static void send_both(int *events, int *checks, char *why, size_t why_size)
 int main(int argc, char **argv)
 {
     const int off = argc > 1 && strcmp(argv[1], "off") == 0;
-    if (off) CHECK(SDL_setenv_unsafe("TNFS_NO_SEND", "1", 1) == 0);
-    else CHECK(SDL_unsetenv_unsafe("TNFS_NO_SEND") == 0);
+    CHECK(set_off(off));
     int events = -1, checks = -1;
     char why[128];
     send_both(&events, &checks, why, sizeof why);
