@@ -86,6 +86,9 @@ int32_t net_set_game(const NetSetOps *ops, const NetCheck *c, NetSession *s, con
 
 enum { NET_PLAYERS_ASK = (int32_t)0xea726571, NET_PLAYERS_SIZE = 0x4c, NET_PLAYER_GET = (int32_t)0xea676574,
        NET_PLAYER_SIZE_OUT = 8 };
+/* port guards on one asking of a race's players, which the menu waits for: at most the players a race holds (the host and the 12 its
+ * transport takes), and no more asked once the whole list has had this many timeouts */
+enum { NET_PLAYERS_MOST_ASKED = 13, NET_PLAYERS_LIST_TIMEOUTS = 4 };
 
 typedef struct {
     void *ctx;

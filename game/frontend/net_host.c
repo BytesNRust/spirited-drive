@@ -55,6 +55,12 @@ typedef struct Box {
     uint8_t of[NET_PICK_ADDRESS];
 } Box;
 
+/* port: the pointer still where move_to last put it for `item` */
+static int pointer_left_there(const NetHostOps *o, int16_t item)
+{
+    return o->pointer_in_rect(o->ctx, SPOT_X[item], SPOT_X[item] + 1, SPOT_Y[item], SPOT_Y[item] + 1) != 0;
+}
+
 static void move_to(const Box *b, const NetHostOps *o)
 {
     o->pointer_move_to(o->ctx, SPOT_X[b->selected], SPOT_Y[b->selected]);
@@ -229,7 +235,7 @@ static void ask_again(Box *b, const NetHostState *st, const NetHostOps *o)
     if (b->games->count != 0) port_log("mark:game_listed\n");   /* port: the test harness's guest waits for it before picking the game */
     if (sel >= 1 && sel <= ROWS && sel > b->games->count) b->selected = b->games->count != 0 ? b->games->count : CANCEL;
     /* port: a race that shows up in the join box is the one picked, unless the player went somewhere else */
-    if (st->join_only && !b->moved && b->selected == CANCEL && b->games->count != 0) b->selected = b->previous = 1, move_to(b, o);   /* the pointer with it: it lights what it is on */
+    if (st->join_only && !b->moved && b->selected == CANCEL && b->games->count != 0 && pointer_left_there(o, CANCEL)) b->selected = b->previous = 1, move_to(b, o);   /* the pointer with it: it lights what it is on */
     b->changed = 1;
 }
 

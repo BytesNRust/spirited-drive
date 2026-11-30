@@ -22,6 +22,7 @@ typedef struct Fake {
     NetBoxInfo info;
     int checked_at;           /* the clock when the check list first showed */
     int32_t x, y;             /* the pointer */
+    int pointed_at;           /* the clock at which the player moves it onto Cancel (0 never) */
 } Fake;
 
 static Fake F;
@@ -56,7 +57,13 @@ static void players_draw(void *c, const uint8_t *a) { (void)c, (void)a; CHECK(0 
 static void none_(void *c) { (void)c; }
 static int32_t passed(void *c) { (void)c; return 1; }
 static int32_t buttons(void *c) { (void)c; return 0; }
-static void music(void *c) { (void)c; F.clock += 2; F.pass++; }
+static void music(void *c)
+{
+    (void)c;
+    F.clock += 2;
+    F.pass++;
+    if (F.pointed_at != 0 && F.clock == (uint32_t)F.pointed_at) F.x = 0x222, F.y = 0x100;   /* on Cancel, not where the box put it */
+}
 static int32_t key(void *c)
 {
     (void)c;
@@ -157,6 +164,19 @@ static void test_a_race_that_appears(void)
     CHECK(strcmp(pick.name, "EDGAR") == 0);
 }
 
+/* with the pointer moved onto Cancel, a race that shows up does not take it: a click or Enter meant for Cancel stays one */
+static void test_a_race_does_not_take_the_pointer_away(void)
+{
+    reset();
+    F.games_after = 100;
+    F.pointed_at = 50;
+    F.every = 300;
+    static const int KEYS[] = { ENTER };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);
+    CHECK_EQ_INT(F.x, 0x222);
+}
+
 static void test_a_long_name_is_cut(void)
 {
     reset();
@@ -173,6 +193,7 @@ int main(void)
     test_who_is_in_the_picked_one_at_once();
     test_nothing_found();
     test_a_race_that_appears();
+    test_a_race_does_not_take_the_pointer_away();
     test_a_long_name_is_cut();
     return TEST_REPORT();
 }

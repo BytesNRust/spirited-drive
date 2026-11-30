@@ -72,6 +72,10 @@ int32_t net_get_players(const NetPlayersOps *ops, const NetCheck *c, NetSession 
     if (s->server != NULL && net_address_equal(ops->equal, s, s->address, address) != 0) return net_server_players(cb, s);
     NetRequest r = { 0 };  /* 00477b48's zero bytes */
     uint8_t out[NET_SET_SIZE] = { 0 };   /* port guard: nothing of the stack is sent */
+    /* port guard: the menu waits for all of this, and the host says how many there are and how soon (net_request.h) */
+    const int32_t until = (int32_t)((uint32_t)ops->request->clock->clock(ops->request->clock->ctx) +
+                                    (uint32_t)*ops->timeout * NET_PLAYERS_LIST_TIMEOUTS);
+    int32_t asked = 0;
     net_request_send(ops->request, s, &r, NET_PLAYERS_ASK, out, NET_PLAYERS_SIZE,
                      (int32_t)((uint32_t)*ops->timeout * 2));
     if (r.answered == 0) return 0;
@@ -81,6 +85,7 @@ int32_t net_get_players(const NetPlayersOps *ops, const NetCheck *c, NetSession 
     int32_t count = 0;
     for (int32_t i = -1; r.answered != 0;) {
         if (i == -1 || (players & 1u << i) != 0) {
+            if (asked++ == NET_PLAYERS_MOST_ASKED || net_request_expired(ops->request->clock, &until) != 0) return count;
             net_put_big(out + 4, (uint32_t)i, 4);
             net_request_send(ops->request, s, &r, NET_PLAYER_GET, out, NET_PLAYER_SIZE_OUT,
                              (int32_t)((uint32_t)*ops->timeout * 2));

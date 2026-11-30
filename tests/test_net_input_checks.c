@@ -322,6 +322,58 @@ static void test_packet_turns(void)
     free(buffer);
 }
 
+/* --- a race's players asked, from a host that says it has all 32 and takes its time --- */
+
+typedef struct Slow {
+    NetSession session;
+    int32_t clock, per_reply, asked;
+    uint8_t server_address[NET_ADDRESS], self[NET_RECORD];
+} Slow;
+
+static int32_t slow_clock(void *ctx) { return ((Slow *)ctx)->clock; }
+static void slow_service(void *ctx) { ((Slow *)ctx)->clock++; }
+static int32_t slow_send(void *ctx, uint32_t handle, uint8_t *address, int32_t message, uint8_t *out, int32_t size)
+{
+    Slow *const s = ctx;
+    (void)handle, (void)address, (void)out, (void)size;
+    s->asked += message == NET_PLAYER_GET;
+    s->clock += s->per_reply;
+    s->session.request->players = 0xffffffffu;
+    s->session.request->answered = 1;
+    return 1;
+}
+static int32_t slow_main(void *ctx, uint32_t thread) { return (void)ctx, (void)thread, 1; }
+
+static void ask_players(Slow *s, int32_t per_reply)
+{
+    static const int32_t timeout = 100, trace = 0, resend = 1;
+    int32_t id = 1, deadline = 0;
+    memset(s, 0, sizeof *s);
+    s->per_reply = per_reply;
+    s->session.address = s->server_address, s->session.self = s->self;
+    const NetClockOps clock = { s, slow_clock };
+    const NetWaitOps wait = { s, slow_service };
+    const NetCheckOps check = { .main_thread = slow_main };
+    const NetEqualOps equal = { 0 };
+    const NetRequestOps request = { .ctx = s, .clock = &clock, .wait = &wait, .wait_clock = &s->clock, .next_id = &id, .deadline = &deadline,
+                                    .trace_level = &trace, .resend = &resend, .driver_send = slow_send };
+    const NetPlayersOps ops = { .check = &check, .equal = &equal, .request = &request, .timeout = &timeout };
+    const NetCheck c = { 0, 0 };
+    uint8_t address[NET_ADDRESS] = { 1 };
+    const NetPlayerCallback cb = { 0 };
+    net_get_players(&ops, &c, &s->session, address, &cb);
+}
+
+static void test_players_of_a_slow_host(void)
+{
+    Slow s;
+    ask_players(&s, 1);
+    CHECK_EQ_INT(s.asked, NET_PLAYERS_MOST_ASKED);   /* port guard: a race has no more, whatever the host says */
+    ask_players(&s, 190);
+    CHECK(s.asked <= 3);
+    CHECK(s.clock <= 600);                           /* and the whole list has its time: the menu waits for it */
+}
+
 /* --- the menu's lists --- */
 
 static void test_player_list(void)
@@ -613,6 +665,7 @@ int main(void)
     test_leave_from_stranger();
     test_receive_buffer();
     test_player_list();
+    test_players_of_a_slow_host();
     test_game_list();
     test_join_names();
     test_state_in();
