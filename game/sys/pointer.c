@@ -214,6 +214,11 @@ void pointer_show(void)
     active_set(1);
 }
 
+void pointer_follow(void)
+{
+    if (video_overlay_shown() && (ptr.x != ptr.mark_x || ptr.y != ptr.mark_y)) draw();
+}
+
 static int buttons_now(void)
 {
     const unsigned down = os_buttons | tap_pending;

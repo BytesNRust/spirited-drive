@@ -48,6 +48,7 @@ int video_display_is_dark(void);
 /* Sprite composited over the displayed frame with 0xFF transparent: the
  * mouse pointer, which the original drew straight onto the front surface
  * with save-under (004416cc). NULL hides it. Re-presents the screen. */
+int video_overlay_shown(void);   /* port: an overlay is set */
 void video_set_overlay(const FshEntry *shape, int x, int y);
 
 /* Copies a w x h block of the back buffer into a caller buffer (the

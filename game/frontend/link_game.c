@@ -6,6 +6,7 @@
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
 #include "game/sys/input.h"
+#include "game/sys/pointer.h"
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
 #include "game/sys/timer.h"
@@ -54,10 +55,15 @@ void link_service(void)
     net_runtime_service(&L->rt);
 }
 
+/* port: the games box asks for the games (a second's wait, every two) and for a game's players from inside its loop: the pointer, which
+ * that loop draws, goes on following the mouse. No other wait of the network's draws. */
+static int box_asking;
+
 static void runtime_yield(void *ctx)
 {
     (void)ctx;
     link_service();
+    if (box_asking) pointer_follow();
 }
 
 static void runtime_message(void *ctx, const char *text)
@@ -260,7 +266,9 @@ RaceNetGames *link_games(int32_t timeout)
     static const RaceNetGamesOps ops = { NULL, kill_service, init_service, fatal, block_alloc, keys_on, keys_off,
                                          games, same };
     L->games.view = L->view;
+    box_asking = 1;
     RaceNetGames *const g = race_net_games_list(&ops, &L->games, timeout);
+    box_asking = 0;
     L->view = L->games.view;
     return g;
 }
@@ -275,5 +283,8 @@ RaceNetPlayers *link_players(const uint8_t *address)
 {
     static const RaceNetPlayersOps ops = { NULL, block_alloc, keys_on, keys_off, players };
     int16_t key = 0;
-    return race_net_players_get(&ops, &L->players, &key, address);
+    box_asking = 1;
+    RaceNetPlayers *const got = race_net_players_get(&ops, &L->players, &key, address);
+    box_asking = 0;
+    return got;
 }

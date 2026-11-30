@@ -136,6 +136,8 @@ void video_set_overlay(const FshEntry *shape, int x, int y)
     if (front != NULL) show();
 }
 
+int video_overlay_shown(void) { return overlay != NULL; }
+
 int video_init(void)
 {
     back = calloc(VIDEO_WIDTH * VIDEO_HEIGHT, 1);
