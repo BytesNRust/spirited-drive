@@ -10,6 +10,8 @@
  * selected, and a click acts on what is under the pointer alone. The first key with nothing selected brings the
  * selection to the page's first row and does nothing else, so a key never changes a row the player could not see. */
 #include "game/frontend/extras_menu.h"
+#include <string.h>
+#include "game/sys/extras_marks.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/page_arrows.h"
 #include "game/frontend/unlock_level.h"
@@ -167,6 +169,30 @@ static int fixed_by_mode(const ExtrasMenuOps *o, int page, int row)
     return key != NULL && !port_profile_key_free((Profile)o->profile, key);
 }
 
+/* port (online): the host decides the row (it wins over the mode, the edition and the level) */
+static int fixed_by_host(const ExtrasMenuOps *o, int page, int row)
+{
+    if (!o->host_game) return 0;
+    const char *const key = ROW_KEY[first_of(page) + row];
+    if (page == 0 && row == unlock_row()) return port_session_holds_key("unlock_level");
+    return key != NULL && port_session_holds_key(key);
+}
+
+/* the host's value of a row it decides; "Host's" where its rules do not say (and when none came) */
+static void host_value(const ExtrasMenuOps *o, int page, int row, char out[16])
+{
+    static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
+    static const char *const GRAVITY[3] = { "Off", "Lunar", "All" };   /* LunarGravity's order, short: the value column */
+    const SessionRules *const h = o->host;
+    const char *const key = ROW_KEY[first_of(page) + row] != NULL ? ROW_KEY[first_of(page) + row] : "";
+    const int mark = strcmp(key, "explode") == 0 ? EXTRAS_MARK_EXPLODE : strcmp(key, "nitro") == 0 ? EXTRAS_MARK_NITRO : strcmp(key, "turbo") == 0 ? EXTRAS_MARK_TURBO : 0;
+    if (h != NULL && mark != 0) snprintf(out, 16, "%s (host)", (h->cheats & mark) != 0 ? "On" : "Off");
+    else if (h != NULL && strcmp(key, "lunar_gravity") == 0) snprintf(out, 16, "%s (host)", GRAVITY[(unsigned)h->lunar_gravity % 3]);
+    else if (h != NULL && strcmp(key, "extra_liveries") == 0) snprintf(out, 16, "%s (host)", h->liveries ? "On" : "Off");
+    else if (h != NULL && strcmp(key, "difficulty") == 0) snprintf(out, 16, "%s (host)", DIFFICULTY[(unsigned)h->difficulty % 3]);
+    else snprintf(out, 16, "Host's");
+}
+
 static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Network", "Control Central" };
@@ -305,8 +331,8 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
 {
     int *const flag = flag_of(e, p->page, p->selected);
     if (p->page == 2 && (p->selected == log_row() || p->selected == star_row() || p->selected == reset_row())) return;   /* an action: only Return, Space or a click run it (choose) */
-    if (fixed_by_unlocks(o, e, *unlock, p->page, p->selected) || fixed_by_mode(o, p->page, p->selected)) {
-        o->sound(o->ctx, MOVED);   /* the level or the mode holds it: nothing to change */
+    if (fixed_by_host(o, p->page, p->selected) || fixed_by_unlocks(o, e, *unlock, p->page, p->selected) || fixed_by_mode(o, p->page, p->selected)) {
+        o->sound(o->ctx, MOVED);   /* the host, the level or the mode holds it: nothing to change */
         return;
     }
     if (flag != NULL) {
@@ -452,10 +478,12 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
     for (int row = 0; row < rows_of(p->page); row++) {
         char v[16];
         const int lit = p->selected == row;
-        if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
+        const int hosts = fixed_by_host(o, p->page, row);
+        if (hosts) host_value(o, p->page, row, v);
+        else if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
         if (p->page == 2 && row == reset_row() && p->confirming) snprintf(v, sizeof v, "Return again");
         const int y = line_y(p->page, line_of(p->page, row));
-        const int held = fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row);
+        const int held = hosts || fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row);
         text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
         if (held) text(o, lit ? STYLE_YELLOW : STYLE_DIM, v, VALUE_RIGHT - o->plus_text_width(o->ctx, v), y);
         else text_right(o, lit, v, VALUE_RIGHT, y);

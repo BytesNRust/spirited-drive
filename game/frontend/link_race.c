@@ -6,6 +6,7 @@
 #include "game/frontend/link_game.h"
 #include "game/frontend/link_rules.h"
 #include "game/frontend/link_sync.h"
+#include "game/frontend/link_mode_glue.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/tournament.h"
 #include "game/race/session_rules.h"
@@ -166,6 +167,7 @@ static const uint8_t *exchange(const RaceEntry *own, uint8_t *names, int32_t *wa
     if (menu_words.intro_seen == 0) {   /* a guest: the rules of the setup it was sent (chunk 0 of a new setup clears the last one's), none from an older host */
         SessionRules rules;
         session_rules_set(session_rules_get(L->trailer, (size_t)L->trailer_size, &rules) ? &rules : NULL);
+        link_mode_race_starts(session_rules_active());   /* port (online): a host with no lobby message names its mode here */
     }
     const SessionRules *rules = session_rules_active();
     if (rules == NULL) port_log("session rules: none (an older host)\n");

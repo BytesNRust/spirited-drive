@@ -221,6 +221,62 @@ static void change_then_done(Rig *r, int row, int profile)
     run(r, keys, n);
 }
 
+/* port (online): a guest in a host's game: the rows the host's rules carry are dimmed, show the host's value and do not change, whatever the mode; the rest stay the player's */
+static void check_host_holds(const SessionRules *host, int row, const char *shows)
+{
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, row);
+    keys[n++] = ENTER;
+    n = downs(keys, n, downs_to_done(row));
+    keys[n++] = ENTER;
+    setup(&r);
+    r.unlock = 2;
+    r.host_game = 1;
+    r.host = host;
+    const PortExtras before = r.e;
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK(memcmp(&r.fake.saved, &before, sizeof before) == 0);
+    CHECK_EQ_INT(r.fake.saved_unlock, 2);
+    CHECK(shown(&r.fake, shows));
+    CHECK_EQ_INT(style_in(&r.fake, shows), STYLE_DIM);
+}
+
+static void test_a_hosts_game_holds_its_rows(void)
+{
+    static SessionRules host;
+    memset(&host, 0, sizeof host);
+    host.cheats = EXTRAS_MARK_NITRO;
+    host.lunar_gravity = LUNAR_GRAVITY_ALL;
+    host.liveries = 1;
+    host.difficulty = 1;
+    check_host_holds(&host, ROW_EXPLODE, "Off (host)");
+    check_host_holds(&host, ROW_NITRO, "On (host)");
+    check_host_holds(&host, ROW_TURBO, "Off (host)");
+    check_host_holds(&host, ROW_LUNAR_GRAVITY, "All (host)");
+    check_host_holds(&host, ROW_EXTRA_LIVERY, "On (host)");
+    check_host_holds(&host, ROW_DIFFICULTY, "Original (host)");
+    check_host_holds(&host, ROW_UNLOCK, "Host's");
+    check_host_holds(&host, ROW_LUNAR, "Host's");
+    check_host_holds(NULL, ROW_NITRO, "Host's");   /* a host that sends no rules in the lobby */
+    static const int OWN[] = { ROW_WARRIOR, ROW_RIVAL, ROW_ASSISTS, ROW_UNITS, ROW_BUMPER_MIRROR, ROW_DASH_BOX, ROW_MOVIES };
+    for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, OWN[i]);
+        keys[n++] = RIGHT;
+        n = downs(keys, n, downs_to_done(OWN[i]));
+        keys[n++] = ENTER;
+        setup(&r);
+        r.host_game = 1;
+        r.host = &host;
+        const PortExtras before = r.e;
+        run(&r, keys, n);
+        CHECK(memcmp(&r.fake.saved, &before, sizeof before) != 0);
+    }
+}
+
 /* what a mode holds is dimmed, keeps its value and does not change; what it leaves free does */
 static void test_the_mode_holds_its_rows(void)
 {
@@ -844,5 +900,6 @@ int main(void)
     test_page_down_turns_the_page();
     test_escape_on_page_one_restores();
     test_done_writes_extras_cfg();
+    test_a_hosts_game_holds_its_rows();
     return TEST_REPORT();
 }

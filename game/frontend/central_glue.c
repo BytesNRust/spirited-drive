@@ -3,6 +3,7 @@
 #include "game/frontend/car_pick.h"
 #include "game/frontend/track_pick.h"
 #include "formats/stock_content.h"
+#include "game/frontend/link_mode_glue.h"
 #include "game/race/lobby_rules.h"
 #include "game/race/weather.h"
 #include "game/frontend/lunar_art.h"
@@ -1002,6 +1003,7 @@ int32_t glue_central(void)
         music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, track_select, art_free, options,
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
         cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, showcase_carousel, cg_track_page, showcase_rival };
+    link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
     load();
     ControlCentralState st = {
         &cg_g.race_type, &cg_g.opponent, &cg_g.track, &cg_g.player_car, cg_g.other_car, &cg_g.net_car, &cg_g.laps, cg_g.difficulty,

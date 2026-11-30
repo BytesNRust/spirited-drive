@@ -6,6 +6,7 @@
 #ifndef TNFS_EXTRAS_MENU_H
 #define TNFS_EXTRAS_MENU_H
 
+#include "game/race/session_rules.h"
 #include "game/frontend/page_arrows.h"
 #include "formats/edition_ini.h"
 #include "game/sys/port_extras.h"
@@ -142,6 +143,10 @@ typedef struct ExtrasMenuOps {
     const Edition *edition;
     /* port: the page indicator's count at the CD buttons' size (page_arrows.h); all NULL keeps it at 1/1 */
     PageNavText plus_nav_text;
+    /* port (online): a guest in a host's game: the rows the host decides (port_session_holds_key, and Unlock Level) are dimmed, show the host's value and do not
+     * change; `host` is the host's rules (lobby_rules.h), NULL when none came */
+    int host_game;
+    const SessionRules *host;
 } ExtrasMenuOps;
 
 /* The two pages, run sequentially over the screen's live picture. 1 on Done (extras_save was called),
