@@ -263,7 +263,7 @@ az=$(sed -n 's/^  sun \([0-9]*\) 30 70$/\1/p' "$work/light/track_light/AL1.txt")
 [ -n "$az" ] && [ "$az" -ge 70 ] && [ "$az" -le 110 ] || fail "the slider's click did not set the direction near 90: $(cat "$work/light/track_light/AL1.txt")"
 grep -q "^  brightness [0-9]* [0-9]* 100 p1,p3,p5$" "$work/light/track_light/AL1.txt" || fail "Right then a click on points 2 and 4 is not the list p1,p3,p5: $(cat "$work/light/track_light/AL1.txt")"
 grep -q "^  tone [0-9]* [0-9]* left ffe080:50$" "$work/light/track_light/AL1.txt" || fail "the Left shortcut did not make a left tone: $(cat "$work/light/track_light/AL1.txt")"
-"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps light-print,ui-click:tone0_remove,light-print,ui-click:save,light-print > "$work/ui2" 2>&1 ||
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x820 --frames 4 --steps light-print,ui-click:tone0_remove,light-print,ui-click:save,light-print > "$work/ui2" 2>&1 ||
     fail "the clicked flow, reopened: $(tail -3 "$work/ui2")"
 [ "$(grep '^light:' "$work/ui2" | head -1 | grep -c 'brightness 1 tones 1 ')" = 1 ] || fail "the saved lines were not read again: $(grep '^light:' "$work/ui2")"
 grep '^light:' "$work/ui2" | tail -1 | grep -q 'brightness 1 tones 0 ' || fail "the Remove button did not take the tone away: $(grep '^light:' "$work/ui2")"

@@ -1,5 +1,6 @@
 // The editor's interface layer (ui.h): Dear ImGui with docking over the SDL renderer: the dock space, the shortcuts and the panels (panels.cpp);
 // the top view is viewport.cpp's.
+#include "status_bar.h"
 #include "ui.h"
 
 #include "imgui.h"
@@ -1019,6 +1020,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     }
     a->tmask_now = ImGui::GetTime();   // the window's clock, every frame, on any project: --steps poll-wait reads it (a car's never moved it)
     main_menu(a);
+    status_bar_draw(a);   // along the bottom, on every screen: the dock spaces and the start screen take what it leaves
     if (a->kind == APP_KIND_TRACK) {   // the track editor, as it was; its dock space keeps the layout of the first Studio
         const ImGuiID dock = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
         if (!track_laid_out || reset) {

@@ -1,5 +1,6 @@
 // The Preview window (dep59 car editor E1): the textures of the open car as the race paints them (editor/car_preview.h), in the paint chosen from the card's own, made again
 // when a mask is edited or saved, the paint list or the chosen colour changes.
+#include "status_bar.h"
 #include "panels.h"
 #include "help_marker.h"
 
@@ -273,7 +274,10 @@ void preview_panel(App *a, SDL_Renderer *ren)
         const uint32_t now = SDL_GetTicks();
         if (changed && !busy && (!colour_only || model_colour_rebuild_due(now, shown.colour_at))) {   // a drag of the Color box changes it every frame: made again at most 10 a second, the last one as it stops
             if (colour_only) shown.colour_at = now != 0 ? now : 1u;
-            make(a, paint);
+            {
+                const StatusWork work("Repainting the textures");
+                make(a, paint);
+            }
             snprintf(shown.key_dir, sizeof shown.key_dir, "%s", a->dir);
             shown.key_generation = a->mask.generation;
             shown.key_paint = paint;

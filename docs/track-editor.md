@@ -121,6 +121,12 @@ under that the race ends at its first tick with the car standing. The line gives
 of road (188 nodes); a stage needs 1.29 km (214 nodes): ..."). The numbers come from the game's own constants (`core/formats/race_stage.h`, which the
 race reads too). A new project is born just long enough (see above): shortening it brings the line back.
 
+## Status bar
+
+Along the bottom of every screen: the last message, what is running beside the window (with a spinner: a build, an install, a PSD conversion, a photo, a test drive), and, when the
+window itself stopped answering for a quarter of a second or more, how long it took and what it was doing (the window cannot draw while it is busy, so this is said as soon as it is
+over). **Messages** lists the last 50 messages and stalls with their time of day.
+
 ## Start screen, cars, and projects: New, Open, recent, and unsaved changes
 
 Studio is **two rooms behind one hub**: Cars and Tracks (the Track light window is in Tracks). It has one project open, a car in the Cars room or a track in

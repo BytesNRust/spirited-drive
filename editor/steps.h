@@ -14,6 +14,7 @@
  *   print-sel      the selected points printed ("selected: 3-7", "selected: none")
  *   print-profile  the Road profile of the selected points as the panel shows them, each row Left|Right ("profile: Off-road|Asphalt 3.00|Mixed ...")
  *   status         the status line printed ("status: 3 points removed")
+ *   print-bar, print-messages   the status bar as last drawn ("bar: status=.. | busy=.. | slow=.."), and its messages, newest first ("message 0: ..")
  *   copy, paste    Cmd+C and Cmd+V on the selected run of points (app_points.h); paste goes after the last selected point
  *   mirror-lr, mirror-fb, reverse   the Points window's Mirror L/R, Mirror F/B and Reverse on the selected run
  *   curve:DIR,DEG,R,K  Add curve's fields (DIR 1 right, 0 left; DEG degrees, R metres, K points, 0 for the default) and Accept

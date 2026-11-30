@@ -14,6 +14,7 @@
 #include "path_expand.h"
 #include "app.h"
 #include "perf.h"
+#include "status_bar.h"
 #include "app_select.h"
 #include "app_dash.h"
 #include "app_sheet.h"
@@ -787,6 +788,7 @@ static int run(App *a, const Options *o)
             window_event(a, &ev);
             events = 1;
         }
+        const Uint64 turn_from = SDL_GetTicksNS();   /* what this turn takes, its pause not counted: a long one is the window not answering (status_bar_turn) */
         take_dialog(a);
         if (a->backdrop_dialog) {   /* the Model window's Choose... (a headless run has the typed path and --card-backdrop) */
             a->backdrop_dialog = 0;
@@ -810,26 +812,33 @@ static int run(App *a, const Options *o)
         app_install_poll(a);
         app_psd_poll(a);
         perf_end(PERF_POLL, t), t = perf_begin();
+        status_bar_work_begin("Checking the dash art");
         app_dash_poll(a);
+        status_bar_work_end();
         perf_end(PERF_DASH, t), t = perf_begin();
         app_race_poll(a);
         perf_end(PERF_POLL, t), t = perf_begin();
+        status_bar_work_begin("Looking for changed files");
         app_card_watch(a, SDL_GetTicks() / 1000.0);   /* mod.ini, the car file and the textures */
         /* before the light window's poll can start a picture: they show the PNGs made from the folder's PSDs. The frame's panels (which load the masks too) come after it: a track whose
          * opening frame was slow got its first photo with the PNGs as they were */
         if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') app_track_masks_load(a);
         const int light_busy = app_light_poll(a,SDL_GetTicks() / 1000.0);   /* the Track light photo: its output, and the next one when a change has settled */
         app_mask_watch(a, SDL_GetTicks() / 1000.0);   /* masks changed on disk by another program: about once a second */
+        status_bar_work_end();
         perf_end(PERF_WATCH, t), t = perf_begin();
         app_sheet_poll(a);
         perf_end(PERF_POLL, t), t = perf_begin();
+        status_bar_work_begin("Recomputing the road");
         app_recompute(a);
+        status_bar_work_end();
         perf_end(PERF_RECOMPUTE, t), t = perf_begin();
         const double clock = SDL_GetTicks() / 1000.0;
         const int busy = light_busy || app_race_busy(a) || app_sheet_busy(a) || app_car_building(a) || app_install_busy(a) || app_psd_busy(a) || app_light_drive_running(a) ||
                          a->confirm != APP_ACT_NONE || app_animating(a);
         if (!headless && !idle_draw(&idle, clock, events, busy)) {   // at rest: nothing is drawn or presented (the polls above went on); wait for an event
             SDL_Event ev;
+            status_bar_turn(a, (double)(SDL_GetTicksNS() - turn_from) / 1e9);   /* at rest too: the watches above read files, which can be slow */
             if (SDL_WaitEventTimeout(&ev, IDLE_WAIT_MS)) SDL_PushEvent(&ev);
             continue;
         }
@@ -844,6 +853,7 @@ static int run(App *a, const Options *o)
         perf_end(PERF_UI, t);
         if (o->steps != NULL) steps_frame(&steps, a, win);
         set_title(win, a);
+        status_bar_turn(a, (double)(SDL_GetTicksNS() - turn_from) / 1e9);
         ++frame;
         /* a headless run waits for its steps, and for the Track light pictures in the making (bounded: a game that never ends cannot hold it); one that takes a picture also for the photo still to be started */
         const int light_waits = light_busy || (o->shot != NULL && app_light_photo_due(a));

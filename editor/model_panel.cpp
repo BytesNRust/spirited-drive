@@ -2,6 +2,7 @@
 // model into an 8-bit surface, turned and placed by an orbit camera (raster/orbit.h), and the surface goes to the window as a texture. Drag with the left button
 // to turn the car all the way round, on every axis, the wheel zooms, F / S / R / T are the front, side, rear and top, Home the first view; Auto-rotate
 // turns it by itself. Painted as the Preview window paints it (car_preview), in its Day / Night and lamps.
+#include "status_bar.h"
 #include "panels.h"
 #include "path_expand.h"
 #include "help_marker.h"
@@ -173,6 +174,7 @@ void remember(const App *a, const uint8_t *rgb)
 // the car file read and the scene opened on it; the camera starts at home (or at the command line's orbit)
 void load(App *a, const uint8_t *rgb)
 {
+    const StatusWork work("Loading the 3D model");
     const bool again = g.scene != nullptr && strcmp(g.loaded, a->car.cfm) == 0;   // the same car read again (Convert PSD, Build, a file changed on disk): the camera stays
     snprintf(g.loaded, sizeof g.loaded, "%s", a->car.cfm);
     g.loaded_serial = a->cdisk.serial;
@@ -711,6 +713,7 @@ void model_panel(App *a, SDL_Renderer *ren)
             const uint32_t now = SDL_GetTicks();
             const bool colour_only = colour_change_only(a, rgb);
             if (!colour_only || model_colour_rebuild_due(now, g.colour_at)) {   // a Color box's drag changes it every frame: made again at most every MODEL_COLOUR_REBUILD_MS, the last one as it stops
+                const StatusWork work("Repainting the 3D model");
                 open_scene(a, rgb);
                 remember(a, rgb);
                 if (colour_only) g.colour_at = (now != 0 ? now : 1u), ++g.rebuilds;

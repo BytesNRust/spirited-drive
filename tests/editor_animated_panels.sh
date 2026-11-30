@@ -5,7 +5,8 @@
 # usage: editor_animated_panels.sh REPO
 set -u
 repo=$1
-known="model_panel.cpp preview_panel.cpp"
+# status_bar.cpp: its spinner turns only while a job runs, and the main loop already holds the frame rate for every one of them
+known="model_panel.cpp preview_panel.cpp status_bar.cpp"
 found=""
 for f in "$repo"/editor/*.cpp; do
     b=$(basename "$f")
