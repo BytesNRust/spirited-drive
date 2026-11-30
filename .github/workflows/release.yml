@@ -327,14 +327,20 @@ jobs:
           SDL_LICENSE="$RUNNER_TEMP/SDL/LICENSE.txt" tools/package_deb.sh build/rel dist
           lintian --fail-on error,warning dist/*.deb
 
-      - name: The Linux checksums
-        run: cd dist && sha256sum *.AppImage *.deb > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt
-
       - name: The AppImage runs by itself on clean systems
         run: tools/appimage_smoke.sh dist/*.AppImage ubuntu:22.04 ubuntu:24.04
 
       - name: The .deb installs, upgrades and is removed on clean systems (the player's folder is kept)
         run: tools/deb_smoke.sh dist/*.deb ubuntu:22.04 ubuntu:24.04 debian:12
+
+      # a second copy under a name that never changes, so that releases/latest/download/Spirited-Drive-linux-x86_64.AppImage is always the newest. After the smoke
+      # runs: they take one AppImage (tests/release_assets.sh runs these commands on made-up files)
+      - name: The AppImage under its fixed name, and the Linux checksums
+        run: |
+          cp dist/Spirited-Drive-*-linux-x86_64.AppImage dist/Spirited-Drive-linux-x86_64.AppImage
+          cd dist
+          sha256sum *.AppImage *.deb > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:

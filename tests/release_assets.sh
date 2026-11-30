@@ -57,6 +57,38 @@ sums=$(mktemp -d)
 printf 'a\n' > "$sums/a.dmg"
 (cd "$sums" && sha a.dmg > SHA256SUMS-macos.txt)
 sh tools/release_checksums.sh "$sums" >/dev/null 2>&1 && bad "a release without some system's files gets a list"
+# the AppImage is offered twice: under its versioned name and under one that never changes (releases/latest/download/<name> always gets the newest). The step's own commands, on made-up files
+step=$(awk '/^      - name: / { on = index($0, "The AppImage under its fixed name") > 0; next } on && /^      - / { on = 0 } on && /^        run: \|$/ { body = 1; next } on && body && /^          / { print substr($0, 11); next } { body = 0 }' "$rel")
+[ -n "$step" ] || bad "the release workflow has no step that copies the AppImage under its fixed name and lists the checksums"
+linux=$(mktemp -d)
+mkdir "$linux/dist"
+printf 'app\n' > "$linux/dist/Spirited-Drive-9.8.7-linux-x86_64.AppImage"
+printf 'deb\n' > "$linux/dist/Spirited-Drive-9.8.7-linux-amd64.deb"
+if command -v sha256sum >/dev/null 2>&1; then shim=; else shim='sha256sum() { shasum -a 256 "$@"; };'; fi
+if [ -n "$step" ] && (cd "$linux" && bash -eo pipefail -c "$shim$step") >/dev/null 2>&1; then
+    cmp -s "$linux/dist/Spirited-Drive-9.8.7-linux-x86_64.AppImage" "$linux/dist/Spirited-Drive-linux-x86_64.AppImage" || bad "the fixed-name AppImage is not a copy of the versioned one"
+    [ "$(ls "$linux/dist" | grep -c '\.deb$')" = 1 ] || bad "something besides the AppImage got a second name"
+    printf 'a\n' > "$linux/dist/a.dmg"; printf 'b\n' > "$linux/dist/a-windows-x64.zip"; printf 'c\n' > "$linux/dist/a-setup.exe"
+    (cd "$linux/dist" && sha a.dmg > SHA256SUMS-macos.txt && sha a-windows-x64.zip a-setup.exe > SHA256SUMS-windows.txt)
+    if sh tools/release_checksums.sh "$linux/dist" >/dev/null 2>&1; then
+        for name in Spirited-Drive-9.8.7-linux-x86_64.AppImage Spirited-Drive-linux-x86_64.AppImage Spirited-Drive-9.8.7-linux-amd64.deb; do
+            [ "$(grep -c "  $name\$" "$linux/dist/SHA256SUMS.txt")" = 1 ] || bad "the one checksum list does not name $name once"
+        done
+    else
+        bad "release_checksums.sh refuses the Linux job's files"
+    fi
+else
+    [ -z "$step" ] || bad "the fixed-name step fails on made-up files"
+fi
+# ... and it must reach the release: the step runs before the Linux job's upload, which takes every AppImage
+upload_line=$(grep -n 'name: linux-appimage' "$rel" | head -1 | cut -d: -f1)
+step_line=$(grep -n 'The AppImage under its fixed name' "$rel" | head -1 | cut -d: -f1)
+{ [ -n "$step_line" ] && [ -n "$upload_line" ] && [ "$step_line" -lt "$upload_line" ]; } || bad "the fixed-name AppImage is made after the Linux job's upload"
+awk '/name: linux-appimage/ { on = 1; next } on && /^  [a-z-]+:$/ { exit } on' "$rel" | grep -qx ' *dist/\*\.AppImage' || bad "the Linux upload does not take every AppImage (the fixed name would be left behind)"
+# the smoke scripts take one AppImage: the second name is made after them
+copy_line=$(grep -n 'The AppImage under its fixed name' "$rel" | head -1 | cut -d: -f1)
+smoke_line=$(grep -n 'appimage_smoke\.sh dist/\*\.AppImage' "$rel" | tail -1 | cut -d: -f1)
+{ [ -n "$copy_line" ] && [ -n "$smoke_line" ] && [ "$smoke_line" -lt "$copy_line" ]; } || bad "the fixed-name copy is made before the AppImage smoke run, which takes one file"
 grep -q '^MAINTAINER="Bytes & Rust <hi@bytesnrust.com>"$' tools/package_deb.sh 2>/dev/null || bad "the .deb's maintainer is not the project's address"
 grep -q '^Recommends: zenity, curl$' tools/package_deb.sh 2>/dev/null || bad "the .deb does not recommend zenity and curl (the file chooser and the update notice)"
 readme=$(sed -n '/^cat > "\$README" <<EOF/,/^EOF/p' tools/package_appimage.sh)
