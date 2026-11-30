@@ -47,6 +47,10 @@ static int new_line(NetUdpLog *log, int what, const uint8_t *address, int32_t me
         if (log->seen[i].what == what && log->seen[i].message == message && log->seen[i].error == error &&
             memcmp(log->seen[i].address, a, 6) == 0)
             return 0;
+    if (what == HEARD && log->heard_lines >= NET_UDP_LOG_HEARD) {
+        if (log->heard_lines == NET_UDP_LOG_HEARD) port_log("net: more heard than this is not logged\n"), log->heard_lines++;
+        return 0;
+    }
     if (log->used >= NET_UDP_LOG_LINES) {
         if (log->used == NET_UDP_LOG_LINES) port_log("net: more than this is not logged\n"), log->used++;
         return 0;
@@ -56,6 +60,7 @@ static int new_line(NetUdpLog *log, int what, const uint8_t *address, int32_t me
     log->seen[log->used].message = message;
     log->seen[log->used].error = error;
     log->used++;
+    log->heard_lines += what == HEARD;
     return 1;
 }
 

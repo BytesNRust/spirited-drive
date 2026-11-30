@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-enum { NET_UDP_LOG_LINES = 64 };
+enum { NET_UDP_LOG_LINES = 64, NET_UDP_LOG_HEARD = 32 /* of them, at most, for what arrives */ };
 
 typedef struct {
     struct {
@@ -14,7 +14,7 @@ typedef struct {
         uint8_t what;
         int32_t message, error;
     } seen[NET_UDP_LOG_LINES];
-    int used;
+    int used, heard_lines;
     uint32_t sent, failed, heard;   /* every datagram, logged or not */
 } NetUdpLog;
 

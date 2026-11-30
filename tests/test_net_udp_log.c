@@ -101,9 +101,14 @@ int main(void)
         const uint8_t from[6] = { 10, 1, (uint8_t)(i >> 8), (uint8_t)i, 0, 1 };
         net_udp_log_heard(&full, from, NET_DATA, 1);
     }
+    static const uint8_t lan[6] = { 192, 168, 1, 255, 0x3a, 0x98 };
+    net_udp_log_sent(&full, lan, NET_SERVER_ASK, 65, "No route to host");   /* what strangers send leaves room for our own troubles */
+    net_udp_log_receive_failed(&full, 10052, "Winsock error 10052");
     read_log();
-    CHECK_EQ_INT(times("net: heard "), NET_UDP_LOG_LINES);
-    CHECK_EQ_INT(times("net: more than this is not logged\n"), 1);
+    CHECK_EQ_INT(times("net: heard "), NET_UDP_LOG_HEARD);
+    CHECK_EQ_INT(times("net: could not send srv to 192.168.1.255:15000"), 1);
+    CHECK_EQ_INT(times("net: receive failed: "), 1);
+    CHECK_EQ_INT(times("net: more heard than this is not logged\n"), 1);
     remove("net_udp_log_test.log"), remove("net_udp_log_test.log.1");
     return TEST_REPORT();
 }
