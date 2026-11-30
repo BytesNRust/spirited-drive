@@ -21,6 +21,10 @@
 #             the race which player was lost (the host: "... connection lost.", the guest, who cannot tell: "... left the race."; mark:net_others=)
 #   lastguest as pausequit, and the host, its only guest gone, comes to Control Central with the game open again (mark:net_reopen, not Game Mode):
 #             a second client then joins it (the host logs mark:joined=2, the client reaches Control Central)
+#   setup     both machines in Restomod: the client opens the SETUP panel from its car card, changes the first two rows and stays in it; the
+#             host starts (SETUP_WAIT ms, 40000, after the client is seated): the panel gives way and the race runs. The client's captures are
+#             kept in OUT_DIR/client/shots; HOST_COLOURS_OFF=1 hosts without car colours, GAME_ARGS=--german runs every machine in German,
+#             SETUP_CLIENT_PROFILE=stock gives the client its own mode (it plays in the host's)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
@@ -30,7 +34,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|hostclose|hostkill] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|hostclose|hostkill|setup] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -106,7 +110,8 @@ stay)     after=""; races=1
 pausequit | lastguest | hostclose | hostkill) after=""; races=1 ;;
 guestkill) after=""; races=1 ;;
 joinafter) after="10000:ENTER,20000:ENTER,$race_over,10000:ENTER,20000:ENTER,$race_over,10000:ENTER,10000:ENTER,10000:ENTER,10000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
-*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, hostclose or hostkill" >&2; exit 2 ;;
+setup)    after=""; races=1 ;;
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, hostclose, hostkill or setup" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
@@ -123,6 +128,13 @@ if [ -n "$why" ]; then
     back="$(wait_for "$banner" "$race_timeout"),500:SHOT:back,4000:ESC,$(wait_for mark:screen=game_mode "$step_timeout"),2000:DOWN,1000:DOWN,2000:ENTER,3000:Y"
     quitting="$(wait_for mark:race_keys "$step_timeout"),8000:ESC,$(wait_for mark:race_menu "$step_timeout"),1000:UP,1000:ENTER,1000:Y"
 fi
+if [ "$mode" = setup ]; then
+    host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
+    entered="$(wait_for mark:card= "$step_timeout"),4000"
+    # a guest whose own mode is not the host's is told the host's on entering (4 s, and a click only ends the notice): its click comes after it
+    [ "${SETUP_CLIENT_PROFILE:-restomod}" = restomod ] || entered="$(wait_for mark:notice=Host "$step_timeout"),6000"
+    client="$client,$entered:CLICK:170:200,$(wait_for mark:net_setup=open "$step_timeout"),2000:SHOT:setup_open,500:RIGHT,1000:SHOT:setup_colour,500:DOWN,1000:RIGHT,1000:SHOT:setup_gears,500:ESC,3000:SHOT:setup_closed,1000:CLICK:170:200,3000:SHOT:setup_again,$(wait_for mark:net_setup=taken "$step_timeout")"
+fi
 
 run() {  # name script port [args...]
     local name=$1 script=$2 port=$3
@@ -136,14 +148,21 @@ run() {  # name script port [args...]
     if [ "$mode" = refused ] && [ "$name" != host ]; then
         mkdir -p "$out/$name/mods/user" && printf 'profile=restomod\n' > "$out/$name/mods/user/port.cfg"
     fi
+    if [ "$mode" = setup ]; then
+        local own=restomod
+        [ "$name" = host ] || own=${SETUP_CLIENT_PROFILE:-restomod}
+        mkdir -p "$out/$name/mods/user" "$out/$name/shots" && printf 'profile=%s\n' "$own" > "$out/$name/mods/user/port.cfg"
+        if [ "$name" = host ] && [ -n "${HOST_COLOURS_OFF:-}" ]; then printf 'extra_liveries=0\n' > "$out/$name/mods/user/restomod.cfg"; fi
+    fi
     local extra=${HOST_ENV:-}
     local more_args=${GAME_ARGS:-}
     [ "$name" = host ] && more_args=${HOST_ARGS:-$more_args}   # HOST_ARGS=--german: the host only (the keys of the other machines' scripts are English's)
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
+    [ "$mode" = setup ] && extra="$extra TNFS_SHOT_DIR=$out/$name/shots"
     set +e
     env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
         TNFS_SHOT_DIR="$out/$name/shots" TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
-        timeout -k 5 "$overall" "$exe" --user "$out/$name/mods/user" --net-port "$port" "$@" $more_args >"$out/$name/log" 2>&1 &
+        timeout -k 5 "$overall" "$exe" ${GAME_ARGS:-} --user "$out/$name/mods/user" --net-port "$port" "$@" $more_args >"$out/$name/log" 2>&1 &
     local pid=$!
     echo "$pid" >"$out/$name/pid"
     wait "$pid"
@@ -199,7 +218,7 @@ quit_done() { client_gone && [ "$(logged mark:race_over host)" -ge 1 ]; }
 clients_gone() { for m in $machines; do [ "$m" = host ] || [ -f "$out/$m/rc" ] || return 1; done; }
 done_all() {
     case $mode in
-    finish | continue | stay) over_everywhere ;;
+    finish | continue | stay | setup) over_everywhere ;;
     refused) told_everywhere ;;
     pausequit) quit_done && told_who_left ;;
     guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
@@ -298,6 +317,8 @@ for name in $machines; do
     verdict=PASS
     case $mode in
     finish | continue) [ "$ends" -ge "$races" ] || verdict=FAIL ;;
+    setup)    [ "$ends" -ge 1 ] || verdict=FAIL   # the client's panel was up when the host's start took it away
+              [ "$name" = host ] || [ "$(logged mark:net_setup=taken "$name")" -ge 1 ] || verdict=FAIL ;;
     quit*)    [ "$ends" -ge 1 ] && [ "$rc" = 0 ] || verdict=FAIL ;;
     stay)     [ "$ends" -ge 1 ] || verdict=FAIL
               # back at Game Mode between Control Central and the race's end: that machine was dropped (the demo races that follow log race_over too)
