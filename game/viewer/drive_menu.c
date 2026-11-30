@@ -9,6 +9,7 @@
 #include "game/frontend/menu_glue.h"
 #include "game/gfx/blit.h"
 #include "game/platform/platform.h"
+#include "game/viewer/drive_chat.h"
 #include "game/race/race_camera.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_menu.h"
@@ -104,7 +105,7 @@ static void call(void *ctx, uint32_t address)
         if (c->m->link != NULL) link_out(c), c->m->link->host_ready(), link_in(c);
         break;
     case 0x40a5d8:  /* chat (the menu's chat item, a link race's only) */
-        if (c->m->link != NULL) link_out(c), c->m->link->chat(), link_in(c);
+        if (c->m->link != NULL) link_out(c), drive_chat(c->m->link->chat), link_in(c);
         break;
     case 0x4c618c: video_clear_back(); break;
     case 0x4733ec: video_flip(); break;

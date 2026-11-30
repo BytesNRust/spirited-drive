@@ -799,6 +799,7 @@ add_executable(tnfs
     game/viewer/drive_panel.c
     game/viewer/drive_pause.c
     game/viewer/drive_menu.c
+    game/viewer/drive_chat.c
     game/viewer/drive_hud.c
     game/viewer/drive_hud_mask.c
     game/viewer/drive_audio.c
@@ -2536,6 +2537,14 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_pointer_follow PRIVATE ${TNFS_WARNINGS})
     add_test(NAME pointer_follow COMMAND test_pointer_follow)
     set_tests_properties(pointer_follow PROPERTIES TIMEOUT 60)
+    add_executable(test_drive_chat tests/test_drive_chat.c game/viewer/drive_chat.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)   # the pause menu's chat is typed
+    target_link_libraries(test_drive_chat PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_drive_chat PRIVATE m)
+    endif()
+    target_compile_options(test_drive_chat PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME drive_chat COMMAND test_drive_chat)
+    set_tests_properties(drive_chat PROPERTIES TIMEOUT 60)
     add_executable(test_platform_display tests/test_platform_display.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_platform_display PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
