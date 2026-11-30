@@ -269,6 +269,13 @@ int port_weather(void);
 
 /* The mode port.cfg names (Stock without the line or the file). */
 int port_settings_profile(void);
+/* port: mode `p` in use over the player's own, in memory only, until port_mode_force_end (a replay's mode; a link host's): every read of the settings and
+ * the extras is `p`'s, with the player's own fullscreen, scaling and units; a save meanwhile puts those three in the own mode's file and the rest in `p`'s,
+ * and port.cfg is not written. `holder` is named in the log. One at a time. */
+void port_mode_force(int p, const char *holder);
+void port_mode_force_end(void);
+/* The mode port.cfg names, whatever is forced. */
+int port_settings_own_profile(void);
 /* true when port.cfg names a mode: the player has chosen one */
 bool port_settings_profile_chosen(void);
 /* Makes `p` (a Profile) the mode in use, its own changes coming back with it: only the mode's name is written. False when the file does not take it. */

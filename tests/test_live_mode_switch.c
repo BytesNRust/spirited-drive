@@ -274,6 +274,66 @@ static void test_records_follow_the_mode(void)
     race_records_reset();
 }
 
+/* a mode forced in memory (a replay's; later a link host's): every read is that mode's, with the player's own fullscreen, scaling and units; what is saved meanwhile lands in the
+ * file it belongs to, and port.cfg keeps the player's mode */
+static void test_forced_mode(void)
+{
+    port_profile_reset(PROFILE_STOCK), port_profile_reset(PROFILE_RESTOMOD);
+    mode(PROFILE_RESTOMOD);
+    PortSettings theirs = port_settings_load();
+    theirs.fullscreen = 1;
+    CHECK(port_settings_save(&theirs));
+    PortExtras their_extras = port_extras_load();
+    their_extras.units = UNITS_MPH;
+    CHECK(port_extras_save(&their_extras));
+    mode(PROFILE_STOCK);
+    PortSettings own = port_settings_load();
+    own.fullscreen = 0;                                          /* the player plays in a window; the modes start in full screen */
+    CHECK(port_settings_save(&own));
+    PortExtras mine = port_extras_load();
+    mine.units = UNITS_KMH;
+    CHECK(port_extras_save(&mine));
+    size_t size = 0, after_size = 0;
+    uint8_t *const cfg = platform_read_user_file("port.cfg", &size);
+    CHECK(cfg != NULL);
+
+    uint32_t was = port_settings_generation();
+    port_mode_force(PROFILE_RESTOMOD, "a replay");
+    CHECK(port_settings_generation() != was);
+    CHECK_EQ_INT(port_settings_profile(), PROFILE_RESTOMOD);
+    CHECK_EQ_INT(port_settings_own_profile(), PROFILE_STOCK);
+    CHECK_EQ_INT(port_settings_load().profile, PROFILE_RESTOMOD);
+    CHECK_EQ_INT(port_settings_load().fullscreen, 0);            /* the player's own, not Restomod's */
+    CHECK_EQ_INT(port_extras_load().units, UNITS_KMH);
+
+    PortSettings s = port_settings_load();                      /* the fullscreen key, and a camera kept at the race's end */
+    s.fullscreen = 1, s.camera_kind = 2;
+    CHECK(port_settings_save(&s));
+    CHECK_EQ_INT(port_settings_of_profile(PROFILE_STOCK).fullscreen, 1);
+    CHECK_EQ_INT(port_settings_of_profile(PROFILE_RESTOMOD).camera_kind, 2);
+    s = port_settings_load();
+    s.fullscreen = 0;
+    CHECK(port_settings_save(&s));
+    CHECK_EQ_INT(port_settings_of_profile(PROFILE_STOCK).fullscreen, 0);
+    CHECK_EQ_INT(port_settings_of_profile(PROFILE_RESTOMOD).fullscreen, 1);   /* Restomod's own stays */
+    PortExtras e = port_extras_load();
+    e.car_markers = !e.car_markers;                             /* F6 */
+    const int markers = e.car_markers;
+    CHECK(port_extras_save(&e));
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).car_markers, markers);
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).units, UNITS_MPH);
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_STOCK).units, UNITS_KMH);
+    uint8_t *const after = platform_read_user_file("port.cfg", &after_size);
+    CHECK(after != NULL && after_size == size && memcmp(after, cfg, size) == 0);   /* port.cfg: not written */
+
+    was = port_settings_generation();
+    port_mode_force_end();
+    CHECK(port_settings_generation() != was);
+    CHECK_EQ_INT(port_settings_profile(), PROFILE_STOCK);
+    CHECK_EQ_INT(port_settings_load().profile, PROFILE_STOCK);
+    platform_free_file(cfg), platform_free_file(after);
+}
+
 int main(void)
 {
     unsetenv("TNFS_SPRAY_V4"), unsetenv("TNFS_BRAKE_OVER_GAS");
@@ -289,5 +349,6 @@ int main(void)
     test_switches_follow_the_mode();
     test_wiper_nose_follows_the_mode();
     test_records_follow_the_mode();
+    test_forced_mode();
     return TEST_REPORT();
 }

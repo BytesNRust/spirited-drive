@@ -172,9 +172,37 @@ static bool names(const char *text, size_t size, const char *key)
     return false;
 }
 
-PortSettings port_settings_load(void) { return port_settings_of_profile(machine_load().profile); }
+static int forced = -1;   /* port: the mode forced in memory (port_mode_force); -1 none */
 
-int port_settings_profile(void) { return machine_load().profile; }
+int port_settings_own_profile(void) { return machine_load().profile; }
+
+int port_settings_profile(void) { return forced >= 0 ? forced : machine_load().profile; }
+
+PortSettings port_settings_load(void)
+{
+    PortSettings s = port_settings_of_profile(port_settings_profile());
+    if (port_settings_profile() != port_settings_own_profile()) {   /* a forced mode: the window stays as the player has it */
+        const PortSettings own = port_settings_of_profile(port_settings_own_profile());
+        s.fullscreen = own.fullscreen, s.scale_integer = own.scale_integer;
+    }
+    return s;
+}
+
+void port_mode_force(int p, const char *holder)
+{
+    if (p < 0 || p >= PROFILE_COUNT) return;
+    forced = p;
+    port_log("mode: %s forced by %s\n", port_profile_key((Profile)p), holder);
+    port_settings_forget();
+}
+
+void port_mode_force_end(void)
+{
+    if (forced < 0) return;
+    forced = -1;
+    port_log("mode: back to %s\n", port_profile_key((Profile)port_settings_own_profile()));
+    port_settings_forget();
+}
 
 bool port_settings_profile_chosen(void)
 {
@@ -245,13 +273,30 @@ bool port_mode_save(const PortSettings *s, const PortExtras *e)
     return written;   /* what was not free in the mode is in the log (port_profile_differences) */
 }
 
+/* a save while a mode is forced: fullscreen and scaling to the player's own mode's file, the rest to the forced one's */
+static bool forced_save(const PortSettings *s)
+{
+    const PortSettings theirs = port_settings_of_profile(s->profile);
+    PortSettings own = port_settings_of_profile(port_settings_own_profile());
+    if (own.fullscreen != s->fullscreen || own.scale_integer != s->scale_integer) {
+        own.fullscreen = s->fullscreen, own.scale_integer = s->scale_integer;
+        const PortExtras own_extras = port_extras_of_profile(own.profile);
+        if (!port_mode_save(&own, &own_extras)) return false;
+    }
+    PortSettings out = *s;
+    out.fullscreen = theirs.fullscreen, out.scale_integer = theirs.scale_integer;
+    const PortExtras e = port_extras_of_profile(out.profile);
+    return port_mode_save(&out, &e);
+}
+
 bool port_settings_save(const PortSettings *s)
 {
     const PortSettings machine = machine_load();
-    if (s->profile != machine.profile) {   /* a change of mode is port_profile_select's */
-        port_log("settings: not saved: these are the settings of %s, the mode is %s\n", port_profile_key((Profile)s->profile), port_profile_key((Profile)machine.profile));
+    if (s->profile != port_settings_profile()) {   /* a change of mode is port_profile_select's */
+        port_log("settings: not saved: these are the settings of %s, the mode is %s\n", port_profile_key((Profile)s->profile), port_profile_key((Profile)port_settings_profile()));
         return false;
     }
+    if (port_settings_profile() != machine.profile) return forced_save(s);
     if ((!port_settings_profile_chosen() || strcmp(s->psx_dir, machine.psx_dir) != 0) && !port_machine_save(s->profile, s->psx_dir)) return false;
     const PortExtras e = port_extras_load();
     return port_mode_save(s, &e);

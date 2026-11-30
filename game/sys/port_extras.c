@@ -166,7 +166,12 @@ size_t port_extras_format(const PortExtras *e, char *out, size_t size)
 
 void port_extras_take(void *to, const char *key, const char *value) { apply(to, key, value); }
 
-PortExtras port_extras_load(void) { return port_extras_of_profile(port_settings_profile()); }
+PortExtras port_extras_load(void)
+{
+    PortExtras e = port_extras_of_profile(port_settings_profile());
+    if (port_settings_profile() != port_settings_own_profile()) e.units = port_extras_of_profile(port_settings_own_profile()).units;   /* a forced mode: the player's units */
+    return e;
+}
 
 PortExtras port_extras_of_profile(int profile)
 {
@@ -182,8 +187,18 @@ PortExtras port_extras_of_profile(int profile)
 
 bool port_extras_save(const PortExtras *e)
 {
-    const PortSettings s = port_settings_load();
-    if (port_mode_save(&s, e)) return true;
+    const PortSettings s = port_settings_of_profile(port_settings_profile());
+    PortExtras out = *e;
+    if (port_settings_profile() != port_settings_own_profile()) {   /* a forced mode: the units are the player's own mode's */
+        const PortSettings own = port_settings_of_profile(port_settings_own_profile());
+        PortExtras own_extras = port_extras_of_profile(own.profile);
+        out.units = port_extras_of_profile(s.profile).units;
+        if (own_extras.units != e->units) {
+            own_extras.units = e->units;
+            if (!port_mode_save(&own, &own_extras)) return false;
+        }
+    }
+    if (port_mode_save(&s, &out)) return true;
     port_log("extras: %s was not saved\n", port_profile_file((Profile)s.profile));
     return false;
 }
