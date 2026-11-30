@@ -32,7 +32,7 @@ enum { NET_TILES_RACE = 0, NET_TILES_LEAVE = 1 };   /* as the screen it replaces
 
 /* The screen until a journey goes to the race (NET_TILES_RACE) or CANCEL, Escape or the right button leave it (NET_TILES_LEAVE). It opens
  * on Host. Left / Right pass between Host and Join, Down goes to Watch and from it to CANCEL, Up comes back; Enter, space or a click on a
- * tile choose it. A key or a button already down when the screen (or a journey) ends does nothing until let go. No time runs out. */
+ * tile choose it, its journey starting once that is let go. A key or a button already down when the screen (or a journey) ends does nothing until let go. No time runs out. */
 int32_t net_tiles_menu(const NetTilesOps *ops);
 
 #endif

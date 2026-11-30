@@ -69,6 +69,8 @@ static int32_t choose(Screen *s, const NetTilesOps *o)
 {
     o->sound(o->ctx, CHOSEN);
     if (s->focus == NET_TILE_CANCEL) return NET_TILES_LEAVE;
+    /* once what chose it is let go: the journey's banners close on any key or button, and the race opens at once */
+    while (o->key(o->ctx) != 0 || o->buttons(o->ctx) != 0) o->idle(o->ctx);
     if (o->journey(o->ctx, s->focus) != 0) return NET_TILES_RACE;
     s->key_up = s->button_up = 0;
     point_at(s, o);

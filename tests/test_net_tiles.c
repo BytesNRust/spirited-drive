@@ -20,6 +20,7 @@ typedef struct Script {
     NetTile focus;            /* the last drawn */
     NetTile chosen[8];
     int journeys, race_on;    /* the journey (counting from 1) that goes to the race; 0 none */
+    int started_held;         /* journeys started with a key or a button still down */
 } Script;
 
 static Step now(const Script *s) { return s->at < s->count ? s->steps[s->at] : (Step)KEY(s->at % 2 ? ESCAPE : REST); }
@@ -43,6 +44,7 @@ static void idle(void *ctx)
 static int32_t journey(void *ctx, NetTile tile)
 {
     Script *const s = ctx;
+    s->started_held += now(s).key != 0 || now(s).buttons != 0;
     if (s->journeys < 8) s->chosen[s->journeys] = tile;
     s->journeys++;
     return s->journeys == s->race_on;
@@ -168,7 +170,7 @@ static void test_held_at_the_open(void)
 /* a journey that does not race comes back to the three tiles, on its own tile; the key that ended it does nothing while held */
 static void test_a_journey_comes_back(void)
 {
-    SCRIPT(NONE, KEY(DOWN), NONE, KEY(ENTER), KEY(ESCAPE), KEY(ESCAPE), NONE, KEY(ENTER));
+    SCRIPT(NONE, KEY(DOWN), NONE, KEY(ENTER), NONE, KEY(ESCAPE), KEY(ESCAPE), NONE, KEY(ENTER), NONE);
     s.race_on = 2;
     CHECK_EQ_INT(run(&s), NET_TILES_RACE);
     CHECK_EQ_INT(s.journeys, 2);
@@ -187,8 +189,30 @@ static void test_no_time_runs_out(void)
     CHECK_EQ_INT(s.journeys, 1);
 }
 
+/* the journey's first banner closes on any key or button: it starts once the one that chose it is let go */
+static void test_the_journey_starts_once_let_go(void)
+{
+    {
+        SCRIPT(NONE, KEY(ENTER), KEY(ENTER), KEY(ENTER), NONE);
+        s.race_on = 1;
+        CHECK_EQ_INT(run(&s), NET_TILES_RACE);
+        CHECK_EQ_INT(s.journeys, 1);
+        CHECK_EQ_INT(s.started_held, 0);
+        CHECK_EQ_INT(s.at, 4);
+    }
+    {
+        SCRIPT(NONE, MOUSE(1, 470, 150), { 0, 1, -1, -1 }, NONE);
+        s.race_on = 1;
+        CHECK_EQ_INT(run(&s), NET_TILES_RACE);
+        CHECK_EQ_INT(s.journeys, 1);
+        CHECK_EQ_INT(s.started_held, 0);
+        CHECK_EQ_INT(s.at, 3);
+    }
+}
+
 int main(void)
 {
+    test_the_journey_starts_once_let_go();
     test_the_layout();
     test_opens_on_host_and_enter_chooses_it();
     test_right_is_join_and_left_is_host();
