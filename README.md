@@ -29,7 +29,7 @@ Spirited Drive is a from-scratch reimplementation of the 1996 PC classic. It is 
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
 
-All three play with keyboard, gamepad or wheel, and all three race over the network (on macOS, Windows and Linux; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
+All three play with keyboard, gamepad or wheel, and all three race over your LAN (on macOS, Windows and Linux; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
 ## What Restomod adds
 

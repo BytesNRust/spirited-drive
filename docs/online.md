@@ -24,6 +24,9 @@ Set it before Select game.
 Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
 
+On macOS, allow it when the system asks whether the game may reach your local network; if it was refused, allow it in
+System Settings, Privacy & Security, Local Network.
+
 ### If a LAN game does not show up
 
 - Try another network: guest Wi-Fi networks often keep devices apart.
