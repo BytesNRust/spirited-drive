@@ -40,11 +40,13 @@ internet, the host's router must forward that UDP port to the host. On Windows, 
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
 
 If the machines don't see each other:
+- try another network: guest Wi-Fi networks often keep devices apart;
 - check they use the same port, or start the joiner with
   `--net-host HOST_IP:PORT`;
 - check that the firewall lets UDP through on that port, on both machines;
 - look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that
-  cannot be opened says `net_udp_open: port N: ...` (for example, already in use).
+  cannot be opened says `net_udp_open: port N: ...` (for example, already in use), and
+  lines starting `net:` say what was sent, heard and could not be sent.
 
 ## What the host decides
 
