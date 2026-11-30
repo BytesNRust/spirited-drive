@@ -39,7 +39,7 @@ script="$script,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,40
 script="$script,0:WAIT:net_host: no network service:60,3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"   # Escape leaves the network screen, Escape again asks (a dropped one fails the wait); the box drains keys sent before it reads them
 mkdir -p "$work/user"
 log=$work/log
-(cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
+(cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
     timeout -k 5 150 "$exe" --user "$work/user" --net-port "$base" >"$log" 2>&1)
 rc=$?
 grep -q "Address already in use" "$log" || fail "the game did not meet the taken port: $(tail -3 "$log")"

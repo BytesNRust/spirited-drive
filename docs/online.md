@@ -86,6 +86,8 @@ older than version 4 races a night host at dusk.
 
 `tools/link_loopback.sh BUILD_DIR finish|continue|quit|quitclick [OUT_DIR]` runs a host and a guest on one machine (UDP on localhost, SDL dummy drivers).
 `HOST_ENV="TNFS_WEATHER=rain TNFS_REVERSE=1"` sets the host's environment only; the guest's log then says `session rules: ... weather 2 reverse 1`.
+Its instances run with `TNFS_NET_LOOPBACK=1`: the network driver stays on 127.0.0.1 and asks nothing of the network, so a run neither joins a game someone
+else is hosting nor shows up in theirs. Any other scripted run that opens the network screen should set it too.
 
 ### Trying it on one Mac
 

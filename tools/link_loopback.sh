@@ -9,6 +9,8 @@
 #   quitclick the same with Yes clicked (the mouse)
 #   refused   with HOST_ENV="TNFS_FAKE_HOST_TRACK=N" (a track word past the nine): every client leaves the game before the race,
 #             its banner saying the host's track is not in this version; nobody races
+# Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
+# game on the LAN before).
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
 # a click once the screen has stilled) and where one machine depends on another the script holds on a line the game logs
 # (platform_sdl3.c's WAIT; the "mark:..." lines): the guests start when the host logs mark:game_hosted (guest k+1 when mark:joined=k),
@@ -99,7 +101,7 @@ run() {  # name script port [args...]
     local extra=${HOST_ENV:-}
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
     set +e
-    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
         TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 "$overall" "$exe" --user "$out/$name/mods/user" --net-port "$port" "$@" >"$out/$name/log" 2>&1 &
     local pid=$!

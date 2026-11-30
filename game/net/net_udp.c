@@ -160,6 +160,7 @@ static int sock_receive(Socket s, uint8_t *buf, int size, struct sockaddr_in *fr
 struct NetUdp {
     Socket fd;
     uint16_t port;                    /* host order */
+    int loopback;                     /* port: TNFS_NET_LOOPBACK=1, this machine alone */
     uint8_t self[NET_UDP_ADDRESS];
     uint8_t hosts[NET_UDP_HOSTS][NET_UDP_ADDRESS];
     int hosts_used;
@@ -217,6 +218,14 @@ static uint32_t local_ip(void)
 
 int32_t net_udp_present(void) { return DATAGRAM; }
 
+/* port, for the test runs: TNFS_NET_LOOPBACK=1 keeps the driver to this machine (bound to the loopback, no broadcast), so a scripted game neither sees a game
+ * of the network nor is seen from it; --net-host addresses on 127.0.0.1 work as ever */
+static int loopback_only(void)
+{
+    const char *v = getenv("TNFS_NET_LOOPBACK");
+    return v != NULL && v[0] == '1' && v[1] == '\0';
+}
+
 NetUdp *net_udp_open(uint16_t port)
 {
     NetUdp *const u = calloc(1, sizeof *u);
@@ -228,7 +237,8 @@ NetUdp *net_udp_open(uint16_t port)
     }
     const int on = 1;
     struct sockaddr_in in = { .sin_family = AF_INET, .sin_port = htons(port) };
-    in.sin_addr.s_addr = htonl(INADDR_ANY);
+    u->loopback = loopback_only();
+    in.sin_addr.s_addr = htonl(u->loopback ? INADDR_LOOPBACK : INADDR_ANY);
     socklen_t n = sizeof in;
     u->fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (u->fd == NO_SOCKET || setsockopt(u->fd, SOL_SOCKET, SO_BROADCAST, (const void *)&on, sizeof on) != 0 ||
@@ -245,7 +255,8 @@ NetUdp *net_udp_open(uint16_t port)
     const int room = 256 * 1024;   /* port: a full held queue and more between two asks (some Windows keep 8 KB by default); less is no error */
     (void)setsockopt(u->fd, SOL_SOCKET, SO_RCVBUF, (const void *)&room, sizeof room);
     u->port = ntohs(in.sin_port);
-    in.sin_addr.s_addr = local_ip();
+    in.sin_addr.s_addr = u->loopback ? htonl(INADDR_LOOPBACK) : local_ip();
+    if (u->loopback) port_log("net_udp_open: this machine only (TNFS_NET_LOOPBACK)\n");
     address_of(&in, u->self);
     net_udp_log_open(&u->log, u->self);
     return u;
@@ -348,6 +359,7 @@ static int32_t send_to_each_interface(NetUdp *u, const uint8_t *datagram, size_t
  * address (macOS routes nothing to 255.255.255.255), else to 255.255.255.255 */
 static int32_t send_broadcast(NetUdp *u, const uint8_t *datagram, size_t n)
 {
+    if (u->loopback) return 1;   /* port: this machine alone: no network to ask */
     if (send_to_each_interface(u, datagram, n)) return 1;
     uint8_t lan[NET_UDP_ADDRESS];
     struct sockaddr_in in = { .sin_family = AF_INET, .sin_port = htons(u->port) };

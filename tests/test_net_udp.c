@@ -25,6 +25,7 @@ typedef int Raw;
 #include "tests/test.h"
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -305,8 +306,50 @@ static void test_bounded_turn(NetUdp *b)
     net_udp_close(sender);
 }
 
+static void this_machine_only(const char *value)
+{
+#ifdef _WIN32
+    _putenv_s("TNFS_NET_LOOPBACK", value);
+#else
+    setenv("TNFS_NET_LOOPBACK", value, 1);
+#endif
+}
+
+/* the test runs' switch (TNFS_NET_LOOPBACK=1): a socket on the loopback alone, whose broadcast is nothing, so no game of the network sees a test's or is seen by it */
+static void test_loopback_only(void)
+{
+    uint8_t lan[NET_UDP_ADDRESS], at[NET_UDP_ADDRESS], from[NET_UDP_ADDRESS];
+    NetUdp *const open_to_all = net_udp_open(0);
+    this_machine_only("1");
+    NetUdp *const u = net_udp_open(0), *const other = net_udp_open(0);
+    this_machine_only("");
+    CHECK(open_to_all != NULL && u != NULL && other != NULL);
+    if (open_to_all == NULL || u == NULL || other == NULL) return;
+    net_udp_self(open_to_all, lan);
+    net_udp_self(u, at);
+    static const uint8_t LOOPBACK[4] = { 127, 0, 0, 1 };
+    CHECK_MEM(at, LOOPBACK, 4);
+    port_log_watch("could not send");
+    CHECK_EQ_INT(net_udp_find(u, "EAGAME.0123"), 1);   /* nowhere to send: the loopback has no broadcast of its own */
+    CHECK_EQ_INT(port_log_watch_hit(), 0);
+    port_log_watch("");
+    CHECK_EQ_INT(net_udp_send(other, at, NET_ACK, NULL, 0), 1);   /* this machine's own still arrive */
+    settle();
+    CHECK_EQ_INT(net_udp_query(u), 1);
+    empty(u);
+    if (memcmp(lan, LOOPBACK, 4) != 0) {   /* a machine with a network: nothing sent to its address there arrives */
+        memcpy(from, at, sizeof from);
+        memcpy(from, lan, 4);
+        net_udp_send(open_to_all, from, NET_ACK, NULL, 0);
+        settle();
+        CHECK_EQ_INT(net_udp_query(u), 0);
+    }
+    net_udp_close(u), net_udp_close(other), net_udp_close(open_to_all);
+}
+
 int main(void)
 {
+    test_loopback_only();
     CHECK(net_udp_present() >= NET_UDP_MOST + 4);
     NetUdp *const a = net_udp_open(0), *const b = net_udp_open(0), *const c = net_udp_open(0);
     CHECK(a != NULL && b != NULL && c != NULL);
