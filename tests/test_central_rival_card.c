@@ -367,6 +367,7 @@ static int32_t page(void *ctx, int16_t *car, int warrior, const uint8_t palette[
     return 1;
 }
 
+static int16_t restomod, unlocked = 1;   /* Restomod, and the Warrior unlocked: what carousel() hands Control Central */
 static void carousel(const char *cars, int16_t type, int16_t from, const int *s, const int16_t *h)
 {
     static const uint8_t pal[0x20];
@@ -384,12 +385,60 @@ static void carousel(const char *cars, int16_t type, int16_t from, const int *s,
     ControlCentralState st = { 0 };
     kind = type;
     st.player_car = &player_car, st.opponent = &rival, st.race_type = &kind, st.net_second = &net_second, st.was = was;
-    st.warrior = &warrior, st.edition = cars[0] != 0 ? &e : NULL;
+    warrior = unlocked;
+    st.warrior = &warrior, st.edition = cars[0] != 0 ? &e : NULL, st.restomod = &restomod;
     CentralRun r = { 0 };
     r.st = &st, r.ops = &o, r.pal = pal, r.item = CC_CAR, r.keys_armed = 1;
     player_car = from, steps = s, hands = h, step_at = hand_at = carousel_calls = plain_calls = seen_count = 0;
     music_ends = music_starts = entry_count = 0;
     central_select(&r);
+}
+
+/* port (dep120, owner 2026-11-30): in Restomod the Warrior's card opens its page with the standard edition too, and Next / Previous from the
+ * originals' showcases reach it once it is unlocked; Stock and Restored stay as they were */
+static void test_the_warriors_page_with_no_edition(void)
+{
+    car_registry_clear();
+    restomod = 1, unlocked = 1;
+    {   /* its card: its page */
+        static const int16_t h[] = { -1 };
+        carousel("", 1, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111);
+        CHECK_EQ_INT(player_car, 11);
+        CHECK_EQ_INT(plain_calls, 0);
+    }
+    {   /* Next from the RX-7 (7) is the Warrior, Done there picks it */
+        static const int s[] = { 1 };
+        static const int16_t h[] = { -1 };
+        carousel("", 1, 7, s, h);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 111);
+        CHECK_EQ_INT(player_car, 11);
+    }
+    {   /* Previous from the first original too; the page hands back on the RX-7 */
+        static const int s[] = { -1, 0 };
+        static const int16_t h[] = { 7 };
+        carousel("", 1, 0, s, h);
+        CHECK(seen_count == 3 && seen[0] == 0 && seen[1] == 111 && seen[2] == 7);
+        CHECK_EQ_INT(player_car, 7);
+    }
+    {   /* locked: the originals' showcase as it was */
+        unlocked = 0;
+        carousel("", 1, 7, NULL, NULL);
+        CHECK(plain_calls == 1 && carousel_calls == 0);
+    }
+    {   /* locked and kept as the player's car (the extra): its card still opens its page */
+        static const int16_t h[] = { -1 };
+        carousel("", 1, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111);
+        unlocked = 1;
+    }
+    {   /* Stock and Restored: nothing on the Warrior's card, the originals' showcase on an original's */
+        restomod = 0;
+        carousel("", 1, 11, NULL, NULL);
+        CHECK(seen_count == 0 && plain_calls == 0 && carousel_calls == 0);
+        carousel("", 1, 7, NULL, NULL);
+        CHECK(plain_calls == 1 && carousel_calls == 0);
+    }
 }
 
 static void test_the_carousel(void)
@@ -455,6 +504,7 @@ static void test_the_carousel(void)
 int main(void)
 {
     test_the_carousel();
+    test_the_warriors_page_with_no_edition();
     test_no_art_is_no_car();
     test_added_cards();
     test_an_added_track_card();

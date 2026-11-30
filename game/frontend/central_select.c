@@ -230,10 +230,19 @@ static void added_gallery(CentralRun *r)
 /* port (dep59 section 8): a car whose page is the added_gallery op's: an added car's, the Warrior's */
 static int has_page(int16_t car) { return car_registry_is_added(car) || car == 11; }
 
-/* port (dep59 section 4): the owner's carousel, in Restomod (an edition in use) outside a tournament and not lost, with both pages' ops */
+static int restomod(const ControlCentralState *st) { return st->restomod != NULL && *st->restomod != 0; }
+
+/* port (dep120): Restomod with no edition and the Warrior unlocked: the originals and the Warrior (car_list.h's list for no edition) */
+static int warrior_lineup(const ControlCentralState *st)
+{
+    return restomod(st) && central_edition_of(st) == NULL && st->lost == 0 && st->warrior != NULL && *st->warrior != 0;
+}
+
+/* port (dep59 section 4): the owner's carousel, in Restomod outside a tournament and not lost (an edition in use, or the Warrior to reach), with
+ * both pages' ops */
 static int carousel_on(const ControlCentralState *st, const ControlCentralOps *o)
 {
-    return o->showcase_carousel != NULL && o->added_gallery != NULL && added_on(st) && *st->race_type != 3;
+    return o->showcase_carousel != NULL && o->added_gallery != NULL && (added_on(st) || warrior_lineup(st)) && *st->race_type != 3;
 }
 
 /* one carousel over the edition's lineup from the player's car: an original's showcase, which leaves on Next / Previous; an added car's
@@ -275,8 +284,8 @@ static void car_item(CentralRun *r)
         central_car_down(r);
     } else if (carousel_on(st, o) && (has_page(*st->player_car) || (*st->player_car >= 0 && *st->player_car < SHOWCASE_CARS))) {
         carousel(r);   /* port (dep59 section 4) */
-    } else if (st->lost == 0 && car_registry_is_added(*st->player_car)) {
-        added_gallery(r);   /* port (dep59): an added car's own gallery */
+    } else if (st->lost == 0 && (car_registry_is_added(*st->player_car) || (restomod(st) && *st->player_car == 11))) {
+        added_gallery(r);   /* port (dep59): an added car's own gallery; (dep120) the Warrior's in Restomod */
     } else if (st->lost == 0 && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {   /* port (dep59): not 11, nor an added car */
         showcase_start(r);
         o->showcase(o->ctx);

@@ -16,6 +16,8 @@
 #include "game/frontend/boot_quant.h"
 #include "game/frontend/boot_screen.h"
 #include "game/frontend/car_records_screen.h"
+#include "game/frontend/warrior_page.h"
+#include "game/viewer/drive_slide.h"
 #include "game/frontend/car_figures.h"
 #include "game/frontend/car_list.h"
 #include "game/frontend/central_glue_private.h"
@@ -187,6 +189,7 @@ static void warrior_card(Page *p)
         port_log("added gallery: the Warrior's figures were not read from %s\n", WARRIOR_SPECS);
     }
     resource_free(data);
+    snprintf(c->info.description, sizeof c->info.description, "%s", warrior_page_description(resource_german()));
     c->skins = 1;
     c->info.paint_count = 1;
     snprintf(c->info.paints[0].name, sizeof c->info.paints[0].name, "%s", WARRIOR_PAINT);
@@ -213,13 +216,35 @@ static int big_names(const CarPieceCard *c, const char *names[MOD_INI_PHOTOS_MAX
 static int photo_total(const CarPieceCard *c, int warrior)
 {
     const char *names[MOD_INI_PHOTOS_MAX];
-    return warrior ? 1 : big_names(c, names) > 0 ? big_names(c, names) : 1;
+    return warrior ? WARRIOR_PHOTOS : big_names(c, names) > 0 ? big_names(c, names) : 1;
+}
+
+/* the Warrior's photo `n` out of its loading picture on the CD (warrior_page.h); NULL when it cannot be read */
+static uint8_t *warrior_photo(int n, int *w, int *h)
+{
+    char name[512];
+    drive_slide_name(name, sizeof name, resource_dir(PATH_SLIDES), WARRIOR_SLIDE_CAR, warrior_page_slide(n));
+    size_t size = 0;
+    uint8_t *data = resource_load(name, &size), *rgb = NULL;
+    FshEntry shape;
+    const uint8_t *six;
+    if (data != NULL && drive_slide_parts(data, size, &shape, &six) && shape.payload_size >= (size_t)shape.width * shape.height) {
+        uint8_t colours[768];
+        drive_slide_palette(six, colours);
+        rgb = warrior_page_crop(shape.payload, shape.width, shape.height, colours, w, h);
+    }
+    if (rgb == NULL) port_log("added gallery: the Warrior's photo was not read from %s\n", name);
+    resource_free(data);
+    return rgb;
 }
 
 /* the big photo number `n` and the small one as RGB (malloc'd); NULL where there is none: the page's placeholder */
 static uint8_t *big_rgb(const Page *p, int n, int *w, int *h)
 {
-    if (p->warrior) return warrior_picture(p->screen, w, h);
+    if (p->warrior) {
+        uint8_t *photo = warrior_photo(n, w, h);
+        return photo != NULL ? photo : warrior_picture(p->screen, w, h);   /* its Control Central card, as before */
+    }
     const char *names[MOD_INI_PHOTOS_MAX];
     if (big_names(&p->card, names) > 0) return photo_rgb(p->card.dir, names[n], w, h);
     uint8_t *rgb = photo_rgb(p->card.dir, "gallery.png", w, h);

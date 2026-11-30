@@ -192,6 +192,8 @@ typedef struct ControlCentralState {
                                     * the original's, which sends it to car 0 */
     const Edition *edition;        /* port (dep59 step 4): the edition in use, whose cars the player's car's and the head to head rival's
                                     * arrows step through (car_list.h); NULL or no cars: the standard edition, the original's arrows */
+    const int16_t *restomod;       /* port (dep120): 1 in Restomod, where the Warrior's card opens its page and the carousel reaches it with no edition too;
+                                    * NULL: not */
 } ControlCentralState;
 
 /* 00432ff4: Control Central. The pointer, the arrows, Enter / space / the left button pick and change the
