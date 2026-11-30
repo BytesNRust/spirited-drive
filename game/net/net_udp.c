@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #ifdef _WIN32
+#define _CRT_RAND_S   /* rand_s, before stdlib.h */
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>   /* before anything that brings windows.h */
 #include <ws2tcpip.h>
@@ -23,6 +24,7 @@
 
 /* No UDP sockets in a browser */
 int32_t net_udp_present(void) { return 0; }
+int32_t net_udp_random(uint32_t *out) { return (void)out, 0; }
 NetUdp *net_udp_open(uint16_t port) { return (void)port, NULL; }
 void net_udp_close(NetUdp *u) { (void)u; }
 uint16_t net_udp_port(const NetUdp *u) { return (void)u, 0; }
@@ -53,6 +55,7 @@ int32_t net_udp_link(NetUdp *u, const uint8_t *address, int32_t message, int32_t
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <sys/random.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -165,6 +168,18 @@ struct NetUdp {
     int held_used;
     NetUdpLog log;
 };
+
+int32_t net_udp_random(uint32_t *out)
+{
+#ifdef _WIN32
+    unsigned int r = 0;
+    if (rand_s(&r) != 0) return 0;
+    *out = r;
+    return 1;
+#else
+    return getentropy(out, sizeof *out) == 0;
+#endif
+}
 
 static void address_of(const struct sockaddr_in *in, uint8_t *out)
 {

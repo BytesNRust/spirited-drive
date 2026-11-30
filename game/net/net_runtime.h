@@ -63,6 +63,7 @@ struct NetRuntime {
     uint32_t room;                         /* 004c62e4 */
     int32_t next_conn, packet_trace, open_state;  /* 004c62f8, 004c62fc, 004c6300 */
     int32_t surface_locked;                /* 004c7ac0 */
+    NetAskLimit asks;                      /* port: the player records' budget */
     int32_t clock;                         /* 0052eebc as the library reads it */
     uint32_t serviced;                     /* the last clock tick serviced */
     int32_t serving;                       /* inside net_runtime_service */

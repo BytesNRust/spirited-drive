@@ -620,6 +620,7 @@ add_library(tnfs_game STATIC
     game/net/net_request.c
     game/net/net_service.c
     game/net/net_server.c
+    game/net/net_ask_limit.c
     game/net/net_link.c
     game/net/net_udp.c
     game/net/net_udp_log.c

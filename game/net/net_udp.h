@@ -18,6 +18,9 @@ enum {
 
 typedef struct NetUdp NetUdp;
 
+/* A number from the system's random source into *out: 1, or 0 when it gives none */
+int32_t net_udp_random(uint32_t *out);
+
 /* +0x18: the largest datagram (message and data); 0 without sockets */
 int32_t net_udp_present(void);
 

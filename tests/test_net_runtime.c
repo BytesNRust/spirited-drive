@@ -130,6 +130,67 @@ static void test_link(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* the requests' count does not start at the same number each time: never 0 (the LAN search's), and room to count up */
+static void test_first_request_id(void)
+{
+    enum { STARTS = 8 };
+    static NetRuntime rt;
+    int32_t ids[STARTS];
+    int same = 0, ones = 0;
+    for (int i = 0; i < STARTS; i++) {
+        net_runtime_init(&rt, 0, NULL, NULL, ticks);
+        ids[i] = rt.next_request;
+        CHECK(ids[i] > 0 && ids[i] <= 0x40000000);
+        ones += ids[i] == 1;
+        for (int j = 0; j < i; j++) same += ids[j] == ids[i];
+    }
+    CHECK_EQ_INT(ones, 0);
+    CHECK_EQ_INT(same, 0);
+}
+
+static uint32_t frozen_at;
+static uint32_t frozen(void *ctx) { return (void)ctx, frozen_at; }
+
+/* the game's own host keeps to the budget: 200 asks over the loopback within a few ticks */
+static void test_records_asked_often(void)
+{
+    static NetRuntime rt;
+    static NetSessionRecord r;
+    frozen_at = 1000;
+    net_runtime_init(&rt, 0, NULL, NULL, frozen);
+    CHECK_EQ_INT(net_runtime_init_service(&rt, &r, GUID, "host", "host"), 1);
+    uint8_t params[NET_GAME_PARAMS] = "Shelby race";
+    params[0x40] = 4;
+    CHECK_EQ_INT(net_runtime_new_game(&rt, &r.s, params, "", 0x442ec0), 1);
+    NetUdp *const asker = net_udp_open(0);
+    CHECK(asker != NULL);
+    uint8_t to[NET_ADDRESS] = { 127, 0, 0, 1 };
+    const uint16_t port = net_udp_port(net_udp_service_get(&rt.udp, r.s.handle));
+    to[4] = (uint8_t)(port >> 8), to[5] = (uint8_t)port;
+    static const uint8_t ask[8] = { 0, 0, 0, 7, 0xff, 0xff, 0xff, 0xff };
+    const struct timespec pause = { 0, 20000000 };
+    int answers = 0;
+    for (int batch = 0; batch < 5; batch++) {
+        for (int i = 0; i < 40; i++) CHECK_EQ_INT(net_udp_send(asker, to, NET_PLAYER_GET, ask, sizeof ask), 1);
+        nanosleep(&pause, NULL);
+        frozen_at++;
+        net_runtime_service(&rt);
+        nanosleep(&pause, NULL);
+        uint8_t from[NET_ADDRESS], data[NET_UDP_MOST];
+        int32_t message = 0;
+        for (;;) {
+            net_udp_self(asker, from);   /* its own: any sender's */
+            net_udp_receive(asker, from, &message, data, sizeof data);
+            if (message == 0) break;
+            answers += message == NET_PLAYER_INFO;
+        }
+    }
+    CHECK(answers >= NET_ASK_BURST && answers <= NET_ASK_BURST + 2);
+    net_udp_close(asker);
+    net_runtime_shutdown(&rt);
+    net_runtime_kill_service(&rt, &r.s);
+}
+
 /* the race drops a link from inside that link's own delivery (a reply that cannot be sent): the connection must outlive the delivery */
 static int closed_inside;
 static int32_t close_in_delivery(NetPacketHandle *h, const uint8_t *data, uint32_t n)
@@ -231,6 +292,8 @@ static void test_open_gives_up(void)
 
 int main(void)
 {
+    test_first_request_id();
+    test_records_asked_often();
     test_link();
     test_close_inside(0);
     test_close_inside(1);

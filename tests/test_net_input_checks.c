@@ -112,11 +112,95 @@ static void test_short_messages(void)
     host_open(&h);
     for (size_t i = 0; i < sizeof messages / sizeof messages[0]; i++)
         for (int32_t size = 0; size <= 4; size += 4) {
-            if (messages[i] == NET_PLAYERS_ASK && size == 4) continue;   /* its four bytes are the whole of what is read */
             arrives(&h, messages[i], some, size);
             CHECK_EQ_INT(sent.sent, 0);
         }
     CHECK_EQ_INT(h.server.players, 0);   /* a join cut short adds nobody */
+    host_close(&h);
+}
+
+/* every release asks for the players with the whole 0x4c bytes: a shorter req is not taken */
+static void test_players_ask_size(void)
+{
+    const uint8_t ask[NET_PLAYERS_SIZE] = { 0, 0, 0, 7 };
+    static const int32_t short_ones[] = { 4, 12, NET_PLAYERS_SIZE - 1 };
+    Host h;
+    host_open(&h);
+    for (size_t i = 0; i < sizeof short_ones / sizeof short_ones[0]; i++) {
+        arrives(&h, NET_PLAYERS_ASK, ask, short_ones[i]);
+        CHECK_EQ_INT(sent.sent, 0);
+    }
+    arrives(&h, NET_PLAYERS_ASK, ask, NET_PLAYERS_SIZE);
+    CHECK_EQ_INT(sent.sent, 1);
+    CHECK_EQ_INT(sent.message, NET_GAME_INFO);
+    CHECK(sent.size <= NET_PLAYERS_SIZE);
+    host_close(&h);
+}
+
+/* a host with the budget on, its clock at `now` */
+static void host_limited(Host *h, NetAskLimit *asks, const int32_t *now)
+{
+    host_open(h);
+    memset(asks, 0, sizeof *asks);
+    h->serve.asks = asks, h->serve.clock = now;
+}
+
+/* `times` asks for the host's own record from machine `machine`, port `port`: the answers sent */
+static int asked(Host *h, int machine, int port, int times)
+{
+    static const uint8_t ask[8] = { 0, 0, 0, 7, 0xff, 0xff, 0xff, 0xff };
+    h->peer[0] = 20, h->peer[1] = (uint8_t)(machine >> 8), h->peer[2] = (uint8_t)machine, h->peer[4] = (uint8_t)port;
+    int answers = 0;
+    for (int i = 0; i < times; i++) {
+        arrives(h, NET_PLAYER_GET, ask, sizeof ask);
+        answers += sent.sent;
+    }
+    return answers;
+}
+
+static void test_player_get_budget(void)
+{
+    Host h;
+    NetAskLimit asks;
+    int32_t now = 5000;
+    host_limited(&h, &asks, &now);
+    CHECK_EQ_INT(asked(&h, 1, 1, 1000), NET_ASK_BURST);
+    CHECK_EQ_INT(asked(&h, 1, 2, 10), 0);              /* the same machine from another port: the same budget */
+    CHECK_EQ_INT(asked(&h, 2, 1, 5), 5);               /* another machine is not kept waiting */
+    now += 100;
+    CHECK_EQ_INT(asked(&h, 1, 1, 1000), NET_ASK_PER_SECOND);
+    now += 100000;                                     /* a long silence fills it up, no more */
+    CHECK_EQ_INT(asked(&h, 1, 1, 1000), NET_ASK_BURST);
+    host_close(&h);
+}
+
+static void test_player_get_budget_in_all(void)
+{
+    Host h;
+    NetAskLimit asks;
+    int32_t now = 5000;
+    host_limited(&h, &asks, &now);
+    int answers = 0;
+    for (int machine = 1; machine <= 500; machine++) answers += asked(&h, machine, 1, 3);
+    CHECK_EQ_INT(answers, NET_ASK_ALL_BURST);
+    now += 100;
+    answers = 0;
+    for (int machine = 501; machine <= 1000; machine++) answers += asked(&h, machine, 1, 3);
+    CHECK_EQ_INT(answers, NET_ASK_ALL_PER_SECOND);
+    host_close(&h);
+}
+
+/* three guests behind one address, each listing a full game (the host and 12 records) every two seconds: all answered */
+static void test_player_get_budget_lists(void)
+{
+    Host h;
+    NetAskLimit asks;
+    int32_t now = -1000;                               /* read as unsigned: it wraps through 0 on the way */
+    host_limited(&h, &asks, &now);
+    for (int round = 0; round < 60; round++) {
+        for (int guest = 1; guest <= 3; guest++) CHECK_EQ_INT(asked(&h, 1, guest, 13), 13);
+        now = (int32_t)((uint32_t)now + 200);
+    }
     host_close(&h);
 }
 
@@ -518,6 +602,10 @@ int main(void)
     test_player_get_index();
     test_player_get_address();
     test_short_messages();
+    test_players_ask_size();
+    test_player_get_budget();
+    test_player_get_budget_in_all();
+    test_player_get_budget_lists();
     test_leave_from_stranger();
     test_receive_buffer();
     test_player_list();

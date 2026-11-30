@@ -229,7 +229,7 @@ static int32_t least_size(int32_t message)
     case NET_PLAYER_GET:
     case NET_BAD_PLAYER:
     case NET_RESPONSE: return 8;
-    case NET_PLAYERS_ASK: return 4;
+    case NET_PLAYERS_ASK: return NET_PLAYERS_SIZE;   /* every release sends it whole */
     case NET_SERVER_ASK: return 0x20;
     case NET_SET_GAME: return NET_SET_SIZE;
     default: return 0;
@@ -245,7 +245,9 @@ void net_serve(const NetServeOps *ops, NetRequest *r, uint8_t *address, int32_t 
     }
     switch (message) {
     case NET_GAME_INFO: serve_game(ops, r, s, address, &message, data, size); return;
-    case NET_PLAYER_GET: serve_player(ops, s, address, data); return;
+    case NET_PLAYER_GET:
+        if (ops->asks == NULL || net_ask_allowed(ops->asks, address, (uint32_t)*ops->clock) != 0) serve_player(ops, s, address, data);
+        return;
     case NET_PLAYER_INFO:
     case NET_BAD_PLAYER: serve_player_answer(ops, r, s, address, &message, data, size); return;
     case NET_RESPONSE: serve_response(ops, r, s, address, &message, data, size); return;

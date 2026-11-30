@@ -3,6 +3,7 @@
 #ifndef TNFS_NET_SERVER_H
 #define TNFS_NET_SERVER_H
 
+#include "game/net/net_ask_limit.h"
 #include "game/net/net_request.h"
 #include "game/net/net_session.h"
 
@@ -73,6 +74,8 @@ typedef struct {
     int32_t (*driver_send)(void *ctx, uint32_t handle, uint8_t *address, int32_t message, uint8_t *out, int32_t size);
     /* the session's +0xa8 (cdecl (session, the joining player's record, 0)): 0 turns it away */
     int32_t (*accept)(void *ctx, int32_t fn, NetSession *s, uint8_t *record);
+    NetAskLimit *asks;           /* port: the player records' budget (NULL: none) */
+    const int32_t *clock;        /* port: its 100 Hz clock, with asks */
 } NetServeOps;
 
 /* 00478030 (watcall (request, address, message, data), the size on the
@@ -96,6 +99,8 @@ typedef struct {
  *  - rsp: 00479ad4 0: "BadSrvAddr"; the id not +0's: "BadSrvResp"; else
  *    "->Response", +4 the data's +4, +0 0, and +4 1: +0x98 004c62a4, +0x9c
  *    004c62a8.
+ *  - port: get is answered within a budget (net_ask_limit.h); req is taken
+ *    only whole (0x4c bytes).
  *  - req (session and server set): 00477c88(server, address, the id); srv:
  *    the same with id 0 when 0049b1ee (strncmp) of the server's +0xc and the
  *    data (0x20) is 0.

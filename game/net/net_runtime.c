@@ -267,7 +267,8 @@ static void fill_request_ops(NetRuntime *rt)
     rt->add = (NetAddPlayerOps){ rt, message_text, &rt->now };
     rt->serve = (NetServeOps){ .ctx = rt, .equal = &rt->equal, .info = &rt->info, .add = &rt->add,
                                .trace_level = &rt->trace_level, .now = &rt->now, .stamp = &rt->stamp,
-                               .trace = trace_data, .driver_send = net_udp_service_send, .accept = accept_hook };
+                               .trace = trace_data, .driver_send = net_udp_service_send, .accept = accept_hook,
+                               .asks = &rt->asks, .clock = &rt->clock };
     rt->receive = (NetReceiveOps){ rt, &rt->serve, net_udp_service_receive };
     rt->poll = (NetPollOps){ rt, &rt->receive, &rt->trace_level, &rt->stamp, trace_flag, net_udp_service_send };
     rt->sessions_ops = (NetSessionsOps){ &rt->mutex, &rt->sessions, &rt->poll };
@@ -296,17 +297,26 @@ static void fill_packet_ops(NetRuntime *rt)
                                    .driver = &rt->link_driver };
 }
 
+/* port: the requests' count starts anywhere, not at the exe's 1 (an id is only echoed back, so any release takes it); never 0, the LAN search's */
+static int32_t first_request_id(uint32_t ticked)
+{
+    uint32_t r = 0;
+    if (net_udp_random(&r) == 0) r = ticked * 2654435761u;
+    return (int32_t)(1 + (r & 0x3fffffff));
+}
+
 void net_runtime_init(NetRuntime *rt, uint16_t port, const char *const *hosts, void *ctx, uint32_t (*ticks)(void *ctx))
 {
     memset(rt, 0, sizeof *rt);
     rt->udp.port = port, rt->udp.hosts = hosts;
     rt->drivers[0] = (NetServiceDriver *)&NET_UDP_DRIVER;
     rt->driver_count = 1;
-    /* the exe's data: 004c62a4 450, 004c62a8 100, 004c62b0 32, 004c62bc 1,
+    /* the exe's data: 004c62a4 450, 004c62a8 100, 004c62b0 32, 004c62bc 1 (the port: first_request_id),
      * 004c62e4 0x102, 004c62f8 1, 004c6300 400, 004c6170 100 */
-    rt->now = 450, rt->stamp = 100, rt->tag = 32, rt->next_request = 1, rt->room = 0x102;
+    rt->now = 450, rt->stamp = 100, rt->tag = 32, rt->room = 0x102;
     rt->next_conn = 1, rt->open_state = 400, rt->timeout = 100;
     rt->ctx = ctx, rt->ticks = ticks;
+    rt->next_request = first_request_id(ticks(ctx));
     fill_session_ops(rt);
     fill_request_ops(rt);
     fill_packet_ops(rt);
