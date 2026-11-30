@@ -45,8 +45,8 @@ static void test_the_driver(void)
         net_udp_receive(b, from, &message, data, sizeof data);
     }
     CHECK_EQ_INT(message, NET_SERVER_ASK);
-    to[4] = to[5] = 0;   /* no datagram goes to port 0 */
-    CHECK_EQ_INT(net_udp_send(a, to, NET_ACK, NULL, 0), 0);
+    to[4] = to[5] = 0;   /* port 0: POSIX refuses it, Windows takes it; the log says which */
+    const int32_t went = net_udp_send(a, to, NET_ACK, NULL, 0);
     char sent[96], heard[96];
     snprintf(sent, sizeof sent, "net: sent srv to 127.0.0.1:%u\n", (unsigned)net_udp_port(b));
     snprintf(heard, sizeof heard, "net: heard srv from 127.0.0.1:%u (1 bytes)\n", (unsigned)net_udp_port(a));
@@ -55,7 +55,8 @@ static void test_the_driver(void)
     CHECK_EQ_INT(times("net: UDP socket on port "), 2);
     CHECK_EQ_INT(times(sent), 1);
     CHECK_EQ_INT(times(heard), 1);
-    CHECK_EQ_INT(times("net: could not send ack to 127.0.0.1:0: "), 1);
+    CHECK_EQ_INT(times("net: could not send ack to 127.0.0.1:0: "), went ? 0 : 1);
+    CHECK_EQ_INT(times("net: sent ack to 127.0.0.1:0\n"), went ? 1 : 0);
     CHECK_EQ_INT(times("net: UDP socket closed: "), 2);
     CHECK_EQ_INT(times("net: receive failed"), 0);   /* nothing waiting is no failure */
 }
