@@ -2067,7 +2067,8 @@ if(NOT EMSCRIPTEN)
         # the menu UI kit's measures (docs/ui-kit.md), against the CD's: the pager so far; skips (SKIP_RETURN_CODE 77) only without the CD
         add_test(NAME ui_kit_check COMMAND sh ${CMAKE_SOURCE_DIR}/tools/ui_kit_check.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}
                  ${CMAKE_SOURCE_DIR}/original)
-        set_tests_properties(ui_kit_check PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+        # PROCESSORS 4: it runs four game sessions side by side; counted as one it shared a 4 core runner with three more tests (failed once on CI's Intel Mac with the sanitizers)
+        set_tests_properties(ui_kit_check PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 4)
         # the light of the 16 tracks at the 4 times of day, hashed (game/race/track_light_fingerprint.h): a change of the files, the format or the generator shows here (about 75 s)
         # the 16 tracks in four groups that run side by side (TNFS_TRACKS_<group>; the script compares each group with its lines of the file)
         foreach(group AL CL CY TR)
