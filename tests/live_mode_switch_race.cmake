@@ -13,7 +13,7 @@ file(WRITE "${WORK}/user/port.cfg" "profile=stock\n")
 # still fails the test): mark:trace=3060, which the first race, given up soon after its tick 510, never reaches. The script ends there (status 3); a line
 # that never comes ends the run at that wait (status 3 too) and the checks below say what is missing.
 set(script "0:WAIT:mark:spray_v4=0:90,0:WAIT:mark:race_keys:90,0:WAIT:mark:trace=510:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y")
-string(APPEND script ",0:WAIT:mark:results=circuit:120,300:ENTER,300:ENTER,0:WAIT:mark:spray_v4=1:90,0:WAIT:mark:trace=3060:200,0:WAIT:mark:never:1")
+string(APPEND script ",0:WAIT:mark:results=circuit:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:spray_v4=1:90,0:WAIT:mark:trace=3060:200,0:WAIT:mark:never:1")
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_BANDS=0 TNFS_VERBOSE=1
                         TNFS_INPUT_SETTLE=300 TNFS_DRIVE_AGAIN=restomod TNFS_CLOCK_RATE=4 TNFS_TRACE_PLAYER=510 "TNFS_INPUT_SCRIPT=${script}"
                         ${TNFS} --data ${REPO}/original --mods ${WORK} --user ${WORK}/user --drive TR1r --type 0

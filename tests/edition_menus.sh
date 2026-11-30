@@ -149,7 +149,7 @@ part_modes() {
 part_race() {
     user_in restomod 'solo=name=Solo\ncars=supra\ntracks=rusty\n'
     section race;    add "$to_game_mode,$single,$(wait_for card=3),$(click 56 453)"
-    section results; add "0:WAIT:mark:results=circuit:300,300:ENTER,300:ENTER,$(wait_for results=best_totals),300:ENTER,$(wait_for car=2)"
+    section results; add "0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=2)"
     extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4" walk "$nomods" || fail "race: a race of car 2 on Rusty Springs did not come back to Control Central"
     [ "$(log | values car | cut -d' ' -f1)" = 2 ] || fail "race: the edition did not open on the supra (2): $(log | values car)"
     log | grep -q "^finish: 0=" || fail "race: the race did not finish"
@@ -165,7 +165,7 @@ part_trackrace() {
         { fail "trackrace: track new --piece: $(cat "$work/studio.log")"; return; }
     user_in restomod 'solo=name=Solo\ncars=supra\ntracks=dune-run\n'
     section race;    add "$to_game_mode,$single,$(wait_for card=16),$(click 56 453)"
-    section results; add "0:WAIT:mark:results=segment:300,300:ENTER,300:ENTER,0:WAIT:mark:results=track:300,300:ENTER,$(wait_for results=best_totals),300:ENTER,$(wait_for car=2)"
+    section results; add "0:WAIT:mark:results=segment:300,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:300,300:ENTER,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=2)"
     extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4" walk "$work/piece" || fail "trackrace: a race on an added track did not come back to Control Central"
     log | grep -q "^finish: 0=" || fail "trackrace: the race did not finish"
     log | grep -q "^clock: rate 4 " || fail "trackrace: the race's clock was not sped up"

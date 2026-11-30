@@ -214,7 +214,7 @@ replays="$(click 215 450),$(wait_for screen=options),$(click 240 324),300:MOUSE:
 # (headless the pointer is not over Done at first: on the first screen one Enter wakes it there and a second takes Done)
 # (the race's clock runs eight times faster, TNFS_CLOCK_RATE: the same steps, a shorter wait; no timed key falls in the race)
 rusty="$(click 535 319),$(wait_for card=),$(click 535 319),$(wait_for card=3)"
-results="0:WAIT:mark:results=circuit:300,300:ENTER,300:ENTER,$(wait_for results=best_totals),300:ENTER,$(wait_for car=16)"
+results="0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=16)"
 
 part_replays() {
     user_in restomod

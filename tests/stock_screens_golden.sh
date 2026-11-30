@@ -38,7 +38,8 @@ make_script() {
     [ "$race" = 1 ] || { printf '%s' "$sc"; return; }
     # Rusty Springs (a circuit: one race) by the Road/track arrow twice on that screen, Done, Race; each results screen is shot once it has faded in (headless one Enter wakes the pointer onto Done, the next takes it)
     sc="$sc,$(c 392 456 900),$(c 392 456 900),$(c 30 455),$(wait_for car=),$(c 40 450)"
-    sc="$sc,0:WAIT:mark:results=circuit:90000,$(shot results_circuit),300:ENTER,300:ENTER,$(wait_for results=best_totals),$(shot results_totals)"
+    # results_totals is the Finish menu: the best totals are left with one Enter before the picture (as the golden was made, when a second Enter sent for the first screen did it)
+    sc="$sc,0:WAIT:mark:results=circuit:90000,$(shot results_circuit),300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals),300:ENTER,$(shot results_totals)"
     printf '%s' "$sc"
 }
 screens="game_mode central showcase_player showcase_rival track_select"

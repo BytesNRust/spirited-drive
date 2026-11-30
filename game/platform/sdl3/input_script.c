@@ -37,6 +37,8 @@
  * containing `text` (port_log_watch, armed when the event before the WAIT begins, so the mark that event's reaction logs counts; a line logged before it does not) -- the game's marks are the
  * "mark:..." lines (tools/link_loopback.sh) -- and goes on; if no such line comes in `secs` seconds the process says which step
  * it stopped at ("input script: step N: WAIT text timed out after S s") and exits with status 3.
+ * ms:ELSE:KEY:secs (with TNFS_INPUT_SETTLE only), just before a WAIT: KEY is pressed only when that WAIT's line has not come `secs` seconds on; the line is watched from
+ * the event before the ELSE. For a screen that takes one press or two (a race's first results screen): a second press sent anyway can arrive after the screen has changed.
  * ms:SHOT:name (with TNFS_INPUT_SETTLE only; port, test harness): once the screen is still, as a click waits for it, and N ms have passed
  * since the step before it was done (its reaction drawn), the frame on screen is
  * written as TNFS_SHOT_DIR/name.ppm and the log says "input script: shot name"; a name is 1..15 of a-z 0-9 _ - (no path). A shot that cannot
@@ -46,7 +48,7 @@
 enum { SCRIPT_MAX = 64, SCRIPT_HOLD_MS = 100, SCRIPT_SETTLE_CAP_MS = 12000, SCRIPT_READ_GAP_MS = 250 };
 typedef struct {
     uint32_t at_ms;
-    int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP */
+    int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP, -7 ELSE (x: the seconds, y: its key; the key's own event once pressed) */
     int x, y;
     bool seen;     /* held until the game has read it at least once */
     bool queued;   /* text / editing code already pushed to the text queue */
@@ -86,6 +88,18 @@ static bool shot_item(const char *item, ScriptEvent *e)
 }
 
 static void script_sequence(void);
+static int script_key(const char *name);
+
+/* `item` an ELSE, "ms:ELSE:KEY:secs", into `e`: 1 when KEY is a key's name and secs is positive */
+static bool else_item(const char *item, ScriptEvent *e)
+{
+    char name[16] = "";
+    int secs = 0;
+    if (SDL_sscanf(item, "%u:ELSE:%15[^:]:%d", &e->at_ms, name, &secs) != 3 || secs <= 0 || (e->y = script_key(name)) <= 0) return false;
+    e->x = secs;
+    e->scancode = -7;
+    return true;
+}
 
 /* `item` a DROP, "ms:DROP:name", into `e`: 1 when it is one with a name of 1..31 of a-z 0-9 _ - . not starting with a dot */
 static bool drop_item(const char *item, ScriptEvent *e)
@@ -238,6 +252,8 @@ void input_script_load(void)
             SDL_memcpy(e.text, wait + 6, (size_t)(last - (wait + 6)));
             e.scancode = -4;
             script[script_count++] = e;
+        } else if (else_item(item, &e)) {
+            script[script_count++] = e;
         } else if (drop_item(item, &e)) {
             script[script_count++] = e;
         } else if (shot_item(item, &e)) {
@@ -266,9 +282,9 @@ void input_script_load(void)
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
         for (int i = 0; i < script_count; i++)
-            if (script[i].scancode == -4 || script[i].scancode == -5)
-                port_log("platform: %s %s in TNFS_INPUT_SCRIPT needs TNFS_INPUT_SETTLE; it does nothing\n", script[i].scancode == -4 ? "WAIT" : "SHOT",
-                         script[i].text);
+            if (script[i].scancode == -4 || script[i].scancode == -5 || script[i].scancode == -7)
+                port_log("platform: %s %s in TNFS_INPUT_SCRIPT needs TNFS_INPUT_SETTLE; it does nothing\n",
+                         script[i].scancode == -4 ? "WAIT" : script[i].scancode == -5 ? "SHOT" : "ELSE", script[i].text);
         return;
     }
     for (int i = 0; i < script_count; i++) script[i].delay = script[i].at_ms, script[i].at_ms = UINT32_MAX;
@@ -280,6 +296,7 @@ static bool script_done(const ScriptEvent *e, uint32_t now)
     if (e->scancode == -4) return port_log_watch_hit() != 0;  /* WAIT: the game logged its line */
     if (e->scancode == -5) return e->seen;                    /* SHOT: written */
     if (e->scancode == -6) return e->queued;                  /* DROP: queued */
+    if (e->scancode == -7) return port_log_watch_hit() != 0;  /* ELSE not needed: the WAIT's line came */
     if (e->scancode == -3 || e->scancode == -2) return e->seen || (e->scancode == -2 && e->queued);
     return now >= e->at_ms + SCRIPT_HOLD_MS && (e->seen || e->keyed || e->queued);
 }
@@ -313,6 +330,10 @@ static void script_sequence(void)
         ScriptEvent *e = &script[script_next];
         if (e->at_ms != UINT32_MAX) {
             if (!script_done(e, now)) {
+                if (e->scancode == -7 && now - e->at_ms >= (uint32_t)e->x * 1000u) {   /* the line has not come: the key, from now on an event like any other */
+                    port_log("input script: step %d: key pressed again after %d s\n", script_next + 1, e->x);
+                    e->scancode = e->y, e->at_ms = now;
+                }
                 if (e->scancode == -4 && now - e->at_ms > (uint32_t)e->x * 1000u) {   /* the step the script stopped at, named */
                     port_log("input script: step %d: WAIT %s timed out after %d s\n", script_next + 1, e->text, e->x);
                     if (!port_log_verbose()) fprintf(stderr, "input script: step %d: WAIT %s timed out after %d s\n", script_next + 1, e->text, e->x);
@@ -336,7 +357,10 @@ static void script_sequence(void)
         if (e->scancode == -4) {   /* WAIT: from now on (its own line first: it holds the text it waits for) */
             if (e->watched) port_log("input script: step %d: waiting (its watch armed with the event before)\n", script_next + 1);   /* no text: this line must not be the line the watch is for */
             else port_log("input script: step %d: waiting for %s\n", script_next + 1, e->text), port_log_watch(e->text);
-        } else if (script_next + 1 < script_count && script[script_next + 1].scancode == -4) {
+        } else if (script_next + 2 < script_count && script[script_next + 1].scancode == -7 && script[script_next + 2].scancode == -4) {
+            port_log_watch(script[script_next + 2].text);   /* ELSE then WAIT: the line is watched from the event before them */
+            script[script_next + 2].watched = true;
+        } else if (script_next + 1 < script_count && script[script_next + 1].scancode == -4 && !script[script_next + 1].watched) {   /* (an ELSE leaves its WAIT's watch as it is) */
             /* the event before a WAIT begins: the watch is armed now, not when the WAIT's turn comes, since the screen this event opens logs its mark in
              * the frame that reads it, before the script gets to the next step (a line logged between the event and the WAIT counts) */
             port_log_watch(script[script_next + 1].text);
@@ -369,7 +393,7 @@ void input_script_apply_text(void)
     const uint32_t now = (uint32_t)SDL_GetTicks() - script_start_ms;
     for (int i = 0; i < script_count; i++) {
         ScriptEvent *e = &script[i];
-        if (e->queued || e->scancode == -3 || e->scancode == -6 || now < e->at_ms) continue;   /* a DROP is input_script_apply_drops's */
+        if (e->queued || e->scancode == -3 || e->scancode == -6 || e->scancode == -7 || now < e->at_ms) continue;   /* a DROP is input_script_apply_drops's; an ELSE is a key only once pressed */
         if (e->scancode == -2) sdl3_text_push_utf8(e->text);
         if (e->scancode == 0x1C) sdl3_text_push(PLATFORM_TEXT_ENTER);
         if (e->scancode == 0x01) sdl3_text_push(PLATFORM_TEXT_ESCAPE);

@@ -42,7 +42,7 @@ race() {
     name=$1 user=$2
     shift 2
     TNFS_WEATHER=rain TNFS_RAIN_GRIP=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
-        TNFS_INPUT_SCRIPT="0:WAIT:mark:results=circuit:240,300:ENTER,300:ENTER,0:WAIT:mark:results=best_totals:120,300:ENTER" \
+        TNFS_INPUT_SCRIPT="0:WAIT:mark:results=circuit:240,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:120,300:ENTER" \
         timeout -k 5 400 "$tnfs" --data "$orig" --user "$user" "$@" --drive TR1 --type 0 > "$work/$name.out" 2>&1
     rc=$?
     [ "$rc" -eq 0 ] || fail "race $name ended with status $rc: $(tail -3 "$work/$name.out")"
