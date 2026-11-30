@@ -50,8 +50,9 @@ void race_sound_stop_engine(RaceState *race);
 /* 00443b64 (watcall (), from 00455a5c): 0052b31e set and 0052b30e 0: the
  * followed slot's entry's sound volume (+0x1d) 0. Then with that volume not
  * 0: music_volume (00464604) with its music volume (+0x21, as a short) and
- * the 16 channels' voice and sound -1. */
-void race_sound_setup(RaceState *race, void (*music_volume)(void *user, int16_t volume), void *user);
+ * the 16 channels' voice and sound -1.
+ * port: first 004bc6ec = F5's sound off (`f5_off`, race_keys' f5): what a replay silenced does not outlast it. */
+void race_sound_setup(RaceState *race, int32_t f5_off, void (*music_volume)(void *user, int16_t volume), void *user);
 
 /* 00443768 (watcall (); F5 on, from 004381f8 and the menus): every
  * channel's voice (0050a4cc, negative ones too) at volume 0 (00473b4c),

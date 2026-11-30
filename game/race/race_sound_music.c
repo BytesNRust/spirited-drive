@@ -1,8 +1,11 @@
 /* The race's music and the voices' mute, unmute and off (race_sound.h). */
 #include "game/race/race_sound_private.h"
 
-void race_sound_setup(RaceState *race, void (*music_volume)(void *user, int16_t volume), void *user)
+void race_sound_setup(RaceState *race, int32_t f5_off, void (*music_volume)(void *user, int16_t volume), void *user)
 {
+    /* port: the sound starts as F5 left it. A replay's Pause or winding silences it too (00443768) and leaving the replay there puts
+     * nothing back; the word outlives the race (race_sim.c), so the next ones played their effects at volume 0 */
+    race->sound_silent = f5_off != 0;
     RaceEntry *entry = &race->entries[race_slot(race->player)];  /* port guard: the original indexes unchecked */
     if (race->unknown_52b31e != 0 && race->unknown_52b30e == 0) entry->sound_volume = 0;
     if (entry->sound_volume == 0) return;

@@ -105,7 +105,7 @@ static void direct(RaceState *race)
     race_sound_other_human(race);
     race_sound_stop_engine(race);
     race_sound_start_engine(race);
-    race_sound_setup(race, t_music_volume, &trace);
+    race_sound_setup(race, 0, t_music_volume, &trace);
     race_sound_load_banks(race, load_name, &trace);
     RaceSoundBanks banks = { { 1, 2, 3, 4, 5, 6 }, { 11, 12, 13, 14, 15, 16 }, 8 };
     const RaceSoundBankOps ops = { &trace, bank_unregister, bank_free };

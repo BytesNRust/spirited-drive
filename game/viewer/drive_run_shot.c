@@ -186,7 +186,7 @@ int drive_screenshot(const Track *t, uint8_t *pixels, uint32_t ticks, const char
     const char *dump_path = getenv("TNFS_AUDIO_DUMP");   /* port (dev, env only): the race's sound mixed offline to this WAV (drive_audio.c) */
     const int dumping = dump_path != NULL && drive_audio_offline_open(&drive_sim.race, drive_cars.data_root, dump_path);
     if (dumping) {
-        race_sound_setup(&drive_sim.race, run_music_volume, NULL);
+        race_sound_setup(&drive_sim.race, drive_keys.state.f5, run_music_volume, NULL);
         race_sound_load_banks(&drive_sim.race, drive_audio_load, &drive_banks);
         race_sound_start_voices(&drive_sim.race);
     }

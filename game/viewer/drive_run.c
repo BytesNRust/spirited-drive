@@ -252,7 +252,7 @@ static void run_music_start(void *ctx)
     race_music_start(&ops, r->w->music_on);
 }
 
-static void run_sound_setup(void *ctx) { (void)ctx, race_sound_setup(&drive_sim.race, run_music_volume, NULL); }  /* 00443b64 */
+static void run_sound_setup(void *ctx) { (void)ctx, race_sound_setup(&drive_sim.race, drive_keys.state.f5, run_music_volume, NULL); }  /* 00443b64 */
 
 static void run_draw_setup(void *ctx) { (void)ctx, drive_frame_setup(&drive_sim.race); }  /* 0044d2c4 */
 
