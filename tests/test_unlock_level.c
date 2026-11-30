@@ -192,8 +192,28 @@ static void test_lunar_or_desert(void)
     CHECK_EQ_INT(port_extras_load().lunar_springs, 1);   /* the file keeps the player's choice */
 }
 
+/* a level kept by a screen is written back only to the mode it was read in: a mode forced or ended meanwhile (a replay's, a link host's) leaves both saves alone */
+static void test_a_kept_level_is_not_written_into_another_mode(void)
+{
+    static ConfigDat c;
+    mode(PROFILE_STOCK);
+    config_dat_set_unlock_level(&c, 0);
+    port_mode_force(PROFILE_RESTOMOD, "the host");
+    unlock_level_put(&c, 2);
+    unlock_level_put_back(&c, 0, PROFILE_STOCK);   /* read before the force */
+    CHECK_EQ_INT(unlock_level_get(&c), 2);
+    unlock_level_put_back(&c, 1, PROFILE_RESTOMOD);
+    CHECK_EQ_INT(unlock_level_get(&c), 1);
+    port_mode_force_end();
+    unlock_level_put_back(&c, 1, PROFILE_RESTOMOD);   /* read while forced, written after */
+    CHECK_EQ_INT(config_dat_unlock_level(&c), 0);
+    unlock_level_put_back(&c, 2, PROFILE_STOCK);
+    CHECK_EQ_INT(config_dat_unlock_level(&c), 2);
+}
+
 int main(void)
 {
+    test_a_kept_level_is_not_written_into_another_mode();
     test_lunar_or_desert();
     test_stock_and_restored_are_config_dats();
     test_restomod_keeps_its_own();

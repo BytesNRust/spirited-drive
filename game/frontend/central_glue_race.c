@@ -1,5 +1,6 @@
 /* The Control Central glue's race start, tournament steps and credits (central_glue.c's third part). */
 #include "game/frontend/central_glue_private.h"
+#include "game/sys/port_settings.h"
 #include "game/frontend/credits_pages.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/unlock_level.h"
@@ -82,6 +83,8 @@ void cg_race(void *ctx)
     static const int16_t no_link = 0;
     static const int32_t player = 0, font = 0, host = 0;
     int16_t link_done = 0;
+    const int level_in = port_settings_profile();   /* port (online): an older host's mode can be forced while the race runs */
+    const int level_kept = unlock_level_own();
     int16_t own_level = (int16_t)unlock_level_get(config);   /* port: Restomod's, raised by a tournament won (menu_race.h) */
     race_warrior = cg_g.warrior;
     const int linked = menu_words.link_game != 0;
@@ -90,7 +93,7 @@ void cg_race(void *ctx)
         linked ? &menu_words.link_game : &no_link, linked ? &menu_words.link_lost : &no_link, pointer_active_word(),
         linked ? &menu_words.single : &player, &font, ea_screen_slot(), &race_warrior, &cg_g.unlock_m, &cg_g.unlock_r,
         &cg_g.lost_vegas, linked ? &menu_words.intro_seen : &host, linked ? &link_game.flags_a[7] : &link_done,
-        unlock_level_own() ? &own_level : NULL };
+        level_kept ? &own_level : NULL };
     const MenuRaceOps ops = {
         no_mode, hide, nothing, clip, nothing, cg_drive, no_mode, nothing, set_palette, no_two, no_three, no_mode,
         nothing, music_pick, cops, won, sound_load, race_picture, cg_circuit_results, cg_segment_results, cg_standings, cg_track_results,
@@ -107,8 +110,8 @@ void cg_race(void *ctx)
     *slot = 0;
     RaceSettings after = before;
     if (config_dat_get_race(config, &after)) cg_settings_put(&after);
-    if (unlock_level_own()) unlock_level_put(config, own_level);
-    cg_g.unlock_level = (int16_t)unlock_level_get(config);
+    if (level_kept) unlock_level_put_back(config, own_level, level_in);
+    cg_level_read();
     cg_races_from_state();
     cg_extras_apply();   /* port: get_race zeroes the variants; the next race from the same Control Central keeps them */
     cg_tournament_variants_apply();

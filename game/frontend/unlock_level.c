@@ -52,3 +52,8 @@ void unlock_level_put(ConfigDat *c, int level)
     e.unlock_level = clamped;
     if (!port_extras_save(&e)) port_log("unlock_level: Restomod's level %d was not saved\n", clamped);
 }
+
+void unlock_level_put_back(ConfigDat *c, int level, int read_in)
+{
+    if (port_settings_profile() == read_in) unlock_level_put(c, level);
+}
