@@ -1,5 +1,6 @@
 /* The EXTRAS screen's glue (the Game Mode MODEM slot's) and Game Mode's text over the live art (menu_glue.h; split from menu_glue.c by responsibility). */
 #include "game/frontend/menu_glue_private.h"
+#include "game/race/lobby_rules.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/port_usage.h"
@@ -224,6 +225,7 @@ static ExtrasMenuOps extras_menu_ops(void)
         usage_id_glue,      /* usage_id: the ID line under page 3's rows */
         usage_new_id_glue,  /* usage_new_id: the New usage ID row's action */
         own_panel_small_text, /* plus_text_small: the lines that explain and warn */
+        0, NULL,            /* host_game, host: glue_extras_screen's */
     };
 }
 
@@ -238,6 +240,8 @@ int32_t glue_extras_screen(int16_t unlock)
     ExtrasMenuOps ops = extras_menu_ops();
     static Edition edition;   /* port (dep59 step 4): read as the screen opens, nothing kept across */
     ops.edition = edition_in_use(&edition);
+    ops.host_game = menu_words.link_game != 0 && menu_words.mode_menu == 0;   /* port (online): a guest: the host's rows are held */
+    ops.host = ops.host_game ? lobby_rules_get() : NULL;
     mode_extras_screen = ea_screen();
     /* port: the page keys, so PageDown turns the page as the screen's own words promise (extras_menu.c's header).
      * They were read for the Graphics screen alone (central_glue.c's graphics()); without this the PageDown branch

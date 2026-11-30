@@ -3,6 +3,7 @@
  * op that can take a message in (the service, a send, the menu reset) puts
  * the words back to their homes first and reads them again after. */
 #include "game/sys/port_usage.h"
+#include "game/frontend/link_mode_glue.h"
 #include "game/frontend/link_central.h"
 #include "game/frontend/net_texts.h"
 
@@ -230,6 +231,7 @@ int32_t link_ready(void)
     const RaceNetReadyOps ops = { &r, ready_sync, ready_message, ready_deadline, ready_wait, ready_service };
     const int32_t ready = race_net_ready(&ops, &r);
     menu_words.redraw = r.unknown_52b31a;   /* port: with the redraw it kept */
+    link_mode_lobby();   /* port (online): a guest's mode follows the host's (after the redraw, which a change asks for) */
     return ready;
 }
 

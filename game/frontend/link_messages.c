@@ -147,7 +147,11 @@ void link_chat_in(uint32_t link, const uint8_t *data)
 
 static void on_settings(uint32_t link, const uint8_t *data, int32_t size)
 {
-    if (menu_words.mode_menu == 0) lobby_rules_take(data, size);   /* port: a guest's: the host's rules after the settings; the redraw is the settings' */
+    if (menu_words.mode_menu == 0) {   /* port: a guest's: the host's rules after the settings; the redraw is the settings' */
+        const int had = lobby_rules_get() != NULL;
+        lobby_rules_take(data, size);
+        if (!had && lobby_rules_get() != NULL) port_log("mark:host_rules mode=%d\n", lobby_rules_get()->mode);
+    }
     RaceNetSettingsIn s = { 0, menu_words.mode_menu, L->settings, L->unknown_4f8138, L->flags_a[7] };
     static const RaceNetSettingsInOps ops = { NULL, lock, lock, slot_of };
     race_net_on_settings(&ops, &s, link, data);

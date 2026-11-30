@@ -1,5 +1,6 @@
 /* 004373c4: the front-end loop (frontend_loop.c, checked) over the screens the build has so far. */
 #include "game/frontend/frontend.h"
+#include "game/frontend/link_mode_glue.h"
 
 #include "game/frontend/config.h"
 #include "game/frontend/frontend_loop.h"
@@ -50,11 +51,19 @@ static int back_from_link_game(void)
     net_return_drop_pending();   /* the screen did not come up: nothing is said later (a game joined from it keeps its own way back) */
     return state;
 }
+/* port (online): out of a link game by any way: the own mode back, and its notice unless the lost game's banner is still to come (it tells it after itself) */
+static void mode_own_again(void)
+{
+    link_mode_left();
+    if (menu_words.link_lost == 0) link_mode_tell();
+}
+
 /* port: the first time, the mode's file's start screen instead of Game Mode (menu_glue.c) */
 static int32_t glue_main_menu(void *ctx)
 {
     static int started;
     (void)ctx;
+    mode_own_again();
     const int back = back_from_link_game();
     if (back >= 0) return back;
     if (!started) {

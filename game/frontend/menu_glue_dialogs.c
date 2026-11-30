@@ -1,6 +1,7 @@
 /* The checked menus' boxes: the banner, the yes/no and name boxes, the save and replay boxes (menu_glue.h; split from menu_glue.c by responsibility). */
 #include "game/sys/usage_counts.h"
 #include "game/frontend/menu_glue_private.h"
+#include "game/frontend/link_mode_glue.h"
 #include "game/frontend/link_central.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/tournament_variants.h"
@@ -28,6 +29,7 @@ static void banner(void *ctx, const char *text)
 void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
 {
     (void)ctx;
+    const int lost = strcmp(text, "Connection Terminated") == 0 || strcmp(text, "Verbindung abgebrochen") == 0;   /* port (online): read before the next line may reword it */
     text = link_central_lost_text(text, resource_german());
     port_log("mark:banner=%s\n", text);   /* port: a walk waits on it */
     const MessageBannerWaitOps ops = { music, picture_new, picture_shape, select_picture, grab, banner,
@@ -35,6 +37,8 @@ void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
                                        select_default, blit_picture, flip, NULL };
     int active = pointer_active(), held = 0;
     message_banner_wait(text, time, ea_screen(), &active, &held, &ops);
+    /* port (online): the host left: after its banner, the notice that the own mode is back */
+    if (lost) link_mode_left(), link_mode_tell();
 }
 
 static void dialog_poll(void *ctx, DialogPointer *p)

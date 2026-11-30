@@ -2,6 +2,7 @@
  * the words they reset. */
 #include "game/frontend/link_sync.h"
 #include "game/net/net_protocol.h"
+#include "game/frontend/link_mode_glue.h"
 #include "game/race/lobby_rules.h"
 
 #include "game/frontend/frontend.h"
@@ -265,6 +266,7 @@ void link_close_session(void)
 
 void link_give_up(void)
 {
+    link_mode_left();   /* port (online): the game is left, the own mode back */
     RaceNetGiveUp g = { &L->stand_ins[1], L->unknown_4bcb94,
                         { menu_words.intro_seen, menu_words.link_game, L->unknown_4bc6ac }, L->flags_a, L->flags_b,
                         L->view, menu_words.single, menu_words.link_lost };

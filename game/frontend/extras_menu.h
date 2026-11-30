@@ -6,6 +6,7 @@
 #ifndef TNFS_EXTRAS_MENU_H
 #define TNFS_EXTRAS_MENU_H
 
+#include "game/race/session_rules.h"
 #include "game/frontend/page_arrows.h"
 #include "formats/edition_ini.h"
 #include "game/sys/port_extras.h"
@@ -151,6 +152,10 @@ typedef struct ExtrasMenuOps {
     void (*usage_new_id)(void *ctx);
     /* port: the small letters of the lines that explain and warn under a row; NULL draws them as the rows are */
     void (*plus_text_small)(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y);
+    /* port (online): a guest in a host's game: the rows the host decides (port_session_holds_key, and Unlock Level) are dimmed, show the host's value and do not
+     * change; `host` is the host's rules (lobby_rules.h), NULL when none came */
+    int host_game;
+    const SessionRules *host;
 } ExtrasMenuOps;
 
 /* The two pages, run sequentially over the screen's live picture. 1 on Done (extras_save was called),
