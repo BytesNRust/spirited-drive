@@ -13,6 +13,7 @@ typedef struct {
     int32_t was_down;   /* the button the frame before */
     int32_t armed;      /* a click on the picture waits for its second */
     uint32_t first_ms;  /* when that click came */
+    uint32_t window_ms; /* in place of REPLAY_BARE_DOUBLE_MS; 0: that one */
 } ReplayBare;
 
 /* One frame of a replay: `down` the mouse's select button, `on_controls` the pointer over the controls' strip (a

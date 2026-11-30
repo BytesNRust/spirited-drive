@@ -9,7 +9,8 @@ int32_t replay_bare_frame(ReplayBare *b, int32_t down, int32_t on_controls, uint
         b->armed = 0;
         return 0;
     }
-    if (b->armed != 0 && now_ms - b->first_ms <= REPLAY_BARE_DOUBLE_MS) {   /* unsigned: right across the clock's wrap */
+    const uint32_t window = b->window_ms != 0 ? b->window_ms : REPLAY_BARE_DOUBLE_MS;
+    if (b->armed != 0 && now_ms - b->first_ms <= window) {   /* unsigned: right across the clock's wrap */
         b->armed = 0;
         b->bare = !b->bare;
         return 1;

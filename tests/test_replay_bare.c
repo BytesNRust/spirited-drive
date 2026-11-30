@@ -86,6 +86,16 @@ static void clock_wraps(void)
     CHECK_EQ_INT(click(&b, PICTURE, 0x00000040u), 1);
 }
 
+/* a window of the caller's own (the walk's, for slow frames) */
+static void wider_window(void)
+{
+    ReplayBare b = { .window_ms = 5000 };
+    click(&b, PICTURE, 1000);
+    CHECK_EQ_INT(click(&b, PICTURE, 6000), 1);
+    click(&b, PICTURE, 10000);
+    CHECK_EQ_INT(click(&b, PICTURE, 15001), 0);
+}
+
 int main(void)
 {
     double_click_hides_and_shows();
@@ -95,5 +105,6 @@ int main(void)
     bare_every_click_counts();
     held_button_is_one_click();
     clock_wraps();
+    wider_window();
     return TEST_REPORT();
 }

@@ -3,8 +3,11 @@
 # shows them again (game/race/replay_bare.h). The CD's demo replay is played, the log says when the controls go and come back, and
 # three pictures are compared on the controls' strip (the bottom 32 of 480 rows): with the controls back it is the strip it was
 # (the clock's digits and the pointer aside), bare it is the race's picture.
-# TNFS_INPUT_SETTLE=1: the screen never stands still in a replay, so the clicks are not kept waiting for it (the two of a double
-# click must come within REPLAY_BARE_DOUBLE_MS).
+# TNFS_INPUT_SETTLE=1: the screen never stands still in a replay, so the clicks are not kept waiting for it.
+# The replay reads the button once a frame, and a loaded runner's frames are longer than a scripted click's 100 ms and than
+# REPLAY_BARE_DOUBLE_MS (replay_bare_game failed on a macOS sanitizer job): the clicks are held 1.5 s and come 1.5 s apart,
+# so frames read each down and up. TNFS_DOUBLE_CLICK_MS widens the double click's window past the 12 s the script can hold
+# a click back on slow frames, and the pictures wait 3 s for the new frame. The window itself is test_replay_bare's.
 # usage: replay_bare.sh TNFS REPO WORK [DATA]
 set -u
 TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}
@@ -18,11 +21,11 @@ fail() { echo "FAIL: $1"; exit 1; }
 
 printf 'profile=restomod\n' > "$WORK/user/port.cfg"
 SCRIPT="0:WAIT:mark:spray_v4=1:40,500:SHOT:shown"
-SCRIPT="$SCRIPT,0:CLICK:320:200,0:CLICK:320:200,0:WAIT:replay: the controls are hidden:10,300:SHOT:bare"
-SCRIPT="$SCRIPT,0:CLICK:320:460,0:CLICK:320:460,0:WAIT:replay: the controls are shown:10,300:SHOT:again,500:ESC"
-env TNFS_REPLAY_EXIT=1 TNFS_INPUT_SETTLE=1 TNFS_INPUT_SCRIPT="$SCRIPT" TNFS_SHOT_DIR="$WORK/shots" \
+SCRIPT="$SCRIPT,0:CLICK:320:200,1500:CLICK:320:200,0:WAIT:replay: the controls are hidden:10,3000:SHOT:bare"
+SCRIPT="$SCRIPT,0:CLICK:320:460,1500:CLICK:320:460,0:WAIT:replay: the controls are shown:10,3000:SHOT:again,500:ESC"
+env TNFS_REPLAY_EXIT=1 TNFS_INPUT_CLICK_HOLD_MS=1500 TNFS_DOUBLE_CLICK_MS=30000 TNFS_INPUT_SETTLE=1 TNFS_INPUT_SCRIPT="$SCRIPT" TNFS_SHOT_DIR="$WORK/shots" \
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
-    timeout -k 5 80 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$RPL" > "$WORK/run.out" 2>&1
+    timeout -k 5 170 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$RPL" > "$WORK/run.out" 2>&1
 rc=$?
 LOG=$WORK/user/spirited-drive.log
 grep -a 'bad TNFS_INPUT_SCRIPT item' "$LOG" "$WORK/run.out" && fail "the script has a bad item"

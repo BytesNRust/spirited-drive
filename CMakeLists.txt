@@ -2825,7 +2825,7 @@ if(NOT EMSCRIPTEN)
         endforeach()
         # port (replay bare): a double click on the picture hides the replay's controls and the pointer, another shows them
         add_test(NAME replay_bare_game COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_bare.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_bare)
-        set_tests_properties(replay_bare_game PROPERTIES TIMEOUT 120)
+        set_tests_properties(replay_bare_game PROPERTIES TIMEOUT 200)
         # two races in one process (TNFS_DRIVE_THEN): the second track registers its own reflector masks, not the first's
         add_test(NAME two_tracks_reflectors COMMAND ${CMAKE_SOURCE_DIR}/tests/two_tracks_reflectors.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/two_tracks_reflectors)
         set_tests_properties(two_tracks_reflectors PROPERTIES TIMEOUT 300)

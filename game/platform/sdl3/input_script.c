@@ -32,6 +32,7 @@
  * presents nothing either, but reads no pointer) or, on a screen that never stills (a movie, a blinking
  * cursor), after SCRIPT_SETTLE_CAP_MS. With TNFS_INPUT_KEYS_APART=1 a key the script has pressed before is pressed again only once the game has read it up (same cap): for a walk whose two presses
  * must be two on any machine. Not the default: other walks' second ENTER relies on arriving before the next screen is up.
+ * TNFS_INPUT_CLICK_HOLD_MS=N holds a CLICK down N ms instead of 100: for a screen that reads the button once a frame, on frames longer than that.
  * ms:WAIT:text:secs (with TNFS_INPUT_SETTLE only): the script holds there, ms after the event before it, until the game logs a line
  * containing `text` (port_log_watch, armed when the event before the WAIT begins, so the mark that event's reaction logs counts; a line logged before it does not) -- the game's marks are the
  * "mark:..." lines (tools/link_loopback.sh) -- and goes on; if no such line comes in `secs` seconds the process says which step
@@ -64,6 +65,7 @@ static uint32_t settle_ms, last_present_ms, script_last_ms;  /* TNFS_INPUT_SETTL
 static uint32_t last_read_ms, reading_since_ms;               /* the pointer read with no gap since */
 static int script_next;
 static bool keys_apart;   /* TNFS_INPUT_KEYS_APART: a key pressed again only once read up */
+static uint32_t click_hold_ms = SCRIPT_HOLD_MS;   /* TNFS_INPUT_CLICK_HOLD_MS: how long a CLICK stays down */
 static bool script_shots;   /* a SHOT in the script */
 
 bool input_script_shots(void) { return script_shots; }
@@ -258,6 +260,8 @@ void input_script_load(void)
     script_start_ms = (uint32_t)SDL_GetTicks();
     const char *apart = SDL_getenv("TNFS_INPUT_KEYS_APART");
     keys_apart = apart != NULL && SDL_atoi(apart) != 0;
+    const char *hold = SDL_getenv("TNFS_INPUT_CLICK_HOLD_MS");
+    click_hold_ms = hold != NULL && SDL_atoi(hold) > 0 ? (uint32_t)SDL_atoi(hold) : SCRIPT_HOLD_MS;
     const char *settle = SDL_getenv("TNFS_INPUT_SETTLE");
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
@@ -392,7 +396,7 @@ void input_script_apply_mouse(void)
             script[i].queued = true;
             script[i].at_ms = now;  /* held from the press */
         } else if (script[i].scancode == -3 && script[i].queued && !script[i].seen &&
-                   now >= script[i].at_ms + SCRIPT_HOLD_MS) {  /* released */
+                   now >= script[i].at_ms + click_hold_ms) {  /* released */
             sdl3_mouse_buttons(0, PLATFORM_MOUSE_LEFT);
             script[i].seen = true;
         }

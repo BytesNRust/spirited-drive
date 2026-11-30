@@ -316,6 +316,9 @@ static void panel_draw(void *ctx)
 /* port (replay bare): the double click, read where the replay reads its controls */
 static void bare_input(void)
 {
+    /* port (test harness): the clicks are timed at the frames that read them, so a walk on a slow machine widens the window */
+    const char *const window = getenv("TNFS_DOUBLE_CLICK_MS");
+    replay_bare.window_ms = window != NULL ? (uint32_t)strtoul(window, NULL, 10) : 0;
     int x, y;
     pointer_now(&x, &y);
     const int down = (pointer_buttons_unseen() & POINTER_BUTTON_SELECT) != 0;
