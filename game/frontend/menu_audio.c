@@ -167,6 +167,7 @@ void menu_audio_sound_toggle(void)
     silent = (int16_t)sound.track_silent;
     kept[0] = three[0], kept[2] = three[1], kept[3] = three[2];
     music_words();  /* the music is drive_audio's stream, not a voice: 00473b4c on 0052480c's place */
+    port_log("audio: F5 in the menus, sound %s\n", silent != 0 ? "off" : "on");
 }
 
 static uint8_t *track_file;

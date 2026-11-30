@@ -11,6 +11,7 @@
 #include "game/race/race_loop.h"
 #include "game/race/race_sound.h"
 #include "game/sys/port_extras.h"
+#include "game/sys/port_log.h"
 
 #include <string.h>
 
@@ -89,8 +90,8 @@ static void music_now(void *user, int16_t volume) { (void)user, drive_audio_musi
 static void music_ramped(void *user, int16_t volume) { (void)user, drive_audio_music_volume(volume); }
 
 /* 00443768 / 0044379c: F5, the sound off and on */
-static void sound_off(void *ctx) { race_sound_mute(((KeysCtx *)ctx)->race, music_now, NULL); }
-static void sound_on(void *ctx) { race_sound_unmute(((KeysCtx *)ctx)->race, music_ramped, NULL); }
+static void sound_off(void *ctx) { port_log("audio: F5 in the race, sound off\n"), race_sound_mute(((KeysCtx *)ctx)->race, music_now, NULL); }
+static void sound_on(void *ctx) { port_log("audio: F5 in the race, sound on\n"), race_sound_unmute(((KeysCtx *)ctx)->race, music_ramped, NULL); }
 
 static int port_f3_ultra;   /* port_f3_ultra */
 static int port_view_ultra; /* the menu's Ultra: port.cfg's view_ultra, or TNFS_VIEW_ULTRA */
