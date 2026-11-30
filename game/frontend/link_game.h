@@ -80,6 +80,8 @@ int32_t link_host(const char *name);               /* 00442970 */
 int32_t link_connect(const uint8_t *address);      /* 00442ad0 */
 void link_give_up(void);                           /* 00446220 */
 void link_close(void);                             /* 004373c4's 00446220 when the network game ends */
+/* port: the picked race's host player, named by the join banners ("" none) */
+void link_picked_name(const char *name);
 
 /* The race's messages to the others (00445e00) and a slot dropped (004463ec) */
 void link_send(uint32_t link, const uint8_t *data, int32_t size);

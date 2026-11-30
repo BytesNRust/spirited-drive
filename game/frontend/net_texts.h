@@ -4,6 +4,7 @@
 #define TNFS_NET_TEXTS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef enum {
     NET_TEXT_TITLE,
@@ -18,6 +19,10 @@ typedef enum {
 const char *net_text_of(NetText id, int german);
 /* a text with the host player's name in it, cut to out's size */
 void net_text_named(NetText id, int german, const char *name, char *out, size_t size);
+
+/* The original's network banner at its exe address (race_net_session.h) in the screen's words, into out: the race opened or not, and with the
+ * picked race's host player in `name`, joining it, joined or no answer. NULL: the original's text stands. */
+const char *net_text_banner(uint32_t at, const char *name, char *out, size_t size);
 
 typedef enum { NET_ON_MAC, NET_ON_WINDOWS, NET_ON_LINUX } NetPlatform;
 enum { NET_CHECK_LINES = 9, NET_CHECK_TEXT = 40 };

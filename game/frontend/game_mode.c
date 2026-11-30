@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "game/frontend/net_texts.h"
 #include "game/sys/port_log.h"
 
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
@@ -46,6 +47,7 @@ enum { FOOTER_CAP = 80, FOOTER_LINES = 2, FOOTER_X = 14, FOOTER_Y = 448, FOOTER_
 static const char FOOTER_GAP[] = "  ";
 
 typedef struct Menu {
+    int german;        /* port: the language, for a banner raised inside choose */
     int door;          /* port: the tests' door is open (TNFS_CONTENT_DOOR=1): Manage content is a row */
     int32_t bank;
     int16_t selected;  /* esp + 0x384 */
@@ -391,6 +393,13 @@ static void choose(Menu *m, GameModeState *st, const GameModeOps *o)
             o->deadline_set(o->ctx, WAIT);
             break;
         }
+        if (o->network_open != NULL && !o->network_open(o->ctx)) {   /* port: said here, before the name and the screen */
+            port_log("mark:game_mode=no_network\n");
+            o->banner_wait(o->ctx, net_text_of(NET_TEXT_NO_NETWORK, m->german), TOLD);
+            o->deadline_set(o->ctx, WAIT);
+            m->redraw = 1;
+            break;
+        }
         if (!(int16_t)o->name_box(o->ctx, st->name)) break;
         o->fade_out(o->ctx, 0, ALL);
         o->free_inverse(o->ctx);
@@ -445,6 +454,7 @@ int32_t game_mode_menu(int german, GameModeState *st, const GameModeOps *ops)
 {
     port_log("mark:screen=game_mode\n");   /* port: the headless walk (tools/menu_walk.sh) waits for it */
     Menu m = { 0 };
+    m.german = german;
     m.redraw = m.fade = m.armed = m.released = 1;
     m.selected = SINGLE;
     { const char *door = getenv("TNFS_CONTENT_DOOR"); m.door = door != NULL && door[0] == '1'; }   /* the tests' door (see the top) */

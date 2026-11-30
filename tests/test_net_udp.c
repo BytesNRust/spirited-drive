@@ -276,6 +276,18 @@ static void test_wire(NetUdp *a)
     raw_close(s);
 }
 
+/* what the Multiplayer screen gives a player is the address the driver calls its own */
+static void test_local(const NetUdp *a)
+{
+    uint8_t self[NET_UDP_ADDRESS];
+    char got[NET_UDP_IP_TEXT], want[NET_UDP_IP_TEXT];
+    CHECK_EQ_INT(net_udp_self(a, self), 1);
+    snprintf(want, sizeof want, "%u.%u.%u.%u", self[0], self[1], self[2], self[3]);
+    const int32_t has = net_udp_local(got);
+    CHECK_EQ_INT(has, self[0] != 127);
+    CHECK(strcmp(got, has ? want : "") == 0);
+}
+
 static void test_port_taken(NetUdp *b)
 {
     port_log_watch("Address already in use");
@@ -364,6 +376,7 @@ int main(void)
         test_malformed(b, s);
         test_flood(b, s);
         test_gone_peer(a, b);
+        test_local(a);
         test_port_taken(b);
         test_wire(a);
         raw_close(s);

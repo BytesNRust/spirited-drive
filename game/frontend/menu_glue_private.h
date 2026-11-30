@@ -24,7 +24,6 @@
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 #include "game/platform/platform.h"
-#include "game/frontend/net_game.h"
 #include "game/frontend/net_host.h"
 #include "game/frontend/palette_put.h"
 #include "game/frontend/replay_box.h"
@@ -69,6 +68,7 @@ int32_t menu_glue_name_box(void *ctx, char *name);
 /* screens.c */
 int32_t menu_glue_network_found(void *ctx);
 int32_t menu_glue_network_game(void *ctx);
+int32_t menu_glue_network_open(void);
 int32_t menu_glue_back_to_menu(void *ctx);
 /* extras.c */
 extern uint8_t menu_glue_mode_palette[768];

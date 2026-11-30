@@ -1,0 +1,365 @@
+/* port: the Multiplayer screen in the game (net_tiles.h, net_journey.h): its picture from the CD, the games box of Join and Watch
+ * (net_host.c), and the link game's calls (link_game.c). In every mode; it replaces the CD's Network Setup. */
+#include "game/frontend/menu_glue_private.h"
+
+#include "formats/fsh.h"
+#include "game/frontend/config_bgnd.h"
+#include "game/frontend/net_journey.h"
+#include "game/frontend/net_texts.h"
+#include "game/frontend/net_tile_art.h"
+#include "game/frontend/net_tiles.h"
+#include "game/net/net_udp.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { TOLD = 300, WHOLE = 256, TITLE_X = 9, TITLE_Y = 56, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
+/* under the chosen tile, and in the empty games box */
+enum { INFO_X = 21, INFO_Y = 264, INFO_FIRST = 286, INFO_LINE = 18, INFO_NAMES = 8, STATUS_X = 0x18b, STATUS_Y = 0xb5 };
+enum { BOX_STRIP_X = 3, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
+
+typedef struct Net {
+    uint8_t palette[768];                         /* OPTIONS.QFS's, the clean background's */
+    uint8_t *ground;                              /* NET_ART_W x NET_ART_H */
+    uint8_t *composed;
+    uint8_t *files[NET_TILES];                    /* the pictures' files, while the screen is up */
+    NetTilePicture pictures[NET_TILES];
+    uint8_t picture_palette[768];                 /* CENTRAL.QFS's, theirs */
+    int32_t bank;                                 /* option/netset.qfs, moved to `palette` */
+    int pointer_active;
+    int16_t active_word;
+    NetTile drawn_focus, chosen;                  /* what the screen picture shows: NET_TILE_COUNT none chosen */
+    int drawn;
+    RaceNetPlayers *players;                      /* who is in the box's picked race */
+} Net;
+
+static const char *const SHAPES[] = { "Box1", "Box2", "Box3", "Box4", "Box5", "Box6", "Arl1", "Arl2", "Newl", "Cacl", "Cand" };
+static const char *const PICTURES[NET_TILES] = { "control/tourny1.qfs", "control/tourny2.qfs", "control/dia2.qfs" };
+static const NetText WORDS[NET_TILES] = { NET_TEXT_HOST, NET_TEXT_JOIN, NET_TEXT_WATCH };
+static const NetText SUBS[NET_TILES] = { NET_TEXT_HOST_SUB, NET_TEXT_JOIN_SUB, NET_TEXT_WATCH_SUB };
+
+/* --- the art --- */
+
+static int file_palette(const char *name, uint8_t palette[768])
+{
+    size_t size = 0;
+    uint8_t *const data = resource_load_art(name, &size);
+    Fsh f;
+    FshEntry e;
+    uint32_t i;
+    const int ok = data != NULL && fsh_open(&f, data, size) == FSH_OK && fsh_find(&f, "!pal", &i) == FSH_OK &&
+                   fsh_entry(&f, i, &e) == FSH_OK && fsh_palette_rgb(&e, palette) == FSH_OK;
+    resource_free(data);
+    return ok;
+}
+
+/* a tile's picture, the first of its file; none when it cannot be read (the tile is black then) */
+static void picture_load(Net *n, int t)
+{
+    size_t size = 0;
+    n->files[t] = resource_load_art(PICTURES[t], &size);
+    Fsh f;
+    FshEntry e;
+    if (n->files[t] == NULL || fsh_open(&f, n->files[t], size) != FSH_OK || fsh_entry(&f, 0, &e) != FSH_OK ||
+        e.type != FSH_TYPE_BITMAP || e.payload_size < (size_t)e.width * e.height) {
+        port_log("multiplayer: no picture %s\n", PICTURES[t]);
+        return;
+    }
+    n->pictures[t] = (NetTilePicture){ e.payload, e.width, e.height, n->picture_palette };
+}
+
+/* the games box and CANCEL moved from netset's palette to the screen's */
+static void bank_to_palette(Net *n)
+{
+    uint8_t netset[768];
+    n->bank = ea_bank_load("option/netset.qfs");
+    if (!file_palette("option/netset.qfs", netset)) return;
+    for (size_t i = 0; i < sizeof SHAPES / sizeof SHAPES[0]; i++)
+        net_art_remap((uint8_t *)(uintptr_t)ea_shape(n->bank, SHAPES[i]), netset, n->palette);
+}
+
+static void art_load(Net *n)
+{
+    n->ground = calloc(1, (size_t)NET_ART_W * NET_ART_H);
+    n->composed = malloc((size_t)NET_ART_W * NET_ART_H);
+    if (n->ground == NULL || !config_bgnd_load(resource_load_art, CONFIG_BGND_OPTIONS, 0, n->ground, n->palette))
+        port_log("multiplayer: no clean background\n");
+    if (file_palette("control/central.qfs", n->picture_palette))
+        for (int t = 0; t < NET_TILES; t++) picture_load(n, t);
+    bank_to_palette(n);
+}
+
+static void art_free(Net *n)
+{
+    for (int t = 0; t < NET_TILES; t++) resource_free(n->files[t]);
+    ea_bank_free(n->bank);
+    free(n->ground), free(n->composed);
+}
+
+/* --- the screen picture --- */
+
+static void words_of_tile(NetTile t, NetTileRect r, int lit)
+{
+    const int german = resource_german();
+    text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
+    text_draw_smooth(net_text_of(WORDS[t], german), r.x + WORD_X, r.y + r.h - WORD_UP, 3, 4);
+    text_select(TEXT_CREAM);
+    text_draw_smooth(net_text_of(SUBS[t], german), r.x + WORD_X, r.y + r.h - SUB_UP, 3, 5);
+}
+
+/* the screen's picture drawn: the three tiles, `focus` lit, or the chosen one in the first slot */
+static void compose(Net *n, NetTile focus, NetTile chosen)
+{
+    int w, h;
+    if (n->composed == NULL || n->ground == NULL) return;
+    net_tile_art(n->ground, n->palette, n->pictures, focus, chosen, n->composed);
+    ea_select(ea_screen());
+    uint8_t *const to = video_target(&w, &h);
+    for (int y = 0; y < NET_ART_H && y < h; y++) memcpy(&to[y * w], &n->composed[y * NET_ART_W], (size_t)(w < NET_ART_W ? w : NET_ART_W));
+    blit_own(NULL, ea_shape(n->bank, chosen == NET_TILE_COUNT && focus == NET_TILE_CANCEL ? "Cacl" : "Cand"));
+    text_select(TEXT_RED);
+    text_draw_smooth(net_text_of(NET_TEXT_TITLE, resource_german()), TITLE_X, TITLE_Y, 3, 2);
+    if (chosen == NET_TILE_COUNT)
+        for (NetTile t = NET_TILE_HOST; t < NET_TILE_CANCEL; t++) words_of_tile(t, net_tile_rect(t), t == focus);
+    else words_of_tile(chosen, net_tile_rect(NET_TILE_HOST), 1);
+    text_select(TEXT_CREAM);
+    ea_select_default();
+    n->drawn_focus = focus, n->chosen = chosen, n->drawn = 1;
+}
+
+static void present(void)
+{
+    ea_select_default();
+    ea_blit_own((const uint8_t *)(intptr_t)ea_picture_shape(ea_screen()));
+    video_flip();
+    pointer_show();
+}
+
+/* --- the games box (net_host.c) --- */
+
+static RaceNetGames *games(void *ctx, int32_t timeout) { (void)ctx; return link_games(timeout); }
+static void clip(void *ctx, int32_t x0, int32_t y0, int32_t x1, int32_t y1) { (void)ctx; ea_clip(x0, y0, x1, y1); }
+static int32_t fit_width(void *ctx, const char *text) { (void)ctx; return text_width(text); }
+static void fit_ramp(void *ctx, int shadow) { (void)ctx; text_ramp(shadow); }
+static void fit_draw(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx; text_draw(text, x, y); }
+static void fit(void *ctx, const char *text, int32_t x, int32_t y, int32_t w)
+{
+    (void)ctx;
+    static const TextFitOps ops = { fit_width, fit_ramp, fit_draw, NULL };
+    text_fit_shadowed(text, x, y, w, &ops);
+}
+static void blit_masked(void *ctx, const uint8_t *s) { (void)ctx; ea_blit_masked(s); }
+
+/* New game's side of the box covered with the box's own top border, turned a quarter: hosting is the other tile */
+static void cover_new(void *ctx)
+{
+    const Net *const n = ctx;
+    const uint8_t *const box = ea_shape(n->bank, "Box1");
+    if (box == NULL || box[0] != FSH_TYPE_BITMAP) return;
+    const int bw = box[4] | box[5] << 8, bh = box[6] | box[7] << 8;
+    const int bx = (box[12] | box[13] << 8) & 0xfff, by = (box[14] | box[15] << 8) & 0xfff;
+    if (BOX_BORDER_X + BOX_BORDER_W > bw || BOX_STRIP_Y + BOX_STRIP_H > bh) return;
+    int w, h;
+    uint8_t *const to = video_target(&w, &h);
+    for (int y = BOX_STRIP_Y; y < BOX_STRIP_Y + BOX_STRIP_H && by + y < h; y++)
+        for (int x = BOX_STRIP_X; x < BOX_STRIP_X + BOX_STRIP_W && bx + x < w; x++) {
+            const int along = ((y - BOX_BORDER_Y) % BOX_BORDER_W + BOX_BORDER_W) % BOX_BORDER_W;
+            const uint8_t c = box[16 + (size_t)x * bw + BOX_BORDER_X + along];
+            if (c != 255) to[(size_t)(by + y) * w + bx + x] = c;
+        }
+}
+
+static void status(void *ctx, int none)
+{
+    (void)ctx;
+    text_select(TEXT_CREAM);
+    text_draw_smooth(net_text_of(none ? NET_TEXT_NO_RACES : NET_TEXT_SEARCHING, resource_german()), STATUS_X, STATUS_Y, 3, 4);
+}
+
+static void players_fetch(void *ctx, const uint8_t *address) { ((Net *)ctx)->players = link_players(address); }
+
+static NetPlatform platform(void)
+{
+#if defined(_WIN32)
+    return NET_ON_WINDOWS;
+#elif defined(__APPLE__)
+    return NET_ON_MAC;
+#else
+    return NET_ON_LINUX;
+#endif
+}
+
+static void line(const char *text, int y, TextStyle style_of)
+{
+    text_select(style_of);
+    text_draw_smooth(text, INFO_X, y, 1, 1);
+}
+
+static void racers(const Net *n)
+{
+    line(resource_german() ? "Rennfahrer" : "Racers:", INFO_Y, TEXT_RED);
+    if (n->players == NULL) return;
+    for (int i = 0; i < n->players->count && i < INFO_NAMES; i++)
+        line((const char *)n->players->list + i * RACE_NET_PLAYER_SIZE, INFO_FIRST + INFO_LINE * i, TEXT_CREAM);
+}
+
+static void what_to_check(void)
+{
+    char lines[NET_CHECK_LINES][NET_CHECK_TEXT], version[24], address[NET_UDP_IP_TEXT];
+    snprintf(version, sizeof version, "%.*s", (int)strcspn(TNFS_VERSION, "+"), TNFS_VERSION);
+    net_udp_local(address);
+    const int count = net_check_lines(resource_german(), platform(), version, address, lines);
+    line(lines[0], INFO_Y, TEXT_RED);
+    for (int i = 1; i < count; i++) line(lines[i], INFO_FIRST + INFO_LINE * (i - 1), i == count - 1 && address[0] != '\0' ? TEXT_YELLOW : TEXT_CREAM);
+}
+
+static void info(void *ctx, NetBoxInfo what)
+{
+    if (what == NET_BOX_RACERS) racers(ctx);
+    else if (what == NET_BOX_CHECK) what_to_check();
+    text_select(TEXT_CREAM);
+}
+
+static uint32_t now(void *ctx) { (void)ctx; return timer_ticks(); }
+
+/* --- the journeys --- */
+
+static int pick_race(void *ctx, int watching, NetPick *pick)
+{
+    Net *const n = ctx;
+    const NetHostOps ops = {
+        picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
+        shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
+        show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
+        cover_new, status, players_fetch, info, now, n };
+    compose(n, n->chosen, n->chosen);
+    present();
+    link_game.view = (int16_t)(watching != 0);
+    NetHostState st = { ea_screen(), n->active_word, 0, link_game.view, 0, 0, n->bank, frontend_player_name, 1, pick };
+    n->players = NULL;
+    int16_t *const was = pointer_bind_active(&st.pointer_active);
+    const int32_t picked = net_host_join(&st, &ops);
+    pointer_bind_active(was);
+    n->active_word = st.pointer_active;
+    return picked != 0;
+}
+
+static void players(void *ctx, const NetPick *pick, int *racing, int *watching)
+{
+    (void)ctx;
+    const RaceNetPlayers *const p = link_players(pick->address);
+    *racing = p != NULL ? p->count : 0;
+    *watching = p != NULL ? p->viewers : 0;
+}
+
+static void say(void *ctx, NetSaying saying)
+{
+    (void)saying;
+    menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_NO_ROOM, resource_german()), TOLD);
+}
+
+static int ask_to_watch(void *ctx, NetSaying saying)
+{
+    (void)saying;
+    return (int16_t)menu_glue_yes_no(ctx, net_text_of(NET_TEXT_FULL, resource_german())) != 0;
+}
+
+static int host_race(void *ctx)
+{
+    link_game.view = 0;
+    if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
+        menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
+        return 0;
+    }
+    link_picked_name("");
+    return link_host(frontend_player_name) != 0;
+}
+
+static int join_race(void *ctx, const NetPick *pick, int watching)
+{
+    link_game.view = (int16_t)(watching != 0);
+    if (link_games(0) == NULL) {   /* the service opened again as a viewer's, or as a racer's */
+        menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_NO_NETWORK, resource_german()), TOLD);
+        return 0;
+    }
+    link_picked_name(pick->name);
+    const int32_t in = link_connect(pick->address);
+    link_picked_name("");
+    return in != 0;
+}
+
+/* --- the three tiles --- */
+
+static void draw(void *ctx, NetTile focus)
+{
+    Net *const n = ctx;
+    if (n->drawn && n->drawn_focus == focus && n->chosen == NET_TILE_COUNT) return;
+    compose(n, focus, NET_TILE_COUNT);
+    present();
+}
+
+static void idle(void *ctx)
+{
+    (void)ctx;
+    pointer_activate_if_moved();
+    menu_audio_music_service();
+}
+
+static int32_t journey(void *ctx, NetTile tile)
+{
+    Net *const n = ctx;
+    static const char *const NAMES[NET_TILES] = { "host", "join", "watch" };
+    const NetJourneyOps ops = { host_race, pick_race, players, say, ask_to_watch, join_race, n };
+    port_log("mark:network=%s\n", NAMES[tile]);
+    compose(n, tile, tile);
+    present();
+    const int raced = net_journey_run(tile, &ops);
+    n->drawn = 0;
+    if (!raced) port_log("mark:screen=network\n");
+    return raced;
+}
+
+/* the screen in from black */
+static void arrive(Net *n)
+{
+    static const uint8_t black[768];
+    video_set_palette(0, WHOLE, black);
+    text_build_styles_from(n->palette);
+    compose(n, NET_TILE_HOST, NET_TILE_COUNT);
+    present();
+    video_fade_in(0, WHOLE, n->palette);
+}
+
+/* 0 to race, 1 the menu again */
+int32_t menu_glue_network_game(void *ctx)
+{
+    (void)ctx;
+    Net *const n = calloc(1, sizeof *n);
+    if (n == NULL) return NET_TILES_LEAVE;
+    n->active_word = (int16_t)pointer_active();
+    n->chosen = NET_TILE_COUNT;
+    art_load(n);
+    arrive(n);
+    port_log("mark:screen=network\n");   /* port: the headless walks wait for it */
+    const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, n };
+    int16_t *const was = pointer_bind_active(&n->active_word);
+    const int32_t r = net_tiles_menu(&ops);
+    pointer_bind_active(was);
+    if (r != NET_TILES_RACE) link_game.view = 0;
+    video_fade_out(0, WHOLE);
+    art_free(n);
+    free(n);
+    return r;
+}
+int32_t glue_network_game(void *ctx) { return menu_glue_network_game(ctx); }
+
+int32_t menu_glue_network_found(void *ctx) { (void)ctx; return link_services_found(); }
+int32_t glue_network_found(void *ctx) { return menu_glue_network_found(ctx); }
+
+/* the network's port opened, as a racer's: 0 when it cannot be (another copy of the game holds it) */
+int32_t menu_glue_network_open(void)
+{
+    link_game.view = 0;
+    return link_games(0) != NULL;
+}

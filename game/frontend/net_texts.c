@@ -1,6 +1,8 @@
 /* The Multiplayer screen's words (net_texts.h). */
 #include "game/frontend/net_texts.h"
 
+#include "game/race/race_net_session.h"
+
 #include <stdio.h>
 
 /* English, German; the three named ones as printf formats with one %s */
@@ -56,4 +58,23 @@ int net_check_lines(int german, NetPlatform platform, const char *version, const
         snprintf(lines[n++], NET_CHECK_TEXT, "%s", address);
     }
     return n;
+}
+
+const char *net_text_banner(uint32_t at, const char *name, char *out, size_t size)
+{
+    static const struct { uint32_t en, de; NetText id; int named; } OWN[] = {
+        { RACE_NET_CREATED, RACE_NET_CREATED_G, NET_TEXT_OPEN, 0 },
+        { RACE_NET_CREATE_FAILED, RACE_NET_CREATE_FAILED_G, NET_TEXT_HOST_FAILED, 0 },
+        { RACE_NET_CONNECTING, RACE_NET_CONNECTING_G, NET_TEXT_JOINING, 1 },
+        { RACE_NET_CONNECTED, RACE_NET_CONNECTED_G, NET_TEXT_JOINED, 1 },
+        { RACE_NET_CONNECT_FAILED, RACE_NET_CONNECT_FAILED_G, NET_TEXT_NO_ANSWER, 1 },
+        { RACE_NET_LINK_FAILED, RACE_NET_LINK_FAILED_G, NET_TEXT_NO_ANSWER, 1 },
+    };
+    for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) {
+        if (at != OWN[i].en && at != OWN[i].de) continue;
+        if (OWN[i].named && name[0] == '\0') return NULL;
+        net_text_named(OWN[i].id, at == OWN[i].de, name, out, size);
+        return out;
+    }
+    return NULL;
 }

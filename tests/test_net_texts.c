@@ -1,5 +1,6 @@
 /* The Multiplayer screen's words: the host's name in the banners, and the list of what to check when no race is found. */
 #include "game/frontend/net_texts.h"
+#include "game/race/race_net_session.h"
 #include "test.h"
 
 #include <string.h>
@@ -43,8 +44,23 @@ static void test_checklist(void)
     CHECK(strcmp(lines[4], "Same version: 0.11.0") == 0);
 }
 
+/* the original's banners, by their address, given the screen's words */
+static void test_the_originals_banners(void)
+{
+    char out[80];
+    CHECK(strcmp(net_text_banner(RACE_NET_CREATED, "", out, sizeof out), "Race open. Others can join now.") == 0);
+    CHECK(strcmp(net_text_banner(RACE_NET_CREATE_FAILED_G, "", out, sizeof out), "Rennen konnte nicht er\x94" "ffnet werden.") == 0);
+    CHECK(strcmp(net_text_banner(RACE_NET_CONNECTING, "EDGAR", out, sizeof out), "Joining EDGAR's race...") == 0);
+    CHECK(strcmp(net_text_banner(RACE_NET_CONNECTED_G, "EDGAR", out, sizeof out), "EDGARs Rennen beigetreten.") == 0);
+    CHECK(strcmp(net_text_banner(RACE_NET_CONNECT_FAILED, "EDGAR", out, sizeof out), "EDGAR's race did not answer.") == 0);
+    CHECK(strcmp(net_text_banner(RACE_NET_LINK_FAILED_G, "EDGAR", out, sizeof out), "EDGARs Rennen antwortet nicht.") == 0);
+    CHECK(net_text_banner(RACE_NET_CONNECTING, "", out, sizeof out) == NULL);   /* no race picked: the original's */
+    CHECK(net_text_banner(RACE_NET_ABORTED, "EDGAR", out, sizeof out) == NULL);
+}
+
 int main(void)
 {
+    test_the_originals_banners();
     test_all_there();
     test_named();
     test_checklist();

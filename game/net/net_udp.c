@@ -23,6 +23,7 @@
 
 /* No UDP sockets in a browser */
 int32_t net_udp_present(void) { return 0; }
+int32_t net_udp_local(char out[NET_UDP_IP_TEXT]) { return out[0] = '\0', 0; }
 int32_t net_udp_random(uint32_t *out) { return (void)out, 0; }
 NetUdp *net_udp_open(uint16_t port) { return (void)port, NULL; }
 void net_udp_close(NetUdp *u) { (void)u; }
@@ -217,6 +218,19 @@ static uint32_t local_ip(void)
 }
 
 int32_t net_udp_present(void) { return DATAGRAM; }
+
+int32_t net_udp_local(char out[NET_UDP_IP_TEXT])
+{
+    out[0] = '\0';
+    if (!sock_start()) return 0;
+    const uint32_t ip = local_ip();
+    sock_stop();
+    uint8_t b[4];
+    memcpy(b, &ip, sizeof b);   /* network order */
+    if (b[0] == 127) return 0;
+    snprintf(out, NET_UDP_IP_TEXT, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+    return 1;
+}
 
 /* port, for the test runs: TNFS_NET_LOOPBACK=1 keeps the driver to this machine (bound to the loopback, no broadcast), so a scripted game neither sees a game
  * of the network nor is seen from it; --net-host addresses on 127.0.0.1 work as ever */

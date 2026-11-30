@@ -24,7 +24,7 @@
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
 #                          with the claims in TNFS_LINK_LOCKS, default $TMPDIR/tnfs_link_ports), so two runs on a machine, from any
 #                          worktree, never share a host's port; the line "ports: host N" says which. BASE_PORT_FIXED=1 takes BASE_PORT as it is.
-#   CLIENTS (1), VIEWERS (0)  machines that join: "client" on 15001, "client2" ..., then the View-only ones ("viewer", ...)
+#   CLIENTS (1), VIEWERS (0)  machines that join: "client" on 15001, "client2" ..., then the watching ones ("viewer", ...)
 #   STEP_TIMEOUT (120)     seconds a step may wait for a line of another machine (the game listed, a guest seated)
 #   RACE_TIMEOUT (900)     seconds the race may take, from the Start to mark:race_over (slower under ASan: raise it)
 #   OVERALL (3600)         the whole run's limit, seconds (each instance also runs under timeout -k 5)
@@ -58,15 +58,14 @@ wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line 
 # screen's line before pressing on it, then Game Mode: Network; the service; the host/join box
 # no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
 start="$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=game_mode "$step_timeout")"
-# the name box opens when the network service has answered (seconds, more in a sanitizer build under load): its Enter waits for its mark, not a time
-nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,4000:DOWN,2000:ENTER"
-host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
-# LEFT then RIGHT ends on the first game whether the box opened with the game listed (that row selected) or without (New selected)
-pick="500:LEFT,500:RIGHT,500:ENTER"
-client="$nav,$(wait_for mark:game_listed "$step_timeout"),$pick"
-# a viewer: View only (below Select game) turned on, then Select game and the game (no New for it: Cancel selected when the box opened
-# with no game, the game when with one; LEFT goes from Cancel to the game and stays on it)
-viewer="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,2000:DOWN,1000:DOWN,1000:ENTER,1000:UP,1000:ENTER,$(wait_for mark:game_listed "$step_timeout"),500:LEFT,500:ENTER"
+# the name box opens when the network's port has been opened (seconds, more in a sanitizer build under load): its Enter waits for its mark, not a time
+nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,$(wait_for mark:screen=network "$step_timeout")"
+# the Multiplayer screen opens on Host a race; Right is Join a race, Down Watch a race
+host="$nav,1000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
+# the games box picks the host's race, there as it opens or as soon as it shows up
+pick="$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
+client="$nav,1000:RIGHT,1000:ENTER,$pick"
+viewer="$nav,1000:DOWN,1000:ENTER,$pick"   # without a car
 
 # The steps after the race, each a pause after the one before
 race_over=$(wait_for mark:race_over "$race_timeout")

@@ -27,6 +27,7 @@ typedef struct Fake {
     int exits_asked, names_asked, networks_asked, banners, manage_banner;
     const char *network_why;                      /* dep59 step 4: the reason Multiplayer is closed (an edition in use), NULL open */
     int network_banner, multi_style;
+    int network_up, network_shut, opens_asked, unavailable;   /* the network there, its port not to be had */
     int timer_after_banner;                       /* the idle deadline set again after the last banner (0 when a banner came last) */
     int32_t result;                               /* game_mode_menu's, from run */
     int manages, manage_shown, manage_answer;     /* T7: the CONTENT screen opened, on which choice, and the one it closed on */
@@ -71,7 +72,8 @@ static void f_int(void *c, int32_t v) { (void)c, (void)v; }
 static void f_blit(void *c, const uint8_t *s) { (void)c, (void)s; }
 static int32_t f_picture(void *c, int32_t p) { (void)c; return p; }
 static int32_t f_zero(void *c) { (void)c; return 0; }
-static int32_t f_network_found(void *c) { ((Fake *)c)->networks_asked++; return 0; }
+static int32_t f_network_found(void *c) { Fake *f = c; f->networks_asked++; return f->network_up; }
+static int32_t f_network_open(void *c) { Fake *f = c; f->opens_asked++; return !f->network_shut; }
 static int32_t f_ticks(void *c) { (void)c; return 0x20; }
 static void f_fade_in(void *c, int32_t a, int32_t n, const uint8_t *r) { (void)c, (void)a, (void)n, (void)r; }
 static void f_deadline(void *c, int32_t v) { (void)v, ((Fake *)c)->timer_after_banner = 1; }
@@ -85,6 +87,7 @@ static void f_banner(void *c, const char *t, int32_t n)
     f->timer_after_banner = 0;
     f->manage_banner += strcmp(t, "Editions are managed in a later version") == 0;
     f->network_banner += f->network_why != NULL && strcmp(t, f->network_why) == 0;
+    f->unavailable += strcmp(t, "Network not available.") == 0;
 }
 static const char *f_network_closed(void *c) { return ((Fake *)c)->network_why; }
 static int32_t f_manage(void *c, int32_t shown)
@@ -178,7 +181,7 @@ static int32_t run(Fake *f, const int *keys, int count)
         .name_box = f_name, .fade_out = f_fade_out, .free_inverse = f_void, .modem = f_zero, .network_found = f_network_found, .network_game = f_zero, .yes_no = f_yes,
         .drain = f_void, .pointer_off = f_void, .music = f_void, .deadline_passed = f_deadline_passed, .sound_free = f_void, .free = f_free, .ctx = f,
         .plus_text = f_text, .plus_text_width = f_width, .extras_cover = f_cover, .choice = f_choice, .plus_text_scaled = f_text_scaled,
-        .plus_text_width_scaled = f_width_scaled, .footer = f_footer, .open_notice = f_open, .network_closed = f_network_closed };
+        .plus_text_width_scaled = f_width_scaled, .footer = f_footer, .open_notice = f_open, .network_closed = f_network_closed, .network_open = f_network_open };
     if (!f->no_clock) ops.clock_ms = f_clock, ops.fade_out_quick = f_quick_out, ops.fade_in_quick = f_quick_in;
     if (f->manage_answer != 0) ops.manage = f_manage;   /* T7: with a CONTENT screen (0 in a rig: the banner of before) */
     return f->result = game_mode_menu(0, &st, &ops);
@@ -392,6 +395,27 @@ static void test_multiplayer_in_an_edition(void)
     CHECK(f.multi_style != STYLE_DIM);
 }
 
+/* the Multiplayer screen: with the port not to be had (another copy of the game, say) Game Mode says so and stays */
+static void test_multiplayer_with_no_port(void)
+{
+    Fake f;
+    const int enter[] = { ENTER, ESCAPE };
+    rig(&f, 320, ROW_MULTI, 1);
+    f.network_up = 1, f.network_shut = 1;
+    run(&f, enter, 2);
+    CHECK_EQ_INT(f.opens_asked, 1);
+    CHECK_EQ_INT(f.unavailable, 1);
+    CHECK_EQ_INT(f.names_asked, 0);
+    CHECK(f.timer_after_banner);
+    CHECK_EQ_INT(f.result, GAME_MODE_RESULT_LEAVE);
+    rig(&f, 320, ROW_MULTI, 1);
+    f.network_up = 1;
+    run(&f, enter, 2);
+    CHECK_EQ_INT(f.opens_asked, 1);
+    CHECK_EQ_INT(f.unavailable, 0);
+    CHECK_EQ_INT(f.names_asked, 1);
+}
+
 /* the rows' rects: Return on each does its row's work; a click outside every rect (the version, the empty left of the bottom) does nothing */
 static void test_the_pointer_rects(void)
 {
@@ -597,6 +621,7 @@ int main(void)
     test_manage_is_hidden();
     test_the_door();
     test_multiplayer_in_an_edition();
+    test_multiplayer_with_no_port();
     test_the_pointer_rects();
     test_the_foot_line();
     test_the_notice_is_its_own_text();

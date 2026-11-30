@@ -1,4 +1,4 @@
-/* The checked menus' showcase and network screens and the title (menu_glue.h; split from menu_glue.c by responsibility). */
+/* The checked menus' showcase and the title (menu_glue.h; split from menu_glue.c by responsibility). */
 #include "game/frontend/menu_glue_private.h"
 
 /* 00408724's calls past the boxes': ctx the ShowcaseGlue */
@@ -77,82 +77,6 @@ void glue_showcase(const ShowcaseGlue *in)
 
 /* the modem is out of scope (UDP only): the menu again */
 int32_t menu_glue_back_to_menu(void *ctx) { (void)ctx; return 1; }
-
-/* --- the network screens (00454b78, 00453ef4) on the link game (link_game.c) --- */
-
-/* 00464a30: both pages black */
-static void flush(void *ctx)
-{
-    (void)ctx;
-    for (int i = 0; i < 2; i++) ea_select_default(), video_clear_back(), video_flip();
-}
-static const char *service_first(void *ctx) { (void)ctx; return link_service_first(); }
-static const char *service_next(void *ctx) { (void)ctx; return link_service_next(); }
-static int32_t fit_width(void *ctx, const char *text) { (void)ctx; return text_width(text); }
-static void fit_ramp(void *ctx, int shadow) { (void)ctx; text_ramp(shadow); }
-static void fit_draw(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx; text_draw(text, x, y); }
-static void fit(void *ctx, const char *text, int32_t x, int32_t y, int32_t w)
-{
-    (void)ctx;
-    static const TextFitOps ops = { fit_width, fit_ramp, fit_draw, NULL };
-    text_fit_shadowed(text, x, y, w, &ops);
-}
-static void clip(void *ctx, int32_t x0, int32_t y0, int32_t x1, int32_t y1) { (void)ctx; ea_clip(x0, y0, x1, y1); }
-static RaceNetGames *games(void *ctx, int32_t timeout) { (void)ctx; return link_games(timeout); }
-static RaceNetPlayers *players(void *ctx, const uint8_t *address) { (void)ctx; return link_players(address); }
-static void players_draw(void *ctx, const uint8_t *address)
-{
-    (void)ctx;
-    static const NetPlayersDrawOps ops = { players, style, glue_boxed, NULL };
-    net_players_draw((int16_t)resource_german(), address, &ops);
-}
-static int32_t host(void *ctx, const char *name) { (void)ctx; return link_host(name); }
-static int32_t connect(void *ctx, const uint8_t *address) { (void)ctx; return link_connect(address); }
-
-static NetGameState *net_screen;  /* 00454b78's words while it runs (its bank 004c5570 for 00453ef4) */
-
-/* 00453ef4 (net_host.c) */
-static int32_t host_join(void *ctx)
-{
-    (void)ctx;
-    static const NetHostOps ops = {
-        picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
-        shape, blit_own, style, width, fit, blit_masked, blit_at, players_draw, select_default, nothing, nothing, flip,
-        show, deadline_passed, buttons, activate, music, key, click, off, picture_free, host, connect, NULL, NULL, NULL, NULL, NULL, NULL };
-    link_game.view = net_screen->view;  /* 0052b316 is the menu's View word, the games listed and joined with it */
-    NetHostState st = { ea_screen(), net_screen->pointer_active, net_screen->buttons, link_game.view, 0, 0,
-                        net_screen->bank, frontend_player_name, 0, NULL };
-    int16_t *const was = pointer_bind_active(&st.pointer_active);
-    const int32_t r = net_host_join(&st, &ops);
-    pointer_bind_active(was);
-    net_screen->pointer_active = st.pointer_active, net_screen->buttons = st.buttons, link_game.view = st.view;
-    net_screen->view = st.view;
-    return r;
-}
-
-int32_t menu_glue_network_found(void *ctx) { (void)ctx; return link_services_found(); }
-int32_t glue_network_found(void *ctx) { return menu_glue_network_found(ctx); }
-
-/* 00454b78 (net_game.c): 0 to race, 1 the menu again, 2 the time ran out */
-int32_t menu_glue_network_game(void *ctx)
-{
-    (void)ctx;
-    static const NetGameOps ops = {
-        move_to, flush, palette_clear, load_art, music_feed, shape, palette_set, palette_write, nothing, styles, sync,
-        service_first, service_next, mark, in_rect, style, select_picture, blit_own, fit, palette_write,
-        select_default, nothing, nothing, picture_shape, nothing, flip, show, fade_in, deadline_set, sound, ticks,
-        buttons, activate, key, click, host_join, off, music, deadline_passed, fade_out, bank_free, nothing, NULL };
-    NetGameState st = { ea_screen(), (int16_t)pointer_active(), 0, link_game.view, 0 };
-    NetGameState *const outer = net_screen;
-    net_screen = &st;
-    int16_t *const was = pointer_bind_active(&st.pointer_active);
-    const int32_t r = net_game_menu(&st, &ops);
-    pointer_bind_active(was);
-    net_screen = outer;
-    link_game.view = st.view;
-    return r;
-}
-int32_t glue_network_game(void *ctx) { return menu_glue_network_game(ctx); }
 
 /* 004372e4 (title.c) */
 void glue_title_screen(int32_t state)

@@ -31,6 +31,10 @@ NetUdp *net_udp_open(uint16_t port);
 /* +0x24: the socket closed, the driver freed (NULL: nothing) */
 void net_udp_close(NetUdp *u);
 
+/* This machine's LAN address ("a.b.c.d"), for a player to check a guest's list against: 1; 0 and "" when it has none but the loopback */
+enum { NET_UDP_IP_TEXT = 16 };
+int32_t net_udp_local(char out[NET_UDP_IP_TEXT]);
+
 /* The port the socket is bound to */
 uint16_t net_udp_port(const NetUdp *u);
 

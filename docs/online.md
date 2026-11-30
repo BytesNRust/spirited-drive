@@ -11,15 +11,21 @@ runs its own copy. Start the game as usual: no options are needed, and the games
 
 In the menus:
 
-1. Game Mode: **Network**, and enter your name.
-2. Network Setup: Servers is **UDP (LAN / IP)**. Choose **Select game**:
-   - to host: **New Game**;
-   - to join: the host's game in the list.
+1. Game Mode: **Multiplayer**, and enter your name. If the network port cannot be
+   opened (another copy of the game is running, say), the game says so there.
+2. The Multiplayer screen has three choices:
+   - **Host a race**: the race opens and others can join it;
+   - **Join a race**: the box lists the open races by their host's name; the one
+     picked shows who is in it. Choose it, then pick your car in Control Central;
+   - **Watch a race**: the same box, to watch with no car.
+
+   A race takes 8 racers and 4 watching. Joining one with 8 racers asks whether
+   to watch it instead.
 3. Control Central: the host sets the race type and location, then chooses
    **Race** (bottom left); the others start with it.
 
-**View only** on Network Setup (Yes) joins a game to watch it, with no car.
-Set it before Select game.
+After 10 s with no race found, the box lists what to check, with this computer's
+address on the network.
 
 Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
@@ -100,9 +106,9 @@ else is hosting nor shows up in theirs. Any other scripted run that opens the ne
 1. Run it from the folder that holds `original/` (the game's data) and `mods/`: `tools/try_online_local.sh /path/to/tnfs`, or `./tnfs` / `build/release/tnfs` found by itself.
    It makes `user/` (the host's player folder) and `user-guest/` (the guest's) there and writes nothing else. The host listens on UDP 15000, the guest on 15001.
    Both windows run for at most two hours (`timeout -k`); closing one window, or Ctrl-C in the terminal, closes the other.
-2. In the first window (the host): Game Mode, **Network**, your name, then Network Setup's **Select game** and **New** in the box of games. In Control
+2. In the first window (the host): Game Mode, **Multiplayer**, your name, then **Host a race**. In Control
    Central choose the track, race type and settings you want (weather, reverse, difficulty and the car colours are the host's), and wait there.
-3. In the second window (the guest): the same screens, and in the box of games pick the host's game. The host's Control Central then lists the guest,
+3. In the second window (the guest): Game Mode, **Multiplayer**, a name, **Join a race**, and in the box of games pick the host's race. The host's Control Central then lists the guest,
    and the host starts the race with the button at the bottom left.
 4. In the race, look for:
    - the host's weather (rain, fog) and the circuit's direction on both windows, whatever the guest has in its own settings;

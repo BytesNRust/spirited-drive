@@ -5,6 +5,8 @@
 #include "game/frontend/frontend.h"
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
+#include "game/frontend/net_journey.h"
+#include "game/frontend/net_texts.h"
 #include "game/sys/input.h"
 #include "game/sys/pointer.h"
 #include "game/sys/port_log.h"
@@ -32,14 +34,24 @@ static const struct { uint32_t at; const char *text; } TEXTS[] = {
     { RACE_NET_CONNECT_FAILED, "Failed To Connect" }, { RACE_NET_CONNECT_FAILED_G, "Verbinden fehlgeschlagen" },
     { RACE_NET_CONNECTING, "Connecting to server..." }, { RACE_NET_CONNECTING_G, "Verbinde an Server..." },
     { RACE_NET_ABORTED, "Connection Aborted" }, { RACE_NET_ABORTED_G, "Verbindung abgebrochen" },
-    { RACE_NET_LINK_FAILED, "Connection Failed" }, { RACE_NET_LINK_FAILED_G, "Verbindung Keine" },
+    { RACE_NET_LINK_FAILED, "Connection Failed" }, { RACE_NET_LINK_FAILED_G, "Verbindung fehlgeschlagen" },
     { RACE_NET_CONNECTED, "Successfully connected" }, { RACE_NET_CONNECTED_G, "Verbindung hergestellt" },
     { RACE_NET_WAITING_EN, "Waiting for other players..." }, { RACE_NET_WAITING_DE, "Warte auf andere Spieler..." },
     { RACE_NET_START_ABORTED, "Connection Aborted" }, { RACE_NET_START_ABORTED_G, "Verbindung abgebrochen" },
 };
 
+static char picked_host[NET_PICK_NAME];
+
+void link_picked_name(const char *name)
+{
+    snprintf(picked_host, sizeof picked_host, "%s", name);
+}
+
 const char *link_text(uint32_t at)
 {
+    static char own[80];
+    const char *const said = net_text_banner(at, picked_host, own, sizeof own);   /* port: the Multiplayer screen's words */
+    if (said != NULL) return said;
     for (size_t i = 0; i < sizeof TEXTS / sizeof TEXTS[0]; i++)
         if (TEXTS[i].at == at) return TEXTS[i].text;
     return "";

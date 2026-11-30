@@ -92,6 +92,9 @@ typedef struct GameModeOps {
     /* port (the reorder): the gallery's yellow arrow, right (1) or left (0), lit or not, with its top left at (x, y), for the selector. NULL:
      * the name between "<" and ">" */
     void (*arrow)(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y);
+    /* port (the Multiplayer screen): the network's port opened as Multiplayer is chosen, 0 when it cannot be (another copy of the game):
+     * the banner says so over Game Mode. NULL: not asked */
+    int32_t (*network_open)(void *ctx);
 } GameModeOps;
 
 typedef struct GameModeState {

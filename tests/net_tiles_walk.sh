@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# The Multiplayer screen walked in the game itself: Game Mode, Multiplayer, the name; the keys round the three tiles and CANCEL; Join a race (the games box with nothing found,
+# until it says what to check), Escape back to the tiles, Watch a race (the same box), Escape, Escape to Game Mode and out. Nothing is hosted or joined (tools/link_loopback.sh does).
+# With NET_TILES_SHOTS=DIR the screens are kept there as PPM pictures (NET_TILES_ARGS="--german" for the German ones).
+# usage: tests/net_tiles_walk.sh BUILD_DIR   (the folder holding tnfs; run from anywhere)
+set -u
+build=${1:?usage: net_tiles_walk.sh BUILD_DIR}
+exe=$(cd "$build" && pwd)/tnfs
+repo=$(cd "$(dirname "$0")/.." && pwd)
+shots=${NET_TILES_SHOTS:-}
+work=$(mktemp -d)
+locks=${TNFS_LINK_LOCKS:-${TMPDIR:-/tmp}/tnfs_link_ports}
+base=""
+cleanup() {
+    [ -n "$base" ] && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import free_udp_ports as F; F.release(sys.argv[2], int(sys.argv[3]))' "$repo/tools" "$locks" "$base"
+    find "${work:?}" -delete 2>/dev/null
+}
+trap cleanup EXIT
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+
+[ -f "$repo/original/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no original/"; exit 77; }
+[ -x "$exe" ] || { echo "FAIL: no $exe" >&2; exit 1; }
+base=$(python3 -I "$repo/tools/free_udp_ports.py" 16200 1 --lock-dir "$locks") || { echo "FAIL: no free port" >&2; exit 1; }
+mkdir -p "$work/user"
+[ -n "$shots" ] && mkdir -p "$shots"
+
+shot() { [ -n "$shots" ] && printf ',1500:SHOT:%s' "$1"; }
+yes=Y
+case " ${NET_TILES_ARGS:-} " in *" --german "*) yes=J ;; esac
+
+s="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
+s="$s$(shot host),1000:RIGHT$(shot join),1000:DOWN$(shot watch),1000:DOWN$(shot cancel),1000:UP,1000:UP"   # Up comes back to Join
+s="$s,1000:ENTER,0:WAIT:mark:network=join:60$(shot searching),12000:SHIFT$(shot none)"   # a key that does nothing: the 12 s pass
+s="$s,1000:ESC,3000:DOWN,1000:ENTER,0:WAIT:mark:network=watch:60$(shot watching),1000:ESC"
+s="$s,3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:$yes"   # to Game Mode, and out
+
+log=$work/log
+(cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERBOSE=1 TNFS_NO_SEND=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_KEYS_APART=1 TNFS_SHOT_DIR="$shots" \
+    TNFS_INPUT_SCRIPT="$s" timeout -k 5 170 "$exe" ${NET_TILES_ARGS:-} --user "$work/user" --net-port "$base" >"$log" 2>&1)
+rc=$?
+grep -qaE "AddressSanitizer|runtime error:|SEGV" "$log" && fail "the game crashed"
+grep -q "bad TNFS_INPUT_SCRIPT item" "$log" && fail "a script item was dropped"
+grep -q "mark:network=join" "$log" || fail "Join a race was not chosen"
+grep -q "mark:network=watch" "$log" || fail "Watch a race was not chosen"
+grep -q "multiplayer: no " "$log" && fail "art missing: $(grep -a 'multiplayer: no ' "$log")"
+[ "$rc" = 0 ] || { fail "status $rc"; grep -aE 'mark:|input script|net' "$log" | tail -12 >&2; }
+
+[ "$failures" = 0 ] && echo "ok: the Multiplayer screen's tiles, the join and watch boxes, and back out"
+exit $((failures != 0))
