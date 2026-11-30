@@ -60,13 +60,13 @@ static void texture_hook(void *user, int level, const char name[4], int width, i
     const CarLiveryPass *pass = job->pass;
     const size_t pixels = tex->count;
     keep_plate_of(tex, pass->upper, name, width);
-    const int high_side = level == 0 && memcmp(name, "side", 4) == 0, high_back = level == 0 && memcmp(name, "back", 4) == 0;
-    if (pass->mask != NULL && (tex->body != REPAINT_NONE || pass->every_texture || pass->skin || high_side || high_back))
+    const int high_side = level == 0 && memcmp(name, "side", 4) == 0, high_back = level == 0 && memcmp(name, "back", 4) == 0, high_top = level == 0 && memcmp(name, "topp", 4) == 0;
+    if (pass->mask != NULL && (tex->body != REPAINT_NONE || pass->every_texture || pass->skin || high_side || high_back || high_top))
         tex->mask = pass->mask(pass->mask_user, name, level, width, height);
     if (tex->body == REPAINT_NONE && pass->skin && mask_paints(tex->mask, pixels))
         tex->body = REPAINT_MAIN;   /* an added car's own texture (car texture add) is the body where its own mask paints */
-    if (tex->body == REPAINT_NONE && tex->mask != NULL)   /* a traffic car's high bank has a side (some a back) the catalogue cars have not (car_repaint_body_class leaves them out): a mask makes it a body texture */
-        tex->body = high_side ? REPAINT_MAIN : high_back ? REPAINT_END : REPAINT_NONE;
+    if (tex->body == REPAINT_NONE && tex->mask != NULL)   /* a traffic car's high bank has a side (some a back, the Warrior a top view "topp") the catalogue cars have not (car_repaint_body_class leaves them out): a mask makes it a body texture */
+        tex->body = high_side || high_top ? REPAINT_MAIN : high_back ? REPAINT_END : REPAINT_NONE;
 }
 
 static int bank_hook(void *user, const RepaintBank *bank, const CarBankMeta *meta)
@@ -229,4 +229,19 @@ int car_livery_draft(uint8_t *cfm, size_t size, const CarLiveryPass *pass, CarLi
     /* the Corvette's dark teal body lies under its runtime floor (a lower one repaints eight lamp texels): the draft starts its fascia as paint */
     const DraftJob job = { fn, user, strcmp(pass->upper, "CZR1") == 0 ? 20 : car_livery_glass_floor(pass->upper) };
     return car_livery_walk(cfm, size, pass, run_draft, (void *)&job);
+}
+
+static void whole_texture_hook(void *user, int level, const char name[4], int width, int height, RepaintTexture *tex)
+{
+    texture_hook(user, level, name, width, height, tex);
+    if (level != 0 || tex->body != REPAINT_NONE) return;
+    tex->body = memcmp(name, "side", 4) == 0 || memcmp(name, "topp", 4) == 0 ? REPAINT_MAIN : memcmp(name, "back", 4) == 0 ? REPAINT_END : REPAINT_NONE;
+}
+
+int car_livery_draft_whole(uint8_t *cfm, size_t size, const CarLiveryPass *pass, CarLiveryDraftFn fn, void *user)
+{
+    const DraftJob job = { fn, user, car_livery_glass_floor(pass->upper) };
+    const WalkJob walk = { pass, run_draft, (void *)&job };
+    const CarBankHooks hooks = { whole_texture_hook, bank_hook };
+    return car_bank_walk(cfm, size, &hooks, (void *)&walk);
 }

@@ -1,5 +1,10 @@
 #include "car_export.h"
 
+#include "formats/png.h"
+#include "formats/car_brake_lamp.h"
+#include "formats/car_livery_pass.h"
+#include "formats/car_mask_codec.h"
+#include "formats/car_repaint.h"
 #include "formats/car_piece.h"
 #include "formats/mod_ini.h"
 #include "game/race/car_paint.h"
@@ -29,6 +34,7 @@ static const ExportCar CARS[EXPORT_CARS] = {
     { EXPORT_DRIVABLE, "DVIPER", "DVIPER", "Dodge Viper RT/10", 5 },
     { EXPORT_DRIVABLE, "ANSX", "ANSX", "Acura NSX", 6 },
     { EXPORT_DRIVABLE, "MRX7", "MRX7", "Mazda RX-7", 7 },
+    { EXPORT_DRIVABLE, "Traffc", "TRAFFC", "Warrior PTO E/2", EXPORT_WARRIOR_MODEL },   /* the secret car: its file is the "traffic" one (car_load.c) */
     { EXPORT_TRAFFIC, "Wagon", "WAGON", "Wagon", -1 },
     { EXPORT_TRAFFIC, "CRX", "CRX", "CRX", -1 },
     { EXPORT_TRAFFIC, "Vandura", "VANDURA", "Vandura", -1 },
@@ -246,7 +252,7 @@ static void free_names(char **names, int count)
 }
 
 /* the width and height a PNG file's header gives; 0 when it is not one */
-static int png_size(const uint8_t *data, size_t size, long *w, long *h)
+static int file_png_size(const uint8_t *data, size_t size, long *w, long *h)
 {
     static const uint8_t SIGNATURE[8] = { 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a };
     if (size < 24 || memcmp(data, SIGNATURE, 8) != 0 || memcmp(data + 12, "IHDR", 4) != 0) return 0;
@@ -297,6 +303,9 @@ void car_export_source(const char *game, const char *user, const char *pref, con
     }
 }
 
+/* dep120: the game ships no masks for the Warrior: with none in its data the project starts from drafts */
+static int drafted(const ExportCar *car, const ExportSource *src);
+
 /* the folder of the car's masks in the game's data, as the disk spells it (`name`), and its path */
 static int masks_folder(const ExportSource *src, const char *kind, const char *folder, char *path, size_t cap)
 {
@@ -314,6 +323,7 @@ int car_export_available(const ExportSource *src, int index, char *why, size_t w
         return fail(why, why_cap, "The game's files have no %s (looked in %s).", rel, src->cd[0] != '\0' ? src->cd : "nowhere");
     char **names;
     char dir[EXPORT_PATH];
+    if (drafted(car, src)) return 1;
     if (!masks_folder(src, "car_masks", car->folder, dir, sizeof dir))
         return fail(why, why_cap, "The game has no masks for it (no car_masks/%s in %s): there is nothing to adjust.", car->folder, src->data);
     const int count = list_masks(dir, &names);
@@ -378,7 +388,7 @@ static int copy_masks(const char *from, const char *to, char *sizes, size_t size
         uint8_t *data = read_file(src, &size, why, why_cap);
         ok = data != NULL;
         long w = 0, h = 0;
-        if (ok && !png_size(data, size, &w, &h)) ok = fail(why, why_cap, "%s is not a PNG picture", src);
+        if (ok && !file_png_size(data, size, &w, &h)) ok = fail(why, why_cap, "%s is not a PNG picture", src);
         if (ok && sizes != NULL) {
             const size_t used = strlen(sizes);
             const int n = snprintf(sizes + used, sizes_cap - used, "%s%s:%ldx%ld", used == 0 ? "" : " ", names[i], w, h);
@@ -433,10 +443,12 @@ static int write_card(const ExportCar *car, const char *dir, const char *abs, co
         snprintf(paints, sizeof paints, "paints=%s\n", value);
     }
     if (!mod_ini_text_keys(NULL, MADE_FROM, texts, sizeof texts)) return fail(why, why_cap, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
-    const char *word = car_piece_word_of_model(car->model);
-    const int n = snprintf(card, sizeof card,
-                           "id=%s\nname=%s\nversion=0.1\ntype=car\nstem=%s\nshort_name=%s\nsound_from=%s\ndash_from=%s\nabs=%s\ntraction=%s\nredistributable=0\n%s%s", id, name,
-                           car->file, car->file, word, word, abs, traction, paints, texts);
+    const char *sound = car_piece_sound_word_of_model(car->model);   /* the Warrior's is the traffic bank's; it has no word for a dashboard */
+    const char *dash = car_piece_word_of_model(car->model);
+    char dash_line[32] = "";
+    if (dash != NULL) snprintf(dash_line, sizeof dash_line, "dash_from=%s\n", dash);
+    const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=car\nstem=%s\nshort_name=%s\nsound_from=%s\n%sabs=%s\ntraction=%s\nredistributable=0\n%s%s", id,
+                           name, car->file, car->file, sound, dash_line, abs, traction, paints, texts);
     ModInfo info;
     char reason[160];
     if (n < 0 || (size_t)n >= sizeof card) return fail(why, why_cap, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
@@ -465,6 +477,63 @@ int car_export_cut_names(int index, char *text, size_t cap)
     return cut;
 }
 
+static int drafted(const ExportCar *car, const ExportSource *src)
+{
+    if (car->kind != EXPORT_DRIVABLE || car->model != EXPORT_WARRIOR_MODEL) return 0;
+    char dir[EXPORT_PATH];
+    if (!masks_folder(src, "car_masks", car->folder, dir, sizeof dir)) return 1;
+    char **names;
+    const int count = list_masks(dir, &names);
+    if (count >= 0) free_names(names, count);
+    return count == 0;
+}
+
+typedef struct {
+    const char *dir;
+    int written, failed;
+} Draft;
+
+/* one body texture's draft as the mask's file: the repaint rules' classes (as tools/car_mask_draft.c maps them), the brake lamp's texels (the
+ * entry the race lights) as brake lights so they still light with a mask there */
+static void draft_mask(void *user, int level, const char name[4], int width, int height, const uint8_t *pixels, const uint8_t *keep, const uint8_t rgb[768])
+{
+    (void)rgb;
+    Draft *d = user;
+    const size_t count = (size_t)width * (size_t)height;
+    uint8_t *classes = count > 0 ? malloc(count) : NULL, *png = NULL;
+    for (size_t i = 0; classes != NULL && i < count; i++)
+        classes[i] = pixels[i] == CAR_BRAKE_LAMP_ENTRY ? CAR_MASK_BRAKE : keep[i] == REPAINT_DRAFT_PAINT ? CAR_MASK_PAINT
+                     : keep[i] == REPAINT_DRAFT_SHINE ? CAR_MASK_SHINE : keep[i] == REPAINT_DRAFT_BODY ? CAR_MASK_BODY : CAR_MASK_MATTE;
+    size_t len = 0;
+    char file[32], path[EXPORT_PATH], why[200];
+    snprintf(file, sizeof file, "%.4s%s_mask.png", name, level != 0 ? "_lo" : "");
+    if (classes != NULL && car_mask_write_grey(classes, width, height, &png, &len) && join(path, sizeof path, d->dir, file) && write_file(path, png, len, why, sizeof why))
+        d->written++;
+    else
+        d->failed++;
+    png_free(png);
+    free(classes);
+}
+
+/* the draft masks of `car`, made from its car file `cfm` into `dir` (made) */
+static int draft_masks(const ExportCar *car, const char *cfm, const char *dir, char *why, size_t why_cap)
+{
+    size_t size = 0;
+    uint8_t *data = read_file(cfm, &size, why, why_cap);
+    if (data == NULL) return 0;
+    if (!make_dirs(dir, why, why_cap)) return free(data), 0;
+    char upper[32];
+    size_t u = 0;
+    for (; car->folder[u] != '\0' && u < sizeof upper - 1; u++) upper[u] = (char)toupper((unsigned char)car->folder[u]);
+    upper[u] = '\0';
+    const CarLiveryPass pass = { upper, 0, 0, NULL, NULL };
+    Draft d = { dir, 0, 0 };
+    car_livery_draft_whole(data, size, &pass, draft_mask, &d);
+    free(data);
+    if (d.written == 0 || d.failed > 0) return fail(why, why_cap, "the draft masks of %s could not be made from its car file", car->label);
+    return 1;
+}
+
 /* a drivable car: its CFM, PDN and PBS under its own stem, the masks, the dash masks, the card */
 static int build_drivable(const ExportSource *src, const ExportCar *car, const char *dir, char *why, size_t why_cap)
 {
@@ -484,9 +553,14 @@ static int build_drivable(const ExportSource *src, const ExportCar *car, const c
     const char *traction = car_piece_assist("", pbs, pbs_size, CAR_PIECE_PBS_TRACTION) ? "yes" : "no";
     free(pbs);
     char found[EXPORT_PATH];
-    if (!masks_folder(src, "car_masks", car->folder, found, sizeof found)) return fail(why, why_cap, "The game has no masks for it (car_masks/%s).", car->folder);
     if (!join(sub, sizeof sub, dir, "car_masks") || !make_dirs(sub, why, why_cap)) return 0;
-    if (!join(path, sizeof path, sub, leaf(found)) || !copy_masks(found, path, NULL, 0, why, why_cap)) return 0;
+    if (drafted(car, src)) {
+        char cfm[EXPORT_PATH];
+        if (!join(cfm, sizeof cfm, dir, to[0]) || !join(path, sizeof path, sub, car->folder) || !draft_masks(car, cfm, path, why, why_cap)) return 0;
+    } else {
+        if (!masks_folder(src, "car_masks", car->folder, found, sizeof found)) return fail(why, why_cap, "The game has no masks for it (car_masks/%s).", car->folder);
+        if (!join(path, sizeof path, sub, leaf(found)) || !copy_masks(found, path, NULL, 0, why, why_cap)) return 0;
+    }
     if (masks_folder(src, "dash_masks", car->file, found, sizeof found)) {   /* the dash masks go the way `car new` puts them: by the car's stem */
         if (!join(sub, sizeof sub, dir, "dash_masks") || !make_dirs(sub, why, why_cap)) return 0;
         if (!join(path, sizeof path, sub, car->file) || !copy_masks(found, path, NULL, 0, why, why_cap)) return 0;
@@ -514,6 +588,12 @@ static int build_masks(const ExportSource *src, const ExportCar *car, const char
                            "# %s\nid=%s\nname=%s masks\nkind=masks\nmasks=%s\ncfm=original/%s\nexport_sizes=%s\nredistributable=0\n", MADE_FROM, id, car->label, folder, cfm, sizes);
     if (n < 0 || (size_t)n >= sizeof ini) return fail(why, why_cap, "project.ini does not fit");
     return join(path, sizeof path, dir, "project.ini") && write_file(path, (const uint8_t *)ini, (size_t)n, why, why_cap);
+}
+
+int car_export_drafts(const ExportSource *src, int index)
+{
+    const ExportCar *car = car_export_car(index);
+    return car != NULL && drafted(car, src);
 }
 
 int car_export(const ExportSource *src, int index, const char *dir, char *why, size_t why_cap)

@@ -4,10 +4,12 @@
 #include "formats/png.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 enum { PATH = 4096 };
 
@@ -168,7 +170,7 @@ static void compare_file(const char *project, const char *game, MaskChange *c, i
     free(pa), free(pb), free(ma), free(mb);
 }
 
-static int compare_folders(const char *project, const char *game, MaskChanges *out, int dash, char *why, size_t why_cap)
+static int compare_folders(const char *project, const char *game, MaskChanges *out, int dash, int first, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);
     out->dash = dash;
@@ -176,7 +178,8 @@ static int compare_folders(const char *project, const char *game, MaskChanges *o
         snprintf(why, why_cap, "Cannot read the project's masks folder %s", project);
         return 0;
     }
-    if (!list_folder(game, out, 1)) {
+    struct stat st;
+    if (!list_folder(game, out, 1) && !(first && stat(game, &st) != 0 && errno == ENOENT)) {
         memset(out, 0, sizeof *out);
         snprintf(why, why_cap, "The game's masks folder %s is not there: there is nothing to compare with", game);
         return 0;
@@ -197,17 +200,31 @@ static int compare_folders(const char *project, const char *game, MaskChanges *o
 
 int mask_changes_compare(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap)
 {
-    return compare_folders(project, game, out, 0, why, why_cap);
+    return compare_folders(project, game, out, 0, 0, why, why_cap);
+}
+
+int mask_changes_compare_first(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap)
+{
+    return compare_folders(project, game, out, 0, 1, why, why_cap);
 }
 
 int mask_changes_compare_dash(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap)
 {
-    return compare_folders(project, game, out, 1, why, why_cap);
+    return compare_folders(project, game, out, 1, 0, why, why_cap);
+}
+
+int mask_changes_compare_dash_first(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap)
+{
+    return compare_folders(project, game, out, 1, 1, why, why_cap);
 }
 
 int mask_changes_publish(const char *project, const char *game, const MaskChanges *c, int *written, char *why, size_t why_cap)
 {
     *written = 0;
+    if (c->added > 0 && mkdir(game, 0755) != 0 && errno != EEXIST) {   /* the first masks of a car (mask_changes_compare_first) */
+        snprintf(why, why_cap, "cannot make %s", game);
+        return 0;
+    }
     for (int i = 0; i < c->count; i++) {
         const MaskChange *m = &c->item[i];
         if (m->kind != MC_CHANGED && m->kind != MC_NEW) continue;

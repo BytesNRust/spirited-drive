@@ -32,11 +32,16 @@ typedef struct {
  * comparison needs it). */
 int mask_changes_compare(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap);
 
+/* The same for a car the game has no masks for yet (the Warrior): a game folder that is not there counts as empty, so every mask of the project is new. */
+int mask_changes_compare_first(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap);
+
 /* The same for a car's dash folder (art-generated/dash_masks against data/dash_masks/<folder>/): `dash_mask.png`, `dash_color.png`. The files are compared as pictures (the same
  * texels with their colours: a palette with another number of entries, or another PNG encoder, is no change). */
 int mask_changes_compare_dash(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap);
+/* ...and for a car the game has no dash folder for yet, as mask_changes_compare_first. */
+int mask_changes_compare_dash_first(const char *project, const char *game, MaskChanges *out, char *why, size_t why_cap);
 
-/* Copies the changed and the new masks of `c` (as mask_changes_compare listed them) from the folder `project` into the folder `game`, which must be there. `written` gets how many;
+/* Copies the changed and the new masks of `c` (as mask_changes_compare listed them) from the folder `project` into the folder `game`, which is made when it is not there (its parent must be). `written` gets how many;
  * the missing ones (only the game has them) are left alone. 1, or 0 with `why` (the files before the failing one are written). */
 int mask_changes_publish(const char *project, const char *game, const MaskChanges *c, int *written, char *why, size_t why_cap);
 

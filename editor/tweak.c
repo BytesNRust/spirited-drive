@@ -226,11 +226,22 @@ static int apply_colors(const char *dir, const char *repo_data, const char *fold
     return 1;
 }
 
-static int apply_masks(const char *from, const char *to, int dash, int *written, char *why, size_t cap)
+static int compare_dash(const char *from, const char *to, int model, MaskChanges *changes, char *why, size_t cap)
+{
+    return model == EXPORT_WARRIOR_MODEL ? mask_changes_compare_dash_first(from, to, changes, why, cap) : mask_changes_compare_dash(from, to, changes, why, cap);
+}
+
+/* the car's masks (and, above, its dash's) against the game's; the Warrior's may have no folder in the game yet (dep120) */
+static int compare_car(const char *from, const char *to, int model, MaskChanges *changes, char *why, size_t cap)
+{
+    return model == EXPORT_WARRIOR_MODEL ? mask_changes_compare_first(from, to, changes, why, cap) : mask_changes_compare(from, to, changes, why, cap);
+}
+
+static int apply_masks(const char *from, const char *to, int dash, int model, int *written, char *why, size_t cap)
 {
     static MaskChanges changes;
     changes.count = changes.changed = changes.added = changes.unchanged = changes.missing = 0;
-    if (!(dash ? mask_changes_compare_dash(from, to, &changes, why, cap) : mask_changes_compare(from, to, &changes, why, cap))) return 0;
+    if (!(dash ? compare_dash(from, to, model, &changes, why, cap) : compare_car(from, to, model, &changes, why, cap))) return 0;
     return mask_changes_publish(from, to, &changes, written, why, cap);
 }
 
@@ -250,10 +261,10 @@ int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char 
         snprintf(to, sizeof to, "%s/car_masks/%s", repo_data, folder);
         if (!apply_colors(dir, repo_data, folder, atoi(model), out, why, cap)) return 0;   /* first: a table that cannot take the colors stops it before any mask is written */
         snprintf(from, sizeof from, "%s/car_masks/%s", dir, folder);
-        if (is_dir(from) && !apply_masks(from, to, 0, &out->masks, why, cap)) return 0;
+        if (is_dir(from) && !apply_masks(from, to, 0, atoi(model), &out->masks, why, cap)) return 0;
         snprintf(from, sizeof from, "%s/dash_masks/%s", dir, file);
         snprintf(to, sizeof to, "%s/dash_masks/%s", repo_data, file);
-        if (is_dir(from) && !apply_masks(from, to, 1, &out->dash, why, cap)) return 0;
+        if (is_dir(from) && !apply_masks(from, to, 1, atoi(model), &out->dash, why, cap)) return 0;
         return 1;
     }
     if (strcmp(kind, "track") == 0) {
@@ -364,7 +375,7 @@ int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char 
         snprintf(to, sizeof to, "%s/car_masks/%s", base_data, folder);
         if (is_dir(from)) {
             memset(&changes, 0, sizeof changes);
-            if (!mask_changes_compare(from, to, &changes, why, cap)) return 0;
+            if (!compare_car(from, to, atoi(model), &changes, why, cap)) return 0;
             snprintf(from, sizeof from, "car_masks/%s", folder);
             masks_items(out, from, &changes);
         }
@@ -372,7 +383,7 @@ int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char 
         snprintf(to, sizeof to, "%s/dash_masks/%s", base_data, file);
         if (is_dir(from)) {
             memset(&changes, 0, sizeof changes);
-            if (!mask_changes_compare_dash(from, to, &changes, why, cap)) return 0;
+            if (!compare_dash(from, to, atoi(model), &changes, why, cap)) return 0;
             snprintf(from, sizeof from, "dash_masks/%s", file);
             masks_items(out, from, &changes);
         }

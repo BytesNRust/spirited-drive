@@ -1,12 +1,15 @@
 /* See car_export_kit.h. */
 #include "car_export_kit.h"
+#include "psd_manifest.h"
 
+#include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
 #include "formats/exchange.h"
 #include "studio/car_kit.h"
 #include "studio/fsio.h"
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,6 +71,24 @@ void car_export_kit_folder(int index, char *out, size_t cap)
     for (char *p = out; *p != '\0'; ++p) *p = (char)tolower((unsigned char)*p);
 }
 
+/* the kit's draft masks written in its manifest as Studio's own: Convert PSD replaces them, where a PNG it has no line for is kept as somebody's edit */
+static int record_drafts(const char *kit, char *why, size_t cap)
+{
+    char masks[EXPORT_PATH], path[EXPORT_PATH];
+    if (snprintf(masks, sizeof masks, "%s/%s", kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS)) >= (int)sizeof masks ||
+        snprintf(path, sizeof path, "%s/%s", kit, car_kit_path(CAR_KIT_GEN_MANIFEST)) >= (int)sizeof path)
+        return bad(why, cap, "the path is too long", kit);
+    Manifest *m = calloc(1, sizeof *m);
+    DIR *d = m != NULL ? opendir(masks) : NULL;
+    int ok = d != NULL;
+    for (struct dirent *e; ok && (e = readdir(d)) != NULL;)
+        if (e->d_name[0] != '.') ok = manifest_record(m, masks, e->d_name);
+    if (d != NULL) closedir(d);
+    ok = ok && manifest_save(path, m);
+    free(m);
+    return ok ? 1 : bad(why, cap, "cannot write down the draft masks", path);
+}
+
 int car_export_kit(const ExportSource *src, int index, const char *kit, char *why, size_t why_cap)
 {
     const ExportCar *car = car_export_car(index);
@@ -86,6 +107,7 @@ int car_export_kit(const ExportSource *src, int index, const char *kit, char *wh
     if (!ok && why[0] == '\0') snprintf(why, why_cap, "%s", err.message);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     if (!ok && err.message[0] != '\0') snprintf(why, why_cap, "%s", err.message);
+    ok = ok && (!car_export_drafts(src, index) || record_drafts(tmp, why, why_cap));
     if (ok && rename(tmp, kit) != 0) ok = bad(why, why_cap, "cannot make the kit", strerror(errno));
     fsio_remove_tree(project), fsio_remove_tree(piece);
     if (!ok) fsio_remove_tree(tmp);

@@ -3,9 +3,14 @@
  * their bytes and so their sizes. argv[1] is the repository's data/ folder. */
 #include "car_export.h"
 #include "car_project.h"
+#include "formats/car_livery_pass.h"
+#include "formats/car_mask_codec.h"
 #include "formats/car_piece.h"
+#include "formats/cfm_build.h"
 #include "formats/mod_ini.h"
 #include "formats/pbs.h"
+#include "formats/png.h"
+#include "formats/shpi_build.h"
 #include "game/race/car_paint.h"
 #include "test.h"
 
@@ -140,6 +145,28 @@ static void make_game(void)
     write_mask("game/data/car_masks/TSupra/frnt_mask.png", 8, 8, 7);
 }
 
+/* a car file with one body texture, "side" (8 x 8): two texels of the brake lamp's palette entry, the rest the body's red */
+static void write_warrior_cfm(const char *rel)
+{
+    static uint8_t pal[768], side[64], mesh[8] = { 'O', 'R', 'I', 'P', 8, 0, 0, 0 };   /* an empty mesh chunk: the tag and its length */
+    for (int i = 0; i < 256; i++) pal[3 * i] = (uint8_t)i, pal[3 * i + 1] = pal[3 * i + 2] = (uint8_t)(i / 4);
+    memset(side, 200, sizeof side);
+    side[9] = side[10] = 0xfe;
+    const ShpiDescEntry e[4] = { { .name = { '!', 'P', 'A', 'L' }, .type = 0x24, .width = 256, .height = 1, .data = pal, .block_size = SHPI_BLOCK_AUTO },
+                                 { .name = { 's', 'i', 'd', 'e' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 1 },
+                                 { .name = { 'b', 'a', 'c', 'k' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 2 },
+                                 { .name = { 't', 'o', 'p', 'p' }, .type = 0x7b, .width = 8, .height = 8, .data = side, .block_size = SHPI_BLOCK_AUTO, .dir_index = 3 } };
+    uint8_t *shpi = NULL, *cfm = NULL;
+    size_t shpi_len = 0, len = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(shpi_build(e, 4, &shpi, &shpi_len, &err));
+    const uint8_t *const child[CFM_CHILDREN] = { mesh, shpi, mesh, shpi };
+    const size_t clen[CFM_CHILDREN] = { sizeof mesh, shpi_len, sizeof mesh, shpi_len };
+    CHECK(cfm_build(child, clen, &cfm, &len, &err));
+    if (cfm != NULL) write_bytes(rel, cfm, len);
+    free(shpi), free(cfm);
+}
+
 static int index_of(const char *folder)
 {
     for (int i = 0; car_export_car(i) != NULL; ++i)
@@ -208,17 +235,18 @@ static void test_cut_names(void)
 
 static void test_table(const char *repo_data)
 {
-    CHECK_EQ_INT(EXPORT_CARS, 21);
+    CHECK_EQ_INT(EXPORT_CARS, 22);
     CHECK(car_export_car(EXPORT_CARS) == NULL && car_export_car(-1) == NULL);
-    int seen_model[8] = { 0 };
+    int seen_model[12] = { 0 };
     for (int i = 0; i < EXPORT_CARS; ++i) {
         const ExportCar *c = car_export_car(i);
         CHECK(c != NULL);
-        CHECK_EQ_INT(c->kind, i < 8 ? EXPORT_DRIVABLE : i < 20 ? EXPORT_TRAFFIC : EXPORT_POLICE);
+        CHECK_EQ_INT(c->kind, i < 9 ? EXPORT_DRIVABLE : i < 21 ? EXPORT_TRAFFIC : EXPORT_POLICE);
         if (c->kind == EXPORT_DRIVABLE) {
-            CHECK(c->model >= 0 && c->model < 8 && !seen_model[c->model]);
+            CHECK(c->model >= 0 && (c->model < 8 || c->model == 11) && !seen_model[c->model]);   /* the eight, then the Warrior (dep120) */
+            CHECK((c->model == 11) == (i == 8));
             seen_model[c->model] = 1;
-            CHECK(car_paint_count(c->model) > 0);
+            CHECK((car_paint_count(c->model) > 0) == (c->model < 8));   /* the Warrior has no catalogue colours */
         } else {
             CHECK_EQ_INT(c->model, -1);
         }
@@ -230,7 +258,7 @@ static void test_table(const char *repo_data)
         for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) exact |= strcmp(e->d_name, c->folder) == 0;
         if (d != NULL) closedir(d);
         if (strcmp(c->folder, "probe") == 0) CHECK(!exact);
-        else {
+        else if (strcmp(c->folder, "Traffc") != 0) {   /* no masks in the game yet: nothing to be spelt against (car_load.c's spelling) */
             if (!exact) fprintf(stderr, "no folder spelt %s in %s\n", c->folder, dir);
             CHECK(exact);
         }
@@ -396,6 +424,8 @@ static void check_masks_project(const char *rel_dir, const char *folder, const c
     CHECK(!exists(dst));   /* no card: there is no PBS to describe */
 }
 
+static void test_the_warrior(void);
+
 static void test_masks_projects(void)
 {
     ExportSource s = fixture_source();
@@ -438,6 +468,68 @@ static void test_masks_projects(void)
     path_in(dir5, sizeof dir5, "out/stale");
     CHECK(!car_export(&s, index_of("COPMUST"), dir5, why, sizeof why));
     CHECK(strstr(why, "did not finish") != NULL);
+}
+
+/* a mask for the Warrior's top view only, all matte */
+static uint8_t *topp_only(void *user, const char name[4], int level, int width, int height)
+{
+    (void)user;
+    if (level != 0 || memcmp(name, "topp", 4) != 0) return NULL;
+    uint8_t *m = malloc((size_t)width * (size_t)height);
+    if (m != NULL) memset(m, CAR_MASK_MATTE, (size_t)width * (size_t)height);
+    return m;
+}
+
+/* dep120: the game has no masks for the Warrior: its project gets draft ones made from the car file (the brake lamp's texels marked as brake
+ * lights, so they still light), the sound is the traffic bank's, and with masks in the game's data those are copied instead */
+static void test_the_warrior(void)
+{
+    ExportSource s;
+    path_in(s.cd, sizeof s.cd, "game/cd");
+    path_in(s.data, sizeof s.data, "game/data");
+    write_warrior_cfm("game/cd/SIMDATA/CARFAMS/TRAFFC.CFM");
+    write_text("game/cd/SIMDATA/CARFAMS/TRAFFC.PDN", "pdn of the warrior");
+    uint8_t pbs[PBS_SIZE] = { 0 };
+    write_bytes("game/cd/SIMDATA/CARSPECS/TRAFFC.PBS", pbs, sizeof pbs);
+    const int i = index_of("Traffc");
+    CHECK(i == 8);
+    if (i < 0) return;
+    char why[400] = "", dir[1024];
+    CHECK(car_export_available(&s, i, why, sizeof why));
+    path_in(dir, sizeof dir, "warrior");
+    CHECK(car_export(&s, i, dir, why, sizeof why));
+    CHECK(exists("warrior/SIMDATA/CARFAMS/TRAFFC.CFM") && exists("warrior/SIMDATA/CARSPECS/TRAFFC.PBS"));
+    CHECK(has_line("warrior/mod.ini", "stem=TRAFFC"));
+    CHECK(has_line("warrior/mod.ini", "sound_from=traffic"));
+    CHECK(!has_substring("warrior/mod.ini", "(null)") && !has_substring("warrior/mod.ini", "paints=") && !has_substring("warrior/mod.ini", "dash_from="));
+    char path[1100];
+    snprintf(path, sizeof path, "%s/car_masks/Traffc/side_mask.png", dir);
+    size_t n = 0;
+    uint8_t *png = read_all(path, &n), mask[64] = { 0 };
+    uint32_t w = 0, h = 0;
+    CHECK(png != NULL && png_size(png, n, &w, &h) == PNG_OK && w == 8 && h == 8);
+    CHECK(png != NULL && car_mask_parse(png, n, 8, 8, mask));
+    CHECK_EQ_INT(mask[9], CAR_MASK_BRAKE);
+    CHECK_EQ_INT(mask[10], CAR_MASK_BRAKE);
+    CHECK(mask[0] != CAR_MASK_BRAKE);
+    free(png);
+    CHECK(exists("warrior/car_masks/Traffc/side_lo_mask.png"));
+    CHECK(exists("warrior/car_masks/Traffc/back_mask.png") && exists("warrior/car_masks/Traffc/back_lo_mask.png"));
+    CHECK(exists("warrior/car_masks/Traffc/topp_mask.png"));   /* its top view: not a name the catalogue cars have */
+    /* the draft of the top view is of use: the pass the race and the Studio run reads a mask named for it (the two lamp texels it marks matte stop being the lamp's entry) */
+    snprintf(path, sizeof path, "%s/SIMDATA/CARFAMS/TRAFFC.CFM", dir);
+    size_t cfm_size = 0;
+    uint8_t *cfm = read_all(path, &cfm_size);
+    const CarLiveryPass pass = { "TRAFFC", 0, 0, topp_only, NULL };
+    CHECK(cfm != NULL);
+    if (cfm != NULL) CHECK_EQ_INT(car_livery_unlamp(cfm, cfm_size, &pass), 2);
+    free(cfm);
+    make_dirs("game/data/car_masks/Traffc");   /* once the owner's masks are in the game: copied, nothing drafted */
+    write_mask("game/data/car_masks/Traffc/rear_mask.png", 16, 8, 3);
+    path_in(dir, sizeof dir, "warrior2");
+    CHECK(car_export(&s, i, dir, why, sizeof why));
+    same_file("warrior2/car_masks/Traffc/rear_mask.png", "game/data/car_masks/Traffc/rear_mask.png", "the game's own mask");
+    CHECK(!exists("warrior2/car_masks/Traffc/side_mask.png"));
 }
 
 /* every car of the repository's data/car_masks/ exported from its own masks: the project's folder holds exactly what the game's does */
@@ -505,6 +597,7 @@ int main(int argc, char **argv)
     test_source();
     test_available();
     test_drivable();
+    test_the_warrior();
     test_masks_projects();
     test_repository_masks(argv[1]);
     nftw(base, remove_entry, 16, FTW_DEPTH | FTW_PHYS);   /* the scratch folder this test made, and only it */

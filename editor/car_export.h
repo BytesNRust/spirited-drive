@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { EXPORT_PATH = 4096, EXPORT_CARS = 21 };
+enum { EXPORT_PATH = 4096, EXPORT_CARS = 22, EXPORT_WARRIOR_MODEL = 11 };
 
 typedef enum { EXPORT_DRIVABLE = 0, EXPORT_TRAFFIC, EXPORT_POLICE } ExportKind;
 
@@ -20,7 +20,7 @@ typedef struct {
     const char *folder;   /* the folder in data/car_masks, spelt as the game's data has it */
     const char *file;     /* the car file's stem on the game's disc (SIMDATA/CARFAMS/<file>.CFM, in any case) */
     const char *label;    /* what the dialog calls it */
-    int model;            /* a drivable car's race model 0..7; -1 for the others */
+    int model;            /* a drivable car's race model: 0..7, or the Warrior's 11 (dep120); -1 for the others */
 } ExportCar;
 
 /* where the game's files are: `cd` holds SIMDATA/CARFAMS/ (the player's copy of the game's data), `data` holds car_masks/ (the game's own data folder) */
@@ -39,7 +39,7 @@ const ExportCar *car_export_car(int index);
 int car_export_game_file(const char *cd, const char *rel, uint8_t **data, size_t *size, char *why, size_t why_cap);
 void car_export_source(const char *game, const char *user, const char *pref, const char *cd_override, const char *data_override, ExportSource *out);
 
-/* 1 when the car can be exported from `src`; 0 with the reason (English, for the person: what is missing and where it looked) */
+/* 1 when the car can be exported from `src` (the Warrior with no masks in the game's data too: its project gets drafts); 0 with the reason (English, for the person: what is missing and where it looked) */
 int car_export_available(const ExportSource *src, int index, char *why, size_t why_cap);
 
 /* The name of the project folder for the car, such as "p911-original": the folder a dialog's chosen parent gets the project in */
@@ -49,6 +49,9 @@ void car_export_folder_name(int index, char *out, size_t cap);
  * whole, so a failure leaves nothing. 1 with the folder made; 0 with `why`: the car cannot be exported, `dir` exists (a second export into the same folder is
  * refused), or a file could not be read or written. */
 int car_export(const ExportSource *src, int index, const char *dir, char *why, size_t why_cap);
+
+/* 1 when car_export of this car makes draft masks (the Warrior with none in the game's data) instead of copying the game's */
+int car_export_drafts(const ExportSource *src, int index);
 
 /* The colours of a drivable car whose catalogue name is longer than a card's colour names (MOD_INI_PAINT_NAME_MAX characters): the card keeps the first 24. The number of them (0 for a
  * car with none, a traffic car, an unknown index), and in `text` the sentence that says it, for the person ("" when none). Copy to game repo keeps the game's full name. */

@@ -37,8 +37,8 @@ enum {
     RACE_TRAFFIC_PLAYER_MODEL = 0  /* the car the player drives in a race with a traffic or police car to test: the Supra (model 0) */
 };
 
-/* The game's --car is two numbers: a photo (--node, --screenshot) takes the car's model 0..7, a race in a window is Control Central's and takes the menu's number,
- * which 00426620 turns into the model (the menu's 0 is the RX-7, model 7). The menu's number of a model; -1 for one that is not 0..7. */
+/* The game's --car is two numbers: a photo (--node, --screenshot) takes the car's model 0..7 (or the Warrior's 11, the same in both), a race in a window is Control Central's and takes the menu's number,
+ * which 00426620 turns into the model (the menu's 0 is the RX-7, model 7). The menu's number of a model; -1 for one that is not 0..7 or the Warrior's. */
 int car_race_menu_pick(int model);
 /* the label of the car the player drives when `car` is tested: the car itself when it is drivable, else RACE_TRAFFIC_PLAYER_MODEL's; NULL for no car */
 const char *car_race_player_label(const ExportCar *car);
@@ -238,7 +238,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
                          char *why, size_t why_cap);
 /* the job is installing the piece (before the game runs) */
 int car_race_installing(const RaceJob *job);
-/* the car the game's car menu has at `pick` (0..7, its order), NULL past it */
+/* the car the game's car menu has at `pick` (0..7, its order; 11 the Warrior), NULL for a number with no car */
 const ExportCar *car_race_menu_car(int pick);
 
 /* every frame: takes the output, moves a photo job from the probes to the shot, ends the job; 1 while it runs */

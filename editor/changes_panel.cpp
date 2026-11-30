@@ -35,7 +35,9 @@ void masks_changes_section(App *a)
     car_project_masks_dir(&a->car, project, sizeof project);
     snprintf(game, sizeof game, "%s/car_masks/%s", a->export_src.data, oc->folder);
     if (!compared.have || strcmp(compared.key_dir, a->dir) != 0 || compared.key_generation != a->mask.generation || compared.key_refresh != refresh) {
-        compared.have = mask_changes_compare(project, game, &compared.changes, compared.why, sizeof compared.why) != 0;
+        const ExportCar *original = car_race_original_of(&a->car);
+        auto compare = original != nullptr && original->model == EXPORT_WARRIOR_MODEL ? mask_changes_compare_first : mask_changes_compare;
+        compared.have = compare(project, game, &compared.changes, compared.why, sizeof compared.why) != 0;
         snprintf(compared.key_dir, sizeof compared.key_dir, "%s", a->dir);
         compared.key_generation = a->mask.generation;
         compared.key_refresh = refresh;

@@ -150,8 +150,18 @@ static void test_command(void)
         const ExportCar *car = car_export_car(i);
         if (car->kind != EXPORT_DRIVABLE) continue;
         const int pick = car_race_menu_pick(car->model);
-        CHECK(pick >= 0 && pick < 8 && HEAD_TO_HEAD[pick] == car->model);
+        if (car->model == EXPORT_WARRIOR_MODEL) CHECK_EQ_INT(pick, 11);   /* past the table's eight swaps the number is the model (00426620) */
+        else CHECK(pick >= 0 && pick < 8 && HEAD_TO_HEAD[pick] == car->model);
     }
+    /* dep120: the Warrior drives in a window and poses for a photo by the same number; the numbers between the eight and it are no car */
+    CHECK(car_race_menu_car(11) != NULL && car_race_menu_car(11) == car_export_car(index_of("Traffc")));
+    CHECK(car_race_menu_car(8) == NULL && car_race_menu_car(10) == NULL && car_race_menu_car(12) == NULL);
+    s = setup_of("Traffc", "CL1", 0, 0);
+    CHECK(car_race_command(&s, base_env, &c, why, sizeof why) && arg_pair(&c, "--car", "11") && arg_pair(&c, "--type", "0"));
+    car_race_command_free(&c);
+    s = setup_of("Traffc", "CL1", 0, RACE_TICKS_DRIVEN);
+    CHECK(car_race_command(&s, base_env, &c, why, sizeof why) && arg_pair(&c, "--car", "11"));
+    car_race_command_free(&c);
     CHECK_EQ_INT(car_race_menu_pick(-1), -1);
     CHECK_EQ_INT(car_race_menu_pick(8), -1);
     /* a traffic car: a race with traffic (type 1), the first car for the player, the slot followed and the seed of the draw, no dash masks */

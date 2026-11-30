@@ -72,12 +72,12 @@ int car_race_menu_pick(int model)
     static const int MODEL_OF_PICK[8] = { 7, 6, 0, 2, 3, 5, 4, 1 };   /* 00426620: the menu's number to the model (game/race/race_models.c HEAD_TO_HEAD) */
     for (int pick = 0; pick < 8; ++pick)
         if (MODEL_OF_PICK[pick] == model) return pick;
-    return -1;
+    return model == EXPORT_WARRIOR_MODEL ? model : -1;   /* the table swaps nothing past the eight: the Warrior's number is its model (dep120) */
 }
 
 const ExportCar *car_race_menu_car(int pick)
 {
-    for (int i = 0; pick >= 0 && pick < 8 && car_export_car(i) != NULL; ++i)
+    for (int i = 0; pick >= 0 && car_export_car(i) != NULL; ++i)
         if (car_export_car(i)->kind == EXPORT_DRIVABLE && car_race_menu_pick(car_export_car(i)->model) == pick) return car_export_car(i);
     return NULL;
 }

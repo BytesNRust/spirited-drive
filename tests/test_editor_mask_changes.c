@@ -115,6 +115,19 @@ int main(void)
     CHECK(!mask_changes_compare(proj, nowhere, &c, why, sizeof why) && strstr(why, "not there") != NULL);
     CHECK(!mask_changes_compare(nowhere, game, &c, why, sizeof why) && strstr(why, "Cannot read") != NULL);
 
+    /* dep120: a car the game has no masks for yet (the Warrior): a game folder that is not there counts as empty, and the copy makes it */
+    char first[700];
+    snprintf(first, sizeof first, "%s/first", base);
+    CHECK(mask_changes_compare_first(proj, first, &c, why, sizeof why) && c.added > 0 && c.changed == 0 && c.missing == 0);
+    int made = -1;
+    CHECK(mask_changes_publish(proj, first, &c, &made, why, sizeof why) && made == c.added);
+    CHECK(mask_changes_compare(proj, first, &c, why, sizeof why) && c.added == 0 && c.changed == 0);
+    CHECK(!mask_changes_compare_first(nowhere, game, &c, why, sizeof why) && strstr(why, "Cannot read") != NULL);
+    char notdir[700];
+    snprintf(notdir, sizeof notdir, "%s/first/added_mask.png", base);
+    CHECK(!mask_changes_compare_first(proj, notdir, &c, why, sizeof why));   /* there, but no folder: not the same as not there */
+    CHECK(mask_changes_compare_dash_first(proj, nowhere, &c, why, sizeof why) && c.dash && c.count == 0);   /* the dash folder too (these are not dash files) */
+
     /* Copy to game repo: the changed and the new are written into the game's folder, the unchanged and the missing are not, and the project is not touched */
     int written = -1;
     CHECK(mask_changes_compare(proj, game, &c, why, sizeof why));

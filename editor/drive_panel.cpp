@@ -31,11 +31,13 @@ void car_combo(App *a)
     ImGui::SameLine();
     ImGui::SetNextItemWidth(-FLT_MIN);   // the rest of the line: the tab is narrow beside Road profile at 960 x 600
     if (ImGui::BeginCombo("##drivecar", now != nullptr ? now->label : "")) {
-        for (int pick = 0; car_race_menu_car(pick) != nullptr; ++pick)
-            if (ImGui::Selectable(car_race_menu_car(pick)->label, pick == a->drive_pick)) {
+        for (int pick = 0; pick <= EXPORT_WARRIOR_MODEL; ++pick) {   // the eight, then the Warrior's number
+            const ExportCar *car = car_race_menu_car(pick);
+            if (car != nullptr && ImGui::Selectable(car->label, pick == a->drive_pick)) {
                 a->drive_pick = pick;
                 ImGui::MarkIniSettingsDirty();
             }
+        }
         ImGui::EndCombo();
     }
 }

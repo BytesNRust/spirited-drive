@@ -17,9 +17,10 @@ studio() { "$editor" "$@" --cd "$orig" --art-dir "$work/art" --user "$work/u" --
 opts="--port-data $work/r/data"
 
 track_part() {
-# the list: the 21 cars and the 16 tracks, none with a tweak yet
+# the list: the 22 cars and the 16 tracks, none with a tweak yet
 studio $opts --frames 4 --steps tweak-list || fail "tweak-list: $(tail -3 "$work/log")"
-[ "$(grep -c '^tweak row:' "$work/log")" -eq 37 ] || fail "the list has $(grep -c '^tweak row:' "$work/log") rows, not 37"
+[ "$(grep -c '^tweak row:' "$work/log")" -eq 38 ] || fail "the list has $(grep -c '^tweak row:' "$work/log") rows, not 38"
+grep -q '^tweak row: Warrior PTO E/2 | drivable | - | ' "$work/log" || fail "no Warrior row without a tweak: $(grep 'row: Warrior' "$work/log")"
 grep -q '^tweak row: CY1 | track | - | ' "$work/log" || fail "no CY1 row without a tweak: $(grep 'row: CY1' "$work/log")"
 grep -q '^tweak row: Wagon | traffic | - | ' "$work/log" || fail "no Wagon row (traffic) without a tweak: $(grep 'row: Wagon' "$work/log")"
 
@@ -105,6 +106,18 @@ grep -q '^tweak row: Jetta | traffic | - | from the old workspace' "$work/log" |
 "$editor" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-open-row:Jetta >"$work/log" 2>&1 || fail "old Jetta open: $(tail -3 "$work/log")"
 [ -f "$work/old/ws/tweaks/jetta-tweak/mod.ini" ] || fail "opening the old workspace's Jetta made no tweak"
 diff -r "$work/old/cars" "$work/old/cars.before" >/dev/null 2>&1 || fail "opening the old workspace's car changed its folder"
+
+# dep120: the Warrior, which the game has no masks for: its tweak starts from draft masks, and Apply puts them in a new car_masks/Traffc; no colour goes into the table
+[ ! -e "$work/r/data/car_masks/Traffc" ] || fail "the repo copy has Warrior masks before Apply"
+cp "$work/r/core/formats/car_paint.c" "$work/table.before"
+# dash masks of the owner's own (the game has no dash_masks/TRAFFC either): listed and applied like the body's
+studio $opts --frames 4 --steps tweak-open-row:Traffc || fail "Warrior open: $(tail -4 "$work/log")"
+mkdir -p "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC" && cp "$repo/data/dash_masks/P911/dash_mask.png" "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC/" || fail "Warrior: no dash mask to add"
+studio $opts --frames 4 --steps tweak-open-row:Traffc,tweak-status,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior apply: $(tail -4 "$work/log")"
+[ -f "$work/r/data/car_masks/Traffc/side_mask.png" ] && [ -f "$work/r/data/car_masks/Traffc/topp_mask.png" ] || fail "Warrior: Apply wrote no car_masks/Traffc: $(grep -E '^(status|check|tweak)' "$work/log")"
+cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior: Apply changed the colors table"
+cmp -s "$work/r/data/dash_masks/TRAFFC/dash_mask.png" "$repo/data/dash_masks/P911/dash_mask.png" || fail "Warrior: Apply wrote no dash_masks/TRAFFC: $(grep -E '^(status|check|tweak)' "$work/log")"
+grep -q '^tweak traffc-tweak: same as the game' "$work/log" || fail "after Apply the Warrior's tweak is not the game's: $(grep -A3 '^tweak ' "$work/log")"
 
 # the buttons the list replaces are gone from the menus
 studio $opts --frames 4 --steps print-menu

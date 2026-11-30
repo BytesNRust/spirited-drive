@@ -204,7 +204,7 @@ typedef struct {
     int model_auto_rotate;       /* the Model window's Auto-rotate box (the window keeps drawing at the frame rate while it is on: app_animating) */
     int model_wheels_fixed;      /* a headless run: Slow shows its first frame, so a picture is the same every time */
     InstallJob install;          /* Install (U): the game's installer, run in the background (install_job.h) */
-    int drive_pick;              /* the car Test drive gives the player: the game's car menu's number (0..7, car_race_menu_car); the editor's settings keep it */
+    int drive_pick;              /* the car Test drive gives the player: the game's car menu's number (0..7 or 11, car_race_menu_car); the editor's settings keep it */
     DashPhotos dash;             /* the Preview's dash view: the cockpit photos by day and night, 16:9 and 21:9 (app_dash.h) */
     int preview_dash, preview_wide;   /* the Preview shows the dash view (1) or the textures; its 21:9 (1) or 16:9 photos */
     char dash_stale[320];        /* what is older than its PSD, a sentence ("" when nothing): the Masks window's warning */

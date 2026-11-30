@@ -1,5 +1,5 @@
 #!/bin/sh
-# dep100 item 6: the originals as kits (tools/car_export_kits.c, editor/car_export_kit.c). Every car Export original lists with masks (20) is made a kit in the
+# dep100 item 6: the originals as kits (tools/car_export_kits.c, editor/car_export_kit.c). Every car Export original lists (21: those with masks, and the Warrior with draft ones) is made a kit in the
 # current layout, and each kit builds the original's CFM byte for byte (the exporter says so); the masks in art-generated are the game's data/ bytes (but the
 # stray data/car_masks/<CAR>/dash_mask.png, which no kit carries); a traffic car's kit has the minimal card and no specs; a drivable car's has its specs.
 # `car build` of an original's kit makes its car file only (a preview build: build/piece/SIMDATA/CARFAMS/<STEM>.CFM, the original's bytes) and no package: a
@@ -17,8 +17,8 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 [ -f "$orig/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no DVIPER.CFM"; exit 77; }
 
 "$exporter" "$orig" "$data" "$work/out" >"$work/log" 2>&1 || fail "the export: $(tail -3 "$work/log")"
-grep -q '^20 kits made, 0 failed$' "$work/log" || fail "not 20 kits: $(tail -2 "$work/log")"
-[ "$(grep -c '^cfm .*byte for byte$' "$work/log")" -eq 20 ] || fail "not every kit builds its original's CFM"
+grep -q '^21 kits made, 0 failed$' "$work/log" || fail "not 21 kits: $(tail -2 "$work/log")"
+[ "$(grep -c '^cfm .*byte for byte$' "$work/log")" -eq 21 ] || fail "not every kit builds its original's CFM"
 for stem in p911 dviper wagon copmust axxess; do
     k="$work/out/$stem"
     for f in mod.ini README.txt art-source/mesh/near.obj art-source/mesh/far.obj art-generated/model/near/mesh/mesh.header.tsv model/near/bank/bank.tsv model/far/bank/bank.tsv; do
@@ -36,7 +36,11 @@ grep -q '^stem=WAGON$' "$work/out/wagon/mod.ini" && grep -q '^redistributable=0$
 for stem in wagon copmust; do   # no engine of the eight to take the sound from: the game's traffic sound, so the card shows no problem
     grep -q '^sound_from=traffic$' "$work/out/$stem/mod.ini" || fail "the $stem card has no sound_from=traffic"
 done
-for stem in p911 wagon copmust; do
+[ -f "$work/out/traffc/specs/specs.tsv" ] && [ -f "$work/out/traffc/art-generated/car_masks/side_mask.png" ] || fail "the Warrior's kit has no specs or draft masks"
+# the drafts are Studio's own: written in the manifest, so the first Convert PSD replaces them instead of keeping them as hand edits
+grep -q '^side_mask.png	' "$work/out/traffc/art-generated/.generated.tsv" && grep -q '^topp_mask.png	' "$work/out/traffc/art-generated/.generated.tsv" || fail "the Warrior's drafts are not in the manifest"
+[ ! -e "$work/out/p911/art-generated/.generated.tsv" ] || fail "the 911's copied masks got a manifest"
+for stem in p911 wagon copmust traffc; do
     up=$(echo "$stem" | tr a-z A-Z)
     "$studio" car build "$work/out/$stem" >"$work/log3" 2>&1 || fail "car build of the original $stem: $(cat "$work/log3")"
     cmp -s "$orig/SIMDATA/CARFAMS/$up.CFM" "$work/out/$stem/build/piece/SIMDATA/CARFAMS/$up.CFM" || fail "$stem's preview CFM is not the original's"

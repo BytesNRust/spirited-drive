@@ -546,7 +546,7 @@ static int run_requested(App *a, const Options *o)
         if (done) {
             car_project_masks_dir(&a->car, project, sizeof project);
             snprintf(game, sizeof game, "%s/car_masks/%s", a->export_src.data, car->folder);
-            done = mask_changes_compare(project, game, changes, why, sizeof why);
+            done = (car->model == EXPORT_WARRIOR_MODEL ? mask_changes_compare_first : mask_changes_compare)(project, game, changes, why, sizeof why);
         } else {
             snprintf(why, sizeof why, "--changes needs an open car of the game");
         }
