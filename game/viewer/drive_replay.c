@@ -518,6 +518,10 @@ void drive_replay_set_conditions(int light_time, int weather, int reverse)
 {
     race_conditions.light_time = light_time, race_conditions.weather = weather, race_conditions.reverse = reverse != 0;
 }
+void drive_replay_set_mode(int mode, int rain_grip, int reverse_rows)
+{
+    race_conditions.mode_known = 1, race_conditions.mode = mode, race_conditions.rain_grip = rain_grip != 0, race_conditions.reverse_rows = reverse_rows != 0;
+}
 void drive_replay_set_extras(int moon, int lunar_gravity, int gravel)
 {
     race_conditions.extras_known = 1, race_conditions.moon = moon != 0, race_conditions.lunar_gravity = lunar_gravity != 0, race_conditions.gravel = gravel;

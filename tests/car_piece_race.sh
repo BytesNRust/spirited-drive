@@ -173,6 +173,9 @@ part_giveup() {
     grep -q "finish: 0=TESTCAR" "$work/user/spirited-drive.log" || fail "the whole race with the piece did not finish"
     find "$work/user" -iname 'replay.rpl' | grep -q . && fail "the whole race with the piece wrote Replay.rpl"
     [ -s "$work/user/Replay.rpx" ] || fail "the whole race with the piece kept no Replay.rpx"
+    # its conditions record keeps the mode it ran in (byte 15, bits 0-1: Restomod's 2, plus 1)
+    python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); sys.exit(0 if d[d.rindex(b"TNFSCND1") + 15] & 3 == 3 else 1)' "$work/user/Replay.rpx" ||
+        fail "Replay.rpx does not say it was recorded in Restomod"
 
     keep giveup
 }

@@ -40,6 +40,7 @@
 #include "viewer/drive_joy.h"
 #include "viewer/drive_smoke.h"
 #include "game/sys/port_log.h"
+#include "game/viewer/replay_mode.h"
 #include "game/sys/shape_bank.h"
 #include "game/race/lunar_springs.h"
 #include "game/race/session_rules.h"
@@ -336,11 +337,23 @@ static int drive_field_replay(RaceField *field, int *arcade, const char *data_ro
     return 1;
 }
 
+/* port (replay mode): the wet grip and the reversed rows a replay's record names are its own, the mode's otherwise */
+static int race_rain_grip(void)
+{
+    const int own = replay_of != NULL ? race_replay_play_rain_grip(&replay_of->conditions) : -1;
+    return own >= 0 ? own : port_rain_grip_active();
+}
+static int race_reverse_rows(void)
+{
+    const int own = replay_of != NULL ? race_replay_play_reverse_rows(&replay_of->conditions) : -1;
+    return own >= 0 ? own : port_reverse_rows();
+}
+
 /* The field's port words: the moon's gravity, the rain's grip, the difficulty, the gravel and the pad's, chase's settings. */
 static void drive_field_port(RaceField *field, const char *name, int arcade)
 {
     field->port_lunar_gravity = lunar_gravity_race(name, arcade);
-    field->port_rain_grip = port_rain_grip_active();
+    field->port_rain_grip = race_rain_grip();
     /* port (difficulty.h): the mode's file's level; Original in a link race, a replay's own (the CD's demos: Original) */
     field->port_difficulty = drive_link_on && session_rules_active() != NULL ? difficulty_from_extras(race_extras().difficulty)   /* port (online): the host's */
         : difficulty_resolve(port_extras_load().difficulty, replay_of != NULL ? &replay_of->field.port_difficulty : NULL, drive_link_on);
@@ -368,7 +381,7 @@ static void drive_start_world(const Track *t, const char *data_root, const char 
     drive_sim.race.port_reverse = t->reversed;
     reverse_track_set(t->reversed);
     track_wall_set_inner(t->reversed);   /* the walls where they were */
-    track_wall_set_rows(port_reverse_rows());   /* port (reverse_rows) */
+    track_wall_set_rows(race_reverse_rows());   /* port (reverse_rows) */
     difficulty_running_set(&field->port_difficulty);
     /* port (dep55): the conditions the race's records are marked with (race_records.h) */
     race_records_conditions_set(race_records_conditions_of(port_weather(), drive_snow, field->port_rain_grip, port_light_effects() ? port_light_time() : race_records_original_time(drive_time_of_day),
@@ -539,6 +552,9 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     drive_replay_set_conditions(port_light_time(), port_weather(), t->reversed);   /* port (replay conditions): what the replay of this race is played with */
     port_log("%s: time %d, weather %d, reverse %d\n", replay_of != NULL ? (replay_of->conditions_known ? "replay conditions (recorded)" : "replay conditions (the original's)") : "race conditions", port_light_time(), port_weather(), t->reversed);
     drive_field_port(&field, name, arcade);
+    drive_replay_set_mode(port_settings_profile(), field.port_rain_grip, race_reverse_rows());   /* port (replay mode): what its replay plays in */
+    port_log("%s: %s, rain grip %d, reverse rows %d\n", replay_of != NULL ? "replay mode" : "race mode",
+             port_profile_key((Profile)port_settings_profile()), field.port_rain_grip, race_reverse_rows());
     drive_replay_set_extras(drive_moon(), field.port_lunar_gravity, field.port_rally_gravel);   /* port (replay extras): what its replay plays with */
     port_log("%s: moon %d, gravity %d, gravel %d\n", replay_of == NULL ? "race extras" : replay_extras() != NULL ? "replay extras (recorded)" : "replay extras (now)",
              drive_moon(), field.port_lunar_gravity, field.port_rally_gravel);
@@ -809,7 +825,9 @@ static int play_replay(const char *data_root, const uint8_t *file, size_t size, 
         const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge };
         track_traits_race_set(race.stem, race.added_track, &fields);
     }
+    replay_mode_begin(&race.conditions, race.snow, drive_menus_on);   /* port (replay mode): in the mode it was recorded in */
     const int ok = track_viewer_drive(data_root, race.stem, race.field.entries[0].car, race.field.racers, -1, 0, NULL);
+    replay_mode_end();
     if (piece != NULL) track_traits_race_set(NULL, 0, NULL);
     replay_of = NULL, replay_file = NULL;
     port_conditions_force(0, 0, 0);

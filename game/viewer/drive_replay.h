@@ -74,6 +74,8 @@ void drive_replay_set_snow(int snow);
 
 /* port (replay conditions): the time of day (port_light_time), weather and direction of this race, written after the snow record when the replay is saved */
 void drive_replay_set_conditions(int light_time, int weather, int reverse);
+/* port (replay mode): the mode this race runs in, with its wet grip and reversed rows */
+void drive_replay_set_mode(int mode, int rain_grip, int reverse_rows);
 /* port (replay extras): the moon's textures (the switch), the moon's gravity (0/1) and the gravel (RALLY_GRAVEL_*) this race ran with */
 void drive_replay_set_extras(int moon, int lunar_gravity, int gravel);
 
