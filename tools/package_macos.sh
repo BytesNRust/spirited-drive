@@ -112,6 +112,10 @@ pack_app() {
         icon_key="<key>CFBundleIconFile</key><string>$icon_file</string>"
     fi
 
+    # macOS 15 asks before an app reaches the local network (network races: the game's, not Studio's); this is the text it shows
+    lan_key=""
+    [ "$exe" = tnfs ] && lan_key="<key>NSLocalNetworkUsageDescription</key><string>$name finds and joins network races on your local network.</string>"
+
     cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -129,6 +133,7 @@ pack_app() {
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>© 2026 Bytes &amp; Rust and contributors. GPL-3.0-or-later. Not affiliated with Electronic Arts.</string>
     $icon_key
+    $lan_key
 </dict>
 </plist>
 EOF

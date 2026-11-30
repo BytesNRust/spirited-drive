@@ -20,6 +20,7 @@ grep -q 'TNFS_EDITOR=${{ inputs.studio' "$bt" || fail "Build Test's editor build
 grep -q 'GAME_ONLY=1' "$bt" || fail "Build Test does not package with GAME_ONLY=1 when studio is off"
 grep -q 'check_dmg_contents.sh' "$bt" || fail "Build Test does not check the DMG's contents"
 grep -q 'GAME_ONLY' "$pk" || fail "package_macos.sh does not know GAME_ONLY"
+grep -q 'NSLocalNetworkUsageDescription' "$pk" || fail "the app does not say why it reaches the local network"
 if ! command -v hdiutil > /dev/null 2>&1; then
     [ "$fails" = 0 ] && { echo "SKIPPED-PART: package_game_only: no hdiutil, the DMG part is skipped (the workflow checks are ok)"; exit 0; }
     exit 1
