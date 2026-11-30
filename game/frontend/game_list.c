@@ -39,6 +39,7 @@ typedef struct List {
     char cwd[GAME_LIST_PATH];  /* esp + 0 */
     int8_t cars[GAME_LIST_NAMES];                  /* port (dep59 step 3): each Replay.rpx's ReplayCars */
     char ids[GAME_LIST_NAMES][REPLAY_CARS_ID];     /* ... and the id it names */
+    int8_t modes[GAME_LIST_NAMES];                 /* port (replay mode): the other mode each replay plays in, + 1; 0 none */
 } List;
 
 static uint8_t *name_at(const GameListState *st, int i)
@@ -81,8 +82,10 @@ static void read_added(List *l, GameListState *st, const GameListOps *ops)
 /* port (dep59 step 3): what each Replay.rpx of the list needs, once the list is as it is shown */
 static void added_status(List *l, const GameListState *st, const GameListOps *ops)
 {
+    const int replays = l->mode == GAME_LIST_LOAD_REPLAY || l->mode == GAME_LIST_DELETE_REPLAY;
     for (int16_t k = 0; k < l->count; k++) {
         l->ids[k][0] = '\0';
+        l->modes[k] = replays && ops->replay_mode != NULL ? (int8_t)(ops->replay_mode(ops->ctx, (const char *)name_at(st, k)) + 1) : 0;
         l->cars[k] = replay_label_added((const char *)name_at(st, k)) ? (int8_t)ops->replay_cars(ops->ctx, (const char *)name_at(st, k), l->ids[k])
                                                                       : (int8_t)REPLAY_CARS_OK;
     }
@@ -93,11 +96,13 @@ static void row_text(const List *l, const uint8_t *name, int16_t i, char *text, 
 {
     if (replay_label_added((const char *)name)) {
         replay_label((const char *)name, (ReplayCars)l->cars[i], l->ids[i], text, cap);
-        return;
+        if (!replay_label_plays((ReplayCars)l->cars[i])) return;   /* one that does not play says why */
+    } else {
+        int16_t n = 0;
+        for (; name[n] != '.'; n++) text[n] = (char)name[n];
+        text[n] = 0;
     }
-    int16_t n = 0;
-    for (; name[n] != '.'; n++) text[n] = (char)name[n];
-    text[n] = 0;
+    replay_label_mode(text, cap, l->modes[i] - 1);
 }
 
 /* the path: the working directory, '/', the saves' or replays' directory, '/' made '\', its last character cut */

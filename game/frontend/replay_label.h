@@ -15,5 +15,10 @@ void replay_label(const char *name, ReplayCars status, const char *id, char *out
 int replay_label_plays(ReplayCars status);
 /* 1 when `name` is a Replay.rpx's kind of file: it ends in .RPX, in any case */
 int replay_label_added(const char *name);
+/* port (replay mode): the mode (a Profile) the replay's file plays in (race_replay_play_mode) when it is not `current`; -1 when it is, or with
+ * no file */
+int replay_label_other_mode(const uint8_t *file, size_t size, int current);
+/* " - Stock", " - Restored" or " - Restomod" after the row's words, cut to `cap` with its NUL; nothing for a mode below 0 */
+void replay_label_mode(char *text, size_t cap, int mode);
 
 #endif

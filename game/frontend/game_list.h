@@ -67,6 +67,9 @@ typedef struct GameListOps {
     /* port (dep59 step 4): why a saved game (a tournament) cannot be loaded in the edition in use (edition_rules.h), NULL when it can; NULL
      * op: always */
     const char *(*load_refused)(void *ctx);
+    /* port (replay mode): the mode (a Profile) the replay `name` plays in when it is not the one in use (replay_label_other_mode), else -1;
+     * NULL op: the rows say none */
+    int32_t (*replay_mode)(void *ctx, const char *name);
 } GameListOps;
 
 typedef struct GameListState {

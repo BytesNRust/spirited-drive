@@ -1,8 +1,10 @@
 /* dep59 step 4, T10: a saved game is a tournament (game_list.c's load_game), so in an edition that closes the tournament (edition_rules.h)
  * picking one says why (GameListOps.load_refused) and loads nothing: the game state, config.dat's image and the tournament word stay as
- * they were, and "Load game ?" is not asked. With no reason (the standard edition, a stock one), it loads as the exe does. */
+ * they were, and "Load game ?" is not asked. With no reason (the standard edition, a stock one), it loads as the exe does.
+ * Replay mode: the replay list's row says the mode a replay plays in when it is not the one in use (GameListOps.replay_mode). */
 #include "game/frontend/file_list.h"
 #include "game/frontend/game_list.h"
+#include "game/sys/port_profile.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -14,6 +16,7 @@ typedef struct {
     const char *why;            /* what load_refused answers */
     int keys_asked, loads, asks;
     char banner[96];
+    char row[40];
 } Fake;
 
 static void v(void *c) { (void)c; }
@@ -40,7 +43,8 @@ static const uint8_t *shape(void *c, int32_t b, const char *t)
     return s;
 }
 static void blit_shape(void *c, const uint8_t *s, int32_t x, int32_t y) { (void)c, (void)s, (void)x, (void)y; }
-static void fit(void *c, const char *t, int32_t x, int32_t y, int32_t w) { (void)c, (void)t, (void)x, (void)y, (void)w; }
+static void fit(void *c, const char *t, int32_t x, int32_t y, int32_t w) { (void)x, (void)y, (void)w; snprintf(((Fake *)c)->row, sizeof ((Fake *)c)->row, "%s", t); }
+static int32_t replay_mode(void *c, const char *n) { (void)c; return strcmp(n, "SLOT1.SAV") == 0 ? PROFILE_RESTOMOD : -1; }
 static void blit_pic(void *c, int32_t s) { (void)c, (void)s; }
 static void blit_at(void *c, int32_t s, int32_t x, int32_t y) { (void)c, (void)s, (void)x, (void)y; }
 static void blit_masked(void *c, const uint8_t *s) { (void)c, (void)s; }
@@ -67,7 +71,7 @@ static void fade(void *c, int32_t v) { (void)c, (void)v; }
 static int32_t cars(void *c, const char *n, char *id) { (void)c, (void)n, (void)id; return 0; }
 static const char *refused(void *c) { return ((Fake *)c)->why; }
 
-static void run(Fake *f, uint8_t *game, uint8_t *config, int16_t *tournament)
+static void run_list(int32_t mode, Fake *f, uint8_t *game, uint8_t *config, int16_t *tournament)
 {
     static uint8_t names[(GAME_LIST_NAMES + 1) * FILE_LIST_NAME], kept[GAME_LIST_STATE], controls[0x1a];
     static char replay[16];
@@ -82,8 +86,23 @@ static void run(Fake *f, uint8_t *game, uint8_t *config, int16_t *tournament)
         .flip = v, .pointer_show = v, .deadline_passed = one, .wait = v, .pointer_buttons = zero, .pointer_activate_if_moved = v, .music = v,
         .key = key, .pointer_click = v, .yes_no = yes_no, .remove_file = rm, .banner_wait = banner, .game_load = game_load,
         .music_fade_to = fade, .pointer_redraw = v, .pointer_off = v, .blit_masked = blit_masked, .picture_free = free_pic, .free = free_pic,
-        .replay_cars = cars, .ctx = f, .load_refused = refused };
-    (void)game_list_screen(GAME_LIST_LOAD_GAME, &st, &ops);
+        .replay_cars = cars, .ctx = f, .load_refused = refused, .replay_mode = replay_mode };
+    (void)game_list_screen(mode, &st, &ops);
+}
+
+static void run(Fake *f, uint8_t *game, uint8_t *config, int16_t *tournament) { run_list(GAME_LIST_LOAD_GAME, f, game, config, tournament); }
+
+static void test_replay_row_says_its_mode(void)
+{
+    static uint8_t game[GAME_LIST_STATE], config[0xac];
+    int16_t tournament = 0;
+    Fake f;
+    memset(&f, 0, sizeof f);
+    run(&f, game, config, &tournament);   /* a saved game's row: no mode */
+    CHECK(strcmp(f.row, "SLOT1") == 0);
+    memset(&f, 0, sizeof f);
+    run_list(GAME_LIST_DELETE_REPLAY, &f, game, config, &tournament);
+    CHECK(strcmp(f.row, "SLOT1 - Restomod") == 0);
 }
 
 static void test_refused_in_an_edition(void)
@@ -121,5 +140,6 @@ int main(void)
 {
     test_refused_in_an_edition();
     test_loaded_otherwise();
+    test_replay_row_says_its_mode();
     return TEST_REPORT();
 }
