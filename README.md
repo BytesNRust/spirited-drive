@@ -52,8 +52,6 @@ The game it could have been with a few more years of development: dozens of addi
 
 **Always in the workshop.** Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. The engine is solid; this is art and tuning, and it gets better with every update. Stock '96 and Restored '96 are not affected.
 
-**Network races** work in all three modes, over your LAN or the internet, **on macOS, Windows and Linux**. They are **very beta**: they have had little testing, so expect problems and tell us what you find.
-
 **The engine is open, and an editor is coming.** We did not only rebuild the game: we opened it up. **Spirited Drive Studio** *(work in progress, not available to download yet)* is the editor that goes with it. It will let you tweak what is already in the game, and build entirely new cars and tracks with your own art.
 
 ## Customize Game: the garage door is open
@@ -69,6 +67,17 @@ One screen for everything the original hid behind typed codes and for what we ad
 - **Seeing behind** (Restomod): the full 360 camera with a Look back button, and a mirror in the bumper view as in the cockpit view.
 - **More cameras** (Restomod): the replay cameras while you race, and the police radar in the exterior views.
 - **Your dash**: speed in mph or km/h, and the map, the gear lever or nothing in the dash box.
+
+## Network races
+
+**Network races** work in all three modes, **on macOS, Windows and Linux**, and are made for your **LAN**: start the game on each machine, and the games on your network appear in a list. If one does not show up, start the joiner with the host's address (`--net-host IP:PORT`). They are **very beta**: they have had little testing, so expect problems and tell us what you find. [How to play](docs/online.md).
+
+### Over the internet: experimental
+
+> **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
+> Play only with people you trust, and close the forwarded port afterwards.
+
+The host has to forward a UDP port on their router. [The steps](docs/online.md#playing-over-the-internet-experimental).
 
 ## Install
 

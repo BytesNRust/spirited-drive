@@ -1,27 +1,13 @@
-# Online games (LAN and internet)
+# Network games (LAN, and experimental internet play)
 
 A link game is the original's own: one machine hosts, up to seven join, and every machine runs the race from the same setup and the players' inputs.
-Spirited Drive carries it over UDP (`--net-port N`, `--net-host IP:PORT` for a game the LAN's broadcast does not reach).
+Spirited Drive carries it over UDP. It is made for a **LAN**: machines on the same home or office network find each other by
+themselves. [Playing over the internet](#playing-over-the-internet-experimental) is possible, but experimental.
 
-## Playing a network game
+## Playing on a LAN
 
-Two or more machines race over UDP (the macOS, Windows and Linux builds; the web
-build has no network). Each machine runs its own copy. Without options the game
-finds games on the LAN by itself; to give it options, start it from a terminal:
-
-```sh
-"/Applications/Spirited Drive.app/Contents/MacOS/tnfs" [--net-port N] [--net-host IP:PORT]...   # the macOS app
-./build/native/tnfs [--net-port N] [--net-host IP:PORT]...                                      # a build of your own
-```
-
-On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
-
-- `--net-port N`: the UDP port this machine uses, 15000 by default.
-- `--net-host IP:PORT`: also look for games at this address, besides the LAN
-  (up to 8). Needed when the machines are not on the same LAN, or the LAN
-  broadcast does not reach.
-- Without flags, a machine finds games by a broadcast to the LAN on its own
-  port, so on a LAN keep the same port on every machine.
+Two or more machines on the same network (the macOS, Windows and Linux builds; the web build has no network). Each machine
+runs its own copy. Start the game as usual: no options are needed, and the games on the LAN appear in a list.
 
 In the menus:
 
@@ -35,18 +21,43 @@ In the menus:
 **View only** on Network Setup (Yes) joins a game to watch it, with no car.
 Set it before Select game.
 
-Firewall: allow incoming UDP on the port (15000) on every machine. Over the
-internet, the host's router must forward that UDP port to the host. On Windows, allow the game when the firewall
+Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
 
-If the machines don't see each other:
-- try another network: guest Wi-Fi networks often keep devices apart;
-- check they use the same port, or start the joiner with
-  `--net-host HOST_IP:PORT`;
-- check that the firewall lets UDP through on that port, on both machines;
-- look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that
-  cannot be opened says `net_udp_open: port N: ...` (for example, already in use), and
-  lines starting `net:` say what was sent, heard and could not be sent.
+### If a LAN game does not show up
+
+- Try another network: guest Wi-Fi networks often keep devices apart.
+- Check that the firewall lets UDP through on the port, on both machines.
+- Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
+- Still nothing: start the joiner with the host's address, `--net-host HOST_IP:PORT`. Some networks do not pass the
+  broadcast the list relies on.
+- Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
+  `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
+  could not be sent.
+
+To give the game options, start it from a terminal:
+
+```sh
+"/Applications/Spirited Drive.app/Contents/MacOS/tnfs" [--net-port N] [--net-host IP:PORT]...   # the macOS app
+./build/native/tnfs [--net-port N] [--net-host IP:PORT]...                                      # a build of your own
+```
+
+On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
+
+- `--net-port N`: the UDP port this machine uses, 15000 by default.
+- `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8).
+
+## Playing over the internet (experimental)
+
+> **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
+> Play only with people you trust, and close the forwarded port afterwards.
+
+The LAN is what network games are made for. Over the internet:
+
+1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
+   must allow it.
+2. Each joiner starts with `--net-host HOST_PUBLIC_IP:PORT` (see above), then joins from the list as on a LAN.
+3. When you have finished, remove the port forwarding on the router.
 
 ## What the host decides
 
