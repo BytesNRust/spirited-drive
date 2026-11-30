@@ -110,4 +110,4 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 
 ## Credits
 
-Made by **Bytes & Rust**. Code under the [GPL v3](LICENSE). The game data, names and trademarks belong to their owners. This project is not affiliated with or endorsed by Electronic Arts.
+Made by **Bytes & Rust**. Much of the code is written with AI coding agents, directed, reviewed and tested by the maintainers. Code under the [GPL v3](LICENSE). The game data, names and trademarks belong to their owners. This project is not affiliated with or endorsed by Electronic Arts.
