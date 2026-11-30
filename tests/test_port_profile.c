@@ -237,6 +237,18 @@ static void test_free_keys(void)
     }
 }
 
+/* port (online): the keys a guest may not change while in a host's game: what the host's rules carry (session_rules.h), whatever the mode */
+static void test_keys_the_session_holds(void)
+{
+    static const char *const HELD[] = { "explode", "nitro", "turbo", "lunar_gravity", "lunar_springs", "extra_liveries", "unlock_level", "difficulty", "weather", "light_time", "reverse",
+                                        "rain_grip", "snow_weather", "rally_gravel", "variant_mirror", "variant_rally", "variant_reverse" };
+    static const char *const OWN[] = { "fullscreen", "units", "scale", "format", "refresh_hz", "render_bands", "fov_adjust", "render_scale", "view_ultra", "perspective", "texture_filter",
+                                       "fog", "light_effects", "warrior", "warrior_rival", "no_assists", "bumper_mirror", "bumper_radar", "follow_camera", "replay_cameras",
+                                       "car_markers", "stats_overlay", "dash_box", "start", "no_movies", "update_check" };
+    for (size_t i = 0; i < sizeof HELD / sizeof HELD[0]; i++) CHECK(port_session_holds_key(HELD[i]));
+    for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) CHECK(!port_session_holds_key(OWN[i]));
+}
+
 /* the bytes of a user file, or "" */
 static const char *file_text(const char *name)
 {
@@ -455,6 +467,7 @@ int main(void)
     test_names_and_monitor();
     test_tables();
     test_free_keys();
+    test_keys_the_session_holds();
     test_reading();
     test_saving();
     test_modes_remember();
