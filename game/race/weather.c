@@ -9,14 +9,12 @@
 #include <string.h>
 
 enum {
-    DROPS_640x480 = 240,       /* the count in a 640 x 480 view; more pixels, more drops */
-    DROPS_FX_640x480 = 45,      /* rain_fx: few, a hint of rain and not its main element (the references' streaks are barely there) */
+    DROPS_FX_640x480 = 45,      /* the count in a 640 x 480 view, more pixels more drops; few, a hint of rain and not its main element (the references' streaks are barely there) */
     DROPS_MAX = 2000,
     FALL_MIN = 5200,           /* a streak's fall a tick, of 65536 box heights: 7 to 12 ticks across */
     FALL_RANGE = 3600,
     LENGTH_MIN = 28,           /* a streak's length in 480ths of the box height */
-    LENGTH_RANGE = 24,
-    SLANT_DIVISOR = 5          /* the tail's push to the right: length / 5 */
+    LENGTH_RANGE = 24
 };
 
 int weather_named(const char *name)
@@ -130,13 +128,6 @@ static uint32_t hash(uint32_t drop, uint32_t which)
     return h;
 }
 
-int weather_rain_count(int32_t box_w, int32_t box_h)
-{
-    if (box_w <= 0 || box_h <= 0) return 0;
-    const int64_t n = (int64_t)DROPS_640x480 * box_w * box_h / (640 * 480);
-    return n > DROPS_MAX ? DROPS_MAX : n < 1 ? 1 : (int)n;
-}
-
 int weather_rain_count_fx(int32_t box_w, int32_t box_h)
 {
     if (box_w <= 0 || box_h <= 0) return 0;
@@ -147,21 +138,6 @@ int weather_rain_count_fx(int32_t box_w, int32_t box_h)
 int weather_rain_width(int scale)
 {
     return scale < 1 ? 1 : scale;
-}
-
-void weather_rain_streak(int drop, uint32_t tick, int32_t box_w, int32_t box_h, int32_t out[4])
-{
-    const uint32_t d = (uint32_t)drop;
-    const uint32_t fall = FALL_MIN + hash(d, 1) % FALL_RANGE;
-    const uint32_t phase = hash(d, 2) & 0xffff;
-    const int32_t column = (int32_t)((int64_t)(hash(d, 3) & 0xffff) * box_w >> 16);
-    const int32_t length = box_h * (LENGTH_MIN + (int32_t)(hash(d, 4) % LENGTH_RANGE)) / 480;
-    const uint32_t along = (phase + fall * tick) & 0xffff;   /* the head's way down the box, of 65536 */
-    const int32_t head = (int32_t)((int64_t)along * box_h >> 16);
-    out[2] = column - head / SLANT_DIVISOR;
-    out[3] = head;
-    out[0] = out[2] + length / SLANT_DIVISOR;
-    out[1] = head - length;
 }
 
 /* ---- rain_fx: streaks by speed and light ---- */

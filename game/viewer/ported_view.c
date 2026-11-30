@@ -198,7 +198,7 @@ static void draw_followed_car(const PortedCamera *pc, int ahead_drawn)
     row_draw(NULL, car, 0);
 }
 
-/* port (weather): the rain over the drawn view, under the 2D layer: the speed-following streaks and the lens at night (rain_fx), else the plain streaks */
+/* port (weather): the rain or snow over the drawn view, under the 2D layer: the speed-following streaks and the lens (rain_fx; without it no streaks), or the flakes */
 static void rain_over_view(uint8_t *pixels, const int32_t box[4], const View *view, int32_t rs, const WeatherTables *wt)
 {
     WiperPass wiper_now;
@@ -235,8 +235,6 @@ static void rain_over_view(uint8_t *pixels, const int32_t box[4], const View *vi
         } else
             weather_snow_draw(pixels, view_screen_w, box, rs, (uint32_t)anim_tick, snow_level(), rain_open, wt->rain4[WEATHER_RAIN_LEVELS - 1]);
     }
-    else if (wt != NULL && weather_wet(weather))   /* port (weather): the streaks over the whole view, under the 2D layer */
-        weather_rain_draw(pixels, view_screen_w, box, rs, (uint32_t)anim_tick, wt->rain, weather == WEATHER_STORM, port_rain_v2());
     if (wipers != NULL) wiper_draw(pixels, view_screen_w, box, wipers, (uint32_t)anim_tick, weather_hooks_wiper_dark(object_pixels.palette));   /* port (wipers): over the drops, under the dash */
 }
 

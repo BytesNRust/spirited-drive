@@ -69,7 +69,7 @@ typedef struct {
     int reverse_rows;    /* a reversed TR3 reads the tunnel rows in the order their polygon tables were made for, so the roof and walls keep their shape */
     int city_lift;    /* 1: with the baked light and headlights, the City nights (CY1..CY3) are brought under a higher ceiling (.42); an older file's higher steps read as 1; 0 the exe's darkness (ceiling .35) */
     int vegas_lift;    /* 1: the same for Lost Vegas' night (ceiling .80, its dark floor lifted); an older file's higher steps read as 1; 0 the exe's */
-    int rain_fx;    /* with weather=rain, the rain's streaks follow the car's speed (spokes from the vanishing point) and are lit by the headlights at night; 0 phase 1's fixed streaks */
+    int rain_fx;    /* with weather=rain, the rain's streaks follow the car's speed (spokes from the vanishing point) and are lit by the headlights at night; 0 no streaks drawn */
     int rain_grip;    /* with weather=rain, the road's grip is reduced; records of a wet race are kept apart */
     int finish_gate_light;    /* 1: at night the stage tracks' CHECKPOINT / FINISH gate banner keeps its daylight look, lit against the dark (finish_gate_light.h); 0 the exe's */
     int gauge_light;    /* 0..5: at night the lit parts of the dash gauges take a colour (1 greenish, 2 reddish, 3 orange, 4 bluish, 5 the car's: the colours painted in the dash's dash_color.png, orange where none); 0 the exe's untinted white */

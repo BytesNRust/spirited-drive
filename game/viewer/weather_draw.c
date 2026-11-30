@@ -44,29 +44,6 @@ void weather_sky_fade(uint8_t *pixels, int32_t pitch, int32_t left, int32_t righ
     }
 }
 
-void weather_rain_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], int scale, uint32_t tick, const uint8_t table[256], int storm, int v2)
-{
-    const int32_t w = box[2] - box[0], h = box[3] - box[1];
-    const int width = weather_rain_width(scale);
-    const int drops = weather_rain_scaled(weather_rain_count(w, h), storm, v2);
-    for (int i = 0; i < drops; i++) {
-        int32_t s[4];
-        weather_rain_streak(i, tick, w, h, s);   /* (x0, y0) the tail, (x1, y1) the head */
-        const int32_t dy = s[3] - s[1];
-        if (dy <= 0) continue;
-        for (int32_t y = s[1]; y <= s[3]; y++) {
-            if (y < 0 || y >= h) continue;
-            const int32_t x = s[0] + (int32_t)((int64_t)(s[2] - s[0]) * (y - s[1]) / dy);
-            for (int k = 0; k < width; k++) {
-                const int32_t px = x + k;
-                if (px < 0 || px >= w) continue;
-                uint8_t *p = pixels + (size_t)(box[1] + y) * (size_t)pitch + (size_t)(box[0] + px);
-                *p = table[*p];
-            }
-        }
-    }
-}
-
 void weather_snow_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], int scale, uint32_t tick, int level, int open, const uint8_t table[256])
 {
     const int32_t w = box[2] - box[0], h = box[3] - box[1];

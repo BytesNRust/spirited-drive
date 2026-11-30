@@ -22,39 +22,14 @@ static void test_names(void)
     CHECK(strcmp(weather_name(99), "clear") == 0);
 }
 
-static void test_rain_is_a_function_of_drop_and_tick(void)
-{
-    int32_t a[4], b[4];
-    weather_rain_streak(7, 123, 640, 480, a);
-    weather_rain_streak(7, 123, 640, 480, b);
-    CHECK(memcmp(a, b, sizeof a) == 0);
-    weather_rain_streak(7, 124, 640, 480, b);
-    CHECK(b[3] != a[3]);                              /* the tick moves it */
-    weather_rain_streak(8, 123, 640, 480, b);
-    CHECK(b[2] != a[2] || b[3] != a[3]);              /* the drops differ */
-}
-
 static void test_rain_bounds_and_scale(void)
 {
-    for (int drop = 0; drop < 300; drop++)
-        for (uint32_t tick = 0; tick < 40; tick += 7) {
-            int32_t s[4];
-            weather_rain_streak(drop, tick, 640, 480, s);
-            CHECK(s[3] >= 0 && s[3] < 480);                       /* the head is inside the box's rows */
-            CHECK(s[1] < s[3]);                                   /* the tail is above it */
-            CHECK(s[2] <= 640 && s[2] > -200);
-        }
-    int32_t one[4], two[4];
-    weather_rain_streak(5, 77, 640, 480, one);
-    weather_rain_streak(5, 77, 1280, 960, two);            /* the same drop in the same view at scale 2 */
-    CHECK(two[3] == 2 * one[3] || two[3] == 2 * one[3] + 1 || two[3] == 2 * one[3] - 1);
     CHECK_EQ_INT(weather_rain_width(2), 2);
     CHECK_EQ_INT(weather_rain_width(0), 1);
-    CHECK_EQ_INT(weather_rain_count(0, 480), 0);
-    CHECK(weather_rain_count(1280, 960) == 4 * weather_rain_count(640, 480));
-    CHECK(weather_rain_count_fx(640, 480) * 10 < weather_rain_count(640, 480) * 7 && weather_rain_count_fx(640, 480) > 0);   /* the speed-following rain is sparser */
+    CHECK_EQ_INT(weather_rain_count_fx(0, 480), 0);
+    CHECK(weather_rain_count_fx(1280, 960) == 4 * weather_rain_count_fx(640, 480) && weather_rain_count_fx(640, 480) > 0);
     CHECK(weather_rain_blend(0) == 0.0f && weather_rain_blend(WEATHER_SPOKE_TURNED << 16) == 1.0f && weather_rain_blend(6 << 16) > 0.0f);
-    CHECK(weather_rain_count(1, 1) >= 1 && weather_rain_count(100000, 100000) <= 2000);
+    CHECK(weather_rain_count_fx(1, 1) >= 1 && weather_rain_count_fx(100000, 100000) <= 2000);
 }
 
 static void test_sky_meets_the_fog_at_the_horizon(void)
@@ -471,7 +446,6 @@ int main(void)
     test_fog_curve_default();
     test_fog_for_tint();
     test_names();
-    test_rain_is_a_function_of_drop_and_tick();
     test_rain_bounds_and_scale();
     test_sky_meets_the_fog_at_the_horizon();
     test_rain_v2();

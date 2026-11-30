@@ -36,7 +36,6 @@ const WeatherTables *weather_tables_for(const TrackArt *art, int weather, int sn
     memcpy(wt.levels, scratch, sizeof wt.levels);
     weather_rain_colour(rain);
     modern_fog_tables(art->palette, rain, scratch);
-    memcpy(wt.rain, scratch[WEATHER_STREAK_LEVEL], sizeof wt.rain);
     for (int l = 0; l < WEATHER_RAIN_LEVELS; l++) memcpy(wt.rain4[l], scratch[weather_rain_level_fog(l)], 256);
     { const uint8_t dark[3] = { 20, 26, 36 };
       modern_fog_tables(art->palette, dark, scratch);

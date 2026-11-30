@@ -24,7 +24,7 @@ const char *weather_name(int weather);   /* "clear" for a value out of range */
 /* The colours the weather moves the view to, in the palette's scale. `base` is the track's horizon-foot fog colour. */
 void weather_fog_colour(int weather, const uint8_t base[3], uint8_t out[3]);   /* the land's far end */
 void weather_sky_colour(int weather, const uint8_t fog[3], uint8_t out[3]);    /* the sky's, at WEATHER_SKY_LEVEL */
-void weather_rain_colour(uint8_t out[3]);                                      /* a streak's, at WEATHER_STREAK_LEVEL */
+void weather_rain_colour(uint8_t out[3]);                                      /* a streak's */
 
 /* port (weather_fog, the owner's wish from Colin McRae): with snow (`snow` is a SNOW_* level of weather_snow.h, 0 none) and in the rain storm the fog is not the rain's dark grey haze. `variant` is the
  * setting: 0 the same as the functions above (the rain's fog in all of rain, storm, snow and snow storm); 1 the snow's fog a snow white, closer, with the fog weather's exponential curve, the snow storm's
@@ -60,23 +60,19 @@ enum {
     WEATHER_SKY_FADE_TAN = 20,     /* a hundredth of the ray's rise (over its run) where the sky is whole its own: 0.20 */
     WEATHER_SKY_LEVEL = 11,        /* of MODERN_FOG_LEVELS - 1 = 15: how far the sky goes to its colour */
     WEATHER_RAIN_SKY_LEVEL = 8,
-    WEATHER_STREAK_LEVEL = 7,
     WEATHER_FOG_END = 4200,        /* the camera depth where the fog is whole (the track's: about 780 a segment drawn) */
     WEATHER_FOG_START = 250,
     WEATHER_RAIN_FOG_END = 12000,  /* rain's haze, only where Modern 3D is on */
     WEATHER_RAIN_FOG_START = 1500
 };
 
-/* The streaks of a view box_w x box_h (pixels) at `tick`: how many, and streak i as the line tail (x0, y0) .. head (x1, y1)
- * relative to the box (the ends may lie outside it; the caller clips). The box is in the pixels of the buffer drawn, so at a render
- * scale the same drop is the same fraction of the box and its length grows with the box; only its width is `scale` pixels. */
-int weather_rain_count(int32_t box_w, int32_t box_h);
-int weather_rain_count_fx(int32_t box_w, int32_t box_h);   /* port (rain_fx): the same box's far fewer streaks of the speed-following rain */
-void weather_rain_streak(int drop, uint32_t tick, int32_t box_w, int32_t box_h, int32_t out[4]);
+/* How many streaks a view box_w x box_h (pixels) has, and their width at a render scale. The box is in the pixels of the buffer drawn, so at a render scale
+ * the same drop is the same fraction of the box and its length grows with the box; only its width is `scale` pixels. */
+int weather_rain_count_fx(int32_t box_w, int32_t box_h);
 int weather_rain_width(int scale);   /* pixels across */
 
 /* port (rain_fx): the streaks follow the car. A drop's streak at `tick` for a car at `speed` (16.16 metres a second, signed) in a box_w x box_h box whose vanishing point
- * is (vx, vy) (box pixels) and whose lens has `focal` pixels: a standing car's is today's, a falling streak; as the car goes faster it turns to a spoke that leaves the
+ * is (vx, vy) (box pixels) and whose lens has `focal` pixels: a standing car's is a falling streak; as the car goes faster it turns to a spoke that leaves the
  * vanishing point outward (all the way at WEATHER_SPOKE_FULL metres a second), longer the faster and the nearer the edge. `out` is tail (x0, y0) .. head (x1, y1)
  * as weather_rain_streak's. A pure function of its arguments: the drop's own numbers do not depend on the speed, so it changes smoothly as the speed does.
  * The streak's brightness `*level` (0 dark .. WEATHER_RAIN_LEVELS - 1 white): by day WEATHER_RAIN_DAY_LEVEL (the phase 1 colour); at night (`night`) by how much of the
