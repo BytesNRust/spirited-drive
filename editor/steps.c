@@ -943,10 +943,11 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
             if ((!found || s->ui_still < UI_STILL_FRAMES) && s->ui_wait++ < (s->ui_patience > 0 ? s->ui_patience : UI_WAIT_FRAMES)) return s->phase = 0, 1;
             s->ui_wait = s->ui_still = 0;
         }
-        if (!found) {
-            if (p == 0) fprintf(stderr, "--steps %s: no such widget drawn\n", name);
+        if (!found && p == 0) {
+            fprintf(stderr, "--steps %s: no such widget drawn\n", name);
             return s->failed = 1, 0;
         }
+        if (!found) wx = s->ui_x, wy = s->ui_y, ww = s->ui_w, wh = s->ui_h;   /* gone under the press (a menu that opens, an item that closes it): the click ends where it began */
         const int span = strncmp(name, "ui-span", 7) == 0;
         const double f0 = strncmp(name, "ui-click", 8) == 0 ? 0.5 : arg[0], f1 = span ? arg[1] : f0;
         const float y = wy + wh * 0.5f, x0 = wx + (float)f0 * ww, x1 = wx + (float)f1 * ww;

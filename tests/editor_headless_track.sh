@@ -259,6 +259,11 @@ grep -q "copy a run of points first" "$work/log" || fail "Paste's refusal does n
 [ "$(grep '^points:' "$work/log" | cut -d' ' -f2 | tr '\n' ' ')" = "5 8 7 " ] || fail "cut did not remove the run and undo bring it back, paste put it in: $(grep '^points:' "$work/log" | cut -c1-40)"
 grep -q "^selected: 0-6$" "$work/log" || fail "Select all did not select every point: $(grep '^selected:' "$work/log")"
 "$editor" "$work/half" --window 960x1200 --user "$work/hu" --frames 2 --steps row:1,cut >"$work/log" 2>&1 && fail "Cut of one point went"
+# the same flow as a person does it: Cmd+X, Cmd+Z, Cmd+A by the keys, then Cut and Paste chosen in the Edit menu
+"$editor" "$work/half" --window 960x1200 --user "$work/hu" --frames 2 --steps row:2,shift-row:4,key:cmd-x,print,key:cmd-z,print,key:cmd-a,print-sel,row:2,shift-row:4,print-sel,ui-click:menu_edit,ui-click:edit_cut,print,row:0,ui-click:menu_edit,ui-click:edit_paste,print,ui-click:menu_edit,ui-click:edit_select_all,print-sel >"$work/log" 2>&1 \
+    || fail "cut and select all by the keys and the menu: $(cat "$work/log")"
+[ "$(grep '^points:' "$work/log" | cut -d' ' -f2 | tr '\n' ' ')" = "5 8 5 7 " ] || fail "the keys and the menu did not cut, undo and paste: $(grep '^points:' "$work/log" | cut -c1-40)"
+[ "$(grep '^selected:' "$work/log" | tr '\n' '/')" = "selected: 0-7/selected: 2-4/selected: 0-6/" ] || fail "Select all by the key and the menu: $(grep '^selected:' "$work/log")"
 # the last point dragged 2 m from the start lands on it; 40 m away it stays where it is let go
 "$editor" "$work/half" --window 960x1200 --user "$work/hu" --frames 2 --steps drag-near:7,0,2,print,undo,drag-near:7,0,40,print >"$work/log" 2>&1 || fail "dragging the end near the start: $(cat "$work/log")"
 [ "$(grep '^points:' "$work/log" | head -1 | awk '{print $NF}')" = "0.000,0.000" ] || fail "the end dragged 2 m from the start did not land on it: $(grep '^points:' "$work/log")"

@@ -614,7 +614,9 @@ void main_menu(App *a)
         }
         ImGui::EndMenu();
     }
-    if (a->kind != APP_KIND_NONE && ImGui::BeginMenu("Edit")) {
+    const bool edit_open = a->kind != APP_KIND_NONE && ImGui::BeginMenu("Edit");
+    if (a->kind != APP_KIND_NONE && !edit_open) ui_probe("menu_edit");
+    if (edit_open) {
         char undo_keys[16], redo_keys[24];
         shortcut_label(undo_keys, sizeof undo_keys, SHORTCUT_MAC, "Z");
         shortcut_label(redo_keys, sizeof redo_keys, SHORTCUT_MAC, "Shift+Z");
@@ -627,7 +629,10 @@ void main_menu(App *a)
             char keys[16];
             shortcut_label(keys, sizeof keys, SHORTCUT_MAC, item.key);
             const bool field = edit_clipboard_ready() != 0, points = !field && a->kind == APP_KIND_TRACK && (item.action != EDIT_PASTE || a->clip_points != nullptr);
-            if (!ImGui::MenuItem(item.label, keys, false, (field && !edit_clipboard_busy()) || points)) continue;
+            static const char *const PROBES[] = { "edit_cut", "edit_copy", "edit_paste", "edit_select_all" };
+            const bool chosen = ImGui::MenuItem(item.label, keys, false, (field && !edit_clipboard_busy()) || points);
+            ui_probe(PROBES[item.action == EDIT_CUT ? 0 : item.action == EDIT_COPY ? 1 : item.action == EDIT_PASTE ? 2 : 3]);
+            if (!chosen) continue;
             if (field) edit_clipboard_do(item.action);
             else if (item.action == EDIT_CUT) app_cut_points(a);
             else if (item.action == EDIT_COPY) app_copy_points(a);
