@@ -2,6 +2,7 @@
 #ifndef TNFS_NET_HOST_H
 #define TNFS_NET_HOST_H
 
+#include "game/frontend/net_journey.h"
 #include "game/race/race_net_games.h"
 #include "game/race/race_net_players.h"
 
@@ -19,6 +20,9 @@ typedef struct NetPlayersDrawOps {
  * 0xf8); style 0: each player's name at (0x3a, 0x113 + 0x12 i), the count
  * (signed) and the block read again each time; none with no list. */
 void net_players_draw(int16_t german, const uint8_t *address, const NetPlayersDrawOps *ops);
+
+/* port: what the box shows under the chosen tile, for the Multiplayer screen */
+typedef enum { NET_BOX_NOTHING, NET_BOX_RACERS, NET_BOX_CHECK } NetBoxInfo;
 
 typedef struct NetHostOps {
     int32_t (*picture_new)(void *ctx, int32_t w, int32_t h, int32_t flags);    /* 0047310c (cdecl) */
@@ -55,6 +59,12 @@ typedef struct NetHostOps {
     void (*picture_free)(void *ctx, int32_t picture);                           /* 004746a0 (cdecl) */
     int32_t (*host)(void *ctx, const char *name);                               /* 00442970: eax (00524df0) */
     int32_t (*connect)(void *ctx, const uint8_t *address);                      /* 00442ad0: eax */
+    /* port, only with join_only: */
+    void (*cover_new)(void *ctx);                             /* the box's New side covered with its frame */
+    void (*status)(void *ctx, int none);                      /* in the empty box: searching, or none found */
+    void (*players_fetch)(void *ctx, const uint8_t *address); /* who is in that race, asked */
+    void (*info)(void *ctx, NetBoxInfo info);                 /* under the tile: who is in the race, or what to check */
+    uint32_t (*now)(void *ctx);                               /* the 100 Hz clock */
     void *ctx;
 } NetHostOps;
 
@@ -67,6 +77,10 @@ typedef struct NetHostState {
     int16_t key;             /* 0050a364: a key 004434d8 kept while the network was asked */
     int32_t bank;            /* 004c5570: option/netset.qfs */
     const char *name;        /* 00524df0: the player's name, the game hosted under it */
+    /* port: the Multiplayer screen's box (Join and Watch): no New; a race picked is copied to *pick and 1 returned, nothing connected;
+     * who is in the picked race shown as soon as it is picked; with no race for 10 s, what to check */
+    int16_t join_only;
+    NetPick *pick;
 } NetHostState;
 
 /* 00453ef4 (all registers kept, from 00454b78): a box over the network

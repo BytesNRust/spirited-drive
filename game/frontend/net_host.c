@@ -47,6 +47,12 @@ typedef struct Box {
     int done;             /* esp + 0x74 */
     uint32_t rest;        /* esp + 0x58: the ticks summed (a dword, compared by its low half) */
     uint16_t k;           /* bx: the last key */
+    /* port, with join_only: */
+    uint32_t empty_since;  /* the clock when the list was last seen to have no race */
+    int none;              /* it had none for 10 s */
+    int moved;             /* the player moved the selection */
+    int fetched;           /* who is in `of` was asked */
+    uint8_t of[NET_PICK_ADDRESS];
 } Box;
 
 static void move_to(const Box *b, const NetHostOps *o)
@@ -61,7 +67,23 @@ static void pick(Box *b, int16_t item)
     b->changed = 1;
 }
 
-static int no_new(const NetHostState *st) { return st->view != 0 || st->no_music != 0; }
+static int no_new(const NetHostState *st) { return st->view != 0 || st->no_music != 0 || st->join_only != 0; }
+
+/* port: the Multiplayer screen's box */
+enum { JOIN_NAME = 145, NONE_AFTER = 1000, INFO_TOP = 0xf8, INFO_W = 0x160, INFO_H = 0xc8 };
+
+static const uint8_t *entry_of(const Box *b, int32_t at) { return b->games->list + at * RACE_NET_GAME_SIZE; }
+
+/* a name too wide for the join box, its end given to "..." */
+static void cut(char *name, size_t room, const NetHostOps *o)
+{
+    size_t n = strlen(name);
+    while (n > 0 && o->text_width(o->ctx, name) > JOIN_NAME && n + 3 < room) {
+        n--;
+        while (n > 0 && name[n - 1] == ' ') n--;
+        memcpy(name + n, "...", 4);
+    }
+}
 
 /* the pointer's spots, the first one it is on taken (the rows all asked) */
 static void follow(Box *b, const NetHostState *st, const NetHostOps *o)
@@ -99,7 +121,7 @@ static void item_lit(const Box *b, const NetHostState *st, const NetHostOps *o)
 }
 
 /* the eight rows from the scroll on, the picked one lit once the box is nearly open */
-static void rows(const Box *b, const NetHostOps *o)
+static void rows(const Box *b, const NetHostState *st, const NetHostOps *o)
 {
     char name[0x60];  /* the original's is 20 bytes on its stack */
     int16_t y = ROW_Y;
@@ -108,6 +130,7 @@ static void rows(const Box *b, const NetHostOps *o)
         if (at >= b->games->count) continue;
         strcpy(name, (const char *)b->games->list + at * RACE_NET_GAME_SIZE);
         if (o->text_width(o->ctx, name) > WIDE_NAME) text_lower(name);
+        if (st->join_only) cut(name, sizeof name, o);
         if (row + 1 == b->selected) {
             if (b->step > 6) o->text_select(o->ctx, 1);
             o->text_fit(o->ctx, name, ROW_X, y, ROW_WIDTH);
@@ -128,6 +151,30 @@ static void present(const NetHostState *st, const NetHostOps *o)
     o->flip(o->ctx);
 }
 
+/* port: under the tile, who is in the picked race (asked as soon as it is picked and again as the games are) or, with none found, what
+ * to check */
+static void join_info(Box *b, const NetHostOps *o)
+{
+    int again = 0;
+    if ((int16_t)b->rest > ASK_AGAIN) {
+        again = 1;
+        b->rest = 0;
+        o->ticks(o->ctx);
+    }
+    o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, INFO_TOP);
+    if (b->selected >= 1 && b->selected <= ROWS && b->selected + b->scroll <= b->games->count) {
+        const uint8_t *const address = entry_of(b, b->scroll + b->selected - 1) + RACE_NET_GAME_ADDRESS;
+        if (again || !b->fetched || memcmp(b->of, address, NET_PICK_ADDRESS) != 0) {
+            memcpy(b->of, address, NET_PICK_ADDRESS);
+            b->fetched = 1;
+            o->players_fetch(o->ctx, b->of);
+        }
+        o->info(o->ctx, NET_BOX_RACERS);
+    } else {
+        o->info(o->ctx, b->none ? NET_BOX_CHECK : NET_BOX_NOTHING);
+    }
+}
+
 /* one pass of the box (all its opening steps while it opens) */
 static void draw(Box *b, NetHostState *st, const NetHostOps *o)
 {
@@ -136,15 +183,23 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
         if (b->step < SHOWN) o->deadline_set(o->ctx, STEP_WAIT);
         o->select(o->ctx, st->screen);
         blit(st, o, "Box1");
+        if (st->join_only) o->cover_new(o->ctx);
         item_lit(b, st, o);
         o->text_select(o->ctx, 0);
-        rows(b, o);
+        rows(b, st, o);
+        if (st->join_only) {
+            if (b->games->count != 0) b->empty_since = o->now(o->ctx), b->none = 0;
+            else if (o->now(o->ctx) - b->empty_since >= NONE_AFTER) b->none = 1;
+            if (b->games->count == 0) o->status(o->ctx, b->none);
+        }
         if (b->step < SHOWN) {
             o->blit_masked(o->ctx, o->shape(o->ctx, st->bank, FRAME[b->step]));
             if (b->step > 5) item_lit(b, st, o);
         }
         if (b->step < OPENED) b->step++;
-        if ((int16_t)b->rest > ASK_AGAIN) {
+        if (st->join_only) {
+            join_info(b, o);
+        } else if ((int16_t)b->rest > ASK_AGAIN) {
             if (b->selected >= 1 && b->selected <= ROWS) {
                 o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, 0xb9);
                 o->players_draw(o->ctx, b->games->list + (b->selected - 1) * RACE_NET_GAME_SIZE + RACE_NET_GAME_ADDRESS);
@@ -166,13 +221,15 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
 }
 
 /* every 200 ticks the games asked again; a row past them goes to the last, or Cancel */
-static void ask_again(Box *b, const NetHostOps *o)
+static void ask_again(Box *b, const NetHostState *st, const NetHostOps *o)
 {
     const int16_t sel = b->selected;
     RaceNetGames *const asked = o->games(o->ctx, TIMEOUT);
     if (asked != NULL) b->games = asked;   /* port: the list kept when the service gives none (it did when the box opened) */
     if (b->games->count != 0) port_log("mark:game_listed\n");   /* port: the test harness's guest waits for it before picking the game */
     if (sel >= 1 && sel <= ROWS && sel > b->games->count) b->selected = b->games->count != 0 ? b->games->count : CANCEL;
+    /* port: a race that shows up in the join box is the one picked, unless the player went somewhere else */
+    if (st->join_only && !b->moved && b->selected == CANCEL && b->games->count != 0) b->selected = b->previous = 1, move_to(b, o);   /* the pointer with it: it lights what it is on */
     b->changed = 1;
 }
 
@@ -249,6 +306,7 @@ static void step_keys(Box *b, const NetHostState *st, const NetHostOps *o)
     if (k == ESCAPE) {
         b->done = 1;
     } else if (k == LEFT || k == RIGHT || k == UP || k == DOWN) {
+        b->moved = 1;
         if (k == LEFT) left(b, st, o);
         else if (k == RIGHT) right(b, o);
         else up_down(b, k, o);
@@ -297,6 +355,10 @@ static void close_box(const Box *b, const NetHostState *st, const NetHostOps *o)
         while (!o->deadline_passed(o->ctx)) {}
     }
     o->deadline_set(o->ctx, WAIT);
+    if (st->join_only) {   /* port: what was under the tile goes with the box */
+        o->select(o->ctx, st->screen);
+        o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, INFO_TOP);
+    }
     o->picture_free(o->ctx, b->under);
     o->select(o->ctx, st->screen);
     o->restore(o->ctx, o->picture_shape(o->ctx, b->behind), 0x166, 0x6c);
@@ -313,9 +375,9 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
 {
     Box b = { .selected = NEW, .previous = NEW, .step = 1, .changed = 1 };
     b.behind = ops->picture_new(ops->ctx, 0xd2, 0x10a, 0);
-    b.under = ops->picture_new(ops->ctx, 0x104, 0xf0, 0);
+    b.under = ops->picture_new(ops->ctx, st->join_only ? INFO_W : 0x104, st->join_only ? INFO_H : 0xf0, 0);
     ops->select(ops->ctx, st->screen);
-    ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.under), 0, 0xb9);
+    ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.under), 0, st->join_only ? INFO_TOP : 0xb9);
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.behind), 0x166, 0x6c);
     if (no_new(st)) b.selected = b.previous = CANCEL;
     b.games = ops->games(ops->ctx, TIMEOUT);
@@ -326,19 +388,29 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
         return 0;
     }
     if (b.games->count != 0) b.selected = b.previous = 1, port_log("mark:game_listed\n");
-    ops->clip(ops->ctx, 0x166, 0xa0, 0x237, 0x176);
+    if (!st->join_only) ops->clip(ops->ctx, 0x166, 0xa0, 0x237, 0x176);
+    else b.empty_since = ops->now(ops->ctx);
     move_to(&b, ops);
     ops->ticks(ops->ctx);
     while (!b.done) {
         follow(&b, st, ops);
         b.rest += (uint32_t)ops->ticks(ops->ctx);
-        if ((int16_t)b.rest > ASK_AGAIN) ask_again(&b, ops);
+        if ((int16_t)b.rest > ASK_AGAIN) ask_again(&b, st, ops);
         if (b.changed) draw(&b, st, ops);
         input(&b, st, ops);
     }
     close_box(&b, st, ops);
     if (b.selected == CANCEL || b.k == ESCAPE) return 0;
     if (b.selected == NEW) return ops->host(ops->ctx, st->name) != 0;
+    if (st->join_only) {
+        if (b.selected < 1 || b.selected > ROWS || b.scroll + b.selected > b.games->count) return 0;
+        const uint8_t *const e = entry_of(&b, b.scroll + b.selected - 1);
+        memcpy(st->pick->address, e + RACE_NET_GAME_ADDRESS, NET_PICK_ADDRESS);
+        size_t n = 0;
+        for (; n + 1 < NET_PICK_NAME && n < RACE_NET_GAME_TEXT - 1 && e[n] != 0; n++) st->pick->name[n] = (char)e[n];
+        st->pick->name[n] = '\0';
+        return 1;
+    }
     if (b.selected >= 1 && b.selected <= ROWS)
         return ops->connect(ops->ctx, b.games->list + (b.scroll + b.selected - 1) * RACE_NET_GAME_SIZE + RACE_NET_GAME_ADDRESS);
     return 0;
