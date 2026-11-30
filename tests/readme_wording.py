@@ -8,10 +8,12 @@ NEVER = ("the original 256 colours", "the original 256 colors", "keeps the origi
          "no look back", "no look-back", "no lookback", "never had a look back", "without a look back", "had no way to look back")   # the exe has a look-back: say what Restomod adds, not that the original lacked it
 MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "All of it in 8-bit.", "they never leave it",
         "very beta", "on macOS, Windows and Linux", "ran out of time", "Always in the workshop.", "not available to download yet", "Turn around: the world is all there.", "Look back", "A mirror where you need it",
-        "the only way to see behind you was the mirror of the cockpit view")
+        "the only way to see behind you was the mirror of the cockpit view",
+        "not encrypted", "at your own risk", "only with people you trust", "close the forwarded port")   # internet play is never offered without its warning
 
 
-NOTES_MUST = ("very beta", "Always in the workshop", "on macOS and Linux")   # the owner's final 0.10.0 notes: no DRAFT mark, the release guard refuses one
+NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Linux and Windows", "not encrypted", "at your own risk", "only with people you trust",
+              "close the forwarded port")   # the release's notes: no DRAFT mark, the release guard refuses one
 
 
 WINDOWS_MUST = ("unknown publisher", "More info", "Run anyway", "Bring your own CD", "Network races are very beta", "Windows firewall", "%APPDATA%",
