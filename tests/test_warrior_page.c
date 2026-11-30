@@ -41,10 +41,10 @@ static void test_a_smaller_picture_is_not_read(void)
 static void test_three_different_pictures(void)
 {
     CHECK_EQ_INT(WARRIOR_PHOTOS, 3);
-    for (int a = 0; a < WARRIOR_PHOTOS; a++) {
-        CHECK(warrior_page_slide(a) >= 0 && warrior_page_slide(a) <= 6);
-        for (int b = 0; b < a; b++) CHECK(warrior_page_slide(a) != warrior_page_slide(b));
-    }
+    /* the CD's numbering: the English TRAFFCS1 is the three-quarter and S0 the drawing, the German ones the other way round; S2 the side */
+    static const int WANT[2][WARRIOR_PHOTOS] = { { 1, 2, 0 }, { 0, 2, 1 } };
+    for (int german = 0; german < 2; german++)
+        for (int a = 0; a < WARRIOR_PHOTOS; a++) CHECK_EQ_INT(warrior_page_slide(a, german), WANT[german][a]);
 }
 
 /* the page's faces drop every non-ASCII character, and a description holds MOD_INI_DESCRIPTION_MAX bytes */

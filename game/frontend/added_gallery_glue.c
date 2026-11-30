@@ -49,7 +49,7 @@ enum { SHUTTER_TICKS = 9 };
 
 /* port (dep59 section 8, the owner's): the Warrior's page. Its year as the owner gave it; its power and weight from its physics
  * (CARSPECS/TRAFFC.PBS, the race's car_model_names[11]); its look fixed: the skin as it comes and its own dark purple, sampled from its
- * Control Central card (CONTROL/WAR1.QFS on Central's palette: the mean of the body's purple, #581C54); its picture that card */
+ * Control Central card (CONTROL/WAR1.QFS on Central's palette: the mean of the body's purple, #581C54); (dep120) its photos from the CD's loading pictures (warrior_page.h), that card when one cannot be read */
 static const char WARRIOR_YEAR[] = "1994", WARRIOR_SPECS[] = "SIMDATA/CARSPECS/TRAFFC.PBS", WARRIOR_CARD[] = "control/war1.qfs";
 static const char WARRIOR_PAINT[] = "Purple";
 static const uint8_t WARRIOR_RGB[3] = { 0x58, 0x1c, 0x54 };
@@ -223,7 +223,7 @@ static int photo_total(const CarPieceCard *c, int warrior)
 static uint8_t *warrior_photo(int n, int *w, int *h)
 {
     char name[512];
-    drive_slide_name(name, sizeof name, resource_dir(PATH_SLIDES), WARRIOR_SLIDE_CAR, warrior_page_slide(n));
+    drive_slide_name(name, sizeof name, resource_dir(PATH_SLIDES), WARRIOR_SLIDE_CAR, warrior_page_slide(n, resource_german()));
     size_t size = 0;
     uint8_t *data = resource_load(name, &size), *rgb = NULL;
     FshEntry shape;
@@ -505,7 +505,7 @@ int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, const uint8_t scr
         if (resume_records) p.state.item = GALLERY_RECORDS, resume_records = 0;
         CarList l;
         Edition e;   /* port (dep59 step 4): the arrows' cars are the edition's */
-        car_list_build(&l, edition_active(&e) == 1 ? &e : NULL, warrior);
+        car_list_build(&l, edition_active(&e) == 1 ? &e : NULL, warrior || *car == STOCK_CAR_WARRIOR);   /* from its own page, locked or not */
         p.car = *car;
         p.state.photos = photo_total(&p.card, p.warrior);
         cg_setup_get_for(*car, &p.state.transmission, &p.state.abs, &p.state.traction);   /* Options' settings, for the panel, as this car's page offers them */

@@ -209,8 +209,8 @@ static void opponent_item(CentralRun *r)
     }
 }
 
-/* port (dep59 step 3): an added car's gallery; when its Previous / Next went to one of the eight, that car's gallery after it (the
- * Warrior has none: back here). The car it ends on is the player's. Nothing without the op. */
+/* port (dep59 step 3): an added car's gallery, or the Warrior's; when its Previous / Next went to one of the eight, that car's gallery after
+ * it. The car it ends on is the player's. Nothing without the op. */
 static void added_gallery(CentralRun *r)
 {
     ControlCentralState *st = r->st;

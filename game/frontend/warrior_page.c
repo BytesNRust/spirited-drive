@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const int SLIDE[WARRIOR_PHOTOS] = { 1, 2, 0 };
+static const int SLIDE[2][WARRIOR_PHOTOS] = { { 1, 2, 0 }, { 0, 2, 1 } };   /* English, German */
 
 static const char DESCRIPTION[] =
     "The Warrior PTO E/2 is the secret car of The Need for Speed. It stays out of sight until you win a tournament or know the right code. "
@@ -16,9 +16,9 @@ static const char DESCRIPTION_GERMAN[] =
     "Kein Hersteller, kein Testbericht, kein Film: nur ein violetter Keil mit Allradantrieb, Sechsganggetriebe und mehr Leistung als jeder "
     "der acht anderen. Was PTO E/2 bedeutet, sagt das Spiel nicht.";
 
-int warrior_page_slide(int n)
+int warrior_page_slide(int n, int german)
 {
-    return SLIDE[n >= 0 && n < WARRIOR_PHOTOS ? n : 0];
+    return SLIDE[german != 0][n >= 0 && n < WARRIOR_PHOTOS ? n : 0];
 }
 
 uint8_t *warrior_page_crop(const uint8_t *pixels, int w, int h, const uint8_t rgb[768], int *cw, int *ch)

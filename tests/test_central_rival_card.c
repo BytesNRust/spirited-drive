@@ -426,7 +426,7 @@ static void test_the_warriors_page_with_no_edition(void)
         carousel("", 1, 7, NULL, NULL);
         CHECK(plain_calls == 1 && carousel_calls == 0);
     }
-    {   /* locked and kept as the player's car (the extra): its card still opens its page */
+    {   /* locked while selected (its switch turned off in Options): its card still opens its page */
         static const int16_t h[] = { -1 };
         carousel("", 1, 11, NULL, h);
         CHECK(seen_count == 1 && seen[0] == 111);

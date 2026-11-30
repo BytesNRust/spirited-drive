@@ -188,7 +188,7 @@ part_steps() {
     user_in restomod
     # two DOWNs in a row must be two presses: on a loaded runner the second was lost, the first still read down (the key latch)
     extra="TNFS_INPUT_KEYS_APART=1" walk "$piece" "$to_central,$car_16,$steps" || fail "Restomod: the gallery's Previous and Next open the next car's gallery, the showcase's the next car's page"
-    log | grep -q "the Warrior's \(figures\|card\)" && fail "the Warrior's page: $(log | grep -m1 "the Warrior's")"
+    log | grep -q "the Warrior's \(figures\|card\|photo\)" && fail "the Warrior's page: $(log | grep -m1 "the Warrior's")"
 }
 
 part_modes_stock() { mode_without_the_car stock; }
