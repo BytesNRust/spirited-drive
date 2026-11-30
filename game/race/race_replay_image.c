@@ -1,4 +1,7 @@
 #include "game/race/race_replay_image.h"
+#include "game/sys/port_settings.h"
+#include "game/sys/port_profile.h"
+#include "game/race/weather.h"
 
 #include "formats/mod_ini.h"
 #include "game/race/car_registry.h"
@@ -119,6 +122,7 @@ void race_replay_conditions_put(const ReplayConditions *c, uint8_t out[REPLAY_CO
     memset(out, 0, REPLAY_CONDITIONS_TRAILER_SIZE);
     memcpy(out, CONDITIONS_MAGIC, sizeof CONDITIONS_MAGIC);
     out[8] = (uint8_t)c->light_time, out[9] = (uint8_t)c->weather, out[10] = c->reverse != 0;
+    if (c->mode_known) out[15] = (uint8_t)((c->mode + 1) | (c->rain_grip != 0) << 2 | (c->reverse_rows != 0) << 3);   /* port (replay mode) */
     if (!c->extras_known) return;   /* port (replay extras): behind their marker, else the padding an older port wrote */
     out[11] = 1, out[12] = c->moon != 0, out[13] = c->lunar_gravity != 0, out[14] = (uint8_t)c->gravel;
 }
@@ -126,15 +130,34 @@ void race_replay_conditions_put(const ReplayConditions *c, uint8_t out[REPLAY_CO
 int race_replay_conditions_get(const uint8_t *file, size_t size, ReplayConditions *c)
 {
     const size_t at = (size_t)REPLAY_FILE_SIZE + REPLAY_PAINT_TRAILER_SIZE + REPLAY_SNOW_TRAILER_SIZE;
-    *c = (ReplayConditions){ 0, 0, 0, 0, 0, 0, 0 };
+    *c = (ReplayConditions){ 0 };
     if (file == NULL || size < at + REPLAY_CONDITIONS_TRAILER_SIZE || memcmp(file + at, CONDITIONS_MAGIC, sizeof CONDITIONS_MAGIC) != 0) return 0;
     if (file[at + 8] > 3 || file[at + 9] > 3) return 0;   /* not a value of ours */
     c->light_time = file[at + 8], c->weather = file[at + 9], c->reverse = file[at + 10] == 1;
     const uint8_t *x = file + at + 11;   /* port (replay extras): known only with the marker and values of ours */
     if (x[0] == 1 && x[1] <= 1 && x[2] <= 1 && x[3] <= RALLY_GRAVEL_SNOW)
         c->extras_known = 1, c->moon = x[1], c->lunar_gravity = x[2], c->gravel = x[3];
+    const unsigned mode = file[at + 15];   /* port (replay mode): ours only with a mode and no other bits */
+    if ((mode & 3u) != 0 && (mode & ~0x0fu) == 0)
+        c->mode_known = 1, c->mode = (int)(mode & 3u) - 1, c->rain_grip = (mode >> 2) & 1u, c->reverse_rows = (mode >> 3) & 1u;
     return 1;
 }
+
+int race_replay_play_mode(const ReplayConditions *c, int snow, int current)
+{
+    if (c->mode_known) return c->mode;
+    const int restomods = snow || c->weather != WEATHER_CLEAR || c->light_time != LIGHT_TIME_DAY || c->reverse ||
+                          (c->extras_known && (c->moon || c->lunar_gravity || c->gravel != RALLY_GRAVEL_OFF));
+    return restomods ? PROFILE_RESTOMOD : current;
+}
+
+int race_replay_play_rain_grip(const ReplayConditions *c)
+{
+    if (c->mode_known) return c->rain_grip;
+    return weather_wet(c->weather) ? 1 : -1;
+}
+
+int race_replay_play_reverse_rows(const ReplayConditions *c) { return c->mode_known ? c->reverse_rows : -1; }
 
 static const char CARS_MAGIC[REPLAY_CARS_MAGIC] = { 'T', 'N', 'F', 'S', 'C', 'A', 'R', '1' };
 enum { CARS_ENTRY = REPLAY_CARS_ID + 4 };

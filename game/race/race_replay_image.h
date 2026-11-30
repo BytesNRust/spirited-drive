@@ -44,7 +44,15 @@ enum { REPLAY_CONDITIONS_TRAILER_SIZE = 16 };
 /* port (replay extras): in the record's padding, a marker (1) and the moon's textures (0/1, the mode's file's lunar_springs the race
  * had), the moon's gravity (0/1, its port_lunar_gravity) and the rally's gravel (its port_rally_gravel, RALLY_GRAVEL_*): a replay plays
  * with them. An older port's record has 0 there: extras_known 0, and the replay takes the switches as they are now, as before. */
-typedef struct { int light_time, weather, reverse, extras_known, moon, lunar_gravity, gravel; } ReplayConditions;
+/* port (replay mode): byte 15, the last of the record: bits 0-1 the mode the race ran in + 1 (port_profile.h's; 0 not recorded, an older port's), bit 2 whether wet roads gripped
+ * less (port_rain_grip), bit 3 reverse_rows. */
+typedef struct { int light_time, weather, reverse, extras_known, moon, lunar_gravity, gravel, mode_known, mode, rain_grip, reverse_rows; } ReplayConditions;
+/* The mode a replay plays in: the one it recorded; for a file without it, Restomod when it holds what Stock and Restored cannot start (weather, a time of day other than day,
+ * reverse, the moon's textures or gravity, rally gravel, snow), else `current`. */
+int race_replay_play_mode(const ReplayConditions *c, int snow, int current);
+/* The rules a replay plays by: its recorded ones; an older file's wet race grips less (only Restomod made one); -1: the mode's, as it is. */
+int race_replay_play_rain_grip(const ReplayConditions *c);
+int race_replay_play_reverse_rows(const ReplayConditions *c);
 void race_replay_conditions_put(const ReplayConditions *c, uint8_t out[REPLAY_CONDITIONS_TRAILER_SIZE]);
 /* 1 when `file` has the conditions record (after the snow trailer): `*c` is it; else 0 and `*c` is day, clear, forward */
 int race_replay_conditions_get(const uint8_t *file, size_t size, ReplayConditions *c);
