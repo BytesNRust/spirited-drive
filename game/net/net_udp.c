@@ -11,6 +11,7 @@
 
 #include "game/net/net_queue.h"
 #include "game/net/net_server.h"
+#include "game/net/net_udp_log.h"
 #include "game/sys/port_log.h"
 
 #include <stddef.h>
@@ -85,6 +86,8 @@ static int sock_start(void)
 
 static void sock_stop(void) { WSACleanup(); }
 static void sock_close(Socket s) { closesocket(s); }
+static int sock_code(void) { return WSAGetLastError(); }
+static int sock_nothing_waits(int code) { return code == WSAEWOULDBLOCK; }
 
 static const char *sock_error(void)
 {
@@ -137,6 +140,8 @@ typedef int Socket;
 static int sock_start(void) { return 1; }
 static void sock_stop(void) {}
 static void sock_close(Socket s) { close(s); }
+static int sock_code(void) { return errno; }
+static int sock_nothing_waits(int code) { return code == EAGAIN || code == EWOULDBLOCK; }
 static const char *sock_error(void) { return strerror(errno); }
 static int sock_nonblock(Socket s) { return fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK) == 0; }
 static void sock_ignore_unreachable(Socket s) { (void)s; }
@@ -158,6 +163,7 @@ struct NetUdp {
     int hosts_used;
     Held held[NET_UDP_QUEUE];         /* oldest first */
     int held_used;
+    NetUdpLog log;
 };
 
 static void address_of(const struct sockaddr_in *in, uint8_t *out)
@@ -227,12 +233,14 @@ NetUdp *net_udp_open(uint16_t port)
     u->port = ntohs(in.sin_port);
     in.sin_addr.s_addr = local_ip();
     address_of(&in, u->self);
+    net_udp_log_open(&u->log, u->self);
     return u;
 }
 
 void net_udp_close(NetUdp *u)
 {
     if (u == NULL) return;
+    net_udp_log_close(&u->log);
     sock_close(u->fd);
     sock_stop();
     free(u);
@@ -253,15 +261,24 @@ int32_t net_udp_add_host(NetUdp *u, const char *host)
     return 1;
 }
 
-static int32_t send_to(const NetUdp *u, const uint8_t *address, const uint8_t *datagram, size_t n)
+/* the message a datagram of ours starts with */
+static int32_t message_of(const uint8_t *datagram)
+{
+    return (int32_t)((uint32_t)datagram[0] << 24 | (uint32_t)datagram[1] << 16 | (uint32_t)datagram[2] << 8 | datagram[3]);
+}
+
+static int32_t send_to(NetUdp *u, const uint8_t *address, const uint8_t *datagram, size_t n)
 {
     const struct sockaddr_in to = sockaddr_of(address);
-    return sendto(u->fd, (const void *)datagram, (int)n, 0, (const struct sockaddr *)&to, sizeof to) == (int)n;
+    const int sent = sendto(u->fd, (const void *)datagram, (int)n, 0, (const struct sockaddr *)&to, sizeof to) == (int)n;
+    const int code = sent ? 0 : sock_code();
+    net_udp_log_sent(&u->log, address, message_of(datagram), code, sent ? "" : sock_error());
+    return sent;
 }
 
 /* The datagram to each broadcasting interface's own broadcast address, on the socket's port: 1 when one took it */
 #ifdef _WIN32
-static int32_t send_to_each_interface(const NetUdp *u, const uint8_t *datagram, size_t n)
+static int32_t send_to_each_interface(NetUdp *u, const uint8_t *datagram, size_t n)
 {
     const ULONG skip = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
     ULONG size = 16 * 1024, got = ERROR_BUFFER_OVERFLOW;
@@ -290,7 +307,7 @@ static int32_t send_to_each_interface(const NetUdp *u, const uint8_t *datagram, 
     return sent;
 }
 #else
-static int32_t send_to_each_interface(const NetUdp *u, const uint8_t *datagram, size_t n)
+static int32_t send_to_each_interface(NetUdp *u, const uint8_t *datagram, size_t n)
 {
     enum { BROADCASTING = IFF_UP | IFF_BROADCAST };
     struct ifaddrs *list = NULL;
@@ -303,7 +320,9 @@ static int32_t send_to_each_interface(const NetUdp *u, const uint8_t *datagram, 
             struct sockaddr_in to;
             memcpy(&to, i->ifa_broadaddr, sizeof to);
             to.sin_port = htons(u->port);
-            if (sendto(u->fd, datagram, n, 0, (const struct sockaddr *)&to, sizeof to) == (ssize_t)n) sent = 1;
+            uint8_t address[NET_UDP_ADDRESS];
+            address_of(&to, address);
+            if (send_to(u, address, datagram, n)) sent = 1;
         }
         freeifaddrs(list);
     }
@@ -313,7 +332,7 @@ static int32_t send_to_each_interface(const NetUdp *u, const uint8_t *datagram, 
 
 /* The LAN's broadcast on its own port: to each broadcasting interface's own
  * address (macOS routes nothing to 255.255.255.255), else to 255.255.255.255 */
-static int32_t send_broadcast(const NetUdp *u, const uint8_t *datagram, size_t n)
+static int32_t send_broadcast(NetUdp *u, const uint8_t *datagram, size_t n)
 {
     if (send_to_each_interface(u, datagram, n)) return 1;
     uint8_t lan[NET_UDP_ADDRESS];
@@ -324,7 +343,7 @@ static int32_t send_broadcast(const NetUdp *u, const uint8_t *datagram, size_t n
 }
 
 /* The LAN's broadcast, then each direct host */
-static int32_t send_everywhere(const NetUdp *u, const uint8_t *datagram, size_t n)
+static int32_t send_everywhere(NetUdp *u, const uint8_t *datagram, size_t n)
 {
     int32_t all = send_broadcast(u, datagram, n);
     for (int i = 0; i < u->hosts_used; i++) all &= send_to(u, u->hosts[i], datagram, n);
@@ -363,14 +382,18 @@ static void drain(NetUdp *u)
         uint8_t datagram[DATAGRAM + 1];
         struct sockaddr_in from = { 0 };   /* Windows may leave it as it was for a datagram it cut */
         const int got = sock_receive(u->fd, datagram, (int)sizeof datagram, &from);
-        if (got < 0) return;
+        if (got < 0) {
+            const int code = sock_code();
+            if (!sock_nothing_waits(code)) net_udp_log_receive_failed(&u->log, code, sock_error());
+            return;
+        }
         if (got < 4) continue;
         if (u->held_used == NET_UDP_QUEUE) memmove(u->held, u->held + 1, sizeof(Held) * --u->held_used);
         Held *const h = &u->held[u->held_used++];
         address_of(&from, h->from);
-        h->message = (int32_t)((uint32_t)datagram[0] << 24 | (uint32_t)datagram[1] << 16 | (uint32_t)datagram[2] << 8 |
-                               datagram[3]);
+        h->message = message_of(datagram);
         h->size = (int32_t)(got - 4 > NET_UDP_MOST ? NET_UDP_MOST : got - 4);
+        net_udp_log_heard(&u->log, h->from, h->message, h->size);
         memcpy(h->data, datagram + 4, (size_t)h->size);
     }
 }
