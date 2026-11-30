@@ -28,8 +28,13 @@ wait_log() {   # the text, the seconds to wait for it
 finish() { kill -9 "$GAME" 2>/dev/null; wait "$GAME" 2>/dev/null; echo "FAIL: $1"; tail -5 "$LOG" 2>/dev/null; exit 1; }
 
 wait_log "track light: .*CY1.txt" 60 || finish "the race did not start with the file"
-sleep 3   # the editor has taken the file's checksum by now
-echo "# saved mid-race" >> "$WORK/mods/track_light/CY1.txt"
+# the editor takes the file's checksum at its first look from the race, however long the race takes to get there: an edit before it is
+# the one it starts from, so the file is saved again until it is read (as light_edit_places.sh does)
+for n in $(seq 1 45); do
+    wait_log "light made again" 1 && break
+    kill -0 "$GAME" 2>/dev/null || break
+    echo "# saved mid-race $n" >> "$WORK/mods/track_light/CY1.txt"
+done
 wait_log "light made again" 15 || finish "the file was not read again, or the game died reading it"
 sleep 4   # the message is on screen for 3 s: the frames that draw it
 # the drawn track must follow the file too, not only the overlay: the day's rows made dark (a brightness line over the start), saved, the built track's light changes
@@ -38,11 +43,11 @@ sum_of() { grep -a "the track built again with the new light" "$LOG" | tail -1 |
 BEFORE=$(sum_of)
 awk '{ print } $1=="time" && $2=="B" { print "  brightness 0 400 20" }' \
     "$WORK/mods/track_light/CY1.txt" > "$WORK/dark.txt" && cp "$WORK/dark.txt" "$WORK/mods/track_light/CY1.txt"
-for _ in $(seq 1 15); do
-    [ "$(grep -a -c "the track built again with the new light" "$LOG")" -ge 2 ] && break
+for _ in $(seq 1 30); do   # a save of the loop above may still be read after the first: the dark one is the build whose sum is less
+    AFTER=$(sum_of)
+    [ -n "$BEFORE" ] && [ "$AFTER" -lt "$BEFORE" ] && break
     sleep 1
 done
-AFTER=$(sum_of)
 [ -n "$BEFORE" ] && [ -n "$AFTER" ] && [ "$AFTER" -lt "$BEFORE" ] || finish "the drawn track kept its light (sum $BEFORE -> $AFTER)"
 kill -0 "$GAME" 2>/dev/null || finish "the game died after the reload"
 kill -9 "$GAME" 2>/dev/null
