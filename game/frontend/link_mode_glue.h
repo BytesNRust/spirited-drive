@@ -12,6 +12,8 @@ void link_mode_lobby(void);
 void link_mode_race_starts(const SessionRules *rules);
 /* The game is left: the own mode back (its notice waits for link_mode_tell). */
 void link_mode_left(void);
+/* The lost game's banner has been shown: the own mode back and its notice, unless the guest is still in the game. */
+void link_mode_banner_lost(void);
 /* Show the notice waiting, if any. */
 void link_mode_tell(void);
 

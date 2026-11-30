@@ -182,6 +182,7 @@ static int fixed_by_host(const ExtrasMenuOps *o, int page, int row)
     if (!o->host_game) return 0;
     const char *const key = ROW_KEY[first_of(page) + row];
     if (page == 0 && row == unlock_row()) return port_session_holds_key("unlock_level");
+    if (page == 2 && row == reset_row()) return 1;   /* it would empty the player's own saved file of the host's mode */
     return key != NULL && port_session_holds_key(key);
 }
 
@@ -399,7 +400,7 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
     } else if (p->page == 2 && p->selected == star_row()) {   /* port: the project's page opens in the browser */
         o->sound(o->ctx, CHOSEN);
         if (o->open_repo != NULL) o->open_repo(o->ctx);
-    } else if (p->page == 2 && p->selected == reset_row()) {   /* port (modes): on the second Return, since it forgets what was changed in this mode */
+    } else if (p->page == 2 && p->selected == reset_row() && !fixed_by_host(o, p->page, p->selected)) {   /* port (modes): on the second Return, since it forgets what was changed in this mode */
         o->sound(o->ctx, CHOSEN);
         if (p->confirming && o->reset_profile != NULL) o->reset_profile(o->ctx, e);
         p->confirming = !p->confirming;

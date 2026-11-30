@@ -61,6 +61,13 @@ void link_mode_race_starts(const SessionRules *rules)
     if (link_mode_race(rules)) follow_screen(&was);
 }
 
+void link_mode_banner_lost(void)
+{
+    if (guest()) return;   /* "Verbindung abgebrochen" is also an aborted start's: the game goes on, and so does its mode */
+    link_mode_left();
+    link_mode_tell();
+}
+
 void link_mode_left(void)
 {
     const PortSettings was = port_settings_load();

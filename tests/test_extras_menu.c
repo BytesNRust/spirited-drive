@@ -260,6 +260,20 @@ static void test_a_hosts_game_holds_its_rows(void)
     check_host_holds(&host, ROW_UNLOCK, "Host's");
     check_host_holds(&host, ROW_LUNAR, "Host's");
     check_host_holds(NULL, ROW_NITRO, "Host's");   /* a host that sends no rules in the lobby */
+    {   /* Restore would empty the player's own saved file of the host's mode: held too, and Return runs nothing */
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_RESET);
+        keys[n++] = ENTER;
+        keys[n++] = ENTER;
+        n = downs(keys, n, downs_to_done(ROW_RESET));
+        keys[n++] = ENTER;
+        setup(&r);
+        r.host_game = 1;
+        r.host = &host;
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.resets, 0);
+    }
     static const int OWN[] = { ROW_WARRIOR, ROW_RIVAL, ROW_ASSISTS, ROW_UNITS, ROW_BUMPER_MIRROR, ROW_DASH_BOX, ROW_MOVIES };
     for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) {
         Rig r;

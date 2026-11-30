@@ -62,7 +62,9 @@ void cg_settings_put(const RaceSettings *s)
 
 /* The short 0052ad40 is config.dat's (00524df0 + 0x5f50): the level a cheat raised (central_keys.c) back into the image
  * before a path that reads it from there, and before the image is saved (0042a504) */
-void cg_level_to_image(void) { unlock_level_put(config_current(), cg_g.unlock_level); }   /* Restomod: its own (unlock_level.h) */
+static int level_mode = -1;   /* port: the mode cg_g.unlock_level was read in (unlock_level_put_back) */
+void cg_level_read(void) { cg_g.unlock_level = (int16_t)unlock_level_get(config_current()), level_mode = port_settings_profile(); }
+void cg_level_to_image(void) { unlock_level_put_back(config_current(), cg_g.unlock_level, level_mode); }   /* Restomod: its own (unlock_level.h) */
 
 /* 0052b2d6..0052b2e8, the tournament's races by track that 00432ff4 sums: the menus' game state's (+0x592) */
 void cg_races_from_state(void) { memcpy(cg_g.races, cg_game_state + 0x592, sizeof cg_g.races); }
@@ -861,7 +863,7 @@ static void options_extras(void *ctx)
     (void)ctx;
     ConfigDat *const config = config_current();
     glue_extras_screen((int16_t)unlock_level_get(config));
-    cg_g.unlock_level = (int16_t)unlock_level_get(config);
+    cg_level_read();
     cg_extras_apply();
 }
 
@@ -939,7 +941,7 @@ static void load(void)
         config_dat_get_race(&defaults, &s);
     }
     cg_settings_put(&s);
-    cg_g.unlock_level = (int16_t)unlock_level_get(config);
+    cg_level_read();
     cg_races_from_state();
 }
 

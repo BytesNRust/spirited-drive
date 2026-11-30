@@ -38,7 +38,7 @@ void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
     int active = pointer_active(), held = 0;
     message_banner_wait(text, time, ea_screen(), &active, &held, &ops);
     /* port (online): the host left: after its banner, the notice that the own mode is back */
-    if (lost) link_mode_left(), link_mode_tell();
+    if (lost) link_mode_banner_lost();
 }
 
 static void dialog_poll(void *ctx, DialogPointer *p)

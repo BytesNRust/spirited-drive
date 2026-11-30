@@ -19,6 +19,9 @@ int unlock_level_get(const ConfigDat *c);
 /* the level written where the mode in use keeps it: Restomod's mode file (0..2, clamped), else config.dat's word; in an edition,
  * nowhere */
 void unlock_level_put(ConfigDat *c, int level);
+/* a level a screen kept since it read it in mode `read_in`: written only while that mode is still the one in use (a mode forced or ended meanwhile, a replay's
+ * or a link host's, keeps both saves as they are) */
+void unlock_level_put_back(ConfigDat *c, int level, int read_in);
 
 /* the mode's extras (port_extras_load) with what the level does not give yet taken off: the Lunar Springs Track switch is
  * level 2's (the rally's), so below it the rally on Rusty Springs is the desert's whatever the file says; in an edition it needs rusty
