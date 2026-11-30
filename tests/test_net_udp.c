@@ -251,7 +251,8 @@ static void test_wire(NetUdp *a)
     CHECK_EQ_INT(net_udp_send(a, to, 0x01020304, (const uint8_t *)"ab", 2), 1);
     uint8_t got[16] = { 0 };
     fd_set ready;
-    FD_ZERO(&ready), FD_SET(s, &ready);
+    FD_ZERO(&ready);   /* each alone: a statement on some systems */
+    FD_SET(s, &ready);
     struct timeval most = { 2, 0 };
     const int there = select((int)s + 1, &ready, NULL, NULL, &most) == 1;   /* a lost datagram fails the check, not the run */
     CHECK(there);
