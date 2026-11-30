@@ -125,6 +125,8 @@ static int car_into(App *a, const char *dir)
     }
     snprintf(a->dir, sizeof a->dir, "%s", a->car.root);
     a->kind = APP_KIND_CAR;
+    static unsigned cars_opened;
+    a->opened = ++cars_opened;
     a->race_track = car_race_default_track(car_race_original_of(&a->car));
     a->race_mod[0] = '\0';
     a->mask.opacity = 0;

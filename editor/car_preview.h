@@ -42,6 +42,15 @@ typedef struct {
 enum { PREVIEW_LINE_NONE = 0, PREVIEW_LINE_INFO, PREVIEW_LINE_WARN };
 int car_preview_palette_line(const CarPreview *p, int original, char *line, size_t line_cap, char *help, size_t help_cap);
 
+/* The files a preview reads (the car's file, the masks; also that a mask is not there), kept so that a repaint reads nothing again: a colour box's drag repaints many times a
+ * second on the window's own thread, and the project may be on a network or synced folder where each open is slow. They are kept while preview_files_stamp is given the same
+ * words: the caller puts in them what changes when a file does. preview_files_reads counts the looks at the disk. */
+typedef struct PreviewFiles PreviewFiles;
+PreviewFiles *preview_files_new(void);   /* NULL when memory is out: a PreviewIn with none reads every time */
+void preview_files_free(PreviewFiles *f);
+void preview_files_stamp(PreviewFiles *f, const char *stamp);
+unsigned preview_files_reads(const PreviewFiles *f);
+
 typedef struct {
     const char *cfm;        /* the car's file */
     const char *stem;       /* the stem the game looks the car's masks and black up by ("P911", "Wagon": the masks folder's name) */
@@ -50,6 +59,7 @@ typedef struct {
     const MaskEdit *edit;   /* the mask being edited, with changes not saved: it is used in place of its file; NULL for none */
     const uint8_t *paint;   /* the paint's RGB (8 bits), NULL for the car as it is */
     int added;              /* a car of the player's own (not one of the game's): its masks are read as a skin's folder, its black is the catalogue's usual one (the race's added-car path) */
+    PreviewFiles *files;    /* the files kept from the last previews; NULL: read every time */
 } PreviewIn;
 
 /* The car file as the race has it after the game's own fixed black and paint: a malloc'd copy of the CFM (free() it), the same layout as the file, high and low banks painted,

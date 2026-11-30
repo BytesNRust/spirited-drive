@@ -103,6 +103,16 @@ struct Source {
     char masks[APP_PATH], fallback[APP_PATH];
 };
 
+// the files the car is made from, read again only when one has changed: the car opened, its masks' generation and the car file's serial say when
+PreviewFiles *kept_files(const App *a)
+{
+    static PreviewFiles *files = preview_files_new();
+    char stamp[APP_PATH + 64];
+    snprintf(stamp, sizeof stamp, "%s|%u|%u|%u", a->dir, a->opened, static_cast<unsigned>(a->mask.generation), static_cast<unsigned>(a->cdisk.serial));
+    preview_files_stamp(files, stamp);
+    return files;
+}
+
 void source_of(App *a, const uint8_t *rgb, Source *s)
 {
     const ExportCar *oc = car_race_original_of(&a->car);
@@ -114,6 +124,7 @@ void source_of(App *a, const uint8_t *rgb, Source *s)
     s->in.fallback_dir = oc != nullptr && a->export_src.data[0] != '\0' ? s->fallback : nullptr;
     s->in.paint = rgb;
     s->in.added = oc == nullptr;
+    s->in.files = kept_files(a);
 }
 
 // the shine on or off as the box says, with the kit's envmap or the game's own; the masks' draft read the first time it is on

@@ -114,6 +114,7 @@ enum { TWEAK_ROWS = EXPORT_CARS + OT_STEMS };
 typedef struct {
     AppKind kind;                /* what is open: the track fields below are read for APP_KIND_TRACK, `car` for APP_KIND_CAR */
     CarProject car;              /* the car project, when kind is APP_KIND_CAR */
+    unsigned opened;             /* a number of its own for each car opened (the same car again included): what is kept from the files of the one before is not this one's */
     int preview_paint;           /* the card's paint the Preview shows: an index of the card's paints, -1 for the car as its file has it */
     char preview_focus[5];       /* a texture the Preview scrolls to (--preview-tex NAME, for a headless picture); "" none */
     NightSettings night;         /* the Preview's Day / Night and lamp switches (editor/night_view.h) */

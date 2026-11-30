@@ -427,6 +427,42 @@ int main(void)
         car_preview_free(&a);
     }
 
+    /* kept files (a colour box's drag repaints many times a second, and the project may be on a network folder): the first preview reads, the next ones do not, whatever the paint,
+     * until the stamp changes; what they show is what reading the files gives */
+    {
+        PreviewFiles *files = preview_files_new();
+        CHECK(files != NULL);
+        preview_files_stamp(files, "one");
+        PreviewIn kept = IN(cfm_path, STEM, masks, NULL, RED_PAINT, 0);
+        kept.files = files;
+        CarPreview first, second, direct;
+        CHECK(car_preview_make(&kept, &first, why, sizeof why));
+        const unsigned read_once = preview_files_reads(files);
+        CHECK(read_once > 1);   /* the car file and the masks */
+        const uint8_t blue[3] = { 10, 20, 200 };
+        kept.paint = blue;
+        CHECK(car_preview_make(&kept, &second, why, sizeof why));
+        uint8_t *bytes = NULL;
+        size_t len = 0;
+        CHECK(car_preview_painted_cfm(&kept, &bytes, &len, NULL, NULL, why, sizeof why));
+        free(bytes);
+        CHECK_EQ_INT(preview_files_reads(files), read_once);   /* nothing read again, a missing mask not looked for again either */
+        CHECK(car_preview_make(&IN(cfm_path, STEM, masks, NULL, blue, 0), &direct, why, sizeof why));
+        CHECK(second.count == direct.count && second.painted == direct.painted);
+        for (int i = 0; i < second.count && i < direct.count; i++)
+            CHECK(memcmp(second.tex[i].rgba, direct.tex[i].rgba, (size_t)direct.tex[i].info.width * direct.tex[i].info.height * 4) == 0);
+        preview_files_stamp(files, "one");   /* the same stamp keeps them */
+        car_preview_free(&second);
+        CHECK(car_preview_make(&kept, &second, why, sizeof why));
+        CHECK_EQ_INT(preview_files_reads(files), read_once);
+        preview_files_stamp(files, "two");   /* a file changed on disk: all read again */
+        car_preview_free(&second);
+        CHECK(car_preview_make(&kept, &second, why, sizeof why));
+        CHECK_EQ_INT(preview_files_reads(files), 2 * read_once);
+        car_preview_free(&first), car_preview_free(&second), car_preview_free(&direct);
+        preview_files_free(files);
+    }
+
     /* the refusals */
     CarPreview none;
     CHECK(!car_preview_make(&IN("/nonexistent/car.CFM", STEM, NULL, NULL, NULL, 0), &none, why, sizeof why));

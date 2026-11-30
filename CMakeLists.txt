@@ -1401,6 +1401,10 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_installed_mod PROPERTIES TIMEOUT 300)
         if(APPLE AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")   # the UI thread's file calls at rest are counted by a dylib put in front of the editor (tests/io_count.c); not in a sanitizer build: its runtime must come first
             add_library(tnfs_io_count SHARED tests/io_count.c)
+            if(EXISTS ${CMAKE_SOURCE_DIR}/original)   # needs a real car: exported from the game's files
+                add_test(NAME editor_ui_io_paint COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_ui_io_paint.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs_io_count> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+                set_tests_properties(editor_ui_io_paint PROPERTIES TIMEOUT 300)
+            endif()
             add_test(NAME editor_ui_io COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_ui_io.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_test_psd> $<TARGET_FILE:tnfs_io_count>)
             set_tests_properties(editor_ui_io PROPERTIES TIMEOUT 300)
             add_test(NAME editor_ui_io_light COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_ui_io_light.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri> $<TARGET_FILE:tnfs_io_count>)

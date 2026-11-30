@@ -35,6 +35,83 @@ static uint8_t *read_file(const char *path, size_t *len)
     return buf;
 }
 
+typedef struct {
+    char *path;
+    uint8_t *data;   /* NULL: the file is not there */
+    size_t len;
+} KeptFile;
+
+struct PreviewFiles {
+    KeptFile *item;
+    int count, cap;
+    char *stamp;
+    unsigned reads;
+};
+
+PreviewFiles *preview_files_new(void) { return calloc(1, sizeof(PreviewFiles)); }
+
+static void forget(PreviewFiles *f)
+{
+    for (int i = 0; i < f->count; i++) free(f->item[i].path), free(f->item[i].data);
+    f->count = 0;
+}
+
+void preview_files_free(PreviewFiles *f)
+{
+    if (f == NULL) return;
+    forget(f);
+    free(f->item);
+    free(f->stamp);
+    free(f);
+}
+
+void preview_files_stamp(PreviewFiles *f, const char *stamp)
+{
+    if (f == NULL || (f->stamp != NULL && strcmp(f->stamp, stamp) == 0)) return;
+    forget(f);
+    free(f->stamp);
+    const size_t n = strlen(stamp) + 1;
+    f->stamp = malloc(n);   /* none: the next call forgets again, which only reads more */
+    if (f->stamp != NULL) memcpy(f->stamp, stamp, n);
+}
+
+unsigned preview_files_reads(const PreviewFiles *f) { return f != NULL ? f->reads : 0; }
+
+static uint8_t *copy_of(const uint8_t *data, size_t len)
+{
+    uint8_t *copy = data != NULL ? malloc(len > 0 ? len : 1) : NULL;
+    if (copy != NULL && len > 0) memcpy(copy, data, len);
+    return copy;
+}
+
+/* read_file through the files kept: a malloc'd copy the caller frees (the pass paints the car file in place), NULL when the file is not there */
+static uint8_t *read_kept(PreviewFiles *f, const char *path, size_t *len)
+{
+    if (f == NULL) return read_file(path, len);
+    for (int i = 0; i < f->count; i++)
+        if (strcmp(f->item[i].path, path) == 0) {
+            *len = f->item[i].len;
+            return copy_of(f->item[i].data, f->item[i].len);
+        }
+    f->reads++;
+    uint8_t *data = read_file(path, len);
+    if (f->count == f->cap) {
+        const int cap = f->cap != 0 ? f->cap * 2 : 64;
+        KeptFile *bigger = realloc(f->item, (size_t)cap * sizeof *bigger);
+        if (bigger == NULL) return data;
+        f->item = bigger, f->cap = cap;
+    }
+    const size_t n = strlen(path) + 1;
+    KeptFile k = { malloc(n), copy_of(data, data != NULL ? *len : 0), data != NULL ? *len : 0 };
+    if (k.path == NULL || (data != NULL && k.data == NULL)) {   /* not kept: read again next time */
+        free(k.path), free(k.data);
+        return data;
+    }
+    memcpy(k.path, path, n);
+    f->item[f->count++] = k;
+    return data;
+}
+
 static const char *leaf(const char *path)
 {
     const char *slash = strrchr(path, '/');
@@ -66,13 +143,13 @@ static uint8_t *mask_of_png(const uint8_t *png, size_t len, int width, int heigh
     return mask;
 }
 
-static uint8_t *mask_in_folder(const char *dir, const char *file, int width, int height)
+static uint8_t *mask_in_folder(PreviewFiles *files, const char *dir, const char *file, int width, int height)
 {
     if (dir == NULL) return NULL;
     char path[PATH];
     snprintf(path, sizeof path, "%s/%s", dir, file);
     size_t len = 0;
-    uint8_t *png = read_file(path, &len);
+    uint8_t *png = read_kept(files, path, &len);
     uint8_t *mask = png != NULL ? mask_of_png(png, len, width, height) : NULL;
     free(png);
     return mask;
@@ -93,8 +170,8 @@ static uint8_t *load_mask(void *user, const char name[4], int level, int width, 
             return mask;
         }
     }
-    uint8_t *mask = mask_in_folder(in->masks_dir, file, width, height);
-    return mask != NULL ? mask : mask_in_folder(in->fallback_dir, file, width, height);
+    uint8_t *mask = mask_in_folder(in->files, in->masks_dir, file, width, height);
+    return mask != NULL ? mask : mask_in_folder(in->files, in->fallback_dir, file, width, height);
 }
 
 typedef struct {
@@ -214,7 +291,7 @@ static void say_colours(CarPreview *p)
 static int paint_and_walk(const PreviewIn *in, uint8_t **out_cfm, size_t *out_len, CarPreview *out, int *blacked, int *painted, char *why, size_t why_cap)
 {
     size_t size = 0;
-    uint8_t *cfm = read_file(in->cfm, &size);
+    uint8_t *cfm = read_kept(in->files, in->cfm, &size);
     if (cfm == NULL) {
         snprintf(why, why_cap, "Cannot read the car file %s", in->cfm);
         return 0;
@@ -260,7 +337,7 @@ static int paint_and_walk(const PreviewIn *in, uint8_t **out_cfm, size_t *out_le
 int car_preview_draft(const PreviewIn *in, CarLiveryDraftFn fn, void *user, char *why, size_t why_cap)
 {
     size_t size = 0;
-    uint8_t *cfm = read_file(in->cfm, &size);
+    uint8_t *cfm = read_kept(in->files, in->cfm, &size);
     if (cfm == NULL) {
         snprintf(why, why_cap, "Cannot read the car file %s", in->cfm);
         return -1;

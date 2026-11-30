@@ -55,6 +55,16 @@ int paint_count(const App *a)
     return a->edit.now.paint_count;
 }
 
+// the files the textures are made from, read again only when one has changed: the car opened, its masks' generation and the car file's serial say when
+PreviewFiles *kept_files(const App *a)
+{
+    static PreviewFiles *files = preview_files_new();
+    char stamp[APP_PATH + 64];
+    snprintf(stamp, sizeof stamp, "%s|%u|%u|%u", a->dir, a->opened, static_cast<unsigned>(a->mask.generation), static_cast<unsigned>(a->cdisk.serial));
+    preview_files_stamp(files, stamp);
+    return files;
+}
+
 void make(App *a, int paint)
 {
     car_preview_free(&shown.preview);
@@ -73,6 +83,7 @@ void make(App *a, int paint)
     in.fallback_dir = oc != nullptr && a->export_src.data[0] != '\0' ? fallback : nullptr;
     in.paint = paint >= 0 && paint < paint_count(a) ? a->edit.now.paints[paint].rgb : nullptr;
     in.added = oc == nullptr;
+    in.files = kept_files(a);
     if (!car_preview_make(&in, &shown.preview, shown.why, sizeof shown.why)) return;
     shown.have = true;
     shown.uploaded = false;
