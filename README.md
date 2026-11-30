@@ -70,14 +70,7 @@ One screen for everything the original hid behind typed codes and for what we ad
 
 ## Network races
 
-**Network races** work in all three modes, **on macOS, Windows and Linux**, and are made for your **LAN**: start the game on each machine, and the games on your network appear in a list. If one does not show up, start the joiner with the host's address (`--net-host IP:PORT`). They are **very beta**: they have had little testing, so expect problems and tell us what you find. [How to play](docs/online.md).
-
-### Over the internet: experimental
-
-> **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
-> Play only with people you trust, and close the forwarded port afterwards.
-
-The host has to forward a UDP port on their router. [The steps](docs/online.md#playing-over-the-internet-experimental).
+**Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. A simpler, better-looking multiplayer screen is on the way. There is no way to join an internet game from the menus yet. [How to play](docs/online.md).
 
 ## Install
 

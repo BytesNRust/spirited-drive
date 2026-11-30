@@ -66,19 +66,9 @@ better with every update. Stock '96 and Restored '96 are not affected.
 ## Known issues
 
 - No app is signed: macOS and Windows ask you to allow it the first time (see Install).
-- Network races work in all three modes, on macOS, Linux and Windows, and are made for your LAN.
-  They are very beta, little tested so far; Windows is the newest.
+- **Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. A simpler, better-looking multiplayer screen is on the way. There is no way to join an internet game from the menus yet. [How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
 - Linux is new: it has been tried on Ubuntu, Linux Mint, Debian and Fedora, on X11 and Wayland.
   Tell us how it goes on yours.
-
-## Network races: LAN, and internet as an experiment
-
-**On your LAN** the games appear in a list by themselves. If one does not show up, start the joiner
-with the host's address (`--net-host IP:PORT`).
-
-**Over the internet: experimental and very beta.** The connection is not encrypted and you play at
-your own risk. Play only with people you trust, and close the forwarded port afterwards.
-[How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
 
 ## Tell us
 

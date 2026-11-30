@@ -1,8 +1,8 @@
-# Network games (LAN, and experimental internet play)
+# Network games (LAN)
 
 A link game is the original's own: one machine hosts, up to seven join, and every machine runs the race from the same setup and the players' inputs.
 Spirited Drive carries it over UDP. It is made for a **LAN**: machines on the same home or office network find each other by
-themselves. [Playing over the internet](#playing-over-the-internet-experimental) is possible, but experimental.
+themselves.
 
 ## Playing on a LAN
 
@@ -32,35 +32,10 @@ System Settings, Privacy & Security, Local Network.
 - Try another network: guest Wi-Fi networks often keep devices apart.
 - Check that the firewall lets UDP through on the port, on both machines.
 - Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
-- Still nothing: start the joiner with the host's address, `--net-host HOST_IP:PORT`. Some networks do not pass the
-  broadcast the list relies on.
+- Still nothing: some networks do not pass the broadcast the list relies on. See [Advanced](#advanced-connecting-by-address), at the end.
 - Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
-
-To give the game options, start it from a terminal:
-
-```sh
-"/Applications/Spirited Drive.app/Contents/MacOS/tnfs" [--net-port N] [--net-host IP:PORT]...   # the macOS app
-./build/native/tnfs [--net-port N] [--net-host IP:PORT]...                                      # a build of your own
-```
-
-On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
-
-- `--net-port N`: the UDP port this machine uses, 15000 by default.
-- `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8).
-
-## Playing over the internet (experimental)
-
-> **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
-> Play only with people you trust, and close the forwarded port afterwards.
-
-The LAN is what network games are made for. Over the internet:
-
-1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
-   must allow it.
-2. Each joiner starts with `--net-host HOST_PUBLIC_IP:PORT` (see above), then joins from the list as on a LAN.
-3. When you have finished, remove the port forwarding on the router.
 
 ## What the host decides
 
@@ -128,3 +103,31 @@ The record is `TNFSSYN1`, a version byte, then one byte per field in the order o
 5. `user/spirited-drive.log` and `user-guest/spirited-drive.log` are the logs. A guest's log says `session rules: ... weather 2 reverse 1 ...` when it got the host's rules.
 
 `DRY_RUN=1 tools/try_online_local.sh` only prints the two commands.
+
+## Advanced: connecting by address
+
+For a LAN game that does not show up in the list. To give the game options, start it from a terminal:
+
+```sh
+"/Applications/Spirited Drive.app/Contents/MacOS/tnfs" [--net-port N] [--net-host IP:PORT]...   # the macOS app
+./build/native/tnfs [--net-port N] [--net-host IP:PORT]...                                      # a build of your own
+```
+
+On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
+
+- `--net-port N`: the UDP port this machine uses, 15000 by default.
+- `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8).
+
+Start the joiner with the host's address, then join from the list.
+
+### Over the internet (experimental)
+
+> **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
+> Play only with people you trust, and close the forwarded port afterwards.
+
+There is no way to join an internet game from the menus yet. By address:
+
+1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
+   must allow it.
+2. Each joiner starts with `--net-host HOST_PUBLIC_IP:PORT`, then joins from the list.
+3. When you have finished, remove the port forwarding on the router.

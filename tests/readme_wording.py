@@ -9,11 +9,17 @@ NEVER = ("the original 256 colours", "the original 256 colors", "keeps the origi
 MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "All of it in 8-bit.", "they never leave it",
         "very beta", "on macOS, Windows and Linux", "ran out of time", "Always in the workshop.", "not available to download yet", "Turn around: the world is all there.", "Look back", "A mirror where you need it",
         "the only way to see behind you was the mirror of the cockpit view",
-        "not encrypted", "at your own risk", "only with people you trust", "close the forwarded port")   # internet play is never offered without its warning
+        "local network (LAN)", "A simpler, better-looking multiplayer screen is on the way.", "There is no way to join an internet game from the menus yet.")   # network play as players are told it (owner, 2026-11-30)
 
 
-NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Linux and Windows", "not encrypted", "at your own risk", "only with people you trust",
-              "close the forwarded port")   # the release's notes: no DRAFT mark, the release guard refuses one
+NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Windows and Linux", "local network (LAN)", "A simpler, better-looking multiplayer screen is on the way.",
+              "There is no way to join an internet game from the menus yet.")   # the release's notes: no DRAFT mark, the release guard refuses one
+
+
+NOT_ANNOUNCED = ("--net-host", "over the internet", "port forward", "forwarded port")   # advanced: docs/online.md only, never the README or the notes
+
+
+ONLINE_MUST = ("--net-host", "not encrypted", "at your own risk", "only with people you trust", "close the forwarded port")   # internet play is never described without its warning
 
 
 WINDOWS_MUST = ("unknown publisher", "More info", "Run anyway", "Bring your own CD", "Network races are very beta", "Windows firewall", "%APPDATA%",
@@ -42,6 +48,14 @@ def problems(text, must=MUST, draft=True):
 def main(repo):
     found = problems(open(f"{repo}/README.md", encoding="utf-8").read(), draft=False)   # the owner approved the announcement text (2026-11-29)
     found += [f"RELEASE_NOTES.md: {p}" for p in problems(open(f"{repo}/RELEASE_NOTES.md", encoding="utf-8").read(), NOTES_MUST, draft=False)]
+    for name in ("README.md", "RELEASE_NOTES.md"):
+        text = open(f"{repo}/{name}", encoding="utf-8").read().lower()
+        found += [f"{name}: not announced here: {p}" for p in NOT_ANNOUNCED if p in text]
+    online = open(f"{repo}/docs/online.md", encoding="utf-8").read()
+    found += [f"docs/online.md: {p}" for p in problems(online, ONLINE_MUST, draft=False)]
+    head, sep, tail = online.partition("\n## Advanced")
+    if not sep or "\n## " in tail or "--net-host IP" in head or "port forward" in head.lower():
+        found.append("docs/online.md: --net-host and the internet belong in the last section, ## Advanced")
     win = package_readme(open(f"{repo}/tools/package_windows.sh", encoding="utf-8").read(), "$DIR/README.txt")
     if not win:
         found.append("package_windows.sh: no README.txt text found")
