@@ -222,6 +222,8 @@ NetUdp *net_udp_open(uint16_t port)
         return NULL;
     }
     sock_ignore_unreachable(u->fd);
+    const int room = 256 * 1024;   /* port: a full held queue and more between two asks (some Windows keep 8 KB by default); less is no error */
+    (void)setsockopt(u->fd, SOL_SOCKET, SO_RCVBUF, (const void *)&room, sizeof room);
     u->port = ntohs(in.sin_port);
     in.sin_addr.s_addr = local_ip();
     address_of(&in, u->self);
@@ -359,7 +361,7 @@ static void drain(NetUdp *u)
 {
     for (;;) {
         uint8_t datagram[DATAGRAM + 1];
-        struct sockaddr_in from;
+        struct sockaddr_in from = { 0 };   /* Windows may leave it as it was for a datagram it cut */
         const int got = sock_receive(u->fd, datagram, (int)sizeof datagram, &from);
         if (got < 0) return;
         if (got < 4) continue;
