@@ -2,7 +2,6 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #ifdef _WIN32
-#define _CRT_RAND_S   /* rand_s, before stdlib.h */
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>   /* before anything that brings windows.h */
 #include <ws2tcpip.h>

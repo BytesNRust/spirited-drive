@@ -4,6 +4,7 @@
 #define TNFS_WIN_POSIX_H
 #ifdef _WIN32
 
+#define _CRT_RAND_S   /* rand_s (game/net/net_udp.c): asked before the first <stdlib.h>, which is the one below */
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
