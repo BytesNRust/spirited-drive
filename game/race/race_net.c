@@ -235,6 +235,19 @@ void race_net_send(const RaceNetSendOps *ops, RaceNetSend *s, uint32_t link, con
             ops->drop(ops->ctx, slot_now(s, entry_at(k)));
 }
 
+/* port: 1 the first time the link's machine is taken off the counts. The original takes one off for each failed send to a viewer and again when a
+ * dropped machine's connection goes, so `joined` could reach 0 with others still linked (the host then takes the game as dropped) or go below it */
+static int first_count(uint16_t *counted, uint32_t link)
+{
+    for (int k = 0; k < RACE_NET_ENTRIES; k++) {
+        if (link != entry_at(k)) continue;
+        const uint16_t bit = (uint16_t)(1u << k);
+        if ((*counted & bit) != 0) return 0;
+        *counted |= bit;
+    }
+    return 1;
+}
+
 void race_net_drop(const RaceNetDropOps *ops, RaceNetDrop *d, int16_t slot)
 {
     if (slot == 0 || d->unknown_4fbb0c == 0) return;
@@ -245,13 +258,14 @@ void race_net_drop(const RaceNetDropOps *ops, RaceNetDrop *d, int16_t slot)
     for (int k = 0; k < RACE_NET_VIEWERS; k++)
         if (d->links[slot] == entry_at(RACE_NET_KIND0_FIRST + k)) kind = 0;
     if (d->unknown_4bc6ac == 0 && kind != 0 && d->queues[slot].gave_up != 0) return;
-    d->joined = (int32_t)((uint32_t)d->joined - 1);
+    const int first = first_count(&d->counted, d->links[slot]);   /* port */
+    if (first) d->joined = (int32_t)((uint32_t)d->joined - 1);
     d->unknown_50a5bc = 1;
     if (d->unknown_4bc6ac != 0) {
         ops->close(ops->ctx, d->links[slot]);
         if (d->play == 1) ops->forget(ops->ctx, RACE_NET_SESSION, d->links[slot] + RACE_NET_NAME_AT);  /* 00442db8 */
     }
-    race_net_count_down(&d->counts, kind);
+    if (first) race_net_count_down(&d->counts, kind);
     if (d->unknown_4bc6ac != 0) return;
     if (kind != 0) {
         d->queues[slot].gave_up = 1;
@@ -270,7 +284,8 @@ int32_t race_net_link_lost(const RaceNetLostOps *ops, RaceNetLost *l, int32_t ki
         return 0;
     }
     ops->lock(ops->ctx, l->lock);
-    l->joined = (int32_t)((uint32_t)l->joined - 1);
+    const int first = first_count(&l->counted, link);   /* port */
+    if (first) l->joined = (int32_t)((uint32_t)l->joined - 1);
     l->unknown_50a5bc = 1;
     if (l->unknown_4bc6ac == 0) {
         RaceNetSlots slots = { state_word(l->state, RACE_NET_AT_HUMANS), state_word(l->state, RACE_NET_AT_OTHERS), { 0 } };
@@ -287,7 +302,7 @@ int32_t race_net_link_lost(const RaceNetLostOps *ops, RaceNetLost *l, int32_t ki
         if (entry_at(k) == link) kind = 1;
     for (int k = 0; k < RACE_NET_VIEWERS; k++)
         if (entry_at(RACE_NET_KIND0_FIRST + k) == link) kind = 0;
-    race_net_count_down(&l->counts, kind);
+    if (first) race_net_count_down(&l->counts, kind);
     ops->unlock(ops->ctx, l->lock);
     return 0;
 }

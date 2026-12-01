@@ -66,12 +66,13 @@ static void drop_out(const RaceNetDrop *d)
 {
     L->unknown_4bc6ac = d->unknown_4bc6ac, menu_words.link_game = d->play, menu_words.link_lost = d->dropped;
     L->joined = d->joined, L->flags_a[8] = d->unknown_50a5bc, L->counts = d->counts;
+    L->counted = d->counted;
 }
 
 static void drop_in(RaceNetDrop *d)
 {
     *d = (RaceNetDrop){ menu_words.intro_seen, L->unknown_4bc6ac, menu_words.link_game, menu_words.link_lost, L->joined,
-                        L->flags_a[8], L->counts, L->links, queues(), records() };
+                        L->flags_a[8], L->counts, L->links, queues(), records(), L->counted };
 }
 
 /* 004463ec's ops (ctx its words): the globals current while they run */
@@ -199,12 +200,13 @@ int32_t link_receive(uint32_t link, const uint8_t *data, int32_t size)
 static void lost_in(RaceNetLost *l)
 {
     *l = (RaceNetLost){ menu_words.mode_menu, menu_words.link_lost, 0, L->joined, L->flags_a[8], L->unknown_4bc6ac,
-                        L->counts, L->state, L->links, queues(), records() };
+                        L->counts, L->state, L->links, queues(), records(), L->counted };
 }
 
 static void lost_out(const RaceNetLost *l)
 {
     menu_words.link_lost = l->dropped, L->joined = l->joined, L->flags_a[8] = l->unknown_50a5bc, L->counts = l->counts;
+    L->counted = l->counted;
 }
 
 static void lost_stand_in(void *ctx, int16_t player)
@@ -265,6 +267,7 @@ static int32_t add_join(void *ctx, const RaceNetLink *entry)
 {
     (void)ctx;
     queue_out();
+    L->counted &= (uint16_t)~(1u << (entry - L->entries));   /* port: a new machine in this entry */
     const int32_t r = link_join(entry);
     queue_in();
     static int joined;   /* port: the test harness's host presses Start once each guest has joined (the humans count only moves at the Start) */

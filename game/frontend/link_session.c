@@ -42,6 +42,7 @@ void link_reset(void)
     static const RaceNetResetOps ops = { NULL, transport_reset };
     race_net_reset(&ops, &r);
     L->unknown_4bcb94 = r.unknown_4bcb94;
+    L->counted = 0;
     for (int i = 0; i < RACE_NET_TABLE_ENTRIES; i++)
         if (L->handles[i].conn == NULL) memset(&L->handles[i], 0, sizeof L->handles[i]);
 }

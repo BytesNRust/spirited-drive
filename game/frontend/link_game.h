@@ -24,6 +24,7 @@ typedef struct LinkGame {
     int16_t unknown_52b302, unknown_52b318;
     int16_t unknown_4bc6ac, unknown_4bc6dc;
     int32_t unknown_4bcb94, joined;        /* 004bcb94, 0050a5a8 */
+    uint16_t counted;                      /* port: the entries whose machine is already off `joined` and `counts` (race_net_drop) */
     RaceNetCounts counts;                  /* 004bc6d8 / 004bc6da */
     int16_t flags_a[RACE_NET_FLAGS_A], flags_b[RACE_NET_FLAGS_B];  /* 0050a5ac, 0050a5c2 */
     uint8_t state[RACE_NET_STATE];         /* 004f8164 */

@@ -269,6 +269,7 @@ typedef struct {
     const uint32_t *links;            /* 0050a578: RACE_NET_LINKS */
     InputQueue *queues;               /* 004faa7c: by slot */
     PlayerRecord *records;            /* 0051cc54: by slot */
+    uint16_t counted;                 /* port: bit k: entry k's machine is already off `joined` and `counts` */
 } RaceNetDrop;
 
 /* 004463ec (watcall (slot), from 00445e00 and 004397f4): nothing for slot 0
@@ -303,6 +304,7 @@ typedef struct {
     const uint32_t *links;            /* 0050a578: RACE_NET_LINKS */
     InputQueue *queues;               /* 004faa7c: by slot */
     PlayerRecord *records;            /* 0051cc54: by slot */
+    uint16_t counted;                 /* port: as RaceNetDrop's */
 } RaceNetLost;
 
 /* 004460cc (watcall (_, _, kind, _, link on the stack), an entry's
