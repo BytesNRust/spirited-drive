@@ -202,5 +202,5 @@ int main(void)
     test_the_id_shows_and_leaving_usage_data_warns();
     test_a_new_id_takes_two_returns();
     test_the_lines_fit();
-    TEST_REPORT();
+    return TEST_REPORT();
 }

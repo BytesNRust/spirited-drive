@@ -130,5 +130,5 @@ int main(void)
     test_network();
     test_drive_counts();
     test_found();
-    TEST_REPORT();
+    return TEST_REPORT();
 }
