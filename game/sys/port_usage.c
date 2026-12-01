@@ -7,6 +7,7 @@
 #include "update/update_check.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CONSENT_FILE "usage.cfg"
@@ -18,7 +19,9 @@ static const UsagePorts *ports;
 static const char *version_override;
 static int sending;          /* the queue's lines out with the last send, 0 none */
 static int64_t started_at;   /* session_start's time, 0 before it and after session_end */
-static int races;
+static int races, link_races, net_tries, replays_seen, replays_saved;
+static unsigned screens;
+static const char *update_seen;   /* "shown", "opened" or NULL */
 static char mark[160];       /* running.cfg as last written */
 
 void port_usage_set_ports(const UsagePorts *p) { ports = p; }
@@ -26,6 +29,7 @@ void port_usage_set_version(const char *version) { version_override = version; }
 void port_usage_reset_for_tests(void)
 {
     ports = NULL, version_override = NULL, sending = 0, started_at = 0, races = 0, mark[0] = '\0';
+    link_races = net_tries = replays_seen = replays_saved = 0, screens = 0, update_seen = NULL;
 }
 
 /* 1 and the version in the API's form when this build is one whose events count */
@@ -69,11 +73,20 @@ static int value_of(const char *text, const char *key, char *out, size_t cap)
     return 0;
 }
 
-static void write_consent(const char *id)
+/* usage.cfg: the consent, the ID once there is one and what the last "settings" told (`told` 0: nothing) */
+static void write_consent(const char *id, uint32_t told)
 {
-    char text[64];
-    snprintf(text, sizeof text, "share=1\n%s%s%s", id ? "id=" : "", id ? id : "", id ? "\n" : "");
+    char text[96], settings[24] = "";
+    if (told != 0) snprintf(settings, sizeof settings, "settings=%08x\n", (unsigned)told);
+    snprintf(text, sizeof text, "share=1\n%s%s%s%s", id ? "id=" : "", id ? id : "", id ? "\n" : "", settings);
     write_text(CONSENT_FILE, text);
+}
+
+static uint32_t settings_told(void)
+{
+    char text[128], value[12];
+    read_text(CONSENT_FILE, text, sizeof text);
+    return value_of(text, "settings", value, sizeof value) ? (uint32_t)strtoul(value, NULL, 16) : 0;
 }
 
 int port_usage_enabled(void)
@@ -107,7 +120,7 @@ static void forget_mark(void)
 void port_usage_set_enabled(int on)
 {
     if (on) {
-        if (!port_usage_enabled()) write_consent(NULL);
+        if (!port_usage_enabled()) write_consent(NULL, 0);
         return;
     }
     if (platform_user_file_exists(CONSENT_FILE)) (void)platform_remove_user_file(CONSENT_FILE);
@@ -117,7 +130,7 @@ void port_usage_set_enabled(int on)
 
 void port_usage_new_id(void)
 {
-    if (port_usage_enabled()) write_consent(NULL);
+    if (port_usage_enabled()) write_consent(NULL, 0);   /* the settings are told again under the next one */
     forget_queue();
 }
 
@@ -182,9 +195,55 @@ void port_usage_session_start(const UsageSessionStart *s)
 void port_usage_race_end(const UsageRaceEnd *r)
 {
     char line[USAGE_LINE_MAX];
+    UsageRaceEnd race = *r;
+    if (race.net != NULL) race.net_seq = ++link_races;
     if (!keeping()) return;
     races++;
-    if (usage_line_race_end(line, sizeof line, ports->now(), r) > 0) keep(line);
+    if (usage_line_race_end(line, sizeof line, ports->now(), &race) > 0) keep(line);
+}
+
+void port_usage_screen(UsageScreen screen)
+{
+    if (screen >= 0 && screen < USAGE_SCREENS) screens |= 1u << screen;
+}
+
+void port_usage_replay_seen(void) { replays_seen++; }
+void port_usage_replay_saved(void) { replays_saved++; }
+
+void port_usage_update_notice(const char *what)
+{
+    if (update_seen == NULL || strcmp(update_seen, "opened") != 0) update_seen = what;
+}
+
+void port_usage_link_opened(void) { link_races = 0; }
+
+void port_usage_net_try(const char *role, const char *result, const char *found)
+{
+    char line[USAGE_LINE_MAX];
+    if (!keeping() || net_tries >= USAGE_NET_TRIES) return;
+    if (usage_line_net_try(line, sizeof line, ports->now(), role, result, found) == 0) return;
+    net_tries++;
+    keep(line);
+}
+
+void port_usage_wizard(const UsageWizard *w)
+{
+    char line[USAGE_LINE_MAX];
+    if (keeping() && usage_line_wizard(line, sizeof line, ports->now(), w) > 0) keep(line);
+}
+
+void port_usage_settings(const char *mode, const char *const *keys, int count)
+{
+    static char line[USAGE_LINE_MAX];
+    if (!keeping() || usage_line_settings(line, sizeof line, 0, mode, keys, count) == 0) return;
+    uint32_t print = 2166136261u;   /* FNV-1a of the line without its time */
+    for (const char *c = line; *c != '\0'; c++) print = (print ^ (uint8_t)*c) * 16777619u;
+    if (print == 0) print = 1;
+    if (print == settings_told()) return;
+    if (usage_line_settings(line, sizeof line, ports->now(), mode, keys, count) == 0) return;
+    keep(line);
+    char id[USAGE_ID_LEN + 1];
+    write_consent(port_usage_id(id) ? id : NULL, print);
 }
 
 void port_usage_session_end(void)
@@ -192,7 +251,9 @@ void port_usage_session_end(void)
     if (!keeping()) return;
     char line[USAGE_LINE_MAX];
     const int64_t at = ports->now();
-    if (started_at != 0 && usage_line_session_end(line, sizeof line, at, at - started_at, races) > 0) keep(line);
+    const UsageSessionEnd e = { .seconds = at - started_at, .races = races, .screens = screens, .replays_seen = replays_seen,
+                                .replays_saved = replays_saved, .update = update_seen };
+    if (started_at != 0 && usage_line_session_end(line, sizeof line, at, &e) > 0) keep(line);
     started_at = 0;
     forget_mark();
 }
@@ -211,7 +272,7 @@ void port_usage_send(void)
         uint8_t random[16];
         if (!ports->random(random)) return;
         usage_id_format(random, id);
-        write_consent(id);
+        write_consent(id, settings_told());
     }
     const int lines = usage_batch(queue, id, version, UPDATE_API_PLATFORM, platform_user_file_exists(INTERNAL_FILE), body, sizeof body);
     if (lines == 0) return;

@@ -12,32 +12,69 @@
 
 enum {
     USAGE_ID_LEN = 32,          /* hex characters */
-    USAGE_LINE_MAX = 256,       /* one event's line, its NUL included */
-    USAGE_QUEUE_LINES = 200,    /* the most kept: the oldest go first */
-    USAGE_QUEUE_MAX = USAGE_QUEUE_LINES * USAGE_LINE_MAX,
+    USAGE_LINE_MAX = 6144,      /* one event's line, its NUL included: "settings" with 150 names is the longest */
+    USAGE_QUEUE_LINES = 200,    /* the most kept, lines and bytes: the oldest go first */
+    USAGE_QUEUE_MAX = 65536,
+    USAGE_SETTINGS_KEYS = 150,
+    USAGE_NET_TRIES = 10,       /* the most a session tells */
+    USAGE_NET_SEQ_MAX = 20,
     USAGE_BATCH_EVENTS = 50,    /* the server's limits for one request */
     USAGE_BODY_MAX = 16384,
 };
 
+/* The screens a session can have opened (session_end's "screens") */
+typedef enum {
+    USAGE_SCREEN_CUSTOMIZE, USAGE_SCREEN_CUSTOMIZE_2, USAGE_SCREEN_CUSTOMIZE_3, USAGE_SCREEN_GRAPHICS, USAGE_SCREEN_CONTROLS, USAGE_SCREEN_AUDIO,
+    USAGE_SCREEN_NETWORK, USAGE_SCREEN_MODE, USAGE_SCREEN_LOAD_REPLAY, USAGE_SCREEN_MODS, USAGE_SCREENS
+} UsageScreen;
+
+/* In every struct a field left zero (NULL) is the default and is left out of the line, but the ones marked "always". */
 typedef struct {
-    const char *mode, *lang;    /* "stock" "restored" "restomod"; "en" "de" */
-    int width, height, fullscreen;
-    const char *input, *data;   /* "keyboard" "gamepad"; "gamedata" "data" "original" */
+    const char *mode, *lang;    /* always. "stock" "restored" "restomod"; "en" "de" */
+    int width, height, fullscreen;   /* always */
+    const char *input, *data;   /* always. "keyboard" "gamepad" "joystick"; "gamedata" "data" "original" */
+    const char *edition;        /* "standard" "own" (a player's own edition's name never goes) */
+    int mods;                   /* 0..99 */
 } UsageSessionStart;
 
 typedef struct {
-    const char *track, *car;    /* usage_track / usage_car */
-    const char *mode, *kind;    /* kind: "time_trial" "head_to_head" "single" "tournament" */
-    int laps;
-    const char *result;         /* "finished" "quit" "dnf" */
-    int position, seconds;      /* position 0: none */
-    const char *net;            /* "host" "guest" "watch"; NULL (left out) outside a network race */
+    int64_t seconds;            /* always */
+    int races;                  /* always */
+    unsigned screens;           /* bits 1 << UsageScreen */
+    int replays_seen, replays_saved;
+    const char *update;         /* "shown" "opened" */
+} UsageSessionEnd;
+
+typedef struct {
+    const char *track, *car;    /* always. usage_track / usage_car */
+    const char *mode, *kind;    /* always. kind: "time_trial" "head_to_head" "single" "tournament" */
+    int laps;                   /* always */
+    const char *result;         /* always. "finished" "quit" "dnf" */
+    int position, seconds;      /* always; position 0: none */
+    const char *net;            /* "host" "guest" "watch"; NULL outside a network race */
+    int humans;                 /* 1..8 */
+    const char *drop;           /* "me" "others" ("none" is the default) */
+    int net_seq;                /* the race's number on its link, 1..20 */
+    const char *weather, *light;     /* "fog" "rain" "storm" "snow"; "dawn" "dusk" "night" */
+    int mirror, rally, reverse, cheats;
+    const char *difficulty;     /* "easy" "hard" */
+    const char *gearbox;        /* "auto" "manual" */
+    int has_camera, camera;     /* camera 0..5, sent when has_camera */
+    int racers;                 /* 1..8 */
+    int fps, hz;                /* 1..1000 */
 } UsageRaceEnd;
 
 typedef struct {
     const char *where, *version;   /* "wizard" "menu" "race" "net"; the version of the session that ended badly */
     const char *track, *mode;      /* NULL: left out; only with "race" or "net" */
 } UsageCrash;
+
+typedef struct {
+    const char *result;         /* always. "done" "quit" "copy_failed" */
+    int seconds;                /* always */
+    const char *source, *mode;  /* "folder" "iso"; a mode */
+    int retries, use_anyway;    /* 0..9; 0 1 */
+} UsageWizard;
 
 /* The id a stock track or car goes by (formats/stock_content.h's number), "added" for anything else */
 const char *usage_track(int track);
@@ -46,9 +83,15 @@ const char *usage_car(int car);
 /* Each writes one event's line (JSON, no line end) into `out`: its length, or 0 when a word is not one of the field's, or it does not fit.
  * Numbers out of the field's range are brought into it. `ts`: seconds UTC. */
 int usage_line_session_start(char *out, size_t cap, int64_t ts, const UsageSessionStart *e);
-int usage_line_session_end(char *out, size_t cap, int64_t ts, int64_t seconds, int races);
+int usage_line_session_end(char *out, size_t cap, int64_t ts, const UsageSessionEnd *e);
 int usage_line_race_end(char *out, size_t cap, int64_t ts, const UsageRaceEnd *e);
 int usage_line_crash(char *out, size_t cap, int64_t ts, const UsageCrash *e);
+/* role "host" "join" "watch"; result "ok" "host_failed" "no_network" "no_answer" "full" "no_room" "unknown_track"; found "lan" "direct" or NULL */
+int usage_line_net_try(char *out, size_t cap, int64_t ts, const char *role, const char *result, const char *found);
+int usage_line_wizard(char *out, size_t cap, int64_t ts, const UsageWizard *e);
+/* the settings' file key names that differ from the mode's own (names only): a name that is not [a-z0-9_]{1,32}, and the machine's own keys
+ * (psx_dir, profile, light_edit), are left out */
+int usage_line_settings(char *out, size_t cap, int64_t ts, const char *mode, const char *const *keys, int count);
 
 /* `queue` (lines, each ending in '\n') with `line` added at its end, the oldest lines dropped past USAGE_QUEUE_LINES, into `out` (cap >=
  * USAGE_QUEUE_MAX holds any): its length. A line that is not a whole event ({...}) or is too long is not added. */
