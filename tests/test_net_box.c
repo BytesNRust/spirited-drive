@@ -23,6 +23,8 @@ typedef struct Fake {
     int checked_at;           /* the clock when the check list first showed */
     int32_t x, y;             /* the pointer */
     int pointed_at;           /* the clock at which the player moves it onto Cancel (0 never) */
+    int queued;               /* a press made before the box was up, kept until forgotten */
+    uint32_t down_from, down_to;   /* the button held in [from, to) */
 } Fake;
 
 static Fake F;
@@ -56,7 +58,8 @@ static void fit(void *c, const char *text, int32_t x, int32_t y, int32_t w)
 static void players_draw(void *c, const uint8_t *a) { (void)c, (void)a; CHECK(0 && "the original's players are not used here"); }
 static void none_(void *c) { (void)c; }
 static int32_t passed(void *c) { (void)c; return 1; }
-static int32_t buttons(void *c) { (void)c; return 0; }
+static int32_t buttons(void *c) { (void)c; return F.queued || (F.clock >= F.down_from && F.clock < F.down_to) ? 1 : 0; }
+static void forget(void *c) { (void)c; F.queued = 0; }
 static void music(void *c)
 {
     (void)c;
@@ -99,8 +102,8 @@ static int32_t run(const int *keys, int count, NetPick *pick, int join_only)
     NetHostOps ops = { picture_new, one, picture_shape, save, games, clip, xy, ticks, in_rect, one, one, shape, blit, one, width, fit,
                        blit, (void (*)(void *, int32_t, int32_t, int32_t))save, players_draw, none_, none_, none_, none_, none_, passed,
                        buttons, none_, music, key, none_, none_, one, host, connect_to, cover_new, status, players_fetch, info_draw,
-                       now, NULL };
-    NetHostState st = { .name = "R", .join_only = (int16_t)join_only, .pick = pick };
+                       now, forget, NULL };
+    NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick };
     F.keys = keys, F.key_count = count;
     return net_host_join(&st, &ops);
 }
@@ -187,8 +190,47 @@ static void test_a_long_name_is_cut(void)
     CHECK(strcmp(F.rows[0], "a very long...") == 0);   /* 145 pixels at the fake's 10 a letter */
 }
 
+/* the click that opened the box, or a second one made while it was opening, picks nothing in it */
+static void test_a_press_from_before_picks_nothing(void)
+{
+    reset();
+    add_game("EDGAR");
+    F.queued = 1;
+    static const int KEYS[] = { ESCAPE };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);
+}
+
+/* a button held while the box opens never becomes a click, however long it is held */
+static void test_a_held_button_picks_nothing(void)
+{
+    reset();
+    add_game("EDGAR");
+    F.down_to = 400;
+    F.every = 300;
+    static const int KEYS[] = { ESCAPE };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);
+}
+
+/* a click made on the open box picks */
+static void test_a_click_on_the_open_box_picks(void)
+{
+    reset();
+    add_game("EDGAR");
+    F.down_from = 300, F.down_to = 320;
+    F.every = 600;
+    static const int KEYS[] = { ESCAPE };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "EDGAR") == 0);
+}
+
 int main(void)
 {
+    test_a_press_from_before_picks_nothing();
+    test_a_held_button_picks_nothing();
+    test_a_click_on_the_open_box_picks();
     test_a_pick_is_given_back();
     test_who_is_in_the_picked_one_at_once();
     test_nothing_found();

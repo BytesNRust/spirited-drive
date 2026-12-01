@@ -255,6 +255,14 @@ void pointer_undraw(void)
 
 void pointer_on_wait(void (*service)(void)) { wait_service = service; }
 
+void pointer_forget_presses(void)
+{
+    input_pump();   /* what came while nobody read is taken in, */
+    input_pump();   /* and a short tap's latch, seen once, let go */
+    tap_pending = 0, tap_taken = 0, tap_age = 0;
+    tap_synced = os_buttons;
+}
+
 void pointer_click_feedback(void)
 {
     /* 004416cc(1, 1) and (0, 1): a forced redraw on each side of the wait; its first argument is not read, the

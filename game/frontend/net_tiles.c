@@ -9,6 +9,8 @@ static const NetTileRect RECTS[NET_TILE_COUNT] = { { 19, 112, 288, 130 }, { 333,
 
 NetTileRect net_tile_rect(NetTile tile) { return RECTS[tile < NET_TILE_COUNT ? tile : NET_TILE_CANCEL]; }
 
+const char *net_tiles_cancel_shape(NetTile focus, NetTile chosen) { return chosen == NET_TILE_COUNT && focus == NET_TILE_CANCEL ? "Canl" : "Cand"; }
+
 typedef struct Screen {
     NetTile focus;
     NetTile above;     /* the tile Down left, for Up */
@@ -71,7 +73,9 @@ static int32_t choose(Screen *s, const NetTilesOps *o)
     if (s->focus == NET_TILE_CANCEL) return NET_TILES_LEAVE;
     /* once what chose it is let go: the journey's banners close on any key or button, and the race opens at once */
     while (o->key(o->ctx) != 0 || o->buttons(o->ctx) != 0) o->idle(o->ctx);
-    if (o->journey(o->ctx, s->focus) != 0) return NET_TILES_RACE;
+    const int32_t raced = o->journey(o->ctx, s->focus);
+    o->forget(o->ctx);   /* a click made while it ran is not one on what comes next, here or in the race's screen */
+    if (raced != 0) return NET_TILES_RACE;
     s->key_up = s->button_up = 0;
     point_at(s, o);
     return -1;
@@ -94,6 +98,7 @@ int32_t net_tiles_menu(const NetTilesOps *ops)
 {
     Screen s = { NET_TILE_HOST, NET_TILE_HOST, 0, 0 };
     point_at(&s, ops);
+    ops->forget(ops->ctx);   /* nor is one made while this screen opened */
     for (;;) {
         follow(&s, ops);
         ops->draw(ops->ctx, s.focus);

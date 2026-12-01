@@ -34,7 +34,7 @@ typedef struct Net {
     RaceNetPlayers *players;                      /* who is in the box's picked race */
 } Net;
 
-static const char *const SHAPES[] = { "Box1", "Box2", "Box3", "Box4", "Box5", "Box6", "Arl1", "Arl2", "Newl", "Cacl", "Cand" };
+static const char *const SHAPES[] = { "Box1", "Box2", "Box3", "Box4", "Box5", "Box6", "Arl1", "Arl2", "Newl", "Cacl", "Cand", "Canl" };
 static const char *const PICTURES[NET_TILES] = { "control/tourny1.qfs", "control/tourny2.qfs", "control/dia2.qfs" };
 static const NetText WORDS[NET_TILES] = { NET_TEXT_HOST, NET_TEXT_JOIN, NET_TEXT_WATCH };
 static const NetText SUBS[NET_TILES] = { NET_TEXT_HOST_SUB, NET_TEXT_JOIN_SUB, NET_TEXT_WATCH_SUB };
@@ -117,7 +117,7 @@ static void compose(Net *n, NetTile focus, NetTile chosen)
     ea_select(ea_screen());
     uint8_t *const to = video_target(&w, &h);
     for (int y = 0; y < NET_ART_H && y < h; y++) memcpy(&to[y * w], &n->composed[y * NET_ART_W], (size_t)(w < NET_ART_W ? w : NET_ART_W));
-    blit_own(NULL, ea_shape(n->bank, chosen == NET_TILE_COUNT && focus == NET_TILE_CANCEL ? "Cacl" : "Cand"));
+    blit_own(NULL, ea_shape(n->bank, net_tiles_cancel_shape(focus, chosen)));
     text_select(TEXT_RED);
     text_draw_smooth(net_text_of(NET_TEXT_TITLE, resource_german()), TITLE_X, TITLE_Y, 3, 2);
     if (chosen == NET_TILE_COUNT)
@@ -222,6 +222,7 @@ static void info(void *ctx, NetBoxInfo what)
 }
 
 static uint32_t now(void *ctx) { (void)ctx; return timer_ticks(); }
+static void forget(void *ctx) { (void)ctx; pointer_forget_presses(); }
 
 /* --- the journeys --- */
 
@@ -232,7 +233,7 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
         picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
         shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
         show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
-        cover_new, status, players_fetch, info, now, n };
+        cover_new, status, players_fetch, info, now, forget, n };
     compose(n, n->chosen, n->chosen);
     present();
     link_game.view = (int16_t)(watching != 0);
@@ -256,17 +257,20 @@ static void players(void *ctx, const NetPick *pick, int *racing, int *watching)
 static void say(void *ctx, NetSaying saying)
 {
     (void)saying;
+    pointer_forget_presses();   /* a click already made would close the banner unread */
     menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_NO_ROOM, resource_german()), TOLD);
 }
 
 static int ask_to_watch(void *ctx, NetSaying saying)
 {
     (void)saying;
+    pointer_forget_presses();   /* or answer the question */
     return (int16_t)menu_glue_yes_no(ctx, net_text_of(NET_TEXT_FULL, resource_german())) != 0;
 }
 
 static int host_race(void *ctx)
 {
+    pointer_forget_presses();
     link_game.view = 0;
     if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
@@ -278,6 +282,7 @@ static int host_race(void *ctx)
 
 static int join_race(void *ctx, const NetPick *pick, int watching)
 {
+    pointer_forget_presses();
     link_game.view = (int16_t)(watching != 0);
     if (link_games(0) == NULL) {   /* the service opened again as a viewer's, or as a racer's */
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_NO_NETWORK, resource_german()), TOLD);
@@ -342,7 +347,7 @@ int32_t menu_glue_network_game(void *ctx)
     art_load(n);
     arrive(n);
     port_log("mark:screen=network\n");   /* port: the headless walks wait for it */
-    const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, n };
+    const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, forget, n };
     int16_t *const was = pointer_bind_active(&n->active_word);
     const int32_t r = net_tiles_menu(&ops);
     pointer_bind_active(was);

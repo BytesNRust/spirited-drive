@@ -34,6 +34,9 @@ int pointer_buttons_unseen(void);
 int pointer_drawn(void);      /* port: 1 while the pointer's sprite is on what is presented */
 void pointer_undraw(void);    /* port: the sprite taken off what is presented (a movie has no pointer); it comes back when pointer_show draws it */
 void pointer_click_feedback(void);                    /* 00441814 */
+/* port: for a screen that just came up: what was pressed before it, kept or still queued, is let go, so a click (or a second one of a
+ * double click) made for the screen before does nothing on this one. A button still held reads down until let go. */
+void pointer_forget_presses(void);
 /* what 00441814 runs while it waits (0046417c, the music); the game sets it */
 void pointer_on_wait(void (*service)(void));
 void pointer_position(int *x, int *y);                /* 004c6110 / 004c6114 */

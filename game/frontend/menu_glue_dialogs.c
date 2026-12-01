@@ -109,6 +109,7 @@ static int32_t text_field(void *ctx, char *text, int32_t length, int32_t x, int3
 int32_t menu_glue_name_box(void *ctx, char *name)
 {
     (void)ctx;
+    pointer_forget_presses();   /* port: the second click of a double click on Game Mode is not one on the box */
     video_get_palette(banner_palette);
     const MessageBannerInputs in = { ea_screen(), banner_palette };
     const NameBoxOps ops = { &BANNER, nothing, text_field, sound, NULL };

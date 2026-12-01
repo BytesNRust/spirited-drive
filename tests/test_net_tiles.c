@@ -3,6 +3,7 @@
 #include "test.h"
 
 #include <stddef.h>
+#include <string.h>
 
 enum { ENTER = 0x0d, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00 };
 enum { REST = 0 };
@@ -21,6 +22,7 @@ typedef struct Script {
     NetTile chosen[8];
     int journeys, race_on;    /* the journey (counting from 1) that goes to the race; 0 none */
     int started_held;         /* journeys started with a key or a button still down */
+    int forgets, forgot_after[8];   /* presses forgotten, and the journeys done at each */
 } Script;
 
 static Step now(const Script *s) { return s->at < s->count ? s->steps[s->at] : (Step)KEY(s->at % 2 ? ESCAPE : REST); }
@@ -50,9 +52,16 @@ static int32_t journey(void *ctx, NetTile tile)
     return s->journeys == s->race_on;
 }
 
+static void forget(void *ctx)
+{
+    Script *const s = ctx;
+    if (s->forgets < 8) s->forgot_after[s->forgets] = s->journeys;
+    s->forgets++;
+}
+
 static int32_t run(Script *s)
 {
-    const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, s };
+    const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, forget, s };
     if (s->count > 0 && s->steps[0].x >= 0) s->x = s->steps[0].x, s->y = s->steps[0].y;
     return net_tiles_menu(&ops);
 }
@@ -210,8 +219,30 @@ static void test_the_journey_starts_once_let_go(void)
     }
 }
 
+/* no press made before the screen was up reaches it, and none made during a journey reaches what comes next */
+static void test_presses_are_forgotten_at_each_change(void)
+{
+    SCRIPT(NONE, KEY(ENTER), NONE, NONE, KEY(ENTER));
+    s.race_on = 2;
+    CHECK_EQ_INT(run(&s), NET_TILES_RACE);
+    CHECK_EQ_INT(s.forgets, 3);
+    CHECK_EQ_INT(s.forgot_after[0], 0);   /* as the screen opens */
+    CHECK_EQ_INT(s.forgot_after[1], 1);   /* back from a journey */
+    CHECK_EQ_INT(s.forgot_after[2], 2);   /* on the way to the race */
+}
+
+/* CANCEL lit is the same word in the same place, lit ("Canl"); "Cacl" is the games box's own, upright */
+static void test_cancel_lit_is_the_bottom_one(void)
+{
+    CHECK(strcmp(net_tiles_cancel_shape(NET_TILE_CANCEL, NET_TILE_COUNT), "Canl") == 0);
+    CHECK(strcmp(net_tiles_cancel_shape(NET_TILE_HOST, NET_TILE_COUNT), "Cand") == 0);
+    CHECK(strcmp(net_tiles_cancel_shape(NET_TILE_CANCEL, NET_TILE_JOIN), "Cand") == 0);   /* a tile's journey: the box has its own */
+}
+
 int main(void)
 {
+    test_cancel_lit_is_the_bottom_one();
+    test_presses_are_forgotten_at_each_change();
     test_the_journey_starts_once_let_go();
     test_the_layout();
     test_opens_on_host_and_enter_chooses_it();

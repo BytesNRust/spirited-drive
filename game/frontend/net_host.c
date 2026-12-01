@@ -50,6 +50,7 @@ typedef struct Box {
     /* port, with join_only: */
     uint32_t empty_since;  /* the clock when the list was last seen to have no race */
     int none;              /* it had none for 10 s */
+    int ready;             /* the box is up and the presses made before are gone */
     int moved;             /* the player moved the selection */
     int fetched;           /* who is in `of` was asked */
     uint8_t of[NET_PICK_ADDRESS];
@@ -330,9 +331,11 @@ static void input(Box *b, NetHostState *st, const NetHostOps *o)
         b->rest += (uint32_t)o->ticks(o->ctx);
         if ((int16_t)b->rest > REST) b->armed = 1;
     }
-    if (st->pointer_active) st->buttons = (int16_t)o->pointer_buttons(o->ctx);
+    /* port: the join box reads the buttons with the pointer hidden too, and a button held is no click until it has been seen up (the original takes one
+     * held for 15 ticks as a new one: kept only to repeat the arrows) */
+    if (st->pointer_active || st->join_only) st->buttons = (int16_t)o->pointer_buttons(o->ctx);
     if (st->buttons == 0) b->released = 1;
-    if (!b->released) {
+    if (!b->released && (!st->join_only || b->selected == UP_ARROW || b->selected == DOWN_ARROW)) {
         b->rest += (uint32_t)o->ticks(o->ctx);
         if ((int16_t)b->rest > REST) b->released = 1;
     }
@@ -403,6 +406,10 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
         b.rest += (uint32_t)ops->ticks(ops->ctx);
         if ((int16_t)b.rest > ASK_AGAIN) ask_again(&b, st, ops);
         if (b.changed) draw(&b, st, ops);
+        if (st->join_only && !b.ready) {   /* port: the click that opened the box, or one made while it opened, is not one on it */
+            ops->forget(ops->ctx);
+            b.ready = 1;
+        }
         input(&b, st, ops);
     }
     close_box(&b, st, ops);

@@ -15,6 +15,9 @@ typedef struct NetTileRect {
 
 NetTileRect net_tile_rect(NetTile tile);
 
+/* the tag in option/netset.qfs of the CANCEL at the bottom right: lit with the focus on it, while no tile's journey (`chosen`, NET_TILE_COUNT none) runs */
+const char *net_tiles_cancel_shape(NetTile focus, NetTile chosen);
+
 typedef struct NetTilesOps {
     void (*pointer_move_to)(void *ctx, int32_t x, int32_t y);
     int32_t (*pointer_in_rect)(void *ctx, int32_t x0, int32_t x1, int32_t y0, int32_t y1);
@@ -25,6 +28,8 @@ typedef struct NetTilesOps {
     void (*idle)(void *ctx);
     /* a tile chosen: its journey (it shows its own screens). Not 0: to the race */
     int32_t (*journey)(void *ctx, NetTile tile);
+    /* the presses made before now let go: called as the screen opens and after each journey */
+    void (*forget)(void *ctx);
     void *ctx;
 } NetTilesOps;
 

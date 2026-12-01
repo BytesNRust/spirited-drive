@@ -122,6 +122,27 @@ int main(void)
     input_pump();
     pointer_start();
     CHECK_EQ_INT(pointer_read_buttons(), 0);
+    /* a screen that just came up forgets what was pressed before it: a tap still in the system's queue, one already kept, */
+    tap(SDL_BUTTON_LEFT);
+    pointer_forget_presses();
+    CHECK_EQ_INT(pointer_read_buttons(), 0);
+    input_pump();
+    CHECK_EQ_INT(pointer_read_buttons(), 0);
+    tap(SDL_BUTTON_LEFT);
+    input_pump();
+    pointer_forget_presses();
+    CHECK_EQ_INT(pointer_read_buttons(), 0);
+    /* but a button still down reads down until let go (a screen waits for that), and the next click is a click */
+    button(true, SDL_BUTTON_LEFT);
+    input_pump();
+    pointer_forget_presses();
+    CHECK_EQ_INT(pointer_read_buttons(), POINTER_BUTTON_SELECT);
+    button(false, SDL_BUTTON_LEFT);
+    input_pump();
+    CHECK_EQ_INT(pointer_read_buttons(), 0);
+    tap(SDL_BUTTON_LEFT);
+    input_pump();
+    CHECK_EQ_INT(pointer_read_buttons(), POINTER_BUTTON_SELECT);
     platform_shutdown();
     return TEST_REPORT();
 }

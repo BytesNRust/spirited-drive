@@ -65,6 +65,7 @@ typedef struct NetHostOps {
     void (*players_fetch)(void *ctx, const uint8_t *address); /* who is in that race, asked */
     void (*info)(void *ctx, NetBoxInfo info);                 /* under the tile: who is in the race, or what to check */
     uint32_t (*now)(void *ctx);                               /* the 100 Hz clock */
+    void (*forget)(void *ctx);                                /* the presses made before the box was up, let go */
     void *ctx;
 } NetHostOps;
 
