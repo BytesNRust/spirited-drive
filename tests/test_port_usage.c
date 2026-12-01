@@ -66,7 +66,7 @@ static const char *file_text(const char *name)
 
 /* the fake ports */
 static int64_t clock_now;
-static int sends, reply = -1, randoms;
+static int sends, reply, randoms;
 static char sent_body[USAGE_BODY_MAX + 1];
 static int64_t now(void) { return clock_now; }
 static int random_bytes(uint8_t out[16])
@@ -78,7 +78,7 @@ static int random_bytes(uint8_t out[16])
 static void send_body(const char *body)
 {
     sends++;
-    reply = -1;
+    reply = -1;   /* out until the test answers */
     snprintf(sent_body, sizeof sent_body, "%s", body);
 }
 static int answer(void) { return reply; }
@@ -88,7 +88,7 @@ static const UsagePorts PORTS = { now, random_bytes, send_body, answer };
 static void fresh(void)
 {
     memset(files, 0, sizeof files);
-    writes = sends = randoms = 0, reply = -1, sent_body[0] = '\0', clock_now = 1000;
+    writes = sends = randoms = 0, reply = 0, sent_body[0] = '\0', clock_now = 1000;
     port_usage_reset_for_tests();
     port_usage_set_ports(&PORTS);
     port_usage_set_version("0.13.0");
@@ -100,11 +100,11 @@ static void restart(void)
     port_usage_reset_for_tests();
     port_usage_set_ports(&PORTS);
     port_usage_set_version("0.13.0");
-    sends = 0, reply = -1;
+    sends = 0, reply = 0;
 }
 
 static const UsageSessionStart START = { "stock", "en", 640, 480, 0, "keyboard", "gamedata" };
-static const UsageRaceEnd RACE = { "city", "rx7", "stock", "single", 1, "finished", 3, 200 };
+static const UsageRaceEnd RACE = { "city", "rx7", "stock", "single", 1, "finished", 3, 200, NULL };
 
 static int count(const char *text, const char *what)
 {
@@ -196,7 +196,7 @@ static void test_a_session_is_sent_under_one_id(void)
 
 static void test_the_answer_says_what_stays(void)
 {
-    static const int KEEP[] = { 0, 404, 500, 503 }, DROP[] = { 204, 400, 413, 429 };
+    static const int KEEP[] = { 0, 404, 429, 503 }, DROP[] = { 200, 204, 400, 413 };
     for (int i = 0; i < 4; i++) {
         fresh();
         port_usage_set_enabled(1);
@@ -228,6 +228,7 @@ static void test_a_new_id_leaves_nothing_of_the_old(void)
     CHECK(strcmp(file_text("usage_queue.cfg"), "") == 0);   /* what waited is not told under the new one */
     CHECK(!port_usage_sending());
     port_usage_race_end(&RACE);
+    reply = 204;   /* the old post's answer comes in */
     port_usage_send();
     CHECK(port_usage_id(other));
     CHECK(strcmp(old, other) != 0);
@@ -255,6 +256,56 @@ static void test_a_session_that_ended_badly(void)
     restart();
     port_usage_start();
     CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"crash\""), 1);
+}
+
+/* turning the switch off deletes what was waiting, a crash's event and the session's mark too: nothing of before comes back with a later Yes */
+static void test_off_deletes_what_waits(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_where("race", "city", "stock");   /* dies here */
+    restart();
+    port_usage_start();                          /* the crash queued, this session marked */
+    CHECK(strstr(file_text("usage_queue.cfg"), "\"type\":\"crash\"") != NULL);
+    CHECK(platform_user_file_exists("running.cfg"));
+    port_usage_set_enabled(0);
+    CHECK(!platform_user_file_exists("usage_queue.cfg"));
+    CHECK(!platform_user_file_exists("running.cfg"));
+    CHECK(!platform_user_file_exists("usage.cfg"));
+    restart();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_send();
+    CHECK_EQ_INT(sends, 0);
+    /* a mark left with the switch off (turned off in the file, say) is not told either */
+    restart();
+    platform_write_user_file("usage.cfg", (const uint8_t *)"share=0\n", 8);
+    port_usage_start();
+    CHECK(!platform_user_file_exists("running.cfg"));
+    CHECK(!platform_user_file_exists("usage_queue.cfg"));
+}
+
+/* a post still out, whose answer is no longer wanted (a new ID, off and on again): nothing else starts until it is in, and it takes no line */
+static void test_no_second_post_while_one_is_out(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    reply = 0;
+    port_usage_send();
+    reply = -1;
+    port_usage_new_id();
+    port_usage_race_end(&RACE);
+    port_usage_send();
+    CHECK_EQ_INT(sends, 1);
+    reply = 204;
+    port_usage_poll();
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":"), 1);
+    port_usage_send();
+    CHECK_EQ_INT(sends, 2);
 }
 
 static void test_our_machines_say_so(void)
@@ -308,6 +359,8 @@ int main(void)
     test_the_answer_says_what_stays();
     test_a_new_id_leaves_nothing_of_the_old();
     test_a_session_that_ended_badly();
+    test_off_deletes_what_waits();
+    test_no_second_post_while_one_is_out();
     test_our_machines_say_so();
     test_development_builds_keep_and_send_nothing();
     test_broken_files();
