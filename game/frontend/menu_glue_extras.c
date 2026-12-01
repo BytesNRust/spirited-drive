@@ -3,6 +3,8 @@
 #include "game/sys/mod_set.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/port_usage.h"
+#include "game/sys/port_extras.h"
+#include "game/sys/port_profile.h"
 #include "game/frontend/unlock_level.h"
 #include "game/frontend/central_split.h"
 
