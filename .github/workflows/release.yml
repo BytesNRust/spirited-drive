@@ -87,7 +87,9 @@ jobs:
   build-macos:
     needs: downloads
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75   # the build's 45 and Apple's notarization (minutes, at most 30)
+    # the signing secrets (Developer ID certificate, App Store Connect API key) live in the environment "release", which only v* tags may use
+    environment: release
     permissions:
       contents: read
     steps:
@@ -140,7 +142,16 @@ jobs:
           # a release is never an update test build (CMakeLists.txt TNFS_UPDATE_TEST_VERSION: it stamps an old version and is refused on a tagged commit)
           if grep -q '^TNFS_UPDATE_TEST_VERSION:STRING=.\+' build/rel/CMakeCache.txt; then echo "::error::this is an update test build"; exit 1; fi
 
-      - name: Package
+      - name: The signing keychain (Developer ID certificate)
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: tools/macos_signing_keychain.sh create "$RUNNER_TEMP/signing.keychain-db"
+
+      - name: Package (signed with the Developer ID, hardened runtime)
+        env:
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
           export GAME_ONLY=1   # the download is the game only: Studio is in progress and stays in the source tree
           icon=""
@@ -148,7 +159,11 @@ jobs:
           tools/package_macos.sh build/rel dist $icon
           lipo -archs "dist/Spirited Drive.app/Contents/MacOS/tnfs" | grep -q arm64
           lipo -archs "dist/Spirited Drive.app/Contents/MacOS/tnfs" | grep -q x86_64
-          cd dist && shasum -a 256 *.dmg > SHA256SUMS-macos.txt && cat SHA256SUMS-macos.txt
+          # a release is never ad hoc: the app carries the Developer ID, the hardened runtime and a timestamp (notarization refuses it otherwise)
+          codesign -dvv "dist/Spirited Drive.app" > "$RUNNER_TEMP/sig.txt" 2>&1
+          grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/sig.txt"
+          grep -q '^CodeDirectory .*flags=.*runtime' "$RUNNER_TEMP/sig.txt"
+          grep -q '^Timestamp=' "$RUNNER_TEMP/sig.txt"
 
       - name: The DMG holds the game only
         run: tools/check_dmg_contents.sh dist/*.dmg 0
@@ -161,6 +176,27 @@ jobs:
           hdiutil attach dist/*.dmg -mountpoint "$mp" -nobrowse -readonly -quiet
           trap 'hdiutil detach "$mp" -quiet' EXIT
           SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy "$mp/Spirited Drive.app/Contents/MacOS/tnfs" --user "$RUNNER_TEMP/user-dmg" --mods-list
+
+      - name: Notarize and staple the DMG (Gatekeeper then opens it without a warning, offline too)
+        env:
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          : "${APPLE_API_KEY_P8_BASE64:?the release environment has no APPLE_API_KEY_P8_BASE64 secret}"
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/notary/AuthKey.p8"
+          mkdir -m 700 -p "$RUNNER_TEMP/notary"
+          printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 --decode > "$APPLE_API_KEY_PATH"
+          tools/notarize_macos.sh dist/*.dmg
+
+      - name: The macOS checksum (after stapling, which changes the DMG)
+        run: cd dist && shasum -a 256 *.dmg > SHA256SUMS-macos.txt && cat SHA256SUMS-macos.txt
+
+      - name: Remove the signing keychain and the API key
+        if: always()
+        run: |
+          tools/macos_signing_keychain.sh delete "$RUNNER_TEMP/signing.keychain-db"
+          rm -rf "${RUNNER_TEMP:?}/notary"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:

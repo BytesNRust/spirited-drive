@@ -14,8 +14,10 @@
 # STUDIO_ICNS is Studio's: the file in the environment, else editor/icon/studio.icns (tools/studio_icon.py makes it), else ICNS.
 #
 # No game data goes in: players bring their own CD. Our own data (data/ in the source tree: car masks, the
-# environment map, light maps) goes in the game's Contents/Resources/data; Studio's generic art (editor/art/GENERIC.FAM) in its Contents/Resources. The apps are signed ad hoc (the beta is unsigned:
-# Gatekeeper asks once, "Open Anyway").
+# environment map, light maps) goes in the game's Contents/Resources/data; Studio's generic art (editor/art/GENERIC.FAM) in its Contents/Resources.
+# Signing: with SIGN_IDENTITY in the environment (a "Developer ID Application: …" certificate in a keychain the search list holds, or its SHA-1) SDL, the apps
+# and the DMG are signed with it, hardened runtime and a secure timestamp, as notarization asks (tools/notarize_macos.sh then notarizes and staples the DMG).
+# Without it everything is signed ad hoc (Build Test, a dev Mac: Gatekeeper asks once, "Open Anyway").
 set -eu
 
 usage() { echo "usage: $0 BUILD_DIR OUT_DIR [ICNS]" >&2; exit 2; }
@@ -48,9 +50,19 @@ SHORT_VERSION=$(printf '%s' "$VERSION" | sed 's/[-+].*//')
 mkdir -p "$OUT_DIR"
 OUT_DIR=$(cd "$OUT_DIR" && pwd)
 
+SIGN_IDENTITY=${SIGN_IDENTITY:-}
+# sign PATH: Developer ID with hardened runtime and timestamp when SIGN_IDENTITY is set, else ad hoc
+sign() {
+    if [ -n "$SIGN_IDENTITY" ]; then
+        codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$1"
+    else
+        codesign --force --sign - "$1"
+    fi
+}
+
 # pack_app NAME BUNDLE_ID EXECUTABLE BINARY CATEGORY WITH_DATA
 # One bundle in OUT_DIR: the binary as Contents/MacOS/EXECUTABLE, SDL3 beside it, the licences, the icon, an Info.plist; WITH_DATA=1 puts
-# our own data/ in it (the game's). Nothing may point outside the bundle or the system; the bundle is signed ad hoc.
+# our own data/ in it (the game's). Nothing may point outside the bundle or the system; the bundle is signed (sign()).
 pack_app() {
     name=$1 id=$2 exe=$3 src=$4 category=$5 with_data=$6 icns=${7:-}
     app="$OUT_DIR/$name.app"
@@ -150,9 +162,9 @@ EOF
         exit 1
     fi
 
-    codesign --force --sign - "$app/Contents/Frameworks/libSDL3.0.dylib"
-    codesign --force --sign - "$app"
-    codesign --verify --strict "$app"
+    sign "$app/Contents/Frameworks/libSDL3.0.dylib"
+    sign "$app"
+    codesign --verify --strict --deep "$app"
 }
 
 pack_app "$APP_NAME" "$BUNDLE_ID" tnfs "$BIN" public.app-category.racing-games 1 "$ICNS"
@@ -184,6 +196,10 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -quiet -volname "$APP_NAME $VERSION" -srcfolder "$STAGE" -format UDZO -fs HFS+ "$DMG"
+if [ -n "$SIGN_IDENTITY" ]; then   # an ad hoc signature on a DMG means nothing to Gatekeeper: only a Developer ID one is put on it
+    codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
+    codesign --verify --strict "$DMG"
+fi
 
 echo "app:  $APP ($ARCHS)"
 [ -z "$STUDIO" ] || echo "app:  $STUDIO ($ARCHS)"
