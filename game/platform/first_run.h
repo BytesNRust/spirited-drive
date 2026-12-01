@@ -13,7 +13,9 @@ bool first_run_user_copy(char *out, size_t out_size);
  * a CD image: a box that says so), copies it to `dest` with a progress bar. Returns true with `dest` made, false when the player quit, the copy failed or there is no display (a headless run: the caller says to use --data).
  * `seen` (NULL: none) is called once the start box, which says what the game sends, has been shown and answered, whatever the answer; never when no box could be shown.
  * Development builds: TNFS_FIRST_RUN_BOX stands in for the message box (first_run_sdl3.c; the headless tests). */
-bool first_run_setup(const char *dest, void (*seen)(void));
+/* `ask_usage`: a new install, so usage statistics v2's question is asked before the start box; `answered` (may be NULL) is told the answer, 1 Yes, when
+ * the box was shown. The wizard's own "wizard" event goes to port_usage.h (kept only after a Yes). */
+bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes));
 
 /* A message box with one button (OK) for a fatal problem the player would otherwise meet as a window that vanishes; the text is wrapped. Nothing for a headless run (no display,
  * no stand-in: the console and the log say it). Development builds: TNFS_FIRST_RUN_BOX stands in for the box as for the wizard's. */

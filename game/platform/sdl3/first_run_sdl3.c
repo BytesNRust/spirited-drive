@@ -10,6 +10,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/port_usage.h"
 
 #include <SDL3/SDL.h>
 
@@ -36,7 +37,7 @@ static SDL_MessageBoxFlags box_flags(void)
 }
 
 /* development builds only: TNFS_FIRST_RUN_BOX stands in for the message box itself, so a headless test walks the wizard's own code: "quit" a box shown and closed
- * (the last button, Quit), "none" a box that cannot be shown; NULL: the real box */
+ * (the last button, Quit), "usage-yes" the same with Yes to the usage data question, "none" a box that cannot be shown; NULL: the real box */
 static const char *box_stand_in(void)
 {
 #ifdef TNFS_SOURCE_DIR
@@ -53,7 +54,8 @@ static bool show_box(const SDL_MessageBoxData *box, int *pressed)
     const char *const stand_in = box_stand_in();
     if (stand_in != NULL) {
         const bool shown = strcmp(stand_in, "none") != 0;
-        port_log("first run: %s (%s)\n", shown ? "start box seen" : "no message box", box->title);
+        const char *const seen = strcmp(box->title, FIRST_RUN_USAGE_TITLE) == 0 ? "usage box seen" : "start box seen";
+        port_log("first run: %s (%s)\n", shown ? seen : "no message box", box->title);
         return shown;
     }
     if (SDL_ShowMessageBox(box, pressed)) return true;
@@ -91,6 +93,31 @@ static int ask(const char *title, const char *text, const char *const labels[], 
     return ask_seen(title, text, labels, count, &shown);
 }
 
+/* what the wizard's "wizard" event tells */
+static UsageWizard told;
+
+/* the usage data question: Yes and No of the same weight, no button for Return; closed or not shown: No */
+static void ask_for_usage(void (*answered)(int yes))
+{
+    static const SDL_MessageBoxButtonData BUTTONS[2] = { { 0, 0, FIRST_RUN_BUTTON_YES }, { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, FIRST_RUN_BUTTON_NO } };
+    char wrapped[1200];
+    dialog_wrap(FIRST_RUN_USAGE_TEXT, DIALOG_LINE_MAX, wrapped, sizeof wrapped);
+    const SDL_MessageBoxData box = { box_flags(), NULL, FIRST_RUN_USAGE_TITLE, wrapped, 2, BUTTONS, NULL };
+    int pressed = 1;
+    if (!show_box(&box, &pressed)) return;
+    const char *const stand_in = box_stand_in();
+    if (stand_in != NULL) pressed = strcmp(stand_in, "usage-yes") == 0 ? 0 : 1;
+    const int yes = pressed == 0;
+    if (yes) {
+        port_usage_set_enabled(1);
+        port_usage_start();
+        port_usage_where("wizard", NULL, NULL);
+    } else {
+        port_usage_set_enabled(0);   /* a Yes of a wizard given up before: this answer is the one that counts */
+    }
+    if (answered != NULL) answered(yes);
+}
+
 /* port (profiles): the three profiles as buttons, Stock, Restored, Restomod (the Game Mode selector's order), Restored '96 the one Return and Escape take, with what each
  * changes (game/sys/first_profile.h); the choice is kept in port.cfg */
 static void choose_profile(void)
@@ -106,6 +133,7 @@ static void choose_profile(void)
     int pressed = FIRST_PROFILE_DEFAULT;
     if (!show_box(&box, &pressed) || pressed < 0 || pressed >= FIRST_PROFILE_COUNT) pressed = FIRST_PROFILE_DEFAULT;
     if (!port_profile_select(order[pressed])) port_log("first_run: could not keep the profile %s\n", port_profile_key(order[pressed]));
+    told.mode = port_profile_key(order[pressed]);
 }
 
 typedef struct {
@@ -262,7 +290,16 @@ void first_run_tell(const char *title, const char *text)
     if (started) SDL_Quit();
 }
 
-bool first_run_setup(const char *dest, void (*seen)(void))
+/* the "wizard" event, and a wizard given up is a good end of its session */
+static void tell(const char *result, Uint64 began)
+{
+    told.result = result;
+    told.seconds = (int)((SDL_GetTicks() - began) / 1000);
+    port_usage_wizard(&told);
+    if (strcmp(result, "done") != 0) port_usage_session_end();
+}
+
+bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
     if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return false;   /* a headless run has nobody to ask */
@@ -270,20 +307,27 @@ bool first_run_setup(const char *dest, void (*seen)(void))
         port_fatal("first run: no display: %s\n", SDL_GetError());
         return false;
     }
+    const Uint64 began = SDL_GetTicks();
+    told = (UsageWizard){ 0 };
+    if (ask_usage) ask_for_usage(answered);
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
     bool shown = false;
     const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
     if (shown && seen != NULL) seen();
     if (start != 0 && start != 1) {
+        tell("quit", began);
         SDL_Quit();
         return false;
     }
     const WizardSource kind = start == 1 ? WIZARD_ISO : WIZARD_FOLDER;
     const char *const what = kind == WIZARD_ISO ? "image" : "folder";
+    told.source = kind == WIZARD_ISO ? "iso" : "folder";
+    int picks = 0;
     char chosen[1024] = { 0 };
     bool done = false;
     while (!done) {
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) break;
+        told.retries = picks++;
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);
             if (readable == 0) continue;
@@ -297,6 +341,7 @@ bool first_run_setup(const char *dest, void (*seen)(void))
         const int found = data_can_use_anyway(&c);   /* no "Use anyway" for a different NFS_WIN.EXE: the game would stop at every start */
         const int answer = ask_unexpected(chosen, &c, kind, what);
         if (answer == 1 && found) {
+            told.use_anyway = 1;
             done = true;
             break;
         }
@@ -304,6 +349,7 @@ bool first_run_setup(const char *dest, void (*seen)(void))
     }
     bool ok = false;
     if (done) ok = install_chosen(kind, chosen, dest);
+    tell(ok ? "done" : done ? "copy_failed" : "quit", began);
     SDL_Quit();
     return ok;
 }

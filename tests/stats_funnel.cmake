@@ -2,6 +2,7 @@
 # The funnel of the anonymous counters (game/sys/port_stats.h), on a development build counting as 0.9.0 that only logs what it would send (TNFS_STATS_DRYRUN).
 # wizard (no game data): first_start goes once the wizard's start box has been seen, whatever is answered, and never before it or with the switch Off.
 #   TNFS_FIRST_RUN_BOX (development builds) stands in for the message box alone: quit = shown and Quit pressed, none = it could not be shown.
+# The usage statistics' question (game/sys/port_usage.h) goes before the start box, on a new install alone; only a Yes keeps anything.
 # data (the repository's original/): data_ready each time the data is the player's own copy (<user>/gamedata), not with --data nor with original/.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
@@ -47,9 +48,40 @@ if(PART STREQUAL "wizard")
     if(rc EQUAL 0)
         message(FATAL_ERROR "seen: a run with no game data ended well")
     endif()
+    # a new install is asked first; No (any other stand-in) counts and keeps nothing
+    expect_sent(seen usage_no)
+    expect_not_sent(seen usage_yes)
+    string(FIND "${log}" "first run: usage box seen" asked)
+    if(asked EQUAL -1 OR box LESS asked)
+        message(FATAL_ERROR "seen: the usage question did not come before the start box:\n${log}")
+    endif()
+    file(GLOB kept "${WORK}/seen/user/usage*" "${WORK}/seen/user/running.cfg")
+    if(kept)
+        message(FATAL_ERROR "seen: No, and yet ${kept}")
+    endif()
+    # Yes, then Quit: the wizard's event waits in the queue, nothing is posted from the wizard and the quit is no crash
+    run(yes "${WORK}/empty" "TNFS_FIRST_RUN_BOX=usage-yes" "")
+    expect_sent(yes usage_yes)
+    expect_not_sent(yes usage_no)
+    file(READ "${WORK}/yes/user/usage.cfg" consent)
+    file(READ "${WORK}/yes/user/usage_queue.cfg" queue)
+    if(NOT consent MATCHES "share=1" OR NOT queue MATCHES "\"type\":\"wizard\".*\"result\":\"quit\"" OR EXISTS "${WORK}/yes/user/running.cfg" OR log MATCHES "usage: dry run")
+        message(FATAL_ERROR "yes: ${consent}\n${queue}\n${log}")
+    endif()
+    # an existing install is neither asked nor sends
+    file(MAKE_DIRECTORY "${WORK}/existing/user")
+    file(WRITE "${WORK}/existing/user/stock.cfg" "update_check=1\n")
+    run(existing "${WORK}/empty" "TNFS_FIRST_RUN_BOX=usage-yes" "")
+    expect_sent(existing first_start)
+    expect_not_sent(existing usage_yes)
+    expect_not_sent(existing usage_no)
+    if(log MATCHES "usage box seen" OR EXISTS "${WORK}/existing/user/usage.cfg")
+        message(FATAL_ERROR "existing: asked, or consent written:\n${log}")
+    endif()
     # a box that cannot be shown: the option was never seen
     run(nobox "${WORK}/empty" "TNFS_FIRST_RUN_BOX=none" "")
     expect_not_sent(nobox first_start)
+    expect_not_sent(nobox usage_no)
     # no display, so no box either
     run(unseen "${WORK}/empty" "" "")
     expect_not_sent(unseen first_start)
@@ -81,6 +113,19 @@ elseif(PART STREQUAL "data")
     string(FIND "${log}" "would send data_ready" second)
     if(second LESS first)
         message(FATAL_ERROR "copy: data_ready was sent before first_start:\n${log}")
+    endif()
+    # with consent: the session's start goes at the menus, its end (and no crash) at the quit
+    file(MAKE_DIRECTORY "${WORK}/shares/user")
+    file(WRITE "${WORK}/shares/user/usage.cfg" "share=1\n")
+    run(shares "${REPO}" "${quit}" "")
+    if(NOT log MATCHES "usage: dry run, would send [^\n]*\"type\":\"session_start\"[^\n]*\"data\":\"original\"" OR
+       NOT log MATCHES "usage: dry run, would send [^\n]*\"type\":\"session_end\"" OR log MATCHES "\"type\":\"crash\"" OR EXISTS "${WORK}/shares/user/running.cfg")
+        message(FATAL_ERROR "shares: (rc=${rc}):\n${log}")
+    endif()
+    # no consent, no usage data: the copy run above
+    file(READ "${WORK}/copy/user/spirited-drive.log" copied)
+    if(copied MATCHES "usage: dry run" OR EXISTS "${WORK}/copy/user/usage.cfg")
+        message(FATAL_ERROR "copy: usage data without consent:\n${copied}")
     endif()
     # a development build's original/ is no copy of the player's
     run(dev "${REPO}" "${quit}" "")
