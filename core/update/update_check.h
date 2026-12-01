@@ -45,8 +45,8 @@ int update_parse_api_latest(const char *json, char *out, size_t cap);
  * '.' and '-' only, at most 32 characters. 1 and `out` filled, else 0 and `out` empty. */
 int update_api_version(const char *version, char *out, size_t cap);
 
-/* The curl command line (a constant shape: nothing but the three event names and a checked version goes into it).
- * event NULL: GET /latest?v=<version>&p=<system>, the answer on stdout. Else event is "first_start", "data_ready" or "first_race":
+/* The curl command line (a constant shape: nothing but the five event names and a checked version goes into it).
+ * event NULL: GET /latest?v=<version>&p=<system>, the answer on stdout. Else event is "first_start", "data_ready", "first_race", "usage_yes" or "usage_no":
  * POST /event?e=<event>&v=<version>&p=<system>, the answer thrown away (system: UPDATE_API_PLATFORM). --max-time 5 and https only. 1 when it fits in `cap`. */
 int update_api_command(char *out, size_t cap, const char *event, const char *version);
 

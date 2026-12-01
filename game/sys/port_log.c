@@ -442,6 +442,8 @@ void port_out(const char *format, ...)
     va_end(args);
 }
 
+int port_log_fatal_said(void) { return fatal_said; }
+
 void port_fatal(const char *format, ...)
 {
     fatal_said = 1;

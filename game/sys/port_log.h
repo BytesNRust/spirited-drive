@@ -27,6 +27,8 @@ void port_log_close_file(void);
  * opens with the line "previous run: did not end cleanly (kept as ...-unclean.log)" and keeps that log in "-unclean.log" too, which no later rotation drops (the next unclean one
  * replaces it). */
 void port_log_exit(void);
+/* 1 once port_fatal has run: the run is ending badly */
+int port_log_fatal_said(void);
 
 /* how one try at moving a log went: done; refused, so worth trying again (a scanner holds the file); or hopeless (no such file) */
 typedef enum { LOG_MOVE_DONE, LOG_MOVE_REFUSED, LOG_MOVE_HOPELESS } LogMove;

@@ -89,6 +89,14 @@ static uint32_t settings_told(void)
     return value_of(text, "settings", value, sizeof value) ? (uint32_t)strtoul(value, NULL, 16) : 0;
 }
 
+int port_usage_new_install(void)
+{
+    static const char *const SETTINGS[] = { "port.cfg", "stock.cfg", "restored.cfg", "restomod.cfg", "extras.cfg", "config.dat", NULL };
+    for (const char *const *name = SETTINGS; *name != NULL; name++)
+        if (platform_user_file_exists(*name)) return 0;
+    return 1;
+}
+
 int port_usage_enabled(void)
 {
     char text[128], value[8];
