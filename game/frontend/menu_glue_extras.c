@@ -2,6 +2,7 @@
 #include "game/frontend/menu_glue_private.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/edition_file.h"
+#include "game/sys/port_usage.h"
 #include "game/frontend/unlock_level.h"
 #include "game/frontend/central_split.h"
 
@@ -25,9 +26,14 @@ static void open_repo_glue(void *ctx)
     if (!platform_open_repo_page()) port_log("extras: the project's page could not be opened\n");
 }
 
+/* port: usage statistics v2: the ID the Customize Game screen shows, and its New usage ID row */
+static int usage_id_glue(void *ctx, char out[33]) { (void)ctx; return port_usage_id(out); }
+static void usage_new_id_glue(void *ctx) { (void)ctx; port_usage_new_id(); }
+
 static void extras_save_glue(void *ctx, const PortExtras *e, int16_t unlock)
 {
     (void)ctx;
+    port_usage_set_enabled(e->usage_data);
     port_extras_save(e);
     resource_set_units(e->units);   /* the speeds and distances on the screens and in the race, as saved */
     unlock_level_put(config_current(), unlock);   /* Restomod: its own, in its mode's file (unlock_level.h) */
@@ -153,7 +159,9 @@ static void extras_reset_glue(void *ctx, PortExtras *e)
     (void)ctx;
     const PortSettings was = port_settings_load();
     if (!port_profile_reset(was.profile)) port_log("profile: %s could not be emptied\n", port_profile_file((Profile)was.profile));
+    const int share = e->usage_data;   /* the machine's, no mode's: Restore leaves it */
     *e = port_extras_load();
+    e->usage_data = share;
     resource_set_units(e->units);
     menu_glue_window_follows(&was);
 }
@@ -208,12 +216,15 @@ static ExtrasMenuOps extras_menu_ops(void)
         open_repo_glue,     /* open_repo: the Star us on GitHub row */
         NULL,               /* edition: glue_extras_screen's */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled }, /* plus_nav_text: the page indicator's count at the CD buttons' size */
+        usage_id_glue,      /* usage_id: the ID line under page 3's rows */
+        usage_new_id_glue,  /* usage_new_id: the New usage ID row's action */
     };
 }
 
 int32_t glue_extras_screen(int16_t unlock)
 {
     PortExtras e = port_extras_load();
+    e.usage_data = port_usage_enabled();   /* port: usage.cfg's, not a mode's file's */
     /* the Done/Cancel art (donl/canl/dond/cand) lives in the Options bank; load it before draw_page blits and free it
      * afterwards. The Options menu loaded its bank before calling here too, but a separate load keeps each side
      * independent. */

@@ -82,6 +82,10 @@ static int log_row(void) { return ROW_LOG_FOLDER - ROW_FIRST_P3; }
 static int star_row(void) { return ROW_STAR - ROW_FIRST_P3; }
 /* Restore profile defaults too */
 static int reset_row(void) { return ROW_RESET - ROW_FIRST_P3; }
+/* and New usage ID */
+static int new_id_row(void) { return ROW_USAGE_ID - ROW_FIRST_P3; }
+static int usage_row(void) { return ROW_USAGE - ROW_FIRST_P3; }
+static int action_row(int row) { return row == log_row() || row == star_row() || row == reset_row() || row == new_id_row(); }
 static int shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
 
 /* port: the switches' words, in extras_menu.h's order, which is the owner's order: page 1 is the first ROWS_P1 of
@@ -92,7 +96,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Unlock Level", "Car Colours",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
-    "Start Screen", "Intro video", "Updates and anonymous stats", "Open the log folder", "Star us on GitHub", "Restore profile defaults"
+    "Start Screen", "Intro video", "Updates and anonymous stats", "Share usage data", "New usage ID", "Open the log folder", "Star us on GitHub", "Restore profile defaults"
 };
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */
@@ -102,7 +106,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     NULL, "extra_liveries",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "follow_camera", "difficulty",
-    "start", "no_movies", "update_check", NULL, NULL, NULL
+    "start", "no_movies", "update_check", NULL, NULL, NULL, NULL, NULL
 };
 
 /* a switch's field, NULL for the rows with more than two values (Unlock, Start) */
@@ -117,8 +121,8 @@ static int *flag_of(PortExtras *e, int page, int row)
     int *const p2[ROWS_P2] = { NULL /* Speed units */, &e->no_assists, &e->bumper_mirror, &e->bumper_radar,
                                &e->replay_cameras, &e->car_markers, &e->stats_overlay, NULL /* Dash box */, &e->follow_camera, NULL /* Difficulty */ };
     if (page == 1) return p2[row];
-    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->update_check, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
-                               NULL /* Restore: an action */ };
+    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->update_check, &e->usage_data, NULL /* New usage ID: an action */,
+                               NULL /* Open the log folder: an action */, NULL /* Star us: an action */, NULL /* Restore: an action */ };
     return p3[row];
 }
 
@@ -185,7 +189,7 @@ static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16]
     else if (page == 0 && row == gravity_row()) snprintf(out, 16, "%s", GRAVITY[(unsigned)e->lunar_gravity % 3]);
     else if (page == 1 && row == dash_box_row()) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 3]);
     else if (page == 1 && row == difficulty_row()) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
-    else if (page == 2 && (row == log_row() || row == star_row() || row == reset_row())) out[0] = '\0';
+    else if (page == 2 && action_row(row)) out[0] = '\0';
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
@@ -304,7 +308,7 @@ static void wake(Page *p, const ExtrasMenuOps *o)
 static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const ExtrasMenuOps *o)
 {
     int *const flag = flag_of(e, p->page, p->selected);
-    if (p->page == 2 && (p->selected == log_row() || p->selected == star_row() || p->selected == reset_row())) return;   /* an action: only Return, Space or a click run it (choose) */
+    if (p->page == 2 && action_row(p->selected)) return;   /* an action: only Return, Space or a click run it (choose) */
     if (fixed_by_unlocks(o, e, *unlock, p->page, p->selected) || fixed_by_mode(o, p->page, p->selected)) {
         o->sound(o->ctx, MOVED);   /* the level or the mode holds it: nothing to change */
         return;
@@ -349,6 +353,14 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
     } else if (p->selected == cancel_of(p->page)) {
         o->sound(o->ctx, CHOSEN);
         p->result = 0;
+    } else if (p->page == 2 && p->selected == new_id_row()) {   /* port: on the second Return, and only with an ID to leave behind */
+        char id[33];
+        o->sound(o->ctx, CHOSEN);
+        if (o->usage_id != NULL && o->usage_new_id != NULL && o->usage_id(o->ctx, id)) {
+            if (p->confirming) o->usage_new_id(o->ctx);
+            p->confirming = !p->confirming;
+            p->redraw = 1;
+        }
     } else if (p->page == 2 && p->selected == log_row()) {   /* port: the log folder opens in the file browser */
         o->sound(o->ctx, CHOSEN);
         if (o->open_log_folder != NULL) o->open_log_folder(o->ctx);
@@ -453,13 +465,29 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         char v[16];
         const int lit = p->selected == row;
         if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
-        if (p->page == 2 && row == reset_row() && p->confirming) snprintf(v, sizeof v, "Return again");
+        if (p->page == 2 && (row == reset_row() || row == new_id_row()) && p->confirming) snprintf(v, sizeof v, "Return again");
         const int y = line_y(p->page, line_of(p->page, row));
         const int held = fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row);
         text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
         if (held) text(o, lit ? STYLE_YELLOW : STYLE_DIM, v, VALUE_RIGHT - o->plus_text_width(o->ctx, v), y);
         else text_right(o, lit, v, VALUE_RIGHT, y);
     }
+}
+
+/* port: under page 3's rows, the usage ID (to ask for the data under it), and what is about to lose it */
+static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *o)
+{
+    if (p->page != 2) return;
+    char id[33] = "", line[48];
+    const int has = o->usage_id != NULL && o->usage_id(o->ctx, id);
+    const int y = line_y(2, line_of(2, ROWS_P3 - 1) + 1);
+    snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
+    text(o, STYLE_DIM, line, LABEL_X, y);
+    if (!has) return;
+    if (p->confirming && p->selected == new_id_row())
+        text(o, STYLE_YELLOW, "Data sent under this ID cannot be asked for after this", LABEL_X, y + ROW_PITCH);
+    else if (!e->usage_data && p->selected == usage_row())
+        text(o, STYLE_YELLOW, "After Done, data sent under this ID cannot be asked for", LABEL_X, y + ROW_PITCH);
 }
 
 static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, const Bgnd *b, const ExtrasMenuOps *o)
@@ -471,6 +499,7 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
         o->plus_panel(o->ctx, NULL, PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1, 1);
     }
     draw_rows(p, e, unlock, o);
+    draw_usage(p, e, o);
     /* the bottom row's Done and Cancel: the exe's Options look, both always drawn (lit when selected, dark
      * otherwise) the way Options' rows paint their labels. The art replaces the flat panel and the words. Names are
      * capitalised as OPTIONS.QFS ships them -- shape_bank_find uses memcmp, so the lowercase spellings miss. */

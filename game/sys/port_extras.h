@@ -59,6 +59,8 @@ typedef struct {
                          * exe's. Off. Last, after lunar_gravity. */
     int unlock_level;   /* 0..2: Restomod's own unlock level (unlock_level.h), 2 its default; the other modes keep config.dat's, as the exe,
                          * and never read this. Last, after update_check. */
+    int usage_data;     /* 0/1: usage statistics v2's switch as the Customize Game screen holds it while open; NOT in the mode's files: it is the machine's,
+                         * kept in usage.cfg (port_usage.h), read before the screen and written on Done */
     int update_check;   /* 0/1: THE switch for the update check (one request to our API at start, platform/update.h) and the three anonymous one-shot counters (port_stats.h); On; the EXTRAS row reads "Updates and anonymous stats". Last, after rally_gravel. */
 } PortExtras;
 
