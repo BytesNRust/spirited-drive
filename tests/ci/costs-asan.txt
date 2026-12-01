@@ -837,3 +837,6 @@
 0.5 gate_pictures
 0.3 local_checks
 1.0 gate_candidate
+123.1 net_quit_host_kill
+94.8 net_quit_host_close
+93.6 net_quit_pause

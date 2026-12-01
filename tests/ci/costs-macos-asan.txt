@@ -833,3 +833,6 @@
 0.1 tweak_race_facts_clean
 0.1 resource_exchange_cd_count
 0.1 track_groups
+123.1 net_quit_host_kill
+94.8 net_quit_host_close
+93.6 net_quit_pause
