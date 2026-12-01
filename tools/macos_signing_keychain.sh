@@ -41,8 +41,14 @@ create)
 
     # codesign may use the key without a password prompt (there is no one to answer it on a runner)
     security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_password" "$KEYCHAIN" >/dev/null
-    # the new keychain first, then the ones already listed (security prints each path in double quotes: eval reads them as words)
-    eval "security list-keychains -d user -s \"\$KEYCHAIN\" $(security list-keychains -d user | tr '\n' ' ')"
+    # the new keychain first, then the ones already listed (security prints each path in double quotes, one per line: the quotes are taken off and each line
+    # is one word, a space in a path too; nothing in a path is run)
+    old_list=$(security list-keychains -d user | sed 's/^ *"//; s/"$//')
+    set -- "$KEYCHAIN"
+    while IFS= read -r kc; do [ -z "$kc" ] || set -- "$@" "$kc"; done <<LIST
+$old_list
+LIST
+    security list-keychains -d user -s "$@"
 
     if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -qF "$SIGN_IDENTITY"; then
         echo "MACOS_SIGN_IDENTITY is not a valid code signing identity in the imported certificate; the identities found:" >&2

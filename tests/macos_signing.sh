@@ -32,14 +32,18 @@ if [ -n "$kc$pkg$nt$sum$del$up" ] && [ "$fails" = 0 ]; then
     [ "$sum" -lt "$up" ] || fail "the DMG is uploaded before its checksum"
     [ "$(printf '%s\n' "$job" | grep -c 'shasum -a 256')" = 1 ] || fail "the DMG's checksum is taken more than once"
 fi
-printf '%s\n' "$job" | grep -B3 'macos_signing_keychain.sh delete' | grep -q 'if: always()' || fail "the keychain is not removed after a failed step"
+printf '%s\n' "$job" | grep -q '^    needs: .*on-main' || fail "build-macos signs before on-main has checked that the tag is on main"
+# the step that deletes the keychain (from its "- name:" to the next) runs always
+printf '%s\n' "$job" | awk '/^      - / {s=""} {s=s $0 "\n"} /macos_signing_keychain.sh delete/ {print s; exit}' | grep -q 'if: always()' \
+    || fail "the keychain is not removed after a failed step"
 printf '%s\n' "$job" | grep -q 'SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}' || fail "the package is not signed with MACOS_SIGN_IDENTITY"
 grep -q 'environment: release' "$repo/.github/workflows/build-test.yml" && fail "Build Test asks for the signing secrets (it must stay ad hoc)"
 
 # --- package_macos.sh: the two ways it signs
-grep -q 'codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY"' "$pk" || fail "package_macos.sh does not sign with hardened runtime and timestamp"
+grep -q 'codesign --force --timestamp --sign "$SIGN_IDENTITY" "$@"' "$pk" || fail "package_macos.sh does not sign with the identity and a timestamp"
+grep -q 'signed_with_id --options runtime "$1"' "$pk" || fail "package_macos.sh does not sign with hardened runtime"
 grep -q 'codesign --force --sign - ' "$pk" || fail "package_macos.sh lost the ad hoc signature for builds without an identity"
-grep -q 'codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"' "$pk" || fail "package_macos.sh does not sign the DMG"
+grep -q 'signed_with_id "$DMG"' "$pk" || fail "package_macos.sh does not sign the DMG"
 
 # --- macos_signing_keychain.sh: no secret, no keychain
 work=$(mktemp -d)
@@ -54,6 +58,26 @@ fi
 grep -q MACOS_CERT_P12_BASE64 "$work/err" || fail "a missing certificate secret is not named"
 [ ! -f "$work/calls" ] || fail "security ran before the secrets were checked"
 
+# a whole create with made-up security/curl/shasum: the search list gets the new keychain first, then each listed path as one word (a space in it too)
+mkdir "$work/kbin"
+printf '#!/bin/sh\nfor a in "$@"; do printf "[%%s]" "$a"; done >> "%s/kcalls"; echo >> "%s/kcalls"\ncase "$*" in\n  "list-keychains -d user") printf "    \\"/k/login.keychain-db\\"\\n    \\"/k/a b.keychain-db\\"\\n" ;;\n  find-identity*) echo "  1) ABC \\"Developer ID Application: T (TEAM)\\"" ;;\nesac\n' "$work" "$work" > "$work/kbin/security"
+printf '#!/bin/sh\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done\n' > "$work/kbin/curl"
+printf '#!/bin/sh\ncat > /dev/null\n' > "$work/kbin/shasum"
+chmod +x "$work/kbin/"*
+if env PATH="$work/kbin:$PATH" MACOS_CERT_P12_BASE64="$(printf 'p12' | base64)" MACOS_CERT_PASSWORD=pw SIGN_IDENTITY="Developer ID Application: T (TEAM)" \
+       sh "$repo/tools/macos_signing_keychain.sh" create "$work/new.keychain-db" > /dev/null 2> "$work/kerr"; then
+    grep -qxF "[list-keychains][-d][user][-s][$work/new.keychain-db][/k/login.keychain-db][/k/a b.keychain-db]" "$work/kcalls" \
+        || fail "the search list is not the new keychain then the old ones, one word each: $(grep -F -- '-s' "$work/kcalls")"
+    grep -q '^\[set-key-partition-list\]' "$work/kcalls" || fail "codesign is not allowed to use the key without a prompt"
+else
+    fail "create failed with every secret given: $(cat "$work/kerr")"
+fi
+if env PATH="$work/kbin:$PATH" MACOS_CERT_P12_BASE64="$(printf 'p12' | base64)" MACOS_CERT_PASSWORD=pw SIGN_IDENTITY="Developer ID Application: Other (XXXX)" \
+       sh "$repo/tools/macos_signing_keychain.sh" create "$work/new.keychain-db" > /dev/null 2> "$work/kerr"; then
+    fail "create passed with an identity the certificate does not hold"
+fi
+grep -q 'Other' "$work/kerr" && fail "the identity's name reached the log"
+
 # --- notarize_macos.sh with made-up tools
 if ! command -v plutil > /dev/null 2>&1; then
     [ "$fails" = 0 ] && { echo "SKIPPED-PART: macos_signing: no plutil, the notarize part is skipped (the other checks are ok)"; exit 0; }
@@ -65,16 +89,17 @@ for t in codesign spctl; do
 done
 # hdiutil attach: the mount point gets the app
 printf '#!/bin/sh\necho "hdiutil $*" >> "%s"\nif [ "$1" = attach ]; then while [ $# -gt 0 ]; do [ "$1" = -mountpoint ] && mkdir -p "$2/Spirited Drive.app"; shift; done; fi\n' "$calls" > "$work/bin/hdiutil"
-# xcrun notarytool submit prints the answer in $NOTARY_STATUS
-printf '#!/bin/sh\necho "xcrun $*" >> "%s"\nif [ "$2" = submit ]; then printf "{\\"id\\":\\"abc-123\\",\\"status\\":\\"%%s\\"}\\n" "$NOTARY_STATUS"; fi\n' "$calls" > "$work/bin/xcrun"
+# xcrun notarytool submit prints the answer in $NOTARY_STATUS; "none": no answer at all (the network failed), exit 1
+printf '#!/bin/sh\necho "xcrun $*" >> "%s"\nif [ "$2" = submit ]; then [ "$NOTARY_STATUS" = none ] && exit 1; printf "{\\"id\\":\\"abc-123\\",\\"status\\":\\"%%s\\"}\\n" "$NOTARY_STATUS"; fi\n' "$calls" > "$work/bin/xcrun"
 chmod +x "$work/bin/"*
 : > "$work/game.dmg"
 : > "$work/AuthKey.p8"
-notarize() { rm -f "$calls"; env PATH="$work/bin:$PATH" NOTARY_STATUS="$1" APPLE_API_KEY_PATH="$work/AuthKey.p8" APPLE_API_KEY_ID=K APPLE_API_ISSUER_ID=I \
+notarize() { rm -f "$calls"; env PATH="$work/bin:$PATH" NOTARY_STATUS="$1" NOTARY_RETRY_WAIT=0 APPLE_API_KEY_PATH="$work/AuthKey.p8" APPLE_API_KEY_ID=K APPLE_API_ISSUER_ID=I \
                  sh "$repo/tools/notarize_macos.sh" "$work/game.dmg" > "$work/out" 2>&1; }
 
 if notarize Accepted; then
-    grep -q 'xcrun notarytool submit .*game.dmg --wait' "$calls" || fail "the DMG was not submitted with --wait"
+    grep -q 'xcrun notarytool submit .*game.dmg --wait --timeout 30m' "$calls" || fail "the DMG was not submitted with --wait and a time limit"
+    [ "$(grep -c 'notarytool submit' "$calls")" = 1 ] || fail "an accepted DMG was submitted more than once"
     grep -q 'xcrun notarytool submit .*--key .*AuthKey.p8 --key-id K --issuer I' "$calls" || fail "the submission does not use the API key"
     grep -q 'xcrun stapler staple .*game.dmg' "$calls" || fail "an accepted DMG was not stapled"
     grep -q 'xcrun stapler validate' "$calls" || fail "the staple is not validated"
@@ -88,6 +113,18 @@ if notarize Invalid; then
 else
     grep -q 'xcrun notarytool log abc-123' "$calls" || fail "a refused submission does not print Apple's log"
     grep -q 'stapler staple' "$calls" && fail "a refused DMG was stapled"
+    [ "$(grep -c 'notarytool submit' "$calls")" = 1 ] || fail "a refused DMG was submitted again (Apple's answer is final)"
+fi
+if notarize "In Progress"; then   # --timeout ran out: Apple has not answered yet
+    fail "a submission still in progress passed"
+else
+    grep -q 'stapler staple' "$calls" && fail "a DMG still in progress was stapled"
+fi
+if notarize none; then
+    fail "a submission with no answer passed"
+else
+    [ "$(grep -c 'notarytool submit' "$calls")" = 3 ] || fail "a submission with no answer (network) is not tried 3 times: $(grep -c 'notarytool submit' "$calls")"
+    grep -q 'stapler staple' "$calls" && fail "a DMG with no answer was stapled"
 fi
 
 [ "$fails" = 0 ] || exit 1

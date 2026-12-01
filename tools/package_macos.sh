@@ -51,10 +51,19 @@ mkdir -p "$OUT_DIR"
 OUT_DIR=$(cd "$OUT_DIR" && pwd)
 
 SIGN_IDENTITY=${SIGN_IDENTITY:-}
+# signed_with_id [codesign options] PATH: a Developer ID signature with a secure timestamp; Apple's timestamp server sometimes does not answer, so it is
+# tried 3 times, 20 s apart, before the package fails (a release job has spent its build by then)
+signed_with_id() {
+    for try in 1 2 3; do
+        codesign --force --timestamp --sign "$SIGN_IDENTITY" "$@" && return 0
+        [ "$try" = 3 ] || { echo "codesign failed (try $try of 3; the timestamp server?), again in 20 s" >&2; sleep 20; }
+    done
+    return 1
+}
 # sign PATH: Developer ID with hardened runtime and timestamp when SIGN_IDENTITY is set, else ad hoc
 sign() {
     if [ -n "$SIGN_IDENTITY" ]; then
-        codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$1"
+        signed_with_id --options runtime "$1"
     else
         codesign --force --sign - "$1"
     fi
@@ -197,7 +206,7 @@ ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -quiet -volname "$APP_NAME $VERSION" -srcfolder "$STAGE" -format UDZO -fs HFS+ "$DMG"
 if [ -n "$SIGN_IDENTITY" ]; then   # an ad hoc signature on a DMG means nothing to Gatekeeper: only a Developer ID one is put on it
-    codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
+    signed_with_id "$DMG"
     codesign --verify --strict "$DMG"
 fi
 

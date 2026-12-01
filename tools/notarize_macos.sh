@@ -20,19 +20,27 @@ DMG=$1
 work=$(mktemp -d)
 mp="$work/mount"
 cleanup() {
-    [ ! -d "$mp" ] || hdiutil detach "$mp" -quiet 2>/dev/null || true
+    [ ! -d "$mp" ] || hdiutil detach "$mp" -force -quiet 2>/dev/null || true
     rm -rf "${work:?}"
 }
 trap cleanup EXIT
 
+# field NAME: that field of notarytool's JSON answer, empty when there is none (plutil prints its error on stdout: only its exit status is trusted)
+field() { if v=$(plutil -extract "$1" raw -o - "$work/submit.json" 2>/dev/null); then printf '%s' "$v"; fi; }
 auth() { "$@" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID"; }
 
 codesign --verify --strict "$DMG" || { echo "$DMG has no valid signature: package it with SIGN_IDENTITY set" >&2; exit 1; }
 
 echo "notarizing $DMG"
-auth xcrun notarytool submit "$DMG" --wait --timeout 30m --output-format json > "$work/submit.json" || true
-id=$(plutil -extract id raw -o - "$work/submit.json" 2>/dev/null || true)
-status=$(plutil -extract status raw -o - "$work/submit.json" 2>/dev/null || true)
+# a submission that got no id never reached Apple (network, Apple's service down): tried again, 3 times in all, a minute apart. One with an id has Apple's
+# answer (or is still being looked at after the time limit) and is never sent again.
+id="" status=""
+for try in 1 2 3; do
+    auth xcrun notarytool submit "$DMG" --wait --timeout 30m --output-format json > "$work/submit.json" || true
+    id=$(field id) status=$(field status)
+    [ -z "$id" ] || break
+    [ "$try" = 3 ] || { echo "no answer from the notary service (try $try of 3), again in ${NOTARY_RETRY_WAIT:-60} s" >&2; sleep "${NOTARY_RETRY_WAIT:-60}"; }
+done
 echo "submission ${id:-?}: ${status:-no answer}"
 if [ "$status" != Accepted ]; then
     cat "$work/submit.json" >&2 || true
