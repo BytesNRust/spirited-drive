@@ -246,6 +246,7 @@ static void fill_session_ops(NetRuntime *rt)
                                     .now = &rt->now, .stamp = &rt->stamp, .tag = &rt->tag };
     rt->shut_game = (NetShutGameOps){ .ctx = rt, .check = &rt->check_ops, .driver_leave = udp_leave,
                                       .release = server_release };
+    rt->open_game = (NetOpenGameOps){ .ctx = rt, .check = &rt->check_ops, .driver_open = udp_advertise, .now = &rt->now };
     rt->kill = (NetKillOps){ .ctx = rt, .check = &rt->check_ops, .equal = &rt->equal,
                              .driver_send = net_udp_service_send_word, .message = message_text };
 }
@@ -389,6 +390,12 @@ int32_t net_runtime_end_game(NetRuntime *rt, NetSession *s)
 int32_t net_runtime_shut_game(NetRuntime *rt, NetSession *s, int32_t release)
 {
     return net_shut_game(&rt->shut_game, &rt->check, s, release);
+}
+
+int32_t net_runtime_open_game(NetRuntime *rt, NetSession *s)
+{
+    refresh_clock(rt);
+    return net_open_game(&rt->open_game, &rt->check, s);
 }
 
 int32_t net_runtime_get_games(NetRuntime *rt, NetSession *s, const NetGamesCallback *cb, int32_t timeout)

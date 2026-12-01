@@ -108,6 +108,7 @@ int32_t net_open_game(const NetOpenGameOps *ops, const NetCheck *c, NetSession *
         s->server->word_8 = 0;
         return 0;
     }
+    s->server->word_8 = 0;   /* port: the original leaves it 1 (shut) and never calls this; the game is open again for joins */
     const int32_t now = *ops->now;
     s->word_9c = 1;
     for (uint32_t i = 0; i < net_most_players(s->server->params); i++)

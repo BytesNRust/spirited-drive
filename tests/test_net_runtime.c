@@ -406,6 +406,37 @@ static void test_leave_a_shut_game(void)
     net_runtime_kill_service(&client, &cs.s);
 }
 
+/* a game shut at its race's start is opened again once the race is over (opennetgame): a new client finds it and joins */
+static void test_reopen_after_race(void)
+{
+    start_pair(0);
+    CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 0);   /* an open game has nothing to reopen */
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);   /* the only guest left in the race */
+    for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
+    CHECK_EQ_INT(hs.s.server->players, 0);
+
+    Found f = { 0 };
+    const NetGamesCallback cb = { &f, found_game };
+    net_runtime_get_games(&client, &cs.s, &cb, 100);
+    CHECK_EQ_INT(f.found, 0);   /* shut: not listed, not joinable */
+
+    CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 1);
+    CHECK(hs.s.server != NULL && hs.s.server->word_8 == 0);
+    CHECK(net_runtime_get_games(&client, &cs.s, &cb, 200) != 0);
+    CHECK(f.found >= 1 && strcmp(f.name, "Shelby race") == 0);
+    joins = 0;
+    join(&cs, f.address);
+    CHECK(cs.s.joined != 0);
+    CHECK_EQ_INT(joins, 1);
+
+    CHECK_EQ_INT(net_runtime_end_game(&host, &hs.s), 1);   /* and it ends like any open game: the guest hears the goodbye */
+    CHECK_EQ_INT(client_left_the_game(), 1);
+    CHECK_EQ_INT(client.host_said, NET_BYE);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 /* killnetservice with the links still up closes them instead of waiting for ever */
 static void test_kill_service_with_links_up(void)
 {
@@ -438,5 +469,6 @@ int main(void)
     test_handle_filled_again();
     test_leave_a_shut_game();
     test_kill_service_with_links_up();
+    test_reopen_after_race();
     return TEST_REPORT();
 }

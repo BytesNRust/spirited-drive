@@ -90,6 +90,7 @@ struct NetRuntime {
     NetServicesOps services;
     NetNewGameOps new_game;
     NetShutGameOps shut_game;
+    NetOpenGameOps open_game;
     NetKillOps kill;
     NetRequestOps request;
     NetSetOps set_game;
@@ -132,6 +133,7 @@ int32_t net_runtime_kill_service(NetRuntime *rt, NetSession *s);        /* killn
 int32_t net_runtime_new_game(NetRuntime *rt, NetSession *s, uint8_t *params, const char *password, int32_t arg);
 int32_t net_runtime_end_game(NetRuntime *rt, NetSession *s);            /* endnetgame */
 int32_t net_runtime_shut_game(NetRuntime *rt, NetSession *s, int32_t release);  /* shutnetgame */
+int32_t net_runtime_open_game(NetRuntime *rt, NetSession *s);  /* opennetgame: a shut game takes joins again (port: the original never calls it) */
 int32_t net_runtime_get_games(NetRuntime *rt, NetSession *s, const NetGamesCallback *cb, int32_t timeout);
 int32_t net_runtime_set_game(NetRuntime *rt, NetSession *s, const uint8_t *address, const char *password);
 int32_t net_runtime_get_players(NetRuntime *rt, NetSession *s, const uint8_t *address, const NetPlayerCallback *cb);
