@@ -162,7 +162,9 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `difficulty` | 1 | 1 | page 2: Difficulty | 0 Easy, 1 Original, 2 Hard (rivals, police and traffic together) | not set |
 | `start` | `game_mode` | `game_mode` | page 3: Start Screen | `game_mode`, `network`, `central` | not set |
 | `no_movies` | 0 | 0 | page 3: Intro video (inverted) | | not set |
-| `update_check` | 1 | not applicable | page 3: Updates and anonymous stats | the update check and the three anonymous counters; each sends the version and the system (macOS, Windows, Linux), the API works out the country from the connection and keeps only daily totals | not set |
+| `update_check` | 1 | not applicable | page 3: Updates and anonymous stats | the update check and the anonymous counters; each sends the version and the system (macOS, Windows, Linux), the API works out the country from the connection and keeps only daily totals | not set |
+
+Usage data is not a mode's setting: **Customize Game**, page 3, **Share usage data** (off unless the player says yes) is the machine's, kept in `usage.cfg` in the player's folder with the random ID; `usage_queue.cfg` holds the events not yet sent. Turning it off deletes both.
 
 The update check asks through the system's own `curl`, which follows the proxy variables of the environment (`https_proxy`, `HTTPS_PROXY`, `NO_PROXY`) and nothing else: a proxy set in the system's network settings or found by WPAD / an auto-configuration script is not used. Behind one with no variable set the question gets no answer, and the game stays silent: no notice and no error. `tnfs --update-check` runs the check once and says what it found (the log has the reason too).
 
