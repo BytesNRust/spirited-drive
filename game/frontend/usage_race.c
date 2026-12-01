@@ -8,6 +8,7 @@
 #include "game/sys/port_settings.h"
 
 #include <stddef.h>
+#include <stdio.h>
 
 enum { ENDED_FINISHED = 1, ENDED_OUT = 0x10, CAMERAS_TOLD = 6 };
 
@@ -41,4 +42,15 @@ UsageRaceEnd usage_race_of(const UsageRaceRaw *r)
         e.drop = r->lost ? "me" : r->others_dropped ? "others" : NULL;
     }
     return e;
+}
+
+const char *usage_net_found(const uint8_t *address, const char *const *hosts)
+{
+    for (const char *const *h = hosts; h != NULL && *h != NULL; h++) {
+        unsigned ip[4];
+        if (sscanf(*h, "%u.%u.%u.%u", &ip[0], &ip[1], &ip[2], &ip[3]) == 4 && ip[0] == address[0] && ip[1] == address[1] && ip[2] == address[2] &&
+            ip[3] == address[3])
+            return "direct";
+    }
+    return "lan";
 }
