@@ -73,6 +73,7 @@ extern DriveMirror bumper_mirror;
 extern TrackViewerMenus drive_menus;
 extern int drive_menus_on;
 extern TrackViewerResults drive_results;
+extern DriveCount drive_count;   /* port (usage statistics v2): the race's frames and camera, counted by the window's draw */
 extern int32_t link_wait_ticks;
 extern RaceViews drive_views;
 extern FrameDraw drive_frame;

@@ -162,6 +162,9 @@ static int replay_request;            /* 0044f534's: 4 or 5 */
 TrackViewerResults drive_results;
 
 TrackViewerResults track_viewer_drive_results(void) { return drive_results; }
+DriveCount drive_count;
+static DriveTold drive_told;
+DriveTold track_viewer_drive_told(void) { return drive_told; }
 
 void track_viewer_drive_menus(const TrackViewerMenus *m)
 {
@@ -434,6 +437,8 @@ static void drive_start_input(void)
     if (drive_menus_on && drive_menus.game_state != NULL)
         memcpy(drive_sim.race.game_state, drive_menus.game_state, sizeof drive_sim.race.game_state);
     drive_results = (TrackViewerResults){ 0 };
+    drive_told = (DriveTold){ .camera = -1, .replay = replay_of != NULL };
+    drive_count_start(&drive_count);
     drive_input_start(&drive_input, &drive_sim.race);
     /* 004275f8: the player's controls (00426ddc's, drive_input_start's above) go into its entry (0042702c's, at
      * local_39, which 004273d0 copies into the setup the replay keeps); then each human's come back out of the
@@ -660,6 +665,12 @@ void drive_end(void)
                                     race->results_rival, race->results_rival_name, { 0 }, race->results_player_place,
                                     race->results_shown_place, race->racers, race->player, race->end_state };
     memcpy(drive_results.dropped, race->unknown_4f82a0, sizeof drive_results.dropped);
+    /* port (usage statistics v2): the conditions while they are still the race's */
+    drive_told.laps = race->laps, drive_told.difficulty = race->port_difficulty.rivals;
+    drive_told.weather = port_weather(), drive_told.snow = drive_snow && drive_told.weather >= WEATHER_RAIN;
+    drive_told.light = port_light_effects() ? port_light_time() : LIGHT_TIME_DAY;
+    drive_told.reverse = reverse_track_running(), drive_told.hz = platform_refresh_hz();
+    drive_count_end(&drive_count, &drive_told);
     if (drive_menus_on && drive_menus.game_state != NULL)
         memcpy(drive_menus.game_state, race->game_state, sizeof race->game_state);
     if (drive_menus_on && drive_menus.options != NULL) track_viewer_options_to_settings(drive_menus.options);
