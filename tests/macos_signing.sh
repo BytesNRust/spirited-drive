@@ -81,10 +81,8 @@ fi
 grep -q 'Other' "$work/kerr" && fail "the identity's name reached the log"
 
 # --- notarize_macos.sh with made-up tools
-if ! command -v plutil > /dev/null 2>&1; then
-    [ "$fails" = 0 ] && { echo "SKIPPED-PART: macos_signing: no plutil, the notarize part is skipped (the other checks are ok)"; exit 0; }
-    exit 1
-fi
+# (a Mac only: notarize_macos.sh reads Apple's answer with plutil). Without plutil the rest of the test still counts; tests/ci/skipped-parts.txt lists it for linux
+notarize_part() {
 calls=$work/calls
 for t in codesign spctl; do
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$t" "$calls" > "$work/bin/$t"
@@ -127,6 +125,12 @@ if notarize none; then
 else
     [ "$(grep -c 'notarytool submit' "$calls")" = 3 ] || fail "a submission with no answer (network) is not tried 3 times: $(grep -c 'notarytool submit' "$calls")"
     grep -q 'stapler staple' "$calls" && fail "a DMG with no answer was stapled"
+fi
+}
+if command -v plutil > /dev/null 2>&1; then
+    notarize_part
+else
+    echo "SKIPPED-PART: macos_signing: no plutil (not a Mac), the notarize part is left out; the workflow, package and keychain checks ran"
 fi
 
 [ "$fails" = 0 ] || exit 1
