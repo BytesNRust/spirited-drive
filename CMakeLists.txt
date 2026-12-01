@@ -682,6 +682,7 @@ add_library(tnfs_game STATIC
     game/sys/reverse_track.c
     game/sys/port_extras.c
     game/sys/port_stats.c
+    game/sys/port_usage.c
     game/sys/port_icon.c
     game/sys/port_icon_ours.c
     game/sys/port_controls.c
@@ -1833,6 +1834,11 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
     target_link_libraries(test_port_stats PRIVATE tnfs_game)
     target_compile_options(test_port_stats PRIVATE ${TNFS_WARNINGS})
     add_test(NAME port_stats COMMAND test_port_stats)
+    add_executable(test_port_usage tests/test_port_usage.c)
+    target_include_directories(test_port_usage PRIVATE game .)
+    target_link_libraries(test_port_usage PRIVATE tnfs_game)
+    target_compile_options(test_port_usage PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME port_usage COMMAND test_port_usage)
     add_executable(test_cheat_switches tests/test_cheat_switches.c)
     target_include_directories(test_cheat_switches PRIVATE game .)
     target_link_libraries(test_cheat_switches PRIVATE tnfs_game)

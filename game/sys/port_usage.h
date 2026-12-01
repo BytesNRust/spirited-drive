@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: usage statistics v2 (core/update/usage.h): who consented, the random ID, the queue and the mark of a session that ended badly. Nothing is kept
+ * or sent without the player's consent, which is off until the wizard's Yes or the player's own switch (Customize Game), and which a new install only is
+ * asked for. In the player's folder: usage.cfg (share=1 and the id, made at the first send), usage_queue.cfg (one event a line), running.cfg (there while
+ * a session runs) and, on a machine of ours, the file `internal`. The clock, the random bytes and the send are the ports below: the game's are the
+ * platform's, the tests' are fakes, and without them nothing happens. Called from the main thread only. */
+#ifndef TNFS_PORT_USAGE_H
+#define TNFS_PORT_USAGE_H
+
+#include "update/usage.h"
+
+#include <stdint.h>
+
+typedef struct {
+    int64_t (*now)(void);                 /* seconds UTC */
+    int (*random)(uint8_t out[16]);       /* 1 filled from the system's generator */
+    void (*send)(const char *body);       /* starts the POST and returns at once */
+    int (*answer)(void);                  /* the last send's: -1 not yet, else its HTTP status, 0 for none */
+} UsagePorts;
+
+void port_usage_set_ports(const UsagePorts *ports);
+/* The version the events carry; default TNFS_VERSION, NULL back to it. A development or update test build keeps and sends nothing. */
+void port_usage_set_version(const char *version);
+
+int port_usage_enabled(void);
+/* Off forgets the ID, the queue and the session's mark */
+void port_usage_set_enabled(int on);
+/* 1 and `out` filled when this install has an ID (it gets one at its first send) */
+int port_usage_id(char out[USAGE_ID_LEN + 1]);
+/* The ID and what waits under it forgotten: the next send makes another */
+void port_usage_new_id(void);
+
+/* At the program's start: a mark left by the last session becomes a "crash" event, and this session gets its own (where "menu") */
+void port_usage_start(void);
+/* The session's zone, written only when it changes: "wizard" "menu" "race" "net"; `track` and `mode` for a race, else NULL */
+void port_usage_where(const char *where, const char *track, const char *mode);
+
+/* The events (nothing without consent). session_start once the menus are reached; session_end once, at a good exit, which also takes the mark away. */
+void port_usage_session_start(const UsageSessionStart *s);
+void port_usage_race_end(const UsageRaceEnd *r);
+void port_usage_session_end(void);
+
+/* Starts sending what waits, unless a send is still out */
+void port_usage_send(void);
+/* Takes the last send's answer, if it has come: the lines it covered leave the queue unless they are to be kept (usage_reply_drops) */
+void port_usage_poll(void);
+int port_usage_sending(void);
+
+/* the state forgotten, not the files (the tests: as a program's new start) */
+void port_usage_reset_for_tests(void);
+
+#endif

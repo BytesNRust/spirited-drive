@@ -1,0 +1,227 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: see port_usage.h. */
+#include "game/sys/port_usage.h"
+
+#include "game/platform/platform.h"
+#include "tnfs_version.h"
+#include "update/update_check.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define CONSENT_FILE "usage.cfg"
+#define QUEUE_FILE "usage_queue.cfg"
+#define RUNNING_FILE "running.cfg"
+#define INTERNAL_FILE "internal"
+
+static const UsagePorts *ports;
+static const char *version_override;
+static int sending;          /* the queue's lines out with the last send, 0 none */
+static int64_t started_at;   /* session_start's time, 0 before it and after session_end */
+static int races;
+static char mark[160];       /* running.cfg as last written */
+
+void port_usage_set_ports(const UsagePorts *p) { ports = p; }
+void port_usage_set_version(const char *version) { version_override = version; }
+void port_usage_reset_for_tests(void)
+{
+    ports = NULL, version_override = NULL, sending = 0, started_at = 0, races = 0, mark[0] = '\0';
+}
+
+/* 1 and the version in the API's form when this build is one whose events count */
+static int api_version(char *out, size_t cap)
+{
+    const char *const raw = version_override != NULL ? version_override : TNFS_VERSION;
+    return !update_is_dev_build(raw) && strstr(raw, "-updatetest") == NULL && update_api_version(raw, out, cap);
+}
+
+/* a user file's text into `out` ("" without it or when it does not fit) */
+static void read_text(const char *name, char *out, size_t cap)
+{
+    size_t size = 0;
+    uint8_t *const data = platform_read_user_file(name, &size);
+    const size_t n = data != NULL && size < cap ? size : 0;
+    if (n > 0) memcpy(out, data, n);
+    out[n] = '\0';
+    if (data != NULL) platform_free_file(data);
+}
+
+static void write_text(const char *name, const char *text)
+{
+    (void)platform_write_user_file(name, (const uint8_t *)text, strlen(text));
+}
+
+/* 1 and `out` filled with the value of the line "<key>=..." of `text` */
+static int value_of(const char *text, const char *key, char *out, size_t cap)
+{
+    const size_t k = strlen(key);
+    for (const char *line = text; *line != '\0';) {
+        const size_t n = strcspn(line, "\n");
+        if (n > k && strncmp(line, key, k) == 0 && line[k] == '=') {
+            const size_t v = strcspn(line + k + 1, "\r\n");
+            if (v >= cap) return 0;
+            memcpy(out, line + k + 1, v);
+            out[v] = '\0';
+            return 1;
+        }
+        line += n + (line[n] == '\n');
+    }
+    return 0;
+}
+
+static void write_consent(const char *id)
+{
+    char text[64];
+    snprintf(text, sizeof text, "share=1\n%s%s%s", id ? "id=" : "", id ? id : "", id ? "\n" : "");
+    write_text(CONSENT_FILE, text);
+}
+
+int port_usage_enabled(void)
+{
+    char text[128], value[8];
+    read_text(CONSENT_FILE, text, sizeof text);
+    return value_of(text, "share", value, sizeof value) && strcmp(value, "1") == 0;
+}
+
+int port_usage_id(char out[USAGE_ID_LEN + 1])
+{
+    char text[128];
+    read_text(CONSENT_FILE, text, sizeof text);
+    if (value_of(text, "id", out, USAGE_ID_LEN + 1) && usage_id_ok(out)) return 1;
+    out[0] = '\0';
+    return 0;
+}
+
+static void forget_queue(void)
+{
+    sending = 0;
+    if (platform_user_file_exists(QUEUE_FILE)) (void)platform_remove_user_file(QUEUE_FILE);
+}
+
+static void forget_mark(void)
+{
+    mark[0] = '\0';
+    if (platform_user_file_exists(RUNNING_FILE)) (void)platform_remove_user_file(RUNNING_FILE);
+}
+
+void port_usage_set_enabled(int on)
+{
+    if (on) {
+        if (!port_usage_enabled()) write_consent(NULL);
+        return;
+    }
+    if (platform_user_file_exists(CONSENT_FILE)) (void)platform_remove_user_file(CONSENT_FILE);
+    forget_queue();
+    forget_mark();
+}
+
+void port_usage_new_id(void)
+{
+    if (port_usage_enabled()) write_consent(NULL);
+    forget_queue();
+}
+
+/* 1 when events are kept: consent, and a build that counts */
+static int keeping(void)
+{
+    char version[40];
+    return ports != NULL && api_version(version, sizeof version) && port_usage_enabled();
+}
+
+static void keep(const char *line)
+{
+    static char old[USAGE_QUEUE_MAX], now[USAGE_QUEUE_MAX];
+    read_text(QUEUE_FILE, old, sizeof old);
+    (void)usage_queue_add(old, line, now, sizeof now);
+    write_text(QUEUE_FILE, now);
+}
+
+void port_usage_where(const char *where, const char *track, const char *mode)
+{
+    char version[40], text[sizeof mark];
+    if (!keeping() || !api_version(version, sizeof version)) return;
+    snprintf(text, sizeof text, "where=%s\nversion=%s\n%s%s%s%s%s%s", where, version, track ? "track=" : "", track ? track : "",
+             track ? "\n" : "", mode ? "mode=" : "", mode ? mode : "", mode ? "\n" : "");
+    if (strcmp(text, mark) == 0) return;
+    memcpy(mark, text, strlen(text) + 1);
+    write_text(RUNNING_FILE, mark);
+}
+
+void port_usage_start(void)
+{
+    if (!keeping()) return;
+    char text[sizeof mark];
+    read_text(RUNNING_FILE, text, sizeof text);
+    if (text[0] != '\0') {
+        char where[12], version[40], track[24], mode[16], line[USAGE_LINE_MAX];
+        const int has_where = value_of(text, "where", where, sizeof where);
+        const int has_version = value_of(text, "version", version, sizeof version);
+        const UsageCrash c = { has_where ? where : NULL, has_version ? version : NULL,
+                               value_of(text, "track", track, sizeof track) ? track : NULL,
+                               value_of(text, "mode", mode, sizeof mode) ? mode : NULL };
+        if (usage_line_crash(line, sizeof line, ports->now(), &c) > 0) keep(line);
+    }
+    mark[0] = '\0';
+    port_usage_where("menu", NULL, NULL);
+}
+
+void port_usage_session_start(const UsageSessionStart *s)
+{
+    char line[USAGE_LINE_MAX];
+    if (!keeping()) return;
+    started_at = ports->now();
+    races = 0;
+    if (usage_line_session_start(line, sizeof line, started_at, s) > 0) keep(line);
+}
+
+void port_usage_race_end(const UsageRaceEnd *r)
+{
+    char line[USAGE_LINE_MAX];
+    if (!keeping()) return;
+    races++;
+    if (usage_line_race_end(line, sizeof line, ports->now(), r) > 0) keep(line);
+}
+
+void port_usage_session_end(void)
+{
+    if (!keeping()) return;
+    char line[USAGE_LINE_MAX];
+    const int64_t at = ports->now();
+    if (started_at != 0 && usage_line_session_end(line, sizeof line, at, at - started_at, races) > 0) keep(line);
+    started_at = 0;
+    forget_mark();
+}
+
+int port_usage_sending(void) { return sending > 0; }
+
+void port_usage_send(void)
+{
+    static char queue[USAGE_QUEUE_MAX], body[USAGE_BODY_MAX + 1];
+    char version[40], id[USAGE_ID_LEN + 1];
+    if (sending > 0 || !keeping() || !api_version(version, sizeof version)) return;
+    read_text(QUEUE_FILE, queue, sizeof queue);
+    if (queue[0] == '\0') return;
+    if (!port_usage_id(id)) {
+        uint8_t random[16];
+        if (!ports->random(random)) return;
+        usage_id_format(random, id);
+        write_consent(id);
+    }
+    const int lines = usage_batch(queue, id, version, UPDATE_API_PLATFORM, platform_user_file_exists(INTERNAL_FILE), body, sizeof body);
+    if (lines == 0) return;
+    sending = lines;
+    ports->send(body);
+}
+
+void port_usage_poll(void)
+{
+    if (sending == 0 || ports == NULL) return;
+    const int status = ports->answer();
+    if (status < 0) return;
+    if (usage_reply_drops(status)) {
+        static char queue[USAGE_QUEUE_MAX];
+        read_text(QUEUE_FILE, queue, sizeof queue);
+        write_text(QUEUE_FILE, usage_queue_after(queue, sending));
+    }
+    sending = 0;
+}

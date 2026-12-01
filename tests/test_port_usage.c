@@ -1,0 +1,315 @@
+/* game/sys/port_usage.h: nothing kept or sent without consent; the ID, the queue, the answers and the mark of a session that ended badly. No test
+ * touches the network: the send is a fake. */
+#include "game/sys/port_usage.h"
+#include "game/platform/platform.h"
+#include "test.h"
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* in-memory user files */
+enum { FILES = 8 };
+static struct { char name[32]; uint8_t data[USAGE_QUEUE_MAX]; size_t size; int present; } files[FILES];
+static int writes;
+
+static int slot_of(const char *name, int create)
+{
+    for (int i = 0; i < FILES; i++)
+        if (files[i].present && strcmp(files[i].name, name) == 0) return i;
+    if (!create) return -1;
+    for (int i = 0; i < FILES; i++)
+        if (!files[i].present) return files[i].present = 1, files[i].size = 0, snprintf(files[i].name, sizeof files[i].name, "%s", name), i;
+    return -1;
+}
+
+uint8_t *platform_read_user_file(const char *name, size_t *size)
+{
+    const int i = slot_of(name, 0);
+    if (i < 0) return NULL;
+    uint8_t *copy = malloc(files[i].size + 1);
+    memcpy(copy, files[i].data, files[i].size);
+    *size = files[i].size;
+    return copy;
+}
+
+bool platform_write_user_file(const char *name, const uint8_t *data, size_t size)
+{
+    const int i = slot_of(name, 1);
+    if (i < 0 || size > sizeof files[i].data) return false;
+    writes++;
+    memcpy(files[i].data, data, size);
+    files[i].size = size;
+    return true;
+}
+
+bool platform_remove_user_file(const char *name)
+{
+    const int i = slot_of(name, 0);
+    if (i >= 0) files[i].present = 0;
+    return true;
+}
+
+bool platform_user_file_exists(const char *name) { return slot_of(name, 0) >= 0; }
+void platform_free_file(uint8_t *data) { free(data); }
+
+static const char *file_text(const char *name)
+{
+    static char text[USAGE_QUEUE_MAX + 1];
+    const int i = slot_of(name, 0);
+    const size_t n = i < 0 ? 0 : files[i].size;
+    if (n) memcpy(text, files[i].data, n);
+    text[n] = '\0';
+    return text;
+}
+
+/* the fake ports */
+static int64_t clock_now;
+static int sends, reply = -1, randoms;
+static char sent_body[USAGE_BODY_MAX + 1];
+static int64_t now(void) { return clock_now; }
+static int random_bytes(uint8_t out[16])
+{
+    randoms++;
+    for (int i = 0; i < 16; i++) out[i] = (uint8_t)(randoms * 16 + i);
+    return 1;
+}
+static void send_body(const char *body)
+{
+    sends++;
+    reply = -1;
+    snprintf(sent_body, sizeof sent_body, "%s", body);
+}
+static int answer(void) { return reply; }
+
+static const UsagePorts PORTS = { now, random_bytes, send_body, answer };
+
+static void fresh(void)
+{
+    memset(files, 0, sizeof files);
+    writes = sends = randoms = 0, reply = -1, sent_body[0] = '\0', clock_now = 1000;
+    port_usage_reset_for_tests();
+    port_usage_set_ports(&PORTS);
+    port_usage_set_version("0.13.0");
+}
+
+/* a new program: the same files, nothing remembered */
+static void restart(void)
+{
+    port_usage_reset_for_tests();
+    port_usage_set_ports(&PORTS);
+    port_usage_set_version("0.13.0");
+    sends = 0, reply = -1;
+}
+
+static const UsageSessionStart START = { "stock", "en", 640, 480, 0, "keyboard", "gamedata" };
+static const UsageRaceEnd RACE = { "city", "rx7", "stock", "single", 1, "finished", 3, 200 };
+
+static int count(const char *text, const char *what)
+{
+    int n = 0;
+    for (const char *p = text; (p = strstr(p, what)) != NULL; p += strlen(what)) n++;
+    return n;
+}
+
+/* without consent: no file, no ID, nothing sent, whatever happens */
+static void test_nothing_without_consent(void)
+{
+    fresh();
+    CHECK(!port_usage_enabled());
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_where("race", "city", "stock");
+    port_usage_race_end(&RACE);
+    port_usage_send();
+    port_usage_session_end();
+    char id[USAGE_ID_LEN + 1];
+    CHECK(!port_usage_id(id));
+    CHECK_EQ_INT(sends, 0);
+    CHECK_EQ_INT(writes, 0);
+    CHECK_EQ_INT(randoms, 0);
+}
+
+static void test_consent_is_kept_and_taken_back(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    CHECK(port_usage_enabled());
+    restart();
+    CHECK(port_usage_enabled());
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_send();
+    char id[USAGE_ID_LEN + 1];
+    CHECK(port_usage_id(id));
+    port_usage_set_enabled(0);
+    CHECK(!port_usage_enabled());
+    CHECK(!port_usage_id(id));
+    CHECK(strcmp(file_text("usage_queue.cfg"), "") == 0);
+    CHECK(!platform_user_file_exists("running.cfg"));
+    restart();
+    CHECK(!port_usage_enabled());
+}
+
+static void test_a_session_is_sent_under_one_id(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    clock_now = 1100;
+    port_usage_race_end(&RACE);
+    CHECK_EQ_INT(sends, 0);
+    port_usage_send();
+    CHECK_EQ_INT(sends, 1);
+    char id[USAGE_ID_LEN + 1];
+    CHECK(port_usage_id(id));
+    CHECK(usage_id_ok(id));
+    CHECK(strstr(sent_body, id) != NULL);
+    CHECK(strstr(sent_body, "\"v\":\"0.13.0\"") != NULL);
+    CHECK_EQ_INT(count(sent_body, "\"type\":"), 2);
+    CHECK(strstr(sent_body, "\"internal\"") == NULL);
+    /* nothing else goes out while that one is out */
+    port_usage_send();
+    CHECK_EQ_INT(sends, 1);
+    CHECK(port_usage_sending());
+    port_usage_poll();
+    CHECK(port_usage_sending());
+    clock_now = 1250;
+    port_usage_race_end(&RACE);   /* one more while it is out: it stays */
+    reply = 204;
+    port_usage_poll();
+    CHECK(!port_usage_sending());
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":"), 1);
+    port_usage_session_end();
+    CHECK(strstr(file_text("usage_queue.cfg"), "\"type\":\"session_end\",\"ts\":1250,\"seconds\":250,\"races\":2}") != NULL);
+    port_usage_session_end();   /* once */
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "session_end"), 1);
+    char again[USAGE_ID_LEN + 1];
+    restart();
+    port_usage_send();
+    CHECK(port_usage_id(again));
+    CHECK(strcmp(id, again) == 0);
+    CHECK_EQ_INT(randoms, 1);
+}
+
+static void test_the_answer_says_what_stays(void)
+{
+    static const int KEEP[] = { 0, 404, 500, 503 }, DROP[] = { 204, 400, 413, 429 };
+    for (int i = 0; i < 4; i++) {
+        fresh();
+        port_usage_set_enabled(1);
+        port_usage_start();
+        port_usage_session_start(&START);
+        port_usage_send();
+        reply = KEEP[i];
+        port_usage_poll();
+        CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":"), 1);
+        port_usage_send();
+        reply = DROP[i];
+        port_usage_poll();
+        CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":"), 0);
+    }
+}
+
+static void test_a_new_id_leaves_nothing_of_the_old(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_send();
+    char old[USAGE_ID_LEN + 1], other[USAGE_ID_LEN + 1];
+    CHECK(port_usage_id(old));
+    port_usage_new_id();
+    CHECK(port_usage_enabled());
+    CHECK(!port_usage_id(other));
+    CHECK(strcmp(file_text("usage_queue.cfg"), "") == 0);   /* what waited is not told under the new one */
+    CHECK(!port_usage_sending());
+    port_usage_race_end(&RACE);
+    port_usage_send();
+    CHECK(port_usage_id(other));
+    CHECK(strcmp(old, other) != 0);
+    CHECK(strstr(sent_body, old) == NULL);
+}
+
+static void test_a_session_that_ended_badly(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_where("race", "alpine", "restomod");
+    const int written = writes;
+    port_usage_where("race", "alpine", "restomod");   /* no change, no write */
+    CHECK_EQ_INT(writes, written);
+    /* it dies here; the next start, a later version */
+    restart();
+    port_usage_set_version("0.14.0");
+    port_usage_start();
+    CHECK(strstr(file_text("usage_queue.cfg"), "\"where\":\"race\",\"version\":\"0.13.0\",\"track\":\"alpine\",\"mode\":\"restomod\"}") != NULL);
+    /* this one ends well: no crash next time */
+    port_usage_session_end();
+    CHECK(!platform_user_file_exists("running.cfg"));
+    restart();
+    port_usage_start();
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"crash\""), 1);
+}
+
+static void test_our_machines_say_so(void)
+{
+    fresh();
+    platform_write_user_file("internal", (const uint8_t *)"", 0);
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_send();
+    CHECK(strstr(sent_body, "\"internal\":1") != NULL);
+}
+
+static void test_development_builds_keep_and_send_nothing(void)
+{
+    static const char *const VERSIONS[] = { "0.13.0-dev", "0.13.0-updatetest", "unknown" };
+    for (int i = 0; i < 3; i++) {
+        fresh();
+        port_usage_set_version(VERSIONS[i]);
+        port_usage_set_enabled(1);
+        port_usage_start();
+        port_usage_session_start(&START);
+        port_usage_race_end(&RACE);
+        port_usage_send();
+        port_usage_session_end();
+        CHECK_EQ_INT(sends, 0);
+        CHECK(!platform_user_file_exists("usage_queue.cfg"));
+        CHECK(!platform_user_file_exists("running.cfg"));
+        char id[USAGE_ID_LEN + 1];
+        CHECK(!port_usage_id(id));
+    }
+}
+
+/* a file someone broke: no consent from it, no bad id sent */
+static void test_broken_files(void)
+{
+    fresh();
+    platform_write_user_file("usage.cfg", (const uint8_t *)"share=2\nid=zz\n", 14);
+    CHECK(!port_usage_enabled());
+    platform_write_user_file("usage.cfg", (const uint8_t *)"share=1\nid=../../x\n", 19);
+    char id[USAGE_ID_LEN + 1];
+    CHECK(port_usage_enabled());
+    CHECK(!port_usage_id(id));
+}
+
+int main(void)
+{
+    test_nothing_without_consent();
+    test_consent_is_kept_and_taken_back();
+    test_a_session_is_sent_under_one_id();
+    test_the_answer_says_what_stays();
+    test_a_new_id_leaves_nothing_of_the_old();
+    test_a_session_that_ended_badly();
+    test_our_machines_say_so();
+    test_development_builds_keep_and_send_nothing();
+    test_broken_files();
+    return TEST_REPORT();
+}
