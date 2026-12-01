@@ -9,6 +9,7 @@
  * selected unless the pointer is on a row; while the pointer is on nothing (or on the page indicator) nothing is
  * selected, and a click acts on what is under the pointer alone. The first key with nothing selected brings the
  * selection to the page's first row and does nothing else, so a key never changes a row the player could not see. */
+#include "game/sys/usage_counts.h"
 #include "game/frontend/extras_menu.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/page_arrows.h"
@@ -498,6 +499,7 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
     } else {
         o->plus_panel(o->ctx, NULL, PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1, 1);
     }
+    port_usage_screen((UsageScreen)(USAGE_SCREEN_CUSTOMIZE + p->page));
     draw_rows(p, e, unlock, o);
     draw_usage(p, e, o);
     /* the bottom row's Done and Cancel: the exe's Options look, both always drawn (lit when selected, dark

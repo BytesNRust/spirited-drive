@@ -19,9 +19,7 @@ static const UsagePorts *ports;
 static const char *version_override;
 static int sending;          /* the queue's lines out with the last send, 0 none */
 static int64_t started_at;   /* session_start's time, 0 before it and after session_end */
-static int races, link_races, net_tries, replays_seen, replays_saved;
-static unsigned screens;
-static const char *update_seen;   /* "shown", "opened" or NULL */
+static int races, link_races, net_tries;
 static char mark[160];       /* running.cfg as last written */
 
 void port_usage_set_ports(const UsagePorts *p) { ports = p; }
@@ -29,7 +27,8 @@ void port_usage_set_version(const char *version) { version_override = version; }
 void port_usage_reset_for_tests(void)
 {
     ports = NULL, version_override = NULL, sending = 0, started_at = 0, races = 0, mark[0] = '\0';
-    link_races = net_tries = replays_seen = replays_saved = 0, screens = 0, update_seen = NULL;
+    link_races = net_tries = 0;
+    usage_counts_reset();
 }
 
 /* 1 and the version in the API's form when this build is one whose events count */
@@ -210,19 +209,6 @@ void port_usage_race_end(const UsageRaceEnd *r)
     if (usage_line_race_end(line, sizeof line, ports->now(), &race) > 0) keep(line);
 }
 
-void port_usage_screen(UsageScreen screen)
-{
-    if (screen >= 0 && screen < USAGE_SCREENS) screens |= 1u << screen;
-}
-
-void port_usage_replay_seen(void) { replays_seen++; }
-void port_usage_replay_saved(void) { replays_saved++; }
-
-void port_usage_update_notice(const char *what)
-{
-    if (update_seen == NULL || strcmp(update_seen, "opened") != 0) update_seen = what;
-}
-
 void port_usage_link_opened(void) { link_races = 0; }
 
 void port_usage_net_try(const char *role, const char *result, const char *found)
@@ -259,8 +245,9 @@ void port_usage_session_end(void)
     if (!keeping()) return;
     char line[USAGE_LINE_MAX];
     const int64_t at = ports->now();
-    const UsageSessionEnd e = { .seconds = at - started_at, .races = races, .screens = screens, .replays_seen = replays_seen,
-                                .replays_saved = replays_saved, .update = update_seen };
+    const UsageCounts n = usage_counts();
+    const UsageSessionEnd e = { .seconds = at - started_at, .races = races, .screens = n.screens, .replays_seen = n.replays_seen,
+                                .replays_saved = n.replays_saved, .update = n.update };
     if (started_at != 0 && usage_line_session_end(line, sizeof line, at, &e) > 0) keep(line);
     started_at = 0;
     forget_mark();

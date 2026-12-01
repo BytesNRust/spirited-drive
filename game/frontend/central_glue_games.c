@@ -1,4 +1,5 @@
 /* Control Central's glue for the saved games, the replays and the menus after a race and between segments (split from central_glue.c). */
+#include "game/sys/usage_counts.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/unlock_level.h"
@@ -92,6 +93,7 @@ static void play(uint8_t *file, size_t size, const char *name, int added)
     const int request = replay_kind == 2 ? HIGHLIGHTS : FROM_START;
     menu_audio_close();
     track_viewer_drive_menus(&menus);
+    port_usage_replay_seen();
     if (!(added ? track_viewer_drive_replay_added_data(resource_root(), file, size, request)
                 : track_viewer_drive_replay_data(resource_root(), file, size, request)))
         port_log("load_save: the replay %s could not play\n", name);
@@ -141,6 +143,7 @@ static void after_replay(void *ctx, int32_t mode, const char *path)
 /* 0042c498 from Options (mode 0) on config.dat's image, its shorts copied around it to aligned ones */
 void cg_load_save(void *ctx, int32_t mode)
 {
+    port_usage_screen(USAGE_SCREEN_LOAD_REPLAY);
     ConfigDat *const config = config_current();
     cg_level_to_image();
     cg_opt_in();
@@ -173,6 +176,7 @@ void cg_load_save(void *ctx, int32_t mode)
  * game state's +0x592..+0x5a0, Lost Vegas's +0x5a2) copied to aligned shorts */
 void cg_load_save2(void *ctx, int32_t mode)
 {
+    port_usage_screen(USAGE_SCREEN_LOAD_REPLAY);
     cg_level_to_image();
     enum { RACES_AT = 0x592, EXTRA_AT = 0x5a2, RACES = 8 };
     ConfigDat *const config = config_current();

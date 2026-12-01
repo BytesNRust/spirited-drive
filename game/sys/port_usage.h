@@ -7,6 +7,7 @@
 #ifndef TNFS_PORT_USAGE_H
 #define TNFS_PORT_USAGE_H
 
+#include "game/sys/usage_counts.h"   /* what the session counts, told in its end */
 #include "update/usage.h"
 
 #include <stdint.h>
@@ -41,11 +42,6 @@ void port_usage_where(const char *where, const char *track, const char *mode);
 /* The events (nothing without consent). session_start once the menus are reached; session_end once, at a good exit, which also takes the mark away. */
 void port_usage_session_start(const UsageSessionStart *s);
 void port_usage_race_end(const UsageRaceEnd *r);   /* a network one gets its number on the link (net_seq) */
-/* What the session counts, told in its end: a screen opened, a replay watched or saved, the update notice ("shown", then "opened" if it is) */
-void port_usage_screen(UsageScreen screen);
-void port_usage_replay_seen(void);
-void port_usage_replay_saved(void);
-void port_usage_update_notice(const char *what);
 /* A link opened: its races are numbered from 1 */
 void port_usage_link_opened(void);
 /* "net_try", the first USAGE_NET_TRIES of the session */
