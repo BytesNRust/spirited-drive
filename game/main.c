@@ -30,6 +30,7 @@
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/tgv_player.h"
 #include "game/platform/first_run.h"
+#include "game/sys/dialog_text.h"
 #include "core/update/update_check.h"
 #include "game/platform/update.h"
 #include "game/sys/art_cache.h"
@@ -479,6 +480,9 @@ int main(int argc, char **argv)
         char tables_error[1200];
         if (exe_tables_install(opt.data_root, tables_error, sizeof tables_error) != 0) {
             port_fatal("%s\n", tables_error);
+            char shown[600];
+            dialog_exe_problem(tables_error, shown, sizeof shown);
+            first_run_tell("The game's files", shown);   /* a window that vanishes with only a log line is a bug report (issue #7) */
             return EXIT_FAILURE;
         }
     }

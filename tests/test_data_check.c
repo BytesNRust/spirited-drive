@@ -70,12 +70,15 @@ static void test_check_and_copy(void)
     DataCheck c;
     CHECK_EQ_INT(data_check_against(base, files, 2, &c), 1);   /* found one folder down, case ignored */
     CHECK_EQ_INT(c.matched, 2);
+    CHECK_EQ_INT(c.first_different, 0);
     char under[700];
     snprintf(under, sizeof under, "%s/NFS", base);
     CHECK_EQ_INT(data_check_against(under, files, 2, &c), 1);   /* and given directly */
     static const DataFile wrong[2] = { { "game.exe", 3, "00" }, { "nothere.bin", 1, "00" } };
     CHECK_EQ_INT(data_check_against(base, wrong, 2, &c), 0);
     CHECK_EQ_INT(c.different, 1);
+    CHECK_EQ_INT(c.first_different, 1);   /* the exe (the first file) is the one that differs: the window can say so */
+    CHECK_EQ_INT(data_can_use_anyway(&c), 0);   /* and the game cannot start with it: no "Use anyway" */
     CHECK_EQ_INT(c.missing, 1);
     CHECK_EQ_INT(data_check_against("/no/such/dir", files, 2, &c), 0);
     CHECK_EQ_INT(c.missing, 2);
@@ -152,7 +155,7 @@ static void test_copy_links_and_read_only(void)
     chmod(part, 0500);
     if (geteuid() != 0) {   /* root reads anything */
         CHECK_EQ_INT(data_copy_tree(src, dest, NULL, NULL), 0);
-        CHECK(strstr(data_copy_error(), "A.BIN") != NULL);
+        CHECK(strstr(data_copy_error(), "A.BIN") != NULL || strstr(data_copy_error(), "alias.bin") != NULL);   /* alias.bin links to it: whichever the directory lists first fails first (Linux orders by hash) */
         CHECK(strstr(data_copy_error(), "Permission denied") != NULL);
     }
     CHECK(access(dest, F_OK) != 0);
@@ -243,6 +246,10 @@ static void test_iso_check_and_copy(void)
     CHECK(build_sample(other, "", "a track, 0123456780"));   /* iso_check_counts_different: one byte changed */
     CHECK_EQ_INT(data_check_iso_against(other, manifest, 3, &c), 0);
     CHECK_EQ_INT(c.different, 1);
+    CHECK_EQ_INT(c.first_different, 0);   /* the track differs, not the first file */
+    CHECK_EQ_INT(data_can_use_anyway(&c), 1);   /* another file differs: the player may keep it */
+    DataCheck none = { 3, 0, 3, 0, { 0 }, 0, 0 };
+    CHECK_EQ_INT(data_can_use_anyway(&none), 0);   /* the game's files are not there at all */
     CHECK_EQ_INT(c.matched, 2);
     CHECK_EQ_INT(c.found, 1);
     CHECK_EQ_INT(data_check_iso_against("/no/such.iso", manifest, 3, &c), 0);   /* an image that is not there counts nothing */

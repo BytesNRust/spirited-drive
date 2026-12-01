@@ -60,19 +60,21 @@ static void find_root(const char *dir, const char *first, char root[1024])
 
 int data_check_against(const char *dir, const DataFile *files, int count, DataCheck *out)
 {
-    DataCheck r = { count, 0, 0, 0, { 0 }, 0 };
+    DataCheck r = { count, 0, 0, 0, { 0 }, 0, 0 };
     if (dir != NULL && count > 0) find_root(dir, files[0].path, r.root);
     r.found = r.root[0] != '\0';
     for (int i = 0; i < count; i++) {
         char path[1024], hex[65];
         int64_t size = 0;
         if (r.root[0] == '\0' || !find_path(r.root, files[i].path, path, sizeof path) || !hash_file(path, hex, &size)) r.missing++;
-        else if (size != files[i].size || strcmp(hex, files[i].sha256) != 0) r.different++;
+        else if (size != files[i].size || strcmp(hex, files[i].sha256) != 0) r.different++, r.first_different |= i == 0;
         else r.matched++;
     }
     if (out != NULL) *out = r;
     return r.matched == count && count > 0;
 }
+
+int data_can_use_anyway(const DataCheck *c) { return c != NULL && c->found && !c->first_different; }
 
 int data_check(const char *dir, DataCheck *out) { return data_check_against(dir, DATA_MANIFEST, DATA_MANIFEST_COUNT, out); }
 
@@ -118,14 +120,14 @@ static int iso_hash(IsoImage *iso, const IsoEntry *e, char hex[65])
 
 int data_check_iso_against(const char *iso_path, const DataFile *files, int count, DataCheck *out)
 {
-    DataCheck r = { count, 0, 0, 0, { 0 }, 0 };
+    DataCheck r = { count, 0, 0, 0, { 0 }, 0, 0 };
     IsoImage *iso = iso_path != NULL ? iso_open(iso_path, NULL, 0) : NULL;
     if (iso != NULL && count > 0) r.found = iso_find_root(iso, files[0].path, r.root);
     for (int i = 0; i < count; i++) {
         IsoEntry e;
         char hex[65];
         if (iso == NULL || !r.found || !iso_has(iso, r.root, files[i].path, &e) || !iso_hash(iso, &e, hex)) r.missing++;
-        else if ((int64_t)e.size != files[i].size || strcmp(hex, files[i].sha256) != 0) r.different++;
+        else if ((int64_t)e.size != files[i].size || strcmp(hex, files[i].sha256) != 0) r.different++, r.first_different |= i == 0;
         else r.matched++;
     }
     iso_close(iso);

@@ -214,16 +214,18 @@ static int iso_readable_or_ask(const char *chosen)
 /* A choice that is not the expected game's files: asks what to do with it; the answer (0 choose another, 1 use it anyway when it can be, else quit). */
 static int ask_unexpected(const char *chosen, const DataCheck *c, WizardSource kind, const char *what)
 {
-    char text[640];
-    snprintf(text, sizeof text, "%s\n\n%d of the %d key files are as in The Need for Speed SE (PC); %d are missing and %d are different.\n\n"
-                                "It may be another edition, a modified copy, or the wrong %s.\n\nUse anyway keeps it as it is; the other button lets you choose again.",
-             chosen, c->matched, c->total, c->missing, c->different, what);
+    char text[800];
+    snprintf(text, sizeof text, "%s\n\n%d of the %d key files are as in The Need for Speed SE (PC); %d are missing and %d are different.\n\n%s"
+                                "It may be another edition, a modified copy, or the wrong %s.\n\n%s",
+             chosen, c->matched, c->total, c->missing, c->different,
+             c->first_different ? "NFS_WIN.EXE is one of the different files: it is not the PC Special Edition's, and the game will not start with it.\n\n" : "", what,
+             data_can_use_anyway(c) ? "Use anyway keeps it as it is; the other button lets you choose again." : "Choose the folder or image of the PC Special Edition CD.");
     static const char *const OTHER_FOLDER[] = { FIRST_RUN_BUTTON_OTHER_FOLDER, FIRST_RUN_BUTTON_ANYWAY, FIRST_RUN_BUTTON_QUIT };
     static const char *const OTHER_IMAGE[] = { FIRST_RUN_BUTTON_OTHER_IMAGE, FIRST_RUN_BUTTON_ANYWAY, FIRST_RUN_BUTTON_QUIT };
     static const char *const OTHER_NONE_FOLDER[] = { FIRST_RUN_BUTTON_OTHER_FOLDER, FIRST_RUN_BUTTON_QUIT };
     static const char *const OTHER_NONE_IMAGE[] = { FIRST_RUN_BUTTON_OTHER_IMAGE, FIRST_RUN_BUTTON_QUIT };
     const char *const title = kind == WIZARD_ISO ? "This is not the expected image" : "This is not the expected folder";
-    const int found = c->found;   /* the game's own files are there, only some differ: using it is possible */
+    const int found = data_can_use_anyway(c);   /* the game's own files are there, only some differ (not the exe, which the game checks at every start): using it is possible */
     return found ? ask(title, text, kind == WIZARD_ISO ? OTHER_IMAGE : OTHER_FOLDER, 3)
                  : ask(title, text, kind == WIZARD_ISO ? OTHER_NONE_IMAGE : OTHER_NONE_FOLDER, 2);
 }
@@ -244,6 +246,20 @@ static bool install_chosen(WizardSource kind, const char *chosen, const char *de
         ask("The copy failed", text, OK, 1);
     }
     return ok;
+}
+
+void first_run_tell(const char *title, const char *text)
+{
+    const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
+    if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return;
+    const bool started = !(SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO);
+    if (started && !SDL_Init(SDL_INIT_VIDEO)) {
+        port_log("first run: no display for the message (%s): %s\n", title, SDL_GetError());
+        return;
+    }
+    static const char *const OK[] = { "OK" };
+    (void)ask(title, text, OK, 1);
+    if (started) SDL_Quit();
 }
 
 bool first_run_setup(const char *dest, void (*seen)(void))
@@ -278,7 +294,7 @@ bool first_run_setup(const char *dest, void (*seen)(void))
             done = true;
             break;
         }
-        const int found = c.found;   /* the game's own files are there, only some differ: using it is possible */
+        const int found = data_can_use_anyway(&c);   /* no "Use anyway" for a different NFS_WIN.EXE: the game would stop at every start */
         const int answer = ask_unexpected(chosen, &c, kind, what);
         if (answer == 1 && found) {
             done = true;

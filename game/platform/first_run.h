@@ -15,4 +15,8 @@ bool first_run_user_copy(char *out, size_t out_size);
  * Development builds: TNFS_FIRST_RUN_BOX stands in for the message box (first_run_sdl3.c; the headless tests). */
 bool first_run_setup(const char *dest, void (*seen)(void));
 
+/* A message box with one button (OK) for a fatal problem the player would otherwise meet as a window that vanishes; the text is wrapped. Nothing for a headless run (no display,
+ * no stand-in: the console and the log say it). Development builds: TNFS_FIRST_RUN_BOX stands in for the box as for the wizard's. */
+void first_run_tell(const char *title, const char *text);
+
 #endif

@@ -20,10 +20,14 @@ typedef struct {
     char root[1024];                          /* the folder that holds the files (the given one or the one under it), "" when none does; for an ISO image the path inside
                                               * the image ("" its root, "NFS" a folder in it) */
     int found;                                /* 1 when the game's own files are there (the first file of the manifest was found), whichever they are */
+    int first_different;                      /* 1 when that first file (the exe, NFS_WIN.EXE) is there and is not the manifest's: the wizard names it */
 } DataCheck;
 
 /* Checks `dir` against `files` (`count` of them). Returns 1 when every file is there and equal, else 0 (the counts say how it fell short). */
 int data_check_against(const char *dir, const DataFile *files, int count, DataCheck *out);
+/* 1 when a folder or image that fell short may still be used (the player's "Use anyway"): the game's own files are there and the exe is not one that differs (the game
+ * checks its digest at every start and stops: it would never run). */
+int data_can_use_anyway(const DataCheck *c);
 /* The same against the manifest of the PC SE. */
 int data_check(const char *dir, DataCheck *out);
 

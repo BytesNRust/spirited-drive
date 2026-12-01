@@ -15,6 +15,10 @@ int dialog_wrap(const char *text, int width, char *out, size_t size);
 /* the characters (not bytes) of a UTF-8 string */
 int dialog_chars(const char *text);
 
+/* The box text for a fatal problem with NFS_WIN.EXE (exe_tables_install's message): its first sentence (the file and where; the sizes and digests in brackets stay in the log)
+ * and what to do. Cut to `size`, always ended. */
+void dialog_exe_problem(const char *err, char *out, size_t size);
+
 /* the labels (a Windows button is DIALOG_BUTTON_MAX characters at the most: the ellipsis is one) and the start window's text. Linux writes the ellipsis as three dots:
  * SDL's own X11 box, the one without zenity, has none in its font */
 #define FIRST_RUN_BUTTON_CD_LINUX "CD or folder..."

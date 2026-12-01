@@ -1,6 +1,7 @@
 /* port: see dialog_text.h. */
 #include "game/sys/dialog_text.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static int is_continuation(unsigned char c) { return (c & 0xC0) == 0x80; }
@@ -65,4 +66,21 @@ int dialog_wrap(const char *text, int width, char *out, size_t size)
 #undef PUT
     out[at] = '\0';
     return (int)at;
+}
+
+void dialog_exe_problem(const char *err, char *out, size_t size)
+{
+    if (size == 0) return;
+    if (err == NULL) err = "";
+    char first[300];
+    size_t n = 0;
+    for (; err[n] != '\0' && n + 1 < sizeof first; n++) {
+        if (err[n] == '.' && (err[n + 1] == ' ' || err[n + 1] == '\0')) break;
+        if (err[n] == ' ' && err[n + 1] == '(') break;
+        first[n] = err[n];
+    }
+    first[n] = '\0';
+    char *const is_not = strstr(first, " is not the PC Special Edition build");
+    if (is_not != NULL) snprintf(is_not, sizeof first - (size_t)(is_not - first), " differs from the one on the PC Special Edition CD");   /* the file and the folder, then this */
+    snprintf(out, size, "%s.\n\nThe game cannot start with it. Choose the folder of the PC Special Edition CD.", first);
 }

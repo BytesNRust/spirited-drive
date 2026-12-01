@@ -87,5 +87,21 @@ int main(void)
         for (const unsigned char *p = (const unsigned char *)linux_texts[i]; *p != '\0'; p++) CHECK(*p < 0x80);
     CHECK(strcmp(FIRST_RUN_BUTTON_CD_LINUX, "CD or folder...") == 0);
     CHECK(strcmp(FIRST_RUN_BUTTON_ISO_LINUX, "ISO image...") == 0);
+    /* a fatal exe problem in a box: short, English, which file, what to do; the details (sizes, digests) stay in the log */
+    char problem[400], tail[1200];
+    snprintf(tail, sizeof tail, "NFS_WIN.EXE in /games/nfs is not the PC Special Edition build this port was made for (the size differs: size 1, sha256 %064d; expected size 2, "
+                                "sha256 %064d). The port reads its tables from that exact file. Choose the folder of the PC Special Edition CD.", 1, 2);
+    dialog_exe_problem(tail, problem, sizeof problem);
+    CHECK(strstr(problem, "NFS_WIN.EXE") != NULL);
+    CHECK(strstr(problem, "/games/nfs") != NULL);
+    CHECK(strstr(problem, "differs") != NULL);
+    CHECK(strstr(problem, "PC Special Edition CD") != NULL);
+    CHECK(strstr(problem, "sha256") == NULL && strstr(problem, "expected size") == NULL);
+    CHECK(strlen(problem) < 300);
+    dialog_exe_problem("NFS_WIN.EXE not found in /x. The port reads its tables from the PC Special Edition's own file: choose the folder of that CD.", problem, sizeof problem);
+    CHECK(strstr(problem, "NFS_WIN.EXE not found in /x") != NULL && strstr(problem, "PC Special Edition CD") != NULL);
+    CHECK(strstr(problem, "own file") == NULL);
+    dialog_exe_problem("NFS_WIN.EXE: the sound tables: cannot read", problem, 20);   /* small buffer: cut, ended */
+    CHECK(strlen(problem) < 20);
     return TEST_REPORT();
 }
