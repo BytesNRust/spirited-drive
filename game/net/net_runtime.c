@@ -362,7 +362,7 @@ int32_t net_runtime_get_services(NetRuntime *rt, const NetServicesCallback *cb)
  * game: the record is opened again for that. */
 static void reopen_to_end(NetSession *s)
 {
-    if (s->server != NULL) s->server->word_8 = 0;
+    if (s->server != NULL && s->joined != 0) s->server->word_8 = 0;
 }
 
 int32_t net_runtime_kill_service(NetRuntime *rt, NetSession *s)

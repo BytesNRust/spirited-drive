@@ -47,7 +47,7 @@ static int back_from_link_game(void)
     if (why == NET_RETURN_NONE) return -1;
     port_log("mark:net_back=%s\n", why == NET_RETURN_LEFT ? "left" : why == NET_RETURN_HOST_CLOSED ? "closed" : "lost");
     const int state = glue_back_to_network();
-    net_return_forget();   /* the screen did not come up: nothing is said later */
+    net_return_drop_pending();   /* the screen did not come up: nothing is said later (a game joined from it keeps its own way back) */
     return state;
 }
 /* port: the first time, the mode's file's start screen instead of Game Mode (menu_glue.c) */

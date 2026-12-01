@@ -7,6 +7,7 @@
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/net_journey.h"
+#include "game/frontend/net_return.h"
 #include "game/frontend/net_texts.h"
 #include "game/sys/input.h"
 #include "game/sys/pointer.h"
@@ -239,7 +240,10 @@ static int32_t services(void *ctx, const NetServicesCallback *cb, int32_t a, int
 static void kill_service(void *ctx)
 {
     (void)ctx;
+    net_return_leaving(1);   /* port: its links closed are not the host's doing */
     net_runtime_kill_service(&L->rt, &L->session.s);
+    net_return_leaving(0);
+    link_entries_sync();
 }
 
 static void banner_wait(void *ctx, const char *text, int32_t time) { glue_banner_wait(ctx, text, time); }

@@ -344,7 +344,6 @@ static void arrive(Net *n)
     video_fade_in(0, WHOLE, n->palette);
 }
 
-/* 0 to race, 1 the menu again */
 /* port: back from a link game: why, over the screen just arrived at */
 static void say_why_back(void)
 {
@@ -354,6 +353,7 @@ static void say_why_back(void)
     menu_glue_banner_wait(NULL, net_text_of(net_return_text(why), resource_german()), TOLD);
 }
 
+/* 0 to race, 1 the menu again */
 int32_t menu_glue_network_game(void *ctx)
 {
     (void)ctx;

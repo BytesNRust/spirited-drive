@@ -17,6 +17,7 @@ void net_return_leaving(int closing);  /* 1 while this machine closes its own li
 
 /* The reason, if there is one, given the host's goodbye (NET_BYE, NET_KILL or 0); it is then kept for the screen and not told again. */
 NetReturn net_return_decide(int32_t host_said);
+void net_return_drop_pending(void);    /* the notice was not wanted after all: only it, not the game joined since */
 NetReturn net_return_notice(void);     /* what the screen has to say: once */
 NetText net_return_text(NetReturn why);
 

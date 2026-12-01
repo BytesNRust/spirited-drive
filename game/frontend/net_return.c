@@ -39,6 +39,8 @@ NetReturn net_return_decide(int32_t host_said)
     return pending = why;
 }
 
+void net_return_drop_pending(void) { pending = NET_RETURN_NONE; }
+
 NetReturn net_return_notice(void)
 {
     const NetReturn why = pending;

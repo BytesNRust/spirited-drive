@@ -44,6 +44,23 @@ static void test_told_once(void)
     CHECK_EQ_INT(net_return_notice(), NET_RETURN_NONE);
 }
 
+/* a second game after a notice: its own way back is told too (the screen that said the first one took the join) */
+static void test_second_game(void)
+{
+    net_return_guest();
+    net_return_lost();
+    CHECK_EQ_INT(net_return_decide(0), NET_RETURN_HOST_LOST);
+    net_return_guest();   /* joined again from the screen that said it */
+    net_return_drop_pending();   /* what the front end does when that screen returns */
+    net_return_quit();
+    CHECK_EQ_INT(net_return_decide(0), NET_RETURN_LEFT);
+    net_return_guest();   /* the screen did not come up: nothing said later */
+    net_return_lost();
+    CHECK_EQ_INT(net_return_decide(0), NET_RETURN_HOST_LOST);
+    net_return_drop_pending();
+    CHECK_EQ_INT(net_return_notice(), NET_RETURN_NONE);
+}
+
 /* the links closed by one's own leaving are not the host's doing */
 static void test_own_closing(void)
 {
@@ -68,6 +85,7 @@ int main(void)
 {
     test_each_reason();
     test_told_once();
+    test_second_game();
     test_own_closing();
     test_words();
     return TEST_REPORT();
