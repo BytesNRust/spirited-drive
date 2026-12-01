@@ -2,6 +2,7 @@
 #include "game/sys/data_check.h"
 
 #include "formats/path_case.h"
+#include "game/sys/exe_builds.h"
 #include "game/sys/sha256.h"
 #include "iso/iso9660.h"
 
@@ -67,11 +68,17 @@ int data_check_against(const char *dir, const DataFile *files, int count, DataCh
         char path[1024], hex[65];
         int64_t size = 0;
         if (r.root[0] == '\0' || !find_path(r.root, files[i].path, path, sizeof path) || !hash_file(path, hex, &size)) r.missing++;
-        else if (size != files[i].size || strcmp(hex, files[i].sha256) != 0) r.different++, r.first_different |= i == 0;
+        else if (!data_file_matches(&files[i], size, hex)) r.different++, r.first_different |= i == 0;
         else r.matched++;
     }
     if (out != NULL) *out = r;
     return r.matched == count && count > 0;
+}
+
+int data_file_matches(const DataFile *f, int64_t size, const char *sha256_hex)
+{
+    if (size == f->size && strcmp(sha256_hex, f->sha256) == 0) return 1;
+    return strcmp(f->path, "NFS_WIN.EXE") == 0 && exe_build_find((long)size, sha256_hex) != NULL;
 }
 
 int data_can_use_anyway(const DataCheck *c) { return c != NULL && c->found && !c->first_different; }
@@ -127,7 +134,7 @@ int data_check_iso_against(const char *iso_path, const DataFile *files, int coun
         IsoEntry e;
         char hex[65];
         if (iso == NULL || !r.found || !iso_has(iso, r.root, files[i].path, &e) || !iso_hash(iso, &e, hex)) r.missing++;
-        else if ((int64_t)e.size != files[i].size || strcmp(hex, files[i].sha256) != 0) r.different++, r.first_different |= i == 0;
+        else if (!data_file_matches(&files[i], (int64_t)e.size, hex)) r.different++, r.first_different |= i == 0;
         else r.matched++;
     }
     iso_close(iso);

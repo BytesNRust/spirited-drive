@@ -36,8 +36,10 @@ int exe_tables_extract(const ExeImage *img, ExeTables *out, char *err, size_t er
 int exe_tables_load(const uint8_t *exe, size_t len, const char *where, ExeTables *out, char *err, size_t errsz)
 {
     ExeImage img;
-    if (exe_image_verify(exe, len, where, err, errsz) != 0) return -1;
+    int delta = 0;
+    if (exe_image_verify_builds(exe, len, where, EXE_BUILDS, EXE_BUILD_COUNT, &delta, err, errsz) != 0) return -1;
     if (exe_image_open(&img, exe, len, err, errsz) != 0) return -1;
+    img.code_delta = delta;   /* another release of the exe (the European one): the constants in its code are elsewhere */
     return exe_tables_extract(&img, out, err, errsz);
 }
 

@@ -2,6 +2,7 @@
  * PC SE's size and SHA-256. The images here are built by the test (a tiny PE with invented bytes); with original/ there,
  * the real NFS_WIN.EXE is checked as well. */
 #include "game/exe/exe_image.h"
+#include "game/sys/exe_builds.h"
 #include "game/exe/exe_tables.h"
 #include "game/sys/data_check.h"
 #include "game/sys/sha256.h"
@@ -113,6 +114,31 @@ static void test_rejects(void)
     CHECK(exe_image_open(&img, NULL, 0, NULL, 0) != 0);   /* no message wanted: still refused */
 }
 
+/* more than one build of the file is the port's: the manifest's (delta 0) and the others in a table (the European exe: its code constants 0x10 earlier) */
+static void test_builds(void)
+{
+    uint8_t *b = make_exe();
+    Sha256 s;
+    char hex[65], err[512] = "";
+    sha256_init(&s);
+    sha256_update(&s, b, FILE_SIZE);
+    sha256_hex(&s, hex);
+    const ExeBuild other[] = { { "invented", FILE_SIZE, hex, -0x10 } };
+    int delta = 99;
+    CHECK_EQ_INT(exe_image_verify_builds(b, FILE_SIZE, "dir", other, 1, &delta, err, sizeof err), 0);
+    CHECK_EQ_INT(delta, -0x10);
+    CHECK_EQ_INT(exe_image_verify_builds(b, FILE_SIZE, "dir", other, 0, &delta, err, sizeof err), -1);   /* the table empty: not the manifest's either */
+    CHECK(strstr(err, "not the PC Special Edition build") != NULL);
+    b[0x310] ^= 1;
+    CHECK_EQ_INT(exe_image_verify_builds(b, FILE_SIZE, "dir", other, 1, &delta, err, sizeof err), -1);   /* a byte off: none of them */
+    free(b);
+    /* the real table: the European En/De exe of 1996-07-08, by size and digest alone (the file is never in the repository) */
+    const ExeBuild *eu = exe_build_find(1069056, "baa1c631b23ac867a84074c1f7694d2d32e352188de2e995b33e0f000bf5bcf3");
+    CHECK(eu != NULL && eu->code_delta == -0x10);
+    CHECK(exe_build_find(1069056, "ac72e59587b66f9a3bb2bdb83fa40b8eaac2d68a5ae47a041b026922f8d2594b") == NULL);   /* the manifest's is not in the table */
+    CHECK(exe_build_find(1069055, "baa1c631b23ac867a84074c1f7694d2d32e352188de2e995b33e0f000bf5bcf3") == NULL);
+}
+
 static void test_verify(void)
 {
     uint8_t *b = make_exe();
@@ -180,6 +206,7 @@ int main(void)
     test_tables_shape();
     test_open_and_read();
     test_rejects();
+    test_builds();
     test_verify();
 #ifdef TNFS_SOURCE_DIR
     test_real_exe();

@@ -5,6 +5,7 @@
 #define TNFS_DATA_CHECK_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct {
     const char *path;     /* relative, with / */
@@ -28,6 +29,8 @@ int data_check_against(const char *dir, const DataFile *files, int count, DataCh
 /* 1 when a folder or image that fell short may still be used (the player's "Use anyway"): the game's own files are there and the exe is not one that differs (the game
  * checks its digest at every start and stops: it would never run). */
 int data_can_use_anyway(const DataCheck *c);
+/* 1 when a file of `size` bytes and digest `sha256_hex` is the manifest's file `f`; NFS_WIN.EXE is also the other builds of the exe the port reads (exe_builds.h). */
+int data_file_matches(const DataFile *f, int64_t size, const char *sha256_hex);
 /* The same against the manifest of the PC SE. */
 int data_check(const char *dir, DataCheck *out);
 

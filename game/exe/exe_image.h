@@ -7,6 +7,8 @@
 #ifndef TNFS_EXE_IMAGE_H
 #define TNFS_EXE_IMAGE_H
 
+#include "game/sys/exe_builds.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,6 +27,7 @@ typedef struct {
     uint32_t base;         /* the image base */
     int sections;
     ExeSection section[EXE_MAX_SECTIONS];
+    int code_delta;        /* of the build (exe_builds.h): added to the addresses of the constants that live in the code; 0 for the manifest's build */
 } ExeImage;
 
 /* Parses the PE headers of `data`. Returns 0, or -1 with `err` (when given) saying why: too short, not an MZ file, no PE
@@ -40,6 +43,9 @@ int exe_va_cstr(const ExeImage *img, uint32_t va, char *out, size_t cap);
 /* Is the buffer the PC SE's NFS_WIN.EXE (the size and the SHA-256 of the manifest)? Returns 0, or -1 with a message that names
  * `where` (the folder it was read from) and both sizes and digests. */
 int exe_image_verify(const uint8_t *data, size_t len, const char *where, char *err, size_t errsz);
+/* The same, taking also the builds of `others` (`n` of them: EXE_BUILDS is the table of the port): the file's build gives its code delta in `delta` (NULL: not wanted),
+ * 0 for the manifest's. The error says what the manifest's build is. */
+int exe_image_verify_builds(const uint8_t *data, size_t len, const char *where, const ExeBuild *others, int n, int *delta, char *err, size_t errsz);
 /* The same against a given size and digest (64 lower-case hex digits); for the tests. */
 int exe_image_verify_against(const uint8_t *data, size_t len, long size, const char *sha256, const char *where,
                              char *err, size_t errsz);

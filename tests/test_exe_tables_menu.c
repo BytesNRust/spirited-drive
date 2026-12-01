@@ -14,36 +14,42 @@ enum { SEC_VA = 0x447000, SEC_SIZE = 0x7C000, ITEMS = 0x447410, XOFF = 0x447428,
        MARKERS = 0x4474B8, COUNTS0 = 0x4474D8, COUNTS1 = 0x4474EA, TEXT = 0x447800,
        MAP00 = 0x4BFB56, MAP01 = 0x4C02D6, MAP30 = 0x4C124E };
 
-static TestExe invented(void)
+/* `d` moves the seven constants that live in the code, as the European exe has them (0x10 earlier): every other address stays */
+static TestExe invented_at(int d)
 {
     TestExe x = exe_pe_make(SEC_VA, SEC_SIZE);
-    for (int i = 0; i < 12; i++) exe_pe_poke16(&x, ITEMS + 2u * (uint32_t)i, (uint16_t)(100 + i));
+    for (int i = 0; i < 12; i++) exe_pe_poke16(&x, ITEMS + (uint32_t)d + 2u * (uint32_t)i, (uint16_t)(100 + i));
     for (int i = 0; i < 27; i++) {
-        exe_pe_poke16(&x, XOFF + 2u * (uint32_t)i, (uint16_t)(-i));
-        exe_pe_poke16(&x, YOFF + 2u * (uint32_t)i, (uint16_t)(7 * i));
+        exe_pe_poke16(&x, XOFF + (uint32_t)d + 2u * (uint32_t)i, (uint16_t)(-i));
+        exe_pe_poke16(&x, YOFF + (uint32_t)d + 2u * (uint32_t)i, (uint16_t)(7 * i));
     }
     for (int i = 0; i < 9; i++) {
         char name[16];
         snprintf(name, sizeof name, "trk%d", i);
         exe_pe_pokes(&x, TEXT + 16u * (uint32_t)i, name);
-        exe_pe_poke32(&x, TRACKS + 4u * (uint32_t)i, TEXT + 16u * (uint32_t)i);
+        exe_pe_poke32(&x, TRACKS + (uint32_t)d + 4u * (uint32_t)i, TEXT + 16u * (uint32_t)i);
     }
     for (int i = 0; i < 8; i++) {
         char name[8];
         snprintf(name, sizeof name, "m%d", i);
         exe_pe_pokes(&x, TEXT + 0x100u + 8u * (uint32_t)i, name);
-        exe_pe_poke32(&x, MARKERS + 4u * (uint32_t)i, TEXT + 0x100u + 8u * (uint32_t)i);
+        exe_pe_poke32(&x, MARKERS + (uint32_t)d + 4u * (uint32_t)i, TEXT + 0x100u + 8u * (uint32_t)i);
     }
     return x;
 }
 
-static int run(TestExe *x, ExeTables *t, char *err, size_t errsz)
+static TestExe invented(void) { return invented_at(0); }
+
+static int run_at(TestExe *x, int delta, ExeTables *t, char *err, size_t errsz)
 {
     ExeImage img;
     char e[128];
     if (exe_image_open(&img, x->data, x->len, e, sizeof e) != 0) return -1;
+    img.code_delta = delta;
     return exe_tables_menu(&img, t, err, errsz);
 }
+
+static int run(TestExe *x, ExeTables *t, char *err, size_t errsz) { return run_at(x, 0, t, err, errsz); }
 
 static void test_reading(void)
 {
@@ -77,6 +83,32 @@ static void test_reading(void)
     CHECK_EQ_INT(t->menu_pool[5][0], 900); CHECK_EQ_INT(t->menu_pool[5][1], -900);
     free(t);
     free(x.data);
+}
+
+/* the European exe (1996-07-08): the same tables, the seven constants in the code 0x10 earlier; read with that delta they are the same ExeTables, bit for bit */
+static TestExe filled_at(int d)
+{
+    TestExe x = invented_at(d);
+    exe_pe_poke16(&x, COUNTS0 + (uint32_t)d + 0, 3);
+    exe_pe_poke16(&x, COUNTS0 + (uint32_t)d + 2, 2);
+    exe_pe_poke16(&x, COUNTS1 + (uint32_t)d + 0, 1);
+    for (int i = 0; i < 6; i++) exe_pe_poke16(&x, MAP00 + 2u + 2u * (uint32_t)i, (uint16_t)(10 + i));
+    exe_pe_poke16(&x, MAP30 + 2u, 900);
+    return x;
+}
+
+static void test_european_delta(void)
+{
+    ExeTables *a = calloc(1, sizeof *a), *b = calloc(1, sizeof *b), *c = calloc(1, sizeof *c);
+    char err[256] = "";
+    TestExe base = filled_at(0), eu = filled_at(-0x10);
+    CHECK_EQ_INT(run_at(&base, 0, a, err, sizeof err), 0);
+    CHECK_EQ_INT(run_at(&eu, -0x10, b, err, sizeof err), 0);
+    CHECK_MEM(a, b, sizeof *a);
+    CHECK(run_at(&eu, 0, c, err, sizeof err) != 0 || memcmp(a, c, sizeof *a) != 0);   /* read without the delta it is not the same: the delta is used */
+    free(base.data);
+    free(eu.data);
+    free(a); free(b); free(c);
 }
 
 static void test_errors(void)
@@ -143,6 +175,7 @@ static void test_real_exe(void)
 int main(void)
 {
     test_reading();
+    test_european_delta();
     test_errors();
 #ifdef TNFS_SOURCE_DIR
     test_real_exe();

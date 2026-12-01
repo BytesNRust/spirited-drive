@@ -53,20 +53,21 @@ static int read_names(const ExeImage *img, uint32_t table, int n, int room, char
 
 int exe_tables_menu(const ExeImage *img, ExeTables *t, char *err, size_t errsz)
 {
-    if (read_words(img, ITEMS, t->menu_item_x, RACE_MENU_ITEMS, err, errsz) != 0) return -1;
-    if (read_words(img, ITEMS + 2 * RACE_MENU_ITEMS, t->menu_item_y, RACE_MENU_ITEMS, err, errsz) != 0) return -1;
-    if (read_words(img, X_OFFSETS, t->menu_x_offset, RACE_MENU_OFFSETS, err, errsz) != 0) return -1;
-    if (read_words(img, Y_OFFSETS, t->menu_y_offset, RACE_MENU_OFFSETS, err, errsz) != 0) return -1;
-    if (read_names(img, TRACK_NAMES, RACE_MENU_TRACKS, EXE_NAME_MAX, &t->menu_track_name[0][0], EXE_NAME_MAX, "a track name is too long",
+    const uint32_t d = (uint32_t)img->code_delta;   /* the seven constants live in the code: another release has them elsewhere (the maps' points and the names are in the data) */
+    if (read_words(img, ITEMS + d, t->menu_item_x, RACE_MENU_ITEMS, err, errsz) != 0) return -1;
+    if (read_words(img, ITEMS + d + 2 * RACE_MENU_ITEMS, t->menu_item_y, RACE_MENU_ITEMS, err, errsz) != 0) return -1;
+    if (read_words(img, X_OFFSETS + d, t->menu_x_offset, RACE_MENU_OFFSETS, err, errsz) != 0) return -1;
+    if (read_words(img, Y_OFFSETS + d, t->menu_y_offset, RACE_MENU_OFFSETS, err, errsz) != 0) return -1;
+    if (read_names(img, TRACK_NAMES + d, RACE_MENU_TRACKS, EXE_NAME_MAX, &t->menu_track_name[0][0], EXE_NAME_MAX, "a track name is too long",
                    err, errsz) != 0)
         return -1;
-    if (read_names(img, MARKER_NAMES, RACE_MENU_CARS, 5, &t->menu_marker_name[0][0], 5, "a marker name is too long (room for 4 letters)",
+    if (read_names(img, MARKER_NAMES + d, RACE_MENU_CARS, 5, &t->menu_marker_name[0][0], 5, "a marker name is too long (room for 4 letters)",
                    err, errsz) != 0)
         return -1;
     int16_t counts[2][COUNTS0_N];
     memset(counts, 0, sizeof counts);
-    if (read_words(img, COUNTS0, counts[0], COUNTS0_N, err, errsz) != 0) return -1;
-    if (read_words(img, COUNTS1, counts[1], COUNTS1_N, err, errsz) != 0) return -1;
+    if (read_words(img, COUNTS0 + d, counts[0], COUNTS0_N, err, errsz) != 0) return -1;
+    if (read_words(img, COUNTS1 + d, counts[1], COUNTS1_N, err, errsz) != 0) return -1;
     int used = 0;
     memset(t->menu_map_first, 0, sizeof t->menu_map_first);
     memset(t->menu_map_count, 0, sizeof t->menu_map_count);

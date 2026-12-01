@@ -248,6 +248,14 @@ static void test_iso_check_and_copy(void)
     CHECK_EQ_INT(c.different, 1);
     CHECK_EQ_INT(c.first_different, 0);   /* the track differs, not the first file */
     CHECK_EQ_INT(data_can_use_anyway(&c), 1);   /* another file differs: the player may keep it */
+    /* the European exe is the PC SE's too: its digest passes for NFS_WIN.EXE (and for no other file) */
+    static const char EU[] = "baa1c631b23ac867a84074c1f7694d2d32e352188de2e995b33e0f000bf5bcf3";
+    static const DataFile exe = { "NFS_WIN.EXE", 1069056, "ac72e59587b66f9a3bb2bdb83fa40b8eaac2d68a5ae47a041b026922f8d2594b" };
+    static const DataFile track = { "SIMDATA/TRACK.TRI", 1069056, "ac72e59587b66f9a3bb2bdb83fa40b8eaac2d68a5ae47a041b026922f8d2594b" };
+    CHECK_EQ_INT(data_file_matches(&exe, 1069056, exe.sha256), 1);
+    CHECK_EQ_INT(data_file_matches(&exe, 1069056, EU), 1);
+    CHECK_EQ_INT(data_file_matches(&exe, 1069055, EU), 0);
+    CHECK_EQ_INT(data_file_matches(&track, 1069056, EU), 0);
     DataCheck none = { 3, 0, 3, 0, { 0 }, 0, 0 };
     CHECK_EQ_INT(data_can_use_anyway(&none), 0);   /* the game's files are not there at all */
     CHECK_EQ_INT(c.matched, 2);

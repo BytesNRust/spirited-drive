@@ -513,6 +513,7 @@ add_library(tnfs_game STATIC
     game/sys/sha256.c
     game/sys/piece_print.c
     game/sys/data_check.c
+    game/sys/exe_builds.c
     game/sys/file_url.c
     game/sys/data_manifest.c
     game/exe/exe_image.c

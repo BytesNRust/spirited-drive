@@ -26,7 +26,7 @@ int exe_image_open(ExeImage *img, const uint8_t *data, size_t len, char *err, si
     if (nsec > EXE_MAX_SECTIONS) { fail(err, errsz, "the exe has more sections than the port reads"); return -1; }
     size_t table = pe + 24 + opt;
     if (table > len || len - table < 40 * (size_t)nsec) { fail(err, errsz, "the file is too short for its section table"); return -1; }
-    ExeImage r = { data, len, rd32(data + pe + 24 + 28), (int)nsec, { { 0, 0, 0, 0 } } };
+    ExeImage r = { data, len, rd32(data + pe + 24 + 28), (int)nsec, { { 0, 0, 0, 0 } }, 0 };
     for (uint32_t i = 0; i < nsec; i++) {
         const uint8_t *h = data + table + 40 * (size_t)i;
         uint32_t vsize = rd32(h + 8), vaddr = rd32(h + 12), raw_size = rd32(h + 16), raw_ptr = rd32(h + 20);
@@ -103,11 +103,33 @@ int exe_image_verify_against(const uint8_t *data, size_t len, long size, const c
     return -1;
 }
 
-int exe_image_verify(const uint8_t *data, size_t len, const char *where, char *err, size_t errsz)
+int exe_image_verify_builds(const uint8_t *data, size_t len, const char *where, const ExeBuild *others, int n, int *delta, char *err, size_t errsz)
 {
-    for (int i = 0; i < DATA_MANIFEST_COUNT; i++)
-        if (strcmp(DATA_MANIFEST[i].path, "NFS_WIN.EXE") == 0)
-            return exe_image_verify_against(data, len, DATA_MANIFEST[i].size, DATA_MANIFEST[i].sha256, where, err, errsz);
+    for (int i = 0; i < DATA_MANIFEST_COUNT; i++) {
+        if (strcmp(DATA_MANIFEST[i].path, "NFS_WIN.EXE") != 0) continue;
+        if (exe_image_verify_against(data, len, DATA_MANIFEST[i].size, DATA_MANIFEST[i].sha256, where, NULL, 0) == 0) {
+            if (delta) *delta = 0;
+            return 0;
+        }
+        char hex[65];
+        Sha256 s;
+        sha256_init(&s);
+        sha256_update(&s, data, len);
+        sha256_hex(&s, hex);
+        const ExeBuild *other = NULL;
+        for (int k = 0; k < n && other == NULL; k++)
+            if (others[k].size == (long)len && strcmp(others[k].sha256, hex) == 0) other = &others[k];
+        if (other != NULL) {
+            if (delta) *delta = other->code_delta;
+            return 0;
+        }
+        return exe_image_verify_against(data, len, DATA_MANIFEST[i].size, DATA_MANIFEST[i].sha256, where, err, errsz);
+    }
     if (err && errsz) snprintf(err, errsz, "the manifest has no NFS_WIN.EXE");
     return -1;
+}
+
+int exe_image_verify(const uint8_t *data, size_t len, const char *where, char *err, size_t errsz)
+{
+    return exe_image_verify_builds(data, len, where, EXE_BUILDS, EXE_BUILD_COUNT, NULL, err, errsz);
 }
