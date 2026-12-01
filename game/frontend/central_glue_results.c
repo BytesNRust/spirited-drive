@@ -1,5 +1,11 @@
 /* The Control Central glue's best times, results and standings screens (central_glue.c's second part). */
 #include "game/frontend/central_glue_private.h"
+#include "game/frontend/track_pick.h"
+#include "game/frontend/usage_race.h"
+#include "game/race/car_registry.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_usage.h"
+#include "game/sys/track_registry.h"
 #include "formats/mod_ini.h"
 #include "game/frontend/tournament_variants.h"
 #include "game/frontend/variant_rule.h"
@@ -99,6 +105,27 @@ static void results(ResultsShow *screen_of, const TrackViewerResults *r, int32_t
  * config.dat (track_viewer.h's TrackViewerMenus; Options' 0 is on, 1 off, 2 none); its end (0052b2fe = 00509d6c,
  * 0 when not over) and results kept for 0045cea0 */
 TrackViewerResults cg_last_drive;
+
+/* port (usage statistics v2): the race just driven, told while the link's words are still its own */
+static void usage_race_told(int seconds)
+{
+    const DriveTold told = track_viewer_drive_told();
+    if (told.replay) return;
+    const TrackViewerResults *const d = &cg_last_drive;
+    UsageRaceRaw r = { .track = track_registry_is_added(cg_g.track) ? -1 : track_pick_of(cg_g.track, cg_g.variant_r, track_pick_lunar()),
+                       .car = car_registry_is_added(cg_g.player_car) ? -1 : cg_g.player_car,
+                       .mode = port_profile_key((Profile)port_settings_profile()), .race_type = cg_g.race_type, .over = d->over,
+                       .end_request = d->end_request, .place = d->player_place, .seconds = seconds, .racers = d->racers,
+                       .mirror = cg_g.variant_m, .rally = cg_g.variant_r, .cheats = cg_g.explode || cg_g.nitro || (menu_cheats.keys_506 & 8) != 0,
+                       .automatic = cg_image_short(0x97) == 0, .told = told };
+    if (menu_words.link_game != 0) {
+        r.linked = 1, r.watching = link_view_only() != 0, r.host = menu_words.intro_seen != 0, r.humans = link_humans(), r.lost = menu_words.link_lost != 0;
+        for (int i = 0; i < 8; i++)
+            if (i != d->player && d->dropped[i] != 0) r.others_dropped = 1;
+    }
+    const UsageRaceEnd e = usage_race_of(&r);
+    port_usage_race_end(&e);
+}
 void cg_drive(void *ctx, int32_t argc, char *const *argv)
 {
     (void)ctx, (void)argc;
@@ -123,11 +150,17 @@ void cg_drive(void *ctx, int32_t argc, char *const *argv)
     menu_audio_close();  /* the drive opens the device itself (drive_audio_open); its pause menu uses the menus' layer */
     track_viewer_drive_menus(&menus);
     if (menu_words.link_game != 0) link_race_begin((const char *)config_current()->image, cg_chat);
-    if (!track_viewer_drive(resource_root(), name, race_head_to_head_model(cg_g.player_car), 1, cg_g.race_type, 0, NULL))
-        port_log("control_central: the race on %s could not start\n", name);
+    port_usage_where(menu_words.link_game != 0 ? "net" : "race",
+                     usage_track(track_registry_is_added(cg_g.track) ? -1 : track_pick_of(cg_g.track, cg_g.variant_r, track_pick_lunar())),
+                     port_profile_key((Profile)port_settings_profile()));
+    const uint32_t began = platform_ticks_ms();
+    const int started = track_viewer_drive(resource_root(), name, race_head_to_head_model(cg_g.player_car), 1, cg_g.race_type, 0, NULL);
+    if (!started) port_log("control_central: the race on %s could not start\n", name);
+    cg_last_drive = track_viewer_drive_results();
+    if (started) usage_race_told((int)((platform_ticks_ms() - began) / 1000));
+    port_usage_where("menu", NULL, NULL);
     link_race_end();
     menu_audio_open();
-    cg_last_drive = track_viewer_drive_results();
     const int16_t raced = cg_last_drive.over ? cg_last_drive.end_request : 0;
     memcpy(cg_game_state + 0x5ba, &raced, sizeof raced);
 }
