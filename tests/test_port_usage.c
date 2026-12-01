@@ -13,6 +13,7 @@
 enum { FILES = 8 };
 static struct { char name[32]; uint8_t data[USAGE_QUEUE_MAX]; size_t size; int present; } files[FILES];
 static int writes;
+static const char *unreadable;   /* a file that is there and cannot be read now */
 
 static int slot_of(const char *name, int create)
 {
@@ -27,7 +28,7 @@ static int slot_of(const char *name, int create)
 uint8_t *platform_read_user_file(const char *name, size_t *size)
 {
     const int i = slot_of(name, 0);
-    if (i < 0) return NULL;
+    if (i < 0 || (unreadable != NULL && strcmp(unreadable, name) == 0)) return NULL;
     uint8_t *copy = malloc(files[i].size + 1);
     memcpy(copy, files[i].data, files[i].size);
     *size = files[i].size;
@@ -88,6 +89,7 @@ static const UsagePorts PORTS = { now, random_bytes, send_body, answer };
 static void fresh(void)
 {
     memset(files, 0, sizeof files);
+    unreadable = NULL;
     writes = sends = randoms = 0, reply = 0, sent_body[0] = '\0', clock_now = 1000;
     port_usage_reset_for_tests();
     port_usage_set_ports(&PORTS);
@@ -424,6 +426,62 @@ static void test_broken_files(void)
     CHECK(!port_usage_id(id));
 }
 
+/* the queue full: what is trimmed while a post is out comes off the count of what was sent, so no line the server never saw goes */
+static void test_a_full_queue_loses_only_what_it_trims(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_session_start(&START);
+    for (int i = 1; i < USAGE_QUEUE_LINES; i++) port_usage_race_end(&RACE);
+    port_usage_send();
+    for (int i = 0; i < 3; i++) port_usage_race_end(&RACE);   /* three of the sent lines are trimmed */
+    reply = 204;
+    port_usage_poll();
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\n"), USAGE_QUEUE_LINES - (USAGE_BATCH_EVENTS - 3));
+}
+
+/* off, or a new ID, in the middle of a session: nothing counted before goes out after */
+static void test_what_was_counted_goes_with_the_consent(void)
+{
+    for (int new_id = 0; new_id < 2; new_id++) {
+        fresh();
+        port_usage_set_enabled(1);
+        port_usage_session_start(&START);
+        port_usage_race_end(&RACE);
+        port_usage_screen(USAGE_SCREEN_AUDIO);
+        port_usage_replay_seen();
+        if (new_id) port_usage_new_id();
+        else port_usage_set_enabled(0), port_usage_set_enabled(1);
+        port_usage_session_end();
+        CHECK(strstr(file_text("usage_queue.cfg"), "session_end") == NULL);
+        CHECK_EQ_INT((int)usage_counts().screens, 0);
+        CHECK_EQ_INT(usage_counts().replays_seen, 0);
+    }
+    /* a race on a link without consent does not number the next one */
+    fresh();
+    UsageRaceEnd net = RACE;
+    net.net = "host";
+    port_usage_race_end(&net);
+    port_usage_set_enabled(1);
+    port_usage_race_end(&net);
+    CHECK(strstr(file_text("usage_queue.cfg"), "\"net_seq\":1") != NULL);
+}
+
+/* a queue that is there and cannot be read now is left as it is */
+static void test_an_unreadable_queue_is_kept(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_race_end(&RACE);
+    port_usage_send();
+    unreadable = "usage_queue.cfg";
+    port_usage_race_end(&RACE);
+    reply = 204;
+    port_usage_poll();
+    unreadable = NULL;
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "race_end"), 1);
+}
+
 int main(void)
 {
     test_nothing_without_consent();
@@ -437,6 +495,9 @@ int main(void)
     test_the_session_counts();
     test_settings_once_then_when_changed();
     test_new_install();
+    test_a_full_queue_loses_only_what_it_trims();
+    test_what_was_counted_goes_with_the_consent();
+    test_an_unreadable_queue_is_kept();
     test_our_machines_say_so();
     test_development_builds_keep_and_send_nothing();
     test_broken_files();

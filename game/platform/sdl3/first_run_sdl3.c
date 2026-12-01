@@ -96,15 +96,15 @@ static int ask(const char *title, const char *text, const char *const labels[], 
 /* what the wizard's "wizard" event tells */
 static UsageWizard told;
 
-/* the usage data question: Yes and No of the same weight, no button for Return; closed or not shown: No */
-static void ask_for_usage(void (*answered)(int yes))
+/* the usage data question: Yes and No of the same weight, no button for Return; closed: No. 1 or 0 the answer, -1 when it could not be shown */
+static int ask_for_usage(void)
 {
     static const SDL_MessageBoxButtonData BUTTONS[2] = { { 0, 0, FIRST_RUN_BUTTON_YES }, { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, FIRST_RUN_BUTTON_NO } };
     char wrapped[1200];
     dialog_wrap(FIRST_RUN_USAGE_TEXT, DIALOG_LINE_MAX, wrapped, sizeof wrapped);
     const SDL_MessageBoxData box = { box_flags(), NULL, FIRST_RUN_USAGE_TITLE, wrapped, 2, BUTTONS, NULL };
     int pressed = 1;
-    if (!show_box(&box, &pressed)) return;
+    if (!show_box(&box, &pressed)) return -1;
     const char *const stand_in = box_stand_in();
     if (stand_in != NULL) pressed = strcmp(stand_in, "usage-yes") == 0 ? 0 : 1;
     const int yes = pressed == 0;
@@ -115,7 +115,7 @@ static void ask_for_usage(void (*answered)(int yes))
     } else {
         port_usage_set_enabled(0);   /* a Yes of a wizard given up before: this answer is the one that counts */
     }
-    if (answered != NULL) answered(yes);
+    return yes;
 }
 
 /* port (profiles): the three profiles as buttons, Stock, Restored, Restomod (the Game Mode selector's order), Restored '96 the one Return and Escape take, with what each
@@ -309,11 +309,12 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     }
     const Uint64 began = SDL_GetTicks();
     told = (UsageWizard){ 0 };
-    if (ask_usage) ask_for_usage(answered);
+    const int usage = ask_usage ? ask_for_usage() : -1;
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
     bool shown = false;
     const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
     if (shown && seen != NULL) seen();
+    if (shown && usage >= 0 && answered != NULL) answered(usage);   /* counted only once the start box has said what is counted */
     if (start != 0 && start != 1) {
         tell("quit", began);
         SDL_Quit();
