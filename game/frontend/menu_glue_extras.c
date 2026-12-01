@@ -33,8 +33,10 @@ static void usage_new_id_glue(void *ctx) { (void)ctx; port_usage_new_id(); }
 static void extras_save_glue(void *ctx, const PortExtras *e, int16_t unlock)
 {
     (void)ctx;
+    const int updates_changed = port_extras_load().update_check != e->update_check || port_usage_enabled() != e->usage_data;
     port_usage_set_enabled(e->usage_data);
     port_extras_save(e);
+    if (updates_changed) port_updates_set_all(e->update_check);   /* the control is the machine's: every mode's file says the same */
     resource_set_units(e->units);   /* the speeds and distances on the screens and in the race, as saved */
     unlock_level_put(config_current(), unlock);   /* Restomod: its own, in its mode's file (unlock_level.h) */
     config_save();   /* port: Done stores the level now, not whenever the menus next save config.dat */
@@ -159,7 +161,8 @@ static void extras_reset_glue(void *ctx, PortExtras *e)
     (void)ctx;
     const PortSettings was = port_settings_load();
     if (!port_profile_reset(was.profile)) port_log("profile: %s could not be emptied\n", port_profile_file((Profile)was.profile));
-    const int share = e->usage_data;   /* the machine's, no mode's: Restore leaves it */
+    const int share = e->usage_data, updates = e->update_check;   /* "Updates and statistics" is the machine's: Restore leaves it */
+    port_updates_set_all(updates);
     *e = port_extras_load();
     e->usage_data = share;
     resource_set_units(e->units);
@@ -218,6 +221,7 @@ static ExtrasMenuOps extras_menu_ops(void)
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled }, /* plus_nav_text: the page indicator's count at the CD buttons' size */
         usage_id_glue,      /* usage_id: the ID line under page 3's rows */
         usage_new_id_glue,  /* usage_new_id: the New usage ID row's action */
+        own_panel_small_text, /* plus_text_small: the lines that explain and warn */
     };
 }
 

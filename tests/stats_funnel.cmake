@@ -2,7 +2,7 @@
 # The funnel of the anonymous counters (game/sys/port_stats.h), on a development build counting as 0.9.0 that only logs what it would send (TNFS_STATS_DRYRUN).
 # wizard (no game data): first_start goes once the wizard's start box has been seen, whatever is answered, and never before it or with the switch Off.
 #   TNFS_FIRST_RUN_BOX (development builds) stands in for the message box alone: quit = shown and Quit pressed, none = it could not be shown.
-# The usage statistics' question (game/sys/port_usage.h) goes before the start box, on a new install alone; only a Yes keeps anything.
+# The usage statistics' question (game/sys/port_usage.h) comes once the game is installed, on a new install alone; only a Yes keeps anything.
 # data (the repository's original/): data_ready each time the data is the player's own copy (<user>/gamedata), not with --data nor with original/.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
@@ -48,31 +48,39 @@ if(PART STREQUAL "wizard")
     if(rc EQUAL 0)
         message(FATAL_ERROR "seen: a run with no game data ended well")
     endif()
-    # a new install is asked first; No (any other stand-in) counts and keeps nothing
-    expect_sent(seen usage_no)
+    # a wizard given up is never asked about usage data, and keeps nothing
+    expect_not_sent(seen usage_no)
     expect_not_sent(seen usage_yes)
-    string(FIND "${log}" "first run: usage box seen" asked)
-    string(FIND "${log}" "would send usage_no" counted)
-    if(asked EQUAL -1 OR box LESS asked OR counted LESS box)
-        message(FATAL_ERROR "seen: the usage question did not come before the start box:\n${log}")
-    endif()
     file(GLOB kept "${WORK}/seen/user/usage*" "${WORK}/seen/user/running.cfg")
-    if(kept)
-        message(FATAL_ERROR "seen: No, and yet ${kept}")
+    if(log MATCHES "usage box seen" OR kept)
+        message(FATAL_ERROR "seen: asked or kept before the game was installed: ${kept}\n${log}")
     endif()
-    # Yes, then Quit: the wizard's event waits in the queue, nothing is posted from the wizard and the quit is no crash
-    run(yes "${WORK}/empty" "TNFS_FIRST_RUN_BOX=usage-yes" "")
+    # the game installed (the stand-in copies nothing, so the run then ends with no data), Yes: the question comes after the start box, the wizard's
+    # event waits in the queue
+    run(yes "${WORK}/empty" "TNFS_FIRST_RUN_BOX=done-yes" "")
     expect_sent(yes usage_yes)
     expect_not_sent(yes usage_no)
+    string(FIND "${log}" "first run: start box seen" box)
+    string(FIND "${log}" "first run: usage box seen" asked)
+    if(box EQUAL -1 OR asked LESS box)
+        message(FATAL_ERROR "yes: the usage question did not come after the start box:\n${log}")
+    endif()
     file(READ "${WORK}/yes/user/usage.cfg" consent)
     file(READ "${WORK}/yes/user/usage_queue.cfg" queue)
-    if(NOT consent MATCHES "share=1" OR NOT queue MATCHES "\"type\":\"wizard\".*\"result\":\"quit\"" OR EXISTS "${WORK}/yes/user/running.cfg" OR log MATCHES "usage: dry run")
+    if(NOT consent MATCHES "share=1" OR NOT queue MATCHES "\"type\":\"wizard\".*\"result\":\"done\"" OR log MATCHES "usage: dry run")
         message(FATAL_ERROR "yes: ${consent}\n${queue}\n${log}")
+    endif()
+    # No: counted, nothing kept
+    run(no "${WORK}/empty" "TNFS_FIRST_RUN_BOX=done-no" "")
+    expect_sent(no usage_no)
+    file(GLOB kept "${WORK}/no/user/usage*" "${WORK}/no/user/running.cfg")
+    if(kept)
+        message(FATAL_ERROR "no: No, and yet ${kept}")
     endif()
     # an existing install is neither asked nor sends
     file(MAKE_DIRECTORY "${WORK}/existing/user")
     file(WRITE "${WORK}/existing/user/stock.cfg" "update_check=1\n")
-    run(existing "${WORK}/empty" "TNFS_FIRST_RUN_BOX=usage-yes" "")
+    run(existing "${WORK}/empty" "TNFS_FIRST_RUN_BOX=done-yes" "")
     expect_sent(existing first_start)
     expect_not_sent(existing usage_yes)
     expect_not_sent(existing usage_no)

@@ -61,7 +61,7 @@ typedef struct {
                          * and never read this. Last, after update_check. */
     int usage_data;     /* 0/1: usage statistics v2's switch as the Customize Game screen holds it while open; NOT in the mode's files: it is the machine's,
                          * kept in usage.cfg (port_usage.h), read before the screen and written on Done */
-    int update_check;   /* 0/1: THE switch for the update check (one request to our API at start, platform/update.h) and the three anonymous one-shot counters (port_stats.h); On; the EXTRAS row reads "Updates and anonymous stats". Last, after rally_gravel. */
+    int update_check;   /* 0/1: THE switch for the update check (one request to our API at start, platform/update.h) and the three anonymous one-shot counters (port_stats.h); On; the EXTRAS row reads "Updates and statistics". Last, after rally_gravel. */
 } PortExtras;
 
 /* the player's paint choice for `car` as the mode's file has it (PAINT_OWN for a car without a slot), and its write back: false
