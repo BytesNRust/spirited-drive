@@ -466,7 +466,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         char v[16];
         const int lit = p->selected == row;
         if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
-        if (p->page == 2 && (row == reset_row() || row == new_id_row()) && p->confirming) snprintf(v, sizeof v, "Return again");
+        if (p->page == 2 && (row == reset_row() || row == new_id_row()) && lit && p->confirming) snprintf(v, sizeof v, "Return again");
         const int y = line_y(p->page, line_of(p->page, row));
         const int held = fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row);
         text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
@@ -485,10 +485,12 @@ static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *
     snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
     text(o, STYLE_DIM, line, LABEL_X, y);
     if (!has) return;
-    if (p->confirming && p->selected == new_id_row())
-        text(o, STYLE_YELLOW, "Data sent under this ID cannot be asked for after this", LABEL_X, y + ROW_PITCH);
-    else if (!e->usage_data && p->selected == usage_row())
-        text(o, STYLE_YELLOW, "After Done, data sent under this ID cannot be asked for", LABEL_X, y + ROW_PITCH);
+    const char *const *warning = NULL;
+    static const char *const NEW_ID[2] = { "Data sent under this ID cannot", "be asked for after this" };
+    static const char *const OFF[2] = { "After Done, data sent under this ID", "cannot be asked for" };
+    if (p->confirming && p->selected == new_id_row()) warning = NEW_ID;
+    else if (!e->usage_data && p->selected == usage_row()) warning = OFF;
+    for (int i = 0; warning != NULL && i < 2; i++) text(o, STYLE_YELLOW, warning[i], LABEL_X, y + (i + 1) * ROW_PITCH);
 }
 
 static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, const Bgnd *b, const ExtrasMenuOps *o)

@@ -9,8 +9,12 @@
 #define ID "00010f10abcdefff0102030405060708"
 #define ID_LINE "Usage ID: " ID
 #define NO_ID "Usage ID: none yet"
-#define WARN_OFF "After Done, data sent under this ID cannot be asked for"
-#define WARN_NEW "Data sent under this ID cannot be asked for after this"
+/* two lines each: one line runs off the screen's right edge */
+#define WARN_OFF "After Done, data sent under this ID"
+#define WARN_OFF_2 "cannot be asked for"
+#define WARN_NEW "Data sent under this ID cannot"
+#define WARN_NEW_2 "be asked for after this"
+enum { LINE_CHARS = 40 };   /* what the font fits between the labels' edge and the screen's */
 
 static int has_id, new_ids;
 static int f_usage_id(void *ctx, char out[33])
@@ -20,6 +24,15 @@ static int f_usage_id(void *ctx, char out[33])
     return has_id;
 }
 static void f_usage_new_id(void *ctx) { (void)ctx, new_ids++, has_id = 0; }
+
+/* 1 when `word` was drawn on the same line as the label `label` */
+static int beside(const Fake *f, const char *label, const char *word)
+{
+    const int32_t y = y_in(f, label);
+    for (int i = 0; i < f->drawn_count; i++)
+        if (f->y_of[i] == y && strcmp(f->drawn[i], word) == 0) return 1;
+    return 0;
+}
 
 static void run_usage(Rig *r, const int *keys, int count)
 {
@@ -102,8 +115,10 @@ static void test_a_new_id_takes_two_returns(void)
     r.e.usage_data = 1;
     run_usage(&r, keys, n);
     CHECK_EQ_INT(new_ids, 0);
-    CHECK(shown(&r.fake, "Return again"));
+    CHECK(beside(&r.fake, "New usage ID", "Return again"));
+    CHECK(!beside(&r.fake, "Restore profile defaults", "Return again"));   /* only the row that asked */
     CHECK(shown(&r.fake, WARN_NEW));
+    CHECK(shown(&r.fake, WARN_NEW_2));
     CHECK(shown(&r.fake, ID_LINE));
 
     has_id = 1, new_ids = 0;
@@ -138,7 +153,9 @@ static void test_the_lines_fit(void)
     run_usage(&r, keys, n);
     CHECK(y_in(&r.fake, ID_LINE) > y_in(&r.fake, "Restore profile defaults"));
     CHECK(y_in(&r.fake, WARN_OFF) > y_in(&r.fake, ID_LINE));
-    CHECK(y_in(&r.fake, WARN_OFF) + LINE <= EXTRAS_NAV_Y0);
+    CHECK(y_in(&r.fake, WARN_OFF_2) > y_in(&r.fake, WARN_OFF));
+    CHECK(y_in(&r.fake, WARN_OFF_2) + LINE <= EXTRAS_NAV_Y0);
+    CHECK(strlen(WARN_OFF) <= LINE_CHARS && strlen(WARN_OFF_2) <= LINE_CHARS && strlen(WARN_NEW) <= LINE_CHARS && strlen(WARN_NEW_2) <= LINE_CHARS);
 }
 
 int main(void)
