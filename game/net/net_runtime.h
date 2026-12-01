@@ -138,6 +138,8 @@ int32_t net_runtime_kill_player(NetRuntime *rt, NetSession *s, const uint8_t *ad
 /* opennetconnection: h's session (+0x24) and peer address (+0x28) set */
 int32_t net_runtime_open(NetRuntime *rt, NetPacketHandle *h, uint32_t tag, int32_t crc32, uint32_t size, uint32_t bits);
 int32_t net_runtime_close(NetRuntime *rt, NetPacketHandle *h);         /* closepacketconnection */
+/* port: h filled with `fresh`; a connection it still holds is closed first */
+void net_runtime_refill(NetRuntime *rt, NetPacketHandle *h, const NetPacketHandle *fresh);
 int32_t net_runtime_send(NetRuntime *rt, NetPacketHandle *h, const uint8_t *data, uint32_t n);  /* sendpacket */
 void net_runtime_shutdown(NetRuntime *rt);                              /* 0047ab80 */
 

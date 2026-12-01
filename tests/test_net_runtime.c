@@ -18,6 +18,8 @@ static NetSessionRecord hs, cs;
 static NetPacketHandle hh, ch;
 static uint8_t host_peer[NET_ADDRESS], client_peer[NET_ADDRESS];
 static int joins, host_opening;
+static int opens_both;                  /* the host opens its end through net_runtime_refill, as link_join does */
+static const NetPacketHandle *entry;    /* what that fills the handle with */
 static const uint8_t GUID[NET_GUID] = "TNFS link test!";
 
 static uint32_t ticks(void *ctx)
@@ -38,6 +40,11 @@ static void yield(void *ctx)
     nanosleep(&pause, NULL);
     net_runtime_service(&host);
     net_runtime_service(&client);
+    if (opens_both && ch.conn != NULL) {
+        opens_both = 0;
+        net_runtime_refill(&host, &hh, entry);
+        CHECK_EQ_INT(net_runtime_open(&host, &hh, 0x20, 0, 0xfa, 6), 1);
+    }
     if (joins > 0 && ch.conn != NULL && hh.conn == NULL && !host_opening) {
         host_opening = 1;
         CHECK_EQ_INT(net_runtime_open(&host, &hh, 0x20, 0, 0xfa, 6), 1);
@@ -290,6 +297,51 @@ static void test_open_gives_up(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* a handle filled a second time through net_runtime_refill, and the transport shut down after */
+static void test_handle_filled_again(void)
+{
+    joins = 0, host_opening = 1;   /* the test opens the host's end itself */
+    memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch), memset(&hs, 0, sizeof hs), memset(&cs, 0, sizeof cs);
+    net_runtime_init(&host, 0, NULL, NULL, ticks);
+    host.yield = yield, host.accept = accept_join;
+    CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
+    char where[32];
+    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    const char *hosts[] = { where, NULL };
+    net_runtime_init(&client, 0, hosts, NULL, ticks);
+    client.yield = yield;
+    CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
+    uint8_t params[NET_GAME_PARAMS] = "Shelby race";
+    params[0x40] = 4;
+    CHECK_EQ_INT(net_runtime_new_game(&host, &hs.s, params, "", 0x442ec0), 1);
+    Found f = { 0 };
+    const NetGamesCallback cb = { &f, found_game };
+    CHECK(net_runtime_get_games(&client, &cs.s, &cb, 200) != 0);
+
+    const NetPacketHandle fresh = { .session = &hs.s, .address = host_peer, .deliver = deliver, .give_up_ticks = 500 };
+    for (int n = 0; n < 2; n++) {
+        host_opening = 1;
+        join(&cs, f.address);
+        memset(&ch, 0, sizeof ch);
+        ch.session = &cs.s, ch.address = client_peer, ch.deliver = deliver;
+        opens_both = 1;
+        entry = &fresh;
+        CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
+        opens_both = 0;
+        CHECK(hh.conn != NULL && hh.open != 0);
+        CHECK_EQ_INT(net_runtime_close(&client, &ch), 1);
+        CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s) >= 0, 1);
+        for (int i = 0; i < 2000 && hh.open != 0; i++) yield(NULL);
+        CHECK(hh.open == 0 && hh.conn != NULL);
+    }
+
+    net_runtime_shutdown(&client);
+    net_runtime_shutdown(&host);
+    CHECK(hh.conn == NULL);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 int main(void)
 {
     test_first_request_id();
@@ -298,5 +350,6 @@ int main(void)
     test_close_inside(0);
     test_close_inside(1);
     test_open_gives_up();
+    test_handle_filled_again();
     return TEST_REPORT();
 }

@@ -413,6 +413,12 @@ int32_t net_runtime_close(NetRuntime *rt, NetPacketHandle *h)
     return net_close_packet_connection(&rt->close, h);
 }
 
+void net_runtime_refill(NetRuntime *rt, NetPacketHandle *h, const NetPacketHandle *fresh)
+{
+    if (h->conn != NULL) net_runtime_close(rt, h);
+    *h = *fresh;
+}
+
 int32_t net_runtime_send(NetRuntime *rt, NetPacketHandle *h, const uint8_t *data, uint32_t n)
 {
     return net_packet_write(&rt->packet, &rt->queue_message, h, data, n);

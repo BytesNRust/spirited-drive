@@ -146,10 +146,11 @@ int32_t link_join(const RaceNetLink *entry)
     if (i < 0 || i >= RACE_NET_ENTRIES) return 0;
     NetPacketHandle *const h = &L->handles[i];
     memcpy(L->peers[i], entry->name, NET_ADDRESS);
-    *h = (NetPacketHandle){ .word_4 = entry->unknown_04, .ack_time = entry->unknown_08, .resend_time = entry->unknown_0c,
-                            .data_time = entry->unknown_10, .poll = hook_escape, .hook_18 = hook_lost,
-                            .deliver = hook_deliver, .session = &L->session.s, .address = L->peers[i],
-                            .give_up_ticks = menu_words.mode_menu != 0 ? JOIN_GIVE_UP_TICKS : 0 };
+    const NetPacketHandle fresh = { .word_4 = entry->unknown_04, .ack_time = entry->unknown_08, .resend_time = entry->unknown_0c,
+                                    .data_time = entry->unknown_10, .poll = hook_escape, .hook_18 = hook_lost,
+                                    .deliver = hook_deliver, .session = &L->session.s, .address = L->peers[i],
+                                    .give_up_ticks = menu_words.mode_menu != 0 ? JOIN_GIVE_UP_TICKS : 0 };
+    net_runtime_refill(&L->rt, h, &fresh);   /* port: net_runtime.h */
     const int32_t r = net_runtime_open(&L->rt, h, 0x20, 0, 0xfa, 6);
     link_entries_sync();
     return r;
