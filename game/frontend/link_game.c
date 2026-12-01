@@ -1,6 +1,7 @@
 /* The link game over the network (link_game.h): the transport, the
  * entries' hooks, the messages in and out, and the network menus' calls. */
 #include "game/frontend/link_game.h"
+#include "game/net/net_protocol.h"
 
 #include "game/frontend/frontend.h"
 #include "game/frontend/link_sync.h"
@@ -257,10 +258,15 @@ const char *link_service_next(void)
     return (const char *)race_net_services_next(&SERVICES, &L->services, (int16_t)resource_german());
 }
 
+/* port: TNFS_FAKE_NET_PROTOCOL is the test harness's, to play a game of another version */
+int link_protocol(void) { return net_protocol_ours(getenv("TNFS_FAKE_NET_PROTOCOL")); }
+
 static int32_t init_service(void *ctx, const uint8_t *service, const char *text)
 {
     (void)ctx, (void)service;  /* one driver: UDP */
-    return net_runtime_init_service(&L->rt, &L->session, L->game_guid, text, frontend_player_name);
+    const int32_t r = net_runtime_init_service(&L->rt, &L->session, L->game_guid, text, frontend_player_name);
+    if (r != 0) net_protocol_put((uint8_t *)L->session.text_3c + NET_PROTOCOL_IN_TEXT, link_protocol());   /* port: a join sends it */
+    return r;
 }
 
 static void fatal(void *ctx, const char *text) { runtime_message(ctx, text); }

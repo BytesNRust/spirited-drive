@@ -1,6 +1,8 @@
 /* The Multiplayer screen's words (net_texts.h). */
 #include "game/frontend/net_texts.h"
 
+#include "game/net/net_protocol.h"
+
 #include "game/race/race_net_session.h"
 
 #include <stdio.h>
@@ -24,6 +26,9 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_NO_ANSWER] = { "%s's race did not answer.", "%ss Rennen antwortet nicht." },
     [NET_TEXT_FULL] = { "Race full. Watch it?", "Rennen voll. Zuschauen?" },
     [NET_TEXT_NO_ROOM] = { "No room to watch this race.", "Kein Platz zum Zuschauen." },
+    [NET_TEXT_OTHER_VERSION] = { "Different version", "Andere Version" },
+    [NET_TEXT_UPDATE_LATEST] = { "Update to the latest.", "Neueste Version laden." },
+    [NET_TEXT_TURNED_AWAY] = { "Other version: not let in.", "Andere Version abgewiesen." },
 };
 
 const char *net_text_of(NetText id, int german)
@@ -50,6 +55,7 @@ int net_check_lines(int german, NetPlatform platform, const char *version, const
     snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Selbes Netzwerk?" : "Same network?");
     snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Kein G\x84ste-WLAN?" : "No guest Wi-Fi?");
     snprintf(lines[n++], NET_CHECK_TEXT, "%s: %s", de ? "Version gleich" : "Same version", version);
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s: %d", de ? "Netzwerkversion" : "Network version", NET_PROTOCOL);
     if (platform == NET_ON_MAC) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Mac: Lokales Netzwerk?" : "Mac: Local Network on?");
     if (platform == NET_ON_WINDOWS) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Windows: privates Netzwerk?" : "Windows: private network?");
     if (address[0] != '\0') {

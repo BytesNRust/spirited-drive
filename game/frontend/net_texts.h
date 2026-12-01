@@ -13,6 +13,7 @@ typedef enum {
     NET_TEXT_OPEN, NET_TEXT_HOST_FAILED, NET_TEXT_NO_NETWORK,
     NET_TEXT_JOINING, NET_TEXT_JOINED, NET_TEXT_NO_ANSWER,   /* these three name the host's player: net_text_named */
     NET_TEXT_FULL, NET_TEXT_NO_ROOM,
+    NET_TEXT_OTHER_VERSION, NET_TEXT_UPDATE_LATEST, NET_TEXT_TURNED_AWAY,
     NET_TEXT_COUNT
 } NetText;
 
@@ -25,7 +26,7 @@ void net_text_named(NetText id, int german, const char *name, char *out, size_t 
 const char *net_text_banner(uint32_t at, const char *name, char *out, size_t size);
 
 typedef enum { NET_ON_MAC, NET_ON_WINDOWS, NET_ON_LINUX } NetPlatform;
-enum { NET_CHECK_LINES = 9, NET_CHECK_TEXT = 40 };
+enum { NET_CHECK_LINES = 10, NET_CHECK_TEXT = 40 };
 
 /* "None found:" and under it what the player can check; the platform's own line where it has one; the address of this computer last, under
  * its label (left out with its label when `address` is empty). Returns the lines used; line 0 is the header. */

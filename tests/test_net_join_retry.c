@@ -5,6 +5,7 @@
 #include "game/frontend/link_central.h"
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
+#include "game/net/net_protocol.h"
 #include "game/net/net_server.h"
 #include "game/platform/platform.h"
 #include "game/race/session_rules.h"
@@ -56,6 +57,7 @@ int32_t link_join(const RaceNetLink *entry)
 const char *link_text(uint32_t at) { return (void)at, ""; }
 void glue_banner_wait(void *ctx, const char *text, int32_t time) { (void)ctx, (void)text, (void)time; }
 void link_central_left_forget(void) {}
+int link_protocol(void) { return NET_PROTOCOL; }
 void link_entries_sync(void) {}
 void link_shut_down(void) { net_runtime_shutdown(&link_game.rt); }
 void link_forget(const uint8_t *name) { (void)name; }

@@ -1,8 +1,10 @@
 /* A machine the host lost is taken off the link game's counts once, whatever tells of it: a failed send (link_drop) and, later, its
  * connection going (link_lost_link) are the same machine. Counted twice, `joined` reached 0 with others still linked (the host takes the game as
  * dropped) or went below it. The counts are link_game's, as the host has them after the start (unknown_4bc6ac 0). */
+#include "game/frontend/link_central.h"
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
+#include "game/net/net_protocol.h"
 
 #include "tests/test.h"
 
@@ -18,6 +20,8 @@ int link_index(uint32_t link) { return link < RACE_NET_PLAYERS_AT ? -1 : (int)((
 int32_t link_write(uint32_t link, const uint8_t *data, int32_t size) { return (void)link, (void)data, (void)size, 0; }
 void link_close_entry(uint32_t link) { (void)link; }
 void link_forget(const uint8_t *name) { (void)name; }
+int link_protocol(void) { return NET_PROTOCOL; }
+void link_central_other_version(void) {}
 void link_service(void) {}
 int32_t link_clock(void) { return 0; }
 int32_t link_join(const RaceNetLink *entry) { link_game.handles[entry - link_game.entries].open = 1; return ++joins; }

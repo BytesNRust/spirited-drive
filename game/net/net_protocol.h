@@ -1,0 +1,27 @@
+/* port: the network protocol number. Two games play together only with the same number. It is raised when, and only when, a change
+ * breaks that: a message's layout or meaning, or anything the race computes from the players' inputs (the machines run in step).
+ *
+ * It travels in four bytes the releases before it send as zeros and never read: in a game's announcement (the session's params, the
+ * same offset in a client's list entry) and in a join request (the end of the record's first text). Zeros, or anything else without
+ * the mark, count as NET_PROTOCOL_UNMARKED. */
+#ifndef TNFS_NET_PROTOCOL_H
+#define TNFS_NET_PROTOCOL_H
+
+#include <stdint.h>
+
+enum {
+    NET_PROTOCOL = 1,            /* this build's */
+    NET_PROTOCOL_UNMARKED = 1,   /* 0.9.0 to 0.11.0's */
+    NET_PROTOCOL_TAG = 4,        /* "NP" and the number, little endian */
+    NET_PROTOCOL_IN_GAME = 0x3c,    /* in the params of a new game and in a games list entry */
+    NET_PROTOCOL_IN_TEXT = 0x30,    /* in the session's first text (net_runtime.h's text_3c) */
+    NET_PROTOCOL_IN_RECORD = 0x44   /* the same bytes in the join record the host is handed */
+};
+
+void net_protocol_put(uint8_t tag[NET_PROTOCOL_TAG], int number);
+int net_protocol_get(const uint8_t tag[NET_PROTOCOL_TAG]);
+int net_protocol_matches(const uint8_t tag[NET_PROTOCOL_TAG], int ours);
+/* NET_PROTOCOL; or the number in `harness` (the test harness's TNFS_FAKE_NET_PROTOCOL, NULL when unset) when it is one from 1 to 0xffff */
+int net_protocol_ours(const char *harness);
+
+#endif

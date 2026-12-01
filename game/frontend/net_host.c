@@ -1,6 +1,7 @@
 #include "game/frontend/net_host.h"
 
 #include "game/frontend/text_fit.h"
+#include "game/net/net_protocol.h"
 #include "game/sys/port_log.h"
 
 #include <stddef.h>
@@ -81,6 +82,12 @@ enum { JOIN_NAME = 145, NONE_AFTER = 1000, INFO_TOP = 0xf8, INFO_W = 0x160, INFO
 
 static const uint8_t *entry_of(const Box *b, int32_t at) { return b->games->list + at * RACE_NET_GAME_SIZE; }
 
+/* port: the Multiplayer screen's box: the race at `at` speaks another protocol number */
+static int other_version(const Box *b, const NetHostState *st, int32_t at)
+{
+    return st->join_only && !net_protocol_matches(entry_of(b, at) + NET_PROTOCOL_IN_GAME, st->protocol);
+}
+
 /* a name too wide for the join box, its end given to "..." */
 static void cut(char *name, size_t room, const NetHostOps *o)
 {
@@ -160,7 +167,7 @@ static void present(const NetHostState *st, const NetHostOps *o)
 
 /* port: under the tile, who is in the picked race (asked as soon as it is picked and again as the games are) or, with none found, what
  * to check */
-static void join_info(Box *b, const NetHostOps *o)
+static void join_info(Box *b, const NetHostState *st, const NetHostOps *o)
 {
     int again = 0;
     if ((int16_t)b->rest > ASK_AGAIN) {
@@ -170,6 +177,10 @@ static void join_info(Box *b, const NetHostOps *o)
     }
     o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, INFO_TOP);
     if (b->selected >= 1 && b->selected <= ROWS && b->selected + b->scroll <= b->games->count) {
+        if (other_version(b, st, b->scroll + b->selected - 1)) {
+            o->info(o->ctx, NET_BOX_OTHER_VERSION);
+            return;
+        }
         const uint8_t *const address = entry_of(b, b->scroll + b->selected - 1) + RACE_NET_GAME_ADDRESS;
         if (again || !b->fetched || memcmp(b->of, address, NET_PICK_ADDRESS) != 0) {
             memcpy(b->of, address, NET_PICK_ADDRESS);
@@ -205,7 +216,7 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
         }
         if (b->step < OPENED) b->step++;
         if (st->join_only) {
-            join_info(b, o);
+            join_info(b, st, o);
         } else if ((int16_t)b->rest > ASK_AGAIN) {
             if (b->selected >= 1 && b->selected <= ROWS) {
                 o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, 0xb9);
@@ -251,7 +262,7 @@ static void choose(Box *b, const NetHostState *st, const NetHostOps *o)
     } else if (b->selected == DOWN_ARROW) {
         if (b->scroll < b->games->count - ROWS) b->changed = 1, b->scroll++;
     } else if (b->selected >= 1 && b->selected <= ROWS) {
-        if (b->scroll + b->selected <= b->games->count) b->done = 1;
+        if (b->scroll + b->selected <= b->games->count && !other_version(b, st, b->scroll + b->selected - 1)) b->done = 1;
     } else if (b->selected == NEW || b->selected == CANCEL) {
         b->done = 1;
     }

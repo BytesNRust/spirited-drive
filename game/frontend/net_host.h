@@ -22,7 +22,7 @@ typedef struct NetPlayersDrawOps {
 void net_players_draw(int16_t german, const uint8_t *address, const NetPlayersDrawOps *ops);
 
 /* port: what the box shows under the chosen tile, for the Multiplayer screen */
-typedef enum { NET_BOX_NOTHING, NET_BOX_RACERS, NET_BOX_CHECK } NetBoxInfo;
+typedef enum { NET_BOX_NOTHING, NET_BOX_RACERS, NET_BOX_CHECK, NET_BOX_OTHER_VERSION } NetBoxInfo;
 
 typedef struct NetHostOps {
     int32_t (*picture_new)(void *ctx, int32_t w, int32_t h, int32_t flags);    /* 0047310c (cdecl) */
@@ -79,9 +79,11 @@ typedef struct NetHostState {
     int32_t bank;            /* 004c5570: option/netset.qfs */
     const char *name;        /* 00524df0: the player's name, the game hosted under it */
     /* port: the Multiplayer screen's box (Join and Watch): no New; a race picked is copied to *pick and 1 returned, nothing connected;
-     * who is in the picked race shown as soon as it is picked; with no race for 10 s, what to check */
+     * who is in the picked race shown as soon as it is picked; with no race for 10 s, what to check. A race of another protocol number
+     * is listed, said to be another version under the tile, and not joined */
     int16_t join_only;
     NetPick *pick;
+    int16_t protocol;        /* port, with join_only: this game's network protocol number (net_protocol.h) */
 } NetHostState;
 
 /* 00453ef4 (all registers kept, from 00454b78): a box over the network

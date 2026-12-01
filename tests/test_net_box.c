@@ -1,6 +1,7 @@
 /* The CD's games box as the Multiplayer screen uses it (net_host.c with join_only): no New, a race picked is given back and not joined,
  * who is in it shown at once, and with nothing found what to check after 10 s. */
 #include "game/frontend/net_host.h"
+#include "game/net/net_protocol.h"
 
 #include "tests/test.h"
 
@@ -103,7 +104,7 @@ static int32_t run(const int *keys, int count, NetPick *pick, int join_only)
                        blit, (void (*)(void *, int32_t, int32_t, int32_t))save, players_draw, none_, none_, none_, none_, none_, passed,
                        buttons, none_, music, key, none_, none_, one, host, connect_to, cover_new, status, players_fetch, info_draw,
                        now, forget, NULL };
-    NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick };
+    NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick, .protocol = NET_PROTOCOL };
     F.keys = keys, F.key_count = count;
     return net_host_join(&st, &ops);
 }

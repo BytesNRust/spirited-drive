@@ -31,6 +31,7 @@ void link_sync(void);                 /* 004104d0 */
 const char *link_central_lost_text(const char *text, int german);
 void link_central_left_forget(void);
 /* port: the game was left for the host's track (link_sync's refusal); Restomod's banner then says so, the other modes keep the original's */
+void link_central_other_version(void);   /* port: a joiner with another network protocol number was turned away */
 void link_central_host_track_refused(void);
 int32_t link_wait(int16_t stage);     /* 00410c18: nonzero when all came */
 int32_t link_ready(void);             /* 0044633c */

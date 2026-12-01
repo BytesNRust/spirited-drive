@@ -1,6 +1,7 @@
 /* The link game's session (link_game.h): hosting, joining, giving up, and
  * the words they reset. */
 #include "game/frontend/link_sync.h"
+#include "game/net/net_protocol.h"
 #include "game/race/lobby_rules.h"
 
 #include "game/frontend/frontend.h"
@@ -95,6 +96,7 @@ static int32_t create(void *ctx, uint32_t session, const uint8_t *name, const ui
     uint8_t params[NET_GAME_PARAMS] = { 0 };  /* 0050a320's name, then 0050a360's word (the most players) */
     memcpy(params, name, RACE_NET_SESSION_NAME);
     params[RACE_NET_SESSION_NAME] = (uint8_t)L->unknown_50a360;
+    net_protocol_put(params + NET_PROTOCOL_IN_GAME, link_protocol());   /* port: announced with the game */
     return net_runtime_new_game(&L->rt, &L->session.s, params, (const char *)password, (int32_t)handler);
 }
 

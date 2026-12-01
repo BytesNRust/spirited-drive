@@ -12,6 +12,8 @@ static void test_all_there(void)
     CHECK(strcmp(net_text_of(NET_TEXT_HOST, 0), "Host a race") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_HOST, 1), "Rennen er\x94" "ffnen") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_FULL, 0), "Race full. Watch it?") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 0), "Update to the latest.") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 1), "Neueste Version laden.") == 0);
 }
 
 static void test_named(void)
@@ -31,16 +33,18 @@ static void test_named(void)
 static void test_checklist(void)
 {
     char lines[NET_CHECK_LINES][NET_CHECK_TEXT];
-    CHECK_EQ_INT(net_check_lines(0, NET_ON_MAC, "0.10.1", "192.168.50.124", lines), 9);
+    CHECK_EQ_INT(net_check_lines(0, NET_ON_MAC, "0.10.1", "192.168.50.124", lines), 10);
     CHECK(strcmp(lines[0], "None found:") == 0);
     CHECK(strcmp(lines[4], "Same version: 0.10.1") == 0);
-    CHECK(strcmp(lines[5], "Mac: Local Network on?") == 0);
-    CHECK(strcmp(lines[8], "192.168.50.124") == 0);
-    CHECK_EQ_INT(net_check_lines(1, NET_ON_WINDOWS, "0.11.0", "10.0.0.2", lines), 9);
-    CHECK(strcmp(lines[5], "Windows: privates Netzwerk?") == 0);
-    CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "10.0.0.2", lines), 8);
-    CHECK(strcmp(lines[5], "Your address") == 0);
-    CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "", lines), 5);
+    CHECK(strcmp(lines[5], "Network version: 1") == 0);
+    CHECK(strcmp(lines[6], "Mac: Local Network on?") == 0);
+    CHECK(strcmp(lines[9], "192.168.50.124") == 0);
+    CHECK_EQ_INT(net_check_lines(1, NET_ON_WINDOWS, "0.11.0", "10.0.0.2", lines), 10);
+    CHECK(strcmp(lines[5], "Netzwerkversion: 1") == 0);
+    CHECK(strcmp(lines[6], "Windows: privates Netzwerk?") == 0);
+    CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "10.0.0.2", lines), 9);
+    CHECK(strcmp(lines[6], "Your address") == 0);
+    CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "", lines), 6);
     CHECK(strcmp(lines[4], "Same version: 0.11.0") == 0);
 }
 

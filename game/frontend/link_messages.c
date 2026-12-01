@@ -1,6 +1,8 @@
 /* The link game's messages (link_sync.h): in through 00446058's handlers,
  * out through 00445e00, and the links that drop, go or join. */
 #include "game/frontend/link_sync.h"
+#include "game/net/net_protocol.h"
+#include "game/frontend/link_central.h"
 #include "game/race/lobby_rules.h"
 
 #include "game/frontend/menu_glue.h"
@@ -242,6 +244,12 @@ static void queue_out(void)
 
 int32_t link_join_request(const uint8_t *record)
 {
+    if (!net_protocol_matches(record + NET_PROTOCOL_IN_RECORD, link_protocol())) {   /* port */
+        port_log("link: a joiner with network protocol %d was turned away (ours %d)\n",
+                 net_protocol_get(record + NET_PROTOCOL_IN_RECORD), link_protocol());
+        link_central_other_version();
+        return 0;
+    }
     queue_in();
     const int32_t r = race_net_join_request(&L->queue, record);
     queue_out();

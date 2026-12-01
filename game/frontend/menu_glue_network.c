@@ -214,10 +214,17 @@ static void what_to_check(void)
     for (int i = 1; i < count; i++) line(lines[i], INFO_FIRST + INFO_LINE * (i - 1), i == count - 1 && address[0] != '\0' ? TEXT_YELLOW : TEXT_CREAM);
 }
 
+static void other_version(void)
+{
+    line(net_text_of(NET_TEXT_OTHER_VERSION, resource_german()), INFO_Y, TEXT_RED);
+    line(net_text_of(NET_TEXT_UPDATE_LATEST, resource_german()), INFO_FIRST, TEXT_CREAM);
+}
+
 static void info(void *ctx, NetBoxInfo what)
 {
     if (what == NET_BOX_RACERS) racers(ctx);
     else if (what == NET_BOX_CHECK) what_to_check();
+    else if (what == NET_BOX_OTHER_VERSION) other_version();
     text_select(TEXT_CREAM);
 }
 
@@ -237,7 +244,7 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
     compose(n, n->chosen, n->chosen);
     present();
     link_game.view = (int16_t)(watching != 0);
-    NetHostState st = { ea_screen(), n->active_word, 0, link_game.view, 0, 0, n->bank, frontend_player_name, 1, pick };
+    NetHostState st = { ea_screen(), n->active_word, 0, link_game.view, 0, 0, n->bank, frontend_player_name, 1, pick, (int16_t)link_protocol() };
     n->players = NULL;
     int16_t *const was = pointer_bind_active(&st.pointer_active);
     const int32_t picked = net_host_join(&st, &ops);

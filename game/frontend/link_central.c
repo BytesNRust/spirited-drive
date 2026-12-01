@@ -3,6 +3,7 @@
  * op that can take a message in (the service, a send, the menu reset) puts
  * the words back to their homes first and reads them again after. */
 #include "game/frontend/link_central.h"
+#include "game/frontend/net_texts.h"
 
 #include "game/frontend/frontend.h"
 #include "game/frontend/link_rules.h"
@@ -135,9 +136,27 @@ static void host_rules_watch(void)
     if (lobby_rules_due(&rules)) L->flags_a[7] = 1;   /* 0050a5ba: as a guest's choice come in, the host's next 004104d0 sends */
 }
 
+/* port: a joiner turned away for its version, told at the next sync and at most once in ten seconds */
+static int other_version_waiting;
+
+void link_central_other_version(void) { other_version_waiting = 1; }
+
+static void tell_other_version(void)
+{
+    enum { SHOWN = 300, APART = 1000 };   /* ticks of the 100 Hz clock */
+    static uint32_t told;
+    static int ever;
+    if (!other_version_waiting) return;
+    other_version_waiting = 0;
+    if (ever && (uint32_t)link_clock() - told < APART) return;
+    ever = 1, told = (uint32_t)link_clock();
+    glue_banner_wait(NULL, net_text_of(NET_TEXT_TURNED_AWAY, german()), SHOWN);
+}
+
 void link_sync(void)
 {
     if (M == NULL) return;
+    tell_other_version();
     host_rules_watch();
     RaceNetSync s;
     sync_in(&s);

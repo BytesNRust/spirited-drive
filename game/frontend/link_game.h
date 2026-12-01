@@ -76,6 +76,7 @@ int32_t link_services_found(void);                 /* 00442514 not NULL */
 const char *link_service_first(void);              /* 00442514 */
 const char *link_service_next(void);               /* 004425a0 */
 RaceNetGames *link_games(int32_t timeout);         /* 00442684 */
+int link_protocol(void);                           /* port: the network protocol number this game speaks (net_protocol.h) */
 RaceNetPlayers *link_players(const uint8_t *address);  /* 004428fc */
 int32_t link_host(const char *name);               /* 00442970 */
 int32_t link_connect(const uint8_t *address);      /* 00442ad0 */
