@@ -316,3 +316,15 @@ bool port_profile_reset(int p)
     port_settings_forget();
     return written;
 }
+
+void port_updates_set_all(int on)
+{
+    for (int p = 0; p < PROFILE_COUNT; p++) {
+        PortSettings s = port_settings_of_profile(p);
+        PortExtras e = port_extras_of_profile(p);
+        if (e.update_check == (on != 0)) continue;
+        s.profile = p;
+        e.update_check = on != 0;
+        if (!port_mode_save(&s, &e)) port_log("settings: update_check could not be saved in %s\n", port_profile_file((Profile)p));
+    }
+}

@@ -72,8 +72,9 @@ static void test_the_rows_sit_under_their_groups(void)
     run(&three, turn, n);
     CHECK(y_in(&three.fake, "Miscellaneous") < y_in(&three.fake, "Start Screen"));
     CHECK(y_in(&three.fake, "Start Screen") < y_in(&three.fake, "Intro video"));
-    CHECK(y_in(&three.fake, "Intro video") < y_in(&three.fake, "Updates and anonymous stats"));
-    CHECK(y_in(&three.fake, "Updates and anonymous stats") < y_in(&three.fake, "Open the log folder"));
+    CHECK(y_in(&three.fake, "Intro video") < y_in(&three.fake, "Open the log folder"));
+    CHECK(y_in(&three.fake, "Restore profile defaults") < y_in(&three.fake, "Updates and statistics"));
+    CHECK(y_in(&three.fake, "Updates and statistics") < y_in(&three.fake, "Statistics"));
 }
 
 /* The headers sit in the same place on both pages, the rows are one pitch apart, and there is a visible gap before the
@@ -197,45 +198,26 @@ static void test_rows_are_drawn_without_a_smooth_op(void)
     CHECK(shown(&r.fake, "Explode mode"));
 }
 
-/* port: the owner's blank line on page 3: Start Screen and Intro video, an empty line, then Updates, the log folder and
- * Restore. The rows keep the pitch, the blank is one more of it, the page still ends above DONE/CANCEL, and the blank is
- * never the selection: Down from Intro video lands on Updates, Up from Updates on Intro video. */
-static void test_page_3_has_a_blank_line_after_intro_video(void)
+/* port: page 3's two blocks: Miscellaneous' five rows a pitch apart, then Updates and statistics under its header, each of its two rows with a line
+ * of its own under it that is never the selection: Down from Statistics lands on New usage ID. The page ends above DONE/CANCEL. */
+static void test_page_3_has_two_blocks(void)
 {
     enum { BUTTONS_TOP = 430 };
     Rig r;
     int keys[64];
-    int n = keys_to_row(keys, ROW_MOVIES);
-    keys[n++] = DOWN;                                    /* Intro video to the next row: Updates */
+    int n = keys_to_row(keys, ROW_STATISTICS);
+    keys[n++] = DOWN;                                    /* Statistics to the next row */
     keys[n++] = ESCAPE;
     setup(&r);
+    r.e.usage_data = 1;
     run(&r, keys, n);
-    CHECK_EQ_INT(style_in(&r.fake, "Updates and anonymous stats"), STYLE_YELLOW);
-    CHECK_EQ_INT(style_in(&r.fake, "Intro video"), STYLE_CREAM);
-    CHECK_EQ_INT(y_in(&r.fake, "Intro video") - y_in(&r.fake, "Start Screen"), PITCH);
-    CHECK_EQ_INT(y_in(&r.fake, "Updates and anonymous stats") - y_in(&r.fake, "Intro video"), 2 * PITCH);   /* the blank */
-    CHECK_EQ_INT(y_in(&r.fake, "Open the log folder") - y_in(&r.fake, "Updates and anonymous stats"), 3 * PITCH);   /* the two usage rows between */
-    CHECK_EQ_INT(y_in(&r.fake, "Star us on GitHub") - y_in(&r.fake, "Open the log folder"), PITCH);
-    CHECK_EQ_INT(y_in(&r.fake, "Restore profile defaults") - y_in(&r.fake, "Star us on GitHub"), 2 * PITCH);   /* the second blank: Restore stands apart */
-    CHECK(y_in(&r.fake, "Restore profile defaults") + LINE <= BUTTONS_TOP);
-
-    Rig up;
-    n = keys_to_row(keys, ROW_UPDATE);
-    keys[n++] = UP;                                      /* Updates back up: Intro video, over the blank */
-    keys[n++] = ESCAPE;
-    setup(&up);
-    run(&up, keys, n);
-    CHECK_EQ_INT(style_in(&up.fake, "Intro video"), STYLE_YELLOW);
-    CHECK_EQ_INT(style_in(&up.fake, "Updates and anonymous stats"), STYLE_CREAM);
-
-    Rig star;                                            /* the second blank is not a row either: Down from Star lands on Restore */
-    n = keys_to_row(keys, ROW_STAR);
-    keys[n++] = DOWN;
-    keys[n++] = ESCAPE;
-    setup(&star);
-    run(&star, keys, n);
-    CHECK_EQ_INT(style_in(&star.fake, "Restore profile defaults"), STYLE_YELLOW);
-    CHECK_EQ_INT(style_in(&star.fake, "Star us on GitHub"), STYLE_CREAM);
+    CHECK_EQ_INT(style_in(&r.fake, "Statistics"), STYLE_CREAM);
+    static const char *const MISC[] = { "Start Screen", "Intro video", "Open the log folder", "Star us on GitHub", "Restore profile defaults" };
+    for (int i = 1; i < 5; i++) CHECK_EQ_INT(y_in(&r.fake, MISC[i]) - y_in(&r.fake, MISC[i - 1]), PITCH);
+    CHECK(y_in(&r.fake, "Updates and statistics") - y_in(&r.fake, "Restore profile defaults") > PITCH);   /* the gap between the blocks */
+    CHECK_EQ_INT(y_in(&r.fake, "Statistics") - y_in(&r.fake, "Updates and statistics"), PITCH);
+    CHECK_EQ_INT(y_in(&r.fake, "New usage ID") - y_in(&r.fake, "Statistics"), 2 * PITCH);   /* the line under Statistics */
+    CHECK(y_in(&r.fake, "New usage ID") + 2 * PITCH <= BUTTONS_TOP);
 }
 
 int main(void)
@@ -250,6 +232,6 @@ int main(void)
     test_the_headers_go_through_the_header_op();
     test_text_is_drawn_over_the_background();
     test_rows_are_drawn_without_a_smooth_op();
-    test_page_3_has_a_blank_line_after_intro_video();
+    test_page_3_has_two_blocks();
     return TEST_REPORT();
 }

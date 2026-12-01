@@ -37,5 +37,7 @@ long port_profile_differences(Profile p, const char *base, const char *now, cons
 bool port_mode_write(const PortSettings *s, const PortExtras *e, const char *keep, int *dropped);
 /* port_mode_write keeping what the mode's file already has; true when the file was written, what was not free in the mode is in the log */
 bool port_mode_save(const PortSettings *s, const PortExtras *e);
+/* "Updates and statistics" is the machine's: update_check written in every mode's file that says otherwise */
+void port_updates_set_all(int on);
 
 #endif

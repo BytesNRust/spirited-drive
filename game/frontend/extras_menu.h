@@ -27,11 +27,12 @@ enum { EXTRAS_NAV_X0 = 270, EXTRAS_NAV_X1 = 370, EXTRAS_NAV_Y0 = 432, EXTRAS_NAV
  *                               Replay cameras in race mode, Rival car markers (F6), 3D render stats (F12),
  *                               Dash box (Map / Gear lever / Hidden), 360 Camera,
  *                               Difficulty (Easy / Original / Hard)
- *  page 3  Miscellaneous      Start Screen, Intro video, a blank line (extras_menu.c's BLANK_AFTER), Updates and anonymous stats,
- *                              Share usage data, New usage ID (an action; the ID itself is a line under the rows), Open the log folder and Star us on GitHub (actions, no value), a second blank line, Restore profile
- *                              defaults (an action too, apart because it forgets what was changed)
+ *  page 3  Miscellaneous      Start Screen, Intro video, Open the log folder and Star us on GitHub (actions, no value), Restore profile defaults (an
+ *                              action too, since it forgets what was changed)
+ *           Updates and          Statistics (Off / Only updates / Usage data: update_check and usage_data as one control), a small line under it
+ *           statistics           saying what the value sends, New usage ID (an action) and the ID under it
  *
- * Pages 2 and 3 have one group each, so one header; page 1 has two.
+ * Page 2 has one group, so one header; pages 1 and 3 have two.
  *
  * (Rival car markers and 3D render stats are the race's switches: the mode's file's car_markers and stats_overlay. Page 1
  * is nine rows and two headers, eleven lines: Mirror, Rally and Lost Vegas are no rows, they come from the Unlock Level as
@@ -45,7 +46,7 @@ enum { EXTRAS_NAV_X0 = 270, EXTRAS_NAV_X1 = 370, EXTRAS_NAV_Y0 = 432, EXTRAS_NAV
  * Modern 3D, Texture Filter and Fog are not here at all: they are on the port's own Graphics screen (graphics_own.c)
  * and edited in port.cfg from there. */
 enum { EXTRAS_PAGES = 3, EXTRAS_GROUPS = 2 };
-enum { GROUP_CHEATS = 0, GROUP_UNLOCKS, GROUP_IN_RACE, GROUP_MISC };   /* the groups, in the pages' order */
+enum { GROUP_CHEATS = 0, GROUP_UNLOCKS, GROUP_IN_RACE, GROUP_MISC, GROUP_STATISTICS };   /* the groups, in the pages' order */
 enum {
     ROW_EXPLODE = 0, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY,                   /* Cheats */
     ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK,                                                        /* Unlocks & mods */
@@ -56,12 +57,12 @@ enum {
     ROW_FOLLOW_CAMERA,                             /* port: In-race options' 360 camera (port_extras.h's follow_camera) */
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_START, ROW_MOVIES,                                                                   /* Miscellaneous */
-    ROW_UPDATE,                                    /* port: Miscellaneous' last, Check for updates (port_extras.h's update_check, platform/update.h) */
-    ROW_USAGE,                                     /* port: Miscellaneous', Share usage data (port_extras.h's usage_data, port_usage.h): Off until chosen */
-    ROW_USAGE_ID,                                  /* port: New usage ID, an action on the second Return (ExtrasMenuOps.usage_new_id) */
-    ROW_LOG_FOLDER,                                /* port: Miscellaneous' last, Open the log folder: an action row (ExtrasMenuOps.open_log_folder), for bug reports */
+    ROW_LOG_FOLDER,                                /* port: Miscellaneous', Open the log folder: an action row (ExtrasMenuOps.open_log_folder), for bug reports */
     ROW_STAR,                                      /* port: Star us on GitHub: an action row (ExtrasMenuOps.open_repo), the project's page in the browser */
     ROW_RESET,                                     /* port (modes): Miscellaneous' last, Restore profile defaults: an action row (ExtrasMenuOps.reset_profile) */
+    ROW_STATISTICS,                                /* port: Updates and statistics: Off, Only updates (the update check and the anonymous counters,
+                                                    * port_extras.h's update_check) or Usage data (usage_data too, port_usage.h): the machine's, no mode's */
+    ROW_USAGE_ID,                                  /* port: New usage ID, an action on the second Return (ExtrasMenuOps.usage_new_id) */
     EXTRAS_ROWS                                    /* every switch on both pages, in the order above */
 };
 /* where page 2 starts, and how many rows each page shows: the second page is the rest of the list */
@@ -148,6 +149,8 @@ typedef struct ExtrasMenuOps {
      * Return. Last, so a positional initializer that stops before them leaves them NULL. */
     int (*usage_id)(void *ctx, char out[33]);
     void (*usage_new_id)(void *ctx);
+    /* port: the small letters of the lines that explain and warn under a row; NULL draws them as the rows are */
+    void (*plus_text_small)(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y);
 } ExtrasMenuOps;
 
 /* The two pages, run sequentially over the screen's live picture. 1 on Done (extras_save was called),

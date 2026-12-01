@@ -37,7 +37,8 @@ static SDL_MessageBoxFlags box_flags(void)
 }
 
 /* development builds only: TNFS_FIRST_RUN_BOX stands in for the message box itself, so a headless test walks the wizard's own code: "quit" a box shown and closed
- * (the last button, Quit), "usage-yes" the same with Yes to the usage data question, "none" a box that cannot be shown; NULL: the real box */
+ * (the last button, Quit), "done-yes" / "done-no" a game installed without choosing or copying anything, then Yes / No to the usage data question,
+ * "none" a box that cannot be shown; NULL: the real box */
 static const char *box_stand_in(void)
 {
 #ifdef TNFS_SOURCE_DIR
@@ -56,6 +57,7 @@ static bool show_box(const SDL_MessageBoxData *box, int *pressed)
         const bool shown = strcmp(stand_in, "none") != 0;
         const char *const seen = strcmp(box->title, FIRST_RUN_USAGE_TITLE) == 0 ? "usage box seen" : "start box seen";
         port_log("first run: %s (%s)\n", shown ? seen : "no message box", box->title);
+        if (strncmp(stand_in, "done-", 5) == 0) *pressed = 0;   /* a finished install goes past the start box */
         return shown;
     }
     if (SDL_ShowMessageBox(box, pressed)) return true;
@@ -106,15 +108,10 @@ static int ask_for_usage(void)
     int pressed = 1;
     if (!show_box(&box, &pressed)) return -1;
     const char *const stand_in = box_stand_in();
-    if (stand_in != NULL) pressed = strcmp(stand_in, "usage-yes") == 0 ? 0 : 1;
+    if (stand_in != NULL) pressed = strcmp(stand_in, "done-yes") == 0 ? 0 : 1;
     const int yes = pressed == 0;
-    if (yes) {
-        port_usage_set_enabled(1);
-        port_usage_start();
-        port_usage_where("wizard", NULL, NULL);
-    } else {
-        port_usage_set_enabled(0);   /* a Yes of a wizard given up before: this answer is the one that counts */
-    }
+    port_usage_set_enabled(yes);
+    if (yes) port_usage_start();   /* the session's mark, from here on */
     return yes;
 }
 
@@ -290,11 +287,12 @@ void first_run_tell(const char *title, const char *text)
     if (started) SDL_Quit();
 }
 
-/* the "wizard" event, and a wizard given up is a good end of its session */
-static void tell(const char *result, Uint64 began)
+/* the "wizard" event (kept only with consent: until the question is answered what it tells is in memory alone), and a wizard given up is a good end
+ * of its session */
+static void tell(const char *result, int seconds)
 {
     told.result = result;
-    told.seconds = (int)((SDL_GetTicks() - began) / 1000);
+    told.seconds = seconds;
     port_usage_wizard(&told);
     if (strcmp(result, "done") != 0) port_usage_session_end();
 }
@@ -309,14 +307,13 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     }
     const Uint64 began = SDL_GetTicks();
     told = (UsageWizard){ 0 };
-    const int usage = ask_usage ? ask_for_usage() : -1;
+    port_usage_where("wizard", NULL, NULL);   /* an install that shares already and runs the wizard again */
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
     bool shown = false;
     const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
     if (shown && seen != NULL) seen();
-    if (shown && usage >= 0 && answered != NULL) answered(usage);   /* counted only once the start box has said what is counted */
     if (start != 0 && start != 1) {
-        tell("quit", began);
+        tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return false;
     }
@@ -325,7 +322,9 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     told.source = kind == WIZARD_ISO ? "iso" : "folder";
     int picks = 0;
     char chosen[1024] = { 0 };
-    bool done = false;
+    const char *const stand_in = box_stand_in();
+    const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
+    bool done = skipped;
     while (!done) {
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) break;
         told.retries = picks++;
@@ -348,9 +347,13 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
         }
         if (answer != 0) break;
     }
-    bool ok = false;
-    if (done) ok = install_chosen(kind, chosen, dest);
-    tell(ok ? "done" : done ? "copy_failed" : "quit", began);
+    bool ok = skipped;
+    if (done && !skipped) ok = install_chosen(kind, chosen, dest);
+    const int seconds = (int)((SDL_GetTicks() - began) / 1000);   /* the question's own time is not the installing's */
+    /* the usage data question comes last, to a player who has the game; the start box has said what the counters send */
+    const int usage = ok && ask_usage ? ask_for_usage() : -1;
+    if (usage >= 0 && answered != NULL) answered(usage);
+    tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
     SDL_Quit();
     return ok;
 }

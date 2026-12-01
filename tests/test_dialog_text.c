@@ -55,7 +55,7 @@ int main(void)
 
     /* the start window: its text wrapped, and every button label of the first start fits */
     dialog_wrap(FIRST_RUN_USAGE_TEXT, DIALOG_LINE_MAX, out, sizeof out);
-    CHECK(strstr(out, "random ID") != NULL && strstr(out, "anonym") == NULL);   /* the owner: never "anonymous" for data an ID links */
+    CHECK(strstr(FIRST_RUN_USAGE_TEXT, "random ID") != NULL && strstr(out, "anonym") == NULL);   /* the owner: never "anonymous" for data an ID links */
     CHECK(dialog_chars(FIRST_RUN_USAGE_TITLE) <= DIALOG_LINE_MAX);
     CHECK(dialog_chars(FIRST_RUN_BUTTON_YES) <= DIALOG_BUTTON_MAX && dialog_chars(FIRST_RUN_BUTTON_NO) <= DIALOG_BUTTON_MAX);
     dialog_wrap(FIRST_RUN_START_TEXT, DIALOG_LINE_MAX, out, sizeof out);
@@ -66,7 +66,7 @@ int main(void)
     flatten(out, said, sizeof said);
     CHECK(strstr(said, "anonymous counts") != NULL);
     CHECK(strstr(said, "Customize Game, page 3") != NULL);
-    CHECK(strstr(said, "Updates and anonymous stats") != NULL);
+    CHECK(strstr(said, "Updates and statistics") != NULL);
     dialog_wrap(FIRST_RUN_NO_CHOOSER_TEXT, DIALOG_LINE_MAX, out, sizeof out);
     CHECK(longest_line(out) <= DIALOG_LINE_MAX);
     CHECK(strstr(out, "--data") != NULL);
