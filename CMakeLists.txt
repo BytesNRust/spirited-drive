@@ -688,6 +688,7 @@ add_library(tnfs_game STATIC
     game/sys/port_stats.c
     game/sys/port_usage.c
     game/sys/usage_run.c
+    game/sys/usage_counts.c
     game/frontend/usage_race.c
     game/viewer/drive_told.c
     game/sys/port_icon.c

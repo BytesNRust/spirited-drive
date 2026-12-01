@@ -117,10 +117,15 @@ elseif(PART STREQUAL "data")
     # with consent: the session's start goes at the menus, its end (and no crash) at the quit
     file(MAKE_DIRECTORY "${WORK}/shares/user")
     file(WRITE "${WORK}/shares/user/usage.cfg" "share=1\n")
+    file(WRITE "${WORK}/shares/user/stock.cfg" "units=kmh\n")
     run(shares "${REPO}" "${quit}" "")
     if(NOT log MATCHES "usage: dry run, would send [^\n]*\"type\":\"session_start\"[^\n]*\"data\":\"original\"" OR
        NOT log MATCHES "usage: dry run, would send [^\n]*\"type\":\"session_end\"" OR log MATCHES "\"type\":\"crash\"" OR EXISTS "${WORK}/shares/user/running.cfg")
         message(FATAL_ERROR "shares: (rc=${rc}):\n${log}")
+    endif()
+    # the settings' names alone, once, at the end
+    if(NOT log MATCHES "\"type\":\"settings\"[^\n]*\"units\"" OR log MATCHES "kmh\"")
+        message(FATAL_ERROR "shares: the settings:\n${log}")
     endif()
     # no consent, no usage data: the copy run above
     file(READ "${WORK}/copy/user/spirited-drive.log" copied)
