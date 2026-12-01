@@ -28,7 +28,7 @@ enum { EXTRAS_NAV_X0 = 270, EXTRAS_NAV_X1 = 370, EXTRAS_NAV_Y0 = 432, EXTRAS_NAV
  *                               Dash box (Map / Gear lever / Hidden), 360 Camera,
  *                               Difficulty (Easy / Original / Hard)
  *  page 3  Miscellaneous      Start Screen, Intro video, a blank line (extras_menu.c's BLANK_AFTER), Updates and anonymous stats,
- *                              Open the log folder and Star us on GitHub (actions, no value), a second blank line, Restore profile
+ *                              Share usage data, New usage ID (an action; the ID itself is a line under the rows), Open the log folder and Star us on GitHub (actions, no value), a second blank line, Restore profile
  *                              defaults (an action too, apart because it forgets what was changed)
  *
  * Pages 2 and 3 have one group each, so one header; page 1 has two.
@@ -57,6 +57,8 @@ enum {
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_START, ROW_MOVIES,                                                                   /* Miscellaneous */
     ROW_UPDATE,                                    /* port: Miscellaneous' last, Check for updates (port_extras.h's update_check, platform/update.h) */
+    ROW_USAGE,                                     /* port: Miscellaneous', Share usage data (port_extras.h's usage_data, port_usage.h): Off until chosen */
+    ROW_USAGE_ID,                                  /* port: New usage ID, an action on the second Return (ExtrasMenuOps.usage_new_id) */
     ROW_LOG_FOLDER,                                /* port: Miscellaneous' last, Open the log folder: an action row (ExtrasMenuOps.open_log_folder), for bug reports */
     ROW_STAR,                                      /* port: Star us on GitHub: an action row (ExtrasMenuOps.open_repo), the project's page in the browser */
     ROW_RESET,                                     /* port (modes): Miscellaneous' last, Restore profile defaults: an action row (ExtrasMenuOps.reset_profile) */
@@ -142,6 +144,10 @@ typedef struct ExtrasMenuOps {
     const Edition *edition;
     /* port: the page indicator's count at the CD buttons' size (page_arrows.h); all NULL keeps it at 1/1 */
     PageNavText plus_nav_text;
+    /* port: usage statistics v2. 1 and `out` filled when this install has an ID (NULL: never one); and the New usage ID row's action, on the second
+     * Return. Last, so a positional initializer that stops before them leaves them NULL. */
+    int (*usage_id)(void *ctx, char out[33]);
+    void (*usage_new_id)(void *ctx);
 } ExtrasMenuOps;
 
 /* The two pages, run sequentially over the screen's live picture. 1 on Done (extras_save was called),

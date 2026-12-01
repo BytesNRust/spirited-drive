@@ -39,7 +39,7 @@ typedef struct Fake {
     int repo_opens;   /* the Star us on GitHub row's action, run */
     PortExtras saved;
     int16_t saved_unlock;
-    char drawn[512][40];
+    char drawn[512][80];
     int drawn_count;
     int32_t style_of[512];   /* the style each word was drawn in */
     int32_t y_of[512];       /* and where, so a column can be checked */
