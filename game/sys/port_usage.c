@@ -2,6 +2,7 @@
 /* port: see port_usage.h. */
 #include "game/sys/port_usage.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/port_extras.h"
 
 #include "game/platform/platform.h"
 #include "tnfs_version.h"
