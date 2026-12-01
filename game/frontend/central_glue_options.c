@@ -1,4 +1,5 @@
 /* The Control Central glue's Options, Controls and Audio screens (central_glue.c's fourth part). */
+#include "game/sys/usage_counts.h"
 #include "game/frontend/central_glue_private.h"
 
 static const uint16_t OPT_AT[OPT_SHORTS] = { 0x97, 0x8d, 0x99, 0x8f, 0x6d, 0x95, 0x91, 0x9b, 0xad, 0xb1, 0xb3, 0x77 };
@@ -112,6 +113,7 @@ static int32_t plus_key_name(void *ctx, int32_t scancode, char *out, size_t size
  * (controls.cfg's keys, the pad's bindings and its tuning), the exe's page left out */
 void cg_controls(void *ctx, int32_t mode)
 {
+    port_usage_screen(USAGE_SCREEN_CONTROLS);
     static const int16_t no_joystick_b = 0, quit = 0;  /* no second joystick */
     static const int32_t no_calibration = 0;  /* 0043bc00 dropped: no Calibrate item */
     const int16_t german = (int16_t)resource_german();
@@ -157,6 +159,7 @@ static int32_t audio_effects(void *ctx) { (void)ctx; return cg_image_short(0x79)
  * yet */
 void cg_audio(void *ctx, int32_t mode)
 {
+    port_usage_screen(USAGE_SCREEN_AUDIO);
     enum { AUDIO_MODE_AT = 0x71 };  /* 00524e61 */
     static int16_t small_stream;
     static const int16_t no_modes = 1, bit0 = 1, sound_alt = 0, sound_on = 1;

@@ -1,4 +1,5 @@
 /* The checked menus' boxes: the banner, the yes/no and name boxes, the save and replay boxes (menu_glue.h; split from menu_glue.c by responsibility). */
+#include "game/sys/usage_counts.h"
 #include "game/frontend/menu_glue_private.h"
 #include "game/frontend/link_central.h"
 #include "game/frontend/link_game.h"
@@ -140,7 +141,7 @@ static int32_t save_game(void *ctx, const char *path)
     else if (saved) tournament_variants_remove(path);
     return saved;
 }
-static int32_t save_replay(void *ctx, const char *path) { (void)ctx; return game_file_copy_replay(path, &save_files_ops); }
+static int32_t save_replay(void *ctx, const char *path) { (void)ctx; port_usage_replay_saved(); return game_file_copy_replay(path, &save_files_ops); }
 /* port (dep59 step 3): a race with an added car is kept as NAME.RPX, from its Replay.rpx: the box's NAME.rpl made so */
 static void added_path(const char *path, char *out, size_t cap)
 {
@@ -157,6 +158,7 @@ static int32_t exists_added(void *ctx, const char *path)
 static int added_saved;   /* the box kept a NAME.RPX */
 static int32_t save_replay_added(void *ctx, const char *path)
 {
+    port_usage_replay_saved();
     char named[GAME_FILE_PATH];
     (void)ctx;
     added_path(path, named, sizeof named);

@@ -1,5 +1,6 @@
 /* The Customize Game screen's usage data rows (page 3): the switch, off until turned on and applied on Done; the ID the player can be asked for;
  * "New usage ID" on a second Return; and the warnings that what was sent can then no longer be asked for. */
+#include "game/sys/usage_counts.h"
 #include "extras_rig.h"
 
 #include <stdio.h>
@@ -68,6 +69,7 @@ static void test_off_until_turned_on(void)
 static void test_the_id_shows_and_turning_off_warns(void)
 {
     has_id = 1, new_ids = 0;
+    usage_counts_reset();
     Rig r;
     int keys[64];
     int n = keys_to_row(keys, ROW_USAGE);
@@ -79,6 +81,10 @@ static void test_the_id_shows_and_turning_off_warns(void)
     run_usage(&r, keys, n);
     CHECK(shown(&r.fake, ID_LINE));
     CHECK(shown(&r.fake, WARN_OFF));
+    /* the pages looked at are counted for the session's end */
+    CHECK(usage_counts().screens & (1u << USAGE_SCREEN_CUSTOMIZE));
+    CHECK(usage_counts().screens & (1u << USAGE_SCREEN_CUSTOMIZE_3));
+    CHECK((usage_counts().screens & (1u << USAGE_SCREEN_AUDIO)) == 0);
     CHECK_EQ_INT(r.e.usage_data, 1);   /* Escape: as it was */
     CHECK_EQ_INT(new_ids, 0);
 }

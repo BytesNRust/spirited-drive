@@ -1,4 +1,5 @@
 /* The checked menus over game/sys and ea_lib (menu_glue.h): Game Mode, the profile row and the start screen; the boxes, screens and EXTRAS glue are in menu_glue_dialogs.c, menu_glue_screens.c and menu_glue_extras.c */
+#include "game/sys/usage_counts.h"
 #include "game/frontend/menu_glue_private.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/mode_choices.h"
@@ -96,13 +97,14 @@ int32_t glue_profile(void *ctx, int32_t step, const char *text[3])
         shown = profile != was.profile ? 2 : 1;
     } else if (step >= GAME_MODE_PROFILE_APPLY - REACH && step <= GAME_MODE_PROFILE_APPLY + REACH) {   /* Game Mode: applied after its Yes */
         profile = profile_cycled(profile, step - GAME_MODE_PROFILE_APPLY);
-        if (profile != was.profile) profile_apply(profile, &was);
+        if (profile != was.profile) port_usage_screen(USAGE_SCREEN_MODE), profile_apply(profile, &was);
     } else if (step >= GAME_MODE_PROFILE_LOOK - REACH && step <= GAME_MODE_PROFILE_LOOK + REACH) {   /* Game Mode: does applying it change the picture? */
         profile = profile_cycled(profile, step - GAME_MODE_PROFILE_LOOK);
         const PortSettings next = port_settings_of_profile(profile);
         shown = next.format != was.format || next.render_scale != was.render_scale;
         profile = was.profile;   /* nothing is changed */
     } else if (step == 1 || step == -1) {   /* Options: a step applies at once (its Cancel puts the files back) */
+        port_usage_screen(USAGE_SCREEN_MODE);
         profile = profile_cycled(profile, step);
         profile_apply(profile, &was);
     }
@@ -132,6 +134,7 @@ static int32_t glue_choice(void *ctx, int32_t op, int32_t index, const char *tex
         return next.format != was.format || next.render_scale != was.render_scale;
     }
     case GAME_MODE_CHOICE_APPLY:
+        port_usage_screen(USAGE_SCREEN_MODE);
         if (!mode_choices_apply(index)) return 0;
         menu_glue_window_follows(&was);
         resource_set_units(port_extras_load().units);   /* each mode has its own */
@@ -153,6 +156,7 @@ static int32_t mode_footer(void *ctx, int32_t line, char *text, size_t cap)
         state = UPDATE_NEWER;
     }
 #endif
+    if (state == UPDATE_NEWER) port_usage_update_notice("shown");
     const char *version = TNFS_VERSION;
 #ifdef TNFS_SOURCE_DIR   /* development builds only: TNFS_VERSION_TEXT (tools/menu_walk.sh sets it) stands for the version, so two builds' pictures compare */
     version = version_footer_text(version, getenv("TNFS_VERSION_TEXT"));
@@ -167,6 +171,7 @@ static void mode_fade_in_quick(void *ctx, const uint8_t *rgb) { (void)ctx; video
 static void mode_open_notice(void *ctx)
 {
     (void)ctx;
+    port_usage_update_notice("opened");
     if (!platform_open_releases_page()) port_log("update: the releases page could not be opened\n");
 }
 
@@ -188,6 +193,7 @@ static int32_t mode_manage(void *ctx, int32_t shown)
 {
     (void)ctx;
     int32_t edition = shown > MODE_CHOICES_MODES - 1 ? shown - (MODE_CHOICES_MODES - 1) : 0;
+    port_usage_screen(USAGE_SCREEN_MODS);
     glue_content_screen(&edition);
     return edition + MODE_CHOICES_MODES - 1;
 }

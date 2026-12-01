@@ -27,6 +27,31 @@ static int dry_answer(void) { return 204; }
 static const UsagePorts DRY = { now_seconds, platform_usage_random, dry_send, dry_answer };
 #endif
 
+/* "settings": the names of what the mode in use has other than its own values (never the values) */
+static void tell_settings(void)
+{
+    static char now[PORT_CFG_TEXT_MAX], was[PORT_CFG_TEXT_MAX], extras_now[PORT_EXTRAS_TEXT_MAX], extras_was[PORT_EXTRAS_TEXT_MAX];
+    static char out[PORT_CFG_TEXT_MAX + PORT_EXTRAS_TEXT_MAX];
+    static const char *keys[USAGE_SETTINGS_KEYS];
+    const PortSettings s = port_settings_load();
+    const Profile p = (Profile)s.profile;
+    const PortSettings base = port_mode_values(s.profile, s.psx_dir);
+    const PortExtras extras = port_extras_load(), extras_base = port_profile_extras(p, port_extras_defaults());
+    if (port_settings_format(&s, now, sizeof now) == 0 || port_settings_format(&base, was, sizeof was) == 0 ||
+        port_extras_format(&extras, extras_now, sizeof extras_now) == 0 || port_extras_format(&extras_base, extras_was, sizeof extras_was) == 0) return;
+    int dropped = 0, count = 0;
+    const long a = port_profile_differences(p, was, now, NULL, out, sizeof out, &dropped);
+    if (a < 0 || port_profile_differences(p, extras_was, extras_now, NULL, out + a, sizeof out - (size_t)a, &dropped) < 0) return;
+    for (char *line = out; *line != '\0' && count < USAGE_SETTINGS_KEYS;) {   /* "key=value" lines: each cut at its '=' */
+        char *const end = strchr(line, '\n'), *const eq = strchr(line, '=');
+        if (end == NULL || eq == NULL || eq > end) break;
+        *eq = '\0';
+        keys[count++] = line;
+        line = end + 1;
+    }
+    port_usage_settings(port_profile_key(p), keys, count);
+}
+
 static void finish_send(void)
 {
     if (port_usage_sending()) platform_usage_wait(LAST_SEND_MS);
@@ -37,6 +62,7 @@ void usage_run_end(void)
 {
     if (!set_up || port_log_fatal_said()) return;
     set_up = 0;
+    if (in_menus) tell_settings();
     port_usage_session_end();
     if (!in_menus) return;   /* a wizard given up: what it kept goes at the next start */
     finish_send();   /* the one of the start */

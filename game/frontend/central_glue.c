@@ -1,3 +1,4 @@
+#include "game/sys/usage_counts.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/card_marks.h"
 #include "game/frontend/car_pick.h"
@@ -772,6 +773,7 @@ static void own_put_back(void *ctx, PortSettings *settings)
  * menu closes (drive_menu.c, track_viewer_graphics_apply). */
 static void graphics(void *ctx, int32_t mode)
 {
+    port_usage_screen(USAGE_SCREEN_GRAPHICS);
     static int16_t showing;  /* 004f9e8c */
     const int cg_race = mode != 0;
     PortSettings port = port_settings_load();
