@@ -9,13 +9,15 @@
 static void test_lines(void)
 {
     char line[USAGE_LINE_MAX];
-    const UsageSessionStart s = { "restomod", "en", 1920, 1080, 1, "gamepad", "gamedata" };
+    const UsageSessionStart s = { .mode = "restomod", .lang = "en", .width = 1920, .height = 1080, .fullscreen = 1, .input = "gamepad", .data = "gamedata" };
     CHECK(usage_line_session_start(line, sizeof line, 1000, &s) > 0);
     CHECK(strcmp(line, "{\"type\":\"session_start\",\"ts\":1000,\"mode\":\"restomod\",\"lang\":\"en\",\"display\":\"1920x1080\",\"fullscreen\":true,"
                        "\"input\":\"gamepad\",\"data\":\"gamedata\"}") == 0);
-    CHECK(usage_line_session_end(line, sizeof line, 1001, 125, 3) > 0);
+    const UsageSessionEnd end = { .seconds = 125, .races = 3 };
+    CHECK(usage_line_session_end(line, sizeof line, 1001, &end) > 0);
     CHECK(strcmp(line, "{\"type\":\"session_end\",\"ts\":1001,\"seconds\":125,\"races\":3}") == 0);
-    const UsageRaceEnd r = { "coastal", "512tr", "stock", "head_to_head", 4, "finished", 2, 301, NULL };
+    const UsageRaceEnd r = { .track = "coastal", .car = "512tr", .mode = "stock", .kind = "head_to_head", .laps = 4, .result = "finished", .position = 2,
+                             .seconds = 301 };
     CHECK(usage_line_race_end(line, sizeof line, 1002, &r) > 0);
     CHECK(strcmp(line, "{\"type\":\"race_end\",\"ts\":1002,\"track\":\"coastal\",\"car\":\"512tr\",\"mode\":\"stock\",\"kind\":\"head_to_head\","
                        "\"laps\":4,\"result\":\"finished\",\"position\":2,\"seconds\":301}") == 0);
@@ -31,7 +33,7 @@ static void test_lines(void)
 static void test_only_listed_words(void)
 {
     char line[USAGE_LINE_MAX];
-    UsageRaceEnd r = { "my road", "rx7", "stock", "single", 1, "finished", 1, 1, NULL };
+    UsageRaceEnd r = { .track = "my road", .car = "rx7", .mode = "stock", .kind = "single", .laps = 1, .result = "finished", .position = 1, .seconds = 1 };
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
     r.track = "city", r.car = "my car";
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
@@ -41,7 +43,7 @@ static void test_only_listed_words(void)
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
     r.kind = "single", r.net = "someone";
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
-    UsageSessionStart s = { "stock", "en\"", 640, 480, 0, "keyboard", "data" };
+    UsageSessionStart s = { .mode = "stock", .lang = "en\"", .width = 640, .height = 480, .input = "keyboard", .data = "data" };
     CHECK_EQ_INT(usage_line_session_start(line, sizeof line, 1, &s), 0);
     UsageCrash c = { "menu", "/Users/someone", NULL, NULL };
     CHECK_EQ_INT(usage_line_crash(line, sizeof line, 1, &c), 0);
@@ -52,15 +54,18 @@ static void test_only_listed_words(void)
     CHECK(usage_line_crash(line, sizeof line, 1, &menu) > 0);
     CHECK(strstr(line, "city") == NULL && strstr(line, "mode") == NULL);
     char tiny[16];
-    CHECK_EQ_INT(usage_line_session_end(tiny, sizeof tiny, 1, 1, 1), 0);
+    const UsageSessionEnd one = { .seconds = 1, .races = 1 };
+    CHECK_EQ_INT(usage_line_session_end(tiny, sizeof tiny, 1, &one), 0);
 }
 
 static void test_numbers_are_bounded(void)
 {
     char line[USAGE_LINE_MAX];
-    CHECK(usage_line_session_end(line, sizeof line, 1, 99999999, -4) > 0);
+    const UsageSessionEnd wild = { .seconds = 99999999, .races = -4 };
+    CHECK(usage_line_session_end(line, sizeof line, 1, &wild) > 0);
     CHECK(strstr(line, "\"seconds\":604800,\"races\":0}") != NULL);
-    const UsageRaceEnd r = { "vegas", "warrior", "restomod", "single", 500, "dnf", 12, -1, "guest" };
+    const UsageRaceEnd r = { .track = "vegas", .car = "warrior", .mode = "restomod", .kind = "single", .laps = 500, .result = "dnf", .position = 12,
+                             .seconds = -1, .net = "guest" };
     CHECK(usage_line_race_end(line, sizeof line, 1, &r) > 0);
     CHECK(strstr(line, "\"laps\":99,\"result\":\"dnf\",\"position\":0,\"seconds\":0,\"net\":\"guest\"}") != NULL);
 }
@@ -76,6 +81,61 @@ static void test_ids_of_content(void)
     CHECK(strcmp(usage_car(11), "warrior") == 0);
     CHECK(strcmp(usage_car(16), "added") == 0);
     CHECK(strcmp(usage_car(-1), "added") == 0);
+}
+
+/* the approved list's fields: left out when they are the default, there when they are not */
+static void test_the_optional_fields(void)
+{
+    static char line[USAGE_LINE_MAX];
+    const UsageSessionStart s = { .mode = "restomod", .lang = "de", .width = 640, .height = 480, .input = "joystick", .data = "data",
+                                  .edition = "own", .mods = 3 };
+    CHECK(usage_line_session_start(line, sizeof line, 1, &s) > 0);
+    CHECK(strstr(line, "\"input\":\"joystick\",\"data\":\"data\",\"edition\":\"own\",\"mods\":3}") != NULL);
+
+    const UsageSessionEnd e = { .seconds = 9, .races = 1, .screens = 1u << USAGE_SCREEN_CUSTOMIZE | 1u << USAGE_SCREEN_NETWORK | 1u << USAGE_SCREEN_MODS,
+                                .replays_seen = 2, .replays_saved = 1, .update = "opened" };
+    CHECK(usage_line_session_end(line, sizeof line, 1, &e) > 0);
+    CHECK(strstr(line, "\"races\":1,\"screens\":[\"customize\",\"network\",\"mods\"],\"replays_seen\":2,\"replays_saved\":1,\"update\":\"opened\"}") != NULL);
+
+    const UsageRaceEnd r = { .track = "city", .car = "rx7", .mode = "restomod", .kind = "single", .laps = 2, .result = "quit",
+                             .net = "host", .humans = 3, .drop = "others", .net_seq = 45, .weather = "snow", .light = "night",
+                             .mirror = 1, .rally = 1, .reverse = 1, .cheats = 1, .difficulty = "hard", .gearbox = "manual",
+                             .has_camera = 1, .camera = 0, .racers = 8, .fps = 144, .hz = 5000 };
+    CHECK(usage_line_race_end(line, sizeof line, 1, &r) > 0);
+    CHECK(strstr(line, "\"seconds\":0,\"net\":\"host\",\"humans\":3,\"drop\":\"others\",\"net_seq\":20,\"weather\":\"snow\",\"light\":\"night\","
+                       "\"mirror\":1,\"rally\":1,\"reverse\":1,\"cheats\":1,\"difficulty\":\"hard\",\"gearbox\":\"manual\",\"camera\":0,"
+                       "\"racers\":8,\"fps\":144,\"hz\":1000}") != NULL);
+    /* the defaults named are left out too */
+    const UsageRaceEnd d = { .track = "city", .car = "rx7", .mode = "stock", .kind = "single", .laps = 1, .result = "finished",
+                             .drop = "none", .weather = "clear", .light = "day", .difficulty = "original" };
+    CHECK(usage_line_race_end(line, sizeof line, 1, &d) > 0);
+    CHECK(strstr(line, "\"seconds\":0}") != NULL);
+    UsageRaceEnd bad = d;
+    bad.weather = "hail";
+    CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &bad), 0);
+
+    CHECK(usage_line_net_try(line, sizeof line, 5, "join", "no_answer", "lan") > 0);
+    CHECK(strcmp(line, "{\"type\":\"net_try\",\"ts\":5,\"role\":\"join\",\"result\":\"no_answer\",\"found\":\"lan\"}") == 0);
+    CHECK(usage_line_net_try(line, sizeof line, 5, "host", "ok", NULL) > 0);
+    CHECK(strstr(line, "found") == NULL);
+    CHECK_EQ_INT(usage_line_net_try(line, sizeof line, 5, "join", "192.168.1.2", NULL), 0);
+
+    const UsageWizard w = { .result = "done", .seconds = 70, .source = "iso", .mode = "restored", .retries = 12, .use_anyway = 1 };
+    CHECK(usage_line_wizard(line, sizeof line, 6, &w) > 0);
+    CHECK(strcmp(line, "{\"type\":\"wizard\",\"ts\":6,\"result\":\"done\",\"seconds\":70,\"source\":\"iso\",\"mode\":\"restored\",\"retries\":9,\"use_anyway\":1}") == 0);
+    const UsageWizard quit = { .result = "quit", .seconds = 3 };
+    CHECK(usage_line_wizard(line, sizeof line, 6, &quit) > 0);
+    CHECK(strcmp(line, "{\"type\":\"wizard\",\"ts\":6,\"result\":\"quit\",\"seconds\":3}") == 0);
+
+    static const char *const KEYS[] = { "gore", "my path/", "car_markers" };
+    CHECK(usage_line_settings(line, sizeof line, 7, "restomod", KEYS, 3) > 0);
+    CHECK(strcmp(line, "{\"type\":\"settings\",\"ts\":7,\"mode\":\"restomod\",\"keys\":[\"gore\",\"car_markers\"]}") == 0);
+    CHECK(usage_line_settings(line, sizeof line, 7, "stock", NULL, 0) > 0);
+    CHECK(strstr(line, "\"keys\":[]}") != NULL);
+    /* the machine's own keys never go */
+    static const char *const OWN[] = { "psx_dir", "profile", "light_edit" };
+    CHECK(usage_line_settings(line, sizeof line, 7, "stock", OWN, 3) > 0);
+    CHECK(strstr(line, "\"keys\":[]}") != NULL);
 }
 
 static void test_queue(void)
@@ -102,6 +162,20 @@ static void test_queue(void)
     CHECK(strstr(a, "{\"n\":204}\n") != NULL);
     CHECK(strcmp(usage_queue_after(a, USAGE_QUEUE_LINES), "") == 0);
     CHECK(strncmp(usage_queue_after(a, 2), "{\"n\":7}\n", 8) == 0);
+    /* and never more bytes than the queue holds: long lines push the oldest out sooner */
+    static char big[USAGE_LINE_MAX];
+    memset(big, 'x', sizeof big - 1);
+    big[0] = '{', big[sizeof big - 2] = '}', big[sizeof big - 1] = '\0';
+    a[0] = '\0';
+    usage_queue_add(a, "{\"n\":0}", b, sizeof b);
+    memcpy(a, b, strlen(b) + 1);
+    for (int i = 0; i < 40; i++) {
+        const size_t n = usage_queue_add(a, big, b, sizeof b);
+        CHECK(n > 0 && n < sizeof b);
+        memcpy(a, b, n + 1);
+    }
+    CHECK(strstr(a, "{\"n\":0}") == NULL);
+    CHECK(strlen(a) >= 2 * (sizeof big - 1));
 }
 
 static void test_id(void)
@@ -166,6 +240,7 @@ int main(void)
     test_only_listed_words();
     test_numbers_are_bounded();
     test_ids_of_content();
+    test_the_optional_fields();
     test_queue();
     test_id();
     test_batch();

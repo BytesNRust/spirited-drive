@@ -37,7 +37,19 @@ void port_usage_where(const char *where, const char *track, const char *mode);
 
 /* The events (nothing without consent). session_start once the menus are reached; session_end once, at a good exit, which also takes the mark away. */
 void port_usage_session_start(const UsageSessionStart *s);
-void port_usage_race_end(const UsageRaceEnd *r);
+void port_usage_race_end(const UsageRaceEnd *r);   /* a network one gets its number on the link (net_seq) */
+/* What the session counts, told in its end: a screen opened, a replay watched or saved, the update notice ("shown", then "opened" if it is) */
+void port_usage_screen(UsageScreen screen);
+void port_usage_replay_seen(void);
+void port_usage_replay_saved(void);
+void port_usage_update_notice(const char *what);
+/* A link opened: its races are numbered from 1 */
+void port_usage_link_opened(void);
+/* "net_try", the first USAGE_NET_TRIES of the session */
+void port_usage_net_try(const char *role, const char *result, const char *found);
+void port_usage_wizard(const UsageWizard *w);
+/* "settings": once, then only when the mode or the list changes */
+void port_usage_settings(const char *mode, const char *const *keys, int count);
 void port_usage_session_end(void);
 
 /* Starts sending what waits, unless a send is still out */
