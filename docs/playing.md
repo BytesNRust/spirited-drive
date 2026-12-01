@@ -37,8 +37,8 @@ and the rest is greyed out. Each addition below says which modes have it:
   - Page 2 — In-race options: speed units, no driving assists, bumper-view mirror, police radar in the exterior views,
     replay cameras in races, rival car markers, 3D render stats, dash box (the map, the gear lever or neither), 360
     camera, difficulty (Easy, Original, Hard);
-  - Page 3 — Miscellaneous: start screen (Game Mode, Network or Control Central), intro videos, updates and anonymous
-    stats, open the log folder, restore the mode's defaults.
+  - Page 3 — Miscellaneous: start screen (Game Mode, Network or Control Central), intro videos, open the log folder,
+    restore the mode's defaults; and **Updates and statistics** (Off, Only updates, Usage data; your usage ID and New usage ID).
   The typed cheat codes still work. In Restomod, with a cheat on, Control Central shows CHEATS ENABLED.
 - **Unlock level**: as in the original, level 1 opens the mirror tracks, the Warrior and Lost Vegas; level 2 adds the
   rally tracks, the reverse way round (Restomod) and, in Restomod, the Lunar Springs switch. Stock and Restored keep the level in
@@ -87,6 +87,11 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `stock.cfg`, `restored.cfg`, `restomod.cfg` | What the player changed in that mode, and only that |
 | `controls.cfg` | the bindings and axis settings |
 | `extras.cfg` | Customize Game's switches |
+| `stats.cfg` | which of the anonymous counters this install has already sent, so each goes once |
+| `usage.cfg` | only with **Usage data**: your consent and the random usage ID |
+| `usage_queue.cfg` | only with **Usage data**: the events not yet sent, one a line |
+| `running.cfg` | only with **Usage data**: there while a session runs, so the next start knows of one that closed unexpectedly |
+| `internal` | not made by the game: a file of this name marks what a machine of the developers sends |
 | `race_records.dat` | Restomod's records (`records.dat` and `free_records.dat`, from earlier versions, are only read once, to import them) |
 | `race_records_cars.dat` | Restomod's records by car: every race's records in a table per car by its `id` (`rx7`, `viper`, `warrior` for the stock cars; an added car's own, see `docs/modding.md`, *Adding a car*), beside `race_records.dat`, which still gets every race. The first time, `race_records.dat`'s rows are copied in, each to its car's table. `race_records_added.dat`, from the version before, is only read while there is no `race_records_cars.dat` |
 | `config.dat`, `Replay.rpl`, saved games | the game's own player file, the last replay and the saves |

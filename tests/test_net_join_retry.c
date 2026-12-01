@@ -22,6 +22,7 @@ static NetRuntime host;
 static NetSessionRecord hs;
 static int asked;                       /* the joins the host was asked for */
 static enum { LINK_FAILS, GIVEN_UP_WAITING } way;
+static int esc_held;                    /* the reads of Esc that find it down */
 
 static uint32_t ticks(void *ctx)
 {
@@ -74,7 +75,7 @@ static int32_t runtime_yield_none(void *ctx, int32_t fn, NetSession *s, uint8_t 
 static void yield(void *ctx) { (void)ctx, link_service(); }
 
 /* the platform under the game's library: no files, no keys, the transport's own clock */
-bool platform_key_down(int scancode) { return (void)scancode, false; }
+bool platform_key_down(int scancode) { return (void)scancode, esc_held > 0 && esc_held-- > 0; }
 uint8_t *platform_read_file(const char *path, size_t *size) { return (void)path, (void)size, NULL; }
 uint8_t *platform_read_user_file(const char *name, size_t *size) { return (void)name, (void)size, NULL; }
 bool platform_write_user_file(const char *name, const uint8_t *data, size_t size) { return (void)name, (void)data, (void)size, false; }
@@ -104,11 +105,17 @@ static void test_the_retry_asks_the_host_again(void)
     memcpy(address, hs.s.self, NET_ADDRESS);
     for (int attempt = 1; attempt <= 2; attempt++) {
         CHECK_EQ_INT(link_connect(address), 0);
+        CHECK_EQ_INT(link_connect_cancelled(), 0);               /* nobody backed out */
         for (int i = 0; i < 50; i++) link_service();
         CHECK_EQ_INT(asked, attempt);                            /* the host is asked each time */
         CHECK_EQ_INT(link_game.session.s.joined, 0);             /* and left again */
         CHECK_EQ_INT(net_bit_count(hs.s.server->players), 0);    /* with no seat kept for the guest */
     }
+
+    esc_held = 6;                                                /* the player backs out */
+    CHECK_EQ_INT(link_connect(address), 0);
+    CHECK_EQ_INT(link_connect_cancelled(), 1);
+    esc_held = 0;
 
     net_runtime_shutdown(&link_game.rt);
     net_runtime_shutdown(&host);

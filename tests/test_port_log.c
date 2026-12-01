@@ -156,6 +156,11 @@ static void test_unclean_marker(void)
     CHECK(strstr(text_of(one, text, sizeof text), "run 2\n") != NULL);       /* and in its place in the five */
     port_log("run 3\n");
     port_fatal("fatal\n");                       /* a fatal error ends the run on purpose: it says so, and that counts as an end */
+    CHECK_EQ_INT(port_log_fatal_ends(), 1);
+    port_log_fatal_went_on();                    /* one the game goes on after (a replay it cannot play) */
+    CHECK_EQ_INT(port_log_fatal_ends(), 0);
+    port_fatal("fatal\n");
+    CHECK_EQ_INT(port_log_fatal_ends(), 1);
     port_log_exit();
     CHECK(strstr(text_of(path, text, sizeof text), "exit: after a fatal error\n") != NULL);
     CHECK_EQ_INT(port_log_open_file(path), 1);

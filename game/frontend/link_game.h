@@ -80,6 +80,7 @@ int link_protocol(void);                           /* port: the network protocol
 RaceNetPlayers *link_players(const uint8_t *address);  /* 004428fc */
 int32_t link_host(const char *name);               /* 00442970 */
 int32_t link_connect(const uint8_t *address);      /* 00442ad0 */
+int link_connect_cancelled(void);                  /* port: the last link_connect ended because the player backed out with Esc */
 void link_give_up(void);                           /* 00446220 */
 void link_close(void);                             /* 004373c4's 00446220 when the network game ends */
 /* port: the picked race's host player, named by the join banners ("" none) */

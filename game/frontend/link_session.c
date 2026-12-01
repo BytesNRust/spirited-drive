@@ -155,10 +155,15 @@ static void c_message(void *ctx, uint32_t text, int32_t ticks)
     connect_in(ctx);
 }
 
+static int connect_cancelled;
+int link_connect_cancelled(void) { return connect_cancelled; }
+static void note_esc(void) { connect_cancelled |= link_esc() != 0; }
+
 static void c_service(void *ctx)
 {
     connect_out(ctx);
     link_service();
+    note_esc();
     connect_in(ctx);
 }
 
@@ -173,6 +178,7 @@ static int32_t c_join(void *ctx, const RaceNetLink *entry)
 {
     connect_out(ctx);
     const int32_t r = link_join(entry);
+    note_esc();
     connect_in(ctx);
     return r;
 }
@@ -190,6 +196,7 @@ static int32_t c_wait(void *ctx)
 {
     connect_out(ctx);
     const int32_t r = link_wait_step();
+    note_esc();
     connect_in(ctx);
     return r;
 }
@@ -211,6 +218,7 @@ static void c_release(void *ctx)
 int32_t link_connect(const uint8_t *address)
 {
     link_central_left_forget();   /* port: a new join is told its own way out */
+    connect_cancelled = 0;
     RaceNetConnect c;
     connect_in(&c);
     const RaceNetConnectOps ops = { &c, c_connect, c_message, c_service, c_reset, c_join, c_shut_down, c_deadline,

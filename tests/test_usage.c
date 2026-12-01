@@ -162,6 +162,8 @@ static void test_queue(void)
     CHECK(strstr(a, "{\"n\":204}\n") != NULL);
     CHECK(strcmp(usage_queue_after(a, USAGE_QUEUE_LINES), "") == 0);
     CHECK(strncmp(usage_queue_after(a, 2), "{\"n\":7}\n", 8) == 0);
+    /* a line a write cut short was never in a batch: only whole events are taken off */
+    CHECK(strcmp(usage_queue_after("{\"n\":1}\n{\"n\n{\"n\":2}\n{\"n\":3}\n", 2), "{\"n\":3}\n") == 0);
     /* and never more bytes than the queue holds: long lines push the oldest out sooner */
     static char big[USAGE_LINE_MAX];
     memset(big, 'x', sizeof big - 1);
