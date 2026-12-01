@@ -274,7 +274,17 @@ static int usage_curl(const char *url, const char *body)
     if (process == NULL) return 0;
     SDL_IOStream *const in = SDL_GetProcessInput(process);
     const size_t length = strlen(body);
-    const bool written = in != NULL && SDL_WriteIO(in, body, length) == length;
+    /* the pipe may take the body in parts (non-blocking): go on while it does, a bounded time (curl gives up after 5 s) */
+    size_t done = 0;
+    for (int waits = 0; in != NULL && done < length && waits < 1000;) {
+        const size_t n = SDL_WriteIO(in, body + done, length - done);
+        done += n;
+        if (n > 0) continue;
+        if (SDL_GetIOStatus(in) != SDL_IO_STATUS_NOT_READY) break;
+        SDL_Delay(5);
+        waits++;
+    }
+    const bool written = done == length;
     if (in != NULL) SDL_CloseIO(in);
     size_t size = 0;
     int code = -1;

@@ -112,16 +112,51 @@ int port_usage_id(char out[USAGE_ID_LEN + 1])
     return 0;
 }
 
+/* a file gone: emptied first, so one that cannot be removed now says nothing any more */
+static void discard(const char *name, const char *empty)
+{
+    if (!platform_user_file_exists(name)) return;
+    write_text(name, empty);
+    (void)platform_remove_user_file(name);
+}
+
 static void forget_queue(void)
 {
     sending = 0;
-    if (platform_user_file_exists(QUEUE_FILE)) (void)platform_remove_user_file(QUEUE_FILE);
+    discard(QUEUE_FILE, "");
+}
+
+/* what was counted for this session, which must not go out under a later consent or another ID */
+static void forget_session(void)
+{
+    started_at = 0;
+    races = link_races = net_tries = 0;
+    usage_counts_reset();
+}
+
+/* the queue's text; 0 when it is there and cannot be read now, so that nothing is written over it (one too long to be ours reads as empty) */
+static int read_queue(char *out, size_t cap)
+{
+    size_t size = 0;
+    uint8_t *const data = platform_read_user_file(QUEUE_FILE, &size);
+    const size_t n = data != NULL && size < cap ? size : 0;
+    if (n > 0) memcpy(out, data, n);
+    out[n] = '\0';
+    if (data != NULL) platform_free_file(data);
+    return data != NULL || !platform_user_file_exists(QUEUE_FILE);
+}
+
+static int lines_of(const char *text)
+{
+    int n = 0;
+    for (; *text != '\0'; text++) n += *text == '\n';
+    return n;
 }
 
 static void forget_mark(void)
 {
     mark[0] = '\0';
-    if (platform_user_file_exists(RUNNING_FILE)) (void)platform_remove_user_file(RUNNING_FILE);
+    discard(RUNNING_FILE, "");
 }
 
 void port_usage_set_enabled(int on)
@@ -130,15 +165,17 @@ void port_usage_set_enabled(int on)
         if (!port_usage_enabled()) write_consent(NULL, 0);
         return;
     }
-    if (platform_user_file_exists(CONSENT_FILE)) (void)platform_remove_user_file(CONSENT_FILE);
+    discard(CONSENT_FILE, "share=0\n");
     forget_queue();
     forget_mark();
+    forget_session();
 }
 
 void port_usage_new_id(void)
 {
     if (port_usage_enabled()) write_consent(NULL, 0);   /* the settings are told again under the next one */
     forget_queue();
+    forget_session();
 }
 
 /* 1 when events are kept: consent, and a build that counts */
@@ -151,9 +188,12 @@ static int keeping(void)
 static void keep(const char *line)
 {
     static char old[USAGE_QUEUE_MAX], now[USAGE_QUEUE_MAX];
-    read_text(QUEUE_FILE, old, sizeof old);
+    if (!read_queue(old, sizeof old)) return;
     (void)usage_queue_add(old, line, now, sizeof now);
     write_text(QUEUE_FILE, now);
+    /* what the queue's limit trimmed was its oldest, which may be out with a post: those are not there to be taken off at its answer */
+    const int trimmed = lines_of(old) + 1 - lines_of(now);
+    sending = trimmed < sending ? sending - trimmed : 0;
 }
 
 void port_usage_where(const char *where, const char *track, const char *mode)
@@ -203,8 +243,8 @@ void port_usage_race_end(const UsageRaceEnd *r)
 {
     char line[USAGE_LINE_MAX];
     UsageRaceEnd race = *r;
-    if (race.net != NULL) race.net_seq = ++link_races;
     if (!keeping()) return;
+    if (race.net != NULL) race.net_seq = ++link_races;
     races++;
     if (usage_line_race_end(line, sizeof line, ports->now(), &race) > 0) keep(line);
 }
@@ -282,8 +322,7 @@ void port_usage_poll(void)
     if (status < 0) return;
     if (usage_reply_drops(status)) {
         static char queue[USAGE_QUEUE_MAX];
-        read_text(QUEUE_FILE, queue, sizeof queue);
-        write_text(QUEUE_FILE, usage_queue_after(queue, sending));
+        if (read_queue(queue, sizeof queue)) write_text(QUEUE_FILE, usage_queue_after(queue, sending));
     }
     sending = 0;
 }

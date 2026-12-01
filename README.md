@@ -94,7 +94,8 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 ## Questions
 
 - **Can I play it like the original?** Yes: pick **Stock '96**.
-- **Does it send anything?** An update check at start-up and three anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. When the first run asks for your CD, its window says so before anything is sent. Turn them off in **Customize Game**, page 3, **Updates and anonymous stats**.
+- **Does it send anything?** An update check at start-up and a few anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. When the first run asks for your CD, its window says so before anything is sent. Turn them off in **Customize Game**, page 3, **Updates and anonymous stats**.
+- **Usage data** is separate and off unless you say yes (a new install is asked once): sessions, races and their settings, which screens and options you use, network games (never who you play with) and whether the game closed unexpectedly, linked only by a random ID made on your computer. No IP is stored. Switch it with **Customize Game**, page 3, **Share usage data**; the same page shows your ID, to ask for its data to be deleted.
 
 ## Help and feedback
 

@@ -64,6 +64,14 @@ def main(release, dev):
             check(agent == "spirited-drive", "user agent %r" % agent)
             check(body == BODY.encode(), "body %r" % body)
     Server.status, Server.seen = 204, []
+    # the largest body a batch makes arrives whole
+    Server.status, Server.seen = 204, []
+    big = '{"x":"' + "a" * 16370 + '"}'
+    p = subprocess.run([release, big], env=dict({k: v for k, v in os.environ.items() if k != "TNFS_NO_SEND"}, TNFS_USAGE_API_URL=url),
+                       capture_output=True, text=True, timeout=60)
+    check(p.stdout.strip() == "answer 204", "large body: %r" % p.stdout)
+    check([s[3] for s in Server.seen] == [big.encode()], "large body arrived: %r" % [len(s[3]) for s in Server.seen])
+    Server.status, Server.seen = 204, []
     check(run(release, url, no_send=True) == "answer 0", "TNFS_NO_SEND must answer 0")
     check(run(dev, url) == "answer 0", "a development build must answer 0")
     check(run(release, "https://example.invalid/") == "answer 0", "the test build reaches this machine only")
