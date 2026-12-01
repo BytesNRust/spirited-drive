@@ -15,7 +15,7 @@ static void test_lines(void)
                        "\"input\":\"gamepad\",\"data\":\"gamedata\"}") == 0);
     CHECK(usage_line_session_end(line, sizeof line, 1001, 125, 3) > 0);
     CHECK(strcmp(line, "{\"type\":\"session_end\",\"ts\":1001,\"seconds\":125,\"races\":3}") == 0);
-    const UsageRaceEnd r = { "coastal", "512tr", "stock", "head_to_head", 4, "finished", 2, 301 };
+    const UsageRaceEnd r = { "coastal", "512tr", "stock", "head_to_head", 4, "finished", 2, 301, NULL };
     CHECK(usage_line_race_end(line, sizeof line, 1002, &r) > 0);
     CHECK(strcmp(line, "{\"type\":\"race_end\",\"ts\":1002,\"track\":\"coastal\",\"car\":\"512tr\",\"mode\":\"stock\",\"kind\":\"head_to_head\","
                        "\"laps\":4,\"result\":\"finished\",\"position\":2,\"seconds\":301}") == 0);
@@ -31,11 +31,15 @@ static void test_lines(void)
 static void test_only_listed_words(void)
 {
     char line[USAGE_LINE_MAX];
-    UsageRaceEnd r = { "Edgar's road", "rx7", "stock", "single", 1, "finished", 1, 1 };
+    UsageRaceEnd r = { "my road", "rx7", "stock", "single", 1, "finished", 1, 1, NULL };
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
     r.track = "city", r.car = "my car";
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
     r.car = "rx7", r.kind = "championship";
+    CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
+    r.kind = "net";   /* a network race is one of the four kinds, with `net` beside */
+    CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
+    r.kind = "single", r.net = "someone";
     CHECK_EQ_INT(usage_line_race_end(line, sizeof line, 1, &r), 0);
     UsageSessionStart s = { "stock", "en\"", 640, 480, 0, "keyboard", "data" };
     CHECK_EQ_INT(usage_line_session_start(line, sizeof line, 1, &s), 0);
@@ -56,9 +60,9 @@ static void test_numbers_are_bounded(void)
     char line[USAGE_LINE_MAX];
     CHECK(usage_line_session_end(line, sizeof line, 1, 99999999, -4) > 0);
     CHECK(strstr(line, "\"seconds\":604800,\"races\":0}") != NULL);
-    const UsageRaceEnd r = { "vegas", "warrior", "restomod", "net", 500, "dnf", 12, -1 };
+    const UsageRaceEnd r = { "vegas", "warrior", "restomod", "single", 500, "dnf", 12, -1, "guest" };
     CHECK(usage_line_race_end(line, sizeof line, 1, &r) > 0);
-    CHECK(strstr(line, "\"laps\":99,\"result\":\"dnf\",\"position\":0,\"seconds\":0}") != NULL);
+    CHECK(strstr(line, "\"laps\":99,\"result\":\"dnf\",\"position\":0,\"seconds\":0,\"net\":\"guest\"}") != NULL);
 }
 
 static void test_ids_of_content(void)
@@ -148,7 +152,7 @@ static void test_replies(void)
     CHECK(usage_reply_drops(200));
     CHECK(usage_reply_drops(400));
     CHECK(usage_reply_drops(413));
-    CHECK(usage_reply_drops(429));
+    CHECK(!usage_reply_drops(429));
     CHECK(!usage_reply_drops(0));
     CHECK(!usage_reply_drops(404));
     CHECK(!usage_reply_drops(500));

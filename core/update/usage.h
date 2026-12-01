@@ -27,10 +27,11 @@ typedef struct {
 
 typedef struct {
     const char *track, *car;    /* usage_track / usage_car */
-    const char *mode, *kind;    /* kind: "time_trial" "head_to_head" "single" "tournament" "net" */
+    const char *mode, *kind;    /* kind: "time_trial" "head_to_head" "single" "tournament" */
     int laps;
     const char *result;         /* "finished" "quit" "dnf" */
     int position, seconds;      /* position 0: none */
+    const char *net;            /* "host" "guest" "watch"; NULL (left out) outside a network race */
 } UsageRaceEnd;
 
 typedef struct {
@@ -64,8 +65,9 @@ int usage_id_ok(const char *id);
  * nothing to send, or the id or the version cannot be. `version` in the API's form (update_api_version), `internal` 1 for a machine of ours. */
 int usage_batch(const char *queue, const char *id, const char *version, const char *platform, int internal, char *body, size_t cap);
 
-/* 1 when the lines sent are done with after the answer `status` (HTTP's; 0: no answer): taken (2xx), or refused for good (400, 413, 429 the day's
- * limit). Anything else (no network, 404 before the server has the endpoint, 5xx) keeps them for the next start. */
+/* 1 when the lines sent leave the queue after the answer `status` (HTTP's; 0: no answer): only on the server's word about that batch, taken (2xx) or
+ * never to be (400, 413: kept, it would hold back every later event). Anything else (no network, 404 before the server has the endpoint, 429 the
+ * day's limit, 5xx) keeps them. The queue's own limit (USAGE_QUEUE_LINES) is the one other way a line goes. */
 int usage_reply_drops(int status);
 
 #endif

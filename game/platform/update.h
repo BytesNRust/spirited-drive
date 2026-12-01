@@ -14,6 +14,7 @@
 #define TNFS_PLATFORM_UPDATE_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef enum {
     UPDATE_PENDING = 0,   /* not started, or the answer has not come yet */
@@ -37,6 +38,20 @@ void platform_stats_post(const char *event, const char *version);
 /* Waits, `max_ms` at the most, until every event posted has its sending program started: a run that ends right after a post (Quit at the wizard) would otherwise
  * take the thread with it before anything went out. Returns at once with nothing posted. */
 void platform_stats_flush(unsigned max_ms);
+
+/* Usage statistics v2 (game/sys/port_usage.h decides what and when). Starts one POST of `body` (the JSON) to our API on its own thread and returns:
+ * the system's curl, no shell, the body on its standard input; in a release build only and never with TNFS_NO_SEND set (then the answer is 0 at once).
+ * One at a time: nothing happens while one is out. */
+void platform_usage_post(const char *body);
+
+/* The last post's answer: -1 while it is out, else the HTTP status, 0 when there was none (no network, refused, nothing posted). */
+int platform_usage_answer(void);
+
+/* Waits, `max_ms` at the most, for that answer. */
+void platform_usage_wait(unsigned max_ms);
+
+/* 16 bytes of the system's random generator (the usage ID); 0 when it has none. */
+int platform_usage_random(uint8_t out[16]);
 
 /* Opens the latest release's download page in the player's browser; 0 when it could not. */
 int platform_open_releases_page(void);

@@ -12,7 +12,8 @@ static const char *const MODES[] = { "stock", "restored", "restomod", NULL };
 static const char *const LANGS[] = { "en", "de", NULL };
 static const char *const INPUTS[] = { "keyboard", "gamepad", NULL };
 static const char *const DATA[] = { "gamedata", "data", "original", NULL };
-static const char *const KINDS[] = { "time_trial", "head_to_head", "single", "tournament", "net", NULL };
+static const char *const KINDS[] = { "time_trial", "head_to_head", "single", "tournament", NULL };
+static const char *const NETS[] = { "host", "guest", "watch", NULL };
 static const char *const RESULTS[] = { "finished", "quit", "dnf", NULL };
 static const char *const WHERES[] = { "wizard", "menu", "race", "net", NULL };
 static const char *const PLATFORMS[] = { "windows", "macos", "linux", NULL };
@@ -85,13 +86,15 @@ int usage_line_session_end(char *out, size_t cap, int64_t ts, int64_t seconds, i
 
 int usage_line_race_end(char *out, size_t cap, int64_t ts, const UsageRaceEnd *e)
 {
-    if (!track_word(e->track) || !car_word(e->car) || !one_of(e->mode, MODES) || !one_of(e->kind, KINDS) || !one_of(e->result, RESULTS))
+    if (!track_word(e->track) || !car_word(e->car) || !one_of(e->mode, MODES) || !one_of(e->kind, KINDS) || !one_of(e->result, RESULTS) ||
+        (e->net != NULL && !one_of(e->net, NETS)))
         return fitted(out, cap, 0);
     const int position = e->position >= 0 && e->position <= 8 ? e->position : 0;
     return fitted(out, cap, snprintf(out, cap,
         "{\"type\":\"race_end\",\"ts\":%" PRId64 ",\"track\":\"%s\",\"car\":\"%s\",\"mode\":\"%s\",\"kind\":\"%s\",\"laps\":%d,"
-        "\"result\":\"%s\",\"position\":%d,\"seconds\":%d}",
-        ts, e->track, e->car, e->mode, e->kind, (int)within(e->laps, 0, 99), e->result, position, (int)within(e->seconds, 0, 86400)));
+        "\"result\":\"%s\",\"position\":%d,\"seconds\":%d%s%s%s}",
+        ts, e->track, e->car, e->mode, e->kind, (int)within(e->laps, 0, 99), e->result, position, (int)within(e->seconds, 0, 86400),
+        e->net ? ",\"net\":\"" : "", e->net ? e->net : "", e->net ? "\"" : ""));
 }
 
 int usage_line_crash(char *out, size_t cap, int64_t ts, const UsageCrash *e)
@@ -201,5 +204,5 @@ int usage_batch(const char *queue, const char *id, const char *version, const ch
 
 int usage_reply_drops(int status)
 {
-    return (status >= 200 && status < 300) || status == 400 || status == 413 || status == 429;
+    return (status >= 200 && status < 300) || status == 400 || status == 413;
 }

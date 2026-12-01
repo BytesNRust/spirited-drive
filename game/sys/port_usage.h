@@ -23,7 +23,7 @@ void port_usage_set_ports(const UsagePorts *ports);
 void port_usage_set_version(const char *version);
 
 int port_usage_enabled(void);
-/* Off forgets the ID, the queue and the session's mark */
+/* Off deletes the ID, the queue (a crash's event that waits too) and the session's mark: nothing of before is sent after a later Yes */
 void port_usage_set_enabled(int on);
 /* 1 and `out` filled when this install has an ID (it gets one at its first send) */
 int port_usage_id(char out[USAGE_ID_LEN + 1]);
@@ -42,7 +42,7 @@ void port_usage_session_end(void);
 
 /* Starts sending what waits, unless a send is still out */
 void port_usage_send(void);
-/* Takes the last send's answer, if it has come: the lines it covered leave the queue unless they are to be kept (usage_reply_drops) */
+/* Takes the last send's answer, if it has come. A line leaves the queue only here, on the server's word (usage_reply_drops) */
 void port_usage_poll(void);
 int port_usage_sending(void);
 

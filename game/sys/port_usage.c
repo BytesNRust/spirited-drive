@@ -149,6 +149,11 @@ void port_usage_where(const char *where, const char *track, const char *mode)
 
 void port_usage_start(void)
 {
+    if (!port_usage_enabled()) {   /* the switch Off: nothing waits, whoever turned it off */
+        forget_queue();
+        forget_mark();
+        return;
+    }
     if (!keeping()) return;
     char text[sizeof mark];
     read_text(RUNNING_FILE, text, sizeof text);
@@ -198,7 +203,8 @@ void port_usage_send(void)
 {
     static char queue[USAGE_QUEUE_MAX], body[USAGE_BODY_MAX + 1];
     char version[40], id[USAGE_ID_LEN + 1];
-    if (sending > 0 || !keeping() || !api_version(version, sizeof version)) return;
+    /* one post at a time, one whose answer nobody wants any more (a new ID) too */
+    if (sending > 0 || !keeping() || ports->answer() < 0 || !api_version(version, sizeof version)) return;
     read_text(QUEUE_FILE, queue, sizeof queue);
     if (queue[0] == '\0') return;
     if (!port_usage_id(id)) {
