@@ -1,5 +1,7 @@
 /* port: the Multiplayer screen in the game (net_tiles.h, net_journey.h): its picture from the CD, the games box of Join and Watch
  * (net_host.c), and the link game's calls (link_game.c). In every mode; it replaces the CD's Network Setup. */
+#include "game/frontend/usage_race.h"
+#include "game/sys/port_usage.h"
 #include "game/frontend/menu_glue_private.h"
 
 #include "formats/fsh.h"
@@ -254,9 +256,15 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
     return picked != 0;
 }
 
+/* the attempt under way, for what net_journey turns away before joining */
+static struct {
+    const char *role, *found;
+} tried;
+
 static void players(void *ctx, const NetPick *pick, int *racing, int *watching)
 {
     (void)ctx;
+    tried.found = usage_net_found(pick->address, link_game.rt.udp.hosts);
     const RaceNetPlayers *const p = link_players(pick->address);
     *racing = p != NULL ? p->count : 0;
     *watching = p != NULL ? p->viewers : 0;
@@ -266,6 +274,7 @@ static void say(void *ctx, NetSaying saying)
 {
     (void)saying;
     pointer_forget_presses();   /* a click already made would close the banner unread */
+    port_usage_net_try(tried.role, "no_room", tried.found);
     menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_NO_ROOM, resource_german()), TOLD);
 }
 
@@ -273,7 +282,18 @@ static int ask_to_watch(void *ctx, NetSaying saying)
 {
     (void)saying;
     pointer_forget_presses();   /* or answer the question */
-    return (int16_t)menu_glue_yes_no(ctx, net_text_of(NET_TEXT_FULL, resource_german())) != 0;
+    const int watch = (int16_t)menu_glue_yes_no(ctx, net_text_of(NET_TEXT_FULL, resource_german())) != 0;
+    if (!watch) port_usage_net_try(tried.role, "full", tried.found);
+    return watch;
+}
+
+/* an attempt's end for usage statistics v2; one that got in opens a link */
+static int told_try(const char *role, const char *result, const char *found)
+{
+    port_usage_net_try(role, result, found);
+    const int ok = strcmp(result, "ok") == 0;
+    if (ok) port_usage_link_opened();
+    return ok;
 }
 
 static int host_race(void *ctx)
@@ -281,25 +301,29 @@ static int host_race(void *ctx)
     pointer_forget_presses();
     link_game.view = 0;
     if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
+        told_try("host", "host_failed", NULL);
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
         return 0;
     }
     link_picked_name("");
-    return link_host(frontend_player_name) != 0;
+    return told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL);
 }
 
 static int join_race(void *ctx, const NetPick *pick, int watching)
 {
     pointer_forget_presses();
     link_game.view = (int16_t)(watching != 0);
+    const char *const role = watching ? "watch" : "join";
+    const char *const found = usage_net_found(pick->address, link_game.rt.udp.hosts);
     if (link_games(0) == NULL) {   /* the service opened again as a viewer's, or as a racer's */
+        told_try(role, "no_network", found);
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_NO_NETWORK, resource_german()), TOLD);
         return 0;
     }
     link_picked_name(pick->name);
     const int32_t in = link_connect(pick->address);
     link_picked_name("");
-    return in != 0;
+    return told_try(role, in != 0 ? "ok" : "no_answer", found);
 }
 
 /* --- the three tiles --- */
@@ -324,6 +348,7 @@ static int32_t journey(void *ctx, NetTile tile)
     Net *const n = ctx;
     static const char *const NAMES[NET_TILES] = { "host", "join", "watch" };
     const NetJourneyOps ops = { host_race, pick_race, players, say, ask_to_watch, join_race, n };
+    tried.role = tile == NET_TILE_WATCH ? "watch" : "join", tried.found = NULL;
     port_log("mark:network=%s\n", NAMES[tile]);
     compose(n, tile, tile);
     present();
@@ -359,6 +384,7 @@ int32_t menu_glue_network_game(void *ctx)
     (void)ctx;
     Net *const n = calloc(1, sizeof *n);
     if (n == NULL) return NET_TILES_LEAVE;
+    port_usage_screen(USAGE_SCREEN_NETWORK);
     n->active_word = (int16_t)pointer_active();
     n->chosen = NET_TILE_COUNT;
     art_load(n);
