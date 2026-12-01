@@ -845,3 +845,8 @@
 0.2 race_net_reopen
 930.0 net_quit_join_after
 0.1 net_others
+14 editor_status_bar
+15 editor_ui_io_paint
+2 editor_start_menu
+0.1 editor_value_help
+0.1 editor_status_log
