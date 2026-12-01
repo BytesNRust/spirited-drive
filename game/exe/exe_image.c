@@ -96,8 +96,8 @@ int exe_image_verify_against(const uint8_t *data, size_t len, long size, const c
     if (err && errsz)
         snprintf(err, errsz,
                  "NFS_WIN.EXE in %s is not the PC Special Edition build this port was made for (%s: size %lu, sha256 %s; "
-                 "expected size %ld, sha256 %s). The port reads its tables from that exact file; another release or a patched "
-                 "exe has them elsewhere. Choose the folder of the PC Special Edition CD.",
+                 "expected size %ld, sha256 %s). The port reads its tables from the builds it knows of that file (this one and the European "
+                 "English/German release); another release or a patched exe has them elsewhere. Choose the folder of the PC Special Edition CD.",
                  where ? where : "the data folder", same_size ? "the size is right, the digest is not" : "the size differs",
                  (unsigned long)len, hex, size, sha256);
     return -1;

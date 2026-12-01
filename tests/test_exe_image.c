@@ -155,6 +155,7 @@ static void test_verify(void)
     CHECK(strstr(err, "sha256") != NULL);
     CHECK(strstr(err, hex) != NULL);            /* the expected digest is in the message */
     CHECK(strstr(err, "another release") != NULL);
+    CHECK(strstr(err, "European") != NULL);     /* it does not claim the PC SE's build is the only one the port reads */
     b[0x310] ^= 1;
     CHECK(exe_image_verify_against(b, FILE_SIZE - 1, FILE_SIZE, hex, "dir", err, sizeof err) != 0);   /* the size alone */
     CHECK(strstr(err, "size") != NULL);
