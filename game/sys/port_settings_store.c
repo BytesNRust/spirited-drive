@@ -317,6 +317,15 @@ bool port_profile_reset(int p)
     return written;
 }
 
+bool port_profile_reset_keeping_updates(int p)
+{
+    if (p < 0 || p >= PROFILE_COUNT) return false;
+    const int saved = port_extras_of_profile(p).update_check;
+    const bool written = port_profile_reset(p);
+    port_updates_set_all(saved);
+    return written;
+}
+
 void port_updates_set_all(int on)
 {
     for (int p = 0; p < PROFILE_COUNT; p++) {

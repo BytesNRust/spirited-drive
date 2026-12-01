@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: see port_usage.h. */
 #include "game/sys/port_usage.h"
+#include "game/sys/port_settings.h"
 
 #include "game/platform/platform.h"
 #include "tnfs_version.h"
@@ -96,12 +97,16 @@ int port_usage_new_install(void)
     return 1;
 }
 
-int port_usage_enabled(void)
+/* usage.cfg's own word */
+static int consented(void)
 {
     char text[128], value[8];
     read_text(CONSENT_FILE, text, sizeof text);
     return value_of(text, "share", value, sizeof value) && strcmp(value, "1") == 0;
 }
+
+/* and not with update_check off: the one control writes both, so they differ only in files changed by hand, and Off wins */
+int port_usage_enabled(void) { return consented() && port_extras_load().update_check; }
 
 int port_usage_id(char out[USAGE_ID_LEN + 1])
 {
@@ -162,7 +167,7 @@ static void forget_mark(void)
 void port_usage_set_enabled(int on)
 {
     if (on) {
-        if (!port_usage_enabled()) write_consent(NULL, 0);
+        if (!consented()) write_consent(NULL, 0);
         return;
     }
     discard(CONSENT_FILE, "share=0\n");
@@ -173,7 +178,7 @@ void port_usage_set_enabled(int on)
 
 void port_usage_new_id(void)
 {
-    if (port_usage_enabled()) write_consent(NULL, 0);   /* the settings are told again under the next one */
+    if (consented()) write_consent(NULL, 0);   /* the settings are told again under the next one */
     forget_queue();
     forget_session();
 }
@@ -199,6 +204,7 @@ static void keep(const char *line)
 void port_usage_where(const char *where, const char *track, const char *mode)
 {
     char version[40], text[sizeof mark];
+    port_usage_poll();   /* a race starting or over: what the server has leaves the queue now, not only at a good end */
     if (!keeping() || !api_version(version, sizeof version)) return;
     snprintf(text, sizeof text, "where=%s\nversion=%s\n%s%s%s%s%s%s", where, version, track ? "track=" : "", track ? track : "",
              track ? "\n" : "", mode ? "mode=" : "", mode ? mode : "", mode ? "\n" : "");
@@ -325,4 +331,9 @@ void port_usage_poll(void)
         if (read_queue(queue, sizeof queue)) write_text(QUEUE_FILE, usage_queue_after(queue, sending));
     }
     sending = 0;
+}
+
+int usage_run_keeps(const char *no_send, const char *dry)
+{
+    return no_send == NULL || no_send[0] == '\0' || (dry != NULL && dry[0] != '\0');
 }

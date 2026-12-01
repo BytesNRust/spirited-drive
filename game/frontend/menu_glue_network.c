@@ -323,6 +323,7 @@ static int join_race(void *ctx, const NetPick *pick, int watching)
     link_picked_name(pick->name);
     const int32_t in = link_connect(pick->address);
     link_picked_name("");
+    if (in == 0 && link_connect_cancelled()) return 0;   /* the player's own Esc is not the game not answering */
     return told_try(role, in != 0 ? "ok" : "no_answer", found);
 }
 

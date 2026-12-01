@@ -39,5 +39,7 @@ bool port_mode_write(const PortSettings *s, const PortExtras *e, const char *kee
 bool port_mode_save(const PortSettings *s, const PortExtras *e);
 /* "Updates and statistics" is the machine's: update_check written in every mode's file that says otherwise */
 void port_updates_set_all(int on);
+/* port_profile_reset, with the saved update_check kept: it is the machine's, not the mode's */
+bool port_profile_reset_keeping_updates(int p);
 
 #endif

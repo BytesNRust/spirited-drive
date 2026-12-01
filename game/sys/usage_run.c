@@ -60,7 +60,7 @@ static void finish_send(void)
 
 void usage_run_end(void)
 {
-    if (!set_up || port_log_fatal_said()) return;
+    if (!set_up || port_log_fatal_ends()) return;
     set_up = 0;
     if (in_menus) tell_settings();
     port_usage_session_end();
@@ -72,9 +72,12 @@ void usage_run_end(void)
 
 void usage_run_setup(void)
 {
-    port_usage_set_ports(&OURS);
+    const char *dry = NULL;
 #ifdef TNFS_SOURCE_DIR
-    const char *const dry = getenv("TNFS_STATS_DRYRUN");
+    dry = getenv("TNFS_STATS_DRYRUN");
+#endif
+    if (usage_run_keeps(getenv("TNFS_NO_SEND"), dry)) port_usage_set_ports(&OURS);
+#ifdef TNFS_SOURCE_DIR
     if (dry != NULL && dry[0] != '\0') {
         port_usage_set_version(dry);
         port_usage_set_ports(&DRY);

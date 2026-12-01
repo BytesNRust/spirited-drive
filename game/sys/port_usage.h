@@ -57,6 +57,9 @@ void port_usage_send(void);
 void port_usage_poll(void);
 int port_usage_sending(void);
 
+/* 0 when a run keeps nothing: TNFS_NO_SEND set and no TNFS_STATS_DRYRUN. Neither an ID nor a queue is written under it. */
+int usage_run_keeps(const char *no_send, const char *dry);
+
 /* the state forgotten, not the files (the tests: as a program's new start) */
 void port_usage_reset_for_tests(void);
 
