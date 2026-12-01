@@ -74,25 +74,16 @@ One screen for everything the original hid behind typed codes and for what we ad
 
 ## Install
 
-**macOS**
+Download the file for your system from the [latest release](https://github.com/BytesNRust/spirited-drive/releases/latest):
 
-1. Download the `.dmg` from the [latest release](https://github.com/BytesNRust/spirited-drive/releases/latest). It is one app for both Apple Silicon and Intel Macs, macOS 11 or later.
-2. Open the DMG and drag **Spirited Drive** to Applications.
-3. **The first time only**, macOS will say it cannot check the app, because it is not notarized by Apple. Right-click the app, choose **Open**, then **Open** again. On recent macOS: try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
-4. On first start the app asks for your game: choose the CD, a folder with its files, or an ISO image. It copies what it needs, and you can put the CD away.
+| System | File |
+|---|---|
+| macOS 11 or later, Apple Silicon and Intel | `.dmg` |
+| Windows 10 or 11, 64-bit | `-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `.deb` |
+| Other Linux distributions, 64-bit | `.AppImage` |
 
-
-**Windows 10 or 11, 64-bit**: the app is not signed yet either, so the first time Windows warns that it is from an unknown publisher: choose **More info**, then **Run anyway**. For network races, allow the game through the Windows firewall if it asks.
-
-**Linux, 64-bit (x86_64)**, from the [latest release](https://github.com/BytesNRust/spirited-drive/releases/latest)
-
-- **Debian-based distributions** (Debian 12, Ubuntu 22.04 or newer, including those based on them, such as Linux Mint): download
-  the `.deb` and open it with your software installer, or run
-  `sudo apt install ./Spirited-Drive-*-linux-amd64.deb`. Spirited Drive appears in the
-  applications menu.
-- **Any other distribution:** download the `.AppImage`, make it
-  executable (`chmod +x`) and run it. It needs FUSE (the `fuse3` package on most systems); if
-  you cannot install it, run the file with `--appimage-extract-and-run`.
+On the first start, point the game at your CD, a folder with its files, or an ISO image. The apps are not signed yet, so macOS and Windows ask you to allow them the first time. Step by step, with what to do if something goes wrong: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**.
 
 Updates: the game tells you when a new version is out.
 

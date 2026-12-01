@@ -4,37 +4,18 @@ mirror on reversed tracks, and makes the log more useful for bug reports.
 
 ## Install
 
-**macOS** (11 or later, Apple Silicon and Intel)
-1. Download `Spirited-Drive-0.11.0-macos.dmg`, open it and drag **Spirited Drive** to Applications.
-2. The first time, macOS will say it cannot check the app. Right-click the app, **Open**, then
-   **Open** again; or System Settings → Privacy & Security → **Open Anyway**.
+Download the file for your system below:
 
-**Windows 10 or 11, 64-bit**
-1. Download `Spirited-Drive-0.11.0-windows-x64-setup.exe` and run it. It needs no administrator:
-   it installs for you alone, in `%LOCALAPPDATA%\Programs\Spirited Drive`, and adds Spirited Drive
-   to the Start menu.
-2. The first time, Windows will warn that the app is from an unknown publisher, because it is not
-   signed yet: **More info**, then **Run anyway**.
+| System | File |
+|---|---|
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.11.0-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.11.0-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.11.0-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.11.0-linux-x86_64.AppImage` |
 
-No installer? Download `Spirited-Drive-0.11.0-windows-x64.zip` instead, unzip it anywhere you can
-write to (not Program Files) and run **Spirited Drive**. Same game, same warning.
+On the first start, point the game at your CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content. The apps are not signed yet, so macOS and Windows ask you to allow them the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
-**Linux, 64-bit (x86_64)**
-- **Debian-based distributions** (Debian 12, Ubuntu 22.04 or newer, including those based on them, such as Linux Mint): download
-  `Spirited-Drive-0.11.0-linux-amd64.deb` and open it with your software installer, or run
-  `sudo apt install ./Spirited-Drive-0.11.0-linux-amd64.deb`. Spirited Drive appears in the
-  applications menu.
-- **Any other distribution:** download `Spirited-Drive-0.11.0-linux-x86_64.AppImage`, make it
-  executable (`chmod +x`) and run it. It needs FUSE (the `fuse3` package on most systems); if
-  you cannot install it, run the file with `--appimage-extract-and-run`.
-
-`SHA256SUMS.txt` lists the checksum of every download, for all three systems.
-
-On first start, point the game at your CD, folder or ISO. It copies what it needs. You need your own copy of the game: the PC Special Edition CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content.
-
-**Updating?** On macOS, replace the old app. On Windows, run the new installer: it updates the old version in place. With the zip, delete the old Spirited Drive folder and unzip the new one in its place; do not unzip over it, because files a version removed would stay. On Linux, install the new .deb over the old one, or replace the AppImage file. Your profile, settings, records, mods and copied game files are kept (on Windows in `%APPDATA%\Spirited Drive`, on Linux in `~/.local/share/Spirited Drive`; no installer or uninstaller touches them).
-
-**Uninstalling** on Windows: Settings → Apps → Spirited Drive. On Linux: `sudo apt remove spirited-drive`, or delete the AppImage. Your player folder stays.
+**Updating?** Install the new version over the old one; your profile, settings and records are kept. With the Windows zip, delete the old folder first: don't unzip over it.
 
 ## New in 0.11.0
 
