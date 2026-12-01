@@ -293,7 +293,7 @@ static void test_page_three_is_miscellaneous(void)
     int n = keys_to_row(keys, ROW_FIRST_P3);
     n = downs(keys, n, ROWS_P3);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P3, 6);
+    CHECK_EQ_INT(ROWS_P3, 8);
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Miscellaneous"));
@@ -410,8 +410,12 @@ static void test_up_from_cancel_reaches_the_last_switch(void)
     keys[n++] = UP;                                        /* Restore profile defaults, the last row */
     keys[n++] = UP;                                        /* Star us on GitHub */
     keys[n++] = UP;                                        /* Open the log folder */
-    keys[n++] = UP;                                        /* Updates and anonymous stats, the last switch */
+    keys[n++] = UP;                                        /* New usage ID */
+    keys[n++] = UP;                                        /* Share usage data */
+    keys[n++] = UP;                                        /* Updates and anonymous stats */
     keys[n++] = RIGHT;                                     /* off */
+    keys[n++] = DOWN;                                      /* Share usage data */
+    keys[n++] = DOWN;                                      /* New usage ID */
     keys[n++] = DOWN;                                      /* the log folder row */
     keys[n++] = DOWN;                                      /* the Star row */
     keys[n++] = DOWN;                                      /* the Restore row */
@@ -568,7 +572,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = downs(keys, n, downs_to_done(ROW_FOLLOW_CAMERA));
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 8);   /* before Difficulty, the last row of In-race options, and Miscellaneous' six */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 10);   /* before Difficulty, the last row of In-race options, and Miscellaneous' eight */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);

@@ -214,7 +214,7 @@ static void test_page_3_has_a_blank_line_after_intro_video(void)
     CHECK_EQ_INT(style_in(&r.fake, "Intro video"), STYLE_CREAM);
     CHECK_EQ_INT(y_in(&r.fake, "Intro video") - y_in(&r.fake, "Start Screen"), PITCH);
     CHECK_EQ_INT(y_in(&r.fake, "Updates and anonymous stats") - y_in(&r.fake, "Intro video"), 2 * PITCH);   /* the blank */
-    CHECK_EQ_INT(y_in(&r.fake, "Open the log folder") - y_in(&r.fake, "Updates and anonymous stats"), PITCH);
+    CHECK_EQ_INT(y_in(&r.fake, "Open the log folder") - y_in(&r.fake, "Updates and anonymous stats"), 3 * PITCH);   /* the two usage rows between */
     CHECK_EQ_INT(y_in(&r.fake, "Star us on GitHub") - y_in(&r.fake, "Open the log folder"), PITCH);
     CHECK_EQ_INT(y_in(&r.fake, "Restore profile defaults") - y_in(&r.fake, "Star us on GitHub"), 2 * PITCH);   /* the second blank: Restore stands apart */
     CHECK(y_in(&r.fake, "Restore profile defaults") + LINE <= BUTTONS_TOP);
