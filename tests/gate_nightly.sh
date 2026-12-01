@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The nightly full Gate: tools/gate_full_green.sh (has this commit a green full Gate on main?), tools/gate_plan.sh (what a run of gate.yml does) and tools/gate_base.sh (the
-# pictures' reference and the menus meant to differ) with a made-up GitHub (gh) and a scratch git repository, and the workflows that use them: gate.yml (schedule, title, options), release.yml (no release without that green run), build-test.yml (the packages, with no data). No network.
+# pictures' reference and the menus meant to differ) with a made-up GitHub (gh) and a scratch git repository, and the workflows that use them: gate.yml (schedule, title, options), release.yml (no release without the commit's green runs: tools/gate_release_green.sh), build-test.yml (the packages, with no data). No network.
 # usage: gate_nightly.sh REPO
 set -u
 repo=${1:?usage: gate_nightly.sh REPO}
@@ -65,6 +65,52 @@ plan EVENT=schedule FULL=true "FAKE_TITLES=Gate · full"
 says run=false full=true
 plan EVENT=schedule FULL=true FAKE_GH_FAILS=1
 says run=true   # not known: run it, never skip on a doubt
+
+# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (a candidate's, or a full one on main) and a green Checks run by hand (Windows and macOS)
+cat > "$work/gh_rel" <<'SH'
+#!/bin/sh
+echo "$*" >> "$W/asked"
+[ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
+case "$*" in
+*"-w nightly-checks.yml"*) [ -z "${FAKE_CHECKS_NIGHT:-}" ] || echo "$FAKE_CHECKS_NIGHT" ;;
+*"-w checks.yml"*) echo "${FAKE_CHECKS:-0}" ;;
+*"--branch gate-candidate"*) echo "${FAKE_CANDIDATE-0}" ;;
+*"--commit"*) [ -z "${FAKE_TITLES:-}" ] || echo "$FAKE_TITLES" ;;
+*) [ -z "${FAKE_NIGHT:-}" ] || echo "$FAKE_NIGHT" ;;
+esac
+SH
+chmod +x "$work/gh_rel"
+release() {   # release ENV...: gate_release_green.sh on $sha; its status in $rc, its output in $out
+    rm -f "$work/asked"
+    out=$(env W="$work" GH="$work/gh_rel" "$@" sh "$repo/tools/gate_release_green.sh" $sha 2>&1)
+    rc=$?
+}
+release FAKE_CANDIDATE=1 FAKE_CHECKS=1
+[ $rc -eq 0 ] || fail "a green candidate Gate and Checks are status $rc: $out"
+for word in "-w gate.yml --branch gate-candidate -e push --commit $sha --status success" "-w checks.yml -e workflow_dispatch --commit $sha --status success"; do
+    grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
+done
+printf '%s\n' "$out" | grep -q '::warning::' && fail "a warning with no red night: $out"
+release FAKE_CHECKS=1 "FAKE_TITLES=Gate · full"
+[ $rc -eq 0 ] || fail "a green full Gate on the commit does not count (status $rc): $out"
+release FAKE_CHECKS=1 FAKE_TITLES=Gate
+[ $rc -eq 1 ] || fail "released with no green Gate (status $rc): $out"
+release FAKE_CANDIDATE=1
+[ $rc -eq 1 ] || fail "released with no green Checks (status $rc): $out"
+release FAKE_GH_FAILS=1
+[ $rc -eq 2 ] || fail "a gh that fails is status $rc, not 2: $out"
+release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_NIGHT=failure 123 abcdef"
+[ $rc -eq 0 ] || fail "a red night blocks the release (status $rc): $out"
+printf '%s\n' "$out" | grep -q '::warning::.*full Gate.*failure.*123' || fail "a red night is not said: $out"
+release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_NIGHT=success 124 abcdef"
+printf '%s\n' "$out" | grep -q '::warning::' && fail "a warning for a green night: $out"
+release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_CHECKS_NIGHT=failure 125 abcdef"
+[ $rc -eq 0 ] || fail "red Nightly Checks block the release (status $rc): $out"
+printf '%s\n' "$out" | grep -q '::warning::.*Nightly Checks.*failure.*125' || fail "red Nightly Checks are not said: $out"
+release FAKE_CANDIDATE= FAKE_CHECKS=1
+[ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
+release FAKE_CANDIDATE=1 FAKE_CHECKS=x
+[ $rc -eq 2 ] || fail "an answer that is no count passed for green Checks (status $rc): $out"
 
 # the pictures' reference and the menus meant to differ (gate_base.sh), in a scratch repository: old - mid (a menu meant to differ) - main - batch (another)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -133,9 +179,9 @@ dirty=$(grep -n 'nix develop .*tee build\.log' "$gate" | grep -v -- '--no-warn-d
 has "$bt" "  workflow_call:"
 bad=$(grep -nE 'environment:|cd-data|secrets\.' "$bt" || true)
 [ -z "$bad" ] || fail "build-test.yml, called by the Gate, holds the data's names: $bad"
-has "$rel" 'sh tools/gate_full_green.sh "$GITHUB_SHA"'
-awk '/^  on-main:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: read/ { p = 1 } on && /gate_full_green\.sh/ { g = 1 } END { exit !(p && g) }' "$rel" ||
-    fail "release.yml's job on-main does not ask for the green full Gate with 'actions: read'"
+has "$rel" 'sh tools/gate_release_green.sh "$GITHUB_SHA"'
+awk '/^  on-main:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: read/ { p = 1 } on && /gate_release_green\.sh/ { g = 1 } END { exit !(p && g) }' "$rel" ||
+    fail "release.yml's job on-main does not ask for the commit's green runs with 'actions: read'"
 
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"

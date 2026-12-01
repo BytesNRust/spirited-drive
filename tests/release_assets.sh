@@ -24,8 +24,30 @@ grep -q 'gh release create "\$GITHUB_REF_NAME"' "$rel" || bad "the release workf
 grep -q -- '--draft' "$rel" || bad "the release is not a draft"
 grep -q -- '--verify-tag' "$rel" || bad "the release does not verify the tag exists"
 grep -q 'gh release upload' "$rel" && bad "something uploads into a release after it was created: the wait loop is gone, the one publish job creates it whole"
-grep -q 'needs: \[on-main, nightly, build-macos, build-windows, build-linux\]' "$rel" || bad "the publish job does not need the on-main check, the nightly checks and every build"
-grep -q 'uses: ./.github/workflows/nightly-checks.yml' "$rel" || bad "the release does not run the nightly checks on the tagged commit"
+grep -q 'needs: \[on-main, build-macos, build-windows, build-linux\]' "$rel" || bad "the publish job does not need the on-main check and every build"
+# the release builds and checks the packages; the tests ran on the commit before it reached main (on-main asks for those runs)
+grep -v '^ *#' "$rel" | grep -q 'nightly-checks\|ctest' && bad "the release repeats tests: the candidate Gate and Checks ran them on this commit"
+for check in 'check_dmg_contents.sh dist' 'installer_smoke.sh dist' 'mods-list' 'appimage_smoke.sh dist' 'lintian --fail-on' 'sha256sum'; do
+    grep -q -- "$check" "$rel" || bad "the release no longer checks its files ($check)"
+done
+# only checked downloads come from a cache, and a release writes none. A cache is unpacked wherever its archive says (tar -P), before anything can check it: only
+# the job "downloads", which builds nothing, restores one; the builds take its files as the run's artifact and check them again
+grep -q 'actions/cache/save\|actions/cache@' "$rel" && bad "the release writes a cache"
+restores_outside=$(awk '/^  [a-z][a-z0-9-]*:$/ { job = $1 } /uses: actions\/cache/ && job != "downloads:" { print job }' "$rel")
+[ -z "$restores_outside" ] || bad "a release job that builds restores a cache: $restores_outside"
+grep -q 'uses: actions/cache/restore' "$rel" || bad "the release's downloads job does not restore the cache"
+grep -v '^ *#' "$rel" | grep -q 'curl .*appimagetool\|fetch .*libsdl-org' && bad "the release downloads past tools/fetch_pinned.sh"
+for job in build-macos build-linux; do
+    body=$(awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$rel")
+    printf '%s\n' "$body" | grep -q '^    needs: downloads$' || bad "$job does not wait for the downloads"
+    printf '%s\n' "$body" | grep -q 'name: pinned-downloads' || bad "$job does not take the downloads artifact"
+    printf '%s\n' "$body" | grep -q 'tools/fetch_pinned.sh sdl' || bad "$job does not check SDL's sources again"
+done
+grep -q 'tools/fetch_pinned.sh appimage "$RUNNER_TEMP/pinned/appimage-tools"' "$rel" || bad "the Linux job does not check appimagetool again"
+grep -q 'actions/cache/save' .github/workflows/build-test.yml && grep -q 'tools/fetch_pinned.sh appimage' .github/workflows/build-test.yml || bad "Build Test does not fill the downloads' cache the release restores"
+for key in pinned-appimage- pinned-sdl-; do
+    [ "$(grep -h "key: $key" "$rel" | sed 's/^ *//' | sort -u)" = "$(grep -h "key: $key" .github/workflows/build-test.yml | sed 's/^ *//' | sort -u)" ] || bad "the release and Build Test do not use the same $key key"
+done
 grep -q 'merge-base --is-ancestor "\$GITHUB_SHA" origin/main' "$rel" || bad "the release does not check the tagged commit is an ancestor of origin/main"
 [ "$(grep -c 'contents: write' "$rel")" = 1 ] || bad "more than one job (or none) may write to the repository: only publish may"
 grep -q 'dist/\*.dmg' "$rel" && grep -q 'dist/\*.zip' "$rel" || bad "the release does not offer the DMG and the zip"

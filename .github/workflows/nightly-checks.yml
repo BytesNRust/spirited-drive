@@ -4,7 +4,7 @@
 # warning fails the build. ccache keeps the objects between runs: this job saves the cache on main, and the branches' checks restore it.
 # As in checks.yml, ctest's times are kept from run to run (a key per job of its own, "nightly-..."), so the longest tests start first.
 # Tests that need the CD's data skip themselves (there is no game data in CI).
-# Also callable (workflow_call): the Release workflow runs it on the tagged commit. Every job is read-only (permissions: contents: read; the ccache is saved only on main).
+# Every job is read-only (permissions: contents: read; the ccache is saved only on main).
 # Jobs: macos (the matrix above), linux (release and sanitizers), game-only, windows-downloads (the Windows downloads' configuration: every test and the zip runs by itself), and the update notice's
 # "local" part on macOS, Windows and Linux (update-infra-local-*; the live part is check-app-update-infra.yml).
 name: Nightly Checks
@@ -13,15 +13,14 @@ on:
   schedule:
     - cron: '17 3 * * *'   # 03:17 UTC, on main
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: nightly-checks-${{ github.ref }}
-  # a newer run on the same ref cancels the older one, except on a tag: called by the Release workflow it must never be cut
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # a newer run on the same ref cancels the older one
+  cancel-in-progress: true
 
 env:
   TNFS_NO_SEND: "1"                                        # no run of ours reaches the counters (game/platform/sdl3/update_sdl3.c)
@@ -181,8 +180,8 @@ jobs:
           key: ctest-cost-nightly-linux-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The release's own configuration, tested every night: the downloads are the game only (-DTNFS_EDITOR=OFF) and a release build keeps no source-tree
-  # data fallbacks (-DTNFS_RELEASE=ON); the tag workflows build and test exactly so, and nothing else here does, so a test that assumed Studio or the
-  # source tree would show only on a tag. Apple Silicon alone, one job. (The tag workflows build it too.)
+  # data fallbacks (-DTNFS_RELEASE=ON); the release builds exactly so but runs no tests, and nothing else does, so a test that assumed Studio or the
+  # source tree would show only on a tag. Apple Silicon alone, one job.
   game-only:
     name: macos · downloads build
     runs-on: macos-15
@@ -345,8 +344,6 @@ jobs:
   # to ours: it counts no start in the API's totals. The live part is check-app-update-infra.yml.
   update-infra-local-macos:
     name: update notice · local servers (macos)
-    # not on a tag: CMakeLists.txt refuses an update test build on a tagged commit (a tag is a release); Release's own call skips these
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -373,8 +370,6 @@ jobs:
 
   update-infra-local-windows:
     name: update notice · local servers (windows)
-    # not on a tag: CMakeLists.txt refuses an update test build on a tagged commit (a tag is a release); Release's own call skips these
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: windows-2025
     timeout-minutes: 40
     defaults:
@@ -412,8 +407,6 @@ jobs:
 
   update-infra-local-linux:
     name: update notice · local servers (linux)
-    # not on a tag: CMakeLists.txt refuses an update test build on a tagged commit (a tag is a release); Release's own call skips these
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     env:
       UPDATE_TEST_VERSION: "0.0.1"
       SDL_VIDEO_DRIVER: dummy

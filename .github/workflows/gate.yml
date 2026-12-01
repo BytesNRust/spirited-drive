@@ -6,8 +6,8 @@
 # from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed).
 # Never on pull_request_target.
 # The full Gate, named "Gate · full": on main every night, or by hand with `full`. Everything at once: Linux with LeakSanitizer, Apple Silicon and Intel (the menus there too), and
-# the packages (build-test.yml, which has no data). A night whose commit already has a green one runs nothing (tools/gate_plan.sh). A red one does not hold the next batch, but no
-# tag is released without a green one on its commit (release.yml). The menus meant to differ since the last green Gate on main are the batches' "Expected-Menus:" lines.
+# the packages (build-test.yml, which has no data). A night whose commit already has a green one runs nothing (tools/gate_plan.sh). A red one holds neither the next batch nor a
+# release (release.yml asks for the commit's candidate Gate and Checks, and only warns of a red night). The menus meant to differ since the last green Gate on main are the batches' "Expected-Menus:" lines.
 name: Gate
 run-name: ${{ (github.event_name == 'schedule' || inputs.full) && 'Gate · full' || 'Gate' }}
 
