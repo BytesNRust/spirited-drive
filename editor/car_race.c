@@ -580,6 +580,11 @@ int car_race_force_max_look(const char *user, char *why, size_t why_cap)
     return car_race_force_lines(user, lines, why, why_cap);
 }
 
+int car_race_force_light(const char *user, char *why, size_t why_cap)
+{
+    return car_race_force_lines(user, "lamp_halos=1\nshine_soft=1\nreflectors=1\nheadlight_beams=1\nsun_shadow=1\n", why, why_cap);
+}
+
 int car_race_force_lines(const char *user, const char *forced, char *why, size_t why_cap)
 {
     static const char *const NAMES[] = { "port.cfg", "restomod.cfg" };
