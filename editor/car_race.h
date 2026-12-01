@@ -82,6 +82,7 @@ typedef struct {
     int night;
     int cockpit;             /* a photo from the dash (view kind 0) instead of the follow view; only for a car you drive: the others have no cockpit */
     int gauge_set, gauge_light;   /* gauge_set: TNFS_GAUGE_LIGHT=gauge_light (0..5; 0 is the exe's white, 5 the car's own dash_color.png) is given; else the profile's (Restomod's 5) */
+    int weather;             /* RaceLook's: > 0 gives TNFS_WEATHER, and rain or storm TNFS_WIPERS=1 */
     int slot;                /* the slot the camera follows (TNFS_FOLLOW_CAR); 0 for the player's */
     uint32_t seed;           /* TNFS_DRIVE_SEED; 0 for the game's own */
     int photo_ticks;         /* > 0: headless, the frame after that many ticks in `shot`; 0: a race in a window */
@@ -119,7 +120,11 @@ typedef struct {
     int paint_model;      /* the car's race model 0..11 whose paint is chosen (with `paint` > 0) */
     int paint;            /* the game's car_paint digit: 0 the project's own colours (nothing written), 2 + k the catalogue's paint k (Preview's colour) */
     int format;           /* the screen's shape (Preview's dash photos): 0 the profile's own, 1 16:9, 2 21:9 */
+    int weather;          /* 0 clear (the default), 1 fog, 2 rain, 3 storm: rain and storm turn the wipers on (the dash's blades, owner 2026-12-01) */
 } RaceLook;
+enum { RACE_WEATHERS = 4 };
+/* the look's weather as the Studio shows it ("Clear", "Fog", "Rain", "Storm"); NULL out of range */
+const char *car_race_weather_name(int weather);
 RaceLook car_race_look_default(void);
 /* what is off in `look`, for the summary: "Reflections, Texture filter off, 640x480"; "" when all is on at scale 2 */
 void car_race_look_off(const RaceLook *look, char *out, size_t cap);

@@ -86,6 +86,7 @@ typedef struct {
     const char *track, *race_png;   /* --track STEM, --race-png FILE: the track and where the photo is also written */
     const char *race_off;   /* --race-off reflections,car_colours,soft_shadow,texture_filter: the Race look's switches off, for a headless photo */
     int race_scale;         /* --race-scale 1|2: its render scale (0: the default) */
+    int race_weather;       /* --race-weather clear|fog|rain|storm: the look's weather, + 1 (0: not given) */
     int race_cockpit;       /* --race-view cockpit: a photo from the dash (follow, the default, is 0) */
     int gauge_light;        /* --gauge-light 0..5 (a cockpit photo's night dash), 0 for none given; stored as the value + 1 */
     const char *card_backdrop;   /* --card-backdrop FILE: the card photo's backdrop is that PNG */
@@ -113,7 +114,7 @@ static int usage(void)
                     "[--install] [--select N] [--edit] [--set KEY=VALUE] [--ask quit|new|open|opencar|export] [--shot OUT.png]\n"
                     "       [--export-car FOLDER [--into PARENT]] [--cd DIR] [--port-data DIR] [--workspace DIR] [--pick FOLDER] [--convert-psd] [--psd-root DIR] [--race-photo [--photo-view] [--night] [--track STEM] [--race-png OUT.png] [--race-off reflections,car_colours,soft_shadow,texture_filter] [--race-scale 1|2] [--race-view follow|cockpit] [--gauge-light 0..5]]\n"
                     "       [--mask NAME] [--paint N] [--view day|night] [--lights head,side,brake,reverse,police] [--night-light PERCENT] [--night-tint R,G,B] [--preview-tex NAME] [--changes] [--card-backdrop FILE.png] [--add-photo FILE.png]...\n"
-                    "       [--test-drive [--race-off ...] [--race-scale 1|2]] [--wheels still|slow|fast] [--window WxH] [--reset-layout] [--light-dir DIR] [--art-dir DIR] [--ask light [--light TRACK:TIME:NODE] [--light-view 0..5] [--light-hud 0|1] [--compare off|before|four]] [--steps STEP,...]\n");
+                    "       [--test-drive [--race-off ...] [--race-scale 1|2] [--race-weather clear|fog|rain|storm]] [--wheels still|slow|fast] [--window WxH] [--reset-layout] [--light-dir DIR] [--art-dir DIR] [--ask light [--light TRACK:TIME:NODE] [--light-view 0..5] [--light-hud 0|1] [--compare off|before|four]] [--steps STEP,...]\n");
     return 0;
 }
 
@@ -192,6 +193,12 @@ static int parse_args(int argc, char **argv, Options *o)
             if (strcmp(v, "1") != 0 && strcmp(v, "2") != 0) return usage();   /* 1 (640x480) or 2 (1280x960), nothing else */
             o->race_scale = v[0] - '0';
         }
+        else if (strcmp(argv[i], "--race-weather") == 0 && has_value) {
+            const char *v = argv[++i];
+            for (int w = 0; w < RACE_WEATHERS && o->race_weather == 0; ++w)
+                if (strcasecmp(v, car_race_weather_name(w)) == 0) o->race_weather = w + 1;
+            if (o->race_weather == 0) return usage();   /* clear, fog, rain or storm */
+        }
         else if (strcmp(argv[i], "--light-dir") == 0 && has_value) o->light_dir = path_expand_arg(argv[++i]);
         else if (strcmp(argv[i], "--art-dir") == 0 && has_value) o->art_dir = path_expand_arg(argv[++i]);
         else if (strcmp(argv[i], "--light") == 0 && has_value) o->light_pick = argv[++i];
@@ -242,7 +249,7 @@ static int parse_args(int argc, char **argv, Options *o)
         else return usage();
     }
     RaceLook check = car_race_look_default();
-    if ((o->race_off != NULL || o->race_scale != 0) && !o->race_photo && !o->test_drive) return usage();   /* the Race look is a Race photo's or a test drive's */
+    if ((o->race_off != NULL || o->race_scale != 0 || o->race_weather != 0) && !o->race_photo && !o->test_drive) return usage();   /* the Race look is a Race photo's or a test drive's */
     if ((o->race_cockpit || o->gauge_light != 0) && !o->race_photo) return usage();   /* the dash view is a photo's: a test drive has its own camera */
     if (o->race_off != NULL && !race_off_apply(o->race_off, &check)) return usage();
     if (o->wheels != NULL && strcmp(o->wheels, "still") != 0 && strcmp(o->wheels, "slow") != 0 && strcmp(o->wheels, "fast") != 0) return usage();   /* --wheels still|slow|fast */
@@ -494,6 +501,7 @@ static int test_drive(App *a, const Options *o)
 {
     if (o->race_off != NULL) (void)race_off_apply(o->race_off, &a->race_look);   /* checked whole in parse_args */
     if (o->race_scale != 0) a->race_look.scale = o->race_scale;
+        if (o->race_weather != 0) a->race_look.weather = o->race_weather - 1;
     int made = app_test_drive(a);
     for (int i = 0; made && car_race_installing(&a->race) && i < TEST_DRIVE_WAIT_MS / 20 && app_race_poll(a); ++i) SDL_Delay(20);   /* the install first, */
     for (int i = 0; made && i < TEST_DRIVE_WAIT_MS / 20 && a->race.piece_track == 0 && app_race_poll(a); ++i) SDL_Delay(20);   /* then the game's line */
@@ -592,6 +600,7 @@ static int run_requested(App *a, const Options *o)
         a->race_night = o->night;
         if (o->race_off != NULL) (void)race_off_apply(o->race_off, &a->race_look);   /* checked whole in parse_args */
         if (o->race_scale != 0) a->race_look.scale = o->race_scale;
+        if (o->race_weather != 0) a->race_look.weather = o->race_weather - 1;
         a->race_look.cockpit = o->race_cockpit;
         if (o->gauge_light != 0) a->race_look.gauge_set = 1, a->race_look.gauge_light = o->gauge_light - 1;
         int made = app_race(a, 1);

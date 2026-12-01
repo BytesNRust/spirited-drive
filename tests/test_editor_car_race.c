@@ -392,7 +392,7 @@ static void test_files_and_temp(void)
     look.scale = 1;   /* the scale alone */
     car_race_look_off(&look, off, sizeof off);
     CHECK(strcmp(off, "640x480") == 0);
-    look = (RaceLook){ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0 };   /* every switch off: each key at 0, none read into another */
+    look = (RaceLook){ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0 };   /* every switch off: each key at 0, none read into another */
     CHECK(car_race_user_files(user, 0, &look, why, sizeof why));
     read_all(path, text, sizeof text);
     CHECK(strstr(text, "body_shine=0\n") != NULL && strstr(text, "car_colours=0\n") != NULL && strstr(text, "car_soft_shadow=0\n") != NULL);
@@ -828,6 +828,52 @@ static void test_drive_job(void)
     car_race_free(&job);
 }
 
+/* The look's weather (owner 2026-12-01: rain in Test drive, to see the wipers on a dash): rain or a storm gives the game the weather and the wipers on, a photo and a
+ * window alike; fog the weather alone; clear neither, and the person's own TNFS_WEATHER never reaches the test. The look's summary names a weather that is not clear. */
+static void test_weather_command(void)
+{
+    char *base_env[] = { "HOME=/h", "TNFS_WEATHER=storm", "TNFS_WIPERS=0", NULL };
+    static const char *const WORDS[] = { "clear", "fog", "rain", "storm" };
+    RaceCommand c;
+    char why[300];
+    for (int w = 0; w < RACE_WEATHERS; ++w) {
+        for (int window = 0; window < 2; ++window) {
+            RaceSetup s = setup_of("ANSX", "TR5", 0, window ? 0 : RACE_TICKS_DRIVEN);
+            s.cockpit = 1, s.weather = w;
+            CHECK(car_race_command(&s, base_env, &c, why, sizeof why));
+            char want[32];
+            snprintf(want, sizeof want, "TNFS_WEATHER=%s", WORDS[w]);
+            CHECK(w == 0 ? !has_env_key(&c, "TNFS_WEATHER") : has_env(&c, want));
+            CHECK(w >= 2 ? has_env(&c, "TNFS_WIPERS=1") : !has_env_key(&c, "TNFS_WIPERS"));
+            CHECK(!has_env(&c, "TNFS_WEATHER=storm") || w == 3);
+            car_race_command_free(&c);
+        }
+        CHECK(strcmp(car_race_weather_name(w), (const char *[]){ "Clear", "Fog", "Rain", "Storm" }[w]) == 0);
+    }
+    CHECK(car_race_weather_name(-1) == NULL && car_race_weather_name(RACE_WEATHERS) == NULL);
+    RaceSetup piece = { 0 };   /* the track editor's test drive (Drive window) shares the Look: its weather too */
+    piece.game = "/g/tnfs", piece.cd = "/cd", piece.project = "/p/loop", piece.user = "/tmp/u", piece.car = car_race_menu_car(3), piece.piece = "loop", piece.weather = 2;
+    CHECK(car_race_command(&piece, base_env, &c, why, sizeof why));
+    CHECK(has_env(&c, "TNFS_WEATHER=rain") && has_env(&c, "TNFS_WIPERS=1") && !has_env(&c, "TNFS_WEATHER=storm"));
+    car_race_command_free(&c);
+    piece.weather = 0;
+    CHECK(car_race_command(&piece, base_env, &c, why, sizeof why));
+    CHECK(!has_env_key(&c, "TNFS_WEATHER") && !has_env_key(&c, "TNFS_WIPERS"));
+    car_race_command_free(&c);
+    RaceSetup s = setup_of("ANSX", "TR5", 0, 0);
+    s.weather = RACE_WEATHERS;   /* out of range: refused, not run as some other weather */
+    CHECK(!car_race_command(&s, base_env, &c, why, sizeof why) && strstr(why, "weather") != NULL);
+    RaceLook look = car_race_look_default();
+    CHECK(look.weather == 0);
+    char off[200];
+    look.weather = 2;
+    car_race_look_off(&look, off, sizeof off);
+    CHECK(strcmp(off, "Rain") == 0);
+    look.reflections = 0, look.weather = 3;
+    car_race_look_off(&look, off, sizeof off);
+    CHECK(strcmp(off, "Reflections off, Storm") == 0);
+}
+
 int main(int argc, char **argv)
 {
     const int draws = argc > 1 && strcmp(argv[1], "draws") == 0;
@@ -841,6 +887,7 @@ int main(int argc, char **argv)
         test_traffic_draws();
     } else {
         test_command();
+        test_weather_command();
         test_long_inherited_word();
         test_installed_track_command();
         test_installed_tracks_scan();

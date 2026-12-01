@@ -1,5 +1,6 @@
 // The race look's switches (panels.h): shared by the car's Race window and the track's Drive window, so both run the game the same way.
 #include "panels.h"
+#include "help_marker.h"
 
 #include "imgui.h"
 
@@ -34,4 +35,16 @@ void race_look_controls(RaceLook *look_in)
     ImGui::SameLine();
     if (ImGui::RadioButton("640 x 480", look.scale == 1)) look.scale = 1;
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Render scale 1: the exe's own resolution");
+    // the weather of every run started from here (Test drive, Race photo, Take dash photos): rain and storm with the wipers on, to see a dash's blades
+    ImGui::TextUnformatted("Weather");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120.0f);
+    if (ImGui::BeginCombo("##raceweather", car_race_weather_name(look.weather) != nullptr ? car_race_weather_name(look.weather) : "Clear")) {
+        for (int w = 0; w < RACE_WEATHERS; ++w)
+            if (ImGui::Selectable(car_race_weather_name(w), w == look.weather)) look.weather = w;
+        ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    help_marker("Clear, Fog, Rain or Storm for Test drive, Race photo and Take dash photos. Rain and Storm turn the wipers on: in Test drive press the view key "
+                "until you are in the dash to watch the blades sweep (rain 1.8 s a cycle, storm 1.3 s). The wipers need 1280 x 960 or a wide format.");
 }

@@ -62,6 +62,11 @@ int car_race_default_track(const ExportCar *car)
     return car_race_track_find(car != NULL && car->kind != EXPORT_DRIVABLE ? "CL1" : "TR5");
 }
 
+/* the weathers as TNFS_WEATHER says them, and as the Look shows them */
+static const char *const WEATHER_WORDS[RACE_WEATHERS] = { "clear", "fog", "rain", "storm" };
+static const char *const WEATHER_NAMES[RACE_WEATHERS] = { "Clear", "Fog", "Rain", "Storm" };
+enum { RACE_WEATHER_RAIN = 2 };   /* rain and the storm above it have the wipers on */
+
 int car_race_menu_pick(int model)
 {
     static const int MODEL_OF_PICK[8] = { 7, 6, 0, 2, 3, 5, 4, 1 };   /* 00426620: the menu's number to the model (game/race/race_models.c HEAD_TO_HEAD) */
@@ -174,8 +179,16 @@ int car_race_piece_id_ok(const char *id)
 }
 
 /* Test drive: the piece the run installed (--mods: the profile's mods are the scratch folder's, empty but for it), a time trial in the window with the menu's car */
+/* the look's weather for the game: none for clear; rain and the storm with the wipers on (the dash's blades sweep: what the rain is chosen to see) */
+static int add_weather(RaceCommand *out, int weather)
+{
+    if (weather <= 0 || weather >= RACE_WEATHERS) return 1;
+    return add_env(out, "TNFS_WEATHER=%s", WEATHER_WORDS[weather]) && (weather < RACE_WEATHER_RAIN || add_env(out, "TNFS_WIPERS=1"));
+}
+
 static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
+    if (s->weather < 0 || s->weather >= RACE_WEATHERS) return refuse(why, why_cap, "the weather is 0 to %d", RACE_WEATHERS - 1);
     if (s->car == NULL || s->game == NULL || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL) return refuse(why, why_cap, "the test drive is not set up (no game files)");
     if (!car_race_piece_id_ok(s->piece)) return refuse(why, why_cap, "%s is not a piece's id", s->piece);
     if (s->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(s->car->model) < 0) return refuse(why, why_cap, "%s is not a car you drive", s->car->label);
@@ -185,6 +198,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
              add_arg(out, "--car") && add_arg(out, "%d", car_race_menu_pick(s->car->model)) && add_arg(out, "--type") && add_arg(out, "0");
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
+    ok = ok && add_weather(out, s->weather);
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
@@ -203,6 +217,7 @@ int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, ch
     if (traffic && mod) return refuse(why, why_cap, "an installed track has no traffic here: choose a City, Coastal or Alpine stage for a traffic or police car");
     if (traffic && !TRACKS[ti].stage) return refuse(why, why_cap, "%s has no traffic: choose a City, Coastal or Alpine stage for a traffic or police car", TRACKS[ti].label);
     if (s->photo_ticks > 0 && s->shot == NULL) return refuse(why, why_cap, "no file for the photo");
+    if (s->weather < 0 || s->weather >= RACE_WEATHERS) return refuse(why, why_cap, "the weather is 0 to %d", RACE_WEATHERS - 1);
     int ok = add_arg(out, "%s", s->game) && add_arg(out, "--data") && add_arg(out, "%s", s->cd) && add_arg(out, "--user") && add_arg(out, "%s", s->user);
     if (ok && mod) ok = add_arg(out, "--mods") && add_arg(out, "%s", s->track_mods);   /* the installed track's folder: the game finds the track by its id there */
     ok = ok && add_arg(out, "--drive") && add_arg(out, "%s", mod ? s->track : TRACKS[ti].stem);
@@ -231,6 +246,7 @@ int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, ch
     if (s->slot > 0) ok = ok && add_env(out, "TNFS_FOLLOW_CAR=%d", s->slot);
     if (s->slot > 0 && s->photo_ticks > 0 && s->car->kind == EXPORT_TRAFFIC) ok = ok && add_env(out, "TNFS_FOLLOW_SETTLE=%d", RACE_FOLLOW_SETTLE);   /* parked until the player nears */
     if (s->seed != 0) ok = ok && add_env(out, "TNFS_DRIVE_SEED=%u", (unsigned)s->seed);
+    ok = ok && add_weather(out, s->weather);
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
@@ -241,8 +257,13 @@ const char RACE_LOOK_ON[] = "body_shine=4\ncar_colours=1\ncar_soft_shadow=1\ntex
 
 RaceLook car_race_look_default(void)
 {
-    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0 };
+    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0 };
     return look;
+}
+
+const char *car_race_weather_name(int weather)
+{
+    return weather >= 0 && weather < RACE_WEATHERS ? WEATHER_NAMES[weather] : NULL;
 }
 
 void car_race_look_off(const RaceLook *look, char *out, size_t cap)
@@ -258,8 +279,11 @@ void car_race_look_off(const RaceLook *look, char *out, size_t cap)
         if (n < 0 || (size_t)n >= cap - at) return;   /* cut: what fits is said */
         at += (size_t)n;
     }
-    const int n = snprintf(out + at, cap - at, "%s%s", at > 0 ? " off" : "", look->scale == 1 ? (at > 0 ? ", 640x480" : "640x480") : "");
-    (void)n;   /* a cut text still ends within cap */
+    int n = snprintf(out + at, cap - at, "%s%s", at > 0 ? " off" : "", look->scale == 1 ? (at > 0 ? ", 640x480" : "640x480") : "");
+    if (n < 0 || (size_t)n >= cap - at) return;   /* a cut text still ends within cap */
+    at += (size_t)n;
+    if (look->weather > 0 && car_race_weather_name(look->weather) != NULL) n = snprintf(out + at, cap - at, "%s%s", at > 0 ? ", " : "", car_race_weather_name(look->weather));
+    (void)n;
 }
 
 /* the look's lines of restomod.cfg: RACE_LOOK_ON with the four switches as `look` has them, then the render scale */
@@ -841,6 +865,7 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     snprintf(j->track, sizeof j->track, "%s", track);
     snprintf(j->mods, sizeof j->mods, "%s", mods != NULL ? mods : "");
     j->setup.cockpit = look != NULL && look->cockpit, j->setup.gauge_set = look != NULL && look->gauge_set, j->setup.gauge_light = look != NULL ? look->gauge_light : 0;
+    j->setup.weather = look != NULL ? look->weather : 0;
     j->setup.car = car, j->setup.night = night, j->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : state == RACE_JOB_PROBE ? 1 : car_race_photo_ticks(car);
     j->state = state;
     if (!stage_kit_masks(j, car, project, why, why_cap) || !car_race_user_files(user, night, &j->look, why, why_cap) || (state == RACE_JOB_RACE && !car_race_player_options(user, why, why_cap)) || !launch(j, why, why_cap)) return job_abandon(j);
@@ -858,7 +883,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
     if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
     snprintf(job->piece, sizeof job->piece, "%s", piece);
-    job->setup.car = car, job->setup.piece = job->piece;
+    job->setup.car = car, job->setup.piece = job->piece, job->setup.weather = look != NULL ? look->weather : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
     job_say(job, "Test drive of %s: you drive the %s, a time trial. A scratch player folder: installing the track.\n", piece, car->label);
