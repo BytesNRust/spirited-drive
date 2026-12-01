@@ -23,4 +23,8 @@ typedef struct {
 
 UsageRaceEnd usage_race_of(const UsageRaceRaw *r);
 
+/* "net_try"'s "found": "direct" for a game at the IP of one of `hosts` ("a.b.c.d:port", NULL-terminated or NULL: --net-host), else "lan".
+ * `address` is the UDP driver's: the IP's four bytes first. Nothing of either leaves the machine. */
+const char *usage_net_found(const uint8_t *address, const char *const *hosts);
+
 #endif

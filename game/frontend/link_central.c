@@ -2,6 +2,7 @@
  * menus make, on the link game's words and the bound menu's settings. Each
  * op that can take a message in (the service, a send, the menu reset) puts
  * the words back to their homes first and reads them again after. */
+#include "game/sys/port_usage.h"
 #include "game/frontend/link_central.h"
 #include "game/frontend/net_texts.h"
 
@@ -165,6 +166,7 @@ void link_sync(void)
     sync_out(&s);
     if (bad_track) {
         bad_track = 0, link_central_host_track_refused();  /* port: a host's track this version has not; the game is left as when the host is lost */
+        port_usage_net_try(L->view != 0 ? "watch" : "join", "unknown_track", NULL);
         port_log("link: the host chose track %d, which is not one of this version's nine: leaving the game\n",
                  word_at(L->settings, RACE_NET_SET_TRACK));
         menu_words.link_lost = 1;
