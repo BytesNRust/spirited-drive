@@ -1,6 +1,7 @@
 /* The checked menus' boxes: the banner, the yes/no and name boxes, the save and replay boxes (menu_glue.h; split from menu_glue.c by responsibility). */
 #include "game/frontend/menu_glue_private.h"
 #include "game/frontend/link_central.h"
+#include "game/frontend/link_game.h"
 #include "game/frontend/tournament_variants.h"
 #include "game/frontend/variant_rule.h"
 #include "game/viewer/track_viewer.h"
@@ -69,6 +70,14 @@ static void boxed(void *ctx, const char *text, int32_t x, int32_t y)
 }
 
 /* 00465f4c (yes_no_box.c) */
+/* port: a link game goes on being served under a question, as the original's service thread did: unserved for a while, this machine is
+ * taken for gone by the others */
+static void asking_service(void *ctx)
+{
+    music(ctx);
+    if (menu_words.link_game != 0) link_service();
+}
+
 int32_t menu_glue_yes_no(void *ctx, const char *text)
 {
     (void)ctx;
@@ -78,7 +87,7 @@ int32_t menu_glue_yes_no(void *ctx, const char *text)
     pointer_position(&x, &y);
     DialogPointer p = { pointer_active(), 0, x, y, x, y };
     const YesNoOps ops = { &BANNER, shadowed, boxed, nothing, dialog_poll, dialog_show, dialog_buttons, click, move_to,
-                           dialog_mark, key, music, sound, drain, &p };
+                           dialog_mark, key, asking_service, sound, drain, &p };
     const int32_t yes = yes_no_box(text, resource_german(), &p, &in, &ops);
     *pointer_active_word() = (int16_t)p.active;  /* 00465f4c sets and clears the one word itself */
     return yes;

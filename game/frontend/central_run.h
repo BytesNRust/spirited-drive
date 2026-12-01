@@ -62,6 +62,8 @@ void central_changed(CentralRun *r);               /* 00434b69..00434c88 */
 void central_cheats(CentralRun *r);                /* 00434cdf..00434ff8 */
 int central_select(CentralRun *r);                 /* 00435120..004360bc; 1 to return the frame's result */
 void central_keys(CentralRun *r, int16_t key);     /* 004360df..0043700e */
+/* Escape's and Cancel's question before leaving (a tournament's, or a link game's): 1 to leave */
+int central_may_leave(CentralRun *r);
 void central_opponent_up(CentralRun *r, int mouse);
 void central_opponent_down(CentralRun *r, int mouse);
 void central_car_start(ControlCentralState *st);   /* 00432ff4's player car at the start: 11 goes to 0 */

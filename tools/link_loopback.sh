@@ -9,6 +9,8 @@
 #   quitclick the same with Yes clicked (the mouse)
 #   refused   with HOST_ENV="TNFS_FAKE_HOST_TRACK=N" (a track word past the nine): every client leaves the game before the race,
 #             its banner saying the host's track is not in this version; nobody races
+#   stay      before the race one machine (ASKER=client, the default, or host) presses Escape in Control Central, leaves the
+#             question open 45 s and says No: nobody may be dropped, and the race runs to its end
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
@@ -18,7 +20,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -78,7 +80,16 @@ quit | quitclick)
           after="10000:ENTER,18000:CLICK:320:403,10000:$yes,13000:DOWN,1000:DOWN,2000:ENTER,3000:Y"
           races=1 ;;
 refused)  races=0 ;;   # HOST_ENV=TNFS_FAKE_HOST_TRACK=N: the client leaves the game, told why, and races nothing
-*) echo "mode: finish, continue, quit, quitclick or refused" >&2; exit 2 ;;
+stay)     after=""; races=1
+          ask="4000:ESC,45000:N"
+          # the host starts only after the guest's answer: its Start waits longer than the guest's question stays open
+          if [ "${ASKER:-client}" = host ]; then
+              host="${host%,1000:CLICK:40:450},$ask,6000:CLICK:40:450"
+          else
+              client="$client,$(wait_for mark:screen=central "$step_timeout"),$ask"
+              host="${host%,1000:CLICK:40:450},75000:CLICK:40:450"
+          fi ;;
+*) echo "mode: finish, continue, quit, quitclick, refused or stay" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
@@ -149,7 +160,7 @@ over_everywhere() { for m in $machines; do [ "$(logged mark:race_over "$m")" -ge
 all_exited() { for m in $machines; do [ -f "$out/$m/rc" ] || return 1; done; }
 told_everywhere() { for m in $machines; do [ "$m" = host ] || [ "$(logged "$told" "$m")" -ge 1 ] || return 1; done; }
 done_all() {
-    case $mode in finish | continue) over_everywhere ;; refused) told_everywhere ;; *) all_exited ;; esac
+    case $mode in finish | continue | stay) over_everywhere ;; refused) told_everywhere ;; *) all_exited ;; esac
 }
 
 rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
@@ -212,6 +223,9 @@ for name in $machines; do
     case $mode in
     finish | continue) [ "$ends" -ge "$races" ] || verdict=FAIL ;;
     quit*)    [ "$ends" -ge 1 ] && [ "$rc" = 0 ] || verdict=FAIL ;;
+    stay)     [ "$ends" -ge 1 ] || verdict=FAIL
+              # back at Game Mode between Control Central and the race's end: that machine was dropped (the demo races that follow log race_over too)
+              awk '/^mark:screen=central/ { in_game = 1 } /^mark:race_over/ { exit } in_game && /^mark:screen=game_mode/ { exit 1 }' "$out/$name/log" || verdict=FAIL ;;
     refused)  [ "$ends" = 0 ] || verdict=FAIL
               [ "$name" = host ] || [ "$(logged "$told" "$name")" -ge 1 ] || verdict=FAIL ;;
     esac

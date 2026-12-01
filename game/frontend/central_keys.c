@@ -221,14 +221,25 @@ static void left(CentralRun *r)
     }
 }
 
+int central_may_leave(CentralRun *r)
+{
+    ControlCentralState *st = r->st;
+    const ControlCentralOps *o = r->ops;
+    const int tournament = *st->tournament != 0;
+    /* port (online): a link game asks too, with the right button's question; a connection already gone is not asked about */
+    if (!tournament && (st->lost == 0 || *st->link_lost != 0)) return 1;
+    const char *const text = tournament ? (st->german != 0 ? "Wettkampf beenden ?" : "Quit tournament ?")
+                                        : (st->german != 0 ? "Spiel verlassen ?" : "Exit game ?");
+    r->answer = o->yes_no(o->ctx, text);
+    return (int16_t)r->answer != 0;
+}
+
 static void escape(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
     ding(r);
-    if (*st->tournament != 0)
-        r->answer = o->yes_no(o->ctx, st->german != 0 ? "Wettkampf beenden ?" : "Quit tournament ?");
-    if ((int16_t)r->answer == 0 && *st->tournament != 0) return;
+    if (!central_may_leave(r)) return;
     r->done = 1;
     o->drain(o->ctx);
     r->result = 0;

@@ -383,9 +383,7 @@ static void cancel_item(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
-    if (*st->tournament != 0)
-        r->answer = o->yes_no(o->ctx, st->german != 0 ? "Wettkampf beenden ?" : "Quit tournament ?");
-    if ((int16_t)r->answer == 0 && *st->tournament != 0) return;
+    if (!central_may_leave(r)) return;
     o->drain(o->ctx);
     r->done = 1;
     r->result = 0;
