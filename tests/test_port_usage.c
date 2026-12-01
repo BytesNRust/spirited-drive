@@ -103,8 +103,8 @@ static void restart(void)
     sends = 0, reply = 0;
 }
 
-static const UsageSessionStart START = { "stock", "en", 640, 480, 0, "keyboard", "gamedata" };
-static const UsageRaceEnd RACE = { "city", "rx7", "stock", "single", 1, "finished", 3, 200, NULL };
+static const UsageSessionStart START = { .mode = "stock", .lang = "en", .width = 640, .height = 480, .input = "keyboard", .data = "gamedata" };
+static const UsageRaceEnd RACE = { .track = "city", .car = "rx7", .mode = "stock", .kind = "single", .laps = 1, .result = "finished", .position = 3, .seconds = 200 };
 
 static int count(const char *text, const char *what)
 {
@@ -308,6 +308,64 @@ static void test_no_second_post_while_one_is_out(void)
     CHECK_EQ_INT(sends, 2);
 }
 
+/* what the session counts goes in its end; network tries are at most 10; the settings go once, then only when they change */
+static void test_the_session_counts(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_screen(USAGE_SCREEN_CONTROLS);
+    port_usage_screen(USAGE_SCREEN_CONTROLS);
+    port_usage_replay_seen();
+    port_usage_replay_seen();
+    port_usage_replay_saved();
+    port_usage_update_notice("shown");
+    port_usage_update_notice("opened");
+    port_usage_update_notice("shown");   /* opened stays */
+    for (int i = 0; i < 14; i++) port_usage_net_try("join", "no_answer", "lan");
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"net_try\""), 10);
+    /* network races of one link are numbered, a new link from 1 */
+    UsageRaceEnd net = RACE;
+    net.net = "guest";
+    port_usage_link_opened();
+    port_usage_race_end(&net);
+    port_usage_race_end(&net);
+    port_usage_race_end(&RACE);   /* not a network one: no number */
+    port_usage_link_opened();
+    port_usage_race_end(&net);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"net_seq\":1"), 2);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"net_seq\":2"), 1);
+    port_usage_session_end();
+    CHECK(strstr(file_text("usage_queue.cfg"), "\"races\":4,\"screens\":[\"controls\"],\"replays_seen\":2,\"replays_saved\":1,\"update\":\"opened\"}") != NULL);
+}
+
+static void test_settings_once_then_when_changed(void)
+{
+    static const char *const A[] = { "gore" }, *const B[] = { "gore", "weather" };
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_settings("stock", NULL, 0);
+    port_usage_settings("stock", NULL, 0);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"settings\""), 1);
+    port_usage_send();   /* the ID made here: what was told is remembered still */
+    reply = 204;
+    port_usage_poll();
+    restart();
+    port_usage_start();
+    port_usage_settings("stock", NULL, 0);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"settings\""), 0);
+    port_usage_settings("stock", A, 1);
+    port_usage_settings("stock", B, 2);
+    port_usage_settings("stock", B, 2);
+    port_usage_settings("restomod", B, 2);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"settings\""), 3);
+    port_usage_new_id();   /* under a new ID they are told again */
+    port_usage_settings("restomod", B, 2);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"settings\""), 1);
+}
+
 static void test_our_machines_say_so(void)
 {
     fresh();
@@ -361,6 +419,8 @@ int main(void)
     test_a_session_that_ended_badly();
     test_off_deletes_what_waits();
     test_no_second_post_while_one_is_out();
+    test_the_session_counts();
+    test_settings_once_then_when_changed();
     test_our_machines_say_so();
     test_development_builds_keep_and_send_nothing();
     test_broken_files();
