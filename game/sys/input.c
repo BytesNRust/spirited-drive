@@ -64,10 +64,12 @@ void input_on_close(void (*hook)(void)) { on_close = hook; }
 
 void input_pump(void)
 {
-    if (!platform_poll_events()) {
+    static int closing;   /* port: the hook's own waits (a link game left) pump again: it runs once */
+    if (!platform_poll_events() && !closing) {
         /* The original only quits through its menus; closing the window here
          * ends the process the way a fatal error (00477a40) would, after
          * input_on_close's hook. */
+        closing = 1;
         if (on_close != NULL) on_close();
         video_shutdown();
         platform_shutdown();

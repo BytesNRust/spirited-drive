@@ -14,6 +14,7 @@ typedef enum {
     NET_TEXT_JOINING, NET_TEXT_JOINED, NET_TEXT_NO_ANSWER,   /* these three name the host's player: net_text_named */
     NET_TEXT_FULL, NET_TEXT_NO_ROOM,
     NET_TEXT_OTHER_VERSION, NET_TEXT_UPDATE_LATEST, NET_TEXT_TURNED_AWAY,
+    NET_TEXT_YOU_LEFT, NET_TEXT_HOST_CLOSED, NET_TEXT_HOST_LOST,   /* why a guest is back from a game (net_return.h) */
     NET_TEXT_COUNT
 } NetText;
 

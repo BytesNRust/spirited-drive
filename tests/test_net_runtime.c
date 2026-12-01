@@ -386,6 +386,15 @@ static void test_leave_a_shut_game(void)
     CHECK_EQ_INT(net_runtime_end_game(&host, &hs.s), 1);
     CHECK(hs.s.server == NULL);
     CHECK_EQ_INT(client_left_the_game(), 1);
+    CHECK_EQ_INT(client.host_said, NET_BYE);   /* a goodbye, not a link gone quiet */
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+
+    start_pair(0);   /* put out of the lobby */
+    CHECK_EQ_INT(client.host_said, 0);
+    net_runtime_kill_player(&host, &hs.s, host_peer);
+    CHECK_EQ_INT(client_left_the_game(), 1);
+    CHECK_EQ_INT(client.host_said, NET_KILL);
     net_runtime_kill_service(&client, &cs.s);
     net_runtime_kill_service(&host, &hs.s);
 

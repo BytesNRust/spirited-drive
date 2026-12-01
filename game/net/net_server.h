@@ -76,6 +76,7 @@ typedef struct {
     int32_t (*accept)(void *ctx, int32_t fn, NetSession *s, uint8_t *record);
     NetAskLimit *asks;           /* port: the player records' budget (NULL: none) */
     const int32_t *clock;        /* port: its 100 Hz clock, with asks */
+    void (*left)(void *ctx, int32_t message);   /* port: a guest's game ended by its server, with NET_BYE or NET_KILL (NULL: not told) */
 } NetServeOps;
 
 /* 00478030 (watcall (request, address, message, data), the size on the

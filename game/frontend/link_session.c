@@ -8,6 +8,7 @@
 #include "game/frontend/menu_glue.h"
 #include "game/platform/platform.h"
 #include "game/frontend/link_central.h"
+#include "game/frontend/net_return.h"
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
 #include "game/sys/timer.h"
@@ -111,6 +112,7 @@ int32_t link_host(const char *name)
                       L->unknown_50a360 };
     static const RaceNetHostOps ops = { NULL, host_reset, create, message, shut_down, release };
     lobby_rules_forget();   /* port: a new game's rules are sent, whatever the last one's were */
+    net_return_forget();   /* port: a host is told no way back */
     const int32_t r = race_net_host_start(&ops, &h, (const uint8_t *)name);
     menu_words.mode_menu = h.host, menu_words.link_lost = h.dropped, menu_words.link_game = h.play;
     L->unknown_4bc6ac = h.unknown_4bc6ac, menu_words.intro_seen = h.unknown_4fbb0c, L->joined = h.joined;
@@ -211,6 +213,7 @@ static void c_release(void *ctx)
 int32_t link_connect(const uint8_t *address)
 {
     link_central_left_forget();   /* port: a new join is told its own way out */
+    net_return_forget();
     RaceNetConnect c;
     connect_in(&c);
     const RaceNetConnectOps ops = { &c, c_connect, c_message, c_service, c_reset, c_join, c_shut_down, c_deadline,
@@ -220,6 +223,7 @@ int32_t link_connect(const uint8_t *address)
     /* port: a join that did not come to a game leaves the session (nothing when the host never took it). The original only shuts the packets down: the
      * session stays joined, the next try of that race returns without asking the host, and its link is one the host never opens */
     if (r == 0) net_runtime_end_game(&L->rt, &L->session.s);
+    else net_return_guest();   /* port: from here the way back is said (net_return.h) */
     return r;
 }
 
@@ -252,7 +256,9 @@ void link_give_up(void)
                         { menu_words.intro_seen, menu_words.link_game, L->unknown_4bc6ac }, L->flags_a, L->flags_b,
                         L->view, menu_words.single, menu_words.link_lost };
     static const RaceNetGiveUpOps ops = { NULL, close_session, leave, shut_down };
+    net_return_leaving(1);
     race_net_give_up(&ops, &g);
+    net_return_leaving(0);
     L->unknown_4bcb94 = g.unknown_4bcb94, menu_words.intro_seen = g.close.unknown_4fbb0c;
     menu_words.link_game = g.close.play, L->unknown_4bc6ac = g.close.unknown_4bc6ac;
     L->view = g.unknown_52b316, menu_words.single = g.followed, menu_words.link_lost = g.dropped;

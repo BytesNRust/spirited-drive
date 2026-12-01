@@ -1,5 +1,6 @@
 /* The link game's messages (link_sync.h): in through 00446058's handlers,
  * out through 00445e00, and the links that drop, go or join. */
+#include "game/frontend/net_return.h"
 #include "game/frontend/link_sync.h"
 #include "game/net/net_protocol.h"
 #include "game/frontend/link_central.h"
@@ -55,7 +56,10 @@ void link_send(uint32_t link, const uint8_t *data, int32_t size)
                       L->state, L->links, L->entries };
     static const RaceNetSendOps ops = { NULL, write, drop };
     race_net_send(&ops, &s, link, data, size);
-    if (s.dropped != menu_words.link_lost) menu_words.link_lost = s.dropped;
+    if (s.dropped != menu_words.link_lost) {
+        menu_words.link_lost = s.dropped;
+        if (s.dropped != 0 && menu_words.mode_menu == 0) net_return_lost();   /* port */
+    }
 }
 
 static void send(void *ctx, uint32_t link, const uint8_t *data, int32_t size)
@@ -223,6 +227,7 @@ int32_t link_lost_link(int32_t kind, uint32_t link)
     RaceNetLost l;
     lost_in(&l);
     const RaceNetLostOps ops = { &l, lock, lock, lost_stand_in };
+    if (menu_words.mode_menu == 0) net_return_lost();   /* port: a guest's one link is the host's */
     const int32_t r = race_net_link_lost(&ops, &l, kind, link);
     lost_out(&l);
     return r;

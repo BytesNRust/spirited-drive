@@ -3,6 +3,7 @@
 
 #include "viewer/drive_audio.h"
 #include "viewer/track_viewer.h"
+#include "game/frontend/net_return.h"
 #include "game/frontend/config.h"
 #include "game/frontend/config_dat.h"
 #include "game/frontend/ea_lib.h"
@@ -343,6 +344,7 @@ void drive_menu_run(void *menu)
     race_menu(&w, &ops);
     world_to_race(m, &w, before);
     if (m->link != NULL) link_out(&c);
+    if (m->link != NULL && w.port_player_quit != 0) net_return_quit();   /* port: a guest is told so on the Multiplayer screen */
     m->race->dropped = w.dropped, m->race->end_state = w.end_state, m->keys->pending = w.unknown_513e50;
     if (m->words != NULL) m->words->music_started = w.unknown_4c5cca;
 }

@@ -250,6 +250,8 @@ static void fill_session_ops(NetRuntime *rt)
                              .driver_send = net_udp_service_send_word, .message = message_text };
 }
 
+static void server_left(void *ctx, int32_t message) { rt_of(ctx)->host_said = message; }   /* port */
+
 static void fill_request_ops(NetRuntime *rt)
 {
     rt->request = (NetRequestOps){ .ctx = rt, .clock = &rt->clock_ops, .wait = &rt->wait, .wait_clock = &rt->clock,
@@ -268,7 +270,7 @@ static void fill_request_ops(NetRuntime *rt)
     rt->serve = (NetServeOps){ .ctx = rt, .equal = &rt->equal, .info = &rt->info, .add = &rt->add,
                                .trace_level = &rt->trace_level, .now = &rt->now, .stamp = &rt->stamp,
                                .trace = trace_data, .driver_send = net_udp_service_send, .accept = accept_hook,
-                               .asks = &rt->asks, .clock = &rt->clock };
+                               .asks = &rt->asks, .clock = &rt->clock, .left = server_left };
     rt->receive = (NetReceiveOps){ rt, &rt->serve, net_udp_service_receive };
     rt->poll = (NetPollOps){ rt, &rt->receive, &rt->trace_level, &rt->stamp, trace_flag, net_udp_service_send };
     rt->sessions_ops = (NetSessionsOps){ &rt->mutex, &rt->sessions, &rt->poll };
@@ -398,6 +400,7 @@ int32_t net_runtime_get_games(NetRuntime *rt, NetSession *s, const NetGamesCallb
 int32_t net_runtime_set_game(NetRuntime *rt, NetSession *s, const uint8_t *address, const char *password)
 {
     refresh_clock(rt);
+    rt->host_said = 0;
     return net_set_game(&rt->set_game, &rt->check, s, address, password);
 }
 

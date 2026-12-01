@@ -121,6 +121,7 @@ static void link_wait(void *ctx)
     DriveCtx *c = ctx;
     if (c->waits++ == 0 || c->tick->idle != c->idle) c->wait_ms = platform_ticks_ms();
     c->in->link->service();
+    if (*c->in->link->lost != 0) *c->dropped = *c->in->link->lost;   /* port: 0052b314 is one word in the exe: a link lost during the wait ends it */
     platform_sleep_ms(WAIT_MS);
     c->tick->idle = c->idle = (int32_t)((platform_ticks_ms() - c->wait_ms) / TICK_MS);
 }

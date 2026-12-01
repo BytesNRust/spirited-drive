@@ -238,6 +238,24 @@ static int32_t name_asked_over_game_mode(void)
     return taken;
 }
 
+enum { SINGLE_RACE = 0 };
+
+static int32_t network_screen(void)
+{
+    if (menu_glue_network_game(NULL) == 1) return -1;
+    menu_words.network_raced = 1;
+    return SINGLE_RACE;
+}
+
+int32_t glue_back_to_network(void)
+{
+    if (!menu_glue_network_found(NULL)) return -1;
+    menu_words.link_lost = 0;   /* told here: Game Mode does not say "Connection Terminated" after it */
+    menu_words.mode_menu = 1;
+    menu_words.intro_seen = 1;
+    return network_screen();
+}
+
 /* port: the mode's file's `start`: the screen the front end opens on instead of Game Mode, what choosing it there does
  * (004376ac's choose) without showing Game Mode first. Network and Control Central go straight on when the
  * player's own config.dat was read (its name, 00524df0), else the name box comes first. Returns the front end's state (0 to race)
@@ -245,7 +263,6 @@ static int32_t name_asked_over_game_mode(void)
  * cancelled, the network screen's Back). */
 int32_t glue_start_screen(int start)
 {
-    enum { SINGLE_RACE = 0 };
     if (start != START_NETWORK && start != START_CENTRAL) return -1;
     if (start == START_NETWORK && !menu_glue_network_found(NULL)) return -1;
     /* the CD's and the defaults' name is "Player", not one the player saved: with no saved config.dat, the box comes */
@@ -257,7 +274,5 @@ int32_t glue_start_screen(int start)
         menu_words.network_raced = 0;
         return SINGLE_RACE;
     }
-    if (menu_glue_network_game(NULL) == 1) return -1;
-    menu_words.network_raced = 1;
-    return SINGLE_RACE;
+    return network_screen();
 }

@@ -7,6 +7,7 @@
 #include "game/frontend/link_game.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/menu_glue.h"
+#include "game/frontend/net_return.h"
 #include "game/sys/input.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_log.h"
@@ -28,6 +29,7 @@ static void save_on_close(void)
 {
     glue_settings_to_config();
     config_save();
+    if (menu_words.link_game != 0) link_close();   /* port: the others are told this machine is gone */
 }
 static int32_t glue_config_load(void *ctx)
 {
@@ -38,11 +40,23 @@ static int32_t glue_config_load(void *ctx)
     return defaults;
 }
 static void glue_title(void *ctx, int32_t state) { (void)ctx; glue_title_screen(state); }
+/* port: a guest back from a link game: the Multiplayer screen, which says why (net_return.h). -1: Game Mode as usual. */
+static int back_from_link_game(void)
+{
+    const NetReturn why = net_return_decide(link_host_said());
+    if (why == NET_RETURN_NONE) return -1;
+    port_log("mark:net_back=%s\n", why == NET_RETURN_LEFT ? "left" : why == NET_RETURN_HOST_CLOSED ? "closed" : "lost");
+    const int state = glue_back_to_network();
+    net_return_forget();   /* the screen did not come up: nothing is said later */
+    return state;
+}
 /* port: the first time, the mode's file's start screen instead of Game Mode (menu_glue.c) */
 static int32_t glue_main_menu(void *ctx)
 {
     static int started;
     (void)ctx;
+    const int back = back_from_link_game();
+    if (back >= 0) return back;
     if (!started) {
         started = 1;
         const int32_t state = glue_start_screen(port_extras_load().start);

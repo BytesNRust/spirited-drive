@@ -81,6 +81,7 @@ typedef struct {
     int32_t unknown_509e04;
     int32_t unknown_513e50;
     int32_t unknown_4bafe0;
+    int16_t port_player_quit;              /* port: the player confirmed "End game ?" */
 } RaceMenuWorld;
 
 /* 00487e10's two arguments */

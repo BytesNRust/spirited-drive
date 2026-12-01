@@ -29,6 +29,9 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_OTHER_VERSION] = { "Different version", "Andere Version" },
     [NET_TEXT_UPDATE_LATEST] = { "Update to the latest.", "Neueste Version laden." },
     [NET_TEXT_TURNED_AWAY] = { "Other version: not let in.", "Andere Version abgewiesen." },
+    [NET_TEXT_YOU_LEFT] = { "You left the race.", "Du hast das Rennen verlassen." },
+    [NET_TEXT_HOST_CLOSED] = { "The host closed the game.", "Der Gastgeber hat das Spiel beendet." },
+    [NET_TEXT_HOST_LOST] = { "Connection to the host lost.", "Verbindung zum Gastgeber verloren." },
 };
 
 const char *net_text_of(NetText id, int german)

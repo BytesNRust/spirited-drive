@@ -293,6 +293,7 @@ static void pick(Menu *m)
         const int16_t yes = o->ask(o->ctx, w->german != 0 ? "Spiel beenden ?" : "End game ?");
         load_art(m);
         if (yes != 0) {
+            w->port_player_quit = 1;   /* port */
             w->end_state = END_QUIT;
             m->done = 1;
             if (w->playback != 0) w->dropped = 1;

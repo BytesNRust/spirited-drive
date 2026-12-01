@@ -211,6 +211,7 @@ static void serve_leave(const NetServeOps *ops, NetSession *s, uint8_t *address,
         if (serve_from_server(ops, s, address) == 0) return;   /* port guard: only the game's server ends a guest's game */
         s->joined = 0;
         s->word_9c = 0;
+        if (ops->left != NULL) ops->left(ops->ctx, *message);   /* port */
         return;
     }
     uint8_t *const e = net_find_player(ops->equal, s->server, address, ops->now);

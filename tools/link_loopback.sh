@@ -11,6 +11,10 @@
 #             its banner saying the host's track is not in this version; nobody races
 #   stay      before the race one machine (ASKER=client, the default, or host) presses Escape in Control Central, leaves the
 #             question open 45 s and says No: nobody may be dropped, and the race runs to its end
+#   pausequit once the race runs the first client quits from the pause menu: it comes to the Multiplayer screen, told "You left the race.", and
+#             leaves from there; the host races on to the end
+#   hostclose once the race runs the host's window is closed (SIGTERM): every client comes to the Multiplayer screen, told "The host closed the game."
+#   hostkill  the same with the host killed (SIGKILL, no goodbye): "Connection to the host lost."
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
@@ -20,7 +24,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|hostclose|hostkill] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -89,17 +93,29 @@ stay)     after=""; races=1
               client="$client,$(wait_for mark:screen=central "$step_timeout"),$ask"
               host="${host%,1000:CLICK:40:450},75000:CLICK:40:450"
           fi ;;
-*) echo "mode: finish, continue, quit, quitclick, refused or stay" >&2; exit 2 ;;
+pausequit | hostclose | hostkill) after=""; races=1 ;;
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, hostclose or hostkill" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
 told="mark:banner=The host's track"   # a WAIT text: 31 bytes at most, no comma
 [ "$mode" = refused ] && steps=$(wait_for "$told" "$step_timeout")
+# the quit flows: `why` is how the client is told it is back, `back` its steps from there: the banner seen, the tiles left, Exit at Game Mode
+case $mode in
+pausequit) why=left banner="mark:banner=You left the race." ;;
+hostclose) why=closed banner="mark:banner=The host closed" ;;
+hostkill)  why=lost banner="mark:banner=Connection to the" ;;
+*)         why="" ;;
+esac
+if [ -n "$why" ]; then
+    back="$(wait_for "$banner" "$race_timeout"),500:SHOT:back,4000:ESC,$(wait_for mark:screen=game_mode "$step_timeout"),2000:DOWN,1000:DOWN,2000:ENTER,3000:Y"
+    quitting="$(wait_for mark:race_keys "$step_timeout"),8000:ESC,$(wait_for mark:race_menu "$step_timeout"),1000:UP,1000:ENTER,1000:Y"
+fi
 
 run() {  # name script port [args...]
     local name=$1 script=$2 port=$3
     shift 3
-    mkdir -p "$out/$name/mods"
+    mkdir -p "$out/$name/mods" "$out/$name/shots"
     if [ "$name" = client ] && [ -n "${CLIENT_CONFIG:-}" ]; then
         mkdir -p "$out/$name/mods/user" && cp "$CLIENT_CONFIG" "$out/$name/mods/user/config.dat"
     fi
@@ -112,7 +128,7 @@ run() {  # name script port [args...]
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
     set +e
     env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
-        TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
+        TNFS_SHOT_DIR="$out/$name/shots" TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 "$overall" "$exe" --user "$out/$name/mods/user" --net-port "$port" "$@" >"$out/$name/log" 2>&1 &
     local pid=$!
     echo "$pid" >"$out/$name/pid"
@@ -132,6 +148,7 @@ died() {
         [ -f "$out/$m/rc" ] || continue
         rc=$(cat "$out/$m/rc")
         [ "$rc" = 0 ] && continue
+        [ "$mode" = hostkill ] && [ "$m" = host ] && continue
         if [ "$rc" = 3 ]; then
             failed_step="$m: $(grep -a 'input script: step' "$out/$m/log" | grep -a -m1 'timed out' || grep -a 'input script: step' "$out/$m/log" | head -1)"
         else
@@ -159,8 +176,23 @@ joined() { [ "$(logged "mark:joined=$1" host)" -ge 1 ]; }
 over_everywhere() { for m in $machines; do [ "$(logged mark:race_over "$m")" -ge "$races" ] || return 1; done; }
 all_exited() { for m in $machines; do [ -f "$out/$m/rc" ] || return 1; done; }
 told_everywhere() { for m in $machines; do [ "$m" = host ] || [ "$(logged "$told" "$m")" -ge 1 ] || return 1; done; }
+client_gone() { [ -f "$out/client/rc" ]; }
+quit_done() { client_gone && [ "$(logged mark:race_over host)" -ge 1 ]; }
+clients_gone() { for m in $machines; do [ "$m" = host ] || [ -f "$out/$m/rc" ] || return 1; done; }
 done_all() {
-    case $mode in finish | continue | stay) over_everywhere ;; refused) told_everywhere ;; *) all_exited ;; esac
+    case $mode in
+    finish | continue | stay) over_everywhere ;;
+    refused) told_everywhere ;;
+    pausequit) quit_done ;;
+    hostclose | hostkill) clients_gone ;;
+    *) all_exited ;;
+    esac
+}
+racing_everywhere() { for m in $machines; do [ "$(logged mark:race_keys "$m")" -ge 1 ] || return 1; done; }
+# the host gone while all race: its window closed (SIGTERM to the game itself, not to its timeout, which would kill it 5 s later) or the game itself killed
+host_gone() {
+    sleep 10
+    if [ "$mode" = hostclose ]; then pkill -TERM -P "$(cat "$out/host/pid")"; else pkill -KILL -P "$(cat "$out/host/pid")"; fi
 }
 
 rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
@@ -190,6 +222,7 @@ fi
 echo "ports: host $port"
 host_steps=$steps
 [ "$mode" = refused ] && host_steps=""   # the host is told nothing: only its guests leave
+[ -n "$why" ] && host_steps=""
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
 await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0
@@ -204,8 +237,16 @@ for i in $(seq 1 $((clients + viewers))); do
     machines="$machines $name"
     after_steps=$steps
     [ "$kind" = client ] && [ -n "${CLIENT_IDLE:-}" ] && after_steps=$race_over   # the client's user answers none of the screens
+    if [ -n "$why" ]; then
+        after_steps=$back
+        [ "$mode" = pausequit ] && after_steps=""
+        [ "$mode" = pausequit ] && [ "$name" = client ] && after_steps="$quitting,$back"
+    fi
     run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port" &
 done
+case $mode in
+hostclose | hostkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && host_gone || ok=0; } ;;
+esac
 [ "$ok" = 1 ] && { await "the race to end on every machine" "$overall" done_all || ok=0; }
 
 # stop what is still running (a finished race leaves the machines on the results screen)
@@ -228,10 +269,21 @@ for name in $machines; do
               awk '/^mark:screen=central/ { in_game = 1 } /^mark:race_over/ { exit } in_game && /^mark:screen=game_mode/ { exit 1 }' "$out/$name/log" || verdict=FAIL ;;
     refused)  [ "$ends" = 0 ] || verdict=FAIL
               [ "$name" = host ] || [ "$(logged "$told" "$name")" -ge 1 ] || verdict=FAIL ;;
+    pausequit | hostclose | hostkill)
+              # who is told: the one who quit, or every client of a host gone; nobody else is sent to the Multiplayer screen
+              expect=0
+              if [ "$name" = client ] || { [ "$mode" != pausequit ] && [ "$name" != host ]; }; then expect=1; fi
+              [ "$(logged mark:net_back= "$name")" = "$expect" ] || verdict=FAIL
+              if [ "$expect" = 1 ]; then [ "$(logged "mark:net_back=$why" "$name")" = 1 ] && [ "$rc" = 0 ] || verdict=FAIL; fi
+              [ "$mode" = hostclose ] && [ "$name" = host ] && [ "$rc" != 0 ] && verdict=FAIL
+              [ "$mode" = pausequit ] && [ "$name" != client ] && [ "$ends" -lt 1 ] && verdict=FAIL
+              # told once: Game Mode afterwards does not say it again
+              ! awk '/^mark:net_back=/ { back = 1 } back && /^mark:banner=Connection Terminated/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL
+              ! grep -qa "bad TNFS_INPUT_SCRIPT" "$out/$name/log" || verdict=FAIL ;;
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
-    [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
+    [ -n "$why" ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
 done

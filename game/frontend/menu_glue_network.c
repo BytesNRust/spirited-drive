@@ -5,6 +5,7 @@
 #include "formats/fsh.h"
 #include "game/frontend/config_bgnd.h"
 #include "game/frontend/net_journey.h"
+#include "game/frontend/net_return.h"
 #include "game/frontend/net_texts.h"
 #include "game/frontend/net_tile_art.h"
 #include "game/frontend/net_tiles.h"
@@ -344,6 +345,15 @@ static void arrive(Net *n)
 }
 
 /* 0 to race, 1 the menu again */
+/* port: back from a link game: why, over the screen just arrived at */
+static void say_why_back(void)
+{
+    const NetReturn why = net_return_notice();
+    if (why == NET_RETURN_NONE) return;
+    pointer_forget_presses();
+    menu_glue_banner_wait(NULL, net_text_of(net_return_text(why), resource_german()), TOLD);
+}
+
 int32_t menu_glue_network_game(void *ctx)
 {
     (void)ctx;
@@ -354,6 +364,7 @@ int32_t menu_glue_network_game(void *ctx)
     art_load(n);
     arrive(n);
     port_log("mark:screen=network\n");   /* port: the headless walks wait for it */
+    say_why_back();
     const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, forget, n };
     int16_t *const was = pointer_bind_active(&n->active_word);
     const int32_t r = net_tiles_menu(&ops);

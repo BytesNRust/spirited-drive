@@ -246,6 +246,8 @@ static void banner_wait(void *ctx, const char *text, int32_t time) { glue_banner
 
 static const RaceNetServicesOps SERVICES = { NULL, block_free, block_alloc, services, kill_service, banner_wait };
 
+int32_t link_host_said(void) { return L->ready ? L->rt.host_said : 0; }
+
 int32_t link_services_found(void) { return L->ready && link_service_first() != NULL; }
 
 const char *link_service_first(void)

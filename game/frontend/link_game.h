@@ -73,6 +73,7 @@ void link_service(void);
 
 /* The network menus' calls */
 int32_t link_services_found(void);                 /* 00442514 not NULL */
+int32_t link_host_said(void);                      /* port: how the joined game's host ended it (NetRuntime's host_said) */
 const char *link_service_first(void);              /* 00442514 */
 const char *link_service_next(void);               /* 004425a0 */
 RaceNetGames *link_games(int32_t timeout);         /* 00442684 */
