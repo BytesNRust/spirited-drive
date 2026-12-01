@@ -189,7 +189,7 @@ static void test_page_two_has_ten_rows(void)
     CHECK_EQ_INT(r.fake.saves, 1);
 }
 
-/* page 3 is the whole Miscellaneous section: Start Screen, Intro video, Updates and anonymous stats, Open the log folder; four rows */
+/* page 3 is the whole Miscellaneous section: Start Screen, Intro video, Open the log folder; then the statistics block */
 /* the radar's row has one name now: it shows in every outside view */
 static void test_the_radar_row_name(void)
 {
@@ -226,7 +226,7 @@ static void test_the_mode_holds_its_rows(void)
 {
     static const int HELD_IN_STOCK[] = { ROW_RIVAL, ROW_LUNAR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX,
                                          ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES };
-    static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_UNITS, ROW_UPDATE };
+    static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_UNITS, ROW_STATISTICS };
     for (size_t i = 0; i < sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]; i++) {
         Rig r;
         change_then_done(&r, HELD_IN_STOCK[i], PROFILE_STOCK);
@@ -293,13 +293,14 @@ static void test_page_three_is_miscellaneous(void)
     int n = keys_to_row(keys, ROW_FIRST_P3);
     n = downs(keys, n, ROWS_P3);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P3, 8);
+    CHECK_EQ_INT(ROWS_P3, 7);
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Miscellaneous"));
     CHECK(shown(&r.fake, "Start Screen"));
     CHECK(shown(&r.fake, "Intro video"));
-    CHECK(shown(&r.fake, "Updates and anonymous stats"));
+    CHECK(shown(&r.fake, "Updates and statistics"));
+    CHECK(shown(&r.fake, "Statistics"));
     CHECK(shown(&r.fake, "Open the log folder"));
     CHECK(shown(&r.fake, "Star us on GitHub"));
     CHECK(shown(&r.fake, "Restore profile defaults"));
@@ -399,7 +400,7 @@ static void test_left_on_page_two_done_goes_back(void)
     CHECK_EQ_INT(r.fake.saves, 1);
 }
 
-/* Up from Cancel is the last row (Open the log folder), and the one over it the last switch (Updates and anonymous stats) */
+/* Up from Cancel is the last row (New usage ID), and the one over it Statistics */
 static void test_up_from_cancel_reaches_the_last_switch(void)
 {
     Rig r;
@@ -407,18 +408,10 @@ static void test_up_from_cancel_reaches_the_last_switch(void)
     int n = keys_to_row(keys, ROW_FIRST_P3);               /* page 3, its first row */
     n = downs(keys, n, ROWS_P3);                           /* page 3's Done */
     keys[n++] = RIGHT;                                     /* page 3's Cancel */
-    keys[n++] = UP;                                        /* Restore profile defaults, the last row */
-    keys[n++] = UP;                                        /* Star us on GitHub */
-    keys[n++] = UP;                                        /* Open the log folder */
-    keys[n++] = UP;                                        /* New usage ID */
-    keys[n++] = UP;                                        /* Share usage data */
-    keys[n++] = UP;                                        /* Updates and anonymous stats */
-    keys[n++] = RIGHT;                                     /* off */
-    keys[n++] = DOWN;                                      /* Share usage data */
+    keys[n++] = UP;                                        /* New usage ID, the last row */
+    keys[n++] = UP;                                        /* Statistics */
+    keys[n++] = LEFT;                                      /* Only updates to Off */
     keys[n++] = DOWN;                                      /* New usage ID */
-    keys[n++] = DOWN;                                      /* the log folder row */
-    keys[n++] = DOWN;                                      /* the Star row */
-    keys[n++] = DOWN;                                      /* the Restore row */
     keys[n++] = DOWN;                                      /* Done */
     keys[n++] = ENTER;                                     /* save */
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
@@ -572,7 +565,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = downs(keys, n, downs_to_done(ROW_FOLLOW_CAMERA));
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 10);   /* before Difficulty, the last row of In-race options, and Miscellaneous' eight */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 9);   /* before Difficulty, the last row of In-race options, and page 3's seven */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -665,19 +658,19 @@ static void test_done_writes_extras_cfg(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
-/* Updates and anonymous stats: On by default, Right turns it Off and Done saves it */
+/* Updates and statistics: Only updates by default, Left turns it Off and Done saves it */
 static void test_check_for_updates_switch(void)
 {
     Rig r;
     int keys[48];
-    int n = keys_to_row(keys, ROW_UPDATE);
-    keys[n++] = RIGHT;                                     /* off */
-    n = downs(keys, n, downs_to_done(ROW_UPDATE)), keys[n++] = ENTER;
+    int n = keys_to_row(keys, ROW_STATISTICS);
+    keys[n++] = LEFT;                                      /* off */
+    n = downs(keys, n, downs_to_done(ROW_STATISTICS)), keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     CHECK_EQ_INT(r.e.update_check, 1);
     run(&r, keys, n);
-    CHECK(shown(&r.fake, "Updates and anonymous stats"));
+    CHECK(shown(&r.fake, "Statistics"));
     CHECK_EQ_INT(r.fake.saved.update_check, 0);
 }
 
@@ -698,7 +691,7 @@ static void test_extras_has_open_log_folder_row(void)
     CHECK(shown(&r.fake, "Miscellaneous"));
     CHECK_EQ_INT(r.fake.log_opens, 1);
     CHECK_EQ_INT(r.fake.saves, 1);
-    CHECK_EQ_INT(ROW_RESET, EXTRAS_ROWS - 1);
+    CHECK_EQ_INT(ROW_USAGE_ID, EXTRAS_ROWS - 1);
 }
 
 /* without the op the row does nothing and the screen goes on */

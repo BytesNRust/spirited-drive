@@ -55,11 +55,11 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 /* the two headers of each page, in the owner's words */
 static const char *const HEADERS[EXTRAS_PAGES][EXTRAS_GROUPS] = { { "Cheats", "Unlocks & mods" },
                                                                  { "In-race options", NULL },
-                                                                 { "Miscellaneous", NULL } };   /* NULL: the page has one group */
+                                                                 { "Miscellaneous", "Updates and statistics" } };   /* NULL: the page has one group */
 
 /* where each page's second group begins, as a row of that page: extras_menu.h's order already has each page's first
  * group first, so the second is the first row under its header (Warrior Rival Car on page 1, Start Screen on page 2) */
-static const int SECOND_GROUP[EXTRAS_PAGES] = { ROW_RIVAL - ROW_EXPLODE, ROWS_P2, ROWS_P3 };   /* pages 2 and 3 have no second group: it would begin past their last row */
+static const int SECOND_GROUP[EXTRAS_PAGES] = { ROW_RIVAL - ROW_EXPLODE, ROWS_P2, ROW_STATISTICS - ROW_FIRST_P3 };   /* page 2 has no second group: it would begin past its last row */
 
 /* the first switch of each page, in extras_menu.h's flat list */
 static int first_of(int page) { return page == 0 ? ROW_EXPLODE : page == 1 ? ROW_FIRST_P2 : ROW_FIRST_P3; }
@@ -85,7 +85,9 @@ static int star_row(void) { return ROW_STAR - ROW_FIRST_P3; }
 static int reset_row(void) { return ROW_RESET - ROW_FIRST_P3; }
 /* and New usage ID */
 static int new_id_row(void) { return ROW_USAGE_ID - ROW_FIRST_P3; }
-static int usage_row(void) { return ROW_USAGE - ROW_FIRST_P3; }
+/* Updates and statistics, three values over two switches: 0 Off, 1 Only updates, 2 Usage data */
+static int statistics_row(void) { return ROW_STATISTICS - ROW_FIRST_P3; }
+static int sharing_of(const PortExtras *e) { return e->usage_data ? 2 : e->update_check ? 1 : 0; }
 static int action_row(int row) { return row == log_row() || row == star_row() || row == reset_row() || row == new_id_row(); }
 static int shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
 
@@ -97,7 +99,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Unlock Level", "Car Colours",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
-    "Start Screen", "Intro video", "Updates and anonymous stats", "Share usage data", "New usage ID", "Open the log folder", "Star us on GitHub", "Restore profile defaults"
+    "Start Screen", "Intro video", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */
@@ -107,7 +109,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     NULL, "extra_liveries",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "follow_camera", "difficulty",
-    "start", "no_movies", "update_check", NULL, NULL, NULL, NULL, NULL
+    "start", "no_movies", NULL, NULL, NULL, "update_check", NULL
 };
 
 /* a switch's field, NULL for the rows with more than two values (Unlock, Start) */
@@ -122,8 +124,8 @@ static int *flag_of(PortExtras *e, int page, int row)
     int *const p2[ROWS_P2] = { NULL /* Speed units */, &e->no_assists, &e->bumper_mirror, &e->bumper_radar,
                                &e->replay_cameras, &e->car_markers, &e->stats_overlay, NULL /* Dash box */, &e->follow_camera, NULL /* Difficulty */ };
     if (page == 1) return p2[row];
-    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->update_check, &e->usage_data, NULL /* New usage ID: an action */,
-                               NULL /* Open the log folder: an action */, NULL /* Star us: an action */, NULL /* Restore: an action */ };
+    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
+                               NULL /* Restore: an action */, NULL /* Statistics: three values */, NULL /* New usage ID: an action */ };
     return p3[row];
 }
 
@@ -178,6 +180,7 @@ static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16]
     static const char *const DASH_BOX[3] = { "Map", "Gear lever", "Hidden" };
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
+    static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
     const int *const flag = flag_of(e, page, row);
     /* port: the movies switch reads the other way round, "Intro video" On while the mode's file's no_movies is 0, so the
      * file keeps its meaning */
@@ -191,6 +194,7 @@ static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16]
     else if (page == 1 && row == dash_box_row()) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 3]);
     else if (page == 1 && row == difficulty_row()) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
     else if (page == 2 && action_row(row)) out[0] = '\0';
+    else if (page == 2 && row == statistics_row()) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
@@ -204,13 +208,11 @@ static int line_y(int page, int line)
 
 /* the header of a group sits on the line before its first row; the first group keeps line 0 for its header */
 static int header_line(int page, int group) { return group == 0 ? 0 : SECOND_GROUP[page] + 1; }
-/* port: the owner's blank line on page 3, after Intro video, splitting Miscellaneous in two (Start Screen and Intro
- * video, then the updates, the log folder and the restore): one empty line of the pitch, no header. It is only room on
- * the screen, never a row: the rows stay extras_menu.h's list, so Up / Down step from Intro video straight to Updates and
- * the pointer finds no band there. A second one after Star us on GitHub sets Restore profile defaults apart from the rows
- * that change nothing. -1: no blank. */
+/* port: page 3's lines under the two statistics rows, one of the pitch each, no header: the small line under Statistics and the one under New usage
+ * ID (the ID, or a warning). They are only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. -1: no
+ * blank. */
 enum { BLANKS = 2 };
-static const int BLANK_AFTER[EXTRAS_PAGES][BLANKS] = { { -1, -1 }, { -1, -1 }, { ROW_MOVIES - ROW_FIRST_P3, ROW_STAR - ROW_FIRST_P3 } };
+static const int BLANK_AFTER[EXTRAS_PAGES][BLANKS] = { { -1, -1 }, { -1, -1 }, { ROW_STATISTICS - ROW_FIRST_P3, ROW_USAGE_ID - ROW_FIRST_P3 } };
 static int line_of(int page, int row)
 {
     int line = row < SECOND_GROUP[page] ? row + 1 : row + 2;
@@ -326,6 +328,9 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
         e->difficulty = (e->difficulty + step + 3) % 3;
     } else if (p->page == 1 && p->selected == units_row()) {
         e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
+    } else if (p->page == 2 && p->selected == statistics_row()) {
+        const int to = (sharing_of(e) + step + 3) % 3;
+        e->update_check = to > 0, e->usage_data = to == 2;
     } else {
         e->start = (StartScreen)((e->start + step + 3) % 3);
     }
@@ -468,29 +473,40 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
         if (p->page == 2 && (row == reset_row() || row == new_id_row()) && lit && p->confirming) snprintf(v, sizeof v, "Return again");
         const int y = line_y(p->page, line_of(p->page, row));
-        const int held = fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row);
+        char id[33];
+        const int no_id = p->page == 2 && row == new_id_row() && !(o->usage_id != NULL && o->usage_id(o->ctx, id));   /* nothing to renew */
+        const int held = fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row) || no_id;
         text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
         if (held) text(o, lit ? STYLE_YELLOW : STYLE_DIM, v, VALUE_RIGHT - o->plus_text_width(o->ctx, v), y);
         else text_right(o, lit, v, VALUE_RIGHT, y);
     }
 }
 
-/* port: under page 3's rows, the usage ID (to ask for the data under it), and what is about to lose it */
+static void small_text(const ExtrasMenuOps *o, int32_t style, const char *word, int32_t x, int32_t y)
+{
+    if (o->plus_text_small != NULL) o->plus_text_small(o->ctx, style, word, x, y);
+    else text(o, style, word, x, y);
+}
+
+/* port: the lines of "Updates and statistics": under the control, what its value sends, or what leaving Usage data loses; under New usage ID, the ID
+ * (to ask for the data under it), or what a new one loses */
 static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *o)
 {
+    static const char *const SAYS[3] = { "Nothing is sent", "Checks for new versions, anonymous counts", "Also sessions and races, with a random ID" };
     if (p->page != 2) return;
     char id[33] = "", line[48];
     const int has = o->usage_id != NULL && o->usage_id(o->ctx, id);
-    const int y = line_y(2, line_of(2, ROWS_P3 - 1) + 1);
-    snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
-    text(o, STYLE_DIM, line, LABEL_X, y);
-    if (!has) return;
-    const char *const *warning = NULL;
-    static const char *const NEW_ID[2] = { "Data sent under this ID cannot", "be asked for after this" };
-    static const char *const OFF[2] = { "After Done, data sent under this ID", "cannot be asked for" };
-    if (p->confirming && p->selected == new_id_row()) warning = NEW_ID;
-    else if (!e->usage_data && p->selected == usage_row()) warning = OFF;
-    for (int i = 0; warning != NULL && i < 2; i++) text(o, STYLE_YELLOW, warning[i], LABEL_X, y + (i + 1) * ROW_PITCH);
+    const int under_control = line_y(2, line_of(2, statistics_row()) + 1), under_id = line_y(2, line_of(2, new_id_row()) + 1);
+    if (has && !e->usage_data && p->selected == statistics_row())
+        small_text(o, STYLE_YELLOW, "After Done, data sent under this ID cannot be asked for", LABEL_X, under_control);
+    else
+        small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, under_control);
+    if (has && p->confirming && p->selected == new_id_row()) {
+        small_text(o, STYLE_YELLOW, "Data sent under this ID cannot be asked for after this", LABEL_X, under_id);
+    } else if (has || e->usage_data) {
+        snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
+        text(o, STYLE_DIM, line, LABEL_X, under_id);
+    }
 }
 
 static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, const Bgnd *b, const ExtrasMenuOps *o)

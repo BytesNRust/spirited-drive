@@ -253,6 +253,15 @@ void own_panel_text(void *ctx, int32_t style_id, const char *text, int32_t x, in
     text_draw_smooth(text, x, y, 1, 1);
 }
 
+/* the same at three quarters: the EXTRAS screen's lines that explain and warn under a row */
+void own_panel_small_text(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y)
+{
+    (void)ctx;
+    text_build_styles_from(own_palette);
+    text_select((TextStyle)style_id);
+    text_draw_smooth(text, x, y + 2, 3, 4);
+}
+
 /* the triangle as own_panel_text draws a word: in the styles of the background that is showing */
 void own_panel_arrow(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y)
 {

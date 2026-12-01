@@ -450,6 +450,22 @@ static void test_modes_remember(void)
     CHECK(strcmp(port_settings_load().psx_dir, "/second") == 0);
 }
 
+/* "Updates and statistics" is the machine's: the switch is written in every mode, the rest of each mode's file kept */
+static void test_updates_for_every_mode(void)
+{
+    port_settings_set_display_probe(probe);
+    clear_files();
+    put_file("port.cfg", "profile=restored\n");
+    put_file("stock.cfg", "units=kmh\n");
+    port_updates_set_all(0);
+    for (int p = 0; p < PROFILE_COUNT; p++) CHECK_EQ_INT(port_extras_of_profile(p).update_check, 0);
+    CHECK(strstr(file_text("stock.cfg"), "units=kmh\n") != NULL);
+    CHECK_EQ_INT(port_settings_profile(), PROFILE_RESTORED);   /* the mode in use stays */
+    port_updates_set_all(1);
+    for (int p = 0; p < PROFILE_COUNT; p++) CHECK_EQ_INT(port_extras_of_profile(p).update_check, 1);
+    CHECK(strstr(file_text("stock.cfg"), "units=kmh\n") != NULL);
+}
+
 int main(void)
 {
     test_names_and_monitor();
@@ -461,5 +477,6 @@ int main(void)
     test_kept_lines();
     test_no_room();
     test_machine_file();
+    test_updates_for_every_mode();
     return TEST_REPORT();
 }

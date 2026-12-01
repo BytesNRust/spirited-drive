@@ -35,14 +35,15 @@ void dialog_exe_problem(const char *err, char *out, size_t size);
 #define FIRST_RUN_BUTTON_OTHER_FOLDER "Other folder"
 #define FIRST_RUN_BUTTON_OTHER_IMAGE "Other image"
 #define FIRST_RUN_BUTTON_ANYWAY "Use anyway"
-/* usage statistics v2's question, a new install's only (port_usage_new_install): two buttons of the same weight, neither marked beforehand */
-#define FIRST_RUN_USAGE_TITLE "Help improve Spirited Drive?"
+/* usage statistics v2's question, a new install's only (port_usage_new_install), asked once the game is installed: two buttons of the same weight,
+ * neither marked beforehand */
+#define FIRST_RUN_USAGE_TITLE "Ready to drive!"
 #define FIRST_RUN_USAGE_TEXT                                                                                          \
-    "With your OK the game sends usage data, linked only by a random ID: sessions, races and their settings, "      \
-    "which screens and options you use, network games (never who you play with) and whether the game closed "       \
-    "unexpectedly.\n\n"                                                                                             \
-    "The ID is made on this computer and you can reset it. No IP address is stored.\n\n"                           \
-    "Change it any time: Customize Game, page 3, Share usage data."
+    "Your game is installed. Want to help make it better?\n\n"                                                       \
+    "With your OK it sends usage data, linked only by a random ID: sessions, races and their settings, which "        \
+    "screens and options you use, network games (never who you play with) and whether the game closed "              \
+    "unexpectedly. No IP address is stored.\n\n"                                                                     \
+    "You can change this in Customize Game, page 3, Updates and statistics."
 #define FIRST_RUN_BUTTON_YES "Yes"
 #define FIRST_RUN_BUTTON_NO "No"
 /* shown when no file chooser could be opened at all (what SDL said goes in the log only) */
@@ -65,6 +66,6 @@ void dialog_exe_problem(const char *err, char *out, size_t size);
     "They are copied once into this game's own folder, which takes a minute.\n\n"                              \
     "The game checks for updates and sends anonymous counts\n"                                                   \
     "(version and system only). To turn this off:\n"                                                             \
-    "Customize Game, page 3, Updates and anonymous stats."
+    "Customize Game, page 3, Updates and statistics."
 
 #endif
