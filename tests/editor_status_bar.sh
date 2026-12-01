@@ -25,8 +25,14 @@ grep -q "^message 0: saved" "$work/log" && grep -q "^message [1-9]: opened: " "$
 grep -q "| busy=Installing |" "$work/log" || fail "the bar does not say an install is running: $(cat "$work/log")"
 [ "$(grep -c '| busy= |' "$work/log")" -ge 1 ] || fail "the bar was busy before the install: $(cat "$work/log")"
 
+# a headless run's pictures do not depend on how fast the machine was: no stall is reported unless asked for (TNFS_STATUS_STALLS)
+"$editor" "$work/proj" --game "$game" --frames 4 --steps poll-wait:1,print-bar --shot "$work/quick.png" >"$work/log" 2>&1 || fail "a quick run: $(cat "$work/log")"
+"$editor" "$work/proj" --game "$game" --frames 4 --steps stall:700,poll-wait:1,print-bar,print-messages --shot "$work/slow.png" >"$work/log" 2>&1 || fail "a slow run: $(cat "$work/log")"
+grep -q "stopped.*for [0-9.]* s" "$work/log" && fail "a headless run reported a stall nobody asked about: $(cat "$work/log")"
+cmp -s "$work/quick.png" "$work/slow.png" || fail "a slow run drew another window than a quick one"
+
 # the window stops answering for a while: named in the bar and kept in the messages
-"$editor" "$work/proj" --game "$game" --frames 4 --steps stall:700,poll-wait:1,print-bar,print-messages >"$work/log" 2>&1 || fail "a stall: $(cat "$work/log")"
+TNFS_STATUS_STALLS=1 "$editor" "$work/proj" --game "$game" --frames 4 --steps stall:700,poll-wait:1,print-bar,print-messages >"$work/log" 2>&1 || fail "a stall: $(cat "$work/log")"
 grep -Eq "^bar: .*\| slow=.*stopped.*for [0-9.]+ s" "$work/log" || fail "the bar does not say the window stopped: $(cat "$work/log")"
 grep -Eq "^message [0-9]+: .*stopped.*for [0-9.]+ s" "$work/log" || fail "the stall is not in the messages: $(cat "$work/log")"
 

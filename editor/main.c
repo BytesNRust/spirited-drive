@@ -778,6 +778,8 @@ static int run(App *a, const Options *o)
     }
     if (o->workspace != NULL && !app_workspace_set(a, o->workspace)) fprintf(stderr, "--workspace %s: %s\n", o->workspace, a->status);
     const int headless = o->frames > 0;
+    /* a headless run's pictures must not depend on how fast the machine was: its turns count as no time for the status bar's stalls, unless TNFS_STATUS_STALLS asks (the bar's own test) */
+    const int stalls = !headless || getenv("TNFS_STATUS_STALLS") != NULL;
     ui_settings_to(a);
     int ok = run_requested(a, o), frame = 0, quit = 0;
     static Steps steps;   /* --steps: after what the command line asked for, on what it opened (the mask --mask opened, the card --set changed) */
@@ -841,7 +843,7 @@ static int run(App *a, const Options *o)
                          a->confirm != APP_ACT_NONE || app_animating(a);
         if (!headless && !idle_draw(&idle, clock, events, busy)) {   // at rest: nothing is drawn or presented (the polls above went on); wait for an event
             SDL_Event ev;
-            status_bar_turn(a, (double)(SDL_GetTicksNS() - turn_from) / 1e9);   /* at rest too: the watches above read files, which can be slow */
+            status_bar_turn(a, stalls ? (double)(SDL_GetTicksNS() - turn_from) / 1e9 : 0.0);   /* at rest too: the watches above read files, which can be slow */
             if (SDL_WaitEventTimeout(&ev, IDLE_WAIT_MS)) SDL_PushEvent(&ev);
             continue;
         }
@@ -856,7 +858,7 @@ static int run(App *a, const Options *o)
         perf_end(PERF_UI, t);
         if (o->steps != NULL) steps_frame(&steps, a, win);
         set_title(win, a);
-        status_bar_turn(a, (double)(SDL_GetTicksNS() - turn_from) / 1e9);
+        status_bar_turn(a, stalls ? (double)(SDL_GetTicksNS() - turn_from) / 1e9 : 0.0);
         ++frame;
         /* a headless run waits for its steps, and for the Track light pictures in the making (bounded: a game that never ends cannot hold it); one that takes a picture also for the photo still to be started */
         const int light_waits = light_busy || (o->shot != NULL && app_light_photo_due(a));
