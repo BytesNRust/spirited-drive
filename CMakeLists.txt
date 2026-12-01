@@ -1465,6 +1465,9 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
         if(name STREQUAL "large_file")
             set_tests_properties(large_file PROPERTIES TIMEOUT 120)
         endif()
+        if(name STREQUAL net_runtime)
+            set_tests_properties(net_runtime PROPERTIES TIMEOUT 120)   # a wait on a link that never closes
+        endif()
     endforeach()
     # the ISO reader on synthetic images (tests/iso_build.c writes them)
     add_executable(test_iso9660 tests/test_iso9660.c tests/iso_build.c)

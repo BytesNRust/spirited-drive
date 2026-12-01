@@ -21,7 +21,7 @@ int32_t net_kill_service(const NetKillServiceOps *ops, const NetCheck *c, NetSes
     } else {
         if (s->server != NULL || s->word_9c != 0) net_end_game(ops->end, c, s);
         s->word_a0 = 0;
-        while (s->word_a4 != 0) ops->wait->service(ops->wait->ctx);
+        for (int turn = 0; s->word_a4 != 0 && turn < NET_KILL_TURNS; turn++) ops->wait->service(ops->wait->ctx);   /* port: bounded */
         ops->driver_close(ops->ctx, s->handle);
         r = ops->driver_stop(ops->ctx);
     }

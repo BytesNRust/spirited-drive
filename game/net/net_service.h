@@ -32,6 +32,9 @@ typedef struct {
     void (*unservice)(void *ctx);                         /* 0049d0a0(00478db4) (cdecl): the session layer's service off */
 } NetKillServiceOps;
 
+/* port: the turns waited for the links at most (the exe waits for ever) */
+enum { NET_KILL_TURNS = 3000 };
+
 /* 004790b0 killnetservice (cdecl (session), three callers):
  * 00478e18("killnetservice" 004b2998); not in 0052cdd0 (0049ca1c -1): 0.
  * +4 set: r = 0052ce14(session). Else 004795fc(session) when +0xc or +0x9c

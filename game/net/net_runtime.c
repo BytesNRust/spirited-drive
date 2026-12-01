@@ -355,9 +355,19 @@ int32_t net_runtime_get_services(NetRuntime *rt, const NetServicesCallback *cb)
     return net_get_services(&rt->services, &rt->check, cb, 0, 0, NET_SERVICES_MOST);
 }
 
+/* port: a game shut at its race's start (shutnetgame) keeps its record, which
+ * endnetgame then neither says goodbye for nor frees. Leaving always ends the
+ * game: the record is opened again for that. */
+static void reopen_to_end(NetSession *s)
+{
+    if (s->server != NULL) s->server->word_8 = 0;
+}
+
 int32_t net_runtime_kill_service(NetRuntime *rt, NetSession *s)
 {
     refresh_clock(rt);
+    if (s->word_a4 != 0) net_runtime_shutdown(rt);   /* port: links still up are closed, with their goodbye */
+    reopen_to_end(s);
     return net_kill_service(&rt->kill_service, &rt->check, s);
 }
 
@@ -370,6 +380,7 @@ int32_t net_runtime_new_game(NetRuntime *rt, NetSession *s, uint8_t *params, con
 int32_t net_runtime_end_game(NetRuntime *rt, NetSession *s)
 {
     refresh_clock(rt);
+    reopen_to_end(s);
     return net_end_game(&rt->end, &rt->check, s);
 }
 

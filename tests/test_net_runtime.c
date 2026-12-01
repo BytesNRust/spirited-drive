@@ -342,6 +342,82 @@ static void test_handle_filled_again(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* a host and a joined client, the host's end of the link open too when `linked` */
+static void start_pair(int linked)
+{
+    joins = 0, host_opening = !linked;
+    memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch), memset(&hs, 0, sizeof hs), memset(&cs, 0, sizeof cs);
+    got_n[0] = got_n[1] = 0;
+    net_runtime_init(&host, 0, NULL, NULL, ticks);
+    host.yield = yield, host.accept = accept_join;
+    CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
+    char where[32];
+    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    const char *hosts[] = { where, NULL };
+    net_runtime_init(&client, 0, hosts, NULL, ticks);
+    client.yield = yield;
+    CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
+    uint8_t params[NET_GAME_PARAMS] = "Shelby race";
+    params[0x40] = 4;
+    CHECK_EQ_INT(net_runtime_new_game(&host, &hs.s, params, "", 0x442ec0), 1);
+    Found f = { 0 };
+    const NetGamesCallback cb = { &f, found_game };
+    CHECK(net_runtime_get_games(&client, &cs.s, &cb, 200) != 0);
+    join(&cs, f.address);
+    CHECK(cs.s.joined != 0);
+    if (!linked) return;
+    ch.deliver = deliver;
+    CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
+    for (int i = 0; i < 2000 && (hh.conn == NULL || hh.open == 0); i++) yield(NULL);
+    CHECK(hs.s.word_a4 != 0 && cs.s.word_a4 != 0);
+}
+
+static int client_left_the_game(void)
+{
+    for (int i = 0; i < 1000 && cs.s.joined != 0; i++) yield(NULL);
+    return cs.s.joined == 0;
+}
+
+/* a host's game is shut when its race starts (shutnetgame): leaving it later still says goodbye and frees the record */
+static void test_leave_a_shut_game(void)
+{
+    start_pair(0);
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    CHECK_EQ_INT(net_runtime_end_game(&host, &hs.s), 1);
+    CHECK(hs.s.server == NULL);
+    CHECK_EQ_INT(client_left_the_game(), 1);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+
+    start_pair(0);   /* the same through killnetservice */
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    net_runtime_kill_service(&host, &hs.s);
+    CHECK(hs.s.server == NULL);
+    CHECK_EQ_INT(client_left_the_game(), 1);
+    net_runtime_kill_service(&client, &cs.s);
+}
+
+/* killnetservice with the links still up closes them instead of waiting for ever */
+static void test_kill_service_with_links_up(void)
+{
+    start_pair(1);
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    const uint32_t before = ticks(NULL);
+    net_runtime_kill_service(&host, &hs.s);
+    CHECK(ticks(NULL) - before < 300);   /* not until the links time out by themselves */
+    CHECK(hh.conn == NULL);
+    CHECK_EQ_INT(hs.s.word_a4, 0);
+    CHECK(hs.s.server == NULL);
+    CHECK_EQ_INT(client_left_the_game(), 1);
+    net_runtime_kill_service(&client, &cs.s);
+    CHECK_EQ_INT(cs.s.word_a4, 0);   /* the host's goodbye closed its link */
+
+    start_pair(0);   /* a link counted that nothing closes (a kill from inside a delivery): given up, not waited on for ever */
+    cs.s.word_a4 = 1;
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 int main(void)
 {
     test_first_request_id();
@@ -351,5 +427,7 @@ int main(void)
     test_close_inside(1);
     test_open_gives_up();
     test_handle_filled_again();
+    test_leave_a_shut_game();
+    test_kill_service_with_links_up();
     return TEST_REPORT();
 }
