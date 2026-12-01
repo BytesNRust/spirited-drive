@@ -215,6 +215,9 @@ int32_t link_connect(const uint8_t *address)
                                     c_wait, c_give_up, lock, lock, c_release };
     const int32_t r = race_net_connect(&ops, &c, address);
     connect_out(&c);
+    /* port: a join that did not come to a game leaves the session (nothing when the host never took it). The original only shuts the packets down: the
+     * session stays joined, the next try of that race returns without asking the host, and its link is one the host never opens */
+    if (r == 0) net_runtime_end_game(&L->rt, &L->session.s);
     return r;
 }
 

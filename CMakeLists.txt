@@ -1562,6 +1562,10 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
     target_link_libraries(test_net_loss_count PRIVATE tnfs_game)
     target_compile_options(test_net_loss_count PRIVATE ${TNFS_WARNINGS})
     add_test(NAME net_loss_count COMMAND test_net_loss_count)
+    add_executable(test_net_join_retry tests/test_net_join_retry.c game/frontend/link_session.c)   # the executable's file, its screen calls stubbed by the test
+    target_link_libraries(test_net_join_retry PRIVATE tnfs_game)
+    target_compile_options(test_net_join_retry PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME net_join_retry COMMAND test_net_join_retry)
     target_sources(test_data_check PRIVATE tests/iso_build.c)   # the synthetic images of the ISO checks
     target_sources(test_port_settings_session PRIVATE game/frontend/link_rules.c tests/link_rules_stubs.c)   # the rules a host composes (the executable's file)
     target_compile_definitions(test_data_check PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
