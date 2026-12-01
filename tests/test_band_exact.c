@@ -9,6 +9,7 @@
  * (flat.c:249-250 drops a polygon a band leaves one row), which phase 3's write window removes. */
 #include "game/gfx/flat.h"
 #include "game/gfx/quad.h"
+#include "game/gfx/raster_record.h"
 #include "game/gfx/sprite_scaled.h"
 #include "game/race/horizon.h"
 #include "game/race/view.h"
@@ -308,9 +309,40 @@ static int run_kind(const Kind *k, int random_kind, int *painted)
     return diffs;
 }
 
+/* a probe reads in the order of the draws, what the earlier ones left and not what a later one draws, and writes nothing to the picture; recorded or direct the same */
+static void test_probe_in_order(void)
+{
+    static struct RasterRecorder rec;
+    for (int recorded = 0; recorded <= 1; recorded++) {
+        static uint8_t pixels[W * H];
+        memset(pixels, 7, sizeof pixels);
+        const QuadTarget t = { pixels, W, BOX_L, BOX_T, BOX_R, BOX_B };
+        const FshEntry texture = bitmap();
+        const int32_t over[8] = { 40, 20, 60, 20, 60, 40, 40, 40 };
+        uint8_t seen[4] = { 1, 1, 1, 1 };
+        if (recorded) raster_record_begin(&rec, pixels);
+        raster_probe_read(&t, 50, 30, &seen[0]);   /* before the draw */
+        quad_draw_full(&t, &texture, over, 0);
+        raster_probe_read(&t, 50, 30, &seen[1]);   /* after it */
+        raster_probe_read(&t, 10, 10, &seen[2]);   /* nothing is drawn here */
+        raster_probe_read(&t, 0, 0, &seen[3]);     /* outside the clip: left alone */
+        if (recorded) {
+            CHECK_EQ_INT(seen[0], 1);              /* not yet: it waits for its turn */
+            raster_record_end(&rec);
+        }
+        CHECK_EQ_INT(seen[0], 7);
+        CHECK_EQ_INT(seen[1], pixels[30 * W + 50]);
+        CHECK(seen[1] != 7);
+        CHECK_EQ_INT(seen[2], 7);
+        CHECK_EQ_INT(pixels[10 * W + 10], 7);
+        CHECK_EQ_INT(seen[3], 1);
+    }
+}
+
 int main(void)
 {
     setup();
+    test_probe_in_order();
     for (size_t i = 0; i < sizeof KINDS / sizeof KINDS[0]; i++) {
         int painted;
         const int diffs = run_kind(&KINDS[i], KIND_OF[i], &painted);

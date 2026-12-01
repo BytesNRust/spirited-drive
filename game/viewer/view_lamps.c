@@ -3,6 +3,7 @@
 #include "game/viewer/view_lamps.h"
 
 #include "game/gfx/quad.h"
+#include "game/gfx/raster_record.h"
 #include "game/race/lamp_flare.h"
 #include "game/sys/palette.h"
 #include "game/sys/port_log.h"
@@ -26,8 +27,8 @@ void ported_view_set_tunnel_lamps(const TunnelLampTexture *lamps, int count)
 }
 
 /* port (lamp_flares): the tunnel lamps' glow. Each lamp texture's polygon drawn notes where the lamp's rectangle lies on the screen (the rectangle's centre
- * across the polygon's corners); once the 3D is done a halo is drawn at each that still shows one of the lamp's own colours at that pixel (nothing nearer
- * covers it; the colours stay unchanged through the lamp tables, shared entries or not), by day and by night. */
+ * across the polygon's corners); once the 3D is done a halo is drawn at each that nothing nearer covers and that shows one of the lamp's own colours at that pixel
+ * (the colours stay unchanged through the lamp tables, shared entries or not), by day and by night. */
 static int flare_on;   /* port (lamp_flares): a soft halo round a lit brake light and the tunnel lamps (lamp_flare.h) */
 /* A halo's strength follows how much of the lamp's own light shows at its centre (lamp_flare.h's lamp_fade_*): the lamp's texels are 60..137 % of its glow from one frame to the next as it moves,
  * the road's asphalt and paint that share its colours are 46 %, and a small far lamp (4..20 px) shows a bright texel in one frame and none in the next. A halo climbs to its target and falls from it
@@ -36,9 +37,16 @@ enum { TUNNEL_FLARES_MAX = 128 };
 typedef struct { int lamp, x, y, level, miss, vx, vy, id; } ShownFlare;   /* vx, vy: the pixels it moved in the frame it was matched: a lamp near the edge moves several a frame */
 static ShownFlare shown_prev[TUNNEL_FLARES_MAX];   /* the halos drawn in the frame before, with their strength */
 static int shown_prev_count, halo_ids;
-typedef struct { int lamp, x, y, size; } TunnelFlare;
+/* A halo is of a lamp nothing was drawn over: right after its polygon the pixels in a cross at the halo's centre are kept (view_lamps_probe), and when the 3D is done they must still be there (two may
+ * differ: the next polygon's edge). A test by the lamp's colours alone found hidden lamps "showing" on the mountain or the road in front of them, which share their palette entries. Nothing is
+ * written to the picture for it, so smoke, shadows and the cars' halos over a lamp blend with the picture as before. */
+enum { FLARE_PROBES = 5, FLARE_PROBES_MAY_DIFFER = 2 };
+static const int PROBE_DX[FLARE_PROBES] = { 0, -1, 1, 0, 0 }, PROBE_DY[FLARE_PROBES] = { 0, 0, 0, -1, 1 };
+typedef struct { int lamp, x, y, size, kept; uint8_t under[FLARE_PROBES]; } TunnelFlare;   /* kept: a bit per probe inside the clip */
 static TunnelFlare tunnel_flares[TUNNEL_FLARES_MAX];
 static int tunnel_flare_count;
+static int probed_count;     /* the flares of this frame whose pixels are kept */
+static int frame_open;       /* between the frame's start and its halos: the mirror's later pass draws lamps too, on another picture */
 static uint8_t lamp_exempt_set[LAMPS_MAX][256];
 static uint8_t lamp_glow[LAMPS_MAX];   /* each lamp's brightest colour: the halo's */
 
@@ -65,7 +73,7 @@ void view_lamps_note(const FshEntry *texture, const int32_t uv[8], const int32_t
     }
     const double quad_w = hypot((double)screen[2] - screen[0], (double)screen[3] - screen[1]);
     const double rect_w = (double)(x1 - l->rect[0]) * 65536.0, edge_u = hypot(e1u, e1v);
-    tunnel_flares[tunnel_flare_count++] = (TunnelFlare){ lamp, (int)lrint(p[0]), (int)lrint(p[1]), (int)lrint(quad_w * rect_w / edge_u) };
+    tunnel_flares[tunnel_flare_count++] = (TunnelFlare){ lamp, (int)lrint(p[0]), (int)lrint(p[1]), (int)lrint(quad_w * rect_w / edge_u), 0, { 0 } };
 }
 
 void view_lamps_note_full(const FshEntry *texture, const int32_t screen[8])
@@ -146,6 +154,31 @@ void view_lamps_make_tables(const TrackArt *art, const uint8_t (*tunnel_tables)[
     }
 }
 
+void view_lamps_probe(const QuadTarget *t)
+{
+    for (; frame_open && probed_count < tunnel_flare_count; probed_count++) {
+        TunnelFlare *const f = &tunnel_flares[probed_count];
+        for (int k = 0; k < FLARE_PROBES; k++) {
+            const int x = f->x + PROBE_DX[k], y = f->y + PROBE_DY[k];
+            if (x < t->clip_left || x >= t->clip_right || y < t->clip_top || y >= t->clip_bottom) continue;
+            raster_probe_read(t, x, y, &f->under[k]);
+            f->kept |= 1 << k;
+        }
+    }
+}
+
+/* covered[i]: something was drawn over flare i since its polygon */
+static void find_covered(const QuadTarget *t, uint8_t covered[TUNNEL_FLARES_MAX])
+{
+    for (int i = 0; i < tunnel_flare_count; i++) {
+        const TunnelFlare *const f = &tunnel_flares[i];
+        int differ = 0;
+        for (int k = 0; k < FLARE_PROBES; k++)
+            if (f->kept & (1 << k)) differ += t->pixels[(size_t)(f->y + PROBE_DY[k]) * (size_t)t->pitch + (size_t)(f->x + PROBE_DX[k])] != f->under[k];
+        covered[i] = differ > FLARE_PROBES_MAY_DIFFER;
+    }
+}
+
 typedef struct { int d, flare, prev; } Pair;
 
 static int pair_nearer(const void *a, const void *b)
@@ -155,9 +188,9 @@ static int pair_nearer(const void *a, const void *b)
 }
 
 /* match[i]: which of the last frame's halos (shown_prev) the flare i is the same lamp as: of the pairs of one lamp within lamp_fade_match_px of the flare's size, the nearest first, and each halo and each flare once */
-static void match_flares(int match[TUNNEL_FLARES_MAX])
+static void match_flares(const uint8_t covered[TUNNEL_FLARES_MAX], int match[TUNNEL_FLARES_MAX])
 {
-    enum { PAIRS_MAX = 4096 };
+    enum { PAIRS_MAX = 4096, COVERED_LAST = 1 << 20 };
     static Pair pairs[PAIRS_MAX];
     int count = 0;
     uint8_t taken[TUNNEL_FLARES_MAX] = { 0 };
@@ -167,7 +200,7 @@ static void match_flares(int match[TUNNEL_FLARES_MAX])
             const TunnelFlare *f = &tunnel_flares[i];
             const int dx = abs(shown_prev[k].x - f->x), dy = abs(shown_prev[k].y - f->y), px = abs(shown_prev[k].x + shown_prev[k].vx - f->x), py = abs(shown_prev[k].y + shown_prev[k].vy - f->y);
             const int still = dx > dy ? dx : dy, moved = px > py ? px : py, d = still < moved ? still : moved;   /* where it was, or where it was going */
-            if (shown_prev[k].lamp == f->lamp && d <= lamp_fade_match_px(f->size)) pairs[count++] = (Pair){ d, i, k };
+            if (shown_prev[k].lamp == f->lamp && d <= lamp_fade_match_px(f->size)) pairs[count++] = (Pair){ d + (covered[i] ? COVERED_LAST : 0), i, k };   /* a covered lamp takes no shown one's halo */
         }
     }
     qsort(pairs, (size_t)count, sizeof pairs[0], pair_nearer);
@@ -178,6 +211,7 @@ static void match_flares(int match[TUNNEL_FLARES_MAX])
 /* port (lamp_flares): the halos of the tunnel lamps noted this frame (tunnel_flare_note), over the finished 3D */
 void view_lamps_draw(const QuadTarget *t, const uint8_t palette[768])
 {
+    frame_open = 0;
     if (!flare_on || tunnel_flare_count <= 0 || t == NULL || t->pixels == NULL) {
         shown_prev_count = 0;   /* no lamp this frame: nothing lingers into the next */
         return;
@@ -192,8 +226,10 @@ void view_lamps_draw(const QuadTarget *t, const uint8_t palette[768])
     static int trace = -1, trace_frame;
     if (trace < 0) trace = getenv("TNFS_LAMP_FLARE_TRACE") != NULL;
     trace_frame++;
+    uint8_t covered[TUNNEL_FLARES_MAX];
+    find_covered(t, covered);
     int match[TUNNEL_FLARES_MAX];   /* the last frame's halo each lamp of this frame is the same one as, -1 none: the nearest pairs first, each halo taken once */
-    match_flares(match);
+    match_flares(covered, match);
     for (int i = 0; i < tunnel_flare_count; i++) {
         const TunnelFlare *f = &tunnel_flares[i];
         if (f->x < t->clip_left || f->x >= t->clip_right || f->y < t->clip_top || f->y >= t->clip_bottom) continue;
@@ -220,7 +256,8 @@ void view_lamps_draw(const QuadTarget *t, const uint8_t palette[768])
             vx = vx > LAMP_FADE_SPEED_MAX_PX ? LAMP_FADE_SPEED_MAX_PX : vx < -LAMP_FADE_SPEED_MAX_PX ? -LAMP_FADE_SPEED_MAX_PX : vx;
             vy = vy > LAMP_FADE_SPEED_MAX_PX ? LAMP_FADE_SPEED_MAX_PX : vy < -LAMP_FADE_SPEED_MAX_PX ? -LAMP_FADE_SPEED_MAX_PX : vy;
         }
-        level = lamp_fade_step(level, lamp_fade_target(best, level > 0), &miss);
+        if (covered[i]) level = lamp_fade_covered(level, &miss);   /* what shows at its centre is another thing */
+        else level = lamp_fade_step(level, lamp_fade_target(best, level > 0), &miss);
         if (level < LAMP_FADE_MIN_LEVEL) continue;
         if (shown_next_count < TUNNEL_FLARES_MAX) shown_next[shown_next_count++] = (ShownFlare){ f->lamp, f->x, f->y, level, miss, vx, vy, id };
         if (trace) port_log("flare_trace: %d %d %d %d %d\n", trace_frame, f->x, f->y, level, id);   /* port (dev, env only): TNFS_LAMP_FLARE_TRACE=1 logs each halo drawn with the frame's number and strength, for the flicker test */
@@ -250,4 +287,4 @@ void view_lamps_set_flares(int on) { flare_on = on != 0; }
 int view_lamps_flares(void) { return flare_on; }
 int view_lamps_count(void) { return lamp_count; }
 uint8_t (*view_lamps_table(int lamp))[256] { return lamp_tables[lamp]; }
-void view_lamps_frame_start(void) { tunnel_flare_count = 0; }
+void view_lamps_frame_start(void) { tunnel_flare_count = 0, probed_count = 0, frame_open = 1; }

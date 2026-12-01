@@ -353,7 +353,7 @@ static void draw_uv_base(void *user, const FshEntry *texture, const int32_t uv[8
     else quad_draw(user, texture, uv, screen, transparent(texture));
 }
 
-void draw_uv(void *user, const FshEntry *texture, const int32_t uv[8], const int32_t screen[8])
+static void draw_uv_polygon(void *user, const FshEntry *texture, const int32_t uv[8], const int32_t screen[8])
 {
     draw_uv_base(user, texture, uv, screen);
     if (!reflect_pass_active()) return;
@@ -361,6 +361,12 @@ void draw_uv(void *user, const FshEntry *texture, const int32_t uv[8], const int
     const int level = copy != NULL ? reflect_level_here() : 0;
     if (level > 0) street_halo_note_lit(texture, screen);
     if (level > 0) quad_draw_mode(user, reflect_pass_thin_copy(copy, reflect_thin_here()), uv, screen, MAP_REMAP_TRANSPARENT, reflect_pass_table(level));   /* port (reflectors) */
+}
+
+void draw_uv(void *user, const FshEntry *texture, const int32_t uv[8], const int32_t screen[8])
+{
+    draw_uv_polygon(user, texture, uv, screen);
+    view_lamps_probe(user);   /* port (lamp_flares): once the whole polygon is drawn, its reflectors too */
 }
 
 int modern;  /* port: EXTRAS' Modern 3D (ported_view_set_modern) */

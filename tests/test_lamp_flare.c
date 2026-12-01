@@ -235,8 +235,23 @@ static void test_lamp_halo_fades(void)
     CHECK_EQ_INT(lamp_fade_match_px(23), 23);                      /* a near lamp moves more pixels a frame: as many as it is wide */
 }
 
+/* a lamp something is drawn over keeps its halo for a few frames (a thin thing passing in front) and then loses it at once: it must not stay on what covers it */
+static void test_covered_lamp_drops(void)
+{
+    int miss = 0;
+    for (int f = 1; f <= LAMP_FADE_COVERED_HOLD; f++) CHECK_EQ_INT(lamp_fade_covered(100, &miss), 100);
+    CHECK_EQ_INT(lamp_fade_covered(100, &miss), 0);
+    CHECK(LAMP_FADE_COVERED_HOLD < LAMP_FADE_HOLD);
+    miss = 0;
+    CHECK_EQ_INT(lamp_fade_covered(0, &miss), 0);   /* a covered lamp with no halo gets none */
+    miss = LAMP_FADE_COVERED_HOLD - 1;              /* the frames not found by its colour count too */
+    CHECK_EQ_INT(lamp_fade_covered(66, &miss), 66);
+    CHECK_EQ_INT(lamp_fade_covered(66, &miss), 0);
+}
+
 int main(void)
 {
+    test_covered_lamp_drops();
     test_lamp_halo_fades();
     test_traffic_halo_in_low_light();
     test_far_fade();

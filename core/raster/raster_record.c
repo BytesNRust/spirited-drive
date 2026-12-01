@@ -91,6 +91,26 @@ void raster_record_flush(struct RasterRecorder *r)
     r->bottom = INT32_MIN;
 }
 
+static void probe_copy(const QuadTarget *t, int32_t x, int32_t y, uint8_t *value) { *value = t->pixels[(size_t)y * (size_t)t->pitch + (size_t)x]; }
+
+static void replay_probe(const RasterCmd *c, const QuadTarget *whole, int32_t top, int32_t bottom)
+{
+    if (c->v[1] >= top && c->v[1] < bottom) probe_copy(whole, c->v[0], c->v[1], (uint8_t *)c->table);
+}
+
+void raster_probe_read(const QuadTarget *t, int32_t x, int32_t y, uint8_t *value)
+{
+    if (t == NULL || t->pixels == NULL || x < t->clip_left || x >= t->clip_right || y < t->clip_top || y >= t->clip_bottom) return;
+    struct RasterRecorder *r = raster_recorder_for(t);
+    if (r == NULL) {
+        probe_copy(t, x, y, value);
+        return;
+    }
+    RasterCmd *c = raster_record_add(r, t, replay_probe);
+    c->v[0] = x, c->v[1] = y, c->table = value;
+    c->top = y, c->bottom = y + 1;
+}
+
 void raster_record_sync(const QuadTarget *t)
 {
     struct RasterRecorder *r = raster_recorder_for(t);

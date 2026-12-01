@@ -83,6 +83,10 @@ void raster_record_set_runner(RasterRunner runner);
 /* Replays everything through the runner (one plain replay for a short list) and empties the recorder. */
 void raster_record_flush(struct RasterRecorder *r);
 
+/* Copies the pixel at (x, y) into *value in the order of the draws (recorded when they are), and writes nothing to the picture: what one polygon left at a point, to ask later whether another draw
+ * changed it. Outside t's clip *value is left alone. */
+void raster_probe_read(const QuadTarget *t, int32_t x, int32_t y, uint8_t *value);
+
 /* Primitives that are not recorded call this first: what has been recorded for `t` is drawn before they draw. */
 void raster_record_sync(const QuadTarget *t);
 

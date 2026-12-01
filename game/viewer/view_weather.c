@@ -133,7 +133,7 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
     } else modern_road_cell(user, view, texture, uv, cam, transparent(texture));
 }
 
-void draw_camera(void *user, const View *view, const FshEntry *texture, const int32_t uv[8],
+static void draw_camera_polygon(void *user, const View *view, const FshEntry *texture, const int32_t uv[8],
                         const int32_t *const cam[4])
 {
     street_halo_note_cam(texture, view, cam);
@@ -149,6 +149,13 @@ void draw_camera(void *user, const View *view, const FshEntry *texture, const in
         static const float no_dark[4] = { 0, 0, 0, 0 };
         modern_road_cell_lit(user, view, copy, uv, cam, 1, reflect_pass_rows(level, MODERN_FOG_LEVELS), no_dark);
     }
+}
+
+void draw_camera(void *user, const View *view, const FshEntry *texture, const int32_t uv[8],
+                        const int32_t *const cam[4])
+{
+    draw_camera_polygon(user, view, texture, uv, cam);
+    view_lamps_probe(user);   /* port (lamp_flares): once the whole polygon is drawn, its reflectors too */
 }
 
 /* 004f9e9c = 00425590 -> 004251d0: the whole texture as two triangles */
@@ -168,7 +175,7 @@ static void draw_full_base(void *user, const FshEntry *texture, const int32_t sc
     } else quad_draw_full_tri(user, texture, screen, transparent(texture));
 }
 
-void draw_full(void *user, const FshEntry *texture, const int32_t screen[8])
+static void draw_full_polygon(void *user, const FshEntry *texture, const int32_t screen[8])
 {
     draw_full_base(user, texture, screen);
     if (!reflect_pass_active()) return;
@@ -186,6 +193,12 @@ void draw_full(void *user, const FshEntry *texture, const int32_t screen[8])
     }
 }
 
+void draw_full(void *user, const FshEntry *texture, const int32_t screen[8])
+{
+    draw_full_polygon(user, texture, screen);
+    view_lamps_probe(user);   /* port (lamp_flares): once the whole polygon is drawn, its reflectors too */
+}
+
 /* 004f9e90 = 00425558 -> 00425250: the whole texture as one quad */
 static void draw_full_alt_base(void *user, const FshEntry *texture, const int32_t screen[8])
 {
@@ -200,7 +213,7 @@ static void draw_full_alt_base(void *user, const FshEntry *texture, const int32_
     } else quad_draw_full(user, texture, screen, transparent(texture));
 }
 
-void draw_full_alt(void *user, const FshEntry *texture, const int32_t screen[8])
+static void draw_full_alt_polygon(void *user, const FshEntry *texture, const int32_t screen[8])
 {
     draw_full_alt_base(user, texture, screen);
     if (!reflect_pass_active()) return;
@@ -213,6 +226,12 @@ void draw_full_alt(void *user, const FshEntry *texture, const int32_t screen[8])
         const int32_t uv[8] = { 0, 0, right, 0, right, bottom, 0, bottom };
         quad_draw_mode(user, copy, uv, screen, MAP_REMAP_TRANSPARENT, reflect_pass_table(level));
     }
+}
+
+void draw_full_alt(void *user, const FshEntry *texture, const int32_t screen[8])
+{
+    draw_full_alt_polygon(user, texture, screen);
+    view_lamps_probe(user);   /* port (lamp_flares): once the whole polygon is drawn, its reflectors too */
 }
 
 

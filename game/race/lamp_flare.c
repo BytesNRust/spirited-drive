@@ -137,6 +137,13 @@ int lamp_fade_step(int level, int target, int *miss)
     return level > LAMP_FADE_OUT ? level - LAMP_FADE_OUT : 0;
 }
 
+int lamp_fade_covered(int level, int *miss)
+{
+    if (*miss >= LAMP_FADE_COVERED_HOLD) return 0;
+    ++*miss;
+    return level;
+}
+
 int lamp_fade_match_px(int size) { return size > LAMP_FADE_MATCH_MIN_PX ? size : LAMP_FADE_MATCH_MIN_PX; }
 
 int lamp_flare_radius_scaled(int area, int percent)
