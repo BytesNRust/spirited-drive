@@ -39,7 +39,7 @@ grep -q 'uses: actions/cache/restore' "$rel" || bad "the release's downloads job
 grep -v '^ *#' "$rel" | grep -q 'curl .*appimagetool\|fetch .*libsdl-org' && bad "the release downloads past tools/fetch_pinned.sh"
 for job in build-macos build-linux; do
     body=$(awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$rel")
-    printf '%s\n' "$body" | grep -q '^    needs: downloads$' || bad "$job does not wait for the downloads"
+    printf '%s\n' "$body" | grep -Eq '^    needs: (downloads|\[(.*, )?downloads(, .*)?\])$' || bad "$job does not wait for the downloads"
     printf '%s\n' "$body" | grep -q 'name: pinned-downloads' || bad "$job does not take the downloads artifact"
     printf '%s\n' "$body" | grep -q 'tools/fetch_pinned.sh sdl' || bad "$job does not check SDL's sources again"
 done

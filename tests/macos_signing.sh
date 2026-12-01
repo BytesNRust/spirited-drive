@@ -33,6 +33,8 @@ if [ -n "$kc$pkg$nt$sum$del$up" ] && [ "$fails" = 0 ]; then
     [ "$(printf '%s\n' "$job" | grep -c 'shasum -a 256')" = 1 ] || fail "the DMG's checksum is taken more than once"
 fi
 printf '%s\n' "$job" | grep -q '^    needs: .*on-main' || fail "build-macos signs before on-main has checked that the tag is on main"
+# one needs: key (a second one is a duplicate key: GitHub refuses the workflow, a YAML reader may keep only the last)
+[ "$(printf '%s\n' "$job" | grep -c '^    needs:')" = 1 ] || fail "build-macos has more than one needs: key"
 # the step that deletes the keychain (from its "- name:" to the next) runs always
 printf '%s\n' "$job" | awk '/^      - / {s=""} {s=s $0 "\n"} /macos_signing_keychain.sh delete/ {print s; exit}' | grep -q 'if: always()' \
     || fail "the keychain is not removed after a failed step"

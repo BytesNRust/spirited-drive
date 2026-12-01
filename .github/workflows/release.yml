@@ -85,12 +85,11 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    needs: downloads
-    runs-on: macos-15
-    timeout-minutes: 75   # the build's 45 and Apple's notarization (minutes, at most 30)
     # the signing secrets (Developer ID certificate, App Store Connect API key) live in the environment "release", which only v* tags may use;
     # nothing is signed for a tag whose commit is not on main (a tag on a side branch fails on-main, and then this job does not start)
-    needs: on-main
+    needs: [downloads, on-main]
+    runs-on: macos-15
+    timeout-minutes: 75   # the build's 45 and Apple's notarization (minutes, at most 30)
     environment: release
     permissions:
       contents: read
