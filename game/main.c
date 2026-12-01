@@ -49,6 +49,8 @@
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/port_stats.h"
+#include "game/sys/port_usage.h"
+#include "game/sys/usage_run.h"
 #include "game/sys/port_icon.h"
 #include "game/sys/resource.h"
 #include "game/sys/text.h"
@@ -308,6 +310,8 @@ static void startup_note(const char *step)
     port_log("startup: %s at %ld ms\n", step, (long)((now.tv_sec - process_start.tv_sec) * 1000 + (now.tv_nsec - process_start.tv_nsec) / 1000000));
 }
 
+static const char *data_word = "original";   /* port: usage statistics v2's name for where the data came from */
+
 static int run_game(const Options *opt)
 {
     const PlatformConfig config = port_platform_config(GAME_NAME);
@@ -343,7 +347,9 @@ static int run_game(const Options *opt)
     startup_note("pads");
     if (port_extras_load().update_check) platform_update_check_start(TNFS_VERSION);   /* port: one background question to our API (it counts the start), never blocking */
     startup_note("menus");
+    usage_run_menus(data_word, opt->german);   /* port: usage statistics v2 (nothing without consent) */
     frontend_run();
+    usage_run_end();
     text_free();
     pointer_free();
     video_shutdown();
@@ -358,10 +364,11 @@ static int plays_the_game(const Options *opt)
 }
 
 static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
+static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }   /* port: the same, with no ID */
 
 /* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
  * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
-static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind)
+static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, int new_install)
 {
     char copy[1024];
     const int has_copy = first_run_user_copy(copy, sizeof copy);
@@ -378,7 +385,7 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     }
     startup_note("setup begins");
     /* port: a new player's first start is counted at the wizard, so one who gives up there is counted too; after its start box, which says so, never before */
-    const int set_up = has_copy && first_run_setup(copy, plays_the_game(opt) ? count_first_start : NULL);
+    const int set_up = has_copy && first_run_setup(copy, plays_the_game(opt) ? count_first_start : NULL, new_install && plays_the_game(opt), usage_answered);
     startup_note("setup ends");
     if (!set_up) {
         port_fatal("no game data: run it once without --data on a machine with a display and choose the CD's folder, or give --data DIR\n");
@@ -472,9 +479,15 @@ int main(int argc, char **argv)
     int players_copy = 0;
     const char *data_kind = "unknown";
     port_old_files_migrate();   /* before any setting is read (the switch of the counters, at the wizard or just below), and before there are threads */
-    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind)) return EXIT_FAILURE;
+    const int new_install = port_usage_new_install();   /* port: before anything writes a settings file */
+    if (plays_the_game(&opt)) {
+        usage_run_setup();
+        port_usage_start();                              /* port: a session that ended badly is told; this one is marked (only with consent) */
+    }
+    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install)) return EXIT_FAILURE;
     if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
     opt.data_root = data_root;
+    data_word = players_copy ? "gamedata" : opt.data_explicit ? "data" : "original";
     startup_note("data root");
     {   /* port: the tables of the original's exe, from the player's own copy */
         char tables_error[1200];

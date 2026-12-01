@@ -22,6 +22,9 @@ void port_usage_set_ports(const UsagePorts *ports);
 /* The version the events carry; default TNFS_VERSION, NULL back to it. A development or update test build keeps and sends nothing. */
 void port_usage_set_version(const char *version);
 
+/* 1 when the player's folder has no settings file of any version: only then is the question asked. Read at start, before anything writes one. */
+int port_usage_new_install(void);
+
 int port_usage_enabled(void);
 /* Off deletes the ID, the queue (a crash's event that waits too) and the session's mark: nothing of before is sent after a later Yes */
 void port_usage_set_enabled(int on);

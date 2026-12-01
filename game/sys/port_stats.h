@@ -7,9 +7,9 @@
 #ifndef TNFS_PORT_STATS_H
 #define TNFS_PORT_STATS_H
 
-typedef enum { STATS_FIRST_START, STATS_DATA_READY, STATS_FIRST_RACE, STATS_EVENT_COUNT } StatsEvent;
+typedef enum { STATS_FIRST_START, STATS_DATA_READY, STATS_FIRST_RACE, STATS_USAGE_YES, STATS_USAGE_NO, STATS_EVENT_COUNT } StatsEvent;
 
-/* "first_start", "data_ready", "first_race" */
+/* "first_start", "data_ready", "first_race", "usage_yes", "usage_no" (the wizard's usage data question answered: no ID, as the others) */
 const char *stats_event_name(StatsEvent e);
 
 /* The send is a seam: the game sets the platform's (platform_stats_post), the tests a fake; none set sends nothing.

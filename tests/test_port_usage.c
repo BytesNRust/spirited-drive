@@ -366,6 +366,21 @@ static void test_settings_once_then_when_changed(void)
     CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "\"type\":\"settings\""), 1);
 }
 
+/* a new install is one with no settings file; the anonymous counters' file does not count */
+static void test_new_install(void)
+{
+    static const char *const SETTINGS[] = { "port.cfg", "stock.cfg", "restored.cfg", "restomod.cfg", "extras.cfg", "config.dat" };
+    fresh();
+    CHECK(port_usage_new_install());
+    platform_write_user_file("stats.cfg", (const uint8_t *)"first_start=1\n", 14);
+    CHECK(port_usage_new_install());
+    for (int i = 0; i < 6; i++) {
+        fresh();
+        platform_write_user_file(SETTINGS[i], (const uint8_t *)"x", 1);
+        CHECK(!port_usage_new_install());
+    }
+}
+
 static void test_our_machines_say_so(void)
 {
     fresh();
@@ -421,6 +436,7 @@ int main(void)
     test_no_second_post_while_one_is_out();
     test_the_session_counts();
     test_settings_once_then_when_changed();
+    test_new_install();
     test_our_machines_say_so();
     test_development_builds_keep_and_send_nothing();
     test_broken_files();

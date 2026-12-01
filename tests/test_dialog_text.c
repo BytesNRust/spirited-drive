@@ -54,6 +54,10 @@ int main(void)
     CHECK_EQ_INT(dialog_wrap("x", 30, out, 0), 0);
 
     /* the start window: its text wrapped, and every button label of the first start fits */
+    dialog_wrap(FIRST_RUN_USAGE_TEXT, DIALOG_LINE_MAX, out, sizeof out);
+    CHECK(strstr(out, "random ID") != NULL && strstr(out, "anonym") == NULL);   /* the owner: never "anonymous" for data an ID links */
+    CHECK(dialog_chars(FIRST_RUN_USAGE_TITLE) <= DIALOG_LINE_MAX);
+    CHECK(dialog_chars(FIRST_RUN_BUTTON_YES) <= DIALOG_BUTTON_MAX && dialog_chars(FIRST_RUN_BUTTON_NO) <= DIALOG_BUTTON_MAX);
     dialog_wrap(FIRST_RUN_START_TEXT, DIALOG_LINE_MAX, out, sizeof out);
     CHECK(longest_line(out) <= DIALOG_LINE_MAX);
     CHECK(strstr(out, "Special Edition (PC, 1996)") != NULL || strstr(out, "Special\nEdition") != NULL);
