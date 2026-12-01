@@ -305,6 +305,9 @@ void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const 
     race->chase.kind = 1;
     race->catch_up = !(race->track_flags & NO_MERCY);  /* 0042702c: 004fbac0 = 4, then (004fb7d8 & 4) == 0 */
     race->unknown_4bc6f0 = 1;  /* 004bc6f0 as the exe starts; 00444394 in 00455a5c's setup sets it again */
+    /* 004c5f98, 004c5f9c: -1 in the exe's data (no sound replacing the tyres'), and a replay's restore (0044df20) sets nothing else. A race with no recording (a link race) never gets that restore:
+     * left 0, they picked no tyre sample */
+    race->unknown_4c5f98 = race->unknown_4c5f9c = -1;
     race->siren_count = 3;     /* 004c5fb4 and 004c5fbc as the exe starts */
     race->siren_pitch = 0x40;
     race->sounds = (RaceSounds){ race, sim_sound, no_speech, no_tone, sim_push, sim_crash, no_start_line, sim_stop_engine, sim_start_engine, no_buffet, sim_camera, no_jolt, NULL,

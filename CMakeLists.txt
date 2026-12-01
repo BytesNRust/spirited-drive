@@ -2684,6 +2684,10 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_handbrake_lamps PRIVATE tnfs_game)
         target_compile_options(test_handbrake_lamps PRIVATE ${TNFS_WARNINGS})
         add_test(NAME handbrake_lamps COMMAND test_handbrake_lamps "${CMAKE_SOURCE_DIR}/original/SIMDATA")
+        add_executable(test_race_tyre_sound tests/test_race_tyre_sound.c)
+        target_link_libraries(test_race_tyre_sound PRIVATE tnfs_game)
+        target_compile_options(test_race_tyre_sound PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME race_tyre_sound COMMAND test_race_tyre_sound "${CMAKE_SOURCE_DIR}/original/SIMDATA")
     endif()
 
     # python3 by its name, never by a path: ctest looks it up in the PATH it runs with (nix develop's has Pillow). A path kept in CMakeCache.txt stayed on a python without Pillow
