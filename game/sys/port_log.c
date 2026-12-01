@@ -27,6 +27,7 @@ static long file_bytes;
 enum { RUNS_KEPT = 5, COPY_CHUNK = 16384 };   /* this run and the four before it */
 #define FORMAT_LINE "log: format 2\n"          /* every log opens with it: one without it is an older version's, with the folders as they were */
 static int fatal_said;                        /* port_fatal ran in this run: its end is on purpose */
+static int fatal_went_on;                     /* and the game went on after the last one */
 static int hook_set;                          /* the atexit hook is set (once) */
 static int command_run;                       /* port_log_set_command_run */
 /* the folders the file does not name: the player's (where the log is), then the home folder and the profile's where they differ (Windows: HOME and USERPROFILE), the longer first; empty: none */
@@ -443,10 +444,13 @@ void port_out(const char *format, ...)
 }
 
 int port_log_fatal_said(void) { return fatal_said; }
+void port_log_fatal_went_on(void) { fatal_went_on = 1; }
+int port_log_fatal_ends(void) { return fatal_said && !fatal_went_on; }
 
 void port_fatal(const char *format, ...)
 {
     fatal_said = 1;
+    fatal_went_on = 0;
     va_list args, copy;
     va_start(args, format);
     va_copy(copy, args);

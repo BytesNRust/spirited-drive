@@ -254,15 +254,6 @@ static int whole_event(const char *p, size_t n)
     return n >= 2 && n < USAGE_LINE_MAX && p[0] == '{' && p[n - 1] == '}';
 }
 
-const char *usage_queue_after(const char *queue, int lines)
-{
-    while (lines-- > 0 && *queue != '\0') {
-        queue += line_length(queue);
-        if (*queue == '\n') queue++;
-    }
-    return queue;
-}
-
 /* the whole events of `text`, one at a time: the next from `*p` (its length in `*n`), NULL at the end */
 static const char *next_event(const char **p, size_t *n)
 {
@@ -276,6 +267,13 @@ static const char *next_event(const char **p, size_t *n)
         }
     }
     return NULL;
+}
+
+const char *usage_queue_after(const char *queue, int lines)
+{
+    size_t n = 0;
+    while (lines-- > 0 && next_event(&queue, &n) != NULL) {}
+    return queue;
 }
 
 size_t usage_queue_add(const char *queue, const char *line, char *out, size_t cap)

@@ -29,6 +29,9 @@ void port_log_close_file(void);
 void port_log_exit(void);
 /* 1 once port_fatal has run: the run is ending badly */
 int port_log_fatal_said(void);
+/* a port_fatal the game goes on after (a replay it cannot play): said by its caller, so that port_log_fatal_ends() is not told by it */
+void port_log_fatal_went_on(void);
+int port_log_fatal_ends(void);
 
 /* how one try at moving a log went: done; refused, so worth trying again (a scanner holds the file); or hopeless (no such file) */
 typedef enum { LOG_MOVE_DONE, LOG_MOVE_REFUSED, LOG_MOVE_HOPELESS } LogMove;

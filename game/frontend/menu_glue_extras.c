@@ -160,11 +160,11 @@ static void extras_reset_glue(void *ctx, PortExtras *e)
 {
     (void)ctx;
     const PortSettings was = port_settings_load();
-    if (!port_profile_reset(was.profile)) port_log("profile: %s could not be emptied\n", port_profile_file((Profile)was.profile));
-    const int share = e->usage_data, updates = e->update_check;   /* "Updates and statistics" is the machine's: Restore leaves it */
-    port_updates_set_all(updates);
+    const int share = e->usage_data, updates = e->update_check;   /* "Updates and statistics" is the machine's: Restore leaves it, saved and pending */
+    if (!port_profile_reset_keeping_updates(was.profile)) port_log("profile: %s could not be emptied\n", port_profile_file((Profile)was.profile));
     *e = port_extras_load();
     e->usage_data = share;
+    e->update_check = updates;   /* Done saves it, Cancel does not */
     resource_set_units(e->units);
     menu_glue_window_follows(&was);
 }

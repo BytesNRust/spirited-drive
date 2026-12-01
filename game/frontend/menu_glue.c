@@ -1,5 +1,6 @@
 /* The checked menus over game/sys and ea_lib (menu_glue.h): Game Mode, the profile row and the start screen; the boxes, screens and EXTRAS glue are in menu_glue_dialogs.c, menu_glue_screens.c and menu_glue_extras.c */
 #include "game/sys/usage_counts.h"
+#include "game/sys/port_usage.h"
 #include "game/frontend/menu_glue_private.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/mode_choices.h"
@@ -157,6 +158,7 @@ static int32_t mode_footer(void *ctx, int32_t line, char *text, size_t cap)
     }
 #endif
     if (state == UPDATE_NEWER) port_usage_update_notice("shown");
+    port_usage_poll();   /* port: usage statistics v2: the send's answer, taken as it comes */
     const char *version = TNFS_VERSION;
 #ifdef TNFS_SOURCE_DIR   /* development builds only: TNFS_VERSION_TEXT (tools/menu_walk.sh sets it) stands for the version, so two builds' pictures compare */
     version = version_footer_text(version, getenv("TNFS_VERSION_TEXT"));

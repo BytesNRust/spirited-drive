@@ -464,6 +464,11 @@ static void test_updates_for_every_mode(void)
     port_updates_set_all(1);
     for (int p = 0; p < PROFILE_COUNT; p++) CHECK_EQ_INT(port_extras_of_profile(p).update_check, 1);
     CHECK(strstr(file_text("stock.cfg"), "units=kmh\n") != NULL);
+    /* Restore profile defaults leaves what is saved, whatever the screen has pending: its Cancel must change nothing */
+    port_updates_set_all(0);
+    CHECK(port_profile_reset_keeping_updates(PROFILE_RESTORED));
+    for (int p = 0; p < PROFILE_COUNT; p++) CHECK_EQ_INT(port_extras_of_profile(p).update_check, 0);
+    CHECK(!port_profile_reset_keeping_updates(-1));
 }
 
 int main(void)

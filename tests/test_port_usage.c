@@ -1,6 +1,7 @@
 /* game/sys/port_usage.h: nothing kept or sent without consent; the ID, the queue, the answers and the mark of a session that ended badly. No test
  * touches the network: the send is a fake. */
 #include "game/sys/port_usage.h"
+#include "game/sys/port_settings.h"
 #include "game/platform/platform.h"
 #include "test.h"
 
@@ -482,6 +483,54 @@ static void test_an_unreadable_queue_is_kept(void)
     CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "race_end"), 1);
 }
 
+/* v1's switch off (a hand-edited file, say): v2 sends nothing, keeps nothing and deletes what waited */
+static void test_update_check_off_is_respected(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    platform_write_user_file("restomod.cfg", (const uint8_t *)"update_check=0\n", 15);
+    platform_write_user_file("port.cfg", (const uint8_t *)"profile=restomod\n", 17);
+    port_settings_forget();
+    restart();
+    CHECK(!port_usage_enabled());
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_race_end(&RACE);
+    port_usage_send();
+    port_usage_session_end();
+    CHECK_EQ_INT(sends, 0);
+    CHECK(!platform_user_file_exists("usage_queue.cfg"));
+    CHECK(!platform_user_file_exists("running.cfg"));
+    char id[USAGE_ID_LEN + 1];
+    CHECK(!port_usage_id(id));
+    port_settings_forget();
+}
+
+/* the answer is taken during the session: lines the server has are not sent again after a session that ends badly */
+static void test_the_answer_is_taken_as_the_game_goes_on(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_send();
+    reply = 204;
+    port_usage_where("race", "city", "stock");
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "session_start"), 0);
+}
+
+/* TNFS_NO_SEND: no ID and no queue; a development dry run still counts */
+static void test_no_send_keeps_nothing(void)
+{
+    CHECK(usage_run_keeps(NULL, NULL));
+    CHECK(usage_run_keeps("", NULL));
+    CHECK(!usage_run_keeps("1", NULL));
+    CHECK(!usage_run_keeps("1", ""));
+    CHECK(usage_run_keeps("1", "0.13.0"));
+}
+
 int main(void)
 {
     test_nothing_without_consent();
@@ -501,5 +550,8 @@ int main(void)
     test_our_machines_say_so();
     test_development_builds_keep_and_send_nothing();
     test_broken_files();
+    test_update_check_off_is_respected();
+    test_the_answer_is_taken_as_the_game_goes_on();
+    test_no_send_keeps_nothing();
     return TEST_REPORT();
 }
