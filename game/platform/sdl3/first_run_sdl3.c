@@ -289,7 +289,7 @@ void first_run_tell(const char *title, const char *text)
 
 /* the "wizard" event (kept only with consent: until the question is answered what it tells is in memory alone), and a wizard given up is a good end
  * of its session */
-static void tell(const char *result, int seconds)
+static void wizard_tell(const char *result, int seconds)
 {
     told.result = result;
     told.seconds = seconds;
@@ -313,7 +313,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
     if (shown && seen != NULL) seen();
     if (start != 0 && start != 1) {
-        tell("quit", (int)((SDL_GetTicks() - began) / 1000));
+        wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return false;
     }
@@ -353,7 +353,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     /* the usage data question comes last, to a player who has the game; the start box has said what the counters send */
     const int usage = ok && ask_usage ? ask_for_usage() : -1;
     if (usage >= 0 && answered != NULL) answered(usage);
-    tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
+    wizard_tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
     SDL_Quit();
     return ok;
 }
