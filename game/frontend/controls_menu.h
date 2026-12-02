@@ -91,6 +91,8 @@ typedef struct ControlsMenuOps {
     void (*plus_subtitle)(void *ctx, const char *text, int32_t x, int32_t y);
     /* port: a row's small note beside its label, at 3/5 of the size, the background put back under it. NULL: no note */
     void (*plus_note)(void *ctx, const char *text, int32_t x, int32_t y);
+    /* port: the hub's Device row: the name of the device in use ("Auto: Xbox Wireless Controller"), 1, or 0 for none or no op (the row then says the pad is there or none connected). NULL in a test */
+    int32_t (*plus_device_name)(void *ctx, char *out, size_t size);
     /* port: the page indicator's count at the CD buttons' size (page_arrows.h); all NULL keeps it at 1/1 */
     PageNavText plus_nav_text;
 } ControlsMenuOps;

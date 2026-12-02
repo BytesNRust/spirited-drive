@@ -29,7 +29,7 @@ command -v magick >/dev/null 2>&1 || { print -u2 -- "menu_compare.sh: magick mis
 here=${0:A:h}
 bin_a=${bin_a:a} bin_b=${bin_b:a}
 pack_names=(cd-setup-lit cd-setup-open added-setup cd-records-512 content-rows)
-targets=(${=TARGETS:-options controls controls-p2 controls-p3 graphics extras extras-p2 extras-p3 content})
+targets=(${=TARGETS:-options controls controls-p1 controls-p2 controls-p3 graphics extras extras-p2 extras-p3 content})
 [[ -z ${TARGETS:-} ]] && targets=($pack_names $targets)   # the pack's walks first: they are the longest, and start while the others fill the slots
 jobs_max=${JOBS:-2}
 mkdir -p $out/A $out/B $out/diff || exit 2
