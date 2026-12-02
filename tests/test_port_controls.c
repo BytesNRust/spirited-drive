@@ -356,6 +356,41 @@ static void test_nitro_key(void)
     CHECK_EQ_INT(port_controls_nitro_key(&c), 0x31);
 }
 
+/* the Device row's choice: a pad by its GUID and its name (so the row can name a pad that is not plugged in), kept in controls.cfg; none is auto and writes nothing */
+static void test_the_chosen_pad(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK(c.pad_guid[0] == '\0' && c.pad_name[0] == '\0');   /* auto */
+    char text[2048];
+    size_t n = port_controls_format(&c, text, sizeof text);
+    CHECK(n > 0 && strstr(text, "pad_device") == NULL && strstr(text, "pad_name") == NULL);   /* nothing written for auto: an old file is unchanged */
+    snprintf(c.pad_guid, sizeof c.pad_guid, "030000005e040000ea02000000007801");
+    snprintf(c.pad_name, sizeof c.pad_name, "Xbox Wireless Controller");
+    n = port_controls_format(&c, text, sizeof text);
+    CHECK(n > 0 && strstr(text, "pad_device=030000005e040000ea02000000007801\n") != NULL && strstr(text, "pad_name=Xbox Wireless Controller\n") != NULL);
+    const PortControls back = port_controls_parse(text, n);
+    CHECK(strcmp(back.pad_guid, c.pad_guid) == 0 && strcmp(back.pad_name, c.pad_name) == 0);
+    /* auto, empty and anything that is not a GUID leave auto; a name that is too long or has a control character is dropped, the GUID kept */
+    const char *const bad[] = { "pad_device=auto\npad_name=X\n", "pad_device=\n", "pad_device=zz\n", "pad_device=0300000\0010\n",
+                                "pad_device=00000000000000000000000000000000ff\n" };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        const PortControls b = port_controls_parse(bad[i], strlen(bad[i]));
+        CHECK(b.pad_guid[0] == '\0');
+    }
+    const char *const odd = "pad_device=0300000000000000\npad_name=Bad\x01Name\n";
+    const PortControls o = port_controls_parse(odd, strlen(odd));
+    CHECK(strcmp(o.pad_guid, "0300000000000000") == 0 && o.pad_name[0] == '\0');
+    char longname[200];
+    memset(longname, 'x', sizeof longname - 1), longname[sizeof longname - 1] = '\0';
+    char line[400];
+    snprintf(line, sizeof line, "pad_device=0300000000000000\npad_name=%s\n", longname);
+    const PortControls l = port_controls_parse(line, strlen(line));
+    CHECK(l.pad_name[0] == '\0' && strcmp(l.pad_guid, "0300000000000000") == 0);
+    const char *const lone = "pad_name=Only a name\n";   /* a name without a GUID chooses nothing */
+    const PortControls n2 = port_controls_parse(lone, strlen(lone));
+    CHECK(n2.pad_guid[0] == '\0' && n2.pad_name[0] == '\0');
+}
+
 int main(void)
 {
     test_defaults_are_todays_pad();
@@ -371,5 +406,6 @@ int main(void)
     test_keyboard_keys();
     test_look_back_key();
     test_nitro_key();
+    test_the_chosen_pad();
     return TEST_REPORT();
 }

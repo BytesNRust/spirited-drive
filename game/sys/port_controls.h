@@ -42,6 +42,8 @@ typedef enum { SRC_NONE, SRC_BUTTON, SRC_AXIS_POS, SRC_AXIS_NEG, SRC_AXIS_FULL, 
  * up 1, right 2, down 4, left 8); invert: the axis the other way */
 typedef struct { SourceKind kind; int index; int rest; int invert; } ControlSource;
 
+enum { PAD_GUID_SIZE = 33, PAD_NAME_SIZE = 80 };
+
 typedef struct {
     ControlSource bind[ACT_COUNT][2];   /* up to two sources an action (a stick and the d-pad) */
     int deadzone;                        /* 0..50 %; 0 */
@@ -51,6 +53,8 @@ typedef struct {
     int keys_custom;                     /* the keyboard's keys below are the player's: 0 leaves config.dat's (the exe's own
                                           * Controls page, port_controls_key_defaults) to the race */
     int key[PKEY_COUNT];                 /* per PortKey, with keys_custom: the scancode, 0 for none */
+    char pad_guid[PAD_GUID_SIZE];        /* the pad the Controls Setup Device row chose, by its SDL GUID as text; "" is auto (the default, nothing written to controls.cfg) */
+    char pad_name[PAD_NAME_SIZE];        /* its name, so the row can name a pad that is not plugged in; "" with no GUID */
 } PortControls;
 
 /* Today's fixed pad mapping (platform_joy_sdl3.c's pad_read), in SDL_Gamepad's button and axis numbers. The dead zone
