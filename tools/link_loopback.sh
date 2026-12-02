@@ -17,6 +17,8 @@
 #   hostkill  the same with the host killed (SIGKILL, no goodbye): "Connection to the host lost."
 #   joinafter the race runs to its end with the guest still in the game; the host, back in Control Central, takes joins again (mark:net_reopen),
 #             and a second client joins it (the host logs mark:joined=2, the client reaches Control Central)
+#   guestkill with CLIENTS=2: once the race runs the first client is killed (SIGKILL); the host and the other client, still racing, are told once after
+#             the race which player was lost ("... connection lost.", mark:net_others=)
 #   lastguest as pausequit, and the host, its only guest gone, comes to Control Central with the game open again (mark:net_reopen, not Game Mode):
 #             a second client then joins it (the host logs mark:joined=2, the client reaches Control Central)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
@@ -28,7 +30,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|hostclose|hostkill] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|hostclose|hostkill] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -102,8 +104,9 @@ stay)     after=""; races=1
               host="${host%,1000:CLICK:40:450},75000:CLICK:40:450"
           fi ;;
 pausequit | lastguest | hostclose | hostkill) after=""; races=1 ;;
+guestkill) after=""; races=1 ;;
 joinafter) after="10000:ENTER,20000:ENTER,$race_over,10000:ENTER,20000:ENTER,$race_over,10000:ENTER,10000:ENTER,10000:ENTER,10000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
-*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, hostclose or hostkill" >&2; exit 2 ;;
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, hostclose or hostkill" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
@@ -134,11 +137,13 @@ run() {  # name script port [args...]
         mkdir -p "$out/$name/mods/user" && printf 'profile=restomod\n' > "$out/$name/mods/user/port.cfg"
     fi
     local extra=${HOST_ENV:-}
+    local more_args=${GAME_ARGS:-}
+    [ "$name" = host ] && more_args=${HOST_ARGS:-$more_args}   # HOST_ARGS=--german: the host only (the keys of the other machines' scripts are English's)
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
     set +e
     env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
         TNFS_SHOT_DIR="$out/$name/shots" TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
-        timeout -k 5 "$overall" "$exe" --user "$out/$name/mods/user" --net-port "$port" "$@" >"$out/$name/log" 2>&1 &
+        timeout -k 5 "$overall" "$exe" --user "$out/$name/mods/user" --net-port "$port" "$@" $more_args >"$out/$name/log" 2>&1 &
     local pid=$!
     echo "$pid" >"$out/$name/pid"
     wait "$pid"
@@ -158,6 +163,7 @@ died() {
         rc=$(cat "$out/$m/rc")
         [ "$rc" = 0 ] && continue
         [ "$mode" = hostkill ] && [ "$m" = host ] && continue
+        [ "$mode" = guestkill ] && [ "$m" = client ] && continue
         if [ "$rc" = 3 ]; then
             failed_step="$m: $(grep -a 'input script: step' "$out/$m/log" | grep -a -m1 'timed out' || grep -a 'input script: step' "$out/$m/log" | head -1)"
         else
@@ -194,6 +200,7 @@ done_all() {
     finish | continue | stay) over_everywhere ;;
     refused) told_everywhere ;;
     pausequit) quit_done ;;
+    guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
     joinafter) [ "$(logged "mark:joined=$humans" host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
     lastguest) quit_done && [ "$(logged mark:joined=2 host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
     hostclose | hostkill) clients_gone ;;
@@ -237,7 +244,7 @@ host_steps=$steps
 [ -n "$why" ] && host_steps=""
 # the host's game opens again once its guest is gone, and a second guest joins it
 [ "$mode" = joinafter ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$step_timeout")"
-[ "$mode" = lastguest ] && host_steps="$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
+[ "$mode" = lastguest ] && host_steps="$(wait_for "${ALONE_BANNER:-mark:banner=Player left. Others}" "$race_timeout")${ALONE_SHOT:+,0:SHOT:alone},$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
 await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0
@@ -270,6 +277,7 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && [ "$ok" = 1 ]; the
     fi
 fi
 case $mode in
+guestkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; pkill -KILL -P "$(cat "$out/client/pid")"; } || ok=0; } ;;
 hostclose | hostkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && host_gone || ok=0; } ;;
 esac
 [ "$ok" = 1 ] && { await "the race to end on every machine" "$overall" done_all || ok=0; }
@@ -302,12 +310,19 @@ for name in $machines; do
               # the quitting client is told as in pausequit; the host is not sent to Game Mode but reopens its game; the second client joins it
               case $name in
               client) [ "$(logged mark:net_back=left client)" = 1 ] && [ "$rc" = 0 ] || verdict=FAIL ;;
-              host) [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged mark:net_back= host)" = 0 ] || verdict=FAIL
+              host) [ "$(logged "${ALONE_BANNER:-mark:banner=Player left. Others}" host)" = 1 ] && [ "$(logged "mark:banner=Connection Terminated" host)" = 0 ] || verdict=FAIL   # the host is told who went and that others can join
+                    [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged mark:net_back= host)" = 0 ] || verdict=FAIL
                     [ "$(logged mark:joined=2 host)" -ge 1 ] || verdict=FAIL
                     ! awk '/^mark:net_reopen/ { r = 1 } r && /^mark:screen=game_mode/ { f = 1 } END { exit !f }' "$out/host/log" || verdict=FAIL ;;
               client2) [ "$(logged mark:screen=central client2)" -ge 1 ] && [ "$(logged mark:net_back= client2)" = 0 ] || verdict=FAIL ;;
               esac
               ! grep -qa "bad TNFS_INPUT_SCRIPT" "$out/$name/log" || verdict=FAIL ;;
+    guestkill)
+              # the killed client says nothing; the others are told once who was lost
+              if [ "$name" != client ]; then
+                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*${OTHERS_TEXT:-connection lost.}" "$out/$name/log" || verdict=FAIL
+                  [ "$ends" -ge 1 ] || verdict=FAIL
+              fi ;;
     pausequit | hostclose | hostkill)
               # who is told: the one who quit, or every client of a host gone; nobody else is sent to the Multiplayer screen
               expect=0
@@ -322,7 +337,7 @@ for name in $machines; do
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
-    [ -n "$why" ] || [ "$name" = client2 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
+    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
 done

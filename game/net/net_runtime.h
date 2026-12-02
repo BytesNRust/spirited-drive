@@ -47,6 +47,8 @@ typedef struct {
     uint8_t entries[NET_PLAYERS * NET_PLAYER_SIZE];
 } NetServerRecord;
 
+enum { NET_SAID_BYE = 8 };   /* port: the goodbyes kept for net_runtime_took_bye */
+
 typedef struct NetRuntime NetRuntime;
 
 struct NetRuntime {
@@ -63,6 +65,8 @@ struct NetRuntime {
     uint32_t room;                         /* 004c62e4 */
     int32_t next_conn, packet_trace, open_state;  /* 004c62f8, 004c62fc, 004c6300 */
     int32_t surface_locked;                /* 004c7ac0 */
+    uint8_t said_bye[NET_SAID_BYE][NET_ADDRESS];   /* port: the guests of the game this runtime hosts that said goodbye, not told yet (net_runtime_took_bye) */
+    int32_t said_bye_n;
     int32_t host_said;                     /* port: the joined game's server ended it: NET_BYE or NET_KILL, 0 it has not */
     NetAskLimit asks;                      /* port: the player records' budget */
     int32_t clock;                         /* 0052eebc as the library reads it */
@@ -132,6 +136,8 @@ int32_t net_runtime_get_services(NetRuntime *rt, const NetServicesCallback *cb);
 int32_t net_runtime_kill_service(NetRuntime *rt, NetSession *s);        /* killnetservice */
 int32_t net_runtime_new_game(NetRuntime *rt, NetSession *s, uint8_t *params, const char *password, int32_t arg);
 int32_t net_runtime_end_game(NetRuntime *rt, NetSession *s);            /* endnetgame */
+/* port: 1 once if the guest at this address (its record's, as the join handler got it) said goodbye to this host's game: it left, it did not go quiet */
+int32_t net_runtime_took_bye(NetRuntime *rt, const uint8_t *address);
 int32_t net_runtime_shut_game(NetRuntime *rt, NetSession *s, int32_t release);  /* shutnetgame */
 int32_t net_runtime_open_game(NetRuntime *rt, NetSession *s);  /* opennetgame: a shut game takes joins again (port: the original never calls it) */
 int32_t net_runtime_get_games(NetRuntime *rt, NetSession *s, const NetGamesCallback *cb, int32_t timeout);

@@ -83,6 +83,8 @@ int32_t link_host(const char *name);               /* 00442970 */
 int32_t link_connect(const uint8_t *address);      /* 00442ad0 */
 void link_give_up(void);                           /* 00446220 */
 void link_close(void);                             /* 004373c4's 00446220 when the network game ends */
+const char *link_race_end_text(const char *text, char *out, size_t size);   /* port: the host alone's race end text (net_others.h) */
+void link_say_others(void);                        /* port: after a race, the others who left, once each */
 int link_reopen_after_race(void);                  /* port: a host whose race ended with its guests in the game takes joins again (1) */
 int link_reopen_alone(void);                       /* port: a host whose guests all left the race stays in its game, open again (1) */
 /* port: the picked race's host player, named by the join banners ("" none) */

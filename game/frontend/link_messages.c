@@ -1,5 +1,6 @@
 /* The link game's messages (link_sync.h): in through 00446058's handlers,
  * out through 00445e00, and the links that drop, go or join. */
+#include "game/frontend/net_others.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/link_sync.h"
 #include "game/net/net_protocol.h"
@@ -10,6 +11,7 @@
 #include "game/sys/port_log.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static LinkGame *const L = &link_game;
 
@@ -33,10 +35,28 @@ int16_t link_slot_of(uint32_t link)
 
 static int16_t slot_of(void *ctx, uint32_t link) { return (void)ctx, link_slot_of(link); }
 
+/* port: another player gone from the race, to be said once it is over (net_others.h). The host knows if the machine said goodbye or went quiet; a
+ * guest is only told which player is stood in for, and says it left */
+static void note_gone(int16_t player)
+{
+    if (player <= 0 || player >= RACE_NET_PLAYERS) return;   /* 0 is the host's own */
+    char name[RACE_NET_TAG + 1];
+    memcpy(name, L->state + RACE_NET_AT_NAMES + player * RACE_NET_TAG, RACE_NET_TAG);
+    name[RACE_NET_TAG] = '\0';
+    NetOtherWhy why = NET_OTHER_LEFT;
+    if (menu_words.mode_menu != 0) {
+        const int i = link_index(L->links[player]);
+        if (i >= 0 && !net_runtime_took_bye(&L->rt, L->peers[i])) why = NET_OTHER_LOST;
+    }
+    net_others_note(name, why);
+}
+
 static void stand_in(void *ctx, int16_t player)
 {
     (void)ctx;
-    if (L->stand_in != NULL) L->stand_in(player);
+    if (L->stand_in == NULL) return;
+    note_gone(player);
+    L->stand_in(player);
 }
 
 /* --- out: 00445e00 and 004463ec --- */

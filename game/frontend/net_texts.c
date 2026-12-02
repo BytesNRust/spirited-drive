@@ -32,6 +32,9 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_YOU_LEFT] = { "You left the race.", "Du hast das Rennen verlassen." },
     [NET_TEXT_HOST_CLOSED] = { "The host closed the game.", "Der Gastgeber hat das Spiel beendet." },
     [NET_TEXT_HOST_LOST] = { "Connection to the host lost.", "Verbindung zum Gastgeber verloren." },
+    [NET_TEXT_OTHER_LEFT] = { "%s left the race.", "%s hat das Rennen verlassen." },
+    [NET_TEXT_OTHER_LOST] = { "%s: connection lost.", "%s: Verbindung verloren." },
+    [NET_TEXT_OTHER_LEFT_OPEN] = { "%s left. Others can join.", "%s ist gegangen. Beitritt offen." },
 };
 
 const char *net_text_of(NetText id, int german)
@@ -45,6 +48,9 @@ void net_text_named(NetText id, int german, const char *name, char *out, size_t 
     case NET_TEXT_JOINING: snprintf(out, size, german ? "Verbinde mit %ss Rennen..." : "Joining %s's race...", name); break;
     case NET_TEXT_JOINED: snprintf(out, size, german ? "%ss Rennen beigetreten." : "Joined %s's race.", name); break;
     case NET_TEXT_NO_ANSWER: snprintf(out, size, german ? "%ss Rennen antwortet nicht." : "%s's race did not answer.", name); break;
+    case NET_TEXT_OTHER_LEFT: snprintf(out, size, german ? "%s hat das Rennen verlassen." : "%s left the race.", name); break;
+    case NET_TEXT_OTHER_LOST: snprintf(out, size, german ? "%s: Verbindung verloren." : "%s: connection lost.", name); break;
+    case NET_TEXT_OTHER_LEFT_OPEN: snprintf(out, size, german ? "%s ist gegangen. Beitritt offen." : "%s left. Others can join.", name); break;
     default: snprintf(out, size, "%s", net_text_of(id, german)); break;
     }
 }

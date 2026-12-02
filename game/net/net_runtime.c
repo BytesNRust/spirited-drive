@@ -253,6 +253,27 @@ static void fill_session_ops(NetRuntime *rt)
 
 static void server_left(void *ctx, int32_t message) { rt_of(ctx)->host_said = message; }   /* port */
 
+static void server_gone(void *ctx, const uint8_t *entry)   /* port: the goodbyes of this game's guests, the latest NET_SAID_BYE kept */
+{
+    NetRuntime *const rt = rt_of(ctx);
+    if (rt->said_bye_n == NET_SAID_BYE) {
+        memmove(rt->said_bye[0], rt->said_bye[1], (size_t)(NET_SAID_BYE - 1) * NET_ADDRESS);
+        rt->said_bye_n--;
+    }
+    memcpy(rt->said_bye[rt->said_bye_n++], entry, NET_ADDRESS);
+}
+
+int32_t net_runtime_took_bye(NetRuntime *rt, const uint8_t *address)
+{
+    for (int i = 0; i < rt->said_bye_n; i++) {
+        if (memcmp(rt->said_bye[i], address, NET_ADDRESS) != 0) continue;
+        memmove(rt->said_bye[i], rt->said_bye[i + 1], (size_t)(rt->said_bye_n - i - 1) * NET_ADDRESS);
+        rt->said_bye_n--;
+        return 1;
+    }
+    return 0;
+}
+
 static void fill_request_ops(NetRuntime *rt)
 {
     rt->request = (NetRequestOps){ .ctx = rt, .clock = &rt->clock_ops, .wait = &rt->wait, .wait_clock = &rt->clock,
@@ -271,7 +292,7 @@ static void fill_request_ops(NetRuntime *rt)
     rt->serve = (NetServeOps){ .ctx = rt, .equal = &rt->equal, .info = &rt->info, .add = &rt->add,
                                .trace_level = &rt->trace_level, .now = &rt->now, .stamp = &rt->stamp,
                                .trace = trace_data, .driver_send = net_udp_service_send, .accept = accept_hook,
-                               .asks = &rt->asks, .clock = &rt->clock, .left = server_left };
+                               .asks = &rt->asks, .clock = &rt->clock, .left = server_left, .gone = server_gone };
     rt->receive = (NetReceiveOps){ rt, &rt->serve, net_udp_service_receive };
     rt->poll = (NetPollOps){ rt, &rt->receive, &rt->trace_level, &rt->stamp, trace_flag, net_udp_service_send };
     rt->sessions_ops = (NetSessionsOps){ &rt->mutex, &rt->sessions, &rt->poll };

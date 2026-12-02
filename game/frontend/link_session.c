@@ -8,6 +8,7 @@
 #include "game/frontend/menu_glue.h"
 #include "game/platform/platform.h"
 #include "game/frontend/link_central.h"
+#include "game/frontend/net_others.h"
 #include "game/frontend/net_return.h"
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
@@ -15,6 +16,8 @@
 
 #include <stdlib.h>
 #include <string.h>
+
+enum { OTHERS_TICKS = 0x12c };   /* as the game's notices stay (game_mode.c TOLD) */
 
 static LinkGame *const L = &link_game;
 
@@ -113,6 +116,7 @@ int32_t link_host(const char *name)
     static const RaceNetHostOps ops = { NULL, host_reset, create, message, shut_down, release };
     lobby_rules_forget();   /* port: a new game's rules are sent, whatever the last one's were */
     net_return_forget();   /* port: a host is told no way back */
+    net_others_forget();
     const int32_t r = race_net_host_start(&ops, &h, (const uint8_t *)name);
     menu_words.mode_menu = h.host, menu_words.link_lost = h.dropped, menu_words.link_game = h.play;
     L->unknown_4bc6ac = h.unknown_4bc6ac, menu_words.intro_seen = h.unknown_4fbb0c, L->joined = h.joined;
@@ -214,6 +218,7 @@ int32_t link_connect(const uint8_t *address)
 {
     link_central_left_forget();   /* port: a new join is told its own way out */
     net_return_forget();
+    net_others_forget();
     RaceNetConnect c;
     connect_in(&c);
     const RaceNetConnectOps ops = { &c, c_connect, c_message, c_service, c_reset, c_join, c_shut_down, c_deadline,
@@ -266,6 +271,30 @@ void link_give_up(void)
 }
 
 void link_close(void) { link_give_up(); }
+
+/* port: the race's "Connection Terminated" for the host whose guests are all gone says who, and that the game takes joins again: the first of the
+ * others who left, told here and not again (net_others.h). Any other text, or a machine that is not that host, as it was. */
+const char *link_race_end_text(const char *text, char *out, size_t size)
+{
+    const int german = resource_german();
+    if (menu_words.mode_menu == 0 || L->joined != 0 || net_others_count() == 0) return text;
+    if (strcmp(text, german ? "Verbindung abgebrochen" : "Connection Terminated") != 0) return text;
+    net_others_text(0, german, 1, out, size);
+    net_others_drop(0);
+    return out;
+}
+
+/* port: after the race, each of the others who left, once (net_others.h). The screen is the race's results; the banner waits for its time or a press. */
+void link_say_others(void)
+{
+    char text[NET_OTHERS_TEXT];
+    while (net_others_count() > 0) {
+        net_others_text(0, resource_german(), 0, text, sizeof text);
+        net_others_drop(0);
+        port_log("mark:net_others=%s\n", text);
+        glue_banner_wait(NULL, text, OTHERS_TICKS);
+    }
+}
 
 /* port: a race ended with its guests still in the game (a finish): the host takes joins again in Control Central, the game open as in its lobby.
  * The guests stay as they are. 0 when this is not that host, or the game would not open (then it stays shut, as it always was). */

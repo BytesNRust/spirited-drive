@@ -115,6 +115,7 @@ void cg_race(void *ctx)
     if (piece != NULL) race_records_tracks_race_set(piece->id);
     race_ran_to_end = 0;
     menu_race(&st, &ops);
+    link_say_others();   /* port: the others who left, once */
     if (race_ran_to_end) link_reopen_after_race();   /* port: only a race run to its end; one stopped has its own ways out */
     if (piece != NULL) race_records_tracks_race_set(NULL);
     cg_g.warrior = (int16_t)race_warrior;
@@ -142,6 +143,7 @@ static void race_finished(void *ctx)
 {
     (void)ctx;
     race_ran_to_end = 1;
+    link_say_others();   /* port: the others who left during this race, before its results */
     port_stats_event(STATS_FIRST_RACE);
 }
 

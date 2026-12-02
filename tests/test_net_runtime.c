@@ -489,6 +489,22 @@ static void test_reopen_with_links(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* the host knows which of its guests said goodbye (and which only went quiet), once each */
+static void test_guest_goodbye_kept(void)
+{
+    start_pair(0);
+    uint8_t other[NET_ADDRESS] = { 9 };
+    CHECK_EQ_INT(net_runtime_took_bye(&host, host_peer), 0);   /* nothing said yet */
+    CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);
+    for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
+    CHECK_EQ_INT(hs.s.server->players, 0);
+    CHECK_EQ_INT(net_runtime_took_bye(&host, other), 0);   /* another address was never heard */
+    CHECK_EQ_INT(net_runtime_took_bye(&host, host_peer), 1);
+    CHECK_EQ_INT(net_runtime_took_bye(&host, host_peer), 0);   /* once */
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 /* killnetservice with the links still up closes them instead of waiting for ever */
 static void test_kill_service_with_links_up(void)
 {
@@ -524,5 +540,6 @@ int main(void)
     test_reopen_after_race();
     test_reopen_with_links();
     test_reopen_keeps_guest();
+    test_guest_goodbye_kept();
     return TEST_REPORT();
 }

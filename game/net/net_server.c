@@ -217,6 +217,7 @@ static void serve_leave(const NetServeOps *ops, NetSession *s, uint8_t *address,
     uint8_t *const e = net_find_player(ops->equal, s->server, address, ops->now);
     if (e == NULL) return;
     const int32_t slot = (int32_t)((e - s->server->entries) / NET_PLAYER_SIZE);
+    if (ops->gone != NULL) ops->gone(ops->ctx, e);   /* port */
     s->server->players &= ~(1u << (slot & 31));
     net_put_little(e + NET_PLAYER_SEEN, 0, 4);
 }

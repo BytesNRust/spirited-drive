@@ -3,6 +3,8 @@
 
 #include "viewer/drive_audio.h"
 #include "viewer/track_viewer.h"
+#include "game/frontend/link_game.h"
+#include "game/frontend/net_others.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/config.h"
 #include "game/frontend/config_dat.h"
@@ -245,7 +247,12 @@ static uint16_t key(void *ctx)
     return (uint16_t)input_get_key();
 }
 static int16_t ask(void *ctx, const char *question) { return (void)ctx, (int16_t)glue_yes_no(NULL, question); }  /* 00465f4c */
-static void notice(void *ctx, const char *text, int32_t time) { (void)ctx, glue_banner_wait(NULL, text, time); }  /* 00467214 */
+static void notice(void *ctx, const char *text, int32_t time)   /* 00467214 */
+{
+    (void)ctx;
+    char own[NET_OTHERS_TEXT];
+    glue_banner_wait(NULL, link_race_end_text(text, own, sizeof own), time);   /* port: the host alone says who went (net_others.h) */
+}
 /* 00410b7c (the deadline) and 00410c18 in a link race; alone nothing is sent and every wait ends */
 static void net_send(void *ctx, int32_t to)
 {
