@@ -489,7 +489,7 @@ static void small_text(const ExtrasMenuOps *o, int32_t style, const char *word, 
 }
 
 /* port: the lines of "Updates and statistics": under the control, what its value sends; under New usage ID, the ID
- * (to ask for the data under it), or what a new one loses */
+ * (to ask for the data under it) */
 static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *o)
 {
     static const char *const SAYS[3] = { "Nothing is sent", "Checks for new versions, anonymous counts", "Also sessions and races, with a random ID" };
@@ -498,9 +498,7 @@ static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *
     const int has = o->usage_id != NULL && o->usage_id(o->ctx, id);
     const int under_control = line_y(2, line_of(2, statistics_row()) + 1), under_id = line_y(2, line_of(2, new_id_row()) + 1);
     small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, under_control);
-    if (has && p->confirming && p->selected == new_id_row()) {
-        small_text(o, STYLE_YELLOW, "Data sent under this ID cannot be asked for after this", LABEL_X, under_id);
-    } else if (has || e->usage_data) {
+    if (has || e->usage_data) {
         snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
         text(o, STYLE_DIM, line, LABEL_X, under_id);
     }
