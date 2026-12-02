@@ -862,3 +862,6 @@
 0.4 link_mode
 0.6 net_setup
 0.3 message_banner
+110.0 net_kick_lobby
+125.0 net_leave_central_client
+125.0 net_leave_central_host

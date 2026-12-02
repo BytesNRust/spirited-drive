@@ -863,3 +863,6 @@
 0.1 link_mode
 0.1 net_setup
 0.1 message_banner
+70.0 net_kick_lobby
+70.0 net_leave_central_client
+70.0 net_leave_central_host
