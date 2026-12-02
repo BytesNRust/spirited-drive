@@ -22,6 +22,8 @@ static long long mtime_of(const struct stat *st)
 {
 #ifdef __APPLE__
     return (long long)st->st_mtimespec.tv_sec * 1000000000LL + st->st_mtimespec.tv_nsec;
+#elif defined(_WIN32)   /* MinGW's struct stat has whole seconds only */
+    return (long long)st->st_mtime * 1000000000LL;
 #else
     return (long long)st->st_mtim.tv_sec * 1000000000LL + st->st_mtim.tv_nsec;
 #endif

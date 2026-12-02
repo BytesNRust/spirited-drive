@@ -15,6 +15,8 @@
 
 #ifdef __APPLE__
 #define MTIME(st) ((double)(st).st_mtimespec.tv_sec + (double)(st).st_mtimespec.tv_nsec * 1e-9)
+#elif defined(_WIN32)   /* MinGW's struct stat has whole seconds only */
+#define MTIME(st) ((double)(st).st_mtime)
 #else
 #define MTIME(st) ((double)(st).st_mtim.tv_sec + (double)(st).st_mtim.tv_nsec * 1e-9)
 #endif

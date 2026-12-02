@@ -27,6 +27,8 @@ static MaskStamp stamp_of(const char *path)
     if (stat(path, &st) != 0) return (MaskStamp){ 0, 0 };
 #if defined(__APPLE__)
     const long long ns = (long long)st.st_mtimespec.tv_sec * 1000000000LL + st.st_mtimespec.tv_nsec;
+#elif defined(_WIN32)   /* MinGW's struct stat has whole seconds only */
+    const long long ns = (long long)st.st_mtime * 1000000000LL;
 #else
     const long long ns = (long long)st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
 #endif
