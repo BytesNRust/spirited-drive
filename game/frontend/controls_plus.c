@@ -135,6 +135,7 @@ typedef struct Run {
     const Bgnd *bgnd;
     int palette_on;          /* the clean background's palette put on the display, once: the pages share it */
     int nav_lit;             /* unused since the levels: no page indicator */
+    char start_guid[PAD_GUID_SIZE];   /* the device chosen when the screen opened: the hub's Cancel puts the game back on it */
     PortControls entry;      /* the controls as the page opened (level 2): Cancel puts them back */
     RawPad test_rest;        /* the Test row: the pad at rest when the screen opened, what is moved is read against it */
     int test_have;           /* a pad was there to read */
@@ -294,6 +295,56 @@ static void row_arrow(const ControlsMenuOps *o, int lit, int y)
     else words(o, lit ? STYLE_YELLOW : STYLE_CREAM, ">", VALUE_RIGHT + HUB_ARROW_GAP, y);
 }
 
+enum { DEVICES_MAX = 8 };
+
+static int device_list(const ControlsMenuOps *o, ControlsDevice out[DEVICES_MAX])
+{
+    const int n = o->plus_devices != NULL ? (int)o->plus_devices(o->ctx, out, DEVICES_MAX) : 0;
+    return n < 0 ? 0 : n > DEVICES_MAX ? DEVICES_MAX : n;
+}
+
+/* the Device row's words: "Auto: <the device in use>" or "Auto: none connected" (red), the device chosen, or "<name> (not connected)" (red) for a chosen one that is not plugged in */
+static int device_text(const ControlsMenuState *st, const ControlsMenuOps *o, char *out, size_t size)
+{
+    ControlsDevice list[DEVICES_MAX];
+    const int n = device_list(o, list);
+    const PortControls *c = st->plus->port;
+    if (c->pad_guid[0] == '\0') {
+        for (int i = 0; i < n; i++)
+            if (list[i].in_use || n == 1) {
+                snprintf(out, size, "Auto: %s", list[i].name);
+                return 1;
+            }
+        snprintf(out, size, "%s", n > 0 ? "Auto" : "Auto: none connected");
+        return n > 0;
+    }
+    for (int i = 0; i < n; i++)
+        if (strcmp(list[i].guid, c->pad_guid) == 0) {
+            snprintf(out, size, "%s", list[i].name);
+            return 1;
+        }
+    snprintf(out, size, "%s (not connected)", c->pad_name[0] != '\0' ? c->pad_name : "Controller");
+    return 0;
+}
+
+/* Left, Right or Enter on Device: the next of Auto and the devices that are there (round), at once */
+static void step_device(Run *r, int direction, const ControlsMenuState *st, const ControlsMenuOps *o)
+{
+    ControlsDevice list[DEVICES_MAX];
+    const int n = device_list(o, list);
+    if (n == 0) return;   /* nothing to choose from */
+    PortControls *c = st->plus->port;
+    int at = 0;   /* Auto; a chosen device that is not there counts as Auto too */
+    for (int i = 0; i < n; i++)
+        if (c->pad_guid[0] != '\0' && strcmp(list[i].guid, c->pad_guid) == 0) at = i + 1;
+    const int next = (at + direction + n + 1) % (n + 1);
+    if (next == 0) c->pad_guid[0] = c->pad_name[0] = '\0';
+    else snprintf(c->pad_guid, sizeof c->pad_guid, "%s", list[next - 1].guid), snprintf(c->pad_name, sizeof c->pad_name, "%s", list[next - 1].name);
+    if (o->plus_choose != NULL) o->plus_choose(o->ctx, c->pad_guid);
+    o->sound(o->ctx, CHOSEN);
+    r->redraw = 1;
+}
+
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     static const char *const LABEL[HUB_ROWS] = { "Device", "Keyboard keys", "Controller buttons", "Controller tuning", "Restore all defaults" };
@@ -309,10 +360,8 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         const int lit = r->selected == row, y = HUB_Y[row];
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, LABEL[row], LABEL_X, y);
         if (row == HUB_DEVICE) {
-            /* until the device list is hooked in: the pad that is there, or none */
-            const int named = o->plus_device_name != NULL && o->plus_device_name(o->ctx, value, sizeof value) != 0;
-            if (!named) snprintf(value, sizeof value, "%s", r->test_have ? "Auto" : "Auto: none connected");
-            if (!named && !r->test_have) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);
+            const int good = device_text(st, o, value, sizeof value);
+            if (!good) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* none connected, or the chosen one not there */
             else text_right(o, lit, value, VALUE_RIGHT, y);
         } else if (row != HUB_RESTORE) {
             const char *const summary = hub_changed(st->plus->port, row) ? "Changed" : "Default";
@@ -536,14 +585,20 @@ static void done(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 
 static void cancel(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    if (r->page == HUB_PAGE) r->result = CONTROLS_PAGE_CANCEL;
+    if (r->page == HUB_PAGE) {
+        r->result = CONTROLS_PAGE_CANCEL;
+        if (o->plus_choose != NULL && strcmp(st->plus->port->pad_guid, r->start_guid) != 0) o->plus_choose(o->ctx, r->start_guid);   /* the caller puts the setting back; the game plays with it again at once */
+    }
     else leave_page(r, 0, st, o);
 }
 
 /* Restore all defaults: the keyboard, the bindings and the tuning (the device choice is not a default and stays) */
 static void restore_all(Run *r, const ControlsMenuState *st)
 {
-    *st->plus->port = port_controls_defaults();   /* custom 0: as without a controls.cfg */
+    PortControls defaults = port_controls_defaults();   /* custom 0: as without a controls.cfg */
+    memcpy(defaults.pad_guid, st->plus->port->pad_guid, sizeof defaults.pad_guid);   /* the device chosen is not a default */
+    memcpy(defaults.pad_name, st->plus->port->pad_name, sizeof defaults.pad_name);
+    *st->plus->port = defaults;
     port_controls_reset_keys(st->plus->port);     /* config.dat's keys again */
     r->redraw = 1;
 }
@@ -558,7 +613,8 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         else if (r->selected == cancel_row(r)) cancel(r, st, o);
         else if (r->page == HUB_PAGE) {
             if (r->selected == HUB_RESTORE) restore_all(r, st);
-            else if (r->selected != HUB_DEVICE) enter_page(r, r->selected - HUB_KEYBOARD + KEYBOARD_PAGE, st, o);
+            else if (r->selected == HUB_DEVICE) step_device(r, 1, st, o);
+            else enter_page(r, r->selected - HUB_KEYBOARD + KEYBOARD_PAGE, st, o);
         } else if (r->page == KEYBOARD_PAGE && r->selected == key_rows(r)) {
             port_controls_reset_keys(st->plus->port);   /* config.dat's keys again */
             r->redraw = 1;
@@ -568,6 +624,8 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             PortControls defaults = port_controls_defaults();   /* custom 0: as without a controls.cfg */
             memcpy(defaults.key, st->plus->port->key, sizeof defaults.key);   /* the keyboard's are its own page's */
             defaults.keys_custom = st->plus->port->keys_custom;
+            memcpy(defaults.pad_guid, st->plus->port->pad_guid, sizeof defaults.pad_guid);   /* and the device choice */
+            memcpy(defaults.pad_name, st->plus->port->pad_name, sizeof defaults.pad_name);
             *st->plus->port = defaults;
             r->redraw = 1;
         } else {   /* a tuning row: one step up, from the top back to the bottom */
@@ -600,6 +658,8 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         o->pointer_off(o->ctx);
         select_row(r, r->selected == done_row(r) ? cancel_row(r) : done_row(r), o);
         move_to(r, r->selected, o);
+    } else if (r->page == HUB_PAGE && r->selected == HUB_DEVICE && (k == LEFT || k == RIGHT)) {
+        step_device(r, k == RIGHT ? 1 : -1, st, o);
     } else if (r->page == TUNE_PAGE && r->selected < TUNE_COUNT && (k == LEFT || k == RIGHT)) {
         controls_plus_tune(st->plus->port, r->selected, k == RIGHT ? 1 : -1);
         o->sound(o->ctx, CHOSEN);
@@ -627,6 +687,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
     Run r = { .page = HUB_PAGE, .redraw = 1, .released = *st->buttons == 0, .capturing = -1, .gamepad = 1,
               .result = -1, .bank = bank, .options = options, .bgnd = &bgnd, .nav_lit = 0,
               .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0 };
+    snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
     if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.test_have = 1, r.test_rest = pad;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
