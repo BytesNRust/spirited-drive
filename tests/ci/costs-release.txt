@@ -851,3 +851,8 @@
 2 editor_start_menu
 0.1 editor_value_help
 0.1 editor_status_log
+0.1 extras_usage
+0.1 port_usage
+0.1 usage
+0.1 usage_race
+0.1 usage_send
