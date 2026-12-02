@@ -43,11 +43,19 @@ typedef struct Fake {
     int put;                 /* plus_bgnd_shape calls: the clean background is put on the screen */
     int legacy_bgnd;         /* shape() calls for the controls' own "bgnd" art: none when the clean one is there */
     int held;                /* the scancode f_key_down answers for (0: none) */
+    int in_page;             /* the last thing drawn was one of the three pages (a subtitle), not the hub (its "Controller" header) */
+    int hub_pads;            /* the hub's Test row reads the pads one after the other too (else it sees the first, and the script is for the page's capture) */
+    int finish;              /* the script's end leaves the whole screen with Done (quit) instead of pressing Escape */
+    int16_t quit;
 } Fake;
 
 static int32_t f_key(void *ctx)
 {
     Fake *f = ctx;
+    if (f->key_next >= f->key_count && f->finish) {
+        f->quit = 1;
+        return 0;
+    }
     const int k = f->key_next < f->key_count ? f->keys[f->key_next++] : ESCAPE;
     if (k > 0xffff) {
         f->held = k == RELEASE ? 0 : k >> 16;
@@ -87,6 +95,7 @@ static void f_one(void *ctx, int32_t v) { (void)ctx, (void)v; }
 static int32_t f_deadline(void *ctx)
 {
     Fake *f = ctx;
+    if (f->quit) return 1;   /* the script ended with finish: whatever waits stops waiting */
     return f->deadline_calls != 0 && ++f->deadline_next >= f->deadline_calls;
 }
 static void f_record(Fake *f, int kind, const char *text, int32_t y)
@@ -119,11 +128,13 @@ static void f_title(void *ctx, const char *text, int32_t x, int32_t y)
 static void f_header(void *ctx, const char *text, int32_t x, int32_t y, int32_t width)
 {
     (void)x, (void)width;
+    if (strcmp(text, "Controller") == 0) ((Fake *)ctx)->in_page = 0;
     f_record(ctx, HEADER, text, y);
 }
 static void f_subtitle(void *ctx, const char *text, int32_t x, int32_t y)
 {
     (void)x;
+    ((Fake *)ctx)->in_page = 1;
     f_record(ctx, SUBTITLE, text, y);
 }
 static int char_width = 10;   /* what a letter takes: a test makes the font wide */
@@ -156,6 +167,11 @@ static int32_t f_pad(void *ctx, RawPad *out)
 {
     Fake *f = ctx;
     if (f->pads == NULL) return 0;
+    if (!f->in_page && !f->hub_pads) {   /* the hub's polling: the pad at rest, so the script stays what the page's capture reads */
+        *out = f->pads[0];
+        return 1;
+    }
+    if (f->pad_next == 0 && f->in_page) f->pad_next = 1;   /* the first read of the script was the screen's opening */
     *out = f->pads[f->pad_next < f->pad_count ? f->pad_next++ : f->pad_count - 1];
     return 1;
 }
@@ -213,21 +229,21 @@ static RawPad with_axis(int a, int v)
     return p;
 }
 
-typedef struct Run { int hide_look_back; ControlsPageResult result; PortControls port; Fake fake; int three; } Run;
+typedef struct Run { int hide_look_back; ControlsPageResult result; PortControls port; Fake fake; int three; int finish; } Run;
 
 static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int pad_count)
 {
     int16_t buttons = 0;
-    const int16_t pointer_active = 0, net_off = 1, quit = 0;
+    const int16_t pointer_active = 0, net_off = 1;
     const int32_t screen = 1;
     ControlsPlus plus = { &r->port, r->three, r->hide_look_back };
     int16_t controls[13] = { 0, 0, 0, /* config.dat's keys: Left, Right, Up, Down, A, Z, Space (handbrake), C (camera), H */
                              0x4b00, 0x4d00, 0x4800, 0x5000, 'A', 'Z', ' ', 'C', 'H' };
     const int16_t german = 0;
     const ControlsMenuState st = { .controls = controls, .german = &german, .buttons = &buttons,
-                                   .pointer_active = &pointer_active, .net_off = &net_off, .quit = &quit,
+                                   .pointer_active = &pointer_active, .net_off = &net_off, .quit = &r->fake.quit,
                                    .screen = &screen, .plus = &plus };
-    r->fake.keys = keys, r->fake.key_count = key_count;
+    r->fake.keys = keys, r->fake.key_count = key_count, r->fake.finish = r->finish, r->fake.quit = 0;
     r->fake.pads = pads, r->fake.pad_count = pad_count;
     const ControlsMenuOps o = make_ops(&r->fake);
     r->result = controls_plus_run(&st, &o, 1);
@@ -235,6 +251,16 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 
 #define KEYS(...) (const int[]){ __VA_ARGS__ }, (int)(sizeof((const int[]){ __VA_ARGS__ }) / sizeof(int))
 #define PADS(...) (const RawPad[]){ __VA_ARGS__ }, (int)(sizeof((const RawPad[]){ __VA_ARGS__ }) / sizeof(RawPad))
+
+#define OPEN_KEYBOARD DOWN, 0, ENTER, 0
+#define OPEN_BUTTONS DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
+#define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
+/* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fourth; Done is after Restore */
+#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, ENTER, 0
+
 
 static void test_tuning_stays_in_range(void)
 {
@@ -260,7 +286,8 @@ static void test_enter_captures_a_stick_for_both_ways_of_steering(void)
 {
     /* Steer left is the first row: a stick pushed left binds its left half there and the right half to Steer right, over the default stick's */
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, ESCAPE), PADS(idle(), idle(), with_axis(2, -30000)));   /* start, rest, then moved */
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle(), idle(), with_axis(2, -30000)));   /* start, rest, then moved */
     CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].kind, SRC_AXIS_NEG);
     CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].index, 2);
     CHECK_EQ_INT(r.port.bind[ACT_STEER_RIGHT][0].kind, SRC_AXIS_POS);                 /* the other half of the same axis */
@@ -269,17 +296,19 @@ static void test_enter_captures_a_stick_for_both_ways_of_steering(void)
     CHECK_EQ_INT(r.port.bind[ACT_STEER][0].kind, SRC_NONE);                           /* no whole axis any more */
     /* pushed the other way, Steer left takes that half (the stick set up backwards) and the mirror follows */
     Run b = { .port = port_controls_defaults() };
-    run(&b, KEYS(RIGHT, 0, ENTER, 0, 0, ESCAPE), PADS(idle(), idle(), with_axis(2, 30000)));
+    b.finish = 1;
+    run(&b, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle(), idle(), with_axis(2, 30000)));
     CHECK_EQ_INT(b.port.bind[ACT_STEER_LEFT][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(b.port.bind[ACT_STEER_RIGHT][0].kind, SRC_AXIS_NEG);
     /* Steer right on its own: the second row captures the half its stick is pushed and mirrors it to Steer left */
     Run c = { .port = port_controls_defaults() };
-    run(&c, KEYS(RIGHT, 0, DOWN, 0, ENTER, 0, 0, ESCAPE), PADS(idle(), idle(), with_axis(2, 30000)));
+    c.finish = 1;
+    run(&c, KEYS(OPEN_BUTTONS, DOWN, 0, ENTER, 0, 0), PADS(idle(), idle(), with_axis(2, 30000)));
     CHECK_EQ_INT(c.port.bind[ACT_STEER_RIGHT][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(c.port.bind[ACT_STEER_RIGHT][0].index, 2);
     CHECK_EQ_INT(c.port.bind[ACT_STEER_LEFT][0].kind, SRC_AXIS_NEG);
     CHECK_EQ_INT(c.port.bind[ACT_STEER_LEFT][0].index, 2);
-    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     CHECK(shown(&r.fake, "Press a button or move an axis..."));
 }
 
@@ -288,7 +317,8 @@ static void test_the_prompt_gives_way_to_a_long_label(void)
 {
     char_width = 18;
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, ESCAPE), PADS(idle(), idle(), with_axis(2, 30000)));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle(), idle(), with_axis(2, 30000)));
     char_width = 10;
     CHECK(shown(&r.fake, "Press a button or axis..."));
     CHECK(!shown(&r.fake, "Press a button or move an axis..."));
@@ -298,7 +328,7 @@ static void test_escape_in_a_capture_assigns_nothing(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    run(&r, KEYS(RIGHT, 0, ENTER, ESCAPE, 0, ESCAPE), PADS(idle(), idle(), with_button(4)));
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, ESCAPE, 0), PADS(idle(), idle(), with_button(4)));
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);   /* the second Escape, the page's */
 }
@@ -307,8 +337,9 @@ static void test_nothing_for_a_while_assigns_nothing(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    r.fake.deadline_calls = 5;
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, 0, 0, 0, 0, ESCAPE), PADS(idle()));
+    r.fake.deadline_calls = 11;   /* the hub's six keys, then the capture's five */
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0, 0, 0), PADS(idle()));
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
 }
 
@@ -316,8 +347,9 @@ static void test_a_held_button_is_not_a_press(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    r.fake.deadline_calls = 4;
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, 0, 0, 0, ESCAPE), PADS(with_button(4)));   /* already down when the capture began */
+    r.fake.deadline_calls = 10;
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0, 0), PADS(with_button(4)));   /* already down when the capture began */
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
 }
 
@@ -325,8 +357,9 @@ static void test_no_pad_waits_and_says_so(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    r.fake.deadline_calls = 3;
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, 0, 0, ESCAPE), NULL, 0);
+    r.fake.deadline_calls = 9;
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0), NULL, 0);
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
     CHECK(shown(&r.fake, "No controller found"));
 }
@@ -335,7 +368,8 @@ static void test_a_source_moves_from_the_action_that_had_it(void)
 {
     Run r = { .port = port_controls_defaults() };   /* gas is axis 5+ */
     /* down to Brake (row 3), capture the right trigger there */
-    run(&r, KEYS(RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0, ESCAPE),
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0),
         PADS(idle(), idle(), with_axis(5, 32000)));
     CHECK_EQ_INT(r.port.bind[ACT_BRAKE][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.bind[ACT_BRAKE][0].index, 5);
@@ -348,11 +382,13 @@ static void test_enter_replaces_and_insert_adds(void)
     Run r = { .port = port_controls_defaults() };
     r.port.bind[ACT_STEER_LEFT][1] = (ControlSource){ SRC_BUTTON, 7, 0, 0 };
     /* Steer left is row 0: Enter replaces both with button 4 */
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, ESCAPE), PADS(idle(), idle(), with_button(4)));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle(), idle(), with_button(4)));
     CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].index, 4);
     CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][1].kind, SRC_NONE);
     Run s = { .port = port_controls_defaults() };
-    run(&s, KEYS(RIGHT, 0, INSERT, 0, 0, ESCAPE), PADS(idle(), idle(), with_button(4)));
+    s.finish = 1;
+    run(&s, KEYS(OPEN_BUTTONS, INSERT, 0, 0), PADS(idle(), idle(), with_button(4)));
     CHECK_EQ_INT(s.port.bind[ACT_STEER_LEFT][0].kind, SRC_AXIS_NEG);   /* the stick's half stays */
     CHECK_EQ_INT(s.port.bind[ACT_STEER_LEFT][1].index, 4);              /* the d-pad's slot is taken by the new one: the second source */
 }
@@ -360,13 +396,16 @@ static void test_enter_replaces_and_insert_adds(void)
 static void test_an_edit_makes_the_pad_custom(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(RIGHT, 0, ENTER, 0, 0, ESCAPE), PADS(idle(), idle(), with_button(4)));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle(), idle(), with_button(4)));
     CHECK_EQ_INT(r.port.custom, 1);
     Run d = { .port = port_controls_defaults() };
-    run(&d, KEYS(RIGHT, 0, DELETE, 0, ESCAPE), PADS(idle()));
+    d.finish = 1;
+    run(&d, KEYS(OPEN_BUTTONS, DELETE, 0), PADS(idle()));
     CHECK_EQ_INT(d.port.custom, 1);
     Run t = { .port = port_controls_defaults() };
-    run(&t, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
+    t.finish = 1;
+    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));
     CHECK_EQ_INT(t.port.custom, 1);
     Run u = { .port = port_controls_defaults() };
     run(&u, KEYS(ESCAPE), PADS(idle()));
@@ -376,7 +415,8 @@ static void test_an_edit_makes_the_pad_custom(void)
 static void test_delete_clears(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(RIGHT, 0, DELETE, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, DELETE, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].kind, SRC_NONE);
     CHECK_EQ_INT(r.port.bind[ACT_STEER_RIGHT][0].kind, SRC_AXIS_POS);   /* the others stay */
 }
@@ -390,7 +430,8 @@ static void test_no_panel_and_no_key_hint(void)
     CHECK_EQ_INT(r.fake.panels, 0);
     CHECK(!shown(&r.fake, "Enter: set   Insert: add   Delete: clear"));
     Run t = { .port = port_controls_defaults() };
-    run(&t, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
+    t.finish = 1;
+    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));
     CHECK_EQ_INT(t.fake.panels, 0);
 }
 
@@ -407,14 +448,16 @@ static void test_the_clean_background_and_the_title(void)
 static void test_headers_and_labels_use_the_port_ops(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(RIGHT, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, DONE_ROW, DOWN, 0, ENTER, 0), PADS(idle()));   /* both pages are looked at */
     CHECK(shown_as(&r.fake, "Driving", HEADER));
     CHECK(shown_as(&r.fake, "Other", HEADER));
     CHECK(shown_as(&r.fake, "Steer left", SMOOTH));
     CHECK(shown_as(&r.fake, "Nitro", SMOOTH));
     CHECK(!shown_as(&r.fake, "Steer left", PLAIN));   /* the labels go over the background, not onto the picture */
     Run t = { .port = port_controls_defaults() };
-    run(&t, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
+    t.finish = 1;
+    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));
     CHECK(shown_as(&t.fake, "Tuning", HEADER));
     CHECK(shown_as(&t.fake, "Defaults", SMOOTH));
     CHECK(shown_as(&t.fake, "Dead zone", SMOOTH));
@@ -426,7 +469,8 @@ static void test_the_rows_stay_in_their_band(void)
     Run r = { .port = port_controls_defaults() };
     run(&r, KEYS(ESCAPE), PADS(idle()));
     Run t = { .port = port_controls_defaults() };
-    run(&t, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
+    t.finish = 1;
+    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));
     const Run *runs[2] = { &r, &t };
     for (int k = 0; k < 2; k++)
         for (int i = 0; i < runs[k]->fake.drawn_count; i++) {
@@ -440,48 +484,11 @@ static void test_the_tuning_page(void)
 {
     Run r = { .port = port_controls_defaults() };
     /* Right turns to page 3; Right on Dead zone is 5 %, Down to Sensitivity, Left is 95 % */
-    run(&r, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, DOWN, 0, LEFT, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, LEFT, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 5);
     CHECK_EQ_INT(r.port.sensitivity, 95);
-    CHECK(shown(&r.fake, "< 4/4 >"));
     CHECK(shown(&r.fake, "Force feedback"));
-}
-
-/* port_three_pages 1: the exe's page is left out, the screen is three pages and opens on the Keyboard's; 0: four,
- * the exe's first (the page this module's run begins at is then its second) */
-static void test_three_pages_open_on_the_keyboard(void)
-{
-    Run r = { .port = port_controls_defaults(), .three = 1 };
-    run(&r, KEYS(ESCAPE), PADS(idle()));
-    CHECK(shown(&r.fake, "< 1/3 >"));                       /* both triangles on every page */
-    CHECK_EQ_INT(shown_as(&r.fake, "Keyboard", SUBTITLE), 1);
-    CHECK(shown(&r.fake, "Steer left"));
-    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);
-    Run t = { .port = port_controls_defaults(), .three = 1 };
-    run(&t, KEYS(RIGHT, 0, ESCAPE), PADS(idle()));
-    CHECK(shown(&t.fake, "< 2/3 >"));
-    CHECK_EQ_INT(shown_as(&t.fake, "Game controller", SUBTITLE), 1);
-    Run u = { .port = port_controls_defaults(), .three = 1 };
-    run(&u, KEYS(RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
-    CHECK(shown(&u.fake, "< 3/3 >"));
-    CHECK(!shown(&u.fake, "< 4/4 >"));
-    Run w = { .port = port_controls_defaults(), .three = 1 };   /* the pager wraps: the last page's next is the first, the first's previous the last */
-    run(&w, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
-    CHECK(shown(&w.fake, "< 1/3 >"));
-    Run v = { .port = port_controls_defaults(), .three = 1 };
-    run(&v, KEYS(LEFT, 0, ESCAPE), PADS(idle()));
-    CHECK(shown(&v.fake, "< 3/3 >"));
-}
-
-static void test_three_pages_have_nothing_before_the_keyboard(void)
-{
-    Run r = { .port = port_controls_defaults(), .three = 1 };
-    run(&r, KEYS(LEFT, 0, ESCAPE), PADS(idle()));
-    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);          /* Left on the first page is nothing, not back to the exe's */
-    Run exe = { .port = port_controls_defaults(), .three = 0 };
-    run(&exe, KEYS(LEFT, 0, ESCAPE), PADS(idle()));
-    CHECK_EQ_INT(exe.result, CONTROLS_PAGE_BACK);          /* flag 0: back to the exe's page, as before */
-    CHECK(shown(&exe.fake, "< 2/4 >"));
 }
 
 /* graver18's '%' reaches y 5..21 of its line and the smooth draw keeps a shadow and the background's cover below that
@@ -491,7 +498,8 @@ static void test_the_tuning_rows_clear_the_percent_sign(void)
 {
     enum { PERCENT_ROW = 28 };
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_TUNING), PADS(idle()));
     int last = -1, seen = 0;
     for (int i = 0; i < r.fake.drawn_count; i++) {
         const Text *w = &r.fake.drawn[i];
@@ -511,26 +519,11 @@ static void test_defaults_restores_the_bindings(void)
     r.port.deadzone = 20;
     r.port.custom = 1;
     /* page 3, down to Defaults (row 3), Enter */
-    run(&r, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);   /* as without a controls.cfg: a wheel passes straight through again */
-}
-
-static void test_how_the_pages_are_left(void)
-{
-    Run done = { .port = port_controls_defaults() };
-    int keys[PKEY_COUNT * 2 + 3], n = 0;
-    for (int i = 0; i < PKEY_COUNT + 1; i++) keys[n++] = DOWN, keys[n++] = 0;   /* past the rows: Done */
-    keys[n++] = ENTER;
-    run(&done, keys, n, PADS(idle()));
-    CHECK_EQ_INT(done.result, CONTROLS_PAGE_DONE);
-    Run back = { .port = port_controls_defaults() };
-    run(&back, KEYS(LEFT), PADS(idle()));
-    CHECK_EQ_INT(back.result, CONTROLS_PAGE_BACK);
-    Run esc = { .port = port_controls_defaults() };
-    run(&esc, KEYS(ESCAPE), PADS(idle()));
-    CHECK_EQ_INT(esc.result, CONTROLS_PAGE_CANCEL);
 }
 
 static void test_a_wheel_shows_its_own_numbers(void)
@@ -538,7 +531,8 @@ static void test_a_wheel_shows_its_own_numbers(void)
     Run r = { .port = port_controls_defaults() };
     RawPad wheel = idle();
     wheel.gamepad = 0;
-    run(&r, KEYS(RIGHT, 0, ESCAPE), PADS(wheel));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS), PADS(wheel));
     CHECK(shown(&r.fake, "Button 13, Axis 5+") == 0);
     CHECK(shown(&r.fake, "Axis 0-, Button 13"));
     CHECK(shown(&r.fake, "Axis 5+"));
@@ -552,7 +546,8 @@ enum { SC_Q = 0x10, SC_LEFT = 0x4b, SC_RIGHT = 0x4d, SC_F1 = 0x3b, SC_ESC = 0x01
 static void test_the_keyboard_page_shows_the_exe_keys_and_says_so(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD), PADS(idle()));
     CHECK(shown_as(&r.fake, "Keyboard", SUBTITLE));
     CHECK(!shown_as(&r.fake, "Game controller", SUBTITLE));   /* each page sets its own device */
     CHECK(shown_as(&r.fake, "Steer left", SMOOTH));
@@ -561,10 +556,12 @@ static void test_the_keyboard_page_shows_the_exe_keys_and_says_so(void)
     CHECK(shown_as(&r.fake, "K23", SMOOTH));   /* H: the horn */
     CHECK_EQ_INT(r.port.keys_custom, 0);       /* looking changes nothing */
     Run p = { .port = port_controls_defaults() };
-    run(&p, KEYS(RIGHT, 0, ESCAPE), PADS(idle()));
+    p.finish = 1;
+    run(&p, KEYS(OPEN_BUTTONS), PADS(idle()));
     CHECK(shown_as(&p.fake, "Game controller", SUBTITLE));
     Run t = { .port = port_controls_defaults() };
-    run(&t, KEYS(RIGHT, 0, RIGHT, 0, ESCAPE), PADS(idle()));
+    t.finish = 1;
+    run(&t, KEYS(OPEN_TUNING), PADS(idle()));
     CHECK(shown_as(&t.fake, "Game controller", SUBTITLE));
 }
 
@@ -572,7 +569,8 @@ static void test_the_keyboard_page_shows_the_exe_keys_and_says_so(void)
 static void test_the_mode_hides_look_back(void)
 {
     Run r = { .port = port_controls_defaults(), .hide_look_back = 1 };
-    run(&r, KEYS(ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD), PADS(idle()));
     CHECK(shown_as(&r.fake, "Nitro", SMOOTH));
     CHECK(shown_as(&r.fake, "only when cheat enabled", NOTE));
     CHECK(!shown(&r.fake, "Look back"));
@@ -585,7 +583,8 @@ static void test_the_mode_hides_look_back(void)
     }
     CHECK(nitro_y >= 0 && defaults_y > nitro_y);
     Run p = { .port = port_controls_defaults(), .hide_look_back = 1 };
-    run(&p, KEYS(RIGHT, 0, ESCAPE), PADS(idle()));
+    p.finish = 1;
+    run(&p, KEYS(OPEN_BUTTONS), PADS(idle()));
     CHECK(shown(&p.fake, "Nitro"));
     CHECK(!shown(&p.fake, "Look back"));
     CHECK(!shown(&p.fake, "only with 360 camera"));
@@ -594,7 +593,8 @@ static void test_the_mode_hides_look_back(void)
 static void test_nitro_and_look_back_rows_say_when_they_work(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD), PADS(idle()));
     CHECK(shown_as(&r.fake, "Nitro", SMOOTH));
     CHECK(shown_as(&r.fake, "only when cheat enabled", NOTE));
     CHECK(shown_as(&r.fake, "Look back", SMOOTH));
@@ -607,7 +607,8 @@ static void test_nitro_and_look_back_rows_say_when_they_work(void)
     }
     CHECK(nitro_y >= 0 && nitro_y < look_back_y);   /* Look back last: hiding it leaves no gap */
     Run p = { .port = port_controls_defaults() };
-    run(&p, KEYS(RIGHT, 0, ESCAPE), PADS(idle()));
+    p.finish = 1;
+    run(&p, KEYS(OPEN_BUTTONS), PADS(idle()));
     CHECK(shown_as(&p.fake, "only when cheat enabled", NOTE));   /* the pad's rows too */
     CHECK(shown_as(&p.fake, "only with 360 camera", NOTE));
 }
@@ -615,7 +616,8 @@ static void test_nitro_and_look_back_rows_say_when_they_work(void)
 static void test_a_key_is_assigned_to_a_row(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(ENTER, HOLD(SC_Q), 0, 0, RELEASE, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, ENTER, HOLD(SC_Q), 0, 0, RELEASE), PADS(idle()));
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
     CHECK_EQ_INT(r.port.key[PKEY_RIGHT], SC_RIGHT);   /* the others keep config.dat's, now the player's */
@@ -626,7 +628,8 @@ static void test_a_key_is_assigned_to_a_row(void)
 static void test_a_key_another_row_had_is_swapped_with_it(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(ENTER, HOLD(SC_RIGHT), 0, 0, RELEASE, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, ENTER, HOLD(SC_RIGHT), 0, 0, RELEASE), PADS(idle()));
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_RIGHT);
     CHECK_EQ_INT(r.port.key[PKEY_RIGHT], SC_LEFT);    /* swapped: the row that had it gets Steer left's old key, no control is bare */
 }
@@ -634,17 +637,18 @@ static void test_a_key_another_row_had_is_swapped_with_it(void)
 static void test_escape_in_a_key_capture_assigns_nothing(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(ENTER, ESCAPE, 0, ESCAPE), PADS(idle()));
+    run(&r, KEYS(OPEN_KEYBOARD, ENTER, ESCAPE, 0), PADS(idle()));   /* Escape leaves the capture; the next ones are the page's Cancel and the hub's */
     CHECK_EQ_INT(r.port.keys_custom, 0);
-    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);     /* the second Escape, the page's */
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);
 }
 
 static void test_a_key_held_when_the_capture_began_is_not_a_press(void)
 {
     Run r = { .port = port_controls_defaults() };
     r.fake.held = SC_Q;
-    r.fake.deadline_calls = 4;
-    run(&r, KEYS(ENTER, 0, 0, 0, 0, 0, ESCAPE), PADS(idle()));
+    r.fake.deadline_calls = 10;
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, ENTER, 0, 0, 0, 0, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.keys_custom, 0);
 }
 
@@ -652,7 +656,8 @@ static void test_the_games_own_keys_are_refused(void)
 {
     Run r = { .port = port_controls_defaults() };
     /* F1 (the view) is refused and said so, then Q is taken */
-    run(&r, KEYS(ENTER, HOLD(SC_F1), 0, RELEASE, 0, HOLD(SC_Q), 0, RELEASE, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, ENTER, HOLD(SC_F1), 0, RELEASE, 0, HOLD(SC_Q), 0, RELEASE), PADS(idle()));
     CHECK(shown(&r.fake, "Key not available"));
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
     CHECK(port_controls_key_reserved(SC_ESC));
@@ -665,16 +670,19 @@ static void test_the_games_own_keys_are_refused(void)
 static void test_delete_leaves_a_key_with_none_and_defaults_gives_config_dats_back(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(DELETE, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, DELETE, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], 0);
     CHECK_EQ_INT(r.port.key[PKEY_RIGHT], SC_RIGHT);
     Run d = { .port = port_controls_defaults() };
     d.port.keys_custom = 1;
     d.port.key[PKEY_LEFT] = SC_Q;
-    int keys[PKEY_COUNT * 2 + 4], n = 0;
+    int keys[PKEY_COUNT * 2 + 8], n = 0;
+    keys[n++] = DOWN, keys[n++] = 0, keys[n++] = ENTER, keys[n++] = 0;   /* the Keyboard page */
     for (int i = 0; i < PKEY_COUNT; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the Defaults row after the keys */
-    keys[n++] = ENTER, keys[n++] = 0, keys[n++] = ESCAPE;
+    keys[n++] = ENTER, keys[n++] = 0;
+    d.finish = 1;
     run(&d, keys, n, PADS(idle()));
     CHECK_EQ_INT(d.port.keys_custom, 0);
     CHECK_EQ_INT(d.port.key[PKEY_LEFT], 0);
@@ -687,7 +695,8 @@ static void test_the_pad_defaults_leave_the_keyboard_alone(void)
     r.port.key[PKEY_LEFT] = SC_Q;
     r.port.deadzone = 20;
     r.port.custom = 1;
-    run(&r, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
@@ -713,7 +722,8 @@ static uint32_t steering_with(const int32_t *codes, int sc)
 static void test_a_remapped_key_reaches_the_race(void)
 {
     Run r = { .port = port_controls_defaults() };
-    run(&r, KEYS(ENTER, HOLD(SC_Q), 0, 0, RELEASE, ESCAPE), PADS(idle()));
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, ENTER, HOLD(SC_Q), 0, 0, RELEASE), PADS(idle()));
     char text[2048];
     const size_t size = port_controls_format(&r.port, text, sizeof text);
     CHECK(size > 0);
@@ -732,8 +742,151 @@ static void test_a_remapped_key_reaches_the_race(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
+/* ---- the two levels (layout A): the hub, and today's three pages below it ---- */
+static int count_shown(const Fake *f, const char *text)
+{
+    int n = 0;
+    for (int i = 0; i < f->drawn_count; i++)
+        if (strcmp(f->drawn[i].text, text) == 0) n++;
+    return n;
+}
+
+static void test_the_hub_opens_first(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    run(&r, KEYS(ESCAPE), PADS(idle()));
+    CHECK(shown(&r.fake, "Device") && shown(&r.fake, "Test"));
+    CHECK(shown(&r.fake, "Keyboard keys") && shown(&r.fake, "Controller buttons") && shown(&r.fake, "Controller tuning"));
+    CHECK(shown(&r.fake, "Restore all defaults"));
+    CHECK(shown_as(&r.fake, "Controller", HEADER) && shown_as(&r.fake, "Set up", HEADER));
+    CHECK(shown_as(&r.fake, "Controls Setup", TITLE));
+    CHECK(!shown(&r.fake, "< 1/3 >") && !shown(&r.fake, "< 2/3 >"));   /* no page indicator on any level */
+    CHECK(!shown(&r.fake, "Steer left"));                               /* the pages are one level down */
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);                        /* Escape at the hub: the caller puts everything back */
+}
+
+static void test_the_hub_says_default_or_changed(void)
+{
+    Run d = { .port = port_controls_defaults(), .three = 1 };
+    run(&d, KEYS(ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(count_shown(&d.fake, "Default"), 3);
+    CHECK_EQ_INT(count_shown(&d.fake, "Changed"), 0);
+    Run t = { .port = port_controls_defaults(), .three = 1 };
+    t.port.deadzone = 20, t.port.custom = 1;
+    run(&t, KEYS(ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(count_shown(&t.fake, "Changed"), 1);   /* the tuning only */
+    CHECK_EQ_INT(count_shown(&t.fake, "Default"), 2);
+    Run b = { .port = port_controls_defaults(), .three = 1 };
+    b.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 }, b.port.custom = 1;
+    run(&b, KEYS(ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(count_shown(&b.fake, "Changed"), 1);   /* the buttons only */
+    Run k = { .port = port_controls_defaults(), .three = 1 };
+    k.port.keys_custom = 1;
+    run(&k, KEYS(ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(count_shown(&k.fake, "Changed"), 1);   /* the keyboard only */
+}
+
+static void test_the_test_row_follows_the_pad(void)
+{
+    Run none = { .port = port_controls_defaults(), .three = 1 };
+    run(&none, KEYS(ESCAPE), NULL, 0);
+    CHECK(shown(&none.fake, "No controller"));
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    r.fake.hub_pads = 1;
+    run(&r, KEYS(DOWN, 0, ESCAPE), PADS(idle(), with_button(0)));   /* the button pressed after the screen opened */
+    CHECK(shown(&r.fake, "A"));
+    CHECK(!shown(&r.fake, "No controller"));
+}
+
+static void test_each_row_opens_its_page(void)
+{
+    Run k = { .port = port_controls_defaults(), .three = 1 };
+    run(&k, KEYS(OPEN_KEYBOARD, ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(shown_as(&k.fake, "Keyboard", SUBTITLE), 1);
+    CHECK(shown(&k.fake, "Steer left") && !shown(&k.fake, "< 1/3 >"));
+    Run b = { .port = port_controls_defaults(), .three = 1 };
+    run(&b, KEYS(OPEN_BUTTONS, ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(shown_as(&b.fake, "Game controller", SUBTITLE), 1);
+    CHECK(shown(&b.fake, "Steer left"));
+    Run t = { .port = port_controls_defaults(), .three = 1 };
+    run(&t, KEYS(OPEN_TUNING, ESCAPE), PADS(idle()));
+    CHECK(shown(&t.fake, "Dead zone") && shown(&t.fake, "Force feedback"));
+}
+
+/* Done keeps and Cancel undoes, and either goes up one level */
+static void test_done_on_a_page_keeps_its_changes_and_goes_up(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    run(&r, KEYS(OPEN_KEYBOARD, DELETE, 0, DONE_ROW, HUB_DONE_FROM_KEYBOARD), PADS(idle()));   /* Delete clears Steer left; Done; Done at the hub */
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
+    CHECK_EQ_INT(r.port.keys_custom, 1);
+    CHECK_EQ_INT(r.port.key[PKEY_LEFT], 0);
+    CHECK_EQ_INT(count_shown(&r.fake, "Keyboard keys") >= 2, 1);   /* the hub was drawn again after the page */
+}
+
+static void test_cancel_on_a_page_undoes_only_that_page(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    r.port.deadzone = 10, r.port.custom = 1;   /* made before the page opened: stays */
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, RIGHT, 0, CANCEL_ROW, HUB_DONE_FROM_TUNING), PADS(idle()));   /* 10 -> 20, Cancel, then Done at the hub */
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
+    CHECK_EQ_INT(r.port.deadzone, 10);
+    Run e = { .port = port_controls_defaults(), .three = 1 };
+    run(&e, KEYS(OPEN_KEYBOARD, DELETE, 0, ESCAPE, 0, HUB_DONE_FROM_KEYBOARD), PADS(idle()));   /* Esc on a page is its Cancel: back at the hub, the key as it was */
+    CHECK_EQ_INT(e.result, CONTROLS_PAGE_DONE);
+    CHECK_EQ_INT(e.port.keys_custom, 0);
+    CHECK_EQ_INT(count_shown(&e.fake, "Restore all defaults") >= 2, 1);
+}
+
+static void test_cancel_at_the_hub_leaves_for_the_caller_to_undo(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    run(&r, KEYS(CANCEL_ROW), PADS(idle()));
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);
+}
+
+static void test_restore_all_defaults(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
+    r.port.deadzone = 20, r.port.custom = 1;
+    r.port.keys_custom = 1, r.port.key[PKEY_LEFT] = 0x1e;
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the fifth row */
+    CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
+    CHECK_EQ_INT(r.port.deadzone, 0);
+    CHECK_EQ_INT(r.port.custom, 0);
+    CHECK_EQ_INT(r.port.keys_custom, 0);
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
+}
+
+static void test_the_idle_deadline_and_quit_are_done_for_the_whole_screen(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));   /* on a page, quit: Done, everything kept */
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
+    CHECK_EQ_INT(r.port.deadzone, 5);
+}
+
+static void test_left_and_right_do_nothing_on_the_hub(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    run(&r, KEYS(DOWN, 0, RIGHT, 0, LEFT, 0, ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);
+    CHECK(!shown(&r.fake, "Dead zone") && !shown(&r.fake, "Steer left"));
+}
+
 int main(void)
 {
+    test_the_hub_opens_first();
+    test_the_hub_says_default_or_changed();
+    test_the_test_row_follows_the_pad();
+    test_each_row_opens_its_page();
+    test_done_on_a_page_keeps_its_changes_and_goes_up();
+    test_cancel_on_a_page_undoes_only_that_page();
+    test_cancel_at_the_hub_leaves_for_the_caller_to_undo();
+    test_restore_all_defaults();
+    test_the_idle_deadline_and_quit_are_done_for_the_whole_screen();
+    test_left_and_right_do_nothing_on_the_hub();
     test_tuning_stays_in_range();
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
@@ -748,11 +901,8 @@ int main(void)
     test_delete_clears();
     test_an_edit_makes_the_pad_custom();
     test_the_tuning_page();
-    test_three_pages_open_on_the_keyboard();
-    test_three_pages_have_nothing_before_the_keyboard();
     test_the_tuning_rows_clear_the_percent_sign();
     test_defaults_restores_the_bindings();
-    test_how_the_pages_are_left();
     test_a_wheel_shows_its_own_numbers();
     test_no_panel_and_no_key_hint();
     test_the_clean_background_and_the_title();

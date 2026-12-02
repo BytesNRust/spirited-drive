@@ -3,7 +3,7 @@
 #
 #   targets: game-mode (Game Mode, the first menu after the intro: our boot screen and EA's movie skipped)  central (Control Central, KEYS after it)  showcase (the gallery, from a click on Control Central's car card)
 #            records (a stock car's RECORDS screen, page 1)  records-p2 (its page 2): a page 2 exists only with more than ten tracks, so with the stock tracks alone it fails (exit 3)
-#            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (page 1/3, Keyboard)  controls-p2 (2/3, Game controller)  controls-p3 (3/3, Tune)
+#            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (the hub)  controls-p1 (Keyboard keys)  controls-p2 (Controller buttons)  controls-p3 (Controller tuning)
 #            graphics  extras (page 1/3)  extras-p2  extras-p3
 #            content (CONTENT, from Game Mode's "Manage content...": open in Restomod alone, so PROFILE defaults to restomod there; with KEYS they follow 2.5 s after the click, the pointer parked off the list: a WAIT on the screen mark armed after it came never ended, and KEYS never ran)
 #            added-page (the added track's own page, opened by its card's click; MODS and EDITION as added-track)
@@ -133,9 +133,10 @@ added-track)  [ -n "$MODS" ] && [ -n "$EDITION" ] || { echo "added-track needs M
 added-page)   [ -n "$MODS" ] && [ -n "$EDITION" ] || { echo "added-page needs MODS (a track piece's folder) and EDITION (an edition file naming it alone, tracks=<id>)" >&2; exit 2; }
               script="$to_central,0:WAIT:mark:card=16:$step,$(click 400 320),$(wait_for track_page)${KEYS:+,$KEYS}"; final=track_page; tail=${TAIL:-3}; PROFILE=${PROFILE:-restomod} ;;   # the card's click opens the added track's page
 options)      script="$to_options"; final=options ;;
-controls)     script="$to_options,$(click 80 285),$(wait_for controls_keyboard)"; final=controls_keyboard ;;
-controls-p2)  script="$to_options,$(click 80 285),$(wait_for controls_keyboard),$(next_page),$(wait_for controls_actions),$(park)"; final=controls_actions ;;
-controls-p3)  script="$to_options,$(click 80 285),$(wait_for controls_keyboard),$(next_page),$(wait_for controls_actions),$(next_page),$(wait_for controls_tune),$(park)"; final=controls_tune ;;
+controls)     script="$to_options,$(click 80 285),$(wait_for controls_hub),$(park)"; final=controls_hub ;;   # the hub, level 1
+controls-p1)  script="$to_options,$(click 80 285),$(wait_for controls_hub),$(click 100 200),$(wait_for controls_keyboard),$(park)"; final=controls_keyboard ;;   # a level-2 page from the hub's row: Keyboard keys (y 190), Controller buttons (y 218), Controller tuning (y 246)
+controls-p2)  script="$to_options,$(click 80 285),$(wait_for controls_hub),$(click 100 228),$(wait_for controls_actions),$(park)"; final=controls_actions ;;
+controls-p3)  script="$to_options,$(click 80 285),$(wait_for controls_hub),$(click 100 256),$(wait_for controls_tune),$(park)"; final=controls_tune ;;
 graphics)     script="$to_options,$(click 80 250),$(wait_for graphics)"; final=graphics ;;
 extras)       script="$to_options,$(click 100 392),$(wait_for extras_p1)"; final=extras_p1 ;;
 extras-p2)    script="$to_options,$(click 100 392),$(wait_for extras_p1),$(next_page),$(wait_for extras_p2),$(park)"; final=extras_p2 ;;
