@@ -150,8 +150,34 @@ static void test_the_lamps_still_know_a_car_is_far(void)
     car_draw_set_all_high(0);
 }
 
+/* port (Restomod '26): the cut follows the view distance: a car is drawn as far as the road is (the segments drawn, CAR_ROAD_DEPTH_PER_SEGMENT deep each, and one more to the fog), not as far as the render
+ * scale says; 0 segments (Stock, Restored, no race) keeps the exe's and the scale's. The mirror's own cut stays */
+static void test_the_cut_follows_the_view_distance(void)
+{
+    int t;
+    car_draw_set_distance_scale(1);
+    car_draw_set_road_reach(0);
+    CHECK_EQ_INT(car_draw_max_z(1), CAR_MAX_Z);
+    CHECK_EQ_INT(drawn(0, 40000, 0, &t), 0);                              /* the exe's cut at a scale of 1: half way along Ultra's road */
+    car_draw_set_road_reach(56);
+    CHECK_EQ_INT(car_draw_max_z(1), 57 * CAR_ROAD_DEPTH_PER_SEGMENT);
+    CHECK_EQ_INT(drawn(0, 40000, 0, &t), 1);                              /* Ultra's 56 segments: drawn out to the road's end */
+    CHECK_EQ_INT(drawn(0, car_draw_max_z(1) + 1, 0, &t), 0);
+    CHECK_EQ_INT(drawn(0, car_draw_max_z(1), 0, &t), 1);
+    CHECK_EQ_INT(drawn(0, 40000, REACH, &t), 1);                          /* a wide field's too */
+    car_draw_set_distance_scale(3);
+    CHECK_EQ_INT(car_draw_max_z(3), 57 * CAR_ROAD_DEPTH_PER_SEGMENT);     /* not the scale's 3 x CAR_MAX_Z: it follows the road */
+    car_draw_set_distance_scale(1);
+    car_draw_set_road_reach(8);
+    CHECK_EQ_INT(drawn(0, 9 * CAR_ROAD_DEPTH_PER_SEGMENT + 1, 0, &t), 0);   /* a short view: the cars go with the road */
+    CHECK_EQ_INT(drawn(0, 9 * CAR_ROAD_DEPTH_PER_SEGMENT, 0, &t), 1);
+    car_draw_set_road_reach(0);
+    CHECK_EQ_INT(drawn(0, CAR_MAX_Z + 1, 0, &t), 0);
+}
+
 int main(void)
 {
+    test_the_cut_follows_the_view_distance();
     test_the_low_model_by_distance_and_never_in_restomod();
     test_the_lamps_still_know_a_car_is_far();
     test_exe_culls();
