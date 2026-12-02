@@ -1,7 +1,9 @@
 # The parts of tests the Gate expects to be skipped on its runners, "system name" a line (tools/ci_skipped_parts.sh; the name is the one after "SKIPPED-PART:").
 # car_import: no camera of the command line goes far enough for the low-detail model. model_build: no way to name the rival's car outside the menus.
-# package_game_only: Linux has no hdiutil for the DMG part. macos_signing: Linux has no plutil for the notarize part.
+# package_game_only: Linux has no hdiutil for the DMG part. macos_signing: Linux has no plutil for the notarize part,
+# and no macOS keychain for the real-keychain part (it says macos_signing a second time, so Linux lists the name twice).
 linux car_import
+linux macos_signing
 linux macos_signing
 linux model_build
 linux package_game_only
