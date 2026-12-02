@@ -1,6 +1,6 @@
 # How many tests each kind of the Gate runs at least, "system kind count" a line (tools/gate_candidate.sh: fewer is RED, a test that is no longer registered fails nothing).
 # Raise them as tests are added; lower one only when a test is removed on purpose. From run 46199837542 (e8e0eaf8).
-linux tests 839
-linux sanitizers 839
-macos tests 840
-macos sanitizers 838
+linux tests 841
+linux sanitizers 841
+macos tests 842
+macos sanitizers 840

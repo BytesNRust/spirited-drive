@@ -840,3 +840,5 @@
 110.5 net_quit_host_kill
 80.5 net_quit_pause
 80.0 net_quit_host_close
+105.0 net_quit_last_guest
+0.2 race_net_reopen
