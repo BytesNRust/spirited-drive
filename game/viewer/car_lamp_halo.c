@@ -57,6 +57,8 @@ static int flare_lamp(const QuadTarget *t, const uint8_t palette[768], const int
 }
 
 /* port (traffic_halo): 1 when the model's nose (+z) is nearer the camera than its tail: a car coming at the camera, whose headlights it can see */
+enum { TAIL_PERCENT = 50 };   /* port: the far tail lamps' halo, as big as that part of the headlights' */
+
 static int faces_camera(const Object3D *o)
 {
     if (o->vertex_count == 0 || o->model == NULL || o->camera == NULL) return 0;
@@ -103,12 +105,12 @@ static int flare_body_rect(const Object3D *body, const QuadTarget *t, int rect[4
 }
 
 /* port (traffic_halo): the far model has no lamp texels: the pair of headlights by the car's rectangle, faded by distance */
-static void flare_far_traffic_pair(const QuadTarget *t, const uint8_t palette[768], const int rect[4], int head, const Car *car)
+static void flare_far_traffic_pair(const QuadTarget *t, const uint8_t palette[768], const int rect[4], int head, const Car *car, int size_percent)
 {
     const int fade = lamp_far_fade(car->camera_position[2], car_draw_far_z(car_draw_distance_scale()));
     if (fade <= 0) return;
     const int w = rect[2] - rect[0] + 1, h = rect[3] - rect[1] + 1, base = w / 2 < 6 ? 6 : w / 2 > 11 ? 11 : w / 2;
-    const int radius = base * fade / 100 < 2 ? 2 : base * fade / 100;
+    const int radius = base * fade / 100 * size_percent / 100 < 2 ? 2 : base * fade / 100 * size_percent / 100;
     const FlareLamp lamp = { head, 0, { 30 * fade / 100, 65 * fade / 100, 110 * fade / 100 }, 100 };
     const int cy = rect[1] + h * 2 / 3;
     flare_halo(t, palette, &lamp, rect[0] + w / 4, cy, radius);
@@ -127,16 +129,18 @@ static void flare_far_police_pair(const QuadTarget *t, const uint8_t palette[768
     if (right.entry != 0) flare_halo(t, palette, &right, rect[0] + w * 2 / 3, cy, radius);
 }
 
-void car_lamp_halo_draw(const Object3D *body, const Car *car, const RaceState *shadow_race, int police_flash_on, const QuadTarget *t, const uint8_t palette[768])
+void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const RaceState *shadow_race, int police_flash_on, const QuadTarget *t, const uint8_t palette[768])
 {
     if (palette == NULL || body == NULL || body->screen == NULL) return;
     /* the police car is slot 2, past the two cars of an open road's finish_cars: with police_glow its lights get their halo (lamp_flares) */
     const int cop = port_police_glow() && police_flash_on && police_lights_on(shadow_race, car);
     const int traffic_ok = lamp_flare_traffic_halo(port_traffic_halo(), drive_lamps_low(car->index));   /* port (traffic_halo): the traffic's lit lamps get their halo too, in the light that lights the racers' (dawn, dusk, night, a tunnel), not only at night */
     if (car->index < 0 || car->index >= RACE_CARS || (car->index >= shadow_race->finish_cars && !cop && !traffic_ok)) return;
-    const int far_police = car->far != 0 && police_flash_on && police_lights_on(shadow_race, car);   /* the low detail model has no light texels: a far police car flashes by its rectangle */
-    const int far_traffic = car->far != 0 && !far_police && traffic_ok;   /* port (traffic_halo): the far model has no lamp texels: the pair of headlights by the car's rectangle, faded by distance */
-    if (car->far != 0 && !far_police && !far_traffic) return;
+    /* port (Restomod's cars are always the high model): a car past the exe's distance is far for its lamps whatever model it was drawn with: its lamp texels are a pixel or two, and the halos go by its rectangle as before */
+    const int far = car->far != 0 || car_draw_beyond_far(mirror, car->camera_position[2], car->index == CAR_ALWAYS_NEAR_SLOT);
+    const int far_police = far && police_flash_on && police_lights_on(shadow_race, car);   /* the low detail model has no light texels: a far police car flashes by its rectangle */
+    const int far_traffic = far && !far_police && traffic_ok;   /* port (traffic_halo): the far model has no lamp texels: the pair of headlights by the car's rectangle, faded by distance */
+    if (far && !far_police && !far_traffic) return;
     FlareLamp lamps[5];
     int n = 0;
     const int brake = drive_lamps_lit_entry(car->index, LAMP_BRAKE), reverse = drive_lamps_lit_entry(car->index, LAMP_REVERSE),
@@ -147,7 +151,11 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, const RaceState *s
     if (!no_halo && head != 0 && !faces_away(body)) lamps[n++] = (FlareLamp){ head, 0, { 30, 65, 110 }, BIG_REACH_HEADLIGHT };
     const int police = police_flash_on && police_lights_on(shadow_race, car);
     const int red = police ? police_lights_own_entry(1) : 0, blue = police ? police_lights_own_entry(0) : 0;
-    if (n == 0 && red == 0 && blue == 0) return;
+    /* port (Restomod's cars are always the high model): the far model's own texture had its rear lamps red; the high model's lamp texels are a pixel or less at that distance, so a far car seen from behind in low light
+     * (or braking) is given its pair of tail lamps by its rectangle, as its headlights are from the front */
+    const int tail = brake != 0 ? brake : drive_lamps_low(car->index) ? drive_lamps_get_entries().position : 0;
+    const int far_tail = far_traffic && car->far == 0 && tail != 0 && !no_halo;   /* car->far 0: the high model was drawn (the low one has its own red) */
+    if (n == 0 && red == 0 && blue == 0 && !far_tail) return;
     int rect[4], behind;
     if (!flare_body_rect(body, t, rect, &behind)) return;
     raster_record_sync(t);   /* what the render bands hold for the target is drawn before its pixels are read (one flush, only for a lit lamp) */
@@ -163,7 +171,8 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, const RaceState *s
         const int found = flare_lamp(t, palette, rect, &lamps[i]);
         if (lamps[i].entry != 0 && (lamps[i].entry == red || lamps[i].entry == blue)) siren_blobs += found;
     }
-    if (far_traffic && head != 0 && !no_halo && !behind && faces_camera(body) && rect[2] > rect[0] && rect[3] > rect[1]) flare_far_traffic_pair(t, palette, rect, head, car);
+    if (far_traffic && head != 0 && !no_halo && !behind && faces_camera(body) && rect[2] > rect[0] && rect[3] > rect[1]) flare_far_traffic_pair(t, palette, rect, head, car, 100);
+    if (far_tail && !behind && !faces_camera(body) && rect[2] > rect[0] && rect[3] > rect[1]) flare_far_traffic_pair(t, palette, rect, tail, car, TAIL_PERCENT);   /* a far car seen from behind: its tail lamps */
     /* port (police_glow): the siren's lamp texels are a pixel or two a long way off and then nothing is found, while the headlights' still are: a lit police car whose
      * lights gave no blob has the pair halo by its rectangle, as the low detail model does, so the siren shows as far as the headlights */
     if ((far_police || (cop && !far_traffic && siren_blobs == 0 && (red != 0 || blue != 0))) && !behind && rect[2] > rect[0] && rect[3] > rect[1])   /* a strong red and blue pair over the roof, as big as the car's width reads at that distance */

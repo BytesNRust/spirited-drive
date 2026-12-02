@@ -6,7 +6,7 @@
 #include <string.h>
 
 enum {
-    MIN_Z = 0x20, MAX_Z = 0x5a00, MIRROR_MAX_Z = 0x2100, MIRROR_FAR_Z = 0xa00, FAR_Z = 0x1900, NEAR_Z = 0x219,
+    MIN_Z = 0x20, MAX_Z = 0x5a00, MIRROR_MAX_Z = 0x2100, NEAR_Z = 0x219,
     ALWAYS_NEAR_SLOT = 2, ANGLE_SHIFT = 14, TRAIL_BIT = 2,
     TAG_LIFT_HIGH = 0x3800, TAG_GAP_HIGH = 0xf, TAG_LIFT = 0x2000, TAG_GAP = 7
 };
@@ -52,8 +52,7 @@ static void body_matrix(const Car *car, int32_t out[9])
 
 static int32_t far_model(const Car *car, int32_t mirror, int32_t z)
 {
-    if (mirror != 0) return z > MIRROR_FAR_Z;
-    return z > car_draw_far_z(car_draw_distance_scale()) && car->index != ALWAYS_NEAR_SLOT;   /* port: the render scale's distance */
+    return car_draw_low_model(mirror != 0, z, car->index == ALWAYS_NEAR_SLOT);   /* port: the render scale's distance; Restomod: never the low model */
 }
 
 static void draw_trail(const CarRenderOps *ops, Car *car)
