@@ -64,6 +64,7 @@ typedef struct {
     uint8_t *rgb;               /* the frame's 8-bit palette, redone from palette->screen_rgbx after a write */
     int32_t gate_state;         /* 004b945c: 0041f5bc's */
     int dash_box;               /* port: the mode's file's dash_box (DashBox), read as the race starts */
+    int restomod;               /* port: the race starts in Restomod '26, where F7 is the HUD cycle (hud_cycle.h) */
     DrivePanel panel;           /* 0044d640's two panels' words (0052b8f4 is panel.panel.redraw) */
     RaceReplayDirector *director;  /* the replay's (00513888.., 005120c8), NULL when none records */
     uint8_t shade[256];         /* 004c6604, as 00446bac fills it */
@@ -142,5 +143,12 @@ int drive_hud_cockpit(DriveHud *h, RaceState *race, const char *data_root, const
 void drive_hud_end(DriveHud *h, RaceState *race);
 
 void drive_hud_free(DriveHud *h);
+
+/* port (Restomod's F7, hud_cycle.h): the cycle's step the session keeps from race to race (not saved) is given back as a race starts; what the picture leaves out */
+int drive_hud_tach_hidden(const DriveHud *h);
+int drive_hud_top_hidden(const DriveHud *h);
+/* 1 when the compose has to leave pieces out (so the wide path takes the frame) or the profile is one that can */
+int drive_hud_cycle_possible(void);
+void drive_hud_cycle_start(DriveHud *h);
 
 #endif

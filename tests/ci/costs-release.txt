@@ -869,3 +869,5 @@
 45.0 net_host_back_single
 70.0 net_leave_central_client
 70.0 net_leave_central_host
+0.1 hud_cycle
+230.0 hud_cycle_walk

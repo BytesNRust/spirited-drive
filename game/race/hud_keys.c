@@ -1,5 +1,6 @@
 /* The race screen's keys (00420710). */
 #include "game/race/hud_keys.h"
+#include "game/race/hud_cycle.h"
 #include "game/race/track_traits.h"
 
 static int parts_held(const HudKeysInputs *in)
@@ -26,6 +27,16 @@ static void parts_key(const HudKeysOps *ops, HudState *hud, HudKeysState *st, co
     if (in->screen_kind == 3) st->clear_view = 1;
 }
 
+/* port: F7 in Restomod: the next step of the cycle; the map goes the way M sends it (parts_key's own work), the rev counter and the top row are
+ * left out of the picture by the compose */
+static void cycle_key(const HudKeysOps *ops, HudState *hud, HudKeysState *st, const RaceState *race, const HudKeysInputs *in)
+{
+    st->cycle = hud_cycle_next(st->cycle);
+    const int map_wanted = hud_cycle_map_off(st->cycle) ? 0 : in->map_start;
+    if ((st->use_parts != 0) != (map_wanted != 0)) parts_key(ops, hud, st, race, in);
+    ops->labels(ops->ctx);
+}
+
 void hud_keys(const HudKeysOps *ops, HudState *hud, HudKeysState *st, RaceState *race, const HudKeysInputs *in)
 {
     if (hud->lights_until < race->tick) {
@@ -40,14 +51,17 @@ void hud_keys(const HudKeysOps *ops, HudState *hud, HudKeysState *st, RaceState 
     }
     if (in->keys[HUD_KEY_REDRAW] != 0) {
         if (st->armed == 0) return;
-        hud->redraw = 1 - hud->redraw;
-        ops->labels(ops->ctx);
+        if (in->restomod != 0) cycle_key(ops, hud, st, race, in);
+        else {
+            hud->redraw = 1 - hud->redraw;
+            ops->labels(ops->ctx);
+        }
         st->armed = 0;
         return;
     }
     if (parts_held(in)) {
         if (st->armed == 0) return;
-        parts_key(ops, hud, st, race, in);
+        if (in->restomod == 0 || hud_cycle_m_acts(st->cycle)) parts_key(ops, hud, st, race, in);   /* port: a clean screen stays clean */
         st->armed = 0;
         return;
     }

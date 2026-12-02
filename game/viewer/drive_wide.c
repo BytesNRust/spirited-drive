@@ -44,7 +44,17 @@ int drive_wide_no_hud(void)
     return v != NULL && v[0] == '1' && v[1] == '\0';
 }
 
-int drive_wide_active(void) { return drive_wide.width > SCREEN_W || drive_wide.scale > 1 || tinted_time() || drive_wide_no_hud(); }
+/* port (Restomod's F7, hud_cycle.h): the steps that leave the rev counter or the top row out take the wide path, which composes the HUD in pieces; the cycle's step 0 and 1
+ * (the default: nothing left out) cost what they did */
+static int cycle_hides(void)
+{
+    if (!drive_hud.ready || drive_hud.restomod == 0 || drive_wide.pixels == NULL) return 0;
+    const RaceCamera *const camera = drive_sim.race.chase.camera;
+    const int in_car = camera != NULL && camera->layout == 0;   /* the rev counter is the dash's own dial there: nothing to leave out but the top row */
+    return drive_hud_top_hidden(&drive_hud) || (drive_hud_tach_hidden(&drive_hud) && !in_car);
+}
+
+int drive_wide_active(void) { return drive_wide.width > SCREEN_W || drive_wide.scale > 1 || tinted_time() || drive_wide_no_hud() || cycle_hides(); }
 
 uint8_t *drive_wide_canvas(void) { return drive_wide.scale > 1 ? drive_wide.layer : drive_wide.pixels; }
 
@@ -609,6 +619,7 @@ static void compose_classes(const LayerCompose *c, const uint8_t *frame, int in_
 typedef struct {
     const DriveMirror *m;
     int police, in_car, mirror_on, lights, map_on, box_on;
+    int hide_top, hide_tach;   /* port (Restomod's F7): the top row's bar and the chase views' rev counter left out */
     LayerRect mirror;
     int32_t mirror_scale;
     int mirror_w;
@@ -655,9 +666,11 @@ static int wide_pieces(const WideFrame *w, LayerPiece pieces[12])
                                      (ScreenPoint){ screen_light_x(drive_wide.width, i), 0 }, 0);
         if (w->box_on) pieces[n++] = wide_box_piece(w->map_on, a->map);
     } else if (!w->police) {
-        pieces[n++] = wide_piece(0, 0, BAR_MIDDLE_640, HUD_BAR_HEIGHT, a->bar_start, 0);
-        pieces[n++] = wide_piece(BAR_MIDDLE_640, 0, BAR_END_640 - BAR_MIDDLE_640, HUD_BAR_HEIGHT, a->bar_middle, 0);
-        pieces[n++] = wide_piece(BAR_END_640, 0, SCREEN_W - BAR_END_640, HUD_BAR_HEIGHT, a->bar_end, 0);
+        if (!w->hide_top) {
+            pieces[n++] = wide_piece(0, 0, BAR_MIDDLE_640, HUD_BAR_HEIGHT, a->bar_start, 0);
+            pieces[n++] = wide_piece(BAR_MIDDLE_640, 0, BAR_END_640 - BAR_MIDDLE_640, HUD_BAR_HEIGHT, a->bar_middle, 0);
+            pieces[n++] = wide_piece(BAR_END_640, 0, SCREEN_W - BAR_END_640, HUD_BAR_HEIGHT, a->bar_end, 0);
+        }
         if (w->box_on) pieces[n++] = wide_box_piece(w->map_on, a->map);
     }
     if (w->in_car) {
@@ -669,7 +682,7 @@ static int wide_pieces(const WideFrame *w, LayerPiece pieces[12])
             pieces[n++] = (LayerPiece){ { mid, w->mirror.top, w->mirror.right, w->mirror.bottom }, a->mirror.x + apart, a->mirror.y, 1,
                                         w->mirror_w - apart };   /* to the mirror's end, as anchored */
         }
-    } else if (!w->police) {
+    } else if (!w->police && !w->hide_tach) {
         pieces[n++] = wide_piece(GAUGE_X_640, GAUGE_Y_640, GAUGE_SIZE, GAUGE_SIZE, a->gauge, 0);
     }
     return n;
@@ -694,7 +707,7 @@ static void wide_mirror_and_strips(const WideFrame *w, const uint8_t *frame)
     if (w->lights) {  /* the strip between the lights */
         for (int i = 0; i + 1 < LIGHT_COUNT; i++)
             wide_strip_gap(frame, screen_light_x(drive_wide.width, i) + LIGHT_WIDTH, screen_light_x(drive_wide.width, i + 1));
-    } else if (!w->police) {  /* the strip between the groups */
+    } else if (!w->police && !w->hide_top) {  /* the strip between the groups */
         wide_strip_gap(frame, a->bar_start.x + BAR_MIDDLE_640, a->bar_middle.x);
         wide_strip_gap(frame, a->bar_middle.x + BAR_END_640 - BAR_MIDDLE_640, a->bar_end.x);
     }
@@ -709,6 +722,7 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
         frame = empty;
         w.mirror_on = 0;
     }
+    w.hide_top = !w.police && drive_hud_top_hidden(&drive_hud), w.hide_tach = !w.police && !w.in_car && drive_hud_tach_hidden(&drive_hud);
     drive_light_world_rect(drive_wide.width * drive_wide.scale, 0, 0, 0, 0);
     LayerPiece pieces[12];
     w.lights = !w.police && hud_start_lights_drawn(&drive_hud.hud, race->tick);
@@ -725,6 +739,15 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
         frame = empty;
         w.lights = 0, w.map_on = 0;
         w.box_on = 0;
+    }
+    const int blank_top = w.hide_top && !w.lights;   /* the start lights stay: they are the signal */
+    if ((blank_top || w.hide_tach) && frame != empty) {   /* port (Restomod's F7): the frame's top band (the bar) and the rev counter's square left to the 3D (the dash stays) */
+        memcpy(empty, frame, sizeof empty);
+        if (blank_top) memset(empty, LAYER_KEY, (size_t)SCREEN_W * HUD_BAR_HEIGHT);
+        if (w.hide_tach)
+            for (int y = GAUGE_Y_640; y < GAUGE_Y_640 + GAUGE_SIZE && y < SCREEN_H; y++)
+                memset(empty + (size_t)y * SCREEN_W + GAUGE_X_640, LAYER_KEY, GAUGE_SIZE);
+        frame = empty;
     }
     const int n = wide_pieces(&w, pieces);
     if (w.police && drive_hud.rgb != NULL) {  /* 004214e4's screen over its darkened, enlarged copy, as the menus */
@@ -796,7 +819,7 @@ void drive_wide_size(int width)
     drive_mirror_widen(&drive_hud.mirror, width > SCREEN_W);
     free(drive_wide.layer);
     drive_wide.layer = NULL;
-    if (!drive_wide_active()) return;
+    if (!drive_wide_active() && !drive_hud_cycle_possible()) return;   /* port: Restomod's F7 may take the wide path mid-race: its buffers are there */
     screen_layouts(drive_wide.width > SCREEN_W ? drive_wide.width : SCREEN_W, port_settings_load().profile == PROFILE_STOCK, drive_wide.rows);
     const size_t out = (size_t)drive_wide.width * drive_wide.scale * SCREEN_H * drive_wide.scale;
     uint8_t *p = realloc(drive_wide.pixels, out);
