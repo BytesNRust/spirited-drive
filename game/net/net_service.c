@@ -104,14 +104,11 @@ int32_t net_open_game(const NetOpenGameOps *ops, const NetCheck *c, NetSession *
     if (s->server == NULL || s->server->word_8 == 0) return 0;
     s->server->word_8 = 1;
     net_game_name(s->guid, (char *)s->server->game);
-    if (ops->driver_open(ops->ctx, s->handle, s->server->game) == 0) {
-        s->server->word_8 = 0;
-        return 0;
-    }
+    if (ops->driver_open(ops->ctx, s->handle, s->server->game) == 0) return 0;   /* port: still shut (the original sets +8 0 here) */
     s->server->word_8 = 0;   /* port: the original leaves it 1 (shut) and never calls this; the game is open again for joins */
     const int32_t now = *ops->now;
     s->word_9c = 1;
-    for (uint32_t i = 0; i < net_most_players(s->server->params); i++)
+    for (uint32_t i = 0; i < net_most_players(s->server->params) && i < NET_PLAYERS; i++)   /* port guard: the most players can be one more than the entries */
         net_put_little(s->server->entries + i * NET_PLAYER_SIZE + NET_PLAYER_SEEN, (uint32_t)now, 4);
     return 1;
 }

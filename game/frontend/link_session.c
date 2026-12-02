@@ -273,11 +273,15 @@ void link_close(void) { link_give_up(); }
 int link_reopen_alone(void)
 {
     if (menu_words.mode_menu == 0 || menu_words.link_game != 1 || menu_words.link_lost == 0 || L->unknown_4bc6ac != 0 || L->joined != 0 ||
-        L->session.s.server == NULL)
+        L->session.s.server == NULL || L->session.s.server->word_8 == 0)
         return 0;
-    for (int i = 0; i < RACE_NET_ENTRIES; i++)
-        if (L->entries[i].unknown_00 != 0) link_forget(L->entries[i].name);
+    NetServer *const v = L->session.s.server;
+    for (int i = 0; i < NET_PLAYERS; i++)   /* every seat the server still lists, a guest that went without a goodbye too */
+        if ((v->players & (1u << i)) != 0) link_forget(v->entries + i * NET_PLAYER_SIZE);
     link_shut_down();
+    lobby_rules_forget();   /* the next guest is sent the rules */
+    memset(L->stand_ins, 0, sizeof L->stand_ins);
+    race_net_clear_flags(L->flags_a, L->flags_b);
     RaceNetReopen r = { menu_words.link_lost, (int16_t)L->unknown_4bc6ac, L->joined, L->counted, L->counts, L->queue.head, L->queue.tail, L->queue.count,
                         L->state };
     race_net_reopen(&r);

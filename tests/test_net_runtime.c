@@ -411,6 +411,7 @@ static void test_reopen_after_race(void)
 {
     start_pair(0);
     CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 0);   /* an open game has nothing to reopen */
+    hs.s.server->params[0x40] = NET_MOST_PLAYERS;   /* the game's own: one more than the entries (NET_PLAYERS), as the host's params say */
     CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
     CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);   /* the only guest left in the race */
     for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
