@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 
-/* `body` is the model the pass drew for `car` (the near body or the far one: the other one's screen corners are another view's); `police_flash_on` is the police lights' switch. */
-void car_lamp_halo_draw(const Object3D *body, const Car *car, const RaceState *race, int police_flash_on, const QuadTarget *t, const uint8_t palette[768]);
+/* `body` is the model the pass drew for `car` (the near body or the far one: the other one's screen corners are another view's); `mirror`: the rear view's pass (its own far distance); `police_flash_on` is the police lights' switch. */
+void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const RaceState *race, int police_flash_on, const QuadTarget *t, const uint8_t palette[768]);
 
 #endif

@@ -95,8 +95,65 @@ static void test_scale_moves_the_cut(void)
     car_draw_set_distance_scale(1);
 }
 
+/* the model a car is drawn with (car->far, the low detail one): the exe's switch by distance, and in Restomod (car_draw_set_all_high) never, in the view and in the mirror, so a car does not
+ * change shape on its way near; the cut (a car too far is not drawn) is the same either way, and the lamps' far path still knows a car is past the exe's distance (car_draw_beyond_far) */
+static int far_of(int mirror, int32_t slot, int32_t z)
+{
+    static Car car;
+    memset(&car, 0, sizeof car);
+    car.index = slot;
+    car.camera_position[2] = z;
+    const CarRenderOps ops = { NULL, body, near_bit, vertex, point, trail, tag };
+    const CarRenderInputs in = { IDENTITY, 0, 0, 1, 8, 0, 0 };
+    int32_t world[9];
+    bodies = tags = 0;
+    car.far = 0x55;   /* not set by a car that is not drawn */
+    car_render(&ops, &in, &car, mirror, world);
+    return bodies == 0 ? -1 : car.far;
+}
+
+static void test_the_low_model_by_distance_and_never_in_restomod(void)
+{
+    car_draw_set_distance_scale(1);
+    car_draw_set_all_high(0);
+    CHECK_EQ_INT(far_of(0, 1, CAR_FAR_Z), 0);
+    CHECK_EQ_INT(far_of(0, 1, CAR_FAR_Z + 1), 1);       /* the exe's: low past 0x1900 */
+    CHECK_EQ_INT(far_of(0, 2, CAR_FAR_Z + 1), 0);       /* slot 2 is always near */
+    CHECK_EQ_INT(far_of(1, 1, CAR_MIRROR_FAR_Z), 0);
+    CHECK_EQ_INT(far_of(1, 1, CAR_MIRROR_FAR_Z + 1), 1);   /* the mirror's, much nearer */
+    car_draw_set_all_high(1);
+    CHECK_EQ_INT(far_of(0, 1, CAR_FAR_Z + 1), 0);
+    CHECK_EQ_INT(far_of(0, 1, CAR_MAX_Z), 0);
+    CHECK_EQ_INT(far_of(1, 1, CAR_MIRROR_FAR_Z + 1), 0);
+    CHECK_EQ_INT(far_of(1, 1, CAR_MIRROR_MAX_Z), 0);
+    CHECK_EQ_INT(far_of(0, 1, CAR_MAX_Z + 1), -1);       /* the cut stays */
+    CHECK_EQ_INT(far_of(1, 1, CAR_MIRROR_MAX_Z + 1), -1);
+    car_draw_set_distance_scale(2);
+    CHECK_EQ_INT(far_of(0, 1, 2 * CAR_FAR_Z + 1), 0);
+    car_draw_set_all_high(0);
+    CHECK_EQ_INT(far_of(0, 1, 2 * CAR_FAR_Z + 1), 1);
+    CHECK_EQ_INT(far_of(0, 1, 2 * CAR_FAR_Z), 0);
+    car_draw_set_distance_scale(1);
+}
+
+static void test_the_lamps_still_know_a_car_is_far(void)
+{
+    for (int high = 0; high <= 1; high++) {
+        car_draw_set_all_high(high);
+        CHECK_EQ_INT(car_draw_beyond_far(0, CAR_FAR_Z, 0), 0);
+        CHECK_EQ_INT(car_draw_beyond_far(0, CAR_FAR_Z + 1, 0), 1);   /* (the last argument: slot 2, always near) the model does not change it: far traffic's pair of lights and the far police's flash go by this */
+        CHECK_EQ_INT(car_draw_beyond_far(0, CAR_FAR_Z + 1, 1), 0);
+        CHECK_EQ_INT(car_draw_beyond_far(1, CAR_MIRROR_FAR_Z + 1, 0), 1);
+        CHECK_EQ_INT(car_draw_low_model(0, CAR_FAR_Z + 1, 0), !high);
+        CHECK_EQ_INT(car_draw_low_model(1, CAR_MIRROR_FAR_Z + 1, 0), !high);
+    }
+    car_draw_set_all_high(0);
+}
+
 int main(void)
 {
+    test_the_low_model_by_distance_and_never_in_restomod();
+    test_the_lamps_still_know_a_car_is_far();
     test_exe_culls();
     test_reach_keeps_a_car_beside();
     test_scale_moves_the_cut();

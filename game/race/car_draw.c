@@ -89,19 +89,26 @@ int32_t car_draw_distance_scale(void) { return distance_scale; }
 int32_t car_draw_max_z(int32_t scale) { return CAR_MAX_Z * (scale < 1 ? 1 : scale > 3 ? 3 : scale); }
 int32_t car_draw_far_z(int32_t scale) { return CAR_FAR_Z * (scale < 1 ? 1 : scale > 3 ? 3 : scale); }
 
+static int all_high;   /* port: car_draw_set_all_high */
+
+void car_draw_set_all_high(int on) { all_high = on != 0; }
+
+int car_draw_beyond_far(int mirror, int32_t z, int always_near)
+{
+    if (mirror) return z > CAR_MIRROR_FAR_Z;
+    return z > car_draw_far_z(distance_scale) && !always_near;
+}
+
+int car_draw_low_model(int mirror, int32_t z, int always_near) { return !all_high && car_draw_beyond_far(mirror, z, always_near); }
+
 static int draw_at(CarModel *car, const CarPose *pose, const int32_t cam[3], const ModelView *mv, int mirror,
                    const Object3DSink *sink, const CarSmokeHook *smoke)
 {
     const int32_t z = cam[2];
     if (z < CAR_MIN_Z || z > car_draw_max_z(distance_scale)) return 0;
     if ((int64_t)magnitude(cam[0]) > 2 * (int64_t)z) return 0;
-    int far;
-    if (!mirror) {
-        far = z > car_draw_far_z(distance_scale) && !pose->always_near;
-    } else {
-        if (z > CAR_MIRROR_MAX_Z) return 0;
-        far = z > CAR_MIRROR_FAR_Z;
-    }
+    if (mirror && z > CAR_MIRROR_MAX_Z) return 0;
+    int far = car_draw_low_model(mirror, z, pose->always_near);
     if (car->far == NULL) far = 0;
     int32_t body[9], combined[9];
     body_matrix(pose, body);
