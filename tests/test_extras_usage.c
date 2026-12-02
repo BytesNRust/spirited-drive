@@ -15,7 +15,7 @@
 #define SAYS_OFF "Nothing is sent"
 #define SAYS_UPDATES "Checks for new versions, anonymous counts"
 #define SAYS_USAGE "Also sessions and races, with a random ID"
-#define WARN_OFF "After Done, data sent under this ID cannot be asked for"
+#define WARN_OFF "After Done, data sent under this ID cannot be asked for"   /* gone: no test may see it */
 #define WARN_NEW "Data sent under this ID cannot be asked for after this"
 enum { LINE_CHARS = 56 };   /* what the small letters fit between the labels' edge and the screen's */
 
@@ -132,8 +132,8 @@ static void test_the_id_shows_and_leaving_usage_data_warns(void)
     r.e.usage_data = 1;
     run_usage(&r, keys, n);
     CHECK(shown(&r.fake, ID_LINE));
-    CHECK(shown_small(WARN_OFF));
-    CHECK(y_in(&r.fake, WARN_OFF) > y_in(&r.fake, ROW) && y_in(&r.fake, WARN_OFF) < y_in(&r.fake, "New usage ID"));   /* next to the control */
+    CHECK(!shown_small(WARN_OFF));   /* leaving Usage data shows no notice: the docs and the website say what happens to the data */
+    CHECK(shown_small("Also sessions and races, with a random ID") || shown_small("Checks for new versions, anonymous counts"));   /* the control's own line stays */
     CHECK_EQ_INT(r.e.usage_data, 1);   /* Escape: as it was */
     CHECK_EQ_INT(new_ids, 0);
     /* the pages looked at are counted for the session's end */
@@ -192,7 +192,7 @@ static void test_the_lines_fit(void)
     CHECK(y_in(&r.fake, HEADER) > y_in(&r.fake, "Restore profile defaults"));
     CHECK(y_in(&r.fake, ID_LINE) > y_in(&r.fake, "New usage ID"));
     CHECK(y_in(&r.fake, ID_LINE) + LINE <= EXTRAS_NAV_Y0);
-    CHECK(strlen(WARN_OFF) <= LINE_CHARS && strlen(WARN_NEW) <= LINE_CHARS);
+    CHECK(strlen(WARN_NEW) <= LINE_CHARS);
 }
 
 int main(void)
