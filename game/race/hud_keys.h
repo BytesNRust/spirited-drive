@@ -30,6 +30,8 @@ typedef struct {
     int32_t pad_button[2];  /* 004fb728 / 004fb72c + 12 x 004fbb08: 3 for one is not the parts button */
     uint8_t pad_flags;      /* 004fce68: bit 1 the pad's parts button */
     uint8_t screen_kind;    /* 004fb789 */
+    int32_t restomod;       /* port: 1 in Restomod '26, where F7 is the HUD cycle; 0 the exe's F7 */
+    int32_t map_start;      /* port: the map's state a race starts with (use_parts), the cycle's first step brings it back */
 } HudKeysInputs;
 
 typedef struct {
@@ -38,6 +40,7 @@ typedef struct {
     int32_t dash_camera;    /* 004f9b7c */
     int32_t view_changed;   /* 00511fec: 999 after F9 */
     uint8_t clear_view;     /* 004fb78a */
+    int32_t cycle;          /* port (Restomod): the step of F7's HUD cycle (hud_cycle.h) */
 } HudKeysState;
 
 /* 00420710. Ten ticks after the start lights were last drawn (lights_until

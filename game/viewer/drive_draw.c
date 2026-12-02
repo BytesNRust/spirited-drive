@@ -176,6 +176,7 @@ void drive_frame_setup(RaceState *race)
         drive_hud.keys.use_parts = dash_box_start_parts((DashBox)drive_hud.dash_box);
         drive_hud.parts_pending = 1;
     }
+    drive_hud_cycle_start(&drive_hud);   /* port (Restomod's F7): the step kept from the race before */
 }
 
 /* render_drive's frame: what 0044cc74's calls need from --drive. */

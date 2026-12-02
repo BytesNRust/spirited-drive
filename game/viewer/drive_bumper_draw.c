@@ -43,7 +43,10 @@ void drive_bumper_draw(const RaceState *race, uint8_t *pixels, int mirror)
                           bumper_mirror.picture + DRIVE_MIRROR_SHAPE_HEADER, bumper_mirror.width, bumper_mirror.height, at);
         drive_wide_hires_place(&bumper_mirror, at.x, at.y, bumper_mirror.width, bumper_mirror.height);
     }
-    if (drive_bumper.radar && drive_radar_view(race->chase.kind, port_radar_all_views()) && drive_hud.police.screen == NULL && drive_hud.cockpit_ready) {
+    /* port (Restomod's F7, hud_cycle.h): in an external view the police radar goes with the rev counter, in the same step */
+    const int in_car = race->chase.camera != NULL && race->chase.camera->layout == 0;
+    const int radar_hidden = !in_car && drive_hud_tach_hidden(&drive_hud);
+    if (drive_bumper.radar && !radar_hidden && drive_radar_view(race->chase.kind, port_radar_all_views()) && drive_hud.police.screen == NULL && drive_hud.cockpit_ready) {
         const Cockpit *c = &drive_hud.cockpit;
         DriveBumperRadarArt art = { c->big_lit, c->big_dark, c->small_lit, c->small_dark, 0, 0, 0 };
         if (drive_hud.rgb != NULL) {  /* the case's greys: the race palette's nearest */
