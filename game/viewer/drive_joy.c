@@ -13,6 +13,8 @@
 #include "game/sys/resource.h"
 
 #include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
 
 enum { AXIS_MIN = 0, AXIS_MIDDLE = 0x8000, AXIS_MAX = 0xffff, Z_AXIS = 2, R_AXIS = 3 };
 
@@ -62,15 +64,20 @@ static void open_forces(void *ctx)
     if (!forces_open) forces_open = platform_forces_open(start.device);
 }
 
-static uint32_t chosen_id;   /* port: the device the player chose (platform_joy_id), 0 for auto: the first gamepad, else the first joystick */
+enum { GUID_SIZE = 33 };
+static char chosen_guid[GUID_SIZE];   /* port: the pad the player chose, by its GUID (platform_joy_guid); "" for auto: the first gamepad, else the first joystick */
 
-/* the chosen device is plugged in */
-static bool chosen_there(void)
+/* the place of the chosen pad in the platform's list, -1 when none is chosen or it is not plugged in */
+static int chosen_place(void)
 {
-    const int n = chosen_id != 0 ? platform_joy_count() : 0;
-    for (int d = 0; d < n; d++)
-        if (platform_joy_id(d) == chosen_id) return true;
-    return false;
+    if (chosen_guid[0] == '\0') return -1;
+    const int n = platform_joy_count();
+    for (int d = 0; d < n; d++) {
+        char guid[GUID_SIZE];
+        platform_joy_guid(d, guid, sizeof guid);
+        if (strcmp(guid, chosen_guid) == 0) return d;
+    }
+    return -1;
 }
 
 static int32_t count(void *ctx)
@@ -83,7 +90,8 @@ static int32_t caps(void *ctx, int32_t device, char *name, int32_t *buttons, uin
 {
     (void)ctx;
     int n = 0;
-    if (chosen_there() && platform_joy_id(device) != chosen_id) return 0;   /* port: a device the player chose is the only one the start sees */
+    const int chosen = chosen_place();
+    if (chosen >= 0 && device != chosen) return 0;   /* port: a pad the player chose is the only device the start sees */
     if (!platform_joy_caps(device, name, JOY_NAME_SIZE, &n, flags)) return 0;
     *buttons = n;
     return 1;
@@ -133,7 +141,8 @@ static void pick_again(void)
     if (now == seen_generation) return;
     seen_generation = now;
     const bool still = start.found && picked_id != 0 && platform_joy_id(start.device) == picked_id;
-    const bool kept = chosen_there() ? still && picked_id == chosen_id : still && (platform_joy_is_gamepad(start.device) || !platform_joy_is_gamepad(0));
+    const int chosen = chosen_place();
+    const bool kept = chosen >= 0 ? still && start.device == chosen : still && (platform_joy_is_gamepad(start.device) || !platform_joy_is_gamepad(0));
     if (kept || platform_joy_count() == 0) return;
     pick_now();
 }
@@ -147,29 +156,46 @@ static void pick_now(void)
     pick(no_controls, 0);
 }
 
+/* the game plays with this device now: the one picked, while it is still plugged in */
+static int in_use_place(void)
+{
+    if (!start.found || picked_id == 0 || platform_joy_id(start.device) != picked_id) return -1;
+    return start.device;
+}
+
+static void describe(int place, DriveJoyDevice *e, int in_use)
+{
+    e->id = platform_joy_id(place);
+    e->gamepad = platform_joy_is_gamepad(place) ? 1 : 0;
+    e->in_use = in_use;
+    platform_joy_guid(place, e->guid, sizeof e->guid);
+    platform_joy_name(place, e->name, sizeof e->name);
+}
+
 int drive_joy_devices(DriveJoyDevice *out, int max)
 {
-    const int n = platform_joy_count();
+    const int n = platform_joy_count(), used = in_use_place();
     int listed = 0;
-    for (int d = 0; d < n && listed < max; d++) {
-        DriveJoyDevice *const e = &out[listed];
-        int buttons = 0;
-        uint32_t axes = 0;
-        e->id = platform_joy_id(d);
-        e->gamepad = platform_joy_is_gamepad(d) ? 1 : 0;
-        e->name[0] = '\0';
-        if (e->id != 0 && platform_joy_caps(d, e->name, sizeof e->name, &buttons, &axes)) listed++;
-    }
+    for (int d = 0; d < n && listed < max; d++)
+        if (platform_joy_id(d) != 0) describe(d, &out[listed++], d == used);
     return listed;
 }
 
-void drive_joy_choose(uint32_t id)
+int drive_joy_in_use(DriveJoyDevice *out)
 {
-    chosen_id = id;
+    const int used = in_use_place();
+    if (used < 0) return 0;
+    describe(used, out, 1);
+    return 1;
+}
+
+void drive_joy_choose(const char *guid)
+{
+    snprintf(chosen_guid, sizeof chosen_guid, "%s", guid != NULL ? guid : "");
     if (started) pick_now();
 }
 
-uint32_t drive_joy_chosen(void) { return chosen_id; }
+const char *drive_joy_chosen(void) { return chosen_guid; }
 
 const JoyStart *drive_joy_state(void) { return &start; }
 
