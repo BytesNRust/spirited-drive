@@ -269,6 +269,11 @@ unsigned platform_joy_generation(void);
 bool platform_joy_is_gamepad(int device);
 /* SDL's instance id of the device, 0 when there is none: what stays the same for a device while its place in the list moves */
 uint32_t platform_joy_id(int device);
+/* SDL's GUID of the device as text (32 hex digits and the end, `size` at least 33; "" when there is none): the same for a model of pad each time it is plugged in, unlike its id, so a choice of
+ * pad can be kept by it */
+void platform_joy_guid(int device, char *out, size_t size);
+/* the device's name, read without opening it ("" when there is none) */
+void platform_joy_name(int device, char *out, size_t size);
 
 /* port: the bindings platform_joy_read reads a pad or wheel through (control_map.h), from user/controls.cfg until
  * one is set; and the keys they press. */

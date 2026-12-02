@@ -267,6 +267,23 @@ bool platform_joy_is_gamepad(int device) { return start() && device >= 0 && devi
 
 uint32_t platform_joy_id(int device) { return start() && device >= 0 && device < devices ? (uint32_t)ids[device] : 0; }
 
+void platform_joy_guid(int device, char *out, size_t size)
+{
+    if (size == 0) return;
+    out[0] = '\0';
+    if (!start() || device < 0 || device >= devices || size < 33) return;
+    SDL_GUIDToString(SDL_GetJoystickGUIDForID(ids[device]), out, (int)size);
+}
+
+void platform_joy_name(int device, char *out, size_t size)
+{
+    if (size == 0) return;
+    out[0] = '\0';
+    if (!start() || device < 0 || device >= devices) return;
+    const char *const n = SDL_GetJoystickNameForID(ids[device]);
+    SDL_strlcpy(out, n != NULL ? n : "", size);
+}
+
 bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, uint32_t *axes)
 {
     SDL_Joystick *j = device_of(device);
