@@ -19,7 +19,12 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 #define PROMPT_SHORT "Press a button or axis..."
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5 };
-enum { PAGES = 4, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3 };
+enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3 };
+/* the hub's rows (Controls Setup, level 1): the device, the three pages (each with its summary and a triangle) and Restore all defaults; Test, under Device, is
+ * only a line (the last button or axis moved, live), never selected */
+enum { HUB_DEVICE, HUB_KEYBOARD, HUB_BUTTONS, HUB_TUNING, HUB_RESTORE, HUB_ROWS };
+static const int HUB_Y[HUB_ROWS] = { 116, 190, 218, 246, 288 };
+enum { HUB_TEST_Y = 138, HUB_HEADER_CONTROLLER_Y = 100, HUB_HEADER_SETUP_Y = 172, HUB_PITCH = 24, HUB_ARROW_GAP = 4 };
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
 static const char *const SUBTITLE[PAGES - 1] = { "Keyboard", "Game controller", "Game controller" };
@@ -129,28 +134,16 @@ typedef struct Run {
     int32_t options;         /* option/options.qfs: DONE and CANCEL's lit and dark art */
     const Bgnd *bgnd;
     int palette_on;          /* the clean background's palette put on the display, once: the pages share it */
-    int nav_lit;             /* the page indicator's triangle the pointer is on, 0 none */
+    int nav_lit;             /* unused since the levels: no page indicator */
+    PortControls entry;      /* the controls as the page opened (level 2): Cancel puts them back */
+    RawPad test_rest;        /* the Test row: the pad at rest when the screen opened, what is moved is read against it */
+    int test_have;           /* a pad was there to read */
+    ControlSource test_last; /* the last source moved, kind SRC_NONE until one is */
     int hide_look_back;   /* ControlsPlus's */
     int key_defaults[PKEY_COUNT];   /* config.dat's keys (the exe's page 1), what the keyboard has until it is the player's */
     const char *notice;      /* a key refused in the capture, shown in the row */
-    int three;               /* the exe's page is not part of the screen: three pages, the Keyboard's the first */
+    int three;               /* kept for the callers' state; the hub is the first level either way */
 } Run;
-
-/* the indicator's page (0-based) and count: the exe's page is the first of four, unless it is left out */
-static int nav_page(const Run *r) { return r->page - KEYBOARD_PAGE + (r->three ? 0 : 1); }
-static int nav_pages(const Run *r) { return r->three ? PAGES - 1 : PAGES; }
-
-static void run_nav(const Run *r, const ControlsMenuOps *o, int lit)
-{
-    const PageNavOps nav = nav_ops(o, 1);
-    page_nav_draw(&nav, nav_page(r), nav_pages(r), lit);
-}
-
-static int run_nav_lit(const Run *r, const ControlsMenuOps *o)
-{
-    const PageNavOps nav = nav_ops(o, 1);
-    return page_nav_lit(&nav, nav_page(r), nav_pages(r));
-}
 
 /* the keyboard's keys shown: Look back is the last */
 static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
@@ -158,6 +151,7 @@ static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
 /* the rows before Done: the keyboard's keys and Defaults, the actions, the tuning rows and Defaults */
 static int rows(const Run *r)
 {
+    if (r->page == HUB_PAGE) return HUB_ROWS;
     return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : r->page == ACTION_PAGE ? ACT_COUNT - 1 - r->hide_look_back : TUNE_COUNT + 1;   /* no row for Analog steering: Steer left and right take a stick's halves */
 }
 static int done_row(const Run *r) { return rows(r); }
@@ -180,6 +174,7 @@ static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch
 
 static int row_y(const Run *r, int row)
 {
+    if (r->page == HUB_PAGE) return HUB_Y[row];
     const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
     const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
     const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
@@ -205,9 +200,6 @@ static void select_row(Run *r, int row, const ControlsMenuOps *o)
 /* the first band the pointer is in becomes the selection; over the page indicator it is none */
 static void follow(Run *r, const ControlsMenuOps *o)
 {
-    const int lit = run_nav_lit(r, o);
-    if (lit != r->nav_lit) r->nav_lit = lit, r->redraw = 1;
-    if (controls_plus_nav_hit(o)) return;
     if (o->pointer_in_rect(o->ctx, 0x145, WIDE, 0x195, 0x1e0)) {
         select_row(r, cancel_row(r), o);
         return;
@@ -218,7 +210,7 @@ static void follow(Run *r, const ControlsMenuOps *o)
     }
     for (int row = 0; row < rows(r); row++) {
         const int top = row_y(r, row) - 2;
-        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + pitch_of(r->page - KEYBOARD_PAGE))) {
+        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + (r->page == HUB_PAGE ? HUB_PITCH : pitch_of(r->page - KEYBOARD_PAGE)))) {
             select_row(r, row, o);
             return;
         }
@@ -259,6 +251,85 @@ static void key_text(const Run *r, const ControlsMenuState *st, const ControlsMe
 static void row_note(const ControlsMenuOps *o, const char *label, const char *note, int y)
 {
     if (note != NULL && o->plus_note != NULL) o->plus_note(o->ctx, note, LABEL_X + o->plus_text_width(o->ctx, label) + NOTE_GAP, y + NOTE_DROP);
+}
+
+/* the hub's summaries: a page's part of the controls is Default or Changed */
+static int buttons_changed(const PortControls *c)
+{
+    const PortControls d = port_controls_defaults();
+    return memcmp(c->bind, d.bind, sizeof c->bind) != 0;
+}
+
+static int tuning_changed(const PortControls *c)
+{
+    const PortControls d = port_controls_defaults();
+    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || c->ffb_strength != d.ffb_strength;
+}
+
+static int hub_changed(const PortControls *c, int row)
+{
+    return row == HUB_KEYBOARD ? c->keys_custom != 0 : row == HUB_BUTTONS ? buttons_changed(c) : tuning_changed(c);
+}
+
+/* the Test line: the last button or axis moved, named as the Game controller page names it; "No controller" in red with none; nothing until one moves */
+static void poll_test(Run *r, const ControlsMenuOps *o)
+{
+    RawPad now;
+    const int have = o->pad_raw(o->ctx, &now) != 0;
+    if (have != r->test_have) {
+        r->test_have = have;
+        r->redraw = 1;
+        if (have) r->test_rest = now, r->gamepad = now.gamepad;
+    }
+    if (!have) return;
+    const ControlSource got = control_map_detect(&r->test_rest, &now, 0);
+    if (got.kind != SRC_NONE && memcmp(&got, &r->test_last, sizeof got) != 0) r->test_last = got, r->redraw = 1;
+}
+
+/* a small triangle to the right of a row that opens a page; ">" when the screen has no art for it */
+static void row_arrow(const ControlsMenuOps *o, int lit, int y)
+{
+    int32_t w = 0, h = 0;
+    if (o->plus_arrow != NULL && o->plus_arrow_size != NULL && o->plus_arrow_size(o->ctx, 1, &w, &h)) o->plus_arrow(o->ctx, 1, lit, VALUE_RIGHT + HUB_ARROW_GAP, y + (ROW_TALL - h) / 2);
+    else words(o, lit ? STYLE_YELLOW : STYLE_CREAM, ">", VALUE_RIGHT + HUB_ARROW_GAP, y);
+}
+
+static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
+{
+    static const char *const LABEL[HUB_ROWS] = { "Device", "Keyboard keys", "Controller buttons", "Controller tuning", "Restore all defaults" };
+    char value[64];
+    if (o->plus_header != NULL) {
+        o->plus_header(o->ctx, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y, VALUE_RIGHT - LABEL_X);
+        o->plus_header(o->ctx, "Set up", LABEL_X, HUB_HEADER_SETUP_Y, VALUE_RIGHT - LABEL_X);
+    } else {
+        words(o, STYLE_RED, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y);
+        words(o, STYLE_RED, "Set up", LABEL_X, HUB_HEADER_SETUP_Y);
+    }
+    for (int row = 0; row < HUB_ROWS; row++) {
+        const int lit = r->selected == row, y = HUB_Y[row];
+        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, LABEL[row], LABEL_X, y);
+        if (row == HUB_DEVICE) {
+            /* until the device list is hooked in: the pad that is there, or none */
+            const int named = o->plus_device_name != NULL && o->plus_device_name(o->ctx, value, sizeof value) != 0;
+            if (!named) snprintf(value, sizeof value, "%s", r->test_have ? "Auto" : "Auto: none connected");
+            if (!named && !r->test_have) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);
+            else text_right(o, lit, value, VALUE_RIGHT, y);
+        } else if (row != HUB_RESTORE) {
+            const char *const summary = hub_changed(st->plus->port, row) ? "Changed" : "Default";
+            int32_t w = 0, h = 0;
+            const int arrow = o->plus_arrow != NULL && o->plus_arrow_size != NULL && o->plus_arrow_size(o->ctx, 1, &w, &h) ? w + HUB_ARROW_GAP + 4 : 16;
+            text_right(o, lit, summary, VALUE_RIGHT - arrow + 12, y);
+            row_arrow(o, lit, y);
+        }
+    }
+    words(o, STYLE_CREAM, "Test", LABEL_X, HUB_TEST_Y);
+    if (!r->test_have) {
+        static const char NONE[] = "No controller";
+        words(o, STYLE_RED, NONE, VALUE_RIGHT - o->plus_text_width(o->ctx, NONE), HUB_TEST_Y);
+    } else if (r->test_last.kind != SRC_NONE) {
+        control_map_source_name(&r->test_last, r->gamepad, value, sizeof value);
+        text_right(o, 0, value, VALUE_RIGHT, HUB_TEST_Y);
+    }
 }
 
 static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o, int row)
@@ -306,15 +377,21 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     if (clean) o->plus_bgnd_shape(o->ctx, r->bgnd->pixels, r->bgnd->palette);
     else o->blit_own(o->ctx, o->shape(o->ctx, r->bank, "bgnd"));
     const int page = r->page - KEYBOARD_PAGE;
-    for (int group = 0; group < 2; group++)
-        if (GROUP_HEADER[page][group] != NULL) header(o, GROUP_HEADER[page][group], page, group);
-    for (int row = 0; row < rows(r); row++) draw_row(r, st, o, row);
+    if (r->page == HUB_PAGE) {
+        draw_hub(r, st, o);
+    } else {
+        for (int group = 0; group < 2; group++)
+            if (GROUP_HEADER[page][group] != NULL) header(o, GROUP_HEADER[page][group], page, group);
+        for (int row = 0; row < rows(r); row++) draw_row(r, st, o, row);
+    }
     if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
     else words(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
-    const char *const device = SUBTITLE[r->page - KEYBOARD_PAGE];
-    const int device_x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, device);
-    if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, device, device_x, SUBTITLE_Y);
-    else words(o, STYLE_YELLOW, device, device_x, SUBTITLE_Y);
+    if (r->page != HUB_PAGE) {
+        const char *const device = SUBTITLE[r->page - KEYBOARD_PAGE];
+        const int device_x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, device);
+        if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, device, device_x, SUBTITLE_Y);
+        else words(o, STYLE_YELLOW, device, device_x, SUBTITLE_Y);
+    }
     /* DONE and CANCEL are the background's own words; their lit and dark art is Options' (OPTIONS.QFS's capitalised
      * names: shape_bank_find compares with memcmp) */
     if (r->options != 0) {
@@ -323,7 +400,6 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
         if (done != NULL) o->blit_own(o->ctx, done);
         if (cancel != NULL) o->blit_own(o->ctx, cancel);
     }
-    run_nav(r, o, r->nav_lit);
     o->select_default(o->ctx);
     o->blit_own(o->ctx, (const uint8_t *)(intptr_t)o->picture_shape(o->ctx, *st->screen));
     /* the clean background's palette goes on the display once: fade the page the caller had out, put this one up on the
@@ -424,35 +500,52 @@ static void clear_action(Run *r, int act, const ControlsMenuState *st)
 
 static void mark_page(int page)
 {
-    static const char *const NAME[PAGES] = { "", "controls_keyboard", "controls_actions", "controls_tune" };
+    static const char *const NAME[PAGES] = { "controls_hub", "controls_keyboard", "controls_actions", "controls_tune" };
     port_log("mark:screen=%s\n", NAME[page]);   /* port: the headless walk (tools/menu_walk.sh) waits for it */
 }
 
-static void turn(Run *r, int to, const ControlsMenuOps *o)
+/* level 2: one of the three pages, from the hub's row; the controls as they are now are what its Cancel puts back */
+static void enter_page(Run *r, int page, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    if (to < 1 || to > PAGES - 1) return;
-    r->page = to;
-    mark_page(to);
+    r->entry = *st->plus->port;
+    r->page = page;
+    mark_page(page);
     r->selected = 0;
     r->redraw = 1;
     move_to(r, 0, o);
-    o->sound(o->ctx, MOVED);
 }
 
-/* the pager wraps, as the CD's: the last page's next is the first (the exe's page, off this screen, when there is one: back to it), the first's
- * previous the last */
-static void turn_next(Run *r, const ControlsMenuOps *o)
+/* back to the hub, on the row that opened the page; `keep` 0 puts the page's changes back (its Cancel) */
+static void leave_page(Run *r, int keep, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    if (r->page < PAGES - 1) turn(r, r->page + 1, o);
-    else if (r->three) turn(r, KEYBOARD_PAGE, o);
-    else r->result = CONTROLS_PAGE_BACK;
+    const int row = r->page - KEYBOARD_PAGE + HUB_KEYBOARD;
+    if (!keep) *st->plus->port = r->entry;
+    r->page = HUB_PAGE;
+    mark_page(HUB_PAGE);
+    r->selected = row;
+    r->redraw = 1;
+    move_to(r, row, o);
 }
 
-static void turn_prev(Run *r, const ControlsMenuOps *o)
+/* Done keeps and Cancel undoes, and either goes up a level: on a page to the hub, at the hub out of the screen (the caller puts everything back on Cancel) */
+static void done(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    if (r->page != KEYBOARD_PAGE) turn(r, r->page - 1, o);
-    else if (r->three) turn(r, PAGES - 1, o);
-    else r->result = CONTROLS_PAGE_BACK;
+    if (r->page == HUB_PAGE) r->result = CONTROLS_PAGE_DONE;
+    else leave_page(r, 1, st, o);
+}
+
+static void cancel(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
+{
+    if (r->page == HUB_PAGE) r->result = CONTROLS_PAGE_CANCEL;
+    else leave_page(r, 0, st, o);
+}
+
+/* Restore all defaults: the keyboard, the bindings and the tuning (the device choice is not a default and stays) */
+static void restore_all(Run *r, const ControlsMenuState *st)
+{
+    *st->plus->port = port_controls_defaults();   /* custom 0: as without a controls.cfg */
+    port_controls_reset_keys(st->plus->port);     /* config.dat's keys again */
+    r->redraw = 1;
 }
 
 /* Space, Enter or the left button */
@@ -461,9 +554,12 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
     o->pointer_click(o->ctx);
     if (r->armed) {
         o->sound(o->ctx, CHOSEN);
-        if (r->selected == done_row(r)) r->result = CONTROLS_PAGE_DONE;
-        else if (r->selected == cancel_row(r)) r->result = CONTROLS_PAGE_CANCEL;
-        else if (r->page == KEYBOARD_PAGE && r->selected == key_rows(r)) {
+        if (r->selected == done_row(r)) done(r, st, o);
+        else if (r->selected == cancel_row(r)) cancel(r, st, o);
+        else if (r->page == HUB_PAGE) {
+            if (r->selected == HUB_RESTORE) restore_all(r, st);
+            else if (r->selected != HUB_DEVICE) enter_page(r, r->selected - HUB_KEYBOARD + KEYBOARD_PAGE, st, o);
+        } else if (r->page == KEYBOARD_PAGE && r->selected == key_rows(r)) {
             port_controls_reset_keys(st->plus->port);   /* config.dat's keys again */
             r->redraw = 1;
         } else if (r->page == KEYBOARD_PAGE) capture_key(r, (PortKey)r->selected, st, o);
@@ -492,8 +588,8 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
 {
     const int on_item = r->selected >= done_row(r);
     if (k == ESCAPE) {
-        r->result = CONTROLS_PAGE_CANCEL;
         o->sound(o->ctx, CHOSEN);
+        cancel(r, st, o);
     } else if (k == UP || k == DOWN) {
         o->pointer_off(o->ctx);
         const int count = cancel_row(r);   /* the rows and Done; Cancel is reached from Done with Left / Right */
@@ -508,10 +604,6 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         controls_plus_tune(st->plus->port, r->selected, k == RIGHT ? 1 : -1);
         o->sound(o->ctx, CHOSEN);
         r->redraw = 1;
-    } else if (k == LEFT) {
-        turn_prev(r, o);
-    } else if (k == RIGHT) {
-        turn_next(r, o);
     } else if (r->page == KEYBOARD_PAGE && r->selected < key_rows(r) && k == DELETE) {
         port_controls_set_key(st->plus->port, r->key_defaults, (PortKey)r->selected, 0);   /* none */
         r->redraw = 1;
@@ -524,14 +616,6 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
     r->rest = 0;
 }
 
-/* the indicator clicked: the triangle the pointer is on (the whole box is the button of a page with one) */
-static void nav_click(Run *r, const ControlsMenuOps *o)
-{
-    const int lit = run_nav_lit(r, o);
-    if (lit == 2) turn_next(r, o);
-    else if (lit == 1) turn_prev(r, o);
-}
-
 ControlsPageResult controls_plus_run(const ControlsMenuState *st, const ControlsMenuOps *o, int32_t bank)
 {
     static Bgnd bgnd;   /* 300 KB: not on the stack */
@@ -540,11 +624,11 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
                  o->plus_bgnd(o->ctx, bgnd.pixels, bgnd.palette) != 0;
     const int32_t options = o->load_art(o->ctx, "option/options.qfs");
     /* not armed: the key that turned the page may still be down */
-    Run r = { .page = KEYBOARD_PAGE, .redraw = 1, .released = *st->buttons == 0, .capturing = -1, .gamepad = 1,
+    Run r = { .page = HUB_PAGE, .redraw = 1, .released = *st->buttons == 0, .capturing = -1, .gamepad = 1,
               .result = -1, .bank = bank, .options = options, .bgnd = &bgnd, .nav_lit = 0,
               .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0 };
-    mark_page(KEYBOARD_PAGE);
-    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad;
+    mark_page(HUB_PAGE);
+    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.test_have = 1, r.test_rest = pad;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {
@@ -558,10 +642,8 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         if (*st->buttons == 0) r.released = 1;
         o->pointer_activate_if_moved(o->ctx);
         const uint16_t k = (uint16_t)o->key(o->ctx);
-        if (*st->buttons == LEFT_BUTTON && r.released && controls_plus_nav_hit(o)) {
-            r.released = 0;
-            nav_click(&r, o);
-        } else if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && r.released)) {
+        if (r.page == HUB_PAGE) poll_test(&r, o);
+        if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && r.released)) {
             choose(&r, st, o);
         } else if (k == 0) {
             r.armed = 1;
@@ -570,8 +652,11 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         }
         o->music(o->ctx);
         if (*st->net_off == 0) o->net_sync(o->ctx);
-        if (r.result < 0 && (o->deadline_passed(o->ctx) || (*st->buttons == RIGHT_BUTTON && r.released) ||
-                             *st->quit == 1)) {
+        if (r.result < 0 && (*st->buttons == RIGHT_BUTTON && r.released)) {   /* the right button is the Done of the level */
+            o->sound(o->ctx, CHOSEN);
+            r.released = 0;
+            done(&r, st, o);
+        } else if (r.result < 0 && (o->deadline_passed(o->ctx) || *st->quit == 1)) {   /* the idle deadline and quit: Done for the whole screen */
             o->sound(o->ctx, CHOSEN);
             r.result = CONTROLS_PAGE_DONE;
         }
