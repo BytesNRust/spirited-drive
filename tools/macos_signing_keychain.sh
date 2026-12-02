@@ -11,8 +11,9 @@
 set -eu
 
 # Apple's "Developer ID Certification Authority" G2 (https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer, valid to 2031-09-17)
-G2_URL=https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
-G2_SHA256=f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
+# (both can be overridden by the environment: tests/macos_signing.sh uses a made-up intermediate; the digest is checked either way)
+G2_URL=${G2_URL:-https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer}
+G2_SHA256=${G2_SHA256:-f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a}
 
 usage() { echo "usage: $0 create|delete KEYCHAIN" >&2; exit 2; }
 [ $# -eq 2 ] || usage
@@ -37,7 +38,14 @@ create)
 
     curl -fsSL --retry 3 -o "$work/g2.cer" "$G2_URL"
     echo "$G2_SHA256  $work/g2.cer" | shasum -a 256 -c - >/dev/null || { echo "Apple's G2 intermediate does not have the expected SHA-256" >&2; exit 1; }
-    security import "$work/g2.cer" -k "$KEYCHAIN" >/dev/null
+    # the owner's .p12 may already carry the intermediate: importing it again is "The specified item already exists in the keychain". It is imported only when
+    # the keychain does not hold it (find-certificate -Z prints the SHA-256 and the SHA-1 of each certificate); every other import error still fails.
+    g2_sha1=$(shasum -a 1 < "$work/g2.cer" | cut -d' ' -f1)
+    if security find-certificate -a -Z "$KEYCHAIN" | grep -qiE "hash: ($G2_SHA256|$g2_sha1)\$"; then
+        echo "Apple's G2 intermediate is already in the keychain (it came with the .p12)"
+    else
+        security import "$work/g2.cer" -k "$KEYCHAIN" >/dev/null
+    fi
 
     # codesign may use the key without a password prompt (there is no one to answer it on a runner)
     security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_password" "$KEYCHAIN" >/dev/null

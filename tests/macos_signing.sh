@@ -5,7 +5,8 @@
 #  - package_macos.sh: hardened runtime and timestamp with SIGN_IDENTITY, ad hoc without it (Build Test and dev Macs);
 #  - notarize_macos.sh, with made-up xcrun/codesign/spctl/hdiutil: an accepted submission is stapled and checked; a refused one prints Apple's log, is not
 #    stapled and fails;
-#  - macos_signing_keychain.sh: a missing secret fails before any keychain is made.
+#  - macos_signing_keychain.sh: a missing secret fails before any keychain is made; on a Mac, a real keychain: a .p12 that already holds Apple's G2
+#    intermediate (the import would say "already exists") and one without it both make the keychain, a G2 file that cannot be imported fails.
 # usage: tests/macos_signing.sh <repo root>      Where there is no plutil (not a Mac) the notarize part is skipped.
 set -u
 repo=$1
@@ -79,6 +80,52 @@ if env PATH="$work/kbin:$PATH" MACOS_CERT_P12_BASE64="$(printf 'p12' | base64)" 
     fail "create passed with an identity the certificate does not hold"
 fi
 grep -q 'Other' "$work/kerr" && fail "the identity's name reached the log"
+
+# --- the G2 intermediate already in the .p12: a real keychain (a Mac only) with a made-up CA, intermediate and codeSigning leaf. security is wrapped: the search
+# list is left alone and find-identity says the identity is valid (a made-up CA is not trusted); everything else, import included, is the real one.
+keychain_part() {
+k=$work/real
+mkdir "$k" "$k/bin"
+printf '#!/bin/sh\ncase "$1" in\n  list-keychains) exit 0 ;;\n  find-identity) echo "  1) ABC \\"Developer ID Application: T (TEAM)\\"" ;;\n  *) exec /usr/bin/security "$@" ;;\nesac\n' > "$k/bin/security"
+chmod +x "$k/bin/security"
+ossl() { openssl "$@" > /dev/null 2>&1; }
+ossl req -x509 -newkey rsa:2048 -nodes -keyout "$k/ca.key" -out "$k/ca.pem" -subj "/CN=Test Root" -days 2 || { fail "openssl could not make a CA"; return; }
+ossl req -newkey rsa:2048 -nodes -keyout "$k/int.key" -out "$k/int.csr" -subj "/CN=Test Intermediate"
+printf 'basicConstraints=critical,CA:TRUE\nkeyUsage=keyCertSign,cRLSign\n' > "$k/int.ext"
+ossl x509 -req -in "$k/int.csr" -CA "$k/ca.pem" -CAkey "$k/ca.key" -CAcreateserial -out "$k/int.pem" -days 2 -extfile "$k/int.ext"
+ossl req -newkey rsa:2048 -nodes -keyout "$k/leaf.key" -out "$k/leaf.csr" -subj "/CN=Test Leaf"
+printf 'keyUsage=digitalSignature\nextendedKeyUsage=codeSigning\n' > "$k/leaf.ext"
+ossl x509 -req -in "$k/leaf.csr" -CA "$k/int.pem" -CAkey "$k/int.key" -CAcreateserial -out "$k/leaf.pem" -days 2 -extfile "$k/leaf.ext"
+openssl x509 -in "$k/int.pem" -outform der -out "$k/g2.cer" 2> /dev/null
+printf "not a certificate" > "$k/broken.cer"
+p12() {   # p12 NAME [certfile]: the legacy encryption macOS security reads
+    openssl pkcs12 -export -inkey "$k/leaf.key" -in "$k/leaf.pem" ${2:+-certfile "$2"} -out "$k/$1.p12" -passout pass:pw \
+        -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 > /dev/null 2>&1 && base64 < "$k/$1.p12" | tr -d '\n'
+}
+with=$(p12 with "$k/int.pem") || with=
+without=$(p12 without) || without=
+[ -n "$with" ] && [ -n "$without" ] || { fail "openssl could not pack the p12"; return; }
+digest() { shasum -a 256 "$1" | cut -d' ' -f1; }
+sk=$k/test.keychain-db
+create() {   # create P12_BASE64 G2_FILE: the keychain is deleted at the end, whatever happened
+    env PATH="$k/bin:$PATH" MACOS_CERT_P12_BASE64="$1" MACOS_CERT_PASSWORD=pw SIGN_IDENTITY="Developer ID Application: T (TEAM)" \
+        G2_URL="file://$2" G2_SHA256="$(digest "$2")" sh "$repo/tools/macos_signing_keychain.sh" create "$sk" > "$k/out" 2> "$k/err"
+    rc=$?
+    env PATH="$k/bin:$PATH" sh "$repo/tools/macos_signing_keychain.sh" delete "$sk"
+    return $rc
+}
+create "$with" "$k/g2.cer" || fail "a .p12 that already holds the G2 intermediate failed create: $(cat "$k/err")"
+[ ! -e "$sk" ] || fail "the keychain was not deleted (p12 with the intermediate)"
+create "$without" "$k/g2.cer" || fail "a .p12 without the G2 intermediate failed create: $(cat "$k/err")"
+[ ! -e "$sk" ] || fail "the keychain was not deleted (p12 without the intermediate)"
+if create "$without" "$k/broken.cer"; then fail "a G2 file that cannot be imported passed create"; fi
+[ ! -e "$sk" ] || fail "the keychain was not deleted (broken import)"
+}
+if [ "$(uname)" = Darwin ] && command -v openssl > /dev/null 2>&1; then
+    keychain_part
+else
+    echo "SKIPPED-PART: macos_signing: no macOS keychain here, the real-keychain part is left out"
+fi
 
 # --- notarize_macos.sh with made-up tools
 # (a Mac only: notarize_macos.sh reads Apple's answer with plutil). Without plutil the rest of the test still counts; tests/ci/skipped-parts.txt lists it for linux
