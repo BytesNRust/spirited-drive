@@ -399,6 +399,8 @@ for name in $machines; do
                   [ "$(logged mark:net_back=closed "$name")" = 1 ] || verdict=FAIL
               else
                   [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL
+                  # the guest left and joined again: the host's seats, from its real bitmap, were one each time (a seat of the one who left still held would make two)
+                  [ "$(logged mark:seats=1 host)" -ge 2 ] && [ "$(logged mark:seats=2 host)" = 0 ] || verdict=FAIL
               fi
               ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL ;;
     kick)     # the host puts its guest out of the lobby: the guest goes one level up, to Multiplayer, saying nothing (it was Game Mode); the host stays
