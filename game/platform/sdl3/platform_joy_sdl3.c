@@ -52,14 +52,18 @@ static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
 static Uint16 rumble_low, rumble_high;  /* what the buffeting and the vibrations rumble with while they run */
 static bool rumble_off;                 /* _DisableForces on a rumbler: nothing felt until they are enabled again */
 
-/* the sticks SDL knows of now */
+static unsigned generation;   /* counts the lists made again after a change (platform_joy_generation) */
+
+/* the sticks SDL knows of now: the gamepads first, then the others, each in SDL's order (an RGB controller, a wheel or a vJoy that SDL lists ahead of a pad is not the game's first device) */
 static void enumerate(void)
 {
     int count = 0;
     SDL_JoystickID *list = SDL_GetJoysticks(&count);
     if (list != NULL) {
-        devices = count < MAX_DEVICES ? count : MAX_DEVICES;
-        memcpy(ids, list, sizeof ids[0] * (size_t)devices);
+        devices = 0;
+        for (int pass = 0; pass < 2; pass++)
+            for (int k = 0; k < count && devices < MAX_DEVICES; k++)
+                if (SDL_IsGamepad(list[k]) == (pass == 0)) ids[devices++] = list[k];
         SDL_free(list);
     }
 }
@@ -74,6 +78,15 @@ static bool SDLCALL watch_devices(void *unused, SDL_Event *event)
         event->type == SDL_EVENT_GAMEPAD_REMOVED)
         SDL_SetAtomicInt(&devices_changed, 1);
     return true;
+}
+
+static SDL_Joystick *device_of(int device);
+
+/* a gamepad plugged in is opened at once, so its keys reach the menus and the race whichever device the game chose first (a wheel or a stick is opened only when the game picks it) */
+static void open_new_gamepads(void)
+{
+    for (int n = 0; n < devices; n++)
+        if (opened[n] == NULL && SDL_IsGamepad(ids[n])) (void)device_of(n);
 }
 
 /* the list made again after a change: the pads still there keep their slot's open device (their place may move up), the ones gone are closed (and the forces with them when they were on one) */
@@ -105,6 +118,8 @@ static void refresh_devices(void)
         if (old_pads[o] != NULL) SDL_CloseGamepad(old_pads[o]);
         else SDL_CloseJoystick(old_open[o]);
     }
+    generation++;
+    open_new_gamepads();
 }
 
 /* the devices listed again when SDL said one came or went since the last look */
@@ -112,6 +127,8 @@ static void follow_devices(void)
 {
     if (started && !start_failed && SDL_CompareAndSwapAtomicInt(&devices_changed, 1, 0)) refresh_devices();
 }
+
+static void virtual_refresh(void);
 
 /* Some sticks (macOS's GameController pads: Xbox, PlayStation, MFi) are announced a moment after the subsystem
  * starts, through its events: the first look waits up to ENUMERATE_WAITS x ENUMERATE_STEP_MS for one */
@@ -131,6 +148,7 @@ static bool start(void)
         SDL_PumpEvents();
         enumerate();
     }
+    platform_joy_virtual_refresher(virtual_refresh);   /* from the start, so a pad plugged in later is seen with no other pad open */
     return true;
 }
 
@@ -237,6 +255,18 @@ int platform_joy_count(void)
     return devices;
 }
 
+unsigned platform_joy_generation(void)
+{
+    if (!started || start_failed) return generation;
+    SDL_PumpEvents();
+    follow_devices();
+    return generation;
+}
+
+bool platform_joy_is_gamepad(int device) { return start() && device >= 0 && device < devices && SDL_IsGamepad(ids[device]); }
+
+uint32_t platform_joy_id(int device) { return start() && device >= 0 && device < devices ? (uint32_t)ids[device] : 0; }
+
 bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, uint32_t *axes)
 {
     SDL_Joystick *j = device_of(device);
@@ -258,6 +288,7 @@ bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, u
 /* the keys of every pad open so far, as they are now */
 static void virtual_refresh(void)
 {
+    follow_devices();   /* a pad plugged in while nothing else reads one is found here, opened, and its keys read below */
     for (int d = 0; d < devices; d++) {
         RawPad raw;
         if (opened[d] == NULL || !platform_joy_raw(d, &raw)) continue;

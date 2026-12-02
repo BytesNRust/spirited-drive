@@ -1,0 +1,142 @@
+/* Which pad the game plays with, over SDL's virtual joysticks: a gamepad is chosen ahead of a plain joystick that SDL lists first (an RGB controller, a
+ * wheel, vJoy), and the choice is made again when devices come or go, so a pad plugged in after the start is played with and one unplugged is let go.
+ *   test_joy_pick */
+#include "game/viewer/drive_joy.h"
+#include "platform/platform.h"
+
+#include "test.h"
+
+#include <SDL3/SDL.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { SETTLE_MS = 20, SETTLE_TRIES = 50 };
+
+static SDL_JoystickID attach(SDL_JoystickType type, const char *name, int axes, int buttons)
+{
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = (Uint16)type;
+    d.naxes = (Uint16)axes;
+    d.nbuttons = (Uint16)buttons;
+    d.name = name;
+    return SDL_AttachVirtualJoystick(&d);
+}
+
+/* SDL says a device came or went through its events: pumped until the game's list has moved (or given up) */
+static void settle(unsigned from)
+{
+    for (int k = 0; k < SETTLE_TRIES && platform_joy_generation() == from; k++) SDL_Delay(SETTLE_MS);
+}
+
+static void test_a_gamepad_is_picked_ahead_of_a_joystick_listed_first(void)
+{
+    const SDL_JoystickID stick = attach(SDL_JOYSTICK_TYPE_UNKNOWN, "RGB Thing", 1, 4);
+    const SDL_JoystickID pad = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Test Pad", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK(stick != 0 && pad != 0);
+    CHECK(!SDL_IsGamepad(stick));
+    CHECK(SDL_IsGamepad(pad));
+    CHECK_EQ_INT(platform_joy_count(), 2);
+    CHECK(platform_joy_is_gamepad(0));   /* the pad is first whatever SDL's order */
+    CHECK(!platform_joy_is_gamepad(1));
+    char name[64];
+    CHECK(platform_joy_caps(0, name, sizeof name, NULL, NULL));
+    CHECK(strcmp(name, "Test Pad") == 0);
+    int16_t controls[13] = { 1, 1, 1 };
+    drive_joy_start(controls, 0);
+    CHECK_EQ_INT(drive_joy_state()->found, 1);
+    CHECK_EQ_INT(drive_joy_state()->device, 0);
+    CHECK(platform_joy_is_gamepad(drive_joy_state()->device));
+    const unsigned generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(stick);
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+}
+
+static void test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_let_go(void)
+{
+    unsigned generation = platform_joy_generation();
+    CHECK_EQ_INT(platform_joy_count(), 0);   /* the first test's devices are gone */
+    const SDL_JoystickID pad = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Late Pad", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK(pad != 0);
+    settle(generation);
+    CHECK(platform_joy_generation() != generation);
+    CHECK_EQ_INT(platform_joy_count(), 1);
+    InputPad in = { 0, 0, 0 };
+    drive_joy_pad_read(&in);   /* the race's read: the choice is made again here */
+    CHECK_EQ_INT(drive_joy_state()->found, 1);
+    CHECK_EQ_INT(drive_joy_state()->device, 0);
+    char name[64];
+    CHECK(platform_joy_caps(drive_joy_state()->device, name, sizeof name, NULL, NULL));
+    CHECK(strcmp(name, "Late Pad") == 0);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+    CHECK_EQ_INT(platform_joy_count(), 0);
+    drive_joy_pad_read(&in);   /* nothing to read, and nothing breaks */
+}
+
+static void test_a_joystick_alone_is_still_used(void)
+{
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID wheel = attach(SDL_JOYSTICK_TYPE_WHEEL, "Plain Wheel", 4, 8);
+    CHECK(wheel != 0);
+    settle(generation);
+    CHECK_EQ_INT(platform_joy_count(), 1);
+    CHECK(!platform_joy_is_gamepad(0));
+    InputPad in = { 0, 0, 0 };
+    drive_joy_pad_read(&in);
+    CHECK_EQ_INT(drive_joy_state()->found, 1);   /* a wheel is what it was */
+    CHECK(!platform_joy_is_gamepad(drive_joy_state()->device));
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(wheel);
+    settle(generation);
+}
+
+static void test_the_chosen_device_is_used_and_auto_goes_back(void)
+{
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID first = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad One", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    const SDL_JoystickID second = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad Two", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK(first != 0 && second != 0);
+    settle(generation);
+    InputPad in = { 0, 0, 0 };
+    drive_joy_pad_read(&in);
+    DriveJoyDevice list[8];
+    CHECK_EQ_INT(drive_joy_devices(list, 8), 2);
+    CHECK(list[0].gamepad && list[1].gamepad);
+    CHECK_EQ_INT(drive_joy_chosen(), 0);                       /* auto by default */
+    CHECK(strcmp(list[0].name, "Pad One") == 0);
+    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)first);
+    drive_joy_choose(list[1].id);                              /* the second one, at once */
+    CHECK_EQ_INT(drive_joy_state()->found, 1);
+    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)second);
+    drive_joy_pad_read(&in);                                   /* and the next read does not undo it */
+    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)second);
+    drive_joy_choose(0);
+    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)first);
+    drive_joy_choose(list[1].id);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(second);                         /* the chosen one unplugged: auto until it is back */
+    settle(generation);
+    drive_joy_pad_read(&in);
+    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)first);
+    drive_joy_choose(0);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(first);
+    settle(generation);
+}
+
+int main(void)
+{
+    setenv("SDL_VIDEO_DRIVER", "dummy", 1);
+    setenv("SDL_AUDIO_DRIVER", "dummy", 1);
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    CHECK(SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
+    test_a_gamepad_is_picked_ahead_of_a_joystick_listed_first();
+    test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_let_go();
+    test_a_joystick_alone_is_still_used();
+    test_the_chosen_device_is_used_and_auto_goes_back();
+    SDL_Quit();
+    return TEST_REPORT();
+}

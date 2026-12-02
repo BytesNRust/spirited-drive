@@ -1544,6 +1544,16 @@ foreach(name net_udp_log log_path net_input_checks large_file car_flat_paint fir
     target_include_directories(test_joy_slots PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
     target_compile_options(test_joy_slots PRIVATE ${TNFS_WARNINGS})
     add_test(NAME joy_slots COMMAND test_joy_slots)
+    # which pad the game plays with, over SDL's virtual joysticks: a gamepad ahead of a joystick listed first, chosen again when a device comes or goes
+    add_executable(test_joy_pick tests/test_joy_pick.c game/viewer/drive_joy.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c
+                   game/platform/sdl3/input_script.c)
+    target_link_libraries(test_joy_pick PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_joy_pick PRIVATE m)
+    endif()
+    target_compile_options(test_joy_pick PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME joy_pick COMMAND test_joy_pick)
+    set_tests_properties(joy_pick PROPERTIES TIMEOUT 60)
     # the full-screen key chord (Alt+Enter, Cmd+Ctrl+F): which presses toggle
     add_executable(test_fullscreen_key tests/test_fullscreen_key.c game/platform/fullscreen_key.c)
     target_link_libraries(test_fullscreen_key PRIVATE tnfs_core)

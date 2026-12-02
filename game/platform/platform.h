@@ -262,6 +262,13 @@ void platform_audio_unlock(void);
 int platform_joy_count(void);
 bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, uint32_t *axes);
 bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4]);
+/* port: the devices are listed with the gamepads (SDL's mapping: Xbox, PlayStation, ...) first, then the plain joysticks and wheels, each in SDL's order, so the game's first
+ * device is a pad whenever one is plugged in, not an RGB controller or a vJoy SDL lists ahead of it. A number that changes each time the list does (a device plugged in or out,
+ * seen once SDL's events are pumped; the call pumps them): the game chooses its pad again when it differs from the one it last saw. Without a joystick subsystem 0. */
+unsigned platform_joy_generation(void);
+bool platform_joy_is_gamepad(int device);
+/* SDL's instance id of the device, 0 when there is none: what stays the same for a device while its place in the list moves */
+uint32_t platform_joy_id(int device);
 
 /* port: the bindings platform_joy_read reads a pad or wheel through (control_map.h), from user/controls.cfg until
  * one is set; and the keys they press. */

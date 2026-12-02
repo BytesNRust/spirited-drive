@@ -6,6 +6,7 @@
 #include "game/race/race_camera.h"
 #include "game/race/race_forces.h"
 #include "game/sys/port_follow.h"
+#include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/joy_calibrate.h"
 #include "game/sys/joy_pad.h"
@@ -61,6 +62,17 @@ static void open_forces(void *ctx)
     if (!forces_open) forces_open = platform_forces_open(start.device);
 }
 
+static uint32_t chosen_id;   /* port: the device the player chose (platform_joy_id), 0 for auto: the first gamepad, else the first joystick */
+
+/* the chosen device is plugged in */
+static bool chosen_there(void)
+{
+    const int n = chosen_id != 0 ? platform_joy_count() : 0;
+    for (int d = 0; d < n; d++)
+        if (platform_joy_id(d) == chosen_id) return true;
+    return false;
+}
+
 static int32_t count(void *ctx)
 {
     (void)ctx;
@@ -71,19 +83,93 @@ static int32_t caps(void *ctx, int32_t device, char *name, int32_t *buttons, uin
 {
     (void)ctx;
     int n = 0;
+    if (chosen_there() && platform_joy_id(device) != chosen_id) return 0;   /* port: a device the player chose is the only one the start sees */
     if (!platform_joy_caps(device, name, JOY_NAME_SIZE, &n, flags)) return 0;
     *buttons = n;
     return 1;
+}
+
+static uint32_t picked_id;       /* port: the device the game picked (platform_joy_id), 0 when none */
+static unsigned seen_generation;   /* port: the platform's list as the pick last saw it */
+
+/* port: what the log says of the pad the game plays with: its name and its kind, no path */
+static void log_picked(void)
+{
+    char name[JOY_NAME_SIZE] = "";
+    int buttons = 0;
+    uint32_t axes = 0;
+    if (!start.found || !platform_joy_caps(start.device, name, sizeof name, &buttons, &axes)) {
+        port_log("pad: none picked\n");
+        return;
+    }
+    port_log("pad: picked %s, %s\n", name, platform_joy_is_gamepad(start.device) ? "gamepad" : "joystick");
+}
+
+static void pick(int16_t *controls, int16_t german)
+{
+    const JoyStartOps ops = { NULL, calibrate, open_forces, count, caps };
+    joy_start(&start, &joy, controls, german, resource_dir(PATH_CONFIG), &save_files_ops, &JOY, &ops);
+    start.brake_wins = port_brake_over_gas();   /* port (brake_over_gas) */
+    picked_id = start.found ? platform_joy_id(start.device) : 0;
+    seen_generation = platform_joy_generation();
+    log_picked();
 }
 
 void drive_joy_start(int16_t *controls, int16_t german)
 {
     if (started) return;
     started = true;
-    const JoyStartOps ops = { NULL, calibrate, open_forces, count, caps };
-    joy_start(&start, &joy, controls, german, resource_dir(PATH_CONFIG), &save_files_ops, &JOY, &ops);
-    start.brake_wins = port_brake_over_gas();   /* port (brake_over_gas) */
+    pick(controls, german);
 }
+
+/* port: the pad is chosen again when the devices changed (a pad plugged in after the start, the picked one gone, a gamepad that came while a plain joystick was picked): joy_start's
+ * first device, which the platform lists a gamepad first. A pad that is still the best one is left as it is, and with no device left nothing is redone: the controls the start
+ * put back to the keys' when there was no pad are not its to put back again. */
+static void pick_now(void);
+
+static void pick_again(void)
+{
+    const unsigned now = platform_joy_generation();
+    if (now == seen_generation) return;
+    seen_generation = now;
+    const bool still = start.found && picked_id != 0 && platform_joy_id(start.device) == picked_id;
+    const bool kept = chosen_there() ? still && picked_id == chosen_id : still && (platform_joy_is_gamepad(start.device) || !platform_joy_is_gamepad(0));
+    if (kept || platform_joy_count() == 0) return;
+    pick_now();
+}
+
+/* the pick made over, the forces that were on the old pad let go; the player's own controls are left as they are */
+static void pick_now(void)
+{
+    if (forces_open) platform_forces_close();
+    forces_open = false;
+    int16_t no_controls[JOY_CONTROLS] = { 0 };
+    pick(no_controls, 0);
+}
+
+int drive_joy_devices(DriveJoyDevice *out, int max)
+{
+    const int n = platform_joy_count();
+    int listed = 0;
+    for (int d = 0; d < n && listed < max; d++) {
+        DriveJoyDevice *const e = &out[listed];
+        int buttons = 0;
+        uint32_t axes = 0;
+        e->id = platform_joy_id(d);
+        e->gamepad = platform_joy_is_gamepad(d) ? 1 : 0;
+        e->name[0] = '\0';
+        if (e->id != 0 && platform_joy_caps(d, e->name, sizeof e->name, &buttons, &axes)) listed++;
+    }
+    return listed;
+}
+
+void drive_joy_choose(uint32_t id)
+{
+    chosen_id = id;
+    if (started) pick_now();
+}
+
+uint32_t drive_joy_chosen(void) { return chosen_id; }
 
 const JoyStart *drive_joy_state(void) { return &start; }
 
@@ -94,6 +180,7 @@ void drive_joy_menu(JoyState **j, int32_t *present, int32_t *device, const JoyOp
 
 void drive_joy_pad_read(InputPad *pad)
 {
+    if (started) pick_again();   /* port: a pad plugged in or out since the last read */
     if (forces_open) (void)quiet();   /* port (replay_no_ffb): the edge, seen even when nothing asks for a force */
     static PortFollow brake;   /* port (brake_over_gas): the start runs once a game; the mode's or the row's change with no restart is followed */
     start.brake_wins = port_follow(&brake, port_brake_over_gas);
