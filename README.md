@@ -35,7 +35,7 @@ All three play with keyboard, gamepad or wheel, and all three race over your LAN
 
 The game it could have been with a few more years of development: dozens of additions, large and small, all drawn the way a game of its time would have drawn them.
 
-**All of it in 8-bit.** Every frame is 256-colour indexed art, drawn the way the 1996 game drew, with no true-colour stage anywhere. Light adds no paint: dusk, tunnels and street lamps recolour the palette, they never leave it. Glows and shine are dithered, the way 1996 faked a gradient. The patina stays.
+**All of it in 8-bit colour.** Every frame is 256-colour indexed art, drawn the way the 1996 game drew, with no true-colour stage anywhere. Light adds no paint: dusk, tunnels and street lamps recolour the palette, they never leave it. Glows and shine are dithered, the way 1996 faked a gradient. The patina stays.
 
 - **Turn around: the world is all there.** In 1996 the camera never followed the car all the way round. Turn too far and the view stopped turning, because the road behind you was never drawn. In Restomod the camera follows the car through the full 360 degrees and the whole track is there, in front and behind. Spin, drive the wrong way, or hold **Look back** to see who is on your tail. In 1996 the only way to see behind you was the mirror of the cockpit view; we have kept it, and brought it to the bumper view too. It is real 3D now.
 - **A mirror where you need it**: the original had a rear-view mirror in the cockpit view only. Restomod puts one in the bumper view as well.

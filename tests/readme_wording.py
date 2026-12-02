@@ -6,7 +6,7 @@ import sys
 NEVER = ("the original 256 colours", "the original 256 colors", "keeps the original palette", "not one extra colour", "nothing is smoothed over", "no filtering",
          "no smoothing of textures", "256-colour palette",
          "no look back", "no look-back", "no lookback", "never had a look back", "without a look back", "had no way to look back")   # the exe has a look-back: say what Restomod adds, not that the original lacked it
-MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "All of it in 8-bit.", "they never leave it",
+MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "All of it in 8-bit colour.", "they never leave it",
         "very beta", "on macOS, Windows and Linux", "ran out of time", "Always in the workshop.", "not available to download yet", "Turn around: the world is all there.", "Look back", "A mirror where you need it",
         "the only way to see behind you was the mirror of the cockpit view",
         "local network (LAN)", "The Multiplayer screen has three tiles: host, join or watch a race.", "There is no way to join an internet game from the menus yet.",
