@@ -32,6 +32,22 @@ body:
       label: OS version
       placeholder: macOS 15.1
   - type: dropdown
+    id: copy
+    attributes:
+      label: Your copy of the game
+      description: Spirited Drive needs the PC Special Edition CD (1996). Tell us what you gave it; never attach its files.
+      options:
+        - The CD, in a drive
+        - An ISO image of my own disc
+        - A folder with the CD's files
+        - Something else (say what in the description)
+  - type: input
+    id: copy_text
+    attributes:
+      label: Text on the disc or box
+      description: Title, language, country and any catalogue number printed on it, if you have them.
+      placeholder: The Need for Speed SE, English/Deutsch
+  - type: dropdown
     id: profile
     attributes:
       label: Profile

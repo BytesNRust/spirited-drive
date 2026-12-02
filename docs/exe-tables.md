@@ -7,16 +7,28 @@ your own copy of that file, so the file has to be there.
 
 ## Which file
 
-`NFS_WIN.EXE` from the **PC Special Edition** CD of *The Need for Speed*. The port checks
-that it is exactly that build before reading anything from it:
+`NFS_WIN.EXE` from the **PC Special Edition** CD of *The Need for Speed* (1996, English and
+German). The port checks that it is one of the builds it knows before reading anything from it:
 
-| | |
+| Build | Size | SHA-256 |
+|---|---|---|
+| PC Special Edition, June 1996 master | 1069056 bytes | `ac72e595…2594b` (full digest in `game/sys/data_manifest.c`) |
+| PC Special Edition, European release, July 1996 master | 1069056 bytes | `baa1c631…bcf3` (full digest in `game/sys/exe_builds.c`) |
+
+Both builds hold the same tables; in the European one some of them sit 16 bytes earlier, and
+the port reads them there.
+
+These do not work:
+
+| Copy | Why |
 |---|---|
-| Size | 1069056 bytes |
-| SHA-256 | `ac72e595…2594b` (the full digest is in `game/sys/data_manifest.c`) |
+| The 1995 PC CD (DOS only, not called "Special Edition") | It has no `NFS_WIN.EXE`. |
+| The Japanese Special Edition (Electronic Arts Victor) | Not one of the builds the port knows. |
+| The 3DO, PlayStation or Saturn versions, *Over Drivin'* | Console discs: no PC files. |
+| A patched, "no-CD" or cracked `NFS_WIN.EXE` | Any changed byte changes the digest. |
 
-Another release of the game, or a patched or cracked exe, keeps those tables at other
-places, so it is refused (see below) instead of read wrongly.
+Another build keeps the tables at other places, so it is refused (see below) instead of read
+wrongly.
 
 ## Where to put it
 
@@ -42,7 +54,7 @@ player folder (attach that file to a bug report):
 | Message | Meaning and fix |
 |---|---|
 | `NFS_WIN.EXE not found in <folder>. The port reads its tables from the PC Special Edition's own file: choose the folder of that CD.` | The file is not in the data folder. Copy it there, or point `--data` at the CD's folder. |
-| `NFS_WIN.EXE in <folder> is not the PC Special Edition build this port was made for (…)` | The file is there but is another build. The message gives the size and SHA-256 found and expected; use the Special Edition CD's file. |
+| `NFS_WIN.EXE in <folder> is not the PC Special Edition build this port was made for (…)` | The file is there but is not one of the builds above. The message gives the size and SHA-256 found and expected; use the Special Edition CD's file. The first-run window says the same, and offers no "Use anyway" when this file is the one that differs. |
 | `cannot read <path>` | The file exists but cannot be opened: check its permissions. |
 | `out of memory reading the exe's tables` | The machine ran out of memory while loading the file. |
 | `NFS_WIN.EXE: the <family> tables: <why>` | The file passed the size and digest check but a table did not read as expected; report it with `spirited-drive.log`. |
