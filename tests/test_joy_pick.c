@@ -20,6 +20,9 @@ static SDL_JoystickID attach(SDL_JoystickType type, const char *name, int axes, 
     d.naxes = (Uint16)axes;
     d.nbuttons = (Uint16)buttons;
     d.name = name;
+    d.vendor_id = 0x1234;
+    d.product_id = 0;
+    for (const char *c = name; *c != '\0'; c++) d.product_id = (Uint16)(d.product_id * 31 + (unsigned char)*c);   /* its own GUID, as two models of pad have */
     return SDL_AttachVirtualJoystick(&d);
 }
 
@@ -120,34 +123,59 @@ static void test_the_chosen_device_is_used_and_auto_goes_back(void)
 {
     unsigned generation = platform_joy_generation();
     const SDL_JoystickID first = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad One", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
-    const SDL_JoystickID second = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad Two", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    SDL_JoystickID second = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad Two", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
     CHECK(first != 0 && second != 0);
     settle(generation);
     InputPad in = { 0, 0, 0 };
     drive_joy_pad_read(&in);
-    DriveJoyDevice list[8];
+    DriveJoyDevice list[8], now;
     CHECK_EQ_INT(drive_joy_devices(list, 8), 2);
     CHECK(list[0].gamepad && list[1].gamepad);
-    CHECK_EQ_INT(drive_joy_chosen(), 0);                       /* auto by default */
+    CHECK(list[0].guid[0] != '\0' && strcmp(list[0].guid, list[1].guid) != 0);
     CHECK(strcmp(list[0].name, "Pad One") == 0);
-    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)first);
-    drive_joy_choose(list[1].id);                              /* the second one, at once */
-    CHECK_EQ_INT(drive_joy_state()->found, 1);
-    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)second);
-    drive_joy_pad_read(&in);                                   /* and the next read does not undo it */
-    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)second);
-    drive_joy_choose(0);
-    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)first);
-    drive_joy_choose(list[1].id);
+    CHECK(list[0].in_use && !list[1].in_use);                   /* auto: the first */
+    CHECK_EQ_INT(drive_joy_chosen()[0], '\0');
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad One") == 0 && now.gamepad);
+    char two[sizeof list[1].guid];
+    strcpy(two, list[1].guid);
+    drive_joy_choose(two);                                      /* the second one, at once */
+    CHECK(strcmp(drive_joy_chosen(), two) == 0);
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad Two") == 0);
+    drive_joy_pad_read(&in);                                    /* and the next read does not undo it */
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad Two") == 0);
+    CHECK_EQ_INT(drive_joy_devices(list, 8), 2);
+    CHECK(!list[0].in_use && list[1].in_use);
     generation = platform_joy_generation();
-    SDL_DetachVirtualJoystick(second);                         /* the chosen one unplugged: auto until it is back */
+    SDL_DetachVirtualJoystick(second);                          /* the chosen one unplugged: auto until it is back */
     settle(generation);
     drive_joy_pad_read(&in);
-    CHECK_EQ_INT(platform_joy_id(drive_joy_state()->device), (int)first);
-    drive_joy_choose(0);
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad One") == 0);
+    CHECK(strcmp(drive_joy_chosen(), two) == 0);                /* still the choice */
+    generation = platform_joy_generation();
+    second = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Pad Two", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);   /* plugged in again: a new id, the same pad */
+    settle(generation);
+    drive_joy_pad_read(&in);
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad Two") == 0);
+    drive_joy_choose("");                                       /* auto again */
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad One") == 0);
+    drive_joy_choose("0000");                                   /* a guid nothing has: auto */
+    CHECK(strcmp(now.name, "Pad One") == 0);
+    CHECK_EQ_INT(drive_joy_in_use(&now), 1);
+    CHECK(strcmp(now.name, "Pad One") == 0);
+    drive_joy_choose(NULL);
+    CHECK_EQ_INT(drive_joy_chosen()[0], '\0');
     generation = platform_joy_generation();
     SDL_DetachVirtualJoystick(first);
+    SDL_DetachVirtualJoystick(second);
     settle(generation);
+    CHECK_EQ_INT(drive_joy_devices(list, 8), 0);
+    CHECK_EQ_INT(drive_joy_in_use(&now), 0);
 }
 
 int main(void)
