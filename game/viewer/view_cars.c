@@ -293,11 +293,11 @@ static int32_t car_reach(const Object3D *o)
     return (int32_t)sqrt((double)most) + 1;
 }
 
-static void draw_flare(const ViewCar *vc, const Car *car, const QuadTarget *t, const uint8_t palette[768])
+static void draw_flare(const ViewCar *vc, const Car *car, int mirror, const QuadTarget *t, const uint8_t palette[768])
 {
     const Object3D *body = car->far != 0 ? vc->model.far : vc->model.body;   /* the model this pass drew: the other one's screen corners are another view's */
     if (!view_lamps_flares()) return;
-    car_lamp_halo_draw(body, car, shadow_race, police_flash_on, t, palette);
+    car_lamp_halo_draw(body, car, mirror != 0, shadow_race, police_flash_on, t, palette);
 }
 
 static void render_slot(ViewCar *vc, Car *car, int pass, const ModelView *mv, const Object3DSink *sink,
@@ -323,7 +323,7 @@ void row_draw(void *ctx, Car *car, int pass)
             const unsigned drawn = body_draws;
             render_slot(&cars[i], car, pass, &model_view, &sink, object_pixels.target);
             body_shine_end();
-            if (body_draws != drawn) draw_flare(&cars[i], car, object_pixels.target, object_pixels.palette);
+            if (body_draws != drawn) draw_flare(&cars[i], car, pass, object_pixels.target, object_pixels.palette);
             object_sink_set_light(NULL);
         }
 }
@@ -343,7 +343,7 @@ int ported_view_render_car(Car *car, const ModelView *mv, int mirror, const Quad
     const unsigned drawn = body_draws;
     render_slot(&cars[slot], car, mirror, mv, &sink, target);
     body_shine_end();
-    if (body_draws != drawn) draw_flare(&cars[slot], car, target, palette);
+    if (body_draws != drawn) draw_flare(&cars[slot], car, mirror, target, palette);
     object_sink_set_light(NULL);
     return 1;
 }

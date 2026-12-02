@@ -21,7 +21,8 @@ enum {
     CAR_MAX_Z = 0x5a00,
     CAR_FAR_Z = 0x1900,          /* past this, the low detail model */
     CAR_MIRROR_MAX_Z = 0x2100,   /* the rear view mirror pass */
-    CAR_MIRROR_FAR_Z = 0xa00
+    CAR_MIRROR_FAR_Z = 0xa00,
+    CAR_ALWAYS_NEAR_SLOT = 2     /* the slot (the police car's) that never drops to the low model in the view */
 };
 
 /* port (automatic at a render scale of 2 or 3): a car is drawn `scale` times as far at a render scale of `scale` (1..3): the 3D world is drawn at that many
@@ -32,6 +33,14 @@ int32_t car_draw_max_z(int32_t scale);
 int32_t car_draw_far_z(int32_t scale);
 /* the scale set (1 when none): the race's own car draw (car_render.c) takes its cut and low detail distances from it too */
 int32_t car_draw_distance_scale(void);
+
+/* port (Restomod '26, set per race): the cars are always drawn with the high detail model, in the view and in the mirror, so none changes shape on its way near. The cut (CAR_MAX_Z, CAR_MIRROR_MAX_Z) stays.
+ * Stock and Restored keep the exe's switch (CAR_FAR_Z, CAR_MIRROR_FAR_Z: the render scale's) */
+void car_draw_set_all_high(int on);
+/* the exe's switch: a car at camera depth `z` is past the distance the low model starts at (the mirror's own, or the view's by the render scale), but for slot 2 (`always_near`). The far lamp halos go by this, whatever model is drawn */
+int car_draw_beyond_far(int mirror, int32_t z, int always_near);
+/* the low detail model is drawn for it: that switch, unless the cars are all high */
+int car_draw_low_model(int mirror, int32_t z, int always_near);
 
 typedef struct {
     Object3D *body;   /* car +0x52e */
