@@ -2277,7 +2277,7 @@ if(NOT EMSCRIPTEN)
         endforeach()
         # leaving a link game, each machine on its own ports: a guest quits from the pause menu, the host's window is closed, the host is killed;
         # the guest comes to the Multiplayer screen and is told which; the host's last guest quits: its game opens again and another joins (tools/link_loopback.sh)
-        foreach(quit_at pause:15200 host_close:15220 host_kill:15240 last_guest:15260)
+        foreach(quit_at pause:15200 host_close:15220 host_kill:15240 last_guest:15260 join_after:15280)
             string(REPLACE ":" ";" quit_at ${quit_at})
             list(GET quit_at 0 quit_name)
             list(GET quit_at 1 quit_port)
@@ -2287,7 +2287,11 @@ if(NOT EMSCRIPTEN)
             endif()   # last_guest: lastguest
             add_test(NAME net_quit_${quit_name} COMMAND env BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
-            set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
+            set(quit_timeout 1200)
+            if(quit_mode STREQUAL "joinafter")
+                set(quit_timeout 2400)   # the whole three-segment race, then the join: 750 s in release, 1000 s in ASan alone
+            endif()
+            set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT ${quit_timeout} RESOURCE_LOCK link_loopback)
         endforeach()
         add_test(NAME model_build COMMAND sh ${CMAKE_SOURCE_DIR}/tests/model_build.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:model_build_piece> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
         # one test per part, side by side; tri starts from before's player folder (a ctest fixture)

@@ -438,6 +438,23 @@ static void test_reopen_after_race(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* a race that ended with its guest still in the game: the game opens again with the guest kept, and the game still ends with its goodbye */
+static void test_reopen_keeps_guest(void)
+{
+    start_pair(0);
+    hs.s.server->params[0x40] = NET_MOST_PLAYERS;
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    const uint32_t held = hs.s.server->players;
+    CHECK(held != 0);
+    CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 1);
+    CHECK_EQ_INT(hs.s.server->players, held);
+    CHECK_EQ_INT(net_runtime_end_game(&host, &hs.s), 1);
+    CHECK_EQ_INT(client_left_the_game(), 1);
+    CHECK_EQ_INT(client.host_said, NET_BYE);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 /* the race's links shut down when it ends (shutdown stops the packet layer): the game opened again takes a joiner's link as the first did */
 static void test_reopen_with_links(void)
 {
@@ -506,5 +523,6 @@ int main(void)
     test_kill_service_with_links_up();
     test_reopen_after_race();
     test_reopen_with_links();
+    test_reopen_keeps_guest();
     return TEST_REPORT();
 }

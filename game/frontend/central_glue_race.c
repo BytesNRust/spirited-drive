@@ -102,6 +102,7 @@ void cg_race(void *ctx)
     const TrackPiece *const piece = track_registry_piece(before.track);
     if (piece != NULL) race_records_tracks_race_set(piece->id);
     menu_race(&st, &ops);
+    link_reopen_after_race();
     if (piece != NULL) race_records_tracks_race_set(NULL);
     cg_g.warrior = (int16_t)race_warrior;
     int32_t *const slot = ea_screen_slot();

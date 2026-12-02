@@ -15,6 +15,8 @@
 #             leaves from there; the host races on to the end
 #   hostclose once the race runs the host's window is closed (SIGTERM): every client comes to the Multiplayer screen, told "The host closed the game."
 #   hostkill  the same with the host killed (SIGKILL, no goodbye): "Connection to the host lost."
+#   joinafter the race runs to its end with the guest still in the game; the host, back in Control Central, takes joins again (mark:net_reopen),
+#             and a second client joins it (the host logs mark:joined=2, the client reaches Control Central)
 #   lastguest as pausequit, and the host, its only guest gone, comes to Control Central with the game open again (mark:net_reopen, not Game Mode):
 #             a second client then joins it (the host logs mark:joined=2, the client reaches Control Central)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
@@ -26,7 +28,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|hostclose|hostkill] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|hostclose|hostkill] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -63,7 +65,7 @@ humans=$((1 + clients + viewers))
 quit=0
 case $mode in pausequit | lastguest) quit=1 ;; esac
 ports=$humans
-[ "$mode" = lastguest ] && ports=$((humans + 1))   # the second client's
+{ [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && ports=$((humans + 1))   # the second client's
 
 wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line of the game's
 # EA's movie, the title and Game Mode each take their own press (one press per screen): the script waits for each
@@ -100,7 +102,8 @@ stay)     after=""; races=1
               host="${host%,1000:CLICK:40:450},75000:CLICK:40:450"
           fi ;;
 pausequit | lastguest | hostclose | hostkill) after=""; races=1 ;;
-*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, hostclose or hostkill" >&2; exit 2 ;;
+joinafter) after="10000:ENTER,20000:ENTER,$race_over,10000:ENTER,20000:ENTER,$race_over,10000:ENTER,10000:ENTER,10000:ENTER,10000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, hostclose or hostkill" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
@@ -191,6 +194,7 @@ done_all() {
     finish | continue | stay) over_everywhere ;;
     refused) told_everywhere ;;
     pausequit) quit_done ;;
+    joinafter) [ "$(logged "mark:joined=$humans" host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
     lastguest) quit_done && [ "$(logged mark:joined=2 host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
     hostclose | hostkill) clients_gone ;;
     *) all_exited ;;
@@ -232,6 +236,7 @@ host_steps=$steps
 [ "$mode" = refused ] && host_steps=""   # the host is told nothing: only its guests leave
 [ -n "$why" ] && host_steps=""
 # the host's game opens again once its guest is gone, and a second guest joins it
+[ "$mode" = joinafter ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$step_timeout")"
 [ "$mode" = lastguest ] && host_steps="$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
@@ -254,7 +259,7 @@ for i in $(seq 1 $((clients + viewers))); do
     fi
     run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port" &
 done
-if [ "$mode" = lastguest ] && [ "$ok" = 1 ]; then
+if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && [ "$ok" = 1 ]; then
     await "the host's game open again (mark:net_reopen)" "$race_timeout" reopened || ok=0
     if [ "$ok" = 1 ]; then
         machines="$machines client2"
@@ -286,6 +291,10 @@ for name in $machines; do
               awk '/^mark:screen=central/ { in_game = 1 } /^mark:race_over/ { exit } in_game && /^mark:screen=game_mode/ { exit 1 }' "$out/$name/log" || verdict=FAIL ;;
     refused)  [ "$ends" = 0 ] || verdict=FAIL
               [ "$name" = host ] || [ "$(logged "$told" "$name")" -ge 1 ] || verdict=FAIL ;;
+    joinafter)
+              [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged "mark:joined=$humans" host)" -ge 1 ] || verdict=FAIL
+              [ "$name" != client2 ] || [ "$(logged mark:screen=central client2)" -ge 1 ] || verdict=FAIL
+              [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL ;;
     lastguest)
               # the quitting client is told as in pausequit; the host is not sent to Game Mode but reopens its game; the second client joins it
               case $name in
@@ -310,7 +319,7 @@ for name in $machines; do
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
-    [ -n "$why" ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
+    [ -n "$why" ] || [ "$name" = client2 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
 done
