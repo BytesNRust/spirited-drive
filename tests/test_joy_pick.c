@@ -76,6 +76,29 @@ static void test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_
     drive_joy_pad_read(&in);   /* nothing to read, and nothing breaks */
 }
 
+static void test_a_pad_plugged_in_while_in_the_menus_is_picked_there(void)
+{
+    unsigned generation = platform_joy_generation();
+    CHECK_EQ_INT(platform_joy_count(), 0);
+    const SDL_JoystickID pad = attach(SDL_JOYSTICK_TYPE_WHEEL, "Menu Wheel", 4, 9);   /* its own button count, so a pick left from an earlier test is told from this one */
+    CHECK(pad != 0);
+    settle(generation);
+    JoyState *j = NULL;
+    int32_t present = 0, device = -1;
+    const JoyOps *ops = NULL;
+    drive_joy_menu(&j, &present, &device, &ops);   /* the menus' read, with no race read before it */
+    CHECK_EQ_INT(drive_joy_state()->found, 1);
+    int wheel_buttons = 0;
+    CHECK(platform_joy_caps(0, NULL, 0, &wheel_buttons, NULL));
+    CHECK_EQ_INT(drive_joy_state()->buttons, wheel_buttons);
+    CHECK(wheel_buttons != SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK_EQ_INT(device, 0);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+    drive_joy_menu(&j, &present, &device, &ops);
+}
+
 static void test_a_joystick_alone_is_still_used(void)
 {
     unsigned generation = platform_joy_generation();
@@ -135,6 +158,7 @@ int main(void)
     CHECK(SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
     test_a_gamepad_is_picked_ahead_of_a_joystick_listed_first();
     test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_let_go();
+    test_a_pad_plugged_in_while_in_the_menus_is_picked_there();
     test_a_joystick_alone_is_still_used();
     test_the_chosen_device_is_used_and_auto_goes_back();
     SDL_Quit();

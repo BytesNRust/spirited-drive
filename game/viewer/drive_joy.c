@@ -175,6 +175,7 @@ const JoyStart *drive_joy_state(void) { return &start; }
 
 void drive_joy_menu(JoyState **j, int32_t *present, int32_t *device, const JoyOps **ops)
 {
+    if (started) pick_again();   /* port: a pad plugged in or out while the menus are up is picked here, as the race's read does */
     *j = &joy, *present = start.present, *device = start.device, *ops = &JOY;
 }
 
