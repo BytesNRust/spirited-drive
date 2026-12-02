@@ -6,7 +6,7 @@
 static const uint32_t STAND_IN_WORD = 0xffff87a0u;
 
 enum {
-    IDLE_HOLD = 500, IDLE_SLOW = 0x96, IDLE_LOST = 0xfa0, NOTICE_TICKS = 0x384, GAVE_UP_FINISH = 999999,
+    IDLE_HOLD = 500, IDLE_SLOW = 0x96, IDLE_LOST = 0xfa0, IDLE_LOST_GUEST = 0x1388, NOTICE_TICKS = 0x384, GAVE_UP_FINISH = 999999,
     BOTH_GEARS = 0x3000, CLEAR_GEARS = 0xcfff
 };
 
@@ -17,7 +17,10 @@ static int wait_once(const InputTickOps *ops, InputTickWords *w, int32_t i, Inpu
     else ops->service(ops->ctx);
     if (w->timer_8d8 < IDLE_HOLD) w->idle = 0;
     if (w->idle > IDLE_SLOW && w->w4fb7d4 == 1) ops->notice_slow(ops->ctx);
-    if (w->idle > IDLE_LOST && w->w4fb7d4 == 1) {
+    /* port: a guest waits for the host's round, which the host cannot send while it waits for a lost guest: it holds on 1000 ticks
+     * longer, so the host stands the lost player in (and sends the round) before a third machine gives up */
+    const int32_t lost_at = w->w4fbb0c == 0 && w->playback == 1 ? IDLE_LOST_GUEST : IDLE_LOST;
+    if (w->idle > lost_at && w->w4fb7d4 == 1) {
         if (w->notice_on == 0) {
             w->notice_until = x_add(w->clock, NOTICE_TICKS);
             w->notice_on = w->w4fb7d4;

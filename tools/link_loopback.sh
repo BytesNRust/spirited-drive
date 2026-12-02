@@ -18,7 +18,7 @@
 #   joinafter the race runs to its end with the guest still in the game; the host, back in Control Central, takes joins again (mark:net_reopen),
 #             and a second client joins it (the host logs mark:joined=2, the client reaches Control Central)
 #   guestkill with CLIENTS=2: once the race runs the first client is killed (SIGKILL); the host and the other client, still racing, are told once after
-#             the race which player was lost ("... connection lost.", mark:net_others=)
+#             the race which player was lost (the host: "... connection lost.", the guest, who cannot tell: "... left the race."; mark:net_others=)
 #   lastguest as pausequit, and the host, its only guest gone, comes to Control Central with the game open again (mark:net_reopen, not Game Mode):
 #             a second client then joins it (the host logs mark:joined=2, the client reaches Control Central)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
@@ -193,13 +193,15 @@ all_exited() { for m in $machines; do [ -f "$out/$m/rc" ] || return 1; done; }
 told_everywhere() { for m in $machines; do [ "$m" = host ] || [ "$(logged "$told" "$m")" -ge 1 ] || return 1; done; }
 reopened() { [ "$(logged mark:net_reopen host)" -ge 1 ]; }
 client_gone() { [ -f "$out/client/rc" ]; }
+# with more than one guest the others, still racing, are told after the race who left it (mark:net_others=)
+told_who_left() { [ "$clients" -lt 2 ] && return 0; for m in $machines; do [ "$m" = client ] || [ "$(logged mark:net_others= "$m")" -ge 1 ] || return 1; done; }
 quit_done() { client_gone && [ "$(logged mark:race_over host)" -ge 1 ]; }
 clients_gone() { for m in $machines; do [ "$m" = host ] || [ -f "$out/$m/rc" ] || return 1; done; }
 done_all() {
     case $mode in
     finish | continue | stay) over_everywhere ;;
     refused) told_everywhere ;;
-    pausequit) quit_done ;;
+    pausequit) quit_done && told_who_left ;;
     guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
     joinafter) [ "$(logged "mark:joined=$humans" host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
     lastguest) quit_done && [ "$(logged mark:joined=2 host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
@@ -320,7 +322,7 @@ for name in $machines; do
     guestkill)
               # the killed client says nothing; the others are told once who was lost
               if [ "$name" != client ]; then
-                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*${OTHERS_TEXT:-connection lost.}" "$out/$name/log" || verdict=FAIL
+                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*$([ "$name" = host ] && echo "connection lost." || echo "left the race.")" "$out/$name/log" || verdict=FAIL
                   [ "$ends" -ge 1 ] || verdict=FAIL
               fi ;;
     pausequit | hostclose | hostkill)

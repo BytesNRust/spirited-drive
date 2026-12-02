@@ -389,7 +389,7 @@ static void run(Menu *m)
             }
         }
         if (w->dropped != 0) m->done = 1, m->result = 0, w->end_state = END_QUIT;
-        else if (w->playback != 0 && w->unknown_50a5b6 == 1) m->done = m->result = 1;
+        else if (w->playback != 0 && (w->unknown_50a5b6 == 1 || w->port_release != 0)) m->done = m->result = 1;
     }
 }
 

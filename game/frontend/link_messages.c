@@ -173,7 +173,13 @@ static void on_stand_ins(uint32_t link, const uint8_t *data)
 {
     RaceNetStandIns s = { menu_words.intro_seen, (uint8_t *)L->stand_ins, L->racers, records() };
     static const RaceNetStandInOps ops = { NULL, slot_of, stand_in };
+    int16_t before[RACE_NET_PLAYERS];
+    for (int32_t i = 0; i < RACE_NET_PLAYERS; i++) before[i] = L->stand_ins[1 + i];
     race_net_on_stand_ins(&ops, &s, link, data);
+    /* port: a guest is told by the host which players are stood in; the host noted them itself (stand_in) */
+    if (menu_words.intro_seen == 0)
+        for (int32_t i = 0; i < RACE_NET_PLAYERS; i++)
+            if (before[i] == 0 && L->stand_ins[1 + i] != 0) note_gone((int16_t)i);
 }
 
 static void handle(void *ctx, int16_t kind, uint32_t link, const uint8_t *data, int32_t size)

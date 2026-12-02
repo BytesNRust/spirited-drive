@@ -855,3 +855,7 @@
 0.1 usage
 0.1 usage_race
 0.1 usage_send
+0.5 input_tick_lost
+0.5 race_menu_release
+380.0 net_three_pause_quit
+380.0 net_three_guest_kill
