@@ -488,7 +488,7 @@ static void small_text(const ExtrasMenuOps *o, int32_t style, const char *word, 
     else text(o, style, word, x, y);
 }
 
-/* port: the lines of "Updates and statistics": under the control, what its value sends, or what leaving Usage data loses; under New usage ID, the ID
+/* port: the lines of "Updates and statistics": under the control, what its value sends; under New usage ID, the ID
  * (to ask for the data under it), or what a new one loses */
 static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *o)
 {
@@ -497,10 +497,7 @@ static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *
     char id[33] = "", line[48];
     const int has = o->usage_id != NULL && o->usage_id(o->ctx, id);
     const int under_control = line_y(2, line_of(2, statistics_row()) + 1), under_id = line_y(2, line_of(2, new_id_row()) + 1);
-    if (has && !e->usage_data && p->selected == statistics_row())
-        small_text(o, STYLE_YELLOW, "After Done, data sent under this ID cannot be asked for", LABEL_X, under_control);
-    else
-        small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, under_control);
+    small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, under_control);
     if (has && p->confirming && p->selected == new_id_row()) {
         small_text(o, STYLE_YELLOW, "Data sent under this ID cannot be asked for after this", LABEL_X, under_id);
     } else if (has || e->usage_data) {
