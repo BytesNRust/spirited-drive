@@ -157,8 +157,7 @@ static void test_a_new_id_takes_two_returns(void)
     CHECK_EQ_INT(new_ids, 0);
     CHECK(beside(&r.fake, "New usage ID", "Return again"));
     CHECK(!beside(&r.fake, "Restore profile defaults", "Return again"));   /* only the row that asked */
-    CHECK(shown_small(WARN_NEW));
-    CHECK(y_in(&r.fake, WARN_NEW) > y_in(&r.fake, "New usage ID"));
+    CHECK(!shown_small(WARN_NEW));   /* no notice: the docs and the website say what a new ID means; the second Return is the confirmation */
 
     has_id = 1, new_ids = 0;
     n = keys_to_row(keys, ROW_USAGE_ID);
@@ -169,7 +168,7 @@ static void test_a_new_id_takes_two_returns(void)
     run_usage(&r, keys, n);
     CHECK_EQ_INT(new_ids, 1);
     CHECK(shown(&r.fake, NO_ID));
-    CHECK(smalls > 0 && strcmp(small[smalls - 1], WARN_NEW) != 0);   /* gone once confirmed */
+    CHECK(smalls == 0 || strcmp(small[smalls - 1], WARN_NEW) != 0);
     /* with no ID there is nothing to renew, and nothing to confirm */
     new_ids = 0;
     setup(&r);
@@ -192,7 +191,6 @@ static void test_the_lines_fit(void)
     CHECK(y_in(&r.fake, HEADER) > y_in(&r.fake, "Restore profile defaults"));
     CHECK(y_in(&r.fake, ID_LINE) > y_in(&r.fake, "New usage ID"));
     CHECK(y_in(&r.fake, ID_LINE) + LINE <= EXTRAS_NAV_Y0);
-    CHECK(strlen(WARN_NEW) <= LINE_CHARS);
 }
 
 int main(void)
