@@ -127,6 +127,7 @@ void cockpit_frame(const CockpitFrameOps *ops, HudState *hud, RaceState *race, c
     hud->unknown_4f9a20[0] = shown;
     gauges(ops, c, in, left, frame);
     ops->gate(ops->ctx);
+    ops->clip(ops->ctx, 0, in->width, 0, in->height);   /* port: the speedometer box's clip is still set; the lights lie outside it */
     ops->lights(ops->ctx);
     ops->keys(ops->ctx);
     ops->top_row(ops->ctx);

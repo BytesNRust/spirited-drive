@@ -779,6 +779,7 @@
 0.1 car_registry_saves
 0.1 chunk
 0.1 cockpit_lights
+0.1 cockpit_frame_clip
 0.1 colour_row_diff
 0.1 content_preview
 0.1 dash_mask_psd

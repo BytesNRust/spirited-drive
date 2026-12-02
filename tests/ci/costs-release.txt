@@ -487,6 +487,7 @@
 0.1 class_cache
 0.1 close_boxes
 0.1 cockpit_lights
+0.1 cockpit_frame_clip
 0.1 colour_row_diff
 0.1 cone_cells
 0.1 content_backdrop
