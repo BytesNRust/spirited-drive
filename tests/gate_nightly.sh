@@ -318,6 +318,15 @@ grep -q 'secrets: inherit' "$gate" && fail "gate.yml hands its secrets to a call
 dirty=$(grep -n 'nix develop .*tee build\.log' "$gate" | grep -v -- '--no-warn-dirty' || true)
 [ -z "$dirty" ] || fail "gate.yml's build log would hold nix's dirty-tree warning: $dirty"
 has "$bt" "  workflow_call:"
+# a run picks its platforms: three inputs, each on unless turned off (the Gate's call and the candidate's dispatch give none, so they build all three), a job per platform that
+# runs only when its input is on after a check that at least one is
+for platform in linux macos windows; do
+    [ "$(awk -v p="      $platform:" '$0 == p { f = 1; next } f && /default:/ { print $2; f = 0 }' "$bt" | sort -u)" = true ] || fail "build-test.yml's $platform input does not default to true in both triggers"
+    [ "$(grep -c "^      $platform:\$" "$bt")" = 2 ] || fail "build-test.yml's $platform input is not in both workflow_call and workflow_dispatch"
+    awk -v job="  $platform:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: select$/ { n = 1 } on && /^    if: inputs\.'"$platform"'$/ { i = 1 } END { exit !(n && i) }' "$bt" ||
+        fail "build-test.yml's job $platform does not wait for select and run only on inputs.$platform"
+done
+has "$bt" "No platform is selected: turn on linux, macos or windows"
 bad=$(grep -nE 'environment:|cd-data|secrets\.' "$bt" || true)
 [ -z "$bad" ] || fail "build-test.yml, called by the Gate, holds the data's names: $bad"
 has "$rel" 'sh tools/gate_release_green.sh "$GITHUB_SHA"'

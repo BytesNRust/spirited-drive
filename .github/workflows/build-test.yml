@@ -3,6 +3,7 @@
 # DMG, the Windows zip and installer, and the Linux AppImage, from the branch you pick, as a downloadable artifact. Nothing is released or tagged. The version is the usual
 # <version>-dev+<hash>, so the game's update check stays off in these builds. The DMG holds the game only (Spirited Drive.app);
 # the `studio` input adds Spirited Drive Studio.app for the owner's internal test apps.
+# The `linux`, `macos` and `windows` inputs (all on, so the Gate's call and a plain run build all three) pick the platforms of a run: only the jobs of the ones on run, and a run with none on fails at once.
 # CACHES: SDL's build on macOS (keyed by SDL_COMMIT) and ccache on Windows (the universal macOS build has several -arch per compile, which ccache cannot keep), so a test build is quick. A run is never cancelled by a newer one (no concurrency group): a build the
 # owner asked for is never cut. The release restores one thing only, the pinned downloads saved here (appimagetool, its runtime, SDL's sources: tools/fetch_pinned.sh
 # checks each against its pin before use), and builds everything clean.
@@ -23,6 +24,15 @@ on:
       update_test_version:
         type: string
         default: "0.0.1"
+      linux:
+        type: boolean
+        default: true
+      macos:
+        type: boolean
+        default: true
+      windows:
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       studio:
@@ -37,6 +47,18 @@ on:
         description: "The old version update_test stamps (MAJOR.MINOR.PATCH)"
         type: string
         default: "0.0.1"
+      linux:
+        description: "Build the Linux AppImage and .deb"
+        type: boolean
+        default: true
+      macos:
+        description: "Build the macOS app and DMG"
+        type: boolean
+        default: true
+      windows:
+        description: "Build the Windows zip and installer"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -48,7 +70,26 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "11.0"
 
 jobs:
+  # a run picks its platforms (linux, macos, windows: all on unless a run turns one off); with none on it stops here, before any runner is taken
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: At least one platform is selected
+        env:
+          LINUX: ${{ inputs.linux }}
+          MACOS: ${{ inputs.macos }}
+          WINDOWS: ${{ inputs.windows }}
+        run: |
+          if [ "$LINUX" != true ] && [ "$MACOS" != true ] && [ "$WINDOWS" != true ]; then
+              echo "::error::No platform is selected: turn on linux, macos or windows"
+              exit 1
+          fi
+          echo "Platforms: linux=$LINUX macos=$MACOS windows=$WINDOWS"
+
   macos:
+    needs: select
+    if: inputs.macos
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -132,6 +173,8 @@ jobs:
           retention-days: 14
 
   windows:
+    needs: select
+    if: inputs.windows
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
@@ -234,6 +277,8 @@ jobs:
           retention-days: 14
 
   linux:
+    needs: select
+    if: inputs.linux
     # built on the oldest Ubuntu the AppImage is for: its glibc (2.35) is the oldest it runs with. No nix here: a nix build wants nix's own libraries.
     runs-on: ubuntu-22.04
     timeout-minutes: 45
