@@ -23,6 +23,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Controllers**: a pad plugged in at any time is used, with no restart, and gamepads are preferred over other devices (Discussion #10).
 - **Usage statistics, optional and off until you say yes.** The install asks once, at the end of setup. **Customize Game**, page 3, has one **Updates and statistics** control: Off, Only updates, or Usage data. Usage data covers sessions, races and their settings, the screens and options you use, network tries (never who you play with) and whether the game closed unexpectedly. It is pseudonymous: linked only by a random ID made on your computer, with no IP stored, and you can make a new ID or switch it off at any time. It is stored in the EU. What is sent and why: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
 - **Restomod: the Warrior has a Car Showcase page.** Its card opens the page, and Next and Previous from the other showcases reach it once it is unlocked. It is a first look at the page that added cars will have too. Stock '96 and Restored '96 are unchanged.
+- **The radar detector in the cockpit lights its LEDs again** as the police get closer, along with the beeps (issue #14).
 
 ## README
 
