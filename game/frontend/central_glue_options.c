@@ -135,6 +135,8 @@ void cg_controls(void *ctx, int32_t mode)
         controls_bgnd, glue_own_bgnd_shape, own_plus_text, own_title_text, own_header_text,
         /* port: the keyboard page's capture and key names, and the pages' subtitle */
         plus_key_down, plus_key_name, cg_own_subtitle_text, cg_own_note_text,
+        /* port: the hub's Device row (the device list is not hooked in yet: the row says if a pad is there) */
+        NULL,
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled } };
     controls_menu(&st, mode, &ops);
