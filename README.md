@@ -21,7 +21,7 @@
 
 ---
 
-Spirited Drive is a from-scratch reimplementation of the 1996 PC classic. It is not an emulator and it does not wrap the old executable: every system was rebuilt in portable C, so it runs as a native app on today's hardware. You bring your own copy of the game, and the app reads its tracks, cars and sounds.
+Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of the old program runs inside it: every system was written again in portable C, by studying how the original behaves. You bring your own copy of the game, and the engine reads its tracks, cars and sounds. Because the engine is new, the game can do things the 1996 program never could, and you can still play it exactly as it shipped.
 
 ## Three ways to play
 
@@ -53,6 +53,17 @@ The game it could have been with a few more years of development: dozens of addi
 **Always in the workshop.** Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. The engine is solid; this is art and tuning, and it gets better with every update. Stock '96 and Restored '96 are not affected.
 
 **The engine is open, and an editor is coming.** We did not only rebuild the game: we opened it up. **Spirited Drive Studio** *(work in progress, not available to download yet)* is the editor that goes with it. It will let you tweak what is already in the game, and build entirely new cars and tracks with your own art.
+
+## How is this different from a recompilation or a patch?
+
+There are several ways to play this game today: the original in DOSBox, the Windows version with compatibility patches, or a recompilation, which translates the 1996 program so that it runs on a modern machine. All of them run the 1996 program.
+
+Spirited Drive runs none of it. It is a new engine that plays the 1996 game's data, the way OpenTTD does for Transport Tycoon Deluxe or OpenMW for Morrowind. That is why:
+
+- **The game can grow.** Night, weather, the free camera, the rally, mirror and reverse layouts and Lunar Springs are not patches over old code. They are features of the new engine.
+- **It is open to change.** Every line is in this repository, readable C under the GPL, and the releases are built from it. The light, the lamps and the masks of every track are plain files, and mods load from a folder without touching your game files (work in progress).
+- **One codebase, three systems.** macOS, Windows and Linux are built from the same code.
+- **The original is still there.** Stock '96 is the game as it shipped, with only its bugs fixed.
 
 ## Customize Game: the garage door is open
 
