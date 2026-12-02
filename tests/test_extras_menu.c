@@ -257,6 +257,12 @@ static void test_a_hosts_game_holds_its_rows(void)
     check_host_holds(&host, ROW_LUNAR_GRAVITY, "All (host)");
     check_host_holds(&host, ROW_EXTRA_LIVERY, "On (host)");
     check_host_holds(&host, ROW_DIFFICULTY, "Original (host)");
+    host.warrior = 1, host.warrior_sent = 1;
+    check_host_holds(&host, ROW_WARRIOR, "On (host)");   /* the Warrior is the host's, whatever the level or the guest's own switch */
+    host.warrior = 0;
+    check_host_holds(&host, ROW_WARRIOR, "Off (host)");
+    host.warrior_sent = 0;
+    check_host_holds(&host, ROW_WARRIOR, "Host's");   /* an older host says nothing */
     check_host_holds(&host, ROW_UNLOCK, "Host's");
     check_host_holds(&host, ROW_LUNAR, "Host's");
     check_host_holds(NULL, ROW_NITRO, "Host's");   /* a host that sends no rules in the lobby */
@@ -274,7 +280,7 @@ static void test_a_hosts_game_holds_its_rows(void)
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.resets, 0);
     }
-    static const int OWN[] = { ROW_WARRIOR, ROW_RIVAL, ROW_ASSISTS, ROW_UNITS, ROW_BUMPER_MIRROR, ROW_DASH_BOX, ROW_MOVIES };
+    static const int OWN[] = { ROW_RIVAL, ROW_ASSISTS, ROW_UNITS, ROW_BUMPER_MIRROR, ROW_DASH_BOX, ROW_MOVIES };
     for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) {
         Rig r;
         int keys[48] = {0};

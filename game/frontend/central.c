@@ -67,6 +67,7 @@ static void start(CentralRun *r)
     if (*st->unlock_level >= 1) *st->unlock_m = 1;
     /* port (dep59 step 4): in an edition the Warrior comes from its cars= (edition_rules.h), whatever the level */
     if (*st->unlock_level >= 1 && (central_edition_of(st) == NULL || edition_unlocks(central_edition_of(st)).warrior)) *st->warrior = 1;
+    if (st->warrior_host != NULL && *st->warrior_host >= 0) *st->warrior = *st->warrior_host;   /* port (online): the host's Warrior decides for the session's guests */
     if (*st->unlock_level >= 2) *st->unlock_r = 1;
     if (*st->lost_vegas == 0 && *st->track == 8) *st->track = 0;
     central_track_start(st);   /* port (dep59 step 4): an edition's tracks */

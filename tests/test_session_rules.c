@@ -13,6 +13,7 @@ static SessionRules sample(void)
     r.mode = SESSION_RESTOMOD, r.difficulty = 2, r.weather = 2, r.reverse = 1, r.lunar_springs = 1, r.lunar_gravity = 2, r.rally_gravel = 1, r.cheats = 5, r.rain_grip = 1, r.liveries = 1, r.time_of_day = 2, r.light_time = 1;
     r.snow_weather = 1;
     r.variants = 1, r.mirror = 1, r.rally = 1;
+    r.warrior = 1, r.warrior_sent = 1;
     for (int i = 0; i < SESSION_SLOTS; i++) r.paint[i] = (uint8_t)(i + 1);
     return r;
 }
@@ -195,8 +196,8 @@ static void test_the_night_rides_at_the_end(void)
     uint8_t buf[SESSION_RULES_SIZE];
     SessionRules r = sample(), got;
     r.light_time = LIGHT_TIME_NIGHT;
-    CHECK_EQ_INT(session_rules_put(&r, buf), 33);
-    CHECK_EQ_INT(buf[SESSION_VERSION_AT], 4);
+    CHECK_EQ_INT(session_rules_put(&r, buf), SESSION_RULES_SIZE);
+    CHECK_EQ_INT(buf[SESSION_VERSION_AT], SESSION_RULES_VERSION);
     CHECK_EQ_INT(buf[20], LIGHT_TIME_DUSK);
     CHECK_EQ_INT(buf[SESSION_NIGHT_AT], 1);
     CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
@@ -214,14 +215,59 @@ static void test_the_night_rides_at_the_end(void)
     CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 0);
     r.light_time = LIGHT_TIME_NIGHT;
     session_rules_put(&r, buf);
-    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V3, &got), 0);   /* a version 4 record cut short */
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V3, &got), 0);   /* a version 5 record cut short */
     buf[SESSION_VERSION_AT] = 3;                                        /* an older host's: 32 bytes, its dusk is a dusk */
     CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V3, &got), 1);
     CHECK_EQ_INT(got.light_time, LIGHT_TIME_DUSK);
 }
 
+/* the host's Warrior (version 5): who may pick it in the session is the host's setting; a record of version 4 or before, an older host's, says nothing and the guest keeps its own */
+static void test_the_warrior_rides_at_the_end(void)
+{
+    uint8_t buf[SESSION_RULES_SIZE];
+    SessionRules r = sample(), got;
+    CHECK_EQ_INT(session_rules_put(&r, buf), 34);
+    CHECK_EQ_INT(SESSION_RULES_SIZE, 34);
+    CHECK_EQ_INT(buf[SESSION_VERSION_AT], 5);
+    CHECK_EQ_INT(buf[SESSION_WARRIOR_AT], 1);
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
+    CHECK(got.warrior == 1 && got.warrior_sent == 1);
+    r.warrior = 0;
+    session_rules_put(&r, buf);
+    CHECK_EQ_INT(buf[SESSION_WARRIOR_AT], 0);
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
+    CHECK(got.warrior == 0 && got.warrior_sent == 1);
+    buf[SESSION_WARRIOR_AT] = 2;                                         /* not a switch */
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 0);
+    session_rules_put(&r, buf);
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V4, &got), 0);   /* a version 5 record cut short */
+    buf[SESSION_VERSION_AT] = 4;                                          /* an older host's: 33 bytes, no word on the Warrior, whatever the last byte reads */
+    buf[SESSION_WARRIOR_AT] = 1;
+    got.warrior = 7, got.warrior_sent = 7;
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V4, &got), 1);
+    CHECK(got.warrior == 0 && got.warrior_sent == 0);
+    CHECK_EQ_INT(got.light_time, 1);                                      /* the rest of the record still reads */
+}
+
+/* what the guest's Control Central uses: the host's when it said, else the guest's own */
+static void test_the_warrior_the_session_uses(void)
+{
+    SessionRules r = sample();
+    r.warrior = 0;
+    CHECK_EQ_INT(session_rules_warrior(&r, 1), 0);    /* the host has it off: a guest with it on loses it */
+    r.warrior = 1;
+    CHECK_EQ_INT(session_rules_warrior(&r, 0), 1);    /* the host has it on: a guest with it off gets it */
+    r.warrior_sent = 0;
+    CHECK_EQ_INT(session_rules_warrior(&r, 1), 1);    /* an older host: the guest's own */
+    CHECK_EQ_INT(session_rules_warrior(&r, 0), 0);
+    CHECK_EQ_INT(session_rules_warrior(NULL, 1), 1);  /* no rules (not a guest, or the lobby's not yet): the own */
+    CHECK_EQ_INT(session_rules_warrior(NULL, 0), 0);
+}
+
 int main(void)
 {
+    test_the_warrior_rides_at_the_end();
+    test_the_warrior_the_session_uses();
     test_the_night_rides_at_the_end();
     test_round_trip();
     test_the_variants_ride_after_the_snow();

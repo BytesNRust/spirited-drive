@@ -30,6 +30,11 @@
 #             host starts (SETUP_WAIT ms, 40000, after the client is seated): the panel gives way and the race runs. The client's captures are
 #             kept in OUT_DIR/client/shots; HOST_COLOURS_OFF=1 hosts without car colours, GAME_ARGS=--german runs every machine in German,
 #             SETUP_CLIENT_PROFILE=stock gives the client its own mode (it plays in the host's)
+#   warrior   the host's Warrior decides for the session: the client picks its car with the arrows (two steps up from Control Central's start car) and
+#             WARRIOR_EXPECT=yes (the default) wants it to reach the Warrior (car 11: mark:car=11, and the race's standings name Traffc), no wants the
+#             arrows to go past it (7, then 0). The machines' mode files: WARRIOR_HOST_CFG, WARRIOR_CLIENT_CFG ("key=value ..." for the host's, the
+#             client's restomod.cfg, e.g. "unlock_level=0" for a Warrior off), WARRIOR_HOST_PROFILE=stock gives the host Stock '96 (the client's is
+#             Restomod, and it plays in the host's); the host starts WARRIOR_WAIT ms (25000; ctest net_warrior_host_off: 15000) after the client is seated
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
@@ -39,7 +44,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|leavecentral|kick|hostclose|hostkill|setup] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|leavecentral|kick|hostclose|hostkill|setup|warrior] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -131,8 +136,8 @@ kick)     # nobody races: the host puts its guest out of the lobby (the guest's 
           host="${host%,1000:CLICK:40:450},${KICK_STEPS:-3000:CLICK:240:14,3000:SHOT:ask,2000:Y}"
           client="$client,$(wait_for mark:screen=central "$step_timeout")" ;;
 joinafter) after="10000:ENTER,20000:ENTER,$race_over,10000:ENTER,20000:ENTER,$race_over,10000:ENTER,10000:ENTER,10000:ENTER,10000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
-setup)    after=""; races=1 ;;
-*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, leavecentral, kick, hostclose, hostkill or setup" >&2; exit 2 ;;
+setup | warrior) after=""; races=1 ;;
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, leavecentral, kick, hostclose, hostkill, setup or warrior" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
@@ -149,6 +154,13 @@ esac
 if [ -n "$why" ]; then
     back="$(wait_for "$banner" "$race_timeout"),500:SHOT:back,4000:ESC,$(wait_for mark:screen=game_mode "$step_timeout"),2000:DOWN,1000:DOWN,2000:ENTER,3000:Y"
     quitting="$(wait_for mark:race_keys "$step_timeout"),8000:ESC,$(wait_for mark:race_menu "$step_timeout"),1000:UP,1000:ENTER,1000:Y"
+fi
+if [ "$mode" = warrior ]; then
+    # the client picks its car once seated: from the start car (6) two steps up the arrows' list, which holds the Warrior only when the session's host offers it
+    picks=""
+    for _ in 1 2; do picks="$picks,900:CLICK:320:195"; done
+    host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${WARRIOR_WAIT:-25000}:CLICK:40:450"
+    client="$client,$(wait_for mark:screen=central "$step_timeout"),6000:SHOT:pre$picks,1000:SHOT:picked"
 fi
 if [ "$mode" = setup ]; then
     host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
@@ -175,6 +187,13 @@ run() {  # name script port [args...]
         [ "$name" = host ] || own=${SETUP_CLIENT_PROFILE:-restomod}
         mkdir -p "$out/$name/mods/user" "$out/$name/shots" && printf 'profile=%s\n' "$own" > "$out/$name/mods/user/port.cfg"
         if [ "$name" = host ] && [ -n "${HOST_COLOURS_OFF:-}" ]; then printf 'extra_liveries=0\n' > "$out/$name/mods/user/restomod.cfg"; fi
+    fi
+    if [ "$mode" = warrior ]; then
+        local own=restomod cfg=${WARRIOR_CLIENT_CFG:-}
+        [ "$name" = host ] && own=${WARRIOR_HOST_PROFILE:-restomod} && cfg=${WARRIOR_HOST_CFG:-}
+        mkdir -p "$out/$name/mods/user" && printf 'profile=%s\n' "$own" > "$out/$name/mods/user/port.cfg"
+        # shellcheck disable=SC2086
+        [ -z "$cfg" ] || printf '%s\n' $cfg > "$out/$name/mods/user/$own.cfg"
     fi
     local extra=${HOST_ENV:-}
     local more_args=${GAME_ARGS:-}
@@ -240,7 +259,7 @@ quit_done() { client_gone && [ "$(logged mark:race_over host)" -ge 1 ]; }
 clients_gone() { for m in $machines; do [ "$m" = host ] || [ -f "$out/$m/rc" ] || return 1; done; }
 done_all() {
     case $mode in
-    finish | continue | stay | setup) over_everywhere ;;
+    finish | continue | stay | setup | warrior) over_everywhere ;;
     refused) told_everywhere ;;
     pausequit) quit_done && told_who_left ;;
     guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
@@ -351,6 +370,13 @@ for name in $machines; do
     finish | continue) [ "$ends" -ge "$races" ] || verdict=FAIL ;;
     setup)    [ "$ends" -ge 1 ] || verdict=FAIL   # the client's panel was up when the host's start took it away
               [ "$name" = host ] || [ "$(logged mark:net_setup=taken "$name")" -ge 1 ] || verdict=FAIL ;;
+    warrior)  [ "$ends" -ge 1 ] || verdict=FAIL
+              # the client's arrows: the Warrior (car 11) reached, or gone past (back to car 0), as the host's setting says
+              if [ "$name" != host ]; then
+                  reached=$(logged mark:car=11 "$name")
+                  if [ "${WARRIOR_EXPECT:-yes}" = yes ]; then [ "$reached" -ge 1 ] || verdict=FAIL
+                  else [ "$reached" = 0 ] && [ "$(logged mark:car=0 "$name")" -ge 1 ] || verdict=FAIL; fi
+              fi ;;
     quit*)    [ "$ends" -ge 1 ] && [ "$rc" = 0 ] || verdict=FAIL ;;
     stay)     [ "$ends" -ge 1 ] || verdict=FAIL
               # back at Game Mode between Control Central and the race's end: that machine was dropped (the demo races that follow log race_over too)

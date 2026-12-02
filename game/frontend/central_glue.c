@@ -121,7 +121,7 @@ static void extras_flags(ExtrasFlags *f)
 /* port: the Warrior-as-rival switch is a separate flag (no equivalent in the original's globals), read by the
  * opponent arrows through ControlCentralState.warrior_rival. Kept up to date with the mode's file by extras_apply. */
 static ExtrasSession extras_session;
-static int16_t warrior_rival_flag, warrior_keep_flag;   /* and the Warrior kept as the player's car */
+static int16_t warrior_rival_flag, warrior_keep_flag, warrior_host_flag = -1;   /* and the Warrior kept as the player's car */
 static int16_t central_left;   /* port: the link game's Control Central was left on purpose (central.h `left`) */
 static int16_t restomod_flag;   /* port (dep59): Restomod, where restomod.cfg keeps an added car picked */
 
@@ -203,10 +203,14 @@ void cg_extras_apply(void)
     cg_g.unlock_m = *f.unlock_m, cg_g.unlock_r = *f.unlock_r, cg_g.variant_m = *f.variant_m, cg_g.variant_r = *f.variant_r;
     cg_g.explode = *f.explode, cg_g.nitro = *f.nitro, cg_g.vegas_cheat = *f.vegas_cheat, cg_g.lost_vegas = *f.lost_vegas;
     cg_g.warrior = *f.warrior;
+    /* port (online): a guest takes the host's Warrior, from the rules it sent in the lobby (session_rules_warrior): on or off for the whole session, whatever its own mode's file or level say */
+    const SessionRules *const host = menu_words.link_game != 0 && menu_words.mode_menu == 0 ? lobby_rules_get() : NULL;
+    warrior_host_flag = host != NULL && host->warrior_sent != 0 ? (int16_t)session_rules_warrior(host, 0) : -1;
+    if (warrior_host_flag >= 0) cg_g.warrior = warrior_host_flag;
     menu_cheats.keys_506 = (int32_t)*f.track_flags;
     if (e.no_assists) extras_no_assists(&cg_g.car_flag_a, &cg_g.car_flag_b);   /* after 00465ec8 */
     warrior_rival_flag = (int16_t)(e.warrior_rival != 0);
-    warrior_keep_flag = (int16_t)(e.warrior != 0);
+    warrior_keep_flag = (int16_t)(warrior_host_flag >= 0 ? warrior_host_flag : e.warrior != 0);
     restomod_flag = (int16_t)(port_settings_profile() == PROFILE_RESTOMOD);
     car_pieces_follow();   /* port (dep59): the added cars of the mods in effect, for the arrows (car_list.h); loaded again only when they change */
     cg_variant_choice_apply();   /* port (dep65): Restomod's switches back from the player's choice, after every place they are cleared */
@@ -1019,7 +1023,7 @@ int32_t glue_central(void)
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
         link_humans(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &central_edition,
-        &restomod_flag, &central_left };
+        &restomod_flag, &central_left, &warrior_host_flag };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };
     link_central_bind(&link_menu);
