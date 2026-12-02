@@ -3,7 +3,7 @@
 #
 #   targets: game-mode (Game Mode, the first menu after the intro: our boot screen and EA's movie skipped)  central (Control Central, KEYS after it)  showcase (the gallery, from a click on Control Central's car card)
 #            records (a stock car's RECORDS screen, page 1)  records-p2 (its page 2): a page 2 exists only with more than ten tracks, so with the stock tracks alone it fails (exit 3)
-#            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (the hub)  controls-p1 (Keyboard keys)  controls-p2 (Controller buttons)  controls-p3 (Controller tuning)
+#            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (the hub)  controls-p1 (Keyboard keys)  controls-help (In-race hotkeys, the help page)  controls-p2 (Controller buttons)  controls-p3 (Controller tuning)
 #            graphics  extras (page 1/3)  extras-p2  extras-p3
 #            content (CONTENT, from Game Mode's "Manage content...": open in Restomod alone, so PROFILE defaults to restomod there; with KEYS they follow 2.5 s after the click, the pointer parked off the list: a WAIT on the screen mark armed after it came never ended, and KEYS never ran)
 #            added-page (the added track's own page, opened by its card's click; MODS and EDITION as added-track)
@@ -119,6 +119,21 @@ fi
 pack="" shots=""   # pack: the target saves SHOT pictures (the names in shots, a mark each needs after a colon)
 steps_after=""   # set by the targets whose own steps go on after their mark (the done wait below)
 arrive=""   # the game's mark that says the walk is there, when it is not the target's screen=: a WAIT of its own after the screen opens
+# Controls Setup: a build with the hub (it names its mark controls_hub) opens the hub and the pages from its rows; the binary menu_compare walks as the previous
+# main has the three pages in a row (Keyboard, Game controller, Tune: the next-page click) and no hub, so the same target names walk it the old way. Probed in the
+# binary, never waited for: a wait on a mark that binary never logs would hang to STEP_TIMEOUT. Level-2 pages from the hub's rows: Keyboard keys (y 190), Controller buttons (y 218), Controller tuning (y 246).
+to_controls="$to_options,$(click 80 285)"
+if grep -aq controls_hub "$bin"; then
+    c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
+    c_p1="$to_controls,$(wait_for controls_hub),$(click 100 200),$(wait_for controls_keyboard),$(park)"; c_p1_final=controls_keyboard
+    c_p2="$to_controls,$(wait_for controls_hub),$(click 100 228),$(wait_for controls_actions),$(park)"
+    c_p3="$to_controls,$(wait_for controls_hub),$(click 100 256),$(wait_for controls_tune),$(park)"
+else
+    c_main="$to_controls,$(wait_for controls_keyboard)"; c_main_final=controls_keyboard
+    c_p1=$c_main; c_p1_final=controls_keyboard
+    c_p2="$to_controls,$(wait_for controls_keyboard),$(next_page),$(wait_for controls_actions),$(park)"
+    c_p3="$to_controls,$(wait_for controls_keyboard),$(next_page),$(wait_for controls_actions),$(next_page),$(wait_for controls_tune),$(park)"
+fi
 case $target in
 game-mode)    script="$to_game_mode${KEYS:+,$KEYS}"; final=game_mode; tail=${TAIL:-3} ;;
 content)      export TNFS_CONTENT_DOOR=1   # Game Mode hides Manage content (owner 2026-11-25); the tests' door puts the row back (a binary from before ignores it)
@@ -133,10 +148,11 @@ added-track)  [ -n "$MODS" ] && [ -n "$EDITION" ] || { echo "added-track needs M
 added-page)   [ -n "$MODS" ] && [ -n "$EDITION" ] || { echo "added-page needs MODS (a track piece's folder) and EDITION (an edition file naming it alone, tracks=<id>)" >&2; exit 2; }
               script="$to_central,0:WAIT:mark:card=16:$step,$(click 400 320),$(wait_for track_page)${KEYS:+,$KEYS}"; final=track_page; tail=${TAIL:-3}; PROFILE=${PROFILE:-restomod} ;;   # the card's click opens the added track's page
 options)      script="$to_options"; final=options ;;
-controls)     script="$to_options,$(click 80 285),$(wait_for controls_hub),$(park)"; final=controls_hub ;;   # the hub, level 1
-controls-p1)  script="$to_options,$(click 80 285),$(wait_for controls_hub),$(click 100 200),$(wait_for controls_keyboard),$(park)"; final=controls_keyboard ;;   # a level-2 page from the hub's row: Keyboard keys (y 190), Controller buttons (y 218), Controller tuning (y 246)
-controls-p2)  script="$to_options,$(click 80 285),$(wait_for controls_hub),$(click 100 228),$(wait_for controls_actions),$(park)"; final=controls_actions ;;
-controls-p3)  script="$to_options,$(click 80 285),$(wait_for controls_hub),$(click 100 256),$(wait_for controls_tune),$(park)"; final=controls_tune ;;
+controls)     script=$c_main; final=$c_main_final ;;
+controls-p1)  script=$c_p1; final=$c_p1_final ;;
+controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 352),$(wait_for controls_help),$(park)"; final=controls_help ;;   # the help page, "In-race hotkeys", from the hub's Help row (a build with the hub only)
+controls-p2)  script=$c_p2; final=controls_actions ;;
+controls-p3)  script=$c_p3; final=controls_tune ;;
 graphics)     script="$to_options,$(click 80 250),$(wait_for graphics)"; final=graphics ;;
 extras)       script="$to_options,$(click 100 392),$(wait_for extras_p1)"; final=extras_p1 ;;
 extras-p2)    script="$to_options,$(click 100 392),$(wait_for extras_p1),$(next_page),$(wait_for extras_p2),$(park)"; final=extras_p2 ;;
