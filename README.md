@@ -113,6 +113,18 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 - Something wrong? [Open an issue](https://github.com/BytesNRust/spirited-drive/issues) and attach `spirited-drive.log` (**Customize Game**, page 3, **Open the log folder**). Please don't attach files from the original game.
 - [Playing](docs/playing.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md) · [Network races](docs/online.md) · [Modding](docs/modding.md) · [Building from source](docs/building.md)
 
+## Thanks
+
+Spirited Drive stands on the work of people who opened this game up long before us.
+
+- **Denis Auroux** wrote *The Unofficial Need for Speed File Format Specifications* (1995–96), the first map of the game's files, and TRACKED, a track editor for it.
+- **Ian Brown** extended them to the Special Edition (1996).
+- **Jeff H.** of 1amStudios worked the formats out further and rebuilt the game in [OpenNFS1](https://github.com/jeff-1amstudios/OpenNFS1).
+
+Our file readers, and Spirited Drive Studio after them, started from their notes. We used their layouts, not their code, checked every field against the 1996 program and the CD, and kept their names where they fit.
+
+The game is built with [SDL 3](https://libsdl.org) and [stb_image](https://github.com/nothings/stb) by Sean Barrett; Studio with [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and textures from [ambientCG](https://ambientcg.com). Their licences are in [NOTICE.md](NOTICE.md).
+
 ## Credits
 
 Made by **Bytes & Rust**. Much of the code is written with AI coding agents, directed, reviewed and tested by the maintainers. Code under the [GPL v3](LICENSE). The game data, names and trademarks belong to their owners. This project is not affiliated with or endorsed by Electronic Arts.
