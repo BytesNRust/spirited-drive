@@ -92,7 +92,7 @@ static void test_a_guest_takes_the_hosts_mode_and_gets_its_own_back(void)
     CHECK(link_mode_follow(1, &stock));
     CHECK_EQ_INT(port_settings_profile(), PROFILE_STOCK);
     CHECK_EQ_INT(port_settings_own_profile(), PROFILE_RESTOMOD);
-    CHECK(strcmp(notice(0), "Host: Stock '96") == 0);
+    CHECK(strcmp(notice(0), "Host's mode: Stock '96.\nYours returns when you leave.") == 0);
     CHECK(strcmp(notice(0), "") == 0);   /* told once */
     CHECK(!link_mode_follow(1, &stock));   /* the same record again changes nothing */
     CHECK(strcmp(notice(0), "") == 0);
@@ -108,7 +108,7 @@ static void test_the_notices_in_german(void)
     fresh(PROFILE_STOCK);
     const SessionRules mod = of_mode(SESSION_RESTOMOD);
     CHECK(link_mode_follow(1, &mod));
-    CHECK(strcmp(notice(1), "Host: Restomod '26") == 0);
+    CHECK(strcmp(notice(1), "Host's mode: Restomod '26.\nYours returns when you leave.") == 0);
     CHECK(link_mode_leave());
     CHECK(strcmp(notice(1), "Zur\x81" "ck in Stock '96.") == 0);
 }
@@ -132,7 +132,7 @@ static void test_the_mode_follows_the_hosts_changes(void)
     (void)notice(0);
     CHECK(link_mode_follow(1, &restored));
     CHECK_EQ_INT(port_settings_profile(), PROFILE_RESTORED);
-    CHECK(strcmp(notice(0), "Host: Restored '96") == 0);
+    CHECK(strcmp(notice(0), "Host's mode: Restored '96.\nYours returns when you leave.") == 0);
     CHECK(link_mode_follow(1, &mod));
     CHECK_EQ_INT(port_settings_profile(), PROFILE_RESTOMOD);
     CHECK(strcmp(notice(0), "Back in Restomod '26.") == 0);

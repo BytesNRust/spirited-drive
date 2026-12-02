@@ -2,9 +2,12 @@
 #ifndef TNFS_MESSAGE_BANNER_H
 #define TNFS_MESSAGE_BANNER_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 enum { MESSAGE_BANNER_SHADE = 0x100 };
+/* port: a text of several lines (split at '\n') makes the box this much taller for each line past the first (the text style's line pitch) */
+enum { MESSAGE_BANNER_LINE = 24 };
 
 /* The calls 0046667c makes; pictures are EA's (0047310c's), passed as words. */
 typedef struct MessageBannerOps {
@@ -34,6 +37,9 @@ typedef struct MessageBannerInputs {
     int32_t screen;          /* 00524834: the screen's picture */
     const uint8_t *palette;  /* 00520dd8: the screen's palette */
 } MessageBannerInputs;
+
+/* port: `text` on one line (each newline a space), for the log's marks: how many bytes were written, the end not counted */
+size_t message_banner_one_line(const char *text, char *out, size_t size);
 
 /* 0046667c: a 0x3c-high picture as wide as the text plus 0x14, centred on
  * 0x140 at y 0xd2: the screen under it grabbed, darkened (0x9000) through a

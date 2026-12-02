@@ -58,7 +58,7 @@ int link_mode_notice(int german, char *out, size_t size)
     const char *const name = port_profile_title((Profile)port_settings_profile());
     if (due == TELL_HOSTS) {
         link.told = 1;
-        snprintf(out, size, "Host: %s", name);   /* the short form of the design: the full sentence is wider than the menus' 640 */
+        snprintf(out, size, "Host's mode: %s.\nYours returns when you leave.", name);   /* two lines: the message box is as tall as its lines */
     } else {
         snprintf(out, size, german ? "Zur\x81" "ck in %s." : "Back in %s.", name);
     }

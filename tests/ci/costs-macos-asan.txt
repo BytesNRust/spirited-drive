@@ -855,3 +855,6 @@
 0.5 race_menu_release
 380.0 net_three_pause_quit
 380.0 net_three_guest_kill
+0.4 link_mode
+0.6 net_setup
+0.3 message_banner

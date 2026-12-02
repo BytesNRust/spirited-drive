@@ -132,7 +132,7 @@ if [ "$mode" = setup ]; then
     host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
     entered="$(wait_for mark:card= "$step_timeout"),4000"
     # a guest whose own mode is not the host's is told the host's on entering (4 s, and a click only ends the notice): its click comes after it
-    [ "${SETUP_CLIENT_PROFILE:-restomod}" = restomod ] || entered="$(wait_for mark:notice=Host "$step_timeout"),6000"
+    [ "${SETUP_CLIENT_PROFILE:-restomod}" = restomod ] || entered="$(wait_for mark:notice=Host "$step_timeout"),500:SHOT:notice,5500"
     client="$client,$entered:CLICK:170:200,$(wait_for mark:net_setup=open "$step_timeout"),2000:SHOT:setup_open,500:RIGHT,1000:SHOT:setup_colour,500:DOWN,1000:RIGHT,1000:SHOT:setup_gears,500:ESC,3000:SHOT:setup_closed,1000:CLICK:170:200,3000:SHOT:setup_again,$(wait_for mark:net_setup=taken "$step_timeout")"
 fi
 

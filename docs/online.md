@@ -71,7 +71,7 @@ A guest never writes the host's values into its own files: they last for the rac
 
 ## The guests play in the host's mode
 
-A guest of a Stock '96, Restored '96 or Restomod '26 host plays in that mode while in the game: its screens, picture and mods. On joining, a notice names the host's mode when it is not the guest's own ("Host: Stock '96"); after leaving, or when the host is lost, the guest's own mode is back, with a second notice. Nothing is written to `port.cfg`.
+A guest of a Stock '96, Restored '96 or Restomod '26 host plays in that mode while in the game: its screens, picture and mods. On joining, a notice names the host's mode when it is not the guest's own ("Host's mode: Stock '96. Yours returns when you leave."; two lines in the message box); after leaving, or when the host is lost, the guest's own mode is back, with a second notice. Nothing is written to `port.cfg`.
 
 - Fullscreen, scaling and speed units stay the guest's own.
 - In Customize Game the rows the host decides (cheats, Lunar Gravity, Lunar Springs Track, Unlock Level, Car Colours, Difficulty) are dimmed and marked "(host)".

@@ -31,7 +31,9 @@ void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
     (void)ctx;
     const int lost = strcmp(text, "Connection Terminated") == 0 || strcmp(text, "Verbindung abgebrochen") == 0;   /* port (online): read before the next line may reword it */
     text = link_central_lost_text(text, resource_german());
-    port_log("mark:banner=%s\n", text);   /* port: a walk waits on it */
+    char one[256];
+    message_banner_one_line(text, one, sizeof one);
+    port_log("mark:banner=%s\n", one);   /* port: a walk waits on it (one line: a text of several is told with spaces) */
     const MessageBannerWaitOps ops = { music, picture_new, picture_shape, select_picture, grab, banner,
                                        deadline_set, blit_at, picture_free, show, deadline_passed, key, buttons,
                                        select_default, blit_picture, flip, NULL };

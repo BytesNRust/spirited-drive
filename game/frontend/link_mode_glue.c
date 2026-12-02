@@ -28,7 +28,9 @@ void link_mode_tell(void)
 {
     char text[96];
     if (!link_mode_notice(resource_german(), text, sizeof text)) return;
-    port_log("mark:notice=%s\n", text);   /* port: a walk waits on it */
+    char one[sizeof text];
+    message_banner_one_line(text, one, sizeof one);
+    port_log("mark:notice=%s\n", one);   /* port: a walk waits on it */
     glue_banner_wait(NULL, text, NOTICE_TICKS);
     menu_words.redraw = 1;
 }
