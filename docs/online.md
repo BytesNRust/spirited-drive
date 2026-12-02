@@ -63,6 +63,7 @@ Spirited Drive's, so that no two machines run different physics or draw a differ
 | the moon | Lunar Springs' textures, the moon's gravity (off, Lunar Springs or every track), rally gravel |
 | cheats | NITRO, EXPLODE and TURBO |
 | car colours | whether CUSTOMIZE colours are on, and the paint of each human's car |
+| the Warrior | whether the Warrior is on offer for the car arrows (its switch or its level 1 and up): the host's setting, on or off, for every guest, whatever their own mode's file or level say |
 
 Transmission, ABS and traction control stay each player's own choice, as in the original. Settings that only change what one player's own screen or
 sound shows are not the host's and are not sent.
@@ -74,7 +75,7 @@ A guest never writes the host's values into its own files: they last for the rac
 A guest of a Stock '96, Restored '96 or Restomod '26 host plays in that mode while in the game: its screens, picture and mods. On joining, a notice names the host's mode when it is not the guest's own ("Host's mode: Stock '96. Yours returns when you leave."; two lines in the message box); after leaving, or when the host is lost, the guest's own mode is back, with a second notice. Nothing is written to `port.cfg`.
 
 - Fullscreen, scaling and speed units stay the guest's own.
-- In Customize Game the rows the host decides (cheats, Lunar Gravity, Lunar Springs Track, Unlock Level, Car Colours, Difficulty) are dimmed and marked "(host)".
+- In Customize Game the rows the host decides (cheats, Warrior Player Car, Lunar Gravity, Lunar Springs Track, Unlock Level, Car Colours, Difficulty) are dimmed and marked "(host)".
 - A visual setting the mode in force leaves free can still be changed; it is saved in that mode's file.
 - A host of an earlier release sends its mode only with the race: the guest takes it for each race and returns to its own in the lobby.
 - A guest of an earlier release keeps its own mode, as before.
@@ -105,6 +106,9 @@ rally Control Central's link settings gave it.
 The record is `TNFSSYN1`, a version byte, then one byte per field in the order of `game/race/session_rules.h`; a later version may add fields at the end.
 Version 4 added the night as a last byte: byte 20 still says dusk for it, since a reader refuses the whole record with a time past dusk there, so a guest
 older than version 4 races a night host at dusk.
+Version 5 added the host's Warrior as a last byte (and the record is 34 bytes): an older guest reads the record as before and ignores it, and a guest of this version
+with an older host's record (no word on the Warrior) keeps its own. The network protocol number is not raised for it: nothing the race computes depends on it, the
+Warrior's model is read from the CD by every machine whichever car number a player sends.
 
 In the lobby the host sends the same record after its settings message (kind 7), and sends the settings again when its rules change by themselves. A guest's
 track card shows the host's weather, time, way round and moon from it. An older guest copies the settings' own bytes and ignores the rest; with an older host

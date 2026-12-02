@@ -871,3 +871,4 @@
 70.0 net_leave_central_host
 0.1 hud_cycle
 230.0 hud_cycle_walk
+100.0 net_warrior_host_off

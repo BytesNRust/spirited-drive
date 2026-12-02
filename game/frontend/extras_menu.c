@@ -197,6 +197,7 @@ static void host_value(const ExtrasMenuOps *o, int page, int row, char out[16])
     if (h != NULL && mark != 0) snprintf(out, 16, "%s (host)", (h->cheats & mark) != 0 ? "On" : "Off");
     else if (h != NULL && strcmp(key, "lunar_gravity") == 0) snprintf(out, 16, "%s (host)", GRAVITY[(unsigned)h->lunar_gravity % 3]);
     else if (h != NULL && strcmp(key, "extra_liveries") == 0) snprintf(out, 16, "%s (host)", h->liveries ? "On" : "Off");
+    else if (h != NULL && h->warrior_sent && strcmp(key, "warrior") == 0) snprintf(out, 16, "%s (host)", h->warrior ? "On" : "Off");
     else if (h != NULL && strcmp(key, "difficulty") == 0) snprintf(out, 16, "%s (host)", DIFFICULTY[(unsigned)h->difficulty % 3]);
     else snprintf(out, 16, "Host's");
 }

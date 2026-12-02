@@ -99,7 +99,7 @@ int port_profile_key_free(Profile p, const char *key)
 
 /* what the host's rules carry (session_rules.h) */
 static const char *const HOSTS[] = { "explode", "nitro", "turbo", "lunar_gravity", "lunar_springs", "extra_liveries", "unlock_level", "difficulty", "weather", "light_time", "reverse",
-                                     "rain_grip", "snow_weather", "rally_gravel", "variant_mirror", "variant_rally", "variant_reverse", NULL };
+                                     "rain_grip", "snow_weather", "rally_gravel", "variant_mirror", "variant_rally", "variant_reverse", "warrior", NULL };
 
 int port_session_holds_key(const char *key) { return listed(HOSTS, key); }
 
