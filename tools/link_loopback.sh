@@ -260,7 +260,10 @@ for i in $(seq 1 $((clients + viewers))); do
     run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port" &
 done
 if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && [ "$ok" = 1 ]; then
-    await "the host's game open again (mark:net_reopen)" "$race_timeout" reopened || ok=0
+    # joinafter: the whole run (three segments) comes first, each race_over wait having its own bound; a sanitizer build on a slow runner took over 900 s for them all
+    reopen_timeout=$race_timeout
+    [ "$mode" = joinafter ] && reopen_timeout=$((race_timeout * 3))
+    await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0
     if [ "$ok" = 1 ]; then
         machines="$machines client2"
         run client2 "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port" &

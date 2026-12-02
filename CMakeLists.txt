@@ -2289,7 +2289,7 @@ if(NOT EMSCRIPTEN)
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
             set(quit_timeout 1200)
             if(quit_mode STREQUAL "joinafter")
-                set(quit_timeout 2400)   # the whole three-segment race, then the join: 750 s in release, 1000 s in ASan alone
+                set(quit_timeout 3600)   # the whole three-segment race, then the join: 750 s in release alone, 930 s on the gate's runners, 1040 s in macOS ASan
             endif()
             set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT ${quit_timeout} RESOURCE_LOCK link_loopback)
         endforeach()

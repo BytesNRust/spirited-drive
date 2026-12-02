@@ -842,4 +842,4 @@
 80.0 net_quit_host_close
 105.0 net_quit_last_guest
 0.2 race_net_reopen
-750.0 net_quit_join_after
+930.0 net_quit_join_after
