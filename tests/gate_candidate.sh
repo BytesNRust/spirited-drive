@@ -33,19 +33,21 @@ cat > "$work/gh" <<'SH'
 case "$1 $2" in
 "workflow run") echo "$*" >> "$W/dispatched"; echo "dispatch $3" >> "$W/events"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac ;;
 "run list")
+    # GitHub's branch and event filters leave out a run that is still queued or just started (issue seen on 2026-12-02): FAKE_LAG=1 does that; the list with no filter has it
+    lag=; case "$*" in *" -b "* | *" -e "*) [ "${FAKE_LAG:-}" != 1 ] || lag=1 ;; esac
     case "$*" in
-    *"-w build-test.yml"*"-e workflow_dispatch"*)
-        if [ -f "$W/ran" ] && [ "${FAKE_NO_PACK:-}" != 1 ]; then echo "9 $(cat "$W/ran")"; fi
+    *"-w build-test.yml"*)
+        if [ -f "$W/ran" ] && [ "${FAKE_NO_PACK:-}" != 1 ] && [ -z "$lag" ]; then echo "9 $(cat "$W/ran")"; fi
         exit 0 ;;
-    *"-w checks.yml"*"-e workflow_dispatch"*)
-        if [ -f "$W/ran" ] && [ "${FAKE_NO_CHECKS:-}" != 1 ]; then echo "8 $(cat "$W/ran")"; fi
+    *"-w checks.yml"*)
+        if [ -f "$W/ran" ] && [ "${FAKE_NO_CHECKS:-}" != 1 ] && [ -z "$lag" ]; then echo "8 $(cat "$W/ran")"; fi
         exit 0 ;;
-    *"-w gate.yml"*"-e push"*) ;;
+    *"-w gate.yml"*) ;;
     *) exit 1 ;;
     esac
     if [ "${FAKE_LIST_FAILS_ONCE:-}" = 1 ] && [ ! -f "$W/listed" ]; then : > "$W/listed"; exit 1; fi
     [ -z "${FAKE_OLD_RUN:-}" ] || echo "5 $FAKE_OLD_RUN"
-    if [ -f "$W/ran" ] && [ "${FAKE_NO_RUN:-}" != 1 ]; then echo "7 ${FAKE_SHA:-$(cat "$W/ran")}"; fi
+    if [ -f "$W/ran" ] && [ "${FAKE_NO_RUN:-}" != 1 ] && [ -z "$lag" ]; then echo "7 ${FAKE_SHA:-$(cat "$W/ran")}"; fi
     echo "3 0000000000000000000000000000000000000000" ;;
 "run view")
     if [ "$3" = 9 ]; then
@@ -135,6 +137,9 @@ run FAKE_QUEUED=2
 [ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued in_progress dispatch checks.yml " ] || fail "Checks does not wait for the macOS shards: status $rc: $(cat "$work/events")"
 run FAKE_QUEUED=99 GATE_SLOT_POLLS=2
 [ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued dispatch checks.yml " ] || fail "shards that stay queued: status $rc: $(cat "$work/events")"
+# GitHub's list with a branch or an event filter does not show a run that is still queued: the lists are taken with no filter but the workflow's
+run FAKE_LAG=1
+[ $rc -eq 0 ] && has "^GREEN $h" || fail "a queued run that the filtered lists leave out was not found: status $rc: $out"
 # the same hash again: the branch holds it already, and the Gate still gets a new run
 run FAKE_NOTHING=1
 [ $rc -eq 0 ] || fail "a second run of the same hash: status $rc: $out"

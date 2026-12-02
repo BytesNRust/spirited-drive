@@ -31,7 +31,9 @@ own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' 'tools/gate_*' t
 [ -z "$own" ] || echo "NOTE: the batch changes the Gate itself: $own"
 
 # runs WORKFLOW: the branch's runs of it that count, "id hash" a line: the Gate's of a push, the others' dispatched
-runs() { event=workflow_dispatch; [ "$1" != gate.yml ] || event=push; "$gh" run list -w "$1" -b $branch -e "$event" -L 20 --json databaseId,headSha -q '.[] | "\(.databaseId) \(.headSha)"'; }
+# no -b and no -e: GitHub's lists with a branch or an event filter leave out a run that is still queued or has just started (the Gate's run of a push was missed for the
+# whole wait on 2026-12-02 while it was queued), the list of the workflow alone has it: the branch and the event are picked here
+runs() { event=workflow_dispatch; [ "$1" != gate.yml ] || event=push; "$gh" run list -w "$1" -L 50 --json databaseId,headSha,headBranch,event -q ".[] | select(.headBranch == \"$branch\" and .event == \"$event\") | \"\(.databaseId) \(.headSha)\""; }
 newest() { printf '%s\n' "$1" | sort -n | tail -1 | cut -d' ' -f1; }
 # without this list an earlier run of the same hash would pass for the new one: nothing is run
 before=$(runs gate.yml) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
