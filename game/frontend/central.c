@@ -121,6 +121,7 @@ static void loop_end(CentralRun *r)
         r->answer = o->yes_no(o->ctx, st->german != 0 ? "Spiel verlassen ?" : "Exit game ?");
         if ((int16_t)r->answer != 0) {
             if (st->lost != 0) *st->link_lost = 1;
+            if (st->lost != 0 && st->left != NULL) *st->left = 1;   /* port: on purpose, not a lost link */
             r->done = 1;
             r->result = 0;
         }

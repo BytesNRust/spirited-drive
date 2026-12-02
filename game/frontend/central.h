@@ -197,6 +197,7 @@ typedef struct ControlCentralState {
                                     * arrows step through (car_list.h); NULL or no cars: the standard edition, the original's arrows */
     const int16_t *restomod;       /* port (dep120): 1 in Restomod, where the Warrior's card opens its page and the carousel reaches it with no edition too;
                                     * NULL: not */
+    int16_t *left;                 /* port: set to 1 when a link game's Control Central is left on purpose (Esc and Yes): the front end goes to Multiplayer then; NULL: not asked */
 } ControlCentralState;
 
 /* 00432ff4: Control Central. The pointer, the arrows, Enter / space / the left button pick and change the

@@ -46,7 +46,7 @@ static int back_from_link_game(void)
 {
     const NetReturn why = net_return_decide(link_host_said());
     if (why == NET_RETURN_NONE) return -1;
-    port_log("mark:net_back=%s\n", why == NET_RETURN_LEFT ? "left" : why == NET_RETURN_HOST_CLOSED ? "closed" : "lost");
+    port_log("mark:net_back=%s\n", why == NET_RETURN_LEFT ? "left" : why == NET_RETURN_HOST_CLOSED ? "closed" : why == NET_RETURN_KICKED ? "kicked" : why == NET_RETURN_EXIT ? "exit" : "lost");
     const int state = glue_back_to_network();
     net_return_drop_pending();   /* the screen did not come up: nothing is said later (a game joined from it keeps its own way back) */
     return state;

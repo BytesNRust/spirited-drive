@@ -231,6 +231,7 @@ int central_may_leave(CentralRun *r)
     const char *const text = tournament ? (st->german != 0 ? "Wettkampf beenden ?" : "Quit tournament ?")
                                         : (st->german != 0 ? "Spiel verlassen ?" : "Exit game ?");
     r->answer = o->yes_no(o->ctx, text);
+    if ((int16_t)r->answer != 0 && !tournament && st->left != NULL) *st->left = 1;   /* port: a link game left on purpose (Esc, Cancel): Multiplayer next, not Game Mode */
     return (int16_t)r->answer != 0;
 }
 

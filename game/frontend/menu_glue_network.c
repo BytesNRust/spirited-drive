@@ -374,7 +374,7 @@ static void arrive(Net *n)
 static void say_why_back(void)
 {
     const NetReturn why = net_return_notice();
-    if (why == NET_RETURN_NONE) return;
+    if (why == NET_RETURN_NONE || net_return_silent(why)) return;   /* kicked, or left on purpose: Multiplayer says nothing */
     pointer_forget_presses();
     menu_glue_banner_wait(NULL, net_text_of(net_return_text(why), resource_german()), TOLD);
 }

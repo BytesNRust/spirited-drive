@@ -19,6 +19,11 @@
 #             and a second client joins it (the host logs mark:joined=2, the client reaches Control Central)
 #   guestkill with CLIENTS=2: once the race runs the first client is killed (SIGKILL); the host and the other client, still racing, are told once after
 #             the race which player was lost (the host: "... connection lost.", the guest, who cannot tell: "... left the race."; mark:net_others=)
+#   leavecentral nobody races: the client (ASKER=host: the host) leaves Control Central with Esc and Yes and comes to the Multiplayer screen, saying nothing, and a
+#             guest joins the host's game again from there
+#             (mark:net_back=exit; Game Mode is not shown); with the host gone its guest is told so and comes there too (closed), a host whose guest left stays
+#   kick      nobody races: the host puts its guest out of the lobby (its panel clicked, Yes): the guest goes to the Multiplayer screen, saying nothing
+#             (mark:net_back=kicked), the host stays
 #   lastguest as pausequit, and the host, its only guest gone, comes to Control Central with the game open again (mark:net_reopen, not Game Mode):
 #             a second client then joins it (the host logs mark:joined=2, the client reaches Control Central)
 #   setup     both machines in Restomod: the client opens the SETUP panel from its car card, changes the first two rows and stays in it; the
@@ -34,7 +39,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|hostclose|hostkill|setup] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|leavecentral|kick|hostclose|hostkill|setup] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -108,13 +113,30 @@ stay)     after=""; races=1
               host="${host%,1000:CLICK:40:450},75000:CLICK:40:450"
           fi ;;
 pausequit | lastguest | hostclose | hostkill) after=""; races=1 ;;
+leavecentral)
+          # nobody races: the client (ASKER=host: the host) leaves Control Central with Esc and Yes
+          after=""; races=0
+          leave="4000:ESC,3000:Y"
+          if [ "${ASKER:-client}" = host ]; then
+              host="${host%,1000:CLICK:40:450},$leave"   # after its wait for the guest to join
+          else
+              client="$client,$(wait_for mark:screen=central "$step_timeout"),$leave"
+              # from Multiplayer the guest joins the same game again (the service and the host's record are as they were: the notes' B1 and B4)
+              client="$client,$(wait_for mark:net_back=exit "$step_timeout"),4000:RIGHT,1000:ENTER,$pick,$(wait_for mark:screen=central "$step_timeout")"
+              host="${host%,1000:CLICK:40:450}"
+          fi ;;
 guestkill) after=""; races=1 ;;
+kick)     # nobody races: the host puts its guest out of the lobby (the guest's panel clicked, Yes)
+          after=""; races=0
+          host="${host%,1000:CLICK:40:450},${KICK_STEPS:-3000:CLICK:240:14,3000:SHOT:ask,2000:Y}"
+          client="$client,$(wait_for mark:screen=central "$step_timeout")" ;;
 joinafter) after="10000:ENTER,20000:ENTER,$race_over,10000:ENTER,20000:ENTER,$race_over,10000:ENTER,10000:ENTER,10000:ENTER,10000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
 setup)    after=""; races=1 ;;
-*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, hostclose, hostkill or setup" >&2; exit 2 ;;
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, leavecentral, kick, hostclose, hostkill or setup" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
+[ "$mode" = leavecentral ] || [ "$mode" = kick ] && steps=""
 told="mark:banner=The host's track"   # a WAIT text: 31 bytes at most, no comma
 [ "$mode" = refused ] && steps=$(wait_for "$told" "$step_timeout")
 # the quit flows: `why` is how the client is told it is back, `back` its steps from there: the banner seen, the tiles left, Exit at Game Mode
@@ -223,10 +245,20 @@ done_all() {
     pausequit) quit_done && told_who_left ;;
     guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
     joinafter) [ "$(logged "mark:joined=$humans" host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
+    leavecentral) left_central ;;
+    kick) [ "$(logged mark:net_back= client)" -ge 1 ] && [ "$(logged mark:screen=network client)" -ge 1 ] ;;
     lastguest) quit_done && [ "$(logged mark:joined=2 host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
     hostclose | hostkill) clients_gone ;;
     *) all_exited ;;
     esac
+}
+# leavecentral: the one who left is on the Multiplayer screen (mark:net_back=exit); with the host gone its guests are too (closed)
+left_central() {
+    if [ "${ASKER:-client}" = host ]; then
+        [ "$(logged mark:net_back=exit host)" -ge 1 ] && [ "$(logged mark:net_back=closed client)" -ge 1 ]
+    else
+        [ "$(logged mark:net_back=exit client)" -ge 1 ] && [ "$(logged mark:screen=central client)" -ge 2 ]   # and in the host's game again
+    fi
 }
 racing_everywhere() { for m in $machines; do [ "$(logged mark:race_keys "$m")" -ge 1 ] || return 1; done; }
 # the host gone while all race: its window closed (SIGTERM to the game itself, not to its timeout, which would kill it 5 s later) or the game itself killed
@@ -323,6 +355,24 @@ for name in $machines; do
     stay)     [ "$ends" -ge 1 ] || verdict=FAIL
               # back at Game Mode between Control Central and the race's end: that machine was dropped (the demo races that follow log race_over too)
               awk '/^mark:screen=central/ { in_game = 1 } /^mark:race_over/ { exit } in_game && /^mark:screen=game_mode/ { exit 1 }' "$out/$name/log" || verdict=FAIL ;;
+    leavecentral)
+              # the leaver goes one level up, to Multiplayer, saying nothing; the others: a guest whose host left is told so (and goes there too), a host
+              # whose guest left stays in Control Central. Game Mode is not shown by anyone after Control Central.
+              leaver=${ASKER:-client}
+              [ "$ends" = 0 ] || verdict=FAIL
+              if [ "$name" = "$leaver" ]; then
+                  [ "$(logged mark:net_back=exit "$name")" = 1 ] && [ "$(logged mark:net_back= "$name")" = 1 ] || verdict=FAIL
+              elif [ "$leaver" = host ]; then
+                  [ "$(logged mark:net_back=closed "$name")" = 1 ] || verdict=FAIL
+              else
+                  [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL
+              fi
+              ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL ;;
+    kick)     # the host puts its guest out of the lobby: the guest goes one level up, to Multiplayer, saying nothing (it was Game Mode); the host stays
+              [ "$ends" = 0 ] || verdict=FAIL
+              if [ "$name" = host ]; then want=0; else want=1; [ "$(logged mark:net_back=kicked "$name")" = 1 ] || verdict=FAIL; fi
+              [ "$(logged mark:net_back= "$name")" = "$want" ] || verdict=FAIL
+              ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL ;;
     refused)  [ "$ends" = 0 ] || verdict=FAIL
               [ "$name" = host ] || [ "$(logged "$told" "$name")" -ge 1 ] || verdict=FAIL ;;
     joinafter)

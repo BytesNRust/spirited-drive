@@ -16,6 +16,7 @@
 #include "game/sys/track_pieces.h"
 #include "game/sys/track_registry.h"
 #include "game/frontend/edition_rules.h"
+#include "game/frontend/net_return.h"
 #include "game/frontend/unlock_level.h"
 #include "game/frontend/variant_rule.h"
 #include "game/frontend/tournament_variants.h"
@@ -121,6 +122,7 @@ static void extras_flags(ExtrasFlags *f)
  * opponent arrows through ControlCentralState.warrior_rival. Kept up to date with the mode's file by extras_apply. */
 static ExtrasSession extras_session;
 static int16_t warrior_rival_flag, warrior_keep_flag;   /* and the Warrior kept as the player's car */
+static int16_t central_left;   /* port: the link game's Control Central was left on purpose (central.h `left`) */
 static int16_t restomod_flag;   /* port (dep59): Restomod, where restomod.cfg keeps an added car picked */
 
 /* port (dep59): an added car picked comes back from restomod.cfg as Control Central opens (car_looks.h): the player's car, and the head
@@ -1017,7 +1019,7 @@ int32_t glue_central(void)
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
         link_humans(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &central_edition,
-        &restomod_flag };
+        &restomod_flag, &central_left };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };
     link_central_bind(&link_menu);
@@ -1026,7 +1028,9 @@ int32_t glue_central(void)
     tournament_leave_closed();
     central_up = 1, central_state = &st;
     cg_volumes_sync();
+    central_left = 0;
     const int32_t result = control_central(&st, &OPS);
+    if (central_left != 0) net_return_left();   /* port: Multiplayer next, not Game Mode (net_return.h) */
     cg_volumes_sync();
     central_up = 0, central_state = NULL;
     link_central_bind(NULL);

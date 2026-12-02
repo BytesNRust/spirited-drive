@@ -2359,6 +2359,18 @@ if(NOT EMSCRIPTEN)
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${three_mode} ${CMAKE_BINARY_DIR}/net_three_${three_name})
             set_tests_properties(net_three_${three_name} PROPERTIES TIMEOUT 1800 RESOURCE_LOCK link_loopback)
         endforeach()
+        # leaving a game's Control Central on purpose (Esc and Yes) goes one level up, to Multiplayer, for the host and for a guest (whose host is then gone: told, and there too)
+        add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
+        set_tests_properties(net_kick_lobby PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # the host kicks its guest out of the lobby: Multiplayer, not Game Mode
+        foreach(leaver client:15340 host:15360)
+            string(REPLACE ":" ";" leaver ${leaver})
+            list(GET leaver 0 leaver_name)
+            list(GET leaver 1 leaver_port)
+            add_test(NAME net_leave_central_${leaver_name} COMMAND env ASKER=${leaver_name} BASE_PORT=${leaver_port} STEP_TIMEOUT=300 RACE_TIMEOUT=300
+                bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> leavecentral ${CMAKE_BINARY_DIR}/net_leave_central_${leaver_name})
+            set_tests_properties(net_leave_central_${leaver_name} PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
+        endforeach()
         add_test(NAME model_build COMMAND sh ${CMAKE_SOURCE_DIR}/tests/model_build.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:model_build_piece> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
         # one test per part, side by side; tri starts from before's player folder (a ctest fixture)
         foreach(part cars tweak before tri stock)
