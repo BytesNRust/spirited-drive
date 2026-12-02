@@ -22,12 +22,17 @@ enum { ENTER = 0xd, ESCAPE = 0x1b, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, D
        DELETE = 0x5300 };
 /* the band a row's words may stand in (controls_plus.c's ROW_TOP .. the Done band) */
 enum { BAND_TOP = 96, BAND_BOTTOM = 430 };
+#ifdef __APPLE__
+#define FULL_SCREEN_KEY_TEXT "Cmd+Ctrl+F"
+#else
+#define FULL_SCREEN_KEY_TEXT "Alt+Enter"
+#endif
 enum { PLAIN = 0, SMOOTH = 1, HEADER = 2, TITLE = 3, SUBTITLE = 4, NOTE = 5 };
 /* a key script entry above 0xffff is not a key: HOLD(sc) puts a scancode down (f_key_down), RELEASE lets all go */
 #define HOLD(sc) ((sc) << 16)
 enum { RELEASE = 0x7fff0000 };
 
-typedef struct Text { char text[64]; int kind; int32_t y; int style; } Text;
+typedef struct Text { char text[64]; int kind; int32_t x, y; int style; } Text;
 
 typedef struct Fake {
     const int *keys;
@@ -45,6 +50,7 @@ typedef struct Fake {
     int held;                /* the scancode f_key_down answers for (0: none) */
     int in_page;             /* the last thing drawn was one of the three pages (a subtitle), not the hub (its "Controller" header) */
     int hub_pads;            /* the hub's Test row reads the pads one after the other too (else it sees the first, and the script is for the page's capture) */
+    int arrow_y[16], arrow_h[16], arrows;   /* the triangles drawn: where, and how tall the screen says they are */
     ControlsDevice devs[4];  /* what plus_devices lists */
     int ndevs;
     char chose_last[34];     /* the last guid plus_choose got ("" for auto) */
@@ -103,22 +109,24 @@ static int32_t f_deadline(void *ctx)
     return f->deadline_calls != 0 && ++f->deadline_next >= f->deadline_calls;
 }
 static int f_style_now;
+static int32_t f_x_now;
 static void f_record(Fake *f, int kind, const char *text, int32_t y)
 {
     if (f->drawn_count >= 256) return;
     Text *t = &f->drawn[f->drawn_count++];
     snprintf(t->text, sizeof t->text, "%s", text);
-    t->kind = kind, t->y = y, t->style = f_style_now;
+    t->kind = kind, t->x = f_x_now, t->y = y, t->style = f_style_now;
+    f_x_now = 0;
 }
 static void f_text(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
 {
-    (void)x;
+    f_x_now = x;
     f_style_now = style;
     f_record(ctx, PLAIN, text, y);
 }
 static void f_smooth(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
 {
-    (void)x;
+    f_x_now = x;
     f_style_now = style;
     f_record(ctx, SMOOTH, text, y);
 }
@@ -145,6 +153,18 @@ static void f_subtitle(void *ctx, const char *text, int32_t x, int32_t y)
     f_record(ctx, SUBTITLE, text, y);
 }
 static int char_width = 10;   /* what a letter takes: a test makes the font wide */
+static int32_t f_arrow_size(void *ctx, int32_t right, int32_t *w, int32_t *h)
+{
+    (void)ctx, (void)right;
+    *w = 12, *h = 16;
+    return 1;
+}
+static void f_arrow(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y)
+{
+    Fake *f = ctx;
+    (void)right, (void)lit, (void)x;
+    if (f->arrows < 16) f->arrow_y[f->arrows] = y, f->arrow_h[f->arrows++] = 16;
+}
 static int32_t f_text_width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * char_width; }
 static void f_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t framed)
 {
@@ -224,7 +244,8 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_text_width = f_text_width, .plus_panel = f_panel, .plus_save = f_save, .pad_raw = f_pad,
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
-        .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose };
+        .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose,
+        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow };
     return o;
 }
 
@@ -249,14 +270,15 @@ static RawPad with_axis(int a, int v)
     return p;
 }
 
-typedef struct Run { int hide_look_back; ControlsPageResult result; PortControls port; Fake fake; int three; int finish; } Run;
+typedef struct Run { int hide_look_back; int restomod; ControlsPageResult result; PortControls port; Fake fake; int three; int finish; } Run;
 
 static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int pad_count)
 {
+    f_style_now = 0, f_x_now = 0;   /* the non-text kinds keep the last text's style: start each run from none */
     int16_t buttons = 0;
     const int16_t pointer_active = 0, net_off = 1;
     const int32_t screen = 1;
-    ControlsPlus plus = { &r->port, r->three, r->hide_look_back };
+    ControlsPlus plus = { &r->port, r->three, r->hide_look_back, r->restomod };
     int16_t controls[13] = { 0, 0, 0, /* config.dat's keys: Left, Right, Up, Down, A, Z, Space (handbrake), C (camera), H */
                              0x4b00, 0x4d00, 0x4800, 0x5000, 'A', 'Z', ' ', 'C', 'H' };
     const int16_t german = 0;
@@ -277,9 +299,9 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 #define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 #define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
 #define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
-/* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fourth; Done is after Restore */
-#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, ENTER, 0
+/* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fourth; Done is after Help, which is after Restore */
+#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 
 
 static void test_tuning_stays_in_range(void)
@@ -995,9 +1017,239 @@ static void test_the_defaults_keep_the_device(void)
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }
 
+/* ---- the hub's Help section and its page, the keys of a race (fixed, read only) ---- */
+#define OPEN_HELP DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* Help's row is the sixth: five Downs from Device */
+#define STYLE_DIMMED 4                                                       /* text.h's TEXT_DIM */
+#define STYLE_WHITE_TEXT 3                                                   /* text.h's TEXT_WHITE */
+
+static const Text *drawn_as(const Fake *f, const char *text)
+{
+    const Text *w = NULL;
+    for (int i = 0; i < f->drawn_count; i++)
+        if (f->drawn[i].kind != HEADER && f->drawn[i].kind != TITLE && f->drawn[i].kind != SUBTITLE && strcmp(f->drawn[i].text, text) == 0) w = &f->drawn[i];
+    return w;
+}
+
+static void test_the_hub_has_a_help_section_and_a_fixed_line(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    run(&r, KEYS(ESCAPE), PADS(idle()));
+    CHECK(shown_as(&r.fake, "Help", HEADER));
+    CHECK(shown(&r.fake, "In-race hotkeys"));
+    const Text *rest = drawn_as(&r.fake, "Restore all defaults"), *help = drawn_as(&r.fake, "In-race hotkeys");
+    CHECK(rest != NULL && help != NULL && help->y > rest->y);      /* Help is the last section, after Restore all defaults */
+    const Text *line = drawn_as(&r.fake, "Keyboard still works with a controller selected");
+    CHECK(line != NULL);
+    if (line != NULL) {
+        CHECK_EQ_INT(line->style, STYLE_WHITE_TEXT);                  /* a footnote, not a row: white */
+        CHECK(line->y >= 400 && line->y > help->y);                   /* above Done and Cancel, below the Help row */
+        const int w = (int)strlen(line->text) * char_width;
+        CHECK(line->x == (640 - w) / 2);                              /* centred */
+    }
+}
+
+static void test_keys_in_a_race_opens_the_help_page_and_done_goes_back(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .restomod = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
+    CHECK(shown_as(&r.fake, "In a race: fixed keys", HEADER));
+    CHECK(shown(&r.fake, "Sound on and off") && shown(&r.fake, "F5") && shown(&r.fake, "Pause") && shown(&r.fake, "Esc"));
+    CHECK(shown(&r.fake, "Full screen") && shown(&r.fake, "Race menu"));
+    CHECK(!shown(&r.fake, "Follow car 1 to 8") && !shown(&r.fake, "Alt+Ctrl+1-8"));   /* docs/keys.md has it, this page does not */
+    CHECK(!shown(&r.fake, "< 1/2 >") && !shown(&r.fake, "< 2/2 >"));
+    Run d = { .port = port_controls_defaults(), .three = 1 };
+    d.finish = 1;
+    run(&d, KEYS(OPEN_HELP, ENTER, 0), PADS(idle()));   /* Done on the page: back at the hub */
+    CHECK(count_shown(&d.fake, "In-race hotkeys") >= 2);
+    Run c = { .port = port_controls_defaults(), .three = 1 };
+    c.finish = 1;
+    run(&c, KEYS(OPEN_HELP, ESCAPE, 0), PADS(idle()));   /* Esc is the page's Cancel: back at the hub too */
+    CHECK(count_shown(&c.fake, "In-race hotkeys") >= 2);
+}
+
+static void test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .restomod = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_HELP, DOWN, 0, UP, 0), PADS(idle()));
+    const char *const keys[] = { "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F12", "M", "P", "Esc", FULL_SCREEN_KEY_TEXT };
+    for (size_t k = 0; k < sizeof keys / sizeof keys[0]; k++) {
+        const Text *w = drawn_as(&r.fake, keys[k]);
+        CHECK(w != NULL);
+        if (w != NULL) CHECK_EQ_INT(w->style, STYLE_DIMMED);          /* never yellow: nothing here looks editable */
+    }
+    for (int i = 0; i < r.fake.drawn_count; i++)   /* no label is ever lit: Up and Down move between Done and Cancel only */
+        if (strcmp(r.fake.drawn[i].text, "Sound on and off") == 0 || strcmp(r.fake.drawn[i].text, "Pause") == 0) CHECK_EQ_INT(r.fake.drawn[i].style, 0);
+    CHECK(shown(&r.fake, "Sound on and off"));
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
+}
+
+static void test_the_f7_row_is_in_every_mode_with_its_label_by_mode(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .restomod = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
+    CHECK(shown(&r.fake, "F7") && shown(&r.fake, "Cycle HUDs and dials on and off") && !shown(&r.fake, "Top HUD on and off"));   /* Restomod '26 */
+    Run o = { .port = port_controls_defaults(), .three = 1, .hide_look_back = 0, .restomod = 0 };   /* Stock '96 or Restored '96; hide_look_back says nothing of the mode */
+    o.finish = 1;
+    run(&o, KEYS(OPEN_HELP, 0), PADS(idle()));
+    CHECK(shown(&o.fake, "F7") && shown(&o.fake, "Top HUD on and off") && !shown(&o.fake, "Cycle HUDs and dials on and off"));   /* Stock '96 and Restored '96 */
+}
+
+static void test_the_help_page_leaves_out_the_restomod_keys_in_other_modes(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .restomod = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
+    CHECK(shown(&r.fake, "Rear-view mirror") && shown(&r.fake, "Police radar") && shown(&r.fake, "3D render stats"));
+    Run o = { .port = port_controls_defaults(), .three = 1, .restomod = 0 };
+    o.finish = 1;
+    run(&o, KEYS(OPEN_HELP, 0), PADS(idle()));
+    CHECK(shown(&o.fake, "Sound on and off"));
+    CHECK(!shown(&o.fake, "Rear-view mirror") && !shown(&o.fake, "Police radar") && !shown(&o.fake, "3D render stats"));
+}
+
+/* the keys are right aligned at the value column's edge, as "Default" and "Auto: ..." are, and clear of the labels */
+static void test_the_race_keys_are_right_aligned_and_clear_of_the_labels(void)
+{
+    enum { VALUE_EDGE = 600, GAP = 24 };
+    const int saved = char_width;
+    char_width = 13;   /* the font's real width is nearer 13 a letter than the tests' 10 */
+    for (int mode = 0; mode < 2; mode++) {
+        Run r = { .port = port_controls_defaults(), .three = 1, .restomod = mode };
+        r.finish = 1;
+        run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
+        int from = 0;
+        for (int i = 0; i < r.fake.drawn_count; i++)
+            if (strcmp(r.fake.drawn[i].text, "In a race: fixed keys") == 0) from = i;
+        int rows = 0;
+        for (int i = from; i < r.fake.drawn_count; i++) {
+            const Text *k = &r.fake.drawn[i];
+            if (k->style != STYLE_DIMMED || (k->kind != PLAIN && k->kind != SMOOTH)) continue;   /* a key; its label is the cream word at the same y (the other kinds keep the last text's style) */
+            rows++;
+            CHECK_EQ_INT(k->x + (int32_t)strlen(k->text) * char_width, VALUE_EDGE);   /* right aligned */
+            for (int j = from; j < r.fake.drawn_count; j++) {
+                const Text *w = &r.fake.drawn[j];
+                if (w->style == STYLE_DIMMED || w->y != k->y || w->kind == TITLE || w->kind == SUBTITLE) continue;
+                CHECK(w->x + (int32_t)strlen(w->text) * char_width + GAP <= k->x);   /* a clear gap between the label and its key */
+            }
+        }
+        CHECK(rows >= 10);
+    }
+    char_width = saved;
+}
+
+static void test_the_help_rows_stay_in_the_band(void)
+{
+    Run t = { .port = port_controls_defaults(), .three = 1 };
+    t.finish = 1;
+    run(&t, KEYS(OPEN_HELP, 0), PADS(idle()));
+    int from = 0;   /* the hub was drawn first: the page's words start at its header */
+    for (int i = 0; i < t.fake.drawn_count; i++)
+        if (strcmp(t.fake.drawn[i].text, "In a race: fixed keys") == 0) from = i;
+    CHECK(from > 0);
+    for (int i = from; i < t.fake.drawn_count; i++) {
+        const Text *w = &t.fake.drawn[i];
+        if (w->kind == TITLE || w->kind == SUBTITLE) continue;
+        CHECK(w->y >= BAND_TOP && w->y + 21 <= BAND_BOTTOM);
+    }
+}
+
+static void test_keyboard_keys_is_one_page_again(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_KEYBOARD, RIGHT, 0, LEFT, 0), PADS(idle()));
+    CHECK(!shown(&r.fake, "< 1/2 >") && !shown(&r.fake, "< 2/2 >"));
+    CHECK(!shown(&r.fake, "In a race: fixed keys") && !shown(&r.fake, "Sound on and off"));   /* nothing of the race's keys here */
+    CHECK(shown(&r.fake, "Steer left"));
+}
+
+static void test_f8_is_top_hud_layout_in_every_mode(void)
+{
+    for (int mode = 0; mode < 2; mode++) {
+        Run r = { .port = port_controls_defaults(), .three = 1, .restomod = mode };
+        r.finish = 1;
+        run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
+        CHECK(shown(&r.fake, "F8") && shown(&r.fake, "Top HUD layout") && !shown(&r.fake, "Top row layout"));
+    }
+}
+
+/* one blank row before Defaults on Keyboard keys, as the hub has before Restore all defaults (the extra gap is not the rows' pitch) */
+static void test_keyboard_keys_has_a_gap_before_defaults(void)
+{
+    for (int hide = 0; hide < 2; hide++) {
+        Run r = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        r.finish = 1;
+        run(&r, KEYS(OPEN_KEYBOARD, 0), PADS(idle()));
+        const Text *last = drawn_as(&r.fake, hide ? "Nitro" : "Look back"), *defaults = drawn_as(&r.fake, "Defaults");
+        CHECK(last != NULL && defaults != NULL);
+        if (last != NULL && defaults != NULL) {
+            CHECK(defaults->y - last->y >= 21 + 10);          /* more than a row apart: the blank row */
+            CHECK(defaults->y + 21 <= BAND_BOTTOM);          /* and still inside the page's band */
+        }
+    }
+}
+
+/* the hub is the same in every mode: Stock '96, Restored '96 and Restomod '26 draw the same words in the same places */
+static void test_the_hub_is_the_same_in_every_mode(void)
+{
+    Run a = { .port = port_controls_defaults(), .three = 1, .restomod = 0 }, b = { .port = port_controls_defaults(), .three = 1, .restomod = 1, .hide_look_back = 1 };
+    run(&a, KEYS(ESCAPE), PADS(idle()));
+    run(&b, KEYS(ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(a.fake.drawn_count, b.fake.drawn_count);
+    for (int i = 0; i < a.fake.drawn_count && i < b.fake.drawn_count; i++) {
+        CHECK(strcmp(a.fake.drawn[i].text, b.fake.drawn[i].text) == 0);
+        CHECK(a.fake.drawn[i].x == b.fake.drawn[i].x && a.fake.drawn[i].y == b.fake.drawn[i].y && a.fake.drawn[i].style == b.fake.drawn[i].style);
+    }
+}
+
+/* the hub's triangles sit on the text of their rows: the middle of a triangle is the middle of the letters (graver18's capitals are y 5..21 of the line, middle 13) */
+static void test_the_triangles_are_level_with_their_rows(void)
+{
+    enum { LETTERS_MIDDLE = 13 };
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    run(&r, KEYS(ESCAPE), PADS(idle()));
+    const char *const rows[] = { "Keyboard keys", "Controller buttons", "Controller tuning", "In-race hotkeys" };
+    CHECK_EQ_INT(r.fake.arrows, 4);
+    for (int i = 0; i < 4 && i < r.fake.arrows; i++) {
+        const Text *w = drawn_as(&r.fake, rows[i]);
+        CHECK(w != NULL);
+        if (w != NULL) CHECK_EQ_INT(r.fake.arrow_y[i] + r.fake.arrow_h[i] / 2, w->y + LETTERS_MIDDLE);
+    }
+}
+
+/* the tuning page's Defaults: a blank row before it, more than the group's gap alone */
+static void test_the_tuning_page_has_a_gap_before_defaults(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_TUNING, 0), PADS(idle()));
+    const Text *last = drawn_as(&r.fake, "Force feedback"), *defaults = drawn_as(&r.fake, "Defaults");
+    CHECK(last != NULL && defaults != NULL);
+    if (last != NULL && defaults != NULL) {
+        CHECK(defaults->y - last->y >= 28 + 8 + 10);   /* the pitch, the group's gap and the blank row */
+        CHECK(defaults->y + 21 <= BAND_BOTTOM);
+    }
+}
+
 int main(void)
 {
     test_the_hub_opens_first();
+    test_the_hub_has_a_help_section_and_a_fixed_line();
+    test_keys_in_a_race_opens_the_help_page_and_done_goes_back();
+    test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed();
+    test_the_f7_row_is_in_every_mode_with_its_label_by_mode();
+    test_the_help_page_leaves_out_the_restomod_keys_in_other_modes();
+    test_the_race_keys_are_right_aligned_and_clear_of_the_labels();
+    test_the_help_rows_stay_in_the_band();
+    test_keyboard_keys_is_one_page_again();
+    test_f8_is_top_hud_layout_in_every_mode();
+    test_keyboard_keys_has_a_gap_before_defaults();
+    test_the_hub_is_the_same_in_every_mode();
+    test_the_triangles_are_level_with_their_rows();
+    test_the_tuning_page_has_a_gap_before_defaults();
     test_the_device_row_in_each_state();
     test_left_and_right_step_through_auto_and_the_devices();
     test_cancel_puts_the_device_back_and_done_keeps_it();
