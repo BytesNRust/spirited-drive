@@ -111,7 +111,7 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 ## Help and feedback
 
 - Something wrong? [Open an issue](https://github.com/BytesNRust/spirited-drive/issues) and attach `spirited-drive.log` (**Customize Game**, page 3, **Open the log folder**). Please don't attach files from the original game.
-- [Playing](docs/playing.md) · [Settings](docs/settings.md) · [Network races](docs/online.md) · [Modding](docs/modding.md) · [Building from source](docs/building.md)
+- [Playing](docs/playing.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md) · [Network races](docs/online.md) · [Modding](docs/modding.md) · [Building from source](docs/building.md)
 
 ## Credits
 
