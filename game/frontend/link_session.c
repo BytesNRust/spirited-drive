@@ -274,7 +274,15 @@ int link_reopen_after_race(void)
     if (menu_words.mode_menu == 0 || menu_words.link_game != 1 || menu_words.link_lost != 0 || L->unknown_4bc6ac != 0 || L->session.s.server == NULL ||
         L->session.s.server->word_8 == 0)
         return 0;
-    if (net_runtime_open_game(&L->rt, &L->session.s) == 0) return 0;
+    for (size_t i = 1; i < sizeof L->stand_ins / sizeof *L->stand_ins; i++)
+        if (L->stand_ins[i] != 0) {   /* a guest left during the race: its seat is still listed and stood in for; the game stays shut as it always was */
+            port_log("tnfs net: not reopened, a guest left the race\n");
+            return 0;
+        }
+    if (net_runtime_open_game(&L->rt, &L->session.s) == 0) {
+        port_log("tnfs net: the game would not open again\n");
+        return 0;
+    }
     L->unknown_4bc6ac = 1;
     lobby_rules_forget();   /* a guest that joins is sent the rules */
     port_log("mark:net_reopen\n");

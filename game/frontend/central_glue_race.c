@@ -66,6 +66,18 @@ static void raise_unlocks(void *ctx)
 /* 00427ae0 (menu_race.c) on config.dat's image and the menus' game state: alone, this machine's player 0; in a link
  * game, the link game's words */
 static void race_finished(void *ctx);
+static int race_ran_to_end;   /* port: set by race_finished, cleared by each race that starts and by a run stopped at a checkpoint */
+static void race_drive(void *ctx, int32_t argc, char *const *argv)
+{
+    race_ran_to_end = 0;
+    cg_drive(ctx, argc, argv);
+}
+static int32_t race_next_segment(void *ctx)
+{
+    const int32_t go_on = cg_next_segment(ctx);
+    if ((int16_t)go_on == 0) race_ran_to_end = 0;   /* the run stops here: not run to its end */
+    return go_on;
+}
 static int32_t race_alone(void *ctx);
 void cg_race(void *ctx)
 {
@@ -94,15 +106,16 @@ void cg_race(void *ctx)
         &cg_g.lost_vegas, linked ? &menu_words.intro_seen : &host, linked ? &link_game.flags_a[7] : &link_done,
         unlock_level_own() ? &own_level : NULL };
     const MenuRaceOps ops = {
-        no_mode, hide, nothing, clip, nothing, cg_drive, no_mode, nothing, set_palette, no_two, no_three, no_mode,
+        no_mode, hide, nothing, clip, nothing, race_drive, no_mode, nothing, set_palette, no_two, no_three, no_mode,
         nothing, music_pick, cops, won, sound_load, race_picture, cg_circuit_results, cg_segment_results, cg_standings, cg_track_results,
-        points, cg_after_race, cg_next_segment, reset_tournament, champion, raise_unlocks, game_reset, ctx, race_finished, race_alone };
+        points, cg_after_race, race_next_segment, reset_tournament, champion, raise_unlocks, game_reset, ctx, race_finished, race_alone };
     /* port (dep59 step 5, T7g): an added track's records are kept by its id (race_records_tracks.h) from the race to the end of its results, which
      * the menus check after the drive returns */
     const TrackPiece *const piece = track_registry_piece(before.track);
     if (piece != NULL) race_records_tracks_race_set(piece->id);
+    race_ran_to_end = 0;
     menu_race(&st, &ops);
-    link_reopen_after_race();
+    if (race_ran_to_end) link_reopen_after_race();   /* port: only a race run to its end; one stopped has its own ways out */
     if (piece != NULL) race_records_tracks_race_set(NULL);
     cg_g.warrior = (int16_t)race_warrior;
     int32_t *const slot = ea_screen_slot();
@@ -128,6 +141,7 @@ static int32_t race_alone(void *ctx)
 static void race_finished(void *ctx)
 {
     (void)ctx;
+    race_ran_to_end = 1;
     port_stats_event(STATS_FIRST_RACE);
 }
 
