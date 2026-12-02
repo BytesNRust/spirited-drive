@@ -5,6 +5,7 @@
 #include "game/frontend/save_files.h"
 #include "game/race/race_camera.h"
 #include "game/race/race_forces.h"
+#include "game/sys/port_controls.h"
 #include "game/sys/port_follow.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
@@ -127,6 +128,7 @@ void drive_joy_start(int16_t *controls, int16_t german)
 {
     if (started) return;
     started = true;
+    drive_joy_choose(port_controls_load().pad_guid);   /* port: the device the Controls Setup Device row chose (controls.cfg), "" auto */
     pick(controls, german);
 }
 
