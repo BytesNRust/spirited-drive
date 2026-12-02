@@ -49,7 +49,7 @@ Dead zone 0 %, sensitivity 100 %, force feedback strength 100 %. All of it is se
 | F4 | No function | | The exe's sky toggle is off in the port. |
 | F5 | Sound off and on | On | All modes. The choice stays for the next race. |
 | F6 | Rival car markers (the coloured triangles over the other cars) on and off | On | All modes. In Restomod the choice is written to the mode's file and is the same as Customize Game, page 2, Rival car markers. In Stock and Restored it lasts the race you are in. |
-| F7 | Flips the top row's redraw and redraws its labels | | All modes. |
+| F7 | Restomod: cycles the HUD, one press per step: everything shown, the map hidden, the map, the rev counter and (in an external view) the police radar hidden, a clean screen with the top row hidden too, then back to everything. Stock and Restored: flips the top row's redraw and redraws its labels | Everything shown | Restomod: the start lights stay; M still hides and shows the map in the first three steps and does nothing in the clean screen; the step is kept for the session, not saved, and a race starts at it. Stock '96 and Restored '96 keep the original's F7. |
 | F8 | Switches the top row between its layouts; on the drag strip there is a third one, with the splits | The first layout | All modes. |
 | F9 | Asks for the replay of the race you are in (the directed replay while racing). In the dash and bumper views it also flips the dash's camera | | All modes. A recording must be running. |
 | F12 | Shows the 3D render stats overlay | Off | Restomod only. The choice is written to the mode's file (Customize Game, page 2, 3D render stats). |

@@ -15,7 +15,10 @@
 #include "game/sys/resource.h"
 #include "game/race/dash_controls.h"
 #include "game/race/dash_load.h"
+#include "game/race/hud_cycle.h"
 #include "game/race/hud_keys.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_panel.h"
 #include "game/race/race_view.h"
@@ -189,6 +192,7 @@ void drive_hud_start(DriveHud *h, RacePalette *p)
     h->dash_box = port_extras_dash_box();
     h->keys.use_parts = dash_box_start_parts((DashBox)h->dash_box);
     h->parts_pending = h->keys.use_parts == 0;
+    drive_hud_cycle_start(h);
     memset(h->map, 0, sizeof h->map);
     h->map[0] = SHAPE_8_BIT;
     h->map[4] = DRIVE_MAP_W, h->map[6] = DRIVE_MAP_H;
@@ -262,6 +266,21 @@ static void keys_take(void *ctx, int32_t kind)
     race_chase_take(k->race, &k->race->chase, kind);
 }
 
+/* port (Restomod's F7): the step the session keeps from one race to the next, not saved */
+static int cycle_kept;
+
+int drive_hud_cycle_possible(void) { return port_settings_profile() == PROFILE_RESTOMOD; }
+int drive_hud_tach_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_tach_off(h->keys.cycle); }
+int drive_hud_top_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_top_off(h->keys.cycle); }
+
+/* a race starts at the kept step in Restomod (the map off for the steps that hide it), at step 0 elsewhere */
+void drive_hud_cycle_start(DriveHud *h)
+{
+    h->restomod = drive_hud_cycle_possible();
+    h->keys.cycle = h->restomod ? cycle_kept : 0;
+    if (h->restomod && hud_cycle_map_off(h->keys.cycle)) h->keys.use_parts = 0, h->parts_pending = 1;
+}
+
 static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
 {
     uint8_t keys[0x100] = { 0 };
@@ -271,9 +290,10 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
     const HudKeysOps ops = { &calls, keys_labels, keys_parts_redraw, keys_take };
     /* no pad */
     const HudKeysInputs in = { keys, h->parts_key > 0 && h->parts_key < (int32_t)sizeof keys ? h->parts_key : 0, 0,
-                               { 0, 0 }, 0, 0 };
+                               { 0, 0 }, 0, 0, h->restomod, dash_box_start_parts((DashBox)h->dash_box) };
     h->keys.view_changed = *h->view_changed;
     hud_keys(&ops, &h->hud, &h->keys, race, &in);
+    if (h->restomod != 0) cycle_kept = h->keys.cycle;
     *h->view_changed = h->keys.view_changed;  /* 00511fec: 999 after F9, 0044cc74 makes it 1 for the next frame */
 }
 
