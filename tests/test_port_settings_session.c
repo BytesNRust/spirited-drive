@@ -218,8 +218,26 @@ static void test_a_stock_or_restored_host_sends_no_night(void)
     clear_files();
 }
 
+/* port (online): the host composes its Warrior as its Control Central offers it: the mode's switch or the level (1 and up), and says so (warrior_sent) */
+static void test_the_host_sends_its_warrior(void)
+{
+    clear_files();
+    CHECK(port_profile_select(PROFILE_STOCK));   /* config.dat's level (the stub's blank one: 0) and the mode's own switch */
+    static const uint8_t records[SESSION_SLOTS * 0x40];
+    SessionRules r;
+    link_rules_compose(records, 0, &r);
+    CHECK(r.warrior_sent == 1 && r.warrior == 0);
+    PortExtras e = port_extras_load();
+    e.warrior = 1;
+    CHECK(port_extras_save(&e));
+    link_rules_compose(records, 0, &r);
+    CHECK(r.warrior_sent == 1 && r.warrior == 1);
+    clear_files();
+}
+
 int main(void)
 {
+    test_the_host_sends_its_warrior();
     test_a_night_host_gives_a_night_race();
     test_a_stock_or_restored_host_sends_no_night();
     test_the_host_decides_the_snow();

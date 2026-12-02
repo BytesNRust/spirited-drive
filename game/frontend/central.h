@@ -198,6 +198,8 @@ typedef struct ControlCentralState {
     const int16_t *restomod;       /* port (dep120): 1 in Restomod, where the Warrior's card opens its page and the carousel reaches it with no edition too;
                                     * NULL: not */
     int16_t *left;                 /* port: set to 1 when a link game's Control Central is left on purpose (Esc and Yes): the front end goes to Multiplayer then; NULL: not asked */
+    const int16_t *warrior_host;   /* port (online): a guest in a host's game: 1 or 0 the host's Warrior (its session rules), which the level of the guest's own
+                                    * mode and file do not change; -1 or NULL the host did not say or no link game: the own */
 } ControlCentralState;
 
 /* 00432ff4: Control Central. The pointer, the arrows, Enter / space / the left button pick and change the

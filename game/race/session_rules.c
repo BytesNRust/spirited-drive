@@ -19,6 +19,7 @@ int session_rules_put(const SessionRules *r, uint8_t out[SESSION_RULES_SIZE])
     memcpy(out + SESSION_PAINT_AT, r->paint, SESSION_SLOTS);
     out[SESSION_SNOW_AT] = r->snow_weather;
     out[SESSION_MIRROR_AT] = r->mirror, out[SESSION_RALLY_AT] = r->rally;
+    out[SESSION_WARRIOR_AT] = r->warrior;
     return SESSION_RULES_SIZE;
 }
 
@@ -30,7 +31,9 @@ int session_rules_get(const uint8_t *d, size_t size, SessionRules *out)
     const int has_variants = d[SESSION_VERSION_AT] >= 3;   /* a version 2 record is 30 bytes: the guest keeps its own */
     if (has_variants && (size < SESSION_RULES_SIZE_V3 || d[SESSION_MIRROR_AT] > 1 || d[SESSION_RALLY_AT] > 1)) return 0;
     const int has_night = d[SESSION_VERSION_AT] >= 4;   /* a version 3 record is 32 bytes: its dusk is a dusk */
-    if (has_night && (size < SESSION_RULES_SIZE || d[SESSION_NIGHT_AT] > 1)) return 0;
+    if (has_night && (size < SESSION_RULES_SIZE_V4 || d[SESSION_NIGHT_AT] > 1)) return 0;
+    const int has_warrior = d[SESSION_VERSION_AT] >= 5;   /* a version 4 record is 33 bytes: the guest keeps its own */
+    if (has_warrior && (size < SESSION_RULES_SIZE || d[SESSION_WARRIOR_AT] > 1)) return 0;
     if (d[SESSION_MODE_AT] > SESSION_RESTOMOD || d[SESSION_DIFFICULTY_AT] > 2 || d[SESSION_WEATHER_AT] >= WEATHER_COUNT) return 0;
     if (d[12] > 1 || d[13] > 1 || d[14] > 2 || d[15] > 1 || d[16] > 7 || d[17] > 1 || d[18] > 1 || d[19] > 2 || d[20] > 2) return 0;
     SessionRules r;
@@ -41,10 +44,13 @@ int session_rules_get(const uint8_t *d, size_t size, SessionRules *out)
     memcpy(r.paint, d + SESSION_PAINT_AT, SESSION_SLOTS);
     r.snow_weather = has_snow ? d[SESSION_SNOW_AT] : 0;
     r.variants = (uint8_t)has_variants;
+    r.warrior = has_warrior ? d[SESSION_WARRIOR_AT] : 0, r.warrior_sent = (uint8_t)has_warrior;
     r.mirror = has_variants ? d[SESSION_MIRROR_AT] : 0, r.rally = has_variants ? d[SESSION_RALLY_AT] : 0;
     *out = r;
     return 1;
 }
+
+int session_rules_warrior(const SessionRules *rules, int own) { return rules != NULL && rules->warrior_sent != 0 ? rules->warrior != 0 : own != 0; }
 
 static SessionRules active;
 static int has_active;

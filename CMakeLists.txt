@@ -2376,6 +2376,11 @@ if(NOT EMSCRIPTEN)
         # a host that cancels its game's Control Central, goes Back from Multiplayer and starts a single player race: no link game left (0.13.0's host cancel bug)
         add_test(NAME net_host_back_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/net_host_back_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 600 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
+        # the host's Warrior decides for the session (session_rules.h): its Warrior off, a guest whose own mode and level would offer it picks its car with the arrows and
+        # they go past it (no car 11); on the build before it the guest reached it
+        add_test(NAME net_warrior_host_off COMMAND env WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no WARRIOR_WAIT=15000 BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_off)
+        set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)   # as the net_quit_ ones: a race under ASan on a loaded Mac took over 900 s
         foreach(leaver client:15340 host:15360)
             string(REPLACE ":" ";" leaver ${leaver})
             list(GET leaver 0 leaver_name)
