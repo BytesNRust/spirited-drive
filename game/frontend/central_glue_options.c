@@ -1,6 +1,7 @@
 /* The Control Central glue's Options, Controls and Audio screens (central_glue.c's fourth part). */
 #include "game/sys/usage_counts.h"
 #include "game/frontend/central_glue_private.h"
+#include "game/viewer/drive_joy.h"
 
 static const uint16_t OPT_AT[OPT_SHORTS] = { 0x97, 0x8d, 0x99, 0x8f, 0x6d, 0x95, 0x91, 0x9b, 0xad, 0xb1, 0xb3, 0x77 };
 int16_t cg_opt[OPT_SHORTS];
@@ -96,7 +97,27 @@ static int fake_pad(RawPad *out)
     }
     return 1;
 }
-static int32_t pad_raw(void *ctx, RawPad *out) { (void)ctx; return fake_pad(out) || platform_joy_raw(0, out); }
+/* the pad the game plays with: the one the Device row chose (or auto picked), not just the first */
+static int32_t pad_raw(void *ctx, RawPad *out)
+{
+    (void)ctx;
+    const JoyStart *const start = drive_joy_state();
+    return fake_pad(out) || platform_joy_raw(start != NULL && start->found ? start->device : 0, out);
+}
+/* the Controls Setup hub's Device row: the devices drive_joy lists and the choice it plays with */
+static int32_t plus_devices(void *ctx, ControlsDevice *out, int32_t max)
+{
+    (void)ctx;
+    DriveJoyDevice list[8];
+    const int n = drive_joy_devices(list, max < 8 ? max : 8);
+    for (int i = 0; i < n; i++) {
+        snprintf(out[i].guid, sizeof out[i].guid, "%s", list[i].guid);
+        snprintf(out[i].name, sizeof out[i].name, "%s", list[i].name);
+        out[i].in_use = list[i].in_use;
+    }
+    return n;
+}
+static void plus_choose(void *ctx, const char *guid) { (void)ctx; drive_joy_choose(guid); }
 /* port: the configuration screens' clean background for the controls' pages 2 and 3, the same one the Graphics and
  * CUSTOMIZE screens use (glue_own_bgnd's copy, shared) */
 static int32_t controls_bgnd(void *ctx, uint8_t pixels[CONTROLS_BGND_W * CONTROLS_BGND_H], uint8_t palette[768])
@@ -135,8 +156,8 @@ void cg_controls(void *ctx, int32_t mode)
         controls_bgnd, glue_own_bgnd_shape, own_plus_text, own_title_text, own_header_text,
         /* port: the keyboard page's capture and key names, and the pages' subtitle */
         plus_key_down, plus_key_name, cg_own_subtitle_text, cg_own_note_text,
-        /* port: the hub's Device row (the device list is not hooked in yet: the row says if a pad is there) */
-        NULL,
+        /* port: the hub's Device row */
+        plus_devices, plus_choose,
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled } };
     controls_menu(&st, mode, &ops);

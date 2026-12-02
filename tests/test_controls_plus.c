@@ -27,7 +27,7 @@ enum { PLAIN = 0, SMOOTH = 1, HEADER = 2, TITLE = 3, SUBTITLE = 4, NOTE = 5 };
 #define HOLD(sc) ((sc) << 16)
 enum { RELEASE = 0x7fff0000 };
 
-typedef struct Text { char text[40]; int kind; int32_t y; } Text;
+typedef struct Text { char text[64]; int kind; int32_t y; int style; } Text;
 
 typedef struct Fake {
     const int *keys;
@@ -45,6 +45,10 @@ typedef struct Fake {
     int held;                /* the scancode f_key_down answers for (0: none) */
     int in_page;             /* the last thing drawn was one of the three pages (a subtitle), not the hub (its "Controller" header) */
     int hub_pads;            /* the hub's Test row reads the pads one after the other too (else it sees the first, and the script is for the page's capture) */
+    ControlsDevice devs[4];  /* what plus_devices lists */
+    int ndevs;
+    char chose_last[34];     /* the last guid plus_choose got ("" for auto) */
+    int chose_calls;
     int finish;              /* the script's end leaves the whole screen with Done (quit) instead of pressing Escape */
     int16_t quit;
 } Fake;
@@ -98,21 +102,24 @@ static int32_t f_deadline(void *ctx)
     if (f->quit) return 1;   /* the script ended with finish: whatever waits stops waiting */
     return f->deadline_calls != 0 && ++f->deadline_next >= f->deadline_calls;
 }
+static int f_style_now;
 static void f_record(Fake *f, int kind, const char *text, int32_t y)
 {
     if (f->drawn_count >= 256) return;
     Text *t = &f->drawn[f->drawn_count++];
     snprintf(t->text, sizeof t->text, "%s", text);
-    t->kind = kind, t->y = y;
+    t->kind = kind, t->y = y, t->style = f_style_now;
 }
 static void f_text(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
 {
-    (void)style, (void)x;
+    (void)x;
+    f_style_now = style;
     f_record(ctx, PLAIN, text, y);
 }
 static void f_smooth(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
 {
-    (void)style, (void)x;
+    (void)x;
+    f_style_now = style;
     f_record(ctx, SMOOTH, text, y);
 }
 static void f_note(void *ctx, const char *text, int32_t x, int32_t y)
@@ -175,6 +182,19 @@ static int32_t f_pad(void *ctx, RawPad *out)
     *out = f->pads[f->pad_next < f->pad_count ? f->pad_next++ : f->pad_count - 1];
     return 1;
 }
+static int32_t f_devices(void *ctx, ControlsDevice *out, int32_t max)
+{
+    Fake *f = ctx;
+    int n = 0;
+    for (; n < f->ndevs && n < max; n++) out[n] = f->devs[n];
+    return n;
+}
+static void f_choose(void *ctx, const char *guid)
+{
+    Fake *f = ctx;
+    snprintf(f->chose_last, sizeof f->chose_last, "%s", guid);
+    f->chose_calls++;
+}
 static void f_save(void *ctx, const PortControls *c) { (void)ctx, (void)c; }
 
 static int shown(const Fake *f, const char *text)
@@ -204,7 +224,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_text_width = f_text_width, .plus_panel = f_panel, .plus_save = f_save, .pad_raw = f_pad,
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
-        .plus_subtitle = f_subtitle, .plus_note = f_note };
+        .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose };
     return o;
 }
 
@@ -875,9 +895,113 @@ static void test_left_and_right_do_nothing_on_the_hub(void)
     CHECK(!shown(&r.fake, "Dead zone") && !shown(&r.fake, "Steer left"));
 }
 
+/* ---- the Device row ---- */
+static void add_device(Run *r, const char *guid, const char *name, int in_use)
+{
+    ControlsDevice *d = &r->fake.devs[r->fake.ndevs++];
+    snprintf(d->guid, sizeof d->guid, "%s", guid), snprintf(d->name, sizeof d->name, "%s", name);
+    d->in_use = in_use;
+}
+
+/* the style a drawn text had (0 cream, 1 yellow, 2 red), -1 when it was not drawn */
+static int style_of(const Fake *f, const char *text)
+{
+    for (int i = 0; i < f->drawn_count; i++)
+        if (strcmp(f->drawn[i].text, text) == 0) return f->drawn[i].style;
+    return -1;
+}
+
+static void test_the_device_row_in_each_state(void)
+{
+    Run a = { .port = port_controls_defaults(), .three = 1 };
+    add_device(&a, "AA", "Xbox Wireless Controller", 1);
+    run(&a, KEYS(ESCAPE), PADS(idle()));
+    CHECK(shown(&a.fake, "Auto: Xbox Wireless Controller"));
+    CHECK(style_of(&a.fake, "Auto: Xbox Wireless Controller") != 2);
+    Run n = { .port = port_controls_defaults(), .three = 1 };
+    run(&n, KEYS(ESCAPE), PADS(idle()));
+    CHECK(shown(&n.fake, "Auto: none connected"));
+    CHECK_EQ_INT(style_of(&n.fake, "Auto: none connected"), 2);   /* red */
+    Run c = { .port = port_controls_defaults(), .three = 1 };
+    add_device(&c, "AA", "Xbox Wireless Controller", 1), add_device(&c, "BB", "DualSense Wireless Controller", 0);
+    snprintf(c.port.pad_guid, sizeof c.port.pad_guid, "BB"), snprintf(c.port.pad_name, sizeof c.port.pad_name, "DualSense Wireless Controller");
+    run(&c, KEYS(ESCAPE), PADS(idle()));
+    CHECK(shown(&c.fake, "DualSense Wireless Controller"));
+    CHECK(style_of(&c.fake, "DualSense Wireless Controller") != 2);
+    Run m = { .port = port_controls_defaults(), .three = 1 };
+    add_device(&m, "AA", "Xbox Wireless Controller", 1);
+    snprintf(m.port.pad_guid, sizeof m.port.pad_guid, "ZZ"), snprintf(m.port.pad_name, sizeof m.port.pad_name, "Old Pad");
+    run(&m, KEYS(ESCAPE), PADS(idle()));
+    CHECK(shown(&m.fake, "Old Pad (not connected)"));
+    CHECK_EQ_INT(style_of(&m.fake, "Old Pad (not connected)"), 2);
+}
+
+static void test_left_and_right_step_through_auto_and_the_devices(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&r, "AA", "Xbox Wireless Controller", 1), add_device(&r, "BB", "DualSense Wireless Controller", 0);
+    run(&r, KEYS(RIGHT, 0), PADS(idle()));   /* Device is the first row: Right is the next of Auto, Xbox, DualSense */
+    CHECK(strcmp(r.port.pad_guid, "AA") == 0 && strcmp(r.port.pad_name, "Xbox Wireless Controller") == 0);
+    CHECK(strcmp(r.fake.chose_last, "AA") == 0);   /* it takes effect at once */
+    Run s = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&s, "AA", "Xbox Wireless Controller", 1), add_device(&s, "BB", "DualSense Wireless Controller", 0);
+    run(&s, KEYS(RIGHT, 0, RIGHT, 0, RIGHT, 0), PADS(idle()));   /* ... and round to Auto again */
+    CHECK_EQ_INT(s.port.pad_guid[0], '\0');
+    CHECK_EQ_INT(s.port.pad_name[0], '\0');
+    CHECK_EQ_INT(s.fake.chose_last[0], '\0');
+    CHECK_EQ_INT(s.fake.chose_calls, 3);
+    Run l = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&l, "AA", "Xbox Wireless Controller", 1), add_device(&l, "BB", "DualSense Wireless Controller", 0);
+    run(&l, KEYS(LEFT, 0), PADS(idle()));   /* Left from Auto is the last device */
+    CHECK(strcmp(l.port.pad_guid, "BB") == 0);
+    Run e = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&e, "AA", "Xbox Wireless Controller", 1);
+    run(&e, KEYS(ENTER, 0), PADS(idle()));   /* Enter on Device steps forward too */
+    CHECK(strcmp(e.port.pad_guid, "AA") == 0);
+    Run none = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&none, KEYS(RIGHT, 0), PADS(idle()));   /* nothing to choose: stays auto */
+    CHECK_EQ_INT(none.port.pad_guid[0], '\0');
+    CHECK_EQ_INT(none.fake.chose_calls, 0);
+}
+
+static void test_cancel_puts_the_device_back_and_done_keeps_it(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    add_device(&r, "AA", "Xbox Wireless Controller", 1);
+    run(&r, KEYS(RIGHT, 0, ESCAPE), PADS(idle()));   /* chosen, then Cancel at the hub */
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);
+    CHECK_EQ_INT(r.fake.chose_last[0], '\0');          /* the game goes back to what it played with at the start (the caller puts the setting back) */
+    Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&d, "AA", "Xbox Wireless Controller", 1);
+    run(&d, KEYS(RIGHT, 0), PADS(idle()));
+    CHECK_EQ_INT(d.result, CONTROLS_PAGE_DONE);
+    CHECK(strcmp(d.port.pad_guid, "AA") == 0 && strcmp(d.fake.chose_last, "AA") == 0);
+}
+
+static void test_the_defaults_keep_the_device(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&r, "AA", "Xbox Wireless Controller", 1);
+    snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "AA"), snprintf(r.port.pad_name, sizeof r.port.pad_name, "Xbox Wireless Controller");
+    r.port.deadzone = 20, r.port.custom = 1;
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
+    CHECK_EQ_INT(r.port.deadzone, 0);
+    CHECK(strcmp(r.port.pad_guid, "AA") == 0 && strcmp(r.port.pad_name, "Xbox Wireless Controller") == 0);
+    Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    snprintf(t.port.pad_guid, sizeof t.port.pad_guid, "AA"), snprintf(t.port.pad_name, sizeof t.port.pad_name, "Xbox Wireless Controller");
+    t.port.deadzone = 20, t.port.custom = 1;
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
+    CHECK_EQ_INT(t.port.deadzone, 0);
+    CHECK(strcmp(t.port.pad_guid, "AA") == 0);
+}
+
 int main(void)
 {
     test_the_hub_opens_first();
+    test_the_device_row_in_each_state();
+    test_left_and_right_step_through_auto_and_the_devices();
+    test_cancel_puts_the_device_back_and_done_keeps_it();
+    test_the_defaults_keep_the_device();
     test_the_hub_says_default_or_changed();
     test_the_test_row_follows_the_pad();
     test_each_row_opens_its_page();

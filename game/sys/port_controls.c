@@ -165,6 +165,21 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
             if (parse_scancode(value, &code)) c->key[k] = code, c->keys_custom = 1;
             return;
         }
+    if (strcmp(key, "pad_device") == 0) {
+        size_t n = strlen(value);
+        int ok = n > 0 && n < PAD_GUID_SIZE;
+        for (size_t i = 0; ok && i < n; i++) ok = (value[i] >= '0' && value[i] <= '9') || (value[i] >= 'a' && value[i] <= 'f') || (value[i] >= 'A' && value[i] <= 'F');
+        if (ok) memcpy(c->pad_guid, value, n + 1);
+        else c->pad_guid[0] = '\0';   /* auto, empty or not a GUID */
+        return;
+    }
+    if (strcmp(key, "pad_name") == 0) {
+        size_t n = strlen(value);
+        int ok = n > 0 && n < PAD_NAME_SIZE;
+        for (size_t i = 0; ok && i < n; i++) ok = (unsigned char)value[i] >= 0x20 && (unsigned char)value[i] != 0x7f;
+        if (ok) memcpy(c->pad_name, value, n + 1);
+        return;
+    }
     if (strcmp(key, "deadzone") == 0) apply_number(&c->deadzone, value, 0, DEADZONE_MAX);
     else if (strcmp(key, "sensitivity") == 0) apply_number(&c->sensitivity, value, SENSITIVITY_MIN, SENSITIVITY_MAX);
     else if (strcmp(key, "ffb_strength") == 0) apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
@@ -240,6 +255,7 @@ static PortControls parse(const char *text, size_t size, int *plain)
         }
     }
     fold_steer(&c, &seen);
+    if (c.pad_guid[0] == '\0') c.pad_name[0] = '\0';   /* a name without a GUID chooses nothing */
     return c;
 }
 
@@ -290,7 +306,13 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
     const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nffb_strength=%d\n",
                            c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->ffb_strength);
     if (n < 0 || (size_t)n >= size - used) return 0;
-    return used + (size_t)n;
+    used += (size_t)n;
+    if (c->pad_guid[0] != '\0') {   /* auto writes nothing: a controls.cfg of before stays as it was */
+        const int m = snprintf(out + used, size - used, "pad_device=%s\npad_name=%s\n", c->pad_guid, c->pad_name);
+        if (m < 0 || (size_t)m >= size - used) return 0;
+        used += (size_t)m;
+    }
+    return used;
 }
 
 void port_controls_key_defaults(const int16_t *config, int german, int out[PKEY_COUNT])
