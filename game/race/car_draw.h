@@ -22,6 +22,7 @@ enum {
     CAR_FAR_Z = 0x1900,          /* past this, the low detail model */
     CAR_MIRROR_MAX_Z = 0x2100,   /* the rear view mirror pass */
     CAR_MIRROR_FAR_Z = 0xa00,
+    CAR_ROAD_DEPTH_PER_SEGMENT = 857,   /* the road's depth a segment drawn, about (modern_look.c's fog end is 780 of it): 28 segments are the exe's cut, 56 Ultra's */
     CAR_ALWAYS_NEAR_SLOT = 2     /* the slot (the police car's) that never drops to the low model in the view */
 };
 
@@ -30,6 +31,9 @@ enum {
  * for it. Automatic (no port.cfg key): TNFS_CAR_DRAW_DISTANCE=0 is a dev override that keeps the exe's distances, and a render scale of 1 is the exe's anyway. The distances for `scale`: the cut (CAR_MAX_Z) and the low detail model's (CAR_FAR_Z). */
 void car_draw_set_distance_scale(int32_t scale);
 int32_t car_draw_max_z(int32_t scale);
+/* port (Restomod '26, set each frame): the segments the road is drawn to, 8..56; the cut then follows them (one segment past the road's end, in the fog) instead of the render scale, so a car comes into
+ * view where the road does. 0 (Stock, Restored, no race): the exe's cut, by the render scale. The mirror's own cut (CAR_MIRROR_MAX_Z) stays. */
+void car_draw_set_road_reach(int32_t segments);
 int32_t car_draw_far_z(int32_t scale);
 /* the scale set (1 when none): the race's own car draw (car_render.c) takes its cut and low detail distances from it too */
 int32_t car_draw_distance_scale(void);

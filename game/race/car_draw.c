@@ -86,7 +86,14 @@ static int32_t distance_scale = 1;   /* port: car_draw_set_distance_scale */
 
 void car_draw_set_distance_scale(int32_t scale) { distance_scale = scale < 1 ? 1 : scale > 3 ? 3 : scale; }
 int32_t car_draw_distance_scale(void) { return distance_scale; }
-int32_t car_draw_max_z(int32_t scale) { return CAR_MAX_Z * (scale < 1 ? 1 : scale > 3 ? 3 : scale); }
+static int32_t road_segments;   /* port: car_draw_set_road_reach */
+
+void car_draw_set_road_reach(int32_t segments) { road_segments = segments < 0 ? 0 : segments; }
+int32_t car_draw_max_z(int32_t scale)
+{
+    if (road_segments > 0) return (road_segments + 1) * CAR_ROAD_DEPTH_PER_SEGMENT;
+    return CAR_MAX_Z * (scale < 1 ? 1 : scale > 3 ? 3 : scale);
+}
 int32_t car_draw_far_z(int32_t scale) { return CAR_FAR_Z * (scale < 1 ? 1 : scale > 3 ? 3 : scale); }
 
 static int all_high;   /* port: car_draw_set_all_high */
