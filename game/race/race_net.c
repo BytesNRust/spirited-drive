@@ -336,6 +336,19 @@ int32_t race_net_host_start(const RaceNetHostOps *ops, RaceNetHost *h, const uin
     return 1;
 }
 
+void race_net_reopen(RaceNetReopen *r)
+{
+    r->dropped = 0;
+    r->unknown_4bc6ac = 1;
+    r->joined = 0;
+    r->counted = 0;
+    r->counts.unknown_4bc6d8 = 1, r->counts.unknown_4bc6da = 0;
+    r->queue_head = 0, r->unknown_50a36c = 0, r->queue_count = 0;
+    put_state_word(r->state, RACE_NET_AT_TO, 0);
+    put_state_word(r->state, RACE_NET_AT_HUMANS, 1);
+    put_state_word(r->state, RACE_NET_AT_OTHERS, 0);
+}
+
 static uint32_t net_text(const RaceNetConnect *c, uint32_t english, uint32_t german) { return c->german != 0 ? german : english; }
 
 int32_t race_net_connect(const RaceNetConnectOps *ops, RaceNetConnect *c, const uint8_t *address)

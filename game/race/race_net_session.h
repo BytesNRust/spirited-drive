@@ -51,6 +51,19 @@ typedef struct {
  * Strings copied up to their NUL (port guard: within the destination). */
 int32_t race_net_host_start(const RaceNetHostOps *ops, RaceNetHost *h, const uint8_t *name);
 
+/* port: a host whose last guest left the race takes joins again. The words are those race_net_host_start leaves a new game with, nobody
+ * joined and this machine alone, and 004bc6ac 1 (the lobby's rules: a guest leaving no longer ends the game) */
+typedef struct {
+    int16_t dropped;                  /* 0052b314 */
+    int16_t unknown_4bc6ac;
+    int32_t joined;                   /* 0050a5a8 */
+    uint16_t counted;                 /* port: the entries already off the counts (race_net_drop) */
+    RaceNetCounts counts;             /* 004bc6d8 / 004bc6da */
+    int32_t queue_head, unknown_50a36c, queue_count;  /* 0050a368, 0050a36c, 0050a370 */
+    uint8_t *state;                   /* 004f8164: RACE_NET_STATE bytes */
+} RaceNetReopen;
+void race_net_reopen(RaceNetReopen *r);
+
 /* The connection's messages (00467214's text; the German ones when 0052b31c) and how long they stay (-1 until the
  * next one) */
 enum {

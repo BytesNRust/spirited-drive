@@ -266,3 +266,28 @@ void link_give_up(void)
 }
 
 void link_close(void) { link_give_up(); }
+
+/* port: a host whose guests are all gone when its race ends (its game was shut at the start) stays in it: the seats of the gone are closed and
+ * forgotten, and the game takes joins again as a new one does. 0 when this is not that host, or the game would not open: the race is then given up as
+ * it always was. */
+int link_reopen_alone(void)
+{
+    if (menu_words.mode_menu == 0 || menu_words.link_game != 1 || menu_words.link_lost == 0 || L->unknown_4bc6ac != 0 || L->joined != 0 ||
+        L->session.s.server == NULL)
+        return 0;
+    for (int i = 0; i < RACE_NET_ENTRIES; i++)
+        if (L->entries[i].unknown_00 != 0) link_forget(L->entries[i].name);
+    link_shut_down();
+    RaceNetReopen r = { menu_words.link_lost, (int16_t)L->unknown_4bc6ac, L->joined, L->counted, L->counts, L->queue.head, L->queue.tail, L->queue.count,
+                        L->state };
+    race_net_reopen(&r);
+    menu_words.link_lost = r.dropped, L->unknown_4bc6ac = r.unknown_4bc6ac, L->joined = r.joined, L->counted = r.counted, L->counts = r.counts;
+    L->queue.head = r.queue_head, L->queue.tail = r.unknown_50a36c, L->queue.count = r.queue_count;
+    if (net_runtime_open_game(&L->rt, &L->session.s) == 0) {
+        menu_words.link_lost = 1, L->unknown_4bc6ac = 0;
+        return 0;
+    }
+    link_entries_sync();
+    port_log("mark:net_reopen\n");
+    return 1;
+}

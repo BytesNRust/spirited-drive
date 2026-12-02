@@ -395,7 +395,9 @@ int32_t net_runtime_shut_game(NetRuntime *rt, NetSession *s, int32_t release)
 int32_t net_runtime_open_game(NetRuntime *rt, NetSession *s)
 {
     refresh_clock(rt);
-    return net_open_game(&rt->open_game, &rt->check, s);
+    const int32_t ok = net_open_game(&rt->open_game, &rt->check, s);
+    if (ok != 0 && rt->packet_started == 0) net_packet_start(&rt->start);   /* port: a race's shutdown stopped the packets; a joiner's link needs them */
+    return ok;
 }
 
 int32_t net_runtime_get_games(NetRuntime *rt, NetSession *s, const NetGamesCallback *cb, int32_t timeout)

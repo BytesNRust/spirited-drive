@@ -3,6 +3,7 @@
 #include "game/frontend/credits_pages.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/unlock_level.h"
+#include "game/frontend/link_game.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/race_records_tracks.h"
 #include "game/sys/track_registry.h"
@@ -65,6 +66,7 @@ static void raise_unlocks(void *ctx)
 /* 00427ae0 (menu_race.c) on config.dat's image and the menus' game state: alone, this machine's player 0; in a link
  * game, the link game's words */
 static void race_finished(void *ctx);
+static int32_t race_alone(void *ctx);
 void cg_race(void *ctx)
 {
     (void)ctx;
@@ -94,7 +96,7 @@ void cg_race(void *ctx)
     const MenuRaceOps ops = {
         no_mode, hide, nothing, clip, nothing, cg_drive, no_mode, nothing, set_palette, no_two, no_three, no_mode,
         nothing, music_pick, cops, won, sound_load, race_picture, cg_circuit_results, cg_segment_results, cg_standings, cg_track_results,
-        points, cg_after_race, cg_next_segment, reset_tournament, champion, raise_unlocks, game_reset, ctx, race_finished };
+        points, cg_after_race, cg_next_segment, reset_tournament, champion, raise_unlocks, game_reset, ctx, race_finished, race_alone };
     /* port (dep59 step 5, T7g): an added track's records are kept by its id (race_records_tracks.h) from the race to the end of its results, which
      * the menus check after the drive returns */
     const TrackPiece *const piece = track_registry_piece(before.track);
@@ -112,6 +114,13 @@ void cg_race(void *ctx)
     cg_races_from_state();
     cg_extras_apply();   /* port: get_race zeroes the variants; the next race from the same Control Central keeps them */
     cg_tournament_variants_apply();
+}
+
+/* port: the host's last guest left the race: it stays in its game (link_reopen_alone) */
+static int32_t race_alone(void *ctx)
+{
+    (void)ctx;
+    return link_reopen_alone();
 }
 
 /* port: a race run to its end (not one given up or lost): the first one of an install is counted, if the switch is On */

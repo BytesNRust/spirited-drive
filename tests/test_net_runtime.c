@@ -437,6 +437,40 @@ static void test_reopen_after_race(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* the race's links shut down when it ends (shutdown stops the packet layer): the game opened again takes a joiner's link as the first did */
+static void test_reopen_with_links(void)
+{
+    start_pair(1);
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);
+    CHECK_EQ_INT(net_runtime_close(&client, &ch), 1);   /* the guest is another machine: its packet layer is not the host's */
+    net_runtime_shutdown(&host);
+    CHECK(hh.conn == NULL && ch.conn == NULL);
+    for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
+    CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 1);
+
+    Found f = { 0 };
+    const NetGamesCallback cb = { &f, found_game };
+    CHECK(net_runtime_get_games(&client, &cs.s, &cb, 200) != 0);
+    join(&cs, f.address);
+    CHECK(cs.s.joined != 0);
+    memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch);
+    hh.session = &hs.s, hh.address = host_peer, hh.deliver = deliver;
+    ch.session = &cs.s, ch.address = client_peer, ch.deliver = deliver;
+    memcpy(client_peer, cs.s.address, NET_ADDRESS);
+    host_opening = 0;
+    CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
+    for (int i = 0; i < 2000 && (hh.conn == NULL || hh.open == 0); i++) yield(NULL);
+    CHECK(hh.conn != NULL && hh.open != 0);
+    CHECK_EQ_INT(net_runtime_send(&client, &ch, (const uint8_t *)"again", 6), 1);
+    got_n[0] = 0;
+    CHECK_EQ_INT(wait_for(&got_n[0]), 1);
+    net_runtime_shutdown(&client);
+    net_runtime_shutdown(&host);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 /* killnetservice with the links still up closes them instead of waiting for ever */
 static void test_kill_service_with_links_up(void)
 {
@@ -470,5 +504,6 @@ int main(void)
     test_leave_a_shut_game();
     test_kill_service_with_links_up();
     test_reopen_after_race();
+    test_reopen_with_links();
     return TEST_REPORT();
 }

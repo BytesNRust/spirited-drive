@@ -39,6 +39,9 @@ typedef struct MenuRaceOps {
     void *ctx;
     /* port, after ctx so the original's initializers leave it NULL: a race that was run to its end (the FINISHED branch), not one given up or lost */
     void (*finished)(void *ctx);
+    /* port, last likewise: a link game given up (0052b314 set) whose guests are all gone; 1 when the host stays in its game, the word cleared and its
+     * game open again: the race ends as one given up, with its screens, and Control Central follows */
+    int32_t (*alone)(void *ctx);
 } MenuRaceOps;
 
 enum { MENU_RACE_IMAGE = 0x5f52, MENU_RACE_GAME = 0x5bc, MENU_RACE_GHOST = 100, MENU_RACE_TIMES = 7 };

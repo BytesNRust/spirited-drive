@@ -232,7 +232,7 @@ void menu_race(const MenuRaceState *st, const MenuRaceOps *ops)
         memcpy(st->game + SETUP_KEPT, st->image + SETUP, SETUP_SIZE);
         memcpy(st->game + CONTROLS_KEPT, st->image + CONTROLS, CONTROLS_SIZE);
         run_race(st, argv, black, ops);
-        if (*st->link_lost) {
+        if (*st->link_lost && !(ops->alone != NULL && ops->alone(ops->ctx) != 0)) {
             *st->net_off = 0;
             ops->music_pick(ops->ctx);
             return;
