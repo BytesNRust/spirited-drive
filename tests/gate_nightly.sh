@@ -66,14 +66,17 @@ says run=false full=true
 plan EVENT=schedule FULL=true FAKE_GH_FAILS=1
 says run=true   # not known: run it, never skip on a doubt
 
-# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (a candidate's, or a full one on main) and a green Checks run by hand (Windows and macOS)
+# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (the queue's, a candidate's, or a full one on main), a green Checks run (the queue's or by hand) and macOS green (macos-main.yml's run, or the Macs of a candidate's or a full Gate)
 cat > "$work/gh_rel" <<'SH'
 #!/bin/sh
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case "$*" in
 *"-w nightly-checks.yml"*) [ -z "${FAKE_CHECKS_NIGHT:-}" ] || echo "$FAKE_CHECKS_NIGHT" ;;
+*"-w macos-main.yml"*) echo "${FAKE_MAC-0}" ;;
+*"-w checks.yml -e merge_group"*) echo "${FAKE_CHECKS_QUEUE-0}" ;;
 *"-w checks.yml"*) echo "${FAKE_CHECKS:-0}" ;;
+*"-w gate.yml -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;
 *"--branch gate-candidate"*) echo "${FAKE_CANDIDATE-0}" ;;
 *"--commit"*) [ -z "${FAKE_TITLES:-}" ] || echo "$FAKE_TITLES" ;;
 *) [ -z "${FAKE_NIGHT:-}" ] || echo "$FAKE_NIGHT" ;;
@@ -111,6 +114,23 @@ release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
 [ $rc -eq 2 ] || fail "an answer that is no count passed for green Checks (status $rc): $out"
+# the queue's group is Linux only: its Gate and Checks, and macOS green from macos-main.yml (or the Macs of a full Gate)
+release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 FAKE_MAC=1
+[ $rc -eq 0 ] || fail "the queue's Gate and Checks and a green macOS on main are status $rc: $out"
+for word in "-w gate.yml -e merge_group --commit $sha --status success" "-w checks.yml -e merge_group --commit $sha --status success" "-w macos-main.yml --commit $sha --status success"; do
+    grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
+done
+release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1
+[ $rc -eq 1 ] || fail "released with no macOS run on the commit (status $rc): $out"
+printf '%s\n' "$out" | grep -q 'no green macOS' || fail "a missing macOS run is not said: $out"
+release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 "FAKE_TITLES=Gate · full"
+[ $rc -eq 0 ] || fail "the Macs of a full Gate do not count for macOS (status $rc): $out"
+release FAKE_QUEUE=1 FAKE_MAC=1
+[ $rc -eq 1 ] || fail "released with no Checks run (status $rc): $out"
+release FAKE_CHECKS_QUEUE=1 FAKE_MAC=1
+[ $rc -eq 1 ] || fail "released with no Gate (status $rc): $out"
+release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 FAKE_MAC=x
+[ $rc -eq 2 ] || fail "an answer that is no count passed for macOS (status $rc): $out"
 
 # the pictures' reference and the menus meant to differ (gate_base.sh), in a scratch repository: old - mid (a menu meant to differ) - main - batch (another)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -261,7 +281,7 @@ for job in test test-macos pictures pictures-intel packages; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: .*plan/ { found = 1 } END { exit !found }' "$gate" ||
         fail "gate.yml's job $job does not need plan: on a pull request it would not be skipped"
 done
-has "$gate" "github.event_name == 'merge_group' || inputs.macos"
+has "$gate" "MACOS: \${{ github.event_name == 'push' || inputs.macos }}"
 has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
 has "$repo/.github/workflows/checks.yml" "  merge_group:"
@@ -347,19 +367,21 @@ has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix de
 # Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
 
-# the queue's macOS sanitizer shards skip the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt), and only they: macOS release, Linux ASan, a push to gate-candidate, the night
-# and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
+# the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the macOS sanitizer shards of macos-main.yml, and only of those: macOS release, Linux ASan, a push to
+# gate-candidate, the night and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
 skiplist="$repo/tests/ci/queue-skip-macos-asan.txt"
+mac=$repo/.github/workflows/macos-main.yml
 [ -f "$skiplist" ] || fail "no tests/ci/queue-skip-macos-asan.txt"
 for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
-    case $name in net_*) ;; *) fail "the queue's macOS skip list names $name: not a net_ test" ;; esac
+    case $name in net_*) ;; *) fail "the macOS skip list names $name: not a net_ test" ;; esac
     awk -v n="$name" '$2 == n && $1 + 0 >= 60 { f = 1 } END { exit !f }' "$repo/tests/ci/costs-macos-asan.txt" || fail "$name is not in costs-macos-asan.txt at 60 s or more"
 done
-[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "gate.yml names the queue's macOS skip list somewhere else than in the test-macos job"
-awk '/^  test-macos:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test-macos does not use the queue's skip list"
-has "$gate" '[ "${{ matrix.build }}" = sanitizers ] && [ "${{ github.event_name }}" = merge_group ]'
-has "$gate" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
-has "$gate" '${skip:+-E "$skip"}'
+[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "gate.yml skips tests of the list for macOS: the night's full Gate runs every test"
+[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "macos-main.yml names the skip list somewhere else than once, in its test step"
+awk '/^  test-macos:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$mac" || fail "macos-main.yml's job test-macos does not use the skip list"
+has "$mac" 'if [ "${{ matrix.build }}" = sanitizers ]; then'
+has "$mac" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
+has "$mac" '${skip:+-E "$skip"}'
 # the helper: the regex of the names, the costs less them (a comment kept), nothing for an empty list, a refusal for a name that is a pattern
 printf '10 a_one\n20 net_b\n# note\n30 net_c\n' > "$work/costs"
 printf '# a note\nnet_b\n\nnet_c\n' > "$work/list"
@@ -371,6 +393,49 @@ out=$(sh "$repo/tools/ci_queue_skip.sh" "$work/empty" "$work/costs" "$work/costs
 [ -z "$out" ] && cmp -s "$work/costs" "$work/costs.all" || fail "ci_queue_skip.sh with an empty list printed '$out' or changed the costs"
 printf 'net_.*\n' > "$work/bad"
 sh "$repo/tools/ci_queue_skip.sh" "$work/bad" "$work/costs" "$work/costs.bad" > /dev/null 2>&1 && fail "ci_queue_skip.sh took a pattern for a test name"
+
+# macOS leaves the queue (2026-12-03, notes/ci-redesign-2026-12-03.md): the group runs on Linux, so no macOS job (the tests, the Intel pictures) runs for merge_group and the job gate expects them
+# skipped there, and success everywhere else
+has "$gate" "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'"
+[ "$(grep -c "if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'" "$gate")" -eq 2 ] || fail "gate.yml: test-macos and pictures-intel do not both wait for the plan's macos"
+has "$gate" '[ "${{ github.event_name }}" != merge_group ] || want=skipped'
+has "$gate" 'test "${{ needs.pictures-intel.result }}" = "$want"'
+has "$gate" 'test "${{ needs.test-macos.result }}" = "$want"'
+# macos-main.yml: every push to main (and by hand), only the newest commit (a run in progress is cancelled), the CD data from main's environment and always deleted, an issue when it is red
+mac_on=$(grep -v '^ *#' "$mac" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on')
+[ "$mac_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "macos-main.yml runs on something else than a push to main and a run by hand: $mac_on"
+has "$mac" "  group: macos-main"
+has "$mac" "  cancel-in-progress: true"
+has "$mac" "    environment: cd-data"
+has "$mac" "      - uses: ./.github/actions/cd-data"
+awk '/^      - name: Delete the CD data$/ { d = 1; next } d && /if: always\(\)/ { f = 1 } d && /^      - / { d = 0 } END { exit !f }' "$mac" || fail "macos-main.yml does not delete the CD data even when a step failed"
+has "$mac" "    runs-on: macos-15"
+awk '/^  report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: test-macos/ { n = 1 } on && /if: failure\(\)/ { f = 1 } on && /issues: write/ { w = 1 } on && /sh tools\/macos_main_issue.sh/ { r = 1 } END { exit !(n && f && w && r) }' "$mac" ||
+    fail "macos-main.yml's job report does not open the issue when the tests fail (needs test-macos, if failure(), issues: write, tools/macos_main_issue.sh)"
+[ "$(grep -c 'issues: write' "$mac")" -eq 1 ] || fail "macos-main.yml grants issues: write outside its report job"
+grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "macos-main.yml has a job named gate: the check main requires is gate.yml's"
+has "$rel" "macos-main.yml"
+# the issue (macos_main_issue.sh): one for a red commit, a comment on the open one for the next
+cat > "$work/gh_issue" <<'SH'
+#!/bin/sh
+echo "$*" >> "$W/asked"
+case "$*" in
+"run list"*) [ -z "${FAKE_LAST:-}" ] || echo "$FAKE_LAST" ;;
+"issue list"*) [ -z "${FAKE_OPEN:-}" ] || echo "$FAKE_OPEN" ;;
+esac
+SH
+chmod +x "$work/gh_issue"
+issue() {   # issue ENV...: macos_main_issue.sh on $sha; its status in $rc, its output in $out
+    rm -f "$work/asked"
+    out=$(cd "$repo" && env W="$work" GH="$work/gh_issue" SHA=$sha RUN_URL=https://example.invalid/run/1 REPO=o/r "$@" sh "$repo/tools/macos_main_issue.sh" 2>&1)
+    rc=$?
+}
+issue
+[ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e '--title macOS on main is red at 11111111' "$work/asked" || fail "a red main commit did not open an issue (status $rc): $out $(cat "$work/asked")"
+issue FAKE_OPEN=7
+[ $rc -eq 0 ] && grep -q '^issue comment 7 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "an open issue was not added to (status $rc): $out $(cat "$work/asked")"
+issue SHA=xyz
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a commit that is no hash was taken (status $rc): $out"
 
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
