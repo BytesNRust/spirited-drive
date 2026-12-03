@@ -207,6 +207,33 @@ static void test_labels(void)
     snprintf(p.name, sizeof p.name, "Loop");
     track_undo_commit(&u, &p, &t);
     expect(&u, &p, &t, 0, "Rename the project");
+    /* several road keys set, changed or put back at once say how many (Mirror, Reverse, a pasted profile, Clear on a run) */
+    CHECK(track_trace_key_set_width(&t.keys, &t.key_count, &t.key_cap, 0, 8.0));
+    CHECK(track_trace_key_set_width(&t.keys, &t.key_count, &t.key_cap, 5, 8.0));
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change road profile at 2 points");
+    for (int i = 0; i < t.key_count; i++) t.keys[i].bank_deg = 2.0 + i;   /* every key's value */
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change road profile at 6 points");
+    CHECK(track_undo_undo(&u, &p, &t) && track_undo_undo(&u, &p, &t));   /* back to before the two keys */
+    expect(&u, &p, &t, 1, "Change road profile at 2 points");
+    CHECK(track_undo_redo(&u, &p, &t) && track_undo_redo(&u, &p, &t));
+    /* several heights at once (a Slope over a run), and a Mirror or a Reverse of a run, which move its points */
+    for (int i = 1; i <= 3; i++) t.points[i].h += 2.0 * i;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change heights of 3 points");
+    for (int i = 1; i <= 3; i++) t.points[i].x = -t.points[i].x - 10;   /* Mirror L/R: x and z of the run */
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Move 3 points");
+    for (int i = 0; i < 3; i++) {   /* Reverse of the first six points: every point takes the place of its mirror in the run */
+        const TracePoint swap = t.points[i];
+        t.points[i] = t.points[5 - i];
+        t.points[5 - i] = swap;
+    }
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Move 6 points");
+    CHECK(track_undo_undo(&u, &p, &t) && track_undo_undo(&u, &p, &t) && track_undo_undo(&u, &p, &t));   /* leave the state of before them */
+    CHECK(track_undo_redo(&u, &p, &t) && track_undo_redo(&u, &p, &t) && track_undo_redo(&u, &p, &t));
     /* points added and removed: the first place the two differ */
     t.points = realloc(t.points, sizeof *t.points * 7);
     memmove(&t.points[3], &t.points[2], sizeof *t.points * 4);
@@ -223,10 +250,18 @@ static void test_labels(void)
     expect(&u, &p, &t, 0, "Add point 2");
     CHECK(track_undo_undo(&u, &p, &t));
     expect(&u, &p, &t, 1, "Add point 2");
-    expect(&u, &p, &t, 0, "Rename the project");
+    expect(&u, &p, &t, 0, "Move 6 points");
     CHECK(track_undo_redo(&u, &p, &t));
     expect(&u, &p, &t, 0, "Add point 2");
     expect(&u, &p, &t, 1, "Remove point 0");
+    t.points = realloc(t.points, sizeof *t.points * (size_t)(t.count + 3));   /* three at the end at once (a curve, a paste) */
+    for (int i = t.count; i < t.count + 3; i++) t.points[i].z = 40.0 * i;
+    t.count += 3;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Add 3 points");
+    t.count -= 3;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Remove 3 points");
     track_undo_free(&u);
     drop(&t);
 }
