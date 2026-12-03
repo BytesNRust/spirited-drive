@@ -18,7 +18,7 @@ permissions:
   issues: read   # the pull request's labels
 
 concurrency:
-  group: owner-ok-${{ github.event.pull_request.number || github.ref }}
+  group: owner-ok-${{ github.event.pull_request.number || github.sha }}   # a queue group's run is keyed on its commit (the queue reuses a branch name: see gate.yml)
   cancel-in-progress: ${{ github.event_name != 'merge_group' }}
 
 jobs:

@@ -273,7 +273,18 @@ for f in "$repo"/.github/workflows/*.yml; do
         grep -vE '^ *#' "$f" | grep -qF "'!gh-readonly-queue/**'" || fail "$(basename "$f") runs on every branch push but not without gh-readonly-queue/**"
     fi
 done
-has "$chk" "  group: checks-\${{ github.event_name == 'merge_group' && 'queue-' || '' }}\${{ github.ref }}"
+# a queue group's run is keyed on its commit, not its ref: the queue reuses a group's branch name when a PR is queued again, and an older group's run still going held the new group's run pending
+has "$chk" "  group: checks-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
+has "$gate" "  group: gate-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
+has "$repo/.github/workflows/owner-ok.yml" "  group: owner-ok-\${{ github.event.pull_request.number || github.sha }}"
+# every workflow that runs on merge_group and has a concurrency group names the commit in it for that event, never the ref alone
+for f in "$repo"/.github/workflows/*.yml; do
+    grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
+    g=$(grep -vE '^ *#' "$f" | grep -E '^  group:' || true)
+    case $g in '') ;; *github.sha*) ;; *) fail "$(basename "$f")'s concurrency group keys a merge_group run on the ref: $g" ;; esac
+done
+# Gate: any run other than a queue group's stays one at a time per ref (the schedule's, gate-candidate's)
+grep -vE '^ *#' "$gate" | grep -E '^  group:' | grep -qF '|| github.ref }}' || fail "gate.yml's concurrency group no longer serialises the other runs by ref"
 has "$chk" "  cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
 has "$repo/.github/workflows/owner-ok.yml" "  cancel-in-progress: \${{ github.event_name != 'merge_group' }}"
 for f in "$repo"/.github/workflows/*.yml; do
