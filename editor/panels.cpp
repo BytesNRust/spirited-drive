@@ -362,15 +362,19 @@ void problems_panel(App *a)
             const TraceProblem &p = a->problems[i];
             char label[TRACE_PROBLEM_TEXT];
             track_trace_problem_text(&p, label, sizeof label);
-            ImGui::PushStyleColor(ImGuiCol_Text, p.red ? BAD_TEXT : WARN_TEXT);
+            // a row is as tall as its text wrapped to the panel (a long one was cut at the panel's edge): the selectable is the row, the text drawn over it
+            const float wrap = ImGui::GetContentRegionAvail().x;
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float height = ImGui::CalcTextSize(label, nullptr, false, wrap).y;
             ImGui::PushID(p.node);
-            if (ImGui::Selectable(label)) {   // the node is shown in Node and the Viewport goes to it
+            if (ImGui::Selectable("##problem", false, 0, ImVec2(0, height))) {   // the node is shown in Node and the Viewport goes to it
                 app_select_node(a, p.node);
                 a->view.cx = a->nodes[p.node].position[0] / 65536.0;
                 a->view.cz = a->nodes[p.node].position[2] / 65536.0;
             }
+            if (i == 0) ui_probe("problem_row0");
             ImGui::PopID();
-            ImGui::PopStyleColor();
+            ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), ImGui::GetFontSize(), at, ImGui::GetColorU32(p.red ? BAD_TEXT : WARN_TEXT), label, nullptr, wrap);
         }
         if (a->problem_count > PROBLEM_ROWS) ImGui::TextDisabled("and %d more", a->problem_count - PROBLEM_ROWS);
     }
