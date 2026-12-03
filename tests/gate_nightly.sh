@@ -52,13 +52,13 @@ arm='runners=["macos-15"]'
 both='runners=["macos-15","macos-15-intel"]'
 plan EVENT=workflow_dispatch FULL=false MACOS=false LEAKS=false
 [ $rc -eq 0 ] || fail "a plain run's plan is status $rc: $(cat "$work/err")"
-says run=true full=false macos=false leaks=false "$arm"
-[ "$(printf '%s\n' "$out" | wc -l)" -eq 5 ] || fail "the plan prints more than its five lines (they go to GITHUB_OUTPUT): $out"
+says run=true full=false macos=false leaks=false packages=false "$arm"
+[ "$(printf '%s\n' "$out" | wc -l)" -eq 6 ] || fail "the plan prints more than its six lines (they go to GITHUB_OUTPUT): $out"
 [ ! -f "$work/asked" ] || fail "a run by hand asked whether it may be skipped"
 plan EVENT=workflow_dispatch FULL=false MACOS=true LEAKS=true
-says run=true full=false macos=true leaks=true "$arm"
+says run=true full=false macos=true leaks=true packages=false "$arm"
 plan EVENT=workflow_dispatch FULL=true MACOS=false LEAKS=false "FAKE_TITLES=Gate · full"
-says run=true full=true macos=true leaks=true "$both"   # by hand it runs even when the commit is green: that is how a red night is cleared
+says run=true full=true macos=true leaks=true packages=true "$both"   # by hand it runs even when the commit is green: that is how a red night is cleared
 plan EVENT=schedule FULL=true MACOS= LEAKS= FAKE_TITLES=
 says run=true full=true macos=true leaks=true "$both"
 plan EVENT=schedule FULL=true "FAKE_TITLES=Gate · full"
@@ -145,9 +145,65 @@ if command -v git >/dev/null 2>&1; then
     [ $rc -ne 0 ] || fail "a reference outside the history was taken: $out"
     base EVENT=workflow_dispatch 'BASE=main; echo x'
     [ $rc -ne 0 ] || fail "a base that is no hash was taken: $out"
+    # a merge queue group: its base_sha is the reference, and the menus meant to differ are its own commits' since that base
+    base EVENT=merge_group FULL=false "BASE=$old"
+    [ $rc -eq 0 ] || fail "a merge group's reference is status $rc: $(cat "$work/err")"
+    says "REF_BASE=$old"
+    printf '%s\n' "$out" | grep -qxE 'REF_EXPECTED=(game-mode content|content game-mode)' || fail "a merge group does not expect what its commits since the base said: $out"
+    base EVENT=merge_group FULL=false "BASE=$main"
+    says "REF_BASE=$main" "REF_EXPECTED=game-mode"
+    # the merge group's plan: the packages when the group touches what they are made of (gate_plan.sh fetches the base, as the plan job's shallow checkout needs)
+    git clone -q "$work/clone" "$work/mg"
+    mg() { git -C "$work/mg" "$@"; }
+    mgplan() {   # mgplan BASE ENV...: the plan of a group whose tip is the clone's HEAD
+        b=$1; shift
+        out=$(cd "$work/mg" && env -u EVENT -u FULL -u MACOS -u LEAKS -u BASE_SHA W="$work" GH="$work/gh" GITHUB_SHA=$(git rev-parse HEAD) EVENT=merge_group BASE_SHA=$b "$@" sh "$repo/tools/gate_plan.sh" 2>"$work/err")
+        rc=$?
+    }
+    mgplan "$main"
+    [ $rc -eq 0 ] || fail "a merge group's plan is status $rc: $(cat "$work/err")"
+    says run=true full=false macos=false leaks=false packages=false "$arm"   # the macOS Mac comes from the workflow's MACOS, as for a push
+    mgplan "$main" MACOS=true
+    says macos=true packages=false
+    echo x > "$work/mg/CMakeLists.txt"; mg add CMakeLists.txt; mg commit -q -m pack
+    mgplan "$main"
+    says packages=true
+    mgplan 0123456789abcdef0123456789abcdef01234567
+    says packages=true   # a base that cannot be fetched: build them, never skip on a doubt
 else
     echo "note: no git: the reference's cases were not run"
 fi
+
+# the check that holds a pull request that carries needs-owner (owner_ok.sh), with a made-up gh that answers the labels
+cat > "$work/gh_labels" <<'SH'
+#!/bin/sh
+echo "$*" >> "$W/asked_labels"
+[ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
+printf '%s\n' $FAKE_LABELS
+SH
+chmod +x "$work/gh_labels"
+owner() {   # owner ENV...: owner_ok.sh's status in $rc, its words in $out
+    rm -f "$work/asked_labels"
+    out=$(env -u EVENT -u PR -u LABEL W="$work" GH="$work/gh_labels" GITHUB_REPOSITORY=o/r "$@" sh "$repo/tools/owner_ok.sh" 2>&1)
+    rc=$?
+}
+owner EVENT=pull_request_target PR=7 FAKE_LABELS="bug docs"
+[ $rc -eq 0 ] || fail "a pull request with no needs-owner is held (status $rc): $out"
+grep -qF 'repos/o/r/issues/7/labels' "$work/asked_labels" || fail "owner_ok did not read the pull request's labels from GitHub: $(cat "$work/asked_labels")"
+owner EVENT=pull_request_target PR=7 "FAKE_LABELS=bug needs-owner"
+[ $rc -eq 1 ] || fail "a pull request with needs-owner passed (status $rc): $out"
+owner EVENT=pull_request_target PR=7 "FAKE_LABELS=not-needs-owner needs-owner-later"
+[ $rc -eq 0 ] || fail "a label that only contains the word holds the pull request (status $rc): $out"
+owner EVENT=pull_request_target PR=7 FAKE_GH_FAILS=1
+[ $rc -eq 1 ] || fail "labels that cannot be read passed (status $rc): $out"
+owner EVENT=pull_request_target PR= FAKE_LABELS=
+[ $rc -eq 1 ] || fail "no pull request number passed (status $rc): $out"
+owner EVENT=pull_request_target 'PR=7/../x' FAKE_LABELS=
+[ $rc -eq 1 ] && [ ! -f "$work/asked_labels" ] || fail "a number that is no number was asked about (status $rc): $out"
+owner EVENT=merge_group PR= "FAKE_LABELS=needs-owner"
+[ $rc -eq 0 ] && [ ! -f "$work/asked_labels" ] || fail "the queue's run is not just a report (status $rc): $out"
+owner EVENT=pull_request_target PR=7 LABEL=held "FAKE_LABELS=held"
+[ $rc -eq 1 ] || fail "the label name is not LABEL (status $rc): $out"
 
 # the workflows
 gate=$repo/.github/workflows/gate.yml
@@ -155,6 +211,18 @@ rel=$repo/.github/workflows/release.yml
 bt=$repo/.github/workflows/build-test.yml
 has() { grep -qF -e "$2" "$1" || fail "$(basename "$1") has no '$2'"; }
 has "$gate" "  schedule:"
+has "$gate" "  merge_group:"
+has "$gate" "github.event_name == 'merge_group' || inputs.macos"
+has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
+has "$gate" "needs.plan.outputs.packages == 'true'"
+has "$repo/.github/workflows/checks.yml" "  merge_group:"
+ok=$repo/.github/workflows/owner-ok.yml
+has "$ok" "  pull_request_target:"
+has "$ok" "  merge_group:"
+has "$ok" "    name: owner-ok"
+has "$ok" 'run: sh tools/owner_ok.sh'
+# pull_request_target runs with secrets and a token: nothing of the pull request may be checked out or run there
+grep -nE 'ref:|github\.head_ref|pull_request\.head' "$ok" | grep -vE '^[0-9]+: *#' && fail "owner-ok.yml names the pull request's code"
 has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && 'Gate · full' || 'Gate' }}"
 has "$gate" "FULL: \${{ github.event_name == 'schedule' || inputs.full }}"
 has "$gate" 'sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"'

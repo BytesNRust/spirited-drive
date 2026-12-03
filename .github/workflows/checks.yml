@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What runs depends on the event:
 #   a push to a branch           Linux: build and every test.
-#   a pull request, by hand      Linux, macOS and Windows: build and every test.
+#   a pull request, a merge queue group, by hand      Linux, macOS and Windows: build and every test.
 #   a push to main               Linux, macOS and Windows build and save their ccache, and Linux also builds with the sanitizers and saves that one: no tests
 #                                (what reaches main was tested before; the caches are what the next branches and the gate start from).
 # So a green branch push says nothing about macOS or Windows: a pull request or a run by hand does.
@@ -26,6 +26,7 @@ on:
     paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
   pull_request:
     paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
+  merge_group:   # the merge queue's group (no paths filter exists for it): everything a pull request gets
   workflow_dispatch:
 
 permissions:

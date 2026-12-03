@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# What gate.yml's picture jobs compare the menus with, as lines for GITHUB_ENV: REF_BASE, the previous main's commit (BASE when given; on a push origin/main; else the last green
-# Gate on main), and REF_EXPECTED, the menus meant to differ (on a push the "Expected-Menus:" lines of the batch's commits; else EXPECTED when given; else, in a full Gate, those
+# What gate.yml's picture jobs compare the menus with, as lines for GITHUB_ENV: REF_BASE, the previous main's commit (BASE when given, as a merge queue group's base_sha is; on a push origin/main; else the last green
+# Gate on main), and REF_EXPECTED, the menus meant to differ (on a push or a merge group the "Expected-Menus:" lines of the batch's commits; else EXPECTED when given; else, in a full Gate, those
 # lines of every commit since REF_BASE: each was said when its batch came in).
 # usage: gate_base.sh      from the environment: EVENT (github.event_name), FULL, BASE, EXPECTED, GITHUB_REPOSITORY, GH_TOKEN; GH as gate_full_green.sh. In the checkout, with history.
 set -u
@@ -20,6 +20,8 @@ said() {   # said FROM: the menus the commits since FROM name, on any line of a 
 expected=$(printf '%s' "${EXPECTED:-}" | tr '\n' ' ')
 if [ "${EVENT:-}" = push ]; then
     expected=$(said origin/main)
+elif [ "${EVENT:-}" = merge_group ]; then
+    expected=$(said "$base")   # the group's own commits since its base (the group before it, or main)
 elif [ -z "$expected" ] && [ "${FULL:-}" = true ]; then
     expected=$(said "$base")
 fi

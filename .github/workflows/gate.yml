@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh: main's required check "gate" counts only a run that a push started) and by hand; ctest with the CD data in Release (5 shards) and with
+# The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh: main's required check "gate" counts only a run that a push started), in the merge queue (merge_group) and by hand; ctest with the CD data in Release (5 shards) and with
 # AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
 # main's ruleset wants it green on the pushed commit, so it passes only with every job, macOS among them, and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
@@ -16,6 +16,9 @@ on:
   # "Expected-Menus:" lines
   push:
     branches: [gate-candidate]
+  # the merge queue's group (a branch gh-readonly-queue/main/..., made by GitHub): the same Gate as a push, with the group's base_sha as the pictures' reference
+  merge_group:
+    types: [checks_requested]
   schedule:
     - cron: '17 5 * * *'   # 05:17 UTC, on main, after Nightly Checks
   workflow_dispatch:
@@ -61,6 +64,7 @@ jobs:
       macos: ${{ steps.plan.outputs.macos }}
       leaks: ${{ steps.plan.outputs.leaks }}
       runners: ${{ steps.plan.outputs.runners }}
+      packages: ${{ steps.plan.outputs.packages }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
@@ -70,8 +74,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           FULL: ${{ github.event_name == 'schedule' || inputs.full }}
-          MACOS: ${{ github.event_name == 'push' || inputs.macos }}
+          MACOS: ${{ github.event_name == 'push' || github.event_name == 'merge_group' || inputs.macos }}
           LEAKS: ${{ inputs.leaks }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
           GH_TOKEN: ${{ github.token }}
         run: sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"
 
@@ -409,7 +414,7 @@ jobs:
   # the downloads as a test build makes them (macOS, Windows, Linux), each started by its own job: no data and no secret goes with the call
   packages:
     needs: plan
-    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.full == 'true'
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.packages == 'true'
     uses: ./.github/workflows/build-test.yml
 
   gate:
@@ -428,4 +433,4 @@ jobs:
           test "${{ needs.pictures-intel.result }}" = success
           # a failed fetch of the CD data fails its job; a run without the macOS jobs is not enough for main
           test "${{ needs.test-macos.result }}" = success
-          test "${{ needs.packages.result }}" = "${{ needs.plan.outputs.full == 'true' && 'success' || 'skipped' }}"
+          test "${{ needs.packages.result }}" = "${{ needs.plan.outputs.packages == 'true' && 'success' || 'skipped' }}"
