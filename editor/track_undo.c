@@ -181,17 +181,19 @@ static void describe(const Project *bp, const Trace *bt, const Project *ap, cons
     else if (changed > 1) snprintf(out, cap, "%s %d points", heights_only ? "Change heights of" : "Move", changed);
     else if (memcmp(&bt->width, &at->width, sizeof bt->width) != 0) snprintf(out, cap, "Change road width");
     else if (bt->key_count != at->key_count || (bt->key_count > 0 && memcmp(bt->keys, at->keys, sizeof *bt->keys * (size_t)bt->key_count) != 0)) {
+        /* the keys that differ: those past the common ones when their number changed (set or put back to inherit), else the ones with other bytes */
         int key_at = -1, keys_changed = 0;
-        for (int i = 0; i < bt->key_count && bt->key_count == at->key_count; i++)
-            if (memcmp(&bt->keys[i], &at->keys[i], sizeof *bt->keys) != 0 && keys_changed++ == 0) key_at = bt->keys[i].point;
-        if (bt->key_count != at->key_count) {   /* a key set or put back to inherit: the point of the one that differs */
+        if (bt->key_count != at->key_count) {
             const Trace *more = at->key_count > bt->key_count ? at : bt, *less = more == at ? bt : at;
             int i = 0;
             while (i < less->key_count && memcmp(&more->keys[i], &less->keys[i], sizeof *more->keys) == 0) i++;
-            key_at = more->keys[i].point, keys_changed = 1;
+            key_at = more->keys[i].point, keys_changed = more->key_count - less->key_count;
+        } else {
+            for (int i = 0; i < bt->key_count; i++)
+                if (memcmp(&bt->keys[i], &at->keys[i], sizeof *bt->keys) != 0 && keys_changed++ == 0) key_at = bt->keys[i].point;
         }
         if (keys_changed == 1) snprintf(out, cap, "Change road profile at point %d", key_at);
-        else snprintf(out, cap, "Change road profile");
+        else snprintf(out, cap, "Change road profile at %d points", keys_changed);
     } else if (strcmp(bp->name, ap->name) != 0) snprintf(out, cap, "Rename the project");
     else if (strcmp(bp->edge, ap->edge) != 0) snprintf(out, cap, "Change the off-road ground");
     else snprintf(out, cap, "Change project settings");
