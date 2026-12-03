@@ -842,7 +842,7 @@
 93.6 net_quit_pause
 115.0 net_quit_last_guest
 0.3 race_net_reopen
-1040.0 net_quit_join_after
+900 net_quit_join_after
 0.2 net_others
 17 editor_status_bar
 2 editor_start_menu
