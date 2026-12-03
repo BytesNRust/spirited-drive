@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The check "owner-ok", required on main with "gate": a pull request that carries the label needs-owner cannot merge (tools/owner_ok.sh). The owner's OK is the label taken off;
 # one GitHub account serves all agents and the owner, so that is a team rule: GitHub cannot tell them apart.
-# pull_request_target, so the pull request cannot change the rule it is held by: this workflow and the script come from main, and nothing of the pull request is checked out
-# or run (the checkout below is main's: no ref is given). The run reads only the labels. Never add a step here that runs code from the pull request.
+# pull_request, not pull_request_target: on 2026-12-03 every pull_request_target run of this workflow on main ended in startup_failure (runs 47071198145, 47071201856, 47071213695, 47071859265;
+# no job started, no message; the same file started on push, on merge_group and with pull_request's types on a branch). Its cost: the run uses the pull request's own copy of this file, so a PR that edits
+# it is held by its own edit: a PR that touches .github/workflows/owner-ok.yml or tools/owner_ok.sh must carry needs-owner like one that touches the Gate (a team rule; the label is the owner's).
 # merge_group: the check must report in the queue too, or the queue waits for it for ever; there it only reports (see the script).
 name: Owner OK
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
   merge_group:
     types: [checks_requested]

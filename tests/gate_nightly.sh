@@ -217,12 +217,12 @@ has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
 has "$repo/.github/workflows/checks.yml" "  merge_group:"
 ok=$repo/.github/workflows/owner-ok.yml
-has "$ok" "  pull_request_target:"
+has "$ok" "  pull_request:"
 has "$ok" "  merge_group:"
 has "$ok" "    name: owner-ok"
 has "$ok" 'run: sh tools/owner_ok.sh'
-# pull_request_target runs with secrets and a token: nothing of the pull request may be checked out or run there
-grep -nE 'ref:|github\.head_ref|pull_request\.head' "$ok" | grep -vE '^[0-9]+: *#' && fail "owner-ok.yml names the pull request's code"
+# pull_request_target started no job on main (startup_failure, 2026-12-03): it stays out of this file until that is understood
+grep -q '^  pull_request_target:' "$ok" && fail "owner-ok.yml is on pull_request_target again"
 has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && 'Gate · full' || 'Gate' }}"
 has "$gate" "FULL: \${{ github.event_name == 'schedule' || inputs.full }}"
 has "$gate" 'sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"'
