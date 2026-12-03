@@ -212,6 +212,16 @@ bt=$repo/.github/workflows/build-test.yml
 has() { grep -qF -e "$2" "$1" || fail "$(basename "$1") has no '$2'"; }
 has "$gate" "  schedule:"
 has "$gate" "  merge_group:"
+# a pull request only reports "gate": no job runs on it (so none reaches the environment cd-data or a secret), and a copy of the file that runs one there fails the job gate
+has "$gate" "  pull_request:"
+has "$gate" "    if: github.event_name != 'pull_request'"
+has "$gate" 'if [ "${{ github.event_name }}" = pull_request ]; then'
+has "$gate" 'test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }'
+grep -vE '^ *#' "$gate" | grep -q 'pull_request_target' && fail "gate.yml is on pull_request_target: it holds the CD data"
+for job in test test-macos pictures pictures-intel packages; do
+    awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: .*plan/ { found = 1 } END { exit !found }' "$gate" ||
+        fail "gate.yml's job $job does not need plan: on a pull request it would not be skipped"
+done
 has "$gate" "github.event_name == 'merge_group' || inputs.macos"
 has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"

@@ -16,6 +16,9 @@ on:
   # "Expected-Menus:" lines
   push:
     branches: [gate-candidate]
+  # a pull request only REPORTS the check "gate" (every job is skipped, see the job gate): the queue wants the check on the PR before it takes it, and the real Gate runs on the queue's group.
+  # No secrets and no environment cd-data on this path: the plan job and every job behind it are skipped, and cd-data takes only main, the queue's branches and gate-candidate.
+  pull_request:
   # the merge queue's group (a branch gh-readonly-queue/main/..., made by GitHub): the same Gate as a push, with the group's base_sha as the pictures' reference
   merge_group:
     types: [checks_requested]
@@ -53,6 +56,7 @@ concurrency:
 jobs:
   plan:
     name: gate · plan
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -425,6 +429,13 @@ jobs:
     steps:
       - name: Every shard passed
         run: |
+          # a pull request runs no Gate: every job was skipped, and a copy of this file that runs one there fails here
+          if [ "${{ github.event_name }}" = pull_request ]; then
+              for r in "${{ needs.plan.result }}" "${{ needs.test.result }}" "${{ needs.test-macos.result }}" "${{ needs.pictures.result }}" "${{ needs.pictures-intel.result }}" "${{ needs.packages.result }}"; do
+                  test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }
+              done
+              echo "pull request: the Gate runs in the merge queue"; exit 0
+          fi
           test "${{ needs.plan.result }}" = success
           # only a night skips: its commit has a green full Gate already
           if [ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: this commit has a green full Gate"; exit 0; fi
