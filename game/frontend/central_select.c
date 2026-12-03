@@ -259,7 +259,21 @@ static void carousel(CentralRun *r)
 static int rival_shown(const ControlCentralState *st, const ControlCentralOps *o)
 {
     const int16_t opponent = *st->opponent;
+    if (!restomod(st) && *st->player_car == 11) return 0;   /* Stock and Restored keep the original screen: the Warrior as the player's car has no rival page there */
     return (opponent >= 0 && opponent <= SHOWCASE_CARS) || (opponent == 11 && restomod(st) && o->added_gallery != NULL);
+}
+
+/* a car the opponent card may hold in this race type, as central_opponent_up steps it: a single race's 0..8, a head to head's edition list (or the
+ * eight, and the Warrior when it is on offer). The carousel can end on any car of the lineup: only one of these stays the rival */
+static int rival_allowed(const ControlCentralState *st, int16_t car)
+{
+    if (*st->race_type == 2) return car >= 0 && car <= 8;
+    if (*st->race_type == 1 && added_on(st)) {
+        CarList l;
+        car_list_build(&l, central_edition_of(st), 0);
+        return car_list_has(&l, car);
+    }
+    return (car >= 0 && car <= 7) || (car == 11 && warrior_rival(st));
 }
 
 /* the rival's pages as Control Central's card opens them: the player's car is the rival's while they are open (their ops read it) and
@@ -269,7 +283,7 @@ static void rival_pages(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
-    const int16_t car = *st->player_car;
+    const int16_t car = *st->player_car, rival = *st->opponent;
     *st->player_car = *st->opponent == 8 ? 0 : *st->opponent;
     if (carousel_on(st, o)) {
         carousel_pages(r, 1);
@@ -277,12 +291,15 @@ static void rival_pages(CentralRun *r)
         showcase_start(r);
         if (has_page(*st->player_car) && o->added_gallery(o->ctx, st->player_car, st->warrior != NULL && *st->warrior != 0, 1, r->palette, 0) == 0) {
             showcase_music_end(r);   /* the page leaves it playing */
-        } else {
+        } else if (*st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {   /* only an original's showcase (as the player's page checks) */
             (o->showcase_rival != NULL ? o->showcase_rival : o->showcase)(o->ctx);   /* port: a rival's page has no SETUP tile */
+        } else {
+            showcase_music_end(r);
         }
         o->showcase_after(o->ctx);
     }
-    *st->opponent = *st->player_car;
+    if (rival_allowed(st, *st->player_car)) *st->opponent = *st->player_car;   /* a car the race type cannot use (an added car or the Warrior in a single race) leaves the old rival */
+    else *st->opponent = rival;
     *st->player_car = car;
     again(r);
 }
