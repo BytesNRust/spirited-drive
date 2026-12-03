@@ -8,4 +8,8 @@ void help_marker(const char *text);
 
 enum { HELP_LINE_CHARS = 90 };
 
+// the reason a button is greyed, in a tooltip while the pointer is on it (a disabled item shows none by itself): call it right after the button, after EndDisabled.
+// `why` is NULL or "" when the button is enabled: nothing is shown. The text hovered is kept for the tests (ui_probe.h, ui-tip)
+void why_disabled(const char *why);
+
 #endif

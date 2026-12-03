@@ -12,6 +12,11 @@ int ui_probe_find(const char *name, float *x, float *y, float *w, float *h);
 /* brings the window of that name to the front (a docked tab shows nothing of its panel until it is), for ui-focus */
 void ui_probe_focus(const char *window);
 
+/* The reason a greyed button last showed while the pointer was on it (help_marker.h why_disabled), for steps.c ui-tip: the tooltip waits for the pointer to rest, a test does not */
+void why_disabled_keep(const char *text);
+void why_disabled_forget(void);
+const char *why_disabled_seen(void);   /* the text kept since the last forget, "none" when there was none */
+
 /* The tests' sabotage (--steps same-ids): every row of the card's photo list (0) or colour list (1) takes one ID, which the sweep (scan) must report; -1 none */
 void ui_probe_same_ids(int list);
 int ui_probe_row_id(int list, int row);   /* what a row pushes as its ID: `row`, or 0 for the list under sabotage */

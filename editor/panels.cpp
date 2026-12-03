@@ -3,6 +3,7 @@
 #include "curve_panel.h"
 #include "slope_panel.h"
 #include "help_marker.h"
+#include "ui_probe.h"
 #include "path_elide.h"
 
 #include "imgui.h"
@@ -134,15 +135,21 @@ static void group_row(App *a)
     const char *why = "Select a run of points without gaps (Shift+click its last point).";
     ImGui::BeginDisabled(!run);
     if (ImGui::Button("Mirror L/R")) app_mirror_points(a, 0);
-    ImGui::SetItemTooltip("%s", run ? "Reflects the selected points about the road's heading at the first of them: the run turns the other way, "
-                                      "its sides change over." : why);
+    ui_probe("mirror_lr");
+    why_disabled(run ? nullptr : why);
+    if (run) ImGui::SetItemTooltip("%s", "Reflects the selected points about the road's heading at the first of them: the run turns the other way, "
+                                         "its sides change over.");
     ImGui::SameLine();
     if (ImGui::Button("Mirror F/B")) app_mirror_points(a, 1);
-    ImGui::SetItemTooltip("%s", run ? "Reflects the selected points about the line square to the road at the first of them: the run folds back." : why);
+    ui_probe("mirror_fb");
+    why_disabled(run ? nullptr : why);
+    if (run) ImGui::SetItemTooltip("%s", "Reflects the selected points about the line square to the road at the first of them: the run folds back.");
     ImGui::SameLine();
     if (ImGui::Button("Reverse")) app_reverse_points(a);
-    ImGui::SetItemTooltip("%s", run ? "The selected points are travelled the other way, from where the first of them is (all points: the road is driven "
-                                      "the other way); its sides change over." : why);
+    ui_probe("reverse");
+    why_disabled(run ? nullptr : why);
+    if (run) ImGui::SetItemTooltip("%s", "The selected points are travelled the other way, from where the first of them is (all points: the road is driven "
+                                         "the other way); its sides change over.");
     ImGui::EndDisabled();
 }
 
@@ -154,9 +161,14 @@ void points_panel(App *a)
         if (ImGui::Button("Add (N)")) app_add_point(a);
         ImGui::SameLine();
         ImGui::BeginDisabled(a->selected < 0);
+        const char *const pick = "Select a point first (click it in the Viewport or in the table).";
         if (ImGui::Button("Insert (I)")) app_insert_point(a);
+        ui_probe("points_insert");
+        why_disabled(a->selected < 0 ? pick : nullptr);
         ImGui::SameLine();
         if (ImGui::Button("Remove (Del)")) app_remove_selection(a);
+        ui_probe("points_remove");
+        why_disabled(a->selected < 0 ? pick : nullptr);
         ImGui::EndDisabled();
         const int picked = app_sel_count(a);
         if (picked > 1) ImGui::TextDisabled("%d points, %d selected", a->trace.count, picked);
@@ -491,12 +503,20 @@ void project_panel(App *a)
         snprintf(save, sizeof save, "Save (%s)", save_keys);
         if (ImGui::Button(save)) app_save(a);
         ImGui::SameLine();
-        ImGui::BeginDisabled(app_install_busy(a) || car_race_installing(&a->race));   // the installer reads the zip Build writes
+        const bool building = app_install_busy(a) || car_race_installing(&a->race);
+        ImGui::BeginDisabled(building);   // the installer reads the zip Build writes
         if (ImGui::Button("Build (B)")) app_build(a);
+        ui_probe("track_build");
+        why_disabled(building ? "The game is installing a package: Build waits for it to finish." : nullptr);
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::BeginDisabled(a->zip[0] == '\0' || app_install_busy(a) || car_race_busy(&a->race));   // nor while a test drive runs
+        const char *install_why = a->zip[0] == '\0' ? "Build first: Install puts the package Build makes in the game's player folder."
+                                  : app_install_busy(a) ? "The game is already installing a package."
+                                  : car_race_busy(&a->race) ? "A test drive is running: Install waits for it to end." : nullptr;
+        ImGui::BeginDisabled(install_why != nullptr);   // nor while a test drive runs
         if (ImGui::Button("Install (U)")) app_install(a);
+        ui_probe("track_install");
+        why_disabled(install_why);
         ImGui::EndDisabled();
         if (app_install_busy(a)) {   // the game's installer runs in the background: the window goes on (its own line: beside the buttons it runs off at 960 x 600)
             ImGui::TextUnformatted("Installing...");
