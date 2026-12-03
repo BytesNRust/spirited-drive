@@ -2,7 +2,7 @@
 
 Aprobado por el dueño (punto 25 de la revisión del showcase). Pedido del dueño («siempre cometéis los mismos fallos»: paginadores con otra letra, flechas desalineadas, márgenes de etiquetas, títulos de
 tamaños distintos, cabeceras con borde que el original no tiene). Un catálogo medido, dónde se desvía cada pantalla nuestra y la API del módulo `game/frontend/ui_kit.c`, que se hace por pasos (una rama por
-elemento). **Estado:** E4 (paginador) hecho: `ui_pager` / `ui_page_count`, `ui_kit_metrics.h`, `tests/test_ui_kit.c` y
+elemento). **Estado (revisado 2026-12-03):** E1 (título de CONTENT con las letras del CD, `1b551d73`), E3 (pie de CONTENT con `ui_foot_layout`, `d4b5ec2f`, `8acc657e`), E4 (paginador) y la columna del coche de Best Times en amarillo (E7, `433fcad0`) están hechos. E4: `ui_pager` / `ui_page_count`, `ui_kit_metrics.h`, `tests/test_ui_kit.c` y
 `tools/ui_kit_check.sh` (mide el paginador en el binario y la imagen real; falla a más de 1 px). El resto está por hacer.
 
 ## 0. Método (todo se puede repetir)
@@ -34,7 +34,7 @@ elemento). **Estado:** E4 (paginador) hecho: `ui_pager` / `ui_page_count`, `ui_k
 - **Medido (CD)**: primera columna **x 9** (Game Mode 10), mayúsculas de **18 filas**: filas 66-83 (Options), 67-84 (Game Mode, Control Central);
   Controls Setup 65-82 (el propio CD no es exacto: ±1-2 px de fila). Letra de serifa, sin recuadro ni subrayado. Color (238,0,0).
 - **Código**: `title_art.h:35-44` (`TITLE_ART_X 9`, `TOP 66`, `BASELINE 84`); `central_glue_plus.c:199-210` (`own_title_text`: la máscara recortada; si falta, cae a `text_draw_smooth` a 33/20).
-- **Nuestras**: Customize Game 66-83 ✔ (x 9, 18 filas), Graphics Detail 66-83 ✔, Controls Setup 65-82 (igual que el CD). **CONTENT: x 16, filas 71-90 (20 filas)** ✘ (+7 px a la derecha, +5 abajo, +2 de alto): `title_art_for("Content")` no existe (`central_glue_plus.c:172-186`, el enum de `title_art.h:15-22` no lo trae) y se dibuja con la letra a 33/20 en `CONTENT_TITLE_X 14, _Y 62` (`content_nav.h:23`, `content_draw.c:48`).
+- **Nuestras**: Customize Game 66-83 ✔ (x 9, 18 filas), Graphics Detail 66-83 ✔, Controls Setup 65-82 (igual que el CD). **CONTENT ✔ (hecho, `1b551d73`)**: `TITLE_ART_CONTENT` corta sus letras de la pantalla de Controls (x 9, filas 66-83) y `ui_kit_check` lo mide. Lo que sigue en este párrafo en versiones antiguas (x 16, letra a 33/20) ya no es así.
 
 ### E2. Título blanco de las pantallas de pista y galería (con su franja) — fuente `uikit-src-cd-track.png`, `cd-showcase`, `ours-track-page`
 - **Medido (CD)**: pista y Best Times: **x 16**, filas **16-40** (25 filas con la sombra), letra blanca itálica con sombra. Car Showcase: x 14, filas 15-39 (nombre) y debajo la franja roja «CAR SHOWCASE».
@@ -44,7 +44,7 @@ elemento). **Estado:** E4 (paginador) hecho: `ui_pager` / `ui_page_count`, `ui_k
 ### E3. DONE / CANCEL / botón de pie — captura `uikit-footers.png`
 - **Medido (CD)**: «DONE» **45 px de ancho y 11 de alto** (cuatro letras, más la sombra), a la **izquierda**, x **7-11** según la pantalla y **y 445-456** (Options, Showcase, Controls) o **449-460** (pista, Best Times); «CANCEL» a la derecha acabando en x 620 (Options) y los botones de pista («Best times», «Description») acabando en x 622-628. Crema con sombra.
 - **Código**: el pie es del fondo del CD, no se dibuja; la posición cambia con cada fondo.
-- **Nuestras**: Customize Game y Graphics Detail igual que Options (x 10, filas 446-456) ✔; la página de pista igual que la de pista (x 7, 450-460) ✔. **CONTENT** ✘: no usa el pie del CD: «New · Duplicate · Rename · Delete» a la izquierda y «Install… · Done» a la derecha, con **«Done» en el sitio de CANCEL** (x 562-613) y a **4/5** (mayúscula de 8 px frente a 11); `content_draw.c:12,25-26` (`FOOT_X`, `BUTTON_NUM 4/5`).
+- **Nuestras**: Customize Game y Graphics Detail igual que Options (x 10, filas 446-456) ✔; la página de pista igual que la de pista (x 7, 450-460) ✔. **CONTENT ✔ (hecho)**: «Done» en el sitio del DONE del CD (tinta a `UI_FOOT_MARGIN`) y los botones a su derecha, colocados por `ui_foot_layout` (`content_draw.c:262`); sólo conserva los tamaños propios de las palabras (4/5 y 11/12).
 
 ### E4. Paginador «◀ X ▶» — captura `uikit-pagers.png`
 - **Medido (CD)** — pista: flecha izquierda **x 226-234 (9 de ancho), filas 448-464 (17 de alto)**, texto «Road/track» **x 249-372, filas 450-460 (11)**, flecha derecha **x 388-396 (9×17)**. Los huecos texto-flecha son **14 y 15 px** y el centro de la flecha cae **1 px por debajo** del centro del texto (456 frente a 455). Showcase «Next car»: flechas x 225-233 y 380-388, filas 442-458; texto filas 445-455. La **letra** es la del botón (mayúsculas pequeñas negrita, 11 px).
@@ -68,7 +68,7 @@ elemento). **Estado:** E4 (paginador) hecho: `ui_pager` / `ui_page_count`, `ui_k
 - **Medido (CD, Best Times)**: nombres amarillos, **primera fila en y 122, paso 22 px**, mayúscula de 11, x 9-11; tiempo en x 281, coche en x 481; **el coche en amarillo (252,204,0)**.
 - Options (CD): filas **x 8-9, alto 11, paso ≈ 34,5 px** (110, 143, 178, 212, 246, 280, 316, 352, 386); valores a la derecha acabando en x **488-490**.
 - Controls Setup (CD): x **17-19** (sangría de sección), alto 10-11, **paso 21-22**; valores acabando en x **597**.
-- **Nuestras**: Graphics Detail x **9-11, alto 10-11, paso 25-27 (irregular: 26, 26, 26, 25, 27, 25, 29, 24…)**, valores en 489; Customize Game x **17-19, alto 10, paso 20**, valores en 597; Best Times Restomod ✘ **coche en crema (220,204,180) en vez de amarillo** (y 122-132, x 482-622).
+- **Nuestras**: Graphics Detail x **9-11, alto 10-11, paso 26 uniforme (medido 2026-12-03 en `graphics`: filas 251, 277, 303, 329, 355, 381, 407; el «irregular 24-29» de antes ya no se da)**, valores en 489; Customize Game x **17-19, alto 10, paso 20**, valores en 597; Best Times Restomod ✔ coche en amarillo como el nombre y el tiempo (`433fcad0`).
 
 ### E8. Etiquetas de baldosa — captura `uikit-tile-labels.png`
 - **Medido (CD, Control Central)**: etiqueta roja **dentro** de la baldosa, abajo a la izquierda: jugador **x 25, filas 265-273 (9)**; oponente **x 345, filas 201-209**; localización **x 344, filas 367-375**; tipo de carrera **x 95, filas 367-375**; debajo, la leyenda en crema pequeña («Player», «Opponent», «Location», «Race type»). Tamaño **3/5** (`central_glue_plus.c:160`: `NUM 3, DEN 5, MARGIN 2`).
@@ -104,12 +104,12 @@ Selector «◀ nombre ▶»: los triángulos van **fuera de la línea más ancha
 | pantalla | desviaciones medidas | por código / sin medir |
 |---|---|---|
 | **Customize Game** (extras) | título ✔; DONE/CANCEL ✔; filas x 17-19 paso 20; paginador ✔ (E4, hecho) | — |
-| **Graphics Detail** | título ✔; una sola página, sin paginador; filas con paso irregular 24-29 (E7) | — |
+| **Graphics Detail** | título ✔; una sola página, sin paginador; filas con paso 26 uniforme (medido 2026-12-03) | — |
 | **Controls Setup** | título ✔ (65-82 como el CD); sin paginador (hub de dos niveles: las páginas se abren desde sus filas) | — |
-| **CONTENT** | **título +7 px / +5 px / +2 filas (letra, no dibujo)**; **DONE a la derecha, a 4/5, «Done» en minúscula-capital**; selector con flechas a ambos lados y nota pegada; **rayas y marco** (regla de pestañas `content_draw.c:62`, división `:63`, pie `:195`, marco de la vista previa `:172-173`) que ningún fondo del CD tiene; tamaños 3/4, 4/5, 3/5 en la misma pantalla | — |
+| **CONTENT** | título ✔ (letras del CD, x 9); pie ✔ (`ui_foot_layout`); selector con flechas a ambos lados y nota (`ui_selector_layout`, `ui_fit`) ✔; **rayas y marco** (regla de pestañas `content_draw.c:62`, división `:63`, pie `:195`, marco de la vista previa `:172-173`) que ningún fondo del CD tiene; tamaños 3/4, 4/5, 3/5 en la misma pantalla | — |
 | **Página de pista (añadida)** | título **+4 px / +5 px / −3 filas**; pie ✔ (igual que la pista del CD) | el recuadro de la descripción |
 | **Control Central (pista añadida)** | etiquetas ✔ (±1 px) | el fondo/tile vacío gris de la pista sin foto |
-| **Best Times (Restomod)** | cabeceras ✔; **coche en crema, no amarillo**; línea de filtro «‹ NORMAL › ·· ‹ NO CHEATS › ·· OPEN ROAD» añadida en la fila del título | — |
+| **Best Times (Restomod)** | cabeceras ✔; coche en amarillo ✔; línea de filtro «‹ NORMAL › ·· ‹ NO CHEATS › ·· OPEN ROAD» añadida en la fila del título | — |
 | **Galería de coche añadida (RECORDS/Setup)** | **sin capturar** (salió en negro) | margen 7 frente a 5; Setup a 7/8 frente a 3/4 |
 | **Récords de coche (RECORDS)** | **sin capturar** (no hay objetivo en `menu_walk.sh`) | cabeceras 2/3, velocidad 3/4, paginador 3/4 (`car_records_view.c:15-19`) |
 | **Game Mode (perfil)** | título ✔ | selector con flecha solo a la derecha (E5) |
@@ -142,7 +142,7 @@ void ui_list_row(const UiOps *, int row, const char *label, const char *value, i
 void ui_note(const UiOps *, const char *text, int x, int y);     /* E10 */
 ```
 **Comprobación** (para que no se repita): (1) un test de unidad que lea `ui_kit_metrics.h` y falle si alguna constante de `ui_kit.c` no coincide; (2) `tools/ui_kit_check.sh`, que pasa `menu_walk.sh` por cada pantalla y mide la imagen y falla si una caja se desvía más de 1 px de la tabla del §2 (hoy solo el paginador; ctest `ui_kit_check`, que se salta sin el CD ni Pillow); (3) una regla de revisión: un diff que añada `text_draw*`, `NUM/DEN` o `fill(` en `game/frontend/*` fuera de `ui_kit.c` se rechaza.
-**Hecho:** E4. **Orden propuesto del resto** (de menor a mayor riesgo): E1 (título: añadir «Content» a `title_art`), E3 (DONE de CONTENT), E7 (columna del coche de Best Times), el resto.
+**Hecho:** E4. **Lo que queda** (2026-12-03, lista en `notes/ui-kit-remaining-2026-12-03.md`): E6 cabeceras de grupo (ya por un solo camino, `own_header_text`), E7/E9 filas (rayas de CONTENT, paneles Car Setup a 7/8), E8 etiquetas de baldosa (márgenes 7 y 5; estilo de baldosa en `UI_TILE_*`), E5 selector de Game Mode, E10 notas.
 
 ## 6. Sin comprobar / pendiente
 - La **galería de un coche añadido** y los **récords de coche** no se pudieron capturar (la primera salió negra; la segunda no tiene objetivo en `menu_walk.sh`): sus medidas son solo de código.
