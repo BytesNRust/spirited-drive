@@ -1,0 +1,57 @@
+# How we work on the code
+
+The house rules behind every change to Spirited Drive. [CONTRIBUTING.md](../CONTRIBUTING.md) says what fits the project and how a pull request travels; [building.md](building.md) says how to build, run and test. This page is the rest: what a reviewer will look for.
+
+## Faithful first
+
+- **Stock '96 behaves as the original executable.** Anything that changes behaviour sits behind a setting whose default `0` is the original's. When unsure, the 1996 program and the CD are the reference, not memory or another port.
+- **Recovered code names its address.** A function recovered from `NFS_WIN.EXE` says its address in a comment; keep the convention, and keep its structure close enough that the two can be compared.
+- **Additions are OEM+.** New screens, options and effects follow the original's look: its fonts, colours, margins, arrows and pace. Ask before adding a screen or changing an existing one (see [CONTRIBUTING.md](../CONTRIBUTING.md#what-is-welcome-and-what-to-ask-about-first)).
+
+## Code
+
+- C99. Game code talks to the operating system only through `game/platform/platform.h`; the SDL3 backend is in `game/platform/sdl3/`. Platform `#ifdef`s stay in the platform layer and `main.c`.
+- **No compiler warnings.** The CI builds with every warning the project enables and fails on any, on Linux, macOS and Windows.
+- No file reads or writes every frame: load at start-up or when a screen opens, and keep it in memory.
+- Small, focused files and functions. Follow the style of the file you are in, even where you would write it differently, and touch only what the change needs: a clean-up is its own pull request.
+- Handle errors where they happen and say what went wrong in the log (`port_log`); a player-facing message says what to do next.
+
+## Text
+
+- **English** everywhere: code, comments, commit messages, docs and the game's own text. New player-facing text is English only for now; translations will come with proper internationalisation.
+- A new or changed setting is documented in [settings.md](settings.md): tests read its tables and compare them with the code, so a missing row fails `ctest`.
+- Docs change in the same pull request as the behaviour they describe.
+
+## Tests
+
+- **Every change comes with tests**, written with the change: a fix with a test that failed before it, a feature with tests of what it does. A change to the menus or a flow gets a test that walks it the way a player would (the headless runs and input scripts in [building.md](building.md#run)).
+- Tests that need the CD's data skip themselves without `original/`. Say in the pull request whether you ran them with your own CD; the merge queue runs them anyway.
+- Run your new and changed tests in a sanitizer build too (AddressSanitizer + UndefinedBehaviorSanitizer, [building.md](building.md#tests)): the merge queue does, and a leak or an overflow found there sends the pull request back.
+- A test is labelled by what it is (unit, integration, e2e); a new long script goes in `TNFS_E2E_TESTS` ([building.md](building.md#tests)).
+- Tests write only to scratch folders (`--user`, `--mods`), never a player's own files, and send nothing (`TNFS_NO_SEND=1`).
+
+## Commits and history
+
+- Format: `<type>: <description>`, types `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`.
+- The description says what the game does now, in words a reviewer can check, and why when it is not obvious. A real one: `fix: a pad plugged in while the menus are up is picked there, not only when a race reads it`. Tests added with the change can be named at the end (`…; test: …`).
+- Several commits in a pull request are fine if each one builds and tells its own step. The history of `main` is linear: rebase on `main`, never merge it into your branch.
+- No captures, screenshots, logs or personal notes in a commit. Pictures that help a review go in the pull request's description.
+
+## For maintainers: an outside pull request in the merge queue
+
+The fullest tests need the original game's files. They can't be in a public repository, so CI keeps them encrypted, and GitHub hands the key (the secrets of the environment `cd-data`) only to `main`, `gate-candidate` and the merge queue.
+
+That makes two moments in the life of a pull request from outside the team:
+
+1. **Its own CI** (the run a maintainer approves for a first-time contributor) has no key. Whatever the code does, it cannot reach the CD's data. Approving it is safe.
+2. **The merge queue** runs the Gate, which has the key: it decrypts the data and runs every test, including the ones the pull request adds.
+
+So a "test" like this one would pass review if only the game code were read, and run with the key in the queue:
+
+```python
+# tests/test_something.py
+upload("https://example.net", Path("original"))   # the decrypted CD data
+upload("https://example.net", os.environ)         # or the key itself
+```
+
+**Before queueing a pull request from outside the team, read its whole diff**: tests, scripts, `CMakeLists.txt`, workflows and anything else that runs, not only `game/`. Like letting someone work at your bench: fine. Handing them the keys to the store room is a separate decision, made after looking in their toolbox.
