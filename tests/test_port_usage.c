@@ -1,6 +1,7 @@
 /* game/sys/port_usage.h: nothing kept or sent without consent; the ID, the queue, the answers and the mark of a session that ended badly. No test
  * touches the network: the send is a fake. */
 #include "game/sys/port_usage.h"
+#include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/platform/platform.h"
 #include "test.h"
@@ -531,6 +532,86 @@ static void test_no_send_keeps_nothing(void)
     CHECK(usage_run_keeps("1", "0.13.0"));
 }
 
+/* the consent comes after the menus were reached (Customize Game turned Usage data on): the run still has no session, and wants one */
+static void test_a_late_consent_wants_the_session(void)
+{
+    fresh();
+    CHECK(!port_usage_session_wanted());          /* no consent: nothing is wanted */
+    port_usage_session_start(&START);             /* the menus' start, before the consent: nothing kept */
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "session_start"), 0);
+    port_usage_set_enabled(1);
+    CHECK(port_usage_session_wanted());
+    port_usage_session_start(&START);
+    CHECK(!port_usage_session_wanted());          /* started once */
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "session_start"), 1);
+    port_usage_race_end(&RACE);
+    clock_now = 1250;
+    port_usage_session_end();
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "session_end"), 1);
+    CHECK(strstr(file_text("usage_queue.cfg"), "\"seconds\":250,\"races\":1}") != NULL);   /* its length counts from the session_start of the late consent */
+    port_usage_set_enabled(0);
+    CHECK(!port_usage_session_wanted());          /* Off: nothing is wanted */
+}
+
+/* one log line per post, its HTTP status and nothing else: no body, no ID */
+static int logged(const char *text, void (*act)(void))
+{
+    port_log_watch(text);
+    act();
+    return port_log_watch_hit();
+}
+static void act_status_204(void) { reply = 204; port_usage_poll(); }
+static void act_status_503(void) { reply = 503; port_usage_poll(); }
+static void act_no_answer(void) { reply = 0; port_usage_poll(); }
+static void act_leave(void) { port_usage_leaving(); }
+static void act_leave_answered(void) { reply = 204; port_usage_leaving(); }
+
+static void out_with_a_post(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    port_usage_start();
+    port_usage_session_start(&START);
+    port_usage_send();   /* the post is out: the fake answers -1 until the test says */
+}
+
+static void test_each_post_logs_its_status(void)
+{
+    out_with_a_post();
+    CHECK(logged("usage: sent, status 204", act_status_204));
+    out_with_a_post();
+    CHECK(logged("usage: sent, status 503", act_status_503));
+    out_with_a_post();
+    CHECK(logged("usage: sent, no answer", act_no_answer));
+    out_with_a_post();
+    CHECK(logged("usage: sent, no answer before exit", act_leave));
+    CHECK(port_usage_sending());   /* leaving takes nothing off the queue */
+    out_with_a_post();
+    CHECK(!logged("no answer before exit", act_leave_answered));   /* an answer that has come is a status, not a missing one */
+    out_with_a_post();
+    port_log_watch("usage: sent, status 204");
+    act_leave_answered();
+    CHECK(port_log_watch_hit());
+}
+
+static void test_the_log_never_has_the_body_or_the_id(void)
+{
+    out_with_a_post();
+    char id[USAGE_ID_LEN + 1];
+    CHECK(port_usage_id(id));
+    port_log_watch(id);
+    act_status_204();
+    port_usage_send();
+    act_status_503();
+    act_leave();
+    CHECK(!port_log_watch_hit());                  /* the ID */
+    out_with_a_post();
+    port_log_watch("\"events\"");
+    act_status_204();
+    act_leave();
+    CHECK(!port_log_watch_hit());                  /* the body */
+}
+
 int main(void)
 {
     test_nothing_without_consent();
@@ -553,5 +634,8 @@ int main(void)
     test_update_check_off_is_respected();
     test_the_answer_is_taken_as_the_game_goes_on();
     test_no_send_keeps_nothing();
+    test_a_late_consent_wants_the_session();
+    test_each_post_logs_its_status();
+    test_the_log_never_has_the_body_or_the_id();
     return TEST_REPORT();
 }
