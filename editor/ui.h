@@ -47,6 +47,8 @@ int ui_panel_toggle(const App *a, int index);
 void ui_print_panels(const App *a);
 /* the room on screen and the File menu's items in it, in order (`room:` and `file:` lines). For --steps. */
 void ui_print_menu(const App *a);
+/* "edit menu: Undo: Remove point 3 | Redo" as the Edit menu last drew its two items, "edit menu: closed" when it was not open (steps.c print-edit) */
+void ui_print_edit_menu(void);
 
 /* The orbit the Model window starts the next car at (degrees, degrees, model units; dist 0 keeps the home distance): a headless picture of a view. */
 void ui_model_orbit(double yaw, double pitch, int dist);

@@ -30,6 +30,15 @@ grep '^title: ' "$work/log" | sed 's/^title: Spirited Drive Studio .* loop/loop/
 printf 'loop\nloop *\nloop\nloop *\nloop\nloop *\n' | cmp -s - "$work/titles" || fail "the unsaved mark in the title: $(tr '\n' '|' < "$work/titles")"
 [ "$(points)" -eq $((before + 1)) ] || fail "Save after a redo did not write the point redone ($before points before, $(points) after)"
 
+# 2b2. The same, as the panels say it: the Project panel's line has the unsaved mark after an edit, not after its undo, and the Edit menu names what Undo takes back and what Redo
+# puts back ("Undo: Add point 14", "Redo: Add point 14"), plain "Undo" and "Redo" when there is nothing to go to (the ui-rect waits for the frame that draws the change)
+"$editor" "$work/marks" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (marks): $(cat "$work/log")"
+"$editor" "$work/marks" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Project,print-project,ui-focus:Points,key:N,ui-focus:Project,print-project,ui-click:menu_edit,print-edit,key:Escape,undo,ui-rect:track_install,print-project,ui-click:menu_edit,print-edit,key:Escape,redo,ui-rect:track_install,print-project,save,ui-rect:track_install,print-project,ui-click:menu_edit,print-edit,key:Escape \
+    >"$work/log" 2>&1 || fail "the unsaved mark and the Edit menu's labels: $(cat "$work/log")"
+grep -E '^(project|edit menu): ' "$work/log" | sed -E 's/point [0-9]+/point N/' > "$work/marks_seen"
+printf 'project: marks  stem EDIT\nproject: marks *  stem EDIT\nedit menu: Undo: Add point N | Redo\nproject: marks  stem EDIT\nedit menu: Undo | Redo: Add point N\nproject: marks *  stem EDIT\nproject: marks  stem EDIT\nedit menu: Undo: Add point N | Redo\n' | cmp -s - "$work/marks_seen" \
+    || fail "the Project panel's mark or the Edit menu's labels: $(tr '\n' '|' < "$work/marks_seen")"
+
 # 2c. The window, as a user: N adds a point at the end; a click takes point 2 and a drag moves it along the road, one step to undo (the undo gives back the
 # point exactly); Del removes it and an undo brings it back; a road key's width set as the Points window sets it (8 m at point 1) and a bank cell of the Road profile (5 degrees
 # at point 3), saved

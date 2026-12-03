@@ -57,6 +57,8 @@
  *   physics-from:T the open car kit's Physics from: car T (0..8: the eight you drive, then the Warrior) copied into its specs.tsv and pdn.tsv
  *   physics-open:T the Physics from question up with car T named, for a picture
  *   ui-tip:W       the mouse moved over the widget W (a greyed one too) and left a few frames; what its reason says is printed, "ui tip: W: TEXT" ("none" when it says nothing): why_disabled, help_marker.h
+ *   print-project  the Project panel's first line as last drawn, "project: loop * stem EDIT" (the " *" is the unsaved mark); needs the panel in front (ui-focus:Project)
+ *   print-edit     the Edit menu's Undo and Redo as last drawn, "edit menu: Undo: Remove point 3 | Redo" ("edit menu: closed" when the menu is shut; open it with ui-click:menu_edit)
  *   race-stop      the race stopped as the Stop button stops it, waited for, its end printed ("race end: ...")
  *
  * A number after a step is that step's (drag:2,0,-5). The keys and the mouse go in as SDL events, so the window takes them as it takes a

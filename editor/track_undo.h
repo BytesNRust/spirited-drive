@@ -8,6 +8,8 @@
 
 #include "project.h"
 
+#include <stddef.h>
+
 enum { TRACK_UNDO_MAX = 64 };
 
 typedef struct {
@@ -36,6 +38,10 @@ int track_undo_undo(TrackUndo *u, Project *project, Trace *trace);
 int track_undo_redo(TrackUndo *u, Project *project, Trace *trace);
 int track_undo_can_undo(const TrackUndo *u, const Project *project, const Trace *trace);
 int track_undo_can_redo(const TrackUndo *u);
+
+/* What an Undo (Redo) would take back (put back), in the user's words, "Remove point 3", "Move point 2", "Change road profile at point 4": found by comparing the two
+ * projects, so no step keeps a text. `out` is "" when there is nothing to undo (redo). Points are numbered as the panels number them, from 0. */
+void track_undo_label(const TrackUndo *u, const Project *project, const Trace *trace, int redo, char *out, size_t cap);
 
 /* The files now have `project` and `trace` (a Save). */
 int track_undo_saved(TrackUndo *u, const Project *project, const Trace *trace);
