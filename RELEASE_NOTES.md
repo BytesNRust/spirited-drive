@@ -1,4 +1,4 @@
-**Spirited Drive** 0.13.0: *The Need for Speed* Special Edition (1996) on a new open-source engine, for today's computers. This release makes network games sturdier, uses any gamepad you plug in, adds optional usage statistics, and brings the Warrior's Car Showcase page to Restomod.
+**Spirited Drive** 0.13.1 fixes a bug of 0.13.0: after leaving a network game, Single player opened as a network game until the game was restarted.
 
 ## Install
 
@@ -6,10 +6,10 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.13.0-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.13.0-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.13.0-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.13.0-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.13.1-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.13.1-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.13.1-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.13.1-linux-x86_64.AppImage` |
 
 On the first start, point the game at your CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
