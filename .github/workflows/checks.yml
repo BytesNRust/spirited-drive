@@ -11,7 +11,7 @@
 #            warnings, and GitHub's macOS has no `timeout`). tools/gate_candidate.sh dispatches Checks on gate-candidate before a batch reaches main (a push to
 #            that branch starts none: the dispatched run would cancel it).
 # The rest (AddressSanitizer + UndefinedBehaviorSanitizer, Intel, and the game-only release configuration of the downloads) runs every night: nightly-checks.yml.
-# Pushes that touch only docs or notes (*.md, docs/, notes/) run nothing. By hand too (Actions > Checks > Run workflow).
+# Pushes that touch only docs or notes (*.md, docs/, notes/) run nothing. A pull request that changes only those still gets the three required jobs, skipped (job `changes`, tools/checks_docs_only.sh): a skipped job counts as passed for a required check, and a job that never started would hold the merge queue. By hand too (Actions > Checks > Run workflow).
 # The Windows job keeps going past a broken target (ninja -k 0) and runs ctest on all, so its summary lists everything that fails, not the first thing; the logs go up as an artifact.
 # Studio (the editor, TNFS_EDITOR) is built on Linux and macOS: it is not part of the Windows version. ccache keeps the objects between runs: main saves the cache, every branch restores it.
 # ctest starts the longest tests first when it knows their times (build/Testing/Temporary/CTestCostData.txt); a fresh build folder does not, and the longest one
@@ -24,8 +24,7 @@ on:
   push:
     branches: ['**', '!gate-candidate']
     paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
-  pull_request:
-    paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
+  pull_request:   # no path filter: the three required jobs must report on every pull request or the queue cannot take a docs-only one; the job changes below skips them then
   merge_group:   # the merge queue's group (no paths filter exists for it): everything a pull request gets
   workflow_dispatch:
 
@@ -38,9 +37,33 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Is this pull request docs-only (tools/checks_docs_only.sh)? Then the three required jobs below are skipped, which counts as passed. Any other event runs everything.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read   # the pull request's file list
+    outputs:
+      docs_only: ${{ steps.docs.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Only docs?
+        id: docs
+        env:
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/checks_docs_only.sh >> "${GITHUB_OUTPUT:?}"
+
   # Linux, Release, Studio built: every test of the game and of Studio. The same ccache as Nightly Checks' Linux release job.
   linux:
     name: linux · build + tests
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -146,7 +169,8 @@ jobs:
   # Apple Silicon, Release, Studio built (TNFS_EDITOR is ON by default): every test of the game and of Studio. Not on a branch's push.
   macos:
     name: macos · build + tests
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    needs: changes
+    if: (github.event_name != 'push' || github.ref == 'refs/heads/main') && needs.changes.outputs.docs_only != 'true'
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -213,7 +237,8 @@ jobs:
 
   windows:
     name: windows · build + tests
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    needs: changes
+    if: (github.event_name != 'push' || github.ref == 'refs/heads/main') && needs.changes.outputs.docs_only != 'true'
     runs-on: windows-2025
     timeout-minutes: 90
     env:
