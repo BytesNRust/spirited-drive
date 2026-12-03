@@ -737,6 +737,7 @@
 0.1 track_wall
 0.1 tri_cd
 0.1 update_check
+0.2 update_test_untagged
 0.1 view_pick
 0.1 wiper
 0.1 car_envmap

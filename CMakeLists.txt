@@ -1476,6 +1476,8 @@ if(NOT EMSCRIPTEN)
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
     add_test(NAME release_assets COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_assets.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the release workflows and the Windows packer agree on the files one release offers
+    add_test(NAME update_test_untagged COMMAND sh ${CMAKE_SOURCE_DIR}/tests/update_test_untagged.sh ${CMAKE_SOURCE_DIR})   # the update test jobs drop the tags at HEAD before configuring: main's tip is a tag after a release, which the guard refuses
+    set_tests_properties(update_test_untagged PROPERTIES SKIP_RETURN_CODE 77)   # skips (77) only without git
     add_executable(psd_masks_check tests/psd_masks_check.c)   # not a test: the owner's PSDs against data/car_masks and data/dash_masks (psd_masks_check <art/tnfs-masks> <data>)
     target_link_libraries(psd_masks_check PRIVATE tnfs_core)
     target_compile_options(psd_masks_check PRIVATE ${TNFS_WARNINGS})

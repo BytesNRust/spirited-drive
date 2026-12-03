@@ -757,6 +757,7 @@
 0.1 tweak_race_facts_compare
 0.1 unlock_level
 0.1 update_check
+0.2 update_test_untagged
 0.1 variant_switches
 0.1 video_clip
 0.1 view_lamps

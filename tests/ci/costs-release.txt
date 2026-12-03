@@ -817,6 +817,7 @@
 0.1 ui_kit
 0.1 unlock_level
 0.1 update_check
+0.2 update_test_untagged
 0.1 variant_switches
 0.1 version_footer
 0.1 video_clip

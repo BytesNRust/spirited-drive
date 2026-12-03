@@ -359,6 +359,8 @@ jobs:
         run: brew install ninja sdl3
       - name: Build the update test (as shipped, old version)
         run: |
+          # an update test is never a release: main's tip is a tag after a release, which CMakeLists.txt refuses, so the checkout's tags at HEAD go (tests/update_test_untagged.sh)
+          for t in $(git tag --points-at HEAD); do git tag -d "$t"; done
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_UPDATE_TEST_VERSION="$UPDATE_TEST_VERSION"
           cmake --build build --target tnfs
       - name: Unit tests of the check (no network)
@@ -398,6 +400,8 @@ jobs:
             git
       - name: Build the update test (as shipped, old version)
         run: |
+          # an update test is never a release: main's tip is a tag after a release, which CMakeLists.txt refuses, so the checkout's tags at HEAD go (tests/update_test_untagged.sh)
+          for t in $(git tag --points-at HEAD); do git tag -d "$t"; done
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DTNFS_UPDATE_TEST_VERSION="$UPDATE_TEST_VERSION"
           cmake --build build --target tnfs
       - name: Silence and no hang (a server of our own, Windows' own curl first on the PATH)
@@ -421,6 +425,8 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
       - name: Build the update test (as shipped, old version)
         run: |
+          # an update test is never a release: main's tip is a tag after a release, which CMakeLists.txt refuses, so the checkout's tags at HEAD go (tests/update_test_untagged.sh)
+          for t in $(git tag --points-at HEAD); do git tag -d "$t"; done
           nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DTNFS_UPDATE_TEST_VERSION="$UPDATE_TEST_VERSION"
           nix develop -c cmake --build build --target tnfs
       - name: The curl the game runs
