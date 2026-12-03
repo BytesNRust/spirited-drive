@@ -623,6 +623,9 @@ static int exists(const char *path) { return size_of(path) >= 0; }
 
 static void test_logs_folder(void)
 {
+    char none[8];
+    port_log_close_file();
+    CHECK_EQ_INT(port_log_dir(none, sizeof none), 0);   /* no log was opened through port_log_open_in: no folder to say */
     char dir[] = "/tmp/tnfs_port_log_logs_XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     char logs[240], cur[260], one[260], unclean[260], old_cur[260], old_one[260], old_unclean[260], old_second[260], moved_second[260], text[1024];
@@ -644,6 +647,9 @@ static void test_logs_folder(void)
     put(old_second, "log: format 2\na second copy\nexit: clean\n");
 
     CHECK_EQ_INT(port_log_open_in(dir), 1);
+    char where[300];
+    CHECK_EQ_INT(port_log_dir(where, sizeof where), 1);   /* the folder the log really is in: logs/ */
+    CHECK(strcmp(where, logs) == 0);
     port_log("under %s/mods\n", dir);
     port_log_exit();
     CHECK(exists(cur));                                          /* this run's log is in logs/ */
@@ -678,6 +684,9 @@ static void test_logs_folder_unusable(void)
     put(blocker, "not a folder\n");
     port_log_set_verbose(0);
     CHECK_EQ_INT(port_log_open_in(dir), 1);               /* the log opens, beside the player's files */
+    char where[300];
+    CHECK_EQ_INT(port_log_dir(where, sizeof where), 1);   /* and that is the folder Open the log folder shows, not an empty logs/ */
+    CHECK(strcmp(where, dir) == 0);
     port_log("this run\n");
     port_log_exit();
     text_of(cur, text, sizeof text);

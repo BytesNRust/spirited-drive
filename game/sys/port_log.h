@@ -7,6 +7,8 @@
 #ifndef TNFS_PORT_LOG_H
 #define TNFS_PORT_LOG_H
 
+#include <stddef.h>
+
 #if defined(__GNUC__) || defined(__clang__)
 #define PORT_LOG_FORMAT(a, b) __attribute__((format(printf, a, b)))
 #else
@@ -28,6 +30,8 @@ enum { PORT_LOG_RUN_NAME = 120 };
 /* the names (not paths) of the older runs kept beside `path`, newest first: `names` holds `max` of them. How many are there. */
 int port_log_runs(const char *path, char names[][PORT_LOG_RUN_NAME], int max);
 const char *port_log_file_path(void);   /* the file it opened ("" before) */
+/* The folder this run's log is really in (logs/, or the player's folder after a fallback), written to `out`: 1; 0 when no log was opened by port_log_open_in. For Open the log folder. */
+int port_log_dir(char *out, size_t cap);
 void port_log_close_file(void);
 /* The older runs are kept beside the log in files a bug report can attach: `path` with the time the run started in place of ".log" ("spirited-drive-20261203-071422.log": the "started:" line
  * the game writes, or else when the file was last written; "-2", "-3"... when two fall in the same second), as many as fit in 20 MB (the unclean, second and command logs count in it, and
