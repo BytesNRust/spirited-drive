@@ -58,7 +58,17 @@ static void test_compose(void)
         }
     for (int i = 0; i < GL_PERF_W * GL_PERF_H; i++) big[3 * i] = 200, big[3 * i + 1] = 100, big[3 * i + 2] = 50;
     for (int i = 0; i < GL_VID_W * GL_VID_H; i++) small[3 * i] = 20, small[3 * i + 1] = 110, small[3 * i + 2] = 220;
-    gallery_compose(bgnd, big, small, out);
+    gallery_compose(bgnd, big, small, 1, out);
+    /* a rival's page (no SETUP tile): the tile's place is the background as it is, frame and shadow included; the other tiles are as before */
+    static uint8_t rival[GL_W * GL_H * 3];
+    gallery_compose(bgnd, big, small, 0, rival);
+    int bare = 1, same = 1;
+    for (int y = GL_COL_Y - GL_FRAME; y < GL_GEN_Y - GL_FRAME; y++)   /* down to General's frame: its own shadow reaches it */
+        for (int x = GL_COL_X - GL_FRAME; x < GL_COL_X + GL_COL_W + GL_FRAME + GL_SHADOW; x++) bare &= memcmp(at(rival, x, y), at(bgnd, x, y), 3) == 0;
+    CHECK(bare);
+    for (int y = GL_PERF_Y; y < GL_PERF_Y + GL_PERF_H; y++)
+        for (int x = GL_PERF_X; x < GL_PERF_X + GL_PERF_W; x++) same &= memcmp(at(rival, x, y), at(out, x, y), 3) == 0;
+    CHECK(same);   /* the other tiles are as with SETUP */
     /* the strip over the title line is blurred (owner 2026-11-18): its blue channel, a noisy xor in the test's background, varies less from
      * column to column than the background's, and the first row under it is the background as it is */
     int rough_in = 0, rough_out = 0;

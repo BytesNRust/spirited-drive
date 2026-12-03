@@ -21,8 +21,11 @@ static int order_at(int item)
     return 0;
 }
 
-/* an item the keys pass over: Photos with fewer than two photos */
-static int passed_over(const GalleryState *s, int item) { return item == GALLERY_PHOTOS && s->photos < 2; }
+/* an item the keys pass over: Photos with fewer than two photos; SETUP on a rival's page, which has no such tile */
+static int passed_over(const GalleryState *s, int item)
+{
+    return (item == GALLERY_PHOTOS && s->photos < 2) || (item == GALLERY_SETUP && s->rival);
+}
 
 /* the item `step` (1 down, -1 up) from `item` */
 static int item_step(const GalleryState *s, int step)
@@ -102,6 +105,7 @@ static void setup_open(const CarPieceCard *c, GalleryState *s)
 void added_gallery_enter(GalleryState *s, int entry)
 {
     if (entry != 0) s->item = entry > 0 ? GALLERY_NEXT : GALLERY_PREVIOUS;
+    else if (s->rival && s->item == GALLERY_SETUP) s->item = item_step(s, 1);   /* a rival's page starts on the tile after the missing one */
 }
 
 int added_gallery_input(const CarPieceCard *c, GalleryState *s, int key)
@@ -112,6 +116,7 @@ int added_gallery_input(const CarPieceCard *c, GalleryState *s, int key)
     if (s->scroll < 0) s->scroll = 0;
     if (s->row < 0 || s->row >= SETUP_ROWS) s->row = 0;
     if (s->item < 0 || s->item >= GALLERY_ITEMS || s->item == GALLERY_COLOUR) s->item = GALLERY_SETUP;
+    if (s->rival && s->item == GALLERY_SETUP) s->item = item_step(s, 1);   /* no SETUP tile to be on */
     if (s->setup) {   /* the panel's: Escape closes it, not the page */
         switch (key) {
         case GALLERY_KEY_ESCAPE: s->setup = 0; break;

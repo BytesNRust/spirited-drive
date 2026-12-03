@@ -95,9 +95,9 @@ static void test_no_art_is_no_car(void)
  * their names; when its Previous / Next go to an original, that car's gallery opens; the Warrior's (none) leaves to Control Central */
 static void add(const char *id, const char *stem);
 static int added_shown, added_to;
-static int32_t added_gallery(void *ctx, int16_t *car, int warrior, const uint8_t palette[768], int entry)
+static int32_t added_gallery(void *ctx, int16_t *car, int warrior, int rival, const uint8_t palette[768], int entry)
 {
-    (void)ctx, (void)warrior, (void)palette, (void)entry;
+    (void)ctx, (void)warrior, (void)rival, (void)palette, (void)entry;
     added_shown++;
     if (added_to < 0) return 0;
     *car = (int16_t)added_to;
@@ -355,12 +355,16 @@ static void entered(int entry)
 {
     if (entry_count < 16) entries[entry_count++] = entry;
 }
-static int32_t carousel_show(void *ctx, int entry) { (void)ctx, carousel_calls++, see('S', player_car), entered(entry); return steps[step_at++]; }
-static void plain_show(void *ctx) { (void)ctx, plain_calls++, see('S', player_car); }
-static int32_t page(void *ctx, int16_t *car, int warrior, const uint8_t palette[768], int entry)
+static int rival_flags;   /* bit k: the k-th page or showcase shown was asked for as a rival's (no SETUP tile) */
+static int shown_pages;
+static void flagged(int rival) { rival_flags |= (rival != 0) << shown_pages++; }
+static int32_t carousel_show(void *ctx, int rival, int entry) { (void)ctx, carousel_calls++, see('S', player_car), entered(entry), flagged(rival); return steps[step_at++]; }
+static void plain_show(void *ctx) { (void)ctx, plain_calls++, see('S', player_car), flagged(0); }
+static void rival_show(void *ctx) { (void)ctx, plain_calls++, see('S', player_car), flagged(1); }
+static int32_t page(void *ctx, int16_t *car, int warrior, int rival, const uint8_t palette[768], int entry)
 {
     (void)ctx, (void)warrior, (void)palette;
-    see('A', *car), entered(entry);
+    see('A', *car), entered(entry), flagged(rival);
     const int16_t to = hands[hand_at++];
     if (to < 0) return 0;
     *car = to;
@@ -368,10 +372,12 @@ static int32_t page(void *ctx, int16_t *car, int warrior, const uint8_t palette[
 }
 
 static int16_t restomod, unlocked = 1;   /* Restomod, and the Warrior unlocked: what carousel() hands Control Central */
+static int item_in = CC_CAR;             /* the card clicked: the player's (CC_CAR) or the rival's (CC_OPPONENT) */
+static int16_t rival_in = 3, opponent_out;   /* the rival the card shows, and the one it shows after */
 static void carousel(const char *cars, int16_t type, int16_t from, const int *s, const int16_t *h)
 {
     static const uint8_t pal[0x20];
-    static int16_t warrior = 1, rival = 3, kind;
+    static int16_t warrior = 1, rival, kind;
     static Edition e;
     char text[256], why[64];
     snprintf(text, sizeof text, "name=Walk\ncars=%s\ntracks=city\n", cars);
@@ -380,18 +386,19 @@ static void carousel(const char *cars, int16_t type, int16_t from, const int *s,
     o.pointer_click = nothing, o.sound = sound, o.in_rect = outside, o.music_fade_out = nothing, o.fade_out = fade_out;
     o.music_end = nothing, o.music_start = music_start, o.showcase = plain_show, o.showcase_after = nothing;
     o.palette_put = palette_put, o.pointer_move_to = move_to, o.car_flags = nothing;
-    o.added_gallery = page, o.showcase_carousel = carousel_show;
+    o.added_gallery = page, o.showcase_carousel = carousel_show, o.showcase_rival = rival_show;
     o.music_end = count_end, o.music_start = count_start;
     ControlCentralState st = { 0 };
-    kind = type;
+    kind = type, rival = rival_in;
     st.player_car = &player_car, st.opponent = &rival, st.race_type = &kind, st.net_second = &net_second, st.was = was;
     warrior = unlocked;
     st.warrior = &warrior, st.edition = cars[0] != 0 ? &e : NULL, st.restomod = &restomod;
     CentralRun r = { 0 };
-    r.st = &st, r.ops = &o, r.pal = pal, r.item = CC_CAR, r.keys_armed = 1;
+    r.st = &st, r.ops = &o, r.pal = pal, r.item = item_in, r.keys_armed = 1;
     player_car = from, steps = s, hands = h, step_at = hand_at = carousel_calls = plain_calls = seen_count = 0;
-    music_ends = music_starts = entry_count = 0;
+    music_ends = music_starts = entry_count = rival_flags = shown_pages = 0;
     central_select(&r);
+    opponent_out = rival;
 }
 
 /* port (dep120, owner 2026-11-30): in Restomod the Warrior's card opens its page with the standard edition too, and Next / Previous from the
@@ -501,8 +508,92 @@ static void test_the_carousel(void)
     car_registry_clear();
 }
 
+/* owner (Warrior bugs, Restomod): the rival's card is the same as the player's, without SETUP. 1) The player's Warrior no longer shuts the rival's
+ * card; 2) a Warrior rival opens the Warrior's page; 3) Next / Previous from the rival's card go round the same lineup, the Warrior in it. Every
+ * page and showcase asked for there is a rival's; the player's car and the rival's end as the pages leave them */
+static void rival_card(const char *cars, int16_t type, int16_t mine, int16_t theirs, const int *s, const int16_t *h)
+{
+    item_in = CC_OPPONENT, rival_in = theirs;
+    carousel(cars, type, mine, s, h);
+    item_in = CC_CAR, rival_in = 3;
+}
+
+static void test_the_rival_card_and_the_warrior(void)
+{
+    car_registry_clear();
+    restomod = 1, unlocked = 1;
+    {   /* 1) the player's Warrior, the rival an original: its showcase opens (a rival's), the player's car stays the Warrior */
+        static const int s[] = { 0 };
+        rival_card("", 1, 11, 3, s, NULL);
+        CHECK(seen_count == 1 && seen[0] == 3);
+        CHECK_EQ_INT(rival_flags, 1);
+        CHECK_EQ_INT(player_car, 11);
+        CHECK_EQ_INT(opponent_out, 3);
+    }
+    {   /* 2) the rival the Warrior: its page, a rival's; Done there leaves it the rival */
+        static const int16_t h[] = { -1 };
+        rival_card("", 1, 3, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111);
+        CHECK_EQ_INT(rival_flags, 1);
+        CHECK_EQ_INT(player_car, 3);
+        CHECK_EQ_INT(opponent_out, 11);
+    }
+    {   /* the Warrior against the Warrior: its page too */
+        static const int16_t h[] = { -1 };
+        rival_card("", 1, 11, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111);
+        CHECK_EQ_INT(player_car, 11);
+        CHECK_EQ_INT(opponent_out, 11);
+    }
+    {   /* 3) Next from the RX-7 (7) reaches the Warrior from the rival's card, as from the player's; Done there picks it as the rival */
+        static const int s[] = { 1 };
+        static const int16_t h[] = { -1 };
+        rival_card("", 1, 3, 7, s, h);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 111);
+        CHECK_EQ_INT(rival_flags, 3);
+        CHECK_EQ_INT(player_car, 3);
+        CHECK_EQ_INT(opponent_out, 11);
+    }
+    {   /* Previous from the Warrior's page hands back on the RX-7, whose showcase Previous goes on from: both ways, both entries */
+        static const int s[] = { -1, 0 };
+        static const int16_t h[] = { 7 };
+        rival_card("", 1, 3, 0, s, h);   /* from the first original, Previous: the Warrior; then its Previous: the RX-7 */
+        CHECK(seen_count == 3 && seen[0] == 0 && seen[1] == 111 && seen[2] == 7);
+        CHECK_EQ_INT(rival_flags, 7);
+        CHECK_EQ_INT(opponent_out, 7);
+        CHECK_EQ_INT(player_car, 3);
+    }
+    {   /* the field (8) shows car 0, as the original */
+        static const int s[] = { 0 };
+        rival_card("", 1, 3, 8, s, NULL);
+        CHECK(seen_count == 1 && seen[0] == 0);
+        CHECK_EQ_INT(opponent_out, 0);
+    }
+    {   /* a tournament: no carousel; the Warrior rival still opens its page, an original rival its (rival) showcase */
+        static const int16_t h[] = { -1 };
+        rival_card("", 3, 3, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111);
+        CHECK_EQ_INT(rival_flags, 1);
+        rival_card("", 3, 11, 5, NULL, NULL);
+        CHECK(plain_calls == 1 && seen[0] == 5);
+        CHECK_EQ_INT(rival_flags, 1);
+        CHECK_EQ_INT(player_car, 11);
+    }
+    {   /* Stock and Restored: as they were: an original's showcase (a rival's), nothing for the Warrior as a rival, nothing the player's Warrior stops */
+        restomod = 0;
+        rival_card("", 1, 3, 11, NULL, NULL);
+        CHECK(seen_count == 0 && plain_calls == 0);
+        CHECK_EQ_INT(opponent_out, 11);
+        rival_card("", 1, 3, 5, NULL, NULL);
+        CHECK(plain_calls == 1 && seen[0] == 5 && rival_flags == 1);
+    }
+    restomod = 0;   /* as the tests after it expect */
+    car_registry_clear();
+}
+
 int main(void)
 {
+    test_the_rival_card_and_the_warrior();
     test_the_carousel();
     test_the_warriors_page_with_no_edition();
     test_no_art_is_no_car();

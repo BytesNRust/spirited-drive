@@ -286,7 +286,7 @@ void added_gallery_draw_tiles(const Page *p, uint8_t *to, int tw, int th)
     mechanical(p);
     history(p, &t);
     if (s->setup || p->moving) setup_panel(&t, p);
-    else setup_tile(&t, p);
+    else if (!s->rival) setup_tile(&t, p);   /* a rival's page has no SETUP tile */
 }
 
 static int small_measure(void *ctx, const char *s, int len)

@@ -38,6 +38,7 @@ typedef struct {
     int setup;   /* port (PR C): 1 while the SETUP panel is open: the keys then go to its rows */
     int row;     /* port (PR C): the panel's row the keys are on, SETUP_* */
     int transmission, abs, traction;   /* port (PR C): Options' settings as the glue read them (0 or 1; SETUP_NOT_OFFERED for ABS or traction not offered) */
+    int rival;   /* port: 1 for a rival's page (the opponent card's click): no SETUP tile, never visited, the page starts on the next item */
 } GalleryState;
 
 /* port (PR B, owner 2026-11-18): the description's automatic scroll, a pixel row at a time: it waits GALLERY_SCROLL_WAIT_MS at the top, then goes

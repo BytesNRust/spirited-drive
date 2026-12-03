@@ -32,7 +32,7 @@ static int follow(const CarPieceCard *c, const GalleryRunOps *o, GalleryState *s
         return 1;
     }
     const int item = gallery_hit(x, y, &step);
-    if (item < 0 || item == s->item) return 0;
+    if (item < 0 || item == s->item || (item == GALLERY_SETUP && s->rival)) return 0;   /* a rival's page has no SETUP tile */
     if (item == GALLERY_PHOTOS && s->photos < 2) return 0;   /* a photo that is alone has nothing to step */
     s->item = item;
     return 1;
