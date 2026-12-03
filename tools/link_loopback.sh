@@ -31,7 +31,7 @@
 #             kept in OUT_DIR/client/shots; HOST_COLOURS_OFF=1 hosts without car colours, GAME_ARGS=--german runs every machine in German,
 #             SETUP_CLIENT_PROFILE=stock gives the client its own mode (it plays in the host's)
 #   warrior   the host's Warrior decides for the session: the client picks its car with the arrows (two steps up from Control Central's start car) and
-#             WARRIOR_EXPECT=yes (the default) wants it to reach the Warrior (car 11: mark:car=11, and the race's standings name Traffc), no wants the
+#             WARRIOR_EXPECT=yes (the default) wants it to reach the Warrior (car 11: mark:car=11), no wants the
 #             arrows to go past it (7, then 0). The machines' mode files: WARRIOR_HOST_CFG, WARRIOR_CLIENT_CFG ("key=value ..." for the host's, the
 #             client's restomod.cfg, e.g. "unlock_level=0" for a Warrior off), WARRIOR_HOST_PROFILE=stock gives the host Stock '96 (the client's is
 #             Restomod, and it plays in the host's); the host starts WARRIOR_WAIT ms (25000; ctest net_warrior_host_off: 15000) after the client is seated
@@ -437,8 +437,8 @@ for name in $machines; do
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
-    # (warrior: the arrows are the point, not the standings; under load a machine can give its peer up (IDLE_LOST) and end its race cut off, its "race over" line then differs: not this test's business)
-    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode" = warrior ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
+    # a machine that gave its peer up (mark:net_lost: IDLE_LOST under load) ends its race cut off, and its "race over" line differs: only then is it not compared with the host's
+    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
 done
