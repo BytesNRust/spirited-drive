@@ -15,7 +15,7 @@ How to change the game's data without touching the CD, and how to add a track or
 | **The player's folder** | `port.cfg`, `stock.cfg`, `restored.cfg`, `restomod.cfg`, `controls.cfg`, `extras.cfg`, `race_records.dat`, `config.dat`, `Replay.rpl`, saved games, `logs/` (`spirited-drive.log` and the older runs), `gamedata/`, `mods/`. | Yes: all of it |
 | **A mod** (`--mods DIR`, else `<player folder>/mods/<id>/`) | A folder of files that replace the game's. One overlay. | Never while it runs; `--install` and `--uninstall` put a mod in `mods/` and take it out (*Installing a mod*) |
 
-The player's folder is `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows and `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path). `--user DIR` puts it at `DIR` for that run (a portable install, a test: `tnfs --user ./user`); `TNFS_PREF_DIR=DIR` does the same and is what the test suite uses. `--mods` has no say in where the player's files go: with `--mods` and no `--user` the run says so on stderr (`user folder: PATH (--user DIR uses another)`), so a test run that was about to write into your real folder is easy to catch. The EXTRAS page's *Open folder* shows the player's folder; `spirited-drive.log` in it is what to send with a bug report.
+The player's folder is `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows and `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path). `--user DIR` puts it at `DIR` for that run (a portable install, a test: `tnfs --user ./user`); `TNFS_PREF_DIR=DIR` does the same and is what the test suite uses. `--mods` has no say in where the player's files go: with `--mods` and no `--user` the run says so on stderr (`user folder: PATH (--user DIR uses another)`), so a test run that was about to write into your real folder is easy to catch. The EXTRAS page's *Open folder* shows the player's folder; `logs/spirited-drive.log` in it is what to send with a bug report (Customize Game, page 3, Open the log folder, opens that folder).
 
 If you used an older build: what `TNFS Restomod/` or `tnfs/tnfs/` (the old folder names, the newer first) or `<mods>/user/` held moves to the new folder the first time, one line in `spirited-drive.log` says so, and a file that already exists in the new place is kept (the old copy stays where it was).
 
@@ -319,7 +319,7 @@ Copy-paste, from the repository root with the CD's data in `original/` (in a sou
     printf 'name=Novato\ncars=my-car\ntracks=novato-loop\n' > MYUSER/editions/novato.ini
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy tnfs --user MYUSER --data original --drive novato-loop --car my-car --racers 1 --screenshot novato.ppm
 
-The two `--install` lines say `installed novato-loop 0.1` and `installed my-car 0.1`. The last command races the car on the track with no window or sound and writes the first frame to `novato.ppm` (a PPM picture; most viewers and converters open it). `MYUSER/spirited-drive.log` says what the game loaded:
+The two `--install` lines say `installed novato-loop 0.1` and `installed my-car 0.1`. The last command races the car on the track with no window or sound and writes the first frame to `novato.ppm` (a PPM picture; most viewers and converters open it). `MYUSER/logs/spirited-drive.log` says what the game loaded:
 
     mods: in effect: my-car, novato-loop
     car piece: my-car is car 16
