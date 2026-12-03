@@ -763,7 +763,7 @@ static int at_once(App *a, const char *name, const double *arg)
 static int race_logged(const App *a)
 {
     char path[EXPORT_PATH + 32], line[512];
-    snprintf(path, sizeof path, "%s/spirited-drive.log", a->race.own[3]);
+    snprintf(path, sizeof path, "%s/logs/spirited-drive.log", a->race.own[3]);
     FILE *f = fopen(path, "r");
     if (f == NULL) return 0;
     int found = 0;

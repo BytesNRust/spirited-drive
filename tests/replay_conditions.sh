@@ -31,7 +31,7 @@ play() {   # the replay file, the port.cfg's time and weather (restomod.cfg's lu
         timeout -k 5 50 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$1" > "$WORK/run.out" 2>&1
     rc=$?
     [ "$rc" -eq 0 ] || fail "the replay did not end by itself after Esc (status $rc): $(tail -3 "$WORK/run.out")"
-    grep -a "${PICK:-replay conditions}" "$WORK/user/spirited-drive.log" | tail -1
+    grep -a "${PICK:-replay conditions}" "$WORK/user/logs/spirited-drive.log" | tail -1
 }
 
 with_record() {   # the CD's replay with its trailers and the conditions record's 8 bytes $2 (python bytes) to $1
@@ -45,7 +45,7 @@ open(sys.argv[2], "wb").write(d)
 P
 }
 
-said() { grep -aqF "$1" "$WORK/user/spirited-drive.log" || fail "the log has no '$1': $(grep -a -e '^mode:' -e ' mode:' "$WORK/user/spirited-drive.log")"; }
+said() { grep -aqF "$1" "$WORK/user/logs/spirited-drive.log" || fail "the log has no '$1': $(grep -a -e '^mode:' -e ' mode:' "$WORK/user/logs/spirited-drive.log")"; }
 kept_port_cfg() { cmp -s "$WORK/port.cfg.was" "$WORK/user/port.cfg" || fail "the replay changed port.cfg: $(cat "$WORK/user/port.cfg")"; }
 
 case $CASE in
@@ -69,7 +69,7 @@ mode_grip)   # a Restomod record of rain driven without the wet grip (byte 15: 3
     with_record "$WORK/dry.rpl" "[0, 2, 0, 0, 0, 0, 0, 3]"
     PROFILE=restomod PICK="replay mode" play "$WORK/dry.rpl" day clear >/dev/null || fail "the run"
     said "replay mode: restomod, rain grip 0, reverse rows 0"
-    grep -aq "forced by a replay" "$WORK/user/spirited-drive.log" && fail "the player's own mode was forced"
+    grep -aq "forced by a replay" "$WORK/user/logs/spirited-drive.log" && fail "the player's own mode was forced"
     kept_port_cfg
     ;;
 cd)   # the CD's replay, the settings at night and rain: it plays day and clear, as the original

@@ -24,7 +24,7 @@ run() {   # PROFILE, then the arguments
 
 run restomod --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/a.ppm" || fail "the piece did not race: $(tail -3 "$work/err")"
 [ -s "$work/a.ppm" ] || fail "no frame from the piece"
-grep -q "track piece: demo-stage is track 16" "$work/user_restomod/spirited-drive.log" || fail "the log does not say the piece is track 16"
+grep -q "track piece: demo-stage is track 16" "$work/user_restomod/logs/spirited-drive.log" || fail "the log does not say the piece is track 16"
 run restomod --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 400 --screenshot "$work/b.ppm" || fail "the piece did not race to node 400"
 [ "$(cksum < "$work/a.ppm")" != "$(cksum < "$work/b.ppm")" ] || fail "the frames at 200 and 400 are the same"
 run restomod --mods "$work/piece" --drive no-such-track --car 5 --racers 1 --node 200 --screenshot "$work/c.ppm" && fail "an unknown id raced"

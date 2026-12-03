@@ -556,8 +556,67 @@ static void test_watch(void)
     CHECK_EQ_INT(port_log_watch_hit(), 0);                   /* nothing watched */
 }
 
+/* the logs live in the player's folder's "logs" subfolder (port_log_open_in): the run's log opens there, the logs an older version left beside the player's files move in once and keep their
+ * names, one that is already there is not written over, and the player's folder (not "logs") is what the file does not name */
+static int exists(const char *path) { return size_of(path) >= 0; }
+
+static void test_logs_folder(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_logs_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char logs[240], cur[260], one[260], unclean[260], old_cur[260], old_one[260], old_unclean[260], old_second[260], moved_second[260], text[1024];
+    snprintf(logs, sizeof logs, "%s/logs", dir);
+    snprintf(cur, sizeof cur, "%s/spirited-drive.log", logs);
+    snprintf(one, sizeof one, "%s/spirited-drive-1.log", logs);
+    snprintf(unclean, sizeof unclean, "%s/spirited-drive-unclean.log", logs);
+    snprintf(old_cur, sizeof old_cur, "%s/spirited-drive.log", dir);
+    snprintf(old_one, sizeof old_one, "%s/spirited-drive-1.log", dir);
+    snprintf(old_unclean, sizeof old_unclean, "%s/spirited-drive-unclean.log", dir);
+    snprintf(old_second, sizeof old_second, "%s/spirited-drive-second.log", dir);
+    snprintf(moved_second, sizeof moved_second, "%s/spirited-drive-second.log", logs);
+    setenv("HOME", "/hm/pat", 1);
+    unsetenv("USERPROFILE");
+    unsetenv("TNFS_LOG_RAW");
+    port_log_set_verbose(0);
+    put(old_cur, "log: format 2\nlast run\nexit: clean\n");
+    put(old_one, "log: format 2\nthe run before\nexit: clean\n");
+    put(old_unclean, "log: format 2\na crash\n");
+    put(old_second, "log: format 2\na second copy\nexit: clean\n");
+
+    CHECK_EQ_INT(port_log_open_in(dir), 1);
+    port_log("under %s/mods\n", dir);
+    port_log_exit();
+    CHECK(exists(cur));                                          /* this run's log is in logs/ */
+    CHECK(!exists(old_cur) && !exists(old_one) && !exists(old_unclean) && !exists(old_second));   /* nothing is left beside the player's files */
+    CHECK(strstr(text_of(unclean, text, sizeof text), "a crash") != NULL);   /* the names are kept */
+    CHECK(strstr(text_of(moved_second, text, sizeof text), "a second copy") != NULL);
+    CHECK(strstr(text_of(one, text, sizeof text), "last run") != NULL);      /* the last run of the old place is the run before this one */
+    text_of(cur, text, sizeof text);
+    CHECK(strstr(text, "under <user>/mods\n") != NULL);           /* the player's folder is written <user>, not logs/'s parent only */
+    CHECK(strstr(text, dir) == NULL);
+
+    /* the second start moves nothing and writes nothing over a log that is there */
+    put(old_cur, "log: format 2\nnot to be moved over\nexit: clean\n");   /* something put beside the player's files later */
+    CHECK_EQ_INT(port_log_open_in(dir), 1);
+    port_log_exit();
+    CHECK(exists(old_cur));                                      /* only an older version's logs are moved, and only once: the folder was made already */
+    CHECK(strstr(text_of(unclean, text, sizeof text), "a crash") != NULL);
+    port_log_close_file();
+    unlink(old_cur);
+    for (int n = 1; n <= 4; n++) {
+        snprintf(text, sizeof text, "%s/spirited-drive-%d.log", logs, n);
+        unlink(text);
+    }
+    unlink(cur), unlink(unclean), unlink(moved_second);
+    snprintf(text, sizeof text, "%s/spirited-drive.log.lock", logs);
+    unlink(text);
+    rmdir(logs);
+    rmdir(dir);
+}
+
 int main(void)
 {
+    test_logs_folder();
     test_detail();
     test_five_runs();
     test_unclean_marker();

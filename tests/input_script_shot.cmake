@@ -15,7 +15,7 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_V
 if(NOT rc EQUAL 3)
     message(FATAL_ERROR "expected status 3 (the last WAIT), got ${rc}: ${err}")
 endif()
-file(READ "${WORK}/user/spirited-drive.log" log)
+file(READ "${WORK}/user/logs/spirited-drive.log" log)
 foreach(name title game_mode moved)
     if(NOT EXISTS "${WORK}/shots/${name}.ppm")
         message(FATAL_ERROR "no ${name}.ppm: ${log}")

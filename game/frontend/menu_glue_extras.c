@@ -15,11 +15,11 @@
 /* the Game Mode screen's current picture (set before the menu is entered) */
 static int32_t mode_extras_screen;
 
-/* port: the Open the log folder row of the EXTRAS screen: the file browser on the user folder, where spirited-drive.log is */
+/* port: the Open the log folder row of the EXTRAS screen: the file browser on the user folder's logs folder, where spirited-drive.log is */
 static void open_log_folder_glue(void *ctx)
 {
     (void)ctx;
-    if (!platform_open_user_dir()) port_log("extras: the log folder could not be opened\n");
+    if (!platform_open_log_dir()) port_log("extras: the log folder could not be opened\n");
 }
 
 /* port: the Star us on GitHub row of the EXTRAS screen: the project's page in the player's browser */

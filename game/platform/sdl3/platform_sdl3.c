@@ -53,14 +53,16 @@ uint64_t sdl3_next_vblank_ns;
 
 bool sdl3_window_focused;  /* the window has the keyboard focus: the system cursor is hidden over it then */
 
-/* port (the bug-report log): GAME_LOG_FILE in the user directory, what the game said this run (port_log.h: the earlier runs beside it), headed with what a report needs */
+/* port (the bug-report log): GAME_LOG_FILE in the user directory's "logs" subfolder, what the game said this run (port_log.h: the earlier runs beside it), headed with what a report needs */
 void sdl3_open_log(void)
 {
     static int opened;   /* once a run: another window's init must not rotate this run's log away */
     char path[1024];
     if (opened) return;
     opened = 1;
-    if (sdl3_user_path(GAME_LOG_FILE, path, sizeof path) == NULL || !port_log_open_file(path)) return;
+    char user_dir[1200];
+    if (sdl3_user_dir(user_dir, sizeof user_dir) == NULL || !port_log_open_in(user_dir)) return;
+    SDL_snprintf(path, sizeof path, "%s", port_log_file_path());   /* for the line below: where the log is */
 #ifdef TNFS_VERSION
     port_log(GAME_NAME " %s\n", TNFS_VERSION);
 #else

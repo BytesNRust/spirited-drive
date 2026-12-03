@@ -759,7 +759,7 @@ static char *take_game_log(const RaceJob *j, size_t *len)
 {
     char path[EXPORT_PATH + 32];
     *len = 0;
-    if (snprintf(path, sizeof path, "%s/spirited-drive.log", j->own[3]) >= (int)sizeof path) return NULL;
+    if (snprintf(path, sizeof path, "%s/logs/spirited-drive.log", j->own[3]) >= (int)sizeof path) return NULL;
     FILE *f = fopen(path, "rb");
     if (f == NULL) return NULL;
     char *text = malloc(PROC_LOG_MAX + 1);
@@ -1062,7 +1062,7 @@ static void piece_watch(RaceJob *j)
     if (j->piece[0] == '\0' || j->piece_track != 0 || ++j->piece_polls < RACE_PIECE_POLLS) return;
     j->piece_polls = 0;
     char path[EXPORT_PATH + 32];
-    if (snprintf(path, sizeof path, "%s/spirited-drive.log", j->own[3]) >= (int)sizeof path) return;
+    if (snprintf(path, sizeof path, "%s/logs/spirited-drive.log", j->own[3]) >= (int)sizeof path) return;
     FILE *f = fopen(path, "rb");
     if (f == NULL) return;
     char *text = malloc(PROC_LOG_MAX + 1);

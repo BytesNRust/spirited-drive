@@ -56,11 +56,11 @@ case $part in all | B) race B "$work/ub" ;; esac
 case $part in all | C) race C "$work/uc" --mods "$work/cli" ;; esac
 case $part in A | B | C) [ "$failures" = 0 ] || exit 1; echo "ok (part $part)"; exit 0 ;; esac
 
-grep -q "mods: twk: track_light/TR1.txt is left out: its tunnel or snow lines change the race" "$work/ub/spirited-drive.log" || fail "B: the log does not say the tweak's track_light file is left out: $(grep 'mods:' "$work/ub/spirited-drive.log")"
+grep -q "mods: twk: track_light/TR1.txt is left out: its tunnel or snow lines change the race" "$work/ub/logs/spirited-drive.log" || fail "B: the log does not say the tweak's track_light file is left out: $(grep 'mods:' "$work/ub/logs/spirited-drive.log")"
 cmp -s "$work/A.trace" "$work/B.trace" || fail "B: the race with the tweak is not A's, tick for tick: $(diff "$work/A.trace" "$work/B.trace" | head -3)"
 cmp -s "$work/A.finish" "$work/B.finish" || fail "B: the finish is not A's: $(cat "$work/A.finish") and $(cat "$work/B.finish")"
 [ -s "$work/ub/race_records.dat" ] || fail "B: the race with the tweak kept no records"
-grep -q "keeps no records" "$work/ub/spirited-drive.log" && fail "B: the race with the tweak is one that keeps no records"
+grep -q "keeps no records" "$work/ub/logs/spirited-drive.log" && fail "B: the race with the tweak is one that keeps no records"
 cmp -s "$work/A.trace" "$work/C.trace" && fail "C: the tunnel file served as --mods did not change the race: the comparison of A and B shows nothing"
 
 [ "$failures" = 0 ] || exit 1

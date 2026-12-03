@@ -81,10 +81,10 @@ for profile in ${PROFILES:-stock restored restored-16x9}; do
     (cd "$work" && env TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_VERBOSE=1 TNFS_VERSION_TEXT=walk TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$full" \
         timeout -k 5 ${WALK_TIMEOUT:-300} "$tnfs" --data "$orig" --user "$work/user" >"$work/out" 2>&1)
     rc=$?
-    if ! { [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/spirited-drive.log" &&
-           ! grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log"; }; then
-        echo "walk $profile: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/spirited-drive.log" | head -1)" >&2
-        tail -12 "$work/user/spirited-drive.log" >&2
+    if ! { [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/logs/spirited-drive.log" &&
+           ! grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log"; }; then
+        echo "walk $profile: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/logs/spirited-drive.log" | head -1)" >&2
+        tail -12 "$work/user/logs/spirited-drive.log" >&2
         fail "$profile: the walk through the front end did not finish"
         continue
     fi

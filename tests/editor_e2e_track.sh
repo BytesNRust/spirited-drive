@@ -150,7 +150,7 @@ mkdir -p "$driver"
 grep -q "^track piece: loop is track [0-9]" "$work/log" || fail "Test drive does not print the game's line on the piece: $(cat "$work/log")"
 grep -q "The game took loop as track" "$work/log" || fail "Test drive does not say the game took the piece: $(cat "$work/log")"
 [ -d "$driver/mods" ] && fail "Test drive installed into the player's folder"
-[ -f "$driver/spirited-drive.log" ] && fail "Test drive's game wrote its log in the player's folder"
+[ -f "$driver/logs/spirited-drive.log" ] && fail "Test drive's game wrote its log in the player's folder"
 
 [ "$failures" -eq 0 ] && echo "editor_e2e_track: ok"
 exit "$failures"

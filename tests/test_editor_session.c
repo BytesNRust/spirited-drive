@@ -1279,8 +1279,8 @@ static void check_export(const char *real_cd, const char *real_data)
         {   /* In-game photo through the app, against a fake game: the kit's masks are staged for it */
             char fake[700];
             path_in(fake, sizeof fake, "ex/fake-tnfs");
-            put("ex/fake-tnfs", "#!/bin/sh\nuser=; shot=\nwhile [ $# -gt 0 ]; do case \"$1\" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done\n"
-                                "printf 'race car: slot 0 is TSupra\\nrace car: slot 3 is Wagon\\n' > \"$user/spirited-drive.log\"\n"
+            put("ex/fake-tnfs", "#!/bin/sh\nuser=; shot=\nwhile [ $# -gt 0 ]; do case \"$1\" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done\nmkdir -p \"$user/logs\"\n"
+                                "printf 'race car: slot 0 is TSupra\\nrace car: slot 3 is Wagon\\n' > \"$user/logs/spirited-drive.log\"\n"
                                 "printf 'P6\\n640 480\\n255\\n' > \"$shot\"; head -c 921600 /dev/zero >> \"$shot\"\n");
             chmod(fake, 0755);
             snprintf(a->game, sizeof a->game, "%s", fake);

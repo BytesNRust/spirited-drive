@@ -9,7 +9,7 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_firststart.XXXXXX")
 printf 'profile=restored\npsx_dir=\n' > "$work/port.cfg"
-log="$work/spirited-drive.log"
+log="$work/logs/spirited-drive.log"
 # the game is stopped a second after it logs the boot screen's hold, not after a fixed time: with the sanitizers on a slow machine the picture alone takes 9 s
 # (14 s ended before the hold on the Mac). The 90 s are only a bound against a hang.
 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERBOSE=1 TNFS_PREF_DIR="$work/pref" timeout -k 3 90 "$bin" --data "$original" --user "$work" > /dev/null 2>&1 &

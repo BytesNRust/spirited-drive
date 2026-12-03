@@ -42,7 +42,7 @@ if [ -n "$tnfs" ] && [ -x "$tnfs" ]; then
     printf 'name=Test\ncars=viper\ntracks=city\ntweaks=%s\n' "$id" > "$U/editions/pack.ini"
     echo "edition=pack" > "$U/restomod.cfg"
     SDL_RENDER_DRIVER=software timeout -k 5 120 "$tnfs" --data "$orig" --user "$U" --drive CY1 --node 200 --car 5 --screenshot "$work/f.ppm" >/dev/null 2>"$work/err" || fail "a race with the zip: $(tail -3 "$work/err")"
-    grep -q "track light: .*mods/$id/track_light/CY1" "$U/spirited-drive.log" || fail "the race did not read the zip's light: $(grep 'track light' "$U/spirited-drive.log")"
+    grep -q "track light: .*mods/$id/track_light/CY1" "$U/logs/spirited-drive.log" || fail "the race did not read the zip's light: $(grep 'track light' "$U/logs/spirited-drive.log")"
 fi
 
 # a tunnel fact changed: refused, naming the line; no zip

@@ -87,7 +87,7 @@ part_quick() {
     user_in restomod
     run --mods "$piece" --drive TR1 --car test-car --node 200 --screenshot "$work/a.ppm" || fail "the piece did not race: $(cat "$work/err")"
     [ -s "$work/a.ppm" ] || fail "no frame of the piece"
-    grep -q "car piece: test-car is car 16" "$work/user/spirited-drive.log" || fail "the log does not say the piece is car 16"
+    grep -q "car piece: test-car is car 16" "$work/user/logs/spirited-drive.log" || fail "the log does not say the piece is car 16"
     # 1b. the piece's masks mark a fixed black (magenta, car_mask.h CAR_MASK_BLACK): an added car has no catalogue black of its own, and takes the default
     # (CAR_PAINT_ADDED_BLACK); the log says so, and the frame is not the one of the piece whose masks have none
     magenta=$work/magenta
@@ -102,7 +102,7 @@ open(sys.argv[1], "wb").write(png)
 PY
     user_in restomod
     TNFS_VERBOSE=1 run --mods "$magenta" --drive TR1 --car test-car --racers 1 --node 200 --screenshot "$work/m.ppm" || fail "the piece with a magenta mask did not race: $(cat "$work/err")"
-    grep -q "car_paint: slot 0 TESTCAR fixed black" "$work/user/spirited-drive.log" || fail "the added car's fixed black was not applied: $(grep car_paint "$work/user/spirited-drive.log")"
+    grep -q "car_paint: slot 0 TESTCAR fixed black" "$work/user/logs/spirited-drive.log" || fail "the added car's fixed black was not applied: $(grep car_paint "$work/user/logs/spirited-drive.log")"
     user_in restomod
     run --mods "$piece" --drive TR1 --car test-car --racers 1 --node 200 --screenshot "$work/m0.ppm" || fail "the piece did not race alone: $(cat "$work/err")"
     cmp -s "$work/m.ppm" "$work/m0.ppm" && fail "the magenta mask changed nothing of the added car's frame"
@@ -170,7 +170,7 @@ part_giveup() {
         timeout -k 5 300 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive TR1 --car test-car --type 0 >/dev/null 2>"$work/err"
     rc=$?
     [ "$rc" -eq 0 ] || fail "a whole race with the piece ended with status $rc: $(tail -3 "$work/err")"
-    grep -q "finish: 0=TESTCAR" "$work/user/spirited-drive.log" || fail "the whole race with the piece did not finish"
+    grep -q "finish: 0=TESTCAR" "$work/user/logs/spirited-drive.log" || fail "the whole race with the piece did not finish"
     find "$work/user" -iname 'replay.rpl' | grep -q . && fail "the whole race with the piece wrote Replay.rpl"
     [ -s "$work/user/Replay.rpx" ] || fail "the whole race with the piece kept no Replay.rpx"
     # its conditions record keeps the mode it ran in (byte 15, bits 0-1: Restomod's 2, plus 1)
@@ -197,7 +197,7 @@ part_finish() {
     cmp -s "$work/records.before" "$work/user/race_records.dat" || fail "the finished race with the piece changed race_records.dat"
     [ -e "$work/user/config.dat" ] && fail "the finished race with the piece wrote config.dat"
     find "$work/user" -iname 'replay.rpl' | grep -q . && fail "the finished race with the piece wrote Replay.rpl"
-    grep -q "car_paint: slot 0 TESTCAR painted 16,64,192" "$work/user/spirited-drive.log" || fail "the race did not paint the piece the Blue picked"
+    grep -q "car_paint: slot 0 TESTCAR painted 16,64,192" "$work/user/logs/spirited-drive.log" || fail "the race did not paint the piece the Blue picked"
     [ "$(tail -c 296 "$work/user/Replay.rpx" | head -c 8)" = "TNFSPRN1" ] || fail "Replay.rpx does not end with the prints' block"
     [ "$(tail -c 640 "$work/user/Replay.rpx" | head -c 8)" = "TNFSLOK1" ] || fail "Replay.rpx has no looks' block before the prints'"
     cp "$work/user/Replay.rpx" "$work/kept.rpx"
@@ -209,11 +209,11 @@ part_replay() {
     take finish || return
     # 9. its replay with the piece: it plays the race it recorded (the trace of every tick both logged is the same), then Esc and Enter end it
     sed 's/^look\.test-car=.*/look.test-car=-,-/' "$work/user/restomod.cfg" > "$work/cfg" && cp "$work/cfg" "$work/user/restomod.cfg"   # its own colour picked now
-    rm -f "$work/user/spirited-drive.log"
+    rm -f "$work/user/logs/spirited-drive.log"
     replay "$work/user/Replay.rpx" "$piece"
     rc=$?
     [ "$rc" -eq 0 ] || fail "Replay.rpx with the piece ended with status $rc: $(tail -3 "$work/err")"
-    grep -q "car_paint: slot 0 TESTCAR painted 16,64,192" "$work/user/spirited-drive.log" || fail "the replay did not paint the piece the Blue it raced in"
+    grep -q "car_paint: slot 0 TESTCAR painted 16,64,192" "$work/user/logs/spirited-drive.log" || fail "the replay did not paint the piece the Blue it raced in"
     python3 "$repo/tools/replay_sync.py" race "$work/race.out" "$work/replay.out" >"$work/sync" || fail "Replay.rpx is not in sync: $(cat "$work/sync")"
 
 }

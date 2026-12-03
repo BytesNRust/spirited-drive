@@ -23,7 +23,7 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_V
 if(NOT rc EQUAL 3)
     message(FATAL_ERROR "expected status 3 (the script's end), got ${rc}: ${err}")
 endif()
-file(READ "${WORK}/user/spirited-drive.log" log)
+file(READ "${WORK}/user/logs/spirited-drive.log" log)
 string(FIND "${log}" "mods: --mods ${WORK}/mod is ignored: stock loads no mods" ignored)
 string(FIND "${log}" "mark:mode=restomod" changed)
 string(FIND "${log}" "mods: in effect: mod\n" in_effect)

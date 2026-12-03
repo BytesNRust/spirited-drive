@@ -173,6 +173,10 @@ esac
 
 mkdir -p "$out" || exit 1
 work=$(mktemp -d "${TMPDIR:-/tmp}/menu_walk.XXXXXX") || exit 1
+# the game's log: in the logs folder, or beside the player's files for a build from before it (the Gate's reference binary is one, until main has it)
+walk_log() {
+    if [ -f "$work/user/logs/spirited-drive.log" ]; then echo "$work/user/logs/spirited-drive.log"; else echo "$work/user/spirited-drive.log"; fi
+}
 trap '[ -n "$KEEP" ] || rm -rf "$work"' EXIT   # an early exit, a kill or a timeout must not leave ~350 MB behind; the keep paths below disarm it
 trap 'exit 143' INT TERM HUP
 mkdir -p "$work/user" "$work/cap" "$work/mods" "$work/shots"
@@ -203,10 +207,10 @@ arrive=${arrive:-screen=$final}
 rc=1 waited=0 marked=-1 frames_at_mark=0 mark_epoch=0
 while [ $waited -lt $limit ]; do
     sleep 1; waited=$((waited + 1))
-    if grep -q "input script: step.*timed out" "$work/user/spirited-drive.log" 2>/dev/null; then rc=3; break; fi
-    if [ $marked -lt 0 ] && grep -q "^mark:$arrive" "$work/user/spirited-drive.log" 2>/dev/null; then marked=$waited; frames_at_mark=$(ls "$work/cap" | wc -l); mark_epoch=$(date +%s); fi
+    if grep -q "input script: step.*timed out" "$(walk_log)" 2>/dev/null; then rc=3; break; fi
+    if [ $marked -lt 0 ] && grep -q "^mark:$arrive" "$(walk_log)" 2>/dev/null; then marked=$waited; frames_at_mark=$(ls "$work/cap" | wc -l); mark_epoch=$(date +%s); fi
     if [ $marked -ge 0 ]; then
-        if [ -z "$KEYS$steps_after" ] || grep -q "input script: done" "$work/user/spirited-drive.log" 2>/dev/null; then sleep ${tail:-3}; rc=0; break; fi
+        if [ -z "$KEYS$steps_after" ] || grep -q "input script: done" "$(walk_log)" 2>/dev/null; then sleep ${tail:-3}; rc=0; break; fi
         if [ $(( waited - marked )) -ge ${DONE_WAIT:-30} ]; then
             echo "menu_walk: no 'input script: done' from this binary" >&2
             sleep ${tail:-3}; rc=0; break
@@ -242,7 +246,7 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
 fi
 pkill -TERM -f "$work/user" 2>/dev/null; sleep 1; pkill -KILL -f "$work/user" 2>/dev/null
 # no movie mark to a walk that sent no key: once more, with the old way in (above). This walk's scratch folder goes with its EXIT trap
-if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 1: WAIT mark:movie= timed out" "$work/user/spirited-drive.log" 2>/dev/null; then
+if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 1: WAIT mark:movie= timed out" "$(walk_log)" 2>/dev/null; then
     echo "menu_walk $target: no mark:movie= within ${step}s with no key sent; walking again with the Esc 1.5 s after the start" >&2
     env MENU_WALK_BOOT_ESC=1 KEYS="$asked_keys" zsh "${here}/menu_walk.sh" "$bin" "$out" "$target"
     exit $?
@@ -254,30 +258,30 @@ if [ -n "$pack" ]; then
     for item in ${=shots}; do
         name=${item%%:*}; needs=""; case $item in *:*) needs=${item#*:} ;; esac
         if [ -f "$work/shots/$name.ppm" ] && to_png "$work/shots/$name.ppm" "$out/$name.png" 2>/dev/null; then echo "$name ok" >> "$out/pack.status"; made=$((made + 1))
-        elif [ -n "$needs" ] && ! grep -q "^mark:$needs" "$work/user/spirited-drive.log" 2>/dev/null; then
+        elif [ -n "$needs" ] && ! grep -q "^mark:$needs" "$(walk_log)" 2>/dev/null; then
             echo "$name never" >> "$out/pack.status"; never=$((never + 1)); echo "menu_walk pack: no $name: this binary never logged mark:$needs" >&2
         else echo "$name failed" >> "$out/pack.status"; missing=$((missing + 1)); echo "menu_walk pack: no picture $name" >&2; fi
     done
-    if grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log" 2>/dev/null; then
-        missing=$((missing + 1)); echo "menu_walk pack: $(grep -m1 'bad TNFS_INPUT_SCRIPT item' "$work/user/spirited-drive.log")" >&2
+    if grep -q "bad TNFS_INPUT_SCRIPT item" "$(walk_log)" 2>/dev/null; then
+        missing=$((missing + 1)); echo "menu_walk pack: $(grep -m1 'bad TNFS_INPUT_SCRIPT item' "$(walk_log)")" >&2
     fi
     pkill -TERM -f "$work/user" 2>/dev/null
     rc=0; [ $never -gt 0 ] && rc=6; [ $missing -gt 0 ] && rc=3
-    [ $rc -ne 0 ] && grep -E "mark:screen|input script" "$work/user/spirited-drive.log" | tail -8 >&2
+    [ $rc -ne 0 ] && grep -E "mark:screen|input script" "$(walk_log)" | tail -8 >&2
     { [ -n "$KEEP" ] || { [ -n "$KEEP_FAILED" ] && [ $rc -ne 0 ]; }; } && { trap - EXIT; echo "kept: $work" >&2; } || { find "$work" -type f -delete; find "$work" -depth -type d -empty -delete 2>/dev/null; }
     exit $rc
 fi
 # the screen the game ended on: a key or click that went on past the target (a repeat) leaves another page up, and its picture is not the target's
 if [ $rc -eq 0 ]; then
-    ended=$(grep -o "^mark:screen=[a-z_0-9]*" "$work/user/spirited-drive.log" | tail -1)
+    ended=$(grep -o "^mark:screen=[a-z_0-9]*" "$(walk_log)" | tail -1)
     ended=${ended#mark:screen=}
     if [ "$ended" != "$final" ]; then rc=4; echo "menu_walk $target: the game went on to $ended after $final; no picture saved" >&2; fi
 fi
 # each arrow click changed its choice once: the marks after Control Central's last opening, the first frame's own one apart
 if [ $rc -eq 0 ] && [ $(( car_clicks + opponent_clicks )) -gt 0 ]; then
-    since=$(grep -n "^mark:screen=central" "$work/user/spirited-drive.log" | tail -1 | cut -d: -f1)
-    cars=$(tail -n +${since:-1} "$work/user/spirited-drive.log" | grep -c "^mark:car=")
-    opps=$(tail -n +${since:-1} "$work/user/spirited-drive.log" | grep -c "^mark:opponent=")
+    since=$(grep -n "^mark:screen=central" "$(walk_log)" | tail -1 | cut -d: -f1)
+    cars=$(tail -n +${since:-1} "$(walk_log)" | grep -c "^mark:car=")
+    opps=$(tail -n +${since:-1} "$(walk_log)" | grep -c "^mark:opponent=")
     if [ $cars -ne $(( car_clicks + 1 )) ] || { [ $opponent_clicks -gt 0 ] && [ $opps -ne $(( opponent_clicks + 1 )) ]; }; then
         rc=4; echo "menu_walk $target: $car_clicks car and $opponent_clicks opponent clicks, but $((cars - 1)) car and $((opps - 1)) opponent changes; no picture saved" >&2
     fi
@@ -291,7 +295,7 @@ if [ $rc -eq 0 ]; then
     elif [ -n "$(ls "$work/cap" 2>/dev/null)" ]; then rc=5; echo "menu_walk $target: $(cat "$work/pick.err"); no picture saved" >&2
     else rc=1; echo "reached mark:screen=$final but no frame was captured" >&2; fi
 fi
-if { [ $rc -eq 3 ] || [ $rc -eq 1 ]; } && [ "$final" = content ] && ! grep -q "^mark:screen=content" "$work/user/spirited-drive.log" 2>/dev/null; then
+if { [ $rc -eq 3 ] || [ $rc -eq 1 ]; } && [ "$final" = content ] && ! grep -q "^mark:screen=content" "$(walk_log)" 2>/dev/null; then
     rc=6; echo "menu_walk content: this binary never opened CONTENT (one from before it?): no picture" >&2
 fi
 if [ $rc -ne 0 ]; then
@@ -299,7 +303,7 @@ if [ $rc -ne 0 ]; then
     # how the game ended, when it did before the walk stopped it (timeout's status: 0 a clean exit, 124 the time limit, 128+N killed by signal N: 139 a crash, 143 TERM)
     [ -f "$work/game.rc" ] && echo "menu_walk $target: the game's exit status: $(cat "$work/game.rc") (after ${waited}s)" >&2
     [ -s "$work/log" ] && { echo "menu_walk $target: the game's own output, last lines:" >&2; tail -5 "$work/log" >&2; }
-    grep -E "mark:screen|input script" "$work/user/spirited-drive.log" | tail -12 >&2
+    grep -E "mark:screen|input script" "$(walk_log)" | tail -12 >&2
 fi
 { [ -n "$KEEP" ] || { [ -n "$KEEP_FAILED" ] && [ $rc -ne 0 ]; }; } && { trap - EXIT; echo "kept: $work" >&2; } || { find "$work" -type f -delete; find "$work" -depth -type d -empty -delete 2>/dev/null; }
 exit $rc

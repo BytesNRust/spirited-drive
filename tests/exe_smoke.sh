@@ -16,14 +16,14 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 timeout -k 5 60 "$exe" --user "$work/u1" --mods-list > "$work/out1" 2>&1
 rc=$?
 [ "$rc" -eq 0 ] || fail "--mods-list ended with status $rc: $(tail -3 "$work/out1")"
-[ -s "$work/u1/spirited-drive-command.log" ] || fail "--mods-list left no log in the player's folder: $(ls "$work/u1" 2>&1)"
+[ -s "$work/u1/logs/spirited-drive-command.log" ] || fail "--mods-list left no log in the player's folder: $(ls "$work/u1" 2>&1)"
 
 mkdir -p "$work/empty"
 timeout -k 5 60 "$exe" --user "$work/u2" --data "$work/empty" > "$work/out2" 2>&1
 rc=$?
 [ "$rc" -eq 1 ] || fail "a run with no game data ended with status $rc, not 1: $(tail -3 "$work/out2")"
 grep -q "NFS_WIN.EXE not found" "$work/out2" || fail "a run with no game data did not say what is missing: $(tail -3 "$work/out2")"
-[ -s "$work/u2/spirited-drive.log" ] || fail "the run with no game data left no log"
+[ -s "$work/u2/logs/spirited-drive.log" ] || fail "the run with no game data left no log"
 
 [ "$failures" -eq 0 ] && echo "exe_smoke: ok"
 exit "$failures"

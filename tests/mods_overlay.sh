@@ -35,7 +35,7 @@ mkdir -p "$work/mod/SIMDATA/MISC"
 "$tnfs" --data "$orig" --user "$user" --mods "$work/mod" --track TR1 --node 90 --screenshot "$work/mod90.ppm" >/dev/null 2>&1 || fail "the modded track did not render at node 90"
 cmp -s "$work/orig20.ppm" "$work/mod20.ppm" || fail "--mods served the edited TR1.TRI: the screenshot at the edited node is not the original's"
 cmp -s "$work/orig90.ppm" "$work/mod90.ppm" || fail "a node far from the edit changed"
-grep -q "a changed track is a track piece now: tnfs-studio track new --piece" "$user/spirited-drive.log" || fail "the log does not say a changed track is a track piece now"
+grep -q "a changed track is a track piece now: tnfs-studio track new --piece" "$user/logs/spirited-drive.log" || fail "the log does not say a changed track is a track piece now"
 
 # 2. an invalid file stops the run, naming the file and the reason: an invalid CFM of a --mods folder (stderr), and a track piece whose TRI
 # has 600 segments (refused: it is no track, so --drive finds none)
@@ -52,7 +52,7 @@ status=$?
 [ "$status" -ne 0 ] || fail "an invalid track piece raced"
 [ "$status" -lt 128 ] || fail "an invalid track piece crashed the program (status $status)"
 [ -f "$work/bad2.ppm" ] && fail "a frame was produced from an invalid track piece"
-grep -q "BADPC1.TRI" "$user/spirited-drive.log" && grep -q "TRI.SEGMENTS" "$user/spirited-drive.log" || fail "the log does not name the TRI and the reason"
+grep -q "BADPC1.TRI" "$user/logs/spirited-drive.log" && grep -q "TRI.SEGMENTS" "$user/logs/spirited-drive.log" || fail "the log does not name the TRI and the reason"
 "$tnfs" --data "$orig" --user "$user" --mods "$work/nonexistent" --track TR1 --node 20 >/dev/null 2>"$work/err" && fail "a missing mods directory was accepted"
 grep -q "does not exist" "$work/err" || fail "the missing mods directory is not explained"
 

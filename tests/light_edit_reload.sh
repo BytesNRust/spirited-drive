@@ -9,7 +9,7 @@ trap 'rc=$?; if [ "$rc" -ne 0 ] && [ "${TNFS_KEEP_RUN:-0}" = 1 ]; then echo "kep
 mkdir -p "$WORK/mods/track_light" "$WORK/user"
 cp "$REPO/data/track_light/CY1.txt" "$WORK/mods/track_light/"
 printf 'profile=restomod\nlight_effects=1\n' > "$WORK/user/port.cfg"
-LOG="$WORK/user/spirited-drive.log"
+LOG="$WORK/user/logs/spirited-drive.log"
 
 env TNFS_LIGHT_EDIT=1 TNFS_FRAMES=100000 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=1 \
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
