@@ -293,7 +293,11 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
                                { 0, 0 }, 0, 0, h->restomod, dash_box_start_parts((DashBox)h->dash_box) };
     h->keys.view_changed = *h->view_changed;
     hud_keys(&ops, &h->hud, &h->keys, race, &in);
-    if (h->restomod != 0) cycle_kept = h->keys.cycle;
+    if (h->restomod != 0) {
+        static int presses;
+        if (h->keys.cycle != cycle_kept) port_log("mark:hud_press=%d\n", ++presses);   /* port (test harness): a script waits for the F7 press it sent, the number counting from 1 */
+        cycle_kept = h->keys.cycle;
+    }
     *h->view_changed = h->keys.view_changed;  /* 00511fec: 999 after F9, 0044cc74 makes it 1 for the next frame */
 }
 

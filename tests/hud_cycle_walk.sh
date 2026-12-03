@@ -9,11 +9,17 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 command -v python3 > /dev/null 2>&1 || { echo "skipped: no python3"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hudcycle.XXXXXX")
+# The first picture used to be a fixed 16 s after the start, and the unparsed "WAIT mark:race_keys" item before it waited for nothing: on a loaded ASan runner the race
+# is not up by then. Now the race's own mark says it is (60 s at most), and Restomod's F7 logs mark:hud_press=N once the HUD took it, so each press waits for its own mark and
+# then one second for the frame it draws. Stock's F7 is the exe's and logs nothing: its pauses are long.
+restomod_script="0:WAIT:mark:race_keys:60,1000:SHOT:c0,1000:F7,0:WAIT:mark:hud_press=1:30,1000:SHOT:c1,1000:F7,0:WAIT:mark:hud_press=2:30,1000:SHOT:c2,1000:F7,0:WAIT:mark:hud_press=3:30,1000:SHOT:c3,1000:F7,0:WAIT:mark:hud_press=4:30,1000:SHOT:c4"
+stock_script="0:WAIT:mark:race_keys:60,1000:SHOT:c0,2000:F7,3000:SHOT:c1,2000:F7,3000:SHOT:c2,2000:F7,3000:SHOT:c3,2000:F7,3000:SHOT:c4"
 for mode in restomod stock; do
+  script=$restomod_script; [ "$mode" = stock ] && script=$stock_script
   mkdir -p "$work/$mode/user" "$work/$mode/shots"
   printf 'profile=%s\npsx_dir=\n' "$mode" > "$work/$mode/user/port.cfg"
-  (cd "$work/$mode" && TNFS_VIEW=2 TNFS_SHOT_DIR="$work/$mode/shots" TNFS_INPUT_SETTLE=1 TNFS_NO_SEND=1 TNFS_AUTOPILOT=1 \
-    TNFS_INPUT_SCRIPT="WAIT mark:race_keys,16000:SHOT:c0,1000:F7,1500:SHOT:c1,1000:F7,1500:SHOT:c2,1000:F7,1500:SHOT:c3,1000:F7,1500:SHOT:c4" \
+  (cd "$work/$mode" && TNFS_VIEW=2 TNFS_SHOT_DIR="$work/$mode/shots" TNFS_INPUT_SETTLE=1 TNFS_INPUT_KEYS_APART=1 TNFS_NO_SEND=1 TNFS_AUTOPILOT=1 \
+    TNFS_INPUT_SCRIPT="$script" \
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/$mode/pref" timeout -k 5 100 "$bin" --data "$original" --user "$work/$mode/user" --drive TR3 --node 300 > "$work/$mode/log" 2>&1)
 done
 python3 -I - "$work" << 'PY'
