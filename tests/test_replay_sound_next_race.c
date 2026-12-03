@@ -79,8 +79,57 @@ static void f5_off_stays_off(void)
     CHECK_EQ_INT(next_race_engine(1), 0);
 }
 
+/* every way out of a replay silenced by Pause or by winding (owner dep133): Stop (6), Race on from the end (7, which plays the end: to_end puts the
+ * sound back), Race on after a saved replay (7, the race ends with the replay left as it was), and the race ending by itself with no key at all.
+ * Whichever it is, the next race starts as F5 left it */
+static void exit_to_end(void *ctx) { unmute(ctx); }
+
+static void silenced(int wound)
+{
+    memset(&race, 0, sizeof race), memset(&director, 0, sizeof director);
+    CHECK_EQ_INT(next_race_engine(0), LOUD);
+    race.phase = REPLAY_STOPPED, director.end_clock = END_CLOCK;
+    if (wound) {
+        const RaceReplayScrubOps wind = { &race, nothing, mute };
+        race_replay_scrub(&race, &director, &wind, REPLAY_BACK, 0);
+    } else {
+        const RaceReplayButtonOps buttons = { &race, mute, unmute, jump };
+        race_replay_button(&race, &director, &buttons, REPLAY_PAUSE, 0);
+    }
+    CHECK_EQ_INT(race.sound_silent, 1);
+}
+
+static void every_way_out(void)
+{
+    enum { STOP = 6, RACE_ON = 7 };
+    for (int wound = 0; wound <= 1; wound++)
+        for (int way = 0; way < 4; way++) {
+            silenced(wound);
+            const RaceReplayKeysOps ops = { .ctx = &race, .to_end = exit_to_end, .panel_draw = nothing, .panel_input = nothing };
+            if (way == 0) director.request = STOP;
+            if (way == 1) director.request = RACE_ON, director.unknown_513740 = 0;
+            if (way == 2) director.request = RACE_ON, director.unknown_513740 = 1;
+            if (way != 3) race_replay_keys(&race, &director, &ops);   /* way 3: no key: the race ends by itself */
+            CHECK_EQ_INT(next_race_engine(0), LOUD);
+            CHECK_EQ_INT(race.sound_silent, 0);
+        }
+}
+
+/* what F5 turned off stays off through the same exits */
+static void f5_off_survives_every_way_out(void)
+{
+    for (int way = 0; way < 2; way++) {
+        silenced(way);
+        leave_replay();
+        CHECK_EQ_INT(next_race_engine(1), 0);
+        CHECK_EQ_INT(race.sound_silent, 1);
+    }
+}
+
 int main(void)
 {
+    every_way_out();
+    f5_off_survives_every_way_out();
     paused_replay_left();
     wound_replay_left();
     f5_off_stays_off();
