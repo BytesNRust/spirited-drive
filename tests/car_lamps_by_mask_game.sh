@@ -23,8 +23,8 @@ run() {   # profile masks-root -> the game's log
   TNFS_VERBOSE=1 TNFS_CAR_MASKS="$2" TNFS_FRAMES=8 TNFS_AUTOPILOT=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$u/pref" \
     timeout -k 5 120 "$bin" --data "$original" --user "$u" --drive CY1 --car 5 --racers 1 --node 300 --screenshot "$u/shot.ppm" > "$u/out" 2>&1   # without --screenshot the race never ends: each run sat out the 120 s
   rc=$?   # (run() is a subshell: a failure here is left in a file, or Stock and Restored would pass on a game that never ran)
-  { [ $rc -eq 0 ] && [ -s "$u/shot.ppm" ] && [ -s "$u/spirited-drive.log" ]; } || { echo "FAIL: $1 $(basename "$2"): the game did not run (exit $rc): $(tail -3 "$u/out")" >&2; : > "$work/bad"; }
-  cat "$u/spirited-drive.log" 2>/dev/null
+  { [ $rc -eq 0 ] && [ -s "$u/shot.ppm" ] && [ -s "$u/logs/spirited-drive.log" ]; } || { echo "FAIL: $1 $(basename "$2"): the game did not run (exit $rc): $(tail -3 "$u/out")" >&2; : > "$work/bad"; }
+  cat "$u/logs/spirited-drive.log" 2>/dev/null
 }
 n_of() { sed -n 's/^car_lamps: slot [0-9]* DVIPER: \([0-9]*\) texels.*/\1/p' | head -n 1; }
 got=$(run restomod "$work/moved" | n_of)

@@ -21,7 +21,7 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_V
 if(NOT rc EQUAL 3)
     message(FATAL_ERROR "expected status 3 (the script's end), got ${rc}: ${err}")
 endif()
-file(READ "${WORK}/user/spirited-drive.log" log)
+file(READ "${WORK}/user/logs/spirited-drive.log" log)
 string(FIND "${log}" "bad TNFS_INPUT_SCRIPT item" bad)
 if(NOT bad EQUAL -1)
     message(FATAL_ERROR "the input script has an item the game does not take: ${err}")

@@ -66,7 +66,7 @@ user_in() {
     printf 'name=Walk\ncars=rx7,nsx,supra,911,zr1,viper,512tr,diablo,test-car,warrior\ntracks=city,coastal,alpine,rusty,autumn,burnt,vertigo,transtropolis,vegas\n' \
         > "$work/user/editions/walk.ini"
 }
-log() { grep -v "^input script" "$work/user/spirited-drive.log" 2>/dev/null; }
+log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
 shot() { printf '0:SHOT:%s' "$1"; }   # the frame on screen once it is still, as $work/shots/$1.ppm
@@ -88,12 +88,12 @@ walk() {
     (cd "$work" && env ${extra:-} TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 600 "$tnfs" --data "$orig" --mods "$mods" --user "$work/user" >"$work/out" 2>&1)
     rc=$? extra=""   # sh keeps a function's prefix assignments: extra is for one walk only
-    if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/spirited-drive.log"; then
-        grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log" || return 0
-        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log")" >&2   # a step dropped: not the walk written
+    if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/logs/spirited-drive.log"; then
+        grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log" || return 0
+        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log")" >&2   # a step dropped: not the walk written
         return 1
     fi
-    echo "walk: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/spirited-drive.log" | head -1); the log ends: $(log | tail -3); the game said: $(tail -2 "$work/out")" >&2
+    echo "walk: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/logs/spirited-drive.log" | head -1); the log ends: $(log | tail -3); the game said: $(tail -2 "$work/out")" >&2
     return 1
 }
 # box A B X0 X1 Y0 Y1: 0 when the two shots (PPM) differ inside that box of the 640x480 screen (ends included)
@@ -144,7 +144,7 @@ part_cards() {
     kept=$(od -An -t d2 -j 155 -N 2 "$work/user/config.dat" 2>/dev/null | tr -d ' ')   # the player's car, 00524e8b (config_dat.c)
     case $kept in [0-7]) ;; *) fail "config.dat's car is not an original: '$kept'" ;; esac
     # started again: Control Central opens on car 16, its card's box as before
-    rm -f "$work/user/spirited-drive.log"
+    rm -f "$work/user/logs/spirited-drive.log"
     # (the pointer over the car arrow, as for shot a: it lights the card's frame)
     walk "$piece" "$to_central,300:MOUSE:319:197,$(shot a2)" || fail "Control Central did not open again"
     [ "$(log | grep -m1 "^mark:car=")" = "mark:car=16" ] || fail "Control Central opened again on $(log | grep -m1 "^mark:car="), not car 16"
@@ -226,7 +226,7 @@ part_replays() {
     grep -q "^opponent=test-car$" "$work/user/restomod.cfg" 2>/dev/null || fail "the race did not keep opponent=test-car"
     [ -s "$work/user/Replay.rpx" ] || fail "the race with car 16 from the menus kept no Replay.rpx"
     log | grep -q "^mark:list_row=Replay$" || fail "the replay list does not show Replay.rpx: $(log | grep "^mark:list_row=" | tr '\n' ' ')"
-    rm -f "$work/user/spirited-drive.log"
+    rm -f "$work/user/logs/spirited-drive.log"
     walk "$nomods" "$to_central,$replays" || fail "the replay list did not open without the piece"
     log | grep -q "^mark:list_row=Replay - needs test-car$" ||
         fail "without the piece the row does not say it needs test-car: $(log | grep "^mark:list_row=" | tr '\n' ' ')"

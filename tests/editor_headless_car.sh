@@ -319,7 +319,7 @@ open(sys.argv[1], 'wb').write(b'\\x89PNG\\r\\n\\x1a\\n' + chunk(b'IHDR', struct.
 #!/bin/sh
 user=; shot=
 while [ $# -gt 0 ]; do case "$1" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done
-printf 'race car: slot 0 is P911\n' > "$user/spirited-drive.log"
+printf 'race car: slot 0 is P911\n' > "$user/logs/spirited-drive.log"
 printf '%s\n' "$TNFS_CAR_MASKS" > "$user/masks-given"
 printf 'P6\n640 480\n255\n' > "$shot"; head -c 921600 /dev/zero >> "$shot"
 FAKE911
@@ -380,7 +380,7 @@ cat > "$work/fake-tnfs" <<'FAKE'
 user=; shot=
 while [ $# -gt 0 ]; do case "$1" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done
 [ "${FAKE_FAIL:-}" = 1 ] && { echo "error: the fake game fails" >&2; exit 3; }
-printf 'race car: slot 0 is TSupra\nrace car: slot 3 is Wagon\n' > "$user/spirited-drive.log"
+printf 'race car: slot 0 is TSupra\nrace car: slot 3 is Wagon\n' > "$user/logs/spirited-drive.log"
 if grep -q '^render_scale=2$' "$user/restomod.cfg"; then   # the size the game draws at: render scale 2, twice each way
     printf 'P6\n1280 960\n255\n' > "$shot"; head -c 3686400 /dev/zero >> "$shot"
 else
@@ -423,7 +423,7 @@ cat > "$work/fake-sheet-tnfs" <<'FAKE'
 user=; shot=
 while [ $# -gt 0 ]; do case "$1" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done
 [ "${FAKE_FAIL:-}" = 1 ] && { echo "error: the fake game fails" >&2; exit 3; }
-printf 'race car: slot 0 is TSupra\nrace car: slot 3 is Wagon\n' > "$user/spirited-drive.log"
+printf 'race car: slot 0 is TSupra\nrace car: slot 3 is Wagon\n' > "$user/logs/spirited-drive.log"
 if grep -q '^light_time=night$' "$user/restomod.cfg"; then rgb='0,200,0'; else rgb='200,0,0'; fi
 python3 -c "
 import sys

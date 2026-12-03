@@ -31,7 +31,7 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_V
 if(err MATCHES "AddressSanitizer|runtime error")
     message(FATAL_ERROR "sanitizer error: ${err}")
 endif()
-file(READ "${WORK}/user/spirited-drive.log" log)
+file(READ "${WORK}/user/logs/spirited-drive.log" log)
 string(FIND "${err}" "WAIT mark:never timed out" reached)
 if(NOT rc EQUAL 3 OR reached EQUAL -1)
     string(REGEX MATCHALL "(mark:card|mark:screen|input script)[^\n]*" seen "${log}")

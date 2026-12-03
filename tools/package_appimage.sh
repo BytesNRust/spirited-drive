@@ -123,7 +123,7 @@ This Linux version is a first test build. It needs a 64-bit PC and a distributio
 
 Your player folder is ~/.local/share/Spirited Drive/ (\$XDG_DATA_HOME/Spirited Drive/ if you set that variable). It keeps your settings, your records and your copy of the game's files, and they stay when you install or download a newer version. To keep them somewhere else, a portable install for instance, start the game with --user and a folder: ./$APPIMAGE_NAME --user /path/to/folder
 The update notice uses your system's curl; without it, or without internet, the game starts as usual and shows no notice.
-The log, spirited-drive.log, is in that folder too. In the game: Customize Game, page 3, Open the log folder. Attach it when you report a bug, with the name and version of your distribution: https://github.com/BytesNRust/spirited-drive/issues (please do not attach files from the original game).
+The log, spirited-drive.log, is in the logs folder inside it. In the game: Customize Game, page 3, Open the log folder. Attach it when you report a bug, with the name and version of your distribution: https://github.com/BytesNRust/spirited-drive/issues (please do not attach files from the original game).
 
 Licences are inside the AppImage, under usr/share/doc/spirited-drive/ (see them with --appimage-extract); the .deb puts them in /usr/share/doc/spirited-drive/.
 

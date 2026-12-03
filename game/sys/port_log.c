@@ -6,12 +6,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/sys/game_name.h"
 #include "game/sys/log_path.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#include <direct.h>
 #include <windows.h>
 #else
+#include <sys/stat.h>
 #include <unistd.h>
 #ifndef __EMSCRIPTEN__
 #include <errno.h>
@@ -32,6 +35,8 @@ static int hook_set;                          /* the atexit hook is set (once) *
 static int command_run;                       /* port_log_set_command_run */
 /* the folders the file does not name: the player's (where the log is), then the home folder and the profile's where they differ (Windows: HOME and USERPROFILE), the longer first; empty: none */
 static char hide_user[1100], hide_home[1100], hide_profile[1100];
+static char log_file_path[1300];   /* where port_log_open_in opened the log */
+static char player_folder[1100];   /* the player's folder when the log is in its "logs" subfolder (port_log_open_in): what the file does not name; empty: the log's own folder */
 
 /* "x.log" with a tag is "x-tag.log"; a name without ".log" gets ".tag" */
 static void tagged(const char *path, const char *tag, char *out, size_t cap)
@@ -289,16 +294,20 @@ static void set_hidden_folders(const char *path)
     const int swap = strlen(profile) > strlen(home);   /* the longer first: one may be inside the other */
     snprintf(hide_home, sizeof hide_home, "%s", swap ? profile : home);
     snprintf(hide_profile, sizeof hide_profile, "%s", swap ? home : profile);
-    const char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
-    if (back != NULL && (slash == NULL || back > slash)) slash = back;
-    if (slash == NULL || slash == path) return;
-    snprintf(hide_user, sizeof hide_user, "%.*s", (int)(slash - path), path);
+    if (player_folder[0] != '\0') {
+        snprintf(hide_user, sizeof hide_user, "%s", player_folder);
+    } else {
+        const char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
+        if (back != NULL && (slash == NULL || back > slash)) slash = back;
+        if (slash == NULL || slash == path) return;
+        snprintf(hide_user, sizeof hide_user, "%.*s", (int)(slash - path), path);
+    }
     if (strpbrk(hide_user, "/\\") == NULL) hide_user[0] = '\0';   /* "." and the like (--user .): not a name to look for in every line */
 }
 
 void port_log_set_command_run(int on) { command_run = on != 0; }
 
-int port_log_open_file(const char *path)
+static int open_at(const char *path)
 {
     port_log_close_file();
     if (path == NULL || path[0] == '\0') return 0;
@@ -335,6 +344,49 @@ int port_log_open_file(const char *path)
     }
     return 1;
 }
+
+int port_log_open_file(const char *path)
+{
+    player_folder[0] = '\0';
+    return open_at(path);
+}
+
+/* the logs an older version left beside the player's files, and the names they had (this version's own, the numbered runs, the unclean, second and command logs) */
+static const char *const OLD_PLACE[] = { GAME_LOG_FILE, "spirited-drive-1.log", "spirited-drive-2.log", "spirited-drive-3.log", "spirited-drive-4.log", "spirited-drive-unclean.log",
+                                         "spirited-drive-second.log", "spirited-drive-command.log", "spirited-drive.log.1" };
+
+/* each of them moved into `logs`, once: with the same name, and never over a file that is there already; one that cannot be moved (open elsewhere) stays and the start goes on */
+static void move_old_logs(const char *player, const char *logs)
+{
+    for (size_t i = 0; i < sizeof OLD_PLACE / sizeof OLD_PLACE[0]; i++) {
+        char from[1200], to[1200];
+        snprintf(from, sizeof from, "%s/%s", player, OLD_PLACE[i]);
+        snprintf(to, sizeof to, "%s/%s", logs, OLD_PLACE[i]);
+        if (there(from) && !there(to)) (void)move_over(from, to);
+    }
+}
+
+int port_log_open_in(const char *player_dir)
+{
+    if (player_dir == NULL || player_dir[0] == '\0') return 0;
+    char player[1100], logs[1200], path[1300];
+    snprintf(player, sizeof player, "%s", player_dir);
+    size_t n = strlen(player);
+    while (n > 1 && (player[n - 1] == '/' || player[n - 1] == '\\')) player[--n] = '\0';
+    snprintf(logs, sizeof logs, "%s/logs", player);
+#ifdef _WIN32
+    (void)_mkdir(logs);
+#else
+    (void)mkdir(logs, 0700);
+#endif
+    move_old_logs(player, logs);
+    snprintf(path, sizeof path, "%s/%s", logs, GAME_LOG_FILE);
+    snprintf(player_folder, sizeof player_folder, "%s", player);
+    snprintf(log_file_path, sizeof log_file_path, "%s", path);
+    return open_at(path);
+}
+
+const char *port_log_file_path(void) { return log_file_path; }
 
 void port_log_close_file(void)
 {

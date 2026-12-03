@@ -37,9 +37,9 @@ walk() {
     (cd "$work" && env TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 600 "$tnfs" --data "$orig" --user "$work/user" >"$work/out" 2>&1)
     rc=$?
-    if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/spirited-drive.log" &&
-        ! grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log"; then return 0; fi
-    echo "walk $1: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/spirited-drive.log" | head -1)" >&2
+    if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/logs/spirited-drive.log" &&
+        ! grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log"; then return 0; fi
+    echo "walk $1: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/logs/spirited-drive.log" | head -1)" >&2
     return 1
 }
 # differ A B: 0 when the two shots (PPM) differ inside the SETUP tile's box (ends included)
@@ -64,7 +64,7 @@ PY
 
 # peek PAGE: the Video tile's second face (RECORDS) shows itself once a page (the log's mark:tile_peek=start): Restomod's alone, on the player's page and on a rival's
 peek() {
-    if grep -q "mark:tile_peek=start" "$work/user/spirited-drive.log"; then
+    if grep -q "mark:tile_peek=start" "$work/user/logs/spirited-drive.log"; then
         [ $profile = restomod ] || fail "$profile: the RECORDS face of the Video tile peeked on the $1's page (the original screen has none)"
     else
         [ $profile != restomod ] || fail "$profile: the RECORDS face of the Video tile did not show on the $1's page"

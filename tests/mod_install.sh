@@ -117,7 +117,7 @@ part_tweak() {
     hand_light
     use_edition light "viper" "hand-light"
     frame --car 5 || fail "a race with the tweak: $(tail -3 "$work/err")"
-    grep -q "track light: .*mods/hand-light/track_light/TR1" "$U/spirited-drive.log" || fail "the race does not read the tweak's light"
+    grep -q "track light: .*mods/hand-light/track_light/TR1" "$U/logs/spirited-drive.log" || fail "the race does not read the tweak's light"
 
     # 6. a tweak's zip with a TRI (made by hand: mod pack refuses it): refused, the file named, nothing new in mods/
     mkdir -p "$work/tri/SIMDATA/MISC"
@@ -154,8 +154,8 @@ part_tri() {
     TNFS_BANDS=0 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 300 "$tnfs" --data "$orig" --user "$U" --mods "$work/tri_dev" --drive TR1 --car 5 --type 0 >/dev/null 2>"$work/err" ||
         fail "the race with --mods ended badly: $(tail -3 "$work/err")"
-    grep -q "finish: 0=" "$U/spirited-drive.log" || fail "the race with --mods did not finish"
-    grep -q "a changed track is a track piece now" "$U/spirited-drive.log" || fail "the log does not say a changed track is a track piece now"
+    grep -q "finish: 0=" "$U/logs/spirited-drive.log" || fail "the race with --mods did not finish"
+    grep -q "a changed track is a track piece now" "$U/logs/spirited-drive.log" || fail "the log does not say a changed track is a track piece now"
 }
 
 part_stock() {
@@ -166,7 +166,7 @@ part_stock() {
     echo profile=stock > "$U/port.cfg"
     cmd --install "$work/test-car.zip" || fail "--install in Stock: $(cat "$work/err")"
     frame --car 5 || fail "a race in Stock: $(tail -3 "$work/err")"
-    grep -q "mods/hand-light" "$U/spirited-drive.log" && fail "Stock served the tweak's light"
+    grep -q "mods/hand-light" "$U/logs/spirited-drive.log" && fail "Stock served the tweak's light"
 }
 
 for part in $parts; do

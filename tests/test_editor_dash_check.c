@@ -68,14 +68,14 @@ static int put_psd(const char *rel)
 static const char GAME[] =
     "#!/bin/sh\n"
     "user=; shot=\n"
-    "while [ $# -gt 0 ]; do case \"$1\" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done\n"
+    "while [ $# -gt 0 ]; do case \"$1\" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done\nmkdir -p \"$user/logs\"\n"
     "env | grep '^TNFS_' | sort > \"$FAKE_GAME_DIR/env.txt\"\n"
     "cp \"$user/restomod.cfg\" \"$FAKE_GAME_DIR/restomod.txt\"\n"
     "format=$(sed -n 's/^format=//p' \"$user/restomod.cfg\"); light=$(sed -n 's/^light_time=//p' \"$user/restomod.cfg\")\n"
     "echo \"$light $format $TNFS_GAUGE_LIGHT $TNFS_VIEW\" >> \"$FAKE_GAME_DIR/runs.txt\"\n"
     "[ -e \"$FAKE_GAME_DIR/fail\" ] && [ \"$light $format\" = 'night 16:9' ] && exit 1\n"
     "case $format in 16:9) w=854;; 21:9) w=1120;; *) w=640;; esac\n"
-    "printf 'race car: slot 0 is P911\\n' > \"$user/spirited-drive.log\"\n"
+    "printf 'race car: slot 0 is P911\\n' > \"$user/logs/spirited-drive.log\"\n"
     "printf 'P6\\n%d 480\\n255\\n' $w > \"$shot\"; head -c $((w * 480 * 3)) /dev/zero >> \"$shot\"\n";
 
 static int contains_file(const char *rel, const char *needle)

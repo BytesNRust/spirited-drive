@@ -51,7 +51,7 @@ user_in() {
     printf 'edition=pieces\n' > "$work/user/restomod.cfg"
     cp -R "$work/pieces/dune-run" "$work/pieces/hill-run" "$work/user/mods/"
 }
-log() { grep -v "^input script" "$work/user/spirited-drive.log" 2>/dev/null; }
+log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
 script="" items=0 sections=""
@@ -74,13 +74,13 @@ walk() {   # the game run with $script, which ends on a WAIT for a mark that nev
     rc=$? extra=""
     all=$items walked=$sections script="" items=0 sections=""
     walks=$((${walks:-0} + 1))
-    cp "$work/user/spirited-drive.log" "$work/walk$walks.log" 2>/dev/null
-    if grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log"; then
-        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log")" >&2
+    cp "$work/user/logs/spirited-drive.log" "$work/walk$walks.log" 2>/dev/null
+    if grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log"; then
+        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log")" >&2
         return 1
     fi
-    [ $rc -eq 3 ] && grep -q "input script: step $all: WAIT mark:walk_end timed out" "$work/user/spirited-drive.log" && return 0
-    stopped=$(grep -m1 "^input script: step.*\(timed out\|not written\)" "$work/user/spirited-drive.log")
+    [ $rc -eq 3 ] && grep -q "input script: step $all: WAIT mark:walk_end timed out" "$work/user/logs/spirited-drive.log" && return 0
+    stopped=$(grep -m1 "^input script: step.*\(timed out\|not written\)" "$work/user/logs/spirited-drive.log")
     at=$(printf '%s' "$stopped" | sed -n 's/^input script: step \([0-9]*\):.*/\1/p')
     sections=$walked
     echo "walk: stopped in $(section_of "${at:-0}") (status $rc; $stopped); the log ends: $(log | tail -3)" >&2
