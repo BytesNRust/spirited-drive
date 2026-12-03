@@ -4,6 +4,7 @@
 #include "game/sys/mod_set.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/port_usage.h"
+#include "game/sys/usage_run.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_profile.h"
 #include "game/frontend/unlock_level.h"
@@ -38,6 +39,7 @@ static void extras_save_glue(void *ctx, const PortExtras *e, int16_t unlock)
     (void)ctx;
     const int updates_changed = port_extras_load().update_check != e->update_check || port_usage_enabled() != e->usage_data;
     port_usage_set_enabled(e->usage_data);
+    usage_run_consent_changed();   /* Usage data just turned on in this run: its session starts now */
     port_extras_save(e);
     if (updates_changed) port_updates_set_all(e->update_check);   /* the control is the machine's: every mode's file says the same */
     resource_set_units(e->units);   /* the speeds and distances on the screens and in the race, as saved */
