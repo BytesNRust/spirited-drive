@@ -5,7 +5,7 @@
 # The queue's group runs on Linux only (release, ASan/UBSan and the pictures; the Linux and Windows Checks run beside it): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
 # macOS is checked after the merge by macos-main.yml (every push to main), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for macos-main.yml.
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
-# from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed).
+# from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed; only a failed test's own "GATE-LOG:" line, letters and digits, tools/ci_gate_notes.sh).
 # Never on pull_request_target.
 # The full Gate, named "Gate · full": on main every night, or by hand with `full`. Everything at once: Linux with LeakSanitizer, Apple Silicon and Intel (the menus there too), and
 # the packages (build-test.yml, which has no data). A night whose commit already has a green one runs nothing (tools/gate_plan.sh). A red one holds neither the next batch nor a
@@ -177,6 +177,9 @@ jobs:
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt linux
+      - name: Why a test failed (its own notes)
+        if: always()
+        run: sh tools/ci_gate_notes.sh build
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
@@ -279,6 +282,9 @@ jobs:
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
+      - name: Why a test failed (its own notes)
+        if: always()
+        run: sh tools/ci_gate_notes.sh build
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
