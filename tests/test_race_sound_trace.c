@@ -185,6 +185,7 @@ int main(int argc, char **argv)
     race_sim_start_field(&sim, &tri, "TR1", &specs, &field, 2, 0);
     RaceState *race = &sim.race;
     race->sounds.user = &trace;
+    race->sounds.sound = NULL;   /* sim_sound would read this trace as the RaceState (race_sound_play(user = &trace)) */
     race->sounds.voice_start = t_start, race->sounds.voice_volume = t_volume, race->sounds.voice_pitch = t_pitch;
     race->sounds.voice_pan = t_pan, race->sounds.voice_stopped = t_stopped, race->sounds.voice_stop = t_stop;
     for (int i = 0; i < RACE_PLAYERS; i++) race->entries[i].sound_volume = 0x7f, race->entries[i].music_volume = 0x60;
