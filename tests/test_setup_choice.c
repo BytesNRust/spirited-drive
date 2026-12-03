@@ -5,6 +5,7 @@
 #include "game/frontend/added_gallery_page.h"
 #include "game/frontend/gallery_label.h"
 #include "game/frontend/gallery_layout.h"
+#include "game/frontend/ui_kit_metrics.h"
 #include "game/race/car_paint.h"
 #include "game/sys/resource.h"
 #include "game/sys/text.h"
@@ -63,6 +64,8 @@ static void measured(void)
     }
     resource_init(cd, 0);
     CHECK(text_init());
+    CHECK_EQ_INT(GL_SETUP_FONT_NUM, UI_ITEM_NUM);   /* the panels' rows are the CD's Options rows' size (E9), not a size of their own */
+    CHECK_EQ_INT(GL_SETUP_FONT_DEN, UI_ITEM_DEN);
     int top, bottom;
     text_ink_scaled("H", GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN, &top, &bottom);
     CHECK_EQ_INT((top + bottom) / 2, GL_SETUP_INK_MID);   /* the constant is the font's */

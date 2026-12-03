@@ -19,6 +19,10 @@ enum {
     UI_PAGER_BEARING_LEFT = 2, UI_PAGER_BEARING_RIGHT = 3   /* graver18's own blank columns at each end of a count at that size: the gaps are from the ink, not the advance */
 };
 
+/* E9, the rows of a list (Options' rows, the Car Setup panels' rows): the CD's Options letters are 11 capital rows high (measured 2026-12-03 on
+ * its Options screen: TRANSMISSION rows 110-120, Traction control 178-188); graver18 at this size draws them 11 rows high, as DONE's and the tiles' labels are */
+enum { UI_ITEM_NUM = 11, UI_ITEM_DEN = 12 };
+
 /* E2b, a selector "< name >" (CONTENT's edition): a line of text has a fixed widest width, and the triangles hug the widest line the way the
  * pager's do, the same 14 and 15 blank columns from the text's edge (the advance, so the ink's gap is never less) */
 enum { UI_SELECTOR_TEXT_W = 230 };   /* the widest line of a selector's block, name or note; wider is cut or shrunk (ui_fit) */
