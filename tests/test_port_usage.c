@@ -612,6 +612,52 @@ static void test_the_log_never_has_the_body_or_the_id(void)
     CHECK(!port_log_watch_hit());                  /* the body */
 }
 
+/* Off to Usage data in ONE Done of Customize Game: the consent is written first, but a session needs v1's switch too (update_check), which the same Done saves after it;
+ * so the session is wanted only once the save is done, and port_usage_done asks for it then (before the save it would start none) */
+static int saves, begins, wanted_before_save, wanted_at_begin;
+static void save_the_extras(void *ctx)
+{
+    (void)ctx;
+    saves++;
+    wanted_before_save = port_usage_session_wanted();   /* what the glue's old order would have asked */
+    PortExtras e = port_extras_load();
+    e.update_check = 1, e.usage_data = 1;
+    port_extras_save(&e);
+}
+static void begin_the_session(void)
+{
+    begins++;
+    wanted_at_begin = port_usage_session_wanted();
+    port_usage_session_start(&START);
+}
+
+static void test_off_to_usage_data_in_one_done_starts_the_session_after_the_save(void)
+{
+    fresh();
+    platform_write_user_file("restomod.cfg", (const uint8_t *)"update_check=0\n", 15);   /* Off: both switches off, as the screen opened */
+    platform_write_user_file("port.cfg", (const uint8_t *)"profile=restomod\n", 17);
+    port_settings_forget();
+    saves = begins = wanted_before_save = wanted_at_begin = 0;
+    port_usage_done(1, save_the_extras, NULL, begin_the_session);
+    CHECK_EQ_INT(saves, 1);
+    CHECK_EQ_INT(wanted_before_save, 0);   /* the consent alone does not want a session: update_check is still 0 in the file */
+    CHECK_EQ_INT(begins, 1);               /* after the save it does, and the run's session starts */
+    CHECK_EQ_INT(wanted_at_begin, 1);
+    CHECK_EQ_INT(count(file_text("usage_queue.cfg"), "session_start"), 1);
+    port_usage_done(1, save_the_extras, NULL, begin_the_session);   /* a second Done, nothing changed: no second session */
+    CHECK_EQ_INT(begins, 1);
+}
+
+static void test_off_in_a_done_starts_no_session(void)
+{
+    fresh();
+    port_usage_set_enabled(1);
+    begins = 0;
+    port_usage_done(0, save_the_extras, NULL, begin_the_session);
+    CHECK_EQ_INT(begins, 0);
+    CHECK(!port_usage_enabled());
+}
+
 int main(void)
 {
     test_nothing_without_consent();
@@ -636,6 +682,8 @@ int main(void)
     test_no_send_keeps_nothing();
     test_a_late_consent_wants_the_session();
     test_each_post_logs_its_status();
+    test_off_to_usage_data_in_one_done_starts_the_session_after_the_save();
+    test_off_in_a_done_starts_no_session();
     test_the_log_never_has_the_body_or_the_id();
     return TEST_REPORT();
 }
