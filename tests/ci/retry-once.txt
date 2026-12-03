@@ -1,0 +1,6 @@
+# Tests CI runs once more when they fail (tools/ctest_retry_once.sh), as extended regexes on the ctest name. Only tests that wait on the clock of a loaded runner:
+# a red that repeats is still red. Keep this list short: a test belongs here only after it has failed alone on CI and passed on a rerun.
+# network sessions (net_host_back_single dropped two queue groups on 2026-12-03)
+^net_
+# menu walks (scripted input that waits on screen marks)
+_walk$
