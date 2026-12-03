@@ -710,12 +710,18 @@ static void put_sized(const char *path, long mb, long extra)
     }
 }
 
+static void new_edge_dir(char *dir)
+{
+    strcpy(dir, "/tmp/tnfs_port_log_edge_XXXXXX");
+    CHECK(mkdtemp(dir) != NULL);
+}
+
 /* the deletion boundaries: the oldest go first and a newer run is never deleted for an older one that is smaller (the sweep stops at the first that does not fit); a run of exactly what is
  * left (20 MB less the room of the new run) stays and one byte more goes; only a regular file named as a run is ever deleted */
 static void test_sweep_boundaries(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_edge_XXXXXX";
-    CHECK(mkdtemp(dir) != NULL);
+    char dir[64];
+    new_edge_dir(dir);
     char path[220], other[300], names[64][PORT_LOG_RUN_NAME];
     numbered(dir, 0, path, sizeof path);
     port_log_set_verbose(0);
@@ -731,7 +737,8 @@ static void test_sweep_boundaries(void)
     CHECK_EQ_INT(port_log_runs(path, names, 64), 1);
     CHECK(strstr(names[0], "20261103") != NULL);
     remove_log_dir(dir);
-    CHECK(mkdtemp(dir) != NULL);   /* a new folder: the name is the same pattern, made again */
+    new_edge_dir(dir);   /* a new folder: mkdtemp fills a template once */
+    numbered(dir, 0, path, sizeof path);
     /* exactly the room that is left: kept; one byte more: gone */
     snprintf(other, sizeof other, "%s/spirited-drive-20261101-000000.log", dir);
     put_sized(other, 16, 0);
@@ -739,7 +746,8 @@ static void test_sweep_boundaries(void)
     port_log_exit();
     CHECK_EQ_INT(run_count(dir), 1);
     remove_log_dir(dir);
-    CHECK(mkdtemp(dir) != NULL);
+    new_edge_dir(dir);
+    numbered(dir, 0, path, sizeof path);
     snprintf(other, sizeof other, "%s/spirited-drive-20261101-000000.log", dir);
     put_sized(other, 16, 1);
     CHECK_EQ_INT(port_log_open_file(path), 1);
@@ -766,8 +774,10 @@ static void test_sweep_leaves_the_rest(void)
     CHECK(make_dir(other) == 0);
     snprintf(target, sizeof target, "%s/outside.txt", dir);
     put(target, "/hm/pat/outside\n");
+#ifndef _WIN32
     snprintf(other, sizeof other, "%s/spirited-drive-20200102-000000.log", dir);
     CHECK(symlink("outside.txt", other) == 0);                                      /* a link named as a run */
+#endif
     setenv("HOME", "/hm/pat", 1);
     unsetenv("TNFS_LOG_RAW");
     port_log_set_verbose(0);
@@ -783,8 +793,10 @@ static void test_sweep_leaves_the_rest(void)
     snprintf(other, sizeof other, "%s/spirited-drive-20200101-000000.log", dir);
     CHECK(rmdir(other) == 0);                                                       /* the folder is still there, empty */
     CHECK(strcmp(text_of(target, text, sizeof text), "/hm/pat/outside\n") == 0);   /* the link's target was not rewritten */
+#ifndef _WIN32
     snprintf(other, sizeof other, "%s/spirited-drive-20200102-000000.log", dir);
     CHECK(unlink(other) == 0);                                                      /* nor the link deleted */
+#endif
     remove_log_dir(dir);
 }
 
