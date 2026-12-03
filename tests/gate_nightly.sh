@@ -251,6 +251,8 @@ has "$gate" "  schedule:"
 has "$gate" "  merge_group:"
 # a pull request only reports "gate": no job runs on it (so none reaches the environment cd-data or a secret), and a copy of the file that runs one there fails the job gate
 has "$gate" "  pull_request:"
+# a failed plan is a red gate on the queue's group: after the pull request's early exit, the job gate wants the plan's success, and every job's result
+awk '/if \[ "\$\{\{ github.event_name \}\}" = pull_request \]; then/ { pr = 1 } pr && /^          fi$/ { fi = 1; next } fi && /test "\$\{\{ needs.plan.result \}\}" = success/ { ok = 1 } END { exit !ok }' "$gate" || fail "gate.yml's job gate does not want the plan's success after the pull request exit"
 has "$gate" "    if: github.event_name != 'pull_request'"
 has "$gate" 'if [ "${{ github.event_name }}" = pull_request ]; then'
 has "$gate" 'test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }'
@@ -268,8 +270,8 @@ has "$chk" "run: sh tools/checks_docs_only.sh >> \"\${GITHUB_OUTPUT:?}\""
 grep -A1 '^  pull_request:' "$chk" | grep -q paths-ignore && fail "checks.yml has a paths-ignore on pull_request: a docs-only PR would not report its required jobs"
 # the three required jobs report on every pull request: each waits for "changes" and skips on docs only
 for job in linux macos windows; do
-    awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: changes$/ { n = 1 } on && /^    if: .*needs\.changes\.outputs\.docs_only != .true./ { i = 1 } END { exit !(n && i) }' "$chk" ||
-        fail "checks.yml's job $job does not skip on a docs-only change"
+    awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: changes$/ { n = 1 } on && /^    if: .*!cancelled\(\) .*!\(needs\.changes\.result == .success. && needs\.changes\.outputs\.docs_only == .true.\)/ { i = 1 } END { exit !(n && i) }' "$chk" ||
+        fail "checks.yml's job $job does not skip on a docs-only change, or does not fail closed (!cancelled() and a changes that succeeded)"
 done
 ok=$repo/.github/workflows/owner-ok.yml
 has "$ok" "  pull_request:"

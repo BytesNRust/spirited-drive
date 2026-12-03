@@ -63,7 +63,7 @@ jobs:
   linux:
     name: linux · build + tests
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}   # fail closed: skipped only when `changes` SUCCEEDED and said docs only; a failed or lost `changes` runs the job (a skipped job passes a required check)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -170,7 +170,7 @@ jobs:
   macos:
     name: macos · build + tests
     needs: changes
-    if: (github.event_name != 'push' || github.ref == 'refs/heads/main') && needs.changes.outputs.docs_only != 'true'
+    if: ${{ !cancelled() && (github.event_name != 'push' || github.ref == 'refs/heads/main') && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}   # fail closed, as linux
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -238,7 +238,7 @@ jobs:
   windows:
     name: windows · build + tests
     needs: changes
-    if: (github.event_name != 'push' || github.ref == 'refs/heads/main') && needs.changes.outputs.docs_only != 'true'
+    if: ${{ !cancelled() && (github.event_name != 'push' || github.ref == 'refs/heads/main') && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}   # fail closed, as linux
     runs-on: windows-2025
     timeout-minutes: 90
     env:
