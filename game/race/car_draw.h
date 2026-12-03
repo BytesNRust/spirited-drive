@@ -34,6 +34,16 @@ int32_t car_draw_max_z(int32_t scale);
 /* port (Restomod '26, set each frame): the segments the road is drawn to, 8..56; the cut then follows them (one segment past the road's end, in the fog) instead of the render scale, so a car comes into
  * view where the road does. 0 (Stock, Restored, no race): the exe's cut, by the render scale. The mirror's own cut (CAR_MIRROR_MAX_Z) stays. */
 void car_draw_set_road_reach(int32_t segments);
+
+/* port: only Restomod's cars (`profile` PROFILE_RESTOMOD, game/sys/port_profile.h) are always the high model and cut by the road (`draw_segments`); Stock and Restored, and a guest
+ * forced into either, keep the exe's switch and the render scale's cut */
+void car_draw_follow_profile(int profile, int32_t draw_segments);
+
+/* The far tail lamps (Restomod's cars are always the high model; car_lamp_halo.c): wanted for a far traffic car whose high model was drawn (`low_drawn` 0: the low one has its own
+ * red) with a lit tail entry (the brake, or the position lamp in low light) and its halo allowed; drawn when it is seen from behind (not `behind` the eye, not facing the camera) by a
+ * rectangle of some area */
+int car_draw_far_tail_wanted(int far_traffic, int low_drawn, int tail_entry, int no_halo);
+int car_draw_far_tail_drawn(int wanted, int behind, int facing_camera, int rect_has_area);
 int32_t car_draw_far_z(int32_t scale);
 /* the scale set (1 when none): the race's own car draw (car_render.c) takes its cut and low detail distances from it too */
 int32_t car_draw_distance_scale(void);
