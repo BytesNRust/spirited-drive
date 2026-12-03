@@ -70,6 +70,21 @@ endfunction()
 option(TNFS_RELEASE "Build for distribution: no source-tree data fallbacks" OFF)
 option(TNFS_PROBES "Build the exe-comparison probes (their sources are not in this repository)" OFF)
 
+# ccache, when there is one, caches the compiles of a cold build dir (a new worktree, a recreated dir). Off with -DTNFS_CCACHE=OFF; a launcher the caller already gave
+# (-DCMAKE_C_COMPILER_LAUNCHER) is kept; the emscripten build is left alone. An ASan (Debug, -g) dir only hits across dirs with ccache's `hash_dir = false` (docs/building.md).
+option(TNFS_CCACHE "Use ccache as the compiler launcher when it is found" ON)
+if(TNFS_CCACHE AND NOT EMSCRIPTEN)
+    find_program(CCACHE_PROGRAM ccache)
+    if(CCACHE_PROGRAM)
+        foreach(lang C CXX)
+            if(NOT DEFINED CMAKE_${lang}_COMPILER_LAUNCHER)
+                set(CMAKE_${lang}_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+            endif()
+        endforeach()
+        message(STATUS "ccache: ${CCACHE_PROGRAM} (-DTNFS_CCACHE=OFF turns it off)")
+    endif()
+endif()
+
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
