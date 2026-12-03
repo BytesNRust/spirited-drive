@@ -63,6 +63,19 @@ int main(void)
                         CHECK(r.x >= 8 && r.y >= 31);
                     }
     }
+    /* the window is sized again only when the picture's shape, the whole scale or fullscreen changed: a replay from Stock to Restomod (4:3 to 16:9) once on the way in and once back, and nothing for a render scale
+     * (the race's framebuffer twice the menus', the same shape) or a mode of the same shape */
+    const WindowFitState menus43 = { 640, 480, 0, 0 }, menus169 = { 854, 480, 0, 0 };
+    CHECK(window_fit_refit_needed(&menus43, 854, 480, 0, 0));            /* Stock to Restomod: the shape */
+    CHECK(window_fit_refit_needed(&menus169, 640, 480, 0, 0));           /* and back */
+    CHECK(!window_fit_refit_needed(&menus169, 1708, 960, 0, 0));         /* the race's render scale 2: the same shape */
+    CHECK(!window_fit_refit_needed(&menus43, 640, 480, 0, 0));           /* a mode of the same shape */
+    CHECK(!window_fit_refit_needed(&menus43, 1280, 960, 0, 0));
+    CHECK(window_fit_refit_needed(&menus43, 640, 480, 1, 0));            /* the whole scale turned on */
+    CHECK(window_fit_refit_needed(&menus43, 640, 480, 0, 1));            /* fullscreen on (or off: the next one) */
+    const WindowFitState full = { 640, 480, 0, 1 };
+    CHECK(window_fit_refit_needed(&full, 640, 480, 0, 0));               /* out of fullscreen: the window comes back at its size */
+    CHECK(!window_fit_refit_needed(&full, 1280, 960, 0, 1));             /* fullscreen stays: nothing to fit */
     /* never zero */
     const WindowRect tiny = { 0, 0, 10, 10 };
     r = window_fit(640, 480, 0, 0, 0, &tiny, &frame, 1.0);

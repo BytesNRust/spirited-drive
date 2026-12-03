@@ -3015,6 +3015,11 @@ if(NOT EMSCRIPTEN)
             add_test(NAME replay_conditions_${replay_case} COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_conditions.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_conditions ${replay_case})
             set_tests_properties(replay_conditions_${replay_case} PROPERTIES TIMEOUT 60)
         endforeach()
+        # a replay opened from the menus resizes the window only when the picture's shape changes (in and back), not at each reconfigure of the framebuffer
+        foreach(resize_case stock_to_restomod same_shape)
+            add_test(NAME replay_window_resizes_${resize_case} COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_window_resizes.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_window_resizes ${resize_case})
+            set_tests_properties(replay_window_resizes_${resize_case} PROPERTIES TIMEOUT 300)
+        endforeach()
         # port (replay bare): a double click on the picture hides the replay's controls and the pointer, another shows them
         add_test(NAME replay_bare_game COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_bare.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_bare)
         set_tests_properties(replay_bare_game PROPERTIES TIMEOUT 200)
@@ -3112,7 +3117,7 @@ set(TNFS_SKIP_TESTS
     editor_e2e_cockpit editor_e2e_kit car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old
-    replay_conditions_mode_recorded replay_conditions_mode_grip
+    replay_conditions_mode_recorded replay_conditions_mode_grip replay_window_resizes_stock_to_restomod replay_window_resizes_same_shape
     replay_bare_game replay_pointer_wide two_tracks_reflectors trail_frame_skip wipers)
 foreach(t IN LISTS TNFS_SKIP_TESTS)
     if(TEST ${t})

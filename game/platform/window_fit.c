@@ -49,3 +49,8 @@ WindowRect window_fit(int fb_w, int fb_h, int want_h, int x, int y, const Window
     if (y < min_y) y = min_y;
     return (WindowRect){ x, y, w, h };
 }
+
+int window_fit_refit_needed(const WindowFitState *was, int fb_w, int fb_h, int whole, int fullscreen)
+{
+    return (long long)fb_w * was->fb_h != (long long)was->fb_w * fb_h || (whole != 0) != (was->whole != 0) || (fullscreen != 0) != (was->fullscreen != 0);
+}
