@@ -172,7 +172,9 @@ grep -q '^drive: running AL1 B node ' "$work/lout2" || fail "the Test drive butt
 light_flow ui-click:add_brightness,light-print,ui-click:brightness0_remove,light-print
 counts=$(grep '^light:' "$work/lout" | sed 's/.* brightness \([0-9]*\) .*/\1/' | tr '\n' ' ')
 [ "$(echo "$counts" | awk '{ print ($2 + 1 == $1) ? "yes" : "no" }')" = yes ] || fail "a brightness line's Remove did not take the line away (counts after Add, after Remove: $counts): $(grep '^light:' "$work/lout")"
-light_flow ui-click:add_brightness,ui-click:track_combo,ui-click:track_CY1,light-state,ui-click:revert,ui-click:track_combo,ui-click:track_CY1,light-state
+light_flow light-idle:600,ui-click:add_brightness,light-print,light-idle:600,ui-click:track_combo,ui-click:track_CY1,light-state,ui-click:revert,ui-click:track_combo,ui-click:track_CY1,light-state
+[ "$(grep -c '^light-idle: idle' "$work/lout")" = 2 ] || fail "the window's photo was still running or due before a click (the click would land on a moved panel): $(grep '^light-idle' "$work/lout")"
+grep '^light:' "$work/lout" | sed -n 1p | grep -q '(unsave' || fail "the Add brightness click left the file unchanged, so the track change had nothing unsaved to refuse: $(grep '^light:' "$work/lout")"
 grep '^light state' "$work/lout" | sed -n 1p | grep -q 'track AL1 .* error: the file has unsaved changes: Save or Revert before another track$' || fail "a track chosen with unsaved changes was not refused with Save or Revert: $(grep '^light state' "$work/lout")"
 grep '^light state' "$work/lout" | sed -n 2p | grep -q 'Save or Revert' && fail "after Revert the track change was still refused for unsaved changes: $(grep '^light state' "$work/lout")"
 cp "$work/start.txt" "$f"
