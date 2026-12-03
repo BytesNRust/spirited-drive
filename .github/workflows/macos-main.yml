@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # macOS on main: after every push to main, the tests on Apple Silicon with the CD's data, in Release and under AddressSanitizer + UndefinedBehaviorSanitizer. The merge queue's Gate runs on
 # Linux only (gate.yml: GitHub Free allows 5 macOS jobs at once, and a queue group that had to wait for them took an hour); this is where macOS is checked, once for each batch of landings
-# (a newer push cancels the run in progress, so only the newest main commit is tested), and every release asks for a green run on its commit (release.yml). When it goes red an issue says so
+# (one run at a time: the run in progress finishes, and of the pushes that arrive meanwhile only the newest waits, so a commit that landed in a burst can have no run of its own; cancelling the run in progress let every landing cancel it, and none finished), and every release asks for a green run on its commit (release.yml). When it goes red an issue says so
 # (tools/macos_main_issue.sh): the culprit is among the commits since the last green run, and the fix or the revert goes first in the queue. A red commit is not releasable.
 # The long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are not run under the sanitizers here: they wait on the clock of a loaded runner; they run in macOS release, in Linux
 # ASan and in the night's full Gate on macOS ASan (gate.yml).
@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: macos-main
-  cancel-in-progress: true
+  cancel-in-progress: false   # never true: every landing would cancel the run (a batch lands every half hour, a run takes longer), and no run would finish; tests/gate_nightly.sh
 
 jobs:
   test-macos:
@@ -114,7 +114,7 @@ jobs:
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
 
-  # red: an issue (not for a run that a newer push cancelled: that one is not a failure)
+  # red: an issue (not for a cancelled run: that is not a failure)
   report:
     needs: test-macos
     if: failure()
