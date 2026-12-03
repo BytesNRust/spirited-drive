@@ -3,6 +3,7 @@
  * comes up as the showcase's does (both pictures cleared, the palette black, drawn, flipped, faded in) and goes out faded, whatever way
  * it is left (owner 2026-11-17: the fade between a stock and an added page was sometimes broken). */
 #include "game/frontend/added_gallery_run.h"
+#include "game/frontend/gallery_layout.h"
 #include "game/sys/pointer.h"
 #include "test.h"
 
@@ -211,8 +212,32 @@ static void test_the_settings_are_kept(void)
     CHECK_EQ_INT(chosens, 2);   /* each change of a value of the open panel gave Options' click (owner 2026-11-19); opening, moving and closing gave none */
 }
 
+/* owner dep83 F4: with the SETUP panel open the pointer over a row that takes a key lights it (the yellow row) and sounds as a tile lit does; over
+ * a row that takes none (Color and Skin on a piece with neither) or outside the panel it lights nothing */
+static void test_the_pointer_lights_a_row(void)
+{
+    const int x = GL_SETUP_X + 20;
+#define ROW_Y(row) (GL_SETUP_Y + GL_SETUP_ROW0 + (row) * GL_SETUP_STEP + GL_SETUP_INK_MID)
+    const int AT[][2] = { { 0, 0 }, { 0, 0 }, { 0, 0 }, { x, ROW_Y(SETUP_COLOUR) }, { x, ROW_Y(SETUP_ABS) }, { x, ROW_Y(SETUP_ABS) },
+                          { x, ROW_Y(SETUP_TRACTION) }, { x, ROW_Y(SETUP_TRACTION) }, { 0, 0 }, { 0, 0 }, { -1, -1 } };
+#undef ROW_Y
+    static const int KEYS[] = { 0, GALLERY_KEY_ENTER, 0, 0, 0, 0, 0, 0, GALLERY_KEY_ESCAPE, 0, GALLERY_KEY_ESCAPE, 0, -1 };
+    GalleryState s = { GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    CarPieceCard c;
+    memset(&c, 0, sizeof c);
+    c.skins = 1;
+    moves = chosens = 0, places = AT, place_reads = 0;
+    keys_in = KEYS, key_reads = frames = services = shows = ops_count = 0;
+    CHECK_EQ_INT(added_gallery_run(&c, &s, &OPS), GALLERY_LEAVE);
+    CHECK_EQ_INT(moves, 2);   /* Color is off: nothing; Anti-lock, then Traction control: a sound each */
+    CHECK_EQ_INT(s.row, SETUP_TRACTION);
+    CHECK_EQ_INT(chosens, 0);   /* the pointer only lights: no value changed */
+    places = NULL;
+}
+
 int main(void)
 {
+    test_the_pointer_lights_a_row();
     test_the_settings_are_kept();
     test_a_lit_tile_sounds();    test_the_description_scrolls();
     test_the_pointer_lights();

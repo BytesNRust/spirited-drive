@@ -22,7 +22,7 @@
 
 enum {
     SHADOW = 4, BORDER = 2, LIT_COLOUR = 0xe8b800, DARK_COLOUR = 0x141414, SHADOW_COLOUR = 0x181c10, CREAM_RGB = 0xe8d3b7, YELLOW_RGB = 0xffce06,
-    TRIANGLE_HALF = 8, TRIANGLE_COLOUR = 0xbfac98, TRIANGLE_OUTLINE = 0x141414, TRANSPARENT = 0xff, SHUTTER_TICKS = 9, SHUTTER_SOUND = 0x49,
+    TRIANGLE_HALF = 8, TRIANGLE_COLOUR = 0xbfac98, TRIANGLE_OUTLINE = 0x141414, TRANSPARENT = 0xff, SHUTTER_TICKS = 9, SHUTTER_SOUND = 0x49, MOVED_SOUND = 0x47,
     ROWS = 4, ROW_COLOUR = 0, ROW_TRANSMISSION = 1, ROW_ABS = 2, ROW_TRACTION = 3, NOT_OFFERED = 2, RELEASE_FRAMES = 300
 };
 
@@ -128,7 +128,6 @@ static void setup_draw(void *ctx, int car, int lit, const uint8_t *palette)
     for (int k = 0; k < BORDER; k++)   /* the art's two-pixel frame, as RECORDS' and the photos': yellow when lit, black otherwise */
         edge(&t, VARIANT_LEFT + k, VARIANT_TOP + k, VARIANT_RIGHT - k, VARIANT_BOTTOM - k, lit ? yellow : black);
     gallery_label_tile(t.to, t.w, t.h, palette, "SETUP", GL_COL_X, GL_COL_Y, GL_COL_H, black, yellow, lit);   /* the CD labels' margins (gallery_label.h) */
-    arrow(&t, GL_COL_X + GL_COL_W - 24, GL_COL_Y + (GL_COL_H - GL_ARROW_H) / 2, 0, lit ? yellow : ea_colour(TRIANGLE_COLOUR), black);
 }
 
 /* --- RECORDS: the tile in Video's place, and its screen --- */
@@ -411,6 +410,8 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
     shutter(&p, snap, bytes, 1);
     if (!panel_taken) panel_redraw(&p, snap, bytes);
     int last_key = input_get_key(), last_buttons = pointer_read_buttons(), close = 0;   /* what opened it is still held: not a press */
+    int last_x, last_y;
+    pointer_position(&last_x, &last_y);
     while (!close && !panel_taken) {
         const int key = input_get_key(), buttons = pointer_read_buttons();
         int press = key != last_key && key != 0 ? key : 0, changed = 0;
@@ -427,6 +428,16 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
             } else if (buttons & POINTER_BUTTON_BACK) close = 1;
         }
         last_key = key, last_buttons = buttons;
+        int hx, hy, hstep;
+        pointer_position(&hx, &hy);
+        if (hx != last_x || hy != last_y) {   /* the pointer over a row that takes a key lights it and sounds as a tile lit does (owner dep83 F4) */
+            const int row = panel_hit(hx, hy, &hstep);
+            if (row >= 0 && row != p.row && row_on(&p, row)) {
+                p.row = row, changed = 1;
+                menu_audio_sound(MOVED_SOUND);
+            }
+        }
+        last_x = hx, last_y = hy;
         switch (press) {
         case GALLERY_KEY_ESCAPE: close = 1; break;
         case GALLERY_KEY_UP: p.row = row_step(&p, -1), changed = 1; break;

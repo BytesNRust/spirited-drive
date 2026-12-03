@@ -19,13 +19,20 @@ static void let_go(const GalleryRunOps *o)
 }
 
 /* port (owner 2026-11-17): the item under the pointer lit, as the showcase lights its own, each frame the pointer moves (a box the page does
- * not visit, a fixed page's or Color while it is off, is not); 1 when the item changed */
-static int follow(const CarPieceCard *c, GalleryState *s, int x, int y)
+ * not visit, a fixed page's or Color while it is off, is not); 1 when the item changed. With the SETUP panel open (owner dep83 F4) the pointer
+ * lights the row under it instead, a row that takes a key only, and sounds as a tile lit does; the tiles under the panel light nothing */
+static int follow(const CarPieceCard *c, const GalleryRunOps *o, GalleryState *s, int x, int y)
 {
     int step;
-    (void)c;
+    if (s->setup) {
+        const int row = gallery_setup_hit(x, y, &step);
+        if (row < 0 || row == s->row || !added_gallery_setup_row_on(c, s, row)) return 0;
+        s->row = row;
+        o->moved(o->ctx);
+        return 1;
+    }
     const int item = gallery_hit(x, y, &step);
-    if (s->setup || item < 0 || item == s->item) return 0;   /* the panel open: the pointer lights nothing under it */
+    if (item < 0 || item == s->item) return 0;
     if (item == GALLERY_PHOTOS && s->photos < 2) return 0;   /* a photo that is alone has nothing to step */
     s->item = item;
     return 1;
@@ -75,7 +82,7 @@ int added_gallery_run(const CarPieceCard *c, GalleryState *s, const GalleryRunOp
         last_key = key, last_buttons = buttons;
         int x, y;
         o->pointer(o->ctx, &x, &y);
-        if (x != last_x || y != last_y) changed |= follow(c, s, x, y);
+        if (x != last_x || y != last_y) changed |= follow(c, o, s, x, y);
         last_x = x, last_y = y;
         if (press != 0) {
             const GalleryState was = *s;

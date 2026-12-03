@@ -182,7 +182,7 @@ static void history(const Page *p, const Target *t)
     }
 }
 
-/* the SETUP tile closed: the Supra's engine in it (flat when it was not made), its word and an arrow, lit when it is the item */
+/* the SETUP tile closed: the Supra's engine in it (flat when it was not made), its word, lit when it is the item (no arrow: owner dep83 F2) */
 static void setup_tile(const Target *t, const Page *p)
 {
     const int lit = p->state.item == GALLERY_SETUP;
@@ -191,7 +191,6 @@ static void setup_tile(const Target *t, const Page *p)
             for (int x = 0; x < GL_COL_W; x++)
                 if (GL_COL_X + x < t->w && GL_COL_Y + y < t->h) t->to[(GL_COL_Y + y) * t->w + GL_COL_X + x] = p->tile[y * GL_COL_W + x];
     label(t, "SETUP", GL_COL_X, GL_COL_Y, GL_COL_H, lit);   /* at the foot like the others */
-    arrow(t, GL_COL_X + GL_COL_W - 24, GL_COL_Y + (GL_COL_H - GL_ARROW_H) / 2, 0, lit ? YELLOW : CREAM);
 }
 
 /* the value the panel's row `row` shows */
