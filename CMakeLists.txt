@@ -3082,6 +3082,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(cd_data_fetch PROPERTIES TIMEOUT 60)
     add_test(NAME gate_nightly COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_nightly.sh ${CMAKE_SOURCE_DIR})   # the night's full Gate and the release that asks for it
     set_tests_properties(gate_nightly PROPERTIES TIMEOUT 60)
+    add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)
+    set_tests_properties(ctest_retry_once PROPERTIES TIMEOUT 60)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
     set_tests_properties(fetch_pinned PROPERTIES TIMEOUT 120)
     add_test(NAME deb_smoke_offline COMMAND sh ${CMAKE_SOURCE_DIR}/tests/deb_smoke_offline.sh ${CMAKE_SOURCE_DIR})   # an unreachable package mirror does not hold a release
@@ -3184,7 +3186,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly ctest_retry_once fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e

@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What runs depends on the event:
 #   a push to a branch           Linux: build and every test.
-#   a pull request, a merge queue group, by hand      Linux, macOS and Windows: build and every test.
+#   a pull request, a merge queue group               Linux and Windows: build and every test. macOS is the Gate's (gate.yml runs it in the queue): the job here is skipped.
+#   by hand                                           Linux, macOS and Windows: build and every test.
 #   a push to main               Linux, macOS and Windows build and save their ccache, and Linux also builds with the sanitizers and saves that one: no tests
 #                                (what reaches main was tested before; the caches are what the next branches and the gate start from).
-# So a green branch push says nothing about macOS or Windows: a pull request or a run by hand does.
+# So a green branch push says nothing about macOS or Windows, and a green pull request nothing about macOS: the queue's Gate does, or a run by hand.
 #   linux    Ubuntu with the flake's own toolchain (nix develop), Release with Studio: every test; a compiler warning fails.
 #   windows  MSYS2 UCRT64 gcc: everything the Windows version builds, every test, the exe's smoke; a compiler warning fails (plan W1).
 #   macos    Apple Silicon (macos-15), Release with Studio (the editor, the default configuration): every test; a compiler warning fails (the Apple SDK's
@@ -115,7 +116,7 @@ jobs:
       # twice the runner's CPUs: many tests wait more than they compute (4 runs each on the 4-CPU runner: -j 4 95..132 s, -j 8 79..103 s)
       - name: Test
         if: github.event_name != 'push' || github.ref != 'refs/heads/main'
-        run: nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(( $(nproc) * 2 ))"
+        run: nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(( $(nproc) * 2 ))" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest   # listed flaky tests once more (tests/ci/retry-once.txt)
       - name: Save the tests' times
         if: (success() || failure()) && (github.event_name != 'push' || github.ref != 'refs/heads/main')
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
@@ -170,7 +171,9 @@ jobs:
   macos:
     name: macos · build + tests
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'push' || github.ref == 'refs/heads/main') && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}   # fail closed, as linux
+    # only by hand and on main (the cache): a pull request and a queue group skip it, which passes the required check. The Gate's macOS shards build the same Release
+    # with Studio, check the warnings and run every test, so here it only took the 5 macOS slots the queue's Gate waits for (PR 27, 2026-12-03: 50 min waiting)
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}   # fail closed, as linux
     runs-on: macos-15
     timeout-minutes: 45
     env:

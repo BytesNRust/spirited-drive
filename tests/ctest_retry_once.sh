@@ -1,0 +1,48 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tools/ctest_retry_once.sh with a fake ctest: retries only when every failed test is on the list, keeps red what fails twice or is off the list, and asks ctest for
+# exactly the failed names.
+set -eu
+src=${1:?source dir}
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+fail() { echo "FAIL: $*"; exit 1; }
+list=$work/retry.txt
+printf '%s\n' '# comment' '' '^net_' '_walk$' > "$list"
+fake=$work/fake_ctest
+# the fake records its arguments and exits with FAKE_RC
+printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" > "$FAKE_LOG"' 'exit "${FAKE_RC:-0}"' > "$fake"
+chmod +x "$fake"
+export FAKE_LOG="$work/args"
+mkdir -p "$work/b/Testing/Temporary"
+failed=$work/b/Testing/Temporary/LastTestsFailed.log
+run() { sh "$src/tools/ctest_retry_once.sh" "$work/b" "$list" "$fake" > "$work/out" 2>&1; }
+
+# every failed test listed, green retry: passes, warns, asks for exactly those names
+printf '%s\n' '722:net_host_back_single' '660:hud_cycle_walk' > "$failed"
+rm -f "$FAKE_LOG"
+FAKE_RC=0 run || fail "a listed test green on retry should pass: $(cat "$work/out")"
+grep -q '^::warning::passed on the second try' "$work/out" || fail "no warning on a green retry"
+grep -qxF -- "--test-dir $work/b -R ^(net_host_back_single|hud_cycle_walk)\$ --timeout 1200" "$FAKE_LOG" || fail "wrong ctest call: $(cat "$FAKE_LOG")"
+
+# listed but red twice: fails
+FAKE_RC=8 run && fail "a test red twice should fail"
+
+# one failed test off the list: no retry at all
+printf '%s\n' '722:net_host_back_single' '616:ui_kit_check' > "$failed"
+rm -f "$FAKE_LOG"
+FAKE_RC=0 run && fail "a failed test off the list should fail"
+[ ! -e "$FAKE_LOG" ] || fail "ctest ran again for a test off the list"
+grep -q 'ui_kit_check failed and is not on the retry list' "$work/out" || fail "no reason given: $(cat "$work/out")"
+
+# a name that only contains a pattern's word in the middle is not listed (anchors hold)
+printf '%s\n' '1:my_net_thing' > "$failed"
+FAKE_RC=0 run && fail "my_net_thing is not ^net_"
+
+# no failed-tests file (a build or ctest error, not a test's): no retry
+rm -f "$failed"
+FAKE_RC=0 run && fail "no LastTestsFailed.log should fail"
+
+# the real list exists and names the tests that dropped queue groups
+grep -qxF '^net_' "$src/tests/ci/retry-once.txt" || fail "tests/ci/retry-once.txt lost ^net_"
+echo "ctest_retry_once: ok"
