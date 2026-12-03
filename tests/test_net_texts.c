@@ -36,11 +36,11 @@ static void test_checklist(void)
     CHECK_EQ_INT(net_check_lines(0, NET_ON_MAC, "0.10.1", "192.168.50.124", lines), 10);
     CHECK(strcmp(lines[0], "None found:") == 0);
     CHECK(strcmp(lines[4], "Same version: 0.10.1") == 0);
-    CHECK(strcmp(lines[5], "Network version: 1") == 0);
+    CHECK(strcmp(lines[5], "Network version: 2") == 0);
     CHECK(strcmp(lines[6], "Mac: Local Network on?") == 0);
     CHECK(strcmp(lines[9], "192.168.50.124") == 0);
     CHECK_EQ_INT(net_check_lines(1, NET_ON_WINDOWS, "0.11.0", "10.0.0.2", lines), 10);
-    CHECK(strcmp(lines[5], "Netzwerkversion: 1") == 0);
+    CHECK(strcmp(lines[5], "Netzwerkversion: 2") == 0);
     CHECK(strcmp(lines[6], "Windows: privates Netzwerk?") == 0);
     CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "10.0.0.2", lines), 9);
     CHECK(strcmp(lines[6], "Your address") == 0);
