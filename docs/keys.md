@@ -91,3 +91,4 @@ The other screens (the menus of Game Mode, Options, Graphics Detail and Customiz
 - Shift + Esc while a playback runs drops the playback (`race_schedule.c`); what a player sees was not traced.
 - Alt + M flips `w4c2d80` in the race keys' state. Its effect was not traced.
 - The keys of the replay controls and of the editor are not listed here.
+
