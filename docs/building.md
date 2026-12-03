@@ -15,6 +15,9 @@ nixpkgs is pinned to `nixpkgs-26.05-darwin`, the last release that builds for In
 
 ## Build
 
+An experimental Android ARM64 development APK can also be built with the
+Android NDK and SDK: [Android build and Pocket Classic profile](android.md).
+
 ```sh
 nix develop -c sh -c 'cmake -S . -B build/native -G Ninja && cmake --build build/native'
 nix develop .#web -c sh -c 'emcmake cmake -S . -B build/web -G Ninja && cmake --build build/web'

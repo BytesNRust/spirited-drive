@@ -69,6 +69,13 @@
 #include <stdlib.h>
 #include <time.h>
 #include <string.h>
+#ifdef __ANDROID__
+#include "game/platform/android_config.h"
+#include "game/sys/port_controls.h"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <unistd.h>
+#endif
 
 typedef struct {
     const char *data_root;
@@ -446,6 +453,18 @@ static int update_check_command(void)
 
 int main(int argc, char **argv)
 {
+#ifdef __ANDROID__
+    char engine_dir[1024];
+    if (!android_engine_path(SDL_GetAndroidInternalStoragePath(), engine_dir, sizeof engine_dir) || chdir(engine_dir) != 0) {
+        fprintf(stderr, "Unable to open the Android engine assets directory\n");
+        return EXIT_FAILURE;
+    }
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
+    const bool classic = SDL_GetHintBoolean("TNFS_POCKET_CLASSIC", false);
+    if (classic) SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
+    platform_virtual_key(ACT_PAUSE, android_pause_scancode(classic));
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     timespec_get(&process_start, TIME_UTC);
     platform_set_fullscreen_toggle(fullscreen_toggle_now);   /* Alt+Enter (Cmd+Ctrl+F on macOS) */
     win_console_attach(argc, argv);   /* Windows release: a GUI program, its output goes to the shell that started it, or to a console of --console's own */

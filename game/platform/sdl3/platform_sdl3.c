@@ -1,5 +1,6 @@
 /* The SDL3 platform: the window, the renderer and its texture, the log header and the window's sizes (platform_sdl3.c split by responsibility; the shared names are in platform_sdl3_private.h). */
 #include "platform/platform.h"
+#include "game/platform/android_config.h"
 
 #include "formats/modpath.h"
 #include "formats/validate.h"
@@ -123,7 +124,15 @@ static void fit_windowed_window(int whole);
 
 bool platform_init(const PlatformConfig *config)
 {
+#ifdef __ANDROID__
+    /* Android's SDL I/O resolves relative names inside the APK, whereas these
+     * engine assets have been extracted into the app's internal directory. */
+    char engine_base[1024];
+    if (!android_engine_path(SDL_GetAndroidInternalStoragePath(), engine_base, sizeof engine_base)) return false;
+    data_path_set_base(engine_base);
+#else
     data_path_set_base(SDL_GetBasePath());   /* port: our own data beside the program (the bundle's Contents/Resources/ on macOS): data_path.h */
+#endif
     sdl3_open_log();
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         port_fatal("platform: SDL_Init failed: %s\n", SDL_GetError());
@@ -158,7 +167,9 @@ bool platform_init(const PlatformConfig *config)
     input_script_load();
     sdl3_window_focused = true;
     sdl3_cursor_apply();
+#ifndef __ANDROID__
     SDL_StartTextInput(sdl3_window);
+#endif
     sdl3_capture_dir = SDL_getenv("TNFS_CAPTURE_DIR");
     const char *every = SDL_getenv("TNFS_CAPTURE_EVERY");
     if (every != NULL && SDL_atoi(every) > 0) sdl3_capture_every = SDL_atoi(every);
