@@ -119,5 +119,28 @@ grep -v '^#' "$repo/tests/ci/skipped-parts.txt" | while read -r system name rest
 done > "$work/list.bad"
 [ -s "$work/list.bad" ] && fail "tests/ci/skipped-parts.txt: $(cat "$work/list.bad")"
 
+# tools/ci_gate_notes.sh: a failed test's own "GATE-LOG:" lines, cleaned, and nothing else of the test log
+mkdir -p "$work/n/Testing/Temporary"
+nlog=$work/n/Testing/Temporary/LastTest.log
+printf '%s\n' "$secret" "GATE-LOG: t: ran 169 s: step 9: WAIT mark:screen=central timed out after 300 s" "output $secret" "GATE-LOG: t: odd chars \$(id) ;rm -rf \`x\` <b>" "  GATE-LOG: t: indented, not a note" > "$nlog"
+out=$(sh "$repo/tools/ci_gate_notes.sh" "$work/n" 2>&1)
+case $out in *"gate note: t: ran 169 s: step 9: WAIT mark:screen=central timed out after 300 s"*) ;; *) fail "ci_gate_notes did not print a test's note: $out" ;; esac
+case $out in *"$secret"*) fail "ci_gate_notes printed log lines that are not notes: $out" ;; esac
+case $out in *indented*) fail "ci_gate_notes printed an indented line: $out" ;; esac
+case $out in *'$'* | *';'* | *'`'* | *'<'*) fail "ci_gate_notes let punctuation through: $out" ;; esac
+[ "$(printf '%s\n' "$out" | grep -c .)" -eq 2 ] || fail "ci_gate_notes printed another number of lines than the 2 notes: $out"
+i=0; : > "$nlog"; while [ $i -lt 60 ]; do echo "GATE-LOG: t: line $i $(printf 'x%.0s' $(seq 1 400))" >> "$nlog"; i=$((i + 1)); done
+out=$(sh "$repo/tools/ci_gate_notes.sh" "$work/n" 2>&1)
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" -eq 40 ] || fail "ci_gate_notes printed more than 40 lines"
+[ "$(printf '%s\n' "$out" | awk '{ if (length($0) > m) m = length($0) } END { print m }')" -le 312 ] || fail "ci_gate_notes printed a line of more than 300 characters"
+printf 'no notes %s\n' "$secret" > "$nlog"
+out=$(sh "$repo/tools/ci_gate_notes.sh" "$work/n" 2>&1)
+[ -z "$out" ] || fail "ci_gate_notes printed something with no note in the log: $out"
+out=$(sh "$repo/tools/ci_gate_notes.sh" "$work/none" 2>&1); [ $? -eq 0 ] || fail "ci_gate_notes with no log is not status 0"
+# both Gate jobs run it, and only it: no ctest prints a test's output
+has_gate() { grep -qF -e "$1" "$repo/.github/workflows/gate.yml" || fail "gate.yml has no '$1'"; }
+[ "$(grep -c 'run: sh tools/ci_gate_notes.sh build' "$repo/.github/workflows/gate.yml")" -eq 2 ] || fail "gate.yml does not run ci_gate_notes in both test jobs"
+[ "$(grep -A1 'Why a test failed' "$repo/.github/workflows/gate.yml" | grep -c 'if: always()')" -eq 2 ] || fail "the gate notes do not run after a failed ctest"
+
 [ "$failures" -eq 0 ] && echo "gate_pictures: ok"
 exit "$failures"

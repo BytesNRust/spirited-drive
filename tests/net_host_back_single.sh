@@ -12,18 +12,20 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hostback.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user" "$work/shots"
-w() { printf '0:WAIT:%s:%s' "$1" "${2:-120}"; }
+w() { printf '0:WAIT:%s:%s' "$1" "${2:-300}"; }   # 120 s timed out once on the gate's macOS ASan shard (169 s: the run's 49 s and one step sat out), a loaded Mac (305 ctests, -j); a step that is met leaves at once, so a quiet machine loses nothing
 nav="$(w mark:movie=),500:ESC,$(w mark:screen=game_mode),1500:DOWN,1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=network)"
 script="$nav,1000:ENTER,$(w mark:screen=central),3000:ESC,3000:Y,$(w mark:net_back=exit),2000:ESC,$(w mark:screen=game_mode),1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=central),4000:ESC,$(w mark:screen=game_mode)"
-# the game stays in Game Mode when the script is done: it is stopped once the script says so (or after 300 s)
+# the game stays in Game Mode when the script is done: it is stopped once the script says so (or after 600 s)
 (cd "$work" && exec env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
-    timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --net-port "${NET_PORT:-15590}" > "$work/log" 2>&1) &
+    timeout -k 5 600 "$bin" --data "$original" --user "$work/user" --net-port "${NET_PORT:-15590}" > "$work/log" 2>&1) &
 pid=$!
 n=0
-while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/log" 2> /dev/null && [ "$n" -lt 300 ]; do sleep 1; n=$((n + 1)); done
+while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/log" 2> /dev/null && [ "$n" -lt 600 ]; do sleep 1; n=$((n + 1)); done
 pkill -TERM -P "$pid" 2> /dev/null; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+secs=$n   # how long the run took, for a failure's note
 failures=0
-fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
+# GATE-LOG: lines are what the gate prints of a failed run in its public log (tools/ci_gate_notes.sh, letters, digits and punctuation only): the reason and how long the run took, no log of the game
+fail() { echo "FAIL: $*"; echo "GATE-LOG: net_host_back_single: ran ${secs:-?} s: $*"; failures=$((failures + 1)); }
 grep -aq "input script: done" "$work/log" || fail "the script did not run to its end: $(grep -a 'input script' "$work/log" | tail -2 | tr '\n' ' ')"
 n=$(grep -ac '^mark:net_back=exit' "$work/log")
 [ "$n" -eq 1 ] || fail "Multiplayer was reached $n times by leaving, expected once (the single player's Control Central left to Multiplayer again)"
