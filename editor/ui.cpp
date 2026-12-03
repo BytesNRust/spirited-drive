@@ -2,6 +2,7 @@
 // the top view is viewport.cpp's.
 #include "status_bar.h"
 #include "ui.h"
+#include "track_undo.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -554,6 +555,8 @@ static int file_items(const App *a, FileItem out[12])
 }
 
 // Open recent: the room's own projects (cars in Cars, tracks in Tracks)
+static char g_edit_menu[200];   // the Edit menu's Undo and Redo as last drawn, "Undo: Remove point 3 | Redo" (empty while the menu is closed)
+
 static void recent_menu(App *a)
 {
     const int kind = app_room(a) == APP_ROOM_CARS ? RECENT_CAR : RECENT_TRACK;
@@ -585,6 +588,7 @@ static void workspace_menu(App *a)
 void main_menu(App *a)
 {
     edit_clipboard_frame();   // before the menu bar can return: the text field the user was in, and an Edit item under way
+    g_edit_menu[0] = '\0';   // set again when the Edit menu is open this frame (print-edit)
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu("File")) {
         FileItem items[12];
@@ -620,8 +624,16 @@ void main_menu(App *a)
         char undo_keys[16], redo_keys[24];
         shortcut_label(undo_keys, sizeof undo_keys, SHORTCUT_MAC, "Z");
         shortcut_label(redo_keys, sizeof redo_keys, SHORTCUT_MAC, "Shift+Z");
-        if (ImGui::MenuItem("Undo", undo_keys, false, app_can_undo(a))) app_undo(a);
-        if (ImGui::MenuItem("Redo", redo_keys, false, app_can_redo(a))) app_redo(a);
+        char undo_text[96] = "Undo", redo_text[96] = "Redo", what[64];   // a track says what it would take back, "Undo: Remove point 3"
+        if (a->kind == APP_KIND_TRACK) {
+            track_undo_label(&a->track_undo, &a->project, &a->trace, 0, what, sizeof what);
+            if (what[0] != '\0') snprintf(undo_text, sizeof undo_text, "Undo: %s", what);
+            track_undo_label(&a->track_undo, &a->project, &a->trace, 1, what, sizeof what);
+            if (what[0] != '\0') snprintf(redo_text, sizeof redo_text, "Redo: %s", what);
+        }
+        snprintf(g_edit_menu, sizeof g_edit_menu, "%s | %s", undo_text, redo_text);
+        if (ImGui::MenuItem(undo_text, undo_keys, false, app_can_undo(a))) app_undo(a);
+        if (ImGui::MenuItem(redo_text, redo_keys, false, app_can_redo(a))) app_redo(a);
         ImGui::Separator();
         static const struct { const char *label, *key; EditAction action; } CLIPBOARD[] = {
             { "Cut", "X", EDIT_CUT }, { "Copy", "C", EDIT_COPY }, { "Paste", "V", EDIT_PASTE }, { "Select all", "A", EDIT_SELECT_ALL } };
@@ -803,6 +815,11 @@ static bool is_panel_window(const ImGuiWindow *w)
 {
     const ImGuiWindowFlags not_panel = ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Popup | ImGuiWindowFlags_Tooltip | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_Modal;
     return (w->Flags & not_panel) == 0 && !w->IsFallbackWindow && strncmp(w->Name, "Debug", 5) != 0 && strncmp(w->Name, "##", 2) != 0;
+}
+
+void ui_print_edit_menu(void)
+{
+    printf("edit menu: %s\n", g_edit_menu[0] != '\0' ? g_edit_menu : "closed");
 }
 
 void ui_print_menu(const App *a)

@@ -164,9 +164,77 @@ static void test_bounded(void)
     drop(&t);
 }
 
+/* the label says what an undo takes back and what a redo puts back, in the user's words (points from 0 as the panels number them) */
+static void expect(const TrackUndo *u, const Project *p, const Trace *t, int redo, const char *want)
+{
+    char got[64];
+    track_undo_label(u, p, t, redo, got, sizeof got);
+    if (strcmp(got, want) != 0) fprintf(stderr, "label (%s): wanted '%s', got '%s'\n", redo ? "redo" : "undo", want, got);
+    CHECK(strcmp(got, want) == 0);
+}
+
+static void test_labels(void)
+{
+    Project p;
+    Trace t;
+    make(&p, &t);
+    TrackUndo u;
+    CHECK(track_undo_open(&u, &p, &t));
+    expect(&u, &p, &t, 0, "");   /* nothing to undo or redo */
+    expect(&u, &p, &t, 1, "");
+    t.points[2].x += 5;   /* a change not yet taken is what an undo takes back */
+    expect(&u, &p, &t, 0, "Move point 2");
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Move point 2");
+    t.points[1].h = 3;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change height of point 1");
+    t.points[3].x += 1, t.points[4].x += 1;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Move 2 points");
+    t.width = 48;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change road width");
+    CHECK(track_trace_key_set_width(&t.keys, &t.key_count, &t.key_cap, 4, 9.0));   /* a key on a point that had none */
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change road profile at point 4");
+    t.keys[0].width_m = 7.0;   /* a key's value */
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change road profile at point 1");
+    snprintf(p.edge, sizeof p.edge, "sand");
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Change the off-road ground");
+    snprintf(p.name, sizeof p.name, "Loop");
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Rename the project");
+    /* points added and removed: the first place the two differ */
+    t.points = realloc(t.points, sizeof *t.points * 7);
+    memmove(&t.points[3], &t.points[2], sizeof *t.points * 4);
+    t.points[2].x = 99, t.points[2].z = 99, t.count = 7;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Add point 2");
+    memmove(&t.points[0], &t.points[1], sizeof *t.points * 6);
+    t.count = 6;
+    track_undo_commit(&u, &p, &t);
+    expect(&u, &p, &t, 0, "Remove point 0");
+    /* undo walks back through them, and the redo names the step it would put back */
+    CHECK(track_undo_undo(&u, &p, &t));
+    expect(&u, &p, &t, 1, "Remove point 0");
+    expect(&u, &p, &t, 0, "Add point 2");
+    CHECK(track_undo_undo(&u, &p, &t));
+    expect(&u, &p, &t, 1, "Add point 2");
+    expect(&u, &p, &t, 0, "Rename the project");
+    CHECK(track_undo_redo(&u, &p, &t));
+    expect(&u, &p, &t, 0, "Add point 2");
+    expect(&u, &p, &t, 1, "Remove point 0");
+    track_undo_free(&u);
+    drop(&t);
+}
+
 int main(void)
 {
     test_steps();
+    test_labels();
     test_every_byte();
     test_the_file();
     test_bounded();

@@ -1,6 +1,7 @@
 #include "track_undo.h"
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -156,4 +157,56 @@ int track_undo_saved(TrackUndo *u, const Project *project, const Trace *trace)
 int track_undo_modified(const TrackUndo *u, const Project *project, const Trace *trace)
 {
     return u->open && !snap_is(&u->saved, project, trace);
+}
+
+/* what changed from the project (bp, bt) to the project (ap, at), in the user's words */
+static void describe(const Project *bp, const Trace *bt, const Project *ap, const Trace *at, char *out, size_t cap)
+{
+    if (bt->count != at->count) {   /* points added or removed: the first place the two differ is the one (or the first of them) */
+        const int more = at->count > bt->count, n = more ? at->count - bt->count : bt->count - at->count, low = more ? bt->count : at->count;
+        int at_i = 0;
+        while (at_i < low && memcmp(&bt->points[at_i], &at->points[at_i], sizeof *bt->points) == 0) at_i++;
+        if (n == 1) snprintf(out, cap, "%s point %d", more ? "Add" : "Remove", at_i);
+        else snprintf(out, cap, "%s %d points", more ? "Add" : "Remove", n);
+        return;
+    }
+    int changed = 0, first = -1, heights_only = 1;
+    for (int i = 0; i < bt->count; i++) {
+        if (memcmp(&bt->points[i], &at->points[i], sizeof *bt->points) == 0) continue;
+        if (first < 0) first = i;
+        changed++;
+        if (bt->points[i].x != at->points[i].x || bt->points[i].z != at->points[i].z) heights_only = 0;
+    }
+    if (changed == 1) snprintf(out, cap, "%s point %d", heights_only ? "Change height of" : "Move", first);
+    else if (changed > 1) snprintf(out, cap, "%s %d points", heights_only ? "Change heights of" : "Move", changed);
+    else if (memcmp(&bt->width, &at->width, sizeof bt->width) != 0) snprintf(out, cap, "Change road width");
+    else if (bt->key_count != at->key_count || (bt->key_count > 0 && memcmp(bt->keys, at->keys, sizeof *bt->keys * (size_t)bt->key_count) != 0)) {
+        int key_at = -1, keys_changed = 0;
+        for (int i = 0; i < bt->key_count && bt->key_count == at->key_count; i++)
+            if (memcmp(&bt->keys[i], &at->keys[i], sizeof *bt->keys) != 0 && keys_changed++ == 0) key_at = bt->keys[i].point;
+        if (bt->key_count != at->key_count) {   /* a key set or put back to inherit: the point of the one that differs */
+            const Trace *more = at->key_count > bt->key_count ? at : bt, *less = more == at ? bt : at;
+            int i = 0;
+            while (i < less->key_count && memcmp(&more->keys[i], &less->keys[i], sizeof *more->keys) == 0) i++;
+            key_at = more->keys[i].point, keys_changed = 1;
+        }
+        if (keys_changed == 1) snprintf(out, cap, "Change road profile at point %d", key_at);
+        else snprintf(out, cap, "Change road profile");
+    } else if (strcmp(bp->name, ap->name) != 0) snprintf(out, cap, "Rename the project");
+    else if (strcmp(bp->edge, ap->edge) != 0) snprintf(out, cap, "Change the off-road ground");
+    else snprintf(out, cap, "Change project settings");
+}
+
+void track_undo_label(const TrackUndo *u, const Project *project, const Trace *trace, int redo, char *out, size_t cap)
+{
+    if (cap > 0) out[0] = '\0';
+    if (!u->open || cap == 0) return;
+    const int held = snap_is(&u->now, project, trace);   /* a change not yet taken is what an undo takes back, to the step last taken */
+    if (redo) {
+        if (u->redo_count > 0 && held) describe(&u->now.project, &u->now.trace, &u->redo[u->redo_count - 1].project, &u->redo[u->redo_count - 1].trace, out, cap);
+    } else if (!held) {
+        describe(&u->now.project, &u->now.trace, project, trace, out, cap);
+    } else if (u->undo_count > 0) {
+        describe(&u->undo[u->undo_count - 1].project, &u->undo[u->undo_count - 1].trace, project, trace, out, cap);
+    }
 }
