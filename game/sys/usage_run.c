@@ -16,6 +16,8 @@
 enum { LAST_SEND_MS = 1500 };
 
 static int set_up, in_menus;
+static const char *run_data;   /* the menus' `data` word and language, kept for a session that starts later (Usage data turned on in the menus) */
+static int run_german;
 
 static int64_t now_seconds(void) { return (int64_t)time(NULL); }
 
@@ -68,6 +70,7 @@ void usage_run_end(void)
     finish_send();   /* the one of the start */
     port_usage_send();
     finish_send();
+    port_usage_leaving();   /* a post still out when the program goes: one log line */
 }
 
 void usage_run_setup(void)
@@ -95,12 +98,11 @@ static const char *input_in_use(void)
     return platform_joy_raw(0, &pad) && !pad.gamepad ? "joystick" : "gamepad";
 }
 
-void usage_run_menus(const char *data, int german)
+/* the session's start event, the zone and a send of what waits */
+static void begin_session(void)
 {
-    if (!set_up) return;
-    in_menus = 1;
     const PortSettings s = port_settings_load();
-    UsageSessionStart start = { .mode = port_profile_key((Profile)s.profile), .lang = german ? "de" : "en", .fullscreen = s.fullscreen, .data = data };
+    UsageSessionStart start = { .mode = port_profile_key((Profile)s.profile), .lang = run_german ? "de" : "en", .fullscreen = s.fullscreen, .data = run_data };
     if (!platform_desktop_size(&start.width, &start.height)) platform_framebuffer_size(&start.width, &start.height);
     start.input = input_in_use();
     Edition edition;
@@ -110,4 +112,18 @@ void usage_run_menus(const char *data, int german)
     port_usage_session_start(&start);
     port_usage_where("menu", NULL, NULL);
     port_usage_send();
+}
+
+void usage_run_menus(const char *data, int german)
+{
+    if (!set_up) return;
+    in_menus = 1;
+    run_data = data, run_german = german;
+    begin_session();
+}
+
+void usage_run_consent_changed(void)
+{
+    if (!set_up || !in_menus || !port_usage_session_wanted()) return;   /* Usage data came on after the menus were reached: this run has no session yet */
+    begin_session();
 }

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: see port_usage.h. */
 #include "game/sys/port_usage.h"
+#include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/port_extras.h"
 
@@ -300,7 +301,16 @@ void port_usage_session_end(void)
     forget_mark();
 }
 
+int port_usage_session_wanted(void) { return keeping() && started_at == 0; }
+
 int port_usage_sending(void) { return sending > 0; }
+
+void port_usage_leaving(void)
+{
+    if (sending == 0 || ports == NULL) return;
+    port_usage_poll();   /* an answer that has come is logged by it, as a status */
+    if (sending > 0) port_log("usage: sent, no answer before exit\n");
+}
 
 void port_usage_send(void)
 {
@@ -327,6 +337,8 @@ void port_usage_poll(void)
     if (sending == 0 || ports == NULL) return;
     const int status = ports->answer();
     if (status < 0) return;
+    if (status > 0) port_log("usage: sent, status %d\n", status);   /* the post's HTTP status and nothing else: never its body or the ID */
+    else port_log("usage: sent, no answer\n");
     if (usage_reply_drops(status)) {
         static char queue[USAGE_QUEUE_MAX];
         if (read_queue(queue, sizeof queue)) write_text(QUEUE_FILE, usage_queue_after(queue, sending));
