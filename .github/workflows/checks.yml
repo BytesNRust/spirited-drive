@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event_name == 'merge_group' && 'queue-' || '' }}${{ github.ref }}   # a queue group's run has a group of its own
+  group: checks-${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}   # a queue group's run is keyed on its commit (the queue reuses a branch name: see gate.yml)
   # a newer push to a branch cancels the older run; on main every commit's run stays (main saves the caches)
   cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}   # nothing cancels a queue group's run
 
