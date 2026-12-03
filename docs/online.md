@@ -109,7 +109,7 @@ older than version 4 races a night host at dusk.
 Version 5 added the host's Warrior as a last byte (and the record is 34 bytes): an older guest reads the record as before and ignores it, so its own Control Central may
 still offer the Warrior; the host does not rely on the guest: when its own Warrior is off it replaces a guest's car 11 by car 0 in the records of the setup it sends every
 machine (link_rules_refuse_warrior), so that guest races car 0 as every machine does. A guest of this version with an older host's record (no word on the Warrior) keeps
-its own. The network protocol number is not raised for it: nothing the race computes depends on it, and the Warrior's model is read from the CD by every machine whichever
+its own. The network protocol number was raised to 2 in 0.14.0, so a 0.14 machine and an older one do not race together: the record's version 5 byte only matters between 0.14 builds. The Warrior's model is read from the CD by every machine whichever
 car number a player sends.
 
 In the lobby the host sends the same record after its settings message (kind 7), and sends the settings again when its rules change by themselves. A guest's
