@@ -73,13 +73,6 @@ static void fit(const char *text, int width, char *out, int size)
     if (!ui_fit(text, width, UI_FIT_CUT, FULL, 1, measure, NULL, out, size, NULL)) snprintf(out, (size_t)size, "%s", text);
 }
 
-int car_records_reddish(int r, int g, int b)
-{
-    const int max = r > g ? (r > b ? r : b) : (g > b ? g : b), min = r < g ? (r < b ? r : b) : (g < b ? g : b), span = max - min;
-    if (max <= 0 || r != max || span * 100 < 50 * max) return 0;
-    return 4 * abs(g - b) <= span;   /* the hue within 15 degrees of red: 60 |g - b| / span <= 15 */
-}
-
 void car_records_limit_tint(uint8_t *rgb, size_t pixels)
 {
     long sum = 0;
@@ -143,9 +136,9 @@ static void row_draw(const CarRecordsRow *r, int y, int kmh)
 void car_records_view_draw(const CarRecordsView *v, int kmh, const CarRecordsInk *ink)
 {
     car_records_ink_text(ink, "Best Times", NAME_X, CAR_RECORDS_LABEL_Y, 1, 1, ink->cream, 2);   /* where the art's "Best times" is */
-    car_records_ink_text(ink, "TRACK", NAME_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, ink->head_shadow);   /* flat red, no white edge; a dark shadow only on a reddish page */
-    car_records_ink_text(ink, "BEST TIME", TIME_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, ink->head_shadow);
-    car_records_ink_text(ink, "TOP SPEED", SPEED_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, ink->head_shadow);
+    car_records_ink_text(ink, "TRACK", NAME_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, CAR_RECORDS_HEAD_SHADOW);   /* flat red, no white edge, always with the dark shadow (owner 2026-11-20, dep83 F1) */
+    car_records_ink_text(ink, "BEST TIME", TIME_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, CAR_RECORDS_HEAD_SHADOW);
+    car_records_ink_text(ink, "TOP SPEED", SPEED_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, CAR_RECORDS_HEAD_SHADOW);
     const int first = v->page * CAR_RECORDS_ROWS;
     for (int i = 0; i < CAR_RECORDS_ROWS && first + i < v->count; i++) row_draw(&v->row[first + i], CAR_RECORDS_ROW0 + i * CAR_RECORDS_STEP, kmh);
     car_records_ink_text(ink, NOTE, NAME_X, CAR_RECORDS_NOTE_Y, NOTE_NUM, NOTE_DEN, ink->cream, 1);   /* what the figures are, small, under the table */

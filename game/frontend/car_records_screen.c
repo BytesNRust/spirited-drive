@@ -86,19 +86,6 @@ static PageNavOps nav_ops(void)
     return n;
 }
 
-/* the page's mean colour behind the column heads (the ground's pixels, already tinted), as the rule of car_records_reddish asks */
-static int heads_on_red(const CarRecordsLook *look)
-{
-    long sum[3] = { 0, 0, 0 };
-    int n = 0;
-    for (int y = CAR_RECORDS_HEAD_Y; y < CAR_RECORDS_HEAD_Y + CAR_RECORDS_HEAD_ROWS; y++)
-        for (int x = 0; x < GL_W; x++, n++)
-            for (int c = 0; c < 3; c++) sum[c] += look->palette[3 * look->ground[y * GL_W + x] + c];
-    const int r = (int)(sum[0] / n), g = (int)(sum[1] / n), b = (int)(sum[2] / n);
-    port_log("car records: the page behind the heads is %d,%d,%d (%s)\n", r, g, b, car_records_reddish(r, g, b) ? "reddish: shadowed heads" : "flat heads");
-    return car_records_reddish(r, g, b);
-}
-
 /* one frame of the screen into the back buffer */
 static void screen_frame(const CarRecordsLook *look, const CarRecordsView *v, const CarRecordsInk *ink)
 {
@@ -129,8 +116,7 @@ void car_records_screen(const char *id, const CarRecordsLook *look)
     cg_records_tracks(&l);
     car_records_view_make(v, id, &l);
     CarRecordsInk ink = { nearest(look->palette, CREAM_RGB), nearest(look->palette, YELLOW_RGB), nearest(look->palette, RED_RGB),
-                                nearest(look->palette, BLACK_RGB), 0, look->palette };
-    ink.head_shadow = heads_on_red(look) ? CAR_RECORDS_HEAD_SHADOW : 0;
+                                nearest(look->palette, BLACK_RGB), look->palette };
     uint8_t black[768];
     memset(black, 0, sizeof black);
     text_build_styles_from(look->palette);
