@@ -303,6 +303,13 @@ void port_usage_session_end(void)
 
 int port_usage_session_wanted(void) { return keeping() && started_at == 0; }
 
+void port_usage_done(int on, void (*save)(void *ctx), void *ctx, void (*begin_session)(void))
+{
+    port_usage_set_enabled(on);
+    if (save != NULL) save(ctx);
+    if (begin_session != NULL && port_usage_session_wanted()) begin_session();
+}
+
 int port_usage_sending(void) { return sending > 0; }
 
 void port_usage_leaving(void)

@@ -34,14 +34,21 @@ static void open_repo_glue(void *ctx)
 static int usage_id_glue(void *ctx, char out[33]) { (void)ctx; return port_usage_id(out); }
 static void usage_new_id_glue(void *ctx) { (void)ctx; port_usage_new_id(); }
 
+/* what Done saves besides the consent: the settings file and the machine's update switch, which port_usage_done has run before it asks for the session */
+typedef struct ExtrasDone { const PortExtras *e; int updates_changed; } ExtrasDone;
+static void extras_save_files(void *ctx)
+{
+    const ExtrasDone *const d = ctx;
+    port_extras_save(d->e);
+    if (d->updates_changed) port_updates_set_all(d->e->update_check);   /* the control is the machine's: every mode's file says the same */
+}
+
 static void extras_save_glue(void *ctx, const PortExtras *e, int16_t unlock)
 {
     (void)ctx;
-    const int updates_changed = port_extras_load().update_check != e->update_check || port_usage_enabled() != e->usage_data;
-    port_usage_set_enabled(e->usage_data);
-    usage_run_consent_changed();   /* Usage data just turned on in this run: its session starts now */
-    port_extras_save(e);
-    if (updates_changed) port_updates_set_all(e->update_check);   /* the control is the machine's: every mode's file says the same */
+    const ExtrasDone done = { e, port_extras_load().update_check != e->update_check || port_usage_enabled() != e->usage_data };
+    /* the consent, the files, and only then Usage data's session for this run: it needs the saved update switch (usage_run_consent_changed) */
+    port_usage_done(e->usage_data, extras_save_files, (void *)&done, usage_run_consent_changed);
     resource_set_units(e->units);   /* the speeds and distances on the screens and in the race, as saved */
     unlock_level_put(config_current(), unlock);   /* Restomod: its own, in its mode's file (unlock_level.h) */
     config_save();   /* port: Done stores the level now, not whenever the menus next save config.dat */
