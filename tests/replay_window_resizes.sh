@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/bash
 # A replay opened from the menus resizes the window only when the picture's shape changes, once on the way in and once back: Stock (4:3) opening a Restomod replay on a 16:9
 # desktop (two resizes: in and back), and the same on a 4:3 desktop where both modes' pictures have the same shape (none). The game logs "platform: window resized to WxH (was WxH)" at each size it asks
 # the window for; the walk is Game Mode to the replay list in Stock, the first replay, "Yes" to "Load ... replay ?", the replay's first moments, Esc, back at the list.
