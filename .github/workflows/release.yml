@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! sh tools/gate_release_green.sh "$GITHUB_SHA"; then
-            echo "::error::$GITHUB_SHA needs a green Gate (the queue's, a candidate's or a full one), green Checks and a green macOS run (macos-main.yml's run on a push to main, which a newer push cancels: tag main's newest commit, or push this one to gate-candidate with tools/gate_candidate.sh, whose Gate runs the Macs); then run this again"
+            echo "::error::$GITHUB_SHA needs a green Gate (the queue's, a candidate's or a full one), green Checks and a green macOS run (macos-main.yml's run on a push to main, which a newer push replaces while it waits: tag a main commit that has a run, such as the newest, or push this one to gate-candidate with tools/gate_candidate.sh, whose Gate runs the Macs); then run this again"
             exit 1
           fi
 

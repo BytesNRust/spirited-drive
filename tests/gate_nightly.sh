@@ -426,11 +426,12 @@ has "$gate" "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.maco
 has "$gate" '[ "${{ github.event_name }}" != merge_group ] || want=skipped'
 has "$gate" 'test "${{ needs.pictures-intel.result }}" = "$want"'
 has "$gate" 'test "${{ needs.test-macos.result }}" = "$want"'
-# macos-main.yml: every push to main (and by hand), only the newest commit (a run in progress is cancelled), the CD data from main's environment and always deleted, an issue when it is red
+# macos-main.yml: every push to main (and by hand), one run at a time (the run in progress is never cancelled: with every landing cancelling it, no run finished on main), the CD data from main's environment and always deleted, an issue when it is red
 mac_on=$(grep -v '^ *#' "$mac" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on')
 [ "$mac_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "macos-main.yml runs on something else than a push to main and a run by hand: $mac_on"
 has "$mac" "  group: macos-main"
-has "$mac" "  cancel-in-progress: true"
+grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *true' && fail "macos-main.yml cancels the run in progress: a landing every half hour would cancel every run and none would finish"
+grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *false' || fail "macos-main.yml has no cancel-in-progress: false"
 has "$mac" "    environment: cd-data"
 has "$mac" "      - uses: ./.github/actions/cd-data"
 awk '/^      - name: Delete the CD data$/ { d = 1; next } d && /if: always\(\)/ { f = 1 } d && /^      - / { d = 0 } END { exit !f }' "$mac" || fail "macos-main.yml does not delete the CD data even when a step failed"

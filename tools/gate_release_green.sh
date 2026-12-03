@@ -4,8 +4,8 @@
 #   - a green Gate on it: the merge queue's group run (what put it on main), a batch's candidate run (tools/gate_candidate.sh), or a full Gate on main; and a green Checks run on it
 #     (the queue's, or one by hand);
 #   - macOS green on it: macos-main.yml's run on main (the queue's Gate is Linux only), or, as before the queue's change, a candidate's Gate or a full Gate, which ran the Macs themselves.
-# The nightly runs (full Gate, Nightly Checks) are not required: when the last one on main is red, a warning says so. macos-main.yml cancels its run when a newer commit lands, so the
-# newest main commit is the one with a macOS run; an older one cannot be released from macOS on main (a run by hand starts on a branch's newest commit, not on an older one): release main's newest commit, or push the older one to gate-candidate (tools/gate_candidate.sh), whose Gate runs the Macs.
+# The nightly runs (full Gate, Nightly Checks) are not required: when the last one on main is red, a warning says so. macos-main.yml runs one at a time and a push that waits is replaced by a newer one, so a commit
+# that landed in a burst can have no macOS run; one without cannot be released from macOS on main (a run by hand starts on a branch's newest commit, not on an older one): release main's newest commit, or push the older one to gate-candidate (tools/gate_candidate.sh), whose Gate runs the Macs.
 # usage: gate_release_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly.sh)
 # Exit 0 yes, 1 no, 2 not known (gh failed, or no commit given).
 set -u
@@ -49,7 +49,7 @@ checks_queue=$(runs checks.yml -e merge_group) || exit 2
 if [ "$candidate" -eq 0 ]; then
     mac=$(runs macos-main.yml) || exit 2
     if [ "$mac" -eq 0 ] && ! fullgreen; then
-        echo "gate_release_green: no green macOS on $sha (macos-main.yml runs on a push to main and a newer push cancels it: release main's newest commit, or push this one to gate-candidate with tools/gate_candidate.sh, whose Gate runs the Macs)" >&2
+        echo "gate_release_green: no green macOS on $sha (macos-main.yml runs on a push to main, one at a time, and a newer push replaces one that waits: release a main commit that has a run, such as the newest, or push this one to gate-candidate with tools/gate_candidate.sh, whose Gate runs the Macs)" >&2
         exit 1
     fi
 fi
