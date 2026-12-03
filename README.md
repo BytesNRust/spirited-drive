@@ -120,6 +120,7 @@ Spirited Drive stands on the work of people who opened this game up long before 
 - **Denis Auroux** wrote *The Unofficial Need for Speed File Format Specifications* (1995–96), the first map of the game's files, and TRACKED, a track editor for it.
 - **Ian Brown** extended them to the Special Edition (1996).
 - **Jeff H.** of 1amStudios worked the formats out further and rebuilt the game in [OpenNFS1](https://github.com/jeff-1amstudios/OpenNFS1).
+- **Argento** found Lunar Springs among the PC version's leftover files and made it playable ([NFSAddons forum](https://www.nfsaddons.com/forums/index.php?topic=2678.0)).
 
 Our file readers, and Spirited Drive Studio after them, started from their notes. We used their layouts, not their code, checked every field against the 1996 program and the CD, and kept their names where they fit.
 
