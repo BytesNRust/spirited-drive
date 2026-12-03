@@ -68,6 +68,15 @@ for want in "points_insert: Select a point first" "points_remove: Select a point
     case "$(tip $n)" in "$want"*) ;; *) fail "ui-tip $n: wanted '$want', got '$(tip $n)'" ;; esac
 done
 
+# 2c1b. Problems at 960x600: a red row's long text wraps to the panel (it was cut at the edge: its end, the radius, was lost) and a click on the row still takes the
+# Viewport to its node; a curve tighter than the limits makes the rows
+"$editor" "$work/redcurve" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (redcurve): $(cat "$work/log")"
+"$editor" "$work/redcurve" --user "$player" --window 960x600 --frames 2 --steps curve:1,90,15,6,ui-focus:Problems,ui-rect:problem_row0,print-view,ui-click:problem_row0,print-view >"$work/log" 2>&1 \
+    || fail "the Problems rows: $(cat "$work/log")"
+row_h=$(sed -n 's/^ui rect: problem_row0 [0-9]* [0-9]* [0-9]* \([0-9]*\)$/\1/p' "$work/log")
+[ -n "$row_h" ] && [ "$row_h" -ge 40 ] || fail "a red Problems row is not wrapped to the panel (its height is ${row_h:-none} px, a wrapped row is two lines or more): $(grep 'ui rect' "$work/log")"
+[ "$(grep -c '^view: ' "$work/log")" -eq 2 ] && [ "$(grep '^view: ' "$work/log" | sort -u | wc -l)" -eq 2 ] || fail "a click on a Problems row did not take the Viewport to its node: $(grep '^view: ' "$work/log" | tr '\n' '|')"
+
 # 2c2. Heights (dep95): a height set on points 1 and 2 as the Points window's h cell and the profile set it (a tenth of a metre) is saved as trace.json version 5 with
 # [x, z, h] points; put back to 0 the project is saved as it was before heights (no triples)
 "$editor" "$work/hill" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (hill): $(cat "$work/log")"
