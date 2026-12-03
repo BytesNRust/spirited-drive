@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(tnfs VERSION 0.13.1 LANGUAGES C)
+project(tnfs VERSION 0.14.0 LANGUAGES C)
 
 # The version players see (cmake/tnfs_version.cmake: a release build on a tag, else a "-dev" one).
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/tnfs_version.cmake)
