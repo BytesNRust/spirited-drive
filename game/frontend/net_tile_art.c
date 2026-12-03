@@ -1,6 +1,7 @@
 /* The Multiplayer screen's picture (net_tile_art.h). */
 #include "game/frontend/net_tile_art.h"
 
+#include "game/frontend/ui_kit.h"
 #include "game/sys/palette.h"
 
 #include <string.h>
@@ -36,6 +37,13 @@ static void picture(uint8_t *out, int x, int y, int w, int h, const NetTilePictu
         for (int i = 0; i < cw; i++) out[(size_t)(y + j) * NET_ART_W + x + i] = lut[p->pixels[(size_t)j * p->w + i]];
 }
 
+/* a strip of the shadow: what is under it, through the table, clipped to the picture */
+static void darken(uint8_t *out, UiTileRect s, const uint8_t shadow[COLOURS])
+{
+    for (int j = s.y; j < s.y + s.h && j < NET_ART_H; j++)
+        for (int i = s.x; i < s.x + s.w && i < NET_ART_W; i++) out[(size_t)j * NET_ART_W + i] = shadow[out[(size_t)j * NET_ART_W + i]];
+}
+
 static void tile(uint8_t *out, const uint8_t palette[768], const NetTilePicture *p, NetTileRect r, int lit, const uint8_t shadow[COLOURS])
 {
     uint8_t usable[COLOURS], lut[COLOURS];
@@ -43,11 +51,9 @@ static void tile(uint8_t *out, const uint8_t palette[768], const NetTilePicture 
     const uint8_t frame = (uint8_t)(lit ? palette_nearest(palette, usable, 252, 204, 0) : palette_nearest(palette, usable, 0, 0, 0));
     const uint8_t black = (uint8_t)palette_nearest(palette, usable, 0, 0, 0);
     const uint8_t band = (uint8_t)palette_nearest(palette, usable, 18, 14, 10);
-    for (int j = NET_ART_SHADOW; j < r.h + NET_ART_SHADOW && r.y + j < NET_ART_H; j++)
-        for (int i = NET_ART_SHADOW; i < r.w + NET_ART_SHADOW && r.x + i < NET_ART_W; i++) {
-            uint8_t *const at = out + (size_t)(r.y + j) * NET_ART_W + r.x + i;
-            if (i >= r.w || j >= r.h) *at = shadow[*at];
-        }
+    UiTileRect strips[2];
+    ui_tile_shadow_rects((UiTileRect){ r.x, r.y, r.w, r.h }, strips);
+    for (int k = 0; k < 2; k++) darken(out, strips[k], shadow);
     fill(out, r.x, r.y, r.w, r.h, frame);
     const int in_x = r.x + NET_ART_FRAME, in_y = r.y + NET_ART_FRAME, in_w = r.w - 2 * NET_ART_FRAME;
     const int picture_h = r.h - 2 * NET_ART_FRAME - NET_ART_BAND;

@@ -69,6 +69,15 @@ typedef struct {
 } UiFootLayout;
 UiFootLayout ui_foot_layout(UiFootWord left, UiFootWord right, const UiFootWord *mid, int mid_n, int gap, int margin, int width);
 
+/* E9, a tile's place (ui_kit_metrics.h): `outer` is the tile with its frame; a tile's neighbour stands `gap` free pixels from it, and the shadow is two
+ * strips, the right one and the bottom one, both starting UI_TILE_SHADOW in from the tile's top and left so that the corner is square */
+typedef struct {
+    int x, y, w, h;
+} UiTileRect;
+int ui_tile_next_x(UiTileRect outer, int gap);   /* the left of the tile that stands to its right */
+int ui_tile_next_y(UiTileRect outer, int gap);   /* the top of the tile under it */
+void ui_tile_shadow_rects(UiTileRect outer, UiTileRect strips[2]);   /* right, bottom */
+
 /* the pager shows both triangles whenever there is more than one page (the CD's pagers wrap: a triangle past the last page goes to the first); with
  * one page there is nothing to turn to and neither is drawn. It has no disabled state: a triangle with no page to go to is not drawn (the CD's pagers wrap, so every triangle they show works; ours
  * never show one that does not), at any size, on every screen */

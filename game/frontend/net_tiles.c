@@ -1,13 +1,25 @@
 /* The Multiplayer screen (net_tiles.h). */
 #include "game/frontend/net_tiles.h"
 
+#include "game/frontend/ui_kit.h"
+
 enum { ENTER = 0x0d, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
 enum { MOVED = 0x47, CHOSEN = 0x48 };   /* the menus' sounds */
 
-/* two tiles side by side, the third centred under them; CANCEL where the CD's screens have it */
-static const NetTileRect RECTS[NET_TILE_COUNT] = { { 19, 112, 288, 130 }, { 333, 112, 288, 130 }, { 176, 266, 288, 130 }, { 480, 416, 160, 64 } };
+/* two tiles side by side, the third centred under them; they stand as Control Central's tiles do (ui_kit_metrics.h E9: 7 free pixels sideways, 12 stacked
+ * between frames), the pair centred; CANCEL where the CD's screens have it */
+enum { SCREEN_W = 640, TILE_W = 288, TILE_H = 130, TILES_TOP = 112, PAIR_W = 2 * TILE_W + UI_TILE_GAP_CENTRAL_SIDE };
 
-NetTileRect net_tile_rect(NetTile tile) { return RECTS[tile < NET_TILE_COUNT ? tile : NET_TILE_CANCEL]; }
+NetTileRect net_tile_rect(NetTile tile)
+{
+    const UiTileRect host = { (SCREEN_W - PAIR_W) / 2, TILES_TOP, TILE_W, TILE_H };
+    switch (tile) {
+    case NET_TILE_HOST: return (NetTileRect){ (int16_t)host.x, (int16_t)host.y, TILE_W, TILE_H };
+    case NET_TILE_JOIN: return (NetTileRect){ (int16_t)ui_tile_next_x(host, UI_TILE_GAP_CENTRAL_SIDE), (int16_t)host.y, TILE_W, TILE_H };
+    case NET_TILE_WATCH: return (NetTileRect){ (SCREEN_W - TILE_W) / 2, (int16_t)ui_tile_next_y(host, UI_TILE_GAP_CENTRAL_STACK), TILE_W, TILE_H };
+    default: return (NetTileRect){ 480, 416, 160, 64 };
+    }
+}
 
 const char *net_tiles_cancel_shape(NetTile focus, NetTile chosen) { return chosen == NET_TILE_COUNT && focus == NET_TILE_CANCEL ? "Canl" : "Cand"; }
 
@@ -20,13 +32,13 @@ typedef struct Screen {
 
 static void point_at(const Screen *s, const NetTilesOps *o)
 {
-    const NetTileRect r = RECTS[s->focus];
+    const NetTileRect r = net_tile_rect(s->focus);
     o->pointer_move_to(o->ctx, r.x + r.w / 2, r.y + r.h / 2);
 }
 
 static int under_pointer(const NetTilesOps *o, NetTile t)
 {
-    const NetTileRect r = RECTS[t];
+    const NetTileRect r = net_tile_rect(t);
     return o->pointer_in_rect(o->ctx, r.x, r.x + r.w, r.y, r.y + r.h) != 0;
 }
 

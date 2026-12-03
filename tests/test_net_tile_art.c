@@ -27,26 +27,28 @@ static void test_all_three(void)
     const NetTilePicture p[NET_TILES] = { { pic, 284, 117, own }, { pic, 284, 117, own }, { pic, 284, 117, own } };
     net_tile_art(ground, palette, p, NET_TILE_JOIN, NET_TILE_COUNT, out);
     CHECK_EQ_INT(at(0, 0), GROUND);
-    CHECK_EQ_INT(at(19, 112), BLACK);          /* Host's frame, not lit */
-    CHECK_EQ_INT(at(333, 112), YELLOW);        /* Join's, lit */
-    CHECK_EQ_INT(at(334, 113), YELLOW);        /* two pixels wide */
-    CHECK_EQ_INT(at(21, 114), PICTURE);
-    CHECK_EQ_INT(at(21 + 283, 114 + 89), PICTURE);
-    CHECK_EQ_INT(at(21, 114 + 90), BAND);
-    CHECK_EQ_INT(at(21, 239), BAND);
-    CHECK_EQ_INT(at(19 + 288 + 3, 130), DIMMED);   /* the shadow, down and right */
-    CHECK_EQ_INT(at(30, 112 + 130 + 3), DIMMED);
-    CHECK_EQ_INT(at(176, 266), BLACK);         /* Watch */
-    CHECK_EQ_INT(at(178, 268), PICTURE);
+    CHECK_EQ_INT(at(28, 112), BLACK);          /* Host's frame, not lit */
+    CHECK_EQ_INT(at(323, 112), YELLOW);        /* Join's, lit */
+    CHECK_EQ_INT(at(324, 113), YELLOW);        /* two pixels wide */
+    CHECK_EQ_INT(at(30, 114), PICTURE);
+    CHECK_EQ_INT(at(30 + 283, 114 + 89), PICTURE);
+    CHECK_EQ_INT(at(30, 114 + 90), BAND);
+    CHECK_EQ_INT(at(30, 239), BAND);
+    CHECK_EQ_INT(at(28 + 288 + 3, 130), DIMMED);   /* the shadow, down and right */
+    CHECK_EQ_INT(at(40, 112 + 130 + 3), DIMMED);
+    CHECK_EQ_INT(at(28 + 288 + 5, 130), DIMMED);   /* the shadow is 6 wide: the last of the 7 free pixels to Join's frame is the page */
+    CHECK_EQ_INT(at(28 + 288 + 6, 130), GROUND);
+    CHECK_EQ_INT(at(176, 254), BLACK);         /* Watch */
+    CHECK_EQ_INT(at(178, 256), PICTURE);
 }
 
 static void test_one_chosen_goes_to_the_first_slot(void)
 {
     const NetTilePicture p[NET_TILES] = { { NULL, 0, 0, NULL }, { NULL, 0, 0, NULL }, { pic, 284, 117, own } };
     net_tile_art(ground, palette, p, NET_TILE_WATCH, NET_TILE_WATCH, out);
-    CHECK_EQ_INT(at(19, 112), YELLOW);
-    CHECK_EQ_INT(at(21, 114), PICTURE);        /* Watch's picture, where Host was */
-    CHECK_EQ_INT(at(333, 112), GROUND);
+    CHECK_EQ_INT(at(28, 112), YELLOW);
+    CHECK_EQ_INT(at(30, 114), PICTURE);        /* Watch's picture, where Host was */
+    CHECK_EQ_INT(at(323, 112), GROUND);
     CHECK_EQ_INT(at(178, 300), GROUND);
 }
 

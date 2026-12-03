@@ -31,4 +31,14 @@ enum {
     UI_ARROW_MASK_W = UI_ARROW_INK_W + 2 * UI_ARROW_PAD, UI_ARROW_MASK_H = UI_ARROW_INK_H + 2 * UI_ARROW_PAD
 };
 
+/* E9, the tile (the CD's picture rectangles on Car Showcase and Control Central, measured in tiles-2026-12-03: notes/captures/tiles-2026-12-03/tile-survey.md): a 2 px frame
+ * (black; the lit tile's frame is yellow and nothing else changes: no size, no offset, no thicker border), a shadow 6 px wide down and right whose corner is square (it starts
+ * UI_TILE_SHADOW in from the tile's top and left), and the free pixels between a tile's frame and its neighbour's: 4 on the Showcase (the shadow fills them: one black band of 8
+ * between the pictures), 7 sideways and 12 stacked on Control Central. Every tile the port adds takes these, by the kind of screen it stands on */
+enum {
+    UI_TILE_FRAME = 2, UI_TILE_SHADOW = 6,
+    UI_TILE_GAP_SHOWCASE = 4, UI_TILE_GAP_CENTRAL_SIDE = 7, UI_TILE_GAP_CENTRAL_STACK = 12,
+    UI_TILE_FRAME_RGB = 0x000000, UI_TILE_LIT_RGB = 0xfccc00
+};
+
 #endif

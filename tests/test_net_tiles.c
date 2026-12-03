@@ -1,5 +1,6 @@
 /* The Multiplayer screen's three tiles: where the keys and the pointer go, what chooses, and what leaves. */
 #include "game/frontend/net_tiles.h"
+#include "game/frontend/ui_kit_metrics.h"
 #include "test.h"
 
 #include <stddef.h>
@@ -73,16 +74,20 @@ static int32_t run(Script *s)
 static void test_the_layout(void)
 {
     const NetTileRect host = net_tile_rect(NET_TILE_HOST), join = net_tile_rect(NET_TILE_JOIN), watch = net_tile_rect(NET_TILE_WATCH);
-    CHECK_EQ_INT(host.x, 19);
+    CHECK_EQ_INT(host.x, 28);   /* the pair, 583 wide, centred */
     CHECK_EQ_INT(host.y, 112);
     CHECK_EQ_INT(host.w, 288);
     CHECK_EQ_INT(host.h, 130);
-    CHECK_EQ_INT(join.x, 333);
+    CHECK_EQ_INT(join.x, 323);
     CHECK_EQ_INT(join.y, 112);
     CHECK_EQ_INT(join.w, 288);
     CHECK_EQ_INT(join.h, 130);
     CHECK_EQ_INT(watch.x, (640 - 288) / 2);
-    CHECK_EQ_INT(watch.y, 266);
+    CHECK_EQ_INT(watch.y, 254);
+    /* the tiles stand as Control Central's: 7 free pixels sideways and 12 stacked between frames (ui_kit_metrics.h; the CD's: 331 to 339 and 240 to 253) */
+    CHECK_EQ_INT(join.x - (host.x + host.w), UI_TILE_GAP_CENTRAL_SIDE);
+    CHECK_EQ_INT(watch.y - (host.y + host.h), UI_TILE_GAP_CENTRAL_STACK);
+    CHECK_EQ_INT(host.x, (640 - (2 * 288 + UI_TILE_GAP_CENTRAL_SIDE)) / 2);   /* the pair centred (57 pixels over: one more on the right) */
     CHECK_EQ_INT(watch.w, 288);
     CHECK_EQ_INT(watch.h, 130);
 }
