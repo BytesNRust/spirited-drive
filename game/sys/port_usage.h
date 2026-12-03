@@ -53,6 +53,9 @@ void port_usage_session_end(void);
 /* 1 when events are kept and this run has no session yet: the consent came after the menus were reached (Customize Game turned Usage data on), so the run
  * still has to start its session (session_start, and so a session_end at the exit) */
 int port_usage_session_wanted(void);
+/* Customize Game's Done, the Usage data part, in the order that works: the consent (`on`), then `save` (the screen's own save, which also writes v1's switch that a session needs), then,
+ * only when the session is wanted, `begin_session` (the run's session start). Asked before the save, the session is not wanted yet and none starts. */
+void port_usage_done(int on, void (*save)(void *ctx), void *ctx, void (*begin_session)(void));
 
 /* Starts sending what waits, unless a send is still out */
 void port_usage_send(void);
