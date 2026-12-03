@@ -6,6 +6,6 @@
 #define GAME_NAME "Spirited Drive"
 #define GAME_REPO_URL "https://github.com/BytesNRust/spirited-drive"   /* the project's page: the Star us on GitHub row opens it, the credits show it */
 #define GAME_REPO_SHOWN "github.com/BytesNRust/spirited-drive"       /* the same, as the credits print it */
-#define GAME_LOG_FILE "spirited-drive.log"   /* in the player's folder; the earlier runs beside it (port_log.h) */
+#define GAME_LOG_FILE "spirited-drive.log"   /* in the "logs" folder of the player's folder; the earlier runs beside it (port_log.h) */
 
 #endif

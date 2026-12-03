@@ -359,7 +359,7 @@ static const char *const OLD_PLACE[] = { GAME_LOG_FILE, "spirited-drive-1.log", 
 static void move_old_logs(const char *player, const char *logs)
 {
     for (size_t i = 0; i < sizeof OLD_PLACE / sizeof OLD_PLACE[0]; i++) {
-        char from[1200], to[1200];
+        char from[1300], to[1300];
         snprintf(from, sizeof from, "%s/%s", player, OLD_PLACE[i]);
         snprintf(to, sizeof to, "%s/%s", logs, OLD_PLACE[i]);
         if (there(from) && !there(to)) (void)move_over(from, to);

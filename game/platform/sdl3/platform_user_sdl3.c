@@ -83,6 +83,7 @@ int platform_open_log_dir(void)
     if (sdl3_user_dir(dir, sizeof dir) == NULL) return 0;
     const size_t n = strlen(dir);
     snprintf(dir + n, sizeof dir - n, "%slogs", n > 0 && (dir[n - 1] == '/' || dir[n - 1] == '\\') ? "" : "/");
+    (void)SDL_CreateDirectory(dir);   /* a folder that is not there yet (a run whose log went beside the player's files) is made, and opens empty */
     return file_url_from_path(dir, url, sizeof url) != 0 && SDL_OpenURL(url) ? 1 : 0;
 }
 

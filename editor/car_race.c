@@ -754,7 +754,7 @@ static void job_say(RaceJob *j, const char *format, ...)
     if (n > 0) job_log(j, line, (size_t)(n < (int)sizeof line ? n : (int)sizeof line - 1));
 }
 
-/* the game's own log of the run (its user folder's spirited-drive.log), taken into the job's and removed, so the next run's is its own */
+/* the game's own log of the run (its user folder's logs/spirited-drive.log), taken into the job's and removed, so the next run's is its own */
 static char *take_game_log(const RaceJob *j, size_t *len)
 {
     char path[EXPORT_PATH + 32];

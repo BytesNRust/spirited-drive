@@ -163,7 +163,7 @@ void platform_set_user_dir(const char *dir);
 /* The player's writable folder with its trailing '/': --user DIR, else $TNFS_PREF_DIR (tests, modders), else the OS's own, one folder named after the game
  * (SDL_GetPrefPath with no organisation: ~/Library/Application Support/Spirited Drive/ on macOS). False when there is none. */
 bool platform_user_dir(char *out, size_t out_size);
-/* Opens that folder (the one holding the log, spirited-drive.log) in the OS file browser, for bug reports. 1 when the OS took the request, 0 when there is no folder or it could not. */
+/* Opens that folder in the OS file browser. 1 when the OS took the request, 0 when there is no folder or it could not. */
 int platform_open_user_dir(void);
 /* the file browser on the folder the logs are in (the user folder's "logs"): Customize Game's Open the log folder. 1 when it was asked to open */
 int platform_open_log_dir(void);
@@ -176,7 +176,7 @@ int platform_move_user_files(const char *from, const char *to);
  * platform_move_user_files: what `pref` has stays, and what came from a newer name wins over an older one. One log line for each that gave something.
  * Returns the items moved. The program calls it only for the OS's own folder (not with --user or $TNFS_PREF_DIR). */
 int platform_migrate_user_folders(const char *pref);
-/* Opens the log (spirited-drive.log) in the player's folder at once (the program calls it first, with its --mods directory or NULL), so a run that stops before platform_init (no game data) still
+/* Opens the log (spirited-drive.log) in the logs folder of the player's folder at once (the program calls it first, with its --mods directory or NULL), so a run that stops before platform_init (no game data) still
  * leaves its report, and moves the files of the older folders there (said in the log). platform_init opens the log too when this was not called. */
 void platform_open_log(const char *mods_dir);
 /* The last mod file refused, with the reason; "" when none. */
