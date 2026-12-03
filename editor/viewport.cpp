@@ -258,15 +258,20 @@ void end_box(App *a, double mx, double my)
 int node_near(const Canvas &c, const App &a, double mx, double my);
 
 // what the mouse does on the canvas: a click takes a point (Shift a range, Cmd one more), the button held drags every selected point; a left
-// drag on no point draws a box that selects; the right or middle button pans, the wheel zooms
+// drag on no point draws a box that selects; the right or middle button pans, and so does the left with Option (Alt) held, for a trackpad, which has no
+// middle button; the wheel zooms
 void handle_mouse(App *a, const ImVec2 &origin)
 {
     static int dragged = -1;   // the point the left button took, -1 when none
     static int collapse = -1;   // a plain click on a point of a larger set: the set becomes that point when the button is let go without a drag
     static double grab_x, grab_z;   // where the point was from the mouse when it was taken: the points keep that distance, they do not jump
+    static bool panning;   // the left button went down with Option held: its drag pans, it takes no point and draws no box
     const ImGuiIO &io = ImGui::GetIO();
     const double mx = io.MousePos.x - origin.x, my = io.MousePos.y - origin.y;
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+    // Option held (the rectangle, not the item's hover: a key press makes the window take the pointer for a keyboard's until it moves)
+    if (io.KeyAlt && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax())) {
+        panning = true, collapse = dragged = -1, g_box.on = false;
+    } else if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
         const int pick = view_pick(&a->view, a->trace.points, a->trace.count, mx, my, INTERACT_PICK_REACH);
         const SelClick how = click_kind(io);
         collapse = -1;
@@ -284,6 +289,7 @@ void handle_mouse(App *a, const ImVec2 &origin)
         }
     }
     if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {   // let go
+        panning = false;
         if (g_box.on) end_box(a, mx, my);
         if (collapse >= 0 && collapse < a->trace.count) app_sel_click(a, collapse, SEL_ONE);
         collapse = dragged = -1;
@@ -297,7 +303,7 @@ void handle_mouse(App *a, const ImVec2 &origin)
         collapse = -1;
     }
     if (dragged >= 0 && ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) drag_readout(*a, dragged);
-    if (ImGui::IsItemActive() && (ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsMouseDown(ImGuiMouseButton_Middle))) {
+    if ((ImGui::IsItemActive() && (ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsMouseDown(ImGuiMouseButton_Middle))) || (panning && ImGui::IsMouseDown(ImGuiMouseButton_Left))) {
         a->view.cx -= io.MouseDelta.x / a->view.scale;
         a->view.cz += io.MouseDelta.y / a->view.scale;
     }

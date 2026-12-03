@@ -86,6 +86,21 @@ row_h=$(sed -n 's/^ui rect: problem_row0 [0-9]* [0-9]* [0-9]* \([0-9]*\)$/\1/p' 
 [ -n "$row_h" ] && [ "$row_h" -ge 40 ] || fail "a red Problems row is not wrapped to the panel (its height is ${row_h:-none} px, a wrapped row is two lines or more): $(grep 'ui rect' "$work/log")"
 [ "$(grep -c '^view: ' "$work/log")" -eq 2 ] && [ "$(grep '^view: ' "$work/log" | sort -u | wc -l)" -eq 2 ] || fail "a click on a Problems row did not take the Viewport to its node: $(grep '^view: ' "$work/log" | tr '\n' '|')"
 
+# 2c1c. A trackpad has no middle button: the left button dragged with Option held pans the Viewport (the view moves with the pointer, nothing is selected or moved, no step to undo)
+"$editor" "$work/loop" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,print-view,pan:60,-40,print-view,print-sel,title >"$work/log" 2>&1 || fail "Option+drag: $(cat "$work/log")"
+python3 - "$work/log" <<'PY' || fail "Option+drag did not pan the Viewport, or took a point or made a step: $(grep -E '^(view|selected|title): ' "$work/log" | tr '\n' '|')"
+import sys
+lines = open(sys.argv[1]).read().split("\n")
+views = [[float(x) for x in l.split()[1:]] for l in lines if l.startswith("view: ")]
+sel = [l for l in lines if l.startswith("selected: ")]
+title = [l for l in lines if l.startswith("title: ")]
+(cx0, cz0, s0), (cx1, cz1, s1) = views[0], views[1]
+# 60 pixels right and 40 up of the pointer: the world goes with it, so the centre moves 60/scale left and 40/scale down the plan (z is up)
+ok = len(views) == 2 and s0 == s1 and abs((cx0 - cx1) * s0 - 60) < 2 and abs((cz0 - cz1) * s0 - 40) < 2
+ok = ok and sel == ["selected: none"] and len(title) == 1 and not title[0].rstrip().endswith("*")
+sys.exit(0 if ok else 1)
+PY
+
 # 2c2. Heights (dep95): a height set on points 1 and 2 as the Points window's h cell and the profile set it (a tenth of a metre) is saved as trace.json version 5 with
 # [x, z, h] points; put back to 0 the project is saved as it was before heights (no triples)
 "$editor" "$work/hill" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (hill): $(cat "$work/log")"
