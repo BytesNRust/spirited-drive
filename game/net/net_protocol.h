@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 enum {
-    NET_PROTOCOL = 1,            /* this build's */
+    NET_PROTOCOL = 2,            /* this build's: 2 since 0.14.0 (the host's rules record, version 5, carries the Warrior the whole session plays with) */
     NET_PROTOCOL_UNMARKED = 1,   /* 0.9.0 to 0.11.0's */
     NET_PROTOCOL_TAG = 4,        /* "NP" and the number, little endian */
     NET_PROTOCOL_IN_GAME = 0x3c,    /* in the params of a new game and in a games list entry */

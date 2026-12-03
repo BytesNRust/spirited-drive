@@ -29,7 +29,7 @@ After 10 s with no race found, the box lists what to check, with this computer's
 address on the network.
 
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
-computer to the latest. 0.12.0 races with 0.9.0 to 0.11.0; use the same version on every computer all the same.
+computer to the latest. 0.14.0 plays only with 0.14.x, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
 
 Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.

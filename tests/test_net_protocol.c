@@ -28,9 +28,9 @@ static void test_match(void)
 {
     uint8_t tag[NET_PROTOCOL_TAG] = { 0 };
     CHECK(net_protocol_matches(tag, NET_PROTOCOL_UNMARKED) != 0);
-    CHECK(net_protocol_matches(tag, 2) == 0);
-    net_protocol_put(tag, 2);
-    CHECK(net_protocol_matches(tag, 2) != 0);
+    CHECK(net_protocol_matches(tag, 3) == 0);
+    net_protocol_put(tag, 3);
+    CHECK(net_protocol_matches(tag, 3) != 0);
     CHECK(net_protocol_matches(tag, 1) == 0);
 }
 
@@ -38,7 +38,7 @@ static void test_match(void)
 static void test_ours(void)
 {
     CHECK_EQ_INT(net_protocol_ours(NULL), NET_PROTOCOL);
-    CHECK_EQ_INT(net_protocol_ours("2"), 2);
+    CHECK_EQ_INT(net_protocol_ours("3"), 3);   /* not this build's own number: told from the default */
     CHECK_EQ_INT(net_protocol_ours(""), NET_PROTOCOL);
     CHECK_EQ_INT(net_protocol_ours("two"), NET_PROTOCOL);
     CHECK_EQ_INT(net_protocol_ours("70000"), NET_PROTOCOL);
