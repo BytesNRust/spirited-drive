@@ -36,7 +36,7 @@ has nothing red.
 | Shift+click, Cmd+click (Ctrl elsewhere) | select a range from the last clicked point; add or take away one point (the Points rows take the same clicks) |
 | left drag on empty space | box: select the points inside it (with Shift, add them) |
 | left drag on a point | move it; on a selected point, move all the selected points (one undo step) |
-| right or middle drag, wheel | pan, zoom (wheel zooms about the cursor) |
+| right or middle drag, Option+drag, wheel | pan (Option+drag for a trackpad), zoom (wheel zooms about the cursor) |
 | arrows | nudge the selected points by 1 unit |
 | `[` `]` | rotate the selected points 1° about the first of them (Shift: 5°) |
 | Cmd+C, Cmd+V (Ctrl elsewhere) | copy the selected run of points with its road profile; paste it after the last selected point |
