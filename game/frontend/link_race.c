@@ -90,6 +90,7 @@ static void ex_send_setup(void *ctx, uint8_t *setup)
     uint8_t trailer[SESSION_RULES_SIZE];
     link_rules_compose(setup + RACE_NET_SETUP_RECORD_A, setup_dword(RACE_NET_SETUP_HUMANS), &rules);
     session_rules_set(&rules);
+    link_rules_refuse_warrior(setup + RACE_NET_SETUP_RECORD_A, setup_dword(RACE_NET_SETUP_HUMANS), &rules);   /* the host's Warrior is the session's, an older or modified guest's too */
     race_net_send_setup_trailer(&ops, setup, L->state, trailer, session_rules_put(&rules, trailer));
 }
 

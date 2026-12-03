@@ -1,6 +1,7 @@
 #include "game/race/car_draw.h"
 
 #include "game/sys/fixed_math.h"
+#include "game/sys/port_profile.h"
 #include "raster/car_pose.h"
 
 #include <stdlib.h>
@@ -89,6 +90,22 @@ int32_t car_draw_distance_scale(void) { return distance_scale; }
 static int32_t road_segments;   /* port: car_draw_set_road_reach */
 
 void car_draw_set_road_reach(int32_t segments) { road_segments = segments < 0 ? 0 : segments; }
+void car_draw_follow_profile(int profile, int32_t draw_segments)
+{
+    car_draw_set_all_high(profile == PROFILE_RESTOMOD);
+    car_draw_set_road_reach(profile == PROFILE_RESTOMOD ? draw_segments : 0);
+}
+
+int car_draw_far_tail_wanted(int far_traffic, int low_drawn, int tail_entry, int no_halo)
+{
+    return far_traffic != 0 && low_drawn == 0 && tail_entry != 0 && no_halo == 0;
+}
+
+int car_draw_far_tail_drawn(int wanted, int behind, int facing_camera, int rect_has_area)
+{
+    return wanted != 0 && behind == 0 && facing_camera == 0 && rect_has_area != 0;
+}
+
 int32_t car_draw_max_z(int32_t scale)
 {
     if (road_segments > 0) return (road_segments + 1) * CAR_ROAD_DEPTH_PER_SEGMENT;

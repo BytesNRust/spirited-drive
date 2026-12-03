@@ -8,6 +8,7 @@
 #include "game/sys/reverse_track.h"
 #include "game/viewer/drive_session.h"
 #include "game/frontend/config.h"
+#include "game/frontend/race_settings.h"
 #include "game/frontend/track_pick.h"
 #include "game/frontend/unlock_level.h"
 
@@ -44,4 +45,20 @@ void link_rules_compose(const uint8_t *records, int humans, SessionRules *out)
         const uint8_t pick = records[i * RACE_NET_INFO + 2 + offsetof(RaceEntry, paint_pick)];
         out->paint[i] = out->liveries && pick != 0 ? (uint8_t)(pick - 1) : 0xff;
     }
+}
+
+int link_rules_refuse_warrior(uint8_t *records, int humans, const SessionRules *rules)
+{
+    int replaced = 0;
+    if (rules == NULL || rules->warrior_sent == 0 || rules->warrior != 0) return 0;   /* an older rules record says nothing: the guest's own */
+    for (int i = 1; i < humans && i < SESSION_SLOTS; i++) {   /* slot 0 is the host's own entry */
+        uint8_t *const at = records + i * RACE_NET_INFO + 2 + offsetof(RaceEntry, car);
+        int32_t car;
+        memcpy(&car, at, sizeof car);
+        if (car != CAR_WARRIOR) continue;
+        car = 0;
+        memcpy(at, &car, sizeof car);
+        replaced++;
+    }
+    return replaced;
 }

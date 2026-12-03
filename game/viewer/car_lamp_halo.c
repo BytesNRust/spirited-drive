@@ -154,7 +154,7 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const 
     /* port (Restomod's cars are always the high model): the far model's own texture had its rear lamps red; the high model's lamp texels are a pixel or less at that distance, so a far car seen from behind in low light
      * (or braking) is given its pair of tail lamps by its rectangle, as its headlights are from the front */
     const int tail = brake != 0 ? brake : drive_lamps_low(car->index) ? drive_lamps_get_entries().position : 0;
-    const int far_tail = far_traffic && car->far == 0 && tail != 0 && !no_halo;   /* car->far 0: the high model was drawn (the low one has its own red) */
+    const int far_tail = car_draw_far_tail_wanted(far_traffic, car->far, tail, no_halo);   /* car->far 0: the high model was drawn (the low one has its own red) */
     if (n == 0 && red == 0 && blue == 0 && !far_tail) return;
     int rect[4], behind;
     if (!flare_body_rect(body, t, rect, &behind)) return;
@@ -172,7 +172,7 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const 
         if (lamps[i].entry != 0 && (lamps[i].entry == red || lamps[i].entry == blue)) siren_blobs += found;
     }
     if (far_traffic && head != 0 && !no_halo && !behind && faces_camera(body) && rect[2] > rect[0] && rect[3] > rect[1]) flare_far_traffic_pair(t, palette, rect, head, car, 100);
-    if (far_tail && !behind && !faces_camera(body) && rect[2] > rect[0] && rect[3] > rect[1]) flare_far_traffic_pair(t, palette, rect, tail, car, TAIL_PERCENT);   /* a far car seen from behind: its tail lamps */
+    if (car_draw_far_tail_drawn(far_tail, behind, faces_camera(body), rect[2] > rect[0] && rect[3] > rect[1])) flare_far_traffic_pair(t, palette, rect, tail, car, TAIL_PERCENT);   /* a far car seen from behind: its tail lamps */
     /* port (police_glow): the siren's lamp texels are a pixel or two a long way off and then nothing is found, while the headlights' still are: a lit police car whose
      * lights gave no blob has the pair halo by its rectangle, as the low detail model does, so the siren shows as far as the headlights */
     if ((far_police || (cop && !far_traffic && siren_blobs == 0 && (red != 0 || blue != 0))) && !behind && rect[2] > rect[0] && rect[3] > rect[1])   /* a strong red and blue pair over the roof, as big as the car's width reads at that distance */

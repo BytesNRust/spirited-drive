@@ -173,6 +173,7 @@ fi
 run() {  # name script port [args...]
     local name=$1 script=$2 port=$3
     shift 3
+    [ "$mode" = warrior ] && rm -rf "${out:?}/${name:?}"   # the car a machine saved last run is its start car: the arrows count from the same one every time
     mkdir -p "$out/$name/mods" "$out/$name/shots"
     if [ "$name" = client ] && [ -n "${CLIENT_CONFIG:-}" ]; then
         mkdir -p "$out/$name/mods/user" && cp "$CLIENT_CONFIG" "$out/$name/mods/user/config.dat"

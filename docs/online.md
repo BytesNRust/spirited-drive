@@ -63,7 +63,7 @@ Spirited Drive's, so that no two machines run different physics or draw a differ
 | the moon | Lunar Springs' textures, the moon's gravity (off, Lunar Springs or every track), rally gravel |
 | cheats | NITRO, EXPLODE and TURBO |
 | car colours | whether CUSTOMIZE colours are on, and the paint of each human's car |
-| the Warrior | whether the Warrior is on offer for the car arrows (its switch or its level 1 and up): the host's setting, on or off, for every guest, whatever their own mode's file or level say |
+| the Warrior | whether the Warrior is on offer for the car arrows (its switch or its level 1 and up): the host's setting, on or off: a guest of this version's Control Central follows it whatever its own mode's file or level say, and a host with it off turns any guest's car 11 into car 0 in the setup it sends (an older or modified guest too) |
 
 Transmission, ABS and traction control stay each player's own choice, as in the original. Settings that only change what one player's own screen or
 sound shows are not the host's and are not sent.
@@ -106,9 +106,11 @@ rally Control Central's link settings gave it.
 The record is `TNFSSYN1`, a version byte, then one byte per field in the order of `game/race/session_rules.h`; a later version may add fields at the end.
 Version 4 added the night as a last byte: byte 20 still says dusk for it, since a reader refuses the whole record with a time past dusk there, so a guest
 older than version 4 races a night host at dusk.
-Version 5 added the host's Warrior as a last byte (and the record is 34 bytes): an older guest reads the record as before and ignores it, and a guest of this version
-with an older host's record (no word on the Warrior) keeps its own. The network protocol number is not raised for it: nothing the race computes depends on it, the
-Warrior's model is read from the CD by every machine whichever car number a player sends.
+Version 5 added the host's Warrior as a last byte (and the record is 34 bytes): an older guest reads the record as before and ignores it, so its own Control Central may
+still offer the Warrior; the host does not rely on the guest: when its own Warrior is off it replaces a guest's car 11 by car 0 in the records of the setup it sends every
+machine (link_rules_refuse_warrior), so that guest races car 0 as every machine does. A guest of this version with an older host's record (no word on the Warrior) keeps
+its own. The network protocol number is not raised for it: nothing the race computes depends on it, and the Warrior's model is read from the CD by every machine whichever
+car number a player sends.
 
 In the lobby the host sends the same record after its settings message (kind 7), and sends the settings again when its rules change by themselves. A guest's
 track card shows the host's weather, time, way round and moon from it. An older guest copies the settings' own bytes and ignores the rest; with an older host

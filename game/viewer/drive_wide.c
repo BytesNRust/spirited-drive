@@ -816,7 +816,7 @@ void drive_wide_size(int width)
     drive_wide.width = width;
     drive_wide.scale = scale_off ? 1 : port_render_scale();
     car_draw_set_distance_scale(car_distance_wanted() ? drive_wide.scale : 1);   /* port: cars drawn as far as the scale shows them */
-    car_draw_set_all_high(port_settings_profile() == PROFILE_RESTOMOD);   /* port: Restomod's cars are never the low model (no pop-in); Stock and Restored keep the exe's switch */
+    car_draw_follow_profile(port_settings_profile(), 0);   /* port: Restomod's cars are never the low model (no pop-in); Stock and Restored keep the exe's switch (the cut is set each frame) */
     drive_mirror_widen(&drive_hud.mirror, width > SCREEN_W);
     free(drive_wide.layer);
     drive_wide.layer = NULL;

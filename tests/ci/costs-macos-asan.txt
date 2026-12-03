@@ -867,3 +867,5 @@
 0.5 hud_cycle
 330.0 hud_cycle_walk
 200.0 net_warrior_host_off
+200.0 net_warrior_host_on
+200.0 net_warrior_host_stock

@@ -40,7 +40,7 @@ void cars_weather_sky(const WeatherTables *wt, uint8_t *pixels, const int32_t bo
 void cars_stream_style(const Tri *tri, const TrackArt *art, const PortedCamera *pc, const WeatherTables *wt)
 {
     stream(tri, art, pc->node);
-    car_draw_set_road_reach(port_settings_profile() == PROFILE_RESTOMOD ? render.draw_segments : 0);   /* port: Restomod's cars come into view where the road does */
+    car_draw_follow_profile(port_settings_profile(), render.draw_segments);   /* port: Restomod's cars come into view where the road does */
     if (!modern) modern_road_set_style(NULL);
     else if (wt != NULL) weather_style(art, wt, weather, snow_level(), port_weather_fog(), &look, look_filter, rain_open);
     else {

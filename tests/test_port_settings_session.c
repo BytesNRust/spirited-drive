@@ -1,6 +1,12 @@
 /* The port's settings in a session: the host's rules over the player's own settings while one is set, the settings a race keeps, and the menu's changes between races. */
 #include "port_settings_fixture.h"
 #include "game/frontend/link_rules.h"
+#include "game/frontend/race_settings.h"
+#include "game/race/race_net.h"
+#include "game/race/race_state.h"
+
+#include <stddef.h>
+#include <string.h>
 
 /* a wet race: rain_grip on and the weather rain, both */
 static void test_rain_grip_needs_the_rain(void)
@@ -235,8 +241,43 @@ static void test_the_host_sends_its_warrior(void)
     clear_files();
 }
 
+/* port (online): a guest's car 11 in a host-off session is car 0 in the records the host sends (an older or modified guest); the host's own entry, a session
+ * whose host has it on, and an older host's rules (no word) are left */
+static void set_car(uint8_t *records, int slot, int32_t car)
+{
+    memcpy(records + slot * RACE_NET_INFO + 2 + offsetof(RaceEntry, car), &car, sizeof car);
+}
+
+static int32_t car_of(const uint8_t *records, int slot)
+{
+    int32_t car;
+    memcpy(&car, records + slot * RACE_NET_INFO + 2 + offsetof(RaceEntry, car), sizeof car);
+    return car;
+}
+
+static void test_the_host_refuses_a_guests_warrior(void)
+{
+    uint8_t records[SESSION_SLOTS * RACE_NET_INFO] = { 0 };
+    SessionRules off = { 0 }, on = { 0 }, older = { 0 };
+    off.warrior_sent = 1, on.warrior_sent = 1, on.warrior = 1;   /* older: warrior_sent 0 */
+    set_car(records, 0, CAR_WARRIOR), set_car(records, 1, CAR_WARRIOR), set_car(records, 2, 6), set_car(records, 3, CAR_WARRIOR);
+    CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, &on), 0);
+    CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, &older), 0);
+    CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, NULL), 0);
+    CHECK_EQ_INT(car_of(records, 1), CAR_WARRIOR);
+    CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, &off), 2);
+    CHECK_EQ_INT(car_of(records, 0), CAR_WARRIOR);   /* the host's own */
+    CHECK_EQ_INT(car_of(records, 1), 0);
+    CHECK_EQ_INT(car_of(records, 2), 6);
+    CHECK_EQ_INT(car_of(records, 3), 0);
+    CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, &off), 0);   /* again: nothing left */
+    set_car(records, 5, CAR_WARRIOR);
+    CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, &off), 0);   /* only the humans of the session */
+}
+
 int main(void)
 {
+    test_the_host_refuses_a_guests_warrior();
     test_the_host_sends_its_warrior();
     test_a_night_host_gives_a_night_race();
     test_a_stock_or_restored_host_sends_no_night();

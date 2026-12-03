@@ -3,6 +3,7 @@
  * cone; with port_reach the car is drawn while any of it can be in front of the eye, its mark only in front. */
 #include "game/race/car_draw.h"
 #include "game/race/car_render.h"
+#include "game/sys/port_profile.h"
 #include "test.h"
 
 #include <string.h>
@@ -175,8 +176,39 @@ static void test_the_cut_follows_the_view_distance(void)
     CHECK_EQ_INT(drawn(0, CAR_MAX_Z + 1, 0, &t), 0);
 }
 
+/* port: Restomod's far traffic seen from behind gets its pair of tail lamps; the low model (its own red), a car facing the camera, a car behind the eye, a lamp not lit, a halo
+ * not allowed or a rectangle without area do not */
+static void test_the_far_tail_lamps(void)
+{
+    CHECK_EQ_INT(car_draw_far_tail_wanted(1, 0, 5, 0), 1);
+    CHECK_EQ_INT(car_draw_far_tail_wanted(0, 0, 5, 0), 0);   /* not far traffic */
+    CHECK_EQ_INT(car_draw_far_tail_wanted(1, 1, 5, 0), 0);   /* the low model was drawn */
+    CHECK_EQ_INT(car_draw_far_tail_wanted(1, 0, 0, 0), 0);   /* no lit tail entry */
+    CHECK_EQ_INT(car_draw_far_tail_wanted(1, 0, 5, 1), 0);   /* lit only by the rain by day */
+    CHECK_EQ_INT(car_draw_far_tail_drawn(1, 0, 0, 1), 1);
+    CHECK_EQ_INT(car_draw_far_tail_drawn(0, 0, 0, 1), 0);
+    CHECK_EQ_INT(car_draw_far_tail_drawn(1, 1, 0, 1), 0);    /* behind the eye */
+    CHECK_EQ_INT(car_draw_far_tail_drawn(1, 0, 1, 1), 0);    /* facing the camera: its headlights' pair instead */
+    CHECK_EQ_INT(car_draw_far_tail_drawn(1, 0, 0, 0), 0);
+}
+
+/* port: only Restomod's cars are the high model and cut by the road; Stock and Restored (and a guest forced into either) keep the exe's switch and the render scale's cut */
+static void test_stock_and_restored_keep_the_exes_cars(void)
+{
+    for (int mode = PROFILE_STOCK; mode <= PROFILE_RESTOMOD; mode++) {
+        car_draw_set_distance_scale(1);
+        car_draw_follow_profile(mode, 56);
+        const int restomod = mode == PROFILE_RESTOMOD;
+        CHECK_EQ_INT(car_draw_low_model(0, CAR_FAR_Z + 1, 0), !restomod);
+        CHECK_EQ_INT(car_draw_max_z(1), restomod ? 57 * CAR_ROAD_DEPTH_PER_SEGMENT : CAR_MAX_Z);
+    }
+    car_draw_follow_profile(PROFILE_STOCK, 0);
+}
+
 int main(void)
 {
+    test_the_far_tail_lamps();
+    test_stock_and_restored_keep_the_exes_cars();
     test_the_cut_follows_the_view_distance();
     test_the_low_model_by_distance_and_never_in_restomod();
     test_the_lamps_still_know_a_car_is_far();
