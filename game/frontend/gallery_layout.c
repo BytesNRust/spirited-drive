@@ -78,15 +78,17 @@ static void blur_strip(uint8_t *out, int y0, int y1, int r, int passes)
     free(tmp);
 }
 
-void gallery_compose(const uint8_t *bgnd, const uint8_t *big, const uint8_t *small, uint8_t *out)
+void gallery_compose(const uint8_t *bgnd, const uint8_t *big, const uint8_t *small, int setup, uint8_t *out)
 {
     memcpy(out, bgnd, (size_t)GL_W * GL_H * 3);
     for (int y = 0; y < GL_BAND_H; y++)   /* the owner's v2: the band's texture mirrored, so it blends in */
         for (int x = 0; x < GL_BAND_W; x++) memcpy(out + 3 * (y * GL_W + x), bgnd + 3 * (y * GL_W + GL_BAND_FROM_X + GL_BAND_W - 1 - x), 3);
     blur_strip(out, 0, GL_BAND_H, GL_BLUR_R, 2);   /* port (owner 2026-11-18): the whole strip over the title line blurred, no relief left */
     /* the CD pages' order, the first drawn the farthest: Color, General, Mechanical, Performance, Video, History */
-    framed(out, bgnd, GL_COL_X, GL_COL_Y, GL_COL_W, GL_COL_H);
-    tint(out, GL_COL_X, GL_COL_Y, GL_COL_X + GL_COL_W - 1, GL_COL_Y + GL_COL_H - 1, GL_SKIN_RGB, 255);
+    if (setup) {   /* a rival's page has no SETUP tile: its place stays the background */
+        framed(out, bgnd, GL_COL_X, GL_COL_Y, GL_COL_W, GL_COL_H);
+        tint(out, GL_COL_X, GL_COL_Y, GL_COL_X + GL_COL_W - 1, GL_COL_Y + GL_COL_H - 1, GL_SKIN_RGB, 255);
+    }
     framed(out, bgnd, GL_GEN_X, GL_GEN_Y, GL_GEN_W, GL_GEN_H);
     panel(out, GL_GEN_X, GL_GEN_Y, GL_GEN_X + GL_GEN_W - 1, GL_GEN_Y + GL_GEN_H - 1, GL_FIGURES_ALPHA, 0);
     framed(out, bgnd, GL_MECH_X, GL_MECH_Y, GL_MECH_W, GL_MECH_H);

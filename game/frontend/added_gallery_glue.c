@@ -191,7 +191,7 @@ static void warrior_card(Page *p)
     snprintf(c->info.description, sizeof c->info.description, "%s", warrior_page_description(resource_german()));
     c->skins = 1;
     p->warrior = 1;
-    p->state = (GalleryState){ GALLERY_NEXT, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+    p->state = (GalleryState){ GALLERY_NEXT, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const int count = port_extras_load().extra_liveries != 0 ? car_paint_count(CAR_PAINT_WARRIOR) : 0;
     warrior_page_colours(c, &p->state, car_paint(CAR_PAINT_WARRIOR, 0), count, port_extras_car_paint(CAR_PAINT_WARRIOR));
 }
@@ -277,7 +277,7 @@ static void page_still(Page *p)
             tile_picture(src, w, h, ground, small, GL_VID_W, GL_VID_H);
             free(src);
         }
-        gallery_compose(bgnd, big, small, rgb);
+        gallery_compose(bgnd, big, small, !p->state.rival, rgb);
         if (!gallery_quantise(rgb, STILL_COLOURS, p->palette, p->still)) port_log("added gallery: the page was not quantised\n");
     }
     free(big), free(small), free(bgnd), free(rgb);
@@ -340,7 +340,7 @@ static int click_key(GalleryState *s)
         return step < 0 ? GALLERY_KEY_LEFT : step > 0 ? GALLERY_KEY_RIGHT : 0;
     }
     const int item = gallery_hit(x, y, &step);
-    if (item < 0) return 0;
+    if (item < 0 || (item == GALLERY_SETUP && s->rival)) return 0;   /* a rival's page has no SETUP tile */
     if (item == GALLERY_PHOTOS && s->photos < 2) return 0;   /* a photo that is alone has nothing to step */
     s->item = item;
     if (item == GALLERY_PHOTOS) return step < 0 ? GALLERY_KEY_LEFT : GALLERY_KEY_RIGHT;   /* its middle goes on to the next photo */
@@ -351,7 +351,7 @@ static int click_key(GalleryState *s)
 static void state_from_look(Page *p)
 {
     const CarLook l = car_looks_get(p->card.info.id);
-    p->state = (GalleryState){ GALLERY_SKIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    p->state = (GalleryState){ GALLERY_SKIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     for (int k = 1; k < p->card.skins; k++)
         if (strcmp(p->card.skin[k], l.skin) == 0) p->state.skin = k;
     for (int k = 0; k < p->card.info.paint_count; k++)
@@ -481,7 +481,7 @@ static int run_page(Page *p)
     return added_gallery_run(&p->card, &p->state, &ops);
 }
 
-int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, const uint8_t screen[768], int entry)
+int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, int rival, const uint8_t screen[768], int entry)
 {
     (void)ctx;
     menu_audio_music_service();   /* owner 2026-11-19: the showcase's music has just been started: fed between the page's steps, not only in the loop at the end, so it sounds as on the CD's pages */
@@ -499,13 +499,14 @@ int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, const uint8_t scr
         if (*car == STOCK_CAR_WARRIOR) warrior_card(&p);   /* port (dep59 section 8): the Warrior's page */
         else if (!car_pieces_card(*car, &p.card)) return 0;
         else state_from_look(&p);
+        p.state.rival = rival;   /* the opponent card's page: no SETUP tile */
+        p.state.photos = photo_total(&p.card, p.warrior);
         added_gallery_enter(&p.state, entry);   /* owner 2026-11-17: paging goes on from the item it was done by */
         if (resume_records) p.state.item = GALLERY_RECORDS, resume_records = 0;
         CarList l;
         Edition e;   /* port (dep59 step 4): the arrows' cars are the edition's */
         car_list_build(&l, edition_active(&e) == 1 ? &e : NULL, warrior || *car == STOCK_CAR_WARRIOR);   /* from its own page, locked or not */
         p.car = *car;
-        p.state.photos = photo_total(&p.card, p.warrior);
         cg_setup_get_for(*car, &p.state.transmission, &p.state.abs, &p.state.traction);   /* Options' settings, for the panel, as this car's page offers them */
         memcpy(p.screen, screen, sizeof p.screen);
         menu_audio_music_service();

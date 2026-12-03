@@ -182,33 +182,6 @@ static void showcase_music_end(CentralRun *r)
     o->music_end(o->ctx);
 }
 
-/* port: the gallery has the 8 cars (showcase.c), the field (8) showing car 0; the original opened it on any rival and
- * read past its names with the Warrior (11, the port's Warrior-as-a-rival extra), which now leaves the card as the
- * player's own card does with the Warrior */
-static int rival_shown(int16_t opponent) { return opponent >= 0 && opponent <= SHOWCASE_CARS; }
-
-static void opponent_item(CentralRun *r)
-{
-    ControlCentralState *st = r->st;
-    const ControlCentralOps *o = r->ops;
-    if (in(r, 0x25d, 0x270, 0x91, 0xa8)) {
-        central_opponent_up(r, 1);
-    } else if (in(r, 0x155, 0x16a, 0x91, 0xa8)) {
-        central_opponent_down(r, 1);
-    } else if (st->lost != 0) {
-        if (st->net_host != 0 && *st->net_player != 0 && *st->net_self == 0) o->kick(o->ctx, *st->net_player);
-    } else if (st->no_music == 0 && *st->player_car != 11 && rival_shown(*st->opponent)) {
-        showcase_start(r);
-        const int16_t car = *st->player_car;
-        *st->player_car = *st->opponent == 8 ? 0 : *st->opponent;
-        (o->showcase_rival != NULL ? o->showcase_rival : o->showcase)(o->ctx);   /* port: a rival's page has no SETUP tile */
-        o->showcase_after(o->ctx);
-        *st->opponent = *st->player_car;
-        *st->player_car = car;
-        again(r);
-    }
-}
-
 /* port (dep59 step 3): an added car's gallery, or the Warrior's; when its Previous / Next went to one of the eight, that car's gallery after
  * it. The car it ends on is the player's. Nothing without the op. */
 static void added_gallery(CentralRun *r)
@@ -217,7 +190,7 @@ static void added_gallery(CentralRun *r)
     const ControlCentralOps *o = r->ops;
     if (o->added_gallery == NULL) return;
     showcase_start(r);
-    if (o->added_gallery(o->ctx, st->player_car, *st->warrior != 0, r->palette, 0) && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {
+    if (o->added_gallery(o->ctx, st->player_car, *st->warrior != 0, 0, r->palette, 0) && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {
         o->showcase(o->ctx);   /* the original's showcase ends the music itself */
     } else {
         showcase_music_end(r);   /* the page leaves it playing (owner 2026-11-17) */
@@ -247,8 +220,9 @@ static int carousel_on(const ControlCentralState *st, const ControlCentralOps *o
 
 /* one carousel over the edition's lineup from the player's car: an original's showcase, which leaves on Next / Previous; an added car's
  * page or the Warrior's, which go round those pages themselves and hand back on an original; the next car in the edition's order after a
- * showcase. The car shown when Done is taken is the player's */
-static void carousel(CentralRun *r)
+ * showcase. The car shown when Done is taken is the player's. `rival`: the opponent card's pages (owner, Warrior bugs): the same pages
+ * without the SETUP tile, which is the player's car's; the caller has put the rival in the player's car for them */
+static void carousel_pages(CentralRun *r, int rival)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
@@ -260,18 +234,72 @@ static void carousel(CentralRun *r)
     int entry = 0;   /* the step each page is entered by: its Next / Previous lit (owner 2026-11-17) */
     for (;;) {
         if (has_page(*car)) {
-            entry = o->added_gallery(o->ctx, car, warrior, r->palette, entry);
+            entry = o->added_gallery(o->ctx, car, warrior, rival, r->palette, entry);
             if (entry == 0) break;
         }
         if (*car < 0 || *car >= SHOWCASE_CARS) break;   /* only an original's showcase from here */
-        entry = o->showcase_carousel(o->ctx, entry);
+        entry = o->showcase_carousel(o->ctx, rival, entry);
         if (entry == 0) break;
         *car = car_list_step_gallery(&l, *car, entry);
     }
     showcase_music_end(r);   /* the pages leave the showcase's music playing from one to the next: it ends once, here (owner 2026-11-17) */
     o->showcase_after(o->ctx);
-    o->car_flags(o->ctx);
+}
+
+static void carousel(CentralRun *r)
+{
+    carousel_pages(r, 0);
+    r->ops->car_flags(r->ops->ctx);
     again(r);
+}
+
+/* port: the gallery has the 8 cars (showcase.c), the field (8) showing car 0; the original opened it on any rival and read past its names
+ * with the Warrior (11, the port's Warrior-as-a-rival extra). In Restomod the Warrior has a page of its own (the added_gallery op) and is
+ * shown; a race type's 9 and 10 and the Warrior in Stock and Restored leave the card doing nothing */
+static int rival_shown(const ControlCentralState *st, const ControlCentralOps *o)
+{
+    const int16_t opponent = *st->opponent;
+    return (opponent >= 0 && opponent <= SHOWCASE_CARS) || (opponent == 11 && restomod(st) && o->added_gallery != NULL);
+}
+
+/* the rival's pages as Control Central's card opens them: the player's car is the rival's while they are open (their ops read it) and
+ * goes back after; the rival is the car they end on. A rival's page has no SETUP tile. In Restomod's carousel Next / Previous go round
+ * the lineup with the Warrior in it, as from the player's card; else one page, the Warrior's own or an original's showcase */
+static void rival_pages(CentralRun *r)
+{
+    ControlCentralState *st = r->st;
+    const ControlCentralOps *o = r->ops;
+    const int16_t car = *st->player_car;
+    *st->player_car = *st->opponent == 8 ? 0 : *st->opponent;
+    if (carousel_on(st, o)) {
+        carousel_pages(r, 1);
+    } else {
+        showcase_start(r);
+        if (has_page(*st->player_car) && o->added_gallery(o->ctx, st->player_car, st->warrior != NULL && *st->warrior != 0, 1, r->palette, 0) == 0) {
+            showcase_music_end(r);   /* the page leaves it playing */
+        } else {
+            (o->showcase_rival != NULL ? o->showcase_rival : o->showcase)(o->ctx);   /* port: a rival's page has no SETUP tile */
+        }
+        o->showcase_after(o->ctx);
+    }
+    *st->opponent = *st->player_car;
+    *st->player_car = car;
+    again(r);
+}
+
+static void opponent_item(CentralRun *r)
+{
+    ControlCentralState *st = r->st;
+    const ControlCentralOps *o = r->ops;
+    if (in(r, 0x25d, 0x270, 0x91, 0xa8)) {
+        central_opponent_up(r, 1);
+    } else if (in(r, 0x155, 0x16a, 0x91, 0xa8)) {
+        central_opponent_down(r, 1);
+    } else if (st->lost != 0) {
+        if (st->net_host != 0 && *st->net_player != 0 && *st->net_self == 0) o->kick(o->ctx, *st->net_player);
+    } else if (st->no_music == 0 && rival_shown(st, o)) {
+        rival_pages(r);
+    }
 }
 
 static void car_item(CentralRun *r)
