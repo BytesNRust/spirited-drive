@@ -4,10 +4,11 @@
 #define TNFS_NET_TILE_ART_H
 
 #include "game/frontend/net_tiles.h"
+#include "game/frontend/ui_kit_metrics.h"
 
 #include <stdint.h>
 
-enum { NET_ART_W = 640, NET_ART_H = 480, NET_ART_SHADOW = 6, NET_ART_FRAME = 2, NET_ART_BAND = 36 };
+enum { NET_ART_W = 640, NET_ART_H = 480, NET_ART_SHADOW = UI_TILE_SHADOW, NET_ART_FRAME = UI_TILE_FRAME, NET_ART_BAND = 36 };
 
 /* a CD picture of indices into its own palette; its top left is cut to the tile (NULL pixels: none) */
 typedef struct NetTilePicture {

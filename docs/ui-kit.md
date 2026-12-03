@@ -96,6 +96,10 @@ Todo texto del kit tiene un ancho máximo fijo; el texto libre (el nombre de una
 
 Selector «◀ nombre ▶»: los triángulos van **fuera de la línea más ancha** del bloque (nombre o nota) con los huecos del paginador del CD, **14 px a la izquierda y 15 a la derecha** (tinta a tinta; se miden desde el avance del texto, así que el hueco de tinta nunca es menor); el bloque queda centrado (`ui_selector_layout`). `tools/ui_kit_selector_check.py` lo mide sobre CONTENT con un nombre ancho. El nombre de una edición mide como mucho `EDITION_NAME_MAX` = 12 caracteres (`core/formats/edition_ini.h:21`).
 
+### E9. Tiles (owner's rule, 2026-12-03: every non-original tile matches the CD's tiles exactly)
+- **Measured (CD)**: frame 2 px black; shadow 6 px down and right, square corner (it starts 6 px in from the top and left); lit = the frame turns yellow (fccc00) and nothing else changes (no size, no offset, no thicker border). The free gap between neighbouring frames depends on the screen: **4** on the Car Showcase (the shadow fills it: one 8 px black band), **7 sideways and 12 stacked** on Control Central. Pictures and pixel scans (`scan.py`): `notes/captures/tiles-2026-12-03/` (tile-survey.md).
+- **Code (done)**: the metrics are `UI_TILE_*` in `ui_kit_metrics.h`; `ui_tile_next_x` / `ui_tile_next_y` place a neighbour, `ui_tile_shadow_rects` gives the shadow's two strips (`tests/test_ui_kit.c`). Taken by the Multiplayer tiles (`net_tiles.c`, `net_tile_art.c`: Control Central's gaps) and by the gallery's constants (`GL_FRAME`, `GL_SHADOW`, the 4 px gap, `gallery_layout.h`). SETUP on the CD pages is #30's.
+
 ## 3. Dónde se desvía hoy cada pantalla nuestra
 | pantalla | desviaciones medidas | por código / sin medir |
 |---|---|---|
