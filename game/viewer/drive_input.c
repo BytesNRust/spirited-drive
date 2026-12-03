@@ -3,6 +3,7 @@
 
 #include "platform/platform.h"
 #include "game/sys/key_latch.h"
+#include "game/sys/port_log.h"
 #include "game/frontend/config.h"
 #include "game/race/input_read.h"
 #include "game/race/input_tick.h"
@@ -103,7 +104,11 @@ static void notice_slow(void *ctx)
 }
 
 /* 0041e318 */
-static void notice_lost(void *ctx) { ((const DriveCtx *)ctx)->in->hud->lost = 1; }
+static void notice_lost(void *ctx)
+{
+    ((const DriveCtx *)ctx)->in->hud->lost = 1;
+    port_log("mark:net_lost\n");   /* port: a peer given up (input_tick.c's IDLE_LOST): this machine's race ends cut off; the loopback tests read it (tools/link_loopback.sh) */
+}
 
 /* 0041e340 */
 static void notice_off(void *ctx)
