@@ -24,13 +24,17 @@ int port_log_open_file(const char *path);
  * (spirited-drive.log, its numbered runs, -unclean, -second and -command) move in on the way, with their names, once: one that is in logs/ already is not written over, and one that
  * cannot be moved stays. The player's folder, not logs/, is what the file does not name (<user>). 1 when it is open. */
 int port_log_open_in(const char *player_dir);
+enum { PORT_LOG_RUN_NAME = 120 };
+/* the names (not paths) of the older runs kept beside `path`, newest first: `names` holds `max` of them. How many are there. */
+int port_log_runs(const char *path, char names[][PORT_LOG_RUN_NAME], int max);
 const char *port_log_file_path(void);   /* the file it opened ("" before) */
 void port_log_close_file(void);
-/* port_log_open_file keeps FIVE runs, this one and the four before it: `path` and, when it ends in ".log" (as the game's does), `path` with "-1.log" to "-4.log" in place of ".log" (the
- * newest first; else `path` with ".1" to ".4" added), files a bug report can attach. A run ends with the line "exit: clean" (port_log_exit, which an atexit hook calls once a file is
+/* The older runs are kept beside the log in files a bug report can attach: `path` with the time the run started in place of ".log" ("spirited-drive-20261203-071422.log": the "started:" line
+ * the game writes, or else when the file was last written; "-2", "-3"... when two fall in the same second), as many as fit in 20 MB (the unclean, second and command logs count in it, and
+ * the size a run may grow to is left free for the one that begins) and in 50 runs counting the current one, the oldest dropped first. The numbered runs an older version left
+ * (spirited-drive-1.log...) and its "`path`.1" are put under their times the same way. A run ends with the line "exit: clean" (port_log_exit, which an atexit hook calls once a file is
  * open; "exit: after a fatal error" when port_fatal was said), even after the size limit. A run whose log has no "exit:" line did not end (a crash, a kill, a power cut): the next run
- * opens with the line "previous run: did not end cleanly (kept as ...-unclean.log)" and keeps that log in "-unclean.log" too, which no later rotation drops (the next unclean one
- * replaces it). */
+ * opens with the line "previous run: did not end cleanly (kept as ...-unclean.log)" and keeps that log in "-unclean.log" too, which no sweep drops (the next unclean one replaces it). */
 void port_log_exit(void);
 /* 1 once port_fatal has run: the run is ending badly */
 int port_log_fatal_said(void);
