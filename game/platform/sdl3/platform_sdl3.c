@@ -120,6 +120,7 @@ static void wait_wayland_fullscreen(int asked_w, int asked_h)
 }
 
 static void fit_windowed_window(int whole);
+static WindowFitState fit_state;   /* port: what the window was last sized for (window_fit_refit_needed) */
 
 bool platform_init(const PlatformConfig *config)
 {
@@ -154,6 +155,7 @@ bool platform_init(const PlatformConfig *config)
     /* port (Whole at 125/150 %): the window created in points is not a whole multiple of the picture in pixels; with a density that is not a whole number it is sized to one
      * (windowed only: a fullscreen window is the display's own) */
     if (config->scale_integer != 0 && config->fullscreen == 0 && !window_fit_density_is_whole(SDL_GetWindowPixelDensity(sdl3_window))) fit_windowed_window(1);
+    fit_state = (WindowFitState){ sdl3_fb_width, sdl3_fb_height, config->scale_integer, config->fullscreen };
     log_window_sizes("created");
     input_script_load();
     sdl3_window_focused = true;
@@ -186,12 +188,14 @@ static void fit_windowed_window(int whole)
     WindowBorders borders = { 0, 0, 0, 0 };
     const SDL_DisplayID display = SDL_GetDisplayForWindow(sdl3_window);
     if (display == 0 || !SDL_GetDisplayUsableBounds(display, &usable)) {
+        port_log("platform: window resized to %dx%d (was %dx%d)\n", h * sdl3_fb_width / sdl3_fb_height, h, w, h);
         SDL_SetWindowSize(sdl3_window, h * sdl3_fb_width / sdl3_fb_height, h);   /* no area to keep inside: the shape only */
         return;
     }
     (void)SDL_GetWindowBordersSize(sdl3_window, &borders.top, &borders.left, &borders.bottom, &borders.right);   /* none known: 0 */
     const WindowRect area = { usable.x, usable.y, usable.w, usable.h };
     const WindowRect fit = window_fit(sdl3_fb_width, sdl3_fb_height, h, x, y, &area, &borders, whole ? SDL_GetWindowPixelDensity(sdl3_window) : 1.0);   /* Whole counts pixels; the other scale does not care */
+    port_log("platform: window resized to %dx%d (was %dx%d)\n", fit.w, fit.h, w, h);
     SDL_SetWindowSize(sdl3_window, fit.w, fit.h);
     if (fit.x != x || fit.y != y) SDL_SetWindowPosition(sdl3_window, fit.x, fit.y);
 }
@@ -224,7 +228,9 @@ bool platform_reconfigure(const PlatformConfig *config)
     /* the change is asynchronous (Windows, macOS): sized before it ends, a window leaving fullscreen is still the screen's size and comes out taller than the screen's usable part */
     if (!SDL_SyncWindow(sdl3_window)) port_log("platform: the window did not finish its change of fullscreen in time: %s\n", SDL_GetError());
     sdl3_cursor_apply();   /* the mode change may have brought the system's back */
-    if (config->fullscreen == 0) fit_windowed_window(config->scale_integer != 0);
+    /* port (replay resizes): sized again only when the shape, the whole scale or full screen changed, not for the race's render scale */
+    if (config->fullscreen == 0 && window_fit_refit_needed(&fit_state, config->width, config->height, config->scale_integer, config->fullscreen)) fit_windowed_window(config->scale_integer != 0);
+    fit_state = (WindowFitState){ config->width, config->height, config->scale_integer, config->fullscreen };
     SDL_SetRenderLogicalPresentation(sdl3_renderer, sdl3_fb_width, sdl3_fb_height,
                                      config->scale_integer != 0 ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
                                                                 : SDL_LOGICAL_PRESENTATION_LETTERBOX);

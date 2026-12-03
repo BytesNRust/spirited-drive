@@ -23,4 +23,13 @@ WindowRect window_fit(int fb_w, int fb_h, int want_h, int x, int y, const Window
  * up). With a whole density (1.0 on most screens, 2.0 on a retina one) every point is a whole number of pixels and nothing changes from what is described above. */
 int window_fit_density_is_whole(double density);
 
+/* What the window was last sized for (port, replay resizes): the framebuffer, whether the whole scale was on and whether it was full screen. */
+typedef struct {
+    int fb_w, fb_h, whole, fullscreen;
+} WindowFitState;
+
+/* 1 when a new framebuffer (`fb_w` x `fb_h`, `whole`, `fullscreen`) needs the window sized again: its shape, the whole scale or fullscreen differ from `was`. A framebuffer the same shape at another size (the race's render
+ * scale) or a mode of the same shape needs nothing, so a replay from another mode resizes the window once on the way in and once back, and not at all when the two modes' pictures have the same shape. */
+int window_fit_refit_needed(const WindowFitState *was, int fb_w, int fb_h, int whole, int fullscreen);
+
 #endif
