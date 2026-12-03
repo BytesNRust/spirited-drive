@@ -108,6 +108,8 @@ int32_t drive_wide_mirror_zoom(const DriveMirror *m);
 int32_t drive_wide_bumper_zoom(void);
 /* the larger picture `m` made put over the screen at x, y (w x h of the 2D layer's pixels) by drive_wide_finish */
 void drive_wide_hires_place(const DriveMirror *m, int x, int y, int w, int h);
+/* port (render scale): a mirror on the dash (DriveMirror.on_dash) drawn at the scale over the dash it stands in; `x`, `y` is its box on the 640 frame (where 0044c060 put it) */
+void drive_wide_dash_hires_place(const DriveMirror *m, int x, int y);
 void drive_wide_size(int width);
 const uint8_t *drive_output(const uint8_t *pixels, int *width);
 void drive_wide_set_viewport(const RaceState *race);

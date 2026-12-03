@@ -81,7 +81,48 @@ void drive_wide_hires_place(const DriveMirror *m, int x, int y, int w, int h)
 
 int32_t drive_wide_mirror_zoom(const DriveMirror *m)
 {
-    return drive_wide.scale > 1 && !m->on_dash ? (int32_t)((int64_t)screen_mirror_scale(drive_wide.width) * drive_wide.scale) : 0;
+    if (drive_wide.scale <= 1) return 0;
+    if (m->on_dash) return drive_wide.scale << 16;   /* the dash's box is drawn at the dash's size (1:1 about the middle), as many times over as the scale */
+    return (int32_t)((int64_t)screen_mirror_scale(drive_wide.width) * drive_wide.scale);
+}
+
+/* a mirror on the dash (the Warrior's, by the wheel): its box is part of the dash the layer draws, so its picture goes over the scaled dash pixel by pixel,
+ * each output pixel taking the dash pixel the layer would have drawn there (screen_dash_x / _y) and the pixel's place inside it */
+static struct { const DriveMirror *m; int x, y, on; } dash_place;
+
+void drive_wide_dash_hires_place(const DriveMirror *m, int x, int y)
+{
+    if (m->big == NULL || m->zoom <= 0 || m->on_dash == 0) return;
+    dash_place.m = m, dash_place.x = x, dash_place.y = y, dash_place.on = 1;
+}
+
+static void put_dash_place(void)
+{
+    if (!dash_place.on) return;
+    dash_place.on = 0;
+    const DriveMirror *m = dash_place.m;
+    const int s = drive_wide.scale, w = drive_wide.width, out_w = w * s, wide = w > SCREEN_W;
+    int first = -1, last = -1;
+    for (int lx = 0; lx < w; lx++) {   /* the layer columns that show the box's columns (the dash's x never goes back as the screen's goes on) */
+        const int sx = wide ? screen_dash_x(w, lx) : lx;
+        if (sx < dash_place.x || sx >= dash_place.x + m->width) continue;
+        if (first < 0) first = lx;
+        last = lx;
+    }
+    if (first < 0 || m->big_w < m->width * s || m->big_h < m->height * s) return;
+    for (int ly = 0; ly < SCREEN_H; ly++) {
+        const int sy = wide ? screen_dash_y(ly) : ly;
+        if (sy < dash_place.y || sy >= dash_place.y + m->height) continue;
+        for (int lx = first; lx <= last; lx++) {
+            const int sx = wide ? screen_dash_x(w, lx) : lx;
+            if (sx < dash_place.x || sx >= dash_place.x + m->width) continue;
+            const uint8_t *from = m->big + DRIVE_MIRROR_SHAPE_HEADER;
+            for (int j = 0; j < s; j++)
+                for (int i = 0; i < s; i++)
+                    drive_wide.pixels[(size_t)(ly * s + j) * out_w + lx * s + i] =
+                        from[(size_t)((sy - dash_place.y) * s + j) * m->big_w + (size_t)(sx - dash_place.x) * s + i];
+        }
+    }
 }
 
 int32_t drive_wide_bumper_zoom(void) { return drive_wide.scale > 1 ? drive_wide.scale << 16 : 0; }
@@ -112,7 +153,9 @@ void drive_wide_finish(void)
     } else {
         bands_rows(0, SCREEN_H, finish_band, NULL);
         put_places();
+        put_dash_place();
     }
+    dash_place.on = 0;
     drive_wide_pointer_draw();
 }
 
@@ -703,6 +746,7 @@ static void wide_mirror_and_strips(const WideFrame *w, const uint8_t *frame)
         const int s = drive_wide.scale;   /* the picture shows the 3D: the baked light's tint reaches it */
         drive_light_world_rect(drive_wide.width * s, (a->mirror.x + left) * s, (a->mirror.y + top) * s, out_w * s, out_h * s);
     }
+    if (w->in_car && m->on_dash && m->picture != NULL && m->state != 0) drive_wide_dash_hires_place(m, drive_hud.mirror_x, drive_hud.mirror_y);
     if (w->mirror_on && m->extra != 0) wide_mirror(frame, m, &w->mirror, a->mirror, &mirror_cs);
     if (w->lights) {  /* the strip between the lights */
         for (int i = 0; i + 1 < LIGHT_COUNT; i++)
