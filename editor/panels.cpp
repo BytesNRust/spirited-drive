@@ -498,7 +498,10 @@ void project_panel(App *a)
     const bool open = ImGui::Begin(PANEL_PROJECT);
     project_dock = ImGui::GetWindowDockID();   // also while it is a hidden tab
     if (open) {
-        ImGui::Text("%s  stem %s", a->project.id, a->project.stem);
+        char line[160];
+        snprintf(line, sizeof line, "%s%s  stem %s", a->project.id, app_modified(a) ? " *" : "", a->project.stem);   // " *": unsaved changes, as the window's title and the car's name have it
+        ImGui::TextUnformatted(line);
+        project_line_keep(line);
         path_line("art ", a->project.art, false);
         path_line("", a->dir, false);
         ImGui::Separator();

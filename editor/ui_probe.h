@@ -17,6 +17,10 @@ void why_disabled_keep(const char *text);
 void why_disabled_forget(void);
 const char *why_disabled_seen(void);   /* the text kept since the last forget, "none" when there was none */
 
+/* The Project panel's first line as last drawn, for steps.c print-project ("not drawn" before it was) */
+void project_line_keep(const char *line);
+const char *project_line_seen(void);
+
 /* The tests' sabotage (--steps same-ids): every row of the card's photo list (0) or colour list (1) takes one ID, which the sweep (scan) must report; -1 none */
 void ui_probe_same_ids(int list);
 int ui_probe_row_id(int list, int row);   /* what a row pushes as its ID: `row`, or 0 for the list under sabotage */
