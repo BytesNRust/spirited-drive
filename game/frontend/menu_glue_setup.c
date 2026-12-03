@@ -120,9 +120,12 @@ static void setup_draw(void *ctx, int car, int lit, const uint8_t *palette)
     if (!target_get(&t)) return;
     art_make(palette);
     const int black = ea_colour(0x000000), yellow = ea_colour(YELLOW_RGB);
-    /* the photos' look, measured on the CD's own tiles (owner dep83): the shadow GL_SHADOW px right and down, black, the frame itself unchanged lit or not */
-    fill(&t, VARIANT_RIGHT + 1, VARIANT_TOP + GL_SHADOW, VARIANT_RIGHT + GL_SHADOW, VARIANT_BOTTOM + GL_SHADOW, ea_colour(SHADOW_COLOUR));
-    fill(&t, VARIANT_LEFT + GL_SHADOW, VARIANT_BOTTOM + 1, VARIANT_RIGHT, VARIANT_BOTTOM + GL_SHADOW, ea_colour(SHADOW_COLOUR));
+    /* the photos' look, measured on the CD's own tiles (owner dep83): the shadow GL_SHADOW px right and down, black, the frame itself unchanged lit
+     * or not; it stops at the gap to General (its frame, which a lit General has yellow, is drawn before and not blacked out by it) */
+    const int shadow_end = GL_GEN_Y - GL_FRAME - 1;
+    const int shadow_bottom = VARIANT_BOTTOM + GL_SHADOW < shadow_end ? VARIANT_BOTTOM + GL_SHADOW : shadow_end;
+    fill(&t, VARIANT_RIGHT + 1, VARIANT_TOP + GL_SHADOW, VARIANT_RIGHT + GL_SHADOW, shadow_bottom, ea_colour(SHADOW_COLOUR));
+    fill(&t, VARIANT_LEFT + GL_SHADOW, VARIANT_BOTTOM + 1, VARIANT_RIGHT, shadow_bottom, ea_colour(SHADOW_COLOUR));
     fill(&t, VARIANT_LEFT, VARIANT_TOP, VARIANT_RIGHT, VARIANT_BOTTOM, ea_colour(lit ? LIT_COLOUR : DARK_COLOUR));
     for (int y = 0; y < GL_COL_H; y++)
         for (int x = 0; x < GL_COL_W; x++)
