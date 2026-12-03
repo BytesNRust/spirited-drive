@@ -50,12 +50,17 @@ void port_usage_wizard(const UsageWizard *w);
 /* "settings": once, then only when the mode or the list changes */
 void port_usage_settings(const char *mode, const char *const *keys, int count);
 void port_usage_session_end(void);
+/* 1 when events are kept and this run has no session yet: the consent came after the menus were reached (Customize Game turned Usage data on), so the run
+ * still has to start its session (session_start, and so a session_end at the exit) */
+int port_usage_session_wanted(void);
 
 /* Starts sending what waits, unless a send is still out */
 void port_usage_send(void);
 /* Takes the last send's answer, if it has come. A line leaves the queue only here, on the server's word (usage_reply_drops) */
 void port_usage_poll(void);
 int port_usage_sending(void);
+/* The run is ending with a post still out: one log line for it ("usage: sent, no answer before exit"); its lines stay in the queue for the next start */
+void port_usage_leaving(void);
 
 /* 0 when a run keeps nothing: TNFS_NO_SEND set and no TNFS_STATS_DRYRUN. Neither an ID nor a queue is written under it. */
 int usage_run_keeps(const char *no_send, const char *dry);
