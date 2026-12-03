@@ -2392,17 +2392,10 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_host_back_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/net_host_back_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
         # the host's Warrior decides for the session (session_rules.h): its Warrior off, a guest whose own mode and level would offer it picks its car with the arrows and
-        # they go past it (no car 11); on the build before it the guest reached it
-        add_test(NAME net_warrior_host_off COMMAND env WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no WARRIOR_WAIT=15000 BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1500
+        # they go past it (no car 11); on the build before it the guest reached it; the other two cases (the host's on, a Stock host) are tools/link_loopback_warrior.sh, by hand
+        add_test(NAME net_warrior_host_off COMMAND env WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no WARRIOR_WAIT=15000 BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1200
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_off)
-        set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 2100 RESOURCE_LOCK link_loopback)   # as the net_quit_ ones: a race under ASan on a loaded Mac took over 900 s
-        # the other two cases: the host's Warrior on (a guest whose own level would not offer it reaches it) and a Stock host (its guest, whose own switch is on, is forced into Stock: no Warrior)
-        add_test(NAME net_warrior_host_on COMMAND env WARRIOR_CLIENT_CFG=unlock_level=0 WARRIOR_EXPECT=yes WARRIOR_WAIT=15000 BASE_PORT=15420 STEP_TIMEOUT=300 RACE_TIMEOUT=1500
-            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_on)
-        set_tests_properties(net_warrior_host_on PROPERTIES TIMEOUT 2100 RESOURCE_LOCK link_loopback)
-        add_test(NAME net_warrior_host_stock COMMAND env WARRIOR_HOST_PROFILE=stock WARRIOR_CLIENT_CFG=warrior=1 WARRIOR_EXPECT=no WARRIOR_WAIT=15000 BASE_PORT=15440 STEP_TIMEOUT=300 RACE_TIMEOUT=1500
-            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_stock)
-        set_tests_properties(net_warrior_host_stock PROPERTIES TIMEOUT 2100 RESOURCE_LOCK link_loopback)
+        set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 1800 RESOURCE_LOCK link_loopback)   # as the net_quit_ ones: a race under ASan on a loaded Mac took over 900 s
         foreach(leaver client:15340 host:15360)
             string(REPLACE ":" ";" leaver ${leaver})
             list(GET leaver 0 leaver_name)
