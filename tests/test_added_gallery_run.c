@@ -222,7 +222,7 @@ static void test_the_pointer_lights_a_row(void)
                           { x, ROW_Y(SETUP_TRACTION) }, { x, ROW_Y(SETUP_TRACTION) }, { 0, 0 }, { 0, 0 }, { -1, -1 } };
 #undef ROW_Y
     static const int KEYS[] = { 0, GALLERY_KEY_ENTER, 0, 0, 0, 0, 0, 0, GALLERY_KEY_ESCAPE, 0, GALLERY_KEY_ESCAPE, 0, -1 };
-    GalleryState s = { GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    GalleryState s = { GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     CarPieceCard c;
     memset(&c, 0, sizeof c);
     c.skins = 1;
