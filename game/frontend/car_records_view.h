@@ -15,7 +15,7 @@ enum {
     CAR_RECORDS_MAX = TRACK_LIST_MAX,        /* tracks in all */
     CAR_RECORDS_NAME = 40,
     /* where it is drawn (a 640 x 480 screen): Best Times' rows' places (best_times.c ROW_Y, ROW_STEP) and the title band's end */
-    CAR_RECORDS_BAND = 58, CAR_RECORDS_HEAD_Y = 96, CAR_RECORDS_ROW0 = 0x73, CAR_RECORDS_STEP = 0x16, CAR_RECORDS_LABEL_Y = 66, CAR_RECORDS_HEAD_SHADOW = 2 /* as the track names' shadow: +2, +2 */, CAR_RECORDS_HEAD_ROWS = 12, CAR_RECORDS_NOTE_Y = 400,
+    CAR_RECORDS_BAND = 58, CAR_RECORDS_HEAD_Y = 96, CAR_RECORDS_ROW0 = 0x73, CAR_RECORDS_STEP = 0x16, CAR_RECORDS_LABEL_Y = 66, CAR_RECORDS_HEAD_SHADOW = 2 /* as the track names' shadow: +2, +2 */, CAR_RECORDS_NOTE_Y = 400,
     /* DONE, measured on the CD's showcase page (capitals 12 rows) and put so that its last row (456) is the page indicator's (page_arrows.h:
      * the count's last row on the original's DONE); its ink from x 10 */
     CAR_RECORDS_FOOT_CAP = 445, CAR_RECORDS_FOOT_CAP_H = 12, CAR_RECORDS_DONE_X = 10, CAR_RECORDS_FOOT_TOP = 435   /* a click from this row down is the footer's */
@@ -24,7 +24,6 @@ enum {
 /* the palette's indices the screen draws in (the page's own: car_records_screen.c finds the nearest of each) */
 typedef struct {
     int cream, yellow, red, shadow;
-    int head_shadow;   /* the red heads' shadow in pixels (down and right): 0 flat, CAR_RECORDS_HEAD_SHADOW on a reddish page (car_records_reddish) */
     const uint8_t *palette;   /* the page's 768-byte palette: the letters' edges are mixed in it (the screen's own, the video's is black while the page is drawn) */
 } CarRecordsInk;
 
@@ -33,10 +32,6 @@ typedef struct {
  * The figures are the 512TR's original page (a mean brightness of 60% and a saturation of at most 80% over its background). Less than that is left as it is */
 enum { CAR_RECORDS_V_MAX = 58, CAR_RECORDS_S_MAX = 80 };
 void car_records_limit_tint(uint8_t *rgb, size_t pixels);
-
-/* owner point 23: the red heads carry a dark shadow only on a reddish page. The rule is the hue and saturation of the page's mean colour behind the heads:
- * red when the hue is within 15 degrees of red and the saturation (max - min over max) is 50% or more. 1 when `rgb` is that */
-int car_records_reddish(int r, int g, int b);
 
 /* a flat-coloured text (the main face's mask at num/den, a coverage from half up) at (x, y) with a shadow `shadow_px` down and right (0 none) */
 void car_records_ink_text(const CarRecordsInk *ink, const char *text, int x, int y, int num, int den, int colour, int shadow_px);

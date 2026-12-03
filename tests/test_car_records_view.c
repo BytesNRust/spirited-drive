@@ -9,6 +9,7 @@
 #include "game/sys/video.h"
 #include "test.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -24,10 +25,23 @@ int text_width(const char *text) { (void)text; return 0; }
 void text_draw_shadowed(const char *text, int x, int y) { (void)text, (void)x, (void)y; }
 int text_mask_rows(const char *text, int num, int den) { (void)text, (void)num, (void)den; return 0; }
 int text_mask_scaled(const char *text, int num, int den, uint8_t *mask, int mw, int mh) { (void)text, (void)num, (void)den, (void)mask, (void)mw, (void)mh; return 0; }
-uint8_t *video_target(int *w, int *h) { *w = 0, *h = 0; return NULL; }
+static uint8_t canvas[64];
+static int use_canvas;   /* a test that looks at the labels asks for a screen to draw on: the others have none and draw nothing */
+uint8_t *video_target(int *w, int *h)
+{
+    *w = use_canvas ? 8 : 0, *h = use_canvas ? 8 : 0;
+    return use_canvas ? canvas : NULL;
+}
+static struct { char text[16]; int shadow, shadow_px; } labels[16];
+static int label_count;
 int text_label_draw(uint8_t *to, int tw, int th, const uint8_t palette[768], const char *text, int x, int y, int num, int den, const TextLabelLook *look)
 {
-    (void)to, (void)tw, (void)th, (void)palette, (void)text, (void)x, (void)y, (void)num, (void)den, (void)look;
+    (void)to, (void)tw, (void)th, (void)palette, (void)x, (void)y, (void)num, (void)den;
+    if (label_count < 16) {
+        snprintf(labels[label_count].text, sizeof labels[label_count].text, "%s", text);
+        labels[label_count].shadow = look->shadow, labels[label_count].shadow_px = look->shadow_px;
+        label_count++;
+    }
     return 0;
 }
 void text_draw_smooth(const char *text, int x, int y, int num, int den) { (void)text, (void)x, (void)y, (void)num, (void)den; }
@@ -63,15 +77,27 @@ static void test_pages_go_round(void)
     CHECK_EQ_INT(v.page, 1);
 }
 
-static void test_reddish_pages(void)
+/* owner 2026-11-20 (dep83 F1): the red column heads always carry their shadow, on any page */
+static void test_the_column_heads_always_have_their_shadow(void)
 {
-    CHECK(car_records_reddish(72, 16, 16));    /* the 512TR's page: a dark red */
-    CHECK(car_records_reddish(72, 30, 24));    /* a brownish red still */
-    CHECK(!car_records_reddish(20, 72, 30));   /* the 911's green */
-    CHECK(!car_records_reddish(72, 58, 42));   /* the menus' sepia (hue 30, 42% saturated) */
-    CHECK(!car_records_reddish(24, 36, 72));   /* an added car's blue */
-    CHECK(!car_records_reddish(0, 0, 0));
-    CHECK(!car_records_reddish(60, 60, 60));
+    static const uint8_t palette[768] = { 0 };
+    const CarRecordsInk ink = { .cream = 1, .yellow = 2, .red = 3, .shadow = 4, .palette = palette };
+    CarRecordsView v;
+    memset(&v, 0, sizeof v);
+    use_canvas = 1, label_count = 0;
+    car_records_view_draw(&v, 0, &ink);
+    use_canvas = 0;
+    static const char *const HEADS[] = { "TRACK", "BEST TIME", "TOP SPEED" };
+    for (int h = 0; h < 3; h++) {
+        int found = 0;
+        for (int i = 0; i < label_count; i++)
+            if (strcmp(labels[i].text, HEADS[h]) == 0) {
+                found = 1;
+                CHECK_EQ_INT(labels[i].shadow, 4);                              /* the shadow's colour is there */
+                CHECK_EQ_INT(labels[i].shadow_px, CAR_RECORDS_HEAD_SHADOW);     /* +2, +2, as the track names' */
+            }
+        CHECK(found);
+    }
 }
 
 static int max_of(const uint8_t *p) { return p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]); }
@@ -104,7 +130,7 @@ int main(void)
 {
     test_rows_and_pages();
     test_pages_go_round();
-    test_reddish_pages();
+    test_the_column_heads_always_have_their_shadow();
     test_the_tint_is_limited();
     return TEST_REPORT();
 }
