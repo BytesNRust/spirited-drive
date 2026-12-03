@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh: main's required check "gate" counts only a run that a push started), in the merge queue (merge_group) and by hand; ctest with the CD data in Release (5 shards) and with
-# AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
+# AddressSanitizer + UndefinedBehaviorSanitizer (5 shards, and 2 for Release: about 9 jobs for a group with the plan and the pictures; the longest test, not the shard count, sets the time), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
 # main's ruleset wants it green on the pushed commit, so it passes only with every job (macOS among them, outside the queue), and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
 # The queue's group runs on Linux only (release, ASan/UBSan and the pictures; the Linux and Windows Checks run beside it): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
 # macOS is checked after the merge by macos-main.yml (every push to main), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for macos-main.yml.
@@ -94,21 +94,17 @@ jobs:
       fail-fast: false
       matrix:
         build: [release, asan]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5]
         exclude:
-          - { build: release, shard: 6 }
-          - { build: release, shard: 7 }
-          - { build: release, shard: 8 }
-          - { build: release, shard: 9 }
-          - { build: release, shard: 10 }
-          - { build: release, shard: 11 }
-          - { build: release, shard: 12 }
+          - { build: release, shard: 3 }
+          - { build: release, shard: 4 }
+          - { build: release, shard: 5 }
         include:
           - build: release
-            shards: 5
+            shards: 2
             cmake: -DCMAKE_BUILD_TYPE=Release
           - build: asan
-            shards: 12
+            shards: 5
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread"
     name: gate · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }} · shard ${{ matrix.shard }}   # the names Nightly Checks uses; the matrix words stay (tests/ci/costs-*.txt)
     runs-on: ubuntu-24.04

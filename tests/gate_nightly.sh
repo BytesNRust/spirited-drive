@@ -462,5 +462,11 @@ issue FAKE_OPEN=7
 issue SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a commit that is no hash was taken (status $rc): $out"
 
+# fewer, longer Linux shards (CI phase 2): 2 for Release and 5 for the sanitizers, so a group has about 9 jobs (the plan, 7 test jobs, the pictures); tests/ci_shards.sh checks the same counts against the tests
+has "$gate" "        shard: [1, 2, 3, 4, 5]"
+has "$gate" "            shards: 2"
+has "$gate" "            shards: 5"
+[ "$(grep -c '^          - { build: release, shard: ' "$gate")" -eq 3 ] || fail "gate.yml's Linux Release shards are not 1 and 2 of 5"
+
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"

@@ -11,7 +11,7 @@ trap 'rm -rf "${work:?}"' EXIT
 names() { sed -n 's/^ *Test *#[0-9]*: \([^ ]*\).*/\1/p'; }
 "$ctest" --test-dir "$build" -N | names | sort > "$work/all"
 [ -s "$work/all" ] || { echo "FAIL: ctest lists no test"; exit 1; }
-for pair in "release 5" "asan 12" "release 2" "macos-asan 3"; do   # gate.yml's: Linux's two, and macOS's two
+for pair in "release 2" "asan 5" "macos-asan 3"; do   # gate.yml's and macos-main.yml's: Linux's two (Release is 2 shards on macOS too), and macOS's sanitizers
   set -- $pair
   costs="$repo/tests/ci/costs-$1.txt" n=$2
   : > "$work/ran"
