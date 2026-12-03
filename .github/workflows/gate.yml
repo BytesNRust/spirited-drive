@@ -53,7 +53,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: gate-${{ github.ref }}
+  # a queue group's run is keyed on its commit: the queue reuses a group's branch name when a PR is queued again on the same base, and a run of the dropped group that was still going held the new group's run pending with no jobs (PR 18, 2026-12-03). Any other run: one at a time per ref
+  group: gate-${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}
 
 jobs:
   plan:
