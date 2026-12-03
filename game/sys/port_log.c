@@ -538,6 +538,7 @@ static int open_at(const char *path)
 int port_log_open_file(const char *path)
 {
     player_folder[0] = '\0';
+    log_file_path[0] = '\0';   /* port_log_dir speaks of port_log_open_in's log only */
     return open_at(path);
 }
 
@@ -577,21 +578,31 @@ int port_log_open_in(const char *player_dir)
     } else {
         move_old_logs(player, logs);
         snprintf(path, sizeof path, "%s/%s", logs, GAME_LOG_FILE);
-        snprintf(log_file_path, sizeof log_file_path, "%s", path);
-        if (open_at(path)) return 1;
+        if (open_at(path)) {
+            snprintf(log_file_path, sizeof log_file_path, "%s", path);
+            return 1;
+        }
         why = "the log could not be opened in the logs folder";
     }
     snprintf(path, sizeof path, "%s/%s", player, GAME_LOG_FILE);
-    snprintf(log_file_path, sizeof log_file_path, "%s", path);
     if (!open_at(path)) return 0;
+    snprintf(log_file_path, sizeof log_file_path, "%s", path);
     port_log("log: %s: this run's log is beside the player's files\n", why);
     return 1;
 }
 
 const char *port_log_file_path(void) { return log_file_path; }
 
+int port_log_dir(char *out, size_t cap)
+{
+    if (log_file_path[0] == '\0' || cap == 0) return 0;
+    dir_of(log_file_path, out, cap);
+    return 1;
+}
+
 void port_log_close_file(void)
 {
+    log_file_path[0] = '\0';
     if (file != NULL) fclose(file);
     file = NULL;
     drop_lock();
