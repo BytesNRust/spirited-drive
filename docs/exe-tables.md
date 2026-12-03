@@ -49,7 +49,7 @@ The file name is matched without regard to upper or lower case.
 ## What it says when something is wrong
 
 The game stops at start-up with one of these, and the same text goes to `spirited-drive.log` in the
-player folder (attach that file to a bug report):
+`logs` folder of the player folder (attach that file to a bug report):
 
 | Message | Meaning and fix |
 |---|---|

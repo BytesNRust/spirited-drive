@@ -614,8 +614,31 @@ static void test_logs_folder(void)
     rmdir(dir);
 }
 
+/* the logs folder cannot be made or opened (a file named "logs" is in the way): the run does not lose its log, it is beside the player's files as before and says why */
+static void test_logs_folder_unusable(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_nologs_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char blocker[260], cur[260], text[1024];
+    snprintf(blocker, sizeof blocker, "%s/logs", dir);
+    snprintf(cur, sizeof cur, "%s/spirited-drive.log", dir);
+    put(blocker, "not a folder\n");
+    port_log_set_verbose(0);
+    CHECK_EQ_INT(port_log_open_in(dir), 1);               /* the log opens, beside the player's files */
+    port_log("this run\n");
+    port_log_exit();
+    text_of(cur, text, sizeof text);
+    CHECK(strstr(text, "this run\nexit: clean\n") != NULL);
+    CHECK(strstr(text, "logs folder") != NULL);            /* and the log says why it is not in the logs folder */
+    CHECK(strstr(text, dir) == NULL);                     /* with no path of the player's */
+    port_log_close_file();
+    unlink(blocker);
+    remove_log_dir(dir);
+}
+
 int main(void)
 {
+    test_logs_folder_unusable();
     test_logs_folder();
     test_detail();
     test_five_runs();

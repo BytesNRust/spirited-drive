@@ -379,11 +379,23 @@ int port_log_open_in(const char *player_dir)
 #else
     (void)mkdir(logs, 0700);
 #endif
-    move_old_logs(player, logs);
-    snprintf(path, sizeof path, "%s/%s", logs, GAME_LOG_FILE);
     snprintf(player_folder, sizeof player_folder, "%s", player);
+    /* the folder cannot be made (a file of that name, no room, no right) or the log cannot be opened in it: the run keeps its log, beside the player's files as it was before, and says why */
+    const char *why = NULL;
+    if (!there(logs)) {
+        why = "the logs folder could not be made";
+    } else {
+        move_old_logs(player, logs);
+        snprintf(path, sizeof path, "%s/%s", logs, GAME_LOG_FILE);
+        snprintf(log_file_path, sizeof log_file_path, "%s", path);
+        if (open_at(path)) return 1;
+        why = "the log could not be opened in the logs folder";
+    }
+    snprintf(path, sizeof path, "%s/%s", player, GAME_LOG_FILE);
     snprintf(log_file_path, sizeof log_file_path, "%s", path);
-    return open_at(path);
+    if (!open_at(path)) return 0;
+    port_log("log: %s: this run's log is beside the player's files\n", why);
+    return 1;
 }
 
 const char *port_log_file_path(void) { return log_file_path; }
