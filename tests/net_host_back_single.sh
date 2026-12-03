@@ -14,7 +14,8 @@ trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user" "$work/shots"
 w() { printf '0:WAIT:%s:%s' "$1" "${2:-300}"; }   # 120 s timed out once on the gate's macOS ASan shard (169 s: the run's 49 s and one step sat out), a loaded Mac (305 ctests, -j); a step that is met leaves at once, so a quiet machine loses nothing
 nav="$(w mark:movie=),500:ESC,$(w mark:screen=game_mode),1500:DOWN,1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=network)"
-script="$nav,1000:ENTER,$(w mark:screen=central),3000:ESC,3000:Y,$(w mark:net_back=exit),2000:ESC,$(w mark:screen=game_mode),1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=central),4000:ESC,$(w mark:screen=game_mode)"
+script="$nav,1000:ENTER,$(w mark:screen=central),3000:ESC,$(w mark:yes_no),500:Y,$(w mark:net_back=exit),2000:ESC,$(w mark:screen=game_mode),1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=central),4000:ESC,$(w mark:screen=game_mode)"
+# the Y waits for the box (mark:yes_no: the box drains a key sent before it opens, which a fixed 3 s could lose on a loaded Mac)
 # the game stays in Game Mode when the script is done: it is stopped once the script says so (or after 600 s)
 (cd "$work" && exec env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
     timeout -k 5 600 "$bin" --data "$original" --user "$work/user" --net-port "${NET_PORT:-15590}" > "$work/log" 2>&1) &
