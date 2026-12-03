@@ -44,5 +44,5 @@ rm -f "$failed"
 FAKE_RC=0 run && fail "no LastTestsFailed.log should fail"
 
 # the real list exists and names the tests that dropped queue groups
-grep -qxF '^net_' "$src/tests/ci/retry-once.txt" || fail "tests/ci/retry-once.txt lost ^net_"
+grep -qxF '^net_host_back_single$' "$src/tests/ci/retry-once.txt" || fail "tests/ci/retry-once.txt lost net_host_back_single"
 echo "ctest_retry_once: ok"

@@ -340,7 +340,9 @@ for job in test test-macos; do
 done
 [ "$(grep -c 'actions: write' "$gate")" -eq 2 ] || fail "gate.yml grants actions: write outside its two test jobs"
 # listed flaky tests get one more try in the Gate's shards and in Checks' Linux job, never more
-[ "$(grep -c '|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt' "$gate")" -eq 2 ] || fail "gate.yml's Linux and macOS shards do not retry the listed flaky tests"
+has "$gate" "|| { [ \"\${{ matrix.build }}\" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }"
+has "$gate" "|| { [ \"\${{ matrix.build }}\" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }"
+[ "$(grep -c 'sh tools/ctest_retry_once.sh' "$gate")" -eq 2 ] || fail "gate.yml retries flaky tests somewhere else than the release and tests shards"
 has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest"
 # Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
