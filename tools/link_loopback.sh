@@ -157,8 +157,10 @@ if [ -n "$why" ]; then
 fi
 if [ "$mode" = warrior ]; then
     # the client picks its car once seated: from the start car (6) two steps up the arrows' list, which holds the Warrior only when the session's host offers it
+    # each click waits for the car mark its arrow logs (mark:car=N, the click's own reaction), so a slow machine does not get the next click on top of the last one, and a pick that did
+    # not take ends the step with the missing mark named in the log ("input script: step N timed out: mark:car=")
     picks=""
-    for _ in 1 2; do picks="$picks,900:CLICK:320:195"; done
+    for _ in 1 2; do picks="$picks,900:CLICK:320:195,$(wait_for mark:car= "$step_timeout")"; done
     host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${WARRIOR_WAIT:-25000}:CLICK:40:450"
     client="$client,$(wait_for mark:screen=central "$step_timeout"),6000:SHOT:pre$picks,1000:SHOT:picked"
 fi
@@ -211,6 +213,7 @@ run() {  # name script port [args...]
     echo $? >"$out/$name/rc"
 }
 
+logged_marks() { grep -a "^$1" "$out/$2/log" 2>/dev/null | tr "\n" " " | cut -c1-120; }   # the lines a machine logged that start with $1, for a verdict that says what it saw
 logged() { local n; n=$(grep -ac "^$1" "$out/$2/log" 2>/dev/null || true); echo "${n:-0}"; }   # how many times a machine logged a line of its own (at the start of a line: the script's own "waiting for mark:..." lines do not count)
 
 # waits (at most `limit` s) until `test` (a command) holds; false on a machine's step timing out, a machine's other failure, or the limit
@@ -367,6 +370,7 @@ for name in $machines; do
     rc=$(cat "$out/$name/rc")
     ends=$(logged mark:race_over "$name")
     verdict=PASS
+    why_not=""
     case $mode in
     finish | continue) [ "$ends" -ge "$races" ] || verdict=FAIL ;;
     setup)    [ "$ends" -ge 1 ] || verdict=FAIL   # the client's panel was up when the host's start took it away
@@ -375,8 +379,9 @@ for name in $machines; do
               # the client's arrows: the Warrior (car 11) reached, or gone past (back to car 0), as the host's setting says
               if [ "$name" != host ]; then
                   reached=$(logged mark:car=11 "$name")
-                  if [ "${WARRIOR_EXPECT:-yes}" = yes ]; then [ "$reached" -ge 1 ] || verdict=FAIL
-                  else [ "$reached" = 0 ] && [ "$(logged mark:car=0 "$name")" -ge 1 ] || verdict=FAIL; fi
+                  if [ "${WARRIOR_EXPECT:-yes}" = yes ]; then [ "$reached" -ge 1 ] || { verdict=FAIL; why_not="$name never logged mark:car=11 (the Warrior was not reached); its car marks: $(logged_marks mark:car= "$name")"; }
+                  elif [ "$reached" != 0 ]; then verdict=FAIL; why_not="$name reached the Warrior (mark:car=11) though the host has it off; its car marks: $(logged_marks mark:car= "$name")"
+                  elif [ "$(logged mark:car=0 "$name")" -lt 1 ]; then verdict=FAIL; why_not="$name never logged mark:car=0 (the arrows did not go past the last car); its car marks: $(logged_marks mark:car= "$name")"; fi
               fi ;;
     quit*)    [ "$ends" -ge 1 ] && [ "$rc" = 0 ] || verdict=FAIL ;;
     stay)     [ "$ends" -ge 1 ] || verdict=FAIL
@@ -441,6 +446,7 @@ for name in $machines; do
     [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
+    [ -z "$why_not" ] || { echo "FAIL: $why_not"; echo "GATE-LOG: link_loopback $mode: $why_not"; }
 done
 grep -a "race over" "$out/host/log" || true
 if [ "$fail" != 0 ]; then
