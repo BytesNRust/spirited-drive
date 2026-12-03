@@ -86,9 +86,26 @@ static int32_t deliver(NetPacketHandle *h, const uint8_t *data, uint32_t n)
     return 1;
 }
 
+/* A wait is bounded by the clock, not by a count of yields: a yield is a 1 ms sleep and both ends' service, and on a loaded machine a count runs out
+ * before the datagram it waits for (a bye is sent once) is heard */
+enum { WAIT_MS = 10000 };
+
+static uint32_t wall_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint32_t)(t.tv_sec * 1000 + t.tv_nsec / 1000000);
+}
+
+#define WAIT_WHILE(cond)                                                    \
+    do {                                                                    \
+        const uint32_t began_ = wall_ms();                                  \
+        while ((cond) && wall_ms() - began_ < WAIT_MS) yield(NULL);         \
+    } while (0)
+
 static int wait_for(const uint32_t *n)
 {
-    for (int i = 0; i < 2000 && *n == 0; i++) yield(NULL);
+    WAIT_WHILE(*n == 0);
     return *n != 0;
 }
 
@@ -253,7 +270,7 @@ static void test_close_inside(int opening)
         CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
         CHECK_EQ_INT(net_runtime_send(&host, &hh, (const uint8_t *)"one", 4), 1);
         CHECK_EQ_INT(net_runtime_send(&host, &hh, (const uint8_t *)"two", 4), 1);
-        for (int i = 0; i < 2000 && !closed_inside; i++) yield(NULL);
+        WAIT_WHILE(!closed_inside);
         CHECK_EQ_INT(closed_inside, 1);
         for (int i = 0; i < 20; i++) yield(NULL);
         CHECK(ch.conn == NULL);
@@ -331,7 +348,7 @@ static void test_handle_filled_again(void)
         CHECK(hh.conn != NULL && hh.open != 0);
         CHECK_EQ_INT(net_runtime_close(&client, &ch), 1);
         CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s) >= 0, 1);
-        for (int i = 0; i < 2000 && hh.open != 0; i++) yield(NULL);
+        WAIT_WHILE(hh.open != 0);
         CHECK(hh.open == 0 && hh.conn != NULL);
     }
 
@@ -368,13 +385,13 @@ static void start_pair(int linked)
     if (!linked) return;
     ch.deliver = deliver;
     CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
-    for (int i = 0; i < 2000 && (hh.conn == NULL || hh.open == 0); i++) yield(NULL);
+    WAIT_WHILE((hh.conn == NULL || hh.open == 0));
     CHECK(hs.s.word_a4 != 0 && cs.s.word_a4 != 0);
 }
 
 static int client_left_the_game(void)
 {
-    for (int i = 0; i < 1000 && cs.s.joined != 0; i++) yield(NULL);
+    WAIT_WHILE(cs.s.joined != 0);
     return cs.s.joined == 0;
 }
 
@@ -414,7 +431,7 @@ static void test_reopen_after_race(void)
     hs.s.server->params[0x40] = NET_MOST_PLAYERS;   /* the game's own: one more than the entries (NET_PLAYERS), as the host's params say */
     CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
     CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);   /* the only guest left in the race */
-    for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
+    WAIT_WHILE(hs.s.server->players != 0);
     CHECK_EQ_INT(hs.s.server->players, 0);
 
     Found f = { 0 };
@@ -464,7 +481,7 @@ static void test_reopen_with_links(void)
     CHECK_EQ_INT(net_runtime_close(&client, &ch), 1);   /* the guest is another machine: its packet layer is not the host's */
     net_runtime_shutdown(&host);
     CHECK(hh.conn == NULL && ch.conn == NULL);
-    for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
+    WAIT_WHILE(hs.s.server->players != 0);
     CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 1);
 
     Found f = { 0 };
@@ -478,7 +495,7 @@ static void test_reopen_with_links(void)
     memcpy(client_peer, cs.s.address, NET_ADDRESS);
     host_opening = 0;
     CHECK_EQ_INT(net_runtime_open(&client, &ch, 0x20, 0, 0xfa, 6), 1);
-    for (int i = 0; i < 2000 && (hh.conn == NULL || hh.open == 0); i++) yield(NULL);
+    WAIT_WHILE((hh.conn == NULL || hh.open == 0));
     CHECK(hh.conn != NULL && hh.open != 0);
     CHECK_EQ_INT(net_runtime_send(&client, &ch, (const uint8_t *)"again", 6), 1);
     got_n[0] = 0;
@@ -496,7 +513,7 @@ static void test_guest_goodbye_kept(void)
     uint8_t other[NET_ADDRESS] = { 9 };
     CHECK_EQ_INT(net_runtime_took_bye(&host, host_peer), 0);   /* nothing said yet */
     CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);
-    for (int i = 0; i < 1000 && hs.s.server->players != 0; i++) yield(NULL);
+    WAIT_WHILE(hs.s.server->players != 0);
     CHECK_EQ_INT(hs.s.server->players, 0);
     CHECK_EQ_INT(net_runtime_took_bye(&host, other), 0);   /* another address was never heard */
     CHECK_EQ_INT(net_runtime_took_bye(&host, host_peer), 1);
