@@ -266,6 +266,20 @@ has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
 has "$repo/.github/workflows/checks.yml" "  merge_group:"
 chk=$repo/.github/workflows/checks.yml
+# the link game's Warrior cases run in Nightly Checks only, never in the Gate: one job there holds the CD's data, runs the script and prints no test's output
+nightly=$repo/.github/workflows/nightly-checks.yml
+has "$nightly" "  warrior-link:"
+has "$nightly" "    environment: cd-data"
+has "$nightly" "    if: github.ref == 'refs/heads/main'"
+has "$nightly" 'run: nix develop -c bash tools/link_loopback_warrior.sh build'
+[ "$(grep -c 'environment: cd-data' "$nightly")" -eq 1 ] || fail "nightly-checks.yml has another job with the CD's data than warrior-link"
+[ "$(grep -c 'uses: ./.github/actions/cd-data' "$nightly")" -eq 1 ] || fail "nightly-checks.yml fetches the CD's data in more than one job"
+wl=$(awk '/^  warrior-link:/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { on = 0 } on' "$nightly" | grep -vE '^ *#')
+printf '%s\n' "$wl" | grep -qE 'upload-artifact|--output-on-failure|cache/save|ctest| -VV? ' && fail "warrior-link prints a test's output, or saves something made from the data"
+printf '%s\n' "$wl" | grep -A1 'Delete the CD data' | grep -q 'if: always()' || fail "warrior-link does not delete the CD's data when it fails"
+printf '%s\n' "$wl" | awk '/uses: .\/.github\/actions\/cd-data/ { f = NR } /uses: actions\/checkout/ { c = NR } /cachix|actions\/cache/ { if (!x) x = NR } END { exit !(c && f && f > c && (!x || f < x)) }' || fail "warrior-link's data step is not right after the checkout and before any other action"
+grep -q 'link_loopback_warrior' "$gate" && fail "gate.yml runs the Warrior's link cases: they are for Nightly Checks only"
+[ ! -f "$repo/tools/link_loopback_warrior.sh" ] || grep -q 'warrior' "$repo/tools/link_loopback.sh" || fail "tools/link_loopback_warrior.sh calls a mode link_loopback.sh does not have"
 # the queue's group branches (gh-readonly-queue/...) get their merge_group run only: a workflow that runs on every branch push must leave them out, or its push run (same ref, same concurrency group)
 # cancelled the queue's Checks and failed PR 18's first try; and no concurrency group lets anything cancel a queue run
 for f in "$repo"/.github/workflows/*.yml; do
