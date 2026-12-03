@@ -7,6 +7,8 @@
 #ifndef TNFS_GALLERY_LAYOUT_H
 #define TNFS_GALLERY_LAYOUT_H
 
+#include "game/frontend/ui_kit_metrics.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -31,11 +33,11 @@ enum {
     /* the SETUP panel when it is open (a modal over the page's middle): two columns (owner 2026-11-19), the labels in the first, as wide as the widest
      * label, and in the second, after GL_SETUP_COL_GAP of air, the selectors and the values: a Color or Skin row is its left arrow, the preview box
      * next to it, the name in a span GL_SETUP_NAME_W wide and the right arrow; a switch's value begins at the second column. The widths come from
-     * measuring the texts (the main face at 7/8), checked by tests/test_setup_choice.c: LABEL_COL_W is "Traction control", NAME_W the widest colour
+     * measuring the texts (the main face at the kit's item size), checked by tests/test_setup_choice.c: LABEL_COL_W is "Traction control", NAME_W the widest colour
      * name of the CD's cars ("30th Anniversary Lavender") with a little air, so no name is drawn smaller. The panel's width is their sum with its
      * margins and it is centred on the screen, rows from GL_SETUP_ROW0 down by GL_SETUP_STEP */
-    GL_SETUP_LABEL_X = 14, GL_SETUP_FONT_NUM = 7, GL_SETUP_FONT_DEN = 8,   /* the rows in the main face at 7/8, as Options' */
-    GL_SETUP_LABEL_COL_W = 176, GL_SETUP_COL_GAP = 24, GL_SETUP_NAME_W = 288,
+    GL_SETUP_LABEL_X = 14, GL_SETUP_FONT_NUM = UI_ITEM_NUM, GL_SETUP_FONT_DEN = UI_ITEM_DEN,   /* the rows at the CD's Options' size: 11 capital rows (ui_kit_metrics.h, E9) */
+    GL_SETUP_LABEL_COL_W = 185, GL_SETUP_COL_GAP = 24, GL_SETUP_NAME_W = 299,
     GL_SETUP_PREVIEW_W = 20, GL_SETUP_PREVIEW_H = 12,
     GL_SETUP_CHOICE_GAP = 6,  /* the preview box's own gap to the left arrow, and the name's to the box and to the right arrow */
     GL_SETUP_COL2_X = GL_SETUP_LABEL_X + GL_SETUP_LABEL_COL_W + GL_SETUP_COL_GAP,   /* the second column, in the panel */
