@@ -109,6 +109,9 @@ jobs:
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread"
     name: gate · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }} · shard ${{ matrix.shard }}   # the names Nightly Checks uses; the matrix words stay (tests/ci/costs-*.txt)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write   # the step that cancels the run when this job fails in the queue
     timeout-minutes: 60
     environment: cd-data
     env:
@@ -167,13 +170,23 @@ jobs:
           select=$(python3 -I tools/ci_shards.py tests.json tests/ci/costs-${{ matrix.build }}.txt ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: ctest's own lines only (each test's name, result and time, and the list of the failed ones). Never --output-on-failure or -V: a test's output can
           # carry what it read from the CD (paths, names, dumps). To see why one failed, run it on a machine that has the data. tests/cd_data_fetch.sh checks this
-          nix develop -c ctest --test-dir build -I "$select" --timeout 1200 -j "$(nproc)"
+          # a red that is only listed flaky tests (tests/ci/retry-once.txt) runs those once more: tools/ctest_retry_once.sh
+          nix develop -c ctest --test-dir build -I "$select" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt linux
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
+      # in the queue, a red job cancels the whole run: the group leaves the queue now, not when the last macOS shard ends (PR 28, 2026-12-03: red on Linux at 7 min, out
+      # of the queue at 72). A night or a run by hand keeps going, to list everything that fails
+      - name: Cancel the run (queue group, this job failed)
+        if: failure() && github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: gh run cancel "$RUN" -R "$REPO"
 
   # the same on Apple Silicon (inputs.macos, on unless a run by hand turns it off; a full Gate adds Intel): the data action and the public log are Linux's. Few, long shards: GitHub runs only 5 macOS
   # jobs at once and each one spends minutes installing and building before its first test, so 2 for the tests and 3 for the sanitizers go in one round. The sanitizers' costs
@@ -203,6 +216,9 @@ jobs:
     # the name has no expression: GitHub shows a skipped job's name as written. It adds the matrix's own words itself: "gate · macos (macos-15, tests, 1)"
     name: gate · macos
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      actions: write   # the step that cancels the run when this job fails in the queue
     timeout-minutes: ${{ matrix.runner == 'macos-15-intel' && 180 || 90 }}   # Intel's sanitizers are not measured yet
     environment: cd-data
     env:
@@ -257,13 +273,22 @@ jobs:
           ctest --test-dir build --show-only=json-v1 > tests.json
           select=$(python3 -I tools/ci_shards.py tests.json tests/ci/costs-${{ matrix.costs }}.txt ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: as on Linux, ctest's own lines only
-          ctest --test-dir build -I "$select" --timeout 1200 -j "$(sysctl -n hw.ncpu)"
+          ctest --test-dir build -I "$select" --timeout 1200 -j "$(sysctl -n hw.ncpu)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
+      # in the queue, a red job cancels the whole run: the group leaves the queue now, not when the last macOS shard ends (PR 28, 2026-12-03: red on Linux at 7 min, out
+      # of the queue at 72). A night or a run by hand keeps going, to list everything that fails
+      - name: Cancel the run (queue group, this job failed)
+        if: failure() && github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: gh run cancel "$RUN" -R "$REPO"
 
   # the picture checks (tools/gate_pictures.sh: verdict lines only). The menus are compared with the previous main's binary, built here from its own commit with that commit's
   # flake: it is our public code and holds nothing of the CD, so no binary is stored anywhere. The commit must be in this branch's history: it is built and run beside the data

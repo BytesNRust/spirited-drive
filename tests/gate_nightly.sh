@@ -333,5 +333,17 @@ has "$rel" 'sh tools/gate_release_green.sh "$GITHUB_SHA"'
 awk '/^  on-main:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: read/ { p = 1 } on && /gate_release_green\.sh/ { g = 1 } END { exit !(p && g) }' "$rel" ||
     fail "release.yml's job on-main does not ask for the commit's green runs with 'actions: read'"
 
+# the queue's speed (2026-12-03): a red Gate job in the queue cancels the run at once (both test jobs, with the right to cancel and nothing more), only in the queue
+for job in test test-macos; do
+    awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      actions: write/ { w = 1 } on && /if: failure\(\) && github.event_name == .merge_group.$/ { i = 1 } on && /run: gh run cancel "\$RUN" -R "\$REPO"/ { c = 1 } END { exit !(w && i && c) }' "$gate" ||
+        fail "gate.yml's job $job does not cancel the run when it fails in the queue"
+done
+[ "$(grep -c 'actions: write' "$gate")" -eq 2 ] || fail "gate.yml grants actions: write outside its two test jobs"
+# listed flaky tests get one more try in the Gate's shards and in Checks' Linux job, never more
+[ "$(grep -c '|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt' "$gate")" -eq 2 ] || fail "gate.yml's Linux and macOS shards do not retry the listed flaky tests"
+has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest"
+# Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
+has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
+
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
