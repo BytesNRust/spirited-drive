@@ -271,9 +271,16 @@ jobs:
       - name: Test (this shard's)
         run: |
           ctest --test-dir build --show-only=json-v1 > tests.json
-          select=$(python3 -I tools/ci_shards.py tests.json tests/ci/costs-${{ matrix.costs }}.txt ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
+          costs=tests/ci/costs-${{ matrix.costs }}.txt skip=""
+          # the queue's sanitizer shards skip the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt): they wait on the clock of a loaded runner. They run in macOS release, in Linux ASan and in the
+          # night's full Gate on macOS ASan; a push to gate-candidate, a night and a run by hand run every test
+          if [ "${{ matrix.build }}" = sanitizers ] && [ "${{ github.event_name }}" = merge_group ]; then
+            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-queue.txt") || exit 1
+            costs="$RUNNER_TEMP/costs-queue.txt"
+          fi
+          select=$(python3 -I tools/ci_shards.py tests.json "$costs" ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: as on Linux, ctest's own lines only
-          ctest --test-dir build -I "$select" --timeout 1200 -j "$(sysctl -n hw.ncpu)" || { [ "${{ matrix.build }}" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }   # tests shards only, as on Linux
+          ctest --test-dir build -I "$select" ${skip:+-E "$skip"} --timeout 1200 -j "$(sysctl -n hw.ncpu)" || { [ "${{ matrix.build }}" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }   # tests shards only, as on Linux
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
