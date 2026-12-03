@@ -19,5 +19,5 @@ void why_disabled(const char *why)
 {
     if (why == nullptr || why[0] == '\0' || !ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) return;
     why_disabled_keep(why);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", why);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", why);   // (ForTooltip lets a disabled item be hovered)
 }

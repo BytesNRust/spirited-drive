@@ -141,10 +141,12 @@ static void group_row(App *a)
                                          "its sides change over.");
     ImGui::SameLine();
     if (ImGui::Button("Mirror F/B")) app_mirror_points(a, 1);
+    ui_probe("mirror_fb");
     why_disabled(run ? nullptr : why);
     if (run) ImGui::SetItemTooltip("%s", "Reflects the selected points about the line square to the road at the first of them: the run folds back.");
     ImGui::SameLine();
     if (ImGui::Button("Reverse")) app_reverse_points(a);
+    ui_probe("reverse");
     why_disabled(run ? nullptr : why);
     if (run) ImGui::SetItemTooltip("%s", "The selected points are travelled the other way, from where the first of them is (all points: the road is driven "
                                          "the other way); its sides change over.");
