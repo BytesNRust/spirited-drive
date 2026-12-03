@@ -160,3 +160,14 @@ UiFootLayout ui_foot_layout(UiFootWord left, UiFootWord right, const UiFootWord 
     }
     return l;
 }
+
+/* E9, the tile (ui_kit.h) */
+int ui_tile_next_x(UiTileRect outer, int gap) { return outer.x + outer.w + gap; }
+
+int ui_tile_next_y(UiTileRect outer, int gap) { return outer.y + outer.h + gap; }
+
+void ui_tile_shadow_rects(UiTileRect outer, UiTileRect strips[2])
+{
+    strips[0] = (UiTileRect){ outer.x + outer.w, outer.y + UI_TILE_SHADOW, UI_TILE_SHADOW, outer.h };
+    strips[1] = (UiTileRect){ outer.x + UI_TILE_SHADOW, outer.y + outer.h, outer.w - UI_TILE_SHADOW, UI_TILE_SHADOW };
+}

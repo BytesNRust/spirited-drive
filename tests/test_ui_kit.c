@@ -182,6 +182,48 @@ static void test_the_foot_has_its_margins_and_a_centred_group(void)
     CHECK_EQ_INT(tight.mid_x[0] + mid[0].lead, 10 + left.w - left.lead - left.trail);
 }
 
+/* E9, the tile: the CD's frame, shadow and gaps (ui_kit_metrics.h, measured on the Showcase and Control Central: notes/captures/tiles-2026-12-03/tile-survey.md) */
+static void test_the_tile_metrics_are_the_cds(void)
+{
+    CHECK_EQ_INT(UI_TILE_FRAME, 2);
+    CHECK_EQ_INT(UI_TILE_SHADOW, 6);
+    CHECK_EQ_INT(UI_TILE_GAP_SHOWCASE, 4);        /* Performance's bottom frame ends row 203, Video's frame starts 208 */
+    CHECK_EQ_INT(UI_TILE_GAP_CENTRAL_SIDE, 7);    /* Player's frame ends column 331, Opponent's starts 339 */
+    CHECK_EQ_INT(UI_TILE_GAP_CENTRAL_STACK, 12);  /* Opponent's frame ends row 240, Location's starts 253 */
+    CHECK_EQ_INT(UI_TILE_LIT_RGB, 0xfccc00);
+    CHECK_EQ_INT(UI_TILE_FRAME_RGB, 0x000000);
+}
+
+static void test_a_neighbour_stands_the_gap_from_the_frame(void)
+{
+    const UiTileRect host = { 19, 112, 288, 130 };
+    CHECK_EQ_INT(ui_tile_next_x(host, 7), 19 + 288 + 7);
+    CHECK_EQ_INT(ui_tile_next_y(host, 12), 112 + 130 + 12);
+    /* the CD's Showcase: Performance 308,79 221x123 and its frame, Video 4 free pixels under it */
+    const UiTileRect perf = { 308 - UI_TILE_FRAME, 79 - UI_TILE_FRAME, 221 + 2 * UI_TILE_FRAME, 123 + 2 * UI_TILE_FRAME };
+    CHECK_EQ_INT(ui_tile_next_y(perf, UI_TILE_GAP_SHOWCASE) + UI_TILE_FRAME, 210);   /* Video's picture begins row 210 (frame rows 208-209) */
+}
+
+static void test_the_shadow_is_two_strips_with_a_square_corner(void)
+{
+    const UiTileRect tile = { 19, 112, 288, 130 };
+    UiTileRect s[2];
+    ui_tile_shadow_rects(tile, s);
+    /* right of the tile, from UI_TILE_SHADOW below its top, as tall as the tile */
+    CHECK_EQ_INT(s[0].x, 19 + 288);
+    CHECK_EQ_INT(s[0].y, 112 + UI_TILE_SHADOW);
+    CHECK_EQ_INT(s[0].w, UI_TILE_SHADOW);
+    CHECK_EQ_INT(s[0].h, 130);
+    /* under the tile, from UI_TILE_SHADOW in from its left, as far as the right strip (no pixel is in both) */
+    CHECK_EQ_INT(s[1].x, 19 + UI_TILE_SHADOW);
+    CHECK_EQ_INT(s[1].y, 112 + 130);
+    CHECK_EQ_INT(s[1].w, 288 - UI_TILE_SHADOW);
+    CHECK_EQ_INT(s[1].h, UI_TILE_SHADOW);
+    CHECK_EQ_INT(s[1].x + s[1].w, s[0].x);
+    /* the shadow's box is the tile moved by UI_TILE_SHADOW both ways: its area less the tile's overlap with it */
+    CHECK_EQ_INT(s[0].w * s[0].h + s[1].w * s[1].h, 288 * 130 - (288 - UI_TILE_SHADOW) * (130 - UI_TILE_SHADOW));
+}
+
 int main(void)
 {
     test_the_foot_has_its_margins_and_a_centred_group();
@@ -197,5 +239,8 @@ int main(void)
     test_the_triangles_point_outwards();
     test_the_gaps_are_the_cds();
     test_a_wide_label_is_not_given_triangles_on_its_text();
+    test_the_tile_metrics_are_the_cds();
+    test_a_neighbour_stands_the_gap_from_the_frame();
+    test_the_shadow_is_two_strips_with_a_square_corner();
     return TEST_REPORT();
 }

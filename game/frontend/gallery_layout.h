@@ -7,6 +7,8 @@
 #ifndef TNFS_GALLERY_LAYOUT_H
 #define TNFS_GALLERY_LAYOUT_H
 
+#include "game/frontend/ui_kit_metrics.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -18,7 +20,7 @@ enum {
     /* the band's patch: the band's texture from BAND_FROM_X, mirrored, over 0 .. BAND_W - 1 */
     GL_BAND_W = 285, GL_BAND_H = 56, GL_BAND_FROM_X = 300, GL_BLUR_R = 6,   /* the strip over the title line is blurred by a box of 2 * GL_BLUR_R + 1 */
     /* FRAME px of black outside every tile; SHADOW px down and right, the depth of every shadow on the page */
-    GL_FRAME = 2, GL_SHADOW = 6,
+    GL_FRAME = UI_TILE_FRAME, GL_SHADOW = UI_TILE_SHADOW,   /* the kit's tile style (ui_kit_metrics.h E9): one set of numbers for every tile */
     /* the tiles (the CD pages' rectangles minus their two-pixel frame, measured on the pixels of the CD's page: the frame plus this picture is the CD tile's rectangle): Performance's big photo, General's figures, Video's small photo,
      * History's text, and the place of Color (the CD's Color tile) */
     GL_PERF_X = 308, GL_PERF_Y = 79, GL_PERF_W = 221, GL_PERF_H = 123,
