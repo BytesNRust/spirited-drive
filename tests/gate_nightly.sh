@@ -266,6 +266,22 @@ has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
 has "$repo/.github/workflows/checks.yml" "  merge_group:"
 chk=$repo/.github/workflows/checks.yml
+# the queue's group branches (gh-readonly-queue/...) get their merge_group run only: a workflow that runs on every branch push must leave them out, or its push run (same ref, same concurrency group)
+# cancelled the queue's Checks and failed PR 18's first try; and no concurrency group lets anything cancel a queue run
+for f in "$repo"/.github/workflows/*.yml; do
+    if grep -vE '^ *#' "$f" | grep -qE "branches: \['\*\*'"; then
+        grep -vE '^ *#' "$f" | grep -qF "'!gh-readonly-queue/**'" || fail "$(basename "$f") runs on every branch push but not without gh-readonly-queue/**"
+    fi
+done
+has "$chk" "  group: checks-\${{ github.event_name == 'merge_group' && 'queue-' || '' }}\${{ github.ref }}"
+has "$chk" "  cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
+has "$repo/.github/workflows/owner-ok.yml" "  cancel-in-progress: \${{ github.event_name != 'merge_group' }}"
+for f in "$repo"/.github/workflows/*.yml; do
+    # a workflow that cancels in progress and runs on merge_group must not cancel that event's run
+    grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
+    line=$(grep -vE '^ *#' "$f" | grep -E '^  cancel-in-progress:' || true)
+    case $line in '' | *merge_group*) ;; *) fail "$(basename "$f") can cancel a merge_group run: $line" ;; esac
+done
 has "$chk" "run: sh tools/checks_docs_only.sh >> \"\${GITHUB_OUTPUT:?}\""
 grep -A1 '^  pull_request:' "$chk" | grep -q paths-ignore && fail "checks.yml has a paths-ignore on pull_request: a docs-only PR would not report its required jobs"
 # the three required jobs report on every pull request: each waits for "changes" and skips on docs only

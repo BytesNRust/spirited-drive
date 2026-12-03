@@ -22,7 +22,7 @@ name: Checks
 
 on:
   push:
-    branches: ['**', '!gate-candidate']
+    branches: ['**', '!gate-candidate', '!gh-readonly-queue/**']   # the queue's group branches get their merge_group run only: a push run on the same branch cancelled it (PR 18, 2026-12-03)
     paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
   pull_request:   # no path filter: the three required jobs must report on every pull request or the queue cannot take a docs-only one; the job changes below skips them then
   merge_group:   # the merge queue's group (no paths filter exists for it): everything a pull request gets
@@ -32,9 +32,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name == 'merge_group' && 'queue-' || '' }}${{ github.ref }}   # a queue group's run has a group of its own
   # a newer push to a branch cancels the older run; on main every commit's run stays (main saves the caches)
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}   # nothing cancels a queue group's run
 
 jobs:
   # Is this pull request docs-only (tools/checks_docs_only.sh)? Then the three required jobs below are skipped, which counts as passed. Any other event runs everything.
