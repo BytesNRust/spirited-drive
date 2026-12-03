@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <em>The Need for Speed</em> Special Edition (1996), rebuilt to run natively on modern machines.<br/>
+  <em>The Need for Speed</em> Special Edition (1996) on a new open-source engine.<br/>
   Play it as it was, on a modern screen, or restomodded.
 </p>
 
