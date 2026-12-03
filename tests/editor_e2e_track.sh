@@ -50,6 +50,24 @@ python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); 
 python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); sys.exit(0 if any(x.get('point') == 3 and x.get('bank_deg') == 5.0 for x in k) else 1)" \
     "$work/loop/trace.json" || fail "the bank set on point 3 is not in trace.json: $(cat "$work/loop/trace.json")"
 
+# 2c1. A greyed button says why when the pointer is on it (ui-tip prints what it showed): Insert and Remove with no point taken, Mirror L/R, Mirror F/B and Reverse on points with
+# a gap between them, Install before any Build; the same buttons enabled say nothing (Build, and Install once Build has made the package); the reasons for a running install
+# (Build and Install while the game installs) are not walked: the installer finishes within a frame or two of the click, too fast for a pointer to arrive
+tipper="$work/tipper"
+mkdir -p "$tipper" && echo "profile=restomod" > "$tipper/port.cfg"
+"$editor" "$work/loop" --user "$tipper" --game "$tnfs" --window 1280x960 --frames 2 --steps ui-focus:Points,ui-tip:points_insert,ui-tip:points_remove,click:0,ui-tip:points_insert,ui-tip:points_remove,cmd-click:2,ui-tip:mirror_lr,ui-tip:mirror_fb,ui-tip:reverse,click:0,shift-click:1,ui-tip:mirror_lr,ui-tip:mirror_fb,ui-tip:reverse,ui-focus:Project,ui-tip:track_install,build,ui-tip:track_install,ui-tip:track_build \
+    >"$work/log" 2>&1 || fail "the reasons on greyed buttons: $(cat "$work/log")"
+grep '^ui tip: ' "$work/log" | sed 's/^ui tip: //' > "$work/tips"
+tip() { sed -n "${1}p" "$work/tips"; }
+[ "$(sed -n '$=' "$work/tips")" = 13 ] || fail "not every ui-tip came: $(cat "$work/tips")"
+n=0
+for want in "points_insert: Select a point first" "points_remove: Select a point first" "points_insert: none" "points_remove: none" \
+    "mirror_lr: Select a run of points without gaps" "mirror_fb: Select a run of points without gaps" "reverse: Select a run of points without gaps" \
+    "mirror_lr: none" "mirror_fb: none" "reverse: none" "track_install: Build first" "track_install: none" "track_build: none"; do
+    n=$((n + 1))
+    case "$(tip $n)" in "$want"*) ;; *) fail "ui-tip $n: wanted '$want', got '$(tip $n)'" ;; esac
+done
+
 # 2c2. Heights (dep95): a height set on points 1 and 2 as the Points window's h cell and the profile set it (a tenth of a metre) is saved as trace.json version 5 with
 # [x, z, h] points; put back to 0 the project is saved as it was before heights (no triples)
 "$editor" "$work/hill" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (hill): $(cat "$work/log")"

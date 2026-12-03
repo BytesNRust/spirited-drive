@@ -12,6 +12,7 @@ Entry g_table[160];
 int g_count = 0;
 char g_scope[32] = "";
 int g_same_ids = -1;
+char g_why[200] = "";
 
 }   // namespace
 
@@ -69,3 +70,7 @@ extern "C" void ui_probe_focus(const char *window)
 {
     ImGui::SetWindowFocus(window);
 }
+
+void why_disabled_keep(const char *text) { snprintf(g_why, sizeof g_why, "%s", text); }
+void why_disabled_forget(void) { g_why[0] = '\0'; }
+const char *why_disabled_seen(void) { return g_why[0] != '\0' ? g_why : "none"; }
