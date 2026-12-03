@@ -787,6 +787,7 @@ static void test_sweep_leaves_the_rest(void)
         port_log("run %d\n", run);
         port_log_exit();
     }
+    port_log_close_file();   /* the last run's log and its lock are still open here, and Windows opens the lock file shared with nobody: the kept files are read once they are closed */
     for (size_t i = 0; i < sizeof keep / sizeof keep[0]; i++) {
         snprintf(other, sizeof other, "%s/%s", dir, keep[i]);
         CHECK(strcmp(text_of(other, text, sizeof text), "kept\n") == 0);
