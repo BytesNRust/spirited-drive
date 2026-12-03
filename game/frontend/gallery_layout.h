@@ -28,7 +28,7 @@ enum {
     GL_MECH_X = 84, GL_MECH_Y = 328, GL_MECH_W = 250, GL_MECH_H = 83,   /* Mechanical's (owner 2026-11-19: power, weight and their ratio over General's panel); the CD's page has its picture there */
     GL_VID_X = 308, GL_VID_Y = 210, GL_VID_W = 135, GL_VID_H = 110,
     GL_HIST_X = 451, GL_HIST_Y = 247, GL_HIST_W = 163, GL_HIST_H = 118,
-    GL_COL_X = 59, GL_COL_Y = 99, GL_COL_W = 151, GL_COL_H = 56,
+    GL_COL_X = 59, GL_COL_Y = 99, GL_COL_W = 151, GL_COL_H = 60,
     GL_ARROW_W = 9, GL_ARROW_H = 14, GL_ARROW_IN = 8,
     /* the SETUP panel when it is open (a modal over the page's middle): two columns (owner 2026-11-19), the labels in the first, as wide as the widest
      * label, and in the second, after GL_SETUP_COL_GAP of air, the selectors and the values: a Color or Skin row is its left arrow, the preview box

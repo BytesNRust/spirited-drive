@@ -64,7 +64,7 @@ typedef struct ShowcaseOps {
 /* the Video tile on the CD's pages: its frame's outer rectangle (a 2-pixel frame round the 135 x 110 picture) */
 enum { SHOWCASE_TILE_X = 306, SHOWCASE_TILE_Y = 208, SHOWCASE_TILE_W = 139, SHOWCASE_TILE_H = 114 };
 /* port (owner 2026-11-27): 4 rows free above General's frame (row 165), as between the CD page's tiles */
-enum { VARIANT_LEFT = 57, VARIANT_RIGHT = 211, VARIANT_TOP = 97, VARIANT_BOTTOM = 156 };
+enum { VARIANT_LEFT = 57, VARIANT_RIGHT = 211, VARIANT_TOP = 97, VARIANT_BOTTOM = 160 };
 
 typedef struct ShowcasePlus {
     /* the tile on the screen's picture, lit or dark; `palette` (8 bits a channel) is the page's, every colour the art needs is its nearest */

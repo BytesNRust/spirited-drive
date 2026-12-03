@@ -21,7 +21,7 @@
 #include <string.h>
 
 enum {
-    SHADOW = 4, BORDER = 2, LIT_COLOUR = 0xe8b800, DARK_COLOUR = 0x141414, SHADOW_COLOUR = 0x181c10, CREAM_RGB = 0xe8d3b7, YELLOW_RGB = 0xffce06,
+    BORDER = 2, LIT_COLOUR = 0xe8b800, DARK_COLOUR = 0x141414, SHADOW_COLOUR = 0x000000, CREAM_RGB = 0xe8d3b7, YELLOW_RGB = 0xffce06,
     TRIANGLE_HALF = 8, TRIANGLE_COLOUR = 0xbfac98, TRIANGLE_OUTLINE = 0x141414, TRANSPARENT = 0xff, SHUTTER_TICKS = 9, SHUTTER_SOUND = 0x49, MOVED_SOUND = 0x47,
     ROWS = 4, ROW_COLOUR = 0, ROW_TRANSMISSION = 1, ROW_ABS = 2, ROW_TRACTION = 3, NOT_OFFERED = 2, RELEASE_FRAMES = 300
 };
@@ -120,7 +120,9 @@ static void setup_draw(void *ctx, int car, int lit, const uint8_t *palette)
     if (!target_get(&t)) return;
     art_make(palette);
     const int black = ea_colour(0x000000), yellow = ea_colour(YELLOW_RGB);
-    fill(&t, VARIANT_RIGHT + 1, VARIANT_TOP + SHADOW, VARIANT_RIGHT + SHADOW, VARIANT_BOTTOM, ea_colour(SHADOW_COLOUR));   /* the photos' look */
+    /* the photos' look, measured on the CD's own tiles (owner dep83): the shadow GL_SHADOW px right and down, black, the frame itself unchanged lit or not */
+    fill(&t, VARIANT_RIGHT + 1, VARIANT_TOP + GL_SHADOW, VARIANT_RIGHT + GL_SHADOW, VARIANT_BOTTOM + GL_SHADOW, ea_colour(SHADOW_COLOUR));
+    fill(&t, VARIANT_LEFT + GL_SHADOW, VARIANT_BOTTOM + 1, VARIANT_RIGHT, VARIANT_BOTTOM + GL_SHADOW, ea_colour(SHADOW_COLOUR));
     fill(&t, VARIANT_LEFT, VARIANT_TOP, VARIANT_RIGHT, VARIANT_BOTTOM, ea_colour(lit ? LIT_COLOUR : DARK_COLOUR));
     for (int y = 0; y < GL_COL_H; y++)
         for (int x = 0; x < GL_COL_W; x++)
