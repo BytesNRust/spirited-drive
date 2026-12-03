@@ -347,5 +347,30 @@ has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix de
 # Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
 
+# the queue's macOS sanitizer shards skip the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt), and only they: macOS release, Linux ASan, a push to gate-candidate, the night
+# and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
+skiplist="$repo/tests/ci/queue-skip-macos-asan.txt"
+[ -f "$skiplist" ] || fail "no tests/ci/queue-skip-macos-asan.txt"
+for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
+    case $name in net_*) ;; *) fail "the queue's macOS skip list names $name: not a net_ test" ;; esac
+    awk -v n="$name" '$2 == n && $1 + 0 >= 60 { f = 1 } END { exit !f }' "$repo/tests/ci/costs-macos-asan.txt" || fail "$name is not in costs-macos-asan.txt at 60 s or more"
+done
+[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "gate.yml names the queue's macOS skip list somewhere else than in the test-macos job"
+awk '/^  test-macos:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test-macos does not use the queue's skip list"
+has "$gate" '[ "${{ matrix.build }}" = sanitizers ] && [ "${{ github.event_name }}" = merge_group ]'
+has "$gate" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
+has "$gate" '${skip:+-E "$skip"}'
+# the helper: the regex of the names, the costs less them (a comment kept), nothing for an empty list, a refusal for a name that is a pattern
+printf '10 a_one\n20 net_b\n# note\n30 net_c\n' > "$work/costs"
+printf '# a note\nnet_b\n\nnet_c\n' > "$work/list"
+out=$(sh "$repo/tools/ci_queue_skip.sh" "$work/list" "$work/costs" "$work/costs.out")
+[ "$out" = '^(net_b|net_c)$' ] || fail "ci_queue_skip.sh printed '$out'"
+[ "$(cat "$work/costs.out")" = "$(printf '10 a_one\n# note')" ] || fail "ci_queue_skip.sh left these costs: $(cat "$work/costs.out")"
+printf '# nothing\n' > "$work/empty"
+out=$(sh "$repo/tools/ci_queue_skip.sh" "$work/empty" "$work/costs" "$work/costs.all")
+[ -z "$out" ] && cmp -s "$work/costs" "$work/costs.all" || fail "ci_queue_skip.sh with an empty list printed '$out' or changed the costs"
+printf 'net_.*\n' > "$work/bad"
+sh "$repo/tools/ci_queue_skip.sh" "$work/bad" "$work/costs" "$work/costs.bad" > /dev/null 2>&1 && fail "ci_queue_skip.sh took a pattern for a test name"
+
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"

@@ -1,0 +1,18 @@
+# The tests the queue's macOS sanitizer shards skip (tools/ci_queue_skip.sh), a ctest name a line: the long net_* loopback scripts (about 60 s and more on these runners in
+# tests/ci/costs-macos-asan.txt), which wait on the clock of a loaded runner and dropped queue groups. Owner OK 2026-12-03. They still run in macOS release, in Linux ASan and in the
+# nightly full Gate on macOS ASan. Only the queue skips them (merge_group, sanitizers): a push to gate-candidate, a night and a run by hand run every test.
+# net_warrior_host_off joins when it is registered.
+net_track_guard_15
+net_track_guard_0xffff
+net_track_guard_9
+net_quit_host_kill
+net_quit_host_close
+net_quit_pause
+net_quit_last_guest
+net_quit_join_after
+net_three_pause_quit
+net_three_guest_kill
+net_kick_lobby
+net_host_back_single
+net_leave_central_client
+net_leave_central_host
