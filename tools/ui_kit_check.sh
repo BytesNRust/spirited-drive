@@ -16,18 +16,18 @@ work=$(mktemp -d)
 [ -n "${KEEP:-}" ] && echo "pictures in $work" || trap '[ -f "$work/keep" ] && echo "kept for a look: $work" || rm -r "$work"' EXIT
 export KEEP_FAILED=1
 fail=0
-# Controls Setup and Customize Game (Extras), their middle pages, in the mode that draws both
+# Customize Game (Extras), its middle page (Controls Setup has no pager since its hub: its pages open from the hub's rows), in the mode that draws it
 # an edition of the player's own, its name wide, for the selector's gaps (E2b)
 printf 'name=MMMMMMMMMMMM\ncars=rx7,nsx,supra\ntracks=city,coastal\n' > "$work/wide.ini"
 (DATA="$orig" PROFILE=restomod EDITION="$work/wide.ini" zsh "$repo/tools/menu_walk.sh" "$tnfs" "$work/content" content >"$work/content.log" 2>&1 ||
     { echo "FAIL content: the walk did not reach the screen"; tail -40 "$work/content.log"; touch "$work/content.failed" "$work/keep"; }) &
-for target in controls-p2 extras-p2 records; do   # side by side: each walk is a game session of its own
+for target in extras-p2 records; do   # side by side: each walk is a game session of its own
     (DATA="$orig" PROFILE=restomod zsh "$repo/tools/menu_walk.sh" "$tnfs" "$work" "$target" >"$work/$target.log" 2>&1 ||
         { echo "FAIL $target: the walk did not reach the screen"; tail -40 "$work/$target.log"; touch "$work/$target.failed" "$work/keep"; }) &
 done
 wait
-for target in controls-p2 extras-p2 records content; do [ -f "$work/$target.failed" ] && fail=1; done
-for target in controls-p2 extras-p2; do
+for target in extras-p2 records content; do [ -f "$work/$target.failed" ] && fail=1; done
+for target in extras-p2; do
     [ -f "$work/$target.png" ] || continue
     python3 "$repo/tools/ui_kit_pager_check.py" "$work/$target.png" || fail=1
 done
