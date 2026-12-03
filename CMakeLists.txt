@@ -2368,6 +2368,9 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
         set_tests_properties(net_kick_lobby PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # the host kicks its guest out of the lobby: Multiplayer, not Game Mode
+        # a host that cancels its game's Control Central, goes Back from Multiplayer and starts a single player race: no link game left (0.13.0's host cancel bug)
+        add_test(NAME net_host_back_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/net_host_back_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
+        set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 600 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
         foreach(leaver client:15340 host:15360)
             string(REPLACE ":" ";" leaver ${leaver})
             list(GET leaver 0 leaver_name)

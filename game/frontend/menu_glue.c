@@ -259,6 +259,7 @@ int32_t glue_back_to_network(void)
 {
     if (!menu_glue_network_found(NULL)) return -1;
     menu_words.link_lost = 0;   /* told here: Game Mode does not say "Connection Terminated" after it */
+    menu_words.link_game = 0;   /* the game left is over (give_up leaves the word set; the "Connection Terminated" screen that clears it is not shown): a single player race from Game Mode after this Multiplayer's Back is not a link game */
     menu_words.mode_menu = 1;
     menu_words.intro_seen = 1;
     return network_screen();

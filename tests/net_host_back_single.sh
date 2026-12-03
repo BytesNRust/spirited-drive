@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A host that cancels its game's Control Central lands on the Multiplayer screen (net_return.h); its Back goes on to Game Mode, and a single player race from there must be
+# a single player race: no link game, so Control Central's Esc leaves it with no question and Game Mode comes back (0.13.0: the link game's word stayed set, Control Central
+# asked "Exit game ?" and every leave went to Multiplayer again, the Race button waited for guests).
+# One machine, no guest: Multiplayer, Host a race, Esc + Yes, (Multiplayer) Esc, Game Mode, Enter (Single player), the name box, Control Central, Esc.
+# usage: net_host_back_single.sh <tnfs binary> <original/ dir>      Exit 77 (skipped) without the CD's data.
+set -u
+bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+original=$(cd "$2" 2> /dev/null && pwd) || original=$2
+[ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hostback.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+mkdir -p "$work/user" "$work/shots"
+w() { printf '0:WAIT:%s:%s' "$1" "${2:-120}"; }
+nav="$(w mark:movie=),500:ESC,$(w mark:screen=game_mode),1500:DOWN,1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=network)"
+script="$nav,1000:ENTER,$(w mark:screen=central),3000:ESC,3000:Y,$(w mark:net_back=exit),2000:ESC,$(w mark:screen=game_mode),1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=central),4000:ESC,$(w mark:screen=game_mode)"
+# the game stays in Game Mode when the script is done: it is stopped once the script says so (or after 300 s)
+(cd "$work" && exec env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
+    timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --net-port "${NET_PORT:-15590}" > "$work/log" 2>&1) &
+pid=$!
+n=0
+while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/log" 2> /dev/null && [ "$n" -lt 300 ]; do sleep 1; n=$((n + 1)); done
+pkill -TERM -P "$pid" 2> /dev/null; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+failures=0
+fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
+grep -aq "input script: done" "$work/log" || fail "the script did not run to its end: $(grep -a 'input script' "$work/log" | tail -2 | tr '\n' ' ')"
+n=$(grep -ac '^mark:net_back=exit' "$work/log")
+[ "$n" -eq 1 ] || fail "Multiplayer was reached $n times by leaving, expected once (the single player's Control Central left to Multiplayer again)"
+asked=$(grep -ac '^mark:yes_no' "$work/log")
+[ "$asked" -eq 1 ] || fail "$asked questions asked, expected one (the host's Exit game ?; a single player race's Control Central asks none)"
+[ "$(grep -ac '^mark:screen=game_mode' "$work/log")" -ge 3 ] || fail "Game Mode did not come back after the single player's Control Central"
+[ "$failures" -eq 0 ] && echo "net_host_back_single: ok"
+exit "$failures"

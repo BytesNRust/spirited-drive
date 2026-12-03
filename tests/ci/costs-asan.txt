@@ -864,5 +864,6 @@
 0.6 net_setup
 0.3 message_banner
 110.0 net_kick_lobby
+90.0 net_host_back_single
 125.0 net_leave_central_client
 125.0 net_leave_central_host
