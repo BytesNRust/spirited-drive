@@ -1,6 +1,7 @@
 /* game/sys/port_usage.h: nothing kept or sent without consent; the ID, the queue, the answers and the mark of a session that ended badly. No test
  * touches the network: the send is a fake. */
 #include "game/sys/port_usage.h"
+#include "game/sys/port_extras.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/platform/platform.h"
