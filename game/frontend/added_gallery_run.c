@@ -25,7 +25,7 @@ static int follow(const CarPieceCard *c, GalleryState *s, int x, int y)
     int step;
     (void)c;
     const int item = gallery_hit(x, y, &step);
-    if (s->setup || item < 0 || item == s->item) return 0;   /* the panel open: the pointer lights nothing under it */
+    if (s->setup || item < 0 || item == s->item || (item == GALLERY_SETUP && s->rival)) return 0;   /* a rival's page has no SETUP tile */   /* the panel open: the pointer lights nothing under it */
     if (item == GALLERY_PHOTOS && s->photos < 2) return 0;   /* a photo that is alone has nothing to step */
     s->item = item;
     return 1;

@@ -122,10 +122,10 @@ typedef struct ControlCentralOps {
      * Central's `palette`; its Previous and Next change `*car`. 1 (Next) or -1 (Previous) when they went to an original, whose own
      * gallery opens next; 0 back to Control Central. `entry`: the step the page was entered by (0 the first entry), whose item it
      * starts on (owner 2026-11-17). The page leaves the showcase's music playing. NULL: an added car's card opens nothing. */
-    int32_t (*added_gallery)(void *ctx, int16_t *car, int warrior, const uint8_t palette[768], int entry);
+    int32_t (*added_gallery)(void *ctx, int16_t *car, int warrior, int rival, const uint8_t palette[768], int entry);
     /* port (dep59 section 4, the owner's carousel): the showcase (as `showcase`) whose Next and Previous leave it, the car kept: 1 Next,
      * -1 Previous, 0 Done. NULL: no carousel, an original's Next and Previous go round the eight in the showcase as the original's do */
-    int32_t (*showcase_carousel)(void *ctx, int entry);   /* `entry` as added_gallery's */
+    int32_t (*showcase_carousel)(void *ctx, int rival, int entry);   /* `entry` as added_gallery's; `rival` 1: the opponent card's page, no SETUP tile */
     /* port (dep59 step 5, T7d): an added track's page (track_page.h) from Control Central's `palette`, opened by its card's click; the track
      * it ends on (Road/track's arrows) is the pick. The page leaves the showcase's music playing. NULL: the track screen's refusal. */
     int32_t (*track_page)(void *ctx, const uint8_t palette[768]);

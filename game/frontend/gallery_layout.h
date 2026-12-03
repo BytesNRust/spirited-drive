@@ -63,7 +63,7 @@ enum { GL_SHADOW_ALPHA = 150, GL_FIGURES_ALPHA = 165, GL_HISTORY_ALPHA = 200 }; 
 
 /* the still part in RGB (GL_W x GL_H x 3) from the background `bgnd` and the two photos: `big` (GL_PERF_W x GL_PERF_H x 3) and `small`
  * (GL_VID_W x GL_VID_H x 3) */
-void gallery_compose(const uint8_t *bgnd, const uint8_t *big, const uint8_t *small, uint8_t *out);
+void gallery_compose(const uint8_t *bgnd, const uint8_t *big, const uint8_t *small, int setup, uint8_t *out);
 
 /* `rgb` (the still part) into `pixels` (GL_W x GL_H): the two photos' boxes together quantised to entries 0 .. GL_PICTURE_COLOURS - 1, the rest to
  * GL_PICTURE_COLOURS .. colours - 1; their colours into `palette`. 1 on success, 0 when there was no memory (`pixels` then all 0) */
