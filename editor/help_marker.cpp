@@ -2,6 +2,7 @@
 #include "help_marker.h"
 
 #include "imgui.h"
+#include "ui_probe.h"
 
 void help_marker(const char *text)
 {
@@ -12,4 +13,11 @@ void help_marker(const char *text)
     ImGui::TextUnformatted(text);
     ImGui::PopTextWrapPos();
     ImGui::EndTooltip();
+}
+
+void why_disabled(const char *why)
+{
+    if (why == nullptr || why[0] == '\0' || !ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    why_disabled_keep(why);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip)) ImGui::SetTooltip("%s", why);
 }

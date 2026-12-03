@@ -50,6 +50,20 @@ python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); 
 python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); sys.exit(0 if any(x.get('point') == 3 and x.get('bank_deg') == 5.0 for x in k) else 1)" \
     "$work/loop/trace.json" || fail "the bank set on point 3 is not in trace.json: $(cat "$work/loop/trace.json")"
 
+# 2c1. A greyed button says why when the pointer is on it (ui-tip prints what it showed): Remove with no point taken, Mirror on points with a gap between them, Install
+# before any Build; the same buttons enabled say nothing, Install once Build has made the package
+"$editor" "$work/loop" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,ui-tip:points_remove,click:0,ui-tip:points_remove,cmd-click:2,ui-tip:mirror_lr,click:0,shift-click:1,ui-tip:mirror_lr,ui-focus:Project,ui-tip:track_install,build,ui-tip:track_install \
+    >"$work/log" 2>&1 || fail "the reasons on greyed buttons: $(cat "$work/log")"
+grep '^ui tip: ' "$work/log" | sed 's/^ui tip: //' > "$work/tips"
+tip() { sed -n "${1}p" "$work/tips"; }
+[ "$(sed -n '$=' "$work/tips")" = 6 ] || fail "not every ui-tip came: $(cat "$work/tips")"
+case "$(tip 1)" in "points_remove: Select a point first"*) ;; *) fail "Remove with no point taken does not say to select one: $(tip 1)" ;; esac
+[ "$(tip 2)" = "points_remove: none" ] || fail "Remove with a point taken says something: $(tip 2)"
+case "$(tip 3)" in "mirror_lr: Select a run of points without gaps"*) ;; *) fail "Mirror on a gap in the selection does not say why: $(tip 3)" ;; esac
+[ "$(tip 4)" = "mirror_lr: none" ] || fail "Mirror on a run says something it should not: $(tip 4)"
+case "$(tip 5)" in "track_install: Build first"*) ;; *) fail "Install before a Build does not say to build first: $(tip 5)" ;; esac
+[ "$(tip 6)" = "track_install: none" ] || fail "Install after a Build still says it is greyed: $(tip 6)"
+
 # 2c2. Heights (dep95): a height set on points 1 and 2 as the Points window's h cell and the profile set it (a tenth of a metre) is saved as trace.json version 5 with
 # [x, z, h] points; put back to 0 the project is saved as it was before heights (no triples)
 "$editor" "$work/hill" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (hill): $(cat "$work/log")"
