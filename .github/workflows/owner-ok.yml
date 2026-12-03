@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: owner-ok-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
 
 jobs:
   owner-ok:
