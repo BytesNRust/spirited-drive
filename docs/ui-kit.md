@@ -116,10 +116,10 @@ Selector «◀ nombre ▶»: los triángulos van **fuera de la línea más ancha
 
 ## 4. Las familias de fallos (lo que el dueño ya ve)
 1. **Cada pantalla elige su tamaño de letra**: 3/4, 4/5, 3/5, 2/3, 7/8, 33/20, 3/2, 2/1 (E0, §1). El CD usa **dos**: el botón/fila (mayúscula de 11 px) y la etiqueta pequeña (9 px), más el título quemado (18 px).
-2. **El título se cae a la letra** cuando su texto no está en `title_art` (CONTENT): otra posición y otro alto.
+2. **El título se cae a la letra** cuando su texto no está en `title_art`: otra posición y otro alto. Arreglado para CONTENT (`TITLE_ART_CONTENT`, `1b551d73`); `own_title_text` sigue cayendo a la letra a 33/20 si el CD no da las letras.
 3. **El paginador** de las pantallas nuestras no era el de las del CD (flecha 8×15 y hueco 17-18 en vez de 9×17 y 14-15): arreglado en el kit (E4).
-4. **Posiciones por pantalla**: DONE y el pie dependen del fondo del CD (y 446/450); cada pantalla nuestra lo coloca a mano (CONTENT lo mueve a la derecha).
-5. **Rayas y marcos** (CONTENT) y **columnas con otro color** (Best Times) añadidos sin que el original los tenga.
+4. **Posiciones por pantalla**: DONE y el pie dependen del fondo del CD (y 446/450); cada pantalla nuestra lo coloca a mano. CONTENT ya lo coloca con `ui_foot_layout` en el sitio del DONE del CD (`d4b5ec2f`).
+5. **Rayas y marcos** (CONTENT) añadidos sin que el original los tenga; las columnas de Best Times con otro color ya están en amarillo (`433fcad0`).
 
 ## 5. Propuesta de API (sin implementar): `game/frontend/ui_kit.c/.h`
 **Regla**: una pantalla nueva (o tocada) dibuja **solo** con `ui_*`; ninguna constante de píxel, `num/den` ni llamada a `text_draw*` fuera de `ui_kit.c`. Los valores del §2 viven en un solo sitio (`ui_kit_metrics.h`, con la medida y de dónde sale).
@@ -142,11 +142,11 @@ void ui_list_row(const UiOps *, int row, const char *label, const char *value, i
 void ui_note(const UiOps *, const char *text, int x, int y);     /* E10 */
 ```
 **Comprobación** (para que no se repita): (1) un test de unidad que lea `ui_kit_metrics.h` y falle si alguna constante de `ui_kit.c` no coincide; (2) `tools/ui_kit_check.sh`, que pasa `menu_walk.sh` por cada pantalla y mide la imagen y falla si una caja se desvía más de 1 px de la tabla del §2 (hoy solo el paginador; ctest `ui_kit_check`, que se salta sin el CD ni Pillow); (3) una regla de revisión: un diff que añada `text_draw*`, `NUM/DEN` o `fill(` en `game/frontend/*` fuera de `ui_kit.c` se rechaza.
-**Hecho:** E4. **Lo que queda** (2026-12-03, lista en `notes/ui-kit-remaining-2026-12-03.md`): E6 cabeceras de grupo (ya por un solo camino, `own_header_text`), E7/E9 filas (rayas de CONTENT, paneles Car Setup a 7/8), E8 etiquetas de baldosa (márgenes 7 y 5; estilo de baldosa en `UI_TILE_*`), E5 selector de Game Mode, E10 notas.
+**Hecho:** E1 (CONTENT), E3 (CONTENT), E4 y la columna de Best Times de E7. **Lo que queda** (2026-12-03, lista en `notes/ui-kit-remaining-2026-12-03.md`): E6 cabeceras de grupo (ya por un solo camino, `own_header_text`), E7/E9 filas (rayas de CONTENT, paneles Car Setup a 7/8), E8 etiquetas de baldosa (márgenes 7 y 5; el estilo de baldosa lo trae #36, aún no en main), E5 selector de Game Mode, E10 notas.
 
 ## 6. Sin comprobar / pendiente
 - La **galería de un coche añadido** y los **récords de coche** no se pudieron capturar (la primera salió negra; la segunda no tiene objetivo en `menu_walk.sh`): sus medidas son solo de código.
 - Los **diálogos modales de CONTENT** (Nuevo, Duplicar, Instalar…) no se capturaron.
-- El **paso de fila irregular** de Graphics Detail (24-29) puede ser de la medida (tinta que cae en dos filas): conviene medirlo con una captura de cada fila.
+- El **paso de fila** de Graphics Detail: medido 2026-12-03, uniforme de 26 (filas 251, 277, 303, 329, 355, 381, 407); no queda nada pendiente.
 - El alto de las **notas pequeñas** y la **leyenda** de las baldosas (crema atenuado): sin cifra.
 - Las medidas son del perfil **Restomod** (los menús no cambian de tamaño con el formato 16:9 salvo el desplazamiento de +107 px).
