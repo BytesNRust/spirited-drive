@@ -130,7 +130,7 @@ kick)     # nobody races: the host puts its guest out of the lobby (the guest's 
           after=""; races=0
           host="${host%,1000:CLICK:40:450},${KICK_STEPS:-3000:CLICK:240:14,3000:SHOT:ask,2000:Y}"
           client="$client,$(wait_for mark:screen=central "$step_timeout")" ;;
-joinafter) after="10000:ENTER,20000:ENTER,$race_over,10000:ENTER,20000:ENTER,$race_over,10000:ENTER,10000:ENTER,10000:ENTER,10000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
+joinafter) after="4000:ENTER,6000:ENTER,$race_over,4000:ENTER,6000:ENTER,$race_over,2000:ENTER,$(wait_for mark:results=track "$step_timeout"),1000:ENTER,$(wait_for mark:results=best_totals "$step_timeout"),1000:ENTER,3000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
 setup)    after=""; races=1 ;;
 *) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, leavecentral, kick, hostclose, hostkill or setup" >&2; exit 2 ;;
 esac
