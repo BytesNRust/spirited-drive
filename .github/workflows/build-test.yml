@@ -218,8 +218,8 @@ jobs:
           cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache $UPDATE_TEST_FLAG
           cmake --build build/rel --target tnfs
 
-      - name: Save the ccache
-        if: always()
+      - name: Save the ccache (main only)
+        if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: .ccache
