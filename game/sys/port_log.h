@@ -20,6 +20,11 @@
  * is kept (with its "`path`.1") with the folders hidden and is not called unclean. */
 enum { PORT_LOG_FILE_MAX = 4 * 1024 * 1024 };
 int port_log_open_file(const char *path);
+/* The game's own call: the log in the player's folder's "logs" subfolder (made here), as port_log_open_file opens it there. The logs an older version left beside the player's files
+ * (spirited-drive.log, its numbered runs, -unclean, -second and -command) move in on the way, with their names, once: one that is in logs/ already is not written over, and one that
+ * cannot be moved stays. The player's folder, not logs/, is what the file does not name (<user>). 1 when it is open. */
+int port_log_open_in(const char *player_dir);
+const char *port_log_file_path(void);   /* the file it opened ("" before) */
 void port_log_close_file(void);
 /* port_log_open_file keeps FIVE runs, this one and the four before it: `path` and, when it ends in ".log" (as the game's does), `path` with "-1.log" to "-4.log" in place of ".log" (the
  * newest first; else `path` with ".1" to ".4" added), files a bug report can attach. A run ends with the line "exit: clean" (port_log_exit, which an atexit hook calls once a file is

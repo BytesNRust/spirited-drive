@@ -34,7 +34,7 @@ through() {
         first=0
     done
 }
-log() { grep -v "^input script" "$work/user/spirited-drive.log" 2>/dev/null; }
+log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 # The races' clock runs four times faster (TNFS_CLOCK_RATE): the same steps, a quarter of the wait. Escape comes on the replay's tick REPLAY_TICKS, not after seconds: the ticks replay_sync compares
 # are the ones the owner's 30 s before it gave (2026-11-25), whatever the clock's rate
 REPLAY_TICKS=1800

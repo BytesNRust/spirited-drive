@@ -55,7 +55,7 @@ user_fresh() {
     [ -d "$work/user" ] && find "$work/user" -delete
     mkdir -p "$work/user" && printf 'profile=restomod\n' > "$work/user/port.cfg"
 }
-log() { grep -v "^input script" "$work/user/spirited-drive.log" 2>/dev/null; }
+log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 # a line of the log that is no mark (a store's): no commas, and at most 31 bytes (a longer WAIT is dropped)
 wait_line() { printf '0:WAIT:%s:%s' "$1" "$step"; }
@@ -94,13 +94,13 @@ walk() {
     rc=$? extra=""   # sh keeps a function's prefix assignments: extra is for one walk only
     all=$items walked=$sections script="" items=0 sections=""
     walks=$((${walks:-0} + 1))
-    cp "$work/user/spirited-drive.log" "$work/walk$walks.log" 2>/dev/null   # each walk's log, for KEEP=1
-    if grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log"; then
-        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/spirited-drive.log")" >&2   # a step dropped: not the walk written
+    cp "$work/user/logs/spirited-drive.log" "$work/walk$walks.log" 2>/dev/null   # each walk's log, for KEEP=1
+    if grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log"; then
+        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log")" >&2   # a step dropped: not the walk written
         return 1
     fi
-    [ $rc -eq 3 ] && grep -q "input script: step $all: WAIT mark:walk_end timed out" "$work/user/spirited-drive.log" && return 0
-    stopped=$(grep -m1 "^input script: step.*\(timed out\|not written\)" "$work/user/spirited-drive.log")
+    [ $rc -eq 3 ] && grep -q "input script: step $all: WAIT mark:walk_end timed out" "$work/user/logs/spirited-drive.log" && return 0
+    stopped=$(grep -m1 "^input script: step.*\(timed out\|not written\)" "$work/user/logs/spirited-drive.log")
     at=$(printf '%s' "$stopped" | sed -n 's/^input script: step \([0-9]*\):.*/\1/p')
     sections=$walked
     echo "walk: stopped in $(section_of "${at:-0}") (status $rc; $stopped); the log ends: $(log | tail -3)" >&2

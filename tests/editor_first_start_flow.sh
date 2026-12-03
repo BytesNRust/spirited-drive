@@ -62,7 +62,7 @@ if [ -n "$tnfs" ] && [ -x "$tnfs" ]; then
     printf 'name=Test\ncars=viper\ntracks=city\ntweaks=%s\n' "$id" > "$U/editions/first.ini"
     echo "edition=first" > "$U/restomod.cfg"
     timeout -k 5 120 "$tnfs" --data "$orig" --user "$U" --drive TR1 --node 200 --car 5 --screenshot "$work/f.ppm" >/dev/null 2>"$work/err" || fail "a race with the zip: $(tail -3 "$work/err")"
-    grep -q "car mask: .*mods/$id/car_masks/DVIPER/" "$U/spirited-drive.log" || fail "the race did not read the changed mask: $(grep 'car mask' "$U/spirited-drive.log" | head -3)"
+    grep -q "car mask: .*mods/$id/car_masks/DVIPER/" "$U/logs/spirited-drive.log" || fail "the race did not read the changed mask: $(grep 'car mask' "$U/logs/spirited-drive.log" | head -3)"
 fi
 [ "$failures" -eq 0 ] && echo "editor_first_start_flow: ok"
 exit "$failures"

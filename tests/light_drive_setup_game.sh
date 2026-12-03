@@ -26,7 +26,7 @@ race() {   # player, scratch
   "$maker" --scratch "$work/$1" "$work/$2" 2> "$work/$2.copied" || fail "the scratch of $1 was not made"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_PREF_DIR="$work/pref" \
     timeout -k 3 20 "$bin" --data "$original" --user "$work/$2" --drive TR1 --type 0 > /dev/null 2>&1
-  grep -a "race: gearbox" "$work/$2/spirited-drive.log" | head -1
+  grep -a "race: gearbox" "$work/$2/logs/spirited-drive.log" | head -1
 }
 own=$(race own user_own)
 none=$(race none user_none)

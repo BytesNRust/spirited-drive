@@ -27,7 +27,7 @@ env TNFS_REPLAY_EXIT=1 TNFS_INPUT_CLICK_HOLD_MS=1500 TNFS_DOUBLE_CLICK_MS=30000 
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
     timeout -k 5 170 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$RPL" > "$WORK/run.out" 2>&1
 rc=$?
-LOG=$WORK/user/spirited-drive.log
+LOG=$WORK/user/logs/spirited-drive.log
 grep -a 'bad TNFS_INPUT_SCRIPT item' "$LOG" "$WORK/run.out" && fail "the script has a bad item"
 [ "$rc" -eq 0 ] || fail "the replay did not end by itself (status $rc): $(grep -a 'input script' "$LOG" | tail -2) $(tail -2 "$WORK/run.out")"
 [ "$(grep -ac 'replay: the controls are hidden (double click)' "$LOG")" = 1 ] || fail "the controls were not hidden once"

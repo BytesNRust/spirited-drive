@@ -30,16 +30,16 @@ def logs(work):
 
 def main():
     tnfs = os.path.abspath(sys.argv[1])
-    in_home = os.path.join("home", ".local", "share", FOLDER, LOG)
+    in_home = os.path.join("home", ".local", "share", FOLDER, "logs", LOG)
     failed = 0
     with tempfile.TemporaryDirectory() as top:
         cases = [
             ("XDG_DATA_HOME not set", lambda w: None, (), in_home),
-            ("XDG_DATA_HOME absolute", lambda w: os.path.join(w, "xdg"), (), os.path.join("xdg", FOLDER, LOG)),
+            ("XDG_DATA_HOME absolute", lambda w: os.path.join(w, "xdg"), (), os.path.join("xdg", FOLDER, "logs", LOG)),
             ("XDG_DATA_HOME empty", lambda w: "", (), in_home),
             ("XDG_DATA_HOME relative", lambda w: "relative", (), in_home),
             ("--user, a relative folder whose parents are not there", lambda w: os.path.join(w, "xdg"), ("--user", "a/b/c"),
-             os.path.join("cwd", "a", "b", "c", LOG)),
+             os.path.join("cwd", "a", "b", "c", "logs", LOG)),
         ]
         for n, (what, xdg, args, expected) in enumerate(cases):
             work = os.path.join(top, str(n))

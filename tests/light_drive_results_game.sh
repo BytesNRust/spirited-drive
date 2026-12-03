@@ -24,7 +24,7 @@ for race in 1 2; do   # the next race too: nothing fixed is left in the scratch 
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script TNFS_PREF_DIR="$work/pref" \
         timeout -k 5 280 "$bin" --data "$original" --user "$work/user" --drive TR1 --type 0 > "$work/out$race" 2> "$work/err$race"
     [ $? -eq 0 ] || fail "race $race ended with a status"
-    log="$work/user/spirited-drive.log"
+    log="$work/user/logs/spirited-drive.log"
     grep -q "mark:results=best_totals" "$log" || fail "race $race did not reach the results"
     # the windows: created at the scratch's 16:9, the race's frame 16:9 (the player's render scale 1), the menus after it 16:9 again
     sizes=$(grep -E "window (created|reconfigured)" "$log" | sed -n 's/.* for \([0-9]*\)x\([0-9]*\)$/\1 \2/p')
