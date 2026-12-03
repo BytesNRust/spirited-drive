@@ -371,7 +371,8 @@ static int32_t page(void *ctx, int16_t *car, int warrior, int rival, const uint8
     return 1;
 }
 
-static int16_t restomod, unlocked = 1;   /* Restomod, and the Warrior unlocked: what carousel() hands Control Central */
+static int16_t restomod, unlocked = 1, warrior_on = 1;   /* the Warrior as a rival is on offer */
+   /* Restomod, and the Warrior unlocked: what carousel() hands Control Central */
 static int item_in = CC_CAR;             /* the card clicked: the player's (CC_CAR) or the rival's (CC_OPPONENT) */
 static int16_t rival_in = 3, opponent_out;   /* the rival the card shows, and the one it shows after */
 static void carousel(const char *cars, int16_t type, int16_t from, const int *s, const int16_t *h)
@@ -392,7 +393,7 @@ static void carousel(const char *cars, int16_t type, int16_t from, const int *s,
     kind = type, rival = rival_in;
     st.player_car = &player_car, st.opponent = &rival, st.race_type = &kind, st.net_second = &net_second, st.was = was;
     warrior = unlocked;
-    st.warrior = &warrior, st.edition = cars[0] != 0 ? &e : NULL, st.restomod = &restomod;
+    st.warrior = &warrior, st.edition = cars[0] != 0 ? &e : NULL, st.restomod = &restomod, st.warrior_rival = &warrior_on;
     CentralRun r = { 0 };
     r.st = &st, r.ops = &o, r.pal = pal, r.item = item_in, r.keys_armed = 1;
     player_car = from, steps = s, hands = h, step_at = hand_at = carousel_calls = plain_calls = seen_count = 0;
@@ -591,9 +592,80 @@ static void test_the_rival_card_and_the_warrior(void)
     car_registry_clear();
 }
 
+/* the rival is a car the race type can use (central_select.c rival_allowed): the carousel goes round the whole lineup, the card keeps the old rival
+ * when the pages end on a car it cannot hold; and what the first test left unsaid: Stock's Warrior, a locked Warrior, a hand back outside the carousel */
+static void test_the_rival_stays_a_car_the_race_can_use(void)
+{
+    car_registry_clear();
+    add("a", "A1");   /* 16 */
+    restomod = 1, unlocked = 1, warrior_on = 1;
+    {   /* a single race (2), no edition: Next from the RX-7 (7) reaches the Warrior, Done there: the single race has no Warrior, the rival stays the RX-7 */
+        static const int s[] = { 1 };
+        static const int16_t h[] = { -1 };
+        rival_card("", 2, 3, 7, s, h);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 111);
+        CHECK_EQ_INT(opponent_out, 7);
+        CHECK_EQ_INT(player_car, 3);
+    }
+    {   /* a single race with an edition that lists an added car: Next from the Diablo (7) to it, Done there: the rival stays the Diablo (a single race's 0..8) */
+        static const int s[] = { 1 };
+        static const int16_t h[] = { -1 };
+        rival_card("diablo,a,rx7", 2, 3, 7, s, h);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 116);
+        CHECK_EQ_INT(opponent_out, 7);
+    }
+    {   /* the same in a head to head (1): the edition's list holds the added car, so it is the rival */
+        static const int s[] = { 1 };
+        static const int16_t h[] = { -1 };
+        rival_card("diablo,a,rx7", 1, 3, 7, s, h);
+        CHECK_EQ_INT(opponent_out, 16);
+    }
+    {   /* a head to head with the Warrior as a rival not on offer: Done on its page leaves the old rival */
+        warrior_on = 0;
+        static const int s[] = { 1 };
+        static const int16_t h[] = { -1 };
+        rival_card("", 1, 3, 7, s, h);
+        CHECK(seen_count == 2 && seen[1] == 111);
+        CHECK_EQ_INT(opponent_out, 7);
+        warrior_on = 1;
+    }
+    {   /* the Warrior locked: the rival Warrior's card still opens its page, and stays the rival */
+        unlocked = 0;
+        static const int16_t h[] = { -1 };
+        rival_card("", 1, 3, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111);
+        CHECK_EQ_INT(rival_flags, 1);
+        CHECK_EQ_INT(opponent_out, 11);
+        unlocked = 1;
+    }
+    {   /* outside the carousel (a tournament): the Warrior's page handing back on an original opens that original's showcase, a rival's, and it is the rival */
+        static const int16_t h[] = { 2 };
+        rival_card("", 3, 3, 11, NULL, h);
+        CHECK(seen_count == 2 && seen[0] == 111 && seen[1] == 2 && plain_calls == 1);
+        CHECK_EQ_INT(rival_flags, 3);
+        CHECK_EQ_INT(opponent_out, 2);
+    }
+    {   /* ... and a hand back past the eight (an added car) shows no showcase and leaves the rival as it was */
+        static const int16_t h[] = { 16 };
+        rival_card("", 3, 3, 11, NULL, h);
+        CHECK(seen_count == 1 && seen[0] == 111 && plain_calls == 0);
+        CHECK_EQ_INT(opponent_out, 11);
+    }
+    {   /* Stock and Restored: the Warrior as the player's car has no rival page, whatever the rival (the original screen) */
+        restomod = 0;
+        rival_card("", 1, 11, 5, NULL, NULL);
+        CHECK(seen_count == 0 && plain_calls == 0 && carousel_calls == 0);
+        CHECK_EQ_INT(opponent_out, 5);
+        CHECK_EQ_INT(player_car, 11);
+    }
+    restomod = 0;
+    car_registry_clear();
+}
+
 int main(void)
 {
     test_the_rival_card_and_the_warrior();
+    test_the_rival_stays_a_car_the_race_can_use();
     test_the_carousel();
     test_the_warriors_page_with_no_edition();
     test_no_art_is_no_car();
