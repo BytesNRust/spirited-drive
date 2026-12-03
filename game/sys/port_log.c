@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
 #include "game/sys/game_name.h"
 #include "game/sys/log_path.h"
@@ -14,7 +16,7 @@
 #include <direct.h>
 #include <windows.h>
 #else
-#include <sys/stat.h>
+#include <dirent.h>
 #include <unistd.h>
 #ifndef __EMSCRIPTEN__
 #include <errno.h>
@@ -27,7 +29,7 @@ static int verbose = -1;   /* -1: not read yet */
 static FILE *file;
 static long file_bytes;
 
-enum { RUNS_KEPT = 5, COPY_CHUNK = 16384 };   /* this run and the four before it */
+enum { COPY_CHUNK = 16384 };
 #define FORMAT_LINE "log: format 2\n"          /* every log opens with it: one without it is an older version's, with the folders as they were */
 static int fatal_said;                        /* port_fatal ran in this run: its end is on purpose */
 static int fatal_went_on;                     /* and the game went on after the last one */
@@ -44,15 +46,6 @@ static void tagged(const char *path, const char *tag, char *out, size_t cap)
     const size_t len = strlen(path);
     if (len > 4 && strcmp(path + len - 4, ".log") == 0) snprintf(out, cap, "%.*s-%s.log", (int)(len - 4), path, tag);
     else snprintf(out, cap, "%s.%s", path, tag);
-}
-
-/* the file of the run `n` back (0 is `path` itself) */
-static void numbered(const char *path, int n, char *out, size_t cap)
-{
-    char tag[16];
-    snprintf(tag, sizeof tag, "%d", n);
-    if (n == 0) snprintf(out, cap, "%s", path);
-    else tagged(path, tag, out, cap);
 }
 
 static int there(const char *path)
@@ -190,58 +183,241 @@ static int move_over(const char *from, const char *to)
     return log_move_retry(try_move, pause_move, &move, 250);
 }
 
-/* the second file the older version kept (`path`.1), hidden and put with the older runs */
-static void retire_old_second(const char *path)
+/* An older run is kept under the time its log says it started ("started: 2026-12-03 07:14:22 (local time)", the line the game writes second), or else the time it was last written:
+ * spirited-drive-20261203-071422.log. Two in the same second get "-2", "-3"... A name sorts by its time and then its number. */
+enum { RUNS_MAX = 50, LOGS_MAX_BYTES = 20 * 1024 * 1024, RUN_NAME = 120, STAMP_SIZE = 16, RUNS_SCAN_MAX = 2000 };
+
+typedef struct {
+    char name[RUN_NAME];   /* the file's name, in its folder */
+    char stamp[STAMP_SIZE]; /* "YYYYMMDD-HHMMSS"; empty for a numbered run of an older version (spirited-drive-1.log) */
+    int n;                 /* 1, or the number after the stamp */
+    long size;
+} Run;
+
+static void dir_of(const char *path, char *out, size_t cap)
 {
-    char second[1100], one[1100], two[1100];
+    const char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
+    if (back != NULL && (slash == NULL || back > slash)) slash = back;
+    if (slash == NULL) snprintf(out, cap, ".");
+    else if (slash == path) snprintf(out, cap, "%.1s", path);
+    else snprintf(out, cap, "%.*s", (int)(slash - path), path);
+}
+
+/* "spirited-drive" of ".../spirited-drive.log" */
+static void stem_of(const char *path, char *out, size_t cap)
+{
+    const char *const base = base_name(path);
+    size_t len = strlen(base);
+    if (len > 4 && strcmp(base + len - 4, ".log") == 0) len -= 4;
+    snprintf(out, cap, "%.*s", (int)len, base);
+}
+
+static int digits(const char *text, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+        if (text[i] < '0' || text[i] > '9') return 0;
+    return 1;
+}
+
+/* `name` as an older run of the stem: <stem>-YYYYMMDD-HHMMSS[-N].log, or <stem>-N.log (an older version's). 0 when it is none */
+static int parse_run(const char *stem, const char *name, Run *run)
+{
+    const size_t stem_len = strlen(stem), len = strlen(name);
+    if (len <= stem_len + 5 || strncmp(name, stem, stem_len) != 0 || name[stem_len] != '-' || strcmp(name + len - 4, ".log") != 0 || len >= RUN_NAME) return 0;
+    const char *rest = name + stem_len + 1;
+    const size_t rest_len = len - stem_len - 1 - 4;
+    run->stamp[0] = '\0';
+    run->n = 1;
+    if (rest_len >= 1 && rest_len <= 3 && digits(rest, rest_len)) return snprintf(run->name, sizeof run->name, "%s", name), 1;   /* spirited-drive-1.log */
+    if (rest_len < 15 || !digits(rest, 8) || rest[8] != '-' || !digits(rest + 9, 6)) return 0;
+    memcpy(run->stamp, rest, 15);
+    run->stamp[15] = '\0';
+    if (rest_len > 15) {
+        if (rest[15] != '-' || rest_len < 17 || rest_len > 19 || !digits(rest + 16, rest_len - 16)) return 0;
+        run->n = atoi(rest + 16);
+    }
+    snprintf(run->name, sizeof run->name, "%s", name);
+    return 1;
+}
+
+static long size_at(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 ? (long)st.st_size : 0;
+}
+
+/* the older runs of the stem in `dir` (not sorted); `max` at most */
+static int scan_runs(const char *dir, const char *stem, Run *runs, int max)
+{
+    int count = 0;
+    char path[1300];
+#ifdef _WIN32
+    WIN32_FIND_DATAA found;
+    snprintf(path, sizeof path, "%s\\*.log", dir);
+    HANDLE const h = FindFirstFileA(path, &found);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (count < max && parse_run(stem, found.cFileName, &runs[count])) {
+            snprintf(path, sizeof path, "%s/%s", dir, found.cFileName);
+            runs[count].size = size_at(path);
+            count++;
+        }
+    } while (FindNextFileA(h, &found));
+    FindClose(h);
+#else
+    DIR *const d = opendir(dir);
+    if (d == NULL) return 0;
+    for (const struct dirent *e = readdir(d); e != NULL; e = readdir(d)) {
+        if (count >= max || !parse_run(stem, e->d_name, &runs[count])) continue;
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        runs[count].size = size_at(path);
+        count++;
+    }
+    closedir(d);
+#endif
+    return count;
+}
+
+/* newest first: by the time, then the number; the numbered runs of an older version (no time) last */
+static int newer_first(const void *a, const void *b)
+{
+    const Run *const x = a, *const y = b;
+    const int c = strcmp(y->stamp, x->stamp);
+    return c != 0 ? c : y->n - x->n;
+}
+
+int port_log_runs(const char *path, char names[][PORT_LOG_RUN_NAME], int max)
+{
+    static Run runs[RUNS_SCAN_MAX];
+    char dir[1100], stem[200];
+    dir_of(path, dir, sizeof dir);
+    stem_of(path, stem, sizeof stem);
+    const int count = scan_runs(dir, stem, runs, RUNS_SCAN_MAX);
+    qsort(runs, (size_t)count, sizeof runs[0], newer_first);
+    int out = 0;
+    for (int i = 0; i < count && out < max; i++) snprintf(names[out++], PORT_LOG_RUN_NAME, "%s", runs[i].name);
+    return out;
+}
+
+/* the start of the run the log at `path` holds, as "YYYYMMDD-HHMMSS": its own "started:" line, or else when the file was last written */
+static void stamp_of(const char *path, char *out)
+{
+    out[0] = '\0';
+    FILE *const f = fopen(path, "rb");
+    if (f != NULL) {
+        char head[2049];
+        const size_t n = fread(head, 1, 2048, f);
+        fclose(f);
+        head[n] = '\0';
+        const char *const at = strstr(head, "\nstarted: ");
+        if (at != NULL && strlen(at) >= 10 + 19 && digits(at + 10, 4) && at[14] == '-' && digits(at + 15, 2) && at[17] == '-' && digits(at + 18, 2) && at[20] == ' ' &&
+            digits(at + 21, 2) && at[23] == ':' && digits(at + 24, 2) && at[26] == ':' && digits(at + 27, 2)) {
+            snprintf(out, STAMP_SIZE, "%.4s%.2s%.2s-%.2s%.2s%.2s", at + 10, at + 15, at + 18, at + 21, at + 24, at + 27);
+            return;
+        }
+    }
+    struct stat st;
+    time_t when = stat(path, &st) == 0 ? st.st_mtime : time(NULL);
+    const struct tm *const local = localtime(&when);
+    if (local == NULL || strftime(out, STAMP_SIZE, "%Y%m%d-%H%M%S", local) == 0) snprintf(out, STAMP_SIZE, "00000000-000000");
+}
+
+static const char *out_base(const char *dir, const char *stem, const char *stamp, char *out, size_t cap)
+{
+    snprintf(out, cap, "%s/%s-%s.log", dir, stem, stamp);
+    return out;
+}
+
+/* the name an older run gets: its time, and "-2"... when that is taken */
+static void run_name_for(const char *dir, const char *stem, const char *stamp, char *out, size_t cap)
+{
+    static Run runs[RUNS_SCAN_MAX];
+    const int count = scan_runs(dir, stem, runs, RUNS_SCAN_MAX);
+    int taken = 0;   /* the highest number of this second's: a start after the sweep dropped the first of them must not take its name and look the oldest */
+    for (int i = 0; i < count; i++)
+        if (strcmp(runs[i].stamp, stamp) == 0 && runs[i].n > taken) taken = runs[i].n;
+    if (taken == 0 && !there(out_base(dir, stem, stamp, out, cap))) return;
+    snprintf(out, cap, "%s/%s-%s-%d.log", dir, stem, stamp, taken + 1);
+}
+
+/* an older version's file (the "-N.log" runs, the ".1" second) put under a time's name, with the player's folders hidden */
+static void retime(const char *dir, const char *stem, const char *from)
+{
+    char stamp[STAMP_SIZE], to[1300];
+    stamp_of(from, stamp);
+    hide_in_file(from);
+    run_name_for(dir, stem, stamp, to, sizeof to);
+    if (!move_over(from, to)) remove(from);
+}
+
+/* the older runs kept: as many as fit in LOGS_MAX_BYTES (what the unclean, second and command logs hold counts, and a whole run of room for the one that begins) and RUNS_MAX, the newest first; the rest go */
+static void sweep(const char *dir, const char *stem)
+{
+    static Run runs[RUNS_SCAN_MAX];
+    char path[1300];
+    static const char *const apart[] = { "unclean", "second", "command" };
+    long used = PORT_LOG_FILE_MAX;
+    for (size_t i = 0; i < sizeof apart / sizeof apart[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s-%s.log", dir, stem, apart[i]);
+        used += size_at(path);
+    }
+    const int count = scan_runs(dir, stem, runs, RUNS_SCAN_MAX);
+    qsort(runs, (size_t)count, sizeof runs[0], newer_first);
+    int kept = 0;
+    for (int i = 0; i < count; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, runs[i].name);
+        if (kept < RUNS_MAX - 1 && used + runs[i].size <= LOGS_MAX_BYTES) {
+            kept++;
+            used += runs[i].size;
+        } else {
+            remove(path);
+        }
+    }
+}
+
+/* what an older version left: its numbered runs (-1.log...) and its second file (`path`.1) are put under their times */
+static void retire_older_files(const char *path, const char *dir, const char *stem)
+{
+    static Run runs[RUNS_SCAN_MAX];
+    char second[1300], from[1300];
     snprintf(second, sizeof second, "%s.1", path);
-    numbered(path, 1, one, sizeof one);
-    if (strcmp(second, one) == 0 || !there(second)) return;   /* a name without ".log": ".1" is this version's own */
-    numbered(path, 2, two, sizeof two);
-    hide_in_file(second);
-    if (there(two) || !move_over(second, two)) remove(second);
+    if (there(second)) retime(dir, stem, second);
+    const int count = scan_runs(dir, stem, runs, RUNS_SCAN_MAX);
+    for (int i = 0; i < count; i++) {
+        if (runs[i].stamp[0] != '\0') continue;
+        snprintf(from, sizeof from, "%s/%s", dir, runs[i].name);
+        retime(dir, stem, from);
+    }
 }
 
 enum { ROTATED, ROTATED_UNCLEAN, HELD };   /* what became of the run that was `path`: moved aside (it ended or did not), or could not be moved */
 
-/* the runs move up one place (the oldest goes). The current log moves out of the way first: when it cannot (a scanner, a viewer has it) nothing else is touched; and a run that cannot
- * move up stops the rest, so none is written over. HELD then: the new run follows the last one */
-static int shift_runs(const char *path, const char *moving)
-{
-    char from[1100], to[1100];
-    if (!move_over(path, moving)) return HELD;
-    numbered(path, RUNS_KEPT - 1, to, sizeof to);
-    remove(to);
-    for (int n = RUNS_KEPT - 2; n >= 1; n--) {
-        numbered(path, n, from, sizeof from);
-        numbered(path, n + 1, to, sizeof to);
-        if (there(from) && !move_over(from, to)) break;
-    }
-    numbered(path, 1, to, sizeof to);
-    if (!there(to) && move_over(moving, to)) return ROTATED;
-    move_over(moving, path);
-    return HELD;
-}
-
+/* the last run's log moves to its time's name (it cannot: a scanner, a viewer has it, and nothing else is touched: HELD, the new run follows it), then the older runs are
+ * seen to: the files of older versions renamed, and what does not fit the limits deleted, the oldest first */
 static int rotate(const char *path)
 {
+    char dir[1100], stem[200];
+    dir_of(path, dir, sizeof dir);
+    stem_of(path, stem, sizeof stem);
     int exists, older;
+    retire_older_files(path, dir, stem);   /* first: what an older version left is older than the last run, and gets the earlier of two names in one second */
     const int ended = log_has_end(path, &exists, &older);
     if (!exists) {
-        retire_old_second(path);
+        sweep(dir, stem);
         return ROTATED;
     }
-    char moving[1100], one[1100], kept[1100];
-    snprintf(moving, sizeof moving, "%s.moving", path);
-    if (shift_runs(path, moving) == HELD) return HELD;
-    numbered(path, 1, one, sizeof one);
-    if (older) hide_in_file(one);   /* an older version's: it wrote no end, so nothing can be said of one */
-    retire_old_second(path);
-    if (older || ended) return ROTATED;
-    tagged(path, "unclean", kept, sizeof kept);
-    remove(kept);
-    copy_file(one, kept);   /* the log of the run that did not end stays beyond the five */
-    return ROTATED_UNCLEAN;
+    char stamp[STAMP_SIZE], moved[1300], kept[1100];
+    stamp_of(path, stamp);
+    run_name_for(dir, stem, stamp, moved, sizeof moved);
+    if (!move_over(path, moved)) return HELD;
+    if (older) hide_in_file(moved);   /* an older version's: it wrote no end, so nothing can be said of one */
+    if (!older && !ended) {
+        tagged(path, "unclean", kept, sizeof kept);
+        remove(kept);
+        copy_file(moved, kept);   /* the log of the run that did not end stays apart from the runs kept */
+    }
+    sweep(dir, stem);
+    return older || ended ? ROTATED : ROTATED_UNCLEAN;
 }
 
 /* One game at a time owns the runs: a lock held while its log is open, which the system drops with the process however it ends. 0 when another has it */
