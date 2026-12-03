@@ -205,6 +205,43 @@ owner EVENT=merge_group PR= "FAKE_LABELS=needs-owner"
 owner EVENT=pull_request_target PR=7 LABEL=held "FAKE_LABELS=held"
 [ $rc -eq 1 ] || fail "the label name is not LABEL (status $rc): $out"
 
+# Checks on a pull request: docs-only (checks_docs_only.sh) skips the three required jobs; anything else, and any doubt, runs them
+cat > "$work/gh_files" <<'SH'
+#!/bin/sh
+echo "$*" >> "$W/asked_files"
+[ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
+[ -z "${FAKE_FILES:-}" ] || printf '%s\n' "$FAKE_FILES"
+SH
+chmod +x "$work/gh_files"
+docs() {   # docs ENV...: checks_docs_only.sh's line in $out
+    rm -f "$work/asked_files"
+    out=$(env -u EVENT -u PR W="$work" GH="$work/gh_files" GITHUB_REPOSITORY=o/r "$@" sh "$repo/tools/checks_docs_only.sh" 2>&1)
+    rc=$?
+}
+docs EVENT=pull_request PR=9 "FAKE_FILES=README.md
+docs/a/b.md
+notes/x.txt
+docs/img.png"
+[ "$out" = docs_only=true ] || fail "a docs-only pull request is not docs_only: $out"
+grep -qF 'repos/o/r/pulls/9/files' "$work/asked_files" || fail "the pull request's files were not asked from GitHub"
+docs EVENT=pull_request PR=9 "FAKE_FILES=docs/a.md
+game/main.c"
+[ "$out" = docs_only=false ] || fail "a pull request with code is docs_only: $out"
+docs EVENT=pull_request PR=9 "FAKE_FILES=mymd
+docs.md.c
+notesx/a.md.c"
+[ "$out" = docs_only=false ] || fail "a name that only looks like docs is docs_only: $out"
+docs EVENT=pull_request PR=9 "FAKE_FILES=a/b/README.md"
+[ "$out" = docs_only=true ] || fail "a .md file in a folder is not docs_only: $out"
+docs EVENT=pull_request PR=9 FAKE_FILES=
+[ "$out" = docs_only=false ] || fail "an empty file list is docs_only: $out"
+docs EVENT=pull_request PR=9 FAKE_GH_FAILS=1
+[ "$out" = docs_only=false ] || fail "a file list that cannot be read is docs_only: $out"
+docs EVENT=merge_group PR= "FAKE_FILES=docs/a.md"
+[ "$out" = docs_only=false ] && [ ! -f "$work/asked_files" ] || fail "the queue's group skips the Checks: $out"
+docs EVENT=pull_request 'PR=9/../x' "FAKE_FILES=docs/a.md"
+[ "$out" = docs_only=false ] || fail "a number that is no number was asked about: $out"
+
 # the workflows
 gate=$repo/.github/workflows/gate.yml
 rel=$repo/.github/workflows/release.yml
@@ -226,6 +263,14 @@ has "$gate" "github.event_name == 'merge_group' || inputs.macos"
 has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
 has "$repo/.github/workflows/checks.yml" "  merge_group:"
+chk=$repo/.github/workflows/checks.yml
+has "$chk" "run: sh tools/checks_docs_only.sh >> \"\${GITHUB_OUTPUT:?}\""
+grep -A1 '^  pull_request:' "$chk" | grep -q paths-ignore && fail "checks.yml has a paths-ignore on pull_request: a docs-only PR would not report its required jobs"
+# the three required jobs report on every pull request: each waits for "changes" and skips on docs only
+for job in linux macos windows; do
+    awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: changes$/ { n = 1 } on && /^    if: .*needs\.changes\.outputs\.docs_only != .true./ { i = 1 } END { exit !(n && i) }' "$chk" ||
+        fail "checks.yml's job $job does not skip on a docs-only change"
+done
 ok=$repo/.github/workflows/owner-ok.yml
 has "$ok" "  pull_request:"
 has "$ok" "  merge_group:"
