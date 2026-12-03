@@ -246,6 +246,17 @@ static long size_at(const char *path)
     return stat(path, &st) == 0 ? (long)st.st_size : 0;
 }
 
+/* 1 when `path` is a regular file itself: not a folder, and not a link (whose target a run's name must not reach) */
+static int regular_file(const char *path)
+{
+    struct stat st;
+#ifdef _WIN32
+    return stat(path, &st) == 0 && (st.st_mode & _S_IFMT) == _S_IFREG;
+#else
+    return lstat(path, &st) == 0 && S_ISREG(st.st_mode);
+#endif
+}
+
 /* the older runs of the stem in `dir` (not sorted); `max` at most */
 static int scan_runs(const char *dir, const char *stem, Run *runs, int max)
 {
@@ -259,6 +270,7 @@ static int scan_runs(const char *dir, const char *stem, Run *runs, int max)
     do {
         if (count < max && parse_run(stem, found.cFileName, &runs[count])) {
             snprintf(path, sizeof path, "%s/%s", dir, found.cFileName);
+            if (!regular_file(path)) continue;
             runs[count].size = size_at(path);
             count++;
         }
@@ -270,6 +282,7 @@ static int scan_runs(const char *dir, const char *stem, Run *runs, int max)
     for (const struct dirent *e = readdir(d); e != NULL; e = readdir(d)) {
         if (count >= max || !parse_run(stem, e->d_name, &runs[count])) continue;
         snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        if (!regular_file(path)) continue;
         runs[count].size = size_at(path);
         count++;
     }
@@ -347,7 +360,7 @@ static void retime(const char *dir, const char *stem, const char *from)
     stamp_of(from, stamp);
     hide_in_file(from);
     run_name_for(dir, stem, stamp, to, sizeof to);
-    if (!move_over(from, to)) remove(from);
+    (void)move_over(from, to);   /* one that cannot be moved now stays as it is, and the next start tries again: a log is never deleted for a move that failed */
 }
 
 /* the older runs kept: as many as fit in LOGS_MAX_BYTES (what the unclean, second and command logs hold counts, and a whole run of room for the one that begins) and RUNS_MAX, the newest first; the rest go */
@@ -363,13 +376,14 @@ static void sweep(const char *dir, const char *stem)
     }
     const int count = scan_runs(dir, stem, runs, RUNS_SCAN_MAX);
     qsort(runs, (size_t)count, sizeof runs[0], newer_first);
-    int kept = 0;
+    int kept = 0, dropping = 0;   /* the first that does not fit goes, and every run older than it: a newer run is never dropped for an older one that is smaller */
     for (int i = 0; i < count; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, runs[i].name);
-        if (kept < RUNS_MAX - 1 && used + runs[i].size <= LOGS_MAX_BYTES) {
+        if (!dropping && kept < RUNS_MAX - 1 && used + runs[i].size <= LOGS_MAX_BYTES) {
             kept++;
             used += runs[i].size;
         } else {
+            dropping = 1;
             remove(path);
         }
     }
