@@ -108,6 +108,7 @@
 24.9 editor_original_track_flow_b
 24.2 editor_model_flow_d
 24.2 no_hud_shot
+40.0 warrior_mirror_hires
 23.1 day_plain_present_a
 22.9 car_lit_all_game_TR1
 22.9 editor_original_track_flow_e
