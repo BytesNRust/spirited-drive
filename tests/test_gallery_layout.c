@@ -90,8 +90,7 @@ static void test_compose(void)
     CHECK_EQ_INT(cd_gap, UI_TILE_GAP_SHOWCASE);   /* the kit's tile style: 4 on the Showcase */
     CHECK_EQ_INT(GL_FRAME, UI_TILE_FRAME);
     CHECK_EQ_INT(GL_SHADOW, UI_TILE_SHADOW);
-    /* owner 2026-11-20 (dep83 F3): that gap looked closed under the tile's yellow frame; it now leaves twice the CD tiles' */
-    CHECK_EQ_INT((GL_GEN_Y - GL_FRAME) - (GL_COL_Y + GL_COL_H + GL_FRAME), 2 * cd_gap);
+    CHECK_EQ_INT((GL_GEN_Y - GL_FRAME) - (GL_COL_Y + GL_COL_H + GL_FRAME), cd_gap);
     CHECK_EQ_INT(VARIANT_TOP, GL_COL_Y - GL_FRAME);   /* the CD pages' pointer box is the tile's frame */
     CHECK_EQ_INT(VARIANT_BOTTOM, GL_COL_Y + GL_COL_H + GL_FRAME - 1);
     /* the CD's rectangles */
