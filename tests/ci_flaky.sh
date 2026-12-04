@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# tests/ci/flaky.txt: every line has its six fields, its test is registered, its dates and state make sense, no test twice. A line past its `by` date is named on stdout (OVERDUE), not failed:
+# tests/ci/flaky.txt: every line has its six fields, its test is registered (in this build, or named in CMakeLists.txt: a build without the CD data lacks some), its dates and state make sense, no test twice. A line past its `by` date is named on stdout (OVERDUE), not failed:
 # the rule is the week's, the date is the maintainers'. No CD data.
 # usage: ci_flaky.sh CTEST BUILD REPO
 set -eu
@@ -22,7 +22,8 @@ while IFS= read -r line; do
     [ "$fields" -eq 6 ] || { fail "$line: $fields fields, expected 6"; continue; }
     name=$(printf '%s' "$line" | cut -d'|' -f1) first=$(printf '%s' "$line" | cut -d'|' -f2) ref=$(printf '%s' "$line" | cut -d'|' -f3)
     state=$(printf '%s' "$line" | cut -d'|' -f4) by=$(printf '%s' "$line" | cut -d'|' -f5)
-    grep -qx "$name" "$work/all" || fail "$name: not a registered test"
+    # registered in this build, or named in CMakeLists.txt outside a comment (a build without the CD's data does not register the tests that need it)
+    grep -qx "$name" "$work/all" || grep -v '^ *#' "$repo/CMakeLists.txt" | grep -qw -e "$name" || fail "$name: not a registered test"
     grep -qx "$name" "$work/seen" && fail "$name: listed twice"
     echo "$name" >> "$work/seen"
     printf '%s' "$first" | grep -Eq '^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' || fail "$name: first seen '$first' is not YYYY-MM-DD"
