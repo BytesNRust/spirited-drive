@@ -1,12 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# macOS on main: after every push to main, the tests on Apple Silicon with the CD's data, in Release and under AddressSanitizer + UndefinedBehaviorSanitizer. The merge queue's Gate runs on
-# Linux only (gate.yml: GitHub Free allows 5 macOS jobs at once, and a queue group that had to wait for them took an hour); this is where macOS is checked, once for each batch of landings
-# (one run at a time: the run in progress finishes, and of the pushes that arrive meanwhile only the newest waits, so a commit that landed in a burst can have no run of its own; cancelling the run in progress let every landing cancel it, and none finished), and every release asks for a green run on its commit (release.yml). When it goes red an issue says so
-# (tools/macos_main_issue.sh): the culprit is among the commits since the last green run, and the fix or the revert goes first in the queue. A red commit is not releasable.
-# The long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are not run under the sanitizers here: they wait on the clock of a loaded runner; they run in macOS release, in Linux
-# ASan and in the night's full Gate on macOS ASan (gate.yml).
-# The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
-# from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed).
+# macOS on main: after every push to main, the two macOS builds (release, and AddressSanitizer + UndefinedBehaviorSanitizer) are compiled and their ccache is saved under the commit, so the next
+# macOS job that builds (Validate, the night's Gate, the pull requests' mac build) starts from warm objects. It runs no test: the tests on macOS are Validate's (validate.yml, by hand on a commit
+# and inside the night) and the night's full Gate (gate.yml), and a release asks for one of them (tools/gate_release_green.sh). It needs no CD data and no secret.
+# One run at a time and the run in progress is never cancelled (a landing every half hour would cancel every run, and none would save its cache); a push that waits is replaced by a newer one.
 # No job here is named "gate": the check main requires is gate.yml's (tests/cd_data_fetch.sh).
 name: macOS on main
 
@@ -20,63 +16,36 @@ permissions:
 
 concurrency:
   group: macos-main
-  cancel-in-progress: false   # never true: every landing would cancel the run (a batch lands every half hour, a run takes longer), and no run would finish; tests/gate_nightly.sh
+  cancel-in-progress: false   # never true: with every landing cancelling the run in progress, no run would finish
 
 jobs:
-  test-macos:
+  cache:
     strategy:
       fail-fast: false
       matrix:
-        build: [sanitizers, tests]   # GitHub queues them in this order, and the longest ones must be the first to get one of the 5 macOS slots
-        shard: [1, 2, 3]
-        exclude:
-          - { build: tests, shard: 3 }
+        build: [sanitizers, tests]
         include:
           - build: tests
-            shards: 2
-            costs: release
             cache: release
             cmake: -DCMAKE_BUILD_TYPE=Release
           - build: sanitizers
-            shards: 3
-            costs: macos-asan
             cache: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
-    name: macos on main
+    name: macos on main · build + cache
     runs-on: macos-15
     permissions:
       contents: read
-    timeout-minutes: 90
-    environment: cd-data
+    timeout-minutes: 60
     env:
-      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-      ASAN_OPTIONS: detect_leaks=0
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
-      SDL_VIDEO_DRIVER: dummy
-      SDL_AUDIO_DRIVER: dummy
-      SDL_AUDIODRIVER: dummy
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           persist-credentials: false
-      # first, as in gate.yml: no third-party action or install runs ahead of the step that holds the key
-      - uses: ./.github/actions/cd-data
-        with:
-          age-key: ${{ secrets.CD_AGE_KEY }}
-          repo-token: ${{ secrets.CD_REPO_TOKEN }}
-          workspace: 'true'
-      # the tools the CD tests call: timeout (coreutils' gtimeout under that name only: the rest of macOS' own tools stay), rsvg-convert, and the flake's Pillow
       - name: Install tools
-        run: |
-          brew install --quiet ninja sdl3 ccache coreutils librsvg
-          mkdir -p "${RUNNER_TEMP:?}/bin"
-          ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
-          python3 -m venv "$RUNNER_TEMP/py"
-          "$RUNNER_TEMP/py/bin/pip" install --quiet --only-binary=:all: pillow==12.3.0
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+        run: brew install --quiet ninja sdl3 ccache
       - name: Restore the ccache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
@@ -89,49 +58,14 @@ jobs:
         run: |
           set -o pipefail
           cmake --build build 2>&1 | tee build.log
+      - name: Save the ccache
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
       - name: No compiler warnings
         run: |
           # the linker's own notices (duplicate -lm) are not the compiler's, as in checks.yml
           if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi
-      - name: Test (this shard's)
-        run: |
-          ctest --test-dir build --show-only=json-v1 > tests.json
-          costs=tests/ci/costs-${{ matrix.costs }}.txt skip=""
-          # the sanitizers' shards leave out the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt); the shards balance on the costs less them
-          if [ "${{ matrix.build }}" = sanitizers ]; then
-            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-main.txt") || exit 1
-            costs="$RUNNER_TEMP/costs-main.txt"
-          fi
-          select=$(python3 -I tools/ci_shards.py tests.json "$costs" ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
-          # the log is public: ctest's own lines only (each test's name, result and time, and the list of the failed ones). Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build -I "$select" ${skip:+-E "$skip"} --timeout 1200 -j "$(sysctl -n hw.ncpu)" || { [ "${{ matrix.build }}" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }   # tests shards only, as in gate.yml
-      - name: Skipped parts
-        if: always()
-        run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
-      - name: Delete the CD data
-        if: always()
-        run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
-
-  # red: an issue (not for a cancelled run: that is not a failure)
-  report:
-    needs: test-macos
-    if: failure()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0   # the commits since the last green run
-      - name: Open the issue (or add to the open one)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          REPO: ${{ github.repository }}
-        run: sh tools/macos_main_issue.sh

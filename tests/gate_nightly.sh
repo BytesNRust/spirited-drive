@@ -437,7 +437,7 @@ has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix de
 # Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
 
-# the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the macOS sanitizer shards of macos-main.yml and of the Linux shards of a queue group, and only of those: macOS
+# the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the Linux shards of a queue group (gate.yml) and of Validate's macOS shards, and only of those: macOS
 # release, a push to gate-candidate, the night and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
 skiplist="$repo/tests/ci/queue-skip-macos-asan.txt"
 mac=$repo/.github/workflows/macos-main.yml
@@ -453,11 +453,7 @@ has "$gate" 'if [ "${{ github.event_name }}" = merge_group ]; then'
 has "$gate" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
 has "$gate" '${skip:+-E "$skip"}'
 awk '/queue-skip-macos-asan/ { f = 1; next } f && /^ *fi$/ { ok = 1; exit } END { exit !ok }' "$gate" || fail "gate.yml's skip is not inside the merge_group test"
-[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "macos-main.yml names the skip list somewhere else than once, in its test step"
-awk '/^  test-macos:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$mac" || fail "macos-main.yml's job test-macos does not use the skip list"
-has "$mac" 'if [ "${{ matrix.build }}" = sanitizers ]; then'
-has "$mac" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
-has "$mac" '${skip:+-E "$skip"}'
+[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "macos-main.yml runs no test, so it has no skip list"
 # the helper: the regex of the names, the costs less them (a comment kept), nothing for an empty list, a refusal for a name that is a pattern
 printf '10 a_one\n20 net_b\n# note\n30 net_c\n' > "$work/costs"
 printf '# a note\nnet_b\n\nnet_c\n' > "$work/list"
@@ -483,13 +479,14 @@ mac_on=$(grep -v '^ *#' "$mac" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0
 has "$mac" "  group: macos-main"
 grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *true' && fail "macos-main.yml cancels the run in progress: a landing every half hour would cancel every run and none would finish"
 grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *false' || fail "macos-main.yml has no cancel-in-progress: false"
-has "$mac" "    environment: cd-data"
-has "$mac" "      - uses: ./.github/actions/cd-data"
-awk '/^      - name: Delete the CD data$/ { d = 1; next } d && /if: always\(\)/ { f = 1 } d && /^      - / { d = 0 } END { exit !f }' "$mac" || fail "macos-main.yml does not delete the CD data even when a step failed"
+# it builds both macOS configurations and saves their ccache, and nothing else: no test, no CD data, no secret, no issue (the night's Gate and Validate are where macOS is tested)
+grep -v '^ *#' "$mac" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write|macos_main_issue' && fail "macos-main.yml still tests, reads the CD data or a secret, or opens an issue"
 has "$mac" "    runs-on: macos-15"
-awk '/^  report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: test-macos/ { n = 1 } on && /if: failure\(\)/ { f = 1 } on && /issues: write/ { w = 1 } on && /sh tools\/macos_main_issue.sh/ { r = 1 } END { exit !(n && f && w && r) }' "$mac" ||
-    fail "macos-main.yml's job report does not open the issue when the tests fail (needs test-macos, if failure(), issues: write, tools/macos_main_issue.sh)"
-[ "$(grep -c 'issues: write' "$mac")" -eq 1 ] || fail "macos-main.yml grants issues: write outside its report job"
+has "$mac" "        build: [sanitizers, tests]"
+has "$mac" "      - name: Restore the ccache"
+has "$mac" "      - name: Save the ccache"
+has "$mac" "          key: ccache-macos-15-\${{ matrix.cache }}-\${{ github.sha }}"
+awk '/^      - name: Build$/ { b = 1; next } b && /actions\/cache\/save/ { ok = 1; exit } END { exit !ok }' "$mac" || fail "macos-main.yml does not save the ccache after the build"
 grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "macos-main.yml has a job named gate: the check main requires is gate.yml's"
 has "$rel" "Validate"
 # the issue (macos_main_issue.sh): one for a red commit, a comment on the open one for the next
