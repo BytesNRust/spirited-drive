@@ -55,6 +55,13 @@ typedef struct {
 } UiNoteOps;
 void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y, int max_w);
 
+/* E6, a column head: `text` at UI_HEADER_NUM/UI_HEADER_DEN with its line top at (x, y); its colour (red) and shadow are the screen's ink, which `draw` knows. */
+typedef struct {
+    void *ctx;
+    void (*draw)(void *ctx, const char *text, int x, int y, int num, int den);
+} UiHeaderOps;
+void ui_table_header(const UiHeaderOps *o, const char *text, int x, int y);
+
 /* the pager "< label >" of E4: a triangle on each side that has somewhere to go, the `lit` one yellow (page_nav_lit's answer: 1 the
  * left, 2 the right). Without triangles from the screen, the text "< label >". */
 void ui_pager(const PageNavOps *o, const char *label, int has_left, int has_right, int lit);
