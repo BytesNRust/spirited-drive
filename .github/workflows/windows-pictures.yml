@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The menu pictures on Windows: the golden frames, the render bands, a window run with bands and every menu target walked with the previous main's build and with this one
+# (tools/gate_pictures.sh, the same checks as the Gate's Linux and Intel jobs), on windows-2025 with MSYS2 UCRT64. A callable workflow only: it has no trigger of its own, the
+# Nightly (nightly.yml) calls it. The scripts the checks run are POSIX sh (menu_walk, golden_frames, frame_compare, menu_compare) and the CD data comes through the action cd-data,
+# which on Windows moves original/ into the workspace (no symlinks): the last step deletes it.
+# The data comes from the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made from the CD's data
+# goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; the only lines of the log are gate_pictures.sh's own verdict lines).
+# Never on pull_request_target. The Windows build is the game alone (-DTNFS_EDITOR=OFF, as the downloads and Validate), so there is no tnfs-studio: the target added-setup, which
+# needs a car piece made with it, is not walked here (the Linux job walks it).
+# The reference (the previous main) is built here too: a second build, with the same ccache. Unknown until the first run: whether the game takes its screenshots and walks the menus
+# with SDL's dummy drivers on Windows, and what `timeout -k` leaves of a native tnfs.exe it cannot signal (tools/pids.sh).
+name: Windows pictures
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: "The reference's commit (the previous main); empty: the last green Gate on main"
+        type: string
+        default: ''
+      expected_menus:
+        description: "Menu targets whose difference is meant (words of a-z, 0-9, -)"
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  pictures-windows:
+    name: windows · pictures
+    runs-on: windows-2025
+    timeout-minutes: 90
+    environment: cd-data
+    permissions:
+      contents: read
+      actions: read   # to find the last green Gate on main
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+      TNFS_NO_SEND: '1'
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # first, as in the Gate's jobs: no third-party action or install runs ahead of the step that holds the key
+      - uses: ./.github/actions/cd-data
+        with:
+          age-key: ${{ secrets.CD_AGE_KEY }}
+          repo-token: ${{ secrets.CD_REPO_TOKEN }}
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c   # v2.34.0
+        with:
+          msystem: UCRT64
+          update: false
+          cache: true   # the MSYS2 install and its packages (setup-msys2's own cache, pinned)
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-imagemagick
+            mingw-w64-ucrt-x86_64-ccache
+            git
+            diffutils
+            coreutils
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-windows-ucrt64-${{ github.sha }}
+          restore-keys: ccache-windows-ucrt64-
+      - name: A /tmp for the programs that name one (the native programs read it as D:\tmp)
+        run: mkdir -p /d/tmp
+      - name: The reference's commit and the menus meant to differ
+        shell: bash   # Git Bash on the runner: gh is on its PATH
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ inputs.base }}
+          EXPECTED: ${{ inputs.expected_menus }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
+      - name: The reference (the previous main)
+        run: |
+          ref="$(cygpath -u "$RUNNER_TEMP")/ref"
+          git worktree add -q --detach "$ref" "${REF_BASE:?}"
+          cd "$ref"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build --target tnfs
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build --target tnfs
+      - name: The pictures
+        env:
+          # the menus gate_pictures walks, without added-setup (it needs tnfs-studio, which this build has not)
+          TARGETS: cd-setup-lit cd-setup-open cd-records-512 content-rows options controls controls-p2 controls-p3 graphics extras extras-p2 extras-p3 content
+        run: |
+          EXPECTED=$REF_EXPECTED sh tools/gate_pictures.sh "$(cygpath -u "$RUNNER_TEMP")/ref/build/tnfs" build "$(cygpath -u "$RUNNER_TEMP")/pictures"
+      - name: Delete the CD data
+        if: always()
+        shell: bash
+        run: rm -rf "${RUNNER_TEMP:?}/cd" "${RUNNER_TEMP:?}/pictures" "${GITHUB_WORKSPACE:?}/original"
