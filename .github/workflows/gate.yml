@@ -26,6 +26,8 @@ on:
     types: [checks_requested]
   schedule:
     - cron: '17 5 * * *'   # 05:17 UTC, on main, after Nightly Checks
+  # the Nightly calls it (nightly.yml, from its own schedule: the event the called jobs see is `schedule`, so the plan makes it the full Gate). The cron above goes when nightly.yml lands
+  workflow_call:
   workflow_dispatch:
     inputs:
       full:
