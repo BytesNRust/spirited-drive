@@ -16,10 +16,7 @@ nixpkgs is pinned to `nixpkgs-26.05-darwin`, the last release that builds for In
 
 ```sh
 nix develop -c sh -c 'cmake -S . -B build/native -G Ninja && cmake --build build/native'
-nix develop .#web -c sh -c 'emcmake cmake -S . -B build/web -G Ninja && cmake --build build/web'
 ```
-
-Serve `build/web/` over HTTP (`python3 -m http.server -d build/web`) and open `tnfs.html`.
 
 ccache: when `ccache` is on the `PATH`, CMake uses it as the compiler launcher (`-DTNFS_CCACHE=OFF` turns that off, `-DCMAKE_C_COMPILER_LAUNCHER=...` keeps your own). It pays when a build dir is cold (a new worktree, a recreated dir): on one Mac a fresh release dir took 797 s with a cold cache and 350 s with a hot one. An ASan dir (Debug, `-g`) only hits across dirs with `ccache --set-config hash_dir=false` (without it 792 s twice; with it 852 s then 423 s); the price is that the debug info's working directory is not the dir you built in. A dir you already built is rebuilt by `ninja` alone in minutes; ccache does not help that.
 

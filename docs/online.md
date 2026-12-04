@@ -6,7 +6,7 @@ themselves.
 
 ## Playing on a LAN
 
-Two or more machines on the same network (the macOS, Windows and Linux builds; the web build has no network). Each machine
+Two or more machines on the same network (the macOS, Windows and Linux builds). Each machine
 runs its own copy. Start the game as usual: no options are needed, and the games on the LAN appear in a list.
 
 In the menus:
