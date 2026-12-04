@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/sh
 # tools/menu_walk.sh <bin> <outdir> <target>: walk the front end headless to a menu screen and save its picture as <outdir>/<target>.png.
 #
 #   targets: game-mode (Game Mode, the first menu after the intro: our boot screen and EA's movie skipped)  central (Control Central, KEYS after it)  showcase (the gallery, from a click on Control Central's car card)
@@ -50,7 +50,7 @@
 bin=$1 out=$2 target=$3
 [ -n "$bin" ] && [ -n "$out" ] && [ -n "$target" ] || { echo "usage: $0 <bin> <outdir> <target>" >&2; exit 2; }
 [ -x "$bin" ] || { echo "no binary: $bin" >&2; exit 2; }
-here=${0:A:h}
+here=$(cd "$(dirname "$0")" && pwd -P)   # POSIX sh (not zsh): the walks run under MSYS2 bash too
 # the frame saved as a PNG: python standard library only (tools/ppm2png.py), so the walk needs no ImageMagick and no Pillow
 to_png() { python3 "$here/ppm2png.py" "$1" "$2"; }
 data=${DATA:-$here/../original}
@@ -95,24 +95,30 @@ page_on="1500:PGDN"
 # KEYS' arrow items: the click and its mark (the arrows' hit boxes, central_select.c: the car's at y 186..209, x 310..329 and 21..40; the
 # opponent's at y 145..168, x 605..624 and 341..362)
 expand_keys() {
-    local item out=""
-    for item in ${(s:,:)1}; do
+    local item out="" ifs=$IFS
+    set -f; IFS=,
+    for item in $1; do
+        [ -n "$item" ] || continue   # as zsh's unquoted split drops an empty one
+        IFS=$ifs
         case $item in
         car+)      item="$(click 319 197),0:WAIT:mark:car=:$step" ;;
         car-)      item="$(click 30 197),0:WAIT:mark:car=:$step" ;;
         opponent+) item="$(click 614 156),0:WAIT:mark:opponent=:$step" ;;
         opponent-) item="$(click 351 156),0:WAIT:mark:opponent=:$step" ;;
         esac
-        out+="${out:+,}$item"
+        out="$out${out:+,}$item"
     done
-    print -r -- "$out"
+    IFS=$ifs; set +f
+    printf '%s\n' "$out"
 }
 asked_keys=$KEYS   # as the caller gave them, for a second walk (below)
 car_clicks=0 opponent_clicks=0
 if [ -n "$KEYS" ]; then
-    for item in ${(s:,:)KEYS}; do
+    ifs=$IFS; set -f; IFS=,
+    for item in $KEYS; do
         case $item in car[+-]) car_clicks=$((car_clicks + 1)) ;; opponent[+-]) opponent_clicks=$((opponent_clicks + 1)) ;; esac
     done
+    IFS=$ifs; set +f
     KEYS=$(expand_keys "$KEYS")
 fi
 
@@ -199,7 +205,7 @@ printf 'format=%s\n' "$format" > "$work/user/port.cfg"   # the clicks above are 
 [ -n "$USER_FILES" ] && cp -R "$USER_FILES"/* "$work/user/"   # files the walk starts with in the user folder (a race_records.dat)
 if [ -n "$EDITION" ]; then   # an edition: its file in editions/, its id in restomod.cfg
     mkdir -p "$work/user/editions" && cp "$EDITION" "$work/user/editions/" || exit 1
-    id=${EDITION:t:r}
+    id=$(basename "$EDITION"); id=${id%.*}
     printf 'edition=%s\n' "$id" >> "$work/user/restomod.cfg"
 fi
 limit=$(( step * 12 + 60 ))
@@ -246,14 +252,15 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
         # two equal frames of it look still, and its picture is taken (extras-p2 came out as page 1). No frame is still until one has been presented since the
         # mark, or FRESH seconds (default 20) have passed since it: a screen that drew before it logged presents none, and goes on as it did
         if [ $(ls "$work/cap" | wc -l) -le $frames_at_mark ] && [ $(( $(date +%s) - mark_epoch )) -lt ${FRESH:-20} ]; then sleep 0.5; ticks=$((ticks + 1)); continue; fi
-        frames=($(ls "$work/cap" | sort | tail -3))
-        newest=${frames[-1]:-}
+        frames=$(ls "$work/cap" | sort | tail -3)   # the newest three, oldest first
+        newest=$(printf '%s\n' "$frames" | tail -n 1)
+        f1=$(printf '%s\n' "$frames" | sed -n 1p); f2=$(printf '%s\n' "$frames" | sed -n 2p)
         if [ -n "$newest" ] && [ "$newest" = "$seen" ]; then
             calm=$((calm + 1))
             [ $calm -ge $(( ${QUIET:-2} * 2 )) ] && ! one_colour "$work/cap/$newest" && { pick=$newest; break; }
         else calm=0 seen=$newest; fi
-        [ ${#frames[@]} -eq 3 ] && cmp -s "$work/cap/${frames[1]}" "$work/cap/${frames[2]}" && ! one_colour "$work/cap/${frames[2]}" &&
-            { pick=${frames[2]}; break; }
+        [ "$(printf '%s\n' "$frames" | grep -c .)" -eq 3 ] && cmp -s "$work/cap/$f1" "$work/cap/$f2" && ! one_colour "$work/cap/$f2" &&
+            { pick=$f2; break; }
         sleep 0.5; ticks=$((ticks + 1))
     done
 fi
@@ -261,14 +268,14 @@ pkill -TERM -f "$work/user" 2>/dev/null; sleep 1; pkill -KILL -f "$work/user" 2>
 # no movie mark to a walk that sent no key: once more, with the old way in (above). This walk's scratch folder goes with its EXIT trap
 if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 1: WAIT mark:movie= timed out" "$work/user/spirited-drive.log" 2>/dev/null; then
     echo "menu_walk $target: no mark:movie= within ${step}s with no key sent; walking again with the Esc 1.5 s after the start" >&2
-    env MENU_WALK_BOOT_ESC=1 KEYS="$asked_keys" zsh "${here}/menu_walk.sh" "$bin" "$out" "$target"
+    env MENU_WALK_BOOT_ESC=1 KEYS="$asked_keys" sh "${here}/menu_walk.sh" "$bin" "$out" "$target"
     exit $?
 fi
 # a pack walk: its pictures are the script's SHOTs; each is "ok" (made), "never" (the game never logged the screen it needs) or "failed"
 if [ -n "$pack" ]; then
     : > "$out/pack.status"
     made=0 missing=0 never=0
-    for item in ${=shots}; do
+    for item in $shots; do
         name=${item%%:*}; needs=""; case $item in *:*) needs=${item#*:} ;; esac
         if [ -f "$work/shots/$name.ppm" ] && to_png "$work/shots/$name.ppm" "$out/$name.png" 2>/dev/null; then echo "$name ok" >> "$out/pack.status"; made=$((made + 1))
         elif [ -n "$needs" ] && ! grep -q "^mark:$needs" "$work/user/spirited-drive.log" 2>/dev/null; then

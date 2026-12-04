@@ -2,7 +2,7 @@
 # tools/menu_walk.sh's exit when a WAIT times out, with a stand-in for the game (no game data): the input script's own lines hold the text of the
 # mark it waits for, and the walk must not take them for the screen. Usage: menu_walk_marks.sh <repo>
 repo=$1
-command -v zsh >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || { echo "skipped: no zsh or no timeout (tools/menu_walk.sh needs both)"; exit 77; }
+command -v timeout >/dev/null 2>&1 || { echo "skipped: no timeout (tools/menu_walk.sh needs it)"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/walk_marks.XXXXXX") || exit 1
 trap 'find "$work" -type f -delete; find "$work" -depth -type d -empty -delete' EXIT
 # the stand-in: writes $FAKE_LOG's lines to the user folder's log ("-" a pause of 3 s), one frame, and stays until the walk stops it
@@ -21,7 +21,7 @@ mkdir "$work/mods"
 failed=0
 # walk <case> <target> <exit wanted> <log lines>
 walk() {
-    FAKE_LOG=$4 DATA="$work" MODS="$work/mods" EDITION="$work/solo.ini" TAIL=0 STILL=2 FRESH=0 QUIET=1 zsh "$repo/tools/menu_walk.sh" "$work/game" "$work/$1" "$2" >"$work/$1.log" 2>&1 < /dev/null
+    FAKE_LOG=$4 DATA="$work" MODS="$work/mods" EDITION="$work/solo.ini" TAIL=0 STILL=2 FRESH=0 QUIET=1 sh "$repo/tools/menu_walk.sh" "$work/game" "$work/$1" "$2" >"$work/$1.log" 2>&1 < /dev/null
     rc=$?
     if [ $rc -eq "$3" ]; then echo "ok: $1 (exit $rc)"; else echo "FAIL: $1: exit $rc, wanted $3"; cat "$work/$1.log"; failed=1; fi
 }
