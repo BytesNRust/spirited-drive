@@ -3,7 +3,7 @@
 # AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
 # main's ruleset wants it green on the pushed commit, so it passes only with every job (macOS among them, outside the queue), and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
 # The queue's group runs on Linux only (release, ASan/UBSan and the pictures; the Linux and Windows Checks run beside it): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
-# macOS is checked after the merge by macos-main.yml (every push to main), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for macos-main.yml.
+# macOS is tested after the merge by Validate (validate.yml, by hand on a commit), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for one of them (macos-main.yml only builds and saves the macOS caches).
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
 # from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed; only a failed test's own "GATE-LOG:" line, letters and digits, tools/ci_gate_notes.sh).
 # Never on pull_request_target.
@@ -482,7 +482,7 @@ jobs:
           if [ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: this commit has a green full Gate"; exit 0; fi
           test "${{ needs.test.result }}" = success
           test "${{ needs.pictures.result }}" = success
-          # the queue's group is Linux only (macOS is checked after the merge: macos-main.yml, and by the night's full Gate): its macOS jobs are skipped. Every other run (a push to gate-candidate,
+          # the queue's group is Linux only (macOS is tested after the merge: Validate, and the night's full Gate): its macOS jobs are skipped. Every other run (a push to gate-candidate,
           # a night, a run by hand) runs them, and a failed fetch of the CD data fails its job
           want=success
           [ "${{ github.event_name }}" != merge_group ] || want=skipped
