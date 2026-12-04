@@ -6,6 +6,7 @@
 #include "formats/doc.h"
 #include "formats/qfs.h"
 #include "test.h"
+#include "test_args.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -265,6 +266,7 @@ static void check_file(const char *path)
 
 int main(int argc, char **argv)
 {
+    if (test_args_expand(&argc, &argv) < 0) return 1;   /* "@list": the CD's file list in a file */
     test_identity();
     test_replace();
     test_bad();

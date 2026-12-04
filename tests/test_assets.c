@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "test_args.h"
+
 static uint8_t *read_file(const char *path, size_t *size)
 {
     FILE *f = fopen(path, "rb");
@@ -129,6 +131,7 @@ static int check_file(const char *path, int *shpi_count, Stats *stats)
 
 int main(int argc, char **argv)
 {
+    if (test_args_expand(&argc, &argv) < 0) return 1;   /* "@list": the CD's file list in a file */
     int failures = 0, shpi = 0;
     Stats stats = { 0, 0, 0, 0, 0 };
     for (int i = 1; i < argc; i++) {
