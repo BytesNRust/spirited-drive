@@ -10,6 +10,8 @@
 #   CD_REPO CD_TAG the private repository and the release that holds the asset
 set -eu
 die() { echo "cd-data: $*" >&2; exit 1; }
+if python3 -I -c 'import sys' >/dev/null 2>&1; then PY=python3; else PY=python; fi   # a Windows runner's Python may be called python only (or have a python3 that is a stub)
+py() { "$PY" -I "$@"; }
 dest=${1:?usage: fetch.sh DEST BLOB [HOLDS]}
 blob=${2:?usage: fetch.sh DEST BLOB [HOLDS]}
 holds=${3:-original/SIMDATA}
@@ -33,7 +35,7 @@ GH_TOKEN="$CD_REPO_TOKEN" gh release download "$CD_TAG" -R "$CD_REPO" -p "$CD_AS
   die "could not download $CD_ASSET of $CD_TAG from $CD_REPO (token expired, or no such release asset)"
 [ -f "$tmp/$CD_ASSET" ] || die "the release $CD_TAG has no asset $CD_ASSET"
 printf '%s\n' "$CD_AGE_KEY" | age -d -i - -o "$tmp/cd.tar.zst" "$tmp/$CD_ASSET" || die "could not decrypt $CD_ASSET: the key is not the one it was encrypted for"
-sum=$(python3 -I -c 'import hashlib, sys
+sum=$(py -c 'import hashlib, sys
 h = hashlib.sha256()
 with open(sys.argv[1], "rb") as f:
     for block in iter(lambda: f.read(1 << 20), b""):
