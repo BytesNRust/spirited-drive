@@ -5,6 +5,7 @@
 # Before the fix every reconfigure of the framebuffer (the mode's menus, the race's render scale, the menus again, the player's mode) asked again: four.
 # usage: replay_window_resizes.sh TNFS REPO WORK stock_to_restomod|same_shape      Exit 77 (skipped) without the CD's data.
 set -u
+. "$(dirname "$0")/../tools/link_or_copy.sh"
 bin=$1 repo=$2 base=$3 case_=$4
 orig=${DATA:-$repo/original}
 [ -f "$orig/GAMEDATA/REPLAY/REPLAY1.RPL" ] || { echo "skip (no CD replays in $orig)"; exit 77; }
@@ -21,8 +22,8 @@ esac
 # the CD's folder with its replays copied, REPLAY (the pick Enter takes) and REPLAY1 both a copy of REPLAY1 carrying a record of the mode
 data=$work/data
 mkdir -p "$data/GAMEDATA/REPLAY" "$work/user" "$work/mods"
-for e in "$orig"/*; do [ "$(basename "$e")" = GAMEDATA ] || ln -s "$e" "$data/"; done
-for e in "$orig"/GAMEDATA/*; do [ "$(basename "$e")" = REPLAY ] || ln -s "$e" "$data/GAMEDATA/"; done
+for e in "$orig"/*; do [ "$(basename "$e")" = GAMEDATA ] || link_or_copy "$e" "$data/"; done
+for e in "$orig"/GAMEDATA/*; do [ "$(basename "$e")" = REPLAY ] || link_or_copy "$e" "$data/GAMEDATA/"; done
 for e in "$orig"/GAMEDATA/REPLAY/*; do cp "$e" "$data/GAMEDATA/REPLAY/"; chmod u+w "$data/GAMEDATA/REPLAY/$(basename "$e")"; done
 python3 -I - "$orig/GAMEDATA/REPLAY/REPLAY1.RPL" "$data/GAMEDATA/REPLAY" "$record" << 'PY'
 import sys

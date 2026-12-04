@@ -3116,6 +3116,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(ci_shards PROPERTIES TIMEOUT 120)
     add_test(NAME cd_data_fetch COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cd_data_fetch.sh ${CMAKE_SOURCE_DIR})
     set_tests_properties(cd_data_fetch PROPERTIES TIMEOUT 60)
+    add_test(NAME link_or_copy COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_or_copy.sh)   # tools/link_or_copy.sh: a symlink, or a copy under MSYS2
+    set_tests_properties(link_or_copy PROPERTIES TIMEOUT 60)
     add_test(NAME pids_helper COMMAND sh ${CMAKE_SOURCE_DIR}/tests/pids_helper.sh)   # tools/pids.sh stops what a script started by id, never a same-named process of another
     set_tests_properties(pids_helper PROPERTIES TIMEOUT 60)
     add_test(NAME gate_nightly COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_nightly.sh ${CMAKE_SOURCE_DIR})   # the night's full Gate and the release that asks for it
