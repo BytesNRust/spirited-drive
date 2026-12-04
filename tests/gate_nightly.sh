@@ -673,5 +673,15 @@ for f in "$gate" "$nchk"; do
     has "$f" '  schedule:'
 done
 
+# its job windows-cd has the CD's data: the environment cd-data and the action first, no upload, no test output, no cache save, original/ deleted in an always() step, ctest's own lines
+wcd=$(awk '/^  windows-cd:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$val")
+[ -n "$wcd" ] || fail "validate.yml has no job windows-cd"
+printf '%s\n' "$wcd" | grep -qF 'environment: cd-data' || fail "validate.yml's windows-cd does not take the environment cd-data"
+printf '%s\n' "$wcd" | grep -qF 'uses: ./.github/actions/cd-data' || fail "validate.yml's windows-cd does not use the action cd-data"
+printf '%s\n' "$wcd" | awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /msys2\/setup-msys2/ { if (!c) exit 1 }' || fail "validate.yml's windows-cd runs a third-party action before the step that holds the key"
+printf '%s\n' "$wcd" | grep -v '^ *#' | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|-VV?( |$)|CTEST_OUTPUT_ON_FAILURE|LastTest' && fail "validate.yml's windows-cd uploads, saves a cache or prints test output: the repository is public"
+printf '%s\n' "$wcd" | awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' || fail "validate.yml's windows-cd does not delete original/ in a step that always runs"
+printf '%s\n' "$wcd" | grep -qF 'sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows' || fail "validate.yml's windows-cd does not check the skipped parts"
+
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
