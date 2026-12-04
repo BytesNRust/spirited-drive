@@ -428,6 +428,8 @@ for name in $machines; do
               if [ "$name" != client ]; then
                   [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*$([ "$name" = host ] && echo "connection lost." || echo "left the race.")" "$out/$name/log" || verdict=FAIL
                   [ "$ends" -ge 1 ] || verdict=FAIL
+                  # a machine that stayed never gives a peer up (mark:net_lost): the lost guest is stood in for, and the race runs on for the others to its end
+                  [ "$(logged mark:net_lost "$name")" = 0 ] || verdict=FAIL
               fi ;;
     pausequit | hostclose | hostkill)
               # who is told: the one who quit, or every client of a host gone; nobody else is sent to the Multiplayer screen
