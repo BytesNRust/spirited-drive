@@ -3020,16 +3020,16 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(day_plain_present_${part} PROPERTIES TIMEOUT 600)
         endforeach()
         # the light editor: saving the light file mid-race must not overrun the lines it draws
-        add_test(NAME light_edit_reload COMMAND ${CMAKE_SOURCE_DIR}/tests/light_edit_reload.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_edit_reload)
+        add_test(NAME light_edit_reload COMMAND bash ${CMAKE_SOURCE_DIR}/tests/light_edit_reload.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_edit_reload)
         set_tests_properties(light_edit_reload PROPERTIES TIMEOUT 120)
-        add_test(NAME light_edit_places COMMAND ${CMAKE_SOURCE_DIR}/tests/light_edit_places.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_edit_places)
+        add_test(NAME light_edit_places COMMAND bash ${CMAKE_SOURCE_DIR}/tests/light_edit_places.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_edit_places)
         set_tests_properties(light_edit_places PROPERTIES TIMEOUT 240)
         # tools/light_photo.sh on one CD track: a 1280x960 sheet, four different times of day (registered with the other tests that need original/)
-        add_test(NAME light_photo_run COMMAND ${CMAKE_SOURCE_DIR}/tests/light_photo_run.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_photo_run)
+        add_test(NAME light_photo_run COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_photo_run.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_photo_run)
         set_tests_properties(light_photo_run PROPERTIES TIMEOUT 300)
-        add_test(NAME no_hud_shot COMMAND ${CMAKE_SOURCE_DIR}/tests/no_hud_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/no_hud_shot)   # TNFS_NO_HUD: the 3D alone outside the car, the dash view unchanged
+        add_test(NAME no_hud_shot COMMAND sh ${CMAKE_SOURCE_DIR}/tests/no_hud_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/no_hud_shot)   # TNFS_NO_HUD: the 3D alone outside the car, the dash view unchanged
         set_tests_properties(no_hud_shot PROPERTIES TIMEOUT 300)
-        add_test(NAME warrior_mirror_hires COMMAND ${CMAKE_SOURCE_DIR}/tests/warrior_mirror_hires.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/warrior_mirror_hires)   # the Warrior's dash mirror at the render scale, not the 640 picture doubled (issue 57)
+        add_test(NAME warrior_mirror_hires COMMAND sh ${CMAKE_SOURCE_DIR}/tests/warrior_mirror_hires.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/warrior_mirror_hires)   # the Warrior's dash mirror at the render scale, not the 640 picture doubled (issue 57)
         set_tests_properties(warrior_mirror_hires PROPERTIES TIMEOUT 300)
         if(TARGET test_editor_light_compare)
             add_test(NAME editor_light_compare_game COMMAND test_editor_light_compare ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)   # the Track light comparison against the real game
@@ -3043,26 +3043,26 @@ if(NOT EMSCRIPTEN)
         # (and the moon, its gravity and the gravel it had: replay extras)
         # (a case per test, so they run in parallel; each ends its replay with Esc and TNFS_REPLAY_EXIT=1)
         foreach(replay_case cd recorded extras extras_old mode_old mode_recorded mode_grip)
-            add_test(NAME replay_conditions_${replay_case} COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_conditions.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_conditions ${replay_case})
+            add_test(NAME replay_conditions_${replay_case} COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_conditions.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_conditions ${replay_case})
             set_tests_properties(replay_conditions_${replay_case} PROPERTIES TIMEOUT 60)
         endforeach()
         # a replay opened from the menus resizes the window only when the picture's shape changes (in and back), not at each reconfigure of the framebuffer
         foreach(resize_case stock_to_restomod same_shape)
-            add_test(NAME replay_window_resizes_${resize_case} COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_window_resizes.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_window_resizes ${resize_case})
+            add_test(NAME replay_window_resizes_${resize_case} COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_window_resizes.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_window_resizes ${resize_case})
             set_tests_properties(replay_window_resizes_${resize_case} PROPERTIES TIMEOUT 300)
         endforeach()
         # port (replay bare): a double click on the picture hides the replay's controls and the pointer, another shows them
-        add_test(NAME replay_bare_game COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_bare.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_bare)
+        add_test(NAME replay_bare_game COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_bare.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_bare)
         set_tests_properties(replay_bare_game PROPERTIES TIMEOUT 200)
         # port: on a wide screen the pointer of the replay's controls goes over the whole screen and is drawn where the mouse is
-        add_test(NAME replay_pointer_wide COMMAND ${CMAKE_SOURCE_DIR}/tests/replay_pointer_wide.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_pointer_wide)
+        add_test(NAME replay_pointer_wide COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_pointer_wide.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_pointer_wide)
         set_tests_properties(replay_pointer_wide PROPERTIES TIMEOUT 200)
         # two races in one process (TNFS_DRIVE_THEN): the second track registers its own reflector masks, not the first's
-        add_test(NAME two_tracks_reflectors COMMAND ${CMAKE_SOURCE_DIR}/tests/two_tracks_reflectors.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/two_tracks_reflectors)
+        add_test(NAME two_tracks_reflectors COMMAND bash ${CMAKE_SOURCE_DIR}/tests/two_tracks_reflectors.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/two_tracks_reflectors)
         set_tests_properties(two_tracks_reflectors PROPERTIES TIMEOUT 300)
-        add_test(NAME trail_frame_skip COMMAND ${CMAKE_SOURCE_DIR}/tests/trail_frame_skip.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/trail_frame_skip)
+        add_test(NAME trail_frame_skip COMMAND bash ${CMAKE_SOURCE_DIR}/tests/trail_frame_skip.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/trail_frame_skip)
         set_tests_properties(trail_frame_skip PROPERTIES TIMEOUT 600)
-        add_test(NAME wipers COMMAND ${CMAKE_SOURCE_DIR}/tests/wipers.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/wipers)
+        add_test(NAME wipers COMMAND bash ${CMAKE_SOURCE_DIR}/tests/wipers.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/wipers)
         set_tests_properties(wipers PROPERTIES TIMEOUT 400)
         # rain_lamps must change the frame of a masked car in rain and storm, and not in clear; an old port.cfg moves at the real startup
         add_test(NAME rain_lamps_masked COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/rain_lamps_masked -P ${CMAKE_SOURCE_DIR}/tests/rain_lamps_masked.cmake)
@@ -3124,6 +3124,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(pids_helper PROPERTIES TIMEOUT 60)
     add_test(NAME abs_drive_letter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/abs_drive_letter.sh ${CMAKE_SOURCE_DIR})   # the scripts' abs() keeps a C:/ path: a Windows CD path was taken for a relative one and 27 tests skipped
     set_tests_properties(abs_drive_letter PROPERTIES TIMEOUT 60)
+    add_test(NAME registered_with_interpreter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/registered_with_interpreter.sh ${CMAKE_SOURCE_DIR})   # a test that runs a script has its interpreter in front: a bare script does not start on Windows
+    set_tests_properties(registered_with_interpreter PROPERTIES TIMEOUT 60)
     add_test(NAME gate_nightly COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_nightly.sh ${CMAKE_SOURCE_DIR})   # the night's full Gate and the release that asks for it
     set_tests_properties(gate_nightly PROPERTIES TIMEOUT 180)   # 59 s on a loaded Mac before the night issue's cases
     add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)

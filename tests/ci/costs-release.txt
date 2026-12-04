@@ -876,6 +876,7 @@
 100.0 net_warrior_host_off
 3.0 pids_helper
 1.0 abs_drive_letter
+1.0 registered_with_interpreter
 2.0 script_key_hold
 0.3 link_or_copy
 1.0 ci_flaky
