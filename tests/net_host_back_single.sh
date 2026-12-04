@@ -6,6 +6,7 @@
 # One machine, no guest: Multiplayer, Host a race, Esc + Yes, (Multiplayer) Esc, Game Mode, Enter (Single player), the name box, Control Central, Esc.
 # usage: net_host_back_single.sh <tnfs binary> <original/ dir>      Exit 77 (skipped) without the CD's data.
 set -u
+. "$(dirname "$0")/../tools/pids.sh"
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
@@ -22,7 +23,7 @@ script="$nav,1000:ENTER,$(w mark:screen=central),3000:ESC,$(w mark:yes_no),500:Y
 pid=$!
 n=0
 while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/log" 2> /dev/null && [ "$n" -lt 600 ]; do sleep 1; n=$((n + 1)); done
-pkill -TERM -P "$pid" 2> /dev/null; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+pids_signal_children TERM "$pid"; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
 secs=$n   # how long the run took, for a failure's note
 failures=0
 # GATE-LOG: lines are what the gate prints of a failed run in its public log (tools/ci_gate_notes.sh, letters, digits and punctuation only): the reason and how long the run took, no log of the game

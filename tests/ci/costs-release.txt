@@ -874,3 +874,4 @@
 0.1 hud_cycle
 45.0 hud_cycle_walk
 100.0 net_warrior_host_off
+3.0 pids_helper

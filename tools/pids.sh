@@ -1,0 +1,73 @@
+# pids.sh: stop only the processes a script started, by their process ids and never by a name or a command line.
+# Source it from a POSIX sh script (". tools/pids.sh"); it defines functions only. One place reads the process table (pids_table),
+# so a platform whose ps differs (Windows with MSYS2) changes that one function.
+#
+#   pids_note FILE PID...        remember started processes (one id a line in FILE)
+#   pids_children PID            the direct children of PID, one id a line (what "pkill -P PID" matched)
+#   pids_descendants PID         children, their children and so on
+#   pids_signal SIG PID...       send SIG to each PID that is still there (never an error)
+#   pids_signal_children SIG PID...   send SIG to the children of each PID
+#   pids_stop FILE [SIG]         SIG (default TERM) to every noted process and to what it started
+#   pids_show PID...             "pid command" of each PID still there, for a failure report
+
+# the process table, "pid ppid" a line (the one ps call; -A -o pid= -o ppid= is the same on macOS and Linux)
+pids_table() { ps -A -o pid= -o ppid= 2> /dev/null; }
+
+pids_note() {
+    local file=$1
+    shift
+    local p
+    for p in "$@"; do printf '%s\n' "$p" >> "$file"; done
+}
+
+pids_children() { pids_table | awk -v p="$1" '$2 == p { print $1 }'; }
+
+pids_descendants() {
+    pids_table | awk -v root="$1" '
+        { kids[$2] = kids[$2] " " $1 }
+        function walk(p,   n, i, list) {
+            n = split(kids[p], list, " ")
+            for (i = 1; i <= n; i++) { print list[i]; walk(list[i]) }
+        }
+        END { walk(root) }'
+}
+
+pids_signal() {
+    local sig=$1
+    shift
+    local p
+    for p in "$@"; do
+        case $p in '' | *[!0-9]*) continue ;; esac   # an empty or non-numeric id (a pid file not written yet) is never a target: kill 0 would signal the whole group
+        [ "$p" -gt 1 ] || continue
+        kill -"$sig" "$p" 2> /dev/null || true
+    done
+}
+
+pids_signal_children() {
+    local sig=$1
+    shift
+    local p
+    for p in "$@"; do
+        # shellcheck disable=SC2046
+        pids_signal "$sig" $(pids_children "$p")
+    done
+}
+
+pids_stop() {
+    local file=$1 sig=${2:-TERM}
+    [ -f "$file" ] || return 0
+    local p kids
+    while read -r p; do
+        kids=$(pids_descendants "$p")
+        # shellcheck disable=SC2086
+        pids_signal "$sig" $kids "$p"
+    done < "$file"
+}
+
+pids_show() {
+    local p
+    for p in "$@"; do
+        case $p in '' | *[!0-9]*) continue ;; esac
+        ps -p "$p" -o pid= -o command= 2> /dev/null || true
+    done
+}
