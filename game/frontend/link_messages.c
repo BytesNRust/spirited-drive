@@ -175,7 +175,9 @@ static void on_ping(uint32_t link, const uint8_t *data)
 
 static void on_stand_ins(uint32_t link, const uint8_t *data)
 {
-    RaceNetStandIns s = { menu_words.intro_seen, (uint8_t *)L->stand_ins, L->racers, records() };
+    /* port: all eight, not L->racers (004fb7dc): nothing in the port sets that word, so it was 0 and a guest never marked a stood-in player finished, as the host
+     * does at once: the host's race ended without it and the guest waited for rounds that never came (a block's words past the racers are 0) */
+    RaceNetStandIns s = { menu_words.intro_seen, (uint8_t *)L->stand_ins, RACE_NET_PLAYERS, records() };
     static const RaceNetStandInOps ops = { NULL, slot_of, stand_in };
     int16_t before[RACE_NET_PLAYERS];
     for (int32_t i = 0; i < RACE_NET_PLAYERS; i++) before[i] = L->stand_ins[1 + i];
