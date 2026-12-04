@@ -163,6 +163,8 @@ done
 release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1
 [ $rc -eq 1 ] || fail "released with no macOS run on the commit (status $rc): $out"
 printf '%s\n' "$out" | grep -q 'no green macOS' || fail "a missing macOS run is not said: $out"
+printf '%s\n' "$out" | grep -qF 'gh workflow run validate.yml --ref vX.Y.Z' || fail "the refusal does not give the command that runs Validate on the tag: $out"
+grep -q 'workflow run' "$work/asked" && fail "the check dispatched a workflow itself (a backtick in its message ran as a command): $(cat "$work/asked")"
 release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 "FAKE_TITLES=Gate · full"
 [ $rc -eq 0 ] || fail "the Macs of a full Gate do not count for macOS (status $rc): $out"
 release FAKE_QUEUE=1 FAKE_MAC=1
