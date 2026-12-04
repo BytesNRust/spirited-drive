@@ -13,6 +13,12 @@
 set -u
 export LC_ALL=C   # a log holds any bytes: a multibyte locale's awk stops at one it cannot decode
 gh=${GH:-gh}
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }
+wf_gate=$(name gate_workflow) &&
+    wf_checks=$(name checks_workflow) &&
+    wf_release=$(name release_workflow) &&
+    wf_build_test=$(name build_test_workflow) || { echo "gate_candidate: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 branch=gate-candidate
 h=$(git rev-parse --verify -q "${1:-HEAD}^{commit}") || { echo "gate_candidate: no commit '${1:-HEAD}'"; exit 2; }
 [ $# -le 1 ] || { echo "gate_candidate: only the hash is given (menus meant to differ: a commit's line Expected-Menus:)"; exit 2; }
@@ -33,20 +39,20 @@ own=$(git diff --name-only "$base" "$h" -- .github 'tools/ci_*' 'tools/gate_*' t
 # runs WORKFLOW: the branch's runs of it that count, "id hash" a line: the Gate's of a push, the others' dispatched
 # no -b and no -e: GitHub's lists with a branch or an event filter leave out a run that is still queued or has just started (the Gate's run of a push was missed for the
 # whole wait on 2026-12-02 while it was queued), the list of the workflow alone has it: the branch and the event are picked here
-runs() { event=workflow_dispatch; [ "$1" != gate.yml ] || event=push; "$gh" run list -w "$1" -L 50 --json databaseId,headSha,headBranch,event -q ".[] | select(.headBranch == \"$branch\" and .event == \"$event\") | \"\(.databaseId) \(.headSha)\""; }
+runs() { event=workflow_dispatch; [ "$1" != ${wf_gate} ] || event=push; "$gh" run list -w "$1" -L 50 --json databaseId,headSha,headBranch,event -q ".[] | select(.headBranch == \"$branch\" and .event == \"$event\") | \"\(.databaseId) \(.headSha)\""; }
 newest() { printf '%s\n' "$1" | sort -n | tail -1 | cut -d' ' -f1; }
 # without this list an earlier run of the same hash would pass for the new one: nothing is run
-before=$(runs gate.yml) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
+before=$(runs ${wf_gate}) || { echo "gate_candidate: cannot list the Gate's runs"; exit 2; }
 last=$(newest "$before")
-before=$(runs checks.yml) || { echo "gate_candidate: cannot list the Checks runs"; exit 2; }
+before=$(runs ${wf_checks}) || { echo "gate_candidate: cannot list the Checks runs"; exit 2; }
 last_checks=$(newest "$before")
 # Build Test, when the batch touches what the packages are made of
 packaged=$(git diff --name-only "$base" "$h" -- CMakeLists.txt '*/CMakeLists.txt' cmake packaging 'tools/package_*' 'tools/*_smoke.sh' tools/check_dmg_contents.sh \
     tools/release_checksums.sh tools/spirited_icon.py tools/studio_icon.py data LICENSE NOTICE.md LICENSES game/sys/spirited.rc.in 'game/tnfs_version.*' \
-    .github/workflows/build-test.yml .github/workflows/release.yml | head -1)
+    .github/workflows/${wf_build_test} .github/workflows/${wf_release} | head -1)
 last_pack=
 if [ -n "$packaged" ]; then
-    before=$(runs build-test.yml) || { echo "gate_candidate: cannot list the Build Test runs"; exit 2; }
+    before=$(runs ${wf_build_test}) || { echo "gate_candidate: cannot list the Build Test runs"; exit 2; }
     last_pack=$(newest "$before")
 fi
 
@@ -79,7 +85,7 @@ completed() {
         sleep "$pause"
     done
 }
-id=$(appeared gate.yml "$last") || { verdict RED ": no run of this hash appeared (look at the Actions page)"; exit 1; }
+id=$(appeared ${wf_gate} "$last") || { verdict RED ": no run of this hash appeared (look at the Actions page)"; exit 1; }
 # the other runs' Mac jobs would take runners the Gate's long macOS shards are waiting for, and set the whole wait: they go after those have started, or after a bounded while
 n=0
 while [ "$n" -lt "${GATE_SLOT_POLLS:-5}" ]; do
@@ -88,15 +94,15 @@ while [ "$n" -lt "${GATE_SLOT_POLLS:-5}" ]; do
     n=$((n + 1))
     sleep "$pause"
 done
-"$gh" workflow run checks.yml --ref $branch || { echo "gate_candidate: Checks was not dispatched (the Gate's run $id goes on)"; exit 2; }
+"$gh" workflow run ${wf_checks} --ref $branch || { echo "gate_candidate: Checks was not dispatched (the Gate's run $id goes on)"; exit 2; }
 if [ -n "$packaged" ]; then
     echo "gate_candidate: the batch touches the packages ($packaged, ...): Build Test too"
-    "$gh" workflow run build-test.yml --ref $branch || { echo "gate_candidate: Build Test was not dispatched"; exit 2; }
+    "$gh" workflow run ${wf_build_test} --ref $branch || { echo "gate_candidate: Build Test was not dispatched"; exit 2; }
 fi
-checks=$(appeared checks.yml "$last_checks") || { verdict RED ": no Checks run of this hash appeared (look at the Actions page)"; exit 1; }
+checks=$(appeared ${wf_checks} "$last_checks") || { verdict RED ": no Checks run of this hash appeared (look at the Actions page)"; exit 1; }
 pack=
 if [ -n "$packaged" ]; then
-    pack=$(appeared build-test.yml "$last_pack") || { verdict RED ": no Build Test run of this hash appeared (look at the Actions page)"; exit 1; }
+    pack=$(appeared ${wf_build_test} "$last_pack") || { verdict RED ": no Build Test run of this hash appeared (look at the Actions page)"; exit 1; }
 fi
 echo "gate_candidate: run $id, Checks run $checks${pack:+, Build Test run $pack} on $h, base $base"
 for r in "$id" "$checks" $pack; do

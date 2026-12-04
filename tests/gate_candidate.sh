@@ -5,6 +5,12 @@
 # usage: gate_candidate.sh REPO
 set -u
 repo=${1:?usage: gate_candidate.sh REPO}
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_gate=$(name gate_workflow) &&
+    wf_checks=$(name checks_workflow) &&
+    wf_build_test=$(name build_test_workflow) || { echo "gate_candidate: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
+export wf_gate wf_checks wf_build_test   # the made-up gh below reads them
 command -v git >/dev/null || { echo "skip: no git"; exit 77; }
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
@@ -31,18 +37,18 @@ h=$(git rev-parse HEAD)
 cat > "$work/gh" <<'SH'
 #!/bin/sh
 case "$1 $2" in
-"workflow run") echo "$*" >> "$W/dispatched"; echo "dispatch $3" >> "$W/events"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *checks.yml*) exit 1 ;; esac ;;
+"workflow run") echo "$*" >> "$W/dispatched"; echo "dispatch $3" >> "$W/events"; [ "${FAKE_NO_CHECKS_DISPATCH:-}" != 1 ] || case "$*" in *"${wf_checks}"*) exit 1 ;; esac ;;
 "run list")
     # GitHub's branch and event filters leave out a run that is still queued or just started (issue seen on 2026-12-02): FAKE_LAG=1 does that; the list with no filter has it
     lag=; case "$*" in *" -b "* | *" -e "*) [ "${FAKE_LAG:-}" != 1 ] || lag=1 ;; esac
     case "$*" in
-    *"-w build-test.yml"*)
+    *"-w ${wf_build_test}"*)
         if [ -f "$W/ran" ] && [ "${FAKE_NO_PACK:-}" != 1 ] && [ -z "$lag" ]; then echo "9 $(cat "$W/ran")"; fi
         exit 0 ;;
-    *"-w checks.yml"*)
+    *"-w ${wf_checks}"*)
         if [ -f "$W/ran" ] && [ "${FAKE_NO_CHECKS:-}" != 1 ] && [ -z "$lag" ]; then echo "8 $(cat "$W/ran")"; fi
         exit 0 ;;
-    *"-w gate.yml"*) ;;
+    *"-w ${wf_gate}"*) ;;
     *) exit 1 ;;
     esac
     if [ "${FAKE_LIST_FAILS_ONCE:-}" = 1 ] && [ ! -f "$W/listed" ]; then : > "$W/listed"; exit 1; fi
@@ -127,16 +133,16 @@ run FAKE_NOTHING=1
 printf '%s\n' "$out" | grep -q "^GREEN $h (linux+macos) (run 7, base $base, checks 8)$" || fail "no GREEN line with the hash, what ran, run and base: $out"
 has -x "tests run: 9 tests, 9 sanitizers, 9 macos tests, 9 macos sanitizers; skipped: editor_real_workspace_ansx" || fail "no totals and skipped list: $out"
 has "^NOTE: the batch changes the Gate itself: tests/ci/skipped-tests.txt" || fail "no note of a batch that changes the Gate: $out"
-if grep -q "gate.yml" "$work/dispatched"; then fail "the Gate is dispatched, its run is the push's: $(cat "$work/dispatched")"; fi
-if grep -q "build-test.yml" "$work/dispatched"; then fail "a batch that touches no package got a Build Test"; fi
+if grep -q "${wf_gate}" "$work/dispatched"; then fail "the Gate is dispatched, its run is the push's: $(cat "$work/dispatched")"; fi
+if grep -q "${wf_build_test}" "$work/dispatched"; then fail "a batch that touches no package got a Build Test"; fi
 [ "$(git -C "$work/origin.git" rev-parse gate-candidate)" = "$h" ] || fail "gate-candidate does not hold the hash"
 [ "$(git -C "$work/origin.git" rev-parse main)" = "$base" ] || fail "main moved"
-grep -q "checks.yml --ref gate-candidate" "$work/dispatched" || fail "Checks is not dispatched: $(cat "$work/dispatched")"
+grep -q "${wf_checks} --ref gate-candidate" "$work/dispatched" || fail "Checks is not dispatched: $(cat "$work/dispatched")"
 # the Mac's other runs are dispatched only when the Gate's macOS shards have their runners, or after a bounded while
 run FAKE_QUEUED=2
-[ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued in_progress dispatch checks.yml " ] || fail "Checks does not wait for the macOS shards: status $rc: $(cat "$work/events")"
+[ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued in_progress dispatch ${wf_checks} " ] || fail "Checks does not wait for the macOS shards: status $rc: $(cat "$work/events")"
 run FAKE_QUEUED=99 GATE_SLOT_POLLS=2
-[ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued dispatch checks.yml " ] || fail "shards that stay queued: status $rc: $(cat "$work/events")"
+[ $rc -eq 0 ] && [ "$(tr '\n' ' ' < "$work/events")" = "queued queued dispatch ${wf_checks} " ] || fail "shards that stay queued: status $rc: $(cat "$work/events")"
 # GitHub's list with a branch or an event filter does not show a run that is still queued: the lists are taken with no filter but the workflow's
 run FAKE_LAG=1
 [ $rc -eq 0 ] && has "^GREEN $h" || fail "a queued run that the filtered lists leave out was not found: status $rc: $out"
@@ -187,7 +193,7 @@ mkdir -p tools && echo x > tools/package_x.sh && git add tools && git commit -q 
 h=$(git rev-parse HEAD)
 run FAKE_NOTHING=1
 [ $rc -eq 0 ] && has "^GREEN $h (linux+macos) (run 7, base $base, checks 8, packages 9)$" || fail "a packaging batch: status $rc: $out"
-grep -q "build-test.yml --ref gate-candidate" "$work/dispatched" || fail "no Build Test dispatched: $(cat "$work/dispatched")"
+grep -q "${wf_build_test} --ref gate-candidate" "$work/dispatched" || fail "no Build Test dispatched: $(cat "$work/dispatched")"
 red "Build Test run 9 ended in failure: macos" FAKE_PACK=failure
 red "no Build Test run" FAKE_NO_PACK=1
 h=$first

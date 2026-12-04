@@ -6,10 +6,13 @@
 # usage: gate_base.sh      from the environment: EVENT (github.event_name), FULL, BASE, EXPECTED, GITHUB_REPOSITORY, GH_TOKEN; GH as gate_full_green.sh. In the checkout, with history.
 set -u
 gh=${GH:-gh}
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }
+wf_gate=$(name gate_workflow) || { echo "gate_base: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 base=${BASE:-}
 if [ -z "$base" ] && [ "${EVENT:-}" = push ]; then base=$(git rev-parse origin/main); fi
 if [ -z "$base" ]; then
-    base=$("$gh" run list ${GITHUB_REPOSITORY:+-R "$GITHUB_REPOSITORY"} --workflow gate.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+    base=$("$gh" run list ${GITHUB_REPOSITORY:+-R "$GITHUB_REPOSITORY"} --workflow ${wf_gate} --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
 fi
 case $base in ''|*[!0-9a-f]*) echo "::error::no reference commit: no green Gate on main yet, give the input base" >&2; exit 1 ;; esac
 git merge-base --is-ancestor "$base" HEAD || { echo "::error::the reference is not in this branch's history" >&2; exit 1; }

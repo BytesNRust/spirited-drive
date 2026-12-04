@@ -10,9 +10,13 @@
 # usage: tests/macos_signing.sh <repo root>      Where there is no plutil (not a Mac) the notarize part is skipped.
 set -u
 repo=$1
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_release=$(name release_workflow) &&
+    wf_build_test=$(name build_test_workflow) || { echo "macos_signing: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
-rel=$repo/.github/workflows/release.yml
+rel=$repo/.github/workflows/${wf_release}
 pk=$repo/tools/package_macos.sh
 
 # --- release.yml: build-macos job only
@@ -40,7 +44,7 @@ printf '%s\n' "$job" | grep -q '^    needs: .*on-main' || fail "build-macos sign
 printf '%s\n' "$job" | awk '/^      - / {s=""} {s=s $0 "\n"} /macos_signing_keychain.sh delete/ {print s; exit}' | grep -q 'if: always()' \
     || fail "the keychain is not removed after a failed step"
 printf '%s\n' "$job" | grep -q 'SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}' || fail "the package is not signed with MACOS_SIGN_IDENTITY"
-grep -q 'environment: release' "$repo/.github/workflows/build-test.yml" && fail "Build Test asks for the signing secrets (it must stay ad hoc)"
+grep -q 'environment: release' "$repo/.github/workflows/${wf_build_test}" && fail "Build Test asks for the signing secrets (it must stay ad hoc)"
 
 # --- package_macos.sh: the two ways it signs
 grep -q 'codesign --force --timestamp --sign "$SIGN_IDENTITY" "$@"' "$pk" || fail "package_macos.sh does not sign with the identity and a timestamp"

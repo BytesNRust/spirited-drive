@@ -3,6 +3,9 @@
 # usage: tests/check_release_notes.sh <repo root>
 set -u
 repo=$1
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_release=$(name release_workflow) || { echo "check_release_notes: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 chk=$repo/tools/check_release_notes.sh
 work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
@@ -36,8 +39,8 @@ done
 "$chk" "$work/clean.md" 1.0.0 > /dev/null 2>&1; [ $? = 2 ] || fail "a tag that is not vX.Y.Z is not a bad argument"
 "$chk" a v1.0.0 c > /dev/null 2>&1; [ $? = 2 ] || fail "three arguments did not fail as bad arguments"
 # every build job of the release hands the check its tag
-[ "$(grep -c 'check_release_notes.sh RELEASE_NOTES.md "$GITHUB_REF_NAME"' "$repo/.github/workflows/release.yml")" = "$(grep -c 'check_release_notes.sh' "$repo/.github/workflows/release.yml")" ] ||
-    fail "release.yml runs the notes check without the tag"
+[ "$(grep -c 'check_release_notes.sh RELEASE_NOTES.md "$GITHUB_REF_NAME"' "$repo/.github/workflows/${wf_release}")" = "$(grep -c 'check_release_notes.sh' "$repo/.github/workflows/${wf_release}")" ] ||
+    fail "${wf_release} runs the notes check without the tag"
 # the repository's own notes must still be a file the check can read (they pass or fail by what they hold, never crash)
 "$chk" "$repo/RELEASE_NOTES.md" > /dev/null 2>&1; rc=$?
 [ "$rc" = 0 ] || [ "$rc" = 1 ] || fail "the real RELEASE_NOTES.md made the check crash (exit $rc)"

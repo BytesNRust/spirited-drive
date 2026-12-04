@@ -11,6 +11,7 @@ nightly_workflow nightly-checks.yml
 macos_main_workflow macos-main.yml
 owner_ok_workflow owner-ok.yml
 build_test_workflow build-test.yml
+check_app_update_workflow check-app-update-infra.yml
 
 # the run titles a script tells runs apart by
 gate_full_title Gate · full
