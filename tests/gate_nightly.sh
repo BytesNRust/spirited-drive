@@ -525,6 +525,7 @@ has "$val" "run-name: \${{ inputs.slow && 'Validate · slow' || 'Validate' }}"
 has "$val" 'SLOW: ${{ inputs.slow }}'
 has "$val" 'workflow_dispatch:'
 has "$val" 'workflow_call:'
+has "$val" 'group: validate-${{ github.event_name }}-${{ github.sha }}'
 awk '/^  workflow_call:$/ { on = 1 } on && /default: true/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's call from the Nightly does not have slow on by default"
 [ "$(grep -v '^ *#' "$val" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule):')" -eq 0 ] || fail "validate.yml starts on an event other than a run by hand"
 awk '/^      slow:$/ { on = 1 } on && /default: false/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's slow input is not off by default"
