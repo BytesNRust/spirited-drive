@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! sh tools/gate_release_green.sh "$GITHUB_SHA"; then
-            echo "::error::$GITHUB_SHA needs a green Gate (the queue's, a candidate's or a full one), green Checks and green macOS: a green Validate (Actions > Validate > Run workflow, on main) or the Macs of a full Gate; then run this again"
+            echo "::error::$GITHUB_SHA needs a green Gate (the queue's, a candidate's or a full one), green Checks and green macOS: a green Validate on this tag (gh workflow run validate.yml --ref $GITHUB_REF_NAME: it tests the head of the ref it is dispatched on) or the Macs of a full Gate; then re-run the failed release jobs"
             exit 1
           fi
 
