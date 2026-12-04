@@ -113,6 +113,11 @@ void ui_table_header(const UiHeaderOps *o, const char *text, int x, int y)
     o->draw(o->ctx, text, x, y, UI_HEADER_NUM, UI_HEADER_DEN);
 }
 
+UiTileLabelAt ui_tile_label_at(int tile_x, int tile_y, int tile_h, int margin, int ink_left, int ink_bottom)
+{
+    return (UiTileLabelAt){ tile_x + margin - ink_left, tile_y + tile_h - 1 - margin - ink_bottom };
+}
+
 /* the count's words at the buttons' size when the screen can draw them so, else at 1/1 through its plain text slots */
 static int scaled_ok(const PageNavOps *o)
 {

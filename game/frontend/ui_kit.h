@@ -94,6 +94,13 @@ int ui_tile_next_x(UiTileRect outer, int gap);   /* the left of the tile that st
 int ui_tile_next_y(UiTileRect outer, int gap);   /* the top of the tile under it */
 void ui_tile_shadow_rects(UiTileRect outer, UiTileRect strips[2]);   /* right, bottom */
 
+/* E8, a tile's label placed by its ink: the top-left of the label's mask (its ink starts `ink_left` columns in and ends on its row `ink_bottom`) for a tile at
+ * (tile_x, tile_y), `tile_h` tall, so that the ink is `margin` pixels from the tile's left edge and from its bottom edge (UI_TILE_LABEL_MARGIN_*) */
+typedef struct {
+    int x, y;
+} UiTileLabelAt;
+UiTileLabelAt ui_tile_label_at(int tile_x, int tile_y, int tile_h, int margin, int ink_left, int ink_bottom);
+
 /* the pager shows both triangles whenever there is more than one page (the CD's pagers wrap: a triangle past the last page goes to the first); with
  * one page there is nothing to turn to and neither is drawn. It has no disabled state: a triangle with no page to go to is not drawn (the CD's pagers wrap, so every triangle they show works; ours
  * never show one that does not), at any size, on every screen */

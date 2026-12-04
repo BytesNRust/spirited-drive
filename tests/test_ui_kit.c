@@ -290,8 +290,19 @@ static void test_a_column_head_is_two_thirds_where_it_is_told(void)
     CHECK_EQ_INT(seen.calls, 1);
 }
 
+/* E8: the ink stands the margin from the tile's left and bottom, whatever the mask's own blank columns and rows are; the gallery's margin is 7 */
+static void test_a_tile_label_is_placed_by_its_ink(void)
+{
+    const UiTileLabelAt at = ui_tile_label_at(133, 173, 109, UI_TILE_LABEL_MARGIN_GALLERY, 2, 11);
+    CHECK_EQ_INT(UI_TILE_LABEL_MARGIN_GALLERY, 7);
+    CHECK_EQ_INT(at.x + 2, 133 + 7);                 /* the ink's first column */
+    CHECK_EQ_INT(at.y + 11, 173 + 109 - 1 - 7);      /* the ink's last row */
+    CHECK_EQ_INT(ui_tile_label_at(0, 0, 50, 5, 0, 0).x, 5);   /* a style's own margin is honoured */
+}
+
 int main(void)
 {
+    test_a_tile_label_is_placed_by_its_ink();
     test_the_foot_has_its_margins_and_a_centred_group();
     test_the_selector_triangles_keep_the_cds_gaps_from_the_widest_line();
     test_a_name_that_fits_is_left_alone();

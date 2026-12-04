@@ -1,6 +1,7 @@
 /* See gallery_label.h. */
 #include "game/frontend/gallery_label.h"
 
+#include "game/frontend/ui_kit.h"
 #include "game/sys/text.h"
 #include "game/sys/text_label.h"
 
@@ -29,7 +30,8 @@ void gallery_label_draw(uint8_t *to, int tw, int th, const uint8_t palette[768],
     if (bottom >= 0) {
         /* the CD's: unlit, black with soft edges and nothing else; lit, yellow with the items' grain and darker edge */
         const TextLabelLook look = { lit_colour >= 0 ? lit_colour : index, lit_colour >= 0, -1, 0 };
-        text_label_blit_mask(to, tw, th, palette, mask, w, rows, x + GALLERY_LABEL_MARGIN - left, y + h - 1 - GALLERY_LABEL_MARGIN - bottom, &look);
+        const UiTileLabelAt at = ui_tile_label_at(x, y, h, UI_TILE_LABEL_MARGIN_GALLERY, left, bottom);
+        text_label_blit_mask(to, tw, th, palette, mask, w, rows, at.x, at.y, &look);
     }
     free(mask);
 }

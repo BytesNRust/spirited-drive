@@ -29,6 +29,11 @@ enum { UI_NOTE_NUM = 3, UI_NOTE_DEN = 5 };
 /* E6, a table's red column heads (RECORDS' TRACK, BEST TIME and TOP SPEED; Best Times has them in its own art): graver18 at 2/3, as small as the art's own */
 enum { UI_HEADER_NUM = 2, UI_HEADER_DEN = 3 };
 
+/* E8, a tile's label: its ink stands this far from the tile's left edge and from its bottom edge. The gallery's tiles (measured on the CD's GENERAL page) have
+ * 7; Control Central's red labels are the CD's own picture, about 5, and are not drawn by the port. The margin is a style's, so a screen gives its own to
+ * ui_tile_label_at and the kit does not make the two the same */
+enum { UI_TILE_LABEL_MARGIN_GALLERY = 7 };
+
 /* E2b, a selector "< name >" (CONTENT's edition): a line of text has a fixed widest width, and the triangles hug the widest line the way the
  * pager's do, the same 14 and 15 blank columns from the text's edge (the advance, so the ink's gap is never less) */
 enum { UI_SELECTOR_TEXT_W = 230 };   /* the widest line of a selector's block, name or note; wider is cut or shrunk (ui_fit) */
