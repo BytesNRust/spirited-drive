@@ -50,11 +50,41 @@ static void test_pumps_expire_it(void)
     CHECK(!key_latch_down(80));
 }
 
+/* a reader that looks late (the HUD's frame) finds a tap the sim's steps have already spent, once; a press nobody asks about expires; keys are independent */
+static void test_take_finds_a_spent_tap_once(void)
+{
+    key_latch_clear();
+    key_latch_press(80);
+    for (int i = 0; i < 4; i++) key_latch_step();
+    CHECK(!key_latch_down(80));   /* the steps have spent the latch */
+    CHECK(!key_latch_take(79));
+    CHECK(key_latch_take(80));    /* the late reader still gets the press */
+    CHECK(!key_latch_take(80));   /* once */
+}
+
+static void test_an_untaken_press_expires(void)
+{
+    key_latch_clear();
+    key_latch_press(80);
+    for (int i = 0; i < KEY_LATCH_TAKE_PUMPS - 1; i++) key_latch_pump();
+    CHECK(key_latch_take(80) == true);   /* still there on the last pump before it expires */
+    key_latch_press(80);
+    for (int i = 0; i < KEY_LATCH_TAKE_PUMPS; i++) key_latch_pump();
+    CHECK(!key_latch_take(80));          /* a menu's F7 is not the race's */
+    CHECK(!key_latch_take(-1));
+    CHECK(!key_latch_take(KEY_LATCH_KEYS));
+    key_latch_press(80);
+    key_latch_clear();
+    CHECK(!key_latch_take(80));
+}
+
 int main(void)
 {
     test_tap_lasts_two_steps();
     test_keys_are_independent();
     test_guards_and_clear();
     test_pumps_expire_it();
+    test_take_finds_a_spent_tap_once();
+    test_an_untaken_press_expires();
     return TEST_REPORT();
 }
