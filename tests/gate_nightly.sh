@@ -92,13 +92,13 @@ arm='runners=["macos-15"]'
 both='runners=["macos-15","macos-15-intel"]'
 plan EVENT=workflow_dispatch FULL=false MACOS=false LEAKS=false
 [ $rc -eq 0 ] || fail "a plain run's plan is status $rc: $(cat "$work/err")"
-says run=true full=false macos=false leaks=false packages=false "$arm"
-[ "$(printf '%s\n' "$out" | wc -l)" -eq 6 ] || fail "the plan prints more than its six lines (they go to GITHUB_OUTPUT): $out"
+says run=true full=false macos=false leaks=false packages=false slow=true "$arm"   # every event but a queue group runs the slow tests
+[ "$(printf '%s\n' "$out" | wc -l)" -eq 7 ] || fail "the plan prints more than its seven lines (they go to GITHUB_OUTPUT): $out"
 [ ! -f "$work/asked" ] || fail "a run by hand asked whether it may be skipped"
 plan EVENT=workflow_dispatch FULL=false MACOS=true LEAKS=true
 says run=true full=false macos=true leaks=true packages=false "$arm"
 plan EVENT=workflow_dispatch FULL=true MACOS=false LEAKS=false "FAKE_TITLES=Gate · full"
-says run=true full=true macos=true leaks=true packages=true "$both"   # by hand it runs even when the commit is green: that is how a red night is cleared
+says run=true full=true macos=true leaks=true packages=true slow=true "$both"   # by hand it runs even when the commit is green: that is how a red night is cleared
 plan EVENT=schedule FULL=true MACOS= LEAKS= FAKE_TITLES=
 says run=true full=true macos=true leaks=true "$both"
 plan EVENT=schedule FULL=true "FAKE_TITLES=Gate · full"
@@ -230,8 +230,17 @@ if command -v git >/dev/null 2>&1; then
     echo x > "$work/mg/CMakeLists.txt"; mg add CMakeLists.txt; mg commit -q -m pack
     mgplan "$main"
     says packages=false   # a group that changes what the packages are made of still builds none
+    says slow=false   # a group that touches no network file leaves the slow tests out
     mgplan 0123456789abcdef0123456789abcdef01234567
-    says packages=false   # nor does one whose base cannot be fetched
+    says packages=false slow=true   # a base that cannot be fetched builds no packages but runs the slow tests: never skipped on a doubt
+    mkdir -p "$work/mg/game/net"; echo x > "$work/mg/game/net/net_protocol.c"; mg add game/net/net_protocol.c; mg commit -q -m net
+    mgplan "$main"
+    says slow=true   # a group that touches the network runs them
+    mg reset -q --hard HEAD~1
+    mkdir -p "$work/mg/tests"; echo x > "$work/mg/tests/net_warrior_host_off.sh"; mg add tests/net_warrior_host_off.sh; mg commit -q -m nettest
+    mgplan "$main"
+    says slow=true   # and so does one that touches a net_* test
+    mg reset -q --hard HEAD~1
 else
     echo "note: no git: the reference's cases were not run"
 fi
@@ -446,13 +455,18 @@ for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
     case $name in net_*) ;; *) fail "the macOS skip list names $name: not a net_ test" ;; esac
     awk -v n="$name" '$2 == n && $1 + 0 >= 60 { f = 1 } END { exit !f }' "$repo/tests/ci/costs-macos-asan.txt" || fail "$name is not in costs-macos-asan.txt at 60 s or more"
 done
-# gate.yml's Linux shards (release and ASan) skip them too, in a queue group only (merge_group); its macOS job (test-macos) never does, and no other event does
-[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "gate.yml names the skip list somewhere else than once, in its Linux test step"
-awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test does not use the skip list"
-has "$gate" 'if [ "${{ github.event_name }}" = merge_group ]; then'
-has "$gate" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
-has "$gate" '${skip:+-E "$skip"}'
-awk '/queue-skip-macos-asan/ { f = 1; next } f && /^ *fi$/ { ok = 1; exit } END { exit !ok }' "$gate" || fail "gate.yml's skip is not inside the merge_group test"
+# gate.yml's Linux shards (release and ASan) leave out the tests labelled slow (tests/ci/costs-release.txt, 50 s and more) in a queue group that does not touch the network (the plan's slow output), and
+# never otherwise; the skip list is no longer gate.yml's (nor its macOS job's, which never skips)
+[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "gate.yml still names the skip list"
+has "$gate" 'slow: ${{ steps.plan.outputs.slow }}'
+has "$gate" 'if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.slow }}" != true ]; then'
+has "$gate" 'ctest --test-dir build -N -L slow | sh tools/ci_slow_costs.sh'
+has "$gate" '${noslow:+-LE slow}'
+awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /ci_slow_costs/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test does not use the slow label"
+# the helper: the costs less the tests the label names, the notes kept
+printf '10 a_one\n20 net_a\n# note\n30 net_b-1\n' > "$work/costs_s"
+printf '  Test #1: net_a\n  Test  #22: net_b-1\n\nTotal Tests: 2\n' | sh "$repo/tools/ci_slow_costs.sh" "$work/costs_s" "$work/costs.slow" || fail "ci_slow_costs.sh failed"
+[ "$(cat "$work/costs.slow")" = "$(printf '10 a_one\n# note')" ] || fail "ci_slow_costs.sh left these costs: $(cat "$work/costs.slow")"
 [ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "macos-main.yml runs no test, so it has no skip list"
 # the helper: the regex of the names, the costs less them (a comment kept), nothing for an empty list, a refusal for a name that is a pattern
 printf '10 a_one\n20 net_b\n# note\n30 net_c\n' > "$work/costs"

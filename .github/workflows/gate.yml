@@ -72,6 +72,7 @@ jobs:
       leaks: ${{ steps.plan.outputs.leaks }}
       runners: ${{ steps.plan.outputs.runners }}
       packages: ${{ steps.plan.outputs.packages }}
+      slow: ${{ steps.plan.outputs.slow }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
@@ -170,18 +171,18 @@ jobs:
       - name: Test (this shard's)
         run: |
           nix develop -c ctest --test-dir build --show-only=json-v1 > tests.json
-          costs=tests/ci/costs-${{ matrix.build }}.txt skip=""
-          # the queue's groups leave out the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) in both builds, until the `slow` label can say which tests a change needs; a push to
-          # gate-candidate, the night's full Gate and a run by hand run every test. The shards balance on the costs less the skipped tests
-          if [ "${{ github.event_name }}" = merge_group ]; then
-            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-queue.txt") || exit 1
-            costs="$RUNNER_TEMP/costs-queue.txt"
+          costs=tests/ci/costs-${{ matrix.build }}.txt noslow=""
+          # a queue group leaves out the tests labelled `slow` (50 s or more in costs-release.txt: the long net_* scripts among them) unless it touches the network (the plan's slow output, tools/gate_plan.sh);
+          # a push to gate-candidate, the night's full Gate and a run by hand run every test. The shards balance on the costs less the left-out tests
+          if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.slow }}" != true ]; then
+            nix develop -c ctest --test-dir build -N -L slow | sh tools/ci_slow_costs.sh "$costs" "$RUNNER_TEMP/costs-queue.txt" || exit 1
+            costs="$RUNNER_TEMP/costs-queue.txt" noslow=1
           fi
           select=$(python3 -I tools/ci_shards.py tests.json "$costs" ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: ctest's own lines only (each test's name, result and time, and the list of the failed ones). Never --output-on-failure or -V: a test's output can
           # carry what it read from the CD (paths, names, dumps). To see why one failed, run it on a machine that has the data. tests/cd_data_fetch.sh checks this
           # release shards: a red that is only listed flaky tests (tests/ci/retry-once.txt) runs those once more (tools/ctest_retry_once.sh)
-          nix develop -c ctest --test-dir build -I "$select" ${skip:+-E "$skip"} --timeout 1200 -j "$(nproc)" || { [ "${{ matrix.build }}" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }   # never in the sanitizer shards: a sanitizer report must not pass on a second try
+          nix develop -c ctest --test-dir build -I "$select" ${noslow:+-LE slow} --timeout 1200 -j "$(nproc)" || { [ "${{ matrix.build }}" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }   # never in the sanitizer shards: a sanitizer report must not pass on a second try
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt linux
