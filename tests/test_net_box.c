@@ -35,6 +35,7 @@ static void add_game(const char *name)
     uint8_t *const e = F.list + F.games.count * RACE_NET_GAME_SIZE;
     snprintf((char *)e, 32, "%s", name);
     e[RACE_NET_GAME_ADDRESS] = (uint8_t)(F.games.count + 1);
+    net_protocol_put(e + NET_PROTOCOL_IN_GAME, NET_PROTOCOL);   /* a game of this build's protocol: an untagged entry counts as 1 */
     F.games.count++;
 }
 
