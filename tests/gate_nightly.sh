@@ -620,5 +620,12 @@ night KIND=nightly DATE=5-12-2026
 night SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
 
+# gate.yml and nightly-checks.yml can be called by the Nightly (nightly.yml, a later step); until it lands each keeps its own schedule
+nchk=$repo/.github/workflows/nightly-checks.yml
+for f in "$gate" "$nchk"; do
+    has "$f" '  workflow_call:'
+    has "$f" '  schedule:'
+done
+
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
