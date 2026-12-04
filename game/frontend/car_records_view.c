@@ -15,7 +15,6 @@
 #include <string.h>
 
 enum {
-    HEAD_NUM = 2, HEAD_DEN = 3,          /* the column heads, as small as the art's own on Best Times */
     NOTE_NUM = 1, NOTE_DEN = 2,          /* the note under the table */
     /* three columns, the two figures well to the right (the name's room is what is left) */
     NAME_X = 8, NAME_W = 340, TIME_X = 372, SPEED_X = 528,
@@ -133,12 +132,19 @@ static void row_draw(const CarRecordsRow *r, int y, int kmh)
     else put(text, SPEED_X, y, 1, 1);
 }
 
+static void head_draw(void *ctx, const char *text, int x, int y, int num, int den)
+{
+    const CarRecordsInk *const ink = ctx;
+    car_records_ink_text(ink, text, x, y, num, den, ink->red, CAR_RECORDS_HEAD_SHADOW);   /* flat red, no white edge, always with the dark shadow (owner 2026-11-20, dep83 F1) */
+}
+
 void car_records_view_draw(const CarRecordsView *v, int kmh, const CarRecordsInk *ink)
 {
+    const UiHeaderOps heads = { (void *)ink, head_draw };
     car_records_ink_text(ink, "Best Times", NAME_X, CAR_RECORDS_LABEL_Y, 1, 1, ink->cream, 2);   /* where the art's "Best times" is */
-    car_records_ink_text(ink, "TRACK", NAME_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, CAR_RECORDS_HEAD_SHADOW);   /* flat red, no white edge, always with the dark shadow (owner 2026-11-20, dep83 F1) */
-    car_records_ink_text(ink, "BEST TIME", TIME_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, CAR_RECORDS_HEAD_SHADOW);
-    car_records_ink_text(ink, "TOP SPEED", SPEED_X, CAR_RECORDS_HEAD_Y, HEAD_NUM, HEAD_DEN, ink->red, CAR_RECORDS_HEAD_SHADOW);
+    ui_table_header(&heads, "TRACK", NAME_X, CAR_RECORDS_HEAD_Y);
+    ui_table_header(&heads, "BEST TIME", TIME_X, CAR_RECORDS_HEAD_Y);
+    ui_table_header(&heads, "TOP SPEED", SPEED_X, CAR_RECORDS_HEAD_Y);
     const int first = v->page * CAR_RECORDS_ROWS;
     for (int i = 0; i < CAR_RECORDS_ROWS && first + i < v->count; i++) row_draw(&v->row[first + i], CAR_RECORDS_ROW0 + i * CAR_RECORDS_STEP, kmh);
     car_records_ink_text(ink, NOTE, NAME_X, CAR_RECORDS_NOTE_Y, NOTE_NUM, NOTE_DEN, ink->cream, 1);   /* what the figures are, small, under the table */

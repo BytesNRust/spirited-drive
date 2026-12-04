@@ -26,6 +26,9 @@ enum { UI_ITEM_NUM = 11, UI_ITEM_DEN = 12 };
 /* E10, the small notes ("only when cheat enabled", "Used in: 1 edition", "Read only."): graver18 at 3/5, measured on Controls Setup and CONTENT (docs/ui-kit.md) */
 enum { UI_NOTE_NUM = 3, UI_NOTE_DEN = 5 };
 
+/* E6, a table's red column heads (RECORDS' TRACK, BEST TIME and TOP SPEED; Best Times has them in its own art): graver18 at 2/3, as small as the art's own */
+enum { UI_HEADER_NUM = 2, UI_HEADER_DEN = 3 };
+
 /* E2b, a selector "< name >" (CONTENT's edition): a line of text has a fixed widest width, and the triangles hug the widest line the way the
  * pager's do, the same 14 and 15 blank columns from the text's edge (the advance, so the ink's gap is never less) */
 enum { UI_SELECTOR_TEXT_W = 230 };   /* the widest line of a selector's block, name or note; wider is cut or shrunk (ui_fit) */

@@ -107,6 +107,12 @@ void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y
     if (ui_fit(text, max_w, UI_FIT_CUT, &NOTE, 1, note_measure, (void *)o, shown, sizeof shown, NULL)) o->draw(o->ctx, colour, shown, x, y, NOTE.num, NOTE.den);
 }
 
+void ui_table_header(const UiHeaderOps *o, const char *text, int x, int y)
+{
+    if (o == NULL || o->draw == NULL || text == NULL || text[0] == '\0') return;
+    o->draw(o->ctx, text, x, y, UI_HEADER_NUM, UI_HEADER_DEN);
+}
+
 /* the count's words at the buttons' size when the screen can draw them so, else at 1/1 through its plain text slots */
 static int scaled_ok(const PageNavOps *o)
 {

@@ -265,6 +265,31 @@ static void test_a_note_is_three_fifths_where_it_is_told(void)
     CHECK_EQ_INT(seen.calls, calls);
 }
 
+/* a table's column head (E6): at 2/3 where it is told */
+typedef struct { char text[32]; int x, y, num, den, calls; } HeadSeen;
+
+static void head_draw(void *ctx, const char *text, int x, int y, int num, int den)
+{
+    HeadSeen *const h = ctx;
+    snprintf(h->text, sizeof h->text, "%s", text);
+    h->x = x, h->y = y, h->num = num, h->den = den, h->calls++;
+}
+
+static void test_a_column_head_is_two_thirds_where_it_is_told(void)
+{
+    HeadSeen seen;
+    memset(&seen, 0, sizeof seen);
+    const UiHeaderOps ops = { &seen, head_draw };
+    ui_table_header(&ops, "BEST TIME", 372, 100);
+    CHECK_EQ_INT(seen.calls, 1);
+    CHECK(strcmp(seen.text, "BEST TIME") == 0);
+    CHECK_EQ_INT(seen.x, 372);
+    CHECK_EQ_INT(seen.y, 100);
+    CHECK_EQ_INT(seen.num * 3, seen.den * 2);   /* the measured 2/3 */
+    ui_table_header(&ops, "", 0, 0);            /* nothing to say: nothing drawn */
+    CHECK_EQ_INT(seen.calls, 1);
+}
+
 int main(void)
 {
     test_the_foot_has_its_margins_and_a_centred_group();
@@ -284,5 +309,6 @@ int main(void)
     test_a_neighbour_stands_the_gap_from_the_frame();
     test_the_shadow_is_two_strips_with_a_square_corner();
     test_a_note_is_three_fifths_where_it_is_told();
+    test_a_column_head_is_two_thirds_where_it_is_told();
     return TEST_REPORT();
 }
