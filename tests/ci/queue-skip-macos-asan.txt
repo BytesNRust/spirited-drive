@@ -1,6 +1,7 @@
-# The tests the queue's macOS sanitizer shards skip (tools/ci_queue_skip.sh), a ctest name a line: the long net_* loopback scripts (about 60 s and more on these runners in
-# tests/ci/costs-macos-asan.txt), which wait on the clock of a loaded runner and dropped queue groups. Owner OK 2026-12-03. They still run in macOS release, in Linux ASan and in the
-# nightly full Gate on macOS ASan. Only the queue skips them (merge_group, sanitizers): a push to gate-candidate, a night and a run by hand run every test.
+# The tests the queue skips (tools/ci_queue_skip.sh), a ctest name a line: the long net_* loopback scripts (about 60 s and more on the macOS runners in tests/ci/costs-macos-asan.txt),
+# which wait on the clock of a loaded runner and dropped queue groups. Owner OK 2026-12-03 for the macOS sanitizer shards (macos-main.yml skips them there), and 2026-12-04 for the Linux
+# shards of a queue group (release and ASan, gate.yml): temporary, until the `slow` label says which tests a change needs. Only a queue group (merge_group) skips them in gate.yml: they
+# run in macOS release, in the night's full Gate, on a push to gate-candidate and in a run by hand.
 net_track_guard_15
 net_track_guard_0xffff
 net_track_guard_9
