@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The night's full Gate on main went red: an issue says so (a comment on the open one when there is one: a second red run before the first is fixed must not make a second issue).
 # The culprit is among the commits between the last green run and this one, so the issue lists them (subjects only). Nothing of any test's output is here: the issue is public, and so is the log.
-# KIND=night (the only one, and the default): the night's full Gate (gate.yml, the run named "Gate · full"); the issue is "The night's full Gate is red on <date>", names the failed jobs (their names only) and says who assigns it.
+# KIND=nightly: the Nightly (nightly.yml, the orchestrator: Validate, the full Gate and Nightly Checks); the issue is "The nightly is red on <date>"; the last green run is the latest
+# successful nightly.yml run on main (NIGHTLY_WORKFLOW names another file); the failed jobs listed are the run's own, called workflows' jobs included.
+# KIND=night (the default): the night's full Gate (gate.yml, the run named "Gate · full"); the issue is "The night's full Gate is red on <date>", names the failed jobs (their names only) and says who assigns it.
 # usage: red_issue.sh      from the environment: SHA (the red commit, whole), RUN_URL (the red run), GH (the gh command, default gh), REPO (owner/name, for gh's -R),
 #                          KIND, and for the night: RUN_ID (the run's number, to list its failed jobs) and DATE (YYYY-MM-DD, default today UTC)
 set -u
@@ -20,10 +22,19 @@ night)
     date=${DATE:-$(date -u +%F)}
     case $date in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo "red_issue: DATE is YYYY-MM-DD" >&2; exit 1 ;; esac
     prefix="The night's full Gate is red"
+    what="The night's full Gate (leaks, both Macs with the menus, the packages)"
     title="$prefix on $date"
     last=$($gh run list $repo_args -w gate.yml --branch main --status success -L 50 --json headSha,displayTitle -q '[.[] | select(.displayTitle == "Gate · full")][0].headSha // empty' 2> /dev/null)
     ;;
-*) echo "red_issue: KIND is night" >&2; exit 1 ;;
+nightly)
+    date=${DATE:-$(date -u +%F)}
+    case $date in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo "red_issue: DATE is YYYY-MM-DD" >&2; exit 1 ;; esac
+    prefix="The nightly is red"
+    what="The nightly (the macOS and Windows tests, the full Gate and Nightly Checks)"
+    title="$prefix on $date"
+    last=$($gh run list $repo_args -w "${NIGHTLY_WORKFLOW:-nightly.yml}" --branch main --status success -L 1 --json headSha -q '.[0].headSha // empty' 2> /dev/null)
+    ;;
+*) echo "red_issue: KIND is night or nightly" >&2; exit 1 ;;
 esac
 case $last in *[!0-9a-f]*) last= ;; esac
 if [ ${#last} -eq 40 ]; then
@@ -39,7 +50,7 @@ case ${RUN_ID:-} in
 *) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- " + .name + (if .conclusion == "cancelled" then " (cancelled)" else "" end)' 2> /dev/null | head -30) ;;
 esac
 [ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
-body=$(printf "The night's full Gate (leaks, both Macs with the menus, the packages) failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\nA red night does not hold the queue; it has to be understood before the next release. owner: the maintainers assign\n" "$short" "$url" "$jobs" "$since" "$between")
+body=$(printf "%s failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\nA red night does not hold the queue; it has to be understood before the next release. owner: the maintainers assign\n" "$what" "$short" "$url" "$jobs" "$since" "$between")
 open=$($gh issue list $repo_args --state open --search "$prefix in:title" --json number,title -q "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty" 2> /dev/null)
 case $open in '' | *[!0-9]*) open= ;; esac
 if [ -n "$open" ]; then

@@ -603,6 +603,20 @@ night DATE=5-12-2026
 night KIND=macos
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a KIND of the removed macos path was taken (status $rc): $out"
 [ ! -e "$repo/tools/macos_main_issue.sh" ] || fail "tools/macos_main_issue.sh is back: nothing calls it"
+# the Nightly's own issue (KIND=nightly, from nightly.yml's issue job): its own title, the last green nightly.yml run (not the Gate's), the run's failed jobs of the called workflows
+night KIND=nightly FAKE_JOBS='- validate / macOS tests (cancelled)'
+[ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The nightly is red on 2026-12-05" "$work/asked" || fail "a red nightly did not open its issue (status $rc): $out $(cat "$work/asked")"
+grep -qF -e 'run list' "$work/asked" && grep -qF -e '-w nightly.yml' "$work/asked" && ! grep -qF -e '-w gate.yml' "$work/asked" || fail "the nightly's last green run is not looked up in nightly.yml: $(cat "$work/asked")"
+grep -qF -e '- validate / macOS tests (cancelled)' "$work/asked" && grep -qF -e 'The nightly (' "$work/asked" || fail "the nightly's issue does not name its failed job or say what failed: $(cat "$work/asked")"
+grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the nightly's issue has no owner line"
+grep -q '@' "$work/asked" && fail "the nightly's issue mentions someone with @: $(grep '@' "$work/asked")"
+night KIND=nightly FAKE_OPEN=11
+[ $rc -eq 0 ] && grep -q '^issue comment 11 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "a second red nightly did not add to the open issue (status $rc): $out"
+grep -qF -e 'The nightly is red in:title' "$work/asked" || fail "the nightly looks for the open issue by another title: $(cat "$work/asked")"
+night KIND=nightly NIGHTLY_WORKFLOW=other.yml
+grep -qF -e '-w other.yml' "$work/asked" || fail "NIGHTLY_WORKFLOW is not used: $(cat "$work/asked")"
+night KIND=nightly DATE=5-12-2026
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a nightly's date that is not YYYY-MM-DD was taken (status $rc): $out"
 night SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
 
