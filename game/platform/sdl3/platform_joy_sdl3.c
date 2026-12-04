@@ -11,6 +11,7 @@
  * down, X hold, Y handbrake): the default of the port's own bindings (game/sys/port_controls.h, user/controls.cfg),
  * through which the pad and the wheels are read (game/sys/control_map.h). */
 #include "platform/platform.h"
+#include "game/platform/android_config.h"
 
 #include "game/platform/joy_slots.h"
 #include "game/sys/control_map.h"
@@ -60,6 +61,24 @@ static void enumerate(void)
     int count = 0;
     SDL_JoystickID *list = SDL_GetJoysticks(&count);
     if (list != NULL) {
+#ifdef __ANDROID__
+        /* GammaOS exposes the Classic's digital triggers as both keys and
+         * analog axes. Use the keys so an axis initially centred at zero
+         * cannot act as a half-held brake before its first physical press. */
+        for (int k = 0; k < count; k++) {
+            if (android_classic_controller(SDL_GetHintBoolean("TNFS_POCKET_CLASSIC", false),
+                    SDL_GetJoystickVendorForID(list[k]), SDL_GetJoystickProductForID(list[k]))) {
+                char guid[33], mapping[768];
+                SDL_GUIDToString(SDL_GetJoystickGUIDForID(list[k]), guid, sizeof guid);
+                SDL_snprintf(mapping, sizeof mapping,
+                    "%s,Pocket Classic GammaOS,a:b0,b:b1,x:b2,y:b3,back:b4,guide:b5,"
+                    "start:b6,leftstick:b7,rightstick:b8,leftshoulder:b9,rightshoulder:b10,"
+                    "dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,leftx:a0,lefty:a1,"
+                    "rightx:a2,righty:a3,lefttrigger:b15,righttrigger:b16,platform:Android,", guid);
+                SDL_AddGamepadMapping(mapping);
+            }
+        }
+#endif
         devices = 0;
         for (int pass = 0; pass < 2; pass++)
             for (int k = 0; k < count && devices < MAX_DEVICES; k++)
@@ -177,6 +196,13 @@ static SDL_Joystick *device_of(int device)
     if (!start() || device < 0 || device >= devices) return NULL;
     if (opened[device] != NULL) return opened[device];
     if (SDL_IsGamepad(ids[device])) pads[device] = SDL_OpenGamepad(ids[device]);
+#ifdef __ANDROID__
+    if (pads[device] != NULL) {
+        char *mapping = SDL_GetGamepadMapping(pads[device]);
+        port_log("pad: mapping %s\n", mapping != NULL ? mapping : "unknown");
+        SDL_free(mapping);
+    }
+#endif
     opened[device] = pads[device] != NULL ? SDL_GetGamepadJoystick(pads[device]) : SDL_OpenJoystick(ids[device]);
     if (opened[device] != NULL) log_opened(opened[device], pads[device] != NULL), platform_joy_virtual_refresher(virtual_refresh);
     return opened[device];

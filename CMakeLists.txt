@@ -760,6 +760,7 @@ if(NOT MSVC)
 endif()
 
 set(TNFS_SDL3_PLATFORM
+    game/platform/android_config.c
     game/platform/sdl3/platform_sdl3.c
     game/platform/sdl3/platform_audio_sdl3.c
     game/platform/sdl3/platform_input_sdl3.c
@@ -775,7 +776,22 @@ set(TNFS_SDL3_PLATFORM
     game/platform/fullscreen_key.c
     game/platform/vsync_plan.c
     game/platform/frame_stats.c)   # platform_sdl3.c split by responsibility; the tests that link the platform list them all
-add_executable(tnfs
+if(ANDROID)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set_property(TARGET tnfs_core tnfs_game PROPERTY POSITION_INDEPENDENT_CODE ON)
+endif()
+if(ANDROID)
+    # SDLActivity loads libmain.so and calls SDL_main.
+    function(tnfs_add_program target)
+        add_library(${target} SHARED ${ARGN})
+        set_target_properties(${target} PROPERTIES OUTPUT_NAME main)
+    endfunction()
+else()
+    function(tnfs_add_program target)
+        add_executable(${target} ${ARGN})
+    endfunction()
+endif()
+tnfs_add_program(tnfs
     game/main.c
     game/frontend/config.c
     game/frontend/ea_lib.c
@@ -1331,6 +1347,15 @@ endif()
 
 if(NOT EMSCRIPTEN)
     enable_testing()
+    add_executable(test_android_config tests/test_android_config.c game/platform/android_config.c)
+    target_include_directories(test_android_config PRIVATE ${CMAKE_SOURCE_DIR})
+    target_compile_options(test_android_config PRIVATE ${TNFS_WARNINGS})
+    if(MSVC)
+        target_compile_options(test_android_config PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_android_config PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME android_config COMMAND test_android_config)
     if(WIN32)
         # the C library's UTF-8 paths: a program with the manifest (this test links the same .rc) makes and reads a folder named outside the ANSI code page
         add_executable(test_utf8_paths tests/test_utf8_paths.c "${CMAKE_BINARY_DIR}/generated/spirited.rc")
@@ -3165,6 +3190,7 @@ foreach(t IN LISTS TNFS_SKIP_TESTS)
 endforeach()
 find_package(Python3 COMPONENTS Interpreter)
 if(NOT EMSCRIPTEN AND Python3_FOUND)
+    add_test(NAME android_package COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_android_package.py)
     add_test(NAME skip_codes COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tests/skip_codes.py ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR})
     set_tests_properties(skip_codes PROPERTIES TIMEOUT 120)
 endif()
@@ -3226,6 +3252,7 @@ endif()
 #   product: core / game / editor / both, from what the test links (a binary) or the program the command starts (a script).
 # A new test needs no edit here: a binary is unit, a script integration; add a slow script's name to TNFS_E2E_TESTS.
 set(TNFS_STATIC_CHECKS
+    android_package
     readme_wording text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
     editor_loose_text track_groups skip_codes ci_shards cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly ctest_retry_once fetch_pinned deb_smoke_offline)
