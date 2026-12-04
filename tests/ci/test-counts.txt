@@ -1,6 +1,6 @@
 # How many tests each kind of the Gate runs at least, "system kind count" a line (tools/gate_candidate.sh: fewer is RED, a test that is no longer registered fails nothing).
 # Raise them as tests are added; lower one only when a test is removed on purpose. From run 46652535748 (7bc02628) plus the net, Studio and Warrior batches: ctest -N of the batch's release (897) and ASan (894) builds, with the offsets of that run's counts to ctest -N of the Studio batch's own builds (887, 884); +7 for net_three, link_mode, net_setup and message_banner (a5a9028c: 903, 900; with the batch 910, 907); +1 net_warrior_host_off.
-linux tests 912
-linux sanitizers 912
-macos tests 914
-macos sanitizers 911
+linux tests 913
+linux sanitizers 913
+macos tests 915
+macos sanitizers 912
