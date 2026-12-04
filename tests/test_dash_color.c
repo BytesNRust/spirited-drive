@@ -5,6 +5,7 @@
 #include "game/race/dash_color.h"
 #include "game/race/dash_mask.h"
 #include "test.h"
+#include "test_tmp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,7 +88,7 @@ static void test_slot_limit(void)
 }
 
 /* a scratch folder of this run's own (two ctests at once shared a fixed /tmp one), removed at the end */
-static char root[64];
+static char root[256];
 static const char *under(const char *tail)
 {
     static char paths[4][256];
@@ -103,7 +104,7 @@ static int remove_entry(const char *path, const struct stat *st, int type, struc
 }
 static void scratch_make(const char *template_path)
 {
-    snprintf(root, sizeof root, "%s", template_path);
+    test_tmp_template(root, sizeof root, template_path);
     if (mkdtemp(root) == NULL) {
         perror("mkdtemp");
         exit(1);
@@ -142,7 +143,7 @@ static void test_lookup(void)
 
 int main(void)
 {
-    scratch_make("/tmp/tnfs_test_dash_colors.XXXXXX");
+    scratch_make("tnfs_test_dash_colors.XXXXXX");
     test_slots();
     test_slot_limit();
     test_lookup();

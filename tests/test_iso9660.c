@@ -4,6 +4,7 @@
 #include "iso/iso9660.h"
 #include "iso_build.h"
 #include "test.h"
+#include "test_tmp.h"
 #include "rmtree.h"
 
 #include <stdio.h>
@@ -11,7 +12,7 @@
 #include <string.h>
 #include <unistd.h>
 
-static char dir[] = "/tmp/tnfs_iso_XXXXXX";
+static char dir[256];
 
 static void path_in(const char *name, char *out, size_t cap) { snprintf(out, cap, "%s/%s", dir, name); }
 
@@ -229,6 +230,7 @@ static void iso_rejects_damaged_records(void)
 
 int main(void)
 {
+    test_tmp_template(dir, sizeof dir, "tnfs_iso_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     iso_reads_root_files();
     iso_reads_nested_dirs();
