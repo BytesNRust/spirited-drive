@@ -1,15 +1,20 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# What a run of validate.yml does, as a line for GITHUB_OUTPUT: run=true, or run=false when this commit is already validated: it has a green Validate run, or a green full Gate (the night's:
-# every test with the CD data on Linux and Apple Silicon, tools/gate_full_green.sh). A doubt (gh fails) runs it: never skipped on a guess.
-# usage: validate_plan.sh      from the environment: GITHUB_SHA (all forty digits), GH (the gh command, tests/gate_nightly.sh)
+# What a run of validate.yml does, as a line for GITHUB_OUTPUT: run=true, or run=false when this commit is already validated: it has a green Validate run that covers this one, or a green
+# full Gate (the night's: every test with the CD data on Linux and Apple Silicon, the long net_* ones too, tools/gate_full_green.sh). A run with `slow` off is covered by any green Validate;
+# a run with `slow` on only by a green Validate that had it on (its run name is "Validate · slow"), or by the full Gate: the long scripts must have run on the commit. A doubt (gh fails) runs it.
+# usage: validate_plan.sh      from the environment: GITHUB_SHA (all forty digits), SLOW (true when the run has the slow input), GH (the gh command, tests/gate_nightly.sh)
 set -u
 gh=${GH:-gh}
 sha=${GITHUB_SHA:-}
 case $sha in *[!0-9a-f]*) sha= ;; esac
 [ ${#sha} -eq 40 ] || { echo "validate_plan: no commit given" >&2; exit 1; }
-n=$("$gh" run list -w validate.yml --commit "$sha" --status success -L 5 --json databaseId -q length 2> /dev/null)
-case $n in '' | *[!0-9]*) n=0 ;; esac
+titles=$("$gh" run list -w validate.yml --commit "$sha" --status success -L 50 --json displayTitle -q '.[].displayTitle' 2> /dev/null)
+if [ "${SLOW:-}" = true ]; then
+    n=$(printf '%s\n' "$titles" | grep -cxF 'Validate · slow')
+else
+    n=$(printf '%s\n' "$titles" | grep -c .)
+fi
 if [ "$n" -gt 0 ]; then
     echo "validate_plan: this commit has a green Validate already: nothing to do" >&2
     echo "run=false"

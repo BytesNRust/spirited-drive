@@ -46,7 +46,7 @@ cat > "$work/gh_validate" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case $* in
-*validate.yml*) printf '%s\n' "${FAKE_COUNT:-0}" ;;
+*validate.yml*) [ -z "${FAKE_VAL:-}" ] || printf '%s\n' "$FAKE_VAL" ;;
 *) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
 esac
 SH
@@ -56,17 +56,27 @@ vplan() {   # vplan ENV...: validate_plan.sh's line in $out
     out=$(env W="$work" GH="$work/gh_validate" GITHUB_SHA=$sha "$@" sh "$repo/tools/validate_plan.sh" 2>"$work/err")
     rc=$?
 }
-vplan FAKE_COUNT=1
+vplan FAKE_VAL=Validate
 [ $rc -eq 0 ] && [ "$out" = run=false ] || fail "a commit with a green Validate runs again (status $rc): $out"
 grep -qF -e "validate.yml" "$work/asked" && grep -qF -e "--commit $sha" "$work/asked" || fail "validate_plan.sh did not ask for this commit's Validate runs: $(cat "$work/asked")"
-vplan FAKE_COUNT=0 "FAKE_TITLES=Gate · full"
+vplan FAKE_VAL="Validate · slow"
+[ "$out" = run=false ] || fail "a green slow Validate does not cover a run without slow: $out"
+vplan FAKE_VAL=Validate SLOW=true
+[ "$out" = run=true ] || fail "a green Validate without slow covers a run with slow: $out"
+vplan FAKE_VAL="Validate · slow" SLOW=true
+[ "$out" = run=false ] || fail "a green slow Validate does not cover a run with slow: $out"
+vplan FAKE_VAL=Validate SLOW=true "FAKE_TITLES=Gate · full"
+[ "$out" = run=false ] || fail "a green full Gate does not cover a run with slow: $out"
+vplan "FAKE_TITLES=Gate · full"
 [ "$out" = run=false ] || fail "a commit with a green full Gate runs Validate: $out"
-vplan FAKE_COUNT=0 FAKE_TITLES=Gate
+vplan FAKE_TITLES=Gate
 [ "$out" = run=true ] || fail "a Gate that was not full skips Validate: $out"
-vplan FAKE_COUNT=0 FAKE_TITLES=
+vplan FAKE_TITLES=
 [ "$out" = run=true ] || fail "a commit with nothing green does not run Validate: $out"
 vplan FAKE_GH_FAILS=1
 [ "$out" = run=true ] || fail "a gh that fails skips Validate: $out"
+vplan FAKE_GH_FAILS=1 SLOW=true
+[ "$out" = run=true ] || fail "a gh that fails skips Validate with slow: $out"
 vplan GITHUB_SHA=abc123
 [ $rc -eq 1 ] || fail "a short hash was taken (status $rc): $out"
 
@@ -503,6 +513,8 @@ issue SHA=xyz
 val=$repo/.github/workflows/validate.yml
 [ -f "$val" ] || fail "no .github/workflows/validate.yml"
 has "$val" 'name: Validate'
+has "$val" "run-name: \${{ inputs.slow && 'Validate · slow' || 'Validate' }}"
+has "$val" 'SLOW: ${{ inputs.slow }}'
 has "$val" 'workflow_dispatch:'
 [ "$(grep -v '^ *#' "$val" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule):')" -eq 0 ] || fail "validate.yml starts on an event other than a run by hand"
 awk '/^      slow:$/ { on = 1 } on && /default: false/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's slow input is not off by default"
