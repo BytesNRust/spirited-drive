@@ -9,6 +9,9 @@ work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "${1:?repo}/tools/ci_name.sh" "$2"; }
+wf_gate=$(name "$1" gate_workflow) && wf_macos_main=$(name "$1" macos_main_workflow) && gate_job=$(name "$1" gate_job) || { echo "FAIL: tests/ci/workflows.txt lacks a name"; exit 1; }
 export CD_REPO=o/r CD_TAG=t
 zeros=0000000000000000000000000000000000000000000000000000000000000000
 echo "cd.tar.zst.age $zeros" > "$work/blob"
@@ -41,33 +44,33 @@ pub=$(dirname "$fetch")/recipient.txt
 # the action unpacks the workspace inside the folder the jobs delete, and only the two jobs that run its tests ask for it
 action=$(dirname "$fetch")/action.yml
 grep -qF '"$temp/cd/ws" "$action/blob-workspace.txt" workspace/tracks/AL1' "$action" || fail "action.yml does not unpack the workspace under RUNNER_TEMP/cd"
-asked=$(awk '/^  [a-z][a-z0-9-]*:[[:space:]]*$/ { job = $1 } /^          workspace: / { printf "%s%s ", job, $2 }' "${1}/.github/workflows/gate.yml")
+asked=$(awk '/^  [a-z][a-z0-9-]*:[[:space:]]*$/ { job = $1 } /^          workspace: / { printf "%s%s ", job, $2 }' "${1}/.github/workflows/${wf_gate}")
 [ "$asked" = "test:'true' test-macos:'true' " ] || fail "the jobs that ask for the workspace: $asked"
 mkdir "$work/there"
 refuses "exists already" "$work/there" CD_AGE_KEY=x CD_REPO_TOKEN=x
 
 # the public log of the CD jobs: the workflow never prints a test's output and uploads nothing
-flow=${1}/.github/workflows/gate.yml
+flow=${1}/.github/workflows/${wf_gate}
 code() { sed -e 's/^#.*//' -e 's/[[:space:]]#.*//' "$1"; }   # without its comments; a # inside a word (nixpkgs#imagemagick) is not one, and hides nothing after it
 bad=$(code "$flow" | grep -nE -e '--output-on-failure|--test-output-size|--verbose|--extra-verbose| -VV? |CTEST_OUTPUT_ON_FAILURE|upload-artifact|LastTest' || true)
-[ -z "$bad" ] || fail "gate.yml would put test output or files in public: $bad"
-[ "$(code "$flow" | grep -c 'ctest --test-dir build -I ')" = 2 ] || fail "gate.yml's two test steps (Linux, macOS) are not where this check looks"
+[ -z "$bad" ] || fail "${wf_gate} would put test output or files in public: $bad"
+[ "$(code "$flow" | grep -c 'ctest --test-dir build -I ')" = 2 ] || fail "${wf_gate}'s two test steps (Linux, macOS) are not where this check looks"
 # the picture checks run only through tools/gate_pictures.sh, which prints verdicts: the tools it runs would put the game's logs in public
 direct=$(code "$flow" | grep -nE 'golden_frames|frame_compare|menu_compare|menu_walk' || true)
-[ -z "$direct" ] || fail "gate.yml runs a picture tool itself: $direct"
-code "$flow" | grep -q 'sh tools/gate_pictures.sh ' || fail "gate.yml's picture checks are not where this check looks"
+[ -z "$direct" ] || fail "${wf_gate} runs a picture tool itself: $direct"
+code "$flow" | grep -q 'sh tools/gate_pictures.sh ' || fail "${wf_gate}'s picture checks are not where this check looks"
 
 # main's ruleset asks for a check named "gate": any workflow's job of that name would satisfy it, so only gate.yml has one, and it passes only with the macOS jobs
 for f in "$(dirname "$flow")"/*.yml; do
-    n=$(code "$f" | grep -cE "^  gate:[[:space:]]*\$|^    name:[[:space:]]*[\"']?gate[\"']?[[:space:]]*\$" || true)
-    if [ "$f" = "$flow" ]; then [ "$n" -eq 2 ] || fail "gate.yml's job gate is not where this check looks"
+    n=$(code "$f" | grep -cE "^  ${gate_job}:[[:space:]]*\$|^    name:[[:space:]]*[\"']?${gate_job}[\"']?[[:space:]]*\$" || true)
+    if [ "$f" = "$flow" ]; then [ "$n" -eq 2 ] || fail "${wf_gate}'s job gate is not where this check looks"
     else [ "$n" -eq 0 ] || fail "$(basename "$f") has a job named gate: it would satisfy main's required check"
     fi
 done
-code "$flow" | grep -qxF '    branches: [gate-candidate]' || fail "gate.yml does not run on a push to gate-candidate: main's required check counts only such a run"
-code "$flow" | grep -qxF "          MACOS: \${{ github.event_name == 'push' || inputs.macos }}" || fail "gate.yml's macOS jobs do not run on a push to gate-candidate (the merge queue's group is Linux only: macos-main.yml)"
-code "$flow" | grep -qxF "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'" || fail "gate.yml's macOS jobs do not take the plan's word"
-code "$flow" | grep -qF 'test "${{ needs.test-macos.result }}" = "$want"' && code "$flow" | grep -qF 'want=success' || fail "gate.yml's job gate passes without the macOS jobs (outside the merge queue)"
+code "$flow" | grep -qxF '    branches: [gate-candidate]' || fail "${wf_gate} does not run on a push to gate-candidate: main's required check counts only such a run"
+code "$flow" | grep -qxF "          MACOS: \${{ github.event_name == 'push' || inputs.macos }}" || fail "${wf_gate}'s macOS jobs do not run on a push to gate-candidate (the merge queue's group is Linux only: ${wf_macos_main})"
+code "$flow" | grep -qxF "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'" || fail "${wf_gate}'s macOS jobs do not take the plan's word"
+code "$flow" | grep -qF 'test "${{ needs.test-macos.result }}" = "$want"' && code "$flow" | grep -qF 'want=success' || fail "${wf_gate}'s job gate passes without the macOS jobs (outside the merge queue)"
 
 # every job that holds the key takes the data before any other action, and deletes it whatever happened
 awkout=$(code "$flow" | awk '
@@ -75,7 +78,7 @@ awkout=$(code "$flow" | awk '
     /^      - / || /^        uses:/ { if (match($0, /uses: *[^ ]+/)) { u = substr($0, RSTART + 5, RLENGTH - 5); gsub(/^ +/, "", u); if (u !~ /^actions\/checkout@/ && !seen) { if (u == "./.github/actions/cd-data") { seen = 1; held[job] = 1 } else first[job] = u } } }
     /rm -rf "\$\{RUNNER_TEMP:\?\}\/cd"/ { del[job] = 1 }
     END { for (j in held) { n++; if (j in first) print j " runs " first[j] " before cd-data"; if (!(j in del)) print j " does not delete the data" } if (n != 4) print "jobs that take the data: " n+0 }')
-[ -z "$awkout" ] || fail "gate.yml's jobs with the data: $awkout"
+[ -z "$awkout" ] || fail "${wf_gate}'s jobs with the data: $awkout"
 
 # the one cache a gate run saves: the sanitizers' compiler objects, from main only (a branch's objects must never feed main's gate), after the build and before the tests
 saves=$(code "$flow" | awk '
@@ -89,7 +92,7 @@ saves=$(code "$flow" | awk '
     /ctest --test-dir build -I / { tested = 1 }
     { step = step $0 "\n" }
     END { check(); if (n != 1) print "cache saves: " n+0 }')
-[ -z "$saves" ] || fail "gate.yml's cache saves: $saves"
+[ -z "$saves" ] || fail "${wf_gate}'s cache saves: $saves"
 
 # age on a macOS runner (install_age.sh): a release archive of a pinned sha256. Here a made-up archive read from a file:// address
 install=$(dirname "$fetch")/install_age.sh
