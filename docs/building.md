@@ -9,7 +9,6 @@ start-up (`game/exe/`), and says so and stops if the file is missing or is not t
 | Shell | Command | Contents |
 |-------|---------|----------|
 | native build | `nix develop` | cmake, ninja, SDL3, lldb |
-| web build | `nix develop .#web` | emscripten, cmake, ninja |
 
 nixpkgs is pinned to `nixpkgs-26.05-darwin`, the last release that builds for Intel Macs.
 
@@ -119,7 +118,7 @@ Caches and cancelling: Checks and Nightly Checks cancel a run that a newer push 
   - `frontend/`: boot screens and the front-end state machine
 - `core/formats/`: QFS (RefPack, Huffman, BTree) and FSH, verified against the original
 - `game/platform/platform.h`: the only OS interface game code may use
-- `game/platform/sdl3/`: SDL3 backend (native and Emscripten)
+- `game/platform/sdl3/`: SDL3 backend
 - `tests/`: the unit tests and the headless game tests `ctest` runs
 - `tools/`: development scripts (frame and menu comparisons, mask tools)
 - `docs/`: this and the other documents
