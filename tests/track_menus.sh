@@ -11,7 +11,7 @@
 #                again to Control Central, whose card says MIRROR
 # usage: track_menus.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: central race card). KEEP=1 keeps the scratch folder.
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
 tnfs=$(abs "$1")
 studio=$(abs "$2")
 orig=$(abs "$3")

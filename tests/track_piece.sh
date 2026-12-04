@@ -5,7 +5,7 @@
 # text names the track's rules, not the cars').
 #   usage: track_piece.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: finish replay refusals stock; each part needs the ones before it)
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 tnfs=$(abs "$1")
 studio=$(abs "$2")
 orig=$(abs "$3")

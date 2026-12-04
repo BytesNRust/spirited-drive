@@ -4,7 +4,7 @@
 # The same goes for the RECORDS face of the Video tile (its peek is logged). Checked in Restomod, Stock and Restored, against the real binary and the CD data, by the walk's own SHOTs (the frame on screen once it is still) and marks.
 # usage: showcase_setup_tile.sh TNFS REPO ORIGINAL_DIR      PROFILES: the profiles to walk (all three when not given; CMake runs a test each, side by side)
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
 tnfs=$(abs "$1")
 repo=$(abs "$2")
 orig=$(abs "$3")

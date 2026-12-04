@@ -25,7 +25,7 @@
 # owner 2026-11-25: Game Mode hides Manage content; the tests' door (TNFS_CONTENT_DOOR=1, game_mode.c) puts the row back for this walk
 export TNFS_CONTENT_DOOR=1
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
 tnfs=$(abs "$1")
 studio=$(abs "$2")
 orig=$(abs "$3")
