@@ -19,7 +19,8 @@ bool key_latch_down(int key);
 void key_latch_step(void);
 /* a reader that looks only when its frame is drawn (the HUD) asks whether the key was pressed since it last asked: the latch above is spent by the sim's steps, a slow
  * frame runs several before the draw, and a tap shorter than that is up again by the time it looks. The press waits for its reader for KEY_LATCH_TAKE_MS (by the
- * time of the pumps, not their count: the race loop pumps about every millisecond while idle; a press in a menu is not a press in the race that starts later); asking takes it. */
+ * time of the pumps, not their count: the race loop pumps about every millisecond while idle); asking takes it. The expiry only bounds how late a press is found. What keeps a
+ * menu's press out of the race that starts later is key_latch_clear: video_fade_out calls it at every screen change, the take state included. */
 bool key_latch_take(int key);
 /* every latch cleared (a window that lost focus sees no key) */
 void key_latch_clear(void);
