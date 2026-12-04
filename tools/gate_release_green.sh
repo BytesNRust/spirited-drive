@@ -48,7 +48,7 @@ checks_queue=$(runs checks.yml -e merge_group) || exit 2
 if [ "$candidate" -eq 0 ]; then
     mac=$(runs validate.yml) || exit 2
     if [ "$mac" -eq 0 ] && ! fullgreen; then
-        echo "gate_release_green: no green macOS on $sha (no green Validate, candidate Gate or full Gate): run Actions > Validate on main for this commit, wait for it to be green, then run this again" >&2
+        echo "gate_release_green: no green macOS on $sha (no green Validate, candidate Gate or full Gate): run Validate on the tag (`gh workflow run validate.yml --ref vX.Y.Z`: it tests the head of the ref it is dispatched on), wait for it to be green, then re-run the failed release jobs" >&2
         exit 1
     fi
 fi
