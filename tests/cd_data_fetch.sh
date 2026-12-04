@@ -40,7 +40,7 @@ pub=$(dirname "$fetch")/recipient.txt
 ! grep -qi 'AGE-SECRET-KEY' "$pub" || fail "$pub holds a private key"
 # the action unpacks the workspace inside the folder the jobs delete, and only the two jobs that run its tests ask for it
 action=$(dirname "$fetch")/action.yml
-grep -qF '"$RUNNER_TEMP/cd/ws" "$GITHUB_ACTION_PATH/blob-workspace.txt" workspace/tracks/AL1' "$action" || fail "action.yml does not unpack the workspace under RUNNER_TEMP/cd"
+grep -qF '"$temp/cd/ws" "$action/blob-workspace.txt" workspace/tracks/AL1' "$action" || fail "action.yml does not unpack the workspace under RUNNER_TEMP/cd"
 asked=$(awk '/^  [a-z][a-z0-9-]*:[[:space:]]*$/ { job = $1 } /^          workspace: / { printf "%s%s ", job, $2 }' "${1}/.github/workflows/gate.yml")
 [ "$asked" = "test:'true' test-macos:'true' " ] || fail "the jobs that ask for the workspace: $asked"
 mkdir "$work/there"
@@ -105,8 +105,19 @@ case $out in *"not the pinned"*) ;; *) fail "install_age's failure does not say 
 [ ! -e "$work/agebad/age" ] || fail "install_age installed it though the sha256 was wrong"
 if sh "$install" "$work/agenone" "file://$work/no-such.tar.gz" "$asum" >/dev/null 2>&1; then fail "install_age did not fail with no archive"; fi
 # its own address is a release's, with a version, and its two hashes are written in full (never "latest", never read from the download)
-grep -q 'github.com/FiloSottile/age/releases/download/v[0-9][0-9.]*/' "$install" || fail "install_age.sh's address is not a versioned release"
-[ "$(grep -cE 'sha=[0-9a-f]{64}' "$install")" = 2 ] || fail "install_age.sh does not pin a sha256 for each of the two Mac processors"
+grep -q 'github.com/FiloSottile/age/releases/download/v[0-9][0-9.]*$' "$install" || fail "install_age.sh's address is not a versioned release"
+[ "$(grep -cE 'sha=[0-9a-f]{64}' "$install")" = 3 ] || fail "install_age.sh does not pin a sha256 for each of the two Mac processors and the Windows one"
+# a Windows runner: a zip with age/age.exe (read by Python: Git Bash has no unzip); the action installs it only there, checks zstd, and links original/ by moving it (no symlinks)
+python3 -I -c 'import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("age/age.exe", "made-up age.exe")' "$work/age.zip"
+zsum=$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$work/age.zip")
+out=$(sh "$install" "$work/agewin" "file://$work/age.zip" "$zsum" 2>&1) || fail "install_age, a Windows zip: $out"
+[ "$(cat "$work/agewin/age.exe")" = "made-up age.exe" ] || fail "install_age did not leave age.exe from the zip: $out"
+if out=$(sh "$install" "$work/agewinbad" "file://$work/age.zip" $zeros 2>&1); then fail "install_age took a zip of another sha256: $out"; fi
+[ ! -e "$work/agewinbad/age.exe" ] || fail "install_age left age.exe though the sha256 was wrong"
+grep -q "age-v[0-9.]*-windows-amd64.zip" "$install" || fail "install_age.sh has no Windows release"
+grep -q "runner.os == 'Windows'" "$action" && grep -q 'mv "$temp/cd/original" "$work/original"' "$action" || fail "action.yml does not install age and move original/ on Windows"
 
 if command -v age >/dev/null && command -v age-keygen >/dev/null && command -v zstd >/dev/null; then
   mkdir -p "$work/src/original/SIMDATA" "$work/bin"

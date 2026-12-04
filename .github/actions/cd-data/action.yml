@@ -35,6 +35,14 @@ runs:
         sh "$GITHUB_ACTION_PATH/install_age.sh" "${RUNNER_TEMP:?}/age"
         echo "$RUNNER_TEMP/age" >> "${GITHUB_PATH:?}"
         command -v zstd >/dev/null || brew install --quiet zstd
+    - name: Install age (Windows, a pinned release)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        action=$(cygpath -u "$GITHUB_ACTION_PATH")
+        sh "$action/install_age.sh" "$(cygpath -u "${RUNNER_TEMP:?}")/age"
+        echo "$RUNNER_TEMP\\age" >> "${GITHUB_PATH:?}"
+        command -v zstd >/dev/null || { echo "::error::zstd is not on this Windows runner's PATH"; exit 1; }
     - name: Fetch, decrypt and link the data
       shell: bash
       env:
@@ -44,9 +52,17 @@ runs:
         CD_TAG: ${{ inputs.tag }}
         CD_WORKSPACE: ${{ inputs.workspace }}
       run: |
-        sh "$GITHUB_ACTION_PATH/fetch.sh" "${RUNNER_TEMP:?}/cd" "$GITHUB_ACTION_PATH/blob.txt"
-        ln -s "$RUNNER_TEMP/cd/original" "${GITHUB_WORKSPACE:?}/original"
+        # on a Windows runner (Git Bash) the paths are Windows ones: the scripts get POSIX ones; the game's variable gets a Windows one
+        temp=$RUNNER_TEMP action=$GITHUB_ACTION_PATH work=${GITHUB_WORKSPACE:?}
+        case $(uname -s) in MINGW* | MSYS* | CYGWIN*) temp=$(cygpath -u "$temp") action=$(cygpath -u "$action") work=$(cygpath -u "$work") ;; esac
+        sh "$action/fetch.sh" "${temp:?}/cd" "$action/blob.txt"
+        case $(uname -s) in
+          MINGW* | MSYS* | CYGWIN*) mv "$temp/cd/original" "$work/original" ;;   # no symlinks there; the same drive, so a rename
+          *) ln -s "$temp/cd/original" "$work/original" ;;
+        esac
         if [ "$CD_WORKSPACE" = true ]; then
-          sh "$GITHUB_ACTION_PATH/fetch.sh" "$RUNNER_TEMP/cd/ws" "$GITHUB_ACTION_PATH/blob-workspace.txt" workspace/tracks/AL1
-          echo "TNFS_REAL_WORKSPACE=$RUNNER_TEMP/cd/ws/workspace" >> "${GITHUB_ENV:?}"
+          sh "$action/fetch.sh" "$temp/cd/ws" "$action/blob-workspace.txt" workspace/tracks/AL1
+          ws=$temp/cd/ws/workspace
+          case $(uname -s) in MINGW* | MSYS* | CYGWIN*) ws=$(cygpath -m "$ws") ;; esac
+          echo "TNFS_REAL_WORKSPACE=$ws" >> "${GITHUB_ENV:?}"
         fi
