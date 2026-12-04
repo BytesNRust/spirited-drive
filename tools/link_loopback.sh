@@ -297,7 +297,7 @@ machines=host
 stop_all() {
     local m
     for m in $machines; do
-        [ -f "$out/$m/rc" ] || kill -TERM "$(cat "$out/$m/pid" 2>/dev/null || echo 0)" 2>/dev/null || true
+        [ -f "$out/$m/rc" ] || pids_signal TERM "$(cat "$out/$m/pid" 2>/dev/null)"
     done
     [ -n "$claimed_port" ] && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import free_udp_ports as F; F.release(sys.argv[2], int(sys.argv[3]))' "$tools" "$locks" "$claimed_port" || true
     claimed_port=""
@@ -361,7 +361,7 @@ esac
 
 # stop what is still running (a finished race leaves the machines on the results screen)
 for m in $machines; do
-    [ -f "$out/$m/rc" ] || kill -TERM "$(cat "$out/$m/pid" 2>/dev/null || echo 0)" 2>/dev/null || true
+    [ -f "$out/$m/rc" ] || pids_signal TERM "$(cat "$out/$m/pid" 2>/dev/null)"
 done
 wait
 
