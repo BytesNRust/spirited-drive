@@ -7,7 +7,7 @@
 # usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio; REF_TNFS "-": no menus, the Gate's Intel job and tools/local_checks.sh)
 #   EXPECTED  menu targets whose difference is meant (words of a-z, 0-9, -)
 #   GATE_TIMEOUT  the command that bounds the game's runs (default timeout, or gtimeout)
-#   GATE_TOOLS, GATE_SH, GATE_DATA  the folder of the checks, the shell that runs them and the CD data, for tests/gate_pictures.sh
+#   GATE_TOOLS, GATE_SH, GATE_DATA  the folder of the checks, the shell that runs them (default sh) and the CD data, for tests/gate_pictures.sh
 set -u
 ref=${1:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
 build=${2:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
@@ -18,7 +18,7 @@ build=$(abs "$build")
 work=$(abs "$work")
 repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd) || exit 2
 tools=${GATE_TOOLS:-$repo/tools}
-sh=${GATE_SH:-zsh}
+sh=${GATE_SH:-sh}
 data=${GATE_DATA:-$repo/original}
 expected=${EXPECTED:-}
 case $expected in *[!a-z0-9\ -]*) echo "gate_pictures: EXPECTED holds more than target names"; exit 2 ;; esac
