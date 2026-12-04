@@ -172,7 +172,7 @@ if command -v git >/dev/null 2>&1; then
     printf '%s\n' "$out" | grep -qxE 'REF_EXPECTED=(game-mode content|content game-mode)' || fail "a merge group does not expect what its commits since the base said: $out"
     base EVENT=merge_group FULL=false "BASE=$main"
     says "REF_BASE=$main" "REF_EXPECTED=game-mode"
-    # the merge group's plan: the packages when the group touches what they are made of (gate_plan.sh fetches the base, as the plan job's shallow checkout needs)
+    # the merge group's plan: never the packages, whatever the group touches (the queue uses no Mac; the nightly full Gate and Build Test build them)
     git clone -q "$work/clone" "$work/mg"
     mg() { git -C "$work/mg" "$@"; }
     mgplan() {   # mgplan BASE ENV...: the plan of a group whose tip is the clone's HEAD
@@ -187,9 +187,9 @@ if command -v git >/dev/null 2>&1; then
     says macos=true packages=false
     echo x > "$work/mg/CMakeLists.txt"; mg add CMakeLists.txt; mg commit -q -m pack
     mgplan "$main"
-    says packages=true
+    says packages=false   # a group that changes what the packages are made of still builds none
     mgplan 0123456789abcdef0123456789abcdef01234567
-    says packages=true   # a base that cannot be fetched: build them, never skip on a doubt
+    says packages=false   # nor does one whose base cannot be fetched
 else
     echo "note: no git: the reference's cases were not run"
 fi
