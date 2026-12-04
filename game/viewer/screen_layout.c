@@ -101,13 +101,19 @@ int32_t screen_mirror_scale(int width)
     return (int32_t)((int64_t)screen_cockpit_scale(width).scale * SCREEN_MIRROR_PERCENT / 100);
 }
 
+double screen_dash_pos(int width, double x)
+{
+    if (width <= ORIGINAL_WIDTH) return x;
+    const double half = ORIGINAL_WIDTH / 2.0, from_centre = x - width / 2.0;
+    const double a = fabs(from_centre), edge = width / 2.0;
+    const double in_dash = a <= DASH_MIDDLE ? a : DASH_MIDDLE + (a - DASH_MIDDLE) * (half - DASH_MIDDLE) / (edge - DASH_MIDDLE);
+    return half + (from_centre < 0 ? -in_dash : in_dash);
+}
+
 int screen_dash_x(int width, int x)
 {
     if (width <= ORIGINAL_WIDTH) return x;
-    const double half = ORIGINAL_WIDTH / 2.0, from_centre = x + 0.5 - width / 2.0;
-    const double a = fabs(from_centre), edge = width / 2.0;
-    const double in_dash = a <= DASH_MIDDLE ? a : DASH_MIDDLE + (a - DASH_MIDDLE) * (half - DASH_MIDDLE) / (edge - DASH_MIDDLE);
-    const int sx = (int)floor(half + (from_centre < 0 ? -in_dash : in_dash));
+    const int sx = (int)floor(screen_dash_pos(width, x + 0.5));
     return sx < 0 ? 0 : sx >= ORIGINAL_WIDTH ? ORIGINAL_WIDTH - 1 : sx;
 }
 

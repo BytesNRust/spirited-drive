@@ -102,6 +102,7 @@ static void put_dash_place(void)
     dash_place.on = 0;
     const DriveMirror *m = dash_place.m;
     const int s = drive_wide.scale, w = drive_wide.width, out_w = w * s, wide = w > SCREEN_W;
+    if (m->big_w < m->width * s || m->big_h < m->height * s) return;
     int first = -1, last = -1;
     for (int lx = 0; lx < w; lx++) {   /* the layer columns that show the box's columns (the dash's x never goes back as the screen's goes on) */
         const int sx = wide ? screen_dash_x(w, lx) : lx;
@@ -109,18 +110,25 @@ static void put_dash_place(void)
         if (first < 0) first = lx;
         last = lx;
     }
-    if (first < 0 || m->big_w < m->width * s || m->big_h < m->height * s) return;
+    if (first < 0) return;
+    /* each output pixel takes its texel from where the dash puts the pixel's own middle (screen_dash_pos), not from its layer column's: a column the dash stretches covers more than one
+     * texel's width, and the same sub-pixels in each of its layer columns would be a comb over the picture */
+    int texel[SCREEN_DASH_MOST_WIDTH * 4];
+    const int from = first * s, to = (last + 1) * s;
+    if (to - from > (int)(sizeof texel / sizeof texel[0])) return;
+    for (int ox = from; ox < to; ox++) {
+        const double at = wide ? screen_dash_pos(w, (ox + 0.5) / s) : (ox + 0.5) / s;
+        const int t = (int)floor((at - dash_place.x) * s);
+        texel[ox - from] = t >= 0 && t < m->big_w ? t : -1;
+    }
     for (int ly = 0; ly < SCREEN_H; ly++) {
         const int sy = wide ? screen_dash_y(ly) : ly;
         if (sy < dash_place.y || sy >= dash_place.y + m->height) continue;
-        for (int lx = first; lx <= last; lx++) {
-            const int sx = wide ? screen_dash_x(w, lx) : lx;
-            if (sx < dash_place.x || sx >= dash_place.x + m->width) continue;
-            const uint8_t *from = m->big + DRIVE_MIRROR_SHAPE_HEADER;
-            for (int j = 0; j < s; j++)
-                for (int i = 0; i < s; i++)
-                    drive_wide.pixels[(size_t)(ly * s + j) * out_w + lx * s + i] =
-                        from[(size_t)((sy - dash_place.y) * s + j) * m->big_w + (size_t)(sx - dash_place.x) * s + i];
+        for (int j = 0; j < s; j++) {
+            const uint8_t *row = m->big + DRIVE_MIRROR_SHAPE_HEADER + (size_t)((sy - dash_place.y) * s + j) * m->big_w;
+            uint8_t *to_row = drive_wide.pixels + (size_t)(ly * s + j) * out_w;
+            for (int ox = from; ox < to; ox++)
+                if (texel[ox - from] >= 0) to_row[ox] = row[texel[ox - from]];
         }
     }
 }
