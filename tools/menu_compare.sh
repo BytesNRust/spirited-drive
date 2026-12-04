@@ -54,7 +54,7 @@ fi
 # one walk, its exit status in <outdir>/<A|B>/<target>.rc and its stderr in .log
 walk() {   # which bin target
     if [[ $3 == pack ]]; then   # one session, several pictures: the walk's status file says how each came out (ok 0, never 6, else 3)
-        env ${=piece_env} zsh "$here/menu_walk.sh" "$2" "$out/$1" pack > "$out/$1/pack.log" 2>&1
+        env ${=piece_env} sh "$here/menu_walk.sh" "$2" "$out/$1" pack > "$out/$1/pack.log" 2>&1
         print -r -- $? > "$out/$1/pack.rc"
         local n st
         for n in $pack_names; do
@@ -64,7 +64,7 @@ walk() {   # which bin target
         done
         return
     fi
-    zsh "$here/menu_walk.sh" "$2" "$out/$1" "$3" > "$out/$1/$3.log" 2>&1
+    sh "$here/menu_walk.sh" "$2" "$out/$1" "$3" > "$out/$1/$3.log" 2>&1
     print -r -- $? > "$out/$1/$3.rc"
 }
 typeset -a pids

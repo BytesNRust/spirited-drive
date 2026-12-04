@@ -117,19 +117,17 @@ part_race() {
 }
 
 part_card() {
-    command -v zsh >/dev/null 2>&1 || { echo "skip: card (needs zsh)"; skipped=1; return; }
     printf 'name=Solo\ncars=supra\ntracks=dune-run\n' > "$work/solo.ini"
     mkdir -p "$work/pics"
-    MODS="$work/pieces/dune-run" EDITION="$work/solo.ini" DATA="$orig" zsh "$(dirname "$0")/../tools/menu_walk.sh" "$tnfs" "$work/pics" added-track >"$work/walk.log" 2>&1 ||
+    MODS="$work/pieces/dune-run" EDITION="$work/solo.ini" DATA="$orig" sh "$(dirname "$0")/../tools/menu_walk.sh" "$tnfs" "$work/pics" added-track >"$work/walk.log" 2>&1 ||
         { fail "card: menu_walk.sh added-track: $(tail -3 "$work/walk.log")"; return; }
     [ -s "$work/pics/added-track.png" ] || fail "card: no picture of Control Central on the added track"
 }
 
 part_page() {
-    command -v zsh >/dev/null 2>&1 || { echo "skip: page (needs zsh)"; skipped=1; return; }
     printf 'name=Solo\ncars=supra\ntracks=dune-run\n' > "$work/solo.ini"
     mkdir -p "$work/pics"
-    MODS="$work/pieces/dune-run" EDITION="$work/solo.ini" DATA="$orig" zsh "$(dirname "$0")/../tools/menu_walk.sh" "$tnfs" "$work/pics" added-page >"$work/walk.log" 2>&1 ||
+    MODS="$work/pieces/dune-run" EDITION="$work/solo.ini" DATA="$orig" sh "$(dirname "$0")/../tools/menu_walk.sh" "$tnfs" "$work/pics" added-page >"$work/walk.log" 2>&1 ||
         { fail "page: menu_walk.sh added-page: $(tail -3 "$work/walk.log")"; return; }
     [ -s "$work/pics/added-page.png" ] || fail "page: no picture of the added track's page"
 }
