@@ -43,7 +43,7 @@ cd "$work" || fail "no $work"
 env SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy TNFS_NO_SEND=1 TNFS_DESKTOP_SIZE=$desktop TNFS_INPUT_SETTLE=1500 \
     TNFS_INPUT_SCRIPT="$script,500:ESC" timeout -k 5 150 "$bin" --data "$data" --mods "$work/mods" --user "$work/user" > "$work/out" 2>&1 &
 game=$!
-log=$work/user/spirited-drive.log
+log=$work/user/logs/spirited-drive.log
 waited=0
 while kill -0 "$game" 2> /dev/null && [ "$waited" -lt 150 ]; do
     grep -aq '^mode: back to stock' "$log" 2> /dev/null && grep -aq '^platform: window reconfigured' "$log" && [ "$(grep -ac '^platform: window reconfigured' "$log")" -ge 4 ] && { sleep 2; break; }
