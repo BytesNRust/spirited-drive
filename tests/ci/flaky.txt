@@ -6,7 +6,7 @@
 #               fix lands, to see it hold; then the line goes)
 #   by          YYYY-MM-DD for open and quarantined, - for fixed
 # Seeded 2026-12-04 from the failures of the last two weeks: the queue's dropped groups, the night's and main's reds (notes/ci-flakes-2026-12-04.md).
-net_runtime|2026-12-03|#78|open|2026-12-10|Linux LeakSanitizer reports a connection the test never closes (macOS ASan has no leak check); e7d42a28 settled an earlier wait-count failure of it
+net_runtime|2026-12-03|#78|fixed|-|Linux LeakSanitizer reported a connection the test never closed (macOS ASan has no leak check); fixed by #78, merged 2026-12-04; e7d42a28 had settled an earlier wait-count failure of it; watch to 2026-12-18
 net_warrior_host_off|2026-12-03|#60|open|2026-12-10|dropped a queue group (run 47140832510), fixed by #60; failed again on macOS main after it (run 47223970243, the loopback never ended): not settled
 port_log|2026-12-03|#61|open|2026-12-10|a failure of the logs-folder branches; its fix is in #61, not merged yet
 hud_cycle_walk|2026-12-03|#73|fixed|-|a lost F7 press (the HUD read a key the sim had spent): fixed in the game by #73, merged 2026-12-04; watch to 2026-12-18
