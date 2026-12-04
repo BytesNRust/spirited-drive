@@ -88,13 +88,23 @@ grep -q '{ 9, 9, 9 }' "$work/r/core/formats/car_paint.c" || fail "the Diablo's c
 dia=$(ls -d "$work"/ws/cars/* | grep -i diabl | head -n 1)
 m=$(ls -S "$dia/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
 [ -n "$m" ] && python3 -I "$here/mask_poke.py" "$m" 40 40 20 20 200
-cp "$work/r/core/formats/car_paint.c" "$work/table.before" && rm -rf "$work/masks.before" && cp -R "$work/r/data/car_masks/LDiabl" "$work/masks.before"
-chmod 444 "$work/r/data/car_masks/LDiabl"/* && chmod 555 "$work/r/data/car_masks/LDiabl"
-studio $opts --frames 4 --steps tweak-open-row:LDiabl,paint-rgb:0,7,7,7,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,status
-chmod 755 "$work/r/data/car_masks/LDiabl" && chmod 644 "$work/r/data/car_masks/LDiabl"/*
-grep -q 'nothing was written' "$work/log" || fail "a failed Apply does not say the repo is as it was: $(grep '^status' "$work/log")"
-cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "a failed Apply left the colors in the repo's table"
-diff -r "$work/r/data/car_masks/LDiabl" "$work/masks.before" >/dev/null 2>&1 || fail "a failed Apply left a mask changed in the repo"
+# can this system make a folder unwritable for us? Not as root, and not through MSYS2 on Windows (NTFS ignores the mode bits): the refusal cases below are skipped there, said, not failed
+readonly_works() {
+    chmod a-w "$1" || return 1
+    if ( : > "$1/.probe" ) 2> /dev/null; then rm -f "$1/.probe"; chmod 755 "$1"; return 1; fi
+    chmod 755 "$1"
+}
+if readonly_works "$work/r/data/car_masks/LDiabl"; then
+    cp "$work/r/core/formats/car_paint.c" "$work/table.before" && rm -rf "$work/masks.before" && cp -R "$work/r/data/car_masks/LDiabl" "$work/masks.before"
+    chmod 444 "$work/r/data/car_masks/LDiabl"/* && chmod 555 "$work/r/data/car_masks/LDiabl"
+    studio $opts --frames 4 --steps tweak-open-row:LDiabl,paint-rgb:0,7,7,7,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,status
+    chmod 755 "$work/r/data/car_masks/LDiabl" && chmod 644 "$work/r/data/car_masks/LDiabl"/*
+    grep -q 'nothing was written' "$work/log" || fail "a failed Apply does not say the repo is as it was: $(grep '^status' "$work/log")"
+    cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "a failed Apply left the colors in the repo's table"
+    diff -r "$work/r/data/car_masks/LDiabl" "$work/masks.before" >/dev/null 2>&1 || fail "a failed Apply left a mask changed in the repo"
+else
+    echo "skip: a read-only folder is still writable here (root, or Windows): the failed Apply is not tried"
+fi
 
 # an old workspace: a car exported the old way, no tweaks/: the list says so; Open makes the tweak and leaves the old folder as it was
 rm -rf "$work/old" && mkdir -p "$work/old/cars" "$work/old/ws" || exit 1
