@@ -142,6 +142,20 @@ has_gate() { grep -qF -e "$1" "$repo/.github/workflows/gate.yml" || fail "gate.y
 [ "$(grep -c 'run: sh tools/ci_gate_notes.sh build' "$repo/.github/workflows/gate.yml")" -eq 2 ] || fail "gate.yml does not run ci_gate_notes in both test jobs"
 [ "$(grep -A1 'Why a test failed' "$repo/.github/workflows/gate.yml" | grep -c 'if: always()')" -eq 2 ] || fail "the gate notes do not run after a failed ctest"
 
+# frame_compare with an OUT_DIR: a passing run deletes its PPMs and keeps the logs (set -f must not stop the cleanup glob: 400 MB of identical pictures stayed). A made-up tnfs
+# that writes the picture it is asked for; skipped where there is no timeout (GitHub's macOS: the tool needs it)
+if command -v timeout >/dev/null 2>&1 || command -v gtimeout >/dev/null 2>&1; then
+    mkdir -p "$work/fcbuild" "$work/fcdata"
+    printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = --screenshot ] && out=$2; shift; done\nprintf P6 > "$out"\n' > "$work/fcbuild/tnfs"
+    chmod +x "$work/fcbuild/tnfs"
+    mkdir -p "$work/fcbin"
+    if ! command -v timeout >/dev/null 2>&1; then ln -s "$(command -v gtimeout)" "$work/fcbin/timeout"; fi
+    out=$(env PATH="$work/fcbin:$PATH" TNFS_DATA="$work/fcdata" TRACKS=TR1 VIEWS=0 FORMATS=4:3 LOOKS=exe sh "$repo/tools/frame_compare.sh" "$work/fcbuild" "" "" "$work/fckeep" 2>/dev/null)
+    [ "$out" = "same  TR1_v0_4x3_exe" ] || fail "frame_compare with a made-up game: $out"
+    left=$(find "$work/fckeep" -name '*.ppm' | wc -l | tr -d ' ')
+    [ "$left" -eq 0 ] || fail "a passing frame_compare run kept $left PPMs in its OUT_DIR"
+    [ -f "$work/fckeep/A_TR1_v0_4x3_exe.ppm.log" ] || fail "a passing frame_compare run did not keep its logs"
+fi
 # the picture tools run under MSYS2, where there is no zsh: POSIX sh, and the Gate runs them with sh by default (the zsh ones were golden_frames, frame_compare, menu_compare)
 for t in gate_pictures golden_frames frame_compare menu_compare; do
     [ "$(head -1 "$repo/tools/$t.sh")" = '#!/bin/sh' ] || fail "tools/$t.sh is not a #!/bin/sh script"

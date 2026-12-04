@@ -78,6 +78,7 @@ done; done; done; done
 
 echo "frame_compare.sh: $total pictures, $different differ, $missing missing (A: ${env_a:-none}, B: ${env_b:-none})" >&2
 if [ "$different" -eq 0 ] && [ "$missing" -eq 0 ]; then
+  set +f   # the glob below must expand
   if [ -n "$keep" ]; then for ppm in "$tmp"/*.ppm; do [ -e "$ppm" ] && rm -f -- "$ppm"; done; fi   # passed: the identical pictures are not kept (a failing check keeps them)
   exit 0
 fi
