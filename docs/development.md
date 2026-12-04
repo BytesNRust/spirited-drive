@@ -30,6 +30,15 @@ The house rules behind every change to Spirited Drive. [CONTRIBUTING.md](../CONT
 - A test is labelled by what it is (unit, integration, e2e); a new long script goes in `TNFS_E2E_TESTS` ([building.md](building.md#tests)).
 - Tests write only to scratch folders (`--user`, `--mods`), never a player's own files, and send nothing (`TNFS_NO_SEND=1`).
 
+## A flaky test
+
+A flaky test is one that fails on CI with no change to its own code: a rerun passes, or the failure is not the change's. It is **fixed or quarantined within a week of the first failure**, whoever sees it first:
+
+- Add it to [`tests/ci/flaky.txt`](../tests/ci/flaky.txt) the day it fails: name, first-seen date, the issue or pull request that deals with it, its state and the date to fix or quarantine it by (a week on). `tests/ci_flaky.sh` checks the file's format and that the test exists.
+- **Fixed** means the cause is found and removed, in the test or in the game: a loaded runner is not a cause, a wait that counts yields instead of time is. A fix says what it found, as the commits for `net_runtime` (a leak the Linux sanitizer reports) and `hud_cycle_walk` (a key press the HUD missed) did. Keep the line, state `fixed`, for 14 days after the fix lands, then delete it.
+- **Quarantined** means the test leaves the merge queue's required run and keeps running in the night, with its line in the list (state `quarantined`, a date to fix or delete it by). A quarantine is not a fix: it ends with the test mended or deleted, not left.
+- One retry of a failed test (`tests/ci/retry-once.txt`) is for a test already on this list that waits on the clock of a loaded runner; it does not replace the week.
+
 ## Commits and history
 
 - Format: `<type>: <description>`, types `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`.

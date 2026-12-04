@@ -877,3 +877,4 @@
 1.0 abs_drive_letter
 3.0 script_key_hold
 0.4 link_or_copy
+1.0 ci_flaky

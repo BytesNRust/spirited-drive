@@ -1,0 +1,14 @@
+# The flaky tests, one a line: name|first seen|issue or pull request|state|fix or quarantine by|note (docs/development.md, "A flaky test"; checked by tests/ci_flaky.sh).
+#   name        the ctest name, registered in this tree
+#   first seen  YYYY-MM-DD, the day it first failed on CI with no change to its own code (a rerun passed, or the failure is not the change's)
+#   reference   the issue or pull request that fixes it or quarantines it (#N), or - while there is none
+#   state       open (not fixed, not quarantined: `by` is a week from first seen), quarantined (out of the queue, still run by the night; `by` is when it is fixed or deleted), fixed (kept 14 days after the
+#               fix lands, to see it hold; then the line goes)
+#   by          YYYY-MM-DD for open and quarantined, - for fixed
+# Seeded 2026-12-04 from the failures of the last two weeks: the queue's dropped groups, the night's and main's reds (notes/ci-flakes-2026-12-04.md).
+net_runtime|2026-12-03|#78|open|2026-12-10|Linux LeakSanitizer reports a connection the test never closes (macOS ASan has no leak check); e7d42a28 settled an earlier wait-count failure of it
+net_warrior_host_off|2026-12-03|#60|open|2026-12-10|dropped a queue group (run 47140832510), fixed by #60; failed again on macOS main after it (run 47223970243, the loopback never ended): not settled
+port_log|2026-12-03|#61|open|2026-12-10|a failure of the logs-folder branches; its fix is in #61, not merged yet
+hud_cycle_walk|2026-12-03|#73|fixed|-|a lost F7 press (the HUD read a key the sim had spent): fixed in the game by #73, merged 2026-12-04; watch to 2026-12-18
+net_host_back_single|2026-12-03|#56|fixed|-|a Y sent before the box was up dropped queue groups; fixed by #56, and listed in tests/ci/retry-once.txt; watch to 2026-12-17
+editor_light_window_a|2026-12-03|#55|fixed|-|clicked before the photo was up; fixed by #55; watch to 2026-12-17

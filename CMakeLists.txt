@@ -3114,6 +3114,8 @@ find_package(Python3 COMPONENTS Interpreter)
 if(UNIX AND Python3_FOUND)
     add_test(NAME ci_shards COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ci_shards.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR} ${Python3_EXECUTABLE})
     set_tests_properties(ci_shards PROPERTIES TIMEOUT 120)
+    add_test(NAME ci_flaky COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ci_flaky.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR})   # tests/ci/flaky.txt is well formed and names registered tests
+    set_tests_properties(ci_flaky PROPERTIES TIMEOUT 60)
     add_test(NAME cd_data_fetch COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cd_data_fetch.sh ${CMAKE_SOURCE_DIR})
     set_tests_properties(cd_data_fetch PROPERTIES TIMEOUT 60)
     add_test(NAME link_or_copy COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_or_copy.sh)   # tools/link_or_copy.sh: a symlink, or a copy under MSYS2
@@ -3228,7 +3230,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly ctest_retry_once fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly ctest_retry_once fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
