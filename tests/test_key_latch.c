@@ -43,10 +43,10 @@ static void test_pumps_expire_it(void)
 {
     key_latch_clear();
     key_latch_press(80);
-    key_latch_pump();
-    key_latch_pump();
+    key_latch_pump(1);
+    key_latch_pump(2);
     CHECK(key_latch_down(80));
-    key_latch_pump();
+    key_latch_pump(3);
     CHECK(!key_latch_down(80));
 }
 
@@ -65,17 +65,28 @@ static void test_take_finds_a_spent_tap_once(void)
 static void test_an_untaken_press_expires(void)
 {
     key_latch_clear();
+    key_latch_pump(1000);
     key_latch_press(80);
-    for (int i = 0; i < KEY_LATCH_TAKE_PUMPS - 1; i++) key_latch_pump();
-    CHECK(key_latch_take(80) == true);   /* still there on the last pump before it expires */
+    key_latch_pump(1000 + KEY_LATCH_TAKE_MS);
+    CHECK(key_latch_take(80) == true);   /* still there at the limit */
     key_latch_press(80);
-    for (int i = 0; i < KEY_LATCH_TAKE_PUMPS; i++) key_latch_pump();
+    key_latch_pump(2000 + KEY_LATCH_TAKE_MS + 1);
     CHECK(!key_latch_take(80));          /* a menu's F7 is not the race's */
     CHECK(!key_latch_take(-1));
     CHECK(!key_latch_take(KEY_LATCH_KEYS));
     key_latch_press(80);
     key_latch_clear();
     CHECK(!key_latch_take(80));
+}
+
+/* the race loop pumps about every millisecond while idle: a press must outlast the few tens of ms between the sim's steps and the HUD's frame, however many pumps they are */
+static void test_a_press_outlasts_many_pumps(void)
+{
+    key_latch_clear();
+    key_latch_pump(10000);
+    key_latch_press(80);
+    for (uint32_t i = 1; i <= 15; i++) key_latch_pump(10000 + i);   /* 15 pumps, 15 ms */
+    CHECK(key_latch_take(80));
 }
 
 int main(void)
@@ -86,5 +97,6 @@ int main(void)
     test_pumps_expire_it();
     test_take_finds_a_spent_tap_once();
     test_an_untaken_press_expires();
+    test_a_press_outlasts_many_pumps();
     return TEST_REPORT();
 }
