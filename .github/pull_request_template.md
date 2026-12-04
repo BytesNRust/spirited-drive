@@ -1,6 +1,12 @@
 ## What and why
 
-<!-- One change per pull request. What does it do, and why? Link the issue or the discussion it comes from: Closes #123 -->
+<!-- One change per pull request. What does it do, and why? Link the issue or the discussion it comes from: Refs #123 (the issue stays open until a release fixes it and the reporter confirms) -->
+
+## Release note
+
+<!-- If players will see this change, one line for the release notes, written for players. Otherwise: none. -->
+
+Release note:
 
 ## How it was tested
 
