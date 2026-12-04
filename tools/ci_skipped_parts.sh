@@ -3,9 +3,9 @@
 # The parts of tests that said "SKIPPED-PART: name: ..." in a build's last ctest run, against the list of those expected (tests/ci/skipped-parts.txt: a "system name" line
 # for each): a part not listed, or skipped more times than it is listed, fails, so a new skip is not a quiet pass. For a public log, it prints the names alone (letters,
 # digits, _), never the rest of the line or of the test log, which carry what the tests read from the CD.
-# usage: ci_skipped_parts.sh BUILD_DIR EXPECTED linux|macos
+# usage: ci_skipped_parts.sh BUILD_DIR EXPECTED linux|macos|windows
 set -u
-usage="usage: ci_skipped_parts.sh BUILD_DIR EXPECTED linux|macos"
+usage="usage: ci_skipped_parts.sh BUILD_DIR EXPECTED linux|macos|windows"
 log=${1:?$usage}/Testing/Temporary/LastTest.log
 list=${2:?$usage}
 system=${3:?$usage}

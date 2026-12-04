@@ -4,7 +4,7 @@
 # or a green full Gate (tools/validate_plan.sh; a run with `slow` is covered only by a green slow one or the full Gate), so asking twice costs nothing. `slow` is off by default: the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt, until the
 # ctest label `slow` replaces that list) are left out of the macOS shards; with it on they run too.
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made from the CD's
-# data goes into an artifact, a cache or a log (the macOS job uploads none; its log shows ctest's own lines and a failed test's "GATE-LOG:" line only). The Windows job has no data and keeps its logs.
+# data goes into an artifact, a cache or a log (the macOS job uploads none; its log shows ctest's own lines and a failed test's "GATE-LOG:" line only). The `windows` job has no data and keeps its logs; `windows-cd` has the data and is under the same rules as the macOS job.
 # No job here is named "gate": the check main requires is gate.yml's (tests/cd_data_fetch.sh). The job `result` is green only when everything of this workflow is.
 name: Validate
 run-name: ${{ inputs.slow && 'Validate · slow' || 'Validate' }}   # tools/validate_plan.sh reads it: a run with slow on is not covered by one without
@@ -202,6 +202,96 @@ jobs:
           name: validate-windows-ucrt64-logs
           path: out/
           if-no-files-found: warn
+
+  # the Windows build with the CD's data: every test that needs it, on windows-2025 with MSYS2 UCRT64. A separate job from `windows` above,
+  # which has no data and keeps its logs: this one is under the private rules (the repository is public). The data comes through the action cd-data (#98), which on Windows moves original/
+  # into the workspace, so the last step deletes it; no artifact is uploaded, no cache saved with data in it, and the log shows ctest's own lines and a failed test's GATE-LOG line only: never
+  # --output-on-failure or -V. The long net_* loopback scripts stay out unless `slow`, as on the Macs. Not part of `result` yet: the first runs show which tests fail on Windows and which
+  # SKIPPED-PART lines belong in tests/ci/skipped-parts.txt (system `windows`); `result` takes it in when the list is clean.
+  windows-cd:
+    name: validate · windows · CD tests
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    environment: cd-data
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+      TNFS_NO_SEND: '1'
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      # first, as in gate.yml: no third-party action or install runs ahead of the step that holds the key
+      - uses: ./.github/actions/cd-data
+        with:
+          age-key: ${{ secrets.CD_AGE_KEY }}
+          repo-token: ${{ secrets.CD_REPO_TOKEN }}
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c   # v2.34.0
+        with:
+          msystem: UCRT64
+          update: false
+          cache: true   # the MSYS2 install and its packages (setup-msys2's own cache, pinned)
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-ccache
+            git
+            diffutils
+            coreutils
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-windows-ucrt64-${{ github.sha }}
+          restore-keys: ccache-windows-ucrt64-
+      - name: A /tmp for the programs that name one (the native programs read it as D:\tmp)
+        run: mkdir -p /d/tmp
+      # the game alone (as the downloads and the job above): original/ is there, so the CD's tests are registered
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build 2>&1 | tee build.log
+      - name: No compiler warnings
+        run: |
+          if grep 'warning:' build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+      - name: Test (all of them)
+        env:
+          SLOW: ${{ inputs.slow }}
+        run: |
+          skip=""
+          if [ "$SLOW" != true ]; then
+            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
+          fi
+          # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
+          ctest --test-dir build ${skip:+-E "$skip"} --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+      - name: Skipped parts
+        if: always()
+        run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows
+      - name: Why a test failed (its own notes)
+        if: always()
+        run: sh tools/ci_gate_notes.sh build
+      - name: Delete the CD data
+        if: always()
+        shell: bash
+        run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
 
   # green only when every job of this workflow is: a run that the plan made a no-op (a green Validate or a green full Gate is already there) is green too
   result:
