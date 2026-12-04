@@ -1,0 +1,29 @@
+# The sample of ctest tests the Intel Mac runs in the night (one shard, "mac-intel · tests + CD · 1/1"; the Linux and Apple Silicon jobs run every test). One test name a line;
+# a line that starts with # is a comment. tests/ci_shards.sh checks that each name is a test the Gate's Linux run registered (tests/ci/costs-release.txt), none is listed
+# twice, and the sample costs no more than 600 s there (Intel is 2-3 times slower than the Linux runners: a sample inside 10 minutes there fits the job's 45).
+# The sample is what draws pixels or depends on the floating point and the integer maths of the CPU, which is where an x86_64 clang build differs from the arm64 one and from
+# Linux's: the golden frames of the stock and restored screens, the track-light fingerprints, the sky, the rasteriser's records, the textures, the night's headlights and
+# shadows, the dashboard, the HUD lights and the light drives. Tests about files, names, the network, the editor's windows and the menus' marks are left to the other jobs;
+# the menus themselves are the pictures job's (tests/ci/intel-menus.txt).
+# To run it: ctest -R '^(name|name|...)$'
+stock_screens_golden_stock
+stock_screens_golden_restored
+track_light_fingerprint_AL
+track_light_fingerprint_TR
+track_light_fingerprint_CY
+track_light_fingerprint_CL
+track_light_reversed_game
+sky_ring
+sky_smooth
+raster_record
+car_texture_game
+rain_night_headlights
+shadow_without_light
+light_photo_run
+dash_light_game
+portal_light_game
+hud_lights_view_change
+trail_frame_skip
+editor_car_race_draws
+light_drive_setup_game
+light_drive_results_game

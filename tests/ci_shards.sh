@@ -36,3 +36,25 @@ for pair in "release 5" "asan 12" "release 2" "macos-asan 3"; do   # gate.yml's:
   }
   echo "$1: $(wc -l < "$work/all") tests in $n shards, each once"
 done
+
+# the Intel Mac's sample (tests/ci/intel-tests.txt, intel-menus.txt): each test is one the Gate's Linux run registered, each menu a target menu_walk.sh has, none twice, and the tests cost
+# no more than INTEL_BUDGET seconds there. They are not asked of this build's ctest: a build without the CD's data does not register the tests that need it
+INTEL_BUDGET=600
+list() { sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$1"; }
+list "$repo/tests/ci/intel-tests.txt" > "$work/intel_tests"
+list "$repo/tests/ci/intel-menus.txt" > "$work/intel_menus"
+[ -s "$work/intel_tests" ] || { echo "FAIL: tests/ci/intel-tests.txt lists no test"; exit 1; }
+[ -s "$work/intel_menus" ] || { echo "FAIL: tests/ci/intel-menus.txt lists no menu"; exit 1; }
+[ -z "$(sort "$work/intel_tests" | uniq -d)" ] || { echo "FAIL: intel-tests.txt lists a test twice: $(sort "$work/intel_tests" | uniq -d | tr '\n' ' ')"; exit 1; }
+[ -z "$(sort "$work/intel_menus" | uniq -d)" ] || { echo "FAIL: intel-menus.txt lists a menu twice: $(sort "$work/intel_menus" | uniq -d | tr '\n' ' ')"; exit 1; }
+spent=0
+while read -r t; do
+  cost=$(awk -v t="$t" '$1 !~ /^#/ && $2 == t { print $1; exit }' "$repo/tests/ci/costs-release.txt")
+  [ -n "$cost" ] || { echo "FAIL: intel-tests.txt: $t is not a test of tests/ci/costs-release.txt"; exit 1; }
+  spent=$(awk -v a="$spent" -v b="$cost" 'BEGIN { print a + b }')
+done < "$work/intel_tests"
+awk -v s="$spent" -v m="$INTEL_BUDGET" 'BEGIN { exit !(s <= m) }' || { echo "FAIL: the Intel sample costs $spent s on Linux, more than $INTEL_BUDGET s"; exit 1; }
+while read -r m; do
+  grep -q "^$m)" "$repo/tools/menu_walk.sh" || { echo "FAIL: intel-menus.txt: $m is not a target of tools/menu_walk.sh"; exit 1; }
+done < "$work/intel_menus"
+echo "intel: $(wc -l < "$work/intel_tests" | tr -d ' ') tests ($spent s on Linux) and $(wc -l < "$work/intel_menus" | tr -d ' ') menus, all known"
