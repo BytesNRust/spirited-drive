@@ -7,8 +7,6 @@
 
 #include <stdint.h>
 
-enum { GALLERY_LABEL_MARGIN = 7 };
-
 /* `text` in the tile (x, y, h tall) of the 8-bit picture `to` (tw x th), its edges blended with the picture (text_label.h): `index` when the tile
  * is not lit; with `lit_colour` >= 0, that entry (the yellow) with the items' grain and darker edge, as the CD's lit labels have. `palette` (768 bytes) is the one the picture's indices are of */
 void gallery_label_draw(uint8_t *to, int tw, int th, const uint8_t palette[768], const char *text, int x, int y, int h, int index, int lit_colour);
