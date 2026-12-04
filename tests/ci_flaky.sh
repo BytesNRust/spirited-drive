@@ -36,6 +36,5 @@ while IFS= read -r line; do
     *) fail "$name: state '$state' is open, quarantined or fixed" ;;
     esac
 done < "$file"
-[ "$n" -gt 0 ] || fail "no flaky test listed (the seed is not empty)"
 [ "$failures" -eq 0 ] || exit 1
-echo "ci_flaky: $n listed"
+echo "ci_flaky: $n listed"   # none is the goal state: the doc deletes a fixed line after 14 days
