@@ -113,7 +113,7 @@ echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case "$*" in
 *"-w nightly-checks.yml"*) [ -z "${FAKE_CHECKS_NIGHT:-}" ] || echo "$FAKE_CHECKS_NIGHT" ;;
-*"-w macos-main.yml"*) echo "${FAKE_MAC-0}" ;;
+*"-w validate.yml"*) echo "${FAKE_MAC-0}" ;;
 *"-w checks.yml -e merge_group"*) echo "${FAKE_CHECKS_QUEUE-0}" ;;
 *"-w checks.yml"*) echo "${FAKE_CHECKS:-0}" ;;
 *"-w gate.yml -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;
@@ -154,10 +154,10 @@ release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
 [ $rc -eq 2 ] || fail "an answer that is no count passed for green Checks (status $rc): $out"
-# the queue's group is Linux only: its Gate and Checks, and macOS green from macos-main.yml (or the Macs of a full Gate)
+# the queue's group is Linux only: its Gate and Checks, and macOS green from a Validate run (or the Macs of a full Gate)
 release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 FAKE_MAC=1
-[ $rc -eq 0 ] || fail "the queue's Gate and Checks and a green macOS on main are status $rc: $out"
-for word in "-w gate.yml -e merge_group --commit $sha --status success" "-w checks.yml -e merge_group --commit $sha --status success" "-w macos-main.yml --commit $sha --status success"; do
+[ $rc -eq 0 ] || fail "the queue's Gate and Checks and a green Validate are status $rc: $out"
+for word in "-w gate.yml -e merge_group --commit $sha --status success" "-w checks.yml -e merge_group --commit $sha --status success" "-w validate.yml --commit $sha --status success"; do
     grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
 done
 release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1
@@ -489,7 +489,7 @@ awk '/^  report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /nee
     fail "macos-main.yml's job report does not open the issue when the tests fail (needs test-macos, if failure(), issues: write, tools/macos_main_issue.sh)"
 [ "$(grep -c 'issues: write' "$mac")" -eq 1 ] || fail "macos-main.yml grants issues: write outside its report job"
 grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "macos-main.yml has a job named gate: the check main requires is gate.yml's"
-has "$rel" "macos-main.yml"
+has "$rel" "Validate"
 # the issue (macos_main_issue.sh): one for a red commit, a comment on the open one for the next
 cat > "$work/gh_issue" <<'SH'
 #!/bin/sh
