@@ -24,10 +24,18 @@ on:
   # the merge queue's group (a branch gh-readonly-queue/main/..., made by GitHub): the same Gate as a push, with the group's base_sha as the pictures' reference
   merge_group:
     types: [checks_requested]
-  schedule:
-    - cron: '17 5 * * *'   # 05:17 UTC, on main, after Nightly Checks
-  # the Nightly calls it (nightly.yml, from its own schedule: the event the called jobs see is `schedule`, so the plan makes it the full Gate). The cron above goes when nightly.yml lands
+  # the Nightly (nightly.yml, every night at 05:17 UTC on main) calls it with full on: the full Gate is a part of the night now, and no longer has a schedule of its own
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
+      leaks:
+        type: boolean
+        default: false
+      macos:
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       full:
@@ -483,29 +491,3 @@ jobs:
           test "${{ needs.pictures-intel.result }}" = "$want"
           test "${{ needs.test-macos.result }}" = "$want"
           test "${{ needs.packages.result }}" = "${{ needs.plan.outputs.packages == 'true' && 'success' || 'skipped' }}"
-
-  # a red night (the gate job failed, or was cancelled with its run): an issue with the failed and cancelled jobs and the commits since the last green full Gate (tools/red_issue.sh KIND=night; a comment on the open one when a night is red again). Only the schedule: a
-  # run by hand or a queue group has its own watcher. No secrets, no data: the job lists job names and commit subjects, nothing of any test's output (the issue is public, and so is the log).
-  night-report:
-    needs: [gate]
-    if: always() && github.event_name == 'schedule' && (needs.gate.result == 'failure' || needs.gate.result == 'cancelled')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-      actions: read   # the run's job list
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0   # the commits since the last green full Gate
-      - name: Open the issue (or add to the open one)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KIND: night
-          SHA: ${{ github.sha }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          REPO: ${{ github.repository }}
-        run: sh tools/red_issue.sh

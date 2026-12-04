@@ -16,14 +16,15 @@ wf_gate=$(name gate_workflow) &&
     wf_release=$(name release_workflow) &&
     wf_validate=$(name validate_workflow) &&
     wf_nightly=$(name nightly_workflow) &&
+    wf_nchecks=$(name nightly_checks_workflow) &&
     wf_macos_main=$(name macos_main_workflow) &&
     wf_owner_ok=$(name owner_ok_workflow) &&
     wf_build_test=$(name build_test_workflow) &&
     t_gate_full=$(name gate_full_title) &&
     t_validate_slow=$(name validate_slow_title) &&
     l_nightly=$(name nightly_label) || { echo "gate_nightly: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
-export wf_gate wf_checks wf_release wf_validate wf_nightly wf_macos_main wf_owner_ok wf_build_test   # the made-up gh's below read them
-for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_macos_main" "$wf_owner_ok" "$wf_build_test"; do
+export wf_gate wf_checks wf_release wf_validate wf_nightly wf_nchecks wf_macos_main wf_owner_ok wf_build_test   # the made-up gh's below read them
+for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_nchecks" "$wf_macos_main" "$wf_owner_ok" "$wf_build_test"; do
     [ -f "$repo/.github/workflows/$f" ] || fail "tests/ci/workflows.txt names $f, which is not in .github/workflows"
 done
 sha=1111111111111111111111111111111111111111
@@ -41,11 +42,14 @@ cat > "$work/gh" <<'SH'
 #!/bin/sh
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
-[ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES"
+case "$*" in
+*"-w ${wf_nightly}"*) echo "${FAKE_NIGHTLY-0}" ;;   # the Nightly's green runs on a commit: a count
+*) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
+esac
 SH
 chmod +x "$work/gh"
 # a rename in the table reaches the scripts: gate_full_green.sh asks the renamed workflow, and a table without a name is not a guess
-printf 'gate_workflow renamed-gate.yml\ngate_full_title Renamed full\n' > "$work/renamed.txt"
+printf 'gate_workflow renamed-gate.yml\ngate_full_title Renamed full\nnightly_workflow nightly.yml\n' > "$work/renamed.txt"
 : > "$work/asked"
 out=$(W="$work" GH="$work/gh" FAKE_TITLES="Renamed full" CI_NAMES="$work/renamed.txt" sh "$repo/tools/gate_full_green.sh" "$sha" 2>&1); rc=$?
 [ $rc -eq 0 ] || fail "gate_full_green.sh does not take the renamed full Gate title (status $rc): $out"
@@ -64,6 +68,8 @@ green $sha "FAKE_TITLES=${t_gate_full}"
 for word in "run list" "${wf_gate}" "--branch main" "--commit $sha" "--status success"; do
     grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
 done
+green $sha FAKE_NIGHTLY=1
+[ $rc -eq 0 ] || fail "a green Nightly is status $rc: $out"
 green $sha FAKE_TITLES=Gate
 [ $rc -eq 1 ] || fail "a green run that was not full counts (status $rc): $out"
 green $sha FAKE_TITLES=
@@ -79,6 +85,7 @@ cat > "$work/gh_validate" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case $* in
+*"-w ${wf_nightly}"*) echo "${FAKE_NIGHTLY-0}" ;;
 *"${wf_validate}"*) [ -z "${FAKE_VAL:-}" ] || printf '%s\n' "$FAKE_VAL" ;;
 *) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
 esac
@@ -151,7 +158,7 @@ cat > "$work/gh_rel" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case "$*" in
-*"-w ${wf_nightly}"*) [ -z "${FAKE_CHECKS_NIGHT:-}" ] || echo "$FAKE_CHECKS_NIGHT" ;;
+*"-w ${wf_nightly}"*"--commit"*) echo "${FAKE_NIGHTLY-0}" ;;
 *"-w ${wf_validate}"*) echo "${FAKE_MAC-0}" ;;
 *"-w ${wf_checks} -e merge_group"*) echo "${FAKE_CHECKS_QUEUE-0}" ;;
 *"-w ${wf_checks}"*) echo "${FAKE_CHECKS:-0}" ;;
@@ -183,12 +190,12 @@ release FAKE_GH_FAILS=1
 [ $rc -eq 2 ] || fail "a gh that fails is status $rc, not 2: $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_NIGHT=failure 123 abcdef"
 [ $rc -eq 0 ] || fail "a red night blocks the release (status $rc): $out"
-printf '%s\n' "$out" | grep -q '::warning::.*full Gate.*failure.*123' || fail "a red night is not said: $out"
+printf '%s\n' "$out" | grep -q '::warning::.*Nightly.*failure.*123' || fail "a red night is not said: $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_NIGHT=success 124 abcdef"
 printf '%s\n' "$out" | grep -q '::warning::' && fail "a warning for a green night: $out"
-release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_CHECKS_NIGHT=failure 125 abcdef"
-[ $rc -eq 0 ] || fail "red ${l_nightly} block the release (status $rc): $out"
-printf '%s\n' "$out" | grep -q '::warning::.*'"${l_nightly}"'.*failure.*125' || fail "red ${l_nightly} are not said: $out"
+release FAKE_CHECKS=1 FAKE_NIGHTLY=1
+[ $rc -eq 0 ] || fail "a green Nightly on the commit does not count as a green night (status $rc): $out"
+grep -qF -e "-w ${wf_nightly} --branch main --commit $sha --status success" "$work/asked" || fail "gh was not asked for the Nightly's runs: $(cat "$work/asked")"
 release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
@@ -364,7 +371,6 @@ gate=$repo/.github/workflows/${wf_gate}
 rel=$repo/.github/workflows/${wf_release}
 bt=$repo/.github/workflows/${wf_build_test}
 has() { grep -qF -e "$2" "$1" || fail "$(basename "$1") has no '$2'"; }
-has "$gate" "  schedule:"
 has "$gate" "  merge_group:"
 # a pull request only reports "gate": no job runs on it (so none reaches the environment cd-data or a secret), and a copy of the file that runs one there fails the job gate
 has "$gate" "  pull_request:"
@@ -384,13 +390,13 @@ has "$gate" "needs.plan.outputs.packages == 'true'"
 has "$repo/.github/workflows/${wf_checks}" "  merge_group:"
 chk=$repo/.github/workflows/${wf_checks}
 # the link game's Warrior cases run in Nightly Checks only, never in the Gate: one job there holds the CD's data, runs the script and prints no test's output
-nightly=$repo/.github/workflows/${wf_nightly}
+nightly=$repo/.github/workflows/${wf_nchecks}
 has "$nightly" "  warrior-link:"
 has "$nightly" "    environment: cd-data"
 has "$nightly" "    if: github.ref == 'refs/heads/main'"
 has "$nightly" 'run: nix develop -c bash tools/link_loopback_warrior.sh build'
-[ "$(grep -c 'environment: cd-data' "$nightly")" -eq 1 ] || fail "${wf_nightly} has another job with the CD's data than warrior-link"
-[ "$(grep -c 'uses: ./.github/actions/cd-data' "$nightly")" -eq 1 ] || fail "${wf_nightly} fetches the CD's data in more than one job"
+[ "$(grep -c 'environment: cd-data' "$nightly")" -eq 1 ] || fail "${wf_nchecks} has another job with the CD's data than warrior-link"
+[ "$(grep -c 'uses: ./.github/actions/cd-data' "$nightly")" -eq 1 ] || fail "${wf_nchecks} fetches the CD's data in more than one job"
 wl=$(awk '/^  warrior-link:/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { on = 0 } on' "$nightly" | grep -vE '^ *#')
 printf '%s\n' "$wl" | grep -qE 'upload-artifact|--output-on-failure|cache/save|ctest| -VV? ' && fail "warrior-link prints a test's output, or saves something made from the data"
 printf '%s\n' "$wl" | grep -A1 'Delete the CD data' | grep -q 'if: always()' || fail "warrior-link does not delete the CD's data when it fails"
@@ -622,9 +628,6 @@ has "$cm" 'if(TEST ${t})'
 # the night's issue (red_issue.sh, KIND=night, the only kind: macos-main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
 # a comment on the open one when a night is red again; no issue for a date or a commit that is not one
 gate=$repo/.github/workflows/${wf_gate}
-awk '/^  night-report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[gate\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.gate.result == .failure./ { f = 1 } on && /needs.gate.result == .cancelled./ { c = 1 } on && /issues: write/ { w = 1 } on && /KIND: night/ { k = 1 } on && /sh tools\/red_issue.sh/ { r = 1 } END { exit !(n && s && f && c && w && k && r) }' "$gate" ||
-    fail "${wf_gate}'s job night-report does not open the issue when a night's gate fails (needs: [gate], schedule only, needs.gate.result == failure or cancelled, issues: write, KIND: night, tools/red_issue.sh)"
-[ "$(grep -c 'issues: write' "$gate")" -eq 1 ] || fail "${wf_gate} grants issues: write outside night-report"
 night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, its output in $out
     rm -f "$work/asked"
     out=$(cd "$repo" && env W="$work" GH="$work/gh_issue" KIND=night SHA=$sha RUN_ID=4242 DATE=2026-12-05 RUN_URL=https://example.invalid/run/2 REPO=o/r "$@" sh "$repo/tools/red_issue.sh" 2>&1)
@@ -666,12 +669,27 @@ night KIND=nightly DATE=5-12-2026
 night SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
 
-# gate.yml and nightly-checks.yml can be called by the Nightly (nightly.yml, a later step); until it lands each keeps its own schedule
-nchk=$repo/.github/workflows/${wf_nightly}
-for f in "$gate" "$nchk"; do
+# the Nightly (nightly.yml): the only schedule of the night. gate.yml, nightly-checks.yml and validate.yml are called by it and have none of their own; each can still be run by hand
+nchk=$repo/.github/workflows/${wf_nchecks}
+ngt=$repo/.github/workflows/${wf_nightly}
+for f in "$gate" "$nchk" "$val"; do
     has "$f" '  workflow_call:'
-    has "$f" '  schedule:'
+    grep -v '^ *#' "$f" | grep -q '^  schedule:' && fail "$(basename "$f") has a schedule of its own: the Nightly calls it"
 done
+has "$ngt" 'name: Nightly'
+has "$ngt" "    - cron: '17 5 * * *'"
+for call in gate nightly-checks validate; do has "$ngt" "    uses: ./.github/workflows/$call.yml"; done
+grep -v '^ *#' "$ngt" | grep -qE 'secrets:' && fail "nightly.yml passes secrets: the cd-data environment's jobs get theirs themselves"
+has "$ngt" '      full: true'
+has "$ngt" '      leaks: true'
+has "$ngt" '      slow: true'
+has "$ngt" 'sh tools/gate_full_green.sh "$GITHUB_SHA"'
+# the called jobs' permissions: gate.yml's jobs ask for actions: write; issues: write is the issue job's alone
+awk '/^  full-gate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: write/ { f = 1 } END { exit !f }' "$ngt" || fail "nightly.yml's call of gate.yml does not grant actions: write"
+[ "$(grep -v '^ *#' "$ngt" | grep -c 'issues: write')" -eq 1 ] || fail "nightly.yml grants issues: write outside its issue job"
+awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
+    fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
+[ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
 
 # its job windows-cd has the CD's data: the environment cd-data and the action first, no upload, no test output, no cache save, original/ deleted in an always() step, ctest's own lines
 wcd=$(awk '/^  windows-cd:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$val")

@@ -11,7 +11,7 @@ set -u
 repo=${1:?usage: update_test_untagged.sh REPO}
 # the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
 name() { sh "$repo/tools/ci_name.sh" "$1"; }
-wf_nightly=$(name nightly_workflow) &&
+wf_nightly=$(name nightly_checks_workflow) &&
     wf_check_app_update=$(name check_app_update_workflow) || { echo "update_test_untagged: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 command -v git > /dev/null || { echo "skip: no git"; exit 77; }
 failures=0
