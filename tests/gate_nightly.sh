@@ -93,7 +93,13 @@ both='runners=["macos-15","macos-15-intel"]'
 plan EVENT=workflow_dispatch FULL=false MACOS=false LEAKS=false
 [ $rc -eq 0 ] || fail "a plain run's plan is status $rc: $(cat "$work/err")"
 says run=true full=false macos=false leaks=false packages=false slow=true "$arm"   # every event but a queue group runs the slow tests
-[ "$(printf '%s\n' "$out" | wc -l)" -eq 7 ] || fail "the plan prints more than its seven lines (they go to GITHUB_OUTPUT): $out"
+[ "$(printf '%s\n' "$out" | wc -l)" -eq 8 ] || fail "the plan prints more than its eight lines (they go to GITHUB_OUTPUT): $out"
+# the Linux shards: the release build in 5 and the sanitizers in 12 (a night, a candidate, a run by hand), as the strategy's JSON
+nshards() {   # nshards BUILD: how many entries of that build the plan's matrix has
+    printf '%s\n' "$out" | grep '^matrix=' | grep -o "\"build\":\"$1\"" | wc -l | tr -d ' '
+}
+[ "$(nshards release)" -eq 5 ] && [ "$(nshards asan)" -eq 12 ] || fail "a run by hand has not 5 release and 12 sanitizer shards: $out"
+printf '%s\n' "$out" | grep '^matrix=' | grep -q '"shard":5,"shards":5' || fail "the release entries do not say they are shards of 5: $out"
 [ ! -f "$work/asked" ] || fail "a run by hand asked whether it may be skipped"
 plan EVENT=workflow_dispatch FULL=false MACOS=true LEAKS=true
 says run=true full=false macos=true leaks=true packages=false "$arm"
@@ -225,6 +231,7 @@ if command -v git >/dev/null 2>&1; then
     mgplan "$main"
     [ $rc -eq 0 ] || fail "a merge group's plan is status $rc: $(cat "$work/err")"
     says run=true full=false macos=false leaks=false packages=false "$arm"   # the macOS Mac comes from the workflow's MACOS, as for a push
+    [ "$(nshards release)" -eq 0 ] && [ "$(nshards asan)" -eq 8 ] || fail "a queue group has not the sanitizers in 8 shards and no release build: $out"
     mgplan "$main" MACOS=true
     says macos=true packages=false
     echo x > "$work/mg/CMakeLists.txt"; mg add CMakeLists.txt; mg commit -q -m pack
@@ -236,7 +243,7 @@ if command -v git >/dev/null 2>&1; then
     mkdir -p "$work/mg/game/net"; echo x > "$work/mg/game/net/net_protocol.c"; mg add game/net/net_protocol.c; mg commit -q -m net
     mgplan "$main"
     says slow=true   # a group that touches the network runs them
-    for f in game/race/input_tick.c game/viewer/drive_input.c game/race/race_from_menu.c game/main.c; do   # the files the network games go through that carry no net word
+    for f in game/race/input_tick.c game/race/input_tick.h game/viewer/drive_input.c game/viewer/drive_input.h game/race/race_from_menu.c game/main.c; do   # the files the network games go through that carry no net word
         mg reset -q --hard HEAD~1
         mkdir -p "$work/mg/$(dirname "$f")"; echo x > "$work/mg/$f"; mg add "$f"; mg commit -q -m files
         mgplan "$main"
@@ -468,6 +475,12 @@ has "$gate" 'slow: ${{ steps.plan.outputs.slow }}'
 has "$gate" 'if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.slow }}" != true ]; then'
 has "$gate" 'ctest --test-dir build -N -L slow | sh tools/ci_slow_costs.sh'
 has "$gate" '${noslow:+-LE slow}'
+# the Linux shards come from the plan (8 sanitizer shards in a queue group, 5 release + 12 sanitizer otherwise), and the build's flags from a step, not from the matrix
+has "$gate" 'matrix: ${{ fromJSON(needs.plan.outputs.matrix'
+has "$gate" 'matrix: ${{ steps.plan.outputs.matrix }}'
+has "$gate" 'flags=(-DCMAKE_BUILD_TYPE=Release)'
+has "$gate" '"${flags[@]}"'
+awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /matrix\.cmake/ { f = 1 } END { exit f }' "$gate" || fail "gate.yml's job test still reads matrix.cmake"
 awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /ci_slow_costs/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test does not use the slow label"
 # the helper: the costs less the tests the label names, the notes kept
 printf '10 a_one\n20 net_a\n# note\n30 net_b-1\n' > "$work/costs_s"
