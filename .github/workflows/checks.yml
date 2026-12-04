@@ -2,6 +2,7 @@
 # What runs depends on the event:
 #   a push to a branch           Linux: build and every test.
 #   a pull request, a merge queue group               Linux and Windows: build and every test. macOS is the Gate's (gate.yml runs it in the queue): the job here is skipped.
+#                                                     A pull request also gets `mac · build` (macOS, build and warnings only, no tests; not required).
 #   by hand                                           Linux, macOS and Windows: build and every test.
 #   a push to main               Linux, macOS and Windows build and save their ccache, and Linux also builds with the sanitizers and saves that one: no tests
 #                                (what reaches main was tested before; the caches are what the next branches and the gate start from).
@@ -164,6 +165,44 @@ jobs:
       - name: No compiler warnings
         run: |
           if grep 'warning:' build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+
+  # A pull request's Mac: the same Release build with Studio and the same warnings check as the macos job below, and no tests (the queue's Gate and the main run have them).
+  # It takes one Mac slot per push to the pull request, where the queue's Gate takes six per entry. Not a required check: a red one is read, it blocks nothing.
+  mac-build:
+    name: mac · build
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: brew install ninja sdl3 ccache
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-release-${{ github.sha }}
+          restore-keys: ccache-macos-15-release-
+      - name: Configure
+        run: |
+          ccache -z
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build 2>&1 | tee build.log
+      - name: No compiler warnings
+        run: |
+          if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi
 
