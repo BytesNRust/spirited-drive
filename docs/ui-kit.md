@@ -58,7 +58,7 @@ elemento). **Estado (revisado 2026-12-03):** E1 (título de CONTENT con las letr
 - Graphics Detail tiene una sola página: no lleva paginador.
 
 ### E5. Selector de campo «◀ valor ▶» — captura `uikit-selectors.png`
-- **Medido**: la pista/Best Times usan el pie E4. Game Mode muestra el perfil como nombre grande (letra a **33/20**, `menu_glue_extras.c:82`) con flecha **solo a la derecha** y una línea de descripción debajo; **CONTENT** repite el selector con **flechas a ambos lados**, nombre a otro tamaño y la nota «Read only. Duplicate to edit.» **pegada** debajo del nombre (casi sin hueco), `ARROW_DY 3` (`content_draw.c:12`). Son dos versiones del mismo control en dos pantallas nuestras. Sin medir en cifras (hay que fijarlo en el kit).
+- **Medido**: la pista/Best Times usan el pie E4. Game Mode muestra el perfil como nombre grande (letra a **33/20**, `menu_glue_extras.c:82`) con flechas **a ambos lados** (`game_mode.c`: `ARROW_L_X 117`, `ARROW_R_X 498`; comprobado en capturas de Restomod y Stock el 2026-12-03) y una línea de descripción debajo; **CONTENT** repite el selector con **flechas a ambos lados**, nombre a otro tamaño y la nota «Read only. Duplicate to edit.» **pegada** debajo del nombre (casi sin hueco), `ARROW_DY 3` (`content_draw.c:12`). Son dos versiones del mismo control en dos pantallas nuestras. Sin medir en cifras (hay que fijarlo en el kit).
 
 ### E6. Cabeceras rojas de tabla — captura `uikit-table-headers.png`
 - **Medido (CD, Best Times)**: «Player / Time / Car» en rojo (220,0,0), **filas 101-109 (9 de alto)**, columnas en **x 9, 283, 480**, **sin recuadro, línea ni fondo**. En Restomod son **idénticas** (✔): mismas cajas.
@@ -112,7 +112,7 @@ Selector «◀ nombre ▶»: los triángulos van **fuera de la línea más ancha
 | **Best Times (Restomod)** | cabeceras ✔; coche en amarillo ✔; línea de filtro «‹ NORMAL › ·· ‹ NO CHEATS › ·· OPEN ROAD» añadida en la fila del título | — |
 | **Galería de coche añadida (RECORDS/Setup)** | **sin capturar** (salió en negro) | margen 7 frente a 5; Setup a 7/8 frente a 3/4 |
 | **Récords de coche (RECORDS)** | **sin capturar** (no hay objetivo en `menu_walk.sh`) | cabeceras 2/3, velocidad 3/4, paginador 3/4 (`car_records_view.c:15-19`) |
-| **Game Mode (perfil)** | título ✔ | selector con flecha solo a la derecha (E5) |
+| **Game Mode (perfil)** | título ✔ | selector con flechas a ambos lados ✔ (E5) |
 
 ## 4. Las familias de fallos (lo que el dueño ya ve)
 1. **Cada pantalla elige su tamaño de letra**: 3/4, 4/5, 3/5, 2/3, 7/8, 33/20, 3/2, 2/1 (E0, §1). El CD usa **dos**: el botón/fila (mayúscula de 11 px) y la etiqueta pequeña (9 px), más el título quemado (18 px).
