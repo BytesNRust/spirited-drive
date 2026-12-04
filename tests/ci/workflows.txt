@@ -1,0 +1,21 @@
+# The names of the workflows and jobs that the CI's scripts and their tests ask GitHub about (tools/ci_name.sh KEY prints the value). A workflow or a run
+# title that is renamed is renamed here and in its .github/workflows file, nowhere else: tests/gate_nightly.sh checks that every workflow file named here exists.
+# KEY VALUE (the value is the rest of the line; a line that starts with # is a comment)
+
+# the workflows' files
+gate_workflow gate.yml
+checks_workflow checks.yml
+release_workflow release.yml
+validate_workflow validate.yml
+nightly_workflow nightly-checks.yml
+macos_main_workflow macos-main.yml
+owner_ok_workflow owner-ok.yml
+build_test_workflow build-test.yml
+
+# the run titles a script tells runs apart by
+gate_full_title Gate · full
+validate_slow_title Validate · slow
+
+# the names a message calls a workflow, and the job main's ruleset requires
+nightly_label Nightly Checks
+gate_job gate

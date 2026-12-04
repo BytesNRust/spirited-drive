@@ -9,6 +9,9 @@
 # Exit 0 yes, 1 no, 2 not known (gh failed, or no commit given).
 set -u
 gh=${GH:-gh}
+name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }   # tests/ci/workflows.txt
+gate_wf=$(name gate_workflow) && checks_wf=$(name checks_workflow) && validate_wf=$(name validate_workflow) && nightly_wf=$(name nightly_workflow) &&
+    gate_full=$(name gate_full_title) && nightly_label=$(name nightly_label) || { echo "gate_release_green: the names of the CI (tests/ci/workflows.txt) are not known" >&2; exit 2; }
 sha=${1:-}
 case $sha in *[!0-9a-f]*) sha= ;; esac
 [ ${#sha} -eq 40 ] || { echo "gate_release_green: give the commit's whole hash" >&2; exit 2; }
@@ -35,20 +38,20 @@ fullgreen() {
     fi
     [ "$full" -eq 0 ]
 }
-candidate=$(runs gate.yml --branch gate-candidate -e push) || exit 2
-queue=$(runs gate.yml -e merge_group) || exit 2
+candidate=$(runs "$gate_wf" --branch gate-candidate -e push) || exit 2
+queue=$(runs "$gate_wf" -e merge_group) || exit 2
 if [ "$candidate" -eq 0 ] && [ "$queue" -eq 0 ] && ! fullgreen; then
     echo "gate_release_green: no green Gate on $sha (not the queue's, a candidate's or a full one)" >&2
     exit 1
 fi
-checks=$(runs checks.yml -e workflow_dispatch) || exit 2
-checks_queue=$(runs checks.yml -e merge_group) || exit 2
+checks=$(runs "$checks_wf" -e workflow_dispatch) || exit 2
+checks_queue=$(runs "$checks_wf" -e merge_group) || exit 2
 [ $((checks + checks_queue)) -ne 0 ] || { echo "gate_release_green: no green Checks run on $sha (the queue's, or by hand: Actions > Checks > Run workflow)" >&2; exit 1; }
 # macOS: the Macs ran in a candidate's Gate and in a full one; the queue's group has none, so a green Validate on the commit has to
 if [ "$candidate" -eq 0 ]; then
-    mac=$(runs validate.yml) || exit 2
+    mac=$(runs "$validate_wf") || exit 2
     if [ "$mac" -eq 0 ] && ! fullgreen; then
-        echo "gate_release_green: no green macOS on $sha (no green Validate, candidate Gate or full Gate): run Validate on the tag (gh workflow run validate.yml --ref vX.Y.Z: it tests the head of the ref it is dispatched on), wait for it to be green, then re-run the failed release jobs" >&2
+        echo "gate_release_green: no green macOS on $sha (no green Validate, candidate Gate or full Gate): run Validate on the tag (gh workflow run $validate_wf --ref vX.Y.Z: it tests the head of the ref it is dispatched on), wait for it to be green, then re-run the failed release jobs" >&2
         exit 1
     fi
 fi
@@ -64,7 +67,7 @@ last() {
     *) echo "::warning::the last $what on main ended in $run (conclusion, run, commit): it does not hold this release" ;;
     esac
 }
-last 'full Gate' '.displayTitle == "Gate · full" and' -w gate.yml
+last 'full Gate' ".displayTitle == \"$gate_full\" and" -w "$gate_wf"
 # Nightly Checks is what builds and tests the downloads' own configuration (TNFS_RELEASE=ON without Studio) and Intel Macs
-last 'Nightly Checks' '' -w nightly-checks.yml
+last "$nightly_label" '' -w "$nightly_wf"
 exit 0

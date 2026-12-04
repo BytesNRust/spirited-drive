@@ -6,12 +6,14 @@
 # usage: validate_plan.sh      from the environment: GITHUB_SHA (all forty digits), SLOW (true when the run has the slow input), GH (the gh command, tests/gate_nightly.sh)
 set -u
 gh=${GH:-gh}
+name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }   # tests/ci/workflows.txt
+validate_wf=$(name validate_workflow) && slow_title=$(name validate_slow_title) || { echo "validate_plan: the names of the CI (tests/ci/workflows.txt) are not known" >&2; exit 1; }
 sha=${GITHUB_SHA:-}
 case $sha in *[!0-9a-f]*) sha= ;; esac
 [ ${#sha} -eq 40 ] || { echo "validate_plan: no commit given" >&2; exit 1; }
-titles=$("$gh" run list -w validate.yml --commit "$sha" --status success -L 50 --json displayTitle -q '.[].displayTitle' 2> /dev/null)
+titles=$("$gh" run list -w "$validate_wf" --commit "$sha" --status success -L 50 --json displayTitle -q '.[].displayTitle' 2> /dev/null)
 if [ "${SLOW:-}" = true ]; then
-    n=$(printf '%s\n' "$titles" | grep -cxF 'Validate · slow')
+    n=$(printf '%s\n' "$titles" | grep -cxF "$slow_title")
 else
     n=$(printf '%s\n' "$titles" | grep -c .)
 fi

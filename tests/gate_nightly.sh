@@ -9,7 +9,32 @@ work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_gate=$(name gate_workflow) &&
+    wf_checks=$(name checks_workflow) &&
+    wf_release=$(name release_workflow) &&
+    wf_validate=$(name validate_workflow) &&
+    wf_nightly=$(name nightly_workflow) &&
+    wf_macos_main=$(name macos_main_workflow) &&
+    wf_owner_ok=$(name owner_ok_workflow) &&
+    wf_build_test=$(name build_test_workflow) &&
+    t_gate_full=$(name gate_full_title) &&
+    t_validate_slow=$(name validate_slow_title) &&
+    l_nightly=$(name nightly_label) || { echo "gate_nightly: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
+export wf_gate wf_checks wf_release wf_validate wf_nightly wf_macos_main wf_owner_ok wf_build_test   # the made-up gh's below read them
+for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_macos_main" "$wf_owner_ok" "$wf_build_test"; do
+    [ -f "$repo/.github/workflows/$f" ] || fail "tests/ci/workflows.txt names $f, which is not in .github/workflows"
+done
 sha=1111111111111111111111111111111111111111
+# tools/ci_name.sh: the value is the rest of the line (a title has spaces), a key that is not there is status 1 and nothing said on the output, another table by CI_NAMES
+printf '# a comment\nwhole_title Gate · full\n  \nsome_file some-file.yml\n' > "$work/names.txt"
+[ "$(CI_NAMES="$work/names.txt" sh "$repo/tools/ci_name.sh" whole_title)" = "Gate · full" ] || fail "ci_name.sh does not give a title with spaces whole"
+[ "$(CI_NAMES="$work/names.txt" sh "$repo/tools/ci_name.sh" some_file)" = some-file.yml ] || fail "ci_name.sh does not give a file's name"
+out=$(CI_NAMES="$work/names.txt" sh "$repo/tools/ci_name.sh" no_such_key 2> /dev/null); rc=$?
+[ $rc -eq 1 ] && [ -z "$out" ] || fail "a key that is not in the table is status 1 with nothing on the output (status $rc): $out"
+out=$(CI_NAMES="$work/none.txt" sh "$repo/tools/ci_name.sh" some_file 2> /dev/null); rc=$?
+[ $rc -eq 2 ] || fail "no table is status 2 (status $rc)"
 
 # the made-up gh: notes what it was asked; prints the titles of the green runs it was given
 cat > "$work/gh" <<'SH'
@@ -19,6 +44,14 @@ echo "$*" >> "$W/asked"
 [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES"
 SH
 chmod +x "$work/gh"
+# a rename in the table reaches the scripts: gate_full_green.sh asks the renamed workflow, and a table without a name is not a guess
+printf 'gate_workflow renamed-gate.yml\ngate_full_title Renamed full\n' > "$work/renamed.txt"
+: > "$work/asked"
+out=$(W="$work" GH="$work/gh" FAKE_TITLES="Renamed full" CI_NAMES="$work/renamed.txt" sh "$repo/tools/gate_full_green.sh" "$sha" 2>&1); rc=$?
+[ $rc -eq 0 ] || fail "gate_full_green.sh does not take the renamed full Gate title (status $rc): $out"
+grep -qF -e "-w renamed-gate.yml" "$work/asked" || fail "gate_full_green.sh did not ask for the renamed workflow: $(cat "$work/asked")"
+out=$(W="$work" GH="$work/gh" CI_NAMES="$work/none.txt" sh "$repo/tools/gate_full_green.sh" "$sha" 2>&1); rc=$?
+[ $rc -eq 2 ] || fail "gate_full_green.sh with no names is status 2, not a guess (status $rc): $out"
 
 green() {   # green SHA ENV...: gate_full_green.sh; its status in $rc, its output in $out
     s=$1; shift
@@ -26,9 +59,9 @@ green() {   # green SHA ENV...: gate_full_green.sh; its status in $rc, its outpu
     out=$(env W="$work" GH="$work/gh" "$@" sh "$repo/tools/gate_full_green.sh" "$s" 2>&1)
     rc=$?
 }
-green $sha "FAKE_TITLES=Gate · full"
+green $sha "FAKE_TITLES=${t_gate_full}"
 [ $rc -eq 0 ] || fail "a green full run is status $rc: $out"
-for word in "run list" "gate.yml" "--branch main" "--commit $sha" "--status success"; do
+for word in "run list" "${wf_gate}" "--branch main" "--commit $sha" "--status success"; do
     grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
 done
 green $sha FAKE_TITLES=Gate
@@ -37,7 +70,7 @@ green $sha FAKE_TITLES=
 [ $rc -eq 1 ] || fail "no run at all is status $rc: $out"
 green $sha FAKE_GH_FAILS=1
 [ $rc -eq 2 ] || fail "a gh that fails is status $rc, not 2: $out"
-green abc123 "FAKE_TITLES=Gate · full"
+green abc123 "FAKE_TITLES=${t_gate_full}"
 [ $rc -eq 2 ] && [ ! -f "$work/asked" ] || fail "a short hash was asked about (status $rc): $out"
 
 # validate.yml's plan (tools/validate_plan.sh): a no-op when the commit has a green Validate or a green full Gate; a doubt runs it
@@ -46,7 +79,7 @@ cat > "$work/gh_validate" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case $* in
-*validate.yml*) [ -z "${FAKE_VAL:-}" ] || printf '%s\n' "$FAKE_VAL" ;;
+*"${wf_validate}"*) [ -z "${FAKE_VAL:-}" ] || printf '%s\n' "$FAKE_VAL" ;;
 *) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
 esac
 SH
@@ -58,16 +91,16 @@ vplan() {   # vplan ENV...: validate_plan.sh's line in $out
 }
 vplan FAKE_VAL=Validate
 [ $rc -eq 0 ] && [ "$out" = run=false ] || fail "a commit with a green Validate runs again (status $rc): $out"
-grep -qF -e "validate.yml" "$work/asked" && grep -qF -e "--commit $sha" "$work/asked" || fail "validate_plan.sh did not ask for this commit's Validate runs: $(cat "$work/asked")"
-vplan FAKE_VAL="Validate · slow"
+grep -qF -e "${wf_validate}" "$work/asked" && grep -qF -e "--commit $sha" "$work/asked" || fail "validate_plan.sh did not ask for this commit's Validate runs: $(cat "$work/asked")"
+vplan FAKE_VAL="${t_validate_slow}"
 [ "$out" = run=false ] || fail "a green slow Validate does not cover a run without slow: $out"
 vplan FAKE_VAL=Validate SLOW=true
 [ "$out" = run=true ] || fail "a green Validate without slow covers a run with slow: $out"
-vplan FAKE_VAL="Validate · slow" SLOW=true
+vplan FAKE_VAL="${t_validate_slow}" SLOW=true
 [ "$out" = run=false ] || fail "a green slow Validate does not cover a run with slow: $out"
-vplan FAKE_VAL=Validate SLOW=true "FAKE_TITLES=Gate · full"
+vplan FAKE_VAL=Validate SLOW=true "FAKE_TITLES=${t_gate_full}"
 [ "$out" = run=false ] || fail "a green full Gate does not cover a run with slow: $out"
-vplan "FAKE_TITLES=Gate · full"
+vplan "FAKE_TITLES=${t_gate_full}"
 [ "$out" = run=false ] || fail "a commit with a green full Gate runs Validate: $out"
 vplan FAKE_TITLES=Gate
 [ "$out" = run=true ] || fail "a Gate that was not full skips Validate: $out"
@@ -103,11 +136,11 @@ printf '%s\n' "$out" | grep '^matrix=' | grep -q '"shard":5,"shards":5' || fail 
 [ ! -f "$work/asked" ] || fail "a run by hand asked whether it may be skipped"
 plan EVENT=workflow_dispatch FULL=false MACOS=true LEAKS=true
 says run=true full=false macos=true leaks=true packages=false "$arm"
-plan EVENT=workflow_dispatch FULL=true MACOS=false LEAKS=false "FAKE_TITLES=Gate · full"
+plan EVENT=workflow_dispatch FULL=true MACOS=false LEAKS=false "FAKE_TITLES=${t_gate_full}"
 says run=true full=true macos=true leaks=true packages=true slow=true "$both"   # by hand it runs even when the commit is green: that is how a red night is cleared
 plan EVENT=schedule FULL=true MACOS= LEAKS= FAKE_TITLES=
 says run=true full=true macos=true leaks=true "$both"
-plan EVENT=schedule FULL=true "FAKE_TITLES=Gate · full"
+plan EVENT=schedule FULL=true "FAKE_TITLES=${t_gate_full}"
 says run=false full=true
 plan EVENT=schedule FULL=true FAKE_GH_FAILS=1
 says run=true   # not known: run it, never skip on a doubt
@@ -118,11 +151,11 @@ cat > "$work/gh_rel" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case "$*" in
-*"-w nightly-checks.yml"*) [ -z "${FAKE_CHECKS_NIGHT:-}" ] || echo "$FAKE_CHECKS_NIGHT" ;;
-*"-w validate.yml"*) echo "${FAKE_MAC-0}" ;;
-*"-w checks.yml -e merge_group"*) echo "${FAKE_CHECKS_QUEUE-0}" ;;
-*"-w checks.yml"*) echo "${FAKE_CHECKS:-0}" ;;
-*"-w gate.yml -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;
+*"-w ${wf_nightly}"*) [ -z "${FAKE_CHECKS_NIGHT:-}" ] || echo "$FAKE_CHECKS_NIGHT" ;;
+*"-w ${wf_validate}"*) echo "${FAKE_MAC-0}" ;;
+*"-w ${wf_checks} -e merge_group"*) echo "${FAKE_CHECKS_QUEUE-0}" ;;
+*"-w ${wf_checks}"*) echo "${FAKE_CHECKS:-0}" ;;
+*"-w ${wf_gate} -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;
 *"--branch gate-candidate"*) echo "${FAKE_CANDIDATE-0}" ;;
 *"--commit"*) [ -z "${FAKE_TITLES:-}" ] || echo "$FAKE_TITLES" ;;
 *) [ -z "${FAKE_NIGHT:-}" ] || echo "$FAKE_NIGHT" ;;
@@ -136,11 +169,11 @@ release() {   # release ENV...: gate_release_green.sh on $sha; its status in $rc
 }
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1
 [ $rc -eq 0 ] || fail "a green candidate Gate and Checks are status $rc: $out"
-for word in "-w gate.yml --branch gate-candidate -e push --commit $sha --status success" "-w checks.yml -e workflow_dispatch --commit $sha --status success"; do
+for word in "-w ${wf_gate} --branch gate-candidate -e push --commit $sha --status success" "-w ${wf_checks} -e workflow_dispatch --commit $sha --status success"; do
     grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
 done
 printf '%s\n' "$out" | grep -q '::warning::' && fail "a warning with no red night: $out"
-release FAKE_CHECKS=1 "FAKE_TITLES=Gate · full"
+release FAKE_CHECKS=1 "FAKE_TITLES=${t_gate_full}"
 [ $rc -eq 0 ] || fail "a green full Gate on the commit does not count (status $rc): $out"
 release FAKE_CHECKS=1 FAKE_TITLES=Gate
 [ $rc -eq 1 ] || fail "released with no green Gate (status $rc): $out"
@@ -154,8 +187,8 @@ printf '%s\n' "$out" | grep -q '::warning::.*full Gate.*failure.*123' || fail "a
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_NIGHT=success 124 abcdef"
 printf '%s\n' "$out" | grep -q '::warning::' && fail "a warning for a green night: $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1 "FAKE_CHECKS_NIGHT=failure 125 abcdef"
-[ $rc -eq 0 ] || fail "red Nightly Checks block the release (status $rc): $out"
-printf '%s\n' "$out" | grep -q '::warning::.*Nightly Checks.*failure.*125' || fail "red Nightly Checks are not said: $out"
+[ $rc -eq 0 ] || fail "red ${l_nightly} block the release (status $rc): $out"
+printf '%s\n' "$out" | grep -q '::warning::.*'"${l_nightly}"'.*failure.*125' || fail "red ${l_nightly} are not said: $out"
 release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
@@ -163,15 +196,15 @@ release FAKE_CANDIDATE=1 FAKE_CHECKS=x
 # the queue's group is Linux only: its Gate and Checks, and macOS green from a Validate run (or the Macs of a full Gate)
 release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 FAKE_MAC=1
 [ $rc -eq 0 ] || fail "the queue's Gate and Checks and a green Validate are status $rc: $out"
-for word in "-w gate.yml -e merge_group --commit $sha --status success" "-w checks.yml -e merge_group --commit $sha --status success" "-w validate.yml --commit $sha --status success"; do
+for word in "-w ${wf_gate} -e merge_group --commit $sha --status success" "-w ${wf_checks} -e merge_group --commit $sha --status success" "-w ${wf_validate} --commit $sha --status success"; do
     grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
 done
 release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1
 [ $rc -eq 1 ] || fail "released with no macOS run on the commit (status $rc): $out"
 printf '%s\n' "$out" | grep -q 'no green macOS' || fail "a missing macOS run is not said: $out"
-printf '%s\n' "$out" | grep -qF 'gh workflow run validate.yml --ref vX.Y.Z' || fail "the refusal does not give the command that runs Validate on the tag: $out"
+printf '%s\n' "$out" | grep -qF 'gh workflow run '"${wf_validate}"' --ref vX.Y.Z' || fail "the refusal does not give the command that runs Validate on the tag: $out"
 grep -q 'workflow run' "$work/asked" && fail "the check dispatched a workflow itself (a backtick in its message ran as a command): $(cat "$work/asked")"
-release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 "FAKE_TITLES=Gate · full"
+release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 "FAKE_TITLES=${t_gate_full}"
 [ $rc -eq 0 ] || fail "the Macs of a full Gate do not count for macOS (status $rc): $out"
 release FAKE_QUEUE=1 FAKE_MAC=1
 [ $rc -eq 1 ] || fail "released with no Checks run (status $rc): $out"
@@ -327,42 +360,42 @@ docs EVENT=pull_request 'PR=9/../x' "FAKE_FILES=docs/a.md"
 [ "$out" = docs_only=false ] || fail "a number that is no number was asked about: $out"
 
 # the workflows
-gate=$repo/.github/workflows/gate.yml
-rel=$repo/.github/workflows/release.yml
-bt=$repo/.github/workflows/build-test.yml
+gate=$repo/.github/workflows/${wf_gate}
+rel=$repo/.github/workflows/${wf_release}
+bt=$repo/.github/workflows/${wf_build_test}
 has() { grep -qF -e "$2" "$1" || fail "$(basename "$1") has no '$2'"; }
 has "$gate" "  schedule:"
 has "$gate" "  merge_group:"
 # a pull request only reports "gate": no job runs on it (so none reaches the environment cd-data or a secret), and a copy of the file that runs one there fails the job gate
 has "$gate" "  pull_request:"
 # a failed plan is a red gate on the queue's group: after the pull request's early exit, the job gate wants the plan's success, and every job's result
-awk '/if \[ "\$\{\{ github.event_name \}\}" = pull_request \]; then/ { pr = 1 } pr && /^          fi$/ { fi = 1; next } fi && /test "\$\{\{ needs.plan.result \}\}" = success/ { ok = 1 } END { exit !ok }' "$gate" || fail "gate.yml's job gate does not want the plan's success after the pull request exit"
+awk '/if \[ "\$\{\{ github.event_name \}\}" = pull_request \]; then/ { pr = 1 } pr && /^          fi$/ { fi = 1; next } fi && /test "\$\{\{ needs.plan.result \}\}" = success/ { ok = 1 } END { exit !ok }' "$gate" || fail "${wf_gate}'s job gate does not want the plan's success after the pull request exit"
 has "$gate" "    if: github.event_name != 'pull_request'"
 has "$gate" 'if [ "${{ github.event_name }}" = pull_request ]; then'
 has "$gate" 'test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }'
-grep -vE '^ *#' "$gate" | grep -q 'pull_request_target' && fail "gate.yml is on pull_request_target: it holds the CD data"
+grep -vE '^ *#' "$gate" | grep -q 'pull_request_target' && fail "${wf_gate} is on pull_request_target: it holds the CD data"
 for job in test test-macos pictures pictures-intel packages; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: .*plan/ { found = 1 } END { exit !found }' "$gate" ||
-        fail "gate.yml's job $job does not need plan: on a pull request it would not be skipped"
+        fail "${wf_gate}'s job $job does not need plan: on a pull request it would not be skipped"
 done
 has "$gate" "MACOS: \${{ github.event_name == 'push' || inputs.macos }}"
 has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
-has "$repo/.github/workflows/checks.yml" "  merge_group:"
-chk=$repo/.github/workflows/checks.yml
+has "$repo/.github/workflows/${wf_checks}" "  merge_group:"
+chk=$repo/.github/workflows/${wf_checks}
 # the link game's Warrior cases run in Nightly Checks only, never in the Gate: one job there holds the CD's data, runs the script and prints no test's output
-nightly=$repo/.github/workflows/nightly-checks.yml
+nightly=$repo/.github/workflows/${wf_nightly}
 has "$nightly" "  warrior-link:"
 has "$nightly" "    environment: cd-data"
 has "$nightly" "    if: github.ref == 'refs/heads/main'"
 has "$nightly" 'run: nix develop -c bash tools/link_loopback_warrior.sh build'
-[ "$(grep -c 'environment: cd-data' "$nightly")" -eq 1 ] || fail "nightly-checks.yml has another job with the CD's data than warrior-link"
-[ "$(grep -c 'uses: ./.github/actions/cd-data' "$nightly")" -eq 1 ] || fail "nightly-checks.yml fetches the CD's data in more than one job"
+[ "$(grep -c 'environment: cd-data' "$nightly")" -eq 1 ] || fail "${wf_nightly} has another job with the CD's data than warrior-link"
+[ "$(grep -c 'uses: ./.github/actions/cd-data' "$nightly")" -eq 1 ] || fail "${wf_nightly} fetches the CD's data in more than one job"
 wl=$(awk '/^  warrior-link:/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { on = 0 } on' "$nightly" | grep -vE '^ *#')
 printf '%s\n' "$wl" | grep -qE 'upload-artifact|--output-on-failure|cache/save|ctest| -VV? ' && fail "warrior-link prints a test's output, or saves something made from the data"
 printf '%s\n' "$wl" | grep -A1 'Delete the CD data' | grep -q 'if: always()' || fail "warrior-link does not delete the CD's data when it fails"
 printf '%s\n' "$wl" | awk '/uses: .\/.github\/actions\/cd-data/ { f = NR } /uses: actions\/checkout/ { c = NR } /cachix|actions\/cache/ { if (!x) x = NR } END { exit !(c && f && f > c && (!x || f < x)) }' || fail "warrior-link's data step is not right after the checkout and before any other action"
-grep -q 'link_loopback_warrior' "$gate" && fail "gate.yml runs the Warrior's link cases: they are for Nightly Checks only"
+grep -q 'link_loopback_warrior' "$gate" && fail "${wf_gate} runs the Warrior's link cases: they are for ${l_nightly} only"
 [ ! -f "$repo/tools/link_loopback_warrior.sh" ] || grep -q 'warrior' "$repo/tools/link_loopback.sh" || fail "tools/link_loopback_warrior.sh calls a mode link_loopback.sh does not have"
 # the queue's group branches (gh-readonly-queue/...) get their merge_group run only: a workflow that runs on every branch push must leave them out, or its push run (same ref, same concurrency group)
 # cancelled the queue's Checks and failed PR 18's first try; and no concurrency group lets anything cancel a queue run
@@ -374,7 +407,7 @@ done
 # a queue group's run is keyed on its commit, not its ref: the queue reuses a group's branch name when a PR is queued again, and an older group's run still going held the new group's run pending
 has "$chk" "  group: checks-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
 has "$gate" "  group: gate-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
-has "$repo/.github/workflows/owner-ok.yml" "  group: owner-ok-\${{ github.event.pull_request.number || github.sha }}"
+has "$repo/.github/workflows/${wf_owner_ok}" "  group: owner-ok-\${{ github.event.pull_request.number || github.sha }}"
 # every workflow that runs on merge_group and has a concurrency group names the commit in it for that event, never the ref alone
 for f in "$repo"/.github/workflows/*.yml; do
     grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
@@ -382,9 +415,9 @@ for f in "$repo"/.github/workflows/*.yml; do
     case $g in '') ;; *github.sha*) ;; *) fail "$(basename "$f")'s concurrency group keys a merge_group run on the ref: $g" ;; esac
 done
 # Gate: any run other than a queue group's stays one at a time per ref (the schedule's, gate-candidate's)
-grep -vE '^ *#' "$gate" | grep -E '^  group:' | grep -qF '|| github.ref }}' || fail "gate.yml's concurrency group no longer serialises the other runs by ref"
+grep -vE '^ *#' "$gate" | grep -E '^  group:' | grep -qF '|| github.ref }}' || fail "${wf_gate}'s concurrency group no longer serialises the other runs by ref"
 has "$chk" "  cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
-has "$repo/.github/workflows/owner-ok.yml" "  cancel-in-progress: \${{ github.event_name != 'merge_group' }}"
+has "$repo/.github/workflows/${wf_owner_ok}" "  cancel-in-progress: \${{ github.event_name != 'merge_group' }}"
 for f in "$repo"/.github/workflows/*.yml; do
     # a workflow that cancels in progress and runs on merge_group must not cancel that event's run
     grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
@@ -392,69 +425,69 @@ for f in "$repo"/.github/workflows/*.yml; do
     case $line in '' | *merge_group*) ;; *) fail "$(basename "$f") can cancel a merge_group run: $line" ;; esac
 done
 has "$chk" "run: sh tools/checks_docs_only.sh >> \"\${GITHUB_OUTPUT:?}\""
-grep -A1 '^  pull_request:' "$chk" | grep -q paths-ignore && fail "checks.yml has a paths-ignore on pull_request: a docs-only PR would not report its required jobs"
+grep -A1 '^  pull_request:' "$chk" | grep -q paths-ignore && fail "${wf_checks} has a paths-ignore on pull_request: a docs-only PR would not report its required jobs"
 # the three required jobs report on every pull request: each waits for "changes" and skips on docs only
 for job in linux macos windows; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: changes$/ { n = 1 } on && /^    if: .*!cancelled\(\) .*!\(needs\.changes\.result == .success. && needs\.changes\.outputs\.docs_only == .true.\)/ { i = 1 } END { exit !(n && i) }' "$chk" ||
-        fail "checks.yml's job $job does not skip on a docs-only change, or does not fail closed (!cancelled() and a changes that succeeded)"
+        fail "${wf_checks}'s job $job does not skip on a docs-only change, or does not fail closed (!cancelled() and a changes that succeeded)"
 done
 # mac · build: a pull request's Mac, build and warnings only (no tests, not required), skipped on docs-only; it must not run in the queue or on main
 awk '$0 == "  mac-build:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    name: mac · build$/ { a = 1 } on && /^    needs: changes$/ { b = 1 } on && /^    if: .*github\.event_name == .pull_request. .*docs_only/ { c = 1 } on && /ctest/ { d = 1 } END { exit !(a && b && c && !d) }' "$chk" ||
-    fail "checks.yml's job mac-build is not named 'mac · build', does not wait for changes, does not run on pull_request only and skip docs-only, or runs tests"
-ok=$repo/.github/workflows/owner-ok.yml
+    fail "${wf_checks}'s job mac-build is not named 'mac · build', does not wait for changes, does not run on pull_request only and skip docs-only, or runs tests"
+ok=$repo/.github/workflows/${wf_owner_ok}
 has "$ok" "  pull_request:"
 has "$ok" "  merge_group:"
 has "$ok" "    name: owner-ok"
 has "$ok" 'run: sh tools/owner_ok.sh'
 # pull_request_target started no job on main (startup_failure, 2026-12-03): it stays out of this file until that is understood
-grep -q '^  pull_request_target:' "$ok" && fail "owner-ok.yml is on pull_request_target again"
-has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && 'Gate · full' || 'Gate' }}"
+grep -q '^  pull_request_target:' "$ok" && fail "${wf_owner_ok} is on pull_request_target again"
+has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && '${t_gate_full}' || 'Gate' }}"
 has "$gate" "FULL: \${{ github.event_name == 'schedule' || inputs.full }}"
 has "$gate" 'sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"'
 has "$gate" "runner: \${{ fromJSON(needs.plan.outputs.runners) }}"
-has "$gate" "uses: ./.github/workflows/build-test.yml"
+has "$gate" "uses: ./.github/workflows/${wf_build_test}"
 has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages]"
 has "$gate" 'sh tools/gate_base.sh >> "${GITHUB_ENV:?}"'
 has "$gate" 'ref=${RUNNER_TEMP:?}/ref/build/tnfs'
 has "$gate" '[ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]'
 # an option read straight from the inputs would be empty on the schedule
 direct=$(grep -nE 'inputs\.(macos|leaks)' "$gate" | grep -vE '^[0-9]+: *#' | grep -vE '^[0-9]+: +(MACOS|LEAKS):' || true)
-[ -z "$direct" ] || fail "gate.yml reads an option past the plan: $direct"
+[ -z "$direct" ] || fail "${wf_gate} reads an option past the plan: $direct"
 # every job that does work waits for the plan's word
 for job in test test-macos pictures pictures-intel packages; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    if: .*needs\.plan\.outputs\.run == .true./ { found = 1 } END { exit !found }' "$gate" ||
-        fail "gate.yml's job $job does not wait for needs.plan.outputs.run"
+        fail "${wf_gate}'s job $job does not wait for needs.plan.outputs.run"
 done
-grep -q 'secrets: inherit' "$gate" && fail "gate.yml hands its secrets to a called workflow"
+grep -q 'secrets: inherit' "$gate" && fail "${wf_gate} hands its secrets to a called workflow"
 # the leak step edits tracked files: a "nix develop" whose output is searched for compiler warnings must not add its own "warning: Git tree ... is dirty" to it
 dirty=$(grep -n 'nix develop .*tee build\.log' "$gate" | grep -v -- '--no-warn-dirty' || true)
-[ -z "$dirty" ] || fail "gate.yml's build log would hold nix's dirty-tree warning: $dirty"
+[ -z "$dirty" ] || fail "${wf_gate}'s build log would hold nix's dirty-tree warning: $dirty"
 has "$bt" "  workflow_call:"
 # a run picks its platforms: three inputs, each on unless turned off (the Gate's call and the candidate's dispatch give none, so they build all three), a job per platform that
 # runs only when its input is on after a check that at least one is
 for platform in linux macos windows; do
-    [ "$(awk -v p="      $platform:" '$0 == p { f = 1; next } f && /default:/ { print $2; f = 0 }' "$bt" | sort -u)" = true ] || fail "build-test.yml's $platform input does not default to true in both triggers"
-    [ "$(grep -c "^      $platform:\$" "$bt")" = 2 ] || fail "build-test.yml's $platform input is not in both workflow_call and workflow_dispatch"
+    [ "$(awk -v p="      $platform:" '$0 == p { f = 1; next } f && /default:/ { print $2; f = 0 }' "$bt" | sort -u)" = true ] || fail "${wf_build_test}'s $platform input does not default to true in both triggers"
+    [ "$(grep -c "^      $platform:\$" "$bt")" = 2 ] || fail "${wf_build_test}'s $platform input is not in both workflow_call and workflow_dispatch"
     awk -v job="  $platform:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: select$/ { n = 1 } on && /^    if: inputs\.'"$platform"'$/ { i = 1 } END { exit !(n && i) }' "$bt" ||
-        fail "build-test.yml's job $platform does not wait for select and run only on inputs.$platform"
+        fail "${wf_build_test}'s job $platform does not wait for select and run only on inputs.$platform"
 done
 has "$bt" "No platform is selected: turn on linux, macos or windows"
 bad=$(grep -nE 'environment:|cd-data|secrets\.' "$bt" || true)
-[ -z "$bad" ] || fail "build-test.yml, called by the Gate, holds the data's names: $bad"
+[ -z "$bad" ] || fail "${wf_build_test}, called by the Gate, holds the data's names: $bad"
 has "$rel" 'sh tools/gate_release_green.sh "$GITHUB_SHA"'
 awk '/^  on-main:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: read/ { p = 1 } on && /gate_release_green\.sh/ { g = 1 } END { exit !(p && g) }' "$rel" ||
-    fail "release.yml's job on-main does not ask for the commit's green runs with 'actions: read'"
+    fail "${wf_release}'s job on-main does not ask for the commit's green runs with 'actions: read'"
 
 # the queue's speed (2026-12-03): a red Gate job in the queue cancels the run at once (both test jobs, with the right to cancel and nothing more), only in the queue
 for job in test test-macos; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      actions: write/ { w = 1 } on && /if: failure\(\) && github.event_name == .merge_group.$/ { i = 1 } on && /run: gh run cancel "\$RUN" -R "\$REPO"/ { c = 1 } END { exit !(w && i && c) }' "$gate" ||
-        fail "gate.yml's job $job does not cancel the run when it fails in the queue"
+        fail "${wf_gate}'s job $job does not cancel the run when it fails in the queue"
 done
-[ "$(grep -c 'actions: write' "$gate")" -eq 2 ] || fail "gate.yml grants actions: write outside its two test jobs"
+[ "$(grep -c 'actions: write' "$gate")" -eq 2 ] || fail "${wf_gate} grants actions: write outside its two test jobs"
 # listed flaky tests get one more try in the Gate's shards and in Checks' Linux job, never more
 has "$gate" "|| { [ \"\${{ matrix.build }}\" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }"
 has "$gate" "|| { [ \"\${{ matrix.build }}\" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }"
-[ "$(grep -c 'sh tools/ctest_retry_once.sh' "$gate")" -eq 2 ] || fail "gate.yml retries flaky tests somewhere else than the release and tests shards"
+[ "$(grep -c 'sh tools/ctest_retry_once.sh' "$gate")" -eq 2 ] || fail "${wf_gate} retries flaky tests somewhere else than the release and tests shards"
 has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest"
 # Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
@@ -462,7 +495,7 @@ has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == '
 # the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the Linux shards of a queue group (gate.yml) and of Validate's macOS shards, and only of those: macOS
 # release, a push to gate-candidate, the night and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
 skiplist="$repo/tests/ci/queue-skip-macos-asan.txt"
-mac=$repo/.github/workflows/macos-main.yml
+mac=$repo/.github/workflows/${wf_macos_main}
 [ -f "$skiplist" ] || fail "no tests/ci/queue-skip-macos-asan.txt"
 for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
     case $name in net_*) ;; *) fail "the macOS skip list names $name: not a net_ test" ;; esac
@@ -470,7 +503,7 @@ for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
 done
 # gate.yml's Linux shards (release and ASan) leave out the tests labelled slow (tests/ci/costs-release.txt, 50 s and more) in a queue group that does not touch the network (the plan's slow output), and
 # never otherwise; the skip list is no longer gate.yml's (nor its macOS job's, which never skips)
-[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "gate.yml still names the skip list"
+[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "${wf_gate} still names the skip list"
 has "$gate" 'slow: ${{ steps.plan.outputs.slow }}'
 has "$gate" 'if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.slow }}" != true ]; then'
 has "$gate" 'ctest --test-dir build -N -L slow | sh tools/ci_slow_costs.sh'
@@ -480,13 +513,13 @@ has "$gate" 'matrix: ${{ fromJSON(needs.plan.outputs.matrix'
 has "$gate" 'matrix: ${{ steps.plan.outputs.matrix }}'
 has "$gate" 'flags=(-DCMAKE_BUILD_TYPE=Release)'
 has "$gate" '"${flags[@]}"'
-awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /matrix\.cmake/ { f = 1 } END { exit f }' "$gate" || fail "gate.yml's job test still reads matrix.cmake"
-awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /ci_slow_costs/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test does not use the slow label"
+awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /matrix\.cmake/ { f = 1 } END { exit f }' "$gate" || fail "${wf_gate}'s job test still reads matrix.cmake"
+awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /ci_slow_costs/ { f = 1 } END { exit !f }' "$gate" || fail "${wf_gate}'s job test does not use the slow label"
 # the helper: the costs less the tests the label names, the notes kept
 printf '10 a_one\n20 net_a\n# note\n30 net_b-1\n' > "$work/costs_s"
 printf '  Test #1: net_a\n  Test  #22: net_b-1\n\nTotal Tests: 2\n' | sh "$repo/tools/ci_slow_costs.sh" "$work/costs_s" "$work/costs.slow" || fail "ci_slow_costs.sh failed"
 [ "$(cat "$work/costs.slow")" = "$(printf '10 a_one\n# note')" ] || fail "ci_slow_costs.sh left these costs: $(cat "$work/costs.slow")"
-[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "macos-main.yml runs no test, so it has no skip list"
+[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "${wf_macos_main} runs no test, so it has no skip list"
 # the helper: the regex of the names, the costs less them (a comment kept), nothing for an empty list, a refusal for a name that is a pattern
 printf '10 a_one\n20 net_b\n# note\n30 net_c\n' > "$work/costs"
 printf '# a note\nnet_b\n\nnet_c\n' > "$work/list"
@@ -502,25 +535,25 @@ sh "$repo/tools/ci_queue_skip.sh" "$work/bad" "$work/costs" "$work/costs.bad" > 
 # macOS leaves the queue (2026-12-03, notes/ci-redesign-2026-12-03.md): the group runs on Linux, so no macOS job (the tests, the Intel pictures) runs for merge_group and the job gate expects them
 # skipped there, and success everywhere else
 has "$gate" "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'"
-[ "$(grep -c "if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'" "$gate")" -eq 2 ] || fail "gate.yml: test-macos and pictures-intel do not both wait for the plan's macos"
+[ "$(grep -c "if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'" "$gate")" -eq 2 ] || fail "${wf_gate}: test-macos and pictures-intel do not both wait for the plan's macos"
 has "$gate" '[ "${{ github.event_name }}" != merge_group ] || want=skipped'
 has "$gate" 'test "${{ needs.pictures-intel.result }}" = "$want"'
 has "$gate" 'test "${{ needs.test-macos.result }}" = "$want"'
 # macos-main.yml: every push to main (and by hand), one run at a time (the run in progress is never cancelled: with every landing cancelling it, no run finished on main), the CD data from main's environment and always deleted, an issue when it is red
 mac_on=$(grep -v '^ *#' "$mac" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on')
-[ "$mac_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "macos-main.yml runs on something else than a push to main and a run by hand: $mac_on"
+[ "$mac_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "${wf_macos_main} runs on something else than a push to main and a run by hand: $mac_on"
 has "$mac" "  group: macos-main"
-grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *true' && fail "macos-main.yml cancels the run in progress: a landing every half hour would cancel every run and none would finish"
-grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *false' || fail "macos-main.yml has no cancel-in-progress: false"
+grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *true' && fail "${wf_macos_main} cancels the run in progress: a landing every half hour would cancel every run and none would finish"
+grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *false' || fail "${wf_macos_main} has no cancel-in-progress: false"
 # it builds both macOS configurations and saves their ccache, and nothing else: no test, no CD data, no secret, no issue (the night's Gate and Validate are where macOS is tested)
-grep -v '^ *#' "$mac" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write' && fail "macos-main.yml still tests, reads the CD data or a secret, or opens an issue"
+grep -v '^ *#' "$mac" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write' && fail "${wf_macos_main} still tests, reads the CD data or a secret, or opens an issue"
 has "$mac" "    runs-on: macos-15"
 has "$mac" "        build: [sanitizers, tests]"
 has "$mac" "      - name: Restore the ccache"
 has "$mac" "      - name: Save the ccache"
 has "$mac" "          key: ccache-macos-15-\${{ matrix.cache }}-\${{ github.sha }}"
-awk '/^      - name: Build$/ { b = 1; next } b && /actions\/cache\/save/ { ok = 1; exit } END { exit !ok }' "$mac" || fail "macos-main.yml does not save the ccache after the build"
-grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "macos-main.yml has a job named gate: the check main requires is gate.yml's"
+awk '/^      - name: Build$/ { b = 1; next } b && /actions\/cache\/save/ { ok = 1; exit } END { exit !ok }' "$mac" || fail "${wf_macos_main} does not save the ccache after the build"
+grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "${wf_macos_main} has a job named gate: the check main requires is ${wf_gate}'s"
 has "$rel" "Validate"
 # the fake gh of the night's issue (red_issue.sh): its calls go to $W/asked
 cat > "$work/gh_issue" <<'SH'
@@ -553,20 +586,20 @@ awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /msys2\/setup-msys2/ { if (!
 grep -v '^ *#' "$wp" | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|ctest|-VV|CTEST_OUTPUT_ON_FAILURE' && fail "windows-pictures.yml uploads, saves a cache or prints test output: the repository is public"
 awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' "$wp" || fail "windows-pictures.yml does not delete original/ in a step that always runs"
 has "$wp" 'sh tools/gate_pictures.sh '
-[ "$(grep -cE '^  gate:|name: gate$' "$wp")" -eq 0 ] || fail "windows-pictures.yml has a job named gate: main's required check is gate.yml's"
+[ "$(grep -cE '^  gate:|name: gate$' "$wp")" -eq 0 ] || fail "windows-pictures.yml has a job named gate: main's required check is ${wf_gate}'s"
 
 # validate.yml: by hand only, the plan decides, `slow` is off by default, the Macs run the CD's tests in 2 shards, Windows builds and tests, and `result` sums them up; no job is named gate
-val=$repo/.github/workflows/validate.yml
-[ -f "$val" ] || fail "no .github/workflows/validate.yml"
+val=$repo/.github/workflows/${wf_validate}
+[ -f "$val" ] || fail "no .github/workflows/${wf_validate}"
 has "$val" 'name: Validate'
-has "$val" "run-name: \${{ inputs.slow && 'Validate · slow' || 'Validate' }}"
+has "$val" "run-name: \${{ inputs.slow && '${t_validate_slow}' || 'Validate' }}"
 has "$val" 'SLOW: ${{ inputs.slow }}'
 has "$val" 'workflow_dispatch:'
 has "$val" 'workflow_call:'
 has "$val" 'group: validate-${{ github.event_name }}-${{ github.sha }}'
-awk '/^  workflow_call:$/ { on = 1 } on && /default: true/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's call from the Nightly does not have slow on by default"
-[ "$(grep -v '^ *#' "$val" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule):')" -eq 0 ] || fail "validate.yml starts on an event other than a run by hand"
-awk '/^      slow:$/ { on = 1 } on && /default: false/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's slow input is not off by default"
+awk '/^  workflow_call:$/ { on = 1 } on && /default: true/ { f = 1 } END { exit !f }' "$val" || fail "${wf_validate}'s call from the Nightly does not have slow on by default"
+[ "$(grep -v '^ *#' "$val" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule):')" -eq 0 ] || fail "${wf_validate} starts on an event other than a run by hand"
+awk '/^      slow:$/ { on = 1 } on && /default: false/ { f = 1 } END { exit !f }' "$val" || fail "${wf_validate}'s slow input is not off by default"
 has "$val" 'sh tools/validate_plan.sh >> "${GITHUB_OUTPUT:?}"'
 has "$val" "if: needs.plan.outputs.run == 'true'"
 has "$val" 'shard: [1, 2]'
@@ -574,7 +607,7 @@ has "$val" 'environment: cd-data'
 has "$val" 'runs-on: windows-2025'
 has "$val" 'name: validate · result'
 has "$val" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
-[ "$(grep -cE '^  gate:|name: gate$' "$val")" -eq 0 ] || fail "validate.yml has a job named gate: main's required check is gate.yml's"
+[ "$(grep -cE '^  gate:|name: gate$' "$val")" -eq 0 ] || fail "${wf_validate} has a job named gate: main's required check is ${wf_gate}'s"
 
 # the label `slow` (CMakeLists.txt): from the 50 s lines of the release costs file, only for tests that exist; both costs files are configure dependencies
 cm=$repo/CMakeLists.txt
@@ -588,10 +621,10 @@ has "$cm" 'if(TEST ${t})'
 
 # the night's issue (red_issue.sh, KIND=night, the only kind: macos-main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
 # a comment on the open one when a night is red again; no issue for a date or a commit that is not one
-gate=$repo/.github/workflows/gate.yml
+gate=$repo/.github/workflows/${wf_gate}
 awk '/^  night-report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[gate\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.gate.result == .failure./ { f = 1 } on && /needs.gate.result == .cancelled./ { c = 1 } on && /issues: write/ { w = 1 } on && /KIND: night/ { k = 1 } on && /sh tools\/red_issue.sh/ { r = 1 } END { exit !(n && s && f && c && w && k && r) }' "$gate" ||
-    fail "gate.yml's job night-report does not open the issue when a night's gate fails (needs: [gate], schedule only, needs.gate.result == failure or cancelled, issues: write, KIND: night, tools/red_issue.sh)"
-[ "$(grep -c 'issues: write' "$gate")" -eq 1 ] || fail "gate.yml grants issues: write outside night-report"
+    fail "${wf_gate}'s job night-report does not open the issue when a night's gate fails (needs: [gate], schedule only, needs.gate.result == failure or cancelled, issues: write, KIND: night, tools/red_issue.sh)"
+[ "$(grep -c 'issues: write' "$gate")" -eq 1 ] || fail "${wf_gate} grants issues: write outside night-report"
 night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, its output in $out
     rm -f "$work/asked"
     out=$(cd "$repo" && env W="$work" GH="$work/gh_issue" KIND=night SHA=$sha RUN_ID=4242 DATE=2026-12-05 RUN_URL=https://example.invalid/run/2 REPO=o/r "$@" sh "$repo/tools/red_issue.sh" 2>&1)
@@ -601,7 +634,7 @@ night FAKE_JOBS='- gate · sanitizers · shard 4'
 [ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The night's full Gate is red on 2026-12-05" "$work/asked" || fail "a red night did not open an issue (status $rc): $out $(cat "$work/asked")"
 grep -qF -e '- gate · sanitizers · shard 4' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
 grep -q '@' "$work/asked" && fail "the night's issue mentions someone with @: $(grep '@' "$work/asked")"
-grep -qF -e 'gate.yml' "$work/asked" && grep -qF -e 'run view 4242' "$work/asked" || fail "the night's issue did not look for the last green full Gate and the run's jobs: $(cat "$work/asked")"
+grep -qF -e ''"${wf_gate}"'' "$work/asked" && grep -qF -e 'run view 4242' "$work/asked" || fail "the night's issue did not look for the last green full Gate and the run's jobs: $(cat "$work/asked")"
 if command -v jq > /dev/null 2>&1; then   # the filter itself: a failed job, a cancelled one marked, a passed one left out
     night FAKE_JOBS_JSON='{"jobs":[{"name":"A job","conclusion":"failure"},{"name":"B mac","conclusion":"cancelled"},{"name":"C ok","conclusion":"success"}]}'
     grep -qF -e '- A job' "$work/asked" && grep -qF -e '- B mac (cancelled)' "$work/asked" && ! grep -qF -e 'C ok' "$work/asked" ||
@@ -619,7 +652,7 @@ night KIND=macos
 # the Nightly's own issue (KIND=nightly, from nightly.yml's issue job): its own title, the last green nightly.yml run (not the Gate's), the run's failed jobs of the called workflows
 night KIND=nightly FAKE_JOBS='- validate / macOS tests (cancelled)'
 [ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The nightly is red on 2026-12-05" "$work/asked" || fail "a red nightly did not open its issue (status $rc): $out $(cat "$work/asked")"
-grep -qF -e 'run list' "$work/asked" && grep -qF -e '-w nightly.yml' "$work/asked" && ! grep -qF -e '-w gate.yml' "$work/asked" || fail "the nightly's last green run is not looked up in nightly.yml: $(cat "$work/asked")"
+grep -qF -e 'run list' "$work/asked" && grep -qF -e '-w nightly.yml' "$work/asked" && ! grep -qF -e '-w '"${wf_gate}"'' "$work/asked" || fail "the nightly's last green run is not looked up in nightly.yml: $(cat "$work/asked")"
 grep -qF -e '- validate / macOS tests (cancelled)' "$work/asked" && grep -qF -e 'The nightly (' "$work/asked" || fail "the nightly's issue does not name its failed job or say what failed: $(cat "$work/asked")"
 grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the nightly's issue has no owner line"
 grep -q '@' "$work/asked" && fail "the nightly's issue mentions someone with @: $(grep '@' "$work/asked")"
@@ -634,7 +667,7 @@ night SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
 
 # gate.yml and nightly-checks.yml can be called by the Nightly (nightly.yml, a later step); until it lands each keeps its own schedule
-nchk=$repo/.github/workflows/nightly-checks.yml
+nchk=$repo/.github/workflows/${wf_nightly}
 for f in "$gate" "$nchk"; do
     has "$f" '  workflow_call:'
     has "$f" '  schedule:'
