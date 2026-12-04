@@ -140,7 +140,7 @@
 10.7 editor_tweak_parity_cars_a
 10.5 editor_light_tables
 10.3 no_hud_shot
-36.0 warrior_mirror_hires
+55.0 warrior_mirror_hires
 10.3 editor_card_ids_sabotage
 10.2 editor_export_track
 10.2 light_edit_reload
