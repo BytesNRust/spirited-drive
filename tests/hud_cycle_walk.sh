@@ -4,6 +4,7 @@
 # The police radar (the small box of red dots under the top row at the left) goes with the rev counter at step 2.
 # usage: tests/hud_cycle_walk.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
+. "$(dirname "$0")/../tools/pids.sh"
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
@@ -28,7 +29,7 @@ for mode in restomod stock; do
   pid=$!
   n=0
   while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/$mode/log" 2> /dev/null && [ "$n" -lt 600 ]; do sleep 1; n=$((n + 1)); done
-  pkill -TERM -P "$pid" 2> /dev/null; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+  pids_signal_children TERM "$pid"; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
   grep -aq "input script: done" "$work/$mode/log" || fail_note "$mode: the script did not run to its end after $n s: $(grep -a 'input script' "$work/$mode/log" | tail -2 | tr '\n' ' ')"
 done
 python3 -I - "$work" << 'PY'

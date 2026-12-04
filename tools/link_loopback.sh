@@ -76,6 +76,7 @@ overall=${OVERALL:-3600}
 settle=${SETTLE:-1500}
 cd "$(dirname "$0")/.."
 tools=$PWD/tools
+. "$tools/pids.sh"
 [ -x "$exe" ] || { echo "no $exe" >&2; exit 2; }
 humans=$((1 + clients + viewers))
 quit=0
@@ -287,7 +288,7 @@ racing_everywhere() { for m in $machines; do [ "$(logged mark:race_keys "$m")" -
 # the host gone while all race: its window closed (SIGTERM to the game itself, not to its timeout, which would kill it 5 s later) or the game itself killed
 host_gone() {
     sleep 10
-    if [ "$mode" = hostclose ]; then pkill -TERM -P "$(cat "$out/host/pid")"; else pkill -KILL -P "$(cat "$out/host/pid")"; fi
+    if [ "$mode" = hostclose ]; then pids_signal_children TERM "$(cat "$out/host/pid")"; else pids_signal_children KILL "$(cat "$out/host/pid")"; fi
 }
 
 rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
@@ -353,7 +354,7 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && [ "$ok" = 1 ]; the
     fi
 fi
 case $mode in
-guestkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; pkill -KILL -P "$(cat "$out/client/pid")"; } || ok=0; } ;;
+guestkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; pids_signal_children KILL "$(cat "$out/client/pid")"; } || ok=0; } ;;
 hostclose | hostkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && host_gone || ok=0; } ;;
 esac
 [ "$ok" = 1 ] && { await "the race to end on every machine" "$overall" done_all || ok=0; }
@@ -457,8 +458,11 @@ if [ "$fail" != 0 ]; then
         echo "--- $name: last 20 log lines"
         tail -n 20 "$out/$name/log" 2>/dev/null | cut -c1-200 | sed 's/^/    /' || true
     done
-    echo "--- games running with a --net-port (pgrep -fl)"
-    pgrep -fl -- '--net-port' 2>/dev/null | cut -c1-200 | sed 's/^/    /' || true
+    echo "--- this run's machines still running (pid, command)"
+    for name in $machines; do
+        # shellcheck disable=SC2046
+        pids_show "$(cat "$out/$name/pid" 2>/dev/null)" $(pids_children "$(cat "$out/$name/pid" 2>/dev/null || echo 0)") | cut -c1-200 | sed 's/^/    /' || true
+    done
     if command -v lsof >/dev/null 2>&1; then
         echo "--- UDP sockets on ports $port..$((port + humans - 1)) (lsof)"
         for i in $(seq 0 $((humans - 1))); do lsof -nP -iUDP:$((port + i)) 2>/dev/null | sed 's/^/    /' || true; done
