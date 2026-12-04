@@ -6,6 +6,9 @@
 # usage: gate_pictures.sh REPO
 set -u
 repo=${1:?usage: gate_pictures.sh REPO}
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_gate=$(name gate_workflow) || { echo "gate_pictures: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 failures=0
@@ -138,9 +141,9 @@ out=$(sh "$repo/tools/ci_gate_notes.sh" "$work/n" 2>&1)
 [ -z "$out" ] || fail "ci_gate_notes printed something with no note in the log: $out"
 out=$(sh "$repo/tools/ci_gate_notes.sh" "$work/none" 2>&1); [ $? -eq 0 ] || fail "ci_gate_notes with no log is not status 0"
 # both Gate jobs run it, and only it: no ctest prints a test's output
-has_gate() { grep -qF -e "$1" "$repo/.github/workflows/gate.yml" || fail "gate.yml has no '$1'"; }
-[ "$(grep -c 'run: sh tools/ci_gate_notes.sh build' "$repo/.github/workflows/gate.yml")" -eq 2 ] || fail "gate.yml does not run ci_gate_notes in both test jobs"
-[ "$(grep -A1 'Why a test failed' "$repo/.github/workflows/gate.yml" | grep -c 'if: always()')" -eq 2 ] || fail "the gate notes do not run after a failed ctest"
+has_gate() { grep -qF -e "$1" "$repo/.github/workflows/${wf_gate}" || fail "${wf_gate} has no '$1'"; }
+[ "$(grep -c 'run: sh tools/ci_gate_notes.sh build' "$repo/.github/workflows/${wf_gate}")" -eq 2 ] || fail "${wf_gate} does not run ci_gate_notes in both test jobs"
+[ "$(grep -A1 'Why a test failed' "$repo/.github/workflows/${wf_gate}" | grep -c 'if: always()')" -eq 2 ] || fail "the gate notes do not run after a failed ctest"
 
 # frame_compare with an OUT_DIR: a passing run deletes its PPMs and keeps the logs (set -f must not stop the cleanup glob: 400 MB of identical pictures stayed). A made-up tnfs
 # that writes the picture it is asked for; skipped where there is no timeout (GitHub's macOS: the tool needs it)

@@ -5,9 +5,13 @@
 # and the workflow checks the build's version against the tag.
 # usage: tests/release_assets.sh      (run from the repo's root)
 set -u
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh tools/ci_name.sh "$1"; }
+wf_release=$(name release_workflow) &&
+    wf_build_test=$(name build_test_workflow) || { echo "release_assets: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 fail=0
 bad() { echo "FAIL: $1"; fail=1; }
-rel=.github/workflows/release.yml
+rel=.github/workflows/${wf_release}
 pack=tools/package_windows.sh
 page=$(sed -n 's|^#define UPDATE_RELEASES_PAGE  *"\(.*\)"|\1|p' core/update/update_check.h)
 for f in "$rel" "$pack" core/update/update_check.h; do [ -f "$f" ] || bad "$f is missing"; done
@@ -44,9 +48,9 @@ for job in build-macos build-linux; do
     printf '%s\n' "$body" | grep -q 'tools/fetch_pinned.sh sdl' || bad "$job does not check SDL's sources again"
 done
 grep -q 'tools/fetch_pinned.sh appimage "$RUNNER_TEMP/pinned/appimage-tools"' "$rel" || bad "the Linux job does not check appimagetool again"
-grep -q 'actions/cache/save' .github/workflows/build-test.yml && grep -q 'tools/fetch_pinned.sh appimage' .github/workflows/build-test.yml || bad "Build Test does not fill the downloads' cache the release restores"
+grep -q 'actions/cache/save' .github/workflows/${wf_build_test} && grep -q 'tools/fetch_pinned.sh appimage' .github/workflows/${wf_build_test} || bad "Build Test does not fill the downloads' cache the release restores"
 for key in pinned-appimage- pinned-sdl-; do
-    [ "$(grep -h "key: $key" "$rel" | sed 's/^ *//' | sort -u)" = "$(grep -h "key: $key" .github/workflows/build-test.yml | sed 's/^ *//' | sort -u)" ] || bad "the release and Build Test do not use the same $key key"
+    [ "$(grep -h "key: $key" "$rel" | sed 's/^ *//' | sort -u)" = "$(grep -h "key: $key" .github/workflows/${wf_build_test} | sed 's/^ *//' | sort -u)" ] || bad "the release and Build Test do not use the same $key key"
 done
 grep -q 'merge-base --is-ancestor "\$GITHUB_SHA" origin/main' "$rel" || bad "the release does not check the tagged commit is an ancestor of origin/main"
 [ "$(grep -c 'contents: write' "$rel")" = 1 ] || bad "more than one job (or none) may write to the repository: only publish may"

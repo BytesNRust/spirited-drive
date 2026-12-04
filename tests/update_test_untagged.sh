@@ -9,12 +9,16 @@
 # usage: update_test_untagged.sh REPO
 set -u
 repo=${1:?usage: update_test_untagged.sh REPO}
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_nightly=$(name nightly_workflow) &&
+    wf_check_app_update=$(name check_app_update_workflow) || { echo "update_test_untagged: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 command -v git > /dev/null || { echo "skip: no git"; exit 77; }
 failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 DROP='for t in $(git tag --points-at HEAD); do git tag -d "$t"; done'
 
-for wf in nightly-checks.yml check-app-update-infra.yml; do
+for wf in ${wf_nightly} ${wf_check_app_update}; do
     f=$repo/.github/workflows/$wf
     [ -f "$f" ] || { fail "no $f"; continue; }
     # per step ("- name:" starts one): the drop must come before the configure line
@@ -26,7 +30,7 @@ for wf in nightly-checks.yml check-app-update-infra.yml; do
     [ -z "$bad" ] || fail "$wf: an update test configure with no tag drop before it in its step: $bad"
 done
 for f in "$repo"/.github/workflows/*.yml; do
-    case $f in */nightly-checks.yml | */check-app-update-infra.yml) continue ;; esac
+    case $f in */${wf_nightly} | */${wf_check_app_update}) continue ;; esac
     if grep -q "git tag -d" "$f"; then fail "$(basename "$f") drops tags: a release build must keep the tag of its commit"; fi
 done
 

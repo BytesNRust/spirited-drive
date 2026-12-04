@@ -6,10 +6,14 @@
 # usage: tests/package_game_only.sh <repo root>      Where there is no hdiutil the DMG part is skipped (exit 0, only the workflow checks ran).
 set -u
 repo=$1
+# the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
+name() { sh "$repo/tools/ci_name.sh" "$1"; }
+wf_release=$(name release_workflow) &&
+    wf_build_test=$(name build_test_workflow) || { echo "package_game_only: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
-rel=$repo/.github/workflows/release.yml
-bt=$repo/.github/workflows/build-test.yml
+rel=$repo/.github/workflows/${wf_release}
+bt=$repo/.github/workflows/${wf_build_test}
 pk=$repo/tools/package_macos.sh
 grep -q -- '-DTNFS_EDITOR=OFF' "$rel" || fail "the release workflow does not configure with -DTNFS_EDITOR=OFF"
 grep -q 'GAME_ONLY=1' "$rel" || fail "the release workflow does not package with GAME_ONLY=1"

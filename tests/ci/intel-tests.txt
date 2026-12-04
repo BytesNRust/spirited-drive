@@ -27,3 +27,13 @@ trail_frame_skip
 editor_car_race_draws
 light_drive_setup_game
 light_drive_results_game
+raster_golden
+night_golden
+paint_golden
+keyboard_race_sim
+replay_cheats_sim
+replay_nitro_sim
+soft_shadow
+shade_fit
+horizon_smooth
+sun_shadow_game
