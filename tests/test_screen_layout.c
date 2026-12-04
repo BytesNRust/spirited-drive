@@ -4,6 +4,7 @@
 #include "game/race/horizon.h"
 #include "test.h"
 
+#include <math.h>
 #include <string.h>
 
 static void same_layout(const ViewLayout *a, const ViewLayout *b, int row)
@@ -191,7 +192,22 @@ int main(void)
             last = sx;
         }
         CHECK(ordered);
+        /* the dash's place of a point between pixels (a render scale's sub-pixels): the pixel's own is its column, and it goes on without a step, so a picture stretched over a
+         * column is not the same sub-pixels again in each of the layer columns it covers */
+        int whole = 1, smooth = 1;
+        double before = -1;
+        for (int x = 0; x < w; x++) {
+            if ((int)floor(screen_dash_pos(w, x + 0.5)) != screen_dash_x(w, x)) whole = 0;
+            for (int i = 0; i < 4; i++) {
+                const double at = screen_dash_pos(w, x + (i + 0.5) / 4);
+                if (at <= before) smooth = 0;
+                before = at;
+            }
+        }
+        CHECK(whole);
+        CHECK(smooth);
     }
+    CHECK(screen_dash_pos(640, 100.25) == 100.25);
     /* its lines: DASH_DROP lower, the roof's first line (under the scoreboard) stretched over the ones above */
     CHECK_EQ_INT(screen_dash_y(0), HUD_BAR_HEIGHT);
     CHECK_EQ_INT(screen_dash_y(HUD_BAR_HEIGHT + DASH_DROP), HUD_BAR_HEIGHT);

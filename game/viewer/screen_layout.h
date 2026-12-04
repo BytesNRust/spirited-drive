@@ -48,6 +48,9 @@ int32_t screen_mirror_scale(int width);
 enum { DASH_MIDDLE = 192, DASH_DROP = 25 };
 /* The dash's column (0..639) that column x of a `width` screen shows; x itself at 640. */
 int screen_dash_x(int width, int x);
+/* The same for a point between the pixels: `x` is a position in the screen's columns (column c's middle is c + 0.5), the answer the dash's position (0..640, column d's middle d + 0.5),
+ * unclamped and with no step; screen_dash_x is its floor at a column's middle. A render scale's sub-pixels take their picture's texel from it. x itself at 640. */
+double screen_dash_pos(int width, double x);
 /* screen_dash_x for every column of a `width` screen (at most SCREEN_DASH_MOST_WIDTH), made once per width: the
  * per-pixel loops read it instead of the doubles */
 enum { SCREEN_DASH_MOST_WIDTH = 4096 };

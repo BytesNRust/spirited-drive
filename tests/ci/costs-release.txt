@@ -163,7 +163,7 @@
 2.7 tunnel_gradient_tint_game
 2.6 two_tracks_reflectors
 2.6 no_hud_shot
-11.0 warrior_mirror_hires
+8.0 warrior_mirror_hires
 2.5 track_starter_psds
 2.4 day_plain_present_b
 2.4 portal_faces_game
