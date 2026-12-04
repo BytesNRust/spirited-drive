@@ -392,8 +392,8 @@ has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix de
 # Checks' macOS job runs only by hand and on main: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))"
 
-# the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the macOS sanitizer shards of macos-main.yml, and only of those: macOS release, Linux ASan, a push to
-# gate-candidate, the night and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
+# the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the macOS sanitizer shards of macos-main.yml and of the Linux shards of a queue group, and only of those: macOS
+# release, a push to gate-candidate, the night and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
 skiplist="$repo/tests/ci/queue-skip-macos-asan.txt"
 mac=$repo/.github/workflows/macos-main.yml
 [ -f "$skiplist" ] || fail "no tests/ci/queue-skip-macos-asan.txt"
@@ -401,7 +401,13 @@ for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
     case $name in net_*) ;; *) fail "the macOS skip list names $name: not a net_ test" ;; esac
     awk -v n="$name" '$2 == n && $1 + 0 >= 60 { f = 1 } END { exit !f }' "$repo/tests/ci/costs-macos-asan.txt" || fail "$name is not in costs-macos-asan.txt at 60 s or more"
 done
-[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "gate.yml skips tests of the list for macOS: the night's full Gate runs every test"
+# gate.yml's Linux shards (release and ASan) skip them too, in a queue group only (merge_group); its macOS job (test-macos) never does, and no other event does
+[ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "gate.yml names the skip list somewhere else than once, in its Linux test step"
+awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$gate" || fail "gate.yml's job test does not use the skip list"
+has "$gate" 'if [ "${{ github.event_name }}" = merge_group ]; then'
+has "$gate" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
+has "$gate" '${skip:+-E "$skip"}'
+awk '/queue-skip-macos-asan/ { f = 1; next } f && /^ *fi$/ { ok = 1; exit } END { exit !ok }' "$gate" || fail "gate.yml's skip is not inside the merge_group test"
 [ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 1 ] || fail "macos-main.yml names the skip list somewhere else than once, in its test step"
 awk '/^  test-macos:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /queue-skip-macos-asan/ { f = 1 } END { exit !f }' "$mac" || fail "macos-main.yml's job test-macos does not use the skip list"
 has "$mac" 'if [ "${{ matrix.build }}" = sanitizers ]; then'
