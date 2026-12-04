@@ -16,3 +16,4 @@ net_host_back_single
 net_leave_central_client
 net_leave_central_host
 net_warrior_host_off
+net_tiles_walk

@@ -27,6 +27,7 @@
 84.1 showcase_setup_tile_restored
 82.0 edition_menus_trackrace
 81.6 showcase_setup_tile_restomod
+80.8 net_tiles_walk
 79.0 edition_menus_menus
 78.8 tunnel_pool_lamps_game_AL1_day_out
 77.4 showcase_setup_tile_stock
