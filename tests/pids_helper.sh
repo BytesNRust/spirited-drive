@@ -51,6 +51,9 @@ alive "$decoy" || fail "the decoy was stopped by pids_stop"
 pids_signal TERM "" abc 0 1 -1 "1 2"
 pids_signal_children TERM "" abc
 alive "$decoy" || fail "the decoy died of a bad id"
+# a pid file that is not there (the way link_loopback reads one) gives an empty id: nothing is signalled, not the group
+pids_signal TERM "$(cat "$work/no_such_pid" 2> /dev/null)"
+alive "$decoy" || fail "the decoy died of a missing pid file"
 pids_stop "$work/none" || fail "pids_stop of a missing file failed"
 
 # 4. pids_show names a live id and skips a dead one
