@@ -8,6 +8,7 @@
 orig=$2
 repo=$3
 here=$(dirname "$0")
+. "$here/../tools/link_or_copy.sh"
 part=${PART:-all}
 case $part in all | track | cars) ;; *) echo "FAIL: PART=$part is not track, cars or all" >&2; exit 1 ;; esac
 [ -r "$orig/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ] || { echo "skip: no game files in $orig"; exit 77; }   # 77: ctest reads it as skipped, not passed
@@ -110,7 +111,7 @@ fi
 rm -rf "$work/old" && mkdir -p "$work/old/cars" "$work/old/ws" || exit 1
 "$editor" --export-car JETTA --into "$work/old/cars" --cd "$orig" --port-data "$repo/data" --frames 1 --user "$work/u" >"$work/log" 2>&1 || fail "old export: $(tail -3 "$work/log")"
 cp -R "$work/old/cars" "$work/old/cars.before"
-ln -s "$work/old/cars" "$work/old/ws/cars" 2>/dev/null
+link_or_copy "$work/old/cars" "$work/old/ws/cars" 2>/dev/null
 "$editor" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-list >"$work/log" 2>&1
 grep -q '^tweak row: Jetta | traffic | - | from the old workspace' "$work/log" || fail "the old workspace's car is not marked: $(grep 'row: Jetta' "$work/log")"
 "$editor" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-open-row:Jetta >"$work/log" 2>&1 || fail "old Jetta open: $(tail -3 "$work/log")"

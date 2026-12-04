@@ -876,3 +876,4 @@
 100.0 net_warrior_host_off
 3.0 pids_helper
 2.0 script_key_hold
+0.3 link_or_copy

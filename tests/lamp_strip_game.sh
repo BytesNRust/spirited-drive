@@ -3,6 +3,7 @@
 # round (the dump of the made rows, TNFS_LIGHT_ROWS_DUMP); a lamp with no strip lights the road's middle. Runs on a scratch copy of data/ (the file gets a lamp line), never the tracked one.
 # usage: tests/lamp_strip_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
+. "$(dirname "$0")/../tools/link_or_copy.sh"
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
@@ -10,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lamp.XXXXXX")
 mkdir -p "$work/user" "$work/run/data/track_light"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 root=$(pwd)
-for d in "$root"/data/*; do [ "$(basename "$d")" = track_light ] || ln -s "$d" "$work/run/data/$(basename "$d")"; done
+for d in "$root"/data/*; do [ "$(basename "$d")" = track_light ] || link_or_copy "$d" "$work/run/data/$(basename "$d")"; done
 rows_with() {   # the lamp line's strip word(s) (none: ""): node 700's 11 points
   awk -v lamp="  lamp 700 100 $1" '{ print } /^time N/ { print lamp }' "$root/data/track_light/AL1.txt" > "$work/run/data/track_light/AL1.txt"
   rm -f "$work/rows"
