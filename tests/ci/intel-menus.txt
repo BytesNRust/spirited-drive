@@ -1,0 +1,14 @@
+# The menu targets the Intel Mac walks (tools/menu_walk.sh's targets; as TARGETS for tools/menu_compare.sh): the drawing, which is what fails most on Intel, not every
+# screen. One target a line; a line that starts with # is a comment. tests/ci_shards.sh checks that each is a target menu_walk.sh knows and none is listed twice.
+# One screen of each way the front end draws: text on the CD's art (game-mode, options), tiles with labels and cards (central, showcase), tables (records, best-times), a
+# page with a pager and columns (extras, controls), a modal list (content) and the track screen.
+game-mode
+central
+showcase
+records
+track
+best-times
+options
+extras
+controls
+content
