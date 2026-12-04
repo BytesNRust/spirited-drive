@@ -506,6 +506,22 @@ esac
 SH
 chmod +x "$work/gh_issue"
 
+# windows-pictures.yml: callable only (the Nightly calls it), the CD data from the environment cd-data and its action first, nothing uploaded, nothing printed but the checks' own lines,
+# the CD data deleted in a step that always runs, no job named gate
+wp=$repo/.github/workflows/windows-pictures.yml
+[ -f "$wp" ] || fail "no .github/workflows/windows-pictures.yml"
+has "$wp" 'name: Windows pictures'
+has "$wp" '  workflow_call:'
+[ "$(grep -v '^ *#' "$wp" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule|workflow_dispatch):')" -eq 0 ] || fail "windows-pictures.yml has a trigger of its own: it is only called"
+has "$wp" 'environment: cd-data'
+has "$wp" 'runs-on: windows-2025'
+has "$wp" 'uses: ./.github/actions/cd-data'
+awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /msys2\/setup-msys2/ { if (!c) exit 1 }' "$wp" || fail "windows-pictures.yml runs a third-party action before the step that holds the key"
+grep -v '^ *#' "$wp" | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|ctest|-VV|CTEST_OUTPUT_ON_FAILURE' && fail "windows-pictures.yml uploads, saves a cache or prints test output: the repository is public"
+awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' "$wp" || fail "windows-pictures.yml does not delete original/ in a step that always runs"
+has "$wp" 'sh tools/gate_pictures.sh '
+[ "$(grep -cE '^  gate:|name: gate$' "$wp")" -eq 0 ] || fail "windows-pictures.yml has a job named gate: main's required check is gate.yml's"
+
 # validate.yml: by hand only, the plan decides, `slow` is off by default, the Macs run the CD's tests in 2 shards, Windows builds and tests, and `result` sums them up; no job is named gate
 val=$repo/.github/workflows/validate.yml
 [ -f "$val" ] || fail "no .github/workflows/validate.yml"
