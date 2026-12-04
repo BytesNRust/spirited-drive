@@ -876,6 +876,7 @@
 100.0 net_warrior_host_off
 3.0 pids_helper
 0.2 cd_args
+0.5 car_card_windows
 1.0 abs_drive_letter
 1.0 registered_with_interpreter
 2.0 script_key_hold

@@ -15,6 +15,23 @@ failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
 [ -f "$orig/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no DVIPER.CFM"; exit 77; }
+# Windows (MSYS2): the card's pictures come from a game run in a child process there is no code for yet (studio/car_card_shot_win.c: "use --generic"), so only that half is
+# tried: the refusal says so, --generic still writes the plain card, and the piece validates
+case $(uname -s) in
+    MINGW* | MSYS* | CYGWIN*)
+        p="$work/p"
+        "$studio" car new --template viper --id card-car --stem CARDCAR --out "$p" --data "$orig" --port-data "$port" >/dev/null 2>&1 || fail "car new"
+        cp "$p/card.png" "$work/generic.png"
+        "$studio" car card "$p" --tnfs "$tnfs" --data "$orig" >/dev/null 2>"$work/err" && fail "car card took pictures from the game on Windows"
+        grep -q -- "--generic" "$work/err" || fail "the refusal does not say --generic: $(cat "$work/err")"
+        "$studio" car card "$p" --generic --force >/dev/null 2>&1 || fail "car card --generic --force"
+        cmp -s "$p/card.png" "$work/generic.png" || fail "--generic does not give car new's card back"
+        "$studio" validate "$p" >"$work/log" 2>&1 || fail "validate after car card --generic: $(cat "$work/log")"
+        [ "$failures" -eq 0 ] || exit 1
+        echo "SKIPPED-PART: car_card: the card's pictures from the game are not available on Windows: only --generic ran"
+        echo "car_card: ok (Windows: --generic only)"
+        exit 0 ;;
+esac
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0
 mkdir -p "$work/probe" && echo "profile=restomod" > "$work/probe/port.cfg"
 timeout -k 5 60 "$tnfs" --data "$orig" --user "$work/probe" --drive TR1 --car no-such-car --node 1 --screenshot "$work/probe.ppm" \
