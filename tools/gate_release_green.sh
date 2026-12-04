@@ -11,7 +11,7 @@ set -u
 gh=${GH:-gh}
 name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }   # tests/ci/workflows.txt
 gate_wf=$(name gate_workflow) && checks_wf=$(name checks_workflow) && validate_wf=$(name validate_workflow) && nightly_wf=$(name nightly_workflow) &&
-    gate_full=$(name gate_full_title) && nightly_label=$(name nightly_label) || { echo "gate_release_green: the names of the CI (tests/ci/workflows.txt) are not known" >&2; exit 2; }
+    nightly_label=$(name nightly_label) || { echo "gate_release_green: the names of the CI (tests/ci/workflows.txt) are not known" >&2; exit 2; }
 sha=${1:-}
 case $sha in *[!0-9a-f]*) sha= ;; esac
 [ ${#sha} -eq 40 ] || { echo "gate_release_green: give the commit's whole hash" >&2; exit 2; }
@@ -67,7 +67,6 @@ last() {
     *) echo "::warning::the last $what on main ended in $run (conclusion, run, commit): it does not hold this release" ;;
     esac
 }
-last 'full Gate' ".displayTitle == \"$gate_full\" and" -w "$gate_wf"
-# Nightly Checks is what builds and tests the downloads' own configuration (TNFS_RELEASE=ON without Studio) and Intel Macs
+# the Nightly is the full Gate, the downloads' own configuration (TNFS_RELEASE=ON without Studio), Intel Macs, and Validate
 last "$nightly_label" '' -w "$nightly_wf"
 exit 0

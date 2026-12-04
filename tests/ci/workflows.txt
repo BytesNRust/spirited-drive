@@ -7,7 +7,8 @@ gate_workflow gate.yml
 checks_workflow checks.yml
 release_workflow release.yml
 validate_workflow validate.yml
-nightly_workflow nightly-checks.yml
+nightly_workflow nightly.yml
+nightly_checks_workflow nightly-checks.yml
 macos_main_workflow macos-main.yml
 owner_ok_workflow owner-ok.yml
 build_test_workflow build-test.yml
@@ -18,5 +19,5 @@ gate_full_title Gate · full
 validate_slow_title Validate · slow
 
 # the names a message calls a workflow, and the job main's ruleset requires
-nightly_label Nightly Checks
+nightly_label Nightly
 gate_job gate

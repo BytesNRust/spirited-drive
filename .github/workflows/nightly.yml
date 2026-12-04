@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The Nightly: every night on main, everything heavy, in one run: the full Gate (gate.yml: every test with the CD data on Linux, with leaks, and on Apple Silicon and Intel, the menus' pictures, the
+# packages), Nightly Checks (nightly-checks.yml: the downloads' own build, the link game, the update notice) and Validate (validate.yml: the Windows tests and the Macs' tests with the CD data, the
+# long net_* scripts too). It only calls them: each keeps its own workflow and can still be run by hand. A night whose commit already has a green Nightly runs nothing; a red one opens an issue that
+# lists the commits since the last green night (tools/red_issue.sh), and a release asks for this run's green on its commit, or for a green Validate (tools/gate_release_green.sh).
+# The jobs that call a workflow grant what that workflow's jobs ask for (a called job cannot have more than its caller's job gives). No secret is passed: the CD data's secrets belong to the environment
+# cd-data, which the called jobs name themselves, and GitHub gives them to the environment's jobs only (main, here). No job here is named "gate": the check main requires is gate.yml's.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # 05:17 UTC, on main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false   # a night that is still running is not cancelled by the next trigger
+
+jobs:
+  plan:
+    name: nightly · plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # to find a green Nightly on this commit
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      # a night whose commit has a green Nightly (or a full Gate by hand) already does nothing; a night by hand runs always; a doubt (gh fails) runs it
+      - name: What this night does
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          run=true
+          if [ "$EVENT" = schedule ] && sh tools/gate_full_green.sh "$GITHUB_SHA"; then
+            run=false
+            echo "this commit has a green Nightly already: nothing to do"
+          fi
+          echo "run=$run" >> "${GITHUB_OUTPUT:?}"
+
+  full-gate:
+    name: nightly · full gate
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    uses: ./.github/workflows/gate.yml
+    with:
+      full: true
+      leaks: true
+      macos: true
+    permissions:
+      contents: read
+      actions: write   # gate.yml's step that cancels a queue run, and the plan's lookup (it asks, and this run is not a queue's)
+
+  checks:
+    name: nightly · checks
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    uses: ./.github/workflows/nightly-checks.yml
+    permissions:
+      contents: read
+
+  validate:
+    name: nightly · validate
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    uses: ./.github/workflows/validate.yml
+    with:
+      slow: true
+    permissions:
+      contents: read
+      actions: read   # Validate's plan looks for a green run on this commit
+
+  # green only when everything the night ran is green; a night that the plan skipped is green too
+  result:
+    name: nightly · result
+    needs: [plan, full-gate, checks, validate]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed, or the plan skipped them
+        run: |
+          test "${{ needs.plan.result }}" = success
+          if [ "${{ needs.plan.outputs.run }}" = true ]; then
+            want=success
+          else
+            want=skipped
+          fi
+          for r in "${{ needs.full-gate.result }}" "${{ needs.checks.result }}" "${{ needs.validate.result }}"; do
+            test "$r" = "$want"
+          done
+
+  # a red night: an issue with the commits since the last green one (issues: write only here)
+  issue:
+    name: nightly · issue
+    needs: [result]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.result.result == 'failure' || needs.result.result == 'cancelled') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read   # the run's job list, the called workflows' jobs included
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # the commits since the last green nightly.yml run
+      - name: Open the issue (or add to the open one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: nightly
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: sh tools/red_issue.sh
