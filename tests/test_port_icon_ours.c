@@ -3,6 +3,7 @@
 #include "formats/png.h"
 #include "game/sys/port_icon_ours.h"
 #include "test.h"
+#include "test_tmp.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -11,7 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static char root[64];
+static char root[256];
 
 static int remove_entry(const char *path, const struct stat *st, int type, struct FTW *ftw)
 {
@@ -105,7 +106,7 @@ static void test_the_window_icon_left_to_the_bundle_on_macos(void)
 int main(void)
 {
     test_the_window_icon_left_to_the_bundle_on_macos();
-    snprintf(root, sizeof root, "%s", "/tmp/tnfs_test_icon.XXXXXX");
+    test_tmp_template(root, sizeof root, "tnfs_test_icon.XXXXXX");
     if (mkdtemp(root) == NULL) {
         perror("mkdtemp");
         return 1;

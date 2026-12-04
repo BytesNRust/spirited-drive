@@ -5,6 +5,7 @@
 #include "game/sys/sha256.h"
 #include "iso_build.h"
 #include "tests/test.h"
+#include "tests/test_tmp.h"
 #include "tests/rmtree.h"
 
 #include <stdio.h>
@@ -52,7 +53,7 @@ static int cancel(void *user, int64_t bytes)
 
 static void test_check_and_copy(void)
 {
-    char base[] = "/tmp/tnfs_data_check_XXXXXX";
+    char base[256]; test_tmp_template(base, sizeof base, "tnfs_data_check_XXXXXX");
     CHECK(mkdtemp(base) != NULL);
     char path[600], sub[600];
     snprintf(sub, sizeof sub, "%s/NFS", base);
@@ -113,7 +114,7 @@ static void test_check_and_copy(void)
  * files (the CD's are r--------) and says what failed: the path and the reason, not a guess about the disk */
 static void test_copy_links_and_read_only(void)
 {
-    char base[] = "/tmp/tnfs_data_copy_XXXXXX";
+    char base[256]; test_tmp_template(base, sizeof base, "tnfs_data_copy_XXXXXX");
     CHECK(mkdtemp(base) != NULL);
     char src[600], path[1300], dest[600];
     snprintf(src, sizeof src, "%s/src", base);
@@ -171,7 +172,7 @@ static void test_copy_links_and_read_only(void)
 /* "Use it anyway" (a folder whose NFS_WIN.EXE is another size): the copy is marked, the next start takes it with no wizard, and a new copy replaces it */
 static void test_use_it_anyway_then_restart(void)
 {
-    char base[] = "/tmp/tnfs_data_anyway_XXXXXX";
+    char base[256]; test_tmp_template(base, sizeof base, "tnfs_data_anyway_XXXXXX");
     CHECK(mkdtemp(base) != NULL);
     char src[600], dest[600], path[1300], out[1024];
     snprintf(src, sizeof src, "%s/src", base);
@@ -225,7 +226,7 @@ static int build_sample(const char *out, const char *under, const char *changed)
 
 static void test_iso_check_and_copy(void)
 {
-    char base[] = "/tmp/tnfs_data_iso_XXXXXX";
+    char base[256]; test_tmp_template(base, sizeof base, "tnfs_data_iso_XXXXXX");
     CHECK(mkdtemp(base) != NULL);
     DataFile manifest[3];
     char hex[3][65];
@@ -347,7 +348,8 @@ static void test_the_real_iso(void)
     DataCheck c;
     CHECK_EQ_INT(data_check_iso(iso, &c), 1);
     CHECK_EQ_INT(c.matched, DATA_MANIFEST_COUNT);
-    char base[] = "/tmp/tnfs_real_iso_XXXXXX", dest[700];
+    char base[600], dest[700];
+    test_tmp_template(base, sizeof base, "tnfs_real_iso_XXXXXX");
     CHECK(mkdtemp(base) != NULL);
     snprintf(dest, sizeof dest, "%s/gamedata", base);
     CHECK(data_copy_iso_size(iso, c.root) > 0);

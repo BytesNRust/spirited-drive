@@ -1,6 +1,7 @@
 /* The console log (port_log.h): quiet unless TNFS_VERBOSE is set or asked for, fatal errors always. */
 #include "game/sys/port_log.h"
 #include "test.h"
+#include "test_tmp.h"
 
 #include <stdio.h>
 #include <fcntl.h>
@@ -24,7 +25,7 @@
 /* what `f` wrote to stderr / stdout, read back through a file */
 static long written(void (*f)(void), int fd)
 {
-    char name[] = "/tmp/tnfs_port_log_XXXXXX";
+    char name[256]; test_tmp_template(name, sizeof name, "tnfs_port_log_XXXXXX");
     const int tmp = mkstemp(name);
     fflush(NULL);
     const int saved = dup(fd);
@@ -55,7 +56,7 @@ static long size_of(const char *path)
 /* the bug-report file: every line goes into it, verbose or not; a new run keeps the last one beside it; it stops at its limit */
 static void test_log_file(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_dir_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_dir_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[200], old[210];
     snprintf(path, sizeof path, "%s/spirited-drive.log", dir);
@@ -105,7 +106,7 @@ static void numbered(const char *dir, int n, char *out, size_t cap)
 /* five runs are kept: this one and the four before it, in files a bug report can attach (.log); a sixth run drops the oldest */
 static void test_five_runs(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_five_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_five_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], other[220], text[256];
     numbered(dir, 0, path, sizeof path);
@@ -134,7 +135,7 @@ static void test_five_runs(void)
 /* the marker: a run that says "exit: clean" ended; one that does not (a crash, a kill, a power cut) is said to have not, in the next run's first line, and its log is kept apart */
 static void test_unclean_marker(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_unclean_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_unclean_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], one[220], unclean[220], text[512];
     numbered(dir, 0, path, sizeof path);
@@ -182,7 +183,7 @@ static const char *console_dir;
 static void console_line(void) { port_log("%s/mods\n", console_dir); }
 static void test_hidden_folders(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_hide_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_hide_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], line[400], text[1024];
     numbered(dir, 0, path, sizeof path);
@@ -238,7 +239,7 @@ static void test_log_held(void)
 #ifndef _WIN32
     if (geteuid() == 0) return;
 #endif
-    char dir[] = "/tmp/tnfs_port_log_held_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_held_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], other[260], text[512];
     numbered(dir, 0, path, sizeof path);
@@ -276,7 +277,7 @@ static void test_log_held(void)
 /* a log that stopped at the size limit still gets its end */
 static void test_exit_after_limit(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_limit_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_limit_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], text[8];
     numbered(dir, 0, path, sizeof path);
@@ -301,7 +302,7 @@ static void test_exit_after_limit(void)
 static void detail_one(void) { port_log_detail("detail %d\n", 1); }
 static void test_detail(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_detail_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_detail_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[200], old[210];
     snprintf(path, sizeof path, "%s/spirited-drive.log", dir);
@@ -345,7 +346,7 @@ static void put(const char *path, const char *text)
 /* the first run after an upgrade: the older version's two logs (no format line, folders as they were) are not a crash's, and are kept with the folders hidden */
 static void test_upgrade(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_upgrade_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_upgrade_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], other[260], text[512];
     numbered(dir, 0, path, sizeof path);
@@ -371,7 +372,7 @@ static void test_upgrade(void)
 /* a second copy of the game (--mods-list, --install, a second LAN player) while the first runs: it moves nothing and writes a file of its own */
 static void test_second_copy(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_second_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_second_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], other[260], text[1024];
     numbered(dir, 0, path, sizeof path);
@@ -447,7 +448,7 @@ static void test_move_retry(void)
     CHECK_EQ_INT(log_move_retry(try_move, pause_move, &always, 5), 0);
     CHECK(always.tried == 5 && always.paused == 4);
 #ifdef _WIN32   /* the real moves: a start with no older runs does not wait for them */
-    char dir[] = "/tmp/tnfs_port_log_quick_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_quick_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220];
     numbered(dir, 0, path, sizeof path);
@@ -463,7 +464,7 @@ static void test_move_retry(void)
 /* an older run that cannot move up is not written over by the one after it */
 static void test_shift_blocked(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_blocked_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_blocked_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], one[220], other[260], text[512];
     numbered(dir, 0, path, sizeof path);
@@ -494,7 +495,7 @@ static void test_shift_blocked(void)
 /* a run with no window (--install, --mods-list, --update-check) leaves the game's runs where they are */
 static void test_command_run(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_command_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_command_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], other[260], text[512];
     numbered(dir, 0, path, sizeof path);
@@ -516,7 +517,7 @@ static void test_command_run(void)
 /* the end is written and the file stays open: another thread can still be saying something when the program ends */
 static void test_line_after_exit(void)
 {
-    char dir[] = "/tmp/tnfs_port_log_late_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_port_log_late_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     char path[220], text[256];
     numbered(dir, 0, path, sizeof path);

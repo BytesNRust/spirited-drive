@@ -4,6 +4,7 @@
 #include "game/sys/port_log.h"
 #include "platform/platform.h"
 #include "test.h"
+#include "test_tmp.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -122,7 +123,7 @@ static void test_bom(const char *dir)
 
 int main(void)
 {
-    char dir[] = "/tmp/tnfs_cfgcache_XXXXXX";
+    char dir[256]; test_tmp_template(dir, sizeof dir, "tnfs_cfgcache_XXXXXX");
     CHECK(mkdtemp(dir) != NULL);
     setenv("TNFS_PREF_DIR", dir, 1);
 

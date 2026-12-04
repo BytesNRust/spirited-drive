@@ -1,6 +1,7 @@
 /* The track light file, one a track (track_light_track.h): the facts, the time's block, the strips, the tunnel look and its lamps, the rows overrides, the sun, the bad lines. Made-up numbers, no game data. */
 #include "game/race/track_light_track.h"
 #include "test.h"
+#include "test_tmp.h"
 
 #include <stdio.h>
 #include <sys/stat.h>
@@ -367,7 +368,8 @@ static void test_the_rows_lines_have_a_budget(void)
 /* a track's id is a stem, not a path: `../track_light/AL1` would read a file of data/ that is no track's light. The test makes its own data/ in a scratch folder and runs there */
 static void test_a_track_id_is_not_a_path(void)
 {
-    char cwd[1024], dir[] = "/tmp/tnfs_light_find_XXXXXX";
+    char cwd[1024], dir[256];
+    test_tmp_template(dir, sizeof dir, "tnfs_light_find_XXXXXX");
     CHECK(getcwd(cwd, sizeof cwd) != NULL && mkdtemp(dir) != NULL);
     char path[1024];
     snprintf(path, sizeof path, "%s/data", dir);
