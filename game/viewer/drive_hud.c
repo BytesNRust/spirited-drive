@@ -281,11 +281,19 @@ void drive_hud_cycle_start(DriveHud *h)
     if (h->restomod && hud_cycle_map_off(h->keys.cycle)) h->keys.use_parts = 0, h->parts_pending = 1;
 }
 
+/* a key as the HUD reads it when its frame is drawn: held now, or pressed since its last look (a tap on a slow frame is up again by then; the sim has read it) */
+static uint8_t hud_key(int code)
+{
+    const bool down = platform_key_down(code);
+    const bool tapped = platform_key_tapped(code);
+    return down || tapped ? 1 : 0;
+}
+
 static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
 {
     uint8_t keys[0x100] = { 0 };
-    for (int code = HUD_KEY_REDRAW; code <= HUD_KEY_CAMERA; code++) keys[code] = platform_key_down(code) ? 1 : 0;
-    if (h->parts_key > 0 && h->parts_key < (int32_t)sizeof keys) keys[h->parts_key] = platform_key_down(h->parts_key) ? 1 : 0;
+    for (int code = HUD_KEY_REDRAW; code <= HUD_KEY_CAMERA; code++) keys[code] = hud_key(code);
+    if (h->parts_key > 0 && h->parts_key < (int32_t)sizeof keys) keys[h->parts_key] = hud_key(h->parts_key);
     KeysCalls calls = { h, race, strip };
     const HudKeysOps ops = { &calls, keys_labels, keys_parts_redraw, keys_take };
     /* no pad */

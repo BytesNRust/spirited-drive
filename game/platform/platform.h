@@ -99,6 +99,8 @@ PlatformKey platform_next_key(void);
  * 0x48 Up ...), the codes the 1996 game itself polls. Extended keys use the
  * same numbers as their BIOS codes (0x48 Up, 0x52 Insert, 0x53 Delete). */
 bool platform_key_down(int scancode);
+/* port: the key was pressed since this was last asked (a tap that came and went between the sim's reads and a reader that looks late: the HUD's F7 on a slow frame) */
+bool platform_key_tapped(int scancode);
 
 /* The SDL scancode platform_key_down reads a set-1 scancode from, 0 when none. */
 int platform_key_sdl(int scancode);

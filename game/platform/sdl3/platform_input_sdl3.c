@@ -272,6 +272,13 @@ bool platform_key_down(int scancode)
     return down;
 }
 
+bool platform_key_tapped(int scancode)
+{
+    if (input_script_active()) input_script_latch_presses();   /* a scripted press latches as its event is pumped, as the read that sees it does */
+    const SDL_Scancode sc = sdl3_from_set1(scancode);
+    return sc != SDL_SCANCODE_UNKNOWN && key_latch_take((int)sc);
+}
+
 /* the state the input script drives: its events enter the queues and the pointer as a real device's do (input_shared.h) */
 void sdl3_key_push(PlatformKey key)
 {
