@@ -9,8 +9,8 @@
 #include <string.h>
 
 /* the sizes, num/den of the font's: GRAVER18 is wide, so the list's words and the tabs (3/4, as Control Central's card names) are
- * smaller than the mock-up's Mac font drew them, the versions and the card's words smaller still (3/5) */
-enum { SMALL_NUM = 3, SMALL_DEN = 5, BUTTON_NUM = 4, BUTTON_DEN = 5, ROW_NUM = 3, ROW_DEN = 4, TAB_NUM = 3, TAB_DEN = 4, GAP = 8, ARROW_DY = 3,
+ * smaller than the mock-up's Mac font drew them, the versions and the card's words smaller still (UI_NOTE_NUM/DEN, 3/5) */
+enum { BUTTON_NUM = 4, BUTTON_DEN = 5, ROW_NUM = 3, ROW_DEN = 4, TAB_NUM = 3, TAB_DEN = 4, GAP = 8, ARROW_DY = 3,
        VERSION_DY = 2, CARD_LINES = 2,
        DONE_NUM = 11, DONE_DEN = 12, DONE_DY = 1 };   /* Done's letters: the main face's capitals are 12 rows at 1/1, the CD's DONE 11 */
 
@@ -22,13 +22,26 @@ static const int CARD_Y[CONTENT_CARD_BUTTONS] = { CONTENT_CARD_BUTTONS_Y, CONTEN
 static const char *const FOOT_WORDS[CONTENT_FOOT_BUTTONS] = { "New", "Duplicate", "Rename", "Delete", "Install...", "Done" };
 /* the selector's name: the main face's size, or smaller when the name is wide (ui_fit shrinks it, and cuts it at the smallest); its note: cut */
 static const UiSize NAME_SIZES[] = { { 1, 1 }, { 5, 6 }, { 3, 4 } };
-static const UiSize NOTE_SIZES[] = { { SMALL_NUM, SMALL_DEN } };
+static const UiSize NOTE_SIZES[] = { { UI_NOTE_NUM, UI_NOTE_DEN } };
 enum { NAME_SIZE_COUNT = (int)(sizeof NAME_SIZES / sizeof NAME_SIZES[0]), NAME_ROWS = 12 };   /* the capitals' rows at 1/1 */
 
 static int measure(void *ctx, const char *text, int num, int den)
 {
     const ContentOps *const o = ctx;
     return o->text_width(o->ctx, text, num, den);
+}
+
+static void note_draw(void *ctx, uint32_t colour, const char *text, int x, int y, int num, int den)
+{
+    const ContentOps *const o = ctx;
+    o->text(o->ctx, colour, text, x, y, num, den);
+}
+
+/* the versions' and the card's small words: the kit's note (E10), whole (the card wraps its lines to its width, the others are short) */
+static void note(const ContentOps *o, uint32_t colour, const char *text, int x, int y)
+{
+    const UiNoteOps ops = { (void *)o, note_draw, NULL };
+    ui_note(&ops, colour, text, x, y, 0);
 }
 
 static const char READ_ONLY[] = "Read only. Duplicate to edit.";
@@ -96,8 +109,8 @@ static void row_line(const ContentOps *o, const ContentPage *p, const ContentRow
             ROW_NUM, ROW_DEN);
     if (r->kind == CONTENT_ROW_MISSING || r->kind == CONTENT_ROW_REMOVED) {   /* in the arrows' place: what the row is */
         const char *word = r->kind == CONTENT_ROW_MISSING ? "MISSING" : "REMOVED";
-        o->text(o->ctx, r->kind == CONTENT_ROW_MISSING ? CONTENT_RED : CONTENT_DIM, word, CONTENT_GAP_RIGHT - o->text_width(o->ctx, word, SMALL_NUM, SMALL_DEN),
-                y + VERSION_DY, SMALL_NUM, SMALL_DEN);
+        note(o, r->kind == CONTENT_ROW_MISSING ? CONTENT_RED : CONTENT_DIM, word, CONTENT_GAP_RIGHT - o->text_width(o->ctx, word, UI_NOTE_NUM, UI_NOTE_DEN),
+             y + VERSION_DY);
     }
     if (r->movable && lit) {   /* the arrows show on the row with the focus or the pointer (a move lights the row it is over) */
         o->arrow(o->ctx, CONTENT_ARROW_UP, lit && n->item == CONTENT_ITEM_UP, CONTENT_ARROWS_X, y + ARROW_DY);
@@ -186,7 +199,7 @@ static int small_width(void *ctx, const char *s, int len)
     (void)ctx;
     char run[MOD_INI_DESCRIPTION_MAX + 1];
     snprintf(run, sizeof run, "%.*s", len, s);
-    return measured->text_width(measured->ctx, run, SMALL_NUM, SMALL_DEN);
+    return measured->text_width(measured->ctx, run, UI_NOTE_NUM, UI_NOTE_DEN);
 }
 
 static void card_words(const ContentOps *o, const ModInfo *m)
@@ -196,12 +209,12 @@ static void card_words(const ContentOps *o, const ModInfo *m)
     clean(m->version, version, sizeof version), clean(m->author, author, sizeof author), clean(m->description, description, sizeof description);
     if (author[0] != 0) snprintf(line, sizeof line, "v%s - by %s", version, author);
     else snprintf(line, sizeof line, "v%s", version);
-    o->text(o->ctx, CONTENT_DIM, line, CONTENT_CARD_X0, CONTENT_CARD_BY_Y, SMALL_NUM, SMALL_DEN);
+    note(o, CONTENT_DIM, line, CONTENT_CARD_X0, CONTENT_CARD_BY_Y);
     measured = o;
     const int n = text_wrap(description, CONTENT_CARD_X1 - CONTENT_CARD_X0, small_width, NULL, lines, CARD_LINES);
     for (int i = 0; i < n; i++) {
         snprintf(line, sizeof line, "%.*s", lines[i].len, description + lines[i].start);
-        o->text(o->ctx, CONTENT_CREAM, line, CONTENT_CARD_X0, CONTENT_CARD_TEXT_Y + i * CONTENT_CARD_TEXT_LINE, SMALL_NUM, SMALL_DEN);
+        note(o, CONTENT_CREAM, line, CONTENT_CARD_X0, CONTENT_CARD_TEXT_Y + i * CONTENT_CARD_TEXT_LINE);
     }
 }
 
@@ -209,8 +222,8 @@ static void card_words(const ContentOps *o, const ModInfo *m)
 static void game_words(const ContentOps *o, int tab)
 {
     static const char *const WHAT[CONTENT_TABS] = { "Original car from the 1996 game", "Original track from the 1996 game", "Original from the 1996 game" };
-    o->text(o->ctx, CONTENT_DIM, "ORIGINAL - ELECTRONIC ARTS", CONTENT_CARD_X0, CONTENT_CARD_BY_Y, SMALL_NUM, SMALL_DEN);
-    o->text(o->ctx, CONTENT_CREAM, WHAT[tab], CONTENT_CARD_X0, CONTENT_CARD_TEXT_Y, SMALL_NUM, SMALL_DEN);
+    note(o, CONTENT_DIM, "ORIGINAL - ELECTRONIC ARTS", CONTENT_CARD_X0, CONTENT_CARD_BY_Y);
+    note(o, CONTENT_CREAM, WHAT[tab], CONTENT_CARD_X0, CONTENT_CARD_TEXT_Y);
 }
 
 static void card(const ContentOps *o, const ContentPage *p)
@@ -233,7 +246,7 @@ static void card(const ContentOps *o, const ContentPage *p)
     /* a piece of the game is in the standard edition (Restomod) whatever the player's editions say: at least 1 (owner's note 10) */
     const int used = o->used_in(o->ctx, r->id) + (r->kind == CONTENT_ROW_GAME ? 1 : 0);
     snprintf(text, sizeof text, "Used in: %d edition%s", used, used == 1 ? "" : "s");
-    o->text(o->ctx, CONTENT_CREAM, text, CONTENT_CARD_X0, CONTENT_CARD_USED_Y, SMALL_NUM, SMALL_DEN);
+    note(o, CONTENT_CREAM, text, CONTENT_CARD_X0, CONTENT_CARD_USED_Y);
     for (int b = 0; b < CONTENT_CARD_BUTTONS; b++) {
         /* a button that never applies is not drawn: none of them on a piece of the game, only Previous version on a removed one */
         if (r->kind == CONTENT_ROW_GAME || (r->kind == CONTENT_ROW_REMOVED && b != CONTENT_CARD_PREVIOUS)) continue;
