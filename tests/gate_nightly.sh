@@ -681,7 +681,11 @@ printf '%s\n' "$wcd" | grep -qF 'uses: ./.github/actions/cd-data' || fail "valid
 printf '%s\n' "$wcd" | awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /msys2\/setup-msys2/ { if (!c) exit 1 }' || fail "validate.yml's windows-cd runs a third-party action before the step that holds the key"
 printf '%s\n' "$wcd" | grep -v '^ *#' | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|-VV?( |$)|CTEST_OUTPUT_ON_FAILURE|LastTest' && fail "validate.yml's windows-cd uploads, saves a cache or prints test output: the repository is public"
 printf '%s\n' "$wcd" | awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' || fail "validate.yml's windows-cd does not delete original/ in a step that always runs"
-printf '%s\n' "$wcd" | grep -qF 'sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows' || fail "validate.yml's windows-cd does not check the skipped parts"
+case $wcd in *'sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows'*) ;; *) fail "validate.yml's windows-cd does not check the skipped parts" ;; esac
+# until `result` takes windows-cd in, a red windows-cd must not turn the whole Validate run red (validate_plan.sh and gate_release_green.sh read its status, and the Nightly opens an issue for a red one)
+if ! awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*windows-cd/ { f = 1 } END { exit !f }' "$val"; then
+    printf '%s\n' "$wcd" | grep -qE '^    continue-on-error: true$' || fail "validate.yml's windows-cd is not in result, so it needs continue-on-error: true (a red one would turn the run red)"
+fi
 
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
