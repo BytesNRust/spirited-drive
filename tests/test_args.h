@@ -7,9 +7,12 @@
 
 /* A long file list in a file: when the only argument is "@list", the arguments become the lines of that file (a CRLF is dropped, empty lines skipped). A Windows command
  * line holds 32 767 characters and the CD's file lists are thousands of paths, so four of the CD tests could not start there (the Windows pilot). Returns 1 when argv was
- * replaced (its memory lives until the program ends), 0 when there was nothing to expand, -1 when the list could not be read. */
+ * replaced (its memory is kept until the next call or the end), 0 when there was nothing to expand, -1 when the list could not be read. */
 static inline int test_args_expand(int *argc, char ***argv)
 {
+    /* the text and the list stay reachable from here until the next call or the end: LeakSanitizer (the night's Linux shards) reports unreachable memory only */
+    static char *kept_text;
+    static char **kept_list;
     if (*argc != 2 || (*argv)[1][0] != '@') return 0;
     FILE *f = fopen((*argv)[1] + 1, "rb");
     if (f == NULL) return -1;
@@ -30,6 +33,7 @@ static inline int test_args_expand(int *argc, char ***argv)
     fclose(f);
     if (text == NULL) text = calloc(1, 1);
     else text[len] = '\0';
+    if (text == NULL) return -1;
     size_t lines = 1;
     for (size_t i = 0; i < len; i++) if (text[i] == '\n') lines++;
     char **list = calloc(lines + 2, sizeof *list);
@@ -42,6 +46,10 @@ static inline int test_args_expand(int *argc, char ***argv)
         if (l > 0) list[n++] = line;
     }
     list[n] = NULL;
+    free(kept_text);
+    free(kept_list);
+    kept_text = text;
+    kept_list = list;
     *argc = n;
     *argv = list;
     return 1;
