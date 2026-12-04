@@ -489,3 +489,29 @@ jobs:
           test "${{ needs.pictures-intel.result }}" = "$want"
           test "${{ needs.test-macos.result }}" = "$want"
           test "${{ needs.packages.result }}" = "${{ needs.plan.outputs.packages == 'true' && 'success' || 'skipped' }}"
+
+  # a red night: an issue with the failed jobs and the commits since the last green full Gate (tools/red_issue.sh KIND=night; a comment on the open one when a night is red again). Only the schedule: a
+  # run by hand or a queue group has its own watcher. No secrets, no data: the job lists job names and commit subjects, nothing of any test's output (the issue is public, and so is the log).
+  night-report:
+    needs: [gate]
+    if: always() && github.event_name == 'schedule' && needs.gate.result == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read   # the run's job list
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # the commits since the last green full Gate
+      - name: Open the issue (or add to the open one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: night
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: sh tools/red_issue.sh
