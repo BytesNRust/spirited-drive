@@ -871,5 +871,6 @@
 200.0 net_warrior_host_off
 5.0 pids_helper
 1.0 abs_drive_letter
+1.0 registered_with_interpreter
 4.0 script_key_hold
 0.5 link_or_copy
