@@ -3,9 +3,8 @@
 # What a release asks of the tagged commit (release.yml), which builds and checks the packages but runs no tests itself: both of
 #   - a green Gate on it: the merge queue's group run (what put it on main), a batch's candidate run (tools/gate_candidate.sh), or a full Gate on main; and a green Checks run on it
 #     (the queue's, or one by hand);
-#   - macOS green on it: macos-main.yml's run on main (the queue's Gate is Linux only), or, as before the queue's change, a candidate's Gate or a full Gate, which ran the Macs themselves.
-# The nightly runs (full Gate, Nightly Checks) are not required: when the last one on main is red, a warning says so. macos-main.yml runs one at a time and a push that waits is replaced by a newer one, so a commit
-# that landed in a burst can have no macOS run; one without cannot be released from macOS on main (a run by hand starts on a branch's newest commit, not on an older one): release main's newest commit, or push the older one to gate-candidate (tools/gate_candidate.sh), whose Gate runs the Macs.
+#   - macOS (and Windows) green on it: a green Validate run (validate.yml, by hand on this commit: the Macs' tests with the CD's data and the Windows tests), or the Macs of a candidate's Gate or of a full Gate (the night's), which ran them too.
+# The nightly runs (full Gate, Nightly Checks) are not otherwise required: when the last one on main is red, a warning says so. A tag's Validate runs beside the release: a commit already validated, or with a green night, makes it a no-op that is green at once.
 # usage: gate_release_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly.sh)
 # Exit 0 yes, 1 no, 2 not known (gh failed, or no commit given).
 set -u
@@ -45,11 +44,11 @@ fi
 checks=$(runs checks.yml -e workflow_dispatch) || exit 2
 checks_queue=$(runs checks.yml -e merge_group) || exit 2
 [ $((checks + checks_queue)) -ne 0 ] || { echo "gate_release_green: no green Checks run on $sha (the queue's, or by hand: Actions > Checks > Run workflow)" >&2; exit 1; }
-# macOS: the Macs ran in a candidate's Gate and in a full one; the queue's group has none, so macos-main.yml's run on main has to
+# macOS: the Macs ran in a candidate's Gate and in a full one; the queue's group has none, so a green Validate on the commit has to
 if [ "$candidate" -eq 0 ]; then
-    mac=$(runs macos-main.yml) || exit 2
+    mac=$(runs validate.yml) || exit 2
     if [ "$mac" -eq 0 ] && ! fullgreen; then
-        echo "gate_release_green: no green macOS on $sha (macos-main.yml runs on a push to main, one at a time, and a newer push replaces one that waits: release a main commit that has a run, such as the newest, or push this one to gate-candidate with tools/gate_candidate.sh, whose Gate runs the Macs)" >&2
+        echo "gate_release_green: no green macOS on $sha (no green Validate, candidate Gate or full Gate): run Actions > Validate on main for this commit, wait for it to be green, then run this again" >&2
         exit 1
     fi
 fi
