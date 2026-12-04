@@ -7,6 +7,7 @@
 58.8 net_track_guard_9
 58.6 net_track_guard_0xffff
 58.6 net_track_guard_15
+57.3 net_tiles_walk
 54.6 content_menus_own
 52.9 menu_music_kept
 51.2 ui_kit_check
