@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Validate: the Windows and macOS half of what a release needs, on any commit of main, by hand (Actions > Validate > Run workflow, on main). The queue's Gate is Linux only; this runs the tests
+# on Apple Silicon with the CD's data (release build, 2 shards) and the Windows build with its tests (no data). A plan job makes the run a no-op when the commit already has a green Validate
+# or a green full Gate (tools/validate_plan.sh), so asking twice costs nothing. `slow` is off by default: the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt, until the
+# ctest label `slow` replaces that list) are left out of the macOS shards; with it on they run too.
+# The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made from the CD's
+# data goes into an artifact, a cache or a log (the macOS job uploads none; its log shows ctest's own lines and a failed test's "GATE-LOG:" line only). The Windows job has no data and keeps its logs.
+# No job here is named "gate": the check main requires is gate.yml's (tests/cd_data_fetch.sh). The job `result` is green only when everything of this workflow is.
+name: Validate
+
+on:
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: "The long net_* loopback scripts too (macOS shards)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.sha }}   # one run for a commit; a second one by hand waits and finds the first one's result
+
+jobs:
+  plan:
+    name: validate · plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # to find a green Validate or a green full Gate on this commit
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: What this run does
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh tools/validate_plan.sh >> "${GITHUB_OUTPUT:?}"
+
+  mac:
+    name: validate · mac · tests + CD
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: cd-data
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      # first, as in gate.yml: no third-party action or install runs ahead of the step that holds the key
+      - uses: ./.github/actions/cd-data
+        with:
+          age-key: ${{ secrets.CD_AGE_KEY }}
+          repo-token: ${{ secrets.CD_REPO_TOKEN }}
+          workspace: 'true'
+      # the tools the CD tests call: timeout (coreutils' gtimeout under that name only), rsvg-convert, and the flake's Pillow
+      - name: Install tools
+        run: |
+          brew install --quiet ninja sdl3 ccache coreutils librsvg
+          mkdir -p "${RUNNER_TEMP:?}/bin"
+          ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet --only-binary=:all: pillow==12.3.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-release-${{ github.sha }}
+          restore-keys: ccache-macos-15-release-
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build 2>&1 | tee build.log
+      - name: No compiler warnings
+        run: |
+          # the linker's own notices (duplicate -lm) are not the compiler's, as in checks.yml
+          if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+      - name: Test (this shard's)
+        env:
+          SLOW: ${{ inputs.slow }}
+        run: |
+          ctest --test-dir build --show-only=json-v1 > tests.json
+          costs=tests/ci/costs-release.txt skip=""
+          # without `slow`, the long net_* scripts stay out and the shards balance on the costs less them
+          if [ "$SLOW" != true ]; then
+            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-validate.txt") || exit 1
+            costs="$RUNNER_TEMP/costs-validate.txt"
+          fi
+          select=$(python3 -I tools/ci_shards.py tests.json "$costs" 2 ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
+          # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
+          ctest --test-dir build -I "$select" ${skip:+-E "$skip"} --timeout 1200 -j "$(sysctl -n hw.ncpu)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+      - name: Skipped parts
+        if: always()
+        run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
+      - name: Why a test failed (its own notes)
+        if: always()
+        run: sh tools/ci_gate_notes.sh build
+      - name: Delete the CD data
+        if: always()
+        run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
+
+  windows:
+    name: validate · windows · build + tests
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c   # v2.34.0
+        with:
+          msystem: UCRT64
+          update: false
+          cache: true   # the MSYS2 install and its packages (setup-msys2's own cache, pinned)
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-ccache
+            git
+            diffutils
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-windows-ucrt64-${{ github.sha }}
+          restore-keys: ccache-windows-ucrt64-
+      - name: A /tmp for the programs that name one (the native programs read it as D:\tmp)
+        run: mkdir -p /d/tmp
+      - name: Configure
+        run: |
+          mkdir -p out
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache 2>&1 | tee out/configure.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Build
+        run: |
+          cmake --build build 2>&1 | tee out/build.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: No compiler warnings
+        run: |
+          if grep 'warning:' out/build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+      - name: Test (all of them)
+        run: |
+          ctest --test-dir build --output-on-failure --timeout 300 -j "$(nproc)" 2>&1 | tee out/ctest.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Smoke (the exe starts and leaves cleanly)
+        run: sh tests/exe_smoke.sh build/tnfs.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        if: always()
+        with:
+          name: validate-windows-ucrt64-logs
+          path: out/
+          if-no-files-found: warn
+
+  # green only when every job of this workflow is: a run that the plan made a no-op (a green Validate or a green full Gate is already there) is green too
+  result:
+    name: validate · result
+    needs: [plan, mac, windows]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed, or the plan skipped them
+        run: |
+          test "${{ needs.plan.result }}" = success
+          if [ "${{ needs.plan.outputs.run }}" = true ]; then
+            test "${{ needs.mac.result }}" = success
+            test "${{ needs.windows.result }}" = success
+          else
+            test "${{ needs.mac.result }}" = skipped
+            test "${{ needs.windows.result }}" = skipped
+          fi

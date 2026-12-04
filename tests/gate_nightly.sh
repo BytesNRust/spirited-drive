@@ -40,6 +40,36 @@ green $sha FAKE_GH_FAILS=1
 green abc123 "FAKE_TITLES=Gate · full"
 [ $rc -eq 2 ] && [ ! -f "$work/asked" ] || fail "a short hash was asked about (status $rc): $out"
 
+# validate.yml's plan (tools/validate_plan.sh): a no-op when the commit has a green Validate or a green full Gate; a doubt runs it
+cat > "$work/gh_validate" <<'SH'
+#!/bin/sh
+echo "$*" >> "$W/asked"
+[ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
+case $* in
+*validate.yml*) printf '%s\n' "${FAKE_COUNT:-0}" ;;
+*) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
+esac
+SH
+chmod +x "$work/gh_validate"
+vplan() {   # vplan ENV...: validate_plan.sh's line in $out
+    rm -f "$work/asked"
+    out=$(env W="$work" GH="$work/gh_validate" GITHUB_SHA=$sha "$@" sh "$repo/tools/validate_plan.sh" 2>"$work/err")
+    rc=$?
+}
+vplan FAKE_COUNT=1
+[ $rc -eq 0 ] && [ "$out" = run=false ] || fail "a commit with a green Validate runs again (status $rc): $out"
+grep -qF -e "validate.yml" "$work/asked" && grep -qF -e "--commit $sha" "$work/asked" || fail "validate_plan.sh did not ask for this commit's Validate runs: $(cat "$work/asked")"
+vplan FAKE_COUNT=0 "FAKE_TITLES=Gate · full"
+[ "$out" = run=false ] || fail "a commit with a green full Gate runs Validate: $out"
+vplan FAKE_COUNT=0 FAKE_TITLES=Gate
+[ "$out" = run=true ] || fail "a Gate that was not full skips Validate: $out"
+vplan FAKE_COUNT=0 FAKE_TITLES=
+[ "$out" = run=true ] || fail "a commit with nothing green does not run Validate: $out"
+vplan FAKE_GH_FAILS=1
+[ "$out" = run=true ] || fail "a gh that fails skips Validate: $out"
+vplan GITHUB_SHA=abc123
+[ $rc -eq 1 ] || fail "a short hash was taken (status $rc): $out"
+
 plan() {   # plan ENV...: gate_plan.sh's lines in $out
     rm -f "$work/asked"
     out=$(env -u EVENT -u FULL -u MACOS -u LEAKS W="$work" GH="$work/gh" GITHUB_SHA=$sha "$@" sh "$repo/tools/gate_plan.sh" 2>"$work/err")
@@ -468,6 +498,22 @@ issue FAKE_OPEN=7
 [ $rc -eq 0 ] && grep -q '^issue comment 7 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "an open issue was not added to (status $rc): $out $(cat "$work/asked")"
 issue SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a commit that is no hash was taken (status $rc): $out"
+
+# validate.yml: by hand only, the plan decides, `slow` is off by default, the Macs run the CD's tests in 2 shards, Windows builds and tests, and `result` sums them up; no job is named gate
+val=$repo/.github/workflows/validate.yml
+[ -f "$val" ] || fail "no .github/workflows/validate.yml"
+has "$val" 'name: Validate'
+has "$val" 'workflow_dispatch:'
+[ "$(grep -v '^ *#' "$val" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule):')" -eq 0 ] || fail "validate.yml starts on an event other than a run by hand"
+awk '/^      slow:$/ { on = 1 } on && /default: false/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's slow input is not off by default"
+has "$val" 'sh tools/validate_plan.sh >> "${GITHUB_OUTPUT:?}"'
+has "$val" "if: needs.plan.outputs.run == 'true'"
+has "$val" 'shard: [1, 2]'
+has "$val" 'environment: cd-data'
+has "$val" 'runs-on: windows-2025'
+has "$val" 'name: validate · result'
+has "$val" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
+[ "$(grep -cE '^  gate:|name: gate$' "$val")" -eq 0 ] || fail "validate.yml has a job named gate: main's required check is gate.yml's"
 
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
