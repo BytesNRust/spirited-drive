@@ -527,5 +527,15 @@ has "$val" 'name: validate · result'
 has "$val" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
 [ "$(grep -cE '^  gate:|name: gate$' "$val")" -eq 0 ] || fail "validate.yml has a job named gate: main's required check is gate.yml's"
 
+# the label `slow` (CMakeLists.txt): from the 50 s lines of the release costs file, only for tests that exist; both costs files are configure dependencies
+cm=$repo/CMakeLists.txt
+has "$cm" 'APPEND PROPERTY LABELS slow'
+has "$cm" 'file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci/costs-release.txt"'
+has "$cm" 'APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS'
+has "$cm" 'tests/ci/costs-asan.txt"'
+has "$cm" '[A-Za-z0-9_.-]+'
+has "$cm" 'tnfs_cost_whole GREATER_EQUAL 50'
+has "$cm" 'if(TEST ${t})'
+
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"
