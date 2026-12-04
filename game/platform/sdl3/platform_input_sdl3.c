@@ -177,7 +177,7 @@ bool platform_poll_events(void)
     if (quit) return false;
     /* port: a binding's key held or let go while nothing reads the pad (the pause's wait, a race on the keyboard) */
     pad_keys_refresh();
-    key_latch_pump();
+    key_latch_pump((uint32_t)SDL_GetTicks());
     if (mouse_latch_seen) mouse_latch = 0, mouse_latch_seen = false;   /* what was read once is let go: a press that came since stays until it is read */
     if (input_script_active()) input_script_latch_presses();
     while (SDL_PollEvent(&event)) {
