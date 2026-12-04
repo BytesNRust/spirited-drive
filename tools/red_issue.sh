@@ -1,14 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# A workflow on main went red: an issue says so (a comment on the open one when there is one: a second red run before the first is fixed must not make a second issue).
+# The night's full Gate on main went red: an issue says so (a comment on the open one when there is one: a second red run before the first is fixed must not make a second issue).
 # The culprit is among the commits between the last green run and this one, so the issue lists them (subjects only). Nothing of any test's output is here: the issue is public, and so is the log.
-# KIND=macos (default): macos-main.yml, one run a commit; the issue is "macOS on main is red at <hash>".
-# KIND=night: the night's full Gate (gate.yml, the run named "Gate · full"); the issue is "The night's full Gate is red on <date>", names the failed jobs (their names only) and says who assigns it.
+# KIND=night (the only one, and the default): the night's full Gate (gate.yml, the run named "Gate · full"); the issue is "The night's full Gate is red on <date>", names the failed jobs (their names only) and says who assigns it.
 # usage: red_issue.sh      from the environment: SHA (the red commit, whole), RUN_URL (the red run), GH (the gh command, default gh), REPO (owner/name, for gh's -R),
 #                          KIND, and for the night: RUN_ID (the run's number, to list its failed jobs) and DATE (YYYY-MM-DD, default today UTC)
 set -u
 gh=${GH:-gh}
-kind=${KIND:-macos}
+kind=${KIND:-night}
 sha=${SHA:-}
 case $sha in *[!0-9a-f]*) sha= ;; esac
 [ ${#sha} -eq 40 ] || { echo "red_issue: no commit given" >&2; exit 1; }
@@ -17,11 +16,6 @@ repo_args=
 [ -z "${REPO:-}" ] || repo_args="-R $REPO"
 short=$(printf '%s' "$sha" | cut -c1-8)
 case $kind in
-macos)
-    prefix="macOS on main is red"
-    title="$prefix at $short"
-    last=$($gh run list $repo_args -w macos-main.yml --branch main --status success -L 1 --json headSha -q '.[0].headSha // empty' 2> /dev/null)
-    ;;
 night)
     date=${DATE:-$(date -u +%F)}
     case $date in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo "red_issue: DATE is YYYY-MM-DD" >&2; exit 1 ;; esac
@@ -29,7 +23,7 @@ night)
     title="$prefix on $date"
     last=$($gh run list $repo_args -w gate.yml --branch main --status success -L 50 --json headSha,displayTitle -q '[.[] | select(.displayTitle == "Gate · full")][0].headSha // empty' 2> /dev/null)
     ;;
-*) echo "red_issue: KIND is macos or night" >&2; exit 1 ;;
+*) echo "red_issue: KIND is night" >&2; exit 1 ;;
 esac
 case $last in *[!0-9a-f]*) last= ;; esac
 if [ ${#last} -eq 40 ]; then
@@ -39,17 +33,13 @@ else
     between=$(git log --format='%h %s' -n 5 "$sha" 2> /dev/null)
     since="No earlier green run is known. The latest commits:"
 fi
-if [ "$kind" = macos ]; then
-    body=$(printf 'The macOS jobs (release and ASan/UBSan, with the CD data) failed on main at %s.\n\nRun: %s\n\n%s\n\n%s\n\nA red commit is not releasable (release.yml asks for this workflow). The fix or the revert goes first in the queue.\n' "$short" "$url" "$since" "$between")
-else
-    jobs=
-    case ${RUN_ID:-} in
-    '' | *[!0-9]*) ;;
-    *) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- " + .name + (if .conclusion == "cancelled" then " (cancelled)" else "" end)' 2> /dev/null | head -30) ;;
-    esac
-    [ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
-    body=$(printf "The night's full Gate (leaks, both Macs with the menus, the packages) failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\nA red night does not hold the queue; it has to be understood before the next release. owner: the maintainers assign\n" "$short" "$url" "$jobs" "$since" "$between")
-fi
+jobs=
+case ${RUN_ID:-} in
+'' | *[!0-9]*) ;;
+*) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- " + .name + (if .conclusion == "cancelled" then " (cancelled)" else "" end)' 2> /dev/null | head -30) ;;
+esac
+[ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
+body=$(printf "The night's full Gate (leaks, both Macs with the menus, the packages) failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\nA red night does not hold the queue; it has to be understood before the next release. owner: the maintainers assign\n" "$short" "$url" "$jobs" "$since" "$between")
 open=$($gh issue list $repo_args --state open --search "$prefix in:title" --json number,title -q "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty" 2> /dev/null)
 case $open in '' | *[!0-9]*) open= ;; esac
 if [ -n "$open" ]; then

@@ -480,7 +480,7 @@ has "$mac" "  group: macos-main"
 grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *true' && fail "macos-main.yml cancels the run in progress: a landing every half hour would cancel every run and none would finish"
 grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *false' || fail "macos-main.yml has no cancel-in-progress: false"
 # it builds both macOS configurations and saves their ccache, and nothing else: no test, no CD data, no secret, no issue (the night's Gate and Validate are where macOS is tested)
-grep -v '^ *#' "$mac" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write|macos_main_issue' && fail "macos-main.yml still tests, reads the CD data or a secret, or opens an issue"
+grep -v '^ *#' "$mac" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write' && fail "macos-main.yml still tests, reads the CD data or a secret, or opens an issue"
 has "$mac" "    runs-on: macos-15"
 has "$mac" "        build: [sanitizers, tests]"
 has "$mac" "      - name: Restore the ccache"
@@ -489,7 +489,7 @@ has "$mac" "          key: ccache-macos-15-\${{ matrix.cache }}-\${{ github.sha 
 awk '/^      - name: Build$/ { b = 1; next } b && /actions\/cache\/save/ { ok = 1; exit } END { exit !ok }' "$mac" || fail "macos-main.yml does not save the ccache after the build"
 grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "macos-main.yml has a job named gate: the check main requires is gate.yml's"
 has "$rel" "Validate"
-# the issue (macos_main_issue.sh): one for a red commit, a comment on the open one for the next
+# the fake gh of the night's issue (red_issue.sh): its calls go to $W/asked
 cat > "$work/gh_issue" <<'SH'
 #!/bin/sh
 echo "$*" >> "$W/asked"
@@ -505,17 +505,6 @@ case "$*" in
 esac
 SH
 chmod +x "$work/gh_issue"
-issue() {   # issue ENV...: macos_main_issue.sh on $sha; its status in $rc, its output in $out
-    rm -f "$work/asked"
-    out=$(cd "$repo" && env W="$work" GH="$work/gh_issue" SHA=$sha RUN_URL=https://example.invalid/run/1 REPO=o/r "$@" sh "$repo/tools/macos_main_issue.sh" 2>&1)
-    rc=$?
-}
-issue
-[ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e '--title macOS on main is red at 11111111' "$work/asked" || fail "a red main commit did not open an issue (status $rc): $out $(cat "$work/asked")"
-issue FAKE_OPEN=7
-[ $rc -eq 0 ] && grep -q '^issue comment 7 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "an open issue was not added to (status $rc): $out $(cat "$work/asked")"
-issue SHA=xyz
-[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a commit that is no hash was taken (status $rc): $out"
 
 # validate.yml: by hand only, the plan decides, `slow` is off by default, the Macs run the CD's tests in 2 shards, Windows builds and tests, and `result` sums them up; no job is named gate
 val=$repo/.github/workflows/validate.yml
@@ -545,7 +534,7 @@ has "$cm" '[A-Za-z0-9_.-]+'
 has "$cm" 'tnfs_cost_whole GREATER_EQUAL 50'
 has "$cm" 'if(TEST ${t})'
 
-# the night's issue (red_issue.sh, KIND=night, from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
+# the night's issue (red_issue.sh, KIND=night, the only kind: macos-main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
 # a comment on the open one when a night is red again; no issue for a date or a commit that is not one
 gate=$repo/.github/workflows/gate.yml
 awk '/^  night-report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[gate\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.gate.result == .failure./ { f = 1 } on && /needs.gate.result == .cancelled./ { c = 1 } on && /issues: write/ { w = 1 } on && /KIND: night/ { k = 1 } on && /sh tools\/red_issue.sh/ { r = 1 } END { exit !(n && s && f && c && w && k && r) }' "$gate" ||
@@ -572,6 +561,9 @@ night FAKE_OPEN=9
 [ $rc -eq 0 ] && grep -q '^issue comment 9 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "a second red night did not add to the open issue (status $rc): $out $(cat "$work/asked")"
 night DATE=5-12-2026
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a date that is not YYYY-MM-DD was taken (status $rc): $out"
+night KIND=macos
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a KIND of the removed macos path was taken (status $rc): $out"
+[ ! -e "$repo/tools/macos_main_issue.sh" ] || fail "tools/macos_main_issue.sh is back: nothing calls it"
 night SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
 
