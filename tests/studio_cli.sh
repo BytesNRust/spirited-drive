@@ -134,9 +134,19 @@ p=$(find_one DVIPER.PBS)
 "$studio" validate --check-install "$work/inst" >"$work/v.out" 2>&1 && fail "a writable CARSPECS was accepted: $(cat "$work/v.out")"
 grep -q "MOD.CARSPECS_WRITABLE" "$work/v.out" || fail "the writable CARSPECS is not reported"
 "$studio" validate "$work/inst" >/dev/null 2>&1 || fail "without --check-install a writable CARSPECS must not matter"
-chmod a-w "$work/inst/SIMDATA/CARSPECS"
-"$studio" validate --check-install "$work/inst" >"$work/v.out" 2>&1 || fail "a read-only CARSPECS was refused: $(cat "$work/v.out")"
-chmod u+w "$work/inst/SIMDATA/CARSPECS"
+# can this system make a folder unwritable for us? Not as root, and not through MSYS2 on Windows (NTFS ignores the mode bits): the refusal cases below are skipped there, said, not failed
+readonly_works() {
+    chmod a-w "$1" || return 1
+    if ( : > "$1/.probe" ) 2> /dev/null; then rm -f "$1/.probe"; chmod 755 "$1"; return 1; fi
+    chmod 755 "$1"
+}
+if readonly_works "$work/inst/SIMDATA/CARSPECS"; then
+    chmod a-w "$work/inst/SIMDATA/CARSPECS"
+    "$studio" validate --check-install "$work/inst" >"$work/v.out" 2>&1 || fail "a read-only CARSPECS was refused: $(cat "$work/v.out")"
+    chmod u+w "$work/inst/SIMDATA/CARSPECS"
+else
+    echo "skip: a read-only folder is still writable here (root, or Windows): the read-only CARSPECS is not tried"
+fi
 
 # 6. slots: replace a track in a mod directory, undo it, and the directory is as it was (AC7)
 tri3=$(find_one TR3.TRI)
