@@ -3,7 +3,7 @@
 # What a run of gate.yml does, as lines for GITHUB_OUTPUT: run, full, macos, leaks, runners (the Macs), packages (Build Test too) and slow (the tests labelled `slow`, tests/ci/costs-release.txt's 50 s and more, run). A full run (the nightly one, or `full` by hand) has every option on.
 # A nightly one runs nothing when this commit already has a green full Gate (an unchanged main); a red one, or one that cannot be asked about, runs again.
 # A merge queue group (EVENT merge_group) gets no slow tests, except when it touches the network (what the long net_* scripts test: game/net, the link and net_* files of the game, the race's net and
-# session files, tests/net_*, tests/link_*, tools/link_*) or cannot be compared with its base: never skipped on a doubt. Every other event runs them. A merge queue group never gets the packages: the queue uses no Mac (the packages' macOS job is one). They are built in the nightly full Gate and by Build Test (build-test.yml).
+# session files, the input tick and the start of a race that the network games go through, tests/net_*, tests/link_*, tools/link_*) or cannot be compared with its base: never skipped on a doubt. Every other event runs them. A merge queue group never gets the packages: the queue uses no Mac (the packages' macOS job is one). They are built in the nightly full Gate and by Build Test (build-test.yml).
 # usage: gate_plan.sh      from the environment: EVENT (github.event_name), FULL, MACOS, LEAKS (true or anything else), BASE_SHA (the group's base), GITHUB_SHA; GH as gate_full_green.sh
 set -u
 full=false macos=false leaks=false run=true packages=false slow=true
@@ -21,7 +21,8 @@ elif [ "${EVENT:-}" = merge_group ]; then
     slow=false
     if git fetch -q --depth=1 origin "${BASE_SHA:-}" 2> /dev/null &&
         changed=$(git diff --name-only "${BASE_SHA:-}" "${GITHUB_SHA:-HEAD}" -- game/net 'game/frontend/net_*' 'game/frontend/link_*' game/frontend/central_glue_net_setup.c game/frontend/menu_glue_network.c \
-            'game/race/race_net*' 'game/race/race_session.*' 'game/race/session_rules.*' 'tests/net_*' 'tests/link_*' 'tools/link_*' tools/free_udp_ports.py); then
+            'game/race/race_net*' 'game/race/race_session.*' 'game/race/session_rules.*' 'tests/net_*' 'tests/link_*' 'tools/link_*' tools/free_udp_ports.py \
+            game/race/input_tick.c game/viewer/drive_input.c game/race/race_from_menu.c game/main.c); then
         [ -z "$changed" ] || slow=true
     else
         slow=true
