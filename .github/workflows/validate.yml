@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: validate-${{ github.sha }}   # one run for a commit; a second one by hand waits and finds the first one's result
+  group: validate-${{ github.event_name }}-${{ github.sha }}   # one run for a commit; a second one by hand waits and finds the first one's result. The event is in the name: a called Validate takes its caller's context, and a caller's group of the same name would make it wait for itself
 
 jobs:
   plan:
