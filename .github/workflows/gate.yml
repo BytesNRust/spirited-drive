@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh: main's required check "gate" counts only a run that a push started), in the merge queue (merge_group) and by hand; ctest with the CD data in Release (5 shards) and with
-# AddressSanitizer + UndefinedBehaviorSanitizer (12 shards), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
+# AddressSanitizer + UndefinedBehaviorSanitizer (12 shards; a queue group runs the sanitizers only, in 8, without the slow tests: tools/gate_plan.sh), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
 # main's ruleset wants it green on the pushed commit, so it passes only with every job (macOS among them, outside the queue), and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
 # The queue's group runs on Linux only (release, ASan/UBSan and the pictures; the Linux and Windows Checks run beside it): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
 # macOS is tested after the merge by Validate (validate.yml, by hand on a commit), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for one of them (macos-main.yml only builds and saves the macOS caches).
@@ -73,6 +73,7 @@ jobs:
       runners: ${{ steps.plan.outputs.runners }}
       packages: ${{ steps.plan.outputs.packages }}
       slow: ${{ steps.plan.outputs.slow }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
@@ -93,24 +94,8 @@ jobs:
     if: needs.plan.outputs.run == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        build: [release, asan]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-        exclude:
-          - { build: release, shard: 6 }
-          - { build: release, shard: 7 }
-          - { build: release, shard: 8 }
-          - { build: release, shard: 9 }
-          - { build: release, shard: 10 }
-          - { build: release, shard: 11 }
-          - { build: release, shard: 12 }
-        include:
-          - build: release
-            shards: 5
-            cmake: -DCMAKE_BUILD_TYPE=Release
-          - build: asan
-            shards: 12
-            cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread"
+      # the plan's shards (tools/gate_plan.sh): a queue group runs the sanitizers in 8, every other run the release build in 5 and the sanitizers in 12. The fallback is for a pull request, whose plan is skipped: the job is too
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix || '{"include":[{"build":"asan","shard":1,"shards":1}]}') }}
     name: gate · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }} · shard ${{ matrix.shard }}   # the names Nightly Checks uses; the matrix words stay (tests/ci/costs-*.txt)
     runs-on: ubuntu-24.04
     permissions:
@@ -149,7 +134,13 @@ jobs:
         if: needs.plan.outputs.leaks == 'true'
         run: grep -rl 'detect_leaks=0' tests tools | xargs sed -i 's/detect_leaks=0/detect_leaks=1/g'
       - name: Configure
-        run: nix develop -c cmake -S . -B build -G Ninja ${{ matrix.cmake }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: |
+          if [ "${{ matrix.build }}" = release ]; then
+            flags=(-DCMAKE_BUILD_TYPE=Release)
+          else
+            flags=(-DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread")
+          fi
+          nix develop -c cmake -S . -B build -G Ninja "${flags[@]}" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         run: |
           set -o pipefail
