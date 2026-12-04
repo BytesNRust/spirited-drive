@@ -45,10 +45,10 @@ else
     jobs=
     case ${RUN_ID:-} in
     '' | *[!0-9]*) ;;
-    *) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure") | "- " + .name' 2> /dev/null | head -30) ;;
+    *) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- " + .name + (if .conclusion == "cancelled" then " (cancelled)" else "" end)' 2> /dev/null | head -30) ;;
     esac
     [ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
-    body=$(printf "The night's full Gate (leaks, both Macs with the menus, the packages) failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\nA red night does not hold the queue; it has to be understood before the next release. owner: tnfs-35 assigns\n" "$short" "$url" "$jobs" "$since" "$between")
+    body=$(printf "The night's full Gate (leaks, both Macs with the menus, the packages) failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\nA red night does not hold the queue; it has to be understood before the next release. owner: the maintainers assign\n" "$short" "$url" "$jobs" "$since" "$between")
 fi
 open=$($gh issue list $repo_args --state open --search "$prefix in:title" --json number,title -q "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty" 2> /dev/null)
 case $open in '' | *[!0-9]*) open= ;; esac

@@ -490,11 +490,11 @@ jobs:
           test "${{ needs.test-macos.result }}" = "$want"
           test "${{ needs.packages.result }}" = "${{ needs.plan.outputs.packages == 'true' && 'success' || 'skipped' }}"
 
-  # a red night: an issue with the failed jobs and the commits since the last green full Gate (tools/red_issue.sh KIND=night; a comment on the open one when a night is red again). Only the schedule: a
+  # a red night (the gate job failed, or was cancelled with its run): an issue with the failed and cancelled jobs and the commits since the last green full Gate (tools/red_issue.sh KIND=night; a comment on the open one when a night is red again). Only the schedule: a
   # run by hand or a queue group has its own watcher. No secrets, no data: the job lists job names and commit subjects, nothing of any test's output (the issue is public, and so is the log).
   night-report:
     needs: [gate]
-    if: always() && github.event_name == 'schedule' && needs.gate.result == 'failure'
+    if: always() && github.event_name == 'schedule' && (needs.gate.result == 'failure' || needs.gate.result == 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

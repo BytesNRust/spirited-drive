@@ -496,7 +496,12 @@ echo "$*" >> "$W/asked"
 case "$*" in
 "run list"*) [ -z "${FAKE_LAST:-}" ] || echo "$FAKE_LAST" ;;
 "issue list"*) [ -z "${FAKE_OPEN:-}" ] || echo "$FAKE_OPEN" ;;
-"run view"*) [ -z "${FAKE_JOBS:-}" ] || printf '%s\n' "$FAKE_JOBS" ;;
+"run view"*)   # FAKE_JOBS_JSON: the run's jobs as JSON, filtered with the -q the script gave (jq); FAKE_JOBS: lines as that filter would print
+    if [ -n "${FAKE_JOBS_JSON:-}" ]; then
+        q= prev=
+        for a in "$@"; do [ "$prev" = -q ] && q=$a; prev=$a; done
+        printf '%s' "$FAKE_JOBS_JSON" | jq -r "$q"
+    elif [ -n "${FAKE_JOBS:-}" ]; then printf '%s\n' "$FAKE_JOBS"; fi ;;
 esac
 SH
 chmod +x "$work/gh_issue"
@@ -543,8 +548,8 @@ has "$cm" 'if(TEST ${t})'
 # the night's issue (red_issue.sh, KIND=night, from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
 # a comment on the open one when a night is red again; no issue for a date or a commit that is not one
 gate=$repo/.github/workflows/gate.yml
-awk '/^  night-report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[gate\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.gate.result == .failure./ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: night/ { k = 1 } on && /sh tools\/red_issue.sh/ { r = 1 } END { exit !(n && s && f && w && k && r) }' "$gate" ||
-    fail "gate.yml's job night-report does not open the issue when a night's gate fails (needs: [gate], schedule only, needs.gate.result == failure, issues: write, KIND: night, tools/red_issue.sh)"
+awk '/^  night-report:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[gate\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.gate.result == .failure./ { f = 1 } on && /needs.gate.result == .cancelled./ { c = 1 } on && /issues: write/ { w = 1 } on && /KIND: night/ { k = 1 } on && /sh tools\/red_issue.sh/ { r = 1 } END { exit !(n && s && f && c && w && k && r) }' "$gate" ||
+    fail "gate.yml's job night-report does not open the issue when a night's gate fails (needs: [gate], schedule only, needs.gate.result == failure or cancelled, issues: write, KIND: night, tools/red_issue.sh)"
 [ "$(grep -c 'issues: write' "$gate")" -eq 1 ] || fail "gate.yml grants issues: write outside night-report"
 night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, its output in $out
     rm -f "$work/asked"
@@ -553,9 +558,14 @@ night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, 
 }
 night FAKE_JOBS='- gate · sanitizers · shard 4'
 [ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The night's full Gate is red on 2026-12-05" "$work/asked" || fail "a red night did not open an issue (status $rc): $out $(cat "$work/asked")"
-grep -qF -e '- gate · sanitizers · shard 4' "$work/asked" && grep -qF -e 'owner: tnfs-35 assigns' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
+grep -qF -e '- gate · sanitizers · shard 4' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
 grep -q '@' "$work/asked" && fail "the night's issue mentions someone with @: $(grep '@' "$work/asked")"
 grep -qF -e 'gate.yml' "$work/asked" && grep -qF -e 'run view 4242' "$work/asked" || fail "the night's issue did not look for the last green full Gate and the run's jobs: $(cat "$work/asked")"
+if command -v jq > /dev/null 2>&1; then   # the filter itself: a failed job, a cancelled one marked, a passed one left out
+    night FAKE_JOBS_JSON='{"jobs":[{"name":"A job","conclusion":"failure"},{"name":"B mac","conclusion":"cancelled"},{"name":"C ok","conclusion":"success"}]}'
+    grep -qF -e '- A job' "$work/asked" && grep -qF -e '- B mac (cancelled)' "$work/asked" && ! grep -qF -e 'C ok' "$work/asked" ||
+        fail "the night's issue does not list a failed and a cancelled job and only those: $(cat "$work/asked")"
+fi
 night
 grep -qF -e 'could not be listed' "$work/asked" || fail "a night whose jobs cannot be listed did not say so: $(cat "$work/asked")"
 night FAKE_OPEN=9
