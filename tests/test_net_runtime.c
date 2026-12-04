@@ -536,6 +536,8 @@ static void test_kill_service_with_links_up(void)
     CHECK_EQ_INT(client_left_the_game(), 1);
     net_runtime_kill_service(&client, &cs.s);
     CHECK_EQ_INT(cs.s.word_a4, 0);   /* the host's goodbye closed its link */
+    net_runtime_shutdown(&client);   /* the client's end of the link is still open (nothing closed `ch`): closed here, not left to be forgotten by the next start_pair's memset */
+    net_runtime_shutdown(&host);
 
     start_pair(0);   /* a link counted that nothing closes (a kill from inside a delivery): given up, not waited on for ever */
     cs.s.word_a4 = 1;
