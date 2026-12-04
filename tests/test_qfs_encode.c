@@ -5,6 +5,7 @@
  * packed file there is unpacked, re-packed and compared. */
 #include "formats/qfs.h"
 #include "test.h"
+#include "test_args.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -179,6 +180,7 @@ static void test_cd(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    if (test_args_expand(&argc, &argv) < 0) return 1;   /* "@list": the CD's file list in a file */
     test_small();
     test_repeats_compress();
     test_offsets_and_lengths();
