@@ -14,13 +14,22 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hudcycle.XXXXXX")
 # then one second for the frame it draws. Stock's F7 is the exe's and logs nothing: its pauses are long.
 restomod_script="0:WAIT:mark:race_keys:60,1000:SHOT:c0,1000:F7,0:WAIT:mark:hud_press=1:30,1000:SHOT:c1,1000:F7,0:WAIT:mark:hud_press=2:30,1000:SHOT:c2,1000:F7,0:WAIT:mark:hud_press=3:30,1000:SHOT:c3,1000:F7,0:WAIT:mark:hud_press=4:30,1000:SHOT:c4"
 stock_script="0:WAIT:mark:race_keys:60,1000:SHOT:c0,2000:F7,3000:SHOT:c1,2000:F7,3000:SHOT:c2,2000:F7,3000:SHOT:c3,2000:F7,3000:SHOT:c4"
+# The game stays up in the drive when the script is done: it used to be stopped by `timeout 100` (so every run took 200 s, and a runner slower than that lost the last pictures).
+# Now it is stopped once its log says the script is done (the script's own waits bound it: 60 s + 30 s a press), with 600 s as the last resort.
+ended=0
+fail_note() { echo "FAIL: $*"; echo "GATE-LOG: hud_cycle_walk: $*"; ended=1; }
 for mode in restomod stock; do
   script=$restomod_script; [ "$mode" = stock ] && script=$stock_script
   mkdir -p "$work/$mode/user" "$work/$mode/shots"
   printf 'profile=%s\npsx_dir=\n' "$mode" > "$work/$mode/user/port.cfg"
-  (cd "$work/$mode" && TNFS_VIEW=2 TNFS_SHOT_DIR="$work/$mode/shots" TNFS_INPUT_SETTLE=1 TNFS_INPUT_KEYS_APART=1 TNFS_NO_SEND=1 TNFS_AUTOPILOT=1 \
+  (cd "$work/$mode" && exec env TNFS_VERBOSE=1 TNFS_VIEW=2 TNFS_SHOT_DIR="$work/$mode/shots" TNFS_INPUT_SETTLE=1 TNFS_INPUT_KEYS_APART=1 TNFS_NO_SEND=1 TNFS_AUTOPILOT=1 \
     TNFS_INPUT_SCRIPT="$script" \
-    SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/$mode/pref" timeout -k 5 100 "$bin" --data "$original" --user "$work/$mode/user" --drive TR3 --node 300 > "$work/$mode/log" 2>&1)
+    SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/$mode/pref" timeout -k 5 600 "$bin" --data "$original" --user "$work/$mode/user" --drive TR3 --node 300 > "$work/$mode/log" 2>&1) &
+  pid=$!
+  n=0
+  while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/$mode/log" 2> /dev/null && [ "$n" -lt 600 ]; do sleep 1; n=$((n + 1)); done
+  pkill -TERM -P "$pid" 2> /dev/null; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
+  grep -aq "input script: done" "$work/$mode/log" || fail_note "$mode: the script did not run to its end after $n s: $(grep -a 'input script' "$work/$mode/log" | tail -2 | tr '\n' ' ')"
 done
 python3 -I - "$work" << 'PY'
 import os, sys
@@ -67,4 +76,5 @@ sys.exit(fails)
 PY
 rc=$?
 find "$work" -delete
+[ "$ended" = 0 ] || rc=1
 exit $rc
