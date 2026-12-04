@@ -870,5 +870,6 @@
 120.0 hud_cycle_walk
 200.0 net_warrior_host_off
 5.0 pids_helper
+1.0 abs_drive_letter
 4.0 script_key_hold
 0.5 link_or_copy

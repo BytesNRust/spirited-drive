@@ -21,7 +21,7 @@
 #          (segment, track, best totals) and Control Central again; race_records_tracks2.dat is made.
 # usage: edition_menus.sh TNFS REPO ORIGINAL_DIR [PART [STUDIO]] (no PART: menus modes race, in turn). KEEP=1 keeps the scratch folder.
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
 tnfs=$(abs "$1")
 orig=$(abs "$3")
 parts=${4:-menus modes race}

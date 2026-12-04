@@ -4,7 +4,7 @@
 # triangle, a gap or the centring more than a pixel off the CD's fails. The labels (E2): RECORDS' DONE, ui_kit_label_check.py (height, mixed edges). It reads the CD's game data, so without one
 # it is a skip (exit 77, ctest's SKIP_RETURN_CODE), which is what the CI jobs do. It needs nothing else but sh and python3 (standard library only; no ImageMagick, no Pillow): a missing tool fails, it is never a skip. Run by ctest as ui_kit_check; KEEP=1 keeps the pictures' folder.
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from a scratch folder
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from a scratch folder
 tnfs=$(abs "$1")
 repo=$(abs "$2")
 orig=$(abs "$3")

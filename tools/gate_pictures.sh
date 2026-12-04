@@ -12,7 +12,7 @@ set -u
 ref=${1:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
 build=${2:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
 work=${3:?usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR}
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 [ "$ref" = - ] || ref=$(abs "$ref")
 build=$(abs "$build")
 work=$(abs "$work")

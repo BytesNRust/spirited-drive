@@ -9,7 +9,7 @@
 # The three races run their clock four times faster (TNFS_CLOCK_RATE: the same steps and results; no key is sent while a race runs).
 # usage: tweak_race_facts.sh TNFS REPO ORIGINAL_DIR [PART [WORK]]
 set -u
-abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 tnfs=$(abs "$1")
 repo=$(abs "$2")
 orig=$(abs "$3")
