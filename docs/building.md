@@ -77,6 +77,7 @@ Every test carries two labels, a layer and a product, so a run can pick a set: `
 or starts the two); repeat `-L` to combine (`-L unit -L editor`). The labels are set at the end of `CMakeLists.txt` from what each test is: a binary
 is unit, a script integration, and the slow scripts are named in `TNFS_E2E_TESTS` there (add a new long script to that list). `cmake` prints
 `ctest labels: no layer for: …` if a test has none.
+A third label, `slow`, marks the tests that take 50 s or more in `tests/ci/costs-release.txt` (read when `cmake` configures, and a configure dependency, so a refreshed costs file moves the label): `ctest -LE slow` leaves them out and `ctest -L slow` runs only them. `cmake` prints how many it labelled.
 
 A sanitizer build is a separate build directory configured with the flags in `CMAKE_C_FLAGS`, for example
 `cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"`; the tests that
