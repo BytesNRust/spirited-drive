@@ -103,7 +103,7 @@ if readonly_works "$work/r/data/car_masks/LDiabl"; then
     cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "a failed Apply left the colors in the repo's table"
     diff -r "$work/r/data/car_masks/LDiabl" "$work/masks.before" >/dev/null 2>&1 || fail "a failed Apply left a mask changed in the repo"
 else
-    echo "skip: a read-only folder is still writable here (root, or Windows): the failed Apply is not tried"
+    echo "SKIPPED-PART: editor_tweak_list: a read-only folder is still writable here (root, or Windows): the failed Apply is not tried"
 fi
 
 # an old workspace: a car exported the old way, no tweaks/: the list says so; Open makes the tweak and leaves the old folder as it was

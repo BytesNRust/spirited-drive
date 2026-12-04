@@ -145,7 +145,7 @@ if readonly_works "$work/inst/SIMDATA/CARSPECS"; then
     "$studio" validate --check-install "$work/inst" >"$work/v.out" 2>&1 || fail "a read-only CARSPECS was refused: $(cat "$work/v.out")"
     chmod u+w "$work/inst/SIMDATA/CARSPECS"
 else
-    echo "skip: a read-only folder is still writable here (root, or Windows): the read-only CARSPECS is not tried"
+    echo "SKIPPED-PART: studio_cli: a read-only folder is still writable here (root, or Windows): the read-only CARSPECS is not tried"
 fi
 
 # 6. slots: replace a track in a mod directory, undo it, and the directory is as it was (AC7)
