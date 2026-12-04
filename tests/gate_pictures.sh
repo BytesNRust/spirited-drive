@@ -142,5 +142,13 @@ has_gate() { grep -qF -e "$1" "$repo/.github/workflows/gate.yml" || fail "gate.y
 [ "$(grep -c 'run: sh tools/ci_gate_notes.sh build' "$repo/.github/workflows/gate.yml")" -eq 2 ] || fail "gate.yml does not run ci_gate_notes in both test jobs"
 [ "$(grep -A1 'Why a test failed' "$repo/.github/workflows/gate.yml" | grep -c 'if: always()')" -eq 2 ] || fail "the gate notes do not run after a failed ctest"
 
+# the picture tools run under MSYS2, where there is no zsh: POSIX sh, and the Gate runs them with sh by default (the zsh ones were golden_frames, frame_compare, menu_compare)
+for t in gate_pictures golden_frames frame_compare menu_compare; do
+    [ "$(head -1 "$repo/tools/$t.sh")" = '#!/bin/sh' ] || fail "tools/$t.sh is not a #!/bin/sh script"
+    sh -n "$repo/tools/$t.sh" || fail "tools/$t.sh does not parse as POSIX sh"
+    grep -v '^ *#' "$repo/tools/$t.sh" | grep -qE 'zsh|\[\[ |print -' && fail "tools/$t.sh has a zsh-ism"
+done
+grep -q '^sh=${GATE_SH:-sh}$' "$repo/tools/gate_pictures.sh" || fail "tools/gate_pictures.sh does not run its checks with sh by default"
+
 [ "$failures" -eq 0 ] && echo "gate_pictures: ok"
 exit "$failures"
