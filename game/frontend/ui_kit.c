@@ -89,6 +89,24 @@ int ui_fit(const char *text, int max_w, UiFitMode mode, const UiSize *sizes, int
     return added_card_name_fit(whole, max_w, fit_measure, &at, out, size);
 }
 
+static int note_measure(void *ctx, const char *text, int num, int den)
+{
+    const UiNoteOps *const o = ctx;
+    return o->width(o->ctx, text, num, den);
+}
+
+void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y, int max_w)
+{
+    static const UiSize NOTE = { UI_NOTE_NUM, UI_NOTE_DEN };
+    if (o == NULL || o->draw == NULL || text == NULL || text[0] == '\0') return;
+    if (max_w <= 0 || o->width == NULL) {
+        o->draw(o->ctx, colour, text, x, y, NOTE.num, NOTE.den);
+        return;
+    }
+    char shown[FIT_MAX];
+    if (ui_fit(text, max_w, UI_FIT_CUT, &NOTE, 1, note_measure, (void *)o, shown, sizeof shown, NULL)) o->draw(o->ctx, colour, shown, x, y, NOTE.num, NOTE.den);
+}
+
 /* the count's words at the buttons' size when the screen can draw them so, else at 1/1 through its plain text slots */
 static int scaled_ok(const PageNavOps *o)
 {

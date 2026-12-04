@@ -1,4 +1,5 @@
 /* The Control Central glue's plus text and own panel: the port's text and dark panels over the original menus' art (central_glue.c's fifth part). */
+#include "game/frontend/ui_kit.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/sys/mod_set.h"
 
@@ -171,17 +172,24 @@ void own_plus_text_scaled(void *ctx, int32_t style_id, const char *text, int32_t
     text_draw_smooth(text, x, y, num, den);
 }
 
-/* port: a small note over the Graphics-style background: own_plus_text's cover, at 3/5 of the size */
-void cg_own_note_text(void *ctx, const char *text, int32_t x, int32_t y)
+/* port: a small note over the Graphics-style background: own_plus_text's cover, at the kit's note size (ui_note) */
+static void own_note_draw(void *ctx, uint32_t colour, const char *text, int x, int y, int num, int den)
 {
-    enum { NUM = 3, DEN = 5, MARGIN = 2, SHADOW_ROOM = 6 };
+    enum { MARGIN = 2, SHADOW_ROOM = 6 };
+    (void)colour;
     if (own_shape != NULL) {
-        const int w = text_width_scaled(text, NUM, DEN) + MARGIN + SHADOW_ROOM, h = text_line_height() * NUM / DEN + MARGIN + SHADOW_ROOM;
+        const int w = text_width_scaled(text, num, den) + MARGIN + SHADOW_ROOM, h = text_line_height() * num / den + MARGIN + SHADOW_ROOM;
         uint8_t *const cover = malloc(CONFIG_BGND_SHAPE_HEADER + (size_t)w * h);
         if (cover != NULL && config_bgnd_shape(own_pixels, x - MARGIN, y - MARGIN, w, h, cover) != 0) ea_blit_own(cover);
         free(cover);
     }
-    glue_plus_text_scaled(ctx, 0, text, x, y, NUM, DEN);
+    glue_plus_text_scaled(ctx, 0, text, x, y, num, den);
+}
+
+void cg_own_note_text(void *ctx, const char *text, int32_t x, int32_t y)
+{
+    const UiNoteOps ops = { ctx, own_note_draw, NULL };
+    ui_note(&ops, 0, text, x, y, 0);
 }
 
 /* port: the titles in the original titles' letters (title_art.h), cut from the CD the first time each is drawn and

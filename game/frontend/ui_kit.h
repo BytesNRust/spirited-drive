@@ -46,6 +46,15 @@ typedef int (*UiMeasure)(void *ctx, const char *text, int num, int den);
 int ui_fit(const char *text, int max_w, UiFitMode mode, const UiSize *sizes, int count, UiMeasure measure, void *ctx, char *out, int size,
            UiSize *used);
 
+/* E10, a small note: `text` at UI_NOTE_NUM/UI_NOTE_DEN, its line top at (x, y), in `colour` (a screen that draws every note in one style ignores it). `max_w` > 0 cuts it with "..." (UI_FIT_CUT)
+ * to that width; 0 leaves it whole. `draw` puts a run at that size; `width` measures one. */
+typedef struct {
+    void *ctx;
+    void (*draw)(void *ctx, uint32_t colour, const char *text, int x, int y, int num, int den);
+    int (*width)(void *ctx, const char *text, int num, int den);
+} UiNoteOps;
+void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y, int max_w);
+
 /* the pager "< label >" of E4: a triangle on each side that has somewhere to go, the `lit` one yellow (page_nav_lit's answer: 1 the
  * left, 2 the right). Without triangles from the screen, the text "< label >". */
 void ui_pager(const PageNavOps *o, const char *label, int has_left, int has_right, int lit);

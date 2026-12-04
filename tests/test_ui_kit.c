@@ -4,6 +4,7 @@
 #include "game/sys/text_soft.h"
 #include "test.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* the box of a mask's solid pixels */
@@ -224,6 +225,46 @@ static void test_the_shadow_is_two_strips_with_a_square_corner(void)
     CHECK_EQ_INT(s[0].w * s[0].h + s[1].w * s[1].h, 288 * 130 - (288 - UI_TILE_SHADOW) * (130 - UI_TILE_SHADOW));
 }
 
+/* a small note (E10): drawn at 3/5 where it is told, cut with "..." only when given a width it does not fit */
+typedef struct { char text[64]; int x, y, num, den, calls; uint32_t colour; } NoteSeen;
+
+static void note_draw(void *ctx, uint32_t colour, const char *text, int x, int y, int num, int den)
+{
+    NoteSeen *const n = ctx;
+    snprintf(n->text, sizeof n->text, "%s", text);
+    n->x = x, n->y = y, n->num = num, n->den = den, n->colour = colour, n->calls++;
+}
+
+static int note_width(void *ctx, const char *text, int num, int den)
+{
+    (void)ctx;
+    return (int)strlen(text) * 6 * num / den;   /* a 6 px glyph at the size */
+}
+
+static void test_a_note_is_three_fifths_where_it_is_told(void)
+{
+    NoteSeen seen;
+    memset(&seen, 0, sizeof seen);
+    const UiNoteOps ops = { &seen, note_draw, note_width };
+    ui_note(&ops, 0xfccc00, "only when cheat enabled", 150, 340, 0);
+    CHECK_EQ_INT(seen.calls, 1);
+    CHECK(strcmp(seen.text, "only when cheat enabled") == 0);
+    CHECK_EQ_INT(seen.x, 150);
+    CHECK_EQ_INT(seen.y, 340);
+    CHECK_EQ_INT(seen.num, UI_NOTE_NUM);
+    CHECK_EQ_INT(seen.den, UI_NOTE_DEN);
+    CHECK_EQ_INT(UI_NOTE_NUM * 5, UI_NOTE_DEN * 3);   /* the measured 3/5 */
+    CHECK_EQ_INT((int)seen.colour, 0xfccc00);
+    ui_note(&ops, 0, "short", 10, 20, 400);   /* it fits: left whole */
+    CHECK(strcmp(seen.text, "short") == 0);
+    ui_note(&ops, 0, "a note far too long for its place", 10, 20, 60);   /* it does not: cut with the dots, never wider than the room */
+    CHECK(strstr(seen.text, "...") != NULL);
+    CHECK(note_width(NULL, seen.text, UI_NOTE_NUM, UI_NOTE_DEN) <= 60);
+    const int calls = seen.calls;
+    ui_note(&ops, 0, "", 10, 20, 0);   /* nothing to say: nothing drawn */
+    CHECK_EQ_INT(seen.calls, calls);
+}
+
 int main(void)
 {
     test_the_foot_has_its_margins_and_a_centred_group();
@@ -242,5 +283,6 @@ int main(void)
     test_the_tile_metrics_are_the_cds();
     test_a_neighbour_stands_the_gap_from_the_frame();
     test_the_shadow_is_two_strips_with_a_square_corner();
+    test_a_note_is_three_fifths_where_it_is_told();
     return TEST_REPORT();
 }
