@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Validate: the Windows and macOS half of what a release needs, on any commit of main, by hand (Actions > Validate > Run workflow, on main). The queue's Gate is Linux only; this runs the tests
+# Validate: the Windows and macOS half of what a release needs, on any commit of main, by hand (Actions > Validate > Run workflow, on main) or called by the Nightly (nightly.yml, slow on). The queue's Gate is Linux only; this runs the tests
 # on Apple Silicon with the CD's data (release build, 2 shards) and the Windows build with its tests (no data). A plan job makes the run a no-op when the commit already has a green Validate
 # or a green full Gate (tools/validate_plan.sh; a run with `slow` is covered only by a green slow one or the full Gate), so asking twice costs nothing. `slow` is off by default: the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt, until the
 # ctest label `slow` replaces that list) are left out of the macOS shards; with it on they run too.
@@ -16,6 +16,13 @@ on:
         description: "The long net_* loopback scripts too (macOS shards)"
         type: boolean
         default: false
+  # the Nightly calls it (nightly.yml) with slow on: the night runs everything
+  workflow_call:
+    inputs:
+      slow:
+        description: "The long net_* loopback scripts too (macOS shards)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
