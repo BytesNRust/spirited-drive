@@ -2387,7 +2387,7 @@ if(NOT EMSCRIPTEN)
             if(quit_mode STREQUAL "pause")
                 set(quit_mode pausequit)
             endif()   # last_guest: lastguest
-            add_test(NAME net_quit_${quit_name} COMMAND env BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            add_test(NAME net_quit_${quit_name} COMMAND env BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=120
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
             set(quit_timeout 1200)
             if(quit_mode STREQUAL "joinafter")
@@ -2401,7 +2401,11 @@ if(NOT EMSCRIPTEN)
             list(GET three 0 three_name)
             list(GET three 1 three_mode)
             list(GET three 2 three_port)
-            add_test(NAME net_three_${three_name} COMMAND env CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            set(three_race 120)   # PROOF ONLY
+            if(three_mode STREQUAL "lostjoin")
+                set(three_race 900)
+            endif()
+            add_test(NAME net_three_${three_name} COMMAND env CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=${three_race}
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${three_mode} ${CMAKE_BINARY_DIR}/net_three_${three_name})
             set(three_timeout 1800)
             if(three_mode STREQUAL "lostjoin")
