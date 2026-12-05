@@ -81,6 +81,28 @@ run queue.yml 2026-12-05T01:00:00Z "$c1" "$Q" merge_group
 ref
 want "$c1" "runs that are not on main were taken"
 
+# a green run of a commit that is not in this history is skipped: the newest one that is, is taken (a discarded queue group is a commit of no branch)
+off=$(git -C "$work/r" commit-tree -m off "$(git -C "$work/r" rev-parse "HEAD^{tree}")")
+clear
+run queue.yml 2026-12-05T05:00:00Z "$off" "$Q" merge_group
+run nightly.yml 2026-12-05T02:00:00Z "$c2" main schedule
+ref
+want "$c2" "a newer green run off the history was taken"
+clear
+run queue.yml 2026-12-05T05:00:00Z "$c3" "$Q" merge_group
+run nightly.yml 2026-12-05T06:00:00Z "$off" main schedule
+ref
+want "$c3" "a newer green Nightly off the history was taken"
+clear
+run queue.yml 2026-12-05T05:00:00Z "$off" "$Q" merge_group
+ref
+[ $rc -ne 0 ] && ! printf '%s\n' "$out" | grep -q '^REF_BASE=' || fail "only a run off the history, yet a reference: $out"
+clear
+run queue.yml 2026-12-05T05:00:00Z "$c4" "$Q" merge_group
+run nightly.yml 2026-12-05T04:00:00Z "$off" main schedule
+ref
+want "$c4" "a green run on the history (the checkout itself) was not taken"
+
 # no green run anywhere (or gh cannot answer): no reference, never a guess
 clear
 ref
