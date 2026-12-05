@@ -118,9 +118,11 @@ static void drop_forget(void *ctx, uint32_t session, uint32_t name)
     drop_in(ctx);
 }
 
-/* port: the host gave this guest up (not a guest's own stand-in, kind 10): it stays out of the segments after */
+/* port: the host gave this guest up (not a guest's own stand-in, kind 10): it stays out of the segments after. Only in a race (the one that stands in): a guest
+ * dropped between races, with the game shut, has no stand-in word, and the game opens again with its seat free */
 static void gave_up(int16_t player)
 {
+    if (L->stand_in == NULL) return;
     if (player > 0 && player < RACE_NET_PLAYERS) L->lost[player] = 1;
 }
 

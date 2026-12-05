@@ -319,6 +319,7 @@ int link_reopen_after_race(void)
             port_log("tnfs net: not reopened, a guest left the race\n");
             return 0;
         }
+    memset(L->lost, 0, sizeof L->lost);   /* port: every seat is free again */
     if (net_runtime_open_game(&L->rt, &L->session.s) == 0) {
         port_log("tnfs net: the game would not open again\n");
         return 0;

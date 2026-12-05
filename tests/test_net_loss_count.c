@@ -101,6 +101,49 @@ static void test_the_host_still_leaves_when_every_machine_is_gone(void)
     CHECK_EQ_INT(menu_words.link_lost, 1);
 }
 
+/* the guests the host gave up in a race (0041019c is the race's: L->stand_in) stay out of the segments after (drive_run.c run_linked reads L->lost); a guest that
+ * stood itself in, and one dropped between races (the game shut, nothing stands in), do not */
+static int stood_in;
+static void race_stands_in(int16_t player) { stood_in = player; }
+
+static void test_a_guest_dropped_in_the_race_is_lost(void)
+{
+    racing_host();
+    L->stand_in = race_stands_in, stood_in = 0;
+    link_drop(GUEST);
+    CHECK_EQ_INT(L->lost[GUEST], 1);
+    CHECK_EQ_INT(stood_in, GUEST);
+    CHECK_EQ_INT(L->lost[SECOND], 0);
+}
+
+static void test_a_guest_whose_link_went_in_the_race_is_lost(void)
+{
+    racing_host();
+    L->stand_in = race_stands_in, stood_in = 0;
+    link_lost_link(0, link_at(1));
+    CHECK_EQ_INT(L->lost[SECOND], 1);
+    CHECK_EQ_INT(stood_in, SECOND);
+}
+
+static void test_a_guest_dropped_between_races_is_not_lost(void)
+{
+    racing_host();   /* no race: L->stand_in is NULL */
+    link_drop(GUEST);
+    CHECK_EQ_INT(L->lost[GUEST], 0);
+    link_lost_link(0, link_at(1));
+    CHECK_EQ_INT(L->lost[SECOND], 0);
+}
+
+static void test_a_guest_that_stood_itself_in_is_not_lost(void)
+{
+    racing_host();
+    L->stand_in = race_stands_in, stood_in = 0;
+    uint8_t block[RACE_NET_STANDIN_BLOCK] = { 10, 0, 0, 0, 1, 0 };   /* kind 10, the guest's own word (player 1: block[1 + 1]) set */
+    link_receive(link_at(0), block, sizeof block);
+    CHECK_EQ_INT(stood_in, GUEST);
+    CHECK_EQ_INT(L->lost[GUEST], 0);
+}
+
 /* a seat filled again (a new machine in the same entry) is a new machine: its loss counts */
 static void test_a_refilled_entry_counts_again(void)
 {
@@ -125,5 +168,9 @@ int main(void)
     test_a_lost_machine_a_send_then_fails_on_counts_once();
     test_the_host_still_leaves_when_every_machine_is_gone();
     test_a_refilled_entry_counts_again();
+    test_a_guest_dropped_in_the_race_is_lost();
+    test_a_guest_whose_link_went_in_the_race_is_lost();
+    test_a_guest_dropped_between_races_is_not_lost();
+    test_a_guest_that_stood_itself_in_is_not_lost();
     return TEST_REPORT();
 }
