@@ -57,6 +57,11 @@ grep -v '^ *#' "$mac" | grep -q 'macos' && fail "${wf_main} has a macOS job: it 
 [ "$(grep -vE '^ *#' "$mac" | grep -c 'name: Save the ccache')" -eq 3 ] || fail "${wf_main} does not save the ccache in each of its three build jobs"
 # main-macos.yml builds both macOS configurations
 has "$macm" "    name: macos · build + cache"
+# a release running or waiting holds the Macs for the signed build: the cache builds are skipped while release.yml has a run that is not finished
+has "$macm" "    name: macos · is a release running"
+has "$macm" "    needs: release-busy"
+has "$macm" "    if: needs.release-busy.outputs.busy != 'true'"
+has "$macm" "--workflow ${wf_release} "
 has "$macm" "    runs-on: macos-15"
 has "$macm" "        build: [sanitizers, tests]"
 has "$macm" "      - name: Restore the ccache"
