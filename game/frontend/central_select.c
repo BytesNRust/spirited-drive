@@ -218,6 +218,8 @@ static int carousel_on(const ControlCentralState *st, const ControlCentralOps *o
     return o->showcase_carousel != NULL && o->added_gallery != NULL && (added_on(st) || warrior_lineup(st)) && *st->race_type != 3;
 }
 
+static int rival_allowed(const ControlCentralState *st, int16_t car);
+
 /* one carousel over the edition's lineup from the player's car: an original's showcase, which leaves on Next / Previous; an added car's
  * page or the Warrior's, which go round those pages themselves and hand back on an original; the next car in the edition's order after a
  * showcase. The car shown when Done is taken is the player's. `rival`: the opponent card's pages (owner, Warrior bugs): the same pages
@@ -226,7 +228,9 @@ static void carousel_pages(CentralRun *r, int rival)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
-    const int warrior = st->warrior != NULL && *st->warrior != 0;
+    /* the rival's round leaves the Warrior out when the rival cannot be the Warrior (the Warrior Rival Car switch Off, a single race): Done there would
+     * put the old rival back, so Next would step onto a car that is not kept (owner 2026-12-05). One opened on the Warrior keeps it, to step from */
+    const int warrior = st->warrior != NULL && *st->warrior != 0 && (!rival || rival_allowed(st, 11) || *st->player_car == 11);
     int16_t *const car = st->player_car;
     CarList l;
     car_list_build(&l, central_edition_of(st), warrior);
