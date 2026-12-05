@@ -513,6 +513,29 @@ static void test_guest_left_at_zero_answers_no_more(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* a link count that stays above 0 (nothing closes it) is waited for in ticks of the clock, not only in turns: a turn takes a millisecond here and sixteen on
+ * Windows. A clock that goes 15 ticks a turn: the wait ends at the 300 ticks (20 turns), far from the 3000 turns */
+static uint32_t fake_now;
+static int fake_turns;
+static uint32_t fake_ticks(void *ctx) { return (void)ctx, fake_now; }
+static void fake_yield(void *ctx) { (void)ctx, fake_turns++, fake_now += 15; }
+
+static void test_kill_service_waits_in_ticks(void)
+{
+    NetRuntime rt;
+    NetSessionRecord rs;
+    memset(&rs, 0, sizeof rs);
+    fake_now = 1000, fake_turns = 0;
+    net_runtime_init(&rt, 0, NULL, NULL, fake_ticks);
+    rt.yield = fake_yield;
+    CHECK_EQ_INT(net_runtime_init_service(&rt, &rs, GUID, "stale", "stale"), 1);
+    rs.s.word_a4 = 1;   /* by hand: nothing is open to close it */
+    const uint32_t began = fake_now;
+    net_runtime_kill_service(&rt, &rs.s);
+    CHECK(fake_now - began >= 300);        /* it waited the 3 s ... */
+    CHECK(fake_turns <= 60);               /* ... and not the 3000 turns */
+}
+
 /* the race's links shut down when it ends (shutdown stops the packet layer): the game opened again takes a joiner's link as the first did */
 static void test_reopen_with_links(void)
 {
@@ -600,6 +623,7 @@ int main(void)
     test_reopen_after_race();
     test_reopen_with_links();
     test_reopen_keeps_guest();
+    test_kill_service_waits_in_ticks();
     test_reopen_keeps_quiet_guest_seat(0);
     test_reopen_keeps_quiet_guest_seat(1);
     test_guest_left_at_zero_answers_no_more();

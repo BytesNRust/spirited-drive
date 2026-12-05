@@ -231,7 +231,7 @@ static void fill_session_ops(NetRuntime *rt)
     rt->end = (NetEndOps){ .ctx = rt, .check = &rt->check_ops, .mutex = &rt->mutex, .sessions = &rt->sessions,
                            .driver_leave = udp_leave, .driver_send = net_udp_service_send_word,
                            .trace = trace_word, .release = server_release };
-    rt->kill_service = (NetKillServiceOps){ .ctx = rt, .check = &rt->check_ops, .end = &rt->end, .wait = &rt->wait,
+    rt->kill_service = (NetKillServiceOps){ .ctx = rt, .check = &rt->check_ops, .end = &rt->end, .wait = &rt->wait, .clock = &rt->clock,
                                             .driver_close = udp_close, .driver_stop = udp_stop_all,
                                             .unservice = sessions_off };
     rt->init_service = (NetInitServiceOps){

@@ -26,14 +26,16 @@ typedef struct {
     const NetCheckOps *check;
     const NetEndOps *end;   /* its mutex and sessions (0052cdd0) too */
     const NetWaitOps *wait;
+    const int32_t *clock;   /* port: the clock (kept up to date by the wait), for the bound in ticks */
     int32_t (*tcp_kill)(void *ctx, NetSession *s);      /* 0052ce14 (cdecl) */
     void (*driver_close)(void *ctx, uint32_t handle);    /* the driver's +0x24 (eax the handle) */
     int32_t (*driver_stop)(void *ctx);                    /* the driver's +0x1c (eax the table) */
     void (*unservice)(void *ctx);                         /* 0049d0a0(00478db4) (cdecl): the session layer's service off */
 } NetKillServiceOps;
 
-/* port: the turns waited for the links at most (the exe waits for ever) */
-enum { NET_KILL_TURNS = 3000 };
+/* port: the most waited for the links (the exe waits for ever): 3000 turns, and 300 ticks (3 s) of the clock, whichever comes first, as a turn takes a
+ * different time on each system (the front end's wait sleeps a millisecond, which is 16 on Windows) */
+enum { NET_KILL_TURNS = 3000, NET_KILL_TICKS = 300 };
 
 /* 004790b0 killnetservice (cdecl (session), three callers):
  * 00478e18("killnetservice" 004b2998); not in 0052cdd0 (0049ca1c -1): 0.
