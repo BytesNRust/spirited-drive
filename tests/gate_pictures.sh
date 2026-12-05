@@ -117,7 +117,7 @@ if out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/b" "$work/expected" linux 2
 if out=$(sh "$repo/tools/ci_skipped_parts.sh" "$work/b" "$work/no-list" linux 2>&1); then fail "ci_skipped_parts with no list passed: $out"; fi
 # the repository's own list: "system name" lines, and every name is one a test says
 grep -v '^#' "$repo/tests/ci/skipped-parts.txt" | while read -r system name rest; do
-    case $system in linux | macos) ;; *) echo "bad system '$system'" ;; esac
+    case $system in linux | macos | windows) ;; *) echo "bad system '$system'" ;; esac
     [ -z "$rest" ] && grep -q "SKIPPED-PART: $name:" "$repo"/tests/*.sh || echo "no test says SKIPPED-PART: $name"
 done > "$work/list.bad"
 [ -s "$work/list.bad" ] && fail "tests/ci/skipped-parts.txt: $(cat "$work/list.bad")"
