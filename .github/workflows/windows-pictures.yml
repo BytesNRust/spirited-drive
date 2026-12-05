@@ -85,12 +85,7 @@ jobs:
           restore-keys: ccache-windows-ucrt64-
       - name: A /tmp for the programs that name one (the native programs read it as D:\tmp)
         run: mkdir -p /d/tmp
-      # The flag continue-on-error is on the steps that can fail on a job that has never run (the reference, the build, the pictures), not on the job: GitHub's docs say nothing of a job-level flag inside a
-      # called workflow, and a step's flag ends the job, the call and the Nightly's run in success for certain. The last step says in words what failed. Until the job has passed some nights, a failure is read in
-      # the summary and the annotation, and does not turn the night red (a failed fetch of the CD data, or an install, still fails the job: those are the Gate's own steps, which work).
       - name: The reference's commit and the menus meant to differ
-        id: base
-        continue-on-error: true
         shell: bash   # Git Bash on the runner: gh is on its PATH
         env:
           EVENT: ${{ github.event_name }}
@@ -100,8 +95,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
       - name: The reference (the previous main)
-        id: ref
-        continue-on-error: true
         run: |
           ref="$(cygpath -u "$RUNNER_TEMP")/ref"
           git worktree add -q --detach "$ref" "${REF_BASE:?}"
@@ -109,32 +102,15 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build --target tnfs
       - name: Build
-        id: build
-        continue-on-error: true
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build --target tnfs
       - name: The pictures
-        id: pictures
-        if: steps.base.outcome == 'success' && steps.ref.outcome == 'success' && steps.build.outcome == 'success'
-        continue-on-error: true
         env:
           # the menus gate_pictures walks, without added-setup (it needs tnfs-studio, which this build has not)
           TARGETS: cd-setup-lit cd-setup-open cd-records-512 content-rows options controls controls-p2 controls-p3 graphics extras extras-p2 extras-p3 content
         run: |
           EXPECTED=$REF_EXPECTED sh tools/gate_pictures.sh "$(cygpath -u "$RUNNER_TEMP")/ref/build/tnfs" build "$(cygpath -u "$RUNNER_TEMP")/pictures"
-      - name: What failed (words only, no output of the checks)
-        if: always()
-        shell: bash
-        env:
-          BASE: ${{ steps.base.outcome }}
-          REF: ${{ steps.ref.outcome }}
-          BUILD: ${{ steps.build.outcome }}
-          PICTURES: ${{ steps.pictures.outcome }}
-        run: |
-          line="windows pictures: the reference's commit $BASE, the reference's build $REF, this build $BUILD, the pictures $PICTURES"
-          echo "$line" >> "${GITHUB_STEP_SUMMARY:?}"
-          if [ "$BASE$REF$BUILD$PICTURES" != successsuccesssuccesssuccess ]; then echo "::warning::$line (this job does not turn the night red yet)"; fi
       - name: Delete the CD data
         if: always()
         shell: bash
