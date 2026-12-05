@@ -20,10 +20,10 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5 };
 enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, HELP_PAGE = 4 };   /* PAGES: the three setup pages and the hub; the help page is the fifth screen */
-/* the hub's rows (Controls Setup, level 1): the device, the three pages (each with its summary and a triangle) and Restore all defaults; Test, under Device, is
- * only a line (the last button or axis moved, live), never selected */
-enum { HUB_DEVICE, HUB_KEYBOARD, HUB_BUTTONS, HUB_TUNING, HUB_RESTORE, HUB_HELP, HUB_ROWS };
-static const int HUB_Y[HUB_ROWS] = { 116, 190, 218, 246, 288, 344 };
+/* the hub's rows (Controls Setup, level 1): the device, Test (the last button or axis moved, live), the three pages (each with its summary and a triangle) and Restore all defaults.
+ * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
+enum { HUB_DEVICE, HUB_TEST, HUB_KEYBOARD, HUB_BUTTONS, HUB_TUNING, HUB_RESTORE, HUB_HELP, HUB_ROWS };
+static const int HUB_Y[HUB_ROWS] = { 116, 138, 190, 218, 246, 288, 344 };
 enum { HUB_TEST_Y = 138, HUB_HEADER_CONTROLLER_Y = 100, HUB_HEADER_SETUP_Y = 172, HUB_HEADER_HELP_Y = 322, HUB_PITCH = 24, HUB_ARROW_GAP = 4,
        HUB_FIXED_Y = 420, HUB_FIXED_NUM = 3, HUB_FIXED_DEN = 5, HUB_CENTRE = 320 };
 static const char *const HUB_FIXED_LINE = "Keyboard still works with a controller selected";   /* a small white footnote above Done and Cancel, never a row */
@@ -142,6 +142,7 @@ typedef struct Run {
     PortControls entry;      /* the controls as the page opened (level 2): Cancel puts them back */
     RawPad test_rest;        /* the Test row: the pad at rest when the screen opened, what is moved is read against it */
     int test_have;           /* a pad was there to read */
+    int pad_down;            /* a button of the pad is held (read by the hub's poll) */
     ControlSource test_last; /* the last source moved, kind SRC_NONE until one is */
     int hide_look_back;   /* ControlsPlus's */
     int restomod;         /* ControlsPlus's: the mode, for the help page's keys */
@@ -300,7 +301,10 @@ static void poll_test(Run *r, const ControlsMenuOps *o)
         r->redraw = 1;
         if (have) r->test_rest = now, r->gamepad = now.gamepad;
     }
+    r->pad_down = 0;
     if (!have) return;
+    for (int i = 0; i < now.buttons && i < (int)(sizeof now.button / sizeof now.button[0]); i++)
+        if (now.button[i]) r->pad_down = 1;
     const ControlSource got = control_map_detect(&r->test_rest, &now, 0);
     if (got.kind != SRC_NONE && memcmp(&got, &r->test_last, sizeof got) != 0) r->test_last = got, r->redraw = 1;
 }
@@ -365,7 +369,7 @@ static void step_device(Run *r, int direction, const ControlsMenuState *st, cons
 
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const char *const LABEL[HUB_ROWS] = { "Device", "Keyboard keys", "Controller buttons", "Controller tuning", "Restore all defaults", "In-race hotkeys" };
+    static const char *const LABEL[HUB_ROWS] = { "Device", "Test", "Keyboard keys", "Controller buttons", "Controller tuning", "Restore all defaults", "In-race hotkeys" };
     char value[64];
     if (o->plus_header != NULL) {
         o->plus_header(o->ctx, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y, VALUE_RIGHT - LABEL_X);
@@ -383,6 +387,14 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             const int good = device_text(st, o, value, sizeof value);
             if (!good) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* none connected, or the chosen one not there */
             else text_right(o, lit, value, VALUE_RIGHT, y);
+        } else if (row == HUB_TEST) {
+            if (!r->test_have) {
+                static const char NONE[] = "No controller";
+                words(o, STYLE_RED, NONE, VALUE_RIGHT - o->plus_text_width(o->ctx, NONE), y);
+            } else if (r->test_last.kind != SRC_NONE) {
+                control_map_source_name(&r->test_last, r->gamepad, value, sizeof value);
+                text_right(o, lit, value, VALUE_RIGHT, y);
+            }
         } else if (row == HUB_HELP) {
             row_arrow(o, lit, y);   /* the arrow and no value: it opens the help page */
         } else if (row != HUB_RESTORE) {
@@ -392,14 +404,6 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             text_right(o, lit, summary, VALUE_RIGHT - arrow + 12, y);
             row_arrow(o, lit, y);
         }
-    }
-    words(o, STYLE_CREAM, "Test", LABEL_X, HUB_TEST_Y);
-    if (!r->test_have) {
-        static const char NONE[] = "No controller";
-        words(o, STYLE_RED, NONE, VALUE_RIGHT - o->plus_text_width(o->ctx, NONE), HUB_TEST_Y);
-    } else if (r->test_last.kind != SRC_NONE) {
-        control_map_source_name(&r->test_last, r->gamepad, value, sizeof value);
-        text_right(o, 0, value, VALUE_RIGHT, HUB_TEST_Y);
     }
     /* the fixed line: centred, white, small; at the size of the page indicator's count when the screen has that draw, else in the row's size */
     const PageNavText *const small = &o->plus_nav_text;
@@ -653,7 +657,8 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         if (r->selected == done_row(r)) done(r, st, o);
         else if (r->selected == cancel_row(r)) cancel(r, st, o);
         else if (r->page == HUB_PAGE) {
-            if (r->selected == HUB_RESTORE) restore_all(r, st);
+            if (r->selected == HUB_TEST) {}   /* only a line to read: nothing to choose */
+            else if (r->selected == HUB_RESTORE) restore_all(r, st);
             else if (r->selected == HUB_DEVICE) step_device(r, 1, st, o);
             else enter_page(r, r->selected == HUB_HELP ? HELP_PAGE : r->selected - HUB_KEYBOARD + KEYBOARD_PAGE, st, o);
         } else if (r->page == KEYBOARD_PAGE && r->selected == key_rows(r)) {
@@ -749,7 +754,10 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         o->pointer_activate_if_moved(o->ctx);
         const uint16_t k = (uint16_t)o->key(o->ctx);
         if (r.page == HUB_PAGE) poll_test(&r, o);
-        if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && r.released)) {
+        /* on Test the controller's accept and cancel (they arrive as Enter, Space and Escape, with a pad button held) only show on its line */
+        if (r.page == HUB_PAGE && r.selected == HUB_TEST && r.pad_down && (k == SPACE || k == ENTER || k == ESCAPE)) {
+            r.armed = 1;
+        } else if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && r.released)) {
             choose(&r, st, o);
         } else if (k == 0) {
             r.armed = 1;
