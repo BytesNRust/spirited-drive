@@ -302,12 +302,12 @@ static void test_a_hosts_game_holds_its_rows(void)
 /* what a mode holds is dimmed, keeps its value and the keys go past it; what it leaves free changes */
 static void test_the_mode_holds_its_rows(void)
 {
-    static const int HELD_IN_STOCK[] = { ROW_RIVAL, ROW_LUNAR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX,
-                                         ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES, ROW_WARRIOR /* the level's (2), as the walks set it */ };
+    static const int *const HELD_IN_STOCK = STOCK_HELD_ROWS;
+    enum { HELD_IN_STOCK_COUNT = sizeof STOCK_HELD_ROWS / sizeof STOCK_HELD_ROWS[0] };
     static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_UNITS, ROW_STATISTICS };
     for (int page = 0; page < 3; page++) {   /* the held rows of every page: dimmed, and no key stops on one */
         Rig r;
-        hold_rows(HELD_IN_STOCK, (int)(sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]));
+        hold_stock(2, 0);
         setup(&r);
         r.profile = PROFILE_STOCK;
         r.unlock = 2;
@@ -319,7 +319,7 @@ static void test_the_mode_holds_its_rows(void)
     }
     for (size_t i = 0; i < sizeof FREE_IN_STOCK / sizeof FREE_IN_STOCK[0]; i++) {
         Rig r;
-        hold_rows(HELD_IN_STOCK, (int)(sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]));
+        hold_stock(2, 0);
         change_then_done(&r, FREE_IN_STOCK[i], PROFILE_STOCK);
         Rig was;
         setup(&was);
@@ -331,8 +331,7 @@ static void test_the_mode_holds_its_rows(void)
     walk_page(&restored, page_of(ROW_STATS));
     CHECK(!held_was_lit(&restored.fake));
     CHECK_EQ_INT(restored.fake.saved.stats_overlay, 0);
-    for (size_t i = 0; i < sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]; i++) {
-        if (HELD_IN_STOCK[i] == ROW_WARRIOR) continue;   /* the level holds it in every mode */
+    for (size_t i = 0; i < HELD_IN_STOCK_COUNT; i++) {
         Rig r;
         hold_level(2);
         change_then_done(&r, HELD_IN_STOCK[i], PROFILE_RESTOMOD);

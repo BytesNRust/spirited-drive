@@ -66,12 +66,15 @@ static void run_usage(Rig *r, const int *keys, int count)
         .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_text_smooth, .plus_title = f_title, .plus_header = f_header, .extras_save = f_save,
         .ctx = &r->fake, .profile = r->profile, .usage_id = f_usage_id, .usage_new_id = f_usage_new_id, .plus_text_small = f_small };
     (void)extras_menu_run(&r->e, &r->unlock, 1, &ops);
+    rig_held_named = 0;   /* the scenario ends with the run, as the rig's does */
 }
 
 /* the control on the value `sharing` (0 Off, 1 Only updates, 2 Usage data), then `presses` times Right (or Left, negative), then Done */
 static void step_then_done(Rig *r, int sharing, int presses, int profile)
 {
     int keys[64];
+    if (profile == PROFILE_STOCK) hold_stock(0, !has_id);   /* the rows the keys go past: the mode's, and New usage ID while there is no ID */
+    else if (!has_id) { const int no_id[] = { ROW_LUNAR, ROW_USAGE_ID }; hold_rows(no_id, 2); }
     int n = keys_to_row(keys, ROW_STATISTICS);
     for (int i = 0; i < (presses < 0 ? -presses : presses); i++) keys[n++] = presses < 0 ? LEFT : RIGHT;
     n = downs(keys, n, downs_to_done(ROW_STATISTICS));
