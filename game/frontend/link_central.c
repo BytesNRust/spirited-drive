@@ -179,7 +179,7 @@ void link_sync(void)
 static void wait_in(RaceNetWait *w)
 {
     *w = (RaceNetWait){ menu_words.link_game, menu_words.link_lost, L->unknown_52b302, menu_words.intro_seen, L->state,
-                        L->links, L->entries, L->flags_a, L->flags_b };
+                        L->links, L->entries, L->flags_a, L->flags_b, L->stand_ins };
 }
 
 static void wait_out(const RaceNetWait *w)

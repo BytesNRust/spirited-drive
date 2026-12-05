@@ -612,7 +612,7 @@ int32_t race_net_wait(const RaceNetWaitOps *ops, RaceNetWait *w, int16_t stage)
         send_stage(ops, stage);
         for (int slot = 1; slot < state_word(w->state, RACE_NET_AT_HUMANS) + state_word(w->state, RACE_NET_AT_OTHERS); slot++) {
             if (slot >= RACE_NET_LINKS) return 1;  /* port guard */
-            while (still_waiting(w, slot, stage)) {
+            while (still_waiting(w, slot, stage) && (w->stand_ins == NULL || w->stand_ins[1 + slot] == 0)) {   /* port: a player stood in never reports the stage */
                 if (ops->step(ops->ctx) != 0) {
                     ops->drop(ops->ctx, (int16_t)slot);
                     break;

@@ -314,6 +314,7 @@ typedef struct {
     const uint32_t *links;            /* 0050a578: RACE_NET_LINKS */
     const RaceNetLink *entries;       /* 0050a5dc: 0..6 players, 7..10 viewers */
     int16_t *flags_a, *flags_b;       /* 0050a5ac, 0050a5c2 */
+    const int16_t *stand_ins;         /* port: 004f829e's kind word, then a player's 1 when stood in (NULL: none): the host does not wait for its stage */
 } RaceNetWait;
 
 /* 00410c18 (watcall (stage), 6 callers): the wait for the others to reach
