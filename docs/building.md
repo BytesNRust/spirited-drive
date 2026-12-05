@@ -1,6 +1,6 @@
 # Building, running and testing
 
-Spirited Drive is a C99 + SDL3 program for macOS, Linux, Windows and the web; the program is called `tnfs`. The game data is not part of this repository: extract it from your own CD into
+Spirited Drive is a C99 + SDL3 program for macOS, Linux and Windows; the program is called `tnfs`. The game data is not part of this repository: extract it from your own CD into
 `original/` (gitignored). The tables the original keeps in `NFS_WIN.EXE` are not in the repository either: the game reads them from that exe at
 start-up (`game/exe/`), and says so and stops if the file is missing or is not the PC Special Edition's.
 
