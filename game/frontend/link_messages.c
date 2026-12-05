@@ -327,10 +327,13 @@ static int32_t add_join(void *ctx, const RaceNetLink *entry)
     const int32_t r = link_join(entry);
     queue_in();
     static int joined;   /* port: the test harness's host presses Start once each guest has joined (the humans count only moves at the Start) */
-    if (r != 0) port_log("mark:joined=%d\n", ++joined);
-    /* port: the seats the host holds now, from its own bitmap (the walks' check that a guest who left and joined again holds one seat, not two) */
-    if (r != 0 && L->session.s.server != NULL) port_log("mark:seats=%d\n", (int)net_bit_count(L->session.s.server->players));
-    else port_log("tnfs net: a joiner's link was not opened\n");
+    if (r != 0) {
+        port_log("mark:joined=%d\n", ++joined);
+        /* port: the seats the host holds now, from its own bitmap (the walks' check that a guest who left and joined again holds one seat, not two) */
+        if (L->session.s.server != NULL) port_log("mark:seats=%d\n", (int)net_bit_count(L->session.s.server->players));
+    } else {
+        port_log("tnfs net: a joiner's link was not opened\n");
+    }
     return r;
 }
 

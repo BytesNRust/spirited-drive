@@ -12,6 +12,7 @@ net_quit_last_guest
 net_quit_join_after
 net_three_pause_quit
 net_three_guest_kill
+net_three_lost_join
 net_kick_lobby
 net_host_back_single
 net_leave_central_client

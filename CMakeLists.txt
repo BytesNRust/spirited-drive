@@ -2391,15 +2391,19 @@ if(NOT EMSCRIPTEN)
             endif()
             set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT ${quit_timeout} RESOURCE_LOCK link_loopback)
         endforeach()
-        # a game of three: a guest quits from the pause menu, or is killed, and the host and the other guest race on and are told who left it after
-        foreach(three pause_quit:pausequit:15300 guest_kill:guestkill:15320)
+        # a game of three: a guest quits from the pause menu, or is killed, and the host and the other guest race on and are told who left it after; a guest lost, the host opens its game again and a new one joins it (two seats, not three)
+        foreach(three pause_quit:pausequit:15300 guest_kill:guestkill:15320 lost_join:lostjoin:15420)
             string(REPLACE ":" ";" three ${three})
             list(GET three 0 three_name)
             list(GET three 1 three_mode)
             list(GET three 2 three_port)
             add_test(NAME net_three_${three_name} COMMAND env CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${three_mode} ${CMAKE_BINARY_DIR}/net_three_${three_name})
-            set_tests_properties(net_three_${three_name} PROPERTIES TIMEOUT 1800 RESOURCE_LOCK link_loopback)
+            set(three_timeout 1800)
+            if(three_mode STREQUAL "lostjoin")
+                set(three_timeout 3600)   # the whole three-segment race, then the join, as net_quit_join_after
+            endif()
+            set_tests_properties(net_three_${three_name} PROPERTIES TIMEOUT ${three_timeout} RESOURCE_LOCK link_loopback)
         endforeach()
         # leaving a game's Control Central on purpose (Esc and Yes) goes one level up, to Multiplayer, for the host and for a guest (whose host is then gone: told, and there too)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300

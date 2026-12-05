@@ -64,6 +64,7 @@ void link_entries_sync(void) {}
 void link_shut_down(void) { net_runtime_shutdown(&link_game.rt); }
 void link_forget(const uint8_t *name) { (void)name; }
 int link_index(uint32_t link) { return (void)link, -1; }
+void link_close_entry(uint32_t link) { (void)link; }
 void link_rules_compose(const uint8_t *records, int humans, SessionRules *out) { (void)records, (void)humans, memset(out, 0, sizeof *out); }
 
 static int32_t runtime_yield_none(void *ctx, int32_t fn, NetSession *s, uint8_t *record)
