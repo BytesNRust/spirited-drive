@@ -62,6 +62,23 @@ has "$macm" "    name: macos · is a release running"
 has "$macm" "    needs: release-busy"
 has "$macm" "    if: needs.release-busy.outputs.busy != 'true'"
 has "$macm" "--workflow ${wf_release} "
+# the look at the release's runs counts only a run that is queued or in progress and started in the last 2 hours: a run waiting at the environment's approval holds no Mac (v0.14.1 waited hours), and a hung one must stop counting
+jqx=$(grep -v '^ *#' "$macm" | sed -n "s/.*--jq '\(.*\)') || n=0.*/\1/p")
+[ -n "$jqx" ] || fail "${wf_main_macos}: no jq expression in the release look"
+if command -v jq >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    runs=$(python3 -I -c '
+import json, time
+def run(status, age):
+    return {"status": status, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age))}
+print(json.dumps([run("waiting", 600), run("completed", 600), run("in_progress", 3 * 3600), run("queued", 4 * 3600)]))')
+    [ "$(printf '%s' "$runs" | jq "$jqx")" = 0 ] || fail "${wf_main_macos}: the release look counts a waiting, a completed or an old run"
+    runs=$(python3 -I -c '
+import json, time
+def run(status, age):
+    return {"status": status, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age))}
+print(json.dumps([run("waiting", 600), run("in_progress", 600), run("queued", 60)]))')
+    [ "$(printf '%s' "$runs" | jq "$jqx")" = 2 ] || fail "${wf_main_macos}: the release look does not count a queued and an in-progress run of the last 2 hours"
+fi
 has "$macm" "    runs-on: macos-15"
 has "$macm" "        build: [sanitizers, tests]"
 has "$macm" "      - name: Restore the ccache"
