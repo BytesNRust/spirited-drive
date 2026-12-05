@@ -44,12 +44,13 @@ log=$work/log
 rc=$?
 # what the failures say is the run's own words only (the names of the marks the game reached, no game log): this runs in CI with the CD's data, in a public log
 reached=$(grep -ao 'mark:[a-z_]*' "$log" | sort -u | tr '\n' ' ')
+netlines=$(grep -aE 'net_udp_open|init network' "$log" | head -3 | sed 's/^[^a-z]*//' | tr '\n' '|' | cut -c1-200)   # the game's own words about the socket: a port number and an error text
 inuse=0; grep -q "Address already in use" "$log" && inuse=1
 grep -q "Address already in use" "$log" || fail "the game did not meet the taken port (status $rc; marks reached: $reached)"
 grep -q "mark:banner=Network not available." "$log" || fail "Game Mode did not say there is no network (status $rc; port refused: $inuse; marks reached: $reached)"
 grep -q "mark:screen=name_box" "$log" && fail "the name box opened with no network"
 grep -qaE "AddressSanitizer|runtime error:|SEGV" "$log" && fail "the game crashed on the taken port"
 [ "$rc" = 0 ] || fail "the game did not exit by itself (status $rc; 139, 134, 138: died of a signal; 3: a step timed out; marks reached: $reached)"
-[ "$failures" = 0 ] || echo "GATE-LOG: net_port_taken: status $rc, the port refused $inuse, marks reached: $reached"   # tools/ci_gate_notes.sh prints it in the Gate's public log
+[ "$failures" = 0 ] || echo "GATE-LOG: net_port_taken: status $rc, the port refused $inuse, marks reached: $reached, net lines: $netlines"   # tools/ci_gate_notes.sh prints it in the Gate's public log
 [ "$failures" = 0 ] && echo "ok: the game on taken port $base said so on Game Mode and exited"
 exit $((failures != 0))
