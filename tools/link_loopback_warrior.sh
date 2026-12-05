@@ -11,7 +11,7 @@ fail=0
 run_case() {  # name, then VAR=value for the case
     local name=$1
     shift
-    if env WARRIOR_WAIT=15000 STEP_TIMEOUT=300 RACE_TIMEOUT=1200 "$@" tools/link_loopback.sh "$build" warrior "$out/$name" > "$out/$name.out" 2>&1; then
+    if env STEP_TIMEOUT=300 RACE_TIMEOUT=1200 "$@" tools/link_loopback.sh "$build" warrior "$out/$name" > "$out/$name.out" 2>&1; then
         echo "$name: PASS"
     else
         echo "$name: FAIL (see $out/$name.out)"
