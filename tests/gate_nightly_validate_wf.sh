@@ -58,10 +58,12 @@ awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /nee
 awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs\.windows-cd\.result.*= skipped/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's result does not expect windows-cd skipped when the plan skips the jobs"
 printf '%s\n' "$wcd" | grep -qE '^    continue-on-error:' && fail "validate.yml's windows-cd has continue-on-error: it is in result, so a red one must show"
 
-# windows-cd leaves the long net_* scripts out whether or not `slow` is on: on Windows four of them fail and one never ended (run 47504374278), and they filled the job's 120 minutes
-printf '%s\n' "$wcd" > "$work/windows_cd"
-grep -qF 'tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt' "$work/windows_cd" || fail "validate.yml's windows-cd does not leave out the long net_* scripts of tests/ci/queue-skip-macos-asan.txt"
-grep -v '^ *#' "$work/windows_cd" | grep -qE 'SLOW|inputs\.slow|\$\{skip:\+' && fail "validate.yml's windows-cd leaves the long net_* scripts out only without slow (or only when the list is not empty): the night runs it with slow on"
-grep -qF -- '-E "$skip"' "$work/windows_cd" || fail "validate.yml's windows-cd does not pass the left-out tests to ctest with -E"
+# windows-cd: the long net_* scripts stay out unless `slow` (the Macs' rule), and the tests of tests/ci/windows-skip.txt always, in every run; each skipped name has a reason there
+printf '%s\n' "$wcd" | grep -qF 'tools/ci_queue_skip.sh tests/ci/windows-skip.txt' || fail "validate.yml's windows-cd does not skip the tests of tests/ci/windows-skip.txt"
+printf '%s\n' "$wcd" | grep -qF 'tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt' || fail "validate.yml's windows-cd does not skip the long net_* scripts of tests/ci/queue-skip-macos-asan.txt without slow"
+printf '%s\n' "$wcd" | grep -qF -- '-E "$skip"' || fail "validate.yml's windows-cd does not pass the skipped tests to ctest with -E"
+printf '%s\n' "$wcd" | awk '/windows-skip.txt/ { w = NR } /if \[ "\$SLOW" != true \]/ { s = NR } /queue-skip-macos-asan.txt/ { q = NR } END { exit !(w && s && q && w < s && s < q) }' || fail "validate.yml's windows-cd skips the long scripts of the queue's list outside the test for no slow, or the Windows list after it"
+grep -qv '^#' "$repo/tests/ci/windows-skip.txt" && [ -n "$(grep -v '^[[:space:]]*#' "$repo/tests/ci/windows-skip.txt" | grep .)" ] || fail "tests/ci/windows-skip.txt lists no test"
+[ "$(grep -c '^#' "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no reason for its tests"
 
 gn_done validate_wf

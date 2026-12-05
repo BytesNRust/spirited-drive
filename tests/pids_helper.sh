@@ -60,5 +60,17 @@ pids_stop "$work/none" || fail "pids_stop of a missing file failed"
 pids_show "$decoy" | grep -q "sleep 120" || fail "pids_show did not name the decoy: $(pids_show "$decoy")"
 [ -z "$(pids_show "$b")" ] || fail "pids_show listed a stopped process"
 
+# 5. the Windows table: the text of MSYS2's "ps -W" (a header, then PID PPID PGID WINPID TTY UID STIME COMMAND) gives "pid ppid" a line, header and odd lines skipped
+canned='      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND
+     4012    3990    4012       5120  cons0    197609 12:01:02 /usr/bin/timeout
+     4013    4012    4012       6044  cons0    197609 12:01:02 /d/a/build/tnfs.exe
+        0       0       0          0  ?             0 11:59:00 System
+ garbage'
+want='4012 3990
+4013 4012
+0 0'
+[ "$(pids_table_windows "$canned")" = "$want" ] || fail "the Windows table is '$(pids_table_windows "$canned")'"
+[ "$(pids_table_windows "" | wc -l | tr -d ' ')" = 0 ] || fail "an empty ps -W text gave lines"
+
 [ "$failures" -eq 0 ] || exit 1
 echo "pids helper: ok"
