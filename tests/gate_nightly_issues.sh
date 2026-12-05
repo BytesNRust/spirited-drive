@@ -1,0 +1,53 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Red_issue.sh: the issue a red night or a red nightly opens
+# The shared part (the made-up gh's, the CI's names, fail()) is tests/gate_nightly_lib.sh; the other topics of the nightly full Gate's scripts are tests/gate_nightly_*.sh.
+# usage: gate_nightly_issues.sh REPO
+set -u
+repo=${1:?usage: gate_nightly_issues.sh REPO}
+. "$repo/tests/gate_nightly_lib.sh"
+# the night's issue (red_issue.sh, KIND=night, the only kind: macos-main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
+# a comment on the open one when a night is red again; no issue for a date or a commit that is not one
+gate=$repo/.github/workflows/${wf_gate}
+night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, its output in $out
+    rm -f "$work/asked"
+    out=$(cd "$repo" && env W="$work" GH="$work/gh_issue" KIND=night SHA=$sha RUN_ID=4242 DATE=2026-12-05 RUN_URL=https://example.invalid/run/2 REPO=o/r "$@" sh "$repo/tools/red_issue.sh" 2>&1)
+    rc=$?
+}
+night FAKE_JOBS='- gate · sanitizers · shard 4'
+[ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The night's full Gate is red on 2026-12-05" "$work/asked" || fail "a red night did not open an issue (status $rc): $out $(cat "$work/asked")"
+grep -qF -e '- gate · sanitizers · shard 4' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
+grep -q '@' "$work/asked" && fail "the night's issue mentions someone with @: $(grep '@' "$work/asked")"
+grep -qF -e ''"${wf_gate}"'' "$work/asked" && grep -qF -e 'run view 4242' "$work/asked" || fail "the night's issue did not look for the last green full Gate and the run's jobs: $(cat "$work/asked")"
+if command -v jq > /dev/null 2>&1; then   # the filter itself: a failed job, a cancelled one marked, a passed one left out
+    night FAKE_JOBS_JSON='{"jobs":[{"name":"A job","conclusion":"failure"},{"name":"B mac","conclusion":"cancelled"},{"name":"C ok","conclusion":"success"}]}'
+    grep -qF -e '- A job' "$work/asked" && grep -qF -e '- B mac (cancelled)' "$work/asked" && ! grep -qF -e 'C ok' "$work/asked" ||
+        fail "the night's issue does not list a failed and a cancelled job and only those: $(cat "$work/asked")"
+fi
+night
+grep -qF -e 'could not be listed' "$work/asked" || fail "a night whose jobs cannot be listed did not say so: $(cat "$work/asked")"
+night FAKE_OPEN=9
+[ $rc -eq 0 ] && grep -q '^issue comment 9 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "a second red night did not add to the open issue (status $rc): $out $(cat "$work/asked")"
+night DATE=5-12-2026
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a date that is not YYYY-MM-DD was taken (status $rc): $out"
+night KIND=macos
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a KIND of the removed macos path was taken (status $rc): $out"
+[ ! -e "$repo/tools/macos_main_issue.sh" ] || fail "tools/macos_main_issue.sh is back: nothing calls it"
+# the Nightly's own issue (KIND=nightly, from nightly.yml's issue job): its own title, the last green nightly.yml run (not the Gate's), the run's failed jobs of the called workflows
+night KIND=nightly FAKE_JOBS='- validate / macOS tests (cancelled)'
+[ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The nightly is red on 2026-12-05" "$work/asked" || fail "a red nightly did not open its issue (status $rc): $out $(cat "$work/asked")"
+grep -qF -e 'run list' "$work/asked" && grep -qF -e '-w nightly.yml' "$work/asked" && ! grep -qF -e '-w '"${wf_gate}"'' "$work/asked" || fail "the nightly's last green run is not looked up in nightly.yml: $(cat "$work/asked")"
+grep -qF -e '- validate / macOS tests (cancelled)' "$work/asked" && grep -qF -e 'The nightly (' "$work/asked" || fail "the nightly's issue does not name its failed job or say what failed: $(cat "$work/asked")"
+grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the nightly's issue has no owner line"
+grep -q '@' "$work/asked" && fail "the nightly's issue mentions someone with @: $(grep '@' "$work/asked")"
+night KIND=nightly FAKE_OPEN=11
+[ $rc -eq 0 ] && grep -q '^issue comment 11 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "a second red nightly did not add to the open issue (status $rc): $out"
+grep -qF -e 'The nightly is red in:title' "$work/asked" || fail "the nightly looks for the open issue by another title: $(cat "$work/asked")"
+night KIND=nightly NIGHTLY_WORKFLOW=other.yml
+grep -qF -e '-w other.yml' "$work/asked" || fail "NIGHTLY_WORKFLOW is not used: $(cat "$work/asked")"
+night KIND=nightly DATE=5-12-2026
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a nightly's date that is not YYYY-MM-DD was taken (status $rc): $out"
+night SHA=xyz
+[ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
+
+gn_done issues

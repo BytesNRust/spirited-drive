@@ -1,5 +1,5 @@
 # The names of the workflows and jobs that the CI's scripts and their tests ask GitHub about (tools/ci_name.sh KEY prints the value). A workflow or a run
-# title that is renamed is renamed here and in its .github/workflows file, nowhere else: tests/gate_nightly.sh checks that every workflow file named here exists.
+# title that is renamed is renamed here and in its .github/workflows file, nowhere else: tests/gate_nightly_names.sh checks that every workflow file named here exists.
 # KEY VALUE (the value is the rest of the line; a line that starts with # is a comment)
 
 # the workflows' files
