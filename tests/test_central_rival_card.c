@@ -160,6 +160,7 @@ static const uint8_t *shape(void *ctx, int32_t bank, const char *tag) { (void)ct
 static void blit(void *ctx, const uint8_t *s) { (void)ctx, (void)s; blits++; }
 static void art_free(void *ctx, int32_t handle) { (void)ctx, (void)handle; frees++; }
 
+static int16_t cards_restomod;   /* the profile: Restomod when non-zero */
 static void cards(int16_t player, int16_t rival, int16_t was_car, int16_t was_rival)
 {
     static int32_t art[8];
@@ -169,7 +170,7 @@ static void cards(int16_t player, int16_t rival, int16_t was_car, int16_t was_ri
     o.load_bank = load_bank, o.load_added_card = load_added, o.shape = shape, o.blit = blit, o.free = art_free;
     ControlCentralState st = { 0 };
     st.player_car = &player_car, st.opponent = &opponent, st.race_type = &race_type, st.net_self = &net_self, st.net_car = &net_car;
-    st.was = was, st.art = art, st.paths = "";
+    st.was = was, st.art = art, st.paths = "", st.restomod = &cards_restomod;
     CentralRun r = { 0 };
     r.st = &st, r.ops = &o, r.pal = pal;
     player_car = player, opponent = rival, was[WAS_CAR] = was_car, was[WAS_OPPONENT] = was_rival;
@@ -186,6 +187,30 @@ static void add(const char *id, const char *stem)
     snprintf(p.stem, sizeof p.stem, "%s", stem);
     p.dash_model = -1;
     CHECK(car_registry_add(&p, NULL, 0) >= CAR_ADDED_FIRST);
+}
+
+/* the CD's Warrior cards (CONTROL/WAR1.QFS, WAR2.QFS) carry no car name, as every other card does: in Restomod the card is made with "Warrior PTO E/2" drawn over it, as an added
+ * car's is (load_added_card); Stock and Restored keep the CD's card as it is */
+static void test_the_warrior_card_has_its_name(void)
+{
+    car_registry_clear();
+    race_type = 1;
+    cards_restomod = 1;
+    cards(11, 3, CENTRAL_NO_ART, CENTRAL_NO_ART);
+    CHECK_EQ_INT(added_loads, 1);
+    CHECK(added_car == 11 && added_rival == 0);
+    CHECK_EQ_INT(loads, 1);   /* the rival's, an original's */
+    cards(3, 11, CENTRAL_NO_ART, CENTRAL_NO_ART);
+    CHECK_EQ_INT(added_loads, 1);
+    CHECK(added_car == 11 && added_rival == 1);
+    cards(11, 11, 11, 11);   /* nothing changed: nothing loaded */
+    CHECK_EQ_INT(added_loads + loads, 0);
+    race_type = 0;   /* a time trial has no rival card */
+    cards_restomod = 0;   /* Stock and Restored: the CD's cards */
+    cards(11, 11, CENTRAL_NO_ART, CENTRAL_NO_ART);
+    CHECK_EQ_INT(added_loads, 0);
+    CHECK_EQ_INT(loads, 2);
+    race_type = 0;
 }
 
 static void test_added_cards(void)
@@ -701,6 +726,7 @@ int main(void)
     test_the_warriors_page_with_no_edition();
     test_no_art_is_no_car();
     test_added_cards();
+    test_the_warrior_card_has_its_name();
     test_an_added_track_card();
     test_a_guests_card_picture_is_the_hosts_moon();
     test_no_track_card_loader();

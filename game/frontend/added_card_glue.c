@@ -1,12 +1,15 @@
 /* port (dep59 step 3): Control Central's load_added_card (central.h): the piece's picture read from its folder (CarPiece.dir) and made a
  * bank (added_card.h). Made at each change of car and freed with the screen's art: nothing is kept that a change of mods could leave
  * stale. */
+#include "formats/fsh.h"
+#include "formats/stock_content.h"
 #include "game/frontend/added_card.h"
 #include "game/frontend/added_card_text.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/ea_lib.h"
 #include "game/platform/platform.h"
 #include "game/race/car_registry.h"
+#include "game/sys/resource.h"
 #include "game/sys/track_registry.h"
 #include "game/sys/port_log.h"
 
@@ -30,9 +33,60 @@ static int picture_of(const CarPiece *p, const char *name, PngImage *img)
     return read;
 }
 
+enum { WARRIOR_MODEL = 11 };
+
+/* the Warrior's card (the CD's CONTROL/WAR1.QFS for the player, WAR2.QFS for the rival) with its name over it: the CD's two carry none, as it is the secret car, and every other card
+ * does. Restomod's Control Central asks for it (central_draw.c); the picture is the CD's own, on the screen's palette, the name the way an added car's is drawn (added_card.h).
+ * 0 when the CD's card cannot be read or is not the size a card is. */
+static int32_t warrior_card(int rival, const uint8_t palette[768])
+{
+    const char *const file = rival ? "control/war2.qfs" : "control/war1.qfs";
+    size_t size = 0;
+    uint8_t *data = resource_load_art(file, &size);
+    Fsh fsh;
+    uint32_t index;
+    FshEntry e;
+    const int w = rival ? ADDED_RIVAL_W : ADDED_CARD_W, h = rival ? ADDED_RIVAL_H : ADDED_CARD_H;
+    const int ok = data != NULL && fsh_open(&fsh, data, size) == FSH_OK && fsh_find(&fsh, "0000", &index) == FSH_OK && fsh_entry(&fsh, index, &e) == FSH_OK &&
+                   e.width == w && e.height == h && e.payload_size >= (size_t)w * h;
+    if (!ok) {
+        port_log("Control Central: the Warrior's card %s was not read as a %dx%d picture: no card is drawn\n", file, w, h);
+        resource_free(data);
+        return 0;
+    }
+    PngImage img;
+    memset(&img, 0, sizeof img);
+    img.width = (uint32_t)w, img.height = (uint32_t)h, img.indexed = 1;
+    memcpy(img.palette, palette, sizeof img.palette);
+    img.pixels = malloc((size_t)w * h);
+    if (img.pixels == NULL) {
+        resource_free(data);
+        return 0;
+    }
+    memcpy(img.pixels, e.payload, (size_t)w * h);
+    resource_free(data);
+    uint8_t usable[256];
+    memset(usable, 1, sizeof usable);
+    usable[POINTER_COLOUR] = usable[SEE_THROUGH] = 0;   /* the screen's own */
+    char why[160], text[MOD_INI_NAME_MAX + 4];
+    size_t bank_size = 0;
+    AddedCardName name;
+    uint8_t *mask = NULL;
+    const int named = added_card_name_letters(stock_car_name(STOCK_CAR_WARRIOR), rival, &name, &mask, text, (int)sizeof text);
+    uint8_t *bank = added_card_bank_named(&img, rival, 0, named ? &name : NULL, palette, usable, &bank_size, why, sizeof why);
+    free(img.pixels);
+    free(mask);
+    if (bank == NULL) {
+        port_log("Control Central: the Warrior's card: %s\n", why);
+        return 0;
+    }
+    return ea_bank_put(bank, bank_size, rival ? "the Warrior's rival card" : "the Warrior's card");
+}
+
 int32_t cg_load_added_card(void *ctx, int car, int rival, const uint8_t palette[768])
 {
     (void)ctx;
+    if (car == WARRIOR_MODEL) return warrior_card(rival, palette);
     const CarPiece *p = car_registry_piece(car);
     if (p == NULL || p->dir[0] == '\0') return 0;
     PngImage img;
