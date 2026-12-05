@@ -32,6 +32,28 @@ static void test_rain_bounds_and_scale(void)
     CHECK(weather_rain_count_fx(1, 1) >= 1 && weather_rain_count_fx(100000, 100000) <= 2000);
 }
 
+/* port (rain_fx): the rain streams from where the car is heading: the slope of its velocity (rise over run), eased so a hop or a crash does not jerk the centre */
+static void test_rain_slope_follows_the_climb(void)
+{
+    const int32_t m = 1 << 16;   /* a metre a second */
+    CHECK(weather_rain_slope(40 * m, 0, 0, 0, m) == 0.0f || weather_rain_slope(0, 0, 40 * m, 0, m) == 0.0f);   /* level: no slope */
+    CHECK(weather_rain_slope(0, 10 * m, 40 * m, 0, m) > 0.24f && weather_rain_slope(0, 10 * m, 40 * m, 0, m) < 0.26f);   /* 10 up over 40 along: a climb of 0.25 */
+    CHECK(weather_rain_slope(0, -10 * m, 40 * m, 0, m) < -0.24f);   /* the descent is the other way */
+    CHECK(weather_rain_slope(0, 10 * m, m / 2, 0, m) == 0.0f);   /* under a metre a second the heading is not known */
+    CHECK(weather_rain_slope(0, 100 * m, 10 * m, 0, m) == WEATHER_RAIN_SLOPE_MAX);   /* a wall or a jump: capped */
+    CHECK(weather_rain_slope(0, 10 * m, -40 * m, 0, m) < -0.24f);   /* reversing up a hill: the car's front looks down it */
+}
+
+static void test_rain_slope_eases(void)
+{
+    CHECK(weather_rain_slope_eased(0, 0.0f, 0.3f) == 0.3f);   /* the first frame takes the slope as it is */
+    const float one = weather_rain_slope_eased(1, 0.0f, 0.3f);
+    CHECK(one > 0.0f && one < 0.3f);   /* then it approaches */
+    float v = 0.0f;
+    for (int i = 0; i < 60; i++) v = weather_rain_slope_eased(1, v, 0.3f);
+    CHECK(v > 0.299f && v <= 0.3f);
+}
+
 static void test_sky_meets_the_fog_at_the_horizon(void)
 {
     const float up[3] = { 0, 1, 0 };   /* level camera: the horizon is the row of the centre */
@@ -439,6 +461,8 @@ int main(void)
     test_storm_clock();
     test_rain_spray_plume();
     test_rain_spokes_follow_the_speed();
+    test_rain_slope_follows_the_climb();
+    test_rain_slope_eases();
     test_rain_keeps_its_side_and_fills_a_wide_view();
     test_lens_drops();
     test_spokes_from_a_vanishing_point_off_the_screen();

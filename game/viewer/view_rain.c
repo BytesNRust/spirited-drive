@@ -1,6 +1,7 @@
 /* port (rain_fx, rain v4, weather_zones): what a wet road does round the cars on the screen and how much weather there is at a node, taken out of ported_view.c: the tail lights' reflections,
  * the rain's vanishing point, the closed zones (tunnels, galleries) that keep the weather out. ported_view.c calls these; what this file takes of the view is in view_shared.h. */
 
+#include "game/race/weather.h"
 #include "game/race/car_progress.h"
 #include "game/race/race_chase.h"
 #include "game/race/light_synth.h"
@@ -170,7 +171,12 @@ void rain_vanishing_point(int32_t out[2])
     const int32_t at[3] = { car->x, car->y, car->z };
     int32_t far[3], camera[3], s_far[2], s_at[2], s_near[2], near[3], c0[3], c1[3];
     const int64_t far_m = (int64_t)300 << 16, near_m = (int64_t)20 << 16;
-    far[0] = at[0] + (int32_t)(((int64_t)fx * far_m) >> 16), far[1] = at[1], far[2] = at[2] + (int32_t)(((int64_t)fz * far_m) >> 16);
+    /* the car's own slope: on a climb or a descent it is heading up or down the road, not at the horizon (the camera tilts with it); eased, so a hop or a crash does not jerk the point */
+    static float eased_slope;
+    static int slope_known;
+    eased_slope = weather_rain_slope_eased(slope_known, eased_slope, weather_rain_slope(car->velocity_x, car->velocity_y, car->velocity_z, fx, fz));
+    slope_known = 1;
+    far[0] = at[0] + (int32_t)(((int64_t)fx * far_m) >> 16), far[1] = at[1] + (int32_t)(eased_slope * (float)far_m), far[2] = at[2] + (int32_t)(((int64_t)fz * far_m) >> 16);
     if (world_screen(far, camera, s_far) && camera[2] > 64) {
         out[0] = s_far[0], out[1] = s_far[1];
     } else {

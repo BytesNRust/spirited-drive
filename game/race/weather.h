@@ -79,6 +79,15 @@ int weather_rain_width(int scale);   /* pixels across */
  * headlight cone the drop is in (weather_rain_cone_weight at the place the drop is taken to be). */
 enum { WEATHER_SPOKE_FULL = 40, WEATHER_SPOKE_TURNED = 12, WEATHER_RAIN_LEVELS = 4, WEATHER_RAIN_DAY_LEVEL = 1 };
 float weather_rain_blend(int32_t speed);   /* 0 a standing car's falling streak .. 1 a spoke (smooth in the speed, 16.16 m/s); the drawing fades the streaks in near the vanishing point by it */
+
+/* port (rain_fx): the slope the car is heading along, rise over run of its velocity (16.16 m/s in the world's x, y up, z), for the rain's vanishing point: the streaks come from where
+ * the car is going, which on a climb or a descent is not the horizon. The sign is of the car's FORWARD (fx, fz: a direction in any scale), so reversing up a hill reads as the descent
+ * its front looks down. 0 under a metre a second along the ground (the heading is not known), capped at WEATHER_RAIN_SLOPE_MAX either way (a wall or a jump). */
+enum { WEATHER_RAIN_SLOPE_EASE_PERCENT = 15 };
+#define WEATHER_RAIN_SLOPE_MAX 1.0f
+float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t fz);
+/* The slope eased: the first frame (`known` 0) takes `slope` as it is, then each frame goes WEATHER_RAIN_SLOPE_EASE_PERCENT % of the way to it from `eased`. */
+float weather_rain_slope_eased(int known, float eased, float slope);
 void weather_rain_spoke(int drop, uint32_t tick, int32_t speed, int32_t box_w, int32_t box_h, int32_t vx, int32_t vy, float focal, int night, int32_t out[4], int *level);
 
 /* port (rain_fx, rain v3): drops on the lens: a drop lands, grows over a few frames, stays and slides a little (down when the car stands, out from the vanishing point as it goes), then
