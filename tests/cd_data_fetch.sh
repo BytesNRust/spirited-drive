@@ -11,7 +11,7 @@ failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 # the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
 name() { sh "${1:?repo}/tools/ci_name.sh" "$2"; }
-wf_gate=$(name "$1" gate_workflow) && wf_macos_main=$(name "$1" macos_main_workflow) && gate_job=$(name "$1" gate_job) || { echo "FAIL: tests/ci/workflows.txt lacks a name"; exit 1; }
+wf_gate=$(name "$1" gate_workflow) && wf_main=$(name "$1" main_workflow) && gate_job=$(name "$1" gate_job) || { echo "FAIL: tests/ci/workflows.txt lacks a name"; exit 1; }
 export CD_REPO=o/r CD_TAG=t
 zeros=0000000000000000000000000000000000000000000000000000000000000000
 echo "cd.tar.zst.age $zeros" > "$work/blob"
@@ -68,7 +68,7 @@ for f in "$(dirname "$flow")"/*.yml; do
     fi
 done
 code "$flow" | grep -qxF '    branches: [gate-candidate]' || fail "${wf_gate} does not run on a push to gate-candidate: main's required check counts only such a run"
-code "$flow" | grep -qxF "          MACOS: \${{ github.event_name == 'push' || inputs.macos }}" || fail "${wf_gate}'s macOS jobs do not run on a push to gate-candidate (the merge queue's group is Linux only: ${wf_macos_main})"
+code "$flow" | grep -qxF "          MACOS: \${{ github.event_name == 'push' || inputs.macos }}" || fail "${wf_gate}'s macOS jobs do not run on a push to gate-candidate (the merge queue's group is Linux only: ${wf_main})"
 code "$flow" | grep -qxF "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'" || fail "${wf_gate}'s macOS jobs do not take the plan's word"
 code "$flow" | grep -qF 'test "${{ needs.test-macos.result }}" = "$want"' && code "$flow" | grep -qF 'want=success' || fail "${wf_gate}'s job gate passes without the macOS jobs (outside the merge queue)"
 
