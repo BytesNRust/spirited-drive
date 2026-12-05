@@ -101,6 +101,13 @@ static const char *sock_error(void)
     return text;
 }
 
+/* A bind that meets a port in use: WSAEADDRINUSE, or WSAEACCES when this socket asks for the port exclusively (sock_own_port) and another one, which did not, holds it */
+static int sock_port_taken(void)
+{
+    const int e = WSAGetLastError();
+    return e == WSAEADDRINUSE || e == WSAEACCES;
+}
+
 static int sock_nonblock(Socket s)
 {
     u_long on = 1;
@@ -146,6 +153,7 @@ static void sock_close(Socket s) { close(s); }
 static int sock_code(void) { return errno; }
 static int sock_nothing_waits(int code) { return code == EAGAIN || code == EWOULDBLOCK; }
 static const char *sock_error(void) { return strerror(errno); }
+static int sock_port_taken(void) { return errno == EADDRINUSE; }
 static int sock_nonblock(Socket s) { return fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK) == 0; }
 static void sock_ignore_unreachable(Socket s) { (void)s; }
 static int sock_own_port(Socket s) { return (void)s, 1; }
@@ -259,7 +267,7 @@ NetUdp *net_udp_open(uint16_t port)
         !sock_nonblock(u->fd) || !sock_own_port(u->fd) ||
         bind(u->fd, (const struct sockaddr *)&in, sizeof in) != 0 ||
         getsockname(u->fd, (struct sockaddr *)&in, &n) != 0) {
-        port_log("net_udp_open: port %u: %s\n", (unsigned)port, sock_error());
+        port_log("net_udp_open: port %u: %s\n", (unsigned)port, sock_port_taken() ? "Address already in use" : sock_error());
         if (u->fd != NO_SOCKET) sock_close(u->fd);
         sock_stop();
         free(u);
