@@ -490,6 +490,7 @@ static void test_reopen_keeps_quiet_guest_seat(int leaked_link)
     for (const uint32_t began = wall_ms(); wall_ms() - began < 4500;) yield(NULL);   /* three seat lifetimes, ten pulses */
     CHECK_EQ_INT(hs.s.server->players, held);
     CHECK(cs.s.joined != 0);                     /* and the guest hears its host again */
+    cs.s.word_a4 = 0;   /* the count set above has no connection behind it: left up, the kill below waits out its 3000 turns (a 1 ms sleep each: 3 s here, 47 s on Windows, whose timer ticks every 15.6 ms) */
     net_runtime_end_game(&host, &hs.s);
     net_runtime_kill_service(&client, &cs.s);
     net_runtime_kill_service(&host, &hs.s);
