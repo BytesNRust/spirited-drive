@@ -3164,6 +3164,8 @@ if(UNIX AND Python3_FOUND)
         add_test(NAME gate_nightly_${topic} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_nightly_${topic}.sh ${CMAKE_SOURCE_DIR})
         set_tests_properties(gate_nightly_${topic} PROPERTIES TIMEOUT 150)   # the longest, release, 82 s on a loaded Mac with the others running (each script start is slow there)
     endforeach()
+    add_test(NAME gate_base_runs COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_base_runs.sh ${CMAKE_SOURCE_DIR})   # the pictures' reference: the newest green run of the Queue, the Nightly or gate.yml by hand (tools/gate_base.sh)
+    set_tests_properties(gate_base_runs PROPERTIES TIMEOUT 120)
     add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)
     set_tests_properties(ctest_retry_once PROPERTIES TIMEOUT 60)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
@@ -3268,7 +3270,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate ${TNFS_GATE_NIGHTLY_TESTS} ctest_retry_once fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
