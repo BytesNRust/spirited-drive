@@ -3,7 +3,7 @@
 # Has this commit a green night on main? The Nightly (nightly.yml), or a full Gate by hand (gate.yml with `full`, the run named "Gate · full"): every test with the CD data on
 # Linux and both Macs, leaks, the packages. tools/gate_release_green.sh asks when a tagged commit has no green candidate Gate;
 # tools/gate_plan.sh asks so a night with an unchanged main runs nothing.
-# usage: gate_full_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly.sh)
+# usage: gate_full_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly_*.sh)
 # Exit 0 yes, 1 no, 2 not known (gh failed, or no commit given).
 set -u
 gh=${GH:-gh}

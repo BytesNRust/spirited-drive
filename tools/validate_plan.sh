@@ -3,7 +3,7 @@
 # What a run of validate.yml does, as a line for GITHUB_OUTPUT: run=true, or run=false when this commit is already validated: it has a green Validate run that covers this one, or a green
 # full Gate (the night's: every test with the CD data on Linux and Apple Silicon, the long net_* ones too, tools/gate_full_green.sh). A run with `slow` off is covered by any green Validate;
 # a run with `slow` on only by a green Validate that had it on (its run name is "Validate · slow"), or by the full Gate: the long scripts must have run on the commit. A doubt (gh fails) runs it.
-# usage: validate_plan.sh      from the environment: GITHUB_SHA (all forty digits), SLOW (true when the run has the slow input), GH (the gh command, tests/gate_nightly.sh)
+# usage: validate_plan.sh      from the environment: GITHUB_SHA (all forty digits), SLOW (true when the run has the slow input), GH (the gh command, tests/gate_nightly_*.sh)
 set -u
 gh=${GH:-gh}
 name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }   # tests/ci/workflows.txt

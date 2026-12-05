@@ -5,7 +5,7 @@
 #     configuration's tests on Linux: a green PR run on it by hand (pr.yml), or the night's full Gate;
 #   - macOS (and Windows) green on it: a green Validate run (validate.yml, by hand on this commit: the Macs' tests with the CD's data and the Windows tests), or the Macs of a candidate's Gate or of a full Gate (the night's), which ran them too.
 # The nightly runs (full Gate, Nightly Checks) are not otherwise required: when the last one on main is red, a warning says so. A tag's Validate runs beside the release: a commit already validated, or with a green night, makes it a no-op that is green at once.
-# usage: gate_release_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly.sh)
+# usage: gate_release_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly_*.sh)
 # Exit 0 yes, 1 no, 2 not known (gh failed, or no commit given).
 set -u
 gh=${GH:-gh}

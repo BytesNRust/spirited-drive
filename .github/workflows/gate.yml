@@ -484,7 +484,7 @@ jobs:
         run: nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: The docs tests
         run: |
-          # all of them must be there: a test the configure did not register (a missing tool, a rename) would pass by not running. The number is the set in CMakeLists.txt (tests/gate_nightly.sh checks it)
+          # all of them must be there: a test the configure did not register (a missing tool, a rename) would pass by not running. The number is the set in CMakeLists.txt (tests/gate_nightly_workflows.sh checks it)
           n=$(nix develop -c ctest --test-dir build -N -L docs | sed -n 's/^Total Tests: //p')
           test "$n" = 5 || { echo "the docs label has $n tests, not 5"; exit 1; }
           nix develop -c ctest --test-dir build -L docs --timeout 120 --no-tests=error

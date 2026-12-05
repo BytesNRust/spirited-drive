@@ -3156,8 +3156,14 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(abs_drive_letter PROPERTIES TIMEOUT 60)
     add_test(NAME registered_with_interpreter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/registered_with_interpreter.sh ${CMAKE_SOURCE_DIR})   # a test that runs a script has its interpreter in front: a bare script does not start on Windows
     set_tests_properties(registered_with_interpreter PROPERTIES TIMEOUT 60)
-    add_test(NAME gate_nightly COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_nightly.sh ${CMAKE_SOURCE_DIR})   # the night's full Gate and the release that asks for it
-    set_tests_properties(gate_nightly PROPERTIES TIMEOUT 180)   # 59 s on a loaded Mac before the night issue's cases
+    # the night's full Gate and the release that asks for it, one test a topic (tests/gate_nightly_<topic>.sh; the made-up gh's and the CI's names are tests/gate_nightly_lib.sh)
+    set(TNFS_GATE_NIGHTLY_TESTS)
+    set(TNFS_GATE_NIGHTLY_TOPICS names validate plan base release release_queue owner_docs workflows queue slow validate_wf issues)
+    foreach(topic ${TNFS_GATE_NIGHTLY_TOPICS})
+        list(APPEND TNFS_GATE_NIGHTLY_TESTS gate_nightly_${topic})
+        add_test(NAME gate_nightly_${topic} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_nightly_${topic}.sh ${CMAKE_SOURCE_DIR})
+        set_tests_properties(gate_nightly_${topic} PROPERTIES TIMEOUT 150)   # the longest, release, 82 s on a loaded Mac with the others running (each script start is slow there)
+    endforeach()
     add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)
     set_tests_properties(ctest_retry_once PROPERTIES TIMEOUT 60)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
@@ -3262,7 +3268,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly ctest_retry_once fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate ${TNFS_GATE_NIGHTLY_TESTS} ctest_retry_once fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
@@ -3420,7 +3426,7 @@ foreach(t IN LISTS tnfs_slow)
 endforeach()
 list(LENGTH tnfs_slow_got tnfs_slow_n)
 # the label `docs`: the tests that read a docs path (*.md, docs/, notes/: tools/docs_path.sh). A merge queue group that changes only docs runs nothing else (gate.yml's job `docs`), so a test that reads
-# a docs file must be here; tests/gate_nightly.sh names the set. They are scripts that need no build.
+# a docs file must be here; tests/gate_nightly_workflows.sh names the set. They are scripts that need no build.
 set(TNFS_DOCS_TESTS check_release_notes readme_wording profile_tables profile_tables_sabotage docs_modding)
 foreach(t IN LISTS TNFS_DOCS_TESTS)
     if(TEST ${t})
