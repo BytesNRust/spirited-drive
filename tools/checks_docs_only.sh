@@ -6,6 +6,7 @@
 # queue's group, by hand), no file list, an empty list, a list that cannot be read. A doubt runs the Checks.
 # usage: checks_docs_only.sh      from the environment: EVENT (github.event_name), PR (the pull request's number), GITHUB_REPOSITORY, GH_TOKEN; GH is the gh command
 set -u
+. "$(dirname "$0")/docs_path.sh"
 gh=${GH:-gh}
 say() { printf 'docs_only=%s\n' "$1"; exit 0; }
 [ "${EVENT:-}" = pull_request ] || say false
@@ -13,6 +14,6 @@ case ${PR:-} in ''|*[!0-9]*) say false ;; esac
 files=$("$gh" api "repos/${GITHUB_REPOSITORY:?}/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)') || say false
 [ -n "$files" ] || say false
 printf '%s\n' "$files" | while IFS= read -r f; do
-    case $f in *.md | docs/* | notes/*) ;; *) exit 1 ;; esac
+    docs_path "$f" || exit 1
 done && say true
 say false
