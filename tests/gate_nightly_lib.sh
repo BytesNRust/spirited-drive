@@ -2,9 +2,12 @@
 # What the tests/gate_nightly_*.sh share: the scratch directory, fail(), the CI's names (tests/ci/workflows.txt), the made-up gh's and the helpers that more than one topic uses.
 # Sourced, not run: . "$repo/tests/gate_nightly_lib.sh" with $repo set; a topic ends with `gn_done NAME`.
 work=$(mktemp -d)
-trap 'rm -rf "${work:?}"' EXIT
+# a failure says in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the CD jobs' public log, where no test output is printed) which check it was (our own words up to the first colon), how it ended,
+# or that a signal ended it: these tests failed in seconds on a Mac runner of the slow Validate and the log said nothing
+trap 'rc=$?; [ "$rc" = 0 ] || echo "GATE-LOG: ${0##*/}: ended with status $rc"; rm -rf "${work:?}"' EXIT
+trap 'echo "GATE-LOG: ${0##*/}: got a signal"; exit 143' HUP INT TERM
 failures=0
-fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
+fail() { echo "FAIL: $*"; failures=$((failures + 1)); echo "GATE-LOG: ${0##*/}: ${*%%:*}"; }
 # the CI's names (tests/ci/workflows.txt, tools/ci_name.sh): a rename is made there, not in this script
 name() { sh "$repo/tools/ci_name.sh" "$1"; }
 wf_gate=$(name gate_workflow) &&
