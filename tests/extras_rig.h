@@ -31,6 +31,8 @@ enum { SCRIPT_AT = 0x40000000, SCRIPT_CLICK = 0x20000000, IDLE = 0x10000000 };
 /* the game's text styles (text.h): 0 cream, 1 yellow, 2 red, 3 white */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4 };
 
+static int rig_held_named;   /* a test named its held rows (hold_level / hold_rows below); a run ends it, so the next test starts from the default */
+
 typedef struct Fake {
     const int *keys;
     int key_count, key_next;
@@ -70,6 +72,9 @@ typedef struct Fake {
     int held_key, held_left;
     int gap;                         /* with hold: reads of no key after the script, so the hand is up before the Escape */
     int32_t clock_ms, ticks_at_ms;   /* with hold: the time the reads took, and where the screen last asked how long it was */
+    int lit_y[256], lit_count;   /* where the words drawn lit (yellow) were since the page last changed: a held row's must not be here */
+    char first_header[40];   /* the first group header of the last frame: a new one is a new page, and what was lit on the last is forgotten */
+    int header_first;
 } Fake;
 
 static inline int32_t f_key(void *ctx)
@@ -102,6 +107,8 @@ static inline int32_t f_ticks(void *ctx)
     f->ticks_at_ms = f->clock_ms;
     return ticks;
 }
+/* an ID to renew: New usage ID is a row that can change (without one it is held, and the keys go past it) */
+static inline int f_usage_id_there(void *ctx, char out[33]) { (void)ctx; strcpy(out, "0123456789abcdef0123456789abcdef"); return 1; }
 static inline int32_t f_zero(void *ctx) { (void)ctx; return 0; }
 static inline void f_void(void *ctx) { (void)ctx; }
 static inline void f_one(void *ctx, int32_t v) { (void)ctx, (void)v; }
@@ -135,6 +142,7 @@ static inline void f_select(void *ctx, int32_t picture)
     Fake *f = ctx;
     (void)picture;
     f->drawn_count = 0;
+    f->header_first = 1;
     f->smooth_draws = 0;
 }
 /* the clean background, asked for once as the screen opens (config_bgnd_load takes about half a second) */
@@ -194,6 +202,7 @@ static inline void f_text(void *ctx, int32_t style, const char *text, int32_t x,
 {
     Fake *f = ctx;
     (void)x;
+    if (style == STYLE_YELLOW && f->lit_count < 256) f->lit_y[f->lit_count++] = y;
     if (f->drawn_count < 512) {
         snprintf(f->drawn[f->drawn_count], sizeof f->drawn[0], "%s", text);
         f->style_of[f->drawn_count] = style;
@@ -222,6 +231,10 @@ static inline void f_header(void *ctx, const char *text, int32_t x, int32_t y, i
     Fake *f = ctx;
     f->headers++;
     f->header_width = width;
+    if (f->header_first) {
+        f->header_first = 0;
+        if (strcmp(f->first_header, text) != 0) f->lit_count = 0, snprintf(f->first_header, sizeof f->first_header, "%s", text);
+    }
     f_text(ctx, 2, text, x, y);
 }
 /* the title op: recorded with the words, in red */
@@ -261,6 +274,17 @@ static inline int32_t style_in(const Fake *f, const char *text)
     for (int i = 0; i < f->drawn_count; i++)
         if (strcmp(f->drawn[i], text) == 0) return f->style_of[i];
     return -1;
+}
+
+/* a row the last frame drew dimmed (held) was lit at some time in the run: the keys and the pointer must go past it */
+static inline int held_was_lit(const Fake *f)
+{
+    for (int i = 0; i < f->drawn_count; i++) {
+        if (f->style_of[i] != STYLE_DIM) continue;
+        for (int j = 0; j < f->lit_count; j++)
+            if (f->lit_y[j] == f->y_of[i]) return 1;
+    }
+    return 0;
 }
 
 /* the y `text` was drawn at, -1 if it was never drawn */
@@ -323,8 +347,10 @@ static inline void run_with(Rig *r, const int *keys, int count, void (*smooth)(v
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape,
         .plus_text_smooth = smooth, .plus_title = f_title, .plus_header = f_header,
         .extras_save = f_save, .ctx = &r->fake, .open_log_folder = f_open_log, .profile = r->profile, .reset_profile = f_reset,
-        .open_repo = f_open_repo, .edition = r->edition, .host_game = r->host_game, .host = r->host };
+        .open_repo = f_open_repo, .edition = r->edition, .host_game = r->host_game, .host = r->host,
+        .usage_id = f_usage_id_there };
     (void)extras_menu_run(&r->e, &r->unlock, 1, &ops);
+    rig_held_named = 0;
 }
 
 static inline void run(Rig *r, const int *keys, int count) { run_with(r, keys, count, f_text_smooth); }
@@ -346,7 +372,51 @@ static inline int rows_of_page(int page) { return page == 0 ? ROWS_P1 : page == 
 static inline int rows_on(int row) { return rows_of_page(page_of(row)); }
 
 /* the DOWNs from a row to its page's Done, which is the row past the page's last switch */
-static inline int downs_to_done(int row) { return rows_on(row) - index_of(row); }
+/* the rows a scenario holds (dimmed, with their reason): the keys go past them, so a walk's press counts leave them out. The rig's default is
+ * the level's: at unlock level 0 Lunar Springs Track is held, at 1 the Warrior Player Car as well, at 2 the Warrior Player Car alone. A test
+ * with another scenario (a mode, a host, an edition) names its rows with hold_rows() before it builds its keys. */
+enum { HELD_MAX = 64 };
+static int rig_held[HELD_MAX];
+static inline void hold_none(void) { memset(rig_held, 0, sizeof rig_held), rig_held_named = 1; }
+static inline void hold_level(int unlock)
+{
+    hold_none();
+    if (unlock >= 1) rig_held[ROW_WARRIOR] = 1;
+    if (unlock < 2) rig_held[ROW_LUNAR] = 1;
+}
+static inline void hold_rows(const int *rows, int count)
+{
+    hold_none();
+    for (int i = 0; i < count; i++) rig_held[rows[i]] = 1;
+}
+static inline void hold_default(void)
+{
+    if (!rig_held_named) hold_level(0), rig_held_named = 0;
+}
+static inline int is_held(int row) { hold_default(); return rig_held[row]; }
+static inline int free_on_page(int page)
+{
+    int n = 0;
+    hold_default();
+    for (int i = 0; i < rows_of_page(page); i++) n += !rig_held[first_on(page) + i];
+    return n;
+}
+/* the presses from `row` down to its page's Done: one per free row after it, and one for Done */
+static inline int downs_to_done(int row)
+{
+    int n = 1;
+    hold_default();
+    for (int r = row + 1; r < first_on(page_of(row)) + rows_on(row); r++) n += !rig_held[r];
+    return n;
+}
+/* the presses from the page's first free row down to `row` (a free one) */
+static inline int downs_to_free_row(int row)
+{
+    int n = 0;
+    hold_default();
+    for (int r = first_on(page_of(row)); r < row; r++) n += !rig_held[r];
+    return n;
+}
 
 /* the keys from the screen's first row to `row`: the first DOWN brings the selection to the first row (the screen opens
  * with none), then for each page before its own, DOWN to Done, RIGHT to Cancel, RIGHT round to the next page's first
@@ -356,9 +426,9 @@ static inline int keys_to_row(int *keys, int row)
     int n = 0;
     keys[n++] = DOWN;
     for (int page = 0; page < page_of(row); page++) {
-        n = downs(keys, n, rows_of_page(page));
+        n = downs(keys, n, free_on_page(page));
         keys[n++] = RIGHT, keys[n++] = RIGHT;
     }
-    return downs(keys, n, index_of(row));
+    return downs(keys, n, downs_to_free_row(row));
 }
 #endif
