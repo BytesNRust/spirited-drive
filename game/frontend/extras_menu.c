@@ -424,11 +424,10 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
         if (k == UP || k == DOWN || k == LEFT || k == RIGHT) wake(p, o);
     } else if (k == UP || k == DOWN) {
         o->pointer_off(o->ctx);
-        /* the walk is the exe's: Down runs the page's switches and stops at Done, then round to the first switch, and
-         * Up climbs back the same way, from Cancel to the last switch. Left / Right are what move between the two
-         * buttons and across the pages. */
-        const int to = k == DOWN ? (p->selected >= done ? 0 : p->selected + 1)
-                                 : (p->selected == cancel ? done - 1 : (p->selected + done) % (done + 1));
+        /* port: a carousel (the menus' rule): Down runs the page's switches, then Done, then Cancel, then round to the first
+         * switch, and Up climbs back the same way. The exe's walk stopped at Done and left Cancel to Left / Right, which
+         * still move between the two buttons and across the pages. */
+        const int to = k == DOWN ? (p->selected + 1) % (cancel + 1) : (p->selected + cancel) % (cancel + 1);
         select_row(p, to, o);
         pointer_to(p, o);
     } else if (k == RIGHT && p->selected == cancel) {
