@@ -281,6 +281,31 @@ static void test_seats_on_loopback_are_not_capped(void)
     host_close(&h);
 }
 
+/* new seats are given at a bounded rate: a flood of joins from many machines cannot fill the table before the host's screen is read; a joiner that was not answered sends again (every 0.1 s for 2 s) and is let in when the bucket has refilled; one already seated is always answered */
+static void test_join_rate(void)
+{
+    Host h;
+    NetAskLimit asks;
+    NetAskBucket joins;
+    int32_t now = 5000;
+    host_limited(&h, &asks, &now);
+    h.params[0x40] = 32;
+    memset(&joins, 0, sizeof joins), h.serve.joins = &joins;
+    int answered = 0;
+    for (int machine = 1; machine <= 20; machine++) answered += joined_as(&h, 20, machine, 1) != 0;
+    CHECK_EQ_INT(answered, NET_JOIN_BURST);                       /* the rest of the flood is not answered, and takes no seat */
+    CHECK_EQ_INT(joined_as(&h, 20, 1, 1), 1);                     /* one seated before is answered again with the bucket empty */
+    CHECK_EQ_INT(joined_as(&h, 20, 99, 1), 0);                    /* a new one waits ... */
+    now += 100 / NET_JOIN_PER_SECOND;                             /* ... for one token */
+    CHECK_EQ_INT(joined_as(&h, 20, 99, 1), 1);                    /* its next send is let in: never locked out */
+    CHECK_EQ_INT(joined_as(&h, 20, 98, 1), 0);
+    now += 100000;
+    answered = 0;
+    for (int machine = 200; machine < 220; machine++) answered += joined_as(&h, 20, machine, 1) != 0;
+    CHECK_EQ_INT(answered, NET_JOIN_BURST);                       /* a long silence fills it up, no more */
+    host_close(&h);
+}
+
 static void test_leave_from_stranger(void)
 {
     Host h;
@@ -741,6 +766,7 @@ int main(void)
     test_player_get_budget_lists();
     test_game_info_budget();
     test_seats_per_machine();
+    test_join_rate();
     test_seats_on_loopback_are_not_capped();
     test_game_info_unlimited_without_budget();
     test_leave_from_stranger();

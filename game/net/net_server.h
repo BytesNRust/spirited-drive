@@ -76,6 +76,7 @@ typedef struct {
     /* the session's +0xa8 (cdecl (session, the joining player's record, 0)): 0 turns it away */
     int32_t (*accept)(void *ctx, int32_t fn, NetSession *s, uint8_t *record);
     NetAskLimit *asks;           /* port: the player records' budget (NULL: none) */
+    NetAskBucket *joins;         /* port: the budget of new seats (NULL: none) */
     NetAskLimit *info_asks;      /* port: the game's info budget (the players' req and the LAN search's srv), apart from the records' (NULL: none) */
     const int32_t *clock;        /* port: its 100 Hz clock, with asks */
     void (*gone)(void *ctx, const uint8_t *entry);   /* port: a guest of this game said goodbye: its entry's address (NULL: not told) */

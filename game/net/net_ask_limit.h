@@ -11,7 +11,9 @@ enum {
     NET_ASK_BURST = 64,           /* a machine's answers at once, and a second */
     NET_ASK_PER_SECOND = 32,
     NET_ASK_ALL_BURST = 256,      /* everybody's */
-    NET_ASK_ALL_PER_SECOND = 128
+    NET_ASK_ALL_PER_SECOND = 128,
+    NET_JOIN_BURST = 4,           /* new seats given at once (a game of eight fills in a moment, a flood does not) */
+    NET_JOIN_PER_SECOND = 2       /* and a second: a joiner sends again every 0.1 s for 2 s, so it is let in within half a second */
 };
 
 typedef struct {
@@ -30,5 +32,8 @@ typedef struct {
 /* A record asked from `address` (its IPv4 first, as the net layer holds it) at
  * `now` on the 100 Hz clock: 1 answer it, 0 not */
 int net_ask_allowed(NetAskLimit *l, const uint8_t *address, uint32_t now);
+
+/* A new seat at `now` (100 Hz): 1 give it, 0 not (the join goes unanswered and the joiner's next send tries again). All zeros: full */
+int net_join_allowed(NetAskBucket *b, uint32_t now);
 
 #endif
