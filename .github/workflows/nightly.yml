@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Nightly: every night on main, everything heavy, in one run: the full Gate (gate.yml: every test with the CD data on Linux, with leaks, and on Apple Silicon and Intel, the menus' pictures, the
 # packages), Nightly Checks (nightly-checks.yml: the downloads' own build, the link game, the update notice) and Validate (validate.yml: the Windows tests and the Macs' tests with the CD data, the
-# long net_* scripts too). It only calls them: each keeps its own workflow and can still be run by hand. A night whose commit already has a green Nightly runs nothing; a red one opens an issue that
+# long net_* scripts too) and the menu pictures on Windows (windows-pictures.yml, whose job does not turn the night red yet: it has never run, and `result` does not read it). It only calls them: each keeps its own workflow and can still be run by hand. A night whose commit already has a green Nightly runs nothing; a red one opens an issue that
 # lists the commits since the last green night (tools/red_issue.sh), and a release asks for this run's green on its commit, or for a green Validate (tools/gate_release_green.sh).
 # The jobs that call a workflow grant what that workflow's jobs ask for (a called job cannot have more than its caller's job gives). The calls of the three workflows that use the CD data pass its two secrets by name (CD_AGE_KEY, CD_REPO_TOKEN):
 # they belong to the environment cd-data, which the called jobs name themselves, but a secret that exists only there reaches a called job only when its caller passes it by name. GitHub gives them to the environment's jobs only (main, here). No job here is named "gate": the check main requires is gate.yml's.
@@ -88,6 +88,20 @@ jobs:
     permissions:
       contents: read
       actions: read   # Validate's plan looks for a green run on this commit
+
+  # the menu pictures on Windows (windows-pictures.yml, callable only): the CD data comes by name as for the others. `result` does not read it while its job has continue-on-error (a failed job there may still
+  # report failure through the call, and the night would turn red): put it into result's needs and its loop when the flag goes
+  windows-pictures:
+    name: nightly · windows pictures
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    uses: ./.github/workflows/windows-pictures.yml
+    secrets:
+      CD_AGE_KEY: ${{ secrets.CD_AGE_KEY }}
+      CD_REPO_TOKEN: ${{ secrets.CD_REPO_TOKEN }}
+    permissions:
+      contents: read
+      actions: read   # the callee finds the last green Gate on main
 
   # green only when everything the night ran is green; a night that the plan skipped is green too
   result:

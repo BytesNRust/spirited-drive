@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The GitHub Gate on a batch before it reaches main: pushes HASH to the branch gate-candidate (one of the branches whose jobs get the CD data), where that push starts gate.yml
 # (main's required check "gate" counts only a run a push started), with origin/main as the pictures' base and the macOS jobs; once those jobs hold macOS runners (GitHub gives 5 at
-# once: the long ones first; GATE_SLOT_POLLS polls at most, default 5), dispatches checks.yml there too (the Checks main will run: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
+# once: the long ones first; GATE_SLOT_POLLS polls at most, default 5), dispatches pr.yml there too (the PR run main would have: its Mac has no coreutils and no CD data, which the Gate does not show), waits, and prints GREEN
 # or RED with the exact hash tested. A batch that touches what the packages are made of (CMake files, the packaging scripts, what they copy, the release workflows) gets Build
 # Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its two pictures jobs (Linux and Intel Mac), in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says

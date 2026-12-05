@@ -2,7 +2,7 @@
 # The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh), in the merge queue (queue.yml calls it on a merge_group), in the night (nightly.yml calls it) and by hand; ctest with the CD data in Release (5 shards) and with
 # AddressSanitizer + UndefinedBehaviorSanitizer (12 shards; a queue group runs the sanitizers only, in 8, without the slow tests: tools/gate_plan.sh), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
 # The job `gate` is the join of this file: green only with every job (macOS among them, outside the queue). Main's ruleset requires `result` (queue.yml, pr.yml), which takes this call in; no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
-# The queue's group runs on Linux only (release, ASan/UBSan and the pictures; the Linux and Windows Checks run beside it): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
+# The queue's group runs on Linux only (the ASan/UBSan shards and the pictures; the Windows tests run on the pull request, and the Macs in the night): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
 # macOS is tested after the merge by Validate (validate.yml, by hand on a commit), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for one of them (main.yml only builds and saves the macOS caches).
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
 # from the CD's data goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; no test's output is printed; only a failed test's own "GATE-LOG:" line, letters and digits, tools/ci_gate_notes.sh).
@@ -280,7 +280,7 @@ jobs:
           cmake --build build 2>&1 | tee build.log
       - name: No compiler warnings
         run: |
-          # the linker's own notices (duplicate -lm) are not the compiler's, as in checks.yml
+          # the linker's own notices (duplicate -lm) are not the compiler's, as in pr.yml
           if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi

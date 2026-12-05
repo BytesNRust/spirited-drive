@@ -111,7 +111,7 @@ has "$qu" "    needs: [owner-ok, linux]"
 grep -vE '^ *#' "$qu" | grep -qE '^  (push|pull_request|pull_request_target|schedule|workflow_dispatch):' && fail "${wf_queue} has a trigger other than the merge queue"
 # the CD data's secrets exist only in the environment cd-data: a called job gets one only when its caller passes it by name (unpassed it is an empty string, with no error). The callees declare both as required (a missing one fails loudly), every caller that
 # runs on main or the queue passes both by name and nothing more (never `inherit`), and no pull request's workflow passes them (a pull request's code must never be handed the key)
-for callee in "$gate" "$repo/.github/workflows/${wf_validate}" "$repo/.github/workflows/${wf_nchecks}"; do
+for callee in "$gate" "$repo/.github/workflows/${wf_validate}" "$repo/.github/workflows/${wf_nchecks}" "$repo/.github/workflows/windows-pictures.yml"; do
     awk '/^  workflow_call:/ { on = 1; next } /^  [a-z_]+:/ { on = 0 } on && /^    secrets:/ { s = 1 } on && /^      CD_AGE_KEY:/ { k = 1; want = 1; next } on && /^      CD_REPO_TOKEN:/ { t = 1; want = 1; next } want && /required: true/ { r++; want = 0 } END { exit !(s && k && t && r == 2) }' "$callee" ||
         fail "$(basename "$callee") does not declare CD_AGE_KEY and CD_REPO_TOKEN as required secrets of its workflow_call"
 done
@@ -230,8 +230,16 @@ for f in "$gate" "$nchk" "$val"; do
 done
 has "$ngt" 'name: Nightly'
 has "$ngt" "    - cron: '17 5 * * *'"
-for call in gate nightly-checks validate; do has "$ngt" "    uses: ./.github/workflows/$call.yml"; done
-for call in full-gate checks validate; do passes "$ngt" "$call" || fail "nightly.yml's job $call does not pass CD_AGE_KEY and CD_REPO_TOKEN by name (and only them)"; done
+for call in gate nightly-checks validate windows-pictures; do has "$ngt" "    uses: ./.github/workflows/$call.yml"; done
+# the night's result waits for the calls that count, and not for the Windows pictures while their job has continue-on-error (it may still report failure through the call): the two go together
+wp_flag=$(awk '/^  pictures-windows:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    continue-on-error: true/ { print "on" }' "$repo/.github/workflows/windows-pictures.yml")
+wp_read=$(awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /windows-pictures/ { print "read" }' "$ngt")
+if [ "$wp_flag" = on ]; then
+    [ -z "$wp_read" ] || fail "nightly.yml's result reads windows-pictures while the job has continue-on-error: a failure through the call would turn the night red"
+else
+    [ -n "$wp_read" ] || fail "windows-pictures.yml's job has no continue-on-error any more, and nightly.yml's result does not wait for it"
+fi
+for call in full-gate checks validate windows-pictures; do passes "$ngt" "$call" || fail "nightly.yml's job $call does not pass CD_AGE_KEY and CD_REPO_TOKEN by name (and only them)"; done
 grep -v '^ *#' "$ngt" | grep -q 'secrets: inherit' && fail "nightly.yml hands every secret to a call"
 has "$ngt" '      full: true'
 has "$ngt" '      leaks: true'
