@@ -279,7 +279,12 @@ static void run_send_none(void *ctx, int32_t to, const int16_t *words, int32_t s
     (void)ctx;
     if (drive_link_on) drive_link.send(to, words, size);
 }
-static int32_t run_linked(void *ctx, int32_t player) { (void)ctx, (void)player; return 1; }
+/* 0050a578 + 4 player's entry up: the port keeps a lost guest's entry up while the game is shut, so the host's own record of the guests it gave up says */
+static int32_t run_linked(void *ctx, int32_t player)
+{
+    (void)ctx;
+    return !(drive_link_on && drive_link.lost_guests != NULL && player > 0 && player < RACE_PLAYERS && drive_link.lost_guests[player] != 0);
+}
 /* 0041019c for the link's handlers: the player stood in, sent round */
 void drive_link_stand_in(int16_t player)
 {

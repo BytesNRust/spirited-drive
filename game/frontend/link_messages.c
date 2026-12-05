@@ -118,9 +118,16 @@ static void drop_forget(void *ctx, uint32_t session, uint32_t name)
     drop_in(ctx);
 }
 
+/* port: the host gave this guest up (not a guest's own stand-in, kind 10): it stays out of the segments after */
+static void gave_up(int16_t player)
+{
+    if (player > 0 && player < RACE_NET_PLAYERS) L->lost[player] = 1;
+}
+
 static void drop_stand_in(void *ctx, int16_t player)
 {
     drop_out(ctx);
+    gave_up(player);
     stand_in(NULL, player);
     drop_in(ctx);
 }
@@ -250,6 +257,7 @@ static void lost_out(const RaceNetLost *l)
 static void lost_stand_in(void *ctx, int16_t player)
 {
     lost_out(ctx);
+    gave_up(player);
     stand_in(NULL, player);
     lost_in(ctx);
 }

@@ -108,6 +108,7 @@ typedef struct TrackViewerLink {
     /* While the race runs: its queues (004faa7c), records (0051cc54) and 0041019c, for the link's own handlers
      * (004460cc's lost link, 004463ec, kind 10); all NULL after */
     void (*racing)(InputQueue *queues, PlayerRecord *records, void (*stand_in)(int16_t player));
+    const int16_t *lost_guests;         /* port: per player, 1 for a guest the host gave up: not stood back in by the next segment's start (NULL: none) */
 } TrackViewerLink;
 void track_viewer_drive_link(const TrackViewerLink *link);
 

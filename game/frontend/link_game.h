@@ -31,6 +31,7 @@ typedef struct LinkGame {
     uint8_t incoming[RACE_NET_STATE];      /* 004f81d8 */
     uint8_t settings[RACE_NET_SETTINGS];   /* 004f8250 */
     int16_t stand_ins[1 + RACE_NET_PLAYERS];  /* 004f829e: the kind word, then 004f82a0's eight */
+    int16_t lost[RACE_NET_PLAYERS];        /* port: a guest the host gave up (a link lost, a drop, the idle limit): out of the segments after, as the exe's link test (004fb7fa's entry down) says; one that stood itself in is not */
     uint8_t session_name[RACE_NET_SESSION_NAME];  /* 0050a320 */
     int32_t unknown_50a360;
     RaceNetQueue queue;                    /* 0050a368..: its words past the asks copied in for each call */
