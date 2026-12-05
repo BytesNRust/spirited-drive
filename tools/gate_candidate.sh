@@ -18,7 +18,13 @@ name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }
 wf_gate=$(name gate_workflow) &&
     wf_checks=$(name checks_workflow) &&
     wf_release=$(name release_workflow) &&
-    wf_build_test=$(name build_test_workflow) || { echo "gate_candidate: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
+    wf_build_test=$(name build_test_workflow) &&
+    j_plan=$(name job_plan) &&
+    j_pictures=$(name job_pictures) &&
+    j_intel=$(name job_pictures_intel) &&
+    m_mac=$(name machine_macos) &&
+    m_intel=$(name machine_intel) || { echo "gate_candidate: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
+mac_shards="^($m_mac|$m_intel) · (tests|sanitizers) "   # a Mac's test shard: "macos · tests + CD · 1/2" (its pictures job, "mac-intel · menu pictures", is not one)
 branch=gate-candidate
 h=$(git rev-parse --verify -q "${1:-HEAD}^{commit}") || { echo "gate_candidate: no commit '${1:-HEAD}'"; exit 2; }
 [ $# -le 1 ] || { echo "gate_candidate: only the hash is given (menus meant to differ: a commit's line Expected-Menus:)"; exit 2; }
@@ -90,7 +96,7 @@ id=$(appeared ${wf_gate} "$last") || { verdict RED ": no run of this hash appear
 n=0
 while [ "$n" -lt "${GATE_SLOT_POLLS:-5}" ]; do
     "$gh" run view "$id" --json jobs -q '.jobs[] | "\(.status)\t\(.name)"' |
-        awk -F'\t' '$2 ~ /^gate · macos / { n++; if ($1 != "in_progress" && $1 != "completed") waiting++ } END { exit !(n && !waiting) }' && break
+        awk -F'\t' -v mac="$mac_shards" '$2 ~ mac { n++; if ($1 != "in_progress" && $1 != "completed") waiting++ } END { exit !(n && !waiting) }' && break
     n=$((n + 1))
     sleep "$pause"
 done
@@ -119,22 +125,22 @@ if [ "$conclusion" != success ]; then
 fi
 [ "$fetched" = 1 ] || red="${red:+$red }the run's jobs or log could not be fetched; "
 # every job that ran, the plan and the summary "gate" aside, says the data was unpacked (fetch.sh's one line)
-without=$(awk -F'\t' '
+without=$(awk -F'\t' -v plan="$j_plan" '
     NR == FNR { if ($0 ~ /Z cd-data: unpacked$/) got[$1] = 1; next }
-    $1 != "skipped" && $2 != "gate" && $2 != "gate · plan" { n++; if (!($2 in got)) printf "%s; ", $2 }
+    $1 != "skipped" && $2 != "gate" && $2 != plan { n++; if (!($2 in got)) printf "%s; ", $2 }
     END { if (!n) printf "no job ran; " }' "$work/log" "$work/jobs") || without="(the log could not be read); "
 [ -z "$without" ] || red="${red:+$red }no CD data in: $without"
-grep -q "^success	gate · pictures$" "$work/jobs" || red="${red:+$red }no successful pictures job"
-grep -q "^success	gate · pictures intel$" "$work/jobs" || red="${red:+$red }no successful pictures intel job; "
+grep -qxF "success	$j_pictures" "$work/jobs" || red="${red:+$red }no successful pictures job"
+grep -qxF "success	$j_intel" "$work/jobs" || red="${red:+$red }no successful pictures intel job; "
 
 # the tests: each test job's summary from ctest (summed by kind), and the skipped and not run ones by name
 git show "$h:tests/ci/skipped-tests.txt" > "$work/allowed" 2>/dev/null || : > "$work/allowed"
-awk -F'\t' '
-    FILENAME == ARGV[1] { if ($1 != "skipped" && $2 != "gate" && $2 != "gate · plan" && $2 !~ /^gate · pictures/) test_job[$2] = 1; next }
+awk -F'\t' -v plan="$j_plan" -v pic="$j_pictures" -v intel="$j_intel" -v mac="$mac_shards" '
+    FILENAME == ARGV[1] { if ($1 != "skipped" && $2 != "gate" && $2 != plan && $2 != pic && $2 != intel) test_job[$2] = 1; next }
     FILENAME == ARGV[2] { split($0, w, " "); if (w[1] == "linux" || w[1] == "macos") allowed[w[1] " " w[2]] = 1; next }
     !($1 in test_job) { next }
     {
-        os = ($1 ~ /macos/) ? "macos" : "linux"
+        os = ($1 ~ mac) ? "macos" : "linux"
         if ($3 ~ /[0-9]+% tests passed(, [0-9]+ tests? failed)? out of [0-9]+/) {
             n = $3; sub(/.*out of /, "", n); summary[$1] = 1
             kind = ($1 ~ /sanitizers/) ? "sanitizers" : "tests"; total[(os == "macos" ? "macos " : "") kind] += n
@@ -159,7 +165,7 @@ sed -n 's/^nosummary //p' "$work/tests" > "$work/nosummary"
 totals=$(sed -n 's/^total //p' "$work/tests" | sort -k2 -r | tr '\n' ',' | sed 's/,$//; s/,/, /g')
 skipped=$(pick skipped)
 echo "tests run: ${totals:-none}; skipped: ${skipped:-none}"
-if awk -F'\t' '$1 != "skipped" && $2 ~ /macos/ { found = 1 } END { exit !found }' "$work/jobs"; then ran="linux+macos"; else ran=linux; fi
+if awk -F'\t' -v mac="$mac_shards" '$1 != "skipped" && $2 ~ mac { found = 1 } END { exit !found }' "$work/jobs"; then ran="linux+macos"; else ran=linux; fi
 
 # a test that is no longer registered fails nothing: each kind ran at least its count (raise the counts as tests are added)
 git show "$h:tests/ci/test-counts.txt" > "$work/counts" 2>/dev/null || : > "$work/counts"

@@ -14,9 +14,9 @@ night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, 
     out=$(cd "$repo" && env W="$work" GH="$work/gh_issue" KIND=night SHA=$sha RUN_ID=4242 DATE=2026-12-05 RUN_URL=https://example.invalid/run/2 REPO=o/r "$@" sh "$repo/tools/red_issue.sh" 2>&1)
     rc=$?
 }
-night FAKE_JOBS='- gate · sanitizers · shard 4'
+night FAKE_JOBS='- linux · sanitizers + CD · 4/12'
 [ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The night's full Gate is red on 2026-12-05" "$work/asked" || fail "a red night did not open an issue (status $rc): $out $(cat "$work/asked")"
-grep -qF -e '- gate · sanitizers · shard 4' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
+grep -qF -e '- linux · sanitizers + CD · 4/12' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
 grep -q '@' "$work/asked" && fail "the night's issue mentions someone with @: $(grep '@' "$work/asked")"
 grep -qF -e ''"${wf_gate}"'' "$work/asked" && grep -qF -e 'run view 4242' "$work/asked" || fail "the night's issue did not look for the last green full Gate and the run's jobs: $(cat "$work/asked")"
 if command -v jq > /dev/null 2>&1; then   # the filter itself: a failed job, a cancelled one marked, a passed one left out

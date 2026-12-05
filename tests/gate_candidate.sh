@@ -82,14 +82,14 @@ case "$1 $2" in
         echo ask >> "$W/asked"
         if [ "$(wc -l < "$W/asked")" -le "${FAKE_QUEUED:-0}" ]; then at=queued; else at=in_progress; fi
         echo "$at" >> "$W/events"
-        printf '%s\n' "completed	gate · tests · shard 1" "in_progress	gate · macos (sanitizers, 1)" "$at	gate · macos (sanitizers, 2)" ;;
+        printf '%s\n' "completed	linux · tests + CD · 1/5" "in_progress	macos · sanitizers + CD · 1/3" "$at	macos · sanitizers + CD · 2/3" ;;
     *"--json jobs"*)
         left_out=skipped   # the conclusion of a job that did not run
-        printf '%s\n' "success	gate · plan" "success	gate · tests · shard 1" "success	gate · sanitizers · shard 1"
-        [ "${FAKE_NO_MACOS:-}" != 1 ] || echo "$left_out	gate · macos"
-        [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	gate · pictures"
-        [ "${FAKE_NO_INTEL:-}" = 1 ] || echo "success	gate · pictures intel"
-        [ "${FAKE_NO_MACOS:-}" = 1 ] || printf '%s\n' "success	gate · macos (tests, 1)" "success	gate · macos (sanitizers, 1)"
+        printf '%s\n' "success	linux · plan" "success	linux · tests + CD · 1/5" "success	linux · sanitizers + CD · 1/12"
+        [ "${FAKE_NO_MACOS:-}" != 1 ] || echo "$left_out	macos · tests + CD · 2/2"
+        [ "${FAKE_NO_PICTURES:-}" = 1 ] || echo "success	linux · menu pictures"
+        [ "${FAKE_NO_INTEL:-}" = 1 ] || echo "success	mac-intel · menu pictures"
+        [ "${FAKE_NO_MACOS:-}" = 1 ] || printf '%s\n' "success	macos · tests + CD · 1/2" "success	macos · sanitizers + CD · 1/3"
         echo "success	gate" ;;
     *--log*)
         line() { printf '%s\tx\t2026-01-01T00:00:00.0Z %s\n' "$1" "$2"; }
@@ -99,17 +99,17 @@ case "$1 $2" in
             case $1 in *sanitizers*) line "$1" "100% tests passed out of ${FAKE_COUNT:-9}" ;;   # a newer ctest (macOS runners) with nothing failed
             *) line "$1" "100% tests passed, 0 tests failed out of 9" ;; esac
         }
-        shard "gate · tests · shard 1"
-        [ -z "${FAKE_SKIP:-}" ] || line "gate · tests · shard 1" "  2/9 Test  #12: $FAKE_SKIP .......***Skipped   0.02 sec"
-        [ -z "${FAKE_NOT_RUN:-}" ] || line "gate · tests · shard 1" "  3/9 Test  #13: $FAKE_NOT_RUN .......***Not Run   0.00 sec"
-        if [ "${FAKE_NO_CD:-}" = 1 ]; then line "gate · sanitizers · shard 1" "100% tests passed, 0 tests failed out of 7"
-        elif [ "${FAKE_NO_SUMMARY:-}" = 1 ]; then line "gate · sanitizers · shard 1" "cd-data: unpacked"
-        else shard "gate · sanitizers · shard 1"; fi
-        [ "${FAKE_NO_MACOS:-}" = 1 ] || { shard "gate · macos (tests, 1)"; shard "gate · macos (sanitizers, 1)"; }
-        [ -z "${FAKE_BAD_BYTES:-}" ] || printf 'gate · tests · shard 1\tx\t2026-01-01T00:00:00.0Z \377\376 \303\n'
-        printf 'gate · sanitizers · shard 1\tx\t2026-01-01T00:00:00.0Z \033[36;1mecho cd-data: unpacked\033[0m\n'
-        [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "gate · pictures" "cd-data: unpacked"
-        [ "${FAKE_NO_INTEL:-}" = 1 ] || [ "${FAKE_INTEL_NO_CD:-}" = 1 ] || line "gate · pictures intel" "cd-data: unpacked" ;;
+        shard "linux · tests + CD · 1/5"
+        [ -z "${FAKE_SKIP:-}" ] || line "linux · tests + CD · 1/5" "  2/9 Test  #12: $FAKE_SKIP .......***Skipped   0.02 sec"
+        [ -z "${FAKE_NOT_RUN:-}" ] || line "linux · tests + CD · 1/5" "  3/9 Test  #13: $FAKE_NOT_RUN .......***Not Run   0.00 sec"
+        if [ "${FAKE_NO_CD:-}" = 1 ]; then line "linux · sanitizers + CD · 1/12" "100% tests passed, 0 tests failed out of 7"
+        elif [ "${FAKE_NO_SUMMARY:-}" = 1 ]; then line "linux · sanitizers + CD · 1/12" "cd-data: unpacked"
+        else shard "linux · sanitizers + CD · 1/12"; fi
+        [ "${FAKE_NO_MACOS:-}" = 1 ] || { shard "macos · tests + CD · 1/2"; shard "macos · sanitizers + CD · 1/3"; }
+        [ -z "${FAKE_BAD_BYTES:-}" ] || printf 'linux · tests + CD · 1/5\tx\t2026-01-01T00:00:00.0Z \377\376 \303\n'
+        printf 'linux · sanitizers + CD · 1/12\tx\t2026-01-01T00:00:00.0Z \033[36;1mecho cd-data: unpacked\033[0m\n'
+        [ "${FAKE_NO_PICTURES:-}" = 1 ] || line "linux · menu pictures" "cd-data: unpacked"
+        [ "${FAKE_NO_INTEL:-}" = 1 ] || [ "${FAKE_INTEL_NO_CD:-}" = 1 ] || line "mac-intel · menu pictures" "cd-data: unpacked" ;;
     esac ;;
 esac
 SH
@@ -158,10 +158,10 @@ red "failure" FAKE_CONCLUSION=failure
 red "CD data" FAKE_NO_CD=1
 red "pictures" FAKE_NO_PICTURES=1
 red "no successful pictures intel job" FAKE_NO_INTEL=1
-red "no CD data in: gate · pictures intel" FAKE_INTEL_NO_CD=1
+red "no CD data in: mac-intel · menu pictures" FAKE_INTEL_NO_CD=1
 red "skipped and not expected: some_walk" FAKE_SKIP=some_walk
 red "not run: some_test" FAKE_NOT_RUN=some_test
-red "no test summary in: gate · sanitizers · shard 1" FAKE_NO_SUMMARY=1
+red "no test summary in: linux · sanitizers + CD · 1/12" FAKE_NO_SUMMARY=1
 red "gave up" FAKE_HANG=1
 red "fewer tests than tests/ci/test-counts.txt: sanitizers ran 7, expected 9" FAKE_COUNT=7
 red "no run" FAKE_NO_RUN=1

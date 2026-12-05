@@ -69,7 +69,7 @@ concurrency:
 
 jobs:
   plan:
-    name: gate · plan
+    name: linux · plan
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -107,7 +107,7 @@ jobs:
       fail-fast: false
       # the plan's shards (tools/gate_plan.sh): a queue group runs the sanitizers in 8, every other run the release build in 5 and the sanitizers in 12. The fallback is for a pull request, whose plan is skipped: the job is too
       matrix: ${{ fromJSON(needs.plan.outputs.matrix || '{"include":[{"build":"asan","shard":1,"shards":1}]}') }}
-    name: gate · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }} · shard ${{ matrix.shard }}   # the names Nightly Checks uses; the matrix words stay (tests/ci/costs-*.txt)
+    name: linux · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }} + CD · ${{ matrix.shard }}/${{ matrix.shards }}   # "<machine> · <type> · <chunk>"; the words are read by tools/gate_candidate.sh and the matrix words stay (tests/ci/costs-*.txt)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -229,8 +229,8 @@ jobs:
             costs: macos-asan
             cache: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
-    # the name has no expression: GitHub shows a skipped job's name as written. It adds the matrix's own words itself: "gate · macos (macos-15, tests, 1)"
-    name: gate · macos
+    # "<machine> · <type> · <chunk>": macos or mac-intel, tests or sanitizers, shard N/M (tools/gate_candidate.sh reads the words). A skipped job (the queue's) shows the name as written
+    name: ${{ matrix.runner == 'macos-15-intel' && 'mac-intel' || 'macos' }} · ${{ matrix.build }} + CD · ${{ matrix.shard }}/${{ matrix.shards }}
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -314,7 +314,7 @@ jobs:
   pictures:
     needs: plan
     if: needs.plan.outputs.run == 'true'
-    name: gate · pictures
+    name: linux · menu pictures
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: cd-data
@@ -376,7 +376,7 @@ jobs:
   pictures-intel:
     needs: [plan, test]
     if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'
-    name: gate · pictures intel
+    name: mac-intel · menu pictures
     runs-on: macos-15-intel
     timeout-minutes: ${{ needs.plan.outputs.full == 'true' && 120 || 60 }}
     environment: cd-data
@@ -470,7 +470,7 @@ jobs:
   docs:
     needs: plan
     if: github.event_name == 'merge_group' && needs.plan.outputs.run == 'false'
-    name: gate · docs
+    name: linux · docs tests
     runs-on: ubuntu-24.04
     permissions:
       contents: read
