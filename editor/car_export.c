@@ -446,7 +446,7 @@ static int write_card(const ExportCar *car, const char *dir, const char *abs, co
         snprintf(paints, sizeof paints, "paints=%s\n", value);
     }
     if (!mod_ini_text_keys(NULL, MADE_FROM, texts, sizeof texts)) return fail(why, why_cap, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
-    const char *sound = car_piece_sound_word_of_model(car->model);   /* the Warrior's is the traffic bank's; it has no word for a dashboard */
+    const char *sound = car_piece_sound_word_of_model(car->model);   /* the Warrior's word is the traffic bank's; it has no word for a dashboard */
     const char *dash = car_piece_word_of_model(car->model);
     char dash_line[32] = "";
     if (dash != NULL) snprintf(dash_line, sizeof dash_line, "dash_from=%s\n", dash);

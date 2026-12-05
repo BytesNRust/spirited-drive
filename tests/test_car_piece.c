@@ -34,8 +34,9 @@ static void test_words(void)
         CHECK_EQ_INT(car_piece_sound_model_of_word(WORDS[i]), i);
         CHECK(car_piece_sound_word_of_model(i) != NULL && strcmp(car_piece_sound_word_of_model(i), WORDS[i]) == 0);
     }
-    CHECK_EQ_INT(car_piece_sound_model_of_word("traffic"), 11);
-    CHECK(car_piece_sound_word_of_model(11) != NULL && strcmp(car_piece_sound_word_of_model(11), "traffic") == 0);
+    CHECK_EQ_INT(car_piece_sound_model_of_word("warrior"), 11);
+    CHECK_EQ_INT(car_piece_sound_model_of_word("traffic"), 11);   /* the word before 2026-12-05: a mod that holds it still loads */
+    CHECK(car_piece_sound_word_of_model(11) != NULL && strcmp(car_piece_sound_word_of_model(11), "warrior") == 0);   /* and Studio writes the new one */
     CHECK_EQ_INT(car_piece_sound_model_of_word("Traffic"), -1);   /* a word is as written */
     CHECK_EQ_INT(car_piece_sound_model_of_word("traffc"), -1);
     CHECK_EQ_INT(car_piece_sound_model_of_word("lada"), -1);
@@ -43,7 +44,8 @@ static void test_words(void)
     CHECK_EQ_INT(car_piece_sound_model_of_word(NULL), -1);
     for (int m = 8; m <= 10; m++) CHECK(car_piece_sound_word_of_model(m) == NULL);   /* the exe's copies of the RX7 and the 911 have no word */
     CHECK(car_piece_sound_word_of_model(12) == NULL && car_piece_sound_word_of_model(-1) == NULL);
-    CHECK_EQ_INT(car_piece_model_of_word("traffic"), -1);   /* the eight stay the eight: dash_from, the templates and the pace do not take it */
+    CHECK_EQ_INT(car_piece_model_of_word("traffic"), -1);
+    CHECK_EQ_INT(car_piece_model_of_word("warrior"), -1);   /* the eight stay the eight: dash_from, the templates and the pace do not take it */
     CHECK(car_piece_word_of_model(11) == NULL);
 }
 
@@ -230,6 +232,7 @@ static void test_the_check(void)
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=lada\n", "PIECE.FROM" },
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\ndash_from=lada\n", "PIECE.FROM" },
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\ndash_from=traffic\n", "PIECE.FROM" },   /* only sound_from takes traffic */
+        { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\ndash_from=warrior\n", "PIECE.FROM" },   /* nor warrior */
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=Traffic\n", "PIECE.FROM" },
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\nai_from=viper\n", "PIECE.FROM" },   /* 3b: gone */
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\nai_level=turbo\n", "PIECE.AI" },
@@ -251,10 +254,12 @@ static void test_the_check(void)
     report_free(&r);
     CHECK_EQ_INT(check("id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\nabs=yes\ntraction=no\n", CFM, PDN, PBS, NULL, &r), 1);
     report_free(&r);
-    CHECK_EQ_INT(check("id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=traffic\n", CFM, PDN, PBS, NULL, &r), 1);   /* the traffic car's sound */
+    CHECK_EQ_INT(check("id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=traffic\n", CFM, PDN, PBS, NULL, &r), 1);   /* the word before 2026-12-05 still loads */
+    report_free(&r);
+    CHECK_EQ_INT(check("id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=warrior\n", CFM, PDN, PBS, NULL, &r), 1);   /* the Warrior's (the traffic car's) sound */
     report_free(&r);
     CHECK_EQ_INT(check("id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=lada\n", CFM, PDN, PBS, NULL, &r), 0);
-    CHECK(has(&r, "PIECE.FROM", "or traffic"));   /* the message lists it */
+    CHECK(has(&r, "PIECE.FROM", "or warrior"));   /* the message lists it */
     report_free(&r);
     {   /* the resolver: the key when given, else the PBS word (little endian, positive) at 0x334 / 0x338 */
         uint8_t pbs[PBS_SIZE] = { 0 };   /* a raw record */

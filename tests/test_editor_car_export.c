@@ -501,7 +501,7 @@ static void test_the_warrior(void)
     CHECK(car_export(&s, i, dir, why, sizeof why));
     CHECK(exists("warrior/SIMDATA/CARFAMS/TRAFFC.CFM") && exists("warrior/SIMDATA/CARSPECS/TRAFFC.PBS"));
     CHECK(has_line("warrior/mod.ini", "stem=TRAFFC"));
-    CHECK(has_line("warrior/mod.ini", "sound_from=traffic"));
+    CHECK(has_line("warrior/mod.ini", "sound_from=warrior"));
     CHECK(has_substring("warrior/mod.ini", "paints=") == (car_paint_count(11) > 0));
     CHECK(!has_substring("warrior/mod.ini", "(null)") && !has_substring("warrior/mod.ini", "dash_from="));
     char path[1100];
