@@ -292,7 +292,7 @@ static void fill_request_ops(NetRuntime *rt)
     rt->serve = (NetServeOps){ .ctx = rt, .equal = &rt->equal, .info = &rt->info, .add = &rt->add,
                                .trace_level = &rt->trace_level, .now = &rt->now, .stamp = &rt->stamp,
                                .trace = trace_data, .driver_send = net_udp_service_send, .accept = accept_hook,
-                               .asks = &rt->asks, .clock = &rt->clock, .left = server_left, .gone = server_gone };
+                               .asks = &rt->asks, .info_asks = &rt->info_asks, .clock = &rt->clock, .left = server_left, .gone = server_gone };
     rt->receive = (NetReceiveOps){ rt, &rt->serve, net_udp_service_receive };
     rt->poll = (NetPollOps){ rt, &rt->receive, &rt->trace_level, &rt->stamp, trace_flag, net_udp_service_send, &rt->open };
     rt->sessions_ops = (NetSessionsOps){ &rt->mutex, &rt->sessions, &rt->poll };

@@ -147,6 +147,15 @@ static void serve_response(const NetServeOps *ops, NetRequest *r, NetSession *s,
 }
 
 /* The add's answer when the address is not a player yet: its name in the trace */
+/* port: the seats the machine at `address` holds (its IPv4 first, as the net layer holds it: the port is not part of it) */
+static int32_t seats_held(const NetServer *v, const uint8_t *address)
+{
+    int32_t n = 0;
+    for (uint32_t i = 0; i < NET_PLAYERS; i++)
+        if ((v->players >> i & 1) != 0 && memcmp(v->entries + i * NET_PLAYER_SIZE, address, 4) == 0) n++;
+    return n;
+}
+
 static const char *serve_join(const NetServeOps *ops, NetSession *s, const uint8_t *address, uint8_t *data, uint8_t *out)
 {
     if ((uint32_t)net_bit_count(s->server->players) >= net_word(s->server->params + 0x40)) {
@@ -156,6 +165,10 @@ static const char *serve_join(const NetServeOps *ops, NetSession *s, const uint8
     if (s->server->password[0] != 0 && strncmp(s->server->password, (const char *)data + 4, NET_PASSWORD) != 0) {
         net_put_big(out + 4, (uint32_t)-1, 4);
         return "BadPsswd->";
+    }
+    if (address[0] != 127 && seats_held(s->server, address) >= NET_SEATS_PER_IP) {   /* port: a flood of joins from one machine does not take every seat; the walks and tests run all players on the loopback */
+        net_put_big(out + 4, (uint32_t)-3, 4);
+        return "DenyJoin->";
     }
     memcpy(data + 0x14, address, NET_ADDRESS);
     if (s->word_a8 != 0 && ops->accept(ops->ctx, s->word_a8, s, data + 0x14) == 0) {
@@ -240,6 +253,12 @@ static int32_t least_size(int32_t message)
     }
 }
 
+/* port: the game's info answered to anyone is budgeted like the records (net_ask_limit.h) */
+static int info_allowed(const NetServeOps *ops, const uint8_t *address)
+{
+    return ops->info_asks == NULL || net_ask_allowed(ops->info_asks, address, (uint32_t)*ops->clock) != 0;
+}
+
 void net_serve(const NetServeOps *ops, NetRequest *r, uint8_t *address, int32_t message, uint8_t *data, int32_t size)
 {
     NetSession *const s = r->session;
@@ -256,10 +275,10 @@ void net_serve(const NetServeOps *ops, NetRequest *r, uint8_t *address, int32_t 
     case NET_BAD_PLAYER: serve_player_answer(ops, r, s, address, &message, data, size); return;
     case NET_RESPONSE: serve_response(ops, r, s, address, &message, data, size); return;
     case NET_PLAYERS_ASK:
-        if (s != NULL && s->server != NULL) net_game_info(ops->info, s->server, address, net_big(data));
+        if (s != NULL && s->server != NULL && info_allowed(ops, address)) net_game_info(ops->info, s->server, address, net_big(data));
         return;
     case NET_SERVER_ASK:
-        if (s != NULL && s->server != NULL && strncmp((const char *)s->server->game, (const char *)data, 0x20) == 0)
+        if (s != NULL && s->server != NULL && strncmp((const char *)s->server->game, (const char *)data, 0x20) == 0 && info_allowed(ops, address))
             net_game_info(ops->info, s->server, address, 0);
         return;
     case NET_SET_GAME: serve_add(ops, s, address, data); return;

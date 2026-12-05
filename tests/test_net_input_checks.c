@@ -204,6 +204,83 @@ static void test_player_get_budget_lists(void)
     host_close(&h);
 }
 
+/* the game's own info goes to whoever asks (the players' req and the LAN search's srv): a flood of either is answered up to a budget, apart from the records' */
+static int info_asked(Host *h, int32_t message, int machine, int port, int times)
+{
+    static const uint8_t req[NET_PLAYERS_SIZE] = { 0, 0, 0, 7 };
+    static const uint8_t srv[0x20] = { 0 };   /* the game's name: all zeros, as the host's */
+    h->peer[0] = 20, h->peer[1] = (uint8_t)(machine >> 8), h->peer[2] = (uint8_t)machine, h->peer[4] = (uint8_t)port;
+    int answers = 0;
+    for (int i = 0; i < times; i++) {
+        if (message == NET_PLAYERS_ASK) arrives(h, message, req, sizeof req);
+        else arrives(h, message, srv, sizeof srv);
+        answers += sent.sent;
+    }
+    return answers;
+}
+
+static void test_game_info_budget(void)
+{
+    static const int32_t kinds[2] = { NET_PLAYERS_ASK, NET_SERVER_ASK };
+    for (int k = 0; k < 2; k++) {
+        Host h;
+        NetAskLimit asks, info;
+        int32_t now = 5000;
+        host_limited(&h, &asks, &now);
+        memset(&info, 0, sizeof info), h.serve.info_asks = &info;
+        uint8_t game[0x30] = { 0 };
+        h.server.game = game;
+        CHECK_EQ_INT(info_asked(&h, kinds[k], 1, 1, 1000), NET_ASK_BURST);
+        CHECK_EQ_INT(info_asked(&h, kinds[k], 1, 2, 10), 0);          /* the same machine from another port: the same budget */
+        CHECK_EQ_INT(info_asked(&h, kinds[k], 2, 1, 5), 5);           /* another machine is not kept waiting */
+        CHECK_EQ_INT(asked(&h, 1, 1, 5), 5);                          /* the records' budget is its own: a full info budget does not starve a listing */
+        now += 100;
+        CHECK_EQ_INT(info_asked(&h, kinds[k], 1, 1, 1000), NET_ASK_PER_SECOND);
+        host_close(&h);
+    }
+}
+
+static void test_game_info_unlimited_without_budget(void)
+{
+    Host h;
+    NetAskLimit asks;
+    int32_t now = 5000;
+    host_limited(&h, &asks, &now);   /* no info budget given: answered as before */
+    CHECK_EQ_INT(info_asked(&h, NET_PLAYERS_ASK, 1, 1, 200), 200);
+    host_close(&h);
+}
+
+/* a join from `machine`, source port `port`: the answer's code (1 joined, -3 denied), the join's own message being the whole 0x70 bytes */
+static int32_t joined_as(Host *h, int ip0, int machine, int port)
+{
+    uint8_t join[NET_SET_SIZE] = { 0 };
+    h->peer[0] = (uint8_t)ip0, h->peer[1] = (uint8_t)(machine >> 8), h->peer[2] = (uint8_t)machine, h->peer[4] = (uint8_t)port;
+    arrives(h, NET_SET_GAME, join, sizeof join);
+    return sent.sent == 0 ? 0 : (int32_t)((uint32_t)sent.out[4] << 24 | (uint32_t)sent.out[5] << 16 | (uint32_t)sent.out[6] << 8 | sent.out[7]);
+}
+
+/* one machine cannot take the seats by varying its source port: it holds at most NET_SEATS_PER_IP */
+static void test_seats_per_machine(void)
+{
+    Host h;
+    host_open(&h);
+    h.params[0x40] = 16;   /* room for many */
+    for (int port = 1; port <= NET_SEATS_PER_IP; port++) CHECK_EQ_INT(joined_as(&h, 20, 1, port), 1);
+    CHECK_EQ_INT(joined_as(&h, 20, 1, NET_SEATS_PER_IP + 1), -3);   /* one more from the same machine: denied */
+    CHECK_EQ_INT(joined_as(&h, 20, 1, 1), 1);                       /* a seat it already holds is answered again */
+    CHECK_EQ_INT(joined_as(&h, 20, 2, 1), 1);                       /* another machine is not kept out */
+    host_close(&h);
+}
+
+static void test_seats_on_loopback_are_not_capped(void)
+{
+    Host h;
+    host_open(&h);
+    h.params[0x40] = 16;
+    for (int port = 1; port <= NET_SEATS_PER_IP + 3; port++) CHECK_EQ_INT(joined_as(&h, 127, 0, port), 1);   /* the walks run every player on this machine */
+    host_close(&h);
+}
+
 static void test_leave_from_stranger(void)
 {
     Host h;
@@ -662,6 +739,10 @@ int main(void)
     test_player_get_budget();
     test_player_get_budget_in_all();
     test_player_get_budget_lists();
+    test_game_info_budget();
+    test_seats_per_machine();
+    test_seats_on_loopback_are_not_capped();
+    test_game_info_unlimited_without_budget();
     test_leave_from_stranger();
     test_receive_buffer();
     test_player_list();
