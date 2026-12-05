@@ -502,10 +502,10 @@ if [ "$fail" != 0 ]; then
         for i in $(seq 0 $((humans - 1))); do lsof -nP -iUDP:$((port + i)) 2>/dev/null | sed 's/^/    /' || true; done
     fi
     echo "--- load: $(uptime)"
-    # the step a machine's script stopped at (its own WAIT text, the script's words, and the seconds): which mark never came
+    # each machine's last script lines and marks (the script's own words and the game's marks: names of screens and events, no game data), one GATE-LOG line each: where it stopped and what it had seen last
     for name in $machines; do
-        stopped=$(grep -a "input script: step [0-9]*: WAIT .* timed out" "$out/$name/log" 2>/dev/null | head -n 1 | sed 's/^input script: //')
-        [ -z "$stopped" ] || echo "GATE-LOG: link_loopback $mode: $name stopped at $stopped"
+        last=$(grep -a '^input script: step\|^mark:' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/^input script: //; s/$/ \/ /' | tr -d '\n')
+        echo "GATE-LOG: link_loopback $mode: $name last lines ${last:-none}"
     done
 fi
 echo "logs: $out"
