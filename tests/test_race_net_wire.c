@@ -128,7 +128,7 @@ static void stage_word(void)
     uint8_t state[RACE_NET_STATE] = { 0 };
     int16_t a[8] = { 0 }, b[8] = { 0 };
     a[RACE_NET_STAGE_FLAG] = 3;   /* the host's stage 3 is in */
-    RaceNetWait wait = { 1, 0, 0, 0, state, NULL, NULL, a, b };   /* 004fbb0c 0: a client */
+    RaceNetWait wait = { 1, 0, 0, 0, state, NULL, NULL, a, b, NULL };   /* 004fbb0c 0: a client */
     const RaceNetWaitOps ops = { &w, send, nothing, step_done, drop_none, nothing };
     expect("stage: a client answers the host", race_net_wait(&ops, &wait, 3) == 1);
     const uint8_t want[4] = { 5, 0, 3, 0 };
@@ -136,11 +136,38 @@ static void stage_word(void)
     expect("stage: the flag is taken", a[RACE_NET_STAGE_FLAG] == 0);
 
     Wire h = { 0 };
-    RaceNetWait host = { 1, 0, 0, 1, state, NULL, NULL, a, b };   /* 004fbb0c 1: the host sends its stage, nobody to wait for */
+    RaceNetWait host = { 1, 0, 0, 1, state, NULL, NULL, a, b, NULL };   /* 004fbb0c 1: the host sends its stage, nobody to wait for */
     const RaceNetWaitOps hops = { &h, send, nothing, step_done, drop_none, nothing };
     expect("stage: the host's stage is sent", race_net_wait(&hops, &host, 2) == 1);
     const uint8_t want_host[4] = { 5, 0, 2, 0 };
     expect_message("stage (host)", &h, 0, 0, want_host, 4);
+}
+
+/* the host waits for a guest's stage only while the guest is a live link not stood in: a stood-in one, lost in the race, never answers */
+typedef struct { Wire wire; int steps, drops; } Counted;   /* the wire first: send takes the context as a Wire */
+static int32_t step_counts(void *ctx) { ++((Counted *)ctx)->steps; return 1; }   /* the wait's step: a timeout at once */
+static void drop_counts(void *ctx, int16_t slot) { (void)slot; ++((Counted *)ctx)->drops; }
+
+static void stage_stood_in(void)
+{
+    uint8_t state[RACE_NET_STATE] = { 0 };
+    state[RACE_NET_AT_HUMANS] = 3;   /* the host and guests in slots 1 and 2 */
+    RaceNetLink entries[RACE_NET_KIND0_FIRST + RACE_NET_VIEWERS] = { { 0 } };
+    uint32_t links[RACE_NET_LINKS] = { 0 };
+    for (int i = 0; i < 3; i++) links[i] = RACE_NET_PLAYERS_AT + (uint32_t)i * RACE_NET_ENTRY_SIZE;
+    entries[1].unknown_00 = entries[2].unknown_00 = 1;   /* both links live */
+    int16_t a[8] = { 0 }, b[8] = { 0 };
+    int16_t stood[1 + RACE_NET_PLAYERS] = { 0 };
+    Counted counted = { { 0 }, 0, 0 };
+    const RaceNetWaitOps ops = { &counted, send, nothing, step_counts, drop_counts, nothing };
+    RaceNetWait none = { 1, 0, 0, 1, state, links, entries, a, b, NULL };
+    race_net_wait(&ops, &none, 2);
+    expect("stage: a host waits for each live guest (and drops the one that times out)", counted.steps == 2 && counted.drops == 2);
+    counted.steps = counted.drops = 0;
+    stood[1 + 1] = 1;   /* the guest in slot 1 was lost in the race */
+    RaceNetWait with = { 1, 0, 0, 1, state, links, entries, a, b, stood };
+    race_net_wait(&ops, &with, 2);
+    expect("stage: a host does not wait for a guest stood in", counted.steps == 1 && counted.drops == 1);
 }
 
 static void state_block(void)
@@ -229,6 +256,7 @@ int main(void)
     setup_chunks();
     ping_answers();
     stage_word();
+    stage_stood_in();
     state_block();
     if (failures == 0) printf("race_net_wire: ok\n");
     return failures == 0 ? 0 : 1;
