@@ -231,11 +231,19 @@ done
 has "$ngt" 'name: Nightly'
 has "$ngt" "    - cron: '17 5 * * *'"
 for call in gate nightly-checks validate windows-pictures; do has "$ngt" "    uses: ./.github/workflows/$call.yml"; done
-# the night's result waits for the calls that count, and not for the Windows pictures while their job has continue-on-error (it may still report failure through the call): the two go together
-wp_flag=$(awk '/^  pictures-windows:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    continue-on-error: true/ { print "on" }' "$repo/.github/workflows/windows-pictures.yml")
+# the Windows pictures have never run: the flag continue-on-error is on the steps that can fail (the reference, the build, the pictures: each with an id), never on the job (the docs say nothing of a job-level
+# flag inside a called workflow), and a last step says in words what failed. The night's result does not read the call while the flags are there, and reads it once they are gone: the two go together
+wpf=$repo/.github/workflows/windows-pictures.yml
+awk '/^  pictures-windows:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    continue-on-error:/ { bad = 1 } END { exit bad }' "$wpf" || fail "windows-pictures.yml's job has continue-on-error: only its steps may"
+for id in base ref build pictures; do
+    awk -v id="        id: $id" '$0 ~ /^      - / { if (hit && flag) ok = 1; hit = 0; flag = 0 } $0 == id { hit = 1 } /^        continue-on-error: true/ { flag = 1 } END { if (hit && flag) ok = 1; exit !ok }' "$wpf" ||
+        fail "windows-pictures.yml's step $id has no continue-on-error: true"
+done
+awk '/name: What failed/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /GITHUB_STEP_SUMMARY/ { s = 1 } on && /::warning::/ { w = 1 } END { exit !(a && s && w) }' "$wpf" || fail "windows-pictures.yml has no always() step that says what failed (summary and warning)"
+wp_flag=$(grep -c '^        continue-on-error: true' "$wpf" | awk '$1 > 0 { print "on" }')
 wp_read=$(awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /windows-pictures/ { print "read" }' "$ngt")
 if [ "$wp_flag" = on ]; then
-    [ -z "$wp_read" ] || fail "nightly.yml's result reads windows-pictures while the job has continue-on-error: a failure through the call would turn the night red"
+    [ -z "$wp_read" ] || fail "nightly.yml's result reads windows-pictures while the job has continue-on-error steps: keep result to the calls that cannot fail it"
 else
     [ -n "$wp_read" ] || fail "windows-pictures.yml's job has no continue-on-error any more, and nightly.yml's result does not wait for it"
 fi

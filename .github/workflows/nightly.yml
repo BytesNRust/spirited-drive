@@ -89,8 +89,8 @@ jobs:
       contents: read
       actions: read   # Validate's plan looks for a green run on this commit
 
-  # the menu pictures on Windows (windows-pictures.yml, callable only): the CD data comes by name as for the others. `result` does not read it while its job has continue-on-error (a failed job there may still
-  # report failure through the call, and the night would turn red): put it into result's needs and its loop when the flag goes
+  # the menu pictures on Windows (windows-pictures.yml, callable only): the CD data comes by name as for the others. `result` does not read it while its steps have continue-on-error (it
+  # ends in success whatever they do, but a setup step can still fail it): put it into result's needs and its loop when the flags go
   windows-pictures:
     name: nightly · windows pictures
     needs: plan
