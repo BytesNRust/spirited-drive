@@ -9,6 +9,7 @@
 #include "formats/showcase_tint.h"
 #include "game/sys/piece_print.h"
 #include "test.h"
+#include "test_tmp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -228,7 +229,9 @@ int main(void)
         fprintf(stderr, "track_pieces: no CD in original/, skipped\n");
         return TEST_REPORT();
     }
-    snprintf(base, sizeof base, "%s/tnfs_track_pieces_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
+    char leaf[64];
+    snprintf(leaf, sizeof leaf, "tnfs_track_pieces_test_%d", (int)getpid());
+    test_tmp_template(base, sizeof base, leaf);   /* TMPDIR, TEMP, TMP, then /tmp: a native Windows program has no \tmp */
     snprintf(cd, sizeof cd, "%s/cd", base);
     snprintf(pref, sizeof pref, "%s/pref", base);
     make_dirs(cd);
@@ -240,7 +243,7 @@ int main(void)
     test_the_fingerprint();
     test_it_follows_the_mods();
     char cmd[400];
-    snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
+    snprintf(cmd, sizeof cmd, "rm -rf \"%s\"", base);   /* double quotes: cmd.exe, which runs system() on Windows, does not know single ones */
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
     return TEST_REPORT();
 }

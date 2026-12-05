@@ -13,7 +13,8 @@ printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 echo "extra_liveries=0" > "$work/user/restomod.cfg"
 for flares in 1 0; do
   mkdir -p "$work/f$flares"
-  (cd "$work" && TNFS_LAMP_FLARES=$flares TNFS_START_NODE=290 TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_SHOTS="$work/f$flares/s:3" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  # TNFS_SHOTS is relative to $work (the cd below): the game splits it at its last ':', and MSYS2 turns an absolute "/tmp/x/f1/s:3" into "C:\...\s;3", whose colon is the drive's
+  (cd "$work" && TNFS_LAMP_FLARES=$flares TNFS_START_NODE=290 TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_SHOTS="f$flares/s:3" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     TNFS_PREF_DIR="$work/pref" timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive TR3 --node 300 --screenshot "$work/last.ppm" > /dev/null 2>&1)
 done
 python3 -I - "$work/f1" "$work/f0" << 'PY'
