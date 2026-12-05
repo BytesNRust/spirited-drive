@@ -3,6 +3,7 @@
 #include "tests/exe_tables_install.h"
 #include "viewer/drive_mirror.h"
 #include "viewer/ported_view.h"
+#include "viewer/view_spray_mirror.h"
 #include "test.h"
 
 #include <string.h>
@@ -10,6 +11,8 @@
 /* the weather's hooks (ported_view.c, not built here): clear */
 int ported_view_mirror_weather(const TrackArt *art) { (void)art; return 0; }
 int ported_view_mirror_weather_on(void) { return 0; }
+int view_spray_mirror_begin(const QuadTarget *t, const uint8_t *p, const ModelView *v, const RaceState *r, int (*s)(const int32_t[3], int32_t[3], int32_t[2])) { (void)t, (void)p, (void)v, (void)r, (void)s; return 0; }
+void view_spray_mirror_row(int32_t node, int far_side) { (void)node, (void)far_side; }
 int ported_view_mirror_light_begin(void) { return 0; }
 const FshEntry *ported_view_sky_in_palette(void) { return NULL; }
 uint8_t ported_view_light_at(uint32_t node, int point, uint8_t *tunnel) { (void)node, (void)point; *tunnel = 0; return 255; }

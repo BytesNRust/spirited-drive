@@ -17,6 +17,7 @@
 #include "game/viewer/modern_road.h"
 #include "game/viewer/ported_view.h"
 #include "game/viewer/screen_layout.h"
+#include "game/viewer/view_spray_mirror.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -255,10 +256,32 @@ static void transform_op(void *ctx)
  * picture is its own buffer, so the main view's recorder is not active (stage 3 runs before stage 6) */
 static struct RasterRecorder mirror_recorder;
 
+/* port (spray v4): the mirror's own spray, for the pass in hand (NULL: none); its world-to-screen is the mirror camera's */
+static Frame *spray_frame;
+static ModelView spray_view;
+
+static int mirror_world_screen(const int32_t place[3], int32_t camera[3], int32_t screen[2])
+{
+    const Frame *f = spray_frame;
+    const RaceState *race = f->w->race;
+    TrackCamera cam = { { race->chase.position[0], race->chase.position[1], race->chase.position[2] }, { 0 }, race->chase.node };
+    memcpy(cam.matrix, f->m->matrix, sizeof cam.matrix);
+    DrawContext dc = { &f->m->view, { f->target.clip_left, f->target.clip_top, f->target.clip_right, f->target.clip_bottom },
+                       WORLD_SHIFT, { f->w->near_dir[0], f->w->near_dir[1], f->w->near_dir[2] }, { 0 }, f->m->near, 0 };
+    track_point_screen(&cam, &dc, place, camera, screen);
+    return camera[2] > 0;
+}
+
 static void select_op(void *ctx)  /* the picture is Frame.target throughout */
 {
     Frame *f = ctx;
     if (f->w->port_modern) ported_view_mirror_weather(f->w->art);  /* port (weather): fog in the mirror's road */
+    spray_frame = NULL;
+    if (f->w->port_modern) {
+        spray_view = (ModelView){ &f->m->view, f->w->race->chase.position, f->m->matrix,
+                                  model_draw_half_side(f->w->race->track, f->w->race->track_variant), f->w->port_modern };
+        if (view_spray_mirror_begin(&f->target, f->w->art->palette, &spray_view, f->w->race, mirror_world_screen)) spray_frame = f;
+    }
     if (bands_threads() == 0 || raster_active != NULL) return;
     raster_record_set_runner(bands_rows);
     raster_record_begin(&mirror_recorder, ((Frame *)ctx)->target.pixels);
@@ -400,7 +423,9 @@ static void scene_cars(void *ctx, int32_t node)
     const MirrorCarsOps ops = { f, mirror_prepare, car_draw_op };
     const MirrorCarsInputs in = { race->chase.node, race->segments, f->m->car_rows, race->drawn, race->drawn_count,
                                   f->w->followed, race->chase.kind };
+    if (spray_frame == f) view_spray_mirror_row(node, 1);   /* the spray farther off than its car, first */
     mirror_cars(&ops, &in, node);
+    if (spray_frame == f) view_spray_mirror_row(node, 0);   /* and the nearer, after the cars */
 }
 
 /* port (port_follow_camera): the mirror's full-quad draws (the rails' and the scenery boards') and its cars on a row, for
@@ -474,6 +499,7 @@ static void scene_op(void *ctx, int32_t count)
 static void flip_op(void *ctx)
 {
     Frame *f = ctx;
+    spray_frame = NULL;
     if (raster_active == &mirror_recorder) raster_record_end(&mirror_recorder);
     if (f->target.pixels == f->m->picture + SHAPE_HEADER) {
         shape_flip(f->m->picture);

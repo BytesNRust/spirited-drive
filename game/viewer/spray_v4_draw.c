@@ -133,17 +133,10 @@ static void tables_set(const uint8_t rgb[SPRAY_V4_KINDS][3])
 }
 
 /* the frame's budget. The compositor's cost is mostly the cells its big puffs are rasterised on (the sum of the puffs' areas: eight plumes overlap several screens deep) and a trail is born every simulation tick, its puffs overlapping (the frame's map is a maximum, not a sum). When the last frame's work (the cells rasterised, a row's set-up counting as ROW_COST of them) was more than BUDGET_OVERDRAW screens' worth, a share of the puffs farther than BUDGET_NEAR metres is not drawn (an even pattern over the trail's births, so it keeps its length); the share follows the last frame's cells in small steps with a dead band, so it does not flicker, and its target is in screens, the same at any resolution. */
-static float budget_share = 1.0f;   /* the share of the far puffs drawn */
-static long budget_last_cells;   /* the cells the frame before rasterised */
-static const float BUDGET_OVERDRAW = 7.0f, BUDGET_NEAR = 3.0f, BUDGET_MIN = 0.125f;
-static int budget_keep(const SprayV4Particle *p) { return (int)((p->born * 2654435761u) >> 24) < (int)(budget_share * 256.0f); }   /* a hash of the birth tick: the same particles the frame after, whatever the resolution */
-static void budget_frame(void)
-{
-    const float target = BUDGET_OVERDRAW * (float)map_w * (float)map_h / 4.0f, last = (float)budget_last_cells;
-    if (last > target * 1.1f) budget_share *= 0.985f;
-    else if (last < target * 0.85f) budget_share *= 1.01f;
-    budget_share = budget_share < BUDGET_MIN ? BUDGET_MIN : budget_share > 1.0f ? 1.0f : budget_share;
-}
+static SprayV4Budget budgets[2] = { SPRAY_V4_BUDGET_INIT, SPRAY_V4_BUDGET_INIT };   /* the main view's and the mirror's */
+static int active;   /* the target the frame in hand is for (SprayV4Host.mirror) */
+static const float BUDGET_NEAR = 3.0f;
+static int budget_keep(const SprayV4Particle *p) { return spray_v4_budget_keep(&budgets[active], p->born); }
 
 void spray_v4_draw_frame(const SprayV4Host *host, const uint8_t rgb[SPRAY_V4_KINDS][3])
 {
@@ -151,7 +144,8 @@ void spray_v4_draw_frame(const SprayV4Host *host, const uint8_t rgb[SPRAY_V4_KIN
     tables_set(rgb);
     for (int b = 0; b < ARENA_BLOCKS; b++) arena_used[b] = 0;
     chunk_count = 0;
-    budget_last_cells = stats.cells;
+    budgets[active].last_cells = stats.cells;   /* the frame before's, whichever target it was for */
+    active = host->mirror != 0;
     stats = (SprayV4Stats){ 0 };
     map_w = H.target->clip_right - H.target->clip_left, map_h = H.target->clip_bottom - H.target->clip_top;
     if (map_w <= 0 || map_h <= 0) { map_w = map_h = 0; return; }
@@ -183,7 +177,7 @@ void spray_v4_draw_frame(const SprayV4Host *host, const uint8_t rgb[SPRAY_V4_KIN
     }
     for (int k = 0; k < KINDS; k++) memset(frame_map[k], 0, need);
     memset(fm_used, 0, (size_t)(KINDS + 2) * (size_t)map_h);
-    budget_frame();
+    spray_v4_budget_step(&budgets[active], map_w, map_h);
 }
 
 typedef struct { float cx, cy, rx, ry; int alpha, x0, y0, x1, y1, flip_u, flip_v; const uint8_t *sprite; } Puff;

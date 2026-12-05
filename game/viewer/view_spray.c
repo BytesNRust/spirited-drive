@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "viewer/view_spray.h"
+#include "viewer/view_spray_mirror.h"
 
 static DustTrail dust_trails[RACE_CARS];   /* port (rally_spray): one a car, so a rival's dust is its own; the followed car's is the car's slot too */
 
@@ -67,6 +68,9 @@ static void spray_v4_tick(const RaceState *race)
 
 /* the frame's colours: the water is the scene's fog lifted toward a pale blue-white by day (a wet road's mist is whitish) and a light grey of the fog at night (never lit white); the stones are a dark shade of the fog and
  * the gravel's dust a light dusty one */
+static uint8_t frame_rgb[SPRAY_V4_KINDS][3];   /* the colours of the last frame: the mirror, drawn before the main view, uses them */
+static int frame_rgb_made;
+
 static void spray_v4_frame(const TrackArt *art)
 {
     static const int PALE[3] = { 236, 240, 246 }, DUSTY[3] = { 205, 198, 184 }, SNOWY[3] = { 250, 251, 255 }, LIFTED[3] = { 250, 232, 205 };
@@ -90,8 +94,23 @@ static void spray_v4_frame(const TrackArt *art)
         rgb[SPRAY_V4_EARTH][k] = (uint8_t)(earth > 255 ? 255 : earth);
         rgb[SPRAY_V4_SNOW][k] = rgb[SPRAY_V4_CLUMP][k] = (uint8_t)snow;
     }
-    const SprayV4Host host = { object_pixels.target, object_pixels.palette, &model_view, shadow_race, world_screen, rain_open_at };
+    memcpy(frame_rgb, rgb, sizeof frame_rgb), frame_rgb_made = 1;
+    const SprayV4Host host = { object_pixels.target, object_pixels.palette, &model_view, shadow_race, world_screen, rain_open_at, 0 };
     spray_v4_draw_frame(&host, rgb);
+}
+
+int view_spray_mirror_begin(const QuadTarget *target, const uint8_t *palette, const ModelView *view, const RaceState *race,
+                            int (*screen_of)(const int32_t place[3], int32_t camera[3], int32_t screen[2]))
+{
+    if (!spray_v4_on() || !frame_rgb_made || race == NULL) return 0;
+    const SprayV4Host host = { target, palette, view, race, screen_of, rain_open_at, 1 };
+    spray_v4_draw_frame(&host, frame_rgb);
+    return 1;
+}
+
+void view_spray_mirror_row(int32_t node, int far_side)
+{
+    spray_v4_draw_row(node, far_side);
 }
 
 void ported_view_trail_stats(int *dust)

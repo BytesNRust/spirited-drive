@@ -198,3 +198,18 @@ int spray_v4_look(const SprayV4Particle *p, uint32_t tick, int open, SprayV4Look
     }
     return 1;
 }
+
+static const float BUDGET_OVERDRAW = 7.0f, BUDGET_MIN = 0.125f;
+
+void spray_v4_budget_step(SprayV4Budget *b, int width, int height)
+{
+    const float target = BUDGET_OVERDRAW * (float)width * (float)height / 4.0f, last = (float)b->last_cells;
+    if (last > target * 1.1f) b->share *= 0.985f;
+    else if (last < target * 0.85f) b->share *= 1.01f;
+    b->share = b->share < BUDGET_MIN ? BUDGET_MIN : b->share > 1.0f ? 1.0f : b->share;
+}
+
+int spray_v4_budget_keep(const SprayV4Budget *b, uint32_t born)
+{
+    return (int)((born * 2654435761u) >> 24) < (int)(b->share * 256.0f);
+}

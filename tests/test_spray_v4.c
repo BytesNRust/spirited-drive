@@ -235,6 +235,27 @@ static void test_the_snow_has_loose_sparks(void)
     CHECK(alone >= 3);
 }
 
+static void test_each_target_keeps_its_own_budget(void)
+{
+    /* the main view and the mirror are two targets of one frame: the cells one rasterised must not thin out the other */
+    SprayV4Budget main_view = SPRAY_V4_BUDGET_INIT, mirror = SPRAY_V4_BUDGET_INIT;
+    main_view.last_cells = 100 * 640L * 480;   /* far over its target (7 cells a 2x2 block) */
+    spray_v4_budget_step(&main_view, 640, 480);
+    spray_v4_budget_step(&mirror, 199, 50);
+    CHECK(main_view.share < 1.0f);
+    CHECK(mirror.share == 1.0f);
+    mirror.last_cells = 100 * 199L * 50;
+    for (int i = 0; i < 400; i++) spray_v4_budget_step(&mirror, 199, 50);
+    CHECK(mirror.share == 0.125f);   /* never below the floor */
+    mirror.last_cells = 0;
+    spray_v4_budget_step(&mirror, 199, 50);
+    CHECK(mirror.share > 0.125f);    /* a light frame lets it grow back */
+    SprayV4Budget full = SPRAY_V4_BUDGET_INIT, none = SPRAY_V4_BUDGET_INIT;
+    none.share = 0.0f;
+    CHECK(spray_v4_budget_keep(&full, 12345u) == 1);
+    CHECK(spray_v4_budget_keep(&none, 12345u) == 0);
+}
+
 int main(void)
 {
     test_a_particle_is_born_where_and_when_its_wheel_was();
@@ -246,5 +267,6 @@ int main(void)
     test_no_spray_when_dry_in_the_air_or_slow();
     test_each_material_has_its_own_sprites();
     test_the_snow_has_loose_sparks();
+    test_each_target_keeps_its_own_budget();
     return TEST_REPORT();
 }

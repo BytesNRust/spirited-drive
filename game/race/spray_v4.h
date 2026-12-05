@@ -78,4 +78,10 @@ typedef struct {
 /* How a particle looks at `tick`; 0 when it is not alive (born in the future, past its life, a thing that fell back to the ground, or water in a closed zone). `open` 0..16: how open to the rain the road is. */
 int spray_v4_look(const SprayV4Particle *p, uint32_t tick, int open, SprayV4Look *out);
 
+/* The far puffs a target may draw: a share (the frame before's cells against what the target's size allows), kept per target (the main view, the mirror), so the cells one rasterised never thin out the other. */
+typedef struct { float share; long last_cells; } SprayV4Budget;
+#define SPRAY_V4_BUDGET_INIT { 1.0f, 0 }
+void spray_v4_budget_step(SprayV4Budget *b, int width, int height);   /* once a frame, for a target of that size */
+int spray_v4_budget_keep(const SprayV4Budget *b, uint32_t born);      /* a hash of the birth tick: the same particles the frame after, whatever the resolution */
+
 #endif
