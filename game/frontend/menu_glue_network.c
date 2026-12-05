@@ -6,18 +6,20 @@
 
 #include "formats/fsh.h"
 #include "game/frontend/config_bgnd.h"
+#include "game/frontend/mode_choices.h"
 #include "game/frontend/net_journey.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/net_texts.h"
 #include "game/frontend/net_tile_art.h"
 #include "game/frontend/net_tiles.h"
+#include "game/frontend/title_art.h"
 #include "game/net/net_udp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { TOLD = 300, WHOLE = 256, TITLE_X = 9, TITLE_Y = 56, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
+enum { TOLD = 300, WHOLE = 256, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
 /* under the chosen tile, and in the empty games box */
 enum { INFO_X = 21, INFO_Y = 264, INFO_FIRST = 286, INFO_LINE = 18, INFO_NAMES = 8, STATUS_X = 0x18b, STATUS_Y = 0xb5 };
 enum { BOX_STRIP_X = 3, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
@@ -122,7 +124,7 @@ static void compose(Net *n, NetTile focus, NetTile chosen)
     for (int y = 0; y < NET_ART_H && y < h; y++) memcpy(&to[y * w], &n->composed[y * NET_ART_W], (size_t)(w < NET_ART_W ? w : NET_ART_W));
     blit_own(NULL, ea_shape(n->bank, net_tiles_cancel_shape(focus, chosen)));
     text_select(TEXT_RED);
-    text_draw_smooth(net_text_of(NET_TEXT_TITLE, resource_german()), TITLE_X, TITLE_Y, 3, 2);
+    text_draw_smooth(net_text_of(NET_TEXT_TITLE, resource_german()), TITLE_ART_FONT_X, TITLE_ART_FONT_Y, MODE_CHOICES_TITLE_NUM, MODE_CHOICES_TITLE_DEN);   /* the kit's title (no CD letters for these words): where the other screens' stand, at their size */
     if (chosen == NET_TILE_COUNT)
         for (NetTile t = NET_TILE_HOST; t < NET_TILE_CANCEL; t++) words_of_tile(t, net_tile_rect(t), t == focus);
     else words_of_tile(chosen, net_tile_rect(NET_TILE_HOST), 1);
