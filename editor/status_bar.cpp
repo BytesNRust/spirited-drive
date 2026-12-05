@@ -133,7 +133,7 @@ void status_bar_draw(const App *a)
     ImGui::End();
 }
 
-void status_bar_print(FILE *out) { fprintf(out, "bar: status=%s | busy=%s | slow=%s\n", shown_status, shown_busy, shown_slow); }
+void status_bar_print(FILE *out) { fprintf(out, "bar: status=%s | busy=%s | slow=%s\n", shown_status, shown_busy, shown_slow), fflush(out); }   /* flushed: a test watches the file while the editor runs */
 
 void status_bar_messages_print(FILE *out)
 {
