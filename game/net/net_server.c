@@ -309,7 +309,7 @@ static void poll_players(const NetPollOps *ops, NetSession *s, NetServer *v, int
 int32_t net_poll_session(const NetPollOps *ops, NetSession *s)
 {
     if (s->tcp != 0) return 1;
-    if (s->word_a4 == 0) {
+    if (s->word_a4 == 0 || (ops->open != NULL && net_queue_count(ops->open) == 0)) {   /* port: a link count with no connection open to deliver is stale: the session receives */
         NetRequest local = { 0 };  /* 00477b00's zero bytes */
         local.session = s;
         net_receive(ops->receive, s, s->request != NULL ? s->request : &local);
