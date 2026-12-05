@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "game/frontend/net_texts.h"
+#include "game/frontend/ui_kit_metrics.h"
 #include "game/sys/port_log.h"
 
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
@@ -34,7 +35,7 @@ static const Row ROW[ROWS] = {
 static const int16_t ART_Y[4] = { 0x91, 0xda, 0x122, 0x16f };
 /* the selector's thirds for the pointer: left of CHOICE_LEFT the previous choice, from CHOICE_RIGHT on the next, between them its name */
 enum { CHOICE_LEFT = 0xd5, CHOICE_RIGHT = 0x1ab };
-enum { LABEL_X = 320, TEXT_HALF_HEIGHT = 21, EXIT_RIGHT = 640 - 14, EXIT_TOP = 428, SMALL_NUM = 3, SMALL_DEN = 5 };   /* LABEL_X: the screen's vertical centre, 640 / 2 (the art's words centred at 311; the owner's 2026-11-17: centred on the axis) */
+enum { LABEL_X = 320, TEXT_HALF_HEIGHT = 21, EXIT_RIGHT = 640 - 14, EXIT_TOP = 428, SMALL_NUM = UI_NOTE_NUM, SMALL_DEN = UI_NOTE_DEN };   /* LABEL_X: the screen's vertical centre, 640 / 2 (the art's words centred at 311; the owner's 2026-11-17: centred on the axis) */
 static const char MANAGE_WORDS[] = "Manage content";
 /* the selector's gallery arrows at fixed places, the name centred between them; the arrow's top under the title's */
 enum { ARROW_L_X = 117, ARROW_R_X = 498,   /* the arrow's ink is 8 wide, 9 in from x: its centre x + 12.5, 190.5 either side of 320 */
@@ -42,7 +43,7 @@ enum { ARROW_L_X = 117, ARROW_R_X = 498,   /* the arrow's ink is 8 wide, 9 in fr
 static const char MANAGE_LATER[] = "Editions are managed in a later version";
 enum { TEXT_DIM_STYLE = 4 };   /* text.h's TEXT_DIM: what the mode does not let the player use */
 
-enum { FOOTER_CAP = 80, FOOTER_LINES = 2, FOOTER_X = 14, FOOTER_Y = 448, FOOTER_HEIGHT = 20, FOOTER_NUM = 3, FOOTER_DEN = 5 };   /* the small subtitle size (3/5) of the profile's lines, 14 pixels in from the left and the bottom */
+enum { FOOTER_CAP = 80, FOOTER_LINES = 2, FOOTER_X = 14, FOOTER_Y = 448, FOOTER_HEIGHT = 20, FOOTER_NUM = UI_NOTE_NUM, FOOTER_DEN = UI_NOTE_DEN };   /* the small subtitle size (3/5) of the profile's lines, 14 pixels in from the left and the bottom */
 /* port (dep59 step 4, the owner's): the update notice on the version's line, to its right after this much space at the line's scale */
 static const char FOOTER_GAP[] = "  ";
 
