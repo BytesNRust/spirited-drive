@@ -58,7 +58,8 @@ enum {
     NET_PLAYER_INFO = (int32_t)0xea706c79,  /* ply: getplayer's answer */
     NET_RESPONSE = (int32_t)0xea727370,     /* rsp: the server's answer to a request */
     NET_SERVER_ASK = (int32_t)0xea737276,   /* srv: the game asked for by its name */
-    NET_ADD_ANSWER = 0xc
+    NET_ADD_ANSWER = 0xc,
+    NET_SEATS_PER_IP = 4          /* port: the seats one machine (one IPv4 address, whatever its source ports) may hold in a game; a household behind one NAT, not a flood */
 };
 
 typedef struct {
@@ -75,6 +76,7 @@ typedef struct {
     /* the session's +0xa8 (cdecl (session, the joining player's record, 0)): 0 turns it away */
     int32_t (*accept)(void *ctx, int32_t fn, NetSession *s, uint8_t *record);
     NetAskLimit *asks;           /* port: the player records' budget (NULL: none) */
+    NetAskLimit *info_asks;      /* port: the game's info budget (the players' req and the LAN search's srv), apart from the records' (NULL: none) */
     const int32_t *clock;        /* port: its 100 Hz clock, with asks */
     void (*gone)(void *ctx, const uint8_t *entry);   /* port: a guest of this game said goodbye: its entry's address (NULL: not told) */
     void (*left)(void *ctx, int32_t message);   /* port: a guest's game ended by its server, with NET_BYE or NET_KILL (NULL: not told) */

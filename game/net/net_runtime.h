@@ -69,6 +69,7 @@ struct NetRuntime {
     int32_t said_bye_n;
     int32_t host_said;                     /* port: the joined game's server ended it: NET_BYE or NET_KILL, 0 it has not */
     NetAskLimit asks;                      /* port: the player records' budget */
+    NetAskLimit info_asks;                 /* port: the game info's (req, srv) */
     int32_t clock;                         /* 0052eebc as the library reads it */
     uint32_t serviced;                     /* the last clock tick serviced */
     int32_t serving;                       /* inside net_runtime_service */
