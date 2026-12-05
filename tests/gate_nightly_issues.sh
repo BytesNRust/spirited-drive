@@ -6,7 +6,7 @@
 set -u
 repo=${1:?usage: gate_nightly_issues.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
-# the night's issue (red_issue.sh, KIND=night, the only kind: macos-main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
+# the night's issue (red_issue.sh, KIND=night, the only kind: main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
 # a comment on the open one when a night is red again; no issue for a date or a commit that is not one
 gate=$repo/.github/workflows/${wf_gate}
 night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, its output in $out

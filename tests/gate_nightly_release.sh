@@ -6,7 +6,7 @@
 set -u
 repo=${1:?usage: gate_nightly_release.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
-# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (the queue's, a candidate's, or a full one on main), a green Checks run (the queue's or by hand) and macOS green (macos-main.yml's run, or the Macs of a candidate's or a full Gate)
+# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (the queue's, a candidate's, or a full one on main), a green Checks run (the queue's or by hand) and macOS green (main.yml's run, or the Macs of a candidate's or a full Gate)
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1
 [ $rc -eq 0 ] || fail "a green candidate Gate and Checks are status $rc: $out"
 for word in "-w ${wf_gate} --branch gate-candidate -e push --commit $sha --status success" "-w ${wf_checks} -e workflow_dispatch --commit $sha --status success"; do

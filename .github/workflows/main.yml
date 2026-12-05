@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Main: after every push to main, the builds that keep the next jobs fast: Linux (release, and AddressSanitizer + UndefinedBehaviorSanitizer), Windows and macOS (release, and the sanitizers) are compiled and their ccache is
+# saved under the commit, so the next job that builds (a pull request's, the Queue's Gate, Validate, the night) starts from warm objects. It runs no test: what reaches main was tested before (the PR's Linux and Windows tests, the Queue's
+# sanitizers), and the night tests the rest (Gate full, Nightly Checks, Validate: tests on macOS and Windows with the CD data). It needs no CD data and no secret. pr.yml has no job for a push to main any more.
+# One run at a time and the run in progress is never cancelled (a landing every half hour would cancel every run, and none would save its cache); a push that waits is replaced by a newer one.
+# No job here is named "gate" or "result": the checks main requires are pr.yml's and queue.yml's `result` (tests/gate_nightly.sh).
+name: Main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main
+  cancel-in-progress: false   # never true: with every landing cancelling the run in progress, no run would finish
+
+jobs:
+  linux:
+    name: linux · build + cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-release-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-release-
+      - name: Configure
+        run: |
+          nix develop -c ccache -z
+          nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          nix develop -c cmake --build build 2>&1 | tee build.log
+      - name: ccache statistics
+        run: nix develop -c ccache -s
+      - name: Save the ccache (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-release-${{ github.sha }}
+      - name: No compiler warnings
+        run: |
+          if grep 'warning:' build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+
+  linux-sanitizers:
+    name: linux · sanitizers · build + cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-sanitizers-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-sanitizers-
+      - name: Configure
+        run: |
+          nix develop -c ccache -z
+          nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          nix develop -c cmake --build build 2>&1 | tee build.log
+      - name: ccache statistics
+        run: nix develop -c ccache -s
+      - name: Save the ccache (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-sanitizers-${{ github.sha }}
+      - name: No compiler warnings
+        run: |
+          if grep 'warning:' build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+
+  windows:
+    name: windows · build + cache
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c   # v2.34.0
+        with:
+          msystem: UCRT64
+          update: false
+          cache: true   # the MSYS2 install and its packages (setup-msys2's own cache, pinned)
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-ccache
+            git
+            diffutils
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-windows-ucrt64-${{ github.sha }}
+          restore-keys: ccache-windows-ucrt64-
+      - name: A /tmp for the programs that name one (the native programs read it as D:\tmp)
+        run: mkdir -p /d/tmp
+      - name: Configure
+        run: |
+          mkdir -p out
+          ccache -z
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache 2>&1 | tee out/configure.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Build (keeps going)
+        id: build
+        continue-on-error: true
+        run: |
+          cmake --build build -- -k 0 2>&1 | tee out/build.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Save the ccache (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-windows-ucrt64-${{ github.sha }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        if: always()
+        with:
+          name: windows-ucrt64-logs
+          path: out/
+          if-no-files-found: warn
+      - name: No compiler warnings
+        if: always()
+        run: |
+          if grep 'warning:' out/build.log | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi
+      - name: Fail the job when the build or the tests failed
+        if: steps.build.outcome != 'success'
+        run: |
+          echo "build: ${{ steps.build.outcome }}"
+          exit 1
+
+  cache:
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [sanitizers, tests]
+        include:
+          - build: tests
+            cache: release
+            cmake: -DCMAKE_BUILD_TYPE=Release
+          - build: sanitizers
+            cache: sanitizers
+            cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+    name: macos · build + cache
+    runs-on: macos-15
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: brew install --quiet ninja sdl3 ccache
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
+          restore-keys: ccache-macos-15-${{ matrix.cache }}-
+      - name: Configure
+        run: cmake -S . -B build -G Ninja ${{ matrix.cmake }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build 2>&1 | tee build.log
+      - name: Save the ccache
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
+      - name: No compiler warnings
+        run: |
+          # the linker's own notices (duplicate -lm) are not the compiler's, as in the Gate
+          if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi

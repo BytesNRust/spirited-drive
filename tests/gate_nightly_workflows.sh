@@ -61,7 +61,11 @@ for f in "$repo"/.github/workflows/*.yml; do
 done
 # Gate: any run other than a queue group's stays one at a time per ref (the schedule's, gate-candidate's)
 grep -vE '^ *#' "$gate" | grep -E '^  group:' | grep -qF '|| github.ref }}' || fail "${wf_gate}'s concurrency group no longer serialises the other runs by ref"
-has "$chk" "  cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}"
+has "$chk" "  cancel-in-progress: true"
+# a push to main is Main's (main.yml), not this workflow's: pr.yml leaves main out of its push trigger and has no condition on it
+has "$chk" "    branches: ['**', '!main', '!gate-candidate', '!gh-readonly-queue/**']"
+grep -vE '^ *#' "$chk" | grep -q "refs/heads/main" && fail "${wf_checks} still has a condition on a push to main: that is main.yml's"
+grep -vE '^ *#' "$chk" | grep -q "Save the ccache" && fail "${wf_checks} saves a ccache: only Main does (a pull request restores, main.yml saves)"
 for f in "$repo"/.github/workflows/*.yml; do
     # a workflow that cancels in progress and runs on merge_group must not cancel that event's run
     grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
@@ -156,10 +160,6 @@ presult EVENT=push REF=refs/heads/some-branch CHANGES=success DOCS_ONLY=false LI
 [ $rc -eq 0 ] || fail "a branch push (linux only) is red (status $rc): $out"
 presult EVENT=push REF=refs/heads/some-branch CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
 [ $rc -eq 1 ] || fail "a branch push that ran windows passed (a job ran that should not have) (status $rc): $out"
-presult EVENT=push REF=refs/heads/main CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
-[ $rc -eq 0 ] || fail "a push to main with linux and windows green is red (status $rc): $out"
-presult EVENT=push REF=refs/heads/main CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=skipped
-[ $rc -eq 1 ] || fail "a push to main without windows passed (status $rc): $out"
 presult EVENT=workflow_dispatch REF=refs/heads/x CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
 [ $rc -eq 0 ] || fail "a run by hand with linux and windows green is red (status $rc): $out"
 presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=success

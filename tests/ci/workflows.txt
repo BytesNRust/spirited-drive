@@ -10,7 +10,7 @@ release_workflow release.yml
 validate_workflow validate.yml
 nightly_workflow nightly.yml
 nightly_checks_workflow nightly-checks.yml
-macos_main_workflow macos-main.yml
+main_workflow main.yml
 build_test_workflow build-test.yml
 check_app_update_workflow check-app-update-infra.yml
 

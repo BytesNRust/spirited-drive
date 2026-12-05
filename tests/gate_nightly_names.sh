@@ -6,7 +6,7 @@
 set -u
 repo=${1:?usage: gate_nightly_names.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
-for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_nchecks" "$wf_macos_main" "$wf_queue" "$wf_build_test"; do
+for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_nchecks" "$wf_main" "$wf_queue" "$wf_build_test"; do
     [ -f "$repo/.github/workflows/$f" ] || fail "tests/ci/workflows.txt names $f, which is not in .github/workflows"
 done
 # tools/ci_name.sh: the value is the rest of the line (a title has spaces), a key that is not there is status 1 and nothing said on the output, another table by CI_NAMES

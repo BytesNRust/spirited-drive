@@ -24,7 +24,7 @@ awk '/^  test:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /ci_sl
 printf '10 a_one\n20 net_a\n# note\n30 net_b-1\n' > "$work/costs_s"
 printf '  Test #1: net_a\n  Test  #22: net_b-1\n\nTotal Tests: 2\n' | sh "$repo/tools/ci_slow_costs.sh" "$work/costs_s" "$work/costs.slow" || fail "ci_slow_costs.sh failed"
 [ "$(cat "$work/costs.slow")" = "$(printf '10 a_one\n# note')" ] || fail "ci_slow_costs.sh left these costs: $(cat "$work/costs.slow")"
-[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "${wf_macos_main} runs no test, so it has no skip list"
+[ "$(grep -v '^ *#' "$mac" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "${wf_main} runs no test, so it has no skip list"
 # the helper: the regex of the names, the costs less them (a comment kept), nothing for an empty list, a refusal for a name that is a pattern
 printf '10 a_one\n20 net_b\n# note\n30 net_c\n' > "$work/costs"
 printf '# a note\nnet_b\n\nnet_c\n' > "$work/list"
