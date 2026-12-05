@@ -1,5 +1,6 @@
 #include "game/race/rigid_body.h"
 
+#include "game/race/track_gravity.h"
 #include "game/sys/fixed_math.h"
 #include "game/sys/rigid_math.h"
 
@@ -171,7 +172,7 @@ static void point_velocity(const RigidBody *b, const int32_t r8[3], int32_t out[
     out[2] = ((b->spin[0] >> 8) * r8[1] - (b->spin[1] >> 8) * r8[0]) + b->velocity[2];
 }
 
-void rb_ground_contact(RigidBody *body, const int32_t normal[3], const int32_t point[3], RbContact *contact)
+void rb_ground_contact(RigidBody *body, const int32_t normal[3], const int32_t point[3], RbContact *contact, int moon)
 {
     contact->bounce = 0;
     const int32_t n8[3] = { normal[0] >> 8, normal[1] >> 8, normal[2] >> 8 };
@@ -203,7 +204,7 @@ void rb_ground_contact(RigidBody *body, const int32_t normal[3], const int32_t p
         point_velocity(body, r8, contact->velocity);
     }
     if (sink != 0 && out[1] > 0) {
-        const int32_t climb = fx_mul_round(out[1], GRAVITY);
+        const int32_t climb = fx_mul_round(out[1], track_gravity(moon, GRAVITY));
         const int32_t speed2 = fx_mul_round(body->velocity[1], body->velocity[1]);
         if (climb * 2 <= speed2) {
             const int32_t left = speed2 + climb * -2;
@@ -215,11 +216,11 @@ void rb_ground_contact(RigidBody *body, const int32_t normal[3], const int32_t p
     }
 }
 
-void rb_step(RigidBody *body)
+void rb_step(RigidBody *body, int moon)
 {
     for (int i = 0; i < 3; i++) body->position[i] += fx_mul_round(body->velocity[i], TICK);
     for (int i = 0; i < 3; i++) body->velocity[i] -= body->velocity[i] >> 6;
-    body->velocity[1] -= FALL;
+    body->velocity[1] -= track_gravity(moon, FALL);
     const int32_t turn = fx_mul_round(fx_mul_round(rm_length(body->spin), TICK), RADIANS_TO_ANGLE);
     int32_t r[9];
     rb_axis_turn(r, turn, body->spin);
