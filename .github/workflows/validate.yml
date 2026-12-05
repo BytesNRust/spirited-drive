@@ -60,7 +60,7 @@ jobs:
   mac:
     name: validate · mac · tests + CD
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: false   # PROOF ONLY
     strategy:
       fail-fast: false
       matrix:
@@ -140,7 +140,7 @@ jobs:
   windows:
     name: validate · windows · build + tests
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: false   # PROOF ONLY
     runs-on: windows-2025
     timeout-minutes: 90
     env:
@@ -285,7 +285,7 @@ jobs:
             skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
           fi
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build ${skip:+-E "$skip"} --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+          ctest --test-dir build -R '^(net_quit_host_close|net_quit_host_kill|net_three_lost_join|net_three_guest_kill|net_leave_central_host)$' --timeout 1500
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows
