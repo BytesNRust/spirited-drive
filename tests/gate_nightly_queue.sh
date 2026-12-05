@@ -36,7 +36,7 @@ has "$gate" "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.maco
 has "$gate" '[ "${{ github.event_name }}" != merge_group ] || want=skipped'
 has "$gate" 'test "${{ needs.pictures-intel.result }}" = "$want"'
 has "$gate" 'test "${{ needs.test-macos.result }}" = "$want"'
-# main.yml: every push to main (and by hand), one run at a time (the run in progress is never cancelled: with every landing cancelling it, no run finished on main), the CD data from main's environment and always deleted, an issue when it is red
+# main.yml: every push to main (and by hand), one run at a time (the run in progress is never cancelled: with every landing cancelling it, no run finished on main), it builds and saves the caches and nothing else: no test, no CD data, no secret, no issue
 mac_on=$(grep -v '^ *#' "$mac" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on')
 [ "$mac_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "${wf_main} runs on something else than a push to main and a run by hand: $mac_on"
 has "$mac" "  group: main"
