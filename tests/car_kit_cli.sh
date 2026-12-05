@@ -19,7 +19,8 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 [ -f "$orig/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no DVIPER.CFM"; exit 77; }
 
 # the kit's sources, each file's hash, build/ left out
-sources() { (cd "$1" && find . -type f ! -path './build/*' | LC_ALL=C sort | xargs shasum) }
+sources() { (cd "$1" && find . -type f ! -path './build/*' | LC_ALL=C sort | xargs $sum) }   # each file's hash; the MSYS2 shell has sha256sum, not shasum
+if command -v sha256sum >/dev/null 2>&1; then sum=sha256sum; else sum='shasum -a 256'; fi
 
 p="$work/piece"
 "$studio" car new --template viper --id kit-car --stem KITCAR --out "$p" --data "$orig" --port-data "$port" >"$work/log" 2>&1 ||

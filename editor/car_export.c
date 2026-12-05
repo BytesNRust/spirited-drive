@@ -165,6 +165,9 @@ static int make_dirs(const char *path, char *why, size_t why_cap)
     if (snprintf(tmp, sizeof tmp, "%s", path) >= (int)sizeof tmp) return fail(why, why_cap, "the path is too long: %s", path);
     for (char *p = tmp + 1; *p != '\0'; ++p) {
         if (*p != '/') continue;
+#ifdef _WIN32
+        if (p == tmp + 2 && tmp[1] == ':') continue;   /* "C:" is a drive, not a folder to make */
+#endif
         *p = '\0';
         if (!is_dir(tmp) && !make_dir(tmp, why, why_cap)) return 0;
         *p = '/';
