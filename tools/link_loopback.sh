@@ -504,9 +504,9 @@ if [ "$fail" != 0 ]; then
     echo "--- load: $(uptime)"
     # each machine's last script lines and marks (the script's own words and the game's marks: names of screens and events, no game data), one GATE-LOG line each: where it stopped and what it had seen last
     for name in $machines; do
-        last=$(grep -a '^input script: step\|^mark:' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/^input script: //; s/$/ \/ /' | tr -d '\n')
+        last=$(grep -a '^input script: step\|^mark:' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/^input script: //; s/$/ \/ /' | tr -d '\n' || true)   # set -e with pipefail: a log with nothing to match must not end the report here
         echo "GATE-LOG: link_loopback $mode: $name last lines ${last:-none}"
-        nets=$(grep -a '^net' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/$/ \/ /' | tr -d '\n')
+        nets=$(grep -a '^net' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/$/ \/ /' | tr -d '\n' || true)
         echo "GATE-LOG: link_loopback $mode: $name net lines ${nets:-none}"
     done
 fi

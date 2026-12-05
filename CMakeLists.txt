@@ -3156,6 +3156,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(car_card_windows PROPERTIES TIMEOUT 60)
     add_test(NAME pids_helper COMMAND sh ${CMAKE_SOURCE_DIR}/tests/pids_helper.sh)   # tools/pids.sh stops what a script started by id, never a same-named process of another
     set_tests_properties(pids_helper PROPERTIES TIMEOUT 60)
+    add_test(NAME link_loopback_report COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_loopback_report.sh ${CMAKE_SOURCE_DIR})   # the failure report of tools/link_loopback.sh (set -e, pipefail) is not cut short by a log with nothing to match
+    set_tests_properties(link_loopback_report PROPERTIES TIMEOUT 120 RESOURCE_LOCK link_loopback)
     add_test(NAME abs_drive_letter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/abs_drive_letter.sh ${CMAKE_SOURCE_DIR})   # the scripts' abs() keeps a C:/ path: a Windows CD path was taken for a relative one and 27 tests skipped
     set_tests_properties(abs_drive_letter PROPERTIES TIMEOUT 60)
     add_test(NAME registered_with_interpreter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/registered_with_interpreter.sh ${CMAKE_SOURCE_DIR})   # a test that runs a script has its interpreter in front: a bare script does not start on Windows
