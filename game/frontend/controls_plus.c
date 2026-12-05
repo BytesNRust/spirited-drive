@@ -137,6 +137,7 @@ typedef struct Run {
     int32_t options;         /* option/options.qfs: DONE and CANCEL's lit and dark art */
     const Bgnd *bgnd;
     int palette_on;          /* the clean background's palette put on the display, once: the pages share it */
+    int fade;                /* the next draw is of another page: it fades through black, as the other menus' screens do */
     char start_guid[PAD_GUID_SIZE];   /* the device chosen when the screen opened: the hub's Cancel puts the game back on it */
     PortControls entry;      /* the controls as the page opened (level 2): Cancel puts them back */
     RawPad test_rest;        /* the Test row: the pad at rest when the screen opened, what is moved is read against it */
@@ -217,17 +218,10 @@ static void select_row(Run *r, int row, const ControlsMenuOps *o)
     o->sound(o->ctx, MOVED);
 }
 
-/* the first band the pointer is in becomes the selection; over the page indicator it is none */
+/* the first band the pointer is in becomes the selection; over the page indicator it is none. A row's band comes before Done's and Cancel's: the keyboard page's Defaults row
+ * ends below y 405, where Done's band starts, and the pointer over its lower part lit Done (and Enter or the click left the page) */
 static void follow(Run *r, const ControlsMenuOps *o)
 {
-    if (o->pointer_in_rect(o->ctx, 0x145, WIDE, 0x195, 0x1e0)) {
-        select_row(r, cancel_row(r), o);
-        return;
-    }
-    if (o->pointer_in_rect(o->ctx, 0, 0x140, 0x195, 0x1e0)) {
-        select_row(r, done_row(r), o);
-        return;
-    }
     for (int row = 0; row < rows(r); row++) {
         const int top = row_y(r, row) - 2;
         if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + (r->page == HUB_PAGE ? HUB_PITCH : pitch_of(r->page - KEYBOARD_PAGE)))) {
@@ -235,6 +229,11 @@ static void follow(Run *r, const ControlsMenuOps *o)
             return;
         }
     }
+    if (o->pointer_in_rect(o->ctx, 0x145, WIDE, 0x195, 0x1e0)) {
+        select_row(r, cancel_row(r), o);
+        return;
+    }
+    if (o->pointer_in_rect(o->ctx, 0, 0x140, 0x195, 0x1e0)) select_row(r, done_row(r), o);
 }
 
 /* the words go through the draw that puts the clean background back under them (own_plus_text), since the page is
@@ -491,13 +490,14 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     o->select_default(o->ctx);
     o->blit_own(o->ctx, (const uint8_t *)(intptr_t)o->picture_shape(o->ctx, *st->screen));
     /* the clean background's palette goes on the display once: fade the page the caller had out, put this one up on the
-     * black display, and fade it in. The pages after share it, so they only flip. */
-    if (clean && !r->palette_on) {
+     * black display, and fade it in. A change of page (the hub, a page, the hub) goes through black the same way, as the other menus' screens do; a change inside a page only flips. */
+    if (clean && (!r->palette_on || r->fade)) {
         o->fade_out(o->ctx, 0, 0x100);
         o->flip(o->ctx);
         o->fade_in(o->ctx, 0, 0x100, r->bgnd->palette);
-        o->text_styles(o->ctx);
+        if (!r->palette_on) o->text_styles(o->ctx);
         r->palette_on = 1;
+        r->fade = 0;
     } else {
         o->flip(o->ctx);
     }
@@ -600,6 +600,7 @@ static void enter_page(Run *r, int page, const ControlsMenuState *st, const Cont
     mark_page(page);
     r->selected = 0;
     r->redraw = 1;
+    r->fade = 1;
     move_to(r, 0, o);
 }
 
@@ -612,6 +613,7 @@ static void leave_page(Run *r, int keep, const ControlsMenuState *st, const Cont
     mark_page(HUB_PAGE);
     r->selected = row;
     r->redraw = 1;
+    r->fade = 1;
     move_to(r, row, o);
 }
 

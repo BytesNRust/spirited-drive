@@ -57,6 +57,12 @@ typedef struct Fake {
     int chose_calls;
     int finish;              /* the script's end leaves the whole screen with Done (quit) instead of pressing Escape */
     int16_t quit;
+    int track_pointer;       /* the pointer is where the screen last moved it (pointer_move_to), or where px, py say with fixed_pointer: pointer_in_rect asks it (else it is nowhere) */
+    int fixed_pointer;       /* the screen's pointer_move_to leaves px, py alone: a mouse that stays where it is */
+    int32_t px, py;
+    int done_lit;            /* the last Done art asked for was the lit one (Donl) */
+    int defaults_lit;        /* the last "Defaults" word was drawn lit (yellow) */
+    int fades_out, fades_in; /* the palette's fades: the screen's opening, and (the other menus' way) each change of page */
 } Fake;
 
 static int32_t f_key(void *ctx)
@@ -84,11 +90,16 @@ static int32_t f_key_name(void *ctx, int32_t scancode, char *out, size_t size)
 static int32_t f_ticks(void *ctx) { (void)ctx; return 100; }
 static int32_t f_zero(void *ctx) { (void)ctx; return 0; }
 static void f_void(void *ctx) { (void)ctx; }
-static void f_move(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; }
+static void f_move(void *ctx, int32_t x, int32_t y)
+{
+    Fake *f = ctx;
+    if (f->track_pointer && !f->fixed_pointer) f->px = x, f->py = y;
+}
 static int32_t f_in_rect(void *ctx, int32_t a, int32_t b, int32_t c, int32_t d)
 {
-    (void)ctx, (void)a, (void)b, (void)c, (void)d;
-    return 0;
+    const Fake *f = ctx;
+    if (f->fixed_pointer && !f->in_page) return 0;   /* a mouse that rests on a page's row is not on the hub's */
+    return f->track_pointer && f->px >= a && f->px < b && f->py >= c && f->py < d;
 }
 static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
 {
@@ -96,6 +107,7 @@ static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
     Fake *f = ctx;
     (void)bank;
     if (strcmp(tag, "bgnd") == 0) f->legacy_bgnd++;
+    if (strcmp(tag, "Donl") == 0 || strcmp(tag, "Dond") == 0) f->done_lit = strcmp(tag, "Donl") == 0;
     return shape;
 }
 static void f_select(void *ctx, int32_t picture) { (void)ctx, (void)picture; }
@@ -122,12 +134,14 @@ static void f_text(void *ctx, int32_t style, const char *text, int32_t x, int32_
 {
     f_x_now = x;
     f_style_now = style;
+    if (strcmp(text, "Defaults") == 0) ((Fake *)ctx)->defaults_lit = style == 1;
     f_record(ctx, PLAIN, text, y);
 }
 static void f_smooth(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
 {
     f_x_now = x;
     f_style_now = style;
+    if (strcmp(text, "Defaults") == 0) ((Fake *)ctx)->defaults_lit = style == 1;
     f_record(ctx, SMOOTH, text, y);
 }
 static void f_note(void *ctx, const char *text, int32_t x, int32_t y)
@@ -187,8 +201,8 @@ static int32_t f_bgnd_shape(void *ctx, const uint8_t pixels[CONTROLS_BGND_W * CO
     f->put++;
     return 1;
 }
-static void f_fade_in(void *ctx, int32_t first, int32_t count, const uint8_t *rgb) { (void)ctx, (void)first, (void)count, (void)rgb; }
-static void f_fade_out(void *ctx, int32_t first, int32_t count) { (void)ctx, (void)first, (void)count; }
+static void f_fade_in(void *ctx, int32_t first, int32_t count, const uint8_t *rgb) { (void)first, (void)count, (void)rgb; ((Fake *)ctx)->fades_in++; }
+static void f_fade_out(void *ctx, int32_t first, int32_t count) { (void)first, (void)count; ((Fake *)ctx)->fades_out++; }
 static int32_t f_load(void *ctx, const char *name) { (void)ctx, (void)name; return 7; }
 static int32_t f_pad(void *ctx, RawPad *out)
 {
@@ -1192,6 +1206,70 @@ static void test_keyboard_keys_has_a_gap_before_defaults(void)
     }
 }
 
+/* the pointer over Keyboard keys' Defaults row, or Down onto it, lights Defaults and not Done: the row's band is inside the band Done takes (y 405 on), and Done won the pointer. Enter on it
+ * restores the keys and stays on the page */
+static void test_defaults_on_the_keyboard_page_is_not_done(void)
+{
+    for (int hide = 0; hide < 2; hide++) {
+        Run probe = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        probe.finish = 1;
+        run(&probe, KEYS(OPEN_KEYBOARD, 0), PADS(idle()));
+        const Text *defaults = drawn_as(&probe.fake, "Defaults");
+        CHECK(defaults != NULL);
+        if (defaults == NULL) continue;
+        /* the mouse rests on the row */
+        Run m = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        m.finish = 1;
+        m.fake.track_pointer = 1, m.fake.fixed_pointer = 1, m.fake.px = 200, m.fake.py = defaults->y + 17;   /* the row's lower part: its band reaches y + 19, and Done's starts at 405 */
+        run(&m, KEYS(OPEN_KEYBOARD, 0, 0, 0), PADS(idle()));
+        CHECK(m.fake.defaults_lit);
+        CHECK(!m.fake.done_lit);
+        /* Down walks onto it (the pointer follows the selection) */
+        Run d = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        d.finish = 1;
+        d.fake.track_pointer = 1;
+        const int rows = PKEY_COUNT - hide;
+        int keys[64], n = 0;
+        keys[n++] = DOWN, keys[n++] = 0, keys[n++] = ENTER, keys[n++] = 0;   /* open Keyboard keys */
+        for (int i = 0; i < rows; i++) keys[n++] = DOWN, keys[n++] = 0;
+        run(&d, keys, n, PADS(idle()));
+        CHECK(d.fake.defaults_lit);
+        CHECK(!d.fake.done_lit);
+        /* Enter there restores the keys, and the page stays: it is not Done */
+        d.port.key[PKEY_NITRO] = 'Q', d.port.keys_custom = 1;
+        keys[n++] = ENTER, keys[n++] = 0;
+        d.fake.key_next = 0, d.fake.pad_next = 0;   /* the script again, from its start */
+        run(&d, keys, n, PADS(idle()));
+        CHECK(d.fake.in_page);
+        CHECK(d.port.key[PKEY_NITRO] != 'Q');
+    }
+}
+
+/* a page opens and closes through black, as the other menus' screens do: the screen's own opening, then one fade out and in for each change of page (the hub, a page, the hub...), and none
+ * for a change inside a page */
+static void test_the_pages_fade_through_black(void)
+{
+    Run hub = { .port = port_controls_defaults(), .three = 1 };
+    hub.finish = 1;
+    run(&hub, KEYS(DOWN, 0, DOWN, 0, UP, 0), PADS(idle()));
+    CHECK_EQ_INT(hub.fake.fades_out, 1);   /* the opening only: a move on the hub does not fade */
+    CHECK_EQ_INT(hub.fake.fades_in, 1);
+    Run in = { .port = port_controls_defaults(), .three = 1 };
+    in.finish = 1;
+    run(&in, KEYS(OPEN_KEYBOARD, DOWN, 0, DOWN, 0), PADS(idle()));
+    CHECK_EQ_INT(in.fake.fades_out, 2);    /* the opening and the page; the rows inside the page do not fade */
+    CHECK_EQ_INT(in.fake.fades_in, 2);
+    Run back = { .port = port_controls_defaults(), .three = 1 };
+    back.finish = 1;
+    run(&back, KEYS(OPEN_KEYBOARD, ESCAPE, 0), PADS(idle()));
+    CHECK_EQ_INT(back.fake.fades_out, 3);  /* and back to the hub */
+    CHECK_EQ_INT(back.fake.fades_in, 3);
+    Run help = { .port = port_controls_defaults(), .three = 1 };
+    help.finish = 1;
+    run(&help, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ENTER, 0), PADS(idle()));   /* In-race hotkeys, then its Done */
+    CHECK_EQ_INT(help.fake.fades_out, 3);
+}
+
 /* the hub is the same in every mode: Stock '96, Restored '96 and Restomod '26 draw the same words in the same places */
 static void test_the_hub_is_the_same_in_every_mode(void)
 {
@@ -1293,5 +1371,7 @@ int main(void)
     test_delete_leaves_a_key_with_none_and_defaults_gives_config_dats_back();
     test_the_pad_defaults_leave_the_keyboard_alone();
     test_a_remapped_key_reaches_the_race();
+    test_defaults_on_the_keyboard_page_is_not_done();
+    test_the_pages_fade_through_black();
     return TEST_REPORT();
 }
