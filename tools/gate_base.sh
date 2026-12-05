@@ -23,7 +23,7 @@ if [ -z "$base" ]; then
         runs "$wf_queue" '.headBranch | startswith("gh-readonly-queue/main/")'
         runs "$wf_nightly" '.headBranch == "main"'
         runs "$wf_gate" '.headBranch == "main" and .event == "workflow_dispatch"'
-    } | sort -r | sed -n '1s/^.* //p;1q')
+    } | sort -r | sed -n '1{s/^.* //;p;q;}')
 fi
 case $base in ''|*[!0-9a-f]*) echo "::error::no reference commit: no green Gate on main yet, give the input base" >&2; exit 1 ;; esac
 git merge-base --is-ancestor "$base" HEAD || { echo "::error::the reference is not in this branch's history" >&2; exit 1; }
