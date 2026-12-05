@@ -15,15 +15,20 @@ base=${BASE:-}
 if [ -z "$base" ] && [ "${EVENT:-}" = push ]; then base=$(git rev-parse origin/main); fi
 if [ -z "$base" ]; then
     # the last green Gate on main is a green run of the Queue (its group's branch is gh-readonly-queue/main/..., and its commit is the one main took), of the Nightly (on main), or of gate.yml started by hand
-    # on main: gate.yml's calls by the other two are not listed as its own runs. The newest of them by time; each line is "time sha"
+    # on main: gate.yml's calls by the other two are not listed as its own runs. The newest of them by time that is an ancestor of HEAD; each line is "time sha"
     runs() {   # runs WORKFLOW FILTER: the green runs of one workflow that the filter keeps, as "time sha" lines
         "$gh" run list ${GITHUB_REPOSITORY:+-R "$GITHUB_REPOSITORY"} --workflow "$1" --status success --limit 10 --json createdAt,headSha,headBranch,event --jq ".[] | select($2) | \"\(.createdAt) \(.headSha)\""
     }
-    base=$({
+    candidates=$({
         runs "$wf_queue" '.headBranch | startswith("gh-readonly-queue/main/")'
         runs "$wf_nightly" '.headBranch == "main"'
         runs "$wf_gate" '.headBranch == "main" and .event == "workflow_dispatch"'
-    } | sort -r | sed -n '1{s/^.* //;p;q;}')
+    } | sort -r | sed 's/^.* //')
+    # the newest one that is in this checkout's history: a green run of a commit that is not (a discarded queue group, a run of another line of history) is not a reference
+    for c in $candidates; do
+        case $c in ''|*[!0-9a-f]*) continue ;; esac
+        if git merge-base --is-ancestor "$c" HEAD 2> /dev/null; then base=$c; break; fi
+    done
 fi
 case $base in ''|*[!0-9a-f]*) echo "::error::no reference commit: no green Gate on main yet, give the input base" >&2; exit 1 ;; esac
 git merge-base --is-ancestor "$base" HEAD || { echo "::error::the reference is not in this branch's history" >&2; exit 1; }
