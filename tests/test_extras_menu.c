@@ -75,9 +75,10 @@ static void test_warrior_row_is_fixed_by_the_level(void)
 {
     Rig r;
     int keys[48];
-    int n = keys_to_row(keys, ROW_WARRIOR);
-    keys[n++] = SPACE;                                       /* tries to turn it on or off */
-    n = downs(keys, n, downs_to_done(ROW_WARRIOR));
+    hold_level(1);                                           /* the Warrior Player Car and Lunar Springs Track are held at level 1 */
+    int n = keys_to_row(keys, ROW_NITRO);
+    keys[n++] = SPACE;                                       /* tries to turn Nitro on: the keys went past the held rows, they are not under it */
+    n = downs(keys, n, downs_to_done(ROW_NITRO));
     keys[n++] = ENTER;
     setup(&r);
     r.unlock = 1;
@@ -87,6 +88,7 @@ static void test_warrior_row_is_fixed_by_the_level(void)
     CHECK_EQ_INT(r.fake.saved.warrior, 0);                   /* the player's switch is untouched */
     CHECK(shown(&r.fake, "On (level)"));
     CHECK_EQ_INT(style_in(&r.fake, "On (level)"), STYLE_DIM);
+    CHECK(!held_was_lit(&r.fake));                           /* and no key lit it on the way */
 }
 
 /* at level 0 the row is an ordinary switch */
@@ -129,7 +131,7 @@ static void test_page_one_has_nine_rows(void)
 {
     Rig r;
     int keys[48];
-    int n = downs(keys, 0, 1 + ROWS_P1);                   /* to the first row, then down to Done past the nine */
+    int n = downs(keys, 0, 1 + free_on_page(0));           /* to the first row, then down to Done past the nine (the held Lunar Springs Track is passed) */
     keys[n++] = ENTER;
     CHECK_EQ_INT(ROWS_P1, 9);
     setup(&r);
@@ -205,15 +207,26 @@ static void test_the_radar_row_name(void)
     CHECK(!shown(&r.fake, "Rain with storm"));
 }
 
-/* a walk over row `row` of the whole list: change it with the arrows, then Done */
+/* the keys go past a held row, so it is never lit and never changes: Down through every row of `page` (more presses than rows: it goes round
+ * Done and Cancel as well) with the screen set up in `r` already; the held rows are the dimmed words of the last frame */
+static void walk_page(Rig *r, int page)
+{
+    int keys[96];
+    int n = 0;
+    if (page == 0) keys[n++] = DOWN;                        /* the first key lights the first row */
+    for (int i = 0; i < page; i++) keys[n++] = PAGE_DOWN;
+    n = downs(keys, n, rows_of_page(page) + 3);
+    CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
+    run(r, keys, n);
+}
+
+/* a walk over row `row` of the whole list (a free one: the keys cannot stop on a held one): change it with the arrows, then Done */
 static void change_then_done(Rig *r, int row, int profile)
 {
     int keys[64];
     int n = keys_to_row(keys, row);
     keys[n++] = RIGHT;
-    const int first = row >= ROW_FIRST_P3 ? ROW_FIRST_P3 : row >= ROW_FIRST_P2 ? ROW_FIRST_P2 : 0;
-    const int rows = first == ROW_FIRST_P3 ? ROWS_P3 : first == ROW_FIRST_P2 ? ROWS_P2 : ROWS_P1;
-    n = downs(keys, n, rows - (row - first));
+    n = downs(keys, n, downs_to_done(row));
     keys[n++] = ENTER;
     setup(r);
     r->profile = profile;
@@ -225,22 +238,14 @@ static void change_then_done(Rig *r, int row, int profile)
 static void check_host_holds(const SessionRules *host, int row, const char *shows)
 {
     Rig r;
-    int keys[48] = {0};
-    int n = keys_to_row(keys, row);
-    keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(row));
-    keys[n++] = ENTER;
     setup(&r);
     r.unlock = 2;
     r.host_game = 1;
     r.host = host;
-    const PortExtras before = r.e;
-    run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
-    CHECK(memcmp(&r.fake.saved, &before, sizeof before) == 0);
-    CHECK_EQ_INT(r.fake.saved_unlock, 2);
+    walk_page(&r, page_of(row));
     CHECK(shown(&r.fake, shows));
     CHECK_EQ_INT(style_in(&r.fake, shows), STYLE_DIM);
+    CHECK(!held_was_lit(&r.fake));                          /* no key stopped on it */
 }
 
 static void test_a_hosts_game_holds_its_rows(void)
@@ -266,24 +271,21 @@ static void test_a_hosts_game_holds_its_rows(void)
     check_host_holds(&host, ROW_UNLOCK, "Host's");
     check_host_holds(&host, ROW_LUNAR, "Host's");
     check_host_holds(NULL, ROW_NITRO, "Host's");   /* a host that sends no rules in the lobby */
-    {   /* Restore would empty the player's own saved file of the host's mode: held too, and Return runs nothing */
+    {   /* Restore would empty the player's own saved file of the host's mode: held too, and the keys go past it */
         Rig r;
-        int keys[48] = {0};
-        int n = keys_to_row(keys, ROW_RESET);
-        keys[n++] = ENTER;
-        keys[n++] = ENTER;
-        n = downs(keys, n, downs_to_done(ROW_RESET));
-        keys[n++] = ENTER;
         setup(&r);
         r.host_game = 1;
         r.host = &host;
-        run(&r, keys, n);
+        walk_page(&r, page_of(ROW_RESET));
+        CHECK(!held_was_lit(&r.fake));
         CHECK_EQ_INT(r.fake.resets, 0);
     }
     static const int OWN[] = { ROW_RIVAL, ROW_ASSISTS, ROW_UNITS, ROW_BUMPER_MIRROR, ROW_DASH_BOX, ROW_MOVIES };
+    static const int HOST_HOLDS[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_DIFFICULTY, ROW_UNLOCK, ROW_LUNAR, ROW_RESET };
     for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) {
         Rig r;
         int keys[48] = {0};
+        hold_rows(HOST_HOLDS, (int)(sizeof HOST_HOLDS / sizeof HOST_HOLDS[0]));   /* what the host's rules carry: the keys go past it */
         int n = keys_to_row(keys, OWN[i]);
         keys[n++] = RIGHT;
         n = downs(keys, n, downs_to_done(OWN[i]));
@@ -297,35 +299,42 @@ static void test_a_hosts_game_holds_its_rows(void)
     }
 }
 
-/* what a mode holds is dimmed, keeps its value and does not change; what it leaves free does */
+/* what a mode holds is dimmed, keeps its value and the keys go past it; what it leaves free changes */
 static void test_the_mode_holds_its_rows(void)
 {
     static const int HELD_IN_STOCK[] = { ROW_RIVAL, ROW_LUNAR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX,
-                                         ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES };
+                                         ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES, ROW_WARRIOR /* the level's (2), as the walks set it */ };
     static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_UNITS, ROW_STATISTICS };
-    for (size_t i = 0; i < sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]; i++) {
+    for (int page = 0; page < 3; page++) {   /* the held rows of every page: dimmed, and no key stops on one */
         Rig r;
-        change_then_done(&r, HELD_IN_STOCK[i], PROFILE_STOCK);
-        CHECK_EQ_INT(r.fake.saves, 1);
-        Rig was;
-        setup(&was);
-        CHECK(memcmp(&r.fake.saved, &was.e, sizeof was.e) == 0);   /* Done saves it as it was */
+        hold_rows(HELD_IN_STOCK, (int)(sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]));
+        setup(&r);
+        r.profile = PROFILE_STOCK;
+        r.unlock = 2;
+        walk_page(&r, page);
+        int dim = 0;
+        for (int i = 0; i < r.fake.drawn_count; i++) dim += r.fake.style_of[i] == STYLE_DIM;
+        CHECK(dim > 0);
+        CHECK(!held_was_lit(&r.fake));
     }
     for (size_t i = 0; i < sizeof FREE_IN_STOCK / sizeof FREE_IN_STOCK[0]; i++) {
         Rig r;
+        hold_rows(HELD_IN_STOCK, (int)(sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]));
         change_then_done(&r, FREE_IN_STOCK[i], PROFILE_STOCK);
         Rig was;
         setup(&was);
         CHECK(memcmp(&r.fake.saved, &was.e, sizeof was.e) != 0);
     }
-    Rig restored;
-    change_then_done(&restored, ROW_STATS, PROFILE_RESTORED);   /* the F12 stats overlay is Restomod's: Restored holds it too (owner 2026-11-24) */
+    Rig restored;   /* the F12 stats overlay is Restomod's: Restored holds it too (owner 2026-11-24): dimmed, no key stops on it, off */
+    setup(&restored);
+    restored.profile = PROFILE_RESTORED;
+    walk_page(&restored, page_of(ROW_STATS));
+    CHECK(!held_was_lit(&restored.fake));
     CHECK_EQ_INT(restored.fake.saved.stats_overlay, 0);
-    Rig restored_was;
-    setup(&restored_was);
-    CHECK(memcmp(&restored.fake.saved, &restored_was.e, sizeof restored_was.e) == 0);
     for (size_t i = 0; i < sizeof HELD_IN_STOCK / sizeof HELD_IN_STOCK[0]; i++) {
+        if (HELD_IN_STOCK[i] == ROW_WARRIOR) continue;   /* the level holds it in every mode */
         Rig r;
+        hold_level(2);
         change_then_done(&r, HELD_IN_STOCK[i], PROFILE_RESTOMOD);
         Rig was;
         setup(&was);
@@ -572,6 +581,7 @@ static void test_lunar_row_is_saved_on_done(void)
 {
     Rig r;
     int keys[48] = {0};
+    hold_level(2);                                         /* at level 2 the Warrior Player Car is held, Lunar Springs Track is free */
     int n = keys_to_row(keys, ROW_LUNAR);                  /* down to Lunar Springs Track */
     keys[n++] = ENTER;
     n = downs(keys, n, downs_to_done(ROW_LUNAR));
@@ -612,15 +622,14 @@ static void test_gravity_steps_through_three_values(void)
     CHECK(ROW_LUNAR_GRAVITY == ROW_WARRIOR + 1 && ROW_LUNAR_GRAVITY + 1 == ROW_RIVAL);   /* after Warrior, the Cheats' last */
 }
 
-/* below level 2 the row is the level's: dimmed, "Off (level 2)", Enter changes nothing */
+/* below level 2 the row is the level's: dimmed, "Off (level 2)", the keys go past it and nothing changes */
 static void test_lunar_row_waits_for_level_two(void)
 {
     for (int level = 0; level < 2; level++) {
         Rig r;
         int keys[48] = {0};
-        int n = keys_to_row(keys, ROW_LUNAR);
-        keys[n++] = ENTER;
-        n = downs(keys, n, downs_to_done(ROW_LUNAR));
+        hold_level(level);
+        int n = downs(keys, 0, 1 + free_on_page(0));       /* the first row, then down past every free row to Done */
         keys[n++] = ENTER;
         setup(&r);
         r.profile = PROFILE_RESTOMOD;
@@ -629,6 +638,7 @@ static void test_lunar_row_waits_for_level_two(void)
         CHECK_EQ_INT(r.fake.saves, 1);
         CHECK_EQ_INT(r.fake.saved.lunar_springs, 0);
         CHECK(shown(&r.fake, "Off (level 2)"));
+        CHECK(!held_was_lit(&r.fake));
     }
 }
 
@@ -724,7 +734,7 @@ static void test_done_writes_extras_cfg(void)
     Rig r;
     /* the first DOWN selects the first row (Explode), so ROWS_P1 more land on Done. */
     int keys[48] = {0};
-    int n = downs(keys, 0, 1 + ROWS_P1);
+    int n = downs(keys, 0, 1 + free_on_page(0));
     keys[n++] = ENTER;
     setup(&r);
     run(&r, keys, n);
@@ -776,6 +786,8 @@ static void test_the_log_folder_row_without_the_op(void)
 {
     Rig r;
     int keys[48];
+    const int no_id_here[] = { ROW_LUNAR, ROW_USAGE_ID };      /* level 0's Lunar Springs Track; New usage ID has no ID to renew (no usage_id op) */
+    hold_rows(no_id_here, 2);
     int n = keys_to_row(keys, ROW_LOG_FOLDER);
     keys[n++] = ENTER;
     keys[n++] = DOWN, keys[n++] = ENTER;                     /* the Star row, with no op either */
@@ -790,8 +802,9 @@ static void test_the_log_folder_row_without_the_op(void)
                           .deadline_passed = f_zero, .sound = f_one, .ticks = f_ticks, .pointer_activate_if_moved = f_void, .key = f_key, .pointer_click = f_void,
                           .pointer_off = f_void, .music = f_void, .plus_text = f_text, .plus_text_width = f_text_width, .plus_panel = f_panel, .plus_bgnd = f_bgnd,
                           .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_text_smooth, .plus_title = f_title, .plus_header = f_header,
-                          .extras_save = f_save, .ctx = &r.fake };
+                          .extras_save = f_save, .ctx = &r.fake, .profile = r.profile };   /* Restomod, as the rig's: every row free but the level's */
     (void)extras_menu_run(&r.e, &r.unlock, 1, &ops);
+    rig_held_named = 0;
     CHECK_EQ_INT(r.fake.log_opens, 0);
     CHECK_EQ_INT(r.fake.repo_opens, 0);
     CHECK_EQ_INT(r.fake.saves, 1);
@@ -834,29 +847,19 @@ static Edition edition_of(const char *cars, const char *tracks)
     return e;
 }
 
-/* one row's value after a toggle tried on it, in `edition`: the row held (dimmed, `shows`) and nothing changed in what Done saves */
+/* one row's value in `edition`: the row held (dimmed, `shows`), and no key stops on it */
 static void check_held(const Edition *edition, int row, const char *shows, int16_t level)
 {
     Rig r;
-    int keys[48] = {0};
-    int n = keys_to_row(keys, row);
-    keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(row));
-    keys[n++] = ENTER;
     setup(&r);
     r.unlock = level;
     r.edition = edition;
-    const PortExtras before = r.e;
-    run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
-    CHECK(memcmp(&r.fake.saved, &before, sizeof before) == 0);
-    CHECK_EQ_INT(r.fake.saved_unlock, level);
+    walk_page(&r, page_of(row));
     CHECK(shown(&r.fake, shows));
     CHECK_EQ_INT(style_in(&r.fake, shows), STYLE_DIM);
+    CHECK(!held_was_lit(&r.fake));
 }
 
-/* dep59 step 4, T7: in an edition of the player's own the rows it decides are held, dimmed with the reason: the level (2), the Warrior as
- * the player's car and as the rival (by cars=), and Lunar Springs Track (by tracks=, dep59 Lunar L1); Lunar Gravity is the player's */
 static void test_an_edition_holds_its_unlock_rows(void)
 {
     static Edition plain, warrior;
@@ -870,8 +873,7 @@ static void test_an_edition_holds_its_unlock_rows(void)
     check_held(&warrior, ROW_LUNAR, "On (edition)", 2);   /* lunar listed: tracks= decides, not the switch */
     Rig r;
     int keys[48] = {0};
-    int n = downs(keys, 0, downs_to_done(0));
-    keys[n++] = ENTER;
+    int n = downs(keys, 0, 1);
     setup(&r);
     r.unlock = 2;
     r.edition = &warrior;

@@ -261,7 +261,27 @@ typedef struct Page {
     int result;   /* 1 Done, 0 Cancel / Escape, -1 still running */
     int nav_lit;  /* port: the page indicator's triangle the pointer is on (page_arrows.h), 0 none */
     int confirming;   /* port (modes): the Restore row asks for its second Return; moving off the row forgets it */
+    PortExtras *e;   /* port: what a held row depends on, for held_row (the screen's own, set as it opens) */
+    const int16_t *unlock;
 } Page;
+
+/* port: a row that does nothing on Return or Left / Right: the host, the edition or level, or the mode holds it (it is drawn dimmed, with
+ * its reason), or New usage ID has no ID to renew. The keys and the pointer go past it, so no row is lit that cannot change */
+static int held_row(const Page *p, const ExtrasMenuOps *o, int page, int row)
+{
+    char id[33];
+    const int no_id = page == 2 && row == new_id_row() && !(o->usage_id != NULL && o->usage_id(o->ctx, id));
+    return fixed_by_host(o, page, row) || fixed_by_unlocks(o, p->e, *p->unlock, page, row) || fixed_by_mode(o, page, row) || no_id;
+}
+
+/* the first row of `page` that is not held; Done when every one is */
+static int first_free(const Page *p, const ExtrasMenuOps *o, int page)
+{
+    int row = 0;
+    while (row < rows_of(page) && held_row(p, o, page, row)) row++;
+    return row;
+}
+
 
 static void select_row(Page *p, int row, const ExtrasMenuOps *o)
 {
@@ -286,6 +306,7 @@ static void pointer_to(const Page *p, const ExtrasMenuOps *o)
 static void turn(Page *p, int page, int row, const ExtrasMenuOps *o)
 {
     p->page = page;
+    if (row == 0) row = first_free(p, o, page);   /* port: the first row that can change, not a held one */
     port_log("mark:screen=extras_p%d\n", page + 1);   /* port: the headless walk (tools/menu_walk.sh) waits for it */
     p->selected = (int16_t)row;
     p->confirming = 0;
@@ -309,7 +330,7 @@ static int row_at(const Page *p, const ExtrasMenuOps *o)
     if (o->pointer_in_rect(o->ctx, EXTRAS_NAV_X0, EXTRAS_NAV_X1, EXTRAS_NAV_Y0, EXTRAS_NAV_Y1)) return NONE;
     for (int row = 0; row < rows_of(p->page); row++) {
         const int top = line_y(p->page, line_of(p->page, row));
-        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + ROW_TALL)) return row;
+        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + ROW_TALL)) return held_row(p, o, p->page, row) ? NONE : row;   /* port: a held row lights nothing */
     }
     if (o->pointer_in_rect(o->ctx, 0, DONE_X1, BUTTONS_Y0, BUTTONS_Y1)) return done_of(p->page);
     if (o->pointer_in_rect(o->ctx, CANCEL_X0, WIDE, BUTTONS_Y0, BUTTONS_Y1)) return cancel_of(p->page);
@@ -331,7 +352,7 @@ static void follow(Page *p, const ExtrasMenuOps *o)
 static void wake(Page *p, const ExtrasMenuOps *o)
 {
     o->pointer_off(o->ctx);
-    select_row(p, 0, o);
+    select_row(p, first_free(p, o, p->page), o);
     pointer_to(p, o);
 }
 
@@ -427,7 +448,9 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
         /* port: a carousel (the menus' rule): Down runs the page's switches, then Done, then Cancel, then round to the first
          * switch, and Up climbs back the same way. The exe's walk stopped at Done and left Cancel to Left / Right, which
          * still move between the two buttons and across the pages. */
-        const int to = k == DOWN ? (p->selected + 1) % (cancel + 1) : (p->selected + cancel) % (cancel + 1);
+        int to = k == DOWN ? (p->selected + 1) % (cancel + 1) : (p->selected + cancel) % (cancel + 1);
+        for (int tries = 0; tries < done && to < done && held_row(p, o, p->page, to); tries++)   /* port: past the held rows */
+            to = k == DOWN ? (to + 1) % (cancel + 1) : (to + cancel) % (cancel + 1);
         select_row(p, to, o);
         pointer_to(p, o);
     } else if (k == RIGHT && p->selected == cancel) {
@@ -502,9 +525,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         else if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
         if (p->page == 2 && (row == reset_row() || row == new_id_row()) && lit && p->confirming) snprintf(v, sizeof v, "Return again");
         const int y = line_y(p->page, line_of(p->page, row));
-        char id[33];
-        const int no_id = p->page == 2 && row == new_id_row() && !(o->usage_id != NULL && o->usage_id(o->ctx, id));   /* nothing to renew */
-        const int held = hosts || fixed_by_unlocks(o, e, unlock, p->page, row) || fixed_by_mode(o, p->page, row) || no_id;
+        const int held = held_row(p, o, p->page, row);
         text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
         if (held) text(o, lit ? STYLE_YELLOW : STYLE_DIM, v, VALUE_RIGHT - o->plus_text_width(o->ctx, v), y);
         else text_right(o, lit, v, VALUE_RIGHT, y);
@@ -581,7 +602,7 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
     const int16_t input_unlock = *unlock;
     /* port: nothing selected until the pointer is on a row or a key is pressed. Not released: the click that opened it
      * may still be down */
-    Page p = { 0, NONE, 1, 0, 0, 0, 0, -1, 0, 0 };
+    Page p = { 0, NONE, 1, 0, 0, 0, 0, -1, 0, 0, e, unlock };
     static Bgnd bgnd;   /* 300 KB: not on the stack, the web build's is 64 KB */
     bgnd.ready = 0;
     background(&bgnd, o);

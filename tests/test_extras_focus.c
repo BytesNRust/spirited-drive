@@ -62,7 +62,7 @@ static void test_the_first_key_lights_the_first_row_only(void)
     int script[48];
     int n = 0;
     script[n++] = RIGHT;                                  /* the first row lit, Explode as it was */
-    n = downs(script, n, ROWS_P1);                        /* Done */
+    n = downs(script, n, ROWS_P1 - 1);                    /* Done (Lunar Springs Track is held at level 0: the keys go past it) */
     script[n++] = ENTER;
     setup(&saved);
     run(&saved, script, n);
@@ -92,7 +92,7 @@ static void test_a_click_on_nothing_does_nothing(void)
     keys[n++] = DOWN, keys[n++] = DOWN;                   /* the keys on Nitro */
     keys[n++] = AT(NOWHERE_X, NOWHERE_Y), keys[n++] = CLICK, keys[n++] = IDLE;
     keys[n++] = DOWN;                                     /* the first row again */
-    n = downs(keys, n, ROWS_P1);                          /* Done */
+    n = downs(keys, n, ROWS_P1 - 1);                        /* Done */
     keys[n++] = ENTER;
     setup(&r);
     const PortExtras input = r.e;
@@ -223,7 +223,7 @@ static int walk_saves(int page, int downs_from_first, int ups_from_first, int ex
 static void test_the_buttons_are_on_the_up_down_carousel(void)
 {
     for (int page = 0; page < 3; page++) {
-        const int rows = rows_of_page(page);
+        const int rows = rows_of_page(page) - (page == 0);   /* page 1's Lunar Springs Track is held at level 0: the keys go past it */
         CHECK_EQ_INT(walk_saves(page, rows, 0, 0, 0), 1);      /* Down x rows from the first row: Done */
         CHECK_EQ_INT(walk_saves(page, rows + 1, 0, 0, 0), 0);  /* one more: Cancel */
         CHECK_EQ_INT(walk_saves(page, rows + 1, 0, 0, 1), 1);  /* Cancel, Left: Done */
@@ -233,10 +233,61 @@ static void test_the_buttons_are_on_the_up_down_carousel(void)
     }
 }
 
+/* a held row (dimmed, with its reason) is not a place the focus can be: at unlock level 2 the Warrior Player Car is the level's, so Down goes
+ * from Turbo mode to Lunar Gravity past it, and Up comes back past it; the row stays dimmed throughout */
+static void test_the_keys_go_past_a_held_row(void)
+{
+    Rig r;
+    const int down[] = { DOWN, DOWN, DOWN, DOWN, ESCAPE };   /* Explode, Nitro, Turbo, then past the Warrior Player Car */
+    setup(&r);
+    r.unlock = 2;
+    run(&r, down, 5);
+    CHECK_EQ_INT(style_in(&r.fake, "Lunar Gravity"), STYLE_YELLOW);
+    CHECK_EQ_INT(style_in(&r.fake, "Warrior Player Car"), STYLE_DIM);
+    const int up[] = { DOWN, DOWN, DOWN, DOWN, UP, ESCAPE };
+    Rig back;
+    setup(&back);
+    back.unlock = 2;
+    run(&back, up, 6);
+    CHECK_EQ_INT(style_in(&back.fake, "Turbo mode"), STYLE_YELLOW);
+    CHECK(!held_was_lit(&back.fake));
+}
+
+/* the pointer on a held row lights nothing: no selection, and a Return there does nothing (no row is on it) */
+static void test_the_pointer_on_a_held_row_lights_nothing(void)
+{
+    Rig r;
+    const int keys[] = { AT(ROW_X, WARRIOR_Y), IDLE, ESCAPE };
+    setup(&r);
+    r.unlock = 2;
+    run(&r, keys, 3);
+    CHECK_EQ_INT(lit_words(&r.fake), 0);
+    CHECK_EQ_INT(style_in(&r.fake, "Warrior Player Car"), STYLE_DIM);
+}
+
+/* the first key lights the first row that can change: with a host's rules the cheats are the host's, so it is not Explode mode */
+static void test_the_first_key_skips_a_held_first_row(void)
+{
+    static SessionRules host;
+    Rig r;
+    const int keys[] = { DOWN, ESCAPE };
+    memset(&host, 0, sizeof host);
+    setup(&r);
+    r.host_game = 1;
+    r.host = &host;
+    run(&r, keys, 2);
+    CHECK_EQ_INT(style_in(&r.fake, "Explode mode"), STYLE_DIM);
+    CHECK(!held_was_lit(&r.fake));
+    CHECK(lit_words(&r.fake) > 0);   /* a row can still be lit */
+}
+
 int main(void)
 {
     test_one_held_down_moves_one_row();
     test_one_held_page_down_turns_one_page();
+    test_the_keys_go_past_a_held_row();
+    test_the_pointer_on_a_held_row_lights_nothing();
+    test_the_first_key_skips_a_held_first_row();
     test_the_buttons_are_on_the_up_down_carousel();
     test_nothing_is_lit_with_the_pointer_on_nothing();
     test_the_row_under_the_pointer_is_lit();
