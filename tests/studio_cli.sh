@@ -25,15 +25,15 @@ for name in DVIPER.CFM TR1.TRI VIPERSW.BNK DVIPER.PBS DVIPER.PDN TR1_001.FAM CAR
     f=$(find_one "$name")
     [ -n "$f" ] || { echo "SKIPPED-PART: studio_cli: skip $name (not on this CD)"; continue; }
     d="$work/$name.d"
-    "$studio" unpack "$f" "$d" >/dev/null 2>"$work/err" || { fail "unpack $name: $(cat "$work/err")"; continue; }
+    "$studio" unpack "$f" "$d" >/dev/null 2>"$work/err" || { fail "unpack: $(cat "$work/err")"; continue; }
     # dep69: every texture an MTL names is a PNG the unpack wrote, so a 3D editor shows the model textured
     for mtl in $(find "$d" -name '*.mtl'); do
         for tex in $(sed -n 's/^map_Kd //p' "$mtl"); do
-            [ -f "$(dirname "$mtl")/$tex" ] || fail "$name: ${mtl#$d/} names $tex, which the unpack did not write"
+            [ -f "$(dirname "$mtl")/$tex" ] || fail "a material names a texture the unpack did not write"
         done
     done
-    "$studio" pack "$d" "$work/$name.out" --from "$f" >/dev/null 2>"$work/err" || { fail "pack $name: $(cat "$work/err")"; continue; }
-    cmp -s "$f" "$work/$name.out" || fail "$name does not come back identical"
+    "$studio" pack "$d" "$work/$name.out" --from "$f" >/dev/null 2>"$work/err" || { fail "pack: $(cat "$work/err")"; continue; }
+    cmp -s "$f" "$work/$name.out" || fail "a file does not come back identical"
 done
 q=$(find_one '*.QFS')
 if [ -n "$q" ]; then
@@ -53,9 +53,9 @@ for name in TR1.TRI DVIPER.CFM VIPERSW.BNK DVIPER.PBS; do
         if [ "$bytes" -eq 0 ]; then : > "$cut"; else head -c "$bytes" "$f" > "$cut"; fi   # BSD head refuses -c 0
         "$studio" unpack "$cut" "$work/cut_$bytes.d" >"$work/out" 2>"$work/err"
         status=$?
-        if [ "$status" -eq 0 ]; then fail "$name cut to $bytes bytes was accepted"; fi
-        if [ "$status" -ge 128 ]; then fail "$name cut to $bytes bytes crashed (status $status)"; fi
-        grep -q "$name" "$work/err" || fail "$name cut to $bytes bytes: message does not name the file: $(cat "$work/err")"
+        if [ "$status" -eq 0 ]; then fail "a cut file was accepted (cut to $bytes bytes)"; fi
+        if [ "$status" -ge 128 ]; then fail "a cut file crashed (cut to $bytes bytes, status $status)"; fi
+        grep -q "$name" "$work/err" || fail "a cut file: the message does not name it (cut to $bytes bytes): $(cat "$work/err")"
         rm -rf "$work/cut_$bytes.d"
     done
 done
@@ -223,8 +223,8 @@ help_flags() {
     form=$1
     shift
     for flag in "$@"; do
-        "$studio" $form --help >"$work/help.out" 2>&1 || fail "$form --help exited $?"
-        grep -q -- "$flag" "$work/help.out" || fail "$form --help does not list $flag"
+        "$studio" $form --help >"$work/help.out" 2>&1 || fail "a form --help exited with an error"
+        grep -q -- "$flag" "$work/help.out" || fail "a form --help does not list a flag"
     done
 }
 help_flags "track new" --template --generic --out --stem --data --piece --id --name --road --edge --author --description --force

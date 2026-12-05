@@ -27,10 +27,10 @@ p="$work/p"
     fail "car new: $(cat "$work/log")"
 [ -f "$p/mod.ini" ] || fail "no mod.ini"
 for f in SIMDATA/CARFAMS/TESTCAR.CFM SIMDATA/CARFAMS/TESTCAR.PDN SIMDATA/CARSPECS/TESTCAR.PBS; do
-    [ -f "$p/$f" ] || fail "no $f"
+    [ -f "$p/$f" ] || fail "a file of the piece is missing"
 done
 for line in type=car stem=TESTCAR sound_from=viper dash_from=viper id=test-car abs=no traction=no; do   # dep78: the Viper's PBS has neither
-    grep -qx "$line" "$p/mod.ini" 2>/dev/null || fail "mod.ini lacks the line $line"
+    grep -qx "$line" "$p/mod.ini" 2>/dev/null || fail "mod.ini lacks a line"
 done
 grep -q '^ai_from=' "$p/mod.ini" && fail "mod.ini still says ai_from (3b: a car's AI is its own)"
 cmp -s "$p/SIMDATA/CARFAMS/TESTCAR.CFM" "$orig/SIMDATA/CARFAMS/DVIPER.CFM" || fail "the CFM is not the Viper's"
@@ -66,7 +66,7 @@ cmp -s "$p/card.png" "$work/o/card.png" || fail "card.png holds the car's name (
 # 2c. dep78: abs= and traction= are the donor's: the Supra's PBS has both, and a value that is not yes or no is refused by validate
 if "$studio" car new --template supra --id sup-car --stem SUPCAR --out "$work/s" --data "$orig" --port-data "$port" >"$work/log" 2>&1; then
     for line in abs=yes traction=yes; do
-        grep -qx "$line" "$work/s/mod.ini" 2>/dev/null || fail "the Supra's card lacks $line"
+        grep -qx "$line" "$work/s/mod.ini" 2>/dev/null || fail "the Supra's card lacks a line"
     done
 else
     fail "car new --template supra: $(cat "$work/log")"
@@ -81,9 +81,9 @@ grep -q "abs=maybe is not yes or no" "$work/log" || fail "validate does not say 
 for stem in DVIPER mrx7 MTSUPRA; do
     out="$work/bad_$stem"
     "$studio" car new --template viper --id test-car --stem "$stem" --out "$out" --data "$orig" --port-data "$port" >/dev/null 2>"$work/log" &&
-        fail "--stem $stem was accepted"
-    grep -q "$stem" "$work/log" || fail "the refusal of --stem $stem does not name it: $(cat "$work/log")"
-    [ -e "$out" ] && fail "--stem $stem left $out behind"
+        fail "a stem of the CD was accepted"
+    grep -q "$stem" "$work/log" || fail "the refusal of a stem of the CD does not name it: $(cat "$work/log")"
+    [ -e "$out" ] && fail "a refused stem left its output behind"
 done
 
 # 4. the same folder again: refused without --force and left as it was; --force writes it
@@ -100,7 +100,7 @@ cmp -s "$work/before" "$work/after" || fail "a refused run changed the piece"
 "$studio" car new --template lada --id test-car --stem TESTCAR --out "$work/r" --data "$orig" >/dev/null 2>&1 && fail "--template lada was accepted"
 "$studio" car new --template viper --id test-car --stem TESTCAR --data "$orig" >/dev/null 2>"$work/log" && fail "no --out was accepted"
 grep -q "usage" "$work/log" || fail "no --out does not print the usage: $(cat "$work/log")"
-[ -e "$work/r" ] && fail "a refused run left $work/r behind"
+[ -e "$work/r" ] && fail "a refused run left a folder behind"
 
 # 6. the data roots are only read
 newer=$(find -H "$orig" "$port" -newer "$work/marker" -print 2>/dev/null | head -3)
@@ -136,7 +136,7 @@ if command -v unzip >/dev/null 2>&1; then
     unzip -Z1 "$work/test-car.zip" > "$work/list" 2>/dev/null
     [ "$(head -1 "$work/list")" = "mod.ini" ] || fail "mod.ini is not the zip's first entry: $(head -3 "$work/list")"
     for f in SIMDATA/CARFAMS/TESTCAR.CFM SIMDATA/CARFAMS/TESTCAR.PDN SIMDATA/CARSPECS/TESTCAR.PBS; do
-        grep -qx "$f" "$work/list" || fail "the zip lacks $f"
+        grep -qx "$f" "$work/list" || fail "the zip lacks a file"
     done
     unzip -tq "$work/test-car.zip" >/dev/null 2>&1 || fail "unzip finds the zip damaged"
 fi
