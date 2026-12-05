@@ -58,6 +58,11 @@ typedef struct Fake {
     int pointer_on;
     int active;              /* the pointer is the player's (DialogPointer.active) */
     int sounds;
+    int real_hover;          /* the pointer lights what it is over whether it is shown or not (pointer_state_in_rect looks at its place only) */
+    char lit[DRAWN_MAX][8];  /* the lit pictures asked for, in order ("donl" is DONE) */
+    int lit_count;
+    int keys_wanted;         /* the keys that matter: what is asked for after them counts as `after` */
+    int lit_after_keys;      /* the lit pictures asked for after the keys that matter were read */
 } Fake;
 
 static Fake fk;
@@ -81,7 +86,8 @@ static void f_nothing(void *ctx) { (void)ctx; }
 static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
 {
     static uint8_t shape[0x400];
-    (void)ctx, (void)bank, (void)tag;
+    (void)ctx, (void)bank;
+    if (strlen(tag) == 4 && tag[3] == 'l' && fk.lit_count < DRAWN_MAX) strcpy(fk.lit[fk.lit_count++], tag), fk.lit_after_keys += fk.key_next > fk.keys_wanted;
     return shape;
 }
 static void f_palette_set(void *ctx, int32_t first, int32_t count, const uint8_t *rgb)
@@ -92,7 +98,7 @@ static void f_pointer_mark(void *ctx, DialogPointer *p) { (void)ctx, (void)p; }
 static int32_t f_pointer_in_rect(void *ctx, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
 {
     (void)ctx;
-    return fk.pointer_on && fk.pointer_x >= x0 && fk.pointer_x < x1 && fk.pointer_y >= y0 && fk.pointer_y < y1;
+    return (fk.pointer_on || fk.real_hover) && fk.pointer_x >= x0 && fk.pointer_x < x1 && fk.pointer_y >= y0 && fk.pointer_y < y1;
 }
 static void f_select(void *ctx, int32_t picture) { (void)ctx, (void)picture; }
 static void f_blit(void *ctx, const uint8_t *shape) { (void)ctx, (void)shape; }
@@ -526,6 +532,22 @@ static void test_the_keys_step_the_fields(void)
     CHECK_EQ_INT(plus.cheats, 0);
 }
 
+/* the keys' row goes from the footer into the strip and back: DONE is lit while the focus is on it only. The pointer goes to DONE with the focus; it
+ * must not be left there when the focus goes up into the strip, or the screen lights DONE under it again beside the strip's lit field */
+static void test_done_is_not_lit_again_once_the_focus_is_in_the_strip(void)
+{
+    race_records_reset();
+    BestTimesPlus plus;
+    best_times_pages_open(&plus, CIRCUIT, 0, 0, 0, 1);
+    static const int keys[] = { UP, DOWN, DOWN, SHIFT_NOTHING, SHIFT_NOTHING, SHIFT_NOTHING };   /* up to the page switch, down to DONE, down to the layout, a few frames */
+    reset(keys, sizeof keys / sizeof keys[0]);
+    fk.real_hover = 1, fk.keys_wanted = 3;
+    (void)run(&plus, CIRCUIT);
+    CHECK_EQ_INT(plus.focus, BEST_FOCUS_LAYOUT);
+    CHECK_EQ_INT(fk.lit_after_keys, 0);   /* no footer button is lit once the focus is in the strip */
+    CHECK(fk.pointer_y < 0x1b3);  /* and the pointer is not on the footer */
+}
+
 /* on the footer Left and Right are the exe's: Right from Back to Done, Enter leaves; the strip as it was */
 static void test_the_footer_keeps_the_exes_keys(void)
 {
@@ -761,6 +783,7 @@ int main(void)
     test_tab_turns_the_page();
     test_the_keys_step_the_fields();
     test_the_footer_keeps_the_exes_keys();
+    test_done_is_not_lit_again_once_the_focus_is_in_the_strip();
     test_a_row_shows_its_marks();
     test_the_hit_rects_stay_apart();
     test_the_page_selector_is_small();
