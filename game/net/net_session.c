@@ -58,7 +58,10 @@ int32_t net_end_game(const NetEndOps *ops, const NetCheck *c, NetSession *s)
     net_check(ops->check, c, "endnetgame");
     if (net_queue_place(ops->mutex, ops->sessions, &s->node) == -1) return 1;
     if (s->tcp != 0) return ops->tcp_end(ops->ctx, s);
-    if (s->joined == 0) return 1;
+    if (s->joined == 0) {
+        if (s->server == NULL) s->word_9c = 0;   /* port: a guest whose count of its host's pulses ran out has left too: it answers no more pulses (serve_ack) */
+        return 1;
+    }
     if (s->server != NULL && s->server->word_8 == 0) {
         ops->driver_leave(ops->ctx, s->handle, s->server->game);
         s->server->game[0] = 0;

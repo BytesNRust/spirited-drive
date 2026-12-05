@@ -197,7 +197,9 @@ static void serve_ack(const NetServeOps *ops, NetSession *s, uint8_t *address, c
         }
         return;
     }
-    if (s->joined == 0 || s->word_9c == 0 || serve_from_server(ops, s, address) == 0) return;
+    /* port: a guest whose count of its host's pulses ran out while the host's game was shut (no pulses then) answers the first one of the reopened game;
+     * its word_9c, 0 once it left, says it is still in the game */
+    if (s->word_9c == 0 || serve_from_server(ops, s, address) == 0) return;
     s->joined = *ops->now;
     ops->driver_send(ops->ctx, s->handle, s->address, NET_ACK, NULL, 0);
     serve_trace(ops, 4, "ClientPulse!", message, NULL, 0);

@@ -472,6 +472,45 @@ static void test_reopen_keeps_guest(void)
     net_runtime_kill_service(&host, &hs.s);
 }
 
+/* a guest that heard nothing while the host's game was shut (its own count of the host's pulses ran out) still answers the pulses of the reopened game: the host
+ * keeps its seat. Timers at a third of the defaults (seat 150, pulse 30 ticks) so the test is short; the ratio is the game's */
+static void test_reopen_keeps_quiet_guest_seat(void)
+{
+    start_pair(0);
+    host.now = client.now = 150, host.stamp = client.stamp = 30;
+    cs.s.joined = 150;
+    hs.s.server->params[0x40] = NET_MOST_PLAYERS;
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    const uint32_t held = hs.s.server->players;
+    CHECK(held != 0);
+    WAIT_WHILE(cs.s.joined != 0);   /* no pulses while shut: the guest's count runs down (a poll for each 10 ms) */
+    CHECK_EQ_INT(cs.s.joined, 0);
+    CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 1);
+    for (const uint32_t began = wall_ms(); wall_ms() - began < 4500;) yield(NULL);   /* three seat lifetimes, ten pulses */
+    CHECK_EQ_INT(hs.s.server->players, held);
+    CHECK(cs.s.joined != 0);                     /* and the guest hears its host again */
+    net_runtime_end_game(&host, &hs.s);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
+/* a guest that leaves with its count of the host's pulses at 0 answers the host's pulses no more: the host does not keep a seat for a guest that is gone */
+static void test_guest_left_at_zero_answers_no_more(void)
+{
+    start_pair(0);
+    host.now = client.now = 150, host.stamp = client.stamp = 30;
+    cs.s.joined = 150;
+    hs.s.server->params[0x40] = NET_MOST_PLAYERS;
+    CHECK_EQ_INT(net_runtime_shut_game(&host, &hs.s, 0), 1);
+    WAIT_WHILE(cs.s.joined != 0);
+    CHECK_EQ_INT(cs.s.joined, 0);
+    CHECK(cs.s.word_9c != 0);
+    CHECK_EQ_INT(net_runtime_end_game(&client, &cs.s), 1);
+    CHECK_EQ_INT(cs.s.word_9c, 0);
+    net_runtime_kill_service(&client, &cs.s);
+    net_runtime_kill_service(&host, &hs.s);
+}
+
 /* the race's links shut down when it ends (shutdown stops the packet layer): the game opened again takes a joiner's link as the first did */
 static void test_reopen_with_links(void)
 {
@@ -559,6 +598,8 @@ int main(void)
     test_reopen_after_race();
     test_reopen_with_links();
     test_reopen_keeps_guest();
+    test_reopen_keeps_quiet_guest_seat();
+    test_guest_left_at_zero_answers_no_more();
     test_guest_goodbye_kept();
     return TEST_REPORT();
 }
