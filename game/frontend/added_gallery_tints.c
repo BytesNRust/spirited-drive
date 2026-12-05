@@ -84,6 +84,8 @@ void added_gallery_tints_make(Page *p)
     else if (!png_mean(path, p->default_rgb)) memcpy(p->default_rgb, GREY, 3);
     memcpy(p->skin_rgb[0], p->default_rgb, 3);
     for (int k = 1; k < p->card.skins && k <= CAR_PIECE_SKINS_MAX; k++) skin_mean(&p->card, k, p->default_rgb, p->skin_rgb[k]);
-    p->has_tint = !p->warrior && p->card.info.paint_count > 0;   /* the background takes the mod's first paint: fixed, whatever SETUP picks */
-    if (p->has_tint) muted(p->card.info.paints[0].rgb, p->tint);
+    /* the background takes the mod's first paint: fixed, whatever SETUP picks; the Warrior's page its own purple (the CD's cars' showcases take their body's colour), whatever colours are offered */
+    const uint8_t *const source = p->warrior ? car_paint_default(CAR_PAINT_WARRIOR) : p->card.info.paint_count > 0 ? p->card.info.paints[0].rgb : NULL;
+    p->has_tint = source != NULL;
+    if (p->has_tint) muted(source, p->tint);
 }
