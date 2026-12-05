@@ -427,7 +427,7 @@ for name in $machines; do
               # seat of the lost one is gone from its bitmap: the late guest makes two seats (the one that stayed and itself), not three
               if [ "$name" = host ]; then
                   [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged "mark:joined=$humans" host)" -ge 1 ] || verdict=FAIL
-                  # never three: the lost guest's seat was freed (a seat of a quiet guest may time out while the late guest boots, so not exactly two)
+                  # never three: the lost guest's seat was freed. Not exactly two yet: the staying guest's seat can age out in the reopened lobby (follow-up)
                   last_seats=$(grep -a '^mark:seats=' "$out/host/log" | tail -n 1 | sed 's/^mark:seats=//')
                   [ -n "$last_seats" ] && [ "$last_seats" -le "$clients" ] || verdict=FAIL
                   grep -aq "^tnfs net: the seat of the guest in slot .* is free" "$out/host/log" || verdict=FAIL

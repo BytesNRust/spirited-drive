@@ -1646,6 +1646,10 @@ foreach(name input_stand_in_start cd_args net_udp_log log_path net_input_checks 
     target_link_libraries(test_net_join_retry PRIVATE tnfs_game)
     target_compile_options(test_net_join_retry PRIVATE ${TNFS_WARNINGS})
     add_test(NAME net_join_retry COMMAND test_net_join_retry)
+    add_executable(test_link_reopen tests/test_link_reopen.c game/frontend/link_session.c)   # the host's game opening again after a race: the executable's file, its entries' calls recorded by the test
+    target_link_libraries(test_link_reopen PRIVATE tnfs_game)
+    target_compile_options(test_link_reopen PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME link_reopen COMMAND test_link_reopen)
     target_sources(test_data_check PRIVATE tests/iso_build.c)   # the synthetic images of the ISO checks
     target_sources(test_port_settings_session PRIVATE game/frontend/link_rules.c tests/link_rules_stubs.c)   # the rules a host composes (the executable's file)
     target_compile_definitions(test_data_check PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
