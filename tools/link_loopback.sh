@@ -17,6 +17,9 @@
 #   hostkill  the same with the host killed (SIGKILL, no goodbye): "Connection to the host lost."
 #   joinafter the race runs to its end with the guest still in the game; the host, back in Control Central, takes joins again (mark:net_reopen),
 #             and a second client joins it (the host logs mark:joined=2, the client reaches Control Central)
+#   lostjoin  with CLIENTS=2 (the default of this mode): the first client is killed (SIGKILL) once the race runs; the others race all three segments to the end and are
+#             told who was lost; the host, back in Control Central, frees the lost guest's seat and takes joins again (mark:net_reopen), a new client joins it
+#             (mark:joined=3) and the host holds no more than two seats (mark:seats), not three
 #   guestkill with CLIENTS=2: once the race runs the first client is killed (SIGKILL); the host and the other client, still racing, are told once after
 #             the race which player was lost (the host: "... connection lost.", the guest, who cannot tell: "... left the race."; mark:net_others=)
 #   leavecentral nobody races: the client (ASKER=host: the host) leaves Control Central with Esc and Yes and comes to the Multiplayer screen, saying nothing, and a
@@ -44,7 +47,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|guestkill|leavecentral|kick|hostclose|hostkill|setup|warrior] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|lostjoin|guestkill|leavecentral|kick|hostclose|hostkill|setup|warrior] [OUT_DIR]
 # Environment:
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
@@ -69,6 +72,7 @@ mode=${2:-finish}
 exe=$(cd "$build" && pwd)/tnfs
 out=${3:-$(mktemp -d -t tnfs_link)}
 clients=${CLIENTS:-1}
+[ "$mode" = lostjoin ] && clients=${CLIENTS:-2}   # a host and two guests, one of them lost
 viewers=${VIEWERS:-0}
 step_timeout=${STEP_TIMEOUT:-120}
 race_timeout=${RACE_TIMEOUT:-900}
@@ -82,7 +86,8 @@ humans=$((1 + clients + viewers))
 quit=0
 case $mode in pausequit | lastguest) quit=1 ;; esac
 ports=$humans
-{ [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && ports=$((humans + 1))   # the second client's
+{ [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin ]; } && ports=$((humans + 1))   # the late client's
+late=client$((clients + 1))   # the one that joins the host's game after it opened again (client2 when there is one client before it)
 
 wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line of the game's
 # EA's movie, the title and Game Mode each take their own press (one press per screen): the script waits for each
@@ -136,9 +141,10 @@ kick)     # nobody races: the host puts its guest out of the lobby (the guest's 
           after=""; races=0
           host="${host%,1000:CLICK:40:450},${KICK_STEPS:-3000:CLICK:240:14,3000:SHOT:ask,2000:Y}"
           client="$client,$(wait_for mark:screen=central "$step_timeout")" ;;
+lostjoin) std=$(wait_for mark:results=standings "$step_timeout"); after="$std,1000:ENTER,5000:ENTER,$race_over,$std,1000:ENTER,5000:ENTER,$race_over,$std,1000:ENTER,3000:ENTER"; races=3 ;;   # three humans: a link cup skips the segment and track results, each segment ends on its standings and the checkpoint menu after it
 joinafter) seg=$(wait_for mark:results=segment "$step_timeout"); after="$seg,1000:ENTER,5000:ENTER,$race_over,$seg,1000:ENTER,5000:ENTER,$race_over,2000:ENTER,$(wait_for mark:results=track "$step_timeout"),1000:ENTER,$(wait_for mark:results=best_totals "$step_timeout"),1000:ENTER,3000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
 setup | warrior) after=""; races=1 ;;
-*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, guestkill, leavecentral, kick, hostclose, hostkill, setup or warrior" >&2; exit 2 ;;
+*) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, lostjoin, guestkill, leavecentral, kick, hostclose, hostkill, setup or warrior" >&2; exit 2 ;;
 esac
 [ -n "${AFTER:-}" ] && after=$AFTER
 steps="$race_over${after:+,$after}"
@@ -228,7 +234,7 @@ died() {
         rc=$(cat "$out/$m/rc")
         [ "$rc" = 0 ] && continue
         [ "$mode" = hostkill ] && [ "$m" = host ] && continue
-        [ "$mode" = guestkill ] && [ "$m" = client ] && continue
+        { [ "$mode" = guestkill ] || [ "$mode" = lostjoin ]; } && [ "$m" = client ] && continue
         if [ "$rc" = 3 ]; then
             failed_step="$m: $(grep -a 'input script: step' "$out/$m/log" | grep -a -m1 'timed out' || grep -a 'input script: step' "$out/$m/log" | head -1)"
         else
@@ -269,6 +275,7 @@ done_all() {
     pausequit) quit_done && told_who_left ;;
     guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
     joinafter) [ "$(logged "mark:joined=$humans" host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
+    lostjoin) [ "$(logged "mark:joined=$humans" host)" -ge 1 ] && [ "$(logged mark:screen=central "$late")" -ge 1 ] ;;
     leavecentral) left_central ;;
     kick) [ "$(logged mark:net_back= client)" -ge 1 ] && [ "$(logged mark:screen=network client)" -ge 1 ] ;;
     lastguest) quit_done && [ "$(logged mark:joined=2 host)" -ge 1 ] && [ "$(logged mark:screen=central client2)" -ge 1 ] ;;
@@ -321,6 +328,7 @@ host_steps=$steps
 [ -n "$why" ] && host_steps=""
 # the host's game opens again once its guest is gone, and a second guest joins it
 [ "$mode" = joinafter ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$step_timeout")"
+[ "$mode" = lostjoin ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$step_timeout")"   # the late guest is the one after the guests that raced
 [ "$mode" = lastguest ] && host_steps="$(wait_for "${ALONE_BANNER:-mark:banner=Player left. Others}" "$race_timeout")${ALONE_SHOT:+,0:SHOT:alone},$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
@@ -336,6 +344,7 @@ for i in $(seq 1 $((clients + viewers))); do
     machines="$machines $name"
     after_steps=$steps
     [ "$kind" = client ] && [ -n "${CLIENT_IDLE:-}" ] && after_steps=$race_over   # the client's user answers none of the screens
+    [ "$mode" = lostjoin ] && [ "$name" != client ] && after_steps="$after_steps,120000:SHOT:hold"   # the guest that stayed holds on in Control Central until the late guest has joined (the host counts two seats then)
     if [ -n "$why" ]; then
         after_steps=$back
         [ "$quit" = 1 ] && after_steps=""
@@ -343,14 +352,17 @@ for i in $(seq 1 $((clients + viewers))); do
     fi
     run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port" &
 done
-if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ]; } && [ "$ok" = 1 ]; then
+if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
+    await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; pids_signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
+fi
+if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin ]; } && [ "$ok" = 1 ]; then
     # joinafter: the whole run (three segments) comes first, each race_over wait having its own bound; a sanitizer build on a slow runner took over 900 s for them all
     reopen_timeout=$race_timeout
-    [ "$mode" = joinafter ] && reopen_timeout=$((race_timeout * 3))
+    { [ "$mode" = joinafter ] || [ "$mode" = lostjoin ]; } && reopen_timeout=$((race_timeout * 3))
     await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0
     if [ "$ok" = 1 ]; then
-        machines="$machines client2"
-        run client2 "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port" &
+        machines="$machines $late"
+        run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port" &
     fi
 fi
 case $mode in
@@ -410,6 +422,19 @@ for name in $machines; do
               ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL ;;
     refused)  [ "$ends" = 0 ] || verdict=FAIL
               [ "$name" = host ] || [ "$(logged "$told" "$name")" -ge 1 ] || verdict=FAIL ;;
+    lostjoin)
+              # the killed client says nothing; the host and the guest that stayed are told who was lost; the host then takes joins again although a guest was lost, and the
+              # seat of the lost one is gone from its bitmap: the late guest makes two seats (the one that stayed and itself), not three
+              if [ "$name" = host ]; then
+                  [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged "mark:joined=$humans" host)" -ge 1 ] || verdict=FAIL
+                  # never three: the lost guest's seat was freed (a seat of a quiet guest may time out while the late guest boots, so not exactly two)
+                  last_seats=$(grep -a '^mark:seats=' "$out/host/log" | tail -n 1 | sed 's/^mark:seats=//')
+                  [ -n "$last_seats" ] && [ "$last_seats" -le "$clients" ] || verdict=FAIL
+                  grep -aq "^tnfs net: the seat of the guest in slot .* is free" "$out/host/log" || verdict=FAIL
+                  [ "$(logged mark:net_others= host)" = 1 ] && grep -aq "^mark:net_others=.*connection lost\." "$out/host/log" || verdict=FAIL
+              fi
+              [ "$name" != "$late" ] || [ "$(logged mark:screen=central "$late")" -ge 1 ] || verdict=FAIL
+              [ "$name" = client ] || [ "$name" = "$late" ] || [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL ;;   # the late guest is told the game closed once the host is done: it is where it should be by then
     joinafter)
               [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged "mark:joined=$humans" host)" -ge 1 ] || verdict=FAIL
               [ "$name" != client2 ] || [ "$(logged mark:screen=central client2)" -ge 1 ] || verdict=FAIL
@@ -448,7 +473,7 @@ for name in $machines; do
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
     # a machine that gave its peer up (mark:net_lost: IDLE_LOST under load) ends its race cut off, and its "race over" line differs: only then is it not compared with the host's
-    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
+    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode$name" = lostjoinclient ] || [ "$name" = "$late" ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
     [ -z "$why_not" ] || { echo "FAIL: $why_not"; echo "GATE-LOG: link_loopback $mode: $why_not"; }
