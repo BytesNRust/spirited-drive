@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What a release asks of the tagged commit (release.yml), which builds and checks the packages but runs no tests itself: both of
-#   - a green Gate on it: the merge queue's group run (what put it on main), a batch's candidate run (tools/gate_candidate.sh), or a full Gate on main; and a green Checks run on it
-#     (the queue's, or one by hand);
+#   - a green Gate on it: the merge queue's run (queue.yml, which calls the Gate: what put it on main), a batch's candidate run (tools/gate_candidate.sh), or a full Gate on main; and the release
+#     configuration's tests on Linux: a green PR run on it by hand (pr.yml), or the night's full Gate;
 #   - macOS (and Windows) green on it: a green Validate run (validate.yml, by hand on this commit: the Macs' tests with the CD's data and the Windows tests), or the Macs of a candidate's Gate or of a full Gate (the night's), which ran them too.
 # The nightly runs (full Gate, Nightly Checks) are not otherwise required: when the last one on main is red, a warning says so. A tag's Validate runs beside the release: a commit already validated, or with a green night, makes it a no-op that is green at once.
 # usage: gate_release_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly.sh)
@@ -10,7 +10,7 @@
 set -u
 gh=${GH:-gh}
 name() { sh "$(dirname "$0")/ci_name.sh" "$1"; }   # tests/ci/workflows.txt
-gate_wf=$(name gate_workflow) && checks_wf=$(name checks_workflow) && validate_wf=$(name validate_workflow) && nightly_wf=$(name nightly_workflow) &&
+gate_wf=$(name gate_workflow) && queue_wf=$(name queue_workflow) && checks_wf=$(name checks_workflow) && validate_wf=$(name validate_workflow) && nightly_wf=$(name nightly_workflow) &&
     nightly_label=$(name nightly_label) || { echo "gate_release_green: the names of the CI (tests/ci/workflows.txt) are not known" >&2; exit 2; }
 sha=${1:-}
 case $sha in *[!0-9a-f]*) sha= ;; esac
@@ -39,14 +39,17 @@ fullgreen() {
     [ "$full" -eq 0 ]
 }
 candidate=$(runs "$gate_wf" --branch gate-candidate -e push) || exit 2
-queue=$(runs "$gate_wf" -e merge_group) || exit 2
+queue=$(runs "$queue_wf" -e merge_group) || exit 2
 if [ "$candidate" -eq 0 ] && [ "$queue" -eq 0 ] && ! fullgreen; then
     echo "gate_release_green: no green Gate on $sha (not the queue's, a candidate's or a full one)" >&2
     exit 1
 fi
+# the release configuration's tests with Studio on Linux: a green PR run by hand on this commit (the queue runs the sanitizers only), or the night's full Gate, which ran them
 checks=$(runs "$checks_wf" -e workflow_dispatch) || exit 2
-checks_queue=$(runs "$checks_wf" -e merge_group) || exit 2
-[ $((checks + checks_queue)) -ne 0 ] || { echo "gate_release_green: no green Checks run on $sha (the queue's, or by hand: Actions > Checks > Run workflow)" >&2; exit 1; }
+if [ "$checks" -eq 0 ] && ! fullgreen; then
+    echo "gate_release_green: no green PR run on $sha (by hand: Actions > PR > Run workflow) and no green full Gate or Nightly" >&2
+    exit 1
+fi
 # macOS: the Macs ran in a candidate's Gate and in a full one; the queue's group has none, so a green Validate on the commit has to
 if [ "$candidate" -eq 0 ]; then
     mac=$(runs "$validate_wf") || exit 2

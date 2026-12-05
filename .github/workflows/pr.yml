@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# PR: what runs on a pull request (and on a push to a branch, a push to main and by hand). The merge queue has its own workflow: queue.yml.
+# The check main requires is the job `result` (below), for a pull request and, in queue.yml, for the queue: one name for both moments. It is green when every job that must run on the event
+# ran green; owner-ok (the label needs-owner holds a pull request: tools/owner_ok.sh) is one of them. A label change starts the workflow again, so the check follows the label.
 # What runs depends on the event:
 #   a push to a branch           Linux: build and every test.
-#   a pull request, a merge queue group               Linux and Windows: build and every test. macOS is the Gate's (gate.yml runs it in the queue): the job here is skipped.
+#   a pull request                                    Linux and Windows: build and every test. macOS is the Gate's (gate.yml runs it in the queue): the job here is skipped.
 #                                                     A pull request also gets `mac · build` (macOS, build and warnings only, no tests; not required).
 #   by hand                                           Linux, macOS and Windows: build and every test.
 #   a push to main               Linux, macOS and Windows build and save their ccache, and Linux also builds with the sanitizers and saves that one: no tests
@@ -20,23 +23,23 @@
 # (editor_light_window) then started minutes in and set the job's length. So Linux and macOS keep that file from run to run: every run saves it, a branch restores
 # its own last one, or main's.
 # Tests that need the CD's data skip themselves (there is no game data in CI). tests/exe_smoke.sh is the smoke of the exe (not a ctest: CI's macOS has no `timeout`).
-name: Checks
+name: PR
 
 on:
   push:
     branches: ['**', '!gate-candidate', '!gh-readonly-queue/**']   # the queue's group branches get their merge_group run only: a push run on the same branch cancelled it (PR 18, 2026-12-03)
     paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
-  pull_request:   # no path filter: the three required jobs must report on every pull request or the queue cannot take a docs-only one; the job changes below skips them then
-  merge_group:   # the merge queue's group (no paths filter exists for it): everything a pull request gets
+  pull_request:   # no path filter: `result` must report on every pull request or the queue cannot take a docs-only one; the job changes below skips the heavy jobs then
+    types: [opened, reopened, synchronize, labeled, unlabeled]   # a label change runs it again: owner-ok reads the labels live
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}   # a queue group's run is keyed on its commit (the queue reuses a branch name: see gate.yml)
+  group: pr-${{ github.ref }}
   # a newer push to a branch cancels the older run; on main every commit's run stays (main saves the caches)
-  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}   # nothing cancels a queue group's run
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Is this pull request docs-only (tools/checks_docs_only.sh)? Then the three required jobs below are skipped, which counts as passed. Any other event runs everything.
@@ -392,3 +395,73 @@ jobs:
         run: |
           echo "build: ${{ steps.build.outcome }}, tests: ${{ steps.test.outcome }}, smoke: ${{ steps.smoke.outcome }} (the list is in the summary)"
           exit 1
+
+  # A docs-only pull request skips the heavy jobs but not the tests that read a docs file (the ctest label `docs`: the release notes, the README, docs/settings.md and docs/modding.md):
+  # configure and `ctest -L docs`, no build, no CD data. Runs only when `changes` succeeded and said docs only (the opposite of the jobs above); `result` requires it then.
+  docs:
+    name: docs · tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Configure
+        run: nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: The docs tests
+        run: |
+          # all of them must be there: a test the configure did not register (a missing tool, a rename) would pass by not running. The number is the set in CMakeLists.txt (tests/gate_nightly.sh checks it)
+          n=$(nix develop -c ctest --test-dir build -N -L docs | sed -n 's/^Total Tests: //p')
+          test "$n" = 5 || { echo "the docs label has $n tests, not 5"; exit 1; }
+          nix develop -c ctest --test-dir build -L docs --timeout 120 --no-tests=error
+
+  # The label needs-owner holds a pull request (tools/owner_ok.sh); the owner's OK is the label taken off. Only on a pull request.
+  owner-ok:
+    name: owner ok
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read   # the pull request's labels
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: A pull request with the label needs-owner waits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/owner_ok.sh
+
+  # The required check: green only when every job that has to run on this event ran green. A job that a docs-only pull request skips is skipped on purpose (changes said so);
+  # any other skip, or a failure, or a cancel, is red here.
+  result:
+    name: result
+    needs: [changes, linux, windows, docs, owner-ok]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Every job that had to run passed
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          LINUX: ${{ needs.linux.result }}
+          WINDOWS: ${{ needs.windows.result }}
+          DOCS: ${{ needs.docs.result }}
+          OWNER_OK: ${{ needs.owner-ok.result }}
+        run: sh tools/pr_result.sh
