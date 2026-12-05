@@ -308,9 +308,9 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 #define KEYS(...) (const int[]){ __VA_ARGS__ }, (int)(sizeof((const int[]){ __VA_ARGS__ }) / sizeof(int))
 #define PADS(...) (const RawPad[]){ __VA_ARGS__ }, (int)(sizeof((const RawPad[]){ __VA_ARGS__ }) / sizeof(RawPad))
 
-#define OPEN_KEYBOARD DOWN, 0, ENTER, 0
-#define OPEN_BUTTONS DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_KEYBOARD DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_BUTTONS DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 #define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
 #define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
 /* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fourth; Done is after Help, which is after Restore */
@@ -735,7 +735,7 @@ static void test_delete_leaves_a_key_with_none_and_defaults_gives_config_dats_ba
     d.port.keys_custom = 1;
     d.port.key[PKEY_LEFT] = SC_Q;
     int keys[PKEY_COUNT * 2 + 8], n = 0;
-    keys[n++] = DOWN, keys[n++] = 0, keys[n++] = ENTER, keys[n++] = 0;   /* the Keyboard page */
+    keys[n++] = DOWN, keys[n++] = 0, keys[n++] = DOWN, keys[n++] = 0, keys[n++] = ENTER, keys[n++] = 0;   /* the Keyboard page: Test is the row before it */
     for (int i = 0; i < PKEY_COUNT; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the Defaults row after the keys */
     keys[n++] = ENTER, keys[n++] = 0;
     d.finish = 1;
@@ -849,7 +849,7 @@ static void test_the_test_row_follows_the_pad(void)
     CHECK(shown(&none.fake, "No controller"));
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.fake.hub_pads = 1;
-    run(&r, KEYS(DOWN, 0, ESCAPE), PADS(idle(), with_button(0)));   /* the button pressed after the screen opened */
+    run(&r, KEYS(0, ESCAPE), PADS(idle(), with_button(0)));   /* the button pressed after the screen opened */
     CHECK(shown(&r.fake, "A"));
     CHECK(!shown(&r.fake, "No controller"));
 }
@@ -907,7 +907,7 @@ static void test_restore_all_defaults(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20, r.port.custom = 1;
     r.port.keys_custom = 1, r.port.key[PKEY_LEFT] = 0x1e;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the fifth row */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the sixth row: Restore all defaults */
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);
@@ -1020,7 +1020,7 @@ static void test_the_defaults_keep_the_device(void)
     add_device(&r, "AA", "Xbox Wireless Controller", 1);
     snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "AA"), snprintf(r.port.pad_name, sizeof r.port.pad_name, "Xbox Wireless Controller");
     r.port.deadzone = 20, r.port.custom = 1;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK(strcmp(r.port.pad_guid, "AA") == 0 && strcmp(r.port.pad_name, "Xbox Wireless Controller") == 0);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
@@ -1032,7 +1032,7 @@ static void test_the_defaults_keep_the_device(void)
 }
 
 /* ---- the hub's Help section and its page, the keys of a race (fixed, read only) ---- */
-#define OPEN_HELP DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* Help's row is the sixth: five Downs from Device */
+#define OPEN_HELP DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* Help's row is the seventh (Test is the second): six Downs from Device */
 #define STYLE_DIMMED 4                                                       /* text.h's TEXT_DIM */
 #define STYLE_WHITE_TEXT 3                                                   /* text.h's TEXT_WHITE */
 
@@ -1230,7 +1230,7 @@ static void test_defaults_on_the_keyboard_page_is_not_done(void)
         d.fake.track_pointer = 1;
         const int rows = PKEY_COUNT - hide;
         int keys[64], n = 0;
-        keys[n++] = DOWN, keys[n++] = 0, keys[n++] = ENTER, keys[n++] = 0;   /* open Keyboard keys */
+        keys[n++] = DOWN, keys[n++] = 0, keys[n++] = DOWN, keys[n++] = 0, keys[n++] = ENTER, keys[n++] = 0;   /* open Keyboard keys */
         for (int i = 0; i < rows; i++) keys[n++] = DOWN, keys[n++] = 0;
         run(&d, keys, n, PADS(idle()));
         CHECK(d.fake.defaults_lit);
@@ -1266,8 +1266,44 @@ static void test_the_pages_fade_through_black(void)
     CHECK_EQ_INT(back.fake.fades_in, 3);
     Run help = { .port = port_controls_defaults(), .three = 1 };
     help.finish = 1;
-    run(&help, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ENTER, 0), PADS(idle()));   /* In-race hotkeys, then its Done */
+    run(&help, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ENTER, 0), PADS(idle()));   /* In-race hotkeys, then its Done */
     CHECK_EQ_INT(help.fake.fades_out, 3);
+}
+
+/* Test is a row: Down from Device lands on it, and with the focus there a controller's accept and cancel (Enter and Escape with a pad button held) change nothing and do not leave, so every
+ * button can be tried; the keyboard's own Escape still leaves, and Enter there opens nothing */
+static void test_the_test_row_takes_the_focus_and_the_pad_buttons_do_nothing_there(void)
+{
+    Run on = { .port = port_controls_defaults(), .three = 1 };
+    on.finish = 1;
+    on.fake.hub_pads = 1;
+    run(&on, KEYS(DOWN, 0), PADS(idle()));
+    const Text *test = drawn_as(&on.fake, "Test");
+    CHECK(test != NULL && test->style == 1);   /* lit: it has the focus */
+    /* a pad button held: its accept (Enter) and cancel (Escape, Space) do nothing on Test, and the screen is still the hub's */
+    Run held = { .port = port_controls_defaults(), .three = 1 };
+    held.finish = 1;
+    held.fake.hub_pads = 1;
+    snprintf(held.port.pad_guid, sizeof held.port.pad_guid, "%s", "guid-a");
+    run(&held, KEYS(DOWN, 0, ENTER, 0, ESCAPE, 0, ' ', 0), PADS(idle(), with_button(0)));
+    CHECK_EQ_INT(held.result, CONTROLS_PAGE_DONE);   /* only the end of the script left it (quit), the Escape did not cancel */
+    CHECK_EQ_INT(held.fake.chose_calls, 0);
+    CHECK(strcmp(held.port.pad_guid, "guid-a") == 0);
+    CHECK(!held.fake.in_page);
+    /* the same keys with no pad button down: Escape is the keyboard's, and leaves; Enter on Test opens nothing */
+    Run kb = { .port = port_controls_defaults(), .three = 1 };
+    run(&kb, KEYS(DOWN, 0, ESCAPE), PADS(idle()));
+    CHECK_EQ_INT(kb.result, CONTROLS_PAGE_CANCEL);
+    Run en = { .port = port_controls_defaults(), .three = 1 };
+    en.finish = 1;
+    run(&en, KEYS(DOWN, 0, ENTER, 0), PADS(idle()));
+    CHECK_EQ_INT(en.result, CONTROLS_PAGE_DONE);
+    CHECK(!en.fake.in_page);
+    /* on another row the pad's Escape still cancels, as before */
+    Run other = { .port = port_controls_defaults(), .three = 1 };
+    other.fake.hub_pads = 1;
+    run(&other, KEYS(0, ESCAPE), PADS(idle(), with_button(0)));
+    CHECK_EQ_INT(other.result, CONTROLS_PAGE_CANCEL);
 }
 
 /* the hub is the same in every mode: Stock '96, Restored '96 and Restomod '26 draw the same words in the same places */
@@ -1373,5 +1409,6 @@ int main(void)
     test_a_remapped_key_reaches_the_race();
     test_defaults_on_the_keyboard_page_is_not_done();
     test_the_pages_fade_through_black();
+    test_the_test_row_takes_the_focus_and_the_pad_buttons_do_nothing_there();
     return TEST_REPORT();
 }
