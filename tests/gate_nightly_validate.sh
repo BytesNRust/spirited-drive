@@ -31,7 +31,7 @@ green abc123 "FAKE_TITLES=${t_gate_full}"
 # validate.yml's plan (tools/validate_plan.sh): a no-op when the commit has a green Validate or a green full Gate; a doubt runs it
 vplan() {   # vplan ENV...: validate_plan.sh's line in $out
     rm -f "$work/asked"
-    out=$(env W="$work" GH="$work/gh_validate" GITHUB_SHA=$sha "$@" sh "$repo/tools/validate_plan.sh" 2>"$work/err")
+    out=$(env -u SLOW W="$work" GH="$work/gh_validate" GITHUB_SHA=$sha "$@" sh "$repo/tools/validate_plan.sh" 2>"$work/err")   # -u SLOW: a Validate run with slow on (the Nightly's) has it in the ctest step's environment; a case sets it itself
     rc=$?
 }
 vplan FAKE_VAL=Validate
