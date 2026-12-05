@@ -17,6 +17,7 @@ typedef struct SprayV4Host {
     const RaceState *race;
     int (*world_screen)(const int32_t place[3], int32_t camera[3], int32_t screen[2]);
     int (*rain_open)(int32_t node);
+    int mirror;                  /* 1: the rear-view mirror's picture (its own budget), 0: the main view */
 } SprayV4Host;
 
 SprayV4 *spray_v4_state(void);
