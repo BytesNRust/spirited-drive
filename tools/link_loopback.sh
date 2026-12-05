@@ -81,6 +81,14 @@ settle=${SETTLE:-1500}
 cd "$(dirname "$0")/.."
 tools=$PWD/tools
 . "$tools/pids.sh"
+# a signal to a game's children, and how many there were to signal (a count and a word: the failure's GATE-LOG line says it, so a platform whose process table is empty shows at once)
+kill_note=""
+signal_children() {
+    local sig=$1 pid=$2 n
+    n=$(pids_children "$pid" | grep -c .)
+    kill_note="$kill_note $sig:$n"
+    pids_signal_children "$sig" "$pid"
+}
 [ -x "$exe" ] || { echo "no $exe" >&2; exit 2; }
 humans=$((1 + clients + viewers))
 quit=0
@@ -295,7 +303,7 @@ racing_everywhere() { for m in $machines; do [ "$(logged mark:race_keys "$m")" -
 # the host gone while all race: its window closed (SIGTERM to the game itself, not to its timeout, which would kill it 5 s later) or the game itself killed
 host_gone() {
     sleep 10
-    if [ "$mode" = hostclose ]; then pids_signal_children TERM "$(cat "$out/host/pid")"; else pids_signal_children KILL "$(cat "$out/host/pid")"; fi
+    if [ "$mode" = hostclose ]; then signal_children TERM "$(cat "$out/host/pid")"; else signal_children KILL "$(cat "$out/host/pid")"; fi
 }
 
 rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
@@ -353,7 +361,7 @@ for i in $(seq 1 $((clients + viewers))); do
     run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port" &
 done
 if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
-    await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; pids_signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
+    await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
 fi
 if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin ]; } && [ "$ok" = 1 ]; then
     # joinafter: the whole run (three segments) comes first, each race_over wait having its own bound; a sanitizer build on a slow runner took over 900 s for them all
@@ -366,7 +374,7 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin 
     fi
 fi
 case $mode in
-guestkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; pids_signal_children KILL "$(cat "$out/client/pid")"; } || ok=0; } ;;
+guestkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; signal_children KILL "$(cat "$out/client/pid")"; } || ok=0; } ;;
 hostclose | hostkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && host_gone || ok=0; } ;;
 esac
 [ "$ok" = 1 ] && { await "the race to end on every machine" "$overall" done_all || ok=0; }
@@ -476,6 +484,7 @@ for name in $machines; do
     [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode$name" = lostjoinclient ] || [ "$name" = "$late" ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
+    [ "$verdict" = PASS ] || echo "GATE-LOG: link_loopback $mode: $name $verdict, races ended $ends, rc $rc"
     [ -z "$why_not" ] || { echo "FAIL: $why_not"; echo "GATE-LOG: link_loopback $mode: $why_not"; }
 done
 grep -a "race over" "$out/host/log" || true
@@ -497,6 +506,7 @@ if [ "$fail" != 0 ]; then
         for i in $(seq 0 $((humans - 1))); do lsof -nP -iUDP:$((port + i)) 2>/dev/null | sed 's/^/    /' || true; done
     fi
     echo "--- load: $(uptime)"
+    echo "GATE-LOG: link_loopback $mode: children signalled (signal:count)${kill_note:- none}"
 fi
 echo "logs: $out"
 exit $fail

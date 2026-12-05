@@ -10,8 +10,32 @@
 #   pids_stop FILE [SIG]         SIG (default TERM) to every noted process and to what it started
 #   pids_show PID...             "pid command" of each PID still there, for a failure report
 
+# Windows (MSYS2): ps takes neither -A nor -o, and the game is a native program that MSYS's kill cannot signal without its Windows id: the table comes from "ps -W"
+# (columns PID PPID PGID WINPID ...), and a signal reaches a native process through taskkill (a close message first) or "kill -f" (by its Windows id)
+pids_windows() { case $(uname -s 2> /dev/null) in MINGW* | MSYS* | CYGWIN*) return 0 ;; esac; return 1; }
+
 # the process table, "pid ppid" a line (the one ps call; -A -o pid= -o ppid= is the same on macOS and Linux)
-pids_table() { ps -A -o pid= -o ppid= 2> /dev/null; }
+pids_table() {
+    if pids_windows; then pids_table_windows "$(ps -W 2> /dev/null)"; else ps -A -o pid= -o ppid= 2> /dev/null; fi
+}
+
+# "pid ppid" a line from the text of "ps -W" (a header line first, then PID PPID PGID WINPID TTY UID STIME COMMAND): kept apart so a test can feed it a canned text
+pids_table_windows() { printf '%s\n' "$1" | awk 'NR > 1 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { print $1, $2 }'; }
+
+# the Windows id of a process (the fourth column of "ps -W")
+pids_winpid() { ps -W 2> /dev/null | awk -v p="$1" 'NR > 1 && $1 == p { print $4 }'; }
+
+# one signal to one process on Windows: KILL ends it by its Windows id; anything else first asks (taskkill without /F sends the close message to the game's window, which a
+# game with no window ignores), then the MSYS signal, then ends it by its Windows id (a native program has no other signal)
+pids_signal_windows() {
+    local sig=$1 p=$2 w
+    w=$(pids_winpid "$p")
+    if [ "$sig" != KILL ]; then
+        if [ -n "$w" ] && taskkill //PID "$w" > /dev/null 2>&1; then return 0; fi
+        if kill -"$sig" "$p" 2> /dev/null; then return 0; fi
+    fi
+    kill -f -KILL "$p" 2> /dev/null || true
+}
 
 pids_note() {
     local file=$1
@@ -39,7 +63,7 @@ pids_signal() {
     for p in "$@"; do
         case $p in '' | *[!0-9]*) continue ;; esac   # an empty or non-numeric id (a pid file not written yet) is never a target: kill 0 would signal the whole group
         [ "$p" -gt 1 ] || continue
-        kill -"$sig" "$p" 2> /dev/null || true
+        if pids_windows; then pids_signal_windows "$sig" "$p"; else kill -"$sig" "$p" 2> /dev/null || true; fi
     done
 }
 

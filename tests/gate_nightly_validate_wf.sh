@@ -58,10 +58,4 @@ awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /nee
 awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs\.windows-cd\.result.*= skipped/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's result does not expect windows-cd skipped when the plan skips the jobs"
 printf '%s\n' "$wcd" | grep -qE '^    continue-on-error:' && fail "validate.yml's windows-cd has continue-on-error: it is in result, so a red one must show"
 
-# windows-cd leaves the long net_* scripts out whether or not `slow` is on: on Windows four of them fail and one never ended (run 47504374278), and they filled the job's 120 minutes
-printf '%s\n' "$wcd" > "$work/windows_cd"
-grep -qF 'tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt' "$work/windows_cd" || fail "validate.yml's windows-cd does not leave out the long net_* scripts of tests/ci/queue-skip-macos-asan.txt"
-grep -v '^ *#' "$work/windows_cd" | grep -qE 'SLOW|inputs\.slow|\$\{skip:\+' && fail "validate.yml's windows-cd leaves the long net_* scripts out only without slow (or only when the list is not empty): the night runs it with slow on"
-grep -qF -- '-E "$skip"' "$work/windows_cd" || fail "validate.yml's windows-cd does not pass the left-out tests to ctest with -E"
-
 gn_done validate_wf

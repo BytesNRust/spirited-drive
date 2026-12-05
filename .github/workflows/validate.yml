@@ -211,7 +211,7 @@ jobs:
   # the Windows build with the CD's data: every test that needs it, on windows-2025 with MSYS2 UCRT64. A separate job from `windows` above,
   # which has no data and keeps its logs: this one is under the private rules (the repository is public). The data comes through the action cd-data (#98), which on Windows moves original/
   # into the workspace, so the last step deletes it; no artifact is uploaded, no cache saved with data in it, and the log shows ctest's own lines and a failed test's GATE-LOG line only: never
-  # --output-on-failure or -V. The long net_* loopback scripts always stay out here (on the Macs, unless `slow`). Part of `result`: a red one turns the run red.
+  # --output-on-failure or -V. The long net_* loopback scripts stay out unless `slow`, as on the Macs. Part of `result`: a red one turns the run red.
   windows-cd:
     name: validate · windows · CD tests
     needs: plan
@@ -277,12 +277,15 @@ jobs:
             echo "::error::the build has compiler warnings"; exit 1
           fi
       - name: Test (all of them)
+        env:
+          SLOW: ${{ inputs.slow }}
         run: |
-          # the long net_* scripts stay out here whether or not `slow` is on (the Macs run them with it): on Windows four of them fail (one after its 30 minutes) and one more never ended, which filled the 120 minutes
-          # of the job (run 47504374278); the other 12 of the list passed. Taken out of this list's reach when they work on Windows
-          skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
+          skip=""
+          if [ "$SLOW" != true ]; then
+            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
+          fi
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build -E "$skip" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+          ctest --test-dir build ${skip:+-E "$skip"} --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows
