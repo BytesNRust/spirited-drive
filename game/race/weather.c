@@ -158,6 +158,20 @@ int weather_rain_level_fog(int level)
     return FOG[level < 0 ? 0 : level >= WEATHER_RAIN_LEVELS ? WEATHER_RAIN_LEVELS - 1 : level];
 }
 
+float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t fz)
+{
+    const float hx = (float)vx, hz = (float)vz, run = sqrtf(hx * hx + hz * hz);
+    if (run < 65536.0f) return 0.0f;
+    float slope = (float)vy / run;
+    if ((int64_t)vx * fx + (int64_t)vz * fz < 0) slope = -slope;   /* reversing: the front looks the other way */
+    return clampf(slope, -WEATHER_RAIN_SLOPE_MAX, WEATHER_RAIN_SLOPE_MAX);
+}
+
+float weather_rain_slope_eased(int known, float eased, float slope)
+{
+    return known != 0 ? eased + (slope - eased) * (float)WEATHER_RAIN_SLOPE_EASE_PERCENT / 100.0f : slope;
+}
+
 float weather_rain_blend(int32_t speed)
 {
     const float metres = (float)((speed < 0 ? -(int64_t)speed : speed) >> 16);
