@@ -294,6 +294,23 @@ if command -v git >/dev/null 2>&1; then
     mgplan "$main"
     says slow=true   # and so does one that touches a net_* test
     mg reset -q --hard HEAD~1
+    # a group that changes only docs (tools/docs_path.sh) runs nothing: run=false (the gate job passes it); one code file among them, no change at all, or a base that cannot be fetched runs everything
+    docbase=$(mg rev-parse HEAD)
+    mkdir -p "$work/mg/docs" "$work/mg/notes"; echo x > "$work/mg/docs/a.md"; echo x > "$work/mg/notes/b.txt"; echo x > "$work/mg/README.md"; mg add docs notes README.md; mg commit -q -m docs
+    mgplan "$docbase"
+    says run=false
+    echo x > "$work/mg/game/c_file.c" 2> /dev/null || { mkdir -p "$work/mg/game"; echo x > "$work/mg/game/c_file.c"; }
+    mg add game/c_file.c; mg commit -q -m code
+    mgplan "$docbase"
+    says run=true   # docs and one .c file
+    mg reset -q --hard "$docbase"
+    mgplan "$docbase"
+    says run=true   # no change at all: a doubt
+    mg reset -q --hard HEAD
+    echo x > "$work/mg/docs/a.md"; mg add docs/a.md; mg commit -q -m docs2
+    mgplan 0123456789abcdef0123456789abcdef01234567
+    says run=true   # a base that cannot be fetched
+    mg reset -q --hard "$docbase"
 else
     echo "note: no git: the reference's cases were not run"
 fi
@@ -450,6 +467,8 @@ grep -q '^  pull_request_target:' "$ok" && fail "${wf_owner_ok} is on pull_reque
 has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && '${t_gate_full}' || 'Gate' }}"
 has "$gate" "FULL: \${{ github.event_name == 'schedule' || inputs.full }}"
 has "$gate" 'sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"'
+has "$gate" 'a queue group that changes only docs runs nothing'
+has "$gate" 'nothing ran: the group changes only docs'
 has "$gate" "runner: \${{ fromJSON(needs.plan.outputs.runners) }}"
 has "$gate" "uses: ./.github/workflows/${wf_build_test}"
 has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages]"

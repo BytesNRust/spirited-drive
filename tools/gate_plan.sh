@@ -4,8 +4,10 @@
 # A nightly one runs nothing when this commit already has a green full Gate (an unchanged main); a red one, or one that cannot be asked about, runs again.
 # A merge queue group (EVENT merge_group) gets no slow tests, except when it touches the network (what the long net_* scripts test: game/net, the link and net_* files of the game, the race's net and
 # session files, the input tick and the start of a race that the network games go through, tests/net_*, tests/link_*, tools/link_*) or cannot be compared with its base: never skipped on a doubt. Every other event runs them. A merge queue group never gets the packages: the queue uses no Mac (the packages' macOS job is one). They are built in the nightly full Gate and by Build Test (build-test.yml).
+# A merge queue group that changes only docs (the list of tools/docs_path.sh) gets run=false, and the gate job passes it with no test: fail closed, any doubt runs everything.
 # usage: gate_plan.sh      from the environment: EVENT (github.event_name), FULL, MACOS, LEAKS (true or anything else), BASE_SHA (the group's base), GITHUB_SHA; GH as gate_full_green.sh
 set -u
+. "$(dirname "$0")/docs_path.sh"
 full=false macos=false leaks=false run=true packages=false slow=true
 runners='["macos-15"]'
 [ "${MACOS:-}" != true ] || macos=true
@@ -27,6 +29,13 @@ elif [ "${EVENT:-}" = merge_group ]; then
     else
         slow=true
         echo "gate_plan: the group cannot be compared with its base: the slow tests run" >&2
+    fi
+    # a group that changes only docs (tools/docs_path.sh's list) runs nothing: the gate job takes that as a pass. Any doubt (no base, no list, an empty list) runs everything. --no-renames: a file moved out of docs/ counts by both names
+    if files=$(git diff --no-renames --name-only "${BASE_SHA:-}" "${GITHUB_SHA:-HEAD}" 2> /dev/null) && [ -n "$files" ]; then
+        if printf '%s\n' "$files" | while IFS= read -r f; do docs_path "$f" || exit 1; done; then
+            run=false
+            echo "gate_plan: the group changes only docs: nothing to run" >&2
+        fi
     fi
 fi
 # the Linux test shards, one entry each: {build, shard, shards}

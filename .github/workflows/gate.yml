@@ -482,6 +482,8 @@ jobs:
           test "${{ needs.plan.result }}" = success
           # only a night skips: its commit has a green full Gate already
           if [ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: this commit has a green full Gate"; exit 0; fi
+          # a queue group that changes only docs runs nothing (tools/gate_plan.sh, tools/docs_path.sh); the plan itself must have succeeded, so a failed plan still fails above
+          if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: the group changes only docs"; exit 0; fi
           test "${{ needs.test.result }}" = success
           test "${{ needs.pictures.result }}" = success
           # the queue's group is Linux only (macOS is tested after the merge: Validate, and the night's full Gate): its macOS jobs are skipped. Every other run (a push to gate-candidate,
