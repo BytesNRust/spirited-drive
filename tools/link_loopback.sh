@@ -513,13 +513,13 @@ if [ "$fail" != 0 ]; then
     echo "GATE-LOG: link_loopback $mode: children signalled (signal:count)${kill_note:- none}"
     # each machine's last script lines and marks (the script's own words and the game's marks: names of screens and events, no game data), one GATE-LOG line each: where it stopped and what it had seen last
     for name in $machines; do
-        last=$(grep -a '^input script: step\|^mark:' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/^input script: //; s/$/ \/ /' | tr -d '\n')
+        last=$(grep -a '^input script: step\|^mark:' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/^input script: //; s/$/ \/ /' | tr -d '\n' || true)
         echo "GATE-LOG: link_loopback $mode: $name last lines ${last:-none}"
-        nets=$(grep -a '^net' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/$/ \/ /' | tr -d '\n')
+        nets=$(grep -a '^net' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/$/ \/ /' | tr -d '\n' || true)
         echo "GATE-LOG: link_loopback $mode: $name net lines ${nets:-none}"
         # how the machine ended: its own "exit:" line (a fixed word of the game's, "exit: clean" on a quit that ran its shutdown), and the status this script read for it: `wait` on the pid in $out/$name/pid,
         # which is the `timeout` that started the game, and timeout returns its child's status (124 when it timed it out): not the status of whatever signalled the game
-        exitl=$(grep -a '^exit:' "$out/$name/log" 2>/dev/null | tail -n 1)
+        exitl=$(grep -a '^exit:' "$out/$name/log" 2>/dev/null | tail -n 1 || true)   # set -e -o pipefail: a log with no such line must not end this report
         echo "GATE-LOG: link_loopback $mode: $name status $(cat "$out/$name/rc" 2>/dev/null || echo none) is timeout's (pid $(cat "$out/$name/pid" 2>/dev/null || echo none)), game log ${exitl:-has no exit line}"
     done
 fi
