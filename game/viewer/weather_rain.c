@@ -169,7 +169,7 @@ static void cars_frame(const WeatherFrame *f, int falling, int followed_level)
  * voices fall silent by themselves when the frames stop, and at once in the pause and the in-race menu (drive_audio_weather_hush). */
 void weather_hooks_rain_roll(const WeatherFrame *f)
 {
-    if (f->race != NULL) drive_audio_weather_wake((int32_t)f->race->tick);   /* back from the pause or the menu once the race moves */
+    if (f->race != NULL) drive_audio_weather_wake((int32_t)f->race->tick, f->race->sound_silent != 0);   /* back from the pause or the menu once the race moves */
     RainRoll r = rain_roll_levels(RAIN_ROLL_DRY, 0, 0, RAIN_ROLL_OFF, 0);
     const Car *const car = f->race != NULL ? f->race->cars[race_slot(f->race->viewed)] : NULL;
     if (car != NULL && port_rain_tyre_roll() && port_rain_v2() && weather_wet(f->weather) && f->race->port_rally_gravel != RALLY_GRAVEL_SNOW) {

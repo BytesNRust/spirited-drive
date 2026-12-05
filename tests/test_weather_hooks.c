@@ -37,7 +37,7 @@ void drive_audio_thunder(int delay_ticks, int volume_percent)
     if (thunder_calls < 64) thunder_delay[thunder_calls] = delay_ticks, thunder_volume[thunder_calls] = volume_percent;
     thunder_calls++;
 }
-void drive_audio_weather_wake(int32_t tick) { wake_call = audio_calls++, wake_tick = (int)tick; }
+void drive_audio_weather_wake(int32_t tick, int silent) { (void)silent, wake_call = audio_calls++, wake_tick = (int)tick; }
 void drive_audio_rain_roll(int out, int in, int bed, int move_in) { roll_call = audio_calls++, out_percent = out, in_percent = in, bed_percent = bed, move_in_percent = move_in; }
 void drive_audio_rain_spray(int voice, int percent, int pitch_permille, int pan, int start_permille)
 {

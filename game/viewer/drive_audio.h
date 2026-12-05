@@ -37,9 +37,10 @@ void drive_audio_rain_spray(int voice, int percent, int pitch_permille, int pan,
 int drive_audio_rain_puddle_clips(void);
 void drive_audio_rain_puddle(int clip, int percent, int pitch_permille, int pan);
 /* port (rain_tyre_roll): the pause or the in-race menu at the race's `tick`: the weather's sounds (the thunder, the rain, the roll on snow) fall silent in a few ms (hush.h); awake
- * again once a frame sees the tick move (drive_audio_weather_wake, called by each weather hook before its levels) */
+ * again once a frame sees the tick move (drive_audio_weather_wake, called by each weather hook before its levels). `silent`: F5 has the race's sound off (RaceState.sound_silent): the weather's
+ * sounds are not mixed at all then, whatever their levels, and sound again once a frame says 0 */
 void drive_audio_weather_hush(int32_t tick);
-void drive_audio_weather_wake(int32_t tick);
+void drive_audio_weather_wake(int32_t tick, int silent);
 /* port (snow): the roll on snow (snow_roll.h) at `volume_percent` (0 silent) and `pitch_permille` of its own rate, eased; nothing without a device or without data/sounds/snow_roll.wav */
 void drive_audio_snow_roll(int volume_percent, int pitch_permille);
 

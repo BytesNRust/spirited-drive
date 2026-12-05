@@ -57,6 +57,7 @@ static int puddles_tried;
 static WetRoll snow_roll;                                  /* port (snow): the roll on snow, the same voice with another sample */
 static int snow_roll_tried;
 static uint32_t weather_sounds_mods;   /* port (dep59): the mods' generation the samples above were read under (mod_set.h); 0 none yet */
+static int weather_muted;                                  /* port: F5 has the race's sound off (RaceState.sound_silent): the weather's sounds take no part in the mix (set by drive_audio_weather_wake) */
 static Hush hush;                                          /* port (rain_tyre_roll): the thunder, the rain and the roll on snow hushed by the pause and the in-race menu (hush.h) */
 static SoundQueue speech;                                  /* 004c7b60 */
 static SoundSample speech_sample[SOUND_QUEUE_ENTRIES];     /* each queued file's header, by the writer it took */
@@ -160,6 +161,10 @@ static void rain_mix(int16_t *frames, uint32_t n, const int32_t *gain)
  * claps still to come, which wait on the race (their delay is the storm's distance, counted on the race's clock) */
 static void weather_mix(int16_t *frames, uint32_t n)
 {
+    if (weather_muted) {   /* port: F5, the sound off: every rain voice, the thunder and the snow's roll are dropped, as the engine's voices are at volume 0 */
+        weather_quiet();
+        return;
+    }
     int32_t gain[TICK_FRAMES];
     const int still = hush_silent(&hush);
     hush_gains(&hush, gain, n, MIX_RATE);
@@ -369,10 +374,11 @@ void drive_audio_weather_hush(int32_t tick)
     port_log("weather: hushed at tick %d\n", (int)tick);
 }
 
-void drive_audio_weather_wake(int32_t tick)
+void drive_audio_weather_wake(int32_t tick, int silent)
 {
     if (!open_) return;
     lock();
+    weather_muted = silent != 0;
     const int woke = hush_wake(&hush, tick);
     if (woke) weather_quiet();   /* what the sounds held while hushed (a frame drawn by the menu) is not heard: the frame's own levels follow */
     unlock();
@@ -420,7 +426,7 @@ int drive_audio_device_open(const char *data_root)
         sound_driver_init(&driver, MIX_RATE);
         driver.channels.open = 1;  /* 004c7b54 */
         tick_frames = 0;
-        hush = (Hush){ 0 }, weather_quiet();
+        hush = (Hush){ 0 }, weather_muted = 0, weather_quiet();
         mixing = 1;
     }
     unlock();
@@ -608,7 +614,7 @@ int drive_audio_offline_open(RaceState *race, const char *data_root, const char 
     sound_driver_init(&driver, MIX_RATE);
     driver.channels.open = 1;
     open_ = 1, mixing = 0;
-    hush = (Hush){ 0 }, weather_quiet();
+    hush = (Hush){ 0 }, weather_muted = 0, weather_quiet();
     RaceEntry *followed = &race->entries[race_slot(race->player)];
     followed->sound_volume = SOUND_VOLUME, followed->music_volume = 0, followed->sound_mode = 0, followed->sound_on = 1;
     race->unknown_52b30e = 1;
