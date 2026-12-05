@@ -1,20 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# PR: what runs on a pull request (and on a push to a branch, and by hand). The merge queue has its own workflow: queue.yml, and a push to main has Main (main.yml: the builds that save the caches).
+# PR: what runs on a pull request (and by hand). The merge queue has its own workflow: queue.yml, and a push to main has Main (main.yml: the Linux and Windows builds that save the caches) and Main · macOS (main-macos.yml). A push to a branch runs nothing
+# here: it started this workflow a second time beside the pull request's (81 push runs against 66 pull request runs on 2026-12-05), and a branch that wants its checks before the pull request opens it as a draft.
 # The check main requires is the job `result` (below), for a pull request and, in queue.yml, for the queue: one name for both moments. It is green when every job that must run on the event
 # ran green; owner-ok (the label needs-owner holds a pull request: tools/owner_ok.sh) is one of them. A label change starts the workflow again, so the check follows the label.
 # What runs depends on the event:
-#   a push to a branch           Linux: build and every test.
-#   a pull request                                    Linux and Windows: build and every test. macOS is the Gate's (gate.yml runs it in the queue): the job here is skipped.
+#   a pull request                                    Linux and Windows: build and every test. macOS is tested by Validate and the Nightly (the queue is Linux only): the job here is skipped.
 #                                                     A pull request also gets `mac · build` (macOS, build and warnings only, no tests; not required).
 #   by hand                                           Linux, macOS and Windows: build and every test.
-# So a green branch push says nothing about macOS or Windows, and a green pull request nothing about macOS: the queue's Gate does, or a run by hand.
+# So a green pull request says nothing about macOS: Validate or the Nightly does, or a run by hand.
 #   linux    Ubuntu with the flake's own toolchain (nix develop), Release with Studio: every test; a compiler warning fails.
 #   windows  MSYS2 UCRT64 gcc: everything the Windows version builds, every test, the exe's smoke; a compiler warning fails (plan W1).
 #   macos    Apple Silicon (macos-15), Release with Studio (the editor, the default configuration): every test; a compiler warning fails (the Apple SDK's
-#            warnings, and GitHub's macOS has no `timeout`). tools/gate_candidate.sh dispatches Checks on gate-candidate before a batch reaches main (a push to
-#            that branch starts none: the dispatched run would cancel it).
-# The rest (AddressSanitizer + UndefinedBehaviorSanitizer, Intel, and the game-only release configuration of the downloads) runs every night: nightly-checks.yml.
-# Pushes that touch only docs or notes (*.md, docs/, notes/) run nothing. A pull request that changes only those still gets the three required jobs, skipped (job `changes`, tools/checks_docs_only.sh): a skipped job counts as passed for a required check, and a job that never started would hold the merge queue. By hand too (Actions > Checks > Run workflow).
+#            warnings, and GitHub's macOS has no `timeout`).
+# The rest (AddressSanitizer + UndefinedBehaviorSanitizer, Intel, and the game-only release configuration of the downloads) runs every night: nightly.yml.
+# A pull request that changes only docs or notes (*.md, docs/, notes/) still gets the three required jobs, skipped (job `changes`, tools/checks_docs_only.sh): a skipped job counts as passed for a required check, and a job that never started would hold the merge queue. By hand too (Actions > Checks > Run workflow).
 # The Windows job keeps going past a broken target (ninja -k 0) and runs ctest on all, so its summary lists everything that fails, not the first thing; the logs go up as an artifact.
 # Studio (the editor, TNFS_EDITOR) is built on Linux and macOS: it is not part of the Windows version. ccache keeps the objects between runs: Main (main.yml) saves the cache, every branch restores it.
 # ctest starts the longest tests first when it knows their times (build/Testing/Temporary/CTestCostData.txt); a fresh build folder does not, and the longest one
@@ -24,9 +23,6 @@
 name: PR
 
 on:
-  push:
-    branches: ['**', '!main', '!gate-candidate', '!gh-readonly-queue/**']   # main has its own workflow (main.yml); the queue's group branches get their merge_group run only: a push run on the same branch cancelled it (PR 18, 2026-12-03)
-    paths-ignore: ['**/*.md', 'docs/**', 'notes/**']
   pull_request:   # no path filter: `result` must report on every pull request or the queue cannot take a docs-only one; the job changes below skips the heavy jobs then
     types: [opened, reopened, synchronize, labeled, unlabeled]   # a label change runs it again: owner-ok reads the labels live
   workflow_dispatch:
