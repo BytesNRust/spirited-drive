@@ -1,0 +1,5 @@
+# Tests windows-cd (validate.yml) never runs, a ctest name a line, '#' lines are notes (tools/ci_queue_skip.sh reads it as the queue's list).
+# net_quit_host_close: the host's window is closed from outside while all race, and the guest must be told "The host closed". On Windows the game is a native program that a script can only
+# end through taskkill, and the guest is not told: it waits for the banner on the segment results screen until its script's wait runs out (run 47535735565: the other four long net tests of this
+# kind pass there). Whether a real Windows host's window close or quit sends the goodbye is open; take the test out of this list when it does.
+net_quit_host_close
