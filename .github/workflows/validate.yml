@@ -279,7 +279,7 @@ jobs:
       - name: Test (all of them)
         run: |
           # the long net_* scripts stay out here whether or not `slow` is on (the Macs run them with it): on Windows four of them fail (one after its 30 minutes) and one more never ended, which filled the 120 minutes
-          # of the job (run 47504374278, tracked in an issue); the other 12 of the list passed. Taken out of this list's reach when they work on Windows
+          # of the job (run 47504374278); the other 12 of the list passed. Taken out of this list's reach when they work on Windows
           skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
           ctest --test-dir build -E "$skip" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
