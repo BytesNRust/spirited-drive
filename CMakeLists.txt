@@ -3132,6 +3132,9 @@ set_tests_properties(check_tag_version PROPERTIES TIMEOUT 60)
 # a release does not go out with the notes' draft markers (tools/check_release_notes.sh, the next step after the tag check)
 add_test(NAME check_release_notes COMMAND sh ${CMAKE_SOURCE_DIR}/tests/check_release_notes.sh ${CMAKE_SOURCE_DIR})
 set_tests_properties(check_release_notes PROPERTIES TIMEOUT 60)
+# docs/modding.md's two lines (they were in studio_cli): a script that needs no build, so the docs label can run alone
+add_test(NAME docs_modding COMMAND sh ${CMAKE_SOURCE_DIR}/tests/docs_modding.sh ${CMAKE_SOURCE_DIR})
+set_tests_properties(docs_modding PROPERTIES TIMEOUT 60)
 add_test(NAME exe_help COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -P ${CMAKE_SOURCE_DIR}/tests/exe_help.cmake)   # --help and -h: the usage, status 0
 set_tests_properties(exe_help PROPERTIES TIMEOUT 200)
 # the gate in CI (.github/workflows/gate.yml): its shards run every test once, and its data step fails clearly without its secrets
@@ -3257,7 +3260,7 @@ endif()
 #   product: core / game / editor / both, from what the test links (a binary) or the program the command starts (a script).
 # A new test needs no edit here: a binary is unit, a script integration; add a slow script's name to TNFS_E2E_TESTS.
 set(TNFS_STATIC_CHECKS
-    readme_wording text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
+    readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
     editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate gate_nightly ctest_retry_once fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
@@ -3416,4 +3419,12 @@ foreach(t IN LISTS tnfs_slow)
     endif()
 endforeach()
 list(LENGTH tnfs_slow_got tnfs_slow_n)
+# the label `docs`: the tests that read a docs path (*.md, docs/, notes/: tools/docs_path.sh). A merge queue group that changes only docs runs nothing else (gate.yml's job `docs`), so a test that reads
+# a docs file must be here; tests/gate_nightly.sh names the set. They are scripts that need no build.
+set(TNFS_DOCS_TESTS check_release_notes readme_wording profile_tables profile_tables_sabotage docs_modding)
+foreach(t IN LISTS TNFS_DOCS_TESTS)
+    if(TEST ${t})
+        set_property(TEST ${t} APPEND PROPERTY LABELS docs)
+    endif()
+endforeach()
 message(STATUS "ctest labels: ${tnfs_slow_n} tests are slow (50 s or more in costs-release.txt)")
