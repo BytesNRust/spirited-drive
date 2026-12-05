@@ -25,16 +25,17 @@ pids_table_windows() { printf '%s\n' "$1" | awk 'NR > 1 && $1 ~ /^[0-9]+$/ && $2
 # the Windows id of a process (the fourth column of "ps -W")
 pids_winpid() { ps -W 2> /dev/null | awk -v p="$1" 'NR > 1 && $1 == p { print $4 }'; }
 
-# one signal to one process on Windows: KILL ends it by its Windows id; anything else first asks (taskkill without /F sends the close message to the game's window, which a
-# game with no window ignores), then the MSYS signal, then ends it by its Windows id (a native program has no other signal)
+# one signal to one process on Windows. A program started from MSYS (the game under "timeout") is native: MSYS's kill reports success for it without ending it, and ending the wrapper leaves
+# the program running, so every signal goes by the Windows id to taskkill, with /T for the processes under it. KILL is /F at once; anything else first asks (the close message to the
+# program's window, which a game with no window ignores), then ends it: a native program has no other signal
 pids_signal_windows() {
     local sig=$1 p=$2 w
     w=$(pids_winpid "$p")
-    if [ "$sig" != KILL ]; then
-        if [ -n "$w" ] && taskkill //PID "$w" > /dev/null 2>&1; then return 0; fi
-        if kill -"$sig" "$p" 2> /dev/null; then return 0; fi
+    if [ -n "$w" ]; then
+        if [ "$sig" != KILL ] && taskkill //T //PID "$w" > /dev/null 2>&1; then return 0; fi
+        if taskkill //F //T //PID "$w" > /dev/null 2>&1; then return 0; fi
     fi
-    kill -f -KILL "$p" 2> /dev/null || true
+    kill -f -KILL "$p" 2> /dev/null || kill -KILL "$p" 2> /dev/null || true
 }
 
 pids_note() {
