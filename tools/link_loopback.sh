@@ -502,6 +502,11 @@ if [ "$fail" != 0 ]; then
         for i in $(seq 0 $((humans - 1))); do lsof -nP -iUDP:$((port + i)) 2>/dev/null | sed 's/^/    /' || true; done
     fi
     echo "--- load: $(uptime)"
+    # the step a machine's script stopped at (its own WAIT text, the script's words, and the seconds): which mark never came
+    for name in $machines; do
+        stopped=$(grep -a "input script: step [0-9]*: WAIT .* timed out" "$out/$name/log" 2>/dev/null | head -n 1 | sed 's/^input script: //')
+        [ -z "$stopped" ] || echo "GATE-LOG: link_loopback $mode: $name stopped at $stopped"
+    done
 fi
 echo "logs: $out"
 exit $fail
