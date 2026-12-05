@@ -188,6 +188,17 @@ static void test_far_fade(void)
     CHECK_EQ_INT(lamp_far_fade(9999, 0), 100);        /* no far distance known: all of it */
 }
 
+/* port (traffic_halo): a traffic car in low light that is not braking has its tail lights lit as the position entry; they get a halo too (night: none before) */
+static void test_traffic_tail_halo_by_night(void)
+{
+    CHECK_EQ_INT(lamp_flare_position_halo(1, 1, 0, 1, 0), 1);   /* traffic, night, not braking, tail texels: the position lamps' halo */
+    CHECK_EQ_INT(lamp_flare_position_halo(0, 1, 0, 1, 0), 0);   /* a racer's own car keeps the brake light's halo only */
+    CHECK_EQ_INT(lamp_flare_position_halo(1, 0, 0, 1, 0), 0);   /* by day nothing is lit */
+    CHECK_EQ_INT(lamp_flare_position_halo(1, 1, 1, 1, 0), 0);   /* braking: the brake entry's halo is the one drawn */
+    CHECK_EQ_INT(lamp_flare_position_halo(1, 1, 0, 0, 0), 0);   /* no tail texels (no mask for them): nothing to glow */
+    CHECK_EQ_INT(lamp_flare_position_halo(1, 1, 0, 1, 1), 0);   /* lit only by the rain by day: texels, no halo */
+}
+
 /* port (traffic_halo): the traffic's halo follows the lit lamps' low light, as the racers' does (dawn, dusk, night), not only the night: setting on and lamps low */
 static void test_traffic_halo_in_low_light(void)
 {
@@ -254,6 +265,7 @@ int main(void)
     test_covered_lamp_drops();
     test_lamp_halo_fades();
     test_traffic_halo_in_low_light();
+    test_traffic_tail_halo_by_night();
     test_far_fade();
     test_blobs();
     test_frame_blobs();

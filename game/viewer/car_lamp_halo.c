@@ -141,7 +141,7 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const 
     const int far_police = far && police_flash_on && police_lights_on(shadow_race, car);   /* the low detail model has no light texels: a far police car flashes by its rectangle */
     const int far_traffic = far && !far_police && traffic_ok;   /* port (traffic_halo): the far model has no lamp texels: the pair of headlights by the car's rectangle, faded by distance */
     if (far && !far_police && !far_traffic) return;
-    FlareLamp lamps[5];
+    FlareLamp lamps[6];   /* brake, reverse, headlight, the position lamp, the siren's red and blue */
     int n = 0;
     const int brake = drive_lamps_lit_entry(car->index, LAMP_BRAKE), reverse = drive_lamps_lit_entry(car->index, LAMP_REVERSE),
               head = drive_lamps_lit_entry(car->index, LAMP_HEADLIGHT);
@@ -149,6 +149,11 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const 
     if (!no_halo && brake != 0) lamps[n++] = (FlareLamp){ brake, 0, { 30, 60, 100 }, 100 };
     if (!no_halo && reverse != 0 && drive_lamps_low(car->index)) lamps[n++] = (FlareLamp){ reverse, 0, { 20, 40, 70 }, 100 };   /* white: softer than the brake's red, which reads on dark paint */
     if (!no_halo && head != 0 && !faces_away(body)) lamps[n++] = (FlareLamp){ head, 0, { 30, 65, 110 }, BIG_REACH_HEADLIGHT };
+    /* port (traffic_halo): a traffic car's tail lights at night are lit as the position entry (not braking): its dim red gets a softer halo than the brake light's */
+    const int traffic = car->index >= shadow_race->finish_cars;
+    const int position = drive_lamps_get_entries().position;
+    if (position != 0 && !far && lamp_flare_position_halo(traffic_ok && traffic, drive_lamps_low(car->index), brake != 0, drive_lamps_has(car->index, LAMP_BRAKE) || drive_lamps_has(car->index, LAMP_POSITION), no_halo))
+        lamps[n++] = (FlareLamp){ position, 0, { 15, 30, 55 }, 100 };
     const int police = police_flash_on && police_lights_on(shadow_race, car);
     const int red = police ? police_lights_own_entry(1) : 0, blue = police ? police_lights_own_entry(0) : 0;
     /* port (Restomod's cars are always the high model): the far model's own texture had its rear lamps red; the high model's lamp texels are a pixel or less at that distance, so a far car seen from behind in low light

@@ -122,6 +122,11 @@ int lamp_flare_radius(int area)
 
 int lamp_flare_traffic_halo(int setting_on, int lamps_low) { return setting_on != 0 && lamps_low != 0; }
 
+int lamp_flare_position_halo(int traffic, int low, int braking, int has_tail, int no_halo)
+{
+    return traffic != 0 && low != 0 && braking == 0 && has_tail != 0 && no_halo == 0;
+}
+
 int lamp_fade_target(int best_percent, int was) { return best_percent >= (was ? LAMP_FADE_KEEP_PERCENT : LAMP_FADE_START_PERCENT) ? 100 : 0; }
 
 int lamp_fade_step(int level, int target, int *miss)
