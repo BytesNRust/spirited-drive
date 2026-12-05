@@ -97,9 +97,9 @@ static void read_road(const Car *car, CrashRoad *r)
 }
 
 /* 0041b414 against one plane; the largest bounce so far is kept. */
-static int32_t touch(RigidBody *b, const int32_t normal[3], const int32_t point[3], int32_t loudest, RbContact *last)
+static int32_t touch(RigidBody *b, const int32_t normal[3], const int32_t point[3], int32_t loudest, RbContact *last, int moon)
 {
-    rb_ground_contact(b, normal, point, last);
+    rb_ground_contact(b, normal, point, last, moon);
     return last->bounce > loudest ? last->bounce : loudest;
 }
 
@@ -118,15 +118,15 @@ static int32_t meet_road(RigidBody *b, const RaceState *race, const Car *car, co
         point[i] = reach * (r->side[i] >> 8) + r->centre[i];
         normal[i] = right ? -r->side[i] : r->side[i];
     }
-    int32_t loudest = touch(b, normal, point, 0, last);
+    int32_t loudest = touch(b, normal, point, 0, last, race->port_lunar_gravity);
     if (n.property == PROPERTY_ROOF) {
         for (int i = 0; i < 3; i++) {
             point[i] = r->up[i] * ROOF_HEIGHT + r->centre[i];
             normal[i] = -r->up[i];
         }
-        loudest = touch(b, normal, point, loudest, last);
+        loudest = touch(b, normal, point, loudest, last, race->port_lunar_gravity);
     }
-    return touch(b, r->up, r->centre, loudest, last);
+    return touch(b, r->up, r->centre, loudest, last, race->port_lunar_gravity);
 }
 
 /* A player's car leaves the controls as they are: turns from the body, no
@@ -404,7 +404,7 @@ void car_crash_tick(Car *car, RaceState *race)
     read_road(car, &r);
     RigidBody b;
     car_get_body(car, &b);
-    rb_step(&b);
+    rb_step(&b, race->port_lunar_gravity);
     RbContact last = { 0, 0, { 0, 0, 0 } };
     const int32_t loudest = meet_road(&b, race, car, &r, &last);
     const int player = car->player >= 0 && car->player < race->humans;
