@@ -37,7 +37,7 @@
 #             WARRIOR_EXPECT=yes (the default) wants it to reach the Warrior (car 11: mark:car=11), no wants the
 #             arrows to go past it (7, then 0). The machines' mode files: WARRIOR_HOST_CFG, WARRIOR_CLIENT_CFG ("key=value ..." for the host's, the
 #             client's restomod.cfg, e.g. "unlock_level=0" for a Warrior off), WARRIOR_HOST_PROFILE=stock gives the host Stock '96 (the client's is
-#             Restomod, and it plays in the host's); the host starts WARRIOR_WAIT ms (25000; ctest net_warrior_host_off: 15000) after the client is seated
+#             Restomod, and it plays in the host's); the host starts WARRIOR_WAIT ms (3000) after the client's last pick reached it (WARRIOR_CLIENT_LAG ms: the client's picks come that much later, a slow machine's)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
@@ -168,8 +168,12 @@ if [ "$mode" = warrior ]; then
     # not take ends the step with the missing mark named in the log ("input script: step N timed out: mark:car=")
     picks=""
     for _ in 1 2; do picks="$picks,900:CLICK:320:195,$(wait_for mark:car= "$step_timeout")"; done
-    host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${WARRIOR_WAIT:-25000}:CLICK:40:450"
-    client="$client,$(wait_for mark:screen=central "$step_timeout"),6000:SHOT:pre$picks,1000:SHOT:picked"
+    # the host starts once the client's last pick has reached it (the host logs mark:opponent=<the car> for each pick the guest makes), not a fixed time after the join: on a slow machine
+    # the picks take longer and a fixed time started the race under them (the client's clicks were lost and its picks never logged). The last pick is the Warrior (car 11) when the host offers
+    # it and the car after the last (0) when not. A pick that never reaches the host ends the step (the wait's own timeout) and the run fails.
+    last=0; [ "${WARRIOR_EXPECT:-yes}" = yes ] && last=11
+    host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),$(wait_for "mark:opponent=$last" "$((step_timeout + ${WARRIOR_CLIENT_LAG:-0} / 1000))"),${WARRIOR_WAIT:-3000}:CLICK:40:450"
+    client="$client,$(wait_for mark:screen=central "$step_timeout"),$((6000 + ${WARRIOR_CLIENT_LAG:-0})):SHOT:pre$picks,1000:SHOT:picked"
 fi
 if [ "$mode" = setup ]; then
     host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
