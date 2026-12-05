@@ -607,7 +607,11 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
         if ((k == SPACE || k == ENTER || clicked) && p.armed) choose(&p, e, unlock, clicked, o);
         else if (k != 0 && p.armed) step(&p, k, e, unlock, o);
         if (clicked) p.released = 0;
-        if (k != 0 || clicked) p.armed = 0, p.rest = 0;
+        /* port: the time asked for is dropped with the key. `ticks` is read only while the screen is not armed, so what
+         * it counts is everything since the last time it was asked -- the whole wait before this key -- and the next
+         * loop would arm the screen again at once, with the key still down: one press taken twice, two rows or two
+         * pages. The other menus' steps ask it here too. */
+        if (k != 0 || clicked) o->ticks(o->ctx), p.armed = 0, p.rest = 0;
         o->music(o->ctx);
     }
     if (p.result != 1) *e = input, *unlock = input_unlock;

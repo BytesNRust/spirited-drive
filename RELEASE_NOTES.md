@@ -23,6 +23,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Network games: a player waiting in the lobby keeps their place.** When the host opened the game again after a race, a guest who had been waiting while the host's game was shut could be dropped from the list after a while although they were still there. They now keep their seat.
 - **Controls Setup: the screens fade like the other menus.** Going from the main Controls Setup screen to a page and back now goes through black, as the other menus do.
 - **Controls Setup: the mouse over Defaults no longer lights Done.** On the Keyboard keys page, the mouse over the lower part of Defaults lit Done, and a click there closed the page. Defaults now lights and does its own job.
+- **Customize Game: one key press moves one row.** On the Customize Game screen the arrow keys moved the focus two rows at a time, skipping every other row, and Page Down turned two pages. Each press now moves one row or one page.
 - Update every computer: the fixes are on both the host and the guests.
 
 ## Always in the workshop
