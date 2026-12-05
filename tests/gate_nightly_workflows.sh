@@ -62,8 +62,8 @@ done
 # Gate: any run other than a queue group's stays one at a time per ref (the schedule's, gate-candidate's)
 grep -vE '^ *#' "$gate" | grep -E '^  group:' | grep -qF '|| github.ref }}' || fail "${wf_gate}'s concurrency group no longer serialises the other runs by ref"
 has "$chk" "  cancel-in-progress: true"
-# a push to main is Main's (main.yml), not this workflow's: pr.yml leaves main out of its push trigger and has no condition on it
-has "$chk" "    branches: ['**', '!main', '!gate-candidate', '!gh-readonly-queue/**']"
+# a push is not this workflow's: a pull request's push started it twice (as a push and as the pull request), neither cancelling the other (the refs differ); a push to main is Main's (main.yml), and it has no condition on it
+grep -v '^ *#' "$chk" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on' | grep -qE '^  push:' && fail "${wf_checks} runs on a push: a pull request's push would run it twice"
 grep -vE '^ *#' "$chk" | grep -q "refs/heads/main" && fail "${wf_checks} still has a condition on a push to main: that is main.yml's"
 grep -vE '^ *#' "$chk" | grep -q "Save the ccache" && fail "${wf_checks} saves a ccache: only Main does (a pull request restores, main.yml saves)"
 for f in "$repo"/.github/workflows/*.yml; do
