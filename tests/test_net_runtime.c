@@ -604,5 +604,5 @@ int main(void)
     test_reopen_keeps_quiet_guest_seat(1);
     test_guest_left_at_zero_answers_no_more();
     test_guest_goodbye_kept();
-    return TEST_REPORT();
+    return TEST_REPORT_GATE("net_runtime");
 }

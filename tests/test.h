@@ -7,12 +7,19 @@
 
 static int test_failures;
 static int test_checks;
+/* the first failing check, file:line and its text, for TEST_REPORT_GATE (a test that is sure its checks carry no CD data) */
+static char test_first_failure[200];
+
+#define TEST_NOTE_FAILURE(...) do { \
+    if (test_first_failure[0] == '\0') snprintf(test_first_failure, sizeof test_first_failure, __VA_ARGS__); \
+} while (0)
 
 #define CHECK(cond) do { \
     test_checks++; \
     if (!(cond)) { \
         test_failures++; \
         fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+        TEST_NOTE_FAILURE("%s:%d: CHECK failed: %s", __FILE__, __LINE__, #cond); \
     } \
 } while (0)
 
@@ -22,6 +29,7 @@ static int test_checks;
     if (a_ != e_) { \
         test_failures++; \
         fprintf(stderr, "%s:%d: %s == %lld, expected %lld\n", __FILE__, __LINE__, #actual, a_, e_); \
+        TEST_NOTE_FAILURE("%s:%d: %s == %lld, expected %lld", __FILE__, __LINE__, #actual, a_, e_); \
     } \
 } while (0)
 
@@ -30,5 +38,10 @@ static int test_checks;
 #define TEST_REPORT() ( \
     fprintf(stderr, "%d checks, %d failures\n", test_checks, test_failures), \
     test_failures == 0 ? 0 : 1)
+
+/* TEST_REPORT, and a failed run also prints its first failing check in a GATE-LOG line (tools/ci_gate_notes.sh puts it in the Gate's public log) */
+#define TEST_REPORT_GATE(name) ( \
+    test_failures == 0 ? 0 : (printf("GATE-LOG: %s: %s\n", (name), test_first_failure), fflush(stdout), 0), \
+    TEST_REPORT())
 
 #endif
