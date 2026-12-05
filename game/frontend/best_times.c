@@ -317,7 +317,7 @@ static void step(Screen *s, uint16_t key, BestTimesState *st, const BestTimesOps
         s->was = s->item;
         s->item = st->plus->focus == BEST_FOCUS_FOOTER ? (s->was < PAGES && s->was != NOTHING ? s->was : DONE) : NOTHING;
         s->changed = 1;
-        if (s->item != NOTHING) move_to(s->item, ops);
+        move_to(s->item, ops);   /* port: into the strip the pointer leaves the footer too (NOTHING's place), or follow() lights the button it was left on */
         pages_changed(s, ops);
     } else if (st->plus && st->plus->focus != BEST_FOCUS_FOOTER && (key == KEY_LEFT || key == KEY_RIGHT)) {
         best_times_pages_step(st->plus, track_of(st), key == KEY_LEFT ? -1 : 1);   /* port (dep55): the field's arrows */
