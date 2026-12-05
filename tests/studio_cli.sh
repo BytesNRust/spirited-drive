@@ -247,8 +247,6 @@ help_flags "fam build" --out --force
 "$studio" track --help | grep -q -- "--piece" || fail "track --help does not list --piece"
 "$studio" car -h | grep -q "car new" || fail "car -h does not list the car forms"
 "$studio" frobnicate --help >/dev/null 2>&1 && fail "an unknown command's --help was accepted"
-grep -q "Geometry cannot be replaced yet" "$(dirname "$0")/../docs/modding.md" && fail "docs/modding.md still says geometry cannot be replaced"
-grep -q "^#### Importing a model" "$(dirname "$0")/../docs/modding.md" || fail "docs/modding.md has no Importing a model section"
 "$studio" car import "$work/ci" >/dev/null 2>"$work/err" && fail "car import with no --obj exited 0"
 grep -q "usage: tnfs-studio car import" "$work/err" || fail "car import with no --obj does not print its usage: $(cat "$work/err")"
 mkdir -p "$work/ci/empty"

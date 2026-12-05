@@ -464,9 +464,29 @@ jobs:
     if: needs.plan.outputs.run == 'true' && needs.plan.outputs.packages == 'true'
     uses: ./.github/workflows/build-test.yml
 
+  # a queue group that changes only docs (tools/gate_plan.sh: run=false) still runs the tests that read a docs file (the ctest label `docs`: the release notes, the README, docs/settings.md and
+  # docs/modding.md): configure and `ctest -L docs`, no build, no CD data. The gate job requires it in that case. Every other run skips it.
+  docs:
+    needs: plan
+    if: github.event_name == 'merge_group' && needs.plan.outputs.run == 'false'
+    name: gate · docs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Configure
+        run: nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: The docs tests
+        run: nix develop -c ctest --test-dir build -L docs --timeout 120 --no-tests=error
+
   gate:
     name: gate
-    needs: [plan, test, test-macos, pictures, pictures-intel, packages]
+    needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -474,7 +494,7 @@ jobs:
         run: |
           # a pull request runs no Gate: every job was skipped, and a copy of this file that runs one there fails here
           if [ "${{ github.event_name }}" = pull_request ]; then
-              for r in "${{ needs.plan.result }}" "${{ needs.test.result }}" "${{ needs.test-macos.result }}" "${{ needs.pictures.result }}" "${{ needs.pictures-intel.result }}" "${{ needs.packages.result }}"; do
+              for r in "${{ needs.plan.result }}" "${{ needs.test.result }}" "${{ needs.test-macos.result }}" "${{ needs.pictures.result }}" "${{ needs.pictures-intel.result }}" "${{ needs.packages.result }}" "${{ needs.docs.result }}"; do
                   test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }
               done
               echo "pull request: the Gate runs in the merge queue"; exit 0
@@ -482,8 +502,8 @@ jobs:
           test "${{ needs.plan.result }}" = success
           # only a night skips: its commit has a green full Gate already
           if [ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: this commit has a green full Gate"; exit 0; fi
-          # a queue group that changes only docs runs nothing (tools/gate_plan.sh, tools/docs_path.sh); the plan itself must have succeeded, so a failed plan still fails above
-          if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.run }}" = false ]; then echo "nothing ran: the group changes only docs"; exit 0; fi
+          # a queue group that changes only docs runs only the docs tests (job docs; tools/gate_plan.sh, tools/docs_path.sh); the plan itself must have succeeded, so a failed plan still fails above
+          if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.run }}" = false ]; then test "${{ needs.docs.result }}" = success; echo "nothing ran but the docs tests: the group changes only docs"; exit 0; fi
           test "${{ needs.test.result }}" = success
           test "${{ needs.pictures.result }}" = success
           # the queue's group is Linux only (macOS is tested after the merge: Validate, and the night's full Gate): its macOS jobs are skipped. Every other run (a push to gate-candidate,

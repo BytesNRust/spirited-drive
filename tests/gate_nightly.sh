@@ -467,11 +467,21 @@ grep -q '^  pull_request_target:' "$ok" && fail "${wf_owner_ok} is on pull_reque
 has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && '${t_gate_full}' || 'Gate' }}"
 has "$gate" "FULL: \${{ github.event_name == 'schedule' || inputs.full }}"
 has "$gate" 'sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"'
-has "$gate" 'a queue group that changes only docs runs nothing'
-has "$gate" 'nothing ran: the group changes only docs'
+has "$gate" 'a queue group that changes only docs runs only the docs tests'
+has "$gate" 'nothing ran but the docs tests: the group changes only docs'
+has "$gate" 'ctest --test-dir build -L docs'
+grep -q "needs\.plan\.outputs\.run == 'false'" "$gate" || fail "the docs job does not run on the plan's run=false"
+# the ctest label `docs` is the tests that read a docs path (*.md, docs/, notes/): the set is named in CMakeLists.txt, and a test that reads one must be in it
+has "$repo/CMakeLists.txt" 'set(TNFS_DOCS_TESTS check_release_notes readme_wording profile_tables profile_tables_sabotage docs_modding)'
+for t in check_release_notes readme_wording profile_tables profile_tables_sabotage docs_modding; do
+    grep -qE "add_test\(NAME $t " "$repo/CMakeLists.txt" || fail "the docs label names $t, which CMakeLists.txt does not register"
+done
+for f in $(cd "$repo" && for g in tests/*.sh tests/*.py; do grep -vE '^[[:space:]]*#' "$g" | grep -qE '(^|[^A-Za-z_.])(README\.md|RELEASE_NOTES\.md|docs/[a-z_]+\.md)' && echo "$g"; done); do   # a script that reads a docs file (not one that names it in a comment) is in the label
+    case $f in tests/gate_nightly*.sh | tests/check_release_notes.sh | tests/docs_modding.sh | tests/readme_wording.py | tests/profile_tables.py | tests/content_menus.sh | tests/mod_install.sh) ;; *) fail "$f names a docs file: add its test to the docs label (CMakeLists.txt) and to this check" ;; esac
+done
 has "$gate" "runner: \${{ fromJSON(needs.plan.outputs.runners) }}"
 has "$gate" "uses: ./.github/workflows/${wf_build_test}"
-has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages]"
+has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs]"
 has "$gate" 'sh tools/gate_base.sh >> "${GITHUB_ENV:?}"'
 has "$gate" 'ref=${RUNNER_TEMP:?}/ref/build/tnfs'
 has "$gate" '[ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]'
