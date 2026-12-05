@@ -507,6 +507,11 @@ if [ "$fail" != 0 ]; then
     fi
     echo "--- load: $(uptime)"
     echo "GATE-LOG: link_loopback $mode: children signalled (signal:count)${kill_note:- none}"
+    # the step a machine's script stopped at (its own WAIT text, the script's words, and the seconds): which mark never came
+    for name in $machines; do
+        stopped=$(grep -a "input script: step [0-9]*: WAIT .* timed out" "$out/$name/log" 2>/dev/null | head -n 1 | sed 's/^input script: //')
+        [ -z "$stopped" ] || echo "GATE-LOG: link_loopback $mode: $name stopped at $stopped"
+    done
 fi
 echo "logs: $out"
 exit $fail
