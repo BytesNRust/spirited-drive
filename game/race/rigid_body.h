@@ -61,7 +61,7 @@ typedef struct {
 /* 0041b414: the body's box against the plane through `point` with unit
  * `normal`: the deepest corner is pushed half way out, bounces off, and a
  * rising body keeps no more speed than its climb allows. */
-void rb_ground_contact(RigidBody *body, const int32_t normal[3], const int32_t point[3], RbContact *contact);
+void rb_ground_contact(RigidBody *body, const int32_t normal[3], const int32_t point[3], RbContact *contact, int moon);
 
 /* 0041c098: two bodies in contact at `point` (world), `normal` unit: the
  * impulse that pushes them apart along the normal, applied to velocity and
@@ -88,7 +88,7 @@ int rb_boxes_touch(const RigidBody *a, const RigidBody *b, const int32_t b_in_a[
 int rb_bodies_separate(RigidBody *a, RigidBody *b, int32_t point[3], int32_t normal[3]);
 
 /* 0041daa0: one tick of free flight: moved by its velocity, slowed, pulled
- * down, and turned by its spin. */
-void rb_step(RigidBody *body);
+ * down, and turned by its spin. `moon` (RaceState's port_lunar_gravity): the pull is the moon's third (track_gravity.h). */
+void rb_step(RigidBody *body, int moon);
 
 #endif
