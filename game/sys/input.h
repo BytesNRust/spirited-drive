@@ -36,6 +36,11 @@ enum {
 /* 00464bd0 (menu_hot_key) on the keys held now: pumps OS events; exits the process when the window is closed. */
 int input_get_key(void);
 
+/* port: a screen or movie that ended on a key calls this: the key input_get_key last gave stays 0 until it has been seen up once, so the
+ * screen that comes next, which reads the same held key, does not take the press as its own (Escape out of the showcase's video closed the
+ * showcase too: its own timer had armed it while the key was still down). A new press of the key is read again. */
+void input_swallow_held(void);
+
 /* input_get_key's: F5's 00464a68 and the joystick for 0043d4c0 (its block, 004fcdcc, 004bb908, its read); NULL
  * none (no sound toggle, no joystick). */
 void input_on_keys(void (*mute)(void),
