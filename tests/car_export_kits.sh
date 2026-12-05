@@ -34,7 +34,7 @@ cmp -s "$work/out/p911/art-generated/dash_masks/dash_mask.png" "$data/dash_masks
 [ -f "$work/out/p911/specs/specs.tsv" ] && [ ! -e "$work/out/wagon/specs/specs.tsv" ] || fail "specs: the 911 has them, the wagon has none"
 grep -q '^stem=WAGON$' "$work/out/wagon/mod.ini" && grep -q '^redistributable=0$' "$work/out/wagon/mod.ini" || fail "the wagon's minimal card"
 for stem in wagon copmust; do   # no engine of the eight to take the sound from: the game's traffic sound, so the card shows no problem
-    grep -q '^sound_from=traffic$' "$work/out/$stem/mod.ini" || fail "the $stem card has no sound_from=traffic"
+    grep -q '^sound_from=warrior$' "$work/out/$stem/mod.ini" || fail "the $stem card has no sound_from=warrior"
 done
 [ -f "$work/out/traffc/specs/specs.tsv" ] && [ -f "$work/out/traffc/art-generated/car_masks/side_mask.png" ] || fail "the Warrior's kit has no specs or draft masks"
 # the drafts are Studio's own: written in the manifest, so the first Convert PSD replaces them instead of keeping them as hand edits

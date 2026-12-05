@@ -102,7 +102,7 @@ static void test_the_sound(void)
     CHECK(l.count >= 2 && strcmp(l.names[0], "tr512_sw.bnk") == 0 && strcmp(l.names[1], "O512mb.bnk") == 0);
     l = banks_of(5, 2);   /* as before */
     CHECK(l.count >= 2 && strcmp(l.names[0], "Vipersw.bnk") == 0 && strcmp(l.names[1], "O911mb.bnk") == 0);
-    {   /* sound_from=traffic (model 11): the traffic car's banks, for the player and for the rival that has it */
+    {   /* sound_from=warrior (model 11): the traffic car's banks, for the player and for the rival that has it */
         CarPiece t;
         memset(&t, 0, sizeof t);
         snprintf(t.id, sizeof t.id, "tsound");

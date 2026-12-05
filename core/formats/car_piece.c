@@ -40,17 +40,18 @@ const char *car_piece_word_of_model(int model)
 }
 
 enum { TRAFFIC_MODEL = 11 };   /* car_load.c's car_model_names[11], "Traffc": race_sound_engine.c's player_banks[11] is traffc.bnk */
-static const char SOUND_TRAFFIC[] = "traffic";
+static const char SOUND_WARRIOR[] = "warrior";   /* the word since the owner's 2026-12-05: the Warrior is the traffic car, race model 11 */
+static const char SOUND_TRAFFIC[] = "traffic";   /* the word before it: a mod that holds it still loads, and Studio writes `warrior` */
 
 int car_piece_sound_model_of_word(const char *word)
 {
-    if (word != NULL && strcmp(word, SOUND_TRAFFIC) == 0) return TRAFFIC_MODEL;
+    if (word != NULL && (strcmp(word, SOUND_WARRIOR) == 0 || strcmp(word, SOUND_TRAFFIC) == 0)) return TRAFFIC_MODEL;
     return car_piece_model_of_word(word);
 }
 
 const char *car_piece_sound_word_of_model(int model)
 {
-    return model == TRAFFIC_MODEL ? SOUND_TRAFFIC : car_piece_word_of_model(model);
+    return model == TRAFFIC_MODEL ? SOUND_WARRIOR : car_piece_word_of_model(model);
 }
 
 /* 1 when `stem` is `own` or 'M' + `own`, whatever the case */
@@ -113,7 +114,7 @@ static void from_ok(const char *key, const char *word, int required, int sound, 
         return;
     }
     if ((sound ? car_piece_sound_model_of_word(word) : car_piece_model_of_word(word)) < 0)
-        report_add(r, "PIECE.FROM", 0, "mod.ini: %s=%s is not supra, diablo, 911, zr1, 512tr, viper, nsx, rx7%s", key, word, sound ? " or traffic" : "");
+        report_add(r, "PIECE.FROM", 0, "mod.ini: %s=%s is not supra, diablo, 911, zr1, 512tr, viper, nsx, rx7%s", key, word, sound ? " or warrior" : "");
 }
 
 static int32_t le32(const uint8_t *p)
