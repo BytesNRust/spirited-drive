@@ -1,0 +1,117 @@
+/* The moon's gravity (track_gravity.h) in the crash model (physics 4, rigid_body.c): a car that crashes while going up takes
+ * longer to come back down with the moon's pull than with the exe's, the player's car and a computer rival alike. Needs the
+ * game's data, skips without it.
+ *   test_lunar_crash SIMDATA_DIR */
+#include "formats/tri.h"
+#include "game/race/car_crash.h"
+#include "game/race/car_load.h"
+#include "game/race/race_sim.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum {
+    CRASH_AT = 1300,                /* race ticks: the cars are under way */
+    LAUNCH = 0x60000,               /* the upward speed the crash starts with */
+    CRASH_TICKS = 8,                /* of the crash model, the car still in the air */
+    PHYSICS_CRASH = 4,
+    SECONDS = 60
+};
+
+static RaceSim sim;
+static CarPdn pdns[2];
+
+static uint8_t *read_file(const char *path, size_t *size)
+{
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) return NULL;
+    uint8_t *data = NULL;
+    long length = fseek(fp, 0, SEEK_END) == 0 ? ftell(fp) : -1;
+    if (length > 0 && fseek(fp, 0, SEEK_SET) == 0 && (data = malloc((size_t)length)) != NULL &&
+        fread(data, 1, (size_t)length, fp) != (size_t)length) {
+        free(data);
+        data = NULL;
+    }
+    fclose(fp);
+    *size = data != NULL ? (size_t)length : 0;
+    return data;
+}
+
+static int load_pdn(CarPdn *pdn, const char *simdata, int model)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/CARFAMS/%s.PDN", simdata, car_model_names[model]);
+    size_t size = 0;
+    uint8_t *file = read_file(path, &size);
+    const int ok = file != NULL && car_pdn_read(pdn, file, size);
+    free(file);
+    return ok;
+}
+
+/* How much upward speed a crashed car has lost after CRASH_TICKS ticks of the crash model (physics 4); -1 without the data, -2 if
+ * the car left the crash model before. slot 0 is the player's car, 1 the computer's. */
+static int speed_lost(const Tri *tri, const char *simdata, int moon, int slot)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/CARSPECS/%s.PBS", simdata, car_model_names[0]);
+    size_t size = 0;
+    uint8_t *file = read_file(path, &size);
+    CarSpecs specs;
+    const int read = file != NULL && car_specs_read(&specs, file, size);
+    free(file);
+    if (!read || !load_pdn(&pdns[0], simdata, 0) || !load_pdn(&pdns[1], simdata, 1)) return -1;
+    RaceEntry entry;
+    memset(&entry, 0, sizeof entry);
+    strcpy(entry.name, "Test");
+    entry.automatic = 1;
+    RaceField field;
+    memset(&field, 0, sizeof field);
+    field.racers = 2;
+    field.race_type = 2;   /* a single race: the computer drives the second car */
+    field.entries[0] = entry;
+    field.entries[1] = entry;
+    field.entries[1].car = 1;
+    field.pdns[0] = &pdns[0], field.pdns[1] = &pdns[1];
+    field.port_lunar_gravity = moon;
+    race_sim_start_field(&sim, tri, "TR5", &specs, &field, 2, 1);
+    Car *car = sim.race.cars[slot];
+    while (sim.race.tick < CRASH_AT) race_sim_tick(&sim, 0);   /* the player stands still */
+    car->velocity_y = LAUNCH;
+    car_crash_hit(car, &sim.race);
+    for (int t = 0; t < CRASH_TICKS; t++) {
+        race_sim_tick(&sim, 0);
+        if (car->physics != PHYSICS_CRASH) return -2;
+    }
+    return LAUNCH - car->velocity_y;
+}
+
+static int check(const Tri *tri, const char *simdata, int slot, const char *who)
+{
+    const int exe = speed_lost(tri, simdata, 0, slot), moon = speed_lost(tri, simdata, 1, slot);
+    printf("%s, crashed going up: %d of its speed lost in %d ticks with the exe's pull, %d on the moon\n", who, exe, CRASH_TICKS, moon);
+    return exe > 0 && moon > 0 && moon * 3 <= exe * 2;   /* the pull is a third; the body's drag is the same in both */
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) {
+        fprintf(stderr, "usage: test_lunar_crash SIMDATA_DIR\n");
+        return 2;
+    }
+    char path[512];
+    snprintf(path, sizeof path, "%s/MISC/TR5.TRI", argv[1]);
+    size_t size = 0;
+    uint8_t *file = read_file(path, &size);
+    Tri tri;
+    if (file == NULL || tri_open(&tri, file, size) != TRI_OK) {
+        printf("skip (no %s)\n", path);
+        free(file);
+        return 0;
+    }
+    int ok = 1;
+    ok &= check(&tri, argv[1], 0, "the player's car");
+    ok &= check(&tri, argv[1], 1, "the computer rival");
+    free(file);
+    return ok ? 0 : 1;
+}
