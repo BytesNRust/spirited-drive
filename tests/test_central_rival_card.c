@@ -599,12 +599,12 @@ static void test_the_rival_stays_a_car_the_race_can_use(void)
     car_registry_clear();
     add("a", "A1");   /* 16 */
     restomod = 1, unlocked = 1, warrior_on = 1;
-    {   /* a single race (2), no edition: Next from the RX-7 (7) reaches the Warrior, Done there: the single race has no Warrior, the rival stays the RX-7 */
-        static const int s[] = { 1 };
+    {   /* a single race (2), no edition: the single race has no Warrior, so the rival's round leaves it out: Next from the RX-7 (7) goes on to car 0 and Done there keeps it */
+        static const int s[] = { 1, 0 };
         static const int16_t h[] = { -1 };
         rival_card("", 2, 3, 7, s, h);
-        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 111);
-        CHECK_EQ_INT(opponent_out, 7);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 0);
+        CHECK_EQ_INT(opponent_out, 0);
         CHECK_EQ_INT(player_car, 3);
     }
     {   /* a single race with an edition that lists an added car: Next from the Diablo (7) to it, Done there: the rival stays the Diablo (a single race's 0..8) */
@@ -620,13 +620,13 @@ static void test_the_rival_stays_a_car_the_race_can_use(void)
         rival_card("diablo,a,rx7", 1, 3, 7, s, h);
         CHECK_EQ_INT(opponent_out, 16);
     }
-    {   /* a head to head with the Warrior as a rival not on offer: Done on its page leaves the old rival */
+    {   /* a head to head with the Warrior as a rival not on offer: the rival's round leaves the Warrior out, Next from the RX-7 goes on to the Diablo */
         warrior_on = 0;
-        static const int s[] = { 1 };
-        static const int16_t h[] = { -1 };
+        static const int s[] = { 1, 0 };
+        static const int16_t h[] = { -1 };   /* (a Warrior page would answer Done) */
         rival_card("", 1, 3, 7, s, h);
-        CHECK(seen_count == 2 && seen[1] == 111);
-        CHECK_EQ_INT(opponent_out, 7);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 0);
+        CHECK_EQ_INT(opponent_out, 0);
         warrior_on = 1;
     }
     {   /* the Warrior locked: the rival Warrior's card still opens its page, and stays the rival */
@@ -662,9 +662,40 @@ static void test_the_rival_stays_a_car_the_race_can_use(void)
     car_registry_clear();
 }
 
+/* owner 2026-12-05 (Warrior rival, option A): the rival's Next / Previous round leaves the Warrior out whenever the rival cannot be the Warrior (the
+ * Warrior Rival Car switch Off, a single race), so Done never silently drops a car stepped to; with the switch On it is in the round. The player's
+ * card's round is unchanged: the Warrior is in it whatever the switch says */
+static void test_the_rival_round_leaves_out_a_warrior_it_cannot_keep(void)
+{
+    car_registry_clear();
+    restomod = 1, unlocked = 1;
+    static const int next_done[] = { 1, 0 }, prev_done[] = { -1, 0 };
+    static const int16_t done[] = { -1 };
+    warrior_on = 0;
+    rival_card("", 1, 3, 7, next_done, done);   /* the switch Off: Next from the RX-7 (7) goes round to car 0 */
+    CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 0);
+    CHECK_EQ_INT(opponent_out, 0);
+    rival_card("", 1, 3, 0, prev_done, done);   /* and Previous from car 0 is the RX-7, not the Warrior */
+    CHECK(seen_count == 2 && seen[0] == 0 && seen[1] == 7);
+    CHECK_EQ_INT(opponent_out, 7);
+    rival_card("", 2, 3, 7, next_done, done);   /* a single race never holds the Warrior: the switch On does not change it */
+    warrior_on = 1;
+    CHECK(seen_count == 2 && seen[1] == 0);
+    rival_card("", 2, 3, 7, next_done, done);
+    CHECK(seen_count == 2 && seen[1] == 0);
+    rival_card("", 1, 3, 7, next_done, done);   /* the switch On, a head to head: the Warrior is in the round and is kept */
+    CHECK(seen_count == 2 && seen[1] == 111);
+    CHECK_EQ_INT(opponent_out, 11);
+    warrior_on = 0;
+    carousel("", 1, 7, next_done, done);   /* the player's card, the switch Off: Next from the RX-7 still reaches the Warrior */
+    CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 111);
+    warrior_on = 1;
+}
+
 int main(void)
 {
     test_the_rival_card_and_the_warrior();
+    test_the_rival_round_leaves_out_a_warrior_it_cannot_keep();
     test_the_rival_stays_a_car_the_race_can_use();
     test_the_carousel();
     test_the_warriors_page_with_no_edition();
