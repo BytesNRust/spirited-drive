@@ -273,6 +273,7 @@ void link_give_up(void)
     static const RaceNetGiveUpOps ops = { NULL, close_session, leave, shut_down };
     net_return_leaving(1);
     race_net_give_up(&ops, &g);
+    memset(L->lost, 0, sizeof L->lost);   /* port: with the stand-ins it clears */
     net_return_leaving(0);
     L->unknown_4bcb94 = g.unknown_4bcb94, menu_words.intro_seen = g.close.unknown_4fbb0c;
     menu_words.link_game = g.close.play, L->unknown_4bc6ac = g.close.unknown_4bc6ac;
@@ -342,6 +343,7 @@ int link_reopen_alone(void)
     link_shut_down();
     lobby_rules_forget();   /* the next guest is sent the rules */
     memset(L->stand_ins, 0, sizeof L->stand_ins);
+    memset(L->lost, 0, sizeof L->lost);
     race_net_clear_flags(L->flags_a, L->flags_b);
     RaceNetReopen r = { menu_words.link_lost, (int16_t)L->unknown_4bc6ac, L->joined, L->counted, L->counts, L->queue.head, L->queue.tail, L->queue.count,
                         L->state };
