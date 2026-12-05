@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh: main's required check "gate" counts only a run that a push started), in the merge queue (merge_group) and by hand; ctest with the CD data in Release (5 shards) and with
+# The gate in CI: on a push to gate-candidate (tools/gate_candidate.sh), in the merge queue (queue.yml calls it on a merge_group), in the night (nightly.yml calls it) and by hand; ctest with the CD data in Release (5 shards) and with
 # AddressSanitizer + UndefinedBehaviorSanitizer (12 shards; a queue group runs the sanitizers only, in 8, without the slow tests: tools/gate_plan.sh), on Linux and, when asked, on macOS too (inputs.macos; 2 test and 3 sanitizer shards there), split by cost (tools/ci_shards.py, tests/ci/costs-*.txt); the pictures are checked on Linux and, without the menus, on an Intel Mac; the job "gate" is the one check to require:
-# main's ruleset wants it green on the pushed commit, so it passes only with every job (macOS among them, outside the queue), and no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
+# The job `gate` is the join of this file: green only with every job (macOS among them, outside the queue). Main's ruleset requires `result` (queue.yml, pr.yml), which takes this call in; no other workflow may name a job "gate" (tests/cd_data_fetch.sh).
 # The queue's group runs on Linux only (release, ASan/UBSan and the pictures; the Linux and Windows Checks run beside it): GitHub Free allows 5 macOS jobs at once, and a group that waited for them took an hour.
 # macOS is tested after the merge by Validate (validate.yml, by hand on a commit), by the night's full Gate, and by a push to gate-candidate, which keeps its Macs; release.yml asks for the queue's Gate and for one of them (macos-main.yml only builds and saves the macOS caches).
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made
@@ -18,12 +18,8 @@ on:
   # "Expected-Menus:" lines
   push:
     branches: [gate-candidate]
-  # a pull request only REPORTS the check "gate" (every job is skipped, see the job gate): the queue wants the check on the PR before it takes it, and the real Gate runs on the queue's group.
-  # No secrets and no environment cd-data on this path: the plan job and every job behind it are skipped, and cd-data takes only main, the queue's branches and gate-candidate.
-  pull_request:
-  # the merge queue's group (a branch gh-readonly-queue/main/..., made by GitHub): the same Gate as a push, with the group's base_sha as the pictures' reference
-  merge_group:
-    types: [checks_requested]
+  # the merge queue's group and the night are not triggers of this file: queue.yml (merge_group) and nightly.yml call it (workflow_call), and what they call keeps the caller's event, so the plan and the jobs below still
+  # see merge_group. No pull request runs it any more: the pull request's check is pr.yml's `result`.
   # the Nightly (nightly.yml, every night at 05:17 UTC on main) calls it with full on: the full Gate is a part of the night now, and no longer has a schedule of its own
   workflow_call:
     inputs:
@@ -36,6 +32,11 @@ on:
       macos:
         type: boolean
         default: true
+    secrets:
+      CD_AGE_KEY:
+        required: true
+      CD_REPO_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       full:

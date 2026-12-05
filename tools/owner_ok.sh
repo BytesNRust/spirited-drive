@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The check "owner-ok" (owner-ok.yml): a pull request that carries the label needs-owner is held. Every agent and the owner use one GitHub account, so GitHub cannot say who approved:
+# The check "owner-ok" (the job owner ok of pr.yml and queue.yml): a pull request that carries the label needs-owner is held. Every agent and the owner use one GitHub account, so GitHub cannot say who approved:
 # the owner's OK is the absence of the label, which only the owner takes off (a team rule, not something GitHub enforces). The label is read live from GitHub, not from the event:
 # a run that ends late cannot report an older label set. A label that cannot be read holds the PR (never passed on a doubt). In the merge queue (merge_group) the check only reports:
 # the PR was checked when it entered the queue, and a label put on after that does not pull it out (take it out of the queue by hand).

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Is a pull request a docs-only change, as a line for GITHUB_OUTPUT: docs_only=true or docs_only=false (checks.yml's job "changes"). Docs-only means every file the pull request changes is
+# Is a pull request a docs-only change, as a line for GITHUB_OUTPUT: docs_only=true or docs_only=false (pr.yml's job "changes"). Docs-only means every file the pull request changes is
 # a *.md file or under docs/ or notes/: what the push trigger's paths-ignore leaves out. The three required Checks jobs (linux, macos, windows) then skip, and a skipped job counts as passed
 # for a required check; a pull request with paths-ignore would not report them at all, and the queue would not take it. Anything else is false: a run that is not a pull request (the merge
 # queue's group, by hand), no file list, an empty list, a list that cannot be read. A doubt runs the Checks.

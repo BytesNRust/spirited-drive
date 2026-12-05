@@ -18,13 +18,13 @@ wf_gate=$(name gate_workflow) &&
     wf_nightly=$(name nightly_workflow) &&
     wf_nchecks=$(name nightly_checks_workflow) &&
     wf_macos_main=$(name macos_main_workflow) &&
-    wf_owner_ok=$(name owner_ok_workflow) &&
+    wf_queue=$(name queue_workflow) &&
     wf_build_test=$(name build_test_workflow) &&
     t_gate_full=$(name gate_full_title) &&
     t_validate_slow=$(name validate_slow_title) &&
     l_nightly=$(name nightly_label) || { echo "gate_nightly: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
-export wf_gate wf_checks wf_release wf_validate wf_nightly wf_nchecks wf_macos_main wf_owner_ok wf_build_test   # the made-up gh's below read them
-for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_nchecks" "$wf_macos_main" "$wf_owner_ok" "$wf_build_test"; do
+export wf_gate wf_checks wf_release wf_validate wf_nightly wf_nchecks wf_macos_main wf_queue wf_build_test   # the made-up gh's below read them
+for f in "$wf_gate" "$wf_checks" "$wf_release" "$wf_validate" "$wf_nightly" "$wf_nchecks" "$wf_macos_main" "$wf_queue" "$wf_build_test"; do
     [ -f "$repo/.github/workflows/$f" ] || fail "tests/ci/workflows.txt names $f, which is not in .github/workflows"
 done
 sha=1111111111111111111111111111111111111111
@@ -160,9 +160,8 @@ echo "$*" >> "$W/asked"
 case "$*" in
 *"-w ${wf_nightly}"*"--commit"*) echo "${FAKE_NIGHTLY-0}" ;;
 *"-w ${wf_validate}"*) echo "${FAKE_MAC-0}" ;;
-*"-w ${wf_checks} -e merge_group"*) echo "${FAKE_CHECKS_QUEUE-0}" ;;
 *"-w ${wf_checks}"*) echo "${FAKE_CHECKS:-0}" ;;
-*"-w ${wf_gate} -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;
+*"-w ${wf_queue} -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;
 *"--branch gate-candidate"*) echo "${FAKE_CANDIDATE-0}" ;;
 *"--commit"*) [ -z "${FAKE_TITLES:-}" ] || echo "$FAKE_TITLES" ;;
 *) [ -z "${FAKE_NIGHT:-}" ] || echo "$FAKE_NIGHT" ;;
@@ -200,24 +199,26 @@ release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
 [ $rc -eq 2 ] || fail "an answer that is no count passed for green Checks (status $rc): $out"
-# the queue's group is Linux only: its Gate and Checks, and macOS green from a Validate run (or the Macs of a full Gate)
-release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 FAKE_MAC=1
+# the queue's run (queue.yml, which calls the Gate) is Linux only: its release tests come from a PR run by hand (or the night), and macOS green from a Validate run (or the Macs of a full Gate)
+release FAKE_QUEUE=1 FAKE_CHECKS=1 FAKE_MAC=1
 [ $rc -eq 0 ] || fail "the queue's Gate and Checks and a green Validate are status $rc: $out"
-for word in "-w ${wf_gate} -e merge_group --commit $sha --status success" "-w ${wf_checks} -e merge_group --commit $sha --status success" "-w ${wf_validate} --commit $sha --status success"; do
+for word in "-w ${wf_queue} -e merge_group --commit $sha --status success" "-w ${wf_checks} -e workflow_dispatch --commit $sha --status success" "-w ${wf_validate} --commit $sha --status success"; do
     grep -qF -e "$word" "$work/asked" || fail "gh was not asked with '$word': $(cat "$work/asked")"
 done
-release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1
+release FAKE_QUEUE=1 FAKE_CHECKS=1
 [ $rc -eq 1 ] || fail "released with no macOS run on the commit (status $rc): $out"
 printf '%s\n' "$out" | grep -q 'no green macOS' || fail "a missing macOS run is not said: $out"
 printf '%s\n' "$out" | grep -qF 'gh workflow run '"${wf_validate}"' --ref vX.Y.Z' || fail "the refusal does not give the command that runs Validate on the tag: $out"
 grep -q 'workflow run' "$work/asked" && fail "the check dispatched a workflow itself (a backtick in its message ran as a command): $(cat "$work/asked")"
-release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 "FAKE_TITLES=${t_gate_full}"
+release FAKE_QUEUE=1 FAKE_CHECKS=1 "FAKE_TITLES=${t_gate_full}"
 [ $rc -eq 0 ] || fail "the Macs of a full Gate do not count for macOS (status $rc): $out"
+release FAKE_QUEUE=1 FAKE_MAC=1 FAKE_NIGHTLY=1
+[ $rc -eq 0 ] || fail "the Nightly on the commit gives the release tests and the Macs, with the queue's run (status $rc): $out"
 release FAKE_QUEUE=1 FAKE_MAC=1
 [ $rc -eq 1 ] || fail "released with no Checks run (status $rc): $out"
-release FAKE_CHECKS_QUEUE=1 FAKE_MAC=1
+release FAKE_CHECKS=1 FAKE_MAC=1
 [ $rc -eq 1 ] || fail "released with no Gate (status $rc): $out"
-release FAKE_QUEUE=1 FAKE_CHECKS_QUEUE=1 FAKE_MAC=x
+release FAKE_QUEUE=1 FAKE_CHECKS=1 FAKE_MAC=x
 [ $rc -eq 2 ] || fail "an answer that is no count passed for macOS (status $rc): $out"
 
 # the pictures' reference and the menus meant to differ (gate_base.sh), in a scratch repository: old - mid (a menu meant to differ) - main - batch (another)
@@ -388,9 +389,10 @@ gate=$repo/.github/workflows/${wf_gate}
 rel=$repo/.github/workflows/${wf_release}
 bt=$repo/.github/workflows/${wf_build_test}
 has() { grep -qF -e "$2" "$1" || fail "$(basename "$1") has no '$2'"; }
-has "$gate" "  merge_group:"
-# a pull request only reports "gate": no job runs on it (so none reaches the environment cd-data or a secret), and a copy of the file that runs one there fails the job gate
-has "$gate" "  pull_request:"
+# gate.yml is called by queue.yml (the queue) and nightly.yml; it has no trigger of a pull request or of the queue itself (a pull request has pr.yml, whose `result` main requires)
+grep -vE '^ *#' "$gate" | grep -qE '^  (merge_group|pull_request):' && fail "${wf_gate} starts on a pull request or a merge group itself: queue.yml and pr.yml are the triggers"
+has "$gate" "  workflow_call:"
+# a copy of the file that runs a job on a pull request (it has none now) still fails the job gate
 # a failed plan is a red gate on the queue's group: after the pull request's early exit, the job gate wants the plan's success, and every job's result
 awk '/if \[ "\$\{\{ github.event_name \}\}" = pull_request \]; then/ { pr = 1 } pr && /^          fi$/ { fi = 1; next } fi && /test "\$\{\{ needs.plan.result \}\}" = success/ { ok = 1 } END { exit !ok }' "$gate" || fail "${wf_gate}'s job gate does not want the plan's success after the pull request exit"
 has "$gate" "    if: github.event_name != 'pull_request'"
@@ -404,7 +406,6 @@ done
 has "$gate" "MACOS: \${{ github.event_name == 'push' || inputs.macos }}"
 has "$gate" "BASE_SHA: \${{ github.event.merge_group.base_sha }}"
 has "$gate" "needs.plan.outputs.packages == 'true'"
-has "$repo/.github/workflows/${wf_checks}" "  merge_group:"
 chk=$repo/.github/workflows/${wf_checks}
 # the link game's Warrior cases run in Nightly Checks only, never in the Gate: one job there holds the CD's data, runs the script and prints no test's output
 nightly=$repo/.github/workflows/${wf_nchecks}
@@ -428,9 +429,8 @@ for f in "$repo"/.github/workflows/*.yml; do
     fi
 done
 # a queue group's run is keyed on its commit, not its ref: the queue reuses a group's branch name when a PR is queued again, and an older group's run still going held the new group's run pending
-has "$chk" "  group: checks-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
+has "$chk" "  group: pr-\${{ github.ref }}"
 has "$gate" "  group: gate-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
-has "$repo/.github/workflows/${wf_owner_ok}" "  group: owner-ok-\${{ github.event.pull_request.number || github.sha }}"
 # every workflow that runs on merge_group and has a concurrency group names the commit in it for that event, never the ref alone
 for f in "$repo"/.github/workflows/*.yml; do
     grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
@@ -439,8 +439,7 @@ for f in "$repo"/.github/workflows/*.yml; do
 done
 # Gate: any run other than a queue group's stays one at a time per ref (the schedule's, gate-candidate's)
 grep -vE '^ *#' "$gate" | grep -E '^  group:' | grep -qF '|| github.ref }}' || fail "${wf_gate}'s concurrency group no longer serialises the other runs by ref"
-has "$chk" "  cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
-has "$repo/.github/workflows/${wf_owner_ok}" "  cancel-in-progress: \${{ github.event_name != 'merge_group' }}"
+has "$chk" "  cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}"
 for f in "$repo"/.github/workflows/*.yml; do
     # a workflow that cancels in progress and runs on merge_group must not cancel that event's run
     grep -vE '^ *#' "$f" | grep -q '^  merge_group:' || continue
@@ -457,13 +456,98 @@ done
 # mac · build: a pull request's Mac, build and warnings only (no tests, not required), skipped on docs-only; it must not run in the queue or on main
 awk '$0 == "  mac-build:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    name: mac · build$/ { a = 1 } on && /^    needs: changes$/ { b = 1 } on && /^    if: .*github\.event_name == .pull_request. .*docs_only/ { c = 1 } on && /ctest/ { d = 1 } END { exit !(a && b && c && !d) }' "$chk" ||
     fail "${wf_checks}'s job mac-build is not named 'mac · build', does not wait for changes, does not run on pull_request only and skip docs-only, or runs tests"
-ok=$repo/.github/workflows/${wf_owner_ok}
-has "$ok" "  pull_request:"
-has "$ok" "  merge_group:"
-has "$ok" "    name: owner-ok"
-has "$ok" 'run: sh tools/owner_ok.sh'
-# pull_request_target started no job on main (startup_failure, 2026-12-03): it stays out of this file until that is understood
-grep -q '^  pull_request_target:' "$ok" && fail "${wf_owner_ok} is on pull_request_target again"
+# owner ok is a job of pr.yml (on a pull request only; a label change runs the workflow again) and of queue.yml (it only reports there), both through tools/owner_ok.sh; no workflow of its own
+[ ! -e "$repo/.github/workflows/owner-ok.yml" ] || fail "owner-ok.yml is still there: owner ok is a job of pr.yml and queue.yml"
+has "$chk" "    types: [opened, reopened, synchronize, labeled, unlabeled]"
+has "$chk" "  owner-ok:"
+has "$chk" "    name: owner ok"
+has "$chk" "    if: github.event_name == 'pull_request'"
+has "$chk" 'run: sh tools/owner_ok.sh'
+grep -vE '^ *#' "$chk" | grep -q 'pull_request_target' && fail "${wf_checks} is on pull_request_target"   # it started no job on main (startup_failure, 2026-12-03)
+# the required check: `result` in pr.yml and in queue.yml (one name for both moments), and no other job of them is named like the old required ones
+qu=$repo/.github/workflows/${wf_queue}
+for f in "$chk" "$qu"; do
+    awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    name: result$/ { n = 1 } on && /^    if: always\(\)$/ { a = 1 } END { exit !(n && a) }' "$f" ||
+        fail "$(basename "$f") has no job result named 'result' that runs always()"
+done
+awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[changes, linux, windows, docs, owner-ok\]/ { f = 1 } on && /run: sh tools\/pr_result.sh/ { r = 1 } END { exit !(f && r) }' "$chk" || fail "${wf_checks}'s result does not need changes, linux, windows, docs and owner-ok and run tools/pr_result.sh"
+# pr.yml's job docs: a docs-only pull request runs the tests that read docs (no build, no CD data); skipped on anything else, and only when changes succeeded
+awk '$0 == "  docs:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    name: docs · tests$/ { a = 1 } on && /^    needs: changes$/ { b = 1 } on && /^    if: .*needs\.changes\.result == .success. && needs\.changes\.outputs\.docs_only == .true./ { c = 1 } on && /ctest --test-dir build -L docs/ { d = 1 } on && /--build|cmake --build|cd-data|secrets/ { e = 1 } END { exit !(a && b && c && d && !e) }' "$chk" ||
+    fail "${wf_checks}'s job docs is not 'docs · tests', does not wait for changes, does not run only on a succeeded docs-only changes, does not run ctest -L docs, or builds or takes the CD data"
+# result runs tools/pr_result.sh from the repository: it must check out first (a job without a checkout cannot open the script, and result would be red on every pull request)
+awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /uses: actions\/checkout@[0-9a-f]{40}/ { co = NR } on && /run: sh tools\/pr_result.sh/ { run = NR } END { exit !(co && run && co < run) }' "$chk" ||
+    fail "${wf_checks}'s result does not check out (a pinned actions/checkout) before it runs tools/pr_result.sh"
+has "$qu" "  merge_group:"
+has "$qu" "    uses: ./.github/workflows/${wf_gate}"
+has "$qu" "  owner-ok:"
+has "$qu" 'run: sh tools/owner_ok.sh'
+has "$qu" "    needs: [owner-ok, linux]"
+grep -vE '^ *#' "$qu" | grep -qE '^  (push|pull_request|pull_request_target|schedule|workflow_dispatch):' && fail "${wf_queue} has a trigger other than the merge queue"
+# the CD data's secrets exist only in the environment cd-data: a called job gets one only when its caller passes it by name (unpassed it is an empty string, with no error). The callees declare both as required (a missing one fails loudly), every caller that
+# runs on main or the queue passes both by name and nothing more (never `inherit`), and no pull request's workflow passes them (a pull request's code must never be handed the key)
+for callee in "$gate" "$repo/.github/workflows/${wf_validate}" "$repo/.github/workflows/${wf_nchecks}"; do
+    awk '/^  workflow_call:/ { on = 1; next } /^  [a-z_]+:/ { on = 0 } on && /^    secrets:/ { s = 1 } on && /^      CD_AGE_KEY:/ { k = 1; want = 1; next } on && /^      CD_REPO_TOKEN:/ { t = 1; want = 1; next } want && /required: true/ { r++; want = 0 } END { exit !(s && k && t && r == 2) }' "$callee" ||
+        fail "$(basename "$callee") does not declare CD_AGE_KEY and CD_REPO_TOKEN as required secrets of its workflow_call"
+done
+passes() {   # passes FILE JOB: JOB's call passes CD_AGE_KEY and CD_REPO_TOKEN by name, and only them
+    awk -v job="  $2:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    secrets:/ { s = 1; ins = 1; next } on && ins && /^      CD_AGE_KEY: \$\{\{ secrets\.CD_AGE_KEY \}\}/ { k = 1; next } on && ins && /^      CD_REPO_TOKEN: \$\{\{ secrets\.CD_REPO_TOKEN \}\}/ { t = 1; next } on && ins && /^      [A-Za-z_]+:/ { bad = 1 } on && ins && /^    [a-z]/ { ins = 0 } END { exit !(s && k && t && !bad) }' "$1"
+}
+passes "$qu" linux || fail "${wf_queue}'s call of gate.yml does not pass CD_AGE_KEY and CD_REPO_TOKEN by name (and only them)"
+grep -vE '^ *#' "$qu" | grep -q 'secrets: inherit' && fail "${wf_queue} hands every secret to the call"
+awk '/^  linux:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      macos: false/ { f = 1 } END { exit !f }' "$qu" || fail "${wf_queue} does not pass macos: false (the input's default is on: the queue's group would run the Macs)"
+grep -vE '^ *#' "$chk" | grep -qE 'secrets\.CD_|secrets:|CD_AGE_KEY|CD_REPO_TOKEN|cd-data' && fail "${wf_checks} (a pull request's workflow) names the CD data's secrets or environment"
+grep -vE '^ *#' "$qu" | grep -qE '^  group:' && fail "${wf_queue} has a concurrency group of its own: gate.yml's keys the group on the queue's commit"
+awk '/^  linux:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: write/ { f = 1 } END { exit !f }' "$qu" || fail "${wf_queue}'s call of gate.yml does not grant actions: write (its cancel step)"
+[ "$(grep -vE '^ *#' "$qu" | grep -c 'issues: write')" -eq 0 ] || fail "${wf_queue} grants issues: write"
+# main's ruleset asks for a check named "result": any workflow's job of that name would satisfy it, so only pr.yml and queue.yml have one (a job's check is its `name:`, or its key when it has none)
+for f in "$repo"/.github/workflows/*.yml; do
+    n=$(grep -vE '^ *#' "$f" | awk '/^    name:/ { v = $0; sub(/^    name:[[:space:]]*/, "", v); gsub(/["'"'"']/, "", v); sub(/[[:space:]]+$/, "", v); if (v == "result") c++ } END { print c + 0 }')
+    k=$(grep -vE '^ *#' "$f" | awk '/^  result:[[:space:]]*$/ { on = 1; has = 0; next } /^  [a-z][a-z0-9-]*:[[:space:]]*$/ { if (on && !has) c++; on = 0 } on && /^    name:/ { has = 1 } END { if (on && !has) c++; print c + 0 }')
+    case $(basename "$f") in
+        "${wf_checks}" | "${wf_queue}") [ "$n" -eq 1 ] && [ "$k" -eq 0 ] || fail "$(basename "$f") has not exactly one job named result ($n named, $k by its key)" ;;
+        *) [ "$n" -eq 0 ] && [ "$k" -eq 0 ] || fail "$(basename "$f") has a job named result: it would satisfy main's required check" ;;
+    esac
+done
+# the workflow's jobs of the old required checks are renamed with them: nothing but gate.yml's join is named gate, and nothing else is named result
+# tools/pr_result.sh, the verdict of pr.yml's result
+presult() {   # presult ENV...: pr_result.sh's status in $rc, its words in $out
+    out=$(env -u EVENT -u REF -u CHANGES -u LINUX -u WINDOWS -u DOCS -u OWNER_OK -u DOCS_ONLY "$@" sh "$repo/tools/pr_result.sh" 2>&1)
+    rc=$?
+}
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=success
+[ $rc -eq 0 ] || fail "a pull request with every job green is red (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=skipped WINDOWS=skipped DOCS=success OWNER_OK=success
+[ $rc -eq 0 ] || fail "a docs-only pull request is red (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=skipped WINDOWS=success DOCS=skipped OWNER_OK=success
+[ $rc -eq 1 ] || fail "a skipped linux job passed for a pull request that is not docs-only (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=failure DOCS=skipped OWNER_OK=success
+[ $rc -eq 1 ] || fail "a red windows passed (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=failure
+[ $rc -eq 1 ] || fail "a pull request that carries needs-owner passed (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=skipped WINDOWS=skipped DOCS=success OWNER_OK=failure
+[ $rc -eq 1 ] || fail "a docs-only pull request that carries needs-owner passed (status $rc): $out"
+presult EVENT=pull_request CHANGES=failure DOCS_ONLY= LINUX=skipped WINDOWS=skipped DOCS=skipped OWNER_OK=success
+[ $rc -eq 1 ] || fail "a failed changes job passed (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=cancelled WINDOWS=success DOCS=skipped OWNER_OK=success
+[ $rc -eq 1 ] || fail "a cancelled linux job passed (status $rc): $out"
+presult EVENT=push REF=refs/heads/some-branch CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 0 ] || fail "a branch push (linux only) is red (status $rc): $out"
+presult EVENT=push REF=refs/heads/some-branch CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 1 ] || fail "a branch push that ran windows passed (a job ran that should not have) (status $rc): $out"
+presult EVENT=push REF=refs/heads/main CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 0 ] || fail "a push to main with linux and windows green is red (status $rc): $out"
+presult EVENT=push REF=refs/heads/main CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 1 ] || fail "a push to main without windows passed (status $rc): $out"
+presult EVENT=workflow_dispatch REF=refs/heads/x CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 0 ] || fail "a run by hand with linux and windows green is red (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=success
+[ $rc -eq 1 ] || fail "a docs-only pull request that ran linux passed: the jobs must match what the plan said (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=skipped WINDOWS=skipped DOCS=failure OWNER_OK=success
+[ $rc -eq 1 ] || fail "a docs-only pull request whose docs tests failed passed (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=skipped WINDOWS=skipped DOCS=skipped OWNER_OK=success
+[ $rc -eq 1 ] || fail "a docs-only pull request whose docs tests were skipped passed (status $rc): $out"
+presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=success OWNER_OK=success
+[ $rc -eq 1 ] || fail "a pull request with code that ran the docs job passed: the jobs must match what the plan said (status $rc): $out"
 has "$gate" "run-name: \${{ (github.event_name == 'schedule' || inputs.full) && '${t_gate_full}' || 'Gate' }}"
 has "$gate" "FULL: \${{ github.event_name == 'schedule' || inputs.full }}"
 has "$gate" 'sh tools/gate_plan.sh >> "${GITHUB_OUTPUT:?}"'
@@ -710,7 +794,8 @@ done
 has "$ngt" 'name: Nightly'
 has "$ngt" "    - cron: '17 5 * * *'"
 for call in gate nightly-checks validate; do has "$ngt" "    uses: ./.github/workflows/$call.yml"; done
-grep -v '^ *#' "$ngt" | grep -qE 'secrets:' && fail "nightly.yml passes secrets: the cd-data environment's jobs get theirs themselves"
+for call in full-gate checks validate; do passes "$ngt" "$call" || fail "nightly.yml's job $call does not pass CD_AGE_KEY and CD_REPO_TOKEN by name (and only them)"; done
+grep -v '^ *#' "$ngt" | grep -q 'secrets: inherit' && fail "nightly.yml hands every secret to a call"
 has "$ngt" '      full: true'
 has "$ngt" '      leaks: true'
 has "$ngt" '      slow: true'
