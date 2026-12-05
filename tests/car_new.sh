@@ -51,7 +51,7 @@ diff -r "$p" "$work/q" >/dev/null 2>&1 || fail "--template DVIPER gives another 
 # 2a. a port data folder that is not there: the piece is still made, and the warning names the option that sets the folder
 "$studio" car new --template viper --id test-car --stem TESTCAR --out "$work/n" --data "$orig" --port-data "$work/no-such-port-data" >"$work/log" 2>"$work/err" ||
     fail "car new with no port data failed"
-grep -q "no port data at $work/no-such-port-data" "$work/err" && grep -q -- "--port-data" "$work/err" || fail "the no-port-data warning does not name --port-data: $(cat "$work/err")"
+grep -q "no port data at .*no-such-port-data" "$work/err" && grep -q -- "--port-data" "$work/err" || fail "the no-port-data warning does not name --port-data: $(cat "$work/err")"
 [ -f "$work/n/mod.ini" ] || fail "no piece was made without port data"
 
 # 2b. port (dep59 step 3): a plain card.png of 309x166 (the IHDR's width and height, big-endian at bytes 16 and 20), the same bytes

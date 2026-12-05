@@ -262,7 +262,8 @@ if [ -n "$(find_one DVIPER.CFM)" ]; then
     grep -q "wheel_fl" "$work/err" || fail "an OBJ with no wheels is not explained: $(cat "$work/err")"
     cmp -s "$work/ci/before.CFM" "$work/ci/p/SIMDATA/CARFAMS/IMPTEST.CFM" || fail "a refused import changed the CFM"
     "$studio" car import "$work/ci/p" --obj "$fixture/car.obj" --data "$orig" >"$work/out" 2>&1 || fail "car import of the test car: $(cat "$work/out")"
-    grep -q "try it: tnfs --mods $work/ci/p --car import-test" "$work/out" || fail "car import does not say how to try it: $(cat "$work/out")"
+    # the folder as the studio writes it: a native Windows one prints C:\... for the MSYS /tmp/..., so only its tail is matched
+    grep -q "try it: tnfs --mods .*ci.p --car import-test" "$work/out" || fail "car import does not say how to try it: $(cat "$work/out")"
     "$studio" validate "$work/ci/p" >"$work/v.out" 2>&1 || fail "validate refused the imported piece: $(cat "$work/v.out")"
     grep -q "no findings" "$work/v.out" || fail "validate found something in the imported piece: $(cat "$work/v.out")"
     "$studio" unpack "$work/ci/p/SIMDATA/CARFAMS/IMPTEST.PDN" "$work/ci/pdn" >/dev/null 2>&1 || fail "the imported piece's PDN does not unpack"
