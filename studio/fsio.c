@@ -11,12 +11,21 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <windows.h>
 #define make_dir(path) _mkdir(path)
 #define remove_dir(path) _rmdir(path)
+/* rename() on Windows fails when `to` is there: this one replaces it, as rename() does elsewhere */
+static int replace_file(const char *from, const char *to)
+{
+    if (MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return 0;
+    errno = EACCES;
+    return -1;
+}
 #else
 #include <unistd.h>
 #define make_dir(path) mkdir((path), 0777)
 #define remove_dir(path) rmdir(path)
+#define replace_file(from, to) rename((from), (to))
 #endif
 
 enum { MAX_PATH_BYTES = 1024, MAX_DEPTH = 16, MAX_FILE_BYTES = 1 << 30 };
@@ -56,6 +65,9 @@ static int make_parents(const char *path)
     strcpy(buf, path);
     for (char *p = buf + 1; *p; ++p) {
         if (*p != '/') continue;
+#ifdef _WIN32
+        if (p == buf + 2 && buf[1] == ':') continue;   /* "C:" is a drive, not a folder to make */
+#endif
         *p = '\0';
         if (make_dir(buf) != 0 && errno != EEXIST) return 0;
         *p = '/';
@@ -216,7 +228,7 @@ int fsio_write_atomic(const char *path, const uint8_t *data, size_t size, Exchan
     char temp[MAX_PATH_BYTES];
     if ((size_t)snprintf(temp, sizeof temp, "%s.tmp", path) >= sizeof temp) { exchange_fail(err, "%s: path too long", path); return 0; }
     if (!fsio_write_file(temp, data, size, 1, err)) return 0;
-    if (rename(temp, path) != 0) {
+    if (replace_file(temp, path) != 0) {
         exchange_fail(err, "%s: cannot replace: %s", path, strerror(errno));
         remove(temp);
         return 0;
