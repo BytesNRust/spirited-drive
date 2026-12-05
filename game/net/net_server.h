@@ -157,6 +157,7 @@ typedef struct {
     void (*trace)(void *ctx, const char *name, const int32_t *word, int32_t flagged);  /* 0047f244(name, word, 0, 0, flagged, 0) */
     /* the driver's +0x54 (eax handle, edx address, ebx message, ecx out, the size on the stack); its eax unused */
     int32_t (*driver_send)(void *ctx, uint32_t handle, uint8_t *address, int32_t message, uint8_t *out, int32_t size);
+    const NetQueue *open;   /* port: the open packet connections: a link count above 0 with none open is stale, and the session receives for itself */
 } NetPollOps;
 
 /* 00478c14 (cdecl (session), from 00478db4's walk of the sessions'

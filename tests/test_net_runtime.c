@@ -474,9 +474,10 @@ static void test_reopen_keeps_guest(void)
 
 /* a guest that heard nothing while the host's game was shut (its own count of the host's pulses ran out) still answers the pulses of the reopened game: the host
  * keeps its seat. Timers at a third of the defaults (seat 150, pulse 30 ticks) so the test is short; the ratio is the game's */
-static void test_reopen_keeps_quiet_guest_seat(void)
+static void test_reopen_keeps_quiet_guest_seat(int leaked_link)
 {
     start_pair(0);
+    cs.s.word_a4 = (int32_t)leaked_link;   /* a link count that stayed up with no connection behind it: nothing but the session's own receive can deliver */
     host.now = client.now = 150, host.stamp = client.stamp = 30;
     cs.s.joined = 150;
     hs.s.server->params[0x40] = NET_MOST_PLAYERS;
@@ -598,7 +599,8 @@ int main(void)
     test_reopen_after_race();
     test_reopen_with_links();
     test_reopen_keeps_guest();
-    test_reopen_keeps_quiet_guest_seat();
+    test_reopen_keeps_quiet_guest_seat(0);
+    test_reopen_keeps_quiet_guest_seat(1);
     test_guest_left_at_zero_answers_no_more();
     test_guest_goodbye_kept();
     return TEST_REPORT();
