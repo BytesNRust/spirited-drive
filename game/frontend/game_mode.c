@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "game/frontend/net_texts.h"
+#include "game/frontend/ui_kit.h"
 #include "game/frontend/ui_kit_metrics.h"
 #include "game/sys/port_log.h"
 
@@ -38,8 +39,7 @@ enum { CHOICE_LEFT = 0xd5, CHOICE_RIGHT = 0x1ab };
 enum { LABEL_X = 320, TEXT_HALF_HEIGHT = 21, EXIT_RIGHT = 640 - 14, EXIT_TOP = 428, SMALL_NUM = UI_NOTE_NUM, SMALL_DEN = UI_NOTE_DEN };   /* LABEL_X: the screen's vertical centre, 640 / 2 (the art's words centred at 311; the owner's 2026-11-17: centred on the axis) */
 static const char MANAGE_WORDS[] = "Manage content";
 /* the selector's gallery arrows at fixed places, the name centred between them; the arrow's top under the title's */
-enum { ARROW_L_X = 117, ARROW_R_X = 498,   /* the arrow's ink is 8 wide, 9 in from x: its centre x + 12.5, 190.5 either side of 320 */
-        ARROW_DY = 8, TITLE_DY = -32, LINE1_DY = 4, LINE2_DY = 22 };
+enum { ARROW_DY = 8, TITLE_DY = -32, LINE1_DY = 4, LINE2_DY = 22 };
 static const char MANAGE_LATER[] = "Editions are managed in a later version";
 enum { TEXT_DIM_STYLE = 4 };   /* text.h's TEXT_DIM: what the mode does not let the player use */
 
@@ -141,9 +141,15 @@ static void choice_row(const Menu *m, const GameModeOps *o)
     const char *text[3] = { "", "", "" };
     if (o->choice == NULL || o->plus_text_scaled == NULL || o->plus_text_width_scaled == NULL) return;
     if (o->choice(o->ctx, m->shown != m->in_use ? GAME_MODE_CHOICE_PEEK : GAME_MODE_CHOICE_READ, m->shown, text) < 0) return;
-    if (o->arrow != NULL) {   /* the gallery's arrows, lit with the name while the selector is the selection */
-        o->arrow(o->ctx, 0, m->selected == CHOICE, ARROW_L_X, title_y + ARROW_DY);
-        o->arrow(o->ctx, 1, m->selected == CHOICE, ARROW_R_X, title_y + ARROW_DY);
+    if (o->arrow != NULL) {   /* the gallery's arrows, lit with the name while the selector is the selection, hugging the widest line (E5) */
+        int w = o->plus_text_width(o->ctx, text[0]);
+        for (int i = 1; i < 3; i++) {
+            const int lw = text[i][0] != 0 ? o->plus_text_width_scaled(o->ctx, text[i], SMALL_NUM, SMALL_DEN) : 0;
+            if (lw > w) w = lw;
+        }
+        const UiSelectorLayout l = ui_selector_layout(LABEL_X, w);
+        o->arrow(o->ctx, 0, m->selected == CHOICE, l.left_x, title_y + ARROW_DY);
+        o->arrow(o->ctx, 1, m->selected == CHOICE, l.right_x, title_y + ARROW_DY);
         o->plus_text(o->ctx, m->selected == CHOICE, text[0], LABEL_X - o->plus_text_width(o->ctx, text[0]) / 2, title_y);
     } else {
         char title[96];
