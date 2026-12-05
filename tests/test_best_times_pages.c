@@ -85,6 +85,18 @@ static void test_the_laps_are_a_carousel_of_the_counts_there_are(void)
     race_records_reset();
 }
 
+/* Lunar's tables are saved without the rally layout (records_route.c): its entry reads and shows the layout with that bit off */
+static void test_lunars_layout_has_no_rally(void)
+{
+    BestTimesPlus p;
+    best_times_pages_open(&p, CIRCUIT, LAYOUT_RALLY | LAYOUT_MIRROR, 0, 0, 0);
+    CHECK_EQ_INT(best_times_pages_layout(&p), LAYOUT_RALLY | LAYOUT_MIRROR);   /* Rusty's own entry keeps it */
+    p.own = "lunar";
+    CHECK_EQ_INT(best_times_pages_layout(&p), LAYOUT_MIRROR);
+    p.layout = LAYOUT_RALLY;
+    CHECK_EQ_INT(best_times_pages_layout(&p), LAYOUT_NORMAL);
+}
+
 /* dep59 L6: on Lunar's entry (`own` "lunar") the laps field steps through the counts of race_records_tracks2.dat's tables, not race_records.dat's */
 static void test_lunars_laps_are_its_own(void)
 {
@@ -334,6 +346,7 @@ int main(void)
     test_the_cheats_turn_over_from_every_item();
     test_the_laps_are_a_carousel_of_the_counts_there_are();
     test_lunars_laps_are_its_own();
+    test_lunars_layout_has_no_rally();
     test_the_page_is_a_carousel();
     test_the_keys_row();
     test_another_track();

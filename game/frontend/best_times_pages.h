@@ -27,6 +27,8 @@ void best_times_pages_track(BestTimesPlus *plus, int track, int free_laps, int l
 /* An item's step (BEST_PAGES_*), every field a carousel (past the last value the first, before the first the last): the layout round all
  * eight, the cheats over (its word and both its arrows), the laps through the track's own and those with a table, the page */
 void best_times_pages_act(BestTimesPlus *plus, int track, int item);
+/* the layout the screen reads and shows: Lunar's entry has no rally (its tables are saved without it), every other entry its own */
+int best_times_pages_layout(const BestTimesPlus *plus);
 /* the key's row's step: `dir` -1 or 1 (Enter: 1); nothing on the footer's row */
 void best_times_pages_step(BestTimesPlus *plus, int track, int dir);
 /* Up (-1) or Down (1): the keys' row on, over the laps on a stage */

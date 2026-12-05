@@ -9,6 +9,7 @@
 #include "game/sys/race_records.h"
 #include "game/sys/race_records_merge.h"
 #include "game/sys/race_records_tracks.h"
+#include "formats/stock_content.h"
 #include "game/sys/text.h"
 
 #include <stdio.h>
@@ -55,15 +56,20 @@ void best_times_pages_track(BestTimesPlus *plus, int track, int free_laps, int l
     if (is_stage(track) && plus->focus == BEST_FOCUS_LAPS) plus->focus = BEST_FOCUS_PAGE;
 }
 
+int best_times_pages_layout(const BestTimesPlus *plus)
+{
+    return plus->own != NULL && strcmp(plus->own, stock_track_id(STOCK_TRACK_LUNAR)) == 0 ? plus->layout & ~LAYOUT_RALLY : plus->layout;
+}
+
 /* port (dep59 L6): what the screens read for the table shown: Lunar's, joined over the cars (race_records_merge.h), or the stock track's */
 static const RecordTable *shown_table(const BestTimesPlus *p, int track)
 {
-    return p->own != NULL ? race_records_shown_track(p->own, p->layout, p->cheats, p->laps) : race_records_shown(track, p->layout, p->cheats, p->laps);
+    return p->own != NULL ? race_records_shown_track(p->own, best_times_pages_layout(p), p->cheats, p->laps) : race_records_shown(track, p->layout, p->cheats, p->laps);
 }
 
 static const RecordRow *shown_lap(const BestTimesPlus *p, int track)
 {
-    return p->own != NULL ? race_records_shown_track_lap(p->own, p->layout, p->cheats) : race_records_shown_lap(track, p->layout, p->cheats);
+    return p->own != NULL ? race_records_shown_track_lap(p->own, best_times_pages_layout(p), p->cheats) : race_records_shown_lap(track, p->layout, p->cheats);
 }
 
 /* the lap counts the laps field steps through, ascending: the track's own three, those with a table, and the one shown */
@@ -71,7 +77,7 @@ static int lap_counts(const BestTimesPlus *plus, int track, int out[RACE_RECORDS
 {
     int have[RACE_RECORDS_LAPS_MAX + 1] = { 0 }, tables[RACE_RECORDS_LAPS_MAX], n = 0;
     for (int choice = 0; choice < 3; choice++) have[free_laps_exe_laps(track, choice)] = 1;
-    const int k = plus->own != NULL ? race_records_shown_track_laps(plus->own, plus->layout, plus->cheats, tables, RACE_RECORDS_LAPS_MAX)
+    const int k = plus->own != NULL ? race_records_shown_track_laps(plus->own, best_times_pages_layout(plus), plus->cheats, tables, RACE_RECORDS_LAPS_MAX)
                                     : race_records_shown_laps(track, plus->layout, plus->cheats, tables, RACE_RECORDS_LAPS_MAX);   /* port (dep59 step 4) */
     for (int i = 0; i < k; i++) have[tables[i]] = 1;
     if (plus->laps >= 1 && plus->laps <= RACE_RECORDS_LAPS_MAX) have[plus->laps] = 1;
@@ -173,7 +179,7 @@ static void header(const BestTimesPlus *p, int track, int lit, BestPagesHits *hi
     Word w[HEADER_WORDS];
     int n = 0;
     const int on_layout = p->focus == BEST_FOCUS_LAYOUT, on_cheats = p->focus == BEST_FOCUS_CHEATS, on_laps = p->focus == BEST_FOCUS_LAPS;
-    records_layout_text(p->layout, layout, sizeof layout);
+    records_layout_text(best_times_pages_layout(p), layout, sizeof layout);
     w[n++] = (Word){ "<", BEST_PAGES_LAYOUT_DOWN, on_layout || lit == BEST_PAGES_LAYOUT_DOWN };
     w[n++] = (Word){ layout, BEST_PAGES_LAYOUT, on_layout || lit == BEST_PAGES_LAYOUT };
     w[n++] = (Word){ ">", BEST_PAGES_LAYOUT_UP, on_layout || lit == BEST_PAGES_LAYOUT_UP };
