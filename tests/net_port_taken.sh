@@ -26,7 +26,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 [ -x "$exe" ] || { echo "FAIL: no $exe" >&2; exit 1; }
 base=$(python3 -I "$repo/tools/free_udp_ports.py" 16100 1 --lock-dir "$locks") || { echo "FAIL: no free port" >&2; exit 1; }
 python3 -I -c 'import socket, sys, time
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("", int(sys.argv[1]))); print("held", flush=True); time.sleep(600)' "$base" >"$work/holder" &
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.1", int(sys.argv[1]))); print("held", flush=True); time.sleep(600)' "$base" >"$work/holder" &
 holder=$!
 disown "$holder" 2>/dev/null   # its kill at the end is no news
 for _ in $(seq 1 50); do grep -q held "$work/holder" 2>/dev/null && break; sleep 0.1; done
