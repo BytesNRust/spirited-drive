@@ -143,6 +143,48 @@ static void test_sideways_does_nothing_below(void)
     CHECK_EQ_INT(s.chosen[0], NET_TILE_WATCH);
 }
 
+/* owner 2026-12-05: Down on Cancel goes back to the tile Down first left; Up on Host or Join goes to Cancel */
+static void test_down_on_cancel_wraps_to_the_tile_it_left(void)
+{
+    SCRIPT(NONE, KEY(RIGHT), NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(ENTER));
+    s.race_on = 1;
+    CHECK_EQ_INT(run(&s), NET_TILES_RACE);
+    CHECK_EQ_INT(s.chosen[0], NET_TILE_JOIN);
+}
+
+static void test_down_on_cancel_wraps_to_host_from_host(void)
+{
+    SCRIPT(NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(ENTER));
+    s.race_on = 1;
+    CHECK_EQ_INT(run(&s), NET_TILES_RACE);
+    CHECK_EQ_INT(s.chosen[0], NET_TILE_HOST);
+}
+
+static void test_up_on_the_top_row_is_cancel(void)
+{
+    SCRIPT(NONE, KEY(UP), NONE, KEY(ENTER));
+    CHECK_EQ_INT(run(&s), NET_TILES_LEAVE);
+    CHECK_EQ_INT(s.focus, NET_TILE_CANCEL);
+    CHECK_EQ_INT(s.journeys, 0);
+}
+
+/* the wrap is reversible: Up to Cancel, Down again is the tile Up left (Join here) */
+static void test_up_to_cancel_and_down_is_the_same_tile(void)
+{
+    SCRIPT(NONE, KEY(RIGHT), NONE, KEY(UP), NONE, KEY(DOWN), NONE, KEY(ENTER));
+    s.race_on = 1;
+    CHECK_EQ_INT(run(&s), NET_TILES_RACE);
+    CHECK_EQ_INT(s.chosen[0], NET_TILE_JOIN);
+}
+
+/* no sideways change: Host and Join as before, and Cancel and Watch do not swap */
+static void test_cancel_has_no_sideways_step(void)
+{
+    SCRIPT(NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(RIGHT), NONE, KEY(LEFT), NONE, KEY(ENTER));
+    CHECK_EQ_INT(run(&s), NET_TILES_LEAVE);
+    CHECK_EQ_INT(s.focus, NET_TILE_CANCEL);
+}
+
 static void test_escape_leaves(void)
 {
     SCRIPT(NONE, KEY(ESCAPE));
@@ -254,6 +296,11 @@ int main(void)
     test_right_is_join_and_left_is_host();
     test_down_to_watch();
     test_down_twice_is_cancel();
+    test_down_on_cancel_wraps_to_the_tile_it_left();
+    test_down_on_cancel_wraps_to_host_from_host();
+    test_up_on_the_top_row_is_cancel();
+    test_up_to_cancel_and_down_is_the_same_tile();
+    test_cancel_has_no_sideways_step();
     test_up_comes_back_the_way_it_went();
     test_sideways_does_nothing_below();
     test_escape_leaves();
