@@ -816,10 +816,11 @@ printf '%s\n' "$wcd" | awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /msys
 printf '%s\n' "$wcd" | grep -v '^ *#' | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|-VV?( |$)|CTEST_OUTPUT_ON_FAILURE|LastTest' && fail "validate.yml's windows-cd uploads, saves a cache or prints test output: the repository is public"
 printf '%s\n' "$wcd" | awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' || fail "validate.yml's windows-cd does not delete original/ in a step that always runs"
 case $wcd in *'sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows'*) ;; *) fail "validate.yml's windows-cd does not check the skipped parts" ;; esac
-# until `result` takes windows-cd in, a red windows-cd must not turn the whole Validate run red (validate_plan.sh and gate_release_green.sh read its status, and the Nightly opens an issue for a red one)
-if ! awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*windows-cd/ { f = 1 } END { exit !f }' "$val"; then
-    printf '%s\n' "$wcd" | grep -qE '^    continue-on-error: true$' || fail "validate.yml's windows-cd is not in result, so it needs continue-on-error: true (a red one would turn the run red)"
-fi
+# windows-cd is part of `result` (a red one turns the Validate run red), and has no continue-on-error: that would hide it
+awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*windows-cd/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's result does not wait for windows-cd"
+awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs\.windows-cd\.result.*= success/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's result does not require windows-cd to be green"
+awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs\.windows-cd\.result.*= skipped/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's result does not expect windows-cd skipped when the plan skips the jobs"
+printf '%s\n' "$wcd" | grep -qE '^    continue-on-error:' && fail "validate.yml's windows-cd has continue-on-error: it is in result, so a red one must show"
 
 [ "$failures" -eq 0 ] && echo "gate_nightly: ok"
 exit "$failures"

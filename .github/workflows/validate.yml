@@ -211,14 +211,11 @@ jobs:
   # the Windows build with the CD's data: every test that needs it, on windows-2025 with MSYS2 UCRT64. A separate job from `windows` above,
   # which has no data and keeps its logs: this one is under the private rules (the repository is public). The data comes through the action cd-data (#98), which on Windows moves original/
   # into the workspace, so the last step deletes it; no artifact is uploaded, no cache saved with data in it, and the log shows ctest's own lines and a failed test's GATE-LOG line only: never
-  # --output-on-failure or -V. The long net_* loopback scripts stay out unless `slow`, as on the Macs. Not part of `result` yet: the first runs show which tests fail on Windows and which
-  # SKIPPED-PART lines belong in tests/ci/skipped-parts.txt (system `windows`); `result` takes it in when the list is clean.
+  # --output-on-failure or -V. The long net_* loopback scripts stay out unless `slow`, as on the Macs. Part of `result`: a red one turns the run red.
   windows-cd:
     name: validate · windows · CD tests
     needs: plan
     if: needs.plan.outputs.run == 'true'
-    # a red job here must not turn the run red: validate_plan.sh and gate_release_green.sh read the run's status, and the first runs will fail. Taken out when `result` takes this job in.
-    continue-on-error: true
     runs-on: windows-2025
     timeout-minutes: 120
     environment: cd-data
@@ -303,7 +300,7 @@ jobs:
   # green only when every job of this workflow is: a run that the plan made a no-op (a green Validate or a green full Gate is already there) is green too
   result:
     name: validate · result
-    needs: [plan, mac, windows]
+    needs: [plan, mac, windows, windows-cd]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -314,7 +311,9 @@ jobs:
           if [ "${{ needs.plan.outputs.run }}" = true ]; then
             test "${{ needs.mac.result }}" = success
             test "${{ needs.windows.result }}" = success
+            test "${{ needs.windows-cd.result }}" = success
           else
             test "${{ needs.mac.result }}" = skipped
             test "${{ needs.windows.result }}" = skipped
+            test "${{ needs.windows-cd.result }}" = skipped
           fi
