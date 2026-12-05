@@ -2039,7 +2039,7 @@ foreach(name input_stand_in_start cd_args net_udp_log log_path net_input_checks 
     target_link_libraries(test_drive_interp PRIVATE tnfs_game)
     target_compile_options(test_drive_interp PRIVATE ${TNFS_WARNINGS})
     add_test(NAME drive_interp COMMAND test_drive_interp)
-    add_executable(test_video_clip tests/test_video_clip.c game/sys/video.c)
+    add_executable(test_video_clip tests/input_swallow_stub.c tests/test_video_clip.c game/sys/video.c)
     target_include_directories(test_video_clip PRIVATE game)
     target_link_libraries(test_video_clip PRIVATE tnfs_game)
     target_compile_options(test_video_clip PRIVATE ${TNFS_WARNINGS})
@@ -2171,6 +2171,9 @@ if(NOT EMSCRIPTEN)
         # Escape on the showcase's video stops the video and not the showcase too (a key a movie ended on is swallowed: input_swallow_held)
         add_test(NAME showcase_video_esc COMMAND sh ${CMAKE_SOURCE_DIR}/tests/showcase_video_esc.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(showcase_video_esc PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        # Escape held through a fade (a player's finger, 1.5 s) leaves the screen it was pressed on and not the next one too: video_fade_out swallows the held key
+        add_test(NAME esc_held_fade COMMAND sh ${CMAKE_SOURCE_DIR}/tests/esc_held_fade.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
+        set_tests_properties(esc_held_fade PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         # Stock and Restored show the original's screens: the front end's pictures against goldens (tests/golden/screens/<profile>), one game session per profile
         foreach(profile stock restored restored-16x9)   # a session each, side by side
             add_test(NAME stock_screens_golden_${profile} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/stock_screens_golden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
@@ -2472,7 +2475,7 @@ if(NOT EMSCRIPTEN)
     target_link_libraries(test_tgv_wide PRIVATE tnfs_game)
     target_compile_options(test_tgv_wide PRIVATE ${TNFS_WARNINGS})
     add_test(NAME tgv_wide COMMAND test_tgv_wide)
-    add_executable(test_video_wide tests/test_video_wide.c game/sys/video.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    add_executable(test_video_wide tests/input_swallow_stub.c tests/test_video_wide.c game/sys/video.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_video_wide PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
         target_link_libraries(test_video_wide PRIVATE m)
@@ -2481,14 +2484,14 @@ if(NOT EMSCRIPTEN)
     add_test(NAME video_wide COMMAND test_video_wide)
     # Lunar Springs' bank made from the CD and kept in the cache (dep59 L4): resource_load_art needs the platform's files
     # the added cars' names over their cards in the CD's font (text.c draws into video.c's buffer)
-    add_executable(test_added_card_name tests/test_added_card_name.c game/sys/text.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
+    add_executable(test_added_card_name tests/input_swallow_stub.c tests/test_added_card_name.c game/sys/text.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_added_card_name PRIVATE tnfs_game SDL3::SDL3)
     target_compile_options(test_added_card_name PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_added_card_name PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME added_card_name COMMAND test_added_card_name)
     # the menus' labels: coverage blended over the picture (text_label.c draws through text.c)
-    add_executable(test_text_label tests/test_text_label.c game/sys/text_label.c game/sys/text.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
+    add_executable(test_text_label tests/input_swallow_stub.c tests/test_text_label.c game/sys/text_label.c game/sys/text.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_text_label PRIVATE tnfs_game SDL3::SDL3)
     target_compile_options(test_text_label PRIVATE ${TNFS_WARNINGS})
@@ -2510,7 +2513,7 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(light_photo_sheet PROPERTIES DISABLED TRUE)
         endif()
     endif()
-    add_executable(test_setup_choice tests/test_setup_choice.c game/sys/text.c game/sys/text_label.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
+    add_executable(test_setup_choice tests/input_swallow_stub.c tests/test_setup_choice.c game/sys/text.c game/sys/text_label.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_setup_choice PRIVATE tnfs_game SDL3::SDL3)
     target_compile_options(test_setup_choice PRIVATE ${TNFS_WARNINGS})
@@ -3306,6 +3309,7 @@ set(TNFS_E2E_TESTS
     car_card_menus_replays
     showcase_setup_tile_restomod showcase_setup_tile_stock showcase_setup_tile_restored
     showcase_video_esc
+    esc_held_fade
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9
     tweak_race_facts_clean tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     edition_menus_menus
