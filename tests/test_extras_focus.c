@@ -161,8 +161,51 @@ static void test_the_triangles_wrap_round(void)
     CHECK(shown(&first.fake, "< 3/3 >"));
 }
 
+/* a key a hand holds for a moment (the key reads down on 5 loops in a row, 10 ms each, longer than a frame) is one
+ * press, after the screen has sat a while with nothing pressed. The first Down lights Explode (the wake), the second
+ * moves to Nitro; read twice, each would go on one row more and the second Down would end on the Warrior row */
+static int idles(int *keys, int n, int count)
+{
+    for (int i = 0; i < count; i++) keys[n++] = IDLE;
+    return n;
+}
+
+static void test_one_held_down_moves_one_row(void)
+{
+    Rig r;
+    int keys[256];
+    int n = idles(keys, 0, 80);
+    keys[n++] = DOWN;
+    n = idles(keys, n, 80);
+    keys[n++] = DOWN;
+    keys[n++] = ESCAPE;
+    setup(&r);
+    r.fake.hold = 5;
+    r.fake.clock_ms = 2000;
+    run(&r, keys, n);
+    CHECK_EQ_INT(style_in(&r.fake, "Nitro mode"), STYLE_YELLOW);
+}
+
+/* the same for Page Down: one press turns one page, to page 2 */
+static void test_one_held_page_down_turns_one_page(void)
+{
+    Rig r;
+    int keys[256];
+    int n = idles(keys, 0, 80);
+    keys[n++] = PAGE_DOWN;
+    keys[n++] = ESCAPE;
+    setup(&r);
+    r.fake.hold = 5;
+    r.fake.clock_ms = 2000;
+    run(&r, keys, n);
+    CHECK(shown(&r.fake, "Speed units"));   /* page 2 */
+    CHECK(!shown(&r.fake, "Start Screen"));   /* not page 3 */
+}
+
 int main(void)
 {
+    test_one_held_down_moves_one_row();
+    test_one_held_page_down_turns_one_page();
     test_nothing_is_lit_with_the_pointer_on_nothing();
     test_the_row_under_the_pointer_is_lit();
     test_the_pointer_off_the_rows_selects_nothing();

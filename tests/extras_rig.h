@@ -66,12 +66,22 @@ typedef struct Fake {
     int headers;          /* headers drawn through the header op */
     int32_t header_width; /* the last one's underline */
     int resets;           /* Restore's actions run */
+    int hold;             /* a key a hand holds: each key of the script reads down this many times in a row (0: once), the loop 10 ms a read */
+    int held_key, held_left;
+    int gap;                         /* with hold: reads of no key after the script, so the hand is up before the Escape */
+    int32_t clock_ms, ticks_at_ms;   /* with hold: the time the reads took, and where the screen last asked how long it was */
 } Fake;
 
 static inline int32_t f_key(void *ctx)
 {
     Fake *f = ctx;
+    if (f->hold > 0) {
+        f->clock_ms += 10;
+        if (f->held_left > 0) return f->held_left--, f->held_key;
+    }
+    if (f->hold > 0 && f->key_next >= f->key_count && f->gap < 30) return f->gap++, 0;
     const int k = f->key_next < f->key_count ? f->keys[f->key_next++] : ESCAPE;
+    if (f->hold > 0 && !(k & (SCRIPT_AT | SCRIPT_CLICK | IDLE))) f->held_key = k, f->held_left = f->hold - 1;
     if (k & SCRIPT_AT) f->px = (k >> 12) & 0xfff, f->py = k & 0xfff;
     if (k == SCRIPT_CLICK) f->click = 1;
     return k & (SCRIPT_AT | SCRIPT_CLICK | IDLE) ? 0 : k;
@@ -84,7 +94,14 @@ static inline void f_styles(void *ctx)
      * palette has gone on rebuilds them from the caller's -- which is a different menu's menu */
     if (f->fade_ins > 0) f->styles_faded++;
 }
-static inline int32_t f_ticks(void *ctx) { (void)ctx; return 100; }
+static inline int32_t f_ticks(void *ctx)
+{
+    Fake *f = ctx;
+    if (f->hold == 0) return 100;
+    const int32_t ticks = (f->clock_ms - f->ticks_at_ms) / 10;   /* 100 ticks a second, since the last ask */
+    f->ticks_at_ms = f->clock_ms;
+    return ticks;
+}
 static inline int32_t f_zero(void *ctx) { (void)ctx; return 0; }
 static inline void f_void(void *ctx) { (void)ctx; }
 static inline void f_one(void *ctx, int32_t v) { (void)ctx, (void)v; }
