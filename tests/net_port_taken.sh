@@ -42,11 +42,14 @@ log=$work/log
 (cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
     timeout -k 5 150 "$exe" --user "$work/user" --net-port "$base" >"$log" 2>&1)
 rc=$?
-grep -q "Address already in use" "$log" || fail "the game did not meet the taken port: $(tail -3 "$log")"
-grep -q "mark:banner=Network not available." "$log" || fail "Game Mode did not say there is no network: $(tail -3 "$log")"
+# what the failures say is the run's own words only (the names of the marks the game reached, no game log): this runs in CI with the CD's data, in a public log
+reached=$(grep -ao 'mark:[a-z_]*' "$log" | sort -u | tr '\n' ' ')
+inuse=0; grep -q "Address already in use" "$log" && inuse=1
+grep -q "Address already in use" "$log" || fail "the game did not meet the taken port (status $rc; marks reached: $reached)"
+grep -q "mark:banner=Network not available." "$log" || fail "Game Mode did not say there is no network (status $rc; port refused: $inuse; marks reached: $reached)"
 grep -q "mark:screen=name_box" "$log" && fail "the name box opened with no network"
 grep -qaE "AddressSanitizer|runtime error:|SEGV" "$log" && fail "the game crashed on the taken port"
-[ "$rc" = 0 ] || fail "the game did not exit by itself (status $rc; 139, 134, 138: died of a signal; 3: a step timed out): $(tail -3 "$log")"
+[ "$rc" = 0 ] || fail "the game did not exit by itself (status $rc; 139, 134, 138: died of a signal; 3: a step timed out; marks reached: $reached)"
+[ "$failures" = 0 ] || echo "GATE-LOG: net_port_taken: status $rc, the port refused $inuse, marks reached: $reached"   # tools/ci_gate_notes.sh prints it in the Gate's public log
 [ "$failures" = 0 ] && echo "ok: the game on taken port $base said so on Game Mode and exited"
-[ "$failures" = 0 ] || grep -aE 'mark:|input script|net_' "$log" | tail -12 >&2   # where the game got to (the work folder goes)
 exit $((failures != 0))
