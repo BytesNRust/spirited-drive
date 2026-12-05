@@ -36,24 +36,32 @@ has "$gate" "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.maco
 has "$gate" '[ "${{ github.event_name }}" != merge_group ] || want=skipped'
 has "$gate" 'test "${{ needs.pictures-intel.result }}" = "$want"'
 has "$gate" 'test "${{ needs.test-macos.result }}" = "$want"'
-# main.yml: every push to main (and by hand), one run at a time (the run in progress is never cancelled: with every landing cancelling it, no run finished on main), it builds and saves the caches and nothing else: no test, no CD data, no secret, no issue
-mac_on=$(grep -v '^ *#' "$mac" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on')
-[ "$mac_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "${wf_main} runs on something else than a push to main and a run by hand: $mac_on"
+# main.yml and main-macos.yml: every push to main (and by hand), one run at a time each (the run in progress is never cancelled: with every landing cancelling it, no run finished on main); they build and save the caches and nothing else: no test, no CD data, no secret, no issue.
+# macOS is its own workflow, its own concurrency group: a Mac that waited 75 min for a runner held the Linux and Windows jobs of the next push behind it when they shared one
+macm=$repo/.github/workflows/${wf_main_macos}
+for f in "$mac" "$macm"; do
+    n=$(basename "$f")
+    f_on=$(grep -v '^ *#' "$f" | awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on')
+    [ "$f_on" = "$(printf '  push:\n    branches: [main]\n  workflow_dispatch:')" ] || fail "$n runs on something else than a push to main and a run by hand: $f_on"
+    grep -v '^ *#' "$f" | grep -qE '^  cancel-in-progress: *true' && fail "$n cancels the run in progress: a landing every half hour would cancel every run and none would finish"
+    grep -v '^ *#' "$f" | grep -qE '^  cancel-in-progress: *false' || fail "$n has no cancel-in-progress: false"
+    grep -v '^ *#' "$f" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write' && fail "$n tests, reads the CD data or a secret, or opens an issue"
+    grep -v '^ *#' "$f" | grep -qE '^  gate:|name: gate$' && fail "$n has a job named gate: the check main requires is ${wf_gate}'s"
+    awk '/^      - name: Build$/ { b = 1; next } b && /actions\/cache\/save/ { ok = 1; exit } END { exit !ok }' "$f" || fail "$n does not save the ccache after the build"
+done
 has "$mac" "  group: main"
-grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *true' && fail "${wf_main} cancels the run in progress: a landing every half hour would cancel every run and none would finish"
-grep -v '^ *#' "$mac" | grep -qE '^  cancel-in-progress: *false' || fail "${wf_main} has no cancel-in-progress: false"
-# it builds both macOS configurations and saves their ccache, and nothing else: no test, no CD data, no secret, no issue (the night's Gate and Validate are where macOS is tested)
-grep -v '^ *#' "$mac" | grep -qE 'environment:|cd-data|secrets\.|ctest|issues: write' && fail "${wf_main} still tests, reads the CD data or a secret, or opens an issue"
-has "$mac" "    runs-on: macos-15"
-# Main builds and saves the caches of every platform (the jobs pr.yml had for a push to main), and tests nothing
-for j in "linux · build + cache" "linux · sanitizers · build + cache" "windows · build + cache" "macos · build + cache"; do has "$mac" "    name: $j"; done
-[ "$(grep -vE '^ *#' "$mac" | grep -c 'name: Save the ccache')" -eq 4 ] || fail "${wf_main} does not save the ccache in each of its four build jobs"
-has "$mac" "        build: [sanitizers, tests]"
-has "$mac" "      - name: Restore the ccache"
-has "$mac" "      - name: Save the ccache"
-has "$mac" "          key: ccache-macos-15-\${{ matrix.cache }}-\${{ github.sha }}"
-awk '/^      - name: Build$/ { b = 1; next } b && /actions\/cache\/save/ { ok = 1; exit } END { exit !ok }' "$mac" || fail "${wf_main} does not save the ccache after the build"
-grep -v '^ *#' "$mac" | grep -qE '^  gate:|name: gate$' && fail "${wf_main} has a job named gate: the check main requires is ${wf_gate}'s"
+has "$macm" "  group: main-macos"
+# Main builds and saves the caches of Linux and Windows, and no Mac job (main-macos.yml has them): three jobs, three saves
+for j in "linux · build + cache" "linux · sanitizers · build + cache" "windows · build + cache"; do has "$mac" "    name: $j"; done
+grep -v '^ *#' "$mac" | grep -q 'macos' && fail "${wf_main} has a macOS job: it is ${wf_main_macos}'s, so that a Mac waiting for a runner holds nothing else"
+[ "$(grep -vE '^ *#' "$mac" | grep -c 'name: Save the ccache')" -eq 3 ] || fail "${wf_main} does not save the ccache in each of its three build jobs"
+# main-macos.yml builds both macOS configurations
+has "$macm" "    name: macos · build + cache"
+has "$macm" "    runs-on: macos-15"
+has "$macm" "        build: [sanitizers, tests]"
+has "$macm" "      - name: Restore the ccache"
+has "$macm" "      - name: Save the ccache"
+has "$macm" "          key: ccache-macos-15-\${{ matrix.cache }}-\${{ github.sha }}"
 has "$rel" "Validate"
 
 gn_done queue

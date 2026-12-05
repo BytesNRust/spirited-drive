@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Main · macOS: after every push to main, the macOS builds (release, and AddressSanitizer + UndefinedBehaviorSanitizer) are compiled and their ccache is saved under the commit, as Main does for Linux and Windows. It is a workflow of its
+# own because a Mac can wait an hour for a runner (75 min on 12-05): in Main's group the Linux and Windows jobs of the next push waited behind it. Here the same rule holds on its own: one run at a time, the run in progress is never
+# cancelled, a push that waits is replaced by a newer one, so a Mac backlog is one run and delays nothing else. It runs no test and needs no CD data and no secret (macOS is tested by Validate and the Nightly).
+# No job here is named "gate" or "result": the checks main requires are pr.yml's and queue.yml's `result` (tests/gate_nightly.sh).
+name: Main · macOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-macos
+  cancel-in-progress: false   # never true: with every landing cancelling the run in progress, no run would finish
+
+jobs:
+  cache:
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [sanitizers, tests]
+        include:
+          - build: tests
+            cache: release
+            cmake: -DCMAKE_BUILD_TYPE=Release
+          - build: sanitizers
+            cache: sanitizers
+            cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+    name: macos · build + cache
+    runs-on: macos-15
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: brew install --quiet ninja sdl3 ccache
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
+          restore-keys: ccache-macos-15-${{ matrix.cache }}-
+      - name: Configure
+        run: cmake -S . -B build -G Ninja ${{ matrix.cmake }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build 2>&1 | tee build.log
+      - name: Save the ccache
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
+      - name: No compiler warnings
+        run: |
+          # the linker's own notices (duplicate -lm) are not the compiler's, as in the Gate
+          if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
+            echo "::error::the build has compiler warnings"; exit 1
+          fi

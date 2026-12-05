@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Main: after every push to main, the builds that keep the next jobs fast: Linux (release, and AddressSanitizer + UndefinedBehaviorSanitizer), Windows and macOS (release, and the sanitizers) are compiled and their ccache is
-# saved under the commit, so the next job that builds (a pull request's, the Queue's Gate, Validate, the night) starts from warm objects. It runs no test: what reaches main was tested before (the PR's Linux and Windows tests, the Queue's
+# Main: after every push to main, the builds that keep the next jobs fast: Linux (release, and AddressSanitizer + UndefinedBehaviorSanitizer) and Windows (release) are compiled and their ccache is
+# saved under the commit, so the next job that builds (a pull request's, the Queue's Gate, Validate, the night) starts from warm objects. macOS has its own workflow (main-macos.yml: a Mac that waits for a runner must not hold these jobs). It runs no test: what reaches main was tested before (the PR's Linux and Windows tests, the Queue's
 # sanitizers), and the night tests the rest (Gate full, Nightly Checks, Validate: tests on macOS and Windows with the CD data). It needs no CD data and no secret. pr.yml has no job for a push to main any more.
 # One run at a time and the run in progress is never cancelled (a landing every half hour would cancel every run, and none would save its cache); a push that waits is replaced by a newer one.
 # No job here is named "gate" or "result": the checks main requires are pr.yml's and queue.yml's `result` (tests/gate_nightly.sh).
@@ -175,54 +175,3 @@ jobs:
         run: |
           echo "build: ${{ steps.build.outcome }}"
           exit 1
-
-  cache:
-    strategy:
-      fail-fast: false
-      matrix:
-        build: [sanitizers, tests]
-        include:
-          - build: tests
-            cache: release
-            cmake: -DCMAKE_BUILD_TYPE=Release
-          - build: sanitizers
-            cache: sanitizers
-            cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
-    name: macos · build + cache
-    runs-on: macos-15
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_COMPILERCHECK: content
-      CCACHE_MAXSIZE: 1G
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
-        with:
-          persist-credentials: false
-      - name: Install tools
-        run: brew install --quiet ninja sdl3 ccache
-      - name: Restore the ccache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
-        with:
-          path: .ccache
-          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
-          restore-keys: ccache-macos-15-${{ matrix.cache }}-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja ${{ matrix.cmake }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-      - name: Build
-        run: |
-          set -o pipefail
-          cmake --build build 2>&1 | tee build.log
-      - name: Save the ccache
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
-        with:
-          path: .ccache
-          key: ccache-macos-15-${{ matrix.cache }}-${{ github.sha }}
-      - name: No compiler warnings
-        run: |
-          # the linker's own notices (duplicate -lm) are not the compiler's, as in the Gate
-          if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
-            echo "::error::the build has compiler warnings"; exit 1
-          fi
