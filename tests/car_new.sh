@@ -14,7 +14,8 @@ tnfs=${4:-}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_msg="$*"; echo "GATE-LOG: car_new: ${gate_msg%%:*}"; }
 
 [ -f "$orig/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no DVIPER.CFM"; exit 77; }
 touch "$work/marker"
