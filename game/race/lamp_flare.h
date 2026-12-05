@@ -55,6 +55,10 @@ int lamp_far_fade(int32_t z, int32_t far_z);
  * racers' own criterion, not the night alone. */
 int lamp_flare_traffic_halo(int setting_on, int lamps_low);
 
+/* port (traffic_halo): 1 when a traffic car's tail lights, lit only as the position entry (low light, not braking: lamp_texels_write), get a halo: the car is traffic, in low light, not
+ * braking (braking has the brake entry's), has brake- or position-class texels, and its lamps are not lit only by the rain by day (`no_halo`). */
+int lamp_flare_position_halo(int traffic, int low, int braking, int has_tail, int no_halo);
+
 /* port (lamp_flares): a tunnel lamp's halo fades. `best` is the brightest of the lamp's own colours at its centre, in percent of its glow (the road's asphalt and paint that share the lamp's
  * colours are 46 %, the lamp's own texels 60..137 % as it moves): the halo's target is 100 once `best` reaches LAMP_FADE_START_PERCENT and stays 100 while it is at least LAMP_FADE_KEEP_PERCENT
  * (`was`: the halo was shown a frame before), else 0. The halo's level (0..100) climbs to the target by at most LAMP_FADE_IN a frame; with a target of 0 it stays LAMP_FADE_HOLD frames (`*miss`, the frames it has not been found) and then falls by at most LAMP_FADE_OUT, so a lamp that shows in one
