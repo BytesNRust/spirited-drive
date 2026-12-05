@@ -202,10 +202,42 @@ static void test_one_held_page_down_turns_one_page(void)
     CHECK(!shown(&r.fake, "Start Screen"));   /* not page 3 */
 }
 
+/* the buttons are on the carousel: on every page Down runs the switches, then Done, then Cancel, then round to the first
+ * switch, and Up climbs back the same way. Told apart by what Return does on the button: Done saves, Cancel does not */
+static int walk_saves(int page, int downs_from_first, int ups_from_first, int extra_up, int left)
+{
+    Rig r;
+    int keys[96];
+    int n = 0;
+    for (int i = 0; i < 3 + page; i++) keys[n++] = PAGE_DOWN;   /* round the three pages to this one, its first row lit */
+    n = downs(keys, n, downs_from_first);
+    for (int i = 0; i < ups_from_first + extra_up; i++) keys[n++] = UP;
+    if (left) keys[n++] = LEFT;
+    keys[n++] = ENTER;
+    CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
+    setup(&r);
+    run(&r, keys, n);
+    return r.fake.saves;
+}
+
+static void test_the_buttons_are_on_the_up_down_carousel(void)
+{
+    for (int page = 0; page < 3; page++) {
+        const int rows = rows_of_page(page);
+        CHECK_EQ_INT(walk_saves(page, rows, 0, 0, 0), 1);      /* Down x rows from the first row: Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 1, 0, 0, 0), 0);  /* one more: Cancel */
+        CHECK_EQ_INT(walk_saves(page, rows + 1, 0, 0, 1), 1);  /* Cancel, Left: Done */
+        CHECK_EQ_INT(walk_saves(page, 0, 1, 0, 0), 0);        /* Up from the first row: Cancel */
+        CHECK_EQ_INT(walk_saves(page, 0, 2, 0, 0), 1);        /* Up again: Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 0), 0);  /* Down from Cancel is the first row: Return changes it and does not save */
+    }
+}
+
 int main(void)
 {
     test_one_held_down_moves_one_row();
     test_one_held_page_down_turns_one_page();
+    test_the_buttons_are_on_the_up_down_carousel();
     test_nothing_is_lit_with_the_pointer_on_nothing();
     test_the_row_under_the_pointer_is_lit();
     test_the_pointer_off_the_rows_selects_nothing();
