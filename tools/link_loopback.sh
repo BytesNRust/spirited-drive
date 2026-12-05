@@ -511,6 +511,8 @@ if [ "$fail" != 0 ]; then
     for name in $machines; do
         last=$(grep -a '^input script: step\|^mark:' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/^input script: //; s/$/ \/ /' | tr -d '\n')
         echo "GATE-LOG: link_loopback $mode: $name last lines ${last:-none}"
+        nets=$(grep -a '^net' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/$/ \/ /' | tr -d '\n')
+        echo "GATE-LOG: link_loopback $mode: $name net lines ${nets:-none}"
     done
 fi
 echo "logs: $out"
