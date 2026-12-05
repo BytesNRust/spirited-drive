@@ -2,6 +2,7 @@
  * the Lunar pick); 10 lives only in the track list and the arrows' step (notes/dep59-lunar-entry-l1l2l5-addendum.md). */
 #include "game/frontend/track_pick.h"
 #include "formats/stock_content.h"
+#include <string.h>
 #include "test.h"
 
 enum { RUSTY = 3, AUTUMN = 4 };
@@ -120,6 +121,18 @@ static void test_a_guest_holds_no_pick(void)
     CHECK_EQ_INT(track_pick_holds(1, RUSTY, 0, 0), 0);       /* no rally */
 }
 
+/* owner 2026-12-05 (Restomod): a Lunar race keeps its records under Lunar's own id from the race to the end of its results (race_records_tracks.h), which
+ * the menus check after the drive returns; any other race has none here (an added track's is the race's own, central_glue_race.c) */
+static void test_the_moon_race_keeps_lunars_records(void)
+{
+    const char *const id = track_pick_records_id(RUSTY, 1, 1);
+    CHECK(id != NULL);
+    if (id != NULL) CHECK(strcmp(id, stock_track_id(STOCK_TRACK_LUNAR)) == 0);
+    CHECK(track_pick_records_id(RUSTY, 1, 0) == NULL);    /* Rusty's rally, no pick */
+    CHECK(track_pick_records_id(RUSTY, 0, 1) == NULL);    /* no rally: the pick does not hold */
+    CHECK(track_pick_records_id(AUTUMN, 1, 1) == NULL);   /* another track */
+}
+
 int main(void)
 {
     test_both_ways();
@@ -127,6 +140,7 @@ int main(void)
     test_with_the_switches();
     test_without_lunar();
     test_the_race_pick();
+    test_the_moon_race_keeps_lunars_records();
     test_a_guest_holds_no_pick();
     return TEST_REPORT();
 }
