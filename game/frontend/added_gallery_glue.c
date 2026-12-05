@@ -267,7 +267,7 @@ static void page_still(Page *p)
     if (big != NULL && small != NULL && bgnd != NULL && rgb != NULL && p->still != NULL) {
         int w = 0, h = 0;
         background_rgb(bgnd);
-        if (p->has_tint) showcase_tint_apply(bgnd, (size_t)GL_W * GL_H, p->tint);   /* owner 2026-11-18: the mod's first paint tints the sepia */
+        if (p->has_tint) showcase_tint_apply(bgnd, (size_t)GL_W * GL_H, p->tint), showcase_tint_dim(bgnd, (size_t)GL_W * GL_H, p->tint_percent);   /* owner 2026-11-18: the mod's first paint tints the sepia */
         const uint8_t *ground = bgnd + 3 * (size_t)GL_COL_Y * GL_W;
         uint8_t *src = big_rgb(p, p->state.photo, &w, &h);
         tile_picture(src, w, h, ground, big, GL_PERF_W, GL_PERF_H);
@@ -465,7 +465,7 @@ static void records_screen(Page *p)
     if (ground == NULL) return;
     memcpy(ground, p->still, (size_t)GL_W * GL_H);   /* the title band as the page has it */
     for (int i = 0; i < 256; i++) usable[i] = i < STILL_COLOURS;
-    car_records_ground(ground, p->palette, usable, p->has_tint ? p->tint : NULL);   /* below it the menus' background in the car's tone */
+    car_records_ground(ground, p->palette, usable, p->has_tint ? p->tint : NULL, p->tint_percent);   /* below it the menus' background in the car's tone */
     memcpy(pal, p->palette, sizeof pal);
     memcpy(pal + 3 * SWATCH, pal + 3 * BLACK, 3);
     memcpy(pal + 3 * SKIN_SWATCH, pal + 3 * BLACK, 3);

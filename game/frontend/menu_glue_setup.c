@@ -206,7 +206,7 @@ static void records_open(void *ctx, int car, const uint8_t *palette)
     for (int i = 0; i < 256; i++) usable[i] = !pointer[i] && i != TRANSPARENT;
     memcpy(ground, t.to, (size_t)t.w * t.h);
     page_tone(&t, palette, tint);
-    car_records_ground(ground, palette, usable, tint);
+    car_records_ground(ground, palette, usable, tint, 100);
     const CarRecordsLook look = { palette, ground, NULL, NULL };
     car_records_screen(id, &look);
     free(ground);

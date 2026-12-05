@@ -58,8 +58,21 @@ static void test_the_default_is_a_sepia(void)
     CHECK(SHOWCASE_TINT_SEPIA[0] > SHOWCASE_TINT_SEPIA[1] && SHOWCASE_TINT_SEPIA[1] > SHOWCASE_TINT_SEPIA[2]);
 }
 
+static void test_dim_scales_the_brightness(void)
+{
+    uint8_t c[6] = { 100, 200, 50, 255, 0, 10 };
+    showcase_tint_dim(c, 2, 100);   /* 100 or more: unchanged */
+    CHECK(c[0] == 100 && c[1] == 200 && c[3] == 255);
+    showcase_tint_dim(c, 1, 50);   /* the first entry only */
+    CHECK(c[0] == 50 && c[1] == 100 && c[2] == 25 && c[3] == 255);
+    showcase_tint_dim(c, 2, 0);
+    CHECK(c[3] == 0 && c[5] == 0);
+    showcase_tint_dim(NULL, 3, 50);   /* nothing to do, no fault */
+}
+
 int main(void)
 {
+    test_dim_scales_the_brightness();
     test_the_key_parses();
     test_the_tint_keeps_the_brightness();
     test_the_tint_is_deterministic_and_total();

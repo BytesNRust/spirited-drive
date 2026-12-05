@@ -16,7 +16,7 @@ typedef struct {
 
 /* `out` (640 x 480 indices, holding the page's picture) with its rows from the title band's end down made the clean configuration background
  * (`tint` of the page when not NULL, each shade keeping its brightness), each pixel the nearest of the `usable` colours of `palette` (8 bits a channel) */
-void car_records_ground(uint8_t *out, const uint8_t palette[768], const uint8_t usable[256], const uint8_t tint[3]);
+void car_records_ground(uint8_t *out, const uint8_t palette[768], const uint8_t usable[256], const uint8_t tint[3], int tint_percent);
 
 /* the screen for the car `id` (the registry's, a stock car's included) until DONE (a click on it, Enter, Escape or the back button); Left and Right
  * (or a click on the selector's arrows) turn the table's pages. The display is left dark. */

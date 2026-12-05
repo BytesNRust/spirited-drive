@@ -16,4 +16,7 @@ int showcase_tint_parse(const char *text, uint8_t rgb[3]);
  * brightness kept (a channel that would pass 255 stops there); a black tint gives greys. Deterministic; NULL or no entries do nothing. */
 void showcase_tint_apply(uint8_t *rgb, size_t entries, const uint8_t tint[3]);
 
+/* the first `entries` triples of `rgb` scaled to `percent` of their brightness (100 or more: unchanged). NULL or no entries do nothing. */
+void showcase_tint_dim(uint8_t *rgb, size_t entries, int percent);
+
 #endif

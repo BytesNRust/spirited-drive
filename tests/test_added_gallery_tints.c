@@ -37,6 +37,7 @@ static void test_the_warriors_page_is_tinted_purple(void)
     added_gallery_tints_make(&p);
     CHECK_EQ_INT(p.has_tint, 1);
     CHECK(is_purple(p.tint));
+    CHECK_EQ_INT(p.tint_percent, 82);   /* owner 2026-12-05: a bit darker (the tint keeps the sepia's brightness, so the page is dimmed by this) */
     /* with colours on offer the first of them is not purple (a catalogue colour): the Warrior's own purple tints it, not that one */
     memset(&p, 0, sizeof p);
     p.warrior = 1;
@@ -56,6 +57,7 @@ static void test_an_added_car_keeps_its_first_paint_tint(void)
     added_gallery_tints_make(&p);
     CHECK_EQ_INT(p.has_tint, 1);
     CHECK(p.tint[1] > p.tint[0] && p.tint[1] > p.tint[2]);   /* green */
+    CHECK_EQ_INT(p.tint_percent, 100);   /* an added car's page is not dimmed */
     memset(&p, 0, sizeof p);   /* no paint: no tint */
     added_gallery_tints_make(&p);
     CHECK_EQ_INT(p.has_tint, 0);
