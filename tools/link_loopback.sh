@@ -78,6 +78,11 @@ step_timeout=${STEP_TIMEOUT:-120}
 race_timeout=${RACE_TIMEOUT:-900}
 overall=${OVERALL:-3600}
 settle=${SETTLE:-1500}
+# a machine's player folder (config.dat keeps the last race settings: a race type that makes a link game show the standings alone, not the segment results the scripts wait for) is the one of a fresh player, whatever an
+# earlier run into the same OUT_DIR left (ctest's out folder is the same every time: a rerun failed at "WAIT mark:results=segment" with it)
+if [ -d "$out" ]; then
+    find "${out:?}" -mindepth 3 -maxdepth 3 -type d -name user -path '*/mods/user' -prune -exec rm -rf {} +
+fi
 cd "$(dirname "$0")/.."
 tools=$PWD/tools
 . "$tools/pids.sh"
