@@ -447,7 +447,8 @@ for name in $machines; do
                     [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged mark:net_back= host)" = 0 ] || verdict=FAIL
                     [ "$(logged mark:joined=2 host)" -ge 1 ] || verdict=FAIL
                     ! awk '/^mark:net_reopen/ { r = 1 } r && /^mark:screen=game_mode/ { f = 1 } END { exit !f }' "$out/host/log" || verdict=FAIL ;;
-              client2) [ "$(logged mark:screen=central client2)" -ge 1 ] && [ "$(logged mark:net_back= client2)" = 0 ] || verdict=FAIL ;;
+              # the late guest sits in Central until the host quits, and the host's goodbye then sends it back ("closed"): whether that comes before the walk ends depends on the load, so a "closed" is allowed, any other way back is not
+              client2) [ "$(logged mark:screen=central client2)" -ge 1 ] && [ "$(logged mark:net_back= client2)" = "$(logged mark:net_back=closed client2)" ] || verdict=FAIL ;;
               esac
               ! grep -qa "bad TNFS_INPUT_SCRIPT" "$out/$name/log" || verdict=FAIL ;;
     guestkill)
