@@ -109,7 +109,7 @@ jobs:
           cmake --build build 2>&1 | tee build.log
       - name: No compiler warnings
         run: |
-          # the linker's own notices (duplicate -lm) are not the compiler's, as in checks.yml
+          # the linker's own notices (duplicate -lm) are not the compiler's, as in pr.yml
           if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi

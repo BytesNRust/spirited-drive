@@ -22,6 +22,11 @@ on:
         description: "Menu targets whose difference is meant (words of a-z, 0-9, -)"
         type: string
         default: ''
+    secrets:
+      CD_AGE_KEY:
+        required: true
+      CD_REPO_TOKEN:
+        required: true
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ permissions:
 jobs:
   pictures-windows:
     name: windows · pictures
+    continue-on-error: true   # a job that has never run: a red one is read in the Nightly's log and does not turn the night red until it has passed some nights (as validate.yml's windows-cd did)
     runs-on: windows-2025
     timeout-minutes: 90
     environment: cd-data
@@ -84,6 +90,7 @@ jobs:
         shell: bash   # Git Bash on the runner: gh is on its PATH
         env:
           EVENT: ${{ github.event_name }}
+          FULL: 'true'   # the Nightly's, as the full Gate: the menus that the commits since the reference name as meant to differ
           BASE: ${{ inputs.base }}
           EXPECTED: ${{ inputs.expected_menus }}
           GH_TOKEN: ${{ github.token }}

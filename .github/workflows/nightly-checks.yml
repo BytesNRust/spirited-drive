@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Every night (and by hand: Actions > Nightly Checks > Run workflow), on main: what the checks of a push (checks.yml) leave out. The tests run on macOS Apple Silicon and
+# Every night (and by hand: Actions > Nightly Checks > Run workflow), on main: what the checks of a pull request (pr.yml) leave out. The tests run on macOS Apple Silicon and
 # Intel (macos-15-intel) in Release (Studio built), on Apple Silicon also with AddressSanitizer + UndefinedBehaviorSanitizer; on Linux (the flake's toolchain) in Release and with the sanitizers; and the game-only release configuration of the downloads. A compiler
 # warning fails the build. ccache keeps the objects between runs: this job saves the cache on main, and the branches' checks restore it.
-# As in checks.yml, ctest's times are kept from run to run (a key per job of its own, "nightly-..."), so the longest tests start first.
+# As in pr.yml, ctest's times are kept from run to run (a key per job of its own, "nightly-..."), so the longest tests start first.
 # Tests that need the CD's data skip themselves (there is no game data in CI).
 # Every job is read-only (permissions: contents: read; the ccache is saved only on main).
 # Jobs: macos (the matrix above), linux (release and sanitizers), game-only, windows-downloads (the Windows downloads' configuration: every test and the zip runs by itself), and the update notice's
