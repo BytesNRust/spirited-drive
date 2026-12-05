@@ -53,6 +53,8 @@ static void skin_mean(const CarPieceCard *c, int skin, const uint8_t fallback[3]
     if (!found) memcpy(rgb, fallback, 3);
 }
 
+enum { WARRIOR_PAGE_PERCENT = 82 };   /* owner 2026-12-05: the Warrior's purple page a bit darker than the other tinted pages */
+
 /* the paint's hue as a dark, muted tone (owner 2026-11-18: never a strong colour, a strong paint gives a dark tone): the brightest channel 72 (the
  * sepia's 70), the saturation at most 55% */
 static void muted(const uint8_t rgb[3], uint8_t out[3])
@@ -87,5 +89,6 @@ void added_gallery_tints_make(Page *p)
     /* the background takes the mod's first paint: fixed, whatever SETUP picks; the Warrior's page its own purple (the CD's cars' showcases take their body's colour), whatever colours are offered */
     const uint8_t *const source = p->warrior ? car_paint_default(CAR_PAINT_WARRIOR) : p->card.info.paint_count > 0 ? p->card.info.paints[0].rgb : NULL;
     p->has_tint = source != NULL;
+    p->tint_percent = p->warrior ? WARRIOR_PAGE_PERCENT : 100;
     if (p->has_tint) muted(source, p->tint);
 }

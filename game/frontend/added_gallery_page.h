@@ -44,6 +44,7 @@ typedef struct {
     uint8_t skin_rgb[CAR_PIECE_SKINS_MAX + 1][3], default_rgb[3];   /* the previews' colours: each skin's, the car as it comes */
     uint8_t tint[3];                 /* the background's tint (the mod's first paint), has_tint */
     int has_tint;
+    int tint_percent;                /* the brightness the tinted page keeps, 100 or less (the Warrior's: a bit darker, owner 2026-12-05) */
     SetupArt *art;                   /* the panel's stone (NULL: not made); art->ok 0 -> the flat fill */
     int moving;                      /* the panel is opening or closing: frame `frame` of SETUP_FRAMES is drawn */
     int frame;

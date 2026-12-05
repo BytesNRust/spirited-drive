@@ -38,12 +38,12 @@ static void background_rgb(uint8_t *rgb)
     free(pixels);
 }
 
-void car_records_ground(uint8_t *out, const uint8_t palette[768], const uint8_t usable[256], const uint8_t tint[3])
+void car_records_ground(uint8_t *out, const uint8_t palette[768], const uint8_t usable[256], const uint8_t tint[3], int tint_percent)
 {
     uint8_t *bgnd = malloc((size_t)GL_W * GL_H * 3);
     if (bgnd == NULL) return;
     background_rgb(bgnd);
-    if (tint != NULL) showcase_tint_apply(bgnd, (size_t)GL_W * GL_H, tint);
+    if (tint != NULL) showcase_tint_apply(bgnd, (size_t)GL_W * GL_H, tint), showcase_tint_dim(bgnd, (size_t)GL_W * GL_H, tint_percent);
     car_records_limit_tint(bgnd, (size_t)GL_W * GL_H);   /* a hue, never a loud colour (point 27) */
     int last = -1, last_index = 0;   /* a run of one colour is looked up once */
     for (int y = CAR_RECORDS_BAND; y < GL_H; y++)

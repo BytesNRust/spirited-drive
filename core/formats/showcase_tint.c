@@ -41,3 +41,10 @@ void showcase_tint_apply(uint8_t *rgb, size_t entries, const uint8_t tint[3])
         }
     }
 }
+
+void showcase_tint_dim(uint8_t *rgb, size_t entries, int percent)
+{
+    if (rgb == NULL || percent >= 100) return;
+    if (percent < 0) percent = 0;
+    for (size_t i = 0; i < 3 * entries; i++) rgb[i] = (uint8_t)(rgb[i] * percent / 100);
+}
