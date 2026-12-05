@@ -170,6 +170,7 @@ static const char *serve_join(const NetServeOps *ops, NetSession *s, const uint8
         net_put_big(out + 4, (uint32_t)-3, 4);
         return "DenyJoin->";
     }
+    if (ops->joins != NULL && net_join_allowed(ops->joins, (uint32_t)*ops->clock) == 0) return NULL;   /* port: no answer; the joiner's next send tries again */
     memcpy(data + 0x14, address, NET_ADDRESS);
     if (s->word_a8 != 0 && ops->accept(ops->ctx, s->word_a8, s, data + 0x14) == 0) {
         net_put_big(out + 4, (uint32_t)-3, 4);
@@ -193,6 +194,7 @@ static void serve_add(const NetServeOps *ops, NetSession *s, uint8_t *address, u
         serve_trace(ops, 4, "OldPlayr->", &message, out, NET_ADD_ANSWER);
     } else {
         const char *const name = serve_join(ops, s, address, data, out);
+        if (name == NULL) return;
         serve_trace(ops, 3, name, &message, out, NET_ADD_ANSWER);
     }
     if (ops->driver_send(ops->ctx, s->handle, address, message, out, NET_ADD_ANSWER) == 0)

@@ -45,3 +45,11 @@ int net_ask_allowed(NetAskLimit *l, const uint8_t *address, uint32_t now)
     l->all.left -= ONE;
     return 1;
 }
+
+int net_join_allowed(NetAskBucket *b, uint32_t now)
+{
+    refill(b, now, NET_JOIN_BURST, NET_JOIN_PER_SECOND);
+    if (b->left < ONE) return 0;
+    b->left -= ONE;
+    return 1;
+}
