@@ -11,6 +11,7 @@ validate_workflow validate.yml
 nightly_workflow nightly.yml
 nightly_checks_workflow nightly-checks.yml
 main_workflow main.yml
+main_macos_workflow main-macos.yml
 build_test_workflow build-test.yml
 check_app_update_workflow check-app-update-infra.yml
 

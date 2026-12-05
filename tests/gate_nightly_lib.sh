@@ -17,12 +17,13 @@ wf_gate=$(name gate_workflow) &&
     wf_nightly=$(name nightly_workflow) &&
     wf_nchecks=$(name nightly_checks_workflow) &&
     wf_main=$(name main_workflow) &&
+    wf_main_macos=$(name main_macos_workflow) &&
     wf_queue=$(name queue_workflow) &&
     wf_build_test=$(name build_test_workflow) &&
     t_gate_full=$(name gate_full_title) &&
     t_validate_slow=$(name validate_slow_title) &&
     l_nightly=$(name nightly_label) || { echo "gate_nightly: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
-export wf_gate wf_checks wf_release wf_validate wf_nightly wf_nchecks wf_main wf_queue wf_build_test   # the made-up gh's below read them
+export wf_gate wf_checks wf_release wf_validate wf_nightly wf_nchecks wf_main wf_main_macos wf_queue wf_build_test   # the made-up gh's below read them
 sha=1111111111111111111111111111111111111111
 # the workflow files, and the check that a file has a line
 gate=$repo/.github/workflows/${wf_gate}
@@ -34,6 +35,7 @@ qu=$repo/.github/workflows/${wf_queue}
 nchk=$repo/.github/workflows/${wf_nchecks}
 ngt=$repo/.github/workflows/${wf_nightly}
 mac=$repo/.github/workflows/${wf_main}
+macm=$repo/.github/workflows/${wf_main_macos}
 wp=$repo/.github/workflows/windows-pictures.yml
 val=$repo/.github/workflows/${wf_validate}
 cm=$repo/CMakeLists.txt
