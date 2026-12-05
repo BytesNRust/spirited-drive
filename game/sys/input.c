@@ -81,7 +81,7 @@ void input_pump(void)
     platform_sleep_ms(1);
 }
 
-int input_get_key(void)
+static int read_key(void)
 {
     input_pump();
     uint8_t flags[KEY_FLAGS];
@@ -106,6 +106,22 @@ int input_get_key(void)
     if (key == 0 && page_keys_on) return page_key(flags);
     return key;
 }
+
+static int last_key;       /* what the last input_get_key gave */
+static int swallowed_key;  /* a key a screen ended on: read as nothing until it has been seen up or another one read */
+
+int input_get_key(void)
+{
+    const int key = read_key();
+    if (swallowed_key != 0) {
+        if (key == swallowed_key) return 0;
+        swallowed_key = 0;
+    }
+    last_key = key;
+    return key;
+}
+
+void input_swallow_held(void) { swallowed_key = last_key; }
 
 int32_t input_menu_button(void)
 {

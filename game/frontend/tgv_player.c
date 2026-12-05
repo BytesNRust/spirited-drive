@@ -184,6 +184,7 @@ int tgv_player_play(const char *path)
             port_log("mark:pointer=%d\n", pointer_drawn());   /* and whether the pointer was on it as the movie came (the screens before it hide it: a test reads this) */
             pointer_undraw();   /* a movie has no pointer, whoever asked for it and whatever drew it last */
             skipped = play(file, size, s);
+            if (skipped) input_swallow_held();   /* port: the key that stopped it is still down: the screen under the movie must not take it as its own */
             port_log("mark:movie_end skipped=%d\n", skipped);
             if (sound != NULL) menu_audio_movie_sound_stop();
         } else {
