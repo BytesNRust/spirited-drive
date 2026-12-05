@@ -106,6 +106,8 @@ static uint8_t *mirror_wiped(CentralRun *r, const uint8_t *mirror)
     return wiped;
 }
 
+enum { WARRIOR_MODEL = 11 };
+
 enum { MIRROR_ART = 10, RALLY_ART = 19 };   /* the mirror's and the rally's first entries in TRACK_NAMES (Lunar Springs reads the rally's) */
 
 /* port (dep59, Lunar Springs' entry): the moon's card with "SPRINGS" after its "LUNAR" (lunar_card.h), from Rusty's rally card in the
@@ -206,11 +208,17 @@ static void added_art(CentralRun *r, int slot, int which, int16_t car, int rival
     if (st->art[slot] != 0) o->blit(o->ctx, shape(r, slot, "0000"));
 }
 
+/* port: in Restomod the Warrior's cards (the CD's carry no name) are made with its name over them (load_added_card, car 11) */
+static int warrior_named(const CentralRun *r, int16_t car)
+{
+    return car == WARRIOR_MODEL && r->st->restomod != NULL && *r->st->restomod != 0 && r->ops->load_added_card != NULL;
+}
+
 void central_car_art(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     char path[0x50];
-    if (car_registry_is_added(*st->player_car)) {
+    if (car_registry_is_added(*st->player_car) || warrior_named(r, *st->player_car)) {
         added_art(r, ART_CAR, WAS_CAR, *st->player_car, 0);
         return;
     }
@@ -232,7 +240,7 @@ void central_opponent_art(CentralRun *r)
     char path[0x50];
     if (st->lost != 0 && *st->net_self == 0) *st->opponent = st->other_car[*st->net_player];
     if (st->lost != 0 && *st->race_type == 1) *st->opponent = st->other_car[1 - st->net_side];
-    if (st->lost == 0 && *st->race_type == 1 && car_registry_is_added(*st->opponent)) {   /* port (dep59): an added head to head rival */
+    if (st->lost == 0 && *st->race_type == 1 && (car_registry_is_added(*st->opponent) || warrior_named(r, *st->opponent))) {   /* port (dep59): an added head to head rival */
         added_art(r, ART_OPPONENT, WAS_OPPONENT, *st->opponent, 1);
         return;
     }
