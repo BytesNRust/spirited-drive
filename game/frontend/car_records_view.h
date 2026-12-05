@@ -5,6 +5,7 @@
 #define TNFS_CAR_RECORDS_VIEW_H
 
 #include "game/frontend/car_records.h"
+#include "game/frontend/ui_kit_metrics.h"
 #include "game/frontend/track_list.h"
 
 #include <stddef.h>
@@ -18,7 +19,7 @@ enum {
     CAR_RECORDS_BAND = 58, CAR_RECORDS_HEAD_Y = 96, CAR_RECORDS_ROW0 = 0x73, CAR_RECORDS_STEP = 0x16, CAR_RECORDS_LABEL_Y = 66, CAR_RECORDS_HEAD_SHADOW = 2 /* as the track names' shadow: +2, +2 */, CAR_RECORDS_NOTE_Y = 400,
     /* DONE, measured on the CD's showcase page (capitals 12 rows) and put so that its last row (456) is the page indicator's (page_arrows.h:
      * the count's last row on the original's DONE); its ink from x 10 */
-    CAR_RECORDS_FOOT_CAP = 445, CAR_RECORDS_FOOT_CAP_H = 12, CAR_RECORDS_DONE_X = 10, CAR_RECORDS_FOOT_TOP = 435   /* a click from this row down is the footer's */
+    CAR_RECORDS_FOOT_CAP = 445, CAR_RECORDS_FOOT_CAP_H = 12, CAR_RECORDS_DONE_X = UI_FOOT_MARGIN, CAR_RECORDS_FOOT_TOP = 435   /* a click from this row down is the footer's */
 };
 
 /* the palette's indices the screen draws in (the page's own: car_records_screen.c finds the nearest of each) */
