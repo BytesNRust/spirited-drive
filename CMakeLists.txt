@@ -2168,6 +2168,9 @@ if(NOT EMSCRIPTEN)
             add_test(NAME showcase_setup_tile_${profile} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/showcase_setup_tile.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
             set_tests_properties(showcase_setup_tile_${profile} PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 ENVIRONMENT "PROFILES=${profile}")
         endforeach()
+        # Escape on the showcase's video stops the video and not the showcase too (a key a movie ended on is swallowed: input_swallow_held)
+        add_test(NAME showcase_video_esc COMMAND sh ${CMAKE_SOURCE_DIR}/tests/showcase_video_esc.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
+        set_tests_properties(showcase_video_esc PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         # Stock and Restored show the original's screens: the front end's pictures against goldens (tests/golden/screens/<profile>), one game session per profile
         foreach(profile stock restored restored-16x9)   # a session each, side by side
             add_test(NAME stock_screens_golden_${profile} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/stock_screens_golden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
@@ -2680,6 +2683,14 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_input_page_keys PRIVATE ${TNFS_WARNINGS})
     add_test(NAME input_page_keys COMMAND test_input_page_keys)
+    # port: a key a screen or movie ended on is not read again by the screen that comes next (Escape out of the showcase's video took the showcase with it)
+    add_executable(test_input_swallow tests/test_input_swallow.c game/sys/input.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_input_swallow PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_input_swallow PRIVATE m)
+    endif()
+    target_compile_options(test_input_swallow PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME input_swallow COMMAND test_input_swallow)
     # port: the same scripted key twice stays two presses on a slow screen (car_card_menus_steps on a loaded runner)
     add_executable(test_script_repeat tests/test_script_repeat.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_script_repeat PRIVATE tnfs_game SDL3::SDL3)
@@ -3310,6 +3321,7 @@ set(TNFS_E2E_TESTS
     car_card_menus_steps
     car_card_menus_replays
     showcase_setup_tile_restomod showcase_setup_tile_stock showcase_setup_tile_restored
+    showcase_video_esc
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9
     tweak_race_facts_clean tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     edition_menus_menus
