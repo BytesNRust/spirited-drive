@@ -33,6 +33,7 @@
  * cursor), after SCRIPT_SETTLE_CAP_MS. With TNFS_INPUT_KEYS_APART=1 a key the script has pressed before is pressed again only once the game has read it up (same cap): for a walk whose two presses
  * must be two on any machine. Not the default: other walks' second ENTER relies on arriving before the next screen is up.
  * TNFS_INPUT_CLICK_HOLD_MS=N holds a CLICK down N ms instead of 100: for a screen that reads the button once a frame, on frames longer than that.
+ * TNFS_INPUT_KEY_HOLD_MS=N holds the script's last key down N ms instead of 100: a player who keeps Escape or Enter down through the fade of the screen it leaves.
  * ms:WAIT:text:secs (with TNFS_INPUT_SETTLE only): the script holds there, ms after the event before it, until the game logs a line
  * containing `text` (port_log_watch, armed when the event before the WAIT begins, so the mark that event's reaction logs counts; a line logged before it does not) -- the game's marks are the
  * "mark:..." lines (tools/link_loopback.sh) -- and goes on; if no such line comes in `secs` seconds the process says which step
@@ -67,6 +68,8 @@ static uint32_t settle_ms, last_present_ms, script_last_ms;  /* TNFS_INPUT_SETTL
 static uint32_t last_read_ms, reading_since_ms;               /* the pointer read with no gap since */
 static int script_next;
 static bool keys_apart;   /* TNFS_INPUT_KEYS_APART: a key pressed again only once read up */
+static const void *hold_event;   /* the script's last key: TNFS_INPUT_KEY_HOLD_MS holds this one only */
+static uint32_t key_hold_ms = SCRIPT_HOLD_MS;
 static uint32_t click_hold_ms = SCRIPT_HOLD_MS;   /* TNFS_INPUT_CLICK_HOLD_MS: how long a CLICK stays down */
 static bool script_shots;   /* a SHOT in the script */
 
@@ -278,6 +281,10 @@ void input_script_load(void)
     keys_apart = apart != NULL && SDL_atoi(apart) != 0;
     const char *hold = SDL_getenv("TNFS_INPUT_CLICK_HOLD_MS");
     click_hold_ms = hold != NULL && SDL_atoi(hold) > 0 ? (uint32_t)SDL_atoi(hold) : SCRIPT_HOLD_MS;
+    const char *key_hold = SDL_getenv("TNFS_INPUT_KEY_HOLD_MS");
+    key_hold_ms = key_hold != NULL && SDL_atoi(key_hold) > 0 ? (uint32_t)SDL_atoi(key_hold) : SCRIPT_HOLD_MS;
+    for (int i = 0; i < script_count; i++)
+        if (script[i].scancode > 0) hold_event = &script[i];
     const char *settle = SDL_getenv("TNFS_INPUT_SETTLE");
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
@@ -290,6 +297,8 @@ void input_script_load(void)
     for (int i = 0; i < script_count; i++) script[i].delay = script[i].at_ms, script[i].at_ms = UINT32_MAX;
 }
 
+static uint32_t hold_of(const ScriptEvent *e) { return e == hold_event ? key_hold_ms : SCRIPT_HOLD_MS; }
+
 static bool script_done(const ScriptEvent *e, uint32_t now)
 {
     if (e->scancode == -1) return true;                       /* a mouse move, consumed */
@@ -298,7 +307,7 @@ static bool script_done(const ScriptEvent *e, uint32_t now)
     if (e->scancode == -6) return e->queued;                  /* DROP: queued */
     if (e->scancode == -7) return port_log_watch_hit() != 0;  /* ELSE not needed: the WAIT's line came */
     if (e->scancode == -3 || e->scancode == -2) return e->seen || (e->scancode == -2 && e->queued);
-    return now >= e->at_ms + SCRIPT_HOLD_MS && (e->seen || e->keyed || e->queued);
+    return now >= e->at_ms + hold_of(e) && (e->seen || e->keyed || e->queued);
 }
 
 /* the last press of script[at]'s key has not been read up by the game yet. Armed now, the two would be one long press to a screen that acts on the change: the latch
@@ -316,7 +325,7 @@ void input_script_key_read_up(int scancode)
     const uint32_t now = (uint32_t)SDL_GetTicks() - script_start_ms;
     for (int i = 0; i < script_count; i++) {
         ScriptEvent *e = &script[i];
-        if (e->scancode == scancode && e->seen && now >= e->at_ms + SCRIPT_HOLD_MS) e->let_go = true;
+        if (e->scancode == scancode && e->seen && now >= e->at_ms + hold_of(e)) e->let_go = true;
     }
 }
 
@@ -379,7 +388,7 @@ bool input_script_key_down(int scancode)
     const uint32_t now = (uint32_t)SDL_GetTicks() - script_start_ms;
     for (int i = 0; i < script_count; i++) {
         ScriptEvent *e = &script[i];
-        if (e->scancode == scancode && now >= e->at_ms && (!e->seen || now < e->at_ms + SCRIPT_HOLD_MS)) {
+        if (e->scancode == scancode && now >= e->at_ms && (!e->seen || now < e->at_ms + hold_of(e))) {
             e->seen = true;
             return true;
         }
