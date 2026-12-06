@@ -49,9 +49,11 @@ static uint8_t screen_palette[0x300];
 
 static void f_nothing(void *ctx) { (void)ctx; }
 static int32_t f_zero(void *ctx) { (void)ctx; return 0; }
+static int cur_style, red_drawn;   /* the text style selected; a word other than the title drawn while it is red */
 static void f_text_at(void *ctx, const char *text, int32_t x, int32_t y)
 {
     (void)ctx;
+    if (cur_style == 2 && strcmp(text, "Lunar Springs Raceway") != 0) red_drawn = 1;
     if (drawn.count >= DRAWN_MAX) return;
     snprintf(drawn.text[drawn.count], TEXT_MAX, "%s", text);
     drawn.x[drawn.count] = x, drawn.y[drawn.count] = y;
@@ -102,7 +104,11 @@ static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
     return blank;
 }
 /* the port's title line (ResultsOps.title_text), recorded as text at the title's place */
-static void f_title_text(void *ctx, const char *text) { f_text_at(ctx, text, 8, 0x38); }
+static void f_title_text(void *ctx, const char *text)
+{
+    f_text_at(ctx, text, 8, 0x38);
+    cur_style = 2;   /* the port's title is drawn in red and leaves it selected */
+}
 static int32_t f_load(void *ctx, const char *name) { (void)ctx; (void)name; return 0; }
 static int32_t f_key(void *ctx) { (void)ctx; return 0; }
 static void f_sound(void *ctx, int32_t sound) { (void)ctx, (void)sound; }
@@ -115,7 +121,7 @@ static void f_fade_out(void *ctx, int32_t first, int32_t count) { (void)ctx, (vo
 static void f_free(void *ctx, int32_t bank) { (void)ctx, (void)bank; }
 static void f_blit(void *ctx, const uint8_t *shape) { (void)ctx, (void)shape; }
 static void f_select(void *ctx, int32_t picture) { (void)ctx, (void)picture; }
-static void f_text_select(void *ctx, int32_t style) { (void)ctx, (void)style; }
+static void f_text_select(void *ctx, int32_t style) { (void)ctx; cur_style = style; }
 static void f_palette_write(void *ctx, int32_t first, int32_t count, const uint8_t *rgb)
 {
     (void)ctx, (void)first, (void)count, (void)rgb;
@@ -568,6 +574,7 @@ static void run_rows(Screen screen, int track, const char *line, const int *set,
     for (int i = 0; i < n; i++) row_set(image, BLOCK_BYTES * track + set[i]);
     memset(&p, 0, sizeof p);
     reset();
+    cur_style = 0, red_drawn = 0;
     screen(&in, &st, &p, &ops);
 }
 
@@ -776,6 +783,8 @@ static void test_lunar_springs_has_its_own_title(void)
         run_rows(SCREENS[k], 3, NULL, NULL, 0, 0);
         CHECK(found("Lunar Springs Raceway", 8, 0x38));
         CHECK(!rust_tag_asked);
+        run_rows(SCREENS[k], 3, LINE, NULL, 0, 0);   /* the line under the title is the other tracks' yellow, not the title's red */
+        CHECK(!red_drawn);
         run_rows(SCREENS[k], 4, NULL, NULL, 0, 0);   /* another circuit under a stale id: its own art */
         CHECK(!any_text("Lunar Springs Raceway"));
         race_records_tracks_race_set(NULL);
