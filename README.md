@@ -81,7 +81,7 @@ One screen for everything the original hid behind typed codes and for what we ad
 
 ## Network races
 
-**Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. The Multiplayer screen has three tiles: host, join or watch a race. There is no way to join an internet game from the menus yet. [How to play](docs/online.md).
+**Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. The Multiplayer screen has three tiles: host, join or watch a race. Over the internet you can join by typing the host's address (the host opens the port; nothing is encrypted yet). [How to play](docs/online.md).
 
 ## Install
 
