@@ -134,6 +134,7 @@ static void tables_set(const uint8_t rgb[SPRAY_V4_KINDS][3])
 
 /* the frame's budget. The compositor's cost is mostly the cells its big puffs are rasterised on (the sum of the puffs' areas: eight plumes overlap several screens deep) and a trail is born every simulation tick, its puffs overlapping (the frame's map is a maximum, not a sum). When the last frame's work (the cells rasterised, a row's set-up counting as ROW_COST of them) was more than BUDGET_OVERDRAW screens' worth, a share of the puffs farther than BUDGET_NEAR metres is not drawn (an even pattern over the trail's births, so it keeps its length); the share follows the last frame's cells in small steps with a dead band, so it does not flicker, and its target is in screens, the same at any resolution. */
 static SprayV4Budget budgets[2] = { SPRAY_V4_BUDGET_INIT, SPRAY_V4_BUDGET_INIT };   /* the main view's and the mirror's */
+static float main_per_focal;   /* the main view's height over its focal, from its last frame (the mirror's size fade follows it) */
 static int active;   /* the target the frame in hand is for (SprayV4Host.mirror) */
 static const float BUDGET_NEAR = 3.0f;
 static int budget_keep(const SprayV4Particle *p) { return spray_v4_budget_keep(&budgets[active], p->born); }
@@ -427,6 +428,8 @@ void spray_v4_draw_row(int32_t node, int far_side)
     int count[KINDS] = { 0 };
     const uint32_t tick = (uint32_t)H.race->tick;
     const int32_t focal = abs(H.view->view->focal_x);
+    if (!active && focal > 0) main_per_focal = (float)map_h / (float)focal;
+    const float fade_h = spray_v4_fade_height((float)focal, map_h, active, main_per_focal);
     const int open = H.rain_open(node);
     for (int i = node_head[(uint32_t)node & (NODE_BUCKETS - 1)]; i >= 0; i = node_next[i]) {
         const SprayV4Particle *p = &state.p[i];
@@ -460,7 +463,7 @@ void spray_v4_draw_row(int32_t node, int far_side)
             birth = BIRTH_MIN + (1.0f - BIRTH_MIN) * ramp(behind, BIRTH_FROM, bumper + BIRTH_PAST);
         }
         const float rpx = (float)(((int32_t)(look.radius * 65536.0f)) >> WORLD_SHIFT) * (float)focal / (float)camera[2] * birth;
-        const float sized = 1.0f - ramp(rpx * lk->scale, SIZE_FADE_FROM * (float)map_h, SIZE_FADE_TO * (float)map_h);   /* a puff as big as the screen is a faint veil that costs the screen: it thins out as it grows */
+        const float sized = 1.0f - ramp(rpx * lk->scale, SIZE_FADE_FROM * fade_h, SIZE_FADE_TO * fade_h);   /* a puff as big as the screen is a faint veil that costs the screen: it thins out as it grows */
         const int alpha = (int)(look.alpha * fade * keep * birth * sized * 255.0f);
         if (alpha < 3) continue;
         const uint32_t pick = (uint32_t)(i * 7) + p->born / 2;
