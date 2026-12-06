@@ -89,7 +89,7 @@ jobs:
       contents: read
       actions: read   # Validate's plan looks for a green run on this commit
 
-  # the menu pictures on Windows (windows-pictures.yml, callable only): the CD data comes by name as for the others; `result` waits for it
+  # the menu pictures on Windows (windows-pictures.yml, which can also be run by hand): the CD data comes by name as for the others; `result` waits for it
   windows-pictures:
     name: nightly · windows pictures
     needs: plan

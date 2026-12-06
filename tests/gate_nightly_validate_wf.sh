@@ -6,13 +6,14 @@
 set -u
 repo=${1:?usage: gate_nightly_validate_wf.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
-# windows-pictures.yml: callable only (the Nightly calls it), the CD data from the environment cd-data and its action first, nothing uploaded, nothing printed but the checks' own lines,
+# windows-pictures.yml: called by the Nightly, and by hand (workflow_dispatch, on main), the CD data from the environment cd-data and its action first, nothing uploaded, nothing printed but the checks' own lines,
 # the CD data deleted in a step that always runs, no job named gate
 wp=$repo/.github/workflows/windows-pictures.yml
 [ -f "$wp" ] || fail "no .github/workflows/windows-pictures.yml"
 has "$wp" 'name: Windows pictures'
 has "$wp" '  workflow_call:'
-[ "$(grep -v '^ *#' "$wp" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule|workflow_dispatch):')" -eq 0 ] || fail "windows-pictures.yml has a trigger of its own: it is only called"
+has "$wp" '  workflow_dispatch:'
+[ "$(grep -v '^ *#' "$wp" | grep -cE '^  (push|pull_request|pull_request_target|merge_group|schedule):')" -eq 0 ] || fail "windows-pictures.yml has a trigger beyond the call and the hand run: it must never run on a pull request (the CD data)"
 has "$wp" 'environment: cd-data'
 has "$wp" 'runs-on: windows-2025'
 has "$wp" 'uses: ./.github/actions/cd-data'

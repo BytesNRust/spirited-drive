@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The menu pictures on Windows: the golden frames, the render bands, a window run with bands and every menu target walked with the previous main's build and with this one
-# (tools/gate_pictures.sh, the same checks as the Gate's Linux and Intel jobs), on windows-2025 with MSYS2 UCRT64. A callable workflow only: it has no trigger of its own, the
-# Nightly (nightly.yml) calls it. The scripts the checks run are POSIX sh (menu_walk, golden_frames, frame_compare, menu_compare) and the CD data comes through the action cd-data,
+# (tools/gate_pictures.sh, the same checks as the Gate's Linux and Intel jobs), on windows-2025 with MSYS2 UCRT64. The Nightly (nightly.yml) calls it, and it can be run by hand
+# (Actions > Windows pictures > Run workflow, on main: the environment cd-data gives its secrets to main only; started so, the job takes them from the environment). The scripts the checks run are POSIX sh (menu_walk, golden_frames, frame_compare, menu_compare) and the CD data comes through the action cd-data,
 # which on Windows moves original/ into the workspace (no symlinks): the last step deletes it.
 # The data comes from the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made from the CD's data
 # goes into an artifact, a cache or a log (no artifact is uploaded here; the caches hold the compiler's objects; the only lines of the log are gate_pictures.sh's own verdict lines).
@@ -12,6 +12,16 @@
 name: Windows pictures
 
 on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "The reference's commit (the previous main); empty: the last green Gate on main"
+        type: string
+        default: ''
+      expected_menus:
+        description: "Menu targets whose difference is meant (words of a-z, 0-9, -)"
+        type: string
+        default: ''
   workflow_call:
     inputs:
       base:
