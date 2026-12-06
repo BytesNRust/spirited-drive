@@ -186,6 +186,23 @@ static void test_one_held_down_moves_one_row(void)
     CHECK_EQ_INT(style_in(&r.fake, "Nitro mode"), STYLE_YELLOW);
 }
 
+/* quick taps: each press is one row even when the next comes before the old REST has run (a release arms the screen again),
+ * as Options does. Held keys still move one row (above) */
+static void test_quick_taps_each_move_a_row(void)
+{
+    Rig r;
+    int keys[256];
+    int n = idles(keys, 0, 80);
+    keys[n++] = DOWN, keys[n++] = IDLE;   /* the first key lights the first row only */
+    for (int i = 0; i < 2; i++) keys[n++] = DOWN, keys[n++] = IDLE;   /* 20 ms apart */
+    keys[n++] = ESCAPE;
+    setup(&r);
+    r.fake.hold = 1;
+    r.fake.clock_ms = 2000;
+    run(&r, keys, n);
+    CHECK_EQ_INT(style_in(&r.fake, "Turbo mode"), STYLE_YELLOW);
+}
+
 /* the same for Page Down: one press turns one page, to page 2 */
 static void test_one_held_page_down_turns_one_page(void)
 {
@@ -284,6 +301,7 @@ static void test_the_first_key_skips_a_held_first_row(void)
 int main(void)
 {
     test_one_held_down_moves_one_row();
+    test_quick_taps_each_move_a_row();
     test_one_held_page_down_turns_one_page();
     test_the_keys_go_past_a_held_row();
     test_the_pointer_on_a_held_row_lights_nothing();
