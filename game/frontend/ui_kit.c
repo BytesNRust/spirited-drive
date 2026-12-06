@@ -175,6 +175,13 @@ void ui_page_count(const PageNavOps *o, int page, int pages, int lit)
     ui_pager(o, label, pages > 1, pages > 1, lit);
 }
 
+void ui_label_value_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y, int lit)
+{
+    o->select(o->ctx, lit ? 1 : 0);
+    o->text(o->ctx, label, label_x, y);
+    o->text(o->ctx, value, value_x, y);
+}
+
 UiFootLayout ui_foot_layout(UiFootWord left, UiFootWord right, const UiFootWord *mid, int mid_n, int gap, int margin, int width)
 {
     UiFootLayout l = { margin - left.lead, width - margin - right.w + right.trail, { 0 } };

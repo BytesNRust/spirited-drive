@@ -1,5 +1,6 @@
 #include "game/frontend/track_select.h"
 #include "game/frontend/tournament_car.h"
+#include "game/frontend/ui_kit.h"
 #include "formats/stock_content.h"
 #include "game/audio/lunar_speech.h"
 #include "game/race/track_fam.h"
@@ -384,6 +385,17 @@ static int laps_shown(const TrackSelectState *st)
     return laps_on(st) && *st->plus->laps > 0 ? *st->plus->laps : g16(st->config, TRACK_SELECT_LAPS);
 }
 
+/* the kit's row (ui_kit.h E7) on this screen's text routine: `ctx` is the screen's ops */
+static void row_select(void *ctx, int style)
+{
+    const TrackSelectOps *const o = ctx;
+    o->text_select(o->ctx, style);
+}
+static void row_text(void *ctx, const char *text, int x, int y)
+{
+    const TrackSelectOps *const o = ctx;
+    o->text_shadowed(o->ctx, text, x, y);
+}
 /* the length, the laps and the segment's art */
 static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, int32_t bank, int item,
                        int segment, const TrackSelectOps *ops)
@@ -403,23 +415,19 @@ static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, 
     }
     if (st->plus && variant_of(st) != 0 && !switches_on(st))   /* port: the variant's name, with the game's text routine */
         ops->text_shadowed(ops->ctx, variant_of(st) == 1 ? "Mirror" : "Rally", VARIANT_X, VARIANT_Y);
+    const UiRowOps row = { (void *)ops, row_select, row_text };
     if (weather_on(st)) {   /* port: the weather row, in the game's text like the laps */
-        ops->text_select(ops->ctx, item == TRACK_SELECT_WEATHER ? 1 : 0);
-        ops->text_shadowed(ops->ctx, "Weather", WEATHER_X, WEATHER_Y);
-        ops->text_shadowed(ops->ctx, weather_text(*st->plus->weather), WEATHER_VALUE_X, WEATHER_Y);
+        ui_label_value_row(&row, "Weather", weather_text(*st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
     }
     int rows[3];
     const int switches = switch_rows(st, rows);
     static const char *const SWITCH_NAME[3] = { "Mirror", "Reverse", "Rally" };
     for (int i = 0; i < switches; i++) {   /* port (dep56): the variants as switches, in the game's text like the weather */
-        ops->text_select(ops->ctx, item == rows[i] && !st->plus->variants_locked ? 1 : 0);   /* fixed: never lit */
-        ops->text_shadowed(ops->ctx, SWITCH_NAME[rows[i] - TRACK_SELECT_MIRROR], SWITCH_X, switch_y(st, rows[i]));
-        ops->text_shadowed(ops->ctx, switch_value(st, rows[i]) ? "On" : "Off", SWITCH_VALUE_X, switch_y(st, rows[i]));
+        ui_label_value_row(&row, SWITCH_NAME[rows[i] - TRACK_SELECT_MIRROR], switch_value(st, rows[i]) ? "On" : "Off", SWITCH_X, SWITCH_VALUE_X,
+                           switch_y(st, rows[i]), item == rows[i] && !st->plus->variants_locked);   /* fixed: never lit */
     }
     if (reverse_row(st)) {   /* port: the way round, in the game's text like the weather */
-        ops->text_select(ops->ctx, item == TRACK_SELECT_REVERSE ? 1 : 0);
-        ops->text_shadowed(ops->ctx, "Reverse", REVERSE_X, WEATHER_Y);
-        ops->text_shadowed(ops->ctx, *st->plus->reverse ? "On" : "Off", REVERSE_VALUE_X, WEATHER_Y);
+        ui_label_value_row(&row, "Reverse", *st->plus->reverse ? "On" : "Off", REVERSE_X, REVERSE_VALUE_X, WEATHER_Y, item == TRACK_SELECT_REVERSE);
     }
     if (track < 3) {
         snprintf(text, sizeof text, "bsg%d", segment);
