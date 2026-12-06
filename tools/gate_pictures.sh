@@ -44,6 +44,10 @@ while read -r sum name; do
     fi
 done < "$repo/tests/golden/frames.md5"
 echo "golden: $same same, $diff DIFF, $missing missing"
+if [ "$missing" -gt 0 ]; then   # a run that logs only these lines (Windows) shows why a frame is missing: golden_frames' own words and the first lines of the game's log, cut down to plain characters
+    LC_ALL=C grep -a -A6 -m1 '^golden_frames.sh: no ' "$work/golden.log" 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9 ._:=/(),\n-' | cut -c1-200 | head -8 | sed 's/^/GATE-LOG: golden: /'
+    LC_ALL=C grep -a '^golden_frames.sh: ' "$work/golden.log" 2>/dev/null | tail -n 1 | LC_ALL=C tr -cd 'A-Za-z0-9 ._:=/(),\n-' | cut -c1-200 | sed 's/^/GATE-LOG: golden: /'
+fi
 [ "$same" -gt 0 ] && [ "$diff" -eq 0 ] && [ "$missing" -eq 0 ] || failures=$((failures + 1))
 
 # the render bands: the same pictures with four as with none
