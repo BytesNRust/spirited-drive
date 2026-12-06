@@ -9,15 +9,14 @@ NEVER = ("the original 256 colours", "the original 256 colors", "keeps the origi
 MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "All of it in 8-bit colour.", "they never leave it",
         "very beta", "on macOS, Windows and Linux", "ran out of time", "Always in the workshop.", "not available to download yet", "Turn around: the world is all there.", "Look back", "A mirror where you need it",
         "the only way to see behind you was the mirror of the cockpit view",
-        "local network (LAN)", "The Multiplayer screen has three tiles: host, join or watch a race.", "There is no way to join an internet game from the menus yet.",
+        "local network (LAN)", "The Multiplayer screen has three tiles: host, join or watch a race.",
         "What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).")   # network play as players are told it (owner, 2026-11-30); the privacy page (owner, 2026-12-02)
 
 
-NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Windows and Linux", "local network (LAN)",
-              "There is no way to join an internet game from the menus yet.")   # the release's notes: no DRAFT mark, the release guard refuses one
+NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Windows and Linux", "local network (LAN)")   # the release's notes: no DRAFT mark, the release guard refuses one
 
 
-NOT_ANNOUNCED = ("--net-host", "over the internet", "port forward", "forwarded port")   # advanced: docs/online.md only, never the README or the notes
+NOT_ANNOUNCED = ("--net-host", "port forward", "forwarded port")   # advanced: docs/online.md only, never the README or the notes; joining over the internet by a typed address is announced since 0.15.0 (owner), so "over the internet" is allowed
 
 
 ONLINE_MUST = ("--net-host", "not encrypted", "at your own risk", "only with people you trust", "close the forwarded port")   # internet play is never described without its warning
