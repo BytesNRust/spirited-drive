@@ -1,3 +1,4 @@
+#include <string.h>
 #include "game/frontend/showcase_variants.h"
 
 #include "game/race/car_load.h"
@@ -101,3 +102,19 @@ const CarVariant showcase_variants[] = {
 const int showcase_variant_count = (int)(sizeof showcase_variants / sizeof showcase_variants[0]);
 
 void showcase_variants_reset(void) { second.model = -1; }
+
+/* the name of the k-th variant the car is offered (k >= 1), "Default" for 0: a catalogue paint's own name (car_paint.h), not its entry's id */
+const char *showcase_variant_name(int model, int k)
+{
+    int seen = 0;
+    if (k == 0) return "Default";
+    for (int i = 0; i < showcase_variant_count; i++) {
+        if (!showcase_variants[i].offered(model) || ++seen != k) continue;
+        if (strncmp(showcase_variants[i].id, "paint_", 6) == 0) {
+            const int paint = showcase_variants[i].id[6] - '0';
+            return paint >= 0 && paint < car_paint_count(model) ? car_paint(model, paint)->name : showcase_variants[i].id;
+        }
+        return strcmp(showcase_variants[i].id, "second_livery") == 0 ? "Console version" : showcase_variants[i].id;
+    }
+    return "Default";
+}

@@ -17,6 +17,7 @@ enum {
 };
 
 /* The calls 00432ff4 makes (watcall unless marked cdecl). */
+enum { CARD_OF_CAR = 0, CARD_OF_TRACK = 2 };   /* port (owner 2026-12-06): the cards that have the badges' gradient: the player's and the track's */
 typedef struct ControlCentralOps {
     void (*wait)(void *ctx, int32_t v);                        /* 00475c14 (cdecl), always 0 */
     void (*palette_clear)(void *ctx, uint8_t *rgb);            /* 00463df0: eax (edx 0xd6, unused) */
@@ -102,9 +103,9 @@ typedef struct ControlCentralOps {
     int32_t (*palette_colour)(void *ctx, int32_t rgb);         /* port: ea_colour, the screen palette's index nearest an RGB
                                                                 * (the Color line's swatch; frame_rect takes the index) */
     /* port (dep56, dep64): Restomod's track card (card_marks.h): the words over it as the settings are now, drawn small, the
-     * variants' lines from `left` and the laps, time and weather lines ending at `right`, the first line's top at `y`. NULL: the
-     * exe's card, nothing on it. */
-    void (*card_marks)(void *ctx, int32_t left, int32_t right, int32_t y);
+     * variants' lines from `left` and the laps, time and weather lines ending at `right`, the last line's bottom at `bottom` (the
+     * lines stand on it). NULL: the exe's card, nothing on it. */
+    void (*card_marks)(void *ctx, int32_t left, int32_t right, int32_t bottom);
     /* port (dep64): 1 when the card is Restomod's: the track's own picture, or the exe's mirror art when the mirror is on, never the
      * rally's. NULL or 0: the exe's choice of art. */
     int (*card_plain)(void *ctx);
@@ -134,6 +135,16 @@ typedef struct ControlCentralOps {
     /* port (net_setup.h): a link game's car card for one of the eight: the SETUP panel over Control Central's `palette`. 1 it was opened
      * (the frame is drawn again); 0 not in this session, nothing happens, as the original. NULL: the same */
     int32_t (*net_setup)(void *ctx, int car, const uint8_t palette[768]);
+    /* port (owner 2026-12-05): Restomod's player car card (car_card_marks.h): badges over the card for what the player set on `car`, drawn small,
+     * the last line's bottom at `bottom`, from `left`. NULL: the exe's card, nothing on it. */
+    void (*car_marks)(void *ctx, int car, int32_t left, int32_t right, int32_t bottom);
+    /* port (owner 2026-12-06): Customize Game's Card badges: 0 the track card's words and the car card's badges are not drawn (Restomod's, which
+     * is the only mode that draws them). NULL: as on. */
+    int32_t (*card_badges)(void *ctx);
+    /* port (owner 2026-12-06): Restomod's gradient strip (card_overlay.h) over the card at x, y, w x h as it was just drawn, as high as the badge
+     * lines it shows. `kind` CARD_OF_CAR / CARD_OF_TRACK, `id` the car's or track's number. Returns the row the strip ends on (the row above the
+     * baked title's capitals, which stand a row or two higher or lower on each picture), a negative number for the default one. NULL: none. */
+    int32_t (*card_overlay)(void *ctx, int32_t x, int32_t y, int32_t w, int32_t h, int32_t kind, int32_t id);
 } ControlCentralOps;
 
 /* The globals 00432ff4 reads and writes; a pointer is written, a value only read. */

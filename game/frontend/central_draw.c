@@ -5,6 +5,7 @@
 #include "game/race/lobby_rules.h"
 
 #include "game/frontend/card_marks.h"
+#include "game/frontend/card_overlay.h"
 #include "game/frontend/lunar_card.h"
 #include "game/frontend/variant_rule.h"
 #include "game/race/lunar_springs.h"
@@ -125,10 +126,33 @@ static uint8_t *moon_named(CentralRun *r, const uint8_t *moon)
 
 /* the card's top corners, the yellow 7 px in from the picture's edges on all three sides (the picture is 341..548 x 255..; the
  * small text's first column falls a pixel right of x, its last 5 px left of the given right end, its top 7 px under y) */
-static void track_marks(CentralRun *r)
+/* port (owner 2026-12-06): Customize Game's Card badges switch: the track card's words, the car card's badges and, with them, the whole redesign of the cards (off: the cards as Stock has them) */
+static int badges_on(const CentralRun *r)
 {
-    enum { MARKS_LEFT = 0x15b, MARKS_RIGHT = 0x220, MARKS_Y = 0x103 };
-    if (r->ops->card_marks != NULL) r->ops->card_marks(r->ops->ctx, MARKS_LEFT, MARKS_RIGHT, MARKS_Y);   /* port (dep56): what the track screen set */
+    return r->ops->card_badges == NULL || r->ops->card_badges(r->ops->ctx) != 0;
+}
+
+/* port (owner 2026-12-06): Restomod's player and track cards have the badges' gradient strip painted into the picture just drawn, in this same
+ * call, before anything flips: a card never shows without it, a frame early or late. Returns the row the strip ends on, where the badges stand. */
+static int overlay(CentralRun *r, int x, int y, int w, int h, int kind, int id)
+{
+    if (r->st->restomod != NULL && *r->st->restomod != 0 && badges_on(r) && r->ops->card_overlay != NULL) {
+        const int floor_row = r->ops->card_overlay(r->ops->ctx, x, y, w, h, kind, id);
+        if (floor_row >= 0) return floor_row;
+    }
+    return card_overlay_floor(y, h, card_overlay_below(kind == CARD_OF_CAR), CARD_CAP_H);
+}
+
+static int restomod_card(const CentralRun *r) { return r->st->restomod != NULL && *r->st->restomod != 0; }
+
+/* the track card's words, on the gradient: the 208 x 127 card at 341, 255 */
+static void track_marks(CentralRun *r, int has_card)
+{
+    enum { X = 341, Y = 255, W = 208, H = 127, MARKS_LEFT = X + CARD_MARK_GAP, MARKS_RIGHT = X + W - 1 - CARD_MARK_GAP };   /* the margins equal: the last column is 3 in */
+    const int track = *r->st->track;
+    if (!has_card) return;
+    const int floor_row = overlay(r, X, Y, W, H, CARD_OF_TRACK, track);
+    if (r->ops->card_marks != NULL && badges_on(r)) r->ops->card_marks(r->ops->ctx, MARKS_LEFT, MARKS_RIGHT, floor_row);   /* port (dep56): what the track screen set */
 }
 
 /* port (dep59 step 5, T7c): an added track's card in the track's slot, made again when the track changed (load_track_card: its card.png
@@ -143,7 +167,7 @@ static void added_track_art(CentralRun *r)
         st->was[WAS_TRACK] = *st->track;
     }
     if (st->art[ART_TRACK] != 0) o->blit(o->ctx, shape(r, ART_TRACK, "0000"));
-    track_marks(r);
+    track_marks(r, st->art[ART_TRACK] != 0);
 }
 
 void central_track_art(CentralRun *r)
@@ -187,7 +211,7 @@ void central_track_art(CentralRun *r)
     free(wiped);
     free(named);
     if (*st->race_type == 3 && st->races[*st->track] != 0) masked(r, "flad");
-    track_marks(r);
+    track_marks(r, 1);
 }
 
 /* port (dep59): a car the exe's card names reach (0..11); past them, only a registered added car has a card (its own pictures), and a
@@ -214,7 +238,7 @@ static int warrior_named(const CentralRun *r, int16_t car)
     return car == WARRIOR_MODEL && r->st->restomod != NULL && *r->st->restomod != 0 && r->ops->load_added_card != NULL;
 }
 
-void central_car_art(CentralRun *r)
+static void car_card(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     char path[0x50];
@@ -233,6 +257,19 @@ void central_car_art(CentralRun *r)
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_CAR, "0000"));
 }
+
+/* port (owner 2026-12-05): Restomod's player card's badges, inside its top left corner (the card is 309x166 at 21,114), the way the track card's are */
+void central_car_art(CentralRun *r)
+{
+    enum { X = 21, Y = 114, W = 309, H = 166, MARKS_LEFT = X + CARD_MARK_GAP, MARKS_RIGHT = X + W - 1 - CARD_MARK_GAP };
+    car_card(r);
+    if (!restomod_card(r) || !(named(*r->st->player_car) || car_registry_is_added(*r->st->player_car))) return;
+    const int floor_row = overlay(r, X, Y, W, H, CARD_OF_CAR, *r->st->player_car);
+    if (r->ops->car_marks != NULL && badges_on(r)) r->ops->car_marks(r->ops->ctx, *r->st->player_car, MARKS_LEFT, MARKS_RIGHT, floor_row);
+}
+
+/* the opponent's card (the rival card: 284 x 117 at 341, 99) */
+enum { OPP_X = 341, OPP_Y = 99, OPP_W = 284, OPP_H = 117 };
 
 void central_opponent_art(CentralRun *r)
 {

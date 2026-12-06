@@ -396,7 +396,7 @@ static inline void hold_default(void)
 /* the rows the Stock mode holds (dimmed): the keys go past them. The level's (the Warrior Player Car at 1 and up) and New usage ID without an ID are
  * held on their own account: hold_stock(unlock, no_id) names all of them */
 static const int STOCK_HELD_ROWS[] = { ROW_RIVAL, ROW_LUNAR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY,
-                                       ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES };
+                                       ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES, ROW_CARD_BADGES };
 static inline void hold_stock(int unlock, int no_id)
 {
     hold_none();

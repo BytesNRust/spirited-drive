@@ -377,7 +377,7 @@ static void test_page_three_is_miscellaneous(void)
     int n = keys_to_row(keys, ROW_FIRST_P3);
     n = downs(keys, n, ROWS_P3);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P3, 7);
+    CHECK_EQ_INT(ROWS_P3, 8);
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Miscellaneous"));
@@ -652,7 +652,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = downs(keys, n, downs_to_done(ROW_FOLLOW_CAMERA));
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 9);   /* before Difficulty, the last row of In-race options, and page 3's seven */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 10);   /* before Difficulty, the last row of In-race options, and page 3's eight */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -667,6 +667,43 @@ static void test_follow_camera_row_toggles_and_saves(void)
     run(&again, keys, n);
     CHECK_EQ_INT(again.e.follow_camera, 0);
     CHECK_EQ_INT(again.fake.saved.follow_camera, 0);
+}
+
+/* port (owner 2026-12-06): Card badges, Miscellaneous' third row: On to start with, Enter turns it off and Done saves it, another Enter on again;
+ * Escape puts it back; Stock and Restored hold it (their cards carry no badges) */
+static void test_card_badges_row_toggles_saves_and_escapes(void)
+{
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_CARD_BADGES);
+    keys[n++] = ENTER;
+    n = downs(keys, n, downs_to_done(ROW_CARD_BADGES));
+    keys[n++] = ENTER;
+    CHECK_EQ_INT(ROW_CARD_BADGES, ROW_MOVIES + 1);
+    setup(&r);
+    r.e.card_badges = 1;
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.e.card_badges, 0);
+    CHECK_EQ_INT(r.fake.saved.card_badges, 0);
+    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK(shown(&r.fake, "Card badges (track, car)"));
+
+    Rig again;
+    setup(&again);
+    again.e.card_badges = 0;
+    run(&again, keys, n);
+    CHECK_EQ_INT(again.e.card_badges, 1);
+    CHECK_EQ_INT(again.fake.saved.card_badges, 1);
+
+    Rig esc;
+    int ekeys[48] = {0};
+    int m = keys_to_row(ekeys, ROW_CARD_BADGES);
+    ekeys[m++] = SPACE, ekeys[m++] = ESCAPE;
+    setup(&esc);
+    esc.e.card_badges = 1;
+    run(&esc, ekeys, m);
+    CHECK_EQ_INT(esc.e.card_badges, 1);
+    CHECK_EQ_INT(esc.fake.saves, 0);
 }
 
 /* Escape puts 360 Camera back like the other rows */
@@ -908,6 +945,7 @@ int main(void)
     test_gravity_steps_through_three_values();
     test_follow_camera_row_toggles_and_saves();
     test_follow_camera_row_escape_restores();
+    test_card_badges_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();

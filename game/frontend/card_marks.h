@@ -45,4 +45,16 @@ CardConditions card_conditions_of(CardConditions own, int link_game, int race_la
 enum { CARD_WORD_X0 = 0, CARD_WORD_X1 = 56, CARD_WORD_Y0 = 5, CARD_WORD_Y1 = 16, CARD_WORD_W = CARD_WORD_X1 - CARD_WORD_X0 + 1 };
 uint8_t *card_word_wiped(const uint8_t *mirror, const uint8_t *normal);
 
+/* port (owner 2026-12-05): the player car card's badge words for what differs from the car's defaults (ABS on, traction control off, Options'): `abs` and
+ * `traction` are cg_setup_get_for's (0 on, 1 off, 2 not offered). Writes "ABS OFF" when ABS is off and "TC ON" when traction control is on, in that
+ * order; returns how many. */
+int car_card_words(int abs, int traction, char words[2][CARD_WORD_SIZE]);
+
+/* the colour's name for the card: up to CAR_CARD_NAME_MAX characters whole, a longer one cut at CAR_CARD_NAME_MAX - 1 with a full stop after (a space the
+ * cut ends on is dropped). `size` at least CAR_CARD_NAME_MAX + 1. */
+enum { CAR_CARD_NAME_MAX = 40, CARD_MARK_GAP = 3 /* the margin round the badges: left, right and between them and the band */ };
+/* owner 2026-12-06: the colour's name whole when `measure` (its width in pixels) is at most `max_w`, else cut as short as that needs with a full
+ * stop after (a space the cut ends on is dropped). `size` at least CAR_CARD_NAME_MAX + 2. */
+void car_card_colour_name(const char *name, int max_w, int (*measure)(const char *s), char *out, size_t size);
+
 #endif

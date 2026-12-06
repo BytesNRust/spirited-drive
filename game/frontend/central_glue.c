@@ -407,13 +407,16 @@ static void card_marks_log(const CardWords *w, int track)
     port_log("mark:card=%s\n", now);
 }
 
-/* port (dep56, dep64): Restomod's track card (card_marks.h): its words from the settings as they are at this draw, at half size,
- * one line each down from `y` (a line's height at that size and a pixel between) */
-static void card_marks(void *ctx, int32_t left, int32_t right, int32_t y)
+/* port (owner 2026-12-06): Customize Game's Card badges, read at each draw so a change shows at once */
+static int32_t card_badges_on(void *ctx)
 {
     (void)ctx;
-    if (!variant_switches_on()) return;
-    enum { LINE = 9 };
+    return port_extras_load().card_badges != 0;
+}
+
+/* the words the track card has now, `shown` the track they are for (the log's) */
+static CardWords track_words_now(int *shown)
+{
     const RaceSettings s = cg_settings_of();
     const int own = port_records_unified() ? port_settings_load().laps : 0;   /* the laps row's custom count (dep55) */
     /* port (online): in a link game what will be raced: the race's laps, and a guest's the host's lobby rules (lobby_rules.h) */
@@ -422,12 +425,34 @@ static void card_marks(void *ctx, int32_t left, int32_t right, int32_t y)
                                                 s.laps, link && menu_words.mode_menu == 0 ? lobby_rules_get() : NULL);
     /* port (dep59 Lunar L5): Lunar's card says no rally (it is one), clear and by day; its mark names the entry, 10 */
     const int lunar = track_pick_of(s.track, s.variant_r, c.lunar) == STOCK_TRACK_LUNAR;
-    const CardWords w = card_words_of(s.track, s.variant_m, c.reverse, s.variant_r && !lunar, lunar ? WEATHER_CLEAR : c.weather,
-                                      port_light_effects() ? (lunar ? LIGHT_TIME_DAY : c.light_time) : -1, c.laps);
-    card_marks_log(&w, lunar ? STOCK_TRACK_LUNAR : s.track);
-    text_select(TEXT_YELLOW);
-    for (int i = 0; i < w.left_count; i++) text_draw_smooth(w.left[i], left, y + i * LINE, 1, 2);
-    for (int i = 0; i < w.right_count; i++) text_draw_smooth(w.right[i], right - text_width_scaled(w.right[i], 1, 2), y + i * LINE, 1, 2);
+    *shown = lunar ? STOCK_TRACK_LUNAR : s.track;
+    return card_words_of(s.track, s.variant_m, c.reverse, s.variant_r && !lunar, lunar ? WEATHER_CLEAR : c.weather,
+                         port_light_effects() ? (lunar ? LIGHT_TIME_DAY : c.light_time) : -1, c.laps);
+}
+
+/* owner 2026-12-06 (round 5): each side's strip is as high as that side's words, none when it has none */
+void cg_track_card_sides(int *left, int *right)
+{
+    int shown;
+    *left = *right = 0;
+    if (!variant_switches_on()) return;
+    const CardWords w = track_words_now(&shown);
+    *left = w.left_count, *right = w.right_count;
+}
+
+/* port (dep56, dep64): Restomod's track card (card_marks.h): its words from the settings as they are at this draw, at half size,
+ * one line each, the last standing on `bottom` (a line's height at that size and a pixel between) */
+static void card_marks(void *ctx, int32_t left, int32_t right, int32_t bottom)
+{
+    (void)ctx;
+    int shown;
+    if (!variant_switches_on()) return;
+    const CardWords w = track_words_now(&shown);
+    card_marks_log(&w, shown);
+    /* port (owner 2026-12-06): in the card's cream, on the gradient, each side's lines standing on `bottom` */
+    text_select(TEXT_CREAM);
+    for (int i = 0; i < w.left_count; i++) text_draw_smooth(w.left[i], cg_mark_x_left(w.left[i], left), cg_mark_line_y(bottom, w.left_count - 1 - i), 1, 2);
+    for (int i = 0; i < w.right_count; i++) text_draw_smooth(w.right[i], cg_mark_x_right(w.right[i], right), cg_mark_line_y(bottom, w.right_count - 1 - i), 1, 2);
 }
 
 static int card_plain(void *ctx)
@@ -1012,7 +1037,7 @@ int32_t glue_central(void)
         key_down, activate, net_start, click, kick, music_fade_out, fade_out, music_end, music_start, showcase,
         music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, track_select, art_free, options,
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
-        cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, showcase_carousel, cg_track_page, showcase_rival, cg_net_setup };
+        cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, showcase_carousel, cg_track_page, showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay };
     link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
     load();
     ControlCentralState st = {
