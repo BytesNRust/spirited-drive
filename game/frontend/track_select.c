@@ -126,7 +126,7 @@ int track_select_arrow_plus(int key, int item, int original, int weather_on)
         return original;   /* up: the arrow() tables lead to the time of day, or what stands in for it */
     }
     if (key == KEY_DOWN && original == DONE && item != NOTHING && item != DONE) return TRACK_SELECT_WEATHER;
-    if (key == KEY_UP && item == DONE) return TRACK_SELECT_WEATHER;
+    if (key == KEY_UP && (item == DONE || (item >= PREV && item <= BEST))) return TRACK_SELECT_WEATHER;   /* the pagination steps up as Done does */
     return original;
 }
 
@@ -142,7 +142,7 @@ int track_select_arrow_reverse(int key, int item, int original, int moved, int w
     }
     if (weather_on) return item == TRACK_SELECT_WEATHER && key == KEY_RIGHT ? TRACK_SELECT_REVERSE : moved;
     if (key == KEY_DOWN && moved == DONE && item != NOTHING && item != DONE) return TRACK_SELECT_REVERSE;
-    if (key == KEY_UP && item == DONE) return TRACK_SELECT_REVERSE;
+    if (key == KEY_UP && (item == DONE || (item >= PREV && item <= BEST))) return TRACK_SELECT_REVERSE;
     return moved;
 }
 
@@ -653,13 +653,22 @@ static int arrow(const TrackSelectInputs *in, const TrackSelectState *st, int ke
     int rows[3];
     const int n = switch_rows(st, rows);
     if (n == 0) return arrow_items(in, st, key, item);
-    const int below = arrow_items(in, st, KEY_DOWN, DONE);   /* the column's first item, under the switches */
+    /* the walk, top to bottom: the segments (a stretch's), the switch rows, the laps (a circuit's), the time of day, the weather, Done.
+     * `below` is what stands right under the rows: a circuit's Laps; a stretch's time of day, or what its Down leads to without it */
+    const int stretch = track_of(st) <= 2;
+    const int below = stretch ? arrow_items(in, st, KEY_DOWN, SEGMENT_1) : arrow_items(in, st, KEY_DOWN, DONE);
     if (is_switch(item)) {
         int at = 0;
         while (at < n - 1 && rows[at] != item) at++;
-        if (key == KEY_UP) return at == 0 ? DONE : rows[at - 1];
+        if (key == KEY_UP) return at > 0 ? rows[at - 1] : stretch ? SEGMENT_1 : DONE;
         if (key == KEY_DOWN) return at == n - 1 ? below : rows[at + 1];
         return item;
+    }
+    if (stretch) {
+        if (key == KEY_DOWN && item == SEGMENT_1) return rows[0];
+        if (key == KEY_UP && item != SEGMENT_1 && item != SEGMENT_1 + 1 && item != SEGMENT_1 + 2 && arrow_items(in, st, KEY_UP, item) == SEGMENT_1)
+            return rows[n - 1];
+        return arrow_items(in, st, key, item);
     }
     if (key == KEY_DOWN && item == DONE) return rows[0];
     if (key == KEY_UP && item == below && arrow_items(in, st, KEY_UP, item) == DONE) return rows[n - 1];
