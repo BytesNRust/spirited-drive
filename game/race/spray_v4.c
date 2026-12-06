@@ -213,3 +213,8 @@ int spray_v4_budget_keep(const SprayV4Budget *b, uint32_t born)
 {
     return (int)((born * 2654435761u) >> 24) < (int)(b->share * 256.0f);
 }
+
+float spray_v4_fade_height(float focal, int map_h, int mirror, float main_per_focal)
+{
+    return mirror && main_per_focal > 0.0f ? focal * main_per_focal : (float)map_h;
+}

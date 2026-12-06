@@ -82,6 +82,9 @@ int spray_v4_look(const SprayV4Particle *p, uint32_t tick, int open, SprayV4Look
 typedef struct { float share; long last_cells; } SprayV4Budget;
 #define SPRAY_V4_BUDGET_INIT { 1.0f, 0 }
 void spray_v4_budget_step(SprayV4Budget *b, int width, int height);   /* once a frame, for a target of that size */
-int spray_v4_budget_keep(const SprayV4Budget *b, uint32_t born);      /* a hash of the birth tick: the same particles the frame after, whatever the resolution */
+int spray_v4_budget_keep(const SprayV4Budget *b, uint32_t born);
+/* the height a target's puffs fade out against as they grow to its size: its own (the main view's) or, for the mirror, the height the main view has at the mirror's focal (`main_per_focal` is the
+ * main view's height over its focal, 0 before the first main frame): the same puff, the same angle, fades the same in both, the mirror being wide and short */
+float spray_v4_fade_height(float focal, int map_h, int mirror, float main_per_focal);      /* a hash of the birth tick: the same particles the frame after, whatever the resolution */
 
 #endif

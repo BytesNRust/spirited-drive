@@ -256,6 +256,19 @@ static void test_each_target_keeps_its_own_budget(void)
     CHECK(spray_v4_budget_keep(&none, 12345u) == 0);
 }
 
+static void test_a_puff_fades_by_its_angular_size_in_every_target(void)
+{
+    /* the size fade is measured against a height that follows the target's focal: the mirror (188x86, focal 184) is wide and short, and a plume that
+     * keeps its look in the window (1280x640, focal 714) must keep it there, as the same angle of the view */
+    const float per_focal = 640.0f / 714.0f;
+    const float main_h = spray_v4_fade_height(714, 640, 0, per_focal), mirror_h = spray_v4_fade_height(184, 86, 1, per_focal);
+    CHECK(main_h == 640.0f);   /* the main view: its own height, as before */
+    const float angle = 0.30f;   /* a puff whose half width is this much of the focal */
+    CHECK(fabsf(angle * 714.0f / main_h - angle * 184.0f / mirror_h) < 0.001f);
+    CHECK(mirror_h > 86.0f * 1.5f);   /* more than the short mirror's own height */
+    CHECK(spray_v4_fade_height(184, 86, 1, 0.0f) == 86.0f);   /* no main frame yet: its own */
+}
+
 int main(void)
 {
     test_a_particle_is_born_where_and_when_its_wheel_was();
@@ -268,5 +281,6 @@ int main(void)
     test_each_material_has_its_own_sprites();
     test_the_snow_has_loose_sparks();
     test_each_target_keeps_its_own_budget();
+    test_a_puff_fades_by_its_angular_size_in_every_target();
     return TEST_REPORT();
 }
