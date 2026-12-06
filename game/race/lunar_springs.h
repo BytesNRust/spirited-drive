@@ -16,6 +16,10 @@ enum { LUNAR_TRACK_RUSTY = 3, LUNAR_ART_SPRINGSR = 22 };
 /* 1 when the race is Rusty Springs' rally (track `track` with variant_r set) and `lunar` is on: the moon's race. */
 int lunar_springs_active(int track, int variant_r, int lunar);
 
+/* 1 when the drive that ends leaves the moon's records id (race_records_tracks_race) set for the menus' results: the race was the moon's (forced by the
+ * rules, a guest's included) and run from the menus, which clear it after the results */
+int lunar_records_outlive_drive(int moon_forced, int menus_on);
+
 /* 1 when the race takes the moon's gravity and grip (track_gravity.h): every race with `lunar_gravity` LUNAR_GRAVITY_ALL,
  * the moon's race alone with LUNAR_GRAVITY_SPRINGS (port_extras.h), none with LUNAR_GRAVITY_OFF. */
 int lunar_gravity_active(int track, int variant_r, int lunar, int lunar_gravity);

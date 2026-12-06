@@ -89,6 +89,16 @@ static void test_control_central_keeps_its_picture_when_off_or_elsewhere(void)
     CHECK(strcmp(out, "untouched") == 0);
 }
 
+/* a guest on a host's Lunar holds no pick of its own (track_pick_holds), so the menus cannot hold the id: the drive's moon race, run from the menus, keeps it past
+ * the drive (the menus clear it after the results); a drive alone (--drive) clears it as it always did */
+static void test_the_moons_records_id_outlives_a_menus_drive(void)
+{
+    CHECK_EQ_INT(lunar_records_outlive_drive(1, 1), 1);
+    CHECK_EQ_INT(lunar_records_outlive_drive(1, 0), 0);
+    CHECK_EQ_INT(lunar_records_outlive_drive(0, 1), 0);
+    CHECK_EQ_INT(lunar_records_outlive_drive(0, 0), 0);
+}
+
 int main(void)
 {
     test_switch_is_off_by_default();
@@ -98,5 +108,6 @@ int main(void)
     test_no_remap_when_off_or_not_rusty_rally();
     test_control_central_shows_the_moon_for_rusty_rally_when_on();
     test_control_central_keeps_its_picture_when_off_or_elsewhere();
+    test_the_moons_records_id_outlives_a_menus_drive();
     return TEST_REPORT();
 }

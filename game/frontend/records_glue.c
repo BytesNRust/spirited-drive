@@ -3,6 +3,7 @@
 
 #include "game/frontend/best_times_pages.h"
 #include "game/frontend/records_import.h"
+#include "formats/stock_content.h"
 #include "game/platform/platform.h"
 #include "game/race/car_registry.h"
 #include "game/sys/extras_marks.h"
@@ -111,6 +112,8 @@ const char *records_glue_line_layout(RouteOp op, const uint8_t *image, int layou
     static char line[64];
     if (!port_records_unified()) return NULL;
     const RaceKind kind = shown_kind(op, image);
+    const char *const held = race_records_tracks_race();
+    if (held != NULL && strcmp(held, stock_track_id(STOCK_TRACK_LUNAR)) == 0) layout &= ~LAYOUT_RALLY;   /* Lunar is the rally: its tables have no rally layout (records_route.c), nor its line */
     records_table_line(layout, records_has_cheats(kind), records_race_laps(image), line, sizeof line);
     return line;
 }

@@ -123,7 +123,7 @@ void cg_race(void *ctx)
     menu_race(&st, &ops);
     link_say_others();   /* port: the others who left, once */
     if (race_ran_to_end) link_reopen_after_race();   /* port: only a race run to its end; one stopped has its own ways out */
-    if (held != NULL) race_records_tracks_race_set(NULL);
+    race_records_tracks_race_set(NULL);   /* also a guest's, whose moon race the drive left set (lunar_records_outlive_drive) */
     cg_g.warrior = (int16_t)race_warrior;
     int32_t *const slot = ea_screen_slot();
     if (*slot != 0) ea_picture_free(*slot);  /* Control Central makes its own next */
