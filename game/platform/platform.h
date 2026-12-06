@@ -317,6 +317,8 @@ void platform_forces_clear(void);
 uint32_t platform_ticks_ms(void);
 /* The text on the system's clipboard (the light editor's copy of a node's line); false when there is none to set. */
 bool platform_set_clipboard_text(const char *text);
+/* port: the clipboard's text copied into out (n bytes with the end); its length, 0 when there is none or it is not text. Cut at n - 1. */
+size_t platform_get_clipboard_text(char *out, size_t n);
 
 /* Yields to the OS (and to the browser event loop on the web build). */
 void platform_sleep_ms(uint32_t ms);

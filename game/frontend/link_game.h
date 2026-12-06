@@ -69,6 +69,10 @@ extern LinkGame link_game;
  * direct hosts ("a.b.c.d:port", NULL-terminated, or NULL) a search also asks */
 void link_game_init(uint16_t port, const char *const *hosts);
 
+/* port: the player's saved address ("a.b.c.d:port", net_address.h; "" or NULL none) is asked too, by every search from now on, beside the
+ * direct hosts of link_game_init; a search under way asks it at its next ask */
+void link_game_saved_host(const char *address);
+
 /* 00475c14(0) while the network runs: the OS events, then the transport's services */
 void link_service(void);
 
