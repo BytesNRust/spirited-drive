@@ -428,7 +428,7 @@ void text_draw_badge_mask(const uint8_t *mask, int mw, int mh, int left, int top
     }
 }
 
-/* the header's letters at (x, y), its underline from rule_x, rule_len long (the text's width when 0) */
+/* the header's letters at (x, y), its underline from rule_x, rule_len long (the text's width when 0; none when negative) */
 static void draw_header(const char *text, int x, int y, int num, int den, int rule_x, int rule_len)
 {
     enum { PAD = 2, CAPACITY = 64, UNDERLINE_ROWS = 2 };
@@ -459,7 +459,7 @@ static void draw_header(const char *text, int x, int y, int num, int den, int ru
     const int last = text_soft_last_row(mask, mw, mh);
     const int length = rule_len > 0 ? rule_len : mw - 2 * PAD;
     free(mask);
-    if (last < 0) return;
+    if (last < 0 || rule_len < 0) return;
     const int line = top + last + TEXT_SOFT_HEADER_UNDERLINE_GAP;
     for (int row = 0; row < UNDERLINE_ROWS; row++) {
         if (line + row < 0 || line + row >= th) continue;
@@ -471,6 +471,11 @@ static void draw_header(const char *text, int x, int y, int num, int den, int ru
 void text_draw_header(const char *text, int x, int y, int num, int den, int underline)
 {
     draw_header(text, x, y, num, den, x, underline);
+}
+
+void text_draw_header_plain(const char *text, int x, int y, int num, int den)
+{
+    draw_header(text, x, y, num, den, x, -1);
 }
 
 void text_draw_header_column(const char *text, int column_x, int column_w, int y, int num, int den)
