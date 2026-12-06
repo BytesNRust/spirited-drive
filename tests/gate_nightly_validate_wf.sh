@@ -59,10 +59,12 @@ awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /nee
 printf '%s\n' "$wcd" | grep -qE '^    continue-on-error:' && fail "validate.yml's windows-cd has continue-on-error: it is in result, so a red one must show"
 
 # windows-cd: the long net_* scripts stay out unless `slow` (the Macs' rule), and the tests of tests/ci/windows-skip.txt always, in every run; each skipped name has a reason there
-printf '%s\n' "$wcd" | grep -qF 'tools/ci_queue_skip.sh tests/ci/windows-skip.txt' || fail "validate.yml's windows-cd does not skip the tests of tests/ci/windows-skip.txt"
-printf '%s\n' "$wcd" | grep -qF 'tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt' || fail "validate.yml's windows-cd does not skip the long net_* scripts of tests/ci/queue-skip-macos-asan.txt without slow"
-printf '%s\n' "$wcd" | grep -qF -- '-E "$skip"' || fail "validate.yml's windows-cd does not pass the skipped tests to ctest with -E"
-printf '%s\n' "$wcd" | awk '/windows-skip.txt/ { w = NR } /if \[ "\$SLOW" != true \]/ { s = NR } /queue-skip-macos-asan.txt/ { q = NR } END { exit !(w && s && q && w < s && s < q) }' || fail "validate.yml's windows-cd skips the long scripts of the queue's list outside the test for no slow, or the Windows list after it"
+case $wcd in *'tools/ci_queue_skip.sh tests/ci/windows-skip.txt'*) ;; *) fail "validate.yml's windows-cd does not skip the tests of tests/ci/windows-skip.txt" ;; esac
+case $wcd in *'tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'*) ;; *) fail "validate.yml's windows-cd does not skip the long net_* scripts of tests/ci/queue-skip-macos-asan.txt without slow" ;; esac
+case $wcd in *'-E "$skip"'*) ;; *) fail "validate.yml's windows-cd does not pass the skipped tests to ctest with -E" ;; esac
+awk '/windows-skip.txt/ { w = NR } /if \[ "\$SLOW" != true \]/ { s = NR } /queue-skip-macos-asan.txt/ { q = NR } END { exit !(w && s && q && w < s && s < q) }' <<EOF || fail "validate.yml's windows-cd skips the long scripts of the queue's list outside the test for no slow, or the Windows list after it"
+$wcd
+EOF
 grep -qv '^#' "$repo/tests/ci/windows-skip.txt" && [ -n "$(grep -v '^[[:space:]]*#' "$repo/tests/ci/windows-skip.txt" | grep .)" ] || fail "tests/ci/windows-skip.txt lists no test"
 [ "$(grep -c '^#' "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no reason for its tests"
 
