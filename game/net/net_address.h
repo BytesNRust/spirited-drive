@@ -1,0 +1,19 @@
+/* port: the address a player types or pastes to join a host the broadcast does not reach (not an exe function).
+ * Outside text: only a numeric IPv4 address with an optional port is taken; no host names (a lookup can stall the game). */
+#ifndef TNFS_NET_ADDRESS_H
+#define TNFS_NET_ADDRESS_H
+
+#include <stddef.h>
+
+enum {
+    NET_ADDRESS_PORT = 15000,   /* the game's port, when none is given */
+    NET_ADDRESS_MAX_TEXT = 255, /* the most the field holds and the parser reads */
+    NET_ADDRESS_TEXT = 22       /* "255.255.255.255:65535" and its end */
+};
+
+/* text[0..n) (not necessarily terminated; spaces, tabs and line ends at both ends are trimmed) as "a.b.c.d" or "a.b.c.d:port".
+ * Returns 1 and writes the canonical "a.b.c.d:port" to out, or returns 0 and leaves out an empty string.
+ * Refused: anything else, a first number of 0 or 224 and up (not a host), ports out of 1..65535, leading zeros. */
+int net_address_parse(const char *text, size_t n, char out[NET_ADDRESS_TEXT]);
+
+#endif
