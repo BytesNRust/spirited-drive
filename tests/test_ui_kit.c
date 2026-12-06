@@ -290,6 +290,36 @@ static void test_a_column_head_is_two_thirds_where_it_is_told(void)
     CHECK_EQ_INT(seen.calls, 1);
 }
 
+/* E7, a label and its value on one baseline: the focus style is chosen first, then the label and the value at their own x, same y */
+typedef struct { int style, calls; char text[2][16]; int x[2], y[2]; } RowSeen;
+
+static void row_select(void *ctx, int style) { ((RowSeen *)ctx)->style = style; }
+
+static void row_text(void *ctx, const char *text, int x, int y)
+{
+    RowSeen *const r = ctx;
+    if (r->calls < 2) snprintf(r->text[r->calls], sizeof r->text[0], "%s", text), r->x[r->calls] = x, r->y[r->calls] = y;
+    r->calls++;
+}
+
+static void test_a_row_is_a_label_and_a_value_on_one_baseline(void)
+{
+    RowSeen seen;
+    memset(&seen, 0, sizeof seen);
+    const UiRowOps ops = { &seen, row_select, row_text };
+    ui_label_value_row(&ops, "Weather", "Rain", 6, 0xc3, 0x19c, 1);
+    CHECK_EQ_INT(seen.calls, 2);
+    CHECK_EQ_INT(seen.style, 1);
+    CHECK(strcmp(seen.text[0], "Weather") == 0);
+    CHECK(strcmp(seen.text[1], "Rain") == 0);
+    CHECK_EQ_INT(seen.x[0], 6);
+    CHECK_EQ_INT(seen.x[1], 0xc3);
+    CHECK_EQ_INT(seen.y[0], 0x19c);
+    CHECK_EQ_INT(seen.y[1], 0x19c);
+    ui_label_value_row(&ops, "Reverse", "Off", 0x150, 0x1f0, 0x19c, 0);
+    CHECK_EQ_INT(seen.style, 0);   /* not lit: the plain style, set again each row */
+}
+
 /* E8: the ink stands the margin from the tile's left and bottom, whatever the mask's own blank columns and rows are; the gallery's margin is 7 */
 static void test_a_tile_label_is_placed_by_its_ink(void)
 {
@@ -321,5 +351,6 @@ int main(void)
     test_the_shadow_is_two_strips_with_a_square_corner();
     test_a_note_is_three_fifths_where_it_is_told();
     test_a_column_head_is_two_thirds_where_it_is_told();
+    test_a_row_is_a_label_and_a_value_on_one_baseline();
     return TEST_REPORT();
 }

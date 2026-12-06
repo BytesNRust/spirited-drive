@@ -62,6 +62,15 @@ typedef struct {
 } UiHeaderOps;
 void ui_table_header(const UiHeaderOps *o, const char *text, int x, int y);
 
+/* E7, a row of a label and its value on one baseline (the track screen's Weather, Reverse and variant switches): `select` sets the text style (1 lit,
+ * 0 plain) before the label and the value are drawn at their own x on `y`, as the screen's text routine puts them (shadowed). */
+typedef struct {
+    void *ctx;
+    void (*select)(void *ctx, int style);
+    void (*text)(void *ctx, const char *text, int x, int y);
+} UiRowOps;
+void ui_label_value_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y, int lit);
+
 /* the pager "< label >" of E4: a triangle on each side that has somewhere to go, the `lit` one yellow (page_nav_lit's answer: 1 the
  * left, 2 the right). Without triangles from the screen, the text "< label >". */
 void ui_pager(const PageNavOps *o, const char *label, int has_left, int has_right, int lit);
