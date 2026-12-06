@@ -54,6 +54,7 @@ typedef struct Box {
     int ready;             /* the box is up and the presses made before are gone */
     int moved;             /* the player moved the selection */
     int fetched;           /* who is in `of` was asked */
+    int address;           /* the address line is there: it is the item NEW's place, and the key A */
     uint8_t of[NET_PICK_ADDRESS];
 } Box;
 
@@ -63,9 +64,13 @@ static int pointer_left_there(const NetHostOps *o, int16_t item)
     return o->pointer_in_rect(o->ctx, SPOT_X[item], SPOT_X[item] + 1, SPOT_Y[item], SPOT_Y[item] + 1) != 0;
 }
 
+/* port: the address line's spot (the item NEW's in the join box) and the rectangle that takes a click */
+enum { ADDR_SPOT_X = 30, ADDR_SPOT_Y = 456, ADDR_X0 = 21, ADDR_X1 = 260, ADDR_Y0 = 446, ADDR_Y1 = 468 };
+
 static void move_to(const Box *b, const NetHostOps *o)
 {
-    o->pointer_move_to(o->ctx, SPOT_X[b->selected], SPOT_Y[b->selected]);
+    if (b->address && b->selected == NEW) o->pointer_move_to(o->ctx, ADDR_SPOT_X, ADDR_SPOT_Y);
+    else o->pointer_move_to(o->ctx, SPOT_X[b->selected], SPOT_Y[b->selected]);
 }
 
 static void pick(Box *b, int16_t item)
@@ -78,7 +83,7 @@ static void pick(Box *b, int16_t item)
 static int no_new(const NetHostState *st) { return st->view != 0 || st->no_music != 0 || st->join_only != 0; }
 
 /* port: the Multiplayer screen's box */
-enum { JOIN_NAME = 145, NONE_AFTER = 1000, INFO_TOP = 0xf8, INFO_W = 0x160, INFO_H = 0xc8 };
+enum { JOIN_NAME = 145, NONE_AFTER = 1000, INFO_TOP = 0xf8, INFO_W = 0x160, INFO_H = 0xe0 };
 
 static const uint8_t *entry_of(const Box *b, int32_t at) { return b->games->list + at * RACE_NET_GAME_SIZE; }
 
@@ -108,6 +113,8 @@ static void follow(Box *b, const NetHostState *st, const NetHostOps *o)
         if (b->selected != DOWN_ARROW) pick(b, DOWN_ARROW);
     } else if (o->pointer_in_rect(o->ctx, 0x16c, 0x17d, 0xd3, 0x147) && !no_new(st)) {
         if (b->selected != NEW) pick(b, NEW);
+    } else if (b->address && o->pointer_in_rect(o->ctx, ADDR_X0, ADDR_X1, ADDR_Y0, ADDR_Y1)) {
+        if (b->selected != NEW) pick(b, NEW);
     } else if (o->pointer_in_rect(o->ctx, 0x21f, 0x230, 0xde, 0x13b)) {
         if (b->selected != CANCEL) pick(b, CANCEL);
     } else {
@@ -130,7 +137,7 @@ static void item_lit(const Box *b, const NetHostState *st, const NetHostOps *o)
 {
     if (b->selected == UP_ARROW) blit(st, o, "Arl1");
     else if (b->selected == DOWN_ARROW) blit(st, o, "Arl2");
-    else if (b->selected == NEW) blit(st, o, "Newl");
+    else if (b->selected == NEW && !b->address) blit(st, o, "Newl");
     else if (b->selected == CANCEL) blit(st, o, "Cacl");
 }
 
@@ -217,6 +224,7 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
         if (b->step < OPENED) b->step++;
         if (st->join_only) {
             join_info(b, st, o);
+            if (b->address) o->address_line(o->ctx, b->selected == NEW);
         } else if ((int16_t)b->rest > ASK_AGAIN) {
             if (b->selected >= 1 && b->selected <= ROWS) {
                 o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, 0xb9);
@@ -251,6 +259,14 @@ static void ask_again(Box *b, const NetHostState *st, const NetHostOps *o)
     b->changed = 1;
 }
 
+/* port: the address's dialog; a saved address starts the search over, as a box just opened */
+static void ask_address(Box *b, const NetHostOps *o)
+{
+    if (o->address(o->ctx)) b->empty_since = o->now(o->ctx), b->none = 0;
+    b->changed = 1;
+    o->forget(o->ctx);
+}
+
 static void choose(Box *b, const NetHostState *st, const NetHostOps *o)
 {
     if (!b->armed) return;
@@ -263,6 +279,8 @@ static void choose(Box *b, const NetHostState *st, const NetHostOps *o)
         if (b->scroll < b->games->count - ROWS) b->changed = 1, b->scroll++;
     } else if (b->selected >= 1 && b->selected <= ROWS) {
         if (b->scroll + b->selected <= b->games->count && !other_version(b, st, b->scroll + b->selected - 1)) b->done = 1;
+    } else if (b->selected == NEW && b->address) {
+        ask_address(b, o);
     } else if (b->selected == NEW || b->selected == CANCEL) {
         b->done = 1;
     }
@@ -279,8 +297,8 @@ static void left(Box *b, const NetHostState *st, const NetHostOps *o)
         o->pointer_off(o->ctx);
         if (b->selected != b->previous) b->selected = b->previous;
         else if (b->games->count != 0) b->selected = 1;
-        else if (!no_new(st)) b->selected = NEW;
-    } else if (b->selected != NEW && !no_new(st)) {
+        else if (!no_new(st) || b->address) b->selected = NEW;
+    } else if (b->selected != NEW && (!no_new(st) || b->address)) {
         o->pointer_off(o->ctx);
         b->previous = b->selected;
         b->selected = NEW;
@@ -358,7 +376,11 @@ static void input(Box *b, NetHostState *st, const NetHostOps *o)
         st->key = 0;
     }
     if (st->buttons == 2 && b->released) b->selected = CANCEL, b->armed = 1, b->k = ENTER;
-    if (b->k == SPACE || b->k == ENTER || (st->buttons != 0 && b->released)) choose(b, st, o);
+    if (b->address && b->armed && (b->k == 'a' || b->k == 'A')) {
+        ask_address(b, o);
+        b->armed = 0, b->released = 0, b->rest = 0, b->k = 0;
+        o->ticks(o->ctx);
+    } else if (b->k == SPACE || b->k == ENTER || (st->buttons != 0 && b->released)) choose(b, st, o);
     else if (b->k != 0 && b->armed) step_keys(b, st, o);
     else if (b->k == 0) b->armed = 1;
 }
@@ -399,6 +421,7 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
     ops->select(ops->ctx, st->screen);
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.under), 0, st->join_only ? INFO_TOP : 0xb9);
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.behind), 0x166, 0x6c);
+    b.address = st->join_only && ops->address != NULL && ops->address_line != NULL;
     if (no_new(st)) b.selected = b.previous = CANCEL;
     b.games = ops->games(ops->ctx, TIMEOUT);
     if (b.games == NULL) {   /* port: no network service (00442684's NULL after its "BUG: init network service FAILED", its UDP port taken, say): the box is not opened and the screen is left, as Cancel does; the original read the NULL's count */
@@ -425,7 +448,7 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
     }
     close_box(&b, st, ops);
     if (b.selected == CANCEL || b.k == ESCAPE) return 0;
-    if (b.selected == NEW) return ops->host(ops->ctx, st->name) != 0;
+    if (b.selected == NEW && !b.address) return ops->host(ops->ctx, st->name) != 0;
     if (st->join_only) {
         if (b.selected < 1 || b.selected > ROWS || b.scroll + b.selected > b.games->count) return 0;
         const uint8_t *const e = entry_of(&b, b.scroll + b.selected - 1);

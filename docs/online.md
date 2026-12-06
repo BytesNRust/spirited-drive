@@ -28,8 +28,18 @@ In the menus:
 After 10 s with no race found, the box lists what to check, with this computer's
 address on the network.
 
+### Join by address
+
+Under the games list is the line **Type an address...** (also the last line of the list of what to check); choose it or
+press **A**. Type the host's address as `IP` or `IP:PORT` (the port is 15000 when left out) and press Enter. Paste with
+Ctrl+V (Cmd+V on macOS). Only numeric IPv4 addresses work, not host names, and the field takes up to 255 characters.
+
+The game keeps that one address, the same in every mode, and looks for games there every time, together with the LAN
+broadcast. To forget it, open the field, empty it and press Enter. It is kept in the file `net_address.txt` of the game's
+folder.
+
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
-computer to the latest. 0.14.0 plays only with 0.14.x, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
+computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.14.2 plays online only with itself, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
 
 Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
@@ -42,7 +52,7 @@ System Settings, Privacy & Security, Local Network.
 - Try another network: guest Wi-Fi networks often keep devices apart.
 - Check that the firewall lets UDP through on the port, on both machines.
 - Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
-- Still nothing: some networks do not pass the broadcast the list relies on. See [Advanced](#advanced-connecting-by-address), at the end.
+- Still nothing: some networks do not pass the broadcast the list relies on. Choose **Type an address...** and type the host's address (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
 - Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
@@ -155,6 +165,8 @@ On Windows, add the options to a shortcut's target, or run them from the game's 
 
 - `--net-port N`: the UDP port this machine uses, 15000 by default.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8).
+
+The menu's **Type an address...** keeps one address for good; `--net-host` is for a run.
 
 Start the joiner with the host's address, then join from the list.
 

@@ -9,11 +9,15 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { ENTER = 0xd, ESCAPE = 0x1b };
+enum { ENTER = 0xd, ESCAPE = 0x1b, LEFT = 0x4b00 };
 
 static uint8_t list[RACE_NET_GAME_SIZE];
 static RaceNetGames found = { .list = list, .count = 1 };
 static int asked_keys, entered, other_shown, racers_shown;
+static int address_calls, address_lines, address_lit, address_saves;   /* the address line drawn, lit, and the dialog asked */
+static int use_address;
+static const int32_t *script;   /* keys the test gives instead of the Enter above, then Escape */
+static int script_len;
 static const uint8_t shape_bytes[4];
 
 static int32_t new_picture(void *c, int32_t w, int32_t h, int32_t f) { (void)c, (void)w, (void)h, (void)f; return 1; }
@@ -42,6 +46,8 @@ static void info(void *c, NetBoxInfo what)
     if (what == NET_BOX_RACERS) racers_shown++;
 }
 static uint32_t now(void *c) { (void)c; return 0; }
+static void address_line(void *c, int lit) { (void)c; address_lines++; address_lit += lit; }
+static int address(void *c) { (void)c; address_calls++; return address_saves; }
 
 /* nothing, Enter, nothing, then Escape: a box that took Enter is gone before the Escape */
 static int32_t key(void *c)
@@ -49,6 +55,7 @@ static int32_t key(void *c)
     (void)c;
     const int n = asked_keys++;
     CHECK(n < 100);
+    if (script != NULL) return n < script_len ? script[n] : ESCAPE;
     if (n == 2) return entered = 1, ENTER;
     return n >= 5 || n >= 100 ? ESCAPE : 0;
 }
@@ -59,6 +66,7 @@ static int32_t run(int number, int ours, NetPick *pick)
     strcpy((char *)list, "EDGAR");
     if (number != 0) net_protocol_put(list + NET_PROTOCOL_IN_GAME, number);
     asked_keys = entered = other_shown = racers_shown = 0;
+    address_calls = address_lines = address_lit = 0;
     const NetHostOps ops = {
         .picture_new = new_picture, .select = one_int, .picture_shape = same_int, .save = three_int, .games = games,
         .clip = four_int, .pointer_move_to = two_int, .ticks = ticks, .pointer_in_rect = outside, .sound = one_int,
@@ -66,9 +74,41 @@ static int32_t run(int number, int ours, NetPick *pick)
         .blit_masked = blit, .restore = three_int, .players_draw = players_draw, .select_default = none, .lock = none,
         .unlock = none, .flip = none, .pointer_show = none, .deadline_passed = yes, .pointer_buttons = no,
         .pointer_activate_if_moved = none, .music = none, .key = key, .pointer_click = none, .pointer_off = none,
-        .picture_free = one_int, .cover_new = none, .status = status, .players_fetch = fetch, .info = info, .now = now, .forget = none };
+        .picture_free = one_int, .cover_new = none, .status = status, .players_fetch = fetch, .info = info, .now = now, .forget = none,
+        .address_line = use_address ? address_line : NULL, .address = use_address ? address : NULL };
     NetHostState st = { .name = "R", .join_only = 1, .pick = pick, .protocol = (int16_t)ours };
     return net_host_join(&st, &ops);
+}
+
+/* the address line under the tile: drawn each pass, taken by the key A or by Left and Enter, and never a way to host */
+static void test_address(void)
+{
+    NetPick pick;
+    static const int32_t by_key[] = { 0, 'a', 0, ESCAPE };
+    static const int32_t by_left[] = { 0, LEFT, 0, ENTER, 0, ESCAPE };
+    static const int32_t capital[] = { 0, 'A', 0, ESCAPE };
+    use_address = 1;
+    script = by_key, script_len = 4;
+    CHECK_EQ_INT(run(0, 1, &pick), 0);
+    CHECK_EQ_INT(address_calls, 1);
+    CHECK(address_lines > 0 && address_lit == 0);
+    script = capital, script_len = 4;
+    CHECK_EQ_INT(run(0, 1, &pick), 0);
+    CHECK_EQ_INT(address_calls, 1);
+    script = by_left, script_len = 6;
+    address_saves = 1;
+    CHECK_EQ_INT(run(0, 1, &pick), 0);   /* Enter on the line asks for the address, it does not host or join */
+    CHECK_EQ_INT(address_calls, 1);
+    CHECK(address_lit > 0);
+    address_saves = 0;
+    use_address = 0;
+    script = by_key, script_len = 4;   /* with no line (the box of another screen) the key and Left do nothing */
+    CHECK_EQ_INT(run(0, 1, &pick), 0);
+    CHECK_EQ_INT(address_calls, 0);
+    script = by_left, script_len = 6;
+    CHECK_EQ_INT(run(0, 1, &pick), 1);   /* Left stays on the race: Enter joins it */
+    CHECK_EQ_INT(address_calls, 0);
+    script = NULL;
 }
 
 int main(void)
@@ -83,5 +123,6 @@ int main(void)
     CHECK(entered != 0 && other_shown > 0 && racers_shown == 0);
     CHECK_EQ_INT(run(0, 2, &pick), 0);   /* an older one */
     CHECK(other_shown > 0);
+    test_address();
     return TEST_REPORT();
 }

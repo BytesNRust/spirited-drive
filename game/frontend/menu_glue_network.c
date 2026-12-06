@@ -6,6 +6,9 @@
 
 #include "formats/fsh.h"
 #include "game/frontend/config_bgnd.h"
+#include "game/frontend/content_dialog_glue.h"
+#include "game/frontend/link_game.h"
+#include "game/frontend/net_address_saved.h"
 #include "game/frontend/mode_choices.h"
 #include "game/frontend/net_journey.h"
 #include "game/frontend/net_return.h"
@@ -233,6 +236,30 @@ static void info(void *ctx, NetBoxInfo what)
     text_select(TEXT_CREAM);
 }
 
+/* join by address: the line under the tile, at the bottom of the column the "None found" list fills (the list ends above it) */
+enum { ADDRESS_LINE_Y = 448 };
+
+static void address_line(void *ctx, int lit)
+{
+    (void)ctx;
+    text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
+    text_draw_smooth(net_text_of(NET_TEXT_ADDRESS, resource_german()), INFO_X, ADDRESS_LINE_Y, 1, 1);
+    text_select(TEXT_CREAM);
+}
+
+/* its dialog: the saved address (the one kept) is the field's start; what is taken is kept and searched with the broadcast at once, an
+ * empty line forgets it */
+static int address(void *ctx)
+{
+    (void)ctx;
+    char kept[NET_ADDRESS_TEXT], taken[NET_ADDRESS_TEXT];
+    net_address_saved_get(kept);
+    if (!glue_address_box(kept, taken)) return 0;
+    if (!net_address_saved_set(taken)) port_log("net: the address %s could not be kept\n", taken[0] != '\0' ? taken : "(none)");
+    link_game_saved_host(taken);
+    return 1;
+}
+
 static uint32_t now(void *ctx) { (void)ctx; return timer_ticks(); }
 static void forget(void *ctx) { (void)ctx; pointer_forget_presses(); }
 
@@ -245,7 +272,7 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
         picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
         shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
         show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
-        cover_new, status, players_fetch, info, now, forget, n };
+        cover_new, status, players_fetch, info, now, forget, address_line, address, n };
     compose(n, n->chosen, n->chosen);
     present();
     link_game.view = (int16_t)(watching != 0);

@@ -104,7 +104,7 @@ static int32_t run(const int *keys, int count, NetPick *pick, int join_only)
     NetHostOps ops = { picture_new, one, picture_shape, save, games, clip, xy, ticks, in_rect, one, one, shape, blit, one, width, fit,
                        blit, (void (*)(void *, int32_t, int32_t, int32_t))save, players_draw, none_, none_, none_, none_, none_, passed,
                        buttons, none_, music, key, none_, none_, one, host, connect_to, cover_new, status, players_fetch, info_draw,
-                       now, forget, NULL };
+                       now, forget, NULL, NULL, NULL };
     NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick, .protocol = NET_PROTOCOL };
     F.keys = keys, F.key_count = count;
     return net_host_join(&st, &ops);

@@ -1,0 +1,208 @@
+/* The address dialog (game/frontend/addr_box.c): a typed or pasted line taken as an address, a bad one kept with its banner, an empty one
+ * forgetting the saved address, Escape leaving, and a long line scrolled inside the field. */
+#include "game/frontend/addr_box.h"
+#include "game/platform/platform.h"
+
+#include "tests/test.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum { EVENTS = 400, DRAWN = 16 };
+
+static uint32_t events[EVENTS];
+static int event_count, event_at, shows, closes, waits;
+static char clip[1200];
+static char drawn[DRAWN][300];   /* the texts of the frame being drawn, and of the last one shown */
+static int drawn_count;
+static char shown[DRAWN][300];
+static int shown_count;
+
+static void backdrop(void *c, int32_t p) { (void)c, (void)p; drawn_count = 0; }
+static void panel(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c, (void)a, (void)b, (void)d, (void)e; }
+static void frame(void *c, int32_t a, int32_t b, int32_t d, int32_t e, int32_t l) { (void)c, (void)a, (void)b, (void)d, (void)e, (void)l; }
+static void text(void *c, int32_t style, const char *t, int32_t x, int32_t y, int32_t n, int32_t d)
+{
+    (void)c, (void)style, (void)x, (void)y, (void)n, (void)d;
+    if (drawn_count < DRAWN) snprintf(drawn[drawn_count++], sizeof drawn[0], "%s", t);
+}
+static int32_t text_width(void *c, const char *t, int32_t n, int32_t d) { (void)c; return (int32_t)strlen(t) * 8 * n / d; }
+static void show(void *c)
+{
+    (void)c;
+    shows++;
+    shown_count = drawn_count;
+    memcpy(shown, drawn, sizeof shown);
+}
+static void wait(void *c) { (void)c; waits++; CHECK(waits < 5000); }
+static void close_it(void *c) { (void)c; closes++; }
+/* one code a frame, as a player types: the dialog draws between them */
+static uint32_t next(void *c)
+{
+    static int rest;
+    (void)c;
+    if (rest) return rest = 0, 0;
+    rest = 1;
+    return event_at < event_count ? events[event_at++] : (uint32_t)PLATFORM_TEXT_ESCAPE;
+}
+static size_t clipboard(void *c, char *out, size_t n)
+{
+    (void)c;
+    snprintf(out, n, "%s", clip);
+    return strlen(out);
+}
+
+static const ContentDialogOps DRAW = { backdrop, panel, frame, text, text_width, NULL, show, NULL, NULL, wait, close_it, NULL };
+static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address", "Enter: join   Esc: cancel   Ctrl+V: paste",
+                                "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL };
+
+static void reset(void)
+{
+    event_count = event_at = shows = closes = waits = drawn_count = shown_count = 0;
+    clip[0] = 0;
+}
+
+static void type(const char *s)
+{
+    for (; *s; s++) events[event_count++] = (uint32_t)(unsigned char)*s;
+}
+static void key(uint32_t k) { events[event_count++] = k; }
+
+static int on_screen(const char *needle)
+{
+    for (int i = 0; i < shown_count; i++)
+        if (strstr(shown[i], needle) != NULL) return 1;
+    return 0;
+}
+
+static void test_typed(void)
+{
+    char out[NET_ADDRESS_TEXT] = "junk";
+    reset();
+    type("10.0.0.5");
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
+    CHECK(strcmp(out, "10.0.0.5:15000") == 0);
+    CHECK_EQ_INT(closes, 1);
+    CHECK(shows > 0);
+}
+
+static void test_start_text_and_edit(void)
+{
+    char out[NET_ADDRESS_TEXT];
+    reset();
+    key(PLATFORM_TEXT_BACKSPACE), key(PLATFORM_TEXT_BACKSPACE), key(PLATFORM_TEXT_BACKSPACE), key(PLATFORM_TEXT_BACKSPACE);
+    type("5000");
+    key(PLATFORM_TEXT_HOME), key(PLATFORM_TEXT_DELETE), type("1");   /* the first character taken out and put back */
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, "10.0.0.5:4000", out), 1);
+    CHECK(strcmp(out, "10.0.0.5:5000") == 0);
+    reset();
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, "10.0.0.5:4000", out), 1);
+    CHECK(strcmp(out, "10.0.0.5:4000") == 0);
+    reset();
+    key(PLATFORM_TEXT_END), key(PLATFORM_TEXT_LEFT), key(PLATFORM_TEXT_BACKSPACE), type("1");   /* the third 0 of 4000 taken out, a 1 in its place */
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, "10.0.0.5:4000", out), 1);
+    CHECK(strcmp(out, "10.0.0.5:4010") == 0);
+}
+
+static void test_bad_stays_with_banner(void)
+{
+    char out[NET_ADDRESS_TEXT] = "junk";
+    reset();
+    type("example.com");
+    key(PLATFORM_TEXT_ENTER);   /* refused: the field stays, the banner shows */
+    key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
+    CHECK_EQ_INT(out[0], 0);
+    CHECK(on_screen("Not an address"));
+    CHECK(on_screen("example.com"));
+    reset();
+    type("1.2.3");
+    key(PLATFORM_TEXT_ENTER);
+    type(".4");   /* the field kept its text: typing goes on from it */
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
+    CHECK(strcmp(out, "1.2.3.4:15000") == 0);
+}
+
+static void test_empty_forgets(void)
+{
+    char out[NET_ADDRESS_TEXT] = "junk";
+    reset();
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, "10.0.0.5", out), 1);   /* the saved text left as it was: taken */
+    reset();
+    key(PLATFORM_TEXT_HOME), key(PLATFORM_TEXT_DELETE), key(PLATFORM_TEXT_DELETE), key(PLATFORM_TEXT_DELETE);
+    for (int i = 0; i < 6; i++) key(PLATFORM_TEXT_DELETE);
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, "10.0.0.5", out), 1);
+    CHECK_EQ_INT(out[0], 0);   /* taken and empty: the saved address is forgotten */
+    reset();
+    type("   ");
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
+    CHECK_EQ_INT(out[0], 0);
+}
+
+static void test_escape(void)
+{
+    char out[NET_ADDRESS_TEXT] = "junk";
+    reset();
+    type("10.0.0.5");
+    key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
+    CHECK_EQ_INT(out[0], 0);
+    CHECK_EQ_INT(closes, 1);
+}
+
+static void test_paste(void)
+{
+    char out[NET_ADDRESS_TEXT];
+    reset();
+    snprintf(clip, sizeof clip, "  203.0.113.7:15001\r\n");
+    key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
+    CHECK(strcmp(out, "203.0.113.7:15001") == 0);
+    reset();   /* an empty clipboard: said so, nothing typed */
+    key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
+    CHECK(on_screen("No clipboard"));
+    reset();   /* a paste after typing goes at the caret */
+    snprintf(clip, sizeof clip, "7");
+    type("10.0.0.");
+    key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
+    CHECK(strcmp(out, "10.0.0.7:15000") == 0);
+}
+
+static void test_long_line_scrolls(void)
+{
+    char out[NET_ADDRESS_TEXT];
+    reset();
+    for (int i = 0; i < 300; i++) key((uint32_t)('0' + i % 10));   /* more than the field holds: cut at 255 */
+    key(PLATFORM_TEXT_ENTER);
+    key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
+    CHECK(on_screen("Not an address"));
+    int widest = 0;
+    for (int i = 0; i < shown_count; i++) {
+        const int w = (int)strlen(shown[i]);
+        if (strchr(shown[i], '<') != NULL && w > widest) widest = w;
+    }
+    CHECK(widest > 0 && widest < 60);   /* the field's window, with its "<" mark at the left: not all 255 */
+}
+
+int main(void)
+{
+    test_typed();
+    test_start_text_and_edit();
+    test_bad_stays_with_banner();
+    test_empty_forgets();
+    test_escape();
+    test_paste();
+    test_long_line_scrolls();
+    return TEST_REPORT();
+}
