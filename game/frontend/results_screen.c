@@ -57,6 +57,7 @@ void results_header_marks(const ResultsInputs *in, const ResultsOps *ops)
     if (lunar != NULL) {
         if (ops->title_text != NULL) ops->title_text(ops->ctx, lunar);
         else ops->text_at(ops->ctx, lunar, 8, RESULTS_NAME_Y);
+        ops->text_select(ops->ctx, 1);   /* the title's red does not stay: the line and the banner are the other tracks' yellow */
     }
     const TrackPiece *const piece = track_registry_piece(g16(in->image + TRACK));
     if (piece != NULL) ops->text_at(ops->ctx, piece->name, 8, RESULTS_NAME_Y);   /* port (dep59 step 5, T7e): an added track's name, where the tag art is */
