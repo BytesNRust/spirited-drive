@@ -30,9 +30,10 @@ address on the network.
 
 ### Join by address
 
-Under the games list is the line **Type an address...** (also the last line of the list of what to check); choose it or
-press **A**. Type the host's address as `IP` or `IP:PORT` (the port is 15000 when left out) and press Enter. Paste with
-Ctrl+V (Cmd+V on macOS). Only numeric IPv4 addresses work, not host names, and the field takes up to 255 characters.
+Above the list of LAN races, to the right of the **Join a race** tile, is the line **Type an address...** (also the last
+line of the list of what to check); choose it or press **A**. Type the host's address as `IP` or `IP:PORT` (the port is
+15000 when left out) and press Enter. Only numeric IPv4 addresses work, not host names, and the field takes up to 255
+characters.
 
 The game keeps that one address, the same in every mode, and looks for games there every time, together with the LAN
 broadcast. Enter saves it and searches at once. To forget it, open the field, empty it and press Enter. It is kept in the

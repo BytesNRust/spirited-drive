@@ -16,7 +16,7 @@ typedef enum {
     NET_TEXT_OTHER_VERSION, NET_TEXT_UPDATE_LATEST, NET_TEXT_TURNED_AWAY,
     NET_TEXT_YOU_LEFT, NET_TEXT_HOST_CLOSED, NET_TEXT_HOST_LOST,   /* why a guest is back from a game (net_return.h) */
     NET_TEXT_OTHER_LEFT, NET_TEXT_OTHER_LOST, NET_TEXT_OTHER_LEFT_OPEN,   /* the other players who left a race: name the player (net_others.h) */
-    NET_TEXT_ADDRESS, NET_TEXT_ADDRESS_TITLE, NET_TEXT_ADDRESS_HINT, NET_TEXT_NOT_ADDRESS, NET_TEXT_NO_CLIPBOARD,   /* join by address (addr_box.h) */
+    NET_TEXT_ADDRESS, NET_TEXT_LIST_TITLE, NET_TEXT_ADDRESS_TITLE, NET_TEXT_ADDRESS_HINT, NET_TEXT_NOT_ADDRESS, NET_TEXT_NO_CLIPBOARD,   /* join by address (addr_box.h) */
     NET_TEXT_COUNT
 } NetText;
 
