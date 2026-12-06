@@ -16,6 +16,7 @@
 #include "game/frontend/net_tile_art.h"
 #include "game/frontend/net_tiles.h"
 #include "game/frontend/title_art.h"
+#include "game/frontend/ui_kit_metrics.h"
 #include "game/net/net_udp.h"
 
 #include <stdio.h>
@@ -236,14 +237,17 @@ static void info(void *ctx, NetBoxInfo what)
     text_select(TEXT_CREAM);
 }
 
-/* join by address: the line under the tile, at the bottom of the column the "None found" list fills (the list ends above it) */
-enum { ADDRESS_LINE_Y = 448 };
+/* join by address: above the games list, right of the Join a race tile: the line, and under it the list's title (a header as Customize Game's,
+ * underlined across the list) */
+enum { ADDRESS_X = 360, ADDRESS_Y = 114, LIST_TITLE_Y = 139, LIST_TITLE_W = 207 };
 
 static void address_line(void *ctx, int lit)
 {
     (void)ctx;
     text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
-    text_draw_smooth(net_text_of(NET_TEXT_ADDRESS, resource_german()), INFO_X, ADDRESS_LINE_Y, 1, 1);
+    text_draw_smooth(net_text_of(NET_TEXT_ADDRESS, resource_german()), ADDRESS_X, ADDRESS_Y, 1, 1);
+    text_select(TEXT_CREAM);
+    text_draw_header(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), ADDRESS_X, LIST_TITLE_Y, UI_HEADER_NUM, UI_HEADER_DEN, LIST_TITLE_W);
     text_select(TEXT_CREAM);
 }
 

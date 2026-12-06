@@ -16,6 +16,13 @@ static void test_all_there(void)
     CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 1), "Neueste Version laden.") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 0), "Type an address...") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 1), "Adresse eingeben...") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_LIST_TITLE, 0), "LAN races") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_LIST_TITLE, 1), "LAN-Rennen") == 0);
+    for (int german = 0; german < 2; german++) {   /* no device is assumed to have a clipboard key: pasting works, it is not advertised */
+        const char *const hint = net_text_of(NET_TEXT_ADDRESS_HINT, german);
+        CHECK(strstr(hint, "+V") == NULL && strstr(hint, "aste") == NULL);
+    }
+    CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS_HINT, 0), "Enter: save   Esc: cancel") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 0), "Not an address: use IP or IP:PORT.") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 1), "Keine Adresse: IP oder IP:PORT.") == 0);
 }

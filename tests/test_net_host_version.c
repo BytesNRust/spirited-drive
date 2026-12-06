@@ -15,7 +15,8 @@ static uint8_t list[RACE_NET_GAME_SIZE];
 static RaceNetGames found = { .list = list, .count = 1 };
 static int asked_keys, entered, other_shown, racers_shown;
 static int address_calls, address_lines, address_lit, address_saves;   /* the address line drawn, lit, and the dialog asked */
-static int use_address;
+static int use_address, pointer_on_line;
+static int32_t moved_x, moved_y;   /* the pointer's last spot the box set */
 static const int32_t *script;   /* keys the test gives instead of the Enter above, then Escape */
 static int script_len;
 static const uint8_t shape_bytes[4];
@@ -25,7 +26,6 @@ static void one_int(void *c, int32_t a) { (void)c, (void)a; }
 static int32_t same_int(void *c, int32_t a) { (void)c; return a; }
 static void three_int(void *c, int32_t a, int32_t b, int32_t d) { (void)c, (void)a, (void)b, (void)d; }
 static void four_int(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c, (void)a, (void)b, (void)d, (void)e; }
-static void two_int(void *c, int32_t a, int32_t b) { (void)c, (void)a, (void)b; }
 static RaceNetGames *games(void *c, int32_t t) { (void)c, (void)t; return &found; }
 static int32_t ticks(void *c) { (void)c; return 20; }
 static int32_t outside(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c, (void)a, (void)b, (void)d, (void)e; return 0; }
@@ -46,6 +46,12 @@ static void info(void *c, NetBoxInfo what)
     if (what == NET_BOX_RACERS) racers_shown++;
 }
 static uint32_t now(void *c) { (void)c; return 0; }
+static int32_t on_line(void *c, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
+{
+    (void)c;
+    return pointer_on_line && x0 == 356 && x1 == 560 && y0 == 114 && y1 == 136;   /* above the games list, right of the tile */
+}
+static void moved(void *c, int32_t x, int32_t y) { (void)c; moved_x = x, moved_y = y; }
 static void address_line(void *c, int lit) { (void)c; address_lines++; address_lit += lit; }
 static int address(void *c) { (void)c; address_calls++; return address_saves; }
 
@@ -69,7 +75,7 @@ static int32_t run(int number, int ours, NetPick *pick)
     address_calls = address_lines = address_lit = 0;
     const NetHostOps ops = {
         .picture_new = new_picture, .select = one_int, .picture_shape = same_int, .save = three_int, .games = games,
-        .clip = four_int, .pointer_move_to = two_int, .ticks = ticks, .pointer_in_rect = outside, .sound = one_int,
+        .clip = four_int, .pointer_move_to = moved, .ticks = ticks, .pointer_in_rect = pointer_on_line ? on_line : outside, .sound = one_int,
         .deadline_set = one_int, .shape = shape, .blit_own = blit, .text_select = one_int, .text_width = width, .text_fit = fit,
         .blit_masked = blit, .restore = three_int, .players_draw = players_draw, .select_default = none, .lock = none,
         .unlock = none, .flip = none, .pointer_show = none, .deadline_passed = yes, .pointer_buttons = no,
@@ -101,6 +107,17 @@ static void test_address(void)
     CHECK_EQ_INT(address_calls, 1);
     CHECK(address_lit > 0);
     address_saves = 0;
+    pointer_on_line = 1;   /* the pointer over the line above the list lights it and the pointer rests on it */
+    script = by_key, script_len = 4;
+    address_lit = 0;
+    CHECK_EQ_INT(run(0, 1, &pick), 0);
+    CHECK(address_lit > 0);
+    pointer_on_line = 0;
+    script = NULL;
+    static const int32_t just_left[] = { 0, LEFT, 0, ESCAPE };
+    script = just_left, script_len = 4;
+    CHECK_EQ_INT(run(0, 1, &pick), 0);
+    CHECK(moved_x >= 356 && moved_x < 560 && moved_y >= 114 && moved_y < 136);
     use_address = 0;
     script = by_key, script_len = 4;   /* with no line (the box of another screen) the key and Left do nothing */
     CHECK_EQ_INT(run(0, 1, &pick), 0);

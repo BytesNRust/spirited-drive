@@ -67,7 +67,7 @@ typedef struct NetHostOps {
     uint32_t (*now)(void *ctx);                               /* the 100 Hz clock */
     void (*forget)(void *ctx);                                /* the presses made before the box was up, let go */
     /* port, with join_only, both or neither: the line that asks for an address to join by */
-    void (*address_line)(void *ctx, int lit);                 /* drawn under the tile on each pass, lit when it is the picked item */
+    void (*address_line)(void *ctx, int lit);                 /* the line above the games list and the list's title, drawn on each pass, lit when it is the picked item */
     int (*address)(void *ctx);                                /* its dialog: 1 when an address was saved or forgotten (the search starts over) */
     void *ctx;
 } NetHostOps;

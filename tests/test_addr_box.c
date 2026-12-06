@@ -53,7 +53,7 @@ static size_t clipboard(void *c, char *out, size_t n)
 }
 
 static const ContentDialogOps DRAW = { backdrop, panel, frame, text, text_width, NULL, show, NULL, NULL, wait, close_it, NULL };
-static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address", "Enter: join   Esc: cancel   Ctrl+V: paste",
+static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address", "Enter: save   Esc: cancel",
                                 "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL };
 
 static void reset(void)

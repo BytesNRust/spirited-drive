@@ -37,6 +37,7 @@ static const char *const FRAME[8] = { NULL, "Box2", "Box3", "Box4", "Box5", "Box
 typedef struct Box {
     RaceNetGames *games;  /* ebp */
     int32_t under;        /* esp + 0x44: 0x104 x 0xf0, what lies under the players */
+    int32_t above;        /* port: what lies under the address line and the list's title (0 without them) */
     int32_t behind;       /* esp + 0x48: 0xd2 x 0x10a, what lies behind the box */
     int16_t selected;     /* esp + 0x68 */
     int16_t previous;     /* esp + 0x50 */
@@ -65,7 +66,8 @@ static int pointer_left_there(const NetHostOps *o, int16_t item)
 }
 
 /* port: the address line's spot (the item NEW's in the join box) and the rectangle that takes a click */
-enum { ADDR_SPOT_X = 30, ADDR_SPOT_Y = 456, ADDR_X0 = 21, ADDR_X1 = 260, ADDR_Y0 = 446, ADDR_Y1 = 468 };
+enum { ADDR_SPOT_X = 366, ADDR_SPOT_Y = 124, ADDR_X0 = 356, ADDR_X1 = 560, ADDR_Y0 = 114, ADDR_Y1 = 136,
+       ADDR_PIC_X = 320, ADDR_PIC_Y = 112, ADDR_PIC_W = 320, ADDR_PIC_H = 48 };   /* above the games list, right of the tile: the line and the list's title */
 
 static void move_to(const Box *b, const NetHostOps *o)
 {
@@ -224,7 +226,10 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
         if (b->step < OPENED) b->step++;
         if (st->join_only) {
             join_info(b, st, o);
-            if (b->address) o->address_line(o->ctx, b->selected == NEW);
+            if (b->address) {
+                o->restore(o->ctx, o->picture_shape(o->ctx, b->above), ADDR_PIC_X, ADDR_PIC_Y);
+                o->address_line(o->ctx, b->selected == NEW);
+            }
         } else if ((int16_t)b->rest > ASK_AGAIN) {
             if (b->selected >= 1 && b->selected <= ROWS) {
                 o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, 0xb9);
@@ -400,7 +405,9 @@ static void close_box(const Box *b, const NetHostState *st, const NetHostOps *o)
     if (st->join_only) {   /* port: what was under the tile goes with the box */
         o->select(o->ctx, st->screen);
         o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, INFO_TOP);
+        if (b->address) o->restore(o->ctx, o->picture_shape(o->ctx, b->above), ADDR_PIC_X, ADDR_PIC_Y);
     }
+    if (b->address) o->picture_free(o->ctx, b->above);
     o->picture_free(o->ctx, b->under);
     o->select(o->ctx, st->screen);
     o->restore(o->ctx, o->picture_shape(o->ctx, b->behind), 0x166, 0x6c);
@@ -422,10 +429,15 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.under), 0, st->join_only ? INFO_TOP : 0xb9);
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.behind), 0x166, 0x6c);
     b.address = st->join_only && ops->address != NULL && ops->address_line != NULL;
+    if (b.address) {
+        b.above = ops->picture_new(ops->ctx, ADDR_PIC_W, ADDR_PIC_H, 0);
+        ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.above), ADDR_PIC_X, ADDR_PIC_Y);
+    }
     if (no_new(st)) b.selected = b.previous = CANCEL;
     b.games = ops->games(ops->ctx, TIMEOUT);
     if (b.games == NULL) {   /* port: no network service (00442684's NULL after its "BUG: init network service FAILED", its UDP port taken, say): the box is not opened and the screen is left, as Cancel does; the original read the NULL's count */
         port_log("net_host: no network service: the games box is not opened\n");
+        if (b.address) ops->picture_free(ops->ctx, b.above);
         ops->picture_free(ops->ctx, b.under);
         ops->picture_free(ops->ctx, b.behind);
         return 0;
