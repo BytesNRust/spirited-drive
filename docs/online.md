@@ -176,9 +176,14 @@ Start the joiner with the host's address, then join from the list.
 > **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
 > Play only with people you trust, and close the forwarded port afterwards.
 
-There is no way to join an internet game from the menus yet. By address:
+You can join a game over the internet by typing the host's address. There is no server to find games: you need the
+host's public IP address (and port) from the host, and the host has to open the way in.
 
 1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
-   must allow it.
-2. Each joiner starts with `--net-host HOST_PUBLIC_IP:PORT`, then joins from the list.
+   must allow it. The game does not do this for you.
+2. Each joiner chooses **Type an address...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
+   `HOST_PUBLIC_IP:PORT` and presses Enter, then joins the race that appears in the list. The address is kept in
+   `net_address.txt` in the player folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
 3. When you have finished, remove the port forwarding on the router.
+
+Nothing is encrypted yet: the address you type and everything the game sends can be read on the way.
