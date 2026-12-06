@@ -38,7 +38,6 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_ADDRESS] = { "Type an address...", "Adresse eingeben..." },
     [NET_TEXT_LIST_TITLE] = { "LAN races", "LAN-Rennen" },
     [NET_TEXT_ADDRESS_TITLE] = { "Join by address", "Per Adresse beitreten" },
-    [NET_TEXT_ADDRESS_HINT] = { "Enter: save   Esc: cancel", "Enter: sichern   Esc: zur\x81" "ck" },
     [NET_TEXT_NOT_ADDRESS] = { "Not an address: use IP or IP:PORT.", "Keine Adresse: IP oder IP:PORT." },
     [NET_TEXT_NO_CLIPBOARD] = { "No clipboard here.", "Keine Zwischenablage." },
 };

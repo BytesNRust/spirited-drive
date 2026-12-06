@@ -58,7 +58,7 @@ static size_t clipboard(void *c, char *out, size_t n)
 }
 
 static const ContentDialogOps DRAW = { backdrop, panel, frame, text, text_width, NULL, show, NULL, NULL, wait, close_it, NULL };
-static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address", "Enter: save   Esc: cancel",
+static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address",
                                 "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL };
 
 static void reset(void)
@@ -104,12 +104,12 @@ static void test_looks_like_the_name_box(void)
     CHECK_EQ_INT(frame_count, 1);
     CHECK_EQ_INT(frames_lit[0], DIALOG_RED_FRAME);
     CHECK(strcmp(drawn[0], "Join by address") == 0);
-    CHECK_EQ_INT(drawn_style[0], DIALOG_RED);
+    CHECK_EQ_INT(drawn_style[0], DIALOG_RED | DIALOG_PLAIN);   /* plain red, no outline */
     CHECK(strncmp(drawn[1], "10.0.0.5:4000abc", 16) == 0);
     CHECK_EQ_INT(drawn_style[1], DIALOG_YELLOW | DIALOG_PLAIN);
     CHECK(strcmp(drawn[2], "_") == 0);
     CHECK_EQ_INT(drawn_style[2], DIALOG_YELLOW | DIALOG_PLAIN);
-    for (int i = 0; i < drawn_count; i++) CHECK(strcmp(drawn[i], "|") != 0);
+    for (int i = 0; i < drawn_count; i++) CHECK(strcmp(drawn[i], "|") != 0 && strstr(drawn[i], "Esc") == NULL);   /* no legend line */
 }
 
 static void test_start_text_and_edit(void)

@@ -8,8 +8,9 @@
 #include <string.h>
 
 enum {
-    FIELD_X0 = DIALOG_X0 + 20, FIELD_X1 = DIALOG_X1 - 20, FIELD_Y0 = 222, FIELD_Y1 = 248, FIELD_PAD = 6, FIELD_TEXT_Y = 227,
-    NOTE_Y = 258, HINT_Y = 284, MAX_COLS = 60, MIN_COLS = 8, CLIP_MAX = 1024
+    /* the name box's own size and place (name_box.c): 0x1e0 x 0x64 at (0x50, 0xbe) */
+    BOX_X0 = 0x50, BOX_Y0 = 0xbe, BOX_X1 = 0x50 + 0x1e0 - 1, BOX_Y1 = 0xbe + 0x64 - 1,
+    FIELD_X0 = BOX_X0 + 20, FIELD_X1 = BOX_X1 - 20, FIELD_PAD = 6, TITLE_Y = 0xbe + 14, FIELD_TEXT_Y = 0xbe + 44, NOTE_Y = 0xbe + 72, MAX_COLS = 60, MIN_COLS = 8, CLIP_MAX = 1024
 };
 
 typedef struct {
@@ -37,15 +38,14 @@ static void draw(const AddrBoxOps *o, Box *b)
     char view[MAX_COLS + 2], before[MAX_COLS + 2];
     int col = 0;
     d->backdrop(d->ctx, DIALOG_DARKEN);
-    d->panel(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1);
-    d->frame(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1, DIALOG_RED_FRAME);
-    centred(d, DIALOG_RED, o->title, DIALOG_LINE_Y, 1, 1);
+    d->panel(d->ctx, BOX_X0, BOX_Y0, BOX_X1, BOX_Y1);
+    d->frame(d->ctx, BOX_X0, BOX_Y0, BOX_X1, BOX_Y1, DIALOG_RED_FRAME);
+    centred(d, DIALOG_RED | DIALOG_PLAIN, o->title, TITLE_Y, 1, 1);
     view_of(d, &b->entry, view, &col);
     d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, view, FIELD_X0 + FIELD_PAD, FIELD_TEXT_Y, 1, 1);
     snprintf(before, sizeof before, "%.*s", col, view);   /* the caret between the cells before it and the one it is on */
     d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, "_", FIELD_X0 + FIELD_PAD + d->text_width(d->ctx, before, 1, 1), FIELD_TEXT_Y, 1, 1);
-    if (b->banner[0] != '\0') centred(d, DIALOG_YELLOW, b->banner, NOTE_Y, 3, 4);
-    centred(d, DIALOG_DIM, o->hint, HINT_Y, 3, 4);
+    if (b->banner[0] != '\0') centred(d, DIALOG_YELLOW | DIALOG_PLAIN, b->banner, NOTE_Y, 1, 1);
     d->show(d->ctx);
 }
 

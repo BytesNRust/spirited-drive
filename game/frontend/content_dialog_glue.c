@@ -164,7 +164,7 @@ int32_t glue_address_box(const char *start, char out[22])
     Dialog d;
     const ContentDialogOps o = open_dialog(&d, "address");
     const int german = resource_german();
-    const AddrBoxOps ops = { &o, typed, clipboard, net_text_of(NET_TEXT_ADDRESS_TITLE, german), net_text_of(NET_TEXT_ADDRESS_HINT, german),
+    const AddrBoxOps ops = { &o, typed, clipboard, net_text_of(NET_TEXT_ADDRESS_TITLE, german),
                              net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL };
     while (typed(NULL) != 0) {}   /* the Enter or the A that opened it is not the field's */
     const int taken = addr_box(&ops, start, out);
