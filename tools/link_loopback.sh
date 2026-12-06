@@ -227,8 +227,11 @@ run() {  # name script port [args...]
     [ "$name" = host ] && more_args=${HOST_ARGS:-$more_args}   # HOST_ARGS=--german: the host only (the keys of the other machines' scripts are English's)
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
     [ "$mode" = setup ] && extra="$extra TNFS_SHOT_DIR=$out/$name/shots"
+    # hostclose on Windows: the host's window is closed from outside, and only a game with a window gets the close message (taskkill posts WM_CLOSE to windows; the dummy driver has none, so no goodbye leaves). The host runs with the windows driver there (run 47714092546: 79 s, the guest told)
+    local video=dummy
+    if [ "$name" = host ] && [ "$mode" = hostclose ] && pids_windows; then video=windows; extra="$extra SDL_RENDER_DRIVER=software"; fi
     set +e
-    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
+    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=$video SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
         TNFS_SHOT_DIR="$out/$name/shots" TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 "$overall" "$exe" ${GAME_ARGS:-} --user "$out/$name/mods/user" --net-port "$port" "$@" $more_args >"$out/$name/log" 2>&1 &
     local pid=$!

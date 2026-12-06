@@ -1,5 +1,4 @@
-# Tests windows-cd (validate.yml) never runs, a ctest name a line, '#' lines are notes (tools/ci_queue_skip.sh reads it as the queue's list).
-# net_quit_host_close: the host's window is closed from outside while all race, and the guest must be told "The host closed". On Windows the game is a native program that a script can only
-# end through taskkill, and the guest is not told: it waits for the banner on the segment results screen until its script's wait runs out (run 47535735565: the other four long net tests of this
-# kind pass there). Whether a real Windows host's window close or quit sends the goodbye is open; take the test out of this list when it does.
-net_quit_host_close
+# Tests windows-cd (validate.yml) never runs, a ctest name a line, '#' lines are notes (tools/ci_queue_skip.sh reads it as the queue's list). Empty now: every test runs there.
+# Add a name here only with its reason: a test that cannot pass on a Windows runner for a cause that is not the game's.
+# net_quit_host_close was here until the host's window existed on Windows: the host's window is closed from outside (taskkill posts WM_CLOSE to windows only) and a host on the dummy video
+# driver has none, so no goodbye left. tools/link_loopback.sh now starts the hostclose host with the windows driver on Windows (run 47714092546: passed, 79 s).
