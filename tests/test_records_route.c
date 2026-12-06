@@ -684,6 +684,21 @@ static void test_the_results_show_the_races_table(void)
     CHECK_EQ_INT(records_glue_cheats(ROUTE_TOTALS, r.image), 0);
 }
 
+/* the words under the results table: Lunar is the rally, so its line does not say RALLY (its tables have no rally layout); Rusty's rally does */
+static void test_the_line_of_lunar_has_no_rally(void)
+{
+    unified(1);
+    static Race r;
+    race(&r, TR1, 0, 1, 99999, 777);
+    race_records_tracks_race_set(NULL);
+    CHECK(strncmp(records_glue_line_layout(ROUTE_TOTALS, r.image, LAYOUT_RALLY), "RALLY", 5) == 0);
+    race_records_tracks_race_set("lunar");
+    CHECK(strncmp(records_glue_line_layout(ROUTE_TOTALS, r.image, LAYOUT_RALLY), "NORMAL", 6) == 0);
+    CHECK(strncmp(records_glue_line_layout(ROUTE_TOTALS, r.image, LAYOUT_MIRROR | LAYOUT_RALLY), "MIRROR", 6) == 0);
+    CHECK(strstr(records_glue_line_layout(ROUTE_TOTALS, r.image, LAYOUT_MIRROR | LAYOUT_RALLY), "RALLY") == NULL);
+    race_records_tracks_race_set(NULL);
+}
+
 /* The conditions are the race's: the original's own time of day maps to the nearest */
 static void test_the_conditions(void)
 {
@@ -739,6 +754,7 @@ int main(void)
     test_a_stage_keeps_its_segments();
     test_a_record_is_saved_at_once();
     test_the_results_show_the_races_table();
+    test_the_line_of_lunar_has_no_rally();
     test_the_conditions();
     files_clear();
     free_laps_set(0);

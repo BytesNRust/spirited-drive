@@ -784,7 +784,7 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
     free_drive();
     track_viewer_free(&t);
     if (moon_forced) port_conditions_force(0, 0, 0);
-    if (!records_outer) race_records_tracks_race_set(NULL);
+    if (!records_outer && !lunar_records_outlive_drive(moon_forced, drive_menus_on)) race_records_tracks_race_set(NULL);
     if (drive_link_on) drive_link.racing(NULL, NULL, NULL);
     drive_menus_on = 0, drive_link_on = 0;
     session_rules_set(NULL);

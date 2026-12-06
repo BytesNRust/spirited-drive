@@ -23,6 +23,11 @@ int lunar_springs_active(int track, int variant_r, int lunar)
     return lunar != 0 && variant_r != 0 && track == LUNAR_TRACK_RUSTY;
 }
 
+int lunar_records_outlive_drive(int moon_forced, int menus_on)
+{
+    return moon_forced != 0 && menus_on != 0;
+}
+
 int lunar_gravity_active(int track, int variant_r, int lunar, int lunar_gravity)
 {
     if (lunar_gravity == LUNAR_GRAVITY_ALL) return 1;
