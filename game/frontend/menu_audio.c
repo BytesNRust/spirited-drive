@@ -64,6 +64,8 @@ void menu_audio_bank_load(void)
     if (sound.sound_on && banks.count == 0) drive_audio_load(&banks, "front_mw.bnk");
 }
 
+int menu_audio_bank_loaded(void) { return banks.count != 0; }
+
 /* the voices stopped first: 0048edfc leaves them playing from the file freed after it, which the original's heap
  * kept readable */
 void menu_audio_bank_free(void)

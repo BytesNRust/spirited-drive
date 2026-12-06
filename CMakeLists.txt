@@ -2378,6 +2378,8 @@ if(NOT EMSCRIPTEN)
         # the Multiplayer screen's tiles and its join and watch boxes, nobody there
         add_test(NAME net_tiles_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_tiles_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(net_tiles_walk PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME net_menu_sound_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_menu_sound_walk.sh $<TARGET_FILE_DIR:tnfs>)
+        set_tests_properties(net_menu_sound_walk PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         foreach(word_at 9:15100 15:15120 0xFFFF:15140)
             string(REPLACE ":" ";" word_at ${word_at})
             list(GET word_at 0 word)
@@ -3354,6 +3356,7 @@ set(TNFS_E2E_TESTS
     editor_real_workspace_tracks
     net_port_taken
     net_tiles_walk
+    net_menu_sound_walk
     net_track_guard_9
     net_track_guard_0xffff
     mod_install_game_before

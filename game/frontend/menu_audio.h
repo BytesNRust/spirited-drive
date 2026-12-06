@@ -12,6 +12,7 @@ void menu_audio_open(void);   /* the device; nothing plays without one */
 void menu_audio_close(void);  /* the music stopped, the banks freed, the device closed */
 
 void menu_audio_bank_load(void);                /* 004648dc */
+int menu_audio_bank_loaded(void);               /* port: 1 when front_mw.bnk is loaded (its sounds play) */
 void menu_audio_bank_free(void);                /* 004649c8 */
 void menu_audio_sound(int32_t sound);           /* 0046492c */
 void menu_audio_stop_4a(void);                  /* 00464980 */

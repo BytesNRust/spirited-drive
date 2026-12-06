@@ -419,6 +419,9 @@ int32_t menu_glue_network_game(void *ctx)
     Net *const n = calloc(1, sizeof *n);
     if (n == NULL) return NET_TILES_LEAVE;
     port_usage_screen(USAGE_SCREEN_NETWORK);
+    /* port: Game Mode loads the menu sounds' bank; the screen opened without it (the way back from a race, the mode's `start`) was silent until Game Mode */
+    const int bank_was_loaded = menu_audio_bank_loaded();
+    menu_audio_bank_load();
     n->active_word = (int16_t)pointer_active();
     n->chosen = NET_TILE_COUNT;
     art_load(n);
@@ -431,6 +434,7 @@ int32_t menu_glue_network_game(void *ctx)
     pointer_bind_active(was);
     if (r != NET_TILES_RACE) link_game.view = 0;
     video_fade_out(0, WHOLE);
+    if (!bank_was_loaded) menu_audio_bank_free();   /* as it came: the race that may follow, or Game Mode, loads its own */
     art_free(n);
     free(n);
     return r;
