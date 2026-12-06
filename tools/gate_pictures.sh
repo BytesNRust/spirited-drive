@@ -36,14 +36,17 @@ bad() { echo "$*"; failures=$((failures + 1)); }
 # the golden frames
 "$sh" "$tools/golden_frames.sh" "$build" "$work/golden.md5" > "$work/golden.log" 2>&1
 gstatus=$?
+# both lists without carriage returns: a Windows checkout of frames.md5 has CRLF lines, and a name with a CR in it matched no frame (run 47662579359: 15 frames made, 15 "missing")
+tr -d '\r' < "$repo/tests/golden/frames.md5" > "$work/frames.want" || exit 2
+tr -d '\r' < "$work/golden.md5" > "$work/golden.got" 2>/dev/null
 same=0 diff=0 missing=0
 while read -r sum name; do
-    got=$(awk -v n="$name" '$2 == n { print $1 }' "$work/golden.md5" 2>/dev/null)
+    got=$(awk -v n="$name" '$2 == n { print $1 }' "$work/golden.got" 2>/dev/null)
     if [ -z "$got" ]; then missing=$((missing + 1))
     elif [ "$got" = "$sum" ]; then same=$((same + 1))
     else diff=$((diff + 1)); echo "golden DIFF ${name%.ppm}"
     fi
-done < "$repo/tests/golden/frames.md5"
+done < "$work/frames.want"
 echo "golden: $same same, $diff DIFF, $missing missing"
 if [ "$missing" -gt 0 ]; then   # why a frame is missing, without the game's text (it can carry what it read from the CD): golden_frames' own status and its log's line count, its fixed lines (no tnfs, no data, the frames made) and, of a frame in frames.md5, the game's status and its log's line count
     echo "golden: golden_frames.sh status $gstatus, $(wc -l < "$work/golden.log" | tr -d ' ') log lines, $(cat "$work/golden.md5" 2>/dev/null | grep -c .) lines written"
