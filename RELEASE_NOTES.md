@@ -25,11 +25,9 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Rain follows the road.** On climbs and descents the rain streaks now come from where the car is heading, not from a fixed point.
 - **Traffic lights at night** (Restomod). A traffic car's tail lights get a soft red halo, and the Jetta, the Jeep and the Le Mans have the masks painted for their lights and colours.
 - **Water and dust in the rear-view mirror** (Restomod). The mirror shows the spray or dust trail behind your car.
-- **Lunar gravity pulls crashed cars down.** On Lunar Springs a crashed car, yours or a rival's, now falls under the same low gravity as the rest.
-- **Lunar Springs keeps its own records.** After a race there, the results and Best Times show the Lunar Springs table and not the rally's.
+- **Lunar Springs records in their own table.** The results of a Lunar Springs race and Best Times now read the Lunar Springs table and not the rally's.
 - **ABS and traction control stay put.** Set in the car showcase's SETUP panel, they are no longer reset when you go back to Control Central.
 - **Menu details.** The Game Mode selector's arrows sit next to the widest mode name and its small lines and the Multiplayer title use the same sizes and places as the other screens. On Best Times, DONE no longer stays lit beside a lit field when you move with the keys.
-- **Open games answer less to strangers.** A game open on your network now limits how fast it gives out seats and answers info requests, and one computer can hold at most four seats. Players joining as usual notice nothing.
 - **Log files in their own folder.** The game's log files now live in a `logs` folder inside your player folder, and the older ones are kept by size and count (about 20 MB and 50 runs). Customize Game, page 3, Open the log folder opens it. Attach `logs/spirited-drive.log` to a bug report.
 
 ## Always in the workshop
