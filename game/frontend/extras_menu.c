@@ -626,6 +626,9 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
         const int clicked = buttons == LEFT_BUTTON && p.released;
         if ((k == SPACE || k == ENTER || clicked) && p.armed) choose(&p, e, unlock, clicked, o);
         else if (k != 0 && p.armed) step(&p, k, e, unlock, o);
+        /* port: a key let go arms the screen again (Options does): a press is a press however soon after the last, only a held
+         * key waits out REST. Without it, taps closer than REST (a quarter second) were dropped and the focus seemed stuck. */
+        else if (k == 0 && !clicked) p.armed = 1;
         if (clicked) p.released = 0;
         /* port: the time asked for is dropped with the key. `ticks` is read only while the screen is not armed, so what
          * it counts is everything since the last time it was asked -- the whole wait before this key -- and the next
