@@ -4,6 +4,8 @@
 #include "game/frontend/record_conditions.h"
 #include "game/frontend/records_route.h"
 #include "game/frontend/records_block.h"
+#include "formats/stock_content.h"
+#include "game/sys/race_records_tracks.h"
 #include "game/sys/track_registry.h"
 
 #include <stdio.h>
@@ -43,8 +45,19 @@ static const uint8_t *track_at(const ResultsInputs *in) { return records_block_a
 
 static const char *dnf(const ResultsInputs *in) { return in->german ? "Abbruch" : "DNF"; }
 
+const char *results_lunar_title(const ResultsInputs *in)
+{
+    const char *const id = race_records_tracks_race();
+    return g16(in->image + TRACK) == 3 && id != NULL && strcmp(id, stock_track_id(STOCK_TRACK_LUNAR)) == 0 ? "Lunar Springs Raceway" : NULL;
+}
+
 void results_header_marks(const ResultsInputs *in, const ResultsOps *ops)
 {
+    const char *const lunar = results_lunar_title(in);
+    if (lunar != NULL) {
+        if (ops->title_text != NULL) ops->title_text(ops->ctx, lunar);
+        else ops->text_at(ops->ctx, lunar, 8, RESULTS_NAME_Y);
+    }
     const TrackPiece *const piece = track_registry_piece(g16(in->image + TRACK));
     if (piece != NULL) ops->text_at(ops->ctx, piece->name, 8, RESULTS_NAME_Y);   /* port (dep59 step 5, T7e): an added track's name, where the tag art is */
     const int line = in->marks != NULL && in->marks->line != NULL, banner = results_banner_shown(results_cheats(in), line ? in->marks->line : NULL);

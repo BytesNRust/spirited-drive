@@ -198,7 +198,7 @@ static void draw_page(const ResultsInputs *in, int32_t bank, int16_t row, int16_
 {
     const uint16_t circuit = (uint16_t)(g16(in->image + TRACK) - CIRCUITS);
     ops->blit(ops->ctx, ops->shape(ops->ctx, bank, "bgnd"));
-    if (circuit < 6) ops->blit(ops->ctx, ops->shape(ops->ctx, bank, TRACK_TAG[circuit]));
+    if (circuit < 6 && results_lunar_title(in) == NULL) ops->blit(ops->ctx, ops->shape(ops->ctx, bank, TRACK_TAG[circuit]));
     ops->text_select(ops->ctx, 1);
     results_header_marks(in, ops);   /* port: "(CHEATS)" and the table line */
     draw_place(in, out, ops);

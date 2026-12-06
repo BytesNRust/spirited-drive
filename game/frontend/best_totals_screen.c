@@ -51,7 +51,7 @@ static void draw_table(const ResultsInputs *in, int32_t bank, int16_t row, int16
     const uint8_t *table = records + (track > 2 && track < TRACKS ? BEST_STRIDE * g16(in->image + DIFFICULTY) : 0);
     ops->blit(ops->ctx, ops->shape(ops->ctx, bank, "bgnd"));
     /* port guard: the original indexes its nine names with any short */
-    if ((uint16_t)track < TRACKS) ops->blit(ops->ctx, ops->shape(ops->ctx, bank, TRACK_TAG[track]));
+    if ((uint16_t)track < TRACKS && results_lunar_title(in) == NULL) ops->blit(ops->ctx, ops->shape(ops->ctx, bank, TRACK_TAG[track]));
     ops->text_select(ops->ctx, 1);
     results_header_marks(in, ops);   /* port: "(CHEATS)" and the table line */
     for (int i = 0; i < ROWS; i++) {
