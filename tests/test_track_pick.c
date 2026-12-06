@@ -3,6 +3,7 @@
 #include "game/frontend/track_pick.h"
 #include "formats/stock_content.h"
 #include "test.h"
+#include <string.h>
 
 enum { RUSTY = 3, AUTUMN = 4 };
 
@@ -120,6 +121,17 @@ static void test_a_guest_holds_no_pick(void)
     CHECK_EQ_INT(track_pick_holds(1, RUSTY, 0, 0), 0);       /* no rally */
 }
 
+/* the id the menus' race keeps its records under (race_records_tracks.h) when the pick is Lunar: "lunar", held from the race to the end of its results;
+ * NULL for every other entry, Rusty's rally included (its table is in race_records.dat) */
+static void test_the_records_id(void)
+{
+    const char *id = track_pick_records_id(RUSTY, 1, 1);
+    CHECK(id != NULL && strcmp(id, "lunar") == 0);
+    CHECK(track_pick_records_id(RUSTY, 1, 0) == NULL);
+    CHECK(track_pick_records_id(RUSTY, 0, 1) == NULL);
+    CHECK(track_pick_records_id(AUTUMN, 1, 1) == NULL);
+}
+
 int main(void)
 {
     test_both_ways();
@@ -128,5 +140,6 @@ int main(void)
     test_without_lunar();
     test_the_race_pick();
     test_a_guest_holds_no_pick();
+    test_the_records_id();
     return TEST_REPORT();
 }
