@@ -41,6 +41,8 @@ static int shown;
 static const char *shown_name;
 
 static void nothing(void *ctx) { (void)ctx; }
+static int flag_calls;   /* 00465ec8, which puts the car's own ABS and traction control back: a car change's, never a page's closing */
+static void car_flags_count(void *ctx) { (void)ctx, flag_calls++; }
 static void sound(void *ctx, int32_t s) { (void)ctx, (void)s; }
 static void fade_out(void *ctx, int32_t a, int32_t b) { (void)ctx, (void)a, (void)b; }
 static void music_start(void *ctx, const char *name) { (void)ctx, (void)name; }
@@ -110,7 +112,7 @@ static void test_an_added_car_card_opens_nothing(void)
     ControlCentralOps o = { 0 };
     o.pointer_click = nothing, o.sound = sound, o.in_rect = outside, o.music_fade_out = nothing, o.fade_out = fade_out;
     o.music_end = nothing, o.music_start = music_start, o.showcase = gallery, o.showcase_after = nothing;
-    o.palette_put = palette_put, o.pointer_move_to = move_to, o.car_flags = nothing;
+    o.palette_put = palette_put, o.pointer_move_to = move_to, o.car_flags = car_flags_count;
     ControlCentralState st = { 0 };
     static int16_t warrior;
     st.player_car = &player_car, st.opponent = &opponent, st.race_type = &race_type, st.net_second = &net_second, st.was = was;
@@ -119,7 +121,7 @@ static void test_an_added_car_card_opens_nothing(void)
     r.st = &st, r.ops = &o, r.pal = pal, r.item = CC_CAR, r.keys_armed = 1;
     car_registry_clear();
     add("a", "A1");   /* 16 */
-    player_car = 16, opponent = 3, shown = 0, added_shown = 0, added_to = -1;
+    player_car = 16, opponent = 3, shown = 0, added_shown = 0, added_to = -1, flag_calls = 0;
     central_select(&r);   /* no op: nothing opens */
     CHECK_EQ_INT(shown, 0);
     CHECK_EQ_INT(player_car, 16);
@@ -128,11 +130,13 @@ static void test_an_added_car_card_opens_nothing(void)
     music_ends = 0;
     central_select(&r);   /* its own page, left with Done */
     CHECK(added_shown == 1 && shown == 0 && player_car == 16);
+    CHECK_EQ_INT(flag_calls, 0);   /* the car is the same: what the SETUP panel set stays (owner: it was reset on returning to Control Central) */
     CHECK_EQ_INT(music_ends, 2);   /* Control Central's ended on opening; the page leaves the showcase's playing: ended after it */
     added_to = 2;          /* Next went round to an original: that car's gallery */
     music_ends = 0;
     central_select(&r);
     CHECK(added_shown == 2 && shown == 1 && player_car == 2);
+    CHECK(flag_calls > 0);   /* another car: its own flags, as a car change gives them */
     CHECK_EQ_INT(music_ends, 1);   /* the original's showcase ends it itself */
     player_car = 16, added_to = 11;   /* to the Warrior: back to Control Central, the Warrior picked */
     music_ends = 0;
@@ -411,7 +415,7 @@ static void carousel(const char *cars, int16_t type, int16_t from, const int *s,
     ControlCentralOps o = { 0 };
     o.pointer_click = nothing, o.sound = sound, o.in_rect = outside, o.music_fade_out = nothing, o.fade_out = fade_out;
     o.music_end = nothing, o.music_start = music_start, o.showcase = plain_show, o.showcase_after = nothing;
-    o.palette_put = palette_put, o.pointer_move_to = move_to, o.car_flags = nothing;
+    o.palette_put = palette_put, o.pointer_move_to = move_to, o.car_flags = car_flags_count;
     o.added_gallery = page, o.showcase_carousel = carousel_show, o.showcase_rival = rival_show;
     o.music_end = count_end, o.music_start = count_start;
     ControlCentralState st = { 0 };
@@ -422,7 +426,7 @@ static void carousel(const char *cars, int16_t type, int16_t from, const int *s,
     CentralRun r = { 0 };
     r.st = &st, r.ops = &o, r.pal = pal, r.item = item_in, r.keys_armed = 1;
     player_car = from, steps = s, hands = h, step_at = hand_at = carousel_calls = plain_calls = seen_count = 0;
-    music_ends = music_starts = entry_count = rival_flags = shown_pages = 0;
+    music_ends = music_starts = entry_count = rival_flags = shown_pages = flag_calls = 0;
     central_select(&r);
     opponent_out = rival;
 }
@@ -487,6 +491,7 @@ static void test_the_carousel(void)
         CHECK(memcmp(seen, want, sizeof want) == 0);
         CHECK_EQ_INT(player_car, 16);
         CHECK_EQ_INT(plain_calls, 0);
+        CHECK(flag_calls > 0);   /* the car changed on the way: its own flags */
         /* owner 2026-11-17: Control Central's music ended and the showcase's started once, on opening; the pages leave it playing (a
          * stock page after a stock or an added page is not silent) and the carousel ends it once, on Done */
         CHECK_EQ_INT(music_starts, 1);
@@ -522,6 +527,16 @@ static void test_the_carousel(void)
         CHECK(seen_count == 2 && seen[0] == 116 && seen[1] == 7);
         CHECK_EQ_INT(player_car, 7);
         CHECK_EQ_INT(plain_calls, 0);
+    }
+    {   /* owner: the SETUP panel's ABS and traction control stay when the pages close on the same car (Done on the first page, or on one reached and left) */
+        static const int s[] = { 0 };
+        carousel("diablo,a,rx7", 1, 7, s, NULL);
+        CHECK(seen_count == 1 && player_car == 7);
+        CHECK_EQ_INT(flag_calls, 0);
+        static const int16_t h[] = { -1 };
+        carousel("diablo,a,rx7", 1, 16, NULL, h);   /* an added car's own card, Done there */
+        CHECK(seen_count == 1 && player_car == 16);
+        CHECK_EQ_INT(flag_calls, 0);
     }
     {   /* a tournament: the original's showcase as it was */
         carousel("diablo,a,rx7", 3, 7, NULL, NULL);

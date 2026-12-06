@@ -189,6 +189,7 @@ static void added_gallery(CentralRun *r)
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
     if (o->added_gallery == NULL) return;
+    const int16_t car_was = *st->player_car;
     showcase_start(r);
     if (o->added_gallery(o->ctx, st->player_car, *st->warrior != 0, 0, r->palette, 0) && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {
         o->showcase(o->ctx);   /* the original's showcase ends the music itself */
@@ -196,7 +197,7 @@ static void added_gallery(CentralRun *r)
         showcase_music_end(r);   /* the page leaves it playing (owner 2026-11-17) */
     }
     o->showcase_after(o->ctx);
-    o->car_flags(o->ctx);
+    if (*st->player_car != car_was) o->car_flags(o->ctx);   /* port: the car's own flags only when the car changed; the SETUP panel's choice stays on the same car */
     again(r);
 }
 
@@ -252,8 +253,9 @@ static void carousel_pages(CentralRun *r, int rival)
 
 static void carousel(CentralRun *r)
 {
+    const int16_t car_was = *r->st->player_car;
     carousel_pages(r, 0);
-    r->ops->car_flags(r->ops->ctx);
+    if (*r->st->player_car != car_was) r->ops->car_flags(r->ops->ctx);   /* port: only when the car changed; the SETUP panel's ABS and traction control stay on the same car */
     again(r);
 }
 
