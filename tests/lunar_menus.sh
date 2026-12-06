@@ -1,0 +1,64 @@
+#!/bin/sh
+# Lunar Springs from the menus (dep59 Lunar L9), in Restomod with the moon on, by the game's own marks (every WAIT's text under 32 bytes):
+#   race         Control Central, the right arrow three times to Lunar's track screen, a lap with the autopilot, the circuit results, the totals
+#                and Control Central again; the records written are Lunar's (race_records_tracks2.dat holds the id "lunar")
+#   best_times   Lunar's track screen, its Best Times: the screen opens and the walk reaches its end; a picture is saved
+# usage: lunar_menus.sh TNFS ORIGINAL_DIR [PART...]   (no PART: race best_times). KEEP=1 keeps the scratch folder.
+set -u
+abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the game runs from the scratch folder
+tnfs=$(abs "$1")
+orig=$(abs "$2")
+shift 2
+parts=${*:-race best_times}
+[ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI in $orig"; exit 77; }
+work=$(mktemp -d)
+trap '[ -n "${KEEP:-}" ] && echo "kept $work" >&2 || find "$work" -delete' EXIT
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0
+
+wf() { printf '0:WAIT:mark:%s:%s' "$1" "${2:-3000}"; }
+click() { printf '%s:CLICK:%s:%s' "${3:-300}" "$1" "$2"; }
+to_track_select() {   # the title to Lunar's track screen: three arrows past Rusty's list entry
+    printf '%s' "$(wf 'movie=' 20000),500:ESC,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456 900),$(click 392 456 900),$(click 392 456 900)"
+}
+fresh_user() {
+    mkdir -p "$work/user"
+    printf 'profile=restomod\n' > "$work/user/port.cfg"
+    printf 'lunar_springs=1\n' > "$work/user/restomod.cfg"
+}
+play() {   # the script; the game's log is left in $work/user/logs
+    rm -rf "$work/user"
+    fresh_user
+    (cd "$work" && env TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" \
+        TNFS_INPUT_SCRIPT="$1" timeout -k 5 400 "$tnfs" --data "$orig" --user "$work/user" >"$work/out" 2>&1)
+}
+log() { grep -a "" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
+# the walk's last WAIT (mark walk_end) never comes: it ends the game when it times out, so it is not a fault
+no_script_fault() {
+    bad=$(log | grep -a "input script: step.*\(timed out\|not written\)\|bad TNFS_INPUT_SCRIPT" | grep -av walk_end | head -2)
+    [ -z "$bad" ] || fail "$1: the script faulted: $bad"
+}
+
+mkdir -p "$work/shots"
+for part in $parts; do
+    case $part in
+    race)
+        sc="$(to_track_select),$(click 30 455),$(wf 'car=' ),$(click 40 450),$(wf results=circuit 90000),300:ENTER,0:ELSE:ENTER:5,$(wf results=best_totals 20000),300:ENTER,$(wf 'card=' 20000),0:WAIT:mark:walk_end:1"
+        play "$sc"
+        no_script_fault race
+        for m in results=circuit results=best_totals; do log | grep -aq "mark:$m" || fail "race: no mark $m"; done
+        [ -f "$work/user/race_records_tracks2.dat" ] && grep -aq "lunar" "$work/user/race_records_tracks2.dat" || fail "race: no Lunar record under the id lunar"
+        ;;
+    best_times)
+        sc="$(to_track_select),$(click 560 460),$(wf screen=best_times),300:MOUSE:5:475,1500:SHOT:btlunar,0:WAIT:mark:walk_end:1"
+        play "$sc"
+        no_script_fault best_times
+        log | grep -aq "mark:screen=best_times" || fail "best_times: the screen did not open"
+        [ -s "$work/shots/btlunar.ppm" ] || fail "best_times: no picture saved"
+        ;;
+    *) fail "unknown part $part" ;;
+    esac
+done
+[ "$failures" -eq 0 ] && echo PASS
+exit "$failures"
