@@ -246,8 +246,7 @@ static void address_line(void *ctx, int lit)
     (void)ctx;
     text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
     text_draw_smooth(net_text_of(NET_TEXT_ADDRESS, resource_german()), ADDRESS_X, ADDRESS_Y, 1, 1);
-    text_select(TEXT_CREAM);
-    text_draw_smooth(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), CAPTION_X, CAPTION_Y, 2, 3);
+    text_draw_header_plain(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), CAPTION_X, CAPTION_Y, UI_HEADER_NUM, UI_HEADER_DEN);
     text_select(TEXT_CREAM);
 }
 
