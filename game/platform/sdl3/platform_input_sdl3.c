@@ -250,6 +250,19 @@ bool platform_set_clipboard_text(const char *text)
     return text != NULL && SDL_SetClipboardText(text);
 }
 
+size_t platform_get_clipboard_text(char *out, size_t n)
+{
+    if (n == 0) return 0;
+    out[0] = '\0';
+    char *const text = SDL_GetClipboardText();
+    if (text == NULL) return 0;
+    const size_t len = strlen(text) < n - 1 ? strlen(text) : n - 1;
+    memcpy(out, text, len);
+    out[len] = '\0';
+    SDL_free(text);
+    return len;
+}
+
 static bool key_is_down(int scancode)
 {
     if (input_script_active() && input_script_key_down(scancode)) return true;

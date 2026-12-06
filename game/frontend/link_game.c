@@ -1,6 +1,7 @@
 /* The link game over the network (link_game.h): the transport, the
  * entries' hooks, the messages in and out, and the network menus' calls. */
 #include "game/frontend/link_game.h"
+#include "game/net/net_host_list.h"
 #include "game/net/net_protocol.h"
 
 #include "game/frontend/frontend.h"
@@ -205,10 +206,12 @@ static void startup_nothing(void *ctx) { (void)ctx; }
 static void startup_driver(void *ctx, uint32_t name) { (void)ctx, (void)name; }
 static void startup_services(void *ctx) { (void)ctx, link_service_first(); }
 
+static NetHostList host_list;   /* what rt.udp.hosts points to */
+
 void link_game_init(uint16_t port, const char *const *hosts)
 {
     memset(L, 0, sizeof *L);
-    net_runtime_init(&L->rt, port != 0 ? port : LINK_PORT, hosts, NULL, clock_ticks);
+    net_runtime_init(&L->rt, port != 0 ? port : LINK_PORT, net_host_list_init(&host_list, hosts), NULL, clock_ticks);
     L->rt.yield = runtime_yield, L->rt.accept = runtime_accept, L->rt.message = runtime_message;
     memcpy(L->game_guid, GAME_GUID, NET_GUID);
     L->games.services = &L->services;
@@ -219,6 +222,11 @@ void link_game_init(uint16_t port, const char *const *hosts)
                                            startup_services };
     race_net_startup(&ops, &st);
     L->rt.now = st.unknown_4c62a4, L->rt.stamp = st.unknown_4c62a8, L->rt.open_state = st.unknown_4c6300;
+}
+
+void link_game_saved_host(const char *address)
+{
+    if (L->ready) net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, address));
 }
 
 /* --- the menus' lists --- */

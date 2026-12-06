@@ -27,6 +27,7 @@
 #include "game/frontend/frontend.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/menu_audio.h"
+#include "game/frontend/net_address_saved.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/tgv_player.h"
 #include "game/platform/first_run.h"
@@ -339,6 +340,10 @@ static int run_game(const Options *opt)
      * text_init's and config.dat is the menus' (0042a010, config_load). The network: the link game over UDP
      * (link_game.c) */
     link_game_init((uint16_t)opt->net_port, opt->net_hosts);
+    {   /* port: the address the player saved to join by is asked with the broadcast, in every mode */
+        char saved[NET_ADDRESS_TEXT];
+        if (net_address_saved_get(saved)) link_game_saved_host(saved);
+    }
     startup_note("link");
     pointer_load(0);
     pointer_start();
