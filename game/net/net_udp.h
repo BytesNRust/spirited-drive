@@ -42,6 +42,13 @@ uint16_t net_udp_port(const NetUdp *u);
  * 0 for a bad one or no room */
 int32_t net_udp_add_host(NetUdp *u, const char *host);
 
+/* port: the direct hosts replaced by `hosts` (NULL-terminated, or NULL for none) while the driver runs: each once (an address already
+ * in the list is not added again), a bad one skipped, at most NET_UDP_HOSTS; how many the driver has now */
+int32_t net_udp_set_hosts(NetUdp *u, const char *const *hosts);
+
+/* port: how many direct hosts the driver has */
+int32_t net_udp_hosts(const NetUdp *u);
+
 /* +0x34: NET_SERVER_ASK with the name (0x20 bytes) to the LAN's broadcast
  * and each direct host; 1 */
 int32_t net_udp_find(NetUdp *u, const char *name);

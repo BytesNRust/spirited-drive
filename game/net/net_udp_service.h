@@ -25,6 +25,10 @@ typedef struct {
  * added; its handle (1..NET_UDP_HANDLES), 0 when none could open */
 uint32_t net_udp_service_open(NetUdpService *s);
 
+/* port: the direct hosts changed while drivers are open: the list replaces the one the next opens read, and each open driver takes it
+ * in place of its own (a search under way asks the new ones from its next ask on). The list must outlive the service's use of it. */
+void net_udp_service_set_hosts(NetUdpService *s, const char *const *hosts);
+
 /* The driver's +0x24: the handle's driver closed (0 or unknown: nothing) */
 void net_udp_service_close(NetUdpService *s, uint32_t handle);
 

@@ -169,6 +169,55 @@ static void empty(NetUdp *u)
     }
 }
 
+/* the direct hosts, changed while the driver runs (the Join box's saved address): replaced as a list, each once, at most NET_UDP_HOSTS */
+static void test_set_hosts(void)
+{
+    NetUdp *const d = net_udp_open(0), *const e = net_udp_open(0), *const f = net_udp_open(0);
+    CHECK(d != NULL && e != NULL && f != NULL);
+    if (d == NULL || e == NULL || f == NULL) {
+        net_udp_close(d), net_udp_close(e), net_udp_close(f);
+        return;
+    }
+    char he[32], hf[32];
+    snprintf(he, sizeof he, "127.0.0.1:%u", (unsigned)net_udp_port(e));
+    snprintf(hf, sizeof hf, "127.0.0.1:%u", (unsigned)net_udp_port(f));
+    uint8_t from[NET_UDP_ADDRESS], data[0x40];
+    int32_t message = 0;
+    CHECK_EQ_INT(net_udp_hosts(d), 0);
+
+    const char *const both[] = { he, hf, NULL };
+    CHECK_EQ_INT(net_udp_set_hosts(d, both), 2);
+    CHECK_EQ_INT(net_udp_find(d, "EAGAME.0123"), 1);
+    CHECK_EQ_INT(wait_receive(e, from, &message, data, sizeof data), 0x20);
+    CHECK_EQ_INT(wait_receive(f, from, &message, data, sizeof data), 0x20);
+
+    CHECK_EQ_INT(net_udp_add_host(d, he), 1);          /* already there: once */
+    CHECK_EQ_INT(net_udp_hosts(d), 2);
+
+    empty(e), empty(f);
+    const char *const only_f[] = { hf, NULL };
+    CHECK_EQ_INT(net_udp_set_hosts(d, only_f), 1);     /* the old one is dropped */
+    CHECK_EQ_INT(net_udp_find(d, "EAGAME.0123"), 1);
+    CHECK_EQ_INT(wait_receive(f, from, &message, data, sizeof data), 0x20);
+    settle();
+    CHECK_EQ_INT(net_udp_query(e), 0);                 /* and is not asked */
+
+    const char *const with_bad[] = { "example.com:1", he, "1.2.3", NULL };   /* a bad one is skipped, the rest kept */
+    CHECK_EQ_INT(net_udp_set_hosts(d, with_bad), 1);
+    CHECK_EQ_INT(net_udp_set_hosts(d, NULL), 0);
+    CHECK_EQ_INT(net_udp_hosts(d), 0);
+
+    char many[NET_UDP_HOSTS + 2][32];
+    const char *list[NET_UDP_HOSTS + 3];
+    for (int i = 0; i < NET_UDP_HOSTS + 2; i++) snprintf(many[i], sizeof many[i], "127.0.0.1:%d", 20000 + i), list[i] = many[i];
+    list[NET_UDP_HOSTS + 2] = NULL;
+    CHECK_EQ_INT(net_udp_set_hosts(d, list), NET_UDP_HOSTS);   /* no room for more */
+    CHECK_EQ_INT(net_udp_add_host(d, "127.0.0.1:30000"), 0);
+    CHECK_EQ_INT(net_udp_set_hosts(d, only_f), 1);             /* and a new list starts over */
+    net_udp_close(d), net_udp_close(e), net_udp_close(f);
+}
+
+
 static struct sockaddr_in loopback(uint16_t port)
 {
     struct sockaddr_in in;
@@ -371,6 +420,7 @@ int main(void)
         test_link(a, b);
         test_peers(a, b, c);
         test_find(a, b);
+        test_set_hosts();
         const Raw s = socket(AF_INET, SOCK_DGRAM, 0);   /* the drivers have started Winsock */
         empty(b);
         test_malformed(b, s);

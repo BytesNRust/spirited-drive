@@ -76,6 +76,26 @@ static int32_t found_game(void *ctx, NetSession *s, const uint8_t *info, int32_t
     return 1;
 }
 
+/* the hosts changed while drivers are open reach every open one and the ones opened later */
+static void test_set_hosts(void)
+{
+    NetUdpService svc = { 0 };
+    const uint32_t a = net_udp_service_open(&svc), b = net_udp_service_open(&svc);
+    const char *const one[] = { "127.0.0.1:15000", NULL };
+    const char *const two[] = { "127.0.0.1:15000", "127.0.0.1:15001", NULL };
+    net_udp_service_set_hosts(&svc, one);
+    CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, a)), 1);
+    CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, b)), 1);
+    net_udp_service_close(&svc, a);
+    net_udp_service_set_hosts(&svc, two);
+    const uint32_t c = net_udp_service_open(&svc);
+    CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, c)), 2);
+    CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, b)), 2);
+    net_udp_service_set_hosts(&svc, NULL);
+    CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, b)), 0);
+    net_udp_service_close(&svc, b), net_udp_service_close(&svc, c);
+}
+
 static void test_handles(void)
 {
     NetUdpService svc = { 0 };
@@ -198,6 +218,7 @@ static void test_find_long_name(void)
 int main(void)
 {
     test_handles();
+    test_set_hosts();
     test_find_game();
     test_find_long_name();
     return TEST_REPORT();
