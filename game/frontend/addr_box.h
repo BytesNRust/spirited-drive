@@ -14,7 +14,7 @@ typedef struct {
     const ContentDialogOps *draw;   /* backdrop, panel, frame, text, text_width, show, wait and close are used */
     uint32_t (*next)(void *ctx);    /* the next typed code (platform.h's PLATFORM_TEXT_*, or a character), 0 for none */
     size_t (*clipboard)(void *ctx, char *out, size_t n);   /* the clipboard's text into out (n bytes, terminated): its length, 0 for none */
-    const char *title, *hint, *not_address, *no_clipboard;   /* the words, in the player's language */
+    const char *title, *not_address, *no_clipboard;   /* the words, in the player's language */
     void *ctx;
 } AddrBoxOps;
 
