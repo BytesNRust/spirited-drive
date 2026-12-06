@@ -3,7 +3,7 @@
 # The picture checks of a gate: the golden frames against tests/golden/frames.md5, the render bands' frames against a run without bands, a window run with bands, and every menu
 # target walked with the reference binary (the previous main's) and with this build's, the pictures compared.
 # The CI log is public and the pictures, the game's logs and the tools' messages carry what they read from the CD: this script prints its own verdict lines only (a check or a
-# target's name, same / DIFF / failed, counts). Everything else goes to files in WORKDIR, which the job deletes. To see why one failed, run it on a machine that has the data.
+# target's name, same / DIFF / failed, counts; for a missing golden frame its name, the game's status and its log's line count, read from golden_frames' fixed line and checked against frames.md5). Everything else goes to files in WORKDIR, which the job deletes. To see why one failed, run it on a machine that has the data.
 # usage: gate_pictures.sh REF_TNFS BUILD_DIR WORKDIR        (BUILD_DIR holds this build's tnfs and tnfs-studio; REF_TNFS "-": no menus, the Gate's Intel job and tools/local_checks.sh)
 #   EXPECTED  menu targets whose difference is meant (words of a-z, 0-9, -)
 #   GATE_TIMEOUT  the command that bounds the game's runs (default timeout, or gtimeout)
@@ -44,9 +44,10 @@ while read -r sum name; do
     fi
 done < "$repo/tests/golden/frames.md5"
 echo "golden: $same same, $diff DIFF, $missing missing"
-if [ "$missing" -gt 0 ]; then   # a run that logs only these lines (Windows) shows why a frame is missing: golden_frames' own words and the first lines of the game's log, cut down to plain characters
-    LC_ALL=C grep -a -A6 -m1 '^golden_frames.sh: no ' "$work/golden.log" 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9 ._:=/(),\n-' | cut -c1-200 | head -8 | sed 's/^/GATE-LOG: golden: /'
-    LC_ALL=C grep -a '^golden_frames.sh: ' "$work/golden.log" 2>/dev/null | tail -n 1 | LC_ALL=C tr -cd 'A-Za-z0-9 ._:=/(),\n-' | cut -c1-200 | sed 's/^/GATE-LOG: golden: /'
+if [ "$missing" -gt 0 ]; then   # why a frame is missing, without the game's text (it can carry what it read from the CD): golden_frames' fixed line of a frame in frames.md5, the game's status and its log's line count
+    sed -n 's/^golden_frames\.sh: no \([A-Za-z0-9_]*\.ppm\) (status \([0-9]*\), \([0-9]*\) log lines, see below)$/\1 \2 \3/p' "$work/golden.log" 2>/dev/null | while read -r gname gstatus glines; do
+        awk -v n="$gname" '$2 == n { found = 1 } END { exit !found }' "$repo/tests/golden/frames.md5" && echo "golden: $gname missing, game status $gstatus, $glines log lines"
+    done
 fi
 [ "$same" -gt 0 ] && [ "$diff" -eq 0 ] && [ "$missing" -eq 0 ] || failures=$((failures + 1))
 

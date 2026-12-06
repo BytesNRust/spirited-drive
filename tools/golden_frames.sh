@@ -56,8 +56,10 @@ for track in $TRACKS; do
     log=$tmp/${track}_v${view}.log
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERBOSE=1 TNFS_VIEW=$view timeout -k 5 $secs \
       "$bin" --user "$tmp/mods" --drive "$track" --entry $ticks --screenshot "$ppm" >"$log" 2>&1
+    rc=$?
     if [ ! -s "$ppm" ]; then
-      echo "golden_frames.sh: no ${track}_v${view}.ppm (see below)" >&2
+      # the first line is fixed words and numbers only (gate_pictures.sh prints it in a public log and nothing else of this output): the game's status (124 timeout, 137 killed) and how many lines it logged
+      echo "golden_frames.sh: no ${track}_v${view}.ppm (status $rc, $(wc -l < "$log" | tr -d ' ') log lines, see below)" >&2
       cat "$log" >&2
       missing=1
       continue

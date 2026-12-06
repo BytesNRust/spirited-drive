@@ -19,7 +19,12 @@ mkdir -p "$tools" "$work/build" "$work/data"
 secret=CD-SECRET-WORDS
 cat > "$tools/golden_frames.sh" <<'SH'
 echo "$SECRET: a log of the game" >&2; echo "$SECRET"
-[ "${FAKE_GOLDEN:-good}" = none ] && exit 1
+# a missing frame: golden_frames' fixed line, then the game's own text with what it read from the CD (the secret) after it; "odd": a line whose name is not one of frames.md5's
+if [ "${FAKE_GOLDEN:-good}" = none ]; then
+    while read -r _ name; do echo "golden_frames.sh: no $name (status 124, 3 log lines, see below)" >&2; echo "$SECRET: the game's text" >&2; done < "$FAKE_MD5"
+    exit 1
+fi
+if [ "${FAKE_GOLDEN:-good}" = odd ]; then echo "golden_frames.sh: no $SECRET.ppm (status 1, 3 log lines, see below)" >&2; echo "golden_frames.sh: no TR1_v0.ppm (status 1, $SECRET log lines, see below)" >&2; exit 1; fi
 if [ "${FAKE_GOLDEN:-good}" = diff ]; then sed '1s/^[0-9a-f]*/00000000000000000000000000000000/' "$FAKE_MD5" > "$2"; else cp "$FAKE_MD5" "$2"; fi
 SH
 cat > "$tools/frame_compare.sh" <<'SH'
@@ -82,6 +87,10 @@ refused_early=$(env GATE_TIMEOUT="$work/none" GATE_DATA="$work/data" sh "$repo/t
 [ $? -eq 2 ] && [ "$refused_early" = "gate_pictures: no timeout or gtimeout (coreutils)" ] || fail "with no timeout: $refused_early"
 refused "golden: 14 same, 1 DIFF, 0 missing" FAKE_GOLDEN=diff
 refused "golden: 0 same, 0 DIFF, 15 missing" FAKE_GOLDEN=none
+has "golden: TR1_v0.ppm missing, game status 124, 3 log lines"   # the cause of a missing frame, in fixed words and numbers; the secret after the line is checked by run
+has "golden: AL1_v9.ppm missing, game status 124, 3 log lines"
+refused "golden: 0 same, 0 DIFF, 15 missing" FAKE_GOLDEN=odd   # a name or a count that is not the fixed form comes out as nothing
+case $out in *"golden: "*" missing, game status"*) fail "a line of a made-up form came out: $out" ;; esac
 refused "frame DIFF TR1_v0_4x3_exe" FAKE_FRAMES=diff
 refused "frame_compare: 89 same, 0 DIFF of 90" FAKE_FRAMES=short
 refused "window_bands: FAILED (status 3)" FAKE_WINDOW=3
