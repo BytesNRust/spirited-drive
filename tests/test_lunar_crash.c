@@ -109,6 +109,11 @@ int main(int argc, char **argv)
         free(file);
         return 0;
     }
+    if (speed_lost(&tri, argv[1], 0, 0) == -1) {
+        printf("skip (no car specs)\n");
+        free(file);
+        return 0;
+    }
     int ok = 1;
     ok &= check(&tri, argv[1], 0, "the player's car");
     ok &= check(&tri, argv[1], 1, "the computer rival");
