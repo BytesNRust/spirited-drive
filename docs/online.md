@@ -30,7 +30,7 @@ address on the network.
 
 ### Join by address
 
-Above the list of LAN races, to the right of the **Join a race** tile, is the line **Type an address...** (also the last
+Above the list of races in your LAN, to the right of the **Join a race** tile, is the line **Connect to IP...** (also the last
 line of the list of what to check); choose it or press **A**. Type the host's address as `IP` or `IP:PORT` (the port is
 15000 when left out) and press Enter. Only numeric IPv4 addresses work, not host names, and the field takes up to 255
 characters.
@@ -53,7 +53,7 @@ System Settings, Privacy & Security, Local Network.
 - Try another network: guest Wi-Fi networks often keep devices apart.
 - Check that the firewall lets UDP through on the port, on both machines.
 - Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
-- Still nothing: some networks do not pass the broadcast the list relies on. Choose **Type an address...** and type the host's address (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
+- Still nothing: some networks do not pass the broadcast the list relies on. Choose **Connect to IP...** and type the host's address (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
 - Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
@@ -167,7 +167,7 @@ On Windows, add the options to a shortcut's target, or run them from the game's 
 - `--net-port N`: the UDP port this machine uses, 15000 by default.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8).
 
-The menu's **Type an address...** keeps one address for good; `--net-host` is for a run.
+The menu's **Connect to IP...** keeps one address for good; `--net-host` is for a run.
 
 Start the joiner with the host's address, then join from the list.
 
@@ -181,7 +181,7 @@ host's public IP address (and port) from the host, and the host has to open the 
 
 1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
    must allow it. The game does not do this for you.
-2. Each joiner chooses **Type an address...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
+2. Each joiner chooses **Connect to IP...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
    `HOST_PUBLIC_IP:PORT` and presses Enter, then joins the race that appears in the list. The address is kept in
    `net_address.txt` in the player folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
 3. When you have finished, remove the port forwarding on the router.
