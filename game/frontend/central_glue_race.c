@@ -3,6 +3,7 @@
 #include "game/sys/port_settings.h"
 #include "game/frontend/credits_pages.h"
 #include "game/frontend/edition_rules.h"
+#include "game/frontend/track_pick.h"
 #include "game/frontend/unlock_level.h"
 #include "game/frontend/link_game.h"
 #include "game/sys/edition_file.h"
@@ -115,12 +116,14 @@ void cg_race(void *ctx)
     /* port (dep59 step 5, T7g): an added track's records are kept by its id (race_records_tracks.h) from the race to the end of its results, which
      * the menus check after the drive returns */
     const TrackPiece *const piece = track_registry_piece(before.track);
-    if (piece != NULL) race_records_tracks_race_set(piece->id);
+    /* the moon's race holds its id the same way: the drive sets it too, but clears it when it ends, and the results and Best Times then read Rusty's rally table */
+    const char *const held = piece != NULL ? piece->id : track_pick_records_id(before.track, before.variant_r, track_pick_lunar());
+    if (held != NULL) race_records_tracks_race_set(held);
     race_ran_to_end = 0;
     menu_race(&st, &ops);
     link_say_others();   /* port: the others who left, once */
     if (race_ran_to_end) link_reopen_after_race();   /* port: only a race run to its end; one stopped has its own ways out */
-    if (piece != NULL) race_records_tracks_race_set(NULL);
+    if (held != NULL) race_records_tracks_race_set(NULL);
     cg_g.warrior = (int16_t)race_warrior;
     int32_t *const slot = ea_screen_slot();
     if (*slot != 0) ea_picture_free(*slot);  /* Control Central makes its own next */

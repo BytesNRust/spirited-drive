@@ -11,6 +11,8 @@
 
 /* the entry of (track, variant_r, lunar): STOCK_TRACK_LUNAR for Rusty's rally with the pick, else `track` */
 int track_pick_of(int track, int variant_r, int lunar);
+/* the id the race keeps its records under while the menus hold it (race_records_tracks_race_set): Lunar's, "lunar", for (Rusty, rally, the pick), else NULL */
+const char *track_pick_records_id(int track, int variant_r, int lunar);
 /* the entry `pick` back: STOCK_TRACK_LUNAR gives (Rusty, 1, 1); another its number, the rally as it was, no pick */
 void track_pick_set(int pick, int *track, int *variant_r, int *lunar);
 /* the arrows (`dir` 1 on, -1 back) from the entry in `s` and `*lunar` over `tracks` (NULL: the original's walk): with `switches` the

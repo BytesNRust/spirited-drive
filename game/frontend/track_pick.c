@@ -11,6 +11,11 @@ int track_pick_of(int track, int variant_r, int lunar)
     return track == RUSTY && variant_r && lunar ? STOCK_TRACK_LUNAR : track;
 }
 
+const char *track_pick_records_id(int track, int variant_r, int lunar)
+{
+    return track_pick_of(track, variant_r, lunar) == STOCK_TRACK_LUNAR ? stock_track_id(STOCK_TRACK_LUNAR) : NULL;
+}
+
 void track_pick_set(int pick, int *track, int *variant_r, int *lunar)
 {
     *lunar = pick == STOCK_TRACK_LUNAR;
