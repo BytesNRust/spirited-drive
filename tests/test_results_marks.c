@@ -8,6 +8,7 @@
 #include "game/frontend/record_conditions.h"
 #include "game/frontend/records_route.h"
 #include "game/sys/extras_marks.h"
+#include "game/sys/race_records_tracks.h"
 #include "game/sys/track_registry.h"
 #include "test.h"
 
@@ -92,12 +93,16 @@ static void f_average_text(void *ctx, char *out, int32_t time, int32_t distance)
     snprintf(out, 0x5c, "a");
 }
 static void f_speed_text(void *ctx, char *out, int32_t speed) { (void)ctx; (void)speed; snprintf(out, 0x5c, "s"); }
+static int rust_tag_asked;   /* Rusty Springs' name art asked for since the last reset */
 static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
 {
     static const uint8_t blank[0x400] = { 0 };
-    (void)ctx, (void)bank, (void)tag;
+    (void)ctx, (void)bank;
+    if (strcmp(tag, "rust") == 0) rust_tag_asked = 1;
     return blank;
 }
+/* the port's title line (ResultsOps.title_text), recorded as text at the title's place */
+static void f_title_text(void *ctx, const char *text) { f_text_at(ctx, text, 8, 0x38); }
 static int32_t f_load(void *ctx, const char *name) { (void)ctx; (void)name; return 0; }
 static int32_t f_key(void *ctx) { (void)ctx; return 0; }
 static void f_sound(void *ctx, int32_t sound) { (void)ctx, (void)sound; }
@@ -133,6 +138,7 @@ static ResultsOps fake_ops(void)
 {
     ResultsOps ops;
     memset(&ops, 0, sizeof ops);
+    ops.title_text = f_title_text;
     ops.records = (int32_t (*)(void *))f_zero;
     ops.flush = (void (*)(void *))f_nothing;
     ops.pointer_move_to = f_move_to;
@@ -218,6 +224,7 @@ static void setup_inputs(ResultsInputs *in, uint8_t *game, uint8_t *image, const
 static void reset(void)
 {
     memset(&drawn, 0, sizeof drawn);
+    rust_tag_asked = 0;
 }
 
 static int found(const char *text, int32_t x, int32_t y)
@@ -755,8 +762,29 @@ static void test_added_track_shows_its_name(void)
     track_registry_clear();
 }
 
+/* dep59 Lunar (owner: the port's title font): while the race's records are Lunar's, the circuit's results, Best Times and lap times say
+ * "Lunar Springs Raceway" and do not draw Rusty's name art; any other race keeps the art and draws no title */
+static void test_lunar_springs_has_its_own_title(void)
+{
+    static const Screen SCREENS[] = { s_circuit, s_totals, s_laps };
+    for (size_t k = 0; k < sizeof SCREENS / sizeof SCREENS[0]; k++) {
+        race_records_tracks_race_set(NULL);
+        run_rows(SCREENS[k], 3, NULL, NULL, 0, 0);
+        CHECK(!any_text("Lunar Springs Raceway"));
+        CHECK(rust_tag_asked);
+        race_records_tracks_race_set("lunar");
+        run_rows(SCREENS[k], 3, NULL, NULL, 0, 0);
+        CHECK(found("Lunar Springs Raceway", 8, 0x38));
+        CHECK(!rust_tag_asked);
+        run_rows(SCREENS[k], 4, NULL, NULL, 0, 0);   /* another circuit under a stale id: its own art */
+        CHECK(!any_text("Lunar Springs Raceway"));
+        race_records_tracks_race_set(NULL);
+    }
+}
+
 int main(void)
 {
+    test_lunar_springs_has_its_own_title();
     test_added_track_shows_its_name();
     test_added_track_reads_no_block();
     test_restomod_results_show_record_conditions();

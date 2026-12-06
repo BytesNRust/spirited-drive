@@ -77,6 +77,8 @@ typedef struct ResultsOps {
     void (*small_text)(void *ctx, const char *text, int32_t x, int32_t y, int32_t num, int32_t den);
     int32_t (*small_width)(void *ctx, const char *text, int32_t num, int32_t den);
     void (*small_ink)(void *ctx, const char *text, int32_t num, int32_t den, int32_t *top, int32_t *bottom);
+    /* port (dep59 Lunar): a track's name in the port's title font where the tag art stands (NULL: text_at at RESULTS_NAME_Y) */
+    void (*title_text)(void *ctx, const char *text);
 } ResultsOps;
 
 enum { RESULTS_GAME = 0x5bc, RESULTS_IMAGE = 0x5f34, RESULTS_CARS = 12 };
@@ -148,6 +150,9 @@ static inline void results_band_places(int banner, int line, int32_t *banner_mid
 enum { RESULTS_NAME_Y = 0x46 };
 /* port (dep55): the banner and the table line of the records shown, as every post-race screen draws them */
 void results_header_marks(const ResultsInputs *in, const ResultsOps *ops);
+/* port (dep59 Lunar): Lunar Springs' name while the race's records are Lunar's and the screen is for Rusty Springs' track (the CD has no art for it,
+ * so the screens skip Rusty's name art and results_header_marks draws this in the port's title font); NULL for any other race */
+const char *results_lunar_title(const ResultsInputs *in);
 
 typedef struct ResultsState {
     int32_t inverse;            /* 004c5ff4 */

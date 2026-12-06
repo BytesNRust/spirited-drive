@@ -133,7 +133,7 @@ static void draw_page(const ResultsInputs *in, int32_t bank, int16_t record, con
     const int time_trial = g16(in->image + RACE_TYPE) == 0;
     ops->blit(ops->ctx, ops->shape(ops->ctx, bank, "bgnd"));
     if ((uint16_t)(track - RUSTY_SPRINGS) <= 5) {
-        ops->blit(ops->ctx, ops->shape(ops->ctx, bank, TRACK_TAG[track - RUSTY_SPRINGS]));
+        if (results_lunar_title(in) == NULL) ops->blit(ops->ctx, ops->shape(ops->ctx, bank, TRACK_TAG[track - RUSTY_SPRINGS]));
         if (track != RUSTY_SPRINGS || !time_trial) ops->blit(ops->ctx, ops->shape(ops->ctx, bank, "no5w"));
     }
     ops->text_select(ops->ctx, 1);
