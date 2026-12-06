@@ -38,13 +38,12 @@ static void draw(const AddrBoxOps *o, Box *b)
     int col = 0;
     d->backdrop(d->ctx, DIALOG_DARKEN);
     d->panel(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1);
-    d->frame(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1, 1);
-    centred(d, DIALOG_YELLOW, o->title, DIALOG_LINE_Y, 1, 1);
-    d->frame(d->ctx, FIELD_X0, FIELD_Y0, FIELD_X1, FIELD_Y1, 0);
+    d->frame(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1, DIALOG_RED_FRAME);
+    centred(d, DIALOG_RED, o->title, DIALOG_LINE_Y, 1, 1);
     view_of(d, &b->entry, view, &col);
-    d->text(d->ctx, DIALOG_CREAM, view, FIELD_X0 + FIELD_PAD, FIELD_TEXT_Y, 1, 1);
+    d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, view, FIELD_X0 + FIELD_PAD, FIELD_TEXT_Y, 1, 1);
     snprintf(before, sizeof before, "%.*s", col, view);   /* the caret between the cells before it and the one it is on */
-    d->text(d->ctx, DIALOG_YELLOW, "|", FIELD_X0 + FIELD_PAD + d->text_width(d->ctx, before, 1, 1) - 2, FIELD_TEXT_Y, 1, 1);
+    d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, "_", FIELD_X0 + FIELD_PAD + d->text_width(d->ctx, before, 1, 1), FIELD_TEXT_Y, 1, 1);
     if (b->banner[0] != '\0') centred(d, DIALOG_YELLOW, b->banner, NOTE_Y, 3, 4);
     centred(d, DIALOG_DIM, o->hint, HINT_Y, 3, 4);
     d->show(d->ctx);

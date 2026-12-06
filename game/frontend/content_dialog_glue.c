@@ -21,7 +21,7 @@
 
 enum {
     FULL = 0x10000, PANEL = 0x3000, CORNERS = 4, RELEASE_FRAMES = 30,
-    YELLOW_RGB = 0xffce06, DIM_RGB = 0x8c8273   /* text.h's TEXT_YELLOW and TEXT_DIM */
+    RED_RGB = 0xff0000, YELLOW_RGB = 0xffce06, DIM_RGB = 0x8c8273   /* text.h's TEXT_YELLOW and TEXT_DIM */
 };
 
 typedef struct {
@@ -53,16 +53,18 @@ static void panel(void *ctx, int32_t x0, int32_t y0, int32_t x1, int32_t y1) { s
 static void frame(void *ctx, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t lit)
 {
     (void)ctx;
-    const int32_t colour = ea_colour(lit ? YELLOW_RGB : DIM_RGB);
-    ea_frame(x0, y0, x1, y1, colour);
-    if (lit) ea_frame(x0 + 1, y0 + 1, x1 - 1, y1 - 1, colour);
+    const int32_t colour = ea_colour(lit == DIALOG_RED_FRAME ? RED_RGB : lit ? YELLOW_RGB : DIM_RGB);   /* RED_RGB as name_box.c's RED */
+    const int32_t in = lit == DIALOG_RED_FRAME ? 2 : 0;   /* the name box's red lines sit 2 and 3 pixels inside its shaded panel */
+    ea_frame(x0 + in, y0 + in, x1 - in, y1 - in, colour);
+    if (lit) ea_frame(x0 + in + 1, y0 + in + 1, x1 - in - 1, y1 - in - 1, colour);
 }
 
 static void words(void *ctx, int32_t style, const char *text, int32_t x, int32_t y, int32_t num, int32_t den)
 {
     (void)ctx;
-    text_select((TextStyle)style);
-    text_draw_smooth(text, x, y, num, den);
+    text_select((TextStyle)(style & ~DIALOG_PLAIN));
+    if (style & DIALOG_PLAIN) text_draw(text, x, y);
+    else text_draw_smooth(text, x, y, num, den);
 }
 
 static int32_t width(void *ctx, const char *text, int32_t num, int32_t den) { (void)ctx; return text_width_scaled(text, num, den); }
