@@ -35,6 +35,7 @@ bad() { echo "$*"; failures=$((failures + 1)); }
 
 # the golden frames
 "$sh" "$tools/golden_frames.sh" "$build" "$work/golden.md5" > "$work/golden.log" 2>&1
+gstatus=$?
 same=0 diff=0 missing=0
 while read -r sum name; do
     got=$(awk -v n="$name" '$2 == n { print $1 }' "$work/golden.md5" 2>/dev/null)
@@ -44,9 +45,14 @@ while read -r sum name; do
     fi
 done < "$repo/tests/golden/frames.md5"
 echo "golden: $same same, $diff DIFF, $missing missing"
-if [ "$missing" -gt 0 ]; then   # why a frame is missing, without the game's text (it can carry what it read from the CD): golden_frames' fixed line of a frame in frames.md5, the game's status and its log's line count
-    sed -n 's/^golden_frames\.sh: no \([A-Za-z0-9_]*\.ppm\) (status \([0-9]*\), \([0-9]*\) log lines, see below)$/\1 \2 \3/p' "$work/golden.log" 2>/dev/null | while read -r gname gstatus glines; do
-        awk -v n="$gname" '$2 == n { found = 1 } END { exit !found }' "$repo/tests/golden/frames.md5" && echo "golden: $gname missing, game status $gstatus, $glines log lines"
+if [ "$missing" -gt 0 ]; then   # why a frame is missing, without the game's text (it can carry what it read from the CD): golden_frames' own status and its log's line count, its fixed lines (no tnfs, no data, the frames made) and, of a frame in frames.md5, the game's status and its log's line count
+    echo "golden: golden_frames.sh status $gstatus, $(wc -l < "$work/golden.log" | tr -d ' ') log lines, $(cat "$work/golden.md5" 2>/dev/null | grep -c .) lines written"
+    tr -d '\r' < "$work/golden.log" 2>/dev/null | sed -n \
+        -e 's/^golden_frames\.sh: no tnfs in .*$/golden: golden_frames.sh found no tnfs in the build/p' \
+        -e 's/^golden_frames\.sh: no data in .*$/golden: golden_frames.sh found no data folder/p' \
+        -e 's/^golden_frames\.sh: \([0-9]*\) of 15 frames, nothing written to .*$/golden: \1 of 15 frames made/p'
+    tr -d '\r' < "$work/golden.log" 2>/dev/null | sed -n 's/^golden_frames\.sh: no \([A-Za-z0-9_]*\.ppm\) (status \([0-9]*\), \([0-9]*\) log lines, see below)$/\1 \2 \3/p' | while read -r gname gcode glines; do
+        awk -v n="$gname" '{ sub(/\r$/, "") } $2 == n { found = 1 } END { exit !found }' "$repo/tests/golden/frames.md5" && echo "golden: $gname missing, game status $gcode, $glines log lines"
     done
 fi
 [ "$same" -gt 0 ] && [ "$diff" -eq 0 ] && [ "$missing" -eq 0 ] || failures=$((failures + 1))
