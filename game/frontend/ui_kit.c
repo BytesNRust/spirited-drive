@@ -152,8 +152,8 @@ void ui_pager_at(const PageNavOps *o, const UiPagerPlace *at, const char *label,
     }
     const int mid = at->text_y + UI_PAGER_MIDDLE_BELOW_TOP;
     word_draw(o, at, label, l.text_x);
-    if (has_left) o->arrow(o->ctx, 0, lit == 1, l.left_x, mid - lh / 2);
-    if (has_right) o->arrow(o->ctx, 1, lit == 2, l.right_x, mid - rh / 2);
+    if (has_left) o->arrow(o->ctx, 0, lit == 1 || lit == 3, l.left_x, mid - lh / 2);
+    if (has_right) o->arrow(o->ctx, 1, lit == 2 || lit == 3, l.right_x, mid - rh / 2);
 }
 
 void ui_pager(const PageNavOps *o, const char *label, int has_left, int has_right, int lit)
