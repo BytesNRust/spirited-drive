@@ -37,7 +37,7 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_OTHER_LEFT_OPEN] = { "%s left. Others can join.", "%s ist gegangen. Beitritt offen." },
     [NET_TEXT_ADDRESS] = { "Type an address...", "Adresse eingeben..." },
     [NET_TEXT_ADDRESS_TITLE] = { "Join by address", "Per Adresse beitreten" },
-    [NET_TEXT_ADDRESS_HINT] = { "Enter: join   Esc: cancel   Ctrl/Cmd+V: paste", "Eingabe: beitreten   Esc: zur\x81" "ck   Strg+V: einf\x81gen" },
+    [NET_TEXT_ADDRESS_HINT] = { "Enter: save   Esc: cancel   Ctrl/Cmd+V: paste", "Enter: sichern  Esc: zur\x81" "ck  Strg+V: einf\x81gen" },
     [NET_TEXT_NOT_ADDRESS] = { "Not an address: use IP or IP:PORT.", "Keine Adresse: IP oder IP:PORT." },
     [NET_TEXT_NO_CLIPBOARD] = { "No clipboard here.", "Keine Zwischenablage." },
 };

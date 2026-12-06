@@ -35,8 +35,8 @@ press **A**. Type the host's address as `IP` or `IP:PORT` (the port is 15000 whe
 Ctrl+V (Cmd+V on macOS). Only numeric IPv4 addresses work, not host names, and the field takes up to 255 characters.
 
 The game keeps that one address, the same in every mode, and looks for games there every time, together with the LAN
-broadcast. To forget it, open the field, empty it and press Enter. It is kept in the file `net_address.txt` of the game's
-folder.
+broadcast. Enter saves it and searches at once. To forget it, open the field, empty it and press Enter. It is kept in the
+file `net_address.txt` of your player folder.
 
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
 computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.14.2 plays online only with itself, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
