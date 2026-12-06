@@ -19,7 +19,11 @@ enum {
     DIALOG_BUTTON_Y0 = 258, DIALOG_BUTTON_Y1 = 289, DIALOG_BUTTON_W = 84,
     DIALOG_YES_X0 = 196, DIALOG_NO_X0 = 360, DIALOG_OK_X0 = DIALOG_CX - DIALOG_BUTTON_W / 2,
     /* the text's styles (text.h's) */
-    DIALOG_CREAM = 0, DIALOG_YELLOW = 1, DIALOG_DIM = 4,
+    DIALOG_CREAM = 0, DIALOG_YELLOW = 1, DIALOG_RED = 2, DIALOG_DIM = 4,
+    /* frame's lit codes: 0 dim, 1 yellow (double), DIALOG_RED_FRAME the name box's red double frame (the address box's) */
+    DIALOG_RED_FRAME = 2,
+    /* OR'd into a style: the name box's own face (text_draw), the typed text and its '_' as the original draws them */
+    DIALOG_PLAIN = 0x100,
     /* the keys it takes (the front end's) */
     DIALOG_KEY_ENTER = 0x0d, DIALOG_KEY_ESCAPE = 0x1b, DIALOG_KEY_LEFT = 0x4b00, DIALOG_KEY_RIGHT = 0x4d00
 };

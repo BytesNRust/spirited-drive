@@ -17,14 +17,19 @@ static char drawn[DRAWN][300];   /* the texts of the frame being drawn, and of t
 static int drawn_count;
 static char shown[DRAWN][300];
 static int shown_count;
+static int drawn_style[DRAWN], frames_lit[DRAWN], frame_count;   /* the style of each text, the lit code of each frame, of the last frame drawn */
 
-static void backdrop(void *c, int32_t p) { (void)c, (void)p; drawn_count = 0; }
+static void backdrop(void *c, int32_t p) { (void)c, (void)p; drawn_count = frame_count = 0; }
 static void panel(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c, (void)a, (void)b, (void)d, (void)e; }
-static void frame(void *c, int32_t a, int32_t b, int32_t d, int32_t e, int32_t l) { (void)c, (void)a, (void)b, (void)d, (void)e, (void)l; }
+static void frame(void *c, int32_t a, int32_t b, int32_t d, int32_t e, int32_t l)
+{
+    (void)c, (void)a, (void)b, (void)d, (void)e;
+    if (frame_count < DRAWN) frames_lit[frame_count++] = l;
+}
 static void text(void *c, int32_t style, const char *t, int32_t x, int32_t y, int32_t n, int32_t d)
 {
-    (void)c, (void)style, (void)x, (void)y, (void)n, (void)d;
-    if (drawn_count < DRAWN) snprintf(drawn[drawn_count++], sizeof drawn[0], "%s", t);
+    (void)c, (void)x, (void)y, (void)n, (void)d;
+    if (drawn_count < DRAWN) drawn_style[drawn_count] = style, snprintf(drawn[drawn_count++], sizeof drawn[0], "%s", t);
 }
 static int32_t text_width(void *c, const char *t, int32_t n, int32_t d) { (void)c; return (int32_t)strlen(t) * 8 * n / d; }
 static void show(void *c)
@@ -85,6 +90,26 @@ static void test_typed(void)
     CHECK(strcmp(out, "10.0.0.5:15000") == 0);
     CHECK_EQ_INT(closes, 1);
     CHECK(shows > 0);
+}
+
+/* the look of the name box: one red frame, the title in the red style, the typed text yellow with an underscore, no field box, no bar */
+static void test_looks_like_the_name_box(void)
+{
+    char out[NET_ADDRESS_TEXT];
+    reset();
+    type("10.0.0.5:4000abc");
+    key(PLATFORM_TEXT_ENTER);
+    key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
+    CHECK_EQ_INT(frame_count, 1);
+    CHECK_EQ_INT(frames_lit[0], DIALOG_RED_FRAME);
+    CHECK(strcmp(drawn[0], "Join by address") == 0);
+    CHECK_EQ_INT(drawn_style[0], DIALOG_RED);
+    CHECK(strncmp(drawn[1], "10.0.0.5:4000abc", 16) == 0);
+    CHECK_EQ_INT(drawn_style[1], DIALOG_YELLOW | DIALOG_PLAIN);
+    CHECK(strcmp(drawn[2], "_") == 0);
+    CHECK_EQ_INT(drawn_style[2], DIALOG_YELLOW | DIALOG_PLAIN);
+    for (int i = 0; i < drawn_count; i++) CHECK(strcmp(drawn[i], "|") != 0);
 }
 
 static void test_start_text_and_edit(void)
@@ -198,6 +223,7 @@ static void test_long_line_scrolls(void)
 int main(void)
 {
     test_typed();
+    test_looks_like_the_name_box();
     test_start_text_and_edit();
     test_bad_stays_with_banner();
     test_empty_forgets();
