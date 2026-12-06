@@ -29,6 +29,8 @@ NetUdp *net_udp_open(uint16_t port) { return (void)port, NULL; }
 void net_udp_close(NetUdp *u) { (void)u; }
 uint16_t net_udp_port(const NetUdp *u) { return (void)u, 0; }
 int32_t net_udp_add_host(NetUdp *u, const char *host) { return (void)u, (void)host, 0; }
+int32_t net_udp_set_hosts(NetUdp *u, const char *const *hosts) { return (void)u, (void)hosts, 0; }
+int32_t net_udp_hosts(const NetUdp *u) { return (void)u, 0; }
 int32_t net_udp_find(NetUdp *u, const char *name) { return (void)u, (void)name, 0; }
 int32_t net_udp_equal(const uint8_t *a, const uint8_t *b) { return memcmp(a, b, 6) == 0; }
 int32_t net_udp_self(const NetUdp *u, uint8_t *out) { return (void)u, memset(out, 0, NET_UDP_ADDRESS), 0; }
@@ -304,8 +306,21 @@ int32_t net_udp_add_host(NetUdp *u, const char *host)
         inet_pton(AF_INET, ip, &in.sin_addr) != 1)
         return 0;
     in.sin_port = htons((uint16_t)port);
-    address_of(&in, u->hosts[u->hosts_used++]);
+    uint8_t address[NET_UDP_ADDRESS];
+    address_of(&in, address);
+    for (int i = 0; i < u->hosts_used; i++)
+        if (memcmp(u->hosts[i], address, NET_UDP_ADDRESS) == 0) return 1;   /* once */
+    memcpy(u->hosts[u->hosts_used++], address, NET_UDP_ADDRESS);
     return 1;
+}
+
+int32_t net_udp_hosts(const NetUdp *u) { return u->hosts_used; }
+
+int32_t net_udp_set_hosts(NetUdp *u, const char *const *hosts)
+{
+    u->hosts_used = 0;
+    for (const char *const *h = hosts; h != NULL && *h != NULL; h++) net_udp_add_host(u, *h);
+    return u->hosts_used;
 }
 
 /* the message a datagram of ours starts with */

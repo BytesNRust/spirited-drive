@@ -20,6 +20,13 @@ uint32_t net_udp_service_open(NetUdpService *s)
     return 0;
 }
 
+void net_udp_service_set_hosts(NetUdpService *s, const char *const *hosts)
+{
+    s->hosts = hosts;
+    for (uint32_t i = 0; i < NET_UDP_HANDLES; i++)
+        if (s->open[i] != NULL) net_udp_set_hosts(s->open[i], hosts);
+}
+
 NetUdp *net_udp_service_get(const NetUdpService *s, uint32_t handle)
 {
     return handle == 0 || handle > NET_UDP_HANDLES ? NULL : s->open[handle - 1];
