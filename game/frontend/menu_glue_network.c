@@ -255,7 +255,7 @@ static int address(void *ctx)
     char kept[NET_ADDRESS_TEXT], taken[NET_ADDRESS_TEXT];
     net_address_saved_get(kept);
     if (!glue_address_box(kept, taken)) return 0;
-    if (!net_address_saved_set(taken)) port_log("net: the address %s could not be kept\n", taken[0] != '\0' ? taken : "(none)");
+    if (!net_address_saved_set(taken)) port_log("net: the address could not be kept\n");
     link_game_saved_host(taken);
     return 1;
 }
