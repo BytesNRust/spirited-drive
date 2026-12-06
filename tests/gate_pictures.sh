@@ -27,6 +27,7 @@ fi
 # the script gone before any frame: the fixed lines of its early exits (CRLF as on Windows), with the path and the secret after them
 if [ "${FAKE_GOLDEN:-good}" = early ]; then printf 'golden_frames.sh: no data in /somewhere/%s\r\n' "$SECRET" >&2; exit 1; fi
 if [ "${FAKE_GOLDEN:-good}" = odd ]; then echo "golden_frames.sh: no $SECRET.ppm (status 1, 3 log lines, see below)" >&2; echo "golden_frames.sh: no TR1_v0.ppm (status 1, $SECRET log lines, see below)" >&2; exit 1; fi
+if [ "${FAKE_GOLDEN:-good}" = crlf ]; then sed 's/$/\r/' "$FAKE_MD5" > "$2"; exit 0; fi   # a Windows md5 list: CRLF lines
 if [ "${FAKE_GOLDEN:-good}" = diff ]; then sed '1s/^[0-9a-f]*/00000000000000000000000000000000/' "$FAKE_MD5" > "$2"; else cp "$FAKE_MD5" "$2"; fi
 SH
 cat > "$tools/frame_compare.sh" <<'SH'
@@ -93,6 +94,8 @@ has "golden: TR1_v0.ppm missing, game status 124, 3 log lines"   # the cause of 
 has "golden: AL1_v9.ppm missing, game status 124, 3 log lines"
 refused "golden: 0 same, 0 DIFF, 15 missing" FAKE_GOLDEN=odd   # a name or a count that is not the fixed form comes out as nothing
 case $out in *"golden: "*" missing, game status"*) fail "a line of a made-up form came out: $out" ;; esac
+run FAKE_GOLDEN=crlf
+has "golden: 15 same, 0 DIFF, 0 missing"   # CRLF lines in the frames' list are the same frames
 refused "golden: 0 same, 0 DIFF, 15 missing" FAKE_GOLDEN=early
 has "golden: golden_frames.sh status 1, 3 log lines, 0 lines written"   # the script's own status and its log's size, whatever it said
 has "golden: golden_frames.sh found no data folder"
