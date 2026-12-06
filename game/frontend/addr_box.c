@@ -1,0 +1,117 @@
+/* port: see addr_box.h */
+#include "game/frontend/addr_box.h"
+
+#include "game/frontend/addr_entry.h"
+#include "game/platform/platform.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum {
+    FIELD_X0 = DIALOG_X0 + 20, FIELD_X1 = DIALOG_X1 - 20, FIELD_Y0 = 222, FIELD_Y1 = 248, FIELD_PAD = 6, FIELD_TEXT_Y = 227,
+    NOTE_Y = 258, HINT_Y = 284, MAX_COLS = 60, MIN_COLS = 8, CLIP_MAX = 1024
+};
+
+typedef struct {
+    AddrEntry entry;
+    const char *banner;   /* what the last Enter or paste said, "" for nothing */
+} Box;
+
+static void centred(const ContentDialogOps *d, int32_t style, const char *t, int32_t y, int32_t num, int32_t den)
+{
+    d->text(d->ctx, style, t, DIALOG_CX - d->text_width(d->ctx, t, num, den) / 2, y, num, den);
+}
+
+/* the field's window: as many cells as fit between the frame's sides */
+static void view_of(const ContentDialogOps *d, AddrEntry *e, char *out, int *col)
+{
+    for (int cols = MAX_COLS; cols >= MIN_COLS; cols--) {
+        addr_entry_view(e, cols, out, col);
+        if (d->text_width(d->ctx, out, 1, 1) <= FIELD_X1 - FIELD_X0 - 2 * FIELD_PAD) return;
+    }
+}
+
+static void draw(const AddrBoxOps *o, Box *b)
+{
+    const ContentDialogOps *const d = o->draw;
+    char view[MAX_COLS + 2], before[MAX_COLS + 2];
+    int col = 0;
+    d->backdrop(d->ctx, DIALOG_DARKEN);
+    d->panel(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1);
+    d->frame(d->ctx, DIALOG_X0, DIALOG_Y0, DIALOG_X1, DIALOG_Y1, 1);
+    centred(d, DIALOG_YELLOW, o->title, DIALOG_LINE_Y, 1, 1);
+    d->frame(d->ctx, FIELD_X0, FIELD_Y0, FIELD_X1, FIELD_Y1, 0);
+    view_of(d, &b->entry, view, &col);
+    d->text(d->ctx, DIALOG_CREAM, view, FIELD_X0 + FIELD_PAD, FIELD_TEXT_Y, 1, 1);
+    snprintf(before, sizeof before, "%.*s", col, view);   /* the caret between the cells before it and the one it is on */
+    d->text(d->ctx, DIALOG_YELLOW, "|", FIELD_X0 + FIELD_PAD + d->text_width(d->ctx, before, 1, 1) - 2, FIELD_TEXT_Y, 1, 1);
+    if (b->banner[0] != '\0') centred(d, DIALOG_YELLOW, b->banner, NOTE_Y, 3, 4);
+    centred(d, DIALOG_DIM, o->hint, HINT_Y, 3, 4);
+    d->show(d->ctx);
+}
+
+/* the line's own meaning when Enter is pressed: 1 taken (out set), 0 not an address */
+static int take(const Box *b, char out[NET_ADDRESS_TEXT])
+{
+    if (net_address_parse(b->entry.text, (size_t)b->entry.len, out)) return 1;
+    for (int i = 0; i < b->entry.len; i++)
+        if (b->entry.text[i] != ' ') return 0;
+    out[0] = '\0';   /* nothing but spaces: forget the saved one */
+    return 1;
+}
+
+static void paste(const AddrBoxOps *o, Box *b)
+{
+    char text[CLIP_MAX];
+    text[0] = '\0';
+    if (o->clipboard == NULL || o->clipboard(o->ctx, text, sizeof text) == 0 || addr_entry_paste(&b->entry, text) == 0) {
+        b->banner = o->no_clipboard;
+        return;
+    }
+    b->banner = "";
+}
+
+/* one code of the typed text on the box: 1 when it closes the dialog taken (out set), -1 when it leaves, 0 otherwise */
+static int step(const AddrBoxOps *o, Box *b, uint32_t code, char out[NET_ADDRESS_TEXT])
+{
+    switch (code) {
+    case PLATFORM_TEXT_ESCAPE: return -1;
+    case PLATFORM_TEXT_ENTER:
+        if (take(b, out)) return 1;
+        b->banner = o->not_address;
+        return 0;
+    case PLATFORM_TEXT_BACKSPACE: addr_entry_backspace(&b->entry); break;
+    case PLATFORM_TEXT_DELETE: addr_entry_delete(&b->entry); break;
+    case PLATFORM_TEXT_LEFT: addr_entry_left(&b->entry); break;
+    case PLATFORM_TEXT_RIGHT: addr_entry_right(&b->entry); break;
+    case PLATFORM_TEXT_HOME: addr_entry_home(&b->entry); break;
+    case PLATFORM_TEXT_END: addr_entry_end(&b->entry); break;
+    case PLATFORM_TEXT_PASTE: paste(o, b); return 0;
+    default:
+        if (code >= 0x20 && code < 0x7f) addr_entry_type(&b->entry, (int)code);
+        break;
+    }
+    b->banner = "";
+    return 0;
+}
+
+int addr_box(const AddrBoxOps *o, const char *start, char out[NET_ADDRESS_TEXT])
+{
+    Box b = { .banner = "" };
+    int result = 0;
+    out[0] = '\0';
+    addr_entry_init(&b.entry, start);
+    draw(o, &b);
+    while (result == 0) {
+        o->draw->wait(o->draw->ctx);
+        int changed = 0;
+        for (uint32_t code; result == 0 && (code = o->next(o->ctx)) != 0;) {
+            result = step(o, &b, code, out);
+            changed = 1;
+        }
+        if (changed && result == 0) draw(o, &b);
+    }
+    o->draw->close(o->draw->ctx);
+    if (result < 0) out[0] = '\0';
+    return result > 0;
+}

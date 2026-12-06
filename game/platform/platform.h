@@ -119,7 +119,14 @@ enum {
     PLATFORM_TEXT_BACKSPACE = 0x08,
     PLATFORM_TEXT_ENTER = 0x0D,
     PLATFORM_TEXT_ESCAPE = 0x1B,
-    PLATFORM_TEXT_DELETE = 0x7F
+    PLATFORM_TEXT_DELETE = 0x7F,
+    /* port: the editing keys a long field takes (past the Unicode range, so no typed character is one): the arrows, Home, End and
+     * Ctrl/Cmd+V */
+    PLATFORM_TEXT_LEFT = 0x110001,
+    PLATFORM_TEXT_RIGHT = 0x110002,
+    PLATFORM_TEXT_HOME = 0x110003,
+    PLATFORM_TEXT_END = 0x110004,
+    PLATFORM_TEXT_PASTE = 0x110005
 };
 uint32_t platform_next_text(void);
 /* Whether the window takes typed text (on from platform_init, for the name boxes). A race turns it off: with it on, macOS

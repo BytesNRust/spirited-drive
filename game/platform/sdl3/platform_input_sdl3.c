@@ -67,8 +67,16 @@ void sdl3_text_push_utf8(const char *s)
     }
 }
 
-static void push_editing_key(SDL_Keycode key)
+static void push_editing_key(SDL_Keycode key, SDL_Keymod mod)
 {
+    /* the long field's keys only while the window takes text: a race (text off) steers with the arrows and would fill the queue */
+    if (platform_text_input_active()) {
+        if (key == SDLK_LEFT) sdl3_text_push(PLATFORM_TEXT_LEFT);
+        if (key == SDLK_RIGHT) sdl3_text_push(PLATFORM_TEXT_RIGHT);
+        if (key == SDLK_HOME) sdl3_text_push(PLATFORM_TEXT_HOME);
+        if (key == SDLK_END) sdl3_text_push(PLATFORM_TEXT_END);
+        if (key == SDLK_V && (mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) sdl3_text_push(PLATFORM_TEXT_PASTE);
+    }
     if (key == SDLK_BACKSPACE) sdl3_text_push(PLATFORM_TEXT_BACKSPACE);
     if (key == SDLK_RETURN || key == SDLK_KP_ENTER) sdl3_text_push(PLATFORM_TEXT_ENTER);
     if (key == SDLK_ESCAPE) sdl3_text_push(PLATFORM_TEXT_ESCAPE);
@@ -224,7 +232,7 @@ bool platform_poll_events(void)
             continue;
         }
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) key_latch_press((int)event.key.scancode);   /* port: a tap shorter than a poll still reaches the sim */
-        if (event.type == SDL_EVENT_KEY_DOWN) push_editing_key(event.key.key);
+        if (event.type == SDL_EVENT_KEY_DOWN) push_editing_key(event.key.key, event.key.mod);
         if (event.type == SDL_EVENT_KEY_DOWN && key_count < KEY_QUEUE_SIZE) {
             const PlatformKey key = translate_key(event.key.key);
             if (key != PLATFORM_KEY_NONE) key_queue[(key_head + key_count++) % KEY_QUEUE_SIZE] = key;

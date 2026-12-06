@@ -1,0 +1,25 @@
+/* port: the Join box's dialog that asks for an address to join by (not an exe function): a panel over the screen as the CONTENT screen's
+ * dialogs are (edition_name_box.h's ContentDialogOps draws it), a field of up to 255 characters that scrolls (addr_entry.h), Ctrl/Cmd+V paste,
+ * Enter to take it, Escape to leave. A line that is no address stays in the field with a banner. */
+#ifndef TNFS_ADDR_BOX_H
+#define TNFS_ADDR_BOX_H
+
+#include "game/frontend/edition_name_box.h"
+#include "game/net/net_address.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    const ContentDialogOps *draw;   /* backdrop, panel, frame, text, text_width, show, wait and close are used */
+    uint32_t (*next)(void *ctx);    /* the next typed code (platform.h's PLATFORM_TEXT_*, or a character), 0 for none */
+    size_t (*clipboard)(void *ctx, char *out, size_t n);   /* the clipboard's text into out (n bytes, terminated): its length, 0 for none */
+    const char *title, *hint, *not_address, *no_clipboard;   /* the words, in the player's language */
+    void *ctx;
+} AddrBoxOps;
+
+/* `start` (NULL: empty) is the field's first text. 1: taken, out the canonical "a.b.c.d:port", or "" when the line was left empty (forget the
+ * saved address); 0: Escape, out "". The caller closes: this calls draw->close once. */
+int addr_box(const AddrBoxOps *o, const char *start, char out[NET_ADDRESS_TEXT]);
+
+#endif

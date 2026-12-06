@@ -14,6 +14,10 @@ static void test_all_there(void)
     CHECK(strcmp(net_text_of(NET_TEXT_FULL, 0), "Race full. Watch it?") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 0), "Update to the latest.") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 1), "Neueste Version laden.") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 0), "Type an address...") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 1), "Adresse eingeben...") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 0), "Not an address: use IP or IP:PORT.") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 1), "Keine Adresse: IP oder IP:PORT.") == 0);
 }
 
 static void test_named(void)
