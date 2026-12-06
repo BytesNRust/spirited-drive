@@ -2308,6 +2308,11 @@ if(NOT EMSCRIPTEN)
                      ${CMAKE_SOURCE_DIR}/original ${part})
             set_tests_properties(track_menus_${part} PROPERTIES TIMEOUT 600)
         endforeach()
+        # dep59 Lunar (L9): Lunar Springs from the menus, one test per game session: a race to its results, and its Best Times
+        foreach(part race best_times)
+            add_test(NAME lunar_menus_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lunar_menus.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${part})
+            set_tests_properties(lunar_menus_${part} PROPERTIES TIMEOUT 600)
+        endforeach()
         # dep59 step 5 (T8): an added track's run to its finish, its record, its replay and the replay's refusals
         add_test(NAME track_piece_run COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_piece.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(track_piece_run PROPERTIES TIMEOUT 900)
@@ -3235,7 +3240,7 @@ set(TNFS_SKIP_TESTS
     gate_candidate local_checks editor_new_car editor_ui_io editor_ui_io_light editor_ui_io_paint editor_export_track track_new_generic mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
     car_piece_race_replay car_piece_race_refusals car_piece_race_stock car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
-    edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times
+    lunar_menus_race lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times
     track_piece_run content_menus_own content_menus_standard car_own_behaviour track_new track_piece_drive editor_e2e_track editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
     editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
     editor_e2e_cockpit editor_e2e_kit car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
@@ -3352,6 +3357,7 @@ set(TNFS_E2E_TESTS
     vegas_lamps_game_night vegas_lamps_game_day
     edition_menus_trackrace
     track_menus_race
+    lunar_menus_race
     track_piece_run
     content_menus_own
     editor_e2e_track
