@@ -20,7 +20,7 @@ on:
     branches: [gate-candidate]
   # the merge queue's group and the night are not triggers of this file: queue.yml (merge_group) and nightly.yml call it (workflow_call), and what they call keeps the caller's event, so the plan and the jobs below still
   # see merge_group. No pull request runs it any more: the pull request's check is pr.yml's `result`.
-  # the Nightly (nightly.yml, every night at 05:17 UTC on main) calls it with full on: the full Gate is a part of the night now, and no longer has a schedule of its own
+  # the Nightly (nightly.yml, every night at 00:47 UTC on main) calls it with full on: the full Gate is a part of the night now, and no longer has a schedule of its own
   workflow_call:
     inputs:
       full:

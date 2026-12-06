@@ -229,7 +229,7 @@ for f in "$gate" "$nchk" "$val"; do
     grep -v '^ *#' "$f" | grep -q '^  schedule:' && fail "$(basename "$f") has a schedule of its own: the Nightly calls it"
 done
 has "$ngt" 'name: Nightly'
-has "$ngt" "    - cron: '17 5 * * *'"
+has "$ngt" "    - cron: '47 0 * * *'"
 for call in gate nightly-checks validate windows-pictures; do has "$ngt" "    uses: ./.github/workflows/$call.yml"; done
 # the Windows pictures have passed some nights: no continue-on-error anywhere in windows-pictures.yml, and the night's result waits for the call (in its needs and in its loop)
 wpf=$repo/.github/workflows/windows-pictures.yml
