@@ -1,4 +1,4 @@
-**Spirited Drive** 0.14.2 makes the Customize Game and Multiplayer screens easier to move through by keyboard, brings the Warrior into the car choice, and keeps the game's log files in one folder.
+**Spirited Drive** 0.15.0 makes the Customize Game and Multiplayer screens easier to move through by keyboard, brings the Warrior into the car choice, and keeps the game's log files in one folder.
 
 ## Install
 
@@ -6,16 +6,16 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.14.2-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.14.2-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.14.2-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.14.2-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.15.0-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.15.0-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.15.0-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.15.0-linux-x86_64.AppImage` |
 
 On the first start, point the game at your CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.14.2
+## New in 0.15.0
 
 - **Customize Game and Multiplayer by keyboard.** One press moves one step, and the focus goes past the rows that are held (dimmed) instead of stopping on them. Up and Down now walk round through the switches, Done and Cancel and back to the first switch, so you no longer need Left or Right to reach Cancel. Quick taps count too: pressing Down or Up fast no longer leaves the focus stuck on the first rows. On Multiplayer, Down on Cancel goes back to the tile you left, and Up on Host or Join goes to Cancel. On Customize Game the page indicator is a stop between Done and Cancel: Up and Down reach it, Left and Right change page. On the track screen (Restomod) Up and Down step through the items in the same order both ways.
 - **Escape and held keys stay on their screen.** A key held down while a screen fades out is no longer read by the next screen: Escape held a moment on Graphics, Controls, Extras, Best Times or the car records used to go back two screens. Escape on a car showcase video now stops the video and leaves the showcase open.
