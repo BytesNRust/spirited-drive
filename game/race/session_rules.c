@@ -6,9 +6,9 @@
 
 #include <string.h>
 
-/* the record's version and the network protocol number move together: 0.14.0 raised the number to 2 with version 5 (the host's Warrior) */
+/* the record's version and the network protocol number move together: 0.14.0 raised the number to 2 with version 5 (the host's Warrior); the number went to 3 with the same record, for the lunar crash that falls at the moon's pace (a change of the race's computation, not of the record) */
 /* A missed bump fails to build here: changing the rules record means raising NET_PROTOCOL (game/net/net_protocol.h); then move this pair together. */
-typedef char rules_version_5_goes_with_net_protocol_2[(SESSION_RULES_VERSION == 5 && NET_PROTOCOL == 2) ? 1 : -1];
+typedef char rules_version_5_goes_with_net_protocol_3[(SESSION_RULES_VERSION == 5 && NET_PROTOCOL == 3) ? 1 : -1];
 
 static const uint8_t MAGIC[8] = { 'T', 'N', 'F', 'S', 'S', 'Y', 'N', '1' };
 
