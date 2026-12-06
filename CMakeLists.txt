@@ -3204,6 +3204,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(registered_with_interpreter PROPERTIES TIMEOUT 60)
     add_test(NAME link_loopback_fresh COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_loopback_fresh.sh ${CMAKE_SOURCE_DIR})   # link_loopback.sh clears a machine's player folder of an earlier run into the same out folder (a rerun failed at results=segment with the old race type)
     set_tests_properties(link_loopback_fresh PROPERTIES TIMEOUT 120 RESOURCE_LOCK link_loopback)
+    add_test(NAME link_loopback_video COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_loopback_video.sh ${CMAKE_SOURCE_DIR})   # link_loopback.sh: the hostclose host has a window on Windows (the windows video driver), everything else stays dummy
+    set_tests_properties(link_loopback_video PROPERTIES TIMEOUT 120 RESOURCE_LOCK link_loopback)
     # the night's full Gate and the release that asks for it, one test a topic (tests/gate_nightly_<topic>.sh; the made-up gh's and the CI's names are tests/gate_nightly_lib.sh)
     set(TNFS_GATE_NIGHTLY_TESTS)
     set(TNFS_GATE_NIGHTLY_TOPICS names validate plan base release release_queue owner_docs workflows queue slow validate_wf issues)

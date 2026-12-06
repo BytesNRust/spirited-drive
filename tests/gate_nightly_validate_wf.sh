@@ -66,7 +66,7 @@ case $wcd in *'-E "$skip"'*) ;; *) fail "validate.yml's windows-cd does not pass
 awk '/windows-skip.txt/ { w = NR } /if \[ "\$SLOW" != true \]/ { s = NR } /queue-skip-macos-asan.txt/ { q = NR } END { exit !(w && s && q && w < s && s < q) }' <<EOF || fail "validate.yml's windows-cd skips the long scripts of the queue's list outside the test for no slow, or the Windows list after it"
 $wcd
 EOF
-grep -qv '^#' "$repo/tests/ci/windows-skip.txt" && [ -n "$(grep -v '^[[:space:]]*#' "$repo/tests/ci/windows-skip.txt" | grep .)" ] || fail "tests/ci/windows-skip.txt lists no test"
-[ "$(grep -c '^#' "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no reason for its tests"
+# the list may be empty (a Windows runner passes every test); a name in it needs its reason
+[ "$(grep -c "^#" "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no note on what it is for"
 
 gn_done validate_wf

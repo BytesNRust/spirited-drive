@@ -284,10 +284,12 @@ jobs:
           skip=$(sh tools/ci_queue_skip.sh tests/ci/windows-skip.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-windows.txt") || exit 1
           if [ "$SLOW" != true ]; then
             more=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
-            skip="^($(printf '%s\n%s\n' "$skip" "$more" | sed 's/^\^(//; s/)\$$//' | paste -sd'|' -))\$"
+            skip="^($(printf '%s\n%s\n' "$skip" "$more" | grep . | sed 's/^\^(//; s/)\$$//' | paste -sd'|' -))\$"
           fi
+          # no list at all (the Windows list empty, slow on): no -E, an empty regex would not mean "skip nothing"
+          if [ -n "$skip" ]; then set -- -E "$skip"; else set --; fi
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build -E "$skip" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+          ctest --test-dir build "$@" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows
