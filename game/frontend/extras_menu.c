@@ -475,16 +475,17 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
             to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
         select_row(p, stop_sel(p, to), o);
         pointer_to(p, o);
-    } else if (p->selected == NAV_STOP && (k == LEFT || k == RIGHT)) {
-        turn(p, (p->page + (k == RIGHT ? 1 : EXTRAS_PAGES - 1)) % EXTRAS_PAGES, NAV_STOP, o);
     } else if (k == RIGHT && p->selected == cancel) {
         turn(p, (p->page + 1) % EXTRAS_PAGES, 0, o);
     } else if (k == LEFT && p->selected == done) {
         const int to = (p->page + EXTRAS_PAGES - 1) % EXTRAS_PAGES;
         turn(p, to, cancel_of(to), o);
-    } else if ((k == LEFT || k == RIGHT) && p->selected >= done) {
+    } else if ((k == LEFT || k == RIGHT) && (p->selected >= done || p->selected == NAV_STOP)) {
+        /* port (owner 2026-12-06): along the bottom the arrows walk Done, the page indicator, Cancel (the pages turn with Return on the
+         * indicator, Page Down, a click, or Right on Cancel and Left on Done) */
         o->pointer_off(o->ctx);
-        select_row(p, p->selected == done ? cancel : done, o);
+        const int to = stop_of(p, p->selected) + (k == RIGHT ? 1 : -1);
+        select_row(p, stop_sel(p, to), o);
         pointer_to(p, o);
     } else if (k == LEFT || k == RIGHT) {
         change(p, e, unlock, k == RIGHT ? 1 : -1, o);

@@ -229,7 +229,7 @@ static int walk_saves(int page, int downs_from_first, int ups_from_first, int ex
     for (int i = 0; i < 3 + page; i++) keys[n++] = PAGE_DOWN;   /* round the three pages to this one, its first row lit */
     n = downs(keys, n, downs_from_first);
     for (int i = 0; i < ups_from_first + extra_up; i++) keys[n++] = UP;
-    if (left) keys[n++] = LEFT;
+    for (int i = 0; i < left; i++) keys[n++] = LEFT;
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -243,15 +243,14 @@ static void test_the_buttons_are_on_the_up_down_carousel(void)
         const int rows = rows_of_page(page) - (page == 0);   /* page 1's Lunar Springs Track is held at level 0: the keys go past it */
         CHECK_EQ_INT(walk_saves(page, rows, 0, 0, 0), 1);      /* Down x rows from the first row: Done */
         CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 0), 0);  /* two more (the page indicator is between): Cancel */
-        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 1), 1);  /* Cancel, Left: Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 2), 1);  /* Cancel, Left (the indicator), Left: Done */
         CHECK_EQ_INT(walk_saves(page, 0, 1, 0, 0), 0);        /* Up from the first row: Cancel */
         CHECK_EQ_INT(walk_saves(page, 0, 3, 0, 0), 1);        /* Up twice more (the indicator, then): Done */
         CHECK_EQ_INT(walk_saves(page, rows + 3, 0, 0, 0), 0);  /* Down from Cancel is the first row: Return changes it and does not save */
     }
 }
 
-/* the page indicator is a stop of the carousel between Done and Cancel: Down from Done lands on it, Right turns to the next page
- * and Left to the one before (round at the ends) with the focus staying on the indicator, and one more Down is Cancel */
+/* the page indicator is a stop of the carousel between Done and Cancel: Down from Done lands on it; Left is Done, Right is Cancel */
 static int nav_walk(int rights, int lefts, int downs_after, const char *want_page)
 {
     Rig r;
@@ -273,11 +272,11 @@ static int nav_walk(int rights, int lefts, int downs_after, const char *want_pag
 
 static void test_the_page_indicator_is_a_stop_between_done_and_cancel(void)
 {
-    CHECK_EQ_INT(nav_walk(1, 0, 1, "< 2/3 >"), 0);   /* Right: page 2; Down is Cancel, Return does not save */
-    CHECK_EQ_INT(nav_walk(2, 0, 1, "< 3/3 >"), 0);
-    CHECK_EQ_INT(nav_walk(3, 0, 1, "< 1/3 >"), 0);   /* round to the first */
-    CHECK_EQ_INT(nav_walk(0, 1, 1, "< 3/3 >"), 0);   /* Left on the first page goes round to the last */
-    CHECK_EQ_INT(nav_walk(1, 1, 1, "< 1/3 >"), 0);
+    /* owner 2026-12-06: along the bottom Left and Right walk Done, the indicator, Cancel; Left and Right turn no page there */
+    CHECK_EQ_INT(nav_walk(0, 0, 0, "< 2/3 >"), 0);   /* on the indicator Return turns to page 2 and saves nothing */
+    CHECK_EQ_INT(nav_walk(1, 0, 0, "< 1/3 >"), 0);   /* Right: Cancel, Return leaves without saving, the page stays */
+    CHECK_EQ_INT(nav_walk(0, 1, 0, "< 1/3 >"), 1);   /* Left: Done, Return saves */
+    CHECK_EQ_INT(nav_walk(1, 1, 0, "< 2/3 >"), 0);   /* Right then Left: the indicator again */
 }
 
 /* Up from Cancel is the indicator, Up again Done; Return on the indicator turns forward and saves nothing */
@@ -289,7 +288,7 @@ static void test_up_from_cancel_passes_the_indicator(void)
     for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;
     keys[n++] = UP;      /* Up from the first row: Cancel */
     keys[n++] = UP;      /* the indicator */
-    keys[n++] = RIGHT;   /* page 2 */
+    keys[n++] = ENTER;   /* page 2 (Return on the indicator turns the page) */
     keys[n++] = UP;      /* Done of page 2 */
     keys[n++] = ENTER;
     setup(&r);

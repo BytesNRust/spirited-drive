@@ -430,7 +430,7 @@ static inline int downs_to_free_row(int row)
 }
 
 /* the keys from the screen's first row to `row`: the first DOWN brings the selection to the first row (the screen opens
- * with none), then for each page before its own, DOWN to Done, RIGHT to Cancel, RIGHT round to the next page's first
+ * with none), then for each page before its own, DOWN to Done, RIGHT to the page indicator, RIGHT to Cancel, RIGHT round to the next page's first
  * row; then DOWN to the row. Returns how many keys were written. */
 static inline int keys_to_row(int *keys, int row)
 {
@@ -438,7 +438,7 @@ static inline int keys_to_row(int *keys, int row)
     keys[n++] = DOWN;
     for (int page = 0; page < page_of(row); page++) {
         n = downs(keys, n, free_on_page(page));
-        keys[n++] = RIGHT, keys[n++] = RIGHT;
+        keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;
     }
     return downs(keys, n, downs_to_free_row(row));
 }

@@ -55,9 +55,9 @@ static void test_page_two_switches_saved(void)
     int n = keys_to_row(keys, ROW_WARRIOR);                 /* Warrior Player Car */
     keys[n++] = ENTER;                                     /* on */
     n = downs(keys, n, downs_to_done(ROW_WARRIOR));         /* page 1's Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* Done to Cancel, Cancel to page 2's first row */
+    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* Done to the indicator, to Cancel, Cancel to page 2's first row */
     n = downs(keys, n, ROWS_P2);                           /* page 2's Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* and on to page 3's first row, Start Screen */
+    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* and on to page 3's first row, Start Screen */
     for (int i = 0; i < 3; i++) keys[n++] = LEFT;          /* Start's three values, round back to Game Mode */
     n = downs(keys, n, downs_to_done(ROW_START));          /* down to Done */
     keys[n++] = ENTER;
@@ -476,6 +476,7 @@ static void test_left_on_page_two_done_goes_back(void)
     int n = keys_to_row(keys, ROW_FIRST_P2);               /* page 2, its first row */
     n = downs(keys, n, ROWS_P2);                           /* page 2's Done */
     keys[n++] = LEFT;                                      /* page 1's Cancel */
+    keys[n++] = LEFT;                                      /* its page indicator */
     keys[n++] = LEFT;                                      /* page 1's Done */
     keys[n++] = ENTER;                                     /* save */
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
@@ -491,7 +492,7 @@ static void test_up_from_cancel_reaches_the_last_switch(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_FIRST_P3);               /* page 3, its first row */
     n = downs(keys, n, ROWS_P3);                           /* page 3's Done */
-    keys[n++] = RIGHT;                                     /* page 3's Cancel */
+    keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* page 3's indicator, then Cancel */
     keys[n++] = UP;                                        /* the page indicator */
     keys[n++] = UP;                                        /* Done */
     keys[n++] = UP;                                        /* New usage ID, the last row */
@@ -513,7 +514,7 @@ static void test_right_from_done_reaches_cancel(void)
     Rig r;
     int keys[48];
     int n = downs(keys, 0, 1 + ROWS_P1);                   /* the first row, then Done */
-    keys[n++] = RIGHT;                                     /* Cancel */
+    keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* the indicator, Cancel */
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
