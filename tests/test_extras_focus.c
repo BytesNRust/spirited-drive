@@ -242,12 +242,72 @@ static void test_the_buttons_are_on_the_up_down_carousel(void)
     for (int page = 0; page < 3; page++) {
         const int rows = rows_of_page(page) - (page == 0);   /* page 1's Lunar Springs Track is held at level 0: the keys go past it */
         CHECK_EQ_INT(walk_saves(page, rows, 0, 0, 0), 1);      /* Down x rows from the first row: Done */
-        CHECK_EQ_INT(walk_saves(page, rows + 1, 0, 0, 0), 0);  /* one more: Cancel */
-        CHECK_EQ_INT(walk_saves(page, rows + 1, 0, 0, 1), 1);  /* Cancel, Left: Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 0), 0);  /* two more (the page indicator is between): Cancel */
+        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 1), 1);  /* Cancel, Left: Done */
         CHECK_EQ_INT(walk_saves(page, 0, 1, 0, 0), 0);        /* Up from the first row: Cancel */
-        CHECK_EQ_INT(walk_saves(page, 0, 2, 0, 0), 1);        /* Up again: Done */
-        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 0), 0);  /* Down from Cancel is the first row: Return changes it and does not save */
+        CHECK_EQ_INT(walk_saves(page, 0, 3, 0, 0), 1);        /* Up twice more (the indicator, then): Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 3, 0, 0, 0), 0);  /* Down from Cancel is the first row: Return changes it and does not save */
     }
+}
+
+/* the page indicator is a stop of the carousel between Done and Cancel: Down from Done lands on it, Right turns to the next page
+ * and Left to the one before (round at the ends) with the focus staying on the indicator, and one more Down is Cancel */
+static int nav_walk(int rights, int lefts, int downs_after, const char *want_page)
+{
+    Rig r;
+    int keys[96];
+    int n = 0;
+    for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;   /* round the three pages to page 1, its first row lit */
+    n = downs(keys, n, ROWS_P1 - 1);                      /* Done (Lunar Springs Track is held at level 0: the keys go past it) */
+    keys[n++] = DOWN;                                     /* the page indicator */
+    for (int i = 0; i < rights; i++) keys[n++] = RIGHT;
+    for (int i = 0; i < lefts; i++) keys[n++] = LEFT;
+    n = downs(keys, n, downs_after);
+    keys[n++] = ENTER;
+    CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
+    setup(&r);
+    run(&r, keys, n);
+    CHECK(shown(&r.fake, want_page));
+    return r.fake.saves;
+}
+
+static void test_the_page_indicator_is_a_stop_between_done_and_cancel(void)
+{
+    CHECK_EQ_INT(nav_walk(1, 0, 1, "< 2/3 >"), 0);   /* Right: page 2; Down is Cancel, Return does not save */
+    CHECK_EQ_INT(nav_walk(2, 0, 1, "< 3/3 >"), 0);
+    CHECK_EQ_INT(nav_walk(3, 0, 1, "< 1/3 >"), 0);   /* round to the first */
+    CHECK_EQ_INT(nav_walk(0, 1, 1, "< 3/3 >"), 0);   /* Left on the first page goes round to the last */
+    CHECK_EQ_INT(nav_walk(1, 1, 1, "< 1/3 >"), 0);
+}
+
+/* Up from Cancel is the indicator, Up again Done; Return on the indicator turns forward and saves nothing */
+static void test_up_from_cancel_passes_the_indicator(void)
+{
+    Rig r;
+    int keys[96];
+    int n = 0;
+    for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;
+    keys[n++] = UP;      /* Up from the first row: Cancel */
+    keys[n++] = UP;      /* the indicator */
+    keys[n++] = RIGHT;   /* page 2 */
+    keys[n++] = UP;      /* Done of page 2 */
+    keys[n++] = ENTER;
+    setup(&r);
+    run(&r, keys, n);
+    CHECK(shown(&r.fake, "< 2/3 >"));
+    CHECK_EQ_INT(r.fake.saves, 1);
+
+    Rig q;
+    n = 0;
+    for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;
+    keys[n++] = UP;
+    keys[n++] = UP;
+    keys[n++] = ENTER;   /* on the indicator Return turns to the next page */
+    keys[n++] = ESCAPE;
+    setup(&q);
+    run(&q, keys, n);
+    CHECK(shown(&q.fake, "< 2/3 >"));
+    CHECK_EQ_INT(q.fake.saves, 0);
 }
 
 /* a held row (dimmed, with its reason) is not a place the focus can be: at unlock level 2 the Warrior Player Car is the level's, so Down goes
@@ -307,6 +367,8 @@ int main(void)
     test_the_pointer_on_a_held_row_lights_nothing();
     test_the_first_key_skips_a_held_first_row();
     test_the_buttons_are_on_the_up_down_carousel();
+    test_the_page_indicator_is_a_stop_between_done_and_cancel();
+    test_up_from_cancel_passes_the_indicator();
     test_nothing_is_lit_with_the_pointer_on_nothing();
     test_the_row_under_the_pointer_is_lit();
     test_the_pointer_off_the_rows_selects_nothing();

@@ -1,6 +1,7 @@
 /* port: see extras_menu.h. Two pages of switches drawn with the game's text over the clean configuration background,
- * grouped under the four headers the owner named. Up / Down walk a page's rows and its Done (Done rounds back to the
- * first row); Enter, Space, Left or Right change a switch (Unlock and Start step through their values); Left / Right
+ * grouped under the four headers the owner named. Up / Down walk a page's rows, its Done, the page indicator and Cancel
+ * (Cancel rounds back to the first row; Left / Right on the indicator turn the page, Return the next one);
+ * Enter, Space, Left or Right change a switch (Unlock and Start step through their values); Left / Right
  * swap Done and Cancel, Right on Cancel turns to the next page and Left on Done back to the one before; a click on the
  * page indicator's left triangle turns back a page and on its right one on a page, and PageDown turns to the next,
  * round to the first. Done saves; Cancel and Escape put the input back.
@@ -249,7 +250,7 @@ static int line_of(int page, int row)
     return line;
 }
 
-enum { NONE = -1 };   /* port: no row selected */
+enum { NONE = -1, NAV_STOP = 100 };   /* port: no row selected; the page indicator as a stop between Done and Cancel */
 
 typedef struct Page {
     int page;
@@ -296,7 +297,8 @@ static void select_row(Page *p, int row, const ExtrasMenuOps *o)
 static void pointer_to(const Page *p, const ExtrasMenuOps *o)
 {
     enum { HALF_ROW = ROW_TALL / 2, BUTTON_MID = (BUTTONS_Y0 + BUTTONS_Y1) / 2 };
-    if (p->selected == done_of(p->page)) o->pointer_move_to(o->ctx, DONE_X + 20, BUTTON_MID);
+    if (p->selected == NAV_STOP) o->pointer_move_to(o->ctx, PAGE_NAV_CENTRE, (EXTRAS_NAV_Y0 + EXTRAS_NAV_Y1) / 2);
+    else if (p->selected == done_of(p->page)) o->pointer_move_to(o->ctx, DONE_X + 20, BUTTON_MID);
     else if (p->selected == cancel_of(p->page)) o->pointer_move_to(o->ctx, CANCEL_RIGHT - 30, BUTTON_MID);
     else o->pointer_move_to(o->ctx, LABEL_X + 40, line_y(p->page, line_of(p->page, p->selected)) + HALF_ROW);
 }
@@ -345,7 +347,10 @@ static void follow(Page *p, const ExtrasMenuOps *o)
     const PageNavOps nav = nav_ops(o);
     const int lit = page_nav_lit(&nav, p->page, EXTRAS_PAGES);
     if (lit != p->nav_lit) p->nav_lit = lit, p->redraw = 1;
-    select_row(p, row_at(p, o), o);
+    const int at = row_at(p, o);
+    /* port: the keys' stop on the page indicator keeps the pointer in its box without losing the selection */
+    if (at == NONE && p->selected == NAV_STOP && o->pointer_in_rect(o->ctx, EXTRAS_NAV_X0, EXTRAS_NAV_X1, EXTRAS_NAV_Y0, EXTRAS_NAV_Y1)) return;
+    select_row(p, at, o);
 }
 
 /* port: the first key with nothing selected: the page's first row, and the pointer on it */
@@ -394,6 +399,10 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
     o->pointer_click(o->ctx);
     const PageNavOps nav = nav_ops(o);
     const int lit = page_nav_lit(&nav, p->page, EXTRAS_PAGES);
+    if (p->selected == NAV_STOP && !clicked) {   /* Return on the keys' stop on the indicator: the next page */
+        turn(p, (p->page + 1) % EXTRAS_PAGES, NAV_STOP, o);
+        return;
+    }
     if (lit != 0) {
         turn(p, (p->page + (lit == 1 ? EXTRAS_PAGES - 1 : 1)) % EXTRAS_PAGES, NONE, o);
         return;
@@ -433,6 +442,16 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
 }
 
 /* a key other than the choosing ones */
+/* the carousel's stops in order: switches 0..done-1, Done, the page indicator, Cancel; `selected` of a stop and back */
+static int stop_sel(const Page *p, int stop)
+{
+    return stop == done_of(p->page) + 1 ? NAV_STOP : stop == done_of(p->page) + 2 ? cancel_of(p->page) : stop;
+}
+static int stop_of(const Page *p, int sel)
+{
+    return sel == NAV_STOP ? done_of(p->page) + 1 : sel == cancel_of(p->page) ? done_of(p->page) + 2 : sel;
+}
+
 static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const ExtrasMenuOps *o)
 {
     const int done = done_of(p->page), cancel = cancel_of(p->page);
@@ -448,11 +467,16 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
         /* port: a carousel (the menus' rule): Down runs the page's switches, then Done, then Cancel, then round to the first
          * switch, and Up climbs back the same way. The exe's walk stopped at Done and left Cancel to Left / Right, which
          * still move between the two buttons and across the pages. */
-        int to = k == DOWN ? (p->selected + 1) % (cancel + 1) : (p->selected + cancel) % (cancel + 1);
+        /* the stops: the rows 0..done-1, Done, the page indicator, Cancel (the indicator is not a row number: Cancel is done + 1) */
+        const int stops = cancel + 2;
+        int to = stop_of(p, p->selected);
+        to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
         for (int tries = 0; tries < done && to < done && held_row(p, o, p->page, to); tries++)   /* port: past the held rows */
-            to = k == DOWN ? (to + 1) % (cancel + 1) : (to + cancel) % (cancel + 1);
-        select_row(p, to, o);
+            to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
+        select_row(p, stop_sel(p, to), o);
         pointer_to(p, o);
+    } else if (p->selected == NAV_STOP && (k == LEFT || k == RIGHT)) {
+        turn(p, (p->page + (k == RIGHT ? 1 : EXTRAS_PAGES - 1)) % EXTRAS_PAGES, NAV_STOP, o);
     } else if (k == RIGHT && p->selected == cancel) {
         turn(p, (p->page + 1) % EXTRAS_PAGES, 0, o);
     } else if (k == LEFT && p->selected == done) {
@@ -571,7 +595,7 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
     o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == done_of(p->page) ? "Donl" : "Dond"));
     o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == cancel_of(p->page) ? "Canl" : "Cand"));
     const PageNavOps nav = nav_ops(o);
-    page_nav_draw(&nav, p->page, EXTRAS_PAGES, p->nav_lit);
+    page_nav_draw(&nav, p->page, EXTRAS_PAGES, p->selected == NAV_STOP ? 3 : p->nav_lit);   /* 3: the keys' stop, both triangles */
     if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
     else text(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
     o->select_default(o->ctx);

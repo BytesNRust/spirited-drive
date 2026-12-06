@@ -484,7 +484,7 @@ static void test_left_on_page_two_done_goes_back(void)
     CHECK_EQ_INT(r.fake.saves, 1);
 }
 
-/* Up from Cancel is Done, then the last row (New usage ID), and the one over it Statistics */
+/* Up from Cancel is the page indicator, then Done, then the last row (New usage ID), and the one over it Statistics */
 static void test_up_from_cancel_reaches_the_last_switch(void)
 {
     Rig r;
@@ -492,6 +492,7 @@ static void test_up_from_cancel_reaches_the_last_switch(void)
     int n = keys_to_row(keys, ROW_FIRST_P3);               /* page 3, its first row */
     n = downs(keys, n, ROWS_P3);                           /* page 3's Done */
     keys[n++] = RIGHT;                                     /* page 3's Cancel */
+    keys[n++] = UP;                                        /* the page indicator */
     keys[n++] = UP;                                        /* Done */
     keys[n++] = UP;                                        /* New usage ID, the last row */
     keys[n++] = UP;                                        /* Statistics */
