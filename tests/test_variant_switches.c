@@ -262,8 +262,45 @@ static void test_a_link_games_card_shows_what_will_be_raced(void)
     CHECK(c.reverse == 0 && c.weather == 2 && c.light_time == 0 && c.lunar == 0 && c.laps == 8);
 }
 
+/* owner 2026-12-05: the player car card's badges (car_card_words): ABS OFF only when ABS is turned off (its default is on), TC ON only when
+ * traction control is turned on (its default is off); a car that does not offer one (2) says nothing of it */
+static void test_the_car_card_words(void)
+{
+    char w[2][CARD_WORD_SIZE];
+    CHECK_EQ_INT(car_card_words(0, 1, w), 0);   /* the defaults: nothing */
+    CHECK_EQ_INT(car_card_words(1, 1, w), 1);
+    CHECK(strcmp(w[0], "ABS OFF") == 0);
+    CHECK_EQ_INT(car_card_words(0, 0, w), 1);
+    CHECK(strcmp(w[0], "TC ON") == 0);
+    CHECK_EQ_INT(car_card_words(1, 0, w), 2);
+    CHECK(strcmp(w[0], "ABS OFF") == 0 && strcmp(w[1], "TC ON") == 0);
+    CHECK_EQ_INT(car_card_words(2, 2, w), 0);   /* not offered */
+    CHECK_EQ_INT(car_card_words(2, 0, w), 1);
+    CHECK(strcmp(w[0], "TC ON") == 0);
+}
+
+static int six_a_letter(const char *s) { return (int)strlen(s) * 6; }
+
+/* the colour's name next to the box: whole when it fits the room, else cut as short as the room needs with a full stop after */
+static void test_the_car_card_colour_name(void)
+{
+    char out[CARD_WORD_SIZE + 8];
+    car_card_colour_name("Competition Yellow", 6 * 18, six_a_letter, out, sizeof out);
+    CHECK(strcmp(out, "Competition Yellow") == 0);
+    car_card_colour_name("Competition Yellow", 6 * 15, six_a_letter, out, sizeof out);
+    CHECK(strcmp(out, "Competition Ye.") == 0);
+    car_card_colour_name("Nero", 6 * 15, six_a_letter, out, sizeof out);
+    CHECK(strcmp(out, "Nero") == 0);
+    car_card_colour_name("Aaaaaaaaaaaaaa Bbbbbbb", 6 * 15, six_a_letter, out, sizeof out);   /* a cut that ends on a space drops the space */
+    CHECK(strcmp(out, "Aaaaaaaaaaaaaa.") == 0);
+    car_card_colour_name("Grand Prix White", 6 * 3, six_a_letter, out, sizeof out);
+    CHECK(strcmp(out, "Gr.") == 0);
+}
+
 int main(void)
 {
+    test_the_car_card_words();
+    test_the_car_card_colour_name();
     test_a_link_games_card_shows_what_will_be_raced();
     test_the_arrows_step_the_tracks_alone();
     test_the_exe_order_is_kept();

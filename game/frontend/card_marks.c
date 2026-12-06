@@ -77,3 +77,24 @@ uint8_t *card_word_wiped(const uint8_t *mirror, const uint8_t *normal)
     }
     return out;
 }
+
+int car_card_words(int abs, int traction, char words[2][CARD_WORD_SIZE])
+{
+    int count = 0;
+    if (abs == 1) snprintf(words[count++], CARD_WORD_SIZE, "ABS OFF");
+    if (traction == 0) snprintf(words[count++], CARD_WORD_SIZE, "TC ON");
+    return count;
+}
+
+void car_card_colour_name(const char *name, int max_w, int (*measure)(const char *s), char *out, size_t size)
+{
+    snprintf(out, size, "%s", name);
+    if (measure(out) <= max_w) return;
+    size_t keep = strlen(name) < (size_t)CAR_CARD_NAME_MAX ? strlen(name) : (size_t)CAR_CARD_NAME_MAX;
+    while (keep > 0) {
+        keep--;
+        while (keep > 0 && name[keep - 1] == ' ') keep--;
+        snprintf(out, size, "%.*s.", (int)keep, name);
+        if (measure(out) <= max_w) return;
+    }
+}

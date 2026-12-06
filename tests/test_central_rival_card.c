@@ -242,6 +242,53 @@ static void test_added_cards(void)
     car_registry_clear();
 }
 
+/* the player's car card's badges (car_marks) are asked in Restomod only, for the player's car, whichever kind of card it is */
+static int marks_asked, marks_car, marks_left, marks_right, marks_y;
+static void car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t y) { (void)ctx, marks_asked++, marks_car = car, marks_left = left, marks_right = right, marks_y = y; }
+
+static int16_t restomod_on;
+static int32_t badges_switch = 1;
+static int32_t card_badges_op(void *ctx) { (void)ctx; return badges_switch; }
+static void marked_card(int16_t player, int16_t restomod)
+{
+    restomod_on = restomod;
+    static int32_t art[8];
+    static const uint8_t pal[0x20];
+    static int16_t net_self, net_car;
+    ControlCentralOps o = { 0 };
+    o.load_bank = load_bank, o.load_added_card = load_added, o.shape = shape, o.blit = blit, o.free = art_free, o.car_marks = car_marks, o.card_badges = card_badges_op;
+    ControlCentralState st = { 0 };
+    st.player_car = &player_car, st.opponent = &opponent, st.race_type = &race_type, st.net_self = &net_self, st.net_car = &net_car;
+    st.was = was, st.art = art, st.paths = "", st.restomod = &restomod_on;
+    CentralRun r = { 0 };
+    r.st = &st, r.ops = &o, r.pal = pal;
+    player_car = player, opponent = 3, was[WAS_CAR] = CENTRAL_NO_ART, was[WAS_OPPONENT] = CENTRAL_NO_ART;
+    marks_asked = 0, marks_car = -1;
+    central_car_art(&r);
+    central_opponent_art(&r);
+}
+
+static void test_car_card_marks(void)
+{
+    car_registry_clear();
+    add("a", "A1");
+    race_type = 1;
+    marked_card(2, 1);
+    CHECK_EQ_INT(marks_asked, 1);   /* an original's card, once: the rival's card has none */
+    CHECK_EQ_INT(marks_car, 2);
+    CHECK(marks_left > 21 && marks_left < 21 + 309 && marks_y > 114 && marks_y < 114 + 166);   /* inside the player's card (21,114 309x166) */
+    CHECK(marks_right > marks_left + 100 && marks_right < 21 + 309);   /* the colour's box on the left, ABS and TC's column ending on the right */
+    marked_card(16, 1);
+    CHECK(marks_asked == 1 && marks_car == 16);   /* an added car's card too */
+    marked_card(2, 0);
+    CHECK_EQ_INT(marks_asked, 0);   /* Stock and Restored keep the exe's card */
+    badges_switch = 0;
+    marked_card(2, 1);
+    CHECK_EQ_INT(marks_asked, 0);   /* Customize Game's Card badges off: none on the car card */
+    badges_switch = 1;
+    car_registry_clear();
+}
+
 /* dep59 step 5, T7c: an added track's card comes from load_track_card (never a bank of the CD's, never TRACK_NAMES past its table), made
  * once and again only when the track changed; a track no card could be made for draws none */
 static int track_loads, track_asked;
@@ -252,6 +299,9 @@ static int32_t load_track(void *ctx, int track, const uint8_t palette[768])
     return track == 17 ? 0 : 9;
 }
 
+static int track_marks_asked;
+static void track_marks_op(void *ctx, int32_t left, int32_t right, int32_t y) { (void)ctx, (void)left, (void)right, (void)y; track_marks_asked++; }
+
 static void track_card(int16_t track, int16_t was_track)
 {
     static int32_t art[8];
@@ -260,6 +310,7 @@ static void track_card(int16_t track, int16_t was_track)
     int16_t track_word = track;
     ControlCentralOps o = { 0 };
     o.load_bank = load_bank, o.load_track_card = load_track, o.shape = shape, o.blit = blit, o.free = art_free;
+    o.card_marks = track_marks_op, o.card_badges = card_badges_op;
     ControlCentralState st = { 0 };
     st.track = &track_word, st.variant_m = &variant_m, st.variant_r = &variant_r, st.was = was, st.art = art, st.paths = "";
     CentralRun r = { 0 };
@@ -276,6 +327,21 @@ static void piece(const char *id, const char *stem)
     snprintf(p.id, sizeof p.id, "%s", id), snprintf(p.name, sizeof p.name, "%s", id), snprintf(p.stem, sizeof p.stem, "%s", stem);
     p.spec.kind = TRACK_KIND_STAGE, p.spec.segments = 1, p.spec.times = TRACK_TIME_DAY, p.fingerprint = 7;
     CHECK(track_registry_add(&p, NULL, 0) >= TRACK_ADDED_FIRST);
+}
+
+/* Customize Game's Card badges: the track card's words are asked when it is on and not when it is off */
+static void test_track_card_marks_follow_the_switch(void)
+{
+    track_registry_clear();
+    piece("dune", "ZZA");   /* 16 */
+    badges_switch = 1, track_marks_asked = 0;
+    track_card(16, CENTRAL_NO_ART);
+    CHECK(track_marks_asked > 0);
+    badges_switch = 0, track_marks_asked = 0;
+    track_card(16, CENTRAL_NO_ART);
+    CHECK_EQ_INT(track_marks_asked, 0);
+    badges_switch = 1;
+    track_registry_clear();
 }
 
 static void test_an_added_track_card(void)
@@ -732,6 +798,78 @@ static void test_the_rival_round_leaves_out_a_warrior_it_cannot_keep(void)
     warrior_on = 1;
 }
 
+/* owner 2026-12-06: the overlay (the badges' gradient strip) and the badges are part of the card's own draw: in each call that blits a card, the
+ * blit comes first, then the overlay once, then the badges, nothing else between and nothing drawn when the card was not (so no frame shows
+ * a card without them, or them without it) */
+static char log_ev[32];
+static int log_n;
+static void ev(char c) { if (log_n < (int)sizeof log_ev - 1) log_ev[log_n++] = c, log_ev[log_n] = 0; }
+static void ev_blit(void *ctx, const uint8_t *s) { (void)ctx, (void)s; ev('B'); }
+static int32_t ev_kind, ev_id;
+static int32_t ev_overlay(void *ctx, int32_t x, int32_t y, int32_t w, int32_t h, int32_t kind, int32_t id)
+{
+    (void)ctx, (void)x, (void)y, (void)w, (void)h;
+    ev('O'), ev_kind = kind, ev_id = id;
+    return -1;
+}
+static void ev_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t y) { (void)ctx, (void)car, (void)left, (void)right, (void)y; ev('M'); }
+static void ev_track_marks(void *ctx, int32_t l, int32_t r, int32_t y) { (void)ctx, (void)l, (void)r, (void)y; ev('M'); }
+
+static void ev_ops(ControlCentralOps *o)
+{
+    memset(o, 0, sizeof *o);
+    o->load_bank = load_bank, o->load_track_card = load_track, o->shape = shape, o->blit = ev_blit, o->free = art_free;
+    o->car_marks = ev_car_marks, o->card_marks = ev_track_marks, o->card_badges = card_badges_op, o->card_overlay = ev_overlay;
+}
+
+static void test_the_overlay_is_drawn_in_the_cards_own_draw(void)
+{
+    static int32_t art[8];
+    static const uint8_t pal[0x20];
+    static int16_t net_self, net_car, track_word = 1;
+    static int32_t variant_m, variant_r;
+    ControlCentralOps o;
+    ev_ops(&o);
+    ControlCentralState st = { 0 };
+    st.player_car = &player_car, st.opponent = &opponent, st.race_type = &race_type, st.net_self = &net_self, st.net_car = &net_car;
+    st.track = &track_word, st.variant_m = &variant_m, st.variant_r = &variant_r;
+    st.was = was, st.art = art, st.paths = "", st.restomod = &restomod_on;
+    CentralRun r = { 0 };
+    r.st = &st, r.ops = &o, r.pal = pal;
+    restomod_on = 1, badges_switch = 1, race_type = 2, player_car = 2;
+    for (int round = 0; round < 3; round++) {   /* a new card, then the same card drawn again, then another: every draw is whole */
+        opponent = (int16_t)(round == 1 ? 3 : 4);
+        if (round != 1) was[WAS_CAR] = was[WAS_OPPONENT] = was[WAS_TRACK] = CENTRAL_NO_ART;
+        log_n = 0, log_ev[0] = 0;
+        central_car_art(&r);
+        CHECK(strcmp(log_ev, "BOM") == 0);   /* the card, the overlay, the badges */
+        CHECK(ev_kind == CARD_OF_CAR && ev_id == player_car);
+        log_n = 0, log_ev[0] = 0;
+        central_opponent_art(&r);
+        CHECK(strcmp(log_ev, "B") == 0);     /* the rival's card: as the CD has it, no gradient and no badges (round 5) */
+        log_n = 0, log_ev[0] = 0;
+        central_track_art(&r);
+        CHECK(strcmp(log_ev, "BOM") == 0);
+        CHECK_EQ_INT(ev_kind, CARD_OF_TRACK);
+    }
+    /* the cards that are no car's, and the race type's tile: nothing over them either */
+    opponent = 8, was[WAS_OPPONENT] = CENTRAL_NO_ART, log_n = 0, log_ev[0] = 0;
+    central_opponent_art(&r);
+    CHECK(strcmp(log_ev, "B") == 0);
+    race_type = 3, opponent = 10, player_car = 4, was[WAS_OPPONENT] = CENTRAL_NO_ART, log_n = 0, log_ev[0] = 0;
+    central_opponent_art(&r);
+    CHECK(strcmp(log_ev, "B") == 0);
+    race_type = 2, badges_switch = 0, log_n = 0, log_ev[0] = 0;   /* Card badges off: the cards as Stock has them, no overlay and no badges */
+    was[WAS_CAR] = was[WAS_OPPONENT] = was[WAS_TRACK] = CENTRAL_NO_ART;
+    central_car_art(&r), central_opponent_art(&r), central_track_art(&r);
+    CHECK(strcmp(log_ev, "BBB") == 0);
+    badges_switch = 1;
+    restomod_on = 0, log_n = 0, log_ev[0] = 0;   /* Stock and Restored: the CD's cards as they are */
+    was[WAS_CAR] = CENTRAL_NO_ART;
+    central_car_art(&r);
+    CHECK(strchr(log_ev, 'O') == NULL);
+}
+
 int main(void)
 {
     test_the_rival_card_and_the_warrior();
@@ -742,10 +880,13 @@ int main(void)
     test_no_art_is_no_car();
     test_added_cards();
     test_the_warrior_card_has_its_name();
+    test_car_card_marks();
+    test_track_card_marks_follow_the_switch();
     test_an_added_track_card();
     test_a_guests_card_picture_is_the_hosts_moon();
     test_no_track_card_loader();
     test_an_added_car_card_opens_nothing();
+    test_the_overlay_is_drawn_in_the_cards_own_draw();
     CHECK_EQ_INT(click(5), 1);
     CHECK(shown_name != NULL && shown_name == CARS[5]);
     CHECK_EQ_INT(player_car, 3);

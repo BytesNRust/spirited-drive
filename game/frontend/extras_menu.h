@@ -28,7 +28,7 @@ enum { EXTRAS_NAV_X0 = 270, EXTRAS_NAV_X1 = 370, EXTRAS_NAV_Y0 = 432, EXTRAS_NAV
  *                               Replay cameras in race mode, Rival car markers (F6), 3D render stats (F12),
  *                               Dash box (Map / Gear lever / Hidden), 360 Camera,
  *                               Difficulty (Easy / Original / Hard)
- *  page 3  Miscellaneous      Start Screen, Intro video, Open the log folder and Star us on GitHub (actions, no value), Restore profile defaults (an
+ *  page 3  Miscellaneous      Start Screen, Intro video, Card badges, Open the log folder and Star us on GitHub (actions, no value), Restore profile defaults (an
  *                              action too, since it forgets what was changed)
  *           Updates and          Statistics (Off / Only updates / Usage data: update_check and usage_data as one control), a small line under it
  *           statistics           saying what the value sends, New usage ID (an action) and the ID under it
@@ -58,6 +58,7 @@ enum {
     ROW_FOLLOW_CAMERA,                             /* port: In-race options' 360 camera (port_extras.h's follow_camera) */
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_START, ROW_MOVIES,                                                                   /* Miscellaneous */
+    ROW_CARD_BADGES,                               /* port (owner 2026-12-06): Miscellaneous' Card badges: the track card's words and the car card's badges in Restomod's Control Central (port_extras.h's card_badges) */
     ROW_LOG_FOLDER,                                /* port: Miscellaneous', Open the log folder: an action row (ExtrasMenuOps.open_log_folder), for bug reports */
     ROW_STAR,                                      /* port: Star us on GitHub: an action row (ExtrasMenuOps.open_repo), the project's page in the browser */
     ROW_RESET,                                     /* port (modes): Miscellaneous' last, Restore profile defaults: an action row (ExtrasMenuOps.reset_profile) */

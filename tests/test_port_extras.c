@@ -63,6 +63,7 @@ static void check_same(PortExtras a, PortExtras b)
     CHECK_EQ_INT(a.follow_camera, b.follow_camera);
     CHECK_EQ_INT(a.stats_overlay, b.stats_overlay);
     CHECK_EQ_INT(a.car_markers, b.car_markers);
+    CHECK_EQ_INT(a.card_badges, b.card_badges);
     CHECK_EQ_INT(a.start, b.start);
     CHECK_EQ_INT(a.units, b.units);
 }
@@ -72,10 +73,12 @@ static void test_defaults(void)
     const PortExtras d = port_extras_defaults();
     /* port: designated, so the fields added later (units, lunar_springs) keep their place in the struct and the
      * values here stay the ones the defaults have: every switch 0 but car_markers 1, the exe's. */
-    check_same(d, (PortExtras){ .car_markers = 1, .start = START_GAME_MODE });
+    check_same(d, (PortExtras){ .car_markers = 1, .card_badges = 1, .start = START_GAME_MODE });
     CHECK_EQ_INT(d.start, START_GAME_MODE);
     CHECK_EQ_INT(d.stats_overlay, 0);   /* the stats overlay starts off */
     CHECK_EQ_INT(d.follow_camera, 0);   /* the exe's cameras to start with */
+    CHECK_EQ_INT(d.card_badges, 1);     /* the cards' badges start On */
+    CHECK_EQ_INT(port_extras_parse("card_badges=0\n", 14).card_badges, 0);
     CHECK_EQ_INT(port_extras_parse("follow_camera=1\n", 16).follow_camera, 1);
     CHECK_EQ_INT(d.car_markers, 1);     /* the car markers start On: the exe's */
     CHECK_EQ_INT(d.movies_wide, 1);     /* the movies fill a wide screen */
@@ -256,7 +259,7 @@ static void test_fullest_file_saves(void)
     e.unlock_level = 2;
     int *const flags[] = { &e.warrior, &e.explode, &e.nitro, &e.turbo, &e.replay_cameras, &e.warrior_rival,
                            &e.no_movies, &e.no_assists, &e.bumper_mirror, &e.bumper_radar,
-                           &e.variant_time, &e.stats_overlay, &e.car_markers, &e.lunar_springs, &e.movies_wide, &e.follow_camera,
+                           &e.variant_time, &e.stats_overlay, &e.car_markers, &e.lunar_springs, &e.movies_wide, &e.follow_camera, &e.card_badges,
                            &e.extra_liveries, &e.reverse, &e.lunar_gravity };
     for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) *flags[i] = 1;
     for (int c = 0; c < CAR_PAINT_SLOTS; c++) e.car_paint[c] = 15;

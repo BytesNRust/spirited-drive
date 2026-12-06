@@ -8,6 +8,9 @@
 extern const CarVariant showcase_variants[];
 extern const int showcase_variant_count;
 
+/* the name of the k-th variant `model` is offered (k >= 1), "Default" for 0: a catalogue paint's own name (car_paint.h), not its entry's id */
+const char *showcase_variant_name(int model, int k);
+
 /* forgets what the entries read from the user's files (the showcase's start, so a changed setting is seen) */
 void showcase_variants_reset(void);
 

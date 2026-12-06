@@ -255,21 +255,7 @@ static void value_step(Panel *p, int step)
     if (p->row != ROW_COLOUR) cg_setup_put(p->transmission, p->abs, p->traction);   /* Options' settings kept at once */
 }
 
-/* the name of the k-th variant the car is offered (k >= 1), "Default" for 0: a catalogue paint's own name (car_paint.h), not its entry's id */
-static const char *variant_name(const Panel *p, int k)
-{
-    int seen = 0;
-    if (k == 0) return "Default";
-    for (int i = 0; i < showcase_variant_count; i++) {
-        if (!showcase_variants[i].offered(p->model) || ++seen != k) continue;
-        if (strncmp(showcase_variants[i].id, "paint_", 6) == 0) {
-            const int paint = showcase_variants[i].id[6] - '0';
-            return paint >= 0 && paint < car_paint_count(p->model) ? car_paint(p->model, paint)->name : showcase_variants[i].id;
-        }
-        return strcmp(showcase_variants[i].id, "second_livery") == 0 ? "Console version" : showcase_variants[i].id;
-    }
-    return "Default";
-}
+static const char *variant_name(const Panel *p, int k) { return showcase_variant_name(p->model, k); }
 
 static void value_text(const Panel *p, int row, char *out, int size)
 {

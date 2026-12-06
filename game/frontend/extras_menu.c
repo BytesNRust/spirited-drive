@@ -102,7 +102,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Unlock Level", "Car Colours",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
-    "Start Screen", "Intro video", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
+    "Start Screen", "Intro video", "Card badges (track, car)", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */
@@ -112,7 +112,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     NULL, "extra_liveries",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "follow_camera", "difficulty",
-    "start", "no_movies", NULL, NULL, NULL, "update_check", NULL
+    "start", "no_movies", "card_badges", NULL, NULL, NULL, "update_check", NULL
 };
 
 /* a switch's field, NULL for the rows with more than two values (Unlock, Start) */
@@ -127,7 +127,7 @@ static int *flag_of(PortExtras *e, int page, int row)
     int *const p2[ROWS_P2] = { NULL /* Speed units */, &e->no_assists, &e->bumper_mirror, &e->bumper_radar,
                                &e->replay_cameras, &e->car_markers, &e->stats_overlay, NULL /* Dash box */, &e->follow_camera, NULL /* Difficulty */ };
     if (page == 1) return p2[row];
-    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
+    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->card_badges, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
                                NULL /* Restore: an action */, NULL /* Statistics: three values */, NULL /* New usage ID: an action */ };
     return p3[row];
 }
