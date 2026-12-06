@@ -29,7 +29,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **ABS and traction control stay put.** Set in the car showcase's SETUP panel, they are no longer reset when you go back to Control Central.
 - **Menu details.** The Game Mode selector's arrows sit next to the widest mode name and its small lines and the Multiplayer title use the same sizes and places as the other screens. On Best Times, DONE no longer stays lit beside a lit field when you move with the keys.
 - **Network stability improvements.** This version plays online only with itself (network version 3): update every computer.
-- **Join by address.** On the Multiplayer screen, under the LAN races header, **Type an address...** lets you type the host's IP address, with an optional port (IP or IP:PORT). The game remembers it and looks there every time, along with the LAN.
+- **Join by address.** On the Multiplayer screen, above the games list (captioned **Races in your LAN** under its box), **Connect to IP...** lets you type the host's IP address, with an optional port (IP or IP:PORT). The game remembers it and looks there every time, along with the LAN.
 - **Log files in their own folder.** The game's log files now live in a `logs` folder inside your player folder, and the older ones are kept by size and count (about 20 MB and 50 runs). Customize Game, page 3, Open the log folder opens it. Attach `logs/spirited-drive.log` to a bug report.
 
 ## Always in the workshop

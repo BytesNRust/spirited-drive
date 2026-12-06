@@ -237,9 +237,9 @@ static void info(void *ctx, NetBoxInfo what)
     text_select(TEXT_CREAM);
 }
 
-/* join by address: above the games list, right of the Join a race tile: the line, and under it the list's title (a header as Customize Game's,
- * underlined across the list) */
-enum { ADDRESS_X = 360, ADDRESS_Y = 114, LIST_TITLE_Y = 139, LIST_TITLE_W = 207 };
+/* join by address: above the games list, right of the Join a race tile, the line; under the box's frame, the list's caption placed as the
+ * captions under Control Central's cards (OPPONENT, LOCATION: 3 pixels in from the card's left, 3 under its frame) */
+enum { ADDRESS_X = 360, ADDRESS_Y = 114, CAPTION_X = 361, CAPTION_Y = 376 };
 
 static void address_line(void *ctx, int lit)
 {
@@ -247,7 +247,7 @@ static void address_line(void *ctx, int lit)
     text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
     text_draw_smooth(net_text_of(NET_TEXT_ADDRESS, resource_german()), ADDRESS_X, ADDRESS_Y, 1, 1);
     text_select(TEXT_CREAM);
-    text_draw_header(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), ADDRESS_X, LIST_TITLE_Y, UI_HEADER_NUM, UI_HEADER_DEN, LIST_TITLE_W);
+    text_draw_smooth(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), CAPTION_X, CAPTION_Y, 2, 3);
     text_select(TEXT_CREAM);
 }
 
