@@ -17,7 +17,15 @@ typedef struct Script {
 
 static void nothing(void *ctx) { (void)ctx; }
 static int32_t pointer_x, pointer_y;   /* where the screen last put the pointer: the keys' moves are seen through it */
-static void move_to(void *ctx, int32_t x, int32_t y) { (void)ctx; pointer_x = x, pointer_y = y; }
+enum { TRAIL_MAX = 64 };
+static int32_t trail[TRAIL_MAX][2];   /* every place the screen put the pointer, in order: the walk of the keys */
+static int trail_count;
+static void move_to(void *ctx, int32_t x, int32_t y)
+{
+    (void)ctx;
+    pointer_x = x, pointer_y = y;
+    if (trail_count < TRAIL_MAX) trail[trail_count][0] = x, trail[trail_count][1] = y, trail_count++;
+}
 static char bank_path[64], music_name[64];   /* dep59 Lunar L5: the last bank and line the screen asked for */
 static int32_t load_bank(void *ctx, const char *path, int32_t flags) { (void)ctx, (void)flags, snprintf(bank_path, sizeof bank_path, "%s", path); return 1; }
 static int32_t load_inverse(void *ctx, const char *name) { (void)ctx, (void)name; return 1; }
@@ -319,8 +327,8 @@ static void test_switch_rows(void)
     CHECK_EQ_INT(reverse, 0);
     weather = 0;
     /* a stage: no Inverse, Mirror then Rally */
-    const uint16_t stage[] = { DOWN, DOWN, ENTER, UP, UP, ENTER };
-    run_on(stage, 6, &weather, &light_time, 0, &reverse, 1);
+    const uint16_t stage[] = { DOWN, DOWN, DOWN, DOWN, DOWN, ENTER, UP, UP, UP, UP, UP, ENTER };   /* the three segments, Mirror, Rally; back */
+    run_on(stage, 12, &weather, &light_time, 0, &reverse, 1);
     CHECK_EQ_INT(variant_m_out, 0);
     CHECK_EQ_INT(variant_r_out, 1);
     CHECK_EQ_INT(reverse, 0);
@@ -335,6 +343,61 @@ static void test_switch_rows(void)
     CHECK_EQ_INT(track_out, 8);
     CHECK_EQ_INT(variant_m_out + variant_r_out, 0);
     variant_m_in = variant_r_in = 0;
+    switches = 0;
+}
+
+/* owner (dep75): Up and Down walk one item at a time through segments, Mirror, (Inverse), Rally, Laps/Time of day, Weather, Done;
+ * the pagination and Cancel's Up leads to the Weather like Done's, and a stretch's Time of day goes to Rally and the segments last */
+enum { P_DONE = 0, P_PREV, P_NEXT, P_BEST, P_SEG1, P_SEG2, P_SEG3, P_LAPS, P_TIME, P_WEATHER, P_MIRROR, P_INVERSE, P_RALLY, P_COUNT };
+static const int32_t PLACE[P_COUNT][2] = { { 38, 455 }, { 231, 455 }, { 390, 455 }, { 568, 455 }, { 256, 275 }, { 256, 205 }, { 256, 119 }, { 80, 380 }, { 80, 404 }, { 80, 428 } };
+/* the rows' places: x 60, the row's line + 8 (the last row on the variant's old line, 0x13c) */
+static int stage_rows;   /* a stretch has two rows (Mirror, Rally); a circuit three */
+static int walk_is(const int *want, int n)
+{
+    int ok = trail_count >= n;
+    for (int i = 0; ok && i < n; i++) {
+        const int at = trail_count - n + i;
+        const int32_t x = want[i] >= P_MIRROR ? 60 : PLACE[want[i]][0];
+        const int32_t y = want[i] == P_MIRROR ? 0x13c - 24 * (stage_rows ? 1 : 2) + 8 : want[i] == P_INVERSE ? 0x13c - 24 + 8 : want[i] == P_RALLY ? 0x13c + 8 : PLACE[want[i]][1];
+        ok = trail[at][0] == x && trail[at][1] == y;
+    }
+    return ok;
+}
+static void walk(const uint16_t *keys, int count, int track, const int *want, int n)
+{
+    int weather = 0, light_time = 0, reverse = 0;
+    trail_count = 0, stage_rows = track <= 2;
+    run_on(keys, count, &weather, &light_time, 0, &reverse, track);
+    /* the last n moves before Escape's: the trail ends with them (Escape moves nothing) */
+    CHECK(walk_is(want, n));
+}
+static void test_up_and_down_walk_the_whole_order(void)
+{
+    switches = 1;
+    variant_m_in = variant_r_in = 0;
+    /* a circuit: Done, Weather, Time, Laps, Rally, Inverse, Mirror, Done; and back down */
+    const uint16_t up3[] = { UP, UP, UP, UP, UP, UP, UP };
+    const int up3_want[] = { P_WEATHER, P_TIME, P_LAPS, P_RALLY, P_INVERSE, P_MIRROR, P_DONE };
+    walk(up3, 7, 3, up3_want, 7);
+    const uint16_t down3[] = { DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN };
+    const int down3_want[] = { P_MIRROR, P_INVERSE, P_RALLY, P_LAPS, P_TIME, P_WEATHER, P_DONE };
+    walk(down3, 7, 3, down3_want, 7);
+    /* a stretch (stage 1: Mirror, Rally): Done, Weather, Time, Rally, Mirror, the segments (1, 2, 3), Done; and back down */
+    const uint16_t up1[] = { UP, UP, UP, UP, UP, UP, UP, UP };
+    const int up1_want[] = { P_WEATHER, P_TIME, P_RALLY, P_MIRROR, P_SEG1, P_SEG2, P_SEG3, P_DONE };
+    walk(up1, 8, 1, up1_want, 8);
+    const uint16_t down1[] = { DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN };
+    const int down1_want[] = { P_SEG3, P_SEG2, P_SEG1, P_MIRROR, P_RALLY, P_TIME, P_WEATHER, P_DONE };
+    walk(down1, 8, 1, down1_want, 8);
+    /* the pagination: Prev, Next and Best Up lead to the Weather, as Done's does */
+    for (int k = 1; k <= 3; k++) {
+        uint16_t keys[4];
+        int n = 0;
+        for (int i = 0; i < k; i++) keys[n++] = RIGHT;
+        keys[n++] = UP;
+        const int want[] = { P_PREV + k - 1, P_WEATHER };
+        for (int track = 1; track <= 3; track += 2) walk(keys, n, track, want, 2);
+    }
     switches = 0;
 }
 
@@ -537,6 +600,7 @@ int main(void)
 {
     test_variants_by_profile();
     test_switch_rows();
+    test_up_and_down_walk_the_whole_order();
     test_the_switches_come_back_after_lost_vegas();
     test_an_edition_walks_its_tracks();
     test_the_arrows_hand_off_to_added_tracks();
