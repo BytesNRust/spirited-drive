@@ -40,7 +40,7 @@ broadcast. Enter saves it and searches at once. To forget it, open the field, em
 file `net_address.txt` of your player folder.
 
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
-computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.15.0 and 0.15.1 play online only with each other, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
+computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.15.0, 0.15.1 and 0.16.0 play online with each other (0.16.0's encrypted games only with 0.16.0 and later: an older version neither sees nor joins them), and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
 
 Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
