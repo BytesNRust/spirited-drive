@@ -118,8 +118,9 @@ wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line 
 start="$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=game_mode "$step_timeout")"
 # the name box opens when the network's port has been opened (seconds, more in a sanitizer build under load): its Enter waits for its mark, not a time
 nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,$(wait_for mark:screen=network "$step_timeout")"
+hosting="$(wait_for mark:yes_no "$step_timeout"),1000:ENTER"   # Host a race asks LAN or Internet: Enter takes LAN, the first (--net-port and --net-key still decide)
 # the Multiplayer screen opens on Host a race; Right is Join a race, Down Watch a race
-host="$nav,1000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
+host="$nav,1000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
 # Join a race and Watch a race open their screen: a click on SEARCH RACES (headless, 640 wide) opens the games box, which picks the host's race,
 # there as it opens or as soon as it shows up
 pick="$(wait_for mark:screen=join "$step_timeout"),1000:CLICK:104:392,$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
@@ -195,11 +196,11 @@ if [ "$mode" = warrior ]; then
     # the picks take longer and a fixed time started the race under them (the client's clicks were lost and its picks never logged). The last pick is the Warrior (car 11) when the host offers
     # it and the car after the last (0) when not. A pick that never reaches the host ends the step (the wait's own timeout) and the run fails.
     last=0; [ "${WARRIOR_EXPECT:-yes}" = yes ] && last=11
-    host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),$(wait_for "mark:opponent=$last" "$((step_timeout + ${WARRIOR_CLIENT_LAG:-0} / 1000))"),${WARRIOR_WAIT:-3000}:CLICK:40:450"
+    host="$nav,4000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),$(wait_for "mark:opponent=$last" "$((step_timeout + ${WARRIOR_CLIENT_LAG:-0} / 1000))"),${WARRIOR_WAIT:-3000}:CLICK:40:450"
     client="$client,$(wait_for mark:screen=central "$step_timeout"),$((6000 + ${WARRIOR_CLIENT_LAG:-0})):SHOT:pre$picks,1000:SHOT:picked"
 fi
 if [ "$mode" = setup ]; then
-    host="$nav,4000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
+    host="$nav,4000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
     entered="$(wait_for mark:card= "$step_timeout"),4000"
     # a guest whose own mode is not the host's is told the host's on entering (4 s, and a click only ends the notice): its click comes after it
     [ "${SETUP_CLIENT_PROFILE:-restomod}" = restomod ] || entered="$(wait_for mark:notice=Host "$step_timeout"),500:SHOT:notice,5500"
