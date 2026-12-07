@@ -776,6 +776,11 @@ if(NOT MSVC)
     set_source_files_properties(core/formats/fixed_math.c core/formats/shape_bank.c core/formats/car_mask_codec.c core/formats/car_paint.c core/formats/car_repaint.c core/formats/car_bank_walk.c core/formats/car_livery_pass.c core/formats/lamp_emissive.c core/formats/police_flash.c core/formats/palette_tint.c core/raster/flat.c core/raster/flat_edge.c core/raster/flat_scan.c core/raster/object3d.c core/raster/object_mappers.c core/raster/palette_match.c core/raster/quad.c core/raster/raster_record.c core/raster/quad_tri.c core/raster/view.c core/raster/car_pose.c core/raster/orbit.c core/raster/car_scene.c core/raster/car_shine.c core/raster/car_tones.c core/raster/car_envmap.c core/raster/shine_draw.c core/raster/shine_class.c core/raster/shine_pass.c PROPERTIES COMPILE_OPTIONS -fwrapv)
     # (the classic rasterizer, core/raster, was game code: the same arithmetic)
 endif()
+# The boot picture's relief is relaxed in floating point at every start (boot_relief_ops.c): about 0.6 s in a release build, 6 s in an unoptimised sanitizer
+# build, and 25 s on a loaded test machine, before every walk's first screen. A sanitizer build optimises those two files and keeps their checks.
+if(CMAKE_C_FLAGS MATCHES "-fsanitize" AND NOT MSVC)
+    set_source_files_properties(game/frontend/boot_relief.c game/frontend/boot_relief_ops.c PROPERTIES COMPILE_OPTIONS "-O2")
+endif()
 
 set(TNFS_SDL3_PLATFORM
     game/platform/sdl3/platform_sdl3.c

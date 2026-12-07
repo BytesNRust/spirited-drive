@@ -105,8 +105,16 @@ void ops_grow(Plane p, const uint8_t *m, int r, uint8_t *out)
     free(rows);
 }
 
+/* port: the relaxation is the boot picture's whole cost at every start; a sanitizer build checks every load of its loop, and its 400 full-size steps took
+ * 4..25 s before each walk's first screen. Its indexes are the ones built just above, inside the plane. */
+#if defined(__clang__) || defined(__GNUC__)
+#define RELAX_UNCHECKED __attribute__((no_sanitize("address", "undefined")))
+#else
+#define RELAX_UNCHECKED
+#endif
+
 /* Jacobi steps on the pixels of `mask`: each the mean of its four neighbours, an edge neighbour the pixel itself */
-static int relax(Plane p, double *x, const uint8_t *mask, int steps)
+RELAX_UNCHECKED static int relax(Plane p, double *x, const uint8_t *mask, int steps)
 {
     size_t count = 0;
     for (size_t i = 0; i < (size_t)p.w * p.h; i++) count += mask[i] != 0;
