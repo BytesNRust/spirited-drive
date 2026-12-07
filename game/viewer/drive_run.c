@@ -503,6 +503,12 @@ static void run_frame(void *ctx, int32_t frame)
         drive_pause.paused_ms = 0;
     }
     if (drive_pause.quit) r->quit = 1, r->w->running = 0;
+    {   /* port (test harness): drive_test_stall_ms, once, the whole loop and its transport held as by a stall of the machine */
+        static int stalled;
+        const uint32_t ms = drive_test_stall_ms(getenv("TNFS_TEST_STALL_MS"), getenv("TNFS_TEST_STALL_AT"), drive_link_on && net_loopback(),
+                                                (int32_t)drive_sim.race.tick, &stalled);
+        if (ms != 0) port_log("net: stalled %u ms at race tick %d (TNFS_TEST_STALL_MS)\n", (unsigned)ms, (int)drive_sim.race.tick), platform_sleep_ms(ms);
+    }
     drive_keys_frame(&drive_keys, &drive_input, &drive_sim.race, &drive_views);
     race_stats_key_save(&race_stats, drive_input.keys[RACE_STATS_KEY] != 0);  /* port: F12, written to the mode's file on a toggle */
     {   /* port (light_edit): F10 holds the race where it is, F11 copies the node's line, the file is read again when it changes */

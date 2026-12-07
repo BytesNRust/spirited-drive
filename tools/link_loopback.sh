@@ -71,6 +71,8 @@
 #   CAPTURE_EVERY=N        also keeps every Nth frame in OUT_DIR/NAME/cap (PPMs: delete them after)
 #   CLIENT_IDLE=1          the clients press nothing after the race (only the host answers the screens)
 #   AFTER="ms:KEY,..."     the steps after the race (each ms after the one before) instead of the mode's
+#   STALL=NAME             that machine's whole loop, its transport too, sleeps STALL_MS ms (3000) once at race tick STALL_AT (300), as a dragged window
+#                          or a slow disk would hold it (TNFS_TEST_STALL_MS/_AT); it must log the stall and no machine may give its race up
 # The logs stay in OUT_DIR (default: a new temporary directory); every machine's "race over" standings must match the host's.
 set -euo pipefail
 
@@ -235,6 +237,7 @@ run() {  # name script port [args...]
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
     [ "$name" = host ] && [ -n "${NET_KEY:-}" ] && more_args="$more_args --net-key $NET_KEY"   # an encrypted game: the host has the invite key, the guests have it in the host's address
     [ "$mode" = setup ] && extra="$extra TNFS_SHOT_DIR=$out/$name/shots"
+    [ "$name" = "${STALL:-}" ] && extra="$extra TNFS_TEST_STALL_MS=${STALL_MS:-3000} TNFS_TEST_STALL_AT=${STALL_AT:-300}"
     # hostclose on Windows: the host's window is closed from outside, and only a game with a window gets the close message (taskkill posts WM_CLOSE to windows; the dummy driver has none, so no goodbye leaves). The host runs with the windows driver there (run 47714092546: 79 s, the guest told)
     local video=dummy
     if [ "$name" = host ] && [ "$mode" = hostclose ] && pids_windows; then video=windows; extra="$extra SDL_RENDER_DRIVER=software"; fi
@@ -508,6 +511,13 @@ for name in $machines; do
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
+    # STALL: the stalled machine held its loop, and no machine gave its race up for it (a full send window waits for the peer's acks)
+    if [ -n "${STALL:-}" ]; then
+        [ "$name" != "$STALL" ] || [ "$(logged "net: stalled" "$name")" = 1 ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name never logged its stall (net: stalled)"; }
+        # while racing: after the race, the host's goodbye ends the link on purpose
+        given_up=$(awk '/^mark:race_start/ { racing = 1 } /^mark:race_over/ { racing = 0 } racing && /^net: race given up/ { print; exit }' "$out/$name/log" 2>/dev/null || true)
+        [ -z "$given_up" ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name gave its race up after $STALL's stall (${given_up#net: })"; }
+    fi
     # a machine that gave its peer up (mark:net_lost: IDLE_LOST under load) ends its race cut off, and its "race over" line differs: only then is it not compared with the host's
     [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode$name" = lostjoinclient ] || [ "$name" = "$late" ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1

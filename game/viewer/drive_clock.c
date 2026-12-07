@@ -41,3 +41,12 @@ uint32_t drive_clock_rate_of(const char *v, int network, int loopback)
     const long n = v != NULL ? strtol(v, NULL, 10) : 1;
     return (!network || loopback) && n >= 2 && n <= 8 ? (uint32_t)n : 1u;
 }
+
+uint32_t drive_test_stall_ms(const char *ms, const char *at, int loopback, int32_t tick, int *stalled)
+{
+    if (!loopback || *stalled || ms == NULL || at == NULL) return 0;
+    const long n = strtol(ms, NULL, 10), from = strtol(at, NULL, 10);
+    if (n < 1 || n > 60000 || from < 0 || tick < from) return 0;
+    *stalled = 1;
+    return (uint32_t)n;
+}

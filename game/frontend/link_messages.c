@@ -83,7 +83,8 @@ void link_send(uint32_t link, const uint8_t *data, int32_t size)
                       L->state, L->links, L->entries };
     static const RaceNetSendOps ops = { NULL, write, drop };
     race_net_send(&ops, &s, link, data, size);
-    if (s.dropped != menu_words.link_lost) {
+    /* port: only ever set here. A send may wait for its window (link_write) and a loss heard meanwhile sets link_lost after s took its copy */
+    if (s.dropped != 0 && menu_words.link_lost == 0) {
         lost_why(s.dropped, "a send to a link failed");
         menu_words.link_lost = s.dropped;
         if (s.dropped != 0 && menu_words.mode_menu == 0) net_return_lost();   /* port */

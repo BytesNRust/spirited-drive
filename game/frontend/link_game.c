@@ -3,6 +3,8 @@
 #include "game/frontend/link_game.h"
 #include "game/net/net_host_list.h"
 #include "game/net/net_protocol.h"
+#include "game/net/net_room_wait.h"
+#include "game/platform/platform.h"
 
 #include "game/frontend/frontend.h"
 #include "game/frontend/link_sync.h"
@@ -124,18 +126,30 @@ static int32_t hook_escape(NetPacketHandle *h)
     return race_net_session_escape(&ops, &e);
 }
 
+/* port: nonzero inside a delivery, a link's loss or a wait for a window (net_room_wait.h): a send from there that finds its window full fails at
+ * once, as the original's did, for the transport is mid-service and its acks would not move */
+static int link_busy;
+
 /* 004460cc, the handle's +0x18 when the link goes */
 static int32_t hook_lost(NetPacketHandle *h)
 {
     link_entries_sync();
-    return link_lost_link(0, link_of(handle_index(h)));
+    const int was = link_busy;
+    link_busy = 1;
+    const int32_t r = link_lost_link(0, link_of(handle_index(h)));
+    link_busy = was;
+    return r;
 }
 
 /* 00446058, the handle's +0x1c: a message from that link */
 static int32_t hook_deliver(NetPacketHandle *h, const uint8_t *data, uint32_t n)
 {
     link_entries_sync();
-    return link_receive(link_of(handle_index(h)), data, (int32_t)n);
+    const int was = link_busy;
+    link_busy = 1;
+    const int32_t r = link_receive(link_of(handle_index(h)), data, (int32_t)n);
+    link_busy = was;
+    return r;
 }
 
 /* port: a host gives a joiner this long to answer (15 s of 100 Hz ticks): its lobby waits meanwhile, and a joiner that never does would hold it
@@ -181,12 +195,31 @@ void link_shut_down(void)
     link_entries_sync();
 }
 
-/* 0047b17c on an entry: 0 failed */
+/* port: the wait for a full window's room (net_room_wait.h) on a link's handle; the link is gone when its handle closed or the game is lost */
+static int window_room(void *ctx)
+{
+    const NetPacketHandle *const h = ctx;
+    if (h->open == 0 || menu_words.link_lost != 0) return -1;
+    return net_packet_room(h) != 0;
+}
+static void window_service(void *ctx) { (void)ctx, link_service(); }
+static void window_sleep(void *ctx, uint32_t ms) { (void)ctx, platform_sleep_ms(ms); }
+static uint32_t window_now(void *ctx) { return (void)ctx, platform_ticks_ms(); }
+
+/* 0047b17c on an entry: 0 failed. Port: a full window waits for the peer's acks (net_room_wait.h) instead of failing, which dropped the player */
 int32_t link_write(uint32_t link, const uint8_t *data, int32_t size)
 {
     const int i = link_index(link);
     if (i < 0 || size < 0) return 0;
-    return net_runtime_send(&L->rt, &L->handles[i], data, (uint32_t)size);
+    NetPacketHandle *const h = &L->handles[i];
+    if (h->open != 0 && !net_packet_room(h)) {
+        const NetRoomWaitOps ops = { h, window_room, window_service, window_sleep, window_now };
+        uint32_t waited = 0;
+        const NetRoomResult r = net_room_wait(&ops, &link_busy, NET_ROOM_WAIT_LIMIT_MS, &waited);
+        if (waited > NET_ROOM_WAIT_LOG_MS) port_log("net: waited %u ms for a link's window\n", (unsigned)waited);
+        if (r == NET_ROOM_TIMED_OUT) port_log("net: race given up: a link's window stayed full\n");
+    }
+    return net_runtime_send(&L->rt, h, data, (uint32_t)size);
 }
 
 /* --- the join handler (00442ec0), the session's +0xa8 --- */

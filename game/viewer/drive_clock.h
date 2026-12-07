@@ -26,5 +26,9 @@ uint32_t drive_clock_ms_of(const DriveClock *c, int32_t steps);
  * a test's machines on this one alone, no game of the network reachable): the race steps in lockstep, a faster machine waits for the others, and
  * the network's timeouts count wall-clock time, not the race's. */
 uint32_t drive_clock_rate_of(const char *v, int network, int loopback);
+/* port (test harness): how long to sleep the race's loop now, from TNFS_TEST_STALL_MS's value `ms` (1..60000) and TNFS_TEST_STALL_AT's `at`
+ * (a race tick, 0 or more): `ms` the first time `tick` is at or past `at` (*stalled then set), else 0. Only on the loopback (`loopback`, as
+ * drive_clock_rate_of): a test stalls one machine of a link race the way a dragged window or a slow disk would. */
+uint32_t drive_test_stall_ms(const char *ms, const char *at, int loopback, int32_t tick, int *stalled);
 
 #endif
