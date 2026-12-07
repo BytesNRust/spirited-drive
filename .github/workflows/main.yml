@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Main: after every push to main, the builds that keep the next jobs fast: Linux (release, and AddressSanitizer + UndefinedBehaviorSanitizer) and Windows (release) are compiled and their ccache is
+# Build cache: after every push to main, the builds that keep the next jobs fast: Linux (release, and AddressSanitizer + UndefinedBehaviorSanitizer) and Windows (release) are compiled and their ccache is
 # saved under the commit, so the next job that builds (a pull request's, the Queue's Gate, Validate, the night) starts from warm objects. macOS has its own workflow (main-macos.yml: a Mac that waits for a runner must not hold these jobs). It runs no test: what reaches main was tested before (the PR's Linux and Windows tests, the Queue's
 # sanitizers), and the night tests the rest (Gate full, Nightly Checks, Validate: tests on macOS and Windows with the CD data). It needs no CD data and no secret. pr.yml has no job for a push to main any more.
 # One run at a time and the run in progress is never cancelled (a landing every half hour would cancel every run, and none would save its cache); a push that waits is replaced by a newer one.
 # No job here is named "gate" or "result": the checks main requires are pr.yml's and queue.yml's `result` (tests/gate_nightly.sh).
-name: Main
+name: Build cache
 
 on:
   push:

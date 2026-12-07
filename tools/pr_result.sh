@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The job `result` of pr.yml, the check main requires: green only when every job that had to run on this event ran green. A skip is right only where the workflow means it:
-# a docs-only pull request skips linux and windows (job changes said so) and runs the docs tests instead (job docs, which every other run skips), a push to a branch skips windows (a push to main is Main's, main.yml), and owner ok runs on a pull request only. Any other skip, a failure
+# a docs-only pull request skips linux and windows (job changes said so) and runs the docs tests instead (job docs, which every other run skips), a push to a branch skips windows (a push to main is Build cache's, main.yml), and owner ok runs on a pull request only. Any other skip, a failure
 # or a cancel is red: a skipped job never passes for a green one.
 # usage: pr_result.sh      from the environment: EVENT (github.event_name), CHANGES, LINUX, WINDOWS, DOCS, OWNER_OK (the jobs' results), DOCS_ONLY (changes' output)
 set -u

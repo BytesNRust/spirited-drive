@@ -357,7 +357,7 @@ jobs:
         run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
       - name: The reference (the previous main)
         env:
-          CCACHE_BASEDIR: ${{ runner.temp }}/ref   # its checkout's own base: its compiles are the ones Main cached for that commit, and hit (775 compiled in 55 s without)
+          CCACHE_BASEDIR: ${{ runner.temp }}/ref   # its checkout's own base: its compiles are the ones Build cache saved for that commit, and hit (775 compiled in 55 s without)
         run: |
           git worktree add -q --detach "${RUNNER_TEMP:?}/ref" "${REF_BASE:?}"
           cd "$RUNNER_TEMP/ref"
