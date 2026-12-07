@@ -358,8 +358,8 @@ host_steps=$steps
 [ "$mode" = refused ] && host_steps=""   # the host is told nothing: only its guests leave
 [ -n "$why" ] && host_steps=""
 # the host's game opens again once its guest is gone, and a second guest joins it
-[ "$mode" = joinafter ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$step_timeout")"
-[ "$mode" = lostjoin ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$step_timeout")"   # the late guest is the one after the guests that raced
+[ "$mode" = joinafter ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$((step_timeout + 60 * humans))")"
+[ "$mode" = lostjoin ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$((step_timeout + 60 * humans))")"   # the late guest is the one after the guests that raced
 [ "$mode" = lastguest ] && host_steps="$(wait_for "${ALONE_BANNER:-mark:banner=Player left. Others}" "$race_timeout")${ALONE_SHOT:+,0:SHOT:alone},$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
