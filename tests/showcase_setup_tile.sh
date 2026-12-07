@@ -27,6 +27,9 @@ player_page="$(click 180 200),$(wait_for screen=showcase)"   # the player's card
 rival_page="$(click 480 170),$(wait_for screen=showcase)"    # the opponent card: the rival's showcase
 over() { printf '300:MOUSE:135:130'; }                           # the pointer on the SETUP tile (VARIANT_LEFT..RIGHT 57..211, TOP..BOTTOM 97..160): the pointer is in both shots
 tile() { click 135 130; }
+# back to Control Central from the player's page: Escape closes the Car Setup panel when the click opened one (Restomod), else the showcase; a second Escape
+# only when Control Central's mark (mark:car=, logged on its first frame) has not come 2 s on
+back="300:ESC,0:ELSE:ESC:2,0:WAIT:mark:car=:$step"
 
 # walk PROFILE SCRIPT: the game run with the input script, which ends on a WAIT for a mark that never comes: 0 when every step before it was taken
 walk() {
@@ -62,9 +65,11 @@ sys.exit(0 if rows(wa, pa) != rows(wb, pb) else 1)
 PY
 }
 
-# peek PAGE: the Video tile's second face (RECORDS) shows itself once a page (the log's mark:tile_peek=start): Restomod's alone, on the player's page and on a rival's
+# peek PAGE N: the Video tile's second face (RECORDS) shows itself once a page (the log's mark:tile_peek=start), counted on the walk's Nth showcase page (the log
+# split at the mark:screen=showcase lines the game writes, not the script's own "came" lines): Restomod's alone, on the player's page and on a rival's
 peek() {
-    if grep -q "mark:tile_peek=start" "$work/user/logs/spirited-drive.log"; then
+    awk -v n="$2" '/^mark:screen=showcase/ { page++ } page == n && /^mark:tile_peek=start/ { found = 1 } END { exit !found }' "$work/user/logs/spirited-drive.log"
+    if [ $? = 0 ]; then
         [ $profile = restomod ] || fail "$profile: the RECORDS face of the Video tile peeked on the $1's page (the original screen has none)"
     else
         [ $profile != restomod ] || fail "$profile: the RECORDS face of the Video tile did not show on the $1's page"
@@ -73,18 +78,19 @@ peek() {
 
 for profile in ${PROFILES:-restomod stock restored}; do
     case $profile in restomod | stock | restored) ;; *) fail "PROFILES: '$profile' is no profile"; continue ;; esac
+    # one session: the player's page, back to Control Central, the rival's page
+    walk $profile "$player_page,$(over),$(shot pl_a),$(tile),$(shot pl_b),$back,$rival_page,$(over),$(shot rv_a),$(tile),$(shot rv_b)" ||
+        { fail "$profile: the walk to the player's showcase and the rival's"; continue; }
     # the player's page: in Restomod the tile is there and a click on it opens the panel (the box changes); in Stock and Restored the screen is the original's: no tile, nothing opens
-    walk $profile "$player_page,$(over),$(shot pl_a),$(tile),$(shot pl_b)" || { fail "$profile: the walk to the player's showcase"; continue; }
     if [ $profile = restomod ]; then
         differ pl_a pl_b || fail "$profile: a click on the SETUP tile of the player's page opened nothing"
     else
         differ pl_a pl_b && fail "$profile: a click where SETUP was opened a panel on the player's page (the original screen has no tile)"
     fi
-    peek player
+    peek player 1
     # the rival's page: no tile in any profile, so the click in its place changes nothing
-    walk $profile "$rival_page,$(over),$(shot rv_a),$(tile),$(shot rv_b)" || { fail "$profile: the walk to the rival's showcase"; continue; }
     differ rv_a rv_b && fail "$profile: a click where SETUP was opened a panel on a rival's page"
-    peek rival
+    peek rival 2
 done
 
 [ "$failures" = 0 ] || exit 1
