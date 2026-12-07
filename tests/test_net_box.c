@@ -1,5 +1,6 @@
 /* The CD's games box as the Multiplayer screen uses it (net_host.c with join_only): no New, a race picked is given back and not joined,
- * who is in it shown at once, and with nothing found what to check after 10 s. */
+ * who is in it shown at once, and with nothing found what to check after 10 s. Its Cancel is the screen's CANCEL, and Up / Down walk the
+ * address line, the races and CANCEL round. */
 #include "game/frontend/net_host.h"
 #include "game/net/net_protocol.h"
 
@@ -26,6 +27,10 @@ typedef struct Fake {
     int pointed_at;           /* the clock at which the player moves it onto Cancel (0 never) */
     int queued;               /* a press made before the box was up, kept until forgotten */
     uint32_t down_from, down_to;   /* the button held in [from, to) */
+    int32_t point_x, point_y;      /* where pointed_at puts it (the screen's CANCEL when 0) */
+    int cancel_draws, cancel_lit;  /* the screen's CANCEL drawn, and lit at the last draw */
+    int box_cancel_lit;            /* the box's own Cancel drawn lit */
+    int with_address, address_asked, address_lit;
 } Fake;
 
 static Fake F;
@@ -48,7 +53,12 @@ static void clip(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c,
 static void xy(void *c, int32_t x, int32_t y) { (void)c; F.x = x, F.y = y; }
 static int32_t ticks(void *c) { (void)c; static uint32_t seen; const uint32_t d = F.clock - seen; seen = F.clock; return (int32_t)d; }
 static int32_t in_rect(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c; return F.x >= a && F.x < b && F.y >= d && F.y < e; }
-static const uint8_t *shape(void *c, int32_t bank, const char *tag) { (void)c, (void)bank, (void)tag; return F.list; }
+static const uint8_t *shape(void *c, int32_t bank, const char *tag)
+{
+    (void)c, (void)bank;
+    if (strcmp(tag, "Cacl") == 0) F.box_cancel_lit++;
+    return F.list;
+}
 static void blit(void *c, const uint8_t *s) { (void)c, (void)s; }
 static int32_t width(void *c, const char *text) { (void)c; return (int32_t)strlen(text) * 10; }
 static void fit(void *c, const char *text, int32_t x, int32_t y, int32_t w)
@@ -67,11 +77,13 @@ static void music(void *c)
     (void)c;
     F.clock += 2;
     F.pass++;
-    if (F.pointed_at != 0 && F.clock == (uint32_t)F.pointed_at) F.x = 0x222, F.y = 0x100;   /* on Cancel, not where the box put it */
+    if (F.pointed_at != 0 && F.clock == (uint32_t)F.pointed_at)   /* on the screen's CANCEL, not where the box put it */
+        F.x = F.point_x != 0 ? F.point_x : 600, F.y = F.point_y != 0 ? F.point_y : 470;
 }
 static int32_t key(void *c)
 {
     (void)c;
+    if (F.key_at >= F.key_count && F.pass > 20000) return ESCAPE;   /* the keys all given and the box still up: a test that fails ends */
     if (F.pass == 0 || F.pass % (F.every != 0 ? F.every : 40) != 0 || F.key_at >= F.key_count) return 0;
     F.pass++;
     return F.keys[F.key_at++];
@@ -79,6 +91,9 @@ static int32_t key(void *c)
 static int32_t host(void *c, const char *n) { (void)c, (void)n; F.hosted++; return 1; }
 static int32_t connect_to(void *c, const uint8_t *a) { (void)c, (void)a; F.connected++; return 1; }
 static void cover_new(void *c) { (void)c; F.covered++; }
+static void cancel(void *c, int lit) { (void)c; F.cancel_draws++, F.cancel_lit = lit; }
+static void address_line(void *c, int lit) { (void)c; F.address_lit = lit; }
+static int address(void *c) { (void)c; F.address_asked++; return 0; }
 static void status(void *c, int none) { (void)c; if (none) F.none++; else F.searching++; }
 static void players_fetch(void *c, const uint8_t *a)
 {
@@ -104,7 +119,8 @@ static int32_t run(const int *keys, int count, NetPick *pick, int join_only)
     NetHostOps ops = { picture_new, one, picture_shape, save, games, clip, xy, ticks, in_rect, one, one, shape, blit, one, width, fit,
                        blit, (void (*)(void *, int32_t, int32_t, int32_t))save, players_draw, none_, none_, none_, none_, none_, passed,
                        buttons, none_, music, key, none_, none_, one, host, connect_to, cover_new, status, players_fetch, info_draw,
-                       now, forget, NULL, NULL, NULL };
+                       now, forget, NULL, NULL, cancel, NULL };
+    if (F.with_address) ops.address_line = address_line, ops.address = address;
     NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick, .protocol = NET_PROTOCOL };
     F.keys = keys, F.key_count = count;
     return net_host_join(&st, &ops);
@@ -169,7 +185,7 @@ static void test_a_race_that_appears(void)
     CHECK(strcmp(pick.name, "EDGAR") == 0);
 }
 
-/* with the pointer moved onto Cancel, a race that shows up does not take it: a click or Enter meant for Cancel stays one */
+/* with the pointer moved onto CANCEL, a race that shows up does not take it: a click or Enter meant for Cancel stays one */
 static void test_a_race_does_not_take_the_pointer_away(void)
 {
     reset();
@@ -179,7 +195,7 @@ static void test_a_race_does_not_take_the_pointer_away(void)
     static const int KEYS[] = { ENTER };
     NetPick pick = { { 0 }, "" };
     CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);
-    CHECK_EQ_INT(F.x, 0x222);
+    CHECK_EQ_INT(F.x, 600);
 }
 
 static void test_a_long_name_is_cut(void)
@@ -228,6 +244,146 @@ static void test_a_click_on_the_open_box_picks(void)
     CHECK(strcmp(pick.name, "EDGAR") == 0);
 }
 
+/* the screen's CANCEL at the bottom right is the box's: the box's own is covered, never lit, and the keys and the pointer take the
+ * screen's */
+static void test_cancel_is_the_screens(void)
+{
+    reset();
+    static const int KEYS[] = { ESCAPE };
+    NetPick pick;
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);   /* none listed: it opens on CANCEL */
+    CHECK(F.cancel_draws > 0);
+    CHECK_EQ_INT(F.cancel_lit, 0);             /* the box closed: drawn out again */
+    CHECK_EQ_INT(F.box_cancel_lit, 0);
+    CHECK_EQ_INT(F.x, 560);                     /* the pointer on the screen's CANCEL */
+    CHECK_EQ_INT(F.y, 448);
+}
+
+static void test_cancel_lit_while_on_it(void)
+{
+    reset();
+    add_game("EDGAR");
+    F.every = 300;
+    static const int KEYS[] = { 0x4d00, ESCAPE };   /* Right: to CANCEL */
+    NetPick pick;
+    run(KEYS, 2, &pick, 1);
+    CHECK_EQ_INT(F.box_cancel_lit, 0);
+    CHECK_EQ_INT(F.x, 560);
+    CHECK_EQ_INT(F.y, 448);
+}
+
+/* Down from CANCEL goes to the first race, Up to the last */
+static void test_down_from_cancel_reaches_a_race(void)
+{
+    reset();
+    add_game("EDGAR"), add_game("MARTA");
+    static const int KEYS[] = { 0x4d00, DOWN, ENTER };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "EDGAR") == 0);
+}
+
+static void test_up_from_cancel_reaches_the_last_race(void)
+{
+    reset();
+    for (int i = 0; i < 10; i++) {
+        char name[8];
+        snprintf(name, sizeof name, "R%d", i);
+        add_game(name);
+    }
+    static const int KEYS[] = { 0x4d00, UP, ENTER };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "R9") == 0);     /* the list scrolled to it */
+}
+
+/* a race that appears while the player is on CANCEL is reached with Down */
+static void test_a_race_that_appears_is_reached_with_the_keys(void)
+{
+    reset();
+    F.games_after = 700;
+    F.every = 300;
+    static const int KEYS[] = { UP, DOWN, ENTER };   /* Up first: the player moved, so the race does not take the selection */
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "EDGAR") == 0);
+}
+
+/* Down past the last race, or Up past the first, goes to CANCEL */
+static void test_down_past_the_last_race_reaches_cancel(void)
+{
+    reset();
+    add_game("EDGAR"), add_game("MARTA");
+    static const int KEYS[] = { DOWN, DOWN, ENTER };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 0);
+    CHECK_EQ_INT(F.x, 560);
+}
+
+static void test_down_through_a_long_list(void)
+{
+    reset();
+    for (int i = 0; i < 10; i++) {
+        char name[8];
+        snprintf(name, sizeof name, "R%d", i);
+        add_game(name);
+    }
+    static int keys[10];
+    for (int i = 0; i < 9; i++) keys[i] = DOWN;
+    keys[9] = ENTER;
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(keys, 10, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "R9") == 0);
+}
+
+static void test_up_from_the_first_race_reaches_cancel(void)
+{
+    reset();
+    add_game("EDGAR");
+    static const int KEYS[] = { UP, ENTER };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 2, &pick, 1), 0);
+}
+
+/* with the address line: it is between CANCEL and the races */
+static void test_the_address_line_is_on_the_way(void)
+{
+    reset();
+    F.with_address = 1;
+    static const int KEYS[] = { DOWN, ENTER, ESCAPE };   /* none listed: CANCEL, then Down to the line */
+    NetPick pick;
+    CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 0);
+    CHECK_EQ_INT(F.address_asked, 1);
+
+    reset();
+    F.with_address = 1;
+    add_game("EDGAR");
+    static const int UP_KEYS[] = { UP, ENTER, ESCAPE };   /* from the first race Up to the line */
+    CHECK_EQ_INT(run(UP_KEYS, 3, &pick, 1), 0);
+    CHECK_EQ_INT(F.address_asked, 1);
+
+    reset();
+    F.with_address = 1;
+    add_game("EDGAR");
+    static const int ROUND[] = { UP, DOWN, ENTER };   /* and Down from it to the first race */
+    NetPick got = { { 0 }, "" };
+    CHECK_EQ_INT(run(ROUND, 3, &got, 1), 1);
+    CHECK(strcmp(got.name, "EDGAR") == 0);
+}
+
+/* a click on the screen's CANCEL leaves */
+static void test_a_click_on_the_screens_cancel_leaves(void)
+{
+    reset();
+    add_game("EDGAR");
+    F.pointed_at = 250;
+    F.down_from = 300, F.down_to = 320;
+    F.every = 600;
+    static const int KEYS[] = { ENTER };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);
+}
+
 int main(void)
 {
     test_a_press_from_before_picks_nothing();
@@ -239,5 +395,15 @@ int main(void)
     test_a_race_that_appears();
     test_a_race_does_not_take_the_pointer_away();
     test_a_long_name_is_cut();
+    test_cancel_is_the_screens();
+    test_cancel_lit_while_on_it();
+    test_down_from_cancel_reaches_a_race();
+    test_up_from_cancel_reaches_the_last_race();
+    test_a_race_that_appears_is_reached_with_the_keys();
+    test_down_past_the_last_race_reaches_cancel();
+    test_down_through_a_long_list();
+    test_up_from_the_first_race_reaches_cancel();
+    test_the_address_line_is_on_the_way();
+    test_a_click_on_the_screens_cancel_leaves();
     return TEST_REPORT();
 }

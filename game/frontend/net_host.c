@@ -1,5 +1,6 @@
 #include "game/frontend/net_host.h"
 
+#include "game/frontend/net_tiles.h"
 #include "game/frontend/text_fit.h"
 #include "game/net/net_protocol.h"
 #include "game/sys/port_log.h"
@@ -57,13 +58,28 @@ typedef struct Box {
     int moved;             /* the player moved the selection */
     int fetched;           /* who is in `of` was asked */
     int address;           /* the address line is there: it is the item NEW's place, and the key A */
+    int footer;            /* the item CANCEL is the screen's CANCEL */
     uint8_t of[NET_PICK_ADDRESS];
 } Box;
 
+/* port: the screen's CANCEL, the box's with `footer` */
+static NetTileRect footer_cancel(void) { return net_tile_rect(NET_TILE_CANCEL); }
+
+static int16_t spot_x(const Box *b, int16_t item) { return b->footer && item == CANCEL ? (int16_t)(footer_cancel().x + footer_cancel().w / 2) : SPOT_X[item]; }
+static int16_t spot_y(const Box *b, int16_t item) { return b->footer && item == CANCEL ? (int16_t)(footer_cancel().y + footer_cancel().h / 2) : SPOT_Y[item]; }
+
 /* port: the pointer still where move_to last put it for `item` */
-static int pointer_left_there(const NetHostOps *o, int16_t item)
+static int pointer_left_there(const Box *b, const NetHostOps *o, int16_t item)
 {
-    return o->pointer_in_rect(o->ctx, SPOT_X[item], SPOT_X[item] + 1, SPOT_Y[item], SPOT_Y[item] + 1) != 0;
+    return o->pointer_in_rect(o->ctx, spot_x(b, item), spot_x(b, item) + 1, spot_y(b, item), spot_y(b, item) + 1) != 0;
+}
+
+/* the pointer on the item CANCEL */
+static int on_cancel(const Box *b, const NetHostOps *o)
+{
+    if (!b->footer) return o->pointer_in_rect(o->ctx, 0x21f, 0x230, 0xde, 0x13b) != 0;
+    const NetTileRect r = footer_cancel();
+    return o->pointer_in_rect(o->ctx, r.x, r.x + r.w, r.y, r.y + r.h) != 0;
 }
 
 /* port: the address line's spot (the item NEW's in the join box) and the rectangle that takes a click */
@@ -74,7 +90,7 @@ enum { ADDR_SPOT_X = 366, ADDR_SPOT_Y = 124, ADDR_X0 = 356, ADDR_X1 = 560, ADDR_
 static void move_to(const Box *b, const NetHostOps *o)
 {
     if (b->address && b->selected == NEW) o->pointer_move_to(o->ctx, ADDR_SPOT_X, ADDR_SPOT_Y);
-    else o->pointer_move_to(o->ctx, SPOT_X[b->selected], SPOT_Y[b->selected]);
+    else o->pointer_move_to(o->ctx, spot_x(b, b->selected), spot_y(b, b->selected));
 }
 
 static void pick(Box *b, int16_t item)
@@ -119,7 +135,7 @@ static void follow(Box *b, const NetHostState *st, const NetHostOps *o)
         if (b->selected != NEW) pick(b, NEW);
     } else if (b->address && o->pointer_in_rect(o->ctx, ADDR_X0, ADDR_X1, ADDR_Y0, ADDR_Y1)) {
         if (b->selected != NEW) pick(b, NEW);
-    } else if (o->pointer_in_rect(o->ctx, 0x21f, 0x230, 0xde, 0x13b)) {
+    } else if (on_cancel(b, o)) {
         if (b->selected != CANCEL) pick(b, CANCEL);
     } else {
         for (int16_t i = 1; i <= ROWS; i++) {
@@ -142,7 +158,7 @@ static void item_lit(const Box *b, const NetHostState *st, const NetHostOps *o)
     if (b->selected == UP_ARROW) blit(st, o, "Arl1");
     else if (b->selected == DOWN_ARROW) blit(st, o, "Arl2");
     else if (b->selected == NEW && !b->address) blit(st, o, "Newl");
-    else if (b->selected == CANCEL) blit(st, o, "Cacl");
+    else if (b->selected == CANCEL && !b->footer) blit(st, o, "Cacl");
 }
 
 /* the eight rows from the scroll on, the picked one lit once the box is nearly open */
@@ -214,6 +230,7 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
         blit(st, o, "Box1");
         if (st->join_only) o->cover_new(o->ctx);
         item_lit(b, st, o);
+        if (b->footer) o->cancel(o->ctx, b->selected == CANCEL);
         o->text_select(o->ctx, 0);
         rows(b, st, o);
         if (st->join_only) {
@@ -263,7 +280,7 @@ static void ask_again(Box *b, const NetHostState *st, const NetHostOps *o)
     if (b->games->count != 0) port_log("mark:game_listed\n");   /* port: the test harness's guest waits for it before picking the game */
     if (sel >= 1 && sel <= ROWS && sel > b->games->count) b->selected = b->games->count != 0 ? b->games->count : CANCEL;
     /* port: a race that shows up in the join box is the one picked, unless the player went somewhere else */
-    if (st->join_only && !b->moved && b->selected == CANCEL && b->games->count != 0 && pointer_left_there(o, CANCEL)) b->selected = b->previous = 1, move_to(b, o);   /* the pointer with it: it lights what it is on */
+    if (st->join_only && !b->moved && b->selected == CANCEL && b->games->count != 0 && pointer_left_there(b, o, CANCEL)) b->selected = b->previous = 1, move_to(b, o);   /* the pointer with it: it lights what it is on */
     b->changed = 1;
 }
 
@@ -344,6 +361,45 @@ static void up_down(Box *b, uint16_t k, const NetHostOps *o)
     }
 }
 
+/* port, join_only: Up / Down walk the address line, the races (the list scrolled to keep the picked one shown) and CANCEL, round */
+static void to(Box *b, int16_t item)
+{
+    if (item != b->selected) b->previous = b->selected, b->selected = item;
+}
+
+static void to_race(Box *b, int32_t at)
+{
+    b->scroll = (int16_t)(at < b->scroll ? at : at >= b->scroll + ROWS ? at - ROWS + 1 : b->scroll);
+    to(b, (int16_t)(at - b->scroll + 1));
+}
+
+static void join_up_down(Box *b, uint16_t k, const NetHostOps *o)
+{
+    const int32_t count = b->games->count;
+    const int16_t s = b->selected;
+    if (s == UP_ARROW || s == DOWN_ARROW) {   /* the pointer's: they scroll, as the original's */
+        up_down(b, k, o);
+        return;
+    }
+    o->pointer_off(o->ctx);
+    if (s >= 1 && s <= ROWS) {
+        const int32_t at = b->scroll + s - 1 + (k == UP ? -1 : 1);
+        if (at >= 0 && at < count) to_race(b, at);
+        else to(b, k == UP && b->address ? NEW : CANCEL);
+    } else if (s == CANCEL && k == DOWN) {
+        if (b->address) to(b, NEW);
+        else if (count != 0) to_race(b, 0);
+    } else if (s == CANCEL) {
+        if (count != 0) to_race(b, count - 1);
+        else if (b->address) to(b, NEW);
+    } else if (k == DOWN) {   /* from the address line */
+        if (count != 0) to_race(b, 0);
+        else to(b, CANCEL);
+    } else {
+        to(b, CANCEL);
+    }
+}
+
 static void step_keys(Box *b, const NetHostState *st, const NetHostOps *o)
 {
     const uint16_t k = b->k;
@@ -353,6 +409,7 @@ static void step_keys(Box *b, const NetHostState *st, const NetHostOps *o)
         b->moved = 1;
         if (k == LEFT) left(b, st, o);
         else if (k == RIGHT) right(b, o);
+        else if (st->join_only) join_up_down(b, k, o);
         else up_down(b, k, o);
         move_to(b, o);
         b->changed = 1;
@@ -407,6 +464,7 @@ static void close_box(const Box *b, const NetHostState *st, const NetHostOps *o)
     o->deadline_set(o->ctx, WAIT);
     if (st->join_only) {   /* port: what was under the tile goes with the box */
         o->select(o->ctx, st->screen);
+        if (b->footer) o->cancel(o->ctx, 0);
         o->restore(o->ctx, o->picture_shape(o->ctx, b->under), 0, INFO_TOP);
         if (b->address) {
             o->restore(o->ctx, o->picture_shape(o->ctx, b->above), ADDR_PIC_X, ADDR_PIC_Y);
@@ -435,6 +493,7 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.under), 0, st->join_only ? INFO_TOP : 0xb9);
     ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.behind), 0x166, 0x6c);
     b.address = st->join_only && ops->address != NULL && ops->address_line != NULL;
+    b.footer = st->join_only && ops->cancel != NULL;
     if (b.address) {
         b.above = ops->picture_new(ops->ctx, ADDR_PIC_W, ADDR_PIC_H, 0);
         ops->save(ops->ctx, ops->picture_shape(ops->ctx, b.above), ADDR_PIC_X, ADDR_PIC_Y);

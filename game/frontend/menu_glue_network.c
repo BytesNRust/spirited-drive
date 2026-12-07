@@ -26,7 +26,7 @@
 enum { TOLD = 300, WHOLE = 256, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
 /* under the chosen tile, and in the empty games box */
 enum { INFO_X = 21, INFO_Y = 264, INFO_FIRST = 286, INFO_LINE = 18, INFO_NAMES = 8, STATUS_X = 0x18b, STATUS_Y = 0xb5 };
-enum { BOX_STRIP_X = 3, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
+enum { BOX_STRIP_X = 3, BOX_CANCEL_X = 185, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
 
 typedef struct Net {
     uint8_t palette[768];                         /* OPTIONS.QFS's, the clean background's */
@@ -160,23 +160,36 @@ static void fit(void *ctx, const char *text, int32_t x, int32_t y, int32_t w)
 }
 static void blit_masked(void *ctx, const uint8_t *s) { (void)ctx; ea_blit_masked(s); }
 
-/* New game's side of the box covered with the box's own top border, turned a quarter: hosting is the other tile */
-static void cover_new(void *ctx)
+/* a side of the box covered with the box's own top border, turned a quarter (and mirrored for the right side) */
+static void cover_side(const Net *n, int x0, int mirrored)
 {
-    const Net *const n = ctx;
     const uint8_t *const box = ea_shape(n->bank, "Box1");
     if (box == NULL || box[0] != FSH_TYPE_BITMAP) return;
     const int bw = box[4] | box[5] << 8, bh = box[6] | box[7] << 8;
     const int bx = (box[12] | box[13] << 8) & 0xfff, by = (box[14] | box[15] << 8) & 0xfff;
-    if (BOX_BORDER_X + BOX_BORDER_W > bw || BOX_STRIP_Y + BOX_STRIP_H > bh) return;
+    if (BOX_BORDER_X + BOX_BORDER_W > bw || BOX_STRIP_Y + BOX_STRIP_H > bh || x0 + BOX_STRIP_W > bw) return;
     int w, h;
     uint8_t *const to = video_target(&w, &h);
     for (int y = BOX_STRIP_Y; y < BOX_STRIP_Y + BOX_STRIP_H && by + y < h; y++)
-        for (int x = BOX_STRIP_X; x < BOX_STRIP_X + BOX_STRIP_W && bx + x < w; x++) {
+        for (int x = x0; x < x0 + BOX_STRIP_W && bx + x < w; x++) {
             const int along = ((y - BOX_BORDER_Y) % BOX_BORDER_W + BOX_BORDER_W) % BOX_BORDER_W;
-            const uint8_t c = box[16 + (size_t)x * bw + BOX_BORDER_X + along];
+            const int row = mirrored ? BOX_STRIP_X + (x0 + BOX_STRIP_W - 1 - x) : BOX_STRIP_X + (x - x0);
+            const uint8_t c = box[16 + (size_t)row * bw + BOX_BORDER_X + along];
             if (c != 255) to[(size_t)(by + y) * w + bx + x] = c;
         }
+}
+
+/* New game's side covered (hosting is the other tile), and Cancel's (the screen's CANCEL is the box's) */
+static void cover_new(void *ctx)
+{
+    cover_side(ctx, BOX_STRIP_X, 0);
+    cover_side(ctx, BOX_CANCEL_X, 1);
+}
+
+static void cancel(void *ctx, int lit)
+{
+    const Net *const n = ctx;
+    blit_own(NULL, ea_shape(n->bank, lit ? "Canl" : "Cand"));
 }
 
 static void status(void *ctx, int none)
@@ -275,7 +288,7 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
         picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
         shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
         show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
-        cover_new, status, players_fetch, info, now, forget, address_line, address, n };
+        cover_new, status, players_fetch, info, now, forget, address_line, address, cancel, n };
     compose(n, n->chosen, n->chosen);
     present();
     link_game.view = (int16_t)(watching != 0);
