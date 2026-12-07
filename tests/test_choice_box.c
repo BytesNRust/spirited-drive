@@ -2,6 +2,8 @@
  * The box is the same; what answers is not: Escape and the right button leave without a choice, no letter answers. */
 #include "game/frontend/yes_no_box.h"
 
+#include "game/frontend/host_port.h"
+
 #include "tests/test.h"
 
 #include <stdio.h>
@@ -137,8 +139,99 @@ static void test_yes_no_unchanged(void)
     CHECK_EQ_INT(yes_no_box("Sure?", 0, &p, &in, &OPS), 0);
 }
 
+/* port: the internet host's port under the second word; typed codes come one frame at a time, a 0 ends a frame */
+static struct {
+    const int *codes;
+    int count, at;
+} ft;
+
+static int32_t f_typed(void *ctx)
+{
+    (void)ctx;
+    return ft.at < ft.count ? ft.codes[ft.at++] : 0;
+}
+
+static int run_port(const int *keys, int count, const int *codes, int code_count, HostPortField *field)
+{
+    memset(&fk, 0, sizeof fk);
+    fk.keys = keys, fk.count = count;
+    ft.codes = codes, ft.count = code_count, ft.at = 0;
+    DialogPointer p = { 0, 0, 0, 0, 0, 0 };
+    const MessageBannerInputs in = { 7, NULL };
+    const ChoicePort port = { "Port:", field, f_typed };
+    return choice_box_port("Host a race", WORDS, &port, &p, &in, &OPS);
+}
+
+static void field_of(HostPortField *f, const char *text)
+{
+    host_port_field_clear(f);
+    for (const char *c = text; *c; c++) host_port_field_type(f, *c);
+}
+
+static int was_drawn(const char *text)
+{
+    for (int i = 0; i < fk.drawn_count; i++)
+        if (strcmp(fk.drawn[i], text) == 0) return 1;
+    return 0;
+}
+
+static void test_port_shown_under_the_second_word(void)
+{
+    HostPortField f;
+    field_of(&f, "9496");
+    const int keys[] = { 0, 0, KEY_ENTER };
+    CHECK_EQ_INT(run_port(keys, 3, NULL, 0, &f), 0);   /* Enter still takes the LAN first */
+    CHECK(was_drawn("Port: 9496"));
+    CHECK(strcmp(host_port_field_text(&f), "9496") == 0);
+}
+
+static void test_typing_replaces_the_port_and_selects_the_second(void)
+{
+    HostPortField f;
+    field_of(&f, "9496");
+    const int keys[] = { 0, 0, 0, KEY_ENTER };
+    const int codes[] = { 0, '2', '0', '0', '0', '0', 0 };   /* the drain's frame, then five digits in one frame */
+    CHECK_EQ_INT(run_port(keys, 4, codes, 7, &f), 1);
+    CHECK(strcmp(host_port_field_text(&f), "20000") == 0);
+    CHECK(was_drawn("Port: 20000"));
+}
+
+static void test_typed_before_the_box_is_dropped(void)
+{
+    HostPortField f;
+    field_of(&f, "9496");
+    const int keys[] = { 0, 0, KEY_ENTER };
+    const int codes[] = { '7', '7', 0 };   /* held over from the screen before: drained with the keys */
+    CHECK_EQ_INT(run_port(keys, 3, codes, 3, &f), 0);
+    CHECK(strcmp(host_port_field_text(&f), "9496") == 0);
+}
+
+static void test_backspace_and_letters(void)
+{
+    HostPortField f;
+    field_of(&f, "9496");
+    const int keys[] = { 0, 0, 0, 0, KEY_ESCAPE };
+    const int codes[] = { 0, 8, 0, 'a', '.', '1', 0 };   /* Backspace edits the port shown; letters and dots do nothing */
+    CHECK_EQ_INT(run_port(keys, 5, codes, 7, &f), -1);   /* Escape: the caller keeps the saved port */
+    CHECK(strcmp(host_port_field_text(&f), "9491") == 0);
+}
+
+static void test_an_arrow_back_to_the_first_after_typing(void)
+{
+    HostPortField f;
+    field_of(&f, "9496");
+    const int keys[] = { 0, 0, 0, KEY_LEFT, 0, KEY_ENTER };
+    const int codes[] = { 0, '3', 0 };
+    CHECK_EQ_INT(run_port(keys, 6, codes, 3, &f), 0);   /* typed, then the LAN: the caller does not take the port */
+}
+
 int main(void)
 {
+    test_port_shown_under_the_second_word();
+    test_typing_replaces_the_port_and_selects_the_second();
+    test_typed_before_the_box_is_dropped();
+    test_backspace_and_letters();
+    test_an_arrow_back_to_the_first_after_typing();
     test_enter_takes_the_first_first();
     test_an_arrow_then_enter_takes_the_second();
     test_escape_chooses_nothing();
