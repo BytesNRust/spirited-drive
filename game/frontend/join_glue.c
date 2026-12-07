@@ -47,14 +47,15 @@ static void words(const char *text, int32_t x, int32_t y, TextStyle style)
 
 static int32_t row_y(JoinItem item) { return join_screen_rect(item).y; }
 
-enum { FOOT_TEXT_Y = 441 };   /* the letters on the CD's CANCEL's line: its capitals rows 446..456 (measured on the Host and Join screens) */
+enum { FOOT_INK_X = 9, FOOT_TEXT_Y = 441 };   /* FOOT_INK_X: where the CD's DONE's ink starts on the other screens (measured on Controls Setup's) */
+/* FOOT_TEXT_Y: the letters on the CD's CANCEL's line: its capitals rows 446..456 (measured on the Host and Join screens) */
 
 void join_glue_foot_word(const char *word, int lit)
 {
     int left = 0, right = 0;
     if (!text_ink_x_scaled(word, UI_ITEM_NUM, UI_ITEM_DEN, &left, &right)) left = 0;
     text_select(lit ? TEXT_YELLOW : TEXT_RED);   /* red, yellow with the focus: Control Central's RACE, the other screens' DONE */
-    text_draw_smooth_no_rim(word, UI_FOOT_MARGIN - left, FOOT_TEXT_Y, UI_ITEM_NUM, UI_ITEM_DEN);   /* no white rim (owner) */
+    text_draw_smooth_no_rim(word, FOOT_INK_X - left, FOOT_TEXT_Y, UI_ITEM_NUM, UI_ITEM_DEN);   /* no white rim (owner) */
 }
 
 static void field(JoinItem item, NetText label, const char *value, int dim, JoinItem focus)
@@ -80,17 +81,17 @@ static void said(Say say)
 static void draw_all(Glue *g, JoinItem focus, int internet)
 {
     char ip[JOIN_IP_MAX + 1], port[JOIN_PORT_MAX + 1], key[JOIN_KEY_MAX + 1], type[32];
-    int ip_dim = 0, port_dim = 0;
+    int placeholder = 0;   /* the form's word for a value not typed yet: drawn cream all the same, as every value that can be edited (owner) */
     g->o->backdrop(g->o->ctx, focus == JOIN_ITEM_CANCEL);
     ea_select(ea_screen());
     const char *const kind = net_text_of(internet ? NET_TEXT_INTERNET : NET_TEXT_LAN, 0);
     if (focus == JOIN_ITEM_TYPE) snprintf(type, sizeof type, "< %s >", kind);   /* the arrows only on the row with the focus */
     else snprintf(type, sizeof type, "%s", kind);
     field(JOIN_ITEM_TYPE, NET_TEXT_CONNECTION_TYPE, type, 0, focus);
-    join_form_ip_shown(&form, ip, &ip_dim);
-    join_form_port_shown(&form, port, &port_dim);
-    field(JOIN_ITEM_IP, NET_TEXT_HOST_IP, ip, ip_dim, focus);
-    field(JOIN_ITEM_PORT, NET_TEXT_PORT, port, port_dim, focus);
+    join_form_ip_shown(&form, ip, &placeholder);
+    join_form_port_shown(&form, port, &placeholder);
+    field(JOIN_ITEM_IP, NET_TEXT_HOST_IP, ip, 0, focus);
+    field(JOIN_ITEM_PORT, NET_TEXT_PORT, port, 0, focus);
     if (internet) {
         join_form_key_shown(&form, key);
         field(JOIN_ITEM_KEY, NET_TEXT_KEY, key, 0, focus);
