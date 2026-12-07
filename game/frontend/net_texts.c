@@ -7,7 +7,8 @@
 
 #include <stdio.h>
 
-/* English, German; the three named ones as printf formats with one %s */
+/* English, German; the three named ones as printf formats with one %s. The internet race's words (HOST_WHERE on) are
+ * English in both columns until the game's translation is taken up as a whole. */
 static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_TITLE] = { "Multiplayer", "Mehrspieler" },
     [NET_TEXT_HOST] = { "Host a race", "Rennen er\x94" "ffnen" },
@@ -55,11 +56,11 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_CONNECTING] = { "Connecting...", NULL },
     [NET_TEXT_NOT_THERE] = { "No race at that address.", NULL },
     [NET_TEXT_NOT_THERE_CHECK] = { "Check the IP, the port, the key.", NULL },
-    [NET_TEXT_HOST_WHERE] = { "Where is the race played?", "Wo wird gefahren?" },
+    [NET_TEXT_HOST_WHERE] = { "Where is the race played?", "Where is the race played?" },
     [NET_TEXT_INVITE_PORT] = { "Port:", "Port:" },
-    [NET_TEXT_INVITE_KEY] = { "Key:", "Schl\x81" "ssel:" },
-    [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Einladung in die Zwischenablage kopiert." },
-    [NET_TEXT_INVITE_SEND] = { "Send it to your friends, with your public IP.", "Schick sie deinen Freunden, mit deiner \x94" "ffentlichen IP." },
+    [NET_TEXT_INVITE_KEY] = { "Key:", "Key:" },
+    [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Invitation copied to the clipboard." },
+    [NET_TEXT_INVITE_SEND] = { "Send it to your friends, with your public IP.", "Send it to your friends, with your public IP." },
 };
 
 const char *net_text_of(NetText id, int german)
