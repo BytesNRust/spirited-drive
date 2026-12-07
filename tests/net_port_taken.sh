@@ -34,7 +34,7 @@ grep -q held "$work/holder" || { echo "FAIL: the port $base was not taken" >&2; 
 
 # the way in: the boot picture and the title close themselves (no Esc a fixed time after the start or after the title: a late one finds the next screen already marked, and
 # its WAIT times out), the movie is skipped once its mark is there; Game Mode: Multiplayer, which says there is no network; Escape, Yes
-script="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60"
+script="0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60"
 script="$script,1500:DOWN,1000:ENTER,0:WAIT:mark:game_mode=no_network:60"
 script="$script,5000:ESC,0:WAIT:mark:yes_no:60,500:Y"   # the banner passes, Escape asks; the box drains keys sent before it reads them
 mkdir -p "$work/user"

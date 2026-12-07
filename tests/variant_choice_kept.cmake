@@ -6,13 +6,13 @@
 # it has the three again. Before the fix Options cleared them (config.dat's race settings read back) and Lost Vegas dropped the
 # mirror and the rally for every track after it.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
-# no Esc on the title: the walk waits for Game Mode's mark from its start (see menu_music_kept.cmake)
+# the boot screen and the title cut by a LEFT when the next mark has not come 1 s on (see menu_music_kept.cmake)
 # every click and pointer move already waits for a screen still for 0.7 s (TNFS_INPUT_SETTLE; it was 1.5 s), so their own delays are short; only the
 # Escape, a key, which waits for nothing, keeps its 3 s (73 s to 50 s in release, 83 s to 60 s in ASan)
 set(step 60)
 set(next_track "300:MOUSE:390:455,300:CLICK:390:455,300:MOUSE:330:405")
 set(card_right "300:CLICK:543:317")
-set(script "0:WAIT:mark:screen=game_mode:150,300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
+set(script "0:ELSE:LEFT:1,0:WAIT:mark:screen=title:150,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
 set(script "${script},500:TEXT:R,500:ENTER,0:WAIT:mark:screen=central:${step}")
 # the track screen: three tracks on (Coastal to Autumn Valley), the three switches on, Done
 set(script "${script},300:CLICK:400:320,0:WAIT:mark:screen=track_select:${step},${next_track},${next_track},${next_track}")
