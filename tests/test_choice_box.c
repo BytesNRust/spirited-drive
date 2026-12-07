@@ -16,6 +16,9 @@ static struct {
     int count, at, calls, buttons;
     char drawn[8][32];
     int drawn_count;
+    int32_t shadowed_x[8], boxed_x[8];   /* by drawn[]: the last x each text was drawn at, in the box and on the screen */
+    int32_t warp_x[4];                   /* the pointer's x at each warp */
+    int warps;
 } fk;
 
 static int32_t f_text_width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * 8; }
@@ -43,17 +46,22 @@ static const MessageBannerOps DRAW = { f_text_width, f_picture_new, f_picture_sh
                                        f_shade_set, f_polygon, f_colour, f_frame, f_nothing, f_text_select, f_text_centred, f_blit,
                                        f_blit_own, f_nothing, f_free, NULL };
 
-static void drawn(const char *text)
+static int drawn(const char *text)
 {
     for (int i = 0; i < fk.drawn_count; i++)
-        if (strcmp(fk.drawn[i], text) == 0) return;
+        if (strcmp(fk.drawn[i], text) == 0) return i;
     if (fk.drawn_count < 8) snprintf(fk.drawn[fk.drawn_count++], sizeof fk.drawn[0], "%s", text);
+    return fk.drawn_count - 1;
 }
-static void f_shadowed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y, drawn(text); }
-static void f_boxed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y, drawn(text); }
+static void f_shadowed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx, (void)y, fk.shadowed_x[drawn(text)] = x; }
+static void f_boxed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx, (void)y, fk.boxed_x[drawn(text)] = x; }
 static void f_poll(void *ctx, DialogPointer *p) { (void)ctx, (void)p; }
 static int32_t f_buttons(void *ctx, DialogPointer *p) { (void)ctx, (void)p; return fk.buttons; }
-static void f_warp(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; }
+static void f_warp(void *ctx, int32_t x, int32_t y)
+{
+    (void)ctx, (void)y;
+    if (fk.warps < 4) fk.warp_x[fk.warps++] = x;
+}
 static void f_mark(void *ctx, DialogPointer *p) { (void)ctx, p->mark_x = p->x, p->mark_y = p->y; }
 /* the script, a key per call; past its end Escape, so a box that never answers still ends (and the test sees the calls) */
 static int32_t f_key(void *ctx)
@@ -118,6 +126,46 @@ static void test_the_words_are_the_callers(void)
         yes |= strcmp(fk.drawn[i], "Yes") == 0 || strcmp(fk.drawn[i], "No") == 0;
     }
     CHECK(lan && internet && !yes);
+}
+
+static int drawn_at(const char *text)
+{
+    for (int i = 0; i < fk.drawn_count; i++)
+        if (strcmp(fk.drawn[i], text) == 0) return i;
+    return -1;
+}
+
+/* port: each word centred in its half of the box (0x154 wide, at 0x96), however long (the fake's text is 8 wide a letter); the pointer goes to the
+ * word's centre. The yes/no box keeps the original's places */
+static void test_the_words_are_centred_in_their_halves(void)
+{
+    const int keys[] = { 0, 0, KEY_RIGHT, 0, KEY_ESCAPE };
+    run(keys, 5);
+    const int lan = drawn_at("LAN"), internet = drawn_at("Internet");
+    CHECK(lan >= 0 && internet >= 0);
+    if (lan < 0 || internet < 0) return;
+    CHECK_EQ_INT(fk.shadowed_x[lan] + 3 * 8 / 2, 0x154 / 4);
+    CHECK_EQ_INT(fk.shadowed_x[internet] + 8 * 8 / 2, 0x154 * 3 / 4);
+    CHECK_EQ_INT(fk.boxed_x[lan], 0x96 + fk.shadowed_x[lan]);
+    CHECK_EQ_INT(fk.boxed_x[internet], 0x96 + fk.shadowed_x[internet]);
+    CHECK_EQ_INT(fk.warps, 2);
+    CHECK_EQ_INT(fk.warp_x[0], 0x96 + 0x154 / 4);
+    CHECK_EQ_INT(fk.warp_x[1], 0x96 + 0x154 * 3 / 4);
+
+    const int no[] = { 0, 0, KEY_ESCAPE };
+    memset(&fk, 0, sizeof fk);
+    fk.keys = no, fk.count = 3;
+    DialogPointer p = { 0, 0, 0, 0, 0, 0 };
+    const MessageBannerInputs in = { 7, NULL };
+    yes_no_box("Sure?", 0, &p, &in, &OPS);
+    const int yes_at = drawn_at("Yes"), no_at = drawn_at("No");
+    CHECK(yes_at >= 0 && no_at >= 0);
+    if (yes_at < 0 || no_at < 0) return;
+    CHECK_EQ_INT(fk.shadowed_x[yes_at], 0x3c);
+    CHECK_EQ_INT(fk.shadowed_x[no_at], 0xfa);
+    CHECK_EQ_INT(fk.boxed_x[yes_at], 0xd2);
+    CHECK_EQ_INT(fk.boxed_x[no_at], 0x190);
+    CHECK_EQ_INT(fk.warp_x[0], 420);   /* it starts on No */
 }
 
 /* the yes/no box itself answers as before */
@@ -238,5 +286,6 @@ int main(void)
     test_letters_do_not_answer();
     test_the_words_are_the_callers();
     test_yes_no_unchanged();
+    test_the_words_are_centred_in_their_halves();
     return TEST_REPORT();
 }
