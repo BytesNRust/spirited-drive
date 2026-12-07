@@ -183,36 +183,36 @@ On Windows, add the options to a shortcut's target, or run them from the game's 
 
 - `--net-port N`: the UDP port this machine uses, 9495 by default (a hosted race uses the **PORT** of the Host a race screen for its type); given, it is the port of every game.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8). `IP:PORT#KEY` joins an encrypted
-  game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
+  game (see [Over the internet](#over-the-internet)).
 - `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.
 
 The Join screen's **HOST IP** and **PORT** are kept for good; `--net-host` is for a run.
 
 Start the joiner with the host's address, then join from the list.
 
-### Over the internet (experimental)
+### Over the internet
 
-> **Experimental and very beta. The connection is not encrypted. You play at your own risk.**
-> Play only with people you trust, and close the forwarded port afterwards.
+> **Experimental and very beta. You play at your own risk.**
+> Play only with people you trust, and close the forwarded port when you have finished.
 
-You can join a game over the internet by typing the host's address. There is no server to find games: you need the
-host's public IP address (and port) from the host, and the host has to open the way in.
+An internet race is always encrypted with an invitation key: only players who have the key can join, or even get an
+answer from the host. There is no server to find races: the host sends the joiners an invitation, and the host's router
+must let them in. (LAN races, and `--net-host IP:PORT` without a key, are not encrypted.)
 
-1. The host's router must forward the game's UDP port (9495 by default; 15000 up to 0.15.0, so change the rule when you update) to the host's machine, and the host's firewall
-   must allow it. The game does not do this for you.
-2. Each joiner chooses **Join a race**, the type **INTERNET** (see [Join by address](#join-by-address)), types
-   `HOST_PUBLIC_IP` under **HOST IP**, the port under **PORT** and the host's key under **KEY** (or pastes the host's
-   whole invitation), and chooses **CONNECT**. The IP and port are kept in `net_join_internet.txt` in the player
-   folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
-3. When you have finished, remove the port forwarding on the router.
+#### Hosting
 
-Without an invitation key nothing is encrypted: the address you type and everything the game sends can be read on the
-way. Use one (below) for any game over the internet.
+1. Open the port on your router (see [below](#opening-the-port-on-the-hosts-router)). You do this once.
+2. Multiplayer, **Host a race**, and **Internet** when the game asks where the race is played. The race opens on UDP
+   port 9496 (LAN races use 9495), with a new key.
+3. The game shows the invitation (port and key) and copies it to the clipboard. Send it to the joiners by a private
+   channel, with your public IP address.
+4. To see it again, choose **INVITE...** in Control Central. It is in the last free player box, or beside the title
+   when all 8 places are taken.
 
-### Encrypted games with an invitation key (command line)
+The key ends with the race. Going back to the main menu or quitting forgets it, and the next internet race has a new
+one.
 
-The host can protect a game with an invitation key. Then everything the game sends is encrypted, and only players who
-have the key can join or even get an answer from the host.
+#### Joining
 
 1. The host starts the game with `--net-key new`. The game prints the key on the terminal, for example
    `Invite key for this game: K7QM-2FXD-9RTA-HC4P`. (`--net-key K7QM-2FXD-9RTA-HC4P` reuses a key you already have.)
@@ -237,3 +237,58 @@ have the key can join or even get an answer from the host.
   invitation (port and key) on the clipboard, and it stays there after the game closes. A clipboard history, such as
   Windows' (and its sync between devices, when turned on), can keep it longer. Copy something else over it if that
   matters to you.
+1. Multiplayer, **Join a race** (or **Watch a race**), connection type **INTERNET**.
+2. Fill in **HOST IP**, **PORT** (9496 unless the host says otherwise) and **KEY**. Pasting a whole line
+   `IP:PORT#KEY` into any field fills all three.
+3. Choose **CONNECT**.
+
+The key is never written to disk, and only its last 4 characters are shown. Type or paste it in this screen, not on a
+command line: on a shared computer, other users can see a command line.
+
+#### Opening the port on the host's router
+
+Joiners do not need to change anything on their routers. The host does this once, and undoes it after playing:
+
+1. Find the host computer's local address (it usually starts with `192.168.` or `10.`):
+   - Windows: Settings, Network & internet, your connection (Wi-Fi or Ethernet), Properties: **IPv4 address**.
+   - macOS: System Settings, Wi-Fi (or Network), Details on your network: **IP address**.
+   - Linux: `ip -4 addr` in a terminal.
+2. Open the router's page in a browser (often `http://192.168.1.1` or `http://192.168.0.1`). The address and the
+   password are usually on a sticker on the router.
+3. Find the section called **Port Forwarding**, **Virtual Server**, **NAT** or **Applications**, and add a rule:
+   - Protocol: **UDP**
+   - External (public) port: **9496**
+   - Internal port: **9496**
+   - Internal (local) address: the host computer's address from step 1.
+4. Let the game through the host's firewall. On Windows, allow Spirited Drive when the firewall asks (Private and
+   Public networks). If it was refused, allow it in Windows Security, Firewall & network protection, Allow an app
+   through firewall. On macOS, allow incoming connections when asked.
+5. Find your public IP address: the router's status page shows it (WAN or Internet address), or search the web for
+   "what is my IP". Send it to the joiners with the invitation.
+
+If you start the game with `--net-port N`, forward port N instead of 9496.
+
+When you have finished, delete the rule on the router.
+
+#### If nobody can join
+
+- Check the rule: UDP (not TCP only), port 9496, and the host computer's current local address. That address can change
+  after a restart; many routers can reserve one address for a computer (often called a "DHCP reservation").
+- Some internet providers share one public address between many customers (CGNAT), and then a forwarded port does not
+  reach you. This is the case if the public IP on the router's status page differs from the one the web shows, or if it
+  starts with `100.64` to `100.127`. Ask your provider for a public IP address, or let a joiner whose router can forward
+  the port host.
+- A joiner with a wrong key, or the wrong address or port, sees no race: the host does not answer anyone without the
+  key. Check the invitation.
+- `spirited-drive.log` (Customize Game, page 3, Open the log folder) says on the host whether its port opened, and on
+  both sides what was sent and heard (lines starting `net:`).
+
+#### About the key
+
+- The key is never written to disk or to the log. Upper or lower case and the dashes do not matter.
+- A host with a key does not show up in LAN lists.
+- Someone on the way can drop or delay your packets, or make a joiner wait, but cannot read them, change them or join.
+- The invitation stays on the clipboard after the game closes, and a clipboard history (such as Windows', and its sync
+  between devices when turned on) can keep it longer. Copy something else over it if that matters to you.
+- Command line: `--net-key new` hosts every race of that run with a new key, printed on the terminal, and
+  `--net-key KEY` reuses one. On a shared computer, other users can see a key given on the command line.
