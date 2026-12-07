@@ -19,9 +19,7 @@
 69.3 stock_screens_golden_stock
 69.0 net_track_guard_9
 66.9 content_menus_own
-64.8 net_track_guard_0xffff
 64.7 car_card_menus_replays
-64.7 net_track_guard_15
 64.4 car_card_menus_names
 62.6 net_leave_central_host
 61.8 track_menus_race

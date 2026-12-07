@@ -5,8 +5,6 @@
 70.6 variant_choice_kept
 59.9 stock_screens_golden_stock
 52.5 net_track_guard_9
-52.4 net_track_guard_0xffff
-52.3 net_track_guard_15
 51.5 net_tiles_walk
 47.5 boot_skip_chain_click
 46.2 content_menus_own

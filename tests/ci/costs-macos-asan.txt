@@ -7,11 +7,9 @@
 131.2 car_tunnel_lamps_off_game
 126.1 tunnel_pool_lamps_game_AL1_day_in
 120.8 tunnel_pool_lamps_game_AL1_night_out
-119.5 net_track_guard_15
 118.9 reflectors_day_weather_game
 113.5 tunnel_pool_lamps_game_AL3_night_out
 113.1 tunnel_pool_lamps_game_AL3_day_out
-112.2 net_track_guard_0xffff
 109.1 variant_choice_kept
 104.5 tunnel_pool_lamps_game_AL3_night_in
 104.3 stock_screens_golden_stock
