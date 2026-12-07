@@ -57,6 +57,7 @@ through() {
         [ $first -eq 1 ] && printf ',300:ENTER'
         first=0
     done
+    printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # the last screen's Enter again after 5 s if the race has not ended (one too early is not taken), then its end: left there, the game would wait out the original's 120 s deadline
 }
 give_up() {   # the mark the race logs once it runs ($1), then the pause menu's Quit and Enter through the results (a race given up: its one)
     echo "0:WAIT:mark:$1:120,8000:ESC,2000:UP,2000:ENTER,2000:Y$(through circuit)"
@@ -187,7 +188,7 @@ part_finish() {
     cp "$work/user/race_records.dat" "$work/records.before" 2>/dev/null || fail "the given-up race made no race_records.dat to compare"
     [ -e "$work/user/config.dat" ] && fail "a race with the piece wrote config.dat"
     echo "look.test-car=-,Blue" >> "$work/user/restomod.cfg"   # step 3: the paint picked in its gallery (the skin as it comes has masks)
-    script="0:WAIT:mark:results=circuit:240,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:120,300:ENTER,300:ENTER"   # its results, the best totals, then Continue on the menu after the race (left there, the game waits out the original's 120 s deadline)   # a race run to its finish: its results and the best totals
+    script="0:WAIT:mark:results=circuit:240,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60"   # its results, then the best totals: an Enter, again after 5 s if the race has not ended (one too early is not taken), and the race's end   # a race run to its finish: its results and the best totals
     # (the race's clock runs four times faster, TNFS_CLOCK_RATE: the same steps and result; no key is sent while it races)
     TNFS_CLOCK_RATE=4 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 300 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive TR1 --car test-car --type 0 >"$work/race.out" 2>"$work/err"
