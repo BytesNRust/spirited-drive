@@ -260,6 +260,11 @@ static void forget_keyed_host(void)
     net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, NULL));
 }
 
+int link_game_is_saved_host(const uint8_t *address)
+{
+    return L->ready && net_address_is(host_list.saved, address);
+}
+
 /* --- the menus' lists --- */
 
 static void block_free(void *ctx, uint8_t *p) { (void)ctx, free(p); }

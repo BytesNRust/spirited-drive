@@ -300,6 +300,13 @@ static int internet(void *ctx)
     return 1;
 }
 
+/* the race the address line's or the internet line's dialog took */
+static int saved_host(void *ctx, const uint8_t *address)
+{
+    (void)ctx;
+    return link_game_is_saved_host(address);
+}
+
 static void lan_address_back(void)
 {
     char kept[NET_ADDRESS_TEXT];
@@ -319,7 +326,7 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
         picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
         shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
         show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
-        cover_new, status, players_fetch, info, now, forget, address_line, address, cancel, internet_line, internet, n };
+        cover_new, status, players_fetch, info, now, forget, address_line, address, cancel, internet_line, internet, saved_host, n };
     lan_address_back();
     compose(n, n->chosen, n->chosen);
     present();

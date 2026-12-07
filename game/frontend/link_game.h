@@ -78,6 +78,9 @@ void link_game_host_key(const uint8_t key[10]);
  * dialog's, never saved) is asked encrypted: the drivers open are let go, as they are when a keyed line is dropped (its text wiped) */
 void link_game_saved_host(const char *address);
 
+/* port: 1 when `address` (a games list entry's, the UDP driver's) is that saved address's or invitation line's host; 0 with none */
+int link_game_is_saved_host(const uint8_t *address);
+
 /* 00475c14(0) while the network runs: the OS events, then the transport's services */
 void link_service(void);
 

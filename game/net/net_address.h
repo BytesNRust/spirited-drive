@@ -4,6 +4,7 @@
 #define TNFS_NET_ADDRESS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 enum {
     NET_ADDRESS_PORT = 15000,   /* the game's port, when none is given */
@@ -16,5 +17,9 @@ enum {
  * Returns 1 and writes the canonical "a.b.c.d:port" (or "a.b.c.d:port#K7QM-2FXD-9RTA-HC4P") to out, or returns 0 and leaves out an empty string.
  * Refused: anything else, a first number of 0 or 224 and up (not a host), ports out of 1..65535, leading zeros. */
 int net_address_parse(const char *text, size_t n, char out[NET_ADDRESS_TEXT]);
+
+/* 1 when `address` (the UDP driver's: the IP's four bytes, then the port's two, high first) is the host of `line`, a canonical line as
+ * net_address_parse writes it, with its key or not; 0 for any other line, "" and NULL included */
+int net_address_is(const char *line, const uint8_t address[6]);
 
 #endif

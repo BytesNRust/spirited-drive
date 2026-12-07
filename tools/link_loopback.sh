@@ -54,6 +54,8 @@
 # Environment:
 #   NET_KEY                an encrypted game: the host runs with --net-key NET_KEY (K7QM-2FXD-9RTA-HC4P) and every guest joins at 127.0.0.1:PORT#NET_KEY; the key must
 #                          appear in no log
+#   TYPED=1                with NET_KEY: the clients get no --net-host; each types the invitation in Join a race's Internet game dialog (the address, Down,
+#                          the key) and presses Enter once the race is listed: the cursor must have gone to it (Enter on the line opens the dialog again)
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
 #                          with the claims in TNFS_LINK_LOCKS, default $TMPDIR/tnfs_link_ports), so two runs on a machine, from any
@@ -378,7 +380,14 @@ for i in $(seq 1 $((clients + viewers))); do
         [ "$quit" = 1 ] && after_steps=""
         [ "$quit" = 1 ] && [ "$name" = client ] && after_steps="$quitting,$back"
     fi
-    run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+    host_arg="--net-host 127.0.0.1:$port${NET_KEY:+#$NET_KEY}"
+    if [ -n "${TYPED:-}" ] && [ -n "${NET_KEY:-}" ] && [ "$kind" = client ]; then   # the box opens on CANCEL with nothing listed: Down, Down to the internet line
+        typed="$(wait_for mark:network=join "$step_timeout"),1500:DOWN,1000:DOWN,1000:ENTER,$(wait_for mark:dialog=internet "$step_timeout"),500:TEXT:127.0.0.1:$port"
+        typed="$typed,500:DOWN,500:TEXT:${NET_KEY:0:10},300:TEXT:${NET_KEY:10},500:ENTER,$pick"
+        script=${script/#"$nav,1000:RIGHT,1000:ENTER,$pick"/"$nav,1000:RIGHT,1000:ENTER,$typed"}
+        host_arg=""
+    fi
+    run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) $host_arg &
 done
 if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
     await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; signal_children KILL "$(cat "$out/client/pid")"; } || ok=0

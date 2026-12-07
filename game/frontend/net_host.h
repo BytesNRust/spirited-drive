@@ -75,6 +75,9 @@ typedef struct NetHostOps {
     /* port, with the address line, both or neither: the line under it that asks for an internet game (a host address and its key) */
     void (*internet_line)(void *ctx, int lit);                /* drawn on each pass, lit when it is the picked item */
     int (*internet)(void *ctx);                               /* its dialog: 1 when a host was taken (the search starts over) */
+    /* port, or NULL: 1 when the race at `address` (a list entry's) is the host one of those dialogs took. Its race, once listed, is
+     * where the cursor goes, if the player is still on that line */
+    int (*saved_host)(void *ctx, const uint8_t *address);
     void *ctx;
 } NetHostOps;
 

@@ -32,6 +32,9 @@ typedef struct Fake {
     int box_cancel_lit;            /* the box's own Cancel drawn lit */
     int with_address, address_asked, address_lit;
     int with_internet, internet_asked, internet_lit;
+    int address_saves, internet_saves;   /* what the dialogs answer: 1 a host taken */
+    int saved_host;                      /* the first address byte of the race at the saved host (0: no such op) */
+    int more_after;                      /* the clock at which a second race, SAVED, shows up (0 never) */
 } Fake;
 
 static Fake F;
@@ -94,9 +97,10 @@ static int32_t connect_to(void *c, const uint8_t *a) { (void)c, (void)a; F.conne
 static void cover_new(void *c) { (void)c; F.covered++; }
 static void cancel(void *c, int lit) { (void)c; F.cancel_draws++, F.cancel_lit = lit; }
 static void address_line(void *c, int lit) { (void)c; F.address_lit = lit; }
-static int address(void *c) { (void)c; F.address_asked++; return 0; }
+static int address(void *c) { (void)c; F.address_asked++; return F.address_saves; }
 static void internet_line(void *c, int lit) { (void)c; F.internet_lit = lit; }
-static int internet(void *c) { (void)c; F.internet_asked++; return 0; }
+static int internet(void *c) { (void)c; F.internet_asked++; return F.internet_saves; }
+static int saved_host(void *c, const uint8_t *a) { (void)c; return a[0] == F.saved_host; }
 static void status(void *c, int none) { (void)c; if (none) F.none++; else F.searching++; }
 static void players_fetch(void *c, const uint8_t *a)
 {
@@ -114,6 +118,7 @@ static uint32_t now(void *c)
 {
     (void)c;
     if (F.games_after != 0 && F.clock >= (uint32_t)F.games_after && F.games.count == 0) add_game("EDGAR");
+    if (F.more_after != 0 && F.clock >= (uint32_t)F.more_after && F.games.count == 1) add_game("SAVED");
     return F.clock;
 }
 
@@ -122,9 +127,10 @@ static int32_t run(const int *keys, int count, NetPick *pick, int join_only)
     NetHostOps ops = { picture_new, one, picture_shape, save, games, clip, xy, ticks, in_rect, one, one, shape, blit, one, width, fit,
                        blit, (void (*)(void *, int32_t, int32_t, int32_t))save, players_draw, none_, none_, none_, none_, none_, passed,
                        buttons, none_, music, key, none_, none_, one, host, connect_to, cover_new, status, players_fetch, info_draw,
-                       now, forget, NULL, NULL, cancel, NULL, NULL, NULL };
+                       now, forget, NULL, NULL, cancel, NULL, NULL, NULL, NULL };
     if (F.with_address) ops.address_line = address_line, ops.address = address;
     if (F.with_internet) ops.internet_line = internet_line, ops.internet = internet;
+    if (F.saved_host != 0) ops.saved_host = saved_host;
     NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick, .protocol = NET_PROTOCOL };
     F.keys = keys, F.key_count = count;
     return net_host_join(&st, &ops);
@@ -435,6 +441,74 @@ static void test_a_click_on_the_internet_line(void)
     CHECK_EQ_INT(F.address_asked, 0);
 }
 
+/* a host taken in the address dialog: when its race shows up, the cursor goes to it, and Enter joins it */
+static void test_the_saved_hosts_race_is_picked(void)
+{
+    reset();
+    F.with_address = 1, F.address_saves = 1, F.saved_host = 1;
+    F.games_after = 1300;   /* after the dialog (the second key, at 1200) */
+    F.every = 300;
+    static const int KEYS[] = { DOWN, ENTER, ENTER, ESCAPE };   /* CANCEL, Down to the line, the dialog; Enter on what the cursor is on */
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 4, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "EDGAR") == 0);
+    CHECK_EQ_INT(F.address_asked, 1);
+}
+
+/* a LAN race already listed is not the one: the cursor waits for the saved host's */
+static void test_the_saved_host_not_another_race(void)
+{
+    reset();
+    F.with_address = 1, F.address_saves = 1, F.saved_host = 2;
+    add_game("LAN");
+    F.more_after = 1300;
+    F.every = 300;
+    static const int KEYS[] = { UP, ENTER, ENTER, ESCAPE };   /* from the race Up to the line, the dialog */
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 4, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "SAVED") == 0);
+}
+
+/* the internet dialog's host the same */
+static void test_the_internet_hosts_race_is_picked(void)
+{
+    reset();
+    F.with_address = F.with_internet = 1, F.internet_saves = 1, F.saved_host = 1;
+    F.games_after = 1900;   /* after the dialog (the third key, at 1800) */
+    F.every = 300;
+    static const int KEYS[] = { DOWN, DOWN, ENTER, ENTER, ESCAPE };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 5, &pick, 1), 1);
+    CHECK(strcmp(pick.name, "EDGAR") == 0);
+    CHECK_EQ_INT(F.internet_asked, 1);
+}
+
+/* a player who moved after the dialog keeps the cursor: back on the line, Enter opens the dialog again */
+static void test_a_move_after_the_dialog_keeps_the_cursor(void)
+{
+    reset();
+    F.with_address = F.with_internet = 1, F.address_saves = 1, F.saved_host = 1;
+    F.games_after = 2500;   /* after Down and Up */
+    F.every = 300;
+    static const int KEYS[] = { DOWN, ENTER, DOWN, UP, ENTER, ESCAPE };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 6, &pick, 1), 0);
+    CHECK_EQ_INT(F.address_asked, 2);
+}
+
+/* a dialog left with nothing taken: no race is waited for */
+static void test_nothing_taken_waits_for_nothing(void)
+{
+    reset();
+    F.with_address = 1, F.saved_host = 1;
+    F.games_after = 1300;
+    F.every = 300;
+    static const int KEYS[] = { DOWN, ENTER, ENTER, ESCAPE };
+    NetPick pick = { { 0 }, "" };
+    CHECK_EQ_INT(run(KEYS, 4, &pick, 1), 0);
+    CHECK_EQ_INT(F.address_asked, 2);
+}
+
 /* a click on the screen's CANCEL leaves */
 static void test_a_click_on_the_screens_cancel_leaves(void)
 {
@@ -471,6 +545,11 @@ int main(void)
     test_the_internet_line_is_under_the_address_line();
     test_the_internet_line_lit_and_only_with_the_address_line();
     test_a_click_on_the_internet_line();
+    test_the_saved_hosts_race_is_picked();
+    test_the_saved_host_not_another_race();
+    test_the_internet_hosts_race_is_picked();
+    test_a_move_after_the_dialog_keeps_the_cursor();
+    test_nothing_taken_waits_for_nothing();
     test_a_click_on_the_screens_cancel_leaves();
     return TEST_REPORT();
 }

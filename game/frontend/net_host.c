@@ -59,6 +59,7 @@ typedef struct Box {
     int fetched;           /* who is in `of` was asked */
     int address;           /* the address line is there: it is the item NEW's place, and the key A */
     int internet;          /* the internet line under it is there: the item INTERNET */
+    int16_t waiting;       /* the line (NEW or INTERNET) whose dialog took a host: its race, once listed, is where the cursor goes (0 none) */
     int footer;            /* the item CANCEL is the screen's CANCEL */
     uint8_t of[NET_PICK_ADDRESS];
 } Box;
@@ -98,6 +99,7 @@ static void move_to(const Box *b, const NetHostOps *o)
 
 static void pick(Box *b, int16_t item)
 {
+    b->waiting = 0;   /* port: the player went elsewhere */
     b->previous = b->selected;
     b->selected = item;
     b->changed = 1;
@@ -277,6 +279,23 @@ static void draw(Box *b, NetHostState *st, const NetHostOps *o)
     b->changed = 0;
 }
 
+static void to(Box *b, int16_t item);
+static void to_race(Box *b, int32_t at);
+
+/* port: the cursor, still on the line whose dialog took a host, goes to that host's race once it is listed */
+static void to_saved_host(Box *b, const NetHostOps *o)
+{
+    if (b->waiting == 0 || b->selected != b->waiting || o->saved_host == NULL) return;
+    for (int32_t at = 0; at < b->games->count; at++) {
+        if (o->saved_host(o->ctx, entry_of(b, at) + RACE_NET_GAME_ADDRESS)) {
+            b->waiting = 0;
+            to_race(b, at);
+            move_to(b, o);
+            return;
+        }
+    }
+}
+
 /* every 200 ticks the games asked again; a row past them goes to the last, or Cancel */
 static void ask_again(Box *b, const NetHostState *st, const NetHostOps *o)
 {
@@ -287,13 +306,15 @@ static void ask_again(Box *b, const NetHostState *st, const NetHostOps *o)
     if (sel >= 1 && sel <= ROWS && sel > b->games->count) b->selected = b->games->count != 0 ? b->games->count : CANCEL;
     /* port: a race that shows up in the join box is the one picked, unless the player went somewhere else */
     if (st->join_only && !b->moved && b->selected == CANCEL && b->games->count != 0 && pointer_left_there(b, o, CANCEL)) b->selected = b->previous = 1, move_to(b, o);   /* the pointer with it: it lights what it is on */
+    to_saved_host(b, o);
     b->changed = 1;
 }
 
 /* port: the address's dialog, or the internet game's; a saved address or a taken host starts the search over, as a box just opened */
-static void ask(Box *b, const NetHostOps *o, int (*dialog)(void *ctx))
+static void ask(Box *b, const NetHostOps *o, int (*dialog)(void *ctx), int16_t line)
 {
-    if (dialog(o->ctx)) b->empty_since = o->now(o->ctx), b->none = 0;
+    b->waiting = 0;
+    if (dialog(o->ctx)) b->empty_since = o->now(o->ctx), b->none = 0, b->waiting = line;
     b->changed = 1;
     o->forget(o->ctx);
 }
@@ -311,9 +332,9 @@ static void choose(Box *b, const NetHostState *st, const NetHostOps *o)
     } else if (b->selected >= 1 && b->selected <= ROWS) {
         if (b->scroll + b->selected <= b->games->count && !other_version(b, st, b->scroll + b->selected - 1)) b->done = 1;
     } else if (b->selected == NEW && b->address) {
-        ask(b, o, o->address);
+        ask(b, o, o->address, NEW);
     } else if (b->selected == INTERNET) {
-        ask(b, o, o->internet);
+        ask(b, o, o->internet, INTERNET);
     } else if (b->selected == NEW || b->selected == CANCEL) {
         b->done = 1;
     }
@@ -420,6 +441,7 @@ static void step_keys(Box *b, const NetHostState *st, const NetHostOps *o)
         b->done = 1;
     } else if (k == LEFT || k == RIGHT || k == UP || k == DOWN) {
         b->moved = 1;
+        b->waiting = 0;
         if (k == LEFT) left(b, st, o);
         else if (k == RIGHT) right(b, o);
         else if (st->join_only) join_up_down(b, k, o);
@@ -455,7 +477,7 @@ static void input(Box *b, NetHostState *st, const NetHostOps *o)
     }
     if (st->buttons == 2 && b->released) b->selected = CANCEL, b->armed = 1, b->k = ENTER;
     if (b->address && b->armed && (b->k == 'a' || b->k == 'A')) {
-        ask(b, o, o->address);
+        ask(b, o, o->address, NEW);
         b->armed = 0, b->released = 0, b->rest = 0, b->k = 0;
         o->ticks(o->ctx);
     } else if (b->k == SPACE || b->k == ENTER || (st->buttons != 0 && b->released)) choose(b, st, o);
