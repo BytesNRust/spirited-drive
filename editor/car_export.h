@@ -50,6 +50,12 @@ void car_export_folder_name(int index, char *out, size_t cap);
  * refused), or a file could not be read or written. */
 int car_export(const ExportSource *src, int index, const char *dir, char *why, size_t why_cap);
 
+/* car_export; `bare` 1: a car the game has no masks for is exported with none (the originals' kits, car_export_kit), where car_export refuses it */
+int car_export_with(const ExportSource *src, int index, const char *dir, int bare, char *why, size_t why_cap);
+
+/* 1 when car_export refuses the car only because the game has no masks for it (the Probe): car_export_with(.., bare 1) exports it */
+int car_export_bare(const ExportSource *src, int index);
+
 /* 1 when car_export of this car makes draft masks (the Warrior with none in the game's data) instead of copying the game's */
 int car_export_drafts(const ExportSource *src, int index);
 

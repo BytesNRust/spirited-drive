@@ -316,7 +316,8 @@ static int masks_folder(const ExportSource *src, const char *kind, const char *f
     return join(base, sizeof base, src->data, kind) && find_ci(base, folder, path, cap);
 }
 
-int car_export_available(const ExportSource *src, int index, char *why, size_t why_cap)
+/* car_export_available; `bare`: a car the game has no masks for is fine too (exported with none) */
+static int available(const ExportSource *src, int index, int bare, char *why, size_t why_cap)
 {
     const ExportCar *car = car_export_car(index);
     if (car == NULL) return fail(why, why_cap, "no such car");
@@ -326,7 +327,7 @@ int car_export_available(const ExportSource *src, int index, char *why, size_t w
         return fail(why, why_cap, "The game's files have no %s (looked in %s).", rel, src->cd[0] != '\0' ? src->cd : "nowhere");
     char **names;
     char dir[EXPORT_PATH];
-    if (drafted(car, src)) return 1;
+    if (drafted(car, src) || bare) return 1;
     if (!masks_folder(src, "car_masks", car->folder, dir, sizeof dir))
         return fail(why, why_cap, "The game has no masks for it (no car_masks/%s in %s): there is nothing to adjust.", car->folder, src->data);
     const int count = list_masks(dir, &names);
@@ -334,6 +335,14 @@ int car_export_available(const ExportSource *src, int index, char *why, size_t w
     free_names(names, count);
     if (count == 0) return fail(why, why_cap, "The game has no masks for it (car_masks/%s holds none): there is nothing to adjust.", car->folder);
     return 1;
+}
+
+int car_export_available(const ExportSource *src, int index, char *why, size_t why_cap) { return available(src, index, 0, why, why_cap); }
+
+int car_export_bare(const ExportSource *src, int index)
+{
+    char why[EXPORT_PATH + 160];
+    return !car_export_available(src, index, why, sizeof why) && available(src, index, 1, why, sizeof why);
 }
 
 void car_export_folder_name(int index, char *out, size_t cap)
@@ -538,7 +547,7 @@ static int draft_masks(const ExportCar *car, const char *cfm, const char *dir, c
 }
 
 /* a drivable car: its CFM, PDN and PBS under its own stem, the masks, the dash masks, the card */
-static int build_drivable(const ExportSource *src, const ExportCar *car, const char *dir, char *why, size_t why_cap)
+static int build_drivable(const ExportSource *src, const ExportCar *car, const char *dir, int bare, char *why, size_t why_cap)
 {
     char from[CAR_PIECE_FILES][CAR_PIECE_PATH], to[CAR_PIECE_FILES][CAR_PIECE_PATH], path[EXPORT_PATH], sub[EXPORT_PATH];
     car_piece_paths(car->file, from);
@@ -560,9 +569,10 @@ static int build_drivable(const ExportSource *src, const ExportCar *car, const c
     if (drafted(car, src)) {
         char cfm[EXPORT_PATH];
         if (!join(cfm, sizeof cfm, dir, to[0]) || !join(path, sizeof path, sub, car->folder) || !draft_masks(car, cfm, path, why, why_cap)) return 0;
-    } else {
-        if (!masks_folder(src, "car_masks", car->folder, found, sizeof found)) return fail(why, why_cap, "The game has no masks for it (car_masks/%s).", car->folder);
+    } else if (masks_folder(src, "car_masks", car->folder, found, sizeof found)) {
         if (!join(path, sizeof path, sub, leaf(found)) || !copy_masks(found, path, NULL, 0, why, why_cap)) return 0;
+    } else if (!bare) {
+        return fail(why, why_cap, "The game has no masks for it (car_masks/%s).", car->folder);
     }
     if (masks_folder(src, "dash_masks", car->file, found, sizeof found)) {   /* the dash masks go the way `car new` puts them: by the car's stem */
         if (!join(sub, sizeof sub, dir, "dash_masks") || !make_dirs(sub, why, why_cap)) return 0;
@@ -572,7 +582,7 @@ static int build_drivable(const ExportSource *src, const ExportCar *car, const c
 }
 
 /* a masks project: project.ini, the car's CFM kept to look at, the masks */
-static int build_masks(const ExportSource *src, const ExportCar *car, const char *dir, char *why, size_t why_cap)
+static int build_masks(const ExportSource *src, const ExportCar *car, const char *dir, int bare, char *why, size_t why_cap)
 {
     char rel[64], path[EXPORT_PATH], sub[EXPORT_PATH], found[EXPORT_PATH], cfm[64];
     if (!join(sub, sizeof sub, dir, "original") || !make_dirs(sub, why, why_cap)) return 0;
@@ -580,11 +590,16 @@ static int build_masks(const ExportSource *src, const ExportCar *car, const char
     if (!find_path_ci(src->cd, rel, found, sizeof found)) return fail(why, why_cap, "The game's files have no %s (looked in %s).", rel, src->cd);
     snprintf(cfm, sizeof cfm, "%s", leaf(found));
     if (!join(path, sizeof path, sub, cfm) || !copy_game_file(src, rel, path, NULL, 0, why, why_cap)) return 0;
-    if (!masks_folder(src, "car_masks", car->folder, found, sizeof found)) return fail(why, why_cap, "The game has no masks for it (car_masks/%s).", car->folder);
     char sizes[1024] = "", folder[64];
-    snprintf(folder, sizeof folder, "%s", leaf(found));
-    if (!join(sub, sizeof sub, dir, "car_masks") || !make_dirs(sub, why, why_cap)) return 0;
-    if (!join(path, sizeof path, sub, folder) || !copy_masks(found, path, sizes, sizeof sizes, why, why_cap)) return 0;
+    if (masks_folder(src, "car_masks", car->folder, found, sizeof found)) {
+        snprintf(folder, sizeof folder, "%s", leaf(found));
+        if (!join(sub, sizeof sub, dir, "car_masks") || !make_dirs(sub, why, why_cap)) return 0;
+        if (!join(path, sizeof path, sub, folder) || !copy_masks(found, path, sizes, sizeof sizes, why, why_cap)) return 0;
+    } else if (bare) {
+        snprintf(folder, sizeof folder, "%s", car->folder);   /* none: the kit starts with no masks */
+    } else {
+        return fail(why, why_cap, "The game has no masks for it (car_masks/%s).", car->folder);
+    }
     char id[48], ini[2048];
     car_export_folder_name((int)(car - CARS), id, sizeof id);
     const int n = snprintf(ini, sizeof ini,
@@ -593,18 +608,20 @@ static int build_masks(const ExportSource *src, const ExportCar *car, const char
     return join(path, sizeof path, dir, "project.ini") && write_file(path, (const uint8_t *)ini, (size_t)n, why, why_cap);
 }
 
+int car_export(const ExportSource *src, int index, const char *dir, char *why, size_t why_cap) { return car_export_with(src, index, dir, 0, why, why_cap); }
+
 int car_export_drafts(const ExportSource *src, int index)
 {
     const ExportCar *car = car_export_car(index);
     return car != NULL && drafted(car, src);
 }
 
-int car_export(const ExportSource *src, int index, const char *dir, char *why, size_t why_cap)
+int car_export_with(const ExportSource *src, int index, const char *dir, int bare, char *why, size_t why_cap)
 {
     const ExportCar *car = car_export_car(index);
     if (car == NULL) return fail(why, why_cap, "no such car");
     if (dir == NULL || dir[0] == '\0') return fail(why, why_cap, "no folder was given");
-    if (!car_export_available(src, index, why, why_cap)) return 0;
+    if (!available(src, index, bare, why, why_cap)) return 0;
     char tmp[EXPORT_PATH];
     if (snprintf(tmp, sizeof tmp, "%s.exporting", dir) >= (int)sizeof tmp) return fail(why, why_cap, "the path is too long: %s", dir);
     struct stat st;
@@ -614,7 +631,7 @@ int car_export(const ExportSource *src, int index, const char *dir, char *why, s
         remove_made(tmp, 0);
         return 0;
     }
-    const int ok = car->kind == EXPORT_DRIVABLE ? build_drivable(src, car, tmp, why, why_cap) : build_masks(src, car, tmp, why, why_cap);
+    const int ok = car->kind == EXPORT_DRIVABLE ? build_drivable(src, car, tmp, bare, why, why_cap) : build_masks(src, car, tmp, bare, why, why_cap);
     if (ok && rename(tmp, dir) != 0) {
         fail(why, why_cap, "cannot make %s: %s", dir, strerror(errno));
         remove_made(tmp, 0);
