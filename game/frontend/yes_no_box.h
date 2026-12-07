@@ -2,6 +2,7 @@
 #ifndef TNFS_YES_NO_BOX_H
 #define TNFS_YES_NO_BOX_H
 
+#include "game/frontend/host_port.h"
 #include "game/frontend/message_banner.h"
 
 #include <stdint.h>
@@ -49,5 +50,17 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
 /* port: the same box with the caller's two words in place of Yes / No (the second selected first): 0 for the first, 1 for the second,
  * -1 for Escape or the right button. No letter answers. */
 int choice_box(const char *title, const char *const words[2], DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops);
+
+/* port: Host a race's choice with the internet host's port under the second word, "<label> <port>" in a frame on a band the box
+ * grows by. A typed digit or Backspace (`typed`: platform.h's typed codes, 0 for none) edits the field and selects the second word; the
+ * first digit replaces the port shown. The box only edits the field: the caller commits it when the second word was chosen. */
+typedef struct {
+    const char *label;
+    HostPortField *field;
+    int32_t (*typed)(void *ctx);   /* YesNoOps's ctx */
+} ChoicePort;
+
+int choice_box_port(const char *title, const char *const words[2], const ChoicePort *port, DialogPointer *p, const MessageBannerInputs *in,
+                    const YesNoOps *ops);
 
 #endif
