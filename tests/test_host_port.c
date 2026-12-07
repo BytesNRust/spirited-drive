@@ -142,21 +142,21 @@ static void test_field_digits_only_five_at_most(void)
     CHECK(strcmp(host_port_field_text(&f), "2000") == 0);
 }
 
-static void test_field_commit_saves_a_change(void)
+static void test_field_port_does_not_save(void)   /* the caller saves it once the race opened on it */
 {
     HostPortField f;
     reset();
     host_port_field_init(&f);
     host_port_field_clear(&f);
     type(&f, "20000");
-    CHECK_EQ_INT(host_port_field_commit(&f), 20000);
-    CHECK_EQ_INT(writes, 1);
+    CHECK_EQ_INT(host_port_field_port(&f), 20000);
+    CHECK_EQ_INT(writes, 0);
+    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
+    CHECK_EQ_INT(host_port_save(host_port_field_port(&f)), 1);   /* the race opened: saved */
     CHECK_EQ_INT(host_port_saved(), 20000);
-    CHECK_EQ_INT(host_port_field_commit(&f), 20000);   /* committed again unchanged: no write */
-    CHECK_EQ_INT(writes, 1);
 }
 
-static void test_field_commit_bad_port_keeps_the_saved(void)
+static void test_field_bad_port_gives_the_saved(void)
 {
     HostPortField f;
     reset();
@@ -164,23 +164,11 @@ static void test_field_commit_bad_port_keeps_the_saved(void)
     host_port_field_init(&f);
     host_port_field_clear(&f);
     type(&f, "80");
-    CHECK_EQ_INT(host_port_field_commit(&f), 20000);
+    CHECK_EQ_INT(host_port_field_port(&f), 20000);
     CHECK(strcmp(host_port_field_text(&f), "20000") == 0);   /* the field shows the port the race uses */
     CHECK_EQ_INT(writes, 0);
     host_port_field_clear(&f);
-    CHECK_EQ_INT(host_port_field_commit(&f), 20000);   /* empty: the saved one */
-}
-
-static void test_field_commit_when_the_write_fails(void)
-{
-    HostPortField f;
-    reset();
-    host_port_field_init(&f);
-    host_port_field_clear(&f);
-    type(&f, "20000");
-    fail_writes = 1;
-    CHECK_EQ_INT(host_port_field_commit(&f), 20000);   /* this race still uses it; the next run has the old one */
-    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
+    CHECK_EQ_INT(host_port_field_port(&f), 20000);   /* empty: the saved one */
 }
 
 int main(void)
@@ -194,8 +182,7 @@ int main(void)
     test_write_fails();
     test_field_starts_with_the_saved_port();
     test_field_digits_only_five_at_most();
-    test_field_commit_saves_a_change();
-    test_field_commit_bad_port_keeps_the_saved();
-    test_field_commit_when_the_write_fails();
+    test_field_port_does_not_save();
+    test_field_bad_port_gives_the_saved();
     return TEST_REPORT();
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host a race's LAN / Internet choice walked in the game itself: Multiplayer, Host a race, Escape from the choice (back on the tiles),
-# Host a race again, Internet, a port typed under it (saved for the next race): the encrypted host opens on --net-port's port, the invitation box comes up (its key never reaches the log),
+# Host a race again, Internet, --net-port's port typed under it (saved for the next race once the race opened on it): the encrypted host opens on --net-port's port, the invitation box comes up (its key never reaches the log),
 # its Enter leaves for the race's screen, whose INVITE... shows it again; out of it, Host a race once more with LAN (the first word, Enter alone), out, and out of the game.
 # With HOST_INTERNET_SHOTS=DIR the screens are kept there as PPM pictures (HOST_INTERNET_ARGS="--german" for the German ones).
 # usage: tests/host_internet_walk.sh BUILD_DIR   (the folder holding tnfs; run from anywhere)
@@ -33,7 +33,7 @@ leave="4000:ESC,3000:$yes,0:WAIT:mark:net_back=exit:60"   # the race's screen le
 
 s="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
 s="$s,1000:ENTER,0:WAIT:mark:yes_no:60$(shot where),1000:ESC,0:WAIT:mark:host_where=back:60"
-s="$s,2000:ENTER,0:WAIT:mark:yes_no:60,1000:RIGHT$(shot where_internet),1000:TEXT:20000$(shot where_port),1000:ENTER,0:WAIT:mark:invitation:60$(shot invitation),1000:ENTER"
+s="$s,2000:ENTER,0:WAIT:mark:yes_no:60,1000:RIGHT$(shot where_internet),1000:TEXT:$base$(shot where_port),1000:ENTER,0:WAIT:mark:invitation:60$(shot invitation),1000:ENTER"
 s="$s,0:WAIT:mark:screen=central:60$(shot hosting),2000:CLICK:560:42,0:WAIT:mark:invitation copied=:60$(shot invite_again),1000:ENTER"
 s="$s$(shot hosting_after),$leave"   # INVITE... in the last box: the invitation again
 s="$s,3000:ENTER,0:WAIT:mark:yes_no:60,1000:ENTER,0:WAIT:mark:screen=central:60,$leave"
@@ -50,8 +50,8 @@ grep -q "mark:host_where=internet" "$log" || fail "Internet was not chosen"
 grep -q "mark:host_mode=internet port=$base\$" "$log" || fail "the internet race did not open on port $base: $(grep -a 'mark:host_mode' "$log" | head -1)"
 grep -q "mark:invitation copied=" "$log" || fail "no invitation box"
 [ "$(grep -c "mark:invitation copied=" "$log")" -ge 2 ] || fail "INVITE... did not show the invitation again"
-grep -q "mark:host_port=20000$" "$log" || fail "the typed port was not taken: $(grep -a 'mark:host_port' "$log" | head -1)"
-[ "$(cat "$work/user/net_host_port.txt" 2>/dev/null)" = 20000 ] || fail "the typed port was not saved"
+grep -q "mark:host_port=$base\$" "$log" || fail "the typed port was not taken: $(grep -a 'mark:host_port' "$log" | head -1)"
+[ "$(cat "$work/user/net_host_port.txt" 2>/dev/null)" = "$base" ] || fail "the typed port was not saved"
 grep -q "mark:host_where=lan" "$log" || fail "LAN was not the first word"
 grep -q "mark:host_mode=lan port=$base\$" "$log" || fail "the LAN race did not open on port $base"
 grep -q "encrypted game could not start" "$log" && fail "the encrypted host did not start"
