@@ -203,7 +203,8 @@ must let them in. (LAN races, and `--net-host IP:PORT` without a key, are not en
 
 1. Open the port on your router (see [below](#opening-the-port-on-the-hosts-router)). You do this once.
 2. Multiplayer, **Host a race**, and **Internet** when the game asks where the race is played. The race opens on UDP
-   port 9496 (LAN races use 9495), with a new key.
+   port 9496 (LAN races use 9495), with a new key. To use another port, type it under **Internet** (1024 to 65535)
+   before choosing it: the game keeps it for the next race.
 3. The game shows the invitation (port and key) and copies it to the clipboard. Send it to the joiners by a private
    channel, with your public IP address.
 4. To see it again, choose **INVITE...** in Control Central. It is in the last free player box, or beside the title
@@ -266,13 +267,14 @@ Joiners do not need to change anything on their routers. The host does this once
 5. Find your public IP address: the router's status page shows it (WAN or Internet address), or search the web for
    "what is my IP". Send it to the joiners with the invitation.
 
-If you start the game with `--net-port N`, forward port N instead of 9496.
+If you changed the port under **Internet**, forward that port instead of 9496, and send it in the invitation. (The
+advanced option `--net-port N` sets the port of every race of that run.)
 
 When you have finished, delete the rule on the router.
 
 #### If nobody can join
 
-- Check the rule: UDP (not TCP only), port 9496, and the host computer's current local address. That address can change
+- Check the rule: UDP (not TCP only), the race's port (9496 unless you changed it), and the host computer's current local address. That address can change
   after a restart; many routers can reserve one address for a computer (often called a "DHCP reservation").
 - Some internet providers share one public address between many customers (CGNAT), and then a forwarded port does not
   reach you. This is the case if the public IP on the router's status page differs from the one the web shows, or if it
