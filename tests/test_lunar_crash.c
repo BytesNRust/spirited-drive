@@ -107,12 +107,12 @@ int main(int argc, char **argv)
     if (file == NULL || tri_open(&tri, file, size) != TRI_OK) {
         printf("skip (no %s)\n", path);
         free(file);
-        return 0;
+        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
     }
     if (speed_lost(&tri, argv[1], 0, 0) == -1) {
         printf("skip (no car specs)\n");
         free(file);
-        return 0;
+        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
     }
     int ok = 1;
     ok &= check(&tri, argv[1], 0, "the player's car");
