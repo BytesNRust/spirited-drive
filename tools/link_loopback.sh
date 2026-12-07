@@ -40,6 +40,9 @@
 #             Restomod, and it plays in the host's); the host starts WARRIOR_WAIT ms (3000) after the client's last pick reached it (WARRIOR_CLIENT_LAG ms: the client's picks come that much later, a slow machine's)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
+# Every instance races with TNFS_REFRESH_HZ=30 (a player's setting: each race step drawn once, no frame between two steps): half the
+# drawing of the default 60, the same steps and standings (under ASan net_quit_join_after at CLOCK_RATE=4: 704 s to 515 s). HOST_ENV /
+# CLIENT_ENV can set another rate.
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
 # a click once the screen has stilled) and where one machine depends on another the script holds on a line the game logs
 # (platform_sdl3.c's WAIT; the "mark:..." lines): the guests start when the host logs mark:game_hosted (guest k+1 when mark:joined=k),
@@ -236,7 +239,7 @@ run() {  # name script port [args...]
     local video=dummy
     if [ "$name" = host ] && [ "$mode" = hostclose ] && pids_windows; then video=windows; extra="$extra SDL_RENDER_DRIVER=software"; fi
     set +e
-    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=$video SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_CLOCK_RATE="${CLOCK_RATE:-1}" \
+    env TNFS_REFRESH_HZ=30 $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=$video SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_CLOCK_RATE="${CLOCK_RATE:-1}" \
         TNFS_SHOT_DIR="$out/$name/shots" TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 "$overall" "$exe" ${GAME_ARGS:-} --user "$out/$name/mods/user" --net-port "$port" "$@" $more_args >"$out/$name/log" 2>&1 &
     local pid=$!
