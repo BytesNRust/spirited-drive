@@ -36,7 +36,8 @@ void host_port_field_type(HostPortField *f, int ch);   /* a digit at the end; an
 void host_port_field_backspace(HostPortField *f);
 const char *host_port_field_text(const HostPortField *f);
 
-/* The port the race is hosted on: the typed one when it is a port (saved when it changed), else the saved one, which the field then shows */
-int host_port_field_commit(HostPortField *f);
+/* The port to host on: the typed one when it is a port, else the saved one, which the field then shows. Nothing is saved here: the caller
+ * saves it (host_port_save) once the race has opened on it, so a port that could not be opened is not kept for the next race */
+int host_port_field_port(HostPortField *f);
 
 #endif
