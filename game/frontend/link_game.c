@@ -5,6 +5,7 @@
 #include "game/net/net_protocol.h"
 #include "game/net/net_room_wait.h"
 #include "game/platform/platform.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include "game/frontend/frontend.h"
 #include "game/frontend/link_sync.h"
@@ -248,11 +249,15 @@ static void startup_driver(void *ctx, uint32_t name) { (void)ctx, (void)name; }
 static void startup_services(void *ctx) { (void)ctx, link_service_first(); }
 
 static NetHostList host_list;   /* what rt.udp.hosts points to */
+static uint16_t lan_port;       /* the port link_game_init bound: the LAN's race */
+static int command_line_key;    /* link_game_host_key ran: every race is that encrypted one */
+static uint8_t internet_key[10];   /* Host a race's internet race (link_game_host_mode) */
 
 void link_game_init(uint16_t port, const char *const *hosts)
 {
     memset(L, 0, sizeof *L);
-    net_runtime_init(&L->rt, port != 0 ? port : LINK_PORT, net_host_list_init(&host_list, hosts), NULL, clock_ticks);
+    lan_port = port != 0 ? port : LINK_PORT, command_line_key = 0;
+    net_runtime_init(&L->rt, lan_port, net_host_list_init(&host_list, hosts), NULL, clock_ticks);
     L->rt.yield = runtime_yield, L->rt.accept = runtime_accept, L->rt.message = runtime_message;
     memcpy(L->game_guid, GAME_GUID, NET_GUID);
     L->games.services = &L->services;
@@ -270,6 +275,24 @@ void link_game_host_key(const uint8_t key[10])
     static uint8_t host_key[10];
     memcpy(host_key, key, sizeof host_key);
     L->rt.udp.host_key = host_key;
+    command_line_key = 1;
+}
+
+static void kill_service(void *ctx);
+
+int link_game_host_mode(uint16_t port, const uint8_t *key)
+{
+    if (command_line_key) return 0;
+    const uint16_t want = key != NULL ? port : lan_port;
+    const int same = key != NULL ? L->rt.udp.host_key == internet_key && memcmp(internet_key, key, sizeof internet_key) == 0
+                                 : L->rt.udp.host_key == NULL;
+    if (same && L->rt.udp.port == want) return 1;
+    kill_service(NULL);   /* the drivers open again as the next search or race asks */
+    crypto_wipe(internet_key, sizeof internet_key);
+    if (key != NULL) memcpy(internet_key, key, sizeof internet_key);
+    L->rt.udp.port = want;
+    L->rt.udp.host_key = key != NULL ? internet_key : NULL;
+    return 1;
 }
 
 static void kill_service(void *ctx);

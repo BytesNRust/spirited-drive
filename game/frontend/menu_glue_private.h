@@ -64,6 +64,7 @@ extern uint8_t menu_glue_screen_palette[PALETTE_PUT_BYTES];
 /* dialogs.c */
 void menu_glue_banner_wait(void *ctx, const char *text, int32_t time);
 int32_t menu_glue_yes_no(void *ctx, const char *text);
+int32_t menu_glue_choice(void *ctx, const char *text, const char *const words[2]);
 int32_t menu_glue_name_box(void *ctx, char *name);
 /* screens.c */
 int32_t menu_glue_network_found(void *ctx);

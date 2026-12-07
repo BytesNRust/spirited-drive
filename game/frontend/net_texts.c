@@ -55,6 +55,11 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_CONNECTING] = { "Connecting...", NULL },
     [NET_TEXT_NOT_THERE] = { "No race at that address.", NULL },
     [NET_TEXT_NOT_THERE_CHECK] = { "Check the IP, the port, the key.", NULL },
+    [NET_TEXT_HOST_WHERE] = { "Where is the race played?", "Wo wird gefahren?" },
+    [NET_TEXT_INVITE_PORT] = { "Port:", "Port:" },
+    [NET_TEXT_INVITE_KEY] = { "Key:", "Schl\x81" "ssel:" },
+    [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Einladung in die Zwischenablage kopiert." },
+    [NET_TEXT_INVITE_SEND] = { "Send it to your friends, with your public IP.", "Schick sie deinen Freunden, mit deiner \x94" "ffentlichen IP." },
 };
 
 const char *net_text_of(NetText id, int german)
