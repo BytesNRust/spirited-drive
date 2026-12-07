@@ -30,7 +30,7 @@ run() {   # run SCRIPT LOG
         TNFS_INPUT_SCRIPT="$1" timeout -k 5 240 "$exe" --user "$work/user" --net-port "$base" >"$2" 2>&1)
 }
 
-s1="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60"
+s1="0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60"
 s1="$s1,1000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"
 run "$s1" "$work/log1" || fail "run 1 status $?"
 printf 'profile=restomod\n' > "$work/user/port.cfg"; printf 'start=network\n' > "$work/user/restomod.cfg"   # the mode's file: the screen the game opens on

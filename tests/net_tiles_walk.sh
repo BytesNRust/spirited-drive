@@ -29,7 +29,7 @@ shot() { [ -n "$shots" ] && printf ',1500:SHOT:%s' "$1"; }
 yes=Y
 case " ${NET_TILES_ARGS:-} " in *" --german "*) yes=J ;; esac
 
-s="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
+s="0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
 s="$s$(shot host),1000:RIGHT$(shot join),1000:DOWN$(shot watch),1000:DOWN$(shot cancel),1000:UP,1000:UP"   # Up comes back to Join
 s="$s,1000:ENTER,0:WAIT:mark:network=join:60$(shot searching),12000:SHIFT$(shot none)"   # a key that does nothing: the 12 s pass
 s="$s,1000:ESC,3000:DOWN,1000:ENTER,0:WAIT:mark:network=watch:60$(shot watching),1000:ESC"
