@@ -61,7 +61,10 @@ static uint32_t read_word(void *ctx)
 static void put_word(void *ctx, int32_t player, int32_t word)
 {
     DriveCtx *c = ctx;
+    const int was = c->words.dropped != 0;
     input_put(&c->in->queues[player], (int16_t)word, &c->words);
+    if (!was && c->words.dropped != 0)   /* port: why a link race was given up, for a test run's failure report (tools/link_loopback.sh) */
+        port_log("net: race given up: player %d's input queue overran at clock %d\n", (int)player, (int)c->in->queues[player].clock);
 }
 
 static int take_word(void *ctx, int32_t player, uint32_t *control, int32_t slot)

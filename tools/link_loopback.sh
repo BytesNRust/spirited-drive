@@ -527,6 +527,9 @@ if [ "$fail" != 0 ]; then
         echo "GATE-LOG: link_loopback $mode: $name last lines ${last:-none}"
         nets=$(grep -a '^net' "$out/$name/log" 2>/dev/null | tail -n 5 | sed 's/$/ \/ /' | tr -d '\n' || true)
         echo "GATE-LOG: link_loopback $mode: $name net lines ${nets:-none}"
+        # why the machine gave a race up when it did (the game's "net: race given up:" lines; a peer idle too long shows as mark:net_lost)
+        gaveup=$(grep -a '^net: race given up\|^mark:net_lost' "$out/$name/log" 2>/dev/null | tail -n 3 | sed 's/$/ \/ /' | tr -d '\n' || true)
+        echo "GATE-LOG: link_loopback $mode: $name gave up ${gaveup:-never}"
         # how the machine ended: its own "exit:" line (a fixed word of the game's, "exit: clean" on a quit that ran its shutdown), and the status this script read for it: `wait` on the pid in $out/$name/pid,
         # which is the `timeout` that started the game, and timeout returns its child's status (124 when it timed it out): not the status of whatever signalled the game
         exitl=$(grep -a '^exit:' "$out/$name/log" 2>/dev/null | tail -n 1)

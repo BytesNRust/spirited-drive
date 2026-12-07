@@ -14,6 +14,7 @@
 #include "game/frontend/net_host.h"
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
+#include "game/sys/timer.h"
 #include "game/race/lobby_rules.h"
 
 #include <stdlib.h>
@@ -201,11 +202,17 @@ static void wait_sync(void *ctx) { wait_out(ctx), link_sync(), wait_in(ctx); }
 int32_t link_wait(int16_t stage)
 {
     link_entries_sync();
+    const int lost_before = menu_words.link_lost != 0;
+    const uint32_t start = timer_ticks();
     RaceNetWait w;
     wait_in(&w);
     const RaceNetWaitOps ops = { &w, wait_send, wait_service, wait_step, wait_drop, wait_sync };
     const int32_t r = race_net_wait(&ops, &w, stage);
     wait_out(&w);
+    /* port: why a link race was given up, once, for a test run's failure report (tools/link_loopback.sh) */
+    if (!lost_before && (r == 0 || menu_words.link_lost != 0))
+        port_log("net: race given up: the wait for stage %d %s after %u ticks\n", stage, r == 0 ? "failed" : "found the game lost",
+                 (unsigned)(timer_ticks() - start));
     return r;
 }
 

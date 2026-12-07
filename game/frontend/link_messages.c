@@ -68,6 +68,12 @@ static int32_t write(void *ctx, uint32_t link, const uint8_t *data, int32_t size
     return link_write(link, data, size);
 }
 
+/* port: why a link game was lost, once as it happens, for a test run's failure report (tools/link_loopback.sh) */
+static void lost_why(int16_t now, const char *why)
+{
+    if (menu_words.link_lost == 0 && now != 0) port_log("net: race given up: %s\n", why);
+}
+
 static void drop(void *ctx, int16_t slot) { (void)ctx, link_drop(slot); }
 
 void link_send(uint32_t link, const uint8_t *data, int32_t size)
@@ -78,6 +84,7 @@ void link_send(uint32_t link, const uint8_t *data, int32_t size)
     static const RaceNetSendOps ops = { NULL, write, drop };
     race_net_send(&ops, &s, link, data, size);
     if (s.dropped != menu_words.link_lost) {
+        lost_why(s.dropped, "a send to a link failed");
         menu_words.link_lost = s.dropped;
         if (s.dropped != 0 && menu_words.mode_menu == 0) net_return_lost();   /* port */
     }
@@ -91,6 +98,7 @@ static void send(void *ctx, uint32_t link, const uint8_t *data, int32_t size)
 
 static void drop_out(const RaceNetDrop *d)
 {
+    lost_why(d->dropped, "the last other player was dropped");
     L->unknown_4bc6ac = d->unknown_4bc6ac, menu_words.link_game = d->play, menu_words.link_lost = d->dropped;
     L->joined = d->joined, L->flags_a[8] = d->unknown_50a5bc, L->counts = d->counts;
     L->counted = d->counted;
@@ -253,6 +261,7 @@ static void lost_in(RaceNetLost *l)
 
 static void lost_out(const RaceNetLost *l)
 {
+    lost_why(l->dropped, "the transport reported a link lost");
     menu_words.link_lost = l->dropped, L->joined = l->joined, L->flags_a[8] = l->unknown_50a5bc, L->counts = l->counts;
     L->counted = l->counted;
 }
