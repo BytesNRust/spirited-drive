@@ -270,6 +270,7 @@ static void test_no_random_source_no_protected_game(void)
     CHECK(!net_seal_peers_hello(&none, 1000, a, hello, sizeof hello, reply, &rn));
 }
 
+/* a wrong answer does not end the wait; a guest without a link seals and opens nothing */
 static void test_a_wrong_answer_and_a_guest_without_a_link(void)
 {
     NetSealPeers h; NetSealGuest g; uint8_t a[NET_SEAL_ADDRESS], hello[NET_SEAL_HELLO_SIZE], reply[NET_SEAL_HELLO_SIZE], out[64], text[16];
@@ -281,11 +282,14 @@ static void test_a_wrong_answer_and_a_guest_without_a_link(void)
     CHECK_EQ_INT((int)net_seal_guest_seal(&g, text, 4, out), 0);
     net_seal_guest_hello(&g, hello);
     CHECK(net_seal_peers_hello(&h, 1000, a, hello, sizeof hello, reply, &rn));
-    reply[20] ^= 1;
-    CHECK(!net_seal_guest_answer(&g, reply, rn));
-    reply[20] ^= 1;
-    CHECK(!net_seal_guest_answer(&g, reply, rn));   /* the wait ended with the wrong one: only a new first message can be answered */
     CHECK_EQ_INT(net_seal_guest_open(&g, out, 40, text), -1);
+    reply[20] ^= 1;
+    CHECK(!net_seal_guest_answer(&g, reply, rn));   /* a forged answer (from the host's address) */
+    CHECK_EQ_INT((int)net_seal_guest_seal(&g, text, 4, out), 0);
+    reply[20] ^= 1;
+    CHECK(net_seal_guest_answer(&g, reply, rn));    /* changed nothing: the real one still links */
+    CHECK(!net_seal_guest_answer(&g, reply, rn));   /* and only once */
+    CHECK(net_seal_guest_seal(&g, text, 4, out) > 0);
 }
 
 static void test_wipe(void)

@@ -2,6 +2,7 @@
 #include "game/net/net_address.h"
 
 #include "game/net/net_invite.h"
+#include "monocypher.h"
 
 #include <stdio.h>
 
@@ -54,7 +55,7 @@ int net_address_parse(const char *text, size_t n, char out[NET_ADDRESS_TEXT])
     char key_text[NET_INVITE_TEXT + 1];
     const int keyed = i < n && text[i] == '#';
     if (keyed) {   /* the invite line: the key follows the address */
-        if (!net_invite_parse(key, text + i + 1, n - i - 1)) return 0;
+        if (!net_invite_parse(key, text + i + 1, n - i - 1)) { crypto_wipe(key, sizeof key); return 0; }
         net_invite_format(key_text, key);
         i = n;
     }
@@ -62,5 +63,7 @@ int net_address_parse(const char *text, size_t n, char out[NET_ADDRESS_TEXT])
 
     if (keyed) snprintf(out, NET_ADDRESS_TEXT, "%ld.%ld.%ld.%ld:%ld#%s", part[0], part[1], part[2], part[3], port, key_text);
     else snprintf(out, NET_ADDRESS_TEXT, "%ld.%ld.%ld.%ld:%ld", part[0], part[1], part[2], part[3], port);
+    crypto_wipe(key, sizeof key);   /* the key lives on only in the caller's line */
+    crypto_wipe(key_text, sizeof key_text);
     return 1;
 }

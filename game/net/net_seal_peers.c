@@ -141,9 +141,16 @@ int net_seal_guest_answer(NetSealGuest *g, const uint8_t *datagram, size_t n)
     if (!g->asking || !is_head(datagram, n, NET_SEAL_ANSWER) || n != NET_SEAL_HELLO_SIZE) return 0;
     size_t payload = 0;
     uint8_t none[1] = {0};
-    g->asking = 0;   /* a wrong answer ends the wait (and its keys): the next retry is a new first message */
-    if (!net_seal_hs_read2(&g->hs, datagram + NET_SEAL_HEAD, n - NET_SEAL_HEAD, none, &payload) || payload != 0) return 0;
-    net_seal_hs_split(&g->hs, 1, &g->link);
+    /* read on a copy: a forged answer changes nothing, the wait and its keys stay for the real one */
+    NetSealHs tried = g->hs;
+    if (!net_seal_hs_read2(&tried, datagram + NET_SEAL_HEAD, n - NET_SEAL_HEAD, none, &payload) || payload != 0) {
+        crypto_wipe(&tried, sizeof tried);
+        return 0;
+    }
+    g->asking = 0;
+    crypto_wipe(&g->hs, sizeof g->hs);
+    net_seal_hs_split(&tried, 1, &g->link);
+    crypto_wipe(&tried, sizeof tried);
     g->linked = 1;
     return 1;
 }

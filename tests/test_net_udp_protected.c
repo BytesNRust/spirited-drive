@@ -192,6 +192,23 @@ static void test_the_service_opens_protected_drivers(void)
     net_udp_service_close(&plain_service, plain_handle);
 }
 
+/* a keyed line given to a driver already open (the menu's address while the network runs) is not taken as a plain host: nothing goes to it */
+static void test_a_keyed_line_is_no_plain_host(void)
+{
+    NetUdp *const plain = net_udp_open(0), *const target = net_udp_open(0);
+    char text[NET_INVITE_TEXT + 1], line[96];
+    net_invite_format(text, KEY);
+    snprintf(line, sizeof line, "127.0.0.1:%u#%s", (unsigned)net_udp_port(target), text);
+    const char *const hosts[] = { line, NULL };
+    CHECK_EQ_INT(net_udp_set_hosts(plain, hosts), 0);
+    CHECK_EQ_INT(net_udp_add_host(plain, line), 0);
+    CHECK_EQ_INT(net_udp_hosts(plain), 0);
+    net_udp_find(plain, "anyone");
+    for (int i = 0; i < 20; i++) pause_ms(5);
+    CHECK_EQ_INT(net_udp_query(target), 0);
+    net_udp_close(plain), net_udp_close(target);
+}
+
 /* the host is closed and opened again on its port (a restart): it has no link; a guest that hears nothing asks again, and the game goes on */
 static void test_a_guest_links_again_with_a_restarted_host(void)
 {
@@ -232,6 +249,7 @@ int main(void)
     test_nothing_in_the_clear_gets_in_or_out();
     test_a_guest_talks_to_its_host_only();
     test_the_service_opens_protected_drivers();
+    test_a_keyed_line_is_no_plain_host();
     test_a_guest_links_again_with_a_restarted_host();
     return TEST_REPORT();
 }

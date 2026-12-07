@@ -177,7 +177,7 @@ static int parse_args(int argc, char **argv, Options *opt)
             size_t address_n = 0;
             const int keyed = net_invite_split(host, strlen(host), &address_n, key);   /* "IP:PORT#KEY": a guest of an encrypted game */
             if (keyed < 0) return bad_usage(argv[0]);
-            if (keyed > 0 && opt->has_net_key) return bad_usage(argv[0]);   /* a host of an encrypted game is not also a guest of one */
+            if (keyed > 0 && (opt->has_net_key || opt->keyed_host)) return bad_usage(argv[0]);   /* a host of an encrypted game is not also a guest of one; one keyed host */
             if (keyed > 0) opt->keyed_host = 1;
             opt->net_hosts[opt->net_host_count++] = host;
         } else if (strcmp(argv[i], "--net-key") == 0 && has_value && !opt->has_net_key && !opt->keyed_host &&
