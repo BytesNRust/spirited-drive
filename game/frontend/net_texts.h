@@ -19,6 +19,7 @@ typedef enum {
     NET_TEXT_ADDRESS, NET_TEXT_LIST_TITLE, NET_TEXT_ADDRESS_TITLE, NET_TEXT_NOT_ADDRESS, NET_TEXT_NO_CLIPBOARD,   /* join by address (addr_box.h) */
     NET_TEXT_HOST_WHERE, NET_TEXT_LAN, NET_TEXT_INTERNET,   /* Host a race: where the race is played */
     NET_TEXT_INVITE_PORT, NET_TEXT_INVITE_KEY, NET_TEXT_INVITE_COPIED, NET_TEXT_INVITE_SEND,   /* an internet race's invitation */
+    NET_TEXT_INVITE_BUTTON,   /* its button on Control Central, which shows it again */
     NET_TEXT_COUNT
 } NetText;
 

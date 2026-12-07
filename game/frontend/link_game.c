@@ -2,6 +2,7 @@
  * entries' hooks, the messages in and out, and the network menus' calls. */
 #include "game/frontend/link_game.h"
 #include "game/net/net_host_list.h"
+#include "game/net/net_invite.h"
 #include "game/net/net_protocol.h"
 #include "third_party/monocypher/monocypher.h"
 
@@ -239,6 +240,20 @@ void link_game_host_key(const uint8_t key[10])
 }
 
 static void kill_service(void *ctx);
+
+int link_game_inviting(void) { return L->rt.udp.host_key == internet_key && !command_line_key; }
+
+int link_game_invitation(char *out, size_t n, int german)
+{
+    if (n == 0) return 0;
+    out[0] = 0;
+    if (!link_game_inviting()) return 0;
+    char text[NET_INVITE_TEXT + 1];
+    net_invite_format(text, internet_key);
+    snprintf(out, n, "%s %u   %s %s", net_text_of(NET_TEXT_INVITE_PORT, german), (unsigned)L->rt.udp.port, net_text_of(NET_TEXT_INVITE_KEY, german), text);
+    crypto_wipe(text, sizeof text);
+    return 1;
+}
 
 int link_game_host_mode(uint16_t port, const uint8_t *key)
 {

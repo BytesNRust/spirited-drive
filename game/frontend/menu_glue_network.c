@@ -356,20 +356,18 @@ static int host_where(void *ctx)
 }
 
 /* port: an internet race's invitation, shown and put on the clipboard; the key leaves no other trace (not in the log) */
-static void invitation(void *ctx, uint16_t port, const uint8_t key[NET_INVITE_BYTES])
+void menu_glue_invitation(void *ctx)
 {
     const int german = resource_german();
-    char text[NET_INVITE_TEXT + 1], line[96], told[256];
-    net_invite_format(text, key);
-    snprintf(line, sizeof line, "%s %u   %s %s", net_text_of(NET_TEXT_INVITE_PORT, german), (unsigned)port,
-             net_text_of(NET_TEXT_INVITE_KEY, german), text);
+    char line[96], told[256];
+    if (!link_game_invitation(line, sizeof line, german)) return;
     const int copied = platform_set_clipboard_text(line);
     snprintf(told, sizeof told, "%s\n%s\n%s", line, net_text_of(copied ? NET_TEXT_INVITE_COPIED : NET_TEXT_NO_CLIPBOARD, german),
              net_text_of(NET_TEXT_INVITE_SEND, german));
     port_log("mark:invitation copied=%d\n", copied);
     pointer_forget_presses();
     menu_glue_banner_wait_secret(ctx, told, TOLD, "(the invitation)");
-    crypto_wipe(text, sizeof text), crypto_wipe(line, sizeof line), crypto_wipe(told, sizeof told);
+    crypto_wipe(line, sizeof line), crypto_wipe(told, sizeof told);
 }
 
 static int host_race(void *ctx)
@@ -393,7 +391,7 @@ static int host_race(void *ctx)
         return 0;
     }
     port_log("mark:host_mode=%s port=%u\n", link_game.rt.udp.host_key != NULL ? "internet" : "lan", (unsigned)link_game.rt.udp.port);   /* never the key */
-    if (internet && keyed) invitation(ctx, link_game.rt.udp.port, key);
+    if (internet && keyed) menu_glue_invitation(ctx);
     crypto_wipe(key, sizeof key);
     link_picked_name("");
     return told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL);

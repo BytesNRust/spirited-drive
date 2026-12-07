@@ -1,5 +1,6 @@
 /* Control Central (00432ff4): Enter, space or the left button on an item (00435120..004360bc). */
 #include "game/frontend/central_run.h"
+#include "game/frontend/central_invite.h"
 #include "game/frontend/car_list.h"
 #include "game/frontend/track_list.h"
 #include "game/frontend/showcase.h"
@@ -542,6 +543,7 @@ int central_select(CentralRun *r)
     case CC_RACE_TYPE: race_type_item(r); break;
     case CC_OPTIONS: menu_item(r, 1); break;
     case CC_CHAT: menu_item(r, 0); break;
+    case CC_INVITE: central_invite_open(r); break;
     case CC_CANCEL: cancel_item(r); break;
     case CC_RACE: return race_item(r);
     default: break;

@@ -48,6 +48,7 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_INVITE_KEY] = { "Key:", "Key:" },
     [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Invitation copied to the clipboard." },
     [NET_TEXT_INVITE_SEND] = { "Send it to your friends, with your public IP.", "Send it to your friends, with your public IP." },
+    [NET_TEXT_INVITE_BUTTON] = { "INVITE...", "INVITE..." },
 };
 
 const char *net_text_of(NetText id, int german)
