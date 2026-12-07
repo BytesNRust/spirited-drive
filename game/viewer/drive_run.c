@@ -155,7 +155,14 @@ static int replay_exit_wanted(void)
 }
 
 /* port (test harness, env only): drive_clock_rate_of */
-static uint32_t clock_rate(void) { return drive_clock_rate_of(getenv("TNFS_CLOCK_RATE"), drive_link_on); }
+/* TNFS_NET_LOOPBACK=1, as net_udp.c reads it */
+static int net_loopback(void)
+{
+    const char *v = getenv("TNFS_NET_LOOPBACK");
+    return v != NULL && v[0] == '1' && v[1] == '\0';
+}
+
+static uint32_t clock_rate(void) { return drive_clock_rate_of(getenv("TNFS_CLOCK_RATE"), drive_link_on, net_loopback()); }
 
 static void run_service(void *ctx)
 {

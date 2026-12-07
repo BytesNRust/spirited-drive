@@ -2408,7 +2408,11 @@ if(NOT EMSCRIPTEN)
             if(quit_mode STREQUAL "pause")
                 set(quit_mode pausequit)
             endif()   # last_guest: lastguest
-            add_test(NAME net_quit_${quit_name} COMMAND env BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            set(quit_clock "")
+            if(quit_mode STREQUAL "joinafter")
+                set(quit_clock CLOCK_RATE=4)   # the three segments' clock four times faster (TNFS_CLOCK_RATE, loopback only): the same steps, a quarter of the wait (880 s to 285 s in release)
+            endif()
+            add_test(NAME net_quit_${quit_name} COMMAND env ${quit_clock} BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
             set(quit_timeout 1200)
             if(quit_mode STREQUAL "joinafter")
@@ -2422,7 +2426,11 @@ if(NOT EMSCRIPTEN)
             list(GET three 0 three_name)
             list(GET three 1 three_mode)
             list(GET three 2 three_port)
-            add_test(NAME net_three_${three_name} COMMAND env CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            set(three_clock "")
+            if(three_mode STREQUAL "lostjoin")
+                set(three_clock CLOCK_RATE=4)   # as net_quit_join_after: the three segments' clock four times faster
+            endif()
+            add_test(NAME net_three_${three_name} COMMAND env ${three_clock} CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${three_mode} ${CMAKE_BINARY_DIR}/net_three_${three_name})
             set(three_timeout 1800)
             if(three_mode STREQUAL "lostjoin")
@@ -2439,7 +2447,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
         # the host's Warrior decides for the session (session_rules.h): its Warrior off, a guest whose own mode and level would offer it picks its car with the arrows and
         # they go past it (no car 11); on the build before it the guest reached it; the other two cases (the host's on, a Stock host) are tools/link_loopback_warrior.sh, by hand
-        add_test(NAME net_warrior_host_off COMMAND env WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1800
+        add_test(NAME net_warrior_host_off COMMAND env CLOCK_RATE=4 WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1800
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_off)
         set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 2700 RESOURCE_LOCK link_loopback)   # as the net_quit_ ones: a race under ASan on a loaded Mac took over 900 s, and on an Intel Mac's nightly over 1200 s (it ended with the race still running)
         foreach(leaver client:15340 host:15360)
