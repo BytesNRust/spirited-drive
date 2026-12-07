@@ -251,8 +251,9 @@ run() {  # name script port [args...]
     echo $? >"$out/$name/rc"
 }
 
-logged_marks() { grep -a "^$1" "$out/$2/log" 2>/dev/null | tr "\n" " " | cut -c1-120; }   # the lines a machine logged that start with $1, for a verdict that says what it saw
-logged() { local n; n=$(grep -ac "^$1" "$out/$2/log" 2>/dev/null || true); echo "${n:-0}"; }   # how many times a machine logged a line of its own (at the start of a line: the script's own "waiting for mark:..." lines do not count)
+logged_marks() { grep -a "^$1" "$out/$2/$counted" 2>/dev/null | tr "\n" " " | cut -c1-120; }   # the lines a machine logged that start with $1, for a verdict that says what it saw
+counted=log   # the log the counts read: the whole one while the run goes on, the one kept at its end (log.done) for the verdicts
+logged() { local n; n=$(grep -ac "^$1" "$out/$2/$counted" 2>/dev/null || true); echo "${n:-0}"; }   # how many times a machine logged a line of its own (at the start of a line: the script's own "waiting for mark:..." lines do not count)
 
 # waits (at most `limit` s) until `test` (a command) holds; false on a machine's step timing out, a machine's other failure, or the limit
 failed_step=""
@@ -329,7 +330,7 @@ host_gone() {
     if [ "$mode" = hostclose ]; then signal_children TERM "$(cat "$out/host/pid")"; else signal_children KILL "$(cat "$out/host/pid")"; fi
 }
 
-rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
+rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log "$out"/*/log.done   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
 machines=host
 # whatever way this script ends (the end, a failed step, ctest's TIMEOUT or an interrupt), no instance outlives it holding its ports
 # the guests first, then the host once they are gone (10 s at most): a host stopped first says goodbye, and a guest that hears it before its own TERM goes back
@@ -410,6 +411,14 @@ hostclose | hostkill) [ "$ok" = 1 ] && { await "every machine racing (mark:race_
 esac
 [ "$ok" = 1 ] && { await "the race to end on every machine" "$overall" done_all || ok=0; }
 
+# the verdicts count the lines each machine logged up to here (its complete lines, as log.done): stopping them makes more, a guest's goodbye
+# heard by the host while it waits for its guests to go (mark:net_others=, mark:banner=, mark:seats=), which no check is about
+for m in $machines; do
+    f="$out/$m/log" n=0
+    [ -f "$f" ] && n=$(($(wc -l < "$f")))
+    if [ "$n" -gt 0 ]; then head -n "$n" "$f" > "$out/$m/log.done"; else : > "$out/$m/log.done"; fi   # BSD head takes no -n 0
+done
+counted=log.done
 # stop what is still running (a finished race leaves the machines on the results screen)
 stop_machines
 wait
@@ -436,7 +445,7 @@ for name in $machines; do
     quit*)    [ "$ends" -ge 1 ] && [ "$rc" = 0 ] || verdict=FAIL ;;
     stay)     [ "$ends" -ge 1 ] || verdict=FAIL
               # back at Game Mode between Control Central and the race's end: that machine was dropped (the demo races that follow log race_over too)
-              awk '/^mark:screen=central/ { in_game = 1 } /^mark:race_over/ { exit } in_game && /^mark:screen=game_mode/ { exit 1 }' "$out/$name/log" || verdict=FAIL ;;
+              awk '/^mark:screen=central/ { in_game = 1 } /^mark:race_over/ { exit } in_game && /^mark:screen=game_mode/ { exit 1 }' "$out/$name/log.done" || verdict=FAIL ;;
     leavecentral)
               # the leaver goes one level up, to Multiplayer, saying nothing; the others: a guest whose host left is told so (and goes there too), a host
               # whose guest left stays in Control Central. Game Mode is not shown by anyone after Control Central.
@@ -451,12 +460,12 @@ for name in $machines; do
                   # the guest left and joined again: the host's seats, from its real bitmap, were one each time (a seat of the one who left still held would make two)
                   [ "$(logged mark:seats=1 host)" -ge 2 ] && [ "$(logged mark:seats=2 host)" = 0 ] || verdict=FAIL
               fi
-              ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL ;;
+              ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log.done" || verdict=FAIL ;;
     kick)     # the host puts its guest out of the lobby: the guest goes one level up, to Multiplayer, saying nothing (it was Game Mode); the host stays
               [ "$ends" = 0 ] || verdict=FAIL
               if [ "$name" = host ]; then want=0; else want=1; [ "$(logged mark:net_back=kicked "$name")" = 1 ] || verdict=FAIL; fi
               [ "$(logged mark:net_back= "$name")" = "$want" ] || verdict=FAIL
-              ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL ;;
+              ! awk '/^mark:screen=central/ { in_game = 1 } in_game && /^mark:screen=game_mode/ { found = 1 } END { exit !found }' "$out/$name/log.done" || verdict=FAIL ;;
     refused)  [ "$ends" = 0 ] || verdict=FAIL
               [ "$name" = host ] || [ "$(logged "$told" "$name")" -ge 1 ] || verdict=FAIL ;;
     lostjoin)
@@ -465,10 +474,10 @@ for name in $machines; do
               if [ "$name" = host ]; then
                   [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged "mark:joined=$humans" host)" -ge 1 ] || verdict=FAIL
                   # never three: the lost guest's seat was freed. Not exactly two yet: the staying guest's seat can age out in the reopened lobby (follow-up)
-                  last_seats=$(grep -a '^mark:seats=' "$out/host/log" | tail -n 1 | sed 's/^mark:seats=//')
+                  last_seats=$(grep -a '^mark:seats=' "$out/host/log.done" | tail -n 1 | sed 's/^mark:seats=//')
                   [ -n "$last_seats" ] && [ "$last_seats" -le "$clients" ] || verdict=FAIL
-                  grep -aq "^tnfs net: the seat of the guest in slot .* is free" "$out/host/log" || verdict=FAIL
-                  [ "$(logged mark:net_others= host)" = 1 ] && grep -aq "^mark:net_others=.*connection lost\." "$out/host/log" || verdict=FAIL
+                  grep -aq "^tnfs net: the seat of the guest in slot .* is free" "$out/host/log.done" || verdict=FAIL
+                  [ "$(logged mark:net_others= host)" = 1 ] && grep -aq "^mark:net_others=.*connection lost\." "$out/host/log.done" || verdict=FAIL
               fi
               [ "$name" != "$late" ] || [ "$(logged mark:screen=central "$late")" -ge 1 ] || verdict=FAIL
               [ "$name" = client ] || [ "$name" = "$late" ] || [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL ;;   # the late guest is told the game closed once the host is done: it is where it should be by then
@@ -479,7 +488,7 @@ for name in $machines; do
               # before the run stops it depends on the load (a loaded Mac, 2026-12-07), so that is allowed for it, any other way back is not; nobody else is sent back
               if [ "$name" = client2 ]; then
                   [ "$(logged mark:net_back= client2)" = 0 ] || { [ "$(logged mark:net_back=closed client2)" = 1 ] && [ "$(logged mark:net_back= client2)" = 1 ] &&
-                      awk '/^mark:screen=central/ { c = 1 } c && /^mark:net_back=closed/ { f = 1 } END { exit !f }' "$out/client2/log"; } || verdict=FAIL
+                      awk '/^mark:screen=central/ { c = 1 } c && /^mark:net_back=closed/ { f = 1 } END { exit !f }' "$out/client2/log.done"; } || verdict=FAIL
               else
                   [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL
               fi ;;
@@ -490,7 +499,7 @@ for name in $machines; do
               host) [ "$(logged "${ALONE_BANNER:-mark:banner=Player left. Others}" host)" = 1 ] && [ "$(logged "mark:banner=Connection Terminated" host)" = 0 ] || verdict=FAIL   # the host is told who went and that others can join
                     [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged mark:net_back= host)" = 0 ] || verdict=FAIL
                     [ "$(logged mark:joined=2 host)" -ge 1 ] || verdict=FAIL
-                    ! awk '/^mark:net_reopen/ { r = 1 } r && /^mark:screen=game_mode/ { f = 1 } END { exit !f }' "$out/host/log" || verdict=FAIL ;;
+                    ! awk '/^mark:net_reopen/ { r = 1 } r && /^mark:screen=game_mode/ { f = 1 } END { exit !f }' "$out/host/log.done" || verdict=FAIL ;;
               # the late guest sits in Central until the host quits, and the host's goodbye then sends it back ("closed"): whether that comes before the walk ends depends on the load, so a "closed" is allowed, any other way back is not
               client2) [ "$(logged mark:screen=central client2)" -ge 1 ] && [ "$(logged mark:net_back= client2)" = "$(logged mark:net_back=closed client2)" ] || verdict=FAIL ;;
               esac
@@ -498,7 +507,7 @@ for name in $machines; do
     guestkill)
               # the killed client says nothing; the others are told once who was lost
               if [ "$name" != client ]; then
-                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*$([ "$name" = host ] && echo "connection lost." || echo "left the race.")" "$out/$name/log" || verdict=FAIL
+                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*$([ "$name" = host ] && echo "connection lost." || echo "left the race.")" "$out/$name/log.done" || verdict=FAIL
                   [ "$ends" -ge 1 ] || verdict=FAIL
                   # a machine that stayed never gives a peer up (mark:net_lost): the lost guest is stood in for, and the race runs on for the others to its end
                   [ "$(logged mark:net_lost "$name")" = 0 ] || verdict=FAIL
@@ -512,7 +521,7 @@ for name in $machines; do
               [ "$mode" = hostclose ] && [ "$name" = host ] && [ "$rc" != 0 ] && verdict=FAIL
               [ "$mode" = pausequit ] && [ "$name" != client ] && [ "$ends" -lt 1 ] && verdict=FAIL
               # told once: Game Mode afterwards does not say it again
-              ! awk '/^mark:net_back=/ { back = 1 } back && /^mark:banner=Connection Terminated/ { found = 1 } END { exit !found }' "$out/$name/log" || verdict=FAIL
+              ! awk '/^mark:net_back=/ { back = 1 } back && /^mark:banner=Connection Terminated/ { found = 1 } END { exit !found }' "$out/$name/log.done" || verdict=FAIL
               ! grep -qa "bad TNFS_INPUT_SCRIPT" "$out/$name/log" || verdict=FAIL ;;
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
@@ -525,7 +534,7 @@ for name in $machines; do
         [ -z "$given_up" ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name gave its race up after $STALL's stall (${given_up#net: })"; }
     fi
     # a machine that gave its peer up (mark:net_lost: IDLE_LOST under load) ends its race cut off, and its "race over" line differs: only then is it not compared with the host's
-    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode$name" = lostjoinclient ] || [ "$name" = "$late" ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
+    [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode$name" = lostjoinclient ] || [ "$name" = "$late" ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log.done")" = "$(grep -a "race over" "$out/host/log.done")" ] || verdict=FAIL
     [ "$verdict" = PASS ] || fail=1
     echo "$name: $verdict (races ended $ends, rc $rc)"
     [ -z "$why_not" ] || { echo "FAIL: $why_not"; echo "GATE-LOG: link_loopback $mode: $why_not"; }
