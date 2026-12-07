@@ -111,39 +111,7 @@ int32_t menu_glue_yes_no(void *ctx, const char *text)
     return yes;
 }
 
-/* port: the same box with two words of the caller's: 0 the first, 1 the second, -1 none (Escape) */
-int32_t menu_glue_choice(void *ctx, const char *text, const char *const words[2])
-{
-    (void)ctx;
-    video_get_palette(banner_palette);
-    const MessageBannerInputs in = { ea_screen(), banner_palette };
-    int x, y;
-    pointer_position(&x, &y);
-    DialogPointer p = { pointer_active(), 0, x, y, x, y };
-    const YesNoOps ops = { &BANNER, shadowed, boxed, nothing, dialog_poll, dialog_show, dialog_buttons, click, move_to,
-                           dialog_mark, key, asking_service, sound, drain, &p };
-    const int32_t chosen = choice_box(text, words, &p, &in, &ops);
-    *pointer_active_word() = (int16_t)p.active;
-    return chosen;
-}
 static int32_t typed(void *ctx) { (void)ctx; return input_next_char(); }
-
-/* port: Host a race's choice with the internet host's port under the second word (yes_no_box.h): the field edited, not committed */
-int32_t menu_glue_choice_port(void *ctx, const char *text, const char *const words[2], const char *label, HostPortField *field)
-{
-    (void)ctx;
-    video_get_palette(banner_palette);
-    const MessageBannerInputs in = { ea_screen(), banner_palette };
-    int x, y;
-    pointer_position(&x, &y);
-    DialogPointer p = { pointer_active(), 0, x, y, x, y };
-    const YesNoOps ops = { &BANNER, shadowed, boxed, nothing, dialog_poll, dialog_show, dialog_buttons, click, move_to,
-                           dialog_mark, key, asking_service, sound, drain, &p };
-    const ChoicePort port = { label, field, typed };
-    const int32_t chosen = choice_box_port(text, words, &port, &p, &in, &ops);
-    *pointer_active_word() = (int16_t)p.active;
-    return chosen;
-}
 static int32_t pointer_poll(void *ctx) { (void)ctx; pointer_sync_from_os(); return pointer_read_buttons(); }
 
 /* 0043d4c0 for the name box: the menus' joystick button (a pad's button too, as the menus read it) in the state's joystick_key,

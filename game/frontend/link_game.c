@@ -313,7 +313,7 @@ int link_game_invitation(char *out, size_t n, int german)
 int link_game_host_mode(uint16_t port, const uint8_t *key)
 {
     if (command_line_key) return 0;
-    const uint16_t want = key != NULL && !command_line_port ? port : lan_port;
+    const uint16_t want = !command_line_port && port != 0 ? port : lan_port;   /* each type its own port; 0 the game's, --net-port always */
     const int same = key != NULL ? L->rt.udp.host_key == internet_key && memcmp(internet_key, key, sizeof internet_key) == 0
                                  : L->rt.udp.host_key == NULL;
     if (same && L->rt.udp.port == want) return 1;

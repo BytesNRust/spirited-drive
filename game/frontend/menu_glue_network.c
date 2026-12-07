@@ -8,7 +8,7 @@
 #include "game/frontend/config_bgnd.h"
 #include "game/frontend/content_dialog_glue.h"
 #include "game/frontend/join_glue.h"
-#include "game/frontend/host_port.h"
+#include "game/frontend/host_glue.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/mode_choices.h"
 #include "game/frontend/net_journey.h"
@@ -348,22 +348,6 @@ static int told_try(const char *role, const char *result, const char *found)
     return ok;
 }
 
-/* port: Host a race's question: 0 the LAN, 1 the internet (`port` its port: the one typed under it, else the saved one; not saved here),
- * -1 back */
-static int host_where(void *ctx, uint16_t *port)
-{
-    const int german = resource_german();
-    const char *const words[2] = { net_text_of(NET_TEXT_LAN, german), net_text_of(NET_TEXT_INTERNET, german) };
-    HostPortField field;
-    host_port_field_init(&field);
-    const int where = (int)menu_glue_choice_port(ctx, net_text_of(NET_TEXT_HOST_WHERE, german), words,
-                                                 net_text_of(NET_TEXT_INVITE_PORT, german), &field);
-    if (where == 1) *port = (uint16_t)host_port_field_port(&field);
-    port_log("mark:host_where=%s\n", where == 0 ? "lan" : where == 1 ? "internet" : "back");
-    if (where == 1) port_log("mark:host_port=%u\n", (unsigned)*port);   /* the field's; --net-port, when given, binds the race */
-    return where;
-}
-
 /* port: an internet race's invitation, shown and put on the clipboard; the key leaves no other trace (not in the log) */
 void menu_glue_invitation(void *ctx)
 {
@@ -379,24 +363,17 @@ void menu_glue_invitation(void *ctx)
     crypto_wipe(line, sizeof line), crypto_wipe(told, sizeof told);
 }
 
-static int host_race(void *ctx)
+/* HOST RACE on the Host a race screen: the race opened on `port`, an internet one with a new key (its invitation shown): 1 opened */
+static int host_open(void *ctx, int internet, uint16_t port)
 {
-    pointer_forget_presses();
-    link_game.view = 0;
-    uint16_t port = LINK_INTERNET_PORT;
-    const int where = host_where(ctx, &port);
-    if (where < 0) return 0;
     uint8_t key[NET_INVITE_BYTES];
-    const int internet = where == 1;
     if (internet && !net_random_fill(key, sizeof key)) {   /* no key, no internet race: nothing goes out in the clear */
         told_try("host", "host_failed", NULL);
-        menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
         return 0;
     }
     const int keyed = link_game_host_mode(port, internet ? key : NULL);
-    if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
+    if (link_games(0) == NULL) {   /* the port could not be opened (taken), or the service is lost */
         told_try("host", "host_failed", NULL);
-        menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
         crypto_wipe(key, sizeof key);
         return 0;
     }
@@ -408,11 +385,19 @@ static int host_race(void *ctx)
         return 0;
     }
     port_log("mark:host_mode=%s port=%u\n", link_game.rt.udp.host_key != NULL ? "internet" : "lan", (unsigned)link_game.rt.udp.port);   /* never the key */
-    if (internet && link_game.rt.udp.port == port) host_port_save(port);   /* bound: kept for the next race (one that failed to open is not) */
     if (internet && keyed) menu_glue_invitation(ctx);
     crypto_wipe(key, sizeof key);
     link_picked_name("");
     return told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL);
+}
+
+/* Host a race: the screen of the connection type, this machine's IP and the port, HOST RACE (host_glue.h) */
+static int host_race(void *ctx)
+{
+    pointer_forget_presses();
+    link_game.view = 0;
+    const HostGlueOps ops = { join_backdrop, join_present, host_open, ctx };
+    return host_glue_run(&ops);
 }
 
 static int join_race(void *ctx, const NetPick *pick, int watching)

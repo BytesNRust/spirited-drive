@@ -9,47 +9,62 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* one in-memory user file in place of the platform's storage */
-static char file_name[64];
-static uint8_t file_bytes[256];
-static size_t file_size;
-static int file_present, writes, fail_writes;
+/* two in-memory user files (the LAN's port, the internet's) in place of the platform's storage */
+typedef struct {
+    char name[64];
+    uint8_t bytes[256];
+    size_t size;
+    int present;
+} File;
+static File files[2];
+static int writes, fail_writes;
+static char file_name[64];   /* the last one written */
+
+static File *named(const char *name, int make)
+{
+    for (int i = 0; i < 2; i++)
+        if (files[i].present && strcmp(files[i].name, name) == 0) return &files[i];
+    if (!make) return NULL;
+    for (int i = 0; i < 2; i++)
+        if (!files[i].present) return snprintf(files[i].name, sizeof files[i].name, "%s", name), &files[i];
+    return NULL;
+}
 
 uint8_t *platform_read_user_file(const char *name, size_t *size)
 {
-    if (!file_present || strcmp(name, file_name) != 0) return NULL;
-    uint8_t *copy = malloc(file_size + 1);
-    memcpy(copy, file_bytes, file_size);
-    *size = file_size;
+    const File *const f = named(name, 0);
+    if (f == NULL) return NULL;
+    uint8_t *copy = malloc(f->size + 1);
+    memcpy(copy, f->bytes, f->size);
+    *size = f->size;
     return copy;
 }
 
 bool platform_write_user_file(const char *name, const uint8_t *data, size_t size)
 {
-    if (fail_writes || size > sizeof file_bytes) return false;
+    File *const f = fail_writes || size > sizeof files[0].bytes ? NULL : named(name, 1);
+    if (f == NULL) return false;
     snprintf(file_name, sizeof file_name, "%s", name);
-    memcpy(file_bytes, data, size);
-    file_size = size, file_present = 1, writes++;
+    memcpy(f->bytes, data, size);
+    f->size = size, f->present = 1, writes++;
     return true;
 }
 
 void platform_free_file(uint8_t *data) { free(data); }
 
-static void put(const char *text)
+static void put_in(const char *name, const char *text)
 {
-    snprintf(file_name, sizeof file_name, "%s", HOST_PORT_FILE);
-    file_size = strlen(text), file_present = 1;
-    memcpy(file_bytes, text, file_size);
+    File *const f = named(name, 1);
+    f->size = strlen(text), f->present = 1;
+    memcpy(f->bytes, text, f->size);
 }
+
+static void put(const char *text) { put_in(HOST_PORT_FILE, text); }
 
 static void reset(void)
 {
-    file_present = 0, file_size = 0, writes = 0, fail_writes = 0, file_name[0] = 0;
-}
-
-static void type(HostPortField *f, const char *text)
-{
-    for (const char *c = text; *c; c++) host_port_field_type(f, *c);
+    memset(files, 0, sizeof files);
+    writes = 0, fail_writes = 0, file_name[0] = 0;
 }
 
 static void test_parse(void)
@@ -69,28 +84,28 @@ static void test_parse(void)
 static void test_default_without_a_file(void)
 {
     reset();
-    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
+    CHECK_EQ_INT(host_port_saved(1), HOST_PORT_INTERNET);
     CHECK_EQ_INT(HOST_PORT_INTERNET, 9496);
 }
 
 static void test_saved_round_trip(void)
 {
     reset();
-    CHECK_EQ_INT(host_port_save(20000), 1);
+    CHECK_EQ_INT(host_port_save(1, 20000), 1);
     CHECK_EQ_INT(writes, 1);
-    CHECK_EQ_INT(host_port_saved(), 20000);
+    CHECK_EQ_INT(host_port_saved(1), 20000);
     CHECK(strcmp(file_name, HOST_PORT_FILE) == 0);
-    CHECK_EQ_INT(host_port_save(20000), 1);   /* unchanged: not written again */
+    CHECK_EQ_INT(host_port_save(1, 20000), 1);   /* unchanged: not written again */
     CHECK_EQ_INT(writes, 1);
-    CHECK_EQ_INT(host_port_save(9496), 1);   /* back to the default: written, so the next run has it too */
+    CHECK_EQ_INT(host_port_save(1, 9496), 1);   /* back to the default: written, so the next run has it too */
     CHECK_EQ_INT(writes, 2);
-    CHECK_EQ_INT(host_port_saved(), 9496);
+    CHECK_EQ_INT(host_port_saved(1), 9496);
 }
 
 static void test_default_not_written_without_a_change(void)
 {
     reset();
-    CHECK_EQ_INT(host_port_save(HOST_PORT_INTERNET), 1);   /* no file and the default: nothing changed */
+    CHECK_EQ_INT(host_port_save(1, HOST_PORT_INTERNET), 1);   /* no file and the default: nothing changed */
     CHECK_EQ_INT(writes, 0);
 }
 
@@ -98,18 +113,18 @@ static void test_bad_file_is_the_default(void)
 {
     reset();
     put("80\n");
-    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
+    CHECK_EQ_INT(host_port_saved(1), HOST_PORT_INTERNET);
     put("hello");
-    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
+    CHECK_EQ_INT(host_port_saved(1), HOST_PORT_INTERNET);
     put("30000\r\n");   /* edited by hand on Windows */
-    CHECK_EQ_INT(host_port_saved(), 30000);
+    CHECK_EQ_INT(host_port_saved(1), 30000);
 }
 
 static void test_bad_port_not_saved(void)
 {
     reset();
-    CHECK_EQ_INT(host_port_save(80), 0);
-    CHECK_EQ_INT(host_port_save(70000), 0);
+    CHECK_EQ_INT(host_port_save(1, 80), 0);
+    CHECK_EQ_INT(host_port_save(1, 70000), 0);
     CHECK_EQ_INT(writes, 0);
 }
 
@@ -117,58 +132,26 @@ static void test_write_fails(void)
 {
     reset();
     fail_writes = 1;
-    CHECK_EQ_INT(host_port_save(20000), 0);
-    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
+    CHECK_EQ_INT(host_port_save(1, 20000), 0);
+    CHECK_EQ_INT(host_port_saved(1), HOST_PORT_INTERNET);
 }
 
-static void test_field_starts_with_the_saved_port(void)
+static void test_lan_port_kept_apart(void)
 {
-    HostPortField f;
     reset();
-    put("12345\n");
-    host_port_field_init(&f);
-    CHECK(strcmp(host_port_field_text(&f), "12345") == 0);
-}
-
-static void test_field_digits_only_five_at_most(void)
-{
-    HostPortField f;
-    reset();
-    host_port_field_init(&f);
-    host_port_field_clear(&f);
-    type(&f, "2a0.0 0-01");
-    CHECK(strcmp(host_port_field_text(&f), "20000") == 0);   /* letters, dots, spaces dropped; a sixth digit too */
-    host_port_field_backspace(&f);
-    CHECK(strcmp(host_port_field_text(&f), "2000") == 0);
-}
-
-static void test_field_port_does_not_save(void)   /* the caller saves it once the race opened on it */
-{
-    HostPortField f;
-    reset();
-    host_port_field_init(&f);
-    host_port_field_clear(&f);
-    type(&f, "20000");
-    CHECK_EQ_INT(host_port_field_port(&f), 20000);
+    CHECK_EQ_INT(host_port_saved(0), HOST_PORT_LAN);
+    CHECK_EQ_INT(HOST_PORT_LAN, 9495);
+    CHECK_EQ_INT(host_port_save(0, HOST_PORT_LAN), 1);   /* the default, no file: nothing written */
     CHECK_EQ_INT(writes, 0);
-    CHECK_EQ_INT(host_port_saved(), HOST_PORT_INTERNET);
-    CHECK_EQ_INT(host_port_save(host_port_field_port(&f)), 1);   /* the race opened: saved */
-    CHECK_EQ_INT(host_port_saved(), 20000);
-}
-
-static void test_field_bad_port_gives_the_saved(void)
-{
-    HostPortField f;
-    reset();
-    put("20000\n");
-    host_port_field_init(&f);
-    host_port_field_clear(&f);
-    type(&f, "80");
-    CHECK_EQ_INT(host_port_field_port(&f), 20000);
-    CHECK(strcmp(host_port_field_text(&f), "20000") == 0);   /* the field shows the port the race uses */
-    CHECK_EQ_INT(writes, 0);
-    host_port_field_clear(&f);
-    CHECK_EQ_INT(host_port_field_port(&f), 20000);   /* empty: the saved one */
+    CHECK_EQ_INT(host_port_save(0, 20001), 1);
+    CHECK(strcmp(file_name, HOST_PORT_LAN_FILE) == 0);
+    CHECK_EQ_INT(host_port_saved(0), 20001);
+    CHECK_EQ_INT(host_port_saved(1), HOST_PORT_INTERNET);   /* each type its own */
+    CHECK_EQ_INT(host_port_save(1, 30001), 1);
+    CHECK_EQ_INT(host_port_saved(0), 20001);
+    CHECK_EQ_INT(host_port_saved(1), 30001);
+    put_in(HOST_PORT_LAN_FILE, "80\n");
+    CHECK_EQ_INT(host_port_saved(0), HOST_PORT_LAN);   /* below 1024: the default */
 }
 
 int main(void)
@@ -179,10 +162,7 @@ int main(void)
     test_default_not_written_without_a_change();
     test_bad_file_is_the_default();
     test_bad_port_not_saved();
+    test_lan_port_kept_apart();
     test_write_fails();
-    test_field_starts_with_the_saved_port();
-    test_field_digits_only_five_at_most();
-    test_field_port_does_not_save();
-    test_field_bad_port_gives_the_saved();
     return TEST_REPORT();
 }

@@ -65,8 +65,6 @@ extern uint8_t menu_glue_screen_palette[PALETTE_PUT_BYTES];
 void menu_glue_banner_wait(void *ctx, const char *text, int32_t time);
 void menu_glue_banner_wait_secret(void *ctx, const char *text, int32_t time, const char *logged);   /* the log tells `logged`, never `text` (a key) */
 int32_t menu_glue_yes_no(void *ctx, const char *text);
-int32_t menu_glue_choice(void *ctx, const char *text, const char *const words[2]);
-int32_t menu_glue_choice_port(void *ctx, const char *text, const char *const words[2], const char *label, HostPortField *field);
 int32_t menu_glue_name_box(void *ctx, char *name);
 /* screens.c */
 int32_t menu_glue_network_found(void *ctx);

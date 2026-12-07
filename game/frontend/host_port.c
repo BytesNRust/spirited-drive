@@ -19,42 +19,27 @@ int host_port_parse(const char *text, size_t n)
 }
 
 /* the file's port, or 0 when there is none or it holds no good port */
-static int file_port(void)
+static int file_port(int internet)
 {
     size_t size = 0;
-    uint8_t *data = platform_read_user_file(HOST_PORT_FILE, &size);
+    uint8_t *data = platform_read_user_file(internet ? HOST_PORT_FILE : HOST_PORT_LAN_FILE, &size);
     if (data == NULL) return 0;
     const int port = host_port_parse((const char *)data, size);
     platform_free_file(data);
     return port;
 }
 
-int host_port_saved(void)
+int host_port_saved(int internet)
 {
-    const int port = file_port();
-    return port != 0 ? port : HOST_PORT_INTERNET;
+    const int port = file_port(internet);
+    return port != 0 ? port : internet ? HOST_PORT_INTERNET : HOST_PORT_LAN;
 }
 
-int host_port_save(int port)
+int host_port_save(int internet, int port)
 {
     if (port < HOST_PORT_MIN || port > HOST_PORT_MAX) return 0;
-    if (port == host_port_saved()) return 1;
+    if (port == host_port_saved(internet)) return 1;
     char line[HOST_PORT_DIGITS + 2];
     const int len = snprintf(line, sizeof line, "%d\n", port);
-    return platform_write_user_file(HOST_PORT_FILE, (const uint8_t *)line, (size_t)len);
-}
-
-static void field_set(HostPortField *f, int port)
-{
-    f->len = snprintf(f->text, sizeof f->text, "%d", port);
-}
-
-void host_port_field_init(HostPortField *f) { field_set(f, host_port_saved()); }
-
-int host_port_field_port(HostPortField *f)
-{
-    const int typed = host_port_parse(f->text, (size_t)f->len);
-    const int port = typed != 0 ? typed : host_port_saved();
-    field_set(f, port);
-    return port;
+    return platform_write_user_file(internet ? HOST_PORT_FILE : HOST_PORT_LAN_FILE, (const uint8_t *)line, (size_t)len);
 }
