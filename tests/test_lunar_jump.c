@@ -81,14 +81,14 @@ int main(int argc, char **argv)
     if (file == NULL || tri_open(&tri, file, size) != TRI_OK) {
         printf("skip (no %s)\n", path);
         free(file);
-        return 0;
+        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
     }
     int exe_flights = 0, moon_flights = 0;
     const int exe = longest_flight(&tri, argv[1], 0, &exe_flights), moon = longest_flight(&tri, argv[1], 1, &moon_flights);
     free(file);
     if (exe < 0) {
         printf("skip (no car specs)\n");
-        return 0;
+        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
     }
     printf("longest flight: %d ticks with the exe's pull (%d flights), %d on the moon (%d)\n", exe, exe_flights, moon, moon_flights);
     return moon > exe && exe > 0 ? 0 : 1;
