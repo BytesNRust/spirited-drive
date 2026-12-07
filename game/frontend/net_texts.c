@@ -40,6 +40,13 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_ADDRESS_TITLE] = { "Join by address", "Per Adresse beitreten" },
     [NET_TEXT_NOT_ADDRESS] = { "Not an address: use IP or IP:PORT.", "Keine Adresse: IP oder IP:PORT." },
     [NET_TEXT_NO_CLIPBOARD] = { "No clipboard here.", "Keine Zwischenablage." },
+    [NET_TEXT_HOST_WHERE] = { "Where is the race played?", "Wo wird gefahren?" },
+    [NET_TEXT_LAN] = { "LAN", "LAN" },
+    [NET_TEXT_INTERNET] = { "Internet", "Internet" },
+    [NET_TEXT_INVITE_PORT] = { "Port:", "Port:" },
+    [NET_TEXT_INVITE_KEY] = { "Key:", "Schl\x81" "ssel:" },
+    [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Einladung in die Zwischenablage kopiert." },
+    [NET_TEXT_INVITE_SEND] = { "Send it to your friends, with your public IP.", "Schick sie deinen Freunden, mit deiner \x94" "ffentlichen IP." },
 };
 
 const char *net_text_of(NetText id, int german)

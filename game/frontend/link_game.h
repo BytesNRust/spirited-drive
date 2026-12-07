@@ -73,6 +73,14 @@ void link_game_init(uint16_t port, const char *const *hosts);
  * guests that prove it. After link_game_init, before the network runs. */
 void link_game_host_key(const uint8_t key[10]);
 
+/* port: an internet race's port unless the player chose another (Host a race, Internet) */
+enum { LINK_INTERNET_PORT = 9496 };
+
+/* port: Host a race's choice, before link_games opens the service again: with `key` (10 bytes, copied) the drivers opened next host an
+ * encrypted internet race on `port`; with NULL the LAN's race on the port link_game_init bound. A service open in another way is closed
+ * first; one already open this way stays. 0, and nothing changed, when the command line's key (link_game_host_key) rules. */
+int link_game_host_mode(uint16_t port, const uint8_t *key);
+
 /* port: the player's saved address ("a.b.c.d:port", net_address.h; "" or NULL none) is asked too, by every search from now on, beside the
  * direct hosts of link_game_init; a search under way asks it at its next ask */
 void link_game_saved_host(const char *address);
