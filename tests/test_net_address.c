@@ -138,8 +138,25 @@ static void test_invite_line(void)
     bad("203.0.113.7:#K7QM-2FXD-9RTA-HC4P");
 }
 
+/* a race's address in the list (the UDP driver's: the IP's four bytes, then the port's two, high first) against a saved line */
+static void test_the_race_at_a_line(void)
+{
+    static const uint8_t AT[6] = { 203, 0, 113, 7, 0x3a, 0x98 };   /* 203.0.113.7:15000 */
+    CHECK(net_address_is("203.0.113.7:15000", AT));
+    CHECK(net_address_is("203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P", AT));   /* the key is not the address */
+    CHECK(!net_address_is("203.0.113.7:15001", AT));
+    CHECK(!net_address_is("203.0.113.8:15000", AT));
+    CHECK(!net_address_is("3.0.113.7:15000", AT));
+    CHECK(!net_address_is("", AT));
+    CHECK(!net_address_is(NULL, AT));
+    CHECK(!net_address_is("203.0.113.7", AT));   /* only canonical lines: the port written */
+    static const uint8_t HIGH[6] = { 223, 255, 255, 254, 0xff, 0xff };
+    CHECK(net_address_is("223.255.255.254:65535", HIGH));
+}
+
 int main(void)
 {
+    test_the_race_at_a_line();
     test_invite_line();
     test_good();
     test_trim();

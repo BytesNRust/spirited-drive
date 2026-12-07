@@ -67,3 +67,12 @@ int net_address_parse(const char *text, size_t n, char out[NET_ADDRESS_TEXT])
     crypto_wipe(key_text, sizeof key_text);
     return 1;
 }
+
+int net_address_is(const char *line, const uint8_t address[6])
+{
+    unsigned ip[4], port;
+    int end = 0;
+    if (line == NULL || sscanf(line, "%3u.%3u.%3u.%3u:%5u%n", &ip[0], &ip[1], &ip[2], &ip[3], &port, &end) != 5) return 0;
+    if (line[end] != '\0' && line[end] != '#') return 0;
+    return ip[0] == address[0] && ip[1] == address[1] && ip[2] == address[2] && ip[3] == address[3] && port == ((unsigned)address[4] << 8 | address[5]);
+}
