@@ -63,7 +63,9 @@ section_of() {
     echo "$name"
 }
 # no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
-to_game_mode="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
+# the boot screen and the title are each cut by a LEFT, sent by ELSE only if the next screen's mark has not come 1 s on (a late one falls on
+# Game Mode, where LEFT only moves the highlight: the walk picks there by clicks); the movie is skipped once its mark is there
+to_game_mode="0:ELSE:LEFT:1,$(wait_for movie=),300:ESC,$(wait_for screen=title),0:ELSE:LEFT:1,$(wait_for screen=game_mode)"
 single="$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 track_right() { printf '%s,%s' "$(click 535 319)" "$(wait_for "card=$1")"; }   # the track arrow's right (Central's forward box), the card's mark
 track_left() { printf '%s,%s' "$(click 350 319)" "$(wait_for "card=$1")"; }    # its left

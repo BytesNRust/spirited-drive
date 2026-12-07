@@ -63,7 +63,9 @@ section_of() {   # the section step $1 belongs to
 }
 # the way in: our boot screen, EA's first movie, the title (a key ends its wait), Game Mode; Single, the name box, Control Central
 # no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
-to_game_mode="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
+# the boot screen and the title are each cut by a LEFT, sent by ELSE only if the next screen's mark has not come 1 s on (a late one falls on
+# Game Mode, where LEFT only moves the highlight: the walk picks there by clicks); the movie is skipped once its mark is there
+to_game_mode="0:ELSE:LEFT:1,$(wait_for movie=),300:ESC,$(wait_for screen=title),0:ELSE:LEFT:1,$(wait_for screen=game_mode)"
 single="$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 back="$(click 571 453),$(wait_for screen=game_mode)"   # Control Central's Cancel
 car_right() { printf '%s,%s' "$(click 319 197)" "$(wait_for "car=$1")"; }      # the car arrow's right (central_select.c), the card's mark
