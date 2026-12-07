@@ -69,7 +69,7 @@ if command -v git >/dev/null 2>&1; then
     mkdir -p "$work/mg/game/net"; echo x > "$work/mg/game/net/net_protocol.c"; mg add game/net/net_protocol.c; mg commit -q -m net
     mgplan "$main"
     says slow=true   # a group that touches the network runs them
-    for f in game/race/input_tick.c game/race/input_tick.h game/viewer/drive_input.c game/viewer/drive_input.h game/race/race_from_menu.c game/main.c; do   # the files the network games go through that carry no net word
+    for f in game/race/input_tick.c game/race/input_tick.h game/viewer/drive_input.c game/viewer/drive_input.h game/race/race_from_menu.c game/main.c third_party/monocypher/monocypher.c; do   # the files the network games go through that carry no net word (the encrypted game's crypto library too)
         mg reset -q --hard HEAD~1
         mkdir -p "$work/mg/$(dirname "$f")"; echo x > "$work/mg/$f"; mg add "$f"; mg commit -q -m files
         mgplan "$main"
