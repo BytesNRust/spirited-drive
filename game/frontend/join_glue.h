@@ -19,6 +19,9 @@ typedef struct JoinGlueOps {
  * back (0). The values are the session's: loaded the first time, the key kept in memory only. */
 int join_glue_pick(int watching, const JoinGlueOps *o, NetPick *pick);
 
+/* The foot's left button (CONNECT, HOST RACE): its ink from the CD's DONE margin, at DONE's size, red, yellow when `lit`. On the screen picture. */
+void join_glue_foot_word(const char *word, int lit);
+
 /* The session's values forgotten, the key wiped: on quit. */
 void join_glue_forget(void);
 

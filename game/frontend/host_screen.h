@@ -1,6 +1,7 @@
 /* port (dep115; owner's design, notes/captures/host-screen): the Host a race screen (not an exe function), the Join a race screen's twin
  * (join_screen.h). Under the Host a race tile, at the Join screen's rows: CONNECTION TYPE < LAN/INTERNET >, HOST IP (this machine's,
- * shown, not edited), PORT; HOST RACE in the value column under PORT, where Join puts CONNECT (owner's choice); CANCEL in the foot. What goes wrong, and an internet race's hint, in the right column. */
+ * shown, not edited), PORT. The foot: HOST RACE at the left, where Join puts CONNECT and the other screens DONE, CANCEL at the right
+ * (owner's choice); Left and Right walk it. What goes wrong, and an internet race's hint, in the right column. */
 #ifndef TNFS_HOST_SCREEN_H
 #define TNFS_HOST_SCREEN_H
 
@@ -9,9 +10,6 @@
 #include <stdint.h>
 
 typedef enum { HOST_ITEM_TYPE, HOST_ITEM_PORT, HOST_ITEM_START, HOST_ITEM_CANCEL, HOST_ITEMS } HostItem;
-
-/* HOST RACE's row: the one after PORT's, in the value column */
-enum { HOST_START_ROW = 3 };
 
 /* where an item is clicked (a field's whole row), and where the pointer goes when the keys move onto it; the rows are join_screen_rect's */
 JoinRect host_screen_rect(HostItem item);

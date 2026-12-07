@@ -288,7 +288,7 @@ static int darkened(int index, int n)
 /* port: the coverage mask mw x mh (text_soft.h) drawn with its (0, 0) at (left, top) in the current style, over what
  * is under it; `shadow_of` says how dark the shadow is at a mask pixel */
 static void draw_soft(const uint8_t *mask, int mw, int mh, int left, int top,
-                      int (*shadow_of)(const uint8_t *mask, int w, int h, int x, int y))
+                      int (*shadow_of)(const uint8_t *mask, int w, int h, int x, int y), int rim_allowed)
 {
     const int cream = current_style == TEXT_CREAM, yellow = current_style == TEXT_YELLOW;
     const int fill = cream ? nearest(TEXT_SOFT_CREAM_R, TEXT_SOFT_CREAM_G, TEXT_SOFT_CREAM_B) : styles_fg[current_style];
@@ -296,7 +296,7 @@ static void draw_soft(const uint8_t *mask, int mw, int mh, int left, int top,
                       : yellow ? nearest(TEXT_SOFT_YELLOW_GRAIN_R, TEXT_SOFT_YELLOW_GRAIN_G, TEXT_SOFT_YELLOW_GRAIN_B)
                                : darkened(fill, 15);
     const int edge = darkened(fill, yellow ? TEXT_SOFT_YELLOW_EDGE_SIXTEENTHS : TEXT_SOFT_EDGE_SIXTEENTHS);
-    const int lit_rim = current_style == TEXT_RED;   /* only the red titles have the light rim */
+    const int lit_rim = rim_allowed && current_style == TEXT_RED;   /* only the red titles have the light rim */
     const int rim = nearest(TEXT_SOFT_RIM_R, TEXT_SOFT_RIM_G, TEXT_SOFT_RIM_B), black = shadow[15];
     int tw, th;
     uint8_t *const to = video_target(&tw, &th);
@@ -319,8 +319,7 @@ static void draw_soft(const uint8_t *mask, int mw, int mh, int left, int top,
     }
 }
 
-/* port: the menu art's item letters (text_soft.h) num/den times the font's size, over what is under them */
-void text_draw_smooth(const char *text, int x, int y, int num, int den)
+static void smooth(const char *text, int x, int y, int num, int den, int rim_allowed)
 {
     enum { PAD = 1 + TEXT_SOFT_SHADOW_DEPTH };
     fonts_follow();
@@ -329,9 +328,13 @@ void text_draw_smooth(const char *text, int x, int y, int num, int den)
     uint8_t *const mask = calloc((size_t)mw * mh, 1);
     if (mask == NULL) return;
     mask_text(text, PAD, PAD, num, den, mask, mw, mh);
-    draw_soft(mask, mw, mh, x - PAD, y - PAD, text_soft_shadow);
+    draw_soft(mask, mw, mh, x - PAD, y - PAD, text_soft_shadow, rim_allowed);
     free(mask);
 }
+
+/* port: the menu art's item letters (text_soft.h) num/den times the font's size, over what is under them */
+void text_draw_smooth(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1); }
+void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 0); }
 
 int text_ink_x_scaled(const char *text, int num, int den, int *left, int *right)
 {
@@ -372,12 +375,12 @@ int text_mask_scaled(const char *text, int num, int den, uint8_t *mask, int mw, 
 
 void text_draw_mask(const uint8_t *mask, int w, int h, int x, int y)
 {
-    draw_soft(mask, w, h, x, y, text_soft_title_shadow);
+    draw_soft(mask, w, h, x, y, text_soft_title_shadow, 1);
 }
 
 void text_draw_item_mask(const uint8_t *mask, int w, int h, int x, int y)
 {
-    draw_soft(mask, w, h, x, y, text_soft_shadow);
+    draw_soft(mask, w, h, x, y, text_soft_shadow, 1);
 }
 
 static int badge_letter(const uint8_t *mask, int w, int h, int x, int y)

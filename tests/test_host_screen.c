@@ -1,5 +1,5 @@
 /* The Host a race screen (game/frontend/host_screen.c): the Join screen's rows under the tile (type, this machine's IP, port), HOST RACE in
- * the foot beside CANCEL, the keys and the pointer, and what each item runs: the type switched, the port's dialog, HOST RACE, CANCEL and
+ * the foot at the left, CANCEL at the right, the keys and the pointer, and what each item runs: the type switched, the port's dialog, HOST RACE, CANCEL and
  * Escape. */
 #include "game/frontend/host_screen.h"
 
@@ -81,11 +81,10 @@ static void test_rows_are_the_join_screens(void)
     CHECK(t.x == jt.x && t.y == jt.y && t.w == jt.w && t.h == jt.h);
     CHECK(p.x == jp.x && p.y == jp.y && p.w == jp.w && p.h == jp.h);   /* PORT on the Join screen's PORT row: the IP's row between */
     CHECK(c.x == jc.x && c.y == jc.y && c.w == jc.w && c.h == jc.h);
-    const JoinRect s = host_screen_rect(HOST_ITEM_START);
-    CHECK_EQ_INT(s.x, JOIN_VALUE_X);   /* HOST RACE where Join's CONNECT is: the value column */
-    CHECK_EQ_INT(s.y, p.y + JOIN_ROW_STEP);   /* the row after PORT's */
-    CHECK_EQ_INT(s.h, p.h);
-    CHECK(s.y + s.h <= c.y);   /* above the foot, where CANCEL stays */
+    const JoinRect s = host_screen_rect(HOST_ITEM_START), js = join_screen_rect(JOIN_ITEM_CONNECT);
+    CHECK(s.x == js.x && s.y == js.y && s.w == js.w && s.h == js.h);   /* HOST RACE where Join's CONNECT is: the foot's left, CANCEL's size */
+    CHECK_EQ_INT(s.x, 0);
+    CHECK(s.y == c.y && s.w == c.w && s.h == c.h);
 }
 
 static void test_step(void)
@@ -132,14 +131,17 @@ static void test_host_race_refused_stays(void)
     CHECK_EQ_INT(F.start_internet, 0);
 }
 
-static void test_left_right_stay_on_host_race(void)
+static void test_foot_left_right(void)
 {
     static const int keys[] = { DOWN, DOWN, RIGHT, LEFT, ENTER, ESCAPE };
     CHECK_EQ_INT(run(0, keys, 6), HOST_SCREEN_BACK);
-    CHECK_EQ_INT(F.starts, 1);   /* no item beside it: Left and Right leave the focus on HOST RACE */
+    CHECK_EQ_INT(F.starts, 1);   /* Right to CANCEL, Left back to HOST RACE */
     CHECK_EQ_INT(F.typed_count, 0);
-    static const int cancel[] = { DOWN, DOWN, DOWN, ENTER };
-    CHECK_EQ_INT(run(0, cancel, 4), HOST_SCREEN_BACK);   /* Down from HOST RACE: CANCEL */
+    static const int cancel[] = { DOWN, DOWN, RIGHT, ENTER };
+    CHECK_EQ_INT(run(0, cancel, 4), HOST_SCREEN_BACK);   /* Right from HOST RACE: CANCEL */
+    CHECK_EQ_INT(F.starts, 0);
+    static const int down[] = { DOWN, DOWN, DOWN, ENTER };
+    CHECK_EQ_INT(run(0, down, 4), HOST_SCREEN_BACK);   /* Down from HOST RACE: CANCEL too */
     CHECK_EQ_INT(F.starts, 0);
 }
 
@@ -171,7 +173,7 @@ int main(void)
     test_port_opens_its_dialog_for_the_type();
     test_host_race_runs_and_opens();
     test_host_race_refused_stays();
-    test_left_right_stay_on_host_race();
+    test_foot_left_right();
     test_clicks();
     test_escape_and_right_button_leave();
     return TEST_REPORT();
