@@ -82,8 +82,10 @@ static void test_rows_are_the_join_screens(void)
     CHECK(p.x == jp.x && p.y == jp.y && p.w == jp.w && p.h == jp.h);   /* PORT on the Join screen's PORT row: the IP's row between */
     CHECK(c.x == jc.x && c.y == jc.y && c.w == jc.w && c.h == jc.h);
     const JoinRect s = host_screen_rect(HOST_ITEM_START);
-    CHECK(s.x + s.w <= c.x);    /* HOST RACE left of CANCEL */
-    CHECK(s.y >= c.y && s.y + s.h <= c.y + c.h);   /* in the foot */
+    CHECK_EQ_INT(s.x, JOIN_VALUE_X);   /* HOST RACE where Join's CONNECT is: the value column */
+    CHECK_EQ_INT(s.y, p.y + JOIN_ROW_STEP);   /* the row after PORT's */
+    CHECK_EQ_INT(s.h, p.h);
+    CHECK(s.y + s.h <= c.y);   /* above the foot, where CANCEL stays */
 }
 
 static void test_step(void)
@@ -130,13 +132,14 @@ static void test_host_race_refused_stays(void)
     CHECK_EQ_INT(F.start_internet, 0);
 }
 
-static void test_left_right_between_host_race_and_cancel(void)
+static void test_left_right_stay_on_host_race(void)
 {
     static const int keys[] = { DOWN, DOWN, RIGHT, LEFT, ENTER, ESCAPE };
     CHECK_EQ_INT(run(0, keys, 6), HOST_SCREEN_BACK);
-    CHECK_EQ_INT(F.starts, 1);   /* Right went to CANCEL, Left back to HOST RACE */
-    static const int cancel[] = { DOWN, DOWN, RIGHT, ENTER };
-    CHECK_EQ_INT(run(0, cancel, 4), HOST_SCREEN_BACK);
+    CHECK_EQ_INT(F.starts, 1);   /* no item beside it: Left and Right leave the focus on HOST RACE */
+    CHECK_EQ_INT(F.typed_count, 0);
+    static const int cancel[] = { DOWN, DOWN, DOWN, ENTER };
+    CHECK_EQ_INT(run(0, cancel, 4), HOST_SCREEN_BACK);   /* Down from HOST RACE: CANCEL */
     CHECK_EQ_INT(F.starts, 0);
 }
 
@@ -168,7 +171,7 @@ int main(void)
     test_port_opens_its_dialog_for_the_type();
     test_host_race_runs_and_opens();
     test_host_race_refused_stays();
-    test_left_right_between_host_race_and_cancel();
+    test_left_right_stay_on_host_race();
     test_clicks();
     test_escape_and_right_button_leave();
     return TEST_REPORT();
