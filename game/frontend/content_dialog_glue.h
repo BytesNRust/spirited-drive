@@ -3,6 +3,8 @@
 #ifndef TNFS_CONTENT_DIALOG_GLUE_H
 #define TNFS_CONTENT_DIALOG_GLUE_H
 
+#include "game/net/net_address.h"
+
 #include <stdint.h>
 
 /* content_install_prompt's: 1 Yes (or OK in the standard edition, `edition` NULL), 0 No or Escape */
@@ -12,6 +14,6 @@ int32_t glue_content_install_prompt(const char *name, const char *version, const
 int32_t glue_edition_name_box(const char *title, char *name);
 
 /* addr_box's (the Join box's address dialog): 1 taken with `out` the canonical address, or "" to forget the saved one; 0 left. `start` its first text */
-int32_t glue_address_box(const char *start, char out[22]);
+int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT]);
 
 #endif
