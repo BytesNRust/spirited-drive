@@ -52,5 +52,21 @@ int main(void)
     CHECK_EQ_INT((int32_t)drive_test_stall_ms("99999", "300", 1, 301, &stalled), 0);   /* above a minute: refused */
     CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", "-1", 1, 301, &stalled), 0);
     CHECK_EQ_INT(stalled, 0);
+    /* a link host's catch-up: after a hold its clock lets at most `most` steps be due past the ones done, at every rate and level */
+    const DriveClock *const clocks[] = { &normal, &turbo };
+    for (int k = 0; k < 2; k++)
+        for (uint32_t rate = 1; rate <= 8; rate++)
+            for (int32_t done = 0; done < 400; done += 37) {
+                const uint32_t base = 1000, now = base + drive_clock_ms_of(clocks[k], done) / rate;
+                /* in step: the base stays */
+                CHECK_EQ_INT((int32_t)drive_clock_catch_up_base(clocks[k], base, now, rate, done, 32), (int32_t)base);
+                CHECK_EQ_INT((int32_t)drive_clock_catch_up_base(clocks[k], base, now + 500 / rate, rate, done, 32), (int32_t)base);
+                /* 5 s held: the base moves on, and exactly `most` steps are due */
+                const uint32_t late = now + 5000, moved = drive_clock_catch_up_base(clocks[k], base, late, rate, done, 32);
+                CHECK(moved > base);
+                CHECK_EQ_INT(drive_clock_steps(clocks[k], (late - moved) * rate), done + 32);
+            }
+    /* a clock behind the steps done (a race start, a pause) is left alone */
+    CHECK_EQ_INT((int32_t)drive_clock_catch_up_base(&normal, 1000, 1000, 1, 90, 32), 1000);
     return TEST_REPORT();
 }
