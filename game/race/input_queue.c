@@ -183,3 +183,13 @@ void input_on_message(const InputMessageOps *ops, InputQueue queues[RACE_PLAYERS
     }
     ops->unlock(ops->ctx, m->sem);
 }
+
+int input_on_round(const InputMessageOps *ops, InputQueue queues[RACE_PLAYERS], InputMessageWords *m, uint32_t link,
+                   const uint8_t *data, int16_t *lost)
+{
+    const int16_t was = *lost;
+    m->w.dropped = was;
+    input_on_message(ops, queues, m, link, data);
+    *lost = m->w.dropped;
+    return was == 0 && *lost != 0;
+}

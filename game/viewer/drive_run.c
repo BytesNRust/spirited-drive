@@ -813,7 +813,9 @@ void track_viewer_drive_message(int16_t kind, uint32_t from, const uint8_t *data
         InputMessageWords m = { 0, { 1, 0, drive_link.host, drive_link.slot, 0, 0 }, *drive_input.late, unknown_4fb78c,
                                 drive_link_run->replay_due * 2 /* the clock again */, (int16_t)race->humans };
         static const InputMessageOps ops = { NULL, message_lock, message_lock, message_slot_of };
-        input_on_message(&ops, drive_input.queues, &m, from, data);
+        /* 0052b314 is the link's word: an overrun round drops the game (kept in a copy, the race went on out of step and never ended) */
+        if (input_on_round(&ops, drive_input.queues, &m, from, data, drive_link.lost))
+            port_log("net: race given up: a round from link %u overran the input queue at race tick %d\n", (unsigned)from, (int)race->tick);
         *drive_input.late = m.late, unknown_4fb78c = m.w4fb78c, drive_link_run->replay_due = clock_frames(m.w4c5598);
     } else if (kind == SCHEDULE && size >= SCHEDULE_SIZE) {
         uint8_t copy[SCHEDULE_SIZE];  /* 004109e4 writes the frame in place */
