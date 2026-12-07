@@ -511,12 +511,20 @@ for name in $machines; do
     esac
     grep -qaE "ERROR: AddressSanitizer|runtime error:" "$out/$name/log" && verdict=FAIL
     [ "$rc" = 3 ] && verdict=FAIL
-    # STALL: the stalled machine held its loop, and no machine gave its race up for it (a full send window waits for the peer's acks)
-    if [ -n "${STALL:-}" ]; then
-        [ "$name" != "$STALL" ] || [ "$(logged "net: stalled" "$name")" = 1 ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name never logged its stall (net: stalled)"; }
-        # while racing: after the race, the host's goodbye ends the link on purpose
-        given_up=$(awk '/^mark:race_start/ { racing = 1 } /^mark:race_over/ { racing = 0 } racing && /^net: race given up/ { print; exit }' "$out/$name/log" 2>/dev/null || true)
-        [ -z "$given_up" ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name gave its race up after $STALL's stall (${given_up#net: })"; }
+    # STALL: the stalled machine held its loop (no machine may give its race up for it: the check below)
+    [ -z "${STALL:-}" ] || [ "$name" != "$STALL" ] || [ "$(logged "net: stalled" "$name")" = 1 ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name never logged its stall (net: stalled)"; }
+    # a machine that races on must not give a race up while it runs (the game's "net: race given up:" line between mark:race_start and mark:race_over): such a race ends at
+    # once and still logs its "race over", which the checks above take as a race run. Not checked: the machine whose leaving the mode makes (the first client of
+    # pausequit, lastguest, guestkill and lostjoin, every client of a host closed or killed) and a host whose only guest leaves (pausequit, lastguest)
+    leaves=0
+    case $mode in
+    pausequit | lastguest) [ "$name" = client ] || { [ "$name" = host ] && [ "$clients" = 1 ]; } && leaves=1 ;;
+    guestkill | lostjoin) [ "$name" = client ] && leaves=1 ;;
+    hostclose | hostkill) [ "$name" = host ] || leaves=1 ;;
+    esac
+    if [ "$leaves" = 0 ]; then
+        cut_short=$(awk '/^mark:race_start/ { racing = 1 } /^mark:race_over/ { racing = 0 } racing && /^net: race given up/ { print; exit }' "$out/$name/log" 2>/dev/null || true)
+        [ -z "$cut_short" ] || { verdict=FAIL; why_not="${why_not:+$why_not; }$name gave its race up while racing (${cut_short#net: })"; }
     fi
     # a machine that gave its peer up (mark:net_lost: IDLE_LOST under load) ends its race cut off, and its "race over" line differs: only then is it not compared with the host's
     [ -n "$why" ] || [ "$name" = client2 ] || [ "$mode$name" = guestkillclient ] || [ "$mode$name" = lostjoinclient ] || [ "$name" = "$late" ] || [ "$(logged mark:net_lost "$name")" -ge 1 ] || [ "$(logged mark:net_lost host)" -ge 1 ] || [ "$(grep -a "race over" "$out/$name/log")" = "$(grep -a "race over" "$out/host/log")" ] || verdict=FAIL
