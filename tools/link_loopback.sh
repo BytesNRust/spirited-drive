@@ -45,7 +45,7 @@
 # CLIENT_ENV can set another rate.
 # The steps do not wait on wall-clock times: TNFS_INPUT_SETTLE sequences each script (an event comes a pause after the one before,
 # a click once the screen has stilled) and where one machine depends on another the script holds on a line the game logs
-# (platform_sdl3.c's WAIT; the "mark:..." lines): the guests start when the host logs mark:game_hosted (guest k+1 when mark:joined=k),
+# (platform_sdl3.c's WAIT; the "mark:..." lines): the first guest starts with the host (guest k+1 when the host logs mark:joined=k),
 # a guest picks the game once it logs mark:game_listed, the host presses Start once every guest has joined (mark:joined=N), and the steps after the race
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
@@ -373,7 +373,8 @@ host_steps=$steps
 [ "$mode" = lastguest ] && host_steps="$(wait_for "${ALONE_BANNER:-mark:banner=Player left. Others}" "$race_timeout")${ALONE_SHOT:+,0:SHOT:alone},$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
-await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0
+# the first guest starts with the host, not once it hosts: its join box asks for the games again every 200 ticks and picks the host's as soon as it shows up
+# (mark:game_listed), so the two start-ups overlap (they took 23 s and 21 s one after the other)
 for i in $(seq 1 $((clients + viewers))); do
     [ "$ok" = 1 ] || break
     kind=client script=$client k=$i
@@ -393,6 +394,7 @@ for i in $(seq 1 $((clients + viewers))); do
     fi
     run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
 done
+[ "$ok" = 1 ] && { await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0; }
 if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
     await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
 fi
