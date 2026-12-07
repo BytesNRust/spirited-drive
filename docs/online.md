@@ -210,8 +210,8 @@ must let them in. (LAN races, and `--net-host IP:PORT` without a key, are not en
 4. To see it again, choose **INVITE...** in Control Central. It is in the last free player box, or beside the title
    when all 8 places are taken.
 
-The key ends with the race. Going back to the main menu or quitting forgets it, and the next internet race has a new
-one.
+The key lasts while you host. Going back to the main menu or quitting forgets it, and the next time you host on the
+internet the key is a new one.
 
 #### Joining
 
@@ -292,5 +292,6 @@ When you have finished, delete the rule on the router.
 - Someone on the way can drop or delay your packets, or make a joiner wait, but cannot read them, change them or join.
 - The invitation stays on the clipboard after the game closes, and a clipboard history (such as Windows', and its sync
   between devices when turned on) can keep it longer. Copy something else over it if that matters to you.
-- Command line: `--net-key new` hosts every race of that run with a new key, printed on the terminal, and
-  `--net-key KEY` reuses one. On a shared computer, other users can see a key given on the command line.
+- Command line: `--net-key new` makes one new key, printed on the terminal, for every race of that run, and
+  `--net-key KEY` uses that key instead. The menu then shows no invitation and no **INVITE...**. On a shared computer,
+  other users can see a key given on the command line.
