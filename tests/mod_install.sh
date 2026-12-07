@@ -45,6 +45,7 @@ through() {
         [ $first -eq 1 ] && printf ',300:ENTER'
         first=0
     done
+    printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # the last screen's Enter again after 5 s if the race has not ended (one too early is not taken), then its end: left there, the game would wait out the original's 120 s deadline
 }
 frame() { timeout -k 5 120 "$tnfs" --data "$orig" --user "$U" --drive TR1 --node 200 --screenshot "$work/f.ppm" "$@" >/dev/null 2>"$work/err"; }
 
@@ -149,7 +150,7 @@ part_tri() {
     [ -d "$fixture/before/user" ] || { fail "no fixture before (its part runs first: ctest -R mod_install_game)"; return; }
     find "$U" -delete && cp -R "$fixture/before/user" "$U"
     mkdir -p "$work/tri_dev/SIMDATA/MISC" && cp "$orig/SIMDATA/MISC/TR1.TRI" "$work/tri_dev/SIMDATA/MISC/TR1.TRI"
-    script="0:WAIT:mark:results=circuit:240,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:120,300:ENTER,300:ENTER"   # its results, the best totals, then Continue on the menu after the race (left there, the game waits out the original's 120 s deadline)
+    script="0:WAIT:mark:results=circuit:240,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=best_totals:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60"   # its results, then the best totals: an Enter, again after 5 s if the race has not ended (one too early is not taken), and the race's end
     # (the race's clock four times faster: no key is sent while it races; part_before sends one, so it keeps the clock)
     TNFS_BANDS=0 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 300 "$tnfs" --data "$orig" --user "$U" --mods "$work/tri_dev" --drive TR1 --car 5 --type 0 >/dev/null 2>"$work/err" ||

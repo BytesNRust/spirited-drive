@@ -33,6 +33,7 @@ through() {
         [ $first -eq 1 ] && printf ',300:ENTER'
         first=0
     done
+    printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # the last screen's Enter again after 5 s if the race has not ended (one too early is not taken), then its end: left there, the game would wait out the original's 120 s deadline
 }
 log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 # The races' clock runs four times faster (TNFS_CLOCK_RATE): the same steps, a quarter of the wait. Escape comes on the replay's tick REPLAY_TICKS, not after seconds: the ticks replay_sync compares
