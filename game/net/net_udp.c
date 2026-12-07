@@ -10,6 +10,8 @@
 #include "game/net/net_udp.h"
 
 #include "game/net/net_queue.h"
+#include "game/net/net_random.h"
+#include "game/net/net_seal_peers.h"
 #include "game/net/net_server.h"
 #include "game/net/net_udp_log.h"
 #include "game/sys/port_log.h"
@@ -18,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(__EMSCRIPTEN__)
 
@@ -28,6 +31,7 @@ int32_t net_udp_random(uint32_t *out) { return (void)out, 0; }
 NetUdp *net_udp_open(uint16_t port) { return (void)port, NULL; }
 void net_udp_close(NetUdp *u) { (void)u; }
 uint16_t net_udp_port(const NetUdp *u) { return (void)u, 0; }
+int32_t net_udp_host_address(const char *host, uint8_t out[NET_UDP_ADDRESS]) { return (void)host, (void)out, 0; }
 int32_t net_udp_add_host(NetUdp *u, const char *host) { return (void)u, (void)host, 0; }
 int32_t net_udp_set_hosts(NetUdp *u, const char *const *hosts) { return (void)u, (void)hosts, 0; }
 int32_t net_udp_hosts(const NetUdp *u) { return (void)u, 0; }
@@ -47,6 +51,9 @@ int32_t net_udp_link(NetUdp *u, const uint8_t *address, int32_t message, int32_t
 {
     return (void)u, (void)address, (void)message, (void)closing, 1;
 }
+int32_t net_udp_protect_host(NetUdp *u, const uint8_t invite[10]) { return (void)u, (void)invite, 0; }
+int32_t net_udp_protect_guest(NetUdp *u, const uint8_t invite[10], const uint8_t host[NET_UDP_ADDRESS]) { return (void)u, (void)invite, (void)host, 0; }
+int32_t net_udp_protected(const NetUdp *u) { return (void)u, 0; }
 
 #else
 
@@ -178,6 +185,11 @@ struct NetUdp {
     Held held[NET_UDP_QUEUE];         /* oldest first */
     int held_used;
     NetUdpLog log;
+    NetSealPeers *peers;              /* port: an encrypted game's host: its guests' links */
+    NetSealGuest *guest;              /* port: an encrypted game's guest: its link with the host at guest_host */
+    uint8_t guest_host[NET_UDP_ADDRESS];
+    uint32_t hello_at, heard_at;   /* a guest's last first message; the last datagram it took from its host */
+    int hello_sent, clear_dropped;
 };
 
 int32_t net_udp_random(uint32_t *out)
@@ -290,6 +302,8 @@ void net_udp_close(NetUdp *u)
 {
     if (u == NULL) return;
     net_udp_log_close(&u->log);
+    if (u->peers != NULL) net_seal_peers_wipe(u->peers), free(u->peers);
+    if (u->guest != NULL) net_seal_guest_wipe(u->guest), free(u->guest);
     sock_close(u->fd);
     sock_stop();
     free(u);
@@ -297,17 +311,21 @@ void net_udp_close(NetUdp *u)
 
 uint16_t net_udp_port(const NetUdp *u) { return u->port; }
 
-int32_t net_udp_add_host(NetUdp *u, const char *host)
+int32_t net_udp_host_address(const char *host, uint8_t out[NET_UDP_ADDRESS])
 {
     char ip[64];
     unsigned port = 0;
     struct sockaddr_in in = { .sin_family = AF_INET };
-    if (u->hosts_used == NET_UDP_HOSTS || sscanf(host, "%63[^:]:%u", ip, &port) != 2 || port == 0 || port > 0xffff ||
-        inet_pton(AF_INET, ip, &in.sin_addr) != 1)
-        return 0;
+    if (sscanf(host, "%63[^:]:%u", ip, &port) != 2 || port == 0 || port > 0xffff || inet_pton(AF_INET, ip, &in.sin_addr) != 1) return 0;
     in.sin_port = htons((uint16_t)port);
+    address_of(&in, out);
+    return 1;
+}
+
+int32_t net_udp_add_host(NetUdp *u, const char *host)
+{
     uint8_t address[NET_UDP_ADDRESS];
-    address_of(&in, address);
+    if (u->hosts_used == NET_UDP_HOSTS || !net_udp_host_address(host, address)) return 0;
     for (int i = 0; i < u->hosts_used; i++)
         if (memcmp(u->hosts[i], address, NET_UDP_ADDRESS) == 0) return 1;   /* once */
     memcpy(u->hosts[u->hosts_used++], address, NET_UDP_ADDRESS);
@@ -413,13 +431,79 @@ static int32_t send_everywhere(NetUdp *u, const uint8_t *datagram, size_t n)
     return all;
 }
 
+static uint32_t now_ms(void)
+{
+#ifdef _WIN32
+    return (uint32_t)GetTickCount64();
+#else
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint32_t)((uint32_t)t.tv_sec * 1000u + (uint32_t)t.tv_nsec / 1000000u);
+#endif
+}
+
+enum { HELLO_RETRY_MS = NET_SEAL_HELLO_GAP_MS + 100, HOST_SILENT_MS = 3000 };   /* a guest's first messages are further apart than the host takes them */
+
+/* An encrypted game's one exit: the datagram sealed for the address it goes to; 0 (nothing sent) with no link. A guest without its link sends a first message
+ * instead (again after a pause), and its datagram is not sent */
+static int32_t send_protected(NetUdp *u, const uint8_t *address, const uint8_t *datagram, size_t n)
+{
+    uint8_t out[DATAGRAM + NET_SEAL_OVERHEAD];
+    if (u->peers != NULL) {
+        const size_t sealed = net_seal_peers_seal(u->peers, address, datagram, n, out);
+        return sealed != 0 && send_to(u, address, out, sealed);
+    }
+    if (!net_udp_equal(address, u->guest_host)) return 0;
+    if (!u->guest->linked) {
+        const uint32_t now = now_ms();
+        if (u->hello_sent && now - u->hello_at < HELLO_RETRY_MS) return 0;
+        const size_t hello = net_seal_guest_hello(u->guest, out);
+        if (hello != 0 && send_to(u, address, out, hello)) u->hello_sent = 1, u->hello_at = now;
+        return 0;
+    }
+    const uint32_t now = now_ms();
+    if (now - u->heard_at > HOST_SILENT_MS && (!u->hello_sent || now - u->hello_at >= HELLO_RETRY_MS)) {   /* a host that lost this link (it was restarted) answers a new first message; the old link stays until then */
+        const size_t hello = net_seal_guest_hello(u->guest, out);
+        if (hello != 0 && send_to(u, address, out, hello)) u->hello_sent = 1, u->hello_at = now;
+    }
+    const size_t sealed = net_seal_guest_seal(u->guest, datagram, n, out);
+    return sealed != 0 && send_to(u, address, out, sealed);
+}
+
 int32_t net_udp_send(NetUdp *u, const uint8_t *address, int32_t message, const uint8_t *data, int32_t size)
 {
     uint8_t datagram[DATAGRAM];
     const int32_t n = size < 0 ? 0 : size > NET_UDP_MOST ? NET_UDP_MOST : size;
     net_put_big(datagram, (uint32_t)message, 4);
     if (n > 0) memcpy(datagram + 4, data, (size_t)n);
+    if (u->peers != NULL || u->guest != NULL) {   /* no broadcast, no direct hosts: a guest's NULL is its host */
+        if (address == NULL) address = u->guest != NULL ? u->guest_host : NULL;
+        return address != NULL && send_protected(u, address, datagram, (size_t)n + 4);
+    }
     return address == NULL ? send_everywhere(u, datagram, (size_t)n + 4) : send_to(u, address, datagram, (size_t)n + 4);
+}
+
+int32_t net_udp_protected(const NetUdp *u) { return u->peers != NULL || u->guest != NULL; }
+
+int32_t net_udp_protect_host(NetUdp *u, const uint8_t invite[10])
+{
+    uint8_t probe;
+    if (net_udp_protected(u) || !net_random_fill(&probe, 1)) return 0;
+    u->peers = malloc(sizeof *u->peers);
+    if (u->peers == NULL) return 0;
+    net_seal_peers_start(u->peers, invite, net_random_fill);
+    return 1;
+}
+
+int32_t net_udp_protect_guest(NetUdp *u, const uint8_t invite[10], const uint8_t host[NET_UDP_ADDRESS])
+{
+    uint8_t probe;
+    if (net_udp_protected(u) || !net_random_fill(&probe, 1)) return 0;
+    u->guest = malloc(sizeof *u->guest);
+    if (u->guest == NULL) return 0;
+    net_seal_guest_start(u->guest, invite, net_random_fill);
+    memcpy(u->guest_host, host, NET_UDP_ADDRESS);
+    return 1;
 }
 
 int32_t net_udp_find(NetUdp *u, const char *name)
@@ -438,19 +522,54 @@ int32_t net_udp_self(const NetUdp *u, uint8_t *out)
     return 1;
 }
 
+/* An encrypted game's datagram from `from`: its plain text (the message word and data) into `plain`, its length; -1 when there is none to hold (a first message
+ * answered, an answer taken, a datagram in the clear or not for this driver's link: dropped without a word) */
+static int unseal_incoming(NetUdp *u, const uint8_t *from, const uint8_t *datagram, int got, uint8_t *plain)
+{
+    const int sealed = got >= NET_SEAL_HEAD && got <= DATAGRAM + NET_SEAL_OVERHEAD && datagram[0] == NET_SEAL_MARKER;
+    if (sealed && u->peers != NULL) {
+        if (datagram[2] == NET_SEAL_HELLO) {
+            uint8_t reply[NET_SEAL_HELLO_SIZE];
+            size_t reply_n = 0;
+            if (net_seal_peers_hello(u->peers, now_ms(), from, datagram, (size_t)got, reply, &reply_n)) send_to(u, from, reply, reply_n);
+            return -1;
+        }
+        if (datagram[2] == NET_SEAL_DATA) return net_seal_peers_open(u->peers, from, datagram, (size_t)got, plain);
+    } else if (sealed && net_udp_equal(from, u->guest_host)) {
+        if (datagram[2] == NET_SEAL_ANSWER) {
+            if (net_seal_guest_answer(u->guest, datagram, (size_t)got)) u->heard_at = now_ms();
+            return -1;
+        }
+        if (datagram[2] == NET_SEAL_DATA) {
+            const int n = net_seal_guest_open(u->guest, datagram, (size_t)got, plain);
+            if (n >= 0) u->heard_at = now_ms();
+            return n;
+        }
+    }
+    if (!u->clear_dropped) u->clear_dropped = 1, port_log("net_udp: a datagram that is not part of the encrypted game was dropped (more are, unlogged)\n");
+    return -1;
+}
+
 /* What waits on the socket into the held queue (the oldest dropped when full), NET_UDP_DRAIN datagrams at most */
 static void drain(NetUdp *u)
 {
     for (int taken = 0; taken < NET_UDP_DRAIN; taken++) {   /* port guard: a sender that never stops does not keep the caller here */
-        uint8_t datagram[DATAGRAM + 1];
+        uint8_t datagram[DATAGRAM + NET_SEAL_OVERHEAD + 1];
         struct sockaddr_in from = { 0 };   /* Windows may leave it as it was for a datagram it cut */
-        const int got = sock_receive(u->fd, datagram, (int)sizeof datagram, &from);
+        int got = sock_receive(u->fd, datagram, (int)sizeof datagram, &from);
         if (got < 0) {
             const int code = sock_code();
             if (!sock_nothing_waits(code)) net_udp_log_receive_failed(&u->log, code, sock_error());
             return;
         }
         if (got < 4) continue;
+        if (net_udp_protected(u)) {
+            uint8_t plain[DATAGRAM], where[NET_UDP_ADDRESS];
+            address_of(&from, where);
+            got = unseal_incoming(u, where, datagram, got, plain);
+            if (got < 4) continue;
+            memcpy(datagram, plain, (size_t)got);
+        }
         if (u->held_used == NET_UDP_QUEUE) memmove(u->held, u->held + 1, sizeof(Held) * --u->held_used);
         Held *const h = &u->held[u->held_used++];
         address_of(&from, h->from);

@@ -1,9 +1,10 @@
 /* Entry point.
  *
- *   tnfs [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--console] [--net-port N] [--net-host IP:PORT]...
+ *   tnfs [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--console] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY]
  *                                          run the game (00437540); files of the mod in DIR replace the CD's; the
  *                                          network game binds UDP port N (15000 by default) and also asks each
- *                                          --net-host (up to 8) for games besides the LAN's broadcast
+ *                                          --net-host (up to 8) for games besides the LAN's broadcast; --net-key hosts an
+ *                                          encrypted game (guests join with IP:PORT#KEY, the key as net_invite.h writes it)
  *   tnfs --view FILE [--entry N] [--screenshot OUT.ppm]
  *                                          browse an FSH / QFS (development)
  *   tnfs --track NAME [--node N] [--screenshot OUT.ppm]
@@ -28,6 +29,7 @@
 #include "game/frontend/link_game.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/net_address_saved.h"
+#include "game/net/net_invite.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/tgv_player.h"
 #include "game/platform/first_run.h"
@@ -96,10 +98,12 @@ typedef struct {
     int mods_list;           /* --mods-list */
     int update_check;        /* --update-check */
     int help;                /* --help, -h */
+    uint8_t net_key[NET_INVITE_BYTES];   /* --net-key: this machine hosts an encrypted game with this invite key */
+    int has_net_key, keyed_host;   /* --net-key given; a --net-host with a key given */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
-#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--net-port N] [--net-host IP:PORT]... | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
+#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --track NAME [--node N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
@@ -118,7 +122,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, 0, 0, 0 };
+                      0, NULL, NULL, NULL, 0, 0, 0, { 0 }, 0, 0 };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -167,7 +171,18 @@ static int parse_args(int argc, char **argv, Options *opt)
         } else if (strcmp(argv[i], "--net-port") == 0 && has_value && atoi(argv[i + 1]) > 0 && atoi(argv[i + 1]) < 65536) {
             opt->net_port = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--net-host") == 0 && has_value && opt->net_host_count < NET_UDP_HOSTS) {
-            opt->net_hosts[opt->net_host_count++] = argv[++i];
+            const char *const host = argv[++i];
+            uint8_t key[NET_INVITE_BYTES];
+            size_t address_n = 0;
+            const int keyed = net_invite_split(host, strlen(host), &address_n, key);   /* "IP:PORT#KEY": a guest of an encrypted game */
+            if (keyed < 0) return bad_usage(argv[0]);
+            if (keyed > 0 && opt->has_net_key) return bad_usage(argv[0]);   /* a host of an encrypted game is not also a guest of one */
+            if (keyed > 0) opt->keyed_host = 1;
+            opt->net_hosts[opt->net_host_count++] = host;
+        } else if (strcmp(argv[i], "--net-key") == 0 && has_value && !opt->has_net_key && net_invite_parse(opt->net_key, argv[i + 1], strlen(argv[i + 1]))) {
+            if (opt->keyed_host) return bad_usage(argv[0]);
+            opt->has_net_key = 1;
+            i++;
         } else {
             return bad_usage(argv[0]);
         }
@@ -340,6 +355,7 @@ static int run_game(const Options *opt)
      * text_init's and config.dat is the menus' (0042a010, config_load). The network: the link game over UDP
      * (link_game.c) */
     link_game_init((uint16_t)opt->net_port, opt->net_hosts);
+    if (opt->has_net_key) link_game_host_key(opt->net_key);   /* port: an encrypted game this machine hosts */
     {   /* port: the address the player saved to join by is asked with the broadcast, in every mode */
         char saved[NET_ADDRESS_TEXT];
         if (net_address_saved_get(saved)) link_game_saved_host(saved);

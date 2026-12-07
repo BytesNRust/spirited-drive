@@ -69,6 +69,10 @@ extern LinkGame link_game;
  * direct hosts ("a.b.c.d:port", NULL-terminated, or NULL) a search also asks */
 void link_game_init(uint16_t port, const char *const *hosts);
 
+/* port: this machine hosts an encrypted game: every driver opened from now on seals its datagrams with the invite key (10 bytes, copied) and answers only
+ * guests that prove it. After link_game_init, before the network runs. */
+void link_game_host_key(const uint8_t key[10]);
+
 /* port: the player's saved address ("a.b.c.d:port", net_address.h; "" or NULL none) is asked too, by every search from now on, beside the
  * direct hosts of link_game_init; a search under way asks it at its next ask */
 void link_game_saved_host(const char *address);
