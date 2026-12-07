@@ -2458,7 +2458,14 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
         # the host's Warrior decides for the session (session_rules.h): its Warrior off, a guest whose own mode and level would offer it picks its car with the arrows and
         # they go past it (no car 11); on the build before it the guest reached it; the other two cases (the host's on, a Stock host) are tools/link_loopback_warrior.sh, by hand
-        add_test(NAME net_warrior_host_off COMMAND env CLOCK_RATE=4 WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1800
+        # CLOCK_RATE 2 under the sanitizers: at rate 4 the host sends faster than an ASan guest acks, its window filled and the guest was dropped about
+        # 2 s into the race (the test still passed); with the full window waiting for acks the race at rate 4 ran honest lockstep and did not end in
+        # 1800 s on a loaded Mac. Rate 2 ended in 790 s there, rate 1 did not end in 2400 s
+        set(warrior_rate 4)
+        if(CMAKE_C_FLAGS MATCHES "-fsanitize")
+            set(warrior_rate 2)
+        endif()
+        add_test(NAME net_warrior_host_off COMMAND env CLOCK_RATE=${warrior_rate} WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1800
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_off)
         set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 2700 RESOURCE_LOCK link_loopback)   # as the net_quit_ ones: a race under ASan on a loaded Mac took over 900 s, and on an Intel Mac's nightly over 1200 s (it ended with the race still running)
         foreach(leaver client:15340 host:15360)
