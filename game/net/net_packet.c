@@ -446,6 +446,11 @@ int32_t net_packet_write(const NetPacketOps *ops, const NetQueueMessage *message
     return 1;
 }
 
+int32_t net_packet_room(const NetPacketHandle *h)
+{
+    return h != NULL && h->open != 0 && h->conn != NULL && net_queue_count(&h->conn->spare) != 0;
+}
+
 int32_t net_close_packet_connection(const NetCloseOps *ops, NetPacketHandle *h)
 {
     if (h == NULL || h->conn == NULL) return 0;

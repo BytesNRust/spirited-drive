@@ -147,9 +147,24 @@ static void test_link(void)
     CHECK_EQ_INT(wait_for(&got_n[1]), 1);
     CHECK(got_n[1] == 10 && strcmp((const char *)got[1], "to client") == 0);
 
+    /* the window: with no service (no acks), half of 64 spare packets less those not yet acked; then a write fails and there is no room */
+    WAIT_WHILE(net_queue_count(&ch.conn->spare) < 31);
+    int sent = 0;
+    while (net_packet_room(&ch) && sent < 40) sent += net_runtime_send(&client, &ch, (const uint8_t *)"fill", 5);
+    CHECK_EQ_INT(sent, 31);
+    CHECK_EQ_INT(net_packet_room(&ch), 0);
+    CHECK_EQ_INT(net_runtime_send(&client, &ch, (const uint8_t *)"full", 5), 0);
+    /* the host acks once serviced: room again, and a write goes */
+    WAIT_WHILE(!net_packet_room(&ch));
+    CHECK_EQ_INT(net_packet_room(&ch), 1);
+    CHECK_EQ_INT(net_runtime_send(&client, &ch, (const uint8_t *)"room", 5), 1);
+    CHECK_EQ_INT(net_packet_room(NULL), 0);
+
     net_runtime_shutdown(&client);
     net_runtime_shutdown(&host);
     CHECK(ch.conn == NULL && hh.conn == NULL);
+    CHECK_EQ_INT(net_packet_room(&ch), 0);   /* closed */
+    CHECK_EQ_INT(net_runtime_send(&client, &ch, (const uint8_t *)"shut", 5), 0);
     net_runtime_kill_service(&client, &cs.s);
     net_runtime_kill_service(&host, &hs.s);
 }

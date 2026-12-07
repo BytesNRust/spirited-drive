@@ -352,6 +352,10 @@ extern const char NET_NO_BUFFERS_TRACE[]; /* 004b2e50 */
 int32_t net_packet_write(const NetPacketOps *ops, const NetQueueMessage *message, NetPacketHandle *h,
                          const uint8_t *data, uint32_t n);
 
+/* port: 1 when a write to the handle would find a spare packet (open, and the window not full: a buffer comes back when the peer acks it), else 0.
+ * Reads only; net_packet_write keeps its 0/1. */
+int32_t net_packet_room(const NetPacketHandle *h);
+
 typedef struct {
     void *ctx;
     const NetCloseOps *close;

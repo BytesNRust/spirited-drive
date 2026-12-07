@@ -39,5 +39,18 @@ int main(void)
     CHECK_EQ_INT((int32_t)drive_clock_rate_of("4", 1, 1), 4);
     CHECK_EQ_INT((int32_t)drive_clock_rate_of("9", 1, 1), 1);
     CHECK_EQ_INT((int32_t)drive_clock_rate_of(NULL, 1, 1), 1);
+    /* the harness's stall (TNFS_TEST_STALL_MS at race tick TNFS_TEST_STALL_AT): once, at or after that tick, only on the loopback */
+    int stalled = 0;
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", "300", 1, 299, &stalled), 0);
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", "300", 1, 301, &stalled), 3000);
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", "300", 1, 302, &stalled), 0);   /* once */
+    stalled = 0;
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", "300", 0, 301, &stalled), 0);   /* never off the loopback */
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms(NULL, "300", 1, 301, &stalled), 0);
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", NULL, 1, 301, &stalled), 0);
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("0", "300", 1, 301, &stalled), 0);
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("99999", "300", 1, 301, &stalled), 0);   /* above a minute: refused */
+    CHECK_EQ_INT((int32_t)drive_test_stall_ms("3000", "-1", 1, 301, &stalled), 0);
+    CHECK_EQ_INT(stalled, 0);
     return TEST_REPORT();
 }
