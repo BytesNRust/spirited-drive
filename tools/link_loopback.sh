@@ -54,6 +54,9 @@
 # Environment:
 #   NET_KEY                an encrypted game: the host runs with --net-key NET_KEY (K7QM-2FXD-9RTA-HC4P) and every guest joins at 127.0.0.1:PORT#NET_KEY; the key must
 #                          appear in no log
+#   TYPED=1                the guests type the host's address instead: no --net-host; in the Join screen HOST IP's dialog gets
+#                          127.0.0.1:PORT (and #NET_KEY with a key: the type turns INTERNET), then a click on CONNECT, which must log
+#                          mark:join_connect=found (clients only: no viewers)
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
 #                          with the claims in TNFS_LINK_LOCKS, default $TMPDIR/tnfs_link_ports), so two runs on a machine, from any
@@ -123,6 +126,13 @@ host="$nav,1000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout 
 # Join a race and Watch a race open their screen: a click on SEARCH RACES (headless, 640 wide) opens the games box, which picks the host's race,
 # there as it opens or as soon as it shows up
 pick="$(wait_for mark:screen=join "$step_timeout"),1000:CLICK:104:392,$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
+# TYPED=1: HOST IP's dialog takes the whole address (@PORT@ is the host's port, known once claimed), in TEXT items of at most 15 characters;
+# a line with ':' or '#' fills IP, port and key at once; then CONNECT (row 4, x 220)
+if [ -n "${TYPED:-}" ]; then
+    typed="1000:TEXT:127.0.0.1:@PORT@"
+    [ -n "${NET_KEY:-}" ] && typed="$typed,300:TEXT:#${NET_KEY:0:13},300:TEXT:${NET_KEY:13}"
+    pick="$(wait_for mark:screen=join "$step_timeout"),1000:DOWN,1000:ENTER,$(wait_for mark:dialog=host_ip "$step_timeout"),$typed,500:ENTER,1000:CLICK:240:392,$(wait_for mark:join_connect=found "$step_timeout")"
+fi
 client="$nav,1000:RIGHT,1000:ENTER,$pick"
 viewer="$nav,1000:DOWN,1000:ENTER,$pick"   # without a car
 
@@ -392,7 +402,11 @@ for i in $(seq 1 $((clients + viewers))); do
         [ "$quit" = 1 ] && after_steps=""
         [ "$quit" = 1 ] && [ "$name" = client ] && after_steps="$quitting,$back"
     fi
-    run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+    if [ -n "${TYPED:-}" ]; then
+        run "$name" "${script//@PORT@/$port}${after_steps:+,$after_steps}" $((port + i)) &
+    else
+        run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+    fi
 done
 [ "$ok" = 1 ] && { await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0; }
 if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
@@ -550,6 +564,11 @@ for name in $machines; do
     echo "$name: $verdict (races ended $ends, rc $rc)"
     [ -z "$why_not" ] || { echo "FAIL: $why_not"; echo "GATE-LOG: link_loopback $mode: $why_not"; }
 done
+# the invitation key is never logged, by any machine
+if [ -n "${NET_KEY:-}" ] && grep -rqaF -- "$NET_KEY" "$out"/*/log 2>/dev/null; then
+    echo "FAIL: the key is in a log: $(grep -rlaF -- "$NET_KEY" "$out"/*/log | tr '\n' ' ')"
+    fail=1
+fi
 grep -a "race over" "$out/host/log" || true
 if [ "$fail" != 0 ]; then
     # what a failure on a loaded machine needs to be explained afterwards: the last of every machine's log, what else holds these ports
