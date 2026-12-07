@@ -20,28 +20,31 @@ wait_for() { printf '0:WAIT:mark:screen=%s:%s' "$1" "$step"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
 to_central="0:WAIT:mark:movie=:$step,500:ESC,$(wait_for game_mode),500:ENTER,$(wait_for name_box),500:TEXT:R,500:ENTER,$(wait_for central)"
 
-# walk NAME SCRIPT: the game runs the script (the last key held), which ends on a click that must open the screen again: the screen's mark a second time
+# walk NAME SCRIPT MARK...: the game runs the script (each key held), where a held Escape is followed by a click that must open the screen again: that
+# screen's mark a second time (each MARK names one such screen, so a WAIT of it that timed out says which held Escape left one screen too many)
 walk() {
-    name=$1 script="$2,0:WAIT:mark:walk_end:1" mark=$3   # the walk ends on a wait that never comes: status 3, and the log names the step it stopped at
+    name=$1 script="$2,0:WAIT:mark:walk_end:1"   # the walk ends on a wait that never comes: status 3, and the log names the step it stopped at
+    shift 2
     mkdir -p "$work/$name/user" && printf 'profile=restomod\n' > "$work/$name/user/port.cfg"
     (cd "$work/$name" && env TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_INPUT_KEY_HOLD_MS=1500 TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 600 "$tnfs" --data "$orig" --user "$work/$name/user" > "$work/$name/out" 2>&1)
     rc=$?
     log="$work/$name/user/logs/spirited-drive.log"
     [ $rc -eq 3 ] || fail "$name: the game ended with status $rc, not on the end of the walk"
-    if grep -q "WAIT mark:walk_end timed out" "$log"; then
-        :
-    elif grep -q "WAIT mark:screen=$mark timed out" "$log"; then
+    grep -q "WAIT mark:walk_end timed out" "$log" && return
+    for mark in "$@"; do
+        grep -q "WAIT mark:screen=$mark timed out" "$log" || continue
         fail "$name: after the held Escape the screen before was not there (the click did not open $mark again)"
-    else
-        fail "$name: the walk did not reach its end: $(grep 'input script: step.*timed out' "$log" | head -1)"
-    fi
+        return
+    done
+    fail "$name: the walk did not reach its end: $(grep 'input script: step.*timed out' "$log" | head -1)"
 }
 
-# Options > Graphics, Escape held: back on Options; a click on Graphics opens it again
-walk graphics "$to_central,$(click 215 450),$(wait_for options),$(click 80 250),$(wait_for graphics),300:MOUSE:330:405,1000:ESC,$(click 80 250),$(wait_for graphics)" graphics
+# one session (one boot): Options > Graphics, Escape held: back on Options; a click on Graphics opens it again. Then Escape twice to Control Central, and
 # Track card > Best Times, Escape held: back on the card; a click on Best Times opens it again
-walk best "$to_central,$(click 400 320),$(wait_for track_select),$(click 560 460),$(wait_for best_times),300:MOUSE:330:405,1000:ESC,$(click 560 460),$(wait_for best_times)" best_times
-
+graphics="$(click 215 450),$(wait_for options),$(click 80 250),$(wait_for graphics),300:MOUSE:330:405,1000:ESC,$(click 80 250),$(wait_for graphics)"
+back="2500:ESC,3000:ESC,0:WAIT:mark:car=:$step"   # Options logs no mark again as Graphics closes, nor Control Central its screen= as Options does: its card logs the car
+best="$(click 400 320),$(wait_for track_select),$(click 560 460),$(wait_for best_times),300:MOUSE:330:405,1000:ESC,$(click 560 460),$(wait_for best_times)"
+walk held "$to_central,$graphics,$back,$best" graphics best_times
 [ $failures -eq 0 ] || exit 1
 echo "ok: a key held through a fade does not leave the next screen too"
