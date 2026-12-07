@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Main · macOS: after every push to main, the macOS builds (release, and AddressSanitizer + UndefinedBehaviorSanitizer) are compiled and their ccache is saved under the commit, as Main does for Linux and Windows. It is a workflow of its
-# own because a Mac can wait an hour for a runner (75 min on 12-05): in Main's group the Linux and Windows jobs of the next push waited behind it. Here the same rule holds on its own: one run at a time, the run in progress is never
+# Build cache macOS: after every push to main, the macOS builds (release, and AddressSanitizer + UndefinedBehaviorSanitizer) are compiled and their ccache is saved under the commit, as Build cache does for Linux and Windows. It is a workflow of its
+# own because a Mac can wait an hour for a runner (75 min on 12-05): in Build cache's group the Linux and Windows jobs of the next push waited behind it. Here the same rule holds on its own: one run at a time, the run in progress is never
 # cancelled, a push that waits is replaced by a newer one, so a Mac backlog is one run and delays nothing else. It runs no test and needs no CD data and no secret (macOS is tested by Validate and the Nightly).
 # While a release is queued or in progress, the builds are skipped (release-busy): the signed macOS build gets the Macs.
 # No job here is named "gate" or "result": the checks main requires are pr.yml's and queue.yml's `result` (tests/gate_nightly.sh).
-name: Main · macOS
+name: Build cache macOS
 
 on:
   push:
