@@ -210,12 +210,13 @@ static void startup_services(void *ctx) { (void)ctx, link_service_first(); }
 static NetHostList host_list;   /* what rt.udp.hosts points to */
 static uint16_t lan_port;       /* the port link_game_init bound: the LAN's race */
 static int command_line_key;    /* link_game_host_key ran: every race is that encrypted one */
+static int command_line_port;   /* --net-port given: the internet race takes it too */
 static uint8_t internet_key[10];   /* Host a race's internet race (link_game_host_mode) */
 
 void link_game_init(uint16_t port, const char *const *hosts)
 {
     memset(L, 0, sizeof *L);
-    lan_port = port != 0 ? port : LINK_PORT, command_line_key = 0;
+    lan_port = port != 0 ? port : LINK_PORT, command_line_key = 0, command_line_port = port != 0;
     net_runtime_init(&L->rt, lan_port, net_host_list_init(&host_list, hosts), NULL, clock_ticks);
     L->rt.yield = runtime_yield, L->rt.accept = runtime_accept, L->rt.message = runtime_message;
     memcpy(L->game_guid, GAME_GUID, NET_GUID);
@@ -242,7 +243,7 @@ static void kill_service(void *ctx);
 int link_game_host_mode(uint16_t port, const uint8_t *key)
 {
     if (command_line_key) return 0;
-    const uint16_t want = key != NULL ? port : lan_port;
+    const uint16_t want = key != NULL && !command_line_port ? port : lan_port;
     const int same = key != NULL ? L->rt.udp.host_key == internet_key && memcmp(internet_key, key, sizeof internet_key) == 0
                                  : L->rt.udp.host_key == NULL;
     if (same && L->rt.udp.port == want) return 1;
