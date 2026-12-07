@@ -370,7 +370,7 @@ static void invitation(void *ctx, uint16_t port, const uint8_t key[NET_INVITE_BY
              net_text_of(NET_TEXT_INVITE_SEND, german));
     port_log("mark:invitation copied=%d\n", copied);
     pointer_forget_presses();
-    menu_glue_banner_wait(ctx, told, TOLD);
+    menu_glue_banner_wait_secret(ctx, told, TOLD, "(the invitation)");
     crypto_wipe(text, sizeof text), crypto_wipe(line, sizeof line), crypto_wipe(told, sizeof told);
 }
 
@@ -394,7 +394,8 @@ static int host_race(void *ctx)
         crypto_wipe(key, sizeof key);
         return 0;
     }
-    if (internet && keyed) invitation(ctx, LINK_INTERNET_PORT, key);
+    port_log("mark:host_mode=%s port=%u\n", link_game.rt.udp.host_key != NULL ? "internet" : "lan", (unsigned)link_game.rt.udp.port);   /* never the key */
+    if (internet && keyed) invitation(ctx, link_game.rt.udp.port, key);
     crypto_wipe(key, sizeof key);
     link_picked_name("");
     return told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL);
