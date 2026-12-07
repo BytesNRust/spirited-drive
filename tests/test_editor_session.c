@@ -1211,8 +1211,9 @@ static void check_export(const char *real_cd, const char *real_data)
     for (int i = 0; car_export_car(i) != NULL; ++i) {
         if (strcmp(car_export_car(i)->folder, "probe") == 0) a->export_pick = i;
     }
-    CHECK(!app_export_car(a, out));                                   /* probe has no masks */
-    CHECK(strstr(a->open_error, "Could not export") != NULL && strstr(a->open_error, "no masks") != NULL);
+    CHECK(!app_export_car(a, out));                                   /* probe has no masks: exported bare, so it gets as far as its car file, which is not a CFM here */
+    CHECK(strstr(a->open_error, "Could not export Probe") != NULL && strstr(a->open_error, "not a car model") != NULL);
+    CHECK(strstr(a->open_error, "no masks") == NULL);
     CHECK_EQ_INT(a->kind, APP_KIND_NONE);
     a->open_error[0] = '\0';
     for (int i = 0; car_export_car(i) != NULL; ++i) {
