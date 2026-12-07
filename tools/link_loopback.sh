@@ -120,8 +120,9 @@ start="$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=ga
 nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,$(wait_for mark:screen=network "$step_timeout")"
 # the Multiplayer screen opens on Host a race; Right is Join a race, Down Watch a race
 host="$nav,1000:ENTER,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
-# the games box picks the host's race, there as it opens or as soon as it shows up
-pick="$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
+# Join a race and Watch a race open their screen: a click on SEARCH RACES (headless, 640 wide) opens the games box, which picks the host's race,
+# there as it opens or as soon as it shows up
+pick="$(wait_for mark:screen=join "$step_timeout"),1000:CLICK:104:392,$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
 client="$nav,1000:RIGHT,1000:ENTER,$pick"
 viewer="$nav,1000:DOWN,1000:ENTER,$pick"   # without a car
 

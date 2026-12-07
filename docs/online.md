@@ -15,9 +15,13 @@ In the menus:
    opened (another copy of the game is running, say), the game says so there.
 2. The Multiplayer screen has three choices:
    - **Host a race**: the race opens and others can join it;
-   - **Join a race**: the box lists the open races by their host's name; the one
-     picked shows who is in it. Choose it, then pick your car in Control Central;
-   - **Watch a race**: the same box, to watch with no car.
+   - **Join a race**: under the tile, choose the connection type (**LAN** or
+     **INTERNET**), then **SEARCH RACES** (LAN) to open the box of open races, listed
+     by their host's name, or **CONNECT** to join the host whose address you typed
+     (see [Join by address](#join-by-address)). In the box, the race picked shows who
+     is in it; choose it, then pick your car in Control Central. Esc or **Cancel**
+     closes the box;
+   - **Watch a race**: the same screen, to watch with no car.
 
    A race takes 8 racers and 4 watching. Joining one with 8 racers asks whether
    to watch it instead.
@@ -30,19 +34,25 @@ address on the network.
 
 ### Join by address
 
-Above the list of races in your LAN, to the right of the **Join a race** tile, is the line **Connect to IP...** (also the last
-line of the list of what to check); choose it or press **A**. Type the host's address as `IP` or `IP:PORT` (the port is
-9495 when left out) and press Enter. Only numeric IPv4 addresses work, not host names, and the field takes up to 255
-characters.
+Under the **Join a race** (or **Watch a race**) tile, choose the connection type with Left and Right:
 
-The game keeps that one address, the same in every mode, and looks for games there every time, together with the LAN
-broadcast. Enter saves it and searches at once. To forget it, open the field, empty it and press Enter. It is kept in the
-file `net_address.txt` of your player folder.
+- **LAN**: **HOST IP** and **PORT**, then **SEARCH RACES** or **CONNECT**.
+- **INTERNET**: **HOST IP**, **PORT** and **KEY** (the host's invitation key), then **CONNECT**.
+
+Choose a field to type its value and press Enter. Only numeric IPv4 addresses work, not host names. A port left as it
+was is the default one, shown dimmed. Pasting a whole invitation, `IP:PORT#KEY`, into any field fills all three and turns
+the type to **INTERNET**. **CONNECT** looks for the race at that address and joins it; if it is not there, the game says
+so on the right. Esc gives up the wait.
+
+The game keeps the last IP and port of each type that connected, in your player folder: LAN's in `net_address.txt`
+(it also looks for games there at every search, together with the LAN broadcast), Internet's in
+`net_join_internet.txt`. The key is never written down: it is kept only until you leave the Multiplayer screens or quit
+the game, and only its last 4 characters are shown.
 
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
 computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.15.0 and 0.16.0 play online with each other (0.16.0's encrypted games only with 0.16.0 and later: an older version neither sees nor joins them), and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
 From 0.16.0 the game's port is 9495, not 15000: a 0.16.0 game and a 0.15.0 game no longer find each other's races on
-the LAN. Typing `IP:15000` under **Connect to IP...** still joins a 0.15.0 host.
+the LAN. Typing 15000 under **PORT** still joins a 0.15.0 host.
 
 Firewall: allow incoming UDP on the port (9495) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
@@ -55,7 +65,7 @@ System Settings, Privacy & Security, Local Network.
 - Try another network: guest Wi-Fi networks often keep devices apart.
 - Check that the firewall lets UDP through on the port, on both machines.
 - Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
-- Still nothing: some networks do not pass the broadcast the list relies on. Choose **Connect to IP...** and type the host's address (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
+- Still nothing: some networks do not pass the broadcast the list relies on. Type the host's IP under **Join a race** and choose **CONNECT** (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
 - Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
@@ -171,7 +181,7 @@ On Windows, add the options to a shortcut's target, or run them from the game's 
   game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
 - `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.
 
-The menu's **Connect to IP...** keeps one address for good; `--net-host` is for a run.
+The Join screen's **HOST IP** and **PORT** are kept for good; `--net-host` is for a run.
 
 Start the joiner with the host's address, then join from the list.
 
@@ -185,9 +195,10 @@ host's public IP address (and port) from the host, and the host has to open the 
 
 1. The host's router must forward the game's UDP port (9495 by default; 15000 up to 0.15.0, so change the rule when you update) to the host's machine, and the host's firewall
    must allow it. The game does not do this for you.
-2. Each joiner chooses **Connect to IP...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
-   `HOST_PUBLIC_IP:PORT` and presses Enter, then joins the race that appears in the list. The address is kept in
-   `net_address.txt` in the player folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
+2. Each joiner chooses **Join a race**, the type **INTERNET** (see [Join by address](#join-by-address)), types
+   `HOST_PUBLIC_IP` under **HOST IP**, the port under **PORT** and the host's key under **KEY** (or pastes the host's
+   whole invitation), and chooses **CONNECT**. The IP and port are kept in `net_join_internet.txt` in the player
+   folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
 3. When you have finished, remove the port forwarding on the router.
 
 Without an invitation key nothing is encrypted: the address you type and everything the game sends can be read on the

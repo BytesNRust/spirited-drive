@@ -16,6 +16,7 @@ typedef struct Fake {
     int px, py;
     int typed[8], typed_count, edits[8], edit_count, searches, connects, connect_internet;
     int search_races, connect_races;
+    int edit_turns_internet;   /* the dialog took a pasted invite line: the type is INTERNET after it */
     int drawn_internet;
     JoinItem drawn_focus;
 } Fake;
@@ -53,7 +54,12 @@ static void idle(void *c)
 
 static void forget(void *c) { (void)c; }
 static void type(void *c, int internet) { (void)c; F.typed[F.typed_count++ & 7] = internet; }
-static void edit(void *c, JoinItem field) { (void)c; F.edits[F.edit_count++ & 7] = field; }
+static int edit(void *c, JoinItem field, int internet)
+{
+    (void)c;
+    F.edits[F.edit_count++ & 7] = field;
+    return F.edit_turns_internet ? 1 : internet;
+}
 static int32_t search(void *c) { (void)c; F.searches++; return F.search_races; }
 static int32_t connect(void *c, int internet) { (void)c; F.connects++, F.connect_internet = internet; return F.connect_races; }
 
@@ -179,8 +185,22 @@ static void test_click_field(void)
     CHECK_EQ_INT(F.edits[0], JOIN_ITEM_PORT);
 }
 
+/* a pasted IP:PORT#KEY in a LAN field: the type is INTERNET after the dialog, KEY shown, CONNECT runs on INTERNET */
+static void test_paste_turns_internet(void)
+{
+    static const int keys[] = { DOWN, ENTER, DOWN, DOWN, DOWN, ENTER };   /* HOST IP's dialog; then PORT, KEY, CONNECT */
+    memset(&F, 0, sizeof F);
+    F.keys = keys, F.key_count = 6, F.edit_turns_internet = 1, F.connect_races = 1;
+    CHECK_EQ_INT(join_screen_run(0, &OPS), JOIN_SCREEN_RACE);
+    CHECK_EQ_INT(F.edit_count, 1);
+    CHECK_EQ_INT(F.connects, 1);
+    CHECK_EQ_INT(F.connect_internet, 1);
+    CHECK_EQ_INT(F.searches, 0);
+}
+
 int main(void)
 {
+    test_paste_turns_internet();
     test_shown();
     test_step();
     test_layout();

@@ -15,6 +15,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/text.h"
 #include "game/sys/video.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -165,9 +166,23 @@ int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
     const ContentDialogOps o = open_dialog(&d, "address");
     const int german = resource_german();
     const AddrBoxOps ops = { &o, typed, clipboard, net_text_of(NET_TEXT_ADDRESS_TITLE, german),
-                             net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL };
+                             net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL, NULL };
     while (typed(NULL) != 0) {}   /* the Enter or the A that opened it is not the field's */
     const int taken = addr_box(&ops, start, out);
+    free(d.kept);
+    return taken;
+}
+
+int32_t glue_field_box(const char *mark, const char *title, const char *refused, const char *start,
+                       int (*take)(void *ctx, const char *text, size_t n, char out[NET_ADDRESS_TEXT]), void *ctx)
+{
+    Dialog d;
+    const ContentDialogOps o = open_dialog(&d, mark);
+    char out[NET_ADDRESS_TEXT];
+    const AddrBoxOps ops = { &o, typed, clipboard, title, refused, net_text_of(NET_TEXT_NO_CLIPBOARD, resource_german()), ctx, take };
+    while (typed(NULL) != 0) {}   /* the Enter or the click's key that opened it is not the field's */
+    const int taken = addr_box(&ops, start, out);
+    crypto_wipe(out, sizeof out);   /* the field's own take keeps what it needs */
     free(d.kept);
     return taken;
 }

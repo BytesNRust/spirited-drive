@@ -26,6 +26,7 @@
 #include "game/sys/track_registry.h"
 #include "game/frontend/boot_screen.h"
 #include "game/frontend/frontend.h"
+#include "game/frontend/join_glue.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/net_address_saved.h"
@@ -377,6 +378,7 @@ static int run_game(const Options *opt)
     startup_note("menus");
     usage_run_menus(data_word, opt->german);   /* port: usage statistics v2 (nothing without consent) */
     frontend_run();
+    join_glue_forget();   /* port: the Join screen's key wiped from memory at quit */
     usage_run_end();
     text_free();
     pointer_free();

@@ -59,7 +59,7 @@ static size_t clipboard(void *c, char *out, size_t n)
 
 static const ContentDialogOps DRAW = { backdrop, panel, frame, text, text_width, NULL, show, NULL, NULL, wait, close_it, NULL };
 static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address",
-                                "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL };
+                                "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL, NULL };
 
 static void reset(void)
 {
@@ -220,8 +220,51 @@ static void test_long_line_scrolls(void)
     CHECK(widest > 0 && widest < 60);   /* the field's window, with its "<" mark at the left: not all 255 */
 }
 
+/* a field's own rule (the Join screen's PORT): the whole line, empty included, goes to `take`; what it refuses stays with the banner */
+static int port_take(void *c, const char *t, size_t n, char out[NET_ADDRESS_TEXT])
+{
+    (void)c;
+    if (n > 5) return 0;
+    unsigned v = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (t[i] < '0' || t[i] > '9') return 0;
+        v = v * 10 + (unsigned)(t[i] - '0');
+    }
+    if (n != 0 && (v == 0 || v > 65535)) return 0;
+    snprintf(out, NET_ADDRESS_TEXT, "%u", v);
+    return 1;
+}
+
+static void test_own_rule(void)
+{
+    static const AddrBoxOps PORT = { &DRAW, next, clipboard, "Port", "Not a port: 1 to 65535.", "No clipboard here.", NULL, port_take };
+    char out[NET_ADDRESS_TEXT] = "junk";
+    reset();
+    type("70000");
+    key(PLATFORM_TEXT_ENTER);
+    for (int i = 0; i < 5; i++) key(PLATFORM_TEXT_BACKSPACE);
+    type("9496");
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&PORT, NULL, out), 1);
+    CHECK(strcmp(out, "9496") == 0);
+    reset();
+    type("70000");
+    key(PLATFORM_TEXT_ENTER), key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&PORT, NULL, out), 0);
+    CHECK(on_screen("Not a port"));
+    reset();
+    key(PLATFORM_TEXT_ENTER);   /* empty: the rule's, here the default */
+    CHECK_EQ_INT(addr_box(&PORT, NULL, out), 1);
+    CHECK(strcmp(out, "0") == 0);
+    reset();
+    type("10.0.0.5");   /* not the address rule's: a line the address rule takes is refused */
+    key(PLATFORM_TEXT_ENTER), key(PLATFORM_TEXT_ESCAPE);
+    CHECK_EQ_INT(addr_box(&PORT, NULL, out), 0);
+}
+
 int main(void)
 {
+    test_own_rule();
     test_typed();
     test_looks_like_the_name_box();
     test_start_text_and_edit();

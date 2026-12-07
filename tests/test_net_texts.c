@@ -18,6 +18,8 @@ static void test_all_there(void)
     CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 1), "Mit IP verbinden...") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_LIST_TITLE, 0), "Races in your LAN") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_LIST_TITLE, 1), "Rennen in deinem LAN") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_SEARCH_RACES, 0), "SEARCH RACES") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_SEARCH_RACES, 1), "SEARCH RACES") == 0);   /* no German yet: the English */
     CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 0), "Not an address: use IP or IP:PORT.") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 1), "Keine Adresse: IP oder IP:PORT.") == 0);
 }

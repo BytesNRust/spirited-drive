@@ -114,7 +114,8 @@ static int32_t choose(Screen *s, const JoinScreenOps *o)
     case JOIN_ITEM_PORT:
     case JOIN_ITEM_KEY:
         settle(o);
-        o->edit(o->ctx, s->focus);
+        s->internet = o->edit(o->ctx, s->focus, s->internet) != 0;
+        if (!join_screen_shown(s->focus, s->internet)) s->focus = JOIN_ITEM_TYPE;
         break;
     case JOIN_ITEM_SEARCH:
         settle(o);
