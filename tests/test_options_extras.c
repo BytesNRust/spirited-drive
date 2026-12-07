@@ -1,6 +1,7 @@
 /* The Options screen's Extras entry (options_menu.c, Plan 3 Task 3): a text row drawn over a free band as the last
  * element before Done, reached with the arrows and the pointer, opening the EXTRAS screen without leaving Options. */
 #include "game/frontend/options_menu.h"
+#include "game/sys/port_log.h"
 #include "test.h"
 
 #include <string.h>
@@ -60,6 +61,13 @@ static void f_fade(void *ctx, int32_t first, int32_t count, const uint8_t *rgb)
 static int32_t f_buttons(void *ctx) { (void)ctx; return 0; }
 static void f_void(void *ctx) { (void)ctx; }
 static void f_screen(void *ctx, int32_t mode) { (void)ctx, (void)mode; }
+static int graphics_opens;
+static void f_graphics(void *ctx, int32_t mode)   /* Graphics: the mark is watched for from its close on */
+{
+    (void)ctx, (void)mode;
+    graphics_opens++;
+    port_log_watch("mark:options=shown");
+}
 static void f_music_start(void *ctx, const char *name) { (void)ctx, (void)name; }
 static void f_free(void *ctx, int32_t bank) { (void)ctx, (void)bank; }
 static void f_one(void *ctx, int32_t v) { (void)ctx, (void)v; }
@@ -100,6 +108,7 @@ typedef struct Rig {
     int16_t transmission, automatic, abs, traction, opponent, player_car, net_car, laps, difficulty;
     int16_t race_type, track, music_volume, lost, pointer_active, buttons, net_off, quit, redraw_asked;
     int16_t link_game;
+    int graphics_watch;   /* Graphics' op arms the watch for Options' mark */
     int no_extras;   /* the original's ops: no extras op, no Extras row */
     int32_t screen, inverse;
 } Rig;
@@ -144,6 +153,7 @@ static void run(Rig *r, const int *keys, int count)
         .pointer_off = f_void, .music = f_void, .net_sync = f_void, .deadline_passed = f_zero,
         .extras = f_extras, .plus_text = f_text, .plus_text_width = f_text_width, .plus_panel = f_panel,
         .ctx = &r->fake };
+    if (r->graphics_watch) ops.graphics = f_graphics;
     if (r->no_extras) ops.extras = NULL, ops.plus_text = NULL, ops.plus_text_width = NULL, ops.plus_panel = NULL;
     (void)options_menu(&st, &ops);
 }
@@ -270,6 +280,21 @@ static void test_without_the_profile_op_no_row(void)
     CHECK_EQ_INT(r.fake.moved_y[8], 450);   /* Done, not the profile row */
 }
 
+/* back from Graphics, Options says it is shown again once it has faded in (mark:options=shown): a walk waits on it before its next key, as
+ * Options' own mark:screen= is said only on the way in */
+static void test_back_from_graphics_is_marked(void)
+{
+    Rig r;
+    const int keys[] = { DOWN, DOWN, DOWN, DOWN, ENTER, ESCAPE };
+    setup(&r);
+    r.graphics_watch = 1;
+    graphics_opens = 0;
+    port_log_watch("");
+    run(&r, keys, 6);
+    CHECK_EQ_INT(graphics_opens, 1);
+    CHECK(port_log_watch_hit());
+}
+
 int main(void)
 {
     test_without_the_op_no_extras_row();
@@ -281,5 +306,6 @@ int main(void)
     test_enter_on_extras_opens_the_screen();
     test_the_pointer_reaches_the_extras_row();
     test_without_the_profile_op_no_row();
+    test_back_from_graphics_is_marked();
     return TEST_REPORT();
 }

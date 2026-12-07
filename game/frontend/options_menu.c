@@ -140,6 +140,7 @@ static void draw(Menu *m, const OptionsMenuState *st, const OptionsMenuOps *o)
         o->fade_in(o->ctx, 0, ALL, m->rgb);
         o->text_styles(o->ctx);
         m->fade = 0;
+        port_log("mark:options=shown\n");   /* port: faded in, on the way in and back from Audio, Graphics, Controls or Load/Save (mark:screen= is said on the way in only): a walk waits on it */
     }
     o->deadline_set(o->ctx, WAIT);
     m->changed = 0;
