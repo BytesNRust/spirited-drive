@@ -2731,6 +2731,16 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_script_keys PRIVATE ${TNFS_WARNINGS})
     add_test(NAME script_keys COMMAND test_script_keys)
+    # port: a long TNFS_INPUT_SCRIPT is taken whole, and one past the limits (steps, bytes) is a bad item in the log, not a tail dropped without a word
+    add_executable(test_script_many tests/test_script_many.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_script_many PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_script_many PRIVATE m)
+    endif()
+    target_compile_options(test_script_many PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME script_many COMMAND test_script_many)
+    add_test(NAME script_many_steps COMMAND test_script_many steps)
+    add_test(NAME script_many_bytes COMMAND test_script_many bytes)
     # port: the page keys on the keyboard path: a scripted PGDN is the PageDown (0x5100) input_get_key reports,
     # and only while the page keys are on. The input layer is in the executable, not in tnfs_game, so its source
     # is built into the test.

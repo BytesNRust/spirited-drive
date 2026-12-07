@@ -46,7 +46,7 @@
  * be written stops the run with status 3, as a WAIT that times out does.
  * ms:DROP:name (port, dep59 step 4b): the file TNFS_DROP_DIR/name dropped on the window, as a player drags one there (platform.h's
  * platform_dropped_file); a name is 1..31 of a-z 0-9 _ - . and does not start with a dot (no path). */
-enum { SCRIPT_MAX = 64, SCRIPT_HOLD_MS = 100, SCRIPT_SETTLE_CAP_MS = 12000, SCRIPT_READ_GAP_MS = 250 };
+enum { SCRIPT_MAX = 256, SCRIPT_TEXT_MAX = 8192, SCRIPT_HOLD_MS = 100, SCRIPT_SETTLE_CAP_MS = 12000, SCRIPT_READ_GAP_MS = 250 };
 typedef struct {
     uint32_t at_ms;
     int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP, -7 ELSE (x: the seconds, y: its key; the key's own event once pressed) */
@@ -240,12 +240,17 @@ static int script_key(const char *name)
 void input_script_load(void)
 {
     const char *text = SDL_getenv("TNFS_INPUT_SCRIPT");
-    char buf[2048];
+    static char buf[SCRIPT_TEXT_MAX];
     if (text == NULL) return;
-    SDL_strlcpy(buf, text, sizeof buf);
+    /* port: a script past the limits says so as a bad item (the walks fail on one): its tail used to be dropped without a word, a closing WAIT with it */
+    if (SDL_strlcpy(buf, text, sizeof buf) >= sizeof buf)
+        port_log("platform: bad TNFS_INPUT_SCRIPT item: the script is longer than %d bytes\n", SCRIPT_TEXT_MAX);
     char *save = NULL;
-    for (char *item = SDL_strtok_r(buf, ",", &save); item != NULL && script_count < SCRIPT_MAX;
-         item = SDL_strtok_r(NULL, ",", &save)) {
+    for (char *item = SDL_strtok_r(buf, ",", &save); item != NULL; item = SDL_strtok_r(NULL, ",", &save)) {
+        if (script_count == SCRIPT_MAX) {
+            port_log("platform: bad TNFS_INPUT_SCRIPT item '%s': the script has more than %d steps\n", item, SCRIPT_MAX);
+            break;
+        }
         ScriptEvent e = { 0, 0, 0, 0, false, false, false, "", 0, false, false, false, false };
         char name[16] = "";
         const char *wait = SDL_strstr(item, ":WAIT:");
