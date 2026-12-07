@@ -32,7 +32,7 @@ address on the network.
 
 Above the list of races in your LAN, to the right of the **Join a race** tile, is the line **Connect to IP...** (also the last
 line of the list of what to check); choose it or press **A**. Type the host's address as `IP` or `IP:PORT` (the port is
-15000 when left out) and press Enter. Only numeric IPv4 addresses work, not host names, and the field takes up to 255
+9495 when left out) and press Enter. Only numeric IPv4 addresses work, not host names, and the field takes up to 255
 characters.
 
 The game keeps that one address, the same in every mode, and looks for games there every time, together with the LAN
@@ -41,8 +41,10 @@ file `net_address.txt` of your player folder.
 
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
 computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.15.0 and 0.16.0 play online with each other (0.16.0's encrypted games only with 0.16.0 and later: an older version neither sees nor joins them), and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
+From 0.16.0 the game's port is 9495, not 15000: a 0.16.0 game and a 0.15.0 game no longer find each other's races on
+the LAN. Typing `IP:15000` under **Connect to IP...** still joins a 0.15.0 host.
 
-Firewall: allow incoming UDP on the port (15000) on every machine. On Windows, allow the game when the firewall
+Firewall: allow incoming UDP on the port (9495) on every machine. On Windows, allow the game when the firewall
 asks; if it was refused, allow it in Windows Security, Firewall & network protection, Allow an app through firewall.
 
 On macOS, allow it when the system asks whether the game may reach your local network; if it was refused, allow it in
@@ -139,7 +141,7 @@ else is hosting nor shows up in theirs. Any other scripted run that opens the ne
 `tools/try_online_local.sh` opens two game windows, a host and a guest, that talk over UDP on localhost. Nothing needs a second computer.
 
 1. Run it from the folder that holds `original/` (the game's data) and `mods/`: `tools/try_online_local.sh /path/to/tnfs`, or `./tnfs` / `build/release/tnfs` found by itself.
-   It makes `user/` (the host's player folder) and `user-guest/` (the guest's) there and writes nothing else. The host listens on UDP 15000, the guest on 15001.
+   It makes `user/` (the host's player folder) and `user-guest/` (the guest's) there and writes nothing else. The host listens on UDP 9495, the guest on 9497.
    Both windows run for at most two hours (`timeout -k`); closing one window, or Ctrl-C in the terminal, closes the other.
 2. In the first window (the host): Game Mode, **Multiplayer**, your name, then **Host a race**. In Control
    Central choose the track, race type and settings you want (weather, reverse, difficulty and the car colours are the host's), and wait there.
@@ -164,7 +166,7 @@ For a LAN game that does not show up in the list. To give the game options, star
 
 On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
 
-- `--net-port N`: the UDP port this machine uses, 15000 by default.
+- `--net-port N`: the UDP port this machine uses, 9495 by default.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8). `IP:PORT#KEY` joins an encrypted
   game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
 - `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.
@@ -181,7 +183,7 @@ Start the joiner with the host's address, then join from the list.
 You can join a game over the internet by typing the host's address. There is no server to find games: you need the
 host's public IP address (and port) from the host, and the host has to open the way in.
 
-1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
+1. The host's router must forward the game's UDP port (9495 by default; 15000 up to 0.15.0, so change the rule when you update) to the host's machine, and the host's firewall
    must allow it. The game does not do this for you.
 2. Each joiner chooses **Connect to IP...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
    `HOST_PUBLIC_IP:PORT` and presses Enter, then joins the race that appears in the list. The address is kept in
@@ -200,7 +202,7 @@ have the key can join or even get an answer from the host.
    `Invite key for this game: K7QM-2FXD-9RTA-HC4P`. (`--net-key K7QM-2FXD-9RTA-HC4P` reuses a key you already have.)
    Start it from a terminal (on Windows, a Command Prompt): a game started from its icon has no terminal to print to.
 2. The host sends each joiner, by any private channel, the line `HOST_PUBLIC_IP:PORT#KEY`, for example
-   `203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P`.
+   `203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P`.
 3. Each joiner starts the game with `--net-host HOST_PUBLIC_IP:PORT#KEY`, then joins the race that appears in the list.
 
 - The key is never written to disk or to the log. Upper or lower case and the dashes do not matter.

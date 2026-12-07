@@ -87,7 +87,7 @@ static void test_typed(void)
     type("10.0.0.5");
     key(PLATFORM_TEXT_ENTER);
     CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
-    CHECK(strcmp(out, "10.0.0.5:15000") == 0);
+    CHECK(strcmp(out, "10.0.0.5:9495") == 0);
     CHECK_EQ_INT(closes, 1);
     CHECK(shows > 0);
 }
@@ -150,7 +150,7 @@ static void test_bad_stays_with_banner(void)
     type(".4");   /* the field kept its text: typing goes on from it */
     key(PLATFORM_TEXT_ENTER);
     CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
-    CHECK(strcmp(out, "1.2.3.4:15000") == 0);
+    CHECK(strcmp(out, "1.2.3.4:9495") == 0);
 }
 
 static void test_empty_forgets(void)
@@ -187,10 +187,10 @@ static void test_paste(void)
 {
     char out[NET_ADDRESS_TEXT];
     reset();
-    snprintf(clip, sizeof clip, "  203.0.113.7:15001\r\n");
+    snprintf(clip, sizeof clip, "  203.0.113.7:9497\r\n");
     key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ENTER);
     CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
-    CHECK(strcmp(out, "203.0.113.7:15001") == 0);
+    CHECK(strcmp(out, "203.0.113.7:9497") == 0);
     reset();   /* an empty clipboard: said so, nothing typed */
     key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ESCAPE);
     CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
@@ -200,7 +200,7 @@ static void test_paste(void)
     type("10.0.0.");
     key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ENTER);
     CHECK_EQ_INT(addr_box(&OPS, NULL, out), 1);
-    CHECK(strcmp(out, "10.0.0.7:15000") == 0);
+    CHECK(strcmp(out, "10.0.0.7:9495") == 0);
 }
 
 static void test_long_line_scrolls(void)

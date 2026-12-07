@@ -2,7 +2,7 @@
  *
  *   tnfs [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--console] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new]
  *                                          run the game (00437540); files of the mod in DIR replace the CD's; the
- *                                          network game binds UDP port N (15000 by default) and also asks each
+ *                                          network game binds UDP port N (9495 by default) and also asks each
  *                                          --net-host (up to 8) for games besides the LAN's broadcast; --net-key hosts an
  *                                          encrypted game (guests join with IP:PORT#KEY, the key as net_invite.h writes it)
  *   tnfs --view FILE [--entry N] [--screenshot OUT.ppm]

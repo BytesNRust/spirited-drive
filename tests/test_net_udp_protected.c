@@ -177,14 +177,14 @@ static void test_the_service_opens_protected_drivers(void)
     net_udp_service_close(&guest_service, guest_handle);
     net_udp_service_close(&host_service, host_handle);
     /* a bad invite, a key in the line with no address, a host and guests' lines together: nothing opens */
-    const char *const bad[] = { "127.0.0.1:15000#K7QM", NULL };
+    const char *const bad[] = { "127.0.0.1:9495#K7QM", NULL };
     NetUdpService bad_service = { .port = 0, .hosts = bad };
     CHECK_EQ_INT((int)net_udp_service_open(&bad_service), 0);
     const char *const nowhere[] = { "#K7QM-2FXD-9RTA-HC4P", NULL };
     NetUdpService nowhere_service = { .port = 0, .hosts = nowhere };
     CHECK_EQ_INT((int)net_udp_service_open(&nowhere_service), 0);
     /* no key: a plain driver */
-    const char *const plain[] = { "127.0.0.1:15000", NULL };
+    const char *const plain[] = { "127.0.0.1:9495", NULL };
     NetUdpService plain_service = { .port = 0, .hosts = plain };
     const uint32_t plain_handle = net_udp_service_open(&plain_service);
     CHECK(plain_handle != 0);

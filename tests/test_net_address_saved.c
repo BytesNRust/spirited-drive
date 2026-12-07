@@ -61,7 +61,7 @@ static void test_round_trip(void)
     reset();
     CHECK_EQ_INT(net_address_saved_set("  203.0.113.7  \n"), 1);   /* saved as the canonical line, with the game's port */
     CHECK_EQ_INT(net_address_saved_get(out), 1);
-    CHECK(strcmp(out, "203.0.113.7:15000") == 0);
+    CHECK(strcmp(out, "203.0.113.7:9495") == 0);
     CHECK_EQ_INT(net_address_saved_set("10.0.0.5:4000"), 1);      /* a second one replaces the first: there is one */
     CHECK_EQ_INT(net_address_saved_get(out), 1);
     CHECK(strcmp(out, "10.0.0.5:4000") == 0);
@@ -96,12 +96,12 @@ static void test_file_by_hand(void)
 {
     char out[NET_ADDRESS_TEXT];
     reset();
-    put("203.0.113.7:15001\r\n");                       /* a line end of either kind */
+    put("203.0.113.7:9497\r\n");                       /* a line end of either kind */
     CHECK_EQ_INT(net_address_saved_get(out), 1);
-    CHECK(strcmp(out, "203.0.113.7:15001") == 0);
+    CHECK(strcmp(out, "203.0.113.7:9497") == 0);
     put("# my host\n203.0.113.7\n");                    /* only the file's one line is the address: a comment is garbage */
     CHECK_EQ_INT(net_address_saved_get(out), 0);
-    put("example.com:15000\n");
+    put("example.com:9495\n");
     CHECK_EQ_INT(net_address_saved_get(out), 0);
     CHECK_EQ_INT(out[0], 0);
     put("0.0.0.0:1\n");
@@ -130,12 +130,12 @@ static void test_a_key_is_never_kept(void)
 {
     char out[NET_ADDRESS_TEXT];
     reset();
-    CHECK_EQ_INT(net_address_saved_set("203.0.113.7:15000"), 1);
+    CHECK_EQ_INT(net_address_saved_set("203.0.113.7:9495"), 1);
     const int before = writes;
     CHECK_EQ_INT(net_address_saved_set("10.0.0.5:4000#K7QM-2FXD-9RTA-HC4P"), 1);   /* used for this run, not written: the one kept stays */
     CHECK_EQ_INT(writes, before);
     CHECK_EQ_INT(net_address_saved_get(out), 1);
-    CHECK(strcmp(out, "203.0.113.7:15000") == 0);
+    CHECK(strcmp(out, "203.0.113.7:9495") == 0);
     reset();
     put("10.0.0.5:4000#K7QM-2FXD-9RTA-HC4P\n");   /* a file edited by hand with a key in it is not used */
     CHECK_EQ_INT(net_address_saved_get(out), 0);

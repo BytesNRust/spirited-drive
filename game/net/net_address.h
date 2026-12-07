@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 enum {
-    NET_ADDRESS_PORT = 15000,   /* the game's port, when none is given */
+    NET_ADDRESS_PORT = 9495,   /* the game's port, when none is given */
     NET_ADDRESS_MAX_TEXT = 255, /* the most the field holds and the parser reads */
     NET_ADDRESS_TEXT = 42       /* "255.255.255.255:65535#K7QM-2FXD-9RTA-HC4P" and its end */
 };
