@@ -30,6 +30,18 @@ static int protect(const NetUdpService *s, NetUdp *u)
     return 1;
 }
 
+void net_udp_service_keep_key(NetUdpService *s, const uint8_t key[10])
+{
+    memcpy(s->kept_key, key, sizeof s->kept_key);
+    s->host_key = s->kept_key;
+}
+
+void net_udp_service_forget_key(NetUdpService *s)
+{
+    crypto_wipe(s->kept_key, sizeof s->kept_key);
+    s->host_key = NULL;
+}
+
 uint32_t net_udp_service_open(NetUdpService *s)
 {
     for (uint32_t i = 0; i < NET_UDP_HANDLES; i++) {

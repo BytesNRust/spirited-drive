@@ -73,6 +73,9 @@ void link_game_init(uint16_t port, const char *const *hosts);
 /* port: this machine hosts an encrypted game: every driver opened from now on seals its datagrams with the invite key (10 bytes, copied) and answers only
  * guests that prove it. After link_game_init, before the network runs. */
 void link_game_host_key(const uint8_t key[10]);
+/* port: the copy link_game_host_key kept is wiped and the service opens no encrypted game after it. The game's exit calls it (the copy's
+ * first keeping sets the hook); calling it again, or with no key kept, does nothing. */
+void link_game_forget_key(void);
 
 /* port: an internet race's port unless the player chose another (Host a race, Internet) */
 enum { LINK_INTERNET_PORT = 9496 };

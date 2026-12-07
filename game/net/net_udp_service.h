@@ -20,7 +20,13 @@ typedef struct {
     const char *const *hosts;             /* direct hosts ("a.b.c.d:port"), NULL-terminated, or NULL */
     const uint8_t *host_key;              /* port: an encrypted game's invite key (10 bytes) when this machine hosts one, else NULL */
     NetUdp *open[NET_UDP_HANDLES];        /* handle i + 1 */
+    uint8_t kept_key[10];                 /* port: net_udp_service_keep_key's copy, which host_key then points at */
 } NetUdpService;
+
+/* port: the service keeps its own copy of an encrypted game's invite key (10 bytes) and hosts one from its next open on */
+void net_udp_service_keep_key(NetUdpService *s, const uint8_t key[10]);
+/* port: the kept copy wiped; the next opens host no encrypted game. Again, or with no key kept: nothing more happens */
+void net_udp_service_forget_key(NetUdpService *s);
 
 /* The driver's +0x20: a driver bound to the port with the direct hosts
  * added; its handle (1..NET_UDP_HANDLES), 0 when none could open. An encrypted game (port): with host_key the driver hosts one; a direct host

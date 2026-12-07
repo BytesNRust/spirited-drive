@@ -32,6 +32,7 @@
 #include "game/frontend/net_address_saved.h"
 #include "game/net/net_invite.h"
 #include "game/net/net_random.h"
+#include "third_party/monocypher/monocypher.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/tgv_player.h"
 #include "game/platform/first_run.h"
@@ -177,6 +178,7 @@ static int parse_args(int argc, char **argv, Options *opt)
             uint8_t key[NET_INVITE_BYTES];
             size_t address_n = 0;
             const int keyed = net_invite_split(host, strlen(host), &address_n, key);   /* "IP:PORT#KEY": a guest of an encrypted game */
+            crypto_wipe(key, sizeof key);   /* only checked here: the service reads it from the line when it opens */
             if (keyed < 0) return bad_usage(argv[0]);
             if (keyed > 0 && (opt->has_net_key || opt->keyed_host)) return bad_usage(argv[0]);   /* a host of an encrypted game is not also a guest of one; one keyed host */
             if (keyed > 0) opt->keyed_host = 1;
@@ -188,6 +190,7 @@ static int parse_args(int argc, char **argv, Options *opt)
                 net_invite_format(text, opt->net_key);
                 printf("Invite key for this game: %s\n", text);
                 fflush(stdout);
+                crypto_wipe(text, sizeof text);
             }
             opt->has_net_key = 1;
             i++;
@@ -336,7 +339,7 @@ static void startup_note(const char *step)
 
 static const char *data_word = "original";   /* port: usage statistics v2's name for where the data came from */
 
-static int run_game(const Options *opt)
+static int run_game(Options *opt)
 {
     const PlatformConfig config = port_platform_config(GAME_NAME);
     startup_note("start");
@@ -364,6 +367,7 @@ static int run_game(const Options *opt)
      * (link_game.c) */
     link_game_init((uint16_t)opt->net_port, opt->net_hosts);
     if (opt->has_net_key) link_game_host_key(opt->net_key);   /* port: an encrypted game this machine hosts */
+    crypto_wipe(opt->net_key, sizeof opt->net_key);   /* the link keeps the one copy (link_game_forget_key wipes it at exit) */
     {   /* port: the address the player saved to join by is asked with the broadcast, in every mode */
         char saved[NET_ADDRESS_TEXT];
         if (net_address_saved_get(saved)) link_game_saved_host(saved);
