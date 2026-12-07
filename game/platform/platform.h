@@ -126,7 +126,11 @@ enum {
     PLATFORM_TEXT_RIGHT = 0x110002,
     PLATFORM_TEXT_HOME = 0x110003,
     PLATFORM_TEXT_END = 0x110004,
-    PLATFORM_TEXT_PASTE = 0x110005
+    PLATFORM_TEXT_PASTE = 0x110005,
+    /* port: the keys that go from one field to another in a box of two (internet_box.h) */
+    PLATFORM_TEXT_UP = 0x110006,
+    PLATFORM_TEXT_DOWN = 0x110007,
+    PLATFORM_TEXT_TAB = 0x110008
 };
 uint32_t platform_next_text(void);
 /* Whether the window takes typed text (on from platform_init, for the name boxes). A race turns it off: with it on, macOS

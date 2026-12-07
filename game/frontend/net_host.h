@@ -72,6 +72,9 @@ typedef struct NetHostOps {
     /* port, with join_only, or NULL: the screen's CANCEL (net_tile_rect(NET_TILE_CANCEL)) drawn, lit or not. With it the box's Cancel is the
      * screen's: cover_new covers the box's own too */
     void (*cancel)(void *ctx, int lit);
+    /* port, with the address line, both or neither: the line under it that asks for an internet game (a host address and its key) */
+    void (*internet_line)(void *ctx, int lit);                /* drawn on each pass, lit when it is the picked item */
+    int (*internet)(void *ctx);                               /* its dialog: 1 when a host was taken (the search starts over) */
     void *ctx;
 } NetHostOps;
 

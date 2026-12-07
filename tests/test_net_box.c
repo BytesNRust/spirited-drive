@@ -31,6 +31,7 @@ typedef struct Fake {
     int cancel_draws, cancel_lit;  /* the screen's CANCEL drawn, and lit at the last draw */
     int box_cancel_lit;            /* the box's own Cancel drawn lit */
     int with_address, address_asked, address_lit;
+    int with_internet, internet_asked, internet_lit;
 } Fake;
 
 static Fake F;
@@ -94,6 +95,8 @@ static void cover_new(void *c) { (void)c; F.covered++; }
 static void cancel(void *c, int lit) { (void)c; F.cancel_draws++, F.cancel_lit = lit; }
 static void address_line(void *c, int lit) { (void)c; F.address_lit = lit; }
 static int address(void *c) { (void)c; F.address_asked++; return 0; }
+static void internet_line(void *c, int lit) { (void)c; F.internet_lit = lit; }
+static int internet(void *c) { (void)c; F.internet_asked++; return 0; }
 static void status(void *c, int none) { (void)c; if (none) F.none++; else F.searching++; }
 static void players_fetch(void *c, const uint8_t *a)
 {
@@ -119,8 +122,9 @@ static int32_t run(const int *keys, int count, NetPick *pick, int join_only)
     NetHostOps ops = { picture_new, one, picture_shape, save, games, clip, xy, ticks, in_rect, one, one, shape, blit, one, width, fit,
                        blit, (void (*)(void *, int32_t, int32_t, int32_t))save, players_draw, none_, none_, none_, none_, none_, passed,
                        buttons, none_, music, key, none_, none_, one, host, connect_to, cover_new, status, players_fetch, info_draw,
-                       now, forget, NULL, NULL, cancel, NULL };
+                       now, forget, NULL, NULL, cancel, NULL, NULL, NULL };
     if (F.with_address) ops.address_line = address_line, ops.address = address;
+    if (F.with_internet) ops.internet_line = internet_line, ops.internet = internet;
     NetHostState st = { .name = "R", .pointer_active = 1, .join_only = (int16_t)join_only, .pick = pick, .protocol = NET_PROTOCOL };
     F.keys = keys, F.key_count = count;
     return net_host_join(&st, &ops);
@@ -371,6 +375,66 @@ static void test_the_address_line_is_on_the_way(void)
     CHECK(strcmp(got.name, "EDGAR") == 0);
 }
 
+/* with the internet line too: it is under the address line, between it and the races */
+static void test_the_internet_line_is_under_the_address_line(void)
+{
+    reset();
+    F.with_address = F.with_internet = 1;
+    static const int KEYS[] = { DOWN, DOWN, ENTER, ESCAPE };   /* none listed: CANCEL, the address line, then the internet line */
+    NetPick pick;
+    CHECK_EQ_INT(run(KEYS, 4, &pick, 1), 0);
+    CHECK_EQ_INT(F.internet_asked, 1);
+    CHECK_EQ_INT(F.address_asked, 0);
+
+    reset();
+    F.with_address = F.with_internet = 1;
+    add_game("EDGAR");
+    static const int UP_KEYS[] = { UP, ENTER, UP, ENTER, ESCAPE };   /* from the first race Up to it, then Up to the address line */
+    CHECK_EQ_INT(run(UP_KEYS, 5, &pick, 1), 0);
+    CHECK_EQ_INT(F.internet_asked, 1);
+    CHECK_EQ_INT(F.address_asked, 1);
+
+    reset();
+    F.with_address = F.with_internet = 1;
+    add_game("EDGAR");
+    static const int ROUND[] = { UP, DOWN, ENTER };   /* and Down from it to the first race */
+    NetPick got = { { 0 }, "" };
+    CHECK_EQ_INT(run(ROUND, 3, &got, 1), 1);
+    CHECK(strcmp(got.name, "EDGAR") == 0);
+}
+
+/* the internet line is drawn lit while it is the picked item, and with no address line it is not there */
+static void test_the_internet_line_lit_and_only_with_the_address_line(void)
+{
+    reset();
+    F.with_address = F.with_internet = 1;
+    static const int KEYS[] = { DOWN, DOWN, ESCAPE };
+    NetPick pick;
+    CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 0);
+    CHECK_EQ_INT(F.internet_lit, 1);
+
+    reset();
+    F.with_internet = 1;
+    static const int ALONE[] = { DOWN, DOWN, ENTER, ESCAPE };
+    CHECK_EQ_INT(run(ALONE, 4, &pick, 1), 0);
+    CHECK_EQ_INT(F.internet_asked, 0);
+}
+
+/* a click on the internet line opens its dialog */
+static void test_a_click_on_the_internet_line(void)
+{
+    reset();
+    F.with_address = F.with_internet = 1;
+    F.pointed_at = 250, F.point_x = 400, F.point_y = 147;
+    F.down_from = 300, F.down_to = 320;
+    F.every = 600;
+    static const int KEYS[] = { ESCAPE };
+    NetPick pick;
+    CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);
+    CHECK_EQ_INT(F.internet_asked, 1);
+    CHECK_EQ_INT(F.address_asked, 0);
+}
+
 /* a click on the screen's CANCEL leaves */
 static void test_a_click_on_the_screens_cancel_leaves(void)
 {
@@ -404,6 +468,9 @@ int main(void)
     test_down_through_a_long_list();
     test_up_from_the_first_race_reaches_cancel();
     test_the_address_line_is_on_the_way();
+    test_the_internet_line_is_under_the_address_line();
+    test_the_internet_line_lit_and_only_with_the_address_line();
+    test_a_click_on_the_internet_line();
     test_a_click_on_the_screens_cancel_leaves();
     return TEST_REPORT();
 }

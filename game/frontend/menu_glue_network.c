@@ -18,6 +18,7 @@
 #include "game/frontend/title_art.h"
 #include "game/frontend/ui_kit_metrics.h"
 #include "game/net/net_udp.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -276,6 +277,36 @@ static int address(void *ctx)
     return 1;
 }
 
+/* port (dep115): the Internet game dialog. The invitation line is asked as the saved address is, but only in memory: never written, and
+ * wiped here; the Join and Watch boxes open with the saved LAN address back (link_game_saved_host drops the keyed line) */
+enum { INTERNET_PORT = 9496, INTERNET_Y = ADDRESS_Y + 22 };
+
+/* its line, under the address line, as that one is drawn */
+static void internet_line(void *ctx, int lit)
+{
+    (void)ctx;
+    text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
+    text_draw_smooth(net_text_of(NET_TEXT_INTERNET, resource_german()), ADDRESS_X, INTERNET_Y, 1, 1);
+    text_select(TEXT_CREAM);
+}
+
+static int internet(void *ctx)
+{
+    (void)ctx;
+    char taken[NET_ADDRESS_TEXT];
+    if (!glue_internet_box(INTERNET_PORT, taken)) return 0;
+    link_game_saved_host(taken);
+    crypto_wipe(taken, sizeof taken);
+    return 1;
+}
+
+static void lan_address_back(void)
+{
+    char kept[NET_ADDRESS_TEXT];
+    net_address_saved_get(kept);   /* "" when none is saved */
+    link_game_saved_host(kept);
+}
+
 static uint32_t now(void *ctx) { (void)ctx; return timer_ticks(); }
 static void forget(void *ctx) { (void)ctx; pointer_forget_presses(); }
 
@@ -288,7 +319,8 @@ static int pick_race(void *ctx, int watching, NetPick *pick)
         picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
         shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
         show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
-        cover_new, status, players_fetch, info, now, forget, address_line, address, cancel, n };
+        cover_new, status, players_fetch, info, now, forget, address_line, address, cancel, internet_line, internet, n };
+    lan_address_back();
     compose(n, n->chosen, n->chosen);
     present();
     link_game.view = (int16_t)(watching != 0);

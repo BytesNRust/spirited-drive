@@ -35,11 +35,17 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_OTHER_LEFT] = { "%s left the race.", "%s hat das Rennen verlassen." },
     [NET_TEXT_OTHER_LOST] = { "%s: connection lost.", "%s: Verbindung verloren." },
     [NET_TEXT_OTHER_LEFT_OPEN] = { "%s left. Others can join.", "%s ist gegangen. Beitritt offen." },
-    [NET_TEXT_ADDRESS] = { "Connect to IP...", "Mit IP verbinden..." },
+    [NET_TEXT_ADDRESS] = { "Join LAN by IP...", "Mit IP verbinden..." },
     [NET_TEXT_LIST_TITLE] = { "Races in your LAN", "Rennen in deinem LAN" },
     [NET_TEXT_ADDRESS_TITLE] = { "Join by address", "Per Adresse beitreten" },
     [NET_TEXT_NOT_ADDRESS] = { "Not an address: use IP or IP:PORT.", "Keine Adresse: IP oder IP:PORT." },
     [NET_TEXT_NO_CLIPBOARD] = { "No clipboard here.", "Keine Zwischenablage." },
+    /* English in both slots: no new German until the game's texts are translated as a whole */
+    [NET_TEXT_INTERNET] = { "Join Internet by IP...", "Join Internet by IP..." },
+    [NET_TEXT_INTERNET_TITLE] = { "Internet game", "Internet game" },
+    [NET_TEXT_HOST_ADDRESS] = { "Host address", "Host address" },
+    [NET_TEXT_KEY] = { "Key", "Key" },
+    [NET_TEXT_NOT_KEY] = { "Not a key: 16 letters and digits.", "Not a key: 16 letters and digits." },
 };
 
 const char *net_text_of(NetText id, int german)

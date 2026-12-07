@@ -24,7 +24,7 @@
  * left button 100 ms (x and y are the frame's: 640 x 480 headless, 854 x 480 in a window on a 16:9 display, where
  * Restomod follows the monitor's shape and centres the 4:3 menus);
  * ms:TEXT:abc types abc (ASCII). ENTER and ESC also reach the
- * typed-text queue, and the arrows, ENTER, ESC and SPACE the key queue (platform_next_key).
+ * typed-text queue (UP and DOWN too while a field takes text, as the keyboard's), and the arrows, ENTER, ESC and SPACE the key queue (platform_next_key).
  * TNFS_INPUT_SETTLE=N: the events one after another, each ms after the last one is done (a key let go, a click
  * read, text queued), and a click or a mouse move only once no frame has been presented for N ms and the pointer
  * has been read all that time with no gap over SCRIPT_READ_GAP_MS (the menus present only on a change and poll
@@ -406,6 +406,8 @@ void input_script_apply_text(void)
         if (e->scancode == -2) sdl3_text_push_utf8(e->text);
         if (e->scancode == 0x1C) sdl3_text_push(PLATFORM_TEXT_ENTER);
         if (e->scancode == 0x01) sdl3_text_push(PLATFORM_TEXT_ESCAPE);
+        if (platform_text_input_active() && e->scancode == 0x48) sdl3_text_push(PLATFORM_TEXT_UP);     /* as the keyboard's, only while a field takes text */
+        if (platform_text_input_active() && e->scancode == 0x50) sdl3_text_push(PLATFORM_TEXT_DOWN);
         e->queued = true;
     }
 }

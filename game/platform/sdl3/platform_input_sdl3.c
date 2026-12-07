@@ -75,6 +75,9 @@ static void push_editing_key(SDL_Keycode key, SDL_Keymod mod)
         if (key == SDLK_RIGHT) sdl3_text_push(PLATFORM_TEXT_RIGHT);
         if (key == SDLK_HOME) sdl3_text_push(PLATFORM_TEXT_HOME);
         if (key == SDLK_END) sdl3_text_push(PLATFORM_TEXT_END);
+        if (key == SDLK_UP) sdl3_text_push(PLATFORM_TEXT_UP);
+        if (key == SDLK_DOWN) sdl3_text_push(PLATFORM_TEXT_DOWN);
+        if (key == SDLK_TAB) sdl3_text_push(PLATFORM_TEXT_TAB);
         if (key == SDLK_V && (mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) sdl3_text_push(PLATFORM_TEXT_PASTE);
     }
     if (key == SDLK_BACKSPACE) sdl3_text_push(PLATFORM_TEXT_BACKSPACE);

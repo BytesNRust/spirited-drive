@@ -30,7 +30,7 @@ address on the network.
 
 ### Join by address
 
-Above the list of races in your LAN, to the right of the **Join a race** tile, is the line **Connect to IP...** (also the last
+Above the list of races in your LAN, to the right of the **Join a race** tile, is the line **Join LAN by IP...** (also the last
 line of the list of what to check); choose it or press **A**. Type the host's address as `IP` or `IP:PORT` (the port is
 15000 when left out) and press Enter. Only numeric IPv4 addresses work, not host names, and the field takes up to 255
 characters.
@@ -53,7 +53,7 @@ System Settings, Privacy & Security, Local Network.
 - Try another network: guest Wi-Fi networks often keep devices apart.
 - Check that the firewall lets UDP through on the port, on both machines.
 - Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
-- Still nothing: some networks do not pass the broadcast the list relies on. Choose **Connect to IP...** and type the host's address (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
+- Still nothing: some networks do not pass the broadcast the list relies on. Choose **Join LAN by IP...** and type the host's address (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
 - Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
@@ -166,10 +166,10 @@ On Windows, add the options to a shortcut's target, or run them from the game's 
 
 - `--net-port N`: the UDP port this machine uses, 15000 by default.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8). `IP:PORT#KEY` joins an encrypted
-  game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
+  game (see [Encrypted games](#encrypted-games-with-an-invitation-key)).
 - `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.
 
-The menu's **Connect to IP...** keeps one address for good; `--net-host` is for a run.
+The menu's **Join LAN by IP...** keeps one address for good; `--net-host` is for a run.
 
 Start the joiner with the host's address, then join from the list.
 
@@ -183,7 +183,7 @@ host's public IP address (and port) from the host, and the host has to open the 
 
 1. The host's router must forward the game's UDP port (15000 by default) to the host's machine, and the host's firewall
    must allow it. The game does not do this for you.
-2. Each joiner chooses **Connect to IP...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
+2. Each joiner chooses **Join LAN by IP...** (see [Join by address](#join-by-address)), types `HOST_PUBLIC_IP` or
    `HOST_PUBLIC_IP:PORT` and presses Enter, then joins the race that appears in the list. The address is kept in
    `net_address.txt` in the player folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
 3. When you have finished, remove the port forwarding on the router.
@@ -191,7 +191,7 @@ host's public IP address (and port) from the host, and the host has to open the 
 Without an invitation key nothing is encrypted: the address you type and everything the game sends can be read on the
 way. Use one (below) for any game over the internet.
 
-### Encrypted games with an invitation key (command line)
+### Encrypted games with an invitation key
 
 The host can protect a game with an invitation key. Then everything the game sends is encrypted, and only players who
 have the key can join or even get an answer from the host.
@@ -201,7 +201,13 @@ have the key can join or even get an answer from the host.
    Start it from a terminal (on Windows, a Command Prompt): a game started from its icon has no terminal to print to.
 2. The host sends each joiner, by any private channel, the line `HOST_PUBLIC_IP:PORT#KEY`, for example
    `203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P`.
-3. Each joiner starts the game with `--net-host HOST_PUBLIC_IP:PORT#KEY`, then joins the race that appears in the list.
+3. Each joiner, in **Join a race** or **Watch a race**, chooses **Join Internet by IP...**, the line under
+   **Join LAN by IP...**. The dialog has two fields, **Host address** and **Key**: type them, or paste the whole
+   line into the first one and it is split in two. Up, Down and Tab move between the fields; Enter joins, Escape goes
+   back. Then join the race that appears in the list. (`--net-host HOST_PUBLIC_IP:PORT#KEY` does the same for one run.)
+
+The internet game's address and key are kept only while the box is open: nothing is saved, and the next time the box
+opens it looks for LAN games and your saved LAN address again.
 
 - The key is never written to disk or to the log. Upper or lower case and the dashes do not matter.
 - A host with a key does not show up in LAN lists, and talks to no one without the key.

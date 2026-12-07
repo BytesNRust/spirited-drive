@@ -15,6 +15,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/resource.h"
 #include "game/sys/timer.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -231,9 +232,21 @@ void link_game_host_key(const uint8_t key[10])
     L->rt.udp.host_key = host_key;
 }
 
+static void kill_service(void *ctx);
+
 void link_game_saved_host(const char *address)
 {
-    if (L->ready) net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, address));
+    if (!L->ready) return;
+    /* port (dep115): a keyed line's key is read as a driver opens (net_udp_service.c's protect): the drivers open now are let go so the
+     * next search opens them with it, or without the one dropped, whose line is wiped. The service is marked closed for that search
+     * (race_net_games_list opens it again only so) */
+    const int was_keyed = strchr(host_list.saved, '#') != NULL, keyed = address != NULL && strchr(address, '#') != NULL;
+    if (was_keyed) crypto_wipe(host_list.saved, sizeof host_list.saved);
+    if (was_keyed || keyed) {
+        kill_service(NULL);
+        L->services.open = 0;
+    }
+    net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, address));
 }
 
 /* --- the menus' lists --- */

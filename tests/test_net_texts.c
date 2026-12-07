@@ -14,12 +14,19 @@ static void test_all_there(void)
     CHECK(strcmp(net_text_of(NET_TEXT_FULL, 0), "Race full. Watch it?") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 0), "Update to the latest.") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_UPDATE_LATEST, 1), "Neueste Version laden.") == 0);
-    CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 0), "Connect to IP...") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 0), "Join LAN by IP...") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_ADDRESS, 1), "Mit IP verbinden...") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_LIST_TITLE, 0), "Races in your LAN") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_LIST_TITLE, 1), "Rennen in deinem LAN") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 0), "Not an address: use IP or IP:PORT.") == 0);
     CHECK(strcmp(net_text_of(NET_TEXT_NOT_ADDRESS, 1), "Keine Adresse: IP oder IP:PORT.") == 0);
+    /* the Internet game dialog: English only, in both slots, until the game's texts are translated as a whole */
+    CHECK(strcmp(net_text_of(NET_TEXT_INTERNET, 0), "Join Internet by IP...") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_INTERNET, 1), "Join Internet by IP...") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_INTERNET_TITLE, 0), "Internet game") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_HOST_ADDRESS, 0), "Host address") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_KEY, 0), "Key") == 0);
+    CHECK(strcmp(net_text_of(NET_TEXT_NOT_KEY, 1), "Not a key: 16 letters and digits.") == 0);
 }
 
 static void test_named(void)

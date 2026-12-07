@@ -4,6 +4,7 @@
 #include "game/frontend/content_dialog_glue.h"
 
 #include "game/frontend/addr_box.h"
+#include "game/frontend/internet_box.h"
 #include "game/frontend/ea_lib.h"
 #include "game/frontend/net_texts.h"
 #include "game/frontend/edition_name_box.h"
@@ -168,6 +169,20 @@ int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
                              net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL };
     while (typed(NULL) != 0) {}   /* the Enter or the A that opened it is not the field's */
     const int taken = addr_box(&ops, start, out);
+    free(d.kept);
+    return taken;
+}
+
+int32_t glue_internet_box(int port, char out[42])
+{
+    Dialog d;
+    const ContentDialogOps o = open_dialog(&d, "internet");
+    const int german = resource_german();
+    const InternetBoxOps ops = { &o, typed, clipboard, net_text_of(NET_TEXT_INTERNET_TITLE, german), net_text_of(NET_TEXT_HOST_ADDRESS, german),
+                                 net_text_of(NET_TEXT_KEY, german), net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NOT_KEY, german),
+                                 net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL };
+    while (typed(NULL) != 0) {}   /* the Enter or the A that opened it is not a field's */
+    const int taken = internet_box(&ops, port, out);
     free(d.kept);
     return taken;
 }
