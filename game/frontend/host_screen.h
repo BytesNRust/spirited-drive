@@ -1,6 +1,6 @@
 /* port (dep115; owner's design, notes/captures/host-screen): the Host a race screen (not an exe function), the Join a race screen's twin
  * (join_screen.h). Under the Host a race tile, at the Join screen's rows: CONNECTION TYPE < LAN/INTERNET >, HOST IP (this machine's,
- * shown, not edited), PORT; HOST RACE in the foot beside CANCEL. What goes wrong, and an internet race's hint, in the right column. */
+ * shown, not edited), PORT; HOST RACE in the value column under PORT, where Join puts CONNECT (owner's choice); CANCEL in the foot. What goes wrong, and an internet race's hint, in the right column. */
 #ifndef TNFS_HOST_SCREEN_H
 #define TNFS_HOST_SCREEN_H
 
@@ -10,8 +10,8 @@
 
 typedef enum { HOST_ITEM_TYPE, HOST_ITEM_PORT, HOST_ITEM_START, HOST_ITEM_CANCEL, HOST_ITEMS } HostItem;
 
-/* HOST RACE in the foot, left of CANCEL, the tiles' words' size */
-enum { HOST_START_X = 300, HOST_START_Y = 440, HOST_START_W = 170, HOST_START_H = 28 };
+/* HOST RACE's row: the one after PORT's, in the value column */
+enum { HOST_START_ROW = 3 };
 
 /* where an item is clicked (a field's whole row), and where the pointer goes when the keys move onto it; the rows are join_screen_rect's */
 JoinRect host_screen_rect(HostItem item);
@@ -38,8 +38,7 @@ typedef struct HostScreenOps {
 enum { HOST_SCREEN_BACK = 0, HOST_SCREEN_RACE = 1 };
 
 /* The screen until a race is opened (HOST_SCREEN_RACE) or CANCEL, Escape or the right button leave it (HOST_SCREEN_BACK). It opens on the
- * connection type. Up and Down walk the items; Left / Right and Enter on the type change it (a click on its row too); Left / Right pass
- * between HOST RACE and CANCEL; Enter, space or a click on PORT opens its dialog, on HOST RACE opens the race. A key or a button already
+ * connection type. Up and Down walk the items; Left / Right and Enter on the type change it (a click on its row too); Enter, space or a click on PORT opens its dialog, on HOST RACE opens the race. A key or a button already
  * down does nothing until let go. */
 int32_t host_screen_run(int internet, const HostScreenOps *ops);
 
