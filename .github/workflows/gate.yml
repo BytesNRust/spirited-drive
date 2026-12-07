@@ -118,6 +118,7 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
       ASAN_OPTIONS: detect_leaks=${{ needs.plan.outputs.leaks == 'true' && '1' || '0' }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}   # the compiles are cached by paths relative to the checkout, so a build of another checkout (the menu pictures' reference) hits them too
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
       SDL_VIDEO_DRIVER: dummy
@@ -323,6 +324,7 @@ jobs:
       actions: read   # to find the last green Gate on main
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}   # the compiles are cached by paths relative to the checkout, so a build of another checkout (the menu pictures' reference) hits them too
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
       SDL_VIDEO_DRIVER: dummy
@@ -354,6 +356,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
       - name: The reference (the previous main)
+        env:
+          CCACHE_BASEDIR: ${{ runner.temp }}/ref   # its checkout's own base: its compiles are the ones Main cached for that commit, and hit (775 compiled in 55 s without)
         run: |
           git worktree add -q --detach "${RUNNER_TEMP:?}/ref" "${REF_BASE:?}"
           cd "$RUNNER_TEMP/ref"
