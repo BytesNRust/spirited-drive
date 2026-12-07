@@ -12,19 +12,21 @@ runs() { [ "$part" = all ] || [ "$part" = "$1" ]; }
 ws="$work/ws"
 mkdir -p "$ws"
 kit="$ws/cars/car-supra"   # made by the first run (part a's first flow; the other parts make it with a run of their own), opened by the others
-# --frames 4 after the new car: a run lasts as long as its steps; frames past them drew the car again for nothing, 10 to 25 s a run on an old Mac. The runs that make the new car too: the kit they leave is the same file for file as after 60 frames
+# --frames 4 after the new car: a run lasts as long as its steps; frames past them drew the car again for nothing, 10 to 25 s a run on an old Mac. The runs that make the new car too: they end once its Convert PSD has (psd-settle; the run fails if it has not)
 run() { u=$1; shift; "$editor" --workspace "$ws" --user "$work/$u" --cd "${CD:-$repo/original}" --port-data "$repo/data" --window 1280x800 "$@"; }
 state() { echo "$out" | grep '^model: ' | sed -n "$1p"; }
 high() { echo "$1" | sed -n 's/^model picture: [0-9]* x \([0-9]*\), [1-9][0-9]* drawn.*/\1/p' | tail -1; }   # the picture's height: 480 times the scale, less in a wide panel (the picture has no more pixels than the game's frame at the scale)
 
 if [ "$part" != all ] && [ "$part" != a ]; then
-    out=$(run u0 --frames 4 --steps new-car:0,psd-wait:3 2>&1) || fail "new car: $out"
+    out=$(run u0 --frames 4 --steps new-car:0,psd-settle:600 2>&1) || fail "new car: $out"
+    echo "$out" | grep -q "^psd: settled" || fail "the new car's Convert PSD did not end: $out"
 fi
 
 if runs a; then
 # Enlarge then Dock back: floating, then docked again, the camera the same
-out=$(run u1 --frames 4 --steps new-car:0,psd-wait:3,camera:0,camera:3,ui-click:model_enlarge,psd-wait:3,camera:3,ui-click:model_enlarge,psd-wait:3,camera:3,camera:0 2>&1) || fail "enlarge flow: $out"
+out=$(run u1 --frames 4 --steps new-car:0,psd-settle:600,camera:0,camera:3,ui-click:model_enlarge,psd-wait:3,camera:3,ui-click:model_enlarge,psd-wait:3,camera:3,camera:0 2>&1) || fail "enlarge flow: $out"
 echo "$out" | grep -q 'no such widget' && fail "the Enlarge button was not on screen: $out"
+echo "$out" | grep -q "^psd: settled" || fail "the new car's Convert PSD did not end: $out"
 [ "$(state 1 | cut -d' ' -f2-5)" = "big 0 docked 1" ] || fail "the Model window did not start docked: $(state 1)"
 [ "$(state 2 | cut -d' ' -f2-5)" = "big 1 docked 0" ] || fail "Enlarge did not float it: $(state 2)"
 [ "$(state 3 | cut -d' ' -f2-5)" = "big 0 docked 1" ] || fail "Dock back did not put it back in the dock: $(state 3)"
