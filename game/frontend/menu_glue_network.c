@@ -348,8 +348,8 @@ static int told_try(const char *role, const char *result, const char *found)
     return ok;
 }
 
-/* port: Host a race's question: 0 the LAN, 1 the internet (`port` its port: the one typed under it, saved when it changed, else the saved
- * one), -1 back */
+/* port: Host a race's question: 0 the LAN, 1 the internet (`port` its port: the one typed under it, else the saved one; not saved here),
+ * -1 back */
 static int host_where(void *ctx, uint16_t *port)
 {
     const int german = resource_german();
@@ -358,7 +358,7 @@ static int host_where(void *ctx, uint16_t *port)
     host_port_field_init(&field);
     const int where = (int)menu_glue_choice_port(ctx, net_text_of(NET_TEXT_HOST_WHERE, german), words,
                                                  net_text_of(NET_TEXT_INVITE_PORT, german), &field);
-    if (where == 1) *port = (uint16_t)host_port_field_commit(&field);
+    if (where == 1) *port = (uint16_t)host_port_field_port(&field);
     port_log("mark:host_where=%s\n", where == 0 ? "lan" : where == 1 ? "internet" : "back");
     if (where == 1) port_log("mark:host_port=%u\n", (unsigned)*port);   /* the field's; --net-port, when given, binds the race */
     return where;
@@ -408,6 +408,7 @@ static int host_race(void *ctx)
         return 0;
     }
     port_log("mark:host_mode=%s port=%u\n", link_game.rt.udp.host_key != NULL ? "internet" : "lan", (unsigned)link_game.rt.udp.port);   /* never the key */
+    if (internet && link_game.rt.udp.port == port) host_port_save(port);   /* bound: kept for the next race (one that failed to open is not) */
     if (internet && keyed) menu_glue_invitation(ctx);
     crypto_wipe(key, sizeof key);
     link_picked_name("");

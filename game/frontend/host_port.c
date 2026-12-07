@@ -51,14 +51,10 @@ static void field_set(HostPortField *f, int port)
 
 void host_port_field_init(HostPortField *f) { field_set(f, host_port_saved()); }
 
-int host_port_field_commit(HostPortField *f)
+int host_port_field_port(HostPortField *f)
 {
-    const int port = host_port_parse(f->text, (size_t)f->len);
-    if (port == 0) {
-        field_set(f, host_port_saved());
-        return host_port_saved();
-    }
-    (void)host_port_save(port);   /* a failed write: this race still uses it, the next run has the one before */
+    const int typed = host_port_parse(f->text, (size_t)f->len);
+    const int port = typed != 0 ? typed : host_port_saved();
     field_set(f, port);
     return port;
 }
