@@ -159,7 +159,7 @@ static uint32_t typed(void *ctx)
 
 static size_t clipboard(void *ctx, char *out, size_t n) { (void)ctx; return platform_get_clipboard_text(out, n); }
 
-int32_t glue_address_box(const char *start, char out[22])
+int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
 {
     Dialog d;
     const ContentDialogOps o = open_dialog(&d, "address");
