@@ -10,11 +10,10 @@ file(COPY_FILE "${REPO}/data/sounds/thunder.wav" "${WORK}/mod/sounds/thunder.wav
 file(WRITE "${WORK}/user/port.cfg" "profile=stock\n")
 file(WRITE "${WORK}/user/restomod.cfg" "weather=storm\nrain_v2=1\n")
 # the first race seen, given up from the pause menu and Enter through the results to the second, which runs until its first thunder is read; a line that never comes then
-# ends the run (status 3)
-set(script "0:WAIT:mark:spray_v4=0:90,8000:ESC,2000:UP,2000:ENTER,2000:Y")
-foreach(i RANGE 5)
-    string(APPEND script ",3000:ENTER")
-endforeach()
+# ends the run (status 3). Each key waits for the game to read it, as in live_mode_switch_race.cmake: mark:race_keys (an earlier Esc is ignored), mark:race_menu,
+# mark:yes_no, the results' mark (the fixed waits took 20 s and more)
+set(script "0:WAIT:mark:spray_v4=0:90,0:WAIT:mark:race_keys:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y")
+string(APPEND script ",0:WAIT:mark:results=circuit:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:spray_v4=1:90")
 string(APPEND script ",0:WAIT:thunder: :150,0:WAIT:mark:never:2")
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_BANDS=0 TNFS_VERBOSE=1
                         TNFS_INPUT_SETTLE=300 TNFS_DRIVE_AGAIN=restomod "TNFS_INPUT_SCRIPT=${script}"
