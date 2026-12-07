@@ -242,44 +242,77 @@ static void test_the_buttons_are_on_the_up_down_carousel(void)
     for (int page = 0; page < 3; page++) {
         const int rows = rows_of_page(page) - (page == 0);   /* page 1's Lunar Springs Track is held at level 0: the keys go past it */
         CHECK_EQ_INT(walk_saves(page, rows, 0, 0, 0), 1);      /* Down x rows from the first row: Done */
-        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 0), 0);  /* two more (the page indicator is between): Cancel */
-        CHECK_EQ_INT(walk_saves(page, rows + 2, 0, 0, 2), 1);  /* Cancel, Left (the indicator), Left: Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 3, 0, 0, 0), 0);  /* three more (the indicator's two triangles are between): Cancel */
+        CHECK_EQ_INT(walk_saves(page, rows + 3, 0, 0, 3), 1);  /* Cancel, Left (the right triangle, the left one), Left: Done */
         CHECK_EQ_INT(walk_saves(page, 0, 1, 0, 0), 0);        /* Up from the first row: Cancel */
-        CHECK_EQ_INT(walk_saves(page, 0, 3, 0, 0), 1);        /* Up twice more (the indicator, then): Done */
-        CHECK_EQ_INT(walk_saves(page, rows + 3, 0, 0, 0), 0);  /* Down from Cancel is the first row: Return changes it and does not save */
+        CHECK_EQ_INT(walk_saves(page, 0, 4, 0, 0), 1);        /* Up three times more (the triangles, then): Done */
+        CHECK_EQ_INT(walk_saves(page, rows + 4, 0, 0, 0), 0);  /* Down from Cancel is the first row: Return changes it and does not save */
     }
 }
 
-/* the page indicator is a stop of the carousel between Done and Cancel: Down from Done lands on it; Left is Done, Right is Cancel */
-static int nav_walk(int rights, int lefts, int downs_after, const char *want_page)
+/* page 1's Done, then `rights` Right and `lefts` Left, then `enters` Return and Escape; the footer as it was last drawn, the indicator's
+ * triangles drawn as masks when `arrows` */
+static Rig footer_walk(int rights, int lefts, int enters, int arrows)
 {
     Rig r;
     int keys[96];
     int n = 0;
     for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;   /* round the three pages to page 1, its first row lit */
     n = downs(keys, n, ROWS_P1 - 1);                      /* Done (Lunar Springs Track is held at level 0: the keys go past it) */
-    keys[n++] = DOWN;                                     /* the page indicator */
     for (int i = 0; i < rights; i++) keys[n++] = RIGHT;
     for (int i = 0; i < lefts; i++) keys[n++] = LEFT;
-    n = downs(keys, n, downs_after);
-    keys[n++] = ENTER;
+    for (int i = 0; i < enters; i++) keys[n++] = ENTER;
+    keys[n++] = ESCAPE;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
+    r.fake.with_arrows = arrows;
     run(&r, keys, n);
-    CHECK(shown(&r.fake, want_page));
-    return r.fake.saves;
+    return r;
 }
 
-static void test_the_page_indicator_is_a_stop_between_done_and_cancel(void)
+static int page_after(int rights, int lefts, int enters, const char *want)
 {
-    /* owner 2026-12-06: along the bottom Left and Right walk Done, the indicator, Cancel; Left and Right turn no page there */
-    CHECK_EQ_INT(nav_walk(0, 0, 0, "< 2/3 >"), 0);   /* on the indicator Return turns to page 2 and saves nothing */
-    CHECK_EQ_INT(nav_walk(1, 0, 0, "< 1/3 >"), 0);   /* Right: Cancel, Return leaves without saving, the page stays */
-    CHECK_EQ_INT(nav_walk(0, 1, 0, "< 1/3 >"), 1);   /* Left: Done, Return saves */
-    CHECK_EQ_INT(nav_walk(1, 1, 0, "< 2/3 >"), 0);   /* Right then Left: the indicator again */
+    const Rig r = footer_walk(rights, lefts, enters, 0);
+    return shown(&r.fake, want);
 }
 
-/* Up from Cancel is the indicator, Up again Done; Return on the indicator turns forward and saves nothing */
+static int lit_alone(const Rig *r, int which)
+{
+    for (int i = 0; i < 4; i++)
+        if (r->fake.footer[i] != (i == which)) return 0;
+    return 1;
+}
+
+/* owner: along the bottom Left and Right walk Done, the left triangle, the right one and Cancel, each lit alone, and go round */
+static void test_the_footer_keys_light_one_item_at_a_time(void)
+{
+    for (int i = 0; i <= 8; i++) {
+        const Rig right = footer_walk(i, 0, 0, 1);
+        CHECK(lit_alone(&right, i % 4));
+        const Rig left = footer_walk(0, i, 0, 1);
+        CHECK(lit_alone(&left, (4 - i % 4) % 4));
+    }
+    const Rig back = footer_walk(2, 1, 0, 1);   /* Right, Right, Left: the left triangle */
+    CHECK(lit_alone(&back, 1));
+}
+
+/* Return on a triangle turns the page its way and leaves the keys on it, so Return again turns once more; Left and Right turn no page */
+static void test_return_on_a_triangle_turns_its_way(void)
+{
+    CHECK(page_after(1, 0, 1, "< 3/3 >"));   /* the left triangle: back round to page 3 */
+    CHECK(page_after(1, 0, 2, "< 2/3 >"));   /* and again: page 2 */
+    CHECK(page_after(2, 0, 1, "< 2/3 >"));   /* the right triangle: page 2 */
+    CHECK(page_after(2, 0, 2, "< 3/3 >"));   /* and again: page 3 */
+    CHECK(page_after(4, 0, 0, "< 1/3 >"));   /* Right round the four: still page 1 */
+    CHECK(page_after(0, 4, 0, "< 1/3 >"));
+    const Rig on = footer_walk(2, 0, 1, 1);
+    CHECK(lit_alone(&on, 2));   /* on page 2 the right triangle is still the one lit */
+    CHECK_EQ_INT(on.fake.saves, 0);
+    CHECK_EQ_INT(footer_walk(0, 0, 1, 0).fake.saves, 1);   /* Return on Done saves */
+    CHECK_EQ_INT(footer_walk(3, 0, 1, 0).fake.saves, 0);   /* Return on Cancel does not */
+}
+
+/* Up from Cancel is the right triangle, then the left one, then Done; Return on a triangle saves nothing */
 static void test_up_from_cancel_passes_the_indicator(void)
 {
     Rig r;
@@ -287,8 +320,9 @@ static void test_up_from_cancel_passes_the_indicator(void)
     int n = 0;
     for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;
     keys[n++] = UP;      /* Up from the first row: Cancel */
-    keys[n++] = UP;      /* the indicator */
-    keys[n++] = ENTER;   /* page 2 (Return on the indicator turns the page) */
+    keys[n++] = UP;      /* the right triangle */
+    keys[n++] = ENTER;   /* page 2 */
+    keys[n++] = UP;      /* the left triangle */
     keys[n++] = UP;      /* Done of page 2 */
     keys[n++] = ENTER;
     setup(&r);
@@ -301,12 +335,31 @@ static void test_up_from_cancel_passes_the_indicator(void)
     for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;
     keys[n++] = UP;
     keys[n++] = UP;
-    keys[n++] = ENTER;   /* on the indicator Return turns to the next page */
+    keys[n++] = UP;
+    keys[n++] = ENTER;   /* on the left triangle Return turns back to page 3 */
     keys[n++] = ESCAPE;
     setup(&q);
     run(&q, keys, n);
-    CHECK(shown(&q.fake, "< 2/3 >"));
+    CHECK(shown(&q.fake, "< 3/3 >"));
     CHECK_EQ_INT(q.fake.saves, 0);
+}
+
+/* the pointer moved onto the other triangle while the keys are on one lights the pointer's, alone */
+static void test_the_pointer_takes_the_keys_triangle(void)
+{
+    Rig r;
+    int keys[96];
+    int n = 0;
+    for (int i = 0; i < 3; i++) keys[n++] = PAGE_DOWN;
+    n = downs(keys, n, ROWS_P1 - 1);
+    keys[n++] = RIGHT;                          /* the left triangle */
+    keys[n++] = AT(NAV_RIGHT_X, BUTTONS_Y);     /* the pointer to the right one */
+    keys[n++] = IDLE;
+    keys[n++] = ESCAPE;
+    setup(&r);
+    r.fake.with_arrows = 1;
+    run(&r, keys, n);
+    CHECK(lit_alone(&r, 2));
 }
 
 /* a held row (dimmed, with its reason) is not a place the focus can be: at unlock level 2 the Warrior Player Car is the level's, so Down goes
@@ -366,7 +419,9 @@ int main(void)
     test_the_pointer_on_a_held_row_lights_nothing();
     test_the_first_key_skips_a_held_first_row();
     test_the_buttons_are_on_the_up_down_carousel();
-    test_the_page_indicator_is_a_stop_between_done_and_cancel();
+    test_the_footer_keys_light_one_item_at_a_time();
+    test_return_on_a_triangle_turns_its_way();
+    test_the_pointer_takes_the_keys_triangle();
     test_up_from_cancel_passes_the_indicator();
     test_nothing_is_lit_with_the_pointer_on_nothing();
     test_the_row_under_the_pointer_is_lit();

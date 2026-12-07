@@ -55,9 +55,8 @@ static void test_page_two_switches_saved(void)
     int n = keys_to_row(keys, ROW_WARRIOR);                 /* Warrior Player Car */
     keys[n++] = ENTER;                                     /* on */
     n = downs(keys, n, downs_to_done(ROW_WARRIOR));         /* page 1's Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* Done to the indicator, to Cancel, Cancel to page 2's first row */
-    n = downs(keys, n, ROWS_P2);                           /* page 2's Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* and on to page 3's first row, Start Screen */
+    keys[n++] = PAGE_DOWN;                                 /* page 2's first row */
+    keys[n++] = PAGE_DOWN;                                 /* and on to page 3's first row, Start Screen */
     for (int i = 0; i < 3; i++) keys[n++] = LEFT;          /* Start's three values, round back to Game Mode */
     n = downs(keys, n, downs_to_done(ROW_START));          /* down to Done */
     keys[n++] = ENTER;
@@ -467,33 +466,38 @@ static void test_intro_video_reads_the_other_way(void)
     CHECK_EQ_INT(off, 0);
 }
 
-/* port: the buttons walk across the pages the way they did with three: Right on Cancel turns to the next page, Left
- * on page 2's Done goes back to page 1's Cancel, and Left again lands on page 1's Done, which saves. */
-static void test_left_on_page_two_done_goes_back(void)
+/* port (owner): Left and Right stay on the page's bottom row: Left on page 2's Done goes round to page 2's Cancel, which saves nothing,
+ * and Left three times more comes back to Done, which saves */
+static int left_from_page_two_done(int lefts)
 {
     Rig r;
     int keys[48];
     int n = keys_to_row(keys, ROW_FIRST_P2);               /* page 2, its first row */
     n = downs(keys, n, ROWS_P2);                           /* page 2's Done */
-    keys[n++] = LEFT;                                      /* page 1's Cancel */
-    keys[n++] = LEFT;                                      /* its page indicator */
-    keys[n++] = LEFT;                                      /* page 1's Done */
-    keys[n++] = ENTER;                                     /* save */
+    for (int i = 0; i < lefts; i++) keys[n++] = LEFT;
+    keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK(shown(&r.fake, "< 2/3 >"));
+    return r.fake.saves;
 }
 
-/* Up from Cancel is the page indicator, then Done, then the last row (New usage ID), and the one over it Statistics */
+static void test_left_on_page_two_done_goes_round(void)
+{
+    CHECK_EQ_INT(left_from_page_two_done(1), 0);   /* Cancel */
+    CHECK_EQ_INT(left_from_page_two_done(4), 1);   /* Cancel, the right triangle, the left one, Done */
+}
+
+/* Up from Cancel is the indicator's triangles, then Done, then the last row (New usage ID), and the one over it Statistics */
 static void test_up_from_cancel_reaches_the_last_switch(void)
 {
     Rig r;
     int keys[48];
     int n = keys_to_row(keys, ROW_FIRST_P3);               /* page 3, its first row */
     n = downs(keys, n, ROWS_P3);                           /* page 3's Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* page 3's indicator, then Cancel */
-    keys[n++] = UP;                                        /* the page indicator */
+    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* page 3's triangles, then Cancel */
+    keys[n++] = UP, keys[n++] = UP;                        /* the right triangle, the left one */
     keys[n++] = UP;                                        /* Done */
     keys[n++] = UP;                                        /* New usage ID, the last row */
     keys[n++] = UP;                                        /* Statistics */
@@ -513,8 +517,8 @@ static void test_right_from_done_reaches_cancel(void)
 {
     Rig r;
     int keys[48];
-    int n = downs(keys, 0, 1 + ROWS_P1);                   /* the first row, then Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* the indicator, Cancel */
+    int n = downs(keys, 0, ROWS_P1);                       /* the first row, then Done (Lunar Springs Track is held at level 0) */
+    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* the left triangle, the right one, Cancel */
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -951,7 +955,7 @@ int main(void)
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();
     test_intro_video_reads_the_other_way();
-    test_left_on_page_two_done_goes_back();
+    test_left_on_page_two_done_goes_round();
     test_unlock_steps_through_three_values();
     test_up_from_cancel_reaches_the_last_switch();
     test_right_from_done_reaches_cancel();
