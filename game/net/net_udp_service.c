@@ -56,6 +56,14 @@ NetUdp *net_udp_service_get(const NetUdpService *s, uint32_t handle)
     return handle == 0 || handle > NET_UDP_HANDLES ? NULL : s->open[handle - 1];
 }
 
+int net_udp_service_sealed_host(const NetUdpService *s)
+{
+    if (s->host_key == NULL) return 0;
+    for (uint32_t i = 0; i < NET_UDP_HANDLES; i++)
+        if (s->open[i] != NULL && !net_udp_sealed_host(s->open[i])) return 0;
+    return 1;   /* the drivers opened after this go through protect(): a sealed host or no driver */
+}
+
 void net_udp_service_close(NetUdpService *s, uint32_t handle)
 {
     NetUdp *const u = net_udp_service_get(s, handle);

@@ -65,6 +65,7 @@ static int32_t glue_main_menu(void *ctx)
     static int started;
     (void)ctx;
     mode_own_again();
+    if (menu_words.link_game == 0) link_game_host_mode(0, NULL);   /* port (online): an internet race's key ends with its game (nothing when none was hosted) */
     const int back = back_from_link_game();
     if (back >= 0) return back;
     join_glue_forget();   /* port: out of the network's screens, the Join screen's key wiped */

@@ -54,6 +54,7 @@ int32_t net_udp_link(NetUdp *u, const uint8_t *address, int32_t message, int32_t
 int32_t net_udp_protect_host(NetUdp *u, const uint8_t invite[10]) { return (void)u, (void)invite, 0; }
 int32_t net_udp_protect_guest(NetUdp *u, const uint8_t invite[10], const uint8_t host[NET_UDP_ADDRESS]) { return (void)u, (void)invite, (void)host, 0; }
 int32_t net_udp_protected(const NetUdp *u) { return (void)u, 0; }
+int32_t net_udp_sealed_host(const NetUdp *u) { return (void)u, 0; }
 
 #else
 
@@ -486,6 +487,7 @@ int32_t net_udp_send(NetUdp *u, const uint8_t *address, int32_t message, const u
 }
 
 int32_t net_udp_protected(const NetUdp *u) { return u->peers != NULL || u->guest != NULL; }
+int32_t net_udp_sealed_host(const NetUdp *u) { return u->peers != NULL; }
 
 int32_t net_udp_protect_host(NetUdp *u, const uint8_t invite[10])
 {
