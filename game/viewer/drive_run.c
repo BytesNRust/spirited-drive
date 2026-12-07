@@ -16,6 +16,7 @@
 #include "game/race/start_keys.h"
 #include "viewer/drive_audio.h"
 #include "viewer/drive_clock.h"
+#include "race/input_queue.h"
 #include "viewer/drive_interp.h"
 #include "viewer/race_stats.h"
 #include "viewer/light_edit.h"
@@ -185,6 +186,10 @@ static void run_service(void *ctx)
     const uint32_t now = platform_ticks_ms();
     /* the timer written elsewhere (the start zeroes it): count on from its value */
     if (r->w->timer != r->timer_written) r->base_ms = now - drive_clock_ms_of(&r->clock, r->w->timer) / clock_rate();
+    /* port: a link host held seconds (a send waiting for a full window) catches up at most half a guest's input queue at once: the whole
+     * hold's rounds in a burst overran a third machine's queue. Its guests step on its rounds, so they follow the slower clock. */
+    if (drive_link_on && drive_link.host != 0)
+        r->base_ms = drive_clock_catch_up_base(&r->clock, r->base_ms, now, clock_rate(), r->w->done, INPUT_SLOTS / 2);
     r->w->timer = drive_clock_steps(&r->clock, (now - r->base_ms) * clock_rate());
     r->timer_written = r->w->timer;
     if (r->w->timer > r->w->done) return;

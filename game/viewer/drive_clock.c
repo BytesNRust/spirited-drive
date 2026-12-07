@@ -42,6 +42,12 @@ uint32_t drive_clock_rate_of(const char *v, int network, int loopback)
     return (!network || loopback) && n >= 2 && n <= 8 ? (uint32_t)n : 1u;
 }
 
+uint32_t drive_clock_catch_up_base(const DriveClock *c, uint32_t base_ms, uint32_t now, uint32_t rate, int32_t done, int32_t most)
+{
+    if (drive_clock_steps(c, (now - base_ms) * rate) - done <= most) return base_ms;
+    return now - (drive_clock_ms_of(c, done + most) + rate - 1) / rate;   /* rounded up: the race's ms reach the step's first one */
+}
+
 uint32_t drive_test_stall_ms(const char *ms, const char *at, int loopback, int32_t tick, int *stalled)
 {
     if (!loopback || *stalled || ms == NULL || at == NULL) return 0;
