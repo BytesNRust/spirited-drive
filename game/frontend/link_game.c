@@ -5,6 +5,7 @@
 #include "game/net/net_invite.h"
 #include "game/net/net_protocol.h"
 #include "game/net/net_room_wait.h"
+#include "game/net/net_udp_service.h"
 #include "game/platform/platform.h"
 #include "third_party/monocypher/monocypher.h"
 
@@ -272,11 +273,13 @@ void link_game_init(uint16_t port, const char *const *hosts)
     L->rt.now = st.unknown_4c62a4, L->rt.stamp = st.unknown_4c62a8, L->rt.open_state = st.unknown_4c6300;
 }
 
+void link_game_forget_key(void) { net_udp_service_forget_key(&L->rt.udp); }
+
 void link_game_host_key(const uint8_t key[10])
 {
-    static uint8_t host_key[10];
-    memcpy(host_key, key, sizeof host_key);
-    L->rt.udp.host_key = host_key;
+    static int hooked;
+    if (!hooked) hooked = atexit(link_game_forget_key) == 0;
+    net_udp_service_keep_key(&L->rt.udp, key);
     command_line_key = 1;
 }
 
