@@ -329,11 +329,19 @@ host_gone() {
 rm -f "$out"/*/rc "$out"/*/pid "$out"/*/log   # an OUT_DIR used before: its old status and logs are not this run's (cleared before any machine starts)
 machines=host
 # whatever way this script ends (the end, a failed step, ctest's TIMEOUT or an interrupt), no instance outlives it holding its ports
-stop_all() {
-    local m
+# the guests first, then the host once they are gone (10 s at most): a host stopped first says goodbye, and a guest that hears it before its own TERM goes back
+# to Multiplayer ("closed") and fails a run that had passed (net_quit_join_after, 2026-12-07)
+guests_gone() { local m; for m in $machines; do [ "$m" = host ] || [ -f "$out/$m/rc" ] || return 1; done; }
+stop_machines() {
+    local m n=0
     for m in $machines; do
-        [ -f "$out/$m/rc" ] || pids_signal TERM "$(cat "$out/$m/pid" 2>/dev/null)"
+        [ "$m" = host ] || [ -f "$out/$m/rc" ] || pids_signal TERM "$(cat "$out/$m/pid" 2>/dev/null)"
     done
+    while ! guests_gone && [ "$n" -lt 50 ]; do sleep 0.2; n=$((n + 1)); done
+    [ -f "$out/host/rc" ] || pids_signal TERM "$(cat "$out/host/pid" 2>/dev/null)"
+}
+stop_all() {
+    stop_machines
     [ -n "$claimed_port" ] && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import free_udp_ports as F; F.release(sys.argv[2], int(sys.argv[3]))' "$tools" "$locks" "$claimed_port" || true
     claimed_port=""
 }
@@ -400,9 +408,7 @@ esac
 [ "$ok" = 1 ] && { await "the race to end on every machine" "$overall" done_all || ok=0; }
 
 # stop what is still running (a finished race leaves the machines on the results screen)
-for m in $machines; do
-    [ -f "$out/$m/rc" ] || pids_signal TERM "$(cat "$out/$m/pid" 2>/dev/null)"
-done
+stop_machines
 wait
 
 fail=0
