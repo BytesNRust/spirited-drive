@@ -31,13 +31,14 @@ typedef struct {
     int has_live, has_pending;
     NetSealLink live, pending;
     uint32_t pending_at, hello_at;
+    uint32_t use;   /* the table's tick at the last first message, datagram taken or datagram sent */
 } NetSealPeer;
 
 typedef struct {
     uint8_t psk[NET_SEAL_KEY];
     NetSealRandom random;
     NetSealPeer peers[NET_SEAL_PEERS];
-    uint32_t window_at;
+    uint32_t window_at, tick;
     int window_count;
 } NetSealPeers;
 

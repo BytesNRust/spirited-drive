@@ -126,8 +126,25 @@ static void test_write_fails(void)
     CHECK(strcmp(out, "10.0.0.5:4000") == 0);
 }
 
+static void test_a_key_is_never_kept(void)
+{
+    char out[NET_ADDRESS_TEXT];
+    reset();
+    CHECK_EQ_INT(net_address_saved_set("203.0.113.7:15000"), 1);
+    const int before = writes;
+    CHECK_EQ_INT(net_address_saved_set("10.0.0.5:4000#K7QM-2FXD-9RTA-HC4P"), 1);   /* used for this run, not written: the one kept stays */
+    CHECK_EQ_INT(writes, before);
+    CHECK_EQ_INT(net_address_saved_get(out), 1);
+    CHECK(strcmp(out, "203.0.113.7:15000") == 0);
+    reset();
+    put("10.0.0.5:4000#K7QM-2FXD-9RTA-HC4P\n");   /* a file edited by hand with a key in it is not used */
+    CHECK_EQ_INT(net_address_saved_get(out), 0);
+    CHECK_EQ_INT(out[0], 0);
+}
+
 int main(void)
 {
+    test_a_key_is_never_kept();
     test_none_at_first();
     test_round_trip();
     test_bad_text_keeps_the_saved_one();

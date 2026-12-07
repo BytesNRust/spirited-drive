@@ -3,6 +3,7 @@
 
 #include "game/net/net_invite.h"
 #include "game/sys/port_log.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -23,7 +24,7 @@ static int protect(const NetUdpService *s, NetUdp *u)
         char text[64];
         const int ok = keyed == 1 && address_n < sizeof text && (memcpy(text, *h, address_n), text[address_n] = '\0', net_udp_host_address(text, address)) &&
                        net_udp_protect_guest(u, key, address);
-        memset(key, 0, sizeof key);
+        crypto_wipe(key, sizeof key);
         return ok || (port_log("net_udp: the encrypted game could not start (its invite is not good)\n"), 0);
     }
     return 1;

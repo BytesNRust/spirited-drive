@@ -80,7 +80,7 @@ static void test_refused(void)
     bad("example.com");      /* no names: a lookup can stall the game */
     bad("example.com:15000");
     bad("localhost:15000");
-    bad("1.2.3.4#K7QM");     /* the invite line is a later step */
+    bad("1.2.3.4#K7QM");     /* a key that is not complete */
     bad("http://1.2.3.4");
     bad("1.2.3.4\"");
     bad("0.0.0.0");          /* not a host */
@@ -118,12 +118,29 @@ static void test_length_is_given(void)
 static void test_text_fits(void)
 {
     char out[NET_ADDRESS_TEXT];
-    CHECK_EQ_INT(parse("223.255.255.254:65535", out), 1);
+    CHECK_EQ_INT(parse("223.255.255.254:65535#K7QM-2FXD-9RTA-HC4P", out), 1);
     CHECK_EQ_INT((int)strlen(out), NET_ADDRESS_TEXT - 1);   /* the longest an address is fits its buffer */
+}
+
+static void test_invite_line(void)
+{
+    good("203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P", "203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P");
+    good("203.0.113.7#K7QM-2FXD-9RTA-HC4P", "203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P");   /* the game's port; the line is made whole */
+    good("  203.0.113.7:4000#k7qm2fxd9rtahc4p \n", "203.0.113.7:4000#K7QM-2FXD-9RTA-HC4P");   /* any case, no hyphens, trimmed: written the one way */
+    good("223.255.255.254:65535#K7QM-2FXD-9RTA-HC4P", "223.255.255.254:65535#K7QM-2FXD-9RTA-HC4P");   /* the longest line */
+    bad("203.0.113.7#");
+    bad("203.0.113.7#K7QM-2FXD-9RTA-HC4");        /* 15 symbols */
+    bad("203.0.113.7#K7QM-2FXD-9RTA-HC4PP");      /* 17 */
+    bad("203.0.113.7#K7QM-2FXD-9RTA-HC4U");       /* U is not a symbol */
+    bad("203.0.113.7#K7QM-2FXD-9RTA-HC4P#K7QM");  /* a second key */
+    bad("#K7QM-2FXD-9RTA-HC4P");                   /* a key and no address */
+    bad("example.com#K7QM-2FXD-9RTA-HC4P");
+    bad("203.0.113.7:#K7QM-2FXD-9RTA-HC4P");
 }
 
 int main(void)
 {
+    test_invite_line();
     test_good();
     test_trim();
     test_refused();

@@ -1,6 +1,8 @@
 /* port: see net_address.h */
 #include "game/net/net_address.h"
 
+#include "game/net/net_invite.h"
+
 #include <stdio.h>
 
 static int is_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
@@ -42,14 +44,23 @@ int net_address_parse(const char *text, size_t n, char out[NET_ADDRESS_TEXT])
     if (part[0] == 0 || part[0] >= 224) return 0;
 
     long port = NET_ADDRESS_PORT;
-    if (i < n) {
+    if (i < n && text[i] != '#') {
         if (text[i] != ':') return 0;
         i++;
         port = number(text, n, &i, 5, 65535);
         if (port < 1) return 0;
     }
+    uint8_t key[NET_INVITE_BYTES];
+    char key_text[NET_INVITE_TEXT + 1];
+    const int keyed = i < n && text[i] == '#';
+    if (keyed) {   /* the invite line: the key follows the address */
+        if (!net_invite_parse(key, text + i + 1, n - i - 1)) return 0;
+        net_invite_format(key_text, key);
+        i = n;
+    }
     if (i != n) return 0;
 
-    snprintf(out, NET_ADDRESS_TEXT, "%ld.%ld.%ld.%ld:%ld", part[0], part[1], part[2], part[3], port);
+    if (keyed) snprintf(out, NET_ADDRESS_TEXT, "%ld.%ld.%ld.%ld:%ld#%s", part[0], part[1], part[2], part[3], port, key_text);
+    else snprintf(out, NET_ADDRESS_TEXT, "%ld.%ld.%ld.%ld:%ld", part[0], part[1], part[2], part[3], port);
     return 1;
 }
