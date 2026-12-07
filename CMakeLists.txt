@@ -2449,8 +2449,9 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
         set_tests_properties(net_kick_lobby PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # the host kicks its guest out of the lobby: Multiplayer, not Game Mode
-        # an encrypted game (host --net-key, guest at ip:port#KEY) runs a whole race (a wrong key joins nothing: tried by hand, 120 s wait)
-        add_test(NAME net_invite_key_game COMMAND env BASE_PORT=15420 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=300
+        # an encrypted game (host --net-key, guest at ip:port#KEY) runs a whole race (a wrong key joins nothing: tried by hand, 120 s wait);
+        # its race clock runs four times faster (CLOCK_RATE, loopback only): 299 s to 124 s in release
+        add_test(NAME net_invite_key_game COMMAND env CLOCK_RATE=4 BASE_PORT=15420 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_invite_key_game)
         set_tests_properties(net_invite_key_game PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # a host that cancels its game's Control Central, goes Back from Multiplayer and starts a single player race: no link game left (0.13.0's host cancel bug)
