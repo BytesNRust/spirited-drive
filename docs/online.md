@@ -14,7 +14,12 @@ In the menus:
 1. Game Mode: **Multiplayer**, and enter your name. If the network port cannot be
    opened (another copy of the game is running, say), the game says so there.
 2. The Multiplayer screen has three choices:
-   - **Host a race**: the race opens and others can join it;
+   - **Host a race**: under the tile, choose the connection type (**LAN** or **INTERNET**); **HOST IP** shows this
+     machine's local IP, and **PORT** the port the race opens on (LAN 9495, INTERNET 9496 by default; each type keeps
+     the one you type, from 1024 to 65535, in the player folder: `net_host_port_lan.txt`, `net_host_port.txt`). On
+     INTERNET the screen reminds you to forward that UDP port on your router to **HOST IP**; your public IP is the one
+     your router shows (the game asks no outside service for it). **HOST RACE** opens the race and others can join it
+     (**SEARCH RACES** finds LAN races on 9495 only: on another port, joiners type its address);
    - **Join a race**: under the tile, choose the connection type (**LAN** or
      **INTERNET**), then **SEARCH RACES** (LAN) to open the box of open races, listed
      by their host's name, or **CONNECT** to join the host whose address you typed
@@ -176,7 +181,7 @@ For a LAN game that does not show up in the list. To give the game options, star
 
 On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
 
-- `--net-port N`: the UDP port this machine uses, 9495 by default (for a race hosted on the internet, 9496 or the port typed under **Internet** when hosting, kept in `net_host_port.txt` in the player folder); given, it is the port of every game.
+- `--net-port N`: the UDP port this machine uses, 9495 by default (a hosted race uses the **PORT** of the Host a race screen for its type); given, it is the port of every game.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8). `IP:PORT#KEY` joins an encrypted
   game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
 - `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.

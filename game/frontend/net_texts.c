@@ -7,7 +7,7 @@
 
 #include <stdio.h>
 
-/* English, German; the three named ones as printf formats with one %s. The internet race's words (HOST_WHERE on) are
+/* English, German; the three named ones as printf formats with one %s. The internet race's words (INVITE_PORT on) are
  * English in both columns until the game's translation is taken up as a whole. */
 static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_TITLE] = { "Multiplayer", "Mehrspieler" },
@@ -56,7 +56,12 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_CONNECTING] = { "Connecting...", NULL },
     [NET_TEXT_NOT_THERE] = { "No race at that address.", NULL },
     [NET_TEXT_NOT_THERE_CHECK] = { "Check the IP, the port, the key.", NULL },
-    [NET_TEXT_HOST_WHERE] = { "Where is the race played?", "Where is the race played?" },
+    [NET_TEXT_HOST_RACE] = { "HOST RACE", NULL },
+    [NET_TEXT_NOT_HOST_PORT] = { "Not a port: 1024 to 65535.", NULL },
+    [NET_TEXT_FORWARD] = { "On your router, forward", NULL },
+    [NET_TEXT_FORWARD_TO] = { "to HOST IP.", NULL },   /* after "UDP" and the port: "UDP 9496 to HOST IP." */
+    [NET_TEXT_PUBLIC_IP] = { "Friends need your public", NULL },
+    [NET_TEXT_PUBLIC_IP_WHERE] = { "IP: your router shows it.", NULL },
     [NET_TEXT_INVITE_PORT] = { "Port:", "Port:" },
     [NET_TEXT_INVITE_KEY] = { "Key:", "Key:" },
     [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Invitation copied to the clipboard." },
