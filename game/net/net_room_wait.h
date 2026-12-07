@@ -23,11 +23,16 @@ typedef struct {
     uint32_t (*now_ms)(void *ctx);
 } NetRoomWaitOps;
 
-/* The 40 s a peer is given before the game gives it up (IDLE_LOST, 4000 ticks of 10 ms): "given up" keeps one meaning */
-enum { NET_ROOM_WAIT_LIMIT_MS = 40000, NET_ROOM_WAIT_LOG_MS = 100 };
+/* 5 s: room for the stalls the wait is for (one to three seconds), and well under the ~30 s after which the transport reports a silent link
+ * lost. A peer that is gone (killed, unplugged) fills the window just like a stalled one; past the limit its send fails and the player is
+ * dropped as before the wait, a few seconds later. A 40 s limit kept the loss inside the wait, heard in the middle of a send, and a link race
+ * that lost a guest that way never ended */
+enum { NET_ROOM_WAIT_LIMIT_MS = 5000, NET_ROOM_WAIT_LOG_MS = 100 };
 
 /* Waits while the window is full: service, 1 ms sleep, look again. `busy` is nonzero inside a delivery or a wait already going: then a full
- * window is NET_ROOM_NESTED at once (the wait sets it while it services). `waited_ms` gets the time spent waiting (0 when there was room). */
-NetRoomResult net_room_wait(const NetRoomWaitOps *ops, int *busy, uint32_t limit_ms, uint32_t *waited_ms);
+ * window is NET_ROOM_NESTED at once (the wait sets it while it services). `given_up` is the link's own: set when its wait ran out, and while
+ * it is set a full window is NET_ROOM_TIMED_OUT at once, as a send failed before the wait (a gone peer would cost the limit at every send);
+ * room clears it. `waited_ms` gets the time spent waiting (0 when there was room). */
+NetRoomResult net_room_wait(const NetRoomWaitOps *ops, int *busy, int *given_up, uint32_t limit_ms, uint32_t *waited_ms);
 
 #endif

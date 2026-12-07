@@ -46,10 +46,11 @@ static Fake fake(uint32_t room_at, uint32_t gone_at, int *busy)
 static void test_room_at_once(void)
 {
     int busy = 0;
+    int up = 0;
     Fake f = fake(0, UINT32_MAX, &busy);
     const NetRoomWaitOps ops = ops_of(&f);
     uint32_t waited = 99;
-    CHECK_EQ_INT(net_room_wait(&ops, &busy, 500, &waited), NET_ROOM_FREE);
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_FREE);
     CHECK_EQ_INT((int)waited, 0);
     CHECK_EQ_INT(f.services, 0);
     CHECK_EQ_INT(busy, 0);
@@ -59,10 +60,11 @@ static void test_room_at_once(void)
 static void test_acks_come_back(void)
 {
     int busy = 0;
+    int up = 0;
     Fake f = fake(1300, UINT32_MAX, &busy);
     const NetRoomWaitOps ops = ops_of(&f);
     uint32_t waited = 0;
-    CHECK_EQ_INT(net_room_wait(&ops, &busy, 500, &waited), NET_ROOM_FREE);
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_FREE);
     CHECK_EQ_INT((int)waited, 300);
     CHECK(f.services >= 300);
     CHECK_EQ_INT(f.busy_seen, 1);   /* a send from a delivery during the wait does not wait again */
@@ -73,28 +75,75 @@ static void test_acks_come_back(void)
 static void test_never_acks(void)
 {
     int busy = 0;
+    int up = 0;
     Fake f = fake(UINT32_MAX, UINT32_MAX, &busy);
     const NetRoomWaitOps ops = ops_of(&f);
     uint32_t waited = 0;
-    CHECK_EQ_INT(net_room_wait(&ops, &busy, 500, &waited), NET_ROOM_TIMED_OUT);
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_TIMED_OUT);
     CHECK(waited >= 500 && waited <= 502);
     CHECK_EQ_INT(busy, 0);
+}
+
+/* the game's limit ends the wait well before the transport reports a silent link lost (~30 s): a dead peer is dropped by the failed send,
+ * as before the wait, and its loss is never heard in the middle of a send */
+static void test_limit_under_loss(void)
+{
+    CHECK(NET_ROOM_WAIT_LIMIT_MS >= 3000);    /* the stalls it is for */
+    CHECK(NET_ROOM_WAIT_LIMIT_MS <= 10000);   /* far from the transport's loss */
+    int busy = 0;
+    int up = 0;
+    Fake f = fake(UINT32_MAX, UINT32_MAX, &busy);
+    const NetRoomWaitOps ops = ops_of(&f);
+    uint32_t waited = 0;
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, NET_ROOM_WAIT_LIMIT_MS, &waited), NET_ROOM_TIMED_OUT);
+    CHECK(waited >= NET_ROOM_WAIT_LIMIT_MS && waited < 10000);
+}
+
+/* a link whose wait ran out is given up: its next sends fail at once while its window stays full (each would wait the limit again, a dead
+ * peer's sends every step, until the transport lost it inside one of those waits), and it waits again once room came back */
+static void test_given_up_fails_at_once(void)
+{
+    int busy = 0;
+    int up = 0;
+    Fake f = fake(UINT32_MAX, UINT32_MAX, &busy);
+    const NetRoomWaitOps ops = ops_of(&f);
+    uint32_t waited = 0;
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_TIMED_OUT);
+    CHECK_EQ_INT(up, 1);
+    const int services = f.services, sleeps = f.sleeps;
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_TIMED_OUT);
+    CHECK_EQ_INT((int)waited, 0);
+    CHECK_EQ_INT(f.services, services);
+    CHECK_EQ_INT(f.sleeps, sleeps);
+    CHECK_EQ_INT(up, 1);
+    /* still gone, given up or not */
+    f.gone_at = f.now;
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_GONE);
+    /* room again: free, and the link is no longer given up: a full window later waits as usual */
+    f.gone_at = UINT32_MAX, f.room_at = f.now;
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_FREE);
+    CHECK_EQ_INT(up, 0);
+    f.room_at = f.now + 200;
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_FREE);
+    CHECK_EQ_INT((int)waited, 200);
+    CHECK_EQ_INT(up, 0);
 }
 
 /* the link closes or is lost during the wait: over at once, not at the limit */
 static void test_link_goes(void)
 {
     int busy = 0;
+    int up = 0;
     Fake f = fake(UINT32_MAX, 1050, &busy);
     const NetRoomWaitOps ops = ops_of(&f);
     uint32_t waited = 0;
-    CHECK_EQ_INT(net_room_wait(&ops, &busy, 500, &waited), NET_ROOM_GONE);
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_GONE);
     CHECK_EQ_INT((int)waited, 50);
     CHECK_EQ_INT(busy, 0);
     /* already gone: no wait at all */
     Fake g = fake(0, 0, &busy);
     const NetRoomWaitOps gops = ops_of(&g);
-    CHECK_EQ_INT(net_room_wait(&gops, &busy, 500, &waited), NET_ROOM_GONE);
+    CHECK_EQ_INT(net_room_wait(&gops, &busy, &up, 500, &waited), NET_ROOM_GONE);
     CHECK_EQ_INT((int)waited, 0);
     CHECK_EQ_INT(g.services, 0);
 }
@@ -103,10 +152,11 @@ static void test_link_goes(void)
 static void test_nested(void)
 {
     int busy = 1;
+    int up = 0;
     Fake f = fake(UINT32_MAX, UINT32_MAX, &busy);
     const NetRoomWaitOps ops = ops_of(&f);
     uint32_t waited = 99;
-    CHECK_EQ_INT(net_room_wait(&ops, &busy, 500, &waited), NET_ROOM_NESTED);
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_NESTED);
     CHECK_EQ_INT((int)waited, 0);
     CHECK_EQ_INT(f.services, 0);
     CHECK_EQ_INT(f.sleeps, 0);
@@ -114,18 +164,19 @@ static void test_nested(void)
     /* with room it sends as usual */
     Fake r = fake(0, UINT32_MAX, &busy);
     const NetRoomWaitOps rops = ops_of(&r);
-    CHECK_EQ_INT(net_room_wait(&rops, &busy, 500, &waited), NET_ROOM_FREE);
+    CHECK_EQ_INT(net_room_wait(&rops, &busy, &up, 500, &waited), NET_ROOM_FREE);
 }
 
 /* the clock wraps (a ms count over 49 days): the wait still ends at its limit */
 static void test_clock_wraps(void)
 {
     int busy = 0;
+    int up = 0;
     Fake f = fake(UINT32_MAX, UINT32_MAX, &busy);
     f.now = UINT32_MAX - 100;
     const NetRoomWaitOps ops = ops_of(&f);
     uint32_t waited = 0;
-    CHECK_EQ_INT(net_room_wait(&ops, &busy, 500, &waited), NET_ROOM_TIMED_OUT);
+    CHECK_EQ_INT(net_room_wait(&ops, &busy, &up, 500, &waited), NET_ROOM_TIMED_OUT);
     CHECK(waited >= 500 && waited <= 502);
 }
 
@@ -134,6 +185,8 @@ int main(void)
     test_room_at_once();
     test_acks_come_back();
     test_never_acks();
+    test_limit_under_loss();
+    test_given_up_fails_at_once();
     test_link_goes();
     test_nested();
     test_clock_wraps();
