@@ -6,6 +6,7 @@
 #include "game/frontend/content_dialog_glue.h"
 #include "game/frontend/host_port.h"
 #include "game/frontend/host_screen.h"
+#include "game/frontend/join_glue.h"
 #include "game/frontend/net_texts.h"
 #include "game/net/net_udp.h"
 
@@ -78,8 +79,7 @@ static void draw_all(Glue *g, HostItem focus, int internet)
     field(join_screen_rect(JOIN_ITEM_IP).y, NET_TEXT_HOST_IP, g->ip[0] != '\0' ? g->ip : "0.0.0.0", 1, 0);   /* shown, never edited */
     snprintf(port, sizeof port, "%d", port_of(internet));
     field(join_screen_rect(JOIN_ITEM_PORT).y, NET_TEXT_PORT, port, 0, focus == HOST_ITEM_PORT);
-    const JoinRect start = host_screen_rect(HOST_ITEM_START);
-    words(net_text_of(NET_TEXT_HOST_RACE, 0), start.x, start.y, focus == HOST_ITEM_START ? TEXT_YELLOW : TEXT_CREAM);
+    join_glue_foot_word(net_text_of(NET_TEXT_HOST_RACE, 0), focus == HOST_ITEM_START);
     column(g->say, internet);
     text_select(TEXT_CREAM);
     ea_select_default();

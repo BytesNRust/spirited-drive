@@ -10,6 +10,7 @@
 #include "game/frontend/link_game.h"
 #include "game/frontend/link_sync.h"
 #include "game/frontend/net_texts.h"
+#include "game/frontend/ui_kit_metrics.h"
 #include "game/net/net_address.h"
 #include "game/net/net_invite.h"
 #include "third_party/monocypher/monocypher.h"
@@ -45,6 +46,16 @@ static void words(const char *text, int32_t x, int32_t y, TextStyle style)
 }
 
 static int32_t row_y(JoinItem item) { return join_screen_rect(item).y; }
+
+enum { FOOT_TEXT_Y = 441 };   /* the letters on the CD's CANCEL's line: its capitals rows 446..456 (measured on the Host and Join screens) */
+
+void join_glue_foot_word(const char *word, int lit)
+{
+    int left = 0, right = 0;
+    if (!text_ink_x_scaled(word, UI_ITEM_NUM, UI_ITEM_DEN, &left, &right)) left = 0;
+    text_select(lit ? TEXT_YELLOW : TEXT_RED);   /* red, yellow with the focus: Control Central's RACE, the other screens' DONE */
+    text_draw_smooth_no_rim(word, UI_FOOT_MARGIN - left, FOOT_TEXT_Y, UI_ITEM_NUM, UI_ITEM_DEN);   /* no white rim (owner) */
+}
 
 static void field(JoinItem item, NetText label, const char *value, int dim, JoinItem focus)
 {
@@ -86,7 +97,7 @@ static void draw_all(Glue *g, JoinItem focus, int internet)
     } else {
         words(net_text_of(NET_TEXT_SEARCH_RACES, 0), JOIN_LABEL_X, row_y(JOIN_ITEM_SEARCH), focus == JOIN_ITEM_SEARCH ? TEXT_YELLOW : TEXT_CREAM);
     }
-    words(net_text_of(NET_TEXT_CONNECT, 0), JOIN_VALUE_X, row_y(JOIN_ITEM_CONNECT), focus == JOIN_ITEM_CONNECT ? TEXT_YELLOW : TEXT_CREAM);
+    join_glue_foot_word(net_text_of(NET_TEXT_CONNECT, 0), focus == JOIN_ITEM_CONNECT);
     said(g->say);
     text_select(TEXT_CREAM);
     ea_select_default();

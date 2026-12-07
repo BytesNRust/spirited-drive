@@ -96,18 +96,36 @@ static void test_step(void)
 
 static void test_layout(void)
 {
-    /* fixed step; CONNECT on the same row and place on both types; nothing reaches the message column (x 345 on) */
+    /* fixed step; SEARCH RACES on the row after KEY's; CONNECT in the foot at the left, CANCEL's size, as DONE stands; nothing else reaches the
+     * message column (x 345 on) or the foot */
     CHECK_EQ_INT(join_screen_rect(JOIN_ITEM_PORT).y - join_screen_rect(JOIN_ITEM_IP).y, JOIN_ROW_STEP);
-    CHECK_EQ_INT(join_screen_rect(JOIN_ITEM_CONNECT).y, join_screen_rect(JOIN_ITEM_SEARCH).y);
-    CHECK_EQ_INT(join_screen_rect(JOIN_ITEM_CONNECT).y, join_screen_rect(JOIN_ITEM_KEY).y + JOIN_ROW_STEP);
-    CHECK_EQ_INT(join_screen_rect(JOIN_ITEM_CONNECT).x, JOIN_VALUE_X);
-    for (JoinItem i = JOIN_ITEM_TYPE; i < JOIN_ITEM_CANCEL; i++) {
+    CHECK_EQ_INT(join_screen_rect(JOIN_ITEM_SEARCH).y, join_screen_rect(JOIN_ITEM_KEY).y + JOIN_ROW_STEP);
+    const JoinRect c = join_screen_rect(JOIN_ITEM_CONNECT), x = join_screen_rect(JOIN_ITEM_CANCEL);
+    CHECK_EQ_INT(c.x, 0);
+    CHECK(c.y == x.y && c.w == x.w && c.h == x.h);
+    CHECK_EQ_INT(x.x + x.w, 640);   /* CANCEL at the right edge: the two mirror each other */
+    for (JoinItem i = JOIN_ITEM_TYPE; i < JOIN_ITEM_CONNECT; i++) {
         const JoinRect r = join_screen_rect(i);
         CHECK(r.x + r.w <= 345);
-        CHECK(r.y + r.h <= 445);   /* above CANCEL's row */
+        CHECK(r.y + r.h <= c.y);   /* above the foot */
     }
-    const JoinRect s = join_screen_rect(JOIN_ITEM_SEARCH), c = join_screen_rect(JOIN_ITEM_CONNECT);
-    CHECK(s.x + s.w <= c.x);   /* side by side, apart */
+}
+
+/* the foot: Left and Right walk CONNECT and CANCEL; SEARCH RACES has nothing beside it */
+static void test_foot_left_right(void)
+{
+    static const int keys[] = { UP, LEFT, ENTER };   /* CANCEL, then CONNECT */
+    memset(&F, 0, sizeof F);
+    F.keys = keys, F.key_count = 3, F.connect_races = 1;
+    CHECK_EQ_INT(join_screen_run(0, &OPS), JOIN_SCREEN_RACE);
+    CHECK_EQ_INT(F.connects, 1);
+    static const int back[] = { UP, UP, RIGHT, ENTER };   /* CONNECT, then CANCEL */
+    CHECK_EQ_INT(run(1, back, 4), JOIN_SCREEN_BACK);
+    CHECK_EQ_INT(F.connects, 0);
+    static const int search[] = { DOWN, DOWN, DOWN, RIGHT, LEFT, ENTER, ESCAPE };   /* on SEARCH RACES: it stays */
+    run(0, search, 7);
+    CHECK_EQ_INT(F.searches, 1);
+    CHECK_EQ_INT(F.connects, 0);
 }
 
 static void test_escape_leaves(void)
@@ -140,7 +158,7 @@ static void test_fields_open_dialogs(void)
 
 static void test_lan_search_and_connect(void)
 {
-    static const int keys[] = { DOWN, DOWN, DOWN, ENTER, RIGHT, ENTER, LEFT, ENTER, ESCAPE };
+    static const int keys[] = { DOWN, DOWN, DOWN, ENTER, DOWN, ENTER, UP, ENTER, ESCAPE };
     run(0, keys, 9);
     CHECK_EQ_INT(F.searches, 2);
     CHECK_EQ_INT(F.connects, 1);
@@ -204,6 +222,7 @@ int main(void)
     test_shown();
     test_step();
     test_layout();
+    test_foot_left_right();
     test_escape_leaves();
     test_type_switch();
     test_fields_open_dialogs();

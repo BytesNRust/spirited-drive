@@ -3,7 +3,7 @@
 
 enum { ENTER = 0x0d, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
 enum { MOVED = 0x47, CHOSEN = 0x48 };   /* the menus' sounds */
-enum { ACTION_ROW = 4, SEARCH_W = JOIN_VALUE_X - JOIN_LABEL_X - 16 };
+enum { SEARCH_ROW = 4, SEARCH_W = JOIN_VALUE_X - JOIN_LABEL_X - 16 };
 
 static JoinRect row(int r, int x, int w) { return (JoinRect){ (int16_t)x, (int16_t)(JOIN_ROW_TOP + JOIN_ROW_STEP * r), (int16_t)w, JOIN_ROW_H }; }
 
@@ -14,9 +14,9 @@ JoinRect join_screen_rect(JoinItem item)
     case JOIN_ITEM_IP: return row(1, JOIN_LABEL_X, JOIN_VALUE_RIGHT - JOIN_LABEL_X);
     case JOIN_ITEM_PORT: return row(2, JOIN_LABEL_X, JOIN_VALUE_RIGHT - JOIN_LABEL_X);
     case JOIN_ITEM_KEY: return row(3, JOIN_LABEL_X, JOIN_VALUE_RIGHT - JOIN_LABEL_X);
-    case JOIN_ITEM_SEARCH: return row(ACTION_ROW, JOIN_LABEL_X, SEARCH_W);
-    case JOIN_ITEM_CONNECT: return row(ACTION_ROW, JOIN_VALUE_X, JOIN_VALUE_RIGHT - JOIN_VALUE_X);
-    default: return (JoinRect){ 480, 416, 160, 64 };   /* the tiles' screen's CANCEL (net_tile_rect) */
+    case JOIN_ITEM_SEARCH: return row(SEARCH_ROW, JOIN_LABEL_X, SEARCH_W);
+    case JOIN_ITEM_CONNECT: return (JoinRect){ 0, JOIN_FOOT_Y, JOIN_FOOT_W, JOIN_FOOT_H };   /* the foot's left, as DONE stands: CANCEL's mirror */
+    default: return (JoinRect){ 640 - JOIN_FOOT_W, JOIN_FOOT_Y, JOIN_FOOT_W, JOIN_FOOT_H };   /* the tiles' screen's CANCEL (net_tile_rect) */
     }
 }
 
@@ -79,8 +79,8 @@ static void arrow(Screen *s, int32_t key, const JoinScreenOps *o)
     }
     JoinItem next = s->focus;
     if (key == UP || key == DOWN) next = join_screen_step(s->focus, s->internet, key == DOWN);
-    else if (s->focus == JOIN_ITEM_SEARCH && key == RIGHT) next = JOIN_ITEM_CONNECT;
-    else if (s->focus == JOIN_ITEM_CONNECT && key == LEFT && join_screen_shown(JOIN_ITEM_SEARCH, s->internet)) next = JOIN_ITEM_SEARCH;
+    else if (s->focus == JOIN_ITEM_CONNECT && key == RIGHT) next = JOIN_ITEM_CANCEL;   /* the foot: Left and Right walk it */
+    else if (s->focus == JOIN_ITEM_CANCEL && key == LEFT) next = JOIN_ITEM_CONNECT;
     if (next == s->focus) return;
     s->focus = next;
     o->sound(o->ctx, MOVED);

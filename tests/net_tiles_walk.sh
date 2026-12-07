@@ -34,8 +34,8 @@ s="0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELS
 s="$s$(shot host),1000:RIGHT$(shot join),1000:DOWN$(shot watch),1000:DOWN$(shot cancel),1000:UP,1000:UP"   # Up comes back to Join
 s="$s,1000:ENTER,0:WAIT:mark:screen=join:60$(shot join_lan),1000:RIGHT$(shot join_internet),1000:LEFT"
 s="$s,1000:DOWN,1000:ENTER,0:WAIT:mark:dialog=host_ip:60$(shot join_ip_dialog),1000:ESC"   # HOST IP's dialog, left as it was
-s="$s,1500:DOWN,1000:DOWN,1000:RIGHT,1000:ENTER,0:WAIT:mark:join_connect=refused:60$(shot join_no_ip)"   # CONNECT with no IP: said on the right
-s="$s,1000:LEFT,1000:ENTER,0:WAIT:mark:screen=net_box:60$(shot searching),12000:SHIFT$(shot none)"   # SEARCH RACES; a key that does nothing: the 12 s pass
+s="$s,1500:DOWN,1000:DOWN,1000:DOWN,1000:ENTER,0:WAIT:mark:join_connect=refused:60$(shot join_no_ip)"   # CONNECT (the foot's left) with no IP: said on the right
+s="$s,1000:UP,1000:ENTER,0:WAIT:mark:screen=net_box:60$(shot searching),12000:SHIFT$(shot none)"   # SEARCH RACES; a key that does nothing: the 12 s pass
 s="$s,1000:ESC,3000:ESC,3000:DOWN,1000:ENTER,0:WAIT:mark:network=watch:60$(shot watching),1000:ESC"
 s="$s,3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:$yes"   # to Game Mode, and out
 

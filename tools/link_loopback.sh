@@ -121,18 +121,18 @@ wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line 
 start="$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=game_mode "$step_timeout")"
 # the name box opens when the network's port has been opened (seconds, more in a sanitizer build under load): its Enter waits for its mark, not a time
 nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,$(wait_for mark:screen=network "$step_timeout")"
-hosting="$(wait_for mark:screen=host "$step_timeout"),1000:CLICK:282:362"   # the Host a race screen: HOST RACE (its type and port as they are; --net-port binds)
+hosting="$(wait_for mark:screen=host "$step_timeout"),1000:CLICK:80:448"   # the Host a race screen: HOST RACE at the foot's left (its type and port as they are; --net-port binds)
 # the Multiplayer screen opens on Host a race; Right is Join a race, Down Watch a race
 host="$nav,1000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
 # Join a race and Watch a race open their screen: a click on SEARCH RACES (headless, 640 wide) opens the games box, which picks the host's race,
 # there as it opens or as soon as it shows up
 pick="$(wait_for mark:screen=join "$step_timeout"),1000:CLICK:104:392,$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
 # TYPED=1: HOST IP's dialog takes the whole address (@PORT@ is the host's port, known once claimed), in TEXT items of at most 15 characters;
-# a line with ':' or '#' fills IP, port and key at once; then CONNECT (row 4, x 220)
+# a line with ':' or '#' fills IP, port and key at once; then CONNECT (the foot, at the left)
 if [ -n "${TYPED:-}" ]; then
     typed="1000:TEXT:127.0.0.1:@PORT@"
     [ -n "${NET_KEY:-}" ] && typed="$typed,300:TEXT:#${NET_KEY:0:13},300:TEXT:${NET_KEY:13}"
-    pick="$(wait_for mark:screen=join "$step_timeout"),1000:DOWN,1000:ENTER,$(wait_for mark:dialog=host_ip "$step_timeout"),$typed,500:ENTER,1000:CLICK:240:392,$(wait_for mark:join_connect=found "$step_timeout")"
+    pick="$(wait_for mark:screen=join "$step_timeout"),1000:DOWN,1000:ENTER,$(wait_for mark:dialog=host_ip "$step_timeout"),$typed,500:ENTER,1000:CLICK:80:448,$(wait_for mark:join_connect=found "$step_timeout")"
 fi
 client="$nav,1000:RIGHT,1000:ENTER,$pick"
 viewer="$nav,1000:DOWN,1000:ENTER,$pick"   # without a car

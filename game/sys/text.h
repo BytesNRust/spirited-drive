@@ -31,6 +31,8 @@ void text_draw_centered(const char *text, int cx, int y); /* 00463c60: same, cen
  * under them in the palette text_build_styles* last used */
 int text_width_scaled(const char *text, int num, int den);
 void text_draw_smooth(const char *text, int x, int y, int num, int den);
+/* port: the same with no light rim, red too: a red button in a screen's foot (Control Central's RACE, the CD's DONE), not a title */
+void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den);
 /* port: where text_draw_smooth's letters of `text` at num/den start and end below its y (the glyphs' own rows, not the line's); both 0
  * for no letters */
 void text_ink_scaled(const char *text, int num, int den, int *top, int *bottom);

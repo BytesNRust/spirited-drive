@@ -9,8 +9,7 @@ JoinRect host_screen_rect(HostItem item)
     switch (item) {
     case HOST_ITEM_TYPE: return join_screen_rect(JOIN_ITEM_TYPE);
     case HOST_ITEM_PORT: return join_screen_rect(JOIN_ITEM_PORT);
-    case HOST_ITEM_START:
-        return (JoinRect){ JOIN_VALUE_X, JOIN_ROW_TOP + JOIN_ROW_STEP * HOST_START_ROW, JOIN_VALUE_RIGHT - JOIN_VALUE_X, JOIN_ROW_H };
+    case HOST_ITEM_START: return join_screen_rect(JOIN_ITEM_CONNECT);   /* the foot's left, where Join has CONNECT */
     default: return join_screen_rect(JOIN_ITEM_CANCEL);
     }
 }
@@ -61,6 +60,8 @@ static void arrow(Screen *s, int32_t key, const HostScreenOps *o)
     }
     HostItem next = s->focus;
     if (key == UP || key == DOWN) next = host_screen_step(s->focus, key == DOWN);
+    else if (s->focus == HOST_ITEM_START && key == RIGHT) next = HOST_ITEM_CANCEL;   /* the foot: Left and Right walk it */
+    else if (s->focus == HOST_ITEM_CANCEL && key == LEFT) next = HOST_ITEM_START;
     if (next == s->focus) return;
     s->focus = next;
     o->sound(o->ctx, MOVED);

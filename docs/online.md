@@ -18,11 +18,11 @@ In the menus:
      machine's local IP, and **PORT** the port the race opens on (LAN 9495, INTERNET 9496 by default; each type keeps
      the one you type, from 1024 to 65535, in the player folder: `net_host_port_lan.txt`, `net_host_port.txt`). On
      INTERNET the screen reminds you to forward that UDP port on your router to **HOST IP**; your public IP is the one
-     your router shows (the game asks no outside service for it). **HOST RACE** opens the race and others can join it
+     your router shows (the game asks no outside service for it). **HOST RACE**, at the bottom left, opens the race and others can join it
      (**SEARCH RACES** finds LAN races on 9495 only: on another port, joiners type its address);
    - **Join a race**: under the tile, choose the connection type (**LAN** or
      **INTERNET**), then **SEARCH RACES** (LAN) to open the box of open races, listed
-     by their host's name, or **CONNECT** to join the host whose address you typed
+     by their host's name, or **CONNECT** (at the bottom left) to join the host whose address you typed
      (see [Join by address](#join-by-address)). In the box, the race picked shows who
      is in it; choose it, then pick your car in Control Central. Esc or **Cancel**
      closes the box;
