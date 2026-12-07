@@ -2,13 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # tools/link_loopback.sh gives the host a window on Windows in hostclose only: the host's window is closed from outside (taskkill posts WM_CLOSE to windows, and a game on the dummy video driver has none, so no
 # goodbye left; Validate run 47714092546 passed with the windows driver). Everywhere else, and for every other machine and mode, the video driver stays dummy.
-# A fake game writes the video driver it was started with; a fake uname makes the script think it runs on Windows.
+# A fake game writes the video driver it was started with; a fake uname makes the script think it runs on Windows. A stand-in timeout
+# runs the fake game: the macOS runners have no timeout command, and without one the game never started (Nightly 47785807244).
 # usage: link_loopback_video.sh REPO      Exit 0 = pass.
 set -u
 repo=${1:?usage: link_loopback_video.sh REPO}
 work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
-mkdir -p "$work/build" "$work/bin"
+mkdir -p "$work/build" "$work/bin" "$work/tools"
+printf '#!/bin/sh\n# timeout -k K DURATION COMMAND...: the fake game ends at once\nshift 3\nexec "$@"\n' > "$work/tools/timeout"
+chmod +x "$work/tools/timeout"
 printf '#!/bin/sh\necho "$SDL_VIDEO_DRIVER $SDL_RENDER_DRIVER" > "$(dirname "$0")/../seen.$(basename "$(dirname "$(dirname "$4")")" 2> /dev/null).$$"\nexit 1\n' > "$work/build/tnfs"
 chmod +x "$work/build/tnfs"
 printf '#!/bin/sh\necho MINGW64_NT-10.0\n' > "$work/bin/uname"
@@ -18,8 +21,8 @@ fail() { echo "FAIL: $*"; failures=$((failures + 1)); echo "GATE-LOG: link_loopb
 # run MODE WINDOWS(0/1) -> the first machine's (the host's) "video render" in $work/seen
 run() {
     rm -rf "$work/out" "$work"/seen.*
-    local path=$PATH
-    [ "$2" = 1 ] && path="$work/bin:$PATH"
+    local path="$work/tools:$PATH"
+    [ "$2" = 1 ] && path="$work/bin:$path"
     env PATH="$path" STEP_TIMEOUT=10 RACE_TIMEOUT=10 OVERALL=20 BASE_PORT=15930 sh "$repo/tools/link_loopback.sh" "$work/build" "$1" "$work/out" > "$work/run.out" 2>&1
     cat "$work"/seen.* 2> /dev/null | head -1
 }
