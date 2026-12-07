@@ -51,22 +51,6 @@ static void field_set(HostPortField *f, int port)
 
 void host_port_field_init(HostPortField *f) { field_set(f, host_port_saved()); }
 
-void host_port_field_clear(HostPortField *f) { f->text[0] = 0, f->len = 0; }
-
-void host_port_field_type(HostPortField *f, int ch)
-{
-    if (ch < '0' || ch > '9' || f->len >= HOST_PORT_DIGITS) return;
-    f->text[f->len++] = (char)ch;
-    f->text[f->len] = 0;
-}
-
-void host_port_field_backspace(HostPortField *f)
-{
-    if (f->len > 0) f->text[--f->len] = 0;
-}
-
-const char *host_port_field_text(const HostPortField *f) { return f->text; }
-
 int host_port_field_commit(HostPortField *f)
 {
     const int port = host_port_parse(f->text, (size_t)f->len);

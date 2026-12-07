@@ -8,6 +8,7 @@
 #include "game/frontend/config_bgnd.h"
 #include "game/frontend/content_dialog_glue.h"
 #include "game/frontend/join_glue.h"
+#include "game/frontend/host_port.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/mode_choices.h"
 #include "game/frontend/net_journey.h"
@@ -347,13 +348,19 @@ static int told_try(const char *role, const char *result, const char *found)
     return ok;
 }
 
-/* port: Host a race's question: 0 the LAN, 1 the internet, -1 back */
-static int host_where(void *ctx)
+/* port: Host a race's question: 0 the LAN, 1 the internet (`port` its port: the one typed under it, saved when it changed, else the saved
+ * one), -1 back */
+static int host_where(void *ctx, uint16_t *port)
 {
     const int german = resource_german();
     const char *const words[2] = { net_text_of(NET_TEXT_LAN, german), net_text_of(NET_TEXT_INTERNET, german) };
-    const int where = (int)menu_glue_choice(ctx, net_text_of(NET_TEXT_HOST_WHERE, german), words);
+    HostPortField field;
+    host_port_field_init(&field);
+    const int where = (int)menu_glue_choice_port(ctx, net_text_of(NET_TEXT_HOST_WHERE, german), words,
+                                                 net_text_of(NET_TEXT_INVITE_PORT, german), &field);
+    if (where == 1) *port = (uint16_t)host_port_field_commit(&field);
     port_log("mark:host_where=%s\n", where == 0 ? "lan" : where == 1 ? "internet" : "back");
+    if (where == 1) port_log("mark:host_port=%u\n", (unsigned)*port);   /* the field's; --net-port, when given, binds the race */
     return where;
 }
 
@@ -376,7 +383,8 @@ static int host_race(void *ctx)
 {
     pointer_forget_presses();
     link_game.view = 0;
-    const int where = host_where(ctx);
+    uint16_t port = LINK_INTERNET_PORT;
+    const int where = host_where(ctx, &port);
     if (where < 0) return 0;
     uint8_t key[NET_INVITE_BYTES];
     const int internet = where == 1;
@@ -385,7 +393,7 @@ static int host_race(void *ctx)
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
         return 0;
     }
-    const int keyed = link_game_host_mode(LINK_INTERNET_PORT, internet ? key : NULL);
+    const int keyed = link_game_host_mode(port, internet ? key : NULL);
     if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
         told_try("host", "host_failed", NULL);
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);

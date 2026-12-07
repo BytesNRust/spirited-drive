@@ -176,7 +176,7 @@ For a LAN game that does not show up in the list. To give the game options, star
 
 On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
 
-- `--net-port N`: the UDP port this machine uses, 9495 by default (9496 for a race hosted on the internet); given, it is the port of every game.
+- `--net-port N`: the UDP port this machine uses, 9495 by default (for a race hosted on the internet, 9496 or the port typed under **Internet** when hosting, kept in `net_host_port.txt` in the player folder); given, it is the port of every game.
 - `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8). `IP:PORT#KEY` joins an encrypted
   game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
 - `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.

@@ -308,6 +308,7 @@ add_library(tnfs_game STATIC
     game/frontend/join_screen.c
     game/frontend/join_glue.c
     game/frontend/host_port.c
+    game/frontend/host_port_field.c
     game/frontend/net_tiles.c
     game/frontend/net_host.c
     game/frontend/central.c
