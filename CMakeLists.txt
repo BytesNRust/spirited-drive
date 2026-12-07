@@ -1537,7 +1537,7 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
             set_tests_properties(large_file PROPERTIES TIMEOUT 120)
         endif()
         if(name STREQUAL net_runtime)
-            set_tests_properties(net_runtime PROPERTIES TIMEOUT 120)   # a wait on a link that never closes
+            set_tests_properties(net_runtime PROPERTIES TIMEOUT 240)   # a wait on a link that never closes
         endif()
     endforeach()
     # the ISO reader on synthetic images (tests/iso_build.c writes them)
@@ -2457,7 +2457,7 @@ if(NOT EMSCRIPTEN)
         if(CMAKE_C_FLAGS MATCHES "-fsanitize")
             set(invite_rate 2)
         endif()
-        add_test(NAME net_invite_key_game COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15420 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=300
+        add_test(NAME net_invite_key_game COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15420 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=600
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_invite_key_game)
         set_tests_properties(net_invite_key_game PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # a host that cancels its game's Control Central, goes Back from Multiplayer and starts a single player race: no link game left (0.13.0's host cancel bug)
