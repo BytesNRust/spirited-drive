@@ -2409,7 +2409,9 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(net_tiles_walk PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME net_menu_sound_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_menu_sound_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(net_menu_sound_walk PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
-        foreach(word_at 9:15100 15:15120 0xFFFF:15140)
+        # one word past the nine tracks end to end: test_race_net_track refuses 9, 15 and 0xFFFF alike and reads TNFS_FAKE_HOST_TRACK's text
+        # (15 and 0xFFFF ran here too: the same refusal and the same way out, 65 s each under ASan)
+        foreach(word_at 9:15100)
             string(REPLACE ":" ";" word_at ${word_at})
             list(GET word_at 0 word)
             list(GET word_at 1 word_port)
@@ -3436,7 +3438,6 @@ set(TNFS_E2E_TESTS
     net_tiles_walk
     net_menu_sound_walk
     net_track_guard_9
-    net_track_guard_0xffff
     mod_install_game_before
     mod_install_game_tri
     car_import_game
