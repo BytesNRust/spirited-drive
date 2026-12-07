@@ -117,8 +117,9 @@ late=client$((clients + 1))   # the one that joins the host's game after it open
 wait_for() { printf '0:WAIT:%s:%s' "$1" "$2"; }   # the script holds for a line of the game's
 # EA's movie, the title and Game Mode each take their own press (one press per screen): the script waits for each
 # screen's line before pressing on it, then Game Mode: Network; the service; the host/join box
-# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there
-start="$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=game_mode "$step_timeout")"
+# no Esc a fixed time after the start or after the title (both screens close themselves; a late Esc found the next screen already marked and its WAIT timed out): the movie is skipped once its mark is there.
+# The boot screen and the title are cut short by a Left sent only when the next mark has not come within 1 s (ELSE): a key ends either hold
+start="0:ELSE:LEFT:1,$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for mark:screen=title "$step_timeout"),0:ELSE:LEFT:1,$(wait_for mark:screen=game_mode "$step_timeout")"
 # the name box opens when the network's port has been opened (seconds, more in a sanitizer build under load): its Enter waits for its mark, not a time
 nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,$(wait_for mark:screen=network "$step_timeout")"
 hosting="$(wait_for mark:screen=host "$step_timeout"),1000:CLICK:80:448"   # the Host a race screen: HOST RACE at the foot's left (its type and port as they are; --net-port binds)
@@ -161,11 +162,11 @@ pausequit | lastguest | hostclose | hostkill) after=""; races=1 ;;
 leavecentral)
           # nobody races: the client (ASKER=host: the host) leaves Control Central with Esc and Yes
           after=""; races=0
-          leave="4000:ESC,3000:Y"
+          leave="1000:ESC,0:ELSE:ESC:3,$(wait_for mark:yes_no "$step_timeout"),500:Y"   # the Yes once the box is up (a second Escape when the first came while Central was still loading)
           if [ "${ASKER:-client}" = host ]; then
               host="${host%,1000:CLICK:40:450},$leave"   # after its wait for the guest to join
           else
-              client="$client,$(wait_for mark:screen=central "$step_timeout"),$leave"
+              client="$client,$(wait_for mark:screen=central "$step_timeout"),$(wait_for mark:car= "$step_timeout"),$leave"   # its card drawn
               # from Multiplayer the guest joins the same game again (the service and the host's record are as they were: the notes' B1 and B4)
               client="$client,$(wait_for mark:net_back=exit "$step_timeout"),4000:RIGHT,1000:ENTER,$pick,$(wait_for mark:screen=central "$step_timeout")"
               host="${host%,1000:CLICK:40:450}"
