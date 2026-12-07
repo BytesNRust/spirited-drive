@@ -18,6 +18,6 @@ int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT]);
 
 /* internet_box's (the Join and Watch boxes' Internet game dialog): 1 taken with `out` "a.b.c.d:port#KEY" (`port` when none was typed),
  * 0 left. Nothing is saved */
-int32_t glue_internet_box(int port, char out[42]);
+int32_t glue_internet_box(int port, char out[NET_ADDRESS_TEXT]);
 
 #endif

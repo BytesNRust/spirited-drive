@@ -4,6 +4,7 @@
 #include "game/frontend/addr_entry.h"
 #include "game/net/net_invite.h"
 #include "game/platform/platform.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -45,9 +46,12 @@ static void row(const InternetBoxOps *o, Box *b, int which, int32_t x, int32_t y
     d->text(d->ctx, DIALOG_CREAM | DIALOG_PLAIN, which == ADDRESS ? o->address_label : o->key_label, FIELD_X0 + FIELD_PAD, y, 1, 1);
     view_of(d, &b->field[which], FIELD_X1 - FIELD_PAD - x, view, &col);
     d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, view, x, y, 1, 1);
-    if (b->focus != which) return;
-    snprintf(before, sizeof before, "%.*s", col, view);   /* the caret between the cells before it and the one it is on */
-    d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, "_", x + d->text_width(d->ctx, before, 1, 1), y, 1, 1);
+    if (b->focus == which) {
+        snprintf(before, sizeof before, "%.*s", col, view);   /* the caret between the cells before it and the one it is on */
+        d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, "_", x + d->text_width(d->ctx, before, 1, 1), y, 1, 1);
+    }
+    crypto_wipe(view, sizeof view);   /* the key's characters */
+    crypto_wipe(before, sizeof before);
 }
 
 static void draw(const InternetBoxOps *o, Box *b)
@@ -90,7 +94,9 @@ static int address_of(const Box *b, int port, char out[NET_ADDRESS_TEXT])
     char line[ADDR_ENTRY_MAX + 8];
     if (memchr(a->text + from, ':', (size_t)(to - from)) != NULL) snprintf(line, sizeof line, "%.*s", to - from, a->text + from);
     else snprintf(line, sizeof line, "%.*s:%d", to - from, a->text + from, port);
-    return memchr(line, '#', strlen(line)) == NULL && net_address_parse(line, strlen(line), out);
+    const int ok = memchr(line, '#', strlen(line)) == NULL && net_address_parse(line, strlen(line), out);
+    crypto_wipe(line, sizeof line);   /* it holds a key typed after a '#' */
+    return ok;
 }
 
 static int key_of(const Box *b, uint8_t key[NET_INVITE_BYTES])
@@ -109,14 +115,17 @@ static int enter(const InternetBoxOps *o, Box *b, int port, char out[NET_ADDRESS
         b->focus = ADDRESS, b->banner = o->not_address;
         return 0;
     }
-    if (!key_of(b, key)) {
+    const int keyed = key_of(b, key);
+    if (!keyed) {
         b->banner = on_address ? "" : o->not_key;
         b->focus = KEY;
-        return 0;
+    } else {
+        net_invite_format(text, key);
+        snprintf(out, NET_ADDRESS_TEXT, "%s#%s", address, text);
+        crypto_wipe(text, sizeof text);
     }
-    net_invite_format(text, key);
-    snprintf(out, NET_ADDRESS_TEXT, "%s#%s", address, text);
-    return 1;
+    crypto_wipe(key, sizeof key);   /* a key half parsed too */
+    return keyed;
 }
 
 static void paste(const InternetBoxOps *o, Box *b)
@@ -125,10 +134,11 @@ static void paste(const InternetBoxOps *o, Box *b)
     text[0] = '\0';
     if (o->clipboard == NULL || o->clipboard(o->ctx, text, sizeof text) == 0 || addr_entry_paste(&b->field[b->focus], text) == 0) {
         b->banner = o->no_clipboard;
-        return;
+    } else {
+        if (b->focus == ADDRESS) split(b);
+        b->banner = "";
     }
-    if (b->focus == ADDRESS) split(b);
-    b->banner = "";
+    crypto_wipe(text, sizeof text);   /* a pasted invitation line */
 }
 
 /* one code of the typed text on the box: 1 when it closes the dialog taken (out set), -1 when it leaves, 0 otherwise */
@@ -174,6 +184,7 @@ int internet_box(const InternetBoxOps *o, int port, char out[NET_ADDRESS_TEXT])
         if (changed && result == 0) draw(o, &b);
     }
     o->draw->close(o->draw->ctx);
+    crypto_wipe(&b, sizeof b);   /* both fields, the key's characters after their ends included */
     if (result < 0) out[0] = '\0';
     return result > 0;
 }

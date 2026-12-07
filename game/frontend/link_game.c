@@ -175,11 +175,14 @@ void link_forget(const uint8_t *name)
     net_runtime_kill_player(&L->rt, &L->session.s, name);
 }
 
+static void forget_keyed_host(void);
+
 /* 0047ab80 */
 void link_shut_down(void)
 {
     net_runtime_shutdown(&L->rt);
     link_entries_sync();
+    forget_keyed_host();   /* port (dep115) */
 }
 
 /* 0047b17c on an entry: 0 failed */
@@ -247,6 +250,14 @@ void link_game_saved_host(const char *address)
         L->services.open = 0;
     }
     net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, address));
+}
+
+/* port (dep115): a keyed line typed in the Internet game dialog is not kept past the network's shutdown */
+static void forget_keyed_host(void)
+{
+    if (strchr(host_list.saved, '#') == NULL) return;
+    crypto_wipe(host_list.saved, sizeof host_list.saved);
+    net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, NULL));
 }
 
 /* --- the menus' lists --- */

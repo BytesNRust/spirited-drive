@@ -173,7 +173,7 @@ int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
     return taken;
 }
 
-int32_t glue_internet_box(int port, char out[42])
+int32_t glue_internet_box(int port, char out[NET_ADDRESS_TEXT])
 {
     Dialog d;
     const ContentDialogOps o = open_dialog(&d, "internet");
