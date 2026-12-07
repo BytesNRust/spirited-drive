@@ -458,7 +458,14 @@ for name in $machines; do
     joinafter)
               [ "$(logged mark:net_reopen host)" = 1 ] && [ "$(logged "mark:joined=$humans" host)" -ge 1 ] || verdict=FAIL
               [ "$name" != client2 ] || [ "$(logged mark:screen=central client2)" -ge 1 ] || verdict=FAIL
-              [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL ;;
+              # as lastguest: the late guest sits in Central until the host quits, and the host's goodbye then sends it back ("closed", once, after Central): whether that comes
+              # before the run stops it depends on the load (a loaded Mac, 2026-12-07), so that is allowed for it, any other way back is not; nobody else is sent back
+              if [ "$name" = client2 ]; then
+                  [ "$(logged mark:net_back= client2)" = 0 ] || { [ "$(logged mark:net_back=closed client2)" = 1 ] && [ "$(logged mark:net_back= client2)" = 1 ] &&
+                      awk '/^mark:screen=central/ { c = 1 } c && /^mark:net_back=closed/ { f = 1 } END { exit !f }' "$out/client2/log"; } || verdict=FAIL
+              else
+                  [ "$(logged mark:net_back= "$name")" = 0 ] || verdict=FAIL
+              fi ;;
     lastguest)
               # the quitting client is told as in pausequit; the host is not sent to Game Mode but reopens its game; the second client joins it
               case $name in
