@@ -1,4 +1,4 @@
-**Spirited Drive** 0.15.1 makes the keyboard walk along the bottom of Customize Game easier.
+**Spirited Drive** 0.15.1 makes the keyboard walk along the bottom of Customize Game easier and gives the Lunar Springs pause map its own colours.
 
 ## Install
 
@@ -17,7 +17,8 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.15.1
 
-- **Customize Game, along the bottom.** Left and Right now walk Done, the page indicator and Cancel. Left or Right on the page indicator no longer turns the page; Return, Page Down, a click, Right on Cancel and Left on Done still do.
+- **Customize Game, along the bottom.** Left and Right now walk Done, the left page arrow, the right page arrow and Cancel, one lit at a time, and go round from Cancel back to Done. Return or a click on a page arrow turns the page its way; Page Down still turns it too.
+- **Lunar Springs pause map.** On Lunar Springs, the pause menu's track map is now in the moon's greys, with its red racing line, instead of Rusty Springs' desert colours.
 
 ## Always in the workshop
 
