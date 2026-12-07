@@ -102,7 +102,7 @@ int car_export_kit(const ExportSource *src, int index, const char *kit, char *wh
     ExchangeError err = { { 0 } };
     FileSet all, out;
     fileset_init(&all), fileset_init(&out);
-    int ok = car_export(src, index, project, why, why_cap) && fsio_read_tree(project, &all, &err) && shape_piece(car, &all, &out, why, why_cap) &&
+    int ok = car_export_with(src, index, project, 1, why, why_cap) && fsio_read_tree(project, &all, &err) && shape_piece(car, &all, &out, why, why_cap) &&
              fsio_write_tree(piece, &out, 0, &err);
     if (!ok && why[0] == '\0') snprintf(why, why_cap, "%s", err.message);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
