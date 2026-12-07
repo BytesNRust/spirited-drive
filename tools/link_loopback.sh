@@ -49,6 +49,8 @@
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
 # usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|lostjoin|guestkill|leavecentral|kick|hostclose|hostkill|setup|warrior] [OUT_DIR]
 # Environment:
+#   NET_KEY                an encrypted game: the host runs with --net-key NET_KEY (K7QM-2FXD-9RTA-HC4P) and every guest joins at 127.0.0.1:PORT#NET_KEY; the key must
+#                          appear in no log
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
 #                          with the claims in TNFS_LINK_LOCKS, default $TMPDIR/tnfs_link_ports), so two runs on a machine, from any
@@ -226,6 +228,7 @@ run() {  # name script port [args...]
     local more_args=${GAME_ARGS:-}
     [ "$name" = host ] && more_args=${HOST_ARGS:-$more_args}   # HOST_ARGS=--german: the host only (the keys of the other machines' scripts are English's)
     [ "$name" != host ] && extra=${CLIENT_ENV:-}
+    [ "$name" = host ] && [ -n "${NET_KEY:-}" ] && more_args="$more_args --net-key $NET_KEY"   # an encrypted game: the host has the invite key, the guests have it in the host's address
     [ "$mode" = setup ] && extra="$extra TNFS_SHOT_DIR=$out/$name/shots"
     # hostclose on Windows: the host's window is closed from outside, and only a game with a window gets the close message (taskkill posts WM_CLOSE to windows; the dummy driver has none, so no goodbye leaves). The host runs with the windows driver there (run 47714092546: 79 s, the guest told)
     local video=dummy
@@ -370,7 +373,7 @@ for i in $(seq 1 $((clients + viewers))); do
         [ "$quit" = 1 ] && after_steps=""
         [ "$quit" = 1 ] && [ "$name" = client ] && after_steps="$quitting,$back"
     fi
-    run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port" &
+    run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
 done
 if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
     await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
@@ -382,7 +385,7 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin 
     await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0
     if [ "$ok" = 1 ]; then
         machines="$machines $late"
-        run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port" &
+        run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
     fi
 fi
 case $mode in

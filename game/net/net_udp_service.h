@@ -18,11 +18,13 @@ extern const NetServiceDriver NET_UDP_DRIVER;  /* "UDP (LAN / IP)", its GUID ("T
 typedef struct {
     uint16_t port;                        /* the one to bind (0: any) */
     const char *const *hosts;             /* direct hosts ("a.b.c.d:port"), NULL-terminated, or NULL */
+    const uint8_t *host_key;              /* port: an encrypted game's invite key (10 bytes) when this machine hosts one, else NULL */
     NetUdp *open[NET_UDP_HANDLES];        /* handle i + 1 */
 } NetUdpService;
 
 /* The driver's +0x20: a driver bound to the port with the direct hosts
- * added; its handle (1..NET_UDP_HANDLES), 0 when none could open */
+ * added; its handle (1..NET_UDP_HANDLES), 0 when none could open. An encrypted game (port): with host_key the driver hosts one; a direct host
+ * written "a.b.c.d:port#KEY" (net_invite.h) is the one its guest links with. A bad key, or no random source, opens no driver (nothing is then sent in the clear). */
 uint32_t net_udp_service_open(NetUdpService *s);
 
 /* port: the direct hosts changed while drivers are open: the list replaces the one the next opens read, and each open driver takes it

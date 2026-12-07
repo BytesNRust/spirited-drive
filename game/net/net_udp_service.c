@@ -1,11 +1,33 @@
 /* The UDP driver as a network service's driver (net_udp_service.h) */
 #include "game/net/net_udp_service.h"
 
+#include "game/net/net_invite.h"
+#include "game/sys/port_log.h"
+
 #include <stddef.h>
+#include <string.h>
 
 static const uint8_t UDP_GUID[16] = { 'T', 'N', 'F', 'S', ' ', 'U', 'D', 'P', ' ', 'L', 'A', 'N', '/', 'I', 'P', 0 };
 
 const NetServiceDriver NET_UDP_DRIVER = { "UDP (LAN / IP)", UDP_GUID };
+
+/* the encrypted game's mode of a new driver: 1 when it is set (or there is none to set), 0 when it cannot be (no driver, nothing in the clear) */
+static int protect(const NetUdpService *s, NetUdp *u)
+{
+    if (s->host_key != NULL) return net_udp_protect_host(u, s->host_key) || (port_log("net_udp: the encrypted game could not start\n"), 0);
+    for (const char *const *h = s->hosts; h != NULL && *h != NULL; h++) {
+        uint8_t key[NET_INVITE_BYTES], address[NET_UDP_ADDRESS];
+        size_t address_n = 0;
+        const int keyed = net_invite_split(*h, strlen(*h), &address_n, key);
+        if (keyed == 0) continue;
+        char text[64];
+        const int ok = keyed == 1 && address_n < sizeof text && (memcpy(text, *h, address_n), text[address_n] = '\0', net_udp_host_address(text, address)) &&
+                       net_udp_protect_guest(u, key, address);
+        memset(key, 0, sizeof key);
+        return ok || (port_log("net_udp: the encrypted game could not start (its invite is not good)\n"), 0);
+    }
+    return 1;
+}
 
 uint32_t net_udp_service_open(NetUdpService *s)
 {
@@ -13,6 +35,7 @@ uint32_t net_udp_service_open(NetUdpService *s)
         if (s->open[i] != NULL) continue;
         NetUdp *const u = net_udp_open(s->port);
         if (u == NULL) return 0;
+        if (!protect(s, u)) return net_udp_close(u), 0;
         for (const char *const *h = s->hosts; h != NULL && *h != NULL; h++) net_udp_add_host(u, *h);
         s->open[i] = u;
         return i + 1;

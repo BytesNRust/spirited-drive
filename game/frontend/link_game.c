@@ -224,6 +224,13 @@ void link_game_init(uint16_t port, const char *const *hosts)
     L->rt.now = st.unknown_4c62a4, L->rt.stamp = st.unknown_4c62a8, L->rt.open_state = st.unknown_4c6300;
 }
 
+void link_game_host_key(const uint8_t key[10])
+{
+    static uint8_t host_key[10];
+    memcpy(host_key, key, sizeof host_key);
+    L->rt.udp.host_key = host_key;
+}
+
 void link_game_saved_host(const char *address)
 {
     if (L->ready) net_udp_service_set_hosts(&L->rt.udp, net_host_list_set_saved(&host_list, address));

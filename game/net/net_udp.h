@@ -38,6 +38,9 @@ int32_t net_udp_local(char out[NET_UDP_IP_TEXT]);
 /* The port the socket is bound to */
 uint16_t net_udp_port(const NetUdp *u);
 
+/* port: "a.b.c.d:port" (text after the port is ignored) as an address: 1, or 0 for a bad one */
+int32_t net_udp_host_address(const char *host, uint8_t out[NET_UDP_ADDRESS]);
+
 /* A direct host ("a.b.c.d:port") that find and broadcasts also reach: 1, or
  * 0 for a bad one or no room */
 int32_t net_udp_add_host(NetUdp *u, const char *host);
@@ -70,6 +73,13 @@ int32_t net_udp_send(NetUdp *u, const uint8_t *address, int32_t message, const u
 /* +0x58: the first datagram held: its address, message and data (size at
  * most), the data's length; none: message 0, 0 */
 int32_t net_udp_receive(NetUdp *u, uint8_t *address, int32_t *message, uint8_t *data, int32_t size);
+
+/* port: an encrypted game (docs/online.md). The host answers only a guest that proves the invite key (10 bytes, net_invite.h) and sends and takes datagrams
+ * sealed, to and from the guests it has a link with; a datagram in the clear is dropped. A guest links with the host at `host` and talks to that address only.
+ * Called once, after open and before any send: 1, or 0 when the driver is already protected or the system gives no random bytes (no encrypted game then). */
+int32_t net_udp_protect_host(NetUdp *u, const uint8_t invite[10]);
+int32_t net_udp_protect_guest(NetUdp *u, const uint8_t invite[10], const uint8_t host[NET_UDP_ADDRESS]);
+int32_t net_udp_protected(const NetUdp *u);
 
 /* +0x5c: the datagrams held from the address with the message dropped; 1 */
 int32_t net_udp_link(NetUdp *u, const uint8_t *address, int32_t message, int32_t closing);
