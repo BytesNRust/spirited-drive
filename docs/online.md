@@ -165,7 +165,9 @@ For a LAN game that does not show up in the list. To give the game options, star
 On Windows, add the options to a shortcut's target, or run them from the game's folder: `"Spirited Drive.exe" --net-host IP:PORT`.
 
 - `--net-port N`: the UDP port this machine uses, 15000 by default.
-- `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8).
+- `--net-host IP:PORT`: also look for games at this address, besides the LAN (up to 8). `IP:PORT#KEY` joins an encrypted
+  game (see [Encrypted games](#encrypted-games-with-an-invitation-key-command-line)).
+- `--net-key KEY|new`: host an encrypted game with this key, or with a new one printed on the terminal.
 
 The menu's **Connect to IP...** keeps one address for good; `--net-host` is for a run.
 
@@ -186,4 +188,25 @@ host's public IP address (and port) from the host, and the host has to open the 
    `net_address.txt` in the player folder. (`--net-host HOST_PUBLIC_IP:PORT` does the same for one run.)
 3. When you have finished, remove the port forwarding on the router.
 
-Nothing is encrypted yet: the address you type and everything the game sends can be read on the way.
+Without an invitation key nothing is encrypted: the address you type and everything the game sends can be read on the
+way. Use one (below) for any game over the internet.
+
+### Encrypted games with an invitation key (command line)
+
+The host can protect a game with an invitation key. Then everything the game sends is encrypted, and only players who
+have the key can join or even get an answer from the host.
+
+1. The host starts the game with `--net-key new`. The game prints the key on the terminal, for example
+   `Invite key for this game: K7QM-2FXD-9RTA-HC4P`. (`--net-key K7QM-2FXD-9RTA-HC4P` reuses a key you already have.)
+2. The host sends each joiner, by any private channel, the line `HOST_PUBLIC_IP:PORT#KEY`, for example
+   `203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P`.
+3. Each joiner starts the game with `--net-host HOST_PUBLIC_IP:PORT#KEY`, then joins the race that appears in the list.
+
+- The key is never written to disk or to the log. Upper or lower case and the dashes do not matter.
+- A host with a key does not show up in LAN lists, and talks to no one without the key.
+- A joiner with a keyed address talks only to that host: no LAN games and no plain hosting in that run.
+- A wrong key joins nothing: the host does not answer.
+- On a shared computer, other users can see a key given on the command line (in the list of running programs).
+- Someone on the way can still drop or delay your packets, or make a joiner wait, but cannot read them, change them or
+  join.
+- A new key for every game is best: a key someone else has seen lets them join until you change it.
