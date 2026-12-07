@@ -36,8 +36,8 @@ uint32_t drive_clock_ms_of(const DriveClock *c, int32_t steps)
     return (uint32_t)((base * MS_PER_SECOND + DRIVE_CLOCK_BASE_HZ - 1) / DRIVE_CLOCK_BASE_HZ);
 }
 
-uint32_t drive_clock_rate_of(const char *v, int network)
+uint32_t drive_clock_rate_of(const char *v, int network, int loopback)
 {
     const long n = v != NULL ? strtol(v, NULL, 10) : 1;
-    return !network && n >= 2 && n <= 8 ? (uint32_t)n : 1u;
+    return (!network || loopback) && n >= 2 && n <= 8 ? (uint32_t)n : 1u;
 }

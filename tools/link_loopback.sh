@@ -58,6 +58,8 @@
 #   RACE_TIMEOUT (900)     seconds the race may take, from the Start to mark:race_over (slower under ASan: raise it)
 #   OVERALL (3600)         the whole run's limit, seconds (each instance also runs under timeout -k 5)
 #   SETTLE (1500)          TNFS_INPUT_SETTLE, ms
+#   CLOCK_RATE (1)         TNFS_CLOCK_RATE of every machine: the race's clock that many times faster (2..8), the same steps and standings; the race is
+#                          lockstep, so a machine ahead waits for the others, and the network's timeouts count wall-clock time
 #   HOST_ENV / CLIENT_ENV="VAR=value ..."  environment of the host / of every client (the host-only rules: HOST_ENV="TNFS_WEATHER=rain
 #                          TNFS_REVERSE=1"; the clients' logs then say "session rules" on a build that has them)
 #   CLIENT_CONFIG=FILE     the first client's config.dat (its name, car and gearbox)
@@ -231,7 +233,7 @@ run() {  # name script port [args...]
     local video=dummy
     if [ "$name" = host ] && [ "$mode" = hostclose ] && pids_windows; then video=windows; extra="$extra SDL_RENDER_DRIVER=software"; fi
     set +e
-    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=$video SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 \
+    env $extra TNFS_CAPTURE_DIR=${CAPTURE_EVERY:+$out/$name/cap} TNFS_CAPTURE_EVERY=${CAPTURE_EVERY:-} SDL_VIDEO_DRIVER=$video SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_CLOCK_RATE="${CLOCK_RATE:-1}" \
         TNFS_SHOT_DIR="$out/$name/shots" TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_INPUT_SETTLE="$settle" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 "$overall" "$exe" ${GAME_ARGS:-} --user "$out/$name/mods/user" --net-port "$port" "$@" $more_args >"$out/$name/log" 2>&1 &
     local pid=$!
