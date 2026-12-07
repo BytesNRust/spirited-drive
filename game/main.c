@@ -1,6 +1,6 @@
 /* Entry point.
  *
- *   tnfs [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--console] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY]
+ *   tnfs [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--console] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new]
  *                                          run the game (00437540); files of the mod in DIR replace the CD's; the
  *                                          network game binds UDP port N (15000 by default) and also asks each
  *                                          --net-host (up to 8) for games besides the LAN's broadcast; --net-key hosts an
@@ -30,6 +30,7 @@
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/net_address_saved.h"
 #include "game/net/net_invite.h"
+#include "game/net/net_random.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/tgv_player.h"
 #include "game/platform/first_run.h"
@@ -103,7 +104,7 @@ typedef struct {
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
-#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
+#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --track NAME [--node N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
@@ -179,8 +180,14 @@ static int parse_args(int argc, char **argv, Options *opt)
             if (keyed > 0 && opt->has_net_key) return bad_usage(argv[0]);   /* a host of an encrypted game is not also a guest of one */
             if (keyed > 0) opt->keyed_host = 1;
             opt->net_hosts[opt->net_host_count++] = host;
-        } else if (strcmp(argv[i], "--net-key") == 0 && has_value && !opt->has_net_key && net_invite_parse(opt->net_key, argv[i + 1], strlen(argv[i + 1]))) {
-            if (opt->keyed_host) return bad_usage(argv[0]);
+        } else if (strcmp(argv[i], "--net-key") == 0 && has_value && !opt->has_net_key && !opt->keyed_host &&
+                   (strcmp(argv[i + 1], "new") == 0 ? net_random_fill(opt->net_key, sizeof opt->net_key) : net_invite_parse(opt->net_key, argv[i + 1], strlen(argv[i + 1])))) {
+            if (strcmp(argv[i + 1], "new") == 0) {   /* a fresh key, shown here once (the log never holds it) for the host to hand to its guests */
+                char text[NET_INVITE_TEXT + 1];
+                net_invite_format(text, opt->net_key);
+                printf("Invite key for this game: %s\n", text);
+                fflush(stdout);
+            }
             opt->has_net_key = 1;
             i++;
         } else {

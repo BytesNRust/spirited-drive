@@ -33,17 +33,23 @@ static NetSealPeer *find(NetSealPeers *p, const uint8_t address[NET_SEAL_ADDRESS
 
 static void clear(NetSealPeer *e) { crypto_wipe(e, sizeof *e); }
 
-/* a place for `address`: its own, a free one, or one whose link was never used and has waited long enough */
+/* a place for `address`: its own, a free one, one whose link was never used and has waited long enough, else the longest unused: a half-open one first (it holds
+ * nothing a player has), then a live one (a guest that left, or came again from another port, must not shut the host for good) */
 static NetSealPeer *place_for(NetSealPeers *p, uint32_t now, const uint8_t address[NET_SEAL_ADDRESS])
 {
     NetSealPeer *e = find(p, address);
     if (e != NULL) return e;
+    NetSealPeer *half = NULL, *old = NULL;
     for (int i = 0; i < NET_SEAL_PEERS; i++) {
         e = &p->peers[i];
         if (e->used && !e->has_live && now - e->pending_at >= NET_SEAL_PENDING_MS) clear(e);   /* expired: half open for too long */
         if (!e->used) return e;
+        NetSealPeer **const slot = e->has_live ? &old : &half;
+        if (*slot == NULL || (int32_t)(e->use - (*slot)->use) < 0) *slot = e;
     }
-    return NULL;
+    e = half != NULL ? half : old;
+    clear(e);
+    return e;
 }
 
 int net_seal_peers_hello(NetSealPeers *p, uint32_t now, const uint8_t address[NET_SEAL_ADDRESS], const uint8_t *datagram, size_t n, uint8_t *reply, size_t *reply_n)
@@ -55,7 +61,6 @@ int net_seal_peers_hello(NetSealPeers *p, uint32_t now, const uint8_t address[NE
     if (p->window_count >= NET_SEAL_HELLO_MOST) return 0;
     NetSealPeer *const known = find(p, address);
     if (known != NULL && known->hello_at != 0 && now - known->hello_at < NET_SEAL_HELLO_GAP_MS) return 0;
-    p->window_count++;
     uint8_t eph[NET_SEAL_KEY];
     if (p->random == NULL || !p->random(eph, sizeof eph)) return crypto_wipe(eph, sizeof eph), 0;
     NetSealHs hs;
@@ -64,13 +69,13 @@ int net_seal_peers_hello(NetSealPeers *p, uint32_t now, const uint8_t address[NE
     size_t payload = 0;
     uint8_t none[1] = {0};
     if (!net_seal_hs_read1(&hs, datagram + NET_SEAL_HEAD, n - NET_SEAL_HEAD, none, &payload) || payload != 0) return 0;   /* the key is not proven: nothing kept, nothing said */
+    p->window_count++;   /* only a first message that proves the key takes from the window */
     NetSealPeer *const e = place_for(p, now, address);
-    if (e == NULL) return crypto_wipe(&hs, sizeof hs), 0;
     uint8_t answer[NET_SEAL_HELLO_MIN];
     if (net_seal_hs_write2(&hs, none, 0, answer) != sizeof answer) return 0;   /* a weak point: the state is wiped */
     if (!e->used) memset(e, 0, sizeof *e), e->used = 1, memcpy(e->address, address, NET_SEAL_ADDRESS);
     net_seal_hs_split(&hs, 0, &e->pending);   /* the answer's keys wait for the guest's first datagram under them */
-    e->has_pending = 1, e->pending_at = now, e->hello_at = now ? now : 1;
+    e->has_pending = 1, e->pending_at = now, e->hello_at = now ? now : 1, e->use = ++p->tick;
     head_of(reply, NET_SEAL_ANSWER);
     memcpy(reply + NET_SEAL_HEAD, answer, sizeof answer);
     *reply_n = NET_SEAL_HELLO_SIZE;
@@ -82,10 +87,11 @@ int net_seal_peers_open(NetSealPeers *p, const uint8_t address[NET_SEAL_ADDRESS]
     NetSealPeer *const e = find(p, address);
     if (e == NULL || !is_head(datagram, n, NET_SEAL_DATA) || n < NET_SEAL_OVERHEAD) return -1;
     const int length = (int)(n - NET_SEAL_OVERHEAD);
-    if (e->has_live && net_seal_unlock(&e->live, datagram, n, text)) return length;
+    if (e->has_live && net_seal_unlock(&e->live, datagram, n, text)) return e->use = ++p->tick, length;
     if (e->has_pending && net_seal_unlock(&e->pending, datagram, n, text)) {   /* its first datagram: the new link takes over */
         e->live = e->pending, e->has_live = 1, e->has_pending = 0;
         crypto_wipe(&e->pending, sizeof e->pending);
+        e->use = ++p->tick;
         return length;
     }
     return -1;
@@ -97,6 +103,7 @@ size_t net_seal_peers_seal(NetSealPeers *p, const uint8_t address[NET_SEAL_ADDRE
     uint8_t head[NET_SEAL_HEAD];
     head_of(head, NET_SEAL_DATA);
     if (e == NULL) return 0;
+    e->use = ++p->tick;
     if (e->has_live) return net_seal_lock(&e->live, head, text, n, out);
     return e->has_pending ? net_seal_lock(&e->pending, head, text, n, out) : 0;   /* before the guest's first datagram the answer's own keys */
 }

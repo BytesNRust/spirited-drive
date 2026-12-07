@@ -11,8 +11,9 @@ int net_address_saved_get(char out[NET_ADDRESS_TEXT])
     size_t size = 0;
     uint8_t *data = platform_read_user_file(NET_ADDRESS_FILE, &size);
     if (data == NULL) return 0;
-    const int ok = size <= NET_ADDRESS_MAX_TEXT && net_address_parse((const char *)data, size, out);
+    int ok = size <= NET_ADDRESS_MAX_TEXT && net_address_parse((const char *)data, size, out);
     platform_free_file(data);
+    if (ok && strchr(out, '#') != NULL) ok = 0;   /* an invite key is never kept on disk: a line with one is not used */
     if (!ok) out[0] = 0;
     return ok;
 }
@@ -23,6 +24,7 @@ int net_address_saved_set(const char *text)
     const size_t n = strlen(text);
     if (n > NET_ADDRESS_MAX_TEXT) return 0;
     if (net_address_parse(text, n, line)) {
+        if (strchr(line, '#') != NULL) return 1;   /* an invite line is used for this run only: its key is not written, the address kept stays */
         const size_t len = strlen(line);
         line[len] = '\n';
         return platform_write_user_file(NET_ADDRESS_FILE, (const uint8_t *)line, len + 1);

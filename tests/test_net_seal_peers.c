@@ -202,6 +202,56 @@ static void test_a_live_link_is_not_evicted_by_half_open_ones(void)
     CHECK_EQ_INT((int)net_seal_peers_seal(&h, a, t, sizeof t, out), 0);
 }
 
+/* guests that came and went (or came from a new port) must not shut the host: when the table is full the place of the longest unused one is given */
+static void test_a_full_table_gives_way(void)
+{
+    NetSealPeers h; uint8_t a[NET_SEAL_ADDRESS], out[64], text[16], hello[NET_SEAL_HELLO_SIZE], reply[NET_SEAL_HELLO_SIZE];
+    NetSealGuest g[NET_SEAL_PEERS];
+    const uint8_t t[] = "x";
+    size_t rn = 0;
+    net_seal_peers_start(&h, INVITE, fake_random);
+    for (int i = 0; i < NET_SEAL_PEERS; i++) {   /* sixteen guests, each linked and heard from, a window apart */
+        net_seal_guest_start(&g[i], INVITE, fake_random);
+        addr(i + 1, a);
+        CHECK(link_up(&h, &g[i], 1000 + (uint32_t)i * 2000, a));
+        const size_t n = net_seal_guest_seal(&g[i], t, sizeof t, out);
+        CHECK_EQ_INT(net_seal_peers_open(&h, a, out, n, text), (int)sizeof t);
+    }
+    size_t n = net_seal_guest_seal(&g[0], t, sizeof t, out);   /* the first one speaks again: it is the latest used */
+    addr(1, a);
+    CHECK_EQ_INT(net_seal_peers_open(&h, a, out, n, text), (int)sizeof t);
+    NetSealGuest fresh;
+    net_seal_guest_start(&fresh, INVITE, fake_random);
+    addr(77, a);
+    CHECK(link_up(&h, &fresh, 100000, a));   /* a seventeenth is answered */
+    n = net_seal_guest_seal(&fresh, t, sizeof t, out);
+    CHECK_EQ_INT(net_seal_peers_open(&h, a, out, n, text), (int)sizeof t);
+    n = net_seal_guest_seal(&g[0], t, sizeof t, out);
+    addr(1, a);
+    CHECK_EQ_INT(net_seal_peers_open(&h, a, out, n, text), (int)sizeof t);   /* the one used last is still there */
+    n = net_seal_guest_seal(&g[1], t, sizeof t, out);
+    addr(2, a);
+    CHECK_EQ_INT(net_seal_peers_open(&h, a, out, n, text), -1);   /* the longest unused was given up */
+    (void)hello, (void)reply, (void)rn;
+}
+
+/* first messages that do not prove the key use no place in the window: a flood of them does not keep a real guest out */
+static void test_a_flood_of_wrong_first_messages_keeps_nobody_out(void)
+{
+    NetSealPeers h; NetSealGuest bad, good; uint8_t a[NET_SEAL_ADDRESS], hello[NET_SEAL_HELLO_SIZE], reply[NET_SEAL_HELLO_SIZE];
+    size_t rn = 0;
+    net_seal_peers_start(&h, INVITE, fake_random);
+    net_seal_guest_start(&bad, OTHER, fake_random);
+    for (int i = 0; i < 200; i++) {
+        addr(i % 100 + 100, a);
+        net_seal_guest_hello(&bad, hello);
+        CHECK(!net_seal_peers_hello(&h, 5000, a, hello, sizeof hello, reply, &rn));
+    }
+    net_seal_guest_start(&good, INVITE, fake_random);
+    addr(5, a);
+    CHECK(link_up(&h, &good, 5000, a));
+}
+
 static void test_no_random_source_no_protected_game(void)
 {
     NetSealPeers h; NetSealGuest g, ok; uint8_t a[NET_SEAL_ADDRESS], hello[NET_SEAL_HELLO_SIZE], reply[NET_SEAL_HELLO_SIZE];
@@ -260,6 +310,8 @@ int main(void)
     test_a_new_exchange_takes_over_with_its_first_datagram();
     test_the_limits();
     test_a_live_link_is_not_evicted_by_half_open_ones();
+    test_a_full_table_gives_way();
+    test_a_flood_of_wrong_first_messages_keeps_nobody_out();
     test_no_random_source_no_protected_game();
     test_a_wrong_answer_and_a_guest_without_a_link();
     test_wipe();
