@@ -15,7 +15,8 @@ trap 'rm -rf "${work:?}"' EXIT
 mkdir -p "$work/user" "$work/shots"
 w() { printf '0:WAIT:%s:%s' "$1" "${2:-300}"; }   # 120 s timed out once on the gate's macOS ASan shard (169 s: the run's 49 s and one step sat out), a loaded Mac (305 ctests, -j); a step that is met leaves at once, so a quiet machine loses nothing
 nav="$(w mark:movie=),500:ESC,$(w mark:screen=game_mode),1500:DOWN,1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=network)"
-script="$nav,1000:ENTER,$(w mark:screen=central),3000:ESC,0:ELSE:ESC:20,$(w mark:yes_no),500:Y,$(w mark:net_back=exit),2000:ESC,$(w mark:screen=game_mode),1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=central),4000:ESC,$(w mark:screen=game_mode)"
+# Host a race asks LAN or Internet first: Enter takes LAN
+script="$nav,1000:ENTER,$(w mark:yes_no),1000:ENTER,$(w mark:screen=central),3000:ESC,0:ELSE:ESC:20,$(w mark:yes_no),500:Y,$(w mark:net_back=exit),2000:ESC,$(w mark:screen=game_mode),1000:ENTER,$(w mark:screen=name_box),500:ENTER,$(w mark:screen=central),4000:ESC,$(w mark:screen=game_mode)"
 # the Esc is sent again when the box is not up 20 s on (ELSE): on a slow runner the screen had not taken the first one (the nightly's macOS ASan shard, 2026-12-06: 300 s of waiting for the box); the Y waits for the box (mark:yes_no: the box drains a key sent before it opens, which a fixed 3 s could lose on a loaded Mac)
 # the game stays in Game Mode when the script is done: it is stopped once the script says so (or after 600 s)
 (cd "$work" && exec env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_SCRIPT="$script" \
@@ -32,7 +33,7 @@ grep -aq "input script: done" "$work/log" || fail "the script did not run to its
 n=$(grep -ac '^mark:net_back=exit' "$work/log")
 [ "$n" -eq 1 ] || fail "Multiplayer was reached $n times by leaving, expected once (the single player's Control Central left to Multiplayer again)"
 asked=$(grep -ac '^mark:yes_no' "$work/log")
-[ "$asked" -eq 1 ] || fail "$asked questions asked, expected one (the host's Exit game ?; a single player race's Control Central asks none)"
+[ "$asked" -eq 2 ] || fail "$asked questions asked, expected two (Host a race's LAN or Internet, the host's Exit game ?; a single player race's Control Central asks none)"
 [ "$(grep -ac '^mark:screen=game_mode' "$work/log")" -ge 3 ] || fail "Game Mode did not come back after the single player's Control Central"
 [ "$failures" -eq 0 ] && echo "net_host_back_single: ok"
 exit "$failures"
