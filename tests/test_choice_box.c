@@ -77,17 +77,17 @@ static int run(const int *keys, int count)
 }
 
 /* the drain's 0 ends the first wait; the next 0 arms the keys */
-static void test_enter_takes_the_second_first(void)
+static void test_enter_takes_the_first_first(void)   /* LAN: Enter, Enter keeps hosting as before the choice */
 {
     const int keys[] = { 0, 0, KEY_ENTER };
-    CHECK_EQ_INT(run(keys, 3), 1);
+    CHECK_EQ_INT(run(keys, 3), 0);
     CHECK_EQ_INT(fk.at, 3);
 }
 
-static void test_left_then_enter_takes_the_first(void)
+static void test_an_arrow_then_enter_takes_the_second(void)
 {
     const int keys[] = { 0, 0, KEY_LEFT, 0, KEY_SPACE };
-    CHECK_EQ_INT(run(keys, 5), 0);
+    CHECK_EQ_INT(run(keys, 5), 1);
     CHECK_EQ_INT(fk.at, 5);
 }
 
@@ -101,7 +101,7 @@ static void test_escape_chooses_nothing(void)
 static void test_letters_do_not_answer(void)
 {
     const int keys[] = { 0, 0, KEY_Y, 0, KEY_N, 0, KEY_RIGHT, 0, KEY_ENTER };   /* an arrow turns the selection over, as in the original */
-    CHECK_EQ_INT(run(keys, 9), 0);
+    CHECK_EQ_INT(run(keys, 9), 1);
     CHECK_EQ_INT(fk.at, 9);
 }
 
@@ -131,12 +131,16 @@ static void test_yes_no_unchanged(void)
     memset(&fk, 0, sizeof fk);
     fk.keys = esc, fk.count = 3;
     CHECK_EQ_INT(yes_no_box("Sure?", 0, &p, &in, &OPS), 0);
+    const int enter[] = { 0, 0, KEY_ENTER };   /* its Enter is still No */
+    memset(&fk, 0, sizeof fk);
+    fk.keys = enter, fk.count = 3;
+    CHECK_EQ_INT(yes_no_box("Sure?", 0, &p, &in, &OPS), 0);
 }
 
 int main(void)
 {
-    test_enter_takes_the_second_first();
-    test_left_then_enter_takes_the_first();
+    test_enter_takes_the_first_first();
+    test_an_arrow_then_enter_takes_the_second();
     test_escape_chooses_nothing();
     test_letters_do_not_answer();
     test_the_words_are_the_callers();

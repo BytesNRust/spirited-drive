@@ -77,7 +77,7 @@ void link_game_host_key(const uint8_t key[10]);
 enum { LINK_INTERNET_PORT = 9496 };
 
 /* port: Host a race's choice, before link_games opens the service again: with `key` (10 bytes, copied) the drivers opened next host an
- * encrypted internet race on `port`; with NULL the LAN's race on the port link_game_init bound. A service open in another way is closed
+ * encrypted internet race on `port` (on --net-port's instead, when it was given); with NULL the LAN's race on the port link_game_init bound. A service open in another way is closed
  * first; one already open this way stays. 0, and nothing changed, when the command line's key (link_game_host_key) rules. */
 int link_game_host_mode(uint16_t port, const uint8_t *key);
 

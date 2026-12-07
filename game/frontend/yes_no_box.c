@@ -81,7 +81,8 @@ static int ask(const char *title, const char *const label[2], int german, int ch
                const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
-    int selected = NO, redraw = 1, keys_armed = 0, buttons_armed = 0, result = 0, done = 0;
+    int selected = choosing ? YES : NO, redraw = 1;   /* port: a choice starts on its first word, the yes/no box on No */
+    int keys_armed = 0, buttons_armed = 0, result = 0, done = 0;
     const int32_t saved = d->picture_new(d->ctx, BOX_W, BOX_H, 0);
     const int32_t box = d->picture_new(d->ctx, BOX_W, BOX_H, 0);
     uint8_t shade[MESSAGE_BANNER_SHADE];
@@ -91,7 +92,7 @@ static int ask(const char *title, const char *const label[2], int german, int ch
     d->grab(d->ctx, d->picture_shape(d->ctx, saved), BOX_X, BOX_Y);
     d->grab(d->ctx, d->picture_shape(d->ctx, box), BOX_X, BOX_Y);
     if (p->active) ops->pointer_buttons(ops->ctx, p);  /* its answer dropped */
-    else pointer_to(p, NO, ops);
+    else pointer_to(p, selected, ops);
     draw_box(title, label, in, box, shade, ops);
     while (ops->key(ops->ctx) != 0) {
         ops->music_service(ops->ctx);

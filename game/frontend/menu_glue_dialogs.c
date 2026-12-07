@@ -25,14 +25,13 @@ static void banner(void *ctx, const char *text)
     message_banner_show(text, &in, &BANNER);
 }
 
-/* 00467214 (message_banner.c) */
-void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
+/* 00467214 (message_banner.c); port: `logged`, when not NULL, is what the log tells in place of a text that must not reach it */
+static void banner_wait(const char *text, int32_t time, const char *logged)
 {
-    (void)ctx;
     const int lost = strcmp(text, "Connection Terminated") == 0 || strcmp(text, "Verbindung abgebrochen") == 0;   /* port (online): read before the next line may reword it */
     text = link_central_lost_text(text, resource_german());
     char one[256];
-    message_banner_one_line(text, one, sizeof one);
+    message_banner_one_line(logged != NULL ? logged : text, one, sizeof one);
     port_log("mark:banner=%s\n", one);   /* port: a walk waits on it (one line: a text of several is told with spaces) */
     const MessageBannerWaitOps ops = { music, picture_new, picture_shape, select_picture, grab, banner,
                                        deadline_set, blit_at, picture_free, show, deadline_passed, key, buttons,
@@ -41,6 +40,18 @@ void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
     message_banner_wait(text, time, ea_screen(), &active, &held, &ops);
     /* port (online): the host left: after its banner, the notice that the own mode is back */
     if (lost) link_mode_banner_lost();
+}
+
+void menu_glue_banner_wait(void *ctx, const char *text, int32_t time)
+{
+    (void)ctx;
+    banner_wait(text, time, NULL);
+}
+
+void menu_glue_banner_wait_secret(void *ctx, const char *text, int32_t time, const char *logged)
+{
+    (void)ctx;
+    banner_wait(text, time, logged);
 }
 
 static void dialog_poll(void *ctx, DialogPointer *p)
