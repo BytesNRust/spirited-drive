@@ -145,6 +145,9 @@ typedef struct ControlCentralOps {
      * lines it shows. `kind` CARD_OF_CAR / CARD_OF_TRACK, `id` the car's or track's number. Returns the row the strip ends on (the row above the
      * baked title's capitals, which stand a row or two higher or lower on each picture), a negative number for the default one. NULL: none. */
     int32_t (*card_overlay)(void *ctx, int32_t x, int32_t y, int32_t w, int32_t h, int32_t kind, int32_t id);
+    /* port (online): an internet race's invitation (central_invite.h). `show` 0: 1 when this machine hosts one (the INVITE... button is
+     * drawn); 1: its box shown again, the invitation on the clipboard again. NULL: no button. */
+    int32_t (*invite)(void *ctx, int32_t show);
 } ControlCentralOps;
 
 /* The globals 00432ff4 reads and writes; a pointer is written, a value only read. */

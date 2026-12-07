@@ -23,6 +23,7 @@ typedef enum {
     NET_TEXT_NOT_THERE_CHECK,
     NET_TEXT_HOST_WHERE,   /* Host a race: where the race is played */
     NET_TEXT_INVITE_PORT, NET_TEXT_INVITE_KEY, NET_TEXT_INVITE_COPIED, NET_TEXT_INVITE_SEND,   /* an internet race's invitation */
+    NET_TEXT_INVITE_BUTTON,   /* its button on Control Central, which shows it again */
     NET_TEXT_COUNT
 } NetText;
 

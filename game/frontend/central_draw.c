@@ -1,5 +1,6 @@
 /* Control Central (00432ff4): the screen drawn again (00433cd5..00434b54) and an item's change (00434b69..). */
 #include "game/frontend/central_banner.h"
+#include "game/frontend/central_invite.h"
 #include "game/frontend/central_run.h"
 #include "game/race/car_registry.h"
 #include "game/race/lobby_rules.h"
@@ -394,7 +395,7 @@ void central_draw(CentralRun *r)
     if (st->lost != 0 && (*st->race_type == 2 || *st->race_type == 3))
         masked(r, *st->net_self != 0 ? "Comd" : st->lost == 1 ? "Netd" : "Modd");
     o->music(o->ctx);
-    if ((int16_t)r->first == 0 && st->lost != 0) panel(r);
+    if ((int16_t)r->first == 0 && st->lost != 0) panel(r), central_invite_draw(r);
     central_track_art(r);
     central_car_art(r);
     if (st->view_only != 0 && (int16_t)r->first == 0) {
