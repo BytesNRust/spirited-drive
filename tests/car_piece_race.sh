@@ -60,14 +60,15 @@ through() {
     printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # the last screen's Enter again after 5 s if the race has not ended (one too early is not taken), then its end: left there, the game would wait out the original's 120 s deadline
 }
 give_up() {   # the mark the race logs once it runs ($1), then the pause menu's Quit and Enter through the results (a race given up: its one)
-    echo "0:WAIT:mark:$1:120,8000:ESC,2000:UP,2000:ENTER,2000:Y$(through circuit)"
+    echo "0:WAIT:mark:$1:120,0:WAIT:mark:race_keys:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y$(through circuit)"
 }
 
-replay() {   # the replay file $1, the mods folder $2 (none: no --mods): the status
-    script="0:WAIT:mark:spray_v4=1:120,30000:ESC,3000:ENTER,3000:ENTER,3000:ENTER,3000:ESC"
+replay() {   # the replay file $1, the mods folder $2 (none: no --mods): the status. Esc once tick 1800 is traced (30 s of race), and
+    # TNFS_REPLAY_EXIT=1 ends the process there
+    script="0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=1800:120,300:ESC"
     file=$1
     if [ -n "$2" ]; then set -- --mods "$2"; else set --; fi
-    TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
+    TNFS_REPLAY_EXIT=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" "$@" --replay "$file" >"$work/replay.out" 2>"$work/err"
 }
 
@@ -208,7 +209,7 @@ part_finish() {
 
 part_replay() {
     take finish || return
-    # 9. its replay with the piece: it plays the race it recorded (the trace of every tick both logged is the same), then Esc and Enter end it
+    # 9. its replay with the piece: it plays the race it recorded (the trace of every tick both logged is the same), then Esc ends it
     sed 's/^look\.test-car=.*/look.test-car=-,-/' "$work/user/restomod.cfg" > "$work/cfg" && cp "$work/cfg" "$work/user/restomod.cfg"   # its own colour picked now
     rm -f "$work/user/logs/spirited-drive.log"
     replay "$work/user/Replay.rpx" "$piece"
