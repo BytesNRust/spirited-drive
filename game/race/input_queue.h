@@ -117,6 +117,12 @@ typedef struct {
 void input_on_message(const InputMessageOps *ops, InputQueue queues[RACE_PLAYERS], InputMessageWords *m, uint32_t link,
                       const uint8_t *data);
 
+/* port: 004395cc for a caller that keeps 0052b314 in a word of its own (`lost`): m's dropped is read from it and written back, so a
+ * round that finds its slot not yet taken (the queue overran: the host caught up after a long stall, 64 rounds ahead) drops the game
+ * as in the exe. Returns 1 when this round dropped it. */
+int input_on_round(const InputMessageOps *ops, InputQueue queues[RACE_PLAYERS], InputMessageWords *m, uint32_t link,
+                   const uint8_t *data, int16_t *lost);
+
 typedef struct {
     void *ctx;
     uint32_t (*read)(void *ctx);                        /* 0043915c */
