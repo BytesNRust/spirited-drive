@@ -40,6 +40,10 @@ void net_udp_service_set_hosts(NetUdpService *s, const char *const *hosts);
 /* The driver's +0x24: the handle's driver closed (0 or unknown: nothing) */
 void net_udp_service_close(NetUdpService *s, uint32_t handle);
 
+/* port: 1 when the service has a host key and every driver open hosts the encrypted game (none open: the next opens are sealed hosts or
+ * fail); 0 without a key or with any driver open in the clear or as a guest */
+int net_udp_service_sealed_host(const NetUdpService *s);
+
 /* The handle's driver, NULL for 0 or one not open */
 NetUdp *net_udp_service_get(const NetUdpService *s, uint32_t handle);
 

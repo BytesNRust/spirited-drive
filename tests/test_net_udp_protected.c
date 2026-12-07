@@ -156,8 +156,12 @@ static void test_the_service_opens_protected_drivers(void)
     char text[NET_INVITE_TEXT + 1], line[96];
     net_invite_format(text, KEY);
     NetUdpService host_service = { .port = 0, .host_key = KEY };
+    CHECK_EQ_INT(net_udp_service_sealed_host(&host_service), 1);   /* nothing open yet: every open is a sealed host or fails */
+    const NetUdpService no_key = { .port = 0 };
+    CHECK_EQ_INT(net_udp_service_sealed_host(&no_key), 0);   /* no key: no encrypted game to host */
     const uint32_t host_handle = net_udp_service_open(&host_service);
     CHECK(host_handle != 0);
+    CHECK_EQ_INT(net_udp_service_sealed_host(&host_service), 1);
     NetUdp *const host = net_udp_service_get(&host_service, host_handle);
     CHECK_EQ_INT(net_udp_protected(host), 1);
     uint8_t at_host[NET_UDP_ADDRESS], from[NET_UDP_ADDRESS], data[0x200];
@@ -170,6 +174,7 @@ static void test_the_service_opens_protected_drivers(void)
     CHECK(guest_handle != 0);
     NetUdp *const guest = net_udp_service_get(&guest_service, guest_handle);
     CHECK_EQ_INT(net_udp_protected(guest), 1);
+    CHECK_EQ_INT(net_udp_service_sealed_host(&guest_service), 0);   /* sealed, but a guest */
     net_udp_service_send(&guest_service, guest_handle, at_host, NET_DATA, (uint8_t *)"hi", 2);   /* the first message */
     pump(host, guest);
     CHECK_EQ_INT(net_udp_service_send(&guest_service, guest_handle, at_host, NET_DATA, (uint8_t *)"hi", 2), 1);
@@ -189,6 +194,9 @@ static void test_the_service_opens_protected_drivers(void)
     const uint32_t plain_handle = net_udp_service_open(&plain_service);
     CHECK(plain_handle != 0);
     CHECK_EQ_INT(net_udp_protected(net_udp_service_get(&plain_service, plain_handle)), 0);
+    CHECK_EQ_INT(net_udp_service_sealed_host(&plain_service), 0);
+    plain_service.host_key = KEY;   /* a key set while a plain driver stays open: not a sealed host */
+    CHECK_EQ_INT(net_udp_service_sealed_host(&plain_service), 0);
     net_udp_service_close(&plain_service, plain_handle);
 }
 

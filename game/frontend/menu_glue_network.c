@@ -392,6 +392,13 @@ static int host_race(void *ctx)
         crypto_wipe(key, sizeof key);
         return 0;
     }
+    if (internet && keyed && !link_game_sealed_host()) {   /* the drivers open are not the encrypted host's: no invitation, no race */
+        told_try("host", "host_failed", NULL);
+        menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
+        link_game_host_mode(0, NULL);
+        crypto_wipe(key, sizeof key);
+        return 0;
+    }
     port_log("mark:host_mode=%s port=%u\n", link_game.rt.udp.host_key != NULL ? "internet" : "lan", (unsigned)link_game.rt.udp.port);   /* never the key */
     if (internet && keyed) menu_glue_invitation(ctx);
     crypto_wipe(key, sizeof key);

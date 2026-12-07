@@ -255,11 +255,14 @@ static uint16_t lan_port;       /* the port link_game_init bound: the LAN's race
 static int command_line_key;    /* link_game_host_key ran: every race is that encrypted one */
 static int command_line_port;   /* --net-port given: the internet race takes it too */
 static uint8_t internet_key[10];   /* Host a race's internet race (link_game_host_mode) */
+static void forget_internet_key(void);
 
 void link_game_init(uint16_t port, const char *const *hosts)
 {
     memset(L, 0, sizeof *L);
     lan_port = port != 0 ? port : LINK_PORT, command_line_key = 0, command_line_port = port != 0;
+    static int hooked;
+    if (!hooked) hooked = atexit(forget_internet_key) == 0;
     net_runtime_init(&L->rt, lan_port, net_host_list_init(&host_list, hosts), NULL, clock_ticks);
     L->rt.yield = runtime_yield, L->rt.accept = runtime_accept, L->rt.message = runtime_message;
     memcpy(L->game_guid, GAME_GUID, NET_GUID);
@@ -286,6 +289,14 @@ void link_game_host_key(const uint8_t key[10])
 static void kill_service(void *ctx);
 
 int link_game_inviting(void) { return L->rt.udp.host_key == internet_key && !command_line_key; }
+int link_game_sealed_host(void) { return net_udp_service_sealed_host(&L->rt.udp); }
+
+/* the game's exit: the internet race's key is wiped (the drivers are gone with the process) */
+static void forget_internet_key(void)
+{
+    if (L->rt.udp.host_key == internet_key) L->rt.udp.host_key = NULL;
+    crypto_wipe(internet_key, sizeof internet_key);
+}
 
 int link_game_invitation(char *out, size_t n, int german)
 {
@@ -307,6 +318,7 @@ int link_game_host_mode(uint16_t port, const uint8_t *key)
                                  : L->rt.udp.host_key == NULL;
     if (same && L->rt.udp.port == want) return 1;
     kill_service(NULL);   /* the drivers open again as the next search or race asks */
+    if (L->rt.udp.host_key == internet_key && key == NULL) port_log("mark:internet_key=dropped\n");
     crypto_wipe(internet_key, sizeof internet_key);
     if (key != NULL) memcpy(internet_key, key, sizeof internet_key);
     L->rt.udp.port = want;

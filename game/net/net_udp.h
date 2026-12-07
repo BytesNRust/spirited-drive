@@ -80,6 +80,7 @@ int32_t net_udp_receive(NetUdp *u, uint8_t *address, int32_t *message, uint8_t *
 int32_t net_udp_protect_host(NetUdp *u, const uint8_t invite[10]);
 int32_t net_udp_protect_guest(NetUdp *u, const uint8_t invite[10], const uint8_t host[NET_UDP_ADDRESS]);
 int32_t net_udp_protected(const NetUdp *u);
+int32_t net_udp_sealed_host(const NetUdp *u);   /* 1 when the driver hosts an encrypted game (net_udp_protect_host took) */
 
 /* +0x5c: the datagrams held from the address with the message dropped; 1 */
 int32_t net_udp_link(NetUdp *u, const uint8_t *address, int32_t message, int32_t closing);

@@ -496,11 +496,12 @@ static void art_free(void *ctx)
  * changes (its 004465e4 rebuilds the seats as machines join): read again after each call while Central runs */
 static ControlCentralState *central_state;
 
-/* test harness only: TNFS_FAKE_PANEL_PLAYERS=N (2..8) shows N boxes on the players' panel however many joined, for a capture of a full one */
+/* test harness only: TNFS_FAKE_PANEL_PLAYERS=N (2..8) shows N boxes on the players' panel however many joined, for a capture of a full one;
+ * read only in a scripted run (TNFS_INPUT_SCRIPT), so a player's game never takes it */
 static int16_t panel_players(void)
 {
     const int16_t humans = link_humans();
-    const char *fake = getenv("TNFS_FAKE_PANEL_PLAYERS");
+    const char *fake = getenv("TNFS_INPUT_SCRIPT") != NULL ? getenv("TNFS_FAKE_PANEL_PLAYERS") : NULL;
     const int n = fake != NULL ? atoi(fake) : 0;
     return n > humans && n <= 8 ? (int16_t)n : humans;
 }

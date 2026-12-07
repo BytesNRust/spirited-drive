@@ -214,13 +214,21 @@ have the key can join or even get an answer from the host.
    Start it from a terminal (on Windows, a Command Prompt): a game started from its icon has no terminal to print to.
 2. The host sends each joiner, by any private channel, the line `HOST_PUBLIC_IP:PORT#KEY`, for example
    `203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P`.
-3. Each joiner starts the game with `--net-host HOST_PUBLIC_IP:PORT#KEY`, then joins the race that appears in the list.
+3. Each joiner opens **Join a race** and pastes the whole line `HOST_PUBLIC_IP:PORT#KEY` into any field: the screen
+   switches to **INTERNET** and fills the IP, the port and the key. Then **CONNECT**. The key is not written to disk,
+   and it is wiped from memory when the joiner leaves the Multiplayer screens. (`--net-host HOST_PUBLIC_IP:PORT#KEY`
+   does the same from the command line.)
 
 - The key is never written to disk or to the log. Upper or lower case and the dashes do not matter.
 - A host with a key does not show up in LAN lists, and talks to no one without the key.
 - A joiner with a keyed address talks only to that host: no LAN games and no plain hosting in that run.
 - A wrong key joins nothing: the host does not answer.
-- On a shared computer, other users can see a key given on the command line (in the list of running programs).
+- On a shared computer, other users can see a key given on the command line (in the list of running programs). Joiners
+  should use **Join a race** instead, and hosts **Host a race** with **INTERNET**.
 - Someone on the way can still drop or delay your packets, or make a joiner wait, but cannot read them, change them or
   join.
 - A new key for every game is best: a key someone else has seen lets them join until you change it.
+- **Host a race** with **INTERNET** makes a new key for each race, and the key ends when the race does. The game puts the
+  invitation (port and key) on the clipboard, and it stays there after the game closes. A clipboard history, such as
+  Windows' (and its sync between devices, when turned on), can keep it longer. Copy something else over it if that
+  matters to you.
