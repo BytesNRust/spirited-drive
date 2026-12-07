@@ -74,8 +74,8 @@ static void test_paste(void)
 {
     AddrEntry e;
     addr_entry_init(&e, "");
-    CHECK_EQ_INT(addr_entry_paste(&e, "  203.0.113.7:15000 \r\n"), 17);   /* the ends trimmed: what a copy brings */
-    CHECK(strcmp(e.text, "203.0.113.7:15000") == 0 && e.caret == 17);
+    CHECK_EQ_INT(addr_entry_paste(&e, "  203.0.113.7:9495 \r\n"), 16);   /* the ends trimmed: what a copy brings */
+    CHECK(strcmp(e.text, "203.0.113.7:9495") == 0 && e.caret == 16);
     addr_entry_init(&e, "");
     CHECK_EQ_INT(addr_entry_paste(&e, "\n\n  1.2.3.4\nsecond line"), 7);    /* the first line only */
     CHECK(strcmp(e.text, "1.2.3.4") == 0);

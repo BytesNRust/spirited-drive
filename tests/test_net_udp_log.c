@@ -64,8 +64,8 @@ static void test_the_driver(void)
 int main(void)
 {
     test_the_driver();
-    static const uint8_t self[6] = { 192, 168, 1, 20, 0x3a, 0x98 }, broadcast[6] = { 192, 168, 1, 255, 0x3a, 0x98 };
-    static const uint8_t peer[6] = { 10, 0, 0, 7, 0x3a, 0x98 }, public_one[6] = { 93, 184, 216, 34, 0x3a, 0x98 };
+    static const uint8_t self[6] = { 192, 168, 1, 20, 0x25, 0x17 }, broadcast[6] = { 192, 168, 1, 255, 0x25, 0x17 };
+    static const uint8_t peer[6] = { 10, 0, 0, 7, 0x25, 0x17 }, public_one[6] = { 93, 184, 216, 34, 0x25, 0x17 };
     static const uint8_t others[3][6] = { { 172, 16, 5, 4, 0, 1 }, { 169, 254, 3, 3, 0, 1 }, { 127, 0, 0, 1, 0, 1 } };
     static const uint8_t not_private[3][6] = { { 172, 32, 0, 1, 0, 1 }, { 192, 169, 0, 1, 0, 1 }, { 11, 0, 0, 1, 0, 1 } };
     CHECK(port_log_open_file("net_udp_log_test.log"));
@@ -83,13 +83,13 @@ int main(void)
     for (int i = 0; i < 3; i++) net_udp_log_heard(&log, others[i], NET_DATA, 1), net_udp_log_heard(&log, not_private[i], NET_DATA, 2);
     net_udp_log_close(&log);
     read_log();
-    CHECK_EQ_INT(times("net: UDP socket on port 15000, own address 192.168.1.20\n"), 1);
-    CHECK_EQ_INT(times("net: sent srv to 192.168.1.255:15000\n"), 1);
-    CHECK_EQ_INT(times("net: could not send srv to 192.168.1.255:15000: No route to host (65)\n"), 1);
-    CHECK_EQ_INT(times("net: heard srv from 10.0.0.7:15000 (32 bytes)\n"), 1);
-    CHECK_EQ_INT(times("net: heard dec from 10.0.0.7:15000 (76 bytes)\n"), 1);
-    CHECK_EQ_INT(times("net: heard 0x01020304 from 10.0.0.7:15000 (3 bytes)\n"), 1);
-    CHECK_EQ_INT(times("net: heard dat from a public address:15000 (8 bytes)\n"), 1);
+    CHECK_EQ_INT(times("net: UDP socket on port 9495, own address 192.168.1.20\n"), 1);
+    CHECK_EQ_INT(times("net: sent srv to 192.168.1.255:9495\n"), 1);
+    CHECK_EQ_INT(times("net: could not send srv to 192.168.1.255:9495: No route to host (65)\n"), 1);
+    CHECK_EQ_INT(times("net: heard srv from 10.0.0.7:9495 (32 bytes)\n"), 1);
+    CHECK_EQ_INT(times("net: heard dec from 10.0.0.7:9495 (76 bytes)\n"), 1);
+    CHECK_EQ_INT(times("net: heard 0x01020304 from 10.0.0.7:9495 (3 bytes)\n"), 1);
+    CHECK_EQ_INT(times("net: heard dat from a public address:9495 (8 bytes)\n"), 1);
     CHECK_EQ_INT(times("net: receive failed: Winsock error 10052 (10052)\n"), 1);
     CHECK(times("172.16.5.4") == 1 && times("169.254.3.3") == 1 && times("127.0.0.1") == 1);
     CHECK(times("93.184") == 0 && times("172.32") == 0 && times("192.169") == 0 && times("11.0.0.1") == 0);
@@ -102,12 +102,12 @@ int main(void)
         const uint8_t from[6] = { 10, 1, (uint8_t)(i >> 8), (uint8_t)i, 0, 1 };
         net_udp_log_heard(&full, from, NET_DATA, 1);
     }
-    static const uint8_t lan[6] = { 192, 168, 1, 255, 0x3a, 0x98 };
+    static const uint8_t lan[6] = { 192, 168, 1, 255, 0x25, 0x17 };
     net_udp_log_sent(&full, lan, NET_SERVER_ASK, 65, "No route to host");   /* what strangers send leaves room for our own troubles */
     net_udp_log_receive_failed(&full, 10052, "Winsock error 10052");
     read_log();
     CHECK_EQ_INT(times("net: heard "), NET_UDP_LOG_HEARD);
-    CHECK_EQ_INT(times("net: could not send srv to 192.168.1.255:15000"), 1);
+    CHECK_EQ_INT(times("net: could not send srv to 192.168.1.255:9495"), 1);
     CHECK_EQ_INT(times("net: receive failed: "), 1);
     CHECK_EQ_INT(times("net: more heard than this is not logged\n"), 1);
     remove("net_udp_log_test.log"), remove("net_udp_log_test.log.1");

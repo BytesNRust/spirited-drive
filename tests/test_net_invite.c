@@ -134,15 +134,15 @@ static void test_split(void)
     size_t an = 99;
     CHECK_EQ_INT(parse(want, "K7QM-2FXD-9RTA-HC4P"), 1);
 
-    const char *plain = "203.0.113.7:15000";
+    const char *plain = "203.0.113.7:9495";
     fill(key, 0x77);
     CHECK_EQ_INT(net_invite_split(plain, strlen(plain), &an, key), 0);
     CHECK_EQ_INT(an, strlen(plain));
     CHECK(all(key, 0x77));   /* untouched */
 
-    const char *line = "203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P";
+    const char *line = "203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P";
     CHECK_EQ_INT(net_invite_split(line, strlen(line), &an, key), 1);
-    CHECK_EQ_INT(an, 17);
+    CHECK_EQ_INT(an, 16);
     CHECK(memcmp(key, want, sizeof key) == 0);
 
     const char *low = "10.0.0.5#k7qm2fxd9rtahc4p";

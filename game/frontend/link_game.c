@@ -22,7 +22,7 @@
 
 LinkGame link_game;
 
-enum { LINK_PORT = 0x3a98 };  /* the port both ends use unless told otherwise (15000) */
+enum { LINK_PORT = 0x2517 };  /* the port both ends use unless told otherwise (9495) */
 
 static LinkGame *const L = &link_game;
 

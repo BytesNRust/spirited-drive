@@ -115,8 +115,8 @@ static void test_drive_counts(void)
 /* a game found at one of --net-host's addresses is "direct", any other "lan"; the address is the driver's (IP, then port) */
 static void test_found(void)
 {
-    static const char *const HOSTS[] = { "192.168.1.20:15000", "not an address", "10.0.0.5:15001", NULL };
-    const uint8_t direct[6] = { 10, 0, 0, 5, 0x3a, 0x98 }, other[6] = { 192, 168, 1, 21, 0x3a, 0x98 };
+    static const char *const HOSTS[] = { "192.168.1.20:9495", "not an address", "10.0.0.5:9497", NULL };
+    const uint8_t direct[6] = { 10, 0, 0, 5, 0x25, 0x17 }, other[6] = { 192, 168, 1, 21, 0x25, 0x17 };
     CHECK(strcmp(usage_net_found(direct, HOSTS), "direct") == 0);
     CHECK(strcmp(usage_net_found(other, HOSTS), "lan") == 0);
     CHECK(strcmp(usage_net_found(direct, NULL), "lan") == 0);

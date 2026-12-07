@@ -81,8 +81,8 @@ static void test_set_hosts(void)
 {
     NetUdpService svc = { 0 };
     const uint32_t a = net_udp_service_open(&svc), b = net_udp_service_open(&svc);
-    const char *const one[] = { "127.0.0.1:15000", NULL };
-    const char *const two[] = { "127.0.0.1:15000", "127.0.0.1:15001", NULL };
+    const char *const one[] = { "127.0.0.1:9495", NULL };
+    const char *const two[] = { "127.0.0.1:9495", "127.0.0.1:9497", NULL };
     net_udp_service_set_hosts(&svc, one);
     CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, a)), 1);
     CHECK_EQ_INT(net_udp_hosts(net_udp_service_get(&svc, b)), 1);

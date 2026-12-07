@@ -27,27 +27,27 @@ static void bad(const char *text)
 
 static void test_good(void)
 {
-    good("203.0.113.7", "203.0.113.7:15000");      /* the port is the game's when there is none */
-    good("203.0.113.7:15000", "203.0.113.7:15000");
+    good("203.0.113.7", "203.0.113.7:9495");      /* the port is the game's when there is none */
+    good("203.0.113.7:9495", "203.0.113.7:9495");
     good("192.168.1.20:4000", "192.168.1.20:4000");
     good("10.0.0.1:1", "10.0.0.1:1");
     good("10.0.0.1:65535", "10.0.0.1:65535");
-    good("127.0.0.1:15001", "127.0.0.1:15001");   /* a second game on this machine */
-    good("1.2.3.4", "1.2.3.4:15000");
-    good("100.64.0.9", "100.64.0.9:15000");       /* a VPN's */
+    good("127.0.0.1:9497", "127.0.0.1:9497");   /* a second game on this machine */
+    good("1.2.3.4", "1.2.3.4:9495");
+    good("100.64.0.9", "100.64.0.9:9495");       /* a VPN's */
 }
 
 static void test_trim(void)
 {
-    good("  203.0.113.7:15000", "203.0.113.7:15000");
-    good("203.0.113.7:15000  \n", "203.0.113.7:15000");   /* what a paste brings */
-    good("\t203.0.113.7\r\n", "203.0.113.7:15000");
+    good("  203.0.113.7:9495", "203.0.113.7:9495");
+    good("203.0.113.7:9495  \n", "203.0.113.7:9495");   /* what a paste brings */
+    good("\t203.0.113.7\r\n", "203.0.113.7:9495");
     good("\r\n 10.1.2.3:99 \r\n", "10.1.2.3:99");
     bad("203.0.113. 7");                                  /* nothing inside */
-    bad("203.0.113.7 :15000");
-    bad("203.0.113.7: 15000");
-    bad("203.0.113.7 15000");
-    bad("203.0.113.7\n15000");
+    bad("203.0.113.7 :9495");
+    bad("203.0.113.7: 9495");
+    bad("203.0.113.7 9495");
+    bad("203.0.113.7\n9495");
 }
 
 static void test_refused(void)
@@ -73,13 +73,13 @@ static void test_refused(void)
     bad("1.2.3.4:99999999999999999999");
     bad("1.2.3.4:-5");
     bad("1.2.3.4:015000");
-    bad("1.2.3.4:15000:1");
+    bad("1.2.3.4:9495:1");
     bad("1.2.3.4:15x");
     bad("::1");
-    bad("[::1]:15000");      /* IPv6 is not wired */
+    bad("[::1]:9495");      /* IPv6 is not wired */
     bad("example.com");      /* no names: a lookup can stall the game */
-    bad("example.com:15000");
-    bad("localhost:15000");
+    bad("example.com:9495");
+    bad("localhost:9495");
     bad("1.2.3.4#K7QM");     /* a key that is not complete */
     bad("http://1.2.3.4");
     bad("1.2.3.4\"");
@@ -124,8 +124,8 @@ static void test_text_fits(void)
 
 static void test_invite_line(void)
 {
-    good("203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P", "203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P");
-    good("203.0.113.7#K7QM-2FXD-9RTA-HC4P", "203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P");   /* the game's port; the line is made whole */
+    good("203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P", "203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P");
+    good("203.0.113.7#K7QM-2FXD-9RTA-HC4P", "203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P");   /* the game's port; the line is made whole */
     good("  203.0.113.7:4000#k7qm2fxd9rtahc4p \n", "203.0.113.7:4000#K7QM-2FXD-9RTA-HC4P");   /* any case, no hyphens, trimmed: written the one way */
     good("223.255.255.254:65535#K7QM-2FXD-9RTA-HC4P", "223.255.255.254:65535#K7QM-2FXD-9RTA-HC4P");   /* the longest line */
     bad("203.0.113.7#");
