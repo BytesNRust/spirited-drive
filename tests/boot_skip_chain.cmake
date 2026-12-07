@@ -8,9 +8,11 @@ endif()
 foreach(press IN LISTS PRESS)
     file(REMOVE_RECURSE "${WORK}")
     file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref")
-    set(script "1000:MOUSE:5:5,0:WAIT:mark:movie=:60,300:${press},0:WAIT:mark:screen=game_mode:40,0:WAIT:mark:never:1")
+    # a LEFT ends the boot screen when EA's movie has not come 1 s on (the boot screen's own hold is not what this tests), so the press lands on EA's movie;
+    # a settle of 1 ms: a click waits for a still screen, and a movie is never still (it would wait input_script.c's 12 s cap)
+    set(script "0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,300:${press},0:WAIT:mark:screen=game_mode:40,0:WAIT:mark:never:1")
     execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
-                            TNFS_INPUT_SETTLE=300 "TNFS_INPUT_SCRIPT=${script}"
+                            TNFS_INPUT_SETTLE=1 "TNFS_INPUT_SCRIPT=${script}"
                             ${TNFS} --data ${REPO}/original --mods ${WORK} --user ${WORK}/user
                     RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT 150)
     if(NOT rc EQUAL 3)
@@ -19,6 +21,9 @@ foreach(press IN LISTS PRESS)
     file(READ "${WORK}/user/logs/spirited-drive.log" log)
     if(NOT log MATCHES "mark:movie_end skipped=1")
         message(FATAL_ERROR "${press}: the press did not stop EA's movie")
+    endif()
+    if(log MATCHES "mark:movie_end skipped=0")
+        message(FATAL_ERROR "${press}: a movie played to its end: the press stopped a later one, not EA's")
     endif()
     if(NOT log MATCHES "mark:hold screen=title ticks=([0-9]+)")
         message(FATAL_ERROR "${press}: no title screen")
