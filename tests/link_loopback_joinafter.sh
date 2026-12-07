@@ -9,7 +9,10 @@ set -u
 repo=${1:?usage: link_loopback_joinafter.sh REPO}
 work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
-mkdir -p "$work/build"
+mkdir -p "$work/build" "$work/tools"
+# a stand-in timeout runs the fake game: the macOS runners have no timeout command, and without one the game never started (status 127, Build Test 47872189077)
+printf '#!/bin/sh\n# timeout -k K DURATION COMMAND...: the fake game ends at once\nshift 3\nexec "$@"\n' > "$work/tools/timeout"
+chmod +x "$work/tools/timeout"
 failures=0
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); echo "GATE-LOG: link_loopback_joinafter: ${*%%:*}"; }
 # fake LATE_LINES CLIENT_LINES -> a fake game: each machine (named by its --user folder) prints its lines and exits 0
@@ -30,7 +33,7 @@ fake() {
 run() {
     fake "$1" "${2:-}"
     rm -rf "$work/out"
-    env STEP_TIMEOUT=10 RACE_TIMEOUT=10 OVERALL=30 BASE_PORT=15950 sh "$repo/tools/link_loopback.sh" "$work/build" joinafter "$work/out" > "$work/run.out" 2>&1
+    env PATH="$work/tools:$PATH" STEP_TIMEOUT=10 RACE_TIMEOUT=10 OVERALL=30 BASE_PORT=15950 sh "$repo/tools/link_loopback.sh" "$work/build" joinafter "$work/out" > "$work/run.out" 2>&1
 }
 run "mark:screen=central" || fail "late guest in Control Central: failed ($(grep -a 'FAIL' "$work/run.out" | head -2 | tr '\n' ' '))"
 run "mark:screen=central mark:net_back=closed" || fail "late guest told the host closed after Control Central: failed ($(grep -a 'FAIL' "$work/run.out" | head -2 | tr '\n' ' '))"
