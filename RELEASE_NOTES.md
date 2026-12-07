@@ -1,4 +1,4 @@
-**Spirited Drive** 0.15.1 makes the keyboard walk along the bottom of Customize Game easier and gives the Lunar Springs pause map its own colours.
+**Spirited Drive** 0.16.0 brings encrypted network games with an invitation key, an easier keyboard walk in Join a race and Watch a race and along the bottom of Customize Game, and its own colours for the Lunar Springs pause map.
 
 ## Install
 
@@ -6,17 +6,19 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.15.1-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.15.1-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.15.1-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.15.1-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.0-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.16.0-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.16.0-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.16.0-linux-x86_64.AppImage` |
 
 On the first start, point the game at your CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.15.1
+## New in 0.16.0
 
+- **Encrypted network games.** A host can protect a game with an invitation key: everything the game sends is then encrypted, and only players with the key can join or even get an answer. For now it is set on the command line: the host starts with `--net-key new` and sends each player the line `IP:PORT#KEY`, and each player starts with `--net-host IP:PORT#KEY`. The key is never written to disk or to the log. [How it works](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md#encrypted-games-with-an-invitation-key-command-line).
+- **Join a race and Watch a race with the keys.** Up and Down now walk the address line, the races and CANCEL, and go round, so the arrows reach a race from anywhere; the list scrolls to the race you pick. CANCEL at the bottom right is lit by the keys and taken by a click.
 - **Customize Game, along the bottom.** Left and Right now walk Done, the left page arrow, the right page arrow and Cancel, one lit at a time, and go round from Cancel back to Done. Return or a click on a page arrow turns the page its way; Page Down still turns it too.
 - **Lunar Springs pause map.** On Lunar Springs, the pause menu's track map is now in the moon's greys, with its red racing line, instead of Rusty Springs' desert colours.
 
@@ -27,7 +29,7 @@ Restomod's car shine and colours and its track lighting are being tuned track by
 ## Known issues
 
 - The Windows app is not signed: Windows asks you to allow it the first time (see Install).
-- **Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**. They are **very beta**: expect problems and tell us what you find. Use the same version on every computer. You can join a game over the internet by typing the host's address, but there is no server to find games and nothing is encrypted yet. [How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
+- **Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**. They are **very beta**: expect problems and tell us what you find. Use the same version on every computer. You can join a game over the internet by typing the host's address, but there is no server to find games. A game is encrypted only when its host gives it an invitation key. [How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
 - Linux has been tried on Ubuntu, Linux Mint, Debian and Fedora, on X11 and Wayland. Tell us how it goes on yours.
 
 ## Tell us
