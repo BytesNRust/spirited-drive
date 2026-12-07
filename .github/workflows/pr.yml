@@ -67,6 +67,7 @@ jobs:
     timeout-minutes: 60
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}   # the compiles are cached by paths relative to the checkout, so a build of another checkout (the menu pictures' reference) hits them too
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
       SDL_VIDEO_DRIVER: dummy

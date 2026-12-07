@@ -132,6 +132,7 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
       ASAN_OPTIONS: detect_leaks=0
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}   # the compiles are cached by paths relative to the checkout, so a build of another checkout (the menu pictures' reference) hits them too
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
       SDL_VIDEO_DRIVER: dummy
@@ -195,6 +196,7 @@ jobs:
     environment: cd-data
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}   # the compiles are cached by paths relative to the checkout, so a build of another checkout (the menu pictures' reference) hits them too
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
       SDL_VIDEO_DRIVER: dummy

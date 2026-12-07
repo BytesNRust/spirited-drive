@@ -80,8 +80,12 @@ park() { printf '300:MOUSE:%s:%s' $(( 330 + dx )) 405; }
 # Single, the name box left, Control Central. No Esc a fixed time after the start: a late one found the movie already marked, and its WAIT timed out.
 # A binary that never logs the movie's mark to a walk that sends no key (menu_compare walks older ones) times out at step 1 (bounded by STEP_TIMEOUT):
 # the walk says so and walks again with the old way in, the boot screen skipped by an Esc 1.5 s after the start (MENU_WALK_BOOT_ESC=1, below)
-if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; else boot=""; fi
-to_game_mode="${boot}0:WAIT:mark:movie=:$step,500:ESC,$(wait_for game_mode)"
+# Neither hold (some 5 s each) is waited out: the boot screen gets an Esc if the movie has not begun 1 s into the script, and the title one if Game
+# Mode has not come 2 s after the title's mark. Each ELSE presses only while its WAIT's mark is still to come, so no Esc reaches a later screen: the
+# movie is marked before it reads a key, the boot screen's press is let go before the movie, and the title's fade out to Game Mode is under 1 s
+# (the title takes a press only once it has seen none held: one that came too soon leaves its hold as it was). The old way keeps the title's hold.
+if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; title=""; else boot="0:ELSE:ESC:1,"; title="0:WAIT:mark:screen=title:$step,0:ELSE:ESC:2,"; fi
+to_game_mode="${boot}0:WAIT:mark:movie=:$step,500:ESC,${title}$(wait_for game_mode)"
 # Single Player by Return: the menu starts on it with the pointer on it, in the exe's layout (its second place) and in L2b's (the first), so
 # the same steps walk a binary from before L2b too
 to_central="$to_game_mode,500:ENTER,$(wait_for name_box),500:TEXT:R,500:ENTER,$(wait_for central)"
