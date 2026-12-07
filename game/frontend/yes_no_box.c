@@ -14,11 +14,8 @@ static const int16_t POINTER_Y[2] = { 260, 260 };  /* 00461f50 */
 static const int32_t LABEL_X[2] = { 0x3c, 0xfa };    /* in the box */
 static const int32_t OPTION_X[2] = { 0xd2, 0x190 };  /* on the screen */
 
-static const char *label(int german, int option)
-{
-    if (option == YES) return german ? "Ja" : "Yes";    /* 004b1818 / 004b181c */
-    return german ? "Nein" : "No";                       /* 004b1820 / 004b1828 */
-}
+static const char *const YES_NO[2] = { "Yes", "No" };     /* 004b1818 / 004b1820 */
+static const char *const JA_NEIN[2] = { "Ja", "Nein" };   /* 004b181c / 004b1828 */
 
 /* the pointer over an option: x in [x0, x1], y in [0xf5, 0x118] */
 static int over(const DialogPointer *p, int32_t x0, int32_t x1)
@@ -46,7 +43,7 @@ static void show(const MessageBannerInputs *in, int32_t picture, const YesNoOps 
     ops->pointer_show(ops->ctx);
 }
 
-static void draw_box(const char *title, int german, const MessageBannerInputs *in, int32_t box, uint8_t *shade,
+static void draw_box(const char *title, const char *const label[2], const MessageBannerInputs *in, int32_t box, uint8_t *shade,
                      const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
@@ -61,26 +58,27 @@ static void draw_box(const char *title, int german, const MessageBannerInputs *i
     d->text_centred(d->ctx, title, BOX_W / 2, TITLE_Y);
     for (int option = YES; option <= NO; option++) {
         d->text_select(d->ctx, option == NO);
-        ops->text_shadowed(ops->ctx, label(german, option), LABEL_X[option], LABEL_Y);
+        ops->text_shadowed(ops->ctx, label[option], LABEL_X[option], LABEL_Y);
     }
     show(in, box, ops);
 }
 
 /* style 1 is the selection */
-static void draw_options(int german, int selected, const YesNoOps *ops)
+static void draw_options(const char *const label[2], int selected, const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
     ops->sound(ops->ctx, SOUND_MOVE);
     ops->pointer_hide(ops->ctx);
     for (int option = YES; option <= NO; option++) {
         d->text_select(d->ctx, option == selected);
-        ops->text_boxed(ops->ctx, label(german, option), OPTION_X[option], OPTION_Y);
+        ops->text_boxed(ops->ctx, label[option], OPTION_X[option], OPTION_Y);
     }
     ops->pointer_show(ops->ctx);
 }
 
-/* 00465f4c */
-int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
+/* 00465f4c; port: `choosing` is choice_box's: no letter answers, Escape and the right button give -1, Enter the option selected */
+static int ask(const char *title, const char *const label[2], int german, int choosing, DialogPointer *p, const MessageBannerInputs *in,
+               const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
     int selected = NO, redraw = 1, keys_armed = 0, buttons_armed = 0, result = 0, done = 0;
@@ -94,7 +92,7 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
     d->grab(d->ctx, d->picture_shape(d->ctx, box), BOX_X, BOX_Y);
     if (p->active) ops->pointer_buttons(ops->ctx, p);  /* its answer dropped */
     else pointer_to(p, NO, ops);
-    draw_box(title, german, in, box, shade, ops);
+    draw_box(title, label, in, box, shade, ops);
     while (ops->key(ops->ctx) != 0) {
         ops->music_service(ops->ctx);
         ops->pointer_buttons(ops->ctx, p);
@@ -108,7 +106,7 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
             selected = NO, redraw = 1;
         }
         if (redraw) {
-            draw_options(german, selected, ops);
+            draw_options(label, selected, ops);
             redraw = 0;
         }
         if (p->active) p->buttons = (int16_t)ops->pointer_buttons(ops->ctx, p);
@@ -120,11 +118,17 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
             ops->pointer_click(ops->ctx);
             if (keys_armed) {
                 ops->sound(ops->ctx, SOUND_SELECT);
-                if (p->buttons != BUTTON_RIGHT && selected == YES) result = 1;
+                if (choosing) result = p->buttons == BUTTON_RIGHT ? -1 : selected;
+                else if (p->buttons != BUTTON_RIGHT && selected == YES) result = 1;
                 done = 1;
             }
         } else if (key != 0 && keys_armed) {
-            if ((key == KEY_Y && !german) || (key == KEY_J && german)) {
+            if (choosing && key == KEY_ESCAPE) {
+                ops->sound(ops->ctx, SOUND_SELECT);
+                result = -1, done = 1;
+            } else if (choosing && key != KEY_LEFT && key != KEY_RIGHT) {
+                /* port: no letter answers a choice */
+            } else if ((key == KEY_Y && !german) || (key == KEY_J && german)) {
                 ops->sound(ops->ctx, SOUND_SELECT);
                 result = 1, done = 1;
             } else if (key == KEY_N || key == KEY_ESCAPE) {
@@ -149,4 +153,14 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
     d->picture_free(d->ctx, saved);
     d->picture_free(d->ctx, box);
     return result;
+}
+
+int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
+{
+    return ask(title, german ? JA_NEIN : YES_NO, german, 0, p, in, ops);
+}
+
+int choice_box(const char *title, const char *const words[2], DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
+{
+    return ask(title, words, 0, 1, p, in, ops);
 }

@@ -17,7 +17,11 @@
 #include "game/frontend/net_tiles.h"
 #include "game/frontend/title_art.h"
 #include "game/frontend/ui_kit_metrics.h"
+#include "game/net/net_invite.h"
+#include "game/net/net_random.h"
 #include "game/net/net_udp.h"
+#include "game/platform/platform.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -343,15 +347,55 @@ static int told_try(const char *role, const char *result, const char *found)
     return ok;
 }
 
+/* port: Host a race's question: 0 the LAN, 1 the internet, -1 back */
+static int host_where(void *ctx)
+{
+    const int german = resource_german();
+    const char *const words[2] = { net_text_of(NET_TEXT_LAN, german), net_text_of(NET_TEXT_INTERNET, german) };
+    const int where = (int)menu_glue_choice(ctx, net_text_of(NET_TEXT_HOST_WHERE, german), words);
+    port_log("mark:host_where=%s\n", where == 0 ? "lan" : where == 1 ? "internet" : "back");
+    return where;
+}
+
+/* port: an internet race's invitation, shown and put on the clipboard; the key leaves no other trace (not in the log) */
+static void invitation(void *ctx, uint16_t port, const uint8_t key[NET_INVITE_BYTES])
+{
+    const int german = resource_german();
+    char text[NET_INVITE_TEXT + 1], line[96], told[256];
+    net_invite_format(text, key);
+    snprintf(line, sizeof line, "%s %u   %s %s", net_text_of(NET_TEXT_INVITE_PORT, german), (unsigned)port,
+             net_text_of(NET_TEXT_INVITE_KEY, german), text);
+    const int copied = platform_set_clipboard_text(line);
+    snprintf(told, sizeof told, "%s\n%s\n%s", line, net_text_of(copied ? NET_TEXT_INVITE_COPIED : NET_TEXT_NO_CLIPBOARD, german),
+             net_text_of(NET_TEXT_INVITE_SEND, german));
+    port_log("mark:invitation copied=%d\n", copied);
+    pointer_forget_presses();
+    menu_glue_banner_wait(ctx, told, TOLD);
+    crypto_wipe(text, sizeof text), crypto_wipe(line, sizeof line), crypto_wipe(told, sizeof told);
+}
+
 static int host_race(void *ctx)
 {
     pointer_forget_presses();
     link_game.view = 0;
-    if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
+    const int where = host_where(ctx);
+    if (where < 0) return 0;
+    uint8_t key[NET_INVITE_BYTES];
+    const int internet = where == 1;
+    if (internet && !net_random_fill(key, sizeof key)) {   /* no key, no internet race: nothing goes out in the clear */
         told_try("host", "host_failed", NULL);
         menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
         return 0;
     }
+    const int keyed = link_game_host_mode(LINK_INTERNET_PORT, internet ? key : NULL);
+    if (link_games(0) == NULL) {   /* the port: opened as Multiplayer was chosen, so only a service lost since */
+        told_try("host", "host_failed", NULL);
+        menu_glue_banner_wait(ctx, net_text_of(NET_TEXT_HOST_FAILED, resource_german()), TOLD);
+        crypto_wipe(key, sizeof key);
+        return 0;
+    }
+    if (internet && keyed) invitation(ctx, LINK_INTERNET_PORT, key);
+    crypto_wipe(key, sizeof key);
     link_picked_name("");
     return told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL);
 }
@@ -397,6 +441,7 @@ static int32_t journey(void *ctx, NetTile tile)
     static const char *const NAMES[NET_TILES] = { "host", "join", "watch" };
     const NetJourneyOps ops = { host_race, pick_race, players, say, ask_to_watch, join_race, n };
     tried.role = tile == NET_TILE_WATCH ? "watch" : "join", tried.found = NULL;
+    if (tile != NET_TILE_HOST) link_game_host_mode(0, NULL);   /* port: a guest's search after an internet race hosted: the LAN's port, no key */
     port_log("mark:network=%s\n", NAMES[tile]);
     compose(n, tile, tile);
     present();
