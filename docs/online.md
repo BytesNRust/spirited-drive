@@ -14,12 +14,10 @@ In the menus:
 1. Game Mode: **Multiplayer**, and enter your name. If the network port cannot be
    opened (another copy of the game is running, say), the game says so there.
 2. The Multiplayer screen has three choices:
-   - **Host a race**: on its screen, choose the connection type (**LAN** or **INTERNET**); **HOST IP** shows this
-     machine's local IP, and **PORT** the port the race opens on (LAN 9495, INTERNET 9496 by default; each type keeps
-     the one you type, from 1024 to 65535, in the player folder: `net_host_port_lan.txt`, `net_host_port.txt`). On
-     INTERNET the screen reminds you to forward that UDP port on your router to **HOST IP**; your public IP is the one
-     your router shows (the game asks no outside service for it). **HOST RACE**, at the bottom left, opens the race and others can join it
-     (**SEARCH RACES** finds LAN races on 9495 only: on another port, joiners type its address);
+   - **Host a race**: a screen laid out like Join a race's. Choose the connection type (**LAN** or **INTERNET**)
+     with Left and Right; **HOST IP** shows this computer's local address, and **PORT** the race's port (9495 for LAN,
+     9496 for INTERNET; choose it to type another, from 1024 to 65535, and each type keeps its own for the next race).
+     **HOST RACE**, at the bottom left, opens the race, and others can join it;
    - **Join a race**: under the tile, choose the connection type (**LAN** or
      **INTERNET**), then **SEARCH RACES** (LAN) to open the box of open races, listed
      by their host's name, or **CONNECT** (at the bottom left) to join the host whose address you typed
@@ -70,6 +68,8 @@ System Settings, Privacy & Security, Local Network.
 - Try another network: guest Wi-Fi networks often keep devices apart.
 - Check that the firewall lets UDP through on the port, on both machines.
 - Check that both use the same port: a machine finds games by a broadcast to the LAN on its own port.
+- **SEARCH RACES** finds only races hosted on port 9495. For a LAN race hosted on another port, type the host's IP and
+  port under **Join a race** and choose **CONNECT**.
 - Still nothing: some networks do not pass the broadcast the list relies on. Type the host's IP under **Join a race** and choose **CONNECT** (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
 - Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
@@ -158,8 +158,8 @@ else is hosting nor shows up in theirs. Any other scripted run that opens the ne
 1. Run it from the folder that holds `original/` (the game's data) and `mods/`: `tools/try_online_local.sh /path/to/tnfs`, or `./tnfs` / `build/release/tnfs` found by itself.
    It makes `user/` (the host's player folder) and `user-guest/` (the guest's) there and writes nothing else. The host listens on UDP 9495, the guest on 9497.
    Both windows run for at most two hours (`timeout -k`); closing one window, or Ctrl-C in the terminal, closes the other.
-2. In the first window (the host): Game Mode, **Multiplayer**, your name, then **Host a race**. In Control
-   Central choose the track, race type and settings you want (weather, reverse, difficulty and the car colours are the host's), and wait there.
+2. In the first window (the host): Game Mode, **Multiplayer**, your name, then **Host a race** and **HOST RACE**
+   (**LAN**). In Control Central choose the track, race type and settings you want (weather, reverse, difficulty and the car colours are the host's), and wait there.
 3. In the second window (the guest): Game Mode, **Multiplayer**, a name, **Join a race**, and in the box of games pick the host's race. The host's Control Central then lists the guest,
    and the host starts the race with the button at the bottom left.
 4. In the race, look for:
@@ -202,9 +202,9 @@ must let them in. (LAN races, and `--net-host IP:PORT` without a key, are not en
 #### Hosting
 
 1. Open the port on your router (see [below](#opening-the-port-on-the-hosts-router)). You do this once.
-2. Multiplayer, **Host a race**, and **Internet** when the game asks where the race is played. The race opens on UDP
-   port 9496 (LAN races use 9495), with a new key. To use another port, type it under **Internet** (1024 to 65535)
-   before choosing it: the game keeps it for the next race.
+2. Multiplayer, **Host a race**, connection type **INTERNET**. The race uses UDP port 9496 (LAN races use 9495). To use
+   another port, choose **PORT** and type it (1024 to 65535): the game keeps it for the next internet race. Then
+   choose **HOST RACE**: the race opens with a new key.
 3. The game shows the invitation (port and key) and copies it to the clipboard. Send it to the joiners by a private
    channel, with your public IP address.
 4. To see it again, choose **INVITE...** in Control Central. It is in the last free player box, or beside the title
@@ -215,42 +215,21 @@ internet the key is a new one.
 
 #### Joining
 
-1. The host starts the game with `--net-key new`. The game prints the key on the terminal, for example
-   `Invite key for this game: K7QM-2FXD-9RTA-HC4P`. (`--net-key K7QM-2FXD-9RTA-HC4P` reuses a key you already have.)
-   Start it from a terminal (on Windows, a Command Prompt): a game started from its icon has no terminal to print to.
-2. The host sends each joiner, by any private channel, the line `HOST_PUBLIC_IP:PORT#KEY`, for example
-   `203.0.113.7:9495#K7QM-2FXD-9RTA-HC4P`.
-3. Each joiner opens **Join a race** and pastes the whole line `HOST_PUBLIC_IP:PORT#KEY` into any field: the screen
-   switches to **INTERNET** and fills the IP, the port and the key. Then **CONNECT**. The key is not written to disk,
-   and it is wiped from memory when the joiner leaves the Multiplayer screens. (`--net-host HOST_PUBLIC_IP:PORT#KEY`
-   does the same from the command line.)
-
-- The key is never written to disk or to the log. Upper or lower case and the dashes do not matter.
-- A host with a key does not show up in LAN lists, and talks to no one without the key.
-- A joiner with a keyed address talks only to that host: no LAN games and no plain hosting in that run.
-- A wrong key joins nothing: the host does not answer.
-- On a shared computer, other users can see a key given on the command line (in the list of running programs). Joiners
-  should use **Join a race** instead, and hosts **Host a race** with **INTERNET**.
-- Someone on the way can still drop or delay your packets, or make a joiner wait, but cannot read them, change them or
-  join.
-- A new key for every game is best: a key someone else has seen lets them join until you change it.
-- **Host a race** with **INTERNET** makes a new key for each race, and the key ends when the race does. The game puts the
-  invitation (port and key) on the clipboard, and it stays there after the game closes. A clipboard history, such as
-  Windows' (and its sync between devices, when turned on), can keep it longer. Copy something else over it if that
-  matters to you.
 1. Multiplayer, **Join a race** (or **Watch a race**), connection type **INTERNET**.
 2. Fill in **HOST IP**, **PORT** (9496 unless the host says otherwise) and **KEY**. Pasting a whole line
    `IP:PORT#KEY` into any field fills all three.
 3. Choose **CONNECT**.
 
-The key is never written to disk, and only its last 4 characters are shown. Type or paste it in this screen, not on a
-command line: on a shared computer, other users can see a command line.
+The key is never written to disk, it is wiped from memory when you leave the Multiplayer screens, and only its last 4
+characters are shown. Type or paste it in this screen, not on a command line: on a shared computer, other users can see
+a command line.
 
 #### Opening the port on the host's router
 
 Joiners do not need to change anything on their routers. The host does this once, and undoes it after playing:
 
-1. Find the host computer's local address (it usually starts with `192.168.` or `10.`):
+1. Find the host computer's local address: the Host a race screen shows it as **HOST IP** (it usually starts with
+   `192.168.` or `10.`). The system's settings show it too:
    - Windows: Settings, Network & internet, your connection (Wi-Fi or Ethernet), Properties: **IPv4 address**.
    - macOS: System Settings, Wi-Fi (or Network), Details on your network: **IP address**.
    - Linux: `ip -4 addr` in a terminal.
@@ -267,8 +246,8 @@ Joiners do not need to change anything on their routers. The host does this once
 5. Find your public IP address: the router's status page shows it (WAN or Internet address), or search the web for
    "what is my IP". Send it to the joiners with the invitation.
 
-If you changed the port under **Internet**, forward that port instead of 9496, and send it in the invitation. (The
-advanced option `--net-port N` sets the port of every race of that run.)
+If you changed the **INTERNET** port on the Host a race screen, forward that port instead of 9496, and send it in the
+invitation. (The advanced option `--net-port N` sets the port of every race of that run.)
 
 When you have finished, delete the rule on the router.
 
