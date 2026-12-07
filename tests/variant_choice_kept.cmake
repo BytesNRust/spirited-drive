@@ -7,25 +7,27 @@
 # mirror and the rally for every track after it.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 # no Esc on the title: the walk waits for Game Mode's mark from its start (see menu_music_kept.cmake)
+# every click and pointer move already waits for a screen still for 0.7 s (TNFS_INPUT_SETTLE; it was 1.5 s), so their own delays are short; only the
+# Escape, a key, which waits for nothing, keeps its 3 s (73 s to 50 s in release, 83 s to 60 s in ASan)
 set(step 60)
-set(next_track "300:MOUSE:390:455,300:CLICK:390:455,2000:MOUSE:330:405")
-set(card_right "1500:CLICK:543:317")
+set(next_track "300:MOUSE:390:455,300:CLICK:390:455,300:MOUSE:330:405")
+set(card_right "300:CLICK:543:317")
 set(script "0:WAIT:mark:screen=game_mode:150,300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
 set(script "${script},500:TEXT:R,500:ENTER,0:WAIT:mark:screen=central:${step}")
 # the track screen: three tracks on (Coastal to Autumn Valley), the three switches on, Done
 set(script "${script},300:CLICK:400:320,0:WAIT:mark:screen=track_select:${step},${next_track},${next_track},${next_track}")
-set(script "${script},1200:CLICK:150:281,1200:CLICK:150:304,1200:CLICK:150:327,1500:CLICK:40:455,0:WAIT:MIRROR+REVERSE+RALLY:${step}")
+set(script "${script},300:CLICK:150:281,300:CLICK:150:304,300:CLICK:150:327,300:CLICK:40:455,0:WAIT:MIRROR+REVERSE+RALLY:${step}")
 # Options and back
-set(script "${script},4000:CLICK:215:450,0:WAIT:mark:screen=options:${step},3000:ESC,4000:MOUSE:600:470")
+set(script "${script},300:CLICK:215:450,0:WAIT:mark:screen=options:${step},3000:ESC,300:MOUSE:600:470")
 # the card on to Lost Vegas (Autumn Valley, 5, 6, 7, 8), then back one
-set(script "${script},${card_right},${card_right},${card_right},${card_right},0:WAIT:mark:card=8 :${step},1500:CLICK:348:317")
+set(script "${script},${card_right},${card_right},${card_right},${card_right},0:WAIT:mark:card=8 :${step},300:CLICK:348:317")
 set(script "${script},0:WAIT:mark:card=7 :${step},0:WAIT:mark:never:3")
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref" "${WORK}/mods")
 file(WRITE "${WORK}/user/port.cfg" "profile=restomod\n")
 file(WRITE "${WORK}/user/restomod.cfg" "no_movies=1\nlight_time=dawn\n")
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
-                        TNFS_INPUT_SETTLE=1500 "TNFS_INPUT_SCRIPT=${script}"
+                        TNFS_INPUT_SETTLE=700 "TNFS_INPUT_SCRIPT=${script}"
                         ${TNFS} --data ${REPO}/original --mods ${WORK}/mods --user ${WORK}/user
                 WORKING_DIRECTORY "${REPO}" RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT 280)
 if(err MATCHES "AddressSanitizer|runtime error")
