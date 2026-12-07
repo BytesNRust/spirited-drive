@@ -85,6 +85,9 @@ void own_title_text(void *ctx, const char *text, int32_t x, int32_t y);
 void own_header_text(void *ctx, const char *text, int32_t x, int32_t y, int32_t width);
 void glue_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas);  /* 0042a680 */
 void glue_replay_box(char *name, uint8_t *config);                  /* 0042a9f8 */
+/* port (online): the internet race this machine hosts: its invitation (link_game_invitation) shown in a box and put on the clipboard,
+ * "mark:invitation copied=N" in the log, never the key; nothing when no such race is hosted */
+void menu_glue_invitation(void *ctx);
 
 /* 00408724's words, Control Central's aligned copies of config.dat's shorts, and its 00465ec8 */
 typedef struct ShowcaseGlue {

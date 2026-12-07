@@ -1,5 +1,6 @@
 /* Control Central (00432ff4): the pointer picks the item and its arrow (00433301..00433cc6). */
 #include "game/frontend/central_run.h"
+#include "game/frontend/central_invite.h"
 #include "game/frontend/tournament_car.h"
 
 static int in(CentralRun *r, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
@@ -98,6 +99,8 @@ void central_follow(CentralRun *r)
         set_item(r, CC_RACE);
     } else if (in(r, 0x151, 0x20b, 0xdb, 0xf6) && (race == 3 || race == 2) && st->lost != 0) {
         set_item(r, CC_PLAYERS);
+    } else if (central_invite_hit(r)) {   /* port (online): before the panel, whose last box it may stand in */
+        set_item(r, CC_INVITE);
     } else if (in(r, 0, 0x280, 0, 0x38) && st->lost != 0) {
         players(r);
     } else {

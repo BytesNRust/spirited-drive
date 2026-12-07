@@ -93,7 +93,7 @@ static int16_t up(CentralRun *r)
     case CC_OPTIONS: case CC_CHAT: case CC_CANCEL:
         if (st->lost != 0 && st->view_only != 0) return race == 1 ? r->item : CC_PLAYERS;
         return st->lost == 0 || st->e7b != 0 ? CC_RACE_TYPE : CC_CAR;
-    case CC_NONE: return CC_CAR;
+    case CC_NONE: case CC_INVITE: return CC_CAR;   /* port: INVITE... as no item */
     default: return r->item;
     }
 }
@@ -114,7 +114,7 @@ static int16_t down(CentralRun *r)
         if (st->view_only != 0) return *st->net_self != 0 ? CC_PLAYERS : CC_OPPONENT;
         if (race == 1) return CC_CAR;
         return *st->net_self != 0 && (st->net_host == 0 || race == 3) ? CC_PLAYERS : CC_OPPONENT;
-    case CC_NONE: return CC_CAR;
+    case CC_NONE: case CC_INVITE: return CC_CAR;   /* port: INVITE... as no item */
     default: return r->item;
     }
 }

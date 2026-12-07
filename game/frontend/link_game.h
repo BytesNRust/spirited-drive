@@ -15,6 +15,7 @@
 #include "game/race/race_net_services.h"
 #include "game/race/race_state.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct LinkGame {
@@ -80,6 +81,11 @@ enum { LINK_INTERNET_PORT = 9496 };
  * encrypted internet race on `port` (on --net-port's instead, when it was given); with NULL the LAN's race on the port link_game_init bound. A service open in another way is closed
  * first; one already open this way stays. 0, and nothing changed, when the command line's key (link_game_host_key) rules. */
 int link_game_host_mode(uint16_t port, const uint8_t *key);
+
+/* port: the internet race this machine hosts (link_game_host_mode's key): its invitation, "Port: N   Key: K", into `out` (n bytes);
+ * 0, and `out` empty, when no such race is hosted. The caller wipes it (crypto_wipe) when done. */
+int link_game_invitation(char *out, size_t n, int german);
+int link_game_inviting(void);   /* 1 when link_game_invitation has one */
 
 /* port: the player's saved address ("a.b.c.d:port", net_address.h; "" or NULL none) is asked too, by every search from now on, beside the
  * direct hosts of link_game_init; a search under way asks it at its next ask. An invitation line ("a.b.c.d:port#KEY", the Internet game

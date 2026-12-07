@@ -6,6 +6,7 @@
 
 enum {
     CC_OPPONENT, CC_CAR, CC_TRACK, CC_RACE_TYPE, CC_RACE, CC_OPTIONS, CC_CHAT, CC_CANCEL, CC_NONE, CC_PLAYERS,
+    CC_INVITE,   /* port (online): the INVITE... button (central_invite.h), the pointer's only */
     CC_ITEMS
 };
 

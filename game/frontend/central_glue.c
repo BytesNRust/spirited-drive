@@ -495,10 +495,20 @@ static void art_free(void *ctx)
 /* Control Central holds 0052b316 and 004f81d2 as values, but in the original they are live words that 004104d0
  * changes (its 004465e4 rebuilds the seats as machines join): read again after each call while Central runs */
 static ControlCentralState *central_state;
+
+/* test harness only: TNFS_FAKE_PANEL_PLAYERS=N (2..8) shows N boxes on the players' panel however many joined, for a capture of a full one */
+static int16_t panel_players(void)
+{
+    const int16_t humans = link_humans();
+    const char *fake = getenv("TNFS_FAKE_PANEL_PLAYERS");
+    const int n = fake != NULL ? atoi(fake) : 0;
+    return n > humans && n <= 8 ? (int16_t)n : humans;
+}
+
 void cg_net_service(void *ctx)
 {
     (void)ctx, link_sync();
-    if (central_state != NULL) central_state->view_only = link_view_only(), central_state->players = link_humans();
+    if (central_state != NULL) central_state->view_only = link_view_only(), central_state->players = panel_players();
 }
 /* 004baf44..: the codes' letters with 0x63 added, NUL after each; 004baf90..: each one's position, in
  * ControlCentral's order (00434d69..00434f93 pass them in pairs); LUNAR's (004baf7f, 004bafac) is not stepped there */
@@ -1027,6 +1037,14 @@ void glue_settings_to_config(void)
     cg_level_to_image();
 }
 
+/* port (online): Control Central's INVITE... button (central_invite.h) */
+static int32_t cg_invite(void *ctx, int32_t show)
+{
+    if (!show) return link_game_inviting();
+    menu_glue_invitation(ctx);
+    return 1;
+}
+
 int32_t glue_central(void)
 {
     static const ControlCentralOps OPS = {
@@ -1037,7 +1055,7 @@ int32_t glue_central(void)
         key_down, activate, net_start, click, kick, music_fade_out, fade_out, music_end, music_start, showcase,
         music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, track_select, art_free, options,
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
-        cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, showcase_carousel, cg_track_page, showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay };
+        cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, showcase_carousel, cg_track_page, showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay, cg_invite };
     link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
     load();
     ControlCentralState st = {
@@ -1047,7 +1065,7 @@ int32_t glue_central(void)
         &cg_g.unlock_level, &cg_g.unlock_m, &cg_g.unlock_r, &cg_g.lost_vegas, &cg_g.vegas_cheat, &cg_g.net_player, &cg_g.net_player_was,
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
-        link_humans(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &central_edition,
+        panel_players(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &central_edition,
         &restomod_flag, &central_left, &warrior_host_flag };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };

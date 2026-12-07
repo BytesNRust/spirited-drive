@@ -6,8 +6,8 @@
 #include <string.h>
 #include "game/sys/port_log.h"
 
-const int16_t CENTRAL_X[CC_ITEMS] = { 482, 175, 444, 211, 45, 228, 400, 570, 0, 372 };
-const int16_t CENTRAL_Y[CC_ITEMS] = { 158, 197, 318, 349, 454, 454, 454, 454, 0, 225 };
+const int16_t CENTRAL_X[CC_ITEMS] = { 482, 175, 444, 211, 45, 228, 400, 570, 0, 372, 560 };   /* port: INVITE... last */
+const int16_t CENTRAL_Y[CC_ITEMS] = { 158, 197, 318, 349, 454, 454, 454, 454, 0, 225, 42 };
 const int16_t CENTRAL_TOURNAMENT_CAR[10] = { 0, 3, 6, 0, 3, 3, 6, 6, 7, 3 };
 
 void central_move(CentralRun *r)
