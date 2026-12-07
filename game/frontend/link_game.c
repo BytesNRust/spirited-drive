@@ -214,13 +214,14 @@ int32_t link_write(uint32_t link, const uint8_t *data, int32_t size)
     NetPacketHandle *const h = &L->handles[i];
     static int given_up[RACE_NET_ENTRIES];   /* the link's wait ran out: its sends fail at once until its window has room */
     if (net_packet_room(h)) given_up[i] = 0;
-    else if (h->open != 0) {
+    /* inside the runtime's service (rt.serving) link_service does nothing: a wait there would spin to its limit, so it fails at once too */
+    else if (h->open != 0 && !L->rt.serving) {
         const NetRoomWaitOps ops = { h, window_room, window_service, window_sleep, window_now };
         uint32_t waited = 0;
         const int was = given_up[i];
         const NetRoomResult r = net_room_wait(&ops, &link_busy, &given_up[i], NET_ROOM_WAIT_LIMIT_MS, &waited);
         if (waited > NET_ROOM_WAIT_LOG_MS) port_log("net: waited %u ms for a link's window\n", (unsigned)waited);
-        if (r == NET_ROOM_TIMED_OUT && !was) port_log("net: race given up: a link's window stayed full\n");
+        if (r == NET_ROOM_TIMED_OUT && !was) port_log("net: link %d's window stayed full for %u ms: its send fails\n", i, (unsigned)waited);
     }
     return net_runtime_send(&L->rt, h, data, (uint32_t)size);
 }
