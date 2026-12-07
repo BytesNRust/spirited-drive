@@ -14,7 +14,7 @@ In the menus:
 1. Game Mode: **Multiplayer**, and enter your name. If the network port cannot be
    opened (another copy of the game is running, say), the game says so there.
 2. The Multiplayer screen has three choices:
-   - **Host a race**: under the tile, choose the connection type (**LAN** or **INTERNET**); **HOST IP** shows this
+   - **Host a race**: on its screen, choose the connection type (**LAN** or **INTERNET**); **HOST IP** shows this
      machine's local IP, and **PORT** the port the race opens on (LAN 9495, INTERNET 9496 by default; each type keeps
      the one you type, from 1024 to 65535, in the player folder: `net_host_port_lan.txt`, `net_host_port.txt`). On
      INTERNET the screen reminds you to forward that UDP port on your router to **HOST IP**; your public IP is the one

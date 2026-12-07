@@ -9,8 +9,9 @@
 typedef struct HostGlueOps {
     void (*backdrop)(void *ctx, int cancel_lit);   /* the screen's picture with the chosen tile, on the screen picture, not shown */
     void (*present)(void *ctx);                    /* the screen picture shown */
-    /* HOST RACE: the race opened on `port`, internet 1 with a key: 1 opened (the port is then saved for the type), 0 not */
-    int (*open)(void *ctx, int internet, uint16_t port);
+    /* HOST RACE: the race opened on `port`, internet 1 with a key: the port it is bound to (--net-port's, when given, overrules `port`),
+     * 0 not opened. `port` is saved for the type only when the race is bound to it */
+    int32_t (*open)(void *ctx, int internet, uint16_t port);
     void *ctx;
 } HostGlueOps;
 
