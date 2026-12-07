@@ -7,8 +7,8 @@
 #include "formats/fsh.h"
 #include "game/frontend/config_bgnd.h"
 #include "game/frontend/content_dialog_glue.h"
+#include "game/frontend/join_glue.h"
 #include "game/frontend/link_game.h"
-#include "game/frontend/net_address_saved.h"
 #include "game/frontend/mode_choices.h"
 #include "game/frontend/net_journey.h"
 #include "game/frontend/net_return.h"
@@ -250,55 +250,57 @@ static void info(void *ctx, NetBoxInfo what)
     text_select(TEXT_CREAM);
 }
 
-/* join by address: above the games list, right of the Join a race tile, the line; under the box's frame, the list's caption placed as the
- * captions under Control Central's cards (OPPONENT, LOCATION: 3 pixels in from the card's left, 3 under its frame) */
-enum { ADDRESS_X = 360, ADDRESS_Y = 114, CAPTION_X = 361, CAPTION_Y = 376 };
-
-static void address_line(void *ctx, int lit)
-{
-    (void)ctx;
-    text_select(lit ? TEXT_YELLOW : TEXT_CREAM);
-    text_draw_smooth(net_text_of(NET_TEXT_ADDRESS, resource_german()), ADDRESS_X, ADDRESS_Y, 1, 1);
-    text_draw_header_plain(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), CAPTION_X, CAPTION_Y, UI_HEADER_NUM, UI_HEADER_DEN);
-    text_select(TEXT_CREAM);
-}
-
-/* its dialog: the saved address (the one kept) is the field's start; what is taken is kept and searched with the broadcast at once, an
- * empty line forgets it */
-static int address(void *ctx)
-{
-    (void)ctx;
-    char kept[NET_ADDRESS_TEXT], taken[NET_ADDRESS_TEXT];
-    net_address_saved_get(kept);
-    if (!glue_address_box(kept, taken)) return 0;
-    if (!net_address_saved_set(taken)) port_log("net: the address could not be kept\n");
-    link_game_saved_host(taken);
-    return 1;
-}
+/* under the box's frame, the list's caption placed as the captions under Control Central's cards (OPPONENT, LOCATION: 3 pixels in from the
+ * card's left, 3 under its frame) */
+enum { CAPTION_X = 361, CAPTION_Y = 376 };
 
 static uint32_t now(void *ctx) { (void)ctx; return timer_ticks(); }
 static void forget(void *ctx) { (void)ctx; pointer_forget_presses(); }
 
 /* --- the journeys --- */
 
-static int pick_race(void *ctx, int watching, NetPick *pick)
+/* SEARCH RACES: the games box over the Join screen as it is, the list's caption under it */
+static int box_pick(void *ctx, int watching, NetPick *pick)
 {
     Net *const n = ctx;
     const NetHostOps ops = {
         picture_new, select_picture, picture_shape, grab, games, clip, move_to, ticks, in_rect, sound, deadline_set,
         shape, blit_own, style, width, fit, blit_masked, blit_at, NULL, select_default, nothing, nothing, flip,
         show, deadline_passed, buttons, activate, music, key, click, off, picture_free, NULL, NULL,
-        cover_new, status, players_fetch, info, now, forget, address_line, address, cancel, n };
-    compose(n, n->chosen, n->chosen);
+        cover_new, status, players_fetch, info, now, forget, NULL, NULL, cancel, n };
+    compose(n, n->chosen, n->chosen);   /* the Join form put away while the box is down: under the tile go the box's racers and what to check */
+    ea_select(ea_screen());
+    cancel(n, 0);
+    text_draw_header_plain(net_text_of(NET_TEXT_LIST_TITLE, resource_german()), CAPTION_X, CAPTION_Y, UI_HEADER_NUM, UI_HEADER_DEN);
+    ea_select_default();
     present();
     link_game.view = (int16_t)(watching != 0);
     NetHostState st = { ea_screen(), n->active_word, 0, link_game.view, 0, 0, n->bank, frontend_player_name, 1, pick, (int16_t)link_protocol() };
     n->players = NULL;
     int16_t *const was = pointer_bind_active(&st.pointer_active);
+    port_log("mark:screen=net_box\n");   /* port (test harness): the walks wait for it */
     const int32_t picked = net_host_join(&st, &ops);
     pointer_bind_active(was);
     n->active_word = st.pointer_active;
     return picked != 0;
+}
+
+static void join_backdrop(void *ctx, int cancel_lit)
+{
+    Net *const n = ctx;
+    compose(n, n->chosen, n->chosen);
+    ea_select(ea_screen());
+    cancel(n, cancel_lit);
+    ea_select_default();
+}
+
+static void join_present(void *ctx) { (void)ctx; present(); }
+
+/* Join a race and Watch a race: the screen of the connection type, the host's address and SEARCH RACES / CONNECT (join_glue.h) */
+static int pick_race(void *ctx, int watching, NetPick *pick)
+{
+    const JoinGlueOps ops = { join_backdrop, join_present, box_pick, ctx };
+    return join_glue_pick(watching, &ops, pick);
 }
 
 /* the attempt under way, for what net_journey turns away before joining */

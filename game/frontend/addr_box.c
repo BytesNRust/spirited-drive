@@ -3,6 +3,7 @@
 
 #include "game/frontend/addr_entry.h"
 #include "game/platform/platform.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -45,13 +46,16 @@ static void draw(const AddrBoxOps *o, Box *b)
     d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, view, FIELD_X0 + FIELD_PAD, FIELD_TEXT_Y, 1, 1);
     snprintf(before, sizeof before, "%.*s", col, view);   /* the caret between the cells before it and the one it is on */
     d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, "_", FIELD_X0 + FIELD_PAD + d->text_width(d->ctx, before, 1, 1), FIELD_TEXT_Y, 1, 1);
+    crypto_wipe(view, sizeof view);   /* the field may hold a key: no copy of it is left on the stack */
+    crypto_wipe(before, sizeof before);
     if (b->banner[0] != '\0') centred(d, DIALOG_YELLOW | DIALOG_PLAIN, b->banner, NOTE_Y, 1, 1);
     d->show(d->ctx);
 }
 
-/* the line's own meaning when Enter is pressed: 1 taken (out set), 0 not an address */
-static int take(const Box *b, char out[NET_ADDRESS_TEXT])
+/* the line's own meaning when Enter is pressed: 1 taken (out set), 0 not an address (or not what the field's rule takes) */
+static int take(const AddrBoxOps *o, const Box *b, char out[NET_ADDRESS_TEXT])
 {
+    if (o->take != NULL) return o->take(o->ctx, b->entry.text, (size_t)b->entry.len, out) != 0;
     if (net_address_parse(b->entry.text, (size_t)b->entry.len, out)) return 1;
     for (int i = 0; i < b->entry.len; i++)
         if (b->entry.text[i] != ' ') return 0;
@@ -63,11 +67,9 @@ static void paste(const AddrBoxOps *o, Box *b)
 {
     char text[CLIP_MAX];
     text[0] = '\0';
-    if (o->clipboard == NULL || o->clipboard(o->ctx, text, sizeof text) == 0 || addr_entry_paste(&b->entry, text) == 0) {
-        b->banner = o->no_clipboard;
-        return;
-    }
-    b->banner = "";
+    const int pasted = o->clipboard != NULL && o->clipboard(o->ctx, text, sizeof text) != 0 && addr_entry_paste(&b->entry, text) != 0;
+    crypto_wipe(text, sizeof text);   /* a pasted key is kept only in the field */
+    b->banner = pasted ? "" : o->no_clipboard;
 }
 
 /* one code of the typed text on the box: 1 when it closes the dialog taken (out set), -1 when it leaves, 0 otherwise */
@@ -76,7 +78,7 @@ static int step(const AddrBoxOps *o, Box *b, uint32_t code, char out[NET_ADDRESS
     switch (code) {
     case PLATFORM_TEXT_ESCAPE: return -1;
     case PLATFORM_TEXT_ENTER:
-        if (take(b, out)) return 1;
+        if (take(o, b, out)) return 1;
         b->banner = o->not_address;
         return 0;
     case PLATFORM_TEXT_BACKSPACE: addr_entry_backspace(&b->entry); break;
@@ -112,5 +114,6 @@ int addr_box(const AddrBoxOps *o, const char *start, char out[NET_ADDRESS_TEXT])
     }
     o->draw->close(o->draw->ctx);
     if (result < 0) out[0] = '\0';
+    crypto_wipe(&b, sizeof b);   /* the typed line, a key's too */
     return result > 0;
 }

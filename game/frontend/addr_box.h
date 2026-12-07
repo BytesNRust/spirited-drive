@@ -16,6 +16,9 @@ typedef struct {
     size_t (*clipboard)(void *ctx, char *out, size_t n);   /* the clipboard's text into out (n bytes, terminated): its length, 0 for none */
     const char *title, *not_address, *no_clipboard;   /* the words, in the player's language */
     void *ctx;
+    /* port (the Join screen's fields): the field's own rule, NULL for the address's. The whole line, empty included: 1 taken (out what to
+     * keep, terminated), 0 refused (the line stays, with not_address) */
+    int (*take)(void *ctx, const char *text, size_t n, char out[NET_ADDRESS_TEXT]);
 } AddrBoxOps;
 
 /* `start` (NULL: empty) is the field's first text. 1: taken, out the canonical "a.b.c.d:port", or "" when the line was left empty (forget the

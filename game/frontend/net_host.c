@@ -85,7 +85,9 @@ static int on_cancel(const Box *b, const NetHostOps *o)
 /* port: the address line's spot (the item NEW's in the join box) and the rectangle that takes a click */
 enum { ADDR_SPOT_X = 366, ADDR_SPOT_Y = 124, ADDR_X0 = 356, ADDR_X1 = 560, ADDR_Y0 = 114, ADDR_Y1 = 136,
        ADDR_PIC_X = 320, ADDR_PIC_Y = 112, ADDR_PIC_W = 320, ADDR_PIC_H = 48,
-       FOOT_PIC_X = 358, FOOT_PIC_Y = 374, FOOT_PIC_W = 210, FOOT_PIC_H = 30 };   /* the line above the games list, right of the tile, and the list's caption at the box's foot */
+       FOOT_PIC_X = 358, FOOT_PIC_Y = 374, FOOT_PIC_W = 210, FOOT_PIC_H = 30 };
+/* port (owner's Join redesign): while the join box is open the pointer stays on the box and the screen's CANCEL, as Load replay's */
+enum { JOIN_CLIP_X0 = 358, JOIN_CLIP_Y0 = 160, JOIN_CLIP_X1 = 620, JOIN_CLIP_Y1 = 456 };   /* the line above the games list, right of the tile, and the list's caption at the box's foot */
 
 static void move_to(const Box *b, const NetHostOps *o)
 {
@@ -511,7 +513,10 @@ int32_t net_host_join(NetHostState *st, const NetHostOps *ops)
     }
     if (b.games->count != 0) b.selected = b.previous = 1, port_log("mark:game_listed\n");
     if (!st->join_only) ops->clip(ops->ctx, 0x166, 0xa0, 0x237, 0x176);
-    else b.empty_since = ops->now(ops->ctx);
+    else {
+        b.empty_since = ops->now(ops->ctx);
+        if (b.footer) ops->clip(ops->ctx, JOIN_CLIP_X0, JOIN_CLIP_Y0, JOIN_CLIP_X1, JOIN_CLIP_Y1);   /* port: the pointer kept to the box and CANCEL */
+    }
     move_to(&b, ops);
     ops->ticks(ops->ctx);
     while (!b.done) {

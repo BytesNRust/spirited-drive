@@ -5,6 +5,7 @@
 #include "game/frontend/config.h"
 #include "game/frontend/frontend_loop.h"
 #include "game/frontend/intro_glue.h"
+#include "game/frontend/join_glue.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/menu_glue.h"
@@ -66,6 +67,7 @@ static int32_t glue_main_menu(void *ctx)
     mode_own_again();
     const int back = back_from_link_game();
     if (back >= 0) return back;
+    join_glue_forget();   /* port: out of the network's screens, the Join screen's key wiped */
     if (!started) {
         started = 1;
         const int32_t state = glue_start_screen(port_extras_load().start);

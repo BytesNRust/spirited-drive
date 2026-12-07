@@ -12,7 +12,7 @@ typedef enum {
 } JoinItem;
 
 /* the layout, 640 x 480: labels at JOIN_LABEL_X, values (and CONNECT) at JOIN_VALUE_X, a row's top JOIN_ROW_TOP + JOIN_ROW_STEP * row */
-enum { JOIN_LABEL_X = 28, JOIN_VALUE_X = 196, JOIN_VALUE_RIGHT = 344, JOIN_ROW_TOP = 280, JOIN_ROW_STEP = 34, JOIN_ROW_H = 22 };
+enum { JOIN_LABEL_X = 28, JOIN_VALUE_X = 220, JOIN_VALUE_RIGHT = 344, JOIN_ROW_TOP = 262, JOIN_ROW_STEP = 30, JOIN_ROW_H = 20 };
 
 typedef struct JoinRect {
     int16_t x, y, w, h;
@@ -37,7 +37,8 @@ typedef struct JoinScreenOps {
     void (*idle)(void *ctx);
     void (*forget)(void *ctx);                    /* the presses made before now let go */
     void (*type)(void *ctx, int internet);        /* the connection type changed */
-    void (*edit)(void *ctx, JoinItem field);      /* HOST IP, PORT or KEY: its dialog (Enter writes, Escape keeps the value) */
+    /* HOST IP, PORT or KEY: its dialog (Enter writes, Escape keeps the value); the type after it (a pasted IP:PORT#KEY is INTERNET's) */
+    int (*edit)(void *ctx, JoinItem field, int internet);
     /* SEARCH RACES (the games box) or CONNECT: not 0 a race joined (to the race); 0 back here, what went wrong said by it */
     int32_t (*search)(void *ctx);
     int32_t (*connect)(void *ctx, int internet);

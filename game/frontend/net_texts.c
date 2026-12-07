@@ -40,11 +40,27 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_ADDRESS_TITLE] = { "Join by address", "Per Adresse beitreten" },
     [NET_TEXT_NOT_ADDRESS] = { "Not an address: use IP or IP:PORT.", "Keine Adresse: IP oder IP:PORT." },
     [NET_TEXT_NO_CLIPBOARD] = { "No clipboard here.", "Keine Zwischenablage." },
+    [NET_TEXT_CONNECTION_TYPE] = { "CONNECTION TYPE", NULL },
+    [NET_TEXT_LAN] = { "LAN", NULL },
+    [NET_TEXT_INTERNET] = { "INTERNET", NULL },
+    [NET_TEXT_HOST_IP] = { "HOST IP", NULL },
+    [NET_TEXT_PORT] = { "PORT", NULL },
+    [NET_TEXT_KEY] = { "KEY", NULL },
+    [NET_TEXT_SEARCH_RACES] = { "SEARCH RACES", NULL },
+    [NET_TEXT_CONNECT] = { "CONNECT", NULL },
+    [NET_TEXT_NOT_IP] = { "Not an IP: as 192.168.1.20.", NULL },
+    [NET_TEXT_NOT_PORT] = { "Not a port: 1 to 65535.", NULL },
+    [NET_TEXT_NOT_KEY] = { "Not a key: 16 letters and digits.", NULL },
+    [NET_TEXT_TYPE_IP] = { "Type the host's IP first.", NULL },
+    [NET_TEXT_CONNECTING] = { "Connecting...", NULL },
+    [NET_TEXT_NOT_THERE] = { "No race at that address.", NULL },
+    [NET_TEXT_NOT_THERE_CHECK] = { "Check the IP, the port, the key.", NULL },
 };
 
 const char *net_text_of(NetText id, int german)
 {
-    return id < NET_TEXT_COUNT ? TEXTS[id][german != 0] : "";
+    if (id >= NET_TEXT_COUNT) return "";
+    return TEXTS[id][german != 0] != NULL ? TEXTS[id][german != 0] : TEXTS[id][0];   /* port: no German yet: the English */
 }
 
 void net_text_named(NetText id, int german, const char *name, char *out, size_t size)
