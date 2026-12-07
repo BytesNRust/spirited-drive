@@ -43,7 +43,7 @@ walk() {
 # one session (one boot): Options > Graphics, Escape held: back on Options; a click on Graphics opens it again. Then Escape twice to Control Central, and
 # Track card > Best Times, Escape held: back on the card; a click on Best Times opens it again
 graphics="$(click 215 450),$(wait_for options),$(click 80 250),$(wait_for graphics),300:MOUSE:330:405,1000:ESC,$(click 80 250),$(wait_for graphics)"
-back="2500:ESC,3000:ESC,0:WAIT:mark:car=:$step"   # Options logs no mark again as Graphics closes, nor Control Central its screen= as Options does: its card logs the car
+back="1000:ESC,0:ELSE:ESC:2,0:WAIT:mark:car=:$step"   # Options logs no mark again as Graphics closes, nor Control Central its screen= as Options does: its card logs the car; Escape leaves Graphics, and Options' Escape goes only when that mark has not come 2 s on
 best="$(click 400 320),$(wait_for track_select),$(click 560 460),$(wait_for best_times),300:MOUSE:330:405,1000:ESC,$(click 560 460),$(wait_for best_times)"
 walk held "$to_central,$graphics,$back,$best" graphics best_times
 [ $failures -eq 0 ] || exit 1
