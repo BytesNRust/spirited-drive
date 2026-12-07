@@ -136,6 +136,9 @@ DriveTold track_viewer_drive_told(void);
 /* port: the race's screen width (640, or the wide screen's 854 / 1120 while a race draws wide) */
 int drive_screen_width(void);
 
+/* port (dep59 Lunar, 0.15.1): 1 while the race is the moon's (Lunar Springs' look, a replay's included): its pause menu's map is grey */
+int drive_moon_race(void);
+
 /* port (light_edit): the race's dry zones made again from the places file (the editor saw it change); 1 when made */
 int drive_wet_reload(void);
 

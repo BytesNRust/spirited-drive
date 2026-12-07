@@ -2,14 +2,15 @@
 # Lunar Springs from the menus (dep59 Lunar L9), in Restomod with the moon on, by the game's own marks (every WAIT's text under 32 bytes):
 #   race         Control Central, the right arrow three times to Lunar's track screen, a lap with the autopilot, the circuit results, the totals
 #                and Control Central again; the records written are Lunar's (race_records_tracks2.dat holds the id "lunar")
+#   pause        a race on Lunar, Esc: the pause menu's map is Rusty's in greys (the moon's), not the desert's oranges
 #   best_times   Lunar's track screen, its Best Times: the screen opens and the walk reaches its end; a picture is saved
-# usage: lunar_menus.sh TNFS ORIGINAL_DIR [PART...]   (no PART: race best_times). KEEP=1 keeps the scratch folder.
+# usage: lunar_menus.sh TNFS ORIGINAL_DIR [PART...]   (no PART: race pause best_times). KEEP=1 keeps the scratch folder.
 set -u
 abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the game runs from the scratch folder
 tnfs=$(abs "$1")
 orig=$(abs "$2")
 shift 2
-parts=${*:-race best_times}
+parts=${*:-race pause best_times}
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI in $orig"; exit 77; }
 work=$(mktemp -d)
 trap '[ -n "${KEEP:-}" ] && echo "kept $work" >&2 || find "$work" -delete' EXIT
@@ -49,6 +50,30 @@ for part in $parts; do
         no_script_fault race
         for m in results=circuit results=best_totals; do log | grep -aq "mark:$m" || fail "race: no mark $m"; done
         [ -f "$work/user/race_records_tracks2.dat" ] && grep -aq "lunar" "$work/user/race_records_tracks2.dat" || fail "race: no Lunar record under the id lunar"
+        ;;
+    pause)
+        sc="$(to_track_select),$(click 30 455),$(wf 'car=' ),$(click 40 450),$(wf race_keys 90000),3000:ESC,$(wf race_menu 60000),1500:SHOT:pause,0:WAIT:mark:walk_end:1"
+        play "$sc"
+        no_script_fault pause
+        [ -s "$work/shots/pause.ppm" ] || fail "pause: no picture saved"
+        log | grep -aq "could not be made grey" && fail "pause: the map was not made grey"
+        # the map's box (the picture is the window's, twice 640 x 480): Rusty's desert oranges gone, the moon's greys
+        orange=$(python3 -I - "$work/shots/pause.ppm" <<'PY'
+import sys
+d = open(sys.argv[1], 'rb').read()
+head = d.split(b'\n', 3)
+w, h = map(int, head[1].split())
+px = head[3]
+sx, sy = w / 640, h / 480
+n = 0
+for y in range(int(100 * sy), int(375 * sy)):
+    for x in range(int(325 * sx), int(605 * sx)):
+        r, g, b = px[3 * (y * w + x):3 * (y * w + x) + 3]
+        n += r > 80 and r > g + 40 and g > b + 15
+print(n)
+PY
+)
+        [ "${orange:-x}" -lt 2000 ] 2>/dev/null || fail "pause: the map is in Rusty's desert colours ($orange orange pixels)"
         ;;
     best_times)
         sc="$(to_track_select),$(click 560 460),$(wf screen=best_times),300:MOUSE:5:475,1500:SHOT:btlunar,0:WAIT:mark:walk_end:1"

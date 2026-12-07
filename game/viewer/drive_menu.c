@@ -4,6 +4,7 @@
 #include "viewer/drive_audio.h"
 #include "viewer/track_viewer.h"
 #include "game/frontend/link_game.h"
+#include "game/frontend/lunar_pause.h"
 #include "game/frontend/net_others.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/config.h"
@@ -15,6 +16,7 @@
 #include "game/viewer/drive_chat.h"
 #include "game/race/race_camera.h"
 #include "game/race/race_chase.h"
+#include "game/race/lunar_springs.h"
 #include "game/race/race_menu.h"
 #include "game/race/race_replay_seek.h"
 #include "game/race/race_sound.h"
@@ -27,6 +29,7 @@
 #include "game/sys/timer.h"
 #include "game/sys/video.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -42,6 +45,8 @@ typedef struct {
     uint32_t clock_ms;          /* where 004bb8dc's ticks were last counted */
     int port_keys_marked;       /* port (test harness): mark:race_menu logged, once each time the menu opens */
     uint32_t stood_in;          /* port: the players stood in when the menu opened (bit per player) */
+    uint8_t *pause;             /* port (lunar_pause.h): the pause art as last loaded, its bytes; the map loaded after it is made grey on the moon */
+    size_t pause_size;
 } MenuCtx;
 
 /* Ticks at TICK_HZ since *since (moved on by the ticks counted) */
@@ -186,20 +191,43 @@ static void music(void *ctx, const char *name)
     drive_audio_music_play(name);
 }
 
+/* port (dep59 Lunar): `name` is Rusty Springs' map, the one the moon's race shows */
+static int rusty_map(const char *name)
+{
+    char rusty[RACE_MENU_NAME];
+    snprintf(rusty, sizeof rusty, "check/%s.qfs", race_menu_track_names[LUNAR_TRACK_RUSTY] != NULL ? race_menu_track_names[LUNAR_TRACK_RUSTY] : "");
+    return strcmp(name, rusty) == 0;
+}
+
 /* port: a bank the menu cannot read within its bytes (shape_bank_valid) is refused as a missing one */
 static uint8_t *load(void *ctx, const char *name)
 {
-    (void)ctx;
+    MenuCtx *c = ctx;
     size_t size = 0;
     uint8_t *bank = resource_load_art(name, &size);
-    if (bank == NULL || shape_bank_valid(bank, size)) return bank;
-    port_log("drive_menu: %s is not a shape bank the game can read\n", name);
-    resource_free(bank);
-    return NULL;
+    if (bank != NULL && !shape_bank_valid(bank, size)) {
+        port_log("drive_menu: %s is not a shape bank the game can read\n", name);
+        resource_free(bank);
+        bank = NULL;
+    }
+    /* port (dep59 Lunar, 0.15.1): race_menu.c loads the pause art, then the track's map; on the moon Rusty's map is made grey, its
+     * greys in the art's palette (lunar_pause.h) */
+    if (strcmp(name, "check/pause.fsh") == 0) {
+        c->pause = bank, c->pause_size = size;
+    } else if (bank != NULL && c->pause != NULL && drive_moon_race() && rusty_map(name) &&
+               !lunar_pause_grey(c->pause, c->pause_size, bank, size)) {
+        port_log("drive_menu: %s could not be made grey for the moon\n", name);
+    }
+    return bank;
 }
 
 static uint32_t load_inventory(void *ctx, const char *name) { return (void)ctx, (void)name, 0; }
-static void unload(void *ctx, uint8_t *bank) { (void)ctx, resource_free(bank); }
+static void unload(void *ctx, uint8_t *bank)
+{
+    MenuCtx *c = ctx;
+    if (bank != NULL && bank == c->pause) c->pause = NULL, c->pause_size = 0;
+    resource_free(bank);
+}
 
 /* 00463e08(to, 0, 0x100, from, kind): kind 0x24 copied, else each 6-bit value shifted to 8 */
 static void palette(void *ctx, uint8_t *to, const uint8_t *from, int16_t count)
@@ -354,7 +382,7 @@ void drive_menu_run(void *menu)
     if (pixels == NULL || sw != VIDEO_WIDTH || sh != VIDEO_HEIGHT) pixels = own;
     RaceMenuWorld w = { 0 };
     world_from_race(m, &w);
-    MenuCtx c = { m, &w, pixels, platform_ticks_ms(), 0, 0 };
+    MenuCtx c = { m, &w, pixels, platform_ticks_ms(), 0, 0, NULL, 0 };
     if (m->link != NULL) c.stood_in = stood_in_now(m->link);
     const RaceMenuOps ops = { &c, call, sounds, kept, fill, fade, set_palette, mode, clip, surface_free, surface_new,
                               select_surface, present, pointer_to, music, load, load_inventory, unload, palette, number,

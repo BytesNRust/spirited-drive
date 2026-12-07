@@ -711,6 +711,9 @@ static void drive_early_link(int model)
     }
 }
 
+static int drive_moon_look;   /* port (dep59 Lunar, 0.15.1): the race on the moon's look, for the pause menu's map */
+int drive_moon_race(void) { return drive_moon_look; }
+
 /* The track's art inputs (variant, time of day, direction) from the replay, the menus or the files on disk. */
 static void drive_look_fill(TrackFamInputs *look, const char *data_root, const char *name)
 {
@@ -762,7 +765,8 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
                             .stem = NULL, .dir = NULL, .dir_midday = NULL, .port_both_variants = 0 };
     drive_look_fill(&look, data_root, name);
     /* port (dep59 Lunar): the moon's race is by day and clear, whatever port.cfg or the host says (a replay keeps its own record) */
-    const int moon_forced = replay_of == NULL && lunar_springs_active(look.track, look.variant_r, look.port_lunar);
+    drive_moon_look = lunar_springs_active(look.track, look.variant_r, look.port_lunar);
+    const int moon_forced = replay_of == NULL && drive_moon_look;
     if (moon_forced) port_conditions_force(1, LIGHT_TIME_DAY, WEATHER_CLEAR);
     const int records_outer = race_records_tracks_race() != NULL;   /* the menus' race for an added track holds its id past the drive (T7g) */
     {   /* port (dep59 step 5, T5): the moon's race and an added track's keep their records by the track's id (race_records_tracks.h) */
