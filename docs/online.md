@@ -198,6 +198,7 @@ have the key can join or even get an answer from the host.
 
 1. The host starts the game with `--net-key new`. The game prints the key on the terminal, for example
    `Invite key for this game: K7QM-2FXD-9RTA-HC4P`. (`--net-key K7QM-2FXD-9RTA-HC4P` reuses a key you already have.)
+   Start it from a terminal (on Windows, a Command Prompt): a game started from its icon has no terminal to print to.
 2. The host sends each joiner, by any private channel, the line `HOST_PUBLIC_IP:PORT#KEY`, for example
    `203.0.113.7:15000#K7QM-2FXD-9RTA-HC4P`.
 3. Each joiner starts the game with `--net-host HOST_PUBLIC_IP:PORT#KEY`, then joins the race that appears in the list.

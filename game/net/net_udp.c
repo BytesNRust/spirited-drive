@@ -325,6 +325,8 @@ int32_t net_udp_host_address(const char *host, uint8_t out[NET_UDP_ADDRESS])
 int32_t net_udp_add_host(NetUdp *u, const char *host)
 {
     uint8_t address[NET_UDP_ADDRESS];
+    /* port: a keyed line ("ip:port#KEY") acts only through the service's open (net_udp_service.c), never as a plain direct host */
+    if (strchr(host, '#') != NULL) return 0;
     if (u->hosts_used == NET_UDP_HOSTS || !net_udp_host_address(host, address)) return 0;
     for (int i = 0; i < u->hosts_used; i++)
         if (memcmp(u->hosts[i], address, NET_UDP_ADDRESS) == 0) return 1;   /* once */
