@@ -364,7 +364,7 @@ void menu_glue_invitation(void *ctx)
 }
 
 /* HOST RACE on the Host a race screen: the race opened on `port`, an internet one with a new key (its invitation shown): 1 opened */
-static int host_open(void *ctx, int internet, uint16_t port)
+static int32_t host_open(void *ctx, int internet, uint16_t port)
 {
     uint8_t key[NET_INVITE_BYTES];
     if (internet && !net_random_fill(key, sizeof key)) {   /* no key, no internet race: nothing goes out in the clear */
@@ -388,7 +388,8 @@ static int host_open(void *ctx, int internet, uint16_t port)
     if (internet && keyed) menu_glue_invitation(ctx);
     crypto_wipe(key, sizeof key);
     link_picked_name("");
-    return told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL);
+    if (!told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL)) return 0;
+    return link_game.rt.udp.port;   /* the port bound: --net-port's, when given */
 }
 
 /* Host a race: the screen of the connection type, this machine's IP and the port, HOST RACE (host_glue.h) */

@@ -144,12 +144,13 @@ static int32_t h_start(void *ctx, int internet)
     Glue *const g = ctx;
     const int port = port_of(internet);
     g->say = SAY_NOTHING;
-    if (!g->o->open(g->o->ctx, internet, (uint16_t)port)) {
+    const int32_t bound = g->o->open(g->o->ctx, internet, (uint16_t)port);
+    if (bound == 0) {
         g->say = SAY_FAILED;
         g->drawn = 0;
         return 0;
     }
-    if (!host_port_save(internet, port)) port_log("net: the port could not be kept\n");
+    if (bound == port && !host_port_save(internet, port)) port_log("net: the port could not be kept\n");   /* not under --net-port's */
     return 1;
 }
 
