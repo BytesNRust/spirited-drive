@@ -75,6 +75,8 @@ typedef struct Fake {
     int lit_y[256], lit_count;   /* where the words drawn lit (yellow) were since the page last changed: a held row's must not be here */
     char first_header[40];   /* the first group header of the last frame: a new one is a new page, and what was lit on the last is forgotten */
     int header_first;
+    int with_arrows;   /* the indicator's triangles drawn as masks (plus_arrow), not as "< 1/3 >" */
+    int footer[4];     /* lit at the last draw: Done, the left triangle, the right one, Cancel */
 } Fake;
 
 static inline int32_t f_key(void *ctx)
@@ -121,8 +123,22 @@ static inline int32_t f_art(void *ctx, const char *name) { (void)ctx, (void)name
 static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
 {
     static uint8_t shape[16];
-    (void)ctx, (void)bank, (void)tag;
+    Fake *f = ctx;
+    (void)bank;
+    if (strncmp(tag, "Don", 3) == 0) f->footer[0] = tag[3] == 'l';
+    if (strncmp(tag, "Can", 3) == 0) f->footer[3] = tag[3] == 'l';
     return shape;
+}
+static inline int32_t f_arrow_size(void *ctx, int32_t right, int32_t *w, int32_t *h)
+{
+    (void)ctx, (void)right;
+    *w = 8, *h = 10;
+    return 1;
+}
+static inline void f_arrow(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y)
+{
+    (void)x, (void)y;
+    ((Fake *)ctx)->footer[1 + (right != 0)] = lit != 0;
 }
 static inline void f_palette(void *ctx, uint8_t *rgb, int32_t first, int32_t count, const uint8_t *src, int32_t mode)
 {
@@ -348,7 +364,8 @@ static inline void run_with(Rig *r, const int *keys, int count, void (*smooth)(v
         .plus_text_smooth = smooth, .plus_title = f_title, .plus_header = f_header,
         .extras_save = f_save, .ctx = &r->fake, .open_log_folder = f_open_log, .profile = r->profile, .reset_profile = f_reset,
         .open_repo = f_open_repo, .edition = r->edition, .host_game = r->host_game, .host = r->host,
-        .usage_id = f_usage_id_there };
+        .usage_id = f_usage_id_there,
+        .plus_arrow_size = r->fake.with_arrows ? f_arrow_size : NULL, .plus_arrow = r->fake.with_arrows ? f_arrow : NULL };
     (void)extras_menu_run(&r->e, &r->unlock, 1, &ops);
     rig_held_named = 0;
 }
@@ -430,15 +447,13 @@ static inline int downs_to_free_row(int row)
 }
 
 /* the keys from the screen's first row to `row`: the first DOWN brings the selection to the first row (the screen opens
- * with none), then for each page before its own, DOWN to Done, RIGHT to the page indicator, RIGHT to Cancel, RIGHT round to the next page's first
- * row; then DOWN to the row. Returns how many keys were written. */
+ * with none), then PAGE_DOWN for each page before its own (the next page's first row); then DOWN to the row. Returns how many keys were written. */
 static inline int keys_to_row(int *keys, int row)
 {
     int n = 0;
     keys[n++] = DOWN;
     for (int page = 0; page < page_of(row); page++) {
-        n = downs(keys, n, free_on_page(page));
-        keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;
+        keys[n++] = PAGE_DOWN;
     }
     return downs(keys, n, downs_to_free_row(row));
 }
