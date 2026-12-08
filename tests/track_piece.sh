@@ -37,20 +37,20 @@ through() {
     printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # and again after 5 s if the race has not ended, then its end: left there, the game would wait out the original's 120 s deadline
 }
 log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
-# The races' clock runs four times faster (TNFS_CLOCK_RATE): the same steps, a quarter of the wait. Escape comes on the replay's tick REPLAY_TICKS, not after seconds: the ticks replay_sync compares
+# The races' clock runs eight times faster (TNFS_CLOCK_RATE, the most the game takes): the same steps, an eighth of the wait. Escape comes on the replay's tick REPLAY_TICKS, not after seconds: the ticks replay_sync compares
 # are the ones the owner's 30 s before it gave (2026-11-25), whatever the clock's rate. TNFS_REPLAY_EXIT=1 ends the process at that Escape
 REPLAY_TICKS=1800
 replay() {   # the replay file $1, the mods folder $2 (none: no --mods): the status; stderr in err, the trace in replay.out
     script="0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=$REPLAY_TICKS:120,300:ESC"
     file=$1
     if [ -n "$2" ]; then set -- --mods "$2"; else set --; fi
-    TNFS_REPLAY_EXIT=1 TNFS_CLOCK_RATE=4 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
+    TNFS_REPLAY_EXIT=1 TNFS_CLOCK_RATE=8 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" "$@" --replay "$file" >"$work/replay.out" 2>"$work/err"
 }
 
 part_finish() {
     # the whole race to its finish (the autopilot, one lap) and through its three results screens; a clean end
-    TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
+    TNFS_CLOCK_RATE=8 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
         TNFS_INPUT_SCRIPT="0:WAIT:mark:spray_v4=1:120$(through segment track best_totals)" \
         timeout -k 5 300 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive dune-run --car 5 --type 0 >"$work/race.out" 2>"$work/err"
     rc=$?
