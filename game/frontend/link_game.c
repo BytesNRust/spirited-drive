@@ -290,6 +290,8 @@ static void kill_service(void *ctx);
 
 int link_game_inviting(void) { return L->rt.udp.host_key == internet_key && !command_line_key; }
 int link_game_sealed_host(void) { return net_udp_service_sealed_host(&L->rt.udp); }
+uint16_t link_game_command_line_port(void) { return command_line_port ? lan_port : 0; }
+int link_game_command_line_key(void) { return command_line_key; }
 
 /* the game's exit: the internet race's key is wiped (the drivers are gone with the process) */
 static void forget_internet_key(void)

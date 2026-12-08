@@ -397,7 +397,7 @@ static int host_race(void *ctx)
 {
     pointer_forget_presses();
     link_game.view = 0;
-    const HostGlueOps ops = { join_backdrop, join_present, host_open, ctx };
+    const HostGlueOps ops = { join_backdrop, join_present, host_open, ctx, link_game_command_line_port(), link_game_command_line_key() };
     return host_glue_run(&ops);
 }
 

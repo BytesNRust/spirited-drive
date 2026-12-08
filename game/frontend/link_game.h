@@ -91,6 +91,8 @@ int link_game_host_mode(uint16_t port, const uint8_t *key);
 int link_game_invitation(char *out, size_t n, int german);
 int link_game_inviting(void);   /* 1 when link_game_invitation has one */
 int link_game_sealed_host(void);   /* 1 when the open drivers all host an encrypted game (net_udp_service_sealed_host) */
+uint16_t link_game_command_line_port(void);   /* --net-port's port (link_game_init's), 0 when not given */
+int link_game_command_line_key(void);         /* 1 when the command line's key (link_game_host_key) rules every race */
 
 /* port: the player's saved address ("a.b.c.d:port", net_address.h; "" or NULL none) is asked too, by every search from now on, beside the
  * direct hosts of link_game_init; a search under way asks it at its next ask. An invitation line ("a.b.c.d:port#KEY", the Internet game

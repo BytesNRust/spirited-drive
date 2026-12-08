@@ -995,3 +995,4 @@
 0.1 wiper_scene
 0.1 wrong_way
 0.1 zip
+111.0 host_command_line_walk
