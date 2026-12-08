@@ -344,8 +344,8 @@ static void drive_follow(App *a, double now)
     char *text = light_track_session_text(&ui->session, &size);
     char why[LIGHT_DRIVE_WHY];
     if (text == NULL || !light_drive_update(&ui->drive, text, size, why, sizeof why)) set_error(a, text == NULL ? "out of memory" : why);
+    else ui->drive_serial = ui->edit_serial;   // only a copy written has the edit: a failed write stays due for the next frames after the pause
     free(text);
-    ui->drive_serial = ui->edit_serial;
 }
 
 int app_light_photo(App *a)
