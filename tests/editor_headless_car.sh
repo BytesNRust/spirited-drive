@@ -2,10 +2,10 @@
 # The editor on cars, headless, in the order a user goes: Export original car, open it (or a kit), edit and save its card,
 # The mask view, Preview by day and night, the Model, In-game photo, Changes. The blocks that need the player's game files
 # (original/) are skipped without them.
-# usage: editor_headless_car.sh EDITOR [a|b|c]
+# usage: editor_headless_car.sh EDITOR [a|b|c|d|e]
 . "$(dirname "$0")/editor_headless_common.sh"
-part=${2:-all}   # a: export .. mask view; b: Preview and Model; c: In-game photo .. Window menu (all start with the Export block, which the rest uses); all: the three. CMake runs them as three tests side by side
-case $part in all|a|b|c) ;; *) echo "FAIL: part $part is not a, b, c or all" >&2; exit 1 ;; esac
+part=${2:-all}   # a: export .. mask view; b: Preview (a paint, the card photo); d: Preview by day and night, the exported 911's flow; e: Model; c: In-game photo .. Window menu (all start with the Export block, which the rest uses); all: the five. CMake runs them as five tests side by side
+case $part in all|a|b|c|d|e) ;; *) echo "FAIL: part $part is not a, b, c, d, e or all" >&2; exit 1 ;; esac
 want() { [ "$part" = all ] || [ "$part" = "$1" ]; }
 repo_src="$(cd "$(dirname "$0")/.." && pwd)"
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -249,16 +249,18 @@ fi
 
 fi
 
-if { [ "$part" = b ] || [ "$part" = c ]; } && [ -r "$repo/original/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ]; then   # what part a leaves for the blocks below: the real Wagon's kit, its side mask changed from outside
+if [ "$part" = c ] && [ -r "$repo/original/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ]; then   # what part a leaves for the blocks below: the real Wagon's kit, its side mask changed from outside
     mkdir "$work/real"
     "$editor" --export-car Wagon --into "$work/real" --cd "$repo/original" --port-data "$repo/data" --frames 1 >"$work/log" 2>&1 || fail "export of the real Wagon: $(cat "$work/log")"
     python3 -I "$(dirname "$0")/mask_poke.py" "$work/real/wagon/art-generated/car_masks/side_mask.png" 142 26 8 5 248 || fail "the outside change of the mask"
 fi
 
-if want b; then
 # ==== Preview: a paint, Day and Night ====
-if [ -r "$repo/original/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ]; then
+if { want b || want d; } && [ -r "$repo/original/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ]; then   # the real 911's kit, which b and d each open
+    mkdir -p "$work/real"
     "$editor" --export-car P911 --into "$work/real" --cd "$repo/original" --port-data "$repo/data" --frames 1 >"$work/log" 2>&1 || fail "export of the real 911: $(cat "$work/log")"
+fi
+if want b && [ -d "$work/real/p911" ]; then
     "$editor" "$work/real/p911" --frames 14 --shot "$work/preview-file.png" >"$work/log" 2>&1 || fail "Preview of the real 911: $(cat "$work/log")"
     "$editor" "$work/real/p911" --paint 3 --frames 14 --shot "$work/preview-paint.png" >"$work/log" 2>&1 || fail "Preview of the real 911 in a paint: $(cat "$work/log")"
     cmp -s "$work/preview-file.png" "$work/preview-paint.png" && fail "a paint did not change the Preview"
@@ -298,6 +300,8 @@ open(sys.argv[1], 'wb').write(b'\\x89PNG\\r\\n\\x1a\\n' + chunk(b'IHDR', struct.
     cp "$card" "$work/card-before.png"
     "$editor" "$work/real/p911" --cd "$repo/original" --paint 3 --steps card-backdrop:0,200,40,40,card-photo,status --frames 14 >"$work/log" 2>&1 || fail "Use as card photo on a backdrop: $(cat "$work/log")"
     cmp -s "$card" "$work/card-before.png" && fail "the backdrop did not reach card.png"
+fi
+if want d && [ -d "$work/real/p911" ]; then
     # the night view: Day, Night with the lights off and Night with the headlights each show another picture of the front texture
     "$editor" "$work/real/p911" --view day --preview-tex frnt --frames 20 --shot "$work/night-day.png" >"$work/log" 2>&1 || fail "Preview by day: $(cat "$work/log")"
     "$editor" "$work/real/p911" --view night --lights none --preview-tex frnt --frames 20 --shot "$work/night-dark.png" >"$work/log" 2>&1 || fail "Preview at night, lights off: $(cat "$work/log")"
@@ -330,6 +334,7 @@ FAKE911
     grep -q "^Photo: Porsche 911 Carrera" "$work/log" || fail "the race of the exported 911 said nothing: $(cat "$work/log")"
 fi
 
+if want e; then
 # ==== Model ====
 # the Model window: a car file it cannot draw says so and the run goes on; --orbit is YAW,PITCH[,DIST] or refused; with the CD's P911 two orbits are two pictures
 "$editor" "$work/kit" --frames 3 --orbit 90,10,500 --shot "$work/stub.png" >"$work/log" 2>&1 || fail "run with an orbit on a car it cannot draw: $(cat "$work/log")"
