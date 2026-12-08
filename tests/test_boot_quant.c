@@ -52,9 +52,38 @@ static void a_box_heavy_at_its_end_is_split(void)
     CHECK_EQ_INT(worst, 0);   /* 13 colours, 13 boxes: each its own */
 }
 
+/* each pixel gets the palette's nearest colour, the first of those as near (a picture of many colours, few of them repeated: a noise over a ramp) */
+static void each_pixel_takes_the_first_nearest(void)
+{
+    enum { N = 640 * 480 };
+    uint8_t *rgb = malloc(3 * N), *idx = malloc(N), pal[768];
+    uint32_t seed = 12345;
+    for (int i = 0; i < N; i++)
+        for (int c = 0; c < 3; c++) {
+            seed = seed * 1664525u + 1013904223u;
+            rgb[3 * i + c] = (uint8_t)((i % 640) * (c + 1) / 8 + (seed >> 26));
+        }
+    const int made = boot_quant(rgb, N, 248, pal, idx);
+    CHECK(made > 1 && made <= 248);
+    int wrong = 0;
+    for (int i = 0; i < N; i++) {
+        int best = 0;
+        long best_d = -1;
+        for (int k = 0; k < made; k++) {
+            long d = 0;
+            for (int c = 0; c < 3; c++) d += (long)(pal[3 * k + c] - rgb[3 * i + c]) * (pal[3 * k + c] - rgb[3 * i + c]);
+            if (best_d < 0 || d < best_d) best = k, best_d = d;
+        }
+        wrong += idx[i] != best;
+    }
+    CHECK_EQ_INT(wrong, 0);
+    free(rgb), free(idx);
+}
+
 int main(void)
 {
     few_colours_stay_exact();
+    each_pixel_takes_the_first_nearest();
     a_ramp_keeps_its_order_and_fits();
     a_box_heavy_at_its_end_is_split();
     return TEST_REPORT();

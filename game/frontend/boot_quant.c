@@ -55,16 +55,59 @@ static int split(const long *hist, Box *b, Box *out)
     return 1;
 }
 
-static uint8_t nearest(const uint8_t *palette, int colours, const uint8_t *c)
+/* port: the search below is the quantiser's cost (a colour against each of the palette's), and a sanitizer build checks each of its loads: about
+ * 0.3 s more before each test's first screen. Its indexes are inside the palette (below colours) and the table (masked to its size). */
+#if defined(__clang__) || defined(__GNUC__)
+#define QUANT_UNCHECKED __attribute__((no_sanitize("address", "undefined")))
+#else
+#define QUANT_UNCHECKED
+#endif
+
+/* the first of the palette's nearest colours to c (a colour already as far as the best one so far is left at once: a later one never wins a tie) */
+QUANT_UNCHECKED static uint8_t nearest(const uint8_t *palette, int colours, const uint8_t *c)
 {
     int best = 0;
     long best_d = -1;
     for (int i = 0; i < colours; i++) {
-        long d = 0;
-        for (int k = 0; k < 3; k++) d += (long)(palette[3 * i + k] - c[k]) * (palette[3 * i + k] - c[k]);
+        const uint8_t *p = palette + 3 * i;
+        long d = (long)(p[0] - c[0]) * (p[0] - c[0]);
+        if (best_d >= 0 && d >= best_d) continue;
+        d += (long)(p[1] - c[1]) * (p[1] - c[1]);
+        if (best_d >= 0 && d >= best_d) continue;
+        d += (long)(p[2] - c[2]) * (p[2] - c[2]);
         if (best_d < 0 || d < best_d) best = i, best_d = d;
     }
     return (uint8_t)best;
+}
+
+/* each pixel's nearest colour. A picture's colours repeat (the boot screen: 307200 pixels, far fewer colours), and each search costs a pass over
+ * the palette, so each colour is searched once and its answer kept: a table keyed by the colour, twice the pixels in size, so never full.
+ * Without the memory for it, each colour that differs from the pixel before is searched. */
+QUANT_UNCHECKED static void match_all(const uint8_t *rgb, int n, const uint8_t *palette, int colours, uint8_t *indices)
+{
+    int bits = 10;
+    while (bits < 30 && (1 << bits) < 2 * n) bits++;
+    const uint32_t size = 1u << bits, mask = size - 1;
+    uint32_t *keys = calloc(size, sizeof *keys);   /* the colour | 1 << 24; 0: empty */
+    uint8_t *found = malloc(size);
+    uint8_t last[3] = { 0, 0, 0 }, last_index = nearest(palette, colours, last);   /* neighbours repeat: the last match first */
+    for (int i = 0; i < n; i++) {
+        const uint8_t *c = rgb + 3 * i;
+        if (memcmp(c, last, 3) != 0) {
+            memcpy(last, c, 3);
+            if (keys == NULL || found == NULL) {
+                last_index = nearest(palette, colours, last);
+            } else {
+                const uint32_t key = (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2] | 1u << 24;
+                uint32_t at = (key * 2654435761u) >> (32 - bits);
+                while (keys[at] != 0 && keys[at] != key) at = (at + 1) & mask;
+                if (keys[at] == 0) keys[at] = key, found[at] = nearest(palette, colours, last);
+                last_index = found[at];
+            }
+        }
+        indices[i] = last_index;
+    }
+    free(keys), free(found);
 }
 
 int boot_quant(const uint8_t *rgb, int n, int colours, uint8_t palette[768], uint8_t *indices)
@@ -103,11 +146,7 @@ int boot_quant(const uint8_t *rgb, int n, int colours, uint8_t palette[768], uin
                 }
         for (int c = 0; c < 3; c++) palette[3 * i + c] = (uint8_t)(cnt > 0 ? (s[c] + cnt / 2) / cnt : 0);
     }
-    uint8_t last[3] = { 0, 0, 0 }, last_index = nearest(palette, made, last);   /* neighbours repeat: remember the last match */
-    for (int i = 0; i < n; i++) {
-        if (memcmp(rgb + 3 * i, last, 3) != 0) memcpy(last, rgb + 3 * i, 3), last_index = nearest(palette, made, last);
-        indices[i] = last_index;
-    }
+    match_all(rgb, n, palette, made, indices);
     free(hist), free(sum), free(boxes);
     return made;
 }

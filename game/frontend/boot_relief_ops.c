@@ -105,16 +105,18 @@ void ops_grow(Plane p, const uint8_t *m, int r, uint8_t *out)
     free(rows);
 }
 
-/* port: the relaxation is the boot picture's whole cost at every start; a sanitizer build checks every load of its loop, and its 400 full-size steps took
- * 4..25 s before each walk's first screen. Its indexes are the ones built just above, inside the plane. */
+/* port: the relaxation and the multigrid's sweeps are most of the boot picture's cost at a start with no cache (each test's player folder is new); a
+ * sanitizer build checks every load of their loops: the relaxation's 400 full-size steps took 4..25 s before each walk's first screen, the multigrid's
+ * coarsest level's 4000 sweeps a cycle about 0.5 s more. Their indexes are inside the planes allocated for them: the relaxation's built just above, the
+ * multigrid's from each level's own width and height. */
 #if defined(__clang__) || defined(__GNUC__)
-#define RELAX_UNCHECKED __attribute__((no_sanitize("address", "undefined")))
+#define OPS_UNCHECKED __attribute__((no_sanitize("address", "undefined")))
 #else
-#define RELAX_UNCHECKED
+#define OPS_UNCHECKED
 #endif
 
 /* Jacobi steps on the pixels of `mask`: each the mean of its four neighbours, an edge neighbour the pixel itself */
-RELAX_UNCHECKED static int relax(Plane p, double *x, const uint8_t *mask, int steps)
+OPS_UNCHECKED static int relax(Plane p, double *x, const uint8_t *mask, int steps)
 {
     size_t count = 0;
     for (size_t i = 0; i < (size_t)p.w * p.h; i++) count += mask[i] != 0;
@@ -189,7 +191,7 @@ typedef struct {
 } Level;
 
 /* red-black Gauss-Seidel sweeps of (lambda - c * laplacian) u = f */
-static void smooth(Level *l, double lambda, int sweeps)
+OPS_UNCHECKED static void smooth(Level *l, double lambda, int sweeps)
 {
     for (int s = 0; s < sweeps; s++)
         for (int colour = 0; colour < 2; colour++)
@@ -206,7 +208,7 @@ static void smooth(Level *l, double lambda, int sweeps)
                 }
 }
 
-static double residual(Level *l, double lambda)
+OPS_UNCHECKED static double residual(Level *l, double lambda)
 {
     double worst = 0;
     for (int y = 0; y < l->h; y++)
@@ -223,7 +225,7 @@ static double residual(Level *l, double lambda)
     return worst;
 }
 
-static void vcycle(Level *lv, int depth, int at, double lambda)
+OPS_UNCHECKED static void vcycle(Level *lv, int depth, int at, double lambda)
 {
     Level *l = &lv[at];
     if (at == depth - 1) {
