@@ -3,7 +3,8 @@
 # Drawn at render scale 1: the same lamps on a smaller picture, in half the time.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
-# the twelve drives four at a time (execute_process runs its commands at once, as a pipe), each with its own user and pref folders
+# the twelve drives four at a time (execute_process runs its commands at once, as a pipe), each with its own user and pref folders; each drive's
+# stdout goes to a file of its own (run_to_file.cmake), so none writes into the pipe and every exit code is the drive's own
 function(frames)
     set(commands "")
     foreach(spec ${ARGN})
@@ -14,7 +15,8 @@ function(frames)
         set(run "${view}_${weather}_${lamps}")
         file(MAKE_DIRECTORY "${WORK}/user_${run}" "${WORK}/pref_${run}")
         file(WRITE "${WORK}/user_${run}/port.cfg" "profile=restomod\n")
-        list(APPEND commands COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref_${run} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
+        list(APPEND commands COMMAND ${CMAKE_COMMAND} -DOUT=${WORK}/out_${run}.txt -P ${CMAKE_CURRENT_LIST_DIR}/run_to_file.cmake --
+                                     ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref_${run} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
                                      TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather} TNFS_RAIN_LAMPS=${lamps} TNFS_VIEW=${view} TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_BANDS=0 TNFS_RENDER_SCALE=1
                                      ${TNFS} --data ${REPO}/original --user ${WORK}/user_${run} --drive TR1 --car 2 --node 100 --screenshot ${WORK}/shot_${run}.ppm)
     endforeach()
@@ -28,9 +30,8 @@ function(frames)
             message(FATAL_ERROR "view, weather, lamps ${spec}: the run failed (exit codes: ${rcs})")
         endif()
     endforeach()
-    # a drive whose last line meets the next one gone exits 1 (its stdout is the next one's stdin); a crash is a signal, not a number
-    if(NOT rcs MATCHES "^[0-9]+(;[0-9]+)*$")
-        message(FATAL_ERROR "${ARGN}: a run crashed (exit codes: ${rcs})")
+    if(NOT rcs STREQUAL "0;0;0;0")
+        message(FATAL_ERROR "${ARGN}: a run failed (exit codes: ${rcs}): ${err}")
     endif()
 endfunction()
 foreach(view 2 5)
