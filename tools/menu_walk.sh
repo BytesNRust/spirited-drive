@@ -38,6 +38,9 @@
 #        KEEP_FAILED=1 (keep the scratch dir of a walk that fails, and say so: "kept: ...", for a flake to be read afterwards)
 #        STILL (30): the most seconds the walk waits, after the target's mark and its tail, for the screen to stop changing
 #        QUIET (2): the seconds without a new frame that make the screen still (the menus present a frame only when something changes)
+#        The picture: a binary with SHOT takes it itself, the script's last step (0:SHOT:walk-end, once the screen is still: TNFS_INPUT_SETTLE), and writes no
+#        frame each frame; the walk takes it as it comes. A binary from before SHOT gets the frames and the still wait (STILL, QUIET) above.
+#        EVERY=n writes every n-th frame all the same; NO_END_SHOT=1 walks the old way (frames and the still wait) with any binary
 #        FORMAT (4:3, 16:10, 16:9 or 21:9; default 4:3): the screen format the walk runs in. The 640x480 menus sit centred on a wider screen, so every click
 #        and pointer move is shifted right by the menu's left edge there ((width - 640) / 2: 64 at 16:10, 107 at 16:9, 240 at 21:9)
 # A target that goes on with keys after its screen's mark (Best Times' pages) waits `tail` seconds for them before the picture.
@@ -80,8 +83,9 @@ park() { printf '300:MOUSE:%s:%s' $(( 330 + dx )) 405; }
 # Single, the name box left, Control Central. No Esc a fixed time after the start: a late one found the movie already marked, and its WAIT timed out.
 # A binary without the boot screen's let_go mark (menu_compare walks older ones) times out at step 2 (bounded by STEP_TIMEOUT):
 # the walk says so and walks again with the old way in, the boot screen skipped by an Esc 1.5 s after the start (MENU_WALK_BOOT_ESC=1, below)
-# Neither hold (some 5 s each) is waited out: the boot screen gets an Esc if it has not let go 1 s into the script, and the title one if Game
-# Mode has not come 3 s after the movie's Esc (about 2 s into the title). Each ELSE presses only while its WAIT's mark is still to come, so no Esc
+# Neither hold (some 5 s each) is waited out: the boot screen gets an Esc if it has not let go 1 s into the script, and the title a Left if Game
+# Mode has not come 1 s after the movie's Esc. A Left, not an Esc: the title did not take the Esc (it held its 5 s all the same, likely seen as the
+# movie's Esc still held), and a Left that reached Game Mode does nothing there (it starts on Single Player; Left turns only the selector row). Each ELSE presses only while its WAIT's mark is still to come, so no Esc
 # reaches a later screen: the boot screen's press is let go before the movie, the movie is marked before it reads a key, and the title's fade out to
 # Game Mode is under 1 s (the title takes a press only once it has seen none held: one that came too soon leaves its hold as it was, and the hold
 # ends in Game Mode too). The old way keeps the title's hold. The title's ELSE has no WAIT for the title's mark before it: the script takes its
@@ -92,7 +96,7 @@ park() { printf '300:MOUSE:%s:%s' $(( 330 + dx )) 405; }
 # the boot screen had stopped taking keys, skipped the movie, and the Esc after the movie's mark then took the title on to Game Mode before the walk
 # waited for it (step 6 timed out). The script's first turn is the boot screen's first read of the keys, after its screen= mark: a WAIT for that
 # mark would never see it, so the ELSE comes first (its WAIT's watch armed as it begins)
-if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; title=""; else boot="0:ELSE:ESC:1,0:WAIT:mark:let_go:$step,"; title="0:ELSE:ESC:3,"; fi
+if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; title=""; else boot="0:ELSE:ESC:1,0:WAIT:mark:let_go:$step,"; title="0:ELSE:LEFT:1,"; fi
 to_game_mode="${boot}0:WAIT:mark:movie=:$step,500:ESC,${title}$(wait_for game_mode)"
 # Single Player by Return: the menu starts on it with the pointer on it, in the exe's layout (its second place) and in L2b's (the first), so
 # the same steps walk a binary from before L2b too
@@ -155,7 +159,8 @@ fi
 case $target in
 game-mode)    script="$to_game_mode${KEYS:+,$KEYS}"; final=game_mode; tail=${TAIL:-3} ;;
 content)      export TNFS_CONTENT_DOOR=1   # Game Mode hides Manage content (owner 2026-11-25); the tests' door puts the row back (a binary from before ignores it)
-               script="$to_game_mode,$(click 320 315),1500:CLICK:320:383,${KEYS:+2500:MOUSE:560:420,$KEYS}${KEYS:-$(wait_for content)}"; final=content; PROFILE=${PROFILE:-restomod} ;;   # ROW[MANAGE]: y 315 in the reordered Game Mode, y 383 in the one before (menu_compare walks both; the click that misses lands on the selector or on nothing)
+               old_row=",1500:CLICK:320:383"; grep -aq TNFS_CONTENT_DOOR "$bin" && old_row=""   # a binary with the door has the reordered Game Mode: the second click would come after the screen's mark, and its WAIT miss it
+               script="$to_game_mode,$(click 320 315)$old_row,${KEYS:+2500:MOUSE:560:420,$KEYS}${KEYS:-$(wait_for content)}"; final=content; PROFILE=${PROFILE:-restomod} ;;   # ROW[MANAGE]: y 315 in the reordered Game Mode, y 383 in the one before (menu_compare walks both; the click that misses lands on the selector or on nothing)
 central)      script="$to_central${KEYS:+,$KEYS}"; final=central; tail=${TAIL:-3} ;;
 showcase)     script="$to_central,$(click 180 200),$(wait_for showcase)"; final=showcase ;;
 records)      script="$to_central,$(click 180 200),$(wait_for showcase),1000:CLICK:$(( 430 + dx )):265,1500:CLICK:$(( 375 + dx )):265,$(wait_for car_records),$(park)"; final=car_records; tail=${TAIL:-3} ;;   # a stock car's RECORDS: the showcase's Video tile slid to its other face, then clicked
@@ -206,6 +211,9 @@ pack)         # the Diablo's page (a fresh player is on the 512TR: car 6; the Di
 *) echo "unknown target: $target" >&2; exit 2 ;;
 esac
 
+# end_shot: the picture is the script's last step, a SHOT (a binary from before SHOT, or a fake game, gets the frames and the still wait)
+end_shot=""; [ -z "$pack" ] && [ -z "$NO_END_SHOT" ] && grep -aq "input script: shot" "$bin" && end_shot=1
+[ -n "$end_shot" ] && script="$script,0:SHOT:walk-end"
 mkdir -p "$out" || exit 1
 work=$(mktemp -d "${TMPDIR:-/tmp}/menu_walk.XXXXXX") || exit 1
 # the game's log: in the logs folder, or beside the player's files for a build from before it (the Gate's reference binary is one, until main has it)
@@ -215,6 +223,9 @@ walk_log() {
 trap '[ -n "$KEEP" ] || rm -rf "$work"' EXIT   # an early exit, a kill or a timeout must not leave ~350 MB behind; the keep paths below disarm it
 trap 'exit 143' INT TERM HUP
 mkdir -p "$work/user" "$work/cap" "$work/mods" "$work/shots"
+# a binary with SHOT takes the walk's picture itself (walk-end): no frame written each frame (10 s of a 40 s ASan walk); EVERY asks for them
+cap_dir="$work/cap"
+[ -z "$EVERY" ] && [ -n "$end_shot" ] && cap_dir=""
 [ -n "$MODS" ] && cp -R "$MODS"/. "$work/mods/"   # a mod piece the walk runs with
 printf 'format=%s\n' "$format" > "$work/user/port.cfg"   # the clicks above are shifted for it
 [ -n "$PROFILE" ] && printf 'profile=%s\n' "$PROFILE" >> "$work/user/port.cfg"
@@ -227,7 +238,7 @@ fi
 limit=$(( step * 12 + 60 ))
 # TNFS_VERSION_TEXT: Game Mode's footer shows "vwalk", not the build's commit, so two builds' game-mode pictures compare (a binary from
 # before it ignores it, and its footer differs)
-(cd "$work" && { env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERSION_TEXT=walk TNFS_SHOT_DIR="$work/shots" TNFS_CAPTURE_DIR="$work/cap" TNFS_CAPTURE_EVERY=${EVERY:-1} \
+(cd "$work" && { env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_VERSION_TEXT=walk TNFS_SHOT_DIR="$work/shots" ${cap_dir:+TNFS_CAPTURE_DIR=$cap_dir} TNFS_CAPTURE_EVERY=${EVERY:-1} \
     TNFS_INPUT_SETTLE=$settle TNFS_INPUT_SCRIPT="$script" \
     timeout -k 5 $limit "$bin" --data "$data" --mods "$work/mods" --user "$work/user" > "$work/log" 2>&1; echo $? > "$work/game.rc"; } &)
 # the game runs on its own: watch its log for the last mark, then let the screen settle a moment and stop it
@@ -239,7 +250,7 @@ limit=$(( step * 12 + 60 ))
 # The marks are looked for at the start of a line: the input script's own lines ("waiting for X", "WAIT X timed out") hold the text too, and a
 # WAIT that timed out would pass for the screen it never saw. The timeout is looked for first.
 arrive=${arrive:-screen=$final}
-rc=1 waited=0 marked=-1 frames_at_mark=0 mark_epoch=0 frames_at_done=0
+shot_taken="" rc=1 waited=0 marked=-1 frames_at_mark=0 mark_epoch=0 frames_at_done=0
 # at most $1 seconds for the script's "input script: done", looked for four times a second; the frames written by then are counted: "done" says the
 # last steps were taken, not drawn, and the still-picture wait below compares only frames newer than these
 wait_done() {
@@ -251,6 +262,12 @@ while [ $waited -lt $limit ]; do
     sleep 1; waited=$((waited + 1))
     if grep -q "input script: step.*timed out" "$(walk_log)" 2>/dev/null; then rc=3; break; fi
     if [ $marked -lt 0 ] && grep -q "^mark:$arrive" "$(walk_log)" 2>/dev/null; then marked=$waited; frames_at_mark=$(ls "$work/cap" | wc -l); mark_epoch=$(date +%s); fi
+    if [ $marked -ge 0 ] && [ -n "$end_shot" ]; then
+        n=0
+        while [ $n -lt $(( ${STILL:-30} * 4 )) ] && ! grep -q "^input script: shot walk-end" "$(walk_log)" 2>/dev/null &&
+              ! grep -q "input script: step.*timed out" "$(walk_log)" 2>/dev/null && [ ! -f "$work/game.rc" ]; do sleep 0.25; n=$((n + 1)); done
+        if grep -q "^input script: shot walk-end" "$(walk_log)" 2>/dev/null; then rc=0; shot_taken=1; break; fi
+    fi
     if [ $marked -ge 0 ]; then
         # no steps after the target's own: its last ones (the pointer parked) are taken once the script says done, and the still wait below lets the screen
         # settle: the tail is waited only by a binary from before that line
@@ -282,7 +299,7 @@ frame_since_mark() {
     fi
 }
 pick=""
-if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHOTs, already still)
+if [ $rc -eq 0 ] && [ -z "$pack" ] && [ -z "$shot_taken" ]; then   # (a pack walk's pictures are its SHOTs, already still)
     ticks=0 calm=0 seen="" seen_epoch=0
     while [ $ticks -lt $(( ${STILL:-30} * 2 )) ]; do
         # the mark is logged when the page is turned to, before it is drawn: under load (ASan, a full ctest beside it) the game still presents the page it left,
@@ -352,6 +369,7 @@ fi
 if [ $rc -eq 0 ]; then
     # the still frame, else the newest before the last that is not one colour: the game is killed while it writes frames, and the last one
     # can be cut short (under load the walk's PNG then failed to convert); the one before was closed before the next was opened
+    [ -n "$shot_taken" ] && { cp "$work/shots/walk-end.ppm" "$work/cap/walk-end.ppm"; pick=walk-end.ppm; }
     last=${pick:-$(python3 -I "$here/frame_pick.py" --fallback "$work/cap" 2>"$work/pick.err")}
     if [ -n "$last" ]; then
         to_png "$work/cap/$last" "$out/$target.png" || { rc=1; echo "the frame did not convert to $out/$target.png" >&2; }
