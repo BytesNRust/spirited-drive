@@ -62,3 +62,11 @@ uint32_t drive_test_stall_ms(const char *ms, const char *at, int loopback, int32
     *stalled = 1;
     return (uint32_t)n;
 }
+
+uint32_t drive_clock_anchor_ms(const DriveClock *c, uint32_t base_ms, uint32_t rate, int32_t timer, uint32_t now)
+{
+    if (timer <= 0 || rate == 0) return now;
+    const uint32_t due = base_ms + (drive_clock_ms_of(c, timer) + rate - 1) / rate;
+    const uint32_t step = (drive_clock_ms_of(c, timer + 1) - drive_clock_ms_of(c, timer)) / rate;
+    return (int32_t)(now - due) >= 0 && now - due < step ? due : now;
+}
