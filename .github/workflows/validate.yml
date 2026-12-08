@@ -207,11 +207,15 @@ jobs:
   # into the workspace, so the last step deletes it; no artifact is uploaded, no cache saved with data in it, and the log shows ctest's own lines and a failed test's GATE-LOG line only: never
   # --output-on-failure or -V. The long net_* loopback scripts stay out unless `slow`, as on the Macs, and tests/ci/windows-skip.txt's always. Part of `result`: a red one turns the run red.
   windows-cd:
-    name: validate · windows · CD tests
+    name: validate · windows · CD tests · ${{ matrix.shard }}/3
     needs: plan
     if: needs.plan.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]   # one job ran 39 min of tests (Nightly run 48048661858); split by tests/ci/costs-windows.txt as the Macs' are by theirs
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 60
     environment: cd-data
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -270,12 +274,15 @@ jobs:
           if grep 'warning:' build.log | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi
-      - name: Test (all of them)
+      - name: Test (this shard's)
         run: |
-          # the tests labelled `signal` stay out, as on the Macs; the ones in tests/ci/windows-skip.txt too (a Windows game closed from outside sends no goodbye the survivors can act on)
-          skip=$(sh tools/ci_queue_skip.sh tests/ci/windows-skip.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-windows.txt") || exit 1
+          ctest --test-dir build --show-only=json-v1 > tests.json
+          # the tests labelled `signal` stay out, as on the Macs; the ones in tests/ci/windows-skip.txt too (a Windows game closed from outside sends no goodbye the survivors can act on),
+          # and the shards balance on the costs less them
+          skip=$(sh tools/ci_queue_skip.sh tests/ci/windows-skip.txt tests/ci/costs-windows.txt "$RUNNER_TEMP/costs-windows.txt") || exit 1
+          select=$(python3 -I tools/ci_shards.py tests.json "$RUNNER_TEMP/costs-windows.txt" 3 ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt) || exit 1   # ctest starts the longest tests first
           # an empty Windows list: no -E, an empty regex would not mean "skip nothing"
-          set -- -LE '^signal$'
+          set -- -I "$select" -LE '^signal$'
           if [ -n "$skip" ]; then set -- "$@" -E "$skip"; fi
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
           ctest --test-dir build "$@" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
