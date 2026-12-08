@@ -176,7 +176,8 @@ kick)     # nobody races: the host puts its guest out of the lobby (the guest's 
           host="${host%,1000:CLICK:40:450},${KICK_STEPS:-3000:CLICK:240:14,3000:SHOT:ask,2000:Y}"
           client="$client,$(wait_for mark:screen=central "$step_timeout")" ;;
 lostjoin) std=$(wait_for mark:results=standings "$step_timeout"); after="$std,1000:ENTER,5000:ENTER,$race_over,$std,1000:ENTER,5000:ENTER,$race_over,$std,1000:ENTER,3000:ENTER"; races=3 ;;   # three humans: a link cup skips the segment and track results, each segment ends on its standings and the checkpoint menu after it
-joinafter) seg=$(wait_for mark:results=segment "$step_timeout"); after="$seg,1000:ENTER,5000:ENTER,$race_over,$seg,1000:ENTER,5000:ENTER,$race_over,2000:ENTER,$(wait_for mark:results=track "$step_timeout"),1000:ENTER,$(wait_for mark:results=best_totals "$step_timeout"),1000:ENTER,3000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
+joinafter) seg=$(wait_for mark:results=segment "$step_timeout"); after="$seg,1000:ENTER,5000:ENTER,$race_over,$seg,1000:ENTER,5000:ENTER,$race_over,$seg,1000:ENTER,$(wait_for mark:results=track "$step_timeout"),1000:ENTER,$(wait_for mark:results=best_totals "$step_timeout"),1000:ENTER,3000:ENTER"; races=3 ;;   # the track has three segments: on to the third, its three results screens, and Control central on the Finish menu
+          # the third's results also wait for their mark: the track's winner sees the win movie first (23 s), and an Enter a fixed time after the race skipped the movie, not the results, which then held 120 s for a press
 setup | warrior) after=""; races=1 ;;
 *) echo "mode: finish, continue, quit, quitclick, refused, stay, pausequit, lastguest, joinafter, lostjoin, guestkill, leavecentral, kick, hostclose, hostkill, setup or warrior" >&2; exit 2 ;;
 esac
