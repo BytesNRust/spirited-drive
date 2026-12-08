@@ -15,7 +15,7 @@
 #include "game/race/race_replay.h"
 #include "game/race/start_keys.h"
 #include "viewer/drive_audio.h"
-#include "viewer/drive_clock.h"
+#include "game/race/drive_clock.h"
 #include "race/input_queue.h"
 #include "viewer/drive_interp.h"
 #include "viewer/race_stats.h"
@@ -25,6 +25,7 @@
 #include "game/sys/resource.h"
 #include "viewer/spray_v4_draw.h"
 #include "viewer/drive_run_private.h"
+#include "game/race/race_link.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_profile.h"
 
@@ -804,35 +805,13 @@ static const RaceRunOps *drive_run_ops(void)
     return &ops;
 }
 
-/* --- a link race's messages (004bcb98[2], [3]) --- */
-
-static void message_lock(void *ctx, uint32_t lock) { (void)ctx, (void)lock; }
-static int16_t message_slot_of(void *ctx, uint32_t from) { (void)ctx; return drive_link.slot_of(from); }
-static void message_send(void *ctx, int32_t to, const int16_t *words, int32_t size)
-{
-    (void)ctx;
-    drive_link.send(to, words, size);
-}
+/* --- a link race's messages (004bcb98[2], [3]: game/race/race_link.c) --- */
 
 void track_viewer_drive_message(int16_t kind, uint32_t from, const uint8_t *data, int32_t size)
 {
-    enum { INPUTS = 2, SCHEDULE = 3, SCHEDULE_SIZE = 8 };
+    static int32_t unknown_4fb78c;   /* 004fb78c as the rounds leave it: never reset (the run's own copy is input_queue_reset's) */
     if (!drive_link_on || drive_link_run == NULL) return;  /* none before the race runs, or after */
-    RaceState *race = &drive_sim.race;
-    if (kind == INPUTS && size >= (drive_link.host != 0 ? 4 : 2 + 2 * race->humans)) {  /* a word, or every human's */
-        static int32_t unknown_4fb78c;
-        InputMessageWords m = { 0, { 1, 0, drive_link.host, drive_link.slot, 0, 0 }, *drive_input.late, unknown_4fb78c,
-                                drive_link_run->replay_due * 2 /* the clock again */, (int16_t)race->humans };
-        static const InputMessageOps ops = { NULL, message_lock, message_lock, message_slot_of };
-        /* 0052b314 is the link's word: an overrun round drops the game (kept in a copy, the race went on out of step and never ended) */
-        if (input_on_round(&ops, drive_input.queues, &m, from, data, drive_link.lost))
-            port_log("net: race given up: a round from link %u overran the input queue at race tick %d\n", (unsigned)from, (int)race->tick);
-        *drive_input.late = m.late, unknown_4fb78c = m.w4fb78c, drive_link_run->replay_due = clock_frames(m.w4c5598);
-    } else if (kind == SCHEDULE && size >= SCHEDULE_SIZE) {
-        uint8_t copy[SCHEDULE_SIZE];  /* 004109e4 writes the frame in place */
-        memcpy(copy, data, sizeof copy);
-        const RaceScheduleInWords w = { 1, drive_link.host, (int16_t)race->tick };
-        const InputSendOps send = { NULL, message_send };
-        race_schedule_on_message(&send, drive_pause.sched, &w, copy);
-    }
+    const RaceLinkMessage m = { &drive_link, drive_input.queues, drive_input.late, &unknown_4fb78c, &drive_link_run->replay_due,
+                                drive_pause.sched };
+    race_link_message(&m, &drive_sim.race, kind, from, data, size);
 }

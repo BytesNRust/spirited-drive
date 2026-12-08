@@ -1,5 +1,5 @@
 /* port: the race's steps by real time (drive_clock.h) */
-#include "game/viewer/drive_clock.h"
+#include "game/race/drive_clock.h"
 
 #include <stdlib.h>
 

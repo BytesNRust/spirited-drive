@@ -1,6 +1,6 @@
 /* The race's steps by real time (drive_clock.h): 0043b9e8's countdown at the 90 Hz base, 3 then (short, short,
  * long) ticks a step: 30 a second on level 1, 9/7 of that on Turbo's level 3. */
-#include "game/viewer/drive_clock.h"
+#include "game/race/drive_clock.h"
 #include "test.h"
 
 int main(void)

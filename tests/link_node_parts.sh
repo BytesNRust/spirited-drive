@@ -7,10 +7,11 @@ src=${1:?source dir}
 build=${2:?build dir}
 objdump=${3:?objdump}
 
-# file, then the target whose object the game links
+# file, then the target whose object the game links; a third field "none": the file keeps no state (no table, no mutable variable)
 FILES="game/frontend/link_game.c:tnfs game/frontend/link_session.c:tnfs game/frontend/link_central.c:tnfs game/frontend/link_messages.c:tnfs
 game/frontend/link_race.c:tnfs game/frontend/link_banner.c:tnfs_game_logic game/frontend/link_mode.c:tnfs_game_logic
-game/frontend/net_return.c:tnfs_game_logic game/frontend/net_others.c:tnfs_game_logic game/race/lobby_rules.c:tnfs_game_logic game/race/session_rules.c:tnfs_game_logic"
+game/frontend/net_return.c:tnfs_game_logic game/frontend/net_others.c:tnfs_game_logic game/race/lobby_rules.c:tnfs_game_logic game/race/session_rules.c:tnfs_game_logic
+game/race/race_link.c:tnfs_game_logic:none game/race/drive_clock.c:tnfs_game_logic:none"
 
 failed=0
 tmp=$(mktemp -d)
@@ -18,6 +19,8 @@ trap 'rm -rf "${tmp:?}"' EXIT
 for entry in $FILES; do
     file=${entry%%:*}
     target=${entry#*:}
+    kind=table
+    case $target in *:none) target=${target%:none} kind=none ;; esac
     object=$build/CMakeFiles/$target.dir/$file.o
     [ -f "$object" ] || object=$build/CMakeFiles/$target.dir/$file.obj
     if [ ! -f "$object" ]; then
@@ -49,7 +52,11 @@ for entry in $FILES; do
         echo "FAIL $file: a file-scope compound literal (unnamed mutable data)"
         failed=1
     fi
-    [ -s "$tmp/table" ] || { echo "FAIL $file: no table"; failed=1; }
+    if [ "$kind" = none ]; then
+        [ ! -s "$tmp/table" ] || { echo "FAIL $file: keeps no state, so it has no table"; failed=1; }
+    else
+        [ -s "$tmp/table" ] || { echo "FAIL $file: no table"; failed=1; }
+    fi
 done
 [ "$failed" = 0 ] && echo "link node parts: every mutable variable listed"
 exit "$failed"

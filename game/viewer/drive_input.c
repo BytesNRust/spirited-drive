@@ -7,6 +7,7 @@
 #include "game/frontend/config.h"
 #include "game/race/input_read.h"
 #include "game/race/input_tick.h"
+#include "game/race/race_link.h"
 #include "game/race/race_keys.h"
 #include "game/sys/port_controls.h"
 #include "game/sys/resource.h"
@@ -81,81 +82,17 @@ static void wait_service(void *ctx)
     if (++c->waits > WAIT_LIMIT) *c->dropped = 1;
 }
 
-/* --- a link race --- */
+/* --- a link race (game/race/race_link.c) --- */
 
-enum { WAIT_MS = 1, TICK_MS = 10, NOTICE_TICKS = 120 };  /* a wait's sleep; 100 Hz ticks; the slow notice's time */
-
-static void link_send(void *ctx, int32_t to, const int16_t *words, int32_t size)
-{
-    const DriveCtx *c = ctx;
-    c->in->link->send(to, words, size);
-}
-
-/* 00439b24: the host's store, each human's word for the slot sent round */
-static void link_store(void *ctx)
-{
-    DriveCtx *c = ctx;
-    const InputSendOps send = { ctx, link_send };
-    input_store(c->in->queues, c->in->store_clock, c->race->humans, c->in->stand_in_block + 1, &send);
-}
-
-/* 0041e324: the network's notices on the HUD */
-static void notice_slow(void *ctx)
-{
-    const DriveCtx *c = ctx;
-    c->in->hud->waiting = 1, c->in->hud->lights_until = c->race->tick + NOTICE_TICKS;
-}
-
-/* 0041e318 */
-static void notice_lost(void *ctx)
-{
-    ((const DriveCtx *)ctx)->in->hud->lost = 1;
-    port_log("mark:net_lost\n");   /* port: a peer given up (input_tick.c's IDLE_LOST): this machine's race ends cut off; the loopback tests read it (tools/link_loopback.sh) */
-}
-
-/* 0041e340 */
-static void notice_off(void *ctx)
-{
-    const DriveCtx *c = ctx;
-    c->in->hud->lost = 0, c->in->hud->lights_until = c->race->tick;
-}
-
-/* 004463ec: the player given up */
-static void link_drop(void *ctx, int16_t player) { ((const DriveCtx *)ctx)->in->link->drop(player); }
-
-/* 00475c14 while a slot is not in: the transport serviced, the idle count (004bb8dc) the time waited in ticks */
-static void link_wait(void *ctx)
-{
-    DriveCtx *c = ctx;
-    if (c->waits++ == 0 || c->tick->idle != c->idle) c->wait_ms = platform_ticks_ms();
-    c->in->link->service();
-    if (*c->in->link->lost != 0) *c->dropped = *c->in->link->lost;   /* port: 0052b314 is one word in the exe: a link lost during the wait ends it */
-    platform_sleep_ms(WAIT_MS);
-    c->tick->idle = c->idle = (int32_t)((platform_ticks_ms() - c->wait_ms) / TICK_MS);
-}
+static uint32_t link_read_word(void *ctx) { return read_word(ctx); }
 
 static uint32_t link_tick(DriveInput *in, RaceState *race)
 {
-    const struct TrackViewerLink *l = in->link;
-    l->service();  /* the original's transport runs on its own thread (0049ceb8): here once a tick */
-    DriveCtx c = { in, race, { 1, 0, l->host, l->slot, 0, 0 }, 0, NULL, NULL, 0, 0 };
-    const InputPollOps poll = { &c, read_word, link_send, put_word, link_store };
-    InputPollWords pw = { race->replay, 1, l->slot, l->host, *in->late, 0 };
-    input_poll(&poll, &pw);
-    *in->late = pw.late;
-    if (*l->lost != 0) race->dropped = *l->lost;  /* 0052b314 is the link's too */
-    InputTickWords tw = { race->humans, 0, *in->timer, in->ticks, in->notice_on, in->notice_until, 0, 1,
-                          (int16_t)race->dropped, 1, l->host, l->slot, 0 };
-    c.dropped = &tw.dropped, c.tick = &tw;
-    const InputTickOps tick = { &c, take_word, no_call, link_wait, notice_slow, notice_lost, notice_off, link_drop };
-    uint32_t inputs[RACE_PLAYERS] = { 0 };
-    input_tick(&tick, &tw, in->ticks, in->queues, inputs, in->stand_in_block + 1, race->players, race->launch_ready);
-    in->ticks += 2;
-    in->notice_on = tw.notice_on, in->notice_until = tw.notice_until;
-    race->dropped = tw.dropped;
-    if (race->dropped != 0) *l->lost = (int16_t)race->dropped;
-    for (int32_t i = 1; i < race->humans && i < RACE_PLAYERS; i++) race->inputs[i] = inputs[i];
-    return inputs[0];
+    DriveCtx c = { in, race, { 0, 0, 0, 0, 0, 0 }, 0, NULL, NULL, 0, 0 };   /* read_word's */
+    const RaceLinkTick t = { in->queues, in->stand_in_block, in->link, &in->ticks, in->store_clock, in->late, in->timer,
+                             in->hud, &in->notice_on, &in->notice_until, &c, link_read_word, platform_ticks_ms,
+                             platform_sleep_ms };
+    return race_link_tick(&t, race);
 }
 
 void drive_input_start(DriveInput *in, RaceState *race)
