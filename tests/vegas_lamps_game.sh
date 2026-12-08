@@ -1,6 +1,6 @@
 #!/bin/sh
 # Lost Vegas (TR4) is always night but its world has no tint (the night is in the art), so the lamps were put out whenever the ratio at the car stayed at 80 % or more for 12 frames, and lit again under a
-# street lamp: the player's lamps flipped by themselves. With the light effects (Restomod) a night keeps them on: 3000 ticks of Vegas whose last 400 are drawn (the lamps are judged on drawn frames) have no "lamps: slot 0 ... OFF" line (3 before the fix); the day (TR1 by day) still turns lamps
+# street lamp: the player's lamps flipped by themselves. With the light effects (Restomod) a night keeps them on: 3000 ticks of Vegas whose last 200 are drawn (the lamps are judged on drawn frames) have no "lamps: slot 0 ... OFF" line (one before the fix, at 400, 200 or 150 drawn; none at 100); the day (TR1 by day) still turns lamps
 # off and on as before (a tunnel's dark lights them, the day's light puts them out: its lines are unchanged by the night's rule).
 # PART=night or PART=day (environment) runs one half (the gate runs them as two tests, side by side); with no PART both, as ever. 3 checks: 1 at night, 2 by day.
 # Only the log's lamps lines are read, so the frames are drawn at render scale 1 (the same lines, half the time); every tick still draws its frame (the
@@ -26,7 +26,7 @@ part=${PART:-all}
 vegas=
 if [ "$part" = all ] || [ "$part" = night ]; then
   NODE=3000   # the night's run has always driven 3000 ticks: before the fix the lamps went out within the first 200 drawn
-  run TR4 400 || { echo "FAIL: the night's run did not end by itself (status $?): $(tail -2 "$work/run.out")"; status=1; }
+  run TR4 200 || { echo "FAIL: the night's run did not end by itself (status $?): $(tail -2 "$work/run.out")"; status=1; }
   NODE=
   vegas=$(grep '^lamps: slot 0 ' "$work/run.out" || true)
   # the fixed build logs no slot 0 line at night, so no line proves nothing alone: the run must have drawn its frames to the end (the last frame's shot
