@@ -22,20 +22,21 @@ wf() { printf '0:WAIT:mark:%s:%s' "$1" "${2:-3000}"; }
 click() { printf '%s:CLICK:%s:%s' "${3:-300}" "$1" "$2"; }
 to_track_select() {   # the title to Lunar's track screen: three arrows past Rusty's list entry
     # neither hold (some 5 s each) is waited out, as in tools/menu_walk.sh: the boot screen gets an Esc if its let_go mark has not come 1 s in (the script's
-    # first turn is the boot screen's first read of the keys, so the ELSE comes before the WAIT), the title one if Game Mode has not come 3 s after the
-    # movie's Esc; that ELSE has no WAIT for the title's mark before it (under ASan that turn came only once Game Mode was up, and its Esc took the
-    # quit box); each ELSE presses only while its WAIT's mark is still to come
-    printf '%s' "0:ELSE:ESC:1,$(wf let_go),$(wf 'movie=' 20000),500:ESC,0:ELSE:ESC:3,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456),$(click 392 456),$(click 392 456)"
+    # first turn is the boot screen's first read of the keys, so the ELSE comes before the WAIT), the title a Left if Game Mode has not come 1 s after
+    # the movie's Esc (the title takes a Left at once; an Esc there it sees as the movie's, still held, and it took 3 s); that ELSE has no WAIT for the
+    # title's mark before it (under ASan that turn came only once Game Mode was up, and an Esc took the quit box; Game Mode, on Single Player, does
+    # nothing with a Left); each ELSE presses only while its WAIT's mark is still to come
+    printf '%s' "0:ELSE:ESC:1,$(wf let_go),$(wf 'movie=' 20000),500:ESC,0:ELSE:LEFT:1,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456),$(click 392 456),$(click 392 456)"
 }
 fresh_user() {
     mkdir -p "$work/user"
     printf 'profile=restomod\n' > "$work/user/port.cfg"
     printf 'lunar_springs=1\n' > "$work/user/restomod.cfg"
 }
-play() {   # the script; the game's log is left in $work/user/logs
+play() {   # the script; the game's log is left in $work/user/logs. The race's clock runs eight times faster (no key is sent while a race runs but pause's Esc, 3 s into a race of some 7 s)
     rm -rf "$work/user"
     fresh_user
-    (cd "$work" && env TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" \
+    (cd "$work" && env TNFS_CLOCK_RATE=8 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_SHOT_DIR="$work/shots" \
         TNFS_INPUT_SCRIPT="$1" timeout -k 5 400 "$tnfs" --data "$orig" --user "$work/user" >"$work/out" 2>&1)
 }
 log() { grep -a "" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
