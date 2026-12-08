@@ -21,7 +21,7 @@ has "$gate" "    if: github.event_name != 'pull_request'"
 has "$gate" 'if [ "${{ github.event_name }}" = pull_request ]; then'
 has "$gate" 'test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }'
 grep -vE '^ *#' "$gate" | grep -q 'pull_request_target' && fail "${wf_gate} is on pull_request_target: it holds the CD data"
-for job in test test-macos pictures pictures-intel packages; do
+for job in test test-macos pictures pictures-intel packages net-smoke; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: .*plan/ { found = 1 } END { exit !found }' "$gate" ||
         fail "${wf_gate}'s job $job does not need plan: on a pull request it would not be skipped"
 done
@@ -197,7 +197,7 @@ for f in $(cd "$repo" && for g in tests/*.sh tests/*.py; do grep -vE '^[[:space:
 done
 has "$gate" "runner: \${{ fromJSON(needs.plan.outputs.runners) }}"
 has "$gate" "uses: ./.github/workflows/${wf_build_test}"
-has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs]"
+has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs, net-smoke]"
 has "$gate" 'sh tools/gate_base.sh >> "${GITHUB_ENV:?}"'
 has "$gate" 'ref=${RUNNER_TEMP:?}/ref/build/tnfs'
 has "$gate" '[ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]'
@@ -205,7 +205,7 @@ has "$gate" '[ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outp
 direct=$(grep -nE 'inputs\.(macos|leaks)' "$gate" | grep -vE '^[0-9]+: *#' | grep -vE '^[0-9]+: +(MACOS|LEAKS):' || true)
 [ -z "$direct" ] || fail "${wf_gate} reads an option past the plan: $direct"
 # every job that does work waits for the plan's word
-for job in test test-macos pictures pictures-intel packages; do
+for job in test test-macos pictures pictures-intel packages net-smoke; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    if: .*needs\.plan\.outputs\.run == .true./ { found = 1 } END { exit !found }' "$gate" ||
         fail "${wf_gate}'s job $job does not wait for needs.plan.outputs.run"
 done

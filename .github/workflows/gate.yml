@@ -497,9 +497,61 @@ jobs:
           test "$n" = 5 || { echo "the docs label has $n tests, not 5"; exit 1; }
           nix develop -c ctest --test-dir build -L docs --timeout 120 --no-tests=error
 
+  # a queue group that touches the network (the plan's slow output: tools/gate_plan.sh's list of the files the network games go through, or a base it cannot compare with) runs a short
+  # net smoke: the tests labelled net_smoke (CMakeLists.txt: a few signal tests that pass 98 % or more of their Linux runs), in release, each tried twice at most. The other signal
+  # tests run only in the Nightly's job signal. Every other run skips this job: a night and a run by hand run every signal test there
+  net-smoke:
+    needs: plan
+    if: github.event_name == 'merge_group' && needs.plan.outputs.run == 'true' && needs.plan.outputs.slow == 'true'
+    name: linux · net smoke + CD
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    environment: cd-data
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      # first, right after the checkout: no third-party action runs ahead of the step that holds the key, and the configure registers the CD tests only when original/ is there
+      - uses: ./.github/actions/cd-data
+        with:
+          age-key: ${{ secrets.CD_AGE_KEY }}
+          repo-token: ${{ secrets.CD_REPO_TOKEN }}
+          workspace: 'true'
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-release-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-release-
+      - name: Configure
+        run: nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: nix develop -c cmake --build build
+      - name: Test (the net smoke)
+        run: |
+          # all of them must be there: a test the configure did not register (no CD data, a rename) would pass by not running. The number is the set in CMakeLists.txt (tests/gate_nightly_queue.sh checks it)
+          n=$(nix develop -c ctest --test-dir build -N -L '^net_smoke$' | sed -n 's/^Total Tests: //p')
+          test "$n" = 2 || { echo "the net_smoke label has $n tests, not 2"; exit 1; }
+          # the log is public: ctest's own lines only, never --output-on-failure or -V
+          nix develop -c ctest --test-dir build -L '^net_smoke$' --repeat until-pass:2 --timeout 900 --no-tests=error
+      - name: Delete the CD data
+        if: always()
+        run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
+
   gate:
     name: gate
-    needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs]
+    needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs, net-smoke]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -507,7 +559,7 @@ jobs:
         run: |
           # a pull request runs no Gate: every job was skipped, and a copy of this file that runs one there fails here
           if [ "${{ github.event_name }}" = pull_request ]; then
-              for r in "${{ needs.plan.result }}" "${{ needs.test.result }}" "${{ needs.test-macos.result }}" "${{ needs.pictures.result }}" "${{ needs.pictures-intel.result }}" "${{ needs.packages.result }}" "${{ needs.docs.result }}"; do
+              for r in "${{ needs.plan.result }}" "${{ needs.test.result }}" "${{ needs.test-macos.result }}" "${{ needs.pictures.result }}" "${{ needs.pictures-intel.result }}" "${{ needs.packages.result }}" "${{ needs.docs.result }}" "${{ needs.net-smoke.result }}"; do
                   test "$r" = skipped || { echo "a pull request ran a Gate job ($r)"; exit 1; }
               done
               echo "pull request: the Gate runs in the merge queue"; exit 0
@@ -519,6 +571,8 @@ jobs:
           if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.run }}" = false ]; then test "${{ needs.docs.result }}" = success; echo "nothing ran but the docs tests: the group changes only docs"; exit 0; fi
           test "${{ needs.test.result }}" = success
           test "${{ needs.pictures.result }}" = success
+          # the net smoke runs in a queue group that touches the network (the plan's slow) and nowhere else
+          test "${{ needs.net-smoke.result }}" = "${{ github.event_name == 'merge_group' && needs.plan.outputs.slow == 'true' && 'success' || 'skipped' }}"
           # the queue's group is Linux only (macOS is tested after the merge: Validate, and the night's full Gate): its macOS jobs are skipped. Every other run (a push to gate-candidate,
           # a night, a run by hand) runs them, and a failed fetch of the CD data fails its job
           want=success
