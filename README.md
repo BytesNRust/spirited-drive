@@ -25,7 +25,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
 </p>
 
-<p align="center">Free and open source. If you like it, a star helps other players find it.</p>
+<p align="center">Free and open source. A star on GitHub helps other players find it.</p>
 
 ---
 
