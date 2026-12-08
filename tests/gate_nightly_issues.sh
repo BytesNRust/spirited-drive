@@ -54,6 +54,14 @@ grep -qF -e '- nightly · signal · linux' "$work/asked" && grep -qF -e 'holds n
 grep -qF -e 'run list' "$work/asked" && fail "the signal issue looked up a last green run: $(cat "$work/asked")"
 night KIND=signal FAKE_OPEN=12
 [ $rc -eq 0 ] && grep -q '^issue comment 12 ' "$work/asked" && grep -qF -e 'The signal tests are red in:title' "$work/asked" || fail "a second red signal job did not add to its open issue (status $rc): $out"
+# the red machines (RED_MACHINES, from signal-issue): each one's job named, Linux left out when it passed; a word that is not a machine's is dropped
+night KIND=signal RED_MACHINES='macos mac-intel'
+[ $rc -eq 0 ] && grep -qF -e '- nightly · signal · macos' "$work/asked" && grep -qF -e '- nightly · signal · mac-intel' "$work/asked" || fail "the signal issue does not name the red Macs' jobs (status $rc): $(cat "$work/asked")"
+grep -qF -e '- nightly · signal · linux' "$work/asked" && fail "the signal issue names Linux, which passed: $(cat "$work/asked")"
+night KIND=signal RED_MACHINES='linux x;y @all'
+grep -qF -e '- nightly · signal · linux' "$work/asked" && ! grep -qF -e 'x;y' "$work/asked" && ! grep -q '@' "$work/asked" || fail "the signal issue took a word that is no machine's: $(cat "$work/asked")"
+night KIND=signal RED_MACHINES='mac-intel' FAKE_OPEN=12
+[ $rc -eq 0 ] && grep -q '^issue comment 12 ' "$work/asked" && grep -qF -e 'nightly · signal · mac-intel' "$work/asked" || fail "the comment on the open signal issue does not name the red machine (status $rc): $(cat "$work/asked")"
 night SHA=xyz
 [ $rc -eq 1 ] && [ ! -s "$work/asked" ] || fail "a night's commit that is no hash was taken (status $rc): $out"
 
