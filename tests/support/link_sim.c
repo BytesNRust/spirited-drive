@@ -135,6 +135,20 @@ static void *node_main(void *arg)
 
 static void log_line(const char *line);
 
+/* A run's copies stay reachable after it: the heap a node allocated is pointed to only from its copy, and LSan would
+   report it at exit as lost. Nothing frees it; the process ends with the tests. */
+static uint8_t **kept;
+static size_t kept_count;
+
+static void keep(uint8_t *copy)
+{
+    if (copy == NULL) return;
+    uint8_t **more = realloc(kept, (kept_count + 1) * sizeof *kept);
+    if (more == NULL) abort();
+    kept = more;
+    kept[kept_count++] = copy;
+}
+
 void link_sim_start(uint64_t seed, NetMemFaults faults)
 {
     net_mem_reset(seed);
@@ -144,7 +158,7 @@ void link_sim_start(uint64_t seed, NetMemFaults faults)
     total = 0;
     for (size_t t = 0; t < TABLE_COUNT; t++)
         for (size_t i = 0; i < *TABLES[t].count; i++) total += TABLES[t].parts[i].size;
-    free(pristine);
+    keep(pristine);
     pristine = malloc(total);
     if (pristine == NULL) abort();
     copy_parts(pristine, 1);
@@ -227,6 +241,7 @@ void link_sim_stop(void)
         if (nodes[n].spawned) pthread_join(nodes[n].thread, NULL);
     pthread_mutex_lock(&baton_lock);
     swap_to(0);   /* the exit's hooks (link_game.c's key wipe) run on the pristine variables, never on a node's copy */
+    for (int n = 1; n <= LINK_SIM_NODES; n++) keep(nodes[n].saved), nodes[n].saved = NULL;
     turn = 0;
     pthread_mutex_unlock(&baton_lock);
     port_log_tap(NULL);
