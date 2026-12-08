@@ -10,16 +10,17 @@ src=$(pwd)/tests/fixtures/track_light/AL1_main_cd627f90.txt   # main as of cd627
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 [ -f "$src" ] || { echo "FAIL: no $src"; exit 1; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lampsoff.XXXXXX")
-mkdir -p "$work/user" "$work/data/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
-run() {   # FILE OUT
-  cp "$1" "$work/data/track_light/AL1.txt"
-  rm -f "$2"
-  (cd "$work" && TNFS_CAR_RATIO_DUMP="$2" TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_LIGHT_TIME=night SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
-    timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive AL1 --node 5200 --screenshot "$work/s.ppm" > /dev/null 2>&1)
+run() {   # FILE OUT: a run in its own folder (its data/track_light, user and pref), so the two run side by side
+  dir=$work/run_$(basename "$2")
+  mkdir -p "$dir/user" "$dir/data/track_light"
+  printf 'profile=restomod\npsx_dir=\n' > "$dir/user/port.cfg"
+  cp "$1" "$dir/data/track_light/AL1.txt"
+  (cd "$dir" && TNFS_CAR_RATIO_DUMP="$2" TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_LIGHT_TIME=night SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$dir/pref" \
+    timeout -k 5 300 "$bin" --data "$original" --user "$dir/user" --drive AL1 --node 5200 --screenshot "$dir/s.ppm" > /dev/null 2>&1)
 }
 sed 's/^\(  tunnel_look .*\)$/\1 lamps 0/' "$src" > "$work/off.txt"
-run "$src" "$work/on_ratios"; run "$work/off.txt" "$work/off_ratios"
+run "$src" "$work/on_ratios" & run "$work/off.txt" "$work/off_ratios" &
+wait
 # the red channel of the car's ratio at each node of the tunnel's middle (1599..1604, past the mouths' gradient steps): the spread of the nodes' values
 spread() { awk '$1 >= 1599 && $1 <= 1604 { if (!($1 in v)) { v[$1] = $2 } } END { n = 0; for (k in v) { if (n == 0 || v[k] < lo) lo = v[k]; if (n == 0 || v[k] > hi) hi = v[k]; n++ } printf "%d %.3f\n", n, hi - lo }' "$1"; }
 set -- $(spread "$work/on_ratios"); on_n=$1; on_spread=$2
