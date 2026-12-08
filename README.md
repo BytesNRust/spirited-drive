@@ -14,10 +14,18 @@
 </p>
 
 <p align="center">
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-vertigo-ridge-dawn-rain.png" width="100%" alt="Restomod '26 on an ultrawide screen: a yellow car races towards the lit tunnel of Vertigo Ridge at dawn, in the rain, a rival throwing up spray ahead of it." />
+</p>
+
+<p align="center">
   <a href="https://github.com/BytesNRust/spirited-drive/releases/latest"><img src="https://img.shields.io/github/v/release/BytesNRust/spirited-drive?include_prereleases" alt="Latest release" /></a>
+  &nbsp;
+  <a href="https://github.com/BytesNRust/spirited-drive/releases"><img src="https://img.shields.io/github/downloads/BytesNRust/spirited-drive/total" alt="Downloads" /></a>
   &nbsp;
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
 </p>
+
+<p align="center">Free and open source. If you like it, a star helps other players find it.</p>
 
 ---
 
@@ -28,6 +36,19 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 - **Stock '96** — *Factory spec, recalls done.* The 1996 game as it shipped: 4:3 picture, original menus. Nothing is changed but its bugs, and what it takes to run on a computer from today.
 - **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
 - **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
+
+<p align="center">
+  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-vertigo-ridge-tunnel.png" width="32%" alt="Stock '96 in 4:3: Vertigo Ridge by day, the same tunnel as the picture at the top." />
+  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-alpine-911.png" width="32%" alt="Stock '96 in 4:3: a Porsche 911 in its standard colour on the Alpine road, with the original dashboard." />
+  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-car-showcase-diablo.png" width="32%" alt="Stock '96 in 4:3: the original Car Showcase of the Lamborghini Diablo VT." />
+  <br /><em>Stock '96: the game as it shipped, in 4:3.</em>
+</p>
+
+<p align="center">
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-city-night-viper.png" width="49%" alt="Restomod '26 in 16:9: a Viper at night in the city, headlights and street lamps on." />
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-alpine-911-rain.png" width="49%" alt="Restomod '26 in 16:9: the same Porsche 911, now light blue, on the same Alpine road in the rain." />
+  <br /><em>Restomod '26: the same tracks and cars, with night, weather and new colours, on a wide screen.</em>
+</p>
 
 All three play with keyboard, gamepad or wheel, and all three race over your LAN (on macOS, Windows and Linux; very beta). You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
