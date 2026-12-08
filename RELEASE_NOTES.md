@@ -1,4 +1,4 @@
-**Spirited Drive** 0.16.1 is the update after 0.16.0; its changes are listed below as they land.
+**Spirited Drive** 0.16.1 makes network races drop a guest whose game stopped answering.
 
 ## Install
 
@@ -17,7 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.1
 
-Nothing yet: what lands after 0.16.0 is listed here.
+- **A silent guest is dropped from a network race.** When a guest's game stops answering for 40 seconds, the host now always drops it from the race and its car is taken over, as when a guest leaves.
 
 ## Always in the workshop
 
