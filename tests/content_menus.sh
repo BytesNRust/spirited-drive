@@ -123,17 +123,18 @@ part_own() {
     section install;   add "500:DROP:test-car.zip,$(wait_for dialog=install),300:ENTER,$(wait_line "saved mine")"
     section live;      add "$done_,$(wait_for edition=mine),$single,$(click 319 197),$(wait_for car=7),$(click 319 197),$(wait_for car=)"
     # Rusty Springs (card 3) from card 1; one lap with the harness's autopilot; Enter on each results screen once it has faded in
-    # The race's clock runs four times faster (TNFS_CLOCK_RATE): the same steps and result, a quarter of the wait
+    # The race's clock runs eight times faster (TNFS_CLOCK_RATE, the most the game takes): the same steps and result, an eighth of the wait;
+    # a won race plays its win movie (20 s) before the results: Escape skips it, sent only when the first results screen has not come 3 s after the race
     # (headless the first needs two: one wakes the pointer over Done, the second takes it)
     section race;      add "$(click 535 319),$(wait_for card=2),$(click 535 319),$(wait_for card=3)"
-    section race;      add "$(click 56 453),0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals)"
+    section race;      add "$(click 56 453),0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals)"
     section race;      add "300:ENTER,0:ELSE:ENTER:5,$(wait_for car=),$back"
     section update;    add "$manage,500:DROP:test-car-2.zip,$(wait_line "updated test-car"),$quiet"
     section previous;  add "$car_line,$previous,$(wait_line "restored test-car")"
     section uninstall; add "$uninstall,$yes,$(wait_line "uninstalled test-car")"
     section delete;    add "$delete,$yes,$(wait_line "deleted mine")"
     section standard;  add "$done_,$single"
-    extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=4" walk "$work/nomods" || fail "own: the walk did not end"
+    extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8" walk "$work/nomods" || fail "own: the walk did not end"
     # new: Mine made by the name box, before anything was installed
     before "edition_store: saved mine" "mods: installed test-car 0.1" || fail "new: New did not save Mine before the install"
     # install: the drop installed 0.1, and the prompt's yes added it to Mine (saved again)
