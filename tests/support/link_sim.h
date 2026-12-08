@@ -22,6 +22,7 @@ typedef void (*LinkSimScript)(void *ctx);
 
 /* A new world: the network reset with `seed` and `faults`, no nodes */
 void link_sim_start(uint64_t seed, NetMemFaults faults);
+uint64_t link_sim_seed(void);                     /* the run's seed: the race's players steer from it */
 /* Node n (1 .. LINK_SIM_NODES) runs `script` once the run starts; when it returns, the node goes on serving its link (a game in its menu) until stopped */
 void link_sim_spawn(int n, const char *player, LinkSimScript script, void *ctx);
 /* The nodes run until done(ctx) says 1 (asked each round, no node's variables in) or the clock passed `limit_ms`: 1 when done said so */
@@ -42,15 +43,24 @@ int link_sim_marked(int n, const char *prefix);   /* how many of node n's marks 
 const char *link_sim_mark_at(int n, int i);       /* node n's i-th mark or banner, NULL past the last */
 int link_sim_spawned(int n);                      /* 1 once node n was spawned in this run */
 const char *link_sim_last(int n);                 /* node n's last mark or banner, "" when none */
-/* The game's own marks are node marks too, as logged ("mark:net_reopen"), and its "seat of the guest" lines. A text no machine may log (a key): how many lines had it */
+/* The game's own marks are node marks too, as logged ("mark:net_reopen"), and its "seat of the guest", "race given up" and "a link's window" lines. A text no machine may log (a key): how many lines had it */
 void link_sim_secret(const char *text);
 int link_sim_secret_logged(void);
 /* The race (tests/support/link_sim_race.c), called by a node after link_race_begin: the drive's link calls without the cars, `frames` frames
  * of inputs going round, then the end. Marks "racing", then "race_over" or "race_dropped" (and "net_lost" once, the drive's lost notice) */
 enum { LINK_SIM_RACE_NONE, LINK_SIM_RACE_OVER, LINK_SIM_RACE_DROPPED };
 int link_sim_drive_race(int frames);
+/* The same, held once before frame `at` for `ms` ms (marks "stalled" or "silent"): the whole loop asleep, the transport too (a dragged window,
+ * a slow disk), or with `serviced` the frames only, the transport served (a machine that stays connected and sends no input). With `quit`
+ * instead, the player opens the pause menu at that frame and ends the game from it (marks "paused"); every machine's menu opens with it
+ * (game/race/race_menu.c, drawn nowhere: marks "menu", then "menu_end") */
+typedef struct { int at; uint32_t ms; int serviced, quit; } LinkSimHold;
+int link_sim_drive_race_held(int frames, const LinkSimHold *hold);
 int link_sim_race_schedules(int n);               /* the pause menu's messages (kind 3) node n's race was sent */
 uint32_t link_sim_race_inputs(int n);             /* a hash of every player's input word each frame of node n's race took */
+enum { LINK_SIM_RACE_FRAMES = 512 };            /* the frames whose hash each node keeps */
+int link_sim_race_frames(int n);                  /* the frames node n's race ran */
+uint32_t link_sim_race_frame_hash(int n, int frame);   /* link_sim_race_inputs after that frame of node n's race (0 past its end) */
 void link_sim_print(int n);                       /* node n's marks to stderr (a failed check's context) */
 
 /* Look at node n's variables from the run's own thread, between runs: in until link_sim_look(0) */

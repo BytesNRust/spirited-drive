@@ -12,6 +12,7 @@ link_sim.c total the sim itself: the bytes of one node's variables
 link_sim.c pristine the sim itself: the variables before any node ran, each node's first
 link_sim.c kept the sim itself: the copies of the runs that ended, kept reachable for LSan
 link_sim.c kept_count the sim itself: how many copies kept holds
+link_sim.c run_seed the sim itself: the run's seed, set before any node runs
 net_sock_mem.c world the network between the machines and its clock: one for all of them, as the LAN is
 test_net_link_sim.c test_checks the test's own counts
 test_net_link_sim.c test_failures the test's own counts
@@ -41,3 +42,11 @@ link_sim_race.c drives each machine's drive by node, as nodes[]: a node reads an
 link_sim.c secret the text no machine may log: one for the whole run
 link_sim.c secret_logged how many lines of any machine had it: counted for the whole run
 port_log.c tap the hook every logged line goes to: the sim's own, which notes each line as the running machine's
+exe_tables_store.c race_menu_item_x the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+exe_tables_store.c race_menu_item_y the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+exe_tables_store.c race_menu_maps the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+exe_tables_store.c race_menu_marker_names the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+exe_tables_store.c race_menu_track_names the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+exe_tables_store.c race_menu_x_offset the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+exe_tables_store.c race_menu_y_offset the pause menu's layout from the exe's tables: never filled in the sim (no exe), every machine reads the same zeros
+race_schedule.c race_schedule_port_wrap how the schedule compares frames (free laps): never set in the sim, the same for every machine

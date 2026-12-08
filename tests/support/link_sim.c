@@ -149,8 +149,13 @@ static void keep(uint8_t *copy)
     kept[kept_count++] = copy;
 }
 
+static uint64_t run_seed;
+
+uint64_t link_sim_seed(void) { return run_seed; }
+
 void link_sim_start(uint64_t seed, NetMemFaults faults)
 {
+    run_seed = seed;
     net_mem_reset(seed);
     net_mem_faults(faults);
     memset(nodes, 0, sizeof nodes);
@@ -279,7 +284,9 @@ static int secret_logged;
 static void log_line(const char *line)
 {
     if (secret[0] != 0 && strstr(line, secret) != NULL) secret_logged++;
-    if (strncmp(line, "mark:", 5) != 0 && strstr(line, "seat of the guest") == NULL) return;
+    if (strncmp(line, "mark:", 5) != 0 && strstr(line, "seat of the guest") == NULL && strstr(line, "race given up") == NULL
+        && strstr(line, "a link's window") == NULL)
+        return;
     char text[LINK_SIM_MARK];
     snprintf(text, sizeof text, "%s", line);
     text[strcspn(text, "\n")] = 0;
