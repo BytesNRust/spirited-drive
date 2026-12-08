@@ -32,7 +32,9 @@ shot() { [ -n "$shots" ] && printf ',1500:SHOT:%s' "$1"; }
 yes=Y
 case " ${HOST_INTERNET_ARGS:-} " in *" --german "*) yes=J ;; esac
 # A key on a screen that has just come keeps its time (the screen's mark is logged before it reads keys); a key on a screen already reading
-# them comes 300 ms after the last, and a click once the screen is still (TNFS_INPUT_SETTLE). The title's 5 s hold is cut by a LEFT when Game
+# them comes 300 ms after the last, and a click once the screen is still (TNFS_INPUT_SETTLE). On the Host a race screen the keys come 1000 ms
+# apart: it takes a key only once it has seen it up, and a key pressed while it still draws the last one's change is held through that read
+# and lost (300 ms lost a DOWN on a loaded runner under ASan; then ENTER turned INTERNET back to LAN). The title's 5 s hold is cut by a LEFT when Game
 # Mode has not come 1 s on (a LEFT does nothing there). The race's screen takes its Escape a while after its mark: a second Escape goes 3 s on
 # if the yes/no box has not come, and the box's answer goes on the box's own mark (the box drains a key sent before it)
 leave="1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,300:$yes,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
@@ -40,11 +42,11 @@ leave="1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,300:$yes,0:WAIT:mark:net_back
 s="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:20,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,1500:DOWN,300:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
 s="$s,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_lan),1000:ESC,0:WAIT:mark:screen=network:60"
 s="$s,2000:ENTER,0:WAIT:mark:screen=host:60,1000:RIGHT,0:WAIT:mark:host_type=internet:30$(shot host_internet)"
-s="$s,300:DOWN,300:ENTER,0:WAIT:mark:dialog=host_port:30$(shot host_port),1000:ESC,0:WAIT:mark:host_port=:30"
-s="$s,1000:DOWN,300:ENTER,0:WAIT:mark:invitation:60$(shot invitation),1000:ENTER"
+s="$s,1000:DOWN,1000:ENTER,0:WAIT:mark:dialog=host_port:30$(shot host_port),1000:ESC,0:WAIT:mark:host_port=:30"
+s="$s,1000:DOWN,1000:ENTER,0:WAIT:mark:invitation:60$(shot invitation),1000:ENTER"
 s="$s,0:WAIT:mark:screen=central:60$(shot hosting),300:CLICK:560:42,0:WAIT:mark:invitation copied=:60$(shot invite_again),1000:ENTER"
 s="$s$(shot hosting_after),$leave"   # INVITE... in the last box: the invitation again
-s="$s,3000:ENTER,0:WAIT:mark:screen=host:60,1000:LEFT,0:WAIT:mark:host_type=lan:30,300:DOWN,300:DOWN,300:ENTER,0:WAIT:mark:screen=central:60,$leave"
+s="$s,3000:ENTER,0:WAIT:mark:screen=host:60,1000:LEFT,0:WAIT:mark:host_type=lan:30,1000:DOWN,1000:DOWN,1000:ENTER,0:WAIT:mark:screen=central:60,$leave"
 s="$s,3000:ESC,0:WAIT:mark:screen=game_mode:60,1500:ESC,0:WAIT:mark:yes_no:60,300:$yes"   # to Game Mode, and out
 
 log=$work/log
