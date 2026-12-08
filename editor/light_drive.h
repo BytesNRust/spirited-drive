@@ -71,6 +71,8 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
 int light_drive_update(LightDriveJob *job, const char *file_text, size_t file_size, char *why, size_t why_cap);
 /* every frame: takes the game's output and sees whether it ended. 1 while it runs; when it ends the state is ENDED or FAILED and the scratch folder is gone. */
 int light_drive_poll(LightDriveJob *job);
+/* the last line the game has said (empty when it has said nothing yet), at most cap - 1 bytes: a headless check that it is up (--steps drive-ready) */
+void light_drive_last_line(const LightDriveJob *job, char *out, size_t cap);
 /* ends the run (SIGTERM to the game's group), removes the scratch folder; the state is FAILED "stopped" */
 void light_drive_stop(LightDriveJob *job);
 /* stops a run, frees everything */

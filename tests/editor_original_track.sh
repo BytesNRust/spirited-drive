@@ -109,6 +109,7 @@ if [ "$TNFS_LIGHT_EDIT" = 1 ]; then   # the drive, not the photos the window als
   while [ $# -gt 0 ]; do [ "$1" = --user ] && user=$2; [ "$1" = --car ] && car=$2; shift; done
   echo "edit=$TNFS_LIGHT_EDIT time=$TNFS_LIGHT_TIME weather=$TNFS_WEATHER video=$SDL_VIDEO_DRIVER view=$TNFS_VIEW car=$car" > "$LIVE_RECORD"
   cat "$user/port.cfg" "$user/restomod.cfg" > "$LIVE_RECORD.cfg"
+  echo "stand-in: started"   # the editor reads the game's output: its first line is how drive-ready knows the game is up (the record above is written)
 else
   exit 0   # a photo: nothing to wait for (a run would sit out the 30 s)
 fi
@@ -117,7 +118,8 @@ SH
 chmod +x "$work/live_game"
 export LIVE_RECORD="$work/live_record"
 rm -f "$LIVE_RECORD"
-out=$(run --game "$work/live_game" --frames 40 --steps open-original:0,light-weather:2,light-drive,poll-wait:2,print-drive,drive-stop,print-drive 2>&1) || fail "test drive: $out"
+out=$(run --game "$work/live_game" --frames 40 --steps open-original:0,light-weather:2,light-drive,drive-ready:4000,print-drive,drive-stop,print-drive 2>&1) || fail "test drive: $out"
+echo "$out" | grep -q '^drive-ready: ready after [0-9]* frames: stand-in: started$' || fail "the game did not say it was up before Stop: $(echo "$out" | grep '^drive-ready')"
 echo "$out" | grep -q '^drive: running AL1 B node 12 rain$' || fail "the drive did not run on AL1, day, node 12 (a stage starts at 12), rain: $(echo "$out" | grep '^drive:')"
 echo "$out" | grep -q '^drive: failed AL1 B node 12 rain$' || fail "Stop did not end the drive: $(echo "$out" | grep '^drive:')"
 echo "$out" | grep -q '^drive why: $' || fail "a Stop was reported as a failure: $(echo "$out" | grep '^drive why')"
@@ -125,20 +127,21 @@ grep -q 'edit=1 time=day weather=rain video= ' "$LIVE_RECORD" || fail "the game 
 # the drive's picture is the same whatever the person's files say: Restomod, 16:9, the player's render scale (2 here: no player folder), the effects on; the preview's camera
 grep -q '^profile=restomod$' "$LIVE_RECORD.cfg" && grep -q '^format=16:9$' "$LIVE_RECORD.cfg" && grep -q '^render_scale=2$' "$LIVE_RECORD.cfg" && grep -q '^lamp_flares=1$' "$LIVE_RECORD.cfg" && grep -q '^sun_shadow=1$' "$LIVE_RECORD.cfg" || fail "the drive's scratch settings are not Restomod 16:9 at the player's scale 2 with the effects on: $(cat "$LIVE_RECORD.cfg" 2>&1)"
 grep -q 'view=1 ' "$LIVE_RECORD" || fail "the drive did not start in the preview's camera: $(cat "$LIVE_RECORD" 2>&1)"
-out=$(run --game "$work/live_game" --frames 40 --steps open-original:0,light-drive,poll-wait:2,light-bright:40,poll-wait:2,print-drive,drive-stop 2>&1) || fail "test drive edit: $out"
+out=$(run --game "$work/live_game" --frames 40 --steps open-original:0,light-drive,drive-ready:4000,light-bright:40,drive-ready:4000,print-drive,drive-stop 2>&1) || fail "test drive edit: $out"
 echo "$out" | grep -q '^drive copy: brightness 0 50 40' || fail "an edit made while the game runs did not reach the drive's copy of the file: $(echo "$out" | grep '^drive')"
 out=$(run --game /no/such/game --frames 10 --steps open-original:0,light-drive 2>&1) && fail "a drive started without a game: $out"
 echo "$out" | grep -q "the game's program is not there" || fail "no game: the refusal does not say so: $out"
 
 # the laptop's 854 px window, a fresh layout: the three panels share the width, none squeezed (the masks table's columns are checked in the captures)
-out=$(run --window 854x560 --reset-layout --frames 30 --steps open-original:0,poll-wait:2,print-panels 2>&1) || fail "854 px layout: $out"
+out=$(run --window 854x560 --reset-layout --frames 30 --steps open-original:0,layout-settled:4000,print-panels 2>&1) || fail "854 px layout: $out"
+echo "$out" | grep -q '^layout: settled after' || fail "the reset layout did not settle: $(echo "$out" | grep '^layout')"
 masks_w=$(echo "$out" | grep '^widths:' | sed -n 's/.*\[Track masks \([0-9]*\)\].*/\1/p')
 [ -n "$masks_w" ] && [ "$masks_w" -ge 250 ] || fail "the Track masks panel is $masks_w px wide in an 854 px window (250 needed): $(echo "$out" | grep '^widths:')"
 fi
 
 if want c; then
 [ "$part" = all ] || run --frames 4 --steps add-originals >/dev/null 2>&1 || fail "part c: add-originals"   # part c alone starts from the sixteen the hub makes, as part b does
-[ "$part" = all ] || run --window 854x560 --reset-layout --frames 30 --steps open-original:0,poll-wait:2,print-panels >/dev/null 2>&1   # the dock the layout check of part b leaves, which the clicks below rely on
+[ "$part" = all ] || run --window 854x560 --reset-layout --frames 30 --steps open-original:0,layout-settled:4000 >/dev/null 2>&1 || fail "part c: the 854 px layout"   # the dock the layout check of part b leaves, which the clicks below rely on
 stamp "part c starts"
 out=$(run --frames 4 --steps open-original:0,masks-print 2>&1) || fail "masks-print: $out"
 echo "$out" | grep -q '^masks: 3 to_make 0 edited 0$' || fail "three masks, all made: $out"
@@ -226,7 +229,7 @@ if want d || want e; then
 # parts d and e alone start as part c leaves things for what follows: the sixteen, the dock of the 854 px check, the PNGs made from the PSDs (the first mask, "paint") and published into data/
 if [ "$part" = d ] || [ "$part" = e ]; then
     run --frames 4 --steps add-originals >/dev/null 2>&1 || fail "part $part: add-originals"
-    run --window 854x560 --reset-layout --frames 30 --steps open-original:0,poll-wait:2,print-panels >/dev/null 2>&1
+    run --window 854x560 --reset-layout --frames 30 --steps open-original:0,layout-settled:4000 >/dev/null 2>&1 || fail "part $part: the 854 px layout"
     out=$(run --frames 4 --steps open-original:0,masks-print,repo-ask,repo-copy 2>&1) || fail "part $part: the PNGs made and published: $out"
     [ -f "$work/data/track_masks/AL1/scenery_00.png" ] || fail "part $part: data/ has no scenery_00.png to compare with: $out"
 fi
