@@ -22,7 +22,7 @@ n=0
 for track in $tracks; do
   run_track "$track" &
   n=$((n + 1))
-  [ $((n % 3)) -eq 0 ] && wait
+  [ $((n % 4)) -eq 0 ] && wait   # four at a time: a group (CMakeLists, TNFS_TRACKS_*) is four tracks, run all at once
 done
 wait
 cat "$work"/*.txt 2>/dev/null | LC_ALL=C sort > "$work/now"

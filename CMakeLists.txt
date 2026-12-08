@@ -2237,7 +2237,7 @@ if(NOT EMSCRIPTEN)
         foreach(group AL CL CY TR)
             add_test(NAME track_light_fingerprint_${group} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_light_fingerprint.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original
                      ${CMAKE_SOURCE_DIR}/tests/track_light_fingerprint.txt WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-            set_tests_properties(track_light_fingerprint_${group} PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 ENVIRONMENT "TRACKS=${TNFS_TRACKS_${group}}")
+            set_tests_properties(track_light_fingerprint_${group} PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 4 ENVIRONMENT "TRACKS=${TNFS_TRACKS_${group}}")   # its four tracks run side by side
         endforeach()
         add_test(NAME sun_shadow_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/sun_shadow_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(sun_shadow_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
