@@ -7,6 +7,7 @@
 #   a pull request                                    Linux and Windows: build and every test. macOS is tested by Validate and the Nightly (the queue is Linux only): the job here is skipped.
 #                                                     A pull request also gets `mac · build` (macOS, build and warnings only, no tests; not required).
 #   by hand                                           Linux, macOS and Windows: build and every test.
+#   called by Candidate on a push to main             Linux: build and every test (candidate.yml calls Validate for Windows and macOS).
 # So a green pull request says nothing about macOS: Validate or the Nightly does, or a run by hand.
 #   linux    Ubuntu with the flake's own toolchain (nix develop), Release with Studio: every test; a compiler warning fails.
 #   windows  MSYS2 UCRT64 gcc: everything the Windows version builds, every test, the exe's smoke; a compiler warning fails (plan W1).
@@ -27,13 +28,14 @@ on:
   pull_request:   # no path filter: `result` must report on every pull request or the queue cannot take a docs-only one; the job changes below skips the heavy jobs then
     types: [opened, reopened, synchronize, labeled, unlabeled]   # a label change runs it again: owner-ok reads the labels live
   workflow_dispatch:
+  workflow_call:   # Candidate (candidate.yml) calls it on every push to main: linux runs, Windows and macOS are Validate's
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.ref }}
-  # a newer push to a branch cancels the older run
+  group: pr-${{ github.event_name }}-${{ github.ref }}
+  # a newer push to a branch cancels the older run; the event is in the name, so a run by hand on main and Candidate's call (event push) do not cancel each other
   cancel-in-progress: true
 
 jobs:

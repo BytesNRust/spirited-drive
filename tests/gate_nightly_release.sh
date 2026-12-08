@@ -6,7 +6,7 @@
 set -u
 repo=${1:?usage: gate_nightly_release.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
-# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (the queue's, a candidate's, or a full one on main), a green Checks run (the queue's or by hand) and macOS green (main.yml's run, or the Macs of a candidate's or a full Gate)
+# what a release asks of the tagged commit (gate_release_green.sh): a green Gate (the queue's, a candidate's, or a full one on main), a green Checks run (by hand, or a green Candidate's) and macOS green (Validate's run, a green Candidate's, or the Macs of a candidate's or a full Gate)
 release FAKE_CANDIDATE=1 FAKE_CHECKS=1
 [ $rc -eq 0 ] || fail "a green candidate Gate and Checks are status $rc: $out"
 for word in "-w ${wf_gate} --branch gate-candidate -e push --commit $sha --status success" "-w ${wf_checks} -e workflow_dispatch --commit $sha --status success"; do
@@ -33,5 +33,17 @@ release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
 [ $rc -eq 2 ] || fail "an answer that is no count passed for green Checks (status $rc): $out"
+# a green Candidate (candidate.yml: PR and Validate called on every push to main) holds the Linux release tests and macOS, not the Gate
+release FAKE_QUEUE=1 FAKE_CAND=1
+[ $rc -eq 0 ] || fail "the queue's Gate and a green Candidate are status $rc: $out"
+grep -qF -e "-w ${wf_cand} --branch main --commit $sha --status success" "$work/asked" || fail "gh was not asked for the Candidate's runs on main: $(cat "$work/asked")"
+release FAKE_CAND=1
+[ $rc -eq 1 ] || fail "released on a green Candidate with no green Gate (status $rc): $out"
+release FAKE_QUEUE=1 FAKE_CHECKS=1
+[ $rc -eq 1 ] || fail "released on the queue's Gate and Checks with no macOS (status $rc): $out"
+release FAKE_QUEUE=1 FAKE_CHECKS=1 FAKE_MAC=1
+[ $rc -eq 0 ] || fail "the queue's Gate, Checks and a green Validate are status $rc: $out"
+release FAKE_QUEUE=1 FAKE_CAND=x
+[ $rc -eq 2 ] || fail "an answer that is no count passed for a green Candidate (status $rc): $out"
 
 gn_done release
