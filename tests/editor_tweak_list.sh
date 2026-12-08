@@ -14,7 +14,10 @@ case $part in all | track | cars) ;; *) echo "FAIL: PART=$part is not track, car
 [ -r "$orig/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ] || { echo "skip: no game files in $orig"; exit 77; }   # 77: ctest reads it as skipped, not passed
 mkdir -p "$work/ws" "$work/art" "$work/r/core/formats" || exit 1
 cp -R "$repo/data" "$work/r/data" && cp "$repo/core/formats/car_paint.c" "$work/r/core/formats/car_paint.c"
-studio() { "$editor" "$@" --cd "$orig" --art-dir "$work/art" --user "$work/u" --workspace "$work/ws" >"$work/log" 2>&1; }
+# --game a path with no game: the Studio does not find ./tnfs beside it (ctest's folder) and start the game for the Tweak panel's light photos, some 10 s a launch
+# under ASan that no check here looks at
+nogame="$work/no-game"
+studio() { "$editor" "$@" --game "$nogame" --cd "$orig" --art-dir "$work/art" --user "$work/u" --workspace "$work/ws" >"$work/log" 2>&1; }
 opts="--port-data $work/r/data"
 
 track_part() {
@@ -112,9 +115,9 @@ rm -rf "$work/old" && mkdir -p "$work/old/cars" "$work/old/ws" || exit 1
 "$editor" --export-car JETTA --into "$work/old/cars" --cd "$orig" --port-data "$repo/data" --frames 1 --user "$work/u" >"$work/log" 2>&1 || fail "old export: $(tail -3 "$work/log")"
 cp -R "$work/old/cars" "$work/old/cars.before"
 link_or_copy "$work/old/cars" "$work/old/ws/cars" 2>/dev/null
-"$editor" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-list >"$work/log" 2>&1
+"$editor" --game "$nogame" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-list >"$work/log" 2>&1
 grep -q '^tweak row: Jetta | traffic | - | from the old workspace' "$work/log" || fail "the old workspace's car is not marked: $(grep 'row: Jetta' "$work/log")"
-"$editor" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-open-row:Jetta >"$work/log" 2>&1 || fail "old Jetta open: $(tail -3 "$work/log")"
+"$editor" --game "$nogame" --workspace "$work/old/ws" --cd "$orig" --port-data "$work/r/data" --user "$work/u" --frames 4 --steps tweak-open-row:Jetta >"$work/log" 2>&1 || fail "old Jetta open: $(tail -3 "$work/log")"
 [ -f "$work/old/ws/tweaks/jetta-tweak/mod.ini" ] || fail "opening the old workspace's Jetta made no tweak"
 diff -r "$work/old/cars" "$work/old/cars.before" >/dev/null 2>&1 || fail "opening the old workspace's car changed its folder"
 
