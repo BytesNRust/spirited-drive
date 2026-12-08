@@ -3,6 +3,7 @@
  * neighbours are it, a 4x4 ordered dither on the blends. Without it the exe's band (horizon.c). */
 #include "viewer/horizon_smooth.h"
 #include "game/sys/bands.h"
+#include "game/sys/palette.h"
 #include "test.h"
 
 #include <math.h>
@@ -53,6 +54,36 @@ static void test_nearest(void)
     CHECK_EQ_INT(horizon_smooth_nearest(&s, 20, 20, 20), 2 + 2);       /* grey 20 */
     CHECK_EQ_INT(horizon_smooth_nearest(&s, 130, 130, 130), 2 + 16);   /* grey 132 */
     CHECK_EQ_INT(horizon_smooth_nearest(&s, 200, 0, 0), 34);           /* the first of the reds */
+}
+
+/* every cell of the table is the first usable colour (below 0xfe) at the least distance from the cell's middle, as a
+ * plain search finds it: a random palette, one with each colour four times (ties) and the greys */
+static void test_nearest_first_of_ties(void)
+{
+    static HorizonSmooth s;
+    const uint8_t *usable = palette_world_usable();
+    uint32_t seed = 4242;
+    for (int kind = 0; kind < 3; kind++) {
+        if (kind == 2) make_palette();
+        else
+            for (int i = 0; i < 768; i++) palette[i] = (uint8_t)((seed = seed * 1664525u + 1013904223u) >> 24);
+        if (kind == 1)
+            for (int i = 64; i < 256; i++) memcpy(palette + 3 * i, palette + 3 * (i % 64), 3);
+        memset(&s, 0, sizeof s);
+        horizon_smooth_palette(&s, palette);
+        int wrong = 0;
+        for (int cell = 0; cell < HORIZON_SMOOTH_CELLS; cell++) {
+            const int r = (cell >> 10 & 31) * 8 + 4, g = (cell >> 5 & 31) * 8 + 4, b = (cell & 31) * 8 + 4;
+            int best = 0, best_d = 1 << 30;
+            for (int i = 0; i < 0xfe; i++) {
+                if (!usable[i]) continue;
+                const int dr = palette[3 * i] - r, dg = palette[3 * i + 1] - g, db = palette[3 * i + 2] - b;
+                if (dr * dr + dg * dg + db * db < best_d) best = i, best_d = dr * dr + dg * dg + db * db;
+            }
+            wrong += horizon_smooth_nearest(&s, r, g, b) != best;
+        }
+        CHECK_EQ_INT(wrong, 0);
+    }
 }
 
 /* the top half black, the bottom white: a run of greys where they meet, each row the same across (the dither's
@@ -372,6 +403,7 @@ static void bench_span(void)
 int main(void)
 {
     test_nearest();
+    test_nearest_first_of_ties();
     test_rows_blend();
     test_uniform_kept();
     test_wrap_same_row();

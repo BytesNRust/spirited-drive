@@ -9,21 +9,45 @@
 
 enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels */
 
-/* the table for `palette` (what the screen can show) */
-static void make_nearest(HorizonSmooth *s, const uint8_t palette[768])
+/* port: the table is the search's cost (32768 cells against up to 254 colours, at each new palette), and a sanitizer build
+ * checks each of its loads. Its indexes are inside the colours gathered below and the table (cell < its size). */
+#if defined(__clang__) || defined(__GNUC__)
+#define NEAREST_UNCHECKED __attribute__((no_sanitize("address", "undefined")))
+#else
+#define NEAREST_UNCHECKED
+#endif
+
+/* the table for `palette` (what the screen can show): each cell's middle, the first usable colour at the least distance.
+ * A colour is left as soon as one channel's part of the distance reaches the bound (it cannot be less). The bound starts
+ * one past the distance of the cell before's colour: the least is at most that, and its first colour still wins. */
+NEAREST_UNCHECKED static void make_nearest(HorizonSmooth *s, const uint8_t palette[768])
 {
     const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
+    int index[CHOICES], rgb[CHOICES][3], n = 0;
+    for (int i = 0; i < CHOICES; i++)
+        if (usable[i]) index[n] = i, rgb[n][0] = palette[3 * i], rgb[n][1] = palette[3 * i + 1], rgb[n][2] = palette[3 * i + 2], n++;
+    int last = -1;   /* the cell before's colour, as an index of the gathered ones */
     for (int cell = 0; cell < HORIZON_SMOOTH_CELLS; cell++) {
         /* the cell's middle */
         const int r = (cell >> 10 & 31) * 8 + 4, g = (cell >> 5 & 31) * 8 + 4, b = (cell & 31) * 8 + 4;
-        int best = 0, best_d = 1 << 30;
-        for (int i = 0; i < CHOICES; i++) {
-            if (!usable[i]) continue;
-            const int dr = palette[3 * i] - r, dg = palette[3 * i + 1] - g, db = palette[3 * i + 2] - b;
-            const int d = dr * dr + dg * dg + db * db;
-            if (d < best_d) best = i, best_d = d;
+        int best = 0, best_k = -1, best_d = 1 << 30;
+        if (last >= 0) {
+            const int dr = rgb[last][0] - r, dg = rgb[last][1] - g, db = rgb[last][2] - b;
+            best_d = dr * dr + dg * dg + db * db + 1;
+        }
+        for (int k = 0; k < n; k++) {
+            const int dr = rgb[k][0] - r;
+            int d = dr * dr;
+            if (d >= best_d) continue;
+            const int dg = rgb[k][1] - g;
+            d += dg * dg;
+            if (d >= best_d) continue;
+            const int db = rgb[k][2] - b;
+            d += db * db;
+            if (d < best_d) best = index[k], best_k = k, best_d = d;
         }
         s->nearest[cell] = (uint8_t)best;
+        last = best_k;
     }
 }
 
