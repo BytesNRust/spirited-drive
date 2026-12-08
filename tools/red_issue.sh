@@ -4,11 +4,11 @@
 # The culprit is among the commits between the last green run and this one, so the issue lists them (subjects only). Nothing of any test's output is here: the issue is public, and so is the log.
 # KIND=nightly: the Nightly (nightly.yml, the orchestrator: Validate, the full Gate and Nightly Checks); the issue is "The nightly is red on <date>"; the last green run is the latest
 # successful nightly.yml run on main (NIGHTLY_WORKFLOW names another file); the failed jobs listed are the run's own, called workflows' jobs included.
-# KIND=signal: the Nightly's job signal (the tests labelled signal, which hold nothing); the issue is "The signal tests are red on <date>"; no last green run is looked up (the job's red does not
-#              turn its run red), so the latest commits are listed.
+# KIND=signal: the Nightly's jobs signal (the tests labelled signal, which hold nothing; Linux and both Macs); the issue is "The signal tests are red on <date>"; no last green run is looked up
+#              (the jobs' red does not turn their run red), so the latest commits are listed; RED_MACHINES (default linux) names the red ones, in the issue and in a comment on the open one.
 # KIND=night (the default): the night's full Gate (gate.yml, the run named "Gate · full"); the issue is "The night's full Gate is red on <date>", names the failed jobs (their names only) and says who assigns it.
 # usage: red_issue.sh      from the environment: SHA (the red commit, whole), RUN_URL (the red run), GH (the gh command, default gh), REPO (owner/name, for gh's -R),
-#                          KIND, and for the night: RUN_ID (the run's number, to list its failed jobs) and DATE (YYYY-MM-DD, default today UTC)
+#                          KIND (RED_MACHINES for signal), and for the night: RUN_ID (the run's number, to list its failed jobs) and DATE (YYYY-MM-DD, default today UTC)
 set -u
 gh=${GH:-gh}
 kind=${KIND:-night}
@@ -59,7 +59,13 @@ case ${RUN_ID:-} in
 '' | *[!0-9]*) ;;
 *) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- " + .name + (if .conclusion == "cancelled" then " (cancelled)" else "" end)' 2> /dev/null | head -30) ;;
 esac
-[ "$kind" != signal ] || jobs="- nightly · signal · linux"
+if [ "$kind" = signal ]; then   # the red machines' jobs (RED_MACHINES: linux, macos, mac-intel; set by nightly.yml's signal-issue); a word that is no machine's is dropped
+    jobs=
+    for m in ${RED_MACHINES:-linux}; do
+        case $m in linux | macos | mac-intel) jobs="${jobs:+$jobs
+}- nightly · signal · $m" ;; esac
+    done
+fi
 [ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
 hold="A red night does not hold the queue; it has to be understood before the next release."
 [ "$kind" != signal ] || hold="A red signal run holds neither the queue nor a release; a test that is red night after night is looked at."
@@ -67,7 +73,9 @@ body=$(printf "%s failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a
 open=$($gh issue list $repo_args --state open --search "$prefix in:title" --json number,title -q "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty" 2> /dev/null)
 case $open in '' | *[!0-9]*) open= ;; esac
 if [ -n "$open" ]; then
-    $gh issue comment "$open" $repo_args --body "Still red, now at $short. Run: $url" || exit 1
+    more=
+    [ "$kind" != signal ] || more=" Red:$(printf '%s' "$jobs" | sed 's/^- / /' | paste -s -d ',' -)."
+    $gh issue comment "$open" $repo_args --body "Still red, now at $short.$more Run: $url" || exit 1
     echo "red_issue: commented on #$open"
 else
     $gh issue create $repo_args --title "$title" --body "$body" || exit 1

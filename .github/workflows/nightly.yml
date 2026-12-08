@@ -165,11 +165,83 @@ jobs:
         if: failure()
         run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
 
-  # a red signal job: an issue of its own (issues: write here and in the job issue only), not the night's
+  # the same tests on both Macs (Apple Silicon and Intel), every night, as on Linux: continue-on-error, out of `result`, a red one opens (or adds to) the signal issue. The tools and the
+  # build are gate.yml's test-macos ones (release); the log is public: ctest's own lines only. About 67 min of tests one after another (the lock link_loopback) on Apple Silicon, more on Intel
+  signal-macos:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, machine: macos }
+          - { runner: macos-15-intel, machine: mac-intel }
+    name: nightly · signal · ${{ matrix.machine }}   # the machine word: tools/test_pass_rate.sh reads it
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: true
+    timeout-minutes: ${{ matrix.machine == 'mac-intel' && 240 || 150 }}   # Intel's are not measured yet
+    environment: cd-data
+    permissions:
+      contents: read
+    # one output a machine: an empty one is not set, so a green leg never hides the other's red
+    outputs:
+      red_macos: ${{ matrix.machine == 'macos' && steps.red.outputs.red || '' }}
+      red_mac_intel: ${{ matrix.machine == 'mac-intel' && steps.red.outputs.red || '' }}
+    env:
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      # first, as on Linux: no third-party action or install runs ahead of the step that holds the key
+      - uses: ./.github/actions/cd-data
+        with:
+          age-key: ${{ secrets.CD_AGE_KEY }}
+          repo-token: ${{ secrets.CD_REPO_TOKEN }}
+          workspace: 'true'
+      # gate.yml's: timeout (coreutils' gtimeout under that name only), rsvg-convert, the flake's Pillow
+      - name: Install tools
+        run: |
+          brew install --quiet ninja sdl3 ccache coreutils librsvg
+          mkdir -p "${RUNNER_TEMP:?}/bin"
+          ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet --only-binary=:all: pillow==12.3.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.runner }}-release-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.runner }}-release-
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: cmake --build build
+      # a step's own limit, under the job's, as on Linux: a step that runs out fails, so the step red still runs and the issue opens
+      - name: Test (the signal ones)
+        timeout-minutes: ${{ matrix.machine == 'mac-intel' && 210 || 120 }}
+        run: ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)"
+      - name: Delete the CD data
+        if: always()
+        run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
+      - name: Red
+        id: red
+        if: failure()
+        run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
+
+  # a red signal job (any machine's): an issue of its own, one for the three machines, naming the red ones (issues: write here and in the job issue only), not the night's
   signal-issue:
     name: nightly · signal issue
-    needs: [signal]
-    if: ${{ always() && github.event_name == 'schedule' && needs.signal.outputs.red == 'true' }}
+    needs: [signal, signal-macos]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.signal.outputs.red == 'true' || needs.signal-macos.outputs.red_macos == 'true' || needs.signal-macos.outputs.red_mac_intel == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -184,6 +256,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           KIND: signal
+          RED_MACHINES: ${{ needs.signal.outputs.red == 'true' && 'linux' || '' }} ${{ needs.signal-macos.outputs.red_macos == 'true' && 'macos' || '' }} ${{ needs.signal-macos.outputs.red_mac_intel == 'true' && 'mac-intel' || '' }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO: ${{ github.repository }}
