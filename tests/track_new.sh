@@ -45,17 +45,34 @@ for template in AL1 TR1; do
     walk="walk-$(echo "$template" | tr 'A-Z' 'a-z')"
     mkdir -p "$work/user_$template" && echo "profile=restomod" > "$work/user_$template/port.cfg"
 
-    # the viewer walks the track: first node, the curves, the end; every frame renders and the views differ
+    # the viewer walks the track: first node, the curves, the end. With --drive, --node counts ticks, so each shot
+    # drives the race from the start; the shots are queued here and run two at a time after this loop
     last=$((segments * 4 - 4))
+    for node in 0 20 60 100 140 200 260 320 380 $last; do echo "$template $walk $node shot" >> "$work/shots"; done
+    echo "$template $walk $((segments * 4 + 100)) past" >> "$work/shots"   # past the end: must not crash the shell test
+done
+
+# the shots: two lanes, odd and even lines of the queue, run side by side (the test has PROCESSORS 2)
+shoot() {   # TEMPLATE WALK TICKS KIND
+    "$tnfs" --data "$orig" --user "$work/user_$1" --mods "$work/piece_$1" --drive "$2" --car 5 --racers 1 --node "$3" \
+        --screenshot "$work/$1-$3.ppm" </dev/null >"$work/log_$1-$3" 2>&1 || [ "$4" = past ] || echo "$1 $3" >> "$work/shot_failed_$1"
+}
+lane() {   # 0 or 1
+    awk -v l="$1" 'NR % 2 == l' "$work/shots" | while read -r tp wk tk kind; do shoot "$tp" "$wk" "$tk" "$kind"; done
+}
+if [ -f "$work/shots" ]; then
+    lane 0 & lane 1 & wait
+fi
+for template in AL1 TR1; do
+    grep -q "^$template " "$work/shots" 2>/dev/null || continue
     seen=""
-    for node in 0 20 60 100 140 200 260 320 380 $last; do
-        "$tnfs" --data "$orig" --user "$work/user_$template" --mods "$pc" --drive "$walk" --car 5 --racers 1 --node "$node" --screenshot "$work/$template-$node.ppm" >"$work/log" 2>&1 || { fail "$template: viewer failed at node $node: $(tail -3 "$work/log")"; continue; }
+    for node in $(awk -v t="$template" '$1 == t && $4 == "shot" { print $3 }' "$work/shots"); do
+        grep -qx "$template $node" "$work/shot_failed_$template" 2>/dev/null && { fail "$template: viewer failed at node $node: $(tail -3 "$work/log_$template-$node")"; continue; }
         [ -s "$work/$template-$node.ppm" ] || fail "$template: no image at node $node"
         seen="$seen $(cksum < "$work/$template-$node.ppm" | cut -d' ' -f1)"
     done
     distinct=$(printf '%s\n' $seen | sort -u | wc -l | tr -d ' ')
     [ "$distinct" -ge 9 ] || fail "$template: only $distinct different views along the track"
-    "$tnfs" --data "$orig" --user "$work/user_$template" --mods "$pc" --drive "$walk" --car 5 --racers 1 --node $((segments * 4 + 100)) --screenshot "$work/$template-past.ppm" >/dev/null 2>&1 && : # past the end: must not crash the shell test
 done
 
 # the generated track is not the original one

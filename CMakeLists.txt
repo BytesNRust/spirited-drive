@@ -2431,6 +2431,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME car_own_behaviour COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_own_behaviour.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(car_own_behaviour PROPERTIES TIMEOUT 600)
         add_test(NAME track_new COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_new.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
+        set_tests_properties(track_new PROPERTIES PROCESSORS 2)   # its shots run two at a time
         add_test(NAME track_piece_drive COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_piece_drive.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         if(TARGET tnfs-track-editor AND NOT WIN32)   # the Studio's two happy paths end to end, with the real game (sh scripts with python3)
             foreach(part a b)   # a: the loop project's path to the game; b: the other projects (the script's usage line)
