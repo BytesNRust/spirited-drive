@@ -62,6 +62,9 @@ int port_log_watch_hit(void);
 /* port (test harness): how many lines starting with "mark:" (the format's own start) have gone through port_log, port_log_detail, port_out or port_fatal. The frame capture
  * (TNFS_CAPTURE_DIR) logs the first frame it writes after a new one, so tools/menu_walk.sh knows which frames came after a screen's mark. */
 unsigned port_log_marks(void);
+/* port (test harness): every line that goes through port_log, port_log_detail, port_out or port_fatal is given to `f` too, formatted (at most 511 bytes), as
+ * the log file would get it before its names are hidden; NULL stops it. The link sim (tests/support/link_sim.c) keeps each machine's marks so */
+void port_log_tap(void (*f)(const char *line));
 
 /* 1 when TNFS_VERBOSE is set to anything but "" or "0" (read once), or port_log_set_verbose(1) was called */
 int port_log_verbose(void);
