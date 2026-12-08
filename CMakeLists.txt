@@ -2492,7 +2492,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_host_back_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/net_host_back_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
         # the host's Warrior decides for the session (session_rules.h): its Warrior off, a guest whose own mode and level would offer it picks its car with the arrows and
-        # they go past it (no car 11); on the build before it the guest reached it; the other two cases (the host's on, a Stock host) are tools/link_loopback_warrior.sh, by hand
+        # they go past it (no car 11); on the build before it the guest reached it; the other two cases (the host's on, a Stock host) are tools/link_loopback_warrior.sh, run every night (nightly-checks.yml's warrior-link: all three, 17 min in Release)
         # CLOCK_RATE 2 under the sanitizers: at rate 4 the host sends faster than an ASan guest acks, its window filled and the guest was dropped about
         # 2 s into the race (the test still passed); with the full window waiting for acks the race at rate 4 ran honest lockstep and did not end in
         # 1800 s on a loaded Mac. Rate 2 ended in 790 s there, rate 1 did not end in 2400 s
