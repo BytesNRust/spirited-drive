@@ -10,13 +10,15 @@ src=$(pwd)/tests/fixtures/track_light/AL1_main_cd627f90.txt   # main as of cd627
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 [ -f "$src" ] || { echo "FAIL: no $src"; exit 1; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_lampsoff.XXXXXX")
+# --node is the drive's length in ticks; TNFS_FRAMES draws its last ones. 140 frames to tick 5040 draw the same frames through the tunnel as 300 to 5200
+# did (the dump's lines the same up to the last frame's), and end about 30 frames past node 1604
 run() {   # FILE OUT: a run in its own folder (its data/track_light, user and pref), so the two run side by side
   dir=$work/run_$(basename "$2")
   mkdir -p "$dir/user" "$dir/data/track_light"
   printf 'profile=restomod\npsx_dir=\n' > "$dir/user/port.cfg"
   cp "$1" "$dir/data/track_light/AL1.txt"
-  (cd "$dir" && TNFS_CAR_RATIO_DUMP="$2" TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_LIGHT_TIME=night SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$dir/pref" \
-    timeout -k 5 300 "$bin" --data "$original" --user "$dir/user" --drive AL1 --node 5200 --screenshot "$dir/s.ppm" > /dev/null 2>&1)
+  (cd "$dir" && TNFS_CAR_RATIO_DUMP="$2" TNFS_AUTOPILOT=1 TNFS_FRAMES=140 TNFS_LIGHT_TIME=night SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$dir/pref" \
+    timeout -k 5 300 "$bin" --data "$original" --user "$dir/user" --drive AL1 --node 5040 --screenshot "$dir/s.ppm" > /dev/null 2>&1)
 }
 sed 's/^\(  tunnel_look .*\)$/\1 lamps 0/' "$src" > "$work/off.txt"
 run "$src" "$work/on_ratios" & run "$work/off.txt" "$work/off_ratios" &
