@@ -59,6 +59,9 @@ void port_log_set_command_run(int on);
  * armed do not count. */
 void port_log_watch(const char *text);
 int port_log_watch_hit(void);
+/* port (test harness): how many lines starting with "mark:" (the format's own start) have gone through port_log, port_log_detail, port_out or port_fatal. The frame capture
+ * (TNFS_CAPTURE_DIR) logs the first frame it writes after a new one, so tools/menu_walk.sh knows which frames came after a screen's mark. */
+unsigned port_log_marks(void);
 
 /* 1 when TNFS_VERBOSE is set to anything but "" or "0" (read once), or port_log_set_verbose(1) was called */
 int port_log_verbose(void);

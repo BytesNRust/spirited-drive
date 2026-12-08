@@ -45,12 +45,19 @@ bool sdl3_write_frame(const char *path)
     return fclose(f) == 0 && ok;
 }
 
+/* port (test harness): the first frame written after a mark is logged, once it is on disk ("capture: frame_N.ppm"). A screen's mark is often logged in the draw
+ * whose frame follows at once: tools/menu_walk.sh, which reads the log once a second, had that frame already when it saw the mark and took it for one from before. */
 static void capture_frame(void)
 {
+    static unsigned marks_seen;
     if (sdl3_capture_dir == NULL || sdl3_presented_frames++ % (unsigned)sdl3_capture_every != 0 || sdl3_presented_frames <= sdl3_capture_from) return;
     char path[1024];
     SDL_snprintf(path, sizeof path, "%s/frame_%05u.ppm", sdl3_capture_dir, sdl3_presented_frames - 1);
-    sdl3_write_frame(path);
+    const unsigned marks = port_log_marks();
+    if (sdl3_write_frame(path) && marks != marks_seen) {
+        marks_seen = marks;
+        port_log("capture: frame_%05u.ppm\n", sdl3_presented_frames - 1);
+    }
 }
 
 /* One step of the pacing: the time of the next boundary (`next`, 0 at the first), after one `period`; resynced when more than a period behind. *wait_ns is how long to sleep from `now`. */

@@ -591,6 +591,23 @@ static void test_line_after_exit(void)
 }
 
 /* the scripted input's WAIT: a line containing the text, logged after the watch was armed, from any of the three, quiet or not */
+/* port_log_marks counts the lines that start with "mark:" (the frame capture logs the first frame after one, for menu_walk.sh), whichever of the calls logs them */
+static void test_marks(void)
+{
+    port_log_set_verbose(0);
+    const unsigned before = port_log_marks();
+    port_log("not a mark: mark:inside\n");
+    CHECK_EQ_INT((int)(port_log_marks() - before), 0);
+    port_log("mark:screen=%s\n", "central");
+    CHECK_EQ_INT((int)(port_log_marks() - before), 1);
+    port_log_detail("mark:list_row=%d\n", 2);   /* quiet: a detail goes nowhere, not to the file either */
+    CHECK_EQ_INT((int)(port_log_marks() - before), 1);
+    port_out("mark:out\n");
+    CHECK_EQ_INT((int)(port_log_marks() - before), 2);
+    port_log("capture: frame_00001.ppm\n");
+    CHECK_EQ_INT((int)(port_log_marks() - before), 2);
+}
+
 static void test_watch(void)
 {
     port_log_set_verbose(0);
@@ -847,6 +864,7 @@ int main(void)
     test_command_run();
     test_line_after_exit();
     test_watch();
+    test_marks();
     unsetenv("TNFS_VERBOSE");
     port_log_set_verbose(0);
     CHECK_EQ_INT(port_log_verbose(), 0);

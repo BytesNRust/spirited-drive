@@ -635,8 +635,13 @@ static void scan(const char *format, va_list args)
     if (strstr(line, watch_text) != NULL) watch_found = 1;
 }
 
+static unsigned marks_logged;
+
+unsigned port_log_marks(void) { return marks_logged; }
+
 static void to_file(const char *format, va_list args)
 {
+    if (strncmp(format, "mark:", 5) == 0) marks_logged++;
     va_list again;
     va_copy(again, args);
     scan(format, again);
