@@ -108,8 +108,18 @@ static void h_idle(void *ctx)
     menu_audio_music_service();
 }
 
-static void h_forget(void *ctx) { (void)ctx; pointer_forget_presses(); }
-static int32_t h_key(void *ctx) { (void)ctx; return input_get_key(); }
+/* port (test harness): the screen takes a key only once it has read none down, as it opens, after a dialog and after each key: that read logs
+ * mark:keys_up, so a walk sends its next key on it and not after a fixed wait */
+static int keys_armed;
+static void h_forget(void *ctx) { (void)ctx, keys_armed = 1; pointer_forget_presses(); }
+static int32_t h_key(void *ctx)
+{
+    (void)ctx;
+    const int32_t key = input_get_key();
+    if (key != 0) keys_armed = 1;
+    else if (keys_armed) keys_armed = 0, port_log("mark:keys_up screen=host\n");
+    return key;
+}
 
 static void h_type(void *ctx, int internet)
 {
