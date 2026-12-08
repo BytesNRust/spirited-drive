@@ -3357,6 +3357,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(candidate_plan PROPERTIES TIMEOUT 60)
     add_test(NAME release_wait COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_wait.sh ${CMAKE_SOURCE_DIR})   # Candidate's Validate waits while a release runs (tools/release_wait.sh)
     set_tests_properties(release_wait PROPERTIES TIMEOUT 60)
+    add_test(NAME labels_slow_signal COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_slow_signal.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})   # no test is both slow and signal (this build's labels)
+    set_tests_properties(labels_slow_signal PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
     set_tests_properties(fetch_pinned PROPERTIES TIMEOUT 120)
     add_test(NAME deb_smoke_offline COMMAND sh ${CMAKE_SOURCE_DIR}/tests/deb_smoke_offline.sh ${CMAKE_SOURCE_DIR})   # an unreachable package mirror does not hold a release
@@ -3463,7 +3465,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue candidate_plan release_wait fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
@@ -3615,15 +3617,7 @@ foreach(tnfs_line IN LISTS tnfs_cost_lines)
         endif()
     endif()
 endforeach()
-list(REMOVE_DUPLICATES tnfs_slow)
-set(tnfs_slow_got "")
-foreach(t IN LISTS tnfs_slow)
-    if(TEST ${t})
-        set_property(TEST ${t} APPEND PROPERTY LABELS slow)
-        list(APPEND tnfs_slow_got ${t})
-    endif()
-endforeach()
-list(LENGTH tnfs_slow_got tnfs_slow_n)
+list(REMOVE_DUPLICATES tnfs_slow)   # labelled after the set `signal` below: a signal test is never slow too
 # the label `docs`: the tests that read a docs path (*.md, docs/, notes/: tools/docs_path.sh). A merge queue group that changes only docs runs nothing else (gate.yml's job `docs`), so a test that reads
 # a docs file must be here; tests/gate_nightly_workflows.sh names the set. They are scripts that need no build.
 set(TNFS_DOCS_TESTS check_release_notes readme_wording profile_tables profile_tables_sabotage docs_modding)
@@ -3660,4 +3654,13 @@ foreach(t IN LISTS tnfs_lock_tests)
         message(FATAL_ERROR "${t} takes the lock link_loopback but is not in TNFS_SIGNAL_TESTS (several games at once) nor TNFS_LOOPBACK_SCRIPT_TESTS")
     endif()
 endforeach()
-message(STATUS "ctest labels: ${tnfs_slow_n} tests are slow (50 s or more in costs-release.txt)")
+# the label `slow` (above): never on a signal test. No blocking run has those anyway, so slow would only count them twice and make a cost refresh look as if it took them out of the queue
+set(tnfs_slow_got "")
+foreach(t IN LISTS tnfs_slow)
+    if(TEST ${t} AND NOT t IN_LIST TNFS_SIGNAL_TESTS)
+        set_property(TEST ${t} APPEND PROPERTY LABELS slow)
+        list(APPEND tnfs_slow_got ${t})
+    endif()
+endforeach()
+list(LENGTH tnfs_slow_got tnfs_slow_n)
+message(STATUS "ctest labels: ${tnfs_slow_n} tests are slow (50 s or more in costs-release.txt, signal tests left out)")
