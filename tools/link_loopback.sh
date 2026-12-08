@@ -38,6 +38,8 @@
 #             arrows to go past it (7, then 0). The machines' mode files: WARRIOR_HOST_CFG, WARRIOR_CLIENT_CFG ("key=value ..." for the host's, the
 #             client's restomod.cfg, e.g. "unlock_level=0" for a Warrior off), WARRIOR_HOST_PROFILE=stock gives the host Stock '96 (the client's is
 #             Restomod, and it plays in the host's); the host starts WARRIOR_WAIT ms (3000) after the client's last pick reached it (WARRIOR_CLIENT_LAG ms: the client's picks come that much later, a slow machine's)
+#             WARRIOR_RACE=0: nobody races, the run ends once the client's last pick has reached the host (the picks are what is checked; the race is
+#             tools/link_loopback_warrior.sh's, every night)
 # Every instance runs with TNFS_NET_LOOPBACK=1: no game of the network is listed, joined or answered, only this run's own (a scripted host joined a real
 # game on the LAN before).
 # Every instance races with TNFS_REFRESH_HZ=30 (a player's setting: each race step drawn once, no frame between two steps): half the
@@ -210,8 +212,9 @@ if [ "$mode" = warrior ]; then
     # the picks take longer and a fixed time started the race under them (the client's clicks were lost and its picks never logged). The last pick is the Warrior (car 11) when the host offers
     # it and the car after the last (0) when not. A pick that never reaches the host ends the step (the wait's own timeout) and the run fails.
     last=0; [ "${WARRIOR_EXPECT:-yes}" = yes ] && last=11
-    host="$nav,4000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),$(wait_for "mark:opponent=$last" "$((step_timeout + ${WARRIOR_CLIENT_LAG:-0} / 1000))"),${WARRIOR_WAIT:-3000}:CLICK:40:450"
+    host="$nav,4000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),$(wait_for "mark:opponent=$last" "$((step_timeout + ${WARRIOR_CLIENT_LAG:-0} / 1000))")"
     client="$client,$(wait_for mark:screen=central "$step_timeout"),$((6000 + ${WARRIOR_CLIENT_LAG:-0})):SHOT:pre$picks,1000:SHOT:picked"
+    if [ "${WARRIOR_RACE:-1}" = 0 ]; then races=0 steps=""; else host="$host,${WARRIOR_WAIT:-3000}:CLICK:40:450"; fi
 fi
 if [ "$mode" = setup ]; then
     host="$nav,4000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${SETUP_WAIT:-40000}:CLICK:40:450"
@@ -319,7 +322,8 @@ quit_done() { client_gone && [ "$(logged mark:race_over host)" -ge 1 ]; }
 clients_gone() { for m in $machines; do [ "$m" = host ] || [ -f "$out/$m/rc" ] || return 1; done; }
 done_all() {
     case $mode in
-    finish | continue | stay | setup | warrior) over_everywhere ;;
+    finish | continue | stay | setup) over_everywhere ;;
+    warrior) if [ "$races" = 0 ]; then [ "$(logged "mark:opponent=$last" host)" -ge 1 ] && [ "$(logged "mark:car=$last" client)" -ge 1 ]; else over_everywhere; fi ;;
     refused) told_everywhere ;;
     pausequit) quit_done && told_who_left ;;
     guestkill) [ "$(logged mark:net_others= host)" -ge 1 ] && [ "$(logged mark:net_others= client2)" -ge 1 ] ;;
@@ -474,7 +478,7 @@ for name in $machines; do
     finish | continue) [ "$ends" -ge "$races" ] || verdict=FAIL ;;
     setup)    [ "$ends" -ge 1 ] || verdict=FAIL   # the client's panel was up when the host's start took it away
               [ "$name" = host ] || [ "$(logged mark:net_setup=taken "$name")" -ge 1 ] || verdict=FAIL ;;
-    warrior)  [ "$ends" -ge 1 ] || verdict=FAIL
+    warrior)  [ "$ends" -ge "$races" ] || verdict=FAIL   # WARRIOR_RACE=0: no race to end
               # the client's arrows: the Warrior (car 11) reached, or gone past (back to car 0), as the host's setting says
               if [ "$name" != host ]; then
                   reached=$(logged mark:car=11 "$name")
