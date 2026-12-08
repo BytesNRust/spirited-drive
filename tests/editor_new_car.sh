@@ -8,7 +8,7 @@ repo=$2
 [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no original/"; exit 77; }
 ws="$work/ws"
 mkdir -p "$ws"
-run() { "$editor" --workspace "$ws" --user "$work/u" --cd "${CD:-$repo/original}" --port-data "$repo/data" "$@"; }
+run() { "$editor" --workspace "$ws" --user "${USER_DIR:-$work/u}" --cd "${CD:-$repo/original}" --port-data "$repo/data" "$@"; }
 
 # the first car: template 0 (the Supra), made, opened, the card and the kit as `car new` and `car kit` make them
 out=$(run --frames 10 --steps new-car:0,title 2>&1) || fail "New car: $out"
@@ -48,10 +48,15 @@ ws2="$ws/cars"
 [ "$(row "$ws2/car-supra/specs/specs.tsv" half_length)" = "$own_length" ] || fail "the model's size changed"
 [ "$(row "$ws2/car-supra/specs/pdn.tsv" body_0c)" = "$own_body" ] || fail "the collision body changed"
 ls "$supra" | grep -q '\.new$' && fail "Physics from left a scratch file: $(ls "$supra")"
-# TNFS_PERF: off by default (nothing printed); on, one line a second with the time of each phase (90 frames of 16 ms pass the second)
-out=$(run --frames 90 "$ws/cars/car-supra" 2>&1) || fail "a run with no TNFS_PERF: $out"
-echo "$out" | grep -q '^perf:' && fail "TNFS_PERF is off and Studio printed its perf line: $out"
-out=$(TNFS_PERF=1; export TNFS_PERF; run --frames 90 "$ws/cars/car-supra" 2>&1) || fail "a run with TNFS_PERF: $out"
+# TNFS_PERF: off by default (nothing printed); on, one line a second with the time of each phase (90 frames of 16 ms pass the second). The two runs go side by side: they
+# only read the car, and the one without TNFS_PERF has its own user folder (a run writes its track-editor.ini there)
+USER_DIR="$work/u-perf-off" run --frames 90 "$ws/cars/car-supra" >"$work/perf-off" 2>&1 &
+off=$!
+out=$(TNFS_PERF=1; export TNFS_PERF; run --frames 90 "$ws/cars/car-supra" 2>&1)
+on_rc=$?
+wait $off || fail "a run with no TNFS_PERF: $(cat "$work/perf-off")"
+grep -q '^perf:' "$work/perf-off" && fail "TNFS_PERF is off and Studio printed its perf line: $(cat "$work/perf-off")"
+[ $on_rc = 0 ] || fail "a run with TNFS_PERF: $out"
 echo "$out" | grep -Eq '^perf: [0-9]+ frames in [0-9]+ ms \| dash .* poll .* watch .* recompute .* model .* masks .* preview .* ui .* present .* ms$' || fail "the perf line: $out"
 # no car open: refused in words
 out=$(run --frames 6 --steps physics-from:1 2>&1) && fail "Physics from with no car open worked: $out"
