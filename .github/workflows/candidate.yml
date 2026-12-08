@@ -69,10 +69,31 @@ jobs:
       contents: read
       pull-requests: read   # pr.yml's job changes asks for it (outside a pull request it reads nothing)
 
+  # A release (release.yml) builds and signs the macOS app on the same Macs: while one is queued or in progress, Validate waits (main-macos.yml skips its builds then; a skipped Validate would leave this
+  # run green with no macOS, so it waits instead, and a wait that runs out turns the run red: tools/release_wait.sh). It holds a Linux runner only.
+  release-wait:
+    name: candidate · wait for a running release
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 160
+    permissions:
+      contents: read
+      actions: read   # the release's runs
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: Wait while a release runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: sh tools/release_wait.sh
+
   # Windows and the Macs with the CD's data; its plan makes it a no-op when the commit already has a green Validate or full Gate
   validate:
     name: candidate · validate
-    needs: plan
+    needs: [plan, release-wait]
     if: needs.plan.outputs.run == 'true'
     uses: ./.github/workflows/validate.yml
     secrets:

@@ -289,7 +289,7 @@ grep -vE '^ *#' "$cand" | grep -qE '^  (push|pull_request|pull_request_target|me
 # a skipped Candidate would be green, and a release counts a green one. Both calls wait for the plan
 awk '/^  plan:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /run: sh tools\/candidate_plan.sh >> "\$\{GITHUB_OUTPUT:\?\}"/ { p = 1 } on && /if: steps.plan.outputs.run != .true./ { i = 1 } on && /gh run cancel "\$RUN_ID"/ { c = 1 } c && on && /^ +exit 1$/ { e = 1 } END { exit !(p && i && c && e) }' "$cand" ||
     fail "candidate.yml's plan does not run tools/candidate_plan.sh, or a run with nothing to do does not cancel itself and fail"
-for job in checks validate; do
+for job in checks validate release-wait; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: .*plan/ { n = 1 } on && /^    if: needs.plan.outputs.run == .true.$/ { i = 1 } END { exit !(n && i) }' "$cand" ||
         fail "candidate.yml's $job does not wait for the plan, or runs on more than its plan's run=true"
 done
@@ -310,6 +310,11 @@ awk '/^  validate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /a
 awk '/^  checks:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /pull-requests: read/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml's call of ${wf_checks} does not grant pull-requests: read (its job changes asks for it)"
 [ "$(grep -vE '^ *#' "$cand" | grep -c 'write')" -eq 1 ] && awk '/^  plan:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      actions: write/ { f = 1 } END { exit !f }' "$cand" ||
     fail "candidate.yml grants a write permission other than its plan's actions: write (to cancel its own run)"
+# Validate waits while a release runs (the Macs are the signed build's), never skips: a skipped call would leave the run green with no macOS (tools/release_wait.sh, tests/release_wait.sh)
+awk '/^  validate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: \[plan, release-wait\]$/ { n = 1 } on && /^    if:/ { c++ } on && /^    if: needs.plan.outputs.run == .true.$/ { i = 1 } END { exit !(n && i && c == 1) }' "$cand" ||
+    fail "candidate.yml's Validate does not wait for the plan and the job release-wait, or has an if: other than the plan's (a skipped Validate leaves the Candidate green with no macOS)"
+awk '/^  release-wait:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /run: sh tools\/release_wait.sh/ { w = 1 } on && /continue-on-error/ { c = 1 } END { exit !(w && !c) }' "$cand" ||
+    fail "candidate.yml's release-wait does not run tools/release_wait.sh, or goes on past an error"
 
 # Flaky (flaky.yml): the end of a queue run, of a Validate run by hand or of a Candidate starts it (workflow_run, whatever the run ended in); it opens or updates the issues of the tests that passed on a
 # second try (tools/flaky_issue.sh). The jobs that hold the CD's data never get issues: write: a called workflow cannot have more than its caller grants, and Validate is called by the Nightly and the Candidate
