@@ -78,13 +78,21 @@ park() { printf '300:MOUSE:%s:%s' $(( 330 + dx )) 405; }
 
 # the common way in: our boot screen closes itself, EA's first movie is stopped once its mark is there (which ends the intro), Game Mode; then
 # Single, the name box left, Control Central. No Esc a fixed time after the start: a late one found the movie already marked, and its WAIT timed out.
-# A binary that never logs the movie's mark to a walk that sends no key (menu_compare walks older ones) times out at step 1 (bounded by STEP_TIMEOUT):
+# A binary without the boot screen's let_go mark (menu_compare walks older ones) times out at step 2 (bounded by STEP_TIMEOUT):
 # the walk says so and walks again with the old way in, the boot screen skipped by an Esc 1.5 s after the start (MENU_WALK_BOOT_ESC=1, below)
-# Neither hold (some 5 s each) is waited out: the boot screen gets an Esc if the movie has not begun 1 s into the script, and the title one if Game
-# Mode has not come 2 s after the title's mark. Each ELSE presses only while its WAIT's mark is still to come, so no Esc reaches a later screen: the
-# movie is marked before it reads a key, the boot screen's press is let go before the movie, and the title's fade out to Game Mode is under 1 s
-# (the title takes a press only once it has seen none held: one that came too soon leaves its hold as it was). The old way keeps the title's hold.
-if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; title=""; else boot="0:ELSE:ESC:1,"; title="0:WAIT:mark:screen=title:$step,0:ELSE:ESC:2,"; fi
+# Neither hold (some 5 s each) is waited out: the boot screen gets an Esc if it has not let go 1 s into the script, and the title one if Game
+# Mode has not come 3 s after the movie's Esc (about 2 s into the title). Each ELSE presses only while its WAIT's mark is still to come, so no Esc
+# reaches a later screen: the boot screen's press is let go before the movie, the movie is marked before it reads a key, and the title's fade out to
+# Game Mode is under 1 s (the title takes a press only once it has seen none held: one that came too soon leaves its hold as it was, and the hold
+# ends in Game Mode too). The old way keeps the title's hold. The title's ELSE has no WAIT for the title's mark before it: the script takes its
+# turns as the game reads keys, and under ASan that WAIT's turn came only after the title had held and Game Mode was marked; the ELSE begun then
+# armed Game Mode's watch too late, pressed Esc on Game Mode (its quit box) and the WAIT timed out. Begun right after the movie's Esc, the ELSE
+# arms that watch before the title shows.
+# The boot screen's Esc hangs on its own let_go mark, not on the movie's: one sent while the movie's mark was still to come, under ASan, came once
+# the boot screen had stopped taking keys, skipped the movie, and the Esc after the movie's mark then took the title on to Game Mode before the walk
+# waited for it (step 6 timed out). The script's first turn is the boot screen's first read of the keys, after its screen= mark: a WAIT for that
+# mark would never see it, so the ELSE comes first (its WAIT's watch armed as it begins)
+if [ -n "$MENU_WALK_BOOT_ESC" ]; then boot="1500:ESC,"; title=""; else boot="0:ELSE:ESC:1,0:WAIT:mark:let_go:$step,"; title="0:ELSE:ESC:3,"; fi
 to_game_mode="${boot}0:WAIT:mark:movie=:$step,500:ESC,${title}$(wait_for game_mode)"
 # Single Player by Return: the menu starts on it with the pointer on it, in the exe's layout (its second place) and in L2b's (the first), so
 # the same steps walk a binary from before L2b too
@@ -284,9 +292,9 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
     done
 fi
 pkill -TERM -f "$work/user" 2>/dev/null; sleep 1; pkill -KILL -f "$work/user" 2>/dev/null
-# no movie mark to a walk that sent no key: once more, with the old way in (above). This walk's scratch folder goes with its EXIT trap
-if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 1: WAIT mark:movie= timed out" "$(walk_log)" 2>/dev/null; then
-    echo "menu_walk $target: no mark:movie= within ${step}s with no key sent; walking again with the Esc 1.5 s after the start" >&2
+# no boot screen let_go mark: once more, with the old way in (above). This walk's scratch folder goes with its EXIT trap
+if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 2: WAIT mark:let_go timed out" "$(walk_log)" 2>/dev/null; then
+    echo "menu_walk $target: no mark:let_go from the boot screen within ${step}s; walking again with the Esc 1.5 s after the start" >&2
     env MENU_WALK_BOOT_ESC=1 KEYS="$asked_keys" sh "${here}/menu_walk.sh" "$bin" "$out" "$target"
     exit $?
 fi
