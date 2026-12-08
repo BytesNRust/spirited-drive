@@ -252,6 +252,17 @@ done
 # Under load a fade-in outlasts the tail; STILL (default 30) is the most seconds this waits, and then the frame before the newest is taken
 # a one-colour frame (all black, a fade's flat grey) is a fade caught, never still: the wait goes on past it (tools/frame_pick.py)
 one_colour() { python3 -I "$here/frame_pick.py" --one-colour "$1" 2>/dev/null; }
+# whether a frame has been presented since the mark. The game logs "capture: frame_N.ppm" for the first frame it writes after any mark, so a line of it
+# after the mark's says so; the frame count when the walk saw the mark would not: read once a second, the log can be seen after the frame that followed
+# the mark is already written (a screen that logs its mark in the draw), and a still screen then presents no newer one. A binary from before that line
+# logs none, and the count is used
+frame_since_mark() {
+    if grep -q "^capture: " "$(walk_log)" 2>/dev/null; then
+        awk -v m="mark:$arrive" 'index($0, m) == 1 { at = NR } /^capture: / { cap = NR } END { exit !(at && cap > at) }' "$(walk_log)"   # the mark's last line: a screen seen twice
+    else
+        [ "$(ls "$work/cap" | wc -l)" -gt "$frames_at_mark" ]
+    fi
+}
 pick=""
 if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHOTs, already still)
     ticks=0 calm=0 seen=""
@@ -259,7 +270,7 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
         # the mark is logged when the page is turned to, before it is drawn: under load (ASan, a full ctest beside it) the game still presents the page it left,
         # two equal frames of it look still, and its picture is taken (extras-p2 came out as page 1). No frame is still until one has been presented since the
         # mark, or FRESH seconds (default 20) have passed since it: a screen that drew before it logged presents none, and goes on as it did
-        if [ $(ls "$work/cap" | wc -l) -le $frames_at_mark ] && [ $(( $(date +%s) - mark_epoch )) -lt ${FRESH:-20} ]; then sleep 0.5; ticks=$((ticks + 1)); continue; fi
+        if ! frame_since_mark && [ $(( $(date +%s) - mark_epoch )) -lt ${FRESH:-20} ]; then sleep 0.5; ticks=$((ticks + 1)); continue; fi
         frames=$(ls "$work/cap" | sort | tail -3)   # the newest three, oldest first
         newest=$(printf '%s\n' "$frames" | tail -n 1)
         f1=$(printf '%s\n' "$frames" | sed -n 1p); f2=$(printf '%s\n' "$frames" | sed -n 2p)
