@@ -1,9 +1,10 @@
 # usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -P stats_mods_isolation.cmake
 # A "release" version (TNFS_STATS_DRYRUN=0.9.0: the dev build counts as 0.9.0 and only logs what it would send) run with --user: its anonymous first_start flag
 # goes to <user>/stats.cfg, the pref dir stays empty, and the log says it would send once. A run from a "dev" version (no DRYRUN) writes no stats.cfg.
-# The flag is written early in the startup, before the menus: each run ends once the first movie starts (mark:movie=), its input script's last WAIT
-# timing out (status 3). It is stopped after 25 s at most, if it never comes (with the sanitizers on a loaded runner the startup passed 12 s).
-set(end_script "0:WAIT:mark:movie=:20,0:WAIT:mark:walk_end:1")
+# The flag is written early in the startup, before the menus: each run ends once the boot screen's hold is over (mark:hold, cut short by an Escape:
+# the script starts on the boot screen, and its 5 s hold were most of a run), its input script's last WAIT timing out (status 3). It is stopped after
+# 25 s at most, if it never comes (with the sanitizers on a loaded runner the startup passed 12 s).
+set(end_script "0:ESC,0:WAIT:mark:hold:20,0:WAIT:mark:walk_end:1")
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref")
