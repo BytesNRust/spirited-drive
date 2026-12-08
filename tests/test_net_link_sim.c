@@ -7,23 +7,42 @@
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/frontend.h"
+#include "game/frontend/net_return.h"
+#include "game/frontend/net_texts.h"
+#include "game/net/net_invite.h"
 #include "game/race/race_net_games.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
 
 #include "tests/test.h"
+#include "third_party/monocypher/monocypher.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { HOST = 1, GUEST = 2, GUEST2 = 3, LATE = 4 };
 
 static const char *const HOST_ADDRESS[] = { "10.0.0.1:9495", NULL };
+static const char NET_KEY[] = "K7QM-2FXD-9RTA-HC4P";   /* the loopback's invite key */
+static const char *const KEYED_ADDRESS[] = { "10.0.0.1:9495#K7QM-2FXD-9RTA-HC4P", NULL };
+static const char *const WRONG_KEY_ADDRESS[] = { "10.0.0.1:9495#7QMK-FXD2-RTA9-CP4H", NULL };
 
 /* --- the menus' calls --- */
 
-/* Host a race: the LAN's, as menu_glue_network.c's host_open */
-static void host_race(void)
+/* Host a race: the LAN's, as menu_glue_network.c's host_open; with `key` (an invite key's text) as main.c's --net-key */
+static void host_race_keyed(const char *key)
 {
     link_game_init(LINK_SIM_PORT, NULL);
+    if (key != NULL) {
+        uint8_t bytes[NET_INVITE_BYTES];
+        if (!net_invite_parse(bytes, key, strlen(key))) {
+            link_sim_mark("host_failed");
+            return;
+        }
+        link_game_host_key(bytes);
+        crypto_wipe(bytes, sizeof bytes);
+    }
     link_game_host_mode(0, NULL);
     if (link_games(0) == NULL) {
         link_sim_mark("host_failed");
@@ -33,10 +52,12 @@ static void host_race(void)
     link_sim_mark(link_host(frontend_player_name) != 0 ? "hosted" : "host_failed");
 }
 
-/* Join a race: the games box's search for the host's address, then the pick's connect, as join_race */
-static int join_race(void)
+static void host_race(void) { host_race_keyed(NULL); }
+
+/* Join a race: the games box's search for the host's address (`hosts`, main.c's --net-host), then the pick's connect, as join_race */
+static int join_race_at(const char *const *hosts)
 {
-    link_game_init(LINK_SIM_PORT, HOST_ADDRESS);
+    link_game_init(LINK_SIM_PORT, hosts);
     if (link_games(0) == NULL) {
         link_sim_mark("no_network");
         return 0;
@@ -55,6 +76,8 @@ static int join_race(void)
     link_sim_mark(in != 0 ? "joined" : "no_answer");
     return in != 0;
 }
+
+static int join_race(void) { return join_race_at(HOST_ADDRESS); }
 
 /* Control Central: its settings bound to the link, its loop's service (cg_net_service, cg_deadline_passed) until `leave` says so or the game is lost */
 typedef struct {
@@ -79,6 +102,15 @@ static void central(int (*leave)(void), int humans_marked)
     if (menu_words.link_lost != 0) link_sim_mark("lost");
 }
 
+/* Back from the game, as frontend.c's back_from_link_game: why, and what the Multiplayer screen says (menu_glue_network.c) */
+static void back(void)
+{
+    const NetReturn why = net_return_decide(link_host_said());
+    const NetReturn told = net_return_notice();
+    link_sim_mark("back=%d", (int)why);
+    if (told != NET_RETURN_NONE && !net_return_silent(told)) link_sim_mark("told=%s", net_text_of(net_return_text(told), 0));
+}
+
 /* --- the scripts --- */
 
 static void host_waits(void *ctx)
@@ -91,7 +123,48 @@ static void host_waits(void *ctx)
 static void guest_joins(void *ctx)
 {
     (void)ctx;
-    if (join_race()) central(NULL, 1);
+    if (join_race()) central(NULL, 1), back();
+}
+
+/* an encrypted game's host (main.c's --net-key), and guests that join with its key, or with another */
+static void keyed_host_waits(void *ctx)
+{
+    (void)ctx;
+    host_race_keyed(NET_KEY);
+    central(NULL, 1);
+}
+
+static void keyed_guest_joins(void *ctx)
+{
+    if (join_race_at(ctx)) central(NULL, 1);
+}
+
+/* a guest whose game is lost in Control Central: the banner's text (menu_glue_dialogs.c's banner), then back */
+static void guest_told(void *ctx)
+{
+    (void)ctx;
+    if (!join_race()) return;
+    central(NULL, 0);
+    link_sim_mark("banner=%s", link_central_lost_text("Connection Terminated", 0));
+    back();
+}
+
+/* the host's window closed once its guest is in: the others are told it is gone (frontend.c's save_on_close) */
+static int guest_in(void) { return link_sim_marked(GUEST, "central") > 0; }
+
+static void host_closes(void *ctx)
+{
+    (void)ctx;
+    host_race();
+    central(guest_in, 1);
+    link_close();
+    link_sim_mark("closed");
+}
+
+static int guest_back(void *ctx)
+{
+    (void)ctx;
+    return link_sim_marked(GUEST, "back=") > 0;
 }
 
 static int host_and_guest_in(void *ctx)
@@ -126,8 +199,99 @@ static void test_determinism(void)
     CHECK(a != c);
 }
 
+/* net_quit_host_kill's: the host gone without a word, its guest is back and told the connection was lost */
+static void test_host_killed(void)
+{
+    link_sim_start(3, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_waits, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_joins, NULL);
+    CHECK(link_sim_run(host_and_guest_in, NULL, 60000));
+    link_sim_kill(HOST);
+    const int ran = link_sim_run(guest_back, NULL, 60000);
+    CHECK(ran);
+    char want[96];
+    snprintf(want, sizeof want, "back=%d", (int)NET_RETURN_HOST_LOST);
+    CHECK(link_sim_marked(GUEST, want) == 1);
+    CHECK(link_sim_marked(GUEST, "told=Connection to the host lost.") == 1);
+    if (!ran || link_sim_marked(GUEST, want) != 1) link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+static int both_done(void *ctx) { return guest_back(ctx) && link_sim_marked(HOST, "closed") > 0; }
+
+/* net_quit_host_close's: the host's window closed, its guest is back and told the host closed the game */
+static void test_host_closed(void)
+{
+    link_sim_start(4, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_closes, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_joins, NULL);
+    const int ran = link_sim_run(both_done, NULL, 60000);
+    CHECK(ran);
+    char want[96];
+    snprintf(want, sizeof want, "back=%d", (int)NET_RETURN_HOST_CLOSED);
+    CHECK(link_sim_marked(HOST, "closed") == 1);
+    CHECK(link_sim_marked(GUEST, want) == 1);
+    CHECK(link_sim_marked(GUEST, "told=The host closed the game.") == 1);
+    if (!ran || link_sim_marked(GUEST, want) != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+/* net_track_guard_9's: a host sends a track word past the nine (TNFS_FAKE_HOST_TRACK=9): its guest leaves the game before any race, told why; the
+ * host is not lost */
+static void test_host_track_refused(void)
+{
+    setenv("TNFS_FAKE_HOST_TRACK", "9", 1);   /* only a host sends the settings it changes */
+    port_mode_force(PROFILE_RESTOMOD, "test");   /* the banner that says why is Restomod's (the loopback's guests ran in it) */
+    link_sim_start(5, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_waits, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_told, NULL);
+    const int ran = link_sim_run(guest_back, NULL, 60000);
+    CHECK(ran);
+    CHECK(link_sim_marked(GUEST, "banner=The host's track is not in this version") == 1);
+    CHECK(link_sim_marked(HOST, "lost") == 0);
+    if (!ran || link_sim_marked(GUEST, "banner=The host's track") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+    port_mode_force_end();
+    unsetenv("TNFS_FAKE_HOST_TRACK");
+}
+
+static int keyed_in(void *ctx)
+{
+    (void)ctx;
+    return (link_sim_marked(HOST, "humans=2") && link_sim_marked(GUEST, "central")) || link_sim_marked(GUEST, "no_") > 0
+           || link_sim_marked(HOST, "host_failed") > 0;
+}
+
+/* net_invite_key_game's join: the host of an encrypted game takes the guest with its key; one with another key finds no game */
+static void test_keyed_join(void)
+{
+    link_sim_start(6, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", keyed_host_waits, NULL);
+    link_sim_spawn(GUEST, "Guest", keyed_guest_joins, (void *)KEYED_ADDRESS);
+    int ran = link_sim_run(keyed_in, NULL, 60000);
+    CHECK(ran);
+    CHECK(link_sim_marked(HOST, "hosted") == 1);
+    CHECK(link_sim_marked(GUEST, "joined") == 1);
+    if (!ran || link_sim_marked(GUEST, "joined") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+
+    link_sim_start(7, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", keyed_host_waits, NULL);
+    link_sim_spawn(GUEST, "Guest", keyed_guest_joins, (void *)WRONG_KEY_ADDRESS);
+    ran = link_sim_run(keyed_in, NULL, 60000);
+    CHECK(ran);
+    CHECK(link_sim_marked(GUEST, "joined") == 0);
+    CHECK(link_sim_marked(HOST, "humans=2") == 0);
+    if (!ran || link_sim_marked(GUEST, "joined") != 0) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
 int main(void)
 {
     test_determinism();
+    test_host_killed();
+    test_host_closed();
+    test_host_track_refused();
+    test_keyed_join();
     return TEST_REPORT_GATE("net_link_sim");
 }
