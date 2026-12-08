@@ -171,6 +171,7 @@ static void draw(Show *s, const ShowcaseState *st, const ShowcaseOps *o)
         o->inverse_build(o->ctx);
         o->text_styles(o->ctx);
         s->fade = 0;
+        port_log("mark:showcase=shown\n");   /* port (test harness): faded in, its keys read from here on (mark:screen= is said before the fade): a walk sends Escape on it */
     }
     o->deadline_set(o->ctx, WAIT);
     s->redraw = 0;

@@ -3,6 +3,7 @@
  * it when it is left, as the game's. A page entered by a step starts on that step's item, Next or Previous, so the player keeps paging
  * without moving the pointer (owner 2026-11-17); the first entry starts on the video as the game's. Stubbed ops only. */
 #include "game/frontend/showcase.h"
+#include "game/sys/port_log.h"
 #include "test.h"
 
 #include <string.h>
@@ -39,7 +40,8 @@ static int32_t picture_shape(void *ctx, int32_t p) { (void)ctx, (void)p; return 
 static void blit_word(void *ctx, int32_t s) { (void)ctx, (void)s; }
 static int32_t zero(void *ctx) { (void)ctx; return 0; }
 static int32_t deadline_passed(void *ctx) { (void)ctx; return ++deadline_asks > 200; }   /* idle long enough: the screen leaves (no hang) */
-static void fade_in(void *ctx, int32_t first, int32_t count, const uint8_t *rgb) { (void)ctx, (void)first, (void)count, (void)rgb; }
+static int shown_before_fade;   /* the page said it was shown while its fade-in had not ended */
+static void fade_in(void *ctx, int32_t first, int32_t count, const uint8_t *rgb) { (void)ctx, (void)first, (void)count, (void)rgb, shown_before_fade |= port_log_watch_hit(); }
 static void deadline_set(void *ctx, int32_t t) { (void)ctx, (void)t; }
 static void sound(void *ctx, int32_t s) { (void)ctx, (void)s; }
 static int32_t key(void *ctx)
@@ -149,8 +151,20 @@ static void test_the_video_tile_has_its_arrow_from_the_start_and_peeks_soon(void
     CHECK(peek_at_ticks >= 70 && peek_at_ticks <= 100);   /* the peek began at 70 ticks (seen on the first frame after it) */
 }
 
+/* port (test harness): the page says mark:showcase=shown once faded in, its keys read from then on: a walk sends Escape on it, not after a set time */
+static void test_shown_once_faded_in(void)
+{
+    static const uint16_t ESCAPE_NOW[] = { ESCAPE, 0, 0 };
+    shown_before_fade = 0;
+    port_log_watch("mark:showcase=shown");
+    run(0, 0, -1, -1, ESCAPE_NOW);
+    CHECK(port_log_watch_hit());
+    CHECK_EQ_INT(shown_before_fade, 0);
+}
+
 int main(void)
 {
+    test_shown_once_faded_in();
     test_the_video_tile_has_its_arrow_from_the_start_and_peeks_soon();
     test_entry_keeps_the_step();
     test_the_music_is_the_carousels();

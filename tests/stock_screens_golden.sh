@@ -29,14 +29,14 @@ shot() { printf '%s,300:SHOT:%s' "$(park)" "$1"; }   # the frame on screen once 
 to_game_mode="0:ELSE:LEFT:1,$(wait_for movie=),500:ESC,$(wait_for screen=title),0:ELSE:LEFT:1,$(wait_for screen=game_mode)"
 # the screens, in one session: the Game Mode screen is shot on the way to Control Central; then the track screen, and a one-lap race (the harness's autopilot) on Rusty Springs to its two results screens.
 # DX shifts the clicks: the 4:3 menus stand in the middle of a wider frame (16:9 is 854 wide, 107 more on each side)
-# back from the showcase: Esc once the shot is taken, again only when Control Central's mark has not come 2 s on (an Esc sent while the showcase still fades in is lost)
-back="300:ESC,0:ELSE:ESC:2,$(wait_for car=)"
+# the showcase is shot once faded in (mark:showcase=shown: its keys are read from then on), and left by one Esc after the picture
+back="300:ESC,$(wait_for car=)"
 make_script() {
     dx=$1
     c() { click $(($1 + dx)) "$2" "${3:-300}"; }
     sc="$to_game_mode,$(shot game_mode),$(c 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central),$(shot central)"
-    sc="$sc,$(c 180 200),$(wait_for screen=showcase),$(shot showcase_player),$back"
-    sc="$sc,$(c 480 170),$(wait_for screen=showcase),$(shot showcase_rival),$back"
+    sc="$sc,$(c 180 200),$(wait_for showcase=shown),$(shot showcase_player),$back"
+    sc="$sc,$(c 480 170),$(wait_for showcase=shown),$(shot showcase_rival),$back"
     sc="$sc,$(c 400 320),$(wait_for screen=track_select),$(shot track_select)"
     [ "$race" = 1 ] || { printf '%s' "$sc"; return; }
     # Rusty Springs (a circuit: one race) by the Road/track arrow twice on that screen, Done, Race; each results screen is shot once it has faded in (headless one Enter wakes the pointer onto Done, the next takes it)
@@ -80,7 +80,7 @@ for profile in ${PROFILES:-stock restored restored-16x9}; do
     case $profile in *-16x9) printf 'format=16:9\n' > "$work/user/${profile%%-*}.cfg"; dx=107 ;; esac
     full="$(make_script $dx),0:WAIT:mark:walk_end:1"
     last=$(printf '%s' "$full" | tr ',' '\n' | grep -c .)
-    # the race's clock runs eight times faster (TNFS_CLOCK_RATE, as car_card_menus.sh on the same track; sixteen falls behind): the autopilot's lap is the same steps, and its pictures are taken after it, on its marks
+    # the race's clock runs eight times faster (TNFS_CLOCK_RATE, as car_card_menus.sh on the same track; 8 is the most the game takes): the autopilot's lap is the same steps, and its pictures are taken after it, on its marks
     (cd "$work" && env TNFS_CLOCK_RATE=8 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_VERBOSE=1 TNFS_VERSION_TEXT=walk TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$full" \
         timeout -k 5 ${WALK_TIMEOUT:-300} "$tnfs" --data "$orig" --user "$work/user" >"$work/out" 2>&1)
     rc=$?
