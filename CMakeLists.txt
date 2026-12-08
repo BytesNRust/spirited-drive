@@ -2525,8 +2525,8 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
         set_tests_properties(net_kick_lobby PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # the host kicks its guest out of the lobby: Multiplayer, not Game Mode
-        # the invite rate: a typed join's race clock four times faster (CLOCK_RATE, loopback only); twice under the sanitizers, as
-        # net_warrior_host_off: at rate 4 an ASan guest acks slower than the host sends. Rate 1 on macOS: on the Apple Silicon runners at rate 4 a guest's
+        # the invite rate: a typed join's race clock four times faster (CLOCK_RATE, loopback only); twice under the sanitizers: at rate 4 an ASan guest
+        # acks slower than the host sends. Rate 1 on macOS: on the Apple Silicon runners at rate 4 a guest's
         # car, driven by the test's autopilot, steers late, crashes and crawls, and the race never ends (a diag run of 2026-12-08, the Nightly's signal job of -09);
         # at rate 1 the same race passed there in 310 s. The sanitizers keep rate 2 there too (at rate 1 an ASan warrior race did not end in 2400 s)
         set(invite_rate 4)
@@ -2550,20 +2550,12 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_host_back_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/net_host_back_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(net_host_back_single PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback SKIP_RETURN_CODE 77)
         # the host's Warrior decides for the session (session_rules.h): its Warrior off, a guest whose own mode and level would offer it picks its car with the arrows and
-        # they go past it (no car 11); on the build before it the guest reached it; the other two cases (the host's on, a Stock host) are tools/link_loopback_warrior.sh, run every night (nightly-checks.yml's warrior-link: all three, 17 min in Release)
-        # CLOCK_RATE 2 under the sanitizers: at rate 4 the host sends faster than an ASan guest acks, its window filled and the guest was dropped about
-        # 2 s into the race (the test still passed); with the full window waiting for acks the race at rate 4 ran honest lockstep and did not end in
-        # 1800 s on a loaded Mac. Rate 2 ended in 790 s there, rate 1 did not end in 2400 s
-        set(warrior_rate 4)
-        if(APPLE)
-            set(warrior_rate 1)   # as invite_rate: at rate 4 the race never ended on the Apple Silicon runners
-        endif()
-        if(CMAKE_C_FLAGS MATCHES "-fsanitize")
-            set(warrior_rate 2)
-        endif()
-        add_test(NAME net_warrior_host_off COMMAND env CLOCK_RATE=${warrior_rate} WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=1800
+        # they go past it (no car 11); on the build before it the guest reached it. Nobody races (WARRIOR_RACE=0): the run ends once the guest's last pick has
+        # reached the host (a race at CLOCK_RATE 4 took 100 s in Release, 138 s on Windows, 184 s under ASan). The race, and the other two cases (the host's
+        # on, a Stock host), are tools/link_loopback_warrior.sh, run every night (nightly-checks.yml's warrior-link: all three, 17 min in Release)
+        add_test(NAME net_warrior_host_off COMMAND env WARRIOR_RACE=0 WARRIOR_HOST_CFG=unlock_level=0 WARRIOR_EXPECT=no BASE_PORT=15400 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> warrior ${CMAKE_BINARY_DIR}/net_warrior_host_off)
-        set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 2700 RESOURCE_LOCK link_loopback)   # as the net_quit_ ones: a race under ASan on a loaded Mac took over 900 s, and on an Intel Mac's nightly over 1200 s (it ended with the race still running)
+        set_tests_properties(net_warrior_host_off PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         foreach(leaver client:15340 host:15360)
             string(REPLACE ":" ";" leaver ${leaver})
             list(GET leaver 0 leaver_name)
