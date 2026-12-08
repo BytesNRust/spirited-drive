@@ -128,7 +128,7 @@ part_own() {
     # (headless the first needs two: one wakes the pointer over Done, the second takes it)
     section race;      add "$(click 535 319),$(wait_for card=2),$(click 535 319),$(wait_for card=3)"
     section race;      add "$(click 56 453),0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals)"
-    section race;      add "300:ENTER,0:ELSE:ENTER:5,$(wait_for car=),$back"
+    section race;      add "300:ENTER,0:ELSE:ENTER:5,$(wait_for screen=after_race),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=),$back"
     section update;    add "$manage,500:DROP:test-car-2.zip,$(wait_line "updated test-car"),$quiet"
     section previous;  add "$car_line,$previous,$(wait_line "restored test-car")"
     section uninstall; add "$uninstall,$yes,$(wait_line "uninstalled test-car")"

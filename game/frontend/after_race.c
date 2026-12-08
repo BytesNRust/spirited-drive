@@ -1,4 +1,5 @@
 #include "game/frontend/after_race.h"
+#include "game/sys/port_log.h"
 
 #include <string.h>
 
@@ -113,6 +114,7 @@ static void draw(Menu *m, const AfterRaceState *st, const AfterRaceOps *o)
         o->fade_in(o->ctx, 0, ALL, m->rgb);
         o->text_styles(o->ctx);
         m->first = 0;
+        port_log("mark:screen=after_race\n");   /* port (test harness): faded in, its keys read from here on (a walk presses Enter after it); the log only */
     }
     o->deadline_set(o->ctx, WAIT);
     m->changed = 0;

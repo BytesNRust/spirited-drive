@@ -21,7 +21,9 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy 
 wf() { printf '0:WAIT:mark:%s:%s' "$1" "${2:-3000}"; }
 click() { printf '%s:CLICK:%s:%s' "${3:-300}" "$1" "$2"; }
 to_track_select() {   # the title to Lunar's track screen: three arrows past Rusty's list entry
-    printf '%s' "$(wf 'movie=' 20000),500:ESC,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456 900),$(click 392 456 900),$(click 392 456 900)"
+    # neither hold (some 5 s each) is waited out, as in tools/menu_walk.sh: the boot screen gets an Esc if the movie has not begun 1 s in, the title one if
+    # Game Mode has not come 2 s after the title's mark; each ELSE presses only while its WAIT's mark is still to come
+    printf '%s' "0:ELSE:ESC:1,$(wf 'movie=' 20000),500:ESC,$(wf screen=title),0:ELSE:ESC:2,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456),$(click 392 456),$(click 392 456)"
 }
 fresh_user() {
     mkdir -p "$work/user"
@@ -45,10 +47,10 @@ mkdir -p "$work/shots"
 for part in $parts; do
     case $part in
     race)
-        sc="$(to_track_select),$(click 30 455),$(wf 'car=' ),$(click 40 450),$(wf results=circuit 90000),300:ENTER,0:ELSE:ENTER:5,$(wf results=best_totals 20000),300:ENTER,0:ELSE:ENTER:5,$(wf 'car=' 60),0:WAIT:mark:walk_end:1"
+        sc="$(to_track_select),$(click 30 455),$(wf 'car=' ),$(click 40 450),$(wf results=circuit 90000),300:ENTER,0:ELSE:ENTER:5,$(wf results=best_totals 20000),300:ENTER,0:ELSE:ENTER:5,$(wf screen=after_race),300:ENTER,0:ELSE:ENTER:5,$(wf 'car=' 60),0:WAIT:mark:walk_end:1"
         play "$sc"
         no_script_fault race
-        for m in results=circuit results=best_totals; do log | grep -aq "mark:$m" || fail "race: no mark $m"; done
+        for m in results=circuit results=best_totals screen=after_race; do log | grep -aq "mark:$m" || fail "race: no mark $m"; done
         [ -f "$work/user/race_records_tracks2.dat" ] && grep -aq "lunar" "$work/user/race_records_tracks2.dat" || fail "race: no Lunar record under the id lunar"
         ;;
     pause)
