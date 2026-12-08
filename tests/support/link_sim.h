@@ -58,10 +58,17 @@ typedef struct { int at; uint32_t ms; int quit; } LinkSimHold;
 int link_sim_drive_race_held(int frames, const LinkSimHold *hold);
 int link_sim_race_schedules(int n);               /* the pause menu's messages (kind 3) node n's race was sent */
 uint32_t link_sim_race_inputs(int n);             /* a hash of every player's input word each frame of node n's race took */
-enum { LINK_SIM_RACE_FRAMES = 512 };            /* the frames whose hash each node keeps */
+enum { LINK_SIM_RACE_FRAMES = 640 };            /* the frames whose hash and words each node keeps */
 int link_sim_race_frames(int n);                  /* the frames node n's race ran */
 int link_sim_race_burst(int n);                   /* the most frames node n's race ran in one pass of its loop (drive_clock_due's steps due) */
 uint32_t link_sim_race_frame_hash(int n, int frame);   /* link_sim_race_inputs after that frame of node n's race (0 past its end) */
+/* What node n's race took at a frame, for its cars (tests/support/link_car.h): each player's word, and the drive's tick count after the link's
+ * tick (drive_run.c's start clock); 0 past its end */
+uint32_t link_sim_race_word(int n, int frame, int player);
+int32_t link_sim_race_ticks(int n, int frame);
+/* node n's side of its race: the host's seed it got, the humans, its car's slot and its host word (track_viewer.c's link race) */
+typedef struct { uint32_t seed; int32_t humans, slot, host; } LinkSimRaceSide;
+LinkSimRaceSide link_sim_race_side(int n);
 void link_sim_print(int n);                       /* node n's marks to stderr (a failed check's context) */
 
 /* Look at node n's variables from the run's own thread, between runs: in until link_sim_look(0) */
