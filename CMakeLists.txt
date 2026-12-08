@@ -2511,7 +2511,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME host_internet_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/host_internet_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(host_internet_walk PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME host_command_line_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/host_command_line_walk.sh $<TARGET_FILE_DIR:tnfs>)
-        set_tests_properties(host_command_line_walk PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
+        set_tests_properties(host_command_line_walk PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77 PROCESSORS 2)   # its two games side by side
         add_test(NAME net_menu_sound_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_menu_sound_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(net_menu_sound_walk PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         # leaving a link game, each machine on its own ports: the host's window is closed, and the guest comes to the Multiplayer screen and is
