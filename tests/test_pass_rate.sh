@@ -55,7 +55,9 @@ zip 21-1 "1_nightly · full gate _ macos · sanitizers + CD · 1_2.txt=$(p 1 alp
 zip 31-1 "1_validate · mac · tests + CD (1).txt=$(p 1 alpha)|$(f 6 zeta)" "2_validate · mac · tests + CD (2).txt=$(p 6 zeta)"
 
 chmod +x "$work/gh"
-export FAKE_DIR="$work" GH="$work/gh" PASS_RATE_CACHE="$work/cache"
+printf '# the signal tests\nzeta\n' > "$work/signal.txt"   # a made-up signal list: zeta (and an empty one for the other cases)
+: > "$work/none.txt"
+export FAKE_DIR="$work" GH="$work/gh" PASS_RATE_CACHE="$work/cache" PASS_RATE_SIGNAL="$work/none.txt"
 run() { out=$(sh "$repo/tools/test_pass_rate.sh" "$@" 2> "$work/err"); rc=$?; err=$(cat "$work/err"); }
 : > "$work/asked"
 run 20
@@ -78,6 +80,16 @@ run 20 50
 [ $rc -eq 0 ] || fail "status $rc with 50 %: $out $err"
 printf '%s\n' "$out" | grep -q zeta && fail "a test at 50 % is listed under 50 %: $out"
 grep -q "/logs" "$work/asked" && fail "logs already kept were fetched again: $(cat "$work/asked")"
+PASS_RATE_SIGNAL="$work/signal.txt" run 20
+[ $rc -eq 0 ] || fail "status $rc with a signal list: $err"
+printf '%s\n' "$out" | grep -q zeta && fail "a signal test is in the blocking tests' rates: $out"
+want ' *0.0 %  0/2  linux asan  beta'
+PASS_RATE_SIGNAL="$work/signal.txt" run --signal 20
+want ' 50.0 %  1/2  macos release  zeta'
+printf '%s\n' "$out" | grep -q 'beta\|delta' && fail "--signal lists a blocking test: $out"
+PASS_RATE_SIGNAL="$work/signal.txt" run --signal --streak 20 zeta
+[ $rc -eq 2 ] || fail "--signal --streak is status $rc, not 2"
+PASS_RATE_SIGNAL="$work/none.txt"
 echo "41 1 2026-12-08T11:00:00Z" > "$work/runs-validate.yml"
 run 20
 [ $rc -eq 0 ] || fail "a run whose logs are gone fails the list (status $rc): $err"

@@ -10,15 +10,22 @@
 # --streak RUNS TEST...: for each TEST, per machine (its two builds together), its passes in a row in the newest run attempts that ran it (a
 #   failure in any of the attempt's jobs ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux and macos (and on windows if it ran there); mac-intel is listed but holds nothing back (its signal run is weekly).
 # The logs are kept in PASS_RATE_CACHE (default ~/.cache/spirited-drive/pass-rate; a finished run's logs never change, so each is fetched once;
-# kept 30 days). GH: the gh command (tests/test_pass_rate.sh).
-# usage: test_pass_rate.sh [RUNS [PERCENT]] | --flaky [DAYS] | --streak RUNS TEST...   (default 20 runs of each workflow, 98 %)
+# kept 30 days). GH: the gh command, PASS_RATE_SIGNAL: the signal list (tests/test_pass_rate.sh).
+# The rates and --flaky cover the blocking tests: the signal tests (tests/ci/signal.txt, which no blocking run has) are left out; --signal first lists
+# those only. --streak counts the tests it is given.
+# usage: test_pass_rate.sh [--signal] [RUNS [PERCENT]] | [--signal] --flaky [DAYS] | --streak RUNS TEST...   (default 20 runs of each workflow, 98 %)
 # Exit 0 (the list may be empty), 2 when the runs could not be listed or the arguments are wrong.
 set -u
 gh=${GH:-gh}
-usage() { echo "usage: test_pass_rate.sh [RUNS [PERCENT]] | --flaky [DAYS] | --streak RUNS TEST..." >&2; exit 2; }
+usage() { echo "usage: test_pass_rate.sh [--signal] [RUNS [PERCENT]] | [--signal] --flaky [DAYS] | --streak RUNS TEST..." >&2; exit 2; }
 number() { case $1 in '' | *[!0-9]*) usage ;; esac; }
 mode=rate
 created=
+tests=blocking
+if [ "${1:-}" = --signal ]; then
+    tests=signal
+    shift
+fi
 case ${1:-} in
 --flaky)
     mode=flaky
@@ -28,9 +35,12 @@ case ${1:-} in
     runs=1000   # gh's most; --created keeps it to the days asked
     param=2
     created=$(python3 -I -c 'import datetime, sys; print((datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=int(sys.argv[1]))).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$days") || exit 2
+    set --
     ;;
 --streak)
     mode=streak
+    [ "$tests" = blocking ] || usage   # it counts the tests it is given
+    tests=all
     [ $# -ge 3 ] || usage
     runs=$2
     shift 2
@@ -40,6 +50,7 @@ case ${1:-} in
     runs=${1:-20}
     param=${2:-98}
     [ $# -le 2 ] || usage
+    set --
     ;;
 esac
 number "$runs"
@@ -80,11 +91,19 @@ for wf in $workflows; do
     done < "$listed"
 done
 
-python3 -I - "$mode" "$param" "$list" "$@" <<'PY'
+python3 -I - "$mode" "$param" "$list" "$tests" "${PASS_RATE_SIGNAL:-tests/ci/signal.txt}" "$@" <<'PY'
 import re, sys, zipfile
 from collections import defaultdict
 
-mode, param, listfile, wanted = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+mode, param, listfile, which, signal_file, wanted = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]
+try:   # this checkout's signal tests: a ctest name a line, '#' lines are notes
+    signal = {l.strip() for l in open(signal_file) if l.strip() and not l.lstrip().startswith('#')}
+except FileNotFoundError:
+    signal = set()
+
+
+def counted(test):
+    return which == 'all' or (test in signal) == (which == 'signal')
 result = re.compile(r'Test +#\d+: (\S+?)(?: \.+)? *(?:\*\*\*)?(Passed|Failed|Timeout|Exception)\b')
 
 
@@ -114,7 +133,7 @@ def jobs_of(path):
         seen = defaultdict(list)
         for line in z.read(name).decode('utf-8', 'replace').splitlines():
             m = result.search(line)
-            if m:
+            if m and counted(m.group(1)):
                 seen[m.group(1)].append(m.group(2) == 'Passed')
         if seen:
             yield key, seen
