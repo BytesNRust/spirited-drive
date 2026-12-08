@@ -1029,7 +1029,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     }
     if (a->kind != APP_KIND_NONE && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_L, ImGuiInputFlags_RouteGlobal)) ui_reset_layout();
     if (a->kind != APP_KIND_NONE && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_W, ImGuiInputFlags_RouteGlobal)) app_ask(a, APP_ACT_MAIN, "");   // Cmd+W: the main menu
-    const bool reset = g_reset_in > 0 && --g_reset_in == 0 && a->kind != APP_KIND_NONE;   // Reset layout's countdown ends: this frame rebuilds the dock
+    const bool reset = g_reset_in > 0 && a->kind != APP_KIND_NONE && --g_reset_in == 0;   // Reset layout's countdown ends: this frame rebuilds the dock (it counts only with a project open, so a reset asked on the start screen is not lost)
     g_app = a;
     a->drive_window[0] = '\0';
     if (g_win != nullptr) {   // the Test drive's game (a window 854 wide) opens beside this one: to its right, or at the display's right edge when there is no room, so this window's left side stays in view
