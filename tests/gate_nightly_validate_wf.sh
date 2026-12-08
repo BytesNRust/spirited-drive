@@ -75,7 +75,13 @@ printf '%s\n' "$wcd" | grep -qE '^    continue-on-error:' && fail "validate.yml'
 
 # windows-cd: the tests labelled signal stay out (the Macs' rule), and the tests of tests/ci/windows-skip.txt, in every run; each skipped name has a reason there
 case $wcd in *'tools/ci_queue_skip.sh tests/ci/windows-skip.txt'*) ;; *) fail "validate.yml's windows-cd does not skip the tests of tests/ci/windows-skip.txt" ;; esac
-case $wcd in *"set -- -LE '^signal\$'"*) ;; *) fail "validate.yml's windows-cd does not leave out the tests labelled signal" ;; esac
+case $wcd in *"set -- -I \"\$select\" -LE '^signal\$'"*) ;; *) fail "validate.yml's windows-cd does not leave out the tests labelled signal" ;; esac
+# windows-cd runs in 3 shards balanced by the Windows times (tests/ci/costs-windows.txt); a red shard does not cancel the others
+printf '%s\n' "$wcd" | grep -qF 'shard: [1, 2, 3]' || fail "validate.yml's windows-cd is not a matrix of 3 shards"
+printf '%s\n' "$wcd" | grep -qF 'fail-fast: false' || fail "validate.yml's windows-cd lets a red shard cancel the others"
+case $wcd in *'tools/ci_queue_skip.sh tests/ci/windows-skip.txt tests/ci/costs-windows.txt'*) ;; *) fail "validate.yml's windows-cd does not take the skipped tests out of the Windows costs" ;; esac
+case $wcd in *'tools/ci_shards.py tests.json "$RUNNER_TEMP/costs-windows.txt" 3 ${{ matrix.shard }}'*) ;; *) fail "validate.yml's windows-cd does not pick its shard by the Windows costs" ;; esac
+[ -s "$repo/tests/ci/costs-windows.txt" ] || fail "tests/ci/costs-windows.txt is missing"
 case $wcd in *'-E "$skip"'*) ;; *) fail "validate.yml's windows-cd does not pass the skipped tests to ctest with -E" ;; esac
 # the list may be empty (a Windows runner passes every test); a name in it needs its reason
 [ "$(grep -c "^#" "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no note on what it is for"
