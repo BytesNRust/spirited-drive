@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Flaky: a test that passed on its second try (tools/ctest_retry_once.sh, release builds only; the sanitizer shards never retry) leaves its run green, and is accepted only together with its issue.
+# When a run of the queue, of Validate run by hand or of the Candidate ends, whatever it ended in, this reads that run's warnings and opens or updates «flaky: <test>» (tools/flaky_issue.sh).
+# It is a workflow of its own, started by the run's end (workflow_run), so that no job holding the CD's data needs issues: write: a called workflow cannot have more than its caller grants,
+# and Validate is called by the Nightly and the Candidate. The Nightly has its own job flaky (nightly.yml); a Validate it calls is part of its run, not a run of its own, so it does not start this.
+# A pull request's run only warns (pr.yml): it opens no issue. This runs main's copy of the script, never the finished run's code; it reads warnings only, no CD data.
+name: Flaky
+
+on:
+  workflow_run:
+    workflows: [Queue, Validate, Candidate]   # the workflows' name: lines (tests/gate_nightly_workflows.sh)
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  flaky:
+    name: flaky · issues
+    if: github.event.workflow_run.head_repository.full_name == github.repository   # this repository's runs only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # the run's jobs
+      checks: read    # their warnings
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: The issues of the tests that passed on a second try
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          REPO: ${{ github.repository }}
+        run: sh tools/flaky_issue.sh

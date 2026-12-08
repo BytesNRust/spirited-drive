@@ -14,6 +14,7 @@ main_workflow main.yml
 main_macos_workflow main-macos.yml
 build_test_workflow build-test.yml
 check_app_update_workflow check-app-update-infra.yml
+flaky_workflow flaky.yml
 
 # the run titles a script tells runs apart by
 gate_full_title Gate · full

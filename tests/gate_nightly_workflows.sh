@@ -272,4 +272,23 @@ awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /need
     fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
 [ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
 
+# Flaky (flaky.yml): the end of a queue run, of a Validate run by hand or of a Candidate starts it (workflow_run, whatever the run ended in); it opens or updates the issues of the tests that passed on a
+# second try (tools/flaky_issue.sh). The jobs that hold the CD's data never get issues: write: a called workflow cannot have more than its caller grants, and Validate is called by the Nightly and the Candidate
+flk_wf=$repo/.github/workflows/$(name flaky_workflow)
+has "$flk_wf" "  workflow_run:"
+has "$flk_wf" "    types: [completed]"
+has "$flk_wf" "    workflows: [Queue, Validate, Candidate]"
+for f in "$repo/.github/workflows/${wf_queue}" "$repo/.github/workflows/${wf_validate}"; do
+    n=$(sed -n 's/^name: //p' "$f")
+    case ", Queue, Validate, Candidate," in *", $n,"*) ;; *) fail "flaky.yml's workflow_run does not name $(basename "$f")'s name: $n" ;; esac
+    grep -vE '^ *#' "$f" | grep -qF 'issues: write' && fail "$(basename "$f") grants issues: write: flaky.yml opens the flaky issues"
+done
+[ ! -f "$repo/.github/workflows/candidate.yml" ] || [ "$(sed -n 's/^name: //p' "$repo/.github/workflows/candidate.yml")" = Candidate ] || fail "candidate.yml's name: is not Candidate, which flaky.yml's workflow_run names"
+[ "$(grep -vE '^ *#' "$flk_wf" | grep -c 'write')" -eq 1 ] || fail "flaky.yml grants a write permission other than issues: write"
+for want in 'issues: write' 'checks: read' 'actions: read' 'persist-credentials: false' 'RUN_ID: ${{ github.event.workflow_run.id }}' 'run: sh tools/flaky_issue.sh' \
+    "if: github.event.workflow_run.head_repository.full_name == github.repository"; do
+    has "$flk_wf" "$want"
+done
+grep -vE '^ *#' "$flk_wf" | grep -qE 'cd-data|CD_AGE_KEY|CD_REPO_TOKEN|secrets\.|ref:|head_sha|head_branch' && fail "flaky.yml takes the CD data or checks out the finished run's code: it reads warnings only, with main's script"
+
 gn_done workflows
