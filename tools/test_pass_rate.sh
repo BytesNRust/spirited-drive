@@ -5,16 +5,46 @@
 # counts), and lists the tests that passed in less than PERCENT % of the jobs that ran them, the worst first:
 #   RATE %  PASSED/JOBS  MACHINE BUILD  TEST        (MACHINE: linux, macos, mac-intel or windows; BUILD: asan for the sanitizer jobs, release for the others)
 # A test that failed and then passed on ctest_retry_once.sh's retry counts as failed in that job. A Queue run's red can be its pull request's own.
+# --flaky [DAYS]: the runs created in the last DAYS days (default 7), and the tests that failed and then passed on the retry in 2 jobs or more,
+#   the most first (tests/ci/flaky.txt's input):   COUNT  MACHINE BUILD  TEST   (a test counted on two machines has a line for each)
+# --streak RUNS TEST...: for each TEST, per machine (its two builds together), its passes in a row in the newest jobs that ran it (a job with a
+#   failure ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux, macos and mac-intel (and on windows if it ran there).
 # The logs are kept in PASS_RATE_CACHE (default ~/.cache/spirited-drive/pass-rate; a finished run's logs never change, so each is fetched once;
 # kept 30 days). GH: the gh command (tests/test_pass_rate.sh).
-# usage: test_pass_rate.sh [RUNS [PERCENT]]   (default 20 runs of each workflow, 98 %)
-# Exit 0 (the list may be empty), 2 when the runs could not be listed.
+# usage: test_pass_rate.sh [RUNS [PERCENT]] | --flaky [DAYS] | --streak RUNS TEST...   (default 20 runs of each workflow, 98 %)
+# Exit 0 (the list may be empty), 2 when the runs could not be listed or the arguments are wrong.
 set -u
 gh=${GH:-gh}
-runs=${1:-20}
-pct=${2:-98}
-case $runs in '' | *[!0-9]* | 0) echo "usage: test_pass_rate.sh [RUNS [PERCENT]]" >&2; exit 2 ;; esac
-case $pct in '' | *[!0-9]*) echo "usage: test_pass_rate.sh [RUNS [PERCENT]]" >&2; exit 2 ;; esac
+usage() { echo "usage: test_pass_rate.sh [RUNS [PERCENT]] | --flaky [DAYS] | --streak RUNS TEST..." >&2; exit 2; }
+number() { case $1 in '' | *[!0-9]*) usage ;; esac; }
+mode=rate
+created=
+case ${1:-} in
+--flaky)
+    mode=flaky
+    days=${2:-7}
+    number "$days"
+    [ $# -le 2 ] || usage
+    runs=1000   # gh's most; --created keeps it to the days asked
+    param=2
+    created=$(python3 -I -c 'import datetime, sys; print((datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=int(sys.argv[1]))).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$days") || exit 2
+    ;;
+--streak)
+    mode=streak
+    [ $# -ge 3 ] || usage
+    runs=$2
+    shift 2
+    param=5
+    ;;
+*)
+    runs=${1:-20}
+    param=${2:-98}
+    [ $# -le 2 ] || usage
+    ;;
+esac
+number "$runs"
+number "$param"
+[ "$runs" -gt 0 ] || usage
 tools=$(cd "$(dirname "$0")" && pwd)
 cd "$tools/.." || exit 2   # gh's {owner}/{repo} is this checkout's
 name() { sh "$tools/ci_name.sh" "$1"; }   # tests/ci/workflows.txt
@@ -27,11 +57,12 @@ list=$(mktemp) && listed=$(mktemp) || exit 2
 trap 'rm -f "$list" "$listed"' EXIT
 
 for wf in $workflows; do
-    "$gh" run list -w "$wf" -L "$runs" --status completed --json databaseId,attempt,conclusion \
-        -q '.[] | select(.conclusion == "success" or .conclusion == "failure") | "\(.databaseId) \(.attempt)"' > "$listed" ||
+    "$gh" run list -w "$wf" -L "$runs" --status completed ${created:+--created ">=$created"} --json databaseId,attempt,conclusion,createdAt \
+        -q '.[] | select(.conclusion == "success" or .conclusion == "failure") | "\(.databaseId) \(.attempt) \(.createdAt)"' > "$listed" ||
         { echo "test_pass_rate: the runs of $wf could not be listed" >&2; exit 2; }
-    while read -r id attempts; do
+    while read -r id attempts when; do
         case $id$attempts in '' | *[!0-9]*) echo "test_pass_rate: $wf: an answer that is no run: $id $attempts" >&2; exit 2 ;; esac
+        case $when in [0-9][0-9][0-9][0-9]-*) ;; *) echo "test_pass_rate: $wf: run $id has no date: $when" >&2; exit 2 ;; esac
         a=1
         while [ "$a" -le "$attempts" ]; do
             zip="$cache/$id-$a.zip"
@@ -43,18 +74,17 @@ for wf in $workflows; do
                     echo "test_pass_rate: the logs of $wf run $id (attempt $a) could not be read: left out" >&2
                 fi
             fi
-            [ -s "$zip" ] && echo "$zip" >> "$list"
+            [ -s "$zip" ] && echo "$when $a $zip" >> "$list"
             a=$((a + 1))
         done
     done < "$listed"
 done
 
-python3 -I - "$pct" "$list" <<'PY'
+python3 -I - "$mode" "$param" "$list" "$@" <<'PY'
 import re, sys, zipfile
 from collections import defaultdict
 
-pct = float(sys.argv[1])
-files = open(sys.argv[2]).read().split()
+mode, param, listfile, wanted = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
 result = re.compile(r'Test +#\d+: (\S+?)(?: \.+)? *(?:\*\*\*)?(Passed|Failed|Timeout|Exception)\b')
 
 
@@ -68,38 +98,92 @@ def machine(job):
     return None
 
 
-counts = defaultdict(lambda: [0, 0])   # (machine build, test): [jobs it passed in, jobs that ran it]
-jobs = defaultdict(int)
-for f in files:
+def jobs_of(path):
+    """each job's (machine build, {test: [result, ...]}) in a run attempt's logs zip"""
     try:
-        z = zipfile.ZipFile(f)
+        z = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile):
-        print(f"test_pass_rate: {f} is not a zip: left out", file=sys.stderr)
-        continue
+        print(f"test_pass_rate: {path} is not a zip: left out", file=sys.stderr)
+        return
     for name in z.namelist():
         if '/' in name or not name.endswith('.txt'):   # a job's whole log; its steps' logs are in its folder
             continue
         key = machine(name)
         if key is None:
             continue
-        passed = {}
+        seen = defaultdict(list)
         for line in z.read(name).decode('utf-8', 'replace').splitlines():
             m = result.search(line)
             if m:
-                passed[m.group(1)] = passed.get(m.group(1), True) and m.group(2) == 'Passed'
-        if not passed:
-            continue
-        jobs[key] += 1
-        for test, ok in passed.items():
-            c = counts[(key, test)]
-            c[0] += ok
-            c[1] += 1
+                seen[m.group(1)].append(m.group(2) == 'Passed')
+        if seen:
+            yield key, seen
 
-for key in sorted(jobs):
-    print(f"# {key}: {jobs[key]} jobs")
-low = sorted((100.0 * p / n, key, test, p, n) for (key, test), (p, n) in counts.items() if 100.0 * p < pct * n)
-for rate, key, test, p, n in low:
-    print(f"{rate:5.1f} %  {p}/{n}  {key}  {test}")
-if not low:
-    print(f"# no test passed in less than {pct:g} % of its jobs")
+
+attempts = []   # (created, attempt, zip), the newest first
+for line in open(listfile):
+    when, attempt, path = line.split(' ', 2)
+    attempts.append((when, int(attempt), path.strip()))
+attempts.sort(reverse=True)
+
+
+def rate(pct):
+    counts = defaultdict(lambda: [0, 0])   # (machine build, test): [jobs it passed in, jobs that ran it]
+    jobs = defaultdict(int)
+    for _, _, path in attempts:
+        for key, seen in jobs_of(path):
+            jobs[key] += 1
+            for test, results in seen.items():
+                c = counts[(key, test)]
+                c[0] += all(results)
+                c[1] += 1
+    for key in sorted(jobs):
+        print(f"# {key}: {jobs[key]} jobs")
+    low = sorted((100.0 * p / n, key, test, p, n) for (key, test), (p, n) in counts.items() if 100.0 * p < pct * n)
+    for r, key, test, p, n in low:
+        print(f"{r:5.1f} %  {p}/{n}  {key}  {test}")
+    if not low:
+        print(f"# no test passed in less than {pct:g} % of its jobs")
+
+
+def flaky(least):
+    counts = defaultdict(int)   # (machine build, test): jobs where it failed, then passed
+    for _, _, path in attempts:
+        for key, seen in jobs_of(path):
+            for test, results in seen.items():
+                if not results[0] and results[-1]:
+                    counts[(key, test)] += 1
+    hits = sorted(((-n, key, test) for (key, test), n in counts.items() if n >= least))
+    for n, key, test in hits:
+        print(f"{-n:3d}  {key}  {test}")
+    if not hits:
+        print(f"# no test failed and then passed on the retry {least} times")
+
+
+def streak(least):
+    streaks = {}   # (test, machine): [passes in a row, ended]
+    for _, _, path in attempts:   # the newest first
+        for key, seen in jobs_of(path):
+            key = key.split()[0]
+            for test in wanted:
+                if test not in seen:
+                    continue
+                s = streaks.setdefault((test, key), [0, False])
+                if s[1]:
+                    continue
+                if all(seen[test]):
+                    s[0] += 1
+                else:
+                    s[1] = True
+    for test in wanted:
+        keys = sorted(k for t, k in streaks if t == test)
+        if not keys:
+            print(f"# {test}: no job ran it")
+        for key in keys:
+            print(f"{streaks[(test, key)][0]:3d}  {key}  {test}")
+        if {'linux', 'macos', 'mac-intel'} <= set(keys) and all(streaks[(test, k)][0] >= least for k in keys):
+            print(f"ready: {test}")
+
+
+{'rate': rate, 'flaky': flaky, 'streak': streak}[mode](param)
 PY
