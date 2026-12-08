@@ -287,7 +287,7 @@ for want in "if: needs.plan.outputs.macs_any == 'true'" 'matrix: ${{ fromJSON(ne
 done
 # the plan chooses the Macs (tools/signal_macs.sh, tested in gate_nightly_plan.sh: Intel weekly) and passes them on; a night by hand can ask for Intel
 pln=$(awk '$0 == "  plan:" { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
-for want in 'macs: ${{ steps.plan.outputs.macs }}' 'macs_any: ${{ steps.plan.outputs.any }}' 'INTEL: ${{ inputs.intel }}' 'RUN=$run sh tools/signal_macs.sh >> "${GITHUB_OUTPUT:?}"'; do
+for want in 'macs: ${{ steps.plan.outputs.macs }}' 'macs_any: ${{ steps.plan.outputs.any }}' 'INTEL: ${{ inputs.intel }}' 'RUN=$run INTEL_DONE=$intel_done sh tools/signal_macs.sh >> "${GITHUB_OUTPUT:?}"'; do
     case $pln in *"$want"*) ;; *) fail "nightly.yml's plan has no '$want': it chooses the signal job's Macs" ;; esac
 done
 grep -qE '^      intel:$' "$ngt" || fail "nightly.yml has no input intel (a night by hand on the Intel Mac too)"
