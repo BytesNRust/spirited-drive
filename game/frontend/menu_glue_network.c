@@ -262,6 +262,18 @@ enum { CAPTION_X = 361, CAPTION_Y = 376 };
 static uint32_t now(void *ctx) { (void)ctx; return timer_ticks(); }
 static void forget(void *ctx) { (void)ctx; pointer_forget_presses(); }
 
+/* port (test harness): the tiles take a key only once they have read none down, as the screen opens, after a journey and after each key: that
+ * read logs mark:keys_up, so a walk sends its next key on it and not after a fixed wait (the journeys' own screens read keys through key()) */
+static int tiles_armed;
+static void tiles_forget(void *ctx) { tiles_armed = 1; forget(ctx); }
+static int32_t tiles_key(void *ctx)
+{
+    const int32_t k = key(ctx);
+    if (k != 0) tiles_armed = 1;
+    else if (tiles_armed) tiles_armed = 0, port_log("mark:keys_up screen=network\n");
+    return k;
+}
+
 /* --- the journeys --- */
 
 /* SEARCH RACES: the games box over the Join screen as it is, the list's caption under it */
@@ -488,7 +500,7 @@ int32_t menu_glue_network_game(void *ctx)
     arrive(n);
     port_log("mark:screen=network\n");   /* port: the headless walks wait for it */
     say_why_back();
-    const NetTilesOps ops = { move_to, in_rect, key, buttons, draw, sound, idle, journey, forget, n };
+    const NetTilesOps ops = { move_to, in_rect, tiles_key, buttons, draw, sound, idle, journey, tiles_forget, n };
     int16_t *const was = pointer_bind_active(&n->active_word);
     const int32_t r = net_tiles_menu(&ops);
     pointer_bind_active(was);
