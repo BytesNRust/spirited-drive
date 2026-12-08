@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Validate: the Windows and macOS half of what a release needs, on any commit of main, by hand (Actions > Validate > Run workflow, on main) or called by the Nightly (nightly.yml, slow on). The queue's Gate is Linux only; this runs the tests
 # on Apple Silicon with the CD's data (release build, 2 shards) and the Windows build with its tests (no data). A plan job makes the run a no-op when the commit already has a green Validate
-# or a green full Gate (tools/validate_plan.sh; a run with `slow` is covered only by a green slow one or the full Gate), so asking twice costs nothing. `slow` is off by default: the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt, until the
-# ctest label `slow` replaces that list) are left out of the macOS shards; with it on they run too.
+# or a green full Gate (tools/validate_plan.sh; a run with `slow` is covered only by a green slow one or the full Gate), so asking twice costs nothing. The tests labelled `signal` (several games at once,
+# the wall clock: CMakeLists.txt) never run here, `slow` or not: the Nightly's job signal runs them (nightly.yml). `slow` no longer changes the tests; it stays for the plan and the runs' names.
 # The data comes through the action cd-data and the environment cd-data, whose secrets GitHub gives only to main, the merge queue and gate-candidate. The repository is public: nothing made from the CD's
 # data goes into an artifact, a cache or a log (the macOS job uploads none; its log shows ctest's own lines and a failed test's "GATE-LOG:" line only). The `windows` job has no data and keeps its logs; `windows-cd` has the data and is under the same rules as the macOS job.
 # No job here is named "gate": the check main requires is gate.yml's (tests/cd_data_fetch.sh). The job `result` is green only when everything of this workflow is.
@@ -13,14 +13,14 @@ on:
   workflow_dispatch:
     inputs:
       slow:
-        description: "The long net_* loopback scripts too (macOS shards)"
+        description: "Named Validate · slow (the tests are the same: the signal ones run in the Nightly's job signal)"
         type: boolean
         default: false
   # the Nightly calls it (nightly.yml) with slow on: the night runs everything
   workflow_call:
     inputs:
       slow:
-        description: "The long net_* loopback scripts too (macOS shards)"
+        description: "Named Validate · slow (the tests are the same: the signal ones run in the Nightly's job signal)"
         type: boolean
         default: true
     secrets:
@@ -114,21 +114,13 @@ jobs:
             echo "::error::the build has compiler warnings"; exit 1
           fi
       - name: Test (this shard's)
-        env:
-          SLOW: ${{ inputs.slow }}
         run: |
           ctest --test-dir build --show-only=json-v1 > tests.json
-          # the tests of tests/ci/macos-skip.txt stay out always (net_* scripts that hang on this runner); without `slow` the long net_* scripts too, and the shards balance on the costs less them
-          skip=$(sh tools/ci_queue_skip.sh tests/ci/macos-skip.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-macos.txt") || exit 1
-          costs="$RUNNER_TEMP/costs-macos.txt"
-          if [ "$SLOW" != true ]; then
-            more=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-validate.txt") || exit 1
-            skip="^($(printf '%s\n%s\n' "$skip" "$more" | grep . | sed 's/^\^(//; s/)\$$//' | paste -sd'|' -))\$"
-            costs="$RUNNER_TEMP/costs-validate.txt"
-          fi
-          select=$(python3 -I tools/ci_shards.py tests.json "$costs" 2 ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
+          # the tests labelled `signal` stay out (the Nightly's job signal runs them), and the shards balance on the costs less them
+          ctest --test-dir build -N -L '^signal$' | sh tools/ci_slow_costs.sh tests/ci/costs-release.txt "$RUNNER_TEMP/costs-macos.txt" || exit 1
+          select=$(python3 -I tools/ci_shards.py tests.json "$RUNNER_TEMP/costs-macos.txt" 2 ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build -I "$select" ${skip:+-E "$skip"} --timeout 1200 -j "$(sysctl -n hw.ncpu)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+          ctest --test-dir build -I "$select" -LE '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
@@ -279,17 +271,12 @@ jobs:
             echo "::error::the build has compiler warnings"; exit 1
           fi
       - name: Test (all of them)
-        env:
-          SLOW: ${{ inputs.slow }}
         run: |
-          # the long net_* scripts stay out unless `slow`, as on the Macs; the ones in tests/ci/windows-skip.txt stay out always (a Windows game closed from outside sends no goodbye the survivors can act on)
+          # the tests labelled `signal` stay out, as on the Macs; the ones in tests/ci/windows-skip.txt too (a Windows game closed from outside sends no goodbye the survivors can act on)
           skip=$(sh tools/ci_queue_skip.sh tests/ci/windows-skip.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-windows.txt") || exit 1
-          if [ "$SLOW" != true ]; then
-            more=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-validate.txt") || exit 1
-            skip="^($(printf '%s\n%s\n' "$skip" "$more" | grep . | sed 's/^\^(//; s/)\$$//' | paste -sd'|' -))\$"
-          fi
-          # no list at all (the Windows list empty, slow on): no -E, an empty regex would not mean "skip nothing"
-          if [ -n "$skip" ]; then set -- -E "$skip"; else set --; fi
+          # an empty Windows list: no -E, an empty regex would not mean "skip nothing"
+          set -- -LE '^signal$'
+          if [ -n "$skip" ]; then set -- "$@" -E "$skip"; fi
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
           ctest --test-dir build "$@" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts

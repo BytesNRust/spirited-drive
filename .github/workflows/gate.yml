@@ -174,18 +174,20 @@ jobs:
       - name: Test (this shard's)
         run: |
           nix develop -c ctest --test-dir build --show-only=json-v1 > tests.json
-          costs=tests/ci/costs-${{ matrix.build }}.txt noslow=""
-          # a queue group leaves out the tests labelled `slow` (50 s or more in costs-release.txt: the long net_* scripts among them) unless it touches the network (the plan's slow output, tools/gate_plan.sh);
-          # a push to gate-candidate, the night's full Gate and a run by hand run every test. The shards balance on the costs less the left-out tests
+          # the tests labelled `signal` (several games at once, the wall clock: CMakeLists.txt) never run here: the Nightly's job signal runs them, and a red one there blocks nothing.
+          # A queue group also leaves out the tests labelled `slow` (50 s or more in costs-release.txt) unless it touches the network (the plan's slow output, tools/gate_plan.sh);
+          # a push to gate-candidate, the night's full Gate and a run by hand run every other test. The shards balance on the costs less the left-out tests
+          out=signal
           if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.slow }}" != true ]; then
-            nix develop -c ctest --test-dir build -N -L slow | sh tools/ci_slow_costs.sh "$costs" "$RUNNER_TEMP/costs-queue.txt" || exit 1
-            costs="$RUNNER_TEMP/costs-queue.txt" noslow=1
+            out='signal|slow'
           fi
+          nix develop -c ctest --test-dir build -N -L "^($out)\$" | sh tools/ci_slow_costs.sh "tests/ci/costs-${{ matrix.build }}.txt" "$RUNNER_TEMP/costs-run.txt" || exit 1
+          costs="$RUNNER_TEMP/costs-run.txt"
           select=$(python3 -I tools/ci_shards.py tests.json "$costs" ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: ctest's own lines only (each test's name, result and time, and the list of the failed ones). Never --output-on-failure or -V: a test's output can
           # carry what it read from the CD (paths, names, dumps). To see why one failed, run it on a machine that has the data. tests/cd_data_fetch.sh checks this
           # release shards: a red that is only listed flaky tests (tests/ci/retry-once.txt) runs those once more (tools/ctest_retry_once.sh)
-          nix develop -c ctest --test-dir build -I "$select" ${noslow:+-LE slow} --timeout 1200 -j "$(nproc)" || { [ "${{ matrix.build }}" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }   # never in the sanitizer shards: a sanitizer report must not pass on a second try
+          nix develop -c ctest --test-dir build -I "$select" -LE "^($out)\$" --timeout 1200 -j "$(nproc)" || { [ "${{ matrix.build }}" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }   # never in the sanitizer shards: a sanitizer report must not pass on a second try
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt linux
@@ -288,9 +290,11 @@ jobs:
       - name: Test (this shard's)
         run: |
           ctest --test-dir build --show-only=json-v1 > tests.json
-          select=$(python3 -I tools/ci_shards.py tests.json tests/ci/costs-${{ matrix.costs }}.txt ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
+          # as on Linux, the tests labelled `signal` never run here (the Nightly's job signal runs them); the shards balance on the costs less them
+          ctest --test-dir build -N -L '^signal$' | sh tools/ci_slow_costs.sh tests/ci/costs-${{ matrix.costs }}.txt "$RUNNER_TEMP/costs-run.txt" || exit 1
+          select=$(python3 -I tools/ci_shards.py tests.json "$RUNNER_TEMP/costs-run.txt" ${{ matrix.shards }} ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: as on Linux, ctest's own lines only
-          ctest --test-dir build -I "$select" --timeout 1200 -j "$(sysctl -n hw.ncpu)" || { [ "${{ matrix.build }}" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }   # tests shards only, as on Linux
+          ctest --test-dir build -I "$select" -LE '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)" || { [ "${{ matrix.build }}" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }   # tests shards only, as on Linux
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos

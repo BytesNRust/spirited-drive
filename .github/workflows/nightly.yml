@@ -102,6 +102,85 @@ jobs:
       contents: read
       actions: read   # the callee finds the last green Gate on main
 
+  # the tests labelled `signal` (CMakeLists.txt: several games that talk to each other, the wall clock), which no blocking run has (gate.yml and validate.yml run `ctest -LE signal`).
+  # Linux, the release build, the CD data as in gate.yml. Not in `result` and continue-on-error: a red one does not turn the night red nor hold a release (tools/gate_release_green.sh reads the
+  # run's conclusion); its step red says so, and the job signal-issue opens an issue. The log is public: ctest's own lines only, never --output-on-failure or -V
+  signal:
+    name: nightly · signal
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 150   # the tests share the lock link_loopback, so they run one after another: about 55 min in costs-release.txt
+    environment: cd-data
+    permissions:
+      contents: read
+    outputs:
+      red: ${{ steps.red.outputs.red }}
+    env:
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 1G
+      SDL_VIDEO_DRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      # first, right after the checkout: no third-party action runs ahead of the step that holds the key, and the configure registers the CD tests only when original/ is there
+      - uses: ./.github/actions/cd-data
+        with:
+          age-key: ${{ secrets.CD_AGE_KEY }}
+          repo-token: ${{ secrets.CD_REPO_TOKEN }}
+          workspace: 'true'
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086   # v31
+      - name: Restore the ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
+        with:
+          path: .ccache
+          key: ccache-ubuntu-24.04-release-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-release-
+      - name: Configure
+        run: nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: nix develop -c cmake --build build
+      - name: Test (the signal ones)
+        run: nix develop -c ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(nproc)"
+      - name: Delete the CD data
+        if: always()
+        run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
+      - name: Red
+        id: red
+        if: failure()
+        run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
+
+  # a red signal job: an issue of its own (issues: write here and in the job issue only), not the night's
+  signal-issue:
+    name: nightly · signal issue
+    needs: [signal]
+    if: ${{ always() && github.event_name == 'schedule' && needs.signal.outputs.red == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 20   # the latest commits, named in the issue
+      - name: Open the issue (or add to the open one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: signal
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: sh tools/red_issue.sh
+
   # green only when everything the night ran is green; a night that the plan skipped is green too
   result:
     name: nightly · result

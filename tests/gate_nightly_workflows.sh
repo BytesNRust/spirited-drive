@@ -243,7 +243,21 @@ has "$ngt" '      slow: true'
 has "$ngt" 'sh tools/gate_full_green.sh "$GITHUB_SHA"'
 # the called jobs' permissions: gate.yml's jobs ask for actions: write; issues: write is the issue job's alone
 awk '/^  full-gate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: write/ { f = 1 } END { exit !f }' "$ngt" || fail "nightly.yml's call of gate.yml does not grant actions: write"
-[ "$(grep -v '^ *#' "$ngt" | grep -c 'issues: write')" -eq 1 ] || fail "nightly.yml grants issues: write outside its issue job"
+[ "$(grep -v '^ *#' "$ngt" | grep -c 'issues: write')" -eq 2 ] || fail "nightly.yml grants issues: write outside its jobs issue and signal-issue"
+awk '/^ *#/ { next } /^  [a-z][a-z0-9-]*:$/ { job = $1 } /issues: write/ && job != "issue:" && job != "signal-issue:" { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml grants issues: write outside its jobs issue and signal-issue"
+# the job signal: the tests labelled signal alone (ctest -L), Linux release with the CD data (the environment, the action first, original/ deleted in an always() step, ctest's own lines),
+# continue-on-error and out of result (a red one holds nothing); a red one opens its own issue (signal-issue: schedule only, KIND: signal)
+sig=$(awk '/^  signal:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
+[ -n "$sig" ] || fail "nightly.yml has no job signal"
+case $sig in *"ctest --test-dir build -L '^signal\$'"*) ;; *) fail "nightly.yml's job signal does not run the tests labelled signal alone" ;; esac
+printf '%s\n' "$sig" | grep -qE '^    continue-on-error: true$' || fail "nightly.yml's job signal has no continue-on-error: true"
+printf '%s\n' "$sig" | grep -qF 'environment: cd-data' || fail "nightly.yml's job signal does not take the environment cd-data"
+printf '%s\n' "$sig" | awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /uses: / && !/actions\/checkout|actions\/cd-data/ { if (!c) exit 1 }' || fail "nightly.yml's job signal runs a third-party action before the step that holds the key"
+printf '%s\n' "$sig" | grep -v '^ *#' | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|-VV?( |$)|CTEST_OUTPUT_ON_FAILURE|LastTest' && fail "nightly.yml's job signal uploads, saves a cache or prints test output: the repository is public"
+printf '%s\n' "$sig" | awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' || fail "nightly.yml's job signal does not delete original/ in a step that always runs"
+awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*signal|needs\.signal/ { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml's result waits for the job signal: a red signal run must hold nothing"
+awk '/^  signal-issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[signal\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.signal.outputs.red == .true./ { r = 1 } on && /KIND: signal/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && r && k && t) }' "$ngt" || \
+    fail "nightly.yml's job signal-issue does not open the signal issue when the job signal is red (needs: [signal], schedule only, its output red, KIND: signal, tools/red_issue.sh)"
 awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
     fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
 [ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
