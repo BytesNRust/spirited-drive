@@ -1,6 +1,7 @@
 /* The link game over the network (link_game.h): the transport, the
  * entries' hooks, the messages in and out, and the network menus' calls. */
 #include "game/frontend/link_game.h"
+#include "game/frontend/link_node.h"
 #include "game/net/net_host_list.h"
 #include "game/net/net_invite.h"
 #include "game/net/net_protocol.h"
@@ -56,10 +57,11 @@ void link_picked_name(const char *name)
     snprintf(picked_host, sizeof picked_host, "%s", name);
 }
 
+static char text_own[80];   /* link_text's own words */
+
 const char *link_text(uint32_t at)
 {
-    static char own[80];
-    const char *const said = net_text_banner(at, picked_host, own, sizeof own);   /* port: the Multiplayer screen's words */
+    const char *const said = net_text_banner(at, picked_host, text_own, sizeof text_own);   /* port: the Multiplayer screen's words */
     if (said != NULL) return said;
     for (size_t i = 0; i < sizeof TEXTS / sizeof TEXTS[0]; i++)
         if (TEXTS[i].at == at) return TEXTS[i].text;
@@ -214,12 +216,13 @@ static void window_sleep(void *ctx, uint32_t ms) { (void)ctx, platform_sleep_ms(
 static uint32_t window_now(void *ctx) { return (void)ctx, platform_ticks_ms(); }
 
 /* 0047b17c on an entry: 0 failed. Port: a full window waits for the peer's acks (net_room_wait.h) instead of failing, which dropped the player */
+static int given_up[RACE_NET_ENTRIES];   /* the link's wait ran out: its sends fail at once until its window has room */
+
 int32_t link_write(uint32_t link, const uint8_t *data, int32_t size)
 {
     const int i = link_index(link);
     if (i < 0 || size < 0) return 0;
     NetPacketHandle *const h = &L->handles[i];
-    static int given_up[RACE_NET_ENTRIES];   /* the link's wait ran out: its sends fail at once until its window has room */
     if (net_packet_room(h)) given_up[i] = 0;
     /* inside the runtime's service (rt.serving) link_service does nothing: a wait there would spin to its limit, so it fails at once too */
     else if (h->open != 0 && !L->rt.serving) {
@@ -255,14 +258,14 @@ static uint16_t lan_port;       /* the port link_game_init bound: the LAN's race
 static int command_line_key;    /* link_game_host_key ran: every race is that encrypted one */
 static int command_line_port;   /* --net-port given: the internet race takes it too */
 static uint8_t internet_key[10];   /* Host a race's internet race (link_game_host_mode) */
+static int init_hooked, key_hooked;   /* the exit's key wipes are registered */
 static void forget_internet_key(void);
 
 void link_game_init(uint16_t port, const char *const *hosts)
 {
     memset(L, 0, sizeof *L);
     lan_port = port != 0 ? port : LINK_PORT, command_line_key = 0, command_line_port = port != 0;
-    static int hooked;
-    if (!hooked) hooked = atexit(forget_internet_key) == 0;
+    if (!init_hooked) init_hooked = atexit(forget_internet_key) == 0;
     net_runtime_init(&L->rt, lan_port, net_host_list_init(&host_list, hosts), NULL, clock_ticks);
     L->rt.yield = runtime_yield, L->rt.accept = runtime_accept, L->rt.message = runtime_message;
     memcpy(L->game_guid, GAME_GUID, NET_GUID);
@@ -280,8 +283,7 @@ void link_game_forget_key(void) { net_udp_service_forget_key(&L->rt.udp); }
 
 void link_game_host_key(const uint8_t key[10])
 {
-    static int hooked;
-    if (!hooked) hooked = atexit(link_game_forget_key) == 0;
+    if (!key_hooked) key_hooked = atexit(link_game_forget_key) == 0;
     net_udp_service_keep_key(&L->rt.udp, key);
     command_line_key = 1;
 }
@@ -450,3 +452,9 @@ RaceNetPlayers *link_players(const uint8_t *address)
     box_asking = 0;
     return got;
 }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(link_game_parts, LINK_NODE_PART(link_game), LINK_NODE_PART(picked_host), LINK_NODE_PART(box_asking), LINK_NODE_PART(link_busy),
+                LINK_NODE_PART(given_up), LINK_NODE_PART(host_list), LINK_NODE_PART(lan_port), LINK_NODE_PART(command_line_key),
+                LINK_NODE_PART(command_line_port), LINK_NODE_PART(internet_key), LINK_NODE_PART(text_own), LINK_NODE_PART(init_hooked),
+                LINK_NODE_PART(key_hooked));

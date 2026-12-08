@@ -1,5 +1,6 @@
 /* port (online): see lobby_rules.h */
 #include "game/race/lobby_rules.h"
+#include "game/frontend/link_node.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -34,3 +35,6 @@ void lobby_rules_take(const uint8_t *data, int32_t size)
 const SessionRules *lobby_rules_get(void) { return lobby.has_taken ? &lobby.taken : NULL; }
 
 void lobby_rules_forget(void) { lobby.has_sent = 0, lobby.has_taken = 0; }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(lobby_rules_parts, LINK_NODE_PART(lobby));

@@ -1,6 +1,7 @@
 /* The link game's session (link_game.h): hosting, joining, giving up, and
  * the words they reset. */
 #include "game/frontend/link_sync.h"
+#include "game/frontend/link_node.h"
 #include "game/net/net_protocol.h"
 #include "game/frontend/link_mode_glue.h"
 #include "game/race/lobby_rules.h"
@@ -366,3 +367,6 @@ int link_reopen_alone(void)
     port_log("mark:net_reopen\n");
     return 1;
 }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(link_session_parts, LINK_NODE_PART(connect_cancelled));
