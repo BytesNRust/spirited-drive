@@ -1,10 +1,8 @@
 # Seconds per test on the Gate's Linux runners (ubuntu-24.04, run 46181118914, tests), for tools/ci_shards.py: it splits the shards by them and ctest starts
 # a shard's longest tests first. A test with no line counts 5 s. Only the shards' balance and order depend on it: a missing or wrong line loses no test.
 # A line for a test that run did not register keeps its earlier value.
-300.0 net_invite_key_game
 70.6 variant_choice_kept
 59.9 stock_screens_golden_stock
-52.5 net_track_guard_9
 51.5 net_tiles_walk
 47.5 boot_skip_chain_click
 46.2 content_menus_own
@@ -845,12 +843,8 @@
 0.5 gate_pictures
 0.3 local_checks
 1.0 gate_candidate
-110.5 net_quit_host_kill
-80.5 net_quit_pause
 80.0 net_quit_host_close
-105.0 net_quit_last_guest
 0.2 race_net_reopen
-790 net_quit_join_after
 0.1 net_others
 14 editor_status_bar
 15 editor_ui_io_paint
@@ -864,9 +858,6 @@
 0.1 usage_send
 0.1 input_tick_lost
 0.1 race_menu_release
-320.0 net_three_pause_quit
-320.0 net_three_guest_kill
-730.0 net_three_lost_join
 0.1 link_mode
 0.1 net_setup
 0.1 message_banner

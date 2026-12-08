@@ -3,20 +3,11 @@
 # The median of the queue's last five green runs (2026-12-08, eight shards each): 47961402134, 47963257185, 47965395845, 47967121544 and 47969017619;
 # the network tests from the three whose groups ran them. At least 0.1 s: ctest's own cost file takes no test with none. A line for a test those runs
 # did not register (the tests labelled `slow` that no group ran) keeps its earlier value (the runs of 2026-12-07 and 2026-12-05).
-304.2 net_quit_join_after
-276.4 net_three_lost_join
-267.3 net_stall_client
 183.6 net_warrior_host_off
 165.2 net_join_typed_key
 163.2 net_join_typed
-157.5 net_invite_key_game
-115.8 net_three_guest_kill
-115.2 net_three_pause_quit
-92.8 net_quit_host_kill
-88.9 net_quit_last_guest
 64.7 net_quit_host_close
 47.0 host_internet_walk
-62.5 net_quit_pause
 60.5 net_tiles_walk
 60.2 content_menus_own
 59.5 net_runtime
@@ -38,7 +29,6 @@
 44.6 stock_screens_golden_stock
 43.5 tunnel_pool_lamps_game_AL1_day_out
 43.0 car_tunnel_lamps_off_game
-42.8 net_track_guard_9
 42.0 light_drive_setup_game
 42.0 tunnel_pool_lamps_game_AL3_night_in
 41.9 track_light_fingerprint_CY
@@ -466,7 +456,6 @@
 0.1 chase_steady
 0.1 cheat_switches
 0.1 check_tag_version
-0.1 choice_box
 0.1 chunk
 0.1 class_cache
 0.1 close_boxes
