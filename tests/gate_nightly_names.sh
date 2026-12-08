@@ -19,7 +19,7 @@ out=$(CI_NAMES="$work/none.txt" sh "$repo/tools/ci_name.sh" some_file 2> /dev/nu
 [ $rc -eq 2 ] || fail "no table is status 2 (status $rc)"
 
 # a rename in the table reaches the scripts: gate_full_green.sh asks the renamed workflow, and a table without a name is not a guess
-printf 'gate_workflow renamed-gate.yml\ngate_full_title Renamed full\nnightly_workflow nightly.yml\n' > "$work/renamed.txt"
+printf 'gate_workflow renamed-gate.yml\ngate_full_title Renamed full\nnightly_workflow nightly.yml\nnightly_gate_job nightly · full gate / gate\n' > "$work/renamed.txt"
 : > "$work/asked"
 out=$(W="$work" GH="$work/gh" FAKE_TITLES="Renamed full" CI_NAMES="$work/renamed.txt" sh "$repo/tools/gate_full_green.sh" "$sha" 2>&1); rc=$?
 [ $rc -eq 0 ] || fail "gate_full_green.sh does not take the renamed full Gate title (status $rc): $out"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # A late scheduled Nightly does nothing when the day has another run of it (tools/nightly_ran_today.sh, nightly.yml's plan): GitHub
-# delivers the schedule hours late, and a night started by hand before it would run twice. This run, cancelled runs and other days do not count.
+# delivers the schedule hours late, and a night started by hand before it would run twice. A green or running night of the day counts; this run, red or cancelled runs, other days and other branches do not.
 set -u
 repo=${1:?usage: gate_nightly_same_day.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
@@ -24,11 +24,11 @@ nl='
 '
 today 9 2026-12-08 "FAKE_RUNS=9 2026-12-08T11:19:46Z ${nl}5 2026-12-08T02:00:10Z success"
 [ $rc -eq 0 ] || fail "a hand night earlier the same day does not count (status $rc): $out"
-grep -qF -e "run list" "$work/asked" && grep -qF -e "-w ${wf_nightly}" "$work/asked" || fail "gh was not asked for the Nightly's runs: $(cat "$work/asked")"
+grep -qF -e "run list" "$work/asked" && grep -qF -e "-w ${wf_nightly}" "$work/asked" && grep -qF -e "--branch main" "$work/asked" || fail "gh was not asked for the Nightly's runs on main: $(cat "$work/asked")"
 today 9 2026-12-08 "FAKE_RUNS=9 2026-12-08T11:19:46Z ${nl}5 2026-12-08T02:00:10Z "
 [ $rc -eq 0 ] || fail "a night still running the same day does not count (status $rc): $out"
 today 9 2026-12-08 "FAKE_RUNS=9 2026-12-08T11:19:46Z ${nl}5 2026-12-08T02:00:10Z failure"
-[ $rc -eq 0 ] || fail "a red night the same day does not count (status $rc): $out"
+[ $rc -eq 1 ] || fail "a red night the same day counts: the late night would not run again (status $rc): $out"
 today 9 2026-12-08 "FAKE_RUNS=9 2026-12-08T11:19:46Z "
 [ $rc -eq 1 ] || fail "the run itself counts (status $rc): $out"
 today 9 2026-12-08 "FAKE_RUNS=9 2026-12-08T11:19:46Z ${nl}5 2026-12-07T09:01:27Z failure"
