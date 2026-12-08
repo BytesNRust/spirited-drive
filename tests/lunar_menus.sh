@@ -21,9 +21,11 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy 
 wf() { printf '0:WAIT:mark:%s:%s' "$1" "${2:-3000}"; }
 click() { printf '%s:CLICK:%s:%s' "${3:-300}" "$1" "$2"; }
 to_track_select() {   # the title to Lunar's track screen: three arrows past Rusty's list entry
-    # neither hold (some 5 s each) is waited out, as in tools/menu_walk.sh: the boot screen gets an Esc if the movie has not begun 1 s in, the title one if
-    # Game Mode has not come 2 s after the title's mark; each ELSE presses only while its WAIT's mark is still to come
-    printf '%s' "0:ELSE:ESC:1,$(wf 'movie=' 20000),500:ESC,$(wf screen=title),0:ELSE:ESC:2,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456),$(click 392 456),$(click 392 456)"
+    # neither hold (some 5 s each) is waited out, as in tools/menu_walk.sh: the boot screen gets an Esc if its let_go mark has not come 1 s in (the script's
+    # first turn is the boot screen's first read of the keys, so the ELSE comes before the WAIT), the title one if Game Mode has not come 3 s after the
+    # movie's Esc; that ELSE has no WAIT for the title's mark before it (under ASan that turn came only once Game Mode was up, and its Esc took the
+    # quit box); each ELSE presses only while its WAIT's mark is still to come
+    printf '%s' "0:ELSE:ESC:1,$(wf let_go),$(wf 'movie=' 20000),500:ESC,0:ELSE:ESC:3,$(wf screen=game_mode),$(click 310 215),$(wf screen=name_box),300:TEXT:R,300:ENTER,$(wf screen=central),$(click 400 320),$(wf screen=track_select),$(click 392 456),$(click 392 456),$(click 392 456)"
 }
 fresh_user() {
     mkdir -p "$work/user"
