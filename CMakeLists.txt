@@ -2491,20 +2491,10 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(host_command_line_walk PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
         add_test(NAME net_menu_sound_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_menu_sound_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(net_menu_sound_walk PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
-        # one word past the nine tracks end to end: test_race_net_track refuses 9, 15 and 0xFFFF alike and reads TNFS_FAKE_HOST_TRACK's text
-        # (15 and 0xFFFF ran here too: the same refusal and the same way out, 65 s each under ASan)
-        foreach(word_at 9:15100)
-            string(REPLACE ":" ";" word_at ${word_at})
-            list(GET word_at 0 word)
-            list(GET word_at 1 word_port)
-            string(TOLOWER ${word} word_name)
-            add_test(NAME net_track_guard_${word_name} COMMAND env HOST_ENV=TNFS_FAKE_HOST_TRACK=${word} BASE_PORT=${word_port} STEP_TIMEOUT=300
-                bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> refused ${CMAKE_BINARY_DIR}/net_track_guard_${word_name})
-            set_tests_properties(net_track_guard_${word_name} PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # 56 s alone; a loaded gate Mac (other ctests at once) made _15 and _0xffff fail with the 120 s step waits and the 400 s limit
-        endforeach()
-        # leaving a link game, each machine on its own ports: a guest quits from the pause menu, the host's window is closed, the host is killed;
-        # the guest comes to the Multiplayer screen and is told which; the host's last guest quits: its game opens again and another joins (tools/link_loopback.sh)
-        foreach(quit_at pause:15200 host_close:15220 host_kill:15240 last_guest:15260 join_after:15280)
+        # leaving a link game, each machine on its own ports: a guest quits from the pause menu, the host's window is closed; the guest comes to the
+        # Multiplayer screen and is told which; the host's last guest quits: its game opens again and another joins (tools/link_loopback.sh). The host
+        # killed, the join after a race, a guest killed in a game of three (and the join after it) are test_net_link_sim's scenarios
+        foreach(quit_at pause:15200 host_close:15220 last_guest:15260)
             string(REPLACE ":" ";" quit_at ${quit_at})
             list(GET quit_at 0 quit_name)
             list(GET quit_at 1 quit_port)
@@ -2512,61 +2502,34 @@ if(NOT EMSCRIPTEN)
             if(quit_mode STREQUAL "pause")
                 set(quit_mode pausequit)
             endif()   # last_guest: lastguest
-            set(quit_clock "")
-            if(quit_mode STREQUAL "joinafter")
-                set(quit_clock CLOCK_RATE=4)   # the three segments' clock four times faster (TNFS_CLOCK_RATE, loopback only): the same steps, a quarter of the wait (880 s to 285 s in release)
-            endif()
-            add_test(NAME net_quit_${quit_name} COMMAND env ${quit_clock} BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            add_test(NAME net_quit_${quit_name} COMMAND env BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
-            set(quit_timeout 1200)
-            if(quit_mode STREQUAL "joinafter")
-                set(quit_timeout 3600)   # the whole three-segment race, then the join: 860 s in release alone (the races are 790 of it), 1043 s in ASan
-            endif()
-            set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT ${quit_timeout} RESOURCE_LOCK link_loopback)
+            set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
         endforeach()
-        # a game of three: a guest quits from the pause menu, or is killed, and the host and the other guest race on and are told who left it after; a guest lost, the host opens its game again and a new one joins it (two seats, not three)
-        foreach(three pause_quit:pausequit:15300 guest_kill:guestkill:15320 lost_join:lostjoin:15420)
-            string(REPLACE ":" ";" three ${three})
-            list(GET three 0 three_name)
-            list(GET three 1 three_mode)
-            list(GET three 2 three_port)
-            # lost_join: both guests start with the host, and the late one with the last segment (GUESTS_TOGETHER, LATE_EARLY): 293 s to 231 s in release
-            set(three_env "")
-            if(three_mode STREQUAL "lostjoin")
-                set(three_env GUESTS_TOGETHER=1 LATE_EARLY=1)
-            endif()
-            # as net_quit_join_after: every game of three races its clock four times faster (pause_quit and guest_kill 320 s to 130 s in release)
-            add_test(NAME net_three_${three_name} COMMAND env ${three_env} CLOCK_RATE=4 CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
-                bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${three_mode} ${CMAKE_BINARY_DIR}/net_three_${three_name})
-            set(three_timeout 1800)
-            if(three_mode STREQUAL "lostjoin")
-                set(three_timeout 3600)   # the whole three-segment race, then the join, as net_quit_join_after
-            endif()
-            set_tests_properties(net_three_${three_name} PROPERTIES TIMEOUT ${three_timeout} RESOURCE_LOCK link_loopback)
-        endforeach()
+        # a game of three: a guest quits from the pause menu, and the host and the other guest race on and are told who left it after; its clock four
+        # times faster (320 s to 130 s in release). A guest killed (and the join after it) is test_net_link_sim's
+        add_test(NAME net_three_pause_quit COMMAND env CLOCK_RATE=4 CLIENTS=2 BASE_PORT=15300 STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> pausequit ${CMAKE_BINARY_DIR}/net_three_pause_quit)
+        set_tests_properties(net_three_pause_quit PROPERTIES TIMEOUT 1800 RESOURCE_LOCK link_loopback)
         # leaving a game's Control Central on purpose (Esc and Yes) goes one level up, to Multiplayer, for the host and for a guest (whose host is then gone: told, and there too)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
         set_tests_properties(net_kick_lobby PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # the host kicks its guest out of the lobby: Multiplayer, not Game Mode
-        # an encrypted game (host --net-key, guest at ip:port#KEY) runs a whole race (a wrong key joins nothing: tried by hand, 120 s wait);
-        # its race clock runs four times faster (CLOCK_RATE, loopback only): 299 s to 124 s in release; twice under the sanitizers, as
-        # net_warrior_host_off: at rate 4 an ASan guest acks slower than the host sends
-        set(invite_rate 4)
-        if(CMAKE_C_FLAGS MATCHES "-fsanitize")
-            set(invite_rate 2)
-        endif()
-        add_test(NAME net_invite_key_game COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15420 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=600
-            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_invite_key_game)
-        set_tests_properties(net_invite_key_game PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # the guest's loop held 3 s mid-race (a dragged window, a slow disk): the host's send window fills, and it waits for the acks instead of
         # dropping the guest; the race ends on both and nobody gives it up (before: the host dropped its guest about a second in). STALL=host
         # by hand: it passed before too (the guest, in lockstep, waits for the host's rounds and sends no more than its window meanwhile)
         add_test(NAME net_stall_client COMMAND env STALL=client BASE_PORT=15440 STEP_TIMEOUT=300 RACE_TIMEOUT=600
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_stall_client)
         set_tests_properties(net_stall_client PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
+        # the invite rate: a typed join's race clock four times faster (CLOCK_RATE, loopback only); twice under the sanitizers, as
+        # net_warrior_host_off: at rate 4 an ASan guest acks slower than the host sends
+        set(invite_rate 4)
+        if(CMAKE_C_FLAGS MATCHES "-fsanitize")
+            set(invite_rate 2)
+        endif()
         # Join a race's CONNECT (TYPED=1): the guest types the host's address in HOST IP's dialog and clicks CONNECT, no --net-host, no
         # games box; on LAN (IP:PORT) a whole race at the invite rate. On INTERNET with the key (IP:PORT#KEY turns the type) nobody races: the guest
-        # reaches Control Central and the host kicks it (mode kick). An encrypted race is net_invite_key_game's, a typed join's race net_join_typed's
+        # reaches Control Central and the host kicks it (mode kick). An encrypted race is test_net_link_sim's, a typed join's race net_join_typed's
         # (ASan 163 s to about 45 s)
         add_test(NAME net_join_typed COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15480 TYPED=1 STEP_TIMEOUT=300 RACE_TIMEOUT=600
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_join_typed)
@@ -3556,7 +3519,6 @@ set(TNFS_E2E_TESTS
     host_internet_walk
     host_command_line_walk
     net_menu_sound_walk
-    net_track_guard_9
     mod_install_game_before
     mod_install_game_tri
     car_import_game
