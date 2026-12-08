@@ -240,12 +240,20 @@ limit=$(( step * 12 + 60 ))
 # WAIT that timed out would pass for the screen it never saw. The timeout is looked for first.
 arrive=${arrive:-screen=$final}
 rc=1 waited=0 marked=-1 frames_at_mark=0 mark_epoch=0
+# at most $1 seconds for the script's "input script: done", looked for four times a second
+wait_done() {
+    n=0
+    while [ $n -lt $(( $1 * 4 )) ] && ! grep -q "^input script: done" "$(walk_log)" 2>/dev/null; do sleep 0.25; n=$((n + 1)); done
+}
 while [ $waited -lt $limit ]; do
     sleep 1; waited=$((waited + 1))
     if grep -q "input script: step.*timed out" "$(walk_log)" 2>/dev/null; then rc=3; break; fi
     if [ $marked -lt 0 ] && grep -q "^mark:$arrive" "$(walk_log)" 2>/dev/null; then marked=$waited; frames_at_mark=$(ls "$work/cap" | wc -l); mark_epoch=$(date +%s); fi
     if [ $marked -ge 0 ]; then
-        if [ -z "$KEYS$steps_after" ] || grep -q "input script: done" "$(walk_log)" 2>/dev/null; then sleep ${tail:-3}; rc=0; break; fi
+        # no steps after the target's own: its last ones (the pointer parked) are taken once the script says done, and the still wait below lets the screen
+        # settle: the tail is waited only by a binary from before that line
+        if [ -z "$KEYS$steps_after" ]; then wait_done ${tail:-3}; rc=0; break; fi
+        if grep -q "input script: done" "$(walk_log)" 2>/dev/null; then sleep ${tail:-3}; rc=0; break; fi
         if [ $(( waited - marked )) -ge ${DONE_WAIT:-30} ]; then
             echo "menu_walk: no 'input script: done' from this binary" >&2
             sleep ${tail:-3}; rc=0; break
@@ -273,7 +281,7 @@ frame_since_mark() {
 }
 pick=""
 if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHOTs, already still)
-    ticks=0 calm=0 seen=""
+    ticks=0 calm=0 seen="" seen_epoch=0
     while [ $ticks -lt $(( ${STILL:-30} * 2 )) ]; do
         # the mark is logged when the page is turned to, before it is drawn: under load (ASan, a full ctest beside it) the game still presents the page it left,
         # two equal frames of it look still, and its picture is taken (extras-p2 came out as page 1). No frame is still until one has been presented since the
@@ -282,16 +290,20 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
         frames=$(ls "$work/cap" | sort | tail -3)   # the newest three, oldest first
         newest=$(printf '%s\n' "$frames" | tail -n 1)
         f1=$(printf '%s\n' "$frames" | sed -n 1p); f2=$(printf '%s\n' "$frames" | sed -n 2p)
+        # QUIET seconds: by the rounds, or by the clock when a round's own work makes it longer than half a second (a slow machine: some 1.8 s a round
+        # on a 2012 Mac); the clock's whole seconds take one more, so no less than QUIET has passed
         if [ -n "$newest" ] && [ "$newest" = "$seen" ]; then
             calm=$((calm + 1))
-            [ $calm -ge $(( ${QUIET:-2} * 2 )) ] && ! one_colour "$work/cap/$newest" && { pick=$newest; break; }
-        else calm=0 seen=$newest; fi
+            { [ $calm -ge $(( ${QUIET:-2} * 2 )) ] || [ $(( $(date +%s) - seen_epoch )) -gt ${QUIET:-2} ]; } && ! one_colour "$work/cap/$newest" && { pick=$newest; break; }
+        else calm=0 seen=$newest seen_epoch=$(date +%s); fi
         [ "$(printf '%s\n' "$frames" | grep -c .)" -eq 3 ] && cmp -s "$work/cap/$f1" "$work/cap/$f2" && ! one_colour "$work/cap/$f2" &&
             { pick=$f2; break; }
         sleep 0.5; ticks=$((ticks + 1))
     done
 fi
-pkill -TERM -f "$work/user" 2>/dev/null; sleep 1; pkill -KILL -f "$work/user" 2>/dev/null
+pkill -TERM -f "$work/user" 2>/dev/null
+n=0; while [ $n -lt 10 ] && [ ! -f "$work/game.rc" ]; do sleep 0.1; n=$((n + 1)); done   # its status once it has ended, 1 s at most
+pkill -KILL -f "$work/user" 2>/dev/null
 # no boot screen let_go mark: once more, with the old way in (above). This walk's scratch folder goes with its EXIT trap
 if [ -z "$MENU_WALK_BOOT_ESC" ] && grep -q "^input script: step 2: WAIT mark:let_go timed out" "$(walk_log)" 2>/dev/null; then
     echo "menu_walk $target: no mark:let_go from the boot screen within ${step}s; walking again with the Esc 1.5 s after the start" >&2
