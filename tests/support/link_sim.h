@@ -50,16 +50,17 @@ int link_sim_secret_logged(void);
  * of inputs going round, then the end. Marks "racing", then "race_over" or "race_dropped" (and "net_lost" once, the drive's lost notice) */
 enum { LINK_SIM_RACE_NONE, LINK_SIM_RACE_OVER, LINK_SIM_RACE_DROPPED };
 int link_sim_drive_race(int frames);
-/* The same, held once before frame `at` for `ms` ms (marks "stalled" or "silent"): the whole loop asleep, the transport too (a dragged window,
- * a slow disk), or with `serviced` the frames only, the transport served (a machine that stays connected and sends no input). With `quit`
+/* The same, held once before frame `at` for `ms` ms (marks "stalled"): the whole loop asleep, the transport too (a dragged window, a slow
+ * disk). With `quit`
  * instead, the player opens the pause menu at that frame and ends the game from it (marks "paused"); every machine's menu opens with it
  * (game/race/race_menu.c, drawn nowhere: marks "menu", then "menu_end") */
-typedef struct { int at; uint32_t ms; int serviced, quit; } LinkSimHold;
+typedef struct { int at; uint32_t ms; int quit; } LinkSimHold;
 int link_sim_drive_race_held(int frames, const LinkSimHold *hold);
 int link_sim_race_schedules(int n);               /* the pause menu's messages (kind 3) node n's race was sent */
 uint32_t link_sim_race_inputs(int n);             /* a hash of every player's input word each frame of node n's race took */
 enum { LINK_SIM_RACE_FRAMES = 512 };            /* the frames whose hash each node keeps */
 int link_sim_race_frames(int n);                  /* the frames node n's race ran */
+int link_sim_race_burst(int n);                   /* the most frames node n's race ran in one pass of its loop (drive_clock_due's steps due) */
 uint32_t link_sim_race_frame_hash(int n, int frame);   /* link_sim_race_inputs after that frame of node n's race (0 past its end) */
 void link_sim_print(int n);                       /* node n's marks to stderr (a failed check's context) */
 

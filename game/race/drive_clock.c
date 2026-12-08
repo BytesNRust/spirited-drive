@@ -48,6 +48,12 @@ uint32_t drive_clock_catch_up_base(const DriveClock *c, uint32_t base_ms, uint32
     return now - (drive_clock_ms_of(c, done + most) + rate - 1) / rate;   /* rounded up: the race's ms reach the step's first one */
 }
 
+DriveClockDue drive_clock_due(const DriveClock *c, uint32_t base_ms, uint32_t now, uint32_t rate, int32_t done, int32_t most)
+{
+    const uint32_t base = most >= 0 ? drive_clock_catch_up_base(c, base_ms, now, rate, done, most) : base_ms;
+    return (DriveClockDue){ base, drive_clock_steps(c, (now - base) * rate) };
+}
+
 uint32_t drive_test_stall_ms(const char *ms, const char *at, int loopback, int32_t tick, int *stalled)
 {
     if (!loopback || *stalled || ms == NULL || at == NULL) return 0;

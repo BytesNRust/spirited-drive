@@ -4,6 +4,7 @@
 #include "tests/support/link_sim.h"
 
 #include "game/platform/platform.h"
+#include "game/race/drive_clock.h"
 #include "game/race/input_queue.h"
 #include "game/race/input_tick.h"
 #include "game/frontend/net_return.h"
@@ -17,7 +18,7 @@
 
 enum {
     INPUTS = 2, SCHEDULE = 3, SCHEDULE_SIZE = 8,   /* the race's message kinds (drive_run.c) */
-    FRAME_MS = 10,                                 /* a frame's time: the drive's 100 Hz ticks */
+    FRAME_MS = 10,                                 /* a poll's step: the pause menu's and the end's waits (the frames: drive_clock_due) */
     TIMER = 1000,                                  /* 004bb8d8 well past 500: the idle count runs (input_tick.h) */
     IDLE_WORD = 0x07a0,                            /* steering centred, the pedals at rest */
     QUIT_AFTER_MS = 1000                           /* a player's time in the pause menu before it ends the game */
@@ -36,6 +37,7 @@ typedef struct {
     uint32_t steer;                /* this machine's seeded steering: each player's own words */
     int quits;                     /* this machine's player ends the game from the pause menu */
     int frames;                    /* frames run */
+    int burst;                     /* the most frames run in one pass of the loop */
     uint32_t inputs;               /* a hash of every player's word each frame took */
     uint32_t frame_hash[LINK_SIM_RACE_FRAMES];   /* the hash after each frame */
 } Drive;
@@ -245,15 +247,40 @@ static int wait_stage(Drive *d, int32_t stage)
     return 0;
 }
 
-/* the hold: the whole loop asleep (the transport too), or only the frames, the transport served */
-static void hold_for(const Drive *d, const LinkSimHold *hold)
+/* the hold: the whole loop asleep, the transport too */
+static void hold_for(const LinkSimHold *hold)
 {
-    link_sim_mark(hold->serviced ? "silent" : "stalled");
-    if (!hold->serviced) {
-        platform_sleep_ms(hold->ms);
-        return;
+    link_sim_mark("stalled");
+    platform_sleep_ms(hold->ms);
+}
+
+/* drive_run.c's loop: each pass runs the frames due on the race's clock (drive_clock_due, a host's catch-up held to INPUT_SLOTS / 2 as there),
+ * then sleeps to the next one's time; the hold comes before frame `at` and the pass after it counts again */
+static void run_frames(Drive *d, int frames, const LinkSimHold *hold)
+{
+    const DriveClock clock = drive_clock_of_level(DRIVE_CLOCK_LEVEL);
+    const int32_t most = d->link.host != 0 ? INPUT_SLOTS / 2 : -1;   /* drive_run.c: the host's alone; its guests step on its rounds */
+    uint32_t base = platform_ticks_ms();
+    int done = 0, held = hold == NULL;
+    while (done < frames && d->race.dropped == 0) {
+        const uint32_t now = platform_ticks_ms();
+        const DriveClockDue due = drive_clock_due(&clock, base, now, 1, done, most);
+        base = due.base_ms;
+        int burst = 0;
+        for (; done < due.timer && done < frames && d->race.dropped == 0; done++, burst++) {
+            if (!held && done == hold->at) break;
+            frame(d);
+        }
+        if (burst > d->burst) d->burst = burst;
+        if (!held && done == hold->at) {
+            held = 1;
+            if (hold->quit) d->quits = 1, pause_asked(d);
+            else hold_for(hold);
+            continue;
+        }
+        const int32_t wait = (int32_t)(base + drive_clock_ms_of(&clock, done + 1) - platform_ticks_ms());
+        if (burst == 0 || wait > 0) platform_sleep_ms(wait > 0 ? (uint32_t)wait : 1);
     }
-    for (uint32_t t = 0; t < hold->ms && *d->link.lost == 0; t += FRAME_MS) d->link.service(), platform_sleep_ms(FRAME_MS);
 }
 
 int link_sim_drive_race(int frames) { return link_sim_drive_race_held(frames, NULL); }
@@ -285,11 +312,7 @@ int link_sim_drive_race_held(int frames, const LinkSimHold *hold)
         if (wait_stage(d, 7)) l->deadline(-1), wait_stage(d, 8);
     }
     link_sim_mark("racing");
-    for (int n = 0; n < frames && d->race.dropped == 0; n++) {
-        if (hold != NULL && n == hold->at && hold->quit) d->quits = 1, pause_asked(d);
-        else if (hold != NULL && n == hold->at) hold_for(d, hold);
-        frame(d), platform_sleep_ms(FRAME_MS);
-    }
+    run_frames(d, frames, hold);
     for (int n = 0; n < d->wait_ticks + 2 && d->race.dropped == 0; n++) l->service(), platform_sleep_ms(FRAME_MS);
     l->racing(NULL, NULL, NULL);
     d->running = 0;
@@ -306,6 +329,7 @@ int link_sim_race_schedules(int n)
 }
 uint32_t link_sim_race_inputs(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].inputs : 0; }
 int link_sim_race_frames(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].frames : 0; }
+int link_sim_race_burst(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].burst : 0; }
 uint32_t link_sim_race_frame_hash(int n, int frame)
 {
     return n >= 1 && n <= LINK_SIM_NODES && frame >= 0 && frame < LINK_SIM_RACE_FRAMES && frame < drives[n].frames ? drives[n].frame_hash[frame] : 0;

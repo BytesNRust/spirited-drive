@@ -30,6 +30,13 @@ uint32_t drive_clock_rate_of(const char *v, int network, int loopback);
  * steps are due past them, else moved on so that exactly `most` are. A link host's loop held seconds (a send waiting for a full window) would
  * otherwise run the whole hold's steps in a burst, and its rounds would overrun a guest's input queue (INPUT_SLOTS). */
 uint32_t drive_clock_catch_up_base(const DriveClock *c, uint32_t base_ms, uint32_t now, uint32_t rate, int32_t done, int32_t most);
+/* port: a race loop's pass (drive_run.c's service, link_sim_race.c's): the base for `now`, moved on by drive_clock_catch_up_base when `most` is 0
+ * or more (a link host's: INPUT_SLOTS / 2), and the steps due on it (the timer) */
+typedef struct {
+    uint32_t base_ms;
+    int32_t timer;
+} DriveClockDue;
+DriveClockDue drive_clock_due(const DriveClock *c, uint32_t base_ms, uint32_t now, uint32_t rate, int32_t done, int32_t most);
 /* port (test harness): how long to sleep the race's loop now, from TNFS_TEST_STALL_MS's value `ms` (1..60000) and TNFS_TEST_STALL_AT's `at`
  * (a race tick, 0 or more): `ms` the first time `tick` is at or past `at` (*stalled then set), else 0. Only on the loopback (`loopback`, as
  * drive_clock_rate_of): a test stalls one machine of a link race the way a dragged window or a slow disk would. */
