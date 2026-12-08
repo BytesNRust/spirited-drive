@@ -13,14 +13,15 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy 
 
 step=60
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
-click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
-to_central="0:ESC,$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
+click() { printf '0:CLICK:%s:%s' "$1" "$2"; }   # no fixed wait: a click goes once the screen has been still, and reading the pointer, for TNFS_INPUT_SETTLE
+# the boot screen and the title are cut short by a Left sent only when the next mark has not come within 1 s (ELSE), as in content_menus: a key ends either hold
+to_central="0:ELSE:LEFT:1,$(wait_for movie=),300:ESC,$(wait_for screen=title),0:ELSE:LEFT:1,$(wait_for screen=game_mode)"
 to_central="$to_central,$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 player_page="$(click 180 200),$(wait_for screen=showcase)"
-# the pointer on the Video tile, Enter plays the movie, Escape stops it; 3 s later the walk ends on a WAIT that never comes
-script="$to_central,$player_page,500:MOUSE:376:265,1000:ENTER,$(wait_for movie=),1500:ESC,$(wait_for movie_end),3000:SHOT:after_esc,0:WAIT:mark:walk_end:1"
+# the pointer on the Video tile, Enter plays the movie, Escape stops it; the walk ends on a WAIT that never comes, 3 s after the movie's end
+script="$to_central,$player_page,500:MOUSE:376:265,1000:ENTER,$(wait_for movie=),1500:ESC,$(wait_for movie_end),0:WAIT:mark:walk_end:3"
 mkdir -p "$work/user" && printf 'profile=restomod\n' > "$work/user/port.cfg"
-(cd "$work" && env TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work" TNFS_INPUT_SCRIPT="$script" \
+(cd "$work" && env TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT="$script" \
     timeout -k 5 600 "$tnfs" --data "$orig" --user "$work/user" >"$work/out" 2>&1)
 rc=$?
 log="$work/user/logs/spirited-drive.log"
