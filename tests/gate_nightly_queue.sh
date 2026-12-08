@@ -15,7 +15,7 @@ done
 # listed flaky tests get one more try in the Gate's shards and in Checks' Linux job, never more
 has "$gate" "|| { [ \"\${{ matrix.build }}\" = release ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest; }"
 has "$gate" "|| { [ \"\${{ matrix.build }}\" = tests ] && sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest; }"
-[ "$(grep -c 'sh tools/ctest_retry_once.sh' "$gate")" -eq 2 ] || fail "${wf_gate} retries flaky tests somewhere else than the release and tests shards"
+[ "$(grep -c 'sh tools/ctest_retry_once.sh' "$gate")" -eq 3 ] || fail "${wf_gate} retries flaky tests somewhere else than the release and tests shards and the net smoke"
 has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest"
 # the macOS job of pr.yml runs only by hand: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "github.event_name == 'workflow_dispatch' && "
@@ -95,7 +95,9 @@ smoke=$(awk '$0 == "  net-smoke:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on =
 printf '%s\n' "$smoke" | grep -qxF "    if: github.event_name == 'merge_group' && needs.plan.outputs.run == 'true' && needs.plan.outputs.slow == 'true'" ||
     fail "${wf_gate}'s job net-smoke does not run only in a queue group that touches the network"
 printf '%s\n' "$smoke" | grep -qF -- '-DCMAKE_BUILD_TYPE=Release ' || fail "${wf_gate}'s net smoke is not a release build"
-printf '%s\n' "$smoke" | grep -qF "ctest --test-dir build -L '^net_smoke\$' --repeat until-pass:2 " || fail "${wf_gate}'s net smoke does not run the label net_smoke with one retry"
+printf '%s\n' "$smoke" | grep -qF "ctest --test-dir build -L '^net_smoke\$' --timeout 900 --no-tests=error || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest" ||
+    fail "${wf_gate}'s net smoke does not run the label net_smoke with one retry through tools/ctest_retry_once.sh (a pass on the second try must warn: its flaky issue)"
+printf '%s\n' "$smoke" | grep -q -- '--repeat' && fail "${wf_gate}'s net smoke retries with ctest --repeat: a second-try pass would leave no warning and no flaky issue"
 printf '%s\n' "$smoke" | grep -v '^ *#' | grep -qE -- '--output-on-failure|ctest .* -V( |$)|--verbose' && fail "${wf_gate}'s net smoke prints the tests' output: the log is public"
 printf '%s\n' "$smoke" | grep -q 'actions: write' && fail "${wf_gate}'s net smoke has more rights than contents: read"
 has "$gate" "test \"\${{ needs.net-smoke.result }}\" = \"\${{ github.event_name == 'merge_group' && needs.plan.outputs.slow == 'true' && 'success' || 'skipped' }}\""
