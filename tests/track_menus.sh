@@ -107,7 +107,7 @@ part_central() {
 part_race() {
     user_in
     section race;    add "$to_game_mode,$single,$(wait_for card=16),$(track_right 17),$(click 56 453)"
-    section results; add "0:WAIT:mark:race_over:300,0:ELSE:ESC:3,$(wait_for results=segment),300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:300,300:ENTER,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=2)"
+    section results; add "0:WAIT:mark:race_over:300,0:ELSE:ESC:3,$(wait_for results=segment),300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:300,300:ENTER,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for screen=after_race),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=2)"
     # (the race's clock runs eight times faster, TNFS_CLOCK_RATE, the most the game takes: the same steps and result; no key is sent while it races).
     # A won race plays its win movie (20 s) before the results: Escape skips it, sent only when the first results screen has not come 3 s after the race
     extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8" walk || { fail "race: the second piece did not race and come back to Control Central"; return; }
