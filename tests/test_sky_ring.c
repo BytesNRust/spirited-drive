@@ -216,9 +216,10 @@ static void paint_triangle(void *user, const FshEntry *texture, const int32_t uv
 static void paint_fill(void *user, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t colour)
 {
     const QuadTarget *t = &((Paint *)user)->target;
+    const int32_t c0 = x < t->clip_left ? t->clip_left : x, c1 = x + w < t->clip_right ? x + w : t->clip_right;
+    if (c0 >= c1) return;
     for (int32_t r = y < t->clip_top ? t->clip_top : y; r < y + h && r < t->clip_bottom; r++)
-        for (int32_t c = x < t->clip_left ? t->clip_left : x; c < x + w && c < t->clip_right; c++)
-            t->pixels[(size_t)r * t->pitch + c] = colour;
+        memset(t->pixels + (size_t)r * t->pitch + c0, colour, (size_t)(c1 - c0));   /* a row at a time: the test runs thousands of views */
 }
 
 static void paint_polygon(void *user, uint8_t colour, const int32_t points[8])
@@ -239,6 +240,8 @@ static long sky_holes(const SkyRing *ring, const TrackInfo *info, const FshEntry
     Paint paint = { { surface, width, 0, 0, width, WIDE_H } };
     const SkySink sink = { &paint, paint_triangle, paint_fill, paint_polygon };
     sky_ring_draw(ring, info, &frame, h, &sink);
+    const size_t size = (size_t)width * WIDE_H;
+    if (memchr(surface, HOLE, size) == NULL) return 0;   /* the usual case, found at libc's pace; a hole is counted below */
     long holes = 0;
     for (int32_t y = 0; y < WIDE_H; y++)
         for (int32_t x = 0; x < width; x++) holes += surface[(size_t)y * width + x] == HOLE;
