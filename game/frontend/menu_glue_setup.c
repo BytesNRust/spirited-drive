@@ -400,6 +400,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
     ea_select(ea_screen());
     shutter(&p, snap, bytes, 1);
     if (!panel_taken) panel_redraw(&p, snap, bytes);
+    port_log("mark:setup_panel=open\n");   /* the panel is up (tests/showcase_setup_tile.sh waits on it, and on its close below) */
     int last_key = input_get_key(), last_buttons = pointer_read_buttons(), close = 0;   /* what opened it is still held: not a press */
     int last_x, last_y;
     pointer_position(&last_x, &last_y);
@@ -447,6 +448,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
     free(snap);
     let_go();
     panel_link = NULL, panel_taken = 0;
+    port_log("mark:setup_panel=closed\n");
 }
 
 static void setup_open(void *ctx, int car, const uint8_t *palette)
