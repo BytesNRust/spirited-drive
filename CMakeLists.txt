@@ -3243,7 +3243,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(wipers PROPERTIES TIMEOUT 400)
         # rain_lamps must change the frame of a masked car in rain and storm, and not in clear; an old port.cfg moves at the real startup
         add_test(NAME rain_lamps_masked COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/rain_lamps_masked -P ${CMAKE_SOURCE_DIR}/tests/rain_lamps_masked.cmake)
-        set_tests_properties(rain_lamps_masked PROPERTIES TIMEOUT 400)
+        set_tests_properties(rain_lamps_masked PROPERTIES TIMEOUT 400 PROCESSORS 4)
         add_test(NAME old_files_startup COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/old_files_startup -P ${CMAKE_SOURCE_DIR}/tests/old_files_startup.cmake)
         set_tests_properties(old_files_startup PROPERTIES TIMEOUT 200)
         add_test(NAME input_script_wait COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/input_script_wait -P ${CMAKE_SOURCE_DIR}/tests/input_script_wait.cmake)

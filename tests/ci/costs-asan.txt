@@ -60,7 +60,7 @@
 36.1 hud_cycle_walk
 35.0 track_light_fingerprint_CL
 34.9 mods_live_switch_race
-34.8 rain_lamps_masked
+11.0 rain_lamps_masked
 34.4 edition_menus_race
 34.1 editor_tweak_list_track
 33.7 lunar_menus_pause

@@ -38,7 +38,7 @@
 62.2 edition_menus_race
 59.2 sky_ring
 57.9 stock_screens_golden_restored
-57.4 rain_lamps_masked
+18.0 rain_lamps_masked
 55.4 track_piece_run
 52.7 fam_build
 51.6 track_light_fingerprint_CL
