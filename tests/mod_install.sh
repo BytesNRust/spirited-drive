@@ -136,7 +136,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 # 7. --mods with a TRI: not served (a changed track is a track piece now), so the race runs the CD's track to its finish. A race first without it
 # keeps the player folder (race_records.dat, Replay.rpl) as the second starts from
 part_before() {
-    script="0:WAIT:mark:spray_v4=1:120,8000:ESC,2000:UP,2000:ENTER,2000:Y$(through circuit)"
+    script="0:WAIT:mark:spray_v4=1:120,3000:ESC,0:WAIT:mark:race_menu:30,300:UP,300:ENTER,500:Y$(through circuit)"
     TNFS_BANDS=0 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 300 "$tnfs" --data "$orig" --user "$U" --drive TR1 --car 5 --type 0 >/dev/null 2>"$work/err" ||
         fail "the race without --mods ended badly: $(tail -3 "$work/err")"
