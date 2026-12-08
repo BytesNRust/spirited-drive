@@ -59,7 +59,7 @@ log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 # a line of the log that is no mark (a store's): no commas, and at most 31 bytes (a longer WAIT is dropped)
 wait_line() { printf '0:WAIT:%s:%s' "$1" "$step"; }
-click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
+click() { printf '0:CLICK:%s:%s' "$1" "$2"; } # no fixed wait: a click goes once the screen has been still, and reading the pointer, for TNFS_INPUT_SETTLE (300 ms)
 # the script, built a section at a time: `section NAME` starts one, `add ITEMS` appends; where a walk stops says which section it was in
 script="" items=0 sections=""
 section() { sections="$sections $1:$((items + 1))"; }
@@ -90,7 +90,7 @@ yes="$(wait_for yes_no),300:Y"   # the yes / no box's Y once it says it reads ke
 # section the walk stopped in. The script and its sections are emptied for the next walk either way
 walk() {
     add "0:WAIT:mark:walk_end:1"
-    (cd "$work" && env ${extra:-} TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_INPUT_SCRIPT="$script" \
+    (cd "$work" && env ${extra:-} TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 600 "$tnfs" --data "$orig" --mods "$1" --user "$work/user" >"$work/out" 2>&1)
     rc=$? extra=""   # sh keeps a function's prefix assignments: extra is for one walk only
     all=$items walked=$sections script="" items=0 sections=""
