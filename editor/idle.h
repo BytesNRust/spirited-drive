@@ -21,6 +21,15 @@ int idle_draw(Idle *s, double now, int events, int busy);
 /* 1 when the window is at rest as of the last call to idle_draw: the loop then waits for an event (IDLE_WAIT_MS) instead of a frame's sleep */
 int idle_resting(const Idle *s, double now);
 
+/* A headless run (no display): drawing through the software renderer is nearly all a frame costs (90 % of it in a Studio test), and only a picture reads the pixels. A frame asked to be drawn
+ * (`every`: a run that takes a picture, --shot or --model-shot, or work going on by the clock) and a run with no --steps (`stepping` 0) are drawn; a run with --steps draws one frame in
+ * HEADLESS_DRAW_EVERY otherwise: its frames are laid out and its steps read the layout (where a widget is, what a tooltip says) as ever. */
+#define HEADLESS_DRAW_EVERY 20
+int headless_drawn(int every, int stepping, unsigned frame);
+/* 1 when the frame waits its pause (main.c frame_pause): every drawn frame, and every frame of the steps, so what they count in frames lasts as long by the clock; not the undrawn frames of
+ * the mouse sweep (`hover_only`: the scan step), which wait for nothing */
+int headless_paused(int drawn, int hover_only);
+
 /* 1 when something on screen moves by itself and so needs the frame rate with no event: the Model's Auto-rotate, the Slow wheels, the police lights of the Preview and the Model. Every
  * panel that draws from the clock (ImGui::GetTime, SDL_GetTicks, DeltaTime) must be named here: tests/editor_animated_panels.sh fails on one that is not. */
 int app_animating(const App *a);

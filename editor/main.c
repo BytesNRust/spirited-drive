@@ -51,7 +51,6 @@ enum {
     WINDOW_H = WINDOW_LEAST_H,
     WINDOW_MIN_W = 640, WINDOW_MIN_H = 400, WINDOW_MAX_W = 3840, WINDOW_MAX_H = 2160,   /* --window's range */
     FRAME_MS = 16,
-    SCAN_DRAWN = 20,
     STEPS_AFTER = 2,   /* a headless run goes this many frames past its last step: what a click asks for (reveal, go, a dialog) is done on the frame after it */
     LIGHT_WAIT_FRAMES = 20000,   /* a headless Track light run waits this many frames at most for its pictures (5 minutes) */
     TEST_DRIVE_WAIT_MS = 60000   /* --test-drive waits this long for the game's line on the track */
@@ -847,8 +846,10 @@ static int run(App *a, const Options *o)
             if (SDL_WaitEventTimeout(&ev, IDLE_WAIT_MS)) SDL_PushEvent(&ev);
             continue;
         }
-        /* a headless sweep of the mouse (scan) draws one frame in SCAN_DRAWN and waits for none: each is still laid out and checked; a run that takes a picture draws them all */
-        const int drawn = !headless || o->shot != NULL || o->model_shot != NULL || !steps_hover_only(&steps) || frame % SCAN_DRAWN == 0;
+        /* a headless run with --steps draws one frame in HEADLESS_DRAW_EVERY: each is still laid out and checked (idle.h). A run that takes a picture draws them all, and so does every frame
+         * with work going on by the clock (a game, a build, a Convert PSD, a photo waiting for its change to settle): what the steps count in frames there was always as long as drawing made them */
+        const int every = o->shot != NULL || o->model_shot != NULL || busy || app_light_photo_due(a);
+        const int drawn = !headless || headless_drawn(every, o->steps != NULL, (unsigned)frame);
         ui_set_drawing(drawn);
         if (drawn) {
             SDL_SetRenderDrawColor(ren, 18, 20, 24, 255);
@@ -884,7 +885,7 @@ static int run(App *a, const Options *o)
         t = perf_begin();
         if (drawn) SDL_RenderPresent(ren);
         perf_end(PERF_PRESENT, t), t = perf_begin();
-        if (drawn) frame_pause(headless);
+        if (headless ? headless_paused(drawn, steps_hover_only(&steps)) : drawn) frame_pause(headless);
         perf_end(PERF_PAUSE, t);
         perf_frame();
     }
