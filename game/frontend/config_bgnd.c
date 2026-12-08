@@ -37,17 +37,24 @@ static int l1(const uint8_t *a, const uint8_t *b)
     return abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]);
 }
 
-/* the sample closest to all the others (the first of equals) */
+/* the sample closest to all the others (the first of equals). Most pixels are the same on every screen: that one is
+ * the first sample. Otherwise each pair's distance is taken once and counted for both (the game's first visit to a
+ * configuration screen with an empty art cache, and every headless walk, made the whole 640x480 picture this way) */
 static const uint8_t *medoid(const uint8_t *const rgb[CONFIG_BGND_SCREENS], size_t at)
 {
-    const uint8_t *best = NULL;
-    int best_d = 0;
-    for (int i = 0; i < CONFIG_BGND_SCREENS; i++) {
-        int d = 0;
-        for (int j = 0; j < CONFIG_BGND_SCREENS; j++) d += l1(rgb[i] + at, rgb[j] + at);
-        if (best == NULL || d < best_d) best = rgb[i] + at, best_d = d;
-    }
-    return best;
+    int same = 1;
+    for (int i = 1; i < CONFIG_BGND_SCREENS && same; i++) same = memcmp(rgb[0] + at, rgb[i] + at, 3) == 0;
+    if (same) return rgb[0] + at;
+    int d[CONFIG_BGND_SCREENS] = { 0 };
+    for (int i = 0; i < CONFIG_BGND_SCREENS; i++)
+        for (int j = i + 1; j < CONFIG_BGND_SCREENS; j++) {
+            const int e = l1(rgb[i] + at, rgb[j] + at);
+            d[i] += e, d[j] += e;
+        }
+    int best = 0;
+    for (int i = 1; i < CONFIG_BGND_SCREENS; i++)
+        if (d[i] < d[best]) best = i;
+    return rgb[best] + at;
 }
 
 static int feather(int x, int y)
@@ -137,6 +144,8 @@ static void despeckle(uint8_t *rgb, uint8_t *speck)
     }
 }
 
+enum { NEAREST_BITS = 14, NEAREST_SLOTS = 1 << NEAREST_BITS };
+
 static uint8_t nearest(const uint8_t palette[768], const uint8_t *c)
 {
     int best = 0, best_d = -1;
@@ -171,13 +180,22 @@ void config_bgnd_compose(const uint8_t *const rgb[CONFIG_BGND_SCREENS], const ui
     cover_title(clean);
     despeckle(clean, speck);
     free(speck);
-    /* the colours repeat a lot: remember the last match */
-    uint8_t last[3] = { 0 };
-    uint8_t last_index = nearest(palette, last);
+    /* the colours repeat a lot, though seldom side by side: each colour's match is kept in a direct-mapped table
+     * (the colour + 1 as its key, 0 for a free slot) */
+    uint32_t *seen = calloc(NEAREST_SLOTS, sizeof *seen);
+    uint8_t *seen_index = malloc(NEAREST_SLOTS);
     for (size_t i = 0; i < SIZE; i++) {
-        if (memcmp(clean + 3 * i, last, 3) != 0) memcpy(last, clean + 3 * i, 3), last_index = nearest(palette, last);
-        pixels[i] = last_index;
+        const uint8_t *c = clean + 3 * i;
+        const uint32_t key = ((uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]) + 1;
+        const uint32_t slot = (key * 2654435761u) >> (32 - NEAREST_BITS);
+        if (seen == NULL || seen_index == NULL) {
+            pixels[i] = nearest(palette, c);
+            continue;
+        }
+        if (seen[slot] != key) seen[slot] = key, seen_index[slot] = nearest(palette, c);
+        pixels[i] = seen_index[slot];
     }
+    free(seen), free(seen_index);
     free(clean);
 }
 

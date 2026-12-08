@@ -52,6 +52,16 @@ static void test_the_text_few_screens_carry_is_dropped(void)
     CHECK_EQ_INT(at(400, 300), RED);
 }
 
+/* half the screens one colour, half another: every sample is as close to the others, the first screen's wins */
+static void test_a_tie_goes_to_the_first_screen(void)
+{
+    for (int s = 0; s < CONFIG_BGND_SCREENS; s++) put(s, 400, 310, s < CONFIG_BGND_SCREENS / 2 ? GREEN : RED);
+    for (int s = 0; s < CONFIG_BGND_SCREENS; s++) put(s, 401, 310, s < CONFIG_BGND_SCREENS / 2 ? RED : GREEN);
+    compose();
+    CHECK_EQ_INT(at(400, 310), GREEN);
+    CHECK_EQ_INT(at(401, 310), RED);
+}
+
 static void test_the_bands_most_screens_carry_text_in_come_from_a_clean_screen(void)
 {
     put_all(200, 70, GREEN);
@@ -178,6 +188,7 @@ int main(void)
         if (screens[s] == NULL) return 1;
     }
     test_the_text_few_screens_carry_is_dropped();
+    test_a_tie_goes_to_the_first_screen();
     test_the_bands_most_screens_carry_text_in_come_from_a_clean_screen();
     test_the_title_is_covered_by_the_texture_beside_it();
     test_the_colours_are_the_nearest_of_the_palette();
