@@ -25,7 +25,7 @@ plan EVENT=schedule FULL=true FAKE_GH_FAILS=1
 says run=true   # not known: run it, never skip on a doubt
 
 # the Nightly's Macs for the signal tests (tools/signal_macs.sh, nightly.yml's plan): Apple Silicon on every night that runs; Intel on Sundays (UTC) of the schedule, even when the rest of the night does not run
-# (a commit green already), and by hand with INTEL=true
+# (a commit green already) but not when another night of the day ran it (INTEL_DONE=true), and by hand with INTEL=true
 macs() {   # macs ENV... EXPECT_INTEL EXPECT_ARM: the job matrix's machines and `any`
     want_arm=$1; want_intel=$2; shift 2
     out=$(env "$@" sh "$repo/tools/signal_macs.sh" 2>&1); rc=$?
@@ -42,6 +42,10 @@ macs yes no EVENT=schedule RUN=true DAY=3
 macs yes yes EVENT=schedule RUN=true DAY=7
 macs no yes EVENT=schedule RUN=false DAY=7
 macs no no EVENT=schedule RUN=false DAY=3
+macs yes no EVENT=schedule RUN=true DAY=7 INTEL_DONE=true   # a night by hand with intel ran it this day
+macs no no EVENT=schedule RUN=false DAY=7 INTEL_DONE=true
+macs yes yes EVENT=schedule RUN=true DAY=7 INTEL_DONE=false
+macs yes yes EVENT=workflow_dispatch RUN=true DAY=7 INTEL=true INTEL_DONE=true   # by hand it runs always
 macs yes no EVENT=workflow_dispatch RUN=true DAY=7
 macs yes yes EVENT=workflow_dispatch RUN=true DAY=3 INTEL=true
 macs yes no EVENT=workflow_dispatch RUN=true DAY=3 INTEL=false

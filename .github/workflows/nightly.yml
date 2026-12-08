@@ -50,8 +50,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           INTEL: ${{ inputs.intel }}
         run: |
-          run=true
+          run=true intel_done=false
           if [ "$EVENT" = schedule ]; then
+            # Sunday's Intel run: not again when a night by hand with intel ran it this day; a doubt runs it
+            if sh tools/intel_ran_today.sh "$GITHUB_RUN_ID"; then intel_done=true; fi
             if sh tools/nightly_ran_today.sh "$GITHUB_RUN_ID"; then
               run=false
               echo "the Nightly ran today already: nothing to do"
@@ -61,8 +63,8 @@ jobs:
             fi
           fi
           echo "run=$run" >> "${GITHUB_OUTPUT:?}"
-          # the Macs of the job signal-macos: Apple Silicon when the night runs, Intel on Sundays (and by hand with intel)
-          RUN=$run sh tools/signal_macs.sh >> "${GITHUB_OUTPUT:?}"
+          # the Macs of the job signal-macos: Apple Silicon when the night runs, Intel on Sundays unless another night of the day ran it (and by hand with intel)
+          RUN=$run INTEL_DONE=$intel_done sh tools/signal_macs.sh >> "${GITHUB_OUTPUT:?}"
 
   full-gate:
     name: nightly · full gate
