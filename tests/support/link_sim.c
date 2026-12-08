@@ -9,6 +9,7 @@
 #include "game/platform/platform.h"
 #include "game/race/session_rules.h"
 #include "game/sys/input.h"
+#include "game/sys/port_log.h"
 #include "game/sys/pointer.h"
 #include "game/sys/timer.h"
 #include "game/viewer/track_viewer.h"
@@ -132,6 +133,8 @@ static void *node_main(void *arg)
     for (;;) link_service();   /* a game in its menu: its link served, every call a wait */
 }
 
+static void log_line(const char *line);
+
 void link_sim_start(uint64_t seed, NetMemFaults faults)
 {
     net_mem_reset(seed);
@@ -145,6 +148,8 @@ void link_sim_start(uint64_t seed, NetMemFaults faults)
     pristine = malloc(total);
     if (pristine == NULL) abort();
     copy_parts(pristine, 1);
+    link_sim_secret(NULL);
+    port_log_tap(log_line);
 }
 
 void link_sim_spawn(int n, const char *player, LinkSimScript script, void *ctx)
@@ -224,6 +229,7 @@ void link_sim_stop(void)
     swap_to(0);   /* the exit's hooks (link_game.c's key wipe) run on the pristine variables, never on a node's copy */
     turn = 0;
     pthread_mutex_unlock(&baton_lock);
+    port_log_tap(NULL);
 }
 
 int link_sim_self(void) { return running(); }
@@ -251,6 +257,23 @@ static void note(int n, const char *text)
     if (d->mark_count < LINK_SIM_MARKS) snprintf(d->marks[d->mark_count++], LINK_SIM_MARK, "%s", text);
 }
 
+static char secret[LINK_SIM_MARK];   /* a text no machine may log (link_sim_secret) */
+static int secret_logged;
+
+/* the game's log (port_log_tap): its marks ("mark:...") and its seat lines are the node's marks, as tools/link_loopback.sh reads them in a log */
+static void log_line(const char *line)
+{
+    if (secret[0] != 0 && strstr(line, secret) != NULL) secret_logged++;
+    if (strncmp(line, "mark:", 5) != 0 && strstr(line, "seat of the guest") == NULL) return;
+    char text[LINK_SIM_MARK];
+    snprintf(text, sizeof text, "%s", line);
+    text[strcspn(text, "\n")] = 0;
+    note(running(), text);
+}
+
+void link_sim_secret(const char *text) { snprintf(secret, sizeof secret, "%s", text != NULL ? text : ""), secret_logged = 0; }
+int link_sim_secret_logged(void) { return secret_logged; }
+
 void link_sim_mark(const char *format, ...)
 {
     char text[LINK_SIM_MARK];
@@ -260,6 +283,10 @@ void link_sim_mark(const char *format, ...)
     va_end(ap);
     note(running(), text);
 }
+
+int link_sim_spawned(int n) { return n >= 1 && n <= LINK_SIM_NODES && nodes[n].spawned; }
+
+const char *link_sim_mark_at(int n, int i) { return n >= 1 && n <= LINK_SIM_NODES && i >= 0 && i < nodes[n].mark_count ? nodes[n].marks[i] : NULL; }
 
 int link_sim_marked(int n, const char *prefix)
 {

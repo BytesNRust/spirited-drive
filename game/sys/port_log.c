@@ -627,12 +627,18 @@ void port_log_watch(const char *text)
 
 int port_log_watch_hit(void) { return watch_found; }
 
+static void (*tap)(const char *line);
+
+void port_log_tap(void (*f)(const char *line)) { tap = f; }
+
 static void scan(const char *format, va_list args)
 {
     char line[512];
-    if (watch_text[0] == '\0' || watch_found) return;
+    const int watching = watch_text[0] != '\0' && !watch_found;
+    if (!watching && tap == NULL) return;
     vsnprintf(line, sizeof line, format, args);
-    if (strstr(line, watch_text) != NULL) watch_found = 1;
+    if (tap != NULL) tap(line);
+    if (watching && strstr(line, watch_text) != NULL) watch_found = 1;
 }
 
 static unsigned marks_logged;

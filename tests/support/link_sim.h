@@ -14,7 +14,7 @@
 enum {
     LINK_SIM_NODES = 4,     /* machines 1 .. 4, at 10.0.0.n */
     LINK_SIM_PORT = 9495,   /* every node's LAN port, as the game's own */
-    LINK_SIM_MARKS = 64,
+    LINK_SIM_MARKS = 128,
     LINK_SIM_MARK = 96
 };
 
@@ -39,7 +39,12 @@ uint32_t link_sim_ms(void);
 /* What each node was told and did: its banners (glue_banner_wait), the marks its script left (link_sim_mark), the race messages its drive was given */
 void link_sim_mark(const char *format, ...);
 int link_sim_marked(int n, const char *prefix);   /* how many of node n's marks and banners start so */
+const char *link_sim_mark_at(int n, int i);       /* node n's i-th mark or banner, NULL past the last */
+int link_sim_spawned(int n);                      /* 1 once node n was spawned in this run */
 const char *link_sim_last(int n);                 /* node n's last mark or banner, "" when none */
+/* The game's own marks are node marks too, as logged ("mark:net_reopen"), and its "seat of the guest" lines. A text no machine may log (a key): how many lines had it */
+void link_sim_secret(const char *text);
+int link_sim_secret_logged(void);
 /* The race (tests/support/link_sim_race.c), called by a node after link_race_begin: the drive's link calls without the cars, `frames` frames
  * of inputs going round, then the end. Marks "racing", then "race_over" or "race_dropped" (and "net_lost" once, the drive's lost notice) */
 enum { LINK_SIM_RACE_NONE, LINK_SIM_RACE_OVER, LINK_SIM_RACE_DROPPED };
