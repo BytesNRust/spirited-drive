@@ -41,7 +41,7 @@ grep -qF 'select(.databaseId != 42 and .status == "completed" and (.conclusion =
     fail "the head's Candidates are not those that ran to the end, this run left out: $(cat "$work/asked")"
 plan EVENT=schedule FAKE_RAN=1
 [ "$out" = run=false ] || fail "main has not moved and it ran: $out ($why)"
-printf '%s' "$why" | grep -q 'has not moved' || fail "the skip does not say main has not moved: $why"
+printf '%s' "$why" | grep -q 'has not moved' || fail "the answer not to run does not say main has not moved: $why"
 for w in RELEASE NIGHTLY GATE; do
     plan EVENT=schedule "FAKE_$w=1"
     [ "$out" = run=false ] || fail "a busy $w did not hold the run: $out ($why)"
