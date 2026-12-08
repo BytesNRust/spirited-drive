@@ -130,7 +130,7 @@ zip 22-1 "1_nightly · checks _ macos (Intel) · tests.txt=$(f 1 alpha)"
 echo "22 1 2026-12-09T06:00:00Z" >> "$work/runs-queue.yml"
 run --streak 20 alpha
 want '  0  mac-intel  alpha'
-printf '%s\n' "$out" | grep -q '^ready:' && fail "--streak calls ready a test whose newest job failed: $out"
+want 'ready: alpha'   # the Intel Mac (its weekly signal run) is reported but does not hold a test back
 # a run whose release and asan jobs on one machine both ran it is one step, not two; one red job of the two ends the streak
 zip 23-1 "1_macos _ macos · tests + CD · 1_2.txt=$(p 1 alpha)" "2_macos _ macos · sanitizers + CD · 1_2.txt=$(p 1 alpha)"
 echo "23 1 2026-12-09T07:00:00Z" >> "$work/runs-queue.yml"
@@ -140,6 +140,16 @@ zip 24-1 "1_macos _ macos · tests + CD · 1_2.txt=$(p 1 alpha)" "2_macos _ maco
 echo "24 1 2026-12-09T08:00:00Z" >> "$work/runs-queue.yml"
 run --streak 20 alpha
 want '  0  macos  alpha'
+printf '%s\n' "$out" | grep -q '^ready:' && fail "--streak calls ready a test whose newest job failed: $out"
+# ready on linux and macos alone: a test no Intel job ran
+for r in 25 26 27 28 29; do
+    zip $r-1 "1_linux _ linux · tests + CD · 1_5.txt=$(p 1 eta)" "2_macos _ macos · tests + CD · 1_2.txt=$(p 1 eta)"
+    echo "$r 1 2026-12-09T1$((r - 25)):00:00Z" >> "$work/runs-queue.yml"
+done
+run --streak 20 eta
+want '  5  linux  eta'
+want '  5  macos  eta'
+want 'ready: eta'
 run --streak 20
 [ $rc -eq 2 ] || fail "--streak with no test is status $rc, not 2"
 

@@ -8,7 +8,7 @@
 # --flaky [DAYS]: the runs created in the last DAYS days (default 7), and the tests that failed and then passed on the retry in 2 jobs or more,
 #   the most first (tests/ci/flaky.txt's input):   COUNT  MACHINE BUILD  TEST   (a test counted on two machines has a line for each)
 # --streak RUNS TEST...: for each TEST, per machine (its two builds together), its passes in a row in the newest run attempts that ran it (a
-#   failure in any of the attempt's jobs ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux, macos and mac-intel (and on windows if it ran there).
+#   failure in any of the attempt's jobs ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux and macos (and on windows if it ran there); mac-intel is listed but holds nothing back (its signal run is weekly).
 # The logs are kept in PASS_RATE_CACHE (default ~/.cache/spirited-drive/pass-rate; a finished run's logs never change, so each is fetched once;
 # kept 30 days). GH: the gh command (tests/test_pass_rate.sh).
 # usage: test_pass_rate.sh [RUNS [PERCENT]] | --flaky [DAYS] | --streak RUNS TEST...   (default 20 runs of each workflow, 98 %)
@@ -183,7 +183,8 @@ def streak(least):
             print(f"# {test}: no job ran it")
         for key in keys:
             print(f"{streaks[(test, key)][0]:3d}  {key}  {test}")
-        if {'linux', 'macos', 'mac-intel'} <= set(keys) and all(streaks[(test, k)][0] >= least for k in keys):
+        gating = [k for k in keys if k != 'mac-intel']   # the Intel Mac runs the signal tests once a week: its streak is reported, it holds nothing back
+        if {'linux', 'macos'} <= set(keys) and all(streaks[(test, k)][0] >= least for k in gating):
             print(f"ready: {test}")
 
 
