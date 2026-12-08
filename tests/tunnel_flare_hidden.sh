@@ -8,15 +8,19 @@ original=$(cd "$2" 2> /dev/null && pwd) || original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 command -v python3 > /dev/null 2>&1 || { echo "skipped: no python3"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hidden.XXXXXX")
-mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
-echo "extra_liveries=0" > "$work/user/restomod.cfg"
+for flares in 1 0; do   # a user folder each: the two runs go side by side, and each keeps its own log
+  mkdir -p "$work/user$flares"
+  printf 'profile=restomod\npsx_dir=\n' > "$work/user$flares/port.cfg"
+  echo "extra_liveries=0" > "$work/user$flares/restomod.cfg"
+done
+# the two runs side by side; each stops at tick 244, past the last tick checked (243): the drive is the same tick by tick however long it runs
 for flares in 1 0; do
   mkdir -p "$work/f$flares"
   # TNFS_SHOTS is relative to $work (the cd below): the game splits it at its last ':', and MSYS2 turns an absolute "/tmp/x/f1/s:3" into "C:\...\s;3", whose colon is the drive's
-  (cd "$work" && TNFS_LAMP_FLARES=$flares TNFS_START_NODE=290 TNFS_AUTOPILOT=1 TNFS_FRAMES=300 TNFS_SHOTS="f$flares/s:3" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
-    TNFS_PREF_DIR="$work/pref" timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive TR3 --node 300 --screenshot "$work/last.ppm" > /dev/null 2>&1)
+  (cd "$work" && TNFS_LAMP_FLARES=$flares TNFS_START_NODE=290 TNFS_AUTOPILOT=1 TNFS_FRAMES=244 TNFS_SHOTS="f$flares/s:3" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+    TNFS_PREF_DIR="$work/pref$flares" timeout -k 5 300 "$bin" --data "$original" --user "$work/user$flares" --drive TR3 --node 244 --screenshot "$work/last$flares.ppm" > /dev/null 2>&1) &
 done
+wait
 python3 -I - "$work/f1" "$work/f0" << 'PY'
 import os, sys
 def load(p):
