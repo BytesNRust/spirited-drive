@@ -248,6 +248,14 @@ static int first_count(uint16_t *counted, uint32_t link)
     return 1;
 }
 
+/* port: the machine of `link` is already off `joined` and the counts (first_count ran for it); a link that is no entry's counts as off */
+static int counted_before(uint16_t counted, uint32_t link)
+{
+    for (int k = 0; k < RACE_NET_ENTRIES; k++)
+        if (link == entry_at(k) && (counted & (uint16_t)(1u << k)) == 0) return 0;
+    return 1;
+}
+
 void race_net_drop(const RaceNetDropOps *ops, RaceNetDrop *d, int16_t slot)
 {
     if (slot == 0 || d->unknown_4fbb0c == 0) return;
@@ -257,7 +265,11 @@ void race_net_drop(const RaceNetDropOps *ops, RaceNetDrop *d, int16_t slot)
         if (d->links[slot] == entry_at(k)) kind = 1;
     for (int k = 0; k < RACE_NET_VIEWERS; k++)
         if (d->links[slot] == entry_at(RACE_NET_KIND0_FIRST + k)) kind = 0;
-    if (d->unknown_4bc6ac == 0 && kind != 0 && d->queues[slot].gave_up != 0) return;
+    /* port: the exe takes a given-up slot as dropped already, but 004397f4 (the input wait, 40 s without the guest's word) marks the slot
+     * given up and only then asks for this drop, which the guard turned away. A guest dropped neither by a failed send (00445e00) nor by the
+     * transport's loss (004460cc) before that was never stood in, and the race waited on it for ever. So a given-up slot is turned away only
+     * once its machine is off the counts */
+    if (d->unknown_4bc6ac == 0 && kind != 0 && d->queues[slot].gave_up != 0 && counted_before(d->counted, d->links[slot])) return;
     const int first = first_count(&d->counted, d->links[slot]);   /* port */
     if (first) d->joined = (int32_t)((uint32_t)d->joined - 1);
     d->unknown_50a5bc = 1;
