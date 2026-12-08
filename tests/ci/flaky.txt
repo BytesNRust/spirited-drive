@@ -7,7 +7,7 @@
 #   by          YYYY-MM-DD for open and quarantined, - for fixed
 # Seeded 2026-12-04 from the failures of the last two weeks: the queue's dropped groups, the night's and main's reds.
 net_runtime|2026-12-03|#78|fixed|-|Linux LeakSanitizer reported a connection the test never closed (macOS ASan has no leak check); fixed by #78, merged 2026-12-04; e7d42a28 had settled an earlier wait-count failure of it; watch to 2026-12-18
-net_warrior_host_off|2026-12-03|#60|open|2026-12-10|dropped a queue group (run 47140832510), fixed by #60; failed again on macOS main after it (run 47223970243, the loopback never ended): not settled
+net_warrior_host_off|2026-12-03|#60|open|2026-12-10|dropped a queue group (run 47140832510), fixed by #60; failed again on macOS main after it (run 47223970243, the loopback never ended): not settled; full Gate 47714097092 (d3fc76c5, macOS sanitizers, 1301 s) was its 1200 s race wait at clock rate 4, before fe94c112 (1800 s) and #255 (rate 2: at rate 4 the ASan guest's window filled and it was dropped); Nightly 47785807244 passed it in 400 s; watch the first night after #255
 port_log|2026-12-03|#61|open|2026-12-10|a failure of the logs-folder branches; its fix is in #61, not merged yet
 hud_cycle_walk|2026-12-03|#73|fixed|-|a lost F7 press (the HUD read a key the sim had spent): fixed in the game by #73, merged 2026-12-04; watch to 2026-12-18
 net_host_back_single|2026-12-03|#56|fixed|-|a Y sent before the box was up dropped queue groups; fixed by #56, and listed in tests/ci/retry-once.txt; watch to 2026-12-17
