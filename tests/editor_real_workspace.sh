@@ -17,7 +17,8 @@ backup=${TNFS_REAL_WORKSPACE:-$HOME/workspace/bytes-n-rust/backups/originals-wor
 [ -r "$orig/SIMDATA/CARFAMS/ANSX.CFM" ] && [ -d "$data/car_masks/ANSX" ] || { echo "skip: no game files in $orig"; exit 77; }
 python3 -c "import PIL" 2>/dev/null || { echo "skip: python3 has no Pillow (the PSD is painted with tools/psd_edit.py)"; exit 77; }
 before=$(cd "$backup" && find . -type f | sort | xargs cksum | cksum)   # the backup is only read: its listing is compared at the end
-clicked() { "$editor" "$@" --window 1280x800; }
+# --game a path with no game: the Studio does not find ./tnfs beside it (ctest's folder) and start the game for light photos, which no check here looks at
+clicked() { "$editor" "$@" --game "$work/no-game" --window 1280x800; }
 names_of() { awk '/^(changed|new|missing): /{print $2}' "$1" | sort -u; }
 
 one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_masks folder, PSD names to try (the first the kit has not edited yet is painted)
