@@ -35,6 +35,9 @@ PngResult png_write_rgba(const uint8_t *rgba, uint32_t width, uint32_t height, u
 /* The same as png_write_rgba but not compressed (stored blocks, no filter): for the pictures a headless run writes by the hundred (captures, photos), where
  * packing a frame costs 100 ms and nobody keeps the file. The tools and the masks use the compressing writers above. */
 PngResult png_write_rgba_fast(const uint8_t *rgba, uint32_t width, uint32_t height, uint8_t **out, size_t *out_len);
+/* Tests only: 1 makes every writer above store instead of compress (the same pixels, a bigger file) until 0; the round trip of every
+ * game file writes some 15000 pictures, and packing them is 70 % of its time. Not for threads: set it before writing. */
+void png_set_stored(int on);
 PngResult png_read(const uint8_t *data, size_t len, PngImage *image);
 /* The width and height the PNG's header (IHDR, its first chunk) says, read without unpacking anything: what a reader that must bound the
  * pixels asks before png_read. PNG_ERR_FORMAT when there is no such header. */

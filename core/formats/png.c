@@ -36,6 +36,10 @@ enum {
     COLOR_RGBA = 6
 };
 
+static int stored_only;   /* png_set_stored */
+
+void png_set_stored(int on) { stored_only = on != 0; }
+
 static const uint8_t signature[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
 
 static void put_be32(uint8_t *p, uint32_t v)
@@ -120,6 +124,7 @@ static PngResult write_image(const uint8_t *pixels, uint32_t w, uint32_t h, int 
                              const uint8_t *palette, int compress, uint8_t **out, size_t *out_len)
 {
     if (w == 0 || h == 0 || w > MAX_DIMENSION || h > MAX_DIMENSION) return PNG_ERR_SIZE;
+    if (stored_only) compress = 0;
     const size_t row = (size_t)w * (size_t)bytes_per_pixel;
     const size_t raw_len = (row + 1) * h;
     uint8_t *raw = malloc(raw_len);

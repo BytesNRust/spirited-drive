@@ -180,6 +180,38 @@ static void test_compressed(void)
     free(file);
 }
 
+/* png_set_stored(1): every writer stores (what a test that writes thousands of pictures asks); the same pixels come back, and 0 packs again */
+static void test_stored_switch(void)
+{
+    enum { W = 64, H = 48 };
+    static uint8_t grey[W * H], rgba[W * H * 4];
+    uint8_t pal[768] = {0};
+    for (int i = 0; i < W * H; ++i) grey[i] = 0, rgba[4 * i] = 9, rgba[4 * i + 3] = 255;
+    uint8_t *file = NULL;
+    size_t len = 0;
+    PngImage img;
+    png_set_stored(1);
+    CHECK_EQ_INT(png_write_rgba(rgba, W, H, &file, &len), PNG_OK);
+    CHECK(len > (size_t)(W * H * 4));
+    CHECK_EQ_INT(png_read(file, len, &img), PNG_OK);
+    CHECK(img.width == W && img.height == H && memcmp(img.pixels, rgba, sizeof rgba) == 0);
+    png_free(img.pixels);
+    free(file);
+    CHECK_EQ_INT(png_write_grey(grey, W, H, &file, &len), PNG_OK);
+    CHECK(len > (size_t)(W * H));
+    free(file);
+    CHECK_EQ_INT(png_write_indexed(grey, W, H, pal, &file, &len), PNG_OK);
+    CHECK(len > (size_t)(W * H));
+    CHECK_EQ_INT(png_read(file, len, &img), PNG_OK);
+    CHECK(img.indexed && memcmp(img.pixels, grey, sizeof grey) == 0);
+    png_free(img.pixels);
+    free(file);
+    png_set_stored(0);
+    CHECK_EQ_INT(png_write_rgba(rgba, W, H, &file, &len), PNG_OK);
+    CHECK(len < (size_t)(W * H));
+    free(file);
+}
+
 int main(void)
 {
     test_indexed();
@@ -188,5 +220,6 @@ int main(void)
     test_chunk_past_the_end();
     test_corrupt();
     test_compressed();
+    test_stored_switch();
     return TEST_REPORT();
 }
