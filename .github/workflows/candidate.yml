@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Candidate: every commit that lands on main gets what a release asks of it besides the Gate (tools/gate_release_green.sh): the release configuration's tests on Linux (pr.yml, called) and the Windows and
+# Candidate: the head of main gets what a release asks of it besides the Gate (tools/gate_release_green.sh): the release configuration's tests on Linux (pr.yml, called) and the Windows and
 # macOS half with the CD's data (validate.yml, called, slow off). A green run of this workflow on a commit counts for both, so no one has to run PR and Validate by hand before tagging; tools/last_green.sh
-# names the newest commit of main that is green for a release. One run at a time (concurrency below): the run in progress finishes, and of the pushes that wait only the newest is run, so the head of main is tested next.
-# It does not cancel the run in progress: with a landing about every half hour and Validate taking 30-75 min, cancelling would let almost no run finish (as macos-main.yml once did). It only calls them: each keeps its own workflow and can still be run by hand.
+# names the newest commit of main that is green for a release. It runs every 4 hours on main's head (and by hand), not on every push: a landing about every half hour would keep the Macs
+# busy all day. A plan job (tools/candidate_plan.sh) gives a scheduled run nothing to do when main has not moved since its last Candidate, or when a release, the Nightly or a Gate holds the
+# Macs; the run then cancels itself: a run with nothing to do must end neither green (a release would count it) nor red.
+# One run at a time (concurrency below): the run in progress finishes (Validate takes 30-75 min; cancelling it lets no run finish, as macos-main.yml once did). It only calls them: each keeps its own workflow and can still be run by hand.
 # The CD data's two secrets go by name to Validate, as in nightly.yml: they belong to the environment cd-data, which Validate's jobs name themselves, and GitHub gives them to main's jobs only.
 # The jobs that call a workflow grant what that workflow's jobs ask for (a called job cannot have more than its caller's job gives). No job here is named "gate": the check main requires is gate.yml's.
 name: Candidate
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:   # by hand on main: the same run for main's head
+  schedule:
+    - cron: '17 */4 * * *'   # every 4 hours on main's head (xx:17 UTC; the Nightly is at 00:47)
+  workflow_dispatch:   # by hand on main: the same run for main's head (it runs even when the head has a green Candidate)
 
 permissions:
   contents: read
@@ -20,17 +22,58 @@ concurrency:
   cancel-in-progress: false   # the run in progress finishes; GitHub keeps only the newest waiting run (tests/gate_nightly_workflows.sh fails if this becomes true)
 
 jobs:
-  # the release configuration's tests on Linux: pr.yml on a push runs linux (Windows is Validate's, macOS too)
-  checks:
-    name: candidate · checks
-    uses: ./.github/workflows/pr.yml
+  # a scheduled run with nothing to do (main has not moved, or the Macs are busy: tools/candidate_plan.sh) cancels its own run, so it ends neither green nor red; a run by hand runs always
+  plan:
+    name: candidate · plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read   # pr.yml's job changes asks for it (on a push it reads nothing)
+      actions: write   # to list the runs, and to cancel this run when it has nothing to do (nothing else)
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: What this run does
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: sh tools/candidate_plan.sh >> "${GITHUB_OUTPUT:?}"
+      # nothing to do: cancel this run (a skipped Candidate would end green); if the cancel does not come, the step fails, and the run is red, never green
+      - name: Nothing to do, cancel this run
+        if: steps.plan.outputs.run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          gh run cancel "$RUN_ID"
+          sleep 300
+          exit 1
+
+  # the release configuration's tests on Linux: pr.yml with linux_only (Windows is Validate's, macOS too)
+  checks:
+    name: candidate · checks
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    uses: ./.github/workflows/pr.yml
+    with:
+      linux_only: true
+    permissions:
+      contents: read
+      pull-requests: read   # pr.yml's job changes asks for it (outside a pull request it reads nothing)
 
   # Windows and the Macs with the CD's data; its plan makes it a no-op when the commit already has a green Validate or full Gate
   validate:
     name: candidate · validate
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     uses: ./.github/workflows/validate.yml
     secrets:
       CD_AGE_KEY: ${{ secrets.CD_AGE_KEY }}

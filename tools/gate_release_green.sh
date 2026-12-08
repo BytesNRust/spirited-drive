@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # What a release asks of the tagged commit (release.yml), which builds and checks the packages but runs no tests itself: both of
 #   - a green Gate on it: the merge queue's run (queue.yml, which calls the Gate: what put it on main), a batch's candidate run (tools/gate_candidate.sh), or a full Gate on main; and the release
-#     configuration's tests on Linux: a green PR run on it by hand (pr.yml), a green Candidate run (candidate.yml, on every push to main), or the night's full Gate;
+#     configuration's tests on Linux: a green PR run on it by hand (pr.yml), a green Candidate run (candidate.yml, every 4 hours on main's head), or the night's full Gate;
 #   - macOS (and Windows) green on it: a green Validate run (validate.yml, by hand on this commit: the Macs' tests with the CD's data and the Windows tests), a green Candidate run (which called Validate), or the Macs of a candidate's Gate or of a full Gate (the night's), which ran them too.
 # The nightly runs (full Gate, Nightly Checks) are not otherwise required: when the last one on main is red, a warning says so. A tag's Validate runs beside the release: a commit already validated, or with a green night, makes it a no-op that is green at once.
 # usage: gate_release_green.sh SHA      (all forty digits)      GH: the gh command (tests/gate_nightly_*.sh)
@@ -44,7 +44,7 @@ if [ "$candidate" -eq 0 ] && [ "$queue" -eq 0 ] && ! fullgreen; then
     echo "gate_release_green: no green Gate on $sha (not the queue's, a candidate's or a full one)" >&2
     exit 1
 fi
-# a green Candidate on main (candidate.yml, on every push to main) called PR and Validate on this commit: it holds both of the next two
+# a green Candidate on main (candidate.yml, every 4 hours on main's head) called PR and Validate on this commit: it holds both of the next two
 cand=$(runs "$cand_wf" --branch main) || exit 2
 # the release configuration's tests with Studio on Linux: a green PR run by hand on this commit (the queue runs the sanitizers only), a green Candidate, or the night's full Gate, which ran them
 checks=$(runs "$checks_wf" -e workflow_dispatch) || exit 2
