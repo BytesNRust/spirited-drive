@@ -19,8 +19,8 @@ fail() { echo "FAIL: $1"; exit 1; }
 printf 'profile=restomod\n' > "$WORK/user/port.cfg"
 printf 'format=16:9\n' > "$WORK/user/restomod.cfg"
 # the pause button of the controls is at (526,462) of the 854 wide frame
-SCRIPT="0:WAIT:mark:spray_v4=1:40,1000:CLICK:526:462,2000:MOUSE:50:240,3000:SHOT:left,100:MOUSE:800:240,3000:SHOT:right"
-SCRIPT="$SCRIPT,100:MOUSE:200:400,3000:SHOT:gauge,100:MOUSE:427:240,3000:SHOT:middle,500:ESC"
+SCRIPT="0:WAIT:mark:spray_v4=1:40,1000:CLICK:526:462,1000:MOUSE:50:240,1000:SHOT:left,100:MOUSE:800:240,1000:SHOT:right"
+SCRIPT="$SCRIPT,100:MOUSE:200:400,1000:SHOT:gauge,100:MOUSE:427:240,1000:SHOT:middle,500:ESC"
 env TNFS_REPLAY_EXIT=1 TNFS_RENDER_SCALE=1 TNFS_INPUT_CLICK_HOLD_MS=1500 TNFS_INPUT_SETTLE=1 TNFS_INPUT_SCRIPT="$SCRIPT" TNFS_SHOT_DIR="$WORK/shots" \
     SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
     timeout -k 5 170 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$RPL" > "$WORK/run.out" 2>&1
