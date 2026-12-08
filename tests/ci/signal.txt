@@ -1,0 +1,22 @@
+# The tests labelled signal (CMakeLists.txt reads this file), a ctest name a line, '#' lines are notes: the tests that start several games that talk to each other (tools/link_loopback.sh)
+# or wait on the wall clock of a loaded runner. No blocking run has them (ctest -LE signal); the Nightly's job signal runs them alone. A test that takes the lock link_loopback must be
+# here (or among the script's own checks, TNFS_LOOPBACK_SCRIPT_TESTS in CMakeLists.txt), or configure stops. tools/test_pass_rate.sh reads it too, without a build.
+net_track_guard_9
+net_quit_pause
+net_quit_host_close
+net_quit_host_kill
+net_quit_last_guest
+net_quit_join_after
+net_three_pause_quit
+net_three_guest_kill
+net_three_lost_join
+net_kick_lobby
+net_invite_key_game
+net_stall_client
+net_join_typed
+net_join_typed_key
+net_host_back_single
+net_warrior_host_off
+net_leave_central_client
+net_leave_central_host
+net_tiles_walk

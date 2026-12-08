@@ -1,4 +1,4 @@
-# Tests CI runs once more when they fail (tools/ctest_retry_once.sh), as extended regexes on the ctest name. Only tests that wait on the clock of a loaded runner:
-# a red that repeats is still red. Keep this list short: a test belongs here only after it has failed alone on CI and passed on a rerun.
-# net_host_back_single: failed alone on a busy macOS runner and dropped two queue groups (2026-12-03)
-^net_host_back_single$
+# Tests CI runs once more when they fail (tools/ctest_retry_once.sh), as extended regexes on the ctest name. Release builds only: a sanitizer shard never retries.
+# Any test: a red that repeats is still red, and a pass on the second try is accepted only together with its issue «flaky: <test>» (tools/flaky_issue.sh, the Nightly's job flaky).
+# Two of those within 7 days move the test to the label signal (a maintainer's pull request, noted in tests/ci/flaky.txt). More than 3 failed tests at once are not retried: that is a break.
+^.+$

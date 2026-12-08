@@ -59,7 +59,7 @@ case ${RUN_ID:-} in
 '' | *[!0-9]*) ;;
 *) jobs=$($gh run view "$RUN_ID" $repo_args --json jobs -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- " + .name + (if .conclusion == "cancelled" then " (cancelled)" else "" end)' 2> /dev/null | head -30) ;;
 esac
-[ "$kind" != signal ] || jobs="- nightly · signal"
+[ "$kind" != signal ] || jobs="- nightly · signal · linux"
 [ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
 hold="A red night does not hold the queue; it has to be understood before the next release."
 [ "$kind" != signal ] || hold="A red signal run holds neither the queue nor a release; a test that is red night after night is looked at."

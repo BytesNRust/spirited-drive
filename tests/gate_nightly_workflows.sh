@@ -243,8 +243,17 @@ has "$ngt" '      slow: true'
 has "$ngt" 'sh tools/gate_full_green.sh "$GITHUB_SHA"'
 # the called jobs' permissions: gate.yml's jobs ask for actions: write; issues: write is the issue job's alone
 awk '/^  full-gate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: write/ { f = 1 } END { exit !f }' "$ngt" || fail "nightly.yml's call of gate.yml does not grant actions: write"
-[ "$(grep -v '^ *#' "$ngt" | grep -c 'issues: write')" -eq 2 ] || fail "nightly.yml grants issues: write outside its jobs issue and signal-issue"
-awk '/^ *#/ { next } /^  [a-z][a-z0-9-]*:$/ { job = $1 } /issues: write/ && job != "issue:" && job != "signal-issue:" { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml grants issues: write outside its jobs issue and signal-issue"
+[ "$(grep -v '^ *#' "$ngt" | grep -c 'issues: write')" -eq 3 ] || fail "nightly.yml grants issues: write outside its jobs issue, signal-issue and flaky"
+awk '/^ *#/ { next } /^  [a-z][a-z0-9-]*:$/ { job = $1 } /issues: write/ && job != "issue:" && job != "signal-issue:" && job != "flaky:" { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml grants issues: write outside its jobs issue, signal-issue and flaky"
+# the job flaky: after the jobs that retry (full-gate, checks, validate), whatever they ended in, it opens the issues of the tests that passed on a second try (tools/flaky_issue.sh);
+# no CD data, out of result (it holds nothing)
+flk=$(awk '/^  flaky:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
+[ -n "$flk" ] || fail "nightly.yml has no job flaky"
+for want in 'needs: [plan, full-gate, checks, validate]' 'always()' 'checks: read' 'actions: read' 'run: sh tools/flaky_issue.sh' 'RUN_ID: ${{ github.run_id }}'; do
+    case $flk in *"$want"*) ;; *) fail "nightly.yml's job flaky has no '$want'" ;; esac
+done
+case $flk in *cd-data*|*CD_AGE_KEY*) fail "nightly.yml's job flaky takes the CD data: it reads warnings only" ;; esac
+awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*flaky|needs\.flaky/ { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml's result waits for the job flaky: it holds nothing"
 # the job signal: the tests labelled signal alone (ctest -L), Linux release with the CD data (the environment, the action first, original/ deleted in an always() step, ctest's own lines),
 # continue-on-error and out of result (a red one holds nothing); a red one opens its own issue (signal-issue: schedule only, KIND: signal)
 sig=$(awk '/^  signal:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
