@@ -50,7 +50,7 @@ night KIND=nightly DATE=5-12-2026
 # the signal job's own issue (KIND=signal, from nightly.yml's job signal-issue): its own title, the job named, no last green run looked up (the job's red leaves its run green), says it holds nothing
 night KIND=signal
 [ $rc -eq 0 ] && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The signal tests are red on 2026-12-05" "$work/asked" || fail "a red signal job did not open its issue (status $rc): $out $(cat "$work/asked")"
-grep -qF -e '- nightly · signal' "$work/asked" && grep -qF -e 'holds neither the queue nor a release' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the signal issue does not name its job, say it holds nothing or name the owner: $(cat "$work/asked")"
+grep -qF -e '- nightly · signal · linux' "$work/asked" && grep -qF -e 'holds neither the queue nor a release' "$work/asked" && grep -qF -e 'owner: the maintainers assign' "$work/asked" || fail "the signal issue does not name its job, say it holds nothing or name the owner: $(cat "$work/asked")"
 grep -qF -e 'run list' "$work/asked" && fail "the signal issue looked up a last green run: $(cat "$work/asked")"
 night KIND=signal FAKE_OPEN=12
 [ $rc -eq 0 ] && grep -q '^issue comment 12 ' "$work/asked" && grep -qF -e 'The signal tests are red in:title' "$work/asked" || fail "a second red signal job did not add to its open issue (status $rc): $out"

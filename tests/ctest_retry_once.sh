@@ -24,6 +24,16 @@ rm -f "$FAKE_LOG"
 FAKE_RC=0 run || fail "a listed test green on retry should pass: $(cat "$work/out")"
 grep -q '^::warning::passed on the second try' "$work/out" || fail "no warning on a green retry"
 grep -qxF -- "--test-dir $work/b -R ^(net_host_back_single|hud_cycle_walk)\$ --timeout 1200" "$FAKE_LOG" || fail "wrong ctest call: $(cat "$FAKE_LOG")"
+# and a line in the job's summary when there is one
+rm -f "$work/summary"
+GITHUB_STEP_SUMMARY=$work/summary FAKE_RC=0 run || fail "a green retry with a summary failed"
+grep -qxF 'Passed on the second try (flaky): net_host_back_single|hud_cycle_walk' "$work/summary" || fail "no summary line: $(cat "$work/summary" 2>/dev/null)"
+
+# more than 3 failed: a break, no retry
+printf '%s\n' '1:net_a' '2:net_b' '3:net_c' '4:net_d' > "$failed"
+rm -f "$FAKE_LOG"
+FAKE_RC=0 run && fail "4 failed tests were retried"
+[ ! -e "$FAKE_LOG" ] || fail "ctest ran again for 4 failed tests"
 
 # listed but red twice: fails
 FAKE_RC=8 run && fail "a test red twice should fail"
@@ -43,6 +53,6 @@ FAKE_RC=0 run && fail "my_net_thing is not ^net_"
 rm -f "$failed"
 FAKE_RC=0 run && fail "no LastTestsFailed.log should fail"
 
-# the real list exists and names the tests that dropped queue groups
-grep -qxF '^net_host_back_single$' "$src/tests/ci/retry-once.txt" || fail "tests/ci/retry-once.txt lost net_host_back_single"
+# the real list takes any test (a pass on the second try opens its issue: tools/flaky_issue.sh)
+grep -qxF '^.+$' "$src/tests/ci/retry-once.txt" || fail "tests/ci/retry-once.txt does not take any test"
 echo "ctest_retry_once: ok"

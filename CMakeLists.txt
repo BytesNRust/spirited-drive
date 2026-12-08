@@ -3341,6 +3341,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(gate_base_runs PROPERTIES TIMEOUT 120)
     add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)
     set_tests_properties(ctest_retry_once PROPERTIES TIMEOUT 60)
+    add_test(NAME flaky_issue COMMAND sh ${CMAKE_SOURCE_DIR}/tests/flaky_issue.sh ${CMAKE_SOURCE_DIR})   # the issue «flaky: <test>» for a pass on the second try (tools/flaky_issue.sh)
+    set_tests_properties(flaky_issue PROPERTIES TIMEOUT 60)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
     set_tests_properties(fetch_pinned PROPERTIES TIMEOUT 120)
     add_test(NAME deb_smoke_offline COMMAND sh ${CMAKE_SOURCE_DIR}/tests/deb_smoke_offline.sh ${CMAKE_SOURCE_DIR})   # an unreachable package mirror does not hold a release
@@ -3447,7 +3449,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
@@ -3619,11 +3621,10 @@ foreach(t IN LISTS TNFS_DOCS_TESTS)
 endforeach()
 # the label `signal`: the tests that start several games that talk to each other (tools/link_loopback.sh) or wait on the wall clock of a loaded runner. They tell us something, but a red one
 # is not proof of a bug, so no blocking run has them (gate.yml and validate.yml run `ctest -LE signal`); the Nightly's job signal runs them alone (`ctest -L signal`) and a red one opens an issue.
-# A test with the lock link_loopback must be here or in TNFS_LOOPBACK_SCRIPT_TESTS (the script's own checks: fake logs and games, no game binary, deterministic): configure stops otherwise.
-set(TNFS_SIGNAL_TESTS
-    net_track_guard_9 net_quit_pause net_quit_host_close net_quit_host_kill net_quit_last_guest net_quit_join_after net_three_pause_quit net_three_guest_kill net_three_lost_join
-    net_kick_lobby net_invite_key_game net_stall_client net_join_typed net_join_typed_key net_host_back_single net_warrior_host_off net_leave_central_client net_leave_central_host
-    net_tiles_walk)
+# The names are in tests/ci/signal.txt (a configure dependency; tools/test_pass_rate.sh reads it without a build). A test with the lock link_loopback must be there or in
+# TNFS_LOOPBACK_SCRIPT_TESTS (the script's own checks: fake logs and games, no game binary, deterministic): configure stops otherwise.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci/signal.txt")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci/signal.txt" TNFS_SIGNAL_TESTS REGEX "^[A-Za-z0-9_.-]+$")
 set(TNFS_LOOPBACK_SCRIPT_TESTS link_loopback_report link_loopback_fresh link_loopback_video link_loopback_joinafter)
 foreach(t IN LISTS TNFS_SIGNAL_TESTS)
     if(TEST ${t})

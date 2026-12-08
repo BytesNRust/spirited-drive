@@ -106,7 +106,7 @@ jobs:
   # Linux, the release build, the CD data as in gate.yml. Not in `result` and continue-on-error: a red one does not turn the night red nor hold a release (tools/gate_release_green.sh reads the
   # run's conclusion); its step red says so, and the job signal-issue opens an issue. The log is public: ctest's own lines only, never --output-on-failure or -V
   signal:
-    name: nightly · signal
+    name: nightly · signal · linux   # the machine word: tools/test_pass_rate.sh reads it
     needs: plan
     if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-24.04
@@ -182,6 +182,31 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: sh tools/red_issue.sh
+
+  # a test that passed on its second try in a release build (tools/ctest_retry_once.sh, in the full Gate, Validate and Nightly Checks) is accepted only together with its issue:
+  # this reads the run's warnings and opens or updates «flaky: <test>» (tools/flaky_issue.sh). It holds nothing: not in `result`. Read-only but for issues; no CD data
+  flaky:
+    name: nightly · flaky
+    needs: [plan, full-gate, checks, validate]
+    if: ${{ always() && needs.plan.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # the run's jobs
+      checks: read    # their warnings
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          persist-credentials: false
+      - name: The issues of the tests that passed on a second try
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: sh tools/flaky_issue.sh
 
   # green only when everything the night ran is green; a night that the plan skipped is green too
   result:

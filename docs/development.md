@@ -37,7 +37,7 @@ A flaky test is one that fails on CI with no change to its own code: a rerun pas
 - Add it to [`tests/ci/flaky.txt`](../tests/ci/flaky.txt) the day it fails: name, first-seen date, the issue or pull request that deals with it, its state and the date to fix or quarantine it by (a week on). `tests/ci_flaky.sh` checks the file's format and that the test exists.
 - **Fixed** means the cause is found and removed, in the test or in the game: a loaded runner is not a cause, a wait that counts yields instead of time is. A fix says what it found, as the commits for `net_runtime` (a leak the Linux sanitizer reports) and `hud_cycle_walk` (a key press the HUD missed) did. Keep the line, state `fixed`, for 14 days after the fix lands, then delete it.
 - **Quarantined** means the test leaves the merge queue's required run and keeps running in the night, with its line in the list (state `quarantined`, a date to fix or delete it by). A quarantine is not a fix: it ends with the test mended or deleted, not left.
-- One retry of a failed test (`tests/ci/retry-once.txt`) is for a test already on this list that waits on the clock of a loaded runner; it does not replace the week.
+- Release builds in CI run a failed test once more (`tests/ci/retry-once.txt`, any test, at most 3 failed at once; sanitizer shards never retry). A pass on the second try is accepted only together with its issue: the Nightly's job `flaky` opens or updates «flaky: <test>» (`tools/flaky_issue.sh`). Two of those within 7 days move the test to the label `signal` in a maintainer's pull request that adds its line here. It does not replace the week.
 
 ## Commits and history
 
