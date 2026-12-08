@@ -1569,7 +1569,7 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     # Several machines' link games in one process (tests/support/link_sim.h): the executable's link files themselves, each machine on its own thread with one
     # baton, on the in-memory network's clock
     find_package(Threads REQUIRED)
-    add_library(tnfs_link_sim STATIC tests/support/link_sim.c game/frontend/link_game.c game/frontend/link_session.c game/frontend/link_central.c
+    add_library(tnfs_link_sim STATIC tests/support/link_sim.c tests/support/link_sim_race.c game/frontend/link_game.c game/frontend/link_session.c game/frontend/link_central.c
         game/frontend/link_messages.c game/frontend/link_race.c)
     target_link_libraries(tnfs_link_sim PUBLIC tnfs_net_sim Threads::Threads)
     target_compile_options(tnfs_link_sim PRIVATE ${TNFS_WARNINGS})

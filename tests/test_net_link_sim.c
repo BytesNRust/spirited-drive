@@ -4,6 +4,7 @@
 
 #include "game/frontend/link_central.h"
 #include "game/frontend/link_game.h"
+#include "game/frontend/link_race.h"
 #include "game/frontend/link_sync.h"
 #include "game/frontend/menu_glue.h"
 #include "game/frontend/frontend.h"
@@ -85,11 +86,16 @@ typedef struct {
     int32_t variant_m, variant_r;
 } Central;
 
+static LinkMenu menu_of(Central *c)
+{
+    return (LinkMenu){ &c->race_type, &c->track, &c->laps, &c->difficulty, &c->net_car, &c->nomercy, &c->tournament, &c->player_car, c->other_car,
+                       &c->variant_m, &c->variant_r };
+}
+
 static void central(int (*leave)(void), int humans_marked)
 {
     Central c = { 0 };
-    const LinkMenu menu = { &c.race_type, &c.track, &c.laps, &c.difficulty, &c.net_car, &c.nomercy, &c.tournament, &c.player_car, c.other_car,
-                            &c.variant_m, &c.variant_r };
+    const LinkMenu menu = menu_of(&c);
     link_central_bind(&menu);
     link_sim_mark("central");
     int16_t humans = 0;
@@ -102,6 +108,51 @@ static void central(int (*leave)(void), int humans_marked)
     if (menu_words.link_lost != 0) link_sim_mark("lost");
 }
 
+/* Control Central's Race, the host's (central_select.c's race_item): the race announced and waited for (link_host_ready); a guest's Central
+ * turns (central.c: link_sync, link_service, link_ready) until the host's stage 1 says it starts. 1 when the race goes ahead */
+static int host_starts(void)
+{
+    Central c = { 0 };
+    const LinkMenu menu = menu_of(&c);
+    link_central_bind(&menu);
+    link_host_ready();
+    link_central_bind(NULL);
+    return menu_words.link_lost == 0;
+}
+
+static int guest_waits_start(void)
+{
+    Central c = { 0 };
+    const LinkMenu menu = menu_of(&c);
+    link_central_bind(&menu);
+    link_sim_mark("central");
+    int ready = 0;
+    while (menu_words.link_lost == 0 && !ready) {
+        link_sync();
+        link_service();
+        ready = link_ready() != 0;
+    }
+    link_central_bind(NULL);
+    return ready;
+}
+
+static void no_chat(void *ctx) { (void)ctx; }
+
+/* central_glue_results.c's cg_drive (the race between link_race_begin and link_race_end), then central_glue_race.c's way back: the others
+ * who left told, and a host whose race ran to its end opens its game again */
+static int race(int frames)
+{
+    link_race_begin(frontend_player_name, no_chat);
+    const int end = link_sim_drive_race(frames);
+    link_race_end();
+    if (end == LINK_SIM_RACE_NONE) return end;
+    link_say_others();
+    if (end == LINK_SIM_RACE_OVER && menu_words.intro_seen != 0 && link_reopen_after_race()) link_sim_mark("reopen");
+    return end;
+}
+
+enum { RACE_FRAMES = 300 };   /* 3 s of race */
+
 /* Back from the game, as frontend.c's back_from_link_game: why, and what the Multiplayer screen says (menu_glue_network.c) */
 static void back(void)
 {
@@ -112,6 +163,8 @@ static void back(void)
 }
 
 /* --- the scripts --- */
+
+static int guest_in_central(void) { return link_sim_marked(GUEST, "central") > 0; }
 
 static void host_waits(void *ctx)
 {
@@ -147,6 +200,21 @@ static void guest_told(void *ctx)
     central(NULL, 0);
     link_sim_mark("banner=%s", link_central_lost_text("Connection Terminated", 0));
     back();
+}
+
+/* the race: the host starts it once its guest is in */
+static void host_races(void *ctx)
+{
+    (void)ctx;
+    host_race();
+    central(guest_in_central, 1);
+    if (host_starts()) race(RACE_FRAMES);
+}
+
+static void guest_races(void *ctx)
+{
+    (void)ctx;
+    if (join_race() && guest_waits_start()) race(RACE_FRAMES);
 }
 
 /* the host's window closed once its guest is in: the others are told it is gone (frontend.c's save_on_close) */
@@ -286,6 +354,30 @@ static void test_keyed_join(void)
     link_sim_stop();
 }
 
+static int both_raced(void *ctx)
+{
+    (void)ctx;
+    return (link_sim_marked(HOST, "race_") && link_sim_marked(GUEST, "race_")) || link_sim_marked(GUEST, "no_") || link_sim_marked(HOST, "lost");
+}
+
+/* a race run to its end, host and guest: both race the same frames and end, the host's game opens again (net_quit_join_after's first half) */
+static void test_race_to_the_end(void)
+{
+    link_sim_start(8, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_races, NULL);
+    const int ran = link_sim_run(both_raced, NULL, 120000);
+    CHECK(ran);
+    CHECK(link_sim_marked(HOST, "race_over") == 1);
+    CHECK(link_sim_marked(GUEST, "race_over") == 1);
+    CHECK(link_sim_marked(HOST, "net_lost") == 0);
+    CHECK(link_sim_marked(GUEST, "net_lost") == 0);
+    CHECK(link_sim_race_inputs(HOST) != 0);
+    CHECK(link_sim_race_inputs(HOST) == link_sim_race_inputs(GUEST));   /* the lockstep: both took both players' words, frame by frame */
+    if (!ran || link_sim_marked(GUEST, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
 int main(void)
 {
     test_determinism();
@@ -293,5 +385,6 @@ int main(void)
     test_host_closed();
     test_host_track_refused();
     test_keyed_join();
+    test_race_to_the_end();
     return TEST_REPORT_GATE("net_link_sim");
 }
