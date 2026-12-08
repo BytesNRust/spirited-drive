@@ -3,7 +3,8 @@
 # The job `result` of pr.yml, the check main requires: green only when every job that had to run on this event ran green. A skip is right only where the workflow means it:
 # a docs-only pull request skips linux and windows (job changes said so) and runs the docs tests instead (job docs, which every other run skips), a push to a branch skips windows (a push to main is Build cache's, main.yml), and owner ok runs on a pull request only. Any other skip, a failure
 # or a cancel is red: a skipped job never passes for a green one.
-# usage: pr_result.sh      from the environment: EVENT (github.event_name), CHANGES, LINUX, WINDOWS, DOCS, OWNER_OK (the jobs' results), DOCS_ONLY (changes' output)
+# A call with linux_only (Candidate, whose Validate tests Windows) skips windows too.
+# usage: pr_result.sh      from the environment: EVENT (github.event_name), LINUX_ONLY (the call's input: true or empty), CHANGES, LINUX, WINDOWS, DOCS, OWNER_OK (the jobs' results), DOCS_ONLY (changes' output)
 set -u
 bad=0
 need() {   # need JOB RESULT WANT: RESULT must be WANT
@@ -20,7 +21,7 @@ else
     lin=success
     doc=skipped
     win=skipped
-    if [ "${EVENT:-}" != push ]; then win=success; fi
+    if [ "${EVENT:-}" != push ] && [ "${LINUX_ONLY:-}" != true ]; then win=success; fi
 fi
 need linux "${LINUX:-}" "$lin"
 need windows "${WINDOWS:-}" "$win"

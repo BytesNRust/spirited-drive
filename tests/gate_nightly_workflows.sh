@@ -137,7 +137,7 @@ done
 # the workflow's jobs of the old required checks are renamed with them: nothing but gate.yml's join is named gate, and nothing else is named result
 # tools/pr_result.sh, the verdict of pr.yml's result
 presult() {   # presult ENV...: pr_result.sh's status in $rc, its words in $out
-    out=$(env -u EVENT -u REF -u CHANGES -u LINUX -u WINDOWS -u DOCS -u OWNER_OK -u DOCS_ONLY "$@" sh "$repo/tools/pr_result.sh" 2>&1)
+    out=$(env -u EVENT -u LINUX_ONLY -u REF -u CHANGES -u LINUX -u WINDOWS -u DOCS -u OWNER_OK -u DOCS_ONLY "$@" sh "$repo/tools/pr_result.sh" 2>&1)
     rc=$?
 }
 presult EVENT=pull_request CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=success
@@ -162,6 +162,14 @@ presult EVENT=push REF=refs/heads/some-branch CHANGES=success DOCS_ONLY=false LI
 [ $rc -eq 1 ] || fail "a branch push that ran windows passed (a job ran that should not have) (status $rc): $out"
 presult EVENT=workflow_dispatch REF=refs/heads/x CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
 [ $rc -eq 0 ] || fail "a run by hand with linux and windows green is red (status $rc): $out"
+presult EVENT=schedule LINUX_ONLY=true CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 0 ] || fail "Candidate's call (linux_only) with linux green is red (status $rc): $out"
+presult EVENT=schedule LINUX_ONLY=true CHANGES=success DOCS_ONLY=false LINUX=skipped WINDOWS=skipped DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 1 ] || fail "Candidate's call (linux_only) with linux skipped passed (status $rc): $out"
+presult EVENT=schedule LINUX_ONLY=true CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=success DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 1 ] || fail "Candidate's call (linux_only) that ran windows passed (a job ran that should not have) (status $rc): $out"
+presult EVENT=schedule CHANGES=success DOCS_ONLY=false LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=skipped
+[ $rc -eq 1 ] || fail "a run that is not linux_only passed with windows skipped (status $rc): $out"
 presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=success WINDOWS=skipped DOCS=skipped OWNER_OK=success
 [ $rc -eq 1 ] || fail "a docs-only pull request that ran linux passed: the jobs must match what the plan said (status $rc): $out"
 presult EVENT=pull_request CHANGES=success DOCS_ONLY=true LINUX=skipped WINDOWS=skipped DOCS=failure OWNER_OK=success
@@ -271,12 +279,24 @@ awk '/^  signal-issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on &
 awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
     fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
 [ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
-# Candidate (candidate.yml): every push to main calls PR and Validate on it (tools/gate_release_green.sh counts its green run for both); one run at a time, and the run in progress is never cancelled
+# Candidate (candidate.yml): every 4 hours (and by hand) calls PR (linux_only) and Validate on main's head (tools/gate_release_green.sh counts its green run for both); one run at a time, and the run in progress is never cancelled
 # (a landing every half hour would cancel every Validate before it ends), only the newest waiting push runs next
 cand=$repo/.github/workflows/$(name candidate_workflow)
-awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  push:$/ { p = 1 } on && /^    branches: \[main\]$/ { b = 1 } END { exit !(p && b) }' "$cand" ||
-    fail "candidate.yml does not run on a push to main"
-grep -vE '^ *#' "$cand" | grep -qE '^  (pull_request|pull_request_target|merge_group|schedule):' && fail "candidate.yml runs on an event other than a push to main or by hand"
+awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  schedule:$/ { s = 1 } on && /^    - cron: .17 \*\/4 \* \* \*./ { c = 1 } on && /^  workflow_dispatch:/ { d = 1 } END { exit !(s && c && d) }' "$cand" ||
+    fail "candidate.yml does not run every 4 hours and by hand"
+grep -vE '^ *#' "$cand" | grep -qE '^  (push|pull_request|pull_request_target|merge_group|workflow_run):' && fail "candidate.yml runs on an event other than its schedule or by hand (the owner chose no push trigger)"
+# its plan (tools/candidate_plan.sh, tests/candidate_plan.sh): a scheduled run with nothing to do (main has not moved, the Macs are busy) cancels itself, and fails if the cancel does not come:
+# a skipped Candidate would be green, and a release counts a green one. Both calls wait for the plan
+awk '/^  plan:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /run: sh tools\/candidate_plan.sh >> "\$\{GITHUB_OUTPUT:\?\}"/ { p = 1 } on && /if: steps.plan.outputs.run != .true./ { i = 1 } on && /gh run cancel "\$RUN_ID"/ { c = 1 } c && on && /^ +exit 1$/ { e = 1 } END { exit !(p && i && c && e) }' "$cand" ||
+    fail "candidate.yml's plan does not run tools/candidate_plan.sh, or a run with nothing to do does not cancel itself and fail"
+for job in checks validate; do
+    awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: .*plan/ { n = 1 } on && /^    if: needs.plan.outputs.run == .true.$/ { i = 1 } END { exit !(n && i) }' "$cand" ||
+        fail "candidate.yml's $job does not wait for the plan, or runs on more than its plan's run=true"
+done
+awk '/^  checks:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      linux_only: true$/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml does not call ${wf_checks} with linux_only (Windows and macOS are Validate's)"
+has "$chk" "      linux_only:"
+[ "$(grep -v '^ *#' "$chk" | grep -c '!inputs.linux_only')" -eq 2 ] || fail "${wf_checks}'s macos and windows do not both skip on linux_only"
+has "$chk" "          LINUX_ONLY: \${{ inputs.linux_only }}"
 awk '/^concurrency:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  group: candidate$/ { g = 1 } on && /^  cancel-in-progress: false/ { c = 1 } END { exit !(g && c) }' "$cand" ||
     fail "candidate.yml's concurrency is not the group candidate with cancel-in-progress: false (cancelling the run in progress lets no run finish on a busy day)"
 has "$cand" "    uses: ./.github/workflows/${wf_checks}"
@@ -288,7 +308,8 @@ grep -v '^ *#' "$cand" | grep -q 'secrets: inherit' && fail "candidate.yml hands
 awk '/^  validate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      slow: false$/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml does not pass slow: false to Validate (its default when called is on: the long net_* scripts are the Nightly's)"
 awk '/^  validate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: read/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml's call of Validate does not grant actions: read (its plan lists runs)"
 awk '/^  checks:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /pull-requests: read/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml's call of ${wf_checks} does not grant pull-requests: read (its job changes asks for it)"
-grep -vE '^ *#' "$cand" | grep -qE 'write' && fail "candidate.yml grants a write permission"
+[ "$(grep -vE '^ *#' "$cand" | grep -c 'write')" -eq 1 ] && awk '/^  plan:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      actions: write/ { f = 1 } END { exit !f }' "$cand" ||
+    fail "candidate.yml grants a write permission other than its plan's actions: write (to cancel its own run)"
 
 # Flaky (flaky.yml): the end of a queue run, of a Validate run by hand or of a Candidate starts it (workflow_run, whatever the run ended in); it opens or updates the issues of the tests that passed on a
 # second try (tools/flaky_issue.sh). The jobs that hold the CD's data never get issues: write: a called workflow cannot have more than its caller grants, and Validate is called by the Nightly and the Candidate

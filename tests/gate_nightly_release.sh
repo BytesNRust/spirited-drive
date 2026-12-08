@@ -33,7 +33,7 @@ release FAKE_CANDIDATE= FAKE_CHECKS=1
 [ $rc -eq 2 ] || fail "an answer that is no count passed for a green Gate (status $rc): $out"
 release FAKE_CANDIDATE=1 FAKE_CHECKS=x
 [ $rc -eq 2 ] || fail "an answer that is no count passed for green Checks (status $rc): $out"
-# a green Candidate (candidate.yml: PR and Validate called on every push to main) holds the Linux release tests and macOS, not the Gate
+# a green Candidate (candidate.yml: PR and Validate called every 4 hours on main's head) holds the Linux release tests and macOS, not the Gate
 release FAKE_QUEUE=1 FAKE_CAND=1
 [ $rc -eq 0 ] || fail "the queue's Gate and a green Candidate are status $rc: $out"
 grep -qF -e "-w ${wf_cand} --branch main --commit $sha --status success" "$work/asked" || fail "gh was not asked for the Candidate's runs on main: $(cat "$work/asked")"
