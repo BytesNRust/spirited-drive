@@ -28,7 +28,7 @@ val=$repo/.github/workflows/${wf_validate}
 [ -f "$val" ] || fail "no .github/workflows/${wf_validate}"
 has "$val" 'name: Validate'
 has "$val" "run-name: \${{ inputs.slow && '${t_validate_slow}' || 'Validate' }}"
-has "$val" 'SLOW: ${{ inputs.slow }}'
+has "$val" 'SLOW: ${{ inputs.slow }}'   # the plan's
 has "$val" 'workflow_dispatch:'
 has "$val" 'workflow_call:'
 has "$val" 'group: validate-${{ github.event_name }}-${{ github.sha }}'
@@ -41,13 +41,18 @@ has "$val" 'shard: [1, 2]'
 has "$val" 'environment: cd-data'
 has "$val" 'runs-on: windows-2025'
 has "$val" 'name: validate · result'
-has "$val" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
-# its job mac: the tests of tests/ci/macos-skip.txt stay out always, with or without slow (read before the `slow` test), and the list says why
+# its job mac: the tests labelled signal stay out in every run (the Nightly's job signal runs them), and the shards balance on the costs less them; the old skip lists are gone
 mac=$(awk '/^  mac:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$val")
-awk '/tests\/ci\/macos-skip.txt/ { m = NR } /if \[ "\$SLOW" != true \]/ { s = NR } END { exit !(m && s && m < s) }' <<EOF || fail "validate.yml's mac does not skip the tests of tests/ci/macos-skip.txt in every run"
-$mac
-EOF
-[ "$(grep -c "^#" "$repo/tests/ci/macos-skip.txt")" -ge 2 ] || fail "tests/ci/macos-skip.txt has no note on what it is for"
+case $mac in *"ctest --test-dir build -I \"\$select\" -LE '^signal\$'"*) ;; *) fail "validate.yml's mac does not leave out the tests labelled signal" ;; esac
+case $mac in *"ctest --test-dir build -N -L '^signal\$' | sh tools/ci_slow_costs.sh"*) ;; *) fail "validate.yml's mac does not balance its shards on the costs less the signal tests" ;; esac
+for f in .github/workflows/${wf_validate} .github/workflows/${wf_gate}; do
+    grep -v '^ *#' "$repo/$f" | grep -qE 'queue-skip-macos-asan|macos-skip.txt|SLOW" != true' && fail "$f still reads a skip list or changes its tests on slow: the label signal replaces them"
+done
+[ ! -e "$repo/tests/ci/macos-skip.txt" ] && [ ! -e "$repo/tests/ci/queue-skip-macos-asan.txt" ] || fail "a skip list the label signal replaced is back in tests/ci"
+# gate.yml's blocking test steps (Linux, macOS) leave out the signal tests too
+has "$gate" "ctest --test-dir build -I \"\$select\" -LE '^signal\$'"
+has "$gate" 'nix develop -c ctest --test-dir build -I "$select" -LE "^($out)\$"'
+has "$gate" '          out=signal'
 [ "$(grep -cE '^  gate:|name: gate$' "$val")" -eq 0 ] || fail "${wf_validate} has a job named gate: main's required check is ${wf_gate}'s"
 
 # its job windows-cd has the CD's data: the environment cd-data and the action first, no upload, no test output, no cache save, original/ deleted in an always() step, ctest's own lines
@@ -65,13 +70,10 @@ awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /nee
 awk '/^  result:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs\.windows-cd\.result.*= skipped/ { f = 1 } END { exit !f }' "$val" || fail "validate.yml's result does not expect windows-cd skipped when the plan skips the jobs"
 printf '%s\n' "$wcd" | grep -qE '^    continue-on-error:' && fail "validate.yml's windows-cd has continue-on-error: it is in result, so a red one must show"
 
-# windows-cd: the long net_* scripts stay out unless `slow` (the Macs' rule), and the tests of tests/ci/windows-skip.txt always, in every run; each skipped name has a reason there
+# windows-cd: the tests labelled signal stay out (the Macs' rule), and the tests of tests/ci/windows-skip.txt, in every run; each skipped name has a reason there
 case $wcd in *'tools/ci_queue_skip.sh tests/ci/windows-skip.txt'*) ;; *) fail "validate.yml's windows-cd does not skip the tests of tests/ci/windows-skip.txt" ;; esac
-case $wcd in *'tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'*) ;; *) fail "validate.yml's windows-cd does not skip the long net_* scripts of tests/ci/queue-skip-macos-asan.txt without slow" ;; esac
+case $wcd in *"set -- -LE '^signal\$'"*) ;; *) fail "validate.yml's windows-cd does not leave out the tests labelled signal" ;; esac
 case $wcd in *'-E "$skip"'*) ;; *) fail "validate.yml's windows-cd does not pass the skipped tests to ctest with -E" ;; esac
-awk '/windows-skip.txt/ { w = NR } /if \[ "\$SLOW" != true \]/ { s = NR } /queue-skip-macos-asan.txt/ { q = NR } END { exit !(w && s && q && w < s && s < q) }' <<EOF || fail "validate.yml's windows-cd skips the long scripts of the queue's list outside the test for no slow, or the Windows list after it"
-$wcd
-EOF
 # the list may be empty (a Windows runner passes every test); a name in it needs its reason
 [ "$(grep -c "^#" "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no note on what it is for"
 

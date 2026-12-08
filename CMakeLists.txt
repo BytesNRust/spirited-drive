@@ -3617,4 +3617,24 @@ foreach(t IN LISTS TNFS_DOCS_TESTS)
         set_property(TEST ${t} APPEND PROPERTY LABELS docs)
     endif()
 endforeach()
+# the label `signal`: the tests that start several games that talk to each other (tools/link_loopback.sh) or wait on the wall clock of a loaded runner. They tell us something, but a red one
+# is not proof of a bug, so no blocking run has them (gate.yml and validate.yml run `ctest -LE signal`); the Nightly's job signal runs them alone (`ctest -L signal`) and a red one opens an issue.
+# A test with the lock link_loopback must be here or in TNFS_LOOPBACK_SCRIPT_TESTS (the script's own checks: fake logs and games, no game binary, deterministic): configure stops otherwise.
+set(TNFS_SIGNAL_TESTS
+    net_track_guard_9 net_quit_pause net_quit_host_close net_quit_host_kill net_quit_last_guest net_quit_join_after net_three_pause_quit net_three_guest_kill net_three_lost_join
+    net_kick_lobby net_invite_key_game net_stall_client net_join_typed net_join_typed_key net_host_back_single net_warrior_host_off net_leave_central_client net_leave_central_host
+    net_tiles_walk)
+set(TNFS_LOOPBACK_SCRIPT_TESTS link_loopback_report link_loopback_fresh link_loopback_video link_loopback_joinafter)
+foreach(t IN LISTS TNFS_SIGNAL_TESTS)
+    if(TEST ${t})
+        set_property(TEST ${t} APPEND PROPERTY LABELS signal)
+    endif()
+endforeach()
+get_property(tnfs_lock_tests DIRECTORY PROPERTY TESTS)
+foreach(t IN LISTS tnfs_lock_tests)
+    get_test_property(${t} RESOURCE_LOCK tnfs_lock)
+    if("link_loopback" IN_LIST tnfs_lock AND NOT t IN_LIST TNFS_SIGNAL_TESTS AND NOT t IN_LIST TNFS_LOOPBACK_SCRIPT_TESTS)
+        message(FATAL_ERROR "${t} takes the lock link_loopback but is not in TNFS_SIGNAL_TESTS (several games at once) nor TNFS_LOOPBACK_SCRIPT_TESTS")
+    endif()
+endforeach()
 message(STATUS "ctest labels: ${tnfs_slow_n} tests are slow (50 s or more in costs-release.txt)")

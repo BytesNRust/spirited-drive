@@ -20,14 +20,14 @@ has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix de
 # the macOS job of pr.yml runs only by hand: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "github.event_name == 'workflow_dispatch' && "
 
-# the long net_* loopback scripts (tests/ci/queue-skip-macos-asan.txt) are left out of the Linux shards of a queue group (gate.yml) and of Validate's macOS shards, and only of those: macOS
-# release, a push to gate-candidate, the night and a run by hand run every test. The list names tests that exist, net_* ones, that cost 60 s or more on those runners.
-skiplist="$repo/tests/ci/queue-skip-macos-asan.txt"
+# the label signal (CMakeLists.txt) replaces the queue's skip list: the games that talk to each other (tools/link_loopback.sh) are in TNFS_SIGNAL_TESTS, each a net_ test, and a test that takes
+# the lock link_loopback without being there (or among the script's own checks) stops the configure
 mac=$repo/.github/workflows/${wf_main}
-[ -f "$skiplist" ] || fail "no tests/ci/queue-skip-macos-asan.txt"
-for name in $(grep -v '^[[:space:]]*#' "$skiplist"); do
-    case $name in net_*) ;; *) fail "the macOS skip list names $name: not a net_ test" ;; esac
-    awk -v n="$name" '$2 == n && $1 + 0 >= 60 { f = 1 } END { exit !f }' "$repo/tests/ci/costs-macos-asan.txt" || fail "$name is not in costs-macos-asan.txt at 60 s or more"
+cm=$repo/CMakeLists.txt
+has "$cm" 'set_property(TEST ${t} APPEND PROPERTY LABELS signal)'
+has "$cm" '"link_loopback" IN_LIST tnfs_lock AND NOT t IN_LIST TNFS_SIGNAL_TESTS AND NOT t IN_LIST TNFS_LOOPBACK_SCRIPT_TESTS'
+for name in $(awk '/^set\(TNFS_SIGNAL_TESTS$/ { on = 1; next } on { print } on && /\)$/ { exit }' "$cm" | tr -d ')'); do
+    case $name in net_*) ;; *) fail "TNFS_SIGNAL_TESTS names $name: not a net_ test" ;; esac
 done
 # macOS leaves the queue (2026-12-03, notes/ci-redesign-2026-12-03.md): the group runs on Linux, so no macOS job (the tests, the Intel pictures) runs for merge_group and the job gate expects them
 # skipped there, and success everywhere else

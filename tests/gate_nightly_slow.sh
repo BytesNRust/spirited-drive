@@ -11,8 +11,9 @@ repo=${1:?usage: gate_nightly_slow.sh REPO}
 [ "$(grep -v '^ *#' "$gate" | grep -c 'queue-skip-macos-asan')" -eq 0 ] || fail "${wf_gate} still names the skip list"
 has "$gate" 'slow: ${{ steps.plan.outputs.slow }}'
 has "$gate" 'if [ "${{ github.event_name }}" = merge_group ] && [ "${{ needs.plan.outputs.slow }}" != true ]; then'
-has "$gate" 'ctest --test-dir build -N -L slow | sh tools/ci_slow_costs.sh'
-has "$gate" '${noslow:+-LE slow}'
+has "$gate" "            out='signal|slow'"
+has "$gate" 'ctest --test-dir build -N -L "^($out)\$" | sh tools/ci_slow_costs.sh'
+has "$gate" '-LE "^($out)\$"'
 # the Linux shards come from the plan (8 sanitizer shards in a queue group, 5 release + 12 sanitizer otherwise), and the build's flags from a step, not from the matrix
 has "$gate" 'matrix: ${{ fromJSON(needs.plan.outputs.matrix'
 has "$gate" 'matrix: ${{ steps.plan.outputs.matrix }}'
