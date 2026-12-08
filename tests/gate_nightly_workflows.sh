@@ -271,13 +271,14 @@ awk '/^  signal-issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on &
 awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
     fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
 [ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
-# Candidate (candidate.yml): every push to main calls PR and Validate on it (tools/gate_release_green.sh counts its green run for both); a newer push cancels the older run
+# Candidate (candidate.yml): every push to main calls PR and Validate on it (tools/gate_release_green.sh counts its green run for both); one run at a time, and the run in progress is never cancelled
+# (a landing every half hour would cancel every Validate before it ends), only the newest waiting push runs next
 cand=$repo/.github/workflows/$(name candidate_workflow)
 awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  push:$/ { p = 1 } on && /^    branches: \[main\]$/ { b = 1 } END { exit !(p && b) }' "$cand" ||
     fail "candidate.yml does not run on a push to main"
 grep -vE '^ *#' "$cand" | grep -qE '^  (pull_request|pull_request_target|merge_group|schedule):' && fail "candidate.yml runs on an event other than a push to main or by hand"
-awk '/^concurrency:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  group: candidate$/ { g = 1 } on && /^  cancel-in-progress: true/ { c = 1 } END { exit !(g && c) }' "$cand" ||
-    fail "candidate.yml's concurrency is not the group candidate with cancel-in-progress (a newer commit of main must stop the older one's run)"
+awk '/^concurrency:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  group: candidate$/ { g = 1 } on && /^  cancel-in-progress: false/ { c = 1 } END { exit !(g && c) }' "$cand" ||
+    fail "candidate.yml's concurrency is not the group candidate with cancel-in-progress: false (cancelling the run in progress lets no run finish on a busy day)"
 has "$cand" "    uses: ./.github/workflows/${wf_checks}"
 has "$cand" "    uses: ./.github/workflows/${wf_validate}"
 has "$chk" "  workflow_call:"

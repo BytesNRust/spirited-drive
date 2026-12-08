@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Candidate: every commit that lands on main gets what a release asks of it besides the Gate (tools/gate_release_green.sh): the release configuration's tests on Linux (pr.yml, called) and the Windows and
 # macOS half with the CD's data (validate.yml, called, slow off). A green run of this workflow on a commit counts for both, so no one has to run PR and Validate by hand before tagging; tools/last_green.sh
-# names the newest commit of main that is green for a release. A newer push to main cancels the run of the older one (concurrency below): only the head is a candidate, and the Macs are not spent on a
-# commit that is already behind. It only calls them: each keeps its own workflow and can still be run by hand.
+# names the newest commit of main that is green for a release. One run at a time (concurrency below): the run in progress finishes, and of the pushes that wait only the newest is run, so the head of main is tested next.
+# It does not cancel the run in progress: with a landing about every half hour and Validate taking 30-75 min, cancelling would let almost no run finish (as macos-main.yml once did). It only calls them: each keeps its own workflow and can still be run by hand.
 # The CD data's two secrets go by name to Validate, as in nightly.yml: they belong to the environment cd-data, which Validate's jobs name themselves, and GitHub gives them to main's jobs only.
 # The jobs that call a workflow grant what that workflow's jobs ask for (a called job cannot have more than its caller's job gives). No job here is named "gate": the check main requires is gate.yml's.
 name: Candidate
@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: candidate
-  cancel-in-progress: true   # the head of main is the candidate: an older commit's run stops when a newer one lands
+  cancel-in-progress: false   # the run in progress finishes; GitHub keeps only the newest waiting run (tests/gate_nightly_workflows.sh fails if this becomes true)
 
 jobs:
   # the release configuration's tests on Linux: pr.yml on a push runs linux (Windows is Validate's, macOS too)
