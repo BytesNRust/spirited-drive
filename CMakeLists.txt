@@ -3340,6 +3340,10 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(local_checks PROPERTIES TIMEOUT 180)
     add_test(NAME gate_candidate COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_candidate.sh ${CMAKE_SOURCE_DIR})
     set_tests_properties(gate_candidate PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+    add_test(NAME last_green COMMAND sh ${CMAKE_SOURCE_DIR}/tests/last_green.sh ${CMAKE_SOURCE_DIR})   # the commit a release tags: main's newest that gate_release_green.sh calls green
+    set_tests_properties(last_green PROPERTIES TIMEOUT 60)
+    add_test(NAME test_pass_rate COMMAND sh ${CMAKE_SOURCE_DIR}/tests/test_pass_rate.sh ${CMAKE_SOURCE_DIR})   # each test's pass rate in CI's job logs, per machine and build
+    set_tests_properties(test_pass_rate PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 endif()
 # tools/menu_walk.sh fails a walk whose WAIT timed out (a stand-in for the game, no game data; skipped without timeout)
 if(UNIX)
@@ -3432,7 +3436,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once fetch_pinned deb_smoke_offline)
+    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
