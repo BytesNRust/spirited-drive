@@ -218,6 +218,11 @@ int light_drive_poll(LightDriveJob *job)
     return 0;
 }
 
+void light_drive_last_line(const LightDriveJob *job, char *out, size_t cap)
+{
+    last_line(&job->run, out, cap);
+}
+
 void light_drive_stop(LightDriveJob *job)
 {
     if (job->state != LIGHT_DRIVE_RUNNING) return;

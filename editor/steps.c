@@ -15,6 +15,7 @@
 #include "app_select.h"
 #include "app_colour.h"
 #include "app_sheet.h"
+#include "light_drive.h"
 #include "ui.h"
 
 #include <math.h>
@@ -31,8 +32,8 @@ int shine_draw_get_soft(void);   /* core/raster/shine_draw.h, not included: its 
 int shine_draw_get_render_scale(void);
 
 static const char *const NAMES[] = { "edit", "undo", "redo", "save", "title", "print", "key", "click", "drag", "width", "race", "race-log", "race-stop", "bank", "drag-near", "problems", "build",
-                                     "shift-click", "cmd-click", "box", "row", "shift-row", "cmd-row", "rotate", "print-sel", "print-profile", "status", "copy", "paste", "mirror-lr", "mirror-fb", "reverse", "curve", "straight", "preview", "curve-block", "curve-fold", "colour-by", "dblclick-road", "print-classes", "sheet", "print-sheet", "sheet-save", "height", "strip", "profile-drag", "print-height", "strip-dblclick", "print-view", "profile-fine", "profile-click", "insert-here", "slope", "slope-rise", "slope-preview", "shift-dblclick", "cmd-dblclick", "lanes", "extend", "extend-end", "print-road", "copy-profile", "paste-profile", "side", "print-mixed", "print-workspace", "open-ws", "dialog-dir", "no-workspace", "panel", "print-panels", "print-menu", "main-menu", "new-track", "new-track-open", "strip-split", "print-strip", "strip-size", "night-light", "night-tint", "night-reset", "print-night", "lights-open", "card-photo", "card-view", "card-backdrop", "card-bd-bottom", "ui-fault", "scan", "add-originals", "open-original", "publish-ask", "publish", "print-original", "masks-print", "masks-changes", "mask-select", "mask-regen", "check-originals", "masks-poll", "repo-ask", "repo-copy", "print-repo", "print-confirm", "poll-wait", "check", "new-car-open", "new-car", "physics-from", "physics-open", "physics-print", "export-open", "export-track", "masks-only", "mask-psd", "print-publish", "light-drive", "drive-stop", "light-weather", "print-drive", "light-bright", "light-tone", "light-lamp", "light-remove", "ui-click", "ui-at", "ui-span", "ui-text", "ui-focus", "print-tunnels", "tunnel-lamps", "sun", "light-print", "light-node", "light-copy", "light-copy-answer", "light-note", "repo-choose", "camera", "car-buttons", "paint-rgb", "paint-print", "psd-wait", "reset-layout", "ui-rect", "light-state", "tweak-make", "tweak-apply", "tweak-status", "tweak-check", "tweak-shown", "tweak-pack", "tweak-list", "tweak-open-row", "settings-open", "fit-report", "masks-reads", "patience", "same-ids", "psd-settle", "stall", "print-bar", "print-messages", "dash-view", "dash-photos", "print-dash", "cut", "select-all", "light-idle", "ui-tip", "print-edit", "print-project", "pan" };
-static const int ARGS[] = { 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0, 2, 3, 0, 0, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 1, 0, 1, 1, 2, 0, 0, 0, 0, 2, 0, 2, 1, 1, 0, 2, 2, 0, 4, 4, 1, 2, 2, 2, 2, 2, 0, 0, 0, 4, 0, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 3, 1, 0, 0, 0, 2, 4, 3, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 2, 0, 0, 0, 2, 3, 0, 0, 4, 1, 0, 0, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 2 };   /* the numbers each takes (key takes its name after the colon) */
+                                     "shift-click", "cmd-click", "box", "row", "shift-row", "cmd-row", "rotate", "print-sel", "print-profile", "status", "copy", "paste", "mirror-lr", "mirror-fb", "reverse", "curve", "straight", "preview", "curve-block", "curve-fold", "colour-by", "dblclick-road", "print-classes", "sheet", "print-sheet", "sheet-save", "height", "strip", "profile-drag", "print-height", "strip-dblclick", "print-view", "profile-fine", "profile-click", "insert-here", "slope", "slope-rise", "slope-preview", "shift-dblclick", "cmd-dblclick", "lanes", "extend", "extend-end", "print-road", "copy-profile", "paste-profile", "side", "print-mixed", "print-workspace", "open-ws", "dialog-dir", "no-workspace", "panel", "print-panels", "print-menu", "main-menu", "new-track", "new-track-open", "strip-split", "print-strip", "strip-size", "night-light", "night-tint", "night-reset", "print-night", "lights-open", "card-photo", "card-view", "card-backdrop", "card-bd-bottom", "ui-fault", "scan", "add-originals", "open-original", "publish-ask", "publish", "print-original", "masks-print", "masks-changes", "mask-select", "mask-regen", "check-originals", "masks-poll", "repo-ask", "repo-copy", "print-repo", "print-confirm", "poll-wait", "check", "new-car-open", "new-car", "physics-from", "physics-open", "physics-print", "export-open", "export-track", "masks-only", "mask-psd", "print-publish", "light-drive", "drive-stop", "light-weather", "print-drive", "light-bright", "light-tone", "light-lamp", "light-remove", "ui-click", "ui-at", "ui-span", "ui-text", "ui-focus", "print-tunnels", "tunnel-lamps", "sun", "light-print", "light-node", "light-copy", "light-copy-answer", "light-note", "repo-choose", "camera", "car-buttons", "paint-rgb", "paint-print", "psd-wait", "reset-layout", "ui-rect", "light-state", "tweak-make", "tweak-apply", "tweak-status", "tweak-check", "tweak-shown", "tweak-pack", "tweak-list", "tweak-open-row", "settings-open", "fit-report", "masks-reads", "patience", "same-ids", "psd-settle", "stall", "print-bar", "print-messages", "dash-view", "dash-photos", "print-dash", "cut", "select-all", "light-idle", "ui-tip", "print-edit", "print-project", "pan", "drive-ready", "layout-settled" };
+static const int ARGS[] = { 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0, 2, 3, 0, 0, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 1, 0, 1, 1, 2, 0, 0, 0, 0, 2, 0, 2, 1, 1, 0, 2, 2, 0, 4, 4, 1, 2, 2, 2, 2, 2, 0, 0, 0, 4, 0, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 3, 1, 0, 0, 0, 2, 4, 3, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 2, 0, 0, 0, 2, 3, 0, 0, 4, 1, 0, 0, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 1 };   /* the numbers each takes (key takes its name after the colon) */
 
 static int known(const char *name)
 {
@@ -588,6 +589,8 @@ static int at_once(App *a, const char *name, const double *arg)
     if (strncmp(name, "stall:", 6) == 0) return SDL_Delay((Uint32)arg[0]), 1;   /* stall:MS: this frame takes MS more, as a frame of a loaded machine can: for what must not depend on how long one takes */
     if (strncmp(name, "patience:", 9) == 0) return 2;   /* by_frames: it has the Steps */
     if (strncmp(name, "light-idle:", 11) == 0) return 2;   /* by_frames: N frames at most for the Track light window to have no photo running or due */
+    if (strncmp(name, "drive-ready:", 12) == 0) return 2;   /* by_frames: N frames at most for the test drive's game to be up with the last edit */
+    if (strncmp(name, "layout-settled:", 15) == 0) return 2;   /* by_frames: N frames at most for Reset layout's rebuild and its file */
     if (strncmp(name, "psd-wait:", 9) == 0) return 2;   /* by_frames: N frames for a Convert PSD to run, then its words */
     if (strncmp(name, "psd-settle:", 11) == 0) return 2;   /* by_frames: N frames at most for the window to have nothing to convert */
     if (strncmp(name, "poll-wait:", 10) == 0) return 2;   /* by_frames: the window runs S seconds, the panel's poll looking at the PSDs as it does when open */
@@ -820,6 +823,23 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
         if (p + 1 < (int)arg[0] && !idle) return SDL_Delay(5), 1;
         fprintf(stdout, "light-idle: %s after %d frames\n", idle ? "idle" : "busy", p), fflush(stdout);
         return 0;
+    }
+    if (strncmp(name, "drive-ready:", 12) == 0) {   /* drive-ready:N: ends when the test drive's game has said a line (it is up) and the drive's copy has the window's last edit, at most N frames; "drive-ready: ready after F frames: <its last line>", or "drive-ready: not ready after N frames" and the run fails */
+        const LightDriveJob *d = &a->light.drive;
+        char said[160];
+        light_drive_last_line(d, said, sizeof said);
+        const int ready = d->state == LIGHT_DRIVE_RUNNING && said[0] != '\0' && a->light.drive_serial == a->light.edit_serial;
+        if (!ready && p + 1 < (int)arg[0]) return SDL_Delay(5), 1;
+        if (ready) fprintf(stdout, "drive-ready: ready after %d frames: %s\n", p, said);
+        else fprintf(stdout, "drive-ready: not ready after %d frames\n", p + 1), s->failed = 1;
+        return fflush(stdout), 0;
+    }
+    if (strncmp(name, "layout-settled:", 15) == 0) {   /* layout-settled:N: ends when Reset layout (Window menu, --reset-layout) has rebuilt the dock and written the layout file, at most N frames; "layout: settled after F frames", or "layout: not settled after N frames" and the run fails */
+        const int settled = p >= 1 && !ui_layout_busy();
+        if (!settled && p + 1 < (int)arg[0]) return SDL_Delay(5), 1;
+        if (settled) fprintf(stdout, "layout: settled after %d frames\n", p);
+        else fprintf(stdout, "layout: not settled after %d frames\n", p + 1), s->failed = 1;
+        return fflush(stdout), 0;
     }
     if (strncmp(name, "psd-wait:", 9) == 0) {   /* psd-wait:N: ends when a Convert PSD has run and has its words, at most N frames and at most PSD_WAIT_SECONDS of the clock (a window at rest draws twice a second: N frames can be minutes); then "psd: busy|idle: <the last Convert PSD's words>" (the status line is the last thing said, so it is not enough) */
         static Uint64 from;

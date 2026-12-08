@@ -287,6 +287,11 @@ void ui_reset_layout(void)
     g_reset_in = RESET_AFTER_FRAMES;
 }
 
+int ui_layout_busy(void)
+{
+    return g_reset_in > 0 || g_save_in > 0 ? 1 : 0;
+}
+
 void ui_model_orbit(double yaw, double pitch, int dist)
 {
     model_panel_preset(yaw, pitch, dist);
