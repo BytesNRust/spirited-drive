@@ -6,6 +6,10 @@
 #include "game/platform/platform.h"
 #include "game/race/input_queue.h"
 #include "game/race/input_tick.h"
+#include "game/frontend/net_return.h"
+#include "game/race/race_link.h"
+#include "game/race/race_menu.h"
+#include "game/race/race_schedule.h"
 #include "game/race/race_state.h"
 #include "game/viewer/track_viewer.h"
 
@@ -15,21 +19,25 @@ enum {
     INPUTS = 2, SCHEDULE = 3, SCHEDULE_SIZE = 8,   /* the race's message kinds (drive_run.c) */
     FRAME_MS = 10,                                 /* a frame's time: the drive's 100 Hz ticks */
     TIMER = 1000,                                  /* 004bb8d8 well past 500: the idle count runs (input_tick.h) */
-    IDLE_WORD = 0x07a0                             /* steering centred, the pedals at rest */
+    IDLE_WORD = 0x07a0,                            /* steering centred, the pedals at rest */
+    QUIT_AFTER_MS = 1000                           /* a player's time in the pause menu before it ends the game */
 };
 
-/* a machine's drive: what the drive keeps of a link race (drive_input, drive_link_run) */
+/* a machine's drive: what the drive keeps of a link race (drive_input, drive_run.c's run and its 004fb78c) */
 typedef struct {
     int on;                        /* the link set (track_viewer_drive_link) and not run yet */
     int running;                   /* the race runs: its messages are taken */
     TrackViewerLink link;
+    RaceState race;                /* the race's words the lockstep reads and writes; no cars */
+    HudState hud;
     InputQueue queues[INPUT_QUEUES];
-    PlayerRecord records[RACE_PLAYERS];
-    int32_t launch_ready[RACE_PLAYERS];
-    int32_t late, w4fb78c, w78c_messages, store_clock, replay_due, wait_ticks, ticks, notice_on, notice_until;
-    int16_t dropped;
-    int lost_notices, schedules;
-    uint32_t polls, inputs;        /* the words this machine read, and a hash of every player's word each frame took */
+    RaceScheduled sched[RACE_SCHEDULE_SLOTS];
+    int32_t late, w4fb78c, w78c_messages, store_clock, replay_due, wait_ticks, ticks, timer, notice_on, notice_until;
+    uint32_t steer;                /* this machine's seeded steering: each player's own words */
+    int quits;                     /* this machine's player ends the game from the pause menu */
+    int frames;                    /* frames run */
+    uint32_t inputs;               /* a hash of every player's word each frame took */
+    uint32_t frame_hash[LINK_SIM_RACE_FRAMES];   /* the hash after each frame */
 } Drive;
 
 static Drive drives[LINK_SIM_NODES + 1];   /* by node: each machine's own, as nodes[] */
@@ -43,6 +51,8 @@ void track_viewer_drive_link(const TrackViewerLink *link)
     Drive *d = own();
     memset(d, 0, sizeof *d);
     d->link = *link, d->on = 1;
+    d->steer = (uint32_t)link_sim_seed() * 2654435761u ^ (uint32_t)(link->slot + 1) * 0x9e3779b9u;
+    if (d->steer == 0) d->steer = 1;
 }
 
 static void send(void *ctx, int32_t to, const int16_t *words, int32_t size)
@@ -50,22 +60,14 @@ static void send(void *ctx, int32_t to, const int16_t *words, int32_t size)
     (void)ctx;
     own()->link.send(to, words, size);
 }
-static void lock(void *ctx, uint32_t l) { (void)ctx, (void)l; }
-static int16_t slot_of(void *ctx, uint32_t from) { (void)ctx; return own()->link.slot_of(from); }
 
-/* drive_run.c's: kind 2 the inputs, kind 3 the pause menu's schedule (counted: no machine here pauses) */
+/* drive_run.c's track_viewer_drive_message: game/race/race_link.c's */
 void track_viewer_drive_message(int16_t kind, uint32_t from, const uint8_t *data, int32_t size)
 {
     Drive *d = own();
     if (!d->running) return;
-    if (kind == INPUTS && size >= (d->link.host != 0 ? 4 : 2 + 2 * d->link.humans)) {
-        InputMessageWords m = { 0, { 1, 0, d->link.host, d->link.slot, 0, 0 }, d->late, d->w78c_messages, d->replay_due * 2, (int16_t)d->link.humans };
-        static const InputMessageOps ops = { NULL, lock, lock, slot_of };
-        input_on_round(&ops, d->queues, &m, from, data, d->link.lost);
-        d->late = m.late, d->w78c_messages = m.w4fb78c, d->replay_due = m.w4c5598 / 2;
-    } else if (kind == SCHEDULE && size >= SCHEDULE_SIZE) {
-        d->schedules++;
-    }
+    const RaceLinkMessage m = { &d->link, d->queues, &d->late, &d->w78c_messages, &d->replay_due, d->sched };
+    race_link_message(&m, &d->race, kind, from, data, size);
 }
 
 /* drive_run.c's drive_link_stand_in: the player stood in, sent round */
@@ -74,7 +76,7 @@ static void stand_in(int16_t player)
     Drive *d = own();
     const InputStandInWords w = { 1, 0, 1, d->link.slot, d->link.host };
     const InputSendOps ops = { NULL, send };
-    if (player >= 0 && player < RACE_PLAYERS) input_stand_in(player, d->link.stand_ins, d->records, &w, &ops);
+    if (player >= 0 && player < RACE_PLAYERS) input_stand_in(player, d->link.stand_ins, d->race.players, &w, &ops);
 }
 
 static int32_t linked(void *ctx, int32_t player)
@@ -84,76 +86,151 @@ static int32_t linked(void *ctx, int32_t player)
     return !(d->link.lost_guests != NULL && player > 0 && player < RACE_PLAYERS && d->link.lost_guests[player] != 0);
 }
 
-/* --- a frame: drive_input.c's link_tick --- */
+/* --- the pause menu: drive_pause.c's schedule, drive_menu.c's ops around game/race/race_menu.c, nothing drawn --- */
 
 typedef struct {
     Drive *d;
-    InputWords words;
-    InputTickWords *tick;
-    uint32_t wait_ms;
-    int32_t waits, idle;
-} Frame;
+    RaceMenuWorld *w;
+    uint32_t stood_in;             /* the players stood in when the menu opened */
+    uint32_t opened_ms;
+} Menu;
 
-/* each machine steers its own way, so the hash of the words taken shows every machine took every player's same words */
+static uint32_t stood_in_now(const TrackViewerLink *l)
+{
+    uint32_t bits = 0;
+    for (int32_t p = 0; p < RACE_PLAYERS; p++)
+        if (l->stand_ins[1 + p] != 0) bits |= 1u << p;
+    return bits;
+}
+static void link_out(const Menu *c)
+{
+    *c->d->link.stage_flag = c->w->unknown_50a5b6;
+    if (c->w->dropped != 0) *c->d->link.lost = c->w->dropped;
+}
+static void link_in(const Menu *c)
+{
+    c->w->unknown_50a5b6 = *c->d->link.stage_flag;
+    if (*c->d->link.lost != 0) c->w->dropped = *c->d->link.lost;
+    if ((stood_in_now(&c->d->link) & ~c->stood_in) != 0) c->w->port_release = 1;
+}
+
+static void menu_call(void *ctx, uint32_t address)
+{
+    const Menu *c = ctx;
+    if (address == 0x4104d0) link_out(c), c->d->link.sync(), link_in(c), platform_sleep_ms(FRAME_MS);   /* the loop's network poll */
+    else if (address == 0x446284) link_out(c), c->d->link.host_ready(), link_in(c);                     /* the host's start again */
+}
+static void menu_sounds(void *ctx, RaceMenuSounds which) { (void)ctx, (void)which; }
+static int16_t menu_kept(void *ctx) { return (void)ctx, 0; }
+static void menu_fill(void *ctx, uint32_t address, uint8_t *palette) { (void)ctx, (void)address, (void)palette; }
+static void menu_fade(void *ctx, int32_t first, int32_t count) { (void)ctx, (void)first, (void)count; }
+static void menu_set_palette(void *ctx, uint32_t address, const uint8_t *palette) { (void)ctx, (void)address, (void)palette; }
+static void menu_mode(void *ctx, int32_t width, int32_t height, int32_t bits) { (void)ctx, (void)width, (void)height, (void)bits; }
+static void menu_clip(void *ctx, int32_t l, int32_t t, int32_t r, int32_t b) { (void)ctx, (void)l, (void)t, (void)r, (void)b; }
+static void menu_surface_free(void *ctx, uint32_t surface) { (void)ctx, (void)surface; }
+static uint32_t menu_surface_new(void *ctx, int32_t width, int32_t height) { return (void)ctx, (void)width, (void)height, 0; }
+static void menu_surface(void *ctx, uint32_t surface) { (void)ctx, (void)surface; }
+static void menu_pointer_to(void *ctx, int16_t x, int16_t y) { (void)ctx, (void)x, (void)y; }
+static void menu_music(void *ctx, const char *name) { (void)ctx, (void)name; }
+static uint8_t *menu_load(void *ctx, const char *name) { return (void)ctx, (void)name, NULL; }
+static uint32_t menu_load_inventory(void *ctx, const char *name) { return (void)ctx, (void)name, 0; }
+static void menu_unload(void *ctx, uint8_t *bank) { (void)ctx, (void)bank; }
+static void menu_palette(void *ctx, uint8_t *to, const uint8_t *from, int16_t count) { (void)ctx, (void)to, (void)from, (void)count; }
+static void menu_number(void *ctx, uint32_t address, int32_t value) { (void)ctx, (void)address, (void)value; }
+static int32_t menu_inside(void *ctx, int16_t l, int16_t r, int16_t t, int16_t b) { return (void)ctx, (void)l, (void)r, (void)t, (void)b, 0; }
+static int16_t menu_chat(void *ctx) { return ((const Menu *)ctx)->d->link.any_ready(); }
+static void menu_blit_own(void *ctx, const uint8_t *shape) { (void)ctx, (void)shape; }
+static void menu_blit_at(void *ctx, const uint8_t *shape, int32_t x, int32_t y) { (void)ctx, (void)shape, (void)x, (void)y; }
+/* the right button (Quit) a second after the menu opened, as a player takes its time */
+static int16_t menu_buttons(void *ctx)
+{
+    const Menu *c = ctx;
+    return c->d->quits && platform_ticks_ms() - c->opened_ms >= QUIT_AFTER_MS ? 2 : 0;
+}
+static int32_t menu_ticks(void *ctx) { return (void)ctx, 1; }
+static uint16_t menu_key(void *ctx) { return (void)ctx, 0; }
+static int16_t menu_ask(void *ctx, const char *question) { return (void)ctx, (void)question, 1; }   /* "End game ?": Yes */
+static void menu_notice(void *ctx, const char *text, int32_t time) { (void)ctx, (void)time, link_sim_mark("notice=%s", text); }
+static void menu_net_send(void *ctx, int32_t to)
+{
+    const Menu *c = ctx;
+    link_out(c), c->d->link.deadline(to), link_in(c);
+}
+static int32_t menu_net_wait(void *ctx, int32_t what)
+{
+    const Menu *c = ctx;
+    link_out(c);
+    const int32_t r = c->d->link.wait(what);
+    link_in(c);
+    return r;
+}
+static void menu_take(void *ctx, int32_t kind) { (void)ctx, (void)kind; }
+static void menu_view_screen(void *ctx, int32_t a, int32_t b) { (void)ctx, (void)a, (void)b; }
+
+/* drive_menu_run: the world from the race, the menu, back to the race; a player who ended the game is told so (net_return_quit) */
+static void menu_run(Drive *d)
+{
+    RaceMenuWorld w;
+    memset(&w, 0, sizeof w);
+    w.playback = d->race.playback, w.dropped = d->race.dropped, w.unknown_4fbb0c = d->link.host, w.net_game = 1;
+    w.unknown_50a5b6 = *d->link.stage_flag, w.mouse_on = d->quits;
+    Menu c = { d, &w, stood_in_now(&d->link), platform_ticks_ms() };
+    const RaceMenuOps ops = { &c, menu_call, menu_sounds, menu_kept, menu_fill, menu_fade, menu_set_palette, menu_mode, menu_clip,
+                              menu_surface_free, menu_surface_new, menu_surface, menu_surface, menu_pointer_to, menu_music, menu_load,
+                              menu_load_inventory, menu_unload, menu_palette, menu_number, menu_inside, menu_chat, menu_blit_own,
+                              menu_blit_at, menu_buttons, menu_ticks, menu_key, menu_ask, menu_notice, menu_net_send, menu_net_wait,
+                              menu_take, menu_view_screen };
+    link_sim_mark("menu");
+    race_menu(&w, &ops);
+    link_out(&c);
+    if (w.port_player_quit != 0) net_return_quit();
+    d->race.dropped = w.dropped;
+    link_sim_mark("menu_end");
+}
+
+static void schedule_call(void *ctx, int which)
+{
+    if (which == RACE_SCHEDULE_MENU) menu_run(ctx);
+}
+
+/* drive_pause.c's set: the pause menu asked for (Esc), sent to the others to open with it 8 frames on */
+static void pause_asked(Drive *d)
+{
+    const InputSendOps ops = { NULL, send };
+    const RaceScheduleWords w = { 1, d->link.host, d->race.playback };
+    link_sim_mark("paused");
+    race_schedule_set(&ops, d->sched, &w, (int16_t)d->race.tick, RACE_SCHEDULE_MENU, 0);
+}
+
+/* --- a frame: drive_input.c's link_tick, game/race/race_link.c's --- */
+
+/* each player steers its own seeded way (xorshift32), the pedals and the steering bits only, so equal hashes mean every machine took
+ * every player's same words */
 static uint32_t read_word(void *ctx)
 {
-    Drive *d = ((Frame *)ctx)->d;
-    return IDLE_WORD ^ ((uint32_t)(d->link.slot + 1) << 12) ^ (d->polls++ & 0x1f);
+    Drive *d = ctx;
+    d->steer ^= d->steer << 13, d->steer ^= d->steer >> 17, d->steer ^= d->steer << 5;
+    return IDLE_WORD ^ (d->steer & 0x3f);
 }
-static void put_word(void *ctx, int32_t player, int32_t word)
-{
-    Frame *f = ctx;
-    input_put(&f->d->queues[player], (int16_t)word, &f->words);
-}
-static void store(void *ctx)
-{
-    Frame *f = ctx;
-    const InputSendOps ops = { NULL, send };
-    input_store(f->d->queues, &f->d->store_clock, f->d->link.humans, f->d->link.stand_ins + 1, &ops);
-}
-static void poll_send(void *ctx, int32_t to, const int16_t *words, int32_t size) { send(ctx, to, words, size); }
-static int take_word(void *ctx, int32_t player, uint32_t *control, int32_t slot)
-{
-    Frame *f = ctx;
-    return input_take(&f->d->queues[player], control, slot, &f->words);
-}
-static void no_call(void *ctx) { (void)ctx; }
-static void wait_service(void *ctx)   /* drive_input.c's link_wait */
-{
-    Frame *f = ctx;
-    if (f->waits++ == 0 || f->tick->idle != f->idle) f->wait_ms = platform_ticks_ms();
-    f->d->link.service();
-    if (*f->d->link.lost != 0) f->tick->dropped = *f->d->link.lost;
-    platform_sleep_ms(1);
-    f->tick->idle = f->idle = (int32_t)((platform_ticks_ms() - f->wait_ms) / FRAME_MS);
-}
-static void notice_lost(void *ctx)
-{
-    Frame *f = ctx;
-    if (f->d->lost_notices++ == 0) link_sim_mark("net_lost");
-}
-static void drop(void *ctx, int16_t player) { ((Frame *)ctx)->d->link.drop(player); }
+
+static uint32_t now_ms(void) { return platform_ticks_ms(); }
+static void sleep_ms(uint32_t ms) { platform_sleep_ms(ms); }
 
 static void frame(Drive *d)
 {
-    const TrackViewerLink *l = &d->link;
-    l->service();
-    Frame f = { d, { 1, 0, l->host, l->slot, 0, 0 }, NULL, 0, 0, 0 };
-    const InputPollOps poll = { &f, read_word, poll_send, put_word, store };
-    InputPollWords pw = { 0, 1, l->slot, l->host, d->late, 0 };
-    input_poll(&poll, &pw);
-    d->late = pw.late;
-    if (*l->lost != 0) d->dropped = *l->lost;
-    InputTickWords tw = { l->humans, 0, TIMER, d->ticks, d->notice_on, d->notice_until, 0, 1, d->dropped, 1, l->host, l->slot, 0 };
-    f.tick = &tw;
-    const InputTickOps tick = { &f, take_word, no_call, wait_service, no_call, notice_lost, no_call, drop };
-    uint32_t inputs[RACE_PLAYERS] = { 0 };
-    input_tick(&tick, &tw, d->ticks, d->queues, inputs, l->stand_ins + 1, d->records, d->launch_ready);
-    d->ticks += 2;
-    for (int i = 0; i < l->humans; i++) d->inputs = (d->inputs ^ inputs[i]) * 16777619u;   /* FNV-1a's prime */
-    d->notice_on = tw.notice_on, d->notice_until = tw.notice_until;
-    d->dropped = tw.dropped;
-    if (d->dropped != 0) *l->lost = d->dropped;
+    const RaceScheduleOps sched = { d, schedule_call };
+    race_schedule_run(&sched, d->sched, (int16_t)d->race.tick);   /* drive_pause_frame, before the tick */
+    if (d->race.dropped != 0) return;
+    const RaceLinkTick t = { d->queues, d->link.stand_ins, &d->link, &d->ticks, &d->store_clock, &d->late, &d->timer, &d->hud,
+                             &d->notice_on, &d->notice_until, d, read_word, now_ms, sleep_ms };
+    const uint32_t word0 = race_link_tick(&t, &d->race);   /* player 0's; the others' in race.inputs */
+    d->race.tick += 2;
+    uint32_t h = d->inputs;
+    for (int32_t i = 0; i < d->race.humans && i < RACE_PLAYERS; i++)
+        h = (h ^ (i == 0 ? word0 : d->race.inputs[i])) * 16777619u;   /* FNV-1a's prime */
+    d->inputs = h;
+    if (d->frames < LINK_SIM_RACE_FRAMES) d->frame_hash[d->frames] = h;
+    d->frames++;
 }
 
 /* --- the drive --- */
@@ -164,11 +241,24 @@ static void frame(Drive *d)
 static int wait_stage(Drive *d, int32_t stage)
 {
     if (d->link.wait(stage) != 0) return 1;
-    *d->link.lost = 1, d->dropped = 1;
+    *d->link.lost = 1, d->race.dropped = 1;
     return 0;
 }
 
-int link_sim_drive_race(int frames)
+/* the hold: the whole loop asleep (the transport too), or only the frames, the transport served */
+static void hold_for(const Drive *d, const LinkSimHold *hold)
+{
+    link_sim_mark(hold->serviced ? "silent" : "stalled");
+    if (!hold->serviced) {
+        platform_sleep_ms(hold->ms);
+        return;
+    }
+    for (uint32_t t = 0; t < hold->ms && *d->link.lost == 0; t += FRAME_MS) d->link.service(), platform_sleep_ms(FRAME_MS);
+}
+
+int link_sim_drive_race(int frames) { return link_sim_drive_race_held(frames, NULL); }
+
+int link_sim_drive_race_held(int frames, const LinkSimHold *hold)
 {
     Drive *d = own();
     if (!d->on) return LINK_SIM_RACE_NONE;
@@ -179,8 +269,9 @@ int link_sim_drive_race(int frames)
     entry.automatic = 1;
     uint32_t seed = 1, flags = 0;
     if (l->exchange(&entry, NULL, &d->wait_ticks, &seed, &flags) == NULL || *l->lost != 0) return LINK_SIM_RACE_DROPPED;
+    d->race.humans = l->humans, d->race.player = l->slot, d->race.playback = 1, d->timer = TIMER;
     d->running = 1;
-    l->racing(d->queues, d->records, stand_in);
+    l->racing(d->queues, d->race.players, stand_in);
     if (wait_stage(d, 6)) {
         for (int i = 0; i < l->humans; i++) {
             input_queue_reset(&d->queues[i], &d->late, &d->w4fb78c);
@@ -190,17 +281,32 @@ int link_sim_drive_race(int frames)
         d->replay_due /= 2;
         const InputStandInStartWords w = { l->host, 1, l->humans, l->humans };
         const InputStandInStartOps ops = { NULL, send, linked };
-        input_stand_in_start(l->stand_ins, d->records, &w, &ops);
+        input_stand_in_start(l->stand_ins, d->race.players, &w, &ops);
         if (wait_stage(d, 7)) l->deadline(-1), wait_stage(d, 8);
     }
     link_sim_mark("racing");
-    for (int n = 0; n < frames && d->dropped == 0; n++) frame(d), platform_sleep_ms(FRAME_MS);
-    for (int n = 0; n < d->wait_ticks + 2 && d->dropped == 0; n++) l->service(), platform_sleep_ms(FRAME_MS);
+    for (int n = 0; n < frames && d->race.dropped == 0; n++) {
+        if (hold != NULL && n == hold->at && hold->quit) d->quits = 1, pause_asked(d);
+        else if (hold != NULL && n == hold->at) hold_for(d, hold);
+        frame(d), platform_sleep_ms(FRAME_MS);
+    }
+    for (int n = 0; n < d->wait_ticks + 2 && d->race.dropped == 0; n++) l->service(), platform_sleep_ms(FRAME_MS);
     l->racing(NULL, NULL, NULL);
     d->running = 0;
-    link_sim_mark(d->dropped != 0 ? "race_dropped" : "race_over");
-    return d->dropped != 0 ? LINK_SIM_RACE_DROPPED : LINK_SIM_RACE_OVER;
+    link_sim_mark(d->race.dropped != 0 ? "race_dropped" : "race_over");
+    return d->race.dropped != 0 ? LINK_SIM_RACE_DROPPED : LINK_SIM_RACE_OVER;
 }
 
-int link_sim_race_schedules(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].schedules : 0; }
+int link_sim_race_schedules(int n)
+{
+    if (n < 1 || n > LINK_SIM_NODES) return 0;
+    int count = 0;
+    for (int i = 0; i < RACE_SCHEDULE_SLOTS; i++) count += drives[n].sched[i].frame != 0;
+    return count;
+}
 uint32_t link_sim_race_inputs(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].inputs : 0; }
+int link_sim_race_frames(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].frames : 0; }
+uint32_t link_sim_race_frame_hash(int n, int frame)
+{
+    return n >= 1 && n <= LINK_SIM_NODES && frame >= 0 && frame < LINK_SIM_RACE_FRAMES && frame < drives[n].frames ? drives[n].frame_hash[frame] : 0;
+}

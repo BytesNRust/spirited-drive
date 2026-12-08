@@ -140,18 +140,34 @@ static void no_chat(void *ctx) { (void)ctx; }
 
 /* central_glue_results.c's cg_drive (the race between link_race_begin and link_race_end), then central_glue_race.c's way back: the others
  * who left told, and a host whose race ran to its end opens its game again */
-static int race(int frames)
+static int race_held(int frames, const LinkSimHold *hold)
 {
+    Central c = { 0 };   /* the race runs inside Control Central, its link menu bound (central_glue.c): the pause menu's link_sync reads it */
+    const LinkMenu menu = menu_of(&c);
+    link_central_bind(&menu);
     link_race_begin(frontend_player_name, no_chat);
-    const int end = link_sim_drive_race(frames);
+    const int end = link_sim_drive_race_held(frames, hold);
     link_race_end();
+    link_central_bind(NULL);
     if (end == LINK_SIM_RACE_NONE) return end;
     link_say_others();
     if (end == LINK_SIM_RACE_OVER && menu_words.intro_seen != 0 && link_reopen_after_race()) link_sim_mark("reopen");
     return end;
 }
 
+static int race(int frames) { return race_held(frames, NULL); }
+
 enum { RACE_FRAMES = 300 };   /* 3 s of race */
+
+/* every frame of two machines' races took the same words: as many frames, each frame's hash the same */
+static int same_frames(int a, int b)
+{
+    const int frames = link_sim_race_frames(a);
+    if (frames <= 0 || frames != link_sim_race_frames(b)) return 0;
+    for (int f = 0; f < frames && f < LINK_SIM_RACE_FRAMES; f++)
+        if (link_sim_race_frame_hash(a, f) != link_sim_race_frame_hash(b, f)) return 0;
+    return 1;
+}
 
 /* Back from the game, as frontend.c's back_from_link_game: why, and what the Multiplayer screen says (menu_glue_network.c) */
 static void back(void)
@@ -221,6 +237,12 @@ static int guest_raced(void *ctx)
 }
 
 static void host_races(void *ctx) { host_raced(ctx); }
+
+/* a guest whose race is held once (ctx: its LinkSimHold) */
+static void guest_races_held(void *ctx)
+{
+    if (join_race() && guest_waits_start()) race_held(RACE_FRAMES, ctx);
+}
 static void guest_races(void *ctx) { guest_raced(ctx); }
 
 /* after the race: a guest's way back when its race was cut, or Control Central again (net_quit_join_after's guest stays in the game) */
@@ -244,6 +266,18 @@ static void late_joins(void *ctx)
     (void)ctx;
     while (link_sim_marked(HOST, "reopen") == 0) platform_sleep_ms(10);
     if (join_race()) central(NULL, 0);
+}
+
+/* a guest that opens the pause menu 1 s into the race and ends the game from it (End game ?, Yes): its race cut, the link closed as the front end
+ * closes it after Control Central (frontend_loop.c), and back on the Multiplayer screen */
+static void guest_quits(void *ctx)
+{
+    (void)ctx;
+    static const LinkSimHold quit = { .at = 100, .quit = 1 };
+    if (!join_race() || !guest_waits_start()) return;
+    race_held(RACE_FRAMES, &quit);
+    link_close();
+    back();
 }
 
 /* the host's window closed during the race (frontend.c's save_on_close): a second of it, then link_close, as the game does before it ends */
@@ -415,7 +449,8 @@ static void test_race_to_the_end(void)
     CHECK(link_sim_marked(HOST, "net_lost") == 0);
     CHECK(link_sim_marked(GUEST, "net_lost") == 0);
     CHECK(link_sim_race_inputs(HOST) != 0);
-    CHECK(link_sim_race_inputs(HOST) == link_sim_race_inputs(GUEST));   /* the lockstep: both took both players' words, frame by frame */
+    CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
+    CHECK(same_frames(HOST, GUEST));   /* the lockstep: both took both players' words, frame by frame */
     if (!ran || link_sim_marked(GUEST, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST);
     link_sim_stop();
 }
@@ -522,7 +557,7 @@ static int three_one_killed(uint64_t seed, LinkSimScript host, LinkSimScript oth
     CHECK(link_sim_marked(HOST, "mark:net_others=") == 1);
     CHECK(link_sim_marked(HOST, "mark:net_others=Guest") == 1);
     CHECK(link_sim_marked(GUEST2, "mark:net_others=") == 1);
-    CHECK(link_sim_race_inputs(HOST) == link_sim_race_inputs(GUEST2));
+    CHECK(same_frames(HOST, GUEST2));
     if (!ran || !ok) link_sim_print(HOST), link_sim_print(GUEST2);
     return ran && ok;
 }
@@ -590,9 +625,127 @@ static void test_keyed_race(void)
     CHECK(ran);
     CHECK(link_sim_marked(HOST, "race_over") == 1);
     CHECK(link_sim_marked(GUEST, "race_over") == 1);
-    CHECK(link_sim_race_inputs(HOST) == link_sim_race_inputs(GUEST));
+    CHECK(same_frames(HOST, GUEST));
     CHECK(link_sim_secret_logged() == 0);
     if (!ran || link_sim_marked(GUEST, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+/* net_stall_client's: the guest's whole loop held 3 s mid-race (a dragged window, a slow disk), its transport too: the host's sends wait for room
+ * in the window instead of failing, nobody gives the race up, and both race every frame with the same words */
+static void test_stall(void)
+{
+    static const LinkSimHold stall = { .at = 150, .ms = 3000 };
+    link_sim_start(15, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_races_held, (void *)&stall);
+    const int ran = link_sim_run(both_raced, NULL, 120000);
+    CHECK(ran);
+    CHECK(link_sim_marked(GUEST, "stalled") == 1);
+    CHECK(link_sim_marked(HOST, "net: waited") >= 1);   /* the host's window filled */
+    CHECK(link_sim_marked(HOST, "race_over") == 1);
+    CHECK(link_sim_marked(GUEST, "race_over") == 1);
+    for (int n = HOST; n <= GUEST; n++) {
+        CHECK(link_sim_marked(n, "net_lost") == 0);
+        CHECK(link_sim_marked(n, "net: race given up") == 0);
+        CHECK(link_sim_marked(n, "net: link ") == 0);
+    }
+    CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
+    CHECK(same_frames(HOST, GUEST));
+    if (!ran || link_sim_marked(GUEST, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+/* #350: a guest of three whose game stops answering mid-race (its whole loop held 45 s, its transport too): the host's sends to it wait for room
+ * in the window, fail after the wait's limit, and the host drops it and takes its car over; the host and the other guest race on to the end with
+ * the same words, nobody gives the race up, and each is told once who was lost */
+static void test_silent_guest(void)
+{
+    static const LinkSimHold silent = { .at = 100, .ms = 45000 };
+    link_sim_start(16, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_races_held, (void *)&silent);
+    link_sim_spawn(GUEST2, "Other", guest_races, NULL);
+    const int ran = link_sim_run(others_raced, NULL, 300000);
+    CHECK(ran);
+    CHECK(link_sim_marked(GUEST, "stalled") == 1);
+    CHECK(link_sim_marked(HOST, "net: waited") >= 1);
+    static const int stayed[] = { HOST, GUEST2 };
+    for (size_t k = 0; k < sizeof stayed / sizeof stayed[0]; k++) {
+        const int n = stayed[k];
+        CHECK(link_sim_marked(n, "race_over") == 1);
+        CHECK(link_sim_marked(n, "net_lost") == 0);
+        CHECK(link_sim_marked(n, "net: race given up") == 0);
+        CHECK(link_sim_marked(n, "mark:net_others=") == 1);
+    }
+    CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
+    CHECK(same_frames(HOST, GUEST2));
+    if (!ran || link_sim_marked(GUEST2, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST), link_sim_print(GUEST2);
+    link_sim_stop();
+}
+
+static int quitter_back(void *ctx)
+{
+    (void)ctx;
+    const int others = link_sim_spawned(GUEST2) ? link_sim_marked(GUEST2, "race_") > 0 : 1;
+    return (link_sim_marked(GUEST, "back=") > 0 && link_sim_marked(HOST, "race_") > 0 && others) || link_sim_marked(GUEST, "no_") > 0
+           || link_sim_marked(HOST, "lost") > 0;
+}
+
+/* the guest that quit: every machine's menu opened with its pause, and it is told "You left the race." on the Multiplayer screen, once */
+static void quitter_told(void)
+{
+    char want[96];
+    snprintf(want, sizeof want, "back=%d", (int)NET_RETURN_LEFT);
+    CHECK(link_sim_marked(GUEST, "paused") == 1);
+    CHECK(link_sim_marked(GUEST, "menu_end") == 1);
+    CHECK(link_sim_marked(GUEST, "race_dropped") == 1);
+    CHECK(link_sim_marked(GUEST, "back=") == 1);
+    CHECK(link_sim_marked(GUEST, want) == 1);
+    CHECK(link_sim_marked(GUEST, "told=You left the race.") == 1);
+    CHECK(link_sim_marked(HOST, "menu_end") == 1);
+    CHECK(link_sim_marked(HOST, "back=") == 0);
+}
+
+/* net_quit_pause's: the guest pauses and ends the game from the menu; the host, its only guest gone, ends its race and is not sent anywhere
+ * (its game opening again after, net_quit_last_guest's, takes the front end's results, not here) */
+static void test_pause_quit(void)
+{
+    link_sim_start(17, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races_on, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_quits, NULL);
+    const int ran = link_sim_run(quitter_back, NULL, 120000);
+    CHECK(ran);
+    quitter_told();
+    CHECK(link_sim_marked(HOST, "race_") == 1);
+    if (!ran || link_sim_marked(GUEST, "told=You left the race.") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+/* net_three_pause_quit's: in a game of three the guest pauses and ends the game; the host's and the other guest's menus, open with its pause,
+ * close once it is stood in, and both race on to the end with the same words, never give the race up, and are told once that it left */
+static void test_three_pause_quit(void)
+{
+    link_sim_start(18, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_quits, NULL);
+    link_sim_spawn(GUEST2, "Other", guest_races, NULL);
+    const int ran = link_sim_run(quitter_back, NULL, 120000);
+    CHECK(ran);
+    quitter_told();
+    CHECK(link_sim_marked(GUEST2, "menu_end") == 1);
+    static const int stayed[] = { HOST, GUEST2 };
+    for (size_t k = 0; k < sizeof stayed / sizeof stayed[0]; k++) {
+        const int n = stayed[k];
+        CHECK(link_sim_marked(n, "race_over") == 1);
+        CHECK(link_sim_marked(n, "net_lost") == 0);
+        CHECK(link_sim_marked(n, "net: race given up") == 0);
+        CHECK(link_sim_marked(n, "mark:net_others=Guest left the race.") == 1);
+    }
+    CHECK(link_sim_marked(GUEST2, "back=") == 0);
+    CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
+    CHECK(same_frames(HOST, GUEST2));
+    if (!ran || link_sim_marked(GUEST2, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST), link_sim_print(GUEST2);
     link_sim_stop();
 }
 
@@ -610,5 +763,9 @@ int main(void)
     test_guest_killed();
     test_lost_join();
     test_keyed_race();
+    test_stall();
+    test_silent_guest();
+    test_pause_quit();
+    test_three_pause_quit();
     return TEST_REPORT_GATE("net_link_sim");
 }
