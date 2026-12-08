@@ -85,7 +85,7 @@
 11.1 light_edit_reload
 11.1 car_tunnel_lamps_off_game
 11.1 tunnel_pool_lamps_game_AL3_day_in
-11.0 vegas_lamps_game_day
+3.2 vegas_lamps_game_day
 10.9 tunnel_pool_lamps_game_AL1_night_in
 10.8 editor_ui_io
 10.7 editor_traffic_car_panel_axxess

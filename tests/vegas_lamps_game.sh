@@ -16,7 +16,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_vegas.XXXXXX")
 mkdir -p "$work/user"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 LT=   # LT: the time of day asked for (empty: the track's own)
-NODE=   # NODE: --node, the ticks driven, of which the last TICKS (TNFS_FRAMES) are drawn (empty: TICKS, as the day's run has always been)
+NODE=   # NODE: --node, the ticks driven, of which the last TICKS (TNFS_FRAMES) are drawn (empty: TICKS)
 run() {   # TRACK TICKS [PROFILE] (NODE, LT: see above): the log's lines in $work/run.out; the run's status
   printf 'profile=%s\npsx_dir=\n' "${3:-restomod}" > "$work/user/port.cfg"
   (cd "$work" && env ${LT:+TNFS_LIGHT_TIME=$LT} TNFS_RENDER_SCALE=1 TNFS_AUTOPILOT=1 TNFS_FRAMES="$2" SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" timeout -k 5 900 "$bin" --data "$original" --user "$work/user" --drive "$1" --node "${NODE:-$2}" --screenshot "$work/s.ppm" --verbose > "$work/run.out" 2>&1)
@@ -35,11 +35,14 @@ if [ "$part" = all ] || [ "$part" = night ]; then
     { echo "FAIL: the night's run did not draw its frames to the end (no shot or no closing tick line): $(tail -2 "$work/run.out")"; status=1; }
 fi
 echo "$vegas" | grep -q ' OFF:' && { echo "FAIL: Vegas' lamps went out at night: $(echo "$vegas" | grep ' OFF:' | head -2)"; status=1; }
-# the day keeps its rule (1200 ticks: both an ON and an OFF are there by tick 1000): TR3 by day puts its lamps on in the dark stretches and out again (10 lines, 5 OFF, before the night's rule), and the night's rule does not touch them
+# the day keeps its rule: TR3 by day puts its lamps on in the dark stretches and out again (10 lines, 5 OFF, before the night's rule), and the night's rule does not touch them.
+# 800 ticks whose last 400 are drawn: the ON comes at node 77 and the OFF at node 111, the same lines as 1200 ticks all drawn; the drawing starts about 100 ticks
+# before the ON's dark stretch (200 drawn moves the ON to node 79) and the OFF comes about 200 ticks before the end
 day=
 if [ "$part" = all ] || [ "$part" = day ]; then
 LT=day
-run TR3 1200 || { echo "FAIL: the day's run did not end by itself (status $?): $(tail -2 "$work/run.out")"; status=1; }
+NODE=800
+run TR3 400 || { echo "FAIL: the day's run did not end by itself (status $?): $(tail -2 "$work/run.out")"; status=1; }
 day=$(grep '^lamps: slot 0 ' "$work/run.out" || true)
 echo "$day" | grep -q ' OFF:' || { echo "FAIL: the day's lamps no longer go out: $day"; status=1; }
 echo "$day" | grep -q ' ON:' || { echo "FAIL: the day's lamps no longer light in the dark: $day"; status=1; }
