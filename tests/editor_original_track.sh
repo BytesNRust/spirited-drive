@@ -26,10 +26,13 @@ cat > "$work/fake_game" <<'SH'
 shot=
 while [ $# -gt 0 ]; do case $1 in --screenshot) shot=$2; shift;; esac; shift; done
 if [ -n "${FAKE_RECORD:-}" ]; then { echo "masks=${TNFS_TRACK_MASKS:-}"; for f in "${TNFS_TRACK_MASKS:-/nonexistent}"/*/*.png; do [ -f "$f" ] && echo "$(basename "$f") $(cksum < "$f")"; done; } > "$FAKE_RECORD"; fi
-printf 'P6\n1280 960\n255\n' > "$shot"
-head -c 3686400 /dev/zero | LC_ALL=C tr '\000' '\100' >> "$shot"
+cp "$FAKE_PICTURE" "$shot"
 SH
 chmod +x "$work/fake_game"
+# the photo's picture, made once: making it in each photo took most of the photo's time (0.7 s on an old Mac, a copy 0.2 s)
+export FAKE_PICTURE="$work/picture.ppm"
+printf 'P6\n1280 960\n255\n' > "$FAKE_PICTURE"
+head -c 3686400 /dev/zero | LC_ALL=C tr '\000' '\100' >> "$FAKE_PICTURE"
 run() { "$editor" --game "$work/fake_game" --cd "$work/cd" --user "$work/u" --workspace "$work/ws" --port-data "$work/data" --art-dir "$work/art" --window 1280x800 "$@"; }
 run_bg() { exec "$editor" --game "$work/fake_game" --cd "$work/cd" --user "$work/u" --workspace "$work/ws" --port-data "$work/data" --art-dir "$work/art" --window 1280x800 "$@"; }   # the same, started in the background: exec makes $! the editor itself, so a kill reaches it (killing the function's subshell left the editor running)
 
