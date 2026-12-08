@@ -8,16 +8,16 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_reflect_day.XXXXXX")
 status=0
-# the six drives run at once, each with its own user and pref folders (one process per screenshot, nothing shared but the CD's data)
-for w in clear rain fog; do
-  for r in 0 1; do
+# the drives run three at a time (ctest's PROCESSORS 3), the three weathers side by side, reflectors off then on; each drive has its own user and pref folders (nothing shared but the CD's data)
+for r in 0 1; do
+  for w in clear rain fog; do
     mkdir -p "$work/user$w$r"
     printf 'profile=restomod\npsx_dir=\nlamp_flares=1\nrain_lamps=1\n' > "$work/user$w$r/port.cfg"
     TNFS_REFLECTORS=$r TNFS_LIGHT_TIME=day TNFS_WEATHER=$w TNFS_AUTOPILOT=1 TNFS_FRAMES=60 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref$w$r" \
       timeout -k 5 300 "$bin" --data "$original" --user "$work/user$w$r" --drive CL1 --car 3 --node 300 --screenshot "$work/$w$r.ppm" > /dev/null 2>&1 &
   done
+  wait
 done
-wait
 for w in clear rain fog; do
   res=$(python3 -I - "$work/${w}0.ppm" "$work/${w}1.ppm" << 'PY'
 import sys
