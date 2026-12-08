@@ -30,7 +30,7 @@ key=K7QM-2FXD-9RTA-HC4P
 shot() { [ -n "$shots" ] && printf ',1500:SHOT:%s' "$1"; }
 to_network="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
 quit="3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"   # Multiplayer to Game Mode, and out of the game
-leave="4000:ESC,3000:Y,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
+leave="1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
 
 play() {   # play NAME SCRIPT ARGS...: the game's log in $work/NAME.log
     local name=$1 script=$2
