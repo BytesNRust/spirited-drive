@@ -3205,7 +3205,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(rain_night_headlights PROPERTIES TIMEOUT 400 PROCESSORS 4)
         # the top row after a change of view as the start lights go out: the redraw's labels reach the strip (no green left under the numbers)
         add_test(NAME hud_lights_view_change COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/hud_lights_view_change -P ${CMAKE_SOURCE_DIR}/tests/hud_lights_view_change.cmake)
-        set_tests_properties(hud_lights_view_change PROPERTIES TIMEOUT 400)
+        set_tests_properties(hud_lights_view_change PROPERTIES TIMEOUT 400 PROCESSORS 2)   # its two drives run side by side
         # the menus' music still playing in Control Central: the front end's bank freed on the way stops its own voices, not the music's stream
         add_test(NAME menu_music_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/menu_music_kept -P ${CMAKE_SOURCE_DIR}/tests/menu_music_kept.cmake)
         # dep65: Restomod's switches kept as the player's choice through Options and Lost Vegas, and the card saying what each track runs
