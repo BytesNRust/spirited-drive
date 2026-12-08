@@ -879,3 +879,4 @@
 4.0 script_key_hold
 0.5 link_or_copy
 1.5 ci_flaky
+111.0 host_command_line_walk

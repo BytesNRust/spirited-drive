@@ -2438,6 +2438,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(net_tiles_walk PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME host_internet_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/host_internet_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(host_internet_walk PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME host_command_line_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/host_command_line_walk.sh $<TARGET_FILE_DIR:tnfs>)
+        set_tests_properties(host_command_line_walk PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
         add_test(NAME net_menu_sound_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_menu_sound_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(net_menu_sound_walk PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         # one word past the nine tracks end to end: test_race_net_track refuses 9, 15 and 0xFFFF alike and reads TNFS_FAKE_HOST_TRACK's text
@@ -3483,6 +3485,7 @@ set(TNFS_E2E_TESTS
     net_port_taken
     net_tiles_walk
     host_internet_walk
+    host_command_line_walk
     net_menu_sound_walk
     net_track_guard_9
     mod_install_game_before
