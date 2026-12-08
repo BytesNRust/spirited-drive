@@ -156,35 +156,50 @@ typedef struct {
     int old;   /* the block's entry now at this position, or -1 */
 } Pool;
 
-/* the block's new colours: `count` picks of the pool, greedy by the weighted distance they take off the items */
+/* what the item takes off a candidate's gain at distance d from it, its error being err */
+static uint64_t item_gain(uint32_t err, uint32_t d, uint32_t weight) { return d < err ? (uint64_t)(err - d) * weight : 0; }
+
+/* a pick lowered the item's error from was to now: each candidate's gain loses what the item gave it and keeps what it still gives */
+static void gains_lower(const Item *item, const Pool *pool, int pool_n, const uint8_t chosen[], uint32_t was, uint32_t now, uint64_t gain[])
+{
+    for (int c = 0; c < pool_n; c++) {
+        if (chosen[c]) continue;
+        const uint32_t d = distance(item->rgb8, pool[c].rgb8);
+        gain[c] -= item_gain(was, d, item->weight) - item_gain(now, d, item->weight);
+    }
+}
+
+/* the block's new colours: `count` picks of the pool, greedy by the weighted distance they take off the items.
+ * Each candidate's gain is summed once, then lowered by the items a pick brings nearer: the same sums as summing them again each round
+ * (whole numbers), so the same picks, in a fraction of the time (the race's start spent most of its time here) */
 static int pick(const Items *it, const Pool *pool, int pool_n, const uint8_t (*base)[3], int base_n, int count, uint8_t chosen[])
 {
     uint32_t *err = malloc(sizeof(uint32_t) * (size_t)(it->count + 1));
-    if (err == NULL) return 0;
+    uint64_t *gain = calloc((size_t)pool_n + 1, sizeof(uint64_t));
+    if (err == NULL || gain == NULL) {
+        free(err), free(gain);
+        return 0;
+    }
     nearest(it, base, base_n, err);
     memset(chosen, 0, (size_t)pool_n);
+    for (int c = 0; c < pool_n; c++)
+        for (int j = 0; j < it->count; j++) gain[c] += item_gain(err[j], distance(it->item[j].rgb8, pool[c].rgb8), it->item[j].weight);
     int got = 0;
     while (got < count) {
         int best = -1;
         uint64_t best_gain = 0;
-        for (int c = 0; c < pool_n; c++) {
-            if (chosen[c]) continue;
-            uint64_t gain = 0;
-            for (int j = 0; j < it->count; j++) {
-                if (err[j] == 0) continue;
-                const uint32_t d = distance(it->item[j].rgb8, pool[c].rgb8);
-                if (d < err[j]) gain += (uint64_t)(err[j] - d) * it->item[j].weight;
-            }
-            if (gain > best_gain) best_gain = gain, best = c;
-        }
+        for (int c = 0; c < pool_n; c++)
+            if (!chosen[c] && gain[c] > best_gain) best_gain = gain[c], best = c;
         if (best < 0) break;
         chosen[best] = 1, got++;
         for (int j = 0; j < it->count; j++) {
             const uint32_t d = distance(it->item[j].rgb8, pool[best].rgb8);
-            if (d < err[j]) err[j] = d;
+            if (d >= err[j]) continue;
+            gains_lower(&it->item[j], pool, pool_n, chosen, err[j], d, gain);
+            err[j] = d;
         }
     }
-    free(err);
+    free(err), free(gain);
     return got;
 }
 
