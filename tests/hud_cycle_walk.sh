@@ -17,20 +17,31 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_hudcycle.XXXXXX")
 script="0:WAIT:mark:race_keys:60,1000:SHOT:c0,0:WAIT:mark:trace=420:60,1000:F7,0:WAIT:mark:hud_press=1:30,1000:SHOT:c1,1000:F7,0:WAIT:mark:hud_press=2:30,1000:SHOT:c2,1000:F7,0:WAIT:mark:hud_press=3:30,1000:SHOT:c3,1000:F7,0:WAIT:mark:hud_press=4:30,1000:SHOT:c4"
 # The game stays up in the drive when the script is done: it used to be stopped by `timeout 100` (so every run took 200 s, and a runner slower than that lost the last pictures).
 # Now it is stopped once its log says the script is done (the script's own waits bound it: 60 s + 30 s a press), with 600 s as the last resort.
+# The two modes run side by side (each has its own folders): one after the other, the test took twice the one run.
 ended=0
 fail_note() { echo "FAIL: $*"; echo "GATE-LOG: hud_cycle_walk: $*"; ended=1; }
-for mode in restomod stock; do
-  mkdir -p "$work/$mode/user" "$work/$mode/shots"
-  printf 'profile=%s\npsx_dir=\n' "$mode" > "$work/$mode/user/port.cfg"
-  (cd "$work/$mode" && exec env TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=60 TNFS_VIEW=2 TNFS_SHOT_DIR="$work/$mode/shots" TNFS_INPUT_SETTLE=1 TNFS_INPUT_KEYS_APART=1 TNFS_NO_SEND=1 TNFS_AUTOPILOT=1 \
+start() {
+  mkdir -p "$work/$1/user" "$work/$1/shots"
+  printf 'profile=%s\npsx_dir=\n' "$1" > "$work/$1/user/port.cfg"
+  (cd "$work/$1" && exec env TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=60 TNFS_VIEW=2 TNFS_SHOT_DIR="$work/$1/shots" TNFS_INPUT_SETTLE=1 TNFS_INPUT_KEYS_APART=1 TNFS_NO_SEND=1 TNFS_AUTOPILOT=1 \
     TNFS_INPUT_SCRIPT="$script" \
-    SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/$mode/pref" timeout -k 5 600 "$bin" --data "$original" --user "$work/$mode/user" --drive TR3 --node 300 > "$work/$mode/log" 2>&1) &
-  pid=$!
-  n=0
-  while kill -0 "$pid" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/$mode/log" 2> /dev/null && [ "$n" -lt 600 ]; do sleep 1; n=$((n + 1)); done
-  pids_signal_children TERM "$pid"; kill "$pid" 2> /dev/null; wait "$pid" 2> /dev/null
-  grep -aq "input script: done" "$work/$mode/log" || fail_note "$mode: the script did not run to its end after $n s: $(grep -a 'input script' "$work/$mode/log" | tail -2 | tr '\n' ' ')"
+    SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/$1/pref" timeout -k 5 600 "$bin" --data "$original" --user "$work/$1/user" --drive TR3 --node 300 > "$work/$1/log" 2>&1) &
+}
+running() { kill -0 "$1" 2> /dev/null && ! grep -aq "input script: done\|timed out" "$work/$2/log" 2> /dev/null; }
+stop() {
+  pids_signal_children TERM "$1"; kill "$1" 2> /dev/null; wait "$1" 2> /dev/null
+  grep -aq "input script: done" "$work/$2/log" || fail_note "$2: the script did not run to its end after $n s: $(grep -a 'input script' "$work/$2/log" | tail -2 | tr '\n' ' ')"
+}
+start restomod; pid_r=$!
+start stock; pid_s=$!
+n=0 left_r=1 left_s=1
+while [ "$left_r$left_s" != 00 ] && [ "$n" -lt 600 ]; do
+  [ "$left_r" = 1 ] && ! running "$pid_r" restomod && { stop "$pid_r" restomod; left_r=0; }
+  [ "$left_s" = 1 ] && ! running "$pid_s" stock && { stop "$pid_s" stock; left_s=0; }
+  [ "$left_r$left_s" = 00 ] || { sleep 1; n=$((n + 1)); }
 done
+[ "$left_r" = 1 ] && stop "$pid_r" restomod
+[ "$left_s" = 1 ] && stop "$pid_s" stock
 python3 -I - "$work" << 'PY'
 import os, sys
 def load(p):
