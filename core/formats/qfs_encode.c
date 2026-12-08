@@ -94,9 +94,16 @@ static size_t min_len(size_t off)
     return 5;
 }
 
+/* the bytes from `from` and from `pos` that are the same, at most limit (from < pos, pos + limit <= the input's end): 8 at a time, then one by one */
 static size_t match_len(const uint8_t *src, size_t pos, size_t from, size_t limit)
 {
     size_t l = 0;
+    for (; l + 8 <= limit; l += 8) {
+        uint64_t a, b;
+        memcpy(&a, src + from + l, 8);
+        memcpy(&b, src + pos + l, 8);
+        if (a != b) break;
+    }
     while (l < limit && src[from + l] == src[pos + l]) ++l;
     return l;
 }
@@ -111,11 +118,14 @@ static size_t find_match(const uint8_t *src, size_t n, size_t pos, const int32_t
     for (int depth = 0; cand != NO_POS && depth < CHAIN_DEPTH; ++depth, cand = prev[cand]) {
         const size_t off = pos - (size_t)cand;
         if (off > LONG_MAX_OFF) break;
+        /* a candidate unlike pos at the best's length cannot be longer: left at once, the same choice without the walk (best < limit: a match
+         * of the limit ends the search below, so pos + best is inside the input) */
+        if (best > 0 && src[(size_t)cand + best] != src[pos + best]) continue;
         const size_t l = match_len(src, pos, (size_t)cand, limit);
         if (l >= min_len(off) && l > best) {
             best = l;
             *best_off = off;
-            if (best == limit) break;
+            if (best == limit) break;   /* none is longer; and the check above reads pos + best */
         }
     }
     return best;
