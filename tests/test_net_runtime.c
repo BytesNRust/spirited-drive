@@ -66,6 +66,7 @@ typedef struct {
     uint8_t address[NET_ADDRESS];
 } Found;
 
+/* 0 ends the search at the first game heard (the one host here), instead of listening out the whole 2 s window */
 static int32_t found_game(void *ctx, NetSession *s, const uint8_t *info, int32_t players, uint8_t *address)
 {
     Found *const f = ctx;
@@ -73,7 +74,7 @@ static int32_t found_game(void *ctx, NetSession *s, const uint8_t *info, int32_t
     f->found++;
     memcpy(f->name, info, 0x20);
     memcpy(f->address, address, NET_ADDRESS);
-    return 1;
+    return 0;
 }
 
 static uint8_t got[2][32];
