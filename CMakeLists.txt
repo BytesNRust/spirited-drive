@@ -2451,8 +2451,9 @@ if(NOT EMSCRIPTEN)
             list(GET three 0 three_name)
             list(GET three 1 three_mode)
             list(GET three 2 three_port)
-            # lost_join: both guests start with the host, and the late one with the last segment (GUESTS_TOGETHER, LATE_EARLY): 293 s to 231 s in release
-            set(three_env "")
+            # both guests start with the host (GUESTS_TOGETHER), and lost_join's late one with the last segment (LATE_EARLY): lost_join 293 s to
+            # 231 s in release, pause_quit 125 s to 88 s, guest_kill 120 s to 86 s
+            set(three_env GUESTS_TOGETHER=1)
             if(three_mode STREQUAL "lostjoin")
                 set(three_env GUESTS_TOGETHER=1 LATE_EARLY=1)
             endif()
