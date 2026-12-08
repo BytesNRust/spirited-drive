@@ -10,7 +10,7 @@ objdump=${3:?objdump}
 # file, then the target whose object the game links
 FILES="game/frontend/link_game.c:tnfs game/frontend/link_session.c:tnfs game/frontend/link_central.c:tnfs game/frontend/link_messages.c:tnfs
 game/frontend/link_race.c:tnfs game/frontend/link_banner.c:tnfs_game_logic game/frontend/link_mode.c:tnfs_game_logic
-game/frontend/net_return.c:tnfs_game_logic game/frontend/net_others.c:tnfs_game_logic game/race/lobby_rules.c:tnfs_game_logic"
+game/frontend/net_return.c:tnfs_game_logic game/frontend/net_others.c:tnfs_game_logic game/race/lobby_rules.c:tnfs_game_logic game/race/session_rules.c:tnfs_game_logic"
 
 failed=0
 tmp=$(mktemp -d)
