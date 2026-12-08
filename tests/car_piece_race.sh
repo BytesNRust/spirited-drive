@@ -63,12 +63,12 @@ give_up() {   # the mark the race logs once it runs ($1), then the pause menu's 
     echo "0:WAIT:mark:$1:120,0:WAIT:mark:race_keys:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y$(through circuit)"
 }
 
-replay() {   # the replay file $1, the mods folder $2 (none: no --mods): the status. Esc once tick 1800 is traced (30 s of race), and
+replay() {   # the replay file $1, the mods folder $2 (none: no --mods): the status. Esc once tick 1800 is traced (30 s of race, a quarter of that at TNFS_CLOCK_RATE=4, as the races), and
     # TNFS_REPLAY_EXIT=1 ends the process there
     script="0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=1800:120,300:ESC"
     file=$1
     if [ -n "$2" ]; then set -- --mods "$2"; else set --; fi
-    TNFS_REPLAY_EXIT=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
+    TNFS_CLOCK_RATE=4 TNFS_REPLAY_EXIT=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$script \
         timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" "$@" --replay "$file" >"$work/replay.out" 2>"$work/err"
 }
 
