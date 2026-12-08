@@ -27,16 +27,18 @@ base=$(python3 -I "$repo/tools/free_udp_ports.py" 16250 1 --lock-dir "$locks") |
 key=K7QM-2FXD-9RTA-HC4P
 [ -n "$shots" ] && mkdir -p "$shots"
 
-shot() { [ -n "$shots" ] && printf ',1500:SHOT:%s' "$1"; }
+shot() { [ -n "$shots" ] && printf ',500:SHOT:%s' "$1"; }
+# Keys on Game Mode, the Host a race screen and the yes/no box stay 1000 ms or more apart: those screens take a key only once they have seen
+# no key down, and a key sent 300 ms after the last is lost on a loaded runner (as in host_internet_walk.sh).
 to_network="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
-quit="3000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"   # Multiplayer to Game Mode, and out of the game
-leave="1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
+quit="1000:ESC,1500:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,1000:Y"   # Multiplayer to Game Mode (no mark on the way back), and out of the game: Esc again after 3 s if the question has not come
+leave="1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,1000:Y,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
 
 play() {   # play NAME SCRIPT ARGS...: the game's log in $work/NAME.log
     local name=$1 script=$2
     shift 2
     mkdir -p "$work/$name/user"
-    (cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_VERBOSE=1 TNFS_NO_SEND=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_KEYS_APART=1 \
+    (cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_VERBOSE=1 TNFS_NO_SEND=1 TNFS_INPUT_SETTLE=500 TNFS_INPUT_KEYS_APART=1 \
         TNFS_SHOT_DIR="$shots" TNFS_INPUT_SCRIPT="$script" timeout -k 5 200 "$exe" --user "$work/$name/user" --net-port "$base" "$@" >"$work/$name.log" 2>&1)
     local rc=$?
     grep -qaE "AddressSanitizer|runtime error:|SEGV" "$work/$name.log" && fail "$name: the game crashed"
@@ -44,7 +46,7 @@ play() {   # play NAME SCRIPT ARGS...: the game's log in $work/NAME.log
     [ "$rc" = 0 ] || { fail "$name: status $rc"; grep -aE 'mark:|input script|net' "$work/$name.log" | tail -14 >&2; }
 }
 
-s="$to_network,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_key),1000:LEFT,2000:DOWN,1000:DOWN$(shot host_key_after)"
+s="$to_network,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_key),1500:LEFT,1000:DOWN,1000:DOWN$(shot host_key_after)"   # the Left logs nothing under the key (nothing changes): it waits out the fade (mark:screen=host comes before it), so it is not lost
 s="$s,1000:ENTER,0:WAIT:mark:screen=central:60,$leave,$quit"
 play key "$s" --net-key "$key"
 log=$work/key.log
@@ -54,8 +56,8 @@ grep -q "mark:host_mode=internet port=$base\$" "$log" || fail "key: the internet
 grep -qaF -- "$key" "$log" && fail "key: the key reached the log"
 grep -q "mark:net_back=exit" "$log" || fail "key: the hosted race was not left"
 
-s="$to_network,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_port),1000:RIGHT,0:WAIT:mark:host_type=internet:30$(shot port_internet)"
-s="$s,1000:ESC,0:WAIT:mark:screen=network:60,2000:ENTER,0:WAIT:mark:host_shown=internet:60,1000:ESC,0:WAIT:mark:screen=network:60,$quit"
+s="$to_network,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_port),1000:RIGHT,0:ELSE:RIGHT:3,0:WAIT:mark:host_type=internet:30$(shot port_internet)"   # a Right the screen took before its fade ended (mark:screen=host comes before it) is sent again after 3 s
+s="$s,1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:screen=network:60,1000:ENTER,0:WAIT:mark:host_shown=internet:60,1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:screen=network:60,$quit"   # an Esc the screen took before its fade ended is sent again after 3 s
 play port "$s"
 log=$work/port.log
 grep -q "mark:host_shown=lan port=$base\$" "$log" || fail "port: LAN on port $base was not shown first: $(grep -a 'mark:host_shown' "$log" | head -1)"
