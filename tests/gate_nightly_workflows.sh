@@ -51,7 +51,7 @@ for f in "$repo"/.github/workflows/*.yml; do
     fi
 done
 # a queue group's run is keyed on its commit, not its ref: the queue reuses a group's branch name when a PR is queued again, and an older group's run still going held the new group's run pending
-has "$chk" "  group: pr-\${{ github.event_name }}-\${{ github.ref }}"
+has "$chk" "  group: pr-\${{ github.workflow }}-\${{ github.event_name }}-\${{ github.ref }}"
 has "$gate" "  group: gate-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
 # every workflow that runs on merge_group and has a concurrency group names the commit in it for that event, never the ref alone
 for f in "$repo"/.github/workflows/*.yml; do

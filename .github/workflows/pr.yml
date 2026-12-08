@@ -39,7 +39,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event_name }}-${{ github.ref }}
+  group: pr-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}   # github.workflow is the caller's name when called (Candidate): a dispatched Candidate and a hand-run PR on main never cancel each other
   # a newer push to a branch cancels the older run; the event is in the name, so a run by hand on main and Candidate's call (event schedule) do not cancel each other
   cancel-in-progress: true
 
