@@ -147,7 +147,9 @@ jobs:
         run: nix develop -c cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         run: nix develop -c cmake --build build
+      # a step's own limit, under the job's: a step that runs out fails, so the step red still runs and the issue opens (a job that runs out skips every later step)
       - name: Test (the signal ones)
+        timeout-minutes: 120
         run: nix develop -c ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(nproc)"
       - name: Delete the CD data
         if: always()
