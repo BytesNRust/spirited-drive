@@ -12,13 +12,15 @@ case $part in all | early | late) ;; *) echo "FAIL: PART=$part is not early, lat
 case $part in early) times="dawn:A day:B" ;; late) times="dusk:C night:N" ;; *) times="dawn:A day:B dusk:C night:N" ;; esac
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_tint.XXXXXX")
-mkdir -p "$work/user" "$work/mods/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
-cp "$work/user/port.cfg" "$work/mods/port.cfg"
 status=0
-# shot TIME BLOCK COLOUR OUT: the repo's AL1 light with the unlit tunnel's zone look added to the block
+# shot TIME BLOCK COLOUR NAME: the repo's AL1 light with the unlit tunnel's zone look added to the block, into $work/NAME.ppm; each shot its own
+# user and mods folders, so the shots run side by side
 shot() {
-  python3 -I - "$root/data/track_light/AL1.txt" "$2" "tunnel_look 1596 1607 40 $3 lamps 0" > "$work/mods/track_light/AL1.txt" <<'P'
+  d=$work/$4
+  mkdir -p "$d/user" "$d/mods/track_light"
+  printf 'profile=restomod\npsx_dir=\n' > "$d/user/port.cfg"
+  cp "$d/user/port.cfg" "$d/mods/port.cfg"
+  python3 -I - "$root/data/track_light/AL1.txt" "$2" "tunnel_look 1596 1607 40 $3 lamps 0" > "$d/mods/track_light/AL1.txt" <<'P'
 import sys
 src, block, line = sys.argv[1], sys.argv[2], sys.argv[3]
 out = []
@@ -29,7 +31,7 @@ for l in open(src).read().split('\n'):
 print('\n'.join(out))
 P
   env TNFS_LIGHT_EDIT=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=30 TNFS_WEATHER=clear TNFS_LIGHT_TIME="$1" TNFS_START_NODE=1600 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
-    timeout -k 5 200 "$bin" --data "$original" --user "$work/user" --mods "$work/mods" --drive AL1 --car 0 --node 60 --screenshot "$4" > "$work/log" 2>&1 || { echo "FAIL: the game did not run ($1 $3): $(tail -3 "$work/log")"; status=1; }
+    timeout -k 5 200 "$bin" --data "$original" --user "$d/user" --mods "$d/mods" --drive AL1 --car 0 --node 60 --screenshot "$work/$4.ppm" > "$d/log" 2>&1 || { echo "FAIL: the game did not run ($1 $3): $(tail -3 "$d/log")"; touch "$work/failed"; }
 }
 # redness OUT: the mean R and B of the tunnel's road, as "R B" (a P6 file, the stdlib only)
 redness() {
@@ -48,11 +50,17 @@ for y in range(420, 800, 2):
 print('%.2f %.2f' % (r / n, b / n))
 P
 }
+# every shot of the part at once (a background job cannot set status: a failed run leaves $work/failed), then the checks
 for t in $times; do
   time=${t%:*}; block=${t#*:}
-  shot "$time" "$block" ffffff "$work/white.ppm"
-  shot "$time" "$block" ffcc26 "$work/warm.ppm"
-  w=$(redness "$work/white.ppm"); c=$(redness "$work/warm.ppm")
+  shot "$time" "$block" ffffff "white_$time" &
+  shot "$time" "$block" ffcc26 "warm_$time" &
+done
+wait
+[ -e "$work/failed" ] && status=1
+for t in $times; do
+  time=${t%:*}
+  w=$(redness "$work/white_$time.ppm"); c=$(redness "$work/warm_$time.ppm")
   python3 -I - "$time" "$w" "$c" <<'P' || status=1
 import sys
 t, w, c = sys.argv[1], [float(x) for x in sys.argv[2].split()], [float(x) for x in sys.argv[3].split()]

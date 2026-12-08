@@ -2328,7 +2328,7 @@ if(NOT EMSCRIPTEN)
         endforeach()
         foreach(part early late)
             add_test(NAME tunnel_look_tint_game_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_look_tint_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # an unlit tunnel (lamps 0) keeps its tunnel_look colour at the four times of day
-            set_tests_properties(tunnel_look_tint_game_${part} PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 ENVIRONMENT "PART=${part}")
+            set_tests_properties(tunnel_look_tint_game_${part} PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 PROCESSORS 4 ENVIRONMENT "PART=${part}")
         endforeach()
         add_test(NAME portal_faces_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/portal_faces_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # a tunnel's portal on both mouths: TR3 reversed shows the far one, by default, not with TNFS_PORTAL_BOTH=0
         set_tests_properties(portal_faces_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
