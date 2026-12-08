@@ -35,12 +35,14 @@ PY
 printf 'profile=stock\npsx_dir=\nfullscreen=0\n' > "$work/user/port.cfg"
 w() { printf '0:WAIT:mark:%s:60' "$1"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
-# the way in as menu_walk.sh goes (boot, EA's movie, Game Mode, Single, the name box, Control Central, Options, Load/Save, View replay); the question's Yes is at 232,262
-script="0:ESC,$(w movie=),500:ESC,$(w screen=game_mode),500:ENTER,$(w screen=name_box),500:TEXT:R,500:ENTER,$(w screen=central),$(click 215 450),$(w screen=options),$(click 240 324),300:MOUSE:155:280,$(click 155 280),$(w screen=game_list)"
-script="$script,1000:ENTER,$(w yes_no),500:MOUSE:232:262,$(click 232 262),0:WAIT:replay mode:60,3000:ESC,$(w screen=game_list)"
+# the way in as menu_walk.sh goes (boot, EA's movie, Game Mode, Single, the name box, Control Central, Options, Load/Save, View replay); the question's Yes is at 232,262.
+# The title's 5 s hold is cut by a LEFT when Game Mode has not come 1 s on; a click waits for 0.5 s of a still screen (TNFS_INPUT_SETTLE); the replay runs 1 s
+# before its Esc (the window is sized as it starts)
+script="0:ESC,$(w movie=),500:ESC,$(w screen=title),0:ELSE:LEFT:1,$(w screen=game_mode),500:ENTER,$(w screen=name_box),500:TEXT:R,500:ENTER,$(w screen=central),$(click 215 450),$(w screen=options),$(click 240 324),300:MOUSE:155:280,$(click 155 280),$(w screen=game_list)"
+script="$script,1000:ENTER,$(w yes_no),500:MOUSE:232:262,$(click 232 262),0:WAIT:replay mode:60,1000:ESC,$(w screen=game_list)"
 # the game is left running once the player's mode is back and its window followed (the log says so): only that process is stopped, so the test is not as long as the walk's own timeout
 cd "$work" || fail "no $work"
-env SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy TNFS_NO_SEND=1 TNFS_DESKTOP_SIZE=$desktop TNFS_INPUT_SETTLE=1500 \
+env SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy TNFS_NO_SEND=1 TNFS_DESKTOP_SIZE=$desktop TNFS_INPUT_SETTLE=500 \
     TNFS_INPUT_SCRIPT="$script,500:ESC" timeout -k 5 150 "$bin" --data "$data" --mods "$work/mods" --user "$work/user" > "$work/out" 2>&1 &
 game=$!
 log=$work/user/logs/spirited-drive.log

@@ -44,9 +44,9 @@
 41.9 track_light_fingerprint_CY
 40.8 net_leave_central_host
 40.7 track_light_fingerprint_AL
-39.7 replay_window_resizes_same_shape
+26.0 replay_window_resizes_same_shape
 39.5 car_card_menus_names
-39.5 replay_window_resizes_stock_to_restomod
+26.0 replay_window_resizes_stock_to_restomod
 39.4 reflectors_day_weather_game
 38.7 showcase_setup_tile_restomod
 38.6 net_kick_lobby
