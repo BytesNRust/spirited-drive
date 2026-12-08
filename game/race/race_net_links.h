@@ -281,7 +281,9 @@ typedef struct {
  * 0: a kind not 0 sets the queue's gave up to 1, the slot's record finish to
  * 999999 and runs 0041019c(slot); 0050a5a8 (read anew) 0 sets 0052b314. A
  * slot below 0 or past 7: nothing (port guard; the original reads before /
- * past 0050a578, 004faa7c and 0051cc54). */
+ * past 0050a578, 004faa7c and 0051cc54). Port: the given-up guard turns a
+ * slot away only once its machine is off the counts (`counted`), so a slot
+ * 004397f4 gave up just before asking for the drop is still dropped. */
 void race_net_drop(const RaceNetDropOps *ops, RaceNetDrop *d, int16_t slot);
 
 typedef struct {
