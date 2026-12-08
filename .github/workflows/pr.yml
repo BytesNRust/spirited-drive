@@ -19,6 +19,7 @@
 # ctest starts the longest tests first when it knows their times (build/Testing/Temporary/CTestCostData.txt); a fresh build folder does not, and the longest one
 # (editor_light_window) then started minutes in and set the job's length. So Linux and macOS keep that file from run to run: every run saves it, a branch restores
 # its own last one, or main's.
+# The tests labelled signal (tests/ci/signal.txt: they fail for reasons outside the change) stay out of every job here, as in the Gate and Validate; the Nightly's job signal runs them.
 # Tests that need the CD's data skip themselves (there is no game data in CI). tests/exe_smoke.sh is the smoke of the exe (not a ctest: CI's macOS has no `timeout`).
 name: PR
 
@@ -107,7 +108,7 @@ jobs:
           restore-keys: ctest-cost-ubuntu-24.04-release-
       # twice the runner's CPUs: many tests wait more than they compute (4 runs each on the 4-CPU runner: -j 4 95..132 s, -j 8 79..103 s)
       - name: Test
-        run: nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(( $(nproc) * 2 ))" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest   # listed flaky tests once more (tests/ci/retry-once.txt)
+        run: nix develop -c ctest --test-dir build -LE '^signal$' --output-on-failure --timeout 600 -j "$(( $(nproc) * 2 ))" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest   # listed flaky tests once more (tests/ci/retry-once.txt)
       - name: Save the tests' times
         if: success() || failure()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
@@ -208,7 +209,7 @@ jobs:
           restore-keys: ctest-cost-macos-15-release-
       # twice the runner's CPUs, as on Linux (3-CPU runner, -j 3 Test 135..138 s, -j 6 89..115 s); package_game_only runs alone (RUN_SERIAL)
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j "$(( $(sysctl -n hw.ncpu) * 2 ))"
+        run: ctest --test-dir build -LE '^signal$' --output-on-failure -j "$(( $(sysctl -n hw.ncpu) * 2 ))"
       - name: Save the tests' times
         if: success() || failure()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
@@ -276,7 +277,7 @@ jobs:
         id: test
         continue-on-error: true
         run: |
-          ctest --test-dir build --output-on-failure --timeout 300 -j "$(nproc)" 2>&1 | tee out/ctest.log
+          ctest --test-dir build -LE '^signal$' --output-on-failure --timeout 300 -j "$(nproc)" 2>&1 | tee out/ctest.log
           test "${PIPESTATUS[0]}" -eq 0
       - name: Smoke (the exe starts and leaves cleanly)
         id: smoke

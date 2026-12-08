@@ -49,6 +49,9 @@ for f in .github/workflows/${wf_validate} .github/workflows/${wf_gate}; do
     grep -v '^ *#' "$repo/$f" | grep -qE 'queue-skip-macos-asan|macos-skip.txt|SLOW" != true' && fail "$f still reads a skip list or changes its tests on slow: the label signal replaces them"
 done
 [ ! -e "$repo/tests/ci/macos-skip.txt" ] && [ ! -e "$repo/tests/ci/queue-skip-macos-asan.txt" ] || fail "a skip list the label signal replaced is back in tests/ci"
+# pr.yml's test steps (Linux, macOS, Windows) leave them out too: a pull request and Candidate (which calls it) are blocking runs
+[ "$(grep -v '^ *#' "$chk" | grep -c "ctest --test-dir build -LE '^signal\$' ")" -eq 3 ] || fail "${wf_checks}'s three test steps (linux, macos, windows) do not all leave out the tests labelled signal"
+[ "$(grep -v '^ *#' "$chk" | grep -E 'ctest --test-dir build' | grep -vcF -e "-LE '^signal\$'" -e '-N ' -e '-L docs')" -eq 0 ] || fail "${wf_checks} has a ctest run that does not leave out the tests labelled signal"
 # gate.yml's blocking test steps (Linux, macOS) leave out the signal tests too
 has "$gate" "ctest --test-dir build -I \"\$select\" -LE '^signal\$'"
 has "$gate" 'nix develop -c ctest --test-dir build -I "$select" -LE "^($out)\$"'
