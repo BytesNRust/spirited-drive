@@ -7,6 +7,8 @@
 #include "game/race/drive_clock.h"
 #include "game/race/input_queue.h"
 #include "game/race/input_tick.h"
+#include "game/frontend/link_game.h"
+#include "game/frontend/net_others.h"
 #include "game/frontend/net_return.h"
 #include "game/race/race_link.h"
 #include "game/race/race_menu.h"
@@ -155,7 +157,13 @@ static int16_t menu_buttons(void *ctx)
 static int32_t menu_ticks(void *ctx) { return (void)ctx, 1; }
 static uint16_t menu_key(void *ctx) { return (void)ctx, 0; }
 static int16_t menu_ask(void *ctx, const char *question) { return (void)ctx, (void)question, 1; }   /* "End game ?": Yes */
-static void menu_notice(void *ctx, const char *text, int32_t time) { (void)ctx, (void)time, link_sim_mark("notice=%s", text); }
+/* drive_menu.c's notice: the host alone says who went in place of "Connection Terminated" (link_race_end_text) */
+static void menu_notice(void *ctx, const char *text, int32_t time)
+{
+    char own[NET_OTHERS_TEXT];
+    (void)ctx, (void)time;
+    link_sim_mark("notice=%s", link_race_end_text(text, own, sizeof own));
+}
 static void menu_net_send(void *ctx, int32_t to)
 {
     const Menu *c = ctx;
