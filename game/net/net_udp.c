@@ -1,18 +1,11 @@
-/* The port's UDP network driver (net_udp.h): POSIX sockets, Winsock on Windows */
-#define _POSIX_C_SOURCE 200809L
-#define _DARWIN_C_SOURCE
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <winsock2.h>   /* before anything that brings windows.h */
-#include <ws2tcpip.h>
-#include <iphlpapi.h>
-#endif
+/* The port's UDP network driver (net_udp.h): the system's sockets through net_sock.h */
 #include "game/net/net_udp.h"
 
 #include "game/net/net_queue.h"
 #include "game/net/net_random.h"
 #include "game/net/net_seal_peers.h"
 #include "game/net/net_server.h"
+#include "game/net/net_sock.h"
 #include "game/net/net_udp_log.h"
 #include "game/sys/port_log.h"
 
@@ -20,7 +13,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(__EMSCRIPTEN__)
 
@@ -58,18 +50,6 @@ int32_t net_udp_sealed_host(const NetUdp *u) { return (void)u, 0; }
 
 #else
 
-#ifndef _WIN32
-#include <arpa/inet.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <netinet/in.h>
-#include <sys/random.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
-
 enum { DATAGRAM = 4 + NET_UDP_MOST, NAME = 0x20 };
 
 typedef struct {
@@ -79,105 +59,8 @@ typedef struct {
     uint8_t data[NET_UDP_MOST];
 } Held;
 
-#ifdef _WIN32
-
-typedef SOCKET Socket;
-#define NO_SOCKET INVALID_SOCKET
-#ifndef SIO_UDP_CONNRESET
-#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
-#endif
-#ifndef SIO_UDP_NETRESET
-#define SIO_UDP_NETRESET _WSAIOW(IOC_VENDOR, 15)
-#endif
-
-/* Winsock counts these: one sock_stop for each sock_start that succeeded */
-static int sock_start(void)
-{
-    WSADATA data;
-    return WSAStartup(MAKEWORD(2, 2), &data) == 0;
-}
-
-static void sock_stop(void) { WSACleanup(); }
-static void sock_close(Socket s) { closesocket(s); }
-static int sock_code(void) { return WSAGetLastError(); }
-static int sock_nothing_waits(int code) { return code == WSAEWOULDBLOCK; }
-
-static const char *sock_error(void)
-{
-    static char text[32];
-    const int e = WSAGetLastError();
-    if (e == WSAEADDRINUSE) return "Address already in use";   /* the words POSIX gives, which docs/online.md names */
-    snprintf(text, sizeof text, "Winsock error %d", e);
-    return text;
-}
-
-/* A bind that meets a port in use: WSAEADDRINUSE, or WSAEACCES when this socket asks for the port exclusively (sock_own_port) and another one, which did not, holds it */
-static int sock_port_taken(void)
-{
-    const int e = WSAGetLastError();
-    return e == WSAEADDRINUSE || e == WSAEACCES;
-}
-
-static int sock_nonblock(Socket s)
-{
-    u_long on = 1;
-    return ioctlsocket(s, FIONBIO, &on) == 0;
-}
-
-/* Windows reports a datagram that could not be delivered as an error of the next receive: to a port nobody listens on (a player that left,
- * CONNRESET), or one whose hops ran out (NETRESET): both off */
-static void sock_ignore_unreachable(Socket s)
-{
-    static const DWORD reports[] = { SIO_UDP_CONNRESET, SIO_UDP_NETRESET };
-    for (int i = 0; i < 2; i++) {
-        BOOL off = FALSE;
-        DWORD n = 0;
-        if (WSAIoctl(s, reports[i], &off, sizeof off, NULL, 0, &n, NULL, NULL) != 0)
-            port_log("net_udp_open: report %d stays on: Winsock error %d\n", i, WSAGetLastError());
-    }
-}
-
-/* Windows lets another program bind a port in use (SO_REUSEADDR) and take its datagrams: not this socket's */
-static int sock_own_port(Socket s)
-{
-    const BOOL on = TRUE;
-    return setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&on, sizeof on) == 0;
-}
-
-/* The next datagram's length (a longer one than the buffer cut to it, as POSIX does), or -1 with none */
-static int sock_receive(Socket s, uint8_t *buf, int size, struct sockaddr_in *from)
-{
-    socklen_t n = sizeof *from;
-    const int got = recvfrom(s, (char *)buf, size, 0, (struct sockaddr *)from, &n);
-    return got < 0 && WSAGetLastError() == WSAEMSGSIZE ? size : got;
-}
-
-#else
-
-typedef int Socket;
-#define NO_SOCKET (-1)
-
-static int sock_start(void) { return 1; }
-static void sock_stop(void) {}
-static void sock_close(Socket s) { close(s); }
-static int sock_code(void) { return errno; }
-static int sock_nothing_waits(int code) { return code == EAGAIN || code == EWOULDBLOCK; }
-static const char *sock_error(void) { return strerror(errno); }
-static int sock_port_taken(void) { return errno == EADDRINUSE; }
-static int sock_nonblock(Socket s) { return fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK) == 0; }
-static void sock_ignore_unreachable(Socket s) { (void)s; }
-static int sock_own_port(Socket s) { return (void)s, 1; }
-
-static int sock_receive(Socket s, uint8_t *buf, int size, struct sockaddr_in *from)
-{
-    socklen_t n = sizeof *from;
-    return (int)recvfrom(s, buf, (size_t)size, 0, (struct sockaddr *)from, &n);
-}
-
-#endif
-
 struct NetUdp {
-    Socket fd;
+    NetSock *sock;
     uint16_t port;                    /* host order */
     int loopback;                     /* port: TNFS_NET_LOOPBACK=1, this machine alone */
     uint8_t self[NET_UDP_ADDRESS];
@@ -193,63 +76,28 @@ struct NetUdp {
     int hello_sent, clear_dropped;
 };
 
-int32_t net_udp_random(uint32_t *out)
-{
-#ifdef _WIN32
-    unsigned int r = 0;
-    if (rand_s(&r) != 0) return 0;
-    *out = r;
-    return 1;
-#else
-    return getentropy(out, sizeof *out) == 0;
-#endif
-}
+int32_t net_udp_random(uint32_t *out) { return net_sock_random32(out); }
 
-static void address_of(const struct sockaddr_in *in, uint8_t *out)
+/* An address of `ip` (network order) and `port` (host order), as the wire carries it: the IP, the port big-endian, zeros */
+static void address_at(const uint8_t ip[4], uint16_t port, uint8_t out[NET_UDP_ADDRESS])
 {
     memset(out, 0, NET_UDP_ADDRESS);
-    memcpy(out, &in->sin_addr.s_addr, 4);
-    memcpy(out + 4, &in->sin_port, 2);
+    memcpy(out, ip, 4);
+    out[4] = (uint8_t)(port >> 8);
+    out[5] = (uint8_t)(port & 0xff);
 }
 
-static struct sockaddr_in sockaddr_of(const uint8_t *address)
-{
-    struct sockaddr_in in;
-    memset(&in, 0, sizeof in);
-    in.sin_family = AF_INET;
-    memcpy(&in.sin_addr.s_addr, address, 4);
-    memcpy(&in.sin_port, address + 4, 2);
-    return in;
-}
-
-/* The LAN address a datagram to the internet would leave from (connect on a
- * UDP socket sends nothing), else the loopback */
-static uint32_t local_ip(void)
-{
-    uint32_t ip = htonl(INADDR_LOOPBACK);
-    const Socket fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd == NO_SOCKET) return ip;
-    struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons(9) };
-    to.sin_addr.s_addr = htonl(0x08080808);
-    struct sockaddr_in me;
-    socklen_t n = sizeof me;
-    if (connect(fd, (const struct sockaddr *)&to, sizeof to) == 0 &&
-        getsockname(fd, (struct sockaddr *)&me, &n) == 0 && me.sin_addr.s_addr != 0)
-        ip = me.sin_addr.s_addr;
-    sock_close(fd);
-    return ip;
-}
+static const uint8_t LOOPBACK[4] = { 127, 0, 0, 1 };
 
 int32_t net_udp_present(void) { return DATAGRAM; }
 
 int32_t net_udp_local(char out[NET_UDP_IP_TEXT])
 {
     out[0] = '\0';
-    if (!sock_start()) return 0;
-    const uint32_t ip = local_ip();
-    sock_stop();
-    uint8_t b[4];
-    memcpy(b, &ip, sizeof b);   /* network order */
+    if (!net_sock_start()) return 0;
+    uint8_t b[4];   /* network order */
+    net_sock_local_ip(b);
+    net_sock_stop();
     if (b[0] == 127) return 0;
     snprintf(out, NET_UDP_IP_TEXT, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
     return 1;
@@ -267,34 +115,27 @@ NetUdp *net_udp_open(uint16_t port)
 {
     NetUdp *const u = calloc(1, sizeof *u);
     if (u == NULL) return NULL;
-    if (!sock_start()) {
+    if (!net_sock_start()) {
         port_log("net_udp_open: no sockets\n");
         free(u);
         return NULL;
     }
-    const int on = 1;
-    struct sockaddr_in in = { .sin_family = AF_INET, .sin_port = htons(port) };
+    char why[NET_SOCK_WHY];
     u->loopback = loopback_only();
-    in.sin_addr.s_addr = htonl(u->loopback ? INADDR_LOOPBACK : INADDR_ANY);
-    socklen_t n = sizeof in;
-    u->fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (u->fd == NO_SOCKET || setsockopt(u->fd, SOL_SOCKET, SO_BROADCAST, (const void *)&on, sizeof on) != 0 ||
-        !sock_nonblock(u->fd) || !sock_own_port(u->fd) ||
-        bind(u->fd, (const struct sockaddr *)&in, sizeof in) != 0 ||
-        getsockname(u->fd, (struct sockaddr *)&in, &n) != 0) {
-        port_log("net_udp_open: port %u: %s\n", (unsigned)port, sock_port_taken() ? "Address already in use" : sock_error());
-        if (u->fd != NO_SOCKET) sock_close(u->fd);
-        sock_stop();
+    u->sock = net_sock_open(port, u->loopback, why);
+    if (u->sock == NULL) {
+        port_log("net_udp_open: port %u: %s\n", (unsigned)port, why);
+        net_sock_stop();
         free(u);
         return NULL;
     }
-    sock_ignore_unreachable(u->fd);
-    const int room = 256 * 1024;   /* port: a full held queue and more between two asks (some Windows keep 8 KB by default); less is no error */
-    (void)setsockopt(u->fd, SOL_SOCKET, SO_RCVBUF, (const void *)&room, sizeof room);
-    u->port = ntohs(in.sin_port);
-    in.sin_addr.s_addr = u->loopback ? htonl(INADDR_LOOPBACK) : local_ip();
+    if (why[0] != '\0') port_log("%s", why);
+    u->port = net_sock_port(u->sock);
+    uint8_t ip[4];
+    if (u->loopback) memcpy(ip, LOOPBACK, sizeof ip);
+    else net_sock_local_ip(ip);
     if (u->loopback) port_log("net_udp_open: this machine only (TNFS_NET_LOOPBACK)\n");
-    address_of(&in, u->self);
+    address_at(ip, u->port, u->self);
     net_udp_log_open(&u->log, u->self);
     return u;
 }
@@ -305,8 +146,8 @@ void net_udp_close(NetUdp *u)
     net_udp_log_close(&u->log);
     if (u->peers != NULL) net_seal_peers_wipe(u->peers), free(u->peers);
     if (u->guest != NULL) net_seal_guest_wipe(u->guest), free(u->guest);
-    sock_close(u->fd);
-    sock_stop();
+    net_sock_close(u->sock);
+    net_sock_stop();
     free(u);
 }
 
@@ -316,10 +157,9 @@ int32_t net_udp_host_address(const char *host, uint8_t out[NET_UDP_ADDRESS])
 {
     char ip[64];
     unsigned port = 0;
-    struct sockaddr_in in = { .sin_family = AF_INET };
-    if (sscanf(host, "%63[^:]:%u", ip, &port) != 2 || port == 0 || port > 0xffff || inet_pton(AF_INET, ip, &in.sin_addr) != 1) return 0;
-    in.sin_port = htons((uint16_t)port);
-    address_of(&in, out);
+    uint8_t at[4];
+    if (sscanf(host, "%63[^:]:%u", ip, &port) != 2 || port == 0 || port > 0xffff || !net_sock_ip(ip, at)) return 0;
+    address_at(at, (uint16_t)port, out);
     return 1;
 }
 
@@ -352,66 +192,32 @@ static int32_t message_of(const uint8_t *datagram)
 
 static int32_t send_to(NetUdp *u, const uint8_t *address, const uint8_t *datagram, size_t n)
 {
-    const struct sockaddr_in to = sockaddr_of(address);
-    const int sent = sendto(u->fd, (const void *)datagram, (int)n, 0, (const struct sockaddr *)&to, sizeof to) == (int)n;
-    const int code = sent ? 0 : sock_code();
-    net_udp_log_sent(&u->log, address, message_of(datagram), code, sent ? "" : sock_error());
+    const int sent = net_sock_send(u->sock, address, datagram, n);
+    const int code = sent ? 0 : net_sock_code();
+    net_udp_log_sent(&u->log, address, message_of(datagram), code, sent ? "" : net_sock_error());
     return sent;
 }
 
+typedef struct {
+    NetUdp *u;
+    const uint8_t *datagram;
+    size_t n;
+    int32_t sent;
+} EachInterface;
+
+static void send_to_interface(void *ctx, const uint8_t address[NET_UDP_ADDRESS])
+{
+    EachInterface *const e = ctx;
+    if (send_to(e->u, address, e->datagram, e->n)) e->sent = 1;
+}
+
 /* The datagram to each broadcasting interface's own broadcast address, on the socket's port: 1 when one took it */
-#ifdef _WIN32
 static int32_t send_to_each_interface(NetUdp *u, const uint8_t *datagram, size_t n)
 {
-    const ULONG skip = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-    ULONG size = 16 * 1024, got = ERROR_BUFFER_OVERFLOW;
-    IP_ADAPTER_ADDRESSES *list = NULL;
-    for (int again = 0; got == ERROR_BUFFER_OVERFLOW && again < 3; again++) {   /* `size` then says what it needs */
-        free(list);
-        list = malloc(size);
-        if (list == NULL) return 0;
-        got = GetAdaptersAddresses(AF_INET, skip, NULL, list, &size);
-    }
-    int32_t sent = 0;
-    for (const IP_ADAPTER_ADDRESSES *a = got == NO_ERROR ? list : NULL; a != NULL; a = a->Next) {
-        if (a->OperStatus != IfOperStatusUp || a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
-        for (const IP_ADAPTER_UNICAST_ADDRESS *i = a->FirstUnicastAddress; i != NULL; i = i->Next) {
-            if (i->Address.lpSockaddr->sa_family != AF_INET || i->OnLinkPrefixLength < 1 || i->OnLinkPrefixLength > 30) continue;
-            struct sockaddr_in to;
-            memcpy(&to, i->Address.lpSockaddr, sizeof to);
-            to.sin_addr.s_addr |= htonl(0xffffffffu >> i->OnLinkPrefixLength);
-            to.sin_port = htons(u->port);
-            uint8_t address[NET_UDP_ADDRESS];
-            address_of(&to, address);
-            if (send_to(u, address, datagram, n)) sent = 1;
-        }
-    }
-    free(list);
-    return sent;
+    EachInterface e = { u, datagram, n, 0 };
+    net_sock_each_broadcast(u->port, send_to_interface, &e);
+    return e.sent;
 }
-#else
-static int32_t send_to_each_interface(NetUdp *u, const uint8_t *datagram, size_t n)
-{
-    enum { BROADCASTING = IFF_UP | IFF_BROADCAST };
-    struct ifaddrs *list = NULL;
-    int32_t sent = 0;
-    if (getifaddrs(&list) == 0) {
-        for (const struct ifaddrs *i = list; i != NULL; i = i->ifa_next) {
-            if (i->ifa_addr == NULL || i->ifa_addr->sa_family != AF_INET || i->ifa_broadaddr == NULL ||
-                (i->ifa_flags & BROADCASTING) != BROADCASTING)
-                continue;
-            struct sockaddr_in to;
-            memcpy(&to, i->ifa_broadaddr, sizeof to);
-            to.sin_port = htons(u->port);
-            uint8_t address[NET_UDP_ADDRESS];
-            address_of(&to, address);
-            if (send_to(u, address, datagram, n)) sent = 1;
-        }
-        freeifaddrs(list);
-    }
-    return sent;
-}
-#endif
 
 /* The LAN's broadcast on its own port: to each broadcasting interface's own
  * address (macOS routes nothing to 255.255.255.255), else to 255.255.255.255 */
@@ -419,10 +225,9 @@ static int32_t send_broadcast(NetUdp *u, const uint8_t *datagram, size_t n)
 {
     if (u->loopback) return 1;   /* port: this machine alone: no network to ask */
     if (send_to_each_interface(u, datagram, n)) return 1;
+    static const uint8_t everyone[4] = { 255, 255, 255, 255 };
     uint8_t lan[NET_UDP_ADDRESS];
-    struct sockaddr_in in = { .sin_family = AF_INET, .sin_port = htons(u->port) };
-    in.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-    address_of(&in, lan);
+    address_at(everyone, u->port, lan);
     return send_to(u, lan, datagram, n);
 }
 
@@ -434,16 +239,7 @@ static int32_t send_everywhere(NetUdp *u, const uint8_t *datagram, size_t n)
     return all;
 }
 
-static uint32_t now_ms(void)
-{
-#ifdef _WIN32
-    return (uint32_t)GetTickCount64();
-#else
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint32_t)((uint32_t)t.tv_sec * 1000u + (uint32_t)t.tv_nsec / 1000000u);
-#endif
-}
+static uint32_t now_ms(void) { return net_sock_now_ms(); }
 
 enum { HELLO_RETRY_MS = NET_SEAL_HELLO_GAP_MS + 100, HOST_SILENT_MS = 3000 };   /* a guest's first messages are further apart than the host takes them */
 
@@ -559,24 +355,23 @@ static void drain(NetUdp *u)
 {
     for (int taken = 0; taken < NET_UDP_DRAIN; taken++) {   /* port guard: a sender that never stops does not keep the caller here */
         uint8_t datagram[DATAGRAM + NET_SEAL_OVERHEAD + 1];
-        struct sockaddr_in from = { 0 };   /* Windows may leave it as it was for a datagram it cut */
-        int got = sock_receive(u->fd, datagram, (int)sizeof datagram, &from);
+        uint8_t from[NET_UDP_ADDRESS];
+        int got = net_sock_receive(u->sock, datagram, (int)sizeof datagram, from);
         if (got < 0) {
-            const int code = sock_code();
-            if (!sock_nothing_waits(code)) net_udp_log_receive_failed(&u->log, code, sock_error());
+            const int code = net_sock_code();
+            if (!net_sock_nothing_waits(code)) net_udp_log_receive_failed(&u->log, code, net_sock_error());
             return;
         }
         if (got < 4) continue;
         if (net_udp_protected(u)) {
-            uint8_t plain[DATAGRAM], where[NET_UDP_ADDRESS];
-            address_of(&from, where);
-            got = unseal_incoming(u, where, datagram, got, plain);
+            uint8_t plain[DATAGRAM];
+            got = unseal_incoming(u, from, datagram, got, plain);
             if (got < 4) continue;
             memcpy(datagram, plain, (size_t)got);
         }
         if (u->held_used == NET_UDP_QUEUE) memmove(u->held, u->held + 1, sizeof(Held) * --u->held_used);
         Held *const h = &u->held[u->held_used++];
-        address_of(&from, h->from);
+        memcpy(h->from, from, NET_UDP_ADDRESS);
         h->message = message_of(datagram);
         h->size = (int32_t)(got - 4 > NET_UDP_MOST ? NET_UDP_MOST : got - 4);
         net_udp_log_heard(&u->log, h->from, h->message, h->size);

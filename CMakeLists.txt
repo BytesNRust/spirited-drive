@@ -48,7 +48,7 @@ if(NOT TNFS_VERSION_CORE VERSION_EQUAL PROJECT_VERSION AND NOT TNFS_UPDATE_TEST_
 endif()
 message(STATUS "tnfs version: ${TNFS_VERSION}")
 configure_file(${CMAKE_SOURCE_DIR}/game/tnfs_version.h.in ${CMAKE_BINARY_DIR}/generated/tnfs_version.h @ONLY)
-# The text with the commit's hash is in this one file (tnfs_game): a new commit recompiles it, not the dozens of files that include the header.
+# The text with the commit's hash is in this one file (tnfs_game_logic): a new commit recompiles it, not the dozens of files that include the header.
 configure_file(${CMAKE_SOURCE_DIR}/game/tnfs_version.c.in ${CMAKE_BINARY_DIR}/generated/tnfs_version.c @ONLY)
 
 # ctest labels (the end of this file) need each test's command, which CMake does not let a script read back: this wrapper keeps it
@@ -247,7 +247,7 @@ endif()
 target_compile_options(tnfs_core PRIVATE ${TNFS_WARNINGS})
 
 # The recovered game logic: platform-independent, links no SDL.
-add_library(tnfs_game STATIC
+add_library(tnfs_game_logic STATIC
     game/frontend/best_times.c
     game/frontend/link_banner.c
     game/frontend/link_mode.c
@@ -760,29 +760,33 @@ add_library(tnfs_game STATIC
     game/sys/resource.c
     ${CMAKE_BINARY_DIR}/generated/tnfs_version.c
 )
-target_include_directories(tnfs_game PUBLIC game . ${CMAKE_BINARY_DIR}/generated)
+target_include_directories(tnfs_game_logic PUBLIC game . ${CMAKE_BINARY_DIR}/generated)
 if(NOT TNFS_RELEASE)
-    target_compile_definitions(tnfs_game PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # car_mask.c: the source tree's data/car_masks
+    target_compile_definitions(tnfs_game_logic PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # car_mask.c: the source tree's data/car_masks
 endif()
-target_link_libraries(tnfs_game PUBLIC tnfs_core)
+target_link_libraries(tnfs_game_logic PUBLIC tnfs_core)
 add_library(monocypher STATIC third_party/monocypher/monocypher.c)   # the encrypted games' primitives, vendored unmodified (third_party/README.md): no warning flags of ours
-target_include_directories(tnfs_game PUBLIC third_party/monocypher)
-target_link_libraries(tnfs_game PUBLIC monocypher)
-if(WIN32)
-    target_link_libraries(tnfs_game PUBLIC bcrypt)   # BCryptGenRandom (game/net/net_random.c)
-endif()
-if(WIN32)   # the network driver's sockets and the adapters' list (game/net/net_udp.c)
-    target_link_libraries(tnfs_game PUBLIC ws2_32 iphlpapi)
-endif()
-target_sources(tnfs_game PRIVATE game/exe/exe_tables_store.c)   # the exe's tables live here, filled at start-up (game/exe/exe_tables.h)
-target_compile_options(tnfs_game PRIVATE ${TNFS_WARNINGS})
+target_include_directories(tnfs_game_logic PUBLIC third_party/monocypher)
+target_link_libraries(tnfs_game_logic PUBLIC monocypher)
+target_sources(tnfs_game_logic PRIVATE game/exe/exe_tables_store.c)   # the exe's tables live here, filled at start-up (game/exe/exe_tables.h)
+target_compile_options(tnfs_game_logic PRIVATE ${TNFS_WARNINGS})
 # The recovered game code keeps the original's 32-bit wraparound arithmetic.
 if(NOT MSVC)
-    target_compile_options(tnfs_game PRIVATE -fwrapv)
+    target_compile_options(tnfs_game_logic PRIVATE -fwrapv)
     # fixed_math moved to core and keeps the same wraparound arithmetic (a negative remainder << 16 in fx_div)
     set_source_files_properties(core/formats/fixed_math.c core/formats/shape_bank.c core/formats/car_mask_codec.c core/formats/car_paint.c core/formats/car_repaint.c core/formats/car_bank_walk.c core/formats/car_livery_pass.c core/formats/lamp_emissive.c core/formats/police_flash.c core/formats/palette_tint.c core/raster/flat.c core/raster/flat_edge.c core/raster/flat_scan.c core/raster/object3d.c core/raster/object_mappers.c core/raster/palette_match.c core/raster/quad.c core/raster/raster_record.c core/raster/quad_tri.c core/raster/view.c core/raster/car_pose.c core/raster/orbit.c core/raster/car_scene.c core/raster/car_shine.c core/raster/car_tones.c core/raster/car_envmap.c core/raster/shine_draw.c core/raster/shine_class.c core/raster/shine_pass.c PROPERTIES COMPILE_OPTIONS -fwrapv)
     # (the classic rasterizer, core/raster, was game code: the same arithmetic)
 endif()
+# The system's sockets, clock and random source (game/net/net_sock.h): apart from the logic, so the network tests can link an in-memory socket instead.
+# tnfs_game is the two: what the game and the other tests link.
+add_library(tnfs_net_os STATIC game/net/net_sock_os.c)
+target_include_directories(tnfs_net_os PRIVATE game . ${CMAKE_BINARY_DIR}/generated)
+target_compile_options(tnfs_net_os PRIVATE ${TNFS_WARNINGS})
+if(WIN32)   # the sockets and the adapters' list; BCryptGenRandom
+    target_link_libraries(tnfs_net_os PUBLIC ws2_32 iphlpapi bcrypt)
+endif()
+add_library(tnfs_game INTERFACE)
+target_link_libraries(tnfs_game INTERFACE tnfs_game_logic tnfs_net_os)
 # The boot picture's relief is relaxed in floating point at every start (boot_relief_ops.c): about 0.6 s in a release build, 6 s in an unoptimised sanitizer
 # build, and 25 s on a loaded test machine, before every walk's first screen. A sanitizer build optimises those two files and keeps their checks.
 if(CMAKE_C_FLAGS MATCHES "-fsanitize" AND NOT MSVC)
@@ -1104,7 +1108,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(make_test_psd PRIVATE tests)
     add_executable(test_editor_track_tex tests/test_editor_track_tex.c editor/track_tex.c)   # the textures of a CD track (needs the game files: registered only with original/)
     target_include_directories(test_editor_track_tex PRIVATE editor tests)
-    target_link_libraries(test_editor_track_tex PRIVATE tnfs_game tnfs_core)
+    target_link_libraries(test_editor_track_tex PRIVATE tnfs_game)   # tnfs_core with it
     target_compile_options(test_editor_track_tex PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_track_mask_make_psd tests/test_editor_track_mask_make_psd.c editor/track_mask_make_psd.c)   # Create PSD: written in C, read back by the Studio's reader, never over a PSD that is there
     target_include_directories(test_editor_track_mask_make_psd PRIVATE editor tests)
@@ -1112,7 +1116,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_compile_options(test_editor_track_mask_make_psd PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_track_masks tests/test_editor_track_masks.c editor/track_masks.c editor/track_tex.c editor/original_track.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG
     target_include_directories(test_editor_track_masks PRIVATE editor tests)
-    target_link_libraries(test_editor_track_masks PRIVATE tnfs_game tnfs_core)
+    target_link_libraries(test_editor_track_masks PRIVATE tnfs_game)   # tnfs_core with it
     target_compile_options(test_editor_track_masks PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_key_ops tests/test_editor_key_ops.c editor/key_ops.c editor/point_ops.c)   # dep87 1b: the profile keys of copy, paste, mirror, reverse
     target_include_directories(test_editor_key_ops PRIVATE editor tests)
@@ -1324,7 +1328,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     add_test(NAME editor_light_track_copy COMMAND test_editor_light_track_copy)
     add_executable(test_track_light_parity tests/test_track_light_parity.c editor/light_track.c)   # the Studio's model of a light file and the game's parser agree on the same text (the shared limits, the words, generated files); the game's test: the Studio links no game code
     target_include_directories(test_track_light_parity PRIVATE tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_track_light_parity PRIVATE tnfs_game tnfs_core)
+    target_link_libraries(test_track_light_parity PRIVATE tnfs_game)   # tnfs_core with it
     target_compile_options(test_track_light_parity PRIVATE ${TNFS_WARNINGS})
     add_test(NAME track_light_parity COMMAND test_track_light_parity)
     add_executable(test_editor_light_strip tests/test_editor_light_strip.c editor/light_strip.c)   # the strip of a light line (the panel's 10-strip bar): words, masks, the bar's cells
