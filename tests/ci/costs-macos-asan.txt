@@ -1,6 +1,5 @@
 # Seconds per test on the Gate's macOS runners (macos-15, run 46243667229, sanitizers), for tools/ci_shards.py, as costs-asan.txt is for Linux: only the
 # shards' balance and order depend on it. A test with no line counts 5 s.
-191.9 shpi_exchange_cd
 141.7 tunnel_pool_lamps_game_AL3_day_in
 140.5 tunnel_pool_lamps_game_AL1_night_in
 134.8 vegas_lamps_game_night
@@ -48,6 +47,10 @@
 50.0 track_menus_page
 49.4 mods_live_switch_race
 48.5 menu_music_kept
+48.0 shpi_exchange_cd_1
+48.0 shpi_exchange_cd_2
+48.0 shpi_exchange_cd_3
+48.0 shpi_exchange_cd_4
 47.7 editor_tweak_list_track
 47.6 track_light_fingerprint_TR
 47.3 car_piece_race_replay
