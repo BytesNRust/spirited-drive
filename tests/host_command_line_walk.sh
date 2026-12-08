@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Host a race screen under the command line's --net-port and --net-key: it shows what the race will be, not the saved choice.
-#   key   --net-port P --net-key K: INTERNET and port P shown; Left keeps INTERNET (no LAN race), the PORT's dialog does not open; HOST RACE
+#   key   --net-port P --net-key K: INTERNET and port P shown; Left keeps INTERNET (no LAN race); HOST RACE
 #         opens the internet race on P; the key never reaches the log
 #   port  --net-port P only: LAN and port P shown, Right chooses INTERNET, still on P; out and in again: INTERNET on P; no port saved
 # With HOST_COMMAND_LINE_SHOTS=DIR the screens are kept there as PPM pictures.
@@ -44,13 +44,12 @@ play() {   # play NAME SCRIPT ARGS...: the game's log in $work/NAME.log
     [ "$rc" = 0 ] || { fail "$name: status $rc"; grep -aE 'mark:|input script|net' "$work/$name.log" | tail -14 >&2; }
 }
 
-s="$to_network,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_key),1000:LEFT,2000:DOWN,1000:ENTER,3000:DOWN$(shot host_key_after)"
+s="$to_network,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_key),1000:LEFT,2000:DOWN,1000:DOWN$(shot host_key_after)"
 s="$s,1000:ENTER,0:WAIT:mark:screen=central:60,$leave,$quit"
 play key "$s" --net-key "$key"
 log=$work/key.log
 grep -q "mark:host_shown=internet port=$base\$" "$log" || fail "key: INTERNET on port $base was not shown: $(grep -a 'mark:host_shown' "$log" | head -1)"
 grep -q "mark:host_type=lan" "$log" && fail "key: LAN was chosen under the command line's key"
-grep -q "mark:dialog=host_port" "$log" && fail "key: the PORT's dialog opened under --net-port"
 grep -q "mark:host_mode=internet port=$base\$" "$log" || fail "key: the internet race did not open on port $base: $(grep -a 'mark:host_mode' "$log" | head -1)"
 grep -qaF -- "$key" "$log" && fail "key: the key reached the log"
 grep -q "mark:net_back=exit" "$log" || fail "key: the hosted race was not left"

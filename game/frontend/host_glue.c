@@ -20,7 +20,8 @@ typedef enum { SAY_NOTHING, SAY_NOT_PORT, SAY_FAILED } Say;
 
 static int session_internet;   /* the type chosen last in this session */
 static int session_port[2];    /* each type's port this session: the saved one at first, 0 until read */
-static int fixed_port;         /* the command line's port (--net-port): every race is bound to it, 0 none */
+static int fixed_port;         /* the command line's port (--net-port): every race is bound to it, so it is shown; PORT's dialog still
+                                * edits the type's saved port, for a game started without it. 0 none */
 static int fixed_internet;     /* the command line's key (--net-key): every race is that internet one */
 
 typedef struct Glue {
@@ -81,7 +82,7 @@ static void draw_all(Glue *g, HostItem focus, int internet)
     field(join_screen_rect(JOIN_ITEM_TYPE).y, NET_TEXT_CONNECTION_TYPE, type, fixed_internet, focus == HOST_ITEM_TYPE);
     field(join_screen_rect(JOIN_ITEM_IP).y, NET_TEXT_HOST_IP, g->ip[0] != '\0' ? g->ip : "0.0.0.0", 1, 0);   /* shown, never edited */
     snprintf(port, sizeof port, "%d", port_of(internet));
-    field(join_screen_rect(JOIN_ITEM_PORT).y, NET_TEXT_PORT, port, fixed_port != 0, focus == HOST_ITEM_PORT);
+    field(join_screen_rect(JOIN_ITEM_PORT).y, NET_TEXT_PORT, port, 0, focus == HOST_ITEM_PORT);
     join_glue_foot_word(net_text_of(NET_TEXT_HOST_RACE, 0), focus == HOST_ITEM_START);
     column(g->say, internet);
     text_select(TEXT_CREAM);
@@ -138,7 +139,6 @@ static void h_edit(void *ctx, int internet)
     char start[HOST_PORT_DIGITS + 1];
     Taking t = { internet };
     g->say = SAY_NOTHING;
-    if (fixed_port != 0) return;   /* the command line's port: no other */
     snprintf(start, sizeof start, "%d", port_of(internet));
     glue_field_box("host_port", net_text_of(NET_TEXT_PORT, 0), net_text_of(NET_TEXT_NOT_HOST_PORT, 0), start, take_port, &t);
     port_log("mark:host_port=%d\n", port_of(internet));
