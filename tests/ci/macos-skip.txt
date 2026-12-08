@@ -1,0 +1,12 @@
+# Tests Validate's macOS shards (validate.yml, job mac) never run, a ctest name a line, '#' lines are notes (tools/ci_queue_skip.sh reads it as the queue's list).
+# Quarantine for the v0.16.0 release, 2026-12-08: the net_* loopback scripts that failed on the Apple Silicon runner (macos-15) on 2026-12-08, with or without `slow`. At clock rate 4 there the tests'
+# autopilot can get a guest's car stuck, so it never finishes and the race never ends (the test driver, not the game). A diagnostic run at clock rate 1 passed all of them. They still run in the Nightly's full Gate.
+# Take a name out when the arm64 clock-rate hang is fixed.
+net_join_typed
+net_join_typed_key
+net_invite_key_game
+net_three_lost_join
+net_three_guest_kill
+net_quit_join_after
+net_three_pause_quit
+net_warrior_host_off

@@ -42,6 +42,12 @@ has "$val" 'environment: cd-data'
 has "$val" 'runs-on: windows-2025'
 has "$val" 'name: validate · result'
 has "$val" 'sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt'
+# its job mac: the tests of tests/ci/macos-skip.txt stay out always, with or without slow (read before the `slow` test), and the list says why
+mac=$(awk '/^  mac:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$val")
+awk '/tests\/ci\/macos-skip.txt/ { m = NR } /if \[ "\$SLOW" != true \]/ { s = NR } END { exit !(m && s && m < s) }' <<EOF || fail "validate.yml's mac does not skip the tests of tests/ci/macos-skip.txt in every run"
+$mac
+EOF
+[ "$(grep -c "^#" "$repo/tests/ci/macos-skip.txt")" -ge 2 ] || fail "tests/ci/macos-skip.txt has no note on what it is for"
 [ "$(grep -cE '^  gate:|name: gate$' "$val")" -eq 0 ] || fail "${wf_validate} has a job named gate: main's required check is ${wf_gate}'s"
 
 # its job windows-cd has the CD's data: the environment cd-data and the action first, no upload, no test output, no cache save, original/ deleted in an always() step, ctest's own lines
