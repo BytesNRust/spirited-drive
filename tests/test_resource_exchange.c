@@ -240,6 +240,7 @@ int main(int argc, char **argv)
 {
     test_pbs_packed();
     test_tree();
+    png_set_stored(1);   /* the game files' pictures are stored, not packed (70 % of the time); the tests above packed theirs */
     for (int a = 1; a < argc; ++a) check_file(argv[a]);
     if (argc > 1) {
         fprintf(stderr, "%d game files round-tripped (%d chunk trees); %d texture links in the MTLs, %d to no file\n", cd_files, cd_trees, cd_links, cd_broken);
