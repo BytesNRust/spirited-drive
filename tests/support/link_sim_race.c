@@ -40,6 +40,9 @@ typedef struct {
     int burst;                     /* the most frames run in one pass of the loop */
     uint32_t inputs;               /* a hash of every player's word each frame took */
     uint32_t frame_hash[LINK_SIM_RACE_FRAMES];   /* the hash after each frame */
+    uint32_t words[LINK_SIM_RACE_FRAMES][RACE_PLAYERS];   /* each frame's words, by player: what the drive's race_sim_tick would take */
+    int32_t frame_ticks[LINK_SIM_RACE_FRAMES];   /* each frame's tick count after the link's tick: the start clock (drive_run.c's drive_tick) */
+    uint32_t seed;                 /* the race's seed, the host's (the exchange) */
 } Drive;
 
 static Drive drives[LINK_SIM_NODES + 1];   /* by node: each machine's own, as nodes[] */
@@ -231,7 +234,10 @@ static void frame(Drive *d)
     for (int32_t i = 0; i < d->race.humans && i < RACE_PLAYERS; i++)
         h = (h ^ (i == 0 ? word0 : d->race.inputs[i])) * 16777619u;   /* FNV-1a's prime */
     d->inputs = h;
-    if (d->frames < LINK_SIM_RACE_FRAMES) d->frame_hash[d->frames] = h;
+    if (d->frames < LINK_SIM_RACE_FRAMES) {
+        d->frame_hash[d->frames] = h, d->frame_ticks[d->frames] = d->ticks;
+        for (int32_t i = 0; i < RACE_PLAYERS; i++) d->words[d->frames][i] = i == 0 ? word0 : d->race.inputs[i];
+    }
     d->frames++;
 }
 
@@ -296,6 +302,7 @@ int link_sim_drive_race_held(int frames, const LinkSimHold *hold)
     entry.automatic = 1;
     uint32_t seed = 1, flags = 0;
     if (l->exchange(&entry, NULL, &d->wait_ticks, &seed, &flags) == NULL || *l->lost != 0) return LINK_SIM_RACE_DROPPED;
+    d->seed = seed;
     d->race.humans = l->humans, d->race.player = l->slot, d->race.playback = 1, d->timer = TIMER;
     d->running = 1;
     l->racing(d->queues, d->race.players, stand_in);
@@ -333,4 +340,16 @@ int link_sim_race_burst(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n
 uint32_t link_sim_race_frame_hash(int n, int frame)
 {
     return n >= 1 && n <= LINK_SIM_NODES && frame >= 0 && frame < LINK_SIM_RACE_FRAMES && frame < drives[n].frames ? drives[n].frame_hash[frame] : 0;
+}
+static int race_frame_of(int n, int frame) { return n >= 1 && n <= LINK_SIM_NODES && frame >= 0 && frame < LINK_SIM_RACE_FRAMES && frame < drives[n].frames; }
+uint32_t link_sim_race_word(int n, int frame, int player)
+{
+    return race_frame_of(n, frame) && player >= 0 && player < RACE_PLAYERS ? drives[n].words[frame][player] : 0;
+}
+int32_t link_sim_race_ticks(int n, int frame) { return race_frame_of(n, frame) ? drives[n].frame_ticks[frame] : 0; }
+LinkSimRaceSide link_sim_race_side(int n)
+{
+    if (n < 1 || n > LINK_SIM_NODES) return (LinkSimRaceSide){ 0 };
+    const Drive *d = &drives[n];
+    return (LinkSimRaceSide){ d->seed, d->link.humans, d->link.slot, d->link.host };
 }

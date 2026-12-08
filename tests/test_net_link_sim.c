@@ -1,6 +1,9 @@
 /* The link game, machine against machine, on the in-memory network (tests/support/link_sim.h): the executable's link files run as the menus call them, one
  * thread per machine and one baton, on one clock. Each scenario stands for a run of tools/link_loopback.sh that is not run any more. */
 #include "tests/support/link_sim.h"
+#ifdef LINK_SIM_CAR
+#include "tests/support/link_car.h"
+#endif
 
 #include "game/frontend/link_central.h"
 #include "game/frontend/link_game.h"
@@ -759,23 +762,118 @@ static void test_three_pause_quit(void)
     link_sim_stop();
 }
 
-int main(void)
+#ifdef LINK_SIM_CAR
+/* --- the cars (tests/support/link_car.h, test_net_link_car: the race sim's files stay out of test_net_link_sim's map) --- */
+
+enum { CAR_FRAMES = 600 };
+static const char *simdata;
+static uint32_t car_hashes[3][CAR_FRAMES];
+
+static void host_races_cars(void *ctx)
 {
-    test_determinism();
-    test_host_killed();
-    test_host_closed();
-    test_host_track_refused();
-    test_keyed_join();
-    test_race_to_the_end();
-    test_host_killed_racing();
-    test_host_closed_racing();
-    test_join_after();
-    test_guest_killed();
-    test_lost_join();
-    test_keyed_race();
-    test_stall();
-    test_silent_guest();
-    test_pause_quit();
-    test_three_pause_quit();
+    (void)ctx;
+    host_race();
+    central(guests_in_central, 1);
+    if (host_starts()) race(CAR_FRAMES);
+}
+static void guest_races_cars(void *ctx)
+{
+    (void)ctx;
+    if (join_race() && guest_waits_start()) race(CAR_FRAMES);
+}
+static int three_raced(void *ctx)
+{
+    (void)ctx;
+    return (link_sim_marked(HOST, "race_") && link_sim_marked(GUEST, "race_") && link_sim_marked(GUEST2, "race_")) || link_sim_marked(HOST, "lost");
+}
+
+/* a race of three to its end, then each machine's cars driven with the words its race took, one machine after the other: every frame's cars
+ * the same on all three. The host's last frame's hash (0: the race failed) */
+static uint32_t cars_race(uint64_t seed)
+{
+    static const int nodes[] = { HOST, GUEST, GUEST2 };
+    link_sim_start(seed, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races_cars, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_races_cars, NULL);
+    link_sim_spawn(GUEST2, "Other", guest_races_cars, NULL);
+    const int ran = link_sim_run(three_raced, NULL, 120000);
+    CHECK(ran);
+    int all = ran;
+    for (int k = 0; k < 3; k++) {
+        CHECK(link_sim_marked(nodes[k], "race_over") == 1);
+        const int frames = link_car_run(nodes[k], car_hashes[k], CAR_FRAMES);
+        CHECK(frames == CAR_FRAMES);
+        all = all && frames == CAR_FRAMES;
+    }
+    for (int f = 0; all && f < CAR_FRAMES; f++)
+        if (car_hashes[1][f] != car_hashes[0][f] || car_hashes[2][f] != car_hashes[0][f]) {
+            fprintf(stderr, "cars part at frame %d: %08x %08x %08x\n", f, car_hashes[0][f], car_hashes[1][f], car_hashes[2][f]);
+            all = 0;
+        }
+    CHECK(all);
+    CHECK(car_hashes[0][0] != car_hashes[0][CAR_FRAMES - 1]);   /* the cars moved */
+    if (!all) link_sim_print(HOST), link_sim_print(GUEST), link_sim_print(GUEST2);
+    link_sim_stop();
+    return all ? car_hashes[0][CAR_FRAMES - 1] : 0;
+}
+
+/* tier B: the lockstep's words drive the same cars on every machine, and the same seed races the same race again */
+static void test_cars_lockstep(void)
+{
+    if (!link_car_load(simdata)) {
+        printf("skip (no race data in %s)\n", simdata);
+        return;
+    }
+    const uint32_t first = cars_race(21);
+    CHECK(first != 0);
+    CHECK(cars_race(21) == first);
+    link_car_free();
+}
+#endif
+
+static const struct {
+    const char *name;
+    void (*run)(void);
+} TESTS[] = {
+    { "determinism", test_determinism },
+    { "host_killed", test_host_killed },
+    { "host_closed", test_host_closed },
+    { "host_track_refused", test_host_track_refused },
+    { "keyed_join", test_keyed_join },
+    { "race_to_the_end", test_race_to_the_end },
+    { "host_killed_racing", test_host_killed_racing },
+    { "host_closed_racing", test_host_closed_racing },
+    { "join_after", test_join_after },
+    { "guest_killed", test_guest_killed },
+    { "lost_join", test_lost_join },
+    { "keyed_race", test_keyed_race },
+    { "stall", test_stall },
+    { "silent_guest", test_silent_guest },
+    { "pause_quit", test_pause_quit },
+    { "three_pause_quit", test_three_pause_quit },
+#ifdef LINK_SIM_CAR
+    { "cars_lockstep", test_cars_lockstep },
+#endif
+};
+
+/* test_net_link_sim [SCENARIO]: every scenario, or the one named; test_net_link_car SIMDATA_DIR: the cars alone */
+int main(int argc, char **argv)
+{
+#ifdef LINK_SIM_CAR
+    if (argc < 2) {
+        fprintf(stderr, "usage: test_net_link_car SIMDATA_DIR\n");
+        return 2;
+    }
+    simdata = argv[1];
+    const char *only = "cars_lockstep";
+#else
+    const char *only = argc > 1 ? argv[1] : NULL;
+#endif
+    for (size_t i = 0; i < sizeof TESTS / sizeof TESTS[0]; i++)
+        if (only == NULL || strcmp(only, TESTS[i].name) == 0) TESTS[i].run();
+#ifdef LINK_SIM_CAR
+    return TEST_REPORT_GATE("net_link_car");
+#else
     return TEST_REPORT_GATE("net_link_sim");
+#endif
 }
