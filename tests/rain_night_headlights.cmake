@@ -4,7 +4,7 @@
 # an ASan build stops on it, any other build showed a different mirror from run to run.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
-file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref")
+set(runs 1 2 3 4)
 # the night rain setup of an owner's settings, in Restomod's file (the lights, the rain, the street lamps), 21:9 at render scale 2: fewer keys did not show it
 set(keys "format=21:9" "render_scale=2" "light_time=night" "weather=clear"
     "scale=fill"
@@ -43,7 +43,6 @@ set(keys "format=21:9" "render_scale=2" "light_time=night" "weather=clear"
     "vegas_lift=2"
 )
 string(REPLACE ";" "\n" cfg "${keys}")
-file(WRITE "${WORK}/user/port.cfg" "profile=restomod\npsx_dir=\n")
 # and its extras: the bumper view with its mirror (bumper_mirror) is what draws the road behind
 set(extras
     "start=central"
@@ -79,18 +78,24 @@ set(extras
     "difficulty=1"
 )
 string(REPLACE ";" "\n" extras_text "${extras}")
-file(WRITE "${WORK}/user/restomod.cfg" "${cfg}\n${extras_text}\n")
+# the four runs side by side (execute_process runs its commands at once, as a pipe; each writes a line or two), each with its own user and pref folders
+set(commands "")
+foreach(run ${runs})
+    file(MAKE_DIRECTORY "${WORK}/user${run}" "${WORK}/pref${run}")
+    file(WRITE "${WORK}/user${run}/port.cfg" "profile=restomod\npsx_dir=\n")
+    file(WRITE "${WORK}/user${run}/restomod.cfg" "${cfg}\n${extras_text}\n")
+    list(APPEND commands COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref${run} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
+                                 TNFS_LIGHT_TIME=night TNFS_WEATHER=rain TNFS_VIEW=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_BANDS=0
+                                 ${TNFS} --data ${REPO}/original --user ${WORK}/user${run} --drive CY2 --node 240 --screenshot ${WORK}/end${run}.ppm)
+endforeach()
+execute_process(${commands} WORKING_DIRECTORY "${REPO}" RESULTS_VARIABLE rcs OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 100)
+if(err MATCHES "AddressSanitizer|runtime error")
+    message(FATAL_ERROR "sanitizer error: ${err}")
+endif()
 set(first "")
-foreach(run 1 2 3 4)
-    execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
-                            TNFS_LIGHT_TIME=night TNFS_WEATHER=rain TNFS_VIEW=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_BANDS=0
-                            ${TNFS} --data ${REPO}/original --user ${WORK}/user --drive CY2 --node 240 --screenshot ${WORK}/end${run}.ppm
-                    WORKING_DIRECTORY "${REPO}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 100)
-    if(err MATCHES "AddressSanitizer|runtime error")
-        message(FATAL_ERROR "run ${run}: sanitizer error: ${err}")
-    endif()
+foreach(run ${runs})
     if(NOT EXISTS "${WORK}/end${run}.ppm")
-        message(FATAL_ERROR "run ${run} (rc=${rc}) wrote no frame: ${err}")
+        message(FATAL_ERROR "run ${run} wrote no frame (exit codes: ${rcs}): ${err}")
     endif()
     file(MD5 "${WORK}/end${run}.ppm" sum)
     if(first STREQUAL "")
