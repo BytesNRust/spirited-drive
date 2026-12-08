@@ -69,7 +69,7 @@ user_in() {
 }
 log() { grep -v "^input script" "$user/logs/spirited-drive.log" 2>/dev/null; }
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
-click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
+click() { printf '0:CLICK:%s:%s' "$1" "$2"; } # no fixed wait: a click goes once the screen has been still, and reading the pointer, for TNFS_INPUT_SETTLE (300 ms)
 shot() { printf '0:SHOT:%s' "$1"; }   # the frame on screen once it is still, as $work/shots/$1.ppm
 # the way in: our boot screen, EA's first movie, the title (a key ends its wait), Game Mode, Single, the name box, Control Central
 # (the boot screen logs its mark before the script's first step is armed: the first key goes at a time)
@@ -88,7 +88,7 @@ rival_16="$(click 614 156),$(wait_for opponent=16)"   # the opponent arrow's rig
 walk() {
     mods=$1 script="$2,0:WAIT:mark:walk_end:1"
     last=$(printf '%s' "$script" | tr ',' '\n' | grep -c .)
-    (cd "$work" && env ${extra:-} TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$script" \
+    (cd "$work" && env ${extra:-} TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$script" \
         timeout -k 5 600 "$tnfs" --data "$orig" --mods "$mods" --user "$user" >"$user.out" 2>&1)
     rc=$? extra=""   # sh keeps a function's prefix assignments: extra is for one walk only
     if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$user/logs/spirited-drive.log"; then
