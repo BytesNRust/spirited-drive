@@ -384,7 +384,8 @@ host_steps=$steps
 # the host's game opens again once its guest is gone, and a second guest joins it
 [ "$mode" = joinafter ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$((step_timeout + 60 * humans))")"
 [ "$mode" = lostjoin ] && host_steps="$steps,$(wait_for "mark:joined=$humans" "$((step_timeout + 60 * humans))")"   # the late guest is the one after the guests that raced
-[ "$mode" = lastguest ] && host_steps="$(wait_for "${ALONE_BANNER:-mark:banner=Player left. Others}" "$race_timeout")${ALONE_SHOT:+,0:SHOT:alone},$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),10000:ENTER,20000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
+# lastguest: once alone, one Enter leaves the segment results and one takes Control central on the Finish menu, as joinafter does
+[ "$mode" = lastguest ] && host_steps="$(wait_for "${ALONE_BANNER:-mark:banner=Player left. Others}" "$race_timeout")${ALONE_SHOT:+,0:SHOT:alone},$(wait_for mark:net_reopen "$race_timeout"),$(wait_for mark:results=segment "$step_timeout"),2000:ENTER,3000:ENTER,$(wait_for mark:joined=2 "$step_timeout")"
 run host "$host${host_steps:+,$host_steps}" "$port" &
 ok=1
 # the first guest starts with the host, not once it hosts: its join box asks for the games again every 200 ticks and picks the host's as soon as it shows up
@@ -426,9 +427,18 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin 
     if [ -n "${LATE_EARLY:-}" ]; then
         await "the host's last segment racing (mark:race_start)" "$reopen_timeout" last_race_start || ok=0
         [ "$ok" = 1 ] && { machines="$machines $late"; run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" & }
+    # lastguest: the late guest starts up while the others race (the host's game is shut then, not listed) and waits in its games box until the game
+    # is open again: its start-up (over 30 s) no longer comes after the race. Its wait for the listed game has the race's bound, not a step's
+    elif [ "$mode" = lastguest ]; then
+        await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere || ok=0
+        if [ "$ok" = 1 ]; then
+            late_script="${client//mark:game_listed:$step_timeout/mark:game_listed:$race_timeout}"
+            machines="$machines $late"
+            run "$late" "$late_script,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+        fi
     fi
-    await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0
-    if [ "$ok" = 1 ] && [ -z "${LATE_EARLY:-}" ]; then
+    [ "$ok" = 1 ] && { await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0; }
+    if [ "$ok" = 1 ] && [ -z "${LATE_EARLY:-}" ] && [ "$mode" != lastguest ]; then
         machines="$machines $late"
         run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
     fi
