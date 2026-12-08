@@ -7,8 +7,8 @@
 # A test that failed and then passed on ctest_retry_once.sh's retry counts as failed in that job. A Queue run's red can be its pull request's own.
 # --flaky [DAYS]: the runs created in the last DAYS days (default 7), and the tests that failed and then passed on the retry in 2 jobs or more,
 #   the most first (tests/ci/flaky.txt's input):   COUNT  MACHINE BUILD  TEST   (a test counted on two machines has a line for each)
-# --streak RUNS TEST...: for each TEST, per machine (its two builds together), its passes in a row in the newest jobs that ran it (a job with a
-#   failure ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux, macos and mac-intel (and on windows if it ran there).
+# --streak RUNS TEST...: for each TEST, per machine (its two builds together), its passes in a row in the newest run attempts that ran it (a
+#   failure in any of the attempt's jobs ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux, macos and mac-intel (and on windows if it ran there).
 # The logs are kept in PASS_RATE_CACHE (default ~/.cache/spirited-drive/pass-rate; a finished run's logs never change, so each is fetched once;
 # kept 30 days). GH: the gh command (tests/test_pass_rate.sh).
 # usage: test_pass_rate.sh [RUNS [PERCENT]] | --flaky [DAYS] | --streak RUNS TEST...   (default 20 runs of each workflow, 98 %)
@@ -161,20 +161,22 @@ def flaky(least):
 
 
 def streak(least):
-    streaks = {}   # (test, machine): [passes in a row, ended]
+    streaks = {}   # (test, machine): [run attempts in a row it passed in, ended]
     for _, _, path in attempts:   # the newest first
+        step = {}   # (test, machine): passed in every job of this attempt (a run's release and asan jobs are one step)
         for key, seen in jobs_of(path):
-            key = key.split()[0]
+            m = key.split()[0]
             for test in wanted:
-                if test not in seen:
-                    continue
-                s = streaks.setdefault((test, key), [0, False])
-                if s[1]:
-                    continue
-                if all(seen[test]):
-                    s[0] += 1
-                else:
-                    s[1] = True
+                if test in seen:
+                    step[(test, m)] = step.get((test, m), True) and all(seen[test])
+        for k, ok in step.items():
+            s = streaks.setdefault(k, [0, False])
+            if s[1]:
+                continue
+            if ok:
+                s[0] += 1
+            else:
+                s[1] = True
     for test in wanted:
         keys = sorted(k for t, k in streaks if t == test)
         if not keys:
