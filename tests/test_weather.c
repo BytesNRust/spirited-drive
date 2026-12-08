@@ -287,6 +287,29 @@ static void test_storm_clock(void)
     CHECK(quiet_slots > 2);
 }
 
+/* the harness's storm (TNFS_TEST_STORM_QUIET): a shorter quiet start lets the first slot's strike through; past the quiet it is the same storm */
+static void test_storm_quiet_hook(void)
+{
+    CHECK_EQ_INT(weather_storm_quiet(NULL), WEATHER_STORM_QUIET);   /* unset: the storm as players see it */
+    CHECK_EQ_INT(weather_storm_quiet(""), WEATHER_STORM_QUIET);
+    CHECK_EQ_INT(weather_storm_quiet("x"), WEATHER_STORM_QUIET);
+    CHECK_EQ_INT(weather_storm_quiet("-1"), WEATHER_STORM_QUIET);
+    CHECK_EQ_INT(weather_storm_quiet("12z"), WEATHER_STORM_QUIET);
+    CHECK_EQ_INT(weather_storm_quiet("301"), WEATHER_STORM_QUIET);   /* never longer than the players' */
+    CHECK_EQ_INT(weather_storm_quiet("0"), 0);
+    CHECK_EQ_INT(weather_storm_quiet("120"), 120);
+    uint32_t first = 0, first_quiet = 0;
+    for (uint32_t t = 0; t < 2 * WEATHER_STORM_SLOT; t++) {
+        CHECK_EQ_INT(weather_rain_flash_quiet(t, WEATHER_STORM_QUIET), weather_rain_flash(t));
+        CHECK_EQ_INT(weather_thunder_strike_quiet(t, WEATHER_STORM_QUIET), weather_thunder_strike(t));
+        if (t >= WEATHER_STORM_QUIET) CHECK_EQ_INT(weather_rain_flash_quiet(t, 0), weather_rain_flash(t));
+        if (first == 0 && weather_thunder_strike(t)) first = t;
+        if (first_quiet == 0 && weather_thunder_strike_quiet(t, 0)) first_quiet = t;
+    }
+    CHECK(first_quiet > 0 && first_quiet < WEATHER_STORM_QUIET);   /* the first slot's strike, at 3 s */
+    CHECK(first > WEATHER_STORM_SLOT);                              /* the players' first is the second slot's, near 20 s */
+}
+
 static void test_spokes_from_a_vanishing_point_off_the_screen(void)
 {
     /* the outside cameras: the vanishing point (the projection of the car's velocity) may be off the box; the spokes then leave it nearly parallel, all inside the box, none through it */
@@ -459,6 +482,7 @@ int main(void)
     test_weather_zones();
     test_reflection_weight();
     test_storm_clock();
+    test_storm_quiet_hook();
     test_rain_spray_plume();
     test_rain_spokes_follow_the_speed();
     test_rain_slope_follows_the_climb();

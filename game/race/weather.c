@@ -330,7 +330,12 @@ static const uint8_t FLASH_DECAY[WEATHER_FLASH_TICKS] = { 15, 15, 14, 14, 11, 11
 
 int weather_rain_flash(uint32_t tick)
 {
-    if (tick < WEATHER_STORM_QUIET) return 0;
+    return weather_rain_flash_quiet(tick, WEATHER_STORM_QUIET);
+}
+
+int weather_rain_flash_quiet(uint32_t tick, uint32_t quiet)
+{
+    if (tick < quiet) return 0;
     const uint32_t slot = tick / WEATHER_STORM_SLOT, at = tick - slot * WEATHER_STORM_SLOT;
     const uint32_t h = hash(slot, 11);
     if ((h & 3) == 0) return 0;                                     /* one slot in four is quiet */
@@ -343,7 +348,20 @@ int weather_rain_flash(uint32_t tick)
 
 int weather_thunder_strike(uint32_t tick)
 {
-    return tick > 0 && weather_rain_flash(tick) > weather_rain_flash(tick - 1);
+    return weather_thunder_strike_quiet(tick, WEATHER_STORM_QUIET);
+}
+
+int weather_thunder_strike_quiet(uint32_t tick, uint32_t quiet)
+{
+    return tick > 0 && weather_rain_flash_quiet(tick, quiet) > weather_rain_flash_quiet(tick - 1, quiet);
+}
+
+uint32_t weather_storm_quiet(const char *env)
+{
+    if (env == NULL || *env < '0' || *env > '9') return WEATHER_STORM_QUIET;
+    char *end = NULL;
+    const unsigned long v = strtoul(env, &end, 10);
+    return *end != '\0' || v > WEATHER_STORM_QUIET ? WEATHER_STORM_QUIET : (uint32_t)v;
 }
 
 int weather_thunder_delay(uint32_t tick)

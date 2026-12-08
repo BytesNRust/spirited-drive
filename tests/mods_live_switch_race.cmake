@@ -15,8 +15,9 @@ file(WRITE "${WORK}/user/restomod.cfg" "weather=storm\nrain_v2=1\n")
 set(script "0:WAIT:mark:spray_v4=0:90,0:WAIT:mark:race_keys:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y")
 string(APPEND script ",0:WAIT:mark:results=circuit:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:spray_v4=1:90")
 string(APPEND script ",0:WAIT:thunder: :150,0:WAIT:mark:never:2")
+# TNFS_TEST_STORM_QUIET=0: the storm has no quiet start, so its first strike (and the thunder's read) comes 3 s into the rally, not 20
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_BANDS=0 TNFS_VERBOSE=1
-                        TNFS_INPUT_SETTLE=300 TNFS_DRIVE_AGAIN=restomod "TNFS_INPUT_SCRIPT=${script}"
+                        TNFS_INPUT_SETTLE=300 TNFS_DRIVE_AGAIN=restomod TNFS_TEST_STORM_QUIET=0 "TNFS_INPUT_SCRIPT=${script}"
                         ${TNFS} --data ${REPO}/original --mods ${WORK}/mod --user ${WORK}/user --drive TR1r --type 0
                 RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT 500)
 if(NOT rc EQUAL 3)

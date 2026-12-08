@@ -116,6 +116,11 @@ int weather_rain_spray_puff(int k, int side, uint32_t tick, int32_t speed, int w
  * seconds. The sky is painted white by it, and the palette goes toward full bright by it (drive_light_set_flash). */
 enum { WEATHER_STORM_SLOT = 15 * 60, WEATHER_STORM_DOUBLE = 36, WEATHER_FLASH_TICKS = 20, WEATHER_FLASH_PEAK = 15, WEATHER_STORM_QUIET = 5 * 60 };   /* a flash lasts a third of a second; none in the first WEATHER_STORM_QUIET ticks */
 int weather_rain_flash(uint32_t tick);
+/* port (test harness): the same storm with a quiet start of `quiet` ticks instead of WEATHER_STORM_QUIET (the first slot's strike, at 3 s, then comes through), and the
+ * quiet from TNFS_TEST_STORM_QUIET's text: 0..WEATHER_STORM_QUIET ticks, anything else (unset, not a number, longer) is WEATHER_STORM_QUIET. Only the viewer's hooks read it */
+int weather_rain_flash_quiet(uint32_t tick, uint32_t quiet);
+int weather_thunder_strike_quiet(uint32_t tick, uint32_t quiet);
+uint32_t weather_storm_quiet(const char *env);
 void weather_flash_colour(uint8_t out[3]);
 
 /* port (rain_v2): the thunder after each lightning. weather_thunder_strike is 1 at the tick a strike begins (the flash rises: the first of a double too). The thunder follows

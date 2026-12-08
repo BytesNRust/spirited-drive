@@ -13,6 +13,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* port (wipers): the dash view's blades (the 3D buffer's pixels), what falls fixes their pace, and the darkening table the blades are drawn with */
@@ -76,6 +77,16 @@ const uint8_t *weather_hooks_wiper_dark(const uint8_t palette[768])
 }
 
 
+/* port (test harness): the storm's quiet start, TNFS_TEST_STORM_QUIET ticks if set (0..WEATHER_STORM_QUIET; weather_storm_quiet), read once: a test that waits for the
+ * first thunder (mods_live_switch_race) has it at 3 s instead of 20. Unset it is the players' storm */
+static uint32_t storm_quiet(void)
+{
+    static uint32_t quiet;
+    static int read;
+    if (!read) quiet = weather_storm_quiet(getenv("TNFS_TEST_STORM_QUIET")), read = 1;
+    return quiet;
+}
+
 /* port (rain_v2): the thunder after each strike. Every race tick since the last frame is looked at (a frame can span several); a strike schedules its clap weather_thunder_delay ticks
  * on at weather_thunder_volume. The first call, a clock gone back, or a jump of more than a few seconds starts afresh (no claps for ticks nobody saw). */
 void weather_hooks_thunder(const WeatherFrame *f)
@@ -93,7 +104,7 @@ void weather_hooks_thunder(const WeatherFrame *f)
         return;
     }
     for (uint32_t t = last + 1; t <= tick; t++) {
-        if (!weather_thunder_strike(t)) continue;
+        if (!weather_thunder_strike_quiet(t, storm_quiet())) continue;
         const int delay = weather_thunder_delay(t);
         drive_audio_thunder(delay, weather_thunder_inside(weather_thunder_volume(delay), f->rain_open));
     }
@@ -123,7 +134,7 @@ void weather_hooks_snow_roll(const WeatherFrame *f)
 int weather_hooks_flash_level(const WeatherFrame *f)
 {
     if (f->weather != WEATHER_STORM || f->snow_level != SNOW_NONE) return 0;   /* port (snow_weather): a snowstorm has no lightning */
-    return weather_flash_open(weather_rain_flash((uint32_t)(f->race != NULL ? f->race->tick : f->anim_tick)), f->rain_open);   /* port (weather_zones): none inside a closed zone */
+    return weather_flash_open(weather_rain_flash_quiet((uint32_t)(f->race != NULL ? f->race->tick : f->anim_tick), storm_quiet()), f->rain_open);   /* port (weather_zones): none inside a closed zone */
 }
 
 
