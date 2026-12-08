@@ -170,6 +170,70 @@ static void test_the_cd_gives_the_same_pixels(void)
     CHECK(h == CONFIG_BGND_FNV);
 }
 
+/* the plain recipe the composer's shortcuts must match: the sample closest to all the others (the first of equals), then the palette entry
+ * nearest it (the first of equals) */
+static const uint8_t *plain_medoid(size_t at)
+{
+    const uint8_t *best = NULL;
+    int best_d = 0;
+    for (int i = 0; i < CONFIG_BGND_SCREENS; i++) {
+        int d = 0;
+        for (int j = 0; j < CONFIG_BGND_SCREENS; j++)
+            for (int k = 0; k < 3; k++) d += abs(screens[i][at + k] - screens[j][at + k]);
+        if (best == NULL || d < best_d) best = screens[i] + at, best_d = d;
+    }
+    return best;
+}
+
+static int plain_nearest(const uint8_t *c)
+{
+    int best = 0, best_d = -1;
+    for (int i = 0; i < 256; i++) {
+        int d = 0;
+        for (int k = 0; k < 3; k++) d += (palette[3 * i + k] - c[k]) * (palette[3 * i + k] - c[k]);
+        if (best_d < 0 || d < best_d) best = i, best_d = d;
+    }
+    return best;
+}
+
+/* away from the bands, the corners, the title's patch and the specks' column, every pixel is the plain recipe's: screens that agree,
+ * screens that differ in one or many places, colours from a small set (ties between samples) and from all over (many colours to match),
+ * a palette with repeated entries (ties between entries) */
+static void test_every_pixel_is_the_plain_recipes(void)
+{
+    uint8_t keep[768];
+    memcpy(keep, palette, sizeof keep);
+    uint32_t seed = 12345;
+    for (int i = 0; i < 768; i++) seed = seed * 1103515245u + 12345u, palette[i] = (uint8_t)(seed >> 16);
+    memcpy(palette + 3 * 200, palette + 3 * 100, 3);   /* a repeated entry: the first of the two is the match */
+    for (int y = 140; y < 420; y++)
+        for (int x = 300; x < CONFIG_BGND_W; x++) {
+            seed = seed * 1103515245u + 12345u;
+            const int kind = (int)(seed >> 16) % 4;
+            uint8_t c[3];
+            for (int k = 0; k < 3; k++) seed = seed * 1103515245u + 12345u, c[k] = (uint8_t)(seed >> 16);
+            for (int s = 0; s < CONFIG_BGND_SCREENS; s++) {
+                uint8_t *p = screens[s] + 3 * (y * CONFIG_BGND_W + x);
+                memcpy(p, c, 3);
+                seed = seed * 1103515245u + 12345u;
+                const uint32_t r = seed >> 16;
+                if (kind == 1 && s == 3) p[0] ^= 0x40;                              /* one screen differs */
+                if (kind == 2 && r % 3 == 0) p[r % 3] = (uint8_t)((r >> 4) & 0xc0);  /* many differ, in a few values: ties */
+                if (kind == 3) p[0] = (uint8_t)(r >> 3), p[2] = (uint8_t)(r >> 7);   /* all differ */
+            }
+        }
+    compose();
+    int wrong = 0;
+    for (int y = 140; y < 420; y++)
+        for (int x = 300; x < CONFIG_BGND_W; x++) {
+            const size_t at = 3 * ((size_t)y * CONFIG_BGND_W + x);
+            if (pixels[y * CONFIG_BGND_W + x] != plain_nearest(plain_medoid(at))) wrong++;
+        }
+    CHECK_EQ_INT(wrong, 0);
+    memcpy(palette, keep, sizeof keep);
+    for (int s = 0; s < CONFIG_BGND_SCREENS; s++) memset(screens[s], 0, 3 * CONFIG_BGND_W * CONFIG_BGND_H);
+}
+
 int main(void)
 {
     for (int i = 0; i < 5; i++) memcpy(palette + 3 * i, colours[i], 3);
@@ -184,6 +248,7 @@ int main(void)
     test_done_and_cancel_kept_or_left_out();
     test_light_specks_go_lines_and_edges_stay();
     test_a_piece_is_a_shape_at_its_place();
+    test_every_pixel_is_the_plain_recipes();
     test_the_cd_gives_the_same_pixels();
     CHECK(!config_bgnd_load(read_cd, CONFIG_BGND_SCREENS, 1, pixels, palette));
     for (int s = 0; s < CONFIG_BGND_SCREENS; s++) free(screens[s]);
