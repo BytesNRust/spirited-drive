@@ -148,10 +148,11 @@ out=$(run u10 --frames 4 "$kit" --steps psd-wait:3,camera:3,ui-click:model_enlar
 
 # a colour changed in the Color box again and again (a drag does it every frame): the Model makes the scene again for it, at most 10 a second (model_view's rule, checked by test_editor_model_view), and it is
 # made again for the last one (the step camera:4 counts the scenes; a headless frame is slower than the 100 ms, so here every change may take one: never more than the changes)
+# (psd-wait:N with no Convert PSD running is N frames: 6 after the last change are 6 times the 100 ms at least; 30 took 5 s more for nothing)
 mkdir -p "$work/u12"
 run u12 --frames 4 "$kit" --steps psd-wait:3,ui-click:add_color,psd-wait:3,save >/dev/null 2>&1 || fail "a color was not added to the kit"
 steps=psd-wait:6,camera:4; for n in 1 2 3 4 5 6; do steps="$steps,paint-rgb:0,$((n * 30)),50,90,psd-wait:1"; done
-out=$(run u12 --render-scale 2 --paint 1 --frames 4 "$kit" --steps "$steps,psd-wait:30,camera:4,paint-print" 2>&1) || fail "colour changes: $out"
+out=$(run u12 --render-scale 2 --paint 1 --frames 4 "$kit" --steps "$steps,psd-wait:6,camera:4,paint-print" 2>&1) || fail "colour changes: $out"
 first=$(echo "$out" | grep '^model rebuilds: ' | sed -n 1p | cut -d' ' -f3); last=$(echo "$out" | grep '^model rebuilds: ' | sed -n 2p | cut -d' ' -f3)
 [ -n "$last" ] && [ $((last - first)) -ge 1 ] && [ $((last - first)) -le 6 ] || fail "the Model did not make the scene again for 6 colours in 1..6 times: $first -> $last"
 echo "$out" | grep -q '^paints: .*#b4325a$' || fail "the last colour was not the card's: $(echo "$out" | grep '^paints:')"
