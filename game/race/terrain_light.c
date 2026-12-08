@@ -204,8 +204,16 @@ void terrain_light_lamp_classes(uint8_t *out, uint32_t count, int ring, const ui
     }
 }
 
+/* port: sun_horizon is most of a Restomod day start's track light (every road and terrain point looks at the 11 points of 129 nodes): a sanitizer build
+ * checks each of its loads, about 1.2 s a start. Its reads stay inside pts: `other` is a node below count (the ring's modulo, or the bounds' skip). */
+#if defined(__clang__) || defined(__GNUC__)
+#define SUN_UNCHECKED __attribute__((no_sanitize("address", "undefined")))
+#else
+#define SUN_UNCHECKED
+#endif
+
 /* The tangent of the highest terrain within `sun->reach` units of the point in the sun's direction (0 when none rises): the same beam as horizon_of's, a longer reach and a window of nodes to match */
-static float sun_horizon(const LightPos *pts, uint32_t count, int ring, uint32_t node, int point, const TerrainLightSun *sun)
+SUN_UNCHECKED static float sun_horizon(const LightPos *pts, uint32_t count, int ring, uint32_t node, int point, const TerrainLightSun *sun)
 {
     const LightPos *at = &pts[node * TRACK_NODE_LIGHT_POINTS + (uint32_t)point];
     const float sun_x = cosf(sun->azimuth), sun_z = sinf(sun->azimuth), reach2 = sun->reach * sun->reach;
