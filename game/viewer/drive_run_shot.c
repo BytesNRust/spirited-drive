@@ -86,13 +86,24 @@ uint32_t screenshot_input(uint32_t i, uint32_t ticks)
  * TNFS_NOTICE=1off / 2off: and down again for the last 5; TNFS_FRAMES=N:
  * whole frames over the last N ticks, so what builds up while drawing, the
  * skid marks, does). */
-/* TNFS_SHOTS=prefix:every: a picture (prefix_tick.ppm) every `every` ticks of the last frames, with the eye's node and the car's and the camera's yaw
+/* TNFS_SHOTS's ticks: "every" (a picture every that many ticks) or a list "t1,t2,..." (those ticks only: a test that checks a few saves no others) */
+static int shot_tick(const char *ticks, uint32_t i)
+{
+    if (strchr(ticks, ',') == NULL) return atoi(ticks) > 0 && i % (uint32_t)atoi(ticks) == 0;
+    for (const char *p = ticks;; p++) {
+        if (atoi(p) >= 0 && (uint32_t)atoi(p) == i) return 1;
+        p = strchr(p, ',');
+        if (p == NULL) return 0;
+    }
+}
+
+/* TNFS_SHOTS=prefix:every (or prefix:t1,t2,...): a picture (prefix_tick.ppm) every `every` ticks of the last frames (or at those ticks), with the eye's node and the car's and the camera's yaw
  * (the follow camera's tests). The eye node in the line is the frame's: TNFS_START_NODE only says where the car starts, and the car drives on at full throttle. */
 static void spin_shot(const Track *t, uint8_t *pixels, uint32_t i, uint32_t ticks)
 {
     const char *spec = getenv("TNFS_SHOTS");
     const char *colon = spec != NULL ? strrchr(spec, ':') : NULL;
-    if (colon == NULL || atoi(colon + 1) <= 0 || i % (uint32_t)atoi(colon + 1) != 0) return;
+    if (colon == NULL || !shot_tick(colon + 1, i)) return;
     const Car *car = drive_sim.race.cars[0];
     int32_t off = (int32_t)(((uint32_t)drive_sim.race.chase.angles[1] -
                              (uint32_t)race_node(&drive_sim.race, drive_sim.race.chase.node).orientation * 0x400u) & 0xffffff);

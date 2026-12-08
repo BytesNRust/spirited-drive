@@ -13,11 +13,12 @@ for flares in 1 0; do   # a user folder each: the two runs go side by side, and 
   printf 'profile=restomod\npsx_dir=\n' > "$work/user$flares/port.cfg"
   echo "extra_liveries=0" > "$work/user$flares/restomod.cfg"
 done
-# the two runs side by side; each stops at tick 244, past the last tick checked (243): the drive is the same tick by tick however long it runs
+# the two runs side by side; each stops at tick 244, past the last tick checked (243): the drive is the same tick by tick however long it runs;
+# every frame drawn (a halo fades in and out frame to frame), the pictures saved at the four ticks checked only (CASES below)
 for flares in 1 0; do
   mkdir -p "$work/f$flares"
   # TNFS_SHOTS is relative to $work (the cd below): the game splits it at its last ':', and MSYS2 turns an absolute "/tmp/x/f1/s:3" into "C:\...\s;3", whose colon is the drive's
-  (cd "$work" && TNFS_LAMP_FLARES=$flares TNFS_START_NODE=290 TNFS_AUTOPILOT=1 TNFS_FRAMES=244 TNFS_SHOTS="f$flares/s:3" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  (cd "$work" && TNFS_LAMP_FLARES=$flares TNFS_START_NODE=290 TNFS_AUTOPILOT=1 TNFS_FRAMES=244 TNFS_SHOTS="f$flares/s:63,165,222,243" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     TNFS_PREF_DIR="$work/pref$flares" timeout -k 5 300 "$bin" --data "$original" --user "$work/user$flares" --drive TR3 --node 244 --screenshot "$work/last$flares.ppm" > /dev/null 2>&1) &
 done
 wait
