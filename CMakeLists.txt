@@ -2460,8 +2460,13 @@ if(NOT EMSCRIPTEN)
             list(GET three 0 three_name)
             list(GET three 1 three_mode)
             list(GET three 2 three_port)
+            # lost_join: both guests start with the host, and the late one with the last segment (GUESTS_TOGETHER, LATE_EARLY): 293 s to 231 s in release
+            set(three_env "")
+            if(three_mode STREQUAL "lostjoin")
+                set(three_env GUESTS_TOGETHER=1 LATE_EARLY=1)
+            endif()
             # as net_quit_join_after: every game of three races its clock four times faster (pause_quit and guest_kill 320 s to 130 s in release)
-            add_test(NAME net_three_${three_name} COMMAND env CLOCK_RATE=4 CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            add_test(NAME net_three_${three_name} COMMAND env ${three_env} CLOCK_RATE=4 CLIENTS=2 BASE_PORT=${three_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${three_mode} ${CMAKE_BINARY_DIR}/net_three_${three_name})
             set(three_timeout 1800)
             if(three_mode STREQUAL "lostjoin")
