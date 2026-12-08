@@ -2270,6 +2270,7 @@ if(NOT EMSCRIPTEN)
                      $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original ${part})
             set_tests_properties(car_card_menus_${part} PROPERTIES TIMEOUT 600)
         endforeach()
+        set_tests_properties(car_card_menus_names PROPERTIES PROCESSORS 3)   # its three walks side by side
         # owner 2026-11-23: the showcase's SETUP tile is the player's car's: on its page, not on a rival's (Stock and Restomod)
         foreach(profile restomod stock restored)   # a test each, side by side: two walks to the showcase apiece
             add_test(NAME showcase_setup_tile_${profile} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/showcase_setup_tile.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)

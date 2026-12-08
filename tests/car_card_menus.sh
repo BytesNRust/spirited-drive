@@ -58,15 +58,16 @@ mkdir -p "$nomods" "$work/shots"
 
 # a player folder in mode $1, fresh. In Restomod with the edition "walk" (dep59 step 4: the arrows step through an edition's cars, the
 # standard edition's are the original's): the eight, the piece, the Warrior, as the arrows went before editions
+user=$work/user   # the player folder user_in, log and walk use (a walk run beside others sets its own)
 user_in() {
-    [ -d "$work/user" ] && find "$work/user" -delete
-    mkdir -p "$work/user" && printf 'profile=%s\n' "$1" > "$work/user/port.cfg"
+    [ -d "$user" ] && find "$user" -delete
+    mkdir -p "$user" && printf 'profile=%s\n' "$1" > "$user/port.cfg"
     [ "$1" = restomod ] || return 0
-    mkdir -p "$work/user/editions" && printf 'edition=walk\n' > "$work/user/restomod.cfg"
+    mkdir -p "$user/editions" && printf 'edition=walk\n' > "$user/restomod.cfg"
     printf 'name=Walk\ncars=rx7,nsx,supra,911,zr1,viper,512tr,diablo,test-car,warrior\ntracks=city,coastal,alpine,rusty,autumn,burnt,vertigo,transtropolis,vegas\n' \
-        > "$work/user/editions/walk.ini"
+        > "$user/editions/walk.ini"
 }
-log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
+log() { grep -v "^input script" "$user/logs/spirited-drive.log" 2>/dev/null; }
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
 shot() { printf '0:SHOT:%s' "$1"; }   # the frame on screen once it is still, as $work/shots/$1.ppm
@@ -88,14 +89,14 @@ walk() {
     mods=$1 script="$2,0:WAIT:mark:walk_end:1"
     last=$(printf '%s' "$script" | tr ',' '\n' | grep -c .)
     (cd "$work" && env ${extra:-} TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=500 TNFS_SHOT_DIR="$work/shots" TNFS_INPUT_SCRIPT="$script" \
-        timeout -k 5 600 "$tnfs" --data "$orig" --mods "$mods" --user "$work/user" >"$work/out" 2>&1)
+        timeout -k 5 600 "$tnfs" --data "$orig" --mods "$mods" --user "$user" >"$user.out" 2>&1)
     rc=$? extra=""   # sh keeps a function's prefix assignments: extra is for one walk only
-    if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$work/user/logs/spirited-drive.log"; then
-        grep -q "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log" || return 0
-        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$work/user/logs/spirited-drive.log")" >&2   # a step dropped: not the walk written
+    if [ $rc -eq 3 ] && grep -q "input script: step $last: WAIT mark:walk_end timed out" "$user/logs/spirited-drive.log"; then
+        grep -q "bad TNFS_INPUT_SCRIPT item" "$user/logs/spirited-drive.log" || return 0
+        echo "walk: $(grep -m1 "bad TNFS_INPUT_SCRIPT item" "$user/logs/spirited-drive.log")" >&2   # a step dropped: not the walk written
         return 1
     fi
-    echo "walk: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$work/user/logs/spirited-drive.log" | head -1); the log ends: $(log | tail -3); the game said: $(tail -2 "$work/out")" >&2
+    echo "walk: status $rc; $(grep "^input script: step.*\(timed out\|not written\)" "$user/logs/spirited-drive.log" | head -1); the log ends: $(log | tail -3); the game said: $(tail -2 "$user.out")" >&2
     return 1
 }
 # box A B X0 X1 Y0 Y1: 0 when the two shots (PPM) differ inside that box of the 640x480 screen (ends included)
@@ -153,21 +154,29 @@ part_cards() {
     has_shot a2 && card_box a a2 && fail "car 16's card box is not the same when Control Central opens again"
 }
 
+# names_walk NAME MODS CARD RIVAL: Restomod with MODS, car 16's card and rival card as the shots CARD and RIVAL, in a player folder of
+# its own, beside the other walks (a failed walk leaves NAME.failed)
+names_walk() {
+    (user=$work/user_$1; user_in restomod; walk "$2" "$to_central,$car_16,$(shot "$3"),$rival_16,$(shot "$4")" || touch "$work/$1.failed") &
+}
+
 part_names() {
-    # the test car's own card and rival card, the pictures the others are compared with
-    user_in restomod
-    walk "$piece" "$to_central,$car_16,$(shot a),$rival_16,$(shot r16)" || fail "Restomod: car 16 and its rival card"
+    # the test car's own card and rival card, the pictures the others are compared with; another name on the same card.png (the game
+    # draws the name: other boxes); card_name=off (no name). The three walks side by side
+    names_walk piece "$piece" a r16
+    names_walk other "$other" o o16
+    names_walk plain "$plain" p p16
+    wait
+    [ -e "$work/piece.failed" ] && fail "Restomod: car 16 and its rival card"
+    [ -e "$work/other.failed" ] && fail "Restomod: the other name's car 16 and its rival card"
+    [ -e "$work/plain.failed" ] && fail "Restomod: card_name=off's car 16 and its rival card"
     has_shot a || fail "no picture of car 16's card"
     has_shot r16 || fail "no picture of car 16's rival card"
     # another name on the same card.png: car 16's card box and its rival box are other pictures (the game draws the name)
-    user_in restomod
-    walk "$other" "$to_central,$car_16,$(shot o),$rival_16,$(shot o16)" || fail "Restomod: the other name's car 16 and its rival card"
     has_shot o && ! card_box a o && fail "car 16's card box does not follow its name"
     has_shot o16 && ! rival_box r16 o16 && fail "car 16's rival card box does not follow its name"
     # card_name=off: no name; the card the same as Other Car's above the name's rows (the card's 151..159 from y 114, the rival card's
     # 102..110 from y 99, each with its shadow), not in them
-    user_in restomod
-    walk "$plain" "$to_central,$car_16,$(shot p),$rival_16,$(shot p16)" || fail "Restomod: card_name=off's car 16 and its rival card"
     has_shot p && box o p 0x13 0x14a 0x70 260 && fail "card_name=off: the card differs above its name's rows"
     has_shot p && ! box o p 0x13 0x14a 264 275 && fail "card_name=off: the card's name is still drawn"
     has_shot p16 && box o16 p16 0x153 0x271 0x61 196 && fail "card_name=off: the rival card differs above its name's rows"
