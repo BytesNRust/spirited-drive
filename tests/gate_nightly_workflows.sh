@@ -251,6 +251,7 @@ sig=$(awk '/^  signal:$/ { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0
 [ -n "$sig" ] || fail "nightly.yml has no job signal"
 case $sig in *"ctest --test-dir build -L '^signal\$'"*) ;; *) fail "nightly.yml's job signal does not run the tests labelled signal alone" ;; esac
 printf '%s\n' "$sig" | grep -qE '^    continue-on-error: true$' || fail "nightly.yml's job signal has no continue-on-error: true"
+printf '%s\n' "$sig" | awk '/name: Test \(the signal ones\)/ { on = 1; next } on && /^      - / { exit } on && /^        timeout-minutes: [0-9]+$/ { f = 1 } END { exit !f }' || fail "nightly.yml's job signal has no step limit on its test: a job that runs out would open no issue"
 printf '%s\n' "$sig" | grep -qF 'environment: cd-data' || fail "nightly.yml's job signal does not take the environment cd-data"
 printf '%s\n' "$sig" | awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /uses: / && !/actions\/checkout|actions\/cd-data/ { if (!c) exit 1 }' || fail "nightly.yml's job signal runs a third-party action before the step that holds the key"
 printf '%s\n' "$sig" | grep -v '^ *#' | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|-VV?( |$)|CTEST_OUTPUT_ON_FAILURE|LastTest' && fail "nightly.yml's job signal uploads, saves a cache or prints test output: the repository is public"
