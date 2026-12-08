@@ -3,7 +3,7 @@
 # bank loaded: its highlight and click sounds came only from Game Mode's load, so the screen was silent until the player went back to Game Mode.
 # One run: a mode file that starts on the Multiplayer screen (the name box comes first), and the bank must be loaded before the screen shows.
 # The title is cut by a LEFT, sent by ELSE only if the name box has not come 1 s on; Escape leaves for Game Mode, and once its mark is there a
-# second Escape asks to quit.
+# second Escape asks to quit, 1.5 s after it (a shorter gap can come before Game Mode takes keys).
 # usage: tests/net_menu_sound_walk.sh BUILD_DIR   (the folder holding tnfs; run from anywhere)
 set -u
 build=${1:?usage: net_menu_sound_walk.sh BUILD_DIR}
@@ -35,7 +35,7 @@ run() {   # run SCRIPT LOG
 printf 'profile=restomod\n' > "$work/user/port.cfg"; printf 'start=network\n' > "$work/user/restomod.cfg"   # the mode's file: the screen the game opens on
 
 script="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELSE:LEFT:1,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60"
-script="$script,1000:ESC,0:WAIT:mark:screen=game_mode:60,500:ESC,0:WAIT:mark:yes_no:60,500:Y"
+script="$script,1000:ESC,0:WAIT:mark:screen=game_mode:60,1500:ESC,0:WAIT:mark:yes_no:60,500:Y"
 run "$script" "$work/log2" || fail "the run ended with status $?"
 grep -qaE "AddressSanitizer|runtime error:|SEGV" "$work/log2" && fail "the game crashed"
 grep -q "mark:screen=network" "$work/log2" || fail "the game did not open on the Multiplayer screen"
