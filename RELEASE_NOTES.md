@@ -1,4 +1,4 @@
-**Spirited Drive** 0.16.1 makes the Host a race screen show the connection type and port given on the command line.
+**Spirited Drive** 0.16.1 is the update after 0.16.0; its changes are listed below as they land.
 
 ## Install
 
@@ -17,7 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.1
 
-- The Host a race screen shows the type and port given on the command line (`--net-key`, `--net-port`) instead of the saved ones.
+Nothing yet: what lands after 0.16.0 is listed here.
 
 ## Always in the workshop
 
