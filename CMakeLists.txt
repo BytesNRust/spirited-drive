@@ -915,6 +915,7 @@ add_executable(tnfs
     game/viewer/ported_viewport.c
     game/viewer/raster.c
     game/viewer/track_load.c
+    game/viewer/ppm_write.c
     game/viewer/scenery_dump.c
     game/viewer/track_fly.c
     game/viewer/drive_wide.c
@@ -1774,6 +1775,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_wiper_scene PRIVATE tnfs_game)
     target_compile_options(test_wiper_scene PRIVATE ${TNFS_WARNINGS})
     add_test(NAME wiper_scene COMMAND test_wiper_scene)
+    add_executable(test_ppm_write tests/test_ppm_write.c game/viewer/ppm_write.c)
+    target_include_directories(test_ppm_write PRIVATE game)
+    target_link_libraries(test_ppm_write PRIVATE tnfs_game)
+    target_compile_options(test_ppm_write PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME ppm_write COMMAND test_ppm_write)
     add_executable(test_spray_v4 tests/test_spray_v4.c game/race/spray_v4.c game/viewer/spray_v4_art.c)
     target_include_directories(test_spray_v4 PRIVATE game)
     target_link_libraries(test_spray_v4 PRIVATE tnfs_game)
