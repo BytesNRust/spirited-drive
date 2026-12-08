@@ -26,6 +26,24 @@ int main(void)
     drawn = 0;
     for (int i = 0; i < 1000; i++) drawn += idle_draw(&s, 40.0 + i * 0.016, 0, 1);
     CHECK(drawn == 1000 && !idle_resting(&s, 55.0));
+    // a headless run: a frame asked for (a picture taken, --shot or --model-shot, or work going on by the clock) and a run with no --steps are drawn; a run with --steps draws one frame in HEADLESS_DRAW_EVERY
+    // (the steps read the layout, never the pixels), and every frame of it still waits its pause; the mouse sweep's (scan) undrawn frames wait none
+    drawn = 0;
+    int paused = 0;
+    for (unsigned f = 0; f < 200; f++) {
+        const int d = headless_drawn(0, 1, f);
+        drawn += d, paused += headless_paused(d, 0);
+    }
+    CHECK(drawn == 200 / HEADLESS_DRAW_EVERY && paused == 200);
+    drawn = paused = 0;
+    for (unsigned f = 0; f < 200; f++) {
+        const int d = headless_drawn(0, 1, f);
+        drawn += d, paused += headless_paused(d, 1);
+    }
+    CHECK(drawn == 200 / HEADLESS_DRAW_EVERY && paused == drawn);
+    drawn = 0;
+    for (unsigned f = 0; f < 200; f++) drawn += headless_drawn(1, 1, f) + headless_drawn(0, 0, f);
+    CHECK(drawn == 400);
     // what moves by itself is named in app_animating: the Model's Auto-rotate, the Slow wheels (not in a headless run, which fixes them), the police lights; only in a car
     App *a = calloc(1, sizeof *a);
     CHECK(a != NULL);

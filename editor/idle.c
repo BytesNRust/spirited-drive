@@ -15,6 +15,16 @@ int idle_resting(const Idle *s, double now)
     return s->started && now - s->last_event >= IDLE_AFTER;
 }
 
+int headless_drawn(int every, int stepping, unsigned frame)
+{
+    return every || !stepping || frame % HEADLESS_DRAW_EVERY == 0;
+}
+
+int headless_paused(int drawn, int hover_only)
+{
+    return drawn || !hover_only;
+}
+
 int app_animating(const App *a)
 {
     return a->kind == APP_KIND_CAR && (a->model_auto_rotate || a->night.police || (a->model_wheels == 1 && !a->model_wheels_fixed));
