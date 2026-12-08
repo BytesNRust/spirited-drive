@@ -15,7 +15,7 @@
 92.8 net_quit_host_kill
 88.9 net_quit_last_guest
 64.7 net_quit_host_close
-62.8 host_internet_walk
+47.0 host_internet_walk
 62.5 net_quit_pause
 60.5 net_tiles_walk
 60.2 content_menus_own
