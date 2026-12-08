@@ -88,4 +88,28 @@ has "$macm" "      - name: Save the ccache"
 has "$macm" "          key: ccache-macos-15-\${{ matrix.cache }}-\${{ github.sha }}"
 has "$rel" "Validate"
 
+# the net smoke (gate.yml's job net-smoke): a queue group that touches the network (the plan's slow) runs the tests labelled net_smoke, in release, each tried twice at most;
+# no other run has the job, and the job gate wants it green there and skipped everywhere else
+smoke=$(awk '$0 == "  net-smoke:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$gate")
+[ -n "$smoke" ] || fail "${wf_gate} has no job net-smoke"
+printf '%s\n' "$smoke" | grep -qxF "    if: github.event_name == 'merge_group' && needs.plan.outputs.run == 'true' && needs.plan.outputs.slow == 'true'" ||
+    fail "${wf_gate}'s job net-smoke does not run only in a queue group that touches the network"
+printf '%s\n' "$smoke" | grep -qF -- '-DCMAKE_BUILD_TYPE=Release ' || fail "${wf_gate}'s net smoke is not a release build"
+printf '%s\n' "$smoke" | grep -qF "ctest --test-dir build -L '^net_smoke\$' --repeat until-pass:2 " || fail "${wf_gate}'s net smoke does not run the label net_smoke with one retry"
+printf '%s\n' "$smoke" | grep -v '^ *#' | grep -qE -- '--output-on-failure|ctest .* -V( |$)|--verbose' && fail "${wf_gate}'s net smoke prints the tests' output: the log is public"
+printf '%s\n' "$smoke" | grep -q 'actions: write' && fail "${wf_gate}'s net smoke has more rights than contents: read"
+has "$gate" "test \"\${{ needs.net-smoke.result }}\" = \"\${{ github.event_name == 'merge_group' && needs.plan.outputs.slow == 'true' && 'success' || 'skipped' }}\""
+# the label's set: each a signal test that CMakeLists.txt registers, at most 3 (a red one stops a group), and as many as the job wants (a test the configure did not register must not pass by not running)
+set=$(sed -n 's/^set(TNFS_NET_SMOKE_TESTS \(.*\))$/\1/p' "$cm")
+sig=$(grep -v '^[[:space:]]*#' "$repo/tests/ci/signal.txt")
+[ -n "$set" ] || fail "CMakeLists.txt has no TNFS_NET_SMOKE_TESTS"
+for t in $set; do
+    printf '%s\n' $sig | grep -qx "$t" || fail "the net smoke names $t, which is not a signal test"
+    grep -qE "add_test\(NAME $t " "$cm" || fail "the net smoke names $t, which CMakeLists.txt does not register"
+done
+n=$(printf '%s\n' $set | wc -l | tr -d ' ')
+[ "$n" -le 3 ] || fail "the net smoke has $n tests: at most 3, it stops a queue group"
+printf '%s\n' "$smoke" | grep -qF "test \"\$n\" = $n " || fail "${wf_gate}'s net smoke does not want the label's $n tests"
+has "$cm" 'set_property(TEST ${t} APPEND PROPERTY LABELS net_smoke)'
+
 gn_done queue

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Queue: the merge queue's group, Linux only (the Linux reference platform before merge; Windows and macOS are tested on every pull request (Windows) and every night, pr.yml and nightly.yml). It calls the Gate
-# (gate.yml: ASan + UndefinedBehaviorSanitizer in 8 shards without the slow tests unless the group touches the network, the menu pictures: tools/gate_plan.sh) and reports owner ok, then `result`:
+# (gate.yml: ASan + UndefinedBehaviorSanitizer in 8 shards without the slow tests unless the group touches the network, the menu pictures, and the net smoke when it touches the network: tools/gate_plan.sh) and reports owner ok, then `result`:
 # the one check main requires, the same name as pr.yml's. The Gate runs inside this run (a called workflow has no run of its own), so its jobs show here as "linux / linux · tests + CD · 1/5" and so on.
 # The data comes through the action cd-data and the environment cd-data inside gate.yml, whose secrets GitHub gives only to main, the merge queue and gate-candidate; the secrets are passed by name from here (CD_AGE_KEY, CD_REPO_TOKEN), as a secret that exists only in the environment does not reach a called job otherwise.
 # No job here is named "gate": the join of gate.yml's own jobs is that (tests/cd_data_fetch.sh).
