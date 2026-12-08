@@ -168,7 +168,9 @@ leavecentral)
           else
               client="$client,$(wait_for mark:screen=central "$step_timeout"),$(wait_for mark:car= "$step_timeout"),$leave"   # its card drawn
               # from Multiplayer the guest joins the same game again (the service and the host's record are as they were: the notes' B1 and B4)
-              client="$client,$(wait_for mark:net_back=exit "$step_timeout"),4000:RIGHT,1000:ENTER,$pick,$(wait_for mark:screen=central "$step_timeout")"
+              # its Right once Multiplayer has faded in (mark:screen=network, said after the fade; watched from the Yes: a WAIT for it right
+              # behind a WAIT for mark:net_back=exit would be armed too late, the two lines come without the script reading in between)
+              client="$client,$(wait_for mark:screen=network "$step_timeout"),300:RIGHT,1000:ENTER,$pick,$(wait_for mark:screen=central "$step_timeout")"
               host="${host%,1000:CLICK:40:450}"
           fi ;;
 guestkill) after=""; races=1 ;;
