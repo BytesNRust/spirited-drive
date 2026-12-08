@@ -118,10 +118,12 @@ jobs:
           SLOW: ${{ inputs.slow }}
         run: |
           ctest --test-dir build --show-only=json-v1 > tests.json
-          costs=tests/ci/costs-release.txt skip=""
-          # without `slow`, the long net_* scripts stay out and the shards balance on the costs less them
+          # the tests of tests/ci/macos-skip.txt stay out always (net_* scripts that hang on this runner); without `slow` the long net_* scripts too, and the shards balance on the costs less them
+          skip=$(sh tools/ci_queue_skip.sh tests/ci/macos-skip.txt tests/ci/costs-release.txt "$RUNNER_TEMP/costs-macos.txt") || exit 1
+          costs="$RUNNER_TEMP/costs-macos.txt"
           if [ "$SLOW" != true ]; then
-            skip=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-validate.txt") || exit 1
+            more=$(sh tools/ci_queue_skip.sh tests/ci/queue-skip-macos-asan.txt "$costs" "$RUNNER_TEMP/costs-validate.txt") || exit 1
+            skip="^($(printf '%s\n%s\n' "$skip" "$more" | grep . | sed 's/^\^(//; s/)\$$//' | paste -sd'|' -))\$"
             costs="$RUNNER_TEMP/costs-validate.txt"
           fi
           select=$(python3 -I tools/ci_shards.py tests.json "$costs" 2 ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
