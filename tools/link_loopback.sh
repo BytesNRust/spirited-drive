@@ -307,6 +307,7 @@ over_everywhere() { for m in $machines; do [ "$(logged mark:race_over "$m")" -ge
 all_exited() { for m in $machines; do [ -f "$out/$m/rc" ] || return 1; done; }
 told_everywhere() { for m in $machines; do [ "$m" = host ] || [ "$(logged "$told" "$m")" -ge 1 ] || return 1; done; }
 reopened() { [ "$(logged mark:net_reopen host)" -ge 1 ]; }
+last_race_start() { [ "$(logged mark:race_start host)" -ge "$races" ]; }
 client_gone() { [ -f "$out/client/rc" ]; }
 # with more than one guest the others, still racing, are told after the race who left it (mark:net_others=)
 told_who_left() { [ "$clients" -lt 2 ] && return 0; for m in $machines; do [ "$m" = client ] || [ "$(logged mark:net_others= "$m")" -ge 1 ] || return 1; done; }
@@ -392,8 +393,9 @@ for i in $(seq 1 $((clients + viewers))); do
     [ "$i" -gt "$clients" ] && kind=viewer script=$viewer k=$((i - clients))
     name=$kind
     [ "$k" -gt 1 ] && name=$kind$k
-    # a guest starts once the one before has joined (the host logs mark:joined=N for the N-th guest)
-    [ "$i" -gt 1 ] && { await "guest $((i - 1)) joining (mark:joined=$((i - 1)))" "$((step_timeout + 60))" joined "$((i - 1))" || { ok=0; break; }; }
+    # a guest starts once the one before has joined (the host logs mark:joined=N for the N-th guest); with GUESTS_TOGETHER every guest starts
+    # with the host, and their join boxes pick the race in any order (lostjoin: 25 s less)
+    [ "$i" -gt 1 ] && [ -z "${GUESTS_TOGETHER:-}" ] && { await "guest $((i - 1)) joining (mark:joined=$((i - 1)))" "$((step_timeout + 60))" joined "$((i - 1))" || { ok=0; break; }; }
     machines="$machines $name"
     after_steps=$steps
     [ "$kind" = client ] && [ -n "${CLIENT_IDLE:-}" ] && after_steps=$race_over   # the client's user answers none of the screens
@@ -417,8 +419,14 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin 
     # joinafter: the whole run (three segments) comes first, each race_over wait having its own bound; a sanitizer build on a slow runner took over 900 s for them all
     reopen_timeout=$race_timeout
     { [ "$mode" = joinafter ] || [ "$mode" = lostjoin ]; } && reopen_timeout=$((race_timeout * 3))
+    # LATE_EARLY: the late guest starts with the host's last segment, not once the game is open again: its start-up (20 s) overlaps the race,
+    # and its games box asks every 200 ticks and picks the race once it is listed (a game shut for its race answers no search)
+    if [ -n "${LATE_EARLY:-}" ]; then
+        await "the host's last segment racing (mark:race_start)" "$reopen_timeout" last_race_start || ok=0
+        [ "$ok" = 1 ] && { machines="$machines $late"; run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" & }
+    fi
     await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0
-    if [ "$ok" = 1 ]; then
+    if [ "$ok" = 1 ] && [ -z "${LATE_EARLY:-}" ]; then
         machines="$machines $late"
         run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
     fi
