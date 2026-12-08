@@ -15,7 +15,7 @@
 #include "game/race/race_replay.h"
 #include "game/race/start_keys.h"
 #include "viewer/drive_audio.h"
-#include "viewer/drive_clock.h"
+#include "game/race/drive_clock.h"
 #include "viewer/drive_interp.h"
 #include "viewer/race_stats.h"
 #include "viewer/light_edit.h"

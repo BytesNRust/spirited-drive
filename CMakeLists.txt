@@ -645,6 +645,8 @@ add_library(tnfs_game_logic STATIC
     game/race/track_build.c
     game/race/track_cache.c
     game/race/race_schedule.c
+    game/race/race_link.c
+    game/race/drive_clock.c
     game/race/race_frame.c
     game/race/race_pointer.c
     game/race/race_tick.c
@@ -859,7 +861,6 @@ add_executable(tnfs
     game/viewer/drive_autopilot.c
     game/viewer/drive_input.c
     game/viewer/drive_interp.c
-    game/viewer/drive_clock.c
     game/viewer/light_edit.c
     game/viewer/race_stats.c
     game/viewer/race_stats_draw.c
@@ -2096,7 +2097,7 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_race_stats PRIVATE tnfs_game)
     target_compile_options(test_race_stats PRIVATE ${TNFS_WARNINGS})
     add_test(NAME race_stats COMMAND test_race_stats)
-    add_executable(test_drive_clock tests/test_drive_clock.c game/viewer/drive_clock.c)
+    add_executable(test_drive_clock tests/test_drive_clock.c)
     target_include_directories(test_drive_clock PRIVATE game .)
     target_link_libraries(test_drive_clock PRIVATE tnfs_game)
     target_compile_options(test_drive_clock PRIVATE ${TNFS_WARNINGS})

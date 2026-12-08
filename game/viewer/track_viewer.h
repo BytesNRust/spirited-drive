@@ -3,6 +3,7 @@
 #define TNFS_TRACK_VIEWER_H
 
 #include "game/race/input_queue.h"
+#include "game/race/race_link.h"
 #include "game/race/race_state.h"
 #include "game/viewer/drive_told.h"
 
@@ -77,39 +78,7 @@ void track_viewer_graphics_close(const uint8_t *options);
 /* and the other way: the race's bytes as those five words */
 void track_viewer_options_to_settings(uint8_t *options);
 
-/* A link game's race (the front end's glue): the humans race each other's
- * cars, this machine at its slot, the inputs going round as the original
- * sends them (00445e00) and coming in through track_viewer_drive_message.
- * Set before a track_viewer_drive, which takes it once; none races alone. */
-typedef struct TrackViewerLink {
-    int32_t humans;                     /* 004fb7e0 (004f81d2): the machines' cars, first in the field */
-    int32_t slot;                       /* 004fbb08: this machine's car */
-    int32_t host;                       /* 004fbb0c */
-    /* 004275f8's link start: 00410c18(2), 00410d80 (004fbac8, the queue's wait, to *wait_ticks), then 004273d0:
-     * this machine's entry (its name filled in) to the host, and the host's setup back: each slot's entry at
-     * 004fb7fa + 0x4b x slot (a RaceEntry apart), the humans' names to `names` (0052ad44, NULL: none kept);
-     * *seed is 004fb7f4 and *flags 004fb7d8, written to the setup before (this machine's) and read back after
-     * (the host's) */
-    const uint8_t *(*exchange)(const RaceEntry *own, uint8_t *names, int32_t *wait_ticks, uint32_t *seed,
-                               uint32_t *flags);
-    void (*send)(int32_t to, const int16_t *words, int32_t size);  /* 00445e00 */
-    void (*service)(void);              /* 00475c14(0): the transport's */
-    int32_t (*wait)(int32_t stage);     /* 00410c18: nonzero when all came */
-    int16_t (*slot_of)(uint32_t link);  /* 0044659c */
-    void (*sync)(void);                 /* 004104d0 */
-    void (*host_ready)(void);           /* 00446284 */
-    void (*deadline)(int32_t ticks);    /* 00410b7c */
-    int16_t (*any_ready)(void);         /* 004109b4 */
-    void (*chat)(void);                 /* 0040a5d8 */
-    int16_t *stage_flag;                /* 0050a5b6, the link's: the stage the host sent */
-    int16_t *lost;                      /* 0052b314, the link's: the game dropped */
-    int16_t *stand_ins;                 /* 004f829e, the link's: the kind word, then each player's stand-in */
-    void (*drop)(int16_t player);       /* 004463ec */
-    /* While the race runs: its queues (004faa7c), records (0051cc54) and 0041019c, for the link's own handlers
-     * (004460cc's lost link, 004463ec, kind 10); all NULL after */
-    void (*racing)(InputQueue *queues, PlayerRecord *records, void (*stand_in)(int16_t player));
-    const int16_t *lost_guests;         /* port: per player, 1 for a guest the host gave up: not stood back in by the next segment's start (NULL: none) */
-} TrackViewerLink;
+/* A link game's race (game/race/race_link.h's TrackViewerLink). Set before a track_viewer_drive, which takes it once; none races alone. */
 void track_viewer_drive_link(const TrackViewerLink *link);
 
 /* The race's messages from a link while a link race runs: kind 2 the inputs
