@@ -66,7 +66,7 @@ static void send(void *ctx, uint32_t link, const uint8_t *data, int32_t size) { 
 
 static void poll(void)
 {
-    const RaceNetPoll p = { menu_words.mode_menu, 0, L->state, L->links };
+    const RaceNetPoll p = { menu_words.mode_menu, 0, L->state, L->links, L->queues != NULL };
     static const RaceNetPollOps ops = { NULL, update, lock, seats, lock, service, send };
     race_net_poll(&ops, &p);
 }
