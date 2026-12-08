@@ -2515,12 +2515,14 @@ if(NOT EMSCRIPTEN)
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_stall_client)
         set_tests_properties(net_stall_client PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # Join a race's CONNECT (TYPED=1): the guest types the host's address in HOST IP's dialog and clicks CONNECT, no --net-host, no
-        # games box; on LAN (IP:PORT), and on INTERNET with the key (IP:PORT#KEY turns the type); a whole race each, at the invite rate
+        # games box; on LAN (IP:PORT) a whole race at the invite rate. On INTERNET with the key (IP:PORT#KEY turns the type) nobody races: the guest
+        # reaches Control Central and the host kicks it (mode kick). An encrypted race is net_invite_key_game's, a typed join's race net_join_typed's
+        # (ASan 163 s to about 45 s)
         add_test(NAME net_join_typed COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15480 TYPED=1 STEP_TIMEOUT=300 RACE_TIMEOUT=600
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_join_typed)
         set_tests_properties(net_join_typed PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
-        add_test(NAME net_join_typed_key COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15500 TYPED=1 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=600
-            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_join_typed_key)
+        add_test(NAME net_join_typed_key COMMAND env BASE_PORT=15500 TYPED=1 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=300
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_join_typed_key)
         set_tests_properties(net_join_typed_key PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # a host that cancels its game's Control Central, goes Back from Multiplayer and starts a single player race: no link game left (0.13.0's host cancel bug)
         add_test(NAME net_host_back_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/net_host_back_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
