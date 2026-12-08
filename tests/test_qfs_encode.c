@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static uint32_t rng_state = 12345;
 
@@ -145,6 +146,35 @@ static void test_inplace(void)
     free(out);
 }
 
+/* The encoder's choices are pinned: the same input packs to the same bytes (a faster search must find the same copies, and the files
+ * the editor writes do not change). The input has copies at every form's offsets, runs and noise; its own generator, so the other tests' draws do not move it. */
+static void test_output_pinned(void)
+{
+    enum { N = 200000 };
+    uint8_t *data = malloc(N), *out = malloc(qfs_compress_bound(N));
+    CHECK(data != NULL && out != NULL);
+    if (data == NULL || out == NULL) { free(data); free(out); return; }
+    uint32_t seed = 777;
+    size_t i = 0;
+    while (i < N) {
+        seed = seed * 1664525u + 1013904223u;
+        const size_t run = 1 + (seed >> 8) % 60, kind = (seed >> 20) % 4;
+        const size_t back = kind == 0 ? 1 + (seed >> 4) % 1024 : kind == 1 ? 1 + (seed >> 2) % 16384 : 1 + (seed >> 1) % 131072;
+        for (size_t k = 0; k < run && i < N; ++k, ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            data[i] = kind < 3 && back <= i ? data[i - back] : (uint8_t)(seed >> 24);
+        }
+    }
+    size_t len = 0;
+    CHECK_EQ_INT(qfs_compress(data, N, out, qfs_compress_bound(N), &len), QFS_OK);
+    uint64_t h = 1469598103934665603ull;   /* FNV-1a */
+    for (size_t k = 0; k < len; ++k) h = (h ^ out[k]) * 1099511628211ull;
+    CHECK_EQ_INT(len, 83677);
+    CHECK(h == 0xe22063a127c0dd83ull);   /* the encoder of 2026-12 */
+    free(data);
+    free(out);
+}
+
 static int read_all(const char *path, uint8_t **buf, size_t *size)
 {
     FILE *f = fopen(path, "rb");
@@ -187,6 +217,7 @@ int main(int argc, char **argv)
     test_random_mixed();
     test_capacity();
     test_inplace();
+    test_output_pinned();
     test_cd(argc, argv);
     return TEST_REPORT();
 }
