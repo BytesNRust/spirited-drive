@@ -18,7 +18,8 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); echo "GATE-LOG: esc_he
 step=60
 wait_for() { printf '0:WAIT:mark:screen=%s:%s' "$1" "$step"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
-to_central="0:ESC,0:WAIT:mark:movie=:$step,500:ESC,$(wait_for game_mode),500:ENTER,$(wait_for name_box),500:TEXT:R,500:ENTER,$(wait_for central)"
+# the title's 5 s hold is cut by a LEFT when Game Mode has not come 1 s on
+to_central="0:ESC,0:WAIT:mark:movie=:$step,500:ESC,$(wait_for title),0:ELSE:LEFT:1,$(wait_for game_mode),500:ENTER,$(wait_for name_box),500:TEXT:R,500:ENTER,$(wait_for central)"
 
 # walk NAME SCRIPT MARK...: the game runs the script (each held key written ms:KEY:1500), where a held Escape is followed by a click that must open the screen again: that
 # screen's mark a second time (each MARK names one such screen, so a WAIT of it that timed out says which held Escape left one screen too many)
