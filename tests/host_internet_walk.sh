@@ -33,7 +33,7 @@ yes=Y
 case " ${HOST_INTERNET_ARGS:-} " in *" --german "*) yes=J ;; esac
 leave="4000:ESC,3000:$yes,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
 
-s="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
+s="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
 s="$s,1000:ENTER,0:WAIT:mark:screen=host:60$(shot host_lan),1000:ESC,0:WAIT:mark:screen=network:60"
 s="$s,2000:ENTER,0:WAIT:mark:screen=host:60,1000:RIGHT,0:WAIT:mark:host_type=internet:30$(shot host_internet)"
 s="$s,1000:DOWN,1000:ENTER,0:WAIT:mark:dialog=host_port:30$(shot host_port),1000:ESC,0:WAIT:mark:host_port=:30"

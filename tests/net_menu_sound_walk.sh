@@ -35,7 +35,7 @@ s1="$s1,1000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"
 run "$s1" "$work/log1" || fail "run 1 status $?"
 printf 'profile=restomod\n' > "$work/user/port.cfg"; printf 'start=network\n' > "$work/user/restomod.cfg"   # the mode's file: the screen the game opens on
 
-s2="0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60,1000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"
+s2="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60,1000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"
 run "$s2" "$work/log2" || fail "run 2 status $?"
 grep -qaE "AddressSanitizer|runtime error:|SEGV" "$work/log2" && fail "the game crashed"
 grep -q "mark:screen=network" "$work/log2" || fail "run 2 did not open on the Multiplayer screen"

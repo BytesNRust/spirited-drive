@@ -14,7 +14,7 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy 
 step=60
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
-to_central="$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
+to_central="0:ESC,$(wait_for movie=),300:ESC,$(wait_for screen=game_mode)"
 to_central="$to_central,$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 player_page="$(click 180 200),$(wait_for screen=showcase)"
 # the pointer on the Video tile, Enter plays the movie, Escape stops it; 3 s later the walk ends on a WAIT that never comes
