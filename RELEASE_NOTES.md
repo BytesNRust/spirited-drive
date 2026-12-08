@@ -32,7 +32,7 @@ Restomod's car shine and colours and its track lighting are being tuned track by
 ## Known issues
 
 - The Windows app is not signed: Windows asks you to allow it the first time (see Install).
-- **Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**. They are **very beta**: expect problems and tell us what you find. Use the same version on every computer. You can join a game over the internet by typing the host's address, but there is no server to find games. A game is encrypted only when its host gives it an invitation key. [How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
+- **Network races** work in all three modes, on macOS, Windows and Linux, over your local network (LAN) and over the internet. They are **very beta**: expect problems and tell us what you find. Use the same version on every computer. There is no server to find games: the host sends an invitation. Internet races are encrypted; LAN races are not. [How to play](https://github.com/BytesNRust/spirited-drive/blob/main/docs/online.md).
 - Linux has been tried on Ubuntu, Linux Mint, Debian and Fedora, on X11 and Wayland. Tell us how it goes on yours.
 
 ## Tell us
