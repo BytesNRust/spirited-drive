@@ -10,6 +10,8 @@ link_sim.c loaded the sim itself: the node whose variables are in
 link_sim.c quitting the sim itself: the run is ending
 link_sim.c total the sim itself: the bytes of one node's variables
 link_sim.c pristine the sim itself: the variables before any node ran, each node's first
+link_sim.c kept the sim itself: the copies of the runs that ended, kept reachable for LSan
+link_sim.c kept_count the sim itself: how many copies kept holds
 net_sock_mem.c world the network between the machines and its clock: one for all of them, as the LAN is
 test_net_link_sim.c test_checks the test's own counts
 test_net_link_sim.c test_failures the test's own counts
