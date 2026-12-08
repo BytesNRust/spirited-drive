@@ -50,7 +50,7 @@ void take_detail(int32_t *pending)
     if (*pending != -1) drive_frame.pending_segments = *pending, *pending = -1;
 }
 
-/* port: the poses of the last two steps and when the newer was run, for the frames drawn between steps
+/* port: the poses of the last two steps and when the newer came due (run_frame), for the frames drawn between steps
  * (drive_interp.h); only in a window, never in the headless runs */
 static struct {
     DriveInterpPose prev, cur;
@@ -538,6 +538,9 @@ static void run_frame(void *ctx, int32_t frame)
     drive_bumper_keys(&drive_bumper, drive_input.keys[KEY_F1] != 0 && port_profile_key_free((Profile)port_settings_profile(), "bumper_mirror"),
                       drive_input.keys[KEY_F2] != 0 && port_profile_key_free((Profile)port_settings_profile(), "bumper_radar") && port_host_allows_radar_and_camera());   /* port (modes): only where the mode leaves them free */
     drive_tick(drive_input_tick(&drive_input, &drive_sim.race));
+    /* port (issue 417): the frames between steps count from when the step came due, not from when the loop, waiting on a vblank, ran it:
+     * from the run, the picture lagged by that wait, which drifts with the display against the clock, and frames came uneven at 60 fps */
+    drive_interp.cur_ms = drive_clock_anchor_ms(&r->clock, r->base_ms, clock_rate(), r->w->timer, drive_interp.cur_ms);
 }
 
 /* port: the baked light's ambient at the car the dash is of (drive_light.h) */

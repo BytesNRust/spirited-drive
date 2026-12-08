@@ -1,6 +1,7 @@
 /* The frames between the race's fixed steps (drive_interp.h): a pose blended between two steps and put back after
  * the draw, and the jumps that are shown as they are. */
 #include "viewer/drive_interp.h"
+#include "race/drive_clock.h"
 #include "test.h"
 
 #include <string.h>
@@ -17,6 +18,32 @@ static void place(int32_t x, int32_t heading, int32_t eye_x, int32_t kind, int32
     sim.race.chase.angles[1] = heading;
     sim.race.chase.kind = kind;
     sim.race.tick = tick;
+}
+
+/* Two minutes of a vsync-paced race (issue 417): the loop wakes on each vblank of a display at `mhz` thousandths of a Hz, up to 1 ms late
+ * (a fixed pseudo-random wake), runs the steps the ms clock has due, and draws one frame, blended by the time since its anchor: the
+ * step's due time (drive_clock_anchor_ms) or, with `ran`, the time it ran. A frame at 60 Hz shows half a step more than the one before;
+ * the frames counted are those that move less than a quarter or more than three quarters of a step: a pose held or skipped while the
+ * counter stays at 60. */
+static int uneven_frames(uint32_t mhz, int ran)
+{
+    const DriveClock c = drive_clock_of_level(1);
+    uint32_t seed = 417;
+    int32_t done = 0, last = 0, uneven = 0;
+    uint32_t anchor = 0;
+    for (uint64_t k = 1; k <= (uint64_t)mhz * 120 / 1000; k++) {
+        seed = seed * 1103515245u + 12345u;
+        const uint32_t now = (uint32_t)((k * 1000000000u / mhz + (seed >> 16) % 1000) / 1000);
+        const int32_t timer = drive_clock_steps(&c, now);
+        if (timer > done) done = timer, anchor = ran ? now : drive_clock_anchor_ms(&c, 0, 1, timer, now);
+        if (done < 2) continue;
+        const int32_t alpha = drive_interp_alpha((uint64_t)(now - anchor) * DRIVE_CLOCK_BASE_HZ * 3,
+                                                 1000u * (uint32_t)drive_clock_round_ticks(&c));
+        const int32_t shown = (done - 1) * DRIVE_INTERP_ONE + alpha, moved = shown - last;
+        if (last != 0 && (moved < DRIVE_INTERP_ONE / 4 || moved > DRIVE_INTERP_ONE * 3 / 4)) uneven++;
+        last = shown;
+    }
+    return uneven;
 }
 
 int main(void)
@@ -107,5 +134,20 @@ int main(void)
     CHECK_EQ_INT(drive_interp_alpha(0, 1000), 0);
     CHECK_EQ_INT(drive_interp_alpha(500, 1000), 0x8000);
     CHECK_EQ_INT(drive_interp_alpha(2000, 1000), 0x10000);
+    /* issue 417: from the step's due time every frame moves half a step, at any display near 60 Hz; from the time it ran, a vblank's
+     * wait moves the picture by up to a frame, and as the display drifts against the clock the frames come uneven in bursts */
+    const uint32_t displays[] = { 59940, 60000, 60020, 60050 };
+    for (int i = 0; i < 4; i++) CHECK_EQ_INT(uneven_frames(displays[i], 0), 0);
+    CHECK(uneven_frames(60020, 1) > 20);
+    /* the anchor: the due time while the step runs within a step of it; a step held longer (a network wait), or not due, the time it ran */
+    const DriveClock normal = drive_clock_of_level(1);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 1, 30, 2000), 2000);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 1, 30, 2016), 2000);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 1, 30, 2033), 2000);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 1, 30, 2034), 2034);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 1, 30, 1999), 1999);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 4, 30, 1250), 1250);   /* TNFS_CLOCK_RATE 4: a quarter of the ms */
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 4, 30, 1257), 1250);
+    CHECK_EQ_INT((int32_t)drive_clock_anchor_ms(&normal, 1000, 1, 0, 1500), 1500);
     return TEST_REPORT();
 }

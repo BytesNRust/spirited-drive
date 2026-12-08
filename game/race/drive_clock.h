@@ -37,6 +37,10 @@ typedef struct {
     int32_t timer;
 } DriveClockDue;
 DriveClockDue drive_clock_due(const DriveClock *c, uint32_t base_ms, uint32_t now, uint32_t rate, int32_t done, int32_t most);
+/* port (issue 417): the real ms a race's frames between steps count from, the clock's count `timer` run at `now`: when that count came due
+ * (base_ms + its ms / rate, rounded up as drive_clock_steps reaches it), so a step the loop ran late, waiting for a vblank, is still drawn
+ * where it was due; `now` when it came due a whole step or more before (a hold, a network wait) or is not due yet. */
+uint32_t drive_clock_anchor_ms(const DriveClock *c, uint32_t base_ms, uint32_t rate, int32_t timer, uint32_t now);
 /* port (test harness): how long to sleep the race's loop now, from TNFS_TEST_STALL_MS's value `ms` (1..60000) and TNFS_TEST_STALL_AT's `at`
  * (a race tick, 0 or more): `ms` the first time `tick` is at or past `at` (*stalled then set), else 0. Only on the loopback (`loopback`, as
  * drive_clock_rate_of): a test stalls one machine of a link race the way a dragged window or a slow disk would. */
