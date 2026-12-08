@@ -219,7 +219,7 @@ replays="$(click 215 450),$(wait_for screen=options),$(click 240 324),300:MOUSE:
 # (the race's clock runs eight times faster, TNFS_CLOCK_RATE: the same steps, a shorter wait; no timed key falls in the race; a won race's win movie
 # (20 s) is skipped by Escape, sent only when the first results screen has not come 3 s after the race)
 rusty="$(click 535 319),$(wait_for card=),$(click 535 319),$(wait_for card=3)"
-results="0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=16)"
+results="0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for screen=after_race),300:ENTER,0:ELSE:ENTER:5,$(wait_for car=16)"
 
 part_replays() {
     user_in restomod
