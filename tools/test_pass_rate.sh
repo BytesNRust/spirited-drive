@@ -13,6 +13,8 @@
 # kept 30 days). GH: the gh command, PASS_RATE_SIGNAL: the signal list (tests/test_pass_rate.sh).
 # The rates and --flaky cover the blocking tests: the signal tests (tests/ci/signal.txt, which no blocking run has) are left out; --signal first lists
 # those only. --streak counts the tests it is given.
+# A test with no result in the newest 2 runs (with results) of any workflow, one renamed or taken out of the tree, is left out of the rates and
+# --flaky too, and named on a "# left out" line: it goes once each workflow that ran it has run twice without it.
 # usage: test_pass_rate.sh [--signal] [RUNS [PERCENT]] | [--signal] --flaky [DAYS] | --streak RUNS TEST...   (default 20 runs of each workflow, 98 %)
 # Exit 0 (the list may be empty), 2 when the runs could not be listed or the arguments are wrong.
 set -u
@@ -85,7 +87,7 @@ for wf in $workflows; do
                     echo "test_pass_rate: the logs of $wf run $id (attempt $a) could not be read: left out" >&2
                 fi
             fi
-            [ -s "$zip" ] && echo "$when $a $zip" >> "$list"
+            [ -s "$zip" ] && echo "$when $a $wf $id $zip" >> "$list"
             a=$((a + 1))
         done
     done < "$listed"
@@ -117,13 +119,19 @@ def machine(job):
     return None
 
 
-def jobs_of(path):
-    """each job's (machine build, {test: [result, ...]}) in a run attempt's logs zip"""
+read = {}   # zip: its jobs, every test in them (each zip is read once)
+
+
+def all_jobs_of(path):
+    """each job's (machine build, {test: [result, ...]}) in a run attempt's logs zip, every test"""
+    if path in read:
+        return read[path]
+    read[path] = []
     try:
         z = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile):
         print(f"test_pass_rate: {path} is not a zip: left out", file=sys.stderr)
-        return
+        return read[path]
     for name in z.namelist():
         if '/' in name or not name.endswith('.txt'):   # a job's whole log; its steps' logs are in its folder
             continue
@@ -133,23 +141,48 @@ def jobs_of(path):
         seen = defaultdict(list)
         for line in z.read(name).decode('utf-8', 'replace').splitlines():
             m = result.search(line)
-            if m and counted(m.group(1)):
+            if m:
                 seen[m.group(1)].append(m.group(2) == 'Passed')
         if seen:
-            yield key, seen
+            read[path].append((key, seen))
+    return read[path]
 
 
-attempts = []   # (created, attempt, zip), the newest first
+attempts = []   # (created, attempt, workflow, run, zip), the newest first
 for line in open(listfile):
-    when, attempt, path = line.split(' ', 2)
-    attempts.append((when, int(attempt), path.strip()))
+    when, attempt, wf, run, path = line.split(' ', 4)
+    attempts.append((when, int(attempt), wf, run, path.strip()))
 attempts.sort(reverse=True)
+
+# the tests that still exist: those with a result in the newest NEWEST runs of any workflow that have results (every attempt of such a run, every
+# job: a test moved to another shard is still found, a re-run that tried only its red jobs adds to its run, a run with no results (its build
+# failed) is passed over). A test renamed or taken out of the tree is left out of the rates and --flaky: its old reds tell nothing now.
+# --streak counts the tests it is given.
+NEWEST = 2
+newest_runs = defaultdict(list)   # workflow: its runs with results, the newest first
+for _, _, wf, run, path in attempts:
+    if run not in newest_runs[wf] and len(newest_runs[wf]) < NEWEST and all_jobs_of(path):
+        newest_runs[wf].append(run)
+current = {test for _, _, wf, run, path in attempts if run in newest_runs[wf] for _, seen in all_jobs_of(path) for test in seen}
+
+
+def jobs_of(path):
+    """each job's (machine build, {test: [result, ...]}), its tests those the mode counts (blocking or signal; a test gone from the tree left out)"""
+    for key, seen in all_jobs_of(path):
+        kept = {test: results for test, results in seen.items() if counted(test) and (mode == 'streak' or test in current)}
+        if kept:
+            yield key, kept
+
+
+gone = sorted({test for *_, path in attempts for _, seen in all_jobs_of(path) for test in seen if counted(test)} - current)
+if gone and mode != 'streak':
+    print(f"# left out, no result in the newest {NEWEST} runs of any workflow (gone from the tree): {' '.join(gone)}")
 
 
 def rate(pct):
     counts = defaultdict(lambda: [0, 0])   # (machine build, test): [jobs it passed in, jobs that ran it]
     jobs = defaultdict(int)
-    for _, _, path in attempts:
+    for *_, path in attempts:
         for key, seen in jobs_of(path):
             jobs[key] += 1
             for test, results in seen.items():
@@ -167,7 +200,7 @@ def rate(pct):
 
 def flaky(least):
     counts = defaultdict(int)   # (machine build, test): jobs where it failed, then passed
-    for _, _, path in attempts:
+    for *_, path in attempts:
         for key, seen in jobs_of(path):
             for test, results in seen.items():
                 if not results[0] and results[-1]:
@@ -181,7 +214,7 @@ def flaky(least):
 
 def streak(least):
     streaks = {}   # (test, machine): [run attempts in a row it passed in, ended]
-    for _, _, path in attempts:   # the newest first
+    for *_, path in attempts:   # the newest first
         step = {}   # (test, machine): passed in every job of this attempt (a run's release and asan jobs are one step)
         for key, seen in jobs_of(path):
             m = key.split()[0]

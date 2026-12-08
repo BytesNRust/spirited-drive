@@ -165,5 +165,30 @@ want 'ready: eta'
 run --streak 20
 [ $rc -eq 2 ] || fail "--streak with no test is status $rc, not 2"
 
+# a test gone from the tree: omicron ran (red, then green on the retry, in two jobs) in the Queue's run 52 only, older than its two newest runs with results (53 and 54; 55 built
+# nothing). It is left out of the rates and --flaky, and said. Still counted: pi, red in 53 and moved to another shard in 54, and rho, whose
+# run 54's second attempt re-ran only its red job (rho is in the first). --streak still counts omicron (it was given)
+zip 52-1 "1_linux _ linux · tests + CD · 1_5.txt=$(f 3 omicron)|$(p 3 omicron)|$(p 2 pi)|$(p 4 rho)" "2_linux _ linux · tests + CD · 2_5.txt=$(f 3 omicron)|$(p 3 omicron)"
+zip 53-1 "1_linux _ linux · tests + CD · 1_5.txt=$(f 2 pi)|$(p 4 rho)"
+zip 54-1 "1_linux _ linux · tests + CD · 1_5.txt=$(f 5 sigma)|$(p 4 rho)" "2_linux _ linux · tests + CD · 2_5.txt=$(p 2 pi)"
+zip 54-2 "1_linux _ linux · tests + CD · 1_5.txt=$(p 5 sigma)"
+zip 55-1 "2_linux _ plan.txt=the build failed"
+printf '55 1 2026-12-10T04:00:00Z\n54 2 2026-12-10T03:00:00Z\n53 1 2026-12-10T02:00:00Z\n52 1 2026-12-10T01:00:00Z\n' > "$work/runs-queue.yml"
+: > "$work/runs-nightly.yml"
+: > "$work/runs-validate.yml"
+run 20
+[ $rc -eq 0 ] || fail "status $rc with a gone test: $err"
+want '# left out, no result in the newest 2 runs of any workflow (gone from the tree): omicron'
+want ' 66.7 %  2/3  linux release  pi'
+want ' 50.0 %  1/2  linux release  sigma'
+printf '%s\n' "$out" | grep -q ' %  .*omicron' && fail "a gone test is in the rates: $out"
+printf '%s\n' "$out" | grep -q ' %  .*rho' && fail "a test that always passed is in the rates: $out"
+run --flaky 3650
+want '# left out, no result in the newest 2 runs of any workflow (gone from the tree): omicron'
+printf '%s\n' "$out" | grep -q '^ *[0-9].*omicron' && fail "--flaky counts a gone test: $out"
+run --streak 20 omicron
+want '  0  linux  omicron'
+printf '%s\n' "$out" | grep -q 'left out' && fail "--streak leaves out a test it was given: $out"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
