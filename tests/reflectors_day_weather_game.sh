@@ -8,12 +8,13 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_reflect_day.XXXXXX")
 status=0
+# one frame a drive (TNFS_FRAMES=1): the light and the reflectors are set before the first frame, and its counts are those of frame 60 (fog 129 brighter texels, clear and rain 0)
 # the drives run three at a time (ctest's PROCESSORS 3), the three weathers side by side, reflectors off then on; each drive has its own user and pref folders (nothing shared but the CD's data)
 for r in 0 1; do
   for w in clear rain fog; do
     mkdir -p "$work/user$w$r"
     printf 'profile=restomod\npsx_dir=\nlamp_flares=1\nrain_lamps=1\n' > "$work/user$w$r/port.cfg"
-    TNFS_REFLECTORS=$r TNFS_LIGHT_TIME=day TNFS_WEATHER=$w TNFS_AUTOPILOT=1 TNFS_FRAMES=60 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref$w$r" \
+    TNFS_REFLECTORS=$r TNFS_LIGHT_TIME=day TNFS_WEATHER=$w TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref$w$r" \
       timeout -k 5 300 "$bin" --data "$original" --user "$work/user$w$r" --drive CL1 --car 3 --node 300 --screenshot "$work/$w$r.ppm" > /dev/null 2>&1 &
   done
   wait
