@@ -2311,7 +2311,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME tunnel_flare_hidden COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_flare_hidden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # no halo on the mountain in front of a tunnel's lamps (TR3)
         set_tests_properties(tunnel_flare_hidden PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME hud_cycle_walk COMMAND sh ${CMAKE_SOURCE_DIR}/tests/hud_cycle_walk.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # Restomod's F7 cycles the HUD (the top row gone at step 3), Stock's F7 leaves it
-        set_tests_properties(hud_cycle_walk PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77)
+        set_tests_properties(hud_cycle_walk PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 PROCESSORS 2)   # its two modes run side by side
         add_test(NAME tunnel_flare_flicker COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_flare_flicker.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(tunnel_flare_flicker PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME tunnel_flare_fade COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_flare_fade.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
