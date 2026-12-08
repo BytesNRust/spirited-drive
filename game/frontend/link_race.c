@@ -1,6 +1,7 @@
 /* A link game's race (link_race.h): the drive's link from the link game's
  * words, its sends, waits and slots through the race_net glue. */
 #include "game/frontend/link_race.h"
+#include "game/frontend/link_node.h"
 
 #include "game/frontend/link_central.h"
 #include "game/frontend/link_game.h"
@@ -193,3 +194,6 @@ void link_race_begin(const char *name, void (*chat_with)(void *ctx))
 }
 
 void link_race_end(void) { L->race_message = NULL; }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(link_race_parts, LINK_NODE_PART(own_name), LINK_NODE_PART(spare_names), LINK_NODE_PART(names_at), LINK_NODE_PART(chat_screen));

@@ -1,6 +1,7 @@
 /* The link game's messages (link_sync.h): in through 00446058's handlers,
  * out through 00445e00, and the links that drop, go or join. */
 #include "game/frontend/net_others.h"
+#include "game/frontend/link_node.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/link_sync.h"
 #include "game/net/net_protocol.h"
@@ -18,6 +19,7 @@ static LinkGame *const L = &link_game;
 
 static InputQueue spare_queues[RACE_PLAYERS];
 static PlayerRecord spare_records[RACE_PLAYERS];
+static int joined;   /* port: the test harness's host presses Start once each guest has joined (the humans count only moves at the Start) */
 
 static InputQueue *queues(void) { return L->queues != NULL ? L->queues : spare_queues; }
 static PlayerRecord *records(void) { return L->records != NULL ? L->records : spare_records; }
@@ -336,7 +338,6 @@ static int32_t add_join(void *ctx, const RaceNetLink *entry)
     L->counted &= (uint16_t)~(1u << (entry - L->entries));   /* port: a new machine in this entry */
     const int32_t r = link_join(entry);
     queue_in();
-    static int joined;   /* port: the test harness's host presses Start once each guest has joined (the humans count only moves at the Start) */
     if (r != 0) {
         port_log("mark:joined=%d\n", ++joined);
         /* port: the seats the host holds now, from its own bitmap (the walks' check that a guest who left and joined again holds one seat, not two) */
@@ -363,3 +364,6 @@ void link_add_new_players(void)
     race_net_add_new_players(&ops, &L->queue);
     queue_out();
 }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(link_messages_parts, LINK_NODE_PART(spare_queues), LINK_NODE_PART(spare_records), LINK_NODE_PART(joined));

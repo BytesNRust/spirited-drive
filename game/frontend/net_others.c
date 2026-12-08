@@ -1,4 +1,5 @@
 #include "game/frontend/net_others.h"
+#include "game/frontend/link_node.h"
 #include "game/frontend/net_texts.h"
 
 #include <string.h>
@@ -42,3 +43,6 @@ void net_others_drop(int i)
     memmove(&gone[i], &gone[i + 1], (size_t)(count - i - 1) * sizeof gone[0]);
     count--;
 }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(net_others_parts, LINK_NODE_PART(gone), LINK_NODE_PART(count));

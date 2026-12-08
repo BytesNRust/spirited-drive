@@ -1,4 +1,5 @@
 #include "game/frontend/net_return.h"
+#include "game/frontend/link_node.h"
 
 #include "game/net/net_server.h"
 
@@ -58,3 +59,7 @@ NetText net_return_text(NetReturn why)
 }
 
 int net_return_silent(NetReturn why) { return why == NET_RETURN_KICKED || why == NET_RETURN_EXIT; }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(net_return_parts, LINK_NODE_PART(guest), LINK_NODE_PART(quit), LINK_NODE_PART(lost), LINK_NODE_PART(closing), LINK_NODE_PART(left),
+                LINK_NODE_PART(pending));

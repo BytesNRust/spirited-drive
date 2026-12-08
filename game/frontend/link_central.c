@@ -5,6 +5,7 @@
 #include "game/sys/port_usage.h"
 #include "game/frontend/link_mode_glue.h"
 #include "game/frontend/link_central.h"
+#include "game/frontend/link_node.h"
 #include "game/frontend/net_texts.h"
 
 #include "game/frontend/frontend.h"
@@ -128,10 +129,11 @@ static void sync_send(void *ctx, uint32_t link, const uint8_t *data, int32_t siz
 
 /* port: a host's rules changed by themselves (the weather, the time, the mode move none of the settings' words) send the settings again; looked at twice
  * a second, since composing them reads the mode's file */
+static uint32_t looked;
+
 static void host_rules_watch(void)
 {
     enum { EVERY = 50 };   /* ticks of the 100 Hz clock */
-    static uint32_t looked;
     if (menu_words.link_game == 0 || menu_words.mode_menu == 0 || (uint32_t)link_clock() - looked < EVERY) return;
     looked = (uint32_t)link_clock();
     SessionRules rules;
@@ -141,14 +143,14 @@ static void host_rules_watch(void)
 
 /* port: a joiner turned away for its version, told at the next sync and at most once in ten seconds */
 static int other_version_waiting;
+static uint32_t told;   /* when the last was told */
+static int ever;        /* one was */
 
 void link_central_other_version(void) { other_version_waiting = 1; }
 
 static void tell_other_version(void)
 {
     enum { SHOWN = 300, APART = 1000 };   /* ticks of the 100 Hz clock */
-    static uint32_t told;
-    static int ever;
     if (!other_version_waiting) return;
     other_version_waiting = 0;
     if (ever && (uint32_t)link_clock() - told < APART) return;
@@ -293,3 +295,7 @@ void link_kick(int32_t player)
 int16_t link_view_only(void) { return L->view; }
 int16_t link_humans(void) { return link_word(L->state + RACE_NET_AT_HUMANS); }
 const char *link_names(void) { return (const char *)L->state + RACE_NET_AT_NAMES; }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(link_central_parts, LINK_NODE_PART(M), LINK_NODE_PART(cars), LINK_NODE_PART(bad_track), LINK_NODE_PART(looked),
+                LINK_NODE_PART(other_version_waiting), LINK_NODE_PART(told), LINK_NODE_PART(ever));

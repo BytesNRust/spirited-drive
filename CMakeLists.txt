@@ -1558,6 +1558,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
             set_tests_properties(net_runtime PROPERTIES TIMEOUT 240)   # a wait on a link that never closes
         endif()
     endforeach()
+    # the link layer's mutable variables are those its tables list (game/frontend/link_node.h), in the objects the game links; not under the sanitizers
+    if(UNIX AND CMAKE_OBJDUMP AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")
+        add_test(NAME link_node_parts COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_node_parts.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR} ${CMAKE_OBJDUMP})
+        set_tests_properties(link_node_parts PROPERTIES TIMEOUT 60)
+    endif()
     # the ISO reader on synthetic images (tests/iso_build.c writes them)
     add_executable(test_iso9660 tests/test_iso9660.c tests/iso_build.c)
     target_link_libraries(test_iso9660 PRIVATE tnfs_core)

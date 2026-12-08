@@ -1,5 +1,6 @@
 /* port (online): link_mode.h */
 #include "game/frontend/link_mode.h"
+#include "game/frontend/link_node.h"
 
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
@@ -64,3 +65,6 @@ int link_mode_notice(int german, char *out, size_t size)
     }
     return 1;
 }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(link_mode_parts, LINK_NODE_PART(link));
