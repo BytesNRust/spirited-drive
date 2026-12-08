@@ -2437,6 +2437,11 @@ if(NOT EMSCRIPTEN)
             if(quit_mode STREQUAL "joinafter")
                 set(quit_clock CLOCK_RATE=4)   # the three segments' clock four times faster (TNFS_CLOCK_RATE, loopback only): the same steps, a quarter of the wait (880 s to 285 s in release)
             endif()
+            if(quit_mode STREQUAL "hostkill")
+                # the race clock four times faster and the host killed 3 s into the race, not 10 (KILL_AFTER): the guest gives the race up sooner
+                # (113 s to 93 s under ASan)
+                set(quit_clock CLOCK_RATE=4 KILL_AFTER=3)
+            endif()
             add_test(NAME net_quit_${quit_name} COMMAND env ${quit_clock} BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
                 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
             set(quit_timeout 1200)

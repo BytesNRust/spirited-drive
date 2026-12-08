@@ -338,8 +338,8 @@ left_central() {
 }
 racing_everywhere() { for m in $machines; do [ "$(logged mark:race_keys "$m")" -ge 1 ] || return 1; done; }
 # the host gone while all race: its window closed (SIGTERM to the game itself, not to its timeout, which would kill it 5 s later) or the game itself killed
-host_gone() {
-    sleep 10
+host_gone() {   # KILL_AFTER: the seconds the race runs before (10)
+    sleep "${KILL_AFTER:-10}"
     if [ "$mode" = hostclose ]; then signal_children TERM "$(cat "$out/host/pid")"; else signal_children KILL "$(cat "$out/host/pid")"; fi
 }
 
