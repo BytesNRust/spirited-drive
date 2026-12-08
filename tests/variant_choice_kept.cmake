@@ -12,7 +12,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 set(step 60)
 set(next_track "300:MOUSE:390:455,300:CLICK:390:455,300:MOUSE:330:405")
 set(card_right "300:CLICK:543:317")
-set(script "0:ELSE:LEFT:1,0:WAIT:mark:screen=title:150,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
+set(script "0:ELSE:LEFT:1,0:WAIT:mark:screen=eatitle.qfs:150,0:ELSE:SPACE:1,0:WAIT:mark:screen=title:150,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step}")
 set(script "${script},500:TEXT:R,500:ENTER,0:WAIT:mark:screen=central:${step}")
 # the track screen: three tracks on (Coastal to Autumn Valley), the three switches on, Done
 set(script "${script},300:CLICK:400:320,0:WAIT:mark:screen=track_select:${step},${next_track},${next_track},${next_track}")

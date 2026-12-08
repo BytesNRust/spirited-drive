@@ -36,7 +36,7 @@ printf 'profile=stock\npsx_dir=\nfullscreen=0\n' > "$work/user/port.cfg"
 w() { printf '0:WAIT:mark:%s:60' "$1"; }
 click() { printf '300:CLICK:%s:%s' "$1" "$2"; }
 # the way in as menu_walk.sh goes (boot, EA's movie, Game Mode, Single, the name box, Control Central, Options, Load/Save, View replay); the question's Yes is at 232,262
-script="$(w movie=),500:ESC,$(w screen=game_mode),500:ENTER,$(w screen=name_box),500:TEXT:R,500:ENTER,$(w screen=central),$(click 215 450),$(w screen=options),$(click 240 324),300:MOUSE:155:280,$(click 155 280),$(w screen=game_list)"
+script="0:ESC,$(w movie=),500:ESC,$(w screen=game_mode),500:ENTER,$(w screen=name_box),500:TEXT:R,500:ENTER,$(w screen=central),$(click 215 450),$(w screen=options),$(click 240 324),300:MOUSE:155:280,$(click 155 280),$(w screen=game_list)"
 script="$script,1000:ENTER,$(w yes_no),500:MOUSE:232:262,$(click 232 262),0:WAIT:replay mode:60,3000:ESC,$(w screen=game_list)"
 # the game is left running once the player's mode is back and its window followed (the log says so): only that process is stopped, so the test is not as long as the walk's own timeout
 cd "$work" || fail "no $work"

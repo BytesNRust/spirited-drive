@@ -6,7 +6,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref" "${WORK}/shots")
 # no Esc a fixed time after the start or after the title (both close themselves): the movie is skipped once its mark is there, the title is shot, and Game Mode is waited for
-set(to_title "0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:20")
+set(to_title "0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:20")
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_BANDS=0
                         TNFS_INPUT_SETTLE=300 TNFS_SHOT_DIR=${WORK}/shots
                         "TNFS_INPUT_SCRIPT=${to_title},0:SHOT:title,0:WAIT:mark:screen=game_mode:20,0:SHOT:game_mode,300:MOUSE:100:400,0:SHOT:moved,0:SHOT:../out,0:WAIT:mark:never:3"
