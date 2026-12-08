@@ -274,16 +274,23 @@ for job in signal signal-macos; do
     printf '%s\n' "$sig" | awk '/uses: .\/.github\/actions\/cd-data/ { c = 1 } /uses: / && !/actions\/checkout|actions\/cd-data/ { if (!c) exit 1 }' || fail "nightly.yml's job $job runs a third-party action before the step that holds the key"
     printf '%s\n' "$sig" | grep -v '^ *#' | grep -qE 'upload-artifact|actions/cache/save|--output-on-failure|-VV?( |$)|CTEST_OUTPUT_ON_FAILURE|LastTest' && fail "nightly.yml's job $job uploads, saves a cache or prints test output: the repository is public"
     printf '%s\n' "$sig" | awk '/name: Delete the CD data/ { on = 1 } on && /if: always\(\)/ { a = 1 } on && /rm -rf .*GITHUB_WORKSPACE.*\/original/ { r = 1 } END { exit !(a && r) }' || fail "nightly.yml's job $job does not delete original/ in a step that always runs"
-    printf '%s\n' "$sig" | grep -qE '^    if: needs.plan.outputs.run == .true.$' || fail "nightly.yml's job $job does not follow the plan (a night the plan skips runs it)"
+    printf '%s\n' "$sig" | grep -qE '^    if: needs.plan.outputs.(run|macs_any) == .true.$' || fail "nightly.yml's job $job does not follow the plan (a night the plan skips runs it)"
+    printf '%s\n' "$sig" | awk '/name: Red$/ { on = 1; next } on && /^      - / { exit } on && /^        if: failure\(\) \|\| cancelled\(\)( |$)/ { f = 1 } END { exit !f }' || fail "nightly.yml's job $job does not mark itself red when it is cut short (cancelled): a job that runs out would open no issue"
 done
 awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*signal|needs\.signal/ { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml's result waits for a signal job: a red signal run must hold nothing"
 # the job names carry the machine words (tools/test_pass_rate.sh reads them): linux, and macos or mac-intel on the two Macs (Apple Silicon, Intel)
 grep -qE '^    name: nightly · signal · linux( |$)' "$ngt" || fail "nightly.yml's job signal does not say linux in its name"
 sim=$(awk '$0 == "  signal-macos:" { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
-for want in 'runner: macos-15' 'runner: macos-15-intel' 'machine: macos' 'machine: mac-intel' 'name: nightly · signal · ${{ matrix.machine }}' 'runs-on: ${{ matrix.runner }}' 'fail-fast: false' \
+for want in "if: needs.plan.outputs.macs_any == 'true'" 'matrix: ${{ fromJSON(needs.plan.outputs.macs) }}' 'name: nightly · signal · ${{ matrix.machine }}' 'runs-on: ${{ matrix.runner }}' 'fail-fast: false' \
             "red_macos: \${{ matrix.machine == 'macos' && steps.red.outputs.red || '' }}" "red_mac_intel: \${{ matrix.machine == 'mac-intel' && steps.red.outputs.red || '' }}" 'sysctl -n hw.ncpu'; do
     case $sim in *"$want"*) ;; *) fail "nightly.yml's job signal-macos has no '$want'" ;; esac
 done
+# the plan chooses the Macs (tools/signal_macs.sh, tested in gate_nightly_plan.sh: Intel weekly) and passes them on; a night by hand can ask for Intel
+pln=$(awk '$0 == "  plan:" { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
+for want in 'macs: ${{ steps.plan.outputs.macs }}' 'macs_any: ${{ steps.plan.outputs.any }}' 'INTEL: ${{ inputs.intel }}' 'RUN=$run sh tools/signal_macs.sh >> "${GITHUB_OUTPUT:?}"'; do
+    case $pln in *"$want"*) ;; *) fail "nightly.yml's plan has no '$want': it chooses the signal job's Macs" ;; esac
+done
+grep -qE '^      intel:$' "$ngt" || fail "nightly.yml has no input intel (a night by hand on the Intel Mac too)"
 # signal-issue: one issue for the three machines, opened when any is red, naming the red ones (RED_MACHINES)
 sis=$(awk '$0 == "  signal-issue:" { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
 for want in 'needs: [signal, signal-macos]' "github.event_name == 'schedule'" "needs.signal.outputs.red == 'true'" "needs.signal-macos.outputs.red_macos == 'true'" \

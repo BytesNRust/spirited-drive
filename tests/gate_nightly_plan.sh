@@ -24,4 +24,26 @@ says run=false full=true
 plan EVENT=schedule FULL=true FAKE_GH_FAILS=1
 says run=true   # not known: run it, never skip on a doubt
 
+# the Nightly's Macs for the signal tests (tools/signal_macs.sh, nightly.yml's plan): Apple Silicon on every night that runs; Intel on Sundays (UTC) of the schedule, even when the night skips
+# (a commit green already), and by hand with INTEL=true
+macs() {   # macs ENV... EXPECT_INTEL EXPECT_ARM: the job matrix's machines and `any`
+    want_arm=$1; want_intel=$2; shift 2
+    out=$(env "$@" sh "$repo/tools/signal_macs.sh" 2>&1); rc=$?
+    m=$(printf '%s\n' "$out" | sed -n 's/^macs=//p'); a=$(printf '%s\n' "$out" | sed -n 's/^any=//p')
+    got_arm=no; got_intel=no
+    case $m in *'"runner":"macos-15","machine":"macos"'*) got_arm=yes ;; esac
+    case $m in *'"runner":"macos-15-intel","machine":"mac-intel"'*) got_intel=yes ;; esac
+    want_any=false; [ "$want_arm$want_intel" = nono ] || want_any=true
+    case $m in '{"include":['*']}') ;; *) got_arm=bad ;; esac
+    [ $rc -eq 0 ] && [ "$got_arm" = "$want_arm" ] && [ "$got_intel" = "$want_intel" ] && [ "$a" = "$want_any" ] ||
+        fail "signal_macs: with $* the Macs are arm=$got_arm intel=$got_intel any=$a, not arm=$want_arm intel=$want_intel (status $rc): $out"
+}
+macs yes no EVENT=schedule RUN=true DAY=3
+macs yes yes EVENT=schedule RUN=true DAY=7
+macs no yes EVENT=schedule RUN=false DAY=7
+macs no no EVENT=schedule RUN=false DAY=3
+macs yes no EVENT=workflow_dispatch RUN=true DAY=7
+macs yes yes EVENT=workflow_dispatch RUN=true DAY=3 INTEL=true
+macs yes no EVENT=workflow_dispatch RUN=true DAY=3 INTEL=false
+
 gn_done plan

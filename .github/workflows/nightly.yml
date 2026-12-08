@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: '47 0 * * *'   # 00:47 UTC (01:47 CET, 02:47 CEST), on main
   workflow_dispatch:
+    inputs:
+      intel:
+        description: the signal tests on the Intel Mac too (a scheduled night runs them there on Sundays only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +34,8 @@ jobs:
       actions: read   # to find a green Nightly on this commit
     outputs:
       run: ${{ steps.plan.outputs.run }}
+      macs: ${{ steps.plan.outputs.macs }}
+      macs_any: ${{ steps.plan.outputs.any }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
@@ -41,6 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
+          INTEL: ${{ inputs.intel }}
         run: |
           run=true
           if [ "$EVENT" = schedule ]; then
@@ -53,6 +61,8 @@ jobs:
             fi
           fi
           echo "run=$run" >> "${GITHUB_OUTPUT:?}"
+          # the Macs of the job signal-macos: Apple Silicon when the night runs, Intel on Sundays (and by hand with intel)
+          RUN=$run sh tools/signal_macs.sh >> "${GITHUB_OUTPUT:?}"
 
   full-gate:
     name: nightly · full gate
@@ -162,20 +172,17 @@ jobs:
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
       - name: Red
         id: red
-        if: failure()
+        if: failure() || cancelled()   # a job cut short at its limit is cancelled: its issue still opens
         run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
 
-  # the same tests on both Macs (Apple Silicon and Intel), every night, as on Linux: continue-on-error, out of `result`, a red one opens (or adds to) the signal issue. The tools and the
+  # the same tests on the Macs (tools/signal_macs.sh: Apple Silicon every night that runs, Intel once a week, on Sundays, even when the night skips), as on Linux: continue-on-error, out of `result`, a red one opens (or adds to) the signal issue. The tools and the
   # build are gate.yml's test-macos ones (release); the log is public: ctest's own lines only. About 67 min of tests one after another (the lock link_loopback) on Apple Silicon, more on Intel
   signal-macos:
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    if: needs.plan.outputs.macs_any == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { runner: macos-15, machine: macos }
-          - { runner: macos-15-intel, machine: mac-intel }
+      matrix: ${{ fromJSON(needs.plan.outputs.macs) }}
     name: nightly · signal · ${{ matrix.machine }}   # the machine word: tools/test_pass_rate.sh reads it
     runs-on: ${{ matrix.runner }}
     continue-on-error: true
@@ -234,7 +241,7 @@ jobs:
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
       - name: Red
         id: red
-        if: failure()
+        if: failure() || cancelled()   # a job cut short at its limit is cancelled: its issue still opens
         run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
 
   # a red signal job (any machine's): an issue of its own, one for the three machines, naming the red ones (issues: write here and in the job issue only), not the night's
