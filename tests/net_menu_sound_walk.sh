@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The Multiplayer screen opened straight from the start (a mode file's `start=network`, the way a race's way back also opens it) has the menu's sound effects
 # bank loaded: its highlight and click sounds came only from Game Mode's load, so the screen was silent until the player went back to Game Mode.
-# Run 1 saves a name (Game Mode, Multiplayer, the name box); run 2 starts on the Multiplayer screen and the bank must be loaded before it shows.
+# One run: a mode file that starts on the Multiplayer screen (the name box comes first), and the bank must be loaded before the screen shows.
+# The title is cut by a LEFT, sent by ELSE only if the name box has not come 1 s on; Escape leaves for Game Mode, and once its mark is there a
+# second Escape asks to quit.
 # usage: tests/net_menu_sound_walk.sh BUILD_DIR   (the folder holding tnfs; run from anywhere)
 set -u
 build=${1:?usage: net_menu_sound_walk.sh BUILD_DIR}
@@ -30,15 +32,13 @@ run() {   # run SCRIPT LOG
         TNFS_INPUT_SCRIPT="$1" timeout -k 5 240 "$exe" --user "$work/user" --net-port "$base" >"$2" 2>&1)
 }
 
-s1="0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60"
-s1="$s1,1000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"
-run "$s1" "$work/log1" || fail "run 1 status $?"
 printf 'profile=restomod\n' > "$work/user/port.cfg"; printf 'start=network\n' > "$work/user/restomod.cfg"   # the mode's file: the screen the game opens on
 
-s2="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60,1000:ESC,3000:ESC,0:WAIT:mark:yes_no:60,500:Y"
-run "$s2" "$work/log2" || fail "run 2 status $?"
+script="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:60,0:ELSE:LEFT:1,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=network:60"
+script="$script,1000:ESC,0:WAIT:mark:screen=game_mode:60,500:ESC,0:WAIT:mark:yes_no:60,500:Y"
+run "$script" "$work/log2" || fail "the run ended with status $?"
 grep -qaE "AddressSanitizer|runtime error:|SEGV" "$work/log2" && fail "the game crashed"
-grep -q "mark:screen=network" "$work/log2" || fail "run 2 did not open on the Multiplayer screen"
+grep -q "mark:screen=network" "$work/log2" || fail "the game did not open on the Multiplayer screen"
 loaded=$(grep -an "bank front_mw.bnk loaded" "$work/log2" | head -1 | cut -d: -f1)
 shown=$(grep -an "mark:screen=network" "$work/log2" | head -1 | cut -d: -f1)
 [ -n "$loaded" ] && [ -n "$shown" ] && [ "$loaded" -lt "$shown" ] || fail "the menu's sound bank was not loaded before the Multiplayer screen (bank at '${loaded:-none}', screen at '${shown:-none}')"
