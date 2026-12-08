@@ -2,16 +2,20 @@
 # A track from the Studio to the game, the happy path a user takes: a new project, a point added and saved, an edit undone and redone with
 # the window's unsaved mark following, Build, Install into the player's folder, and Test drive (the Drive window's button): the game runs on
 # the piece from a scratch player folder and names it in its log. Needs the game's files (original/).
-# usage: editor_e2e_track.sh EDITOR TNFS ORIGINAL_DIR
+# usage: editor_e2e_track.sh EDITOR TNFS ORIGINAL_DIR [PART]: part a is the loop project's path (new, edits, the window, Build, Install,
+# Test drive), b the other projects (the panels' marks, Problems, heights, the profile, a point too near), all (the default) both
 . "$(dirname "$0")/editor_headless_common.sh"
 tnfs=$2
 orig=$3
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no game files in $orig"; exit 77; }
+part=${4:-all}
+case $part in all | a | b) ;; *) echo "FAIL: part $part is not a, b or all" >&2; exit 1 ;; esac
 export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
 player="$work/player"
 mkdir -p "$player" && echo "profile=restomod" > "$player/port.cfg"   # the profile that loads mods
 points() { python3 -c "import json, sys; print(len(json.load(open(sys.argv[1]))['points']))" "$work/loop/trace.json"; }
 
+if [ "$part" != b ]; then
 # 1. New project
 "$editor" "$work/loop" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project: $(cat "$work/log")"
 [ -f "$work/loop/trace.json" ] || { fail "New project: no trace.json"; exit "$failures"; }
@@ -29,7 +33,9 @@ before=$(points)
 grep '^title: ' "$work/log" | sed 's/^title: Spirited Drive Studio .* loop/loop/' > "$work/titles"
 printf 'loop\nloop *\nloop\nloop *\nloop\nloop *\n' | cmp -s - "$work/titles" || fail "the unsaved mark in the title: $(tr '\n' '|' < "$work/titles")"
 [ "$(points)" -eq $((before + 1)) ] || fail "Save after a redo did not write the point redone ($before points before, $(points) after)"
+fi
 
+if [ "$part" != a ]; then
 # 2b2. The same, as the panels say it: the Project panel's line has the unsaved mark after an edit, not after its undo, and the Edit menu names what Undo takes back and what Redo
 # puts back ("Undo: Add point 14", "Redo: Add point 14"), plain "Undo" and "Redo" when there is nothing to go to (the ui-rect waits for the frame that draws the change)
 "$editor" "$work/marks" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (marks): $(cat "$work/log")"
@@ -38,7 +44,9 @@ printf 'loop\nloop *\nloop\nloop *\nloop\nloop *\n' | cmp -s - "$work/titles" ||
 grep -E '^(project|edit menu): ' "$work/log" | sed -E 's/point [0-9]+/point N/' > "$work/marks_seen"
 printf 'project: marks  stem EDIT\nproject: marks *  stem EDIT\nedit menu: Undo: Add point N | Redo\nproject: marks  stem EDIT\nedit menu: Undo | Redo: Add point N\nproject: marks *  stem EDIT\nproject: marks  stem EDIT\nedit menu: Undo: Add point N | Redo\n' | cmp -s - "$work/marks_seen" \
     || fail "the Project panel's mark or the Edit menu's labels: $(tr '\n' '|' < "$work/marks_seen")"
+fi
 
+if [ "$part" != b ]; then
 # 2c. The window, as a user: N adds a point at the end; a click takes point 2 and a drag moves it along the road, one step to undo (the undo gives back the
 # point exactly); Del removes it and an undo brings it back; a road key's width set as the Points window sets it (8 m at point 1) and a bank cell of the Road profile (5 degrees
 # at point 3), saved
@@ -76,7 +84,9 @@ for want in "points_insert: Select a point first" "points_remove: Select a point
     n=$((n + 1))
     case "$(tip $n)" in "$want"*) ;; *) fail "ui-tip $n: wanted '$want', got '$(tip $n)'" ;; esac
 done
+fi
 
+if [ "$part" != a ]; then
 # 2c1b. Problems at 960x600: a red row's long text wraps to the panel (it was cut at the edge: its end, the radius, was lost) and a click on the row still takes the
 # Viewport to its node; a curve tighter than the limits makes the rows
 "$editor" "$work/redcurve" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (redcurve): $(cat "$work/log")"
@@ -85,7 +95,9 @@ done
 row_h=$(sed -n 's/^ui rect: problem_row0 [0-9]* [0-9]* [0-9]* \([0-9]*\)$/\1/p' "$work/log")
 [ -n "$row_h" ] && [ "$row_h" -ge 40 ] || fail "a red Problems row is not wrapped to the panel (its height is ${row_h:-none} px, a wrapped row is two lines or more): $(grep 'ui rect' "$work/log")"
 [ "$(grep -c '^view: ' "$work/log")" -eq 2 ] && [ "$(grep '^view: ' "$work/log" | sort -u | wc -l)" -eq 2 ] || fail "a click on a Problems row did not take the Viewport to its node: $(grep '^view: ' "$work/log" | tr '\n' '|')"
+fi
 
+if [ "$part" != b ]; then
 # 2c1c. A trackpad has no middle button: the left button dragged with Option held pans the Viewport (the view moves with the pointer, nothing is selected or moved, no step to undo)
 "$editor" "$work/loop" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,print-view,pan:60,-40,print-view,print-sel,title >"$work/log" 2>&1 || fail "Option+drag: $(cat "$work/log")"
 python3 - "$work/log" <<'PY' || fail "Option+drag did not pan the Viewport, or took a point or made a step: $(grep -E '^(view|selected|title): ' "$work/log" | tr '\n' '|')"
@@ -100,7 +112,9 @@ ok = len(views) == 2 and s0 == s1 and abs((cx0 - cx1) * s0 - 60) < 2 and abs((cz
 ok = ok and sel == ["selected: none"] and len(title) == 1 and not title[0].rstrip().endswith("*")
 sys.exit(0 if ok else 1)
 PY
+fi
 
+if [ "$part" != a ]; then
 # 2c2. Heights (dep95): a height set on points 1 and 2 as the Points window's h cell and the profile set it (a tenth of a metre) is saved as trace.json version 5 with
 # [x, z, h] points; put back to 0 the project is saved as it was before heights (no triples)
 "$editor" "$work/hill" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (hill): $(cat "$work/log")"
@@ -174,7 +188,9 @@ awk '/^strip: /{ n++; h[n] = $2 } END { exit !(n == 2 && h[1] >= 89 && h[1] <= 9
 refusal=$(sed -n 's/^problems: refusal //p' "$work/log")
 case "$refusal" in *"units from the node before"*) ;; *) fail "Problems has no red line for the bunched nodes: $(grep '^problems' "$work/log")" ;; esac
 grep -qxF "build: build refused: $refusal" "$work/log" || fail "Build refused with other words than Problems': $(grep '^build' "$work/log") / $refusal"
+fi
 
+if [ "$part" != b ]; then
 # 3. Build and 4. Install into the player's folder
 "$editor" "$work/loop" --user "$player" --frames 2 --build --install --game "$tnfs" >"$work/log" 2>&1 || fail "Build and Install: $(cat "$work/log")"
 grep -q "installed loop" "$work/log" || fail "Install does not say it installed the piece: $(cat "$work/log")"
@@ -202,6 +218,7 @@ grep -q "^track piece: loop is track [0-9]" "$work/log" || fail "Test drive does
 grep -q "The game took loop as track" "$work/log" || fail "Test drive does not say the game took the piece: $(cat "$work/log")"
 [ -d "$driver/mods" ] && fail "Test drive installed into the player's folder"
 [ -f "$driver/logs/spirited-drive.log" ] && fail "Test drive's game wrote its log in the player's folder"
+fi
 
-[ "$failures" -eq 0 ] && echo "editor_e2e_track: ok"
+[ "$failures" -eq 0 ] && echo "editor_e2e_track ($part): ok"
 exit "$failures"

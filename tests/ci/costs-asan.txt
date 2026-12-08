@@ -19,7 +19,8 @@
 52.6 net_leave_central_client
 51.4 tunnel_pool_lamps_game_AL3_day_out
 51.0 lunar_menus_race
-50.7 editor_e2e_track
+27.9 editor_e2e_track_a
+22.8 editor_e2e_track_b
 19.5 vegas_lamps_game_day
 49.2 light_drive_results_game
 48.3 car_card_menus_replays
