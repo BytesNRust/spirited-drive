@@ -356,4 +356,45 @@ for want in 'issues: write' 'checks: read' 'actions: read' 'persist-credentials:
 done
 grep -vE '^ *#' "$flk_wf" | grep -qE 'cd-data|CD_AGE_KEY|CD_REPO_TOKEN|secrets\.|ref:|head_sha|head_branch' && fail "flaky.yml takes the CD data or checks out the finished run's code: it reads warnings only, with main's script"
 
+# A job that calls a workflow grants every permission that workflow's jobs ask for, and those of the workflows it calls in turn: GitHub checks it before any job
+# starts, even for a job its `if` would skip, and the run ends in startup_failure with no job (Candidate's call of pr.yml lacked owner-ok's issues: read)
+# wf_perms FILE: "JOB SCOPE LEVEL" for each grant (JOB - for the workflow's own), "JOB uses CALLED.yml" for each call
+wf_perms() {
+    awk '/^jobs:/ { jobs = 1; next }
+         !jobs && /^permissions:/ { top = 1; next }
+         !jobs && top && /^  [a-z-]+: *(read|write|none)/ { sub(/:$/, "", $1); print "- " $1 " " $2; next }
+         !jobs && /^[a-z]/ { top = 0 }
+         jobs && /^  [A-Za-z0-9_-]+:[[:space:]]*(#.*)?$/ { job = $1; sub(/:$/, "", job); perm = 0; next }
+         jobs && /^    permissions:/ { perm = 1; next }
+         jobs && perm && /^      [a-z-]+: *(read|write|none)/ { sub(/:$/, "", $1); print job " " $1 " " $2; next }
+         jobs && /^    [a-z]/ { perm = 0 }
+         jobs && /^    uses: \.\/\.github\/workflows\// { u = $2; sub(/.*\//, "", u); print job " uses " u }' "$1"
+}
+# wf_asks FILE [DEPTH]: "SCOPE LEVEL" for each permission any job of FILE asks for, its own or a called workflow's
+wf_asks() {
+    wf_perms "$1" | while read -r job scope level; do
+        if [ "$scope" = uses ]; then
+            [ "${2:-0}" -lt 4 ] && wf_asks "$(dirname "$1")/$level" $((${2:-0} + 1))
+        else
+            echo "$scope $level"
+        fi
+    done
+}
+level_rank() { case $1 in write) echo 2 ;; read) echo 1 ;; *) echo 0 ;; esac; }
+short=$(for wf in "$repo"/.github/workflows/*.yml; do
+    wf_perms "$wf" | while read -r job scope called; do
+        [ "$scope" = uses ] || continue
+        grants=$(wf_perms "$wf" | awk -v j="$job" '$1 == j && $2 != "uses" { print $2 " " $3 }')
+        [ -n "$grants" ] || grants=$(wf_perms "$wf" | awk '$1 == "-" { print $2 " " $3 }')
+        wf_asks "$(dirname "$wf")/$called" | sort -u | while read -r want level; do
+            have=$(echo "$grants" | awk -v s="$want" '$1 == s { print $2 }')
+            [ "$(level_rank "${have:-none}")" -ge "$(level_rank "$level")" ] ||
+                echo "$(basename "$wf")'s job $job calls $called without $want: $level, which a job there asks for (the run would end in startup_failure)"
+        done
+    done
+done)
+# the loops above are pipelines (subshells): their findings are failed here
+[ -z "$short" ] || while IFS= read -r line; do fail "$line"; done <<EOF
+$short
+EOF
 gn_done workflows

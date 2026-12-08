@@ -68,6 +68,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read   # pr.yml's job changes asks for it (outside a pull request it reads nothing)
+      issues: read   # pr.yml's job owner-ok asks for it (it runs on a pull request only, but GitHub checks every called job's permissions before the run starts)
 
   # A release (release.yml) builds and signs the macOS app on the same Macs: while one is queued or in progress, Validate waits (main-macos.yml skips its builds then; a skipped Validate would leave this
   # run green with no macOS, so it waits instead, and a wait that runs out turns the run red: tools/release_wait.sh). It holds a Linux runner only.
