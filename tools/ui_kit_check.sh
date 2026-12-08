@@ -14,6 +14,9 @@ work=$(mktemp -d)
 # the others), so a flake can be read afterwards: the failing walk's last marks say which step it stopped at
 [ -n "${KEEP:-}" ] && echo "pictures in $work" || trap '[ -f "$work/keep" ] && echo "kept for a look: $work" || rm -r "$work"' EXIT
 export KEEP_FAILED=1
+# the walks' clicks wait for 0.5 s of a still screen, not menu_walk's 1.5 s (1 s for content), and the picture is looked for 1 s after the target's mark, not 3: the
+# still-frame wait that follows (menu_walk's QUIET) still takes the screen only once its fade-in is over
+export SETTLE=${SETTLE:-500} TAIL=${TAIL:-1}
 fail=0
 # Customize Game (Extras), its middle page (Controls Setup has no pager since its hub: its pages open from the hub's rows), in the mode that draws it
 # an edition of the player's own, its name wide, for the selector's gaps (E2b)
