@@ -68,5 +68,14 @@ int main(void)
             }
     /* a clock behind the steps done (a race start, a pause) is left alone */
     CHECK_EQ_INT((int32_t)drive_clock_catch_up_base(&normal, 1000, 1000, 1, 90, 32), 1000);
+    /* a pass: a host's (most 32) held 5 s has 32 steps due past the 90 done, its base moved on; uncapped (-1), the whole hold's */
+    const uint32_t at90 = 1000 + drive_clock_ms_of(&normal, 90);
+    const DriveClockDue host = drive_clock_due(&normal, 1000, at90 + 5000, 1, 90, 32);
+    CHECK(host.base_ms > 1000);
+    CHECK_EQ_INT(host.timer, 90 + 32);
+    const DriveClockDue guest = drive_clock_due(&normal, 1000, at90 + 5000, 1, 90, -1);
+    CHECK_EQ_INT((int32_t)guest.base_ms, 1000);
+    CHECK_EQ_INT(guest.timer, drive_clock_steps(&normal, drive_clock_ms_of(&normal, 90) + 5000));
+    CHECK(guest.timer > 90 + 32);
     return TEST_REPORT();
 }

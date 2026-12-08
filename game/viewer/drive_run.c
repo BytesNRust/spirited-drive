@@ -189,9 +189,9 @@ static void run_service(void *ctx)
     if (r->w->timer != r->timer_written) r->base_ms = now - drive_clock_ms_of(&r->clock, r->w->timer) / clock_rate();
     /* port: a link host held seconds (a send waiting for a full window) catches up at most half a guest's input queue at once: the whole
      * hold's rounds in a burst overran a third machine's queue. Its guests step on its rounds, so they follow the slower clock. */
-    if (drive_link_on && drive_link.host != 0)
-        r->base_ms = drive_clock_catch_up_base(&r->clock, r->base_ms, now, clock_rate(), r->w->done, INPUT_SLOTS / 2);
-    r->w->timer = drive_clock_steps(&r->clock, (now - r->base_ms) * clock_rate());
+    const int32_t most = drive_link_on && drive_link.host != 0 ? INPUT_SLOTS / 2 : -1;
+    const DriveClockDue due_steps = drive_clock_due(&r->clock, r->base_ms, now, clock_rate(), r->w->done, most);
+    r->base_ms = due_steps.base_ms, r->w->timer = due_steps.timer;
     r->timer_written = r->w->timer;
     if (r->w->timer > r->w->done) return;
     /* port: no step due: a frame between steps when one is due on the refresh rate */

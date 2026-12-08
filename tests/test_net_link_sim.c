@@ -631,6 +631,14 @@ static void test_keyed_race(void)
     link_sim_stop();
 }
 
+/* after a hold the host made up the frames it owed in bursts (drive_clock_due's), none more than half a guest's input queue: drive_run.c's cap (the
+ * whole hold's rounds at once overran a third machine's queue). The guests' loops are not held to it there: they step on the host's rounds */
+static void host_caught_up(int host)
+{
+    CHECK(link_sim_race_burst(host) > 1);
+    CHECK(link_sim_race_burst(host) <= INPUT_SLOTS / 2);
+}
+
 /* net_stall_client's: the guest's whole loop held 3 s mid-race (a dragged window, a slow disk), its transport too: the host's sends wait for room
  * in the window instead of failing, nobody gives the race up, and both race every frame with the same words */
 static void test_stall(void)
@@ -652,6 +660,7 @@ static void test_stall(void)
     }
     CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
     CHECK(same_frames(HOST, GUEST));
+    host_caught_up(HOST);
     if (!ran || link_sim_marked(GUEST, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST);
     link_sim_stop();
 }
@@ -680,6 +689,7 @@ static void test_silent_guest(void)
     }
     CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
     CHECK(same_frames(HOST, GUEST2));
+    host_caught_up(HOST);
     if (!ran || link_sim_marked(GUEST2, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST), link_sim_print(GUEST2);
     link_sim_stop();
 }
