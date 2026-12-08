@@ -15,9 +15,9 @@ int idle_resting(const Idle *s, double now)
     return s->started && now - s->last_event >= IDLE_AFTER;
 }
 
-int headless_drawn(int every, int stepping, unsigned frame)
+int headless_drawn(int every, int stepping, int unseen, unsigned frame)
 {
-    return every || !stepping || frame % HEADLESS_DRAW_EVERY == 0;
+    return every || (!unseen && (!stepping || frame % HEADLESS_DRAW_EVERY == 0));
 }
 
 int headless_paused(int drawn, int hover_only)

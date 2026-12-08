@@ -777,6 +777,9 @@ static int run(App *a, const Options *o)
     }
     if (o->workspace != NULL && !app_workspace_set(a, o->workspace)) fprintf(stderr, "--workspace %s: %s\n", o->workspace, a->status);
     const int headless = o->frames > 0;
+    /* a headless run nobody sees: no display (the dummy video driver) and no picture taken; its frames are laid out, and drawn only when work goes on by the clock (headless_drawn) */
+    const char *video = SDL_GetCurrentVideoDriver();
+    const int unseen = headless && o->shot == NULL && o->model_shot == NULL && video != NULL && strcmp(video, "dummy") == 0;
     /* a headless run's pictures must not depend on how fast the machine was: its turns count as no time for the status bar's stalls, unless TNFS_STATUS_STALLS asks (the bar's own test) */
     const int stalls = !headless || getenv("TNFS_STATUS_STALLS") != NULL;
     ui_settings_to(a);
@@ -849,7 +852,7 @@ static int run(App *a, const Options *o)
         /* a headless run with --steps draws one frame in HEADLESS_DRAW_EVERY: each is still laid out and checked (idle.h). A run that takes a picture draws them all, and so does every frame
          * with work going on by the clock (a game, a build, a Convert PSD, a photo waiting for its change to settle): what the steps count in frames there was always as long as drawing made them */
         const int every = o->shot != NULL || o->model_shot != NULL || busy || app_light_photo_due(a);
-        const int drawn = !headless || headless_drawn(every, o->steps != NULL, (unsigned)frame);
+        const int drawn = !headless || headless_drawn(every, o->steps != NULL, unseen, (unsigned)frame);
         ui_set_drawing(drawn);
         if (drawn) {
             SDL_SetRenderDrawColor(ren, 18, 20, 24, 255);
@@ -879,7 +882,7 @@ static int run(App *a, const Options *o)
                     fprintf(stdout, "wrote %s\n", o->shot);
                 }
             }
-            SDL_RenderPresent(ren);
+            if (!unseen) SDL_RenderPresent(ren);   /* a run nobody sees has no frame to show: its last one would be drawn for nothing */
             break;
         }
         t = perf_begin();

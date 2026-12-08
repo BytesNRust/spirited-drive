@@ -23,9 +23,10 @@ int idle_resting(const Idle *s, double now);
 
 /* A headless run (no display): drawing through the software renderer is nearly all a frame costs (90 % of it in a Studio test), and only a picture reads the pixels. A frame asked to be drawn
  * (`every`: a run that takes a picture, --shot or --model-shot, or work going on by the clock) and a run with no --steps (`stepping` 0) are drawn; a run with --steps draws one frame in
- * HEADLESS_DRAW_EVERY otherwise: its frames are laid out and its steps read the layout (where a widget is, what a tooltip says) as ever. */
+ * HEADLESS_DRAW_EVERY otherwise: its frames are laid out and its steps read the layout (where a widget is, what a tooltip says) as ever. A run nobody sees (`unseen`: the dummy video driver
+ * and no picture) draws only the frames asked for: no pixel of the others is ever read. */
 #define HEADLESS_DRAW_EVERY 20
-int headless_drawn(int every, int stepping, unsigned frame);
+int headless_drawn(int every, int stepping, int unseen, unsigned frame);
 /* 1 when the frame waits its pause (main.c frame_pause): every drawn frame, and every frame of the steps, so what they count in frames lasts as long by the clock; not the undrawn frames of
  * the mouse sweep (`hover_only`: the scan step), which wait for nothing */
 int headless_paused(int drawn, int hover_only);

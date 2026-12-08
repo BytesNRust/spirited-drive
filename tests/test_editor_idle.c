@@ -31,18 +31,24 @@ int main(void)
     drawn = 0;
     int paused = 0;
     for (unsigned f = 0; f < 200; f++) {
-        const int d = headless_drawn(0, 1, f);
+        const int d = headless_drawn(0, 1, 0, f);
         drawn += d, paused += headless_paused(d, 0);
     }
     CHECK(drawn == 200 / HEADLESS_DRAW_EVERY && paused == 200);
     drawn = paused = 0;
     for (unsigned f = 0; f < 200; f++) {
-        const int d = headless_drawn(0, 1, f);
+        const int d = headless_drawn(0, 1, 0, f);
         drawn += d, paused += headless_paused(d, 1);
     }
     CHECK(drawn == 200 / HEADLESS_DRAW_EVERY && paused == drawn);
     drawn = 0;
-    for (unsigned f = 0; f < 200; f++) drawn += headless_drawn(1, 1, f) + headless_drawn(0, 0, f);
+    for (unsigned f = 0; f < 200; f++) drawn += headless_drawn(1, 1, 0, f) + headless_drawn(0, 0, 0, f);
+    CHECK(drawn == 400);
+    // a run nobody sees (the dummy video driver, no --shot or --model-shot): only the frames with work going on by the clock are drawn, with --steps or without
+    drawn = 0;
+    for (unsigned f = 0; f < 200; f++) drawn += headless_drawn(0, 1, 1, f) + headless_drawn(0, 0, 1, f);
+    CHECK(drawn == 0);
+    for (unsigned f = 0; f < 200; f++) drawn += headless_drawn(1, 1, 1, f) + headless_drawn(1, 0, 1, f);
     CHECK(drawn == 400);
     // what moves by itself is named in app_animating: the Model's Auto-rotate, the Slow wheels (not in a headless run, which fixes them), the police lights; only in a car
     App *a = calloc(1, sizeof *a);
