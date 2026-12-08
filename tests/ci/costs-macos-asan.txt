@@ -104,7 +104,8 @@
 26.4 car_lit_all_game_TR2
 26.4 car_lit_all_game_CL1
 26.2 day_plain_present_b
-26.2 editor_e2e_track
+14.4 editor_e2e_track_a
+11.8 editor_e2e_track_b
 25.1 editor_model_flow_c
 25.0 car_lit_all_game_CY1
 24.9 editor_original_track_flow_b
