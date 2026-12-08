@@ -76,7 +76,6 @@
 13.7 tunnel_pool_lamps_game_AL3_night_in
 12.7 editor_light_window_b
 12.5 editor_tweak_list_track
-12.3 shpi_exchange_cd
 12.3 track_menus_best_times
 12.2 tunnel_pool_lamps_game_AL3_day_out
 11.9 dash_color_draft
@@ -122,6 +121,10 @@
 5.8 editor_tweak_parity_cars_b
 5.8 editor_traffic_car_panel_copmust
 5.8 editor_tweak_list_cars
+3.1 shpi_exchange_cd_1
+3.1 shpi_exchange_cd_2
+3.1 shpi_exchange_cd_3
+3.1 shpi_exchange_cd_4
 2.9 car_lit_all_game_CY1
 2.9 car_lit_all_game_CY2
 2.9 car_lit_all_game_TR1

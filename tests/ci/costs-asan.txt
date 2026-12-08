@@ -20,7 +20,6 @@
 60.5 net_tiles_walk
 60.2 content_menus_own
 59.5 net_runtime
-58.5 shpi_exchange_cd
 54.8 tunnel_pool_lamps_game_AL3_day_in
 54.7 link_loopback_joinafter
 53.7 track_menus_race
@@ -159,6 +158,10 @@
 15.2 track_menus_central
 15.2 track_new
 14.8 car_piece_race_giveup
+14.6 shpi_exchange_cd_1
+14.6 shpi_exchange_cd_2
+14.6 shpi_exchange_cd_3
+14.6 shpi_exchange_cd_4
 14.5 sky_ring
 14.4 car_piece_race_quick
 14.4 edition_menus_modes
