@@ -1,5 +1,6 @@
 #include "game/race/session_rules.h"
 
+#include "game/frontend/link_node.h"
 #include "game/net/net_protocol.h"
 #include "game/race/weather.h"
 #include "game/sys/port_settings.h"
@@ -67,3 +68,6 @@ void session_rules_set(const SessionRules *rules)
 }
 
 const SessionRules *session_rules_active(void) { return has_active ? &active : NULL; }
+
+/* port: this file's share of a machine's state, for the sim (link_node.h) */
+LINK_NODE_PARTS(session_rules_parts, LINK_NODE_PART(active), LINK_NODE_PART(has_active));

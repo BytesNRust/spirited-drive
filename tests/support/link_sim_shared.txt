@@ -35,3 +35,4 @@ port_settings_store.c forced the port settings' mode forced in memory: a scenari
 port_settings_store.c generation the port settings' change count (port_follow.h): moves for all machines at once, as the mode forced is for all
 port_settings_store.c forget_hook the hook a settings change calls: none is set in the sim
 resource.c is_german the game's language: English on every machine
+link_sim_race.c drives each machine's drive by node, as nodes[]: a node reads and writes only its own entry, and the run reads them once the nodes stopped

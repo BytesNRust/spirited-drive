@@ -37,6 +37,7 @@ static const struct {
     { link_race_parts, &link_race_parts_count },       { link_banner_parts, &link_banner_parts_count },
     { link_mode_parts, &link_mode_parts_count },       { net_return_parts, &net_return_parts_count },
     { net_others_parts, &net_others_parts_count },     { lobby_rules_parts, &lobby_rules_parts_count },
+    { session_rules_parts, &session_rules_parts_count },
     { link_sim_parts, &link_sim_parts_count },
 };
 enum { TABLE_COUNT = sizeof TABLES / sizeof TABLES[0] };
@@ -56,7 +57,6 @@ typedef struct {
     uint8_t *saved;   /* its variables while another node runs */
     char marks[LINK_SIM_MARKS][LINK_SIM_MARK];
     int mark_count;
-    int race_messages;
 } Node;
 
 static Node nodes[LINK_SIM_NODES + 1];   /* 0 is the run's own thread, which has no variables */
@@ -275,7 +275,6 @@ const char *link_sim_last(int n)
     return nodes[n].marks[nodes[n].mark_count - 1];
 }
 
-int link_sim_race_messages(int n) { return n >= 1 && n <= LINK_SIM_NODES ? nodes[n].race_messages : 0; }
 
 void link_sim_print(int n)
 {
@@ -326,18 +325,6 @@ void link_rules_compose(const uint8_t *records, int humans, SessionRules *out) {
 uint8_t link_rules_paint_pick(int car) { return (void)car, 0; }
 int link_rules_refuse_warrior(uint8_t *records, int humans, const SessionRules *rules) { return (void)records, (void)humans, (void)rules, 0; }
 
-/* the drive: its link is kept by the scenario (link_sim_drive), its messages counted */
-static TrackViewerLink drives[LINK_SIM_NODES + 1];
-void track_viewer_drive_link(const TrackViewerLink *link)
-{
-    if (running() >= 1) drives[running()] = *link;
-}
-void track_viewer_drive_message(int16_t kind, uint32_t link, const uint8_t *data, int32_t size)
-{
-    (void)kind, (void)link, (void)data, (void)size;
-    if (running() >= 1) nodes[running()].race_messages++;
-}
-const TrackViewerLink *link_sim_drive(int n) { return n >= 1 && n <= LINK_SIM_NODES ? &drives[n] : NULL; }
 
 bool platform_key_down(int scancode) { return (void)scancode, false; }
 uint32_t platform_ticks_ms(void) { return net_mem_now_ms(); }

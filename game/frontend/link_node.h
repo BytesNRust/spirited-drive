@@ -31,5 +31,6 @@ LINK_NODE_DECLARE(link_mode_parts);
 LINK_NODE_DECLARE(net_return_parts);
 LINK_NODE_DECLARE(net_others_parts);
 LINK_NODE_DECLARE(lobby_rules_parts);
+LINK_NODE_DECLARE(session_rules_parts);
 
 #endif

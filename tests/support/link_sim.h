@@ -40,9 +40,12 @@ uint32_t link_sim_ms(void);
 void link_sim_mark(const char *format, ...);
 int link_sim_marked(int n, const char *prefix);   /* how many of node n's marks and banners start so */
 const char *link_sim_last(int n);                 /* node n's last mark or banner, "" when none */
-int link_sim_race_messages(int n);
-/* node n's drive's link, as link_race_begin gave it (the race's own calls: the setup's exchange, sends, waits) */
-const struct TrackViewerLink *link_sim_drive(int n);
+/* The race (tests/support/link_sim_race.c), called by a node after link_race_begin: the drive's link calls without the cars, `frames` frames
+ * of inputs going round, then the end. Marks "racing", then "race_over" or "race_dropped" (and "net_lost" once, the drive's lost notice) */
+enum { LINK_SIM_RACE_NONE, LINK_SIM_RACE_OVER, LINK_SIM_RACE_DROPPED };
+int link_sim_drive_race(int frames);
+int link_sim_race_schedules(int n);               /* the pause menu's messages (kind 3) node n's race was sent */
+uint32_t link_sim_race_inputs(int n);             /* a hash of every player's input word each frame of node n's race took */
 void link_sim_print(int n);                       /* node n's marks to stderr (a failed check's context) */
 
 /* Look at node n's variables from the run's own thread, between runs: in until link_sim_look(0) */
