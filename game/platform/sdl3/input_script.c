@@ -34,6 +34,7 @@
  * must be two on any machine. Not the default: other walks' second ENTER relies on arriving before the next screen is up.
  * TNFS_INPUT_CLICK_HOLD_MS=N holds a CLICK down N ms instead of 100: for a screen that reads the button once a frame, on frames longer than that.
  * TNFS_INPUT_KEY_HOLD_MS=N holds the script's last key down N ms instead of 100: a player who keeps Escape or Enter down through the fade of the screen it leaves.
+ * ms:KEY:N holds that one key down N ms (N > 0), whichever step it is: for a walk that holds more than its last key.
  * ms:WAIT:text:secs (with TNFS_INPUT_SETTLE only): the script holds there, ms after the event before it, until the game logs a line
  * containing `text` (port_log_watch, armed when the event before the WAIT begins, so the mark that event's reaction logs counts; a line logged before it does not) -- the game's marks are the
  * "mark:..." lines (tools/link_loopback.sh) -- and goes on; if no such line comes in `secs` seconds the process says which step
@@ -60,6 +61,7 @@ typedef struct {
     bool latched;   /* a key's press latched, as the event of a real one does */
     bool watched;   /* WAIT: its watch was armed already, when the event before it began (a reaction logged at once counts) */
     bool let_go;    /* a key: after its press was read and its hold was over, the game read it up */
+    uint32_t hold_ms; /* a key written ms:KEY:hold_ms: down that long; 0 for the default hold */
 } ScriptEvent;
 static ScriptEvent script[SCRIPT_MAX];
 static int script_count;
@@ -251,7 +253,7 @@ void input_script_load(void)
             port_log("platform: bad TNFS_INPUT_SCRIPT item '%s': the script has more than %d steps\n", item, SCRIPT_MAX);
             break;
         }
-        ScriptEvent e = { 0, 0, 0, 0, false, false, false, "", 0, false, false, false, false };
+        ScriptEvent e = { 0, 0, 0, 0, false, false, false, "", 0, false, false, false, false, 0 };
         char name[16] = "";
         const char *wait = SDL_strstr(item, ":WAIT:");
         const char *last = wait != NULL ? SDL_strrchr(item, ':') : NULL;   /* WAIT: ms:WAIT:text:secs, the text may hold colons */
@@ -275,6 +277,8 @@ void input_script_load(void)
         } else if (SDL_sscanf(item, "%u:TEXT:%15s", &e.at_ms, e.text) == 2) {
             e.scancode = -2;
             script[script_count++] = e;
+        } else if (SDL_sscanf(item, "%u:%15[^:]:%u", &e.at_ms, name, &e.hold_ms) == 3 && e.hold_ms > 0 && (e.scancode = script_key(name)) > 0) {
+            script[script_count++] = e;   /* ms:KEY:hold_ms, a key held down hold_ms */
         } else if (SDL_sscanf(item, "%u:%15s", &e.at_ms, name) == 2 && (e.scancode = script_key(name)) > 0) {
             script[script_count++] = e;
         } else {
@@ -302,7 +306,11 @@ void input_script_load(void)
     for (int i = 0; i < script_count; i++) script[i].delay = script[i].at_ms, script[i].at_ms = UINT32_MAX;
 }
 
-static uint32_t hold_of(const ScriptEvent *e) { return e == hold_event ? key_hold_ms : SCRIPT_HOLD_MS; }
+static uint32_t hold_of(const ScriptEvent *e)
+{
+    if (e->hold_ms > 0) return e->hold_ms;
+    return e == hold_event ? key_hold_ms : SCRIPT_HOLD_MS;
+}
 
 static bool script_done(const ScriptEvent *e, uint32_t now)
 {
