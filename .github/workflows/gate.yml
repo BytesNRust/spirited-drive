@@ -543,8 +543,9 @@ jobs:
           # all of them must be there: a test the configure did not register (no CD data, a rename) would pass by not running. The number is the set in CMakeLists.txt (tests/gate_nightly_queue.sh checks it)
           n=$(nix develop -c ctest --test-dir build -N -L '^net_smoke$' | sed -n 's/^Total Tests: //p')
           test "$n" = 2 || { echo "the net_smoke label has $n tests, not 2"; exit 1; }
-          # the log is public: ctest's own lines only, never --output-on-failure or -V
-          nix develop -c ctest --test-dir build -L '^net_smoke$' --repeat until-pass:2 --timeout 900 --no-tests=error
+          # the log is public: ctest's own lines only, never --output-on-failure or -V. A red one runs once more (tools/ctest_retry_once.sh, as the release shards): a pass on that try
+          # leaves its warning, and flaky.yml opens its issue «flaky: <test>»
+          nix develop -c ctest --test-dir build -L '^net_smoke$' --timeout 900 --no-tests=error || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
