@@ -2493,18 +2493,12 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_menu_sound_walk COMMAND bash ${CMAKE_SOURCE_DIR}/tests/net_menu_sound_walk.sh $<TARGET_FILE_DIR:tnfs>)
         set_tests_properties(net_menu_sound_walk PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         # leaving a link game, each machine on its own ports: the host's window is closed, and the guest comes to the Multiplayer screen and is
-        # told which; the host's last guest quits: its game opens again and another joins (tools/link_loopback.sh). The host killed, the join after
-        # a race, a guest killed in a game of three (and the join after it), a guest quitting from the pause menu (in a game of two and of three)
-        # and a guest's loop held mid-race are test_net_link_sim's scenarios
-        foreach(quit_at host_close:15220 last_guest:15260)
-            string(REPLACE ":" ";" quit_at ${quit_at})
-            list(GET quit_at 0 quit_name)
-            list(GET quit_at 1 quit_port)
-            string(REPLACE "_" "" quit_mode ${quit_name})   # last_guest: lastguest
-            add_test(NAME net_quit_${quit_name} COMMAND env BASE_PORT=${quit_port} STEP_TIMEOUT=300 RACE_TIMEOUT=900
-                bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> ${quit_mode} ${CMAKE_BINARY_DIR}/net_quit_${quit_name})
-            set_tests_properties(net_quit_${quit_name} PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
-        endforeach()
+        # told which (tools/link_loopback.sh). The host killed, the join after a race, a guest killed in a game of three (and the join after it),
+        # a guest quitting from the pause menu (in a game of two and of three), the host's last guest quitting (its game opens again and another
+        # joins) and a guest's loop held mid-race are test_net_link_sim's scenarios
+        add_test(NAME net_quit_host_close COMMAND env BASE_PORT=15220 STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> hostclose ${CMAKE_BINARY_DIR}/net_quit_host_close)
+        set_tests_properties(net_quit_host_close PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
         # leaving a game's Control Central on purpose (Esc and Yes) goes one level up, to Multiplayer, for the host and for a guest (whose host is then gone: told, and there too)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)

@@ -153,6 +153,8 @@ static int race_held(int frames, const LinkSimHold *hold)
     link_race_end();
     link_central_bind(NULL);
     if (end == LINK_SIM_RACE_NONE) return end;
+    /* menu_race.c after its race: a host whose last guest left stays in its game (central_glue_race.c's race_alone) */
+    if (end == LINK_SIM_RACE_DROPPED && menu_words.link_lost != 0 && link_reopen_alone()) link_sim_mark("reopen");
     link_say_others();
     if (end == LINK_SIM_RACE_OVER && menu_words.intro_seen != 0 && link_reopen_after_race()) link_sim_mark("reopen");
     return end;
@@ -721,7 +723,7 @@ static void quitter_told(void)
 }
 
 /* net_quit_pause's: the guest pauses and ends the game from the menu; the host, its only guest gone, ends its race and is not sent anywhere
- * (its game opening again after, net_quit_last_guest's, takes the front end's results, not here) */
+ * (its game opening again after, and another joining it, is test_last_guest's) */
 static void test_pause_quit(void)
 {
     link_sim_start(17, (NetMemFaults){ 0 });
@@ -732,6 +734,35 @@ static void test_pause_quit(void)
     quitter_told();
     CHECK(link_sim_marked(HOST, "race_") == 1);
     if (!ran || link_sim_marked(GUEST, "told=You left the race.") != 1) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+/* net_quit_last_guest's: the host's only guest pauses and ends the game. The host's race ends with it; the host is told the guest left and that others
+ * can join, stays in its game, open again (not sent anywhere), and a second guest joins it there */
+static int last_guest_done(void *ctx)
+{
+    (void)ctx;
+    return (link_sim_marked(GUEST, "back=") > 0 && link_sim_marked(HOST, "mark:joined=2") > 0 && link_sim_marked(LATE, "central") > 0)
+           || link_sim_marked(GUEST, "no_") > 0 || link_sim_marked(LATE, "no_") > 0 || link_sim_marked(LATE, "back=") > 0;
+}
+static void test_last_guest(void)
+{
+    link_sim_start(19, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races_on, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_quits, NULL);
+    link_sim_spawn(LATE, "Late", late_joins, NULL);
+    const int ran = link_sim_run(last_guest_done, NULL, 120000);
+    CHECK(ran);
+    quitter_told();
+    CHECK(link_sim_marked(HOST, "race_dropped") == 1);
+    CHECK(link_sim_marked(HOST, "notice=Guest left. Others can join.") == 1);   /* drive_menu.c's banner, once */
+    CHECK(link_sim_marked(HOST, "notice=Connection Terminated") == 0);
+    CHECK(link_sim_marked(HOST, "mark:net_others=") == 0);
+    CHECK(link_sim_marked(HOST, "mark:net_reopen") == 1);
+    CHECK(link_sim_marked(HOST, "mark:joined=2") >= 1);
+    CHECK(link_sim_marked(LATE, "central") == 1);
+    CHECK(link_sim_marked(LATE, "back=") == 0);
+    if (!ran || link_sim_marked(LATE, "central") != 1) link_sim_print(HOST), link_sim_print(GUEST), link_sim_print(LATE);
     link_sim_stop();
 }
 
@@ -851,6 +882,7 @@ static const struct {
     { "silent_guest", test_silent_guest },
     { "pause_quit", test_pause_quit },
     { "three_pause_quit", test_three_pause_quit },
+    { "last_guest", test_last_guest },
 #ifdef LINK_SIM_CAR
     { "cars_lockstep", test_cars_lockstep },
 #endif
