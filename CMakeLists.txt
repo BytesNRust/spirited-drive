@@ -1566,13 +1566,37 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
+    # Several machines' link games in one process (tests/support/link_sim.h): the executable's link files themselves, each machine on its own thread with one
+    # baton, on the in-memory network's clock
+    find_package(Threads REQUIRED)
+    add_library(tnfs_link_sim STATIC tests/support/link_sim.c game/frontend/link_game.c game/frontend/link_session.c game/frontend/link_central.c
+        game/frontend/link_messages.c game/frontend/link_race.c)
+    target_link_libraries(tnfs_link_sim PUBLIC tnfs_net_sim Threads::Threads)
+    target_compile_options(tnfs_link_sim PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_net_link_sim tests/test_net_link_sim.c)
+    target_link_libraries(test_net_link_sim PRIVATE tnfs_link_sim)
+    target_compile_options(test_net_link_sim PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME net_link_sim COMMAND test_net_link_sim)
+    set_tests_properties(net_link_sim PROPERTIES TIMEOUT 300)
+    # every mutable variable it keeps is swapped per machine or shared on purpose (tests/support/link_sim_shared.txt), read from its dead-stripped link
+    # map: the variables the link flow reaches. macOS's linker (ld64) only: GNU ld names a static in its map only with -fdata-sections
+    if(APPLE AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_FOUND)
+            target_link_options(test_net_link_sim PRIVATE -Wl,-dead_strip -Wl,-map,${CMAKE_BINARY_DIR}/test_net_link_sim.map)
+            add_test(NAME link_sim_parts COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/link_sim_parts.py ${CMAKE_BINARY_DIR}/test_net_link_sim.map ${CMAKE_SOURCE_DIR})
+            set_tests_properties(link_sim_parts PROPERTIES TIMEOUT 60)
+        endif()
+    endif()
     # the game never links the in-memory network: it would send nothing and say nothing
     foreach(target tnfs tnfs_game tnfs_game_logic)
         get_target_property(links ${target} LINK_LIBRARIES)
         get_target_property(interface_links ${target} INTERFACE_LINK_LIBRARIES)
-        if("tnfs_net_sim" IN_LIST links OR "tnfs_net_sim" IN_LIST interface_links)
-            message(FATAL_ERROR "${target} links tnfs_net_sim, the tests' in-memory network")
-        endif()
+        foreach(sim tnfs_net_sim tnfs_link_sim)
+            if(sim IN_LIST links OR sim IN_LIST interface_links)
+                message(FATAL_ERROR "${target} links ${sim}, the tests' in-memory network")
+            endif()
+        endforeach()
     endforeach()
     # the link layer's mutable variables are those its tables list (game/frontend/link_node.h), in the objects the game links; not under the sanitizers
     if(UNIX AND CMAKE_OBJDUMP AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")

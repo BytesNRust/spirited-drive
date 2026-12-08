@@ -1,0 +1,35 @@
+# The variables test_net_link_sim's machines share on purpose: every other mutable variable it keeps is swapped per machine (a LINK_NODE_PARTS table).
+# tests/link_sim_parts.py checks the list against the binary both ways. One line each: the file, the variable, why sharing it changes no machine's link game.
+# (a function's own static is written by its name alone: port_usage.c's keep's old and now)
+
+link_sim.c baton_lock the sim itself: the baton every node's thread waits on
+link_sim.c baton_moved the sim itself: the baton every node's thread waits on
+link_sim.c nodes the sim itself: each node's saved variables, script and marks, indexed by node
+link_sim.c turn the sim itself: the node holding the baton
+link_sim.c loaded the sim itself: the node whose variables are in
+link_sim.c quitting the sim itself: the run is ending
+link_sim.c total the sim itself: the bytes of one node's variables
+link_sim.c pristine the sim itself: the variables before any node ran, each node's first
+net_sock_mem.c world the network between the machines and its clock: one for all of them, as the LAN is
+test_net_link_sim.c test_checks the test's own counts
+test_net_link_sim.c test_failures the test's own counts
+test_net_link_sim.c test_first_failure the test's own counts
+port_log.c verbose the process's log (off in a test): no link decision reads it, and the sim's checks read their own marks
+port_log.c file the process's log (off in a test)
+port_log.c file_bytes the process's log (off in a test)
+port_log.c watch_text the process's log (off in a test)
+port_log.c watch_found the process's log (off in a test)
+port_log.c marks_logged the process's log (off in a test)
+port_log.c hide_profile the process's log (off in a test)
+port_log.c hide_home the process's log (off in a test)
+port_log.c hide_user the process's log (off in a test)
+port_usage.c ports the usage counts the game would post (none in a test): no link decision reads them
+port_usage.c version_override the usage counts the game would post (none in a test)
+port_usage.c sending the usage counts the game would post (none in a test)
+port_usage.c net_tries the usage counts the game would post (none in a test)
+port_usage.c old the usage counts the game would post (none in a test)
+port_usage.c now the usage counts the game would post (none in a test)
+net_seal.c dh_count how many key exchanges the process made, for test_net_seal: nothing decides on it
+port_settings_store.c kept the port settings read from the machine's files: every sim machine has none saved, so each would read the same defaults
+port_settings_store.c forced the port settings' mode forced in memory: no sim machine forces one, so it stays -1 for all
+resource.c is_german the game's language: English on every machine
