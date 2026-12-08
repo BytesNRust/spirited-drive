@@ -15,9 +15,10 @@ net_leave_central_client
 net_leave_central_host
 net_tiles_walk
 # Under 98 % in tools/test_pass_rate.sh (2026-12-08): a race on a loaded macOS runner (tweak_race_facts_compare goes with its three parts: it needs them as fixtures, and ctest would
-# bring them back into a blocking run) and the loopback video check
+# bring them back into a blocking run), the loopback video check, and gate_nightly_validate (red now and then on macOS release, cause not found)
 link_loopback_video
 tweak_race_facts_A
 tweak_race_facts_B
 tweak_race_facts_C
 tweak_race_facts_compare
+gate_nightly_validate
