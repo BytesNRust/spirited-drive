@@ -7,14 +7,18 @@ bin=$1
 original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_reflect_day.XXXXXX")
-mkdir -p "$work/user"
-printf 'profile=restomod\npsx_dir=\nlamp_flares=1\nrain_lamps=1\n' > "$work/user/port.cfg"
 status=0
+# the six drives run at once, each with its own user and pref folders (one process per screenshot, nothing shared but the CD's data)
 for w in clear rain fog; do
   for r in 0 1; do
-    TNFS_REFLECTORS=$r TNFS_LIGHT_TIME=day TNFS_WEATHER=$w TNFS_AUTOPILOT=1 TNFS_FRAMES=60 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
-      timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive CL1 --car 3 --node 300 --screenshot "$work/$w$r.ppm" > /dev/null 2>&1
+    mkdir -p "$work/user$w$r"
+    printf 'profile=restomod\npsx_dir=\nlamp_flares=1\nrain_lamps=1\n' > "$work/user$w$r/port.cfg"
+    TNFS_REFLECTORS=$r TNFS_LIGHT_TIME=day TNFS_WEATHER=$w TNFS_AUTOPILOT=1 TNFS_FRAMES=60 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref$w$r" \
+      timeout -k 5 300 "$bin" --data "$original" --user "$work/user$w$r" --drive CL1 --car 3 --node 300 --screenshot "$work/$w$r.ppm" > /dev/null 2>&1 &
   done
+done
+wait
+for w in clear rain fog; do
   res=$(python3 -I - "$work/${w}0.ppm" "$work/${w}1.ppm" << 'PY'
 import sys
 def load(p):
@@ -28,10 +32,14 @@ except Exception:
     print("none 0 0")
     sys.exit(0)
 up = low = 0
-for i in range(0, w * h * 3, 3):
-    d = sum(b[i:i + 3]) - sum(a[i:i + 3])
-    up += d > 0
-    if i // 3 // w >= h - 60 and d != 0: low += 1
+row = w * 3
+for y in range(h):   # a row the same in both is skipped whole (most are): only the rows that differ are walked texel by texel
+    s = y * row
+    if a[s:s + row] == b[s:s + row]: continue
+    for i in range(s, s + row, 3):
+        d = sum(b[i:i + 3]) - sum(a[i:i + 3])
+        up += d > 0
+        if y >= h - 60 and d != 0: low += 1
 print("ok", up, low)
 PY
 )

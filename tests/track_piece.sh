@@ -33,7 +33,8 @@ through() {
         [ $first -eq 1 ] && printf ',300:ENTER'
         first=0
     done
-    printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # the last screen's Enter again after 5 s if the race has not ended (one too early is not taken), then its end: left there, the game would wait out the original's 120 s deadline
+    printf ',0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:120,300:ENTER'   # the last screen's Enter again after 5 s if the after-race menu has not come (one too early is not taken), then Enter on that menu
+    printf ',0:ELSE:ENTER:5,0:WAIT:mark:music close:60'   # and again after 5 s if the race has not ended, then its end: left there, the game would wait out the original's 120 s deadline
 }
 log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 # The races' clock runs four times faster (TNFS_CLOCK_RATE): the same steps, a quarter of the wait. Escape comes on the replay's tick REPLAY_TICKS, not after seconds: the ticks replay_sync compares
@@ -103,8 +104,8 @@ part_stock() {
     # Stock and Restored do not race it: no record file made by them, the replay file as it was
     for profile in stock restored; do
         echo "profile=$profile" > "$work/user/port.cfg"
-        touch "$work/stock.marker"
-        sleep 1
+        [ -f "$work/user/race_records_tracks2.dat" ] && touch -t 200001010000 "$work/user/race_records_tracks2.dat"   # back-dated, so a write by this run is newer than the marker whatever the clock's resolution
+        touch -t 200001020000 "$work/stock.marker"
         timeout -k 5 120 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive dune-run --car 5 --node 200 --screenshot "$work/s.ppm" >/dev/null 2>"$work/err" &&
             fail "stock: $profile raced an added track"
         cmp -s "$work/kept.rpx" "$work/user/Replay.rpx" || fail "stock: $profile changed Replay.rpx"
