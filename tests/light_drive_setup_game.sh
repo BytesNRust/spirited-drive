@@ -24,9 +24,15 @@ status=0
 fail() { echo "FAIL: $1"; status=1; }
 race() {   # player, scratch
   "$maker" --scratch "$work/$1" "$work/$2" 2> "$work/$2.copied" || fail "the scratch of $1 was not made"
+  # the race logs its setup as it starts: the game is stopped then (20 s at most), not left racing to the limit (two races of 20 s were the whole test's time)
+  log="$work/$2/logs/spirited-drive.log"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_PREF_DIR="$work/pref" \
-    timeout -k 3 20 "$bin" --data "$original" --user "$work/$2" --drive TR1 --type 0 > /dev/null 2>&1
-  grep -a "race: gearbox" "$work/$2/logs/spirited-drive.log" | head -1
+    timeout -k 3 20 "$bin" --data "$original" --user "$work/$2" --drive TR1 --type 0 > /dev/null 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null && ! grep -aq "race: gearbox" "$log" 2>/dev/null; do sleep 0.2; done
+  kill "$pid" 2>/dev/null
+  wait "$pid"
+  grep -a "race: gearbox" "$log" | head -1
 }
 own=$(race own user_own)
 none=$(race none user_none)
