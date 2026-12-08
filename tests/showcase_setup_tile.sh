@@ -29,9 +29,12 @@ player_page="$(click 180 200),$(wait_for screen=showcase)"   # the player's card
 rival_page="$(click 480 170),$(wait_for screen=showcase)"    # the opponent card: the rival's showcase
 over() { printf '300:MOUSE:135:130'; }                           # the pointer on the SETUP tile (VARIANT_LEFT..RIGHT 57..211, TOP..BOTTOM 97..160): the pointer is in both shots
 tile() { click 135 130; }
-# back to Control Central from the player's page: Escape closes the Car Setup panel when the click opened one (Restomod), else the showcase; a second Escape
-# only when Control Central's mark (mark:car=, logged on its first frame) has not come 2 s on
-back="300:ESC,0:ELSE:ESC:2,0:WAIT:mark:car=:$step"
+# back PROFILE: to Control Central from the player's page. In Restomod the click opened the Car Setup panel: Escape closes it (mark:setup_panel=closed), a second Escape
+# the showcase; in Stock and Restored the one Escape closes the showcase. Control Central's mark (mark:car=) is logged on its first frame
+back() {
+    if [ "$1" = restomod ]; then printf '300:ESC,0:WAIT:mark:setup_panel=closed:%s,300:ESC,0:WAIT:mark:car=:%s' "$step" "$step"
+    else printf '300:ESC,0:WAIT:mark:car=:%s' "$step"; fi
+}
 
 # walk PROFILE SCRIPT: the game run with the input script, which ends on a WAIT for a mark that never comes: 0 when every step before it was taken
 walk() {
@@ -81,7 +84,7 @@ peek() {
 for profile in ${PROFILES:-restomod stock restored}; do
     case $profile in restomod | stock | restored) ;; *) fail "PROFILES: '$profile' is no profile"; continue ;; esac
     # one session: the player's page, back to Control Central, the rival's page
-    walk $profile "$player_page,$(over),$(shot pl_a),$(tile),$(shot pl_b),$back,$rival_page,$(over),$(shot rv_a),$(tile),$(shot rv_b)" ||
+    walk $profile "$player_page,$(over),$(shot pl_a),$(tile),$(shot pl_b),$(back $profile),$rival_page,$(over),$(shot rv_a),$(tile),$(shot rv_b)" ||
         { fail "$profile: the walk to the player's showcase and the rival's"; continue; }
     # the player's page: in Restomod the tile is there and a click on it opens the panel (the box changes); in Stock and Restored the screen is the original's: no tile, nothing opens
     if [ $profile = restomod ]; then
