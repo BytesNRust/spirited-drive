@@ -239,11 +239,13 @@ limit=$(( step * 12 + 60 ))
 # The marks are looked for at the start of a line: the input script's own lines ("waiting for X", "WAIT X timed out") hold the text too, and a
 # WAIT that timed out would pass for the screen it never saw. The timeout is looked for first.
 arrive=${arrive:-screen=$final}
-rc=1 waited=0 marked=-1 frames_at_mark=0 mark_epoch=0
-# at most $1 seconds for the script's "input script: done", looked for four times a second
+rc=1 waited=0 marked=-1 frames_at_mark=0 mark_epoch=0 frames_at_done=0
+# at most $1 seconds for the script's "input script: done", looked for four times a second; the frames written by then are counted: "done" says the
+# last steps were taken, not drawn, and the still-picture wait below compares only frames newer than these
 wait_done() {
     n=0
     while [ $n -lt $(( $1 * 4 )) ] && ! grep -q "^input script: done" "$(walk_log)" 2>/dev/null; do sleep 0.25; n=$((n + 1)); done
+    grep -q "^input script: done" "$(walk_log)" 2>/dev/null && frames_at_done=$(ls "$work/cap" | wc -l)
 }
 while [ $waited -lt $limit ]; do
     sleep 1; waited=$((waited + 1))
@@ -296,8 +298,10 @@ if [ $rc -eq 0 ] && [ -z "$pack" ]; then   # (a pack walk's pictures are its SHO
             calm=$((calm + 1))
             { [ $calm -ge $(( ${QUIET:-2} * 2 )) ] || [ $(( $(date +%s) - seen_epoch )) -gt ${QUIET:-2} ]; } && ! one_colour "$work/cap/$newest" && { pick=$newest; break; }
         else calm=0 seen=$newest seen_epoch=$(date +%s); fi
-        [ "$(printf '%s\n' "$frames" | grep -c .)" -eq 3 ] && cmp -s "$work/cap/$f1" "$work/cap/$f2" && ! one_colour "$work/cap/$f2" &&
-            { pick=$f2; break; }
+        # two equal frames are still only when both came after "done" (all three newest are newer than the frames counted then): two from before the
+        # last steps were drawn (the pointer parked) look still too. A screen that presents nothing more after them is still by QUIET above
+        [ "$(printf '%s\n' "$frames" | grep -c .)" -eq 3 ] && [ "$(ls "$work/cap" | wc -l)" -ge $(( frames_at_done + 3 )) ] &&
+            cmp -s "$work/cap/$f1" "$work/cap/$f2" && ! one_colour "$work/cap/$f2" && { pick=$f2; break; }
         sleep 0.5; ticks=$((ticks + 1))
     done
 fi
