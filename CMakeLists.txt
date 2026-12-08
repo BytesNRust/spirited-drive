@@ -2490,8 +2490,9 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(net_invite_key_game PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # the guest's loop held 3 s mid-race (a dragged window, a slow disk): the host's send window fills, and it waits for the acks instead of
         # dropping the guest; the race ends on both and nobody gives it up (before: the host dropped its guest about a second in). STALL=host
-        # by hand: it passed before too (the guest, in lockstep, waits for the host's rounds and sends no more than its window meanwhile)
-        add_test(NAME net_stall_client COMMAND env STALL=client BASE_PORT=15440 STEP_TIMEOUT=300 RACE_TIMEOUT=600
+        # by hand: it passed before too (the guest, in lockstep, waits for the host's rounds and sends no more than its window meanwhile).
+        # At the invite rate (4 in release, 2 under the sanitizers): release 301 s to 97 s; the stall is at race tick 300, so it still comes
+        add_test(NAME net_stall_client COMMAND env CLOCK_RATE=${invite_rate} STALL=client BASE_PORT=15440 STEP_TIMEOUT=300 RACE_TIMEOUT=600
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_stall_client)
         set_tests_properties(net_stall_client PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
         # Join a race's CONNECT (TYPED=1): the guest types the host's address in HOST IP's dialog and clicks CONNECT, no --net-host, no
