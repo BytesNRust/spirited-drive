@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # tools/test_pass_rate.sh with a made-up gh and made-up job logs: per machine and build, the tests under the threshold; a failure the retry passed counts;
-# a step's log (in its job's folder) is not counted twice; every attempt is read; a run's logs are fetched once (the cache); a gh that fails is status 2
+# a step's log (in its job's folder) is not counted twice; every attempt is read; a run's logs are fetched once (the cache); a gh that fails is status 2;
+# --flaky counts the jobs where a test failed and then passed, within the days asked; --streak counts passes in a row, the newest runs first
 # usage: test_pass_rate.sh REPO
 set -u
 repo=${1:?usage: test_pass_rate.sh REPO}
@@ -11,7 +12,7 @@ failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 command -v python3 > /dev/null || { echo "skip: no python3"; exit 77; }
 
-# the made-up gh: run list -w WF prints $work/runs-WF ("ID ATTEMPTS" lines: the -q filter's output), api .../runs/ID/attempts/A/logs the zip $work/zips/ID-A.zip
+# the made-up gh: run list -w WF prints $work/runs-WF ("ID ATTEMPTS CREATED" lines: the -q filter's output), api .../runs/ID/attempts/A/logs the zip $work/zips/ID-A.zip
 mkdir "$work/zips"
 cat > "$work/gh" <<'EOF'
 #!/bin/sh
@@ -43,9 +44,9 @@ f() { printf '  2/9 Test #%d: %s ....................***Failed   75.00 sec' "$1"
 t() { printf '  3/9 Test #%d: %s ....................***Timeout 300.00 sec' "$1" "$2"; }
 
 # the Queue: run 11 with Linux ASan shards (one a re-run's second attempt), the Nightly: run 21 with a Mac, an Intel Mac and Windows, Validate: run 31
-echo "11 2" > "$work/runs-queue.yml"
-echo "21 1" > "$work/runs-nightly.yml"
-echo "31 1" > "$work/runs-validate.yml"
+echo "11 2 2026-12-08T09:00:00Z" > "$work/runs-queue.yml"
+echo "21 1 2026-12-07T03:00:00Z" > "$work/runs-nightly.yml"
+echo "31 1 2026-12-06T12:00:00Z" > "$work/runs-validate.yml"
 zip 11-1 "1_linux _ linux · sanitizers + CD · 1_8.txt=$(p 1 alpha)|$(f 2 beta)|$(p 3 gamma)" \
     "linux _ linux · sanitizers + CD · 1_8/5_Test.txt=$(f 1 alpha)" "2_linux _ plan.txt=nothing here"
 zip 11-2 "1_linux _ linux · sanitizers + CD · 1_8.txt=$(p 1 alpha)|$(f 2 beta)|$(p 2 beta)|$(p 3 gamma)"
@@ -77,14 +78,61 @@ run 20 50
 [ $rc -eq 0 ] || fail "status $rc with 50 %: $out $err"
 printf '%s\n' "$out" | grep -q zeta && fail "a test at 50 % is listed under 50 %: $out"
 grep -q "/logs" "$work/asked" && fail "logs already kept were fetched again: $(cat "$work/asked")"
-echo "41 1" > "$work/runs-validate.yml"
+echo "41 1 2026-12-08T11:00:00Z" > "$work/runs-validate.yml"
 run 20
 [ $rc -eq 0 ] || fail "a run whose logs are gone fails the list (status $rc): $err"
 printf '%s\n' "$err" | grep -q "run 41 (attempt 1) could not be read" || fail "a run whose logs are gone is not said: $err"
 FAKE_GH_FAILS=1 run 20
+unset FAKE_GH_FAILS   # a variable set for a function call stays set in some shells
 [ $rc -eq 2 ] || fail "a gh that fails is status $rc, not 2"
 run 0
 [ $rc -eq 2 ] || fail "RUNS 0 is status $rc, not 2"
+echo "11 2" > "$work/runs-queue.yml"
+run 20
+[ $rc -eq 2 ] || fail "a run with no date is status $rc, not 2"
+
+# --flaky: beta failed then passed in run 11's second attempt only, zeta (validate) never in one job; two more Queue runs make beta 3, kappa 1
+zip 12-1 "1_linux _ linux · sanitizers + CD · 2_8.txt=$(f 2 beta)|$(p 2 beta)|$(f 7 kappa)|$(p 7 kappa)"
+zip 13-1 "1_linux _ linux · sanitizers + CD · 2_8.txt=$(f 2 beta)|$(p 2 beta)" "2_macos _ macos · tests + CD · 1_2.txt=$(f 2 beta)|$(p 2 beta)"
+printf '11 2 2026-12-08T09:00:00Z\n12 1 2026-12-07T09:00:00Z\n13 1 2026-12-06T09:00:00Z\n' > "$work/runs-queue.yml"
+echo "31 1 2026-12-06T12:00:00Z" > "$work/runs-validate.yml"
+: > "$work/asked"
+run --flaky
+[ $rc -eq 0 ] || fail "--flaky status $rc: $err"
+want '  3  linux asan  beta'
+printf '%s\n' "$out" | grep -q 'alpha\|gamma\|kappa\|zeta\|macos' && fail "--flaky lists a test that only passed, or counted less than twice: $out"
+grep -q -- "-w queue.yml -L 1000 --status completed --created >=20" "$work/asked" || fail "--flaky does not ask for the runs since a date: $(cat "$work/asked")"
+run --flaky 3x
+[ $rc -eq 2 ] || fail "--flaky 3x is status $rc, not 2"
+
+# --streak: beta on linux asan: 13 failed, then 12 and 11 (attempt 2, newer than attempt 1) failed in the job too; alpha passes everywhere it ran
+zip 14-1 "1_linux _ linux · sanitizers + CD · 1_8.txt=$(p 2 beta)|$(p 1 alpha)"
+zip 15-1 "1_linux _ linux · sanitizers + CD · 1_8.txt=$(p 2 beta)"
+printf '15 1 2026-12-08T22:00:00Z\n14 1 2026-12-08T21:00:00Z\n11 2 2026-12-08T09:00:00Z\n' > "$work/runs-queue.yml"
+run --streak 20 beta alpha omega
+[ $rc -eq 0 ] || fail "--streak status $rc: $err"
+want '  2  linux  beta'
+want '  3  linux  alpha'
+want '  2  macos  alpha'   # its two builds together: run 21 (asan) and 31 (release)
+want '# omega: no job ran it'
+printf '%s\n' "$out" | grep -q '^ready:' && fail "--streak calls ready a test under 5 or not on all three machines: $out"
+for r in 16 17 18 19; do
+    zip $r-1 "1_linux _ linux · sanitizers + CD · 1_8.txt=$(p 1 alpha)" "2_macos _ macos · sanitizers + CD · 1_2.txt=$(p 1 alpha)" \
+        "3_nightly · checks _ macos (Intel) · tests.txt=$(p 1 alpha)"
+done
+zip 20-1 "1_nightly · checks _ macos (Intel) · tests.txt=$(p 1 alpha)"
+printf '16 1 2026-12-09T01:00:00Z\n17 1 2026-12-09T02:00:00Z\n18 1 2026-12-09T03:00:00Z\n19 1 2026-12-09T04:00:00Z\n20 1 2026-12-09T05:00:00Z\n' >> "$work/runs-queue.yml"
+run --streak 20 alpha
+want '  6  macos  alpha'
+want '  6  mac-intel  alpha'
+want 'ready: alpha'
+zip 22-1 "1_nightly · checks _ macos (Intel) · tests.txt=$(f 1 alpha)"
+echo "22 1 2026-12-09T06:00:00Z" >> "$work/runs-queue.yml"
+run --streak 20 alpha
+want '  0  mac-intel  alpha'
+printf '%s\n' "$out" | grep -q '^ready:' && fail "--streak calls ready a test whose newest job failed: $out"
+run --streak 20
+[ $rc -eq 2 ] || fail "--streak with no test is status $rc, not 2"
 
 [ "$failures" = 0 ] || exit 1
 echo ok
