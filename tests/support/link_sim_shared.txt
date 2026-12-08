@@ -31,5 +31,7 @@ port_usage.c old the usage counts the game would post (none in a test)
 port_usage.c now the usage counts the game would post (none in a test)
 net_seal.c dh_count how many key exchanges the process made, for test_net_seal: nothing decides on it
 port_settings_store.c kept the port settings read from the machine's files: every sim machine has none saved, so each would read the same defaults
-port_settings_store.c forced the port settings' mode forced in memory: no sim machine forces one, so it stays -1 for all
+port_settings_store.c forced the port settings' mode forced in memory: a scenario forces one for the whole run, so every machine is in the same mode
+port_settings_store.c generation the port settings' change count (port_follow.h): moves for all machines at once, as the mode forced is for all
+port_settings_store.c forget_hook the hook a settings change calls: none is set in the sim
 resource.c is_german the game's language: English on every machine
