@@ -20,7 +20,7 @@ has "$chk" "|| sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix de
 # the macOS job of pr.yml runs only by hand: in a pull request or a queue group it took the macOS slots the Gate waits for (the Gate's macOS shards cover it)
 has "$chk" "github.event_name == 'workflow_dispatch' && "
 
-# the label signal (CMakeLists.txt) replaces the queue's skip list: the games that talk to each other (tools/link_loopback.sh) are in tests/ci/signal.txt, each a net_ test, and a test that takes
+# the label signal (CMakeLists.txt) replaces the queue's skip list: the games that talk to each other (tools/link_loopback.sh) and the tests under 98 % are in tests/ci/signal.txt, and a test that takes
 # the lock link_loopback without being there (or among the script's own checks) stops the configure
 mac=$repo/.github/workflows/${wf_main}
 cm=$repo/CMakeLists.txt
@@ -28,9 +28,6 @@ has "$cm" 'set_property(TEST ${t} APPEND PROPERTY LABELS signal)'
 has "$cm" '"link_loopback" IN_LIST tnfs_lock AND NOT t IN_LIST TNFS_SIGNAL_TESTS AND NOT t IN_LIST TNFS_LOOPBACK_SCRIPT_TESTS'
 has "$cm" 'file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci/signal.txt" TNFS_SIGNAL_TESTS'
 [ "$(grep -c '^#' "$repo/tests/ci/signal.txt")" -ge 2 ] || fail "tests/ci/signal.txt has no note on what it is for"
-for name in $(grep -v '^[[:space:]]*#' "$repo/tests/ci/signal.txt"); do
-    case $name in net_*) ;; *) fail "tests/ci/signal.txt names $name: not a net_ test" ;; esac
-done
 # macOS leaves the queue (2026-12-03, notes/ci-redesign-2026-12-03.md): the group runs on Linux, so no macOS job (the tests, the Intel pictures) runs for merge_group and the job gate expects them
 # skipped there, and success everywhere else
 has "$gate" "    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.macos == 'true'"
