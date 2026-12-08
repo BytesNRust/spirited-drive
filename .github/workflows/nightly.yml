@@ -175,7 +175,7 @@ jobs:
         if: failure() || cancelled()   # a job cut short at its limit is cancelled: its issue still opens
         run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
 
-  # the same tests on the Macs (tools/signal_macs.sh: Apple Silicon every night that runs, Intel once a week, on Sundays, even when the night skips), as on Linux: continue-on-error, out of `result`, a red one opens (or adds to) the signal issue. The tools and the
+  # the same tests on the Macs (tools/signal_macs.sh: Apple Silicon every night that runs, Intel once a week, on Sundays, even when the rest of the night does not run), as on Linux: continue-on-error, out of `result`, a red one opens (or adds to) the signal issue. The tools and the
   # build are gate.yml's test-macos ones (release); the log is public: ctest's own lines only. About 67 min of tests one after another (the lock link_loopback) on Apple Silicon, more on Intel
   signal-macos:
     needs: plan

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Macs of the Nightly's job signal-macos (nightly.yml's plan): Apple Silicon (macos-15) on every night that runs; Intel (macos-15-intel) once a week, on Sunday's scheduled night (UTC),
-# even when the night itself skips (its commit has a green Nightly: the Intel run is the week's only one), and by hand with INTEL=true.
+# even when the rest of the night does not run (its commit has a green Nightly: the Intel run is the week's only one), and by hand with INTEL=true.
 # usage: signal_macs.sh      from the environment: EVENT (github.event_name), RUN (the plan's run, true or false), INTEL (the input, by hand), DAY (1-7, Monday 1; default today UTC)
 # prints macs={"include":[...]} (the job's matrix) and any=true|false (whether the job runs at all), for $GITHUB_OUTPUT
 set -eu

@@ -24,7 +24,7 @@ says run=false full=true
 plan EVENT=schedule FULL=true FAKE_GH_FAILS=1
 says run=true   # not known: run it, never skip on a doubt
 
-# the Nightly's Macs for the signal tests (tools/signal_macs.sh, nightly.yml's plan): Apple Silicon on every night that runs; Intel on Sundays (UTC) of the schedule, even when the night skips
+# the Nightly's Macs for the signal tests (tools/signal_macs.sh, nightly.yml's plan): Apple Silicon on every night that runs; Intel on Sundays (UTC) of the schedule, even when the rest of the night does not run
 # (a commit green already), and by hand with INTEL=true
 macs() {   # macs ENV... EXPECT_INTEL EXPECT_ARM: the job matrix's machines and `any`
     want_arm=$1; want_intel=$2; shift 2
