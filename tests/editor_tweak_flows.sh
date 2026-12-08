@@ -16,7 +16,8 @@ case $part in all | a | b) ;; *) echo "FAIL: part $part is not a, b or all" >&2;
 [ -r "$orig/SIMDATA/CARFAMS/WAGON.CFM" ] && [ -d "$repo/data/car_masks/Wagon" ] || { echo "skip: no game files in $orig"; exit 77; }
 mkdir -p "$work/ws" "$work/art" "$work/r/core/formats" || exit 1
 cp -R "$repo/data" "$work/r/data" && cp "$repo/core/formats/car_paint.c" "$work/r/core/formats/car_paint.c"
-studio() { "$editor" "$@" --cd "$orig" --art-dir "$work/art" --user "$work/u" --workspace "$work/ws" >"$work/log" 2>&1; }
+# --game a path with no game: the Studio does not find ./tnfs beside it (ctest's folder) and start the game for the Tweak panel's light photos, which no check here looks at
+studio() { "$editor" "$@" --game "$work/no-game" --cd "$orig" --art-dir "$work/art" --user "$work/u" --workspace "$work/ws" >"$work/log" 2>&1; }
 opts="--port-data $work/r/data"
 poke() { python3 -I "$here/mask_poke.py" "$@" >/dev/null; }
 same() { cmp -s "$1" "$2"; }

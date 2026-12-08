@@ -28,7 +28,8 @@ mkdir -p "$work/cars" "$work/ws" "$work/art" || exit 1
 fresh() {   # fresh NAME: a repo copy with the layout Copy needs, in $work/NAME (a clone where the volume has them: the data/ is copied twice a car and a track)
     mkdir -p "$work/$1/core/formats" && { cp -Rc "$repo/data" "$work/$1/data" 2>/dev/null || cp -R "$repo/data" "$work/$1/data"; } && cp "$repo/core/formats/car_paint.c" "$work/$1/core/formats/car_paint.c"
 }
-studio() { "$editor" "$@" --user "$work/u" --frames 4 >"$work/log" 2>&1; }
+# --game a path with no game: the Studio does not find ./tnfs beside it (ctest's folder) and start the game for the Tweak panel's light photos, which no check here looks at
+studio() { "$editor" "$@" --game "$work/no-game" --user "$work/u" --frames 4 >"$work/log" 2>&1; }
 same_tree() {   # same_tree A B WHAT
     diff -r "$work/$1/data" "$work/$2/data" >"$work/diff" 2>&1 && cmp -s "$work/$1/core/formats/car_paint.c" "$work/$2/core/formats/car_paint.c" || fail "$3: Apply is not Copy: $(head -5 "$work/diff") $(diff "$work/$1/core/formats/car_paint.c" "$work/$2/core/formats/car_paint.c" | head -4)"
 }
@@ -40,7 +41,7 @@ cars_part() {
         k=$((k + 1))
         [ $((k % every)) -eq "$at" ] || continue
         before=$(ls "$work/cars")
-        "$editor" --export-car "$c" --into "$work/cars" --cd "$orig" --port-data "$repo/data" --frames 1 --user "$work/u" >"$work/log" 2>&1 || { fail "Export original car $c: $(cat "$work/log")"; continue; }
+        "$editor" --game "$work/no-game" --export-car "$c" --into "$work/cars" --cd "$orig" --port-data "$repo/data" --frames 1 --user "$work/u" >"$work/log" 2>&1 || { fail "Export original car $c: $(cat "$work/log")"; continue; }
         kit=$work/cars/$(ls "$work/cars" | grep -vxF "$before" | head -n 1)
         # the retouch: a mask changed from outside, and (a car with colors) the first color of the card changed
         m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)   # the largest: a small one (axxess back_lo is 19x16) has no texel at the poke
@@ -67,7 +68,7 @@ PY
 }
 tracks_part() {
     # the tracks: the light file with a line added, and a mask PNG changed from outside
-    "$editor" --workspace "$work/ws" --port-data "$repo/data" --art-dir "$work/art" --cd "$orig" --user "$work/u" --frames 4 --steps add-originals >"$work/log" 2>&1 || fail "Add originals: $(cat "$work/log")"
+    "$editor" --game "$work/no-game" --workspace "$work/ws" --port-data "$repo/data" --art-dir "$work/art" --cd "$orig" --user "$work/u" --frames 4 --steps add-originals >"$work/log" 2>&1 || fail "Add originals: $(cat "$work/log")"
     i=-1 n=0
     for t in AL1 AL2 AL3 CL1 CL2 CL3 CY1 CY2 CY3 TR1 TR2 TR3 TR4 TR5 TR6 TR7; do
         i=$((i + 1))
