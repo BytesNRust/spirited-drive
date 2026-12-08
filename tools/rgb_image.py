@@ -73,6 +73,9 @@ def _read_png(d):
             elif f == 3: cur[i] = (cur[i] + (a + b) // 2) & 255
             elif f == 4: cur[i] = (cur[i] + _paeth(a, b, c)) & 255
         prev = cur
+        if ctype == 2:   # RGB: the row is the pixels as they are
+            rows.append(bytes(cur))
+            continue
         out = bytearray()
         for x in range(w):
             p = cur[x * chans:(x + 1) * chans]

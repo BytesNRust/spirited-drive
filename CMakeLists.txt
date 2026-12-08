@@ -2286,6 +2286,7 @@ if(NOT EMSCRIPTEN)
             add_test(NAME stock_screens_golden_${profile} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/stock_screens_golden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
             set_tests_properties(stock_screens_golden_${profile} PROPERTIES TIMEOUT 600 ENVIRONMENT "PROFILES=${profile}")
         endforeach()
+        set_tests_properties(stock_screens_golden_stock PROPERTIES PROCESSORS 2)   # its race runs in a second session beside the screens' one
         # a tweak's tunnel fact is left out: the race is the same, tick for tick. The three races run side by side (A, B, C), then the compare reads them (the same 13 checks as the one script)
         set(trf_work ${CMAKE_BINARY_DIR}/tweak_race_facts_work)
         add_test(NAME tweak_race_facts_clean COMMAND ${CMAKE_COMMAND} -E remove_directory ${trf_work})
