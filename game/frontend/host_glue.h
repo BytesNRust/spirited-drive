@@ -13,7 +13,7 @@ typedef struct HostGlueOps {
      * 0 not opened. `port` is saved for the type only when the race is bound to it */
     int32_t (*open)(void *ctx, int internet, uint16_t port);
     void *ctx;
-    uint16_t fixed_port;   /* the command line's port (--net-port): shown for both types, not edited, not saved; 0 none */
+    uint16_t fixed_port;   /* the command line's port (--net-port): shown for both types, never saved by HOST RACE; 0 none */
     int fixed_internet;    /* the command line's key (--net-key): INTERNET shown and kept, LAN not offered */
 } HostGlueOps;
 
