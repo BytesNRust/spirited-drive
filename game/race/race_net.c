@@ -64,9 +64,11 @@ void race_net_poll(const RaceNetPollOps *ops, const RaceNetPoll *p)
 {
     if (p->host == 0) return;
     ops->update(ops->ctx);
-    ops->lock(ops->ctx, p->lock);
-    ops->handle(ops->ctx);
-    ops->unlock(ops->ctx, p->lock);
+    if (p->racing == 0) {   /* port: the seats stay as they are while a race runs (race_net_links.h) */
+        ops->lock(ops->ctx, p->lock);
+        ops->handle(ops->ctx);
+        ops->unlock(ops->ctx, p->lock);
+    }
     ops->service(ops->ctx);
     put_state_word(p->state, 0, RACE_NET_STATE_KIND);
     for (int16_t slot = 1; slot < state_word(p->state, RACE_NET_AT_HUMANS); slot++) {

@@ -108,6 +108,7 @@ typedef struct {
     uint32_t lock;                    /* 004f815c */
     uint8_t *state;                   /* 004f8164: RACE_NET_STATE bytes */
     const uint32_t *links;            /* 0050a578 */
+    int16_t racing;                   /* port: a race runs (the link's queues are the race's): no seating, see below */
 } RaceNetPoll;
 
 /* 00411050 (watcall (), from 004104d0): nothing unless 00524e7b. Else
@@ -115,7 +116,9 @@ typedef struct {
  * 004f8164; for slot 1 while below 004f81d2 (each read anew): 004f81d6 =
  * slot, the state sent to links[slot], 00475c14(0); then 004f81d6 = 0 and for
  * slot from 004f81d2 while below 004f81d2 + 004f81d4 (read anew): the state
- * sent to links[slot], 00475c14(0). The slot is a short. */
+ * sent to links[slot], 00475c14(0). The slot is a short.
+ * Port: no 004465e4 while `racing`: a guest gone mid-race would move the others down a seat while the race's queues, inputs
+ * and stand-ins stay on the old seats (the host's stage wait then skips a live guest); the first poll after the race seats them. */
 void race_net_poll(const RaceNetPollOps *ops, const RaceNetPoll *p);
 
 /* The newcomers' queue (0050a368 head, 0050a370 count, 0050a374 ten asks of

@@ -178,7 +178,7 @@ static void state_block(void)
     state[20] = 0x5a;
     const uint32_t links[RACE_NET_LINKS] = { 10, 11, 12, 13, 14, 15, 16, 17 };
     const RaceNetPollOps ops = { &w, nothing, lock_nothing, nothing, lock_nothing, nothing, send };
-    const RaceNetPoll poll = { 1, 5, state, links };
+    const RaceNetPoll poll = { 1, 5, state, links, 0 };
     race_net_poll(&ops, &poll);
     /* the host's block (kind 8) to slots 1 and 2 with its "to" word set, then to the others' (slot 3) with 0 */
     expect("state: three messages of 0x74 bytes", w.count == 3 && w.size[0] == RACE_NET_STATE && w.size[1] == RACE_NET_STATE &&
@@ -248,6 +248,25 @@ static void start_seen_not_taken(void)
     expect("start: not with the other flag up", race_net_start_waiting(&r) == 0);
 }
 
+static void handle_counts(void *ctx) { ++*(int *)ctx; }
+
+/* The host's poll seats the players anew (004465e4) only outside a race: a guest gone mid-race keeps its seat stood in, so the
+ * links, the queues and the stand-ins stay indexed by the same seats until the race ends */
+static void no_seats_while_racing(void)
+{
+    uint8_t state[RACE_NET_STATE] = { 0 };
+    state[RACE_NET_AT_HUMANS] = 1;
+    const uint32_t links[RACE_NET_LINKS] = { 0 };
+    int handled = 0;
+    const RaceNetPollOps ops = { &handled, nothing, lock_nothing, handle_counts, lock_nothing, nothing, send_never };
+    const RaceNetPoll racing = { 1, 5, state, links, 1 };
+    race_net_poll(&ops, &racing);
+    expect("poll: no seating while a race runs", handled == 0);
+    const RaceNetPoll after = { 1, 5, state, links, 0 };
+    race_net_poll(&ops, &after);
+    expect("poll: the seating comes back once the race is over", handled == 1);
+}
+
 int main(void)
 {
     start_seen_not_taken();
@@ -258,6 +277,7 @@ int main(void)
     stage_word();
     stage_stood_in();
     state_block();
+    no_seats_while_racing();
     if (failures == 0) printf("race_net_wire: ok\n");
     return failures == 0 ? 0 : 1;
 }
