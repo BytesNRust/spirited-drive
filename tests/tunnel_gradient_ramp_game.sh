@@ -9,17 +9,20 @@ bin=$1
 original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_ramp.XXXXXX")
-mkdir -p "$work/user" "$work/cut/track_light"
-printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
+mkdir -p "$work/cut/track_light"
 grep -q '^tunnel 1596 1607$' data/track_light/AL1.txt || { echo "FAIL: AL1's first tunnel is not 1596 1607 in data/track_light"; exit 1; }
 sed 's/^tunnel 1596 1607$/tunnel 1596 1607 gradient 0/' data/track_light/AL1.txt > "$work/cut/track_light/AL1.txt"
-shot() {   # node, out, [mods dir]
+shot() {   # node, name (the picture $work/NAME.ppm), [mods dir]; each shot its own user and pref folders, so four run side by side
   if [ -n "${3:-}" ]; then m="--mods $3"; else m=""; fi
-  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
-    timeout -k 5 300 "$bin" --data "$original" --user "$work/user" $m --drive AL1 --car 3 --type 0 --node 3 --screenshot "$2" > /dev/null 2>&1
+  mkdir -p "$work/u_$2"
+  printf 'profile=restomod\npsx_dir=\n' > "$work/u_$2/port.cfg"
+  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$2" \
+    timeout -k 5 300 "$bin" --data "$original" --user "$work/u_$2" $m --drive AL1 --car 3 --type 0 --node 3 --screenshot "$work/$2.ppm" > /dev/null 2>&1
 }
-for n in 1591 1592 1593 1594 1595 1596 1597 1598 1601 1603 1605 1606 1607 1608 1609 1610 1611; do shot $n "$work/g$n.ppm"; done
-for n in 1595 1596 1598 1601; do shot $n "$work/c$n.ppm" "$work/cut"; done
+k=0
+for n in 1591 1592 1593 1594 1595 1596 1597 1598 1601 1603 1605 1606 1607 1608 1609 1610 1611; do shot $n g$n & k=$((k + 1)); [ $((k % 4)) -eq 0 ] && wait; done
+for n in 1595 1596 1598 1601; do shot $n c$n "$work/cut" & k=$((k + 1)); [ $((k % 4)) -eq 0 ] && wait; done
+wait
 res=$(python3 -I - "$work" << 'PY'
 import sys
 w = sys.argv[1]
