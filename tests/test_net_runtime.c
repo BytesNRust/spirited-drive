@@ -1,17 +1,17 @@
-#define _POSIX_C_SOURCE 200809L
 /* The transport as the game runs it (game/net/net_runtime.c), two of them
- * in one process over the loopback: the host makes a game (newnetgame), the
+ * in one process over the in-memory network (tests/support/net_sock_mem.h,
+ * on its one clock: a yield is 1 ms of it): the host makes a game (newnetgame), the
  * client finds it (getnetgames) and joins (setnetgame), the host's accept
  * hook sees the join, both open a packet connection (opennetconnection over
  * 004c62c8) and a packet goes each way (sendpacket, the deliver hook). */
 #include "game/net/net_runtime.h"
 
+#include "tests/support/net_sock_mem.h"
 #include "tests/test.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 static NetRuntime host, client;
 static NetSessionRecord hs, cs;
@@ -22,13 +22,9 @@ static int opens_both;                  /* the host opens its end through net_ru
 static const NetPacketHandle *entry;    /* what that fills the handle with */
 static const uint8_t GUID[NET_GUID] = "TNFS link test!";
 
-static uint32_t ticks(void *ctx)
-{
-    (void)ctx;
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint32_t)(t.tv_sec * 100 + t.tv_nsec / 10000000);
-}
+enum { HOST_NODE = 1, CLIENT_NODE = 2, ASKER_NODE = 3 };   /* each end is its own machine: 10.0.0.node */
+
+static uint32_t ticks(void *ctx) { return (void)ctx, net_mem_now_ms() / 10; }
 
 /* What the race does from its service op: the host opens its end once a
  * player joined (00442f58). In one process it waits for the client's open
@@ -36,8 +32,7 @@ static uint32_t ticks(void *ctx)
 static void yield(void *ctx)
 {
     (void)ctx;
-    const struct timespec pause = { 0, 1000000 };
-    nanosleep(&pause, NULL);
+    net_mem_advance(1);
     net_runtime_service(&host);
     net_runtime_service(&client);
     if (opens_both && ch.conn != NULL) {
@@ -87,21 +82,23 @@ static int32_t deliver(NetPacketHandle *h, const uint8_t *data, uint32_t n)
     return 1;
 }
 
-/* A wait is bounded by the clock, not by a count of yields: a yield is a 1 ms sleep and both ends' service, and on a loaded machine a count runs out
- * before the datagram it waits for (a bye is sent once) is heard */
+/* A wait is bounded by the clock: a yield is 1 ms of it and both ends' service */
 enum { WAIT_MS = 10000 };
 
-static uint32_t wall_ms(void)
+static uint32_t now_ms(void) { return net_mem_now_ms(); }
+
+/* "ip:port" of the host's service, as a player types it */
+static void host_at(char *out, size_t n)
 {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint32_t)(t.tv_sec * 1000 + t.tv_nsec / 1000000);
+    uint8_t a[NET_UDP_ADDRESS];
+    net_udp_self(net_udp_service_get(&host.udp, hs.s.handle), a);
+    snprintf(out, n, "%u.%u.%u.%u:%u", a[0], a[1], a[2], a[3], (unsigned)(a[4] << 8 | a[5]));
 }
 
 #define WAIT_WHILE(cond)                                                    \
     do {                                                                    \
-        const uint32_t began_ = wall_ms();                                  \
-        while ((cond) && wall_ms() - began_ < WAIT_MS) yield(NULL);         \
+        const uint32_t began_ = now_ms();                                  \
+        while ((cond) && now_ms() - began_ < WAIT_MS) yield(NULL);         \
     } while (0)
 
 static int wait_for(const uint32_t *n)
@@ -114,12 +111,14 @@ static void test_link(void)
 {
     net_runtime_init(&host, 0, NULL, NULL, ticks);
     host.yield = yield, host.accept = accept_join;
+    net_mem_node(HOST_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
     char at[32];
-    snprintf(at, sizeof at, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    host_at(at, sizeof at);
     const char *hosts[] = { at, NULL };
     net_runtime_init(&client, 0, hosts, NULL, ticks);
     client.yield = yield;
+    net_mem_node(CLIENT_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
 
     uint8_t params[NET_GAME_PARAMS] = "Shelby race";
@@ -191,31 +190,32 @@ static void test_first_request_id(void)
 static uint32_t frozen_at;
 static uint32_t frozen(void *ctx) { return (void)ctx, frozen_at; }
 
-/* the game's own host keeps to the budget: 200 asks over the loopback within a few ticks */
+/* the game's own host keeps to the budget: 200 asks over the network within a few ticks */
 static void test_records_asked_often(void)
 {
     static NetRuntime rt;
     static NetSessionRecord r;
     frozen_at = 1000;
     net_runtime_init(&rt, 0, NULL, NULL, frozen);
+    net_mem_node(HOST_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&rt, &r, GUID, "host", "host"), 1);
     uint8_t params[NET_GAME_PARAMS] = "Shelby race";
     params[0x40] = 4;
     CHECK_EQ_INT(net_runtime_new_game(&rt, &r.s, params, "", 0x442ec0), 1);
+    net_mem_node(ASKER_NODE);
     NetUdp *const asker = net_udp_open(0);
     CHECK(asker != NULL);
-    uint8_t to[NET_ADDRESS] = { 127, 0, 0, 1 };
+    uint8_t to[NET_ADDRESS] = { 10, 0, 0, HOST_NODE };
     const uint16_t port = net_udp_port(net_udp_service_get(&rt.udp, r.s.handle));
     to[4] = (uint8_t)(port >> 8), to[5] = (uint8_t)port;
     static const uint8_t ask[8] = { 0, 0, 0, 7, 0xff, 0xff, 0xff, 0xff };
-    const struct timespec pause = { 0, 20000000 };
     int answers = 0;
     for (int batch = 0; batch < 5; batch++) {
         for (int i = 0; i < 40; i++) CHECK_EQ_INT(net_udp_send(asker, to, NET_PLAYER_GET, ask, sizeof ask), 1);
-        nanosleep(&pause, NULL);
+        net_mem_advance(20);
         frozen_at++;
         net_runtime_service(&rt);
-        nanosleep(&pause, NULL);
+        net_mem_advance(20);
         uint8_t from[NET_ADDRESS], data[NET_UDP_MOST];
         int32_t message = 0;
         for (;;) {
@@ -263,12 +263,14 @@ static void test_close_inside(int opening)
     got_n[0] = got_n[1] = 0;
     net_runtime_init(&host, 0, NULL, NULL, ticks);
     host.yield = yield, host.accept = accept_join;
+    net_mem_node(HOST_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
     char where[32];
-    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    host_at(where, sizeof where);
     const char *hosts[] = { where, NULL };
     net_runtime_init(&client, 0, hosts, NULL, ticks);
     client.yield = yield;
+    net_mem_node(CLIENT_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
     uint8_t params[NET_GAME_PARAMS] = "Shelby race";
     params[0x40] = 4;
@@ -304,12 +306,14 @@ static void test_open_gives_up(void)
     memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch), memset(&hs, 0, sizeof hs), memset(&cs, 0, sizeof cs);
     net_runtime_init(&host, 0, NULL, NULL, ticks);
     host.yield = yield, host.accept = accept_join;
+    net_mem_node(HOST_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
     char where[32];
-    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    host_at(where, sizeof where);
     const char *hosts[] = { where, NULL };
     net_runtime_init(&client, 0, hosts, NULL, ticks);
     client.yield = yield;
+    net_mem_node(CLIENT_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
     uint8_t params[NET_GAME_PARAMS] = "Shelby race";
     params[0x40] = 4;
@@ -337,12 +341,14 @@ static void test_handle_filled_again(void)
     memset(&hh, 0, sizeof hh), memset(&ch, 0, sizeof ch), memset(&hs, 0, sizeof hs), memset(&cs, 0, sizeof cs);
     net_runtime_init(&host, 0, NULL, NULL, ticks);
     host.yield = yield, host.accept = accept_join;
+    net_mem_node(HOST_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
     char where[32];
-    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    host_at(where, sizeof where);
     const char *hosts[] = { where, NULL };
     net_runtime_init(&client, 0, hosts, NULL, ticks);
     client.yield = yield;
+    net_mem_node(CLIENT_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
     uint8_t params[NET_GAME_PARAMS] = "Shelby race";
     params[0x40] = 4;
@@ -383,12 +389,14 @@ static void start_pair(int linked)
     got_n[0] = got_n[1] = 0;
     net_runtime_init(&host, 0, NULL, NULL, ticks);
     host.yield = yield, host.accept = accept_join;
+    net_mem_node(HOST_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&host, &hs, GUID, "host", "host"), 1);
     char where[32];
-    snprintf(where, sizeof where, "127.0.0.1:%u", (unsigned)net_udp_port(net_udp_service_get(&host.udp, hs.s.handle)));
+    host_at(where, sizeof where);
     const char *hosts[] = { where, NULL };
     net_runtime_init(&client, 0, hosts, NULL, ticks);
     client.yield = yield;
+    net_mem_node(CLIENT_NODE);
     CHECK_EQ_INT(net_runtime_init_service(&client, &cs, GUID, "client", "client"), 1);
     uint8_t params[NET_GAME_PARAMS] = "Shelby race";
     params[0x40] = 4;
@@ -503,10 +511,10 @@ static void test_reopen_keeps_quiet_guest_seat(int leaked_link)
     WAIT_WHILE(cs.s.joined != 0);   /* no pulses while shut: the guest's count runs down (a poll for each 10 ms) */
     CHECK_EQ_INT(cs.s.joined, 0);
     CHECK_EQ_INT(net_runtime_open_game(&host, &hs.s), 1);
-    for (const uint32_t began = wall_ms(); wall_ms() - began < 4500;) yield(NULL);   /* three seat lifetimes, ten pulses */
+    for (const uint32_t began = now_ms(); now_ms() - began < 4500;) yield(NULL);   /* three seat lifetimes, ten pulses */
     CHECK_EQ_INT(hs.s.server->players, held);
     CHECK(cs.s.joined != 0);                     /* and the guest hears its host again */
-    cs.s.word_a4 = 0;   /* the count set above has no connection behind it: left up, the kill below waits out its 3000 turns (a 1 ms sleep each: 3 s here, 47 s on Windows, whose timer ticks every 15.6 ms) */
+    cs.s.word_a4 = 0;   /* the count set above has no connection behind it: left up, the kill below waits out its 3000 turns (a 1 ms yield each) */
     net_runtime_end_game(&host, &hs.s);
     net_runtime_kill_service(&client, &cs.s);
     net_runtime_kill_service(&host, &hs.s);
@@ -627,6 +635,8 @@ static void test_kill_service_with_links_up(void)
 
 int main(void)
 {
+    net_mem_reset(1);
+    net_mem_advance(1000);
     test_first_request_id();
     test_records_asked_often();
     test_link();
