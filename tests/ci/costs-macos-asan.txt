@@ -21,7 +21,7 @@
 92.2 car_card_menus_steps
 91.4 horizon_smooth
 86.4 track_menus_race
-85.4 vegas_lamps_game_day
+33.6 vegas_lamps_game_day
 84.1 showcase_setup_tile_restored
 82.0 edition_menus_trackrace
 81.6 showcase_setup_tile_restomod
