@@ -8,6 +8,7 @@ checks_workflow pr.yml
 queue_workflow queue.yml
 release_workflow release.yml
 validate_workflow validate.yml
+candidate_workflow candidate.yml
 nightly_workflow nightly.yml
 nightly_checks_workflow nightly-checks.yml
 main_workflow main.yml

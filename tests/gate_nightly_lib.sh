@@ -14,6 +14,7 @@ wf_gate=$(name gate_workflow) &&
     wf_checks=$(name checks_workflow) &&
     wf_release=$(name release_workflow) &&
     wf_validate=$(name validate_workflow) &&
+    wf_cand=$(name candidate_workflow) &&
     wf_nightly=$(name nightly_workflow) &&
     wf_nchecks=$(name nightly_checks_workflow) &&
     wf_main=$(name main_workflow) &&
@@ -23,7 +24,7 @@ wf_gate=$(name gate_workflow) &&
     t_gate_full=$(name gate_full_title) &&
     t_validate_slow=$(name validate_slow_title) &&
     l_nightly=$(name nightly_label) || { echo "gate_nightly: tests/ci/workflows.txt lacks a name" >&2; exit 2; }
-export wf_gate wf_checks wf_release wf_validate wf_nightly wf_nchecks wf_main wf_main_macos wf_queue wf_build_test   # the made-up gh's below read them
+export wf_gate wf_checks wf_release wf_validate wf_cand wf_nightly wf_nchecks wf_main wf_main_macos wf_queue wf_build_test   # the made-up gh's below read them
 sha=1111111111111111111111111111111111111111
 # the workflow files, and the check that a file has a line
 gate=$repo/.github/workflows/${wf_gate}
@@ -73,6 +74,7 @@ echo "$*" >> "$W/asked"
 case "$*" in
 "run view"*) echo "${FAKE_NIGHT_GATE-success}" ;;
 *"-w ${wf_nightly}"*"--commit"*) i=0; while [ "$i" -lt "${FAKE_NIGHTLY-0}" ]; do i=$((i + 1)); echo "70$i"; done ;;
+*"-w ${wf_cand}"*) echo "${FAKE_CAND-0}" ;;
 *"-w ${wf_validate}"*) echo "${FAKE_MAC-0}" ;;
 *"-w ${wf_checks}"*) echo "${FAKE_CHECKS:-0}" ;;
 *"-w ${wf_queue} -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;

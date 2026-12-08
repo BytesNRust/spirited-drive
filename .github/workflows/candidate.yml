@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Candidate: every commit that lands on main gets what a release asks of it besides the Gate (tools/gate_release_green.sh): the release configuration's tests on Linux (pr.yml, called) and the Windows and
+# macOS half with the CD's data (validate.yml, called, slow off). A green run of this workflow on a commit counts for both, so no one has to run PR and Validate by hand before tagging; tools/last_green.sh
+# names the newest commit of main that is green for a release. A newer push to main cancels the run of the older one (concurrency below): only the head is a candidate, and the Macs are not spent on a
+# commit that is already behind. It only calls them: each keeps its own workflow and can still be run by hand.
+# The CD data's two secrets go by name to Validate, as in nightly.yml: they belong to the environment cd-data, which Validate's jobs name themselves, and GitHub gives them to main's jobs only.
+# The jobs that call a workflow grant what that workflow's jobs ask for (a called job cannot have more than its caller's job gives). No job here is named "gate": the check main requires is gate.yml's.
+name: Candidate
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # by hand on main: the same run for main's head
+
+permissions:
+  contents: read
+
+concurrency:
+  group: candidate
+  cancel-in-progress: true   # the head of main is the candidate: an older commit's run stops when a newer one lands
+
+jobs:
+  # the release configuration's tests on Linux: pr.yml on a push runs linux (Windows is Validate's, macOS too)
+  checks:
+    name: candidate · checks
+    uses: ./.github/workflows/pr.yml
+    permissions:
+      contents: read
+      pull-requests: read   # pr.yml's job changes asks for it (on a push it reads nothing)
+
+  # Windows and the Macs with the CD's data; its plan makes it a no-op when the commit already has a green Validate or full Gate
+  validate:
+    name: candidate · validate
+    uses: ./.github/workflows/validate.yml
+    secrets:
+      CD_AGE_KEY: ${{ secrets.CD_AGE_KEY }}
+      CD_REPO_TOKEN: ${{ secrets.CD_REPO_TOKEN }}
+    with:
+      slow: false
+    permissions:
+      contents: read
+      actions: read   # Validate's plan looks for a green run on this commit

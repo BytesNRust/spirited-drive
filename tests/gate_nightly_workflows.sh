@@ -51,7 +51,7 @@ for f in "$repo"/.github/workflows/*.yml; do
     fi
 done
 # a queue group's run is keyed on its commit, not its ref: the queue reuses a group's branch name when a PR is queued again, and an older group's run still going held the new group's run pending
-has "$chk" "  group: pr-\${{ github.ref }}"
+has "$chk" "  group: pr-\${{ github.event_name }}-\${{ github.ref }}"
 has "$gate" "  group: gate-\${{ github.event_name == 'merge_group' && format('queue-{0}', github.sha) || github.ref }}"
 # every workflow that runs on merge_group and has a concurrency group names the commit in it for that event, never the ref alone
 for f in "$repo"/.github/workflows/*.yml; do
@@ -271,6 +271,23 @@ awk '/^  signal-issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on &
 awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
     fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
 [ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
+# Candidate (candidate.yml): every push to main calls PR and Validate on it (tools/gate_release_green.sh counts its green run for both); a newer push cancels the older run
+cand=$repo/.github/workflows/$(name candidate_workflow)
+awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  push:$/ { p = 1 } on && /^    branches: \[main\]$/ { b = 1 } END { exit !(p && b) }' "$cand" ||
+    fail "candidate.yml does not run on a push to main"
+grep -vE '^ *#' "$cand" | grep -qE '^  (pull_request|pull_request_target|merge_group|schedule):' && fail "candidate.yml runs on an event other than a push to main or by hand"
+awk '/^concurrency:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  group: candidate$/ { g = 1 } on && /^  cancel-in-progress: true/ { c = 1 } END { exit !(g && c) }' "$cand" ||
+    fail "candidate.yml's concurrency is not the group candidate with cancel-in-progress (a newer commit of main must stop the older one's run)"
+has "$cand" "    uses: ./.github/workflows/${wf_checks}"
+has "$cand" "    uses: ./.github/workflows/${wf_validate}"
+has "$chk" "  workflow_call:"
+passes "$cand" validate || fail "candidate.yml's call of Validate does not pass CD_AGE_KEY and CD_REPO_TOKEN by name (and only them)"
+awk '/^  checks:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /secrets/ { s = 1 } END { exit s }' "$cand" || fail "candidate.yml hands secrets to its call of ${wf_checks} (a pull request's workflow)"
+grep -v '^ *#' "$cand" | grep -q 'secrets: inherit' && fail "candidate.yml hands every secret to a call"
+awk '/^  validate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^      slow: false$/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml does not pass slow: false to Validate (its default when called is on: the long net_* scripts are the Nightly's)"
+awk '/^  validate:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /actions: read/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml's call of Validate does not grant actions: read (its plan lists runs)"
+awk '/^  checks:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /pull-requests: read/ { f = 1 } END { exit !f }' "$cand" || fail "candidate.yml's call of ${wf_checks} does not grant pull-requests: read (its job changes asks for it)"
+grep -vE '^ *#' "$cand" | grep -qE 'write' && fail "candidate.yml grants a write permission"
 
 # Flaky (flaky.yml): the end of a queue run, of a Validate run by hand or of a Candidate starts it (workflow_run, whatever the run ended in); it opens or updates the issues of the tests that passed on a
 # second try (tools/flaky_issue.sh). The jobs that hold the CD's data never get issues: write: a called workflow cannot have more than its caller grants, and Validate is called by the Nightly and the Candidate
