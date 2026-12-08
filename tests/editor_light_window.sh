@@ -33,11 +33,14 @@ cat > "$work/fake_game" <<'SH'
 shot= mods=
 while [ $# -gt 0 ]; do case $1 in --screenshot) shot=$2; shift;; --mods) mods=$2; shift;; esac; shift; done
 { echo "time=$TNFS_LIGHT_TIME view=$TNFS_VIEW nohud=${TNFS_NO_HUD:-0}"; head -2 "$mods"/track_light/*.txt; } > "$FAKE_RECORD"
-printf 'P6\n1280 960\n255\n' > "$shot"
-head -c 3686400 /dev/zero | LC_ALL=C tr '\000' '\100' >> "$shot"
+cp "$FAKE_PICTURE" "$shot"
 SH
 chmod +x "$work/fake_game"
 export FAKE_RECORD="$work/record"
+# the photo's picture, made once: making it in each photo took most of the photo's time (0.7 s on an old Mac, a copy 0.2 s)
+export FAKE_PICTURE="$work/picture.ppm"
+printf 'P6\n1280 960\n255\n' > "$FAKE_PICTURE"
+head -c 3686400 /dev/zero | LC_ALL=C tr '\000' '\100' >> "$FAKE_PICTURE"
 before=$(cksum < "$work/light/track_light/AL1.txt")
 
 f="$work/light/track_light/AL1.txt"
