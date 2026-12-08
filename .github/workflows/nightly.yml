@@ -33,7 +33,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           persist-credentials: false
-      # a night whose commit has a green Nightly (or a full Gate by hand) already does nothing; a night by hand runs always; a doubt (gh fails) runs it
+      # a scheduled night does nothing when the day (UTC) has another run of the Nightly (GitHub delivers the schedule hours late, after a night by hand)
+      # or when its commit has a green Nightly (or a full Gate by hand); a night by hand runs always; a doubt (gh fails) runs it
       - name: What this night does
         id: plan
         env:
@@ -42,9 +43,14 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           run=true
-          if [ "$EVENT" = schedule ] && sh tools/gate_full_green.sh "$GITHUB_SHA"; then
-            run=false
-            echo "this commit has a green Nightly already: nothing to do"
+          if [ "$EVENT" = schedule ]; then
+            if sh tools/nightly_ran_today.sh "$GITHUB_RUN_ID"; then
+              run=false
+              echo "the Nightly ran today already: nothing to do"
+            elif sh tools/gate_full_green.sh "$GITHUB_SHA"; then
+              run=false
+              echo "this commit has a green Nightly already: nothing to do"
+            fi
           fi
           echo "run=$run" >> "${GITHUB_OUTPUT:?}"
 
