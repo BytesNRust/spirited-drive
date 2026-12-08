@@ -32,6 +32,30 @@ static void settle(unsigned from)
     for (int k = 0; k < SETTLE_TRIES && platform_joy_generation() == from; k++) SDL_Delay(SETTLE_MS);
 }
 
+/* The first look with no pad answers at once (it once waited 300 ms on every start for a pad macOS might announce late), and a pad announced after it
+ * is still found and played with: SDL's event for it moves the list, as a pad plugged in later does. */
+static void test_a_start_with_no_pad_answers_at_once_and_a_late_pad_is_still_found(void)
+{
+    enum { AT_ONCE_MS = 150 };
+    const Uint64 before = SDL_GetTicks();
+    CHECK_EQ_INT(platform_joy_count(), 0);   /* the first look: the subsystem starts here */
+    CHECK(SDL_GetTicks() - before < AT_ONCE_MS);
+    const unsigned generation = platform_joy_generation();
+    const SDL_JoystickID pad = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Slow Pad", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK(pad != 0);
+    settle(generation);
+    CHECK(platform_joy_generation() != generation);
+    CHECK_EQ_INT(platform_joy_count(), 1);
+    CHECK(platform_joy_is_gamepad(0));
+    char name[64];
+    CHECK(platform_joy_caps(0, name, sizeof name, NULL, NULL));
+    CHECK(strcmp(name, "Slow Pad") == 0);
+    const unsigned attached = platform_joy_generation();
+    SDL_DetachVirtualJoystick(pad);
+    settle(attached);
+    CHECK_EQ_INT(platform_joy_count(), 0);
+}
+
 static void test_a_gamepad_is_picked_ahead_of_a_joystick_listed_first(void)
 {
     const SDL_JoystickID stick = attach(SDL_JOYSTICK_TYPE_UNKNOWN, "RGB Thing", 1, 4);
@@ -184,6 +208,7 @@ int main(void)
     setenv("SDL_AUDIO_DRIVER", "dummy", 1);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     CHECK(SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
+    test_a_start_with_no_pad_answers_at_once_and_a_late_pad_is_still_found();
     test_a_gamepad_is_picked_ahead_of_a_joystick_listed_first();
     test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_let_go();
     test_a_pad_plugged_in_while_in_the_menus_is_picked_there();

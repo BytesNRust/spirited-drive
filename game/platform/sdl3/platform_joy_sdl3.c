@@ -131,23 +131,18 @@ static void follow_devices(void)
 static void virtual_refresh(void);
 
 /* Some sticks (macOS's GameController pads: Xbox, PlayStation, MFi) are announced a moment after the subsystem
- * starts, through its events: the first look waits up to ENUMERATE_WAITS x ENUMERATE_STEP_MS for one */
+ * starts, through its events: the watch is on before any is pumped, so one of those is found as a pad plugged in later
+ * is (the list made again, drive_joy picks it at its next read), and the first look does not wait for it */
 static bool start(void)
 {
-    enum { ENUMERATE_WAITS = 30, ENUMERATE_STEP_MS = 10 };
     if (started) return !start_failed;
     started = true;
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {  /* the joystick subsystem with it */
         start_failed = true;
         return false;
     }
-    enumerate();
     SDL_AddEventWatch(watch_devices, NULL);
-    for (int k = 0; devices == 0 && k < ENUMERATE_WAITS; k++) {
-        SDL_Delay(ENUMERATE_STEP_MS);
-        SDL_PumpEvents();
-        enumerate();
-    }
+    enumerate();
     platform_joy_virtual_refresher(virtual_refresh);   /* from the start, so a pad plugged in later is seen with no other pad open */
     return true;
 }
