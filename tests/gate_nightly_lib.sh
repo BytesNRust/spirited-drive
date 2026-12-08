@@ -48,7 +48,8 @@ cat > "$work/gh" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case "$*" in
-*"-w ${wf_nightly}"*) echo "${FAKE_NIGHTLY-0}" ;;   # the Nightly's green runs on a commit: a count
+"run view"*) echo "${FAKE_NIGHT_GATE-success}" ;;   # a green night's full Gate verdict job
+*"-w ${wf_nightly}"*) i=0; while [ "$i" -lt "${FAKE_NIGHTLY-0}" ]; do i=$((i + 1)); echo "70$i"; done ;;   # the Nightly's green runs on a commit: FAKE_NIGHTLY ids
 *) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
 esac
 SH
@@ -58,7 +59,8 @@ cat > "$work/gh_validate" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case $* in
-*"-w ${wf_nightly}"*) echo "${FAKE_NIGHTLY-0}" ;;
+"run view"*) echo "${FAKE_NIGHT_GATE-success}" ;;
+*"-w ${wf_nightly}"*) i=0; while [ "$i" -lt "${FAKE_NIGHTLY-0}" ]; do i=$((i + 1)); echo "70$i"; done ;;
 *"${wf_validate}"*) [ -z "${FAKE_VAL:-}" ] || printf '%s\n' "$FAKE_VAL" ;;
 *) [ -z "${FAKE_TITLES:-}" ] || printf '%s\n' "$FAKE_TITLES" ;;
 esac
@@ -69,7 +71,8 @@ cat > "$work/gh_rel" <<'SH'
 echo "$*" >> "$W/asked"
 [ "${FAKE_GH_FAILS:-}" != 1 ] || exit 1
 case "$*" in
-*"-w ${wf_nightly}"*"--commit"*) echo "${FAKE_NIGHTLY-0}" ;;
+"run view"*) echo "${FAKE_NIGHT_GATE-success}" ;;
+*"-w ${wf_nightly}"*"--commit"*) i=0; while [ "$i" -lt "${FAKE_NIGHTLY-0}" ]; do i=$((i + 1)); echo "70$i"; done ;;
 *"-w ${wf_validate}"*) echo "${FAKE_MAC-0}" ;;
 *"-w ${wf_checks}"*) echo "${FAKE_CHECKS:-0}" ;;
 *"-w ${wf_queue} -e merge_group"*) echo "${FAKE_QUEUE-0}" ;;

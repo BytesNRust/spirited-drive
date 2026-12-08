@@ -19,6 +19,13 @@ for word in "run list" "${wf_gate}" "--branch main" "--commit $sha" "--status su
 done
 green $sha FAKE_NIGHTLY=1
 [ $rc -eq 0 ] || fail "a green Nightly is status $rc: $out"
+grep -qF -e "run view 701 --json jobs" "$work/asked" && grep -qF -e "$(sh "$repo/tools/ci_name.sh" nightly_gate_job)" "$work/asked" || fail "the green Nightly's full Gate verdict was not asked: $(cat "$work/asked")"
+green $sha FAKE_NIGHTLY=1 FAKE_NIGHT_GATE=skipped
+[ $rc -eq 1 ] || fail "a green Nightly whose plan ran nothing (its full Gate skipped) counts (status $rc): $out"
+green $sha FAKE_NIGHTLY=1 FAKE_NIGHT_GATE=
+[ $rc -eq 1 ] || fail "a green Nightly with no full Gate verdict job counts (status $rc): $out"
+green $sha FAKE_NIGHTLY=2 FAKE_NIGHT_GATE=skipped "FAKE_TITLES=${t_gate_full}"
+[ $rc -eq 0 ] || fail "a skipped night hides a green full Gate by hand (status $rc): $out"
 green $sha FAKE_TITLES=Gate
 [ $rc -eq 1 ] || fail "a green run that was not full counts (status $rc): $out"
 green $sha FAKE_TITLES=
