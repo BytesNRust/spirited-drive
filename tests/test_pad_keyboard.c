@@ -15,7 +15,7 @@ static void move_to(PadKb *k, int col, int row)
 static void test_the_name_grid_is_qwerty_with_digits_on_top(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 1);
+    padkb_open(&k, PADKB_NAME, 0);   /* an empty name: the grid shows capitals */
     CHECK_EQ_INT(padkb_cols(&k), 10);
     CHECK_EQ_INT(padkb_rows(&k), 4);
     CHECK_EQ_INT(padkb_cell(&k, 0, 0), '1');
