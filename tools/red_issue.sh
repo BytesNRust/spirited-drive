@@ -78,6 +78,6 @@ if [ -n "$open" ]; then
     $gh issue comment "$open" $repo_args --body "Still red, now at $short.$more Run: $url" || exit 1
     echo "red_issue: commented on #$open"
 else
-    $gh issue create $repo_args --title "$title" --body "$body" || exit 1
+    $gh issue create $repo_args --title "$title" --body "$body" --label tech-debt || exit 1
     echo "red_issue: opened an issue"
 fi
