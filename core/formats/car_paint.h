@@ -35,6 +35,9 @@ const uint8_t *car_paint_default(int model);
 /* The name of that colour ("Aventurine Green"), NULL for a car without a row. */
 const char *car_paint_default_name(int model);
 
+/* A plain word for a colour ("Dark Blue", "Silver"), for a car whose own colour no table names: never NULL. */
+const char *car_paint_rgb_word(const uint8_t rgb[3]);
+
 /* The recolour of a body's colours towards a paint, made once from the body's colours (`rgb`, 8 bits a channel, `n` of them,
  * `weight[i]` the pixels of colour i) and then applied colour by colour: the hue and saturation of the paint, the lightness of
  * the paint scaled by each colour's lightness against the body's main tone (the weighted median, which maps to the paint itself),

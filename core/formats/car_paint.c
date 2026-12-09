@@ -111,6 +111,29 @@ const char *car_paint_default_name(int model)
     return row_of(model) >= 0 ? OWN_NAMES[row_of(model)] : NULL;
 }
 
+const char *car_paint_rgb_word(const uint8_t rgb[3])
+{
+    const int hi = rgb[0] > rgb[1] ? (rgb[0] > rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] > rgb[2] ? rgb[1] : rgb[2]);
+    const int lo = rgb[0] < rgb[1] ? (rgb[0] < rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] < rgb[2] ? rgb[1] : rgb[2]);
+    const int dark = hi < 140;   /* a hue this dim is "Dark" */
+    if (hi < 40) return "Black";
+    if (hi - lo < hi * 15 / 100) return hi > 225 ? "White" : hi > 165 ? "Silver" : hi > 100 ? "Grey" : "Dark Grey";
+    float h;
+    const float d = (float)(hi - lo);
+    if (hi == rgb[0]) h = (float)(rgb[1] - rgb[2]) / d + (rgb[1] < rgb[2] ? 6.0f : 0.0f);
+    else if (hi == rgb[1]) h = (float)(rgb[2] - rgb[0]) / d + 2.0f;
+    else h = (float)(rgb[0] - rgb[1]) / d + 4.0f;
+    h *= 60.0f;
+    if (h < 15.0f || h >= 345.0f) return dark ? "Dark Red" : "Red";
+    if (h < 45.0f) return "Orange";
+    if (h < 70.0f) return "Yellow";
+    if (h < 165.0f) return dark ? "Dark Green" : "Green";
+    if (h < 200.0f) return "Teal";
+    if (h < 260.0f) return dark ? "Dark Blue" : "Blue";
+    if (h < 300.0f) return "Purple";
+    return "Pink";
+}
+
 static float lightness(const float c[3]) { return 0.30f * c[0] + 0.59f * c[1] + 0.11f * c[2]; }
 
 static float luma_of(const uint8_t rgb[3])
