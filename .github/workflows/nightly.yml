@@ -168,7 +168,12 @@ jobs:
       # a step's own limit, under the job's: a step that runs out fails, so the step red still runs and the issue opens (a job that runs out skips every later step)
       - name: Test (the signal ones)
         timeout-minutes: 120
-        run: nix develop -c ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(nproc)"
+        run: |
+          set -o pipefail
+          nix develop -c ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
+      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+        if: success()
+        run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt linux-signal
       - name: Why a test failed (its own notes)
         if: always()
         run: sh tools/ci_gate_notes.sh build
@@ -240,7 +245,12 @@ jobs:
       # a step's own limit, under the job's, as on Linux: a step that runs out fails, so the step red still runs and the issue opens
       - name: Test (the signal ones)
         timeout-minutes: ${{ matrix.machine == 'mac-intel' && 210 || 120 }}
-        run: ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)"
+        run: |
+          set -o pipefail
+          ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
+      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+        if: success()
+        run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt macos-signal
       - name: Why a test failed (its own notes)
         if: always()
         run: sh tools/ci_gate_notes.sh build

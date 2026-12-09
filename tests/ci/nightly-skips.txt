@@ -1,0 +1,18 @@
+# The tests the Nightly's own ctest runs may skip, "system name" a line (tools/ci_skips_red.sh: any other skipped or not run test turns the step red). The systems are the
+# jobs: linux-checks and macos-checks (nightly-checks.yml: no CD data, so the Studio's flows that need the game's files skip), linux-signal and macos-signal (nightly.yml: with
+# the CD data, nothing may skip). A name goes here only with its reason.
+# Studio flows that need the CD's files (editor_*: the sh tests exit 77 without original/):
+linux-checks editor_export_track
+linux-checks editor_model_flow_a
+linux-checks editor_model_flow_b
+linux-checks editor_model_flow_c
+linux-checks editor_model_flow_d
+linux-checks editor_new_car
+macos-checks editor_export_track
+macos-checks editor_model_flow_a
+macos-checks editor_model_flow_b
+macos-checks editor_model_flow_c
+macos-checks editor_model_flow_d
+macos-checks editor_new_car
+# the menu walk's marks need the CD's menus
+macos-checks menu_walk_marks

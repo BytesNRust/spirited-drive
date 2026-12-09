@@ -103,7 +103,12 @@ jobs:
           key: ctest-cost-nightly-${{ matrix.runner }}-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ctest-cost-nightly-${{ matrix.runner }}-${{ matrix.build }}-
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j "$(sysctl -n hw.ncpu)"
+        run: |
+          set -o pipefail
+          ctest --test-dir build --output-on-failure -j "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
+      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+        if: success()
+        run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt macos-checks
       - name: Save the tests' times
         if: success() || failure()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
@@ -177,7 +182,12 @@ jobs:
           key: ctest-cost-nightly-linux-${{ matrix.build }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ctest-cost-nightly-linux-${{ matrix.build }}-
       - name: Test
-        run: nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(nproc)"
+        run: |
+          set -o pipefail
+          nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
+      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+        if: success()
+        run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt linux-checks
       - name: Save the tests' times
         if: success() || failure()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
@@ -286,7 +296,12 @@ jobs:
           key: ctest-cost-nightly-macos-15-game-only-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ctest-cost-nightly-macos-15-game-only-
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j "$(sysctl -n hw.ncpu)"
+        run: |
+          set -o pipefail
+          ctest --test-dir build --output-on-failure -j "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
+      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+        if: success()
+        run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt macos-checks
       - name: Save the tests' times
         if: success() || failure()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
