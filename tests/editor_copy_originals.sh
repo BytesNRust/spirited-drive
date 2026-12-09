@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copy to game repo for all the originals, end to end, in a clean temp workspace: the 20 cars are exported as kits (Export original car) and the 16 tracks
+# Copy to game repo for all the originals, end to end, in a clean temp workspace: the 22 cars are exported as kits (Export original car) and the 16 tracks
 # added (Add originals) into folders that did not exist before, each asked what it would copy against a copy of the repo's data/. Nothing was edited, so
 # no car and no track may be refused or list a change (LDIABL's card lists more colours than the game's table: that is not a refusal). The workspace has no art folder.
 # Needs the game's files (original/).
@@ -17,8 +17,8 @@ cp -R "$repo/data" "$work/repo/data" && cp "$repo/core/formats/car_paint.c" "$wo
 data="$work/repo/data"
 cars_flow() {
 total=$(ls "$data/car_masks" | wc -l | tr -d ' ')
-[ "$total" -eq 20 ] || fail "data/car_masks has $total cars, not the 20 originals"
-case $part in cars_a) take='NR % 2 == 1' want=10 ;; cars_b) take='NR % 2 == 0' want=10 ;; *) take=1 want=20 ;; esac
+[ "$total" -eq 22 ] || fail "data/car_masks has $total cars, not the 22 originals"
+case $part in cars_a) take='NR % 2 == 1' want=11 ;; cars_b) take='NR % 2 == 0' want=11 ;; *) take=1 want=22 ;; esac
 n=0
 for c in $(ls "$data/car_masks" | awk "$take"); do
     before=$(ls "$work/cars")

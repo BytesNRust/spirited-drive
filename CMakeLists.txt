@@ -2458,7 +2458,7 @@ if(NOT EMSCRIPTEN)
                 set_tests_properties(editor_e2e_car_${part} PROPERTIES TIMEOUT 300)
             endforeach()
             foreach(part cars_a cars_b tracks_a tracks_b)
-                add_test(NAME editor_copy_originals_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_copy_originals.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR})   # Copy to game repo for the 20 original cars and the 16 tracks, a clean temp workspace, nothing edited
+                add_test(NAME editor_copy_originals_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_copy_originals.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR})   # Copy to game repo for the 22 original cars and the 16 tracks, a clean temp workspace, nothing edited
                 set_tests_properties(editor_copy_originals_${part} PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 ENVIRONMENT "PART=${part}")
             endforeach()
             foreach(part cars_a cars_b cars_c cars_d tracks_a tracks_b)   # Edit tweak step 1: Apply of a tweak folder = Copy to game repo, byte for byte, 20 cars + 16 tracks
