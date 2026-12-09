@@ -2,10 +2,21 @@
 #ifndef TNFS_TEXT_ENTRY_H
 #define TNFS_TEXT_ENTRY_H
 
+#include "game/frontend/pad_keyboard.h"
+
 #include <stdint.h>
 
 /* the original's buffer (00461ec2's 0x2a zeros on its stack) */
 enum { TEXT_ENTRY_TYPED = 0x2a };
+
+/* port (pad-only play): the on-screen pad keyboard for the field. `active` says (as the box opens) whether it is used: the last input was a pad's; then the
+ * pad's buttons (`pad_mask`, a PADKB_PAD_ mask), the clock in ms and the drawing of the keyboard over the screen come from the screen's glue. */
+typedef struct TextEntryPadKb {
+    int (*active)(void *ctx);
+    uint32_t (*pad_mask)(void *ctx);
+    uint32_t (*now_ms)(void *ctx);
+    void (*draw)(void *ctx, const PadKb *kb);
+} TextEntryPadKb;
 
 typedef struct TextEntryOps {
     int32_t (*text_width)(void *ctx, const char *text);                      /* 004770f4 (cdecl) */
@@ -32,6 +43,7 @@ typedef struct TextEntryOps {
     void (*layout_on)(void *ctx);                                  /* 004770a0, German only */
     void (*layout_off)(void *ctx);                                 /* 0047706c, German only */
     void *ctx;
+    const TextEntryPadKb *pad_kb;   /* port: NULL, no pad keyboard (last, so a positional initializer that stops before it leaves it NULL) */
 } TextEntryOps;
 
 typedef struct TextEntryState {
