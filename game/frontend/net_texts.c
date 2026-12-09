@@ -63,10 +63,11 @@ static const char *const TEXTS[NET_TEXT_COUNT][2] = {
     [NET_TEXT_FORWARD_TO] = { "to HOST IP.", NULL },   /* after "UDP" and the port: "UDP 9496 to HOST IP." */
     [NET_TEXT_PUBLIC_IP] = { "Friends need your public", NULL },
     [NET_TEXT_PUBLIC_IP_WHERE] = { "IP: your router shows it.", NULL },
+    [NET_TEXT_LAN_IP] = { "HOST IP is your LAN one:", NULL },
+    [NET_TEXT_LAN_IP_WHO] = { "for friends on the LAN.", NULL },
     [NET_TEXT_INVITE_PORT] = { "Port:", "Port:" },
     [NET_TEXT_INVITE_KEY] = { "Key:", "Key:" },
     [NET_TEXT_INVITE_COPIED] = { "Invitation copied to the clipboard.", "Invitation copied to the clipboard." },
-    [NET_TEXT_INVITE_SEND] = { "The IP is your LAN one.\nFriends outside it use your public IP.", "The IP is your LAN one.\nFriends outside it use your public IP." },
     [NET_TEXT_INVITE_BUTTON] = { "INVITE...", "INVITE..." },
 };
 

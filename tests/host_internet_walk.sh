@@ -50,7 +50,7 @@ s="$s,0:DOWN$hu,0:ENTER,0:WAIT:mark:dialog=host_port:30$(shot host_port),1000:ES
 s="$s,0:DOWN$hu,0:ENTER,0:WAIT:mark:invitation:60$(shot invitation),1000:ENTER"
 s="$s,0:WAIT:mark:screen=central:60$(shot hosting),300:CLICK:560:42,0:WAIT:mark:invitation copied=:60$(shot invite_again),1000:ENTER"
 s="$s$(shot hosting_after),$leave$nu"   # INVITE... in the last box: the invitation again
-s="$s,0:ENTER$hu,0:LEFT$hu,0:DOWN$hu,0:DOWN$hu,0:ENTER,0:WAIT:mark:screen=central:60,$leave$nu"
+s="$s,0:ENTER$hu,0:LEFT$hu,0:DOWN$hu,0:DOWN$hu,0:ENTER,0:WAIT:mark:screen=central:60$(shot lan_hosting),300:CLICK:560:42,0:WAIT:mark:invitation copied=:60$(shot lan_invite),1000:ENTER,$leave$nu"   # a LAN race: its address copied after HOST RACE, INVITE... shows it
 s="$s,0:ESC,0:WAIT:mark:screen=game_mode:60,1500:ESC,0:WAIT:mark:yes_no:60,1000:$yes"   # to Game Mode, and out
 
 log=$work/log
@@ -64,6 +64,8 @@ grep -q "mark:host_type=internet" "$log" || fail "INTERNET was not chosen"
 grep -q "mark:host_port=$base\$" "$log" || fail "the internet race's saved port was not shown: $(grep -a 'mark:host_port' "$log" | head -1)"
 grep -q "mark:host_mode=internet port=$base\$" "$log" || fail "the internet race did not open on port $base: $(grep -a 'mark:host_mode' "$log" | head -1)"
 grep -q "mark:invitation copied=" "$log" || fail "no invitation box"
+grep -q "mark:lan_address copied=" "$log" || fail "the LAN race did not copy its address"
+[ "$(grep -c "mark:invitation copied=" "$log")" -ge 3 ] || fail "INVITE... did not show the LAN race's invitation"
 [ "$(grep -c "mark:invitation copied=" "$log")" -ge 2 ] || fail "INVITE... did not show the invitation again"
 grep -q "mark:internet_key=dropped" "$log" || fail "the internet race's key outlived its game"
 grep -q "mark:host_type=lan" "$log" || fail "LAN was not chosen again"
