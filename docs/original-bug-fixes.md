@@ -1,7 +1,7 @@
 # Original-bug fixes the port makes (inventory for the profiles)
 
 Base: origin/main 699ec6a8. Revised after checking each fix against the binary (see section 6). Written for M1 phase 2: "Stock '96 = the exe, bugs included" against "Restored '96 = bugs fixed".
-No code in this change. The doc is for a decision by the owner.
+This is an inventory for us to decide from; it changes no code.
 
 How it was made: the `port:` comments and `port_*` fields in `game/` and `core/`, plus the `fix:`/`feat:` commit subjects on main.
 It is a reading of the code, not a run of the exe against the port. Where a claim is not checked it says "to verify".
@@ -31,7 +31,7 @@ Making Stock honest needs one place the profile can reach, which is the proposal
 | 3 | A scenery board is dropped whole when one corner is past +-0x800 across (0044a450) while its middle shows: a big tree or a building's face pops out near the screen edge | Drawn by the near call, clipped at the near plane, perspective-correct | Env `TNFS_WIDE_BOARD` only (`ported_view.c`), default on; `track_port_wide_board` in `track_object_draw.c`. To verify: whether it needs Modern 3D (the near call is `ops.port_near_camera`) | 0 | 1 | 1 |
 
 Reading of the columns: Stock 0 is the whole point of Stock. Restored 1 is the "bugs fixed" promise. Restomod 1 because it is Restored plus more.
-Items 1-2 are exe behaviour confirmed at the binary (6). Item 3 is the exe's own cull (`0044a450`), a rendering artefact; if the owner wants Restored to be pixel-identical to the exe in a 4:3 frame, move it to Restomod only.
+Items 1-2 are exe behaviour confirmed at the binary (6). Item 3 is the exe's own cull (`0044a450`), a rendering artefact; if we want Restored to be pixel-identical to the exe in a 4:3 frame, move it to Restomod only.
 
 ## 2. Fixes with no flag
 
@@ -68,7 +68,7 @@ The exe's output there is not reproducible, so there is nothing to put behind a 
 3.0 Extensions of the exe's format (moved here from the table): `port_replay_launch` records the NITRO start in the replay and plays it back. The exe's launch routine only runs with `playback == 0`, so a replay never launches: an exe limitation we extended (feat `c392d3d8`, `269247ec`), not a fix. It depends on `port_nitro_start`; they move together.
 
 3.1 `port_nitro_start` (N alone opens the launch) and `port_pad_and_keys` (keys and pad both live; the exe's config.dat device words pick one device per action) are input design changes.
-Hard-wired 1 as well. Same story as section 0: propose they follow the switch of section 5, or stay as player options in the controls screen. Owner's call.
+Hard-wired 1 as well. Same story as section 0: propose they follow the switch of section 5, or stay as player options in the controls screen. Still to decide.
 
 3.2 Wide-screen consequences, not bugs: `port_reach`/`port_all_sides` (cars and models the exe culls by its 90 degree cone), `port_wide` (sky slices), `port_eye_ahead`, `port_near_scale`, `port_near_camera`, `TNFS_TWO_SIDED`/`port_two_sided_scenery`.
 They are 0 or automatic in a 4:3 frame (`port_two_sided_scenery(automatic)` follows reverse/follow camera). They follow the profile's `widescreen` column already; nothing to decide. To verify: that all of them are 0 in 4:3 with no env var.
@@ -85,14 +85,14 @@ Not bugs. `port_banner` is the one with a Stock-vs-port argument: it is on-scree
 - `TNFS_WIDE_BOARD` has no settings key and no oracle named in its commit.
 - **Not a bug, a limit of the exe (port matches it): the NITRO start's N does nothing in a link race.** A link game has `0052b312` (the port's `race->playback`) at 1 (`track_viewer.c` drive_start_input). `0042f138` (`car_drive.c` `launch()`) takes the keyboard flags (N `004c696d` with LShift `004c6966`, RShift `004c6972` or B `004c696c`) only with `0052b312 == 0`, and `start_keys_fill_key` writes nothing while `playback != 0`, so no machine launches from N. The launch that does work is the both-gear word: `0043915c` (`input_read.c`) puts 0x3000 in the word for B+R+W held with an automatic car, `004397f4` (`input_tick.c`) sets `004faa5c[player]`, and every machine launches that car from the same word. So there is no desync. (An earlier version of this bullet said N desyncs the peers; that was wrong, it missed the `playback` gate.) Making N launch in a link race would be a new feature (the 0x3000 word sent for N), not a fix.
 
-## 5. Decision: the fixes are on in every profile (owner, 2026-11-09)
+## 5. Decision: the fixes are on in every profile (2026-11-09)
 
-The owner chose option C of the old proposal: the port's fixes are **deliberately on in all profiles, Stock included** ("it is subtle, better fixed"). So:
+We chose option C of the old proposal: the port's fixes are **deliberately on in all profiles, Stock included** ("it is subtle, better fixed"). So:
 
 - There is no `bug_fixes` or `nitro_start` setting, no profile column, no menu row and no `port_bug_fixes()`. The hard-wired 1s of section 0 (`track_viewer.c:609-612`, `drive_pause.c:131`, `TNFS_WIDE_BOARD` on by default) are the intended behaviour, not a gap.
 - The `Stock` / `Restored` / `Restomod` 0 / 1 / 1 columns in section 1 describe the exe's behaviour per branch, not what Stock does: Stock runs the fixed branch too. The `0 = exe` branches stay for the oracles.
 - Stock therefore differs from Restored by screen format and refresh only; the blurb claim "Stock = the exe, bugs included" is not true of these fixes.
-- New fixes of this kind follow the same rule (on in every mode, no setting) unless the owner says otherwise.
+- New fixes of this kind follow the same rule (on in every mode, no setting) unless we decide otherwise.
 
 ## 6. Check against the binary (revision)
 
