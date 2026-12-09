@@ -7,6 +7,7 @@
 #include "game/frontend/ea_lib.h"
 #include "game/frontend/net_texts.h"
 #include "game/frontend/edition_name_box.h"
+#include "game/frontend/menu_audio.h"
 #include "game/frontend/menu_glue.h"
 #include "game/platform/platform.h"
 #include "game/sys/input.h"
@@ -102,7 +103,8 @@ static int32_t pointer_at(void *ctx, int32_t *x, int32_t *y)
     return buttons & POINTER_BUTTON_SELECT;
 }
 
-static void wait_frame(void *ctx) { (void)ctx, video_wait_vblank(); }
+/* the music is fed on every frame the dialog waits: video_wait_vblank does not (only the click wait does), so a port or IP box held it until it closed */
+static void wait_frame(void *ctx) { (void)ctx, menu_audio_music_service(), video_wait_vblank(); }
 
 /* the screen put back, and the key or button that closed the dialog let go first: the screen under it does not take it too */
 static void close_dialog(void *ctx)
