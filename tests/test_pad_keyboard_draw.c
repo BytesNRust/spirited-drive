@@ -106,5 +106,5 @@ int main(void)
     test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint();
     test_the_address_keyboard_is_twelve_cells();
     test_no_two_cells_overlap_and_all_lie_in_the_panel();
-    TEST_REPORT();
+    return TEST_REPORT();
 }
