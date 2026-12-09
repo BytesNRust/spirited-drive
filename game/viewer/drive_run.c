@@ -633,18 +633,28 @@ void present_drive(const Track *t, uint8_t *pixels)
     else platform_present(shown, palette);
 }
 
+/* the share of a step one frame should move the pose (TNFS_FRAME_STATS): 500 at 60 frames on 30 steps */
+static int32_t pose_even(void)
+{
+    const int32_t hz = platform_refresh_hz();
+    return hz > 0 ? DRIVE_STEP_HZ * 1000 / hz : 1000;
+}
+
 /* port: render_drive with the cars and the eye between the last two steps, by the time since the newer one; the
  * newer step as it is at a jump, before the race runs (0044cc74's 00513e60) and on its first frame */
 static void render_blended(const Track *t, uint8_t *pixels)
 {
+    platform_frame_begin();
     if (!drive_interp.on || drive_frame.unknown_513e60 != 0 || drive_frame.restart != 0
         || drive_interp_snap(&drive_interp.prev, &drive_interp.cur)) {
+        platform_frame_pose(drive_steps * 1000, pose_even());
         render_drive(t, pixels);
         return;
     }
     const uint32_t elapsed = (platform_ticks_ms() - drive_interp.cur_ms) * clock_rate();
     const int32_t alpha = drive_interp_alpha((uint64_t)elapsed * DRIVE_CLOCK_BASE_HZ * 3,
                                              1000u * (uint32_t)drive_clock_round_ticks(&drive_clock));
+    platform_frame_pose((drive_steps - 1) * 1000 + (int32_t)((int64_t)alpha * 1000 / DRIVE_INTERP_ONE), pose_even());
     DriveInterpPose saved;
     drive_interp_apply(&drive_sim, &drive_interp.prev, &drive_interp.cur, alpha, &saved);
     render_drive(t, pixels);

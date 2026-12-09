@@ -45,6 +45,10 @@ void platform_set_refresh_hz(int hz);
 /* port: asked before each frame a race may draw between its steps. The vsync is asked for the race's own rate. -1: the vsync is not pacing, the caller's timer decides;
  * 1: draw now (a present that waits does the pacing); 0: not yet (the present has not been waiting, the platform's clock holds the rate). */
 int platform_race_frame_due(void);
+/* port (TNFS_FRAME_STATS=1, frame_stats.h): a race frame's own work begins; and where its pose is, in thousandths of a step (the number of steps run, with the share
+ * of the next that the picture shows), with the share one frame should move. Nothing without the stats. */
+void platform_frame_begin(void);
+void platform_frame_pose(int32_t pose_milli, int32_t even_milli);
 void platform_shutdown(void);
 /* The window's icon (and the Dock's on macOS): `count` pictures of w x h RGBA pixels, top row first. The first is the icon at 100% scale and the others
  * its versions for higher scales (the platform picks the closest); nothing without a window. */

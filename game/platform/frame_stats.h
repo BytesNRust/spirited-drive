@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { FRAME_STATS_EVERY = 600 };
+enum { FRAME_STATS_EVERY = 600, FRAME_STATS_BINS = 7 };
 
 typedef struct {
     uint64_t period_ns;      /* the game's frame, the yardstick */
@@ -17,11 +17,26 @@ typedef struct {
     uint32_t one_late;       /* from one and a half to two and a half: a frame shown twice */
     uint32_t more;           /* longer: a stall */
     uint64_t sum_ns, max_ns;
+    /* the detail line: the intervals by milliseconds (edges 12 15 18 25 35 50), where a frame's time went, how far the pose moved a frame */
+    uint32_t hist[FRAME_STATS_BINS];
+    uint32_t work_n;                       /* frames timed */
+    uint64_t work_sum_ns, work_max_ns;     /* the game's own work: the frame's step, 3D and overlays, up to the present call */
+    uint64_t convert_sum_ns, convert_max_ns;   /* the present's own work: the palette to colour on the pool, the texture, the draw */
+    uint64_t block_sum_ns, block_max_ns;   /* the swap: the wait for the display's vblank, and the GPU */
+    uint32_t pose_n, pose_slow, pose_fast; /* frames whose pose moved under half or over one and a half of the even share of a step */
+    int32_t pose_min, pose_max;            /* the least and the most a frame moved the pose, in thousandths of a step */
 } FrameStats;
 
 void frame_stats_reset(FrameStats *s, uint64_t period_ns);
 void frame_stats_add(FrameStats *s, uint64_t interval_ns);
 /* "frames 600, target 16.67 ms, vsync 1: on time 598, early 0, one late 2, more 0; mean 16.70 ms, max 33.40 ms" into out; returns its length */
 int frame_stats_format(const FrameStats *s, int vsync_interval, char *out, size_t cap);
+
+/* the time one frame spent in the game's work, in the present's conversion and upload, and in the swap that waits for the vblank */
+void frame_stats_work(FrameStats *s, uint64_t work_ns, uint64_t convert_ns, uint64_t block_ns);
+/* how far the pose of a frame moved from the frame before it, in thousandths of a step; even_milli is the share one frame should move (500: 30 steps on 60 frames) */
+void frame_stats_pose(FrameStats *s, int32_t moved_milli, int32_t even_milli);
+/* "gaps ms <12 1, 12-15 1, ...; work max 5.00 ms, mean ...; convert ...; present ...; pose per frame: ..." into out; returns its length */
+int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap);
 
 #endif
