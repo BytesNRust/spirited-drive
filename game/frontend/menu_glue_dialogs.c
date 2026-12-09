@@ -149,8 +149,11 @@ static void pad_kb_cell(void *ctx, int x, int y, int w, int h, const char *glyph
 }
 static void pad_kb_footer(void *ctx, const char *text, int cx, int y)
 {
+    enum { ROOM = PADKB_FOOT_MIN_W - 2 * PADKB_PANEL_PAD };
     style(ctx, 1);
-    centred(ctx, text, cx, y);
+    const int32_t w = text_width(text);
+    if (w <= ROOM) centred(ctx, text, cx, y);
+    else text_draw_smooth(text, cx - ROOM / 2, y, ROOM, w);   /* the line longer than the panel's text room is drawn smaller to fit it */
 }
 static void pad_kb_draw(void *ctx, const PadKb *kb)
 {
