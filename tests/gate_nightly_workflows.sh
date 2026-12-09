@@ -263,7 +263,7 @@ done
 case $flk in *cd-data*|*CD_AGE_KEY*) fail "nightly.yml's job flaky takes the CD data: it reads warnings only" ;; esac
 awk '$0 == "  result:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs:.*flaky|needs\.flaky/ { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml's result waits for the job flaky: it holds nothing"
 # the jobs signal (Linux) and signal-macos (both Macs): the tests labelled signal alone (ctest -L), release with the CD data (the environment, the action first, original/ deleted in an
-# always() step, ctest's own lines), continue-on-error and out of result (a red one holds nothing); a red one opens its own issue (signal-issue: schedule only, KIND: signal)
+# always() step, ctest's own lines), continue-on-error and out of result (a red one holds nothing); a red one opens its own issue (signal-issue: on main, scheduled or by hand, KIND: signal)
 for job in signal signal-macos; do
     sig=$(awk -v j="  $job:" '$0 == j { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
     [ -n "$sig" ] || fail "nightly.yml has no job $job"
@@ -293,12 +293,16 @@ done
 grep -qE '^      intel:$' "$ngt" || fail "nightly.yml has no input intel (a night by hand on the Intel Mac too)"
 # signal-issue: one issue for the three machines, opened when any is red, naming the red ones (RED_MACHINES)
 sis=$(awk '$0 == "  signal-issue:" { on = 1; print; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on' "$ngt")
-for want in 'needs: [signal, signal-macos]' "github.event_name == 'schedule'" "needs.signal.outputs.red == 'true'" "needs.signal-macos.outputs.red_macos == 'true'" \
+for want in 'needs: [signal, signal-macos]' "github.ref == 'refs/heads/main'" "needs.signal.outputs.red == 'true'" "needs.signal-macos.outputs.red_macos == 'true'" \
             "needs.signal-macos.outputs.red_mac_intel == 'true'" 'RED_MACHINES:' 'KIND: signal' 'run: sh tools/red_issue.sh'; do
     case $sis in *"$want"*) ;; *) fail "nightly.yml's job signal-issue has no '$want': it must open the signal issue when any machine's signal job is red" ;; esac
 done
-awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.event_name == .schedule./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
-    fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], schedule only, failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
+awk '/^  issue:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /needs: \[result\]/ { n = 1 } on && /github.ref == .refs\/heads\/main./ { s = 1 } on && /needs.result.result == .failure/ { f = 1 } on && /issues: write/ { w = 1 } on && /KIND: nightly/ { k = 1 } on && /tools\/red_issue.sh/ { t = 1 } END { exit !(n && s && f && w && k && t) }' "$ngt" || \
+    fail "nightly.yml's job issue does not open the issue when the night fails (needs: [result], on main (scheduled or by hand), failure or cancelled, issues: write, KIND: nightly, tools/red_issue.sh)"
+# a night by hand on main opens its issues too: the schedule does nothing on a day that already had a Nightly, so a schedule-only issue job would never open one for it
+for job in issue signal-issue; do
+    awk -v j="  $job:" '$0 == j { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    if: .*event_name == .schedule./ { f = 1 } END { exit f }' "$ngt" || fail "nightly.yml's job $job opens its issue on scheduled nights only: a night by hand on main is left without one"
+done
 [ "$(grep -c 'night-report' "$gate")" -eq 0 ] || fail "gate.yml still has the night-report job: the Nightly's issue job does it for the whole night"
 # Candidate (candidate.yml): every 4 hours (and by hand) calls PR (linux_only) and Validate on main's head (tools/gate_release_green.sh counts its green run for both); one run at a time, and the run in progress is never cancelled
 # (a landing every half hour would cancel every Validate before it ends), only the newest waiting push runs next
