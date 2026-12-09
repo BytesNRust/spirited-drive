@@ -43,4 +43,10 @@ enum { NET_CHECK_LINES = 10, NET_CHECK_TEXT = 40 };
  * its label (left out with its label when `address` is empty). Returns the lines used; line 0 is the header. */
 int net_check_lines(int german, NetPlatform platform, const char *version, const char *address, char lines[NET_CHECK_LINES][NET_CHECK_TEXT]);
 
+/* port: how much of `text` fits `max_w` wide on one line: the length of the longest prefix that ends before a space and is no wider
+ * (`width` measures n bytes of a string), the first word if even that is too wide, the whole text when it fits. The rest starts after
+ * the space. */
+typedef int (*NetTextWidth)(void *ctx, const char *text, size_t n);
+size_t net_text_fit(const char *text, int max_w, NetTextWidth width, void *ctx);
+
 #endif

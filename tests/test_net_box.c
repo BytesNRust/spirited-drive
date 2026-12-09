@@ -1,5 +1,5 @@
 /* The CD's games box as the Multiplayer screen uses it (net_host.c with join_only): no New, a race picked is given back and not joined,
- * who is in it shown at once, and with nothing found what to check after 10 s. Its Cancel is the screen's CANCEL, and Up / Down walk the
+ * who is in it shown at once, and with nothing found what to check after 10 s. Its Cancel is its own, in its border (the screen's CANCEL stays unlit), and Up / Down walk the
  * address line, the races and CANCEL round. */
 #include "game/frontend/net_host.h"
 #include "game/net/net_protocol.h"
@@ -30,6 +30,8 @@ typedef struct Fake {
     int32_t point_x, point_y;      /* where pointed_at puts it (the screen's CANCEL when 0) */
     int cancel_draws, cancel_lit;  /* the screen's CANCEL drawn, and lit at the last draw */
     int box_cancel_lit;            /* the box's own Cancel drawn lit */
+    int cancel_ever_lit;           /* the screen's CANCEL was drawn lit at any time */
+    int32_t clip_x0, clip_y0, clip_x1, clip_y1;   /* the first rectangle the pointer was kept to */
     int with_address, address_asked, address_lit;
 } Fake;
 
@@ -49,7 +51,11 @@ static void one(void *c, int32_t a) { (void)c, (void)a; }
 static int32_t picture_shape(void *c, int32_t p) { (void)c; return p; }
 static void save(void *c, int32_t s, int32_t x, int32_t y) { (void)c, (void)s, (void)x, (void)y; }
 static RaceNetGames *games(void *c, int32_t t) { (void)c, (void)t; return &F.games; }
-static void clip(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c, (void)a, (void)b, (void)d, (void)e; }
+static void clip(void *c, int32_t a, int32_t b, int32_t d, int32_t e)
+{
+    (void)c;
+    if (F.clip_x1 == 0) F.clip_x0 = a, F.clip_y0 = b, F.clip_x1 = d, F.clip_y1 = e;
+}
 static void xy(void *c, int32_t x, int32_t y) { (void)c; F.x = x, F.y = y; }
 static int32_t ticks(void *c) { (void)c; static uint32_t seen; const uint32_t d = F.clock - seen; seen = F.clock; return (int32_t)d; }
 static int32_t in_rect(void *c, int32_t a, int32_t b, int32_t d, int32_t e) { (void)c; return F.x >= a && F.x < b && F.y >= d && F.y < e; }
@@ -91,7 +97,7 @@ static int32_t key(void *c)
 static int32_t host(void *c, const char *n) { (void)c, (void)n; F.hosted++; return 1; }
 static int32_t connect_to(void *c, const uint8_t *a) { (void)c, (void)a; F.connected++; return 1; }
 static void cover_new(void *c) { (void)c; F.covered++; }
-static void cancel(void *c, int lit) { (void)c; F.cancel_draws++, F.cancel_lit = lit; }
+static void cancel(void *c, int lit) { (void)c; F.cancel_draws++, F.cancel_lit = lit; if (lit) F.cancel_ever_lit = 1; }
 static void address_line(void *c, int lit) { (void)c; F.address_lit = lit; }
 static int address(void *c) { (void)c; F.address_asked++; return 0; }
 static void status(void *c, int none) { (void)c; if (none) F.none++; else F.searching++; }
@@ -244,22 +250,20 @@ static void test_a_click_on_the_open_box_picks(void)
     CHECK(strcmp(pick.name, "EDGAR") == 0);
 }
 
-/* the screen's CANCEL at the bottom right is the box's: the box's own is covered, never lit, and the keys and the pointer take the
- * screen's */
-static void test_cancel_is_the_screens(void)
+/* the box's own CANCEL, in its border, is the item the keys and the pointer take; the screen's CANCEL below is never lit while the box is up */
+static void test_cancel_is_the_boxs(void)
 {
     reset();
     static const int KEYS[] = { ESCAPE };
     NetPick pick;
     CHECK_EQ_INT(run(KEYS, 1, &pick, 1), 0);   /* none listed: it opens on CANCEL */
-    CHECK(F.cancel_draws > 0);
-    CHECK_EQ_INT(F.cancel_lit, 0);             /* the box closed: drawn out again */
-    CHECK_EQ_INT(F.box_cancel_lit, 0);
-    CHECK_EQ_INT(F.x, 560);                     /* the pointer on the screen's CANCEL */
-    CHECK_EQ_INT(F.y, 448);
+    CHECK(F.box_cancel_lit > 0);               /* the box's own, lit */
+    CHECK_EQ_INT(F.cancel_ever_lit, 0);        /* the screen's, never */
+    CHECK_EQ_INT(F.x, 551);                     /* the pointer in the box's border */
+    CHECK_EQ_INT(F.y, 270);
 }
 
-static void test_cancel_lit_while_on_it(void)
+static void test_the_screens_cancel_stays_out_with_a_race_listed(void)
 {
     reset();
     add_game("EDGAR");
@@ -267,9 +271,22 @@ static void test_cancel_lit_while_on_it(void)
     static const int KEYS[] = { 0x4d00, ESCAPE };   /* Right: to CANCEL */
     NetPick pick;
     run(KEYS, 2, &pick, 1);
-    CHECK_EQ_INT(F.box_cancel_lit, 0);
-    CHECK_EQ_INT(F.x, 560);
-    CHECK_EQ_INT(F.y, 448);
+    CHECK(F.box_cancel_lit > 0);
+    CHECK_EQ_INT(F.cancel_ever_lit, 0);
+    CHECK_EQ_INT(F.x, 551);
+    CHECK_EQ_INT(F.y, 270);
+}
+
+/* the pointer is kept to the box: its edges, not the screen's foot and right */
+static void test_the_pointer_is_kept_to_the_box(void)
+{
+    reset();
+    static const int KEYS[] = { ESCAPE };
+    NetPick pick;
+    run(KEYS, 1, &pick, 1);
+    CHECK(F.clip_x1 != 0);
+    CHECK(F.clip_x1 <= 0x237);
+    CHECK(F.clip_y1 <= 0x176);
 }
 
 /* Down from CANCEL goes to the first race, Up to the last */
@@ -317,7 +334,7 @@ static void test_down_past_the_last_race_reaches_cancel(void)
     static const int KEYS[] = { DOWN, DOWN, ENTER };
     NetPick pick = { { 0 }, "" };
     CHECK_EQ_INT(run(KEYS, 3, &pick, 1), 0);
-    CHECK_EQ_INT(F.x, 560);
+    CHECK_EQ_INT(F.x, 551);
 }
 
 static void test_down_through_a_long_list(void)
@@ -371,12 +388,13 @@ static void test_the_address_line_is_on_the_way(void)
     CHECK(strcmp(got.name, "EDGAR") == 0);
 }
 
-/* a click on the screen's CANCEL leaves */
-static void test_a_click_on_the_screens_cancel_leaves(void)
+/* a click on the box's CANCEL leaves */
+static void test_a_click_on_the_boxs_cancel_leaves(void)
 {
     reset();
     add_game("EDGAR");
     F.pointed_at = 250;
+    F.point_x = 551, F.point_y = 270;
     F.down_from = 300, F.down_to = 320;
     F.every = 600;
     static const int KEYS[] = { ENTER };
@@ -395,8 +413,9 @@ int main(void)
     test_a_race_that_appears();
     test_a_race_does_not_take_the_pointer_away();
     test_a_long_name_is_cut();
-    test_cancel_is_the_screens();
-    test_cancel_lit_while_on_it();
+    test_cancel_is_the_boxs();
+    test_the_screens_cancel_stays_out_with_a_race_listed();
+    test_the_pointer_is_kept_to_the_box();
     test_down_from_cancel_reaches_a_race();
     test_up_from_cancel_reaches_the_last_race();
     test_a_race_that_appears_is_reached_with_the_keys();
@@ -404,6 +423,6 @@ int main(void)
     test_down_through_a_long_list();
     test_up_from_the_first_race_reaches_cancel();
     test_the_address_line_is_on_the_way();
-    test_a_click_on_the_screens_cancel_leaves();
+    test_a_click_on_the_boxs_cancel_leaves();
     return TEST_REPORT();
 }

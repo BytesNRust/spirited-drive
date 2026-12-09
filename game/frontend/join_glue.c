@@ -19,7 +19,7 @@
 #include <string.h>
 
 /* the right column, where the screen says what went wrong (notes/join-redesign-ux-review-2026-12-07.md, 4) */
-enum { SAY_X = 362, SAY_Y = 150, SAY_LINE = 18, ESCAPE_KEY = 0x1b };
+enum { SAY_X = 362, SAY_Y = 150, SAY_LINE = 18, SAY_RIGHT = 630, ESCAPE_KEY = 0x1b };
 
 typedef enum { SAY_NOTHING, SAY_TYPE_IP, SAY_NOT_IP, SAY_NOT_PORT, SAY_NOT_KEY, SAY_CONNECTING, SAY_NOT_THERE, SAY_OTHER_VERSION, SAY_NO_NETWORK } Say;
 
@@ -65,6 +65,34 @@ static void field(JoinItem item, NetText label, const char *value, int dim, Join
     words(value, JOIN_VALUE_X, row_y(item), dim ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_CREAM);
 }
 
+/* port: the width of the first n bytes of a message in the tiles' words' size */
+static int said_width(void *ctx, const char *text, size_t n)
+{
+    char part[96];
+    (void)ctx;
+    if (n >= sizeof part) n = sizeof part - 1;
+    memcpy(part, text, n);
+    part[n] = 0;
+    return text_width_scaled(part, 3, 4);
+}
+
+/* a message from SAY_X to the screen's right margin, broken at spaces into as many lines as it takes; the y under the last line */
+static int32_t say_lines(const char *text, int32_t y, TextStyle style)
+{
+    while (*text != 0) {
+        char line[96];
+        size_t n = net_text_fit(text, SAY_RIGHT - SAY_X, said_width, NULL);
+        if (n >= sizeof line) n = sizeof line - 1;
+        memcpy(line, text, n);
+        line[n] = 0;
+        words(line, SAY_X, y, style);
+        y += SAY_LINE;
+        text += n;
+        while (*text == ' ') text++;
+    }
+    return y;
+}
+
 static void said(Say say)
 {
     static const NetText FIRST[] = { [SAY_TYPE_IP] = NET_TEXT_TYPE_IP, [SAY_NOT_IP] = NET_TEXT_NOT_IP, [SAY_NOT_PORT] = NET_TEXT_NOT_PORT,
@@ -73,9 +101,9 @@ static void said(Say say)
                                       [SAY_NO_NETWORK] = NET_TEXT_NO_NETWORK };
     if (say == SAY_NOTHING) return;
     const int german = resource_german();
-    words(net_text_of(FIRST[say], german), SAY_X, SAY_Y, say == SAY_CONNECTING ? TEXT_CREAM : TEXT_RED);
-    if (say == SAY_NOT_THERE) words(net_text_of(NET_TEXT_NOT_THERE_CHECK, german), SAY_X, SAY_Y + SAY_LINE, TEXT_CREAM);
-    if (say == SAY_OTHER_VERSION) words(net_text_of(NET_TEXT_UPDATE_LATEST, german), SAY_X, SAY_Y + SAY_LINE, TEXT_CREAM);
+    const int32_t y = say_lines(net_text_of(FIRST[say], german), SAY_Y, say == SAY_CONNECTING ? TEXT_CREAM : TEXT_RED);
+    if (say == SAY_NOT_THERE) say_lines(net_text_of(NET_TEXT_NOT_THERE_CHECK, german), y, TEXT_CREAM);
+    if (say == SAY_OTHER_VERSION) say_lines(net_text_of(NET_TEXT_UPDATE_LATEST, german), y, TEXT_CREAM);
 }
 
 static void draw_all(Glue *g, JoinItem focus, int internet)

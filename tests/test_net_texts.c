@@ -43,17 +43,22 @@ static void test_checklist(void)
     char lines[NET_CHECK_LINES][NET_CHECK_TEXT];
     CHECK_EQ_INT(net_check_lines(0, NET_ON_MAC, "0.10.1", "192.168.50.124", lines), 10);
     CHECK(strcmp(lines[0], "None found:") == 0);
-    CHECK(strcmp(lines[4], "Same version: 0.10.1") == 0);
-    CHECK(strcmp(lines[5], "Network version: 3") == 0);
-    CHECK(strcmp(lines[6], "Mac: Local Network on?") == 0);
+    CHECK(strcmp(lines[4], "Network version: 3") == 0);
+    CHECK(strcmp(lines[5], "Local Network on?") == 0);          /* no "Mac:" in front */
+    CHECK(strcmp(lines[6], "Game Version: 0.10.1") == 0);       /* just before the address, informative */
+    CHECK(strcmp(lines[7], "Your address") == 0);
     CHECK(strcmp(lines[9], "192.168.50.124") == 0);
     CHECK_EQ_INT(net_check_lines(1, NET_ON_WINDOWS, "0.11.0", "10.0.0.2", lines), 10);
-    CHECK(strcmp(lines[5], "Netzwerkversion: 3") == 0);
-    CHECK(strcmp(lines[6], "Windows: privates Netzwerk?") == 0);
+    CHECK(strcmp(lines[4], "Netzwerkversion: 3") == 0);
+    CHECK(strcmp(lines[5], "Windows: privates Netzwerk?") == 0);
+    CHECK(strcmp(lines[6], "Spielversion: 0.11.0") == 0);
+    CHECK_EQ_INT(net_check_lines(1, NET_ON_MAC, "0.11.0", "", lines), 7);
+    CHECK(strcmp(lines[5], "Lokales Netzwerk?") == 0);
     CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "10.0.0.2", lines), 9);
+    CHECK(strcmp(lines[5], "Game Version: 0.11.0") == 0);
     CHECK(strcmp(lines[6], "Your address") == 0);
     CHECK_EQ_INT(net_check_lines(0, NET_ON_LINUX, "0.11.0", "", lines), 6);
-    CHECK(strcmp(lines[4], "Same version: 0.11.0") == 0);
+    CHECK(strcmp(lines[5], "Game Version: 0.11.0") == 0);      /* still shown without an address */
 }
 
 /* the original's banners, by their address, given the screen's words */
@@ -70,8 +75,28 @@ static void test_the_originals_banners(void)
     CHECK(net_text_banner(RACE_NET_ABORTED, "EDGAR", out, sizeof out) == NULL);
 }
 
+static int ten_a_letter(void *ctx, const char *s, size_t n)
+{
+    (void)ctx;
+    (void)s;
+    return (int)n * 10;
+}
+
+/* a line too wide breaks at the last space that fits; one that fits, or has no space to break at, stays whole */
+static void test_fit(void)
+{
+    const char *const t = "Check the IP, the port, the key.";   /* 32 letters */
+    CHECK_EQ_INT((int)net_text_fit(t, 400, ten_a_letter, NULL), 32);
+    CHECK_EQ_INT((int)net_text_fit(t, 200, ten_a_letter, NULL), 17);   /* "Check the IP, the" */
+    CHECK_EQ_INT((int)net_text_fit(t, 100, ten_a_letter, NULL), 9);    /* "Check the" */
+    CHECK_EQ_INT((int)net_text_fit(t, 30, ten_a_letter, NULL), 5);     /* a word too wide alone: the first word */
+    CHECK_EQ_INT((int)net_text_fit("Unbreakable", 30, ten_a_letter, NULL), 11);
+    CHECK_EQ_INT((int)net_text_fit("", 30, ten_a_letter, NULL), 0);
+}
+
 int main(void)
 {
+    test_fit();
     test_the_originals_banners();
     test_all_there();
     test_named();

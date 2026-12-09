@@ -31,7 +31,7 @@
 enum { TOLD = 300, WHOLE = 256, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
 /* under the chosen tile, and in the empty games box */
 enum { INFO_X = 21, INFO_Y = 264, INFO_FIRST = 286, INFO_LINE = 18, INFO_NAMES = 8, STATUS_X = 0x18b, STATUS_Y = 0xb5 };
-enum { BOX_STRIP_X = 3, BOX_CANCEL_X = 185, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
+enum { BOX_STRIP_X = 3, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
 
 typedef struct Net {
     uint8_t palette[768];                         /* OPTIONS.QFS's, the clean background's */
@@ -165,8 +165,8 @@ static void fit(void *ctx, const char *text, int32_t x, int32_t y, int32_t w)
 }
 static void blit_masked(void *ctx, const uint8_t *s) { (void)ctx; ea_blit_masked(s); }
 
-/* a side of the box covered with the box's own top border, turned a quarter (and mirrored for the right side) */
-static void cover_side(const Net *n, int x0, int mirrored)
+/* a side of the box covered with the box's own top border, turned a quarter */
+static void cover_side(const Net *n, int x0)
 {
     const uint8_t *const box = ea_shape(n->bank, "Box1");
     if (box == NULL || box[0] != FSH_TYPE_BITMAP) return;
@@ -178,18 +178,14 @@ static void cover_side(const Net *n, int x0, int mirrored)
     for (int y = BOX_STRIP_Y; y < BOX_STRIP_Y + BOX_STRIP_H && by + y < h; y++)
         for (int x = x0; x < x0 + BOX_STRIP_W && bx + x < w; x++) {
             const int along = ((y - BOX_BORDER_Y) % BOX_BORDER_W + BOX_BORDER_W) % BOX_BORDER_W;
-            const int row = mirrored ? BOX_STRIP_X + (x0 + BOX_STRIP_W - 1 - x) : BOX_STRIP_X + (x - x0);
+            const int row = BOX_STRIP_X + (x - x0);
             const uint8_t c = box[16 + (size_t)row * bw + BOX_BORDER_X + along];
             if (c != 255) to[(size_t)(by + y) * w + bx + x] = c;
         }
 }
 
-/* New game's side covered (hosting is the other tile), and Cancel's (the screen's CANCEL is the box's) */
-static void cover_new(void *ctx)
-{
-    cover_side(ctx, BOX_STRIP_X, 0);
-    cover_side(ctx, BOX_CANCEL_X, 1);
-}
+/* New game's side covered (hosting is the other tile); the box's own Cancel stays */
+static void cover_new(void *ctx) { cover_side(ctx, BOX_STRIP_X); }
 
 static void cancel(void *ctx, int lit)
 {
