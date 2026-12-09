@@ -1,4 +1,5 @@
 /* The invite key's text (game/net/net_invite.c): 80 bits as 16 Crockford base32 symbols in four groups, and the "IP:PORT#KEY" line split. */
+#include "game/net/net_address.h"
 #include "game/net/net_invite.h"
 
 #include "tests/test.h"
@@ -173,6 +174,29 @@ static void test_split(void)
     CHECK(all(key, 0x77));
 }
 
+/* the line the host copies: "a.b.c.d:port#KEY", the one a guest pastes in the IP field (net_address_parse reads it back) */
+static void test_line(void)
+{
+    uint8_t key[NET_INVITE_BYTES], back[NET_INVITE_BYTES];
+    const uint8_t ip[4] = { 192, 168, 1, 20 };
+    char line[NET_INVITE_LINE + 1], canon[NET_ADDRESS_TEXT];
+    size_t an = 0;
+    fill(key, 0x5a);
+    net_invite_line(line, ip, 9496, key);
+    char text[NET_INVITE_TEXT + 1];
+    net_invite_format(text, key);
+    char want[64];
+    snprintf(want, sizeof want, "192.168.1.20:9496#%s", text);
+    CHECK(strcmp(line, want) == 0);
+    CHECK_EQ_INT(net_invite_split(line, strlen(line), &an, back), 1);
+    CHECK(memcmp(key, back, sizeof key) == 0);
+    CHECK_EQ_INT(net_address_parse(line, strlen(line), canon) != 0, 1);
+    /* the longest: 255.255.255.255:65535#KEY fits NET_INVITE_LINE */
+    const uint8_t top[4] = { 255, 255, 255, 255 };
+    net_invite_line(line, top, 65535, key);
+    CHECK_EQ_INT((int)strlen(line), NET_INVITE_LINE);
+}
+
 int main(void)
 {
     test_vectors();
@@ -182,5 +206,6 @@ int main(void)
     test_lengths();
     test_bad_symbols();
     test_split();
+    test_line();
     return TEST_REPORT();
 }

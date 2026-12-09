@@ -5,6 +5,7 @@
 #include "game/net/net_host_list.h"
 #include "game/net/net_invite.h"
 #include "game/net/net_protocol.h"
+#include "game/net/net_sock.h"
 #include "game/net/net_room_wait.h"
 #include "game/net/net_udp_service.h"
 #include "game/platform/platform.h"
@@ -311,6 +312,17 @@ int link_game_invitation(char *out, size_t n, int german)
     net_invite_format(text, internet_key);
     snprintf(out, n, "%s %u   %s %s", net_text_of(NET_TEXT_INVITE_PORT, german), (unsigned)L->rt.udp.port, net_text_of(NET_TEXT_INVITE_KEY, german), text);
     crypto_wipe(text, sizeof text);
+    return 1;
+}
+
+int link_game_invitation_line(char *out, size_t n)
+{
+    if (n == 0) return 0;
+    out[0] = 0;
+    if (!link_game_inviting() || n < NET_INVITE_LINE + 1) return 0;
+    uint8_t ip[4];
+    net_sock_local_ip(ip);
+    net_invite_line(out, ip, L->rt.udp.port, internet_key);
     return 1;
 }
 
