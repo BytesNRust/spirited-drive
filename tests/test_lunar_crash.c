@@ -38,6 +38,8 @@ static uint8_t *read_file(const char *path, size_t *size)
     return data;
 }
 
+static char g_fail[160]; /* what went wrong in the car data, for the failure line */
+
 static int load_pdn(CarPdn *pdn, const char *simdata, int model)
 {
     char path[512];
@@ -45,6 +47,7 @@ static int load_pdn(CarPdn *pdn, const char *simdata, int model)
     size_t size = 0;
     uint8_t *file = read_file(path, &size);
     const int ok = file != NULL && car_pdn_read(pdn, file, size);
+    if (!ok) snprintf(g_fail, sizeof g_fail, "%s %s (%lu bytes)", path + strlen(path) - 10, file == NULL ? "cannot be opened" : "does not parse", (unsigned long)size);
     free(file);
     return ok;
 }
@@ -59,6 +62,7 @@ static int speed_lost(const Tri *tri, const char *simdata, int moon, int slot)
     uint8_t *file = read_file(path, &size);
     CarSpecs specs;
     const int read = file != NULL && car_specs_read(&specs, file, size);
+    if (!read) snprintf(g_fail, sizeof g_fail, "%s (%lu bytes)", file == NULL ? "the PBS cannot be opened" : "the PBS does not parse", (unsigned long)size);
     free(file);
     if (!read || !load_pdn(&pdns[0], simdata, 0) || !load_pdn(&pdns[1], simdata, 1)) return -1;
     RaceEntry entry;
@@ -127,7 +131,7 @@ int main(int argc, char **argv)
     }
     if (speed_lost(&tri, argv[1], 0, 0) == -1) {
         free(file);
-        return skip_or_fail(argv[1], "the car specs cannot be read", "CARSPECS/" "DVIPER.PBS", -1);
+        return skip_or_fail(argv[1], g_fail, path, -1);
     }
     int ok = 1;
     ok &= check(&tri, argv[1], 0, "the player's car");

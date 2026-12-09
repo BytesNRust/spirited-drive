@@ -35,6 +35,8 @@ static uint8_t *read_file(const char *path, size_t *size)
     return data;
 }
 
+static char g_fail[160]; /* what went wrong in the car data, for the failure line */
+
 static int longest_flight(const Tri *tri, const char *simdata, int moon, int *flights)
 {
     char path[512];
@@ -43,6 +45,7 @@ static int longest_flight(const Tri *tri, const char *simdata, int moon, int *fl
     uint8_t *file = read_file(path, &size);
     CarSpecs specs;
     const int read = file != NULL && car_specs_read(&specs, file, size);
+    snprintf(g_fail, sizeof g_fail, "%s (%lu bytes)", file == NULL ? "the PBS cannot be opened" : "the PBS does not parse", (unsigned long)size);
     free(file);
     if (!read) return -1;
     RaceEntry entry;
@@ -103,7 +106,7 @@ int main(int argc, char **argv)
     const int exe = longest_flight(&tri, argv[1], 0, &exe_flights), moon = longest_flight(&tri, argv[1], 1, &moon_flights);
     free(file);
     if (exe < 0) {
-        return skip_or_fail(argv[1], "the car specs cannot be read", "CARSPECS/" "DVIPER.PBS", -1);
+        return skip_or_fail(argv[1], g_fail, path, -1);
     }
     printf("longest flight: %d ticks with the exe's pull (%d flights), %d on the moon (%d)\n", exe, exe_flights, moon, moon_flights);
     return moon > exe && exe > 0 ? 0 : 1;
