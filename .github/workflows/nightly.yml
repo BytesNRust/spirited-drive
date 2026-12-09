@@ -246,11 +246,12 @@ jobs:
         if: failure() || cancelled()   # a job cut short at its limit is cancelled: its issue still opens
         run: echo "red=true" >> "${GITHUB_OUTPUT:?}"
 
-  # a red signal job (any machine's): an issue of its own, one for the three machines, naming the red ones (issues: write here and in the job issue only), not the night's
+  # a red signal job (any machine's): an issue of its own, one for the three machines, naming the red ones (issues: write here and in the job issue only), not the night's;
+  # on main, scheduled or by hand, as the job issue
   signal-issue:
     name: nightly · signal issue
     needs: [signal, signal-macos]
-    if: ${{ always() && github.event_name == 'schedule' && (needs.signal.outputs.red == 'true' || needs.signal-macos.outputs.red_macos == 'true' || needs.signal-macos.outputs.red_mac_intel == 'true') }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.signal.outputs.red == 'true' || needs.signal-macos.outputs.red_macos == 'true' || needs.signal-macos.outputs.red_mac_intel == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -316,11 +317,12 @@ jobs:
             test "$r" = "$want"
           done
 
-  # a red night: an issue with the commits since the last green one (issues: write only here)
+  # a red night: an issue with the commits since the last green one (issues: write only here). On main, scheduled or by hand: a scheduled night does nothing on a day
+  # that had a night by hand, so the night by hand opens it; a run by hand on another branch opens none
   issue:
     name: nightly · issue
     needs: [result]
-    if: ${{ always() && github.event_name == 'schedule' && (needs.result.result == 'failure' || needs.result.result == 'cancelled') }}
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.result.result == 'failure' || needs.result.result == 'cancelled') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
