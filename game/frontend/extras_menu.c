@@ -227,27 +227,34 @@ static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16]
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
+/* port (owner 2026-12-09): page 3's Miscellaneous is three groups, Start Screen / Intro video / Card badges, then Open the log folder / Star us on
+ * GitHub, then Restore profile defaults; "Updates and statistics" has a small line under each of its two rows (the one under Statistics, the one
+ * under New usage ID: the ID, or a warning). Each is a line of the pitch left blank: only room on the screen, never a row: Up / Down step over
+ * them and the pointer finds no band there. -1: none. */
+enum { BLANKS = 4 };
+static const int BLANK_AFTER[EXTRAS_PAGES][BLANKS] = {
+    { -1, -1, -1, -1 }, { -1, -1, -1, -1 },
+    { ROW_CARD_BADGES - ROW_FIRST_P3, ROW_STAR - ROW_FIRST_P3, ROW_STATISTICS - ROW_FIRST_P3, ROW_USAGE_ID - ROW_FIRST_P3 } };
+static int blanks_before(int page, int row)
+{
+    int n = 0;
+    for (int i = 0; i < BLANKS; i++)
+        if (BLANK_AFTER[page][i] >= 0 && row > BLANK_AFTER[page][i]) n++;
+    return n;
+}
+/* the header of a group sits on the line before its first row; the first group keeps line 0 for its header */
+static int header_line(int page, int group) { return group == 0 ? 0 : SECOND_GROUP[page] + 1 + blanks_before(page, SECOND_GROUP[page]); }
+
 /* port: where a line of a page goes. Line 0 is the first group's header, and every line from the second header's own
- * line down carries the extra GROUP_GAP; a page with one header has none (page 3's blank line moves its last rows past
- * SECOND_GROUP's end-of-page mark, and they keep the pitch). */
+ * line down carries the extra GROUP_GAP; a page with one header has none. */
 static int line_y(int page, int line)
 {
-    return ROW_TOP + line * ROW_PITCH + (HEADERS[page][1] != NULL && line > SECOND_GROUP[page] ? GROUP_GAP : 0);
+    return ROW_TOP + line * ROW_PITCH + (HEADERS[page][1] != NULL && line >= header_line(page, 1) ? GROUP_GAP : 0);
 }
 
-/* the header of a group sits on the line before its first row; the first group keeps line 0 for its header */
-static int header_line(int page, int group) { return group == 0 ? 0 : SECOND_GROUP[page] + 1; }
-/* port: page 3's lines under the two statistics rows, one of the pitch each, no header: the small line under Statistics and the one under New usage
- * ID (the ID, or a warning). They are only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. -1: no
- * blank. */
-enum { BLANKS = 2 };
-static const int BLANK_AFTER[EXTRAS_PAGES][BLANKS] = { { -1, -1 }, { -1, -1 }, { ROW_STATISTICS - ROW_FIRST_P3, ROW_USAGE_ID - ROW_FIRST_P3 } };
 static int line_of(int page, int row)
 {
-    int line = row < SECOND_GROUP[page] ? row + 1 : row + 2;
-    for (int i = 0; i < BLANKS; i++)
-        if (BLANK_AFTER[page][i] >= 0 && row > BLANK_AFTER[page][i]) line++;
-    return line;
+    return (row < SECOND_GROUP[page] ? row + 1 : row + 2) + blanks_before(page, row);
 }
 
 enum { NONE = -1, NAV_PREV = 100, NAV_NEXT = 101 };   /* port: no row selected; the page indicator's two triangles, stops between Done and Cancel */
