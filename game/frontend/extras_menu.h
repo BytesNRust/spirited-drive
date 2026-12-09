@@ -157,6 +157,8 @@ typedef struct ExtrasMenuOps {
      * change; `host` is the host's rules (lobby_rules.h), NULL when none came */
     int host_game;
     const SessionRules *host;
+    /* port (pad-only play): 1 when the last input was a pad's, so the hints name the pad's buttons (A) and not the keys (Return); NULL: keys */
+    int (*pad_last)(void *ctx);
 } ExtrasMenuOps;
 
 /* The two pages, run sequentially over the screen's live picture. 1 on Done (extras_save was called),

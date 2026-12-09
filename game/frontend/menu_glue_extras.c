@@ -33,6 +33,7 @@ static void open_repo_glue(void *ctx)
 /* port: usage statistics v2: the ID the Customize Game screen shows, and its New usage ID row */
 static int usage_id_glue(void *ctx, char out[33]) { (void)ctx; return port_usage_id(out); }
 static void usage_new_id_glue(void *ctx) { (void)ctx; port_usage_new_id(); }
+static int pad_last_glue(void *ctx) { (void)ctx; return platform_last_input_pad(); }
 
 /* what Done saves besides the consent: the settings file and the machine's update switch, which port_usage_done has run before it asks for the session */
 typedef struct ExtrasDone { const PortExtras *e; int updates_changed; } ExtrasDone;
@@ -235,6 +236,7 @@ static ExtrasMenuOps extras_menu_ops(void)
         usage_new_id_glue,  /* usage_new_id: the New usage ID row's action */
         own_panel_small_text, /* plus_text_small: the lines that explain and warn */
         0, NULL,            /* host_game, host: glue_extras_screen's */
+        pad_last_glue,      /* pad_last: the hints name the pad's buttons after a pad's input */
     };
 }
 

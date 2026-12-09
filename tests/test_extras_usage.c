@@ -52,6 +52,9 @@ static int beside(const Fake *f, const char *label, const char *word)
     return 0;
 }
 
+static int pad_last_flag;   /* what the last input was: 1 a pad's button */
+static int f_pad_last(void *ctx) { (void)ctx; return pad_last_flag; }
+
 static void run_usage(Rig *r, const int *keys, int count)
 {
     smalls = 0;
@@ -64,7 +67,7 @@ static void run_usage(Rig *r, const int *keys, int count)
         .deadline_passed = f_zero, .sound = f_one, .ticks = f_ticks, .pointer_activate_if_moved = f_void, .key = f_key, .pointer_click = f_click,
         .pointer_off = f_void, .music = f_void, .plus_text = f_text, .plus_text_width = f_text_width, .plus_panel = f_panel, .plus_bgnd = f_bgnd,
         .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_text_smooth, .plus_title = f_title, .plus_header = f_header, .extras_save = f_save,
-        .ctx = &r->fake, .profile = r->profile, .usage_id = f_usage_id, .usage_new_id = f_usage_new_id, .plus_text_small = f_small };
+        .ctx = &r->fake, .profile = r->profile, .usage_id = f_usage_id, .usage_new_id = f_usage_new_id, .plus_text_small = f_small, .pad_last = f_pad_last };
     (void)extras_menu_run(&r->e, &r->unlock, 1, &ops);
     rig_held_named = 0;   /* the scenario ends with the run, as the rig's does */
 }
@@ -177,6 +180,17 @@ static void test_a_new_id_takes_two_returns(void)
     setup(&r);
     run_usage(&r, keys, n);
     CHECK_EQ_INT(new_ids, 0);
+    CHECK(!shown(&r.fake, "Return again"));
+
+    /* after a pad's button the hint names the pad's: A, not Return */
+    has_id = 1, pad_last_flag = 1;
+    n = keys_to_row(keys, ROW_USAGE_ID);
+    keys[n++] = ENTER;
+    keys[n++] = ESCAPE;
+    setup(&r);
+    run_usage(&r, keys, n);
+    pad_last_flag = 0;
+    CHECK(beside(&r.fake, "New usage ID", "A again"));
     CHECK(!shown(&r.fake, "Return again"));
 }
 

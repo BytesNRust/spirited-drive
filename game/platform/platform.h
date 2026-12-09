@@ -299,6 +299,8 @@ unsigned platform_joy_shoulders(int device);
  * answers true for it while a binding of the action is held. */
 void platform_virtual_key(int action, int scancode);
 bool platform_joy_virtual_down(int scancode);
+/* 1 when the last input was a pad's button (a key or the mouse after it makes it 0): the hints that name a key name the pad's button instead */
+int platform_last_input_pad(void);
 void platform_joy_virtual_set(int device, uint32_t keys);   /* what platform_joy_read leaves: control_map's `keys` */
 /* what platform_poll_events calls to read the open pads' keys again, so a binding let go is seen while nothing else
  * reads the pad (the pause's wait for its key) */
