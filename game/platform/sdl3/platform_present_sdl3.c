@@ -98,17 +98,39 @@ static void frame_stats_note(uint64_t period_ns)
     frame_stats_period_ns = period_ns;
 }
 
-static void frame_stats_present(void)
+/* the race's frame, for the detail line: when its own work began (platform_frame_begin) and where its pose was (platform_frame_pose), against the frame before */
+static uint64_t frame_begin_ns;
+static int32_t pose_last_milli = -1;
+
+void platform_frame_begin(void)
+{
+    if (frame_stats_period_ns != 0) frame_begin_ns = SDL_GetTicksNS();
+}
+
+void platform_frame_pose(int32_t pose_milli, int32_t even_milli)
+{
+    if (frame_stats_period_ns == 0) return;
+    const int32_t moved = pose_milli - pose_last_milli;
+    if (pose_last_milli >= 0 && moved >= 0 && moved <= 3000) frame_stats_pose(&frame_stats, moved, even_milli);   /* a jump of the whole race (a restart, a seek) is no frame's */
+    pose_last_milli = pose_milli;
+}
+
+static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
 {
     if (frame_stats_period_ns == 0) return;
     const uint64_t now = SDL_GetTicksNS();
+    if (frame_stats.period_ns == frame_stats_period_ns && frame_begin_ns != 0 && frame_begin_ns <= entry_ns)
+        frame_stats_work(&frame_stats, entry_ns - frame_begin_ns, swap_ns - entry_ns, now - swap_ns);
+    frame_begin_ns = 0;
     if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns);
     else if (frame_stats_last_ns != 0) frame_stats_add(&frame_stats, now - frame_stats_last_ns);
     frame_stats_last_ns = now;
     if (frame_stats.count >= FRAME_STATS_EVERY) {
-        char line[200];
+        char line[420];
         frame_stats_format(&frame_stats, vsync_applied, line, sizeof line);
         port_log("platform: %s\n", line);
+        frame_stats_format_detail(&frame_stats, line, sizeof line);
+        port_log("platform: detail: %s\n", line);
         frame_stats_reset(&frame_stats, frame_stats_period_ns);
     }
 }
@@ -339,6 +361,7 @@ static void present_frame(const uint8_t *pixels, const PlatformColor palette[256
                           const PlatformColor half_palette[256], const uint8_t *mask)
 {
     input_script_note_present();
+    const uint64_t entry_ns = frame_stats_period_ns != 0 ? SDL_GetTicksNS() : 0;
     void *locked = NULL;
     int pitch = 0;
     /* the frame goes straight into the texture's memory, no second copy; a capture needs rgb_buffer, the web build keeps
@@ -364,10 +387,11 @@ static void present_frame(const uint8_t *pixels, const PlatformColor palette[256
     SDL_RenderClear(sdl3_renderer);
     SDL_RenderTexture(sdl3_renderer, sdl3_texture, NULL, NULL);
     vsync_apply();
+    const uint64_t swap_ns = entry_ns != 0 ? SDL_GetTicksNS() : 0;
     SDL_RenderPresent(sdl3_renderer);
     presented_since_wait = true;
     race_presented();
-    frame_stats_present();
+    frame_stats_present(entry_ns, swap_ns);
 }
 
 void platform_present(const uint8_t *pixels, const PlatformColor palette[256])

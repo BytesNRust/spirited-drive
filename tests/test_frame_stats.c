@@ -35,5 +35,42 @@ int main(void)
     CHECK(strstr(line, "mean 0.00 ms") != NULL);
     frame_stats_add(&s, 8333333);
     CHECK_EQ_INT((int)s.on_time, 1);
+
+    /* the detail line: the histogram of the intervals (ms edges 12 15 18 25 35 50), where a frame's time went, and how far the pose moved a frame */
+    FrameStats d;
+    frame_stats_reset(&d, p);
+    const double ms = 1e6;
+    const double gaps[] = { 11.0, 14.0, 16.7, 16.7, 20.0, 30.0, 40.0, 60.0 };
+    for (int i = 0; i < 8; i++) frame_stats_add(&d, (uint64_t)(gaps[i] * ms));
+    CHECK_EQ_INT((int)d.hist[0], 1);   /* under 12 */
+    CHECK_EQ_INT((int)d.hist[1], 1);   /* 12 to 15 */
+    CHECK_EQ_INT((int)d.hist[2], 2);   /* 15 to 18 */
+    CHECK_EQ_INT((int)d.hist[3], 1);   /* 18 to 25 */
+    CHECK_EQ_INT((int)d.hist[4], 1);   /* 25 to 35 */
+    CHECK_EQ_INT((int)d.hist[5], 1);   /* 35 to 50 */
+    CHECK_EQ_INT((int)d.hist[6], 1);   /* 50 and over */
+    frame_stats_work(&d, 3000000, 2000000, 11000000);
+    frame_stats_work(&d, 5000000, 2500000, 30000000);
+    CHECK_EQ_INT((int)d.work_n, 2);
+    CHECK(d.work_max_ns == 5000000 && d.convert_max_ns == 2500000 && d.block_max_ns == 30000000);
+    /* a pose that advances half a step a frame (30 steps on 60 frames) is even; 0.1 or 0.9 of a step is a frame that came too soon or too late */
+    frame_stats_pose(&d, 500, 500);
+    frame_stats_pose(&d, 510, 500);
+    frame_stats_pose(&d, 100, 500);
+    frame_stats_pose(&d, 900, 500);
+    frame_stats_pose(&d, 0, 500);      /* a frame shown twice */
+    CHECK_EQ_INT((int)d.pose_n, 5);
+    CHECK_EQ_INT((int)d.pose_slow, 2);
+    CHECK_EQ_INT((int)d.pose_fast, 1);
+    CHECK_EQ_INT((int)d.pose_min, 0);
+    CHECK_EQ_INT((int)d.pose_max, 900);
+    char more[300];
+    frame_stats_format_detail(&d, more, sizeof more);
+    CHECK(strstr(more, "gaps ms <12 1, 12-15 1, 15-18 2, 18-25 1, 25-35 1, 35-50 1, 50+ 1") != NULL);
+    CHECK(strstr(more, "work max 5.00 ms") != NULL && strstr(more, "convert max 2.50 ms") != NULL && strstr(more, "present max 30.00 ms") != NULL);
+    CHECK(strstr(more, "pose per frame: 5, slow 2, fast 1, min 0.00, max 0.90 of a step") != NULL);
+    frame_stats_reset(&d, p);
+    frame_stats_format_detail(&d, more, sizeof more);   /* nothing counted: no division, no output of garbage */
+    CHECK(strstr(more, "work max 0.00 ms") != NULL);
     return TEST_REPORT();
 }
