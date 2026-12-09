@@ -66,11 +66,13 @@ typedef struct MessageBannerWaitOps {
     void (*select_default)(void *ctx);                             /* 00473604 */
     void (*blit_own)(void *ctx, int32_t shape);                    /* 004737ec (cdecl) */
     void (*flip)(void *ctx);                                       /* 004733ec */
+    int32_t (*text_width)(void *ctx, const char *text);            /* 004770f4 (cdecl): port, for a box wider than the exe's area */
     void *ctx;
 } MessageBannerWaitOps;
 
 /* 00467214: the banner over the screen picture, the screen under it put
- * back on the picture at once (0x1b8 x 0x3c at 0x64, 0xd2). With a time
+ * back on the picture at once (0x1b8 x 0x3c at 0x64, 0xd2; port: as wide as the box when that is wider than 0x1b8, centred on 0x140 as
+ * the box is, and as tall as the box). With a time
  * other than -1 it stays shown until the time passes, a key, or a button
  * of the active pointer (the short 00524792, cleared first), then 10 more,
  * and the screen picture is shown again; the music is serviced all along. */

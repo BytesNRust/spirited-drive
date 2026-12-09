@@ -125,18 +125,20 @@ static void test_edges(void)
     CHECK_EQ_INT(s.new_h, 0x3c);
 }
 
-/* the wait: it grabs and gives back the area the box covers, so a taller box needs the taller area */
-typedef struct { int new_h, grab_y, blit_y, shown_h; const char *shown; } WaitSeen;
+/* the wait: it grabs and gives back the area the box covers, so a taller box needs the taller area, and a wider one the wider (the invitation's
+ * line made a box wider than the exe's 0x1b8: its edges stayed on the screen after the banner went) */
+typedef struct { int new_w, new_h, grab_x, grab_y, blit_x, blit_y, shown_h; const char *shown; } WaitSeen;
 static void w_service(void *ctx) { (void)ctx; }
-static int32_t w_new(void *ctx, int32_t w, int32_t h, int32_t flags) { (void)w, (void)flags; ((WaitSeen *)ctx)->new_h = h; return 3; }
+static int32_t w_new(void *ctx, int32_t w, int32_t h, int32_t flags) { (void)flags; ((WaitSeen *)ctx)->new_w = w, ((WaitSeen *)ctx)->new_h = h; return 3; }
 static int32_t w_shape(void *ctx, int32_t p) { (void)ctx; return p; }
 static void w_select(void *ctx, int32_t p) { (void)ctx, (void)p; }
-static void w_grab(void *ctx, int32_t shape, int32_t x, int32_t y) { (void)shape, (void)x; ((WaitSeen *)ctx)->grab_y = y; }
+static void w_grab(void *ctx, int32_t shape, int32_t x, int32_t y) { (void)shape; ((WaitSeen *)ctx)->grab_x = x, ((WaitSeen *)ctx)->grab_y = y; }
 static void w_banner(void *ctx, const char *text) { ((WaitSeen *)ctx)->shown = text; }
 static void w_deadline(void *ctx, int32_t t) { (void)ctx, (void)t; }
-static void w_blit(void *ctx, int32_t shape, int32_t x, int32_t y) { (void)shape, (void)x; ((WaitSeen *)ctx)->blit_y = y; }
+static void w_blit(void *ctx, int32_t shape, int32_t x, int32_t y) { (void)shape; ((WaitSeen *)ctx)->blit_x = x, ((WaitSeen *)ctx)->blit_y = y; }
 static void w_free(void *ctx, int32_t p) { (void)ctx, (void)p; }
 static void w_show(void *ctx) { (void)ctx; }
+static int32_t w_width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * 10; }
 static int32_t w_never(void *ctx) { (void)ctx; return 0; }
 static void w_default(void *ctx) { (void)ctx; }
 static void w_own(void *ctx, int32_t shape) { (void)ctx, (void)shape; }
@@ -147,7 +149,7 @@ static void test_wait_covers_the_taller_box(void)
     WaitSeen s;
     int active = 0, held = 0;
     const MessageBannerWaitOps ops = { w_service, w_new, w_shape, w_select, w_grab, w_banner, w_deadline, w_blit, w_free, w_show, w_never, w_never,
-                                       w_never, w_default, w_own, w_flip, &s };
+                                       w_never, w_default, w_own, w_flip, w_width, &s };
     memset(&s, 0, sizeof s);
     message_banner_wait("Connection Terminated", -1, 1, &active, &held, &ops);
     CHECK_EQ_INT(s.new_h, 0x3c);
@@ -159,6 +161,29 @@ static void test_wait_covers_the_taller_box(void)
     CHECK_EQ_INT(s.grab_y, 0xd2 - MESSAGE_BANNER_LINE / 2);
     CHECK_EQ_INT(s.blit_y, 0xd2 - MESSAGE_BANNER_LINE / 2);
     CHECK(s.shown != NULL && strchr(s.shown, '\n') != NULL);   /* the text goes to the box whole */
+    /* a box as wide as the exe's area or narrower: the exe's area (0x1b8 at 0x64) */
+    memset(&s, 0, sizeof s);
+    message_banner_wait("Connection Terminated", -1, 1, &active, &held, &ops);
+    CHECK_EQ_INT(s.new_w, 0x1b8);
+    CHECK_EQ_INT(s.grab_x, 0x64);
+    CHECK_EQ_INT(s.blit_x, 0x64);
+}
+
+/* a line wider than the exe's area (fake text: 10 a letter): the area is as wide as the box (the text plus 0x14), centred on 0x140, grabbed and given back alike */
+static void test_wait_covers_the_wider_box(void)
+{
+    WaitSeen s;
+    int active = 0, held = 0;
+    const MessageBannerWaitOps ops = { w_service, w_new, w_shape, w_select, w_grab, w_banner, w_deadline, w_blit, w_free, w_show, w_never, w_never,
+                                       w_never, w_default, w_own, w_flip, w_width, &s };
+    memset(&s, 0, sizeof s);
+    message_banner_wait("192.168.50.141:9496#1A5N-N4BR-TNP0-KA0P\nCopied.", -1, 1, &active, &held, &ops);   /* 39 letters: 390 + 20 = 410 < 440: not wider yet */
+    CHECK_EQ_INT(s.new_w, 0x1b8);
+    memset(&s, 0, sizeof s);
+    message_banner_wait("192.168.50.141:9496#1A5N-N4BR-TNP0-KA0P and then some more words", -1, 1, &active, &held, &ops);   /* 64 letters: 640 + 20 */
+    CHECK_EQ_INT(s.new_w, 660);
+    CHECK_EQ_INT(s.grab_x, 0x140 - 660 / 2);
+    CHECK_EQ_INT(s.blit_x, s.grab_x);
 }
 
 /* the log's marks are one line: a newline would end the mark and a walk would never find the rest */
@@ -178,6 +203,7 @@ int main(void)
     test_two_lines_are_a_taller_box_on_the_same_centre();
     test_edges();
     test_wait_covers_the_taller_box();
+    test_wait_covers_the_wider_box();
     test_one_line_for_the_log();
     return TEST_REPORT();
 }
