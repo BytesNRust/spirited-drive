@@ -150,5 +150,5 @@ int main(void)
     test_the_address_grid_holds_only_digits_dot_and_colon();
     test_the_key_grid_is_capitals_digits_and_dash_and_skips_the_blank_cells();
     test_a_held_direction_moves_at_once_then_after_a_pause_then_fast();
-    TEST_REPORT();
+    return TEST_REPORT();
 }
