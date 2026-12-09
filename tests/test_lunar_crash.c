@@ -121,8 +121,9 @@ int main(int argc, char **argv)
     Tri tri;
     const int opened = file != NULL ? (int)tri_open(&tri, file, size) : -1;
     if (opened != TRI_OK) {
+        const char *why = file == NULL ? "TR5.TRI cannot be read" : "TR5.TRI does not open";
         free(file);
-        return skip_or_fail(argv[1], file == NULL ? "TR5.TRI cannot be read" : "TR5.TRI does not open", path, opened);
+        return skip_or_fail(argv[1], why, path, opened);
     }
     if (speed_lost(&tri, argv[1], 0, 0) == -1) {
         free(file);

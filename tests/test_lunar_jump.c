@@ -95,14 +95,14 @@ int main(int argc, char **argv)
     Tri tri;
     const int opened = file != NULL ? (int)tri_open(&tri, file, size) : -1;
     if (opened != TRI_OK) {
+        const char *why = file == NULL ? "TR5.TRI cannot be read" : "TR5.TRI does not open";
         free(file);
-        return skip_or_fail(argv[1], file == NULL ? "TR5.TRI cannot be read" : "TR5.TRI does not open", path, opened);
+        return skip_or_fail(argv[1], why, path, opened);
     }
     int exe_flights = 0, moon_flights = 0;
     const int exe = longest_flight(&tri, argv[1], 0, &exe_flights), moon = longest_flight(&tri, argv[1], 1, &moon_flights);
     free(file);
     if (exe < 0) {
-        free(file);
         return skip_or_fail(argv[1], "the car specs cannot be read", "CARSPECS/" "DVIPER.PBS", -1);
     }
     printf("longest flight: %d ticks with the exe's pull (%d flights), %d on the moon (%d)\n", exe, exe_flights, moon, moon_flights);
