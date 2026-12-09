@@ -366,7 +366,9 @@ void menu_glue_invitation(void *ctx)
     const int german = resource_german();
     char line[96], told[256];
     if (!link_game_invitation(line, sizeof line, german)) return;
-    const int copied = platform_set_clipboard_text(line);
+    char address[NET_INVITE_LINE + 1];   /* what a guest pastes in its IP field: IP:PORT#KEY, the box shows the port and the key apart */
+    const int copied = link_game_invitation_line(address, sizeof address) && platform_set_clipboard_text(address);
+    crypto_wipe(address, sizeof address);
     snprintf(told, sizeof told, "%s\n%s\n%s", line, net_text_of(copied ? NET_TEXT_INVITE_COPIED : NET_TEXT_NO_CLIPBOARD, german),
              net_text_of(NET_TEXT_INVITE_SEND, german));
     port_log("mark:invitation copied=%d\n", copied);

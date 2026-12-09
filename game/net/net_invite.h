@@ -8,11 +8,15 @@
 
 enum {
     NET_INVITE_BYTES = 10, /* 80 bits */
-    NET_INVITE_TEXT = 19   /* "K7QM-2FXD-9RTA-HC4P" (its end not counted) */
+    NET_INVITE_TEXT = 19,  /* "K7QM-2FXD-9RTA-HC4P" (its end not counted) */
+    NET_INVITE_LINE = 41   /* "255.255.255.255:65535#K7QM-2FXD-9RTA-HC4P" (its end not counted) */
 };
 
 /* key as upper case symbols in four groups of four, big-endian (the first symbol is the top five bits of byte 0); NUL ended. */
 void net_invite_format(char out[NET_INVITE_TEXT + 1], const uint8_t key[NET_INVITE_BYTES]);
+
+/* The line a host gives its guests: "a.b.c.d:port#KEY" (ip in network order, port in host order); NUL ended. */
+void net_invite_line(char out[NET_INVITE_LINE + 1], const uint8_t ip[4], uint16_t port, const uint8_t key[NET_INVITE_BYTES]);
 
 /* text[0..n) as exactly 16 symbols: any case, O reads as 0, I and L as 1, hyphens and spaces anywhere are skipped; U and anything
  * else is refused. Returns 1 and writes key, or returns 0 and leaves key all zeros. */

@@ -1,6 +1,7 @@
 /* port: the invite key's text (see net_invite.h). */
 #include "game/net/net_invite.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define SYMBOLS 16 /* 80 bits / 5 */
@@ -25,6 +26,14 @@ static int symbol_value(char c)
         return 1;
     const char *at = (c != 0) ? strchr(alphabet, c) : NULL;
     return at ? (int)(at - alphabet) : -1;
+}
+
+void net_invite_line(char out[NET_INVITE_LINE + 1], const uint8_t ip[4], uint16_t port, const uint8_t key[NET_INVITE_BYTES])
+{
+    char text[NET_INVITE_TEXT + 1];
+    net_invite_format(text, key);
+    snprintf(out, NET_INVITE_LINE + 1, "%u.%u.%u.%u:%u#%s", (unsigned)ip[0], (unsigned)ip[1], (unsigned)ip[2], (unsigned)ip[3], (unsigned)port, text);
+    wipe((uint8_t *)text, sizeof text);
 }
 
 void net_invite_format(char out[NET_INVITE_TEXT + 1], const uint8_t key[NET_INVITE_BYTES])
