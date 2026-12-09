@@ -73,6 +73,7 @@ static void test_look_tunnel(void)
 
 /* a shaded open road beside a tunnel's mouth (AL1 node 1596): the car on the ramp outside the mouth is never lifted above the open road's own light, whatever the time's mean (the road's
  * darkness there is shade, not the tunnel's: only a tunnel node reads it as being inside) */
+/* the open ramp in shade: the car's ratio is the lamps' gap at most below 1 and never above it (the road's shade is in the lane, not counted twice) */
 static void test_car_ramp_in_shade_is_not_lifted(void)
 {
     enum { N = 64 };
@@ -90,7 +91,8 @@ static void test_car_ramp_in_shade_is_not_lifted(void)
             for (uint32_t node = 14; node < 20; node++) {
                 float out[3];
                 light_synth_car_tunnel_match(&light, node, 1, MEANS[m], out);
-                CHECK(out[0] <= 1.0f + 1e-5f && out[1] <= 1.0f + 1e-5f && out[2] <= 1.0f + 1e-5f);
+                /* the lane carries the road's shade (ratio x lane is the car's light), so the ratio alone is what the car adds on the open ramp: at most the lamps' gap under 1, never above 1 */
+                for (int k = 0; k < 3; k++) CHECK(out[k] >= 0.8f && out[k] <= 1.0f + 1e-5f);
             }
         }
 }
