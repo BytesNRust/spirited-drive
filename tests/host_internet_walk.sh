@@ -72,7 +72,7 @@ grep -q "mark:host_mode=lan port=$base\$" "$log" || fail "the LAN race did not o
 grep -q "encrypted game could not start" "$log" && fail "the encrypted host did not start"
 grep -qaE '[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}' "$log" && fail "a key reached the log: $(grep -naoE '[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}' "$log" | head -2 | tr '\n' ' ')"
 [ "$(grep -c 'mark:net_back=exit' "$log")" -ge 2 ] || fail "a hosted race was not left"
-[ "$rc" = 0 ] || { fail "status $rc"; echo "GATE-LOG: host_internet_walk: $(grep -aoE 'input script: step [0-9]+ timed out(: [a-z_]+:[a-z_]+=?)?' "$log" | head -1)"; grep -aE 'mark:|input script|net' "$log" | tail -14 >&2; }
+[ "$rc" = 0 ] || { fail "status $rc"; echo "GATE-LOG: host_internet_walk: $(grep -aoE 'input script: step [0-9]+: WAIT [a-z_]+:[a-z_ =]{0,40} timed out after [0-9]+ s' "$log" | head -1)"; grep -aE 'mark:|input script|net' "$log" | tail -14 >&2; }
 
 [ "$failures" = 0 ] && echo "ok: the Host a race screen, the invitation, and back out"
 exit $((failures != 0))
