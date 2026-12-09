@@ -6,6 +6,7 @@
 #include "game/race/race_net_session.h"
 
 #include <stdio.h>
+#include <string.h>
 
 /* English, German; the three named ones as printf formats with one %s. The internet race's words (INVITE_PORT on) are
  * English in both columns until the game's translation is taken up as a whole. */
@@ -96,10 +97,10 @@ int net_check_lines(int german, NetPlatform platform, const char *version, const
     snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Rennen er\x94" "ffnet?" : "Is a race open?");
     snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Selbes Netzwerk?" : "Same network?");
     snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Kein G\x84ste-WLAN?" : "No guest Wi-Fi?");
-    snprintf(lines[n++], NET_CHECK_TEXT, "%s: %s", de ? "Version gleich" : "Same version", version);
     snprintf(lines[n++], NET_CHECK_TEXT, "%s: %d", de ? "Netzwerkversion" : "Network version", NET_PROTOCOL);
-    if (platform == NET_ON_MAC) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Mac: Lokales Netzwerk?" : "Mac: Local Network on?");
+    if (platform == NET_ON_MAC) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Lokales Netzwerk?" : "Local Network on?");
     if (platform == NET_ON_WINDOWS) snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Windows: privates Netzwerk?" : "Windows: private network?");
+    snprintf(lines[n++], NET_CHECK_TEXT, "%s: %s", de ? "Spielversion" : "Game Version", version);   /* informative: the versions need not match */
     if (address[0] != '\0') {
         snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "Deine Adresse" : "Your address");
         snprintf(lines[n++], NET_CHECK_TEXT, "%s", de ? "in diesem Netzwerk:" : "on this network:");
@@ -125,4 +126,19 @@ const char *net_text_banner(uint32_t at, const char *name, char *out, size_t siz
         return out;
     }
     return NULL;
+}
+
+size_t net_text_fit(const char *text, int max_w, NetTextWidth width, void *ctx)
+{
+    const size_t len = strlen(text);
+    if (width(ctx, text, len) <= max_w) return len;
+    size_t best = 0;
+    for (size_t i = 0; i < len; i++)
+        if (text[i] == ' ' && i > 0) {
+            if (width(ctx, text, i) > max_w) break;
+            best = i;
+        }
+    if (best != 0) return best;
+    const char *const space = strchr(text, ' ');
+    return space != NULL ? (size_t)(space - text) : len;
 }
