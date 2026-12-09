@@ -97,6 +97,41 @@ static void test_car_ramp_in_shade_is_not_lifted(void)
         }
 }
 
+/* the car going in at a mouth whose first tunnel node is lit by its row (0.78: the open road's shade ends there) between a shaded open node (0.34) and the dark inside (0.39): the ratio only falls going in, it does not rise at the mouth node (a share above 1 lifted it above both neighbours) */
+static void test_car_does_not_rise_at_the_mouth_node(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N] = { 0 }, data[N * TRACK_NODE_LIGHT_POINTS];
+    memset(tunnel + 20, 1, 21);   /* nodes 20..40 */
+    memset(data, 255, sizeof data);
+    static const uint8_t ROAD[] = { 87, 198, 139, 100 };   /* nodes 19, 20, 21, 22 on: 0.34, 0.78, 0.55, 0.39 */
+    for (int i = 0; i < 4; i++) {
+        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) data[(19 + i) * TRACK_NODE_LIGHT_POINTS + p] = ROAD[i];
+    }
+    for (int n = 23; n <= 40; n++) memset(data + n * TRACK_NODE_LIGHT_POINTS, 100, TRACK_NODE_LIGHT_POINTS);
+    uint8_t off[N];
+    memset(off, 1, sizeof off);   /* lamps 0, as the owner's AL1: no alternation to rise and fall by the node's parity */
+    TrackNodeLight light = { 0 };
+    uint8_t tone_id[N] = { 0 };
+    uint16_t tone_mask[N];
+    for (int n = 0; n < N; n++) tone_mask[n] = (1u << TRACK_NODE_LIGHT_POINTS) - 1u;
+    tone_id[20] = 1, tone_id[21] = 2, tone_id[22] = 3, tone_id[19] = 4;   /* (19 is the open road's step beside the mouth) */   /* the mouth's gradient: its first three steps (a third, a half, three quarters of the way in), which let the road's rows through by the clamp's own step */
+    light.nodes = N, light.tunnel = tunnel, light.lamps_off = off, light.data = data, light.look_set = 1, light.look_light = 67.0, light.look_cast[0] = light.look_cast[1] = light.look_cast[2] = 1.0f;
+    light.tone_id = tone_id, light.tone_mask = tone_mask, light.tone_count = 4;
+    for (int t = 0; t < 3; t++) light.tone[t] = (TrackNodeLightTone){ .look = 2, .blend = (uint8_t)(25 * (t + 1)), .own = 1, .light = 67.0f, .cast = { 1.0f, 1.0f, 1.0f } };
+    light.tone[3] = (TrackNodeLightTone){ .look = 3, .blend = 25, .share = 75, .own = 1, .light = 67.0f, .cast = { 1.0f, 1.0f, 1.0f } };
+    for (int match = 0; match <= 1; match++) {
+        float prev[3];
+        light_synth_car_tunnel_match(&light, 18, match, 1.0f, prev);
+        for (uint32_t node = 19; node <= 24; node++) {
+            float out[3];
+            light_synth_car_tunnel_match(&light, node, match, 1.0f, out);
+            CHECK(out[0] <= prev[0] + 1e-5f && out[0] <= 1.0f + 1e-5f);
+            prev[0] = out[0];
+        }
+    }
+}
+
 /* port (car_tunnel_match): the car's light in a tunnel with a look against the world's at the same tunnel_tone. The rows give a dimmed road (100 / 255) in the tunnel; level 0 is the 7-Nov
  * formula, 1 divides by the night's tint mean, takes full light's share (1.0) in place of the road's and keeps the lamp alternation soft: 1.0 under a lamp (even node), 0.75 between two (odd) */
 static void test_car_tunnel_match(void)
@@ -648,6 +683,7 @@ int main(void)
     test_look_tunnel();
     test_car_tunnel_match();
     test_car_ramp_in_shade_is_not_lifted();
+    test_car_does_not_rise_at_the_mouth_node();
     test_lamp_pattern_stays_inside();
     test_car_is_no_brighter_than_the_road();
     test_car_above_full_light_takes_the_excess();
