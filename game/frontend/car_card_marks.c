@@ -7,6 +7,7 @@
 #include "game/frontend/showcase_variants.h"
 #include "game/race/race_models.h"
 #include "game/frontend/ea_lib.h"
+#include "game/sys/palette.h"
 #include "game/sys/text.h"
 
 
@@ -19,7 +20,8 @@ static void box_fill(void *ctx, int32_t x0, int32_t y0, int32_t x1, int32_t y1, 
     int32_t w = 0, h = 0;
     uint8_t *const px = ea_picture_pixels(ea_screen(), &w, &h);
     if (px == NULL) return;
-    const uint8_t index = (uint8_t)ea_colour(rgb);
+    uint8_t scratch[768];
+    const uint8_t index = (uint8_t)palette_nearest(cg_card_palette(scratch), palette_usable(), rgb >> 16 & 0xff, rgb >> 8 & 0xff, rgb & 0xff);
     for (int32_t y = y0 < 0 ? 0 : y0; y <= y1 && y < h; y++)
         for (int32_t x = x0 < 0 ? 0 : x0; x <= x1 && x < w; x++) px[y * w + x] = index;
 }
@@ -81,6 +83,8 @@ void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t floor
     int model, chosen;
     char words[2][CARD_WORD_SIZE];
     const int count = badges(car, &model, &chosen, words);
+    uint8_t scratch[768];
+    (void)cg_card_palette(scratch);   /* the styles from the screen's palette: a card is drawn before the fade, after another screen's */
     text_select(TEXT_CREAM);   /* the card's cream, on the gradient */
     /* owner 2026-12-06: the colour's box and name on the left, ABS and TC in a column on the right (`right` is its last column) */
     int column = right + 1;   /* the column's left edge: the widest word's */

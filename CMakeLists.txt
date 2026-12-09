@@ -2634,6 +2634,12 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_text_no_rim PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_text_no_rim PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME text_no_rim COMMAND test_text_no_rim)
+    # whether the text styles were built from a palette (a card drawn before its fade builds them from its own)
+    add_executable(test_text_styles_match tests/input_swallow_stub.c tests/test_text_styles_match.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
+                   game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_text_styles_match PRIVATE tnfs_game SDL3::SDL3)
+    target_compile_options(test_text_styles_match PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME text_styles_match COMMAND test_text_styles_match)
     # the menus' labels: coverage blended over the picture (text_label.c draws through text.c)
     add_executable(test_text_label tests/input_swallow_stub.c tests/test_text_label.c game/sys/text_label.c game/sys/text.c game/sys/video.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)

@@ -36,6 +36,10 @@ int card_overlay_below(int is_car);
 enum { CARD_FIND_H = 24 };
 int card_overlay_find_below(const uint8_t *px, int stride, int rows, const uint8_t pal[768], int x, int y, int w, int h, int fallback, int *cap);
 
+/* the `below` and `cap` a card's gradient stands on: the player's car card always on CARD_BELOW_CAR and CARD_CAP_H, so its badges stand in one place on
+ * every car (the pictures' baked titles differ by a few rows); a baked title elsewhere (`baked`) found with card_overlay_find_below, the rest on the fallback */
+int card_overlay_below_of(int is_car, int baked, const uint8_t *px, int stride, int rows, const uint8_t pal[768], int x, int y, int w, int h, int *cap);
+
 /* the row the title's capitals end on */
 int card_overlay_base(int y, int h, int below);
 
