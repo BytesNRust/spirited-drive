@@ -62,13 +62,19 @@ static void column(Say say, int internet)
         words(net_text_of(say == SAY_NOT_PORT ? NET_TEXT_NOT_HOST_PORT : NET_TEXT_HOST_FAILED, 0), SAY_X, SAY_Y, TEXT_RED);
         return;
     }
-    if (!internet) return;
+    if (!internet) {   /* a LAN race: HOST IP is what a friend on the network joins with */
+        words(net_text_of(NET_TEXT_LAN_IP, 0), SAY_X, SAY_Y, TEXT_CREAM);
+        words(net_text_of(NET_TEXT_LAN_IP_WHO, 0), SAY_X, SAY_Y + SAY_LINE, TEXT_CREAM);
+        return;
+    }
     char to[64];
     snprintf(to, sizeof to, "UDP %d %s", port_of(1), net_text_of(NET_TEXT_FORWARD_TO, 0));
     words(net_text_of(NET_TEXT_FORWARD, 0), SAY_X, SAY_Y, TEXT_CREAM);
     words(to, SAY_X, SAY_Y + SAY_LINE, TEXT_CREAM);
     words(net_text_of(NET_TEXT_PUBLIC_IP, 0), SAY_X, SAY_Y + 3 * SAY_LINE, TEXT_CREAM);
     words(net_text_of(NET_TEXT_PUBLIC_IP_WHERE, 0), SAY_X, SAY_Y + 4 * SAY_LINE, TEXT_CREAM);
+    words(net_text_of(NET_TEXT_LAN_IP, 0), SAY_X, SAY_Y + 6 * SAY_LINE, TEXT_CREAM);   /* the screen's own HOST IP: the LAN one, for friends inside it */
+    words(net_text_of(NET_TEXT_LAN_IP_WHO, 0), SAY_X, SAY_Y + 7 * SAY_LINE, TEXT_CREAM);
 }
 
 static void draw_all(Glue *g, HostItem focus, int internet)

@@ -259,6 +259,7 @@ static uint16_t lan_port;       /* the port link_game_init bound: the LAN's race
 static int command_line_key;    /* link_game_host_key ran: every race is that encrypted one */
 static int command_line_port;   /* --net-port given: the internet race takes it too */
 static uint8_t internet_key[10];   /* Host a race's internet race (link_game_host_mode) */
+static int lan_hosted;   /* this machine hosts a LAN race (link_game_lan_hosted) */
 static int init_hooked, key_hooked;   /* the exit's key wipes are registered */
 static void forget_internet_key(void);
 
@@ -291,7 +292,8 @@ void link_game_host_key(const uint8_t key[10])
 
 static void kill_service(void *ctx);
 
-int link_game_inviting(void) { return L->rt.udp.host_key == internet_key && !command_line_key; }
+int link_game_inviting(void) { return (L->rt.udp.host_key == internet_key && !command_line_key) || lan_hosted; }
+void link_game_lan_hosted(int hosted) { lan_hosted = hosted; }
 int link_game_sealed_host(void) { return net_udp_service_sealed_host(&L->rt.udp); }
 uint16_t link_game_command_line_port(void) { return command_line_port ? lan_port : 0; }
 int link_game_command_line_key(void) { return command_line_key; }
@@ -308,6 +310,7 @@ int link_game_invitation(char *out, size_t n, int german)
     if (n == 0) return 0;
     out[0] = 0;
     if (!link_game_inviting()) return 0;
+    if (lan_hosted) return 1;   /* a LAN race has no key to show: the box says only that its address is copied */
     char text[NET_INVITE_TEXT + 1];
     net_invite_format(text, internet_key);
     snprintf(out, n, "%s %u   %s %s", net_text_of(NET_TEXT_INVITE_PORT, german), (unsigned)L->rt.udp.port, net_text_of(NET_TEXT_INVITE_KEY, german), text);
@@ -323,12 +326,14 @@ int link_game_invitation_line(char *out, size_t n)
     uint8_t ip[4];
     net_sock_local_ip(ip);
     if (ip[0] == 127) return 0;   /* no LAN address (the loopback's): a line with it would send a guest to itself */
-    net_invite_line(out, ip, L->rt.udp.port, internet_key);
+    if (lan_hosted) snprintf(out, n, "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], (unsigned)L->rt.udp.port);   /* no key to add */
+    else net_invite_line(out, ip, L->rt.udp.port, internet_key);
     return 1;
 }
 
 int link_game_host_mode(uint16_t port, const uint8_t *key)
 {
+    lan_hosted = 0;   /* a new choice of the way to host: the race hosted is only known once it is open (link_game_lan_hosted) */
     if (command_line_key) return 0;
     const uint16_t want = !command_line_port && port != 0 ? port : lan_port;   /* each type its own port; 0 the game's, --net-port always */
     const int same = key != NULL ? L->rt.udp.host_key == internet_key && memcmp(internet_key, key, sizeof internet_key) == 0

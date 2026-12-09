@@ -23,7 +23,8 @@ typedef enum {
     NET_TEXT_NOT_THERE_CHECK,
     /* the Host a race screen's (host_glue.h): English only, as the Join screen's */
     NET_TEXT_HOST_RACE, NET_TEXT_NOT_HOST_PORT, NET_TEXT_FORWARD, NET_TEXT_FORWARD_TO, NET_TEXT_PUBLIC_IP, NET_TEXT_PUBLIC_IP_WHERE,
-    NET_TEXT_INVITE_PORT, NET_TEXT_INVITE_KEY, NET_TEXT_INVITE_COPIED, NET_TEXT_INVITE_SEND,   /* an internet race's invitation */
+    NET_TEXT_LAN_IP, NET_TEXT_LAN_IP_WHO,   /* the HOST IP is the LAN one; who joins with it */
+    NET_TEXT_INVITE_PORT, NET_TEXT_INVITE_KEY, NET_TEXT_INVITE_COPIED,   /* an internet race's invitation */
     NET_TEXT_INVITE_BUTTON,   /* its button on Control Central, which shows it again */
     NET_TEXT_COUNT
 } NetText;

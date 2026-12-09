@@ -86,13 +86,14 @@ enum { LINK_INTERNET_PORT = 9496 };
  * first; one already open this way stays. 0, and nothing changed, when the command line's key (link_game_host_key) rules. */
 int link_game_host_mode(uint16_t port, const uint8_t *key);
 
-/* port: the internet race this machine hosts (link_game_host_mode's key): its invitation, "Port: N   Key: K", into `out` (n bytes);
+/* port: the race this machine hosts (an internet race's key, or a LAN race): its invitation, "Port: N   Key: K" (empty for a LAN race: no key), into `out` (n bytes);
  * 0, and `out` empty, when no such race is hosted. The caller wipes it (crypto_wipe) when done. */
 int link_game_invitation(char *out, size_t n, int german);
 /* port: the same race's address line for a guest to paste, "a.b.c.d:port#KEY" (this machine's LAN address, the race's port and key), into `out`
  * (NET_INVITE_LINE + 1 bytes); 0, and `out` empty, when no such race is hosted. The caller wipes it. */
 int link_game_invitation_line(char *out, size_t n);
 int link_game_inviting(void);   /* 1 when link_game_invitation has one */
+void link_game_lan_hosted(int hosted);   /* port: Host a race opened a LAN race (1): its address line and "Port: N" are the invitation, no key; link_game_host_mode ends it */
 int link_game_sealed_host(void);   /* 1 when the open drivers all host an encrypted game (net_udp_service_sealed_host) */
 uint16_t link_game_command_line_port(void);   /* --net-port's port (link_game_init's), 0 when not given */
 int link_game_command_line_key(void);         /* 1 when the command line's key (link_game_host_key) rules every race */

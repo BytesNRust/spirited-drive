@@ -28,7 +28,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TOLD = 300, WHOLE = 256, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
+enum { TOLD = 300, INVITE_TIME = 900,   /* the invitation stays three times as long: the host reads it and goes to a chat to paste */
+        WHOLE = 256, WORD_X = 8, WORD_UP = 40, SUB_UP = 22 };
 /* under the chosen tile, and in the empty games box */
 enum { INFO_X = 21, INFO_Y = 264, INFO_FIRST = 286, INFO_LINE = 18, INFO_NAMES = 8, STATUS_X = 0x18b, STATUS_Y = 0xb5 };
 enum { BOX_STRIP_X = 3, BOX_STRIP_W = 20, BOX_STRIP_Y = 8, BOX_STRIP_H = 198, BOX_BORDER_X = 25, BOX_BORDER_Y = 22, BOX_BORDER_W = 66 };
@@ -365,11 +366,12 @@ void menu_glue_invitation(void *ctx)
     char address[NET_INVITE_LINE + 1];   /* what a guest pastes in its IP field: IP:PORT#KEY, the box shows the port and the key apart */
     const int copied = link_game_invitation_line(address, sizeof address) && platform_set_clipboard_text(address);
     crypto_wipe(address, sizeof address);
-    snprintf(told, sizeof told, "%s\n%s\n%s", line, net_text_of(copied ? NET_TEXT_INVITE_COPIED : NET_TEXT_NO_CLIPBOARD, german),
-             net_text_of(NET_TEXT_INVITE_SEND, german));
+    const char *const said = net_text_of(copied ? NET_TEXT_INVITE_COPIED : NET_TEXT_NO_CLIPBOARD, german);
+    if (line[0] != 0) snprintf(told, sizeof told, "%s\n%s", line, said);   /* an internet race: its port and key, which the host may need to send apart */
+    else snprintf(told, sizeof told, "%s", said);
     port_log("mark:invitation copied=%d\n", copied);
     pointer_forget_presses();
-    menu_glue_banner_wait_secret(ctx, told, TOLD, "(the invitation)");
+    menu_glue_banner_wait_secret(ctx, told, INVITE_TIME, "(the invitation)");
     crypto_wipe(line, sizeof line), crypto_wipe(told, sizeof told);
 }
 
@@ -399,6 +401,12 @@ static int32_t host_open(void *ctx, int internet, uint16_t port)
     crypto_wipe(key, sizeof key);
     link_picked_name("");
     if (!told_try("host", link_host(frontend_player_name) != 0 ? "ok" : "host_failed", NULL)) return 0;
+    if (!internet) {   /* a LAN race: IP:PORT on the clipboard, just in case, said nowhere (INVITE... on Control Central shows it) */
+        char address[NET_INVITE_LINE + 1];
+        link_game_lan_hosted(1);
+        const int copied = link_game_invitation_line(address, sizeof address) && platform_set_clipboard_text(address);
+        port_log("mark:lan_address copied=%d\n", copied);
+    }
     return link_game.rt.udp.port;   /* the port bound: --net-port's, when given */
 }
 
