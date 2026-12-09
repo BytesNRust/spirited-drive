@@ -1,4 +1,5 @@
 #include "game/frontend/text_entry.h"
+#include "game/frontend/pad_keyboard_input.h"
 
 #include <string.h>
 
@@ -17,7 +18,7 @@ static void settle(TextEntryState *st, const TextEntryOps *o)
  * screen is put before the pointer is hidden, while blinking after, and the cursor taken away (blinking 2) serves
  * the music once more before the flip. */
 static void put(const TextEntryOps *o, const TextEntryState *st, int32_t box, int32_t under, const char *text,
-                int32_t x, int32_t left, int32_t top, int blinking)
+                int32_t x, int32_t left, int32_t top, int blinking, const PadKb *kb)
 {
     o->select(o->ctx, box);
     o->music(o->ctx);
@@ -33,6 +34,7 @@ static void put(const TextEntryOps *o, const TextEntryState *st, int32_t box, in
     else o->pointer_hide(o->ctx), o->music(o->ctx);
     o->show(o->ctx, o->picture_shape(o->ctx, box), left, top);
     if (blinking == 2) o->music(o->ctx);
+    if (kb != NULL) o->pad_kb->draw(o->ctx, kb);   /* port: the pad keyboard over the screen, before it is shown */
     o->flip(o->ctx);
 }
 
@@ -44,6 +46,18 @@ static void cursor_of(char *cursor, const char *typed)
 
 /* 004920ac: the C library's isalnum, ASCII only */
 static int alnum(uint8_t c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
+
+/* port: the key the pad keyboard's event stands for (the keyboard's own codes) */
+static int16_t pad_key(PadKbEvent e)
+{
+    switch (e.kind) {
+    case PADKB_CHAR: return (int16_t)e.cp;
+    case PADKB_BACKSPACE: return BACKSPACE;
+    case PADKB_ENTER: return ENTER;
+    case PADKB_ESCAPE: return ESCAPE;
+    default: return 0;
+    }
+}
 
 static int has_alnum(const char *typed, int16_t n)
 {
@@ -104,6 +118,15 @@ int32_t text_entry_edit(char *text, int32_t max, int32_t x, int32_t y, int32_t f
     ops->select_default(ops->ctx);
     ops->blit_own(ops->ctx, ops->picture_shape(ops->ctx, st->screen));
     ops->show(ops->ctx, ops->picture_shape(ops->ctx, box), left, top);
+    PadKb pad_kb;
+    PadKbInput pad_in;
+    const PadKb *kb = NULL;   /* port: the pad keyboard, when the last input was a pad's */
+    if (ops->pad_kb != NULL && ops->pad_kb->active(ops->ctx)) {
+        padkb_open(&pad_kb, PADKB_NAME, (int)n);
+        padkb_input_open(&pad_in, ops->pad_kb->pad_mask(ops->ctx));
+        kb = &pad_kb;
+        ops->pad_kb->draw(ops->ctx, kb);
+    }
     ops->flip(ops->ctx);
     settle(st, ops);
     ops->drain(ops->ctx);
@@ -118,6 +141,17 @@ int32_t text_entry_edit(char *text, int32_t max, int32_t x, int32_t y, int32_t f
         if (st->joystick_key == 0) pad_armed = 1;
         else if (!pad_armed) st->joystick_key = 0;
         k = (int16_t)ops->key_read(ops->ctx);
+        int redraw = 0;
+        if (kb != NULL) {
+            st->joystick_key = 0;   /* port: the keyboard's own buttons say what the pad does; a button is no Enter here */
+            if (k != 0) kb = NULL;   /* a key pressed: the keyboard goes, the pad's buttons are the menus' again */
+        }
+        if (kb != NULL) {
+            const int was_shift = pad_kb.shift;
+            const PadKbPoll p = padkb_poll(&pad_kb, &pad_in, ops->pad_kb->pad_mask(ops->ctx), ops->pad_kb->now_ms(ops->ctx));
+            redraw = p.moved || pad_kb.shift != was_shift;   /* a typed key redraws anyway */
+            k = pad_key(p.event);
+        }
         if (k == 0) {
             if (st->joystick_key == ESCAPE) k = ESCAPE;   /* port (menu_pad_cancel): the pad's cancel */
             else if (st->buttons == LEFT_BUTTON || st->joystick_key != 0) k = ENTER;
@@ -127,10 +161,14 @@ int32_t text_entry_edit(char *text, int32_t max, int32_t x, int32_t y, int32_t f
         }
         if (k == ENTER && !has_alnum(typed, n)) k = 0;
         if (k == 0) {
+            if (redraw) {   /* port: the cursor moved on the pad keyboard */
+                put(ops, st, box, under, blink ? cursor : typed, half - w / 2, left, top, 0, kb);
+                continue;
+            }
             sum += ops->ticks(ops->ctx);
             if ((int16_t)sum < BLINK) continue;
             blink ^= 1;
-            put(ops, st, box, under, blink ? cursor : typed, half - w / 2, left, top, blink ? 1 : 2);
+            put(ops, st, box, under, blink ? cursor : typed, half - w / 2, left, top, blink ? 1 : 2, kb);
             sum = 0;
             continue;
         }
@@ -149,7 +187,7 @@ int32_t text_entry_edit(char *text, int32_t max, int32_t x, int32_t y, int32_t f
         }
         w = (int16_t)ops->text_width(ops->ctx, typed);
         cursor_of(cursor, typed);
-        put(ops, st, box, under, typed, half - w / 2, left, top, 0);
+        put(ops, st, box, under, typed, half - w / 2, left, top, 0, kb);
         ops->ticks(ops->ctx);
     }
     if (k == ENTER) strncpy(text, typed, (size_t)(most + 1));

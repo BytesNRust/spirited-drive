@@ -5,6 +5,7 @@
 #define TNFS_PAD_KEYBOARD_INPUT_H
 
 #include "game/frontend/pad_keyboard.h"
+#include "game/sys/control_map.h"
 
 enum {
     PADKB_PAD_A = 1u << 0, PADKB_PAD_B = 1u << 1, PADKB_PAD_X = 1u << 2, PADKB_PAD_Y = 1u << 3,
@@ -22,6 +23,10 @@ typedef struct {
     PadKbEvent event;   /* the button just pressed, PADKB_NONE when none */
     int moved;          /* 1 when the cursor moved */
 } PadKbPoll;
+
+/* The mask of an SDL gamepad as it is now (buttons by SDL_GamepadButton, the left stick and D-pad as directions, the triggers past a third of their
+ * travel); 0 for a device that is not a gamepad. */
+uint32_t padkb_mask_of_raw(const RawPad *raw);
 
 /* `held`: the mask of the buttons down as the keyboard opens. */
 void padkb_input_open(PadKbInput *in, uint32_t held);

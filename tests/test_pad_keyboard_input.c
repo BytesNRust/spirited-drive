@@ -98,6 +98,24 @@ static void test_the_button_events_match_the_keyboard(void)
     CHECK_EQ_INT(k.shift, 1);
 }
 
+static void test_a_gamepad_becomes_a_mask(void)
+{
+    RawPad r = { 0 };
+    CHECK_EQ_INT((int)padkb_mask_of_raw(&r), 0);   /* not a gamepad */
+    r.gamepad = 1, r.buttons = 15, r.axes = 6;
+    CHECK_EQ_INT((int)padkb_mask_of_raw(&r), 0);
+    r.button[0] = 1, r.button[2] = 1, r.button[6] = 1, r.button[14] = 1;   /* south, west, start, D-pad right */
+    CHECK_EQ_INT((int)padkb_mask_of_raw(&r), (int)(PADKB_PAD_A | PADKB_PAD_X | PADKB_PAD_START | PADKB_PAD_RIGHT));
+    RawPad s = { 0 };
+    s.gamepad = 1, s.buttons = 15, s.axes = 6;
+    s.axis[1] = -20000, s.axis[4] = 20000;   /* the stick up, the left trigger */
+    CHECK_EQ_INT((int)padkb_mask_of_raw(&s), (int)(PADKB_PAD_UP | PADKB_PAD_LT));
+    s.axis[1] = 8000, s.axis[4] = 3000;   /* a nudge and a touch: neither */
+    CHECK_EQ_INT((int)padkb_mask_of_raw(&s), 0);
+    s.buttons = 4, s.button[14] = 1;   /* a button past the device's count is ignored */
+    CHECK_EQ_INT((int)padkb_mask_of_raw(&s), 0);
+}
+
 int main(void)
 {
     test_a_button_held_at_opening_is_ignored_until_let_go();
@@ -106,5 +124,6 @@ int main(void)
     test_the_dpad_moves_the_cursor_and_repeats();
     test_the_dpad_held_at_opening_still_moves();
     test_the_button_events_match_the_keyboard();
+    test_a_gamepad_becomes_a_mask();
     TEST_REPORT();
 }

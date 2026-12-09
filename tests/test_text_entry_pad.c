@@ -1,6 +1,7 @@
 /* The name field (text_entry_edit, 004626d0) and a pad: a button of the menus' joystick (0043d4c0's key, 0x20 or 0xd)
  * accepts the box with the name typed so far, as Enter does, and a button already down when the box opens does
  * nothing until it has been let go (a press must be fresh: the click that opened the box must not close it). */
+#include "game/frontend/pad_keyboard_input.h"
 #include "game/frontend/text_entry.h"
 #include "test.h"
 
@@ -13,6 +14,8 @@ typedef struct {
     int32_t pad[STEPS];  /* the joystick key at the loop's iteration i (0 past the end) */
     int32_t key[STEPS];  /* the key the box reads at iteration i */
     int polls, reads;
+    uint32_t mask[STEPS];  /* the pad keyboard's mask at its poll i */
+    int masks, drawn, active;
 } Fake;
 
 static int32_t width(void *c, const char *t) { (void)c; return (int32_t)strlen(t) * 8; }
@@ -49,7 +52,28 @@ static int32_t run(Fake *f, char *text)
     TextEntryState st = { 1, 0, 0, 0 };
     f->st = &st;
     const TextEntryOps ops = { width, pic_new, pic_shape, sel, none, none, grab, none, blit, blit_own, show, style,
-                               shadowed, pending, none, none, buttons, joy, key_read, ticks, pic_free, none, none, f };
+                               shadowed, pending, none, none, buttons, joy, key_read, ticks, pic_free, none, none, f, NULL };
+    return text_entry_edit(text, 8, 0x140, 0xe6, 1, 0, &st, &ops);
+}
+
+static int kb_active(void *c) { return ((Fake *)c)->active; }
+static uint32_t kb_mask(void *c)
+{
+    Fake *f = c;
+    const uint32_t m = f->masks < STEPS ? f->mask[f->masks] : 0;
+    f->masks++;
+    return m;
+}
+static uint32_t kb_now(void *c) { (void)c; return 1000; }
+static void kb_draw(void *c, const PadKb *k) { (void)k; ((Fake *)c)->drawn++; }
+static const TextEntryPadKb KB = { kb_active, kb_mask, kb_now, kb_draw };
+
+static int32_t run_kb(Fake *f, char *text)
+{
+    TextEntryState st = { 1, 0, 0, 0 };
+    f->st = &st;
+    const TextEntryOps ops = { width, pic_new, pic_shape, sel, none, none, grab, none, blit, blit_own, show, style,
+                               shadowed, pending, none, none, buttons, joy, key_read, ticks, pic_free, none, none, f, &KB };
     return text_entry_edit(text, 8, 0x140, 0xe6, 1, 0, &st, &ops);
 }
 
@@ -111,6 +135,32 @@ int main(void)
     text[0] = 0;
     CHECK_EQ_INT(run(&f, text), 0);
     CHECK_EQ_INT(f.polls, 3);
+
+    /* the pad keyboard: it draws; a menu button (joystick_key) no longer accepts; A types a character, START accepts the name */
+    memset(&f, 0, sizeof f);
+    f.active = 1;
+    f.pad[2] = PAD_BUTTON;
+    f.mask[1] = PADKB_PAD_A;
+    f.mask[3] = PADKB_PAD_START;
+    strcpy(text, "AB");
+    CHECK_EQ_INT(run_kb(&f, text), 1);
+    CHECK_EQ_INT((int)strlen(text), 3);
+    CHECK(f.drawn > 0);
+
+    /* B cancels, the name kept */
+    memset(&f, 0, sizeof f);
+    f.active = 1;
+    f.mask[1] = PADKB_PAD_B;
+    strcpy(text, "AB");
+    CHECK_EQ_INT(run_kb(&f, text), 0);
+    CHECK(strcmp(text, "AB") == 0);
+
+    /* a keyboard that is not active (the keys were the last input): the box as it was, no mask read */
+    memset(&f, 0, sizeof f);
+    f.key[2] = ENTER;
+    strcpy(text, "AB");
+    CHECK_EQ_INT(run_kb(&f, text), 1);
+    CHECK_EQ_INT(f.masks, 0);
 
     return TEST_REPORT();
 }
