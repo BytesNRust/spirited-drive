@@ -38,7 +38,7 @@ case " ${HOST_INTERNET_ARGS:-} " in *" --german "*) yes=J ;; esac
 # read and lost (300 ms lost a DOWN on a loaded runner under ASan; then ENTER turned INTERNET back to LAN). The title's 5 s hold is cut by a LEFT when Game
 # Mode has not come 1 s on (a LEFT does nothing there). The race's screen takes its Escape a while after its mark: a second Escape goes 3 s on
 # if the yes/no box has not come, and the box's answer goes on the box's own mark (the box drains a key sent before it)
-leave="1000:ESC,0:ELSE:ESC:3,0:WAIT:mark:yes_no:60,1000:$yes,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
+leave="1000:ESC,0:WAIT:mark:yes_no:60,1000:$yes,0:WAIT:mark:net_back=exit:60"   # the race's screen left: back on the Multiplayer screen
 
 s="0:ESC,0:WAIT:mark:movie=:60,500:ESC,0:WAIT:mark:screen=title:20,0:ELSE:LEFT:1,0:WAIT:mark:screen=game_mode:60,1500:DOWN,1000:ENTER,0:WAIT:mark:screen=name_box:60,500:ENTER,0:WAIT:mark:screen=network:60"
 # The Multiplayer screen and the Host a race screen log mark:keys_up once they have read no key down (as they open, after a dialog or a journey,

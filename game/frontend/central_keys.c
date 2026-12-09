@@ -247,6 +247,20 @@ static void escape(CentralRun *r)
     if (st->lost != 0) *st->link_lost = 1;
 }
 
+void central_intro_key(CentralRun *r)
+{
+    const ControlCentralOps *o = r->ops;
+    const int16_t key = (int16_t)o->key(o->ctx);
+    if (r->intro_key == 0) r->intro_key = key;
+}
+
+int16_t central_first_key(CentralRun *r, int16_t key)
+{
+    const int16_t kept = r->intro_key;
+    r->intro_key = 0;
+    return key != 0 ? key : kept;
+}
+
 void central_keys(CentralRun *r, int16_t key)
 {
     ControlCentralState *st = r->st;
