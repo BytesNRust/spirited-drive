@@ -1585,7 +1585,15 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     set_tests_properties(net_link_sim PROPERTIES TIMEOUT 300)
     # every mutable variable it keeps is swapped per machine or shared on purpose (tests/support/link_sim_shared.txt), read from its dead-stripped link
     # map: the variables the link flow reaches. macOS's linker (ld64) only: GNU ld names a static in its map only with -fdata-sections
-    if(APPLE AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")
+    # port: both checks below name each static variable; clang on arm64 merges a file's statics into one __MergedGlobals (its GlobalMerge pass) and
+    # labels sections ltmpN, so on arm64 they would see neither. What they check is the source's variables, the same on every machine: Linux runs
+    # link_node_parts, an Intel Mac both. Off where the target is arm64 (an Apple Silicon Mac, or a universal build), the game's flags untouched.
+    set(link_parts_named ON)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND (CMAKE_OSX_ARCHITECTURES MATCHES "arm64"
+       OR (NOT CMAKE_OSX_ARCHITECTURES AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")))
+        set(link_parts_named OFF)
+    endif()
+    if(APPLE AND link_parts_named AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_FOUND)
             target_link_options(test_net_link_sim PRIVATE -Wl,-dead_strip -Wl,-map,${CMAKE_BINARY_DIR}/test_net_link_sim.map)
@@ -1604,7 +1612,7 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
         endforeach()
     endforeach()
     # the link layer's mutable variables are those its tables list (game/frontend/link_node.h), in the objects the game links; not under the sanitizers
-    if(UNIX AND CMAKE_OBJDUMP AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")
+    if(UNIX AND CMAKE_OBJDUMP AND link_parts_named AND NOT CMAKE_C_FLAGS MATCHES "-fsanitize")
         add_test(NAME link_node_parts COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_node_parts.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR} ${CMAKE_OBJDUMP})
         set_tests_properties(link_node_parts PROPERTIES TIMEOUT 60)
     endif()
