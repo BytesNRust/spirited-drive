@@ -6,6 +6,7 @@
 #include "game/frontend/addr_box.h"
 #include "game/frontend/ea_lib.h"
 #include "game/frontend/net_texts.h"
+#include "game/frontend/pad_keyboard_input.h"
 #include "game/frontend/edition_name_box.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/menu_glue.h"
@@ -162,13 +163,24 @@ static uint32_t typed(void *ctx)
 
 static size_t clipboard(void *ctx, char *out, size_t n) { (void)ctx; return platform_get_clipboard_text(out, n); }
 
+/* port (pad-only play): the pad keyboard under the box when the last input was a pad's, read from the first gamepad */
+static int pad_active(void *ctx) { (void)ctx; return platform_last_input_pad(); }
+static uint32_t pad_mask(void *ctx)
+{
+    (void)ctx;
+    RawPad raw;
+    return platform_joy_count() > 0 && platform_joy_raw(0, &raw) ? padkb_mask_of_raw(&raw) : 0;
+}
+static uint32_t pad_now(void *ctx) { (void)ctx; return platform_ticks_ms(); }
+static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now };
+
 int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
 {
     Dialog d;
     const ContentDialogOps o = open_dialog(&d, "address");
     const int german = resource_german();
     const AddrBoxOps ops = { &o, typed, clipboard, net_text_of(NET_TEXT_ADDRESS_TITLE, german),
-                             net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL, NULL };
+                             net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL, NULL, &PAD, PADKB_ADDRESS };
     while (typed(NULL) != 0) {}   /* the Enter or the A that opened it is not the field's */
     const int taken = addr_box(&ops, start, out);
     free(d.kept);
@@ -181,7 +193,8 @@ int32_t glue_field_box(const char *mark, const char *title, const char *refused,
     Dialog d;
     const ContentDialogOps o = open_dialog(&d, mark);
     char out[NET_ADDRESS_TEXT];
-    const AddrBoxOps ops = { &o, typed, clipboard, title, refused, net_text_of(NET_TEXT_NO_CLIPBOARD, resource_german()), ctx, take };
+    const AddrBoxOps ops = { &o, typed, clipboard, title, refused, net_text_of(NET_TEXT_NO_CLIPBOARD, resource_german()), ctx, take, &PAD,
+                             strcmp(mark, "key") == 0 ? PADKB_KEY : PADKB_ADDRESS };
     while (typed(NULL) != 0) {}   /* the Enter or the click's key that opened it is not the field's */
     const int taken = addr_box(&ops, start, out);
     crypto_wipe(out, sizeof out);   /* the field's own take keeps what it needs */
