@@ -262,21 +262,19 @@ static void test_a_link_games_card_shows_what_will_be_raced(void)
     CHECK(c.reverse == 0 && c.weather == 2 && c.light_time == 0 && c.lunar == 0 && c.laps == 8);
 }
 
-/* owner 2026-12-05: the player car card's badges (car_card_words): ABS OFF only when ABS is turned off (its default is on), TC ON only when
- * traction control is turned on (its default is off); a car that does not offer one (2) says nothing of it */
+/* owner 2026-12-09: the player car card always has both badges, "ABS: ON|OFF|N/A" and "TC: ON|OFF|N/A" (cg_setup_get_for's 0 on, 1 off, 2 not offered),
+ * ABS first */
 static void test_the_car_card_words(void)
 {
     char w[2][CARD_WORD_SIZE];
-    CHECK_EQ_INT(car_card_words(0, 1, w), 0);   /* the defaults: nothing */
-    CHECK_EQ_INT(car_card_words(1, 1, w), 1);
-    CHECK(strcmp(w[0], "ABS OFF") == 0);
-    CHECK_EQ_INT(car_card_words(0, 0, w), 1);
-    CHECK(strcmp(w[0], "TC ON") == 0);
+    CHECK_EQ_INT(car_card_words(0, 1, w), 2);
+    CHECK(strcmp(w[0], "ABS: ON") == 0 && strcmp(w[1], "TC: OFF") == 0);   /* the defaults */
     CHECK_EQ_INT(car_card_words(1, 0, w), 2);
-    CHECK(strcmp(w[0], "ABS OFF") == 0 && strcmp(w[1], "TC ON") == 0);
-    CHECK_EQ_INT(car_card_words(2, 2, w), 0);   /* not offered */
-    CHECK_EQ_INT(car_card_words(2, 0, w), 1);
-    CHECK(strcmp(w[0], "TC ON") == 0);
+    CHECK(strcmp(w[0], "ABS: OFF") == 0 && strcmp(w[1], "TC: ON") == 0);
+    CHECK_EQ_INT(car_card_words(2, 2, w), 2);   /* not offered: still said */
+    CHECK(strcmp(w[0], "ABS: N/A") == 0 && strcmp(w[1], "TC: N/A") == 0);
+    CHECK_EQ_INT(car_card_words(2, 0, w), 2);
+    CHECK(strcmp(w[0], "ABS: N/A") == 0 && strcmp(w[1], "TC: ON") == 0);
 }
 
 static int six_a_letter(const char *s) { return (int)strlen(s) * 6; }

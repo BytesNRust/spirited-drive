@@ -80,10 +80,10 @@ uint8_t *card_word_wiped(const uint8_t *mirror, const uint8_t *normal)
 
 int car_card_words(int abs, int traction, char words[2][CARD_WORD_SIZE])
 {
-    int count = 0;
-    if (abs == 1) snprintf(words[count++], CARD_WORD_SIZE, "ABS OFF");
-    if (traction == 0) snprintf(words[count++], CARD_WORD_SIZE, "TC ON");
-    return count;
+    static const char *const STATE[] = { "ON", "OFF", "N/A" };
+    snprintf(words[0], CARD_WORD_SIZE, "ABS: %s", STATE[abs >= 0 && abs <= 2 ? abs : 2]);
+    snprintf(words[1], CARD_WORD_SIZE, "TC: %s", STATE[traction >= 0 && traction <= 2 ? traction : 2]);
+    return 2;
 }
 
 void car_card_colour_name(const char *name, int max_w, int (*measure)(const char *s), char *out, size_t size)

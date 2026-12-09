@@ -1,5 +1,6 @@
 /* port (dep120): see warrior_page.h. */
 #include "game/frontend/warrior_page.h"
+#include "game/race/car_paint.h"
 #include "game/sys/port_extras.h"
 
 #include <stdio.h>
@@ -46,7 +47,7 @@ void warrior_page_colours(CarPieceCard *c, GalleryState *s, const CarPaint *pain
     const int offered = count > 0 && paints != NULL;
     c->info.paint_count = offered ? count : 1;
     for (int k = 0; k < c->info.paint_count; k++) {
-        snprintf(c->info.paints[k].name, sizeof c->info.paints[k].name, "%.*s", (int)sizeof c->info.paints[k].name - 1, offered ? paints[k].name : "Purple");
+        snprintf(c->info.paints[k].name, sizeof c->info.paints[k].name, "%.*s", (int)sizeof c->info.paints[k].name - 1, offered ? paints[k].name : car_paint_default_name(CAR_PAINT_WARRIOR));
         memcpy(c->info.paints[k].rgb, offered ? paints[k].rgb : PURPLE, 3);
     }
     s->fixed = !offered;

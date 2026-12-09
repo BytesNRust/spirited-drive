@@ -1,10 +1,11 @@
-/* port (owner 2026-12-05): Restomod's player car card's badges in Control Central, as the track card's words (card_marks.h): what the player set on the
- * car that differs from its defaults, in the small yellow text over the card's top left, one line each: "ABS OFF", "TC ON", and the colour: the colour
+/* port (owner 2026-12-05): Restomod's player car card's badges in Control Central, as the track card's words (card_marks.h): always all three (owner
+ * 2026-12-09), in the small yellow text over the card's top left, "ABS: ON", "TC: OFF" (N/A when the car has none), and the colour: the colour
  * selector's own box (the showcase's SETUP panel: 20x12, a black outline, the colour inside, a gap of 6) and the colour's name after it. */
 #include "game/frontend/card_marks.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/gallery_layout.h"
 #include "game/frontend/showcase_variants.h"
+#include "game/race/car_paint.h"
 #include "game/race/race_models.h"
 #include "game/frontend/ea_lib.h"
 #include "game/sys/palette.h"
@@ -31,7 +32,15 @@ static void swatch(int model, int x, int y)
 {
     box_fill(NULL, x, y, x + GL_SETUP_PREVIEW_W - 1, y + GL_SETUP_PREVIEW_H - 1, 0x000000);
     const CarVariantCanvas canvas = { NULL, box_fill, x + 1, y + 1, x + GL_SETUP_PREVIEW_W - 2, y + GL_SETUP_PREVIEW_H - 2 };
-    car_variant_draw(showcase_variants, showcase_variant_count, model, &canvas);
+    if (car_variant_draw(showcase_variants, showcase_variant_count, model, &canvas)) return;
+    const uint8_t *own = car_paint_default(model);   /* no colour on offer (Car colours off): the car's own */
+    if (own != NULL) box_fill(NULL, canvas.x0, canvas.y0, canvas.x1, canvas.y1, own[0] << 16 | own[1] << 8 | own[2]);
+}
+
+/* owner 2026-12-09: the colour is always on the card, the car's own when none is chosen or on offer; only a car with neither a choice nor a colour of its own has none */
+static int colour_shown(int model)
+{
+    return car_variant_choices(showcase_variants, showcase_variant_count, model) > 1 || car_paint_default(model) != NULL;
 }
 
 /* the row a badge line's text starts on so its letters' last row is `lines_below` lines above the lowest allowed one (owner 2026-12-06: the badges
@@ -57,7 +66,7 @@ int cg_mark_x_right(const char *word, int right)
 
 static int name_width(const char *s) { return text_width_scaled(s, 1, 2); }
 
-/* the badges now: ABS and TC words, and the colour chosen (0: the car's own) */
+/* the badges now: the ABS and TC words (always both), and the colour chosen (0: the car's own) */
 static int badges(int car, int *model, int *chosen, char words[2][CARD_WORD_SIZE])
 {
     int transmission, abs, traction;
@@ -74,7 +83,7 @@ void cg_car_card_sides(int car, int *left, int *right)
     int model, chosen;
     char words[2][CARD_WORD_SIZE];
     *right = badges(car, &model, &chosen, words);
-    *left = car_variant_choices(showcase_variants, showcase_variant_count, model) > 1 ? 2 : 0;
+    *left = colour_shown(model) ? 2 : 0;
 }
 
 void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t floor_row)
@@ -93,7 +102,7 @@ void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t floor
         text_draw_smooth(words[i], x, cg_mark_line_y(floor_row, count - 1 - i), 1, 2);
         if (x < column) column = x;
     }
-    if (car_variant_choices(showcase_variants, showcase_variant_count, model) > 1) {   /* owner 2026-12-09: the colour always, the car's own too */
+    if (colour_shown(model)) {
         char name[CAR_CARD_NAME_MAX + 8];
         const int name_x = left + GL_SETUP_PREVIEW_W + GL_SETUP_CHOICE_GAP;
         car_card_colour_name(showcase_variant_name(model, chosen), column - GL_SETUP_CHOICE_GAP - name_x, name_width, name, sizeof name);

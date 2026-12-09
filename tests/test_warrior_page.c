@@ -70,7 +70,7 @@ static void colours(void)
     c.skins = 1;
     warrior_page_colours(&c, &s, TWO, 0, PAINT_CATALOGUE);
     CHECK_EQ_INT(c.info.paint_count, 1);
-    CHECK(strcmp(c.info.paints[0].name, "Purple") == 0 && s.fixed == 1 && s.paint == 1);
+    CHECK(strcmp(c.info.paints[0].name, "Phantom Purple") == 0 && s.fixed == 1 && s.paint == 1);
     memset(&c, 0, sizeof c), memset(&s, 0, sizeof s);
     c.skins = 1;
     warrior_page_colours(&c, &s, TWO, 2, PAINT_CATALOGUE + 1);

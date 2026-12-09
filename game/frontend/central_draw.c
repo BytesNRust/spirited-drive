@@ -264,7 +264,7 @@ void central_car_art(CentralRun *r)
 {
     enum { X = 21, Y = 114, W = 309, H = 166, MARKS_LEFT = X + CARD_MARK_GAP, MARKS_RIGHT = X + W - 1 - CARD_MARK_GAP };
     car_card(r);
-    if (!restomod_card(r) || !(named(*r->st->player_car) || car_registry_is_added(*r->st->player_car))) return;
+    if (!restomod_card(r) || !(named(*r->st->player_car) || car_registry_is_added(*r->st->player_car) || warrior_named(r, *r->st->player_car))) return;
     const int floor_row = overlay(r, X, Y, W, H, CARD_OF_CAR, *r->st->player_car);
     if (r->ops->car_marks != NULL && badges_on(r)) r->ops->car_marks(r->ops->ctx, *r->st->player_car, MARKS_LEFT, MARKS_RIGHT, floor_row);
 }
