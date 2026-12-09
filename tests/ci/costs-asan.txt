@@ -1006,3 +1006,6 @@
 0.1 replay_controls_pad
 0.1 pad_race_menu_key
 0.1 central_intro_key
+14.1 editor_ui_io
+14.4 editor_ui_io_light
+0.3 linux_user_dirs
