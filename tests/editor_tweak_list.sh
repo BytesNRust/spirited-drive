@@ -121,14 +121,14 @@ grep -q '^tweak row: Jetta | traffic | - | from the old workspace' "$work/log" |
 [ -f "$work/old/ws/tweaks/jetta-tweak/mod.ini" ] || fail "opening the old workspace's Jetta made no tweak"
 diff -r "$work/old/cars" "$work/old/cars.before" >/dev/null 2>&1 || fail "opening the old workspace's car changed its folder"
 
-# dep120: the Warrior, which the game has no masks for: its tweak starts from draft masks, and Apply puts them in a new car_masks/Traffc; no colour goes into the table
-[ ! -e "$work/r/data/car_masks/Traffc" ] || fail "the repo copy has Warrior masks before Apply"
+# dep120: the Warrior, which has the owner's masks in the game now: its tweak starts from them, and Apply leaves car_masks/Traffc as it is; no colour goes into the table
+[ -f "$work/r/data/car_masks/Traffc/side_mask.png" ] || fail "the repo copy has no Warrior masks before Apply"
 cp "$work/r/core/formats/car_paint.c" "$work/table.before"
-# dash masks of the owner's own (the game has no dash_masks/TRAFFC either): listed and applied like the body's
+# dash masks of the owner's own (the game has no dash_masks/TRAFFC): listed and applied like the body's
 studio $opts --frames 4 --steps tweak-open-row:Traffc || fail "Warrior open: $(tail -4 "$work/log")"
 mkdir -p "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC" && cp "$repo/data/dash_masks/P911/dash_mask.png" "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC/" || fail "Warrior: no dash mask to add"
 studio $opts --frames 4 --steps tweak-open-row:Traffc,tweak-status,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior apply: $(tail -4 "$work/log")"
-[ -f "$work/r/data/car_masks/Traffc/side_mask.png" ] && [ -f "$work/r/data/car_masks/Traffc/topp_mask.png" ] || fail "Warrior: Apply wrote no car_masks/Traffc: $(grep -E '^(status|check|tweak)' "$work/log")"
+diff -r "$repo/data/car_masks/Traffc" "$work/r/data/car_masks/Traffc" >/dev/null 2>&1 || fail "Warrior: Apply changed the game's car_masks/Traffc: $(grep -E '^(status|check|tweak)' "$work/log")"
 cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior: Apply changed the colors table"
 cmp -s "$work/r/data/dash_masks/TRAFFC/dash_mask.png" "$repo/data/dash_masks/P911/dash_mask.png" || fail "Warrior: Apply wrote no dash_masks/TRAFFC: $(grep -E '^(status|check|tweak)' "$work/log")"
 grep -q '^tweak traffc-tweak: same as the game' "$work/log" || fail "after Apply the Warrior's tweak is not the game's: $(grep -A3 '^tweak ' "$work/log")"
