@@ -292,7 +292,7 @@ static void test_race_menu_and_pause_defaults(void)
 static void test_hotkeys_have_no_default_button(void)
 {
     static const char *const NAME[] = { "Rear-view mirror", "Police radar", "View distance", "Sound on and off", "Rival markers",
-                                        "HUD", "Top row", "Replay", "3D stats", "Dash map" };
+                                        "HUD", "Top row", "Replay", "3D stats", "Dash map", "Next car view", "Previous car view" };
     const PortControls c = port_controls_defaults();
     RawPad r = pad();
     for (int b = 0; b < 16; b++) r.button[b] = 1;

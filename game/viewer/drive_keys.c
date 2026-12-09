@@ -127,7 +127,7 @@ void drive_keys_frame(DriveKeys *k, DriveInput *in, RaceState *race, RaceViews *
     const int32_t timer = in->timer != NULL ? *in->timer : 0;
     const RaceKeysInputs inputs = { in->keys, in->codes[INPUT_KEY_HOLD], drive_joy_state()->present, in->pad_buttons,
                                     race->humans, race->phase, W513730_UNKNOWN, race->race_type, race->replay,
-                                    race->playback, timer, race->player, 0, HIGH_RESOLUTION, 1, port_f3_ultra };
+                                    race->playback, timer, race->player, 0, HIGH_RESOLUTION, 1, port_f3_ultra, race->racers };
     k->state.viewed = race->viewed;
     k->state.view_changed = race->view_taken;
     const uint8_t hidden_before = k->state.hidden;
@@ -136,6 +136,7 @@ void drive_keys_frame(DriveKeys *k, DriveInput *in, RaceState *race, RaceViews *
     if (k->state.hidden != hidden_before) port_extras_set_race_switch(RACE_SWITCH_MARKERS, !k->state.hidden);
     race->chase.port_look_back = race_look_back_held(race->port_follow_camera, in->keys, (int32_t)sizeof in->keys, in->look_back_key);   /* port: the 360 camera's look back */
     race_look_back_view(race);
+    if (k->state.viewed != race->viewed) port_log("mark:car_view=%d\n", (int)k->state.viewed);   /* port (test harness): a script waits for it */
     race->viewed = k->state.viewed;
     race->view_taken = k->state.view_changed;
 }

@@ -23,6 +23,8 @@ typedef struct {
 enum { RACE_KEYS_PAD_VIEW = 0x59 };
 /* port: the pad's Nitro button as a key (platform_virtual_key's scancode for ACT_NITRO; start_keys.h) */
 enum { RACE_KEYS_PAD_NITRO = 0x5a };
+/* port: the pad's Next car and Previous car buttons as keys (platform_virtual_key's scancodes for ACT_NEXT_CAR and ACT_PREV_CAR) */
+enum { RACE_KEYS_PAD_NEXT_CAR = 0x5c, RACE_KEYS_PAD_PREV_CAR = 0x5d };
 /* port: the pad's Look back button as a key (platform_virtual_key's scancode for ACT_LOOK_BACK; race_follow.h) */
 enum { RACE_KEYS_PAD_LOOK_BACK = 0x5b };
 
@@ -44,6 +46,7 @@ typedef struct {
     int32_t port_bumper_keys; /* port: 1 leaves F1, F2 and F4 to the bumper mirror and radar (F4 to none) and has the
                                * pad's View (RACE_KEYS_PAD_VIEW) change the view; 0 is the exe's */
     int32_t port_f3_ultra;    /* port: 1 F3 rotates Far, Medium, Close and Ultra (56); 0 is the exe's three */
+    int32_t racers;           /* port: the cars in the race (the Next car and Previous car buttons step among them) */
 } RaceKeysInputs;
 
 typedef struct {
@@ -59,6 +62,7 @@ typedef struct {
     uint8_t hidden;           /* 004fb78b */
     int32_t f5;               /* 004bafe0 */
     uint32_t camera_keys;     /* 004fb7b4 */
+    uint8_t car_held;         /* port: a Next car or Previous car key was held (one step a press) */
     int ultra;                /* port: the Ultra step of F3's rotation is on (the detail byte is then 0) */
 } RaceKeysState;
 

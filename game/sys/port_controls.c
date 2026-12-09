@@ -23,7 +23,7 @@ enum {
 static const char *const ACTION_KEY[ACT_COUNT] = {
     "steer", "steer_left", "steer_right", "gas", "brake", "gear_up", "gear_down", "camera", "handbrake", "horn",
     "pause", "race_menu", "nitro", "look_back", "mirror", "radar", "view_distance", "sound", "markers", "hud", "top_row", "replay",
-    "stats", "dash_map" };
+    "stats", "dash_map", "next_car", "prev_car" };
 
 static const char *const KEY_KEY[PKEY_COUNT] = {
     "key_left", "key_right", "key_gas", "key_brake", "key_gear_up", "key_gear_down", "key_handbrake", "key_horn",

@@ -109,9 +109,32 @@ static void function_key(const RaceKeysOps *ops, RaceKeysState *st, const RaceKe
     st->fkey_held = 1;
 }
 
+/* port: the pad's Next car and Previous car, one step a press, to the next car Alt + Ctrl + n may take (cars 3 to 8 only
+ * past race type 1) among the race's cars; wrapping */
+static void car_step(const RaceKeysOps *ops, RaceKeysState *st, const RaceKeysInputs *in)
+{
+    const int next = in->keys[RACE_KEYS_PAD_NEXT_CAR] != 0, prev = in->keys[RACE_KEYS_PAD_PREV_CAR] != 0;
+    if (!next && !prev) {
+        st->car_held = 0;
+        return;
+    }
+    if (st->car_held != 0) return;
+    st->car_held = 1;
+    const int32_t racers = in->racers < CARS ? in->racers : CARS;
+    const int32_t reach = in->race_type > 1 ? racers : (racers < FREE_CARS ? racers : FREE_CARS);
+    if (reach < 2 || st->viewed < 0 || st->viewed >= CARS) return;
+    const int32_t n = ((next ? st->viewed + 1 : st->viewed + reach - 1) % reach + reach) % reach;
+    if (n == st->viewed) return;
+    st->viewed = n;
+    st->view_changed = 1;
+    ops->follow(ops->ctx, n);
+    ops->viewed_changed(ops->ctx);
+}
+
 void race_keys(const RaceKeysOps *ops, RaceKeysState *st, const RaceKeysInputs *in)
 {
     watch(ops, st, in);
+    car_step(ops, st, in);
     if (in->replay == 0 && in->keys[KEY_PAD_1] != 0 && (in->keys[KEY_LSHIFT] != 0 || in->keys[KEY_RSHIFT] != 0) &&
         ((in->playback == 0 && in->timer_8d8 > RESET_WAIT) || in->timer_8d8 > RESET_WAIT_PLAYBACK))
         ops->reset(ops->ctx, in->player);
