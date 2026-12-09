@@ -67,6 +67,21 @@ static int longest_flight(const Tri *tri, const char *simdata, int moon, int *fl
     return longest;
 }
 
+/* Skipped without the game's data; but with it (MISC/TR1.TRI is there) a missing piece is a failure that says which: a skip hid that these never ran on Linux */
+static int skip_or_fail(const char *simdata, const char *why, const char *path, int code)
+{
+    char tr1[512];
+    snprintf(tr1, sizeof tr1, "%s/MISC/TR1.TRI", simdata);
+    FILE *fp = fopen(tr1, "rb");
+    if (fp == NULL) {
+        printf("skip (%s)\n", why);
+        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
+    }
+    fclose(fp);
+    printf("FAIL: the CD data is here (%s) but %s: %s (code %d)\n", tr1, why, path, code);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -78,17 +93,17 @@ int main(int argc, char **argv)
     size_t size = 0;
     uint8_t *file = read_file(path, &size);
     Tri tri;
-    if (file == NULL || tri_open(&tri, file, size) != TRI_OK) {
-        printf("skip (no %s)\n", path);
+    const int opened = file != NULL ? (int)tri_open(&tri, file, size) : -1;
+    if (opened != TRI_OK) {
         free(file);
-        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
+        return skip_or_fail(argv[1], file == NULL ? "TR5.TRI cannot be read" : "TR5.TRI does not open", path, opened);
     }
     int exe_flights = 0, moon_flights = 0;
     const int exe = longest_flight(&tri, argv[1], 0, &exe_flights), moon = longest_flight(&tri, argv[1], 1, &moon_flights);
     free(file);
     if (exe < 0) {
-        printf("skip (no car specs)\n");
-        return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
+        free(file);
+        return skip_or_fail(argv[1], "the car specs cannot be read", "CARSPECS/" "DVIPER.PBS", -1);
     }
     printf("longest flight: %d ticks with the exe's pull (%d flights), %d on the moon (%d)\n", exe, exe_flights, moon, moon_flights);
     return moon > exe && exe > 0 ? 0 : 1;
