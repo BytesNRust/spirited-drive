@@ -231,7 +231,8 @@ static void car_tunnel_look(const TrackNodeLight *light, uint32_t node, int matc
         const float gap_lamps = light->lamp_pct != NULL && light->lamp_pct[zone] >= 1 && light->lamp_pct[zone] < 100 ? (float)light->lamp_pct[zone] / 100.0f : 1.0f;   /* lamps under 100 %: the alternation between two lamps fades with them, so 1 % is as 0 % (no alternation) */
         const float road = track_node_light_road_light(light, node);   /* the look is a table's gain; how lit the place is comes from its rows: the car never has more than the road around it */
         const float cap = (float)TRACK_NODE_LIGHT_TUNNEL_ROAD / (float)TRACK_NODE_LIGHT_FULL;
-        const float inside = road >= 1.0f ? 0.0f : road <= cap ? 1.0f : (1.0f - road) / (1.0f - cap);   /* how far in the road's own darkening says the car is: the open road 0, a tunnel's 1 */
+        const int in_tunnel = light->tunnel[at % light->nodes] != 0;   /* only a tunnel's own darkness is "inside": the shade of the open road on the ramp is not, it must not lift the car above that road */
+        const float inside = !in_tunnel || road >= 1.0f ? 0.0f : road <= cap ? 1.0f : (1.0f - road) / (1.0f - cap);   /* how far in the road's own darkening says the car is: the open road 0, a tunnel's 1 */
         /* port (car_tunnel_match): the world's tunnel tables take the look over the night's tint (track_node_light_tunnel_look), so the car takes the same gain; its share of the light is full light's (1.0), as
          * far in as the road's own darkening says: the car reads as lit as it does outside, brighter than the walls' half light (owner's pick B, 2026-11-09) */
         const float gain = match >= 1 && mean > 0.05f ? 1.0f + (1.0f / mean - 1.0f) * inside : 1.0f;   /* in step with the road's darkening: no brighter than the open road outside the mouth */

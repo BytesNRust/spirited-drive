@@ -71,6 +71,30 @@ static void test_look_tunnel(void)
     CHECK(!track_node_light_look_tunnel(NULL, 30));
 }
 
+/* a shaded open road beside a tunnel's mouth (AL1 node 1596): the car on the ramp outside the mouth is never lifted above the open road's own light, whatever the time's mean (the road's
+ * darkness there is shade, not the tunnel's: only a tunnel node reads it as being inside) */
+static void test_car_ramp_in_shade_is_not_lifted(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N] = { 0 }, data[N * TRACK_NODE_LIGHT_POINTS];
+    memset(tunnel + 20, 1, 21);   /* nodes 20..40 */
+    memset(data, 255, sizeof data);
+    for (int n = 12; n < 20; n++) memset(data + n * TRACK_NODE_LIGHT_POINTS, 140, TRACK_NODE_LIGHT_POINTS);   /* the shade before the mouth, road 0.55 */
+    TrackNodeLight light = { 0 };
+    light.nodes = N, light.tunnel = tunnel, light.data = data, light.look_set = 1, light.look_cast[0] = light.look_cast[1] = light.look_cast[2] = 1.0f;
+    static const float MEANS[] = { 1.0f, 0.5f };
+    static const double LOOKS[] = { 100.0, 300.0 };
+    for (size_t m = 0; m < sizeof MEANS / sizeof *MEANS; m++)
+        for (size_t l = 0; l < sizeof LOOKS / sizeof *LOOKS; l++) {
+            light.look_light = LOOKS[l];
+            for (uint32_t node = 14; node < 20; node++) {
+                float out[3];
+                light_synth_car_tunnel_match(&light, node, 1, MEANS[m], out);
+                CHECK(out[0] <= 1.0f + 1e-5f && out[1] <= 1.0f + 1e-5f && out[2] <= 1.0f + 1e-5f);
+            }
+        }
+}
+
 /* port (car_tunnel_match): the car's light in a tunnel with a look against the world's at the same tunnel_tone. The rows give a dimmed road (100 / 255) in the tunnel; level 0 is the 7-Nov
  * formula, 1 divides by the night's tint mean, takes full light's share (1.0) in place of the road's and keeps the lamp alternation soft: 1.0 under a lamp (even node), 0.75 between two (odd) */
 static void test_car_tunnel_match(void)
@@ -621,6 +645,7 @@ int main(void)
     test_car_takes_the_zones_look();
     test_look_tunnel();
     test_car_tunnel_match();
+    test_car_ramp_in_shade_is_not_lifted();
     test_lamp_pattern_stays_inside();
     test_car_is_no_brighter_than_the_road();
     test_car_above_full_light_takes_the_excess();
