@@ -322,6 +322,7 @@ int link_game_invitation_line(char *out, size_t n)
     if (!link_game_inviting() || n < NET_INVITE_LINE + 1) return 0;
     uint8_t ip[4];
     net_sock_local_ip(ip);
+    if (ip[0] == 127) return 0;   /* no LAN address (the loopback's): a line with it would send a guest to itself */
     net_invite_line(out, ip, L->rt.udp.port, internet_key);
     return 1;
 }
