@@ -33,7 +33,7 @@ for name in $names; do
         echo "flaky_issue: commented on #$open ($name)"
     else
         body=$(printf '%s failed and passed on its second try on %s (a release build in CI).\n\nRun: %s\n\nA pass on the second try is accepted only together with this issue. Two of them within 7 days move the test to the label signal (a maintainer'"'"'s pull request, with its line in tests/ci/flaky.txt); it blocks again once it has passed its probation runs. The log shows test names and results only.\n\nowner: the maintainers assign\n' "$name" "$date" "$url")
-        $gh issue create -R "$repo" --title "$title" --body "$body" || exit 1
+        $gh issue create -R "$repo" --title "$title" --body "$body" --label tech-debt || exit 1
         echo "flaky_issue: opened an issue ($name)"
     fi
 done

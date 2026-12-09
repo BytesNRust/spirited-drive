@@ -30,7 +30,7 @@ set +e
 run FAKE_JOBS='7 8' FAKE_NOTES_7="$(printf 'passed on the second try (flaky, tell its author): hud_cycle_walk|port_log\nthe build has a warning')" FAKE_OPEN_port_log=55
 set -e
 [ $rc -eq 0 ] || fail "status $rc: $out"
-grep -q '^issue create -R o/r --title flaky: hud_cycle_walk ' "$work/asked" || fail "no issue for hud_cycle_walk: $(cat "$work/asked")"
+grep -q '^issue create -R o/r --title flaky: hud_cycle_walk ' "$work/asked" && grep -qF -e '--label tech-debt' "$work/asked" || fail "no issue for hud_cycle_walk: $(cat "$work/asked")"
 grep -q '^issue comment 55 -R o/r --body Passed on the second try again on 2026-12-08. Run: https://example.invalid/run/42$' "$work/asked" || fail "no comment on port_log's open issue: $(cat "$work/asked")"
 [ "$(grep -c '^issue create' "$work/asked")" -eq 1 ] || fail "an issue was opened for a test with an open one: $(cat "$work/asked")"
 grep -qF 'check-runs/8/annotations' "$work/asked" || fail "the second job's warnings were not read"
