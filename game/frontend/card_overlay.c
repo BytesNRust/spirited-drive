@@ -62,6 +62,13 @@ int card_overlay_find_below(const uint8_t *px, int stride, int rows, const uint8
     return fallback;
 }
 
+int card_overlay_below_of(int is_car, int baked, const uint8_t *px, int stride, int rows, const uint8_t pal[768], int x, int y, int w, int h, int *cap)
+{
+    const int fallback = card_overlay_below(is_car);
+    *cap = CARD_CAP_H;
+    return !is_car && baked ? card_overlay_find_below(px, stride, rows, pal, x, y, w, h, fallback, cap) : fallback;
+}
+
 /* the strip's level at column `i` of a card from `x`, `w` wide: all of it at either edge, none at the centre */
 static int across(int i, int x, int w)
 {

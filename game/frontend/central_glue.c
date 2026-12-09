@@ -450,6 +450,8 @@ static void card_marks(void *ctx, int32_t left, int32_t right, int32_t bottom)
     const CardWords w = track_words_now(&shown);
     card_marks_log(&w, shown);
     /* port (owner 2026-12-06): in the card's cream, on the gradient, each side's lines standing on `bottom` */
+    uint8_t scratch[768];
+    (void)cg_card_palette(scratch);   /* the styles from the screen's palette, not the previous screen's */
     text_select(TEXT_CREAM);
     for (int i = 0; i < w.left_count; i++) text_draw_smooth(w.left[i], cg_mark_x_left(w.left[i], left), cg_mark_line_y(bottom, w.left_count - 1 - i), 1, 2);
     for (int i = 0; i < w.right_count; i++) text_draw_smooth(w.right[i], cg_mark_x_right(w.right[i], right), cg_mark_line_y(bottom, w.right_count - 1 - i), 1, 2);

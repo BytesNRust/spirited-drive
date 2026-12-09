@@ -20,6 +20,7 @@ void text_free(void);
 
 void text_build_styles(void);                           /* 0046376c, from the current palette */
 void text_build_styles_from(const uint8_t pal[768]);    /* port: the same from a palette not yet on screen */
+int text_styles_match(const uint8_t pal[768]);          /* port: whether the styles were last built from this palette */
 void text_select(TextStyle style);                      /* 004638c0 */
 int text_width(const char *text);                       /* 004770f4 */
 int text_line_height(void);

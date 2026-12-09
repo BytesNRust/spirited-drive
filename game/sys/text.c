@@ -107,6 +107,8 @@ void text_build_styles_from(const uint8_t pal[768])
     build_ramp(pal, usable, 0x00, 0x00, 0x00, shadow);
 }
 
+int text_styles_match(const uint8_t pal[768]) { return memcmp(styles_pal, pal, sizeof styles_pal) == 0; }
+
 static TextStyle current_style = TEXT_CREAM;   /* port: which style `current` holds, for text_draw_smooth */
 
 void text_select(TextStyle style)

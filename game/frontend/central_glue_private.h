@@ -201,6 +201,9 @@ void cg_opt_out(void);
 void cg_setup_get(int *transmission, int *abs, int *traction);   /* port (dep59 showcase): Options' three settings for SETUP */
 void cg_setup_put(int transmission, int abs, int traction);
 void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t bottom);
+/* the screen's own palette for a card's pixels and words: a card is drawn before its fade, when the display's is black or half faded (card_overlay_glue.c);
+ * it also has the text styles built from it */
+const uint8_t *cg_card_palette(uint8_t scratch[768]);
 int cg_mark_line_y(int floor_row, int lines_below);   /* the badge lines' rows, equal margins (car_card_marks.c) */
 void cg_car_card_sides(int car, int *left, int *right);   /* how many badge lines the player's card shows now on each side (car_card_marks.c) */
 void cg_track_card_sides(int *left, int *right);    /* and the track's (central_glue.c) */
