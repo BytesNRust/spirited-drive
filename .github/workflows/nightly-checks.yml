@@ -106,7 +106,7 @@ jobs:
         run: |
           set -o pipefail
           ctest --test-dir build --output-on-failure -j "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
-      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+      - name: Skipped tests (the expected ones are in tests/ci/nightly-skips.txt)
         if: success()
         run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt macos-checks
       - name: Save the tests' times
@@ -185,7 +185,7 @@ jobs:
         run: |
           set -o pipefail
           nix develop -c ctest --test-dir build --output-on-failure --timeout 600 -j "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
-      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+      - name: Skipped tests (the expected ones are in tests/ci/nightly-skips.txt)
         if: success()
         run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt linux-checks
       - name: Save the tests' times
@@ -299,7 +299,7 @@ jobs:
         run: |
           set -o pipefail
           ctest --test-dir build --output-on-failure -j "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/ctest.out"
-      - name: Skipped tests (expected ones: tests/ci/nightly-skips.txt)
+      - name: Skipped tests (the expected ones are in tests/ci/nightly-skips.txt)
         if: success()
         run: sh tools/ci_skips_red.sh "$RUNNER_TEMP/ctest.out" tests/ci/nightly-skips.txt macos-checks
       - name: Save the tests' times
