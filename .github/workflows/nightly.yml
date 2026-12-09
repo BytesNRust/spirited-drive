@@ -169,6 +169,9 @@ jobs:
       - name: Test (the signal ones)
         timeout-minutes: 120
         run: nix develop -c ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(nproc)"
+      - name: Why a test failed (its own notes)
+        if: always()
+        run: sh tools/ci_gate_notes.sh build
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
@@ -238,6 +241,9 @@ jobs:
       - name: Test (the signal ones)
         timeout-minutes: ${{ matrix.machine == 'mac-intel' && 210 || 120 }}
         run: ctest --test-dir build -L '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)"
+      - name: Why a test failed (its own notes)
+        if: always()
+        run: sh tools/ci_gate_notes.sh build
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${GITHUB_WORKSPACE:?}/original"
