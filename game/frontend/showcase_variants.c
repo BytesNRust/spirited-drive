@@ -103,11 +103,14 @@ const int showcase_variant_count = (int)(sizeof showcase_variants / sizeof showc
 
 void showcase_variants_reset(void) { second.model = -1; }
 
-/* the name of the k-th variant the car is offered (k >= 1), "Default" for 0: a catalogue paint's own name (car_paint.h), not its entry's id */
+/* the name of the k-th variant the car is offered (k >= 1), its own colour's name for 0 ("Default" for a car without one): a catalogue paint's own name (car_paint.h), not its entry's id */
 const char *showcase_variant_name(int model, int k)
 {
     int seen = 0;
-    if (k == 0) return "Default";
+    if (k == 0) {
+        const char *own = car_paint_default_name(model);
+        return own != NULL ? own : "Default";
+    }
     for (int i = 0; i < showcase_variant_count; i++) {
         if (!showcase_variants[i].offered(model) || ++seen != k) continue;
         if (strncmp(showcase_variants[i].id, "paint_", 6) == 0) {

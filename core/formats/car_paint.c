@@ -63,6 +63,9 @@ static const CarPaints TABLE[CAR_PAINT_ROWS] = {
       { { 0 } } },
 };
 
+/* the name of each row's own colour (owner 2026-12-09), in the table's order; kept apart so the Studio's table writer (car_table_rewrite.c) still reads the rows */
+static const char *const OWN_NAMES[CAR_PAINT_ROWS] = { "Renaissance Red", "Nero / Deep Black", "Aventurine Green", "Polo Green", "Rosso Corsa", "Cobalt Electric", "Sebring Silver", "Competition Yellow", "Phantom Titanium" };
+
 /* the table's row of a race model, -1 for one without */
 static int row_of(int model)
 {
@@ -101,6 +104,11 @@ const CarPaint *car_paint_black_of(const char *stem)
 const uint8_t *car_paint_default(int model)
 {
     return row_of(model) >= 0 ? TABLE[row_of(model)].own : NULL;
+}
+
+const char *car_paint_default_name(int model)
+{
+    return row_of(model) >= 0 ? OWN_NAMES[row_of(model)] : NULL;
 }
 
 static float lightness(const float c[3]) { return 0.30f * c[0] + 0.59f * c[1] + 0.11f * c[2]; }

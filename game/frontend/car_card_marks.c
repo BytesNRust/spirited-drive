@@ -74,7 +74,7 @@ void cg_car_card_sides(int car, int *left, int *right)
     int model, chosen;
     char words[2][CARD_WORD_SIZE];
     *right = badges(car, &model, &chosen, words);
-    *left = chosen > 0 ? 2 : 0;
+    *left = car_variant_choices(showcase_variants, showcase_variant_count, model) > 1 ? 2 : 0;
 }
 
 void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t floor_row)
@@ -93,7 +93,7 @@ void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t floor
         text_draw_smooth(words[i], x, cg_mark_line_y(floor_row, count - 1 - i), 1, 2);
         if (x < column) column = x;
     }
-    if (chosen > 0) {
+    if (car_variant_choices(showcase_variants, showcase_variant_count, model) > 1) {   /* owner 2026-12-09: the colour always, the car's own too */
         char name[CAR_CARD_NAME_MAX + 8];
         const int name_x = left + GL_SETUP_PREVIEW_W + GL_SETUP_CHOICE_GAP;
         car_card_colour_name(showcase_variant_name(model, chosen), column - GL_SETUP_CHOICE_GAP - name_x, name_width, name, sizeof name);

@@ -64,6 +64,7 @@ int main(void)
     CHECK_EQ_INT(car_variant_choices(showcase_variants, showcase_variant_count, corvette), choices);   /* its own colour + the paints */
     CHECK_EQ_INT(car_variant_current(showcase_variants, showcase_variant_count, corvette), 0);
     CHECK(car_variant_draw(showcase_variants, showcase_variant_count, corvette, &canvas));
+    CHECK(strcmp(showcase_variant_name(corvette, 0), "Polo Green") == 0);   /* the car's own colour is called by its name, not "Default" (owner 2026-12-09) */
     CHECK_EQ_INT(last_fill, car_paint_default(corvette)[0] << 16 | car_paint_default(corvette)[1] << 8 | car_paint_default(corvette)[2]);
 
     for (int k = 0; k < car_paint_count(corvette); k++) {
