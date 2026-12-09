@@ -258,8 +258,34 @@ static void test_an_old_view_line_is_ignored(void)
     CHECK_EQ_INT(c.sensitivity, 120);
     char out[2048];
     CHECK(port_controls_format(&c, out, sizeof out) > 0);
-    CHECK(strstr(out, "view") == NULL);
+    CHECK(strstr(out, "\nview=") == NULL && strncmp(out, "view=", 5) != 0);
     CHECK(strstr(out, "nitro=button9\n") != NULL && strstr(out, "look_back=button8\n") != NULL);
+}
+
+/* pad-only play, slice 3: the hotkeys' lines in controls.cfg; none of them is bound by default, an old file has no line for them */
+static void test_hotkey_bindings_round_trip(void)
+{
+    const PortControls none = port_controls_defaults();
+    for (int a = ACT_MIRROR; a < ACT_COUNT; a++) check_source(none.bind[a][0], SRC_NONE, 0);
+    const char *text = "custom=1\nmirror=button7\nradar=button8\nview_distance=button11\nsound=button12\nmarkers=hat0.1\nhud=axis4+\ntop_row=button15\nreplay=button16\nstats=button17\ndash_map=button18,button19\n";
+    const PortControls c = port_controls_parse(text, strlen(text));
+    check_source(c.bind[ACT_MIRROR][0], SRC_BUTTON, 7);
+    check_source(c.bind[ACT_RADAR][0], SRC_BUTTON, 8);
+    check_source(c.bind[ACT_VIEW_DISTANCE][0], SRC_BUTTON, 11);
+    check_source(c.bind[ACT_SOUND][0], SRC_BUTTON, 12);
+    check_source(c.bind[ACT_HUD][0], SRC_AXIS_POS, 4);
+    check_source(c.bind[ACT_TOP_ROW][0], SRC_BUTTON, 15);
+    check_source(c.bind[ACT_REPLAY][0], SRC_BUTTON, 16);
+    check_source(c.bind[ACT_STATS][0], SRC_BUTTON, 17);
+    check_source(c.bind[ACT_DASH_MAP][0], SRC_BUTTON, 18);
+    check_source(c.bind[ACT_DASH_MAP][1], SRC_BUTTON, 19);
+    char out[4096];
+    CHECK(port_controls_format(&c, out, sizeof out) > 0);
+    const PortControls back = port_controls_parse(out, strlen(out));
+    check_same(&c, &back);
+    const char *old = "custom=1\nhorn=button4\n";   /* a file of before: the hotkeys stay unbound */
+    const PortControls o = port_controls_parse(old, strlen(old));
+    for (int a = ACT_MIRROR; a < ACT_COUNT; a++) check_source(o.bind[a][0], SRC_NONE, 0);
 }
 
 static void test_keyboard_keys(void)
@@ -417,6 +443,7 @@ int main(void)
     test_a_file_can_say_the_pad_is_not_custom();
     test_nitro_is_a_binding_in_the_file();
     test_an_old_view_line_is_ignored();
+    test_hotkey_bindings_round_trip();
     test_keyboard_keys();
     test_look_back_key();
     test_nitro_key();

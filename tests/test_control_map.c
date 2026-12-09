@@ -288,6 +288,28 @@ static void test_race_menu_and_pause_defaults(void)
     CHECK(strcmp(control_map_action_name(ACT_RACE_MENU), "Race menu") == 0);
 }
 
+/* pad-only play, slice 3: every in-race hotkey is an action with no default button; once bound, its source down is its virtual key alone */
+static void test_hotkeys_have_no_default_button(void)
+{
+    static const char *const NAME[] = { "Rear-view mirror", "Police radar", "View distance", "Sound on and off", "Rival markers",
+                                        "HUD", "Top row", "Replay", "3D stats", "Dash map" };
+    const PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    for (int b = 0; b < 16; b++) r.button[b] = 1;
+    for (int a = ACT_MIRROR; a < ACT_COUNT; a++) {
+        CHECK_EQ_INT(c.bind[a][0].kind, SRC_NONE);
+        CHECK_EQ_INT(c.bind[a][1].kind, SRC_NONE);
+        CHECK_EQ_INT(control_map_apply(&c, &r).keys & (1u << a), 0);   /* every button down: still none of them */
+        CHECK(strcmp(control_map_action_name((PortAction)a), NAME[a - ACT_MIRROR]) == 0);
+    }
+    for (int a = ACT_MIRROR; a < ACT_COUNT; a++) {
+        const PortControls bound = control_map_assign(&c, (PortAction)a, 0, (ControlSource){ SRC_BUTTON, 7, 0, 0 });
+        RawPad one = pad();
+        one.button[7] = 1;
+        CHECK_EQ_INT(control_map_apply(&bound, &one).keys, 1u << a);
+    }
+}
+
 static void test_virtual_keys(void)
 {
     PortControls c = port_controls_defaults();
@@ -606,6 +628,7 @@ int main(void)
     test_sources_the_device_lacks_are_ignored();
     test_dead_zone_and_sensitivity_stay_in_range();
     test_virtual_keys();
+    test_hotkeys_have_no_default_button();
     test_race_menu_and_pause_defaults();
     test_nitro_is_a_virtual_key();
     test_look_back_is_a_virtual_key();

@@ -24,6 +24,17 @@ typedef enum {
     ACT_RACE_MENU,                      /* virtual key: Esc (set-1 0x01), the race menu; in a pause it ends the pause, as the key does */
     ACT_NITRO,                          /* virtual key: RACE_KEYS_PAD_NITRO, the NITRO cheat's start (start_keys.h) */
     ACT_LOOK_BACK,                      /* virtual key: RACE_KEYS_PAD_LOOK_BACK, held to turn the 360 camera about (port_follow_camera only) */
+    /* the race's own hotkeys as pad actions (pad-only play): each presses the key it is named for, has no default button and is bound on the hotkeys page of Controls setup */
+    ACT_MIRROR,                         /* virtual key F1 (0x3b): the rear-view mirror (Restomod) */
+    ACT_RADAR,                          /* F2 (0x3c): the police radar (Restomod) */
+    ACT_VIEW_DISTANCE,                  /* F3 (0x3d) */
+    ACT_SOUND,                          /* F5 (0x3f): sound on and off */
+    ACT_MARKERS,                        /* F6 (0x40): the rival car markers */
+    ACT_HUD,                            /* F7 (0x41): the HUD cycle (Restomod), the top row on and off elsewhere */
+    ACT_TOP_ROW,                        /* F8 (0x42): the top row's layout */
+    ACT_REPLAY,                         /* F9 (0x43): the replay of this race */
+    ACT_STATS,                          /* F12 (0x58): the 3D render stats (Restomod) */
+    ACT_DASH_MAP,                       /* M (0x32): the dash map */
     ACT_COUNT
 } PortAction;
 

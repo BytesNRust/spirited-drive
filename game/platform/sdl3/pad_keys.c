@@ -118,7 +118,9 @@ static void (*joy_refresh)(void);  /* port: reads the open pads' keys again (pla
  * the scancode each action's key is */
 enum { VIRTUAL_DEVICES = 16 };
 static uint32_t virtual_keys[VIRTUAL_DEVICES];
-static int virtual_scancode[ACT_COUNT] = { [ACT_PAUSE] = 0x19, [ACT_RACE_MENU] = 0x01 };
+static int virtual_scancode[ACT_COUNT] = { [ACT_PAUSE] = 0x19, [ACT_RACE_MENU] = 0x01, [ACT_MIRROR] = 0x3b, [ACT_RADAR] = 0x3c, [ACT_VIEW_DISTANCE] = 0x3d,
+                                           [ACT_SOUND] = 0x3f, [ACT_MARKERS] = 0x40, [ACT_HUD] = 0x41, [ACT_TOP_ROW] = 0x42, [ACT_REPLAY] = 0x43,
+                                           [ACT_STATS] = 0x58, [ACT_DASH_MAP] = 0x32 };
 void platform_joy_virtual_refresher(void (*refresh)(void)) { joy_refresh = refresh; }
 
 void platform_virtual_key(int action, int scancode)
