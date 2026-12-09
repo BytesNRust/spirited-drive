@@ -16,7 +16,7 @@
 
 enum { TICKS = 1500, SINGLE_RACE = 2, SEED = 0x2468ace, THROTTLE = 0x20, GEAR_UP_KEY = 0x1000, GEAR_FROM = 320, GEAR_TO = 328 };
 
-#define EXPECTED_HASH 0xbf663660dec2a766ull   /* the trace of the code before the split */
+#define EXPECTED_HASH 0x7d2b072f7858bebbull   /* the code before the split, but the menus' shuffle pick plays rock6 (race_music_menu_by_idle, port) */
 
 typedef struct {
     uint64_t hash;

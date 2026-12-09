@@ -72,6 +72,21 @@ static void test_the_shuffles_and_none_stay_the_exe(void)
     CHECK_EQ_INT(pick(0, 1).played, 0);
     CHECK_EQ_INT(by_idle(0, 3, 1).played, 0);
     CHECK_EQ_INT(by_idle(1, 13, 1).track, 1);
+}
+
+/* the exe's idle pick maps one of its twelve ticks to "no track" (rock6, 5), so the shuffles stayed silent in the menus
+ * one start in twelve (a half, one in six); the menus play it */
+static void test_a_shuffle_never_stays_silent(void)
+{
+    CHECK_EQ_INT(by_idle(1, 5, 1).played, 1);
+    CHECK_EQ_INT(by_idle(1, 5, 1).track, 5);
+    CHECK_EQ_INT(by_idle(1, 17, 1).track, 5);
+    CHECK_EQ_INT(by_idle(2, 11, 1).played, 1);
+    CHECK_EQ_INT(by_idle(2, 11, 1).track, 5);
+    CHECK_EQ_INT(by_idle(3, 5, 1).track, 11);
+    for (int16_t music = 1; music <= 3; music++)
+        for (int32_t idle = 0; idle < 24; idle++) CHECK_EQ_INT(by_idle(music, idle, 1).played, 1);
+    CHECK_EQ_INT(by_idle(1, 5, 0).played, 0);   /* the exe's own, as it was */
     CHECK_EQ_INT(pick(16, 1).played, 0);
 }
 
@@ -80,5 +95,6 @@ int main(void)
     test_a_chosen_song_plays_in_the_menus();
     test_the_exe_picks_from_the_half();
     test_the_shuffles_and_none_stay_the_exe();
+    test_a_shuffle_never_stays_silent();
     return TEST_REPORT();
 }
