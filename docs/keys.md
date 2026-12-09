@@ -60,6 +60,8 @@ Dead zone 0 %, sensitivity 100 %, force feedback strength 100 %. All of it is se
 | P | Pauses; P again resumes | Pad: Back / Select | All modes. |
 | Esc | Opens the race menu. In a pause, Esc also ends the pause | Pad: Start | All modes. Not in a replay, not in the first 2 seconds of a race, and a second press within 3 seconds of the last is ignored. |
 
+Each of the hotkeys above (F1, F2, F3, F5, F6, F7, F8, F9, F12 and M) can also be put on a pad or wheel button: Options → Controls setup → Hotkey buttons has a row for each, with no button by default, and the button then presses the key. Everything the table says of the key holds for the button (the modes, the Restomod-only ones, the replay having to be running); the keys stay as they are. The buttons are kept in `controls.cfg` (`mirror`, `radar`, `view_distance`, `sound`, `markers`, `hud`, `top_row`, `replay`, `stats`, `dash_map`).
+
 The function keys act only while Ctrl is not held, so Alt + Ctrl + n never also changes the view distance or the sound.
 
 ## Anywhere
