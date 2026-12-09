@@ -79,18 +79,22 @@ void race_music_pick(const RaceMusicOps *ops, int16_t music, int16_t *small)
 
 enum { MUSIC_NONE = 5 };  /* 0045638c's track not played */
 
+/* the track 0045638c's idle pick chooses for the setting, -1 for none; the exe's 5 (rock6) is no track */
+static int32_t idle_track(int16_t music, int32_t idle)
+{
+    switch (music) {
+    case 0: return MUSIC_NONE;
+    case MUSIC_ANY: return idle % MUSIC_TRACKS;
+    case MUSIC_FIRST_HALF: case 4: case 5: case 6: case 7: case 8: case 9: return idle % MUSIC_HALF;
+    case MUSIC_SECOND_HALF: case 10: case 11: case 12: case 13: case 14: case MUSIC_LAST:
+        return idle % MUSIC_HALF + MUSIC_HALF;
+    default: return -1;  /* port guard: edx as it came */
+    }
+}
+
 void race_music_by_idle(const RaceMusicOps *ops, int16_t music, int32_t idle)
 {
-    int32_t track;
-    switch (music) {
-    case 0: track = MUSIC_NONE; break;
-    case MUSIC_ANY: track = idle % MUSIC_TRACKS; break;
-    case MUSIC_FIRST_HALF: case 4: case 5: case 6: case 7: case 8: case 9: track = idle % MUSIC_HALF; break;
-    case MUSIC_SECOND_HALF: case 10: case 11: case 12: case 13: case 14: case MUSIC_LAST:
-        track = idle % MUSIC_HALF + MUSIC_HALF;
-        break;
-    default: return;  /* port guard: edx as it came */
-    }
+    const int32_t track = idle_track(music, idle);
     if (track == MUSIC_NONE || track < 0) return;  /* port guard: track < 0 */
     ops->play(ops->ctx, track);
 }
@@ -112,6 +116,11 @@ void race_music_menu_pick(const RaceMusicOps *ops, int16_t music, int16_t *small
 
 void race_music_menu_by_idle(const RaceMusicOps *ops, int16_t music, int32_t idle, int32_t port_menu_song)
 {
-    if (chosen_song(music, port_menu_song)) race_music_start(ops, music);   /* also rock6, which 0045638c's track 5 skips */
+    if (chosen_song(music, port_menu_song)) {
+        race_music_start(ops, music);   /* also rock6, which 0045638c's track 5 skips */
+        return;
+    }
+    /* port: the shuffles play rock6 too; the exe's pick left the menus silent when the tick chose it (1 in 12, 1 in 6) */
+    if (port_menu_song != 0 && music != 0 && idle_track(music, idle) == MUSIC_NONE) ops->play(ops->ctx, MUSIC_NONE);
     else race_music_by_idle(ops, music, idle);
 }
