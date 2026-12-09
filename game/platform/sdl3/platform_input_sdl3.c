@@ -48,6 +48,7 @@ static bool mouse_latch_seen;     /* a read has seen the latch: the next poll of
 static unsigned mouse_new;        /* port: the buttons that went down since platform_mouse_take_presses last had them: every press, even one right after another that the state never showed up between */
 static Uint64 mouse_new_at;       /* when the last of them went down (the poll that saw it): a press nobody took for MOUSE_LATCH_MS (a fade, a movie) is let go too */
 static bool mouse_moved;
+static int last_input_pad;   /* port (pad-only play): the last button pressed was a pad's */
 
 void sdl3_text_push(uint32_t code)
 {
@@ -207,6 +208,8 @@ bool platform_poll_events(void)
             sdl3_cursor_apply();
             continue;
         }
+        if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN) last_input_pad = 1;   /* port (pad-only play) */
+        if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) last_input_pad = 0;
         if (event.type == SDL_EVENT_MOUSE_MOTION) {
             SDL_ConvertEventToRenderCoordinates(sdl3_renderer, &event);
             mouse_x = event.motion.x;
@@ -285,6 +288,8 @@ static bool key_is_down(int scancode)
     if (sc == SDL_SCANCODE_RETURN) return state[sc] || state[SDL_SCANCODE_KP_ENTER];
     return state[sc];
 }
+
+int platform_last_input_pad(void) { return last_input_pad; }
 
 bool platform_key_down(int scancode)
 {

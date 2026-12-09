@@ -559,7 +559,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         const int hosts = fixed_by_host(o, p->page, row);
         if (hosts) host_value(o, p->page, row, v);
         else if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
-        if (p->page == 2 && (row == reset_row() || row == new_id_row()) && lit && p->confirming) snprintf(v, sizeof v, "Return again");
+        if (p->page == 2 && (row == reset_row() || row == new_id_row()) && lit && p->confirming) snprintf(v, sizeof v, o->pad_last != NULL && o->pad_last(o->ctx) ? "A again" : "Return again");
         const int y = line_y(p->page, line_of(p->page, row));
         const int held = held_row(p, o, p->page, row);
         text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
