@@ -1,5 +1,5 @@
 /* port: the controls screen's additions; see controls_plus.h. Page 2 lists the keyboard's driving keys, page 3 the
- * game controller's actions with their sources, page 4 its dead zone, sensitivity, force feedback and "Defaults"; the
+ * game controller's actions with their sources and "Defaults", page 4 its dead zone, sensitivity, force feedback and "Defaults"; the
  * pages 2..4 say under the title which device they set. Each page is a loop over the same ops as
  * controls_menu.c (00413cb0) and behaves like it: the arrows move, Space / Enter / the left button choose, Escape
  * cancels, the idle deadline and the right button leave. */
@@ -168,13 +168,15 @@ enum { HOTKEY_COUNT = sizeof HOTKEYS / sizeof HOTKEYS[0], HOTKEY_HEADER_Y = 100,
 
 /* the keyboard's keys shown: Look back is the last */
 static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
+/* the controller's actions shown, Defaults the row after them (Analog steering has no row: Steer left and right take a stick's halves) */
+static int action_rows(const Run *r) { return ACT_COUNT - 1 - r->hide_look_back; }
 
-/* the rows before Done: the keyboard's keys and Defaults, the actions, the tuning rows and Defaults */
+/* the rows before Done: the keyboard's keys and Defaults, the actions and Defaults, the tuning rows and Defaults */
 static int rows(const Run *r)
 {
     if (r->page == HUB_PAGE) return HUB_ROWS;
     if (r->page == HELP_PAGE) return 0;   /* read only: Done and Cancel are all there is to select */
-    return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : r->page == ACTION_PAGE ? ACT_COUNT - 1 - r->hide_look_back : TUNE_COUNT + 1;   /* no row for Analog steering: Steer left and right take a stick's halves */
+    return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : r->page == ACTION_PAGE ? action_rows(r) + 1 : TUNE_COUNT + 1;
 }
 static int done_row(const Run *r) { return rows(r); }
 /* the actions' rows start at Steer left: Analog steering (ACT_STEER) has none, its stick is Steer left's and Steer right's halves */
@@ -200,7 +202,7 @@ static int row_y(const Run *r, int row)
     const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
     const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
     const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
-    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (r->page == TUNE_PAGE && row == DEFAULTS) ? DEFAULTS_GAP : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
+    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (r->page == ACTION_PAGE && row == action_rows(r)) || (r->page == TUNE_PAGE && row == DEFAULTS) ? DEFAULTS_GAP : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
 }
 
 static int header_y(int page, int group) { return line_y(page, group_line(page, group), group); }
@@ -429,6 +431,8 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         if (r->capturing != row && port_controls_key(st->plus->port, r->key_defaults, (PortKey)row) == 0)
             words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* a control with no key */
         else text_right(o, lit, value, VALUE_RIGHT, y);
+    } else if (r->page == ACTION_PAGE && row == action_rows(r)) {
+        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Defaults", LABEL_X, y);
     } else if (r->page == ACTION_PAGE) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, control_map_action_name(act_of(row)), LABEL_X, y);
         if (r->capturing != (int)act_of(row))
@@ -665,7 +669,12 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             port_controls_reset_keys(st->plus->port);   /* config.dat's keys again */
             r->redraw = 1;
         } else if (r->page == KEYBOARD_PAGE) capture_key(r, (PortKey)r->selected, st, o);
-        else if (r->page == ACTION_PAGE) capture(r, (int)act_of(r->selected), 0, st, o);
+        else if (r->page == ACTION_PAGE && r->selected == action_rows(r)) {
+            PortControls *const c = st->plus->port;   /* the bindings only: the tuning, the keyboard and the device are other pages' */
+            memcpy(c->bind, port_controls_defaults().bind, sizeof c->bind);
+            if (!tuning_changed(c)) c->custom = 0;   /* nothing of the player's left: as without a controls.cfg */
+            r->redraw = 1;
+        } else if (r->page == ACTION_PAGE) capture(r, (int)act_of(r->selected), 0, st, o);
         else if (r->selected == DEFAULTS) {
             PortControls defaults = port_controls_defaults();   /* custom 0: as without a controls.cfg */
             memcpy(defaults.key, st->plus->port->key, sizeof defaults.key);   /* the keyboard's are its own page's */
@@ -717,7 +726,7 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
     } else if (r->page == KEYBOARD_PAGE && r->selected < key_rows(r) && k == DELETE) {
         port_controls_set_key(st->plus->port, r->key_defaults, (PortKey)r->selected, 0);   /* none */
         r->redraw = 1;
-    } else if (r->page == ACTION_PAGE && r->selected < ACT_COUNT - 1 - r->hide_look_back && (k == DELETE || k == INSERT)) {
+    } else if (r->page == ACTION_PAGE && r->selected < action_rows(r) && (k == DELETE || k == INSERT)) {
         if (k == DELETE) clear_action(r, (int)act_of(r->selected), st);
         else capture(r, (int)act_of(r->selected), 1, st, o);
     }
