@@ -475,4 +475,4 @@ RaceNetPlayers *link_players(const uint8_t *address)
 LINK_NODE_PARTS(link_game_parts, LINK_NODE_PART(link_game), LINK_NODE_PART(picked_host), LINK_NODE_PART(box_asking), LINK_NODE_PART(link_busy),
                 LINK_NODE_PART(given_up), LINK_NODE_PART(host_list), LINK_NODE_PART(lan_port), LINK_NODE_PART(command_line_key),
                 LINK_NODE_PART(command_line_port), LINK_NODE_PART(internet_key), LINK_NODE_PART(text_own), LINK_NODE_PART(init_hooked),
-                LINK_NODE_PART(key_hooked));
+                LINK_NODE_PART(key_hooked), LINK_NODE_PART(lan_hosted));
