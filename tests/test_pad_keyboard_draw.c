@@ -1,0 +1,110 @@
+/* Where the pad keyboard's parts go (pad_keyboard_draw.h): inside the screen, under the name box, centred, the cells not overlapping, and what is drawn. */
+#include "game/frontend/pad_keyboard_draw.h"
+#include "test.h"
+
+#include <string.h>
+
+typedef struct {
+    int panels, cells, selected, footers;
+    int px, py, pw, ph;
+    int cx[64], cy[64];
+    char glyph[64];
+    char foot[96];
+    int foot_cx, foot_y;
+    int selected_col_glyph;
+} Rec;
+
+static void r_panel(void *c, int x, int y, int w, int h)
+{
+    Rec *r = c;
+    r->panels++, r->px = x, r->py = y, r->pw = w, r->ph = h;
+}
+static void r_cell(void *c, int x, int y, int w, int h, const char *glyph, int selected)
+{
+    Rec *r = c;
+    CHECK_EQ_INT(w, PADKB_CELL_W);
+    CHECK_EQ_INT(h, PADKB_CELL_H);
+    if (r->cells < 64) r->cx[r->cells] = x, r->cy[r->cells] = y, r->glyph[r->cells] = glyph[0];
+    if (selected) r->selected++, r->selected_col_glyph = glyph[0];
+    r->cells++;
+}
+static void r_footer(void *c, const char *text, int cx, int y)
+{
+    Rec *r = c;
+    r->footers++, r->foot_cx = cx, r->foot_y = y;
+    strncpy(r->foot, text, sizeof r->foot - 1);
+}
+
+static Rec draw(PadKbMode mode, int text_len)
+{
+    Rec r;
+    memset(&r, 0, sizeof r);
+    PadKb k;
+    padkb_open(&k, mode, text_len);
+    const PadKbDraw d = { &r, r_panel, r_cell, r_footer };
+    padkb_draw(&k, &d);
+    return r;
+}
+
+static void test_every_mode_fits_the_screen_under_the_name_box_and_is_centred(void)
+{
+    for (PadKbMode m = PADKB_NAME; m <= PADKB_KEY; m++) {
+        PadKb k;
+        padkb_open(&k, m, 0);
+        const PadKbGeom g = padkb_geom(&k);
+        CHECK(g.panel_x >= 0);
+        CHECK(g.panel_x + g.panel_w <= PADKB_SCREEN_W);
+        CHECK(g.panel_y >= 290);   /* the name box ends at 290 */
+        CHECK(g.panel_y + g.panel_h + PADKB_BOTTOM_MARGIN <= PADKB_SCREEN_H);
+        CHECK_EQ_INT(g.panel_x * 2 + g.panel_w, PADKB_SCREEN_W);
+        CHECK(g.foot_y + PADKB_FOOT_H <= g.panel_y + g.panel_h);
+        CHECK(g.grid_x >= g.panel_x + PADKB_PANEL_PAD);
+    }
+}
+
+static void test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer(void)
+{
+    const Rec r = draw(PADKB_NAME, 0);
+    CHECK_EQ_INT(r.panels, 1);
+    CHECK_EQ_INT(r.cells, 40);
+    CHECK_EQ_INT(r.selected, 1);
+    CHECK_EQ_INT(r.selected_col_glyph, '1');   /* the cursor starts on the first cell */
+    CHECK_EQ_INT(r.footers, 1);
+    CHECK(strstr(r.foot, "Case") != NULL);
+    CHECK_EQ_INT(r.foot_cx, 320);
+}
+
+static void test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint(void)
+{
+    const Rec r = draw(PADKB_KEY, 0);
+    CHECK_EQ_INT(r.cells, 37);
+    CHECK(strstr(r.foot, "Case") == NULL);
+    CHECK(strstr(r.foot, "Space") == NULL);
+}
+
+static void test_the_address_keyboard_is_twelve_cells(void)
+{
+    const Rec r = draw(PADKB_ADDRESS, 0);
+    CHECK_EQ_INT(r.cells, 12);
+}
+
+static void test_no_two_cells_overlap_and_all_lie_in_the_panel(void)
+{
+    const Rec r = draw(PADKB_NAME, 0);
+    for (int i = 0; i < r.cells; i++) {
+        CHECK(r.cx[i] >= r.px && r.cx[i] + PADKB_CELL_W <= r.px + r.pw);
+        CHECK(r.cy[i] >= r.py && r.cy[i] + PADKB_CELL_H <= r.py + r.ph - PADKB_FOOT_H);
+        for (int j = i + 1; j < r.cells; j++)
+            CHECK(r.cx[i] != r.cx[j] || r.cy[i] != r.cy[j]);
+    }
+}
+
+int main(void)
+{
+    test_every_mode_fits_the_screen_under_the_name_box_and_is_centred();
+    test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer();
+    test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint();
+    test_the_address_keyboard_is_twelve_cells();
+    test_no_two_cells_overlap_and_all_lie_in_the_panel();
+    TEST_REPORT();
+}
