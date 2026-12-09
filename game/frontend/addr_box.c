@@ -55,7 +55,11 @@ static void kb_cell(void *c, int x, int y, int w, int h, const char *glyph, int 
 static void kb_footer(void *c, const char *t, int cx, int y)
 {
     const ContentDialogOps *d = c;
-    d->text(d->ctx, DIALOG_DIM | DIALOG_PLAIN, t, cx - d->text_width(d->ctx, t, 5, 6) / 2, y, 5, 6);
+    /* smooth text (a PLAIN one ignores the size) at 5/6 of the size, smaller still when that is wider than the panel's text room (the small font runs wide) */
+    int32_t num = 5;
+    const int32_t w = d->text_width(d->ctx, t, 5, 6), room = PADKB_FOOT_MIN_W - 2 * PADKB_PANEL_PAD;
+    if (w > room) num = 5 * room / w;
+    d->text(d->ctx, DIALOG_DIM, t, cx - d->text_width(d->ctx, t, num, 6) / 2, y, num, 6);
 }
 
 static void draw(const AddrBoxOps *o, Box *b)
