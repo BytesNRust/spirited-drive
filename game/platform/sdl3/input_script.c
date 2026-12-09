@@ -41,6 +41,10 @@
  * it stopped at ("input script: step N: WAIT text timed out after S s") and exits with status 3.
  * ms:ELSE:KEY:secs (with TNFS_INPUT_SETTLE only), just before a WAIT: KEY is pressed only when that WAIT's line has not come `secs` seconds on; the line is watched from
  * the event before the ELSE. For a screen that takes one press or two (a race's first results screen): a second press sent anyway can arrive after the screen has changed.
+ * ms:PAD:NAME (with TNFS_INPUT_SETTLE only; port, test harness): a gamepad's button pressed and let go, as a click is: NAME is A, B, X, Y, BACK, START,
+ * LB, RB, UP, DOWN, LEFT or RIGHT (the D-pad's). The script's pad is an SDL virtual gamepad the game finds and opens as it would a real one, so the
+ * press goes the whole way (the menus' keys, the bindings' virtual keys); it is attached at load when the script has a PAD, and is the only pad then
+ * (a real one plugged in would be listed too).
  * ms:SHOT:name (with TNFS_INPUT_SETTLE only; port, test harness): once the screen is still, as a click waits for it, and N ms have passed
  * since the step before it was done (its reaction drawn), the frame on screen is
  * written as TNFS_SHOT_DIR/name.ppm and the log says "input script: shot name"; a name is 1..15 of a-z 0-9 _ - (no path). A shot that cannot
@@ -50,7 +54,7 @@
 enum { SCRIPT_MAX = 256, SCRIPT_TEXT_MAX = 8192, SCRIPT_HOLD_MS = 100, SCRIPT_SETTLE_CAP_MS = 12000, SCRIPT_READ_GAP_MS = 250 };
 typedef struct {
     uint32_t at_ms;
-    int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP, -7 ELSE (x: the seconds, y: its key; the key's own event once pressed) */
+    int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP, -8 PAD (x: SDL's gamepad button), -7 ELSE (x: the seconds, y: its key; the key's own event once pressed) */
     int x, y;
     bool seen;     /* held until the game has read it at least once */
     bool queued;   /* text / editing code already pushed to the text queue */
@@ -70,6 +74,7 @@ static uint32_t settle_ms, last_present_ms, script_last_ms;  /* TNFS_INPUT_SETTL
 static uint32_t last_read_ms, reading_since_ms;               /* the pointer read with no gap since */
 static int script_next;
 static bool keys_apart;   /* TNFS_INPUT_KEYS_APART: a key pressed again only once read up */
+static SDL_Joystick *script_pad;   /* the script's virtual gamepad (a PAD in the script), opened here to press its buttons */
 static const void *hold_event;   /* the script's last key: TNFS_INPUT_KEY_HOLD_MS holds this one only */
 static uint32_t key_hold_ms = SCRIPT_HOLD_MS;
 static uint32_t click_hold_ms = SCRIPT_HOLD_MS;   /* TNFS_INPUT_CLICK_HOLD_MS: how long a CLICK stays down */
@@ -239,6 +244,59 @@ static int script_key(const char *name)
     return -1;
 }
 
+/* `item` a PAD, "ms:PAD:NAME", into `e`: 1 when NAME is one of the buttons */
+static bool pad_item(const char *item, ScriptEvent *e)
+{
+    static const struct { const char *name; int button; } BUTTONS[] = {
+        { "A", SDL_GAMEPAD_BUTTON_SOUTH }, { "B", SDL_GAMEPAD_BUTTON_EAST }, { "X", SDL_GAMEPAD_BUTTON_WEST }, { "Y", SDL_GAMEPAD_BUTTON_NORTH },
+        { "BACK", SDL_GAMEPAD_BUTTON_BACK }, { "START", SDL_GAMEPAD_BUTTON_START }, { "LB", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
+        { "RB", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER }, { "UP", SDL_GAMEPAD_BUTTON_DPAD_UP }, { "DOWN", SDL_GAMEPAD_BUTTON_DPAD_DOWN },
+        { "LEFT", SDL_GAMEPAD_BUTTON_DPAD_LEFT }, { "RIGHT", SDL_GAMEPAD_BUTTON_DPAD_RIGHT } };
+    char name[16] = "";
+    if (SDL_sscanf(item, "%u:PAD:%15s", &e->at_ms, name) != 2) return false;
+    for (size_t i = 0; i < sizeof BUTTONS / sizeof BUTTONS[0]; i++)
+        if (SDL_strcmp(name, BUTTONS[i].name) == 0) return e->x = BUTTONS[i].button, e->scancode = -8, true;
+    return false;
+}
+
+/* the script's pad: attached (a standard gamepad) and opened, once. The joystick subsystem is counted, so the game's own start of it after this one is fine */
+static void pad_attach(void)
+{
+    if (script_pad != NULL) return;
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    d.name = "Script Pad";
+    d.vendor_id = 0x5444;
+    d.product_id = 0x0001;
+    SDL_JoystickID id = 0;
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD) || (id = SDL_AttachVirtualJoystick(&d)) == 0 || (script_pad = SDL_OpenJoystick(id)) == NULL) {
+        port_log("platform: the script's pad could not be made: %s\n", SDL_GetError());
+        fprintf(stderr, "platform: the script's pad could not be made: %s\n", SDL_GetError());
+        exit(3);
+    }
+    port_log("input script: pad attached\n");
+}
+
+/* the PADs due: the button down from the event's turn and up after the hold, as a CLICK is */
+static void pad_apply(uint32_t now)
+{
+    for (int i = 0; i < script_count; i++) {
+        ScriptEvent *e = &script[i];
+        if (e->scancode != -8 || e->at_ms == UINT32_MAX || e->seen || script_pad == NULL) continue;
+        if (!e->queued && now >= e->at_ms) {
+            SDL_SetJoystickVirtualButton(script_pad, e->x, true);
+            e->queued = true, e->at_ms = now;
+        } else if (e->queued && now >= e->at_ms + click_hold_ms) {
+            SDL_SetJoystickVirtualButton(script_pad, e->x, false);
+            e->seen = true;
+        }
+    }
+}
+
 void input_script_load(void)
 {
     const char *text = SDL_getenv("TNFS_INPUT_SCRIPT");
@@ -266,6 +324,8 @@ void input_script_load(void)
             script[script_count++] = e;
         } else if (drop_item(item, &e)) {
             script[script_count++] = e;
+        } else if (pad_item(item, &e)) {
+            script[script_count++] = e;
         } else if (shot_item(item, &e)) {
             script_shots = true;
             script[script_count++] = e;
@@ -285,6 +345,8 @@ void input_script_load(void)
             port_log("platform: bad TNFS_INPUT_SCRIPT item '%s'\n", item);
         }
     }
+    for (int i = 0; i < script_count; i++)
+        if (script[i].scancode == -8) pad_attach();
     script_start_ms = (uint32_t)SDL_GetTicks();
     const char *apart = SDL_getenv("TNFS_INPUT_KEYS_APART");
     keys_apart = apart != NULL && SDL_atoi(apart) != 0;
@@ -298,9 +360,9 @@ void input_script_load(void)
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
         for (int i = 0; i < script_count; i++)
-            if (script[i].scancode == -4 || script[i].scancode == -5 || script[i].scancode == -7)
+            if (script[i].scancode == -4 || script[i].scancode == -5 || script[i].scancode == -7 || script[i].scancode == -8)
                 port_log("platform: %s %s in TNFS_INPUT_SCRIPT needs TNFS_INPUT_SETTLE; it does nothing\n",
-                         script[i].scancode == -4 ? "WAIT" : script[i].scancode == -5 ? "SHOT" : "ELSE", script[i].text);
+                         script[i].scancode == -4 ? "WAIT" : script[i].scancode == -5 ? "SHOT" : script[i].scancode == -8 ? "PAD" : "ELSE", script[i].text);
         return;
     }
     for (int i = 0; i < script_count; i++) script[i].delay = script[i].at_ms, script[i].at_ms = UINT32_MAX;
@@ -319,6 +381,7 @@ static bool script_done(const ScriptEvent *e, uint32_t now)
     if (e->scancode == -5) return e->seen;                    /* SHOT: written */
     if (e->scancode == -6) return e->queued;                  /* DROP: queued */
     if (e->scancode == -7) return port_log_watch_hit() != 0;  /* ELSE not needed: the WAIT's line came */
+    if (e->scancode == -8) return e->seen;                    /* PAD: let go */
     if (e->scancode == -3 || e->scancode == -2) return e->seen || (e->scancode == -2 && e->queued);
     return now >= e->at_ms + hold_of(e) && (e->seen || e->keyed || e->queued);
 }
@@ -348,6 +411,7 @@ static void script_sequence(void)
 {
     if (settle_ms == 0) return;
     const uint32_t now = (uint32_t)SDL_GetTicks() - script_start_ms;
+    pad_apply(now);
     while (script_next < script_count) {
         ScriptEvent *e = &script[script_next];
         if (e->at_ms != UINT32_MAX) {
@@ -367,7 +431,7 @@ static void script_sequence(void)
             script_next++, script_last_ms = now;
             continue;
         }
-        const bool pointer = e->scancode == 0 || e->scancode == -3 || e->scancode == -5;   /* a SHOT waits for the still screen too */
+        const bool pointer = e->scancode == 0 || e->scancode == -3 || e->scancode == -5 || e->scancode == -8;   /* a SHOT and a PAD wait for the still screen too */
         const uint32_t due = script_last_ms + e->delay;
         /* a SHOT also gives the step before it settle_ms to show: a move or a key whose frame is not presented yet leaves the screen "still" */
         const bool still = now - last_present_ms >= settle_ms && now - reading_since_ms >= settle_ms &&
@@ -415,7 +479,7 @@ void input_script_apply_text(void)
     const uint32_t now = (uint32_t)SDL_GetTicks() - script_start_ms;
     for (int i = 0; i < script_count; i++) {
         ScriptEvent *e = &script[i];
-        if (e->queued || e->scancode == -3 || e->scancode == -6 || e->scancode == -7 || now < e->at_ms) continue;   /* a DROP is input_script_apply_drops's; an ELSE is a key only once pressed */
+        if (e->queued || e->scancode == -3 || e->scancode == -6 || e->scancode == -7 || e->scancode == -8 || now < e->at_ms) continue;   /* a DROP is input_script_apply_drops's; an ELSE is a key only once pressed */
         if (e->scancode == -2) sdl3_text_push_utf8(e->text);
         if (e->scancode == 0x1C) sdl3_text_push(PLATFORM_TEXT_ENTER);
         if (e->scancode == 0x01) sdl3_text_push(PLATFORM_TEXT_ESCAPE);
