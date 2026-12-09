@@ -1,5 +1,5 @@
 #!/bin/sh
-# Edit tweak, step 1: Apply to the game repo of a tweak folder writes into the repo what Copy to game repo writes today, byte for byte. For each of the 20 original cars and the 16 tracks, in a clean
+# Edit tweak, step 1: Apply to the game repo of a tweak folder writes into the repo what Copy to game repo writes today, byte for byte. For each of the 22 original cars and the 16 tracks, in a clean
 # temp workspace with a retouch (a mask changed from outside, a color changed on the card, a line added to the light file): one copy of the repo's data/ gets Copy (repo-copy), another gets
 # tweak-make + tweak-apply on the same project, and the two trees (data/ and core/formats/car_paint.c) must be identical (diff -r). The traffic and police cars have a masks folder and no colors.
 # Also: the tweak folder's layout (mod.ini type=tweak, data/ paths, studio/), and hand-copying the folders over a third data/ gives the same tree as Apply.
@@ -13,9 +13,9 @@ here=$(dirname "$0")
 part=${4:?usage: editor_tweak_parity.sh EDITOR ORIGINAL_DIR REPO cars[_a..d]|tracks[_a|_b]}
 # kind: which flow; every and at: the cars or tracks of this part are those whose place in the list, modulo `every`, is `at`; want: how many that is; changes: the fewest cars that must change the repo
 case $part in
-    cars) kind=cars every=1 at=0 want=20 changes=16 ;;
-    cars_a) kind=cars every=4 at=0 want=5 changes=4 ;;
-    cars_b) kind=cars every=4 at=1 want=5 changes=4 ;;
+    cars) kind=cars every=1 at=0 want=22 changes=16 ;;
+    cars_a) kind=cars every=4 at=0 want=6 changes=4 ;;
+    cars_b) kind=cars every=4 at=1 want=6 changes=4 ;;
     cars_c) kind=cars every=4 at=2 want=5 changes=4 ;;
     cars_d) kind=cars every=4 at=3 want=5 changes=4 ;;
     tracks) kind=tracks every=1 at=0 want=16 ;;
@@ -36,7 +36,7 @@ same_tree() {   # same_tree A B WHAT
 cars_part() {
     n=0 changed_cars=0 k=-1
     total=$(ls "$repo/data/car_masks" | grep -c .)
-    [ "$total" -eq 20 ] || fail "data/car_masks has $total cars, not the 20 originals the four parts share"
+    [ "$total" -eq 22 ] || fail "data/car_masks has $total cars, not the 22 originals the four parts share"
     for c in $(ls "$repo/data/car_masks"); do
         k=$((k + 1))
         [ $((k % every)) -eq "$at" ] || continue

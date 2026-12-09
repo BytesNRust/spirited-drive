@@ -252,18 +252,15 @@ static void test_table(const char *repo_data)
         } else {
             CHECK_EQ_INT(c->model, -1);
         }
-        /* the folder is spelt exactly as the repository's data/car_masks/ spells it (a disk that ignores case would not say), but for the car the game has no masks for */
+        /* the folder is spelt exactly as the repository's data/car_masks/ spells it (a disk that ignores case would not say); every original has its masks there */
         char dir[1024];
         snprintf(dir, sizeof dir, "%s/car_masks", repo_data);
         DIR *d = opendir(dir);
         int exact = 0;
         for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) exact |= strcmp(e->d_name, c->folder) == 0;
         if (d != NULL) closedir(d);
-        if (strcmp(c->folder, "probe") == 0) CHECK(!exact);
-        else if (strcmp(c->folder, "Traffc") != 0) {   /* no masks in the game yet: nothing to be spelt against (car_load.c's spelling) */
-            if (!exact) fprintf(stderr, "no folder spelt %s in %s\n", c->folder, dir);
-            CHECK(exact);
-        }
+        if (!exact) fprintf(stderr, "no folder spelt %s in %s\n", c->folder, dir);
+        CHECK(exact);
     }
     char name[96];
     car_export_folder_name(index_of("P911"), name, sizeof name);
@@ -556,7 +553,7 @@ static void test_repository_masks(const char *repo_data)
         path_in(dir, sizeof dir, rel);
         if (car->kind == EXPORT_DRIVABLE) continue;   /* a drivable car needs its PDN and PBS, which the fixture has for the 911 only */
         const int ok = car_export(&s, i, dir, why, sizeof why);
-        CHECK(ok == (strcmp(car->folder, "probe") != 0));
+        CHECK(ok);
         if (!ok) continue;
         exported++;
         char src[1024], dst[1024];
@@ -582,7 +579,7 @@ static void test_repository_masks(const char *repo_data)
         CHECK(car_project_detect(dir, &c, why, sizeof why) && c.mask_count == (copied < CAR_PROJECT_LIST ? copied : c.mask_count));
         CHECK(copied > 0);
     }
-    CHECK_EQ_INT(exported, 12);   /* eleven traffic cars and the police car; probe has no masks */
+    CHECK_EQ_INT(exported, 13);   /* eleven traffic cars, the police car and the probe: each has its masks in data/ */
 }
 
 static int remove_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
