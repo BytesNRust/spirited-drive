@@ -3351,6 +3351,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(ci_shards PROPERTIES TIMEOUT 120)
     add_test(NAME ci_flaky COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ci_flaky.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR})   # tests/ci/flaky.txt is well formed and names registered tests
     set_tests_properties(ci_flaky PROPERTIES TIMEOUT 60)
+    add_test(NAME ci_skips_red COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ci_skips_red.sh ${CMAKE_SOURCE_DIR})   # tools/ci_skips_red.sh: the Nightly's skipped tests are red unless tests/ci/nightly-skips.txt lists them
+    set_tests_properties(ci_skips_red PROPERTIES TIMEOUT 60)
     add_test(NAME cd_data_fetch COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cd_data_fetch.sh ${CMAKE_SOURCE_DIR})
     set_tests_properties(cd_data_fetch PROPERTIES TIMEOUT 60)
     add_test(NAME link_or_copy COMMAND sh ${CMAKE_SOURCE_DIR}/tests/link_or_copy.sh)   # tools/link_or_copy.sh: a symlink, or a copy under MSYS2
