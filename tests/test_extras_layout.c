@@ -198,7 +198,7 @@ static void test_rows_are_drawn_without_a_smooth_op(void)
     CHECK(shown(&r.fake, "Explode mode"));
 }
 
-/* port: page 3's two blocks: Miscellaneous' six rows a pitch apart, then Updates and statistics under its header, each of its two rows with a line
+/* port: page 3's two blocks: Miscellaneous' six rows in three groups (a blank line between them), then Updates and statistics under its header, each of its two rows with a line
  * of its own under it that is never the selection: Down from Statistics lands on New usage ID. The page ends above DONE/CANCEL. */
 static void test_page_3_has_two_blocks(void)
 {
@@ -213,7 +213,9 @@ static void test_page_3_has_two_blocks(void)
     run(&r, keys, n);
     CHECK_EQ_INT(style_in(&r.fake, "Statistics"), STYLE_CREAM);
     static const char *const MISC[] = { "Start Screen", "Intro video", "Card badges (track, car)", "Open the log folder", "Star us on GitHub", "Restore profile defaults" };
-    for (int i = 1; i < 6; i++) CHECK_EQ_INT(y_in(&r.fake, MISC[i]) - y_in(&r.fake, MISC[i - 1]), PITCH);
+    /* port (owner 2026-12-09): three groups, a blank line of the pitch after Card badges and after Star us on GitHub */
+    for (int i = 1; i < 6; i++)
+        CHECK_EQ_INT(y_in(&r.fake, MISC[i]) - y_in(&r.fake, MISC[i - 1]), (i == 3 || i == 5) ? 2 * PITCH : PITCH);
     CHECK(y_in(&r.fake, "Updates and statistics") - y_in(&r.fake, "Restore profile defaults") > PITCH);   /* the gap between the blocks */
     CHECK_EQ_INT(y_in(&r.fake, "Statistics") - y_in(&r.fake, "Updates and statistics"), PITCH);
     CHECK_EQ_INT(y_in(&r.fake, "New usage ID") - y_in(&r.fake, "Statistics"), 2 * PITCH);   /* the line under Statistics */
