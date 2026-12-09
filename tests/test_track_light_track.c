@@ -3,6 +3,7 @@
 #include "test.h"
 #include "test_tmp.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -439,6 +440,35 @@ static void test_gradient_steps_colour(void)
     track_light_file_free(&file);
 }
 
+/* AL1 node 1596: a tunnel's gradient steps start from the light of the open road just outside the mouth, not from the time's full light: a shaded road outside gets steps no brighter than it is */
+static void test_gradient_starts_at_the_outside_light(void)
+{
+    static const char TEXT[] =
+        "track CY1\n"
+        "tunnel 100 140\n"
+        "time A\n"
+        "  tunnel_look 50\n";
+    TrackLightFile file;
+    int bad = -1;
+    CHECK(parse(TEXT, 'A', &file, &bad));
+    track_light_apply(&file.tweaks, &file.light, 0, 0);
+    enum { N = 200 };
+    uint8_t data[N * TRACK_NODE_LIGHT_POINTS];
+    memset(data, 255, sizeof data);
+    file.light.data = data, file.light.nodes = N;
+    CHECK(fabs(look_percent(&file.light, 100) - (100.0 + (50.0 - 100.0) * 0.25)) < 0.01);   /* open road in full light: the time's mean, as before */
+    memset(data + 96 * TRACK_NODE_LIGHT_POINTS, 140, 5 * TRACK_NODE_LIGHT_POINTS);   /* nodes 96..100's rows in shade (0.55): the road outside the mouth */
+    memset(data + 141 * TRACK_NODE_LIGHT_POINTS, 140, 5 * TRACK_NODE_LIGHT_POINTS);   /* and the other mouth's (141..145) */
+    const double outside = 100.0 * 140.0 / 255.0;
+    for (uint32_t d = 0; d < 3; d++) {
+        CHECK(look_percent(&file.light, 100 + d) <= outside + 1e-6);   /* never brighter than the outside, at either mouth */
+        CHECK(look_percent(&file.light, 140 - d) <= outside + 1e-6);
+    }
+    CHECK(fabs(look_percent(&file.light, 103) - 50.0) < 1e-6);   /* deep in: the tunnel's own */
+    file.light.data = NULL;
+    track_light_file_free(&file);
+}
+
 static void test_a_tunnel_mouth_gradient(void)
 {
     static const char TEXT[] =
@@ -512,6 +542,7 @@ int main(void)
 {
     test_a_tunnel_mouth_gradient();
     test_gradient_steps_colour();
+    test_gradient_starts_at_the_outside_light();
     test_the_facts_and_a_time();
     test_the_night_block();
     test_a_lamps_strip();

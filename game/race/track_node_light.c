@@ -128,13 +128,33 @@ int track_node_light_zone_look_at(const TrackNodeLight *light, uint32_t at, doub
     return 1;
 }
 
+/* port (tunnel gradient): the light of the open road just outside the mouth `at` is a step of: the road light (0..1) of the nearest node that is neither in a tunnel nor a gradient step. 1 when there is none */
+static float outside_road_light(const TrackNodeLight *light, uint32_t at)
+{
+    enum { REACH = 32 };   /* the longest gradient is far shorter */
+    for (uint32_t d = 1; d <= REACH && d < light->nodes; d++) {
+        const uint32_t ring[2] = { (at + d) % light->nodes, (at + light->nodes - d % light->nodes) % light->nodes };
+        for (int side = 0; side < 2; side++) {
+            const uint32_t n = ring[side];
+            const int id = light->tone_id[n];
+            const int step = id > 0 && id <= light->tone_count && (light->tone[id - 1].look == 2 || light->tone[id - 1].look == 3);
+            if (step || (light->tunnel != NULL && light->tunnel[n])) continue;
+            const float road = track_node_light_road_light(light, n);
+            return road > 1.0f || road < 0.01f ? 1.0f : road;   /* a node with no light at all is a track without light data: no reference */
+        }
+    }
+    return 1.0f;
+}
+
 int track_node_light_zone_look_blend(const TrackNodeLight *light, uint32_t at, float mean, double *percent, float cast[3])
 {
     if (!track_node_light_zone_look_at(light, at, percent, cast)) return 0;
     if (light->tone_id == NULL || light->nodes == 0) return 1;
     const int id = light->tone_id[at % light->nodes];
     if (id <= 0 || id > light->tone_count || (light->tone[id - 1].look != 2 && light->tone[id - 1].look != 3)) return 1;
-    const float f = (float)light->tone[id - 1].blend / 100.0f, open = mean > 0.0f ? mean * 100.0f : 100.0f;
+    /* the steps inside the mouth start from the road outside it (a shaded road gives steps no brighter than it is), the time's mean when that road is in full light */
+    const float outside = light->tone[id - 1].look == 2 && light->data != NULL ? outside_road_light(light, at % light->nodes) : 1.0f;
+    const float f = (float)light->tone[id - 1].blend / 100.0f, open = (mean > 0.0f ? mean * 100.0f : 100.0f) * outside;
     *percent = (double)(open + ((float)*percent - open) * f);
     if (!light->tone[id - 1].own)   /* the time's colour fades with the light; a tunnel's own colour stays whole on every step */
         for (int k = 0; k < 3; k++) cast[k] = 1.0f + (cast[k] - 1.0f) * f;
