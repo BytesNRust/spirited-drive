@@ -187,7 +187,7 @@ static int turn(CentralRun *r)
     if (*st->pointer_active != 0) *st->buttons = (int16_t)o->pointer_buttons(o->ctx);
     if (*st->buttons == 0) r->buttons_armed = 1;
     o->pointer_activate_if_moved(o->ctx);
-    int16_t key = (int16_t)o->key(o->ctx);
+    int16_t key = central_first_key(r, (int16_t)o->key(o->ctx));   /* port: or the key tapped in the opening animation */
     if (st->lost != 0 && st->net_host == 0 && (int16_t)o->net_start(o->ctx) != 0) {
         key = 0xd;
         r->item = CC_RACE;

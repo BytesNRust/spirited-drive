@@ -35,6 +35,7 @@ typedef struct CentralRun {
     int16_t race_was;        /* esp+4e0 */
     int16_t players_was;     /* esp+4d0 */
     int32_t answer;          /* esp+500 */
+    int16_t intro_key;       /* port: the first key down in the link game's opening animation, for the first turn (central_first_key) */
     const uint8_t *pal;      /* esp+4c0: central.qfs's !pal */
     uint8_t palette[0x300];  /* esp+0 */
 } CentralRun;
@@ -63,6 +64,11 @@ void central_changed(CentralRun *r);               /* 00434b69..00434c88 */
 void central_cheats(CentralRun *r);                /* 00434cdf..00434ff8 */
 int central_select(CentralRun *r);                 /* 00435120..004360bc; 1 to return the frame's result */
 void central_keys(CentralRun *r, int16_t key);     /* 004360df..0043700e */
+/* port: the link game's opening animation (about 1.5 s) read no key, and the net service pumps the events it waits on, so a key tapped and
+ * let go in it was lost (an original bug, fixed in every mode). central_intro_key, on each wait of the animation, keeps the first key it
+ * reads down; central_first_key gives the key read on the screen's turn, or the kept one when none is down then, and drops the kept one. */
+void central_intro_key(CentralRun *r);
+int16_t central_first_key(CentralRun *r, int16_t key);
 /* Escape's and Cancel's question before leaving (a tournament's, or a link game's): 1 to leave */
 int central_may_leave(CentralRun *r);
 void central_opponent_up(CentralRun *r, int mouse);

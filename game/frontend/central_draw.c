@@ -365,9 +365,11 @@ static void intro(CentralRun *r)
         o->blit_word(o->ctx, o->picture_shape(o->ctx, *st->screen));
         o->flip(o->ctx);
         o->net_service(o->ctx);
+        central_intro_key(r);   /* port: a key tapped in the animation is the first turn's (central_run.h) */
         while (o->deadline_passed(o->ctx) == 0) {
             o->wait(o->ctx, 0);
             if (*st->pointer_active != 0) o->pointer_buttons(o->ctx);
+            central_intro_key(r);
         }
     }
 }
