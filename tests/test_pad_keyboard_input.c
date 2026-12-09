@@ -125,5 +125,5 @@ int main(void)
     test_the_dpad_held_at_opening_still_moves();
     test_the_button_events_match_the_keyboard();
     test_a_gamepad_becomes_a_mask();
-    TEST_REPORT();
+    return TEST_REPORT();
 }
