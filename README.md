@@ -71,9 +71,9 @@ The game it could have been with a few more years of development: dozens of addi
 - **More cameras**: the police radar in every view, the replay cameras while you race.
 - **Records your way**: a table per track, layout and lap count.
 
-**Always in the workshop.** Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. The engine is solid; this is art and tuning, and it gets better with every update. Stock '96 and Restored '96 are not affected.
+**Always in the workshop.** Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. This is art and tuning work, and it changes with every update. Stock '96 and Restored '96 are not affected.
 
-**The engine is open, and an editor is coming.** We did not only rebuild the game: we opened it up. **Spirited Drive Studio** *(work in progress, not available to download yet)* is the editor that goes with it. It will let you tweak what is already in the game, and build entirely new cars and tracks with your own art.
+**The engine is open, and an editor is coming.** **Spirited Drive Studio** *(work in progress, not available to download yet)* is the editor that goes with it. It will let you tweak what is already in the game, and build entirely new cars and tracks with your own art.
 
 ## How is this different from a recompilation or a patch?
 
