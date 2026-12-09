@@ -1,4 +1,4 @@
-**Spirited Drive** 0.16.1 makes network races drop a guest whose game stopped answering.
+**Spirited Drive** 0.16.1 makes network races drop a guest whose game stopped answering, and makes joining a race easier.
 
 ## Install
 
@@ -18,6 +18,11 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 ## New in 0.16.1
 
 - **A silent guest is dropped from a network race.** When a guest's game stops answering for 40 seconds, the host now always drops it from the race and its car is taken over, as when a guest leaves.
+- **The menu music no longer goes quiet.** It was silent on one start in twelve, and it stopped while a Port, IP or name box was open.
+- **The host's invitation message leaves no pieces of its frame** on the screen after it disappears.
+- **One paste fills the whole address.** Copying the invitation as a host now copies IP:PORT#KEY; pasting it in the guest's IP field fills the IP, the port and the key at once.
+- **Clearer red messages** in the Port and IP boxes tell you what is wrong.
+- **The join and watch screen** shows the game version in its network check, has a CANCEL of its own in the race box, and no longer cuts long connection messages at the right edge.
 
 ## Always in the workshop
 
