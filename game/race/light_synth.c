@@ -236,7 +236,7 @@ static void car_tunnel_look(const TrackNodeLight *light, uint32_t node, int matc
         /* port (car_tunnel_match): the world's tunnel tables take the look over the night's tint (track_node_light_tunnel_look), so the car takes the same gain; its share of the light is full light's (1.0), as
          * far in as the road's own darkening says: the car reads as lit as it does outside, brighter than the walls' half light (owner's pick B, 2026-11-09) */
         const float gain = match >= 1 && mean > 0.05f ? 1.0f + (1.0f / mean - 1.0f) * inside : 1.0f;   /* in step with the road's darkening: no brighter than the open road outside the mouth */
-        const float share = match >= 1 ? road * (1.0f + ((float)TRACK_NODE_LIGHT_FULL / (float)TRACK_NODE_LIGHT_TUNNEL_ROAD - 1.0f) * inside) : road;
+        const float share = !in_tunnel ? 1.0f : match >= 1 ? road * (1.0f + ((float)TRACK_NODE_LIGHT_FULL / (float)TRACK_NODE_LIGHT_TUNNEL_ROAD - 1.0f) * inside) : road;
         for (int k = 0; k < 3; k++) {
             const float look = (float)(percent / 100.0) * cast[k];
             const float full = look > 1.0f ? 1.0f : look, excess = look > 1.0f ? look - 1.0f : 0.0f;   /* above full light the world is brighter by the excess: the car takes it as the road's darkening comes in */
