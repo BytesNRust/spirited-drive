@@ -1,6 +1,6 @@
 #include "game/frontend/pad_keyboard.h"
 
-enum { COLS_MAX = 10, ROWS = 4 };
+enum { COLS_MAX = 11, ROWS = 4 };   /* 10 columns and the string's NUL (GCC 15 refuses a 10-char row in a char[10]) */
 
 typedef struct {
     int cols;
