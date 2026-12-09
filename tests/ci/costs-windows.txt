@@ -1,14 +1,9 @@
 # Seconds per test in Validate's windows-cd (windows-2025, MSYS2 UCRT64, release, the CD's data; Nightly run 48048661858), for tools/ci_shards.py, as costs-macos-asan.txt
 # is for the Gate's Macs: only the shards' balance and order depend on it. A test with no line counts 5 s.
 276.02 net_stall_client
-273.59 net_quit_join_after
-211.68 net_three_lost_join
 138.49 net_warrior_host_off
-96.76 net_three_guest_kill
 95.47 net_three_pause_quit
-93.74 net_invite_key_game
 85.56 net_join_typed_key
-84.44 net_quit_host_kill
 83.49 net_join_typed
 59.70 host_command_line_walk
 59.05 net_tiles_walk
@@ -29,7 +24,6 @@
 34.72 tunnel_pool_lamps_game_AL3_night_out
 34.58 edition_menus_menus
 34.08 car_card_menus_cards
-32.82 net_track_guard_9
 32.57 car_card_menus_names
 31.95 car_card_menus_steps
 31.90 track_piece_run
