@@ -22,3 +22,6 @@ tweak_race_facts_B
 tweak_race_facts_C
 tweak_race_facts_compare
 gate_nightly_validate
+# Under 98 % (2026-12-09): host_internet_walk, 27 of 29 in the Linux sanitizer jobs, red again after its key gaps were lengthened; cause not found yet (its
+# failures now say which check in a GATE-LOG line)
+host_internet_walk
