@@ -80,6 +80,15 @@ static int on_screen(const char *needle)
     return 0;
 }
 
+/* the style a line was last drawn in: -1 when no drawn line has `needle` */
+static int style_of(const char *needle)
+{
+    int style = -1;
+    for (int i = 0; i < drawn_count; i++)
+        if (strstr(drawn[i], needle) != NULL) style = drawn_style[i];
+    return style;
+}
+
 static void test_typed(void)
 {
     char out[NET_ADDRESS_TEXT] = "junk";
@@ -144,6 +153,7 @@ static void test_bad_stays_with_banner(void)
     CHECK_EQ_INT(out[0], 0);
     CHECK(on_screen("Not an address"));
     CHECK(on_screen("example.com"));
+    CHECK_EQ_INT(style_of("Not an address"), DIALOG_RED | DIALOG_PLAIN);   /* a refusal is red */
     reset();
     type("1.2.3");
     key(PLATFORM_TEXT_ENTER);
@@ -195,6 +205,7 @@ static void test_paste(void)
     key(PLATFORM_TEXT_PASTE), key(PLATFORM_TEXT_ESCAPE);
     CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);
     CHECK(on_screen("No clipboard"));
+    CHECK_EQ_INT(style_of("No clipboard"), DIALOG_YELLOW | DIALOG_PLAIN);   /* a note, not a refusal: stays yellow */
     reset();   /* a paste after typing goes at the caret */
     snprintf(clip, sizeof clip, "7");
     type("10.0.0.");
@@ -237,7 +248,7 @@ static int port_take(void *c, const char *t, size_t n, char out[NET_ADDRESS_TEXT
 
 static void test_own_rule(void)
 {
-    static const AddrBoxOps PORT = { &DRAW, next, clipboard, "Port", "Not a port: 1 to 65535.", "No clipboard here.", NULL, port_take };
+    static const AddrBoxOps PORT = { &DRAW, next, clipboard, "Port", "Invalid port. Use: 1 to 65535.", "No clipboard here.", NULL, port_take };
     char out[NET_ADDRESS_TEXT] = "junk";
     reset();
     type("70000");
@@ -251,7 +262,7 @@ static void test_own_rule(void)
     type("70000");
     key(PLATFORM_TEXT_ENTER), key(PLATFORM_TEXT_ESCAPE);
     CHECK_EQ_INT(addr_box(&PORT, NULL, out), 0);
-    CHECK(on_screen("Not a port"));
+    CHECK(on_screen("Invalid port"));
     reset();
     key(PLATFORM_TEXT_ENTER);   /* empty: the rule's, here the default */
     CHECK_EQ_INT(addr_box(&PORT, NULL, out), 1);
