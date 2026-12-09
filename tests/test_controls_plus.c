@@ -1348,6 +1348,56 @@ static void test_the_tuning_page_has_a_gap_before_defaults(void)
     }
 }
 
+/* Controller buttons has its own Defaults row after the actions, a blank row's worth below the last one and inside the band; the pointer on it lights it and not Done (as the keyboard's:
+ * its band is inside the one Done takes). Enter on it puts the bindings back, and only them: the tuning, the keyboard's keys and the device stay as they are. The page stays */
+static void test_controller_buttons_has_a_defaults_row(void)
+{
+    for (int hide = 0; hide < 2; hide++) {
+        Run probe = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        probe.finish = 1;
+        run(&probe, KEYS(OPEN_BUTTONS, 0), PADS(idle()));
+        const Text *last = drawn_as(&probe.fake, hide ? "Nitro" : "Look back"), *defaults = drawn_as(&probe.fake, "Defaults");
+        CHECK(last != NULL && defaults != NULL);
+        if (last == NULL || defaults == NULL) continue;
+        CHECK(defaults->y - last->y >= 21 + 10);   /* more than a row apart: the blank row */
+        CHECK(defaults->y + 21 <= BAND_BOTTOM);
+        Run m = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        m.finish = 1;
+        m.fake.track_pointer = 1, m.fake.fixed_pointer = 1, m.fake.px = 200, m.fake.py = defaults->y + 17;
+        run(&m, KEYS(OPEN_BUTTONS, 0, 0, 0), PADS(idle()));
+        CHECK(m.fake.defaults_lit);
+        CHECK(!m.fake.done_lit);
+        /* Down from the first action reaches it, and Enter restores the bindings alone */
+        Run d = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        d.finish = 1;
+        d.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
+        d.port.deadzone = 20, d.port.keys_custom = 1, d.port.key[PKEY_LEFT] = SC_Q, d.port.custom = 1;
+        snprintf(d.port.pad_guid, sizeof d.port.pad_guid, "AA");
+        int keys[80], n = 0;
+        const int rows = ACT_COUNT - 1 - hide;
+        for (int i = 0; i < 3; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the hub's Buttons row, with Test before it */
+        keys[n++] = ENTER, keys[n++] = 0;
+        for (int i = 0; i < rows; i++) keys[n++] = DOWN, keys[n++] = 0;
+        keys[n++] = ENTER, keys[n++] = 0;
+        run(&d, keys, n, PADS(idle()));
+        CHECK(d.fake.in_page);
+        CHECK_EQ_INT(d.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);   /* the default gas again */
+        CHECK_EQ_INT(d.port.deadzone, 20);
+        CHECK_EQ_INT(d.port.keys_custom, 1);
+        CHECK_EQ_INT(d.port.key[PKEY_LEFT], SC_Q);
+        CHECK(strcmp(d.port.pad_guid, "AA") == 0);
+        CHECK_EQ_INT(d.port.custom, 1);   /* the tuning is still the player's */
+        /* with the tuning at its defaults too, nothing of the player's is left */
+        Run c = { .port = port_controls_defaults(), .three = 1, .hide_look_back = hide };
+        c.finish = 1;
+        c.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
+        c.port.custom = 1;
+        run(&c, keys, n, PADS(idle()));
+        CHECK_EQ_INT(c.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
+        CHECK_EQ_INT(c.port.custom, 0);
+    }
+}
+
 int main(void)
 {
     test_the_hub_opens_first();
@@ -1364,6 +1414,7 @@ int main(void)
     test_the_hub_is_the_same_in_every_mode();
     test_the_triangles_are_level_with_their_rows();
     test_the_tuning_page_has_a_gap_before_defaults();
+    test_controller_buttons_has_a_defaults_row();
     test_the_device_row_in_each_state();
     test_left_and_right_step_through_auto_and_the_devices();
     test_cancel_puts_the_device_back_and_done_keeps_it();
