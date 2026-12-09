@@ -119,7 +119,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.wipers, 0);   /* Stock keeps the exe's */
     CHECK_EQ_INT(s.weather_fog, 0);   /* off in every profile until the owner approves it */
     CHECK_EQ_INT(s.spray_v4, 0);   /* the exe's, in Stock and Restored */
-    CHECK_EQ_INT(s.menu_pad_cancel, 0);   /* the exe's pad: both buttons accept */
+    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels in every mode (owner 2026-12-09: a pad can always go back) */
     CHECK_EQ_INT(s.tunnel_lamps, 0);
     CHECK_EQ_INT(s.wrong_way, 0);   /* the exe's: no warning */
     s = port_profile_settings(PROFILE_RESTORED, base);
@@ -150,7 +150,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.wipers, 0);   /* Restored keeps the exe's */
     CHECK_EQ_INT(s.weather_fog, 0);   /* off in every profile until the owner approves it */
     CHECK_EQ_INT(s.spray_v4, 0);   /* the exe's, in Stock and Restored */
-    CHECK_EQ_INT(s.menu_pad_cancel, 0);   /* the exe's pad: both buttons accept */
+    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels in every mode (owner 2026-12-09: a pad can always go back) */
     CHECK_EQ_INT(s.tunnel_lamps, 0);
     CHECK_EQ_INT(s.wrong_way, 0);   /* the exe's: no warning */
     s = port_profile_settings(PROFILE_RESTOMOD, base);

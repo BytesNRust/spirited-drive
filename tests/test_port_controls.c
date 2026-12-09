@@ -78,7 +78,8 @@ static void test_defaults_are_todays_pad(void)
     check_source(d.bind[ACT_CAMERA][0], SRC_BUTTON, 2);               /* X */
     check_source(d.bind[ACT_HANDBRAKE][0], SRC_BUTTON, 3);            /* Y */
     check_source(d.bind[ACT_HORN][0], SRC_NONE, 0);
-    check_source(d.bind[ACT_PAUSE][0], SRC_NONE, 0);
+    check_source(d.bind[ACT_PAUSE][0], SRC_BUTTON, 4);                /* Back / Select (owner 2026-12-09) */
+    check_source(d.bind[ACT_RACE_MENU][0], SRC_BUTTON, 6);            /* Start: the race menu */
     check_source(d.bind[ACT_NITRO][0], SRC_BUTTON, 10);               /* RB: the face buttons are taken */
     check_source(d.bind[ACT_GAS][1], SRC_NONE, 0);
     CHECK_EQ_INT(d.deadzone, 0);
@@ -170,6 +171,18 @@ static void test_bad_lines_keep_the_default(void)
     check_same(&bad, &want);
     const PortControls empty = port_controls_parse("", 0);
     check_same(&empty, &want);
+}
+
+/* port (pad-only play, slice 1): a controls.cfg of before has no race_menu line: the row loads Start; one that names it keeps the player's, and a cleared one stays cleared */
+static void test_race_menu_row_defaults_and_round_trips(void)
+{
+    const char *old = "gas=axis5+\npause=button9\n";
+    const PortControls c = port_controls_parse(old, strlen(old));
+    check_source(c.bind[ACT_RACE_MENU][0], SRC_BUTTON, 6);
+    check_source(c.bind[ACT_PAUSE][0], SRC_BUTTON, 9);
+    const char *own = "race_menu=button7\n", *none = "race_menu=\n";
+    check_source(port_controls_parse(own, strlen(own)).bind[ACT_RACE_MENU][0], SRC_BUTTON, 7);
+    check_source(port_controls_parse(none, strlen(none)).bind[ACT_RACE_MENU][0], SRC_NONE, 0);
 }
 
 static void test_empty_value_clears(void)
@@ -394,6 +407,7 @@ static void test_the_chosen_pad(void)
 int main(void)
 {
     test_defaults_are_todays_pad();
+    test_race_menu_row_defaults_and_round_trips();
     test_round_trip();
     test_parse_text();
     test_a_whole_steering_axis_loads_as_two_halves();

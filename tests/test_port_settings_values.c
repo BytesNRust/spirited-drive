@@ -102,8 +102,10 @@ static void test_menu_pad_cancel_values(void)
     CHECK_EQ_INT(port_settings_parse(bad, strlen(bad)).menu_pad_cancel, 0);
     setenv("TNFS_MENU_PAD_CANCEL", "1", 1);
     CHECK_EQ_INT(port_menu_pad_cancel(), 1);
-    setenv("TNFS_MENU_PAD_CANCEL", "2", 1);
+    setenv("TNFS_MENU_PAD_CANCEL", "0", 1);
     CHECK_EQ_INT(port_menu_pad_cancel(), 0);
+    setenv("TNFS_MENU_PAD_CANCEL", "2", 1);
+    CHECK_EQ_INT(port_menu_pad_cancel(), 1);   /* not 0 or 1: the mode's, 1 in every mode (owner 2026-12-09) */
     unsetenv("TNFS_MENU_PAD_CANCEL");
 }
 

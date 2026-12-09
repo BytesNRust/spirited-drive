@@ -40,10 +40,10 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS = T
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
  * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
  * would cut off at 21 apart. The page has only five lines, so it has the room. */
-enum { TUNE_PITCH = 28 };
+enum { TUNE_PITCH = 28, ACTION_PITCH = 20 };
 /* each page's two groups: the rows in each, and their headers ("" none: the second group of page 3 is Defaults alone).
  * Indexed by page - KEYBOARD_PAGE. */
-static const int GROUP_ROWS[PAGES - 1][2] = { { 6, 6 }, { 8, 5 }, { 3, 1 } };
+static const int GROUP_ROWS[PAGES - 1][2] = { { 6, 6 }, { 8, 6 }, { 3, 1 } };
 /* the actions' second group has no header of its own: with Look back it has five rows and a header's line would take the last row past y 402 (the buttons'
  * band starts at 405); the gap above it still sets it apart */
 static const char *const GROUP_HEADER[PAGES - 1][2] = { { "Driving", "Other" }, { "Driving", NULL },
@@ -193,7 +193,8 @@ static int group_line(int page, int group)
 }
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
-static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : ROW_PITCH; }
+/* the actions page has fourteen lines with Race menu (and Defaults a blank row lower): one pitch closer, as Customize Game's, keeps Defaults above the buttons */
+static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == ACTION_PAGE - KEYBOARD_PAGE ? ACTION_PITCH : ROW_PITCH; }
 static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
 static int row_y(const Run *r, int row)

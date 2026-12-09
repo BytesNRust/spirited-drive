@@ -237,6 +237,7 @@ static void test_sources_the_device_lacks_are_ignored(void)
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, 7, 0, 0 };
     c.bind[ACT_STEER_LEFT][1] = c.bind[ACT_STEER_RIGHT][1] = (ControlSource){ SRC_NONE, 0, 0, 0 };
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_HAT, 1, 1, 0 };
+    c.bind[ACT_RACE_MENU][0] = (ControlSource){ SRC_BUTTON, 14, 0, 0 };
     c.bind[ACT_NITRO][0] = (ControlSource){ SRC_BUTTON, 14, 0, 0 };
     c.bind[ACT_LOOK_BACK][0] = (ControlSource){ SRC_BUTTON, 20, 0, 0 };
     RawPad r = wheel(11, 4);                 /* a smaller device than the file names */
@@ -274,10 +275,24 @@ static void test_dead_zone_and_sensitivity_stay_in_range(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
 }
 
+/* port (pad-only play, slice 1): by default Start is the race menu's virtual key and Back / Select the pause's, and nothing else presses them */
+static void test_race_menu_and_pause_defaults(void)
+{
+    const PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 0);
+    r.button[6] = 1;   /* Start */
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_RACE_MENU);
+    r.button[6] = 0, r.button[4] = 1;   /* Back */
+    CHECK_EQ_INT(control_map_apply(&c, &r).keys, 1u << ACT_PAUSE);
+    CHECK(strcmp(control_map_action_name(ACT_RACE_MENU), "Race menu") == 0);
+}
+
 static void test_virtual_keys(void)
 {
     PortControls c = port_controls_defaults();
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
+    c.bind[ACT_RACE_MENU][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };   /* Start is the pause here */
     c.bind[ACT_HORN][0] = (ControlSource){ SRC_HAT, 0, 1, 0 };
     c.bind[ACT_NITRO][0] = (ControlSource){ SRC_AXIS_POS, 3, 0, 0 };
     RawPad r = pad();
@@ -591,6 +606,7 @@ int main(void)
     test_sources_the_device_lacks_are_ignored();
     test_dead_zone_and_sensitivity_stay_in_range();
     test_virtual_keys();
+    test_race_menu_and_pause_defaults();
     test_nitro_is_a_virtual_key();
     test_look_back_is_a_virtual_key();
     test_a_wheel_without_a_file_passes_through();
