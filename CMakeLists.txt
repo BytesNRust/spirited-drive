@@ -2521,8 +2521,13 @@ if(NOT EMSCRIPTEN)
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
         set_tests_properties(net_kick_lobby PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)   # the host kicks its guest out of the lobby: Multiplayer, not Game Mode
         # the invite rate: a typed join's race clock four times faster (CLOCK_RATE, loopback only); twice under the sanitizers, as
-        # net_warrior_host_off: at rate 4 an ASan guest acks slower than the host sends
+        # net_warrior_host_off: at rate 4 an ASan guest acks slower than the host sends. Rate 1 on macOS: on the Apple Silicon runners at rate 4 a guest's
+        # car, driven by the test's autopilot, steers late, crashes and crawls, and the race never ends (a diag run of 2026-12-08, the Nightly's signal job of -09);
+        # at rate 1 the same race passed there in 310 s. The sanitizers keep rate 2 there too (at rate 1 an ASan warrior race did not end in 2400 s)
         set(invite_rate 4)
+        if(APPLE)
+            set(invite_rate 1)
+        endif()
         if(CMAKE_C_FLAGS MATCHES "-fsanitize")
             set(invite_rate 2)
         endif()
@@ -2545,6 +2550,9 @@ if(NOT EMSCRIPTEN)
         # 2 s into the race (the test still passed); with the full window waiting for acks the race at rate 4 ran honest lockstep and did not end in
         # 1800 s on a loaded Mac. Rate 2 ended in 790 s there, rate 1 did not end in 2400 s
         set(warrior_rate 4)
+        if(APPLE)
+            set(warrior_rate 1)   # as invite_rate: at rate 4 the race never ended on the Apple Silicon runners
+        endif()
         if(CMAKE_C_FLAGS MATCHES "-fsanitize")
             set(warrior_rate 2)
         endif()
