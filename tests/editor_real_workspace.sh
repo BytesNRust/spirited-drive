@@ -8,6 +8,8 @@
 # PART=ansx, ldiabl or tracks runs that one alone (ctest runs the three side by side); unset, all of them.
 # usage: editor_real_workspace.sh EDITOR ORIGINAL_DIR DATA_DIR   (TNFS_REAL_WORKSPACE: the backup folder, default ~/workspace/bytes-n-rust/backups/originals-workspace-before-add-originals-2026-11-23)
 . "$(dirname "$0")/editor_headless_common.sh"
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_msg="$*"; echo "GATE-LOG: editor_real_workspace_$part: ${gate_msg%%:*}"; }
 orig=$2 data=$3
 part=${PART:-all}
 case $part in all | ansx | ldiabl | tracks) ;; *) echo "FAIL: PART=$part is not ansx, ldiabl, tracks or all" >&2; exit 1 ;; esac
