@@ -272,7 +272,7 @@ static void default_names(void)
     static const char *const NAMES[] = { "Renaissance Red", "Nero / Deep Black", "Aventurine Green", "Polo Green", "Rosso Corsa", "Cobalt Electric",
                                          "Sebring Silver", "Competition Yellow" };
     for (int model = 0; model < CAR_PAINT_MODELS; model++) CHECK(strcmp(car_paint_default_name(model), NAMES[model]) == 0);
-    CHECK(strcmp(car_paint_default_name(CAR_PAINT_WARRIOR), "Phantom Titanium") == 0);
+    CHECK(strcmp(car_paint_default_name(CAR_PAINT_WARRIOR), "Phantom Purple") == 0);
     CHECK(car_paint_default_name(2 + 20) == NULL && car_paint_default_name(-1) == NULL);   /* a car with no row has no name */
 }
 

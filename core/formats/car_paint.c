@@ -64,7 +64,7 @@ static const CarPaints TABLE[CAR_PAINT_ROWS] = {
 };
 
 /* the name of each row's own colour (owner 2026-12-09), in the table's order; kept apart so the Studio's table writer (car_table_rewrite.c) still reads the rows */
-static const char *const OWN_NAMES[CAR_PAINT_ROWS] = { "Renaissance Red", "Nero / Deep Black", "Aventurine Green", "Polo Green", "Rosso Corsa", "Cobalt Electric", "Sebring Silver", "Competition Yellow", "Phantom Titanium" };
+static const char *const OWN_NAMES[CAR_PAINT_ROWS] = { "Renaissance Red", "Nero / Deep Black", "Aventurine Green", "Polo Green", "Rosso Corsa", "Cobalt Electric", "Sebring Silver", "Competition Yellow", "Phantom Purple" };
 
 /* the table's row of a race model, -1 for one without */
 static int row_of(int model)
