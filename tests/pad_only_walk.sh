@@ -27,6 +27,8 @@ wf() { printf ',0:WAIT:mark:%s:%s' "$1" "${2:-60}"; }   # wait for a mark (the p
 s="0:WAIT:mark:let_go:60,0:PAD:A$(wf screen=game_mode),0:PAD:A$(wf screen=name_box),0:PAD:A$(wf screen=central 30)$(shot central)"
 # Control Central: Down three times from the player's card reaches RACE
 s="$s,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf race_keys 90)"
+# the race's hotkeys have no button by default: the walk binds Next and Previous car (RB 10, LB 9) in controls.cfg; RB takes the view to the next car and LB back (no wait between: the race is short; the mark is looked for after)
+s="$s,0:PAD:RB$(wf car_view=1 30),0:PAD:LB"
 # the race: Start opens the Pause menu; Up from Continue wraps to Quit current game, A asks, Left chooses Yes (the box opens on No), A ends it
 s="$s,0:PAD:START$(wf race_menu 30)$(shot pause),0:PAD:UP,0:PAD:A$(wf yes_no 30)$(shot end_game),0:PAD:LEFT,0:PAD:A"
 # the results, the after race screen, Control Central again (its car mark comes again), B to Game Mode, B and the box, Yes
@@ -34,8 +36,9 @@ s="$s$(wf results=segment 60),0:PAD:A$(wf screen=after_race 30),0:PAD:A$(wf car=
 
 mkdir -p "$work/user"
 printf 'profile=restomod\n' >"$work/user/port.cfg"
+printf 'custom=1\nrace_menu=button6\nnext_car=button10\nprev_car=button9\n' >"$work/user/controls.cfg"
 (cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy \
-    TNFS_CLOCK_RATE=8 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 \
+    TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 \
     TNFS_SHOT_DIR="$shots" TNFS_INPUT_SCRIPT="$s" timeout -k 5 300 "$exe" --data "$repo/original" --user "$work/user" >"$work/run.log" 2>&1)
 rc=$?
 log=$work/user/logs/spirited-drive.log
@@ -46,7 +49,7 @@ grep -qa "bad TNFS_INPUT_SCRIPT item" "$log" && fail "a script item was dropped"
 grep -qa "WAIT .* timed out" "$log" && fail "a wait timed out: $(grep -a 'timed out' "$log" | head -1)"
 [ "$rc" = 0 ] || fail "status $rc"
 grep -qa "input script: pad attached" "$log" || fail "the virtual pad was not attached"
-for m in screen=game_mode screen=name_box screen=central race_keys race_menu yes_no race_over results=segment screen=after_race; do
+for m in screen=game_mode screen=name_box screen=central race_keys car_view=1 car_view=0 race_menu yes_no race_over results=segment screen=after_race; do
     grep -qa "mark:$m" "$log" || fail "no mark:$m"
 done
 grep -qa "input script: done" "$log" || fail "the script did not finish"

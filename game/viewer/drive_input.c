@@ -22,7 +22,7 @@
 static const int16_t DEFAULT_CONFIG[INPUT_CONFIG_WORDS] = { 0, 0, 0, 0x4b00, 0x4d00, 0x4800, 0x5000,
                                                             0x41, 0x5a, 0x20, 0x43, 0x48, 0x4d };
 
-enum { WAIT_LIMIT = 4000, KEY_CODES = 0x5c };  /* set-1 codes up to F12, then the pad's View, Nitro and Look back (RACE_KEYS_PAD_*) */  /* a stand-in for 004397f4's idle count: the queue is filled before each take */
+enum { WAIT_LIMIT = 4000, KEY_CODES = 0x5e };  /* set-1 codes up to F12, then the pad's View, Nitro, Look back, Next car and Previous car (RACE_KEYS_PAD_*) */  /* a stand-in for 004397f4's idle count: the queue is filled before each take */
 
 typedef struct {
     DriveInput *in;

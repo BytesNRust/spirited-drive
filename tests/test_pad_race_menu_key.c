@@ -41,7 +41,7 @@ static void test_hotkeys_press_their_keys(void)
 {
     static const struct { PortAction act; int scancode; } KEYS[] = {
         { ACT_MIRROR, 0x3b }, { ACT_RADAR, 0x3c }, { ACT_VIEW_DISTANCE, 0x3d }, { ACT_SOUND, 0x3f }, { ACT_MARKERS, 0x40 },
-        { ACT_HUD, 0x41 }, { ACT_TOP_ROW, 0x42 }, { ACT_REPLAY, 0x43 }, { ACT_STATS, 0x58 }, { ACT_DASH_MAP, 0x32 } };
+        { ACT_HUD, 0x41 }, { ACT_TOP_ROW, 0x42 }, { ACT_REPLAY, 0x43 }, { ACT_STATS, 0x58 }, { ACT_DASH_MAP, 0x32 }, { ACT_NEXT_CAR, 0x5c }, { ACT_PREV_CAR, 0x5d } };
     for (size_t i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++) {
         platform_joy_virtual_set(1, 0);
         CHECK(!platform_joy_virtual_down(KEYS[i].scancode));

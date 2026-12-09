@@ -1385,7 +1385,7 @@ static void test_the_hotkey_rows_stay_in_their_band(void)
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.finish = 1;
     run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
-    const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Dash map"), *const defaults = drawn_as(&r.fake, "Defaults");
+    const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Previous car view"), *const defaults = drawn_as(&r.fake, "Defaults");
     CHECK(first != NULL && last != NULL && defaults != NULL);
     if (first != NULL && last != NULL && defaults != NULL) CHECK(first->y >= 100 && last->y > first->y && defaults->y > last->y && defaults->y + 21 <= 405);
 }

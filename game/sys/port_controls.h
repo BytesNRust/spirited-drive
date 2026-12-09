@@ -35,6 +35,7 @@ typedef enum {
     ACT_REPLAY,                         /* F9 (0x43): the replay of this race */
     ACT_STATS,                          /* F12 (0x58): the 3D render stats (Restomod) */
     ACT_DASH_MAP,                       /* M (0x32): the dash map */
+    ACT_NEXT_CAR, ACT_PREV_CAR,         /* the next and the previous car's view, as Alt + Ctrl + n (RACE_KEYS_PAD_NEXT_CAR, _PREV_CAR) */
     ACT_COUNT
 } PortAction;
 
