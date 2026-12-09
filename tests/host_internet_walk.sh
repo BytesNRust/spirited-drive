@@ -19,7 +19,8 @@ cleanup() {
 }
 trap cleanup EXIT
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_msg="$*"; echo "GATE-LOG: host_internet_walk: ${gate_msg%%:*}"; }
 
 [ -f "$repo/original/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no original/"; exit 77; }
 [ -x "$exe" ] || { echo "FAIL: no $exe" >&2; exit 1; }
@@ -56,7 +57,7 @@ log=$work/log
 (cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NET_LOOPBACK=1 TNFS_VERBOSE=1 TNFS_NO_SEND=1 TNFS_INPUT_SETTLE=1500 TNFS_INPUT_KEYS_APART=1 TNFS_SHOT_DIR="$shots" \
     TNFS_INPUT_SCRIPT="$s" timeout -k 5 200 "$exe" ${HOST_INTERNET_ARGS:-} --user "$work/user" --net-port "$base" >"$log" 2>&1)
 rc=$?
-grep -qaE "AddressSanitizer|runtime error:|SEGV" "$log" && fail "the game crashed"
+grep -qaE "AddressSanitizer|runtime error:|SEGV" "$log" && { fail "the game crashed"; echo "GATE-LOG: host_internet_walk: $(grep -aoE 'ERROR: [A-Za-z]+: [a-z-]+|runtime error|SEGV' "$log" | head -1)"; }
 grep -q "bad TNFS_INPUT_SCRIPT item" "$log" && fail "a script item was dropped"
 [ "$(grep -c "mark:screen=host" "$log")" -ge 3 ] || fail "Escape did not leave the Host a race screen, or it did not open again"
 grep -q "mark:host_type=internet" "$log" || fail "INTERNET was not chosen"
@@ -71,7 +72,7 @@ grep -q "mark:host_mode=lan port=$base\$" "$log" || fail "the LAN race did not o
 grep -q "encrypted game could not start" "$log" && fail "the encrypted host did not start"
 grep -qaE '[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}' "$log" && fail "a key reached the log: $(grep -naoE '[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}' "$log" | head -2 | tr '\n' ' ')"
 [ "$(grep -c 'mark:net_back=exit' "$log")" -ge 2 ] || fail "a hosted race was not left"
-[ "$rc" = 0 ] || { fail "status $rc"; grep -aE 'mark:|input script|net' "$log" | tail -14 >&2; }
+[ "$rc" = 0 ] || { fail "status $rc"; echo "GATE-LOG: host_internet_walk: $(grep -aoE 'input script: step [0-9]+ timed out(: [a-z_]+:[a-z_]+=?)?' "$log" | head -1)"; grep -aE 'mark:|input script|net' "$log" | tail -14 >&2; }
 
 [ "$failures" = 0 ] && echo "ok: the Host a race screen, the invitation, and back out"
 exit $((failures != 0))
