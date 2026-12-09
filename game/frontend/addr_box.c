@@ -17,6 +17,7 @@ enum {
 typedef struct {
     AddrEntry entry;
     const char *banner;   /* what the last Enter or paste said, "" for nothing */
+    int refused;          /* 1 when the banner is a refusal of the line (red), 0 a note (yellow) */
 } Box;
 
 static void centred(const ContentDialogOps *d, int32_t style, const char *t, int32_t y, int32_t num, int32_t den)
@@ -48,7 +49,7 @@ static void draw(const AddrBoxOps *o, Box *b)
     d->text(d->ctx, DIALOG_YELLOW | DIALOG_PLAIN, "_", FIELD_X0 + FIELD_PAD + d->text_width(d->ctx, before, 1, 1), FIELD_TEXT_Y, 1, 1);
     crypto_wipe(view, sizeof view);   /* the field may hold a key: no copy of it is left on the stack */
     crypto_wipe(before, sizeof before);
-    if (b->banner[0] != '\0') centred(d, DIALOG_YELLOW | DIALOG_PLAIN, b->banner, NOTE_Y, 1, 1);
+    if (b->banner[0] != '\0') centred(d, (b->refused ? DIALOG_RED : DIALOG_YELLOW) | DIALOG_PLAIN, b->banner, NOTE_Y, 1, 1);
     d->show(d->ctx);
 }
 
@@ -70,6 +71,7 @@ static void paste(const AddrBoxOps *o, Box *b)
     const int pasted = o->clipboard != NULL && o->clipboard(o->ctx, text, sizeof text) != 0 && addr_entry_paste(&b->entry, text) != 0;
     crypto_wipe(text, sizeof text);   /* a pasted key is kept only in the field */
     b->banner = pasted ? "" : o->no_clipboard;
+    b->refused = 0;
 }
 
 /* one code of the typed text on the box: 1 when it closes the dialog taken (out set), -1 when it leaves, 0 otherwise */
@@ -80,6 +82,7 @@ static int step(const AddrBoxOps *o, Box *b, uint32_t code, char out[NET_ADDRESS
     case PLATFORM_TEXT_ENTER:
         if (take(o, b, out)) return 1;
         b->banner = o->not_address;
+        b->refused = 1;
         return 0;
     case PLATFORM_TEXT_BACKSPACE: addr_entry_backspace(&b->entry); break;
     case PLATFORM_TEXT_DELETE: addr_entry_delete(&b->entry); break;
@@ -93,6 +96,7 @@ static int step(const AddrBoxOps *o, Box *b, uint32_t code, char out[NET_ADDRESS
         break;
     }
     b->banner = "";
+    b->refused = 0;
     return 0;
 }
 
