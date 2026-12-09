@@ -276,9 +276,22 @@ static void default_names(void)
     CHECK(car_paint_default_name(2 + 20) == NULL && car_paint_default_name(-1) == NULL);   /* a car with no row has no name */
 }
 
+/* owner 2026-12-09: an added car's own colour has no name in its files: a plain word for the colour of its swatch */
+static void rgb_words(void)
+{
+    static const struct { uint8_t rgb[3]; const char *word; } CASES[] = {
+        { { 10, 10, 10 }, "Black" }, { { 245, 245, 240 }, "White" }, { { 128, 128, 128 }, "Grey" }, { { 190, 192, 195 }, "Silver" },
+        { { 70, 70, 72 }, "Dark Grey" }, { { 200, 20, 20 }, "Red" }, { { 120, 10, 10 }, "Dark Red" }, { { 240, 130, 20 }, "Orange" },
+        { { 240, 210, 20 }, "Yellow" }, { { 30, 160, 50 }, "Green" }, { { 10, 60, 30 }, "Dark Green" }, { { 20, 150, 170 }, "Teal" },
+        { { 30, 60, 200 }, "Blue" }, { { 16, 16, 72 }, "Dark Blue" }, { { 120, 40, 160 }, "Purple" }, { { 230, 100, 160 }, "Pink" },
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) CHECK(strcmp(car_paint_rgb_word(CASES[i].rgb), CASES[i].word) == 0);
+}
+
 int main(void)
 {
     default_names();
+    rgb_words();
     replayed();
     race_cars();
     test_stage_seed();

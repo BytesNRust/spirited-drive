@@ -4,6 +4,7 @@
 
 #include "game/frontend/added_card.h"
 #include "game/frontend/gallery_label.h"
+#include "game/race/car_paint.h"
 #include "game/sys/palette.h"
 #include "game/sys/text.h"
 
@@ -193,12 +194,18 @@ static void setup_tile(const Target *t, const Page *p)
     label(t, "SETUP", GL_COL_X, GL_COL_Y, GL_COL_H, lit);   /* at the foot like the others */
 }
 
+/* the name of the car's own colour: the Warrior's, else a word for its swatch (a mod's files do not name it) */
+static const char *own_colour_name(const Page *p)
+{
+    return p->warrior ? car_paint_default_name(CAR_PAINT_WARRIOR) : car_paint_rgb_word(p->default_rgb);
+}
+
 /* the value the panel's row `row` shows */
 static void setup_value(const Page *p, int row, char *out, int size)
 {
     const GalleryState *s = &p->state;
     switch (row) {
-    case SETUP_COLOUR: text_words(s->paint == 0 ? "Default" : p->card.info.paints[s->paint - 1].name, out, size); break;
+    case SETUP_COLOUR: text_words(s->paint == 0 ? own_colour_name(p) : p->card.info.paints[s->paint - 1].name, out, size); break;   /* owner 2026-12-09: never "Default" */
     case SETUP_SKIN: text_words(s->skin == 0 ? "Default" : p->card.skin[s->skin], out, size); break;
     case SETUP_TRANSMISSION: snprintf(out, (size_t)size, "%s", s->transmission == 0 ? "Automatic" : "Manual"); break;   /* Options' words */
     case SETUP_ABS: snprintf(out, (size_t)size, "%s", s->abs == SETUP_NOT_OFFERED ? "n/a" : s->abs == 0 ? "On" : "Off"); break;
