@@ -1,0 +1,110 @@
+/* The pad keyboard's controller (pad_keyboard_input.h): the pad's buttons as a mask in, one keyboard event out per poll; a button held when the
+ * keyboard opened counts only after it was let go; the D-pad moves and repeats. */
+#include "game/frontend/pad_keyboard_input.h"
+#include "test.h"
+
+static void test_a_button_held_at_opening_is_ignored_until_let_go(void)
+{
+    PadKb k;
+    PadKbInput in;
+    padkb_open(&k, PADKB_NAME, 3);
+    padkb_input_open(&in, PADKB_PAD_A);   /* the A that opened the box is still down */
+    PadKbPoll p = padkb_poll(&k, &in, PADKB_PAD_A, 0);
+    CHECK_EQ_INT(p.event.kind, PADKB_NONE);
+    p = padkb_poll(&k, &in, 0, 10);
+    CHECK_EQ_INT(p.event.kind, PADKB_NONE);
+    p = padkb_poll(&k, &in, PADKB_PAD_A, 20);
+    CHECK_EQ_INT(p.event.kind, PADKB_CHAR);   /* a fresh press types */
+}
+
+static void test_a_press_gives_one_event_and_a_hold_gives_none_more(void)
+{
+    PadKb k;
+    PadKbInput in;
+    padkb_open(&k, PADKB_NAME, 3);
+    padkb_input_open(&in, 0);
+    CHECK_EQ_INT(padkb_poll(&k, &in, PADKB_PAD_X, 0).event.kind, PADKB_BACKSPACE);
+    CHECK_EQ_INT(padkb_poll(&k, &in, PADKB_PAD_X, 16).event.kind, PADKB_NONE);
+    CHECK_EQ_INT(padkb_poll(&k, &in, PADKB_PAD_X, 1000).event.kind, PADKB_NONE);   /* no repeat on the action buttons */
+    CHECK_EQ_INT(padkb_poll(&k, &in, 0, 1010).event.kind, PADKB_NONE);
+    CHECK_EQ_INT(padkb_poll(&k, &in, PADKB_PAD_X, 1020).event.kind, PADKB_BACKSPACE);
+}
+
+static void test_two_buttons_pressed_together_come_one_per_poll(void)
+{
+    PadKb k;
+    PadKbInput in;
+    padkb_open(&k, PADKB_NAME, 3);
+    padkb_input_open(&in, 0);
+    const uint32_t both = PADKB_PAD_X | PADKB_PAD_START;
+    int backspace = 0, enter = 0;
+    for (int i = 0; i < 3; i++) {
+        const PadKbPoll p = padkb_poll(&k, &in, both, (uint32_t)i * 16);
+        backspace += p.event.kind == PADKB_BACKSPACE, enter += p.event.kind == PADKB_ENTER;
+    }
+    CHECK_EQ_INT(backspace, 1);
+    CHECK_EQ_INT(enter, 1);
+}
+
+static void test_the_dpad_moves_the_cursor_and_repeats(void)
+{
+    PadKb k;
+    PadKbInput in;
+    padkb_open(&k, PADKB_NAME, 3);
+    padkb_input_open(&in, 0);
+    PadKbPoll p = padkb_poll(&k, &in, PADKB_PAD_RIGHT, 0);
+    CHECK_EQ_INT(p.moved, 1);
+    CHECK_EQ_INT(k.col, 1);
+    CHECK_EQ_INT(p.event.kind, PADKB_NONE);
+    p = padkb_poll(&k, &in, PADKB_PAD_RIGHT, 100);
+    CHECK_EQ_INT(p.moved, 0);
+    p = padkb_poll(&k, &in, PADKB_PAD_RIGHT, PADKB_REPEAT_DELAY_MS);
+    CHECK_EQ_INT(p.moved, 1);
+    CHECK_EQ_INT(k.col, 2);
+    p = padkb_poll(&k, &in, PADKB_PAD_DOWN, PADKB_REPEAT_DELAY_MS + 10);
+    CHECK_EQ_INT(k.row, 1);   /* a new direction moves at once */
+}
+
+static void test_the_dpad_held_at_opening_still_moves(void)
+{
+    PadKb k;
+    PadKbInput in;
+    padkb_open(&k, PADKB_NAME, 3);
+    padkb_input_open(&in, PADKB_PAD_DOWN);   /* the menu's Down that led here: a direction is no press to wait out */
+    CHECK_EQ_INT(padkb_poll(&k, &in, PADKB_PAD_DOWN, 0).moved, 0);   /* but it is let go first, like a button */
+    CHECK_EQ_INT(padkb_poll(&k, &in, 0, 10).moved, 0);
+    CHECK_EQ_INT(padkb_poll(&k, &in, PADKB_PAD_DOWN, 20).moved, 1);
+}
+
+static void test_the_button_events_match_the_keyboard(void)
+{
+    static const struct { uint32_t pad; PadKbEventKind kind; } CASES[] = {
+        { PADKB_PAD_START, PADKB_ENTER }, { PADKB_PAD_B, PADKB_ESCAPE }, { PADKB_PAD_BACK, PADKB_ESCAPE },
+        { PADKB_PAD_LB, PADKB_CURSOR_LEFT }, { PADKB_PAD_RB, PADKB_CURSOR_RIGHT }, { PADKB_PAD_Y, PADKB_CHAR },
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        PadKb k;
+        PadKbInput in;
+        padkb_open(&k, PADKB_NAME, 3);
+        padkb_input_open(&in, 0);
+        CHECK_EQ_INT(padkb_poll(&k, &in, CASES[i].pad, 0).event.kind, CASES[i].kind);
+    }
+    PadKb k;
+    PadKbInput in;
+    padkb_open(&k, PADKB_NAME, 3);
+    padkb_input_open(&in, 0);
+    k.shift = 0;
+    padkb_poll(&k, &in, PADKB_PAD_LT, 0);
+    CHECK_EQ_INT(k.shift, 1);
+}
+
+int main(void)
+{
+    test_a_button_held_at_opening_is_ignored_until_let_go();
+    test_a_press_gives_one_event_and_a_hold_gives_none_more();
+    test_two_buttons_pressed_together_come_one_per_poll();
+    test_the_dpad_moves_the_cursor_and_repeats();
+    test_the_dpad_held_at_opening_still_moves();
+    test_the_button_events_match_the_keyboard();
+    TEST_REPORT();
+}
