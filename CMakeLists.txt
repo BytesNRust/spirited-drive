@@ -2528,7 +2528,7 @@ if(NOT EMSCRIPTEN)
         # the invite rate: a typed join's race clock four times faster (CLOCK_RATE, loopback only); twice under the sanitizers: at rate 4 an ASan guest
         # acks slower than the host sends. Rate 1 on macOS: on the Apple Silicon runners at rate 4 a guest's
         # car, driven by the test's autopilot, steers late, crashes and crawls, and the race never ends (a diag run of 2026-12-08, the Nightly's signal job of -09);
-        # at rate 1 the same race passed there in 310 s. The sanitizers keep rate 2 there too (at rate 1 an ASan warrior race did not end in 2400 s)
+        # at rate 1 the same race passed there in 310 s. The sanitizers keep rate 2 there too
         set(invite_rate 4)
         if(APPLE)
             set(invite_rate 1)
