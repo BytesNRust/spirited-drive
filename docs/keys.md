@@ -94,4 +94,5 @@ The other screens (the menus of Game Mode, Options, Graphics Detail and Customiz
 - Shift + numpad 1 (the End key) calls the race's reset of the player's stand-in after 100 ticks outside a replay. What a player sees was not traced.
 - Shift + Esc while a playback runs drops the playback (`race_schedule.c`); what a player sees was not traced.
 - Alt + M flips `w4c2d80` in the race keys' state. Its effect was not traced.
+- The replay controls on a pad: the D-pad steps the cursor over the eight buttons, A presses it, B (the menu cancel) leaves the replay as Esc does (after the first moments), and Start leaves it too. The camera keys have no traced effect, so they have no pad button.
 - The keys of the replay controls and of the editor are not listed here.
