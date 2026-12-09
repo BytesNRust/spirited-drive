@@ -3,6 +3,7 @@
 #include "viewer/drive_replay.h"
 
 #include "viewer/drive_audio.h"
+#include "viewer/drive_joy.h"
 #include "game/race/car_held.h"
 #include "game/race/car_registry.h"
 #include "game/race/car_scenery.h"
@@ -244,15 +245,16 @@ static int32_t in_rect(void *ctx, int32_t x0, int32_t x1, int32_t y0, int32_t y1
 {
     return (void)ctx, replay_bare.bare ? 0 : pointer_in_rect(x0, x1, y0, y1);
 }
-static int32_t no_joy(void *ctx, int32_t device, uint32_t *buttons, int32_t axis[JOY_AXES])
-{
-    return (void)ctx, (void)device, (void)buttons, (void)axis, 0;
-}
 static int32_t controls_key(void *ctx)
 {
     const DriveReplay *r = ctx;
-    JoyState j = { 0 };
-    return menu_key(r->key_flags, &j, 0, 0, &(const JoyOps){ NULL, no_joy });  /* 00465358 */
+    JoyState *j;
+    int32_t present, device;
+    const JoyOps *ops;
+    drive_joy_menu(&j, &present, &device, &ops);   /* port (pad only): the pad's D-pad and A move and press the panel's buttons */
+    j->button_key = 0;
+    const int32_t key = menu_key(r->key_flags, j, present, device, ops);  /* 00465358 */
+    return key != 0 && j->button_key == key ? joy_menu_key(key, port_menu_pad_cancel()) : key;
 }
 static void place(void *ctx, int32_t x, int32_t y) { (void)ctx, pointer_move_to(x, y); }
 
@@ -288,9 +290,12 @@ static int32_t view_pick(void *ctx)
     const RaceState *race = race_of(ctx);
     ReplayPanel *p = &r->panel->panel;
     RaceViewPick pick = { p->view, p->cursor, p->redraw, r->view_last_key };
-    const RaceViewPickInputs in = { race->racers, race->humans, race->viewed, race->replay, 0, 0 };
-    JoyState j = { 0 };
-    const int32_t hit = race_view_pick(&pick, r->key_flags, &j, &(const JoyOps){ NULL, no_joy }, &in);
+    JoyState *j;
+    int32_t present, device;
+    const JoyOps *ops;
+    drive_joy_menu(&j, &present, &device, &ops);
+    const RaceViewPickInputs in = { race->racers, race->humans, race->viewed, race->replay, present, device };   /* port (pad only): the view picker's keys from the pad too */
+    const int32_t hit = race_view_pick(&pick, r->key_flags, j, ops, &in);
     p->view = pick.view, p->cursor = pick.cursor, p->redraw = pick.redraw, r->view_last_key = pick.last_key;
     return hit;
 }

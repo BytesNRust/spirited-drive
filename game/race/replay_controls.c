@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 enum { KEY_LEFT = 0x4b00, KEY_RIGHT = 0x4d00, KEY_SPACE = 0x20, KEY_RETURN = 0xd, ESCAPE_AFTER = 15, CAMERA_KIND = 5,
-       SPEED_BUTTON = 6 };
+       SPEED_BUTTON = 6, KEY_ESCAPE = 0x1b };
 
 static const int32_t SPEEDS[REPLAY_INPUT_SPEEDS] = { 6, 6, 7, 8 };  /* 004c5374 */
 
@@ -83,7 +83,8 @@ void replay_controls_input(ReplayInput *in, const ReplayInputOps *ops)
     in->last_x = in->pointer_x, in->last_y = in->pointer_y;
     const int32_t key = ops->key(ops->ctx);
     if (key != 0 && keys(in, ops, key)) any = 1;
-    if (in->escape != 0 && in->timer > ESCAPE_AFTER) in->pressed = 1, any = 1, in->redraw = 1;
+    if ((in->escape != 0 || key == KEY_ESCAPE) && in->timer > ESCAPE_AFTER)  /* port (pad only): B is the menu's Escape */
+        in->pressed = 1, any = 1, in->redraw = 1;
     in->last_key = key;
     if (!any && in->pressed != 0) in->cursor = in->pressed, in->pressed = 0, in->redraw = 1;
     press(in);
