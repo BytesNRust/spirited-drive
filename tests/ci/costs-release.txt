@@ -14,7 +14,6 @@
 39.6 car_card_menus_replays
 37.7 lunar_menus_race
 37.0 variant_choice_kept
-35.3 editor_e2e_track
 35.3 net_host_back_single
 33.7 editor_real_workspace_ansx
 33.2 edition_menus_menus
