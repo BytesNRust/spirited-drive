@@ -74,9 +74,18 @@ void message_banner_show(const char *text, const MessageBannerInputs *in, const 
 void message_banner_wait(const char *text, int32_t time, int32_t screen, int *pointer_active,
                          int *pointer_buttons, const MessageBannerWaitOps *ops)
 {
-    enum { X = 0x64, W = 0x1b8, FOREVER = -1, SETTLE = 10 };
+    enum { W_EXE = 0x1b8, PAD = 0x14, CENTRE_X = 0x140, FOREVER = -1, SETTLE = 10 };
     char lines[LINES_MAX][LINE_CAP];
-    const int count = split_lines(text, lines);   /* port: the area the box covers is as tall as the box */
+    const int count = split_lines(text, lines);
+    /* port: the area the box covers is as tall as the box and as wide (the exe's width, when the box is not wider: a long line, as the
+     * invitation's, made a box wider than the area, and its edges stayed on the screen when the banner went) */
+    int32_t widest = 0;
+    for (int i = 0; i < count; i++) {
+        const int32_t each = ops->text_width(ops->ctx, lines[i]);
+        if (each > widest) widest = each;
+    }
+    const int32_t box_w = (int16_t)(widest + PAD);
+    const int32_t W = box_w > W_EXE ? box_w : W_EXE, X = (int16_t)(CENTRE_X - W / 2);
     const int32_t H = box_height(count), Y = box_top(count);
     ops->music_service(ops->ctx);
     const int32_t picture = ops->picture_new(ops->ctx, W, H, 0);

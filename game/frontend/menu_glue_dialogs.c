@@ -35,7 +35,7 @@ static void banner_wait(const char *text, int32_t time, const char *logged)
     port_log("mark:banner=%s\n", one);   /* port: a walk waits on it (one line: a text of several is told with spaces) */
     const MessageBannerWaitOps ops = { music, picture_new, picture_shape, select_picture, grab, banner,
                                        deadline_set, blit_at, picture_free, show, deadline_passed, key, buttons,
-                                       select_default, blit_picture, flip, NULL };
+                                       select_default, blit_picture, flip, width, NULL };
     int active = pointer_active(), held = 0;
     message_banner_wait(text, time, ea_screen(), &active, &held, &ops);
     /* port (online): the host left: after its banner, the notice that the own mode is back */
