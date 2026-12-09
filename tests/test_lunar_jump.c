@@ -78,7 +78,7 @@ static int skip_or_fail(const char *simdata, const char *why, const char *path, 
         return 77;   /* ctest: Skipped (SKIP_RETURN_CODE 77) */
     }
     fclose(fp);
-    printf("FAIL: the CD data is here (%s) but %s: %s (code %d)\n", tr1, why, path, code);
+    printf("GATE-LOG: lunar: the CD data is here (%s) but %s: %s (code %d)\n", tr1, why, path, code);   /* GATE-LOG: the line CI prints for a failed test */
     return 1;
 }
 
