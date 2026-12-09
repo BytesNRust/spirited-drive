@@ -1,6 +1,6 @@
 # Working on the game's own cars and tracks: from the CD's files to the game repo
 
-How to edit the 20 original cars and 16 original tracks in Studio and gets the result into the game repo, as it works now. Detail of each window is in `track-editor.md` and `track-light.md`.
+How to edit the 20 original cars and 16 original tracks in Studio and get the result into the game repo, as it works now. Detail of each window is in `track-editor.md` and `track-light.md`.
 
 ## What you have
 - A **workspace** (File > Settings... > Workspace, or the row on the main menu): `<workspace>/cars/<kit>/` for each original car and `<workspace>/tracks/<TRACK>/` for each original track opened, and `<workspace>/tweaks/<id>/` for each tweak (`cy1-tweak`, `wagon-tweak`). Nothing in it is overwritten by Studio unless a step below says so.

@@ -213,7 +213,7 @@ use what is on screen, not the file, as before.
 
 ## Original tracks: light and reflective masks
 
-The game's 16 tracks are projects of the workspace, put there when their tweak is first opened (**Edit tweak...** > **Track** > **Open**, from the game's `data/`, found through File > Settings... or `--port-data DIR`, and `--art-dir DIR` for the your
+The game's 16 tracks are projects of the workspace, put there when their tweak is first opened (**Edit tweak...** > **Track** > **Open**, from the game's `data/`, found through File > Settings... or `--port-data DIR`, and `--art-dir DIR` for your
 mask PSDs; headless, `--steps add-originals` or `tweak-open-row:<TRACK>`; an older workspace's folder is brought up to date by Open, what you edited is never touched). Each is `<workspace>/tracks/<TRACK>/`: `original.ini` (what marks it), `light/` (the track's light files, the layout the Track light window works on), `art-source/masks/` (the
 your mask PSDs, copied, never moved; backups with a second dot in the name are skipped) and `art-generated/track_masks/`. Nothing that is already there is overwritten. The **Track** tab of **Edit tweak** lists all 16.
 
