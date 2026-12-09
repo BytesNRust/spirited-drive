@@ -32,6 +32,9 @@ const CarPaint *car_paint_black_of(const char *stem);
 /* The model's own colour as the PC has it (its main body tone), for the box's swatch when no PS1 files are read. */
 const uint8_t *car_paint_default(int model);
 
+/* The name of that colour ("Aventurine Green"), NULL for a car without a row. */
+const char *car_paint_default_name(int model);
+
 /* The recolour of a body's colours towards a paint, made once from the body's colours (`rgb`, 8 bits a channel, `n` of them,
  * `weight[i]` the pixels of colour i) and then applied colour by colour: the hue and saturation of the paint, the lightness of
  * the paint scaled by each colour's lightness against the body's main tone (the weighted median, which maps to the paint itself),
