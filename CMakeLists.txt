@@ -3379,7 +3379,12 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(candidate_plan PROPERTIES TIMEOUT 60)
     add_test(NAME release_wait COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_wait.sh ${CMAKE_SOURCE_DIR})   # Candidate's Validate waits while a release runs (tools/release_wait.sh)
     set_tests_properties(release_wait PROPERTIES TIMEOUT 60)
-    add_test(NAME labels_slow_signal COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_slow_signal.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR})   # no test is both slow and signal (this build's labels); every name in tests/ci's lists is a test
+    if(EXISTS "${CMAKE_SOURCE_DIR}/original/SIMDATA")   # the lists name the tests that need the CD data: a build without it has not registered them
+        set(TNFS_LISTS_CD cd)
+    else()
+        set(TNFS_LISTS_CD nocd)
+    endif()
+    add_test(NAME labels_slow_signal COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_slow_signal.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR} ${TNFS_LISTS_CD})   # no test is both slow and signal (this build's labels); every name in tests/ci's lists is a test
     set_tests_properties(labels_slow_signal PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
     set_tests_properties(fetch_pinned PROPERTIES TIMEOUT 120)

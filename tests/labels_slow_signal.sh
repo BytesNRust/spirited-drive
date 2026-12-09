@@ -6,11 +6,13 @@
 # out of the tree leaves no line behind. A name this build has no test for still counts when CMakeLists.txt adds it by that name (add_test(NAME name
 # under another platform's or option's if).
 # Exits 77 when the build has no signal test (no CD data): the checks would prove nothing.
-# usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR
+# The names check runs only with a build that has the CD data (4th argument cd): a build without it has not registered the tests that need it.
+# usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR cd|nocd
 set -u
-ctest=${1:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR}
-build=${2:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR}
-src=${3:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR}
+ctest=${1:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR cd|nocd}
+build=${2:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR cd|nocd}
+src=${3:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR cd|nocd}
+cd_data=${4:?usage: labels_slow_signal.sh CTEST BUILD_DIR SOURCE_DIR cd|nocd}
 names() { "$ctest" --test-dir "$build" -N -L "^$1\$" | sed -n 's/^ *Test *#[0-9]*: *\([A-Za-z0-9_.-]*\) *$/\1/p' | sort; }
 slow=$(names slow) || { echo "labels_slow_signal: ctest -N -L slow failed"; exit 1; }
 signal=$(names signal) || { echo "labels_slow_signal: ctest -N -L signal failed"; exit 1; }
@@ -18,6 +20,10 @@ signal=$(names signal) || { echo "labels_slow_signal: ctest -N -L signal failed"
 both=$(printf '%s\n' "$signal" | while read -r t; do printf '%s\n' "$slow" | grep -qFx -- "$t" && echo "$t"; done)
 [ -z "$both" ] || { echo "labels_slow_signal: labelled both slow and signal:" $both; exit 1; }
 
+if [ "$cd_data" != cd ]; then
+    echo "labels_slow_signal: $(printf '%s\n' "$slow" | grep -c .) slow, $(printf '%s\n' "$signal" | grep -c .) signal, none both; no CD data in this build: the names in tests/ci's lists are not checked"
+    exit 0
+fi
 all=$("$ctest" --test-dir "$build" -N | sed -n 's/^ *Test *#[0-9]*: *\([A-Za-z0-9_.-]*\) *$/\1/p' | sort) || { echo "labels_slow_signal: ctest -N failed"; exit 1; }
 added=$(sed -n 's/.*add_test(NAME \([A-Za-z0-9_.-]*\)[ )].*/\1/p' "$src/CMakeLists.txt" | sort -u) || exit 1
 dead=$(printf '%s\n%s\n' "$all" "$added" | awk 'FNR == NR { known[$0] = 1; next } !/^#/ && NF && !($NF in known) { f = FILENAME; sub(/.*\//, "", f); print f ":" $NF }' - \
