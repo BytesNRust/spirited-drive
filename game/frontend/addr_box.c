@@ -2,6 +2,8 @@
 #include "game/frontend/addr_box.h"
 
 #include "game/frontend/addr_entry.h"
+#include "game/frontend/pad_keyboard_draw.h"
+#include "game/frontend/pad_keyboard_input.h"
 #include "game/platform/platform.h"
 #include "third_party/monocypher/monocypher.h"
 
@@ -18,6 +20,9 @@ typedef struct {
     AddrEntry entry;
     const char *banner;   /* what the last Enter or paste said, "" for nothing */
     int refused;          /* 1 when the banner is a refusal of the line (red), 0 a note (yellow) */
+    int kb_on;            /* port: the pad keyboard is up */
+    PadKb kb;
+    PadKbInput kb_in;
 } Box;
 
 static void centred(const ContentDialogOps *d, int32_t style, const char *t, int32_t y, int32_t num, int32_t den)
@@ -32,6 +37,25 @@ static void view_of(const ContentDialogOps *d, AddrEntry *e, char *out, int *col
         addr_entry_view(e, cols, out, col);
         if (d->text_width(d->ctx, out, 1, 1) <= FIELD_X1 - FIELD_X0 - 2 * FIELD_PAD) return;
     }
+}
+
+/* the pad keyboard on the dialog's own drawing */
+static void kb_panel(void *c, int x, int y, int w, int h)
+{
+    const ContentDialogOps *d = c;
+    d->panel(d->ctx, x, y, x + w - 1, y + h - 1);
+    d->frame(d->ctx, x, y, x + w - 1, y + h - 1, 0);
+}
+static void kb_cell(void *c, int x, int y, int w, int h, const char *glyph, int selected)
+{
+    const ContentDialogOps *d = c;
+    if (selected) d->frame(d->ctx, x, y, x + w - 1, y + h - 1, 1);
+    d->text(d->ctx, (selected ? DIALOG_YELLOW : DIALOG_CREAM) | DIALOG_PLAIN, glyph, x + (w - d->text_width(d->ctx, glyph, 1, 1)) / 2, y + 4, 1, 1);
+}
+static void kb_footer(void *c, const char *t, int cx, int y)
+{
+    const ContentDialogOps *d = c;
+    d->text(d->ctx, DIALOG_DIM | DIALOG_PLAIN, t, cx - d->text_width(d->ctx, t, 5, 6) / 2, y, 5, 6);
 }
 
 static void draw(const AddrBoxOps *o, Box *b)
@@ -50,6 +74,10 @@ static void draw(const AddrBoxOps *o, Box *b)
     crypto_wipe(view, sizeof view);   /* the field may hold a key: no copy of it is left on the stack */
     crypto_wipe(before, sizeof before);
     if (b->banner[0] != '\0') centred(d, (b->refused ? DIALOG_RED : DIALOG_YELLOW) | DIALOG_PLAIN, b->banner, NOTE_Y, 1, 1);
+    if (b->kb_on) {
+        const PadKbDraw k = { (void *)d, kb_panel, kb_cell, kb_footer };
+        padkb_draw(&b->kb, &k);
+    }
     d->show(d->ctx);
 }
 
@@ -72,6 +100,20 @@ static void paste(const AddrBoxOps *o, Box *b)
     crypto_wipe(text, sizeof text);   /* a pasted key is kept only in the field */
     b->banner = pasted ? "" : o->no_clipboard;
     b->refused = 0;
+}
+
+/* the code a pad keyboard event stands for (0 for none) */
+static uint32_t kb_code(PadKbEvent e)
+{
+    switch (e.kind) {
+    case PADKB_CHAR: return e.cp;
+    case PADKB_BACKSPACE: return PLATFORM_TEXT_BACKSPACE;
+    case PADKB_ENTER: return PLATFORM_TEXT_ENTER;
+    case PADKB_ESCAPE: return PLATFORM_TEXT_ESCAPE;
+    case PADKB_CURSOR_LEFT: return PLATFORM_TEXT_LEFT;
+    case PADKB_CURSOR_RIGHT: return PLATFORM_TEXT_RIGHT;
+    default: return 0;
+    }
 }
 
 /* one code of the typed text on the box: 1 when it closes the dialog taken (out set), -1 when it leaves, 0 otherwise */
@@ -106,13 +148,26 @@ int addr_box(const AddrBoxOps *o, const char *start, char out[NET_ADDRESS_TEXT])
     int result = 0;
     out[0] = '\0';
     addr_entry_init(&b.entry, start);
+    if (o->pad != NULL && o->pad->active(o->ctx)) {   /* port: the last input was a pad's */
+        padkb_open(&b.kb, o->pad_mode, b.entry.len);
+        padkb_input_open(&b.kb_in, o->pad->pad_mask(o->ctx));
+        b.kb_on = 1;
+    }
     draw(o, &b);
     while (result == 0) {
         o->draw->wait(o->draw->ctx);
         int changed = 0;
         for (uint32_t code; result == 0 && (code = o->next(o->ctx)) != 0;) {
+            if (b.kb_on) b.kb_on = 0, changed = 1;   /* a key was typed: the pad keyboard goes */
             result = step(o, &b, code, out);
             changed = 1;
+        }
+        if (b.kb_on && result == 0) {
+            const int was_shift = b.kb.shift;
+            const PadKbPoll p = padkb_poll(&b.kb, &b.kb_in, o->pad->pad_mask(o->ctx), o->pad->now_ms(o->ctx));
+            const uint32_t code = kb_code(p.event);
+            if (p.moved || b.kb.shift != was_shift) changed = 1;
+            if (code != 0) result = step(o, &b, code, out), changed = 1;
         }
         if (changed && result == 0) draw(o, &b);
     }

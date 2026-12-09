@@ -5,10 +5,18 @@
 #define TNFS_ADDR_BOX_H
 
 #include "game/frontend/edition_name_box.h"
+#include "game/frontend/pad_keyboard.h"
 #include "game/net/net_address.h"
 
 #include <stddef.h>
 #include <stdint.h>
+
+/* port (pad-only play): what the box needs to open the on-screen pad keyboard under it (its drawing goes through `draw`) */
+typedef struct {
+    int (*active)(void *ctx);           /* 1 when the last input was a pad's: the keyboard opens */
+    uint32_t (*pad_mask)(void *ctx);    /* the pad's buttons now (pad_keyboard_input.h's PADKB_PAD_*) */
+    uint32_t (*now_ms)(void *ctx);
+} AddrBoxPad;
 
 typedef struct {
     const ContentDialogOps *draw;   /* backdrop, panel, frame, text, text_width, show, wait and close are used */
@@ -19,6 +27,8 @@ typedef struct {
     /* port (the Join screen's fields): the field's own rule, NULL for the address's. The whole line, empty included: 1 taken (out what to
      * keep, terminated), 0 refused (the line stays, with not_address) */
     int (*take)(void *ctx, const char *text, size_t n, char out[NET_ADDRESS_TEXT]);
+    const AddrBoxPad *pad;   /* port: NULL, no pad keyboard */
+    PadKbMode pad_mode;      /* the grid it opens with (the address's digits, or a key's letters) */
 } AddrBoxOps;
 
 /* `start` (NULL: empty) is the field's first text. 1: taken, out the canonical "a.b.c.d:port", or "" when the line was left empty (forget the

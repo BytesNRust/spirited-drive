@@ -1,6 +1,7 @@
 /* The address dialog (game/frontend/addr_box.c): a typed or pasted line taken as an address, a bad one kept with its banner, an empty one
  * forgetting the saved address, Escape leaving, and a long line scrolled inside the field. */
 #include "game/frontend/addr_box.h"
+#include "game/frontend/pad_keyboard_input.h"
 #include "game/platform/platform.h"
 
 #include "tests/test.h"
@@ -59,7 +60,7 @@ static size_t clipboard(void *c, char *out, size_t n)
 
 static const ContentDialogOps DRAW = { backdrop, panel, frame, text, text_width, NULL, show, NULL, NULL, wait, close_it, NULL };
 static const AddrBoxOps OPS = { &DRAW, next, clipboard, "Join by address",
-                                "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL, NULL };
+                                "Not an address: use IP or IP:PORT.", "No clipboard here.", NULL, NULL, NULL, PADKB_ADDRESS };
 
 static void reset(void)
 {
@@ -248,7 +249,7 @@ static int port_take(void *c, const char *t, size_t n, char out[NET_ADDRESS_TEXT
 
 static void test_own_rule(void)
 {
-    static const AddrBoxOps PORT = { &DRAW, next, clipboard, "Port", "Invalid port. Use: 1 to 65535.", "No clipboard here.", NULL, port_take };
+    static const AddrBoxOps PORT = { &DRAW, next, clipboard, "Port", "Invalid port. Use: 1 to 65535.", "No clipboard here.", NULL, port_take, NULL, PADKB_ADDRESS };
     char out[NET_ADDRESS_TEXT] = "junk";
     reset();
     type("70000");
@@ -273,8 +274,46 @@ static void test_own_rule(void)
     CHECK_EQ_INT(addr_box(&PORT, NULL, out), 0);
 }
 
+/* the pad keyboard: a script of the pad's mask, one per poll */
+static uint32_t pad_script[16];
+static int pad_polls, pad_on;
+static int pad_active(void *c) { (void)c; return pad_on; }
+static uint32_t pad_mask(void *c) { (void)c; return pad_polls < 16 ? pad_script[pad_polls++] : 0; }
+static uint32_t pad_now(void *c) { (void)c; return 5000; }
+static uint32_t next_none(void *c) { (void)c; return 0; }
+static void test_pad_keyboard(void)
+{
+    static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now };
+    static const AddrBoxOps PADBOX = { &DRAW, next_none, clipboard, "Port", "Invalid port. Use: 1 to 65535.", "No clipboard here.", NULL, port_take, &PAD, PADKB_ADDRESS };
+    char out[NET_ADDRESS_TEXT] = "junk";
+    reset();
+    memset(pad_script, 0, sizeof pad_script);
+    pad_polls = 0, pad_on = 1;
+    pad_script[1] = PADKB_PAD_A;       /* the first cell, '1' */
+    pad_script[3] = PADKB_PAD_START;   /* accept */
+    CHECK_EQ_INT(addr_box(&PADBOX, NULL, out), 1);
+    CHECK(strcmp(out, "1") == 0);
+    CHECK(on_screen("1"));
+
+    /* B leaves, nothing taken */
+    reset();
+    memset(pad_script, 0, sizeof pad_script);
+    pad_polls = 0;
+    pad_script[1] = PADKB_PAD_B;
+    CHECK_EQ_INT(addr_box(&PADBOX, NULL, out), 0);
+
+    /* the last input was not a pad's: no keyboard, no mask read */
+    reset();
+    pad_polls = 0, pad_on = 0;
+    type("5");
+    key(PLATFORM_TEXT_ENTER);
+    CHECK_EQ_INT(addr_box(&OPS, NULL, out), 0);   /* the address rule: "5" is no address, then Escape leaves */
+    CHECK_EQ_INT(pad_polls, 0);
+}
+
 int main(void)
 {
+    test_pad_keyboard();
     test_own_rule();
     test_typed();
     test_looks_like_the_name_box();
