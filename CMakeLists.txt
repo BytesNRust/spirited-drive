@@ -1666,6 +1666,14 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_joy_slots PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
     target_compile_options(test_joy_slots PRIVATE ${TNFS_WARNINGS})
     add_test(NAME joy_slots COMMAND test_joy_slots)
+    # pad-only play, slice 1: a pad's Race menu binding presses Esc (0x01) as Pause's presses P, through the race's virtual-key path
+    add_executable(test_pad_race_menu_key tests/test_pad_race_menu_key.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_pad_race_menu_key PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_pad_race_menu_key PRIVATE m)
+    endif()
+    target_compile_options(test_pad_race_menu_key PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME pad_race_menu_key COMMAND test_pad_race_menu_key)
     # which pad the game plays with, over SDL's virtual joysticks: a gamepad ahead of a joystick listed first, chosen again when a device comes or goes
     add_executable(test_joy_pick tests/test_joy_pick.c game/viewer/drive_joy.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c
                    game/platform/sdl3/input_script.c)

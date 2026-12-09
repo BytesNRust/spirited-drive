@@ -35,7 +35,9 @@ Escape, the function keys and P are kept by the game and cannot be given to a dr
 | Handbrake | North button (Y, Triangle) | |
 | Nitro start | Right shoulder | |
 | Look back | Left shoulder | 360 Camera only. |
-| Horn, Pause | none | A button can be given to either: it presses the horn's key or P. |
+| Race menu | Start | Presses Esc: opens the race menu, and in a pause ends it (the same rules as the key). |
+| Pause | Back / Select | Presses P. |
+| Horn | none | A button can be given to it: it presses the horn's key. |
 
 Dead zone 0 %, sensitivity 100 %, force feedback strength 100 %. All of it is set in Options → Controls setup and kept in `controls.cfg`.
 
@@ -55,8 +57,8 @@ Dead zone 0 %, sensitivity 100 %, force feedback strength 100 %. All of it is se
 | F12 | Shows the 3D render stats overlay | Off | Restomod only. The choice is written to the mode's file (Customize Game, page 2, 3D render stats). |
 | M | In the dash view, hides and shows the map in the dash's box (the box can hold the gear lever instead) | The map | All modes. The start is Customize Game, page 2, Dash box: Map, Gear lever or Hidden. M is config.dat's "parts" key. |
 | Alt + Ctrl + 1 to 8 | Follows car 1 to 8 (the view of that car) | Your own car | Cars 3 to 8 only in a race with more than two cars, or with Right Shift held too. |
-| P | Pauses; P again resumes | | All modes. |
-| Esc | Opens the race menu. In a pause, Esc also ends the pause | | All modes. Not in a replay, not in the first 2 seconds of a race, and a second press within 3 seconds of the last is ignored. |
+| P | Pauses; P again resumes | Pad: Back / Select | All modes. |
+| Esc | Opens the race menu. In a pause, Esc also ends the pause | Pad: Start | All modes. Not in a replay, not in the first 2 seconds of a race, and a second press within 3 seconds of the last is ignored. |
 
 The function keys act only while Ctrl is not held, so Alt + Ctrl + n never also changes the view distance or the sound.
 
@@ -76,7 +78,7 @@ The function keys act only while Ctrl is not held, so Alt + Ctrl + n never also 
 | Esc | Leaves Control Central; in a tournament or a network game it asks first ("Exit game ?" or "Quit tournament ?") |
 | Typed letters | The original's cheat codes, as in the exe |
 
-The other screens (the menus of Game Mode, Options, Graphics Detail and Customize Game) are driven with the arrow keys, Enter and Esc and with the mouse. This page lists only what the code was read for.
+The other screens (the menus of Game Mode, Options, Graphics Detail and Customize Game) are driven with the arrow keys, Enter and Esc and with the mouse; with a gamepad, the stick or D-pad moves, A accepts and B goes back (in every mode). This page lists only what the code was read for.
 
 ## By mode
 

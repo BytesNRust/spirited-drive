@@ -16,13 +16,13 @@ enum {
     LINE_SIZE = 160, SOURCE_SIZE = 40, MAX_SCANCODE = 0x7f,
     /* SDL_Gamepad's numbers (SDL_GamepadButton / SDL_GamepadAxis) */
     PAD_SOUTH = 0, PAD_EAST = 1, PAD_WEST = 2, PAD_NORTH = 3, PAD_LEFT_SHOULDER = 9, PAD_RIGHT_SHOULDER = 10, PAD_DPAD_LEFT = 13,
-    PAD_DPAD_RIGHT = 14,
+    PAD_DPAD_RIGHT = 14, PAD_BACK = 4, PAD_START = 6,
     PAD_AXIS_LEFTX = 0, PAD_AXIS_LEFT_TRIGGER = 4, PAD_AXIS_RIGHT_TRIGGER = 5
 };
 
 static const char *const ACTION_KEY[ACT_COUNT] = {
     "steer", "steer_left", "steer_right", "gas", "brake", "gear_up", "gear_down", "camera", "handbrake", "horn",
-    "pause", "nitro", "look_back" };
+    "pause", "race_menu", "nitro", "look_back" };
 
 static const char *const KEY_KEY[PKEY_COUNT] = {
     "key_left", "key_right", "key_gas", "key_brake", "key_gear_up", "key_gear_down", "key_handbrake", "key_horn",
@@ -49,6 +49,8 @@ PortControls port_controls_defaults(void)
     c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, PAD_EAST, 0, 0 };
     c.bind[ACT_CAMERA][0] = (ControlSource){ SRC_BUTTON, PAD_WEST, 0, 0 };
     c.bind[ACT_HANDBRAKE][0] = (ControlSource){ SRC_BUTTON, PAD_NORTH, 0, 0 };
+    c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, PAD_BACK, 0, 0 };    /* the pad's Select / Back: free otherwise */
+    c.bind[ACT_RACE_MENU][0] = (ControlSource){ SRC_BUTTON, PAD_START, 0, 0 };   /* and Start: the race menu, a keyboard's Esc */
     c.bind[ACT_NITRO][0] = (ControlSource){ SRC_BUTTON, PAD_RIGHT_SHOULDER, 0, 0 };   /* the face buttons are taken */
     c.bind[ACT_LOOK_BACK][0] = (ControlSource){ SRC_BUTTON, PAD_LEFT_SHOULDER, 0, 0 };
     c.key[PKEY_LOOK_BACK] = SCANCODE_B;   /* a controls.cfg of the player's keys from before has no line for it */
