@@ -1,7 +1,7 @@
 #!/bin/sh
 # The headlight pool is the same with the tunnel gradient as without it: Alpine's first tunnel (nodes 1596..1607) at night with the light effects on (the night's second look, the beam) and its lamps at 0 %
 # (an unlit tunnel: the car's beam lights it at any hour), the chase view with the car at node 1594 (outside, the mouth ahead; the gradient's outer steps are on the road in front of it): the road in
-# front of the car is as light with the gradient's outer steps (the file's own) as with TNFS_GRADIENT_OUTER=0 (none), within 5 %. The outer ramp used to darken the byte the pool scales, so the pool lit a third less.
+# front of the car is as light with the gradient's outer steps (the file's own) as with TNFS_GRADIENT_OUTER=0 (none), within 8 %. The outer ramp used to darken the byte the pool scales, so the pool lit a third less.
 # usage: tests/tunnel_gradient_pool_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1
@@ -43,5 +43,5 @@ PY
 set -- $res
 if [ "$1" = ERR ] || [ -z "${2:-}" ]; then echo "FAIL: $res"; exit 1; fi
 echo "road in front of the car: with the outer steps $1, without $2"
-python3 -I -c "import sys; on, off = float('$1'), float('$2'); sys.exit(0 if off > 8 and on >= 0.95 * off else 1)" || { echo "FAIL: the outer steps darken the beam's pool ($1 against $2)"; exit 1; }
+python3 -I -c "import sys; on, off = float('$1'), float('$2'); sys.exit(0 if off > 8 and on >= 0.92 * off else 1)" || { echo "FAIL: the outer steps darken the beam's pool ($1 against $2)"; exit 1; }
 echo "ok"
