@@ -2,12 +2,24 @@
 #ifndef TNFS_CHAT_H
 #define TNFS_CHAT_H
 
+#include "game/frontend/pad_keyboard.h"
+
 #include <stdint.h>
 
 /* the message it sends (its stack at +0x300): the kind (6) as a short, the
  * player's name at +2, two typed lines of 0x6a bytes at +0xb and +0x75 */
 enum { CHAT_MESSAGE = 0xdf, CHAT_NAME = 2, CHAT_TEXT = 0xb, CHAT_LINE = 0x6a, CHAT_KIND = 6,
        CHAT_HISTORY = 9, CHAT_HISTORY_LINE = 0x277, CHAT_PALETTE = 0x300 };
+
+/* port (pad-only play): the on-screen pad keyboard for the typed lines, as the name box has it (text_entry.h). `active` says, as the screen opens,
+ * whether it is used: the last input was a pad's; then the pad's buttons (`pad_mask`, a PADKB_PAD_ mask), the clock in ms and the drawing of the
+ * keyboard on the back buffer (after the screen's picture, before the pointer) come from the screen's glue. */
+typedef struct ChatPadKb {
+    int (*active)(void *ctx);
+    uint32_t (*pad_mask)(void *ctx);
+    uint32_t (*now_ms)(void *ctx);
+    void (*draw)(void *ctx, const PadKb *kb);
+} ChatPadKb;
 
 typedef struct ChatOps {
     int32_t (*load_bank)(void *ctx, const char *path);                       /* 00466c34: eax */
@@ -60,6 +72,7 @@ typedef struct ChatOps {
     void (*art_free)(void *ctx);                                             /* 00474558 */
     void (*free)(void *ctx, int32_t bank);                                   /* 00475260 (cdecl) */
     void *ctx;
+    const ChatPadKb *pad_kb;   /* port: NULL, no pad keyboard (last, so a positional initializer that stops before it leaves it NULL) */
 } ChatOps;
 
 /* the globals it reads and writes, through pointers as the original reads memory */

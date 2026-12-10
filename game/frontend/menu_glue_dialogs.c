@@ -8,8 +8,7 @@
 #include "game/frontend/variant_rule.h"
 #include "game/viewer/track_viewer.h"
 
-#include "game/frontend/pad_keyboard_draw.h"
-#include "game/frontend/pad_keyboard_input.h"
+#include "game/frontend/pad_keyboard_glue.h"
 #include <string.h>
 #include <strings.h>
 
@@ -120,47 +119,8 @@ static int32_t pointer_poll(void *ctx) { (void)ctx; pointer_sync_from_os(); retu
  * which the box takes for Enter (the exe's own path, unwired in the port until now) */
 static void pad_button(void *ctx) { ((TextEntryState *)ctx)->joystick_key = input_menu_button(); }
 
-/* port (pad-only play): the pad keyboard under the name box, drawn on the original path (a shaded panel, a frame on the cell under the cursor, the
- * box's own text style); read from the first gamepad */
-static int pad_kb_active(void *ctx) { (void)ctx; return platform_last_input_pad(); }
-static uint32_t pad_kb_mask(void *ctx)
-{
-    (void)ctx;
-    RawPad raw;
-    return platform_joy_count() > 0 && platform_joy_raw(0, &raw) ? padkb_mask_of_raw(&raw) : 0;
-}
-static uint32_t pad_kb_now(void *ctx) { (void)ctx; return platform_ticks_ms(); }
-static void pad_kb_panel(void *ctx, int x, int y, int w, int h)
-{
-    uint8_t palette[768];
-    uint8_t table[0x100];
-    video_get_palette(palette);
-    shade_table(ctx, 0x9000, 0x9000, 0x9000, palette, table);
-    shade_set(ctx, table);
-    const int32_t box[8] = { x, y, x + w - 1, y, x + w - 1, y + h - 1, x, y + h - 1 };
-    shade_polygon(ctx, 4, box);
-    frame(ctx, x, y, x + w - 1, y + h - 1, colour(ctx, 0xffffff));
-}
-static void pad_kb_cell(void *ctx, int x, int y, int w, int h, const char *glyph, int selected)
-{
-    if (selected) frame(ctx, x, y, x + w - 1, y + h - 1, colour(ctx, 0xffff00));
-    style(ctx, 1);
-    centred(ctx, glyph, x + w / 2, y + 4);
-}
-static void pad_kb_footer(void *ctx, const char *text, int cx, int y)
-{
-    enum { ROOM = PADKB_FOOT_MIN_W - 2 * PADKB_PANEL_PAD };
-    style(ctx, 1);
-    const int32_t w = text_width(text);
-    if (w <= ROOM) centred(ctx, text, cx, y);
-    else text_draw_smooth(text, cx - ROOM / 2, y, ROOM, w);   /* the line longer than the panel's text room is drawn smaller to fit it */
-}
-static void pad_kb_draw(void *ctx, const PadKb *kb)
-{
-    const PadKbDraw d = { ctx, pad_kb_panel, pad_kb_cell, pad_kb_footer };
-    padkb_draw(kb, &d);
-}
-static const TextEntryPadKb PAD_KB = { pad_kb_active, pad_kb_mask, pad_kb_now, pad_kb_draw };
+/* port (pad-only play): the pad keyboard under the name box, read from the first gamepad */
+static const TextEntryPadKb PAD_KB = { pad_kb_glue_active, pad_kb_glue_mask, pad_kb_glue_now, pad_kb_glue_draw };
 
 /* 004626d0 (text_entry.c); no German keyboard layout switch (004770a0 / 0047706c) */
 static int32_t text_field(void *ctx, char *text, int32_t length, int32_t x, int32_t y, int32_t one)

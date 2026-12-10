@@ -273,6 +273,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/options_menu.c
     game/frontend/check_options.c
     game/frontend/chat.c
+    game/frontend/pad_keyboard_glue.c
     game/frontend/showcase.c
     game/frontend/net_setup.c
     game/frontend/showcase_variants.c
@@ -2055,6 +2056,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_text_entry_pad PRIVATE tnfs_game)
     target_compile_options(test_text_entry_pad PRIVATE ${TNFS_WARNINGS})
     add_test(NAME text_entry_pad COMMAND test_text_entry_pad)
+    add_executable(test_chat_pad tests/test_chat_pad.c)
+    target_include_directories(test_chat_pad PRIVATE game .)
+    target_link_libraries(test_chat_pad PRIVATE tnfs_game)
+    target_compile_options(test_chat_pad PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME chat_pad COMMAND test_chat_pad)
     add_executable(test_joy_menu_key tests/test_joy_menu_key.c)
     target_include_directories(test_joy_menu_key PRIVATE game .)
     target_link_libraries(test_joy_menu_key PRIVATE tnfs_game)
