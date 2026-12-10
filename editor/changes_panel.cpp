@@ -7,6 +7,7 @@ extern "C" {
 }
 
 #include "help_marker.h"
+#include "ui_probe.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -42,8 +43,6 @@ void masks_changes_section(App *a)
         compared.key_generation = a->mask.generation;
         compared.key_refresh = refresh;
     }
-    ImGui::Spacing();
-    if (!ImGui::CollapsingHeader("Changes from the game's masks", ImGuiTreeNodeFlags_DefaultOpen)) return;
     if (ImGui::Button("Re-scan changes vs game repo")) ++refresh;
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Read the files again (after your picture editor wrote one)");
     if (!compared.have) {
@@ -83,4 +82,21 @@ void masks_changes_section(App *a)
         }
     }
     if (c.changed + c.added + c.missing == 0) ImGui::TextDisabled("Every mask is the game's own.");
+}
+
+// the Changes panel, along the bottom: what the open project has changed against its base (the game's own masks, a car's or a track's), one panel for the cars and the tracks
+void changes_panel(App *a)
+{
+    if (ImGui::Begin(PANEL_CHANGES)) {
+        const bool car = a->kind == APP_KIND_CAR && car_race_original_of(&a->car) != nullptr && a->car.has_masks_dir;
+        const bool track = a->kind != APP_KIND_CAR && a->tmask_changes_have;
+        if (car) masks_changes_section(a);
+        else if (track) track_masks_changes_section(a);
+        else {
+            ImGui::TextDisabled("Nothing to compare");
+            ImGui::SameLine();
+            help_marker("Changes shows what a project of one of the game's own cars or tracks has changed against the game's masks. This project has no base to compare with.");
+        }
+    }
+    ImGui::End();
 }

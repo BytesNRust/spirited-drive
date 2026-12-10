@@ -556,7 +556,6 @@ void masks_panel(App *a, ImTextureID tex)
         else ImGui::Text("Car file: %s (not built yet)", leaf(c.cfm));
         char rel[CAR_PROJECT_NAME + 16];   // art-generated/car_masks for a kit, car_masks/<folder> for the other shapes
         car_project_masks_rel(&c, rel, sizeof rel);
-        masks_changes_section(a);   // what the project's masks have changed from the game's: first, it is what a hand-over needs
         ImGui::Spacing();
         {   // the owner's PSDs of this car, turned into the masks above (the C reader, and the dash's when the folder has a dash.psd)
             char psd[APP_PATH];
