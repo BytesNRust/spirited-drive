@@ -4,13 +4,13 @@ tunnel 1144 1175
 tunnel 1464 1575
 
 time A
-  tunnel_look 67.333335 ffffff
+  tunnel_look 26.4052 ffffff
 
 time B
-  tunnel_look 100 ffffff
+  tunnel_look 39.2157 ffffff
 
 time C
-  tunnel_look 63.000005 ffffff
+  tunnel_look 24.7059 ffffff
 
 time N
-  tunnel_look 60 ffffff
+  tunnel_look 23.5294 ffffff

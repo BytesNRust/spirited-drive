@@ -74,7 +74,7 @@ static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *lo
     if (look->cast_on) {   /* port (tunnel_pool): the same colour at the full light (the look's percent is in the polygons' light there) */
         float full[3];
         const float percent = (float)light_effects->look_light / 100.0f;
-        for (int c = 0; c < 3; c++) full[c] = percent > 0.01f ? look->tint[c] / percent : look->tint[c];
+        for (int c = 0; c < 3; c++) full[c] = (percent > 0.01f ? look->tint[c] / percent : look->tint[c]) / track_node_light_wall_gain(light_effects);   /* (the wall gain is in the polygons' light there) */
         modern_tunnel_tables(art->palette, full, look->cast, look->min_light, unlit_tables);
     } else modern_light_tables_cast(art->palette, lit_tint, NO_CAST, unlit_tables);
     if (has_pool) pool_tables_make(art);
@@ -86,6 +86,7 @@ void light_tables_prepare(const TrackArt *art)
 {
     float shown[3];
     drive_light_tint(shown);
+    track_node_light_set_time_mean((shown[0] + shown[1] + shown[2]) / 3.0f);
     TrackNodeTunnelLook look;
     track_node_light_tunnel_look(light_effects, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
     const int has_pool = light_effects->pool_class != NULL;

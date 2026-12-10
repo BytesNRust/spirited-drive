@@ -3,16 +3,16 @@ track CY1
 tunnel 1064 1171
 
 time A
-  tunnel_look 77.43333 1/0.68/0.28
+  tunnel_look 30.366 1/0.68/0.28
 
 time B
-  tunnel_look 115 1/0.68/0.28
+  tunnel_look 45.098 1/0.68/0.28
 
 time C
-  tunnel_look 72.450005 1/0.68/0.28
+  tunnel_look 28.4118 1/0.68/0.28
 
 time N
-  tunnel_look 104.4 1/0.35/0.05
+  tunnel_look 40.9412 1/0.35/0.05
   lamp 19 100
   lamp 29 100
   lamp 39 100

@@ -5,7 +5,7 @@ tunnel 328 351
 tunnel 525 540
 
 time A
-  tunnel_look 84.16667 1/0.62/0.12
+  tunnel_look 33.0065 1/0.62/0.12
   brightness 852 852 85
   brightness 853 853 70
   brightness 854 854 55
@@ -26,7 +26,7 @@ time A
   brightness 600 615 70 road
 
 time B
-  tunnel_look 125 1/0.62/0.12
+  tunnel_look 49.0196 1/0.62/0.12
   brightness 852 852 85
   brightness 853 853 70
   brightness 854 854 55
@@ -47,7 +47,7 @@ time B
   brightness 600 615 70 road
 
 time C
-  tunnel_look 78.75001 1/0.62/0.12
+  tunnel_look 30.8824 1/0.62/0.12
   brightness 852 852 85
   brightness 853 853 70
   brightness 854 854 55
@@ -68,7 +68,7 @@ time C
   brightness 600 615 70 road
 
 time N
-  tunnel_look 60 1/0.42/0.08
+  tunnel_look 23.5294 1/0.42/0.08
   lamp 132 100
   lamp 134 100
   lamp 365 100

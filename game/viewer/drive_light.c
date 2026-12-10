@@ -719,8 +719,46 @@ static void lay_cd_pools(void)
 
 /* the made light of `track` installed as the race's light (the first load's, or a reload's: the one it replaces is freed): the forest's and the City's changes over it, the fields the made light
  * has as the CD's has, the pools; `made` is taken */
+/* port (tunnel gradient, file tunnels): the brightness of the road's texture beside a node (the two lanes next to the centre, the segment's variant 0), 0..255; 0 when the node has none */
+static const Tri *mouth_tri;
+static const TrackArt *mouth_art;
+
+static float node_road_lum(uint32_t tri_node)
+{
+    TrackSegment seg;
+    if (mouth_tri == NULL || mouth_art == NULL || !mouth_art->has_palette || mouth_tri->node_count < TRI_NODES_PER_SEGMENT) return 0.0f;
+    if (track_decode_segment(mouth_tri, (tri_node % mouth_tri->node_count) / TRI_NODES_PER_SEGMENT, &seg) != TRI_OK) return 0.0f;
+    double sum = 0.0;
+    size_t n = 0;
+    for (int k = 0; k < 2; k++) {
+        const int slot = seg.texture[k * 5];
+        const FshEntry *const t = slot < TRACK_TEXTURE_SLOTS && mouth_art->slots[slot][0].present ? &mouth_art->slots[slot][0].bitmap : NULL;
+        for (size_t i = 0; t != NULL && t->payload != NULL && i < (size_t)t->width * (size_t)t->height; i++, n++) {
+            const uint8_t *const c = mouth_art->palette + 3 * (size_t)t->payload[i];
+            sum += 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+        }
+    }
+    return n > 0 ? (float)(sum / (double)n) : 0.0f;
+}
+
+/* the light's node of the run's direction to the track's own node */
+static uint32_t mouth_tri_node(const TrackNodeLight *l, uint32_t node)
+{
+    return run_reversed ? (l->nodes - node) % l->nodes : node;
+}
+
+static float mouth_ratio(void *user, uint32_t tunnel_node, uint32_t outside_node)
+{
+    const TrackNodeLight *const l = user;
+    const float in = node_road_lum(mouth_tri_node(l, tunnel_node)), out = node_road_lum(mouth_tri_node(l, outside_node));
+    return in > 0.0f && out > 0.0f ? in / out : 1.0f;
+}
+
+void drive_light_set_art(const TrackArt *art) { mouth_art = art; }
+
 static void install_made(TrackNodeLight *made, const char *track, int tunnel_track)
 {
+    if (made->from_file) track_node_light_mouth_darken(made, mouth_ratio, made);   /* a file's tunnels: the mouths meet the tunnel road's darker texture */
     if (city_night3 && made->data != NULL) {   /* port (city_lift 3): the open rows darkened to the CD's; a tunnel's own light stays */
         const int share = city_made_scale(track);
         if (share < 256)
@@ -753,7 +791,7 @@ void drive_light_load_synth(const Tri *tri, const char *track)
     if ((!tunnel_track && !made_wanted) || light.data != NULL || tri == NULL) return;
     TrackNodeLight made = { 0 };
     if (!make_light(tri, track, &made)) return;
-    made_tri = tri, made_tunnel_track = tunnel_track;
+    made_tri = mouth_tri = tri, made_tunnel_track = tunnel_track;
     snprintf(made_track, sizeof made_track, "%s", track);
     install_made(&made, track, tunnel_track);
     port_log("light_effects: %s has no light on the CD, made from its terrain%s (%u nodes)\n", track, tunnel_track ? " and the road's tunnels" : "", light.nodes);

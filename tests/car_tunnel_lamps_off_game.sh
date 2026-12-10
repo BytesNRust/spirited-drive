@@ -23,14 +23,14 @@ run() {   # FILE OUT: a run in its own folder (its data/track_light, user and pr
 sed 's/^\(  tunnel_look .*\)$/\1 lamps 0/' "$src" > "$work/off.txt"
 run "$src" "$work/on_ratios" & run "$work/off.txt" "$work/off_ratios" &
 wait
-# the red channel of the car's ratio at each node of the tunnel's middle (1599..1604, past the mouths' gradient steps): the spread of the nodes' values
-spread() { awk '$1 >= 1599 && $1 <= 1604 { if (!($1 in v)) { v[$1] = $2 } } END { n = 0; for (k in v) { if (n == 0 || v[k] < lo) lo = v[k]; if (n == 0 || v[k] > hi) hi = v[k]; n++ } printf "%d %.3f\n", n, hi - lo }' "$1"; }
+# the red channel of the car's ratio at each node of the tunnel's middle (1599..1604, past the mouths' gradient steps): the spread of the nodes' values, over the highest (the car is the world's look now, small at night: the lamps' gap is a share of it, 0.25 of a node's)
+spread() { awk '$1 >= 1599 && $1 <= 1604 { if (!($1 in v)) { v[$1] = $2 } } END { n = 0; for (k in v) { if (n == 0 || v[k] < lo) lo = v[k]; if (n == 0 || v[k] > hi) hi = v[k]; n++ } printf "%d %.3f\n", n, (hi > 0 ? (hi - lo) / hi : 0) }' "$1"; }
 set -- $(spread "$work/on_ratios"); on_n=$1; on_spread=$2
 set -- $(spread "$work/off_ratios"); off_n=$1; off_spread=$2
 status=0
 if [ "$on_n" -lt 6 ] || [ "$off_n" -lt 6 ]; then echo "FAIL: the run did not reach the tunnel (nodes seen: $on_n, $off_n)"; status=1
-elif ! awk -v s="$on_spread" 'BEGIN { exit !(s >= 0.1) }'; then echo "FAIL: the lamps' default lost the alternation (spread $on_spread)"; status=1
-elif ! awk -v s="$off_spread" 'BEGIN { exit !(s < 0.005) }'; then echo "FAIL: the unlit tunnel's car still alternates (spread $off_spread)"; status=1
+elif ! awk -v s="$on_spread" 'BEGIN { exit !(s >= 0.15) }'; then echo "FAIL: the lamps' default lost the alternation (spread $on_spread)"; status=1
+elif ! awk -v s="$off_spread" 'BEGIN { exit !(s < 0.02) }'; then echo "FAIL: the unlit tunnel's car still alternates (spread $off_spread)"; status=1
 else echo "car_tunnel_lamps_off_game: ok (spread $on_spread with the lamps, $off_spread at lamps 0)"; fi
 find "$work" -delete
 exit $status
