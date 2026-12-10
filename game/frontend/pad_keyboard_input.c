@@ -1,5 +1,7 @@
 #include "game/frontend/pad_keyboard_input.h"
 
+#include <stdio.h>
+
 enum { ACTIONS = PADKB_PAD_A | PADKB_PAD_B | PADKB_PAD_X | PADKB_PAD_Y | PADKB_PAD_START | PADKB_PAD_BACK | PADKB_PAD_LB | PADKB_PAD_RB |
                  PADKB_PAD_LT | PADKB_PAD_RT };
 
@@ -68,4 +70,51 @@ uint32_t padkb_mask_of_raw(const RawPad *r)
     if (axis_of(r, AXIS_LEFT_Y) < -STICK_PAST) m |= PADKB_PAD_UP;
     if (axis_of(r, AXIS_LEFT_Y) > STICK_PAST) m |= PADKB_PAD_DOWN;
     return m;
+}
+
+/* the mask bit a gamepad button works as in padkb_mask_of_raw, 0 for the ones that work as none */
+static uint32_t bit_of_button(int button)
+{
+    switch (button) {
+    case SDL_SOUTH: return PADKB_PAD_A;
+    case SDL_EAST: return PADKB_PAD_B;
+    case SDL_WEST: return PADKB_PAD_X;
+    case SDL_NORTH: return PADKB_PAD_Y;
+    case SDL_START: return PADKB_PAD_START;
+    case SDL_BACK: return PADKB_PAD_BACK;
+    case SDL_LB: return PADKB_PAD_LB;
+    case SDL_RB: return PADKB_PAD_RB;
+    default: return 0;
+    }
+}
+
+static uint32_t bits_taken_by(const PortControls *c, PortAction act)
+{
+    uint32_t m = 0;
+    for (int k = 0; k < 2; k++) {
+        const ControlSource *s = &c->bind[act][k];
+        if (s->kind == SRC_BUTTON) m |= bit_of_button(s->index);
+        if ((s->kind == SRC_AXIS_POS || s->kind == SRC_AXIS_NEG || s->kind == SRC_AXIS_FULL) && s->index == AXIS_LT) m |= PADKB_PAD_LT;
+        if ((s->kind == SRC_AXIS_POS || s->kind == SRC_AXIS_NEG || s->kind == SRC_AXIS_FULL) && s->index == AXIS_RT) m |= PADKB_PAD_RT;
+    }
+    return m;
+}
+
+uint32_t padkb_mask_bound(const PortControls *c, const RawPad *raw)
+{
+    if (!raw->gamepad) return 0;
+    const uint32_t taken = bits_taken_by(c, ACT_GEAR_UP) | bits_taken_by(c, ACT_GEAR_DOWN) | PADKB_PAD_A | PADKB_PAD_B | PADKB_PAD_X | PADKB_PAD_Y;
+    const VirtualPad v = control_map_apply(c, raw);
+    uint32_t m = padkb_mask_of_raw(raw) & ~taken;
+    if (v.buttons & 1u) m |= PADKB_PAD_A;
+    if (v.buttons & 2u) m |= PADKB_PAD_X;
+    return m;
+}
+
+void padkb_legend(const PortControls *c, int gamepad, char *out, size_t size)
+{
+    char accept[40], cancel[40];
+    control_map_source_name(&c->bind[ACT_GEAR_UP][0], gamepad, accept, sizeof accept);
+    control_map_source_name(&c->bind[ACT_GEAR_DOWN][0], gamepad, cancel, sizeof cancel);
+    snprintf(out, size, "%s Type   %s Delete", accept, cancel);
 }

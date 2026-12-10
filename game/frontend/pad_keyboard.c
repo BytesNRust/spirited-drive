@@ -22,6 +22,10 @@ void padkb_open(PadKb *k, PadKbMode mode, int text_len)
     k->mode = mode;
     k->col = k->row = 0;
     k->symbols = 0;
+    if (text_len > 0) {   /* a box that already holds text opens on OK: the accept button alone takes it as it is */
+        k->row = PADKB_ACTION_ROW;
+        while (padkb_action(k, k->col) != PADKB_ACT_OK) k->col++;
+    }
     k->auto_shift = mode == PADKB_NAME && text_len == 0;
     k->shift = k->auto_shift;
     k->held = PADKB_NO_DIRECTION;

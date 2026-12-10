@@ -44,7 +44,7 @@ static Rec draw(PadKbMode mode, int text_len)
     memset(&r, 0, sizeof r);
     PadKb k;
     padkb_open(&k, mode, text_len);
-    const PadKbDraw d = { &r, r_panel, r_cell, r_footer };
+    const PadKbDraw d = { &r, r_panel, r_cell, r_footer, NULL };
     padkb_draw(&k, &d);
     return r;
 }
@@ -121,8 +121,21 @@ static void test_no_two_cells_overlap_and_all_lie_in_the_panel(void)
     }
 }
 
+static void test_the_legend_given_replaces_the_default_footer(void)
+{
+    Rec r;
+    memset(&r, 0, sizeof r);
+    PadKb k;
+    padkb_open(&k, PADKB_NAME, 0);
+    const PadKbDraw d = { &r, r_panel, r_cell, r_footer, "Y Type   LT Delete" };
+    padkb_draw(&k, &d);
+    CHECK(strcmp(r.foot, "Y Type   LT Delete") == 0);
+    CHECK(strcmp(draw(PADKB_NAME, 0).foot, padkb_footer(PADKB_NAME)) == 0);   /* none given: the default */
+}
+
 int main(void)
 {
+    test_the_legend_given_replaces_the_default_footer();
     test_every_mode_fits_the_screen_under_the_name_box_and_is_centred();
     test_the_footer_stands_clear_of_the_last_row_of_keys_in_every_mode();
     test_the_name_keyboard_draws_its_actions_in_a_row_under_the_keys();

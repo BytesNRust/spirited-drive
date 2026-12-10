@@ -283,7 +283,7 @@ static uint32_t pad_now(void *c) { (void)c; return 5000; }
 static uint32_t next_none(void *c) { (void)c; return 0; }
 static void test_pad_keyboard(void)
 {
-    static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now };
+    static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now, NULL };
     static const AddrBoxOps PADBOX = { &DRAW, next_none, clipboard, "Port", "Invalid port. Use: 1 to 65535.", "No clipboard here.", NULL, port_take, &PAD, PADKB_ADDRESS };
     char out[NET_ADDRESS_TEXT] = "junk";
     reset();

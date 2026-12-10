@@ -169,10 +169,18 @@ static uint32_t pad_mask(void *ctx)
 {
     (void)ctx;
     RawPad raw;
-    return platform_joy_count() > 0 && platform_joy_raw(0, &raw) ? padkb_mask_of_raw(&raw) : 0;
+    if (platform_joy_count() == 0 || !platform_joy_raw(0, &raw)) return 0;
+    const PortControls c = platform_controls_get();
+    return padkb_mask_bound(&c, &raw);
 }
 static uint32_t pad_now(void *ctx) { (void)ctx; return platform_ticks_ms(); }
-static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now };
+static void pad_legend(void *ctx, char *out, size_t size)
+{
+    (void)ctx;
+    const PortControls c = platform_controls_get();
+    padkb_legend(&c, 1, out, size);
+}
+static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now, pad_legend };
 
 int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
 {
