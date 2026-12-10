@@ -727,7 +727,7 @@ static void test_job(void)
     CHECK(!car_race_busy(&job) && strstr(job.summary, "Stopped") != NULL && !temps_left());
     /* refusals: no game, a car that is not an original, an unknown track */
     CHECK(!car_race_start_race(&job, "/nonexistent/tnfs", "/cd", project, p911, "TR2", 0, NULL, why, sizeof why) && strstr(why, "Locate game") != NULL);
-    CHECK(!car_race_start_race(&job, game, "/cd", project, NULL, "TR2", 0, NULL, why, sizeof why) && strstr(why, "Export original car") != NULL);
+    CHECK(!car_race_start_race(&job, game, "/cd", project, NULL, "TR2", 0, NULL, why, sizeof why) && strstr(why, "Edit tweak") != NULL);
     CHECK(!car_race_start_race(&job, game, "/cd", project, p911, "ZZ9", 0, NULL, why, sizeof why));
     CHECK(!car_race_start_race(&job, game, "/cd", project, wagon, "TR5", 0, NULL, why, sizeof why) && strstr(why, "no traffic") != NULL && !temps_left());   /* nothing made before the refusal */
     car_race_free(&job);

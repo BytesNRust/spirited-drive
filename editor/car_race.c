@@ -863,7 +863,7 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
                         const RaceLook *look, RaceJobState state, char *why, size_t why_cap)
 {
     if (!job_can_start(j, game, why, why_cap)) return 0;
-    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Test drive is for the cars Export original car makes");
+    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Test drive is for the cars Edit tweak opens");
     if (mods == NULL && car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
     if (mods != NULL && (!car_race_piece_id_ok(track) || strlen(mods) >= EXPORT_PATH)) return refuse(why, why_cap, "%s is not an installed track's id", track);
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH || strlen(project) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
