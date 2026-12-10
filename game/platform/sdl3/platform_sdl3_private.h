@@ -42,6 +42,10 @@ void sdl3_drop_push(const char *path);   /* a file dropped on the window (platfo
 bool sdl3_write_frame(const char *path);
 #ifndef __EMSCRIPTEN__
 void sdl3_pool_stop(void);
+/* CPU priority (platform_priority_sdl3.c): start once from platform_init, thread on each worker, stop from platform_shutdown. */
+void sdl3_priority_start(void);
+void sdl3_priority_thread(void);
+void sdl3_priority_stop(void);
 #endif
 
 #endif

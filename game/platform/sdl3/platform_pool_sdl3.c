@@ -71,6 +71,7 @@ static void pool_run(void)
 static int pool_worker(void *unused)
 {
     (void)unused;
+    sdl3_priority_thread();
     for (;;) {
         SDL_WaitSemaphore(pool.wake);
         if (SDL_GetAtomicInt(&pool.quit) != 0) return 0;

@@ -132,6 +132,7 @@ bool platform_init(const PlatformConfig *config)
         port_fatal("platform: SDL_Init failed: %s\n", SDL_GetError());
         return false;
     }
+    sdl3_priority_start();
     sdl3_fb_width = config->width;
     sdl3_fb_height = config->height;
     platform_set_refresh_hz(config->refresh_hz);
@@ -305,6 +306,7 @@ void platform_shutdown(void)
 #ifndef __EMSCRIPTEN__
     sdl3_pool_stop();
 #endif
+    sdl3_priority_stop();
     if (sdl3_window != NULL) SDL_ShowCursor();
     sdl3_window_focused = false;
     platform_audio_close();   /* also the wait for a device that never came */
