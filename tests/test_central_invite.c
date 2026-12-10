@@ -147,15 +147,15 @@ static void k_move_to(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (vo
 static void test_the_keys_reach_it(void)
 {
     enum { UP = 0x4800, DOWN = 0x5000 };
-    int16_t race_type = 0, net_self = 0, net_player = 0, opponent = 0, other_car[8] = { 0 };
+    int16_t race_type = 0, net_second = 0, net_self = 0, net_player = 0, opponent = 0, other_car[8] = { 0 };
     int32_t screen = 0;
     ControlCentralState st;
     memset(&st, 0, sizeof st);
     st.lost = 1, st.players = 2;
-    st.race_type = &race_type, st.net_self = &net_self, st.net_player = &net_player, st.opponent = &opponent;
+    st.race_type = &race_type, st.net_second = &net_second, st.net_self = &net_self, st.net_player = &net_player, st.opponent = &opponent;
     st.other_car = other_car, st.screen = &screen;
     ControlCentralOps o = ops_with(f_invite);
-    o.pointer_off = k_nothing, o.pointer_move_to = k_move_to, o.sound = k_sound, o.select = k_select;
+    o.pointer_off = k_nothing, o.pointer_click = k_nothing, o.pointer_move_to = k_move_to, o.sound = k_sound, o.select = k_select;
     o.deadline_set = k_deadline, o.ticks = k_ticks, o.drain = k_nothing;
     CentralRun r;
     memset(&fk, 0, sizeof fk);
@@ -164,6 +164,10 @@ static void test_the_keys_reach_it(void)
     r.st = &st, r.ops = &o, r.keys_armed = 1, r.item = CC_OPPONENT;
     central_keys(&r, UP);
     CHECK_EQ_INT(r.item, CC_INVITE);   /* above the opponent's card */
+    r.keys_armed = 1;
+    CHECK_EQ_INT(central_select(&r), 0);   /* Enter (or the pad's A) on it: the invitation is shown, the screen goes on */
+    CHECK_EQ_INT(fk.shown_again, 1);
+    CHECK_EQ_INT(r.item, CC_INVITE);
     r.keys_armed = 1;
     central_keys(&r, DOWN);
     CHECK_EQ_INT(r.item, CC_OPPONENT);   /* and back */
