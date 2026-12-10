@@ -193,17 +193,6 @@ void tweak_panel(App *a)
             ui_probe("tweak_show");
             if (a->tweak_report[0] != '\0') ImGui::TextColored(strcmp(a->tweak_report, "ok") == 0 ? GOOD_TEXT : BAD_TEXT, "Check: %s", a->tweak_report);
             if (app_modified(a)) ImGui::TextColored(WARN_TEXT, "Unsaved changes are not in the tweak: File > Save first.");
-            if (ImGui::Button("Check tweak")) app_tweak_check(a);
-            ui_probe("tweak_check");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Make the tweak again from the project and look for what is wrong with it (no game needed)");
-            ImGui::SameLine();
-            if (ImGui::Button("Pack zip")) app_tweak_pack(a);
-            ui_probe("tweak_pack");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Check, then zip what differs from the game into the tweak's build/ folder, to share. Body colors and a track's tunnel and snow facts go to the game repo only");
-            ImGui::SameLine();
-            if (ImGui::Button("Apply to game repo...")) app_tweak_apply_open(a);
-            ui_probe("tweak_apply");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", app_repo_data(a)[0] == '\0' ? "Asks for the game repo's folder, once" : "Write the changed files into the game repo's data/ (and the colors into core/formats/car_paint.c); nothing is committed");
             if (!a->tweak_st_ok) {
                 ImGui::TextColored(BAD_TEXT, "%s", a->tweak_why);
             } else {

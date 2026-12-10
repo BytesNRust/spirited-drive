@@ -39,7 +39,7 @@ if [ "$part" != a ]; then
 # 2b2. The same, as the panels say it: the Project panel's line has the unsaved mark after an edit, not after its undo, and the Edit menu names what Undo takes back and what Redo
 # puts back ("Undo: Add point 14", "Redo: Add point 14"), plain "Undo" and "Redo" when there is nothing to go to (the ui-rect waits for the frame that draws the change)
 "$editor" "$work/marks" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (marks): $(cat "$work/log")"
-"$editor" "$work/marks" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Project,print-project,ui-focus:Points,key:N,ui-focus:Project,print-project,ui-click:menu_edit,print-edit,key:Escape,undo,ui-rect:track_install,print-project,ui-click:menu_edit,print-edit,key:Escape,redo,ui-rect:track_install,print-project,save,ui-rect:track_install,print-project,ui-click:menu_edit,print-edit,key:Escape \
+"$editor" "$work/marks" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Project,print-project,ui-focus:Points,key:N,ui-focus:Project,print-project,ui-click:menu_edit,print-edit,key:Escape,undo,ui-rect:undo,print-project,ui-click:menu_edit,print-edit,key:Escape,redo,ui-rect:undo,print-project,save,ui-rect:undo,print-project,ui-click:menu_edit,print-edit,key:Escape \
     >"$work/log" 2>&1 || fail "the unsaved mark and the Edit menu's labels: $(cat "$work/log")"
 grep -E '^(project|edit menu): ' "$work/log" | sed -E 's/point [0-9]+/point N/' > "$work/marks_seen"
 printf 'project: marks  stem EDIT\nproject: marks *  stem EDIT\nedit menu: Undo: Add point N | Redo\nproject: marks  stem EDIT\nedit menu: Undo | Redo: Add point N\nproject: marks *  stem EDIT\nproject: marks  stem EDIT\nedit menu: Undo: Add point N | Redo\n' | cmp -s - "$work/marks_seen" \
@@ -72,7 +72,7 @@ python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); 
 # (Build and Install while the game installs) are not walked: the installer finishes within a frame or two of the click, too fast for a pointer to arrive
 tipper="$work/tipper"
 mkdir -p "$tipper" && echo "profile=restomod" > "$tipper/port.cfg"
-"$editor" "$work/loop" --user "$tipper" --game "$tnfs" --window 1280x960 --frames 2 --steps ui-focus:Points,ui-tip:points_insert,ui-tip:points_remove,click:0,ui-tip:points_insert,ui-tip:points_remove,cmd-click:2,ui-tip:mirror_lr,ui-tip:mirror_fb,ui-tip:reverse,click:0,shift-click:1,ui-tip:mirror_lr,ui-tip:mirror_fb,ui-tip:reverse,ui-focus:Project,ui-tip:track_install,build,ui-tip:track_install,ui-tip:track_build \
+"$editor" "$work/loop" --user "$tipper" --game "$tnfs" --window 1280x960 --frames 2 --steps ui-focus:Points,ui-tip:points_insert,ui-tip:points_remove,click:0,ui-tip:points_insert,ui-tip:points_remove,cmd-click:2,ui-tip:mirror_lr,ui-tip:mirror_fb,ui-tip:reverse,click:0,shift-click:1,ui-tip:mirror_lr,ui-tip:mirror_fb,ui-tip:reverse,ui-click:deliver,ui-tip:track_install,build,ui-tip:track_install,ui-tip:track_build \
     >"$work/log" 2>&1 || fail "the reasons on greyed buttons: $(cat "$work/log")"
 grep '^ui tip: ' "$work/log" | sed 's/^ui tip: //' > "$work/tips"
 tip() { sed -n "${1}p" "$work/tips"; }
@@ -180,9 +180,9 @@ second=$(grep '^strip: ' "$work/log" | tail -1 | cut -d' ' -f2)
 awk '/^strip: /{ n++; h[n] = $2 } END { exit !(n == 2 && h[1] >= 89 && h[1] <= 95 && h[2] > 300 && h[2] < 600) }' "$work/log" || fail "the strip was dragged under 90 px or so tall that the Viewport vanished: $(grep '^strip' "$work/log")"
 
 # 2d. A point dragged too near the next (17 m before it, on a new project): the nodes bunch up with no red node; Problems says so in red in
-# Build's words before Build, and Build refuses with those words
+# Build's words before Build, and Build refuses with those words   (960x628: the project bar takes 28 px of the 600, and the drag is in pixels)
 "$editor" "$work/near" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (near): $(cat "$work/log")"
-"$editor" "$work/near" --user "$work/near-user" --window 960x600 --frames 2 --steps problems,drag-near:2,3,17,problems,build >"$work/log" 2>&1 \
+"$editor" "$work/near" --user "$work/near-user" --window 960x628 --frames 2 --steps problems,drag-near:2,3,17,problems,build >"$work/log" 2>&1 \
     || fail "the drag near the next point: $(cat "$work/log")"
 [ "$(grep '^problems' "$work/log" | head -1)" = "problems: none" ] || fail "Problems was not clear before the drag: $(grep '^problems' "$work/log")"
 refusal=$(sed -n 's/^problems: refusal //p' "$work/log")
