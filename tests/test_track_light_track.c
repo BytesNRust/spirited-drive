@@ -521,7 +521,7 @@ static void test_mouth_darken(void)
     CHECK_EQ_INT(track_node_light_mouth_darken(&file.light, mouth_half, NULL), 3);   /* the first mouth's 3 nodes (the second's ratio is over 1) */
     for (uint32_t e = 1; e <= 3; e++) {
         const double f = 1.0 - 0.5 * (double)(4 - e) / 4.0;
-        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) CHECK_EQ_INT(data[(size_t)(100 - e) * TRACK_NODE_LIGHT_POINTS + (size_t)p], (int)(200.0 * f + 0.5));
+        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) CHECK_EQ_INT(data[(size_t)(100 - e) * TRACK_NODE_LIGHT_POINTS + (size_t)p], p == 0 || p == 1 || p == 6 ? (int)(200.0 * f + 0.5) : 200);   /* the road's points only; the walls keep theirs */
         CHECK_EQ_INT(data[(size_t)(140 + e) * TRACK_NODE_LIGHT_POINTS], 200);
     }
     CHECK_EQ_INT(data[(size_t)96 * TRACK_NODE_LIGHT_POINTS], 200);   /* past the steps */
