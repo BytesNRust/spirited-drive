@@ -55,8 +55,8 @@ int app_tweak_apply(App *a, const char *id)
     snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, id);
     if (app_repo_data(a)[0] == '\0') return snprintf(a->status, sizeof a->status, "apply to game repo: the game repo's data/ is not set (File > Settings...)"), 0;
     if (!tweak_apply(dir, app_repo_data(a), &done, why, sizeof why)) return snprintf(a->status, sizeof a->status, "apply to game repo: %s", why), 0;
-    return snprintf(a->status, sizeof a->status, "applied to the game repo: %d car mask%s, %d dash file%s, %d light file%s, %d track mask%s, colors %s",
-        done.masks, done.masks == 1 ? "" : "s", done.dash, done.dash == 1 ? "" : "s", done.light, done.light == 1 ? "" : "s", done.track_masks, done.track_masks == 1 ? "" : "s", done.colors ? "written" : "unchanged"), 1;
+    return snprintf(a->status, sizeof a->status, "applied to the game repo: %d car mask%s, %d dash file%s, %d light file%s, %d track mask%s, %d removed, colors %s",
+        done.masks, done.masks == 1 ? "" : "s", done.dash, done.dash == 1 ? "" : "s", done.light, done.light == 1 ? "" : "s", done.track_masks, done.track_masks == 1 ? "" : "s", done.removed, done.colors ? "written" : "unchanged"), 1;
 }
 
 /* ---- step 2: the list, Open, and the Tweak panel's calls ---- */
@@ -234,8 +234,8 @@ static int apply_now(App *a)
     snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, a->tweak_id);
     if (!tweak_apply_skipping(dir, app_repo_data(a), &done, why, sizeof why)) return snprintf(a->status, sizeof a->status, "apply to game repo: %s", why), 0;
     char said[APP_MSG];
-    snprintf(said, sizeof said, "applied to the game repo: %d file%s written, %d left as the repo has them, colors %s",
-        done.masks + done.dash + done.light + done.track_masks, done.masks + done.dash + done.light + done.track_masks == 1 ? "" : "s", done.skipped, done.colors ? "written" : "unchanged");
+    snprintf(said, sizeof said, "applied to the game repo: %d file%s written, %d removed, %d left as the repo has them, colors %s",
+        done.masks + done.dash + done.light + done.track_masks, done.masks + done.dash + done.light + done.track_masks == 1 ? "" : "s", done.removed, done.skipped, done.colors ? "written" : "unchanged");
     app_tweak_refresh(a);   /* the list shows what is left */
     snprintf(a->status, sizeof a->status, "%s", said);
     return 1;

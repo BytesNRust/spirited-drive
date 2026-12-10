@@ -89,7 +89,7 @@ namespace {
 
 const char *state_word(const TweakFile &f)
 {
-    return f.state == TWEAK_SAME ? "same as the game" : f.state == TWEAK_NEW ? "new" : "changed";
+    return f.state == TWEAK_SAME ? "same as the game" : f.state == TWEAK_NEW ? "new" : f.state == TWEAK_REMOVED ? "removed from the game" : "changed";
 }
 
 // Apply found files the repo has changes of its own in: Replace them, Skip them, or Cancel

@@ -371,7 +371,7 @@ static int at_once(App *a, const char *name, const double *arg)
         if (!a->tweak_st_ok) return printf("tweak: %s\n", a->tweak_why), 0;
         printf("tweak %s: %s\n", a->tweak_id, a->tweak_st.summary);
         for (int i = 0; i < a->tweak_st.count; ++i)
-            printf("  %s: %s%s%s%s\n", a->tweak_st.item[i].file, a->tweak_st.item[i].state == TWEAK_SAME ? "same" : a->tweak_st.item[i].state == TWEAK_NEW ? "new" : "changed", a->tweak_st.item[i].note[0] != '\0' ? " " : "", a->tweak_st.item[i].note, a->tweak_st.item[i].own ? " [repo has changes of its own]" : "");
+            printf("  %s: %s%s%s%s\n", a->tweak_st.item[i].file, a->tweak_st.item[i].state == TWEAK_SAME ? "same" : a->tweak_st.item[i].state == TWEAK_NEW ? "new" : a->tweak_st.item[i].state == TWEAK_REMOVED ? "removed" : "changed", a->tweak_st.item[i].note[0] != '\0' ? " " : "", a->tweak_st.item[i].note, a->tweak_st.item[i].own ? " [repo has changes of its own]" : "");
         if (check) printf("check: %s\n", a->tweak_report);
         return check ? ok : 1;
     }

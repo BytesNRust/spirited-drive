@@ -7,6 +7,7 @@
 #include "original_track.h"
 #include "studio/fsio.h"
 #include "track_masks.h"
+#include "formats/psd_mask.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -117,6 +118,33 @@ int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir,
     return 1;
 }
 
+
+/* ---- a PSD emptied on purpose ---- */
+
+/* The textures whose PSD in `psd_dir` reads and marks no pixel: their generated PNG is stale, not a mask to keep (a PSD that does not read says nothing). */
+enum { EMPTIED_MAX = 64 };
+typedef struct { char name[EMPTIED_MAX][48]; int count; } Emptied;
+
+static void emptied_scan(const char *psd_dir, Emptied *out)
+{
+    out->count = 0;
+    DIR *d = opendir(psd_dir);
+    if (d == NULL) return;
+    for (const struct dirent *e; (e = readdir(d)) != NULL && out->count < EMPTIED_MAX;) {
+        const size_t n = strlen(e->d_name);
+        if (n < 5 || n - 4 >= sizeof out->name[0] || strcmp(e->d_name + n - 4, ".psd") != 0) continue;
+        char path[PATH], why[160];
+        uint8_t *marks = NULL;
+        uint32_t w = 0, h = 0;
+        int lamp = 0;
+        snprintf(path, sizeof path, "%s/%s", psd_dir, e->d_name);
+        if (!psd_track_mask(path, &marks, &lamp, &w, &h, why, sizeof why)) continue;
+        if (psd_track_marks_count(marks, (size_t)w * h) == 0) snprintf(out->name[out->count++], sizeof out->name[0], "%.*s", (int)(n - 4), e->d_name);
+        free(marks);
+    }
+    closedir(d);
+}
+
 int tweak_make_track(const char *dir, const char *stem, const char *light_file, const char *masks_dir, const char *psd_dir, char *why, size_t cap)
 {
     char to[PATH], text[LINE], id[64];
@@ -136,6 +164,13 @@ int tweak_make_track(const char *dir, const char *stem, const char *light_file, 
     }
     snprintf(to, sizeof to, "%s/track_masks/%s", dir, stem);
     if (!copy_files(masks_dir, to, ".png", why, cap)) return 0;
+    static Emptied emptied;
+    emptied_scan(psd_dir, &emptied);
+    for (int i = 0; i < emptied.count; ++i) {   /* the stale PNG of an emptied PSD is not carried: Apply removes the game's */
+        char png[PATH];
+        snprintf(png, sizeof png, "%s/%s.png", to, emptied.name[i]);
+        remove(png);
+    }
     if (!studio_psds(dir, psd_dir, why, cap)) return 0;
     snprintf(text, sizeof text, "kind=track\nstem=%s\n", stem);
     if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
@@ -282,10 +317,22 @@ int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char 
         struct stat st;
         if (stat(from, &st) == 0 && !original_track_light_publish(from, stem, repo_data, &out->light, why, cap)) return 0;
         snprintf(from, sizeof from, "%s/track_masks/%s", dir, stem);
-        if (!is_dir(from)) return 1;
-        static OriginalPublish plan;
-        memset(&plan, 0, sizeof plan);
-        return track_masks_plan_from(from, repo_data, stem, &plan, why, cap) && track_masks_publish_from(from, repo_data, &plan, &out->track_masks, why, cap);
+        if (is_dir(from)) {
+            static OriginalPublish plan;
+            memset(&plan, 0, sizeof plan);
+            if (!track_masks_plan_from(from, repo_data, stem, &plan, why, cap) || !track_masks_publish_from(from, repo_data, &plan, &out->track_masks, why, cap)) return 0;
+        }
+        static Emptied emptied;
+        snprintf(from, sizeof from, "%s/studio/psd", dir);
+        emptied_scan(from, &emptied);
+        for (int i = 0; i < emptied.count; ++i) {   /* a PSD emptied on purpose: the game keeps no mask of it */
+            char png[PATH];
+            snprintf(png, sizeof png, "%s/track_masks/%s/%s.png", repo_data, stem, emptied.name[i]);
+            if (stat(png, &st) != 0) continue;
+            if (remove(png) != 0) return say(why, cap, "cannot remove %s%s", png, "");
+            ++out->removed;
+        }
+        return 1;
     }
     return say(why, cap, "%s: studio/target.txt says neither a car nor a track%s", dir, "");
 }
@@ -413,6 +460,15 @@ int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char 
             memset(&plan, 0, sizeof plan);
             if (!track_masks_plan_from(from, base_data, stem, &plan, why, cap)) return 0;
             plan_items(out, &plan);
+        }
+        static Emptied emptied;
+        snprintf(from, sizeof from, "%s/studio/psd", dir);
+        emptied_scan(from, &emptied);
+        for (int i = 0; i < emptied.count; ++i) {
+            snprintf(to, sizeof to, "%s/track_masks/%s/%s.png", base_data, stem, emptied.name[i]);
+            if (stat(to, &st) != 0) continue;
+            snprintf(from, sizeof from, "track_masks/%s/%s.png", stem, emptied.name[i]);
+            add_item(out, from, TWEAK_REMOVED, "the PSD marks nothing: removed");
         }
     } else {
         return say(why, cap, "%s: studio/target.txt says neither a car nor a track%s", dir, "");
@@ -640,8 +696,16 @@ static int apply_inner(const char *dir, const char *repo_data, TweakApplied *out
     for (int i = 0; i < status.count && ok; ++i) {
         char from[PATH], to[PATH];
         if (status.item[i].own || strcmp(status.item[i].file, "colors") == 0) continue;
-        snprintf(from, sizeof from, "%s/%s", dir, status.item[i].file);
-        snprintf(to, sizeof to, "%s/%s", tmp, status.item[i].file);
+        char name[TWEAK_NAME];
+        snprintf(name, sizeof name, "%s", status.item[i].file);
+        if (status.item[i].state == TWEAK_REMOVED) {   /* nothing of its own in the tweak: the emptied PSD says it */
+            const char *base = strrchr(name, '/');
+            char psd[TWEAK_NAME];
+            snprintf(psd, sizeof psd, "studio/psd/%.*s.psd", (int)strlen(base != NULL ? base + 1 : name) - 4, base != NULL ? base + 1 : name);
+            snprintf(name, sizeof name, "%s", psd);
+        }
+        snprintf(from, sizeof from, "%s/%s", dir, name);
+        snprintf(to, sizeof to, "%s/%s", tmp, name);
         ok = copy_one(from, to);
     }
     if (!ok) say(why, cap, "cannot copy the tweak's files to apply them%s%s", "", "");
