@@ -8,6 +8,7 @@
 
 #include <float.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 const char *const PANEL_DRIVE = "Drive";
@@ -107,4 +108,82 @@ void drive_panel(App *a)
         }
     }
     ImGui::End();
+}
+
+// The Drive dialog (app_drive_open): the track and the car of a test drive, each one of the game's or a project of the workspace, the look, and the button. The choice is kept
+// per project (<project>/studio/drive.ini); the open project says Tested when its last build is the one a drive ended well on.
+namespace {
+
+void dialog_track_combo(App *a)
+{
+    DriveChoice &c = a->drive;
+    const char *now = c.track[0] == '\0' ? "" : c.track_own ? c.track : car_race_track_label(c.track);
+    ImGui::TextUnformatted("Track");
+    ImGui::SameLine(80.0f);
+    ImGui::SetNextItemWidth(260.0f);
+    if (ImGui::BeginCombo("##dtrack", now)) {
+        for (int i = 0; i < car_race_track_count(); ++i) {
+            const RaceTrack *t = car_race_track(i);
+            if (ImGui::Selectable(t->label, !c.track_own && strcmp(c.track, t->stem) == 0)) snprintf(c.track, sizeof c.track, "%s", t->stem), c.track_own = 0;
+        }
+        if (a->workspace_list.tracks > 0) ImGui::SeparatorText("Workspace");
+        for (int i = 0; i < a->workspace_list.tracks; ++i)
+            if (ImGui::Selectable(a->workspace_list.track[i], c.track_own && strcmp(c.track, a->workspace_list.track[i]) == 0)) snprintf(c.track, sizeof c.track, "%s", a->workspace_list.track[i]), c.track_own = 1;
+        ImGui::EndCombo();
+    }
+}
+
+void dialog_car_combo(App *a)
+{
+    DriveChoice &c = a->drive;
+    const ExportCar *game_car = c.car_own || c.car[0] == '\0' ? nullptr : car_race_menu_car(atoi(c.car));
+    const char *now = c.car[0] == '\0' ? "" : c.car_own ? c.car : game_car != nullptr ? game_car->label : "";
+    ImGui::TextUnformatted("Car");
+    ImGui::SameLine(80.0f);
+    ImGui::SetNextItemWidth(260.0f);
+    if (ImGui::BeginCombo("##dcar", now)) {
+        for (int pick = 0; pick <= EXPORT_WARRIOR_MODEL; ++pick) {
+            const ExportCar *car = car_race_menu_car(pick);
+            char number[8];
+            snprintf(number, sizeof number, "%d", pick);
+            if (car != nullptr && ImGui::Selectable(car->label, !c.car_own && strcmp(c.car, number) == 0)) snprintf(c.car, sizeof c.car, "%s", number), c.car_own = 0;
+        }
+        if (a->workspace_list.cars > 0) ImGui::SeparatorText("Workspace");
+        for (int i = 0; i < a->workspace_list.cars; ++i)
+            if (ImGui::Selectable(a->workspace_list.car[i], c.car_own && strcmp(c.car, a->workspace_list.car[i]) == 0)) snprintf(c.car, sizeof c.car, "%s", a->workspace_list.car[i]), c.car_own = 1;
+        ImGui::EndCombo();
+    }
+}
+
+}   // namespace
+
+void drive_dialog(App *a)
+{
+    static const char *const NAME = "Test drive##drivedialog";   // not "Drive": that is the panel's window
+    if (a->drive_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (!a->drive_dialog) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    const bool busy = car_race_busy(&a->race) || app_install_busy(a);
+    ImGui::BeginDisabled(busy);
+    dialog_track_combo(a);
+    dialog_car_combo(a);
+    race_look_controls(&a->race_look);
+    ImGui::EndDisabled();
+    if (app_drive_tested(a)) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Tested: this build was driven to its end");
+    state_line(a, "");
+    ImGui::BeginDisabled(busy);
+    if (ImGui::Button("Test drive")) app_drive_start(a);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!busy);
+    if (ImGui::Button("Stop")) app_race_stop(a);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Close")) a->drive_dialog = 0;
+    if (a->status[0] != '\0' && strncmp(a->status, "drive:", 6) == 0) bad_text(a->status);
+    ImGui::EndPopup();
 }

@@ -24,6 +24,7 @@ void problems_panel(App *a);
 void node_panel(App *a);
 void project_panel(App *a);
 void track_panel(App *a);
+void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car, each the game's or the workspace's, the look, Test drive
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
 ImGuiID panels_limits_dock(void);   // the dock node Limits is in (0 before it is drawn): the windows added since dock there as tabs
 void race_look_controls(RaceLook *look);   // the race look's switches and resolution, under a folded "Look" header (race_look_ui.cpp): the Race and Drive windows'

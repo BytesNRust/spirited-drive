@@ -4,7 +4,11 @@
 
 #include "build.h"
 
+#include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 
 /* the road as the game will take it for a test drive: 0 with the status saying why (the first red problem, as the Problems window says it) */
 static int road_drivable(App *a)
@@ -40,4 +44,105 @@ int app_test_drive(App *a)
     }
     snprintf(a->status, sizeof a->status, "test drive: installing %s, then the game runs on it: close its window or Stop to end it", a->project.id);
     return 1;
+}
+
+/* the folder of the open project, the one studio/drive.ini and state.ini live in: "" with nothing open */
+static const char *project_dir(const App *a)
+{
+    if (a->kind == APP_KIND_TRACK) return a->dir;
+    if (a->kind == APP_KIND_CAR && app_car_is_kit(a)) return a->car.root;
+    return "";
+}
+
+/* the zip of a project's last build: the one .zip in <dir>/build; `id` gets its name without the extension. 0 when there is none (it was not built) */
+static int last_zip(const char *dir, char *zip, size_t zip_cap, char *id, size_t id_cap)
+{
+    char build[APP_PATH];
+    if (snprintf(build, sizeof build, "%s/build", dir) >= (int)sizeof build) return 0;
+    DIR *d = opendir(build);
+    if (d == NULL) return 0;
+    int found = 0;
+    for (struct dirent *e; !found && (e = readdir(d)) != NULL;) {
+        const size_t n = strlen(e->d_name);
+        if (n < 5 || strcmp(e->d_name + n - 4, ".zip") != 0 || n - 4 >= id_cap) continue;
+        if (snprintf(zip, zip_cap, "%s/%s", build, e->d_name) >= (int)zip_cap) continue;
+        memcpy(id, e->d_name, n - 4), id[n - 4] = '\0';
+        found = 1;
+    }
+    closedir(d);
+    return found;
+}
+
+int app_drive_open(App *a)
+{
+    if (a->kind != APP_KIND_TRACK && !(a->kind == APP_KIND_CAR && app_car_is_kit(a))) return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
+    drive_choice_default(&a->drive);
+    drive_choice_load(project_dir(a), &a->drive);
+    a->drive_dialog = 1;
+    return 1;
+}
+
+/* the zip and the id of the workspace project `name` of `kind` (WORKSPACE_KIND_*): the open one is built now when it is a track, a car (or another project) goes by its last build */
+static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap, char *id, size_t id_cap)
+{
+    char dir[APP_PATH];
+    if (a->workspace[0] == '\0' || !workspace_path(a->workspace, kind, name, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "drive: no workspace holds %s", name), 0;
+    if (kind == WORKSPACE_KIND_TRACK && a->kind == APP_KIND_TRACK && strcmp(dir, a->dir) == 0) {   /* the open track: as it is now */
+        app_recompute(a);
+        if (!road_drivable(a) || !app_build(a)) return 0;
+        snprintf(zip, zip_cap, "%s", a->zip), snprintf(id, id_cap, "%s", a->project.id);
+        return car_race_piece_id_ok(id) ? 1 : (snprintf(a->status, sizeof a->status, "drive: the id %s has more than letters, digits, - and _", id), 0);
+    }
+    if (!last_zip(dir, zip, zip_cap, id, id_cap)) return snprintf(a->status, sizeof a->status, "drive: %s has no build yet: open it and Build first", name), 0;
+    return 1;
+}
+
+int app_drive_start(App *a)
+{
+    char why[APP_MSG], track_zip[APP_PATH], track_id[64], car_zip[APP_PATH], car_id[64];
+    DrivePieces p = { 0 };
+    const char *dir = project_dir(a);
+    if (dir[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
+    if (car_race_busy(&a->race)) return snprintf(a->status, sizeof a->status, "drive: the game is running already"), 0;
+    if (install_job_busy(&a->install) || app_install_busy(a)) return snprintf(a->status, sizeof a->status, "drive: an install is running: wait for it to end"), 0;
+    if (a->drive.track[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a track"), 0;
+    if (a->drive.car[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
+    if (!app_check_game(a)) return 0;
+    if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: the game's files were not found (start the editor with --cd DIR)"), 0;
+    if (a->drive.track_own) {
+        if (!own_zip(a, WORKSPACE_KIND_TRACK, a->drive.track, track_zip, sizeof track_zip, track_id, sizeof track_id)) return 0;
+        p.track_zip = track_zip, p.track_id = track_id;
+    } else p.track_stem = a->drive.track;
+    if (a->drive.car_own) {
+        if (!own_zip(a, WORKSPACE_KIND_CAR, a->drive.car, car_zip, sizeof car_zip, car_id, sizeof car_id)) return 0;
+        p.car_zip = car_zip, p.car_id = car_id;
+    } else if ((p.car = car_race_menu_car(atoi(a->drive.car))) == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
+    if (!a->drive.track_own && !a->drive.car_own) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own are a Test race"), 0;
+    drive_choice_save(dir, &a->drive);
+    if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "drive: %s", why), 0;
+    /* the project the run was started from is Tested when it ends well: the hash of its own zip (the track's, else the car's) */
+    a->drive_state_dir[0] = '\0';
+    const char *zip = p.track_zip != NULL ? p.track_zip : p.car_zip;
+    if (zip != NULL && drive_file_hash(zip, &a->drive_hash)) snprintf(a->drive_state_dir, sizeof a->drive_state_dir, "%s", dir);
+    snprintf(a->status, sizeof a->status, "drive: installing, then the game runs: close its window or Stop to end it");
+    return 1;
+}
+
+void app_drive_finished(App *a)
+{
+    if (a->drive_state_dir[0] == '\0') return;
+    const RaceJob *j = &a->race;   /* it ended well, and the game took each own piece (its log says so): a run Stopped before that is no test of the build */
+    const int took = (!a->drive.track_own || j->piece_track > 0) && (!a->drive.car_own || j->car_piece_n > 0);
+    if (j->ok && took) drive_tested_set(a->drive_state_dir, a->drive_hash);
+    else drive_tested_clear(a->drive_state_dir);
+    a->drive_state_dir[0] = '\0';
+}
+
+int app_drive_tested(const App *a)
+{
+    const char *dir = project_dir(a);
+    if (dir[0] == '\0') return 0;
+    char zip[APP_PATH], id[64];
+    uint32_t hash;
+    return last_zip(dir, zip, sizeof zip, id, sizeof id) && drive_file_hash(zip, &hash) && drive_tested_is(dir, hash);
 }
