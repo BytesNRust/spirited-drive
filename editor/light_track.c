@@ -250,7 +250,7 @@ static const char *p_look(const Words *w, unsigned nodes, const unsigned char *f
                 i++;
             }
         } else if (strcmp(w->w[i], "walls") == 0 && !v.has_walls && !v.has_nodes && i + 1 < count) {
-            if (!real(w->w[i + 1], &v.walls) || !(v.walls >= 50.0 && v.walls <= 400.0)) return "the walls are 50..400 percent of the road's light, on the default look only";
+            if (!real(w->w[i + 1], &v.walls) || !(v.walls >= 50.0 && v.walls <= 400.0) || v.walls != (int)v.walls) return "the walls are a whole number, 50..400 percent of the road's light, on the default look only";
             v.has_walls = 1, i += 2;
         } else if (strcmp(w->w[i], "reach") == 0 && !v.has_reach && i + 1 < count) {
             if (!real(w->w[i + 1], &v.reach) || !(v.reach >= 0.5 && v.reach <= 4.0)) return "the lamps' reach is 0.5..4 nodes";
