@@ -16,3 +16,6 @@ macos-checks editor_model_flow_d
 macos-checks editor_new_car
 # the menu walk's marks need the CD's menus
 macos-checks menu_walk_marks
+# the macOS runners' python3 has no PyYAML (the Linux jobs install python3-yaml): ci_workflows_parse exits 77 there
+macos-checks ci_workflows_parse
+macos-signal ci_workflows_parse
