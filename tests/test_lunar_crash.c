@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
 #include <string.h>
 
 enum {
@@ -21,6 +22,14 @@ enum {
 
 static RaceSim sim;
 static CarPdn pdns[2];
+
+/* The CD's file names are upper case ("TSUPRA.PBS"): the model's name is not, and a case-sensitive file system (Linux) needs the same case. */
+static void upper_name(char *out, size_t cap, const char *name)
+{
+    size_t i = 0;
+    for (; name[i] != 0 && i + 1 < cap; i++) out[i] = (char)toupper((unsigned char)name[i]);
+    out[i] = 0;
+}
 
 static uint8_t *read_file(const char *path, size_t *size)
 {
@@ -43,7 +52,9 @@ static char g_fail[160]; /* what went wrong in the car data, for the failure lin
 static int load_pdn(CarPdn *pdn, const char *simdata, int model)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/CARFAMS/%s.PDN", simdata, car_model_names[model]);
+    char stem[16];
+    upper_name(stem, sizeof stem, car_model_names[model]);
+    snprintf(path, sizeof path, "%s/CARFAMS/%s.PDN", simdata, stem);
     size_t size = 0;
     uint8_t *file = read_file(path, &size);
     const int ok = file != NULL && car_pdn_read(pdn, file, size);
@@ -57,7 +68,9 @@ static int load_pdn(CarPdn *pdn, const char *simdata, int model)
 static int speed_lost(const Tri *tri, const char *simdata, int moon, int slot)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/CARSPECS/%s.PBS", simdata, car_model_names[0]);
+    char stem[16];
+    upper_name(stem, sizeof stem, car_model_names[0]);
+    snprintf(path, sizeof path, "%s/CARSPECS/%s.PBS", simdata, stem);
     size_t size = 0;
     uint8_t *file = read_file(path, &size);
     CarSpecs specs;

@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
 #include <string.h>
 
 enum {
@@ -18,6 +19,14 @@ enum {
 };
 
 static RaceSim sim;
+
+/* The CD's file names are upper case ("TSUPRA.PBS"): the model's name is not, and a case-sensitive file system (Linux) needs the same case. */
+static void upper_name(char *out, size_t cap, const char *name)
+{
+    size_t i = 0;
+    for (; name[i] != 0 && i + 1 < cap; i++) out[i] = (char)toupper((unsigned char)name[i]);
+    out[i] = 0;
+}
 
 static uint8_t *read_file(const char *path, size_t *size)
 {
@@ -40,7 +49,9 @@ static char g_fail[160]; /* what went wrong in the car data, for the failure lin
 static int longest_flight(const Tri *tri, const char *simdata, int moon, int *flights)
 {
     char path[512];
-    snprintf(path, sizeof path, "%s/CARSPECS/%s.PBS", simdata, car_model_names[0]);
+    char stem[16];
+    upper_name(stem, sizeof stem, car_model_names[0]);
+    snprintf(path, sizeof path, "%s/CARSPECS/%s.PBS", simdata, stem);
     size_t size = 0;
     uint8_t *file = read_file(path, &size);
     CarSpecs specs;
