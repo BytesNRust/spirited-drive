@@ -195,6 +195,12 @@ int app_race(App *a, int photo)
         set_status(a, "the game is running: close its window to end the test");
         return 1;
     }
+    char tzip[APP_PATH + 80];
+    if (photo && app_tweak_photo_zip(a, 1, tzip, sizeof tzip)) {   // the tweak goes in as a piece the game installs, as in Test drive
+        if (!car_race_start_photo_tweak(&a->race, a->game, a->export_src.cd, car, track->stem, a->race_night, &look, tzip, a->tweak_id, why, sizeof why)) return set_status(a, why), 0;
+        sheet_free(&a->sheet), a->sheet_serial++;
+        return set_status(a, "taking the in-game photo..."), 1;
+    }
     const int ok = photo ? car_race_start_photo(&a->race, a->game, a->export_src.cd, masks_of, car, track->stem, a->race_night, &look, why, sizeof why)
                          : car_race_start_race(&a->race, a->game, a->export_src.cd, masks_of, car, track->stem, a->race_night, &look, why, sizeof why);
     if (!ok) return set_status(a, why), 0;

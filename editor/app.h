@@ -470,6 +470,8 @@ int app_tweak_refresh(App *a);                    /* the tweak made again from t
 int app_tweak_pack(App *a);                       /* the zip of what differs from the game, <tweak>/build/<id>.zip; the status says what went in or why not */
 /* Test drive (not the In-game photo): the open original car with its tweak packed and installed into the scratch player folder, so the game takes it as a player's game would; any other run is app_race(a, 0) */
 int app_race_drive(App *a);
+/* the zip of the open original car's tweak for a photo through the game's installer (packed first when `pack`): 1 with the path in `zip`, 0 when no tweak of one of the game's cars is open (the photo then keeps the project's masks) */
+int app_tweak_photo_zip(App *a, int pack, char *zip, size_t cap);
 int app_tweak_check(App *a);                      /* the same, then the checks that need no game: tweak_report says */
 int app_tweak_apply_open(App *a);                 /* Apply to game repo...: asks for the repo folder the first time, then the list of what it writes with Apply / Cancel (tweak_confirm_dialog) */
 int app_tweak_apply_confirmed(App *a);            /* that list's Apply: with the repo's own changes it asks Replace / Skip / Cancel; else writes. 1 when it applied */

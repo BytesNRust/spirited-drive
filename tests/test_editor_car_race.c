@@ -939,6 +939,29 @@ static void test_drive_pieces_job(void)
     car_race_free(&job);
 }
 
+/* In-game photo of a car with its tweak: the tweak is installed into the scratch folder like a Test drive's, the photo is taken by the game that took it, and the run has no masks env */
+static void test_photo_tweak(void)
+{
+    char game[600], why[300];
+    make_fake_game(game, sizeof game);
+    RaceJob job;
+    memset(&job, 0, sizeof job);
+    job.run.fd = -1;
+    const ExportCar *p911 = car_export_car(index_of("P911")), *wagon = car_export_car(index_of("Wagon"));
+    CHECK(!car_race_start_photo_tweak(&job, game, "/cd", wagon, "CL1", 0, NULL, "/p/t.zip", "mine", why, sizeof why) && strstr(why, "drive") != NULL);   /* a traffic car has no tweak to see */
+    CHECK(!car_race_start_photo_tweak(&job, game, "/cd", p911, "TR5", 0, NULL, "/p/t.zip", "../x", why, sizeof why) && strstr(why, "piece") != NULL);
+    CHECK(!car_race_start_photo_tweak(&job, game, "/cd", p911, "NOPE", 0, NULL, "/p/t.zip", "mine", why, sizeof why) && strstr(why, "track") != NULL);
+    CHECK(!car_race_busy(&job) && !temps_left());
+
+    setenv("FAKE_MODE", "ok", 1);
+    CHECK(car_race_start_photo_tweak(&job, game, "/cd", p911, "TR5", 0, NULL, "/p/t.zip", "mine", why, sizeof why));
+    CHECK(car_race_installing(&job) && job.setup.tweaked && job.setup.photo_ticks == RACE_TICKS_DRIVEN);
+    run_job(&job);
+    CHECK(job.ok && job.photo != NULL && strstr(job.log, "In-game photo") != NULL && strstr(job.log, "masks= saw= dashsaw=") != NULL);   /* the game had no TNFS_CAR_MASKS */
+    CHECK(!car_race_busy(&job) && !temps_left());
+    car_race_free(&job);
+}
+
 /* The look's weather (owner 2026-12-01: rain in Test drive, to see the wipers on a dash): rain or a storm gives the game the weather and the wipers on, a photo and a
  * window alike; fog the weather alone; clear neither, and the person's own TNFS_WEATHER never reaches the test. The look's summary names a weather that is not clear. */
 static void test_weather_command(void)
@@ -1015,6 +1038,7 @@ int main(int argc, char **argv)
         test_drive_job();
         test_drive_pieces_command();
         test_drive_pieces_job();
+    test_photo_tweak();
     }
     nftw(base, remove_entry, 16, FTW_DEPTH | FTW_PHYS);   /* what this test made, and only it */
     return TEST_REPORT();

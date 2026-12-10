@@ -261,6 +261,9 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
  * not through TNFS_CAR_MASKS. 1 when the installer started, 0 with `why`. */
 int car_race_start_race_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
                               const char *zip, const char *tweak, char *why, size_t why_cap);
+/* In-game photo of one of the game's cars you drive, with its tweak installed the same way (car_race_start_race_tweak): the photo of the game that took it, no TNFS_CAR_MASKS. */
+int car_race_start_photo_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                               const char *zip, const char *tweak, char *why, size_t why_cap);
 /* the job is installing the piece (before the game runs) */
 int car_race_installing(const RaceJob *job);
 /* the car the game's car menu has at `pick` (0..7, its order; 11 the Warrior), NULL for a number with no car */
