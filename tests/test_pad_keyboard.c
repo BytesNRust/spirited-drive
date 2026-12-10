@@ -73,11 +73,12 @@ static void test_the_action_row_holds_the_buttons_a_two_button_pad_lacks(void)
 {
     PadKb k;
     padkb_open(&k, PADKB_NAME, 3);
-    CHECK_EQ_INT(padkb_actions(&k), 4);
+    CHECK_EQ_INT(padkb_actions(&k), 5);
     CHECK_EQ_INT(padkb_action(&k, 0), PADKB_ACT_SPACE);
     CHECK_EQ_INT(padkb_action(&k, 1), PADKB_ACT_SHIFT);
-    CHECK_EQ_INT(padkb_action(&k, 2), PADKB_ACT_OK);
-    CHECK_EQ_INT(padkb_action(&k, 3), PADKB_ACT_CANCEL);
+    CHECK_EQ_INT(padkb_action(&k, 2), PADKB_ACT_SYMBOLS);
+    CHECK_EQ_INT(padkb_action(&k, 3), PADKB_ACT_OK);
+    CHECK_EQ_INT(padkb_action(&k, 4), PADKB_ACT_CANCEL);
     padkb_open(&k, PADKB_ADDRESS, 0);
     CHECK_EQ_INT(padkb_actions(&k), 2);   /* no space and no case in an address or a key */
     CHECK_EQ_INT(padkb_action(&k, 0), PADKB_ACT_OK);
@@ -96,18 +97,60 @@ static void test_the_cursor_goes_down_into_the_action_row_under_its_column_and_b
     CHECK_EQ_INT(k.col, 0);   /* the left end of the grid: the first action */
     move_to(&k, 9, 3);
     padkb_move(&k, 0, 1);
-    CHECK_EQ_INT(k.col, 3);   /* the right end: the last action */
+    CHECK_EQ_INT(k.col, 4);   /* the right end: the last action */
     padkb_move(&k, 0, -1);
     CHECK_EQ_INT(k.row, 3);
     CHECK(k.col >= 7);   /* back up under the action, at the right */
     CHECK(padkb_cell(&k, k.col, k.row) != 0);
     move_to(&k, 1, PADKB_ACTION_ROW);
-    padkb_move(&k, 1, 0);
-    padkb_move(&k, 1, 0);
-    padkb_move(&k, 1, 0);
+    for (int i = 0; i < 4; i++) padkb_move(&k, 1, 0);
     CHECK_EQ_INT(k.col, 0);   /* Right wraps inside the actions */
     padkb_move(&k, -1, 0);
-    CHECK_EQ_INT(k.col, 3);
+    CHECK_EQ_INT(k.col, 4);
+}
+
+/* every printable ASCII the name box takes (text_entry.c: 0x20..0x7e but % \\ / |) and nothing else */
+static void test_the_symbols_grid_holds_every_symbol_the_name_box_takes(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_NAME, 3);
+    move_to(&k, 2, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_NONE);   /* the 123 cell switches the grid and types nothing */
+    CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(padkb_actions(&k), 4);   /* Space, ABC, OK, Cancel: no case to flip */
+    CHECK_EQ_INT(padkb_action(&k, 1), PADKB_ACT_SYMBOLS);
+    CHECK_EQ_INT(k.col, 1);   /* the cursor stays on the toggle, which moved */
+    CHECK(strcmp(padkb_action_label(&k, 1), "ABC") == 0);
+    char seen[128] = { 0 };
+    for (int r = 0; r < padkb_rows(&k); r++)
+        for (int c = 0; c < padkb_cols(&k); c++) {
+            const int ch = padkb_cell(&k, c, r);
+            if (ch == 0) continue;
+            CHECK(ch > 0x20 && ch < 0x7f);
+            CHECK(!(ch >= '0' && ch <= '9') && !(ch >= 'A' && ch <= 'Z') && !(ch >= 'a' && ch <= 'z'));
+            CHECK(strchr("%\\/|", ch) == NULL);   /* the four the box refuses */
+            CHECK_EQ_INT(seen[ch], 0);
+            seen[ch] = 1;
+        }
+    for (int ch = 0x21; ch < 0x7f; ch++) {
+        if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || strchr("%\\/|", ch) != NULL) continue;
+        CHECK_EQ_INT(seen[ch], 1);
+    }
+    padkb_move(&k, 0, -1);
+    CHECK(padkb_cell(&k, k.col, k.row) != 0);
+    move_to(&k, 1, PADKB_ACTION_ROW);
+    press(&k, PADKB_BTN_A);   /* ABC: back to the letters */
+    CHECK_EQ_INT(padkb_actions(&k), 5);
+    CHECK_EQ_INT(k.col, 2);
+    CHECK(strcmp(padkb_action_label(&k, 2), "123") == 0);
+    CHECK_EQ_INT(padkb_cell(&k, 0, 0), '1');
+}
+
+static void test_an_address_or_a_key_has_no_symbols(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_KEY, 0);
+    for (int i = 0; i < padkb_actions(&k); i++) CHECK(padkb_action(&k, i) != PADKB_ACT_SYMBOLS);
 }
 
 static void test_the_key_keyboard_goes_down_from_its_short_row_to_an_action(void)
@@ -131,9 +174,9 @@ static void test_a_on_an_action_does_what_the_button_would(void)
     move_to(&k, 1, PADKB_ACTION_ROW);
     CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_NONE);   /* Shift flips the case and types nothing */
     CHECK_EQ_INT(padkb_cell(&k, 0, 1), 'Q');
-    move_to(&k, 2, PADKB_ACTION_ROW);
-    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ENTER);
     move_to(&k, 3, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ENTER);
+    move_to(&k, 4, PADKB_ACTION_ROW);
     CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ESCAPE);
     padkb_open(&k, PADKB_KEY, 0);
     move_to(&k, 0, PADKB_ACTION_ROW);
@@ -219,6 +262,8 @@ int main(void)
     test_the_cursor_wraps_on_every_edge();
     test_the_action_row_holds_the_buttons_a_two_button_pad_lacks();
     test_the_cursor_goes_down_into_the_action_row_under_its_column_and_back_up();
+    test_the_symbols_grid_holds_every_symbol_the_name_box_takes();
+    test_an_address_or_a_key_has_no_symbols();
     test_the_key_keyboard_goes_down_from_its_short_row_to_an_action();
     test_a_on_an_action_does_what_the_button_would();
     test_the_buttons_give_the_events_of_the_plan();

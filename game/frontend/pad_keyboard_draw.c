@@ -41,11 +41,10 @@ void padkb_draw(const PadKb *k, const PadKbDraw *d)
             padkb_cell_pos(&g, col, row, &x, &y);
             d->cell(d->ctx, x, y, PADKB_CELL_W, PADKB_CELL_H, glyph, col == k->col && row == k->row);
         }
-    const char *const label[] = { "Space", "Shift", "OK", "Cancel" };
     const int n = padkb_actions(k), grid_w = padkb_cols(k) * PADKB_CELL_W;
     for (int i = 0; i < n; i++) {
         const int x0 = g.grid_x + i * grid_w / n, x1 = g.grid_x + (i + 1) * grid_w / n;   /* the actions share the grid's width */
-        d->cell(d->ctx, x0, g.grid_y + padkb_rows(k) * PADKB_CELL_H, x1 - x0, PADKB_CELL_H, label[padkb_action(k, i)],
+        d->cell(d->ctx, x0, g.grid_y + padkb_rows(k) * PADKB_CELL_H, x1 - x0, PADKB_CELL_H, padkb_action_label(k, i),
                 k->row == PADKB_ACTION_ROW && k->col == i);
     }
     d->footer(d->ctx, padkb_footer(k->mode), g.foot_cx, g.foot_y);
