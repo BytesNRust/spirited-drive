@@ -12,6 +12,9 @@ enum { TRACK_LIGHT_MAX_TUNNEL_LAMPS = 64 };
 /* a `tunnel_lamp [FROM TO] <strength> [colour] [reach]` line: the tunnels' lamps at this time (`general`: every tunnel; else nodes from..to), their strength in percent (0..1000, as written at any time of
  * day), their colour as `tunnel_tone`'s (RRGGBB[:strength] or r/g/b: the factor on each channel, 0..1), and their reach across the road in nodes (0.5..4). What a line leaves out comes from the general line, and
  * what that leaves out from the values the code has (track_light_tunnel_lamp_at). */
+/* the tunnels' look a file with no `tunnel_look` has: 10 percent of the console's tunnel road (the road a tunnel's look is taken over is now the open road's row, 255 / 100 of that) */
+#define TRACK_LIGHT_DEFAULT_LOOK (10.0 * 100.0 / 255.0)
+
 typedef struct { uint32_t from, to; int general; double strength; int has_colour, has_reach; float cast[3]; double reach; } TrackLightTunnelLamp;
 enum { TRACK_LIGHT_TUNNEL_LAMP_STRENGTH = 1, TRACK_LIGHT_TUNNEL_LAMP_COLOUR = 2, TRACK_LIGHT_TUNNEL_LAMP_REACH = 4 };
 enum { TRACK_LIGHT_MAX_BRIGHT = 64, TRACK_LIGHT_MAX_LAMPS = 2048, TRACK_LIGHT_MAX_LAMP_RADIUS = 64, TRACK_LIGHT_MAX_LAMP_PERCENT = 1000 };

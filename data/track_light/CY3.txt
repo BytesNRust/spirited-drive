@@ -4,17 +4,17 @@ tunnel 276 483
 tunnel 1596 1843
 
 time A
-  tunnel_look 77.43333 1/0.68/0.28
+  tunnel_look 30.366 1/0.68/0.28
 
 time B
-  tunnel_look 115 1/0.68/0.28
+  tunnel_look 45.098 1/0.68/0.28
 
 time C
   sun -28 - -
-  tunnel_look 72.450005 1/0.68/0.28
+  tunnel_look 28.4118 1/0.68/0.28
 
 time N
-  tunnel_look 54 1/0.68/0.28
+  tunnel_look 21.1765 1/0.68/0.28
   lamp 10 100
   lamp 20 100
   lamp 30 100

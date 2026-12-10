@@ -198,7 +198,7 @@ static void test_the_tunnel_lines(void)
     float zone_cast[3];
     CHECK(track_node_light_zone_look_at(&l, 7, &zone_light, zone_cast) && zone_light == 60.0 && zone_cast[0] == 1.0f && zone_cast[1] == 1.0f);   /* no colour: the time's (none: no change) */
     CHECK(track_node_light_zone_look_at(&l, 17, &zone_light, zone_cast) && zone_light == 60.0 && zone_cast[0] == 1.0f && zone_cast[1] == 0.5f && zone_cast[2] == 0.5f);
-    CHECK(track_node_light_zone_look_at(&l, 30, &zone_light, zone_cast) && zone_light == 10.0);   /* outside the zones: the time's look, the dark default */
+    CHECK(track_node_light_zone_look_at(&l, 30, &zone_light, zone_cast) && zone_light == TRACK_LIGHT_DEFAULT_LOOK);   /* outside the zones: the time's look, the dark default */
     CHECK(l.tone_id[7] == 1 && l.tone_id[17] == 2 && l.tone[1].look == 1 && l.tone_mask[17] == 0x7ff && l.tone_id[12] == 0);
     track_light_file_free(&f);
     /* a zone's look is the time's `tunnel_tone` where it leaves a part out, and no slot where it is the same; zones with one look share a slot */
@@ -211,7 +211,7 @@ static void test_the_tunnel_lines(void)
     TrackNodeLight d = { 0 };
     d.nodes = NODES, d.data = calloc((size_t)NODES * TRACK_NODE_LIGHT_POINTS, 1);
     track_light_apply(&f.tweaks, &d, 0, 0);
-    CHECK(d.look_set && d.look_light == 10.0 && d.look_cast[0] == 1.0f && d.look_cast[1] == 1.0f && d.look_cast[2] == 1.0f && d.tunnel[7] == 1 && d.tunnel[4] == 0);
+    CHECK(d.look_set && d.look_light == TRACK_LIGHT_DEFAULT_LOOK && d.look_cast[0] == 1.0f && d.look_cast[1] == 1.0f && d.look_cast[2] == 1.0f && d.tunnel[7] == 1 && d.tunnel[4] == 0);
     track_light_file_free(&f);
     track_node_light_free(&d);
     int bad = 0;
@@ -403,9 +403,14 @@ static void test_car_lane(void)
     CHECK(track_node_light_lane(NULL, 6, 0.0, 6.0, 6.0) == 1.0f);
     uint8_t tunnel[NODES] = { 0 };
     tunnel[6] = 1;
-    l.tunnel = tunnel;   /* in a tunnel the road's mean is the look's already */
+    l.tunnel = tunnel;
+    l.open_tunnel = 0;   /* a made light's tunnel (a file's is open): in a tunnel the road's mean is the look's already */
     CHECK(track_node_light_lane(&l, 6, 6.0, 6.0, 6.0) == 1.0f);   /* a tunnel's road is capped alike across (light_at): no lateral difference left, and no second darkening */
     CHECK(track_node_light_lane(&l, 6, -6.0, 6.0, 6.0) == 1.0f);
+    l.open_tunnel = 1;   /* a file's tunnel (open tunnel): the row under the car is the open road's, by lane, as outside */
+    CHECK(fabsf(track_node_light_lane(&l, 6, 6.0, 6.0, 6.0) - 127.0f / 255.0f) < 1e-4f);
+    CHECK(fabsf(track_node_light_lane(&l, 6, -6.0, 6.0, 6.0) - 1.0f) < 1e-4f);
+    l.open_tunnel = 0;
     l.tunnel = NULL;
     track_node_light_free(&l), track_light_file_free(&f);
     TrackLightFile g = { 0 };

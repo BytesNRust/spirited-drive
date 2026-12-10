@@ -47,6 +47,7 @@ typedef struct {
     int look_set;       /* port (track light file): 1 the file gives the tunnels' look: look_light (percent of full light: 100 is row 255, at any time of day) and look_cast (the colour, 0..1 a channel); 0 the made light's own (warm_*, neutral_cast) */
     double look_light;
     float look_cast[3];
+    int open_tunnel;    /* port (open tunnel, 2026-12-10): 1 the light comes from a track light file (Restomod): its tunnels are the open road's row x the look, with no cap on the road, no car-only ramp and the walls a TRACK_NODE_LIGHT_WALL_PERCENT of the road's. 0 a made light: the console's dark tunnel road as ever */
     float warm_cast[2][3];   /* port (made_tunnels): city_tunnel's tunnel look [0 day, 1 night]: the cast of the dim levels (red, green, blue) ... */
     int warm_percent[2];     /* ... and its light, the gain over the made tunnel's own in percent (light_synth_warm_look; 0 none) */
     int neutral_cast;   /* port (made_tunnels): 1 where the road tunnels' tables keep the palette's own hue, no olive-orange cast (Burnt Sienna's mine is blue); 0 the cast */
@@ -116,6 +117,18 @@ int track_node_light_look_tunnel(const TrackNodeLight *light, uint32_t node);
 /* port (weather_zones): 1 when `node` is a closed zone for the weather (no rain, fog or lightning inside): the file's `tunnel` nodes (a made light's road tunnels) and its halls (a tunnel with a lot of light), or the rows' tunnel
  * where the light has no tunnel array. A node the light marks `canyon` is open air. */
 int track_node_light_weather_closed(const TrackNodeLight *light, uint32_t node);
+
+/* port (open tunnel): the walls' light in percent of the road's in a file's tunnel (the console's wall / road ratio, 128 / 100); the factor the tables' gain takes when it is over 100, so the road's bytes stay under 255 and the walls' keep their ratio. 1 for a light that is not an open tunnel's */
+enum { TRACK_NODE_LIGHT_WALL_PERCENT = 128 };
+float track_node_light_wall_gain(const TrackNodeLight *light);
+/* the time's mean tint (drive_light_tint's), which an open tunnel's gradient steps start from in the polygons' light; 1 until set */
+void track_node_light_set_time_mean(float mean);
+
+/* A file tunnel's mouths (open_tunnel): the open road's outer gradient steps darken toward the tunnel's road texture, which is darker data than the open road's. `ratio(user, tunnel_node, outside_node)` is the tunnel's
+ * road texture's brightness over the open road's at one mouth (the nodes are the light's own); clamped to (0, 1]. The open node e out from the mouth, of N outer steps, has its row scaled by 1 - (1 - ratio) * (N + 1 - e) / (N + 1),
+ * so the row (the polygons, the car) meets the tunnel's surface. Returns the nodes changed; a light that is not an open_tunnel, and a mouth with no outer steps, change nothing. */
+typedef float (*TrackNodeLightMouthRatio)(void *user, uint32_t tunnel_node, uint32_t outside_node);
+int track_node_light_mouth_darken(TrackNodeLight *light, TrackNodeLightMouthRatio ratio, void *user);
 
 /* port (tunnel zone looks): the light the road gets at `node` (the game's node), 0..1: the mean of the row's road points (0, 1 and 6) as the world takes them (a tunnel's road is capped at
  * TRACK_NODE_LIGHT_TUNNEL_ROAD of 255), without the headlights' pools; 1 with no rows. A car in a tunnel is never brighter than this. */

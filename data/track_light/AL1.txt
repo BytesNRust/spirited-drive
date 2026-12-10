@@ -4,19 +4,19 @@ tunnel 1596 1607
 tunnel 1836 1847
 
 time A
-  tunnel_look 67.333335 lamps 0
+  tunnel_look 26.4052 lamps 0
   brightness 600 771 74 road
 
 time B
-  tunnel_look 60 lamps 0
+  tunnel_look 23.5294 lamps 0
   brightness 600 803 78 left
   brightness 595 599 84 left
   brightness 804 842 84 left
 
 time C
-  tunnel_look 63.000005 lamps 0
+  tunnel_look 24.7059 lamps 0
   brightness 600 771 74 road
 
 time N
-  tunnel_look 40 lamps 0
+  tunnel_look 15.6863 lamps 0
   brightness 600 771 74 road

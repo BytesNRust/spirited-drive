@@ -208,12 +208,40 @@ void light_synth_car(const TrackNodeLight *light, uint32_t node, float out[3])
     for (int k = 0; k < 3; k++) out[k] = 1.0f - (1.0f - lamp[k]) * dark;
 }
 
+/* port (open tunnel): a car in a file's tunnel is lit as the world draws the road under it: the row under it (the lane, in the viewer) x the look, with the look's part of the way over a gradient step, no ramp of its own
+ * outside the mouth and no lift. The look's percent is of full light, so the ratio is it over the time's mean tint (the car is then shaded by that tint again). The lamps' alternation stays in a lit tunnel. */
+static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t node, int match, float mean, float out[3])
+{
+    const uint32_t n = at % light->nodes;
+    const int id = light->tone_id != NULL ? light->tone_id[n] : 0;
+    const int step = id > 0 && id <= light->tone_count && (light->tone[id - 1].look == 2 || light->tone[id - 1].look == 3);
+    const int in_tunnel = light->tunnel[n] != 0;
+    if (!in_tunnel && !step) return;
+    double percent;
+    float cast[3];
+    if (!track_node_light_zone_look_blend(light, n, mean, &percent, cast)) return;
+    float gap = 1.0f;
+    if (in_tunnel) {
+        const float lamp_gap = (float)LIGHT_SYNTH_LAMP_GAP_PERCENT / 100.0f, smooth = (float)LIGHT_SYNTH_LAMP_GAP_SMOOTH_PERCENT / 100.0f;
+        const int unlit = light->lamps_off != NULL && light->lamps_off[n];
+        const float alternation = unlit ? 1.0f : (match >= 1 && light->tunnel_lamp_n > 0) ? smooth : (node & 1u) ? (match >= 1 ? smooth : lamp_gap) : 1.0f;
+        const float lamps = light->lamp_pct != NULL && light->lamp_pct[n] >= 1 && light->lamp_pct[n] < 100 ? (float)light->lamp_pct[n] / 100.0f : 1.0f;
+        gap = 1.0f + (alternation - 1.0f) * lamps;
+    }
+    const float tint = mean > 0.05f ? mean : 1.0f;
+    for (int k = 0; k < 3; k++) out[k] = (float)(percent / 100.0) * cast[k] / tint * gap;
+}
+
 /* a car's ratio in a light that has a look: in a tunnel the zone's light x colour (above full light too: the excess comes in inside the tunnel, as it does in the world), the lamps' gap between two lamps, ramping in over LIGHT_SYNTH_LOOK_RAMP nodes outside a mouth */
 static void car_tunnel_look(const TrackNodeLight *light, uint32_t node, int match, float mean, float out[3])
 {
     const uint32_t at = track_node_light_old_node(light, node);   /* the file's node: the arrays are of its direction */
     for (int k = 0; k < 3; k++) out[k] = 1.0f;
     if (light->tunnel == NULL || light->nodes == 0) return;
+    if (light->open_tunnel) {
+        car_open_tunnel(light, at, node, match, mean, out);
+        return;
+    }
     for (uint32_t d = 0; d < LIGHT_SYNTH_LOOK_RAMP; d++) {   /* the nearest tunnel node, either way along the ring */
         const uint32_t ahead = (at + d) % light->nodes, behind = (at + light->nodes - d % light->nodes) % light->nodes;
         const uint32_t zone = light->tunnel[ahead] ? ahead : light->tunnel[behind] ? behind : light->nodes;

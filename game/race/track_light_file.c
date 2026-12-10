@@ -168,7 +168,7 @@ static int parse_lamp(const char *rest, uint32_t nodes, TrackLightTweaks *tweaks
  * zone, when a slot does not fit */
 static int zone_slots(TrackLightTweaks *tweaks, int *bad_line)
 {
-    const double base_light = tweaks->look_has_light ? tweaks->look_light : 10.0;
+    const double base_light = tweaks->look_has_light ? tweaks->look_light : TRACK_LIGHT_DEFAULT_LOOK;
     for (int i = 0; i < tweaks->zone_count; i++) {
         TrackLightZone *const z = &tweaks->zones[i];
         if (z->lit || (!z->has_light && !z->has_colour)) continue;
@@ -199,7 +199,7 @@ static int zone_slots(TrackLightTweaks *tweaks, int *bad_line)
 static void tunnel_look_at(const TrackLightTweaks *tweaks, uint32_t node, double *light, float cast[3], int *own)
 {
     *own = 0;
-    *light = tweaks->look_has_light ? tweaks->look_light : 10.0;
+    *light = tweaks->look_has_light ? tweaks->look_light : TRACK_LIGHT_DEFAULT_LOOK;
     for (int k = 0; k < 3; k++) cast[k] = tweaks->look_has_colour ? tweaks->look_cast[k] : 1.0f;
     for (int i = 0; i < tweaks->zone_count; i++) {
         const TrackLightZone *const z = &tweaks->zones[i];
@@ -209,8 +209,8 @@ static void tunnel_look_at(const TrackLightTweaks *tweaks, uint32_t node, double
     }
 }
 
-/* the gradients' steps: for each tunnel with a gradient of N nodes, the node d inside a mouth (d = 0 .. N - 1, from whichever end is nearer: the same at both mouths) is step d + 1 of N + 1, its blend
- * (d + 1) / (N + 1) of the way from the open road to the tunnel's look; a short tunnel meets in the middle. Slots are numbered by blend, the shallowest first, so a polygon across two steps takes the lower id.
+/* the gradients' steps: for each tunnel with a gradient of N nodes, the node d inside a mouth (d = 0 .. N - 1, from whichever end is nearer: the same at both mouths) is step N + 1 + d of 2N + 1, its blend
+ * (N + 1 + d) / (2N + 1) of the way from the open road to the tunnel's look (the open road's N nodes before the mouth are the first N steps); a short tunnel meets in the middle. Slots are numbered by blend, the shallowest first, so a polygon across two steps takes the lower id.
  * When the 512 steps or the 16 slots do not fit there is no gradient at all (the straight cut): a file is not refused for it, the tones it has were written first. */
 static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
 {
@@ -224,7 +224,7 @@ static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
             if (d >= (uint32_t)gr->nodes) continue;
             if (tweaks->step_count >= TRACK_LIGHT_MAX_STEPS) goto cut;
             TrackLightZone *const s = &tweaks->steps[tweaks->step_count++];
-            *s = (TrackLightZone){ .from = n, .to = n, .has_light = 1, .has_colour = 1, .tone = -1, .blend = (int)((d + 1) * 100 / ((uint32_t)gr->nodes + 1)) };
+            *s = (TrackLightZone){ .from = n, .to = n, .has_light = 1, .has_colour = 1, .tone = -1, .blend = (int)((gr->nodes + 1 + d) * 100 / (2 * (uint32_t)gr->nodes + 1)) };
             tunnel_look_at(tweaks, n, &s->light, s->cast, &s->own);
         }
     }
@@ -240,9 +240,8 @@ static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
                 for (int h = 0; h < tweaks->gradient_count; h++) taken |= n >= tweaks->gradients[h].from && n <= tweaks->gradients[h].to;
                 if (taken) continue;
                 if (tweaks->step_count >= TRACK_LIGHT_MAX_STEPS) goto cut;
-                const int share = (gr->nodes + 1 - e) * 100 / (gr->nodes + 1);
-                int blend = share / gr->nodes;
-                blend = blend < 1 ? 1 : blend > 99 ? 99 : blend;
+                const int share = (gr->nodes + 1 - e) * 100 / (2 * gr->nodes + 1);   /* the open road's steps come first: 1 .. N of 2N + 1 of the way, then the mouth's own node and the inner ones N + 1 .. 2N, the tunnel's look at 2N + 1: one even fall across the whole gradient */
+                const int blend = share < 1 ? 1 : share > 99 ? 99 : share;
                 TrackLightZone *const s = &tweaks->steps[tweaks->step_count++];
                 *s = (TrackLightZone){ .from = n, .to = n, .has_light = 1, .has_colour = 1, .tone = -1, .blend = blend, .share = share };
                 tunnel_look_at(tweaks, end == 0 ? gr->from : gr->to, &s->light, s->cast, &s->own);
@@ -580,8 +579,9 @@ void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, in
         uint8_t *const off = flag_array(&light->lamps_off, light->nodes);
         if (off != NULL) off[n] = 1;
     }
+    light->open_tunnel = 1;   /* and its tunnels are the open road's row x that look (track_node_light.h) */
     light->look_set = 1;   /* a file's light always has the tunnels' look: its own, or the dark default (10 % of full light, no colour) */
-    light->look_light = tweaks->look_has_light ? tweaks->look_light : 10.0;
+    light->look_light = tweaks->look_has_light ? tweaks->look_light : TRACK_LIGHT_DEFAULT_LOOK;
     for (int k = 0; k < 3; k++) light->look_cast[k] = tweaks->look_has_colour ? tweaks->look_cast[k] : 1.0f;
     if (lamps) apply_lamps(tweaks, light, ring);
 }

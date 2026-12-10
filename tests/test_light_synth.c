@@ -132,6 +132,101 @@ static void test_car_does_not_rise_at_the_mouth_node(void)
     }
 }
 
+/* port (open tunnel): a file's tunnel is the open road's row x the look. The car's ratio is the world's look at its own node (the look over the time's mean tint, its part of the way over a step), never brighter going in and
+ * never darker going out, and 1 on the open road beyond the steps: no car-only ramp, no lift. At every time of the file's (the look and the mean tint of each), and on the track as it runs the other way round (AL1B). */
+static void open_tunnel_fixture(TrackNodeLight *light, uint8_t *tunnel, uint8_t *data, uint8_t *off, uint8_t *tone_id, uint16_t *tone_mask, double look, int reversed)
+{
+    enum { N = 64 };
+    memset(tunnel, 0, N), memset(tone_id, 0, N);
+    memset(data, 255, (size_t)N * TRACK_NODE_LIGHT_POINTS);
+    memset(off, 1, N);   /* lamps 0, as the owner's AL1 */
+    for (int n = 0; n < N; n++) tone_mask[n] = (1u << TRACK_NODE_LIGHT_POINTS) - 1u;
+    memset(tunnel + 20, 1, 21);   /* nodes 20..40 */
+    for (int n = 0; n < 4; n++) memset(data + (size_t)(19 + n) * TRACK_NODE_LIGHT_POINTS, (int[]){ 200, 255, 230, 255 }[n], TRACK_NODE_LIGHT_POINTS);   /* the mouth's rows: the open road's, shaded */
+    tone_id[19] = 4, tone_id[20] = 1, tone_id[21] = 2, tone_id[22] = 3;
+    *light = (TrackNodeLight){ 0 };
+    light->nodes = N, light->tunnel = tunnel, light->lamps_off = off, light->data = data, light->look_set = 1, light->open_tunnel = 1, light->look_light = look;
+    light->look_cast[0] = light->look_cast[1] = light->look_cast[2] = 1.0f;
+    light->tone_id = tone_id, light->tone_mask = tone_mask, light->tone_count = 4, light->reversed = reversed;
+    for (int t = 0; t < 3; t++) light->tone[t] = (TrackNodeLightTone){ .look = 2, .blend = (uint8_t)(40 + 30 * t), .own = 1, .light = (float)look, .cast = { 1.0f, 1.0f, 1.0f } };
+    light->tone[3] = (TrackNodeLightTone){ .look = 3, .blend = 20, .share = 75, .own = 1, .light = (float)look, .cast = { 1.0f, 1.0f, 1.0f } };
+}
+
+static void test_open_tunnel_car_is_the_world_look(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N], data[N * TRACK_NODE_LIGHT_POINTS], off[N], tone_id[N];
+    uint16_t tone_mask[N];
+    static const struct { double look; float mean; } TIMES[] = { { 26.4052, 1.0f }, { 23.5294, 0.9f }, { 24.7059, 0.8f }, { 15.6863, 0.45f } };   /* A, B, C, N of AL1 (converted) and a tint each */
+    for (int t = 0; t < 4; t++) {
+        for (int match = 0; match <= 1; match++) {
+            TrackNodeLight light;
+            open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, TIMES[t].look, 0);
+            const float mean = TIMES[t].mean;
+            float prev[3] = { 1, 1, 1 }, out[3];
+            for (uint32_t node = 15; node <= 30; node++) {   /* from the open road before the steps, in to the deep */
+                light_synth_car_tunnel_match(&light, node, match, mean, out);
+                double percent;
+                float cast[3];
+                const int look = track_node_light_zone_look_blend(&light, node, mean, &percent, cast);
+                const int in_look = node >= 19;   /* the steps and the tunnel: the world's look; before them the open road's, 1 */
+                CHECK(look);
+                CHECK(fabsf(out[0] - (in_look ? (float)(percent / 100.0) / mean : 1.0f)) < 1e-4f);
+                CHECK(out[0] <= prev[0] + 1e-5f);   /* going in: never brighter than the node before */
+                prev[0] = out[0];
+            }
+            float back = 0.0f;
+            for (uint32_t node = 40; node >= 30; node--) {   /* coming out: the car's light never falls while it goes out (the world's look is monotonic too) */
+                light_synth_car_tunnel_match(&light, node, match, mean, out);
+                CHECK(out[0] >= back - 1e-5f);
+                back = out[0];
+            }
+            light_synth_car_tunnel_match(&light, 30, match, mean, out);   /* deep: the look itself over the tint */
+            CHECK(fabsf(out[0] - (float)(TIMES[t].look / 100.0) / mean) < 1e-4f);
+            light_synth_car_tunnel_match(&light, 12, match, mean, out);   /* the open road: untouched */
+            CHECK(out[0] == 1.0f && out[1] == 1.0f && out[2] == 1.0f);
+        }
+    }
+}
+
+/* the world's bytes of a file's tunnel: the road's row taken down by the walls' gain (so the walls fit in a byte), the walls at their ratio to it, and the lane reads the row itself */
+static void test_open_tunnel_bytes_and_lane(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N], data[N * TRACK_NODE_LIGHT_POINTS], off[N], tone_id[N];
+    uint16_t tone_mask[N];
+    TrackNodeLight light;
+    open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, 26.4052, 0);
+    const int road = track_node_light_at(&light, 30, 0), wall = track_node_light_at(&light, 30, 2);
+    CHECK_EQ_INT(road, 255 * 100 / TRACK_NODE_LIGHT_WALL_PERCENT);   /* no 100 / 255 cap: the row at 255 */
+    CHECK_EQ_INT(wall, 255);
+    CHECK(fabsf((float)wall / (float)road - (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f) < 0.01f);   /* walls = road x the wall factor */
+    CHECK(fabsf(track_node_light_wall_gain(&light) - (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f) < 1e-6f);
+    CHECK(track_node_light_lane(&light, 30, 3.0, 6.0, 6.0) == 1.0f);   /* a lit row: the lane is 1, not the road's byte over its mean */
+    light.open_tunnel = 0;
+    CHECK_EQ_INT(track_node_light_at(&light, 30, 0), TRACK_NODE_LIGHT_TUNNEL_ROAD);   /* a made light's tunnel keeps the console's dark road */
+    CHECK(track_node_light_wall_gain(&light) == 1.0f);
+}
+
+/* AL1B: the track run the other way round gives each node the car it gives the file's node it is */
+static void test_open_tunnel_car_reversed(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N], data[N * TRACK_NODE_LIGHT_POINTS], off[N], tone_id[N];
+    uint16_t tone_mask[N];
+    TrackNodeLight fwd, rev;
+    open_tunnel_fixture(&fwd, tunnel, data, off, tone_id, tone_mask, 26.4052, 0);
+    uint8_t tunnel2[N], data2[N * TRACK_NODE_LIGHT_POINTS], off2[N], tone_id2[N];
+    uint16_t tone_mask2[N];
+    open_tunnel_fixture(&rev, tunnel2, data2, off2, tone_id2, tone_mask2, 26.4052, 1);
+    for (uint32_t node = 15; node <= 45; node++) {
+        float a[3], b[3];
+        light_synth_car_tunnel_match(&fwd, node, 1, 0.9f, a);
+        light_synth_car_tunnel_match(&rev, (N - node) % N, 1, 0.9f, b);
+        CHECK(fabsf(a[0] - b[0]) < 1e-6f);
+    }
+}
+
 /* port (car_tunnel_match): the car's light in a tunnel with a look against the world's at the same tunnel_tone. The rows give a dimmed road (100 / 255) in the tunnel; level 0 is the 7-Nov
  * formula, 1 divides by the night's tint mean, takes full light's share (1.0) in place of the road's and keeps the lamp alternation soft: 1.0 under a lamp (even node), 0.75 between two (odd) */
 static void test_car_tunnel_match(void)
@@ -684,6 +779,9 @@ int main(void)
     test_car_tunnel_match();
     test_car_ramp_in_shade_is_not_lifted();
     test_car_does_not_rise_at_the_mouth_node();
+    test_open_tunnel_car_is_the_world_look();
+    test_open_tunnel_bytes_and_lane();
+    test_open_tunnel_car_reversed();
     test_lamp_pattern_stays_inside();
     test_car_is_no_brighter_than_the_road();
     test_car_above_full_light_takes_the_excess();

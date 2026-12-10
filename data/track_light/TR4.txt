@@ -5,18 +5,18 @@ tunnel 1016 1023
 
 time A
   sun 63 - -
-  tunnel_look 67.333335 1/0.8/0.15
+  tunnel_look 26.4052 1/0.8/0.15
 
 time B
   sun 63 - -
-  tunnel_look 100 1/0.8/0.15
+  tunnel_look 39.2157 1/0.8/0.15
 
 time C
   sun 63 - -
-  tunnel_look 63.000005 1/0.8/0.15
+  tunnel_look 24.7059 1/0.8/0.15
 
 time N
-  tunnel_look 60 1/0.8/0.15
+  tunnel_look 23.5294 1/0.8/0.15
   lamp 440 100
   lamp 442 100
   lamp 444 100
