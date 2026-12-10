@@ -1815,6 +1815,7 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_class_overlay PRIVATE tnfs_game)
     target_compile_options(test_class_overlay PRIVATE ${TNFS_WARNINGS})
     add_test(NAME class_overlay COMMAND test_class_overlay)
+    add_test(NAME light_files_marked COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_files_marked.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_files_marked)
     add_executable(test_drive_light_mouth tests/test_drive_light_mouth.c)
     target_include_directories(test_drive_light_mouth PRIVATE game tests)
     target_link_libraries(test_drive_light_mouth PRIVATE tnfs_game)

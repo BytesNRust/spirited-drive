@@ -1,4 +1,5 @@
 # tnfs track light 2
+# tunnel looks: percent of the open road (light_tunnel_scale.py)
 track AL2
 tunnel 724 812
 
