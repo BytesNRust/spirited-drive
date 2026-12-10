@@ -142,10 +142,19 @@ int main(void)
     f.pad[2] = PAD_BUTTON;
     f.mask[1] = PADKB_PAD_A;
     f.mask[3] = PADKB_PAD_START;
+    text[0] = 0;   /* an empty name opens on the first key: A types it */
+    CHECK_EQ_INT(run_kb(&f, text), 1);
+    CHECK_EQ_INT((int)strlen(text), 1);
+    CHECK(f.drawn > 0);
+
+    /* a name that is there opens on OK: the accept button alone takes it as it is */
+    memset(&f, 0, sizeof f);
+    f.active = 1;
+    f.pad[2] = PAD_BUTTON;
+    f.mask[1] = PADKB_PAD_A;
     strcpy(text, "AB");
     CHECK_EQ_INT(run_kb(&f, text), 1);
-    CHECK_EQ_INT((int)strlen(text), 3);
-    CHECK(f.drawn > 0);
+    CHECK(strcmp(text, "AB") == 0);
 
     /* B cancels, the name kept */
     memset(&f, 0, sizeof f);
