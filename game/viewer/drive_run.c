@@ -645,6 +645,10 @@ static int32_t pose_even(void)
 static void render_blended(const Track *t, uint8_t *pixels)
 {
     platform_frame_begin();
+    {   /* port (TNFS_FRAME_STATS): where this frame is, for the log of a slow one */
+        const Car *player = drive_sim.race.cars[0];
+        platform_frame_place(player != NULL ? player->node : -1, player != NULL ? player->lap : 0, drive_sim.race.chase.kind, drive_sim.race.tick);
+    }
     if (!drive_interp.on || drive_frame.unknown_513e60 != 0 || drive_frame.restart != 0
         || drive_interp_snap(&drive_interp.prev, &drive_interp.cur)) {
         platform_frame_pose(drive_steps * 1000, pose_even());

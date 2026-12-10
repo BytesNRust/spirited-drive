@@ -48,6 +48,8 @@ int platform_race_frame_due(void);
 /* port (TNFS_FRAME_STATS=1, frame_stats.h): a race frame's own work begins; and where its pose is, in thousandths of a step (the number of steps run, with the share
  * of the next that the picture shows), with the share one frame should move. Nothing without the stats. */
 void platform_frame_begin(void);
+/* port (TNFS_FRAME_STATS=1): where the race frame is (the player's track node, lap and view kind, the tick), for the log line of a frame whose work took over 50 ms (SLOW_FRAME_MS). Nothing without the stats. */
+void platform_frame_place(int32_t node, int32_t lap, int32_t view, int32_t tick);
 void platform_frame_pose(int32_t pose_milli, int32_t even_milli);
 void platform_shutdown(void);
 /* The window's icon (and the Dock's on macOS): `count` pictures of w x h RGBA pixels, top row first. The first is the icon at 100% scale and the others
