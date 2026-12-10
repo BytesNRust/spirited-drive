@@ -638,39 +638,7 @@ void masks_panel(App *a, ImTextureID tex)
     ImGui::End();
 }
 
-namespace {
-
-// the last lines of the game's output, errors red and the masks it took green
-void race_log_lines(const char *text, size_t len, int *budget, bool show_notes)
-{
-    size_t start = 0;
-    for (size_t at = len; at > 0 && *budget > 0; --at) {   // the last `budget` lines
-        if (text[at - 1] == '\n' && at != len && --*budget == 0) {
-            start = at;
-            break;
-        }
-    }
-    const char *p = text + start, *end = text + len;
-    while (p < end) {
-        const char *nl = static_cast<const char *>(memchr(p, '\n', static_cast<size_t>(end - p)));
-        const char *line_end = nl != nullptr ? nl : end;
-        const RaceLineKind kind = car_race_line_kind(p, static_cast<size_t>(line_end - p));
-        if (kind == RACE_LINE_NOTE && !show_notes) {   // collapsed into the summary line
-            p = nl != nullptr ? nl + 1 : end;
-            continue;
-        }
-        if (kind == RACE_LINE_ERROR) ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-        else if (kind == RACE_LINE_MASK) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.47f, 0.86f, 0.55f, 1.0f));
-        else if (kind == RACE_LINE_NOTE) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-        ImGui::TextUnformatted(p, line_end);
-        if (kind != RACE_LINE_PLAIN) ImGui::PopStyleColor();
-        p = nl != nullptr ? nl + 1 : end;
-    }
-}
-
-}   // namespace
-
-// Test in race and Race photo of an original car's project: the preset, the track, the buttons, the look, the picture, and the game's log
+// Test in race and Race photo of an original car's project: the preset, the track, the buttons, the look and the picture (the game's log is in Log)
 void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
 {
     static int seen = 0, wait = 0;   // a new photo brings the tab forward (after the dock layout has settled: a focus given in the frame that builds it is lost)
@@ -798,22 +766,9 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Click for a large view");
             if (ImGui::IsItemClicked()) a->photo_view_open = 1;
         }
-        ImGui::SeparatorText("The game's log");
-        if (ImGui::BeginChild("racelog", ImVec2(0, 0), ImGuiChildFlags_Borders)) {
-            const RaceJob &j = a->race;
-            static bool show_notes = false;
-            const int notes = (j.log != nullptr ? car_race_count_notes(j.log, j.log_len) : 0) + (j.run.log != nullptr ? car_race_count_notes(j.run.log, j.run.log_len) : 0);
-            if (notes > 0) {   // the game's "cannot read ..._mask.png" for each car the project has no mask for: one dim line, expandable
-                ImGui::TextDisabled("%d mask%s not in this project: the game uses its own", notes, notes == 1 ? "" : "s");
-                ImGui::SameLine();
-                if (ImGui::SmallButton(show_notes ? "Hide" : "Show")) show_notes = !show_notes;
-            }
-            int before = 250, now_lines = 150;   // the runs that ended, then the one that runs
-            if (j.log != nullptr && j.log_len > 0) race_log_lines(j.log, j.log_len, &before, show_notes);
-            else if (j.run.log == nullptr || j.run.log_len == 0) ImGui::TextDisabled("Nothing has run yet.");
-            if (j.run.log != nullptr && j.run.log_len > 0) race_log_lines(j.run.log, j.run.log_len, &now_lines, show_notes);
-        }
-        ImGui::EndChild();
+        const RaceJob &j = a->race;
+        const int notes = (j.log != nullptr ? car_race_count_notes(j.log, j.log_len) : 0) + (j.run.log != nullptr ? car_race_count_notes(j.run.log, j.run.log_len) : 0);
+        if (notes > 0) ImGui::TextDisabled("%d mask%s not in this project: the game uses its own (the game's log is in Log)", notes, notes == 1 ? "" : "s");
     }
     ImGui::End();
 }

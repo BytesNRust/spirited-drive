@@ -74,10 +74,11 @@ void preview_panel(App *a, struct SDL_Renderer *ren);   // Preview: the textures
 void preview_free(void);
 void masks_changes_section(App *a);   // the car masks against the game's, in the Changes panel
 void track_masks_changes_section(App *a);   // the track masks' PNGs against the game's, in the Changes panel
-void changes_panel(App *a);   // the Changes panel: the project against its base, a button copies the list
+void changes_panel(App *a);
+void log_panel(App *a);   // the Log panel: Studio's messages and the game's log   // the Changes panel: the project against its base, a button copies the list
 
 // the panels' names, as the dock layout places them
-extern const char *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_ROAD_KEY;
+extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_ROAD_KEY;
 extern const char *const PANEL_MODEL, *const PANEL_DRIVE, *const PANEL_LIGHT, *const PANEL_LIGHT_PHOTO, *const PANEL_STRIP;
 extern const char *const PANEL_CAR, *const PANEL_MASKS, *const PANEL_RACE, *const PANEL_PREVIEW, *const PANEL_TWEAK;
 
