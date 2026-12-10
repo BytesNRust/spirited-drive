@@ -1137,7 +1137,6 @@ void ui_frame(SDL_Renderer *ren, App *a)
     if (g_ini[0] != '\0' && ImGui::GetCurrentContext()->SettingsDirtyTimer > 0.0f &&
         (ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Right)))
         ImGui::SaveIniSettingsToDisk(g_ini);   // something in the layout changed (a drag of a panel, of a table's column border): written now that the mouse is let go, never every frame
-    export_popup(a);
     confirm_popup(a);
     new_track_popup(a);
     new_car_popup(a);

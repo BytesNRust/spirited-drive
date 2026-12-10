@@ -31,8 +31,6 @@ mkdir -p "$work/exports/wagon-masks/original" "$work/exports/wagon-masks/car_mas
 cp "$work/game/cd/SIMDATA/CARFAMS/WAGON.CFM" "$work/exports/wagon-masks/original/WAGON.CFM"
 cp "$work/game/data/car_masks/Wagon/side_mask.png" "$work/exports/wagon-masks/car_masks/Wagon/side_mask.png"
 printf '# made by Export original car\nid=wagon\nname=Wagon masks\nkind=masks\nmasks=Wagon\ncfm=original/WAGON.CFM\nexport_sizes=side_mask.png:100x50\nredistributable=0\n' > "$work/exports/wagon-masks/project.ini"
-"$editor" --ask export --pick Wagon $export_opts --frames 4 --shot "$work/exportdialog.png" >"$work/log" 2>&1 || fail "the export window did not draw: $(cat "$work/log")"
-[ -s "$work/exportdialog.png" ] || fail "no PNG of the export window"
 "$editor" --pick nosuchcar --frames 2 $export_opts >/dev/null 2>&1 && fail "--pick took a car that is not in the list"
 "$editor" "$work/exports/wagon-masks" --frames 3 --shot "$work/masksproject.png" >"$work/log" 2>&1 || fail "a masks project did not open: $(cat "$work/log")"
 [ ! -e "$work/exports/wagon-masks/trace.json" ] || fail "a masks project was made a track project"

@@ -1219,11 +1219,9 @@ static void check_export(const char *real_cd, const char *real_data)
     for (int i = 0; car_export_car(i) != NULL; ++i) {
         if (strcmp(car_export_car(i)->folder, "Wagon") == 0) a->export_pick = i;
     }
-    a->export_dialog = 1;
     CHECK(!app_export_car(a, out));                                   /* a car file that is not a CFM: refused with the reason, nothing opened, nothing left */
     CHECK(strstr(a->open_error, "Could not export Wagon") != NULL);
     CHECK_EQ_INT(a->kind, APP_KIND_NONE);
-    CHECK(a->export_dialog);   /* the dialog stays, to choose again */
     {
         char left[700];
         snprintf(left, sizeof left, "ls %s | grep -q .", out);
@@ -1246,10 +1244,9 @@ static void check_export(const char *real_cd, const char *real_data)
         for (int i = 0; car_export_car(i) != NULL; ++i) {
             if (strcmp(car_export_car(i)->folder, "Wagon") == 0) a->export_pick = i;
         }
-        a->export_dialog = 1;
-        CHECK(app_export_car(a, real_out));                           /* a traffic car: a kit, opened (it is no longer a masks project) */
+            CHECK(app_export_car(a, real_out));                           /* a traffic car: a kit, opened (it is no longer a masks project) */
         CHECK_EQ_INT(a->kind, APP_KIND_CAR);
-        CHECK(!a->car.masks_only && !a->car.legacy && strcmp(a->car.info.stem, "WAGON") == 0 && a->car.mask_count > 0 && !a->export_dialog);
+        CHECK(!a->car.masks_only && !a->car.legacy && strcmp(a->car.info.stem, "WAGON") == 0 && a->car.mask_count > 0);
         CHECK(app_car_is_kit(a) && car_piece_stem_is_original(a->car.info.stem));
         CHECK(strstr(a->status, "do not share") != NULL);
         CHECK(a->recent.count == 1 && a->recent.kind[0] == RECENT_CAR);

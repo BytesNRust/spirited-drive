@@ -238,7 +238,6 @@ int app_export_car(App *a, const char *parent)
         set_status(a, a->open_error);
         return 0;
     }
-    a->export_dialog = 0;
     if (!app_open_car(a, dir)) return 0;   /* it says why in open_error, and the files stay where they were made */
     snprintf(a->status, sizeof a->status, "exported %s into %s: made from the game's files, for your own use, do not share", car->label, dir);
     char cut[256];
