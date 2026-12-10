@@ -307,8 +307,23 @@ static void test_hit(void)
     CHECK(SHOWCASE_DONE_LEFT == 0 && SHOWCASE_DONE_RIGHT == 130 && SHOWCASE_BOTTOM_TOP == 430 && SHOWCASE_BOTTOM_BOTTOM == 480);
 }
 
+/* the CD's tile shadow is black at about 70% over the page, so the page's gradient shows through it: each index goes to the usable colour nearest its own at 30% */
+static void test_shade_table(void)
+{
+    uint8_t pal[768] = { 0 }, usable[256] = { 0 }, lut[256];
+    const uint8_t at[5][3] = { { 0, 0, 0 }, { 100, 100, 100 }, { 200, 200, 200 }, { 30, 30, 30 }, { 60, 60, 60 } };   /* 3 and 4: 30% of 100 and of 200 */
+    for (int i = 0; i < 5; i++) memcpy(pal + 3 * i, at[i], 3), usable[i] = 1;
+    gallery_shade_table(pal, usable, 30, lut);
+    CHECK_EQ_INT(lut[0], 0);
+    CHECK_EQ_INT(lut[1], 3);   /* 100 -> 30: not black, so a gradient under the shadow stays one */
+    CHECK_EQ_INT(lut[2], 4);   /* 200 -> 60 */
+    CHECK_EQ_INT(lut[3], 0);   /* 30 -> 9: nearest is black */
+    CHECK(lut[1] != lut[2]);
+}
+
 int main(void)
 {
+    test_shade_table();
     test_compose();
     test_quantise();
     test_lean();
