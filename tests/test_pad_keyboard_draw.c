@@ -79,7 +79,7 @@ static void test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer
 {
     const Rec r = draw(PADKB_NAME, 0);
     CHECK_EQ_INT(r.panels, 1);
-    CHECK_EQ_INT(r.cells, 44);   /* the forty keys and Space, Shift, OK, Cancel */
+    CHECK_EQ_INT(r.cells, 45);   /* the forty keys and Space, Shift, 123, OK, Cancel */
     CHECK_EQ_INT(r.selected, 1);
     CHECK_EQ_INT(r.selected_col_glyph, '1');   /* the cursor starts on the first cell */
     CHECK_EQ_INT(r.footers, 1);
@@ -91,10 +91,10 @@ static void test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer
 static void test_the_name_keyboard_draws_its_actions_in_a_row_under_the_keys(void)
 {
     const Rec r = draw(PADKB_NAME, 0);
-    CHECK(strstr(r.glyphs, "Space,Shift,OK,Cancel,") != NULL);
+    CHECK(strstr(r.glyphs, "Space,Shift,123,OK,Cancel,") != NULL);
     CHECK_EQ_INT(r.cy[40], r.cy[39] + PADKB_CELL_H);   /* the first action is on the row under the last key's */
     CHECK_EQ_INT(r.cx[40], r.cx[0]);   /* from the grid's left edge */
-    CHECK_EQ_INT(r.cx[43] + r.cw[43], r.cx[9] + PADKB_CELL_W);   /* to its right edge */
+    CHECK_EQ_INT(r.cx[44] + r.cw[44], r.cx[9] + PADKB_CELL_W);   /* to its right edge */
 }
 
 static void test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint(void)

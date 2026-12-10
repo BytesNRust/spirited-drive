@@ -30,15 +30,16 @@ typedef enum { PADKB_NO_DIRECTION, PADKB_LEFT, PADKB_RIGHT, PADKB_UP, PADKB_DOWN
 
 enum { PADKB_REPEAT_DELAY_MS = 300, PADKB_REPEAT_MS = 60 };   /* a held direction: the first repeat after the delay, then every REPEAT */
 
-/* The row under the grid holds the buttons a pad with only "type" and "delete" lacks, as cells: Space and Shift (names), OK and Cancel. The cursor
+/* The row under the grid holds the buttons a pad with only "type" and "delete" lacks, as cells: Space, Shift and 123/ABC (names), OK and Cancel. 123 swaps the keys for the symbols the name box takes (ABC swaps back). The cursor
  * reaches it with Up from the top row or Down from the last (row PADKB_ACTION_ROW; its col counts the actions, not the grid's columns). */
 enum { PADKB_ACTION_ROW = 4 };
-typedef enum { PADKB_ACT_SPACE, PADKB_ACT_SHIFT, PADKB_ACT_OK, PADKB_ACT_CANCEL } PadKbAction;
+typedef enum { PADKB_ACT_SPACE, PADKB_ACT_SHIFT, PADKB_ACT_SYMBOLS, PADKB_ACT_OK, PADKB_ACT_CANCEL } PadKbAction;
 
 typedef struct {
     PadKbMode mode;
     int col, row;      /* the cursor: always on a cell with a character, or on an action (row PADKB_ACTION_ROW) */
     int shift;         /* capitals (names only) */
+    int symbols;       /* the symbols' grid instead of the letters' (names only) */
     int auto_shift;    /* the shift is the automatic capital of an empty field: used up by the first character */
     PadKbDirection held;
     uint32_t next_ms;  /* when a held direction moves again */
@@ -49,9 +50,11 @@ void padkb_open(PadKb *k, PadKbMode mode, int text_len);
 
 int padkb_cols(const PadKb *k);
 int padkb_rows(const PadKb *k);
-/* The cells of the action row (4 in a name: Space, Shift, OK, Cancel; 2 elsewhere: OK, Cancel) and the one at `i`. */
+/* The cells of the action row (a name: Space, Shift, 123, OK, Cancel, or Space, ABC, OK, Cancel on the symbols; elsewhere OK, Cancel) and the one at `i`,
+ * and the text it shows. */
 int padkb_actions(const PadKb *k);
 PadKbAction padkb_action(const PadKb *k, int i);
+const char *padkb_action_label(const PadKb *k, int i);
 /* The character of a cell as it is typed now (case included); 0 for a blank cell. */
 int padkb_cell(const PadKb *k, int col, int row);
 

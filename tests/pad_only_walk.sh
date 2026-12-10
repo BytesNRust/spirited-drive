@@ -23,8 +23,8 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 shot() { [ -n "$shots" ] && printf ',0:SHOT:%s' "$1"; }
 wf() { printf ',0:WAIT:mark:%s:%s' "$1" "${2:-60}"; }   # wait for a mark (the pad events after it are sent once the screen is still)
 
-# the boot movie is cut by A once it lets go (mark:let_go); Game Mode takes an A; the name box opens the pad keyboard, A types a character and Start takes the name; Control Central an A
-s="0:WAIT:mark:let_go:60,0:PAD:A$(wf screen=game_mode),0:PAD:A$(wf screen=name_box)$(shot name_box),0:PAD:A,0:PAD:START$(wf screen=central 30)$(shot central)"
+# the boot movie is cut by A once it lets go (mark:let_go); Game Mode takes an A; the name box opens the pad keyboard, Up reaches the action row, two Rights the 123 cell, A shows the symbols (picture), Down and A type a symbol and Start takes the name; Control Central an A
+s="0:WAIT:mark:let_go:60,0:PAD:A$(wf screen=game_mode),0:PAD:A$(wf screen=name_box)$(shot name_box),0:PAD:UP,0:PAD:RIGHT,0:PAD:RIGHT,0:PAD:A$(shot name_symbols),0:PAD:DOWN,0:PAD:A,0:PAD:START$(wf screen=central 30)$(shot central)"
 # Control Central: Down three times from the player's card reaches RACE
 s="$s,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf race_keys 90)"
 # the race's hotkeys have no button by default: the walk binds Next and Previous car (RB 10, LB 9) in controls.cfg; RB takes the view to the next car and LB back (no wait between: the race is short; the mark is looked for after)
