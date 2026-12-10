@@ -490,14 +490,6 @@ void car_panel(App *a)
         } else if (a->status[0] != '\0') {
             muted_wrapped("%s", a->status);
         }
-        if (app_car_is_kit(a) && a->car_build.checked) {   // the kit's check: a line a finding, red for an error, amber for a warning
-            for (size_t i = 0; i < a->car_build.list.count; i++) {
-                const CarCheckItem &f = a->car_build.list.item[i];
-                ImGui::PushStyleColor(ImGuiCol_Text, f.severity == CAR_CHECK_ERROR ? BAD_TEXT : ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
-                ImGui::TextWrapped("%s: %s", f.severity == CAR_CHECK_ERROR ? "error" : "warning", f.text);
-                ImGui::PopStyleColor();
-            }
-        }
         ImGui::Separator();
         if (traffic) {   // nothing of the card, the physics, the colors or the photos applies: only the masks
             ImGui::TextDisabled("Masks only: this %s car has no card, colors or photos in the game", own_car->kind == EXPORT_POLICE ? "police" : "traffic");
