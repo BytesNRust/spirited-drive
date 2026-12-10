@@ -203,7 +203,7 @@ void sun_rows(App *a)
 
 bool look_is_empty(const LightTrackLook &v)
 {
-    return !v.has_light && !v.has_colour && !v.has_lamps && !v.has_lamp_colour && !v.has_reach;
+    return !v.has_light && !v.has_colour && !v.has_lamps && !v.has_lamp_colour && !v.has_reach && !v.has_walls;
 }
 
 // writes a look the row edited at `time`: a new line when `index` is -1, a line with nothing left in it is dropped
@@ -219,11 +219,15 @@ void put_look(App *a, int time, int index, const LightTrackLook &v)
     else refused(a, why);
 }
 
-// a cell of the Tunnels table: the look's value `which` (0 Light %, 1 Lamps %, 2 Reach, 3 Colour) at one time; true when it changed. A hall takes no Light % or Colour.
+// a cell of the Tunnels table: the look's value `which` (0 Light %, 1 Lamps %, 2 Reach, 3 Colour, 4 Walls %) at one time; true when it changed. A hall takes no Light % or Colour.
 // `inherited`: the colour a look with none of its own shows (the default row's at this time, as factors; white when it has none either); `xname` names the reset button for the tests
 bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const float inherited[3], const char *xname)
 {
     if (open_time) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(60, 90, 140, 80));
+    if (which == 4 && (hall || v.has_nodes)) {   // the walls are the time's (the default row's), not a tunnel's: a tunnel's own row has none
+        ImGui::TextDisabled("--");
+        return false;
+    }
     if (hall && (which == 0 || which == 3)) {
         ImGui::TextDisabled("--");
         return false;
@@ -231,6 +235,7 @@ bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const f
     if (which == 0) return optional_number("##value", &v.has_light, &v.light, "%g", table_fit_cell());
     if (which == 1) return optional_number("##value", &v.has_lamps, &v.lamps, "%g", table_fit_cell());
     if (which == 2) return optional_number("##value", &v.has_reach, &v.reach, "%g", table_fit_cell());
+    if (which == 4) return optional_number("##value", &v.has_walls, &v.walls, "%g", table_fit_cell());
     bool changed = false;
     float rgb[3] = { inherited[0], inherited[1], inherited[2] };
     if (v.has_colour) light_track_colour_rgb(v.colour, rgb);   // its own, whatever form the file wrote (RRGGBB or r/g/b, with a strength)
@@ -291,7 +296,7 @@ void tunnel_rows(App *a)
     ImGui::SameLine();
     help_marker("The track's tunnels: where each is (nodes) and what it is (a tunnel, or a hall: a roofed straight lit by its own lamps) are the same at every time. The four columns are Dawn, Day, Dusk and Night: "
                 "the value chosen above (Light %: percent of full light inside; Lamps %: the lamps' strength, 100 as the game has them, 0 a tunnel with no lighting, the car does not blink going through it; "
-                "Reach: the lamp pools' reach, in nodes; Colour) of that tunnel at that time. An empty cell takes the default row's. A hall takes only Lamps and Reach. Gradient (nodes, 0 to 8) is where the light falls inside each mouth: it is the tunnel's own, one for all four times. To copy a value to another time, "
+                "Reach: the lamp pools' reach, in nodes; Colour; Walls %: the walls' light as a percent of the road's, 50 to 400, 128 as the game has it: a tunnel's own row has none, the default row's is the time's for all its tunnels) of that tunnel at that time. An empty cell takes the default row's. A hall takes only Lamps and Reach. Gradient (nodes, 0 to 8) is where the light falls inside each mouth: it is the tunnel's own, one for all four times. To copy a value to another time, "
                 "type it there. The time that is open is tinted. A tunnel moved or removed takes its looks of all four times with it.");
     if (!open) return;
     LightTrackLookRow rows[2 * LT_MAX_PER_TIME];
@@ -299,9 +304,9 @@ void tunnel_rows(App *a)
     int default_look[LT_TIMES];
     light_track_default_looks(&f, default_look);
     ImGui::TextUnformatted("Show");
-    static const char *const SHOW[4] = { "Light %", "Lamps %", "Reach", "Colour" };
-    static const char *const SHOW_PROBE[4] = { "show_light", "show_lamps", "show_reach", "show_colour" };
-    for (int k = 0; k < 4; ++k) {
+    static const char *const SHOW[5] = { "Light %", "Lamps %", "Reach", "Colour", "Walls %" };
+    static const char *const SHOW_PROBE[5] = { "show_light", "show_lamps", "show_reach", "show_colour", "show_walls" };
+    for (int k = 0; k < 5; ++k) {
         ImGui::SameLine();
         ImGui::RadioButton(SHOW[k], &a->light.tunnel_show, k);
         ui_probe(SHOW_PROBE[k]);

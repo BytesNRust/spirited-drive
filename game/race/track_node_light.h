@@ -47,6 +47,7 @@ typedef struct {
     int look_set;       /* port (track light file): 1 the file gives the tunnels' look: look_light (percent of full light: 100 is row 255, at any time of day) and look_cast (the colour, 0..1 a channel); 0 the made light's own (warm_*, neutral_cast) */
     double look_light;
     float look_cast[3];
+    int wall_percent;   /* port (walls word): the walls' percent of the road's light in an open tunnel; 0 is TRACK_NODE_LIGHT_WALL_PERCENT (the light file's `tunnel_look walls P`) */
     int open_tunnel;    /* port (open tunnel, 2026-12-10): 1 the light comes from a track light file (Restomod): its tunnels are the open road's row x the look, with no cap on the road, no car-only ramp and the walls a TRACK_NODE_LIGHT_WALL_PERCENT of the road's. 0 a made light: the console's dark tunnel road as ever */
     float warm_cast[2][3];   /* port (made_tunnels): city_tunnel's tunnel look [0 day, 1 night]: the cast of the dim levels (red, green, blue) ... */
     int warm_percent[2];     /* ... and its light, the gain over the made tunnel's own in percent (light_synth_warm_look; 0 none) */
@@ -120,6 +121,7 @@ int track_node_light_weather_closed(const TrackNodeLight *light, uint32_t node);
 
 /* port (open tunnel): the walls' light in percent of the road's in a file's tunnel (the console's wall / road ratio, 128 / 100); the factor the tables' gain takes when it is over 100, so the road's bytes stay under 255 and the walls' keep their ratio. 1 for a light that is not an open tunnel's */
 enum { TRACK_NODE_LIGHT_WALL_PERCENT = 128 };
+int track_node_light_wall_percent(const TrackNodeLight *light);   /* the light's walls percent (its own, or the default) */
 float track_node_light_wall_gain(const TrackNodeLight *light);
 /* the time's mean tint (drive_light_tint's), which an open tunnel's gradient steps start from in the polygons' light; 1 until set */
 void track_node_light_set_time_mean(float mean);

@@ -22,7 +22,7 @@ enum {
     LT_TUNNEL,      /* fact `tunnel FROM TO [lit]` */
     LT_SNOW,        /* fact `snow 0|1` */
     LT_SUN,         /* `sun AZ EL SHADOW [REACH]` */
-    LT_LOOK,        /* `tunnel_look [FROM TO] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R]` */
+    LT_LOOK,        /* `tunnel_look [FROM TO] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R] [walls P]` */
     LT_LAMP,        /* `lamp NODE PERCENT [COLOUR[:S]] [RADIUS] [STRIP]` */
     LT_BRIGHTNESS,  /* `brightness FROM TO PERCENT [STRIP]` */
     LT_TONE,        /* `tone FROM TO [STRIP] RRGGBB:PERCENT` */
@@ -77,6 +77,7 @@ typedef struct {
     int has_lamps; double lamps;        /* the lamps' strength in percent, 0..1000 */
     int has_lamp_colour; char lamp_colour[48];
     int has_reach; double reach;        /* the pools' reach in nodes, 0.5..4 */
+    int has_walls; double walls;        /* the default look's walls word (no nodes): the walls' percent of the road's light, 50..400 */
 } LightTrackLook;
 typedef struct { unsigned node, percent; int has_colour; char colour[16]; int has_radius; unsigned radius; int has_strip; unsigned mask; } LightTrackLamp;   /* has_strip: the strip (the last word) the lamp stands over, mask its points (LT_ALL_POINTS is `all`); none: as before the strip existed */
 typedef struct { unsigned from, to, percent, mask; } LightTrackBrightness;   /* mask: the strip's points (LT_ALL_POINTS for the whole row) */

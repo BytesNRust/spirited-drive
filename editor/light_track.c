@@ -249,14 +249,17 @@ static const char *p_look(const Words *w, unsigned nodes, const unsigned char *f
                 memcpy(v.lamp_colour, w->w[i], strlen(w->w[i]) + 1);
                 i++;
             }
+        } else if (strcmp(w->w[i], "walls") == 0 && !v.has_walls && !v.has_nodes && i + 1 < count) {
+            if (!real(w->w[i + 1], &v.walls) || !(v.walls >= 50.0 && v.walls <= 400.0)) return "the walls are 50..400 percent of the road's light, on the default look only";
+            v.has_walls = 1, i += 2;
         } else if (strcmp(w->w[i], "reach") == 0 && !v.has_reach && i + 1 < count) {
             if (!real(w->w[i + 1], &v.reach) || !(v.reach >= 0.5 && v.reach <= 4.0)) return "the lamps' reach is 0.5..4 nodes";
             v.has_reach = 1, i += 2;
         } else {
-            return "tunnel_look [FROM TO] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R]";
+            return "tunnel_look [FROM TO] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R] [walls P]";
         }
     }
-    if (!v.has_light && !v.has_colour && !v.has_lamps) return "a tunnel_look says a light, a colour or lamps";
+    if (!v.has_light && !v.has_colour && !v.has_lamps && !v.has_walls) return "a tunnel_look says a light, a colour, lamps or walls";
     if (v.has_colour && !v.has_light && !v.has_nodes) return "the default look's colour comes with its light";
     if (out != NULL) *out = v;
     return NULL;
@@ -879,6 +882,7 @@ int light_track_set_look(LightTrack *f, int time, int i, const LightTrackLook *v
         if (v->has_lamp_colour) snprintf(body + strlen(body), sizeof body - strlen(body), " %s", v->lamp_colour);
     }
     if (v->has_reach) snprintf(body + strlen(body), sizeof body - strlen(body), " reach %.10g", v->reach);
+    if (v->has_walls) snprintf(body + strlen(body), sizeof body - strlen(body), " walls %.10g", v->walls);
     return change(f, time, LT_LOOK, i, body, why, cap);
 }
 

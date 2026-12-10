@@ -292,6 +292,35 @@ static void test_a_look_in_its_forms(void)
     track_light_file_free(&f);
 }
 
+/* the walls word: the time's default look takes `walls P` (percent of the road's light, 50..400), alone or after the look; not on a tunnel's own look, not twice with another value */
+static void test_the_walls_word(void)
+{
+    TrackLightFile f;
+    int bad = 0;
+    CHECK(parse("track CY1\ntunnel 10 20\ntime N\n  tunnel_look 40 walls 100\n", 'N', &f, &bad));
+    CHECK_EQ_INT(bad, 0);
+    CHECK(f.tweaks.look_has_light && f.tweaks.look_light == 40.0 && f.tweaks.wall_percent == 100);
+    track_light_file_free(&f);
+    CHECK(parse("track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls 150\n", 'N', &f, &bad));
+    CHECK_EQ_INT(bad, 0);
+    CHECK(!f.tweaks.look_has_light && f.tweaks.wall_percent == 150);
+    track_light_file_free(&f);
+    CHECK(parse("track CY1\ntunnel 10 20\ntime N\n  tunnel_look 40\n", 'N', &f, &bad) && f.tweaks.wall_percent == 0);   /* not given: 0, the default 128 */
+    track_light_file_free(&f);
+    static const char *const BAD[] = {
+        "track CY1\ntunnel 10 20\ntime N\n  tunnel_look 10 20 40 walls 100\n",    /* a tunnel's own look has no walls */
+        "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls 49\n",
+        "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls 401\n",
+        "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls\n",
+        "track CY1\ntunnel 10 20\ntime N\n  tunnel_look walls 100\n  tunnel_look walls 120\n",
+    };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        bad = 0;
+        CHECK(parse(BAD[i], 'N', &f, &bad) == 0 || bad > 0);
+        track_light_file_free(&f);
+    }
+}
+
 /* the sun's numbers are finite: nan and inf pass every range test as false comparisons (the game made no shadow from them, silently) */
 static void test_the_sun_is_finite(void)
 {
@@ -621,5 +650,6 @@ int main(void)
     test_the_rows_lines_have_a_budget();
     test_a_track_id_is_not_a_path();
     test_a_look_in_its_forms();
+    test_the_walls_word();
     return TEST_REPORT();
 }
