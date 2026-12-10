@@ -147,6 +147,11 @@ static int open_id(const App *a, char *id, size_t cap)
     return 0;
 }
 
+static int photo_zip_of(void *a, int pack, char *zip, size_t cap)
+{
+    return app_tweak_photo_zip((App *)a, pack, zip, cap);
+}
+
 int app_tweak_refresh(App *a)
 {
     char id[64], dir[APP_PATH];
@@ -160,6 +165,7 @@ int app_tweak_refresh(App *a)
     if (!made) snprintf(a->tweak_why, sizeof a->tweak_why, "%s", a->status);
     snprintf(a->status, sizeof a->status, "%s", said);
     if (!made) return 0;
+    a->photo_zip = photo_zip_of;
     snprintf(a->tweak_id, sizeof a->tweak_id, "%s", id);
     snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, id);
     const char *base = app_tweak_base(a);
@@ -193,6 +199,7 @@ int app_tweak_pack(App *a)
 
 int app_tweak_open_car(App *a, int index)
 {
+    a->photo_zip = photo_zip_of;
     char kit[96], dir[APP_PATH], why[APP_MSG] = "";
     const ExportCar *car = car_export_car(index);
     if (car == NULL) return 0;
@@ -210,6 +217,7 @@ int app_tweak_open_car(App *a, int index)
 
 int app_tweak_open_track(App *a, int index)
 {
+    a->photo_zip = photo_zip_of;
     char dir[APP_PATH], why[OT_WHY] = "";
     const char *stem = original_track_stem(index);
     if (stem == NULL) return 0;

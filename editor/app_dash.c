@@ -161,7 +161,7 @@ static int start_cell(App *a, int i, char *why, size_t why_cap)
     look.cockpit = 1, look.gauge_set = 1, look.gauge_light = GAUGE_FROM_CAR;
     look.format = 1 + i % 2;
     char zip[APP_PATH + 80];
-    if (app_tweak_photo_zip(a, i == 0, zip, sizeof zip)) return car_race_start_photo_tweak(&a->race, a->game, a->export_src.cd, car, track->stem, i / 2, &look, zip, a->tweak_id, why, why_cap);
+    if (a->photo_zip != NULL && a->photo_zip(a, i == 0, zip, sizeof zip)) return car_race_start_photo_tweak(&a->race, a->game, a->export_src.cd, car, track->stem, i / 2, &look, zip, a->tweak_id, why, why_cap);
     return car_race_start_photo(&a->race, a->game, a->export_src.cd, project, car, track->stem, i / 2, &look, why, why_cap);
 }
 

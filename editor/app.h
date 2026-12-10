@@ -186,6 +186,7 @@ typedef struct {
     TweakStatus tweak_st;        /* the Tweak panel's list: the open tweak against the game repo (app_tweak_refresh) */
     int tweak_st_ok;             /* tweak_st is of the open tweak; else tweak_why says why not */
     char tweak_why[APP_MSG], tweak_report[APP_MSG];   /* why there is no status; Check's answer */
+    int (*photo_zip)(void *a, int pack, char *zip, size_t cap);   /* set by app_tweak.c when a tweak of an original car is opened (its `a` is this App): the zip a photo installs (app_tweak_photo_zip); NULL in a build without tweaks */
     char tweak_id[64];           /* the open tweak's folder name in <workspace>/tweaks/ ("" when what is open has none) */
     unsigned tweak_seen;         /* the track masks' serial the tweak was last made at: they are generated after the track opens */
     int tweak_confirm_dialog;    /* the list of what Apply writes, with Apply and Cancel, is up */
