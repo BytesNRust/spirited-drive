@@ -411,6 +411,8 @@ The labels of the General and Mechanical tiles are drawn in the menus' small fac
 
 ### tnfs-studio at a glance
 
+The words Studio uses (project, mod, point, shoulder, Deliver, Drive) are listed in `track-editor.md`, "Words Studio uses".
+
 Every subcommand takes `--help` (`tnfs-studio track new --help`). The ones the guide uses: `unpack` and `pack` (a game file to a folder of PNG and text, and back), `validate` (a file, a folder or a zip, as the game reads it), `slot list|replace|undo` (the CD's track and car slots), `track new` (a track piece, with `--template` or `--generic`), `car new`, `car card`, `car import`, `car resize` and `car texture add` (a car piece, *Making a car with tnfs-studio*), `fam build` (a track's art file from PNG, *Art for a generic track*) and `mod pack` (a piece's zip).
 
 ### Making a car with tnfs-studio
