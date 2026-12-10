@@ -1,0 +1,31 @@
+/* The step navigator: the steps of a project (Card, Layout, Sides, Look... for an own track; Card, Model, Look, Handling for a car), one button each in the bar under the
+ * menu. A step shows its panels (and the bottom row, Problems, Log and Changes, always) and closes the others of the mode; the Window menu still opens any panel. The
+ * active step is kept in the ini beside the closed panels. A project that has not had a step clicked shows every panel, as before. */
+#ifndef TNFS_TRACK_EDITOR_STEP_NAV_H
+#define TNFS_TRACK_EDITOR_STEP_NAV_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "app.h"
+
+/* the active step of this kind of project ("" for none), for --steps print-step */
+const char *step_nav_active(const App *a);
+/* the step NAME clicked: its panels open, the mode's other panels close; 1, or 0 when the project has no such step. For --steps step:NAME and the buttons. */
+int step_nav_select(const App *a, const char *name);
+/* the steps as `step N: NAME` lines, the active one marked `*`. For --steps print-step. */
+void step_nav_print(const App *a);
+/* Window > Reset layout: no step is active any more */
+void step_nav_reset(void);
+/* the ini's lines (`Step=KIND:NAME`) and what to write back */
+void step_nav_ini_line(const char *line);
+int step_nav_ini_count(void);
+const char *step_nav_ini_at(int index, char *out, int cap);
+
+#ifdef __cplusplus
+}
+void step_nav_items(const App *a);   // the step buttons, in the menu bar being drawn
+#endif
+
+#endif
