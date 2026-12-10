@@ -7,6 +7,7 @@
 #define TNFS_TRACK_EDITOR_LIGHT_DRIVE_H
 
 #include "car_race.h"
+#include "install_job.h"
 #include "proc_run.h"
 
 #include <stddef.h>
@@ -59,6 +60,12 @@ typedef struct {
     int weather;
     char masks[EXPORT_PATH]; /* set before light_drive_start: a folder of this track's mask PNGs (flat, <name>.png) the drive shows instead of the game's own; "" for none */
     char window[24];         /* set before light_drive_start: "X,Y" for the game's window, "" for its own place */
+    char piece_zip[EXPORT_PATH];   /* set before light_drive_start: the tweak's zip (tweak_pack) and its id; "" for none. The game's installer puts it in the scratch folder, the edition Studio test
+                              * names it, and `masks` is then not used: the track's masks are in the piece. The live copy of the light still goes in front (--mods goes first) */
+    char piece_id[64];
+    InstallJob install;      /* the installer of the piece while the drive starts (state RUNNING all the while: light_drive_poll starts the game when it ends) */
+    int installing, install_made;   /* the piece's installer runs; it was initialized (and has output to free) */
+    char user[EXPORT_PATH];  /* the scratch player folder */
     char why[LIGHT_DRIVE_WHY];
 } LightDriveJob;
 

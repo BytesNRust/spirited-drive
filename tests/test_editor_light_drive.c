@@ -39,8 +39,10 @@ static char *read_all(const char *path)
 
 static const char FAKE[] =
     "#!/bin/sh\n"
-    "mods= track= node=\n"
-    "while [ $# -gt 0 ]; do case $1 in --mods) mods=$2; shift;; --drive) track=$2; shift;; --node) node=$2; shift;; esac; shift; done\n"
+    "mods= track= node= user= zip=\n"
+    "while [ $# -gt 0 ]; do case $1 in --mods) mods=$2; shift;; --drive) track=$2; shift;; --node) node=$2; shift;; --user) user=$2; shift;; --install) zip=$2; shift;; esac; shift; done\n"
+    "if [ -n \"$zip\" ]; then echo \"$zip\" >> \"$user/../installs\"; case $FAKE_INSTALL in fail) echo 'not a mod' >&2; exit 4;; esac; mkdir -p \"$user/mods/tweak-a\"; exit 0; fi\n"
+    "{ cat \"$user/editions/studio-test.ini\" 2>/dev/null; grep edition \"$user/restomod.cfg\" 2>/dev/null; } > \"$FAKE_RECORD.edition\"\n"
     "{\n"
     "  echo \"track=$track node=$node time=$TNFS_LIGHT_TIME start=$TNFS_START_NODE weather=$TNFS_WEATHER edit=$TNFS_LIGHT_EDIT video=$SDL_VIDEO_DRIVER audio=$SDL_AUDIO_DRIVER frames=$TNFS_FRAMES auto=$TNFS_AUTOPILOT person=$TNFS_PERSON kept=$KEEP_ME\"\n"
     "  ls \"$mods/track_light\"; cat \"$mods\"/track_light/*.txt; echo ---; cat \"$mods\"/track/*.txt 2>/dev/null\n"
@@ -330,6 +332,48 @@ static void test_job(void)
     light_drive_free(&job);
 }
 
+/* The drive with a piece (Studio M3 PR4): the tweak's zip is installed into the scratch folder by the game's installer, the edition Studio test names it, and the game runs on it with
+ * the live copy of the light in front (--mods); the masks come with the piece, never as TNFS_TRACK_MASKS */
+static void test_piece(void)
+{
+    LightDriveJob job;
+    memset(&job, 0, sizeof job);
+    char why[LIGHT_DRIVE_WHY] = "", edition_file[EXPORT_PATH], scratch[EXPORT_PATH], installs[EXPORT_PATH + 32];
+    const char light[] = "# tnfs track light 2\ntrack CY1\ntime B\n  brightness 1 2 90\n";
+    snprintf(edition_file, sizeof edition_file, "%s.edition", record);
+    setenv("FAKE_RECORD", record, 1);
+    unsetenv("FAKE_MODE"), unsetenv("FAKE_INSTALL");
+    unlink(record), unlink(edition_file);
+    snprintf(job.piece_zip, sizeof job.piece_zip, "/p/tweak-a.zip"), snprintf(job.piece_id, sizeof job.piece_id, "tweak-a"), snprintf(job.masks, sizeof job.masks, "/nowhere/masks");
+    CHECK(light_drive_start(&job, fake, "/cd", "CY1", 'B', 77, 0, light, strlen(light), why, sizeof why));
+    CHECK_EQ_INT(job.state, LIGHT_DRIVE_RUNNING);   /* the install counts as the drive running: the window's buttons need no new state */
+    snprintf(scratch, sizeof scratch, "%s", job.temp);
+    for (int i = 0; i < 500 && strstr(read_all(record), "masks=") == NULL; ++i) light_drive_poll(&job), usleep(10000);   /* the poll goes on from the installer to the game */
+    char *seen = read_all(record);
+    CHECK(strstr(seen, "track=CY1") != NULL && strstr(seen, "brightness 1 2 90") != NULL && strstr(seen, "masks=\n") != NULL);   /* the light is the live copy; no masks in the environment */
+    snprintf(installs, sizeof installs, "%s/installs", scratch);
+    CHECK(strstr(read_all(installs), "/p/tweak-a.zip") != NULL);
+    char *edition = read_all(edition_file);
+    CHECK(strstr(edition, "tweak-a") != NULL && strstr(edition, "edition=studio-test") != NULL);
+    char file[EXPORT_PATH + 64];
+    snprintf(file, sizeof file, "%s/track_light/CY1.txt", job.mods);
+    const char light2[] = "# tnfs track light 2\ntrack CY1\ntime B\n  brightness 1 2 10\n";
+    CHECK(light_drive_update(&job, light2, strlen(light2), why, sizeof why) && strcmp(read_all(file), light2) == 0);   /* an edit still goes to the live copy */
+    light_drive_stop(&job);
+    CHECK(access(scratch, F_OK) != 0);
+
+    setenv("FAKE_INSTALL", "fail", 1);   /* an install that fails: the game does not run, the drive says why */
+    unlink(record);
+    CHECK(light_drive_start(&job, fake, "/cd", "CY1", 'B', 77, 0, light, strlen(light), why, sizeof why));
+    run_to_end(&job);
+    CHECK_EQ_INT(job.state, LIGHT_DRIVE_FAILED);
+    CHECK(strstr(job.why, "install") != NULL && strstr(job.why, "tweak-a") != NULL && access(record, F_OK) != 0 && job.temp[0] == '\0');
+    unsetenv("FAKE_INSTALL");
+    job.piece_id[0] = '\0', snprintf(job.piece_zip, sizeof job.piece_zip, "/p/x.zip");
+    CHECK(!light_drive_start(&job, fake, "/cd", "CY1", 'B', 77, 0, light, strlen(light), why, sizeof why) && strstr(why, "piece") != NULL);   /* a zip with no id */
+    light_drive_free(&job);
+}
+
 static void test_ends(void)
 {
     LightDriveJob job;
@@ -380,6 +424,7 @@ int main(int argc, char **argv)
     test_command();
     test_long_inherited_word();
     test_job();
+    test_piece();
     test_ends();
     char cmd[600];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
