@@ -246,7 +246,10 @@ static void test_installed_track_command(void)
     s.track_mods = "/u/mods/x";
     CHECK(!car_race_command(&s, base_env, &c, why, sizeof why) && strstr(why, "not an installed track's id") != NULL);
     s = setup_of("P911", "TR5", 0, 0);   /* no folder: a track of the table, as ever, with no --mods */
-    CHECK(car_race_command(&s, base_env, &c, why, sizeof why) && !has_arg(&c, "--mods"));
+    CHECK(car_race_command(&s, base_env, &c, why, sizeof why) && !has_arg(&c, "--mods") && has_env_key(&c, "TNFS_CAR_MASKS") && has_env_key(&c, "TNFS_DASH_MASKS"));
+    car_race_command_free(&c);
+    s.tweaked = 1;   /* the car's tweak is installed in the player folder: its masks come with it */
+    CHECK(car_race_command(&s, base_env, &c, why, sizeof why) && !has_env_key(&c, "TNFS_CAR_MASKS") && !has_env_key(&c, "TNFS_DASH_MASKS") && arg_pair(&c, "--drive", "TR5"));
     car_race_command_free(&c);
 }
 

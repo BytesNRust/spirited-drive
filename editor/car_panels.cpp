@@ -774,7 +774,7 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
             ImGui::BeginDisabled(busy || wrong_track);
             const bool drive_now = ImGui::Button("Test drive");
             ui_probe("test_drive");
-            if (drive_now) app_race(a, 0);
+            if (drive_now) app_race_drive(a);
             ImGui::SameLine();
             ImGui::BeginDisabled(a->race_mod[0] != '\0');
             const bool photo_now = ImGui::Button("In-game photo");

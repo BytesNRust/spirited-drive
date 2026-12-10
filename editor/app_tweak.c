@@ -270,3 +270,17 @@ int app_tweak_apply_answer(App *a, int replace)
     remove(base);
     return apply_now(a);
 }
+
+int app_race_drive(App *a)
+{
+    char why[APP_MSG], zip[APP_PATH + 80];
+    const ExportCar *car = a->kind == APP_KIND_CAR ? car_race_original_of(&a->car) : NULL;
+    const RaceTrack *track = car_race_track(a->race_track);
+    if (car == NULL || track == NULL || a->race_mod[0] != '\0' || a->dash.active || !app_tweak_active(a) || !app_tweak_pack(a)) return app_race(a, 0);   // not a tweak of one of the game's cars on the game's own track, or nothing to pack: the run as it was
+    RaceLook look;
+    app_race_look(a, car, &look);
+    snprintf(zip, sizeof zip, "%s/tweaks/%s/build/%s.zip", a->workspace, a->tweak_id, a->tweak_id);   // the tweak goes in as a piece the game installs, as a player's game would take it
+    if (!car_race_start_race_tweak(&a->race, a->game, a->export_src.cd, car, track->stem, a->race_night, &look, zip, a->tweak_id, why, sizeof why)) return snprintf(a->status, sizeof a->status, "%s", why), 0;
+    snprintf(a->status, sizeof a->status, "the game is running with the car's tweak: close its window to end the test");
+    return 1;
+}
