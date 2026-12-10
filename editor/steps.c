@@ -675,6 +675,7 @@ static int at_once(App *a, const char *name, const double *arg)
         if (co) snprintf(a->drive.car, sizeof a->drive.car, "%s", a->workspace_list.car[ci]);
         else snprintf(a->drive.car, sizeof a->drive.car, "%d", ci);
         a->drive.car_own = co;
+        app_drive_refresh(a);   /* the dialog does the same when a combo changes */
         return 1;
     }
     if (strcmp(name, "drive-start") == 0) {   /* the dialog's Test drive: the game's command line printed once the pieces are installed */

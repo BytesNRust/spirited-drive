@@ -27,6 +27,11 @@ grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(
 studio "$track" --frames 2 --steps drive-open,drive-print || fail "Drive again: $(cat "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 tested=1' "$work/log" || fail "the kept choice (and the Tested build) did not come back: $(grep '^drive' "$work/log")"
 
+studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-print || fail "Drive, other pick: $(cat "$work/log")"
+grep -q 'own=0 car=0 own=0 tested=0' "$work/log" || fail "another pick still says Tested: $(grep '^drive choice' "$work/log")"
+studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-pick:1,0,0,0,drive-print || fail "Drive, pick back: $(cat "$work/log")"
+grep -q '^drive choice: track=loop own=1 car=0 own=0 tested=1' "$work/log" || fail "picking the Tested build back lost the flag: $(grep '^drive choice' "$work/log")"
+
 studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-start || true
 grep -q '^drive: drive: pick a track or a car of the workspace' "$work/log" || fail "two of the game's pieces were not refused: $(grep '^drive' "$work/log")"
 

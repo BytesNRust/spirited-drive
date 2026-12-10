@@ -169,8 +169,10 @@ void drive_dialog(App *a)
     }
     const bool busy = car_race_busy(&a->race) || app_install_busy(a);
     ImGui::BeginDisabled(busy);
+    const DriveChoice before = a->drive;
     dialog_track_combo(a);
     dialog_car_combo(a);
+    if (memcmp(&before, &a->drive, sizeof before) != 0) app_drive_refresh(a);   // another track or car: Tested is about that choice
     race_look_controls(&a->race_look);
     ImGui::EndDisabled();
     if (app_drive_tested(a)) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Tested: this build was driven to its end");
