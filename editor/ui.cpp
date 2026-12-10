@@ -370,6 +370,7 @@ void car_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_RACE, right);   // a tab beside Masks
     ImGui::DockBuilderDockWindow(PANEL_PREVIEW, right);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, right);   // a tab beside them
+    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, right);
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -392,6 +393,7 @@ void light_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_LIGHT_COMPARE, compare);
     ImGui::DockBuilderDockWindow(PANEL_TRACK_MASKS, compare);   // a tab beside the comparison (only an original track draws it)
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, compare);
+    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, compare);
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -414,6 +416,7 @@ void masks_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_RACE, race);
     ImGui::DockBuilderDockWindow(PANEL_PREVIEW, race);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, race);   // a tab beside them
+    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, race);
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -459,13 +462,13 @@ int mode_panels(const App *a, const char *out[], int cap)
         return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_LIGHT) {
-        const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES };
-        const int n = a->original_dir[0] != '\0' ? 6 : 3;   // the masks and the tweak are an original track's
+        const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS };
+        const int n = a->original_dir[0] != '\0' ? 7 : 3;   // the masks and the tweak are an original track's
         for (int i = 0; i < n && i < cap; ++i) out[i] = light[i];
         return cap < n ? cap : n;
     }
     if (a->kind != APP_KIND_CAR) return 0;
-    const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES };
+    const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS };
     int n = 0;
     for (const char *name : all)
         if (n < cap) out[n++] = name;
@@ -1111,6 +1114,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_PREVIEW)) preview_panel(a, ren);
         perf_end(PERF_PREVIEW, perf);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
+        if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own
         const bool tweak = app_tweak_active(a);
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(tweak ? "StudioTweakTrackDock" : "StudioLightDock"), ImGui::GetMainViewport());
@@ -1132,6 +1136,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (a->original_dir[0] != '\0') {
             if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
             if (panel_open(PANEL_CHANGES)) changes_panel(a);
+            if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         }
     } else {
         start_screen(a);

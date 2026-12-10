@@ -13,7 +13,7 @@ const char *const PANEL_TWEAK = "Tweak";
 
 namespace {
 
-const ImVec4 GOOD_TEXT(0.47f, 0.86f, 0.55f, 1.0f), WARN_TEXT(0.95f, 0.78f, 0.35f, 1.0f), BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f);
+const ImVec4 WARN_TEXT(0.95f, 0.78f, 0.35f, 1.0f), BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f);
 
 }   // namespace
 
@@ -191,7 +191,6 @@ void tweak_panel(App *a)
             ImGui::PopStyleColor();
             if (ImGui::SmallButton("Show folder")) snprintf(a->reveal, sizeof a->reveal, "%s", dir);
             ui_probe("tweak_show");
-            if (a->tweak_report[0] != '\0') ImGui::TextColored(strcmp(a->tweak_report, "ok") == 0 ? GOOD_TEXT : BAD_TEXT, "Check: %s", a->tweak_report);
             if (app_modified(a)) ImGui::TextColored(WARN_TEXT, "Unsaved changes are not in the tweak: File > Save first.");
             if (!a->tweak_st_ok) {
                 ImGui::TextColored(BAD_TEXT, "%s", a->tweak_why);

@@ -320,8 +320,37 @@ void limits_panel(App *a)
     ImGui::End();
 }
 
+// the Problems panel of a car or a Track light project: the kit's check findings (a line each, red for an error, amber for a warning) and a tweak's Check answer
+static void project_problems(App *a)
+{
+    bool any = false;
+    if (a->kind == APP_KIND_CAR && app_car_is_kit(a) && a->car_build.checked) {
+        for (size_t i = 0; i < a->car_build.list.count; i++) {
+            const CarCheckItem &f = a->car_build.list.item[i];
+            ImGui::PushStyleColor(ImGuiCol_Text, f.severity == CAR_CHECK_ERROR ? BAD_TEXT : WARN_TEXT);
+            ImGui::TextWrapped("%s: %s", f.severity == CAR_CHECK_ERROR ? "error" : "warning", f.text);
+            ImGui::PopStyleColor();
+            any = true;
+        }
+    }
+    if (app_tweak_active(a) && a->tweak_report[0] != '\0') {
+        ImGui::TextColored(strcmp(a->tweak_report, "ok") == 0 ? OK_TEXT : BAD_TEXT, "Check: %s", a->tweak_report);
+        any = true;
+    }
+    if (!any) {
+        ImGui::TextDisabled("No problems");
+        ImGui::SameLine();
+        help_marker("Problems lists what Check found: the car kit's findings, or a tweak's answer. Press Check in the bar under the menu to fill it.");
+    }
+}
+
 void problems_panel(App *a)
 {
+    if (a->kind != APP_KIND_TRACK) {
+        if (ImGui::Begin(PANEL_PROBLEMS)) project_problems(a);
+        ImGui::End();
+        return;
+    }
     if (limits_dock != 0) ImGui::SetNextWindowDockID(limits_dock, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(PANEL_PROBLEMS)) {
         const char *refusal = app_road_refusal(a);   // what Build would refuse that no red row says: first, in Build's words
