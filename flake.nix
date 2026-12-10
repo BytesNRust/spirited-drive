@@ -20,7 +20,7 @@
         default = pkgs.mkShell {
           # python3 with Pillow, and rsvg-convert: the PSD, mask and icon tests skip without them
           # zsh and unzip on Linux (macOS has its own): tools/menu_walk.sh, which the menu tests run, and the tests that read a built zip need them
-          packages = with pkgs; [ cmake ninja pkg-config sdl3 lldb ccache (python3.withPackages (ps: [ ps.pillow ])) librsvg ]
+          packages = with pkgs; [ cmake ninja pkg-config sdl3 lldb ccache (python3.withPackages (ps: [ ps.pillow ps.pyyaml ])) librsvg ]
             ++ lib.optionals stdenv.hostPlatform.isLinux [ zsh unzip ];
         };
 
