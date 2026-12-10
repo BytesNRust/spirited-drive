@@ -403,7 +403,7 @@ static double look_percent(const TrackNodeLight *light, uint32_t node)
     return percent;
 }
 
-/* the colour of a tunnel's gradient steps: the time's colour fades with the light over the steps (57, 71, 86 %; 60, 80 % at gradient 2), a tunnel's OWN colour (a `tunnel_look A B` colour) is whole on every step; both
+/* the colour of a tunnel's gradient steps: the time's colour fades with the light over the steps (25, 50, 75 %; 33, 66 % at gradient 2), a tunnel's OWN colour (a `tunnel_look A B` colour) is whole on every step; both
  * mouths. AL3 at day: the colour picked for a tunnel stayed the default's yellow on the steps */
 static void check_cast(const TrackNodeLight *light, uint32_t node, float blend, const float full[3])
 {
@@ -428,8 +428,8 @@ static void test_gradient_steps_colour(void)
     track_light_apply(&file.tweaks, &file.light, 0, 0);
     static const float BLUE[3] = { 0.0f, 0.0f, 1.0f }, RED[3] = { 1.0f, 0.0f, 0.0f };
     for (uint32_t d = 0; d < 3; d++) {
-        check_cast(&file.light, 100 + d, (float)(d + 4) / 7.0f, BLUE);   /* the time's: faded with the light */
-        check_cast(&file.light, 140 - d, (float)(d + 4) / 7.0f, BLUE);
+        check_cast(&file.light, 100 + d, (float)(d + 1) / 4.0f, BLUE);   /* the time's: faded with the light */
+        check_cast(&file.light, 140 - d, (float)(d + 1) / 4.0f, BLUE);
     }
     check_cast(&file.light, 103, 1.0f, BLUE);
     for (uint32_t d = 0; d < 2; d++) {
@@ -458,7 +458,7 @@ static void test_gradient_starts_at_the_outside_light(void)
     free(file.light.data);   /* the parse's own rows give way to the stack's */
     file.light.data = data, file.light.nodes = N;
     file.light.open_tunnel = 0;   /* (a made light's: a file's own tunnels start from the open road's light, test_open_tunnel_steps_start_from_the_open_road) */
-    CHECK(fabs(look_percent(&file.light, 100) - (100.0 - 50.0 * 0.57)) < 0.01);   /* open road in full light: the time's mean, as before */
+    CHECK(fabs(look_percent(&file.light, 100) - (100.0 + (50.0 - 100.0) * 0.25)) < 0.01);   /* open road in full light: the time's mean, as before */
     memset(data + 96 * TRACK_NODE_LIGHT_POINTS, 140, 5 * TRACK_NODE_LIGHT_POINTS);   /* nodes 96..100's rows in shade (0.55): the road outside the mouth */
     memset(data + 141 * TRACK_NODE_LIGHT_POINTS, 140, 5 * TRACK_NODE_LIGHT_POINTS);   /* and the other mouth's (141..145) */
     const double outside = 100.0 * 140.0 / 255.0;
@@ -491,7 +491,7 @@ static void test_open_tunnel_steps_start_from_the_open_road(void)
     free(file.light.data);
     file.light.data = data, file.light.nodes = N;
     for (uint32_t d = 0; d < 3; d++) {
-        const double step = 100.0 - 50.0 * (double)((d + 4) * 100 / 7) / 100.0;
+        const double step = 100.0 - 50.0 * (double)((d + 1) * 100 / 4) / 100.0;
         CHECK(fabs(look_percent(&file.light, 100 + d) - step) < 0.01);
         CHECK(fabs(look_percent(&file.light, 140 - d) - step) < 0.01);
     }
@@ -551,18 +551,18 @@ static void test_a_tunnel_mouth_gradient(void)
     CHECK(parse(TEXT, 'A', &file, &bad));
     track_light_apply(&file.tweaks, &file.light, 0, 0);
     const TrackNodeLight *const l = &file.light;
-    /* the default of 3: 71.5, 64.5, 57.5 inside the mouth (steps 4, 5, 6 of 7), then the tunnel's 50, falling node by node; the same at the other end */
-    CHECK_EQ_INT((int)(look_percent(l, 100) * 10.0 + 0.5), 715);
-    CHECK_EQ_INT((int)(look_percent(l, 101) * 10.0 + 0.5), 645);
-    CHECK_EQ_INT((int)(look_percent(l, 102) * 10.0 + 0.5), 575);
+    /* the default of 3: 87.5, 75, 62.5 inside the mouth, then the tunnel's 50, falling node by node; the same at the other end */
+    CHECK_EQ_INT((int)(look_percent(l, 100) * 10.0 + 0.5), 875);
+    CHECK_EQ_INT((int)(look_percent(l, 101) * 10.0 + 0.5), 750);
+    CHECK_EQ_INT((int)(look_percent(l, 102) * 10.0 + 0.5), 625);
     CHECK_EQ_INT((int)(look_percent(l, 103) * 10.0 + 0.5), 500);
     for (uint32_t d = 0; d < 5; d++) CHECK(look_percent(l, 100 + d) == look_percent(l, 120 - d));   /* both mouths, both directions */
     for (uint32_t n = 100; n < 110; n++) CHECK(look_percent(l, n + 1) <= look_percent(l, n));   /* monotonic inward */
     /* gradient 0: no step, the tunnel's own look from the first node, as before */
     for (uint32_t n = 300; n <= 305; n++) CHECK(look_percent(l, n) == 50.0 && l->tone_id[n] == 0);
     /* N = 2 over a zone with its own light (20): 1/3 and 2/3 of the way from the open road's 100 */
-    CHECK(look_percent(l, 500) > 51.9 && look_percent(l, 500) < 52.1);   /* 100 - 80 * 0.6 (step 3 of 5) */
-    CHECK(look_percent(l, 501) > 35.9 && look_percent(l, 501) < 36.1);   /* 100 - 80 * 0.8 (step 4 of 5) */
+    CHECK(look_percent(l, 500) > 73.5 && look_percent(l, 500) < 73.7);   /* 100 - 80 * 0.33 */
+    CHECK(look_percent(l, 501) > 47.1 && look_percent(l, 501) < 47.3);   /* 100 - 80 * 0.66 */
     CHECK_EQ_INT((int)(look_percent(l, 502) + 0.5), 20);
     CHECK(look_percent(l, 540) == look_percent(l, 500) && look_percent(l, 539) == look_percent(l, 501));
     /* a short tunnel: each node takes the nearer end's step */
@@ -575,18 +575,18 @@ static void test_a_tunnel_mouth_gradient(void)
      * past them, a straight cut's and a hall's: nothing */
     for (uint32_t e = 1; e <= 3; e++) {
         const TrackNodeLightTone *const t = &l->tone[l->tone_id[100 - e] - 1];
-        CHECK(l->tone_id[100 - e] > 0 && t->look == 3 && t->share == (uint8_t)((4 - e) * 100 / 7) && t->blend == t->share);
+        CHECK(l->tone_id[100 - e] > 0 && t->look == 3 && t->share == (uint8_t)((4 - e) * 25) && t->blend > 0 && t->blend <= 25);
         CHECK(l->tone_id[120 + e] == l->tone_id[100 - e]);
     }
-    CHECK(l->tone[l->tone_id[99] - 1].blend > l->tone[l->tone_id[98] - 1].blend && l->tone[l->tone_id[98] - 1].blend > l->tone[l->tone_id[97] - 1].blend);
+    CHECK(l->tone[l->tone_id[99] - 1].blend == 1 && l->tone[l->tone_id[98] - 1].blend == 1 && l->tone[l->tone_id[97] - 1].blend == 1);   /* outside the portal the nodes keep the open road's look */
     CHECK(l->tone_id[96] == 0 && l->tone_id[124] == 0 && l->tone_id[299] == 0 && l->tone_id[306] == 0 && l->tone_id[900] == 0 && l->tone_id[905] == 0 && l->tone_id[899] == 0 && l->tone_id[911] == 0);
-    CHECK(look_percent(l, 99) < 100.0 && look_percent(l, 99) > look_percent(l, 100) - 0.01 && look_percent(l, 97) > look_percent(l, 99));   /* the tunnel's light comes in node by node from outside */
+    CHECK(look_percent(l, 99) < 100.0 && look_percent(l, 99) > look_percent(l, 100) && fabs(look_percent(l, 97) - look_percent(l, 99)) < 0.01);   /* the tunnel's light comes in node by node from the mouth in; outside, the open road's */
     CHECK(track_node_light_gradient_ids(l) & (1u << l->tone_id[99]));
     track_light_file_free(&file);
     /* the same file at another moment: the same steps over that moment's look */
     CHECK(parse(TEXT, 'B', &file, &bad));
     track_light_apply(&file.tweaks, &file.light, 0, 0);
-    CHECK(look_percent(&file.light, 500) > 69.9 && look_percent(&file.light, 500) < 70.1);   /* 100 -> the time's 50 at 0.6 (no zone look of its own at B) */
+    CHECK(look_percent(&file.light, 500) > 83.4 && look_percent(&file.light, 500) < 83.6);   /* 100 -> the time's 50 at 0.33 (no zone look of its own at B) */
     track_light_file_free(&file);
     /* the 16 slots all used by scene tones and zone looks: no room for the steps, so no gradient (a straight cut), and the file is not refused for it */
     char full[2048] = "track CY1\ntunnel 100 120\ntime A\n";
