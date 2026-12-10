@@ -158,7 +158,7 @@ typedef struct {
     OriginalPublish tmask_changes;   /* the PNGs against the game repo's data/track_masks, read when the folder is scanned (never per frame) */
     int tmask_changes_have;      /* tmask_changes is valid (the repo's data/ is set) */
     char tmask_note[200];        /* why there is no picture, or what Regenerate did */
-    int publish_dialog;          /* the Publish to the game window is up, with its preview in publish_text */
+    int publish_dialog;          /* a copy to the game repo is asked for (repo-ask), its preview in publish_text; no window shows it, repo-copy takes it */
     int publish_car;             /* ...and it is for a car's masks (app_car_copy), not a track's files */
     OriginalPublish publish_plan;   /* what the preview lists: the light files and the masks of the original track against data/ */
     char publish_text[4096];

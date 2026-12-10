@@ -713,36 +713,6 @@ void new_track_popup(App *a)
     ImGui::EndPopup();
 }
 
-// Copy to game repo: what would change in the repo's data/, with Copy and Cancel
-void copy_popup(App *a)
-{
-    static const char *const NAME = "Copy to game repo";
-    if (a->publish_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
-    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
-    if (!a->publish_dialog) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
-        return;
-    }
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 560.0f);   // the dialog is as wide as its list: a long data/ path wraps, it does not widen it past a small window
-    ImGui::TextUnformatted(a->publish_car ? "Copies the changed and new masks into the game repo's data/ (nothing is committed):" : "Copies the changed light files and mask PNGs into the game repo's data/ (nothing is committed):");
-    ImGui::TextDisabled("%s", app_repo_data(a));
-    ImGui::PopTextWrapPos();
-    ImGui::Spacing();
-    if (ImGui::BeginChild("##publishlist", ImVec2(560.0f, 220.0f), ImGuiChildFlags_Borders)) ImGui::TextWrapped("%s", a->publish_text);   // many new masks: it scrolls
-    ImGui::EndChild();
-    ImGui::Spacing();
-    const bool copy_go = ImGui::Button("Copy");
-    ui_probe("copy_dialog_copy");
-    if (copy_go) app_original_copy(a);
-    ImGui::SameLine();
-    const bool copy_no = ImGui::Button("Cancel");
-    ui_probe("copy_dialog_cancel");
-    if (copy_no || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) a->publish_dialog = 0;
-    if (!a->publish_dialog) ImGui::CloseCurrentPopup();
-    ImGui::EndPopup();
-}
-
 // "Could not open <folder>": the reason an Open, New or recent gave (a->open_error), with OK; a car that is not one says what was looked at and what is missing
 void open_error_popup(App *a)
 {
@@ -1174,7 +1144,6 @@ void ui_frame(SDL_Renderer *ren, App *a)
     new_car_popup(a);
     export_track_popup(a);
     physics_popup(a);
-    copy_popup(a);
     settings_popup(a);
     open_error_popup(a);
     if (ImGui::GetCurrentContext()->DebugDrawIdConflictsId != 0) imgui_error(nullptr, nullptr, "two items share an ID (ImGui's red box): a row of a list needs its own PushID");   // only for the item under the mouse: the scan step moves it over the window
