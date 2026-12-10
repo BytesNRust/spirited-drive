@@ -101,6 +101,14 @@ static void frame_stats_note(uint64_t period_ns)
 /* the race's frame, for the detail line: when its own work began (platform_frame_begin) and where its pose was (platform_frame_pose), against the frame before */
 static uint64_t frame_begin_ns;
 static int32_t pose_last_milli = -1;
+/* a frame whose own work took SLOW_FRAME_MS or more is logged with its place in the race (the stutter of issue 417 is place-bound) */
+static int32_t place_node = -1, place_lap, place_view, place_tick;
+
+void platform_frame_place(int32_t node, int32_t lap, int32_t view, int32_t tick)
+{
+    if (frame_stats_period_ns == 0) return;
+    place_node = node, place_lap = lap, place_view = view, place_tick = tick;
+}
 
 void platform_frame_begin(void)
 {
@@ -121,6 +129,9 @@ static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
     const uint64_t now = SDL_GetTicksNS();
     if (frame_stats.period_ns == frame_stats_period_ns && frame_begin_ns != 0 && frame_begin_ns <= entry_ns)
         frame_stats_work(&frame_stats, entry_ns - frame_begin_ns, swap_ns - entry_ns, now - swap_ns);
+    char slow[120];
+    if (frame_begin_ns != 0 && frame_begin_ns <= entry_ns && frame_stats_format_slow(entry_ns - frame_begin_ns, place_node, place_lap, place_view, place_tick, slow, sizeof slow) > 0)
+        port_log("platform: %s\n", slow);
     frame_begin_ns = 0;
     if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns);
     else if (frame_stats_last_ns != 0) frame_stats_add(&frame_stats, now - frame_stats_last_ns);

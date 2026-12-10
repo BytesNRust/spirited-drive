@@ -72,5 +72,11 @@ int main(void)
     frame_stats_reset(&d, p);
     frame_stats_format_detail(&d, more, sizeof more);   /* nothing counted: no division, no output of garbage */
     CHECK(strstr(more, "work max 0.00 ms") != NULL);
+    /* a frame whose work took 50 ms or more is named with its place in the race; a shorter one is not */
+    char slow[200];
+    CHECK_EQ_INT(frame_stats_format_slow(49999999, 300, 2, 1, 4000, slow, sizeof slow), 0);
+    CHECK(frame_stats_format_slow(50000000, 300, 2, 1, 4000, slow, sizeof slow) > 0);
+    CHECK(strcmp(slow, "slow frame: work 50 ms at node 300, lap 2, view 1, tick 4000") == 0);
+    CHECK(frame_stats_format_slow(222400000, -1, 0, 5, 7, slow, sizeof slow) > 0 && strstr(slow, "work 222 ms at node -1, lap 0, view 5, tick 7") != NULL);
     return TEST_REPORT();
 }

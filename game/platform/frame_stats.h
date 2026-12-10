@@ -39,4 +39,9 @@ void frame_stats_pose(FrameStats *s, int32_t moved_milli, int32_t even_milli);
 /* "gaps ms <12 1, 12-15 1, ...; work max 5.00 ms, mean ...; convert ...; present ...; pose per frame: ..." into out; returns its length */
 int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap);
 
+/* a frame whose own work took SLOW_FRAME_MS or more, with where in the race it was: "slow frame: work 120 ms at node 300, lap 2, view 1, tick 4000" into out and its length;
+ * 0 (nothing written) for a shorter one */
+enum { SLOW_FRAME_MS = 50 };
+int frame_stats_format_slow(uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap);
+
 #endif

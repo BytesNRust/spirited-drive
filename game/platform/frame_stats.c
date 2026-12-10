@@ -59,3 +59,10 @@ int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap)
                     (double)s->convert_max_ns * ms, (double)s->convert_sum_ns * ms / n, (double)s->block_max_ns * ms, (double)s->block_sum_ns * ms / n,
                     s->pose_n, s->pose_slow, s->pose_fast, s->pose_n > 0 ? s->pose_min / 1000.0 : 0.0, s->pose_n > 0 ? s->pose_max / 1000.0 : 0.0);
 }
+
+int frame_stats_format_slow(uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap)
+{
+    const uint64_t ms = work_ns / 1000000u;
+    if (ms < SLOW_FRAME_MS) return 0;
+    return snprintf(out, cap, "slow frame: work %u ms at node %d, lap %d, view %d, tick %d", (unsigned)ms, node, lap, view, tick);
+}
