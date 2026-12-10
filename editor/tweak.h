@@ -14,6 +14,7 @@ typedef struct {
     int masks, dash, light, track_masks;   /* the files written into data/ */
     int colors;                            /* 1 when the car's row of core/formats/car_paint.c was rewritten */
     int colors_skipped;                    /* the card lists more colors than the table holds: how many (not compared) */
+    int removed;                           /* the game repo's generated mask PNGs taken away because their PSD marks nothing */
     int skipped;                           /* the files the repo has changes of its own in, left as they are (tweak_apply_skipping) */
 } TweakApplied;
 
@@ -32,7 +33,7 @@ int tweak_make_track(const char *dir, const char *stem, const char *light_file, 
 int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char *why, size_t cap);
 
 /* What a tweak holds against the game: each file of the tweak folder that Apply would write, as the game's data/ `base_data` has it (same, changed with its size, new). The colors are one row. */
-typedef enum { TWEAK_SAME = 0, TWEAK_CHANGED, TWEAK_NEW } TweakState;
+typedef enum { TWEAK_SAME = 0, TWEAK_CHANGED, TWEAK_NEW, TWEAK_REMOVED } TweakState;
 enum { TWEAK_FILES = 160, TWEAK_NAME = 96, TWEAK_NOTE = 96 };
 typedef struct {
     char file[TWEAK_NAME];   /* the path in the tweak folder ("track_light/CY1.txt", "car_masks/Wagon/side_mask.png", "colors") */
