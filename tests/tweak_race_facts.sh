@@ -18,10 +18,12 @@ part=${4:-all}
 if [ -n "${5:-}" ]; then work=$(abs "$5"); mkdir -p "$work"; else work=$(mktemp -d); trap 'find "$work" -delete' EXIT; fi
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_msg="$*"; echo "GATE-LOG: tweak_race_facts: ${gate_msg%%:*}"; }
 
-# the file with a tunnel fact: the repo's own light for TR1 and a tunnel over the first 500 of its 512 nodes
-tunnel_file() { (head -2 "$repo/data/track_light/TR1.txt"; echo "tunnel 1 500"; tail -n +3 "$repo/data/track_light/TR1.txt") > "$1"; }
+# the file with a tunnel fact: the repo's own light for TR1 and a tunnel over the first 500 of its 512 nodes, as the fact after its `track` line (the header's length is the file's)
+tunnel_file() { sed '/^track /a\
+tunnel 1 500' "$repo/data/track_light/TR1.txt" > "$1"; }
 # each part writes only its own files: the three run side by side in one WORK
 case $part in all | A) mkdir -p "$work/ua" && printf 'profile=restomod\n' > "$work/ua/port.cfg" ;; esac
 case $part in all | B)
