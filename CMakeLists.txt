@@ -811,6 +811,8 @@ set(TNFS_SDL3_PLATFORM
     game/platform/sdl3/platform_dialog_sdl3.c
     game/platform/sdl3/platform_present_sdl3.c
     game/platform/sdl3/platform_pool_sdl3.c
+    game/platform/sdl3/platform_priority_sdl3.c
+    game/platform/priority_policy.c
     game/platform/window_fit.c
     game/platform/os_info.c
     game/platform/fullscreen_key.c
@@ -955,6 +957,9 @@ else()
     target_compile_definitions(tnfs PRIVATE TNFS_RELEASE_BUILD=1)   # update_sdl3.c: only a release build asks our API or sends it an event
 endif()
 target_link_libraries(tnfs PRIVATE tnfs_game)
+if(WIN32)   # timeBeginPeriod (game/platform/sdl3/platform_priority_sdl3.c)
+    target_link_libraries(tnfs PRIVATE winmm)
+endif()
 if(WIN32)   # the program's icon (Explorer, the taskbar) and its name (Task Manager, the file's properties): data/icon/spirited.ico and the version block as a resource. The project's languages are C only: without RC the .rc is not compiled and the exe has the system's default icon.
     enable_language(RC)
     set(TNFS_ICON_ICO "${CMAKE_SOURCE_DIR}/data/icon/spirited.ico")
@@ -1711,6 +1716,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_frame_stats PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
     target_compile_options(test_frame_stats PRIVATE ${TNFS_WARNINGS})
     add_test(NAME frame_stats COMMAND test_frame_stats)
+    add_executable(test_priority_policy tests/test_priority_policy.c game/platform/priority_policy.c)
+    target_link_libraries(test_priority_policy PRIVATE tnfs_core)
+    target_include_directories(test_priority_policy PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
+    target_compile_options(test_priority_policy PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME priority_policy COMMAND test_priority_policy)
     # the CD check of the clean configuration background runs when original/ is there
     target_compile_definitions(test_config_bgnd PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_gallery_layout PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -2970,7 +2980,7 @@ if(NOT EMSCRIPTEN)
     add_test(NAME platform_display COMMAND test_platform_display)
     # the test includes platform_sdl3.c and platform_present_sdl3.c (to reach the renderer and the pacing); the rest of the platform is linked
     add_executable(test_platform_present tests/test_platform_present.c game/platform/sdl3/platform_audio_sdl3.c game/platform/sdl3/platform_input_sdl3.c
-                   game/platform/sdl3/platform_mods_sdl3.c game/platform/sdl3/platform_user_sdl3.c game/platform/sdl3/platform_pool_sdl3.c
+                   game/platform/sdl3/platform_mods_sdl3.c game/platform/sdl3/platform_user_sdl3.c game/platform/sdl3/platform_pool_sdl3.c game/platform/sdl3/platform_priority_sdl3.c game/platform/priority_policy.c
                    game/platform/sdl3/platform_drop_sdl3.c game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c game/platform/window_fit.c game/platform/os_info.c game/platform/fullscreen_key.c game/platform/vsync_plan.c game/platform/frame_stats.c)
     target_link_libraries(test_platform_present PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
