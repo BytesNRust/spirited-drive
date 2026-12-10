@@ -113,13 +113,13 @@ void actions(App *a)
     }
 }
 
+}   // namespace
+
 // the PNGs against the game repo's: a line for each that changed or is new (read when the folder was scanned, not now)
-void changes(App *a)
+void track_masks_changes_section(App *a)
 {
     if (!a->tmask_changes_have) return;
     const OriginalPublish &p = a->tmask_changes;
-    ImGui::Spacing();
-    if (!ImGui::CollapsingHeader("Changes from the game's masks", ImGuiTreeNodeFlags_DefaultOpen)) return;
     if (ImGui::Button("Copy list of changed files to clipboard")) {
         char text[4096];
         app_track_masks_changes_text(a, text, sizeof text);
@@ -138,7 +138,6 @@ void changes(App *a)
     if (p.changed + p.added == 0) ImGui::TextDisabled("Every mask is the game's own.");
 }
 
-}   // namespace
 
 void track_masks_panel(App *a, ImTextureID picture)
 {
@@ -201,7 +200,6 @@ void track_masks_panel(App *a, ImTextureID picture)
         }
         ImGui::EndTable();
     }
-    changes(a);
     const int sel = a->tmask_sel;
     if (sel >= 0 && sel < m.count) {
         const TrackMaskRow &r = m.row[sel];

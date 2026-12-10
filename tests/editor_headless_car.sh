@@ -539,6 +539,7 @@ for proj in "$work/kit" "$work/exports/wagon-masks"; do
     panels=$("$editor" "$proj" --window 1280x960 --frames 6 --steps print-panels 2>&1)
     echo "$panels" | grep -q '^unlisted:$' || fail "a panel of $(basename "$proj") is drawn that the Window menu does not list: $(echo "$panels" | grep '^unlisted')"
     [ "$(echo "$panels" | grep -c '^panel [0-9]*: .*: open, drawn')" -ge 5 ] || fail "the panels of $(basename "$proj") are not drawn: $panels"
+    echo "$panels" | grep -q '^panel [0-9]*: Changes: open, drawn, docked$' || fail "the Changes panel of $(basename "$proj") is not listed, drawn and docked: $panels"
 done
 fi
 [ "$failures" -eq 0 ] && echo "editor_headless_car: ok"
