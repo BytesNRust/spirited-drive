@@ -250,6 +250,7 @@ typedef struct {
     const char *track_zip, *track_id, *track_stem;
     const char *car_zip, *car_id;
     const ExportCar *car;
+    int night;                  /* 1: at night (light_time=night, the lights on); 0: by day */
 } DrivePieces;
 /* Starts Test drive of those pieces: a scratch player folder with the Restomod look, the own pieces installed by the game's installer (the track's first), the edition Studio test
  * naming them, then the game on them as a time trial (--drive, --car). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,

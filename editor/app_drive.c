@@ -136,6 +136,7 @@ int app_drive_start(App *a)
         p.car_zip = car_zip, p.car_id = car_id;
     } else if ((p.car = car_race_menu_car(atoi(a->drive.car))) == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
     if (!a->drive.track_own && !a->drive.car_own) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own are a Test race"), 0;
+    p.night = a->drive.night;
     drive_choice_save(dir, &a->drive);
     if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "drive: %s", why), 0;
     /* the project the run was started from is Tested when it ends well: the hash of its own zips (the track's and the car's) */

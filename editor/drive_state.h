@@ -10,6 +10,7 @@ typedef struct {
     int track_own;    /* 1: `track` is a project of the workspace; 0: one of the game's */
     char car[64];     /* a car's id (an own project's) or the number of the game's menu as text ("0".."11") */
     int car_own;
+    int night;        /* 1: at night, 0: by day */
 } DriveChoice;
 
 void drive_choice_default(DriveChoice *c);

@@ -173,6 +173,11 @@ void drive_dialog(App *a)
     dialog_track_combo(a);
     dialog_car_combo(a);
     if (memcmp(&before, &a->drive, sizeof before) != 0) app_drive_refresh(a);   // another track or car: Tested is about that choice
+    ImGui::TextUnformatted("Time");
+    ImGui::SameLine(80.0f);
+    if (ImGui::RadioButton("Day", a->drive.night == 0)) a->drive.night = 0;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Night", a->drive.night != 0)) a->drive.night = 1;
     race_look_controls(&a->race_look);
     ImGui::EndDisabled();
     if (app_drive_tested(a)) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Tested: this build was driven to its end");
