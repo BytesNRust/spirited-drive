@@ -722,7 +722,7 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
             ImGui::TextDisabled("Test drive: the game's own cars only");
             ImGui::SameLine();
             help_marker("Test drive runs the game with this project's masks in front of its own, so it needs a project of one of the game's cars. "
-                        "Make one with Export original car.");
+                        "Open one from Edit tweak.");
         } else {
             ImGui::BeginDisabled(busy);
             ImGui::TextUnformatted("Time");

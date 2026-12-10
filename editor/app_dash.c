@@ -101,7 +101,7 @@ static unsigned long long masks_sig(const App *a)
 
 int app_dash_possible(const App *a, char *why, size_t why_cap)
 {
-    if (drivable(a) == NULL) return snprintf(why, why_cap, "The dash is of the cars you drive: open one exported with Export original car"), 0;
+    if (drivable(a) == NULL) return snprintf(why, why_cap, "The dash is of the cars you drive: open one from Edit tweak"), 0;
     if (a->dash.active || app_psd_busy(a) || car_race_busy(&a->race) || a->sheet_active) return snprintf(why, why_cap, "Wait for the run in progress"), 0;
     return 1;
 }

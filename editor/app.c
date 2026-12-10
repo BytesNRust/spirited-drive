@@ -181,7 +181,7 @@ int app_race(App *a, int photo)
     if (a->dash.active) return set_status(a, "wait for the dash photos, or stop them"), 0;
     const RaceTrack *track = car_race_track(a->race_track);
     const ExportCar *car = car_race_original_of(&a->car);
-    if (track == NULL || car == NULL) return set_status(a, "Test drive is for the game's own cars: export one with Export original car"), 0;
+    if (track == NULL || car == NULL) return set_status(a, "Test drive is for the game's own cars: open one from Edit tweak"), 0;
     RaceLook look;
     const char *masks_of = app_race_look(a, car, &look);
     if (a->race_mod[0] != '\0') {   // an installed track: the window's race only (the photo is of the game's own tracks), on the folder the scan finds it in now
