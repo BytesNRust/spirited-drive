@@ -21,7 +21,7 @@
 #include <string.h>
 
 enum {
-    BORDER = 2, LIT_COLOUR = 0xe8b800, DARK_COLOUR = 0x141414, SHADOW_COLOUR = 0x000000, CREAM_RGB = 0xe8d3b7, YELLOW_RGB = 0xffce06,
+    BORDER = 2, LIT_COLOUR = 0xe8b800, DARK_COLOUR = 0x141414, SHADOW_KEPT = 30, CREAM_RGB = 0xe8d3b7, YELLOW_RGB = 0xffce06,
     TRIANGLE_HALF = 8, TRIANGLE_COLOUR = 0xbfac98, TRIANGLE_OUTLINE = 0x141414, TRANSPARENT = 0xff, SHUTTER_TICKS = 9, SHUTTER_SOUND = 0x49, MOVED_SOUND = 0x47,
     ROWS = 4, ROW_COLOUR = 0, ROW_TRANSMISSION = 1, ROW_ABS = 2, ROW_TRACTION = 3, NOT_OFFERED = 2, RELEASE_FRAMES = 300
 };
@@ -113,6 +113,19 @@ static void arrow(const Target *t, int x, int y, int left, int index, int black)
 
 /* --- the tile --- */
 
+/* a tile's shadow strip: what is under it at SHADOW_KEPT percent, so the page's gradient shows through as it does through the CD's tiles (about 70% black,
+ * measured; the page is drawn afresh before the tile, so a strip is never darkened twice) */
+static void shade(const Target *t, const uint8_t *palette, int x0, int y0, int x1, int y1)
+{
+    uint8_t usable[256], pointer[256] = { 0 }, lut[256];
+    pointer_colours_used(pointer);
+    for (int i = 0; i < 256; i++) usable[i] = !pointer[i] && i != TRANSPARENT;
+    gallery_shade_table(palette, usable, SHADOW_KEPT, lut);
+    for (int y = y0 < 0 ? 0 : y0; y <= y1 && y < t->h; y++)
+        for (int x = x0 < 0 ? 0 : x0; x <= x1 && x < t->w; x++) t->to[y * t->w + x] = lut[t->to[y * t->w + x]];
+}
+
+
 static void setup_draw(void *ctx, int car, int lit, const uint8_t *palette)
 {
     (void)ctx, (void)car;
@@ -124,8 +137,8 @@ static void setup_draw(void *ctx, int car, int lit, const uint8_t *palette)
      * or not; it stops at the gap to General (its frame, which a lit General has yellow, is drawn before and not blacked out by it) */
     const int shadow_end = GL_GEN_Y - GL_FRAME - 1;
     const int shadow_bottom = VARIANT_BOTTOM + GL_SHADOW < shadow_end ? VARIANT_BOTTOM + GL_SHADOW : shadow_end;
-    fill(&t, VARIANT_RIGHT + 1, VARIANT_TOP + GL_SHADOW, VARIANT_RIGHT + GL_SHADOW, shadow_bottom, ea_colour(SHADOW_COLOUR));
-    fill(&t, VARIANT_LEFT + GL_SHADOW, VARIANT_BOTTOM + 1, VARIANT_RIGHT, shadow_bottom, ea_colour(SHADOW_COLOUR));
+    shade(&t, palette, VARIANT_RIGHT + 1, VARIANT_TOP + GL_SHADOW, VARIANT_RIGHT + GL_SHADOW, shadow_bottom);
+    shade(&t, palette, VARIANT_LEFT + GL_SHADOW, VARIANT_BOTTOM + 1, VARIANT_RIGHT, shadow_bottom);
     fill(&t, VARIANT_LEFT, VARIANT_TOP, VARIANT_RIGHT, VARIANT_BOTTOM, ea_colour(lit ? LIT_COLOUR : DARK_COLOUR));
     for (int y = 0; y < GL_COL_H; y++)
         for (int x = 0; x < GL_COL_W; x++)

@@ -119,4 +119,8 @@ int gallery_row_look(int item);
  * entry map[k - 1] */
 void gallery_row_draw(const GalleryRow *row, int look, uint8_t *to, int tw, int th, const uint8_t map[GL_ROW_COLOURS], int shadow);
 
+/* a tile's shadow, as a table: each index of `palette` (768 bytes) to the nearest `usable` colour at `percent` of its own brightness, so what is under
+ * the shadow shows through it (the CD's shadow is black at about 70%: percent 30) */
+void gallery_shade_table(const uint8_t palette[768], const uint8_t usable[256], int percent, uint8_t lut[256]);
+
 #endif
