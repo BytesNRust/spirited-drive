@@ -1,2 +1,3 @@
 # tnfs track light 2
+# tunnel looks: percent of the open road (light_tunnel_scale.py)
 track TR5
