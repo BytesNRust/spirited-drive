@@ -592,8 +592,15 @@ static void walls_word(void)
     CHECK(!light_track_set_look(&f, LT_TIME_B, 0, &look, why, sizeof why));
     look.walls = 150.5;
     CHECK(!light_track_set_look(&f, LT_TIME_B, 0, &look, why, sizeof why));   /* the game reads whole numbers: a fraction would drop the whole file */
-    CHECK(!parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 40 walls 150.5\n", NODES, &f) || light_track_first_bad(&f) != 0);
-    CHECK(!parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 10 20 40 walls 150\n", NODES, &f) || light_track_first_bad(&f) != 0);
+    light_track_free(&f);
+    if (parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 40 walls 150.5\n", NODES, &f)) {
+        CHECK(light_track_first_bad(&f) != 0);
+        light_track_free(&f);
+    }
+    if (parse("track CY1\ntunnel 10 20\ntime B\n  tunnel_look 10 20 40 walls 150\n", NODES, &f)) {
+        CHECK(light_track_first_bad(&f) != 0);
+        light_track_free(&f);
+    }
 }
 
 int main(int argc, char **argv)
