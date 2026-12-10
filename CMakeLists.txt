@@ -3094,6 +3094,7 @@ if(NOT EMSCRIPTEN)
     if(TNFS_HAS_PYTHON3)
         set(TNFS_PYTHON3 python3)   # the PSD mask tool's lamp colours (skips itself when Pillow is missing)
         add_test(NAME car_mask_class_table COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_car_mask_class_table.py")
+        add_test(NAME track_mask_no_marks COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_track_mask_no_marks.py")
         add_test(NAME car_mask_psd COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_car_mask_psd.py")
         add_test(NAME masks_status COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/test_masks_status.py")   # tools/masks_status.py: what is left of the original masks and dashes
         add_test(NAME track_mask_psd COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_track_mask_psd.py")
@@ -3113,7 +3114,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME free_udp_ports COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/test_free_udp_ports.py")   # the free block of ports a link test takes (tools/free_udp_ports.py)
         add_test(NAME spirited_logo COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_spirited_logo.py")
         add_test(NAME spirited_icon COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_spirited_icon.py")
-        set_tests_properties(car_mask_psd track_mask_psd dash_mask_psd dash_psd_update spirited_logo spirited_icon
+        set_tests_properties(track_mask_no_marks car_mask_psd track_mask_psd dash_mask_psd dash_psd_update spirited_logo spirited_icon
                              PROPERTIES SKIP_RETURN_CODE 77)   # no Pillow or rsvg-convert: ctest says Skipped, not Passed
         add_test(NAME profile_tables COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/profile_tables.py" "${CMAKE_SOURCE_DIR}")
         add_test(NAME profile_tables_sabotage COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/profile_tables.py" "${CMAKE_SOURCE_DIR}" --sabotage)
@@ -3512,7 +3513,7 @@ endif()
 #   product: core / game / editor / both, from what the test links (a binary) or the program the command starts (a script).
 # A new test needs no edit here: a binary is unit, a script integration; add a slow script's name to TNFS_E2E_TESTS.
 set(TNFS_STATIC_CHECKS
-    readme_wording docs_modding text_binarized_lint car_mask_class_table car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
+    readme_wording docs_modding text_binarized_lint car_mask_class_table track_mask_no_marks car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
     editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
