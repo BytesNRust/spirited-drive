@@ -180,8 +180,7 @@ nothing, and a folder that is already there is refused (a second export of the s
 The masks are the game's `data/car_masks/<folder>/` copied as they are (same names, same bytes, so the same 8-bit grey PNGs and sizes; the old `*.before-*_mask.png`
 copies, which the game does not read, are left out). The Masks window's **Show PSD folder** shows the folder in the Finder, and says what it maps to in the
 game's source tree (`data/car_masks/<folder>/`): the way to change a game mask is to copy the files there. Everything made this way says "Made from the game's
-files: for your own use, do not share" and has `redistributable=0`. `--export-car FOLDER --into PARENT` does it before the first frame (headless), `--ask export`
-shows the window and `--pick FOLDER` chooses a car in it.
+files: for your own use, do not share" and has `redistributable=0`. `--export-car FOLDER --into PARENT` does it before the first frame (headless).
 
 **Test drive and In-game photo** (the Drive window, for a project of one of the game's own cars: the eight from Edit tweak, and the traffic and police ones).
 Both run the game (the one Studio found; Locate game if it is not there) on a scratch player folder made for the run (`studio-race-XXXXXX` in the temporary folder,

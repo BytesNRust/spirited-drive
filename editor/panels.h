@@ -73,7 +73,6 @@ void mask_view_section(App *a, ImTextureID picture);   // in Masks: the list of 
 void preview_panel(App *a, struct SDL_Renderer *ren);   // Preview: the textures as the race paints them, in a paint of the card's
 void preview_free(void);
 void masks_changes_section(App *a);   // in Masks: the project's masks against the game's, a button copies the list
-void export_popup(App *a);    // the Export original car window, up while a->export_dialog is set
 
 // the panels' names, as the dock layout places them
 extern const char *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_ROAD_KEY;

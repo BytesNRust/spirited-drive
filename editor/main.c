@@ -110,7 +110,7 @@ typedef struct {
 static int usage(void)
 {
     fprintf(stderr, "usage: tnfs-track-editor [PROJECT] [--game PATH] [--user DIR] [--frames N] [--save] [--build] "
-                    "[--install] [--select N] [--edit] [--set KEY=VALUE] [--ask quit|new|open|opencar|export] [--shot OUT.png]\n"
+                    "[--install] [--select N] [--edit] [--set KEY=VALUE] [--ask quit|new|open|opencar] [--shot OUT.png]\n"
                     "       [--export-car FOLDER [--into PARENT]] [--cd DIR] [--port-data DIR] [--workspace DIR] [--pick FOLDER] [--convert-psd] [--psd-root DIR] [--race-photo [--photo-view] [--night] [--track STEM] [--race-png OUT.png] [--race-off reflections,car_colours,soft_shadow,texture_filter] [--race-scale 1|2] [--race-view follow|cockpit] [--gauge-light 0..5]]\n"
                     "       [--mask NAME] [--paint N] [--view day|night] [--lights head,side,brake,reverse,police] [--night-light PERCENT] [--night-tint R,G,B] [--preview-tex NAME] [--changes] [--card-backdrop FILE.png] [--add-photo FILE.png]...\n"
                     "       [--test-drive [--race-off ...] [--race-scale 1|2] [--race-weather clear|fog|rain|storm]] [--wheels still|slow|fast] [--window WxH] [--reset-layout] [--light-dir DIR] [--art-dir DIR] [--ask light [--light TRACK:TIME:NODE] [--light-view 0..5] [--light-hud 0|1] [--compare off|before|four]] [--steps STEP,...]\n");
@@ -166,7 +166,7 @@ static int parse_args(int argc, char **argv, Options *o)
         else if (strcmp(argv[i], "--ask") == 0 && has_value) {
             const char *what = argv[++i];
             o->ask = strcmp(what, "quit") == 0 ? APP_ACT_QUIT : strcmp(what, "new") == 0 ? APP_ACT_NEW : strcmp(what, "open") == 0 ? APP_ACT_OPEN
-                   : strcmp(what, "opencar") == 0 ? APP_ACT_OPEN_CAR : strcmp(what, "light") == 0 ? APP_ACT_OPEN_LIGHT : strcmp(what, "export") == 0 ? APP_ACT_EXPORT_PICK : APP_ACT_NONE;
+                   : strcmp(what, "opencar") == 0 ? APP_ACT_OPEN_CAR : strcmp(what, "light") == 0 ? APP_ACT_OPEN_LIGHT : APP_ACT_NONE;
             if (o->ask == APP_ACT_NONE) return usage();
         } else if (strcmp(argv[i], "--export-car") == 0 && has_value) o->export_car = argv[++i];
         else if (strcmp(argv[i], "--into") == 0 && has_value) o->export_into = argv[++i];
@@ -764,7 +764,6 @@ static int run(App *a, const Options *o)
         if (a->kind == APP_KIND_LIGHT && o->light_compare != NULL)
             app_light_set_compare(a, strcmp(o->light_compare, "four") == 0 ? LIGHT_COMPARE_FOUR : strcmp(o->light_compare, "before") == 0 ? LIGHT_COMPARE_BEFORE : LIGHT_COMPARE_OFF);
     }
-    else if (o->ask == APP_ACT_EXPORT_PICK) a->export_dialog = 1;   /* the window itself, for a headless picture of it */
     else if (o->ask != APP_ACT_NONE) app_ask(a, o->ask, "");   /* ... and the action asked for */
     const char *test_prefs = getenv("TNFS_STUDIO_PREFS");   /* a test's own settings folder (workspace.txt, recent.txt): the real one is never read or written by a test */
     if ((o->user == NULL && o->frames == 0) || (test_prefs != NULL && test_prefs[0] != '\0')) {   /* a normal run keeps the recent projects in the editor's own folder */

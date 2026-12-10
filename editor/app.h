@@ -176,7 +176,6 @@ typedef struct {
     int photos_made_n;
     int photo_dialog;            /* the Car window's Add photo... asks main.c for a PNG file dialog; main.c takes it back to 0 */
     int backdrop_dialog;         /* the Model window's Choose... asks main.c for a PNG file dialog (the card photo's backdrop); main.c takes it back to 0 */
-    int export_dialog;           /* the Export original car window is up */
     int settings_dialog;         /* File > Settings is up */
     int game_asked;              /* the first start's question about where the game is was answered (the game located, or Not now): never asked again */
     int tweak_list;              /* the Edit tweak list is on the main menu: 0 no, 1 the cars, 2 the tracks */
