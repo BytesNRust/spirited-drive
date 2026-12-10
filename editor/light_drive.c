@@ -1,6 +1,7 @@
 /* The Track light window's test drive job (light_drive.h). */
 #include "light_drive.h"
 
+#include "drive_session.h"
 #include "light_photo.h"
 #include "formats/race_stage.h"
 
@@ -99,6 +100,8 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
 
 static void finish(LightDriveJob *job)
 {
+    if (job->install_made) install_job_free(&job->install);
+    job->install_made = job->installing = 0;
     proc_free(&job->run);
     car_race_command_free(&job->command);
     if (job->temp[0] != '\0') car_race_temp_remove(job->temp);
@@ -140,6 +143,28 @@ static int mods_file(const LightDriveJob *job, char light[EXPORT_PATH + 100])
     return snprintf(light, EXPORT_PATH + 100, "%s/track_light/%s.txt", job->mods, job->track) < EXPORT_PATH + 100;
 }
 
+/* the piece's install in the scratch folder, before the game: the drive is RUNNING already, light_drive_poll goes on when the installer ends */
+static int start_install(LightDriveJob *job, const char *game, const char *user, char *why, size_t why_cap)
+{
+    snprintf(job->user, sizeof job->user, "%s", user);
+    install_job_init(&job->install);
+    job->install_made = 1;
+    if (!install_job_start(&job->install, game, job->piece_zip, user, why, why_cap)) return 0;
+    job->installing = 1;
+    return 1;
+}
+
+/* the installer ended: the edition that names the piece, then the game (0 with `why`) */
+static int install_ended(LightDriveJob *job, char *why, size_t why_cap)
+{
+    if (job->install.run.stopped) return refuse(why, why_cap, "stopped while the game installed %s", job->piece_id);
+    if (!job->install.ok) return refuse(why, why_cap, "the game did not install %s: %s", job->piece_id, job->install.why);
+    DriveSession session;
+    memset(&session, 0, sizeof session);
+    if (!drive_session_add_tweak(&session, job->piece_id, why, why_cap) || !drive_session_write(job->user, &session, why, why_cap)) return 0;
+    return proc_start(&job->run, job->command.argv, job->command.envp, NULL, why, why_cap);
+}
+
 int light_drive_start(LightDriveJob *job, const char *game, const char *cd, const char *track, char letter, unsigned node, int weather, const char *file_text, size_t file_size,
                       char *why, size_t why_cap)
 {
@@ -154,6 +179,8 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
         refuse(why, why_cap, "there is no light file to drive with");
     } else if (game == NULL || access(game, X_OK) != 0) {
         refuse(why, why_cap, "the game's program is not there: %s", game != NULL ? game : "(none)");
+    } else if (job->piece_zip[0] != '\0' && !car_race_piece_id_ok(job->piece_id)) {
+        refuse(why, why_cap, "%s is not a piece's id", job->piece_id);
     } else if (check_setup(track, letter, weather, why, why_cap)) {
         char user[EXPORT_PATH], path[EXPORT_PATH + 64];
         job->temp[0] = '\0';
@@ -170,13 +197,13 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
                 ok = write_whole(light, file_text, file_size, why, why_cap);
                 char masks[EXPORT_PATH + 16];
                 masks[0] = '\0';
-                if (ok && job->masks[0] != '\0') {   // the track's masks of the workspace in front of the game's: <scratch>/masks/<TRACK>/<name>.png
+                if (ok && job->masks[0] != '\0' && job->piece_zip[0] == '\0') {   // the track's masks of the workspace in front of the game's: <scratch>/masks/<TRACK>/<name>.png
                     snprintf(masks, sizeof masks, "%s/masks", job->temp);
                     ok = light_photo_copy_masks(job->masks, masks, track, why, why_cap);
                     s.masks = masks;
                 }
                 ok = ok && car_race_user_files(user, letter == 'N', NULL, why, why_cap) && car_race_player_whole(user, why, why_cap) && car_race_force_max_look(user, why, why_cap) && light_drive_command(&s, environ, &job->command, why, why_cap) &&
-                     proc_start(&job->run, job->command.argv, job->command.envp, NULL, why, why_cap);
+                     (job->piece_zip[0] != '\0' ? start_install(job, game, user, why, why_cap) : proc_start(&job->run, job->command.argv, job->command.envp, NULL, why, why_cap));
             }
         }
     }
@@ -203,6 +230,18 @@ int light_drive_update(LightDriveJob *job, const char *file_text, size_t file_si
 int light_drive_poll(LightDriveJob *job)
 {
     if (job->state != LIGHT_DRIVE_RUNNING) return 0;
+    if (job->installing) {
+        if (install_job_poll(&job->install)) return 1;
+        job->installing = 0;
+        char why[LIGHT_DRIVE_WHY];
+        if (!install_ended(job, why, sizeof why)) {
+            snprintf(job->why, sizeof job->why, "%s", why);
+            job->state = LIGHT_DRIVE_FAILED;
+            finish(job);
+            return 0;
+        }
+        return 1;
+    }
     if (proc_poll(&job->run)) return 1;
     char last[160];
     last_line(&job->run, last, sizeof last);
