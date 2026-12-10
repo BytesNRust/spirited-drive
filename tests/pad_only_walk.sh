@@ -32,7 +32,12 @@ s="$s,0:PAD:RB$(wf car_view=1 30),0:PAD:LB"
 # the race: Start opens the Pause menu; Up from Continue wraps to Quit current game, A asks, Left chooses Yes (the box opens on No), A ends it
 s="$s,0:PAD:START$(wf race_menu 30)$(shot pause),0:PAD:UP,0:PAD:A$(wf yes_no 30)$(shot end_game),0:PAD:LEFT,0:PAD:A"
 # the results, the after race screen, Control Central again (its car mark comes again), B to Game Mode, B and the box, Yes
-s="$s$(wf results=segment 60),0:PAD:A$(wf screen=after_race 30),0:PAD:A$(wf car=6 30),0:PAD:B$(wf screen=game_mode 30),0:PAD:B$(wf yes_no 30),0:PAD:LEFT,0:PAD:A"
+s="$s$(wf results=segment 60),0:PAD:A$(wf screen=after_race 30),0:PAD:A$(wf car=6 30),0:PAD:B$(wf screen=game_mode 30)"
+# Game Mode: Down to Multiplayer, A (the name box again: A types, Start takes), Right to Join a race, A; the form's type goes to Internet (Right), Down to its Key row, A opens the key box with the letters keyboard: A types, B cancels; B leaves the form, B the network screen
+s="$s,0:PAD:DOWN,0:PAD:A$(wf screen=name_box 30),0:PAD:A,0:PAD:START$(wf screen=network 30),0:PAD:RIGHT,0:PAD:A$(wf screen=join 30)"
+s="$s,0:PAD:RIGHT,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf dialog=key 30),0:PAD:A$(shot key_box),0:PAD:B$(wf join_edit_done 30),0:PAD:B$(wf screen=network 30)$(wf "keys_up screen=network" 30),0:PAD:B"
+# Game Mode goes on in the same call (no new mark): a pause, then B and the box, Yes
+s="$s,1500:PAD:B$(wf yes_no 30),0:PAD:LEFT,0:PAD:A"
 
 mkdir -p "$work/user"
 printf 'profile=restomod\n' >"$work/user/port.cfg"
@@ -49,7 +54,7 @@ grep -qa "bad TNFS_INPUT_SCRIPT item" "$log" && fail "a script item was dropped"
 grep -qa "WAIT .* timed out" "$log" && fail "a wait timed out: $(grep -a 'timed out' "$log" | head -1)"
 [ "$rc" = 0 ] || fail "status $rc"
 grep -qa "input script: pad attached" "$log" || fail "the virtual pad was not attached"
-for m in screen=game_mode screen=name_box screen=central race_keys car_view=1 car_view=0 race_menu yes_no race_over results=segment screen=after_race; do
+for m in screen=game_mode screen=name_box screen=central race_keys car_view=1 car_view=0 race_menu yes_no race_over results=segment screen=after_race screen=network screen=join dialog=key; do
     grep -qa "mark:$m" "$log" || fail "no mark:$m"
 done
 grep -qa "input script: done" "$log" || fail "the script did not finish"

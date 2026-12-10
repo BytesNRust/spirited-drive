@@ -219,6 +219,7 @@ static int j_edit(void *ctx, JoinItem item, int internet)
         glue_field_box("key", net_text_of(NET_TEXT_KEY, german), net_text_of(NET_TEXT_NOT_KEY, german), "", take_key, g);   /* a key is typed anew: never shown whole */
     (void)internet;
     g->drawn = 0;
+    port_log("mark:join_edit_done\n");   /* port (test harness): the walks send the next key on it */
     return form.type == JOIN_INTERNET;   /* a pasted IP:PORT#KEY turns it */
 }
 
