@@ -523,6 +523,9 @@ static void make_fake_game(char *path, size_t cap)
         "echo \"fake game out follow=$TNFS_FOLLOW_CAR seed=$TNFS_DRIVE_SEED masks=$TNFS_CAR_MASKS saw=$([ -n \"$TNFS_CAR_MASKS\" ] && ls \"$TNFS_CAR_MASKS\"/*/ 2>/dev/null | tr '\\n' ' ') dashsaw=$([ -n \"$TNFS_DASH_MASKS\" ] && ls \"$TNFS_DASH_MASKS\"/*/ 2>/dev/null | tr '\\n' ' ')\"\n"
         "case \"$FAKE_MODE\" in\n"
         "  drive) printf 'mods: 1\\ntrack piece: loop is track 18\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
+        "  pieces) printf 'track piece: loop is track 18\\ncar piece: mycar is car 9\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
+        "  carrefused) printf 'car piece: mycar refused: its files are not a car\\n' > \"$user/logs/spirited-drive.log\"; exit 0;;\n"
+        "  caronly) printf 'car piece: mycar is car 9\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
         "  half) printf 'track piece: loop is track 1' > \"$user/logs/spirited-drive.log\"; sleep 1; printf '8\\n' >> \"$user/logs/spirited-drive.log\"; sleep 30; exit 0;;\n"
         "  refused) printf 'track piece: loop refused: there are 8 added tracks already, the most there may be\\n' > \"$user/logs/spirited-drive.log\"; exit 0;;\n"
         "  fail) echo \"error: no such track\" >&2; exit 3;;\n"
@@ -838,6 +841,99 @@ static void test_drive_job(void)
     car_race_free(&job);
 }
 
+/* Test drive with the workspace's own pieces (Studio M3 PR3): an own car on an original track, an own track with the game's car, both at once */
+static void test_drive_pieces_command(void)
+{
+    char *env[] = { "HOME=/h", "TNFS_CAR_MASKS=/elsewhere", NULL };
+    RaceSetup s = { 0 };
+    RaceCommand c;
+    char why[300];
+    memset(&c, 0, sizeof c);
+    s.game = "/g/tnfs", s.cd = "/cd", s.project = "/p/car", s.user = "/tmp/u", s.track = "TR1", s.car_piece = "mycar";
+    CHECK(car_race_command(&s, env, &c, why, sizeof why));   /* an own car on an original track: --drive TR1 --car mycar, no --mods */
+    CHECK(arg_pair(&c, "--drive", "TR1") && arg_pair(&c, "--car", "mycar") && arg_pair(&c, "--type", "0") && !has_arg(&c, "--mods") && !has_env_key(&c, "TNFS_"));
+    s.piece = "loop";   /* both pieces: the track's id is the drive's, the car's id the car's */
+    CHECK(car_race_command(&s, env, &c, why, sizeof why));
+    CHECK(arg_pair(&c, "--drive", "loop") && arg_pair(&c, "--car", "mycar") && !has_arg(&c, "--mods"));
+    s.piece = NULL, s.track = "NOPE";
+    CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "track") != NULL);   /* an own car needs a track of the game's list */
+    s.track = "CY1", s.car_piece = "../x";
+    CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "piece") != NULL);
+    s.car_piece = "mycar", s.photo_ticks = 5;
+    CHECK(!car_race_command(&s, env, &c, why, sizeof why));   /* no photo of a piece */
+    car_race_command_free(&c);
+}
+
+static void test_drive_pieces_job(void)
+{
+    char game[600], why[300];
+    make_fake_game(game, sizeof game);
+    RaceJob job;
+    memset(&job, 0, sizeof job);
+    job.run.fd = -1;
+    const ExportCar *car = car_race_menu_car(0);
+    DrivePieces p = { 0 };
+    CHECK(!car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why) && strstr(why, "piece") != NULL);   /* no piece at all: the old Drive is for that */
+    p.track_zip = "/p/loop.zip", p.track_id = "loop", p.car_zip = "/p/mycar.zip", p.car_id = "mycar";
+    p.track_stem = "TR1";
+    CHECK(!car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why) && strstr(why, "track") != NULL);   /* an own track and an original one: one only */
+    p.track_stem = NULL, p.car = car;
+    CHECK(!car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why) && strstr(why, "car") != NULL);
+    p.car = NULL;
+    p.track_id = "../x";
+    CHECK(!car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why) && strstr(why, "piece") != NULL);
+    p.track_id = "loop";
+
+    setenv("FAKE_MODE", "pieces", 1);   /* both installed, one after the other, then one game that takes both */
+    CHECK(car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why));
+    CHECK(car_race_installing(&job));
+    for (int i = 0; i < 4000 && car_race_installing(&job) && car_race_poll(&job); ++i) usleep(5000);
+    char from[700] = "", path[700];
+    snprintf(path, sizeof path, "%s/installed_from", job.temp);
+    FILE *f = fopen(path, "r");
+    if (f != NULL) (void)!fgets(from, sizeof from, f), fclose(f);
+    CHECK(strncmp(from, "/p/mycar.zip", 12) == 0);   /* the last installed is the car's: the track's went first */
+    snprintf(path, sizeof path, "%s/editions/studio-test.ini", job.own[3]);
+    char ini[4096] = "";
+    f = fopen(path, "r");
+    if (f != NULL) ini[fread(ini, 1, sizeof ini - 1, f)] = '\0', fclose(f);
+    CHECK(strstr(ini, "loop") != NULL && strstr(ini, "mycar") != NULL);
+    for (int i = 0; i < 4000 && (job.piece_track == 0 || job.car_piece_n == 0) && car_race_poll(&job); ++i) usleep(5000);
+    CHECK_EQ_INT(job.piece_track, 18);
+    CHECK_EQ_INT(job.car_piece_n, 9);
+    CHECK(strstr(job.log, "--drive loop") != NULL || strstr(job.log, "Test drive") != NULL);
+    car_race_stop(&job);
+    run_job(&job);
+    CHECK(!car_race_busy(&job) && job.ok && strstr(job.summary, "car 9") != NULL && strstr(job.summary, "track 18") != NULL);
+    CHECK(!temps_left());
+
+    setenv("FAKE_MODE", "carrefused", 1);   /* the game does not take the car: said, not ok */
+    CHECK(car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why));
+    run_job(&job);
+    CHECK(!job.ok && strstr(job.summary, "mycar") != NULL && strstr(job.summary, "refused") != NULL && !temps_left());
+
+    DrivePieces q = { 0 };   /* an own car alone, on an original track */
+    q.car_zip = "/p/mycar.zip", q.car_id = "mycar", q.track_stem = "TR1";
+    setenv("FAKE_MODE", "caronly", 1);
+    CHECK(car_race_start_pieces(&job, game, "/cd", &q, NULL, why, sizeof why));
+    for (int i = 0; i < 4000 && job.car_piece_n == 0 && car_race_poll(&job); ++i) usleep(5000);
+    CHECK_EQ_INT(job.car_piece_n, 9);
+    car_race_stop(&job);
+    run_job(&job);
+    CHECK(job.ok && strstr(job.summary, "car 9") != NULL && !temps_left());
+
+    DrivePieces t = { 0 };   /* an own track with the game's car */
+    t.track_zip = "/p/loop.zip", t.track_id = "loop", t.car = car;
+    setenv("FAKE_MODE", "drive", 1);
+    CHECK(car_race_start_pieces(&job, game, "/cd", &t, NULL, why, sizeof why));
+    for (int i = 0; i < 4000 && job.piece_track == 0 && car_race_poll(&job); ++i) usleep(5000);
+    CHECK_EQ_INT(job.piece_track, 18);
+    car_race_stop(&job);
+    run_job(&job);
+    CHECK(job.ok && !temps_left());
+    car_race_free(&job);
+}
+
 /* The look's weather (owner 2026-12-01: rain in Test drive, to see the wipers on a dash): rain or a storm gives the game the weather and the wipers on, a photo and a
  * window alike; fog the weather alone; clear neither, and the person's own TNFS_WEATHER never reaches the test. The look's summary names a weather that is not clear. */
 static void test_weather_command(void)
@@ -912,6 +1008,8 @@ int main(int argc, char **argv)
         test_kit_masks();
         test_drive_command();
         test_drive_job();
+        test_drive_pieces_command();
+        test_drive_pieces_job();
     }
     nftw(base, remove_entry, 16, FTW_DEPTH | FTW_PHYS);   /* what this test made, and only it */
     return TEST_REPORT();

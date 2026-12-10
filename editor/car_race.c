@@ -191,13 +191,15 @@ static int add_weather(RaceCommand *out, int weather)
 static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
     if (s->weather < 0 || s->weather >= RACE_WEATHERS) return refuse(why, why_cap, "the weather is 0 to %d", RACE_WEATHERS - 1);
-    if (s->car == NULL || s->game == NULL || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL) return refuse(why, why_cap, "the test drive is not set up (no game files)");
-    if (!car_race_piece_id_ok(s->piece)) return refuse(why, why_cap, "%s is not a piece's id", s->piece);
-    if (s->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(s->car->model) < 0) return refuse(why, why_cap, "%s is not a car you drive", s->car->label);
+    if (s->game == NULL || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL || (s->car == NULL && s->car_piece == NULL)) return refuse(why, why_cap, "the test drive is not set up (no game files)");
+    if (s->piece != NULL && !car_race_piece_id_ok(s->piece)) return refuse(why, why_cap, "%s is not a piece's id", s->piece);
+    if (s->car_piece != NULL && !car_race_piece_id_ok(s->car_piece)) return refuse(why, why_cap, "%s is not a piece's id", s->car_piece);
+    if (s->piece == NULL && (s->track == NULL || car_race_track_find(s->track) < 0)) return refuse(why, why_cap, "%s is not a track of the list", s->track != NULL ? s->track : "no track");
+    if (s->car_piece == NULL && (s->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(s->car->model) < 0)) return refuse(why, why_cap, "%s is not a car you drive", s->car->label);
     if (s->photo_ticks > 0) return refuse(why, why_cap, "a test drive has no photo");
     int ok = add_arg(out, "%s", s->game) && add_arg(out, "--data") && add_arg(out, "%s", s->cd) && add_arg(out, "--user") && add_arg(out, "%s", s->user) &&
-             add_arg(out, "--drive") && add_arg(out, "%s", s->piece) &&
-             add_arg(out, "--car") && add_arg(out, "%d", car_race_menu_pick(s->car->model)) && add_arg(out, "--type") && add_arg(out, "0");
+             add_arg(out, "--drive") && add_arg(out, "%s", s->piece != NULL ? s->piece : TRACKS[car_race_track_find(s->track)].stem) && add_arg(out, "--car");
+    ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "0");
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     ok = ok && add_weather(out, s->weather);
@@ -209,7 +211,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
 int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);
-    if (s->piece != NULL) return drive_command(s, base, out, why, why_cap);
+    if (s->piece != NULL || s->car_piece != NULL) return drive_command(s, base, out, why, why_cap);
     const int traffic = s->car != NULL && s->car->kind != EXPORT_DRIVABLE;
     const int mod = s->track_mods != NULL && s->track_mods[0] != '\0';
     const int ti = mod ? -1 : car_race_track_find(s->track);
@@ -779,6 +781,7 @@ static int launch(RaceJob *j, char *why, size_t why_cap)
     RaceSetup *s = &j->setup;
     s->game = j->own[0], s->cd = j->own[1], s->project = j->own[2], s->user = j->own[3], s->shot = j->own[4], s->track = j->track, s->track_mods = j->mods;
     s->piece = j->piece[0] != '\0' ? j->piece : NULL;
+    s->car_piece = j->car_piece[0] != '\0' ? j->car_piece : NULL;
     char shot[EXPORT_PATH + 32];
     snprintf(shot, sizeof shot, "%s/frame.ppm", j->temp);
     snprintf(j->own[4], sizeof j->own[4], "%s", shot);
@@ -890,10 +893,50 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
     if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
     snprintf(job->piece, sizeof job->piece, "%s", piece);
+    job->drive = 1, job->queue_n = 1;
+    snprintf(job->queue[0].zip, sizeof job->queue[0].zip, "%s", zip), snprintf(job->queue[0].id, sizeof job->queue[0].id, "%s", piece);
     job->setup.car = car, job->setup.piece = job->piece, job->setup.weather = look != NULL ? look->weather : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
     job_say(job, "Test drive of %s: you drive the %s, a time trial. A scratch player folder: installing the track.\n", piece, car->label);
+    return 1;
+}
+
+static int pieces_refuse(const DrivePieces *p, char *why, size_t why_cap)
+{
+    if (p->track_id == NULL && p->car_id == NULL) return refuse(why, why_cap, "no piece to drive: the workspace's own track or car goes here");
+    if (p->track_id != NULL && p->track_stem != NULL) return refuse(why, why_cap, "choose the workspace's track or one of the game's, not both");
+    if (p->track_id == NULL && p->track_stem == NULL) return refuse(why, why_cap, "no track to drive on");
+    if (p->car_id != NULL && p->car != NULL) return refuse(why, why_cap, "choose the workspace's car or one of the game's, not both");
+    if (p->car_id == NULL && p->car == NULL) return refuse(why, why_cap, "no car to drive");
+    if (p->track_id != NULL && (!car_race_piece_id_ok(p->track_id) || p->track_zip == NULL)) return refuse(why, why_cap, "%s is not a piece's id with a zip to install", p->track_id);
+    if (p->car_id != NULL && (!car_race_piece_id_ok(p->car_id) || p->car_zip == NULL)) return refuse(why, why_cap, "%s is not a piece's id with a zip to install", p->car_id);
+    if (p->track_stem != NULL && car_race_track_find(p->track_stem) < 0) return refuse(why, why_cap, "%s is not a track of the list", p->track_stem);
+    if (p->car != NULL && (p->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(p->car->model) < 0)) return refuse(why, why_cap, "%s is not a car you drive", p->car->label);
+    return 1;
+}
+
+int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const DrivePieces *p, const RaceLook *look, char *why, size_t why_cap)
+{
+    if (!job_can_start(job, game, why, why_cap) || !pieces_refuse(p, why, why_cap)) return 0;
+    if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
+    if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
+    job->drive = 1;
+    if (p->track_id != NULL) {
+        snprintf(job->piece, sizeof job->piece, "%s", p->track_id);
+        snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->track_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->track_id), job->queue_n++;
+    } else snprintf(job->track, sizeof job->track, "%s", p->track_stem);
+    if (p->car_id != NULL) {
+        snprintf(job->car_piece, sizeof job->car_piece, "%s", p->car_id);
+        job->queue[job->queue_n].car = 1;
+        snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->car_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->car_id), job->queue_n++;
+    }
+    job->setup.car = p->car, job->setup.weather = look != NULL ? look->weather : 0;
+    job->state = RACE_JOB_INSTALL;
+    if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
+        !install_job_start(&job->install, game, job->queue[0].zip, job->own[3], why, why_cap))
+        return job_abandon(job);
+    job_say(job, "Test drive: %s on %s, a time trial. A scratch player folder: installing %s.\n", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, job->queue[0].id);
     return 1;
 }
 
@@ -1041,27 +1084,41 @@ static void next_draw(RaceJob *j, const char *why_not)
     if (!launch(j, why, sizeof why)) finish(j, 0, "%s", why);
 }
 
-/* the game's line on the piece (track_pieces.c): "track piece: <id> is track N" or "track piece: <id> refused: ..."; kept in the job when the log has it */
-/* `whole`: only a line the game has ended (while it runs, the last line may be half written: "track 1" of "track 12") */
-static void piece_seen(RaceJob *j, const char *log, int whole)
+/* the game's line on a piece (track_pieces.c, car_pieces.c): "<kind> piece: <id> is track N" ("is car N") or "<kind> piece: <id> refused: ..."; kept in the job when the log has it.
+ * `whole`: only a line the game has ended (while it runs, the last line may be half written: "track 1" of "track 12"). `*n` is the number it took, -1 refused */
+static void line_seen(const char *log, const char *kind, const char *id, const char *is, int whole, int *n, char *line, size_t line_cap)
 {
     char head[100];
-    if (log == NULL || j->piece_track != 0 || snprintf(head, sizeof head, "track piece: %s ", j->piece) >= (int)sizeof head) return;
+    if (log == NULL || *n != 0 || snprintf(head, sizeof head, "%s piece: %s ", kind, id) >= (int)sizeof head) return;
     const char *at = strstr(log, head);
     if (at == NULL) return;
     const char *nl = strchr(at, '\n');
     if (whole && nl == NULL) return;
     const size_t len = nl != NULL ? (size_t)(nl - at) : strlen(at);
-    snprintf(j->piece_line, sizeof j->piece_line, "%.*s", (int)(len < sizeof j->piece_line ? len : sizeof j->piece_line - 1), at);
-    int track = 0;
-    if (sscanf(at + strlen(head), "is track %d", &track) == 1 && track > 0) j->piece_track = track;
-    else if (strncmp(at + strlen(head), "refused", 7) == 0) j->piece_track = -1;
+    snprintf(line, line_cap, "%.*s", (int)(len < line_cap ? len : line_cap - 1), at);
+    int got = 0;
+    char format[32];
+    snprintf(format, sizeof format, "%s %%d", is);
+    if (sscanf(at + strlen(head), format, &got) == 1 && got > 0) *n = got;
+    else if (strncmp(at + strlen(head), "refused", 7) == 0) *n = -1;
 }
 
-/* while the game runs, its log now and then (it writes it line by line), until it says the piece's line */
+static void piece_seen(RaceJob *j, const char *log, int whole)
+{
+    if (j->piece[0] != '\0') line_seen(log, "track", j->piece, "is track", whole, &j->piece_track, j->piece_line, sizeof j->piece_line);
+    if (j->car_piece[0] != '\0') line_seen(log, "car", j->car_piece, "is car", whole, &j->car_piece_n, j->car_piece_line, sizeof j->car_piece_line);
+}
+
+/* what the game has not said yet of the job's pieces */
+static int piece_waiting(const RaceJob *j)
+{
+    return (j->piece[0] != '\0' && j->piece_track == 0) || (j->car_piece[0] != '\0' && j->car_piece_n == 0);
+}
+
+/* while the game runs, its log now and then (it writes it line by line), until it says the pieces' lines */
 static void piece_watch(RaceJob *j)
 {
-    if (j->piece[0] == '\0' || j->piece_track != 0 || ++j->piece_polls < RACE_PIECE_POLLS) return;
+    if (!j->drive || !piece_waiting(j) || ++j->piece_polls < RACE_PIECE_POLLS) return;
     j->piece_polls = 0;
     char path[EXPORT_PATH + 32];
     if (snprintf(path, sizeof path, "%s/logs/spirited-drive.log", j->own[3]) >= (int)sizeof path) return;
@@ -1082,6 +1139,17 @@ static void drive_done(RaceJob *j, const char *game_log)
 {
     piece_seen(j, game_log, 0);
     const char *ended = j->run.stopped ? "Stopped" : j->run.exit_code == 0 ? "The game ended" : "The game ended with an error";
+    if (j->car_piece[0] != '\0' || j->piece[0] == '\0') {   /* an own car in it: both pieces' lines are told */
+        if (j->car_piece_n < 0) finish(j, 0, "%s. The game says: %s.", ended, j->car_piece_line + strlen("car piece: "));
+        else if (j->piece_track < 0) finish(j, 0, "%s. The game says: %s.", ended, j->piece_line + strlen("track piece: "));
+        else if (!piece_waiting(j)) {
+            char track[160] = "";
+            if (j->piece[0] != '\0') snprintf(track, sizeof track, ", on %s as track %d", j->piece, j->piece_track);
+            finish(j, j->run.stopped || j->run.exit_code == 0, "%s. The game took %s as car %d%s.", ended, j->car_piece, j->car_piece_n, track);
+        } else if (j->run.stopped) finish(j, 0, "Stopped before the game said whether it took %s.", j->car_piece);
+        else finish(j, 0, "%s before the game said whether it took %s (exit code %d). Its output is in the log.", ended, j->car_piece, j->run.exit_code);
+        return;
+    }
     if (j->piece_track > 0) finish(j, j->run.stopped || j->run.exit_code == 0, "%s. The game took %s as track %d, driven with the %s.", ended, j->piece, j->piece_track, j->setup.car->label);
     else if (j->piece_track < 0) finish(j, 0, "%s. The game says: %s.", ended, j->piece_line + strlen("track piece: "));
     else if (j->run.stopped) finish(j, 0, "Stopped before the game said whether it took %s.", j->piece);
@@ -1092,14 +1160,22 @@ static void drive_done(RaceJob *j, const char *game_log)
 static void install_step(RaceJob *j)
 {
     char why[300];
+    const char *id = j->queue[j->queue_at].id;
     if (install_job_poll(&j->install)) return;
     if (j->install.run.log != NULL && j->install.run.log_len > 0) job_log(j, j->install.run.log, j->install.run.log_len);
-    if (j->install.run.stopped) { finish(j, 0, "Stopped while the game installed %s.", j->piece); return; }
-    if (!j->install.ok) { finish(j, 0, "The game did not install %s: %s. Its output is in the log.", j->piece, j->install.why); return; }
+    if (j->install.run.stopped) { finish(j, 0, "Stopped while the game installed %s.", id); return; }
+    if (!j->install.ok) { finish(j, 0, "The game did not install %s: %s. Its output is in the log.", id, j->install.why); return; }
+    if (++j->queue_at < j->queue_n) {   /* the next piece goes into the same scratch folder */
+        install_job_free(&j->install);
+        if (!install_job_start(&j->install, j->own[0], j->queue[j->queue_at].zip, j->own[3], why, sizeof why)) finish(j, 0, "%s", why);
+        return;
+    }
     j->state = RACE_JOB_RACE;
-    DriveSession session;   /* the piece the installer put in the scratch folder, named by the edition the game starts with */
+    DriveSession session;   /* the pieces the installer put in the scratch folder, named by the edition the game starts with */
     memset(&session, 0, sizeof session);
-    if (!drive_session_add_track(&session, j->piece, why, sizeof why) || !drive_session_write(j->own[3], &session, why, sizeof why) || !launch(j, why, sizeof why)) finish(j, 0, "%s", why);
+    int ok = 1;
+    for (int i = 0; ok && i < j->queue_n; ++i) ok = j->queue[i].car ? drive_session_add_car(&session, j->queue[i].id, why, sizeof why) : drive_session_add_track(&session, j->queue[i].id, why, sizeof why);
+    if (!ok || !drive_session_write(j->own[3], &session, why, sizeof why) || !launch(j, why, sizeof why)) finish(j, 0, "%s", why);
 }
 
 int car_race_installing(const RaceJob *j)
@@ -1121,7 +1197,7 @@ int car_race_poll(RaceJob *j)
     size_t n = 0;
     char *game_log = collect(j, &n);
     const RaceJobState was = j->state;
-    if (j->piece[0] != '\0') drive_done(j, game_log);
+    if (j->drive) drive_done(j, game_log);
     else if (j->run.stopped && was != RACE_JOB_RACE) finish(j, 0, "Stopped.");
     else if (was == RACE_JOB_RACE) finish(j, j->run.exit_code == 0 || j->run.stopped, j->run.stopped ? "Stopped." : j->run.exit_code == 0 ? "The game ended." : "The game ended with exit code %d.", j->run.exit_code);
     else if (was == RACE_JOB_PROBE) probe_done(j, game_log);
