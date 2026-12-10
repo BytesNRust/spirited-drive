@@ -455,6 +455,7 @@ static void test_gradient_starts_at_the_outside_light(void)
     enum { N = 200 };
     uint8_t data[N * TRACK_NODE_LIGHT_POINTS];
     memset(data, 255, sizeof data);
+    free(file.light.data);   /* the parse's own rows give way to the stack's */
     file.light.data = data, file.light.nodes = N;
     CHECK(fabs(look_percent(&file.light, 100) - (100.0 + (50.0 - 100.0) * 0.25)) < 0.01);   /* open road in full light: the time's mean, as before */
     memset(data + 96 * TRACK_NODE_LIGHT_POINTS, 140, 5 * TRACK_NODE_LIGHT_POINTS);   /* nodes 96..100's rows in shade (0.55): the road outside the mouth */
