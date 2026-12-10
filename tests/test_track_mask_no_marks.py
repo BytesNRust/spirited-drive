@@ -20,7 +20,7 @@ for track, names in NONE.items():
         if not os.path.exists(path):
             continue
         image = Image.open(path).convert("RGBA")
-        lit = sum(1 for r, g, b, a in image.getdata() if a >= 128 and r >= 128 and not (g >= 128 and b < 128))   # the game's rule (docs/modding.md): yellow is a lamp
+        lit = sum(1 for r, g, b, a in image.getdata() if a >= 128 and r >= 128 and not (g >= 128 and b < 128))   # the game's rule: yellow is a lamp
         if lit:
             failures += 1
             print("FAIL: %s/%s.png has %d reflective texels, the PSD has none" % (track, name, lit))
