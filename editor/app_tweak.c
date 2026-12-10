@@ -293,3 +293,9 @@ int app_race_drive(App *a)
     snprintf(a->status, sizeof a->status, "the game is running with the car's tweak: close its window to end the test");
     return 1;
 }
+
+int app_tweak_photo_zip(App *a, int pack, char *zip, size_t cap)
+{
+    if (a->kind != APP_KIND_CAR || a->race_mod[0] != '\0' || !app_tweak_active(a) || (pack && !app_tweak_pack(a))) return 0;
+    return snprintf(zip, cap, "%s/tweaks/%s/build/%s.zip", a->workspace, a->tweak_id, a->tweak_id) < (int)cap;
+}

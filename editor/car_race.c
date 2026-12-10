@@ -942,11 +942,13 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     return 1;
 }
 
-int car_race_start_race_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
-                              const char *zip, const char *tweak, char *why, size_t why_cap)
+/* the tweak's zip is installed into the scratch folder first; `state` is the race in the window or the photo of the game's own car */
+static int start_tweaked(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                         const char *zip, const char *tweak, RaceJobState state, char *why, size_t why_cap)
 {
     if (!job_can_start(job, game, why, why_cap)) return 0;
     if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Test drive is for the cars Export original car makes");
+    if (state != RACE_JOB_RACE && car->kind != EXPORT_DRIVABLE) return refuse(why, why_cap, "%s is not a car you drive: its tweak has no photo here", car->label);
     if (car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
     if (tweak == NULL || !car_race_piece_id_ok(tweak)) return refuse(why, why_cap, "%s is not a piece's id", tweak != NULL ? tweak : "nothing");
     if (zip == NULL) return refuse(why, why_cap, "the test drive is not set up");
@@ -955,13 +957,29 @@ int car_race_start_race_tweak(RaceJob *job, const char *game, const char *cd, co
     snprintf(job->queue[0].zip, sizeof job->queue[0].zip, "%s", zip), snprintf(job->queue[0].id, sizeof job->queue[0].id, "%s", tweak), job->queue[0].tweak = 1, job->queue_n = 1;
     snprintf(job->track, sizeof job->track, "%s", track);
     job->setup.car = car, job->setup.night = night, job->setup.tweaked = 1, job->setup.weather = look != NULL ? look->weather : 0;
+    job->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : car_race_photo_ticks(car);
     job->setup.cockpit = look != NULL && look->cockpit, job->setup.gauge_set = look != NULL && look->gauge_set, job->setup.gauge_light = look != NULL ? look->gauge_light : 0;
     job->state = RACE_JOB_INSTALL;
-    if (!car_race_user_files(job->own[3], night, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
+    if (!car_race_user_files(job->own[3], night, &job->look, why, why_cap) || (state == RACE_JOB_RACE && !car_race_player_options(job->own[3], why, why_cap)) ||
+        !install_job_start(&job->install, game, zip, job->own[3], why, why_cap))
+        return job_abandon(job);
     char note[500];
     car_race_note(car, track, note, sizeof note);
-    job_say(job, "Test drive, %s, with its tweak %s. %s A scratch player folder: installing the tweak.\n", night ? "night" : "day", tweak, note);
+    if (state == RACE_JOB_RACE) job_say(job, "Test drive, %s, with its tweak %s. %s A scratch player folder: installing the tweak.\n", night ? "night" : "day", tweak, note);
+    else job_say(job, "In-game photo: %s on %s, %s, with its tweak %s. A scratch player folder: installing the tweak.\n", car->label, car_race_track_label(track), night ? "night" : "day", tweak);
     return 1;
+}
+
+int car_race_start_race_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                              const char *zip, const char *tweak, char *why, size_t why_cap)
+{
+    return start_tweaked(job, game, cd, car, track, night, look, zip, tweak, RACE_JOB_RACE, why, why_cap);
+}
+
+int car_race_start_photo_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                               const char *zip, const char *tweak, char *why, size_t why_cap)
+{
+    return start_tweaked(job, game, cd, car, track, night, look, zip, tweak, RACE_JOB_SHOOT, why, why_cap);
 }
 
 int car_race_start_race(RaceJob *job, const char *game, const char *cd, const char *project, const ExportCar *car, const char *track, int night, const RaceLook *look,
@@ -1194,7 +1212,7 @@ static void install_step(RaceJob *j)
         if (!install_job_start(&j->install, j->own[0], j->queue[j->queue_at].zip, j->own[3], why, sizeof why)) finish(j, 0, "%s", why);
         return;
     }
-    j->state = RACE_JOB_RACE;
+    j->state = j->setup.photo_ticks > 0 ? RACE_JOB_SHOOT : RACE_JOB_RACE;   /* a tweak's In-game photo ends in its picture; the others are a race in a window */
     DriveSession session;   /* the pieces the installer put in the scratch folder, named by the edition the game starts with */
     memset(&session, 0, sizeof session);
     int ok = 1;
