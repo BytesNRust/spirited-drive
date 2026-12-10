@@ -852,9 +852,11 @@ static void test_drive_pieces_command(void)
     s.game = "/g/tnfs", s.cd = "/cd", s.project = "/p/car", s.user = "/tmp/u", s.track = "TR1", s.car_piece = "mycar";
     CHECK(car_race_command(&s, env, &c, why, sizeof why));   /* an own car on an original track: --drive TR1 --car mycar, no --mods */
     CHECK(arg_pair(&c, "--drive", "TR1") && arg_pair(&c, "--car", "mycar") && arg_pair(&c, "--type", "0") && !has_arg(&c, "--mods") && !has_env_key(&c, "TNFS_"));
+    car_race_command_free(&c);
     s.piece = "loop";   /* both pieces: the track's id is the drive's, the car's id the car's */
     CHECK(car_race_command(&s, env, &c, why, sizeof why));
     CHECK(arg_pair(&c, "--drive", "loop") && arg_pair(&c, "--car", "mycar") && !has_arg(&c, "--mods"));
+    car_race_command_free(&c);
     s.piece = NULL, s.track = "NOPE";
     CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "track") != NULL);   /* an own car needs a track of the game's list */
     s.track = "CY1", s.car_piece = "../x";
