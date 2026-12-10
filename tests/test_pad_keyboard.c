@@ -64,9 +64,82 @@ static void test_the_cursor_wraps_on_every_edge(void)
     CHECK_EQ_INT(k.col, 9);
     move_to(&k, 4, 0);
     padkb_move(&k, 0, -1);
-    CHECK_EQ_INT(k.row, 3);
+    CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);   /* the action row hangs under the grid: Up from the top reaches it */
     padkb_move(&k, 0, 1);
     CHECK_EQ_INT(k.row, 0);
+}
+
+static void test_the_action_row_holds_the_buttons_a_two_button_pad_lacks(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_NAME, 3);
+    CHECK_EQ_INT(padkb_actions(&k), 4);
+    CHECK_EQ_INT(padkb_action(&k, 0), PADKB_ACT_SPACE);
+    CHECK_EQ_INT(padkb_action(&k, 1), PADKB_ACT_SHIFT);
+    CHECK_EQ_INT(padkb_action(&k, 2), PADKB_ACT_OK);
+    CHECK_EQ_INT(padkb_action(&k, 3), PADKB_ACT_CANCEL);
+    padkb_open(&k, PADKB_ADDRESS, 0);
+    CHECK_EQ_INT(padkb_actions(&k), 2);   /* no space and no case in an address or a key */
+    CHECK_EQ_INT(padkb_action(&k, 0), PADKB_ACT_OK);
+    CHECK_EQ_INT(padkb_action(&k, 1), PADKB_ACT_CANCEL);
+    padkb_open(&k, PADKB_KEY, 0);
+    CHECK_EQ_INT(padkb_actions(&k), 2);
+}
+
+static void test_the_cursor_goes_down_into_the_action_row_under_its_column_and_back_up(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_NAME, 3);
+    move_to(&k, 0, 3);
+    padkb_move(&k, 0, 1);
+    CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(k.col, 0);   /* the left end of the grid: the first action */
+    move_to(&k, 9, 3);
+    padkb_move(&k, 0, 1);
+    CHECK_EQ_INT(k.col, 3);   /* the right end: the last action */
+    padkb_move(&k, 0, -1);
+    CHECK_EQ_INT(k.row, 3);
+    CHECK(k.col >= 7);   /* back up under the action, at the right */
+    CHECK(padkb_cell(&k, k.col, k.row) != 0);
+    move_to(&k, 1, PADKB_ACTION_ROW);
+    padkb_move(&k, 1, 0);
+    padkb_move(&k, 1, 0);
+    padkb_move(&k, 1, 0);
+    CHECK_EQ_INT(k.col, 0);   /* Right wraps inside the actions */
+    padkb_move(&k, -1, 0);
+    CHECK_EQ_INT(k.col, 3);
+}
+
+static void test_the_key_keyboard_goes_down_from_its_short_row_to_an_action(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_KEY, 0);
+    move_to(&k, 6, 3);
+    padkb_move(&k, 0, 1);
+    CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);
+    CHECK(k.col >= 0 && k.col < padkb_actions(&k));
+}
+
+static void test_a_on_an_action_does_what_the_button_would(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_NAME, 3);
+    move_to(&k, 0, PADKB_ACTION_ROW);
+    PadKbEvent e = press(&k, PADKB_BTN_A);
+    CHECK_EQ_INT(e.kind, PADKB_CHAR);
+    CHECK_EQ_INT(e.cp, ' ');
+    move_to(&k, 1, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_NONE);   /* Shift flips the case and types nothing */
+    CHECK_EQ_INT(padkb_cell(&k, 0, 1), 'Q');
+    move_to(&k, 2, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ENTER);
+    move_to(&k, 3, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ESCAPE);
+    padkb_open(&k, PADKB_KEY, 0);
+    move_to(&k, 0, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ENTER);
+    move_to(&k, 1, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_ESCAPE);
 }
 
 static void test_the_buttons_give_the_events_of_the_plan(void)
@@ -118,8 +191,6 @@ static void test_the_key_grid_is_capitals_digits_and_dash_and_skips_the_blank_ce
     CHECK(padkb_cell(&k, k.col, k.row) != 0);
     CHECK_EQ_INT(k.row, 3);
     CHECK_EQ_INT(press(&k, PADKB_BTN_Y).kind, PADKB_NONE);
-    padkb_move(&k, 0, 1);
-    CHECK(padkb_cell(&k, k.col, k.row) != 0);
 }
 
 static void test_a_held_direction_moves_at_once_then_after_a_pause_then_fast(void)
@@ -146,6 +217,10 @@ int main(void)
     test_a_name_starts_with_a_capital_then_goes_lower_case();
     test_the_triggers_flip_the_case_and_it_stays();
     test_the_cursor_wraps_on_every_edge();
+    test_the_action_row_holds_the_buttons_a_two_button_pad_lacks();
+    test_the_cursor_goes_down_into_the_action_row_under_its_column_and_back_up();
+    test_the_key_keyboard_goes_down_from_its_short_row_to_an_action();
+    test_a_on_an_action_does_what_the_button_would();
     test_the_buttons_give_the_events_of_the_plan();
     test_the_address_grid_holds_only_digits_dot_and_colon();
     test_the_key_grid_is_capitals_digits_and_dash_and_skips_the_blank_cells();

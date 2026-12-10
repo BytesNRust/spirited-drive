@@ -9,6 +9,8 @@ typedef struct {
     int px, py, pw, ph;
     int cx[64], cy[64];
     char glyph[64];
+    char glyphs[256];   /* every cell's text, one after the other */
+    int cw[64];
     char foot[96];
     int foot_cx, foot_y;
     int selected_col_glyph;
@@ -22,9 +24,10 @@ static void r_panel(void *c, int x, int y, int w, int h)
 static void r_cell(void *c, int x, int y, int w, int h, const char *glyph, int selected)
 {
     Rec *r = c;
-    CHECK_EQ_INT(w, PADKB_CELL_W);
+    CHECK(w >= PADKB_CELL_W);   /* the actions are wider than a key */
     CHECK_EQ_INT(h, PADKB_CELL_H);
-    if (r->cells < 64) r->cx[r->cells] = x, r->cy[r->cells] = y, r->glyph[r->cells] = glyph[0];
+    if (strlen(r->glyphs) + strlen(glyph) + 1 < sizeof r->glyphs) strcat(r->glyphs, glyph), strcat(r->glyphs, ",");
+    if (r->cells < 64) r->cx[r->cells] = x, r->cy[r->cells] = y, r->cw[r->cells] = w, r->glyph[r->cells] = glyph[0];
     if (selected) r->selected++, r->selected_col_glyph = glyph[0];
     r->cells++;
 }
@@ -68,7 +71,7 @@ static void test_the_footer_stands_clear_of_the_last_row_of_keys_in_every_mode(v
         PadKb k;
         padkb_open(&k, m, 0);
         const PadKbGeom g = padkb_geom(&k);
-        CHECK(g.foot_y - (g.grid_y + padkb_rows(&k) * PADKB_CELL_H) >= PADKB_FOOT_GAP);
+        CHECK(g.foot_y - (g.grid_y + (padkb_rows(&k) + 1) * PADKB_CELL_H) >= PADKB_FOOT_GAP);   /* under the action row */
     }
 }
 
@@ -76,36 +79,45 @@ static void test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer
 {
     const Rec r = draw(PADKB_NAME, 0);
     CHECK_EQ_INT(r.panels, 1);
-    CHECK_EQ_INT(r.cells, 40);
+    CHECK_EQ_INT(r.cells, 44);   /* the forty keys and Space, Shift, OK, Cancel */
     CHECK_EQ_INT(r.selected, 1);
     CHECK_EQ_INT(r.selected_col_glyph, '1');   /* the cursor starts on the first cell */
     CHECK_EQ_INT(r.footers, 1);
-    CHECK(strstr(r.foot, "Case") != NULL);
+    CHECK(strstr(r.foot, "Type") != NULL && strstr(r.foot, "Delete") != NULL);   /* the legend names the two buttons the keyboard needs */
+    CHECK_EQ_INT(r.selected, 1);
     CHECK_EQ_INT(r.foot_cx, 320);
+}
+
+static void test_the_name_keyboard_draws_its_actions_in_a_row_under_the_keys(void)
+{
+    const Rec r = draw(PADKB_NAME, 0);
+    CHECK(strstr(r.glyphs, "Space,Shift,OK,Cancel,") != NULL);
+    CHECK_EQ_INT(r.cy[40], r.cy[39] + PADKB_CELL_H);   /* the first action is on the row under the last key's */
+    CHECK_EQ_INT(r.cx[40], r.cx[0]);   /* from the grid's left edge */
+    CHECK_EQ_INT(r.cx[43] + r.cw[43], r.cx[9] + PADKB_CELL_W);   /* to its right edge */
 }
 
 static void test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint(void)
 {
     const Rec r = draw(PADKB_KEY, 0);
-    CHECK_EQ_INT(r.cells, 37);
-    CHECK(strstr(r.foot, "Case") == NULL);
-    CHECK(strstr(r.foot, "Space") == NULL);
+    CHECK_EQ_INT(r.cells, 39);   /* 37 keys, OK and Cancel */
+    CHECK(strstr(r.glyphs, "Case") == NULL && strstr(r.glyphs, "Space") == NULL);
 }
 
 static void test_the_address_keyboard_is_twelve_cells(void)
 {
     const Rec r = draw(PADKB_ADDRESS, 0);
-    CHECK_EQ_INT(r.cells, 12);
+    CHECK_EQ_INT(r.cells, 14);   /* 12 keys, OK and Cancel */
 }
 
 static void test_no_two_cells_overlap_and_all_lie_in_the_panel(void)
 {
     const Rec r = draw(PADKB_NAME, 0);
     for (int i = 0; i < r.cells; i++) {
-        CHECK(r.cx[i] >= r.px && r.cx[i] + PADKB_CELL_W <= r.px + r.pw);
+        CHECK(r.cx[i] >= r.px && r.cx[i] + r.cw[i] <= r.px + r.pw);
         CHECK(r.cy[i] >= r.py && r.cy[i] + PADKB_CELL_H <= r.py + r.ph - PADKB_FOOT_H - PADKB_FOOT_GAP);
         for (int j = i + 1; j < r.cells; j++)
-            CHECK(r.cx[i] != r.cx[j] || r.cy[i] != r.cy[j]);
+            CHECK(r.cy[i] != r.cy[j] || r.cx[i] + r.cw[i] <= r.cx[j] || r.cx[j] + r.cw[j] <= r.cx[i]);
     }
 }
 
@@ -113,6 +125,7 @@ int main(void)
 {
     test_every_mode_fits_the_screen_under_the_name_box_and_is_centred();
     test_the_footer_stands_clear_of_the_last_row_of_keys_in_every_mode();
+    test_the_name_keyboard_draws_its_actions_in_a_row_under_the_keys();
     test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer();
     test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint();
     test_the_address_keyboard_is_twelve_cells();
