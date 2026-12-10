@@ -14,7 +14,11 @@ static inline void fake_tri_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4;
 static inline void fake_tri_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 
 /* writes the file `path`; 1 when it was written and opens as a TRI of `segments` segments */
-static inline int fake_tri_write(const char *path, int segments)
+static inline int fake_tri_write_slots(const char *path, int segments, const uint8_t *slots);
+static inline int fake_tri_write(const char *path, int segments) { return fake_tri_write_slots(path, segments, NULL); }
+
+/* the same, each segment's ten texture bytes `slots[segment]` (NULL: 0x21 all) */
+static inline int fake_tri_write_slots(const char *path, int segments, const uint8_t *slots)
 {
     enum { DESCRIPTORS = 2, WIDTH = 40 };
     uint8_t *header = calloc(1, TRI_HEADER_SIZE), *scenery = calloc(1, (size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE), *terrain = calloc((size_t)segments, TRI_SEGMENT_SIZE);
@@ -34,7 +38,7 @@ static inline int fake_tri_write(const char *path, int segments)
         memcpy(seg, "TRKD", 4);
         fake_tri_u32(seg + 4, TRI_SEGMENT_SIZE - 12);
         seg[0x0d] = 0xff;
-        memset(seg + 0x0e, 0x21, 10);
+        memset(seg + 0x0e, slots != NULL ? slots[s] : 0x21, 10);
         for (int row = 0; row < 4; ++row) fake_tri_i16(seg + 0x18 + 66 * row + 6, WIDTH * 16);
     }
     const TriParts parts = { header, descriptors, DESCRIPTORS, scenery, terrain, (uint32_t)segments, NULL, 0 };
