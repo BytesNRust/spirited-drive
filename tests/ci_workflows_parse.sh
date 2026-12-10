@@ -1,5 +1,6 @@
 #!/bin/sh
 # tests/ci_workflows_parse.sh: every .github/workflows/*.yml parses as YAML (a step name with ": " broke the Nightly in #497).
+# exit 77 (ctest: skipped) without PyYAML.
 # usage: tests/ci_workflows_parse.sh <repo root> <python>
 set -u
 repo=${1:?usage: ci_workflows_parse.sh REPO PYTHON}
@@ -9,8 +10,8 @@ import glob, sys
 try:
     import yaml
 except ImportError:
-    print("ok: ci_workflows_parse (PyYAML missing here, nothing checked)")
-    sys.exit(0)
+    print("SKIP: PyYAML is missing, nothing checked")
+    sys.exit(77)
 files = sorted(glob.glob(sys.argv[1] + "/.github/workflows/*.yml"))
 bad = 0
 for f in files:
