@@ -336,6 +336,7 @@ void default_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow("Viewport", centre);
     ImGui::DockBuilderDockWindow(PANEL_LIMITS, bottom);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);   // its own tab beside Limits
+    ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);   // and Changes: the masks against the game's
     const ImGuiID profile = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, profile_part, nullptr, &bottom);   // the Road profile beside them: Node stays in sight
     ImGui::DockBuilderDockWindow(PANEL_ROAD_KEY, profile);
@@ -371,6 +372,7 @@ void car_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_PREVIEW, right);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, right);   // a tab beside them
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, right);
+    ImGui::DockBuilderDockWindow(PANEL_LOG, right);
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -394,6 +396,7 @@ void light_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_TRACK_MASKS, compare);   // a tab beside the comparison (only an original track draws it)
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, compare);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, compare);
+    ImGui::DockBuilderDockWindow(PANEL_LOG, compare);
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -417,6 +420,7 @@ void masks_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_PREVIEW, race);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, race);   // a tab beside them
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, race);
+    ImGui::DockBuilderDockWindow(PANEL_LOG, race);
     ImGui::DockBuilderFinish(dock);
 }
 
@@ -451,7 +455,7 @@ void shortcuts(App *a)
     if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) interact_nudge(a, 0, -INTERACT_NUDGE);
 }
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -462,13 +466,13 @@ int mode_panels(const App *a, const char *out[], int cap)
         return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_LIGHT) {
-        const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS };
-        const int n = a->original_dir[0] != '\0' ? 7 : 3;   // the masks and the tweak are an original track's
+        const char *const light[] = { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE, PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
+        const int n = a->original_dir[0] != '\0' ? 8 : 3;   // the masks and the tweak are an original track's
         for (int i = 0; i < n && i < cap; ++i) out[i] = light[i];
         return cap < n ? cap : n;
     }
     if (a->kind != APP_KIND_CAR) return 0;
-    const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS };
+    const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
     int n = 0;
     for (const char *name : all)
         if (n < cap) out[n++] = name;
@@ -1049,6 +1053,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_POINTS)) points_panel(a);
         if (panel_open(PANEL_LIMITS)) limits_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
+        if (panel_open(PANEL_LOG)) log_panel(a);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
         if (panel_open(PANEL_DRIVE)) drive_panel(a);
         if (panel_open(PANEL_STRIP)) strip_panel(a);
@@ -1085,6 +1090,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         perf_end(PERF_PREVIEW, perf);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
+        if (panel_open(PANEL_LOG)) log_panel(a);
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own
         const bool tweak = app_tweak_active(a);
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(tweak ? "StudioTweakTrackDock" : "StudioLightDock"), ImGui::GetMainViewport());
@@ -1107,6 +1113,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
             if (panel_open(PANEL_CHANGES)) changes_panel(a);
             if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
+            if (panel_open(PANEL_LOG)) log_panel(a);
         }
     } else {
         start_screen(a);

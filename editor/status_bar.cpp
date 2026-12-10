@@ -62,11 +62,8 @@ void time_of_day(long long when, char *out, size_t cap)
     if (tm == nullptr || strftime(out, cap, "%H:%M:%S", tm) == 0) out[0] = '\0';
 }
 
-void messages_popup()
+void messages_list()
 {
-    const ImVec2 screen = ImGui::GetMainViewport()->Size;
-    ImGui::SetNextWindowSizeConstraints(ImVec2(screen.x * 0.5f, 0), ImVec2(screen.x * 0.9f, screen.y * 0.6f));
-    if (!ImGui::BeginPopup("Messages")) return;
     if (log_.count == 0) ImGui::TextDisabled("No messages yet");
     for (int i = 0; i < log_.count; ++i) {
         const StatusEntry *e = status_log_at(&log_, i);
@@ -77,6 +74,14 @@ void messages_popup()
         ImGui::TextWrapped("%s", e->text);
         if (i == 0) ui_probe("status_message0");
     }
+}
+
+void messages_popup()
+{
+    const ImVec2 screen = ImGui::GetMainViewport()->Size;
+    ImGui::SetNextWindowSizeConstraints(ImVec2(screen.x * 0.5f, 0), ImVec2(screen.x * 0.9f, screen.y * 0.6f));
+    if (!ImGui::BeginPopup("Messages")) return;
+    messages_list();
     ImGui::EndPopup();
 }
 
@@ -132,6 +137,8 @@ void status_bar_draw(const App *a)
     }
     ImGui::End();
 }
+
+void status_bar_messages_draw(void) { messages_list(); }
 
 void status_bar_print(FILE *out) { fprintf(out, "bar: status=%s | busy=%s | slow=%s\n", shown_status, shown_busy, shown_slow), fflush(out); }   /* flushed: a test watches the file while the editor runs */
 
