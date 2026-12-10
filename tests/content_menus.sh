@@ -35,7 +35,8 @@ parts=${5:-own standard}
 work=$(mktemp -d)
 trap '[ -n "${KEEP:-}" ] && echo "kept $work" >&2 || find "$work" -delete' EXIT
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_msg="$*"; echo "GATE-LOG: content_menus: ${gate_msg%%:*}"; }
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0
 export TNFS_DROP_DIR="$work/drop"
 step=60
@@ -105,6 +106,8 @@ walk() {
     at=$(printf '%s' "$stopped" | sed -n 's/^input script: step \([0-9]*\):.*/\1/p')
     sections=$walked
     echo "walk: stopped in $(section_of "${at:-0}") (status $rc; $stopped); the log ends: $(log | tail -3)" >&2
+    # the public line: the section, the step, the status and the mark's name (no value: a mark can carry the game's text)
+    echo "GATE-LOG: content_menus: walk stopped in $(section_of "${at:-0}") at step ${at:-none} of $all (status $rc, waiting for mark:$(printf '%s' "$stopped" | sed -n 's/.*WAIT mark:\([a-z_]*\).*/\1/p'))"
     sections=""
     return 1
 }
