@@ -233,6 +233,20 @@ list), or `--port-data DIR` for one run; the first Apply asks for it. It lists w
 layer is empty: it fills the layer of the workspace copy from the PNG the game uses today (other layers byte for byte); `--steps check-originals` compares every original's generated PNGs with `data/track_masks`. Steps: `add-originals`, `tweak-list`, `tweak-open-row:NAME`, `tweak-make`, `tweak-status`, `tweak-check`, `tweak-apply:ID`, `settings-open`,
 `open-original:I`, `masks-print`, `masks-poll`, `mask-select:I`, `mask-regen`, `repo-ask`, `repo-copy`, `print-repo`, `print-original`, `check-originals`.
 
+## Words Studio uses
+
+The same word means the same thing on every screen and in every doc.
+
+| Word | Means | Instead of |
+|---|---|---|
+| project | what you open and work on in Studio: a track, a car, a tweak of one of the game's own cars or tracks, or a track's light | kit, piece |
+| mod | what leaves Studio to be played: the zip, or the files Install for testing puts in the game | package, piece |
+| point | one point of a road's centre line | node |
+| shoulder | the strip at the edge of the road | verge |
+| internal name | the short name the files and the game use for a project (shown in the inspector, with a "(?)") | stem |
+| Deliver | the top bar's menu: Zip, Install for testing and, when the game's data folder is known, Game repo... | Pack zip, Build + Install, Apply, Publish |
+| Drive | the top bar's way to try the project in the game | Test drive |
+
 ## Metres and the Node window
 
 One track unit is one metre (`TRACE_METRES_PER_UNIT` in `core/formats/track_trace.h` says where that comes from), and the editor writes every distance in metres.
@@ -242,7 +256,7 @@ turn. The **Node** window (under Points) shows the selected node, picked by a cl
 distance from the start, the turn, the distance to the node before and to the next one, and the limits it breaks. With none it says "Select a node".
 The distance between nodes is not the same on every road: the editor spaces them evenly along the curve and fits a whole number of segments (4 nodes
 each) to its length, so it is about 6.03 m on a long road and can be a few per cent more or less on a short one (the CD's is about 6.0 m).
-Height and slope are not shown: the editor has no height yet. The bank is (see Road keys: the bank).
+Height and slope are not shown. The bank is (see Road keys: the bank).
 
 ## Road width: the Track window
 
@@ -368,4 +382,4 @@ of the unsaved changes.
 - The INFO is generic: lines 9 and 10 (the sky colours) are a plain blue and the other lines zero. Not checked against the game's sky.
 - Heights are not read from `trace.json` yet (every node is level); the width and the bank are per road key (see Road keys).
 - The install was not run end to end in this version: it invokes the game's `--install`, which needs a built game.
-- The 3D free-flight view, lighting and scenery editing are later phases.
+- The 3D free-flight view and scenery editing are later phases.
