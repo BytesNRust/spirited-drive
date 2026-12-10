@@ -1,6 +1,7 @@
 #include "project_bar.h"
 
 #include "help_marker.h"
+#include "step_nav.h"
 #include "ui_probe.h"
 
 #include "imgui.h"
@@ -96,6 +97,7 @@ void project_bar_draw(App *a)
                     ImGui::EndMenu();
                 }
             }
+            step_nav_items(a);
             ImGui::EndMenuBar();
         }
     }

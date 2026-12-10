@@ -41,6 +41,10 @@ void ui_window_default(int w, int h);
  * mode's panels go back to its first-run dock (a track's, a car's or a masks project's; the other modes' layouts are kept), uncollapsed, and the layout file
  * is rewritten with it. */
 void ui_reset_layout(void);
+/* the mode's panels as the Window menu lists them (up to `cap`); how many */
+int ui_mode_panels(const App *a, const char *out[], int cap);
+/* a panel opened or closed as the Window menu does (the step navigator's) */
+void ui_panel_set_open(const char *name, int open);
 /* 1 while Reset layout has frames to go: its countdown to the dock's rebuild, then to the layout file's write (--steps layout-settled) */
 int ui_layout_busy(void);
 /* the Window menu's INDEX-th panel clicked (closed when open, open when closed): 1 when the mode has one. For --steps. */
