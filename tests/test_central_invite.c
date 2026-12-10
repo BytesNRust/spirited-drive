@@ -1,11 +1,26 @@
 /* Control Central's INVITE... button (game/frontend/central_invite.c): where it stands (the panel's last box until an eighth player
  * takes it, then beside the title), when it shows (a link game whose host has an invitation), what the pointer finds, what a click opens. */
 #include "game/frontend/central_invite.h"
+#include "game/frontend/central_run.h"
 
 #include "tests/test.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+
+
+/* the library's settings read files through the platform; the test has none */
+uint8_t *platform_read_user_file(const char *name, size_t *size) { (void)name, (void)size; return NULL; }
+bool platform_write_user_file(const char *name, const uint8_t *data, size_t size)
+{
+    (void)name, (void)data, (void)size;
+    return false;
+}
+void platform_free_file(uint8_t *data) { (void)data; }
+bool platform_user_file_exists(const char *name) { (void)name; return false; }
+uint8_t *platform_read_file(const char *path, size_t *size) { (void)path, (void)size; return NULL; }
+uint8_t *platform_user_read_file_at(const char *rel, size_t *size) { (void)rel, (void)size; return NULL; }
 
 static struct {
     int inviting, shown_again, px, py, frames, lit_style;
@@ -121,11 +136,52 @@ static void test_drawn_lit_and_opened(void)
     CHECK_EQ_INT(fk.word[0], 0);   /* nothing drawn without an invitation */
 }
 
+static void k_nothing(void *ctx) { (void)ctx; }
+static void k_sound(void *ctx, int32_t s) { (void)ctx, (void)s; }
+static void k_select(void *ctx, int32_t picture) { (void)ctx, (void)picture; }
+static void k_deadline(void *ctx, int32_t time) { (void)ctx, (void)time; }
+static int32_t k_ticks(void *ctx) { return (void)ctx, 0; }
+static void k_move_to(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; }
+
+/* the keys' (and the pad's, which sends them) way to it: Up from the top of the right column, Down back, Enter opens it */
+static void test_the_keys_reach_it(void)
+{
+    enum { UP = 0x4800, DOWN = 0x5000 };
+    int16_t race_type = 0, net_self = 0, net_player = 0, opponent = 0, other_car[8] = { 0 };
+    int32_t screen = 0;
+    ControlCentralState st;
+    memset(&st, 0, sizeof st);
+    st.lost = 1, st.players = 2;
+    st.race_type = &race_type, st.net_self = &net_self, st.net_player = &net_player, st.opponent = &opponent;
+    st.other_car = other_car, st.screen = &screen;
+    ControlCentralOps o = ops_with(f_invite);
+    o.pointer_off = k_nothing, o.pointer_move_to = k_move_to, o.sound = k_sound, o.select = k_select;
+    o.deadline_set = k_deadline, o.ticks = k_ticks, o.drain = k_nothing;
+    CentralRun r;
+    memset(&fk, 0, sizeof fk);
+    fk.inviting = 1;
+    memset(&r, 0, sizeof r);
+    r.st = &st, r.ops = &o, r.keys_armed = 1, r.item = CC_OPPONENT;
+    central_keys(&r, UP);
+    CHECK_EQ_INT(r.item, CC_INVITE);   /* above the opponent's card */
+    r.keys_armed = 1;
+    central_keys(&r, DOWN);
+    CHECK_EQ_INT(r.item, CC_OPPONENT);   /* and back */
+    r.keys_armed = 1, r.item = CC_INVITE;
+    central_keys(&r, UP);
+    CHECK(r.item != CC_INVITE && r.item != CC_OPPONENT);   /* on up, round to the bottom row, as the top item's Up went */
+    fk.inviting = 0;   /* no invitation: Up from the top goes round as before */
+    r.keys_armed = 1, r.item = CC_OPPONENT;
+    central_keys(&r, UP);
+    CHECK(r.item != CC_INVITE);
+}
+
 int main(void)
 {
     test_the_last_box_until_eight_players();
     test_shown_only_to_an_inviting_host();
     test_the_pointer_finds_it_where_it_stands();
     test_drawn_lit_and_opened();
+    test_the_keys_reach_it();
     return TEST_REPORT();
 }

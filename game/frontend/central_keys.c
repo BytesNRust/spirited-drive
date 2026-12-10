@@ -1,5 +1,6 @@
 /* Control Central (00432ff4): the letters typed (00434cdf..00434ff8) and the other keys (004360df..0043700e). */
 #include "game/frontend/central_run.h"
+#include "game/frontend/central_invite.h"
 #include "game/frontend/tournament_car.h"
 
 #include <stddef.h>
@@ -82,9 +83,12 @@ static int16_t up(CentralRun *r)
     const int16_t race = *st->race_type;
     const int host_many = st->net_host != 0 && st->players > 1;
     switch ((uint16_t)r->item) {
-    case CC_OPPONENT: return st->lost == 0 || host_many ? CC_RACE : CC_OPTIONS;
+    case CC_OPPONENT:
+        if (central_invite_shown(r)) return CC_INVITE;   /* port: INVITE... is above the column the pointer finds it in */
+        return st->lost == 0 || host_many ? CC_RACE : CC_OPTIONS;
     case CC_PLAYERS:
         if ((st->net_host != 0 && race != 3) || *st->net_self == 0) return CC_OPPONENT;
+        if (central_invite_shown(r)) return CC_INVITE;
         return host_many ? CC_RACE : CC_OPTIONS;
     case CC_CAR:
         if (st->lost != 0) return race == 2 || race == 3 ? CC_PLAYERS : host_many ? CC_RACE : CC_OPTIONS;
@@ -93,7 +97,8 @@ static int16_t up(CentralRun *r)
     case CC_OPTIONS: case CC_CHAT: case CC_CANCEL:
         if (st->lost != 0 && st->view_only != 0) return race == 1 ? r->item : CC_PLAYERS;
         return st->lost == 0 || st->e7b != 0 ? CC_RACE_TYPE : CC_CAR;
-    case CC_NONE: case CC_INVITE: return CC_CAR;   /* port: INVITE... as no item */
+    case CC_INVITE: return host_many ? CC_RACE : CC_OPTIONS;   /* round, as the top item's Up went without it */
+    case CC_NONE: return CC_CAR;
     default: return r->item;
     }
 }
@@ -114,7 +119,11 @@ static int16_t down(CentralRun *r)
         if (st->view_only != 0) return *st->net_self != 0 ? CC_PLAYERS : CC_OPPONENT;
         if (race == 1) return CC_CAR;
         return *st->net_self != 0 && (st->net_host == 0 || race == 3) ? CC_PLAYERS : CC_OPPONENT;
-    case CC_NONE: case CC_INVITE: return CC_CAR;   /* port: INVITE... as no item */
+    case CC_INVITE:   /* port: the top item of the column, as a Down from the bottom row reaches it */
+        if (st->view_only != 0) return *st->net_self != 0 ? CC_PLAYERS : CC_OPPONENT;
+        if (race == 1) return CC_CAR;
+        return *st->net_self != 0 && (st->net_host == 0 || race == 3) ? CC_PLAYERS : CC_OPPONENT;
+    case CC_NONE: return CC_CAR;
     default: return r->item;
     }
 }
