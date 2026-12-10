@@ -16,11 +16,11 @@ static void choice_roundtrip(const char *dir)
     drive_choice_default(&c);
     CHECK(c.track[0] == '\0' && c.car[0] == '\0' && !c.track_own && !c.car_own); 
     snprintf(c.track, sizeof c.track, "my-track"), c.track_own = 1;
-    snprintf(c.car, sizeof c.car, "3"), c.car_own = 0;
+    snprintf(c.car, sizeof c.car, "3"), c.car_own = 0, c.night = 1;
     CHECK(drive_choice_save(dir, &c));
     drive_choice_default(&d);
     CHECK(drive_choice_load(dir, &d));
-    CHECK(strcmp(d.track, "my-track") == 0 && d.track_own == 1 && strcmp(d.car, "3") == 0 && d.car_own == 0);
+    CHECK(strcmp(d.track, "my-track") == 0 && d.track_own == 1 && strcmp(d.car, "3") == 0 && d.car_own == 0 && d.night == 1);
     drive_choice_default(&d);
     CHECK(!drive_choice_load("/nonexistent/folder", &d) && d.track[0] == '\0');   /* no file: the default, and it says so */
 }
@@ -32,13 +32,13 @@ static void choice_refuses_bad_ids(const char *dir)
     FILE *f = fopen(path, "w");
     CHECK(f != NULL);
     if (f == NULL) return;
-    fputs("track=../../etc\ntrack_own=1\ncar=ok-car\ncar_own=1\n", f);
+    fputs("track=../../etc\ntrack_own=1\ncar=ok-car\ncar_own=1\nnight=7\n", f);
     fclose(f);
     DriveChoice d;
     drive_choice_default(&d);
     CHECK(drive_choice_load(dir, &d));
     CHECK(d.track[0] == '\0' && !d.track_own);   /* an id with more than letters, digits, - and _ is not taken */
-    CHECK(strcmp(d.car, "ok-car") == 0 && d.car_own == 1);
+    CHECK(strcmp(d.car, "ok-car") == 0 && d.car_own == 1 && d.night == 0);   /* a number that is not 1 is by day */
 }
 
 static void tested_state(const char *dir)

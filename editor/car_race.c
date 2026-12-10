@@ -933,12 +933,12 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
         job->queue[job->queue_n].car = 1;
         snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->car_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->car_id), job->queue_n++;
     }
-    job->setup.car = p->car, job->setup.weather = look != NULL ? look->weather : 0;
+    job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.weather = look != NULL ? look->weather : 0;
     job->state = RACE_JOB_INSTALL;
-    if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
+    if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
         !install_job_start(&job->install, game, job->queue[0].zip, job->own[3], why, why_cap))
         return job_abandon(job);
-    job_say(job, "Test drive: %s on %s, a time trial. A scratch player folder: installing %s.\n", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, job->queue[0].id);
+    job_say(job, "Test drive, %s: %s on %s, a time trial. A scratch player folder: installing %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, job->queue[0].id);
     return 1;
 }
 

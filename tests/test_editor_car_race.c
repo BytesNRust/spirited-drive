@@ -903,6 +903,11 @@ static void test_drive_pieces_job(void)
     f = fopen(path, "r");
     if (f != NULL) ini[fread(ini, 1, sizeof ini - 1, f)] = '\0', fclose(f);
     CHECK(strstr(ini, "loop") != NULL && strstr(ini, "mycar") != NULL);
+    snprintf(path, sizeof path, "%s/restomod.cfg", job.own[3]);
+    char cfg[4096] = "";
+    f = fopen(path, "r");
+    if (f != NULL) cfg[fread(cfg, 1, sizeof cfg - 1, f)] = '\0', fclose(f);
+    CHECK(strstr(cfg, "light_time=day\n") != NULL && strstr(cfg, "light_time=night") == NULL);   /* by day unless the pieces say night */
     for (int i = 0; i < 4000 && (job.piece_track == 0 || job.car_piece_n == 0) && car_race_poll(&job); ++i) usleep(5000);
     CHECK_EQ_INT(job.piece_track, 18);
     CHECK_EQ_INT(job.car_piece_n, 9);
@@ -916,6 +921,18 @@ static void test_drive_pieces_job(void)
     CHECK(car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why));
     run_job(&job);
     CHECK(!job.ok && strstr(job.summary, "mycar") != NULL && strstr(job.summary, "refused") != NULL && !temps_left());
+
+    p.night = 1;   /* the same pieces at night: the scratch folder's restomod.cfg says so and the job's note too */
+    setenv("FAKE_MODE", "pieces", 1);
+    CHECK(car_race_start_pieces(&job, game, "/cd", &p, NULL, why, sizeof why));
+    snprintf(path, sizeof path, "%s/restomod.cfg", job.own[3]);
+    cfg[0] = '\0';
+    f = fopen(path, "r");
+    if (f != NULL) cfg[fread(cfg, 1, sizeof cfg - 1, f)] = '\0', fclose(f);
+    CHECK(strstr(cfg, "light_time=night\n") != NULL && strstr(cfg, "light_effects=1\n") != NULL && job.setup.night == 1 && strstr(job.log, "night") != NULL);
+    car_race_stop(&job);
+    run_job(&job);
+    p.night = 0;
 
     DrivePieces q = { 0 };   /* an own car alone, on an original track */
     q.car_zip = "/p/mycar.zip", q.car_id = "mycar", q.track_stem = "TR1";
