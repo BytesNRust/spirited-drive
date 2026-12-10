@@ -55,7 +55,7 @@ done
 if [ -z "$poked" ]; then
     fail "CY1: no 8-bit grey mask to change from outside"
 else
-    studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-status,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "CY1 mask Apply: $(tail -3 "$work/log")"
+    studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-status,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "CY1 mask Apply: $(tail -3 "$work/log")"
     [ -f "$t/track_masks/CY1/$poked" ] || fail "the changed mask $poked is not in the CY1 tweak"
     grep -q "track_masks/CY1/$poked: changed" "$work/log" || fail "the panel does not list $poked as changed: $(grep -A4 '^tweak cy1' "$work/log" | head -8)"
     same "$work/r/data/track_masks/CY1/$poked" "$repo/data/track_masks/CY1/$poked" && fail "Apply did not write the changed mask $poked into the repo"
@@ -67,7 +67,7 @@ grep -q '^tweak row: CY1 | track | cy1-tweak | same as the game' "$work/log" || 
 
 # ---- 6: Apply of a tweak that holds nothing new
 cp "$work/r/data/track_light/CY1.txt" "$work/before.txt"
-studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_apply,ui-click:tweak_confirm,status || fail "nothing to apply: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,status || fail "nothing to apply: $(tail -3 "$work/log")"
 same "$work/r/data/track_light/CY1.txt" "$work/before.txt" || fail "Apply of a tweak that is the repo's changed the repo"
 grep -q '^status: applied to the game repo: 0 files written, 0 left as the repo has them' "$work/log" || fail "Apply with nothing new does not say it wrote nothing: $(grep '^status' "$work/log")"
 fi
@@ -90,7 +90,7 @@ f2=car_masks/Wagon/$(basename "$m2")
 poke "$work/r/data/$f1" 5 5 10 10 100   # the repo's own change to the first mask, from outside
 cp "$work/r/data/$f1" "$work/own1.png"
 cp "$work/r/data/$f2" "$work/orig2.png"
-asks() { studio $opts --frames 4 --steps tweak-open-row:Wagon,ui-click:tweak_apply,ui-click:tweak_confirm,"$1",status; }
+asks() { studio $opts --frames 4 --steps tweak-open-row:Wagon,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,"$1",status; }
 asks ui-click:tweak_cancel || fail "Wagon, Cancel: $(tail -3 "$work/log")"
 same "$work/r/data/$f1" "$work/own1.png" && same "$work/r/data/$f2" "$work/orig2.png" || fail "Cancel on the own-changes question wrote into the repo"
 asks ui-click:tweak_skip || fail "Wagon, Skip: $(tail -3 "$work/log")"
@@ -115,12 +115,12 @@ grep -q "^  $df: changed" "$work/log" && grep -q '^  colors: changed' "$work/log
 poke "$work/r/data/$df" 5 5 10 10 100
 cp "$work/r/data/$df" "$work/dia.own"
 cp "$work/r/core/formats/car_paint.c" "$work/table.before"
-studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:tweak_apply,ui-click:tweak_confirm_cancel || fail "Diablo, Cancel on the first question: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm_cancel || fail "Diablo, Cancel on the first question: $(tail -3 "$work/log")"
 same "$work/r/core/formats/car_paint.c" "$work/table.before" && same "$work/r/data/$df" "$work/dia.own" || fail "Cancel on the first confirmation wrote into the repo"
-studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_cancel || fail "Diablo, Cancel on the own-changes question: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_cancel || fail "Diablo, Cancel on the own-changes question: $(tail -3 "$work/log")"
 same "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Cancel on the own-changes question wrote the colors"
 same "$work/r/data/$df" "$work/dia.own" || fail "Cancel on the own-changes question changed the repo's mask"
-studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_skip,status || fail "Diablo, Skip: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_skip,status || fail "Diablo, Skip: $(tail -3 "$work/log")"
 grep -q '{ 9, 9, 9 }' "$work/r/core/formats/car_paint.c" || fail "Skip did not write the colors"
 same "$work/r/data/$df" "$work/dia.own" || fail "Skip overwrote the Diablo's mask the repo changed on its own"
 grep -q '0 files written, 1 left as the repo has them, colors written' "$work/log" || fail "Skip does not say 0 written, 1 left, colors written: $(grep '^status' "$work/log")"

@@ -509,22 +509,6 @@ void project_panel(App *a)
         shortcut_label(save_keys, sizeof save_keys, SHORTCUT_MAC, "S");
         snprintf(save, sizeof save, "Save (%s)", save_keys);
         if (ImGui::Button(save)) app_save(a);
-        ImGui::SameLine();
-        const bool building = app_install_busy(a) || car_race_installing(&a->race);
-        ImGui::BeginDisabled(building);   // the installer reads the zip Build writes
-        if (ImGui::Button("Build (B)")) app_build(a);
-        ui_probe("track_build");
-        why_disabled(building ? "The game is installing a package: Build waits for it to finish." : nullptr);
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        const char *install_why = a->zip[0] == '\0' ? "Build first: Install puts the package Build makes in the game's player folder."
-                                  : app_install_busy(a) ? "The game is already installing a package."
-                                  : car_race_busy(&a->race) ? "A test drive is running: Install waits for it to end." : nullptr;
-        ImGui::BeginDisabled(install_why != nullptr);   // nor while a test drive runs
-        if (ImGui::Button("Install (U)")) app_install(a);
-        ui_probe("track_install");
-        why_disabled(install_why);
-        ImGui::EndDisabled();
         if (app_install_busy(a)) {   // the game's installer runs in the background: the window goes on (its own line: beside the buttons it runs off at 960 x 600)
             ImGui::TextUnformatted("Installing...");
             ImGui::SameLine();

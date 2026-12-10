@@ -43,7 +43,7 @@ studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-check && fail "Check pa
 grep -q 'another' "$work/log" || fail "Check does not say what is wrong: $(grep check: "$work/log")"
 rm -rf "$t/track_masks/AL1"
 # Apply by its button: the repo has the tweak's file; the panel then says everything is the game's
-studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Apply: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Apply: $(tail -3 "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$t/track_light/CY1.txt" || fail "Apply did not put the tweak's light file in the repo"
 grep -q '^tweak cy1-tweak: same as the game' "$work/log" || fail "after Apply the tweak is not the game's: $(grep -A3 '^tweak cy1' "$work/log")"
 
@@ -51,12 +51,12 @@ grep -q '^tweak cy1-tweak: same as the game' "$work/log" || fail "after Apply th
 studio $opts --frames 4 --steps tweak-open-row:CY1,sun:130,40,80,save,tweak-status || fail "CY1 again: $(tail -3 "$work/log")"
 echo "# the repo's own line" >>"$work/r/data/track_light/CY1.txt"
 cp "$work/r/data/track_light/CY1.txt" "$work/own.txt"
-studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-status,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_cancel || fail "own change, Cancel: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-status,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_cancel || fail "own change, Cancel: $(tail -3 "$work/log")"
 grep -q 'repo has changes of its own' "$work/log" || fail "the panel does not mark the file the repo changed: $(grep -A3 '^tweak cy1' "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$work/own.txt" || fail "Cancel changed the repo"
-studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_skip || fail "own change, Skip: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_skip || fail "own change, Skip: $(tail -3 "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$work/own.txt" || fail "Skip changed the repo's own file"
-studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_replace || fail "own change, Replace: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,ui-click:tweak_replace || fail "own change, Replace: $(tail -3 "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$t/track_light/CY1.txt" || fail "Replace did not write the tweak's file"
 
 }
@@ -68,7 +68,7 @@ kit=$(ls -d "$work"/ws/cars/* | head -n 1)
 [ ! -f "$work/ws/tweaks/wagon-tweak/studio/paints.txt" ] || fail "a traffic car's tweak has colors"
 m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
 [ -n "$m" ] && python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 200
-studio $opts --frames 4 --steps tweak-open-row:Wagon,tweak-status,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Wagon apply: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:Wagon,tweak-status,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Wagon apply: $(tail -3 "$work/log")"
 grep -q 'changed' "$work/log" || fail "Wagon: the retouched mask is not listed as changed: $(grep -A4 '^tweak wagon' "$work/log")"
 diff -rq "$repo/data/car_masks/Wagon" "$work/r/data/car_masks/Wagon" >/dev/null 2>&1 && fail "Wagon: Apply changed nothing in the repo"
 cmp -s "$repo/core/formats/car_paint.c" "$work/r/core/formats/car_paint.c" || fail "Wagon: the colors table changed for a traffic car"
@@ -77,15 +77,15 @@ cmp -s "$repo/core/formats/car_paint.c" "$work/r/core/formats/car_paint.c" || fa
 # the confirmation: Apply lists what it writes first and Cancel writes nothing
 track_end() {
 cp "$work/r/data/track_light/CY1.txt" "$work/before.txt"
-studio $opts --frames 4 --steps tweak-open-row:CY1,sun:100,20,60,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm_cancel || fail "confirm, Cancel: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,sun:100,20,60,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm_cancel || fail "confirm, Cancel: $(tail -3 "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$work/before.txt" || fail "Cancel on the list wrote into the repo"
 # Apply with no repo set asks for the folder (the dialog itself is the system's) and writes nothing
-studio --frames 4 --light-dir "$work/r/data" --steps tweak-open-row:CY1,ui-click:tweak_check,ui-click:tweak_apply,status || fail "Apply with no repo: $(tail -3 "$work/log")"
+studio --frames 4 --light-dir "$work/r/data" --steps tweak-open-row:CY1,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,status || fail "Apply with no repo: $(tail -3 "$work/log")"
 grep -q "^status: choose the game repo's folder, then Apply again" "$work/log" || fail "Apply with no repo did not ask for the folder: $(grep status "$work/log")"
 }
 cars_part() {
 # a car with colors by the doors: the Diablo, a color changed, Save, Apply: its row in the repo's table has it
-studio $opts --frames 4 --steps ui-click:door_tweak,ui-click:tweak_row_Lamborghini\ Diablo\ VT,ui-click:tweak_open,paint-rgb:0,9,9,9,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm || fail "Diablo by the doors: $(tail -3 "$work/log")"
+studio $opts --frames 4 --steps ui-click:door_tweak,ui-click:tweak_row_Lamborghini\ Diablo\ VT,ui-click:tweak_open,paint-rgb:0,9,9,9,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm || fail "Diablo by the doors: $(tail -3 "$work/log")"
 grep -q '{ 9, 9, 9 }' "$work/r/core/formats/car_paint.c" || fail "the Diablo's color is not in the repo's table: $(diff "$repo/core/formats/car_paint.c" "$work/r/core/formats/car_paint.c" | head -4)"
 
 # all or nothing: a mask that cannot be written (its folder in the repo is read-only) after the colors, and the repo is as it was, the table included
@@ -101,7 +101,7 @@ readonly_works() {
 if readonly_works "$work/r/data/car_masks/LDiabl"; then
     cp "$work/r/core/formats/car_paint.c" "$work/table.before" && rm -rf "$work/masks.before" && cp -R "$work/r/data/car_masks/LDiabl" "$work/masks.before"
     chmod 444 "$work/r/data/car_masks/LDiabl"/* && chmod 555 "$work/r/data/car_masks/LDiabl"
-    studio $opts --frames 4 --steps tweak-open-row:LDiabl,paint-rgb:0,7,7,7,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,status
+    studio $opts --frames 4 --steps tweak-open-row:LDiabl,paint-rgb:0,7,7,7,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,status
     chmod 755 "$work/r/data/car_masks/LDiabl" && chmod 644 "$work/r/data/car_masks/LDiabl"/*
     grep -q 'nothing was written' "$work/log" || fail "a failed Apply does not say the repo is as it was: $(grep '^status' "$work/log")"
     cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "a failed Apply left the colors in the repo's table"
@@ -127,7 +127,7 @@ cp "$work/r/core/formats/car_paint.c" "$work/table.before"
 # dash masks of the owner's own (the game has no dash_masks/TRAFFC): listed and applied like the body's
 studio $opts --frames 4 --steps tweak-open-row:Traffc || fail "Warrior open: $(tail -4 "$work/log")"
 mkdir -p "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC" && cp "$repo/data/dash_masks/P911/dash_mask.png" "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC/" || fail "Warrior: no dash mask to add"
-studio $opts --frames 4 --steps tweak-open-row:Traffc,tweak-status,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior apply: $(tail -4 "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:Traffc,tweak-status,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior apply: $(tail -4 "$work/log")"
 diff -r "$repo/data/car_masks/Traffc" "$work/r/data/car_masks/Traffc" >/dev/null 2>&1 || fail "Warrior: Apply changed the game's car_masks/Traffc: $(grep -E '^(status|check|tweak)' "$work/log")"
 cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior: Apply changed the colors table"
 cmp -s "$work/r/data/dash_masks/TRAFFC/dash_mask.png" "$repo/data/dash_masks/P911/dash_mask.png" || fail "Warrior: Apply wrote no dash_masks/TRAFFC: $(grep -E '^(status|check|tweak)' "$work/log")"
@@ -139,9 +139,9 @@ studio $opts --frames 4 --steps tweak-open-row:Traffc,paint-print || fail "Warri
 have=$(grep '^paints:' "$work/log" | tr -cd '#' | wc -c | tr -d ' ')
 cp "$work/r/core/formats/car_paint.c" "$work/table.before"
 if [ "$have" -lt 8 ]; then
-    studio $opts --window 1280x1100 --frames 4 --steps tweak-open-row:Traffc,ui-click:add_color,paint-rgb:$have,9,200,9,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior color: $(grep -E '^(status|check|tweak)|did nothing' "$work/log")"
+    studio $opts --window 1280x1100 --frames 4 --steps tweak-open-row:Traffc,ui-click:add_color,paint-rgb:$have,9,200,9,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior color: $(grep -E '^(status|check|tweak)|did nothing' "$work/log")"
     grep -A3 '{ "Traffc", ' "$work/r/core/formats/car_paint.c" | grep -q "{ \"Color $((have + 1))\", { 9, 200, 9 } }" || fail "Warrior: its color is not in the repo's table: $(diff "$work/table.before" "$work/r/core/formats/car_paint.c" | head -6)"
-    studio $opts --window 1280x1100 --frames 4 --steps tweak-open-row:Traffc,ui-click:colour${have}_remove,save,ui-click:tweak_check,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior color off: $(grep -E '^(status|check|tweak)|did nothing' "$work/log")"
+    studio $opts --window 1280x1100 --frames 4 --steps tweak-open-row:Traffc,ui-click:colour${have}_remove,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior color off: $(grep -E '^(status|check|tweak)|did nothing' "$work/log")"
     cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior: the color taken off is still in the repo's table: $(diff "$work/table.before" "$work/r/core/formats/car_paint.c" | head -6)"
 fi
 

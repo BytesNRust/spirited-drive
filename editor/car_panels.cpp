@@ -470,32 +470,6 @@ void car_panel(App *a)
         ImGui::Text("kit %s   stem %s   id %s", c.kit, m.stem, m.id);
         muted_wrapped("%s", c.root);
         ImGui::Spacing();
-        if (app_car_is_kit(a)) {   // a kit in the current layout: its car is made from its sources, then installed in the game
-            const bool own = app_car_is_original(a);   // the game's own car: nothing to build or install
-            static const char *const OWN = "An original car is the game's own: retouch its masks and apply them to the game repo in the Tweak panel; it is not installed";
-            ImGui::BeginDisabled(own || app_car_building(a) || app_install_busy(a));
-            if (ImGui::Button("Build")) app_build(a);
-            ui_probe("build");
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", own ? OWN : app_car_building(a) ? "The car is being built" : "Make the car from this kit's files: build/piece and build/<id>.zip (save what you changed first)");
-            ImGui::SameLine();
-            if (!own) {   // the game's own car is not installed: its Tweak panel is where its changes go to the game repo
-                ImGui::BeginDisabled(app_car_building(a) || app_install_busy(a));
-                if (ImGui::Button("Install")) app_install(a);
-                ImGui::EndDisabled();
-                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                    ImGui::SetTooltip("%s", app_install_busy(a) ? "The game is installing the package" : "Install the last build in the game (Build first)");
-            }
-            ImGui::SameLine();
-            ImGui::BeginDisabled(app_car_building(a) || app_install_busy(a));
-            if (ImGui::Button("Check")) app_check(a);
-            ui_probe("check");
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("%s", app_car_building(a) ? "The car is being built or checked" : traffic ? "Looks for what is wrong with this car's masks and model (nothing is built or installed); a list of findings appears below" : "What is wrong with this kit before a build: the model, its wheels, its masks (save what you changed first)");
-            ImGui::SameLine();
-        }
         if (traffic) help_marker("A traffic or police car has no card, specs, colors or showcase photos in the game: it only wears its masks. Retouch them in Masks (Update masks from PSD) and apply them to the game repo from the Tweak panel; "
                                  "there is nothing to Save here. Test drive and In-game photo (Drive) run it as traffic in the City, Coastal or Alpine stages only.");
         else help_marker("File > Save (Cmd+S) writes only mod.ini, and only the lines you changed.\nEvery other line and every other file stays as it is; the showcase photos you add are copied into the folder, and Save removes the copies you took off the list.");
