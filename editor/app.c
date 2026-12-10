@@ -524,6 +524,7 @@ int app_car_build_poll(App *a)
     }
     else snprintf(a->status, sizeof a->status, "the car could not be built: %s", a->car_build.why);
     app_car_reread(a);
+    app_drive_refresh(a);   /* a new zip: the Tested flag is worked out again */
     return 0;
 }
 
@@ -748,6 +749,7 @@ int app_build(App *a)
     }
     snprintf(a->zip, sizeof a->zip, "%s", zip);
     snprintf(a->status, sizeof a->status, "built %s", strrchr(zip, '/') != NULL ? strrchr(zip, '/') + 1 : zip);
+    app_drive_refresh(a);   /* a new zip: the Tested flag is worked out again */
     return 1;
 }
 

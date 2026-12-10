@@ -55,7 +55,7 @@ void state_line(const App *a, const char *refused)
         else ImGui::TextUnformatted("Running: the game is loading the track");
     } else if (refused[0] != '\0') {
         bad_text(refused);
-    } else if (j.finished && j.piece[0] != '\0') {
+    } else if (j.finished && j.piece[0] != '\0' && app_drive_run_here(a)) {
         if (j.ok) ImGui::TextDisabled("%s", j.summary);
         else bad_text(j.summary);
     }

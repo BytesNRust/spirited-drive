@@ -207,7 +207,9 @@ typedef struct {
     DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
     int drive_dialog;            /* the Drive dialog is up */
     char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */
-    uint32_t drive_hash;         /* the hash of that project's zip, the build that was driven */
+    uint32_t drive_hash;         /* the hash of the own pieces' zips of that run (the track's and the car's), the builds that were driven */
+    char drive_run_dir[APP_PATH]; /* the project the last Drive was started from, kept after it ends: the dialog shows that run's summary only under it */
+    int drive_tested;            /* the open project's last builds are the ones a Drive ended well on: worked out when the dialog opens, a build ends or a drive ends (never per frame) */
     int drive_pick;              /* the car Test drive gives the player: the game's car menu's number (0..7 or 11, car_race_menu_car); the editor's settings keep it */
     DashPhotos dash;             /* the Preview's dash view: the cockpit photos by day and night, 16:9 and 21:9 (app_dash.h) */
     int preview_dash, preview_wide;   /* the Preview shows the dash view (1) or the textures; its 21:9 (1) or 16:9 photos */
@@ -367,8 +369,12 @@ int app_drive_open(App *a);
 int app_drive_start(App *a);
 /* app_race_poll's hook: a Drive that ended well makes its project Tested (the hash of the zip it drove), one that failed forgets it */
 void app_drive_finished(App *a);
-/* 1 when the open project's last build is the one a Drive ended well on */
+/* 1 when the open project's last builds are the ones a Drive ended well on: the flag app_drive_refresh keeps, so it is free to ask every frame */
 int app_drive_tested(const App *a);
+/* works the flag out again (reads the zips and state.ini): when the dialog opens, a build ends, a drive ends */
+void app_drive_refresh(App *a);
+/* 1 when the last Drive was started from the open project */
+int app_drive_run_here(const App *a);
 
 /* Where the game's files are, for Export original car; also remembered across the projects opened from this window. */
 void app_set_export_source(App *a, const ExportSource *src);

@@ -73,12 +73,30 @@ static int last_zip(const char *dir, char *zip, size_t zip_cap, char *id, size_t
     return found;
 }
 
+/* the hash of the zips of the own pieces of the choice (the track's, then the car's): 0 when a piece has none; `none` is 1 when the choice has no own piece */
+static int choice_hash(const App *a, uint32_t *hash)
+{
+    char dir[APP_PATH], zip[APP_PATH], id[64];
+    uint32_t h = 2166136261u, one;
+    int own = 0;
+    for (int kind = 0; kind < 2; ++kind) {
+        const int is_own = kind == WORKSPACE_KIND_TRACK ? a->drive.track_own : a->drive.car_own;
+        const char *name = kind == WORKSPACE_KIND_TRACK ? a->drive.track : a->drive.car;
+        if (!is_own) continue;
+        if (a->workspace[0] == '\0' || !workspace_path(a->workspace, kind, name, dir, sizeof dir) || !last_zip(dir, zip, sizeof zip, id, sizeof id) || !drive_file_hash(zip, &one)) return 0;
+        h = (h ^ one) * 16777619u, ++own;
+    }
+    *hash = h;
+    return own > 0;
+}
+
 int app_drive_open(App *a)
 {
     if (a->kind != APP_KIND_TRACK && !(a->kind == APP_KIND_CAR && app_car_is_kit(a))) return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
     drive_choice_default(&a->drive);
     drive_choice_load(project_dir(a), &a->drive);
     a->drive_dialog = 1;
+    app_drive_refresh(a);
     return 1;
 }
 
@@ -120,10 +138,10 @@ int app_drive_start(App *a)
     if (!a->drive.track_own && !a->drive.car_own) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own are a Test race"), 0;
     drive_choice_save(dir, &a->drive);
     if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "drive: %s", why), 0;
-    /* the project the run was started from is Tested when it ends well: the hash of its own zip (the track's, else the car's) */
+    /* the project the run was started from is Tested when it ends well: the hash of its own zips (the track's and the car's) */
     a->drive_state_dir[0] = '\0';
-    const char *zip = p.track_zip != NULL ? p.track_zip : p.car_zip;
-    if (zip != NULL && drive_file_hash(zip, &a->drive_hash)) snprintf(a->drive_state_dir, sizeof a->drive_state_dir, "%s", dir);
+    snprintf(a->drive_run_dir, sizeof a->drive_run_dir, "%s", dir);
+    if (choice_hash(a, &a->drive_hash)) snprintf(a->drive_state_dir, sizeof a->drive_state_dir, "%s", dir);
     snprintf(a->status, sizeof a->status, "drive: installing, then the game runs: close its window or Stop to end it");
     return 1;
 }
@@ -136,13 +154,23 @@ void app_drive_finished(App *a)
     if (j->ok && took) drive_tested_set(a->drive_state_dir, a->drive_hash);
     else drive_tested_clear(a->drive_state_dir);
     a->drive_state_dir[0] = '\0';
+    app_drive_refresh(a);
+}
+
+void app_drive_refresh(App *a)
+{
+    const char *dir = project_dir(a);
+    uint32_t hash;
+    a->drive_tested = dir[0] != '\0' && choice_hash(a, &hash) && drive_tested_is(dir, hash);
 }
 
 int app_drive_tested(const App *a)
 {
+    return a->drive_tested;
+}
+
+int app_drive_run_here(const App *a)
+{
     const char *dir = project_dir(a);
-    if (dir[0] == '\0') return 0;
-    char zip[APP_PATH], id[64];
-    uint32_t hash;
-    return last_zip(dir, zip, sizeof zip, id, sizeof id) && drive_file_hash(zip, &hash) && drive_tested_is(dir, hash);
+    return dir[0] != '\0' && strcmp(a->drive_run_dir, dir) == 0;
 }
