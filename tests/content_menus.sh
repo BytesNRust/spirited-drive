@@ -171,7 +171,7 @@ part_standard() {
     section install; add "$to_game_mode,$manage,500:DROP:test-car.zip,$(wait_for dialog=installed),300:ENTER"
     section again;   add "500:DROP:test-car.zip,$(wait_line "reinstalled test-car"),$quiet"   # the same zip again: a reinstall, said so
     section changed; add "500:DROP:test-car-b.zip,$(wait_line "its files changed"),$quiet,$quiet,$quiet"   # the same version, other files: its banner and the notice (two lines)
-    section new;     add "$new,$(wait_for dialog=name),300:ESC"
+    section new;     add "$new,$(wait_for dialog=name),300:ESC,$(wait_for content=)"   # CONTENT drawn again, the box gone, before Install... is clicked (on the macOS runners the click came while the box was still closing)
     section picker;  add "$install,$(wait_line "no window for a file dialog")"
     section done;    add "$done_,$single"
     walk "$work/nomods" || fail "standard: the walk did not end"
