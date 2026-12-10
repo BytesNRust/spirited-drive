@@ -208,6 +208,26 @@ static void test_open_tunnel_bytes_and_lane(void)
     CHECK(track_node_light_wall_gain(&light) == 1.0f);
 }
 
+/* the walls factor of a light: 100 makes the walls the road's own byte, the light's value (not the constant) is the gain */
+static void test_wall_percent_of_a_light(void)
+{
+    enum { N = 64 };
+    uint8_t tunnel[N], data[N * TRACK_NODE_LIGHT_POINTS], off[N], tone_id[N];
+    uint16_t tone_mask[N];
+    TrackNodeLight light;
+    open_tunnel_fixture(&light, tunnel, data, off, tone_id, tone_mask, 26.4052, 0);
+    light.wall_percent = 100;
+    CHECK_EQ_INT(track_node_light_at(&light, 30, 0), 255);   /* factor 1: road and walls both the row */
+    CHECK_EQ_INT(track_node_light_at(&light, 30, 2), 255);
+    CHECK(track_node_light_wall_gain(&light) == 1.0f);
+    light.wall_percent = 200;
+    CHECK_EQ_INT(track_node_light_at(&light, 30, 0), 128);   /* 255 * 100 / 200 */
+    CHECK_EQ_INT(track_node_light_at(&light, 30, 2), 255);
+    CHECK(fabsf(track_node_light_wall_gain(&light) - 2.0f) < 1e-6f);
+    light.wall_percent = 0;   /* not set: the default */
+    CHECK(fabsf(track_node_light_wall_gain(&light) - (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f) < 1e-6f);
+}
+
 /* AL1B: the track run the other way round gives each node the car it gives the file's node it is */
 static void test_open_tunnel_car_reversed(void)
 {
@@ -781,6 +801,7 @@ int main(void)
     test_car_does_not_rise_at_the_mouth_node();
     test_open_tunnel_car_is_the_world_look();
     test_open_tunnel_bytes_and_lane();
+    test_wall_percent_of_a_light();
     test_open_tunnel_car_reversed();
     test_lamp_pattern_stays_inside();
     test_car_is_no_brighter_than_the_road();

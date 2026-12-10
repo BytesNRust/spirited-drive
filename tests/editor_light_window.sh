@@ -304,6 +304,10 @@ grep -q '^tunnel 1: 60-71 own: light 90 lamps - 0 reach - 0 colour -$' "$work/tc
 grep -q '^default: light 100 lamps - 0 reach - 0 colour 1/0.8/0.15' "$work/tcol" || fail "the default row's r/g/b colour is not kept: $(grep '^default' "$work/tcol")"
 grep -q '^  tunnel_look 60 71 90$' "$work/light2/track_light/AL1.txt" || fail "Save did not write the tunnel's look without its colour: $(cat "$work/light2/track_light/AL1.txt")"
 grep -q '^  tunnel_look 100 1/0.8/0.15$' "$work/light2/track_light/AL1.txt" || fail "the default row's colour changed: $(cat "$work/light2/track_light/AL1.txt")"
+sed 's|^  tunnel_look 100 1/0.8/0.15$|  tunnel_look 100 1/0.8/0.15 walls 150|' "$work/light2/track_light/AL1.txt" > "$work/walls_AL1.txt" && cp "$work/walls_AL1.txt" "$work/light2/track_light/AL1.txt"
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light2" --ask light --window 1280x800 --frames 4 \
+    --steps ui-click:time_B,ui-click:show_walls,ui-click:save > "$work/twalls" 2>&1 || fail "the Walls column flow: $(tail -3 "$work/twalls")"
+grep -q '^  tunnel_look 100 1/0.8/0.15 walls 150$' "$work/light2/track_light/AL1.txt" || fail "the default row's walls word did not survive a save: $(cat "$work/light2/track_light/AL1.txt")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps patience:30,ui-click:no_such_widget > "$work/ui3" 2>&1 && fail "a click on a widget that is not there went"
 grep -q "no such widget drawn" "$work/ui3" || fail "the click on a widget that is not there failed for another reason: $(tail -3 "$work/ui3")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --frames 4 --steps tunnel-lamps:5,100 > "$work/tunnels" 2>&1 && fail "a tunnel that is not there went"

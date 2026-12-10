@@ -13,6 +13,8 @@ enum { TRACK_LIGHT_MAX_TUNNEL_LAMPS = 64 };
  * day), their colour as `tunnel_tone`'s (RRGGBB[:strength] or r/g/b: the factor on each channel, 0..1), and their reach across the road in nodes (0.5..4). What a line leaves out comes from the general line, and
  * what that leaves out from the values the code has (track_light_tunnel_lamp_at). */
 /* the tunnels' look a file with no `tunnel_look` has: 10 percent of the console's tunnel road (the road a tunnel's look is taken over is now the open road's row, 255 / 100 of that) */
+#define TRACK_LIGHT_WALLS_MIN 50   /* `tunnel_look walls P`: the walls' percent of the road's light */
+#define TRACK_LIGHT_WALLS_MAX 400
 #define TRACK_LIGHT_DEFAULT_LOOK (10.0 * 100.0 / 255.0)
 
 typedef struct { uint32_t from, to; int general; double strength; int has_colour, has_reach; float cast[3]; double reach; } TrackLightTunnelLamp;
@@ -41,6 +43,7 @@ typedef struct {
     TrackLightToneRun tone_runs[TRACK_LIGHT_MAX_BRIGHT];
     int tone_run_count;
     int look_has_light, look_has_colour;   /* the tunnels' look this time: `tunnel_tone`'s (one default a time: a second that differs is a bad line; a zone line may give its own) */
+    int wall_percent;                      /* `tunnel_look walls P`: the walls' percent of the road's light in the tunnels (50..400); 0 not given (TRACK_NODE_LIGHT_WALL_PERCENT) */
     double look_light;                     /* percent of full light (100 is row 255 at any time of day) */
     float look_cast[3];                    /* the colour as the factor on each channel, 0..1 (the file's RRGGBB[:strength]) */
     TrackLightZone zones[TRACK_LIGHT_MAX_BRIGHT];   /* the `tunnel a b ...` lines: they add to the places' tunnels, and `lit` makes the nodes a hall */

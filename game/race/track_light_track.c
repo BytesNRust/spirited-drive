@@ -105,25 +105,34 @@ static int tunnel_look(const char *rest, const State *st, TrackLightTweaks *tw)
         ranged = 1, i = 2;
     }
     const char *light = "", *colour = "", *strength = "", *lamp_colour = "", *reach = "";
+    int walls = 0;
     if (i < count && !colour_word(w[i]) && isdigit((unsigned char)w[i][0])) light = w[i++];
     if (i < count && colour_word(w[i])) colour = w[i++];
     while (i < count) {
         if (strcmp(w[i], "lamps") == 0 && strength[0] == '\0' && i + 1 < count) {
             strength = w[i + 1], i += 2;
             if (i < count && colour_word(w[i])) lamp_colour = w[i++];
+        } else if (strcmp(w[i], "walls") == 0 && !ranged && walls == 0 && i + 1 < count) {
+            unsigned p;
+            if (!number(w[i + 1], &p) || p < TRACK_LIGHT_WALLS_MIN || p > TRACK_LIGHT_WALLS_MAX) return 0;
+            walls = (int)p, i += 2;
         } else if (strcmp(w[i], "reach") == 0 && reach[0] == '\0' && i + 1 < count) {
             reach = w[i + 1], i += 2;
         } else {
             return 0;
         }
     }
-    if (light[0] == '\0' && colour[0] == '\0' && strength[0] == '\0') return 0;   /* a look that says nothing (a reach alone goes with lamps) */
+    if (light[0] == '\0' && colour[0] == '\0' && strength[0] == '\0' && walls == 0) return 0;   /* a look that says nothing (a reach alone goes with lamps) */
     if (colour[0] != '\0' && light[0] == '\0' && !ranged) return 0;   /* the default look's colour comes with its light, as `tunnel_tone` has it */
     if (light[0] != '\0' || colour[0] != '\0') {
         if (ranged) snprintf(line, sizeof line, "tunnel %u %u %s %s", a, b, light, colour);
         else snprintf(line, sizeof line, "tunnel_tone %s %s", light, colour);
         if (!track_light_tweak_line(line, st->nodes, tw)) return 0;
         if (ranged) tw->zones[tw->zone_count - 1].line = 0;   /* the caller gives it its line */
+    }
+    if (walls != 0) {
+        if (tw->wall_percent != 0 && tw->wall_percent != walls) return 0;   /* one a time, as the look */
+        tw->wall_percent = walls;
     }
     if (strength[0] != '\0') {
         if (ranged) snprintf(line, sizeof line, "tunnel_lamp %u %u %s %s %s", a, b, strength, lamp_colour, reach);

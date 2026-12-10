@@ -6,7 +6,7 @@
  *     gradient N: the nodes inside each mouth of the tunnel over which its light falls from the open road's to the tunnel's, 0 a straight cut, 1..8, 3 when the line has none
  *   time A|B|C|N                                                                       a time's block runs to the next `time`
  *   sun AZ EL SHADOW                      degrees, degrees, percent of light left in full shadow; a part may be `-` (the generator's)
- *   tunnel_look [A B] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R]
+ *   tunnel_look [A B] [LIGHT] [COLOUR] [lamps S [COLOUR]] [reach R] [walls P]   (walls: the default look only, the walls' percent of the road's light, 50..400, 128 as the game had it)
  *   lamp NODE PERCENT [COLOUR[:S]] [RADIUS]     (STRIP: the last word, where across the road it stands)
  *   brightness A B PERCENT [STRIP] | tone A B [STRIP] RRGGBB:PERCENT | rows A B p0..p10
  *

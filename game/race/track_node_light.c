@@ -229,17 +229,24 @@ int track_node_light_vertex_class(const TrackNodeLight *light, uint32_t node, in
     return cls;
 }
 
+int track_node_light_wall_percent(const TrackNodeLight *light)
+{
+    return light != NULL && light->wall_percent > 0 ? light->wall_percent : TRACK_NODE_LIGHT_WALL_PERCENT;
+}
+
 float track_node_light_wall_gain(const TrackNodeLight *light)
 {
-    return light != NULL && light->open_tunnel && TRACK_NODE_LIGHT_WALL_PERCENT > 100 ? (float)TRACK_NODE_LIGHT_WALL_PERCENT / 100.0f : 1.0f;
+    const int wall = track_node_light_wall_percent(light);
+    return light != NULL && light->open_tunnel && wall > 100 ? (float)wall / 100.0f : 1.0f;
 }
 
 /* port (open tunnel): a file's tunnel node reads its row as the open road's, the road's bytes taken down by the wall gain (the tables give it back, track_node_light_tunnel_look) and the walls' kept at their ratio to it:
  * the road 100 / Gp of the row, the walls (every other point, and a wall's 0 beyond a lit foot, which is no data) WALL_PERCENT / Gp, Gp the larger of 100 and WALL_PERCENT, so no byte is over the row's */
-static uint8_t open_tunnel_byte(int row_byte, int point)
+static uint8_t open_tunnel_byte(const TrackNodeLight *light, int row_byte, int point)
 {
-    const int peak = TRACK_NODE_LIGHT_WALL_PERCENT > 100 ? TRACK_NODE_LIGHT_WALL_PERCENT : 100;
-    const int share = point == 0 || point == 1 || point == 6 ? 100 : TRACK_NODE_LIGHT_WALL_PERCENT;
+    const int wall = track_node_light_wall_percent(light);
+    const int peak = wall > 100 ? wall : 100;
+    const int share = point == 0 || point == 1 || point == 6 ? 100 : wall;
     const int v = (row_byte * share + peak / 2) / peak;
     return (uint8_t)(v > 255 ? 255 : v);
 }
@@ -264,7 +271,7 @@ static uint8_t light_at_rows_x(const TrackNodeLight *light, const uint8_t *rows,
      * anywhere else (a cutting, a bridge's shade) a 0 is the black it says */
     const int foot = point >= 3 && point <= 5 ? row[2] : point >= 8 ? row[7] : 0;
     const int open_tunnel = light->open_tunnel && tunnel;   /* a file's tunnel: the open road's row, no cap; its walls are the road's x the wall factor */
-    if (open_tunnel && road_clamps) return open_tunnel_byte(row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT ? TRACK_NODE_LIGHT_FULL : row[point], point);
+    if (open_tunnel && road_clamps) return open_tunnel_byte(light, row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT ? TRACK_NODE_LIGHT_FULL : row[point], point);
     if (tunnel && row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT) return TRACK_NODE_LIGHT_WALL;
     /* the road inside a tunnel (a lit foot with 0s from point 4 on, either side) is dark on the console version although its bytes say 255 */
     /* a tunnel mouth's gradient: over its steps the clamp comes in by the step's blend and a half of it (25, 50, 75 % come in as 37, 75, 100 %): the tunnel's floor is a dark road surface of its own, so the light on the first nodes in has to give way
