@@ -14,6 +14,7 @@
 #include "car_export.h"
 #include "car_project.h"
 #include "car_race.h"
+#include "drive_state.h"
 #include "light_ui.h"
 #include "project.h"
 #include "psd_job.h"
@@ -203,6 +204,10 @@ typedef struct {
     int model_auto_rotate;       /* the Model window's Auto-rotate box (the window keeps drawing at the frame rate while it is on: app_animating) */
     int model_wheels_fixed;      /* a headless run: Slow shows its first frame, so a picture is the same every time */
     InstallJob install;          /* Install (U): the game's installer, run in the background (install_job.h) */
+    DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
+    int drive_dialog;            /* the Drive dialog is up */
+    char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */
+    uint32_t drive_hash;         /* the hash of that project's zip, the build that was driven */
     int drive_pick;              /* the car Test drive gives the player: the game's car menu's number (0..7 or 11, car_race_menu_car); the editor's settings keep it */
     DashPhotos dash;             /* the Preview's dash view: the cockpit photos by day and night, 16:9 and 21:9 (app_dash.h) */
     int preview_dash, preview_wide;   /* the Preview shows the dash view (1) or the textures; its 21:9 (1) or 16:9 photos */
@@ -355,6 +360,15 @@ int app_race_busy(const App *a);
  * piece is built (app_build) and the game runs on it in its window as a time trial, from a scratch player folder it is installed into, never a->user, with the
  * car a->drive_pick and the look a->race_look. The job is a->race: app_race_poll, app_race_stop and app_race_busy run it as Test in race's. 1 when it started. */
 int app_test_drive(App *a);
+/* The Drive dialog (Studio M3): the one entry the top bar calls. Opens it on the open project's last choice (<project>/studio/drive.ini); 1 when it is up, 0 with the status saying why. */
+int app_drive_open(App *a);
+/* Test drive of a->drive: the workspace's own track and/or car with the game's, through car_race_start_pieces (the open project is built first when it is the track; a car is the zip
+ * of its last build). 1 when it started, 0 with the status saying why. */
+int app_drive_start(App *a);
+/* app_race_poll's hook: a Drive that ended well makes its project Tested (the hash of the zip it drove), one that failed forgets it */
+void app_drive_finished(App *a);
+/* 1 when the open project's last build is the one a Drive ended well on */
+int app_drive_tested(const App *a);
 
 /* Where the game's files are, for Export original car; also remembered across the projects opened from this window. */
 void app_set_export_source(App *a, const ExportSource *src);

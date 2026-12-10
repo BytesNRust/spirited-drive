@@ -1,0 +1,31 @@
+/* Drive's memory of a project (Studio M3): the last choice made in the Drive dialog (<project>/studio/drive.ini) and whether the build that was last driven is the one
+ * the project has now, "Tested" (<project>/studio/state.ini, the hash of the zip that was driven). Plain text files, read and written by pure functions. */
+#ifndef TNFS_TRACK_EDITOR_DRIVE_STATE_H
+#define TNFS_TRACK_EDITOR_DRIVE_STATE_H
+
+#include <stdint.h>
+
+typedef struct {
+    char track[64];   /* a track's id (an own project's, or an original's stem of the game's list); "" for none picked */
+    int track_own;    /* 1: `track` is a project of the workspace; 0: one of the game's */
+    char car[64];     /* a car's id (an own project's) or the number of the game's menu as text ("0".."11") */
+    int car_own;
+} DriveChoice;
+
+void drive_choice_default(DriveChoice *c);
+/* reads <dir>/studio/drive.ini into `c` (which the caller made default): 1 when the file was there; a value that is not valid is left as the default */
+int drive_choice_load(const char *dir, DriveChoice *c);
+/* writes it, making <dir>/studio when needed: 1 when written */
+int drive_choice_save(const char *dir, const DriveChoice *c);
+
+/* the hash of a file's bytes (FNV-1a, 32 bits): 1, or 0 when it cannot be read */
+int drive_file_hash(const char *path, uint32_t *hash);
+
+/* "Tested": 1 when state.ini of <dir> holds exactly this build's hash */
+int drive_tested_is(const char *dir, uint32_t hash);
+/* records the build that was driven to its end without a failure: 1 when written */
+int drive_tested_set(const char *dir, uint32_t hash);
+/* forgets it (the project changed or the drive failed) */
+void drive_tested_clear(const char *dir);
+
+#endif

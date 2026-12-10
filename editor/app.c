@@ -208,6 +208,7 @@ int app_race_poll(App *a)
     const int was = car_race_busy(&a->race);
     const int running = car_race_poll(&a->race);
     if (was && !running && a->race.summary[0] != '\0') set_status(a, a->race.summary);
+    if (was && !running) app_drive_finished(a);
     return running;
 }
 
