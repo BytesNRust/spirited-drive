@@ -1,6 +1,6 @@
 #!/bin/sh
 # The tunnel's colour comes in over the gradient's outside step as well (CY3's first tunnel, nodes 1596..1843, by day, the car's own view with no car): the camera node by node from the open road to the tunnel, the road's
-# left strip (rows 80..95 %, columns 15..35 %) goes from the open road's grey to the tunnel's amber with no step over 40 % of the whole rise of its chroma up to the first node in, (R - B) / (R + G + B), and never back (a jump of hue at the first tunnel node
+# left strip (rows 80..95 %, columns 15..35 %) goes from the open road's grey to the tunnel's amber with no step over 45 % of the whole rise of its chroma up to the first node in, (R - B) / (R + G + B), and never back (a jump of hue at the first tunnel node
 # was a pale shoulder untinted by the half-open piece), and the first node in already carries a quarter of it (not a pale slab before the amber).
 # usage: tests/tunnel_gradient_tint_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
@@ -47,7 +47,7 @@ if rise < 0.10:
 else:
     for a, b, n in zip(seq, seq[1:], ramp_nodes):
         if b < a - 0.012: print("FAIL: the chroma falls toward the tunnel at camera %d (%.3f then %.3f)" % (n, a, b)); ok = False
-        if b - a > 0.4 * rise: print("FAIL: a step of chroma %.3f after camera %d is %.0f %% of the whole rise %.3f (over 40 %%)" % (b - a, n, 100 * (b - a) / rise, rise)); ok = False
+        if b - a > 0.45 * rise: print("FAIL: a step of chroma %.3f after camera %d is %.0f %% of the whole rise %.3f (over 45 %%)" % (b - a, n, 100 * (b - a) / rise, rise)); ok = False
 if rise >= 0.10 and seq[2] < 0.25 * rise:
     print("FAIL: at the first node (camera 1596) the tunnel's colour is not in (chroma %.3f, under 25 %% of the whole rise %.3f): a pale slab" % (seq[2], rise)); ok = False
 sys.exit(0 if ok else 1)

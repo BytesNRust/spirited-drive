@@ -209,8 +209,8 @@ static void tunnel_look_at(const TrackLightTweaks *tweaks, uint32_t node, double
     }
 }
 
-/* the gradients' steps: for each tunnel with a gradient of N nodes, the node d inside a mouth (d = 0 .. N - 1, from whichever end is nearer: the same at both mouths) is step N + 1 + d of 2N + 1, its blend
- * (N + 1 + d) / (2N + 1) of the way from the open road to the tunnel's look (the open road's N nodes before the mouth are the first N steps); a short tunnel meets in the middle. Slots are numbered by blend, the shallowest first, so a polygon across two steps takes the lower id.
+/* the gradients' steps: for each tunnel with a gradient of N nodes, the node d inside a mouth (d = 0 .. N - 1, from whichever end is nearer: the same at both mouths) is step d + 1 of N + 1, its blend
+ * (d + 1) / (N + 1) of the way from the open road to the tunnel's look (the open road's nodes before the mouth keep its light: their slots only mark them for the asphalt darkening); a short tunnel meets in the middle. Slots are numbered by blend, the shallowest first, so a polygon across two steps takes the lower id.
  * When the 512 steps or the 16 slots do not fit there is no gradient at all (the straight cut): a file is not refused for it, the tones it has were written first. */
 static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
 {
@@ -224,7 +224,7 @@ static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
             if (d >= (uint32_t)gr->nodes) continue;
             if (tweaks->step_count >= TRACK_LIGHT_MAX_STEPS) goto cut;
             TrackLightZone *const s = &tweaks->steps[tweaks->step_count++];
-            *s = (TrackLightZone){ .from = n, .to = n, .has_light = 1, .has_colour = 1, .tone = -1, .blend = (int)((gr->nodes + 1 + d) * 100 / (2 * (uint32_t)gr->nodes + 1)) };
+            *s = (TrackLightZone){ .from = n, .to = n, .has_light = 1, .has_colour = 1, .tone = -1, .blend = (int)((d + 1) * 100 / ((uint32_t)gr->nodes + 1)) };
             tunnel_look_at(tweaks, n, &s->light, s->cast, &s->own);
         }
     }
@@ -240,8 +240,8 @@ static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
                 for (int h = 0; h < tweaks->gradient_count; h++) taken |= n >= tweaks->gradients[h].from && n <= tweaks->gradients[h].to;
                 if (taken) continue;
                 if (tweaks->step_count >= TRACK_LIGHT_MAX_STEPS) goto cut;
-                const int share = (gr->nodes + 1 - e) * 100 / (2 * gr->nodes + 1);   /* the open road's steps come first: 1 .. N of 2N + 1 of the way, then the mouth's own node and the inner ones N + 1 .. 2N, the tunnel's look at 2N + 1: one even fall across the whole gradient */
-                const int blend = share < 1 ? 1 : share > 99 ? 99 : share;
+                const int share = (gr->nodes + 1 - e) * 100 / (gr->nodes + 1);   /* the share of the way to the tunnel's road surface for the asphalt darkening (it reaches the surface at the mouth); the node's own light is the open road's */   /* the open road's steps come first: 1 .. N of 2N + 1 of the way, then the mouth's own node and the inner ones N + 1 .. 2N, the tunnel's look at 2N + 1: one even fall across the whole gradient */
+                const int blend = 1;   /* outside the portal the nodes keep the open road's look (1 % toward the tunnel's); the slot marks the node for the asphalt darkening */
                 TrackLightZone *const s = &tweaks->steps[tweaks->step_count++];
                 *s = (TrackLightZone){ .from = n, .to = n, .has_light = 1, .has_colour = 1, .tone = -1, .blend = blend, .share = share };
                 tunnel_look_at(tweaks, end == 0 ? gr->from : gr->to, &s->light, s->cast, &s->own);
