@@ -40,12 +40,12 @@ void sdl3_cursor_apply(void);
 void sdl3_drop_push(const char *path);   /* a file dropped on the window (platform_drop_sdl3.c): queued for platform_dropped_file */
 /* the frame last presented through the buffer (a capture's, a script SHOT's) as a PPM at `path`; false when it could not be written */
 bool sdl3_write_frame(const char *path);
-#ifndef __EMSCRIPTEN__
-void sdl3_pool_stop(void);
 /* CPU priority (platform_priority_sdl3.c): start once from platform_init, thread on each worker, stop from platform_shutdown. */
 void sdl3_priority_start(void);
 void sdl3_priority_thread(void);
 void sdl3_priority_stop(void);
+#ifndef __EMSCRIPTEN__
+void sdl3_pool_stop(void);
 #endif
 
 #endif
