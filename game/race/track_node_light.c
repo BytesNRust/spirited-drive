@@ -674,6 +674,7 @@ int track_node_light_mouth_darken(TrackNodeLight *light, TrackNodeLightMouthRati
                 const uint32_t n = ring_step(light, t, dir * e);
                 const float f = 1.0f - (1.0f - r) * (float)(count + 1 - e) / (float)(count + 1);
                 for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) {
+                    if (p != 0 && p != 1 && p != 6) continue;   /* the road's points (the car reads these): the ratio is of road textures, the rock beside the mouth keeps its own light */
                     uint8_t *const b = &light->data[(size_t)n * TRACK_NODE_LIGHT_POINTS + (size_t)p];
                     *b = (uint8_t)(*b * f + 0.5f);
                 }
