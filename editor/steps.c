@@ -667,7 +667,8 @@ static int at_once(App *a, const char *name, const double *arg)
         return 1;
     }
     if (strcmp(name, "race") == 0) {   /* Test in race, as its button: the game's command line and the TNFS_ part of its environment printed */
-        if (!app_race(a, 0)) return 0;
+        if (!app_race_drive(a)) return 0;
+        for (int i = 0; car_race_installing(&a->race) && i < 4000 && app_race_poll(a); ++i) usleep(5000);   /* a tweak goes in first: the command is the game's once the installer ended */
         fprintf(stdout, "race:");
         for (int i = 0; i < a->race.command.argc; ++i) fprintf(stdout, " %s", a->race.command.argv[i]);
         fprintf(stdout, "\n");

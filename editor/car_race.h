@@ -88,6 +88,7 @@ typedef struct {
     int photo_ticks;         /* > 0: headless, the frame after that many ticks in `shot`; 0: a race in a window */
     const char *shot;
     const char *track_mods;  /* an installed track's folder (<player>/mods/<id>): `track` is its id, the game gets --mods of it, and it is no stage (no traffic); NULL or "" for a track of the table */
+    int tweaked;             /* the car's tweak is installed in the player folder (car_race_start_race_tweak): its masks come with it, so the run is given no TNFS_CAR_MASKS / TNFS_DASH_MASKS */
     const char *piece;       /* a track piece's id: Test drive of the track editor, a time trial on it (`project` unused; `track` unused too); NULL for a car's race */
     const char *car_piece;   /* a car piece's id: Test drive with the workspace's own car (--car <id>; `car` unused). With no `piece` the track is `track`, a stem of the game's list */
 } RaceSetup;
@@ -222,7 +223,7 @@ typedef struct {
     char car_piece[64];              /* Test drive with an own car: its id ("" for none) */
     int car_piece_n;                 /* the game's log on it: the car number it took, -1 refused, 0 not said yet */
     char car_piece_line[200];
-    struct { char zip[EXPORT_PATH], id[64]; int car; } queue[2];   /* the pieces the installer puts in the scratch folder, one after the other: the track's first */
+    struct { char zip[EXPORT_PATH], id[64]; int car, tweak; } queue[2];   /* the pieces the installer puts in the scratch folder, one after the other: the track's first */
     int queue_n, queue_at;
 } RaceJob;
 
@@ -255,6 +256,11 @@ typedef struct {
  * 0 with `why`; an install that fails ends the job, its summary saying why. */
 int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const DrivePieces *pieces, const RaceLook *look, char *why, size_t why_cap);
 
+/* Test drive of one of the game's cars with its tweak: the tweak's `zip` (tweak_pack) is installed into the scratch player folder by the game's installer, the edition names it
+ * (drive_session), and the game races `car` on `track` (a stem of the table) in the window as a time trial, in the day or at night. The tweak reaches the game as a player's would,
+ * not through TNFS_CAR_MASKS. 1 when the installer started, 0 with `why`. */
+int car_race_start_race_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                              const char *zip, const char *tweak, char *why, size_t why_cap);
 /* the job is installing the piece (before the game runs) */
 int car_race_installing(const RaceJob *job);
 /* the car the game's car menu has at `pick` (0..7, its order; 11 the Warrior), NULL for a number with no car */

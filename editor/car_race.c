@@ -240,8 +240,10 @@ int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, ch
         if (strncmp(*e, "TNFS_", 5) == 0 || (s->photo_ticks > 0 && strncmp(*e, "SDL_", 4) == 0)) continue;
         ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     }
-    ok = ok && add_env(out, "TNFS_CAR_MASKS=%s/car_masks", s->project);
-    if (!traffic) ok = ok && add_env(out, "TNFS_DASH_MASKS=%s/dash_masks", s->project);
+    if (!s->tweaked) {   /* a tweak installed in the player folder brings its masks itself */
+        ok = ok && add_env(out, "TNFS_CAR_MASKS=%s/car_masks", s->project);
+        if (!traffic) ok = ok && add_env(out, "TNFS_DASH_MASKS=%s/dash_masks", s->project);
+    }
     if (s->photo_ticks > 0)   /* headless, the follow camera behind the car as the car card's picture has it */
         ok = ok && add_env(out, "SDL_VIDEO_DRIVER=dummy") && add_env(out, "SDL_RENDER_DRIVER=software") && add_env(out, "SDL_AUDIO_DRIVER=dummy") &&
              add_env(out, "SDL_AUDIODRIVER=dummy") && add_env(out, "TNFS_VIEW=%d", s->cockpit && !traffic ? 0 : 3);
@@ -940,6 +942,28 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     return 1;
 }
 
+int car_race_start_race_tweak(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                              const char *zip, const char *tweak, char *why, size_t why_cap)
+{
+    if (!job_can_start(job, game, why, why_cap)) return 0;
+    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Test drive is for the cars Export original car makes");
+    if (car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
+    if (tweak == NULL || !car_race_piece_id_ok(tweak)) return refuse(why, why_cap, "%s is not a piece's id", tweak != NULL ? tweak : "nothing");
+    if (zip == NULL) return refuse(why, why_cap, "the test drive is not set up");
+    if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
+    if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
+    snprintf(job->queue[0].zip, sizeof job->queue[0].zip, "%s", zip), snprintf(job->queue[0].id, sizeof job->queue[0].id, "%s", tweak), job->queue[0].tweak = 1, job->queue_n = 1;
+    snprintf(job->track, sizeof job->track, "%s", track);
+    job->setup.car = car, job->setup.night = night, job->setup.tweaked = 1, job->setup.weather = look != NULL ? look->weather : 0;
+    job->setup.cockpit = look != NULL && look->cockpit, job->setup.gauge_set = look != NULL && look->gauge_set, job->setup.gauge_light = look != NULL ? look->gauge_light : 0;
+    job->state = RACE_JOB_INSTALL;
+    if (!car_race_user_files(job->own[3], night, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
+    char note[500];
+    car_race_note(car, track, note, sizeof note);
+    job_say(job, "Test drive, %s, with its tweak %s. %s A scratch player folder: installing the tweak.\n", night ? "night" : "day", tweak, note);
+    return 1;
+}
+
 int car_race_start_race(RaceJob *job, const char *game, const char *cd, const char *project, const ExportCar *car, const char *track, int night, const RaceLook *look,
                         char *why, size_t why_cap)
 {
@@ -1174,7 +1198,7 @@ static void install_step(RaceJob *j)
     DriveSession session;   /* the pieces the installer put in the scratch folder, named by the edition the game starts with */
     memset(&session, 0, sizeof session);
     int ok = 1;
-    for (int i = 0; ok && i < j->queue_n; ++i) ok = j->queue[i].car ? drive_session_add_car(&session, j->queue[i].id, why, sizeof why) : drive_session_add_track(&session, j->queue[i].id, why, sizeof why);
+    for (int i = 0; ok && i < j->queue_n; ++i) ok = j->queue[i].car ? drive_session_add_car(&session, j->queue[i].id, why, sizeof why) : j->queue[i].tweak ? drive_session_add_tweak(&session, j->queue[i].id, why, sizeof why) : drive_session_add_track(&session, j->queue[i].id, why, sizeof why);
     if (!ok || !drive_session_write(j->own[3], &session, why, sizeof why) || !launch(j, why, sizeof why)) finish(j, 0, "%s", why);
 }
 
