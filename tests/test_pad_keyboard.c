@@ -36,7 +36,7 @@ static void test_a_name_starts_with_a_capital_then_goes_lower_case(void)
     CHECK_EQ_INT(e.cp, 'Q');
     e = press(&k, PADKB_BTN_A);
     CHECK_EQ_INT(e.cp, 'q');   /* the auto capital is used up */
-    padkb_open(&k, PADKB_NAME, 3);   /* a field already holding text starts in lower case */
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;   /* a field already holding text starts in lower case */
     move_to(&k, 0, 1);
     CHECK_EQ_INT(press(&k, PADKB_BTN_A).cp, 'q');
 }
@@ -44,7 +44,7 @@ static void test_a_name_starts_with_a_capital_then_goes_lower_case(void)
 static void test_the_triggers_flip_the_case_and_it_stays(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     move_to(&k, 0, 1);
     press(&k, PADKB_BTN_LT);
     CHECK_EQ_INT(press(&k, PADKB_BTN_A).cp, 'Q');
@@ -56,7 +56,7 @@ static void test_the_triggers_flip_the_case_and_it_stays(void)
 static void test_the_cursor_wraps_on_every_edge(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     move_to(&k, 9, 1);
     padkb_move(&k, 1, 0);
     CHECK_EQ_INT(k.col, 0);
@@ -72,7 +72,7 @@ static void test_the_cursor_wraps_on_every_edge(void)
 static void test_the_action_row_holds_the_buttons_a_two_button_pad_lacks(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     CHECK_EQ_INT(padkb_actions(&k), 5);
     CHECK_EQ_INT(padkb_action(&k, 0), PADKB_ACT_SPACE);
     CHECK_EQ_INT(padkb_action(&k, 1), PADKB_ACT_SHIFT);
@@ -90,7 +90,7 @@ static void test_the_action_row_holds_the_buttons_a_two_button_pad_lacks(void)
 static void test_the_cursor_goes_down_into_the_action_row_under_its_column_and_back_up(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     move_to(&k, 0, 3);
     padkb_move(&k, 0, 1);
     CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);
@@ -113,7 +113,7 @@ static void test_the_cursor_goes_down_into_the_action_row_under_its_column_and_b
 static void test_the_symbols_grid_holds_every_symbol_the_name_box_takes(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     move_to(&k, 2, PADKB_ACTION_ROW);
     CHECK_EQ_INT(press(&k, PADKB_BTN_A).kind, PADKB_NONE);   /* the 123 cell switches the grid and types nothing */
     CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);
@@ -166,7 +166,7 @@ static void test_the_key_keyboard_goes_down_from_its_short_row_to_an_action(void
 static void test_a_on_an_action_does_what_the_button_would(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     move_to(&k, 0, PADKB_ACTION_ROW);
     PadKbEvent e = press(&k, PADKB_BTN_A);
     CHECK_EQ_INT(e.kind, PADKB_CHAR);
@@ -188,7 +188,7 @@ static void test_a_on_an_action_does_what_the_button_would(void)
 static void test_the_buttons_give_the_events_of_the_plan(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     CHECK_EQ_INT(press(&k, PADKB_BTN_X).kind, PADKB_BACKSPACE);
     PadKbEvent e = press(&k, PADKB_BTN_Y);
     CHECK_EQ_INT(e.kind, PADKB_CHAR);
@@ -239,7 +239,7 @@ static void test_the_key_grid_is_capitals_digits_and_dash_and_skips_the_blank_ce
 static void test_a_held_direction_moves_at_once_then_after_a_pause_then_fast(void)
 {
     PadKb k;
-    padkb_open(&k, PADKB_NAME, 3);
+    padkb_open(&k, PADKB_NAME, 3), k.row = k.col = 0;
     move_to(&k, 0, 1);
     CHECK_EQ_INT(padkb_hold(&k, PADKB_RIGHT, 1000), 1);   /* the first press */
     CHECK_EQ_INT(k.col, 1);
@@ -254,8 +254,25 @@ static void test_a_held_direction_moves_at_once_then_after_a_pause_then_fast(voi
     CHECK_EQ_INT(k.col, 2);
 }
 
+static void test_a_box_with_text_opens_on_ok_and_an_empty_one_on_the_first_key(void)
+{
+    PadKb k;
+    padkb_open(&k, PADKB_NAME, 3);
+    CHECK_EQ_INT(k.row, PADKB_ACTION_ROW);
+    CHECK_EQ_INT(padkb_action(&k, k.col), PADKB_ACT_OK);
+    CHECK_EQ_INT(padkb_button(&k, PADKB_BTN_A).kind, PADKB_ENTER);   /* accept alone takes the text as it is */
+    padkb_open(&k, PADKB_KEY, 5);
+    CHECK_EQ_INT(padkb_action(&k, k.col), PADKB_ACT_OK);
+    padkb_open(&k, PADKB_ADDRESS, 9);
+    CHECK_EQ_INT(padkb_action(&k, k.col), PADKB_ACT_OK);
+    padkb_open(&k, PADKB_NAME, 0);
+    CHECK_EQ_INT(k.row, 0);
+    CHECK_EQ_INT(k.col, 0);
+}
+
 int main(void)
 {
+    test_a_box_with_text_opens_on_ok_and_an_empty_one_on_the_first_key();
     test_the_name_grid_is_qwerty_with_digits_on_top();
     test_a_name_starts_with_a_capital_then_goes_lower_case();
     test_the_triggers_flip_the_case_and_it_stays();

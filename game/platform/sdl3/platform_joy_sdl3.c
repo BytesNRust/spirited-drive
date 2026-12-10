@@ -218,6 +218,8 @@ void platform_controls_set(const PortControls *c)
     controls_known = true;
 }
 
+PortControls platform_controls_get(void) { return *bindings(); }
+
 unsigned platform_joy_shoulders(int device)
 {
     SDL_Gamepad *const pad = pad_of(device);

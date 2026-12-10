@@ -475,6 +475,7 @@ int32_t game_mode_menu(int german, GameModeState *st, const GameModeOps *ops)
     ops->music_feed(ops->ctx);
     palette_load(&m, ops);
     ops->pointer_mark(ops->ctx);
+    int armed_seen = 0;
     do {
         follow(&m, ops);
         choice_rests(&m, ops);
@@ -507,6 +508,7 @@ int32_t game_mode_menu(int german, GameModeState *st, const GameModeOps *ops)
         } else if (k == 0) {
             m.armed = 1;
         }
+        if (m.armed != armed_seen && (armed_seen = m.armed) != 0) port_log("mark:game_mode=armed\n");   /* port: the walks send the next key once the menu takes keys again */
         ops->music(ops->ctx);
         if (st->redraw) st->redraw = 0, m.redraw = 1;
         if (footer_stale(&m, ops)) m.redraw = 1;   /* port: the update check answered */

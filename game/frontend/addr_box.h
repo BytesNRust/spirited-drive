@@ -16,6 +16,7 @@ typedef struct {
     int (*active)(void *ctx);           /* 1 when the last input was a pad's: the keyboard opens */
     uint32_t (*pad_mask)(void *ctx);    /* the pad's buttons now (pad_keyboard_input.h's PADKB_PAD_*) */
     uint32_t (*now_ms)(void *ctx);
+    void (*legend)(void *ctx, char *out, size_t size);   /* the keyboard footer line with the player's bound buttons (padkb_legend); NULL: the default one */
 } AddrBoxPad;
 
 typedef struct {

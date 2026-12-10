@@ -9,7 +9,9 @@ uint32_t pad_kb_glue_mask(void *ctx)
 {
     (void)ctx;
     RawPad raw;
-    return platform_joy_count() > 0 && platform_joy_raw(0, &raw) ? padkb_mask_of_raw(&raw) : 0;
+    if (platform_joy_count() == 0 || !platform_joy_raw(0, &raw)) return 0;
+    const PortControls c = platform_controls_get();
+    return padkb_mask_bound(&c, &raw);
 }
 uint32_t pad_kb_glue_now(void *ctx) { (void)ctx; return platform_ticks_ms(); }
 
@@ -40,6 +42,9 @@ static void footer(void *ctx, const char *text, int cx, int y)
 
 void pad_kb_glue_draw(void *ctx, const PadKb *kb)
 {
-    const PadKbDraw d = { ctx, panel, cell, footer };
+    char legend[48];
+    const PortControls c = platform_controls_get();
+    padkb_legend(&c, 1, legend, sizeof legend);
+    const PadKbDraw d = { ctx, panel, cell, footer, legend };
     padkb_draw(kb, &d);
 }

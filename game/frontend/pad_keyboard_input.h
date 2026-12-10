@@ -28,6 +28,14 @@ typedef struct {
  * travel); 0 for a device that is not a gamepad. */
 uint32_t padkb_mask_of_raw(const RawPad *raw);
 
+/* The mask as the player's bindings have it (pad-only play): the menu's accept button (the gear-up binding, a button or a trigger) is PADKB_PAD_A, which types,
+ * and the menu's cancel (gear-down) is PADKB_PAD_X, which deletes; a button bound to either does no other work here (Space, Escape, the cursor keys...), and
+ * A, B, X, Y as such work no more. The rest (D-pad, stick, Start, Back, shoulders, triggers) stay as padkb_mask_of_raw has them. */
+uint32_t padkb_mask_bound(const PortControls *c, const RawPad *raw);
+
+/* The legend's line, "<accept> Type   <cancel> Delete", with the bound buttons' names (control_map_source_name; "-" for none). */
+void padkb_legend(const PortControls *c, int gamepad, char *out, size_t size);
+
 /* `held`: the mask of the buttons down as the keyboard opens. */
 void padkb_input_open(PadKbInput *in, uint32_t held);
 PadKbPoll padkb_poll(PadKb *k, PadKbInput *in, uint32_t down, uint32_t now_ms);

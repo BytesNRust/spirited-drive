@@ -47,5 +47,5 @@ void padkb_draw(const PadKb *k, const PadKbDraw *d)
         d->cell(d->ctx, x0, g.grid_y + padkb_rows(k) * PADKB_CELL_H, x1 - x0, PADKB_CELL_H, padkb_action_label(k, i),
                 k->row == PADKB_ACTION_ROW && k->col == i);
     }
-    d->footer(d->ctx, padkb_footer(k->mode), g.foot_cx, g.foot_y);
+    d->footer(d->ctx, d->legend ? d->legend : padkb_footer(k->mode), g.foot_cx, g.foot_y);
 }

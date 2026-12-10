@@ -79,7 +79,10 @@ static void draw(const AddrBoxOps *o, Box *b)
     crypto_wipe(before, sizeof before);
     if (b->banner[0] != '\0') centred(d, (b->refused ? DIALOG_RED : DIALOG_YELLOW) | DIALOG_PLAIN, b->banner, NOTE_Y, 1, 1);
     if (b->kb_on) {
-        const PadKbDraw k = { (void *)d, kb_panel, kb_cell, kb_footer };
+        char legend[48];
+        const int named = o->pad->legend != NULL;
+        if (named) o->pad->legend(o->ctx, legend, sizeof legend);
+        const PadKbDraw k = { (void *)d, kb_panel, kb_cell, kb_footer, named ? legend : NULL };
         padkb_draw(&b->kb, &k);
     }
     d->show(d->ctx);

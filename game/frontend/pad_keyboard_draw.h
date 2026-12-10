@@ -33,6 +33,7 @@ typedef struct {
     void (*panel)(void *ctx, int x, int y, int w, int h);                                          /* the shaded, framed ground */
     void (*cell)(void *ctx, int x, int y, int w, int h, const char *glyph, int selected);          /* one cell, its glyph centred */
     void (*footer)(void *ctx, const char *text, int cx, int y);                                    /* a line centred on cx */
+    const char *legend;   /* the footer line when the player's bindings name other buttons than the default (padkb_legend); NULL: padkb_footer's */
 } PadKbDraw;
 
 /* The whole keyboard: the panel, every cell that has a character (the one under the cursor selected), the footer. */

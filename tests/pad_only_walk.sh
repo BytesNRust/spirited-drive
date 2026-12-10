@@ -23,8 +23,8 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 shot() { [ -n "$shots" ] && printf ',0:SHOT:%s' "$1"; }
 wf() { printf ',0:WAIT:mark:%s:%s' "$1" "${2:-60}"; }   # wait for a mark (the pad events after it are sent once the screen is still)
 
-# the boot movie is cut by A once it lets go (mark:let_go); Game Mode takes an A; the name box opens the pad keyboard, Up reaches the action row, two Rights the 123 cell, A shows the symbols (picture), Down and A type a symbol and Start takes the name; Control Central an A
-s="0:WAIT:mark:let_go:60,0:PAD:A$(wf screen=game_mode),0:PAD:A$(wf screen=name_box)$(shot name_box),0:PAD:UP,0:PAD:RIGHT,0:PAD:RIGHT,0:PAD:A$(shot name_symbols),0:PAD:DOWN,0:PAD:A,0:PAD:START$(wf screen=central 30)$(shot central)"
+# the boot movie is cut by A once it lets go (mark:let_go); Game Mode takes an A; the name box (the player's name is in it) opens the pad keyboard on its OK cell (picture), Left reaches 123, A shows the symbols (picture), Up and A type a symbol and Start takes the name; Control Central an A
+s="0:WAIT:mark:let_go:60,0:PAD:A$(wf screen=game_mode),0:PAD:A$(wf screen=name_box)$(shot name_box),0:PAD:LEFT,0:PAD:A$(shot name_symbols),0:PAD:UP,0:PAD:A,0:PAD:START$(wf screen=central 30)$(shot central)"
 # Control Central: Down three times from the player's card reaches RACE
 s="$s,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf race_keys 90)"
 # the race's hotkeys have no button by default: the walk binds Next and Previous car (RB 10, LB 9) in controls.cfg; RB takes the view to the next car and LB back (no wait between: the race is short; the mark is looked for after)
@@ -33,11 +33,11 @@ s="$s,0:PAD:RB$(wf car_view=1 30),0:PAD:LB"
 s="$s,0:PAD:START$(wf race_menu 30)$(shot pause),0:PAD:UP,0:PAD:A$(wf yes_no 30)$(shot end_game),0:PAD:LEFT,0:PAD:A"
 # the results, the after race screen, Control Central again (its car mark comes again), B to Game Mode, B and the box, Yes
 s="$s$(wf results=segment 60),0:PAD:A$(wf screen=after_race 30),0:PAD:A$(wf car=6 30),0:PAD:B$(wf screen=game_mode 30)"
-# Game Mode: Down to Multiplayer, A (the name box again: A types, Start takes), Right to Join a race, A; the form's type goes to Internet (Right), Down to its Key row, A opens the key box with the letters keyboard: A types, B cancels; B leaves the form, B the network screen
-s="$s,0:PAD:DOWN,0:PAD:A$(wf screen=name_box 30),0:PAD:A,0:PAD:START$(wf screen=network 30),0:PAD:RIGHT,0:PAD:A$(wf screen=join 30)"
-s="$s,0:PAD:RIGHT,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf dialog=key 30),0:PAD:A$(shot key_box),0:PAD:B$(wf join_edit_done 30),0:PAD:B$(wf screen=network 30)$(wf "keys_up screen=network" 30),0:PAD:B"
-# Game Mode goes on in the same call (no new mark): a pause, then B and the box, Yes
-s="$s,1500:PAD:B$(wf yes_no 30),0:PAD:LEFT,0:PAD:A"
+# Game Mode: Down to Multiplayer, A (the name box again: it opens on OK, A takes the name), Right to Join a race, A; the form's type goes to Internet (Right), Down to its Key row, A opens the key box with the letters keyboard: A types, Up and Right reach the Cancel cell, A cancels; B leaves the form, B the network screen
+s="$s,0:PAD:DOWN,0:PAD:A$(wf screen=name_box 30),0:PAD:A$(wf screen=network 30),0:PAD:RIGHT,0:PAD:A$(wf screen=join 30)"
+s="$s,0:PAD:RIGHT,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf dialog=key 30),0:PAD:A$(shot key_box),0:PAD:UP,0:PAD:RIGHT,0:PAD:A$(wf join_edit_done 30),0:PAD:B$(wf screen=network 30)$(wf "keys_up screen=network" 30),0:PAD:B"
+# Game Mode goes on in the same call: it takes keys again at its armed mark, then B and the box, Yes
+s="$s$(wf game_mode=armed 30),0:PAD:B$(wf yes_no 30),0:PAD:LEFT,0:PAD:A"
 
 mkdir -p "$work/user"
 printf 'profile=restomod\n' >"$work/user/port.cfg"
