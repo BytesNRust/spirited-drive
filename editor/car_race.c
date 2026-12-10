@@ -1,5 +1,7 @@
 #include "car_race.h"
 
+#include "drive_session.h"
+
 #include "formats/car_paint.h"
 #include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
@@ -194,7 +196,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
     if (s->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(s->car->model) < 0) return refuse(why, why_cap, "%s is not a car you drive", s->car->label);
     if (s->photo_ticks > 0) return refuse(why, why_cap, "a test drive has no photo");
     int ok = add_arg(out, "%s", s->game) && add_arg(out, "--data") && add_arg(out, "%s", s->cd) && add_arg(out, "--user") && add_arg(out, "%s", s->user) &&
-             add_arg(out, "--mods") && add_arg(out, "%s/mods/%s", s->user, s->piece) && add_arg(out, "--drive") && add_arg(out, "%s", s->piece) &&
+             add_arg(out, "--drive") && add_arg(out, "%s", s->piece) &&
              add_arg(out, "--car") && add_arg(out, "%d", car_race_menu_pick(s->car->model)) && add_arg(out, "--type") && add_arg(out, "0");
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
@@ -1095,7 +1097,9 @@ static void install_step(RaceJob *j)
     if (j->install.run.stopped) { finish(j, 0, "Stopped while the game installed %s.", j->piece); return; }
     if (!j->install.ok) { finish(j, 0, "The game did not install %s: %s. Its output is in the log.", j->piece, j->install.why); return; }
     j->state = RACE_JOB_RACE;
-    if (!launch(j, why, sizeof why)) finish(j, 0, "%s", why);
+    DriveSession session;   /* the piece the installer put in the scratch folder, named by the edition the game starts with */
+    memset(&session, 0, sizeof session);
+    if (!drive_session_add_track(&session, j->piece, why, sizeof why) || !drive_session_write(j->own[3], &session, why, sizeof why) || !launch(j, why, sizeof why)) finish(j, 0, "%s", why);
 }
 
 int car_race_installing(const RaceJob *j)
