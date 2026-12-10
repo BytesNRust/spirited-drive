@@ -600,7 +600,7 @@ static void test_a_tunnel_mouth_gradient(void)
     /* the slots are numbered by depth, and are the gradient's ids */
     CHECK(l->tone_id[100] < l->tone_id[101] && l->tone_id[101] < l->tone_id[102] && l->tone_id[102] > 0);
     CHECK((track_node_light_gradient_ids(l) & ((1u << l->tone_id[100]) | (1u << l->tone_id[101]) | (1u << l->tone_id[102]) | (1u << l->tone_id[500]) | (1u << l->tone_id[501]))) == ((1u << l->tone_id[100]) | (1u << l->tone_id[101]) | (1u << l->tone_id[102]) | (1u << l->tone_id[500]) | (1u << l->tone_id[501])));
-    /* the open road before each mouth and past the other end: N outer steps (look 3), the share of the way to the tunnel's road surface and the colour's blend rising toward the mouth, the same at both ends; nodes
+    /* the open road before each mouth and past the other end: N outer steps (look 3), the share of the way to the tunnel's road surface rising toward the mouth and the blend 1 % (the open road's own look), the same at both ends; nodes
      * past them, a straight cut's and a hall's: nothing */
     for (uint32_t e = 1; e <= 3; e++) {
         const TrackNodeLightTone *const t = &l->tone[l->tone_id[100 - e] - 1];

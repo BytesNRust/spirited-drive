@@ -229,7 +229,7 @@ static int gradient_steps(TrackLightTweaks *tweaks, int *bad_line)
         }
     }
     const char *const outer_off = getenv("TNFS_GRADIENT_OUTER");   /* dev: 0 the gradient is inside the tunnel only, as it was (an A/B override for before / after pictures) */
-    for (int g = 0; g < tweaks->gradient_count && !(outer_off != NULL && outer_off[0] == '0' && outer_off[1] == '\0'); g++) {   /* and the open road beside each mouth: e nodes out, step N + 1 - e of N + 1 of the way for the road's light, a share of that for the colour (rising to the mouth, below the first inner step's) */
+    for (int g = 0; g < tweaks->gradient_count && !(outer_off != NULL && outer_off[0] == '0' && outer_off[1] == '\0'); g++) {   /* and the open road beside each mouth: e nodes out, a slot that only marks the node (look 3, blend 1 %: the open road's own look) with the share of the way to the tunnel's road surface for the asphalt darkening, N + 1 - e of N + 1 */
         const TrackLightGradient *const gr = &tweaks->gradients[g];
         for (int e = 1; e <= gr->nodes; e++)
             for (int end = 0; end < 2; end++) {
