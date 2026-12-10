@@ -95,3 +95,7 @@ instead of the original track's.) What the window has, top to bottom:
 
 The live mode `light_edit=1` in `port.cfg` (or `TNFS_LIGHT_EDIT=1`) shows in a race the node the car is at and the values there; **F10** holds the race where it is, and saving the light file in the folder given as
 `--mods` makes the race read it again (that run keeps no records and no replays: a tunnel fact changes the grip).
+
+### Files from before the open-tunnel scale
+
+A file made before the tunnels followed the open road has its `tunnel_look` Light words in percent of full light (row 255). Run `python3 tools/light_tunnel_scale.py FILE...` once on such a file before it goes into `data/track_light/` (it multiplies each Light word by 100/255 and adds a marker line, `# tunnel looks: percent of the open road`, which stops a second run). A file with the marker is already in the new scale.
