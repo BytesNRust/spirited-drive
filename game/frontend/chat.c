@@ -1,4 +1,5 @@
 #include "game/frontend/chat.h"
+#include "game/frontend/pad_keyboard_input.h"
 
 #include <string.h>
 
@@ -35,6 +36,9 @@ typedef struct Chat {
     uint8_t store[SLACK + CHAT_MESSAGE + SLACK];
     uint8_t *message;       /* esp + 0x300 */
     uint8_t rgb[CHAT_PALETTE];  /* esp + 0 */
+    PadKb kb;               /* port: the pad keyboard, while kb_on */
+    PadKbInput kb_in;
+    int kb_on;
 } Chat;
 
 /* a byte of a typed line, written only within the store */
@@ -282,17 +286,41 @@ static void take(Chat *c, uint32_t key, const ChatState *st, const ChatOps *o)
     o->ticks(o->ctx);
 }
 
+/* port: the key the pad keyboard's event stands for (the keyboard's own codes) */
+static int32_t pad_key(PadKbEvent e)
+{
+    switch (e.kind) {
+    case PADKB_CHAR: return e.cp;
+    case PADKB_BACKSPACE: return BACKSPACE;
+    case PADKB_ENTER: return ENTER;
+    case PADKB_ESCAPE: return ESCAPE;
+    default: return 0;
+    }
+}
+
+/* port: the pad's buttons for the keyboard; a move or a flipped case is drawn */
+static int32_t pad_poll(Chat *c, const ChatOps *o)
+{
+    const int was_shift = c->kb.shift;
+    const PadKbPoll p = padkb_poll(&c->kb, &c->kb_in, o->pad_kb->pad_mask(o->ctx), o->pad_kb->now_ms(o->ctx));
+    if (p.moved || c->kb.shift != was_shift) c->redraw++;
+    return pad_key(p.event);
+}
+
 /* the keys until none is left (the original's last key, esp + 0x414, is only ever 0) */
 static int32_t keys(Chat *c, const ChatState *st, const ChatOps *o)
 {
     for (;;) {
         int32_t key = o->key_read(o->ctx);
+        int from_pad = 0;
+        if (key != 0 && c->kb_on) c->kb_on = 0, c->redraw++;   /* port: a key pressed: the keyboard goes */
+        else if (key == 0 && c->kb_on) key = pad_poll(c, o), from_pad = key != 0;
         if (key == 0 && o->joystick_poll(o->ctx) == 0) return key;
         if (c->quit) return key;
         if (key == 0) {
             key = *st->joystick_key != 0 ? *st->joystick_key : *st->joystick_key2;
             if (key == SPACE) key = ESCAPE;
-        } else if (*st->german && (key == SPACE || key == BACKSPACE)) {
+        } else if (!from_pad && *st->german && (key == SPACE || key == BACKSPACE)) {
             o->key_read(o->ctx);
         }
         if (key == 0) return key;
@@ -343,6 +371,12 @@ void chat_screen(ChatState *st, const ChatOps *o)
     Chat *c = &chat;
     c->message = c->store + SLACK;
     chat_open(c, st, o);
+    if (o->pad_kb != NULL && o->pad_kb->active(o->ctx)) {   /* port: the pad keyboard, when the last input was a pad's */
+        padkb_open(&c->kb, PADKB_NAME, 0);
+        padkb_input_open(&c->kb_in, o->pad_kb->pad_mask(o->ctx));
+        c->kb_on = 1;
+        c->redraw++;
+    }
     while (!c->quit && *st->link_lost == 0) {
         o->link_service(o->ctx);
         follow(c, st, o);
@@ -353,6 +387,7 @@ void chat_screen(ChatState *st, const ChatOps *o)
             o->surface_lock(o->ctx);
             o->lock(o->ctx);
             o->blit_word(o->ctx, o->picture_shape(o->ctx, *st->screen));
+            if (c->kb_on) o->pad_kb->draw(o->ctx, &c->kb);
             o->pointer_show(o->ctx);
             c->redraw = 0;
         }

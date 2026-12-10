@@ -1,6 +1,7 @@
 /* Control Central's glue for the saved games, the replays and the menus after a race and between segments (split from central_glue.c). */
 #include "game/sys/usage_counts.h"
 #include "game/frontend/central_glue_private.h"
+#include "game/frontend/pad_keyboard_glue.h"
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/unlock_level.h"
 #include "game/sys/edition_file.h"
@@ -237,6 +238,9 @@ static void chat_in(void *ctx, int32_t link, const uint8_t *message, int32_t siz
     link_chat_in((uint32_t)link, message);
 }
 
+/* port (pad-only play): the pad keyboard under the chat's lines */
+static const ChatPadKb CHAT_PAD_KB = { pad_kb_glue_active, pad_kb_glue_mask, pad_kb_glue_now, pad_kb_glue_draw };
+
 /* 0040a5d8 on the link game's lines */
 void cg_chat(void *ctx)
 {
@@ -245,7 +249,7 @@ void cg_chat(void *ctx)
         buttons, fade_in, nothing, styles, picture_new, grab, glue_drain, keys_pending, music, nothing, move_to, mark,
         cg_net_service, in_rect, sound, lines_free, style, restore, shadowed, show_at, pump, lines_done, cg_key_read,
         no_joystick, width, click, ticks, chat_send, chat_in, select_default, nothing, chat_shown, buttons, picture_free, nothing,
-        fade_out, free_handle_inverse, free_bank, NULL };
+        fade_out, free_handle_inverse, free_bank, NULL, &CHAT_PAD_KB };
     static const uint32_t lines_lock = 0;
     static const int32_t no_key = 0;
     const int16_t german = (int16_t)resource_german();
