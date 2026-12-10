@@ -88,7 +88,8 @@ typedef struct {
     int photo_ticks;         /* > 0: headless, the frame after that many ticks in `shot`; 0: a race in a window */
     const char *shot;
     const char *track_mods;  /* an installed track's folder (<player>/mods/<id>): `track` is its id, the game gets --mods of it, and it is no stage (no traffic); NULL or "" for a track of the table */
-    const char *piece;       /* a track piece's id: Test drive of the track editor, a time trial on it (`track` and `project` unused); NULL for a car's race */
+    const char *piece;       /* a track piece's id: Test drive of the track editor, a time trial on it (`project` unused; `track` unused too); NULL for a car's race */
+    const char *car_piece;   /* a car piece's id: Test drive with the workspace's own car (--car <id>; `car` unused). With no `piece` the track is `track`, a stem of the game's list */
 } RaceSetup;
 
 typedef struct {
@@ -217,6 +218,12 @@ typedef struct {
     char piece_line[200];            /* that line of the game's log */
     int piece_polls;                 /* polls since the game's log was last read */
     InstallJob install;              /* Test drive: the game's installer, before the game runs (RACE_JOB_INSTALL) */
+    int drive;                       /* a Test drive of pieces (car_race_start_drive, car_race_start_pieces): its end says what the game took */
+    char car_piece[64];              /* Test drive with an own car: its id ("" for none) */
+    int car_piece_n;                 /* the game's log on it: the car number it took, -1 refused, 0 not said yet */
+    char car_piece_line[200];
+    struct { char zip[EXPORT_PATH], id[64]; int car; } queue[2];   /* the pieces the installer puts in the scratch folder, one after the other: the track's first */
+    int queue_n, queue_at;
 } RaceJob;
 
 /* Starts Test in race (a race in the game's window) or Race photo (headless, then the picture in job->photo) of `car` from `project`. `game` and `cd` are the game's
@@ -236,6 +243,18 @@ int car_race_start_photo(RaceJob *job, const char *game, const char *cd, const c
 int car_race_piece_id_ok(const char *id);   /* a piece's id the test drive takes: a folder name of letters, digits, '-' and '_' */
 int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const char *zip, const char *piece, const ExportCar *car, const RaceLook *look,
                          char *why, size_t why_cap);
+/* The pieces of one Test drive of the workspace's own work (Studio M3): an own track (zip and id) or one of the game's (stem of the list), an own car (zip and id) or one of the
+ * game's (a drivable car of the menu). At least one is an own piece; each side takes one kind only. */
+typedef struct {
+    const char *track_zip, *track_id, *track_stem;
+    const char *car_zip, *car_id;
+    const ExportCar *car;
+} DrivePieces;
+/* Starts Test drive of those pieces: a scratch player folder with the Restomod look, the own pieces installed by the game's installer (the track's first), the edition Studio test
+ * naming them, then the game on them as a time trial (--drive, --car). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,
+ * 0 with `why`; an install that fails ends the job, its summary saying why. */
+int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const DrivePieces *pieces, const RaceLook *look, char *why, size_t why_cap);
+
 /* the job is installing the piece (before the game runs) */
 int car_race_installing(const RaceJob *job);
 /* the car the game's car menu has at `pick` (0..7, its order; 11 the Warrior), NULL for a number with no car */
