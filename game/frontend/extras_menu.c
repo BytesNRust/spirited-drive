@@ -203,9 +203,19 @@ static void host_value(const ExtrasMenuOps *o, int page, int row, char out[16])
     else snprintf(out, 16, "Host's");
 }
 
+/* port (owner 2026-12-10): Start Screen's values go Single player, Multiplayer, Game Mode (the file's names are unchanged) */
+static const StartScreen START_ORDER[3] = { START_CENTRAL, START_NETWORK, START_GAME_MODE };
+
+static StartScreen start_stepped(StartScreen now, int step)
+{
+    int at = 0;
+    while (at < 3 && START_ORDER[at] != now) at++;
+    return START_ORDER[(at + step + 3) % 3];
+}
+
 static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16])
 {
-    static const char *const START[3] = { "Game Mode", "Network", "Control Central" };
+    static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
     static const char *const DASH_BOX[3] = { "Map", "Gear lever", "Hidden" };
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
@@ -400,7 +410,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
         const int to = (sharing_of(e) + step + 3) % 3;
         e->update_check = to > 0, e->usage_data = to == 2;
     } else {
-        e->start = (StartScreen)((e->start + step + 3) % 3);
+        e->start = start_stepped(e->start, step);
     }
     p->redraw = 1;
     o->sound(o->ctx, CHOSEN);

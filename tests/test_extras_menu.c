@@ -68,6 +68,25 @@ static void test_page_two_switches_saved(void)
     CHECK_EQ_INT((int)r.fake.saved.start, START_GAME_MODE);
 }
 
+/* port (owner 2026-12-10): Start Screen's values are Single player, Multiplayer and Game Mode, in that order (the file's names stay central, network, game_mode) */
+static void test_start_screen_values(void)
+{
+    static const struct { int rights; const char *word; StartScreen saved; } CASES[] = {
+        { 1, "Multiplayer", START_NETWORK }, { 2, "Single player", START_CENTRAL }, { 0, "Game Mode", START_GAME_MODE } };
+    for (int c = 0; c < 3; c++) {
+        Rig r;
+        int keys[48];
+        int n = keys_to_row(keys, ROW_START);
+        for (int i = 0; i < CASES[c].rights; i++) keys[n++] = LEFT;
+        n = downs(keys, n, downs_to_done(ROW_START));
+        keys[n++] = ENTER;
+        setup(&r);
+        run(&r, keys, n);
+        CHECK_EQ_INT((int)r.fake.saved.start, (int)CASES[c].saved);
+        if (CASES[c].rights > 0) CHECK(shown(&r.fake, CASES[c].word));
+    }
+}
+
 /* Unlock Level 1 or more gives the Warrior as the exe does (extras_apply.c's settle): the row shows that, dimmed and
  * with its reason, and a toggle does not turn it off behind the player's back */
 static void test_warrior_row_is_fixed_by_the_level(void)
@@ -940,6 +959,7 @@ int main(void)
     test_warrior_row_is_fixed_by_the_level();
     test_warrior_row_toggles_at_level_zero();
     test_page_two_switches_saved();
+    test_start_screen_values();
     test_the_graphics_settings_are_gone();
     test_page_one_has_nine_rows();
     test_page_two_has_ten_rows();
