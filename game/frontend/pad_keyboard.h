@@ -30,9 +30,14 @@ typedef enum { PADKB_NO_DIRECTION, PADKB_LEFT, PADKB_RIGHT, PADKB_UP, PADKB_DOWN
 
 enum { PADKB_REPEAT_DELAY_MS = 300, PADKB_REPEAT_MS = 60 };   /* a held direction: the first repeat after the delay, then every REPEAT */
 
+/* The row under the grid holds the buttons a pad with only "type" and "delete" lacks, as cells: Space and Shift (names), OK and Cancel. The cursor
+ * reaches it with Up from the top row or Down from the last (row PADKB_ACTION_ROW; its col counts the actions, not the grid's columns). */
+enum { PADKB_ACTION_ROW = 4 };
+typedef enum { PADKB_ACT_SPACE, PADKB_ACT_SHIFT, PADKB_ACT_OK, PADKB_ACT_CANCEL } PadKbAction;
+
 typedef struct {
     PadKbMode mode;
-    int col, row;      /* the cursor: always on a cell with a character */
+    int col, row;      /* the cursor: always on a cell with a character, or on an action (row PADKB_ACTION_ROW) */
     int shift;         /* capitals (names only) */
     int auto_shift;    /* the shift is the automatic capital of an empty field: used up by the first character */
     PadKbDirection held;
@@ -44,6 +49,9 @@ void padkb_open(PadKb *k, PadKbMode mode, int text_len);
 
 int padkb_cols(const PadKb *k);
 int padkb_rows(const PadKb *k);
+/* The cells of the action row (4 in a name: Space, Shift, OK, Cancel; 2 elsewhere: OK, Cancel) and the one at `i`. */
+int padkb_actions(const PadKb *k);
+PadKbAction padkb_action(const PadKb *k, int i);
 /* The character of a cell as it is typed now (case included); 0 for a blank cell. */
 int padkb_cell(const PadKb *k, int col, int row);
 
@@ -53,7 +61,7 @@ void padkb_move(PadKb *k, int dx, int dy);
  * PADKB_REPEAT_MS. 1 when the cursor moved. */
 int padkb_hold(PadKb *k, PadKbDirection dir, uint32_t now_ms);
 
-/* A button pressed: A types the cell under the cursor, X deletes, Y types a space (not in an address or a key), Start is Enter, B and Back are
+/* A button pressed: A types the cell under the cursor (on the action row, does what the cell says), X deletes, Y types a space (not in an address or a key), Start is Enter, B and Back are
  * Escape, LB and RB move the text's cursor, LT and RT flip the case (names only). */
 PadKbEvent padkb_button(PadKb *k, PadKbButton button);
 

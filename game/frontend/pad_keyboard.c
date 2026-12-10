@@ -26,17 +26,57 @@ void padkb_open(PadKb *k, PadKbMode mode, int text_len)
 int padkb_cols(const PadKb *k) { return GRIDS[k->mode].cols; }
 int padkb_rows(const PadKb *k) { (void)k; return ROWS; }
 
+static const PadKbAction NAME_ACTIONS[] = { PADKB_ACT_SPACE, PADKB_ACT_SHIFT, PADKB_ACT_OK, PADKB_ACT_CANCEL };
+static const PadKbAction FIELD_ACTIONS[] = { PADKB_ACT_OK, PADKB_ACT_CANCEL };
+
+int padkb_actions(const PadKb *k) { return k->mode == PADKB_NAME ? 4 : 2; }
+PadKbAction padkb_action(const PadKb *k, int i) { return k->mode == PADKB_NAME ? NAME_ACTIONS[i] : FIELD_ACTIONS[i]; }
+
 int padkb_cell(const PadKb *k, int col, int row)
 {
+    if (row >= ROWS) return 0;
     const int c = GRIDS[k->mode].cell[row][col];
     if (c >= 'A' && c <= 'Z' && k->mode == PADKB_NAME && !k->shift) return c + ('a' - 'A');
     return c;
+}
+
+/* between the grid's columns and the actions under it: the action at the same place along the row, and the column under an action's middle */
+static int action_under(const PadKb *k, int col) { return col * padkb_actions(k) / padkb_cols(k); }
+static int column_over(const PadKb *k, int action)
+{
+    const int cols = padkb_cols(k);
+    int col = (action * cols + cols / 2) / padkb_actions(k);
+    while (col > 0 && GRIDS[k->mode].cell[ROWS - 1][col] == 0) col--;   /* the key grid's last row is short */
+    return col;
+}
+
+static void move_in_actions(PadKb *k, int dx, int dy)
+{
+    const int n = padkb_actions(k);
+    if (dy > 0) {
+        k->row = 0, k->col = column_over(k, k->col);
+        if (GRIDS[k->mode].cell[0][k->col] == 0) k->col = 0;
+        return;
+    }
+    if (dy < 0) {
+        k->row = ROWS - 1, k->col = column_over(k, k->col);
+        return;
+    }
+    k->col = (k->col + dx + n) % n;
 }
 
 void padkb_move(PadKb *k, int dx, int dy)
 {
     const int cols = padkb_cols(k);
     int col = k->col, row = k->row;
+    if (row == PADKB_ACTION_ROW) {
+        move_in_actions(k, dx, dy);
+        return;
+    }
+    if ((dy > 0 && row == ROWS - 1) || (dy < 0 && row == 0)) {   /* off the grid's edge: onto the actions */
+        k->col = action_under(k, col), k->row = PADKB_ACTION_ROW;
+        return;
+    }
     for (int tries = 0; tries < cols * ROWS; tries++) {   /* past the blank cells, which a grid never fills in a line */
         col = (col + dx + cols) % cols;
         row = (row + dy + ROWS) % ROWS;
@@ -74,11 +114,25 @@ int padkb_hold(PadKb *k, PadKbDirection dir, uint32_t now_ms)
     return 1;
 }
 
+/* what a cell of the action row says */
+static PadKbEvent act(PadKb *k, PadKbAction a)
+{
+    PadKbEvent e = { PADKB_NONE, 0 };
+    switch (a) {
+    case PADKB_ACT_SPACE: e.kind = PADKB_CHAR, e.cp = ' '; break;
+    case PADKB_ACT_SHIFT: k->shift = !k->shift, k->auto_shift = 0; break;
+    case PADKB_ACT_OK: e.kind = PADKB_ENTER; break;
+    case PADKB_ACT_CANCEL: e.kind = PADKB_ESCAPE; break;
+    }
+    return e;
+}
+
 PadKbEvent padkb_button(PadKb *k, PadKbButton button)
 {
     PadKbEvent e = { PADKB_NONE, 0 };
     switch (button) {
     case PADKB_BTN_A:
+        if (k->row == PADKB_ACTION_ROW) return act(k, padkb_action(k, k->col));
         e.kind = PADKB_CHAR, e.cp = padkb_cell(k, k->col, k->row);
         if (k->auto_shift) k->shift = 0, k->auto_shift = 0;   /* the capital of an empty field is for its first letter */
         break;

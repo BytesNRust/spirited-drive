@@ -7,7 +7,7 @@
 
 enum {
     PADKB_SCREEN_W = 640, PADKB_SCREEN_H = 480,
-    PADKB_CELL_W = 46, PADKB_CELL_H = 28,
+    PADKB_CELL_W = 46, PADKB_CELL_H = 24,   /* the action row under the four rows of keys has the cells' height */
     PADKB_PANEL_PAD = 10,        /* the panel's blank border around the grid */
     PADKB_FOOT_GAP = 10,         /* the blank between the last row of keys and the footer line */
     PADKB_FOOT_H = 24,           /* the footer line under the grid */
