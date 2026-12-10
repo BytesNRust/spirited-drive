@@ -9,6 +9,7 @@ enum {
     PADKB_SCREEN_W = 640, PADKB_SCREEN_H = 480,
     PADKB_CELL_W = 46, PADKB_CELL_H = 28,
     PADKB_PANEL_PAD = 10,        /* the panel's blank border around the grid */
+    PADKB_FOOT_GAP = 10,         /* the blank between the last row of keys and the footer line */
     PADKB_FOOT_H = 24,           /* the footer line under the grid */
     PADKB_FOOT_MIN_W = 460,      /* the panel is never narrower than its footer's text (the address grid is only 3 columns) */
     PADKB_TOP = 296,             /* the panel's top: under the name box (190..290) and the join form's fields */

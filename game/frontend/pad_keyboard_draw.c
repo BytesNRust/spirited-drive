@@ -6,13 +6,13 @@ PadKbGeom padkb_geom(const PadKb *k)
     const int grid_w = padkb_cols(k) * PADKB_CELL_W, grid_h = padkb_rows(k) * PADKB_CELL_H;
     const int inner_w = grid_w > PADKB_FOOT_MIN_W ? grid_w : PADKB_FOOT_MIN_W;
     g.panel_w = inner_w + 2 * PADKB_PANEL_PAD;
-    g.panel_h = grid_h + PADKB_FOOT_H + 2 * PADKB_PANEL_PAD;
+    g.panel_h = grid_h + PADKB_FOOT_GAP + PADKB_FOOT_H + 2 * PADKB_PANEL_PAD;
     g.panel_x = (PADKB_SCREEN_W - g.panel_w) / 2;
     g.panel_y = PADKB_TOP;
     g.grid_x = (PADKB_SCREEN_W - grid_w) / 2;
     g.grid_y = g.panel_y + PADKB_PANEL_PAD;
     g.foot_cx = PADKB_SCREEN_W / 2;
-    g.foot_y = g.grid_y + grid_h;
+    g.foot_y = g.grid_y + grid_h + PADKB_FOOT_GAP;
     return g;
 }
 
