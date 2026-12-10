@@ -62,6 +62,16 @@ static void test_every_mode_fits_the_screen_under_the_name_box_and_is_centred(vo
     }
 }
 
+static void test_the_footer_stands_clear_of_the_last_row_of_keys_in_every_mode(void)
+{
+    for (PadKbMode m = PADKB_NAME; m <= PADKB_KEY; m++) {
+        PadKb k;
+        padkb_open(&k, m, 0);
+        const PadKbGeom g = padkb_geom(&k);
+        CHECK(g.foot_y - (g.grid_y + padkb_rows(&k) * PADKB_CELL_H) >= PADKB_FOOT_GAP);
+    }
+}
+
 static void test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer(void)
 {
     const Rec r = draw(PADKB_NAME, 0);
@@ -93,7 +103,7 @@ static void test_no_two_cells_overlap_and_all_lie_in_the_panel(void)
     const Rec r = draw(PADKB_NAME, 0);
     for (int i = 0; i < r.cells; i++) {
         CHECK(r.cx[i] >= r.px && r.cx[i] + PADKB_CELL_W <= r.px + r.pw);
-        CHECK(r.cy[i] >= r.py && r.cy[i] + PADKB_CELL_H <= r.py + r.ph - PADKB_FOOT_H);
+        CHECK(r.cy[i] >= r.py && r.cy[i] + PADKB_CELL_H <= r.py + r.ph - PADKB_FOOT_H - PADKB_FOOT_GAP);
         for (int j = i + 1; j < r.cells; j++)
             CHECK(r.cx[i] != r.cx[j] || r.cy[i] != r.cy[j]);
     }
@@ -102,6 +112,7 @@ static void test_no_two_cells_overlap_and_all_lie_in_the_panel(void)
 int main(void)
 {
     test_every_mode_fits_the_screen_under_the_name_box_and_is_centred();
+    test_the_footer_stands_clear_of_the_last_row_of_keys_in_every_mode();
     test_the_name_keyboard_draws_forty_cells_one_selected_and_its_footer();
     test_the_key_keyboard_leaves_its_blank_cells_out_and_has_no_case_hint();
     test_the_address_keyboard_is_twelve_cells();
