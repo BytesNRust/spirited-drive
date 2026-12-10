@@ -794,6 +794,9 @@ if(WIN32)   # the sockets and the adapters' list; BCryptGenRandom
 endif()
 add_library(tnfs_game INTERFACE)
 target_link_libraries(tnfs_game INTERFACE tnfs_game_logic tnfs_net_os)
+if(WIN32)   # timeBeginPeriod: game/platform/sdl3/platform_priority_sdl3.c is in every target that links the SDL3 platform
+    target_link_libraries(tnfs_game INTERFACE winmm)
+endif()
 # The boot picture's relief is relaxed in floating point at every start (boot_relief_ops.c): about 0.6 s in a release build, 6 s in an unoptimised sanitizer
 # build, and 25 s on a loaded test machine, before every walk's first screen. A sanitizer build optimises those two files and keeps their checks.
 if(CMAKE_C_FLAGS MATCHES "-fsanitize" AND NOT MSVC)
@@ -957,9 +960,6 @@ else()
     target_compile_definitions(tnfs PRIVATE TNFS_RELEASE_BUILD=1)   # update_sdl3.c: only a release build asks our API or sends it an event
 endif()
 target_link_libraries(tnfs PRIVATE tnfs_game)
-if(WIN32)   # timeBeginPeriod (game/platform/sdl3/platform_priority_sdl3.c)
-    target_link_libraries(tnfs PRIVATE winmm)
-endif()
 if(WIN32)   # the program's icon (Explorer, the taskbar) and its name (Task Manager, the file's properties): data/icon/spirited.ico and the version block as a resource. The project's languages are C only: without RC the .rc is not compiled and the exe has the system's default icon.
     enable_language(RC)
     set(TNFS_ICON_ICO "${CMAKE_SOURCE_DIR}/data/icon/spirited.ico")
