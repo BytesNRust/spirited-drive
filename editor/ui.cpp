@@ -2,6 +2,7 @@
 // the top view is viewport.cpp's.
 #include "status_bar.h"
 #include "project_bar.h"
+#include "step_nav.h"
 #include "ui.h"
 #include "track_undo.h"
 
@@ -71,6 +72,7 @@ static void settings_line(ImGuiContext *, ImGuiSettingsHandler *, void *, const 
     int pick = -1, view = 0;
     if (sscanf(line, "DriveCar=%d", &pick) == 1 && car_race_menu_car(pick) != nullptr) g_drive_read = pick;   // a number past the menu keeps the default
     if (strncmp(line, "Closed=", 7) == 0) panel_set_open(line + 7, false);
+    step_nav_ini_line(line);
     int light = NIGHT_LIGHT_DEFAULT;
     float tint[3] = { NIGHT_TINT_DEFAULT, NIGHT_TINT_DEFAULT, NIGHT_TINT_DEFAULT };
     night_pref_get(&light, tint);   // the light and tint so far: a line sets one of them, the other stays
@@ -89,10 +91,14 @@ static void settings_write(ImGuiContext *, ImGuiSettingsHandler *handler, ImGuiT
     float tint[3];
     const bool night = night_pref_get(&light, tint) != 0;
     const int view = light_photo_view_pref(), hud = light_photo_hud_pref();
-    if (pick < 0 && g_closed_n == 0 && !night && view == LIGHT_VIEW_DEFAULT && !hud) return;
+    if (pick < 0 && g_closed_n == 0 && step_nav_ini_count() == 0 && !night && view == LIGHT_VIEW_DEFAULT && !hud) return;
     out->appendf("[%s][Editor]\n", handler->TypeName);
     if (pick >= 0) out->appendf("DriveCar=%d\n", pick);
     for (int i = 0; i < g_closed_n; ++i) out->appendf("Closed=%s\n", g_closed[i]);
+    for (int i = 0; i < step_nav_ini_count(); ++i) {
+        char step[48];
+        out->appendf("Step=%s\n", step_nav_ini_at(i, step, sizeof step));
+    }
     if (night) out->appendf("NightLight=%d\nNightTint=%.3f,%.3f,%.3f\n", light, tint[0], tint[1], tint[2]);
     if (view != LIGHT_VIEW_DEFAULT) out->appendf("LightView=%d\n", view);
     if (hud) out->appendf("LightHud=1\n");
@@ -284,6 +290,7 @@ void ui_reset_layout(void)
         SDL_SetWindowPosition(g_win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     }
     g_closed_n = 0;   // Reset layout shows every panel again
+    step_nav_reset();   // and no step is the active one
     model_panel_reset_layout();
     g_reset_in = RESET_AFTER_FRAMES;
 }
@@ -817,6 +824,10 @@ void confirm_popup(App *a)
 }
 
 }   // namespace
+
+int ui_mode_panels(const App *a, const char *out[], int cap) { return mode_panels(a, out, cap); }
+
+void ui_panel_set_open(const char *name, int open) { panel_set_open(name, open != 0); }
 
 int ui_panel_toggle(const App *a, int index)
 {
