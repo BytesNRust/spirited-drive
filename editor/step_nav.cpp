@@ -168,7 +168,8 @@ void step_nav_print(const App *a)
 
 void step_nav_reapply(const App *a)
 {
-    const char *active = step_nav_active(a);
+    char active[STEP_NAME_MAX];
+    snprintf(active, sizeof active, "%s", step_nav_active(a));   // a copy: the name is the kept one's own storage, and keep() writes it (snprintf on its own buffer is undefined: glibc empties it)
     if (active[0] != '\0') step_nav_select(a, active);
 }
 
