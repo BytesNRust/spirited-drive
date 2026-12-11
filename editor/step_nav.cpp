@@ -39,7 +39,7 @@ struct Steps {
         s.why = "";
         int n = 0;
         for (const char *p : panels)
-            if (p != nullptr) s.panels[n++] = p;   // null: a panel this project has not got (a tweak's, in a car that is not one)
+            if (p != nullptr && n < PANELS_MAX - 1) s.panels[n++] = p;   // null: a panel this project has not got (a tweak's, in a car that is not one)
         s.panels[n] = nullptr;
         s.main_n = main_n < n ? main_n : n;
         s.side_n = main_n + side_n < n ? side_n : n - s.main_n;
@@ -244,7 +244,7 @@ void step_nav_layout(const App *a, unsigned int dock)
         const ImGuiID part = i < st->side_n - 1 ? ImGui::DockBuilderSplitNode(side, ImGuiDir_Up, 1.0f / static_cast<float>(st->side_n - i), nullptr, &side) : side;
         ImGui::DockBuilderDockWindow(st->panels[st->main_n + i], part);
     }
-    for (int i = st->main_n + st->side_n; st->panels[i] != nullptr; ++i) ImGui::DockBuilderDockWindow(st->panels[i], bottom);
+    for (int i = st->main_n + st->side_n; i < PANELS_MAX && st->panels[i] != nullptr; ++i) ImGui::DockBuilderDockWindow(st->panels[i], bottom);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);
     ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);
