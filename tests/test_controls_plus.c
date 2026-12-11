@@ -415,7 +415,7 @@ static void test_no_pad_waits_and_says_so(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    r.fake.deadline_calls = 10;
+    r.fake.deadline_calls = 11;
     r.finish = 1;
     run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0), NULL, 0);
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
