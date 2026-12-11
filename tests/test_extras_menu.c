@@ -9,9 +9,15 @@
 static void test_no_variant_rows(void)
 {
     Rig r;
-    const int keys[] = { ESCAPE };
+    int keys[16];
+    int n = 0;
+    keys[n++] = DOWN;
+    n = downs(keys, n, SCREEN_UNLOCKS);
+    keys[n++] = ENTER;
+    keys[n++] = ESCAPE;
     setup(&r);
-    run(&r, keys, 1);
+    r.unlock = 2;
+    run(&r, keys, n);
     CHECK(shown(&r.fake, "Lunar Springs Track"));
     CHECK(!shown(&r.fake, "Mirror track mode"));
     CHECK(!shown(&r.fake, "Rally track mode"));
@@ -33,18 +39,19 @@ static void test_escape_restores_input(void)
     CHECK_EQ_INT(r.e.turbo, 1);
 }
 
-/* Right on the last row (Cancel) turns to page 2: Down from the first switch round to Done, Right Cancel, Right page 2 */
-static void test_right_turns_to_page_two(void)
+/* a hub row opens its sub-screen: Driving shows its rows, with its name as the subtitle */
+static void test_a_hub_row_opens_its_screen(void)
 {
     Rig r;
     int keys[48];
-    int n = keys_to_row(keys, ROW_FIRST_P2);
+    int n = keys_to_row(keys, ROW_UNITS);
     keys[n++] = ESCAPE;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
-    CHECK(shown(&r.fake, "< 2/3 >"));
+    CHECK(shown(&r.fake, "Driving"));
     CHECK(shown(&r.fake, "Speed units"));
+    CHECK(!shown(&r.fake, "Explode mode"));
 }
 
 /* Warrior Player Car (CHEATS, page 1) and Start changed, Done saves them; Start Screen is the Miscellaneous row */
@@ -54,11 +61,12 @@ static void test_page_two_switches_saved(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_WARRIOR);                 /* Warrior Player Car */
     keys[n++] = ENTER;                                     /* on */
-    n = downs(keys, n, downs_to_done(ROW_WARRIOR));         /* page 1's Done */
-    keys[n++] = PAGE_DOWN;                                 /* page 2's first row */
-    keys[n++] = PAGE_DOWN;                                 /* and on to page 3's first row, Start Screen */
+    n = downs(keys, n, downs_to_done(ROW_WARRIOR));        /* the Cheats screen's Done */
+    keys[n++] = ENTER;                                     /* back at the hub, on Cheats */
+    n = downs(keys, n, SCREEN_MISC - SCREEN_CHEATS);       /* Miscellaneous */
+    keys[n++] = ENTER;                                     /* open, on its first row, Start Screen */
     for (int i = 0; i < 3; i++) keys[n++] = LEFT;          /* Start's three values, round back to Game Mode */
-    n = downs(keys, n, downs_to_done(ROW_START));          /* down to Done */
+    n = finish_downs(keys, n, ROW_START);          /* down to Done */
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -78,7 +86,7 @@ static void test_start_screen_values(void)
         int keys[48];
         int n = keys_to_row(keys, ROW_START);
         for (int i = 0; i < CASES[c].rights; i++) keys[n++] = LEFT;
-        n = downs(keys, n, downs_to_done(ROW_START));
+        n = finish_downs(keys, n, ROW_START);
         keys[n++] = ENTER;
         setup(&r);
         run(&r, keys, n);
@@ -96,7 +104,7 @@ static void test_warrior_row_is_fixed_by_the_level(void)
     hold_level(1);                                           /* the Warrior Player Car and Lunar Springs Track are held at level 1 */
     int n = keys_to_row(keys, ROW_NITRO);
     keys[n++] = SPACE;                                       /* tries to turn Nitro on: the keys went past the held rows, they are not under it */
-    n = downs(keys, n, downs_to_done(ROW_NITRO));
+    n = finish_downs(keys, n, ROW_NITRO);
     keys[n++] = ENTER;
     setup(&r);
     r.unlock = 1;
@@ -116,7 +124,7 @@ static void test_warrior_row_toggles_at_level_zero(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_WARRIOR);
     keys[n++] = SPACE;
-    n = downs(keys, n, downs_to_done(ROW_WARRIOR));
+    n = finish_downs(keys, n, ROW_WARRIOR);
     keys[n++] = ENTER;
     setup(&r);
     run(&r, keys, n);
@@ -132,7 +140,7 @@ static void test_the_graphics_settings_are_gone(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_MOVIES);
     keys[n++] = RIGHT;                                     /* off: no movies */
-    n = downs(keys, n, downs_to_done(ROW_MOVIES)), keys[n++] = ENTER;   /* down to Done, save */
+    n = finish_downs(keys, n, ROW_MOVIES), keys[n++] = ENTER;   /* down to Done, save */
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
@@ -143,28 +151,47 @@ static void test_the_graphics_settings_are_gone(void)
     CHECK_EQ_INT(r.fake.saved.no_movies, 1);
 }
 
-/* CHEATS and UNLOCKS & MODS on page 1: thirteen switches, Car Colours the last one. Walk the whole page down
- * and they are all of them */
-static void test_page_one_has_nine_rows(void)
+/* every switch is on one sub-screen and every sub-screen shows exactly its table's rows: open each, and the words are the rows' */
+static void test_every_screen_shows_its_rows(void)
+{
+    const char *const LABELS[EXTRAS_ROWS] = {
+        "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
+        "Unlock Level", "Car Colours", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
+        "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
+        "Restore profile defaults", "Statistics", "New usage ID" };
+    int seen[EXTRAS_ROWS] = { 0 };
+    for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {
+        Rig r;
+        int keys[48];
+        int n = keys_to_row(keys, EXTRAS_SCREEN[screen].rows[0]);
+        keys[n++] = ESCAPE;
+        setup(&r);
+        run(&r, keys, n);
+        CHECK(shown(&r.fake, EXTRAS_SCREEN[screen].name));
+        for (int i = 0; i < EXTRAS_SCREEN[screen].count; i++) {
+            const int row = EXTRAS_SCREEN[screen].rows[i];
+            CHECK(shown(&r.fake, LABELS[row]));
+            seen[row]++;
+        }
+    }
+    seen[ROW_LOG_FOLDER]++, seen[ROW_STAR]++, seen[ROW_RESET]++;   /* the hub's own */
+    for (int row = 0; row < EXTRAS_ROWS; row++) CHECK_EQ_INT(seen[row], 1);
+}
+
+/* the hub lists the five screens and the three actions, and no pager */
+static void test_the_hub_lists_screens_and_actions(void)
 {
     Rig r;
-    int keys[48];
-    int n = downs(keys, 0, 1 + free_on_page(0));           /* to the first row, then down to Done past the nine (the held Lunar Springs Track is passed) */
-    keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P1, 9);
+    const int keys[] = { IDLE, ESCAPE };
     setup(&r);
-    run(&r, keys, n);
-    CHECK(shown(&r.fake, "Explode mode"));
-    CHECK(shown(&r.fake, "Nitro mode"));
-    CHECK(shown(&r.fake, "Turbo mode"));
-    CHECK(shown(&r.fake, "Warrior Player Car"));
-    CHECK(shown(&r.fake, "Warrior Rival Car"));
-    CHECK(shown(&r.fake, "Lunar Springs Track"));
-    CHECK(shown(&r.fake, "Lunar Gravity"));
-    CHECK(shown(&r.fake, "Unlock Level"));
-    CHECK(!shown(&r.fake, "Time with variants"));
-    CHECK(shown(&r.fake, "Car Colours"));
-    CHECK_EQ_INT(r.fake.saves, 1);
+    run(&r, keys, 2);
+    for (int i = 0; i < EXTRAS_SCREENS; i++) CHECK(shown(&r.fake, EXTRAS_SCREEN[i].name));
+    CHECK(shown(&r.fake, "Open the log folder"));
+    CHECK(shown(&r.fake, "Star us on GitHub"));
+    CHECK(shown(&r.fake, "Restore profile defaults"));
+    CHECK(!shown(&r.fake, "< 1/3 >"));
+    CHECK(!shown(&r.fake, "Explode mode"));
 }
 
 /* port: Car Colours is the last row of Unlocks & mods (page 1): Enter turns it on, and Done saves it, the rest as it was */
@@ -174,7 +201,7 @@ static void test_second_livery_row_is_saved_on_done(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_EXTRA_LIVERY);
     keys[n++] = ENTER;                                     /* on */
-    n = downs(keys, n, downs_to_done(ROW_EXTRA_LIVERY));     /* down to Done */
+    n = finish_downs(keys, n, ROW_EXTRA_LIVERY);     /* down to Done */
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -184,40 +211,14 @@ static void test_second_livery_row_is_saved_on_done(void)
     CHECK_EQ_INT(r.fake.saved.no_movies, 0);
 }
 
-/* IN-RACE OPTIONS and MISCELLANEOUS on page 2: thirteen rows, Open the log folder the last of them. Walk the whole page down */
-static void test_page_two_has_ten_rows(void)
-{
-    Rig r;
-    int keys[48];
-    int n = keys_to_row(keys, ROW_FIRST_P2);
-    n = downs(keys, n, ROWS_P2);                           /* down to Done (the row past the eleven) */
-    keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P2, 10);
-    setup(&r);
-    run(&r, keys, n);
-    CHECK(shown(&r.fake, "Speed units"));
-    CHECK(shown(&r.fake, "No driving assists"));
-    CHECK(shown(&r.fake, "Bumper view mirror"));
-    CHECK(shown(&r.fake, "Exterior views police radar"));
-    CHECK(shown(&r.fake, "Replay cameras in race mode"));
-    CHECK(shown(&r.fake, "Rival car markers"));
-    CHECK(shown(&r.fake, "3D render stats"));
-    CHECK(shown(&r.fake, "Dash box"));
-    CHECK(shown(&r.fake, "360 Camera"));
-    CHECK(shown(&r.fake, "Difficulty"));
-    CHECK(!shown(&r.fake, "Start Screen"));   /* the Miscellaneous section is page 3's */
-    CHECK_EQ_INT(r.fake.saves, 1);
-}
-
 /* page 3 is the whole Miscellaneous section: Start Screen, Intro video, Open the log folder; then the statistics block */
 /* the radar's row has one name now: it shows in every outside view */
 static void test_the_radar_row_name(void)
 {
     Rig r;
     int keys[48];
-    int n = keys_to_row(keys, ROW_FIRST_P2);
-    n = downs(keys, n, ROWS_P2);
-    keys[n++] = ENTER;
+    int n = keys_to_row(keys, ROW_BUMPER_RADAR);
+    keys[n++] = ESCAPE;
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Exterior views police radar"));
@@ -231,8 +232,14 @@ static void walk_page(Rig *r, int page)
 {
     int keys[96];
     int n = 0;
-    if (page == 0) keys[n++] = DOWN;                        /* the first key lights the first row */
-    for (int i = 0; i < page; i++) keys[n++] = PAGE_DOWN;
+    keys[n++] = DOWN;                                       /* the first key lights the hub's first row */
+    if (page < 0) {                                         /* a hub action: the keys go round the hub */
+        n = downs(keys, n, EXTRAS_HUB_ROWS + 3);
+        run(r, keys, n);
+        return;
+    }
+    n = downs(keys, n, page);
+    keys[n++] = ENTER;                                      /* the sub-screen opens on its first free row */
     n = downs(keys, n, rows_of_page(page) + 3);
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     run(r, keys, n);
@@ -244,7 +251,7 @@ static void change_then_done(Rig *r, int row, int profile)
     int keys[64];
     int n = keys_to_row(keys, row);
     keys[n++] = RIGHT;
-    n = downs(keys, n, downs_to_done(row));
+    n = finish_downs(keys, n, row);
     keys[n++] = ENTER;
     setup(r);
     r->profile = profile;
@@ -306,7 +313,7 @@ static void test_a_hosts_game_holds_its_rows(void)
         hold_rows(HOST_HOLDS, (int)(sizeof HOST_HOLDS / sizeof HOST_HOLDS[0]));   /* what the host's rules carry: the keys go past it */
         int n = keys_to_row(keys, OWN[i]);
         keys[n++] = RIGHT;
-        n = downs(keys, n, downs_to_done(OWN[i]));
+        n = finish_downs(keys, n, OWN[i]);
         keys[n++] = ENTER;
         setup(&r);
         r.host_game = 1;
@@ -323,7 +330,7 @@ static void test_the_mode_holds_its_rows(void)
     static const int *const HELD_IN_STOCK = STOCK_HELD_ROWS;
     enum { HELD_IN_STOCK_COUNT = sizeof STOCK_HELD_ROWS / sizeof STOCK_HELD_ROWS[0] };
     static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_UNITS, ROW_STATISTICS };
-    for (int page = 0; page < 3; page++) {   /* the held rows of every page: dimmed, and no key stops on one */
+    for (int page = 0; page < EXTRAS_SCREENS; page++) {   /* the held rows of every screen: dimmed, and no key stops on one */
         Rig r;
         hold_stock(2, 0);
         setup(&r);
@@ -388,26 +395,22 @@ static void test_restore_takes_two_returns(void)
     CHECK_EQ_INT(r.fake.resets, 0);
 }
 
-static void test_page_three_is_miscellaneous(void)
+/* Miscellaneous holds the start screen, the intro video, the badges, the keyboard and the statistics block, and Done leaves it for the hub */
+static void test_miscellaneous_screen(void)
 {
     Rig r;
     int keys[48];
-    int n = keys_to_row(keys, ROW_FIRST_P3);
-    n = downs(keys, n, ROWS_P3);
-    keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P3, 9);
+    int n = keys_to_row(keys, ROW_START);
+    keys[n++] = ESCAPE;
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Miscellaneous"));
     CHECK(shown(&r.fake, "Start Screen"));
     CHECK(shown(&r.fake, "Intro video"));
-    CHECK(shown(&r.fake, "Updates and statistics"));
     CHECK(shown(&r.fake, "Statistics"));
-    CHECK(shown(&r.fake, "Open the log folder"));
-    CHECK(shown(&r.fake, "Star us on GitHub"));
-    CHECK(shown(&r.fake, "Restore profile defaults"));
+    CHECK(shown(&r.fake, "New usage ID"));
     CHECK(!shown(&r.fake, "Speed units"));
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK(!shown(&r.fake, "Open the log folder"));
 }
 
 /* port: the two race switches read On / Off from extras.cfg's values (the markers On by default, the overlay Off), and
@@ -418,7 +421,7 @@ static void test_race_switch_rows_save_with_done(void)
     int keys[48] = { 0 };
     int n = keys_to_row(keys, ROW_MARKERS);                /* Rival car markers, page 2 */
     keys[n++] = ENTER;                                     /* Car markers: On -> Off */
-    n = downs(keys, n, downs_to_done(ROW_MARKERS));        /* past 3D render stats and Dash box, down to Done */
+    n = finish_downs(keys, n, ROW_MARKERS);        /* past 3D render stats and Dash box, down to Done */
     keys[n++] = ENTER;
     setup(&r);
     run(&r, keys, n);
@@ -448,7 +451,7 @@ static void test_speed_units_row_reads_mph_in_english(void)
     CHECK(shown(&r.fake, "mph"));
     CHECK(!shown(&r.fake, "km/h"));
     CHECK_EQ_INT(style_in(&r.fake, "Speed units"), STYLE_YELLOW);   /* the selection is on it */
-    CHECK(y_in(&r.fake, "Speed units") < y_in(&r.fake, "3D render stats"));
+    CHECK(y_in(&r.fake, "Speed units") < y_in(&r.fake, "Difficulty"));
 }
 
 /* Enter on the units row, from the default, turns the English units to km/h, and Done saves that */
@@ -458,7 +461,7 @@ static void test_speed_units_toggle_saves_kmh(void)
     int keys[48] = { 0 };
     int n = keys_to_speed_units(keys);
     keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(ROW_UNITS));          /* down to Done */
+    n = finish_downs(keys, n, ROW_UNITS);          /* down to Done */
     keys[n++] = ENTER;
     setup(&r);
     run(&r, keys, n);
@@ -485,44 +488,22 @@ static void test_intro_video_reads_the_other_way(void)
     CHECK_EQ_INT(off, 0);
 }
 
-/* port (owner): Left and Right stay on the page's bottom row: Left on page 2's Done goes round to page 2's Cancel, which saves nothing,
- * and Left three times more comes back to Done, which saves */
-static int left_from_page_two_done(int lefts)
-{
-    Rig r;
-    int keys[48];
-    int n = keys_to_row(keys, ROW_FIRST_P2);               /* page 2, its first row */
-    n = downs(keys, n, ROWS_P2);                           /* page 2's Done */
-    for (int i = 0; i < lefts; i++) keys[n++] = LEFT;
-    keys[n++] = ENTER;
-    CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
-    setup(&r);
-    run(&r, keys, n);
-    CHECK(shown(&r.fake, "< 2/3 >"));
-    return r.fake.saves;
-}
-
-static void test_left_on_page_two_done_goes_round(void)
-{
-    CHECK_EQ_INT(left_from_page_two_done(1), 0);   /* Cancel */
-    CHECK_EQ_INT(left_from_page_two_done(4), 1);   /* Cancel, the right triangle, the left one, Done */
-}
-
-/* Up from Cancel is the indicator's triangles, then Done, then the last row (New usage ID), and the one over it Statistics */
+/* Up from Cancel is Done, then the last row (New usage ID), and the one over it Statistics */
 static void test_up_from_cancel_reaches_the_last_switch(void)
 {
     Rig r;
     int keys[48];
-    int n = keys_to_row(keys, ROW_FIRST_P3);               /* page 3, its first row */
-    n = downs(keys, n, ROWS_P3);                           /* page 3's Done */
-    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* page 3's triangles, then Cancel */
-    keys[n++] = UP, keys[n++] = UP;                        /* the right triangle, the left one */
+    int n = keys_to_row(keys, ROW_START);                  /* Miscellaneous, its first row */
+    n = downs(keys, n, EXTRAS_SCREEN[SCREEN_MISC].count);  /* its Done */
+    keys[n++] = RIGHT;                                     /* Cancel */
     keys[n++] = UP;                                        /* Done */
     keys[n++] = UP;                                        /* New usage ID, the last row */
     keys[n++] = UP;                                        /* Statistics */
     keys[n++] = LEFT;                                      /* Only updates to Off */
     keys[n++] = DOWN;                                      /* New usage ID */
     keys[n++] = DOWN;                                      /* Done */
+    keys[n++] = ENTER;                                     /* back at the hub, on Miscellaneous */
+    n = downs(keys, n, EXTRAS_HUB_ROWS - SCREEN_MISC);     /* the hub's Done */
     keys[n++] = ENTER;                                     /* save */
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -531,13 +512,13 @@ static void test_up_from_cancel_reaches_the_last_switch(void)
     CHECK_EQ_INT(r.fake.saved.update_check, 0);
 }
 
-/* the Done/Cancel walk: Right from Done is Cancel, as it was before the regrouping, and Cancel saves nothing */
+/* the hub's Done and Cancel: Right from Done is Cancel, and Cancel saves nothing */
 static void test_right_from_done_reaches_cancel(void)
 {
     Rig r;
     int keys[48];
-    int n = downs(keys, 0, ROWS_P1);                       /* the first row, then Done (Lunar Springs Track is held at level 0) */
-    keys[n++] = RIGHT, keys[n++] = RIGHT, keys[n++] = RIGHT;   /* the left triangle, the right one, Cancel */
+    int n = downs(keys, 0, 1 + EXTRAS_HUB_ROWS);           /* the first row, then Done */
+    keys[n++] = RIGHT;                                     /* Cancel */
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -545,29 +526,15 @@ static void test_right_from_done_reaches_cancel(void)
     CHECK_EQ_INT(r.fake.saves, 0);
 }
 
-/* Enter with the pointer on the page indicator turns the page */
-static void test_nav_click_turns_the_page(void)
-{
-    Rig r;
-    const int keys[] = { ENTER, ESCAPE };
-    setup(&r);
-    r.fake.pointer_in_nav = 1;
-    run(&r, keys, 2);
-    CHECK(shown(&r.fake, "< 2/3 >"));
-}
-
-/* port: PageDown turns the page, as the screen's own words promise (a click on the page indicator or PageDown turns
- * to the next). The screen answers the BIOS code 0x5100, which is what the port's page key is reported as; where
- * that code comes from -- a scripted PGDN read by input_get_key while the page keys are on -- is
- * test_input_page_keys's, and the screen's own caller turning the page keys on is menu_glue.c's. This rig hands
- * the screen the code itself, so it covers the screen's half of it. */
-static void test_page_down_turns_the_page(void)
+/* PageDown turns no page: there are none, and the hub stays as it was */
+static void test_page_down_turns_no_page(void)
 {
     Rig r;
     const int keys[] = { PAGE_DOWN, ESCAPE };
     setup(&r);
     run(&r, keys, 2);
-    CHECK(shown(&r.fake, "< 2/3 >"));
+    CHECK(shown(&r.fake, "Cheats"));
+    CHECK(!shown(&r.fake, "Explode mode"));
 }
 
 /* port: page 1's Unlock Level still steps through its three values, under Unlocks & mods */
@@ -577,7 +544,7 @@ static void test_unlock_steps_through_three_values(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_UNLOCK);                 /* Unlock Level, below Lunar Springs Track */
     keys[n++] = RIGHT, keys[n++] = RIGHT;                  /* 0 to 2 */
-    n = downs(keys, n, downs_to_done(ROW_UNLOCK));         /* Done */
+    n = finish_downs(keys, n, ROW_UNLOCK);         /* Done */
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -608,7 +575,7 @@ static void test_lunar_row_is_saved_on_done(void)
     hold_level(2);                                         /* at level 2 the Warrior Player Car is held, Lunar Springs Track is free */
     int n = keys_to_row(keys, ROW_LUNAR);                  /* down to Lunar Springs Track */
     keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(ROW_LUNAR));
+    n = finish_downs(keys, n, ROW_LUNAR);
     keys[n++] = ENTER;
     setup(&r);
     r.unlock = 2;
@@ -626,7 +593,7 @@ static void test_gravity_steps_through_three_values(void)
         int keys[48];
         int n = keys_to_row(keys, ROW_LUNAR_GRAVITY);
         for (int i = 0; i < presses; i++) keys[n++] = RIGHT;
-        n = downs(keys, n, downs_to_done(ROW_LUNAR_GRAVITY));
+        n = finish_downs(keys, n, ROW_LUNAR_GRAVITY);
         keys[n++] = ENTER;
         setup(&r);
         run(&r, keys, n);
@@ -638,7 +605,7 @@ static void test_gravity_steps_through_three_values(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_LUNAR_GRAVITY);
     keys[n++] = LEFT;
-    n = downs(keys, n, downs_to_done(ROW_LUNAR_GRAVITY));
+    n = finish_downs(keys, n, ROW_LUNAR_GRAVITY);
     keys[n++] = ENTER;
     setup(&r);
     run(&r, keys, n);
@@ -653,7 +620,11 @@ static void test_lunar_row_waits_for_level_two(void)
         Rig r;
         int keys[48] = {0};
         hold_level(level);
-        int n = downs(keys, 0, 1 + free_on_page(0));       /* the first row, then down past every free row to Done */
+        int n = 0;
+        keys[n++] = DOWN;                                   /* the hub's first row, then Unlocks and mods opens, down past its free rows to Done */
+        n = downs(keys, n, page_of(ROW_LUNAR));
+        keys[n++] = ENTER;
+        n = finish_downs(keys, n, ROW_LUNAR);
         keys[n++] = ENTER;
         setup(&r);
         r.profile = PROFILE_RESTOMOD;
@@ -674,7 +645,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     int keys[48] = {0};
     int n = keys_to_row(keys, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(ROW_FOLLOW_CAMERA));
+    n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
     CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 11);   /* before Difficulty, the last row of In-race options, and page 3's nine */
     setup(&r);
@@ -700,7 +671,7 @@ static void test_on_screen_keyboard_row_toggles_saves_and_escapes(void)
     int keys[48] = {0};
     int n = keys_to_row(keys, ROW_PAD_KEYBOARD);
     keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(ROW_PAD_KEYBOARD));
+    n = finish_downs(keys, n, ROW_PAD_KEYBOARD);
     keys[n++] = ENTER;
     CHECK_EQ_INT(ROW_PAD_KEYBOARD, ROW_CARD_BADGES + 1);
     setup(&r);
@@ -729,7 +700,7 @@ static void test_card_badges_row_toggles_saves_and_escapes(void)
     int keys[48] = {0};
     int n = keys_to_row(keys, ROW_CARD_BADGES);
     keys[n++] = ENTER;
-    n = downs(keys, n, downs_to_done(ROW_CARD_BADGES));
+    n = finish_downs(keys, n, ROW_CARD_BADGES);
     keys[n++] = ENTER;
     CHECK_EQ_INT(ROW_CARD_BADGES, ROW_MOVIES + 1);
     setup(&r);
@@ -779,7 +750,7 @@ static void test_difficulty_row_cycles_saves_and_escapes(void)
     int keys[48] = {0};
     int n = keys_to_row(keys, ROW_DIFFICULTY);
     keys[n++] = RIGHT;                                     /* Original -> Hard */
-    n = downs(keys, n, downs_to_done(ROW_DIFFICULTY));
+    n = finish_downs(keys, n, ROW_DIFFICULTY);
     keys[n++] = ENTER;
     setup(&r);
     r.e.difficulty = 1;
@@ -793,7 +764,7 @@ static void test_difficulty_row_cycles_saves_and_escapes(void)
     int k2[48] = {0};
     int m = keys_to_row(k2, ROW_DIFFICULTY);
     k2[m++] = RIGHT;
-    m = downs(k2, m, downs_to_done(ROW_DIFFICULTY));
+    m = finish_downs(k2, m, ROW_DIFFICULTY);
     k2[m++] = ENTER;
     setup(&wrap);
     wrap.e.difficulty = 2;
@@ -823,7 +794,7 @@ static void test_done_writes_extras_cfg(void)
     Rig r;
     /* the first DOWN selects the first row (Explode), so ROWS_P1 more land on Done. */
     int keys[48] = {0};
-    int n = downs(keys, 0, 1 + free_on_page(0));
+    int n = downs(keys, 0, 1 + EXTRAS_HUB_ROWS);
     keys[n++] = ENTER;
     setup(&r);
     run(&r, keys, n);
@@ -841,7 +812,7 @@ static void test_check_for_updates_switch(void)
     int keys[48];
     int n = keys_to_row(keys, ROW_STATISTICS);
     keys[n++] = LEFT;                                      /* off */
-    n = downs(keys, n, downs_to_done(ROW_STATISTICS)), keys[n++] = ENTER;
+    n = finish_downs(keys, n, ROW_STATISTICS), keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     CHECK_EQ_INT(r.e.update_check, 1);
@@ -858,7 +829,7 @@ static void test_extras_has_open_log_folder_row(void)
     int n = keys_to_row(keys, ROW_LOG_FOLDER);
     keys[n++] = ENTER;
     keys[n++] = RIGHT, keys[n++] = LEFT;                     /* the arrows turn nothing on an action */
-    n = downs(keys, n, downs_to_done(ROW_LOG_FOLDER));
+    n = finish_downs(keys, n, ROW_LOG_FOLDER);
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -880,7 +851,7 @@ static void test_the_log_folder_row_without_the_op(void)
     int n = keys_to_row(keys, ROW_LOG_FOLDER);
     keys[n++] = ENTER;
     keys[n++] = DOWN, keys[n++] = ENTER;                     /* the Star row, with no op either */
-    n = downs(keys, n, downs_to_done(ROW_STAR));
+    n = finish_downs(keys, n, ROW_STAR);
     keys[n++] = ENTER;
     setup(&r);
     r.fake.keys = keys;
@@ -908,7 +879,7 @@ static void test_extras_has_a_star_us_row(void)
     int n = keys_to_row(keys, ROW_STAR);
     keys[n++] = ENTER;
     keys[n++] = RIGHT, keys[n++] = LEFT;                     /* the arrows turn nothing on an action */
-    n = downs(keys, n, downs_to_done(ROW_STAR));
+    n = finish_downs(keys, n, ROW_STAR);
     keys[n++] = ENTER;
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
@@ -978,19 +949,19 @@ int main(void)
     test_the_radar_row_name();
     test_the_mode_holds_its_rows();
     test_restore_takes_two_returns();
-    test_page_three_is_miscellaneous();
+    test_miscellaneous_screen();
     test_extras_has_open_log_folder_row();
     test_the_log_folder_row_without_the_op();
     test_extras_has_a_star_us_row();
     test_escape_restores_input();
-    test_right_turns_to_page_two();
+    test_a_hub_row_opens_its_screen();
     test_warrior_row_is_fixed_by_the_level();
     test_warrior_row_toggles_at_level_zero();
     test_page_two_switches_saved();
     test_start_screen_values();
     test_the_graphics_settings_are_gone();
-    test_page_one_has_nine_rows();
-    test_page_two_has_ten_rows();
+    test_every_screen_shows_its_rows();
+    test_the_hub_lists_screens_and_actions();
     test_second_livery_row_is_saved_on_done();
     test_race_switch_rows_save_with_done();
     test_lunar_row_is_saved_on_done();
@@ -1004,12 +975,10 @@ int main(void)
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();
     test_intro_video_reads_the_other_way();
-    test_left_on_page_two_done_goes_round();
     test_unlock_steps_through_three_values();
     test_up_from_cancel_reaches_the_last_switch();
     test_right_from_done_reaches_cancel();
-    test_nav_click_turns_the_page();
-    test_page_down_turns_the_page();
+    test_page_down_turns_no_page();
     test_escape_on_page_one_restores();
     test_done_writes_extras_cfg();
     test_a_hosts_game_holds_its_rows();

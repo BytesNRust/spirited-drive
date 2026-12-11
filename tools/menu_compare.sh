@@ -33,7 +33,7 @@ abs() { case $1 in /* | [A-Za-z]:/*) printf '%s\n' "$1" ;; *) printf '%s\n' "$PW
 bin_a=$(abs "$bin_a") bin_b=$(abs "$bin_b")
 pack_names="cd-setup-lit cd-setup-open added-setup cd-records-512 content-rows"
 has() { case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }   # has "words" word
-targets=${TARGETS:-options controls controls-p2 controls-p3 graphics extras extras-p2 extras-p3 content}
+targets=${TARGETS:-options controls controls-p2 controls-p3 graphics extras extras-cheats extras-unlocks extras-driving extras-race extras-misc content}
 [ -z "${TARGETS:-}" ] && targets="$pack_names $targets"   # the pack's walks first: they are the longest, and start while the others fill the slots
 jobs_max=${JOBS:-2}
 mkdir -p "$out/A" "$out/B" "$out/diff" || exit 2

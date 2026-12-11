@@ -117,7 +117,7 @@ jobs:
       - name: The pictures
         env:
           # the menus gate_pictures walks, without added-setup (it needs tnfs-studio, which this build has not)
-          TARGETS: cd-setup-lit cd-setup-open cd-records-512 content-rows options controls controls-p2 controls-p3 graphics extras extras-p2 extras-p3 content
+          TARGETS: cd-setup-lit cd-setup-open cd-records-512 content-rows options controls controls-p2 controls-p3 graphics extras extras-cheats extras-unlocks extras-driving extras-race extras-misc content
         run: |
           EXPECTED=$REF_EXPECTED sh tools/gate_pictures.sh "$(cygpath -u "$RUNNER_TEMP")/ref/build/tnfs" build "$(cygpath -u "$RUNNER_TEMP")/pictures"
       - name: Delete the CD data

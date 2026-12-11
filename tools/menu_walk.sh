@@ -4,7 +4,7 @@
 #   targets: game-mode (Game Mode, the first menu after the intro: our boot screen and EA's movie skipped)  central (Control Central, KEYS after it)  showcase (the gallery, from a click on Control Central's car card)
 #            records (a stock car's RECORDS screen, page 1)  records-p2 (its page 2): a page 2 exists only with more than ten tracks, so with the stock tracks alone it fails (exit 3)
 #            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (the hub)  controls-p1 (Keyboard keys)  controls-help (In-race hotkeys, the help page)  controls-p2 (Controller buttons)  controls-p3 (Controller tuning)  controls-p4 (Hotkey buttons)
-#            graphics  extras (page 1/3)  extras-p2  extras-p3
+#            graphics  extras (the hub)  extras-cheats  extras-unlocks  extras-driving  extras-race  extras-misc
 #            content (CONTENT, from Game Mode's "Manage content...": open in Restomod alone, so PROFILE defaults to restomod there; with KEYS they follow 2.5 s after the click, the pointer parked off the list: a WAIT on the screen mark armed after it came never ended, and KEYS never ran)
 #            added-page (the added track's own page, opened by its card's click; MODS and EDITION as added-track)
 #            added-track (Control Central on an added track's card, mark:card=16: MODS a track piece's folder and EDITION an edition of it alone, both required)
@@ -182,9 +182,10 @@ controls-p2)  script=$c_p2; final=controls_actions ;;
 controls-p3)  script=$c_p3; final=controls_tune ;;
 controls-p4)  script=${c_p4:?controls-p4 needs a build with the hub}; final=controls_hotkeys ;;
 graphics)     script="$to_options,$(click 80 250),$(wait_for graphics)"; final=graphics ;;
-extras)       script="$to_options,$(click 100 392),$(wait_for extras_p1)"; final=extras_p1 ;;
-extras-p2)    script="$to_options,$(click 100 392),$(wait_for extras_p1),$(next_page),$(wait_for extras_p2),$(park)"; final=extras_p2 ;;
-extras-p3)    script="$to_options,$(click 100 392),$(wait_for extras_p1),$(next_page),$(wait_for extras_p2),$(next_page),$(wait_for extras_p3),$(park)"; final=extras_p3 ;;
+extras)       script="$to_options,$(click 100 392),$(wait_for extras),$(park)"; final=extras ;;
+extras-cheats|extras-unlocks|extras-driving|extras-race|extras-misc)
+    case $target in extras-cheats) i=0 ;; extras-unlocks) i=1 ;; extras-driving) i=2 ;; extras-race) i=3 ;; *) i=4 ;; esac
+    script="$to_options,$(click 100 392),$(wait_for extras),$(click 100 $(( 118 + 24 * i ))),$(wait_for extras_${target#extras-}),$(park)"; final=extras_${target#extras-} ;;
 track)         script="$to_track${KEYS:+,$KEYS}"; final=track_select; tail=${TAIL:-3} ;;
 best-times)    script="$to_best${KEYS:+,$KEYS}"; final=best_times; tail=${TAIL:-4} ;;
 best-times-p2) script="$to_best,$page_on"; final=best_times; steps_after=1; tail=6 ;;

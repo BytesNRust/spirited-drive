@@ -10,7 +10,6 @@
 #define ID "00010f10abcdefff0102030405060708"
 #define ID_LINE "Usage ID: " ID
 #define NO_ID "Usage ID: none yet"
-#define HEADER "Updates and statistics"
 #define ROW "Statistics"
 #define SAYS_OFF "Nothing is sent"
 #define SAYS_UPDATES "Checks for new versions, anonymous counts"
@@ -80,7 +79,7 @@ static void step_then_done(Rig *r, int sharing, int presses, int profile)
     else if (!has_id) { const int no_id[] = { ROW_LUNAR, ROW_USAGE_ID }; hold_rows(no_id, 2); }
     int n = keys_to_row(keys, ROW_STATISTICS);
     for (int i = 0; i < (presses < 0 ? -presses : presses); i++) keys[n++] = presses < 0 ? LEFT : RIGHT;
-    n = downs(keys, n, downs_to_done(ROW_STATISTICS));
+    n = finish_downs(keys, n, ROW_STATISTICS);
     keys[n++] = ENTER;
     setup(r);
     r->e.update_check = sharing > 0, r->e.usage_data = sharing == 2;
@@ -115,7 +114,6 @@ static void test_the_value_says_what_it_sends(void)
         setup(&r);
         r.e.update_check = sharing > 0, r.e.usage_data = sharing == 2;
         run_usage(&r, keys, n);
-        CHECK(shown(&r.fake, HEADER));
         CHECK(beside(&r.fake, ROW, VALUE[sharing]));
         CHECK(shown_small(SAYS[sharing]));
         CHECK(shown(&r.fake, "New usage ID"));
@@ -162,7 +160,7 @@ static void test_a_new_id_takes_two_returns(void)
     run_usage(&r, keys, n);
     CHECK_EQ_INT(new_ids, 0);
     CHECK(beside(&r.fake, "New usage ID", "Return again"));
-    CHECK(!beside(&r.fake, "Restore profile defaults", "Return again"));   /* only the row that asked */
+    CHECK(!beside(&r.fake, "Statistics", "Return again"));   /* only the row that asked */
     CHECK(!shown_small(WARN_NEW));   /* no notice: the docs and the website say what a new ID means; the second Return is the confirmation */
 
     has_id = 1, new_ids = 0;
@@ -205,9 +203,8 @@ static void test_the_lines_fit(void)
     setup(&r);
     r.e.usage_data = 1;
     run_usage(&r, keys, n);
-    CHECK(y_in(&r.fake, HEADER) > y_in(&r.fake, "Restore profile defaults"));
     CHECK(y_in(&r.fake, ID_LINE) > y_in(&r.fake, "New usage ID"));
-    CHECK(y_in(&r.fake, ID_LINE) + LINE <= EXTRAS_NAV_Y0);
+    CHECK(y_in(&r.fake, ID_LINE) + LINE <= 430);
 }
 
 int main(void)

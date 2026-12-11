@@ -232,11 +232,12 @@ static ExtrasMenuOps extras_menu_ops(void)
         open_repo_glue,     /* open_repo: the Star us on GitHub row */
         NULL,               /* edition: glue_extras_screen's */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled }, /* plus_nav_text: the page indicator's count at the CD buttons' size */
-        usage_id_glue,      /* usage_id: the ID line under page 3's rows */
+        usage_id_glue,      /* usage_id: the ID line under the Miscellaneous rows */
         usage_new_id_glue,  /* usage_new_id: the New usage ID row's action */
         own_panel_small_text, /* plus_text_small: the lines that explain and warn */
         0, NULL,            /* host_game, host: glue_extras_screen's */
         pad_last_glue,      /* pad_last: the hints name the pad's buttons after a pad's input */
+        cg_own_subtitle_text, /* plus_subtitle: the sub-screen's name, as the controls pages' */
     };
 }
 
@@ -254,12 +255,7 @@ int32_t glue_extras_screen(int16_t unlock)
     ops.host_game = menu_words.link_game != 0 && menu_words.mode_menu == 0;   /* port (online): a guest: the host's rows are held */
     ops.host = ops.host_game ? lobby_rules_get() : NULL;
     mode_extras_screen = ea_screen();
-    /* port: the page keys, so PageDown turns the page as the screen's own words promise (extras_menu.c's header).
-     * They were read for the Graphics screen alone (central_glue.c's graphics()); without this the PageDown branch
-     * there is dead code, and a scripted walk cannot turn the page. */
-    input_page_keys(1);
     const int32_t result = extras_menu_run(&e, &unlock, options_bank, &ops);
-    input_page_keys(0);
     ea_bank_free(options_bank);
     return result;
 }

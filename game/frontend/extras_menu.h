@@ -1,5 +1,5 @@
 /* The CUSTOMIZE GAME screen, reached from Game Mode (where the Modem row's art shows the "EXTRAS" label)
- * and from Options (a new last entry). Two pages of switches grouped under the four headers the owner named,
+ * and from Options (a new last entry). A hub of five sub-screens (and three actions), the switches grouped by purpose,
  * painted with the game's text routine (plus_text / plus_panel / plus_text_width) over a darkened panel of the
  * live screen. The net effect of Done is to save the mode's file and the unlock level into config.dat. Cancel and
  * Escape leave both untouched (the caller copies them back). */
@@ -16,10 +16,7 @@
 /* the clean background's size, as config_bgnd.h's CONFIG_BGND_W and _H */
 enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
 
-/* the page indicator's bounds, mirroring graphics_plus's PLUS_NAV_* so the nav-hit answer is identical */
-enum { EXTRAS_NAV_X0 = 270, EXTRAS_NAV_X1 = 370, EXTRAS_NAV_Y0 = 432, EXTRAS_NAV_Y1 = 476 };
-
-/* port: the two pages, and the four groups the owner named, verbatim:
+/* port: the switches' list, by their old pages and the groups the owner named (EXTRAS_SCREEN below says where each is now):
  *
  *   page 1  Cheats             Explode mode, Nitro mode, Turbo mode, Warrior Player Car,
  *                               Lunar Gravity (Lunar Springs / All Tracks / Off)
@@ -46,8 +43,6 @@ enum { EXTRAS_NAV_X0 = 270, EXTRAS_NAV_X1 = 370, EXTRAS_NAV_Y0 = 432, EXTRAS_NAV
  * are Cheats (they change how a race runs) and No Movies is Miscellaneous' "Intro video" (On while no_movies is 0).
  * Modern 3D, Texture Filter and Fog are not here at all: they are on the port's own Graphics screen (graphics_own.c)
  * and edited in port.cfg from there. */
-enum { EXTRAS_PAGES = 3, EXTRAS_GROUPS = 2 };
-enum { GROUP_CHEATS = 0, GROUP_UNLOCKS, GROUP_IN_RACE, GROUP_MISC, GROUP_STATISTICS };   /* the groups, in the pages' order */
 enum {
     ROW_EXPLODE = 0, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY,                   /* Cheats */
     ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK,                                                        /* Unlocks & mods */
@@ -68,8 +63,16 @@ enum {
     ROW_USAGE_ID,                                  /* port: New usage ID, an action on the second Return (ExtrasMenuOps.usage_new_id) */
     EXTRAS_ROWS                                    /* every switch on both pages, in the order above */
 };
-/* where page 2 starts, and how many rows each page shows: the second page is the rest of the list */
-enum { ROW_FIRST_P2 = ROW_UNITS, ROWS_P1 = ROW_FIRST_P2, ROW_FIRST_P3 = ROW_START, ROWS_P2 = ROW_FIRST_P3 - ROW_FIRST_P2, ROWS_P3 = EXTRAS_ROWS - ROW_FIRST_P3 };
+/* port: the screen is a hub (levels, as Controls Setup): five sub-screens and three actions. EXTRAS_SCREEN says which row is on which
+ * sub-screen, in the order it shows them; the three actions (log folder, Star us, Restore profile defaults) are the hub's own. */
+enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 8 };
+enum { SCREEN_CHEATS = 0, SCREEN_UNLOCKS, SCREEN_DRIVING, SCREEN_RACE, SCREEN_MISC };
+typedef struct ExtrasScreen {
+    const char *name;
+    int count;
+    int rows[EXTRAS_SCREEN_MAX];
+} ExtrasScreen;
+extern const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS];
 
 typedef struct ExtrasMenuOps {
     void (*pointer_move_to)(void *ctx, int32_t x, int32_t y);
@@ -160,9 +163,11 @@ typedef struct ExtrasMenuOps {
     const SessionRules *host;
     /* port (pad-only play): 1 when the last input was a pad's, so the hints name the pad's buttons (A) and not the keys (Return); NULL: keys */
     int (*pad_last)(void *ctx);
+    /* port: the sub-screen's name, on the title's line (as the controls pages'); NULL: plain text */
+    void (*plus_subtitle)(void *ctx, const char *text, int32_t x, int32_t y);
 } ExtrasMenuOps;
 
-/* The two pages, run sequentially over the screen's live picture. 1 on Done (extras_save was called),
+/* The hub and its sub-screens, run sequentially over the screen's live picture. 1 on Done (extras_save was called),
  * 0 on Cancel/Escape (the input PortExtras and unlock level are unchanged). `bank` is the Options' option/options.qfs
  * bank id, used for the Done/Cancel art (donl/canl/dond/cand) so the bottom row matches the exe's Options look. */
 int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMenuOps *o);
