@@ -380,6 +380,14 @@ static void test_tuning_stays_in_range(void)
     CHECK_EQ_INT(c.ffb_strength, 20);
     controls_plus_tune(&c, TUNE_FORCE, 1); CHECK_EQ_INT(c.ffb_strength, 25);
     c.ffb_strength = 100;
+    CHECK_EQ_INT(c.rumble_strength, 100);                        /* the pad's rumble: its own row, 1 % steps */
+    controls_plus_tune(&c, TUNE_RUMBLE, -1); CHECK_EQ_INT(c.rumble_strength, 99);
+    CHECK_EQ_INT(c.ffb_strength, 100);
+    for (int i = 0; i < 120; i++) controls_plus_tune(&c, TUNE_RUMBLE, -1);
+    CHECK_EQ_INT(c.rumble_strength, 0);
+    char rt[16];
+    controls_plus_tune_text(&c, TUNE_RUMBLE, rt); CHECK(strcmp(rt, "0%") == 0);
+    c.rumble_strength = 100;
     char t[16];
     controls_plus_tune_text(&c, TUNE_FORCE, t);
     CHECK(strcmp(t, "100%") == 0);
@@ -644,7 +652,7 @@ static void test_the_tuning_rows_clear_the_percent_sign(void)
         last = w->y;
         seen++;
     }
-    CHECK_EQ_INT(seen, 4);
+    CHECK_EQ_INT(seen, 5);
 }
 
 /* the background cover that goes under a row's smooth text (own_plus_text) starts a little above the letters: the next row's cover must not
@@ -686,9 +694,9 @@ static void test_defaults_restores_the_bindings(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20;
     r.port.custom = 1;
-    /* page 3, down to Defaults (row 3), Enter */
+    /* page 3, down to Defaults (row 5), Enter */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);   /* as without a controls.cfg: a wheel passes straight through again */
@@ -864,7 +872,7 @@ static void test_the_pad_defaults_leave_the_keyboard_alone(void)
     r.port.deadzone = 20;
     r.port.custom = 1;
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
@@ -1180,7 +1188,7 @@ static void test_the_defaults_keep_the_device(void)
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     snprintf(t.port.pad_guid, sizeof t.port.pad_guid, "AA"), snprintf(t.port.pad_name, sizeof t.port.pad_name, "Xbox Wireless Controller");
     t.port.deadzone = 20, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }

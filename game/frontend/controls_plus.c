@@ -61,23 +61,25 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars under the tuning rows: a label and a track of 12 high a pitch apart; the fill runs from the track's middle
  * (steering) or left end (a pedal) to the value */
-enum { BAR_TOP = 300, BAR_PITCH = 26, BAR_H = 14, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
+enum { BAR_TOP = 328, BAR_PITCH = 22, BAR_H = 12, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
-static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "End stop", "Force feedback" };
-static const int TUNE_MIN[TUNE_COUNT] = { 0, 50, 50, 0 };
-static const int TUNE_MAX[TUNE_COUNT] = { 50, 200, 100, 100 };
+static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "End stop", "Force feedback", "Rumble" };
+static const int TUNE_MIN[TUNE_COUNT] = { 0, 50, 50, 0, 0 };
+static const int TUNE_MAX[TUNE_COUNT] = { 50, 200, 100, 100, 100 };
 
 static int *tune_field(PortControls *c, int which)
 {
     if (which == TUNE_ENDSTOP && (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP])) c->endstop = 100;   /* zero-initialised: the whole travel */
-    return which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity : which == TUNE_ENDSTOP ? &c->endstop : &c->ffb_strength;
+    return which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity : which == TUNE_ENDSTOP ? &c->endstop
+           : which == TUNE_RUMBLE ? &c->rumble_strength : &c->ffb_strength;
 }
 
 static int tune_value(const PortControls *c, int which)
 {
     return which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity
-           : which == TUNE_ENDSTOP ? (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP] ? 100 : c->endstop) : c->ffb_strength;
+           : which == TUNE_ENDSTOP ? (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP] ? 100 : c->endstop)
+           : which == TUNE_RUMBLE ? c->rumble_strength : c->ffb_strength;
 }
 
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
@@ -93,7 +95,7 @@ int controls_plus_tune(PortControls *c, int which, int direction)
 {
     if (which < 0 || which >= TUNE_COUNT) return 0;
     int *v = tune_field(c, which);
-    const int fine = which == TUNE_FORCE && (direction < 0 ? *v <= FORCE_FINE : *v < FORCE_FINE);   /* port: the force moves 1 % at a time below 20 % */
+    const int fine = which == TUNE_RUMBLE || (which == TUNE_FORCE && (direction < 0 ? *v <= FORCE_FINE : *v < FORCE_FINE));   /* port: the force moves 1 % at a time below 20 %, the rumble always */
     int next = *v + (direction < 0 ? -1 : 1) * (fine ? 1 : STEP);
     if (next < TUNE_MIN[which]) next = TUNE_MIN[which];
     if (next > TUNE_MAX[which]) next = TUNE_MAX[which];
@@ -318,7 +320,8 @@ static int hotkeys_changed(const PortControls *c)
 static int tuning_changed(const PortControls *c)
 {
     const PortControls d = port_controls_defaults();
-    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || tune_value(c, TUNE_ENDSTOP) != d.endstop || c->ffb_strength != d.ffb_strength;
+    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || tune_value(c, TUNE_ENDSTOP) != d.endstop || c->ffb_strength != d.ffb_strength
+           || c->rumble_strength != d.rumble_strength;
 }
 
 static int hub_changed(const PortControls *c, int row)

@@ -29,7 +29,7 @@ and the rest is greyed out. Each addition below says which modes have it:
   **Alt+Enter** (Windows, Linux) or **Cmd+Ctrl+F** (macOS) turns full screen on and off at any time, in every mode, in a menu or in a race; the choice is kept, as in Graphics. The format is left as it is (Graphics' Full screen row also takes the desktop's shape).
 - **Controls** (Options → Controls setup; gamepads and wheels work in every mode): page 1 is the original's. Pages 2-3 bind any action (steering, gas, brake,
   gears, camera, handbrake, horn, pause, view, Nitro) to keys, pad buttons, triggers or axes. They also set the dead
-  zone, sensitivity and force feedback.
+  zone, sensitivity, force feedback and rumble.
 - **Customize Game** (Game Mode, or Options), three pages (in Stock and Restored only the rows named above are live):
   - Page 1 — Cheats: Explode, Nitro, Turbo, Warrior player car, Lunar Gravity (Restomod; Off, Lunar Springs only, or All
     Tracks); Unlocks & mods: Warrior as a rival, Lunar Springs (Restomod only: the moon track of the PlayStation version, never released on PC and left hidden
