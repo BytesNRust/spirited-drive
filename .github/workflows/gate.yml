@@ -379,7 +379,7 @@ jobs:
           nix develop -c cmake --build build --target tnfs tnfs-studio
       - name: The pictures
         run: |
-          EXPECTED=$REF_EXPECTED nix develop -c nix shell --inputs-from . nixpkgs#imagemagick -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
+          EXPECTED=$REF_EXPECTED nix develop -c sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build "$RUNNER_TEMP/pictures"
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${RUNNER_TEMP:?}/pictures" "${GITHUB_WORKSPACE:?}/original"
@@ -418,8 +418,8 @@ jobs:
       - name: Install tools
         timeout-minutes: 30
         run: sh tools/ci_mac_intel_tools.sh
-      # the menus' walks also need ImageMagick, which only Homebrew provides here and would build from source: in a full Gate the Intel
-      # job runs the pictures without the menu comparison ("-" as the reference, as outside a full Gate); the Linux and Apple Silicon jobs keep it
+      # the menu comparison needs the previous main's build as a reference, which this job does not make: in a full Gate the Intel
+      # job runs the pictures without it ("-" as the reference, as outside a full Gate); the Linux and Apple Silicon jobs keep it
       - name: Restore the ccache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
