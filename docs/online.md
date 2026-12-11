@@ -71,7 +71,7 @@ System Settings, Privacy & Security, Local Network.
 - **SEARCH RACES** finds only races hosted on port 9495. For a LAN race hosted on another port, type the host's IP and
   port under **Join a race** and choose **CONNECT**.
 - Still nothing: some networks do not pass the broadcast the list relies on. Type the host's IP under **Join a race** and choose **CONNECT** (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
-- Look in `spirited-drive.log` (Customize Game, page 3, Open the log folder): a port that cannot be opened says
+- Look in `spirited-drive.log` (Customize Game, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
 
@@ -261,7 +261,7 @@ When you have finished, delete the rule on the router.
   the port host.
 - A joiner with a wrong key, or the wrong address or port, sees no race: the host does not answer anyone without the
   key. Check the invitation.
-- `spirited-drive.log` (Customize Game, page 3, Open the log folder) says on the host whether its port opened, and on
+- `spirited-drive.log` (Customize Game, Open the log folder) says on the host whether its port opened, and on
   both sides what was sent and heard (lines starting `net:`).
 
 #### About the key

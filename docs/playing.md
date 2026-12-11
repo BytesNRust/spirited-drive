@@ -30,15 +30,13 @@ and the rest is greyed out. Each addition below says which modes have it:
 - **Controls** (Options → Controls setup; gamepads and wheels work in every mode): page 1 is the original's. Pages 2-3 bind any action (steering, gas, brake,
   gears, camera, handbrake, horn, pause, view, Nitro) to keys, pad buttons, triggers or axes. They also set the dead
   zone, sensitivity and force feedback.
-- **Customize Game** (Game Mode, or Options), three pages (in Stock and Restored only the rows named above are live):
-  - Page 1 — Cheats: Explode, Nitro, Turbo, Warrior player car, Lunar Gravity (Restomod; Off, Lunar Springs only, or All
-    Tracks); Unlocks & mods: Warrior as a rival, Lunar Springs (Restomod only: the moon track of the PlayStation version, never released on PC and left hidden
-    in the PC game's code and art; run as Rusty Springs' rally, from unlock level 2), unlock level, car colours (Restomod);
-  - Page 2 — In-race options: speed units, no driving assists, bumper-view mirror, police radar in the exterior views,
-    replay cameras in races, rival car markers, 3D render stats, dash box (the map, the gear lever or neither), 360
-    camera, difficulty (Easy, Original, Hard);
-  - Page 3 — Miscellaneous: start screen (Game Mode, Network or Control Central), intro videos, open the log folder,
-    restore the mode's defaults; and **Updates and statistics** (Off, Only updates, Usage data; your usage ID and New usage ID).
+- **Customize Game** (Game Mode, or Options) is a hub of five screens, laid out like Controls setup: the title names the hub, a subtitle names the screen you are on, and there is no pager. Pick a screen with Up and Down and Return (or the mouse); on a screen, **Done** keeps what you changed and goes back to the hub, and **Esc** or **Cancel** undoes that screen's changes and goes back. **Done** on the hub saves and leaves. (In Stock and Restored only the rows named below are live.)
+  - **Cheats**: Explode, Nitro, Turbo, Warrior player car, Lunar Gravity (Restomod; Off, Lunar Springs only, or All Tracks);
+  - **Unlocks and mods**: Warrior as a rival, Lunar Springs (Restomod only: the moon track of the PlayStation version, never released on PC and left hidden in the PC game's code and art; run as Rusty Springs' rally, from unlock level 2), unlock level, car colours (Restomod);
+  - **Driving**: speed units, no driving assists, difficulty (Easy, Original, Hard), 360 camera;
+  - **Race screen**: bumper-view mirror, police radar in the exterior views, replay cameras in races, rival car markers, 3D render stats, dash box (the map, the gear lever or neither);
+  - **Miscellaneous**: start screen (Game Mode, Network or Control Central), intro videos, card badges, on-screen keyboard, **Updates and statistics** (Off, Only updates, Usage data; New usage ID).
+  Three actions stay on the hub itself: **Open the log folder**, **Star us on GitHub** and **Restore profile defaults** (the mode's defaults; it asks for a second Return).
   The typed cheat codes still work. In Restomod, with a cheat on, Control Central shows CHEATS ENABLED.
 - **Unlock level**: as in the original, level 1 opens the mirror tracks, the Warrior and Lost Vegas; level 2 adds the
   rally tracks, the reverse way round (Restomod) and, in Restomod, the Lunar Springs switch. Stock and Restored keep the level in
@@ -96,6 +94,6 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `race_records_cars.dat` | Restomod's records by car: every race's records in a table per car by its `id` (`rx7`, `viper`, `warrior` for the stock cars; an added car's own, see `docs/modding.md`, *Adding a car*), beside `race_records.dat`, which still gets every race. The first time, `race_records.dat`'s rows are copied in, each to its car's table. `race_records_added.dat`, from the version before, is only read while there is no `race_records_cars.dat` |
 | `config.dat`, `Replay.rpl`, saved games | the game's own player file, the last replay and the saves |
 | `Replay.rpx` | the last replay of a race with an added car; it plays back only with that car's mod loaded and unchanged, and with a game whose rules for added cars are those it was made with |
-| `logs/` | what the game said, one file per run: `spirited-drive.log` is the last run (send it with a bug report; Customize Game's page 3, Open the log folder, opens this folder). Older runs are kept next to it, named by the time they started, up to about 20 MB or 50 runs, the oldest dropped first. The last run that did not end cleanly is kept as `spirited-drive-unclean.log`. The first start of this version moves the logs of older versions here. These files write your player's folder as `<user>` and your home folder as `~` |
+| `logs/` | what the game said, one file per run: `spirited-drive.log` is the last run (send it with a bug report; Customize Game's Open the log folder opens this folder). Older runs are kept next to it, named by the time they started, up to about 20 MB or 50 runs, the oldest dropped first. The last run that did not end cleanly is kept as `spirited-drive-unclean.log`. The first start of this version moves the logs of older versions here. These files write your player's folder as `<user>` and your home folder as `~` |
 | `gamedata/` | your copy of the game's files, made at the first start from your CD, a folder or an ISO image |
 | `mods/` | the default place for a mod (an overlay of the game's files) |

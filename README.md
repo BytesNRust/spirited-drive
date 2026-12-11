@@ -126,12 +126,12 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 ## Questions
 
 - **Can I play it like the original?** Yes: pick **Stock '96**.
-- **Does it send anything?** An update check at start-up and a few anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. When the first run asks for your CD, its window says so before anything is sent. Turn them off in **Customize Game**, page 3, **Statistics** (**Off**). What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
-- **Usage data** is separate and off unless you say yes (a new install is asked once, when the game is installed): sessions, races and their settings, which screens and options you use, network games (never who you play with) and whether the game closed unexpectedly, linked only by a random ID made on your computer. No IP is stored. Switch it with **Customize Game**, page 3, **Statistics** (**Usage data** or **Only updates**); the same page shows your ID, to ask for its data to be deleted. **Off**, **Only updates** or **New usage ID** forget the ID: ask first, as data sent under it cannot be asked for afterwards.
+- **Does it send anything?** An update check at start-up and a few anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. When the first run asks for your CD, its window says so before anything is sent. Turn them off in **Customize Game**, **Miscellaneous**, **Statistics** (**Off**). What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
+- **Usage data** is separate and off unless you say yes (a new install is asked once, when the game is installed): sessions, races and their settings, which screens and options you use, network games (never who you play with) and whether the game closed unexpectedly, linked only by a random ID made on your computer. No IP is stored. Switch it with **Customize Game**, **Miscellaneous**, **Statistics** (**Usage data** or **Only updates**); the same page shows your ID, to ask for its data to be deleted. **Off**, **Only updates** or **New usage ID** forget the ID: ask first, as data sent under it cannot be asked for afterwards.
 
 ## Help and feedback
 
-- Something wrong? [Open an issue](https://github.com/BytesNRust/spirited-drive/issues) and attach `spirited-drive.log` (**Customize Game**, page 3, **Open the log folder**). Please don't attach files from the original game.
+- Something wrong? [Open an issue](https://github.com/BytesNRust/spirited-drive/issues) and attach `spirited-drive.log` (**Customize Game**, **Open the log folder**). Please don't attach files from the original game.
 - [Playing](docs/playing.md) · [Keys](docs/keys.md) · [Settings](docs/settings.md) · [Network races](docs/online.md) · [Modding](docs/modding.md) · [Building from source](docs/building.md)
 
 ## Thanks

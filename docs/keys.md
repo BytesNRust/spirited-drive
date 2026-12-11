@@ -18,7 +18,7 @@ The driving keys can be changed in Options → Controls setup (the keyboard's ke
 | Horn | H | |
 | Camera (the chase camera's next view) | C | With the German game language the default is K. It acts once per press. |
 | Nitro start | N | Only with the Nitro cheat on: hold it at the start for the launch. Not in config.dat; set in Controls setup. |
-| Look back | B | Only with the 360 Camera on (Customize Game, page 2): hold it to turn the 360 camera about. Not in config.dat; set in Controls setup. |
+| Look back | B | Only with the 360 Camera on (Customize Game, Driving, 360 Camera): hold it to turn the 360 camera about. Not in config.dat; set in Controls setup. |
 
 Escape, the function keys and P are kept by the game and cannot be given to a driving key.
 
@@ -50,12 +50,12 @@ Dead zone 0 %, sensitivity 100 %, force feedback strength 100 %. All of it is se
 | F3 | Steps the view distance: Far, Medium, Close, Ultra, then Far again | Far, or Ultra when the mode starts at Ultra (Graphics Detail: View Distance) | Restomod has the Ultra step. Stock and Restored cycle the exe's three: Far, Medium, Close. |
 | F4 | No function | | The exe's sky toggle is off in the port. |
 | F5 | Sound off and on | On | All modes. The choice stays for the next race. |
-| F6 | Rival car markers (the coloured triangles over the other cars) on and off | On | All modes. In Restomod the choice is written to the mode's file and is the same as Customize Game, page 2, Rival car markers. In Stock and Restored it lasts the race you are in. |
+| F6 | Rival car markers (the coloured triangles over the other cars) on and off | On | All modes. In Restomod the choice is written to the mode's file and is the same as Customize Game, Race screen, Rival car markers. In Stock and Restored it lasts the race you are in. |
 | F7 | Restomod: cycles the HUD, one press per step: everything shown, the map hidden, the map, the rev counter and (in an external view) the police radar hidden, a clean screen with the top row hidden too, then back to everything. Stock and Restored: flips the top row's redraw and redraws its labels | Everything shown | Restomod: the start lights stay; M still hides and shows the map in the first three steps and does nothing in the clean screen; the step is kept for the session, not saved, and a race starts at it. Stock '96 and Restored '96 keep the original's F7. |
 | F8 | Switches the top row between its layouts; on the drag strip there is a third one, with the splits | The first layout | All modes. |
 | F9 | Asks for the replay of the race you are in (the directed replay while racing). In the dash and bumper views it also flips the dash's camera | | All modes. A recording must be running. |
-| F12 | Shows the 3D render stats overlay | Off | Restomod only. The choice is written to the mode's file (Customize Game, page 2, 3D render stats). |
-| M | In the dash view, hides and shows the map in the dash's box (the box can hold the gear lever instead) | The map | All modes. The start is Customize Game, page 2, Dash box: Map, Gear lever or Hidden. M is config.dat's "parts" key. |
+| F12 | Shows the 3D render stats overlay | Off | Restomod only. The choice is written to the mode's file (Customize Game, Race screen, 3D render stats). |
+| M | In the dash view, hides and shows the map in the dash's box (the box can hold the gear lever instead) | The map | All modes. The start is Customize Game, Race screen, Dash box: Map, Gear lever or Hidden. M is config.dat's "parts" key. |
 | Alt + Ctrl + 1 to 8 | Follows car 1 to 8 (the view of that car) | Your own car | Cars 3 to 8 only in a race with more than two cars, or with Right Shift held too. |
 | P | Pauses; P again resumes | Pad: Back / Select | All modes. |
 | Esc | Opens the race menu. In a pause, Esc also ends the pause | Pad: Start | All modes. Not in a replay, not in the first 2 seconds of a race, and a second press within 3 seconds of the last is ignored. |
