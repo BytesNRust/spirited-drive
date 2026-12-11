@@ -29,7 +29,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Software renderer on a 60 Hz screen** no longer stops at 30 frames a second.
 - **New reflective masks** for the Probe, the Warrior, the Wagon, the SunBird and the Vandura (low detail), for scenery on TR6, and a corrected set for Coastal 1, which had a few reflective pixels left.
 - **Smaller fixes.** The SETUP tile on the CD pages casts its shadow again (it was solid black). Customize page 3 names the Start Screen choices Single player, Multiplayer and Game Mode, and its groups have a blank line between them; your saved choice is unchanged.
-- **Higher CPU priority.** The game now asks macOS and Windows for a higher priority so other programs steal less time from a race. It may help the micro-stutter some of you see (#417), which this release does not fix; we are still working on it. `TNFS_PRIORITY=0` turns it off. `TNFS_FRAME_STATS=1` logs the frames that took 50 ms or more, what each one built, the race's loading phases and the files that took long to save, and the log now says the render scale and threads when a race starts. That helps us map the stutter.
+- **Higher CPU priority.** The game now asks macOS and Windows to give it priority over other programs, so a race is interrupted less. It may reduce the small stutters some of you see (#417); this release does not fix them, and we are still working on it. `TNFS_PRIORITY=0` turns it off.
 - **Still in progress.** We keep working to make the software renderer as smooth as possible at large resolutions.
 
 ## Always in the workshop
