@@ -17,6 +17,8 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.3
 
+- Customize Game is organised into five screens (Cheats, Unlocks and mods, Driving, Race screen, Miscellaneous) instead of three pages.
+
 ## Always in the workshop
 
 Restomod's car shine and colours and its track lighting are being tuned track by track and car by car. Expect some reflections in the wrong place, paint that does not take its colour, and tunnels or shadows that look off. The engine is solid; this is art and tuning, and it gets better with every update. Stock '96 and Restored '96 are not affected.
@@ -31,6 +33,6 @@ Restomod's car shine and colours and its track lighting are being tuned track by
 
 This game is not finished and is not meant to be: what you find shapes what comes next.
 
-Bugs: [Open an issue](https://github.com/BytesNRust/spirited-drive/issues), with `spirited-drive.log` (Customize Game, page 3, Open the log folder).
+Bugs: [Open an issue](https://github.com/BytesNRust/spirited-drive/issues), with `spirited-drive.log` (Customize Game, Open the log folder).
 
 Ideas and questions: [Discussions](https://github.com/BytesNRust/spirited-drive/discussions). Please don't attach files from the original game.
