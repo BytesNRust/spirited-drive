@@ -2,6 +2,7 @@
 #include "game/sys/control_map.h"
 
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 
 #include "game/sys/steer_curve.h"
@@ -75,9 +76,39 @@ static int action_pressed(const PortControls *c, PortAction a, const RawPad *r)
     return pressed(&c->bind[a][0], r) || pressed(&c->bind[a][1], r);
 }
 
+/* a pedal's own tuning: the dead zone off the start of the travel, the end stop's share of it the full push, then the linearity curve (Modern only);
+ * a zero-initialised tuning is the identity. `a` is 0..PEDAL_MAX. */
+static int modern(const PortControls *c, const RawPad *r);
+
+static int pedal_plain(const PedalTune *t, int is_modern)
+{
+    return !t->invert && (!is_modern || (t->deadzone == 0 && (t->endstop == 0 || t->endstop == PERCENT) && (t->linearity == 0 || t->linearity == PERCENT)));
+}
+
+static int pedal_shaped(const PedalTune *t, int a, int is_modern)
+{
+    if (t->invert) a = PEDAL_MAX - a;
+    if (!is_modern) return a;
+    const long long dead = (long long)PEDAL_MAX * t->deadzone / PERCENT;
+    if (a <= dead) return 0;
+    const long long stop = t->endstop >= 50 && t->endstop < PERCENT ? (long long)PEDAL_MAX * t->endstop / PERCENT : PEDAL_MAX;
+    long long m = stop > dead ? (a - dead) * PEDAL_MAX / (stop - dead) : PEDAL_MAX;
+    if (m > PEDAL_MAX) m = PEDAL_MAX;
+    if (t->linearity > PERCENT) m = (long long)(pow((double)m / PEDAL_MAX, t->linearity / 100.0) * PEDAL_MAX + 0.5);
+    return (int)m;
+}
+
+static int pedal_amount(const PortControls *c, int pedal, const ControlSource *s, const RawPad *r)
+{
+    const int a = amount(s, r);
+    if (s->kind == SRC_BUTTON || s->kind == SRC_HAT) return a;
+    return pedal_shaped(&c->pedal[pedal], a, modern(c, r));
+}
+
 static int pedal_of(const PortControls *c, PortAction a, const RawPad *r)
 {
-    const int t0 = amount(&c->bind[a][0], r), t1 = amount(&c->bind[a][1], r);
+    const int k = a == ACT_GAS ? PEDAL_GAS : PEDAL_BRAKE;
+    const int t0 = pedal_amount(c, k, &c->bind[a][0], r), t1 = pedal_amount(c, k, &c->bind[a][1], r);
     return AXIS_TOP - 2 * (t0 > t1 ? t0 : t1);
 }
 
@@ -177,6 +208,11 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
     if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(axis_of(r, 0), 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
     if (modern(c, r)) v.axis[0] = AXIS_MIDDLE + steer_curve(v.axis[0] - AXIS_MIDDLE, c->linearity);
+    for (int k = 0; k < PEDAL_COUNT; k++) {   /* the pedals' own tuning, with none set they are as they came */
+        if (pedal_plain(&c->pedal[k], modern(c, r))) continue;
+        const int travel = clamp(STICK_MAX - axis_of(r, 2 + k), 0, 65535) * PEDAL_MAX / 65535;
+        v.axis[2 + k] = AXIS_TOP - 2 * pedal_shaped(&c->pedal[k], travel, modern(c, r));
+    }
     return v;
 }
 

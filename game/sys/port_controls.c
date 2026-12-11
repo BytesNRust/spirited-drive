@@ -39,7 +39,8 @@ const char *port_controls_key_name(PortKey key) { return key >= 0 && key < PKEY_
 
 PortControls port_controls_defaults(void)
 {
-    PortControls c = { .deadzone = 0, .sensitivity = 100, .preset = PRESET_AUTO, .linearity = 100, .speedsteer = 50, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100 };
+    PortControls c = { .deadzone = 0, .sensitivity = 100, .preset = PRESET_AUTO, .linearity = 100, .speedsteer = 50, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100,
+                     .pedal = { { 0, 100, 100, 0 }, { 0, 100, 100, 0 } } };
     c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, PAD_AXIS_LEFTX, 0, 0 };   /* the left stick's two halves: the same steering as its whole axis */
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, PAD_AXIS_LEFTX, 0, 0 };
     c.bind[ACT_STEER_LEFT][1] = (ControlSource){ SRC_BUTTON, PAD_DPAD_LEFT, 0, 0 };
@@ -190,6 +191,14 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
     else if (strcmp(key, "preset") == 0) apply_number(&c->preset, value, PRESET_AUTO, PRESET_COUNT - 1);
     else if (strcmp(key, "linearity") == 0) apply_number(&c->linearity, value, LINEARITY_MIN, LINEARITY_MAX);
     else if (strcmp(key, "speedsteer") == 0) apply_number(&c->speedsteer, value, 0, PERCENT_MAX);
+    else if (strncmp(key, "gas_", 4) == 0 || strncmp(key, "brake_", 6) == 0) {
+        PedalTune *t = &c->pedal[key[0] == 'g' ? PEDAL_GAS : PEDAL_BRAKE];
+        const char *what = key + (key[0] == 'g' ? 4 : 6);
+        if (strcmp(what, "deadzone") == 0) apply_number(&t->deadzone, value, 0, DEADZONE_MAX);
+        else if (strcmp(what, "endstop") == 0) apply_number(&t->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
+        else if (strcmp(what, "linearity") == 0) apply_number(&t->linearity, value, LINEARITY_MIN, LINEARITY_MAX);
+        else if (strcmp(what, "invert") == 0) apply_number(&t->invert, value, 0, 1);
+    }
     else if (strcmp(key, "endstop") == 0) apply_number(&c->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
     else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
@@ -321,6 +330,16 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
                            c->speedsteer >= 0 && c->speedsteer <= PERCENT_MAX ? c->speedsteer : 0, c->ffb_strength, c->rumble_strength);
     if (n < 0 || (size_t)n >= size - used) return 0;
     used += (size_t)n;
+    for (int k = 0; k < PEDAL_COUNT; k++) {
+        const PedalTune *t = &c->pedal[k];
+        const int m = snprintf(out + used, size - used, "%s_deadzone=%d\n%s_endstop=%d\n%s_linearity=%d\n%s_invert=%d\n",
+                               k == PEDAL_GAS ? "gas" : "brake", t->deadzone >= 0 && t->deadzone <= DEADZONE_MAX ? t->deadzone : 0,
+                               k == PEDAL_GAS ? "gas" : "brake", t->endstop >= ENDSTOP_MIN && t->endstop <= ENDSTOP_MAX ? t->endstop : ENDSTOP_MAX,
+                               k == PEDAL_GAS ? "gas" : "brake", t->linearity >= LINEARITY_MIN && t->linearity <= LINEARITY_MAX ? t->linearity : LINEARITY_MIN,
+                               k == PEDAL_GAS ? "gas" : "brake", t->invert == 1);
+        if (m < 0 || (size_t)m >= size - used) return 0;
+        used += (size_t)m;
+    }
     if (c->pad_guid[0] != '\0') {   /* auto writes nothing: a controls.cfg of before stays as it was */
         const int m = snprintf(out + used, size - used, "pad_device=%s\npad_name=%s\n", c->pad_guid, c->pad_name);
         if (m < 0 || (size_t)m >= size - used) return 0;

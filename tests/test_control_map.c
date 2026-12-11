@@ -747,6 +747,100 @@ static void test_force_strength_scales_the_games_level(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
+/* a wheel's pedals as they came: released at the top of the axis, the floor at the bottom */
+static int released_axis_at(int share_percent)
+{
+    return 32767 - (int)(65535LL * share_percent / 100);
+}
+
+static void test_a_wheel_pedal_dead_zone_end_stop_and_linearity(void)
+{
+    PortControls c = port_controls_defaults();
+    c.preset = PRESET_MODERN;
+    c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 0 };
+    RawPad r = wheel(12, 4);
+    r.axis[2] = r.axis[3] = 32767;
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.axis[2], TOP);
+    r.axis[2] = (int16_t)released_axis_at(9);                 /* inside the dead zone */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+    r.axis[2] = (int16_t)released_axis_at(45);                /* half way between the dead zone and the end stop */
+    CHECK(abs(control_map_apply(&c, &r).axis[2] - 0x8001) < 8);
+    r.axis[2] = (int16_t)released_axis_at(81);                /* past the end stop: the floor */
+    CHECK(control_map_apply(&c, &r).axis[2] <= 2);
+    r.axis[3] = (int16_t)released_axis_at(45);                /* the brake has its own: untouched */
+    v = control_map_apply(&c, &r);
+    CHECK(abs(v.axis[3] - (TOP - 2 * (int)(32767LL * 45 / 100))) < 8);
+    c.pedal[PEDAL_GAS] = (PedalTune){ 0, 100, 200, 0 };       /* linearity 2: a quarter at half the travel */
+    r.axis[2] = (int16_t)released_axis_at(50);
+    CHECK(abs(control_map_apply(&c, &r).axis[2] - (TOP - 2 * 8192)) < 16);
+}
+
+static void test_a_pedal_inversion_and_the_original_preset(void)
+{
+    PortControls c = port_controls_defaults();
+    c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 1 };
+    c.preset = PRESET_ORIGINAL;                               /* dead zone, end stop and linearity are the Modern preset's; the direction is the device's */
+    RawPad r = wheel(12, 4);
+    r.axis[2] = -32768;                                       /* an inverted pedal rests at the bottom */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+    r.axis[2] = 32767;
+    CHECK(control_map_apply(&c, &r).axis[2] <= 2);
+    c.pedal[PEDAL_GAS].invert = 0;                            /* Original, not inverted: the axis as it came, whatever the others say */
+    r.axis[2] = (int16_t)released_axis_at(5);
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], MIDDLE + r.axis[2]);
+}
+
+static void test_a_bound_pedal_axis_is_shaped_too(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1, c.preset = PRESET_MODERN;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 2, 32767, 0 };
+    c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 0 };
+    RawPad r = wheel(12, 4);
+    r.axis[2] = 32767;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
+    r.axis[2] = (int16_t)released_axis_at(45);
+    CHECK(abs(control_map_apply(&c, &r).axis[2] - 0x8001) < 8);
+    r.axis[2] = (int16_t)released_axis_at(81);
+    CHECK(control_map_apply(&c, &r).axis[2] <= 2);
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 0, 0, 0 };   /* a button is all or nothing: not shaped */
+    r.button[0] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP - 2 * 0x7fff);
+}
+
+static void test_a_pads_trigger_follows_the_preset(void)
+{
+    PortControls c = port_controls_defaults();
+    c.pedal[PEDAL_GAS] = (PedalTune){ 20, 100, 100, 0 };
+    RawPad r = pad();
+    r.axis[RIGHT_TRIGGER] = (int16_t)(32767 * 10 / 100);
+    c.preset = PRESET_ORIGINAL;
+    CHECK(control_map_apply(&c, &r).axis[2] < TOP);          /* as it came */
+    c.preset = PRESET_MODERN;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);    /* inside the dead zone */
+    c.preset = PRESET_AUTO;                                   /* a pad's Auto is Original */
+    CHECK(control_map_apply(&c, &r).axis[2] < TOP);
+}
+
+static void test_the_default_pedal_tuning_changes_nothing(void)
+{
+    PortControls c = port_controls_defaults();
+    c.preset = PRESET_MODERN;
+    RawPad r = wheel(12, 4);
+    for (int raw = -32768; raw <= 32767; raw += 4097) {
+        r.axis[2] = r.axis[3] = (int16_t)raw;
+        const VirtualPad v = control_map_apply(&c, &r);
+        CHECK_EQ_INT(v.axis[2], MIDDLE + raw);
+        CHECK_EQ_INT(v.axis[3], MIDDLE + raw);
+    }
+    PortControls zero;                                        /* a zero-initialised setup counts as the identity too */
+    memset(&zero, 0, sizeof zero);
+    zero.preset = PRESET_MODERN;
+    r.axis[2] = 12345;
+    CHECK_EQ_INT(control_map_apply(&zero, &r).axis[2], MIDDLE + 12345);
+}
+
 int main(void)
 {
     test_force_strength_scales_the_games_level();
@@ -777,6 +871,11 @@ int main(void)
     test_auto_is_modern_for_a_wheel_and_original_for_a_pad();
     test_a_chosen_preset_is_kept_on_either_device();
     test_speed_steering_eases_a_modern_pad();
+    test_a_wheel_pedal_dead_zone_end_stop_and_linearity();
+    test_a_pedal_inversion_and_the_original_preset();
+    test_a_bound_pedal_axis_is_shaped_too();
+    test_a_pads_trigger_follows_the_preset();
+    test_the_default_pedal_tuning_changes_nothing();
     test_virtual_keys();
     test_hotkeys_have_no_default_button();
     test_race_menu_and_pause_defaults();

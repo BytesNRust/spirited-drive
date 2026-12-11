@@ -59,6 +59,15 @@ enum { PAD_GUID_SIZE = 33, PAD_NAME_SIZE = 80 };
 
 enum { PRESET_AUTO, PRESET_ORIGINAL, PRESET_MODERN, PRESET_COUNT };
 
+/* a pedal's own tuning (a wheel's pedal axis, a pad's trigger), as shares of its travel; a zero-initialised one is the identity (the whole travel as it came) */
+enum { PEDAL_GAS, PEDAL_BRAKE, PEDAL_COUNT };
+typedef struct {
+    int deadzone;    /* 0..50 %: the start of the travel that does nothing (Modern only); 0 */
+    int endstop;     /* 50..100 %: the share of the travel that is the full push (Modern only); 100 (0 counts as 100) */
+    int linearity;   /* 100..300: the share raised to linearity / 100 (Modern only); 100 (0 counts as 100) */
+    int invert;      /* 0 or 1: the axis the other way, whatever the preset (a device fact); 0 */
+} PedalTune;
+
 typedef struct {
     ControlSource bind[ACT_COUNT][2];   /* up to two sources an action (a stick and the d-pad) */
     int deadzone;                        /* 0..50 %; 0 */
@@ -69,6 +78,7 @@ typedef struct {
     int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
     int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
     int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
+    PedalTune pedal[PEDAL_COUNT];        /* gas and brake: the axis sources' travel (a button or a hat stays all or nothing) */
     int custom;                          /* set by port_controls_load when a controls.cfg was read */
     int keys_custom;                     /* the keyboard's keys below are the player's: 0 leaves config.dat's (the exe's own
                                           * Controls page, port_controls_key_defaults) to the race */
@@ -81,7 +91,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, endstop, preset, linearity, speedsteer, ffb_strength, rumble_strength; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, preset, linearity, speedsteer, ffb_strength, rumble_strength, gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);
