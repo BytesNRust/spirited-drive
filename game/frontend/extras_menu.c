@@ -503,16 +503,45 @@ static void row_arrow(const ExtrasMenuOps *o, int lit, int y)
         text(o, lit ? STYLE_YELLOW : STYLE_CREAM, ">", VALUE_RIGHT + HUB_ARROW_GAP, y);
 }
 
+/* the hub row's one line on what is set on its screen (the values that are on); "Restomod only" when the mode holds every row of it that a mode can hold
+ * (Stock and Restored): the screen stays on the list and opens with its rows dimmed */
+static void summary(const ExtrasMenuOps *o, PortExtras *e, int16_t unlock, int screen, char out[24])
+{
+    const ExtrasScreen *const sc = &EXTRAS_SCREEN[screen];
+    int keyed = 0, held = 0, on = 0, flags = 0, free_row = 0;
+    for (int i = 0; i < sc->count; i++) {
+        const int row = sc->rows[i];
+        if (ROW_KEY[row] != NULL) keyed++, held += fixed_by_mode(o, row);
+        else if (!action_row(row)) free_row = 1;   /* Unlock Level is no mode's: always live */
+        if (flag_of(e, row) != NULL && !action_row(row)) flags++, on += row == ROW_WARRIOR && warrior_by_level(unlock, row) ? 1 : *flag_of(e, row) != 0;
+    }
+    if (keyed > 0 && held == keyed && !free_row) snprintf(out, 24, "Restomod only");
+    else if (screen == SCREEN_CHEATS) {
+        on += e->lunar_gravity != 0;
+        snprintf(out, 24, on == 0 ? "No cheats on" : on == 1 ? "1 cheat on" : "%d cheats on", on);
+    } else if (screen == SCREEN_UNLOCKS) snprintf(out, 24, "Level %d", unlock);
+    else if (screen == SCREEN_DRIVING) {
+        static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
+        snprintf(out, 24, "%s, %s", shows_kmh(e) ? "km/h" : "mph", DIFFICULTY[(unsigned)e->difficulty % 3]);
+    } else if (screen == SCREEN_RACE) snprintf(out, 24, "%d of %d on", on, flags);
+    else {
+        static const char *const SHARING[3] = { "Updates off", "Updates", "Usage data" };
+        snprintf(out, 24, "%s", SHARING[sharing_of(e)]);
+    }
+}
+
 /* the level's rows: label at the left, value at the right (the hub's sub-screens a triangle), the selection lit */
 static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOps *o)
 {
     for (int index = 0; index < count_of(p); index++) {
-        char v[16] = "";
+        char v[24] = "";   /* a hub row's summary is longer than a value */
         const int row = row_of(p, index);
         const int lit = p->selected == index;
         const int y = y_of(p, index);
         if (row < 0) {   /* a sub-screen's row on the hub */
             text(o, lit ? STYLE_YELLOW : STYLE_CREAM, EXTRAS_SCREEN[index].name, LABEL_X, y);
+            summary(o, e, unlock, index, v);
+            text_right(o, lit, v, VALUE_RIGHT, y);
             row_arrow(o, lit, y);
             continue;
         }

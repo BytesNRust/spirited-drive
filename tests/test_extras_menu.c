@@ -941,6 +941,78 @@ static void test_an_edition_holds_its_unlock_rows(void)
     CHECK(!shown(&r.fake, "On (level)"));   /* the level holds nothing in an edition */
 }
 
+/* the hub's rows say what is set on their screen; a screen the mode holds whole says "Restomod only" and still opens */
+static void test_the_hub_rows_have_summaries(void)
+{
+    const int keys[] = { ESCAPE };
+    Rig r;
+    setup(&r);
+    run(&r, keys, 1);
+    CHECK(shown(&r.fake, "No cheats on"));
+    CHECK(shown(&r.fake, "Level 0"));
+    CHECK(shown(&r.fake, "mph, Original"));
+    CHECK(shown(&r.fake, "1 of 5 on"));   /* the rival markers are on from the start */
+    CHECK(shown(&r.fake, "Updates"));
+    Rig off;
+    setup(&off);
+    off.e.update_check = 0;
+    run(&off, keys, 1);
+    CHECK(shown(&off.fake, "Updates off"));
+    CHECK(!shown(&r.fake, "Restomod only"));
+
+    Rig on;
+    setup(&on);
+    on.e.explode = 1;
+    on.e.nitro = 1;
+    on.e.units = UNITS_KMH;
+    on.e.difficulty = 2;
+    on.e.bumper_mirror = 1;
+    on.e.car_markers = 1;
+    on.e.usage_data = 1;
+    on.unlock = 2;
+    run(&on, keys, 1);
+    CHECK(shown(&on.fake, "3 cheats on"));   /* the Warrior is the level's from 1 */
+    CHECK(shown(&on.fake, "Level 2"));
+    CHECK(shown(&on.fake, "km/h, Hard"));
+    CHECK(shown(&on.fake, "2 of 5 on"));
+    CHECK(shown(&on.fake, "Usage data"));
+
+    Rig one;
+    setup(&one);
+    one.e.lunar_gravity = 1;
+    run(&one, keys, 1);
+    CHECK(shown(&one.fake, "1 cheat on"));
+}
+
+static void test_stock_marks_its_held_screens_restomod_only(void)
+{
+    const int keys[] = { ESCAPE };
+    Rig r;
+    hold_stock(2, 0);
+    setup(&r);
+    r.profile = PROFILE_STOCK;
+    r.unlock = 2;
+    run(&r, keys, 1);
+    CHECK(shown(&r.fake, "Restomod only"));
+    CHECK(shown(&r.fake, "Level 2"));   /* Unlocks and mods keeps the Unlock Level, which no mode holds */
+    int open = 0;
+    for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {   /* every screen still opens, its held rows dimmed */
+        Rig s;
+        int k[8], n = 0;
+        hold_stock(2, 0);
+        setup(&s);
+        s.profile = PROFILE_STOCK;
+        s.unlock = 2;
+        k[n++] = DOWN;
+        n = downs(k, n, screen);
+        k[n++] = ENTER;
+        k[n++] = ESCAPE;
+        run(&s, k, n);
+        open += shown(&s.fake, EXTRAS_SCREEN[screen].name);
+    }
+    CHECK_EQ_INT(open, EXTRAS_SCREENS);
+}
+
 int main(void)
 {
     test_an_edition_holds_its_unlock_rows();
@@ -982,5 +1054,7 @@ int main(void)
     test_escape_on_page_one_restores();
     test_done_writes_extras_cfg();
     test_a_hosts_game_holds_its_rows();
+    test_the_hub_rows_have_summaries();
+    test_stock_marks_its_held_screens_restomod_only();
     return TEST_REPORT();
 }
