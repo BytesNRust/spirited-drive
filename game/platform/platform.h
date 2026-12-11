@@ -256,7 +256,8 @@ enum { PLATFORM_FRONTEND_HZ = 60 };
 void platform_wait_frontend_frame(void);
 /* port: a movie's pictures (15 a second, on the clock) with the vsync at the display's own rate, whatever the display is (144 Hz, 75 Hz: the 60 the menus ask is no whole step of
  * them): a present waits for the vblank, so no picture tears. 1 on as the movie starts, 0 as it ends (the next wait for a frame asks its own rate again). The usual rules
- * of the vsync (the switch, the driver, a refused interval) still decide whether it runs. */
+ * of the vsync (the switch, the driver, a refused interval) still decide whether it runs. The same call scales a movie's pictures to the window linearly (smooth, as video
+ * is; nearest made uneven blocks at a window that is no whole multiple of the picture) and gives the nearest scaling back at the end. */
 void platform_movie_pacing(int on);
 uint64_t platform_frontend_period_ns(void);
 

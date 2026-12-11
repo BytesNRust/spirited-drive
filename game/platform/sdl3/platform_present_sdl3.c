@@ -269,6 +269,7 @@ void platform_wait_vblank(void)
 
 void platform_movie_pacing(int on)
 {
+    if (sdl3_texture != NULL) SDL_SetTextureScaleMode(sdl3_texture, on ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);   /* a movie is smoothed to the window (it is video, not pixel art); the menus and the races stay nearest */
     if (!on) return;
     const double hz = sdl3_display_hz();
     vsync_ask(hz >= 1.0 ? (int)(hz + 0.5) : PLATFORM_FRONTEND_HZ);   /* the display's own rate: interval 1 */
