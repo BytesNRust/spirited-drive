@@ -171,7 +171,14 @@ static void test_open_tunnel_car_is_the_world_look(void)
                 const int look = track_node_light_zone_look_blend(&light, node, mean, &percent, cast);
                 const int in_look = node >= 19;   /* the steps and the tunnel: the world's look; before them the open road's, 1 */
                 CHECK(look);
-                CHECK(fabsf(out[0] - (in_look ? (float)(percent / 100.0) / mean : 1.0f)) < 1e-4f);
+                if (node >= 20 && node <= 22) {   /* an inner step starts from the car's level on the last outer step (19), not from full light: no rise at the mouth */
+                    float outer[3];
+                    light_synth_car_tunnel_match(&light, 19, match, mean, outer);
+                    const float f = (float)light.tone[node - 20].blend / 100.0f, deep = (float)(TIMES[t].look / 100.0) / mean;
+                    CHECK(fabsf(out[0] - (outer[0] + (deep - outer[0]) * f)) < 1e-4f);
+                    CHECK(out[0] <= outer[0] + 1e-5f);
+                } else
+                    CHECK(fabsf(out[0] - (in_look ? (float)(percent / 100.0) / mean : 1.0f)) < 1e-4f);
                 CHECK(out[0] <= prev[0] + 1e-5f);   /* going in: never brighter than the node before */
                 prev[0] = out[0];
             }
