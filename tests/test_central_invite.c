@@ -180,6 +180,50 @@ static void test_the_keys_reach_it(void)
     CHECK(r.item != CC_INVITE);
 }
 
+/* every state a host can sit in: Up and Down alone must reach the button from the item the screen opens on */
+static int reaches_invite(int race, int self, int host, int players, int view_only, int e7b, int start)
+{
+    enum { UP = 0x4800, DOWN = 0x5000 };
+    int16_t race_type = (int16_t)race, net_second = 0, net_self = (int16_t)self, net_player = 0, opponent = 0, other_car[8] = { 0 };
+    int32_t screen = 0;
+    ControlCentralState st;
+    memset(&st, 0, sizeof st);
+    st.lost = 1, st.players = (int16_t)players, st.net_host = host, st.view_only = (int16_t)view_only, st.e7b = (int16_t)e7b;
+    st.race_type = &race_type, st.net_second = &net_second, st.net_self = &net_self, st.net_player = &net_player, st.opponent = &opponent;
+    st.other_car = other_car, st.screen = &screen;
+    ControlCentralOps o = ops_with(f_invite);
+    o.pointer_off = k_nothing, o.pointer_click = k_nothing, o.pointer_move_to = k_move_to, o.sound = k_sound, o.select = k_select;
+    o.deadline_set = k_deadline, o.ticks = k_ticks, o.drain = k_nothing;
+    fk.inviting = 1;
+    int seen[64] = { 0 }, queue[64], head = 0, tail = 0;
+    queue[tail++] = start, seen[start] = 1;
+    while (head < tail) {
+        const int from = queue[head++];
+        if (from == CC_INVITE) return 1;
+        for (int k = 0; k < 2; k++) {
+            CentralRun r;
+            memset(&r, 0, sizeof r);
+            r.st = &st, r.ops = &o, r.keys_armed = 1, r.item = (int16_t)from;
+            central_keys(&r, k ? DOWN : UP);
+            if (r.item >= 0 && r.item < 64 && !seen[r.item]) seen[r.item] = 1, queue[tail++] = r.item;
+        }
+    }
+    return 0;
+}
+
+static void test_the_keys_reach_it_in_every_host_state(void)
+{
+    for (int race = 0; race < 4; race++)
+        for (int self = 0; self < 2; self++)
+            for (int players = 1; players <= 8; players++)
+                for (int view_only = 0; view_only < 2; view_only++)
+                    for (int e7b = 0; e7b < 2; e7b++) {
+                        const int ok = reaches_invite(race, self, 1, players, view_only, e7b, CC_RACE);
+                        if (!ok) printf("no way: race %d self %d players %d view_only %d e7b %d\n", race, self, players, view_only, e7b);
+                        CHECK_EQ_INT(ok, 1);
+                    }
+}
+
 int main(void)
 {
     test_the_last_box_until_eight_players();
@@ -187,5 +231,6 @@ int main(void)
     test_the_pointer_finds_it_where_it_stands();
     test_drawn_lit_and_opened();
     test_the_keys_reach_it();
+    test_the_keys_reach_it_in_every_host_state();
     return TEST_REPORT();
 }

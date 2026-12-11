@@ -91,6 +91,7 @@ static int16_t up(CentralRun *r)
         if (central_invite_shown(r)) return CC_INVITE;
         return host_many ? CC_RACE : CC_OPTIONS;
     case CC_CAR:
+        if (st->lost != 0 && race == 1 && central_invite_shown(r)) return CC_INVITE;   /* port: head to head has no opponent or players item to go up through */
         if (st->lost != 0) return race == 2 || race == 3 ? CC_PLAYERS : host_many ? CC_RACE : CC_OPTIONS;
         return race == 3 || race == 0 ? CC_RACE : CC_OPPONENT;
     case CC_TRACK: case CC_RACE_TYPE: case CC_RACE: return (int16_t)(r->item - 1);
