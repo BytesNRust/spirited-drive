@@ -62,10 +62,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Install tools
-        run: brew install ninja sdl3 ccache
+        timeout-minutes: 30
+        run: |
+          if [ "$(uname -m)" = x86_64 ]; then
+            sh tools/ci_mac_intel_tools.sh   # Intel: Homebrew has no bottles, its source builds hit the step's limit
+          else
+            brew install ninja sdl3 ccache
+          fi
       - name: Pillow and rsvg-convert (the PSD, mask and icon tests are skipped without them)
         run: |
-          brew install librsvg
+          [ "$(uname -m)" = x86_64 ] || brew install librsvg   # Intel: no rsvg-convert (the icon tests report Skipped)
           python3 -m venv "$RUNNER_TEMP/py"
           "$RUNNER_TEMP/py/bin/pip" install --only-binary=:all: pillow==12.3.0   # the flake's version
           echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"

@@ -3,15 +3,29 @@
 # Homebrew builds no bottles for Intel on this image any more ("Homebrew no longer builds bottles for this
 # configuration"): `brew install ccache coreutils librsvg` compiled 44 formulae (cmake, llvm, rust...) and hit the
 # 30 minute limit of the step. So: ccache from its own release (universal binary, pinned by hash), a `timeout` shim
-# (the tests call: timeout [-k N] DURATION command...), sdl3 alone (cmake and pkgconf are on the image), no
-# rsvg-convert (the logo and icon tests report Skipped without it; Apple Silicon runs them).
-# Usage: sh tools/ci_mac_intel_tools.sh   (puts $RUNNER_TEMP/bin on $GITHUB_PATH)
+# (the tests call: timeout [-k N] DURATION command...), SDL3 built from the pinned commit (what Build Test does for the
+# release; `brew install sdl3` builds from source too, and its configure failed in Nightly 48740007520), no
+# rsvg-convert (the logo and icon tests report Skipped without it; Apple Silicon runs them). cmake and ninja are on the image.
+# Usage: sh tools/ci_mac_intel_tools.sh   (puts $RUNNER_TEMP/bin on $GITHUB_PATH, SDL3 on CMAKE_PREFIX_PATH in $GITHUB_ENV)
 set -eu
 
 bin="${RUNNER_TEMP:?}/bin"
 mkdir -p "$bin"
 
-HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install --quiet --ignore-dependencies ninja sdl3
+command -v ninja >/dev/null && command -v cmake >/dev/null || { echo "ci_mac_intel_tools: cmake and ninja are expected on the image" >&2; exit 1; }
+
+# SDL3 at the pinned commit (the same pin as the release build), for this architecture only
+here=$(cd "$(dirname "$0")" && pwd)
+SDL_COMMIT=$(sed -n 's/^  SDL_COMMIT: \([0-9a-f]\{40\}\).*/\1/p' "$here/../.github/workflows/release.yml")
+[ -n "$SDL_COMMIT" ] || { echo "ci_mac_intel_tools: no SDL_COMMIT in release.yml" >&2; exit 1; }
+export SDL_COMMIT
+sh "$here/fetch_pinned.sh" sdl "$RUNNER_TEMP/sdl-pack" "$RUNNER_TEMP/SDL"
+cmake -S "$RUNNER_TEMP/SDL" -B "$RUNNER_TEMP/SDL/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES=x86_64 -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF \
+    -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl3" > "$RUNNER_TEMP/sdl-build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/sdl-build.log"; exit 1; }
+cmake --build "$RUNNER_TEMP/SDL/build" >> "$RUNNER_TEMP/sdl-build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/sdl-build.log"; exit 1; }
+cmake --install "$RUNNER_TEMP/SDL/build" >> "$RUNNER_TEMP/sdl-build.log" 2>&1 || { tail -40 "$RUNNER_TEMP/sdl-build.log"; exit 1; }
+echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/sdl3" >> "${GITHUB_ENV:?}"
 
 ccache_ver=4.14.4
 ccache_sha=de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72

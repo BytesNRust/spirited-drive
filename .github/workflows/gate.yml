@@ -408,29 +408,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
         with:
           persist-credentials: false
-          fetch-depth: 0   # the reference of a full Gate's menus is a commit of the history
+          fetch-depth: 0
       # first, as in the other jobs: no third-party action or install runs ahead of the step that holds the key
       - uses: ./.github/actions/cd-data
         with:
           age-key: ${{ secrets.CD_AGE_KEY }}
           repo-token: ${{ secrets.CD_REPO_TOKEN }}
-      # timeout is coreutils' gtimeout under that name only, as in the macOS test shards
+      # Intel: Homebrew has no bottles, so no brew here (tools/ci_mac_intel_tools.sh: SDL3 at the pin, ccache, timeout)
       - name: Install tools
         timeout-minutes: 30
-        run: |
-          brew install --quiet ninja sdl3 ccache coreutils
-          mkdir -p "${RUNNER_TEMP:?}/bin"
-          ln -s "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # what the menus' walks need besides: ImageMagick, rsvg-convert and the flake's Pillow
-      - name: Install the menus' tools
-        timeout-minutes: 30
-        if: needs.plan.outputs.full == 'true'
-        run: |
-          brew install --quiet imagemagick librsvg
-          python3 -m venv "${RUNNER_TEMP:?}/py"
-          "$RUNNER_TEMP/py/bin/pip" install --quiet --only-binary=:all: pillow==12.3.0
-          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+        run: sh tools/ci_mac_intel_tools.sh
+      # the menus' walks also need ImageMagick, which only Homebrew provides here and would build from source: in a full Gate the Intel
+      # job runs the pictures without the menu comparison ("-" as the reference, as outside a full Gate); the Linux and Apple Silicon jobs keep it
       - name: Restore the ccache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
@@ -448,29 +437,8 @@ jobs:
           if grep 'warning:' build.log | grep -v '^ld: warning' | sort -u | grep .; then
             echo "::error::the build has compiler warnings"; exit 1
           fi
-      - name: The reference's commit and the menus meant to differ
-        if: needs.plan.outputs.full == 'true'
-        env:
-          EVENT: ${{ github.event_name }}
-          FULL: ${{ needs.plan.outputs.full }}
-          BASE: ${{ inputs.base || github.event.merge_group.base_sha }}
-          EXPECTED: ${{ inputs.expected_menus }}
-          GH_TOKEN: ${{ github.token }}
-        run: sh tools/gate_base.sh >> "${GITHUB_ENV:?}"
-      - name: The reference (the previous main)
-        if: needs.plan.outputs.full == 'true'
-        run: |
-          git worktree add -q --detach "${RUNNER_TEMP:?}/ref" "${REF_BASE:?}"
-          cd "$RUNNER_TEMP/ref"
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          cmake --build build --target tnfs
       - name: The pictures
-        env:
-          FULL: ${{ needs.plan.outputs.full }}
-        run: |
-          ref=-
-          [ "$FULL" != true ] || ref=${RUNNER_TEMP:?}/ref/build/tnfs
-          EXPECTED=${REF_EXPECTED:-} sh tools/gate_pictures.sh "$ref" build "${RUNNER_TEMP:?}/pictures"
+        run: sh tools/gate_pictures.sh - build "${RUNNER_TEMP:?}/pictures"
       - name: Delete the CD data
         if: always()
         run: rm -rf "${RUNNER_TEMP:?}/cd" "${RUNNER_TEMP:?}/pictures" "${GITHUB_WORKSPACE:?}/original"
