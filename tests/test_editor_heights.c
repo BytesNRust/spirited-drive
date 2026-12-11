@@ -171,7 +171,7 @@ static void test_build_refuses_a_steep_grade(void)
     app_recompute(a);
     CHECK(a->summary_count > 0 && a->summary[0].red && strstr(a->summary[0].text, "climb") != NULL);
     CHECK(a->problem_count > 0 && a->problems[0].red);
-    CHECK(!app_build(a) && strstr(a->status, "climbs more than 65") != NULL && strstr(a->status, "node") != NULL);
+    CHECK(!app_build(a) && strstr(a->status, "climbs more than 65") != NULL && strstr(a->status, "point") != NULL);
     app_free(a);
     free(a);
     cleanup_project(dir);
@@ -270,7 +270,7 @@ static void test_app_flow(void)
     // 60 % with no easing is allowed (under 65 %) but the angle jumps at the run's first node: an amber warning, counted and said; 5 % eased in and out has none
     a->slope.by_rise = 0, a->slope.grade_pct = 60, a->slope.ease_in_m = 0, a->slope.ease_out_m = 0;
     app_slope_plan(a, &plan);
-    CHECK(plan.ok && plan.red == 0 && plan.amber >= 1 && strstr(plan.text, "amber node") != NULL && plan.node_amber != NULL && plan.nodes > 10);
+    CHECK(plan.ok && plan.red == 0 && plan.amber >= 1 && strstr(plan.text, "amber point") != NULL && plan.node_amber != NULL && plan.nodes > 10);
     app_slope_plan_free(&plan);
     a->slope.grade_pct = 5, a->slope.ease_in_m = 60, a->slope.ease_out_m = 60;
     app_slope_plan(a, &plan);
