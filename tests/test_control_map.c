@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include "game/platform/platform.h"
+#include "game/sys/steer_curve.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -309,7 +310,7 @@ static void test_the_end_stop_is_the_full_steer(void)
 static void test_the_end_stop_reaches_a_wheel_without_a_file(void)
 {
     PortControls c = port_controls_defaults();   /* custom 0 */
-    c.endstop = 50;
+    c.endstop = 50, c.preset = PRESET_ORIGINAL;
     RawPad r = wheel(12, 4);
     r.axis[0] = 16384;
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
@@ -320,6 +321,65 @@ static void test_the_end_stop_reaches_a_wheel_without_a_file(void)
     c.endstop = 100;
     r.axis[0] = -500;
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE - 500);
+}
+
+/* the Modern preset (steer_curve.h): the stick's steering onto the car's own steps through the linearity; Original is the stick as it was; Auto is Modern for a wheel and Original for a gamepad */
+static void test_the_modern_preset_steers_through_the_curve(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    c.preset = PRESET_MODERN, c.linearity = 150;
+    for (int s = -32768; s <= 32767; s += 1013) {
+        r.axis[LEFTX] = s;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(s, 150));
+    }
+    c.deadzone = 20;                         /* the dead zone and the end stop come first, as they do for Original */
+    c.endstop = 80;
+    r.axis[LEFTX] = 3000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
+    r.axis[LEFTX] = 32767;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(32767, 150));
+    r.axis[LEFTX] = -32768;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-32768, 150));
+}
+
+static void test_the_original_preset_ignores_the_linearity(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    c.preset = PRESET_ORIGINAL, c.linearity = 250;
+    r.axis[LEFTX] = 16384;
+    const int plain = control_map_apply(&c, &r).axis[0];
+    CHECK(plain > MIDDLE + 15000 && plain < MIDDLE + 17000);
+    c.linearity = 100;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], plain);
+}
+
+static void test_auto_is_modern_for_a_wheel_and_original_for_a_pad(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK_EQ_INT(c.preset, PRESET_AUTO);
+    RawPad p = pad();
+    p.axis[LEFTX] = 16384;
+    const int pad_plain = control_map_apply(&c, &p).axis[0];
+    CHECK(pad_plain > MIDDLE + 15000 && pad_plain < MIDDLE + 17000);
+    RawPad w = wheel(12, 4);
+    w.axis[0] = 16384;
+    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + steer_curve(16384, 100));   /* a wheel without a file */
+    c.custom = 1;                            /* and with one: the axis its Steer action is bound to */
+    c.bind[ACT_STEER][0] = (ControlSource){ SRC_AXIS_FULL, 0, 0, 0 };
+    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + steer_curve(16384, 100));
+}
+
+static void test_a_chosen_preset_is_kept_on_either_device(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad p = pad(), w = wheel(12, 4);
+    p.axis[LEFTX] = 16384, w.axis[0] = 16384;
+    c.preset = PRESET_MODERN;
+    CHECK_EQ_INT(control_map_apply(&c, &p).axis[0], MIDDLE + steer_curve(16384, 100));
+    c.preset = PRESET_ORIGINAL;
+    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + 16384);
 }
 
 /* port (pad-only play, slice 1): by default Start is the race menu's virtual key and Back / Select the pause's, and nothing else presses them */
@@ -401,7 +461,8 @@ static void test_look_back_is_a_virtual_key(void)
 
 static void test_a_wheel_without_a_file_passes_through(void)
 {
-    const PortControls c = port_controls_defaults();   /* custom 0 */
+    PortControls c = port_controls_defaults();   /* custom 0 */
+    c.preset = PRESET_ORIGINAL;                /* the axes as they came (Auto steers a wheel through the Modern curve) */
     RawPad r = wheel(12, 4);
     r.button[0] = 1, r.button[5] = 1, r.button[11] = 1;
     r.axis[0] = -500, r.axis[1] = 7, r.axis[2] = 32767, r.axis[3] = -32768;
@@ -432,7 +493,7 @@ static void test_a_wheel_with_a_file_keeps_its_other_buttons(void)
 static void test_invert_two_sources_and_thresholds(void)
 {
     PortControls c = port_controls_defaults();
-    c.custom = 1;
+    c.custom = 1, c.preset = PRESET_ORIGINAL;
     c.bind[ACT_STEER][0] = (ControlSource){ SRC_AXIS_FULL, 0, 0, 1 };      /* inverted */
     c.bind[ACT_STEER][1] = (ControlSource){ SRC_AXIS_FULL, 2, 0, 0 };      /* a second stick */
     c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_POS, 5, 0, 0 };
@@ -676,6 +737,10 @@ int main(void)
     test_dead_zone_and_sensitivity_stay_in_range();
     test_the_end_stop_is_the_full_steer();
     test_the_end_stop_reaches_a_wheel_without_a_file();
+    test_the_modern_preset_steers_through_the_curve();
+    test_the_original_preset_ignores_the_linearity();
+    test_auto_is_modern_for_a_wheel_and_original_for_a_pad();
+    test_a_chosen_preset_is_kept_on_either_device();
     test_virtual_keys();
     test_hotkeys_have_no_default_button();
     test_race_menu_and_pause_defaults();

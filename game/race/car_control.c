@@ -1,6 +1,7 @@
 #include "game/race/car_control.h"
 
 #include "game/race/analog_pad.h"
+#include "game/sys/analog_steer.h"
 #include "game/sys/fixed_math.h"
 
 enum {
@@ -26,14 +27,6 @@ enum {
     ANGLE_TURN = 0x1000000,
     ANGLE_HALF = 0x800000,
     ANGLE_QUARTER = 0x400000
-};
-
-/* 004baff0: wheel or stick steering by distance from the centre. */
-static const int32_t ANALOG_STEER[33] = {
-    0x3333, 0x6666, 0xb333, 0x10000, 0x16666, 0x1cccc, 0x24ccc, 0x2cccc, 0x36666, 0x40000, 0x4cccc,
-    0x5b333, 0x69999, 0x78000, 0x88000, 0x98000, 0xa8000, 0xb8000, 0xc8000, 0xd8000, 0xe8000, 0xf8000,
-    0x108000, 0x118000, 0x128000, 0x138000, 0x14b333, 0x15e666, 0x173333, 0x184ccc, 0x199999, 0x1ae666,
-    0x1c8000
 };
 
 static int32_t abs32(int32_t v)
@@ -115,7 +108,7 @@ static void key_steering(Car *car, const CarSpecs *specs, uint32_t input, int32_
 static void analog_steering(Car *car, uint32_t input, int32_t aim)
 {
     const int32_t pos = centred(input, INPUT_STEER_CENTRE);
-    const int32_t target = pos < 0 ? -ANALOG_STEER[-pos] : ANALOG_STEER[pos];
+    const int32_t target = analog_steer_target(pos);
     if (car->local_velocity_z < 0) aim = 0;
     const int32_t ease = car->local_velocity_z <= 0x120000 ? 0 : (car->local_velocity_z - 0x120000) / 128;
     const int32_t to_target = target - car->steer, to_aim = aim - car->steer;
