@@ -93,10 +93,82 @@ int modern_tables_patchable(const uint8_t before[768], const uint8_t after[768],
     return moved;
 }
 
+enum { HUE_WEIGHT = 4 };   /* i193 (keep_hue): CY1N node 1097, tunnel_tone 100: the pink share of the road 15.9 % at 2, 0.4 % at 4; 8 and more turn the pools olive-brown */
+
+/* the colours a table's colours may be changed to (the usable ones), gathered once for a table's whole run, by their red (then their entry) so a search looks at the ones near the wanted red only */
+typedef struct {
+    int n, index[0xfe];
+    float r[0xfe], g[0xfe], b[0xfe], rg[0xfe], gb[0xfe];   /* rg, gb: red - green and green - blue, for the hue's cost */
+    int hint;   /* where the last search ended: the next wanted colour is often near */
+} Candidates;
+
+static void candidates_gather(Candidates *cand, const uint8_t palette[768])
+{
+    const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
+    cand->n = cand->hint = 0;
+    for (int i = 0; i < 0xfe; i++) {   /* 0xfe and 0xff mark shadow and see-through texels */
+        if (!usable[i]) continue;
+        int q = cand->n++;
+        while (q > 0 && palette[3 * cand->index[q - 1]] > palette[3 * i]) {   /* insertion by red; equal reds keep the entry order */
+            cand->index[q] = cand->index[q - 1];
+            q--;
+        }
+        cand->index[q] = i;
+    }
+    for (int q = 0; q < cand->n; q++) {
+        const int i = cand->index[q];
+        cand->r[q] = palette[3 * i], cand->g[q] = palette[3 * i + 1], cand->b[q] = palette[3 * i + 2];
+        cand->rg[q] = cand->r[q] - cand->g[q], cand->gb[q] = cand->g[q] - cand->b[q];
+    }
+}
+
+/* the cost of candidate q for a wanted colour: the distance squared (red, green, blue, summed in that order) and, with keep_hue, the cost of its colour turning away from the wanted colour's: its red - green and
+ * green - blue against the wanted's, squared, HUE_WEIGHT times. A neutral grey nearby costs less than a colour of the wrong hue: a tunnel lamp's warm light on a dark grey wants red > green > blue; by the RGB
+ * distance alone the nearest entry was often a pinkish grey and the pools' edges went mauve */
+static float candidate_cost(const Candidates *cand, int q, const float want[3], int keep_hue)
+{
+    const float dr = cand->r[q] - want[0], dg = cand->g[q] - want[1], db = cand->b[q] - want[2];
+    float d = dr * dr + dg * dg + db * db;
+    if (keep_hue) {
+        const float rg = cand->rg[q] - (want[0] - want[1]), gb = cand->gb[q] - (want[1] - want[2]);
+        d += HUE_WEIGHT * (rg * rg + gb * gb);
+    }
+    return d;
+}
+
+/* the entry at the least cost, the lowest entry of equals (what a search of every usable colour in the palette's order finds). The cost of the last answer bounds the search: a colour whose red alone is farther
+ * than that costs more, so only the reds within reach are looked at (a margin over the root keeps the rounding out of it) */
+static int candidates_nearest(Candidates *cand, const float want[3], int keep_hue)
+{
+    const int n = cand->n;
+    if (n == 0) return 0;
+    const float bound = candidate_cost(cand, cand->hint, want, keep_hue);
+    const float reach = sqrtf(bound) * 1.001f + 0.01f;
+    int lo = 0, hi = n;   /* the first q with r >= want - reach, the first with r > want + reach */
+    for (int a = 0, b = n; a < b;) {
+        const int m = (a + b) / 2;
+        if (cand->r[m] < want[0] - reach) a = m + 1; else b = m;
+        lo = a;
+    }
+    for (int a = lo, b = n; a < b;) {
+        const int m = (a + b) / 2;
+        if (cand->r[m] <= want[0] + reach) a = m + 1; else b = m;
+        hi = a;
+    }
+    int best = cand->hint;
+    float best_d = bound;
+    for (int q = lo; q < hi; q++) {
+        const float d = candidate_cost(cand, q, want, keep_hue);
+        if (d < best_d || (d == best_d && cand->index[q] < cand->index[best])) best = q, best_d = d;
+    }
+    cand->hint = best;
+    return cand->index[best];
+}
+
 void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
-    enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels */
-    const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
+    Candidates cand;
+    candidates_gather(&cand, palette);
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is not fogged */
     for (int c = 0; c < 256; c++) out[0][c] = (uint8_t)c;
     for (int l = 1; l < MODERN_FOG_LEVELS; l++) {
@@ -109,15 +181,7 @@ void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t
             }
             float want[3];
             for (int k = 0; k < 3; k++) want[k] = palette[3 * c + k] + (rgb[k] - palette[3 * c + k]) * t;
-            int best = 0;
-            float best_d = 1e30f;
-            for (int i = 0; i < CHOICES; i++) {
-                if (!usable[i]) continue;
-                const float dr = palette[3 * i] - want[0], dg = palette[3 * i + 1] - want[1], db = palette[3 * i + 2] - want[2];
-                const float d = dr * dr + dg * dg + db * db;
-                if (d < best_d) best = i, best_d = d;
-            }
-            out[l][c] = (uint8_t)best;
+            out[l][c] = (uint8_t)candidates_nearest(&cand, want, 0);
         }
     }
 }
@@ -128,20 +192,11 @@ void modern_light_tables(const uint8_t palette[768], const float tint[3], uint8_
     modern_light_tables_cast(palette, tint, neutral, out);
 }
 
-/* i193 (keep_hue): the cost of a candidate's colour turning away from the wanted colour's: its red - green and green - blue against the wanted's, squared, HUE_WEIGHT times
- * (on top of the RGB distance). A tunnel lamp's warm light on a dark grey wants red > green > blue; by the RGB distance alone the nearest entry was often a pinkish
- * grey (red over green, blue as green: (93, 76, 77) for (81, 72, 57)) and the pools' edges went mauve. A neutral grey nearby costs less than a colour of the wrong hue. */
-enum { HUE_WEIGHT = 4 };   /* CY1N node 1097, tunnel_tone 100: the pink share of the road 15.9 % at 2, 0.4 % at 4; 8 and more turn the pools olive-brown */
-static float hue_cost(const float want[3], const uint8_t *candidate)
-{
-    const float rg = ((float)candidate[0] - (float)candidate[1]) - (want[0] - want[1]), gb = ((float)candidate[1] - (float)candidate[2]) - (want[1] - want[2]);
-    return HUE_WEIGHT * (rg * rg + gb * gb);
-}
-
 static void light_tables(const uint8_t palette[768], const float tint[3], const float cast[3], int cast_full, const float *add, int keep_hue, uint8_t out[MODERN_FOG_LEVELS][256])
 {
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels: they stay */
-    const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
+    Candidates cand;
+    candidates_gather(&cand, palette);
     const uint8_t *emissive = palette_emissive();   /* port (emissive lamps): a lamp is not darkened */
     for (int l = 0; l < MODERN_FOG_LEVELS; l++) {
         const float f = 1.0f - (float)l / (MODERN_FOG_LEVELS - 1);
@@ -157,15 +212,7 @@ static void light_tables(const uint8_t palette[768], const float tint[3], const 
                 if (add != NULL) v += add[k];   /* port (`lamp`): a coloured lamp's light, added to what the surface has (never darkens) */
                 want[k] = fminf(v, 255.0f);
             }
-            int best = 0;
-            float best_d = 1e30f;
-            for (int i = 0; i < CHOICES; i++) {
-                if (!usable[i]) continue;
-                const float dr = palette[3 * i] - want[0], dg = palette[3 * i + 1] - want[1], db = palette[3 * i + 2] - want[2];
-                const float d = dr * dr + dg * dg + db * db + (keep_hue ? hue_cost(want, palette + 3 * i) : 0.0f);
-                if (d < best_d) best = i, best_d = d;
-            }
-            out[l][c] = (uint8_t)best;
+            out[l][c] = (uint8_t)candidates_nearest(&cand, want, keep_hue);
         }
     }
 }
