@@ -588,7 +588,16 @@ static void drain(const ControlsMenuOps *o)
 static void capture(Run *r, int act, int add, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     RawPad rest, now;
-    const int have = o->pad_raw(o->ctx, &rest) != 0;
+    ControlsDevice list[DEVICES_MAX];
+    const int devices = o->plus_device_raw != NULL ? device_list(o, list) : 0;
+    const int several = devices >= 2;   /* with two or more, every one is watched and the one that moves is the one chosen */
+    RawPad rests[DEVICES_MAX];
+    int have_dev[DEVICES_MAX] = { 0 }, winner = -1;
+    int have;
+    if (several) {
+        have = 0;
+        for (int i = 0; i < devices; i++) have_dev[i] = o->plus_device_raw(o->ctx, i, &rests[i]) != 0, have |= have_dev[i];
+    } else have = o->pad_raw(o->ctx, &rest) != 0;
     r->have_pad = have;
     ControlSource got = { SRC_NONE, 0, 0, 0 };
     r->capturing = act;
@@ -597,12 +606,25 @@ static void capture(Run *r, int act, int add, const ControlsMenuState *st, const
     while (got.kind == SRC_NONE && !o->deadline_passed(o->ctx)) {
         o->music(o->ctx);
         if ((uint16_t)o->key(o->ctx) == ESCAPE) break;
-        if (have && o->pad_raw(o->ctx, &now)) got = control_map_detect(&rest, &now, 0);
+        if (several) {
+            for (int i = 0; i < devices && got.kind == SRC_NONE; i++)
+                if (have_dev[i] && o->plus_device_raw(o->ctx, i, &now)) {
+                    got = control_map_detect(&rests[i], &now, 0);
+                    if (got.kind != SRC_NONE) winner = i;
+                }
+        } else if (have && o->pad_raw(o->ctx, &now)) got = control_map_detect(&rest, &now, 0);
     }
     drain(o);
     r->capturing = -1;
     if (got.kind != SRC_NONE) {
         PortControls *c = st->plus->port;
+        int same_as_used = 0;   /* a twin entry of the device in use (a driver's second one) is not another device */
+        for (int i = 0; winner >= 0 && i < devices; i++)
+            if (list[i].in_use && strcmp(list[i].guid, list[winner].guid) == 0) same_as_used = 1;
+        if (winner >= 0 && !same_as_used && strcmp(list[winner].guid, c->pad_guid) != 0) {   /* another device moved: it is the one the game plays with from now */
+            snprintf(c->pad_guid, sizeof c->pad_guid, "%s", list[winner].guid), snprintf(c->pad_name, sizeof c->pad_name, "%s", list[winner].name);
+            if (o->plus_choose != NULL) o->plus_choose(o->ctx, c->pad_guid);
+        }
         PortControls base = *c;
         int slot = 0;
         ControlSource gave_up = { SRC_NONE, 0, 0, 0 };   /* what the row had: the action that had `got` is given it */

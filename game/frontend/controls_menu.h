@@ -102,6 +102,8 @@ typedef struct ControlsMenuOps {
      * "" for auto (it takes effect at once; controls.cfg keeps it, port_controls.h's pad_guid) */
     int32_t (*plus_devices)(void *ctx, ControlsDevice *out, int32_t max);
     void (*plus_choose)(void *ctx, const char *guid);
+    /* port: the raw reading of the device `index` of plus_devices' list (not only the one the game plays with): a capture watches them all and the one that moves is chosen (NULL: only the chosen device is watched) */
+    int32_t (*plus_device_raw)(void *ctx, int32_t index, RawPad *out);
     /* port: the page indicator's count at the CD buttons' size (page_arrows.h); all NULL keeps it at 1/1 */
     PageNavText plus_nav_text;
 } ControlsMenuOps;
