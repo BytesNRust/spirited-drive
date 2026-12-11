@@ -18,7 +18,7 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 #define PROMPT_LONG "Press a button or move an axis..."
 #define PROMPT_SHORT "Press a button or axis..."
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
-enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5 };
+enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
 enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, HOTKEY_PAGE = 4, HELP_PAGE = 5, SETUP_PAGES = 4 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the four after the hub (the hotkey buttons the last) and the help page follows them */
 /* the hub's rows (Controls Setup, level 1): the device, Test (the last button or axis moved, live), the four pages (each with its summary and a triangle) and Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
@@ -93,7 +93,8 @@ int controls_plus_tune(PortControls *c, int which, int direction)
 {
     if (which < 0 || which >= TUNE_COUNT) return 0;
     int *v = tune_field(c, which);
-    int next = *v + (direction < 0 ? -STEP : STEP);
+    const int fine = which == TUNE_FORCE && (direction < 0 ? *v <= FORCE_FINE : *v < FORCE_FINE);   /* port: the force moves 1 % at a time below 20 % */
+    int next = *v + (direction < 0 ? -1 : 1) * (fine ? 1 : STEP);
     if (next < TUNE_MIN[which]) next = TUNE_MIN[which];
     if (next > TUNE_MAX[which]) next = TUNE_MAX[which];
     const int moved = next != *v;
