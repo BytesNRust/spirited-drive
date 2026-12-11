@@ -704,7 +704,11 @@ static void leave_page(Run *r, int keep, const ControlsMenuState *st, const Cont
     int row = HUB_KEYBOARD;
     for (int i = 0; i < HUB_ROWS; i++)
         if (HUB_ROW_PAGE[i] == r->page) row = i;
-    if (!keep) *st->plus->port = r->entry;
+    if (!keep) {
+        const int moved = strcmp(st->plus->port->pad_guid, r->entry.pad_guid) != 0;   /* a capture another device won chose it */
+        *st->plus->port = r->entry;
+        if (moved && o->plus_choose != NULL) o->plus_choose(o->ctx, r->entry.pad_guid);
+    }
     r->page = HUB_PAGE;
     mark_page(HUB_PAGE);
     r->selected = row;

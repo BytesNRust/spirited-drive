@@ -1068,6 +1068,14 @@ static void test_a_capture_takes_the_device_that_moves(void)
     CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].index, 2);
     CHECK(strcmp(r.port.pad_guid, "BB") == 0 && strcmp(r.port.pad_name, "Pedals") == 0);
     CHECK(strcmp(r.fake.chose_last, "BB") == 0);
+    /* Cancel on the page puts the device back too: the game plays with what it played with before */
+    Run c = { .port = port_controls_defaults() };
+    add_device(&c, "AA", "Wheel", 1), add_device(&c, "BB", "Pedals", 0);
+    c.fake.dev_moves = 1, c.fake.dev_which = 1, c.fake.dev_after = 6, c.fake.dev_moved = with_axis(2, -30000);
+    run(&c, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0, 0, 0, CANCEL_ROW), PADS(idle()));
+    CHECK_EQ_INT(c.port.pad_guid[0], '\0');
+    CHECK_EQ_INT(c.fake.chose_last[0], '\0');
+    CHECK_EQ_INT(c.fake.chose_calls, 2);   /* BB, then auto again */
     /* the device in use moving changes nothing about the choice (auto stays auto) */
     Run u = { .port = port_controls_defaults(), .finish = 1 };
     add_device(&u, "AA", "Wheel", 1), add_device(&u, "BB", "Pedals", 0);
