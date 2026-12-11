@@ -55,6 +55,8 @@ typedef struct Fake {
     int arrow_y[16], arrow_h[16], arrows;   /* the triangles drawn: where, and how tall the screen says they are */
     ControlsDevice devs[4];  /* what plus_devices lists */
     int ndevs;
+    int dev_moves, dev_which, dev_after, dev_reads;   /* plus_device_raw: from dev_after reads on, device dev_which reads dev_moved (when dev_moves); the others rest */
+    RawPad dev_moved;
     char chose_last[34];     /* the last guid plus_choose got ("" for auto) */
     int chose_calls;
     int finish;              /* the script's end leaves the whole screen with Done (quit) instead of pressing Escape */
@@ -225,6 +227,16 @@ static int32_t f_devices(void *ctx, ControlsDevice *out, int32_t max)
     for (; n < f->ndevs && n < max; n++) out[n] = f->devs[n];
     return n;
 }
+static int32_t f_device_raw(void *ctx, int32_t index, RawPad *out)
+{
+    Fake *f = ctx;
+    if (index >= f->ndevs) return 0;
+    f->dev_reads++;
+    memset(out, 0, sizeof *out);
+    out->gamepad = 1, out->buttons = 15, out->axes = 6;
+    if (f->dev_moves && index == f->dev_which && f->dev_reads > f->dev_after) *out = f->dev_moved;
+    return 1;
+}
 static void f_choose(void *ctx, const char *guid)
 {
     Fake *f = ctx;
@@ -260,7 +272,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_text_width = f_text_width, .plus_panel = f_panel, .plus_save = f_save, .pad_raw = f_pad,
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
-        .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose,
+        .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
         .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow };
     return o;
 }
@@ -1045,6 +1057,40 @@ static void test_the_device_row_in_each_state(void)
     CHECK_EQ_INT(style_of(&m.fake, "Old Pad (not connected)"), 2);
 }
 
+static void test_a_capture_takes_the_device_that_moves(void)
+{
+    /* two devices, the second not the one in use: its stick moved, so the binding is its and it is the device chosen */
+    Run r = { .port = port_controls_defaults(), .finish = 1 };
+    add_device(&r, "AA", "Wheel", 1), add_device(&r, "BB", "Pedals", 0);
+    r.fake.dev_moves = 1, r.fake.dev_which = 1, r.fake.dev_after = 6, r.fake.dev_moved = with_axis(2, -30000);
+    run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].kind, SRC_AXIS_NEG);
+    CHECK_EQ_INT(r.port.bind[ACT_STEER_LEFT][0].index, 2);
+    CHECK(strcmp(r.port.pad_guid, "BB") == 0 && strcmp(r.port.pad_name, "Pedals") == 0);
+    CHECK(strcmp(r.fake.chose_last, "BB") == 0);
+    /* the device in use moving changes nothing about the choice (auto stays auto) */
+    Run u = { .port = port_controls_defaults(), .finish = 1 };
+    add_device(&u, "AA", "Wheel", 1), add_device(&u, "BB", "Pedals", 0);
+    u.fake.dev_moves = 1, u.fake.dev_which = 0, u.fake.dev_after = 6, u.fake.dev_moved = with_axis(2, -30000);
+    run(&u, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(u.port.bind[ACT_STEER_LEFT][0].kind, SRC_AXIS_NEG);
+    CHECK_EQ_INT(u.port.pad_guid[0], '\0');
+    CHECK_EQ_INT(u.fake.chose_calls, 0);
+    /* a second entry of the same device (one GUID) that moves is not another device */
+    Run t = { .port = port_controls_defaults(), .finish = 1 };
+    add_device(&t, "AA", "Wheel", 1), add_device(&t, "AA", "Wheel", 0);
+    t.fake.dev_moves = 1, t.fake.dev_which = 1, t.fake.dev_after = 6, t.fake.dev_moved = with_axis(2, -30000);
+    run(&t, KEYS(OPEN_BUTTONS, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(t.fake.chose_calls, 0);
+    CHECK_EQ_INT(t.port.pad_guid[0], '\0');
+    /* nothing moves: nothing is bound or chosen */
+    Run n = { .port = port_controls_defaults(), .finish = 1 };
+    add_device(&n, "AA", "Wheel", 1), add_device(&n, "BB", "Pedals", 0);
+    n.fake.deadline_calls = 11;
+    run(&n, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(n.fake.chose_calls, 0);
+}
+
 static void test_left_and_right_step_through_auto_and_the_devices(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
@@ -1544,6 +1590,7 @@ int main(void)
     test_the_tuning_page_has_a_gap_before_defaults();
     test_controller_buttons_has_a_defaults_row();
     test_the_device_row_in_each_state();
+    test_a_capture_takes_the_device_that_moves();
     test_left_and_right_step_through_auto_and_the_devices();
     test_cancel_puts_the_device_back_and_done_keeps_it();
     test_the_defaults_keep_the_device();

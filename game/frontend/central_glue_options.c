@@ -118,6 +118,14 @@ static int32_t plus_devices(void *ctx, ControlsDevice *out, int32_t max)
     return n;
 }
 static void plus_choose(void *ctx, const char *guid) { (void)ctx; drive_joy_choose(guid); }
+/* the reading of the index-th device plus_devices lists (the places whose id is not 0, in order) */
+static int32_t plus_device_raw(void *ctx, int32_t index, RawPad *out)
+{
+    (void)ctx;
+    for (int d = 0, seen = 0, n = platform_joy_count(); d < n; d++)
+        if (platform_joy_id(d) != 0 && seen++ == index) return platform_joy_raw(d, out);
+    return 0;
+}
 /* port: the configuration screens' clean background for the controls' pages 2 and 3, the same one the Graphics and
  * CUSTOMIZE screens use (glue_own_bgnd's copy, shared) */
 static int32_t controls_bgnd(void *ctx, uint8_t pixels[CONTROLS_BGND_W * CONTROLS_BGND_H], uint8_t palette[768])
@@ -157,7 +165,7 @@ void cg_controls(void *ctx, int32_t mode)
         /* port: the keyboard page's capture and key names, and the pages' subtitle */
         plus_key_down, plus_key_name, cg_own_subtitle_text, cg_own_note_text,
         /* port: the hub's Device row */
-        plus_devices, plus_choose,
+        plus_devices, plus_choose, plus_device_raw,
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled } };
     controls_menu(&st, mode, &ops);
