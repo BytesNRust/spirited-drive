@@ -7,6 +7,7 @@
 #include "ui_probe.h"
 
 #include "imgui.h"
+#include "imgui_internal.h"
 
 #include <initializer_list>
 #include <stdio.h>
@@ -14,7 +15,7 @@
 
 namespace {
 
-enum { STEPS_MAX = 8, PANELS_MAX = 8, KINDS = 4, NAME_MAX = 24 };
+enum { STEPS_MAX = 8, PANELS_MAX = 8, KINDS = 4, STEP_NAME_MAX = 24 };
 
 enum StepState { STEP_NORMAL, STEP_EMPTY, STEP_OFF };
 
@@ -22,25 +23,29 @@ struct Step {
     const char *name;
     StepState state;      // EMPTY: it shows nothing yet (coming); OFF: this kind of project has none, it cannot be chosen
     const char *why;      // what the "(?)" of an empty or off step says
-    const char *panels[PANELS_MAX];   // null-ended
+    const char *panels[PANELS_MAX];   // null-ended: the first main_n in the middle (tabs), the next side_n stacked in a column to the right, the rest tabs beside the bottom row
+    int main_n = 0, side_n = 0;
 };
 
 struct Steps {
     const char *kind = "";   // the key of the active step in the ini
     Step step[STEPS_MAX];
     int count = 0;
-    void add(const char *name, std::initializer_list<const char *> panels)
+    void add(const char *name, int main_n, int side_n, std::initializer_list<const char *> panels)
     {
         Step &s = step[count++];
         s.name = name;
         s.state = STEP_NORMAL;
         s.why = "";
         int n = 0;
-        for (const char *p : panels) s.panels[n++] = p;
+        for (const char *p : panels)
+            if (p != nullptr) s.panels[n++] = p;   // null: a panel this project has not got (a tweak's, in a car that is not one)
         s.panels[n] = nullptr;
+        s.main_n = main_n < n ? main_n : n;
+        s.side_n = main_n + side_n < n ? side_n : n - s.main_n;
     }
-    void add_empty(const char *name, const char *why) { add(name, {}); step[count - 1].state = STEP_EMPTY; step[count - 1].why = why; }
-    void add_off(const char *name, const char *why) { add(name, {}); step[count - 1].state = STEP_OFF; step[count - 1].why = why; }
+    void add_empty(const char *name, const char *why) { add(name, 0, 0, {}); step[count - 1].state = STEP_EMPTY; step[count - 1].why = why; }
+    void add_off(const char *name, const char *why) { add(name, 0, 0, {}); step[count - 1].state = STEP_OFF; step[count - 1].why = why; }
 };
 
 // the steps of this project and the panels each one shows; a masks project, and a Track light window that is not an original track's, have no steps
@@ -48,10 +53,10 @@ void steps_of(const App *a, Steps *out)
 {
     if (a->kind == APP_KIND_TRACK) {
         out->kind = "track";
-        out->add("Card", { "Viewport", PANEL_PROJECT, PANEL_TRACK });
-        out->add("Layout", { "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
-        out->add("Sides", { "Viewport", PANEL_ROAD_KEY, PANEL_LIMITS });
-        out->add("Look", { "Viewport", PANEL_TRACK_MASKS });
+        out->add("Card", 1, 2, { "Viewport", PANEL_PROJECT, PANEL_TRACK });
+        out->add("Layout", 1, 2, { "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
+        out->add("Sides", 1, 1, { "Viewport", PANEL_LIMITS, PANEL_ROAD_KEY });
+        out->add("Look", 1, 1, { "Viewport", PANEL_TRACK_MASKS });
         out->add_empty("Light", "The track's light will be set here. For now it is in the Light window of a tweak.");
         out->add_empty("Gameplay", "Gameplay settings of the track (laps, traffic, rivals) will be set here. Coming.");
     } else if (a->kind == APP_KIND_CAR && !a->car.masks_only) {
@@ -59,21 +64,21 @@ void steps_of(const App *a, Steps *out)
         const bool tweak = app_tweak_active(a);
         const ExportCar *original = app_car_is_original(a) ? car_race_original_of(&a->car) : nullptr;
         if (original != nullptr && original->kind != EXPORT_DRIVABLE) {   // a traffic or police car: the game uses only its masks
-            out->add("Look", { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
+            out->add("Look", 1, 2, { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
             return;
         }
-        out->add("Card", { PANEL_CAR, tweak ? PANEL_TWEAK : nullptr });
-        out->add("Model", { PANEL_MODEL, PANEL_PREVIEW });
-        out->add("Look", { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
+        out->add("Card", 1, 1, { PANEL_CAR, tweak ? PANEL_TWEAK : nullptr });
+        out->add("Model", 1, 1, { PANEL_MODEL, PANEL_PREVIEW });
+        out->add("Look", 1, 2, { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
         if (tweak) out->add_off("Handling", "A tweak keeps the original car's handling.");
-        else out->add("Handling", { PANEL_CAR });
+        else out->add("Handling", 1, 0, { PANEL_CAR });
         if (!tweak) out->add_empty("Sound", "The car's sound will be set here. Coming.");
     } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') {
         out->kind = "light";
-        out->add("Card", { PANEL_TWEAK });
+        out->add("Card", 1, 0, { PANEL_TWEAK });
         out->add_off("Layout", "A tweak keeps the original track's road.");
-        out->add("Look", { PANEL_TRACK_MASKS });
-        out->add("Light", { PANEL_LIGHT, PANEL_LIGHT_PHOTO, PANEL_LIGHT_COMPARE });
+        out->add("Look", 1, 0, { PANEL_TRACK_MASKS });
+        out->add("Light", 1, 1, { PANEL_LIGHT_PHOTO, PANEL_LIGHT, PANEL_LIGHT_COMPARE });
     }
 }
 
@@ -85,10 +90,11 @@ bool always(const char *name)
 
 struct Kept {
     char kind[12];
-    char name[NAME_MAX];
+    char name[STEP_NAME_MAX];
 };
 Kept kept[KINDS];
 int kept_n;
+bool layout_due;   // a step was chosen (or Window > Reset layout kept one): the next frame rebuilds the dock for it
 
 const char *kept_for(const char *kind)
 {
@@ -142,6 +148,7 @@ int step_nav_select(const App *a, const char *name)
             ui_panel_set_open(listed[k], shown);
         }
         keep(steps.kind, name);
+        layout_due = true;
         return 1;
     }
     return 0;
@@ -159,7 +166,18 @@ void step_nav_print(const App *a)
     fflush(stdout);
 }
 
-void step_nav_reset(void) { kept_n = 0; }
+void step_nav_reapply(const App *a)
+{
+    const char *active = step_nav_active(a);
+    if (active[0] != '\0') step_nav_select(a, active);
+}
+
+int step_nav_layout_due(void)
+{
+    const bool due = layout_due;
+    layout_due = false;
+    return due ? 1 : 0;
+}
 
 void step_nav_ini_line(const char *line)
 {
@@ -203,4 +221,32 @@ void step_nav_items(const App *a)
             help_marker(st.why);
         }
     }
+}
+
+// the dock of the active step: its main panels in the middle, the side ones stacked to the right, the bottom row (and the step's other panels) under them
+void step_nav_layout(const App *a, unsigned int dock)
+{
+    Steps steps;
+    steps_of(a, &steps);
+    const char *active = active_of(steps);
+    const Step *st = nullptr;
+    for (int i = 0; i < steps.count; ++i)
+        if (strcmp(steps.step[i].name, active) == 0) st = &steps.step[i];
+    if (st == nullptr) return;
+    ImGui::DockBuilderRemoveNode(dock);
+    ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
+    ImGuiID middle = dock, bottom = dock, side = 0;
+    if (st->main_n > 0) bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, 0.28f, nullptr, &middle);
+    if (st->side_n > 0) side = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 0.35f, nullptr, &middle);
+    for (int i = 0; i < st->main_n; ++i) ImGui::DockBuilderDockWindow(st->panels[i], middle);
+    for (int i = 0; i < st->side_n; ++i) {   // a column: each takes an equal part of what is left, from the top
+        const ImGuiID part = i < st->side_n - 1 ? ImGui::DockBuilderSplitNode(side, ImGuiDir_Up, 1.0f / static_cast<float>(st->side_n - i), nullptr, &side) : side;
+        ImGui::DockBuilderDockWindow(st->panels[st->main_n + i], part);
+    }
+    for (int i = st->main_n + st->side_n; st->panels[i] != nullptr; ++i) ImGui::DockBuilderDockWindow(st->panels[i], bottom);
+    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);
+    ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
+    ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);
+    ImGui::DockBuilderFinish(dock);
 }

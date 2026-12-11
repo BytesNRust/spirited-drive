@@ -67,6 +67,20 @@ static void *settings_open(ImGuiContext *, ImGuiSettingsHandler *, const char *n
     return strcmp(name, "Editor") == 0 ? reinterpret_cast<void *>(1) : nullptr;
 }
 
+// the docks the steps and the modes build: a layout file written by another version of them is dropped (its windows would sit where the new docks do not expect them)
+static const int LAYOUT_VERSION = 2;
+
+static bool layout_file_current(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == nullptr) return false;
+    char line[256];
+    bool current = false;
+    while (!current && fgets(line, sizeof line, f) != nullptr) current = strncmp(line, "LayoutVersion=", 14) == 0 && atoi(line + 14) == LAYOUT_VERSION;
+    fclose(f);
+    return current;
+}
+
 static void settings_line(ImGuiContext *, ImGuiSettingsHandler *, void *, const char *line)
 {
     int pick = -1, view = 0;
@@ -91,8 +105,7 @@ static void settings_write(ImGuiContext *, ImGuiSettingsHandler *handler, ImGuiT
     float tint[3];
     const bool night = night_pref_get(&light, tint) != 0;
     const int view = light_photo_view_pref(), hud = light_photo_hud_pref();
-    if (pick < 0 && g_closed_n == 0 && step_nav_ini_count() == 0 && !night && view == LIGHT_VIEW_DEFAULT && !hud) return;
-    out->appendf("[%s][Editor]\n", handler->TypeName);
+    out->appendf("[%s][Editor]\nLayoutVersion=%d\n", handler->TypeName, LAYOUT_VERSION);   // always: a layout file without it is from an earlier layout and is not read
     if (pick >= 0) out->appendf("DriveCar=%d\n", pick);
     for (int i = 0; i < g_closed_n; ++i) out->appendf("Closed=%s\n", g_closed[i]);
     for (int i = 0; i < step_nav_ini_count(); ++i) {
@@ -214,9 +227,8 @@ int ui_open(SDL_Window *win, SDL_Renderer *ren, const char *ini, char *why, size
         snprintf(g_ini, sizeof g_ini, "%s", ini);
         io.IniFilename = g_ini;
         io.IniSavingRate = 1.0e9f;   // not on a timer: the layout file (the panels, the tables' column widths) is written when a mouse button is let go (ui_frame), and when the window closes
-        FILE *f = fopen(g_ini, "rb");
-        g_had_layout = f != nullptr;
-        if (f != nullptr) fclose(f);
+        g_had_layout = layout_file_current(g_ini);
+        if (!g_had_layout) remove(g_ini);   // an earlier layout's file: dropped, or ImGui would read it at the first frame
     } else {
         io.IniFilename = nullptr;
     }
@@ -290,7 +302,6 @@ void ui_reset_layout(void)
         SDL_SetWindowPosition(g_win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     }
     g_closed_n = 0;   // Reset layout shows every panel again
-    step_nav_reset();   // and no step is the active one
     model_panel_reset_layout();
     g_reset_in = RESET_AFTER_FRAMES;
 }
@@ -1023,6 +1034,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     if (a->kind != APP_KIND_NONE && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_L, ImGuiInputFlags_RouteGlobal)) ui_reset_layout();
     if (a->kind != APP_KIND_NONE && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_W, ImGuiInputFlags_RouteGlobal)) app_ask(a, APP_ACT_MAIN, "");   // Cmd+W: the main menu
     const bool reset = g_reset_in > 0 && a->kind != APP_KIND_NONE && --g_reset_in == 0;   // Reset layout's countdown ends: this frame rebuilds the dock (it counts only with a project open, so a reset asked on the start screen is not lost)
+    if (reset) step_nav_reapply(a);   // the active step shows its panels again, and its dock is rebuilt below
     g_app = a;
     a->drive_window[0] = '\0';
     if (g_win != nullptr) {   // the Test drive's game (a window 854 wide) opens beside this one: to its right, or at the display's right edge when there is no room, so this window's left side stays in view
@@ -1052,7 +1064,10 @@ void ui_frame(SDL_Renderer *ren, App *a)
     status_bar_draw(a);   // along the bottom, on every screen: the dock spaces and the start screen take what it leaves
     if (a->kind == APP_KIND_TRACK) {   // the track editor, as it was; its dock space keeps the layout of the first Studio
         const ImGuiID dock = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
-        if (!track_laid_out || reset) {
+        if (step_nav_layout_due()) {
+            track_laid_out = true;
+            step_nav_layout(a, dock);   // a step was chosen: its own dock
+        } else if (!track_laid_out || reset) {
             track_laid_out = true;
             if (reset || !g_had_layout || dock_is_empty(dock)) default_layout(dock);
         }
@@ -1081,7 +1096,10 @@ void ui_frame(SDL_Renderer *ren, App *a)
         const int which = (masks ? 2 : 0) + (tweak ? 1 : 0);
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(DOCKS[which]), ImGui::GetMainViewport());
         bool &laid_out = car_laid_out[which];
-        if (!laid_out || reset) {
+        if (step_nav_layout_due()) {
+            laid_out = true;
+            step_nav_layout(a, dock);
+        } else if (!laid_out || reset) {
             laid_out = true;
             if (reset || dock_is_empty(dock)) (masks ? masks_layout : car_layout)(dock, tweak);
         }
@@ -1105,7 +1123,10 @@ void ui_frame(SDL_Renderer *ren, App *a)
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own
         const bool tweak = app_tweak_active(a);
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(tweak ? "StudioTweakTrackDock" : "StudioLightDock"), ImGui::GetMainViewport());
-        if (!light_laid_out[tweak] || reset) {
+        if (step_nav_layout_due()) {
+            light_laid_out[tweak] = true;
+            step_nav_layout(a, dock);
+        } else if (!light_laid_out[tweak] || reset) {
             light_laid_out[tweak] = true;
             if (reset || dock_is_empty(dock)) light_layout(dock, tweak);
         }

@@ -31,6 +31,47 @@ out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps 
 for p in Points Point Viewport; do echo "$out" | grep -q "^panel [0-9]*: $p: open" || fail "step Layout: $p is not open: $out"; done
 for p in Project Track; do echo "$out" | grep -q "^panel [0-9]*: $p: closed" || fail "step Layout: $p is not closed: $out"; done
 
+# each step has a dock of its own: a click on a step rebuilds the dock for that step's panels (the panels of the step side by side, the others closed), so Card and
+# Layout dock differently; Window > Reset layout (--reset-layout) gives the active step's dock back (and keeps the step), not the first run's; an ini from an
+# earlier layout version (no LayoutVersion line) is discarded: its closed panels are open again
+cat > "$work/docks.py" <<'PY'
+import re, sys
+out, window = [], None
+for line in open(sys.argv[1]):
+    line = line.rstrip("\n")
+    m = re.match(r"\[Window\]\[(.*)\]$", line)
+    if m:
+        window = m.group(1)
+        continue
+    if line.startswith("["):
+        window = None
+    if window in sys.argv[2:] and re.match(r"DockId=", line):
+        out.append(window + " " + re.sub(r",\d+$", "", line))
+    if line.strip().startswith(("DockSpace", "DockNode")):
+        out.append(re.sub(r" (Pos|Size|Selected)=\S+", "", line.strip()))
+print("\n".join(sorted(out)))
+PY
+for s in Card Layout; do
+    "$editor" "$work/p" --user "$work/ud-$s" --window 1440x900 --frames 12 --steps ui-click:step_$s >"$work/log" 2>&1 || fail "step $s: $(cat "$work/log")"
+    python3 "$work/docks.py" "$work/ud-$s/track-editor.ini" Viewport Project Track Points Node >"$work/dock-$s"
+done
+cmp -s "$work/dock-Card" "$work/dock-Layout" && fail "Card and Layout have the same dock"
+grep -q '^LayoutVersion=' "$work/ud-Layout/track-editor.ini" || fail "the layout file has no LayoutVersion line"
+# the step's dock is the same one every time, and Reset layout gives it back after a messing: Layout's after its panels were moved
+mkdir -p "$work/ud-reset"
+cp "$work/ud-Layout/track-editor.ini" "$work/ud-reset/track-editor.ini"
+sed -i.bak 's/^DockId=.*$/DockId=0x00000001,0/' "$work/ud-reset/track-editor.ini"
+"$editor" "$work/p" --user "$work/ud-reset" --window 1440x900 --reset-layout --frames 14 --steps print-step,layout-settled:30,print-panels >"$work/log" 2>&1 || fail "Reset layout with a step: $(cat "$work/log")"
+python3 "$work/docks.py" "$work/ud-reset/track-editor.ini" Viewport Project Track Points Node >"$work/dock-reset"
+cmp -s "$work/dock-Layout" "$work/dock-reset" || fail "Reset layout did not give step Layout's dock back: $(diff "$work/dock-Layout" "$work/dock-reset")"
+grep -q '^Step=track:Layout$' "$work/ud-reset/track-editor.ini" || fail "Reset layout dropped the active step"
+grep -q "^panel [0-9]*: Project: closed" "$work/log" || fail "after Reset layout the step's other panels are open: $(cat "$work/log")"
+mkdir -p "$work/ud-old"
+printf '[StudioSettings][Editor]\nClosed=Points\nStep=track:Card\n\n' > "$work/ud-old/track-editor.ini"
+out=$("$editor" "$work/p" --user "$work/ud-old" --window 1440x900 --frames 4 --steps print-step,print-panels 2>&1)
+echo "$out" | grep -q "^panel [0-9]*: Points: open" || fail "an ini of an earlier layout version was kept: $out"
+echo "$out" | grep -q ' \*$' && fail "an ini of an earlier layout version kept its step: $out"
+
 # an own car: Card, Model, Look, Handling and the empty Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
