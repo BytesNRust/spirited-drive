@@ -199,7 +199,8 @@ has "$gate" "runner: \${{ fromJSON(needs.plan.outputs.runners) }}"
 has "$gate" "uses: ./.github/workflows/${wf_build_test}"
 has "$gate" "needs: [plan, test, test-macos, pictures, pictures-intel, packages, docs, net-smoke]"
 has "$gate" 'sh tools/gate_base.sh >> "${GITHUB_ENV:?}"'
-has "$gate" 'ref=${RUNNER_TEMP:?}/ref/build/tnfs'
+has "$gate" 'sh tools/gate_pictures.sh "${RUNNER_TEMP:?}/ref/build/tnfs" build'   # the Linux job walks the menus against the previous main's binary
+has "$gate" 'sh tools/gate_pictures.sh - build'   # pictures-intel has no reference build and no ImageMagick: it only runs the picture checks
 has "$gate" '[ "${{ github.event_name }}" = schedule ] && [ "${{ needs.plan.outputs.run }}" = false ]'
 # an option read straight from the inputs would be empty on the schedule
 direct=$(grep -nE 'inputs\.(macos|leaks)' "$gate" | grep -vE '^[0-9]+: *#' | grep -vE '^[0-9]+: +(MACOS|LEAKS):' || true)
