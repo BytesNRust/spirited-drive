@@ -11,7 +11,8 @@
 #include <stdint.h>
 
 typedef struct {
-    uint8_t palette[768];
+    uint8_t palette[768], usable[256];   /* and the colours the searches could pick then (palette_world_usable) */
+    uint8_t made_for[3][3];   /* the colours the sky, rain and lightning tables were made toward: a row patch only when they are the same */
     int weather, made;
     int snow, variant;   /* port (weather_fog): what falls and the setting the fog was made for */
     int sample, lift;    /* port (fog_sample): the colour's source the fog was made from */

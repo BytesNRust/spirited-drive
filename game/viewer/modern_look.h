@@ -20,7 +20,7 @@ enum {
 
 typedef struct {
     ModernStyle style;
-    uint8_t palette[768];            /* the palette the tables were made from */
+    uint8_t palette[768], usable[256];   /* the palette the tables were made from, and the colours the searches could pick then */
     uint8_t rgb[3];
     int made;
     int dark;                        /* port (the light effects): the fog's colour is MODERN_LOOK_DARK whatever the horizon's foot is */

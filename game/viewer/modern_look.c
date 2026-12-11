@@ -1,6 +1,8 @@
 /* port: EXTRAS' Texture Filter and Fog for a track (modern_look.h). */
 #include "viewer/modern_look.h"
 
+#include "game/sys/palette.h"
+
 #include <string.h>
 
 /* the farthest road is about 857 deep a segment drawn (24000 at 0x1c, 43000 at ultra's): the fog whole a little
@@ -70,6 +72,21 @@ void modern_look_weather_fog(const ModernLook *look, const uint8_t rgb[3], uint8
     for (int k = 0; k < 3; k++) out[k] = look->dark ? MODERN_LOOK_DARK : rgb[k];
 }
 
+/* the look's fog tables for the art's palette and the colour: kept while neither moved; made again in the rows of the entries that moved when only entries the searches cannot pick did (the brake lamp's flip) */
+static void look_tables(ModernLook *look, const TrackArt *art, const uint8_t rgb[3])
+{
+    if (look->made && memcmp(look->palette, art->palette, sizeof look->palette) == 0 && memcmp(look->rgb, rgb, 3) == 0) return;
+    uint8_t rows[256];
+    const int patch = look->made && memcmp(look->rgb, rgb, 3) == 0 && modern_tables_patchable(look->palette, art->palette, look->usable, palette_world_usable(), rows);
+    if (patch) modern_tables_rows_only(rows);
+    modern_fog_tables(art->palette, rgb, look->tables);
+    modern_tables_rows_only(NULL);
+    memcpy(look->palette, art->palette, sizeof look->palette);
+    memcpy(look->usable, palette_world_usable(), sizeof look->usable);
+    memcpy(look->rgb, rgb, 3);
+    look->made = 1;
+}
+
 const ModernStyle *modern_look_style(ModernLook *look, const TrackArt *art, int filter, int fog, int32_t segments)
 {
     if (!filter && !fog) return NULL;
@@ -79,13 +96,7 @@ const ModernStyle *modern_look_style(ModernLook *look, const TrackArt *art, int 
     if (look->dark) rgb[0] = rgb[1] = rgb[2] = MODERN_LOOK_DARK;
     else if (look->sample) modern_look_fog_colour_sampled(art, look->lift, rgb);
     else modern_look_fog_colour(art, rgb);
-    if (!look->made || memcmp(look->palette, art->palette, sizeof look->palette) != 0 ||
-        memcmp(look->rgb, rgb, sizeof rgb) != 0) {
-        modern_fog_tables(art->palette, rgb, look->tables);
-        memcpy(look->palette, art->palette, sizeof look->palette);
-        memcpy(look->rgb, rgb, sizeof rgb);
-        look->made = 1;
-    }
+    look_tables(look, art, rgb);
     look->style.fog = (const uint8_t (*)[256])look->tables;
     look->style.fog_end = FOG_END_PER_SEGMENT * (float)segments;
     look->style.fog_start = look->style.fog_end * FOG_START_SHARE;
@@ -96,13 +107,7 @@ const ModernStyle *modern_look_fixed_fog(ModernLook *look, const TrackArt *art, 
                                          float end)
 {
     look->style = (ModernStyle){ filter != 0, NULL, 0, 0, 0, 0 };
-    if (!look->made || memcmp(look->palette, art->palette, sizeof look->palette) != 0 ||
-        memcmp(look->rgb, rgb, sizeof look->rgb) != 0) {
-        modern_fog_tables(art->palette, rgb, look->tables);
-        memcpy(look->palette, art->palette, sizeof look->palette);
-        memcpy(look->rgb, rgb, sizeof look->rgb);
-        look->made = 1;
-    }
+    look_tables(look, art, rgb);
     look->style.fog = (const uint8_t (*)[256])look->tables;
     look->style.fog_start = start;
     look->style.fog_end = end;

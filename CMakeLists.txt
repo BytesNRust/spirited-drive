@@ -1916,6 +1916,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_table_search PRIVATE tnfs_game)
     target_compile_options(test_table_search PRIVATE ${TNFS_WARNINGS})
     add_test(NAME table_search COMMAND test_table_search)
+    add_executable(test_weather_rows tests/test_weather_rows.c game/viewer/weather_draw.c game/viewer/weather_sky.c game/viewer/modern_road.c game/viewer/modern_look.c)
+    target_include_directories(test_weather_rows PRIVATE game)
+    target_link_libraries(test_weather_rows PRIVATE tnfs_game)
+    target_compile_options(test_weather_rows PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME weather_rows COMMAND test_weather_rows)
     # port: the render bands' exactness (a clipped draw equals the unclipped one inside the clip): the viewer's rasterizers built in
     add_executable(test_band_exact tests/test_band_exact.c game/viewer/modern_road.c game/viewer/sky_smooth.c game/viewer/horizon_smooth.c game/sys/band_index.c game/platform/frame_stats.c)
     target_include_directories(test_band_exact PRIVATE game)
