@@ -20,7 +20,7 @@ enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels *
 /* the table for `palette` (what the screen can show): each cell's middle, the first usable colour at the least distance.
  * A colour is left as soon as one channel's part of the distance reaches the bound (it cannot be less). The bound starts
  * one past the distance of the cell before's colour: the least is at most that, and its first colour still wins. */
-NEAREST_UNCHECKED static void make_nearest(HorizonSmooth *s, const uint8_t palette[768])
+NEAREST_UNCHECKED static void make_nearest(uint8_t *nearest, const uint8_t palette[768])
 {
     const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
     int index[CHOICES], rgb[CHOICES][3], n = 0;
@@ -46,7 +46,7 @@ NEAREST_UNCHECKED static void make_nearest(HorizonSmooth *s, const uint8_t palet
             d += db * db;
             if (d < best_d) best = index[k], best_k = k, best_d = d;
         }
-        s->nearest[cell] = (uint8_t)best;
+        nearest[cell] = (uint8_t)best;
         last = best_k;
     }
 }
@@ -55,9 +55,33 @@ void horizon_smooth_palette(HorizonSmooth *s, const uint8_t palette[768])
 {
     if (s->ready && memcmp(s->palette, palette, sizeof s->palette) == 0) return;
     memcpy(s->palette, palette, sizeof s->palette);
-    make_nearest(s, palette);
+    make_nearest(s->nearest, palette);
     for (int i = 0; i < 256; i++) s->map[i] = (uint8_t)i;
     s->ready = 1;
+}
+
+/* port: a lightning flash blends the shown palette toward the full one in 16 levels, so a storm's night shows at most 17 palettes: the tables made for them are kept
+ * (the search is 32768 cells, and the frames of a flash were each the slow ones). A table is the same for the same target and the same usable colours. */
+enum { NEAREST_SLOTS = 20 };
+static struct {
+    uint8_t target[768], usable[256], nearest[HORIZON_SMOOTH_CELLS];
+    int valid;
+} nearest_kept[NEAREST_SLOTS];
+static int nearest_next;
+
+static void nearest_for(uint8_t *nearest, const uint8_t target[768])
+{
+    const uint8_t *const usable = palette_world_usable();
+    for (int k = 0; k < NEAREST_SLOTS; k++)
+        if (nearest_kept[k].valid && memcmp(nearest_kept[k].target, target, 768) == 0 && memcmp(nearest_kept[k].usable, usable, 256) == 0) {
+            memcpy(nearest, nearest_kept[k].nearest, HORIZON_SMOOTH_CELLS);
+            return;
+        }
+    make_nearest(nearest, target);
+    memcpy(nearest_kept[nearest_next].target, target, 768), memcpy(nearest_kept[nearest_next].usable, usable, 256);
+    memcpy(nearest_kept[nearest_next].nearest, nearest, HORIZON_SMOOTH_CELLS);
+    nearest_kept[nearest_next].valid = 1;
+    nearest_next = (nearest_next + 1) % NEAREST_SLOTS;
 }
 
 void horizon_smooth_sky(HorizonSmooth *s, const uint8_t decode[768], const uint8_t target[768])
@@ -65,7 +89,7 @@ void horizon_smooth_sky(HorizonSmooth *s, const uint8_t decode[768], const uint8
     if (s->ready && memcmp(s->palette, decode, sizeof s->palette) == 0 && memcmp(s->target, target, sizeof s->target) == 0) return;
     memcpy(s->palette, decode, sizeof s->palette);
     memcpy(s->target, target, sizeof s->target);
-    make_nearest(s, target);
+    nearest_for(s->nearest, target);
     for (int i = 0; i < 256; i++) s->map[i] = horizon_smooth_nearest(s, decode[3 * i], decode[3 * i + 1], decode[3 * i + 2]);
     s->ready = 1;
 }
