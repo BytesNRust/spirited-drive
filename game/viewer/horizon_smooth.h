@@ -14,6 +14,7 @@ enum { HORIZON_SMOOTH_CELLS = 1 << 15 };
 
 typedef struct {
     uint8_t palette[768];                       /* the one `nearest` was made for */
+    uint8_t usable[256];                        /* and the colours the search could pick then (palette_world_usable) */
     uint8_t nearest[HORIZON_SMOOTH_CELLS];      /* r >> 3 << 10 | g >> 3 << 5 | b >> 3: the nearest colour */
     uint8_t map[256];                           /* a texel's own colour where the four are one: itself, or horizon_smooth_sky's */
     uint8_t target[768];                        /* horizon_smooth_sky: the palette the screen takes its colours from */

@@ -74,11 +74,12 @@ NEAREST_UNCHECKED static void make_nearest(uint8_t *nearest, const uint8_t palet
 void horizon_smooth_palette(HorizonSmooth *s, const uint8_t palette[768])
 {
     if (s->ready && memcmp(s->palette, palette, sizeof s->palette) == 0) return;
-    int same_map = s->ready;   /* only entries the world's searches cannot pick moved (the brake lamp's): the nearest map is the one it was */
     const uint8_t *usable = palette_world_usable();
+    int same_map = s->ready && memcmp(s->usable, usable, sizeof s->usable) == 0;   /* the same colours to pick from, and only entries the searches cannot pick moved (the brake lamp's): the nearest map is the one it was */
     for (int i = 0; i < 256 && same_map; i++)
         if (usable[i] && memcmp(s->palette + 3 * i, palette + 3 * i, 3) != 0) same_map = 0;
     memcpy(s->palette, palette, sizeof s->palette);
+    memcpy(s->usable, usable, sizeof s->usable);
     if (!same_map) {
         const uint64_t t0 = frame_stats_tables_now_ns();
         make_nearest(s->nearest, palette);

@@ -504,6 +504,19 @@ static void test_unusable_entry_keeps_the_map(void)
     memset(&fresh, 0, sizeof fresh);
     horizon_smooth_palette(&fresh, p2);
     CHECK(memcmp(s.nearest, fresh.nearest, sizeof s.nearest) == 0);
+    /* an entry set aside in the same step its colour moves (a police flash's): the colours to pick from changed, so the map is made again */
+    memset(usable, 1, sizeof usable);
+    palette_usable_set(usable);
+    horizon_smooth_palette(&s, palette);
+    for (int c = 0; c < HORIZON_SMOOTH_CELLS; c++) s.nearest[c] = 0xee;   /* every cell marked: a made-again map writes them all */
+    usable[GREY] = 0;
+    palette_usable_set(usable);
+    memcpy(p2, palette, sizeof p2);
+    p2[3 * GREY] ^= 0x40;
+    horizon_smooth_palette(&s, p2);
+    memset(&fresh, 0, sizeof fresh);
+    horizon_smooth_palette(&fresh, p2);
+    CHECK(memcmp(s.nearest, fresh.nearest, sizeof s.nearest) == 0);
     memset(usable, 1, sizeof usable);
     usable[0xfe] = usable[0xff] = 0;
     palette_usable_set(usable);
