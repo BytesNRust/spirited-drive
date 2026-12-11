@@ -305,6 +305,18 @@ static void test_a_screen_opens_past_a_held_first_row(void)
     CHECK_EQ_INT(lit_words(&r.fake), 0);   /* every cheat is the host's: nothing on this screen can be lit */
 }
 
+/* back from a sub-screen the hub has the selection on the row that opened it (Controls' hub does), the pointer with it */
+static void test_the_hub_remembers_the_screen_it_came_from(void)
+{
+    Rig r;
+    const int keys[] = { DOWN, DOWN, DOWN, ENTER, ESCAPE, LEFT, ESCAPE };   /* Driving, in and out, the hub redrawn on LEFT, then out */
+    setup(&r);
+    run(&r, keys, 7);
+    CHECK_EQ_INT(style_in(&r.fake, "Driving"), STYLE_YELLOW);
+    CHECK_EQ_INT(style_in(&r.fake, "Cheats"), STYLE_CREAM);   /* and no other row */
+    CHECK_EQ_INT(style_in(&r.fake, "Miscellaneous"), STYLE_CREAM);
+}
+
 int main(void)
 {
     test_one_held_down_moves_one_row();
@@ -323,5 +335,6 @@ int main(void)
     test_the_first_key_lights_the_first_row_only();
     test_a_click_acts_on_the_row_under_it();
     test_a_click_on_nothing_does_nothing();
+        test_the_hub_remembers_the_screen_it_came_from();
     return TEST_REPORT();
 }
