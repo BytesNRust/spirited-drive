@@ -1,4 +1,4 @@
-/* The Game Mode items' letters for the port's "Customize game" item (item_art.h): the cut from a dark and a lit shape,
+/* The Game Mode items' letters for the port's "Customize Spirited Drive" item (item_art.h): the cut from a dark and a lit shape,
  * the setting, and the CD's own letters. */
 #include "game/frontend/item_art.h"
 #include "formats/qfs.h"
@@ -11,10 +11,11 @@
 enum { SHAPE_W = 272, SHAPE_H = 29, SCREEN_W = 640, SCREEN_H = 480 };
 
 /* fnv-1a 64 of the mask the CD gave when the table was made */
-#define CUSTOMIZE_GAME_FNV 0x814df80d1e3644b1ULL
+enum { W_SYNTH = 479, W_CD = 479 };
+#define CUSTOMIZE_GAME_FNV 0x8551f345882c4cdbULL
 
 /* the synthetic letters: where each one stands in its source (the table's boxes), and its source */
-typedef enum { FROM_SINGLE, FROM_MODEM, FROM_NETWORK, FROM_CENTRAL, FROM_TRMTSTND } From;
+typedef enum { FROM_SINGLE, FROM_MODEM, FROM_NETWORK, FROM_CENTRAL, FROM_TRMTSTND, FROM_GRAPHICS } From;
 static const struct { From from; int x0, x1, y0; } LETTERS[] = {
     { FROM_CENTRAL, 9, 29, 66 },     /* C */
     { FROM_TRMTSTND, 54, 69, 70 },   /* u */
@@ -25,13 +26,22 @@ static const struct { From from; int x0, x1, y0; } LETTERS[] = {
     { FROM_SINGLE, 27, 32, 5 },      /* i */
     { FROM_SINGLE, 104, 118, 5 },    /* z, from the e after it */
     { FROM_SINGLE, 104, 118, 5 },    /* e */
-    { FROM_SINGLE, 61, 78, 5 },      /* g, after the word gap */
-    { FROM_SINGLE, 184, 201, 5 },    /* a */
-    { FROM_MODEM, 96, 114, 5 },      /* m */
+    { FROM_SINGLE, 1, 20, 1 },       /* S, after the word gap */
+    { FROM_SINGLE, 145, 159, 5 },    /* p */
+    { FROM_SINGLE, 27, 32, 5 },      /* i */
+    { FROM_SINGLE, 248, 263, 5 },    /* r */
+    { FROM_SINGLE, 27, 32, 5 },      /* i */
+    { FROM_NETWORK, 48, 63, 5 },     /* t */
+    { FROM_SINGLE, 104, 118, 5 },    /* e */
+    { FROM_MODEM, 54, 70, 5 },       /* d */
+    { FROM_GRAPHICS, 192, 211, 66 }, /* D, after the word gap */
+    { FROM_SINGLE, 248, 263, 5 },    /* r */
+    { FROM_SINGLE, 27, 32, 5 },      /* i */
+    { FROM_SINGLE, 104, 118, 5 },    /* v, from the e after it */
     { FROM_SINGLE, 104, 118, 5 },    /* e */
 };
-enum { N = sizeof LETTERS / sizeof LETTERS[0], WORD_AT = 9 };
-static const int WIDTHS[N] = { 21, 16, 17, 16, 18, 19, 6, 15, 15, 18, 18, 19, 15 };
+enum { N = sizeof LETTERS / sizeof LETTERS[0], WORD_AT = 9, WORD_AT2 = 17 };
+static const int WIDTHS[N] = { 21, 16, 17, 16, 18, 19, 6, 15, 15, 20, 15, 6, 16, 6, 16, 15, 17, 20, 16, 6, 15, 15 };
 
 /* the shapes' palette: 0 the background, 1 cream, 2 yellow, 3 and 4 half of cream and of yellow over it, 5 the
  * background one step lighter (a level off the letters on the CD) */
@@ -81,14 +91,14 @@ static int runs(const uint8_t *mask, int w, int runs_out[][2], int max)
 /* the synthetic sources: every letter's box filled in its source, cream (dark shape), yellow (lit) or red (title) */
 static uint8_t dark_px[3][SHAPE_W * SHAPE_H], lit_px[3][SHAPE_W * SHAPE_H];
 /* each title its own screen */
-static uint8_t title_px[2][SCREEN_W * SCREEN_H], shape_pal[768], red_pal[768];
+static uint8_t title_px[3][SCREEN_W * SCREEN_H], shape_pal[768], red_pal[768], green_pal[768];
 
 static void build_sources(ItemArtSources *s)
 {
     memset(dark_px, 0, sizeof dark_px);
     memset(lit_px, 0, sizeof lit_px);
     memset(title_px, 0, sizeof title_px);
-    TitleArtScreen *const titles[2] = { &s->central, &s->trmtstnd };
+    TitleArtScreen *const titles[3] = { &s->central, &s->trmtstnd, &s->graphics };
     shape_palette(shape_pal);
     memset(red_pal, 0, sizeof red_pal);
     memcpy(red_pal + 3, (const uint8_t[3]){ 238, 0, 0 }, 3);
@@ -106,10 +116,12 @@ static void build_sources(ItemArtSources *s)
         ItemArtShape *const sh = f == 0 ? &s->single : f == 1 ? &s->modem : &s->network;
         sh->dark = dark_px[f], sh->lit = lit_px[f], sh->w = SHAPE_W, sh->h = SHAPE_H, sh->palette = shape_pal;
     }
-    for (int t = 0; t < 2; t++) titles[t]->pixels = title_px[t], titles[t]->palette = red_pal;
+    memset(green_pal, 0, sizeof green_pal);
+    memcpy(green_pal + 3, (const uint8_t[3]){ 0, 172, 8 }, 3);
+    for (int t = 0; t < 3; t++) titles[t]->pixels = title_px[t], titles[t]->palette = t == 2 ? green_pal : red_pal;
 }
 
-/* Customize game from synthetic letters: 13 letters, each a box of its width, 5 columns apart, the word 26 apart,
+/* Customize Spirited Drive from synthetic letters: 22 letters, each a box of its width, 5 columns apart, the word 26 apart,
  * on the cap rows (the baseline 18 rows down) */
 static void test_the_letters_are_set_5_apart_the_word_26(void)
 {
@@ -124,10 +136,10 @@ static void test_the_letters_are_set_5_apart_the_word_26(void)
     CHECK_EQ_INT(r[0][0], ITEM_ART_PAD);
     for (int i = 0; i < N; i++) {
         CHECK_EQ_INT(r[i][1] - r[i][0] + 1, WIDTHS[i]);
-        if (i > 0) CHECK_EQ_INT(r[i][0] - r[i - 1][1] - 1, i == WORD_AT ? ITEM_ART_WORD_GAP : ITEM_ART_LETTER_GAP);
+        if (i > 0) CHECK_EQ_INT(r[i][0] - r[i - 1][1] - 1, i == WORD_AT || i == WORD_AT2 ? ITEM_ART_WORD_GAP : ITEM_ART_LETTER_GAP);
     }
     CHECK_EQ_INT(w, r[N - 1][1] + 1 + ITEM_ART_PAD);
-    CHECK_EQ_INT(w, 300);
+    CHECK_EQ_INT(w, W_SYNTH);
     /* the C's column: its cap rows from the top pad, the baseline on the 19th row */
     const int c = r[0][0] + 2;
     CHECK_EQ_INT(mask[(ITEM_ART_PAD - 1) * w + c], 0);
@@ -156,8 +168,8 @@ static void test_a_missing_source_gives_no_item(void)
 
 static void test_the_items_by_their_text(void)
 {
-    CHECK_EQ_INT(item_art_for("Customize game"), ITEM_ART_CUSTOMIZE_GAME);
-    CHECK_EQ_INT(item_art_for("Customize Game"), ITEM_ART_COUNT);
+    CHECK_EQ_INT(item_art_for("Customize Spirited Drive"), ITEM_ART_CUSTOMIZE_GAME);
+    CHECK_EQ_INT(item_art_for("Customize game"), ITEM_ART_COUNT);
     CHECK_EQ_INT(item_art_for("Modem/serial"), ITEM_ART_COUNT);
     CHECK_EQ_INT(item_art_for(NULL), ITEM_ART_COUNT);
 }
@@ -202,7 +214,7 @@ static void test_the_cd_gives_the_same_item(void)
     }
     const uint64_t h = fnv(mask, (size_t)w * ITEM_ART_H);
     fprintf(stderr, "test_item_art: w %d fnv %016llx\n", w, (unsigned long long)h);
-    CHECK_EQ_INT(w, 300);
+    CHECK_EQ_INT(w, W_CD);
     CHECK(h == CUSTOMIZE_GAME_FNV);
     int letter = 0;
     for (int k = 0; k < w * ITEM_ART_H; k++) letter += mask[k] >= 8;

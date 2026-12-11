@@ -1,4 +1,4 @@
-/* The Customize Game screen's "Updates and statistics" block (page 3): one control with three values (Off, Only updates, Usage data), a small line
+/* The Customize Spirited Drive screen's "Updates and statistics" block (page 3): one control with three values (Off, Only updates, Usage data), a small line
  * under it saying what the value sends, the ID the player can be asked for, "New usage ID" on a second Return, and the small warnings, next to what
  * causes them, that what was sent can then no longer be asked for. */
 #include "game/sys/usage_counts.h"

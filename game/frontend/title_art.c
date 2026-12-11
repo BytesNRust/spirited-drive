@@ -22,10 +22,11 @@ enum {
     SMALL_TOP = 70,   /* the small capitals' top row; the capitals' is TITLE_ART_TOP */
     CUT_PAD = 1,      /* the letters cut 1 px wider all round for their anti-aliased edge; no neighbour is nearer
                        * than 3 px on the CD, so no pad takes in another letter's edge */
-    PIECES = 16,
+    PIECES = 32,
     CONTROLS_SMALL_TOP = 69,   /* the controls title's small capitals, which stand a little higher than Customize's */
     WORD = -1,        /* a piece that is a word break */
-    SMALL_Z = -2      /* the small z, made from the small e of the piece after it in the table */
+    SMALL_Z = -2,     /* the small z, made from the small e of the piece after it in the table */
+    SMALL_V = -3      /* the small v, likewise */
 };
 
 /* a letter (or a whole word kept as the title has it): its source and its box on that screen */
@@ -33,8 +34,9 @@ typedef struct {
     int source, x0, x1, y0;   /* y1 is TITLE_ART_BASELINE for all */
 } Piece;
 
-/* port: "Customize Game" has no screen of its own: C from Control Central, the small letters from Tournament
- * Standings, Game from Game Mode. Graphics Detail and Game Mode are their own screens' titles, uncut. */
+/* port: "Customize Spirited Drive" has no screen of its own: C from Control Central, the small letters from
+ * Tournament Standings (the p from Controls Setup), the capital S from Standings, the capital D from Graphics
+ * Detail, the small v made like the z. Graphics Detail and Game Mode are their own screens' titles, uncut. */
 static const Piece TITLES[TITLE_ART_COUNT][PIECES] = {
     [TITLE_ART_CUSTOMIZE_GAME] = {
         { TITLE_ART_CENTRAL_QFS, 9, 29, TITLE_ART_TOP },     /* C */
@@ -47,7 +49,20 @@ static const Piece TITLES[TITLE_ART_COUNT][PIECES] = {
         { SMALL_Z, 0, 0, 0 },                                /* z */
         { TITLE_ART_TRMTSTND_QFS, 164, 178, SMALL_TOP },     /* e */
         { WORD, 0, 0, 0 },
-        { TITLE_ART_GAMEMODE_QFS, 9, 95, TITLE_ART_TOP },    /* Game */
+        { TITLE_ART_TRMTSTND_QFS, 242, 261, TITLE_ART_TOP }, /* S */
+        { TITLE_ART_CNTRLSET_QFS, 278, 292, CONTROLS_SMALL_TOP }, /* p */
+        { TITLE_ART_TRMTSTND_QFS, 350, 354, SMALL_TOP },     /* i */
+        { TITLE_ART_TRMTSTND_QFS, 76, 91, SMALL_TOP },       /* r */
+        { TITLE_ART_TRMTSTND_QFS, 350, 354, SMALL_TOP },     /* i */
+        { TITLE_ART_TRMTSTND_QFS, 204, 219, SMALL_TOP },     /* t */
+        { TITLE_ART_TRMTSTND_QFS, 164, 178, SMALL_TOP },     /* e */
+        { TITLE_ART_TRMTSTND_QFS, 328, 344, SMALL_TOP },     /* d */
+        { WORD, 0, 0, 0 },
+        { TITLE_ART_GRAPHICS_QFS, 192, 211, TITLE_ART_TOP }, /* D */
+        { TITLE_ART_TRMTSTND_QFS, 76, 91, SMALL_TOP },       /* r */
+        { TITLE_ART_TRMTSTND_QFS, 350, 354, SMALL_TOP },     /* i */
+        { SMALL_V, 0, 0, 0 },                                /* v */
+        { TITLE_ART_TRMTSTND_QFS, 164, 178, SMALL_TOP },     /* e */
     },
     [TITLE_ART_GRAPHICS_DETAIL] = { { TITLE_ART_GRAPHICS_QFS, 9, 301, TITLE_ART_TOP } },
     [TITLE_ART_GAME_MODE] = { { TITLE_ART_GAMEMODE_QFS, 9, 206, TITLE_ART_TOP } },
@@ -81,7 +96,7 @@ static const Piece TITLES[TITLE_ART_COUNT][PIECES] = {
     },
 };
 
-static const char *const TEXTS[TITLE_ART_COUNT] = { "Customize Game", "Graphics Detail", "Game Mode",
+static const char *const TEXTS[TITLE_ART_COUNT] = { "Customize Spirited Drive", "Graphics Detail", "Game Mode",
                                                     "Controls Setup", "Content" };
 
 /* the pieces in use: a title's row ends at its first empty one */
@@ -147,6 +162,34 @@ void title_art_small_z(const uint8_t *e, int ew, int eh, uint8_t *z)
     }
 }
 
+/* port: the v's arms: each a stroke Z_STROKE px wide from a top corner to the bottom's middle, where the two meet,
+ * and the e's top serifs over the arms' tops */
+void title_art_small_v(const uint8_t *e, int ew, int eh, uint8_t *v)
+{
+    const int lw = ew - 2 * CUT_PAD, lh = eh - 2 * CUT_PAD;
+    memset(v, 0, (size_t)ew * eh);
+    for (int y = 0; y < eh; y++) {
+        const int ly = y - CUT_PAD, yc = 2 * ly + 1;
+        for (int x = 0; x < ew; x++) {
+            const int lx = x - CUT_PAD;
+            int c = 0;
+            if (ly >= 0 && ly < lh && lx >= 0 && lx < lw) {
+                /* the left arm's edges in 1/32 px: the left one from 0 to the middle less half a stroke */
+                const int run = 16 * (lw - Z_STROKE);   /* its travel, 32 * (lw - Z_STROKE) / 2 */
+                const int left = run * yc / lh / 2, right = left + 32 * Z_STROKE;
+                for (int arm = 0; arm < 2; arm++) {
+                    const int a = arm ? 32 * lw - right : left, b = arm ? 32 * lw - left : right;
+                    const int lo = 32 * lx > a ? 32 * lx : a, hi = 32 * (lx + 1) < b ? 32 * (lx + 1) : b;
+                    const int d = hi <= lo ? 0 : ((hi - lo) * 15 + 16) / 32;
+                    if (d > c) c = d;
+                }
+            }
+            v[y * ew + x] = (uint8_t)c;
+        }
+    }
+    (void)e;
+}
+
 /* the piece's cut (its box with CUT_PAD all round) into `cut`; its size in *cw, *ch */
 static void cut_piece(const TitleArtScreen *s, const uint8_t face[3], const Piece *p, uint8_t *cut, int *cw, int *ch)
 {
@@ -191,10 +234,11 @@ int title_art_compose(TitleArtId id, const TitleArtScreen screens[TITLE_ART_SOUR
             x = end + 1 + TITLE_ART_WORD_GAP;
             continue;
         }
-        const Piece *const from = p->source == SMALL_Z ? &pieces[i + 1] : p;   /* the z from the e after it */
+        const Piece *const from = p->source == SMALL_Z || p->source == SMALL_V ? &pieces[i + 1] : p;   /* the z, v from the e after it */
         cut_piece(&screens[from->source], SOURCES[from->source].face, from, cut, &cw, &ch);
         if (p->source == SMALL_Z) title_art_small_z(cut, cw, ch, z);
-        place(mask, p->source == SMALL_Z ? z : cut, cw, ch, x);
+        if (p->source == SMALL_V) title_art_small_v(cut, cw, ch, z);
+        place(mask, p->source == SMALL_Z || p->source == SMALL_V ? z : cut, cw, ch, x);
         end = x + cw - 2 * CUT_PAD - 1;
         x = end + 1 + TITLE_ART_LETTER_GAP;
     }

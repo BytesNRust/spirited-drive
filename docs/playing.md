@@ -7,7 +7,7 @@ first start, and you can change it any time on the top row of the Game Mode scre
 - **Restored '96**: the same look, widescreen and up to 144 Hz;
 - **Restomod '26**: the original game with modern running gear: the additions below, on by default, and everything yours to tune.
 
-What you change is kept for that mode alone. All three play with keyboard, gamepad or wheel. Stock and Restored show the original's screens; Customize Game
+What you change is kept for that mode alone. All three play with keyboard, gamepad or wheel. Stock and Restored show the original's screens; Customize Spirited Drive
 opens in every mode, but there only the cheats, the speed units, the mirror, rally and Lost Vegas switches, the update check and a few more rows are live,
 and the rest is greyed out. Each addition below says which modes have it:
 
@@ -30,7 +30,7 @@ and the rest is greyed out. Each addition below says which modes have it:
 - **Controls** (Options → Controls setup; gamepads and wheels work in every mode): page 1 is the original's. Pages 2-3 bind any action (steering, gas, brake,
   gears, camera, handbrake, horn, pause, view, Nitro) to keys, pad buttons, triggers or axes. They also set the dead
   zone, sensitivity and force feedback.
-- **Customize Game** (Game Mode, or Options) is a hub of five screens, laid out like Controls setup: the title names the hub, a subtitle names the screen you are on, and there is no pager. Pick a screen with Up and Down and Return (or the mouse); on a screen, **Done** keeps what you changed and goes back to the hub, and **Esc** or **Cancel** undoes that screen's changes and goes back. **Done** on the hub saves and leaves. (In Stock and Restored only the rows named below are live.)
+- **Customize Spirited Drive** (Game Mode, or Options) is a hub of five screens, laid out like Controls setup: the title names the hub, a subtitle names the screen you are on, and there is no pager. Pick a screen with Up and Down and Return (or the mouse); on a screen, **Done** keeps what you changed and goes back to the hub, and **Esc** or **Cancel** undoes that screen's changes and goes back. **Done** on the hub saves and leaves. (In Stock and Restored only the rows named below are live.)
   - **Cheats**: Explode, Nitro, Turbo, Warrior player car, Lunar Gravity (Restomod; Off, Lunar Springs only, or All Tracks);
   - **Unlocks and mods**: Warrior as a rival, Lunar Springs (Restomod only: the moon track of the PlayStation version, never released on PC and left hidden in the PC game's code and art; run as Rusty Springs' rally, from unlock level 2), unlock level, car colours (Restomod);
   - **Driving**: speed units, no driving assists, difficulty (Easy, Original, Hard), 360 camera;
@@ -40,7 +40,7 @@ and the rest is greyed out. Each addition below says which modes have it:
   The typed cheat codes still work. In Restomod, with a cheat on, Control Central shows CHEATS ENABLED.
 - **Unlock level**: as in the original, level 1 opens the mirror tracks, the Warrior and Lost Vegas; level 2 adds the
   rally tracks, the reverse way round (Restomod) and, in Restomod, the Lunar Springs switch. Stock and Restored keep the level in
-  `config.dat`; Restomod keeps its own, 2 until you change it on Customize Game.
+  `config.dat`; Restomod keeps its own, 2 until you change it on Customize Spirited Drive.
 - **Track variants**: in Stock and Restored the mirror and rally versions are entries of their own on the track
   screen. In Restomod they are switches on the track screen (Mirror, Reverse, Rally, over the track length), Control
   Central's arrows step the tracks alone, and the track card shows the layout letters, weather, time of day and laps.
@@ -84,7 +84,7 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `port.cfg` | The mode in use (Stock, Restored or Restomod) and, if you have one, the folder of a PlayStation disc's files |
 | `stock.cfg`, `restored.cfg`, `restomod.cfg` | What the player changed in that mode, and only that |
 | `controls.cfg` | the bindings and axis settings |
-| `extras.cfg` | Customize Game's switches |
+| `extras.cfg` | Customize Spirited Drive's switches |
 | `stats.cfg` | which of the anonymous counters this install has already sent, so each goes once |
 | `usage.cfg` | only with **Usage data**: your consent and the random usage ID |
 | `usage_queue.cfg` | only with **Usage data**: the events not yet sent, one a line |
@@ -94,6 +94,6 @@ Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the s
 | `race_records_cars.dat` | Restomod's records by car: every race's records in a table per car by its `id` (`rx7`, `viper`, `warrior` for the stock cars; an added car's own, see `docs/modding.md`, *Adding a car*), beside `race_records.dat`, which still gets every race. The first time, `race_records.dat`'s rows are copied in, each to its car's table. `race_records_added.dat`, from the version before, is only read while there is no `race_records_cars.dat` |
 | `config.dat`, `Replay.rpl`, saved games | the game's own player file, the last replay and the saves |
 | `Replay.rpx` | the last replay of a race with an added car; it plays back only with that car's mod loaded and unchanged, and with a game whose rules for added cars are those it was made with |
-| `logs/` | what the game said, one file per run: `spirited-drive.log` is the last run (send it with a bug report; Customize Game's Open the log folder opens this folder). Older runs are kept next to it, named by the time they started, up to about 20 MB or 50 runs, the oldest dropped first. The last run that did not end cleanly is kept as `spirited-drive-unclean.log`. The first start of this version moves the logs of older versions here. These files write your player's folder as `<user>` and your home folder as `~` |
+| `logs/` | what the game said, one file per run: `spirited-drive.log` is the last run (send it with a bug report; Customize Spirited Drive's Open the log folder opens this folder). Older runs are kept next to it, named by the time they started, up to about 20 MB or 50 runs, the oldest dropped first. The last run that did not end cleanly is kept as `spirited-drive-unclean.log`. The first start of this version moves the logs of older versions here. These files write your player's folder as `<user>` and your home folder as `~` |
 | `gamedata/` | your copy of the game's files, made at the first start from your CD, a folder or an ISO image |
 | `mods/` | the default place for a mod (an overlay of the game's files) |

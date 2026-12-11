@@ -1,6 +1,6 @@
 #!/bin/sh
 # tools/ui_kit_check.sh TNFS REPO ORIGINAL_DIR: the UI kit's measures (docs/ui-kit.md) against the real binary and the CD data. So far the
-# labels (E2) only (no screen has a pager since Customize Game's hub: the pager check, ui_kit_pager_check.py, stays for the next screen that has one). RECORDS' DONE, ui_kit_label_check.py (height, mixed edges). It reads the CD's game data, so without one
+# labels (E2) only (no screen has a pager since Customize Spirited Drive's hub: the pager check, ui_kit_pager_check.py, stays for the next screen that has one). RECORDS' DONE, ui_kit_label_check.py (height, mixed edges). It reads the CD's game data, so without one
 # it is a skip (exit 77, ctest's SKIP_RETURN_CODE), which is what the CI jobs do. It needs nothing else but sh and python3 (standard library only; no ImageMagick, no Pillow): a missing tool fails, it is never a skip. Run by ctest as ui_kit_check; KEEP=1 keeps the pictures' folder.
 set -u
 abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from a scratch folder

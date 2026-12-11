@@ -71,7 +71,7 @@ System Settings, Privacy & Security, Local Network.
 - **SEARCH RACES** finds only races hosted on port 9495. For a LAN race hosted on another port, type the host's IP and
   port under **Join a race** and choose **CONNECT**.
 - Still nothing: some networks do not pass the broadcast the list relies on. Type the host's IP under **Join a race** and choose **CONNECT** (see [Join by address](#join-by-address)), or see [Advanced](#advanced-connecting-by-address), at the end.
-- Look in `spirited-drive.log` (Customize Game, Open the log folder): a port that cannot be opened says
+- Look in `spirited-drive.log` (Customize Spirited Drive, Open the log folder): a port that cannot be opened says
   `net_udp_open: port N: ...` (for example, already in use), and lines starting `net:` say what was sent, heard and
   could not be sent.
 
@@ -103,7 +103,7 @@ A guest never writes the host's values into its own files: they last for the rac
 A guest of a Stock '96, Restored '96 or Restomod '26 host plays in that mode while in the game: its screens, picture and mods. On joining, a notice names the host's mode when it is not the guest's own ("Host's mode: Stock '96. Yours returns when you leave."; two lines in the message box); after leaving, or when the host is lost, the guest's own mode is back, with a second notice. Nothing is written to `port.cfg`.
 
 - Fullscreen, scaling and speed units stay the guest's own.
-- In Customize Game the rows the host decides (cheats, Warrior Player Car, Lunar Gravity, Lunar Springs Track, Unlock Level, Car Colours, Difficulty) are dimmed and marked "(host)".
+- In Customize Spirited Drive the rows the host decides (cheats, Warrior Player Car, Lunar Gravity, Lunar Springs Track, Unlock Level, Car Colours, Difficulty) are dimmed and marked "(host)".
 - A visual setting the mode in force leaves free can still be changed; it is saved in that mode's file.
 - A host of an earlier release sends its mode only with the race: the guest takes it for each race and returns to its own in the lobby.
 - A guest of an earlier release keeps its own mode, as before.
@@ -261,7 +261,7 @@ When you have finished, delete the rule on the router.
   the port host.
 - A joiner with a wrong key, or the wrong address or port, sees no race: the host does not answer anyone without the
   key. Check the invitation.
-- `spirited-drive.log` (Customize Game, Open the log folder) says on the host whether its port opened, and on
+- `spirited-drive.log` (Customize Spirited Drive, Open the log folder) says on the host whether its port opened, and on
   both sides what was sent and heard (lines starting `net:`).
 
 #### About the key

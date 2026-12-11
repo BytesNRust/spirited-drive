@@ -26,7 +26,7 @@ static void test_a_screen_has_its_subtitle_and_rows(void)
     keys[n++] = ESCAPE;
     setup(&r);
     run(&r, keys, n);
-    CHECK(shown(&r.fake, "Customize Game"));
+    CHECK(shown(&r.fake, "Customize Spirited Drive"));
     CHECK(shown(&r.fake, "Driving"));
     CHECK(shown(&r.fake, "Speed units"));
     CHECK(!shown(&r.fake, "Cheats"));
@@ -89,7 +89,7 @@ static void test_the_screen_is_titled_customize_game(void)
     const int keys[] = { ESCAPE };
     setup(&r);
     run(&r, keys, 1);
-    CHECK(shown(&r.fake, "Customize Game"));
+    CHECK(shown(&r.fake, "Customize Spirited Drive"));
 }
 
 /* port: the title in the original screens' look, through its own op (red, at their size), not as a row */
@@ -100,7 +100,7 @@ static void test_the_title_goes_through_the_title_op(void)
     setup(&r);
     run(&r, keys, 1);
     CHECK(r.fake.titles > 0);
-    CHECK_EQ_INT(style_in(&r.fake, "Customize Game"), 2);
+    CHECK_EQ_INT(style_in(&r.fake, "Customize Spirited Drive"), 2);
 }
 
 /* port: the words go through the screen's smooth draw (the menu art's letters); only the title has its own op. Every redraw repaints the

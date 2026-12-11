@@ -229,7 +229,7 @@ static int group_line(int page, int group)
 }
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
-/* the actions page has fourteen lines with Race menu (and Defaults a blank row lower): one pitch closer, as Customize Game's, keeps Defaults above the buttons */
+/* the actions page has fourteen lines with Race menu (and Defaults a blank row lower): one pitch closer, as Customize Spirited Drive's, keeps Defaults above the buttons */
 static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == ACTION_PAGE - KEYBOARD_PAGE || page == HOTKEY_PAGE - KEYBOARD_PAGE ? ACTION_PITCH : ROW_PITCH; }
 static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 

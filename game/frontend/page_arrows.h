@@ -1,4 +1,4 @@
-/* port: the page indicator of the port's multi-page screens (CUSTOMIZE GAME, Controls setup, the records): the page count in
+/* port: the page indicator of the port's multi-page screens (CUSTOMIZE SPIRITED DRIVE, Controls setup, the records): the page count in
  * the middle and the original's solid triangles on its sides, cream when idle and yellow when the pointer is on them. What it
  * draws is the UI kit's pager (ui_kit.h); this is the box where the pointer is "on" it and the screens' slots it draws through. */
 #ifndef TNFS_PAGE_ARROWS_H

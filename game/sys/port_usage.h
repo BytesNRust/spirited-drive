@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: usage statistics v2 (core/update/usage.h): who consented, the random ID, the queue and the mark of a session that ended badly. Nothing is kept
- * or sent without the player's consent, which is off until the wizard's Yes or the player's own switch (Customize Game), and which a new install only is
+ * or sent without the player's consent, which is off until the wizard's Yes or the player's own switch (Customize Spirited Drive), and which a new install only is
  * asked for. In the player's folder: usage.cfg (share=1 and the id, made at the first send), usage_queue.cfg (one event a line), running.cfg (there while
  * a session runs) and, on a machine of ours, the file `internal`. The clock, the random bytes and the send are the ports below: the game's are the
  * platform's, the tests' are fakes, and without them nothing happens. Called from the main thread only. */
@@ -50,10 +50,10 @@ void port_usage_wizard(const UsageWizard *w);
 /* "settings": once, then only when the mode or the list changes */
 void port_usage_settings(const char *mode, const char *const *keys, int count);
 void port_usage_session_end(void);
-/* 1 when events are kept and this run has no session yet: the consent came after the menus were reached (Customize Game turned Usage data on), so the run
+/* 1 when events are kept and this run has no session yet: the consent came after the menus were reached (Customize Spirited Drive turned Usage data on), so the run
  * still has to start its session (session_start, and so a session_end at the exit) */
 int port_usage_session_wanted(void);
-/* Customize Game's Done, the Usage data part, in the order that works: the consent (`on`), then `save` (the screen's own save, which also writes v1's switch that a session needs), then,
+/* Customize Spirited Drive's Done, the Usage data part, in the order that works: the consent (`on`), then `save` (the screen's own save, which also writes v1's switch that a session needs), then,
  * only when the session is wanted, `begin_session` (the run's session start). Asked before the save, the session is not wanted yet and none starts. */
 void port_usage_done(int on, void (*save)(void *ctx), void *ctx, void (*begin_session)(void));
 

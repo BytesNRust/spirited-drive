@@ -533,7 +533,7 @@ static void test_no_send_keeps_nothing(void)
     CHECK(usage_run_keeps("1", "0.13.0"));
 }
 
-/* the consent comes after the menus were reached (Customize Game turned Usage data on): the run still has no session, and wants one */
+/* the consent comes after the menus were reached (Customize Spirited Drive turned Usage data on): the run still has no session, and wants one */
 static void test_a_late_consent_wants_the_session(void)
 {
     fresh();
@@ -613,7 +613,7 @@ static void test_the_log_never_has_the_body_or_the_id(void)
     CHECK(!port_log_watch_hit());                  /* the body */
 }
 
-/* Off to Usage data in ONE Done of Customize Game: the consent is written first, but a session needs v1's switch too (update_check), which the same Done saves after it;
+/* Off to Usage data in ONE Done of Customize Spirited Drive: the consent is written first, but a session needs v1's switch too (update_check), which the same Done saves after it;
  * so the session is wanted only once the save is done, and port_usage_done asks for it then (before the save it would start none) */
 static int saves, begins, wanted_before_save, wanted_at_begin;
 static void save_the_extras(void *ctx)

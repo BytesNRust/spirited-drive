@@ -1,4 +1,4 @@
-/* port: the big titles of the port's own screens ("Customize Game", "Graphics Detail") in the letters of the original
+/* port: the big titles of the port's own screens ("Customize Spirited Drive", "Graphics Detail") in the letters of the original
  * screens' burnt-in titles, which have serifs graver18 lacks. No EA pixels live in the repository: the table holds
  * only where each letter stands on which CD screen and that screen's title colour; the letters are cut out at run
  * time as a coverage mask (0..15, text_soft.h), independent of their hue, and drawn red with the port's own look
@@ -36,7 +36,7 @@ enum {
     TITLE_ART_WORD_GAP = 23,    /* empty columns between two words */
     TITLE_ART_PAD = 3,          /* round the letters in the mask: the rim up-left, the shadow's 2 px down-right */
     TITLE_ART_H = TITLE_ART_BASELINE - TITLE_ART_TOP + 1 + 2 * TITLE_ART_PAD,
-    TITLE_ART_MAX_W = 400,
+    TITLE_ART_MAX_W = 520,
     /* the mask's (0, 0) on the screen */
     TITLE_ART_LEFT = TITLE_ART_X - TITLE_ART_PAD, TITLE_ART_ROW0 = TITLE_ART_TOP - TITLE_ART_PAD,
     /* where the port's screens put the font's title line (TITLE_X, TITLE_Y of extras_menu.c, graphics_own.c) */
@@ -70,6 +70,10 @@ int title_art_compose(TitleArtId id, const TitleArtScreen screens[TITLE_ART_SOUR
 /* The small capital z, which no screen has, made from the small e (its top bar mirrored, its bottom bar) and a
  * diagonal of the e's stroke width: ew x eh coverage in, the same size out. */
 void title_art_small_z(const uint8_t *e, int ew, int eh, uint8_t *z);
+
+/* The small capital v, which no screen has either: two diagonal arms of the e's size (ew x eh coverage in, the same size
+ * out; only the size is read), meeting at the bottom's middle. */
+void title_art_small_v(const uint8_t *e, int ew, int eh, uint8_t *v);
 
 /* Reads title `id`'s sources through `read` and composes it into `mask` (as title_art_compose). 1 on success. */
 int title_art_load(ConfigBgndRead read, TitleArtId id, uint8_t *mask, int *w);

@@ -1,8 +1,8 @@
 /* port (dep59 step 4b, T5): the CONTENT screen ("Manage content..." in Game Mode; notes/dep59-step4b-content-screen-plan.md, the design's
  * "Pantalla CONTENT"): the edition being edited on Game Mode's selector, its pieces by tab (content_rows.h) with the selection
- * (content_nav.h), the card of the row selected, and the foot's buttons. Every edit is saved at once, as Customize Game's; Done leaves
+ * (content_nav.h), the card of the row selected, and the foot's buttons. Every edit is saved at once, as Customize Spirited Drive's; Done leaves
  * once the edition has a car and a track it can race (the rule), on the edition the selector shows. Drawn in the game's text over
- * Customize Game's clean background; the files, the dialogs and the pictures are the caller's (ContentOps). Logs mark:screen=content as
+ * Customize Spirited Drive's clean background; the files, the dialogs and the pictures are the caller's (ContentOps). Logs mark:screen=content as
  * it opens and mark:content=<tab> <at> <line> <item> <page> at each draw, for the walks. */
 #ifndef TNFS_CONTENT_SCREEN_H
 #define TNFS_CONTENT_SCREEN_H
@@ -20,7 +20,7 @@ enum { CONTENT_RULE_RGB = 0x7a654a, CONTENT_PANEL_RGB = 0x1a140d };
 enum { CONTENT_ARROW_UP, CONTENT_ARROW_DOWN, CONTENT_ARROW_LEFT, CONTENT_ARROW_RIGHT };
 
 typedef struct ContentOps {
-    /* the page, drawn whole at each change: Customize Game's clean background, the game's text at num/den of its size (style:
+    /* the page, drawn whole at each change: Customize Spirited Drive's clean background, the game's text at num/den of its size (style:
      * CONTENT_*), the title in the original screens' look, a flat rectangle (x0..x1, y0..y1 inclusive), a small triangle (lit yellow,
      * else cream) with its top left at x, y, the piece's picture fitted into the box, then the page on the display */
     void (*background)(void *ctx);

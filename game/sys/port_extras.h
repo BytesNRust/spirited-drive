@@ -19,7 +19,7 @@ typedef enum { UNITS_MPH = 0, UNITS_KMH = 1 } SpeedUnits;
  * either and goes back to the chosen mode. */
 typedef enum { DASH_BOX_MAP = 0, DASH_BOX_LEVER = 1, DASH_BOX_HIDDEN = 2 } DashBox;
 
-/* port: Customize Game's Lunar Gravity: where the moon's pull applies (lunar_springs.h's lunar_gravity_active) */
+/* port: Customize Spirited Drive's Lunar Gravity: where the moon's pull applies (lunar_springs.h's lunar_gravity_active) */
 typedef enum { LUNAR_GRAVITY_OFF = 0, LUNAR_GRAVITY_SPRINGS = 1, LUNAR_GRAVITY_ALL = 2 } LunarGravity;
 
 enum { CAR_PAINT_SLOTS = 12, PAINT_OWN = 0, PAINT_SECOND = 1, PAINT_CATALOGUE = 2 };   /* cars 0..11 (11 the Warrior) */
@@ -59,12 +59,12 @@ typedef struct {
                          * exe's. Off. Last, after lunar_gravity. */
     int unlock_level;   /* 0..2: Restomod's own unlock level (unlock_level.h), 2 its default; the other modes keep config.dat's, as the exe,
                          * and never read this. Last, after update_check. */
-    int usage_data;     /* 0/1: usage statistics v2's switch as the Customize Game screen holds it while open; NOT in the mode's files: it is the machine's,
+    int usage_data;     /* 0/1: usage statistics v2's switch as the Customize Spirited Drive screen holds it while open; NOT in the mode's files: it is the machine's,
                          * kept in usage.cfg (port_usage.h), read before the screen and written on Done */
     int update_check;   /* 0/1: THE switch for the update check (one request to our API at start, platform/update.h) and the three anonymous one-shot counters (port_stats.h); On; the EXTRAS row reads "Updates and statistics". Last, after rally_gravel. */
     int card_badges;    /* 0/1: Restomod's cards in Control Central carry what the player set (the track card's words, the car card's ABS / TC /
-                         * colour badges); Customize Game's Card badges. On. Last, after update_check. */
-    int pad_keyboard;   /* 0/1: the on-screen keyboard (the name box's, the chat's, the address boxes') opens when the last input was a pad's; Customize Game's
+                         * colour badges); Customize Spirited Drive's Card badges. On. Last, after update_check. */
+    int pad_keyboard;   /* 0/1: the on-screen keyboard (the name box's, the chat's, the address boxes') opens when the last input was a pad's; Customize Spirited Drive's
                          * On-screen keyboard. On. Off: no keyboard shows, the typed keys and the pad's menu-button fallback work as before. Last, after card_badges. */
 } PortExtras;
 

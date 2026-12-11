@@ -15,7 +15,7 @@ How to change the game's data without touching the CD, and how to add a track or
 | **The player's folder** | `port.cfg`, `stock.cfg`, `restored.cfg`, `restomod.cfg`, `controls.cfg`, `extras.cfg`, `race_records.dat`, `config.dat`, `Replay.rpl`, saved games, `logs/` (`spirited-drive.log` and the older runs), `gamedata/`, `mods/`. | Yes: all of it |
 | **A mod** (`--mods DIR`, else `<player folder>/mods/<id>/`) | A folder of files that replace the game's. One overlay. | Never while it runs; `--install` and `--uninstall` put a mod in `mods/` and take it out (*Installing a mod*) |
 
-The player's folder is `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows and `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path). `--user DIR` puts it at `DIR` for that run (a portable install, a test: `tnfs --user ./user`); `TNFS_PREF_DIR=DIR` does the same and is what the test suite uses. `--mods` has no say in where the player's files go: with `--mods` and no `--user` the run says so on stderr (`user folder: PATH (--user DIR uses another)`), so a test run that was about to write into your real folder is easy to catch. Customize Game's *Open the log folder* shows the player's folder; `logs/spirited-drive.log` in it is what to send with a bug report (Customize Game, Open the log folder, opens that folder).
+The player's folder is `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows and `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path). `--user DIR` puts it at `DIR` for that run (a portable install, a test: `tnfs --user ./user`); `TNFS_PREF_DIR=DIR` does the same and is what the test suite uses. `--mods` has no say in where the player's files go: with `--mods` and no `--user` the run says so on stderr (`user folder: PATH (--user DIR uses another)`), so a test run that was about to write into your real folder is easy to catch. Customize Spirited Drive's *Open the log folder* shows the player's folder; `logs/spirited-drive.log` in it is what to send with a bug report (Customize Spirited Drive, Open the log folder, opens that folder).
 
 If you used an older build: what `TNFS Restomod/` or `tnfs/tnfs/` (the old folder names, the newer first) or `<mods>/user/` held moves to the new folder the first time, one line in `spirited-drive.log` says so, and a file that already exists in the new place is kept (the old copy stays where it was).
 
@@ -84,7 +84,7 @@ Control Central's car arrows and its head to head rival's step through the editi
 
 An edition unlocks everything itself, whatever the unlock level and the cheat codes say: the mirror, the rally and the way round, Lost
 Vegas, the Warrior when `cars` lists it, and Lunar Springs when `tracks` lists `rusty`. Its unlock level is 2 and is never written, and
-Customize Game shows the rows it decides dimmed, with the reason. The codes that unlock (SKCART, EARALLYE, CASINOVILLE, CONCEPTCAR,
+Customize Spirited Drive shows the rows it decides dimmed, with the reason. The codes that unlock (SKCART, EARALLYE, CASINOVILLE, CONCEPTCAR,
 ROCKYROAD) do nothing in it; NITRO, EXPLODE and TURBO work as always.
 
 * Tournament needs the stock cars and tracks: an edition whose `cars` and `tracks` are the eight race cars and the eight tracks (in any
@@ -93,7 +93,7 @@ ROCKYROAD) do nothing in it; NITRO, EXPLODE and TURBO work as always.
 * A saved game is a tournament: in an edition without the tournament, Load Game says so and loads nothing.
 
 Game Mode's selector changes the edition at once, with no restart: the mod folders in effect, Control Central's cars, tracks and unlocks,
-and Customize Game's rows are the new edition's from the next screen on, and nothing typed or kept in the edition before (a cheat code, a
+and Customize Spirited Drive's rows are the new edition's from the next screen on, and nothing typed or kept in the edition before (a cheat code, a
 Warrior) carries over. The log says `mark:edition=<id>` (`-` for the standard edition).
 
 **`--mods DIR` serves no file that changes a race.** A changed track or car is a piece of its own: make one with `tnfs-studio track new

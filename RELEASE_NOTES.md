@@ -17,7 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.3
 
-- Customize Game is organised into five screens (Cheats, Unlocks and mods, Driving, Race screen, Miscellaneous) instead of three pages.
+- Customize Spirited Drive is organised into five screens (Cheats, Unlocks and mods, Driving, Race screen, Miscellaneous) instead of three pages.
 
 ## Always in the workshop
 
@@ -33,6 +33,6 @@ Restomod's car shine and colours and its track lighting are being tuned track by
 
 This game is not finished and is not meant to be: what you find shapes what comes next.
 
-Bugs: [Open an issue](https://github.com/BytesNRust/spirited-drive/issues), with `spirited-drive.log` (Customize Game, Open the log folder).
+Bugs: [Open an issue](https://github.com/BytesNRust/spirited-drive/issues), with `spirited-drive.log` (Customize Spirited Drive, Open the log folder).
 
 Ideas and questions: [Discussions](https://github.com/BytesNRust/spirited-drive/discussions). Please don't attach files from the original game.

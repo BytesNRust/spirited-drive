@@ -127,7 +127,7 @@ static uint8_t *moon_named(CentralRun *r, const uint8_t *moon)
 
 /* the card's top corners, the yellow 7 px in from the picture's edges on all three sides (the picture is 341..548 x 255..; the
  * small text's first column falls a pixel right of x, its last 5 px left of the given right end, its top 7 px under y) */
-/* port (owner 2026-12-06): Customize Game's Card badges switch: the track card's words, the car card's badges and, with them, the whole redesign of the cards (off: the cards as Stock has them) */
+/* port (owner 2026-12-06): Customize Spirited Drive's Card badges switch: the track card's words, the car card's badges and, with them, the whole redesign of the cards (off: the cards as Stock has them) */
 static int badges_on(const CentralRun *r)
 {
     return r->ops->card_badges == NULL || r->ops->card_badges(r->ops->ctx) != 0;

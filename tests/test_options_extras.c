@@ -165,7 +165,7 @@ static void test_extras_row_is_drawn_as_text(void)
     const int keys[] = { ESCAPE };
     setup(&r);
     run(&r, keys, 1);
-    CHECK(shown(&r.fake, "Customize game"));
+    CHECK(shown(&r.fake, "Customize Spirited Drive"));
 }
 
 /* the row lines up with the art rows: their left edge (6) and their step (35 under Credits, measured on a capture) */

@@ -1,5 +1,5 @@
 /* port (dep59 step 4b, T7): the CONTENT screen's glue (content_screen.h's ContentOps), "Manage content..." in Game Mode. It draws in
- * Customize Game's family: the clean configuration background, darkened toward the mock-up's brown, the game's text and the original
+ * Customize Spirited Drive's family: the clean configuration background, darkened toward the mock-up's brown, the game's text and the original
  * titles' letters over it; the editions are editions/'s files (edition_file.h, edition_store.h), the mods mods/'s (mod_store.h), and each
  * failure is told to the player in the game's banner with the store's reason. */
 #include "game/frontend/menu_glue_private.h"

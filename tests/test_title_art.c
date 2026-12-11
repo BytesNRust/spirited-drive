@@ -10,7 +10,7 @@
 enum { W = TITLE_ART_SCREEN_W, H = TITLE_ART_SCREEN_H };
 
 /* fnv-1a 64 of the two titles' masks the CD gave when the table was made */
-#define CUSTOMIZE_GAME_FNV 0xdafba61af5ab30d0ULL
+#define CUSTOMIZE_GAME_FNV 0xce9194049ea625f9ULL
 #define GRAPHICS_DETAIL_FNV 0x9f13941b31291516ULL
 /* "Controls Setup" cut from option/cntrlset.qfs: its packed width and the mask's hash when the table was made */
 #define CONTROLS_SETUP_W (3 + 286 + 3)
@@ -109,7 +109,7 @@ static int runs(const uint8_t *mask, int w, int runs_out[][2], int max)
 
 /* every source screen in its title's colour over the titles' rows: each letter is its box, cut 1 px wider all round */
 static uint8_t *screen_px;
-static uint8_t red_pal[768], green_pal[768];
+static uint8_t red_pal[768], green_pal[768], blue_pal[768];
 
 static void solid_screens(TitleArtScreen screens[TITLE_ART_SOURCES])
 {
@@ -117,15 +117,17 @@ static void solid_screens(TitleArtScreen screens[TITLE_ART_SOURCES])
     memset(screen_px + (size_t)TITLE_ART_TOP * W, 1, (size_t)(TITLE_ART_BASELINE - TITLE_ART_TOP + 1) * W);
     rgb(red_pal, 1, 238, 0, 0);
     rgb(green_pal, 1, 0, 172, 8);
+    rgb(blue_pal, 1, 0, 8, 164);
     for (int s = 0; s < TITLE_ART_SOURCES; s++)
-        screens[s].pixels = screen_px, screens[s].palette = s == TITLE_ART_GRAPHICS_QFS ? green_pal : red_pal;
+        screens[s].pixels = screen_px,
+        screens[s].palette = s == TITLE_ART_GRAPHICS_QFS ? green_pal : s == TITLE_ART_CNTRLSET_QFS ? blue_pal : red_pal;
 }
 
-/* Customize Game: the letters 4 columns apart, the words 23, from x 9 */
+/* Customize Spirited Drive: the letters 4 columns apart, the words 23, from x 9 */
 static void test_the_letters_are_set_4_apart_the_words_23(void)
 {
-    /* C u s t o m i z e, Game: their boxes' widths */
-    static const int widths[] = { 21, 16, 16, 16, 18, 18, 5, 15, 15, 87 };
+    /* C u s t o m i z e, S p i r i t e d, D r i v e: their boxes' widths */
+    static const int widths[] = { 21, 16, 16, 16, 18, 18, 5, 15, 15, 20, 15, 5, 16, 5, 16, 15, 17, 20, 16, 5, 13, 15 };   /* the v is drawn inside its box: no pad column */
     enum { N = sizeof widths / sizeof widths[0] };
     TitleArtScreen screens[TITLE_ART_SOURCES];
     solid_screens(screens);
@@ -139,7 +141,7 @@ static void test_the_letters_are_set_4_apart_the_words_23(void)
     CHECK_EQ_INT(r[0][0] + 1, TITLE_ART_PAD);   /* the first letter at x 9 */
     for (int i = 0; i < N; i++) {
         CHECK_EQ_INT(r[i][1] - r[i][0] - 1, widths[i]);
-        if (i > 0) CHECK_EQ_INT((r[i][0] + 1) - (r[i - 1][1] - 1) - 1, i == N - 1 ? TITLE_ART_WORD_GAP : TITLE_ART_LETTER_GAP);
+        if (i > 0) CHECK_EQ_INT((r[i][0] + 1) - (r[i - 1][1] - 1) - 1, i == 9 || i == 17 ? TITLE_ART_WORD_GAP : i == 20 || i == 21 ? TITLE_ART_LETTER_GAP + 1 : TITLE_ART_LETTER_GAP);
     }
     CHECK_EQ_INT(w, r[N - 1][1] + TITLE_ART_PAD);
     /* the letters' rows: the capitals' height, the pad rows empty */
@@ -232,9 +234,34 @@ static void test_the_small_z(void)
     CHECK_EQ_INT(z[8 * EW + 2], 0);
 }
 
+/* the small v: the e's size, two arms from the top corners meeting in the bottom's middle, the same both sides */
+static void test_the_small_v(void)
+{
+    enum { EW = 17, EH = 17 };
+    uint8_t e[EW * EH] = { 0 }, v[EW * EH];
+    title_art_small_v(e, EW, EH, v);
+    int left, right, top = -1, bottom = -1;
+    for (int y = 0; y < EH; y++) {
+        row_span(v, EW, y, &left, &right);
+        if (left < 0) continue;
+        if (top < 0) top = y;
+        bottom = y;
+        CHECK_EQ_INT(left + right, EW - 1);   /* mirrored about the middle column */
+    }
+    CHECK_EQ_INT(top, 1);
+    CHECK_EQ_INT(bottom, 15);
+    row_span(v, EW, 1, &left, &right);
+    CHECK(left == 1 && right == 15);    /* the arms start at the corners */
+    CHECK(v[1 * EW + 8] == 0);          /* with a gap between them */
+    row_span(v, EW, 15, &left, &right);
+    CHECK(right - left <= 7);           /* and meet at the bottom */
+    CHECK(left > 3);
+}
+
 static void test_the_titles_by_their_text(void)
 {
-    CHECK_EQ_INT(title_art_for("Customize Game"), TITLE_ART_CUSTOMIZE_GAME);
+    CHECK_EQ_INT(title_art_for("Customize Spirited Drive"), TITLE_ART_CUSTOMIZE_GAME);
+    CHECK_EQ_INT(title_art_for("Customize Game"), TITLE_ART_COUNT);
     CHECK_EQ_INT(title_art_for("Graphics Detail"), TITLE_ART_GRAPHICS_DETAIL);
     CHECK_EQ_INT(title_art_for("Game Mode"), TITLE_ART_GAME_MODE);
     CHECK_EQ_INT(title_art_for("Controls Setup"), TITLE_ART_CONTROLS_SETUP);
@@ -273,7 +300,7 @@ static uint64_t fnv(const uint8_t *p, size_t n)
 static void test_the_cd_gives_the_same_titles(void)
 {
     static const struct { TitleArtId id; int w; uint64_t fnv; } titles[] = {
-        { TITLE_ART_CUSTOMIZE_GAME, 3 + 282 + 3, CUSTOMIZE_GAME_FNV },
+        { TITLE_ART_CUSTOMIZE_GAME, 3 + 442 + 3, CUSTOMIZE_GAME_FNV },
         { TITLE_ART_GRAPHICS_DETAIL, 3 + 293 + 3, GRAPHICS_DETAIL_FNV },
         { TITLE_ART_CONTROLS_SETUP, CONTROLS_SETUP_W, CONTROLS_SETUP_FNV },
     };
@@ -308,6 +335,7 @@ int main(void)
     test_graphics_detail_is_the_whole_title();
     test_a_missing_source_gives_no_title();
     test_the_small_z();
+    test_the_small_v();
     test_the_titles_by_their_text();
     test_the_cd_gives_the_same_titles();
     free(screen_px);
