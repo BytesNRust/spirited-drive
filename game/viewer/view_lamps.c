@@ -48,7 +48,22 @@ static int tunnel_flare_count;
 static int probed_count;     /* the flares of this frame whose pixels are kept */
 static int frame_open;       /* between the frame's start and its halos: the mirror's later pass draws lamps too, on another picture */
 static uint8_t lamp_exempt_set[LAMPS_MAX][256];
+static uint8_t lamp_remapped[256];   /* view_lamps_set_remapped */
 static uint8_t lamp_glow[LAMPS_MAX];   /* each lamp's brightest colour: the halo's */
+
+void view_lamps_set_remapped(const uint8_t remapped[256])
+{
+    if (remapped != NULL) memcpy(lamp_remapped, remapped, sizeof lamp_remapped);
+    else memset(lamp_remapped, 0, sizeof lamp_remapped);
+}
+
+/* the colours the lamp's texels show: its texture's, less those the night moved out of it (the lamp's texels are in the entries of their own now, which are the lamp's alone) */
+static void exempt_colours(const TunnelLampTexture *lamp, const FshEntry *t, uint8_t exempt[256])
+{
+    tunnel_lamp_texture_exempt(lamp, t != NULL ? t->payload : NULL, t != NULL ? t->width : 0, t != NULL ? t->height : 0, exempt);
+    for (int c = 0; c < 256; c++)
+        if (lamp_remapped[c]) exempt[c] = 0;
+}
 
 void view_lamps_note(const FshEntry *texture, const int32_t uv[8], const int32_t screen[8])
 {
@@ -115,7 +130,7 @@ void view_lamps_textures(const TrackArt *art)
             lamp_bitmap[i][v] = t != NULL && t->present ? &t->bitmap : NULL;
         }
         const FshEntry *t = lamp_bitmap[i][0];
-        tunnel_lamp_texture_exempt(&lamp_spec[i], t != NULL ? t->payload : NULL, t != NULL ? t->width : 0, t != NULL ? t->height : 0, lamp_exempt_set[i]);
+        exempt_colours(&lamp_spec[i], t, lamp_exempt_set[i]);
         int best = -1, best_sum = -1;
         for (int c = 0; c < 256; c++) {
             const uint8_t *const q = art->palette + 3 * c;
@@ -140,7 +155,7 @@ void view_lamps_make_tables(const TrackArt *art, const uint8_t (*tunnel_tables)[
     for (int i = 0; i < lamp_count; i++) {   /* the lamps' tables from the world's and the colours each shows (cheap: a texture and 16 tables) */
         const FshEntry *t = lamp_bitmap[i][0];
         uint8_t exempt[256];
-        tunnel_lamp_texture_exempt(&lamp_spec[i], t != NULL ? t->payload : NULL, t != NULL ? t->width : 0, t != NULL ? t->height : 0, exempt);
+        exempt_colours(&lamp_spec[i], t, exempt);
         tunnel_lamp_texture_tables(exempt, (const uint8_t (*)[256])tunnel_tables, MODERN_FOG_LEVELS, lamp_tables[i]);   /* lamps hang in tunnels: their dim parts are cast too */
         memcpy(lamp_exempt_set[i], exempt, sizeof exempt);
         int best = -1, best_sum = -1;
