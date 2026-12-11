@@ -9,6 +9,7 @@
 #include "game/race/input_tick.h"
 #include "game/race/race_link.h"
 #include "game/race/race_keys.h"
+#include "game/sys/control_map.h"
 #include "game/sys/port_controls.h"
 #include "game/sys/resource.h"
 #include "viewer/drive_autopilot.h"
@@ -54,7 +55,9 @@ static uint32_t read_word(void *ctx)
     const InputReadInputs inputs = { c->in->keys, c->in->codes, c->in->stand_in_block + 1, c->race->controls,
                                      c->race->entries, 0, c->race->mirrored, drive_joy_state()->present,
                                      c->race->port_pad_and_keys };
+    control_map_set_speed(own != NULL ? own->local_velocity_z : 0);   /* port (speed steering): the pad is read for this car */
     const uint32_t word = input_read(&ops, &pad, &mouse, &inputs);
+    control_map_set_speed(0);
     c->in->pad_buttons = pad.buttons;
     return word;
 }

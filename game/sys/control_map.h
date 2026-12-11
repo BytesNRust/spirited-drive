@@ -63,4 +63,8 @@ const char *control_map_action_name(PortAction act);
  * clamped): 100 leaves it, 0 is nothing, 50 halves it; cut toward zero, never past 100 either way. */
 int control_map_force(int percent_game, int strength);
 
+/* port (speed steering): the player's car's speed (16.16 m/s, its local velocity) while the race reads the pad for it, 0 otherwise: under the Modern preset a
+ * gamepad's stick counts for speedsteer % less at 60 m/s and more (a wheel is not eased). Set before the read and put back to 0 after it. */
+void control_map_set_speed(int32_t speed);
+
 #endif
