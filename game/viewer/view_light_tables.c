@@ -1,6 +1,7 @@
 /* port (the light's tables made again when the palette or tint moved), taken out of ported_view.c.
  * ported_view.c calls these; what this file takes of the view is in view_shared.h. */
 
+#include "game/platform/frame_stats.h"
 #include "game/viewer/view_lamps.h"
 #include "game/viewer/weather_hooks.h"
 #include "viewer/drive_light.h"
@@ -60,6 +61,7 @@ static void pool_tables_make(const TrackArt *art)
 /* port (baked light): the lit, tunnel and pool tables again, and the scene tones' and the lamps' caches reset from the same inputs */
 static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *look, int has_pool)
 {
+    const uint64_t t0 = frame_stats_tables_now_ns();
     modern_light_tables(art->palette, lit_tint, lit_tables);
     memcpy(light_made.tone, light_effects->tone, sizeof light_made.tone), light_made.tone_count = light_effects->tone_count;   /* port (`tone`): the scene tones' tables are made again when asked, from these */
     memset(tone_made, 0, sizeof tone_made);
@@ -79,6 +81,7 @@ static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *lo
     } else modern_light_tables_cast(art->palette, lit_tint, NO_CAST, unlit_tables);
     if (has_pool) pool_tables_make(art);
     pool_ready = has_pool;
+    frame_stats_tables_note(TABLES_BASE, t0);
 }
 
 /* port (baked light): the tables of this frame's light (the lit, tunnel, pool, tone, lamp, street and window tables), made again only when the palette or the tint moved (a fade changes the palette), and the polygon hook set */
@@ -93,13 +96,23 @@ void light_tables_prepare(const TrackArt *art)
     if (!light_made.made || light_made.pool != has_pool || light_made.tone_count != light_effects->tone_count || memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) != 0
         || memcmp(light_made.palette, art->palette, sizeof light_made.palette) != 0 || memcmp(light_made.tint, lit_tint, sizeof light_made.tint) != 0
         || memcmp(&light_made.look, &look, sizeof look) != 0) {
+        if (frame_stats_tables_enabled()) {   /* the field that moved, for the log of the frame that pays for it */
+            if (!light_made.made) frame_stats_tables_reset_note("first");
+            if (light_made.pool != has_pool) frame_stats_tables_reset_note("pool");
+            if (light_made.tone_count != light_effects->tone_count || memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) != 0) frame_stats_tables_reset_note("tone");
+            if (memcmp(light_made.palette, art->palette, sizeof light_made.palette) != 0) frame_stats_tables_reset_note("palette");
+            if (memcmp(light_made.tint, lit_tint, sizeof light_made.tint) != 0) frame_stats_tables_reset_note("tint");
+            if (memcmp(&light_made.look, &look, sizeof look) != 0) frame_stats_tables_reset_note("look");
+        }
         light_made.look = look;
         tone_mean = (shown[0] + shown[1] + shown[2]) / 3.0f;
         light_tables_make(art, &look, has_pool);
         light_made.pool = has_pool;
         memcpy(light_made.palette, art->palette, sizeof light_made.palette), memcpy(light_made.tint, lit_tint, sizeof light_made.tint), light_made.made = 1;
     }
+    const uint64_t t0 = frame_stats_tables_now_ns();   /* the lamps', street lamps' and windows' textures: made with the base tables, whenever they were made again */
     lamp_street_window_tables(art);
+    frame_stats_tables_note(TABLES_TEXTURES, t0);
     track_light_hook = light_hook;
     tables_made = 1;
 }

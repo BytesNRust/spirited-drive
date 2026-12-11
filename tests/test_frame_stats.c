@@ -90,5 +90,35 @@ int main(void)
     CHECK_EQ_INT(setup_stats_phase(&su, "sound", 9999, setup_line, sizeof setup_line), 0);   /* off: no line, no cost */
     setup_stats_begin(&su, 1, 5000);
     CHECK_EQ_INT(setup_stats_phase(&su, "wrapped clock", 4000, setup_line, sizeof setup_line), 0);   /* a clock that went back is no phase */
+    /* the limit can be lowered to see the frames under 50 ms */
+    CHECK_EQ_INT(frame_stats_format_slow_at(20, 19999999, 1, 1, 1, 1, slow, sizeof slow), 0);
+    CHECK(frame_stats_format_slow_at(20, 23000000, 793, 1, 0, 11594, slow, sizeof slow) > 0 && strstr(slow, "work 23 ms at node 793") != NULL);
+    CHECK_EQ_INT((int)frame_stats_slow_limit_ms(), SLOW_FRAME_MS);   /* unset in the test */
+    /* the tables a frame built: nothing counted while the count is off; then the sets by kind, the reset's reason, and the count starts again after a take */
+    FrameTables ft;
+    char tl[200];
+    frame_stats_tables_note(TABLES_LAMP, 1);
+    frame_stats_tables_take(&ft);
+    CHECK_EQ_INT(frame_stats_format_tables(&ft, tl, sizeof tl), 0);
+    CHECK_EQ_INT((int)frame_stats_tables_now_ns(), 0);
+    frame_stats_tables_enable(1);
+    const uint64_t t0 = frame_stats_tables_now_ns();
+    CHECK(t0 != 0);
+    frame_stats_tables_note(TABLES_LAMP, t0);
+    frame_stats_tables_note(TABLES_LAMP, t0);
+    frame_stats_tables_note(TABLES_TONE, t0);
+    frame_stats_tables_reset_note("palette");
+    frame_stats_tables_reset_note("tint");
+    frame_stats_tables_take(&ft);
+    CHECK_EQ_INT((int)ft.built[TABLES_LAMP], 2);
+    CHECK_EQ_INT((int)ft.built[TABLES_TONE], 1);
+    CHECK_EQ_INT((int)ft.built[TABLES_BASE], 0);
+    CHECK(frame_stats_format_tables(&ft, tl, sizeof tl) > 0);
+    CHECK(strstr(tl, "tables: base 0 (0.0 ms), tone 1 (") == tl);
+    CHECK(strstr(tl, "lamp 2 (") != NULL && strstr(tl, "tunnel lamp 0 (0.0 ms), textures 0 (0.0 ms)") != NULL && strstr(tl, ", reset: palette+tint") != NULL);
+    frame_stats_tables_take(&ft);   /* the next frame starts empty */
+    CHECK_EQ_INT(frame_stats_format_tables(&ft, tl, sizeof tl), 0);
+    CHECK_EQ_INT((int)ft.built[TABLES_LAMP], 0);
+    frame_stats_tables_enable(0);
     return TEST_REPORT();
 }

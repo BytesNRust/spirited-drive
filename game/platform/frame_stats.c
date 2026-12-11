@@ -2,6 +2,9 @@
 #include "game/platform/frame_stats.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
 
 void frame_stats_reset(FrameStats *s, uint64_t period_ns)
 {
@@ -62,8 +65,24 @@ int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap)
 
 int frame_stats_format_slow(uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap)
 {
+    return frame_stats_format_slow_at(SLOW_FRAME_MS, work_ns, node, lap, view, tick, out, cap);
+}
+
+uint64_t frame_stats_slow_limit_ms(void)
+{
+    static uint64_t limit;
+    if (limit == 0) {
+        const char *env = getenv("TNFS_SLOW_FRAME_MS");
+        const long v = env != NULL ? strtol(env, NULL, 10) : 0;
+        limit = v >= 1 && v <= 1000 ? (uint64_t)v : SLOW_FRAME_MS;
+    }
+    return limit;
+}
+
+int frame_stats_format_slow_at(uint64_t limit_ms, uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap)
+{
     const uint64_t ms = work_ns / 1000000u;
-    if (ms < SLOW_FRAME_MS) return 0;
+    if (ms < limit_ms) return 0;
     return snprintf(out, cap, "slow frame: work %u ms at node %d, lap %d, view %d, tick %d", (unsigned)ms, node, lap, view, tick);
 }
 
@@ -80,4 +99,59 @@ int setup_stats_phase(SetupStats *s, const char *name, uint32_t now_ms, char *ou
     s->last_ms = now_ms;
     if (ms <= SETUP_PHASE_MS) return 0;
     return snprintf(out, cap, "race setup: %s %u ms", name, (unsigned)ms);
+}
+
+static int tables_on = -1;   /* unset: read from TNFS_FRAME_STATS at the first ask (the first frame's builds are the largest) */
+static FrameTables tables_now;
+
+void frame_stats_tables_enable(int on) { tables_on = on; }
+int frame_stats_tables_enabled(void)
+{
+    if (tables_on < 0) {
+        const char *env = getenv("TNFS_FRAME_STATS");
+        tables_on = env != NULL && env[0] == '1';
+    }
+    return tables_on;
+}
+
+uint64_t frame_stats_tables_now_ns(void)
+{
+    struct timespec ts;
+    if (!frame_stats_tables_enabled() || clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+
+void frame_stats_tables_note(TablesKind kind, uint64_t begin_ns)
+{
+    if (!frame_stats_tables_enabled() || begin_ns == 0 || (unsigned)kind >= TABLES_KINDS) return;
+    const uint64_t end = frame_stats_tables_now_ns();
+    if (kind == TABLES_TEXTURES && end - begin_ns < 1000000) return;   /* asked every frame, mostly a cheap pass: only a rebuild is counted */
+    tables_now.built[kind]++;
+    if (end > begin_ns) tables_now.ns[kind] += end - begin_ns;
+}
+
+void frame_stats_tables_reset_note(const char *why)
+{
+    if (!frame_stats_tables_enabled() || why == NULL) return;
+    const size_t have = strlen(tables_now.reset), room = sizeof tables_now.reset - have;
+    if (room > 1) snprintf(tables_now.reset + have, room, "%s%s", have > 0 ? "+" : "", why);
+}
+
+void frame_stats_tables_take(FrameTables *out)
+{
+    *out = tables_now;
+    memset(&tables_now, 0, sizeof tables_now);
+}
+
+int frame_stats_format_tables(const FrameTables *t, char *out, size_t cap)
+{
+    static const char *const NAME[TABLES_KINDS] = { "base", "tone", "lamp", "tunnel lamp", "textures" };
+    uint32_t any = 0;
+    for (int k = 0; k < TABLES_KINDS; k++) any += t->built[k];
+    if (any == 0) return 0;
+    int n = snprintf(out, cap, "tables:");
+    for (int k = 0; k < TABLES_KINDS && n > 0 && (size_t)n < cap; k++)
+        n += snprintf(out + n, cap - (size_t)n, "%s %s %u (%.1f ms)", k > 0 ? "," : "", NAME[k], t->built[k], (double)t->ns[k] / 1e6);
+    if (t->reset[0] != '\0' && n > 0 && (size_t)n < cap) n += snprintf(out + n, cap - (size_t)n, ", reset: %s", t->reset);
+    return n;
 }

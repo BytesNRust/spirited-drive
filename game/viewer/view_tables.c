@@ -1,6 +1,7 @@
 /* port (the light effects' light on the road): the polygon's darkness level, the street lamps' and windows' boards, the scene tones' and the lamps' tables, the reflectors' shine, taken out of ported_view.c: the draw hooks the track
  * is drawn through (draw_uv). ported_view.c makes the tables (light_tables_prepare) and hands the hooks to the track; what this file takes of the view is in view_shared.h. */
 
+#include "game/platform/frame_stats.h"
 #include "game/race/reflector.h"
 #include "game/race/track_mask.h"
 #include "game/sys/port_log.h"
@@ -114,7 +115,9 @@ static uint8_t (*tone_get(int id, int in_tunnel))[256]
             const float g = (1.0f + (look - 1.0f) * f) * (slot->look == 2 ? track_node_light_wall_gain(light_effects) : 1.0f);
             for (int k = 0; k < 3; k++) lit[k] *= g;
         }
+        const uint64_t t0 = frame_stats_tables_now_ns();
         modern_light_tables(tone_palette, lit, o);
+        frame_stats_tables_note(TABLES_TONE, t0);
         tone_made[id][0] = 1;
         return o;
     }
@@ -133,12 +136,15 @@ static uint8_t (*tone_get(int id, int in_tunnel))[256]
                 for (int k = 0; k < 3; k++) cast[k] = 1.0f + (cast[k] - 1.0f) * fc;
         }        else gain *= wall;
         const float grey[3] = { gain, gain, gain };
+        const uint64_t t0 = frame_stats_tables_now_ns();
         modern_tunnel_tables(tone_palette, grey, cast, 0.0f, t);
+        frame_stats_tables_note(TABLES_TONE, t0);
         tone_made[id][1] = 1;
         return t;
     }
     float tint[3];
     tone_tint_of(&light_effects->tone[id], tint);
+    const uint64_t t0 = frame_stats_tables_now_ns();
     if (in_tunnel && tone_have_cast) {   /* a tunnel's polygon: its own cast through the tone */
         const float cast[3] = { tone_cast[0] * tint[0], tone_cast[1] * tint[1], tone_cast[2] * tint[2] };
         modern_tunnel_tables(tone_palette, tone_tunnel_tint, cast, tone_min_light, t);
@@ -146,6 +152,7 @@ static uint8_t (*tone_get(int id, int in_tunnel))[256]
         const float lit[3] = { tone_lit_tint[0] * tint[0], tone_lit_tint[1] * tint[1], tone_lit_tint[2] * tint[2] };
         modern_light_tables(tone_palette, lit, t);
     }
+    frame_stats_tables_note(TABLES_TONE, t0);
     tone_made[id][in_tunnel != 0] = 1;
     return t;
 }
@@ -158,7 +165,9 @@ static uint8_t (*tone_get_unlit(int id))[256]
     if (tone_made[id][2]) return t;
     const float gain = (tone_mean > 0.05f ? 1.0f / tone_mean : 1.0f) / track_node_light_wall_gain(light_effects);   /* (the wall gain, and an open tunnel's step, are in the polygons' light) */
     const float grey[3] = { gain, gain, gain };
+    const uint64_t t0 = frame_stats_tables_now_ns();
     modern_tunnel_tables(tone_palette, grey, light_effects->tone[id].cast, 0.0f, t);
+    frame_stats_tables_note(TABLES_TONE, t0);
     tone_made[id][2] = 1;
     return t;
 }
@@ -211,9 +220,11 @@ static const uint8_t (*lamp_add_get(const float rgb[3], int bucket, int steps, i
         if (cache[slot].made >> s & 1) continue;
         float add[3];
         for (int k = 0; k < 3; k++) add[k] = 255.0f * LAMP_ADD * LAMP_BUCKET[bucket] * (float)key[k] / LAMP_KEY_STEPS * (float)s / LAMP_STEPS;
+        const uint64_t t0 = frame_stats_tables_now_ns();
         const int hue = tunnel && lamp_hue_on();   /* i193: the tunnel lamps' pools keep the light's hue */
         if (tunnel && tone_have_cast) (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, tone_tunnel_tint, tone_cast, tone_min_light, add, cache[slot].tables[s - 1]);
         else (hue ? modern_light_tables_add_hue : modern_light_tables_add)(tone_palette, tone_lit_tint, add, cache[slot].tables[s - 1]);
+        frame_stats_tables_note(tunnel ? TABLES_TUNNEL_LAMP : TABLES_LAMP, t0);
         cache[slot].made |= 1u << s;
     }
     return cache[slot].tables[0];
