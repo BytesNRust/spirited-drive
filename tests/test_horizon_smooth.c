@@ -190,6 +190,30 @@ static void test_sky_flash_levels_are_kept(void)
         }
 }
 
+/* a storm's 16 flash levels primed at the race's load: the sky then asks for each level and no search runs, and the tables are the ones made on first use */
+static void test_primed_flash_levels(void)
+{
+    make_palette();
+    uint8_t decode[768], shown[16][768];
+    for (int i = 0; i < 256; i++) decode[3 * i] = (uint8_t)(i * 5 + 1), decode[3 * i + 1] = (uint8_t)(i * 11), decode[3 * i + 2] = (uint8_t)(200 - i);
+    for (int level = 0; level < 16; level++)
+        for (int i = 0; i < 768; i++) shown[level][i] = (uint8_t)((palette[i] ^ 0x15) * (15 - level) / 15 + palette[i] * level / 15 + 3);   /* a set of its own: not in the ring from the test above */
+    for (int level = 0; level < 16; level++) horizon_smooth_prime(shown[level]);
+    const unsigned made = horizon_smooth_searches();
+    static HorizonSmooth s;
+    static uint8_t lazy[16][HORIZON_SMOOTH_CELLS];
+    for (int level = 0; level < 16; level++) {
+        horizon_smooth_sky(&s, decode, shown[level]);
+        memcpy(lazy[level], s.nearest, sizeof s.nearest);
+    }
+    CHECK_EQ_INT((int)(horizon_smooth_searches() - made), 0);   /* none: all kept */
+    for (int level = 0; level < 16; level++) {
+        static HorizonSmooth fresh;
+        horizon_smooth_palette(&fresh, shown[level]);   /* a search of its own, outside the ring */
+        CHECK(memcmp(lazy[level], fresh.nearest, sizeof fresh.nearest) == 0);
+    }
+}
+
 /* the band cache: any sequence of draws, the inputs changed one at a time (in place too: the same bitmap address with other
  * texels), comes out as the draws without the cache, on any of the bands' slots; and a repeated draw is a copy */
 static uint32_t lcg_state = 12345;
@@ -436,6 +460,7 @@ int main(void)
     test_wrap_same_row();
     test_sky_palettes();
     test_sky_flash_levels_are_kept();
+    test_primed_flash_levels();
     test_cache_exact();
     test_band_reference();
     test_span_flat_v();

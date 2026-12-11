@@ -68,6 +68,7 @@ static struct {
     int valid;
 } nearest_kept[NEAREST_SLOTS];
 static int nearest_next;
+static unsigned searches;
 
 static void nearest_for(uint8_t *nearest, const uint8_t target[768])
 {
@@ -78,11 +79,20 @@ static void nearest_for(uint8_t *nearest, const uint8_t target[768])
             return;
         }
     make_nearest(nearest, target);
+    searches++;
     memcpy(nearest_kept[nearest_next].target, target, 768), memcpy(nearest_kept[nearest_next].usable, usable, 256);
     memcpy(nearest_kept[nearest_next].nearest, nearest, HORIZON_SMOOTH_CELLS);
     nearest_kept[nearest_next].valid = 1;
     nearest_next = (nearest_next + 1) % NEAREST_SLOTS;
 }
+
+void horizon_smooth_prime(const uint8_t target[768])
+{
+    static uint8_t scratch[HORIZON_SMOOTH_CELLS];
+    nearest_for(scratch, target);
+}
+
+unsigned horizon_smooth_searches(void) { return searches; }
 
 void horizon_smooth_sky(HorizonSmooth *s, const uint8_t decode[768], const uint8_t target[768])
 {

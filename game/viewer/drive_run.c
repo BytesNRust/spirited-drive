@@ -287,6 +287,7 @@ static void run_queue_prime(void *ctx, InputQueue *q)
     DriveRun *r = ctx;
     input_queue_prime(q, drive_sim.race.unknown_4fb7d4, r->w->wait_ticks, &r->store_clock, &r->w->replay_due);
     if (drive_link_on) r->w->replay_due = clock_frames(r->w->replay_due);
+    storm_flash_prime(&r->t->art);   /* a storm's 16 flash levels of the sky: the first flashes searched them */
     light_tables_prime(&r->t->art);   /* the first frames' light tables now (the palette is final: the grey entry is written), not inside the first frame */
 }
 /* 00410250: a local game has no links and sends nothing, a link race through the link; 004fbb0c taken as 1 in a
