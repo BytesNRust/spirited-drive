@@ -1903,6 +1903,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_palette_emissive PRIVATE tnfs_game)
     target_compile_options(test_palette_emissive PRIVATE ${TNFS_WARNINGS})
     add_test(NAME palette_emissive COMMAND test_palette_emissive)
+    add_executable(test_table_rows tests/test_table_rows.c game/viewer/modern_road.c)
+    target_include_directories(test_table_rows PRIVATE game)
+    target_link_libraries(test_table_rows PRIVATE tnfs_game)
+    target_compile_options(test_table_rows PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME table_rows COMMAND test_table_rows)
     # port: the render bands' exactness (a clipped draw equals the unclipped one inside the clip): the viewer's rasterizers built in
     add_executable(test_band_exact tests/test_band_exact.c game/viewer/modern_road.c game/viewer/sky_smooth.c game/viewer/horizon_smooth.c game/sys/band_index.c)
     target_include_directories(test_band_exact PRIVATE game)

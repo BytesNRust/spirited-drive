@@ -2,6 +2,7 @@
  * ported_view.c calls these; what this file takes of the view is in view_shared.h. */
 
 #include "game/platform/frame_stats.h"
+#include "game/sys/palette.h"
 #include "game/viewer/view_lamps.h"
 #include "game/viewer/weather_hooks.h"
 #include "viewer/drive_light.h"
@@ -58,15 +59,19 @@ static void pool_tables_make(const TrackArt *art)
     }
 }
 
-/* port (baked light): the lit, tunnel and pool tables again, and the scene tones' and the lamps' caches reset from the same inputs */
-static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *look, int has_pool)
+/* port (baked light): the lit, tunnel and pool tables again, and the scene tones' and the lamps' caches reset from the same inputs. `rows`, when not NULL: only those palette entries' rows of
+ * every table, the caches kept (the palette moved only in entries the searches cannot pick, so the rest of each table is what it was) */
+static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *look, int has_pool, const uint8_t rows[256])
 {
     const uint64_t t0 = frame_stats_tables_now_ns();
+    modern_tables_rows_only(rows);
     modern_light_tables(art->palette, lit_tint, lit_tables);
     memcpy(light_made.tone, light_effects->tone, sizeof light_made.tone), light_made.tone_count = light_effects->tone_count;   /* port (`tone`): the scene tones' tables are made again when asked, from these */
-    memset(tone_made, 0, sizeof tone_made);
-    lamp_cache_used = lamp_cache_next = 0;   /* port (`lamp`): the lamps' tables are made again from the palette */
-    tunnel_lamp_cache_used = tunnel_lamp_cache_next = 0;   /* port (tunnel_lamps): and the tunnel's */
+    if (rows == NULL) {
+        memset(tone_made, 0, sizeof tone_made);
+        lamp_cache_used = lamp_cache_next = 0;   /* port (`lamp`): the lamps' tables are made again from the palette */
+        tunnel_lamp_cache_used = tunnel_lamp_cache_next = 0;   /* port (tunnel_lamps): and the tunnel's */
+    }
     memcpy(tone_palette, art->palette, sizeof tone_palette);
     memcpy(tone_lit_tint, lit_tint, sizeof tone_lit_tint), memcpy(tone_tunnel_tint, look->tint, sizeof tone_tunnel_tint);
     tone_have_cast = look->cast_on, tone_min_light = look->min_light;
@@ -81,7 +86,22 @@ static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *lo
     } else modern_light_tables_cast(art->palette, lit_tint, NO_CAST, unlit_tables);
     if (has_pool) pool_tables_make(art);
     pool_ready = has_pool;
+    modern_tables_rows_only(NULL);
+    if (rows != NULL) tone_lamp_tables_patch(rows);
     frame_stats_tables_note(TABLES_BASE, t0);
+}
+
+/* the palettes differ, and only in entries no world search picks (palette_world_usable): rows[e] set for each. Else 0 (or nothing differs). The tone tables' palette is the new one after */
+static int palette_rows_moved_unusable(const uint8_t before[768], const uint8_t after[768], uint8_t rows[256])
+{
+    const uint8_t *const usable = palette_world_usable();
+    int moved = 0;
+    for (int e = 0; e < 256; e++) {
+        rows[e] = memcmp(before + 3 * e, after + 3 * e, 3) != 0;
+        if (rows[e] && usable[e]) return 0;
+        moved |= rows[e];
+    }
+    return moved;
 }
 
 /* port (baked light): the tables of this frame's light (the lit, tunnel, pool, tone, lamp, street and window tables), made again only when the palette or the tint moved (a fade changes the palette), and the polygon hook set */
@@ -93,7 +113,15 @@ void light_tables_prepare(const TrackArt *art)
     TrackNodeTunnelLook look;
     track_node_light_tunnel_look(light_effects, shown, lit_tint, view_lamps_count(), &look);   /* the tunnel's tables: the file's look, else the made light's (track_node_light.h) */
     const int has_pool = light_effects->pool_class != NULL;
-    if (!light_made.made || light_made.pool != has_pool || light_made.tone_count != light_effects->tone_count || memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) != 0
+    uint8_t rows[256];   /* the entries the palette moved in, when all of them are ones the searches cannot pick (the brake lamp's flip): the tables then change in those rows only */
+    const int patch = light_made.made && light_made.pool == has_pool && light_made.tone_count == light_effects->tone_count && memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) == 0
+        && memcmp(light_made.tint, lit_tint, sizeof light_made.tint) == 0 && memcmp(&light_made.look, &look, sizeof look) == 0 && palette_rows_moved_unusable(light_made.palette, art->palette, rows);
+    if (patch) {
+        if (frame_stats_tables_enabled()) frame_stats_tables_reset_note("palette rows");
+        tone_mean = (shown[0] + shown[1] + shown[2]) / 3.0f;
+        memcpy(light_made.palette, art->palette, sizeof light_made.palette);
+        light_tables_make(art, &look, has_pool, rows);
+    } else if (!light_made.made || light_made.pool != has_pool || light_made.tone_count != light_effects->tone_count || memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) != 0
         || memcmp(light_made.palette, art->palette, sizeof light_made.palette) != 0 || memcmp(light_made.tint, lit_tint, sizeof light_made.tint) != 0
         || memcmp(&light_made.look, &look, sizeof look) != 0) {
         if (frame_stats_tables_enabled()) {   /* the field that moved, for the log of the frame that pays for it */
@@ -106,7 +134,7 @@ void light_tables_prepare(const TrackArt *art)
         }
         light_made.look = look;
         tone_mean = (shown[0] + shown[1] + shown[2]) / 3.0f;
-        light_tables_make(art, &look, has_pool);
+        light_tables_make(art, &look, has_pool, NULL);
         light_made.pool = has_pool;
         memcpy(light_made.palette, art->palette, sizeof light_made.palette), memcpy(light_made.tint, lit_tint, sizeof light_made.tint), light_made.made = 1;
     }

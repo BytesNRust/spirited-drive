@@ -77,6 +77,10 @@ void modern_road_set_style(const ModernStyle *s)
     style = s != NULL ? *s : (ModernStyle){ 0, NULL, 0, 0, 0, 0 };
 }
 
+static const uint8_t *rows_only;   /* modern_tables_rows_only */
+
+void modern_tables_rows_only(const uint8_t rows[256]) { rows_only = rows; }
+
 void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels */
@@ -86,6 +90,7 @@ void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t
     for (int l = 1; l < MODERN_FOG_LEVELS; l++) {
         const float t = (float)l / (MODERN_FOG_LEVELS - 1);
         for (int c = 0; c < 256; c++) {
+            if (rows_only != NULL && !rows_only[c]) continue;
             if (emissive[c]) {
                 out[l][c] = (uint8_t)c;
                 continue;
@@ -129,6 +134,7 @@ static void light_tables(const uint8_t palette[768], const float tint[3], const 
     for (int l = 0; l < MODERN_FOG_LEVELS; l++) {
         const float f = 1.0f - (float)l / (MODERN_FOG_LEVELS - 1);
         for (int c = 0; c < 256; c++) {
+            if (rows_only != NULL && !rows_only[c]) continue;
             if (c >= CHOICES || emissive[c] || (l == 0 && add == NULL && tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f)) {
                 out[l][c] = (uint8_t)c;
                 continue;

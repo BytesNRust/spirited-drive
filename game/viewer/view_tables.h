@@ -15,6 +15,7 @@ enum { POOL_CLASSES = 4 };   /* the lamp pool's classes 1..4 (track_node_light_t
 enum { STREET_BOARDS = 3 };
 
 void tone_lamp_tables_prime(int steps);
+void tone_lamp_tables_patch(const uint8_t rows[256]);   /* the rows of the tone and lamp tables made so far again (a palette entry the searches cannot pick moved) */
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]);
 int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]);   /* port (tunnel_lamps) */
 extern int lit_active;

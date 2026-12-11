@@ -48,6 +48,10 @@ typedef struct {
 } ModernStyle;
 /* The style for the draws that follow (copied; the fog tables are kept by pointer); NULL none, as Modern 3D was. */
 void modern_road_set_style(const ModernStyle *style);
+/* port: the fog, light and tunnel tables made again for only the colours with rows[c] set (the other rows of `out` are left as they were); NULL, all of them.
+ * An entry the searches cannot pick (the exe's brake lamp) that moved is only its own row: the search it is matched in is the same. Not for a thread. */
+void modern_tables_rows_only(const uint8_t rows[256]);
+
 /* The fog's tables for a palette (768 bytes, as the art's): level l the colour nearest each colour moved l /
  * (MODERN_FOG_LEVELS - 1) of the way to rgb (the palette's scale); 0xfe and 0xff, the mappers' markers, never chosen. */
 void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t out[MODERN_FOG_LEVELS][256]);
