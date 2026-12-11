@@ -205,10 +205,26 @@ static bool write_to_disk(const char *path, const uint8_t *data, size_t size)
     return SDL_CloseIO(io) && ok;
 }
 
+/* port (TNFS_FRAME_STATS=1): a user file that took over 5 ms to write (the write, the fsync and the rename), by name: the finish line's frame saves the replay on this thread */
+static void log_slow_user_write(const char *name, size_t size, uint64_t began_ns, uint64_t synced_ns)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *env = SDL_getenv("TNFS_FRAME_STATS");
+        on = env != NULL && env[0] == '1';
+    }
+    if (!on) return;
+    const uint64_t done = SDL_GetTicksNS();
+    if (done - began_ns < 5000000) return;
+    port_log("user file: %s, %u bytes, %u ms (write and fsync %u ms)\n", name, (unsigned)size, (unsigned)((done - began_ns) / 1000000),
+             (unsigned)((synced_ns - began_ns) / 1000000));
+}
+
 bool platform_write_user_file(const char *name, const uint8_t *data, size_t size)
 {
     char path[1024], temp[1100];
     if (sdl3_user_path(name, path, sizeof path) == NULL) return false;
+    const uint64_t began_ns = SDL_GetTicksNS();
     cfg_cache_forget(path);
     /* Write beside the target and rename, so a crash cannot truncate a good file. The name is this write's own: two running games do not mix their bytes. */
     SDL_snprintf(temp, sizeof temp, "%s.%llx.%llx.tmp", path, (unsigned long long)SDL_GetCurrentThreadID(), (unsigned long long)SDL_GetPerformanceCounter());
@@ -217,6 +233,7 @@ bool platform_write_user_file(const char *name, const uint8_t *data, size_t size
         SDL_RemovePath(temp);
         return false;
     }
+    const uint64_t synced_ns = SDL_GetTicksNS();
     bool renamed = SDL_RenamePath(temp, path);
     SDL_PathInfo target;
     const bool folder = !renamed && SDL_GetPathInfo(path, &target) && target.type == SDL_PATHTYPE_DIRECTORY;   /* it stays in the way: no use waiting */
@@ -231,6 +248,7 @@ bool platform_write_user_file(const char *name, const uint8_t *data, size_t size
         return false;
     }
     cfg_cache_forget(path);   /* a read that began before the rename may have kept the old bytes */
+    log_slow_user_write(name, size, began_ns, synced_ns);
     return true;
 }
 
