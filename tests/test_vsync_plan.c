@@ -63,5 +63,22 @@ int main(void)
         }
         CHECK(shown >= 595 && shown <= 606);
     }
+    /* the race's frames on the timer path (software renderer, no vsync): the render and the present are inside the period, not added to it.
+     * 60 Hz, 12 ms of work and present: about 60 frames a second, where "next = end of present + a period" gave about 34. */
+    {
+        const uint64_t p = 16666666, work = 12000000;
+        for (int variant = 0; variant < 2; variant++) {
+            uint64_t next = 0, now = 1000000000;
+            const uint64_t start = now;
+            int shown = 0;
+            while (now - start < 10000000000u) {
+                if (variant == 0 ? !vsync_frame_due(next, now, p) : now < next) { now += 1000000; continue; }   /* DRIVE_IDLE_MS */
+                now += work, shown++;                                              /* render + present */
+                next = variant == 0 ? vsync_frame_clock(next, now, p) : now + p;     /* 0: the clock; 1: the old rule, kept as the control */
+            }
+            if (variant == 0) CHECK(shown >= 595 && shown <= 606);
+            else CHECK(shown < 400);   /* 12 + 16.7 + the idle ms: about 34 */
+        }
+    }
     return TEST_REPORT();
 }
