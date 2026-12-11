@@ -25,7 +25,7 @@ has "$chk" "github.event_name == 'workflow_dispatch' && "
 mac=$repo/.github/workflows/${wf_main}
 cm=$repo/CMakeLists.txt
 has "$cm" 'set_property(TEST ${t} APPEND PROPERTY LABELS signal)'
-has "$cm" '"link_loopback" IN_LIST tnfs_lock AND NOT t IN_LIST TNFS_SIGNAL_TESTS AND NOT t IN_LIST TNFS_LOOPBACK_SCRIPT_TESTS'
+has "$cm" '"link_loopback" IN_LIST tnfs_lock AND NOT t IN_LIST TNFS_SIGNAL_TESTS AND NOT t IN_LIST TNFS_LOOPBACK_SCRIPT_TESTS AND NOT t IN_LIST TNFS_LOOPBACK_PORT_TESTS'
 has "$cm" 'file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci/signal.txt" TNFS_SIGNAL_TESTS'
 [ "$(grep -c '^#' "$repo/tests/ci/signal.txt")" -ge 2 ] || fail "tests/ci/signal.txt has no note on what it is for"
 # macOS leaves the queue (2026-12-03, notes/ci-redesign-2026-12-03.md): the group runs on Linux, so no macOS job (the tests, the Intel pictures) runs for merge_group and the job gate expects them
