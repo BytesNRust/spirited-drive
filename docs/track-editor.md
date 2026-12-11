@@ -256,7 +256,7 @@ turn. The **Node** window (under Points) shows the selected node, picked by a cl
 distance from the start, the turn, the distance to the node before and to the next one, and the limits it breaks. With none it says "Select a node".
 The distance between nodes is not the same on every road: the editor spaces them evenly along the curve and fits a whole number of segments (4 nodes
 each) to its length, so it is about 6.03 m on a long road and can be a few per cent more or less on a short one (the CD's is about 6.0 m).
-Height and slope are not shown. The bank is (see Road keys: the bank).
+The Node window does not show the height; the road's heights are the control points' and are set with the slope tool (grade or rise over a run of points). The bank is per road key (see Road keys: the bank).
 
 ## Road width: the Track window
 
@@ -380,6 +380,6 @@ of the unsaved changes.
 ## What is missing
 
 - The INFO is generic: lines 9 and 10 (the sky colours) are a plain blue and the other lines zero. Not checked against the game's sky.
-- Heights are not read from `trace.json` yet (every node is level); the width and the bank are per road key (see Road keys).
+- The width and the bank are per road key (see Road keys); the heights are per control point (the slope tool).
 - The install was not run end to end in this version: it invokes the game's `--install`, which needs a built game.
 - The 3D free-flight view and scenery editing are later phases.
