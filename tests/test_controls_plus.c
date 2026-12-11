@@ -309,15 +309,15 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 #define PADS(...) (const RawPad[]){ __VA_ARGS__ }, (int)(sizeof((const RawPad[]){ __VA_ARGS__ }) / sizeof(RawPad))
 
 #define OPEN_KEYBOARD DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_BUTTONS DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_BUTTONS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 #define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
 #define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
-/* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fourth; Done is after Help, which is after Restore */
+/* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fifth; Done is after Restore, the last row */
 #define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, ENTER, 0
 
 
 static void test_tuning_stays_in_range(void)
@@ -415,7 +415,7 @@ static void test_no_pad_waits_and_says_so(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    r.fake.deadline_calls = 9;
+    r.fake.deadline_calls = 10;
     r.finish = 1;
     run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0), NULL, 0);
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
@@ -827,13 +827,13 @@ static void test_the_hub_says_default_or_changed(void)
 {
     Run d = { .port = port_controls_defaults(), .three = 1 };
     run(&d, KEYS(ESCAPE), PADS(idle()));
-    CHECK_EQ_INT(count_shown(&d.fake, "Default"), 4);
+    CHECK_EQ_INT(count_shown(&d.fake, "Default"), 5);
     CHECK_EQ_INT(count_shown(&d.fake, "Changed"), 0);
     Run t = { .port = port_controls_defaults(), .three = 1 };
     t.port.deadzone = 20, t.port.custom = 1;
     run(&t, KEYS(ESCAPE), PADS(idle()));
     CHECK_EQ_INT(count_shown(&t.fake, "Changed"), 1);   /* the tuning only */
-    CHECK_EQ_INT(count_shown(&t.fake, "Default"), 3);
+    CHECK_EQ_INT(count_shown(&t.fake, "Default"), 4);
     Run b = { .port = port_controls_defaults(), .three = 1 };
     b.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 }, b.port.custom = 1;
     run(&b, KEYS(ESCAPE), PADS(idle()));
@@ -909,7 +909,7 @@ static void test_restore_all_defaults(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20, r.port.custom = 1;
     r.port.keys_custom = 1, r.port.key[PKEY_LEFT] = 0x1e;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the seventh row: Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the seventh row: Restore all defaults */
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);
@@ -1022,7 +1022,7 @@ static void test_the_defaults_keep_the_device(void)
     add_device(&r, "AA", "Xbox Wireless Controller", 1);
     snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "AA"), snprintf(r.port.pad_name, sizeof r.port.pad_name, "Xbox Wireless Controller");
     r.port.deadzone = 20, r.port.custom = 1;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK(strcmp(r.port.pad_guid, "AA") == 0 && strcmp(r.port.pad_name, "Xbox Wireless Controller") == 0);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
@@ -1033,8 +1033,8 @@ static void test_the_defaults_keep_the_device(void)
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }
 
-/* ---- the hub's Help section and its page, the keys of a race (fixed, read only) ---- */
-#define OPEN_HELP DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* Help's row is the eighth (Test is the second): seven Downs from Device */
+/* ---- the hub's Keyboard hotkeys row and its page, the keys of a race (fixed, read only) ---- */
+#define OPEN_HELP DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* Keyboard hotkeys' row is the fourth (Test is the second): three Downs from Device */
 #define STYLE_DIMMED 4                                                       /* text.h's TEXT_DIM */
 #define STYLE_WHITE_TEXT 3                                                   /* text.h's TEXT_WHITE */
 
@@ -1046,19 +1046,21 @@ static const Text *drawn_as(const Fake *f, const char *text)
     return w;
 }
 
-static void test_the_hub_has_a_help_section_and_a_fixed_line(void)
+static void test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1 };
     run(&r, KEYS(ESCAPE), PADS(idle()));
-    CHECK(shown_as(&r.fake, "Help", HEADER));
-    CHECK(shown(&r.fake, "In-race hotkeys"));
-    const Text *rest = drawn_as(&r.fake, "Restore all defaults"), *help = drawn_as(&r.fake, "In-race hotkeys");
-    CHECK(rest != NULL && help != NULL && help->y > rest->y);      /* Help is the last section, after Restore all defaults */
+    CHECK(!shown(&r.fake, "Help"));                                /* no Help section any more */
+    CHECK(!shown(&r.fake, "In-race hotkeys") && !shown(&r.fake, "Hotkey buttons"));
+    const Text *keys = drawn_as(&r.fake, "Keyboard keys"), *help = drawn_as(&r.fake, "Keyboard hotkeys"), *pads = drawn_as(&r.fake, "Controller buttons");
+    CHECK(keys != NULL && help != NULL && pads != NULL && keys->y < help->y && help->y < pads->y);   /* directly after Keyboard keys */
+    CHECK(shown(&r.fake, "Controller hotkeys"));
+    CHECK_EQ_INT(count_shown(&r.fake, "Default"), 5);              /* the five page rows read Default, the keyboard hotkeys' always */
     const Text *line = drawn_as(&r.fake, "Keyboard still works with a controller selected");
     CHECK(line != NULL);
     if (line != NULL) {
         CHECK_EQ_INT(line->style, STYLE_WHITE_TEXT);                  /* a footnote, not a row: white */
-        CHECK(line->y >= 400 && line->y > help->y);                   /* above Done and Cancel, below the Help row */
+        CHECK(line->y >= 400 && line->y > help->y);                   /* above Done and Cancel, below the rows */
         const int w = (int)strlen(line->text) * char_width;
         CHECK(line->x == (640 - w) / 2);                              /* centred */
     }
@@ -1077,11 +1079,11 @@ static void test_keys_in_a_race_opens_the_help_page_and_done_goes_back(void)
     Run d = { .port = port_controls_defaults(), .three = 1 };
     d.finish = 1;
     run(&d, KEYS(OPEN_HELP, ENTER, 0), PADS(idle()));   /* Done on the page: back at the hub */
-    CHECK(count_shown(&d.fake, "In-race hotkeys") >= 2);
+    CHECK(count_shown(&d.fake, "Keyboard hotkeys") >= 2);
     Run c = { .port = port_controls_defaults(), .three = 1 };
     c.finish = 1;
     run(&c, KEYS(OPEN_HELP, ESCAPE, 0), PADS(idle()));   /* Esc is the page's Cancel: back at the hub too */
-    CHECK(count_shown(&c.fake, "In-race hotkeys") >= 2);
+    CHECK(count_shown(&c.fake, "Keyboard hotkeys") >= 2);
 }
 
 static void test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed(void)
@@ -1268,7 +1270,7 @@ static void test_the_pages_fade_through_black(void)
     CHECK_EQ_INT(back.fake.fades_in, 3);
     Run help = { .port = port_controls_defaults(), .three = 1 };
     help.finish = 1;
-    run(&help, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ENTER, 0), PADS(idle()));   /* In-race hotkeys, then its Done */
+    run(&help, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ENTER, 0), PADS(idle()));   /* Keyboard hotkeys, then its Done */
     CHECK_EQ_INT(help.fake.fades_out, 3);
 }
 
@@ -1327,7 +1329,7 @@ static void test_the_triangles_are_level_with_their_rows(void)
     enum { LETTERS_MIDDLE = 13 };
     Run r = { .port = port_controls_defaults(), .three = 1 };
     run(&r, KEYS(ESCAPE), PADS(idle()));
-    const char *const rows[] = { "Keyboard keys", "Controller buttons", "Controller tuning", "Hotkey buttons", "In-race hotkeys" };
+    const char *const rows[] = { "Keyboard keys", "Keyboard hotkeys", "Controller buttons", "Controller tuning", "Controller hotkeys" };
     CHECK_EQ_INT(r.fake.arrows, 5);
     for (int i = 0; i < 5 && i < r.fake.arrows; i++) {
         const Text *w = drawn_as(&r.fake, rows[i]);
@@ -1352,7 +1354,7 @@ static void test_the_hotkey_page_binds_a_hotkey_and_the_hub_says_changed(void)
     h.port.bind[ACT_REPLAY][0] = (ControlSource){ SRC_BUTTON, 7, 0, 0 }, h.port.custom = 1;
     run(&h, KEYS(ESCAPE), PADS(idle()));
     CHECK_EQ_INT(count_shown(&h.fake, "Changed"), 1);   /* the hotkey buttons only: Controller buttons stay Default */
-    CHECK_EQ_INT(count_shown(&h.fake, "Default"), 3);
+    CHECK_EQ_INT(count_shown(&h.fake, "Default"), 4);
 }
 
 static void test_the_hotkey_page_defaults_and_cancel(void)
@@ -1362,7 +1364,7 @@ static void test_the_hotkey_page_defaults_and_cancel(void)
     d.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     d.port.bind[ACT_DASH_MAP][0] = (ControlSource){ SRC_BUTTON, 7, 0, 0 }, d.port.custom = 1;
     int keys[80], n = 0;
-    for (int i = 0; i < 5; i++) keys[n++] = DOWN, keys[n++] = 0;
+    for (int i = 0; i < 6; i++) keys[n++] = DOWN, keys[n++] = 0;
     keys[n++] = ENTER, keys[n++] = 0;
     for (int i = 0; i < ACT_COUNT - ACT_MIRROR; i++) keys[n++] = DOWN, keys[n++] = 0;
     keys[n++] = ENTER, keys[n++] = 0;   /* Defaults, the row after the hotkeys */
@@ -1430,7 +1432,7 @@ static void test_controller_buttons_has_a_defaults_row(void)
         snprintf(d.port.pad_guid, sizeof d.port.pad_guid, "AA");
         int keys[80], n = 0;
         const int rows = ACT_MIRROR - 1 - hide;
-        for (int i = 0; i < 3; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the hub's Buttons row, with Test before it */
+        for (int i = 0; i < 4; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the hub's Buttons row, with Test and Keyboard hotkeys before it */
         keys[n++] = ENTER, keys[n++] = 0;
         for (int i = 0; i < rows; i++) keys[n++] = DOWN, keys[n++] = 0;
         keys[n++] = ENTER, keys[n++] = 0;
@@ -1456,7 +1458,7 @@ static void test_controller_buttons_has_a_defaults_row(void)
 int main(void)
 {
     test_the_hub_opens_first();
-    test_the_hub_has_a_help_section_and_a_fixed_line();
+    test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();
     test_keys_in_a_race_opens_the_help_page_and_done_goes_back();
     test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed();
     test_the_f7_row_is_in_every_mode_with_its_label_by_mode();

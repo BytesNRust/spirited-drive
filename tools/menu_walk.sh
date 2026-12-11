@@ -143,14 +143,14 @@ steps_after=""   # set by the targets whose own steps go on after their mark (th
 arrive=""   # the game's mark that says the walk is there, when it is not the target's screen=: a WAIT of its own after the screen opens
 # Controls Setup: a build with the hub (it names its mark controls_hub) opens the hub and the pages from its rows; the binary menu_compare walks as the previous
 # main has the three pages in a row (Keyboard, Game controller, Tune: the next-page click) and no hub, so the same target names walk it the old way. Probed in the
-# binary, never waited for: a wait on a mark that binary never logs would hang to STEP_TIMEOUT. Level-2 pages from the hub's rows: Keyboard keys (y 190), Controller buttons (y 218), Controller tuning (y 246), Hotkey buttons (y 274).
+# binary, never waited for: a wait on a mark that binary never logs would hang to STEP_TIMEOUT. Level-2 pages from the hub's rows: Keyboard keys (y 190), Keyboard hotkeys (y 218, the help page), Controller buttons (y 246), Controller tuning (y 274), Controller hotkeys (y 302).
 to_controls="$to_options,$(click 80 285)"
 if grep -aq controls_hub "$bin"; then
     c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
     c_p1="$to_controls,$(wait_for controls_hub),$(click 100 200),$(wait_for controls_keyboard),$(park)"; c_p1_final=controls_keyboard
-    c_p2="$to_controls,$(wait_for controls_hub),$(click 100 228),$(wait_for controls_actions),$(park)"
-    c_p3="$to_controls,$(wait_for controls_hub),$(click 100 256),$(wait_for controls_tune),$(park)"
-    c_p4="$to_controls,$(wait_for controls_hub),$(click 100 284),$(wait_for controls_hotkeys),$(park)"   # Hotkey buttons (y 274)
+    c_p2="$to_controls,$(wait_for controls_hub),$(click 100 256),$(wait_for controls_actions),$(park)"
+    c_p3="$to_controls,$(wait_for controls_hub),$(click 100 284),$(wait_for controls_tune),$(park)"
+    c_p4="$to_controls,$(wait_for controls_hub),$(click 100 312),$(wait_for controls_hotkeys),$(park)"   # Controller hotkeys (y 302)
 else
     c_main="$to_controls,$(wait_for controls_keyboard)"; c_main_final=controls_keyboard
     c_p1=$c_main; c_p1_final=controls_keyboard
@@ -174,7 +174,7 @@ added-page)   [ -n "$MODS" ] && [ -n "$EDITION" ] || { echo "added-page needs MO
 options)      script="$to_options"; final=options ;;
 controls)     script=$c_main; final=$c_main_final ;;
 controls-p1)  script=$c_p1; final=$c_p1_final ;;
-controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 380),$(wait_for controls_help),$(park)"; final=controls_help ;;   # the help page, "In-race hotkeys", from the hub's Help row (a build with the hub only)
+controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 228),$(wait_for controls_help),$(park)"; final=controls_help ;;   # the help page, "Keyboard hotkeys", from the hub's row of that name (a build with the hub only)
 controls-p2)  script=$c_p2; final=controls_actions ;;
 controls-p3)  script=$c_p3; final=controls_tune ;;
 controls-p4)  script=${c_p4:?controls-p4 needs a build with the hub}; final=controls_hotkeys ;;

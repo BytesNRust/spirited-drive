@@ -108,7 +108,7 @@ for phase in $phases; do
     menu audio "$OPTIONS,3000:CLICK:80:216,$(twice 80:112),0:CLICK:80:112,0:CLICK:330:155,0:CLICK:480:155,0:CLICK:400:198,0:CLICK:400:242,$(twice 80:285),$(twice 80:371),3000:CLICK:40:450,3000:CLICK:40:450"
     menu graphics "$OPTIONS,3000:CLICK:80:251,$(twice 80:115),$(twice 80:167),$(twice 80:219),$(twice 80:271),$(twice 80:323),$(twice 80:375),3000:CLICK:40:450,3000:CLICK:40:450"
     # Controls setup opens on its hub: each of the three pages from its row and back with Done, then Cancel
-    menu controls "$OPTIONS,3000:CLICK:80:285,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:100:200,0:WAIT:mark:screen=controls_keyboard:30,3000:CLICK:50:450,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:100:228,0:WAIT:mark:screen=controls_actions:30,3000:CLICK:50:450,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:100:256,0:WAIT:mark:screen=controls_tune:30,3000:CLICK:575:450,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:575:450"
+    menu controls "$OPTIONS,3000:CLICK:80:285,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:100:200,0:WAIT:mark:screen=controls_keyboard:30,3000:CLICK:50:450,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:100:256,0:WAIT:mark:screen=controls_actions:30,3000:CLICK:50:450,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:100:284,0:WAIT:mark:screen=controls_tune:30,3000:CLICK:575:450,0:WAIT:mark:screen=controls_hub:30,3000:CLICK:575:450"
     # a left click turns the credits' page, Escape leaves them
     menu credits "$OPTIONS,3000:CLICK:80:356,10000:CLICK:600:30,20000:ESC,3000:CLICK:40:450"
     menu replay_save "$OPTIONS,3000:CLICK:80:321,3000:CLICK:80:240,3000:CLICK:600:30,3000:CLICK:40:450,3000:CLICK:40:450"
