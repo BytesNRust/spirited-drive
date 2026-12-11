@@ -198,6 +198,17 @@ static int lamp_hue_on(void)
     return on;
 }
 
+/* step s of a slot's tables (s / LAMP_STEPS of its colour added), from the palette and tints the table block saved */
+static void lamp_step_make(LampSlot *slot, int s, int tunnel)
+{
+    const int bucket = slot->key[3];
+    float add[3];
+    for (int k = 0; k < 3; k++) add[k] = 255.0f * LAMP_ADD * LAMP_BUCKET[bucket] * (float)slot->key[k] / LAMP_KEY_STEPS * (float)s / LAMP_STEPS;
+    const int hue = tunnel && lamp_hue_on();   /* i193: the tunnel lamps' pools keep the light's hue */
+    if (tunnel && tone_have_cast) (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, tone_tunnel_tint, tone_cast, tone_min_light, add, slot->tables[s - 1]);
+    else (hue ? modern_light_tables_add_hue : modern_light_tables_add)(tone_palette, tone_lit_tint, add, slot->tables[s - 1]);
+}
+
 /* the blocks of steps 1 .. steps for a colour and bucket, in one run (block s - 1 the step s); NULL when steps is 0. `tunnel`: the tunnel's tables with the colour added, not the open road's */
 static const uint8_t (*lamp_add_get(const float rgb[3], int bucket, int steps, int tunnel))[256]
 {
@@ -218,16 +229,34 @@ static const uint8_t (*lamp_add_get(const float rgb[3], int bucket, int steps, i
     }
     for (int s = 1; s <= steps; s++) {
         if (cache[slot].made >> s & 1) continue;
-        float add[3];
-        for (int k = 0; k < 3; k++) add[k] = 255.0f * LAMP_ADD * LAMP_BUCKET[bucket] * (float)key[k] / LAMP_KEY_STEPS * (float)s / LAMP_STEPS;
         const uint64_t t0 = frame_stats_tables_now_ns();
-        const int hue = tunnel && lamp_hue_on();   /* i193: the tunnel lamps' pools keep the light's hue */
-        if (tunnel && tone_have_cast) (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, tone_tunnel_tint, tone_cast, tone_min_light, add, cache[slot].tables[s - 1]);
-        else (hue ? modern_light_tables_add_hue : modern_light_tables_add)(tone_palette, tone_lit_tint, add, cache[slot].tables[s - 1]);
+        lamp_step_make(&cache[slot], s, tunnel);
         frame_stats_tables_note(tunnel ? TABLES_TUNNEL_LAMP : TABLES_LAMP, t0);
         cache[slot].made |= 1u << s;
     }
     return cache[slot].tables[0];
+}
+
+/* the palette moved only in entries the searches cannot pick (view_light_tables.c): the rows of `rows` of every table made so far again, the builders and inputs the lazy path has (the
+ * tone_palette already the new one), so each table is what a full rebuild and a new request make. Each set is made again where it is. */
+void tone_lamp_tables_patch(const uint8_t rows[256])
+{
+    modern_tables_rows_only(rows);
+    for (int id = 0; light_effects != NULL && id < light_effects->tone_count && id < TRACK_NODE_LIGHT_TONES; id++) {
+        const uint8_t made[3] = { tone_made[id][0], tone_made[id][1], tone_made[id][2] };
+        tone_made[id][0] = tone_made[id][1] = tone_made[id][2] = 0;
+        if (made[0]) (void)tone_get(id, 0);
+        if (made[1]) (void)tone_get(id, 1);
+        if (made[2]) (void)tone_get_unlit(id);
+    }
+    for (int tunnel = 0; tunnel < 2; tunnel++) {
+        LampSlot *const cache = tunnel ? tunnel_lamp_cache : lamp_cache;
+        const int used = tunnel ? tunnel_lamp_cache_used : lamp_cache_used;
+        for (int i = 0; i < used; i++)
+            for (int s = 1; s <= LAMP_STEPS; s++)
+                if (cache[i].made >> s & 1) lamp_step_make(&cache[i], s, tunnel);
+    }
+    modern_tables_rows_only(NULL);
 }
 
 /* at race load (light_tables_prime): the tables the first frames ask for, made now so no frame pays for them. The same builders with the same inputs as the lazy path, so the pictures are the same:
