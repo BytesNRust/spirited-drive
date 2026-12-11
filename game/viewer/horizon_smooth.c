@@ -18,37 +18,56 @@ enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels *
 #endif
 
 /* the table for `palette` (what the screen can show): each cell's middle, the first usable colour at the least distance.
- * A colour is left as soon as one channel's part of the distance reaches the bound (it cannot be less). The bound starts
- * one past the distance of the cell before's colour: the least is at most that, and its first colour still wins. */
+ * Made a block of BLOCK^3 cells at a time: a colour whose nearest point of the block is farther than the farthest point of some colour
+ * (the least of those) is farther than that one from every cell in it, so it is never the nearest nor a tie: only the colours left, in the palette's order, are searched for the block's cells,
+ * and the first at the least distance wins as in a search of all of them. */
+enum { BLOCK = 4, BLOCKS = 32 / BLOCK };
+
+static int axis_near(int v, int lo, int hi)   /* the least distance of v to [lo, hi] */
+{
+    return v < lo ? lo - v : v > hi ? v - hi : 0;
+}
+
+static int axis_far(int v, int lo, int hi)   /* the greatest */
+{
+    const int a = v > lo ? v - lo : lo - v, b = v > hi ? v - hi : hi - v;
+    return a > b ? a : b;
+}
+
 NEAREST_UNCHECKED static void make_nearest(uint8_t *nearest, const uint8_t palette[768])
 {
     const uint8_t *usable = palette_world_usable();   /* not the entries the race rewrites (the brake lamp, the police lights) */
     int index[CHOICES], rgb[CHOICES][3], n = 0;
     for (int i = 0; i < CHOICES; i++)
         if (usable[i]) index[n] = i, rgb[n][0] = palette[3 * i], rgb[n][1] = palette[3 * i + 1], rgb[n][2] = palette[3 * i + 2], n++;
-    int last = -1;   /* the cell before's colour, as an index of the gathered ones */
-    for (int cell = 0; cell < HORIZON_SMOOTH_CELLS; cell++) {
-        /* the cell's middle */
-        const int r = (cell >> 10 & 31) * 8 + 4, g = (cell >> 5 & 31) * 8 + 4, b = (cell & 31) * 8 + 4;
-        int best = 0, best_k = -1, best_d = 1 << 30;
-        if (last >= 0) {
-            const int dr = rgb[last][0] - r, dg = rgb[last][1] - g, db = rgb[last][2] - b;
-            best_d = dr * dr + dg * dg + db * db + 1;
-        }
-        for (int k = 0; k < n; k++) {
-            const int dr = rgb[k][0] - r;
-            int d = dr * dr;
-            if (d >= best_d) continue;
-            const int dg = rgb[k][1] - g;
-            d += dg * dg;
-            if (d >= best_d) continue;
-            const int db = rgb[k][2] - b;
-            d += db * db;
-            if (d < best_d) best = index[k], best_k = k, best_d = d;
-        }
-        nearest[cell] = (uint8_t)best;
-        last = best_k;
-    }
+    for (int br = 0; br < BLOCKS; br++)
+        for (int bg = 0; bg < BLOCKS; bg++)
+            for (int bb = 0; bb < BLOCKS; bb++) {
+                const int lo[3] = { br * BLOCK * 8 + 4, bg * BLOCK * 8 + 4, bb * BLOCK * 8 + 4 };   /* the first and last middle of the block, a channel */
+                const int hi[3] = { lo[0] + (BLOCK - 1) * 8, lo[1] + (BLOCK - 1) * 8, lo[2] + (BLOCK - 1) * 8 };
+                int far_least = 1 << 30;
+                for (int k = 0; k < n; k++) {
+                    const int a = axis_far(rgb[k][0], lo[0], hi[0]), b = axis_far(rgb[k][1], lo[1], hi[1]), c = axis_far(rgb[k][2], lo[2], hi[2]);
+                    if (a * a + b * b + c * c < far_least) far_least = a * a + b * b + c * c;
+                }
+                int near_k[CHOICES], m = 0;
+                for (int k = 0; k < n; k++) {
+                    const int a = axis_near(rgb[k][0], lo[0], hi[0]), b = axis_near(rgb[k][1], lo[1], hi[1]), c = axis_near(rgb[k][2], lo[2], hi[2]);
+                    if (a * a + b * b + c * c <= far_least) near_k[m++] = k;
+                }
+                for (int dr = 0; dr < BLOCK; dr++)
+                    for (int dg = 0; dg < BLOCK; dg++)
+                        for (int db = 0; db < BLOCK; db++) {
+                            const int r = lo[0] + dr * 8, g = lo[1] + dg * 8, b = lo[2] + db * 8;
+                            int best = 0, best_d = 1 << 30;
+                            for (int q = 0; q < m; q++) {
+                                const int k = near_k[q], er = rgb[k][0] - r, eg = rgb[k][1] - g, eb = rgb[k][2] - b;
+                                const int d = er * er + eg * eg + eb * eb;
+                                if (d < best_d) best = index[k], best_d = d;
+                            }
+                            nearest[((br * BLOCK + dr) << 10) | ((bg * BLOCK + dg) << 5) | (bb * BLOCK + db)] = (uint8_t)best;
+                        }
+            }
 }
 
 void horizon_smooth_palette(HorizonSmooth *s, const uint8_t palette[768])

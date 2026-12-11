@@ -451,10 +451,41 @@ static void bench_span(void)
     printf("span bench: %.2f ns/pixel (%ld px, sum %u)\n", ((b.tv_sec - a.tv_sec) * 1e9 + (double)(b.tv_nsec - a.tv_nsec)) / (double)px, px, sum);
 }
 
+/* the same oracle with colours taken out of the search (the entries the race rewrites or the cars' fit), and a palette of few colours */
+static void test_nearest_with_holes(void)
+{
+    static HorizonSmooth s;
+    uint8_t usable[256];
+    uint32_t seed = 777;
+    for (int kind = 0; kind < 3; kind++) {
+        for (int i = 0; i < 768; i++) palette[i] = (uint8_t)((seed = seed * 1664525u + 1013904223u) >> 24);
+        for (int i = 0; i < 256; i++) usable[i] = kind == 2 ? i < 5 : (i % 3 != 1 && i < 0xfe);
+        palette_usable_set(usable);
+        memset(&s, 0, sizeof s);
+        horizon_smooth_palette(&s, palette);
+        int wrong = 0;
+        for (int cell = 0; cell < HORIZON_SMOOTH_CELLS; cell++) {
+            const int r = (cell >> 10 & 31) * 8 + 4, g = (cell >> 5 & 31) * 8 + 4, b = (cell & 31) * 8 + 4;
+            int best = 0, best_d = 1 << 30;
+            for (int i = 0; i < 0xfe; i++) {
+                if (!usable[i]) continue;
+                const int dr = palette[3 * i] - r, dg = palette[3 * i + 1] - g, db = palette[3 * i + 2] - b;
+                if (dr * dr + dg * dg + db * db < best_d) best = i, best_d = dr * dr + dg * dg + db * db;
+            }
+            wrong += horizon_smooth_nearest(&s, r, g, b) != best;
+        }
+        CHECK_EQ_INT(wrong, 0);
+    }
+    memset(usable, 1, sizeof usable);
+    usable[0xfe] = usable[0xff] = 0;
+    palette_usable_set(usable);
+}
+
 int main(void)
 {
     test_nearest();
     test_nearest_first_of_ties();
+    test_nearest_with_holes();
     test_rows_blend();
     test_uniform_kept();
     test_wrap_same_row();
