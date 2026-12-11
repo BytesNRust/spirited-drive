@@ -65,7 +65,7 @@ int main(void)
     char said[2400];
     flatten(out, said, sizeof said);
     CHECK(strstr(said, "anonymous counts") != NULL);
-    CHECK(strstr(said, "Customize Game, page 3") != NULL);
+    CHECK(strstr(said, "Customize Game, Miscellaneous") != NULL);
     CHECK(strstr(said, "Updates and statistics") != NULL);
     dialog_wrap(FIRST_RUN_NO_CHOOSER_TEXT, DIALOG_LINE_MAX, out, sizeof out);
     CHECK(longest_line(out) <= DIALOG_LINE_MAX);
