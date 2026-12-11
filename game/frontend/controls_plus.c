@@ -61,7 +61,7 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars under the tuning rows: a label and a track of 12 high a pitch apart; the fill runs from the track's middle
  * (steering) or left end (a pedal) to the value */
-enum { BAR_TOP = 282, BAR_PITCH = 26, BAR_H = 14, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
+enum { BAR_TOP = 300, BAR_PITCH = 26, BAR_H = 14, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
 static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "Force feedback" };
