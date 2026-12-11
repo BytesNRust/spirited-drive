@@ -51,6 +51,9 @@ void modern_road_set_style(const ModernStyle *style);
 /* port: the fog, light and tunnel tables made again for only the colours with rows[c] set (the other rows of `out` are left as they were); NULL, all of them.
  * An entry the searches cannot pick (the exe's brake lamp) that moved is only its own row: the search it is matched in is the same. Not for a thread. */
 void modern_tables_rows_only(const uint8_t rows[256]);
+/* Whether tables made from palette `before` with the search set `usable_before` are, but for some rows, the tables of `after` with `usable_now`: the two sets are the same and every entry that moved is
+ * one the searches cannot pick. Then rows[e] is set for each entry that moved and the result is 1 (0 when nothing moved or the tables must be made whole). */
+int modern_tables_patchable(const uint8_t before[768], const uint8_t after[768], const uint8_t usable_before[256], const uint8_t usable_now[256], uint8_t rows[256]);
 
 /* The fog's tables for a palette (768 bytes, as the art's): level l the colour nearest each colour moved l /
  * (MODERN_FOG_LEVELS - 1) of the way to rgb (the palette's scale); 0xfe and 0xff, the mappers' markers, never chosen. */

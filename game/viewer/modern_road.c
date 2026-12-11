@@ -81,6 +81,18 @@ static const uint8_t *rows_only;   /* modern_tables_rows_only */
 
 void modern_tables_rows_only(const uint8_t rows[256]) { rows_only = rows; }
 
+int modern_tables_patchable(const uint8_t before[768], const uint8_t after[768], const uint8_t usable_before[256], const uint8_t usable_now[256], uint8_t rows[256])
+{
+    if (memcmp(usable_before, usable_now, 256) != 0) return 0;   /* the colours to pick from changed: every row may pick another */
+    int moved = 0;
+    for (int e = 0; e < 256; e++) {
+        rows[e] = memcmp(before + 3 * e, after + 3 * e, 3) != 0;
+        if (rows[e] && usable_now[e]) return 0;
+        moved |= rows[e];
+    }
+    return moved;
+}
+
 void modern_fog_tables(const uint8_t palette[768], const uint8_t rgb[3], uint8_t out[MODERN_FOG_LEVELS][256])
 {
     enum { CHOICES = 0xfe };   /* 0xfe and 0xff mark shadow and see-through texels */
