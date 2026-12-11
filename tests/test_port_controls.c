@@ -58,6 +58,9 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->preset, b->preset);
     CHECK_EQ_INT(a->linearity, b->linearity);
     CHECK_EQ_INT(a->speedsteer, b->speedsteer);
+    CHECK_EQ_INT(a->cal_set, b->cal_set);
+    CHECK(strcmp(a->cal_guid, b->cal_guid) == 0);
+    CHECK(memcmp(a->cal_steer, b->cal_steer, sizeof a->cal_steer) == 0 && memcmp(a->cal_gas, b->cal_gas, sizeof a->cal_gas) == 0 && memcmp(a->cal_brake, b->cal_brake, sizeof a->cal_brake) == 0);
     for (int k = 0; k < PEDAL_COUNT; k++) {
         CHECK_EQ_INT(a->pedal[k].deadzone, b->pedal[k].deadzone);
         CHECK_EQ_INT(a->pedal[k].endstop, b->pedal[k].endstop);
@@ -200,9 +203,28 @@ static void test_a_whole_steering_axis_loads_as_two_halves(void)
     check_same(&back, &c);
 }
 
+static void test_a_calibration_round_trips_and_a_bad_one_is_ignored(void)
+{
+    PortControls c = port_controls_defaults();
+    c.cal_set = CAL_STEER | CAL_GAS | CAL_BRAKE;
+    snprintf(c.cal_guid, sizeof c.cal_guid, "%s", "0300c0f1d00400");
+    c.cal_steer[0] = 1000, c.cal_steer[1] = 33000, c.cal_steer[2] = 65000;
+    c.cal_gas[0] = 20000, c.cal_gas[1] = 60000;
+    c.cal_brake[0] = 61000, c.cal_brake[1] = 3000;   /* a pedal may run either way */
+    char text[4096];
+    const size_t n = port_controls_format(&c, text, sizeof text);
+    CHECK(n > 0);
+    const PortControls back = port_controls_parse(text, n);
+    check_same(&back, &c);
+    CHECK_EQ_INT(back.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);
+    const PortControls none = port_controls_defaults();   /* not calibrated: nothing written, as before */
+    char plain[4096];
+    CHECK(port_controls_format(&none, plain, sizeof plain) > 0 && strstr(plain, "cal_") == NULL);
+}
+
 static void test_bad_lines_keep_the_default(void)
 {
-    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\npreset=3\nlinearity=99\nspeedsteer=101\ngas_deadzone=51\ngas_endstop=49\ngas_linearity=301\ngas_invert=2\nbrake_deadzone=-1\nbrake_endstop=x\nbrake=axis99\nsensitivity=10\nno equals sign\n"
+    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\npreset=3\nlinearity=99\nspeedsteer=101\ncal_steer=1,2\ncal_steer=5,5,9\ncal_gas=7,7\ncal_brake=1,70000\ncal_guid=zz\ngas_deadzone=51\ngas_endstop=49\ngas_linearity=301\ngas_invert=2\nbrake_deadzone=-1\nbrake_endstop=x\nbrake=axis99\nsensitivity=10\nno equals sign\n"
                        "gear_up=hat0.3x\nffb_strength=101\nsteer=axis0@40000\nhorn=hat0.0\npause=hat0.16\ngear_down=button7,bogus\n";
     const PortControls bad = port_controls_parse(text, strlen(text)), want = port_controls_defaults();
     check_same(&bad, &want);
@@ -475,6 +497,7 @@ int main(void)
     test_parse_text();
     test_rumble_strength_in_the_file();
     test_a_whole_steering_axis_loads_as_two_halves();
+    test_a_calibration_round_trips_and_a_bad_one_is_ignored();
     test_bad_lines_keep_the_default();
     test_empty_value_clears();
     test_load_save();

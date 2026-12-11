@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "game/sys/steer_curve.h"
 
@@ -216,8 +217,35 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
     return v;
 }
 
-VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
+/* a wheel's measured axes (the Calibrate screen) made the whole range the rest of the chain expects: the steering's measured middle is the centre and its
+ * lowest and highest the two ends, a pedal's released value the top and its floor the bottom; only for the device measured */
+static int measured_steer(int raw, const int m[3])
 {
+    const int v = raw + 32768;
+    if (v <= m[1]) return clamp((int)(((long long)v - m[1]) * 32768 / (m[1] - m[0])), STICK_MIN, 0);
+    return clamp((int)(((long long)v - m[1]) * STICK_MAX / (m[2] - m[1])), 0, STICK_MAX);
+}
+
+static int measured_pedal(int raw, const int m[2])
+{
+    const long long t = ((long long)m[0] - (raw + 32768)) * 65535 / (m[0] - m[1]);
+    return STICK_MAX - (int)(t < 0 ? 0 : t > 65535 ? 65535 : t);
+}
+
+static RawPad calibrated(const PortControls *c, const RawPad *raw)
+{
+    RawPad r = *raw;
+    if (raw->gamepad || c->cal_set == 0 || strcmp(c->cal_guid, c->pad_guid) != 0) return r;
+    if ((c->cal_set & CAL_STEER) && raw->axes > 0 && c->cal_steer[0] < c->cal_steer[1] && c->cal_steer[1] < c->cal_steer[2]) r.axis[0] = (int16_t)measured_steer(raw->axis[0], c->cal_steer);
+    if ((c->cal_set & CAL_GAS) && raw->axes > 2 && c->cal_gas[0] != c->cal_gas[1]) r.axis[2] = (int16_t)measured_pedal(raw->axis[2], c->cal_gas);
+    if ((c->cal_set & CAL_BRAKE) && raw->axes > 3 && c->cal_brake[0] != c->cal_brake[1]) r.axis[3] = (int16_t)measured_pedal(raw->axis[3], c->cal_brake);
+    return r;
+}
+
+VirtualPad control_map_apply(const PortControls *c, const RawPad *measured)
+{
+    const RawPad calibrated_raw = calibrated(c, measured);
+    const RawPad *raw = &calibrated_raw;
     if (!raw->gamepad && !c->custom) return pass_through(c, raw);
     VirtualPad v = { 0, { 0 }, 0 };
     for (int bit = 0; bit < BUTTON_BITS; bit++)
