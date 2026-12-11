@@ -33,8 +33,17 @@ while a and a[0].startswith("-"):
         a = a[1:]
 dur = float(a[0].rstrip("smh")) * (3600 if a[0].endswith("h") else 60 if a[0].endswith("m") else 1)
 p = subprocess.Popen(a[1:], start_new_session=True)
+def forward(signum, frame):   # kill $pid on the shim must reach the command: pass the signal to its group, then wait
+    try:
+        os.killpg(p.pid, signum)
+    except ProcessLookupError:
+        pass
+for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+    signal.signal(s, forward)
+def code(rc):   # a child killed by signal N exits 128+N, as in a shell
+    return 128 - rc if rc < 0 else rc
 try:
-    sys.exit(p.wait(timeout=dur))
+    sys.exit(code(p.wait(timeout=dur)))
 except subprocess.TimeoutExpired:
     os.killpg(p.pid, signal.SIGTERM)
     try:
