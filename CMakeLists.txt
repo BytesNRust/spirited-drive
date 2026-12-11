@@ -1088,7 +1088,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_track_help PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_track_help PRIVATE tnfs_core)
     target_compile_options(test_editor_track_help PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_value_help tests/test_editor_value_help.c editor/value_help.c)   # every road value's row says what it is for (owner feedback T9)
+    add_executable(test_editor_value_help tests/test_editor_value_help.c editor/value_help.c)   # every road value's row says what it is for (our feedback T9)
     target_include_directories(test_editor_value_help PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_value_help PRIVATE tnfs_core)
     target_compile_options(test_editor_value_help PRIVATE ${TNFS_WARNINGS})
@@ -1371,7 +1371,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     else()
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
-    # the tools share ONLY the core with the game (the owner's rule): the Studio and its tests never link the game's library or compile its files
+    # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
     foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_car_physics_from test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_track test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
@@ -1567,10 +1567,10 @@ if(NOT EMSCRIPTEN)
     add_test(NAME release_assets COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_assets.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the release workflows and the Windows packer agree on the files one release offers
     add_test(NAME update_test_untagged COMMAND sh ${CMAKE_SOURCE_DIR}/tests/update_test_untagged.sh ${CMAKE_SOURCE_DIR})   # the update test jobs drop the tags at HEAD before configuring: main's tip is a tag after a release, which the guard refuses
     set_tests_properties(update_test_untagged PROPERTIES SKIP_RETURN_CODE 77)   # skips (77) only without git
-    add_executable(psd_masks_check tests/psd_masks_check.c)   # not a test: the owner's PSDs against data/car_masks and data/dash_masks (psd_masks_check <art/tnfs-masks> <data>)
+    add_executable(psd_masks_check tests/psd_masks_check.c)   # not a test: our PSDs against data/car_masks and data/dash_masks (psd_masks_check <art/tnfs-masks> <data>)
     target_link_libraries(psd_masks_check PRIVATE tnfs_core)
     target_compile_options(psd_masks_check PRIVATE ${TNFS_WARNINGS})
-    add_executable(psd_track_masks_check tests/psd_track_masks_check.c)   # not a test: the owner's track PSDs against data/track_masks (psd_track_masks_check <art/tnfs-masks/tracks> <data/track_masks>)
+    add_executable(psd_track_masks_check tests/psd_track_masks_check.c)   # not a test: our track PSDs against data/track_masks (psd_track_masks_check <art/tnfs-masks/tracks> <data/track_masks>)
     target_link_libraries(psd_track_masks_check PRIVATE tnfs_core)
     target_compile_options(psd_track_masks_check PRIVATE ${TNFS_WARNINGS})
     add_executable(test_png_inflate tests/test_png_inflate.c)
@@ -2343,7 +2343,7 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(car_card_menus_${part} PROPERTIES TIMEOUT 600)
         endforeach()
         set_tests_properties(car_card_menus_names PROPERTIES PROCESSORS 3)   # its three walks side by side
-        # owner 2026-11-23: the showcase's SETUP tile is the player's car's: on its page, not on a rival's (Stock and Restomod)
+        # decided 2026-11-23: the showcase's SETUP tile is the player's car's: on its page, not on a rival's (Stock and Restomod)
         foreach(profile restomod stock restored)   # a test each, side by side: two walks to the showcase apiece
             add_test(NAME showcase_setup_tile_${profile} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/showcase_setup_tile.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
             set_tests_properties(showcase_setup_tile_${profile} PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 ENVIRONMENT "PROFILES=${profile}")
@@ -2542,7 +2542,7 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_first_start_flow PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77)
             add_test(NAME editor_tweak_game_data COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_tweak_game_data.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR})   # Edit tweak > Track on an installed app: no repo -> the game's own data/; the repo kept in workspace.txt is applied at start; needs the game's files
             set_tests_properties(editor_tweak_game_data PROPERTIES TIMEOUT 600)
-            add_test(NAME editor_original_psd_newer COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_original_psd_newer.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:make_test_psd>)   # the owner's ANSX: the game's own PNG with no manifest gives way to a newer PSD, an edited one is kept, Regenerate from PSD is enabled
+            add_test(NAME editor_original_psd_newer COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_original_psd_newer.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:make_test_psd>)   # our ANSX: the game's own PNG with no manifest gives way to a newer PSD, an edited one is kept, Regenerate from PSD is enabled
             set_tests_properties(editor_original_psd_newer PROPERTIES TIMEOUT 600)
             add_test(NAME editor_e2e_diablo COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_e2e_diablo.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # the Diablo from the game files with the panels clicked
             set_tests_properties(editor_e2e_diablo PROPERTIES TIMEOUT 300)
@@ -2550,7 +2550,7 @@ if(NOT EMSCRIPTEN)
                 add_test(NAME editor_traffic_car_panel_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_traffic_car_panel.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # a traffic car and the police car: the Car panel offers the masks only, true status, Check, Copy and Test drive; the Diablo keeps Add color
                 set_tests_properties(editor_traffic_car_panel_${part} PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77 ENVIRONMENT "PART=${part}")
             endforeach()
-            foreach(part ansx ldiabl tracks)   # a copy of the owner's migrated workspace (skips without the backup): two original cars and AL1 through the flows, side by side
+            foreach(part ansx ldiabl tracks)   # a copy of our migrated workspace (skips without the backup): two original cars and AL1 through the flows, side by side
                 add_test(NAME editor_real_workspace_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_real_workspace.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
                 set_tests_properties(editor_real_workspace_${part} PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 ENVIRONMENT "PART=${part}")
             endforeach()

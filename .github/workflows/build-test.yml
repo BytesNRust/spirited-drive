@@ -2,10 +2,10 @@
 # A test build on demand (Actions > Build Test > Run workflow): the universal macOS app (Apple Silicon + Intel) and its
 # DMG, the Windows zip and installer, and the Linux AppImage, from the branch you pick, as a downloadable artifact. Nothing is released or tagged. The version is the usual
 # <version>-dev+<hash>, so the game's update check stays off in these builds. The DMG holds the game only (Spirited Drive.app);
-# the `studio` input adds Spirited Drive Studio.app for the owner's internal test apps.
+# the `studio` input adds Spirited Drive Studio.app for our internal test apps.
 # The `linux`, `macos` and `windows` inputs (all on, so the Gate's call and a plain run build all three) pick the platforms of a run: only the jobs of the ones on run, and a run with none on fails at once.
-# CACHES: SDL's build on macOS (keyed by SDL_COMMIT) and ccache on Windows (the universal macOS build has several -arch per compile, which ccache cannot keep), so a test build is quick. A run is never cancelled by a newer one (no concurrency group): a build the
-# owner asked for is never cut. The release restores one thing only, the pinned downloads saved here (appimagetool, its runtime, SDL's sources: tools/fetch_pinned.sh
+# CACHES: SDL's build on macOS (keyed by SDL_COMMIT) and ccache on Windows (the universal macOS build has several -arch per compile, which ccache cannot keep), so a test build is quick. A run is never cancelled by a newer one (no concurrency group): a build we
+# we asked for is never cut. The release restores one thing only, the pinned downloads saved here (appimagetool, its runtime, SDL's sources: tools/fetch_pinned.sh
 # checks each against its pin before use), and builds everything clean.
 # update_test: the UPDATE NOTICE test. The build is the release configuration but stamps an OLD version (-updatetest), so the game's real update check,
 # which release builds do, runs against the live latest release and must show the notice; a step runs that check headless and fails if it does not say
