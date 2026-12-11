@@ -99,6 +99,31 @@ static void frames(void)
     tgv_close(NULL);
 }
 
+/* a delta frame the decoder refuses (a move out of the picture) leaves the last good picture to show, and the next frame builds on it:
+ * the swap of the two pictures is undone (it showed the picture two frames old, and the next frame went on from that one) */
+static void a_refused_frame_keeps_the_last_good_picture(void)
+{
+    static uint8_t f[0x200], m[0x40], good[PIXELS];
+    TgvState *s = tgv_open();
+    CHECK(s != NULL);
+    if (s == NULL) return;
+    tgv_decode(s, f, key_frame(f));
+    size_t n = move_frame(m, -1, 0);
+    uint8_t *const shown = tgv_decode(s, m, n);               /* the key moved one left: a picture unlike the key's */
+    memcpy(good, shown + 0x10, PIXELS);
+    CHECK(memcmp(good, s->previous + 0x10, PIXELS) != 0);     /* the key's pixels are the other picture */
+    n = move_frame(m, 1, 0);                                  /* refused: the last block's line past the picture */
+    CHECK_EQ_INT(tgv_frame(s, m, n), 0);
+    CHECK(s->shape == shown);
+    CHECK(memcmp(s->shape + 0x10, good, PIXELS) == 0);
+    uint8_t *const again = tgv_decode(s, m, n);               /* the same through tgv_decode: what the player shows */
+    CHECK(again == shown && memcmp(again + 0x10, good, PIXELS) == 0);
+    n = move_frame(m, -1, 0);                                 /* the next good frame goes on from the good picture */
+    CHECK_EQ_INT(tgv_frame(s, m, n), 1);
+    CHECK(s->shape[0x10 + 8] == good[7]);
+    tgv_close(s);
+}
+
 /* a mod's movie (fuzz/tgv.c): a key frame of 65535 x 65535 asked for 4 GB; a picture past 2048 x 2048 (the CD's are 320 x 240 at
  * most) or of no size is refused, and the size the movie had is kept */
 static void huge_key_frame(void)
@@ -123,6 +148,7 @@ static void huge_key_frame(void)
 
 int main(void)
 {
+    a_refused_frame_keeps_the_last_good_picture();
     huge_key_frame();
     key_frames();
     frames();
