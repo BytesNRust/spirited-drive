@@ -476,6 +476,34 @@ static void test_nearest_with_holes(void)
         }
         CHECK_EQ_INT(wrong, 0);
     }
+}
+
+/* port: an entry the searches cannot pick (the exe's brake lamp, written by the race) moving does not make the nearest map again: it is made of the usable
+ * colours only. A usable entry moving does, and the map is the one a fresh smooth makes. */
+static void test_unusable_entry_keeps_the_map(void)
+{
+    enum { LAMP = 71, GREY = 10 };
+    uint8_t usable[256], p2[768];
+    memset(usable, 1, sizeof usable);
+    usable[LAMP] = 0;
+    palette_usable_set(usable);
+    static HorizonSmooth s, fresh;
+    horizon_smooth_palette(&s, palette);
+    const int cell = (100 >> 3) << 10 | (100 >> 3) << 5 | (100 >> 3);
+    const uint8_t mark = s.nearest[cell];
+    s.nearest[cell] = (uint8_t)(mark ^ 0x55);   /* a mark a rebuild would write over */
+    memcpy(p2, palette, sizeof p2);
+    p2[3 * LAMP] = 251, p2[3 * LAMP + 1] = 20, p2[3 * LAMP + 2] = 20;
+    horizon_smooth_palette(&s, p2);
+    CHECK_EQ_INT(s.nearest[cell], (uint8_t)(mark ^ 0x55));   /* not made again */
+    CHECK(memcmp(s.palette, p2, sizeof p2) == 0);   /* the palette it blends from is the new one */
+    s.nearest[cell] = (uint8_t)(mark ^ 0x55);
+    p2[3 * GREY] ^= 0x40;
+    horizon_smooth_palette(&s, p2);
+    CHECK_EQ_INT(s.nearest[cell], mark);   /* a usable entry moved: made again */
+    memset(&fresh, 0, sizeof fresh);
+    horizon_smooth_palette(&fresh, p2);
+    CHECK(memcmp(s.nearest, fresh.nearest, sizeof s.nearest) == 0);
     memset(usable, 1, sizeof usable);
     usable[0xfe] = usable[0xff] = 0;
     palette_usable_set(usable);
@@ -493,6 +521,7 @@ int main(void)
     test_sky_flash_levels_are_kept();
     test_primed_flash_levels();
     test_cache_exact();
+    test_unusable_entry_keeps_the_map();
     test_band_reference();
     test_span_flat_v();
     test_span_flat_oracle();
