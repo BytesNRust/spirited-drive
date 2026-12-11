@@ -14,7 +14,8 @@ shots=${PAD_ONLY_SHOTS:-}
 work=$(mktemp -d)
 trap 'find "${work:?}" -delete 2>/dev/null' EXIT
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); echo "GATE-LOG: pad_only_walk: ${1%%:*}"; }
 
 [ -f "$repo/original/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no original/"; exit 77; }
 [ -x "$exe" ] || { echo "FAIL: no $exe" >&2; exit 1; }
@@ -55,10 +56,17 @@ grep -qa "WAIT .* timed out" "$log" && fail "a wait timed out: $(grep -a 'timed 
 [ "$rc" = 0 ] || fail "status $rc"
 grep -qa "input script: pad attached" "$log" || fail "the virtual pad was not attached"
 for m in screen=game_mode screen=name_box screen=central race_keys car_view=1 car_view=0 race_menu yes_no race_over results=segment screen=after_race screen=network screen=join dialog=key; do
-    grep -qa "mark:$m" "$log" || fail "no mark:$m"
+    grep -qa "mark:$m" "$log" || fail "no mark $m: not in the log"
 done
 grep -qa "input script: done" "$log" || fail "the script did not finish"
 [ "$failures" != 0 ] && grep -aE 'mark:|input script' "$log" | tail -20 >&2
+if [ "$failures" != 0 ]; then
+    # the public line: the step the script stopped at, the mark it waited for (our own name), the status, and the last of OUR marks the game logged (not the others: a mark can carry the game's text or a path)
+    stopped=$(grep -am1 "^input script: step.*\(timed out\|not written\)" "$log")
+    at=$(printf '%s' "$stopped" | sed -n 's/^input script: step \([0-9]*\):.*/\1/p')
+    last=$(grep -aoE '^mark:(screen=[a-z_]+|race_keys|race_start|race_menu|race_over|car_view=[01]|yes_no|results=segment|dialog=key|join_edit_done|game_mode=armed|let_go)' "$log" | tail -1)
+    echo "GATE-LOG: pad_only_walk: status $rc, stopped at step ${at:-none} (waiting for mark:$(printf '%s' "$stopped" | sed -n 's/.*WAIT mark:\([a-z_=]*\).*/\1/p')), last mark ${last#mark:}, script steps $(grep -ac '^input script: step [0-9]*: mark:.* came' "$log")"
+fi
 
 [ "$failures" = 0 ] && echo "ok: the game is played from boot to exit with a gamepad alone"
 exit "$failures"
