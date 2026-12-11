@@ -39,7 +39,7 @@ const char *port_controls_key_name(PortKey key) { return key >= 0 && key < PKEY_
 
 PortControls port_controls_defaults(void)
 {
-    PortControls c = { .deadzone = 0, .sensitivity = 100, .endstop = 100, .ffb_strength = 30 };
+    PortControls c = { .deadzone = 0, .sensitivity = 100, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100 };
     c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, PAD_AXIS_LEFTX, 0, 0 };   /* the left stick's two halves: the same steering as its whole axis */
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, PAD_AXIS_LEFTX, 0, 0 };
     c.bind[ACT_STEER_LEFT][1] = (ControlSource){ SRC_BUTTON, PAD_DPAD_LEFT, 0, 0 };
@@ -140,15 +140,17 @@ static int parse_scancode(const char *value, int *out)
     return 1;
 }
 
-static void apply_number(int *field, const char *value, long min, long max)
+static int apply_number(int *field, const char *value, long min, long max)   /* 1: the value was good and taken */
 {
     long n;
     const char *at = value;
-    if (parse_number(&at, min, max, &n) && *at == '\0') *field = (int)n;
+    if (!parse_number(&at, min, max, &n) || *at != '\0') return 0;
+    *field = (int)n;
+    return 1;
 }
 
 /* which steering lines the text had (a line that did not parse counts for none) */
-typedef struct { int steer, left, right; } Seen;
+typedef struct { int steer, left, right, ffb, rumble; } Seen;
 
 static void apply(PortControls *c, int *plain, Seen *seen, const char *key, const char *value)
 {
@@ -186,7 +188,8 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
     if (strcmp(key, "deadzone") == 0) apply_number(&c->deadzone, value, 0, DEADZONE_MAX);
     else if (strcmp(key, "sensitivity") == 0) apply_number(&c->sensitivity, value, SENSITIVITY_MIN, SENSITIVITY_MAX);
     else if (strcmp(key, "endstop") == 0) apply_number(&c->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
-    else if (strcmp(key, "ffb_strength") == 0) apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
+    else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
+    else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
 }
 
 /* a whole axis's two halves, one for each side of the steering: the axis, its rest and its inversion kept */
@@ -240,7 +243,7 @@ static void fold_steer(PortControls *c, const Seen *seen)
 static PortControls parse(const char *text, size_t size, int *plain)
 {
     PortControls c = port_controls_defaults();
-    Seen seen = { 0, 0, 0 };
+    Seen seen = { 0, 0, 0, 0, 0 };
     size_t pos = 0;
     while (pos < size) {
         char line[LINE_SIZE];
@@ -259,6 +262,7 @@ static PortControls parse(const char *text, size_t size, int *plain)
         }
     }
     fold_steer(&c, &seen);
+    if (!seen.rumble && seen.ffb) c.rumble_strength = c.ffb_strength;   /* a file from before the pad had its own value */
     if (c.pad_guid[0] == '\0') c.pad_name[0] = '\0';   /* a name without a GUID chooses nothing */
     return c;
 }
@@ -307,8 +311,8 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
         if (m < 0 || (size_t)m >= size - used) return 0;
         used += (size_t)m;
     }
-    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\nffb_strength=%d\n",
-                           c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->endstop >= ENDSTOP_MIN && c->endstop <= ENDSTOP_MAX ? c->endstop : ENDSTOP_MAX, c->ffb_strength);
+    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\nffb_strength=%d\nrumble_strength=%d\n",
+                           c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->endstop >= ENDSTOP_MIN && c->endstop <= ENDSTOP_MAX ? c->endstop : ENDSTOP_MAX, c->ffb_strength, c->rumble_strength);
     if (n < 0 || (size_t)n >= size - used) return 0;
     used += (size_t)n;
     if (c->pad_guid[0] != '\0') {   /* auto writes nothing: a controls.cfg of before stays as it was */

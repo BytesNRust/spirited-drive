@@ -62,7 +62,8 @@ typedef struct {
     int deadzone;                        /* 0..50 %; 0 */
     int sensitivity;                     /* 50..200 %; 100 */
     int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
-    int ffb_strength;                    /* 0..100 %; 30 */
+    int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
+    int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
     int custom;                          /* set by port_controls_load when a controls.cfg was read */
     int keys_custom;                     /* the keyboard's keys below are the player's: 0 leaves config.dat's (the exe's own
                                           * Controls page, port_controls_key_defaults) to the race */
