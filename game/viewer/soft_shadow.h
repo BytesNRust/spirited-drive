@@ -20,6 +20,10 @@ SoftShadowLevel soft_shadow_level(uint8_t light);
 /* `half`: for each palette entry, the entry nearest the colour half way between it and its shade table's (`full`) entry. */
 void soft_shadow_half(const uint8_t palette[768], const uint8_t full[256], uint8_t half[256]);
 
+/* soft_shadow_half's table for `palette` and `full`, kept: a lightning flash shows at most 17 palettes (16 levels and none), and the search is the slow part, so
+ * the last 20 (palette, full) pairs keep their tables. The table lives until 20 other pairs have been asked for. */
+const uint8_t *soft_shadow_half_kept(const uint8_t palette[768], const uint8_t full[256]);
+
 /* The quad's four corners (x, y pairs) each moved `px` pixels in x and in y towards the quad's centre, no further than the centre. */
 void soft_shadow_shrink(const int32_t in[8], int32_t out[8], int px);
 

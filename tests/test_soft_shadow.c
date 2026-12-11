@@ -102,10 +102,40 @@ static void test_draw(void)
     CHECK_EQ_INT(s[5 * W + 5], GROUND);
 }
 
+/* a lightning flash cycles the shown palette through up to 17 levels: each is searched once and kept, and a table is always the one a fresh search makes (also after the 20 kept are passed) */
+static void test_kept_tables(void)
+{
+    uint8_t palette[25][768], full[256], tmp[256], half[256];
+    ramp(palette[0], full);
+    for (int n = 1; n < 25; n++) {
+        memcpy(palette[n], palette[0], 768);
+        for (int i = 0; i < 768; i++) palette[n][i] = (uint8_t)(palette[0][i] * (n % 5 + 1) / 6 + n);   /* each level its own colours */
+    }
+    const uint8_t *first = soft_shadow_half_kept(palette[3], full);
+    soft_shadow_half(palette[3], full, half);
+    CHECK_MEM(first, half, 256);
+    CHECK(soft_shadow_half_kept(palette[3], full) == first);   /* kept: the same table, not made again */
+    for (int n = 0; n < 25; n++) {
+        const uint8_t *const got = soft_shadow_half_kept(palette[n], full);
+        soft_shadow_half(palette[n], full, tmp);
+        CHECK_MEM(got, tmp, 256);
+    }
+    for (int n = 24; n >= 0; n--) {
+        const uint8_t *const got = soft_shadow_half_kept(palette[n], full);
+        soft_shadow_half(palette[n], full, tmp);
+        CHECK_MEM(got, tmp, 256);
+    }
+    uint8_t other[256];
+    for (int i = 0; i < 256; i++) other[i] = (uint8_t)(i / 4);   /* the same palette, another shade table: another table */
+    soft_shadow_half(palette[3], other, tmp);
+    CHECK_MEM(soft_shadow_half_kept(palette[3], other), tmp, 256);
+}
+
 int main(void)
 {
     test_half();
     test_half_shown();
+    test_kept_tables();
     test_level();
     test_shrink();
     test_draw();

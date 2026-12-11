@@ -41,20 +41,9 @@ static const uint8_t *soft_half(void)
  * so the entry nearest the half-way colour in the art's palette can be a bright one on screen: under a lamp, where the road's indexes are the bright ones, that made the shadow a flat cream box. */
 static const uint8_t *soft_half_shown(void)
 {
-    /* a lightning flash shows at most 17 palettes (16 levels and none): one remap is kept for each, the search is the slow part */
-    enum { SLOTS = 20 };
-    static struct { uint8_t half[256], made_from[256], made_for[768]; int valid; } kept[SLOTS];
-    static int next;
     uint8_t shown[768];
     drive_light_palette(object_pixels.palette, shown);
-    for (int k = 0; k < SLOTS; k++)
-        if (kept[k].valid && memcmp(kept[k].made_from, shadow_remap, 256) == 0 && memcmp(kept[k].made_for, shown, 768) == 0) return kept[k].half;
-    soft_shadow_half(shown, shadow_remap, kept[next].half);
-    memcpy(kept[next].made_from, shadow_remap, 256), memcpy(kept[next].made_for, shown, 768);
-    kept[next].valid = 1;
-    const uint8_t *const made = kept[next].half;
-    next = (next + 1) % SLOTS;
-    return made;
+    return soft_shadow_half_kept(shown, shadow_remap);
 }
 
 /* port (lamp_shadow): the car stands in a street lamp's light (the same test as the car's own lamp light, track_node_light_lamp_car) */
