@@ -1,4 +1,4 @@
-**Spirited Drive** 0.16.2.
+**Spirited Drive** 0.16.2 takes steps to free the game from the PC keyboard, gives every car's colour a name, and keeps working on smoother play on slower computers.
 
 ## Install
 
@@ -17,9 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.2
 
-- **Play with the gamepad alone.** Start opens the Race menu and Back / Select pauses; B cancels in the menus of every mode. Every in-race hotkey (F1 F2 F3 F5 F6 F7 F8 F9 F12 and M) can be given a pad button on the new Controller hotkeys page, and there are new Next car view and Previous car view actions. The replay controls answer the pad too: the D-pad moves, A presses, B leaves.
-- **An on-screen keyboard for the pad.** In the name box and in the address, port and key boxes, a pad button opens a keyboard under the box: A types, X deletes, Start accepts and B cancels. A row of Space, Shift, OK and Cancel sits under the keys, and the name box has a 123 key for symbols. Customize Game has a switch for it (Miscellaneous, on by default). The selection box sits on its key and the typed name stays yellow. Customize's confirm hint says «A again» when you last used a pad button.
-- **Control Central's INVITE... button** can be reached with the keys and the pad, also in a head to head race (Up from the car).
+- **Less keyboard, more sofa.** This release takes steps to free the game from the PC keyboard, towards living-room and handheld platforms. A gamepad alone can open the Race menu (Start) and pause (Back / Select), cancel in every menu (B), use every in-race hotkey and the replay controls, and type names, addresses and keys on an on-screen keyboard (a switch for it is in Customize Game, Miscellaneous, on by default). Control Central's INVITE... button can be reached with the keys and the pad, also in a head to head race.
 - **Controls Setup is tidier.** The Help section is gone, Keyboard hotkeys come right after Keyboard keys, and a row's background no longer cuts the bottom of the row above it.
 - **Every car's own colour has a name.** The player's card and the colour choice in Car Setup show it (Rosso Corsa, Sebring Silver and the rest) instead of «Default»; the Warrior's colour is Phantom Purple. The card's colour and ABS/TC badges stand on the same rows on every car and keep their colours while the card fades in.
 - **Restore the controller's buttons.** The buttons page ends with a Defaults row that brings back the default bindings and leaves your tuning and keyboard alone.
@@ -32,7 +30,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **New reflective masks** for the Probe, the Warrior, the Wagon, the SunBird and the Vandura (low detail), for scenery on TR6, and a corrected set for Coastal 1, which had a few reflective pixels left.
 - **Smaller fixes.** The SETUP tile on the CD pages casts its shadow again (it was solid black). Customize page 3 names the Start Screen choices Single player, Multiplayer and Game Mode, and its groups have a blank line between them; your saved choice is unchanged.
 - **Higher CPU priority.** The game now asks macOS and Windows for a higher priority so other programs steal less time from a race. It may help the micro-stutter some of you see (#417), which this release does not fix; we are still working on it. `TNFS_PRIORITY=0` turns it off. `TNFS_FRAME_STATS=1` logs the frames that took 50 ms or more, what each one built, the race's loading phases and the files that took long to save, and the log now says the render scale and threads when a race starts. That helps us map the stutter.
-- Under the hood: the automated tests run faster and more reliably.
+- **Still in progress.** We keep working to make the software renderer as smooth as possible at large resolutions.
 
 ## Always in the workshop
 
