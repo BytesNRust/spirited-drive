@@ -8,7 +8,7 @@
 #       from B is a failure)
 #   or, for a target named in EXPECTED (a change meant, e.g. EXPECTED=game-mode for a new layout the owner approves):   <target>: differs <N> px (expected) ...
 # then a summary line. Exit 0 every target the same (or its difference expected), 1 some differ, 3 some walk failed (a failure outranks a difference),
-# 2 bad arguments or no magick.
+# 2 bad arguments or no python3.
 #   TARGETS (default: the nine below, content the last; game-mode, central, showcase and the others of menu_walk.sh only when named here, e.g. TARGETS="game-mode central"; added-track needs MODS and EDITION in the environment, menu_walk.sh's: Control Central on an added track's card)   JOBS (default 2: walks running at once; each is one headless game)
 #   DATA, STEP_TIMEOUT, SETTLE, FORMAT: as menu_walk.sh (FORMAT=21:9 compares the menus as a 21:9 screen shows them)
 # pack_names (cd-setup-lit cd-setup-open added-setup cd-records-512 content-rows, after the nine, always run unless TARGETS names others): pictures of ONE game
@@ -26,8 +26,8 @@ export PATH=/nix/var/nix/profiles/default/bin:$PATH
 bin_a=${1:-} bin_b=${2:-} out=${3:-}
 if [ -z "$bin_a" ] || [ -z "$bin_b" ] || [ -z "$out" ]; then echo "usage: $0 <binA> <binB> <outdir>" >&2; exit 2; fi
 for b in "$bin_a" "$bin_b"; do [ -x "$b" ] || { echo "menu_compare.sh: no binary: $b" >&2; exit 2; }; done
-# without ImageMagick every walk "failed" with an empty log (the walk could not save its PNG): say so at once instead
-command -v magick >/dev/null 2>&1 || { echo "menu_compare.sh: magick missing (ImageMagick 7; on nix: nix shell --inputs-from . nixpkgs#imagemagick)" >&2; exit 2; }
+# the pictures are compared by tools/png_diff.py (python standard library only: no ImageMagick, no Pillow)
+command -v python3 >/dev/null 2>&1 || { echo "menu_compare.sh: python3 missing" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd -P)
 abs() { case $1 in /* | [A-Za-z]:/*) printf '%s\n' "$1" ;; *) printf '%s\n' "$PWD/$1" ;; esac; }
 bin_a=$(abs "$bin_a") bin_b=$(abs "$bin_b")
@@ -105,12 +105,10 @@ for t in $targets; do
     if [ -n "$bad" ]; then
         printf '%s\n' "$t: walk failed ($bad), see $out/<A|B>/$t.log"; failed=$((failed + 1)); continue
     fi
-    # AE prints "<pixels> (<share>)"; an HDRI ImageMagick (nixpkgs') prints the pixels as a fraction ("26.085 (8.49e-05)"): rounded. Anything else (the
-    # error of pictures of two sizes) has no pixel count
-    n=$(magick compare -metric AE "$out/A/$t.png" "$out/B/$t.png" "$out/diff/$t.png" 2>&1 >/dev/null)
+    # png_diff.py prints the number of differing pixels (compare's AE); a message with no number (pictures of two sizes, an unreadable one) has no pixel count
+    n=$(python3 "$here/png_diff.py" "$out/A/$t.png" "$out/B/$t.png" "$out/diff/$t.png" 2>&1 >/dev/null)
     px=${n%% *}
-    if printf '%s' "$px" | grep -Eq '^[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$'; then
-        px=$(printf '%.0f' "$px")
+    if printf '%s' "$px" | grep -Eq '^[0-9]+$'; then
         if [ "$px" -eq 0 ]; then
             printf '%s\n' "$t: same"; same=$((same + 1)); rm -f "$out/diff/$t.png"
         else
