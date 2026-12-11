@@ -103,13 +103,22 @@ void keep(const char *kind, const char *name)
     snprintf(kept[kept_n++].name, sizeof kept[0].name, "%s", name);
 }
 
+// the step kept for this project's kind, when this project can take it: an off step (a tweak's Handling, kept from an own car) or one it has not got is none
+const char *active_of(const Steps &steps)
+{
+    const char *name = kept_for(steps.kind);
+    for (int i = 0; i < steps.count; ++i)
+        if (strcmp(steps.step[i].name, name) == 0) return steps.step[i].state == STEP_OFF ? "" : name;
+    return "";
+}
+
 }   // namespace
 
 const char *step_nav_active(const App *a)
 {
     Steps steps;
     steps_of(a, &steps);
-    return steps.count > 0 ? kept_for(steps.kind) : "";
+    return active_of(steps);
 }
 
 int step_nav_select(const App *a, const char *name)
@@ -136,7 +145,7 @@ void step_nav_print(const App *a)
 {
     Steps steps;
     steps_of(a, &steps);
-    const char *active = steps.count > 0 ? kept_for(steps.kind) : "";
+    const char *active = active_of(steps);
     for (int i = 0; i < steps.count; ++i)
         printf("step %d: %s%s%s\n", i, steps.step[i].name, steps.step[i].state == STEP_EMPTY ? " (empty)" : steps.step[i].state == STEP_OFF ? " (off)" : "",
                strcmp(steps.step[i].name, active) == 0 ? " *" : "");
@@ -169,7 +178,7 @@ void step_nav_items(const App *a)
     Steps steps;
     steps_of(a, &steps);
     if (steps.count == 0) return;
-    const char *active = kept_for(steps.kind);
+    const char *active = active_of(steps);
     ImGui::TextDisabled("|");
     for (int i = 0; i < steps.count; ++i) {
         const Step &st = steps.step[i];

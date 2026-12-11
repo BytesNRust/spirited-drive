@@ -17,7 +17,7 @@ case $part in all | a | b) ;; *) echo "FAIL: part $part is not a, b or all" >&2;
 mkdir -p "$work/ws" "$work/art" "$work/r/core/formats" || exit 1
 cp -R "$repo/data" "$work/r/data" && cp "$repo/core/formats/car_paint.c" "$work/r/core/formats/car_paint.c"
 # --game a path with no game: the Studio does not find ./tnfs beside it (ctest's folder) and start the game for the Tweak panel's light photos, which no check here looks at
-studio() { "$editor" "$@" --game "$work/no-game" --cd "$orig" --art-dir "$work/art" --user "$work/u" --workspace "$work/ws" >"$work/log" 2>&1; }
+studio() { "$editor" "$@" --game "$work/no-game" --cd "$orig" --art-dir "$work/art" --user "${UDIR:-$work/u}" --workspace "$work/ws" >"$work/log" 2>&1; }
 opts="--port-data $work/r/data"
 poke() { python3 -I "$here/mask_poke.py" "$@" >/dev/null; }
 same() { cmp -s "$1" "$2"; }
@@ -70,6 +70,10 @@ cp "$work/r/data/track_light/CY1.txt" "$work/before.txt"
 studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,status || fail "nothing to apply: $(tail -3 "$work/log")"
 same "$work/r/data/track_light/CY1.txt" "$work/before.txt" || fail "Apply of a tweak that is the repo's changed the repo"
 grep -q '^status: applied to the game repo: 0 files written, 0 left as the repo has them' "$work/log" || fail "Apply with nothing new does not say it wrote nothing: $(grep '^status' "$work/log")"
+# the step bar of a track tweak: Layout is off (listed so, a click does not move the active step)
+UDIR=$work/us studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:step_Look,ui-click:step_Layout,print-step || fail "CY1 steps: $(tail -3 "$work/log")"
+grep -q '^step [0-9]: Layout (off)$' "$work/log" || fail "the track tweak does not list Layout as off: $(grep '^step' "$work/log")"
+grep -q '^step [0-9]: Look \*$' "$work/log" || fail "a click on the off step Layout moved the active step from Look: $(grep '^step' "$work/log")"
 fi
 
 if [ "$part" != a ]; then
@@ -124,6 +128,13 @@ studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:deliver,ui-click:
 grep -q '{ 9, 9, 9 }' "$work/r/core/formats/car_paint.c" || fail "Skip did not write the colors"
 same "$work/r/data/$df" "$work/dia.own" || fail "Skip overwrote the Diablo's mask the repo changed on its own"
 grep -q '0 files written, 1 left as the repo has them, colors written' "$work/log" || fail "Skip does not say 0 written, 1 left, colors written: $(grep '^status' "$work/log")"
+# the step bar of a car tweak: Handling is off, a click leaves the active step, and a Handling kept from an own car in the ini shows as no active step
+UDIR=$work/us studio $opts --frames 4 --steps tweak-open-row:LDiabl,ui-click:step_Model,ui-click:step_Handling,print-step || fail "Diablo steps: $(tail -3 "$work/log")"
+grep -q '^step [0-9]: Handling (off)$' "$work/log" || fail "the car tweak does not list Handling as off: $(grep '^step' "$work/log")"
+grep -q '^step [0-9]: Model \*$' "$work/log" || fail "a click on the off step Handling moved the active step from Model: $(grep '^step' "$work/log")"
+sed -i.bak 's/^Step=car:.*$/Step=car:Handling/' "$work/us/track-editor.ini" && rm -f "$work/us/track-editor.ini.bak"
+UDIR=$work/us studio $opts --frames 4 --steps tweak-open-row:LDiabl,print-step || fail "Diablo steps, Handling kept: $(tail -3 "$work/log")"
+grep -q '^step [0-9]: .* \*$' "$work/log" && fail "the off step Handling is the active one, kept from an own car: $(grep '^step' "$work/log")"
 fi
 
 [ "$failures" -eq 0 ] && echo "editor_tweak_flows: ok"
