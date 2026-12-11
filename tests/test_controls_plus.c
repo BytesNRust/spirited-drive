@@ -322,6 +322,28 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 #define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, ENTER, 0
 
 
+/* the live bars: what the game would read from the pad now, as percentages */
+static void test_the_input_bars_read_what_the_game_would(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad rest = idle();
+    CHECK_EQ_INT(controls_plus_bar(&c, &rest, BAR_STEER), 0);
+    CHECK_EQ_INT(controls_plus_bar(&c, &rest, BAR_GAS), 0);
+    CHECK_EQ_INT(controls_plus_bar(&c, &rest, BAR_BRAKE), 0);
+    RawPad right = with_axis(0, 32767), left = with_axis(0, -32768);
+    CHECK(controls_plus_bar(&c, &right, BAR_STEER) >= 99);
+    CHECK(controls_plus_bar(&c, &left, BAR_STEER) <= -99);
+    RawPad gas = with_axis(5, 32767), brake = with_axis(4, 32767);
+    CHECK(controls_plus_bar(&c, &gas, BAR_GAS) >= 99);
+    CHECK_EQ_INT(controls_plus_bar(&c, &gas, BAR_BRAKE), 0);
+    CHECK(controls_plus_bar(&c, &brake, BAR_BRAKE) >= 99);
+    /* inside the dead zone nothing shows: the bar is the game's reading, not the stick's */
+    c.deadzone = 50;
+    RawPad nudge = with_axis(0, 3000);
+    CHECK_EQ_INT(controls_plus_bar(&c, &nudge, BAR_STEER), 0);
+    CHECK_EQ_INT(controls_plus_bar(&c, NULL, BAR_STEER), 0);
+}
+
 static void test_tuning_stays_in_range(void)
 {
     PortControls c = port_controls_defaults();
@@ -491,8 +513,22 @@ static void test_no_panel_and_no_key_hint(void)
     CHECK(!shown(&r.fake, "Enter: set   Insert: add   Delete: clear"));
     Run t = { .port = port_controls_defaults() };
     t.finish = 1;
-    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));
-    CHECK_EQ_INT(t.fake.panels, 0);
+    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), NULL, 0);
+    CHECK_EQ_INT(t.fake.panels, 0);   /* the tuning page's bars need a pad */
+}
+
+/* the tuning page shows a track for each bar, and a fill over it where the pad is moved */
+static void test_the_tuning_page_draws_the_bars_with_a_pad(void)
+{
+    Run r = { .port = port_controls_defaults() };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_TUNING, 0), PADS(idle()));
+    CHECK_EQ_INT(r.fake.panels, BAR_COUNT);   /* the tracks alone: nothing is pressed */
+    CHECK(shown(&r.fake, "Throttle"));
+    Run m = { .port = port_controls_defaults() };
+    m.finish = 1;
+    run(&m, KEYS(OPEN_TUNING, 0, 0), PADS(idle(), with_axis(5, 32767)));
+    CHECK(m.fake.panels > r.fake.panels);   /* the throttle's fill */
 }
 
 static void test_the_clean_background_and_the_title(void)
@@ -1524,6 +1560,7 @@ int main(void)
     test_the_idle_deadline_and_quit_are_done_for_the_whole_screen();
     test_left_and_right_do_nothing_on_the_hub();
     test_tuning_stays_in_range();
+    test_the_input_bars_read_what_the_game_would();
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
     test_enter_captures_a_stick_for_both_ways_of_steering();
@@ -1542,6 +1579,7 @@ int main(void)
     test_defaults_restores_the_bindings();
     test_a_wheel_shows_its_own_numbers();
     test_no_panel_and_no_key_hint();
+    test_the_tuning_page_draws_the_bars_with_a_pad();
     test_the_clean_background_and_the_title();
     test_headers_and_labels_use_the_port_ops();
     test_the_rows_stay_in_their_band();

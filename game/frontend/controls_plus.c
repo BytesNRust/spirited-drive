@@ -59,6 +59,11 @@ static const char *const LOOK_BACK_NOTE = "only with 360 camera";
 static const char *const RESTOMOD_NOTE = "only in Restomod";
 enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
+/* the live bars under the tuning rows: a label and a track of 12 high a pitch apart; the fill runs from the track's middle
+ * (steering) or left end (a pedal) to the value */
+enum { BAR_TOP = 282, BAR_PITCH = 26, BAR_H = 14, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
+static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
+
 static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "Force feedback" };
 static const int TUNE_MIN[TUNE_COUNT] = { 0, 50, 0 };
 static const int TUNE_MAX[TUNE_COUNT] = { 50, 200, 100 };
@@ -71,6 +76,15 @@ static int *tune_field(PortControls *c, int which)
 static int tune_value(const PortControls *c, int which)
 {
     return which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity : c->ffb_strength;
+}
+
+int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
+{
+    if (c == NULL || raw == NULL || bar < 0 || bar >= BAR_COUNT) return 0;
+    const VirtualPad v = control_map_apply(c, raw);
+    if (bar == BAR_STEER) return (int)((v.axis[0] - 0x8000) * 100 / 0x8000);
+    const int32_t released = 0xffff, at = v.axis[bar == BAR_GAS ? 2 : 3];
+    return (int)((released - at) * 100 / released);
 }
 
 int controls_plus_tune(PortControls *c, int which, int direction)
@@ -128,6 +142,7 @@ typedef struct Bgnd {
 } Bgnd;
 
 typedef struct Run {
+    int bar[BAR_COUNT];      /* the tuning page's live bars as last drawn (controls_plus_bar) */
     int page;                /* KEYBOARD_PAGE, ACTION_PAGE or TUNE_PAGE */
     int selected;
     int redraw, armed, released;
@@ -326,6 +341,18 @@ static void poll_test(Run *r, const ControlsMenuOps *o)
     if (got.kind != SRC_NONE && memcmp(&got, &r->test_last, sizeof got) != 0) r->test_last = got, r->redraw = 1;
 }
 
+/* the tuning page's bars: the pad read through the bindings now (the edits above them take effect at once), a redraw when a bar moved */
+static void poll_bars(Run *r, const ControlsMenuOps *o, const ControlsMenuState *st)
+{
+    RawPad now;
+    const int have = o->pad_raw(o->ctx, &now) != 0;
+    if (have != r->test_have) r->test_have = have, r->redraw = 1;
+    for (int b = 0; b < BAR_COUNT; b++) {
+        const int v = have ? controls_plus_bar(st->plus->port, &now, b) : 0;
+        if (v != r->bar[b]) r->bar[b] = v, r->redraw = 1;
+    }
+}
+
 /* a small triangle to the right of a row that opens a page; ">" when the screen has no art for it */
 static void row_arrow(const ControlsMenuOps *o, int lit, int y)
 {
@@ -474,6 +501,22 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
 }
 
+/* the bars under the tuning rows, while a pad is there: a darkened track and, over it, the part the game reads as pressed */
+static void draw_bars(const Run *r, const ControlsMenuOps *o)
+{
+    if (!r->bgnd->ready || !r->test_have || o->plus_panel == NULL) return;
+    const int32_t mid = (BAR_X0 + BAR_X1) / 2, half = (BAR_X1 - BAR_X0) / 2;
+    for (int b = 0; b < BAR_COUNT; b++) {
+        const int32_t y = BAR_TOP + b * BAR_PITCH;
+        words(o, STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 2);
+        o->plus_panel(o->ctx, r->bgnd->palette, BAR_X0, y, BAR_X1, y + BAR_H, 1);
+        const int v = r->bar[b];
+        const int32_t from = b == BAR_STEER ? (v < 0 ? mid + v * half / 100 : mid) : BAR_X0 + 4;
+        const int32_t to = b == BAR_STEER ? (v < 0 ? mid : mid + v * half / 100) : BAR_X0 + 4 + v * (BAR_X1 - BAR_X0 - 8) / 100;
+        if (to > from) o->plus_panel(o->ctx, r->bgnd->palette, from, y + 4, to, y + BAR_H - 4, 0);
+    }
+}
+
 static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     const int clean = r->bgnd->ready;
@@ -498,6 +541,7 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
         for (int group = 0; group < 2; group++)
             if (GROUP_HEADER[page][group] != NULL) header(o, GROUP_HEADER[page][group], page, group);
         for (int row = 0; row < rows(r); row++) draw_row(r, st, o, row);
+        if (r->page == TUNE_PAGE) draw_bars(r, o);
     }
     if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
     else words(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
@@ -786,6 +830,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         o->pointer_activate_if_moved(o->ctx);
         const uint16_t k = (uint16_t)o->key(o->ctx);
         if (r.page == HUB_PAGE) poll_test(&r, o);
+        else if (r.page == TUNE_PAGE) poll_bars(&r, o, st);
         /* on Test the controller's accept and cancel (they arrive as Enter, Space and Escape, with a pad button held) only show on its line */
         if (r.page == HUB_PAGE && r.selected == HUB_TEST && r.pad_down && (k == SPACE || k == ENTER || k == ESCAPE)) {
             r.armed = 1;
