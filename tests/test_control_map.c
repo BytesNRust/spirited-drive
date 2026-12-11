@@ -275,6 +275,53 @@ static void test_dead_zone_and_sensitivity_stay_in_range(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
 }
 
+/* the end stop: the part of the travel that is the full steer; 100 (or none) is today's */
+static void test_the_end_stop_is_the_full_steer(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad r = pad();
+    c.endstop = 50;
+    r.axis[LEFTX] = 16384;                   /* half the travel */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    r.axis[LEFTX] = -16384;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], 0);
+    r.axis[LEFTX] = 8192;                    /* a quarter of the travel is half the steer */
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE + 16384)) <= 2);
+    r.axis[LEFTX] = 32767;                   /* past the stop stays the full steer */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    c.deadzone = 20;                         /* the dead zone first, then the rest of the travel up to the stop */
+    r.axis[LEFTX] = 6000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
+    r.axis[LEFTX] = 16384;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    c.deadzone = 50, c.endstop = 50;         /* a stop at the dead zone's edge: anything past it is the full steer */
+    r.axis[LEFTX] = 16385;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    for (int e = 0; e <= 100; e += 100) {    /* 0 (zero-initialised) and 100 leave the travel whole */
+        PortControls d = port_controls_defaults();
+        d.endstop = e;
+        r.axis[LEFTX] = 16384;
+        const int half = control_map_apply(&d, &r).axis[0];
+        CHECK(half > MIDDLE + 15000 && half < MIDDLE + 17000);
+    }
+}
+
+static void test_the_end_stop_reaches_a_wheel_without_a_file(void)
+{
+    PortControls c = port_controls_defaults();   /* custom 0 */
+    c.endstop = 50;
+    RawPad r = wheel(12, 4);
+    r.axis[0] = 16384;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    r.axis[0] = -8192;
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE - 16384)) <= 2);
+    r.axis[1] = 7;                           /* the other axes pass as they came */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE + 7);
+    c.endstop = 100;
+    r.axis[0] = -500;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE - 500);
+}
+
 /* port (pad-only play, slice 1): by default Start is the race menu's virtual key and Back / Select the pause's, and nothing else presses them */
 static void test_race_menu_and_pause_defaults(void)
 {
@@ -627,6 +674,8 @@ int main(void)
     test_a_pushed_half_binds_the_other_side();
     test_sources_the_device_lacks_are_ignored();
     test_dead_zone_and_sensitivity_stay_in_range();
+    test_the_end_stop_is_the_full_steer();
+    test_the_end_stop_reaches_a_wheel_without_a_file();
     test_virtual_keys();
     test_hotkeys_have_no_default_button();
     test_race_menu_and_pause_defaults();

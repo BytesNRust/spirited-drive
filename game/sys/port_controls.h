@@ -61,6 +61,7 @@ typedef struct {
     ControlSource bind[ACT_COUNT][2];   /* up to two sources an action (a stick and the d-pad) */
     int deadzone;                        /* 0..50 %; 0 */
     int sensitivity;                     /* 50..200 %; 100 */
+    int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
     int ffb_strength;                    /* 0..100 %; 100 */
     int custom;                          /* set by port_controls_load when a controls.cfg was read */
     int keys_custom;                     /* the keyboard's keys below are the player's: 0 leaves config.dat's (the exe's own
@@ -74,7 +75,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, ffb_strength; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, ffb_strength; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);

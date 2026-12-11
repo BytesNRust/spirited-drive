@@ -93,14 +93,15 @@ static int steer_of(const ControlSource *s, const RawPad *r)
     return 0;
 }
 
-/* the dead zone taken off the travel (the end still reached), then the gain, kept in the stick's range */
-static int shaped(int s, int deadzone, int sensitivity)
+/* the dead zone taken off the travel (the end still reached, or the end stop's share of it), then the gain, kept in the stick's range */
+static int shaped(int s, int deadzone, int sensitivity, int endstop)
 {
     const int end = s < 0 ? -STICK_MIN : STICK_MAX;
     const long long dead = (long long)(-STICK_MIN) * deadzone / PERCENT;
     long long mag = s < 0 ? -(long long)s : s;
     if (mag <= dead) return 0;
-    mag = (mag - dead) * end / (end - dead);
+    const long long stop = endstop >= 50 && endstop < PERCENT ? (long long)end * endstop / PERCENT : end;   /* the push that is the full steer; 0 or 100: the end */
+    mag = stop > dead ? (mag - dead) * end / (stop - dead) : end;
     mag = mag * sensitivity / PERCENT;
     if (mag > end) mag = end;
     return s < 0 ? -(int)mag : (int)mag;
@@ -138,22 +139,23 @@ static int steering(const PortControls *c, const RawPad *r)
     const int left = pushed(c, ACT_STEER_LEFT, r), right = pushed(c, ACT_STEER_RIGHT, r);
     const int halves = (right >= PEDAL_MAX ? STICK_MAX : right) + (left >= PEDAL_MAX ? STICK_MIN : -left);   /* the left end is -32768, the right 32767 */
     if (abs(halves) > abs(s)) s = halves;
-    return AXIS_MIDDLE + clamp(shaped(s, c->deadzone, c->sensitivity), STICK_MIN, STICK_MAX);
+    return AXIS_MIDDLE + clamp(shaped(s, c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
 }
 
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */
-static VirtualPad pass_through(const RawPad *r)
+static VirtualPad pass_through(const PortControls *c, const RawPad *r)
 {
     VirtualPad v = { 0, { 0 }, 0 };
     for (int k = 0; k < r->buttons && k < RAW_MAX_BUTTONS; k++)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
+    if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(axis_of(r, 0), 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
     return v;
 }
 
 VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
 {
-    if (!raw->gamepad && !c->custom) return pass_through(raw);
+    if (!raw->gamepad && !c->custom) return pass_through(c, raw);
     VirtualPad v = { 0, { 0 }, 0 };
     for (int bit = 0; bit < BUTTON_BITS; bit++)
         if (action_pressed(c, BUTTON_ACTION[bit], raw)) v.buttons |= 1u << bit;
