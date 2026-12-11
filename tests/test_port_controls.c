@@ -56,6 +56,7 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->sensitivity, b->sensitivity);
     CHECK_EQ_INT(a->endstop, b->endstop);
     CHECK_EQ_INT(a->ffb_strength, b->ffb_strength);
+    CHECK_EQ_INT(a->rumble_strength, b->rumble_strength);
 }
 
 static void check_source(ControlSource s, SourceKind kind, int index)
@@ -86,6 +87,7 @@ static void test_defaults_are_todays_pad(void)
     CHECK_EQ_INT(d.deadzone, 0);
     CHECK_EQ_INT(d.endstop, 100);
     CHECK_EQ_INT(d.sensitivity, 100);
+    CHECK_EQ_INT(d.rumble_strength, 100);   /* a pad rumbles in full: the 30 % is the wheel's */
     CHECK_EQ_INT(d.ffb_strength, 30);   /* gentle by default: a wheel base at 100 % is too strong */
     CHECK_EQ_INT(d.custom, 0);
 }
@@ -101,12 +103,29 @@ static void test_round_trip(void)
     c.bind[ACT_HORN][0] = (ControlSource){ SRC_BUTTON, 31, 0, 0 };
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
-    c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.ffb_strength = 40;
+    c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.ffb_strength = 40, c.rumble_strength = 70;
     char text[2048];
     const size_t n = port_controls_format(&c, text, sizeof text);
     CHECK(n > 0 && n < sizeof text);
     const PortControls back = port_controls_parse(text, n);
     check_same(&back, &c);
+}
+
+static void test_rumble_strength_in_the_file(void)
+{
+    const char *own = "ffb_strength=30\nrumble_strength=80\n";
+    PortControls c = port_controls_parse(own, strlen(own));
+    CHECK_EQ_INT(c.ffb_strength, 30);
+    CHECK_EQ_INT(c.rumble_strength, 80);
+    const char *old = "ffb_strength=60\n";   /* a file from before the value: the pad keeps the strength it had */
+    c = port_controls_parse(old, strlen(old));
+    CHECK_EQ_INT(c.rumble_strength, 60);
+    const char *none = "deadzone=10\n";
+    c = port_controls_parse(none, strlen(none));
+    CHECK_EQ_INT(c.rumble_strength, 100);
+    const char *wild = "rumble_strength=300\n";
+    c = port_controls_parse(wild, strlen(wild));
+    CHECK_EQ_INT(c.rumble_strength, 100);
 }
 
 static void test_parse_text(void)
@@ -438,6 +457,7 @@ int main(void)
     test_race_menu_row_defaults_and_round_trips();
     test_round_trip();
     test_parse_text();
+    test_rumble_strength_in_the_file();
     test_a_whole_steering_axis_loads_as_two_halves();
     test_bad_lines_keep_the_default();
     test_empty_value_clears();

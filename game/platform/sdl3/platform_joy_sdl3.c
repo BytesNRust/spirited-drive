@@ -362,9 +362,8 @@ static Sint16 level_of(int percent)
 
 static Uint16 rumble_of(int percent)
 {
-    /* the 30 % default is for a wheel's torque: a pad's rumble stays full until the player sets a strength */
     const int p = control_map_force(percent < 0 ? 0 : percent > PERCENT ? PERCENT : percent,
-                                    bindings()->custom ? bindings()->ffb_strength : PERCENT);
+                                    bindings()->rumble_strength);   /* its own value: the 30 % default is a wheel's torque */
     return (Uint16)(p * RUMBLE_MAX / PERCENT);
 }
 
