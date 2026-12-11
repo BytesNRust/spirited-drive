@@ -19,6 +19,11 @@ enum {
     END_DROPPED = 2, DROP_AFTER = 4
 };
 
+static void phase(const RaceRunOps *ops, const char *name)
+{
+    if (ops->phase != NULL) ops->phase(ops->ctx, name);
+}
+
 /* 00455a62..00455ce7: the words started, the screen, the loading picture,
  * the sounds, the detail, the track's info, the cars, the network's first
  * wait (6), the computer cars, a time trial on track 3 starting at node 5,
@@ -35,6 +40,7 @@ static void setup(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
     ops->screen_mode(ops->ctx, SCREEN_W, SCREEN_H, SCREEN_BITS);
     ops->load_pick(ops->ctx, 1);
     ops->service(ops->ctx);
+    phase(ops, "loading picture");
     ops->setup_43cbe0(ops->ctx);
     ops->force_43cbf4(ops->ctx);
     ops->service(ops->ctx);
@@ -43,15 +49,18 @@ static void setup(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
     ops->start_voices(ops->ctx);
     ops->engines_start(ops->ctx);
     ops->service(ops->ctx);
+    phase(ops, "sound");
     ops->detail_setup(ops->ctx, w->high);
     ops->track_info(ops->ctx);
     ops->service(ops->ctx);
+    phase(ops, "detail and track info");
     ops->setup_457594(ops->ctx);
     ops->service(ops->ctx);
     ops->setup_44edd8(ops->ctx);
     ops->cars_enter(ops->ctx);
     ops->trail_bank(ops->ctx);
     ops->manager_start(ops->ctx);
+    phase(ops, "cars in");
     if (race->unknown_4fb7d4 == 1 && w->net_failed == 0 && w->laps_low == 0) {
         ops->net_send(ops->ctx, NET_EVERYONE);
         if (ops->net_wait(ops->ctx, NET_LOADED) == 0) w->net_failed = 1;
@@ -60,6 +69,7 @@ static void setup(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
     ops->setup_44d2c4(ops->ctx);
     ops->service(ops->ctx);
     ops->ai_setup(ops->ctx);
+    phase(ops, "computer cars");
     if (race->race_type == TIME_TRIAL && track_traits_of(race->track, race->track_variant).drag_strip && race->cars[0] != NULL) {  /* port guard */
         race->cars[0]->node = SHORT_START_NODE;
         race->cars[0]->progress = SHORT_START_NODE;
@@ -73,6 +83,7 @@ static void setup(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
     ops->dash_colours(ops->ctx);
     ops->service(ops->ctx);
     ops->dash_load(ops->ctx);
+    phase(ops, "palettes and dash");
     ops->setup_48f8e0(ops->ctx);
     ops->setup_473578(ops->ctx);
     ops->palette_writes(ops->ctx);
@@ -86,12 +97,14 @@ static void setup(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
     ops->setup_446918(ops->ctx);
     ops->setup_4470dc(ops->ctx);
     ops->setup_446af0(ops->ctx);
+    phase(ops, "palette banks");
     if (w->music_on != 0) {
         w->music_started = 1;
         ops->music_setup(ops->ctx);
         ops->music(ops->ctx);
     }
     ops->service(ops->ctx);
+    phase(ops, "music");
     if (w->back_buffer == 0) return;
     ops->select_front(ops->ctx);
     ops->clip(ops->ctx, 0, w->surface_width, 0, w->surface_height);
@@ -130,6 +143,7 @@ static void start(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
     else
         ops->laps_start(ops->ctx, x_sub(x_shl(w->track_header_4 >> STAGE_NODES_SHIFT, 2), STAGE_NODES_LESS), 1);
     for (int i = 0; i < START_TICKS; i++) ops->tick(ops->ctx);
+    phase(ops, "queues, network, laps and start ticks");
     race->unknown_513e64 = 1;
     race->unknown_513e60 = 0;
     race->phase = PHASE_RACING;

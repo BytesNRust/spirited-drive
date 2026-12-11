@@ -44,4 +44,16 @@ int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap);
 enum { SLOW_FRAME_MS = 50 };
 int frame_stats_format_slow(uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap);
 
+
+/* TNFS_FRAME_STATS=1: where the race's setup spends its time (the gap before the first race frame is no render work): a mark after each phase says the time since the
+ * mark before; a phase over SETUP_PHASE_MS is one line "race setup: cars 1500 ms". With the stats off nothing is read or written. */
+enum { SETUP_PHASE_MS = 5 };
+typedef struct {
+    int on;
+    uint32_t last_ms;
+} SetupStats;
+void setup_stats_begin(SetupStats *s, int on, uint32_t now_ms);
+/* the line into out and its length when the phase that ends now took over SETUP_PHASE_MS; else 0. Either way the next phase starts now. */
+int setup_stats_phase(SetupStats *s, const char *name, uint32_t now_ms, char *out, size_t cap);
+
 #endif

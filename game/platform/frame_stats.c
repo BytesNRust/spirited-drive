@@ -66,3 +66,18 @@ int frame_stats_format_slow(uint64_t work_ns, int32_t node, int32_t lap, int32_t
     if (ms < SLOW_FRAME_MS) return 0;
     return snprintf(out, cap, "slow frame: work %u ms at node %d, lap %d, view %d, tick %d", (unsigned)ms, node, lap, view, tick);
 }
+
+void setup_stats_begin(SetupStats *s, int on, uint32_t now_ms)
+{
+    s->on = on;
+    s->last_ms = now_ms;
+}
+
+int setup_stats_phase(SetupStats *s, const char *name, uint32_t now_ms, char *out, size_t cap)
+{
+    if (!s->on) return 0;
+    const uint32_t ms = now_ms >= s->last_ms ? now_ms - s->last_ms : 0;
+    s->last_ms = now_ms;
+    if (ms <= SETUP_PHASE_MS) return 0;
+    return snprintf(out, cap, "race setup: %s %u ms", name, (unsigned)ms);
+}
