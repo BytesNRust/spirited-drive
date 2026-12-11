@@ -28,7 +28,7 @@ static const char *const LIT[ITEMS] = { "Tral", "Absl", "Trcl", "Audl", "Gral", 
 static const char *const DARK[ITEMS] = { "Trad", "Absd", "Trcd", "Audd", "Grad", "Cond", "Load", "Cred", NULL, "Dond", "Cand" };
 /* port: the Customize row's label and where it is written: the art rows' left edge, one row step under Credits as
  * the eye reads it */
-static const char EXTRAS_LABEL[] = "Customize game";
+static const char EXTRAS_LABEL[] = "Customize Spirited Drive";
 static const int16_t EXTRAS_X = 6;
 static const int16_t EXTRAS_Y = 380;
 /* 00444af8..00444b34, copied to the stack: the settings' values, lit and dark */

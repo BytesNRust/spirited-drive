@@ -14,23 +14,25 @@ enum {
     TITLE_BASELINE = 84,      /* the titles' capitals end on row 84 of the screen */
     SMALL_TOP = 5,            /* the small capitals' top row in a shape; the capitals' is 1 */
     TITLE_CAP_TOP = 66, TITLE_SMALL_TOP = 70,
-    PIECES = 16,
+    PIECES = 32,
     WORD = -1,                /* a piece that is a word break */
-    SMALL_Z = -2              /* the small z, made from the small e of the piece after it in the table */
+    SMALL_Z = -2,             /* the small z, made from the small e of the piece after it in the table */
+    SMALL_V = -3              /* the small v, likewise */
 };
 
 /* where each letter's source is: the three Game Mode items (their dark and lit shapes) and the two screens whose
- * titles give the capital and the one small letter the items lack. Titles come after the items. */
-enum { SRC_SINGLE, SRC_MODEM, SRC_NETWORK, SRC_CENTRAL, SRC_TRMTSTND, SRC_COUNT };
+ * titles give the capitals and the small letter the items lack, and Graphics Detail's capital D. Titles come after the items. */
+enum { SRC_SINGLE, SRC_MODEM, SRC_NETWORK, SRC_CENTRAL, SRC_TRMTSTND, SRC_GRAPHICS, SRC_COUNT };
 
 /* a letter: its source and its box on that source (y1 is the source's baseline for all) */
 typedef struct {
     int source, x0, x1, y0;
 } Piece;
 
-/* port: "Customize game" in the items' letters: the capital C from Control Central's title and the small u from
- * Tournament Standings' (both the items' size, which the items' own letters lack), the rest from the items; the
- * lowercase letters of the label are the items' small capitals */
+/* port: "Customize Spirited Drive" in the items' letters: the capital C from Control Central's title and the small u from
+ * Tournament Standings' (both the items' size, which the items' own letters lack), the capital D from Graphics
+ * Detail's, the capital S, the small p and r from SINGLE PLAYER, the rest from the items; the small v is made like the z;
+ * the lowercase letters of the label are the items' small capitals */
 static const Piece ITEMS[ITEM_ART_COUNT][PIECES] = {
     [ITEM_ART_CUSTOMIZE_GAME] = {
         { SRC_CENTRAL, 9, 29, TITLE_CAP_TOP },      /* C */
@@ -43,14 +45,24 @@ static const Piece ITEMS[ITEM_ART_COUNT][PIECES] = {
         { SMALL_Z, 0, 0, 0 },                       /* z, from the e after it */
         { SRC_SINGLE, 104, 118, SMALL_TOP },        /* e: INGLE's */
         { WORD, 0, 0, 0 },
-        { SRC_SINGLE, 61, 78, SMALL_TOP },          /* g: INGLE's */
-        { SRC_SINGLE, 184, 201, SMALL_TOP },        /* a: PLAYER's */
-        { SRC_MODEM, 96, 114, SMALL_TOP },          /* m */
+        { SRC_SINGLE, 1, 20, 1 },                   /* S: SINGLE's */
+        { SRC_SINGLE, 145, 159, SMALL_TOP },        /* p: PLAYER's */
+        { SRC_SINGLE, 27, 32, SMALL_TOP },          /* i */
+        { SRC_SINGLE, 248, 263, SMALL_TOP },        /* r: PLAYER's */
+        { SRC_SINGLE, 27, 32, SMALL_TOP },          /* i */
+        { SRC_NETWORK, 48, 63, SMALL_TOP },         /* t */
+        { SRC_SINGLE, 104, 118, SMALL_TOP },        /* e */
+        { SRC_MODEM, 54, 70, SMALL_TOP },           /* d: ODEM's */
+        { WORD, 0, 0, 0 },
+        { SRC_GRAPHICS, 192, 211, TITLE_CAP_TOP },  /* D: Graphics Detail's */
+        { SRC_SINGLE, 248, 263, SMALL_TOP },        /* r */
+        { SRC_SINGLE, 27, 32, SMALL_TOP },          /* i */
+        { SMALL_V, 0, 0, 0 },                       /* v, from the e after it */
         { SRC_SINGLE, 104, 118, SMALL_TOP },        /* e */
     },
 };
 
-static const char *const TEXTS[ITEM_ART_COUNT] = { "Customize game" };
+static const char *const TEXTS[ITEM_ART_COUNT] = { "Customize Spirited Drive" };
 
 /* the pieces in use: an item's row ends at its first empty one */
 static int piece_count(const Piece *pieces)
@@ -94,6 +106,7 @@ static int source_ok(const ItemArtSources *s, int source)
     case SRC_NETWORK: return s->network.dark != NULL && s->network.lit != NULL;
     case SRC_CENTRAL: return s->central.pixels != NULL && s->central.palette != NULL;
     case SRC_TRMTSTND: return s->trmtstnd.pixels != NULL && s->trmtstnd.palette != NULL;
+    case SRC_GRAPHICS: return s->graphics.pixels != NULL && s->graphics.palette != NULL;
     default: return 0;
     }
 }
@@ -113,8 +126,8 @@ static void cut_title(const TitleArtScreen *screen, const uint8_t face[3], int x
 /* the piece's box with CUT_PAD all round, cut into `cut`; its size in *cw, *ch */
 static void cut_piece(const ItemArtSources *s, const Piece *p, uint8_t *cut, int *cw, int *ch)
 {
-    /* port: the titles' faces (title_art.c): Control Central's red, Tournament Standings' darker */
-    static const uint8_t RED[3] = { 238, 0, 0 }, TRMTSTND_RED[3] = { 222, 0, 0 };
+    /* port: the titles' faces (title_art.c): Control Central's red, Tournament Standings' darker, Graphics Detail's green */
+    static const uint8_t RED[3] = { 238, 0, 0 }, TRMTSTND_RED[3] = { 222, 0, 0 }, GREEN[3] = { 0, 172, 8 };
     const int base = baseline_of(p->source);
     const int x0 = p->x0 - CUT_PAD, y0 = p->y0 - CUT_PAD, x1 = p->x1 + CUT_PAD, y1 = base + CUT_PAD;
     *cw = p->x1 - p->x0 + 1 + 2 * CUT_PAD, *ch = base - p->y0 + 1 + 2 * CUT_PAD;
@@ -124,6 +137,7 @@ static void cut_piece(const ItemArtSources *s, const Piece *p, uint8_t *cut, int
     case SRC_NETWORK: cut_shapes(&s->network, x0, y0, x1, y1, cut); break;
     case SRC_CENTRAL: cut_title(&s->central, RED, x0, y0, x1, y1, cut); break;
     case SRC_TRMTSTND: cut_title(&s->trmtstnd, TRMTSTND_RED, x0, y0, x1, y1, cut); break;
+    case SRC_GRAPHICS: cut_title(&s->graphics, GREEN, x0, y0, x1, y1, cut); break;
     default: break;
     }
 }
@@ -163,10 +177,11 @@ int item_art_compose(ItemArtId id, const ItemArtSources *s, uint8_t *mask, int *
             x = end + 1 + ITEM_ART_WORD_GAP;
             continue;
         }
-        const Piece *const from = p->source == SMALL_Z ? &pieces[i + 1] : p;   /* the z from the e after it */
+        const Piece *const from = p->source == SMALL_Z || p->source == SMALL_V ? &pieces[i + 1] : p;   /* the z, v from the e after it */
         cut_piece(s, from, cut, &cw, &ch);
         if (p->source == SMALL_Z) title_art_small_z(cut, cw, ch, z);
-        place(mask, p->source == SMALL_Z ? z : cut, cw, ch, x);
+        if (p->source == SMALL_V) title_art_small_v(cut, cw, ch, z);
+        place(mask, p->source == SMALL_Z || p->source == SMALL_V ? z : cut, cw, ch, x);
         end = x + cw - 2 * CUT_PAD - 1;
         x = end + 1 + ITEM_ART_LETTER_GAP;
     }
@@ -197,24 +212,26 @@ static int shapes_of(uint8_t *data, size_t size, const uint8_t palette[768], con
 int item_art_load(ConfigBgndRead read, ItemArtId id, uint8_t *mask, int *w)
 {
     if ((unsigned)id >= ITEM_ART_COUNT) return 0;
-    uint8_t *gamemode = NULL, *central = NULL, *trmtstnd = NULL;
-    uint8_t pal_gamemode[768], pal_central[768], pal_trmtstnd[768];
+    uint8_t *gamemode = NULL, *central = NULL, *trmtstnd = NULL, *graphics = NULL;
+    uint8_t pal_gamemode[768], pal_central[768], pal_trmtstnd[768], pal_graphics[768];
     ItemArtSources s;
     memset(&s, 0, sizeof s);
-    size_t size_gamemode = 0, size_central = 0, size_trmtstnd = 0;
+    size_t size_gamemode = 0, size_central = 0, size_trmtstnd = 0, size_graphics = 0;
     gamemode = read("control/gamemode.qfs", &size_gamemode);
     central = read("control/central.qfs", &size_central);
     trmtstnd = read("stats/trmtstnd.qfs", &size_trmtstnd);
+    graphics = read("option/graphics.qfs", &size_graphics);
     /* the shapes are drawn in the palette of the file's "bgnd" (the screen is read for its palette only) */
     TitleArtScreen gamemode_screen;
     int ok = title_art_screen(gamemode, size_gamemode, pal_gamemode, &gamemode_screen) &&
              title_art_screen(central, size_central, pal_central, &s.central) &&
              title_art_screen(trmtstnd, size_trmtstnd, pal_trmtstnd, &s.trmtstnd) &&
+             title_art_screen(graphics, size_graphics, pal_graphics, &s.graphics) &&
              shapes_of(gamemode, size_gamemode, pal_gamemode, "sind", "sinl", &s.single) &&
              shapes_of(gamemode, size_gamemode, pal_gamemode, "modd", "modl", &s.modem) &&
              shapes_of(gamemode, size_gamemode, pal_gamemode, "netd", "netl", &s.network);
     if (ok) ok = item_art_compose(id, &s, mask, w);
-    free(gamemode), free(central), free(trmtstnd);
+    free(gamemode), free(central), free(trmtstnd), free(graphics);
     return ok;
 }
 

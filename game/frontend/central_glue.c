@@ -407,7 +407,7 @@ static void card_marks_log(const CardWords *w, int track)
     port_log("mark:card=%s\n", now);
 }
 
-/* port (owner 2026-12-06): Customize Game's Card badges, read at each draw so a change shows at once */
+/* port (owner 2026-12-06): Customize Spirited Drive's Card badges, read at each draw so a change shows at once */
 static int32_t card_badges_on(void *ctx)
 {
     (void)ctx;

@@ -82,7 +82,7 @@ static void ours_asks_for_a_star(void)
     CHECK(star->y > find(it, n, "SDL3")->y + 30 && star->y > find(it, n, "with EA Canada")->y + 30);
     CHECK(where->y > star->y);
     CHECK(where->y + 30 < find(it, n, "Unofficial. Not affiliated with Electronic Arts")->y);
-    CHECK(strstr(GAME_REPO_URL, where->text) != NULL);   /* the address shown is the one the Customize Game row opens */
+    CHECK(strstr(GAME_REPO_URL, where->text) != NULL);   /* the address shown is the one the Customize Spirited Drive row opens */
 }
 
 static void the_version_line_is_optional(void)

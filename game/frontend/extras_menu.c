@@ -1,4 +1,4 @@
-/* port: see extras_menu.h. Customize Game in two levels, as Controls Setup is: the main screen (the hub) lists five sub-screens, each
+/* port: see extras_menu.h. Customize Spirited Drive in two levels, as Controls Setup is: the main screen (the hub) lists five sub-screens, each
  * a row with a triangle, and three actions; a sub-screen holds the switches of one purpose, drawn with the game's text over the clean
  * configuration background. Which row is on which sub-screen is one table (EXTRAS_SCREEN), so the grouping is data.
  *
@@ -24,7 +24,7 @@
 #include <stdio.h>
 
 /* the screen's own name, in the words the player clicked to open it */
-static const char *const TITLE = "Customize Game";   /* title case, as "Game Mode": the font makes the rest small capitals */
+static const char *const TITLE = "Customize Spirited Drive";   /* title case, as "Game Mode": the font makes the rest small capitals */
 
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, DOWN = 0x5000,
        PAGE_DOWN = 0x5100 };

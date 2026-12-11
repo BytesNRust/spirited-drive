@@ -284,7 +284,7 @@ static void test_car_card_marks(void)
     CHECK_EQ_INT(marks_asked, 0);   /* Stock and Restored keep the exe's card */
     badges_switch = 0;
     marked_card(2, 1);
-    CHECK_EQ_INT(marks_asked, 0);   /* Customize Game's Card badges off: none on the car card */
+    CHECK_EQ_INT(marks_asked, 0);   /* Customize Spirited Drive's Card badges off: none on the car card */
     badges_switch = 1;
     car_registry_clear();
 }
@@ -329,7 +329,7 @@ static void piece(const char *id, const char *stem)
     CHECK(track_registry_add(&p, NULL, 0) >= TRACK_ADDED_FIRST);
 }
 
-/* Customize Game's Card badges: the track card's words are asked when it is on and not when it is off */
+/* Customize Spirited Drive's Card badges: the track card's words are asked when it is on and not when it is off */
 static void test_track_card_marks_follow_the_switch(void)
 {
     track_registry_clear();

@@ -116,7 +116,7 @@ static void f_text(void *c, int32_t style, const char *t, int32_t x, int32_t y)
     else if (strcmp(t, "Multiplayer") == 0) note(&f->multi, x, y, w), f->multi_style = style;
     else if (strcmp(t, "Manage content") == 0) note(&f->manage, x, y, w), f->manage_style = style;
     else if (strcmp(t, "Exit") == 0) note(&f->exit, x, y, w), f->exit_style = style;
-    f->said_customize += strcmp(t, "Customize game") == 0;
+    f->said_customize += strcmp(t, "Customize Spirited Drive") == 0;
 }
 static void f_text_scaled(void *c, int32_t s, const char *t, int32_t x, int32_t y, int32_t n, int32_t d)
 {

@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 typedef enum {
-    ITEM_ART_CUSTOMIZE_GAME,   /* Game Mode's Modem slot, "Customize game" */
+    ITEM_ART_CUSTOMIZE_GAME,   /* Game Mode's Modem slot, "Customize Spirited Drive" */
     ITEM_ART_COUNT
 } ItemArtId;
 
@@ -19,7 +19,7 @@ enum {
     ITEM_ART_PAD = 3,          /* round the letters in the mask, as title_art.h's TITLE_ART_PAD: the shadow's 2 px */
     ITEM_ART_CAP_H = 19,       /* the capitals' rows, the items' and the titles' alike; the small capitals are 15 */
     ITEM_ART_H = ITEM_ART_CAP_H + 2 * ITEM_ART_PAD,
-    ITEM_ART_MAX_W = 400,
+    ITEM_ART_MAX_W = 560,
     /* the items' spacing, measured on Single player (the word gap) and the letters of all four items (the rest) */
     ITEM_ART_LETTER_GAP = 5,   /* empty columns between two letters (3..7, mostly 4..6) */
     ITEM_ART_WORD_GAP = 26     /* empty columns between two words: SINGLE PLAYER's */
@@ -33,11 +33,11 @@ typedef struct {
     const uint8_t *palette;   /* RGB, 256 entries: the shapes' palette */
 } ItemArtShape;
 
-/* the CD's pictures the letters are cut from: the three items of control/gamemode.qfs and the two screens whose
- * titles give the capital and the one small letter the items lack (their pixels as title_art.h's screens) */
+/* the CD's pictures the letters are cut from: the three items of control/gamemode.qfs and the three screens whose
+ * titles give the capitals and the one small letter the items lack (their pixels as title_art.h's screens) */
 typedef struct {
     ItemArtShape single, modem, network;   /* "sind"/"sinl", "modd"/"modl", "netd"/"netl" */
-    TitleArtScreen central, trmtstnd;
+    TitleArtScreen central, trmtstnd, graphics;
 } ItemArtSources;
 
 /* The letters in the box x0..x1, y0..y1 (inclusive) of a dark and a lit shape (pw wide, indices into `palette`) as

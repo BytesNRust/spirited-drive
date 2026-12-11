@@ -30,7 +30,7 @@ static void open_repo_glue(void *ctx)
     if (!platform_open_repo_page()) port_log("extras: the project's page could not be opened\n");
 }
 
-/* port: usage statistics v2: the ID the Customize Game screen shows, and its New usage ID row */
+/* port: usage statistics v2: the ID the Customize Spirited Drive screen shows, and its New usage ID row */
 static int usage_id_glue(void *ctx, char out[33]) { (void)ctx; return port_usage_id(out); }
 static void usage_new_id_glue(void *ctx) { (void)ctx; port_usage_new_id(); }
 static int pad_last_glue(void *ctx) { (void)ctx; return platform_last_input_pad(); }

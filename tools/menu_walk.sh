@@ -49,7 +49,7 @@
 # exit: 0 reached and saved; 3 a step timed out; 4 the game went on past the target (the last screen logged is another); 5 every frame captured
 #       was one colour (a fade to black that never ended: no picture); 6 the content target on a binary that never opened CONTENT (one from
 #       before it: its "Manage content..." step timed out, bounded by STEP_TIMEOUT, or the game quit on that click, and no mark:screen=content was logged); 2 bad arguments, no binary
-# 6 also an extras-* sub-screen target on a binary from before Customize Game's hub.
+# 6 also an extras-* sub-screen target on a binary from before Customize Spirited Drive's hub.
 # 1 anything else (the log is printed).
 bin=$1 out=$2 target=$3
 [ -n "$bin" ] && [ -n "$out" ] && [ -n "$target" ] || { echo "usage: $0 <bin> <outdir> <target>" >&2; exit 2; }
@@ -73,9 +73,9 @@ esac
 wait_for() { printf '0:WAIT:mark:screen=%s:%s' "$1" "$step"; }
 # the clicks and moves are in the 640x480 menu's own coordinates, shifted to where the menu sits on the screen
 click() { printf '300:CLICK:%s:%s' $(( $1 + dx )) "$2"; }
-# The pages of Controls and Customize Game: a click on the footer's right triangle, not a key. With the pointer over a row (it is left where the
+# The pages of Controls and Customize Spirited Drive: a click on the footer's right triangle, not a key. With the pointer over a row (it is left where the
 # Options click was), RIGHT sometimes moved that row's value (Dead zone 5 % in one walk, 0 % in the next, same binary) and sometimes turned the page,
-# and the page 2 picture came out as page 3; on Customize Game PGDN went on round the pages (p2's picture was p3 or p1). One click turns one page.
+# and the page 2 picture came out as page 3; on Customize Spirited Drive PGDN went on round the pages (p2's picture was p3 or p1). One click turns one page.
 # park: the pointer moved to the empty middle of the page so the picture shows no row hovered.
 next_page() { printf '300:MOUSE:%s:%s,300:CLICK:%s:%s' $(( 355 + dx )) 452 $(( 355 + dx )) 452; }
 park() { printf '300:MOUSE:%s:%s' $(( 330 + dx )) 405; }
@@ -187,7 +187,7 @@ extras)       if grep -aq extras_cheats "$bin"; then script="$to_options,$(click
               else script="$to_options,$(click 100 392),$(wait_for extras_p1)"; final=extras_p1; fi ;;   # a binary from before the hub: its first page, probed in the binary
 extras-cheats|extras-unlocks|extras-driving|extras-race|extras-misc)
     # the sub-screens exist only in a build with the hub: an older binary never logs them (exit 6, "new" for menu_compare), and is not waited for
-    grep -aq extras_cheats "$bin" || { echo "menu_walk $target: this binary has no Customize Game sub-screens (one from before the hub?): no picture" >&2; exit 6; }
+    grep -aq extras_cheats "$bin" || { echo "menu_walk $target: this binary has no Customize Spirited Drive sub-screens (one from before the hub?): no picture" >&2; exit 6; }
     case $target in extras-cheats) i=0 ;; extras-unlocks) i=1 ;; extras-driving) i=2 ;; extras-race) i=3 ;; *) i=4 ;; esac
     script="$to_options,$(click 100 392),$(wait_for extras),$(click 100 $(( 118 + 24 * i ))),$(wait_for extras_${target#extras-}),$(park)"; final=extras_${target#extras-} ;;
 track)         script="$to_track${KEYS:+,$KEYS}"; final=track_select; tail=${TAIL:-3} ;;

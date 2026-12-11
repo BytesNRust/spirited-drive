@@ -1,4 +1,4 @@
-/* The CUSTOMIZE GAME screen, reached from Game Mode (where the Modem row's art shows the "EXTRAS" label)
+/* The CUSTOMIZE SPIRITED DRIVE screen, reached from Game Mode (where the Modem row's art shows the "EXTRAS" label)
  * and from Options (a new last entry). A hub of five sub-screens (and three actions), the switches grouped by purpose,
  * painted with the game's text routine (plus_text / plus_panel / plus_text_width) over a darkened panel of the
  * live screen. The net effect of Done is to save the mode's file and the unlock level into config.dat. Cancel and

@@ -138,7 +138,7 @@ typedef struct ControlCentralOps {
     /* port (owner 2026-12-05): Restomod's player car card (car_card_marks.h): badges over the card for what the player set on `car`, drawn small,
      * the last line's bottom at `bottom`, from `left`. NULL: the exe's card, nothing on it. */
     void (*car_marks)(void *ctx, int car, int32_t left, int32_t right, int32_t bottom);
-    /* port (owner 2026-12-06): Customize Game's Card badges: 0 the track card's words and the car card's badges are not drawn (Restomod's, which
+    /* port (owner 2026-12-06): Customize Spirited Drive's Card badges: 0 the track card's words and the car card's badges are not drawn (Restomod's, which
      * is the only mode that draws them). NULL: as on. */
     int32_t (*card_badges)(void *ctx);
     /* port (owner 2026-12-06): Restomod's gradient strip (card_overlay.h) over the card at x, y, w x h as it was just drawn, as high as the badge
