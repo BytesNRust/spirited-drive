@@ -47,8 +47,12 @@ static int step_id(const TrackNodeLight *light, uint32_t node)
 
 int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8], const int32_t *const cam[4], int transparent, const uint8_t corner[4])
 {
-    const char *const off = getenv("TNFS_GRADIENT_OUTER");   /* dev: 0 the mouth's polygons are drawn whole, as before the gradient's outer steps */
-    if (off != NULL && off[0] == '0' && off[1] == '\0') return 0;
+    static int outer_off = -1;   /* read once: a getenv for every polygon of the road was a steady cost */
+    if (outer_off < 0) {
+        const char *const off = getenv("TNFS_GRADIENT_OUTER");   /* dev: 0 the mouth's polygons are drawn whole, as before the gradient's outer steps */
+        outer_off = off != NULL && off[0] == '0' && off[1] == '\0';
+    }
+    if (outer_off) return 0;
     const TrackNodeLight *const light = light_effects;
     if (light == NULL || light->tone_id == NULL || light->tone_count <= 0 || !track_light_xz_ok || !tables_made) return 0;
     int along;
