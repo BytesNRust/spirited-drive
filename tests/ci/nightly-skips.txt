@@ -18,3 +18,5 @@ macos-checks editor_new_car
 macos-checks menu_walk_marks
 # the macOS runners' python3 has no PyYAML (the Linux jobs have it): ci_workflows_parse exits 77 there
 macos-checks ci_workflows_parse
+# the Intel runner has no rsvg-convert since the Intel tools script (tools/ci_mac_intel_tools.sh) stopped building librsvg from source (Apple Silicon installs it and runs the test): the icon test exits 77
+macos-checks spirited_icon
