@@ -1,4 +1,4 @@
-**Spirited Drive** 0.16.2 takes steps to free the game from the PC keyboard, gives every car's colour a name, and keeps working on smoother play on slower computers.
+**Spirited Drive** 0.16.3.
 
 ## Install
 
@@ -6,31 +6,16 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.2-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.16.2-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.16.2-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.16.2-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.3-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.16.3-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.16.3-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.16.3-linux-x86_64.AppImage` |
 
 On the first start, point the game at your CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.16.2
-
-- **Less keyboard, more sofa.** This release takes steps to free the game from the PC keyboard, towards living-room and handheld platforms. A gamepad alone can open the Race menu (Start) and pause (Back / Select), cancel in every menu (B), use every in-race hotkey and the replay controls, and type names, addresses and keys on an on-screen keyboard (a switch for it is in Customize Game, Miscellaneous, on by default). Control Central's INVITE... button can be reached with the keys and the pad, also in a head to head race.
-- **Controls Setup is tidier.** The Help section is gone, Keyboard hotkeys come right after Keyboard keys, and a row's background no longer cuts the bottom of the row above it.
-- **Every car's own colour has a name.** The player's card and the colour choice in Car Setup show it (Rosso Corsa, Sebring Silver and the rest) instead of «Default»; the Warrior's colour is Phantom Purple. The card's colour and ABS/TC badges stand on the same rows on every car and keep their colours while the card fades in.
-- **Restore the controller's buttons.** The buttons page ends with a Defaults row that brings back the default bindings and leaves your tuning and keyboard alone.
-- **The host's invitation message** stays three times as long on screen and says only that it is copied. A LAN race now copies IP:PORT, and INVITE... shows it.
-- **Tunnels in Restomod.** The road no longer comes out brighter at a tunnel's mouth than the shaded road just outside, and inside the tunnel the light follows the road. The mouths darken toward the tunnel road's texture.
-- **Night in Restomod.** Road signs, road paint and walls that share a colour with a lamp are darkened and haloed like the rest of the scene, and no longer glow as if they were lamps. Lamp halos and lightning flashes cost much less time per frame; the pictures are the same.
-- **A smoother start to a race.** The light tables are made while the race loads, not inside its first frame, so the first moments hitch less.
-- **Slower computers start at 1x.** A computer with two logical cores or fewer now starts at 1x render scale in every mode: a 2010 MacBook went from 13 to 35 frames a second. Computers with more cores keep the mode's scale, and a scale you saved stays as you saved it and can be raised.
-- **Software renderer on a 60 Hz screen** no longer stops at 30 frames a second.
-- **New reflective masks** for the Probe, the Warrior, the Wagon, the SunBird and the Vandura (low detail), for scenery on TR6, and a corrected set for Coastal 1, which had a few reflective pixels left.
-- **Smaller fixes.** The SETUP tile on the CD pages casts its shadow again (it was solid black). Customize page 3 names the Start Screen choices Single player, Multiplayer and Game Mode, and its groups have a blank line between them; your saved choice is unchanged.
-- **Higher CPU priority.** The game now asks macOS and Windows to give it priority over other programs, so a race is interrupted less. It may reduce the small stutters some of you see (#417); this release does not fix them, and we are still working on it. `TNFS_PRIORITY=0` turns it off.
-- **Still in progress.** We keep working to make the software renderer as smooth as possible at large resolutions.
+## New in 0.16.3
 
 ## Always in the workshop
 
