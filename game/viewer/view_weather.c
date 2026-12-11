@@ -2,6 +2,7 @@
  * ported_view.c makes the weather tables and calls these; what this file takes of the view is in view_shared.h. */
 
 #include "game/race/weather_snow.h"
+#include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/viewer/cone_cells.h"
 #include "game/viewer/mouth_cells.h"
@@ -11,8 +12,10 @@
 #include "game/viewer/view_lamps.h"
 #include "game/viewer/view_pick.h"
 #include "game/viewer/weather_hooks.h"
+#include "viewer/drive_light.h"
 #include "viewer/sky_art_draw.h"
 #include "viewer/view_rain.h"
+#include "viewer/view_light_tables.h"
 #include "viewer/view_tables.h"
 #include "viewer/view_weather.h"
 #include "viewer/weather_draw.h"
@@ -241,4 +244,16 @@ WeatherFrame weather_frame(void) { return (WeatherFrame){ weather, snow_level(),
 void storm_thunder_update(void) { const WeatherFrame f = weather_frame(); weather_hooks_thunder(&f); }
 void rain_roll_update(void) { const WeatherFrame f = weather_frame(); weather_hooks_rain_roll(&f); }
 void snow_roll_update(void) { const WeatherFrame f = weather_frame(); weather_hooks_snow_roll(&f); }
+void storm_flash_prime(const TrackArt *art)
+{
+    if (weather != WEATHER_STORM || snow_level() != SNOW_NONE || psx_sky == NULL || !psx_sky->ready) return;   /* a snowstorm has no lightning; only the console version sky is smoothed per flash */
+    uint8_t shown[768];
+    for (int level = 0; level <= WEATHER_FLASH_PEAK; level++) {   /* drive_light_palette's flash is what the frame sets: the same palette the sky asks for */
+        drive_light_set_flash(level);
+        drive_light_palette(art->palette, shown);
+        horizon_smooth_prime(shown);
+    }
+    drive_light_set_flash(0);
+    port_log("storm: the sky tables of the %d flash levels made at the load\n", WEATHER_FLASH_PEAK + 1);
+}
 int storm_flash_level(void) { const WeatherFrame f = weather_frame(); return weather_hooks_flash_level(&f); }

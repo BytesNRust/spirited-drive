@@ -29,6 +29,11 @@ void horizon_smooth_palette(HorizonSmooth *s, const uint8_t palette[768]);
  * target's nearest to its decode colour. Remade only when either changed; not for the same HorizonSmooth as _palette. */
 void horizon_smooth_sky(HorizonSmooth *s, const uint8_t decode[768], const uint8_t target[768]);
 
+/* port: the table for `target` made now and kept (horizon_smooth_sky finds it): a storm's 16 flash levels at the race's load, so no flash's first frames search them.
+ * The searches made so far, for tests. */
+void horizon_smooth_prime(const uint8_t target[768]);
+unsigned horizon_smooth_searches(void);
+
 /* The table's colour for r, g, b. */
 uint8_t horizon_smooth_nearest(const HorizonSmooth *s, int r, int g, int b);
 

@@ -9,4 +9,6 @@
 void light_tables_prepare(const TrackArt *art);
 /* race load: make the first frames' tables now (base, tones, lamps) so the first draw does not pay for them; draws nothing */
 void light_tables_prime(const TrackArt *art);
+/* at the race's load: the sky's smoothing tables for the storm's 16 flash levels, made now (horizon_smooth_prime) so the first flashes' frames do not search them. Nothing unless the race is a storm with the console version sky */
+void storm_flash_prime(const TrackArt *art);
 #endif
