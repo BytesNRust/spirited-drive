@@ -1,5 +1,6 @@
 /* The Control Central glue's plus text and own panel: the port's text and dark panels over the original menus' art (central_glue.c's fifth part). */
 #include "game/frontend/ui_kit.h"
+#include "game/frontend/own_cover.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/ui_kit_metrics.h"
 #include "game/sys/mod_set.h"
@@ -143,11 +144,10 @@ int32_t glue_own_bgnd_shape(void *ctx, const uint8_t pixels[CONFIG_BGND_W * CONF
  * options_plus_text's draw over the Graphics screen's own background instead of the Options one. */
 void own_plus_text(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y)
 {
-    enum { MARGIN = 2, SHADOW_ROOM = 6 };
     (void)ctx;
     if (own_shape != NULL) {
-        const int left = x - MARGIN, top = y - MARGIN;
-        const int w = text_width(text) + MARGIN + SHADOW_ROOM, h = text_line_height() + MARGIN + SHADOW_ROOM;
+        int left, top, w, h;
+        own_cover_box(x, y, text_width(text), text_line_height(), &left, &top, &w, &h);
         uint8_t *const cover = malloc(CONFIG_BGND_SHAPE_HEADER + (size_t)w * h);
         if (cover != NULL && config_bgnd_shape(own_pixels, left, top, w, h, cover) != 0)
             ea_blit_own(cover);

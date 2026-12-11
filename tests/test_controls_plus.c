@@ -2,11 +2,13 @@
  * how the pages are left, and how they are drawn (the clean configuration background, the title and the headers, no
  * panel). Driven through fake ops with a key script and a pad script. */
 #include "game/frontend/controls_plus.h"
+#include "game/frontend/own_cover.h"
 #include "test.h"
 
 #include "game/platform/platform.h"
 #include "game/race/input_read.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* port_controls.c reaches the platform's files; the test has none */
@@ -568,6 +570,39 @@ static void test_the_tuning_rows_clear_the_percent_sign(void)
         seen++;
     }
     CHECK_EQ_INT(seen, 3);
+}
+
+/* the background cover that goes under a row's smooth text (own_plus_text) starts a little above the letters: the next row's cover must not
+ * reach into this row's glyphs. The Controller buttons and Race hotkeys pages are 20 apart and their values were cut under the baseline */
+static void check_rows_do_not_cut_the_row_above(const Run *r)
+{
+    int last = -1, rows = 0;
+    for (int i = 0; i < r->fake.drawn_count; i++) {
+        const Text *w = &r->fake.drawn[i];
+        if (w->kind != SMOOTH) continue;
+        if (w->y < last) last = -1;   /* a redraw starts again from the top */
+        if (w->y == last) continue;
+        if (last >= 0 && w->y - last < 40) {
+            int left, top, cw, ch;
+            own_cover_box(0, w->y, 10, 22, &left, &top, &cw, &ch);
+            CHECK(top >= last + OWN_GLYPH_END);   /* the cover's top is below the row above's last letter row (and its shadow) */
+            rows++;
+        }
+        last = w->y;
+    }
+    CHECK(rows >= 10);
+}
+
+static void test_the_buttons_and_hotkeys_rows_do_not_cut_each_other(void)
+{
+    Run b = { .port = port_controls_defaults() };
+    b.finish = 1;
+    run(&b, KEYS(OPEN_BUTTONS), PADS(idle()));
+    check_rows_do_not_cut_the_row_above(&b);
+    Run h = { .port = port_controls_defaults() };
+    h.finish = 1;
+    run(&h, KEYS(OPEN_HOTKEYS), PADS(idle()));
+    check_rows_do_not_cut_the_row_above(&h);
 }
 
 static void test_defaults_restores_the_bindings(void)
@@ -1503,6 +1538,7 @@ int main(void)
     test_an_edit_makes_the_pad_custom();
     test_the_tuning_page();
     test_the_tuning_rows_clear_the_percent_sign();
+    test_the_buttons_and_hotkeys_rows_do_not_cut_each_other();
     test_defaults_restores_the_bindings();
     test_a_wheel_shows_its_own_numbers();
     test_no_panel_and_no_key_hint();
