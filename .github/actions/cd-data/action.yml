@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The CD data for a job of the environment cd-data (notes: only main and the merge queue get its secrets): fetch.sh downloads and decrypts it into the runner's temp folder and
 # links it as original/ in the checkout. Which asset, and the hash it must have, are in blob.txt, reviewed like the code. This step alone sees the key and the token.
-# With workspace: true it also unpacks the copy of the owner's workspace that editor_real_workspace reads (blob-workspace.txt) under the same temp folder, so deleting that folder
+# With workspace: true it also unpacks the copy of our workspace that editor_real_workspace reads (blob-workspace.txt) under the same temp folder, so deleting that folder
 # deletes both, and names it in TNFS_REAL_WORKSPACE for the later steps.
 name: CD data
 description: Download and decrypt the CD data, and link it as original/
