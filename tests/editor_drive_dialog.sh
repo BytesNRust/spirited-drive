@@ -21,7 +21,7 @@ studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --ste
 grep '^drive: ' "$work/log" | grep -q -- "--drive loop" || fail "the command line takes the own track: $(grep '^drive' "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--mods" && fail "the piece is not given by --mods: $(grep '^drive' "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 night=1 tested=0' "$work/log" || fail "the choice after the start (not Tested yet): $(grep '^drive choice' "$work/log")"
-grep -q "^drive note: Test drive, night" "$work/log" || fail "the drive is not at night: $(grep '^drive' "$work/log")"
+grep -q "^drive note: Drive, night" "$work/log" || fail "the drive is not at night: $(grep '^drive' "$work/log")"
 grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(grep '^race' "$work/log")"
 [ -f "$track/studio/drive.ini" ] || fail "the choice was not kept in studio/drive.ini"
 

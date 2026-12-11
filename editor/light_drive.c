@@ -80,7 +80,7 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
 {
     memset(out, 0, sizeof *out);
     if (s->game == NULL || s->game[0] == '\0' || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL || s->user[0] == '\0' || s->mods == NULL || s->mods[0] == '\0')
-        return refuse(why, why_cap, "the test drive is not set up (the game, its files or the scratch folders are missing)");
+        return refuse(why, why_cap, "the drive is not set up (the game, its files or the scratch folders are missing)");
     if (!check_setup(s->track, s->letter, s->weather, why, why_cap)) return 0;
     char **const a = out->argv, **const e = out->envp;
     int *const ac = &out->argc, *const ec = &out->envc;
@@ -220,7 +220,7 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
 
 int light_drive_update(LightDriveJob *job, const char *file_text, size_t file_size, char *why, size_t why_cap)
 {
-    if (job->state != LIGHT_DRIVE_RUNNING || job->temp[0] == '\0') return refuse(why, why_cap, "no test drive is running");
+    if (job->state != LIGHT_DRIVE_RUNNING || job->temp[0] == '\0') return refuse(why, why_cap, "no drive is running");
     if (file_text == NULL || file_size == 0) return refuse(why, why_cap, "there is no light file to drive with");
     char light[EXPORT_PATH + 100];
     if (!mods_file(job, light)) return refuse(why, why_cap, "the path is too long");

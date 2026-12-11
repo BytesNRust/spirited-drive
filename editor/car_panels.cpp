@@ -467,11 +467,11 @@ void car_panel(App *a)
         ImGui::SetWindowFontScale(1.25f);
         ImGui::Text("%s%s", m.name, modified ? " *" : "");
         ImGui::SetWindowFontScale(1.0f);
-        ImGui::Text("kit %s   stem %s   id %s", c.kit, m.stem, m.id);
+        ImGui::Text("project %s   internal name %s   id %s", c.kit, m.stem, m.id);
         muted_wrapped("%s", c.root);
         ImGui::Spacing();
         if (traffic) help_marker("A traffic or police car has no card, specs, colors or showcase photos in the game: it only wears its masks. Retouch them in Masks (Update masks from PSD) and apply them to the game repo from the Tweak panel; "
-                                 "there is nothing to Save here. Test drive and In-game photo (Drive) run it as traffic in the City, Coastal or Alpine stages only.");
+                                 "there is nothing to Save here. Drive and In-game photo (Drive) run it as traffic in the City, Coastal or Alpine stages only.");
         else help_marker("File > Save (Cmd+S) writes only mod.ini, and only the lines you changed.\nEvery other line and every other file stays as it is; the showcase photos you add are copied into the folder, and Save removes the copies you took off the list.");
         if (a->cdisk.card_changed) {   // another program wrote mod.ini while the card has unsaved changes here
             ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "Changed on disk");
@@ -502,7 +502,7 @@ void car_panel(App *a)
         if (own_card) {
             ImGui::TextUnformatted("Card: the game's own");
             ImGui::SameLine();
-            help_marker("An original car's card is the game's own: it is shown, not edited (the lines it does not have are not shown), and it is not installed. Only its Colors travel: Apply to game repo (Tweak panel) writes them into this car's row of the colors table "
+            help_marker("An original car's card is the game's own: it is shown, not edited (the lines it does not have are not shown), and it is not installed. Only its Colors travel: Deliver > Game repo (Tweak panel) writes them into this car's row of the colors table "
                         "(core/formats/car_paint.c) of the game repo; the game then offers them in its Color box.");
         }
         ImGui::BeginDisabled(own_card);
@@ -652,9 +652,9 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
         const bool busy = app_race_busy(a) || app_sheet_busy(a);
         const bool traffic = car != nullptr && car->kind != EXPORT_DRIVABLE;
         if (car == nullptr) {
-            ImGui::TextDisabled("Test drive: the game's own cars only");
+            ImGui::TextDisabled("Drive: the game's own cars only");
             ImGui::SameLine();
-            help_marker("Test drive runs the game with this project's masks in front of its own, so it needs a project of one of the game's cars. "
+            help_marker("Drive runs the game with this project's masks in front of its own, so it needs a project of one of the game's cars. "
                         "Open one from Edit tweak.");
         } else {
             ImGui::BeginDisabled(busy);
@@ -699,13 +699,13 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
             char note[500];   // Test in race: who drives what, and where a traffic car is
             car_race_note(car, now != nullptr && a->race_mod[0] == '\0' ? now->stem : "", note, sizeof note);
             char help[800];   // the detail, behind the (?) beside the buttons: no loose explanation in the panel
-            const int n = snprintf(help, sizeof help, "The game runs on a scratch player folder, with this project's masks. The car wears the colour chosen in Preview when the game's catalogue has it; then, in a Test drive, the rivals wear the game's own liveries too (the photo has no rivals).%s%s%s",
-                                   traffic ? " A traffic or police car: City, Coastal or Alpine stages only." : "", note[0] != '\0' ? "\n\nTest drive: " : "", note);
+            const int n = snprintf(help, sizeof help, "The game runs on a scratch player folder, with this project's masks. The car wears the colour chosen in Preview when the game's catalogue has it; then, in a drive, the rivals wear the game's own liveries too (the photo has no rivals).%s%s%s",
+                                   traffic ? " A traffic or police car: City, Coastal or Alpine stages only." : "", note[0] != '\0' ? "\n\nDrive: " : "", note);
             if (n < 0 || static_cast<size_t>(n) >= sizeof help) snprintf(help + sizeof help - 4, 4, "...");
             const bool wrong_track = traffic && (a->race_mod[0] != '\0' || (now != nullptr && !now->stage));   // a traffic car runs only in the City, Coastal and Alpine stages
             if (wrong_track) ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "A traffic or police car runs only in City, Coastal or Alpine: choose one of those tracks");
             ImGui::BeginDisabled(busy || wrong_track);
-            const bool drive_now = ImGui::Button("Test drive");
+            const bool drive_now = ImGui::Button("Drive");
             ui_probe("test_drive");
             if (drive_now) app_race_drive(a);
             ImGui::SameLine();

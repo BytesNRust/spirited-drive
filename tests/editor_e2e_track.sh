@@ -42,7 +42,7 @@ if [ "$part" != a ]; then
 "$editor" "$work/marks" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Project,print-project,ui-focus:Points,key:N,ui-focus:Project,print-project,ui-click:menu_edit,print-edit,key:Escape,undo,ui-rect:undo,print-project,ui-click:menu_edit,print-edit,key:Escape,redo,ui-rect:undo,print-project,save,ui-rect:undo,print-project,ui-click:menu_edit,print-edit,key:Escape \
     >"$work/log" 2>&1 || fail "the unsaved mark and the Edit menu's labels: $(cat "$work/log")"
 grep -E '^(project|edit menu): ' "$work/log" | sed -E 's/point [0-9]+/point N/' > "$work/marks_seen"
-printf 'project: marks  stem EDIT\nproject: marks *  stem EDIT\nedit menu: Undo: Add point N | Redo\nproject: marks  stem EDIT\nedit menu: Undo | Redo: Add point N\nproject: marks *  stem EDIT\nproject: marks  stem EDIT\nedit menu: Undo: Add point N | Redo\n' | cmp -s - "$work/marks_seen" \
+printf 'project: marks  internal name EDIT\nproject: marks *  internal name EDIT\nedit menu: Undo: Add point N | Redo\nproject: marks  internal name EDIT\nedit menu: Undo | Redo: Add point N\nproject: marks *  internal name EDIT\nproject: marks  internal name EDIT\nedit menu: Undo: Add point N | Redo\n' | cmp -s - "$work/marks_seen" \
     || fail "the Project panel's mark or the Edit menu's labels: $(tr '\n' '|' < "$work/marks_seen")"
 fi
 

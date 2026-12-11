@@ -27,11 +27,11 @@ void package_items(App *a, bool track)
     const bool building = track ? (app_install_busy(a) || car_race_installing(&a->race)) : (app_car_building(a) || app_install_busy(a));
     const char *zip_why = track ? "The game is installing a package: Zip waits for it to finish."
                                 : app_car_building(a) ? "The car is being built" : "The game is installing a package: Zip waits for it to finish.";
-    const char *zip_tip = track ? nullptr : "Make the car from this kit's files: build/piece and build/<id>.zip (save what you changed first)";
+    const char *zip_tip = track ? nullptr : "Make the car from this project's files: build/piece and build/<id>.zip (save what you changed first)";
     if (deliver_item("Zip", track ? "track_build" : "build", !building, zip_why, zip_tip)) app_build(a);
     const char *install_why = track ? (a->zip[0] == '\0' ? "Build first: Install puts the package Build makes in the game's player folder."
                                        : app_install_busy(a) ? "The game is already installing a package."
-                                       : car_race_busy(&a->race) ? "A test drive is running: Install waits for it to end." : nullptr)
+                                       : car_race_busy(&a->race) ? "A drive is running: Install waits for it to end." : nullptr)
                                     : (app_car_building(a) || app_install_busy(a)) ? (app_install_busy(a) ? "The game is installing the package" : "The car is being built") : nullptr;
     if (deliver_item("Install for testing", track ? "track_install" : "install", install_why == nullptr, install_why,
                      track ? nullptr : "Install the last build in the game (Build first)"))

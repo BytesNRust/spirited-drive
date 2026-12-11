@@ -25,7 +25,7 @@ void tweak_list_view(App *a, float total)
     ImGui::TextUnformatted("Edit tweak");
     ImGui::SetWindowFontScale(1.0f);
     ImGui::SameLine();
-    help_marker("A tweak changes one of the game's own cars or tracks: its masks, its colors, its light. It is a folder in the workspace's tweaks/; Open makes it the first time and opens the car or the track with its panels.\nNothing goes into the game until you press Apply to game repo.");
+    help_marker("A tweak changes one of the game's own cars or tracks: its masks, its colors, its light. It is a folder in the workspace's tweaks/; Open makes it the first time and opens the car or the track with its panels.\nNothing goes into the game until you press Deliver > Game repo.");
     const bool cars = a->tweak_list == 1;
     if (ImGui::RadioButton("Car", cars)) a->tweak_list = 1, a->tweak_pick = -1;
     ui_probe("tweak_tab_car");
@@ -128,7 +128,7 @@ void own_popup(App *a)
 // Apply to game repo: what it writes into the repo's data/, with Apply and Cancel (nothing is written before)
 void confirm_popup(App *a)
 {
-    static const char *const NAME = "Apply to game repo";
+    static const char *const NAME = "Deliver > Game repo";
     if (a->tweak_confirm_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     if (!a->tweak_confirm_dialog) {

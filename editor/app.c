@@ -181,7 +181,7 @@ int app_race(App *a, int photo)
     if (a->dash.active) return set_status(a, "wait for the dash photos, or stop them"), 0;
     const RaceTrack *track = car_race_track(a->race_track);
     const ExportCar *car = car_race_original_of(&a->car);
-    if (track == NULL || car == NULL) return set_status(a, "Test drive is for the game's own cars: open one from Edit tweak"), 0;
+    if (track == NULL || car == NULL) return set_status(a, "Drive is for the game's own cars: open one from Edit tweak"), 0;
     RaceLook look;
     const char *masks_of = app_race_look(a, car, &look);
     if (a->race_mod[0] != '\0') {   // an installed track: the window's race only (the photo is of the game's own tracks), on the folder the scan finds it in now
@@ -876,7 +876,7 @@ int app_install(App *a)
         return 0;
     }
     if (install_job_busy(&a->install)) return set_status(a, "install: one is running already"), 0;
-    if (car_race_busy(&a->race)) return set_status(a, "install: a test drive is running: wait for it to end, or press Stop"), 0;
+    if (car_race_busy(&a->race)) return set_status(a, "install: a drive is running: wait for it to end, or press Stop"), 0;
     char why[APP_MSG];
     if (!install_job_start(&a->install, a->game, a->zip, a->user, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "install failed: %s", why);

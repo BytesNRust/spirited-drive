@@ -109,7 +109,7 @@ void drive_row(App *a)
 {
     LightUi &ui = a->light;
     const bool running = app_light_drive_running(a);
-    if (ImGui::Button(running ? "Stop test drive" : "Test drive")) {
+    if (ImGui::Button(running ? "Stop drive" : "Drive")) {
         if (running) app_light_drive_stop(a);
         else app_light_drive(a);
     }
@@ -127,10 +127,10 @@ void drive_row(App *a)
     }
     ui_probe("weather_combo");
     ImGui::SameLine();
-    help_marker("Test drive opens the game in a window of its own on this track, time of day and node, with the car standing there. Every change here reaches it within a second, "
+    help_marker("Drive opens the game in a window of its own on this track, time of day and node, with the car standing there. Every change here reaches it within a second, "
                 "without Save, and it restarts when you change the track, the time, the node or the weather. In the game's window: the + cross shows what the mouse points at, "
                 "F10 holds the car or lets it go, F11 copies a brightness line for the node. The photo waits while it runs.");
-    if (running) ImGui::TextDisabled("test drive running: %s, %s, node %u, %s", ui.drive.track, light_ui_time_name(ui.time), ui.drive.node, light_drive_weather_name(ui.drive.weather));
+    if (running) ImGui::TextDisabled("drive running: %s, %s, node %u, %s", ui.drive.track, light_ui_time_name(ui.time), ui.drive.node, light_drive_weather_name(ui.drive.weather));
 }
 
 void file_buttons(App *a)

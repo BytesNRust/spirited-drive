@@ -460,7 +460,7 @@ void toolbar(App *a)
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("The body's shine as the race draws it, where the masks say paint or shine (matte texels stay as they are).\n"
                           "Its tones are taken from the car's own colours; in a race, from the screen's.%s",
-                          g.envmap[0] != '\0' ? "\nThe kit's car_envmap.png is the sky it reflects." : "");
+                          g.envmap[0] != '\0' ? "\nThe project's car_envmap.png is the sky it reflects." : "");
     ImGui::SameLine();
     static const char *const WHEELS[] = { "Still", "Slow", "Fast" };
     ImGui::TextUnformatted("Wheels");

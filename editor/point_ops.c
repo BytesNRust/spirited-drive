@@ -146,7 +146,7 @@ void pts_end_gap_text(EndGap g, int nodes, char *out, size_t cap)
     char turn[16];
     track_trace_turn_text(g.turn_deg, turn, sizeof turn);
     if (g.gap_m < PTS_CLOSE_NOTE_M && nodes > 0)
-        snprintf(out, cap, "end: %.1f m and %s from the start; a circuit needs 512 or 1024 nodes, this road has %d", g.gap_m, turn, nodes);
+        snprintf(out, cap, "end: %.1f m and %s from the start; a circuit needs 512 or 1024 points, this road has %d", g.gap_m, turn, nodes);
     else
         snprintf(out, cap, "end: %.1f m and %s from the start", g.gap_m, turn);
 }

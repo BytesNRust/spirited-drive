@@ -73,7 +73,7 @@ void drive_panel(App *a)
     if (ImGui::Begin(PANEL_DRIVE)) {
         const bool busy = car_race_busy(&a->race);
         ImGui::BeginDisabled(busy || app_install_busy(a));   // nor while Install writes the player folder
-        if (ImGui::Button("Test drive")) {
+        if (ImGui::Button("Drive")) {
             refused[0] = '\0';
             if (!app_test_drive(a)) snprintf(refused, sizeof refused, "%s", a->status);
             snprintf(refused_dir, sizeof refused_dir, "%s", a->dir);
@@ -84,7 +84,7 @@ void drive_panel(App *a)
         if (ImGui::Button("Stop")) app_race_stop(a);
         ImGui::EndDisabled();
         ImGui::SameLine();
-        help_marker("Test drive builds the track, installs it into a scratch player folder (yours and its mods are not touched) and runs the game on it in its "
+        help_marker("Drive builds the track, installs it into a scratch player folder (yours and its mods are not touched) and runs the game on it in its "
                     "window: a time trial with the car picked here. A track with red problems, or too short for a stage, is not run: Problems says why. "
                     "Close the game's window or press Stop to end it.");
         ImGui::BeginDisabled(busy || app_install_busy(a));   // the buttons first, the car under them: the tab is narrow at 960 x 600
@@ -159,7 +159,7 @@ void dialog_car_combo(App *a)
 
 void drive_dialog(App *a)
 {
-    static const char *const NAME = "Test drive##drivedialog";   // not "Drive": that is the panel's window
+    static const char *const NAME = "Drive##drivedialog";   // ##drivedialog: the panel's window is also called Drive
     if (a->drive_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     if (!a->drive_dialog) {
@@ -183,7 +183,7 @@ void drive_dialog(App *a)
     if (app_drive_tested(a)) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Tested: this build was driven to its end");
     state_line(a, "");
     ImGui::BeginDisabled(busy);
-    if (ImGui::Button("Test drive")) app_drive_start(a);
+    if (ImGui::Button("Drive")) app_drive_start(a);
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(!busy);

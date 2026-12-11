@@ -46,7 +46,7 @@ void game_offer_row(App *a)
 {
     if (!app_game_offer(a)) return;
     ImGui::Dummy(ImVec2(0, 8));
-    ImGui::TextWrapped("Where is the game? Studio runs it for the test drives and reads its files.");
+    ImGui::TextWrapped("Where is the game? Studio runs it for the drives and reads its files.");
     if (ImGui::Button("Locate game...")) locate_game(a);
     ui_probe("locate_game");
     ImGui::SameLine();
@@ -72,7 +72,7 @@ void settings_popup(App *a)
     if (ImGui::SmallButton("Locate...##game")) locate_game(a);
     ui_probe("settings_game");
     ImGui::SameLine();
-    help_marker("Spirited Drive's app: Studio runs it for the test drives, the photos and Install.");
+    help_marker("Spirited Drive's app: Studio runs it for the drives, the photos and Install.");
     value_line("Workspace", a->workspace, "none");
     ImGui::SameLine();
     if (ImGui::SmallButton("Choose...##workspace")) app_workspace_pick(a);
@@ -88,7 +88,7 @@ void settings_popup(App *a)
     if (ImGui::SmallButton("Clear##repo")) app_repo_data_set(a, "");
     ImGui::EndDisabled();
     ImGui::SameLine();
-    help_marker("The game repo's data/ folder: where Apply to game repo writes a tweak (the colors go into core/formats/car_paint.c beside it). Nothing is committed. Apply asks for it the first time.");
+    help_marker("The game repo's data/ folder: where Deliver > Game repo writes a tweak (the colors go into core/formats/car_paint.c beside it). Nothing is committed. Apply asks for it the first time.");
     if (a->status[0] != '\0') {
         ImGui::Spacing();
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));

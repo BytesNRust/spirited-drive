@@ -32,7 +32,7 @@ int original_track_trace(const uint8_t *data, size_t size, int stride, Trace *ou
     if (tri_open(&tri, data, size) != TRI_OK) return fail(why, why_cap, "the track's file does not open");
     const uint32_t last = tri.node_count;   /* the closing node's index */
     const int count = (int)(last / (uint32_t)stride) + 1 + ((last % (uint32_t)stride) != 0);
-    if (count < TRACE_POINTS_MIN || count > PROJECT_POINTS_MAX) return fail(why, why_cap, "the track has too many or too few nodes for a trace");
+    if (count < TRACE_POINTS_MIN || count > PROJECT_POINTS_MAX) return fail(why, why_cap, "the track has too many or too few points for a trace");
     out->points = calloc((size_t)count, sizeof *out->points);
     out->keys = calloc((size_t)count * 2, sizeof *out->keys);
     out->count = 0, out->key_count = 0, out->key_cap = count * 2;
@@ -44,7 +44,7 @@ int original_track_trace(const uint8_t *data, size_t size, int stride, Trace *ou
     for (uint32_t i = 0;; i += (uint32_t)stride) {
         if (i > last) i = last;
         TriNode n;
-        if (tri_node(&tri, i, &n) != TRI_OK) return free(out->points), free(out->keys), out->points = NULL, out->keys = NULL, fail(why, why_cap, "a node does not read");
+        if (tri_node(&tri, i, &n) != TRI_OK) return free(out->points), free(out->keys), out->points = NULL, out->keys = NULL, fail(why, why_cap, "a point does not read");
         TracePoint *p = &out->points[out->count];
         p->x = n.position.x / 65536.0, p->z = n.position.z / 65536.0;
         p->h = floor((n.position.y - first.position.y) / 65536.0 / TRACE_HEIGHT_STEP_M + 0.5) * TRACE_HEIGHT_STEP_M;
