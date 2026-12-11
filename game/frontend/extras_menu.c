@@ -102,7 +102,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Unlock Level", "Car Colours",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
-    "Start Screen", "Intro video", "Card badges (track, car)", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
+    "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */
@@ -112,7 +112,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     NULL, "extra_liveries",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "follow_camera", "difficulty",
-    "start", "no_movies", "card_badges", NULL, NULL, NULL, "update_check", NULL
+    "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
 /* a switch's field, NULL for the rows with more than two values (Unlock, Start) */
@@ -127,7 +127,7 @@ static int *flag_of(PortExtras *e, int page, int row)
     int *const p2[ROWS_P2] = { NULL /* Speed units */, &e->no_assists, &e->bumper_mirror, &e->bumper_radar,
                                &e->replay_cameras, &e->car_markers, &e->stats_overlay, NULL /* Dash box */, &e->follow_camera, NULL /* Difficulty */ };
     if (page == 1) return p2[row];
-    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->card_badges, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
+    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->card_badges, &e->pad_keyboard, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
                                NULL /* Restore: an action */, NULL /* Statistics: three values */, NULL /* New usage ID: an action */ };
     return p3[row];
 }
@@ -237,14 +237,14 @@ static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16]
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
-/* port (owner 2026-12-09): page 3's Miscellaneous is three groups, Start Screen / Intro video / Card badges, then Open the log folder / Star us on
+/* port (owner 2026-12-09): page 3's Miscellaneous is three groups, Start Screen / Intro video / Card badges / On-screen keyboard, then Open the log folder / Star us on
  * GitHub, then Restore profile defaults; "Updates and statistics" has a small line under each of its two rows (the one under Statistics, the one
  * under New usage ID: the ID, or a warning). Each is a line of the pitch left blank: only room on the screen, never a row: Up / Down step over
  * them and the pointer finds no band there. -1: none. */
 enum { BLANKS = 4 };
 static const int BLANK_AFTER[EXTRAS_PAGES][BLANKS] = {
     { -1, -1, -1, -1 }, { -1, -1, -1, -1 },
-    { ROW_CARD_BADGES - ROW_FIRST_P3, ROW_STAR - ROW_FIRST_P3, ROW_STATISTICS - ROW_FIRST_P3, ROW_USAGE_ID - ROW_FIRST_P3 } };
+    { ROW_PAD_KEYBOARD - ROW_FIRST_P3, ROW_STAR - ROW_FIRST_P3, ROW_STATISTICS - ROW_FIRST_P3, ROW_USAGE_ID - ROW_FIRST_P3 } };
 static int blanks_before(int page, int row)
 {
     int n = 0;

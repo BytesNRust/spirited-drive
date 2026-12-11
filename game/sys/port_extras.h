@@ -64,6 +64,8 @@ typedef struct {
     int update_check;   /* 0/1: THE switch for the update check (one request to our API at start, platform/update.h) and the three anonymous one-shot counters (port_stats.h); On; the EXTRAS row reads "Updates and statistics". Last, after rally_gravel. */
     int card_badges;    /* 0/1: Restomod's cards in Control Central carry what the player set (the track card's words, the car card's ABS / TC /
                          * colour badges); Customize Game's Card badges. On. Last, after update_check. */
+    int pad_keyboard;   /* 0/1: the on-screen keyboard (the name box's, the chat's, the address boxes') opens when the last input was a pad's; Customize Game's
+                         * On-screen keyboard. On. Off: no keyboard shows, the typed keys and the pad's menu-button fallback work as before. Last, after card_badges. */
 } PortExtras;
 
 /* the player's paint choice for `car` as the mode's file has it (PAINT_OWN for a car without a slot), and its write back: false

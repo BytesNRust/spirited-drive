@@ -25,6 +25,9 @@ typedef struct {
 PadKbGeom padkb_geom(const PadKb *k);
 /* the top left of a cell */
 void padkb_cell_pos(const PadKbGeom *g, int col, int row, int *x, int *y);
+/* where a text's pen goes along one axis of a cell `room` pixels long so the text's ink (its first and last pixel from the pen) and its
+ * `shadow` pixels beyond the last stand in the middle of it; the pen's offset from the cell's start */
+int padkb_ink_pen(int room, int ink_first, int ink_last, int shadow);
 /* the footer's line: the buttons and what they do, by mode */
 const char *padkb_footer(PadKbMode mode);
 

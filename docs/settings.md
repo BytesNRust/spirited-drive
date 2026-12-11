@@ -161,6 +161,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `follow_camera` | 0 | 0 | page 2: 360 Camera | every camera follows the car's heading, the road behind drawn | 0 / 0 / 1 |
 | `difficulty` | 1 | 1 | page 2: Difficulty | 0 Easy, 1 Original, 2 Hard (rivals, police and traffic together) | not set |
 | `card_badges` | 1 | 1 | page 3: Card badges (track, car) | Restomod only: On (the default) puts the track card's words (laps, weather, time of day, way round) and the car card's ABS OFF / TC ON / colour badges on Control Central's cards; Off hides all of them. Stock and Restored never draw them | 1 |
+| `pad_keyboard` | 1 | 1 | page 3: On-screen keyboard | On (the default): when the last input was a gamepad's, the name box, the chat and the address boxes show a keyboard to type with the pad. Off: none is shown; the keyboard's own keys and the pad's menu button work as before | not set |
 | `start` | `game_mode` | `game_mode` | page 3: Start Screen | `game_mode`, `network`, `central` | not set |
 | `no_movies` | 0 | 0 | page 3: Intro video (inverted) | | not set |
 | `update_check` | 1 | not applicable | page 3: Updates and statistics | the update check and the anonymous counters; each sends the version and the system (macOS, Windows, Linux), the API works out the country from the connection and keeps only daily totals | not set |

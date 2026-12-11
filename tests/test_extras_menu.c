@@ -395,7 +395,7 @@ static void test_page_three_is_miscellaneous(void)
     int n = keys_to_row(keys, ROW_FIRST_P3);
     n = downs(keys, n, ROWS_P3);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROWS_P3, 8);
+    CHECK_EQ_INT(ROWS_P3, 9);
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Miscellaneous"));
@@ -676,7 +676,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = downs(keys, n, downs_to_done(ROW_FOLLOW_CAMERA));
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 10);   /* before Difficulty, the last row of In-race options, and page 3's eight */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 11);   /* before Difficulty, the last row of In-race options, and page 3's nine */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -691,6 +691,34 @@ static void test_follow_camera_row_toggles_and_saves(void)
     run(&again, keys, n);
     CHECK_EQ_INT(again.e.follow_camera, 0);
     CHECK_EQ_INT(again.fake.saved.follow_camera, 0);
+}
+
+/* port: On-screen keyboard, Miscellaneous' row after Card badges: On to start with, Enter turns it off and Done saves it; Escape puts it back */
+static void test_on_screen_keyboard_row_toggles_saves_and_escapes(void)
+{
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_PAD_KEYBOARD);
+    keys[n++] = ENTER;
+    n = downs(keys, n, downs_to_done(ROW_PAD_KEYBOARD));
+    keys[n++] = ENTER;
+    CHECK_EQ_INT(ROW_PAD_KEYBOARD, ROW_CARD_BADGES + 1);
+    setup(&r);
+    r.e.pad_keyboard = 1;
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.e.pad_keyboard, 0);
+    CHECK_EQ_INT(r.fake.saved.pad_keyboard, 0);
+    CHECK(shown(&r.fake, "On-screen keyboard"));
+
+    Rig esc;
+    int ekeys[48] = {0};
+    int m = keys_to_row(ekeys, ROW_PAD_KEYBOARD);
+    ekeys[m++] = SPACE, ekeys[m++] = ESCAPE;
+    setup(&esc);
+    esc.e.pad_keyboard = 1;
+    run(&esc, ekeys, m);
+    CHECK_EQ_INT(esc.e.pad_keyboard, 1);
+    CHECK_EQ_INT(esc.fake.saves, 0);
 }
 
 /* port (owner 2026-12-06): Card badges, Miscellaneous' third row: On to start with, Enter turns it off and Done saves it, another Enter on again;
@@ -971,6 +999,7 @@ int main(void)
     test_follow_camera_row_toggles_and_saves();
     test_follow_camera_row_escape_restores();
     test_card_badges_row_toggles_saves_and_escapes();
+    test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();
