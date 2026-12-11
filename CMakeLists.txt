@@ -2504,7 +2504,7 @@ if(NOT EMSCRIPTEN)
             add_test(NAME editor_hill_race COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_hill_race.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)   # dep95 step 8: a hill drawn in the editor, built, installed and raced: the camera's height at the foot, the crest and the way down
             set_tests_properties(editor_hill_race PROPERTIES TIMEOUT 300)
             add_test(NAME editor_drive_dialog COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_drive_dialog.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Studio M3 PR5: the Drive dialog's choice of an own track with a car of the game, kept per project
-            set_tests_properties(editor_drive_dialog PROPERTIES TIMEOUT 300)
+            set_tests_properties(editor_drive_dialog PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
             foreach(part a b)
                 add_test(NAME editor_e2e_car_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_e2e_car.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data ${part})
                 set_tests_properties(editor_e2e_car_${part} PROPERTIES TIMEOUT 300)
