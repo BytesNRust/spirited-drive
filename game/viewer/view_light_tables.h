@@ -7,4 +7,6 @@
 #include <stdint.h>
 
 void light_tables_prepare(const TrackArt *art);
+/* race load: make the first frames' tables now (base, tones, lamps) so the first draw does not pay for them; draws nothing */
+void light_tables_prime(const TrackArt *art);
 #endif

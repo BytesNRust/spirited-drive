@@ -230,6 +230,31 @@ static const uint8_t (*lamp_add_get(const float rgb[3], int bucket, int steps, i
     return cache[slot].tables[0];
 }
 
+/* at race load (light_tables_prime): the tables the first frames ask for, made now so no frame pays for them. The same builders with the same inputs as the lazy path, so the pictures are the same:
+ * every tone's road, tunnel and unlit sets, and each lamp colour (as a polygon under only that lamp reads it) at every strength bucket, as many steps as `steps` */
+void tone_lamp_tables_prime(int steps)
+{
+    if (light_effects == NULL) return;
+    for (int id = 0; id < light_effects->tone_count; id++) {
+        (void)tone_get(id, 0);
+        (void)tone_get(id, 1);
+        (void)tone_get_unlit(id);
+    }
+    int open_done = 0, tunnel_done = 0;
+    for (int i = 0; i < light_effects->lamp_n; i++) {
+        const TrackNodeLightLamp *const l = &light_effects->lamps[i];
+        float top = l->rgb[0] > l->rgb[1] ? l->rgb[0] : l->rgb[1];
+        top = top > l->rgb[2] ? top : l->rgb[2];
+        if (top <= 0.0f) continue;
+        const float mean[3] = { l->rgb[0] / top, l->rgb[1] / top, l->rgb[2] / top };
+        for (int b = 0; b < LAMP_BUCKETS; b++) {
+            if (l->tunnel ? tunnel_done >= TUNNEL_LAMP_CACHE : open_done >= LAMP_CACHE) break;
+            (void)lamp_add_get(mean, b, steps, l->tunnel != 0);
+            if (l->tunnel) tunnel_done++; else open_done++;
+        }
+    }
+}
+
 /* port (`lamp`): the heat of the lamps at the polygon being drawn's four corners (the sum of their falloffs at each corner's place in the world, 0 none; a bucket's share of 1), and the step tables of the lamps'
  * colour at the strength the polygon's strongest corner takes (as many as its hottest corner reaches). 0 when no lamp reaches it, or it is a tunnel's or a tone's: those keep their own tables. The light then
  * grades per pixel through the steps as the heat does between the corners. */

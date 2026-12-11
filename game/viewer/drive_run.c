@@ -8,6 +8,7 @@
 #include "viewer/track_viewer.h"
 #include "viewer/drive_session.h"
 #include "viewer/drive_light.h"
+#include "viewer/view_light_tables.h"
 #include "game/gfx/blit.h"
 #include "game/sys/fixed_math.h"
 #include "game/race/ai_lanes.h"
@@ -286,6 +287,7 @@ static void run_queue_prime(void *ctx, InputQueue *q)
     DriveRun *r = ctx;
     input_queue_prime(q, drive_sim.race.unknown_4fb7d4, r->w->wait_ticks, &r->store_clock, &r->w->replay_due);
     if (drive_link_on) r->w->replay_due = clock_frames(r->w->replay_due);
+    light_tables_prime(&r->t->art);   /* the first frames' light tables now (the palette is final: the grey entry is written), not inside the first frame */
 }
 /* 00410250: a local game has no links and sends nothing, a link race through the link; 004fbb0c taken as 1 in a
  * local game, as drive_input does */
