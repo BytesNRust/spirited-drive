@@ -6,6 +6,7 @@
 #include "game/frontend/addr_box.h"
 #include "game/frontend/ea_lib.h"
 #include "game/frontend/net_texts.h"
+#include "game/frontend/pad_keyboard_glue.h"
 #include "game/frontend/pad_keyboard_input.h"
 #include "game/frontend/edition_name_box.h"
 #include "game/frontend/menu_audio.h"
@@ -164,7 +165,7 @@ static uint32_t typed(void *ctx)
 static size_t clipboard(void *ctx, char *out, size_t n) { (void)ctx; return platform_get_clipboard_text(out, n); }
 
 /* port (pad-only play): the pad keyboard under the box when the last input was a pad's, read from the first gamepad */
-static int pad_active(void *ctx) { (void)ctx; return platform_last_input_pad(); }
+static int pad_active(void *ctx) { (void)ctx; return platform_last_input_pad() && pad_kb_glue_enabled(); }
 static uint32_t pad_mask(void *ctx)
 {
     (void)ctx;

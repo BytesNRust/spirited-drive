@@ -22,6 +22,11 @@ void padkb_cell_pos(const PadKbGeom *g, int col, int row, int *x, int *y)
     *y = g->grid_y + row * PADKB_CELL_H;
 }
 
+int padkb_ink_pen(int room, int ink_first, int ink_last, int shadow)
+{
+    return (room - (ink_last - ink_first + 1 + shadow)) / 2 - ink_first;
+}
+
 const char *padkb_footer(PadKbMode mode)
 {
     (void)mode;

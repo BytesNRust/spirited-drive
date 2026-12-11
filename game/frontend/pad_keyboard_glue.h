@@ -7,7 +7,8 @@
 
 #include <stdint.h>
 
-int pad_kb_glue_active(void *ctx);
+int pad_kb_glue_enabled(void);   /* Customize Game's On-screen keyboard (port_extras.h's pad_keyboard) */
+int pad_kb_glue_active(void *ctx);   /* a pad was the last input and the keyboard is switched on */
 uint32_t pad_kb_glue_mask(void *ctx);   /* the first gamepad's, a PADKB_PAD_ mask */
 uint32_t pad_kb_glue_now(void *ctx);
 void pad_kb_glue_draw(void *ctx, const PadKb *kb);

@@ -16,6 +16,8 @@ typedef struct {
     int polls, reads;
     uint32_t mask[STEPS];  /* the pad keyboard's mask at its poll i */
     int masks, drawn, active;
+    int32_t style_now;  /* the text style selected as the fake keeps it */
+    int off_style;      /* names drawn in a style other than the field's yellow (1) */
 } Fake;
 
 static int32_t width(void *c, const char *t) { (void)c; return (int32_t)strlen(t) * 8; }
@@ -27,8 +29,13 @@ static void grab(void *c, int32_t s, int32_t x, int32_t y) { (void)c, (void)s, (
 static void blit(void *c, int32_t s, int32_t x, int32_t y) { (void)c, (void)s, (void)x, (void)y; }
 static void blit_own(void *c, int32_t s) { (void)c, (void)s; }
 static void show(void *c, int32_t s, int32_t x, int32_t y) { (void)c, (void)s, (void)x, (void)y; }
-static void style(void *c, int32_t s) { (void)c, (void)s; }
-static void shadowed(void *c, const char *t, int32_t x, int32_t y) { (void)c, (void)t, (void)x, (void)y; }
+static void style(void *c, int32_t s) { ((Fake *)c)->style_now = s; }
+static void shadowed(void *c, const char *t, int32_t x, int32_t y)
+{
+    Fake *f = c;
+    (void)t, (void)x, (void)y;
+    if (f->style_now != 1) f->off_style++;
+}
 static int32_t pending(void *c) { (void)c; return 0; }
 static int32_t buttons(void *c) { (void)c; return 0; }
 static int32_t ticks(void *c) { (void)c; return 20; }
@@ -65,7 +72,12 @@ static uint32_t kb_mask(void *c)
     return m;
 }
 static uint32_t kb_now(void *c) { (void)c; return 1000; }
-static void kb_draw(void *c, const PadKb *k) { (void)k; ((Fake *)c)->drawn++; }
+static void kb_draw(void *c, const PadKb *k)
+{
+    (void)k;
+    ((Fake *)c)->drawn++;
+    ((Fake *)c)->style_now = 4;   /* the keyboard's footer leaves the dim style selected, as the glue's does */
+}
 static const TextEntryPadKb KB = { kb_active, kb_mask, kb_now, kb_draw };
 
 static int32_t run_kb(Fake *f, char *text)
@@ -146,6 +158,7 @@ int main(void)
     CHECK_EQ_INT(run_kb(&f, text), 1);
     CHECK_EQ_INT((int)strlen(text), 1);
     CHECK(f.drawn > 0);
+    CHECK_EQ_INT(f.off_style, 0);   /* the name stays yellow with the keyboard up */
 
     /* a name that is there opens on OK: the accept button alone takes it as it is */
     memset(&f, 0, sizeof f);

@@ -14,6 +14,8 @@ static void settle(TextEntryState *st, const TextEntryOps *o)
     }
 }
 
+enum { FIELD_STYLE = 1 };   /* the name's text style: yellow */
+
 /* The box drawn over the screen under it, the music served between the steps; after an edit (blinking 0) the
  * screen is put before the pointer is hidden, while blinking after, and the cursor taken away (blinking 2) serves
  * the music once more before the flip. */
@@ -24,6 +26,7 @@ static void put(const TextEntryOps *o, const TextEntryState *st, int32_t box, in
     o->music(o->ctx);
     o->blit(o->ctx, o->picture_shape(o->ctx, under), 0, 0);
     o->music(o->ctx);
+    o->text_select(o->ctx, FIELD_STYLE);   /* port: the pad keyboard's footer leaves its own style selected: the name stays yellow, as the original's */
     o->text_shadowed(o->ctx, text, x, 0);
     o->music(o->ctx);
     o->select_default(o->ctx);
@@ -89,7 +92,7 @@ static int umlaut(int16_t k)
 int32_t text_entry_edit(char *text, int32_t max, int32_t x, int32_t y, int32_t free_text, int german,
                         TextEntryState *st, const TextEntryOps *ops)
 {
-    enum { H = 0x23, STEP = 30, MARGIN = 5, FULL = 0x1b8, BLINK = 0xf, STYLE = 1 };
+    enum { H = 0x23, STEP = 30, MARGIN = 5, FULL = 0x1b8, BLINK = 0xf, STYLE = FIELD_STYLE };
     char typed[TEXT_ENTRY_TYPED] = { 0 };
     char cursor[TEXT_ENTRY_TYPED + 2];
     const int16_t most = (int16_t)max;

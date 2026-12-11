@@ -133,8 +133,19 @@ static void test_the_legend_given_replaces_the_default_footer(void)
     CHECK(strcmp(draw(PADKB_NAME, 0).foot, padkb_footer(PADKB_NAME)) == 0);   /* none given: the default */
 }
 
+static void test_the_ink_is_centred_in_the_cell_with_its_shadow(void)
+{
+    /* ink columns 3..12 and a 2 px shadow take 12 of 46: 17 free each side, the pen 14 in */
+    CHECK_EQ_INT(padkb_ink_pen(46, 3, 12, 2), 14);
+    /* the ink then spans 17 .. 26 + 2 shadow: 17 blank before, 17 after */
+    const int pen = padkb_ink_pen(46, 3, 12, 2);
+    CHECK_EQ_INT(pen + 3, 46 - (pen + 12 + 2) - 1);
+    CHECK_EQ_INT(padkb_ink_pen(24, 4, 17, 2), 0);
+}
+
 int main(void)
 {
+    test_the_ink_is_centred_in_the_cell_with_its_shadow();
     test_the_legend_given_replaces_the_default_footer();
     test_every_mode_fits_the_screen_under_the_name_box_and_is_centred();
     test_the_footer_stands_clear_of_the_last_row_of_keys_in_every_mode();
