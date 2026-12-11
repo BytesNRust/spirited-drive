@@ -476,6 +476,9 @@ static void test_nearest_with_holes(void)
         }
         CHECK_EQ_INT(wrong, 0);
     }
+    memset(usable, 1, sizeof usable);
+    usable[0xfe] = usable[0xff] = 0;
+    palette_usable_set(usable);
 }
 
 /* port: an entry the searches cannot pick (the exe's brake lamp, written by the race) moving does not make the nearest map again: it is made of the usable
