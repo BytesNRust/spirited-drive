@@ -5,8 +5,8 @@
 #include "game/sys/video.h"
 #include "test.h"
 
-static int presents, redraw_flag;   /* the frames presented; the window's need of its picture again */
-void platform_present(const uint8_t *pixels, const PlatformColor palette[256]) { (void)pixels, (void)palette; presents++; }
+static int presents, redraw_flag, last_red;   /* the frames presented; the window's need of its picture again */
+void platform_present(const uint8_t *pixels, const PlatformColor palette[256]) { (void)pixels; last_red = palette[1].r; presents++; }
 bool platform_take_redraw(void)
 {
     const bool wanted = redraw_flag != 0;
@@ -190,6 +190,21 @@ static void test_an_exposed_window_gets_the_picture_again(void)
     CHECK_EQ_INT(presents, before + 1);    /* once for the event */
 }
 
+/* a movie's key frame: the palette is staged, then the one flip shows the picture with it (the old order showed it a refresh with the last key frame's colours) */
+static void test_a_staged_palette_is_not_presented_and_the_flip_has_it(void)
+{
+    uint8_t rgb[768] = { 0 }, back[768];
+    rgb[3] = 200;   /* colour 1's red */
+    const int before = presents;
+    video_stage_palette(0, 256, rgb);
+    CHECK_EQ_INT(presents, before);
+    video_get_palette(back);
+    CHECK_EQ_INT(back[3], 200);
+    video_flip();
+    CHECK_EQ_INT(presents, before + 1);
+    CHECK_EQ_INT(last_red, 200);
+}
+
 int main(void)
 {
     if (!video_init()) return 1;
@@ -203,6 +218,7 @@ int main(void)
     test_a_partial_fade_out_is_not_dark();
     test_a_tap_does_not_outlast_the_screen_fade();
     test_the_quick_fades();
+    test_a_staged_palette_is_not_presented_and_the_flip_has_it();
     video_select_target(NULL, 0, 0);
     video_shutdown();
     {   /* a late EXPOSED after the video is gone: nothing to present, no crash */
