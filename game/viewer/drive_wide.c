@@ -11,6 +11,7 @@
 #include "viewer/drive_light.h"
 #include "viewer/dash_box.h"
 #include "game/sys/bands.h"
+#include "platform/platform.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
@@ -863,10 +864,24 @@ static int car_distance_wanted(void)
     return !(v != NULL && v[0] == '0' && v[1] == '\0');
 }
 
+/* port: the log says how the race renders at its start and again when the scale or the threads change (the stats lines
+ * alone cannot tell a 2x frame from a 1x one) */
+static void log_render_setup(void)
+{
+    static int last_scale, last_threads = -2;
+    const int threads = bands_threads();
+    if (drive_wide.scale == last_scale && threads == last_threads) return;
+    last_scale = drive_wide.scale, last_threads = threads;
+    char text[96];
+    bands_setup_text(text, sizeof text, drive_wide.scale, threads, platform_cpu_count());
+    port_log("%s\n", text);
+}
+
 void drive_wide_size(int width)
 {
     drive_wide.width = width;
     drive_wide.scale = scale_off ? 1 : port_render_scale();
+    log_render_setup();
     car_draw_set_distance_scale(car_distance_wanted() ? drive_wide.scale : 1);   /* port: cars drawn as far as the scale shows them */
     car_draw_follow_profile(port_settings_profile(), 0);   /* port: Restomod's cars are never the low model (no pop-in); Stock and Restored keep the exe's switch (the cut is set each frame) */
     drive_mirror_widen(&drive_hud.mirror, width > SCREEN_W);

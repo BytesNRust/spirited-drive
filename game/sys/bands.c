@@ -2,6 +2,7 @@
 
 #include "platform/platform.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -59,6 +60,12 @@ int bands_resolve(int configured)
 void bands_apply(int configured)
 {
     bands_set_threads(bands_resolve(configured));
+}
+
+int bands_setup_text(char *out, size_t cap, int scale, int threads, int cpus)
+{
+    if (threads > 0) return snprintf(out, cap, "render: scale %dx, threads %d (%d logical cpus)", scale, threads, cpus);
+    return snprintf(out, cap, "render: scale %dx, threads off (%d logical cpus)", scale, cpus);
 }
 
 typedef struct {

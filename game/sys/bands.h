@@ -12,6 +12,8 @@
 #define BANDS_THREAD_LOCAL __thread
 #endif
 
+#include <stddef.h>
+
 /* The threads the stages use: TNFS_BANDS = 0 none (the plain path), n >= 1 that many (1: the band code on one
  * thread), "auto" the logical cores (at most 8). Read once. */
 int bands_threads(void);
@@ -23,6 +25,8 @@ void bands_set_threads(int threads);
 int bands_resolve(int configured);
 /* Takes it as the threads the stages use. */
 void bands_apply(int configured);
+/* The log line of how a race renders: "render: scale 2x, threads 4 (4 logical cpus)", "threads off" when none. */
+int bands_setup_text(char *out, size_t cap, int scale, int threads, int cpus);
 
 /* Calls fn(ctx, top, bottom) over [top, bottom) split into bands on bands_threads() threads, or once over the whole
  * range when that is 0. Bands cover the range exactly, in no defined order; fn must write only its rows. */

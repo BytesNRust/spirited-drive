@@ -183,6 +183,15 @@ static void test_applying_the_setting(void)
     bands_set_threads(-1);
 }
 
+static void test_setup_text(void)
+{
+    char t[96];
+    bands_setup_text(t, sizeof t, 2, 4, 4);
+    CHECK(strcmp(t, "render: scale 2x, threads 4 (4 logical cpus)") == 0);
+    bands_setup_text(t, sizeof t, 1, 0, 8);
+    CHECK(strcmp(t, "render: scale 1x, threads off (8 logical cpus)") == 0);
+}
+
 int main(void)
 {
     CHECK(platform_cpu_count() >= 1);
@@ -194,6 +203,7 @@ int main(void)
     test_palette_to_xrgb_pitch();
     test_the_environment_wins_over_the_setting();
     test_applying_the_setting();
+    test_setup_text();
     platform_shutdown();
     return TEST_REPORT();
 }
