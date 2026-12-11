@@ -209,6 +209,20 @@ static void test_key_lines_are_detail(void)
     port_log_set_verbose(was);
 }
 
+/* a movie's pictures are scaled to the window smoothly (linear), the menus' and the race's stay nearest; a movie that ends gives the texture back */
+static void test_movie_is_scaled_linear(void)
+{
+    PlatformConfig config = { 64, 48, "test", 0, 0, PLATFORM_REFRESH_AUTO };
+    CHECK(platform_init(&config));
+    SDL_ScaleMode mode = SDL_SCALEMODE_INVALID;
+    CHECK(SDL_GetTextureScaleMode(sdl3_texture, &mode) && mode == SDL_SCALEMODE_NEAREST);
+    platform_movie_pacing(1);
+    CHECK(SDL_GetTextureScaleMode(sdl3_texture, &mode) && mode == SDL_SCALEMODE_LINEAR);
+    platform_movie_pacing(0);
+    CHECK(SDL_GetTextureScaleMode(sdl3_texture, &mode) && mode == SDL_SCALEMODE_NEAREST);
+    platform_shutdown();
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -224,5 +238,6 @@ int main(void)
     test_auto_rate();
     test_race_frames();
     test_key_lines_are_detail();
+    test_movie_is_scaled_linear();
     return TEST_REPORT();
 }
