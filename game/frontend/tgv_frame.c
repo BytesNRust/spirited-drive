@@ -121,13 +121,10 @@ static int moves_inside(const TgvState *s, int32_t cols, int32_t rows)
     return 1;
 }
 
-/* 0048e308 */
-int tgv_frame(TgvState *s, const uint8_t *frame, size_t size)
+/* the frame's decode, the two pictures already swapped (tgv_frame) */
+static int frame_decode(TgvState *s, const uint8_t *frame, size_t size)
 {
-    if (size < AT_DATA) return 0;
     const int32_t w = s->width, h = s->height;
-    uint8_t *const swap = s->shape;
-    s->shape = s->previous, s->previous = swap;
     s->moves = (int32_t)u16_at(frame + AT_A), s->copies = (int32_t)u16_at(frame + AT_B);
     s->twos = (int32_t)u16_at(frame + AT_C), s->code_bits = (int32_t)u16_at(frame + AT_D);
     if (!frame_work(s)) return 0;
@@ -155,6 +152,18 @@ int tgv_frame(TgvState *s, const uint8_t *frame, size_t size)
     tgv_copy_blocks(s->codes, s->previous + TGV_SHAPE_HEADER, s->shape + TGV_SHAPE_HEADER, s->moves, s->work, s->raw, w,
                     cols, rows);
     return 1;
+}
+
+/* 0048e308. port: a frame it refuses (short, a move out of the picture) puts the two pictures back, so the picture to show stays the last good one and the next frame goes on from it
+ * (the original's swap came first and stayed: the picture two frames old was shown, and the next frame was built on it, until the next key frame) */
+int tgv_frame(TgvState *s, const uint8_t *frame, size_t size)
+{
+    if (size < AT_DATA) return 0;
+    uint8_t *const swap = s->shape;
+    s->shape = s->previous, s->previous = swap;
+    if (frame_decode(s, frame, size)) return 1;
+    s->previous = s->shape, s->shape = swap;
+    return 0;
 }
 
 /* 0048e8b4 */
