@@ -8,4 +8,8 @@
  * (transparent) and an unused (black) palette are left as they are. */
 void spray_tint_table(const uint8_t pal[768], const uint8_t tint[3], int percent, uint8_t table[256]);
 
+/* `table` is spray_tint_table's for the palette before: the same table for `pal` (the palette now) when only the entries marked in `changed` have another colour since (same tint and percent). The rows
+ * whose colour or whose nearest entry moved are searched again; the others only look at the moved entries. Equal to a full spray_tint_table(pal, ...). */
+void spray_tint_table_patch(const uint8_t pal[768], const uint8_t tint[3], int percent, const uint8_t changed[256], uint8_t table[256]);
+
 #endif

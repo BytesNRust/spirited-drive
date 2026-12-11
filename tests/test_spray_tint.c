@@ -26,8 +26,42 @@ static void test_the_table_moves_each_colour_toward_the_tint(void)
     CHECK_EQ_INT(table[4], 3);
 }
 
+static uint32_t rng_state = 12345;
+static int rnd(int n) { rng_state = rng_state * 1664525u + 1013904223u; return (int)((rng_state >> 8) % (uint32_t)n); }
+
+/* the patch of a table after a few palette entries moved is the table the full search makes: random palettes, a few-colour palette for ties, entries that are the nearest of others moved */
+static void test_the_patched_table_is_the_full_table(void)
+{
+    int diffs = 0, checks = 0;
+    for (int round = 0; round < 60; round++) {
+        uint8_t pal[768], after[768], tint[3], changed[256] = { 0 }, table[256], full[256];
+        const int few = round % 3 == 0;   /* few distinct colours: many ties */
+        for (int i = 0; i < 256; i++) {
+            const int c = few ? rnd(5) * 50 : 0;
+            for (int k = 0; k < 3; k++) pal[i * 3 + k] = (uint8_t)(few ? c + (k == 1) * 20 : rnd(256));
+        }
+        memcpy(after, pal, sizeof pal);
+        const int moved = 1 + rnd(4);
+        for (int m = 0; m < moved; m++) {
+            const int e = rnd(255);
+            for (int k = 0; k < 3; k++) after[e * 3 + k] = (uint8_t)(few ? rnd(5) * 50 : rnd(256));
+            changed[e] = 1;
+        }
+        for (int k = 0; k < 3; k++) tint[k] = (uint8_t)rnd(256);
+        for (int percent = 0; percent <= 100; percent += 25) {
+            spray_tint_table(pal, tint, percent, table);
+            spray_tint_table_patch(after, tint, percent, changed, table);
+            spray_tint_table(after, tint, percent, full);
+            checks++, diffs += memcmp(table, full, 256) != 0;
+        }
+    }
+    CHECK_EQ_INT(diffs, 0);
+    CHECK(checks > 0);
+}
+
 int main(void)
 {
+    test_the_patched_table_is_the_full_table();
     test_the_table_moves_each_colour_toward_the_tint();
     return TEST_REPORT();
 }
