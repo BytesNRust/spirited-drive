@@ -298,6 +298,15 @@ static void test_reading(void)
     CHECK_EQ_INT(port_settings_load().format, SCREEN_21_9);   /* a saved format stays */
     CHECK_EQ_INT(port_settings_load().refresh_hz, 60);
     CHECK_EQ_INT(port_settings_load().scale_integer, 0);
+    /* a 2-core machine starts at 1x, but a saved render_scale 2 stays 2 */
+    put_file("port.cfg", "profile=restomod\n");
+    port_profile_set_cpus(2);
+    put_file("restomod.cfg", "fog=1\n");
+    CHECK_EQ_INT(port_settings_load().render_scale, 1);
+    put_file("restomod.cfg", "render_scale=2\n");
+    CHECK_EQ_INT(port_settings_load().render_scale, 2);
+    port_profile_set_cpus(0);
+    put_file("port.cfg", "profile=restored\n");
     CHECK_EQ_INT(port_settings_load().fog, 0);
     CHECK_EQ_INT(port_extras_load().stats_overlay, 0);   /* the F12 stats overlay is Restomod's: a Restored file is not believed (owner 2026-11-24) */
     CHECK_EQ_INT(port_extras_load().lunar_gravity, 0);
