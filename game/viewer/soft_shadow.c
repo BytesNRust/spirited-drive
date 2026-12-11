@@ -2,6 +2,8 @@
 
 #include "game/gfx/flat.h"
 
+#include <string.h>
+
 enum { BRIGHT_FROM = 192, MID_FROM = 96, RIM = 2 };
 
 SoftShadowLevel soft_shadow_level(uint8_t light)
@@ -21,6 +23,21 @@ void soft_shadow_half(const uint8_t palette[768], const uint8_t full[256], uint8
         }
         half[i] = (uint8_t)best;
     }
+}
+
+const uint8_t *soft_shadow_half_kept(const uint8_t palette[768], const uint8_t full[256])
+{
+    enum { SLOTS = 20 };
+    static struct { uint8_t half[256], made_from[256], made_for[768]; int valid; } kept[SLOTS];
+    static int next;
+    for (int k = 0; k < SLOTS; k++)
+        if (kept[k].valid && memcmp(kept[k].made_from, full, 256) == 0 && memcmp(kept[k].made_for, palette, 768) == 0) return kept[k].half;
+    soft_shadow_half(palette, full, kept[next].half);
+    memcpy(kept[next].made_from, full, 256), memcpy(kept[next].made_for, palette, 768);
+    kept[next].valid = 1;
+    const uint8_t *const made = kept[next].half;
+    next = (next + 1) % SLOTS;
+    return made;
 }
 
 void soft_shadow_shrink(const int32_t in[8], int32_t out[8], int px)
