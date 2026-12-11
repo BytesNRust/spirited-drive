@@ -155,6 +155,7 @@ if grep -aq controls_hub "$bin"; then
     c_p2="$to_controls,$(wait_for controls_hub),$(click 100 $y_p2),$(wait_for controls_actions),$(park)"
     c_p3="$to_controls,$(wait_for controls_hub),$(click 100 $y_p3),$(wait_for controls_tune),$(park)"
     c_p4="$to_controls,$(wait_for controls_hub),$(click 100 $y_p4),$(wait_for controls_hotkeys),$(park)"   # Controller hotkeys (y 302)
+    if grep -aq controls_force "$bin"; then c_force="$to_controls,$(wait_for controls_hub),$(click 100 332),$(wait_for controls_force),$(park)"; fi   # Force feedback (y 326), a build that names its page
 else
     c_main="$to_controls,$(wait_for controls_keyboard)"; c_main_final=controls_keyboard
     c_p1=$c_main; c_p1_final=controls_keyboard
@@ -182,6 +183,7 @@ controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 ${y_hel
 controls-p2)  script=$c_p2; final=controls_actions ;;
 controls-p3)  script=$c_p3; final=controls_tune ;;
 controls-p4)  script=${c_p4:?controls-p4 needs a build with the hub}; final=controls_hotkeys ;;
+controls-force) script=${c_force:?controls-force needs a build with the Force feedback page}; final=controls_force ;;
 graphics)     script="$to_options,$(click 80 250),$(wait_for graphics)"; final=graphics ;;
 extras)       if grep -aq extras_cheats "$bin"; then script="$to_options,$(click 100 392),$(wait_for extras),$(park)"; final=extras
               else script="$to_options,$(click 100 392),$(wait_for extras_p1)"; final=extras_p1; fi ;;   # a binary from before the hub: its first page, probed in the binary

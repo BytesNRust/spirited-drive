@@ -19,25 +19,25 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 #define PROMPT_SHORT "Press a button or axis..."
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
-enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, HOTKEY_PAGE = 4, HELP_PAGE = 5, SETUP_PAGES = 4 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the four after the hub (the hotkey buttons the last) and the help page follows them */
+enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, HOTKEY_PAGE = 4, FORCE_PAGE = 5, HELP_PAGE = 6, SETUP_PAGES = 5, FORCE_ROWS = 2 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the four after the hub (the hotkey buttons the last) and the help page follows them */
 /* the hub's rows (Controls Setup, level 1): the device, Test (the last button or axis moved, live), the four pages (each with its summary and a triangle) and Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
-enum { HUB_DEVICE, HUB_TEST, HUB_KEYBOARD, HUB_HELP, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
-static const int HUB_Y[HUB_ROWS] = { 116, 138, 190, 218, 246, 274, 302, 344 };
+enum { HUB_DEVICE, HUB_TEST, HUB_KEYBOARD, HUB_HELP, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_FORCE, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
+static const int HUB_Y[HUB_ROWS] = { 116, 138, 190, 218, 246, 274, 302, 326, 356 };
 /* the page each of the hub's page rows opens (0: not a page row) */
-static const int HUB_ROW_PAGE[HUB_ROWS] = { 0, 0, KEYBOARD_PAGE, HELP_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, 0 };
+static const int HUB_ROW_PAGE[HUB_ROWS] = { 0, 0, KEYBOARD_PAGE, HELP_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, FORCE_PAGE, 0 };
 enum { HUB_TEST_Y = 138, HUB_HEADER_CONTROLLER_Y = 100, HUB_HEADER_SETUP_Y = 172, HUB_PITCH = 24, HUB_ARROW_GAP = 4,
        HUB_FIXED_Y = 420, HUB_FIXED_NUM = 3, HUB_FIXED_DEN = 5, HUB_CENTRE = 320 };
 static const char *const HUB_FIXED_LINE = "Keyboard still works with a controller selected";   /* a small white footnote above Done and Cancel, never a row */
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
-static const char *const SUBTITLE[SETUP_PAGES] = { "Keyboard", "Game controller", "Game controller", "Game controller" };
+static const char *const SUBTITLE[SETUP_PAGES] = { "Keyboard", "Game controller", "Game controller", "Game controller", "Game controller" };
 /* the title where the configuration screens' are (extras_menu.c's and graphics_own.c's TITLE_X, TITLE_Y) */
 enum { TITLE_X = 8, TITLE_Y = 56 };
 static const char *const TITLE = "Controls Setup";   /* title case: the title art's letters are the CD's own */
 /* the rows: a line per row and per group header, 21 apart, a group after the first 8 lower; the second group's last row
  * is at y 402 at most, so the page stays between the title's band and the buttons' (96..430) */
-enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS = TUNE_COUNT, DEFAULTS_GAP = 14,
+enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP = 14,
        LETTERS_MIDDLE = 13 };   /* graver18's capitals are y 5..21 of the line: their middle, where a triangle beside a row is centred */
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
  * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
@@ -45,11 +45,11 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS = T
 enum { TUNE_PITCH = 28, ACTION_PITCH = 20 };
 /* each page's two groups: the rows in each, and their headers ("" none: the second group of page 3 is Defaults alone).
  * Indexed by page - KEYBOARD_PAGE. */
-static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 8, 6 }, { TUNE_COUNT, 1 }, { ACT_COUNT - ACT_MIRROR, 1 } };
+static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 8, 6 }, { TUNE_COUNT, 1 }, { ACT_COUNT - ACT_MIRROR, 1 }, { FORCE_ROWS, 1 } };
 /* the actions' second group has no header of its own: with Look back it has five rows and a header's line would take the last row past y 402 (the buttons'
  * band starts at 405); the gap above it still sets it apart */
 static const char *const GROUP_HEADER[SETUP_PAGES][2] = { { "Driving", "Other" }, { "Driving", NULL },
-                                                          { "Tuning", NULL }, { "Race hotkeys", NULL } };
+                                                          { "Tuning", NULL }, { "Race hotkeys", NULL }, { "Feedback strength", NULL } };
 /* Done and Cancel as the original's (00413aa0, 00463f80's calls) */
 enum { DONE_X = 50, CANCEL_X = 565, ITEMS_Y = 450 };
 
@@ -64,17 +64,17 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 enum { BAR_TOP = 352, BAR_PITCH = 20, BAR_H = 12, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
-static const char *const TUNE_LABEL[TUNE_COUNT] = { "Steering preset", "Dead zone", "Sensitivity", "End stop", "Linearity", "Speed steering", "Force feedback" };
+static const char *const TUNE_LABEL[TUNE_ALL] = { "Steering preset", "Dead zone", "Sensitivity", "End stop", "Linearity", "Speed steering", "Force feedback", "Rumble" };
 static const char *const PRESET_NAME[PRESET_COUNT] = { "Auto", "Original", "Modern" };
-static const int TUNE_MIN[TUNE_COUNT] = { PRESET_AUTO, 0, 50, 50, 100, 0, 0 };
-static const int TUNE_MAX[TUNE_COUNT] = { PRESET_COUNT - 1, 50, 200, 100, 300, 100, 100 };
-static const int TUNE_STEP[TUNE_COUNT] = { 1, STEP, STEP, STEP, STEP, STEP, STEP };
-static const int TUNE_NEUTRAL[TUNE_COUNT] = { PRESET_AUTO, 0, 100, 100, 100, 0, 100 };   /* what a zero-initialised or out-of-range field counts as */
+static const int TUNE_MIN[TUNE_ALL] = { PRESET_AUTO, 0, 50, 50, 100, 0, 0, 0 };
+static const int TUNE_MAX[TUNE_ALL] = { PRESET_COUNT - 1, 50, 200, 100, 300, 100, 100, 100 };
+static const int TUNE_STEP[TUNE_ALL] = { 1, STEP, STEP, STEP, STEP, STEP, STEP, STEP };
+static const int TUNE_NEUTRAL[TUNE_ALL] = { PRESET_AUTO, 0, 100, 100, 100, 0, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
 
 static int *tune_field(PortControls *c, int which)
 {
     int *v = which == TUNE_PRESET ? &c->preset : which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity
-             : which == TUNE_ENDSTOP ? &c->endstop : which == TUNE_LINEARITY ? &c->linearity : which == TUNE_SPEED ? &c->speedsteer : &c->ffb_strength;
+             : which == TUNE_ENDSTOP ? &c->endstop : which == TUNE_LINEARITY ? &c->linearity : which == TUNE_SPEED ? &c->speedsteer : which == TUNE_RUMBLE ? &c->rumble_strength : &c->ffb_strength;
     if ((which == TUNE_ENDSTOP || which == TUNE_LINEARITY || which == TUNE_PRESET) && (*v < TUNE_MIN[which] || *v > TUNE_MAX[which])) *v = TUNE_NEUTRAL[which];   /* zero-initialised: the whole travel, a linear stick, the device's own preset */
     return v;
 }
@@ -82,7 +82,7 @@ static int *tune_field(PortControls *c, int which)
 static int tune_value(const PortControls *c, int which)
 {
     const int v = which == TUNE_PRESET ? c->preset : which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity
-                  : which == TUNE_ENDSTOP ? c->endstop : which == TUNE_LINEARITY ? c->linearity : which == TUNE_SPEED ? c->speedsteer : c->ffb_strength;
+                  : which == TUNE_ENDSTOP ? c->endstop : which == TUNE_LINEARITY ? c->linearity : which == TUNE_SPEED ? c->speedsteer : which == TUNE_RUMBLE ? c->rumble_strength : c->ffb_strength;
     return (which == TUNE_ENDSTOP || which == TUNE_LINEARITY || which == TUNE_PRESET) && (v < TUNE_MIN[which] || v > TUNE_MAX[which]) ? TUNE_NEUTRAL[which] : v;
 }
 
@@ -97,7 +97,7 @@ int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
 
 int controls_plus_tune(PortControls *c, int which, int direction)
 {
-    if (which < 0 || which >= TUNE_COUNT) return 0;
+    if (which < 0 || which >= TUNE_ALL) return 0;
     int *v = tune_field(c, which);
     const int fine = which == TUNE_FORCE && (direction < 0 ? *v <= FORCE_FINE : *v < FORCE_FINE);   /* port: the force moves 1 % at a time below 20 % */
     int next = *v + (direction < 0 ? -1 : 1) * (fine ? 1 : TUNE_STEP[which]);
@@ -112,7 +112,7 @@ int controls_plus_tune(PortControls *c, int which, int direction)
 void controls_plus_tune_text(const PortControls *c, int which, char out[16])
 {
     out[0] = '\0';
-    if (which < 0 || which >= TUNE_COUNT) return;
+    if (which < 0 || which >= TUNE_ALL) return;
     const int v = tune_value(c, which);
     if (which == TUNE_PRESET) snprintf(out, 16, "%s", PRESET_NAME[v]);
     else if (which == TUNE_LINEARITY) snprintf(out, 16, "%d.%02d", v / 100, v % 100);   /* the curve's exponent */
@@ -203,6 +203,10 @@ static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
 static int action_rows(const Run *r) { return ACT_MIRROR - 1 - r->hide_look_back; }
 /* the controller hotkeys page: one row a hotkey (the actions after Look back), Defaults the row after them */
 static int hotkey_rows(void) { return ACT_COUNT - ACT_MIRROR; }
+/* the pages of value rows (the tuning page, the Force feedback page), how many rows each has before Defaults, and the tune id of a row */
+static int tune_page(const Run *r) { return r->page == TUNE_PAGE || r->page == FORCE_PAGE; }
+static int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? FORCE_ROWS : TUNE_COUNT; }
+static int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? TUNE_COUNT + row : row; }
 /* the pages whose rows are controller bindings, and how many */
 static int bind_page(const Run *r) { return r->page == ACTION_PAGE || r->page == HOTKEY_PAGE; }
 static int bind_rows(const Run *r) { return r->page == HOTKEY_PAGE ? hotkey_rows() : action_rows(r); }
@@ -212,7 +216,7 @@ static int rows(const Run *r)
 {
     if (r->page == HUB_PAGE) return HUB_ROWS;
     if (r->page == HELP_PAGE) return 0;   /* read only: Done and Cancel are all there is to select */
-    return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : TUNE_COUNT + 1;
+    return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : tune_rows(r) + 1;
 }
 static int done_row(const Run *r) { return rows(r); }
 /* the actions' rows start at Steer left: Analog steering (ACT_STEER) has none, its stick is Steer left's and Steer right's halves */
@@ -230,7 +234,7 @@ static int group_line(int page, int group)
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
 /* the actions page has fourteen lines with Race menu (and Defaults a blank row lower): one pitch closer, as Customize Spirited Drive's, keeps Defaults above the buttons */
-static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == ACTION_PAGE - KEYBOARD_PAGE || page == HOTKEY_PAGE - KEYBOARD_PAGE ? ACTION_PITCH : ROW_PITCH; }
+static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == ACTION_PAGE - KEYBOARD_PAGE || page == HOTKEY_PAGE - KEYBOARD_PAGE ? ACTION_PITCH : ROW_PITCH; }
 static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
 static int row_y(const Run *r, int row)
@@ -239,7 +243,7 @@ static int row_y(const Run *r, int row)
     const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
     const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
     const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
-    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (r->page == TUNE_PAGE && row == DEFAULTS) ? DEFAULTS_GAP : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
+    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && row == tune_rows(r)) ? DEFAULTS_GAP : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
 }
 
 static int header_y(int page, int group) { return line_y(page, group_line(page, group), group); }
@@ -329,12 +333,18 @@ static int tuning_changed(const PortControls *c)
 {
     const PortControls d = port_controls_defaults();
     return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || tune_value(c, TUNE_ENDSTOP) != d.endstop || tune_value(c, TUNE_PRESET) != d.preset
-           || tune_value(c, TUNE_LINEARITY) != d.linearity || c->speedsteer != d.speedsteer || c->ffb_strength != d.ffb_strength;
+           || tune_value(c, TUNE_LINEARITY) != d.linearity || c->speedsteer != d.speedsteer;
+}
+
+static int force_changed(const PortControls *c)
+{
+    const PortControls d = port_controls_defaults();
+    return c->ffb_strength != d.ffb_strength || c->rumble_strength != d.rumble_strength;
 }
 
 static int hub_changed(const PortControls *c, int row)
 {
-    return row == HUB_KEYBOARD ? c->keys_custom != 0 : row == HUB_BUTTONS ? buttons_changed(c) : row == HUB_HOTKEYS ? hotkeys_changed(c) : tuning_changed(c);
+    return row == HUB_KEYBOARD ? c->keys_custom != 0 : row == HUB_BUTTONS ? buttons_changed(c) : row == HUB_HOTKEYS ? hotkeys_changed(c) : row == HUB_FORCE ? force_changed(c) : tuning_changed(c);
 }
 
 /* the Test line: the last button or axis moved, named as the Game controller page names it; "No controller" in red with none; nothing until one moves */
@@ -434,7 +444,7 @@ static int hub_arrow_room(const ControlsMenuOps *o)
 
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const char *const LABEL[HUB_ROWS] = { "Device", "Test", "Keyboard keys", "Keyboard hotkeys", "Controller buttons", "Controller tuning", "Controller hotkeys", "Restore all defaults" };
+    static const char *const LABEL[HUB_ROWS] = { "Device", "Test", "Keyboard keys", "Keyboard hotkeys", "Controller buttons", "Controller tuning", "Controller hotkeys", "Force feedback", "Restore all defaults" };
     char value[64];
     if (o->plus_header != NULL) {
         o->plus_header(o->ctx, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y, VALUE_RIGHT - LABEL_X);
@@ -506,9 +516,9 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         } else
             control_map_binding_text(st->plus->port, act, r->gamepad, value, sizeof value);
         text_right(o, lit, value, VALUE_RIGHT, y);
-    } else if (row < TUNE_COUNT) {
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[row], LABEL_X, y);
-        controls_plus_tune_text(st->plus->port, row, value);
+    } else if (row < tune_rows(r)) {
+        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[tune_id(r, row)], LABEL_X, y);
+        controls_plus_tune_text(st->plus->port, tune_id(r, row), value);
         text_right(o, lit, value, VALUE_RIGHT, y);
     } else {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Defaults", LABEL_X, y);
@@ -696,7 +706,7 @@ static void clear_action(Run *r, int act, const ControlsMenuState *st)
 
 static void mark_page(int page)
 {
-    static const char *const NAME[HELP_PAGE + 1] = { "controls_hub", "controls_keyboard", "controls_actions", "controls_tune", "controls_hotkeys", "controls_help" };
+    static const char *const NAME[HELP_PAGE + 1] = { "controls_hub", "controls_keyboard", "controls_actions", "controls_tune", "controls_hotkeys", "controls_force", "controls_help" };
     port_log("mark:screen=%s\n", NAME[page]);   /* port: the headless walk (tools/menu_walk.sh) waits for it */
 }
 
@@ -782,8 +792,15 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             if (!tuning_changed(c) && !buttons_changed(c) && !hotkeys_changed(c)) c->custom = 0;   /* nothing of the player's left: as without a controls.cfg */
             r->redraw = 1;
         } else if (bind_page(r)) capture(r, (int)act_of(r, r->selected), 0, st, o);
-        else if (r->selected == DEFAULTS) {
+        else if (r->page == FORCE_PAGE && r->selected == FORCE_ROWS) {   /* this page's own two values only */
+            PortControls *const c = st->plus->port;
+            const PortControls d = port_controls_defaults();
+            c->ffb_strength = d.ffb_strength, c->rumble_strength = d.rumble_strength;
+            if (!tuning_changed(c) && !buttons_changed(c) && !hotkeys_changed(c)) c->custom = 0;
+            r->redraw = 1;
+        } else if (r->selected == tune_rows(r)) {
             PortControls defaults = port_controls_defaults();   /* custom 0: as without a controls.cfg */
+            defaults.ffb_strength = st->plus->port->ffb_strength, defaults.rumble_strength = st->plus->port->rumble_strength;   /* the Force feedback page's are its own */
             memcpy(defaults.key, st->plus->port->key, sizeof defaults.key);   /* the keyboard's are its own page's */
             defaults.keys_custom = st->plus->port->keys_custom;
             memcpy(defaults.pad_guid, st->plus->port->pad_guid, sizeof defaults.pad_guid);   /* and the device choice */
@@ -791,8 +808,8 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             *st->plus->port = defaults;
             r->redraw = 1;
         } else {   /* a tuning row: one step up, from the top back to the bottom */
-            if (!controls_plus_tune(st->plus->port, r->selected, 1)) {
-                *tune_field(st->plus->port, r->selected) = TUNE_MIN[r->selected];
+            if (!controls_plus_tune(st->plus->port, tune_id(r, r->selected), 1)) {
+                *tune_field(st->plus->port, tune_id(r, r->selected)) = TUNE_MIN[tune_id(r, r->selected)];
                 st->plus->port->custom = 1;
             }
             r->redraw = 1;
@@ -826,8 +843,8 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         move_to(r, r->selected, o);
     } else if (r->page == HUB_PAGE && r->selected == HUB_DEVICE && (k == LEFT || k == RIGHT)) {
         step_device(r, k == RIGHT ? 1 : -1, st, o);
-    } else if (r->page == TUNE_PAGE && r->selected < TUNE_COUNT && (k == LEFT || k == RIGHT)) {
-        controls_plus_tune(st->plus->port, r->selected, k == RIGHT ? 1 : -1);
+    } else if (tune_page(r) && r->selected < tune_rows(r) && (k == LEFT || k == RIGHT)) {
+        controls_plus_tune(st->plus->port, tune_id(r, r->selected), k == RIGHT ? 1 : -1);
         o->sound(o->ctx, CHOSEN);
         r->redraw = 1;
     } else if (r->page == KEYBOARD_PAGE && r->selected < key_rows(r) && k == DELETE) {
