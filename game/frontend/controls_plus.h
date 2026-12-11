@@ -13,6 +13,12 @@ enum { TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_FORCE, TUNE_COUNT };
  * right half forward (pointer_in_rect's order) */
 enum { CONTROLS_NAV_X0 = 270, CONTROLS_NAV_X1 = 370, CONTROLS_NAV_Y0 = 432, CONTROLS_NAV_Y1 = 476 };
 
+/* the tuning page's live bars: steering, throttle and brake */
+enum { BAR_STEER, BAR_GAS, BAR_BRAKE, BAR_COUNT };
+/* what the game would read from `raw` through the bindings (dead zone and sensitivity applied): steering -100 (left)
+ * to 100 (right), a pedal 0 (released) to 100 (down); 0 with no pad */
+int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar);
+
 /* a tuning value one step (5) up (1) or down (-1), kept within its range (no wrap); 1 when it moved */
 int controls_plus_tune(PortControls *c, int which, int direction);
 void controls_plus_tune_text(const PortControls *c, int which, char out[16]);
