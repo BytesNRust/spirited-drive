@@ -121,6 +121,15 @@ static void tables_set(const uint8_t rgb[SPRAY_V4_KINDS][3])
     uint8_t want[KINDS][3];
     memcpy(want, rgb, sizeof want[0] * SPRAY_V4_KINDS), memcpy(want[GLINT], rgb[SPRAY_V4_DUST], 3);
     if (tables_made && memcmp(made_palette, H.palette, sizeof made_palette) == 0 && memcmp(made_rgb, want, sizeof want) == 0) return;
+    uint8_t changed[256];   /* the same colours asked and only a few entries moved (a brake lamp's flip): the tables are patched, not searched again (same tables) */
+    int moved = 0;
+    for (int i = 0; i < 256; i++) moved += (changed[i] = memcmp(made_palette + 3 * i, H.palette + 3 * i, 3) != 0);
+    if (tables_made && memcmp(made_rgb, want, sizeof want) == 0 && moved <= 8) {
+        for (int kind = 0; kind < KINDS; kind++)
+            for (int k = 1; k <= LEVELS; k++) spray_tint_table_patch(H.palette, made_rgb[kind], k * 100 / LOOKS[kind].per, changed, tables[kind][k]);
+        memcpy(made_palette, H.palette, sizeof made_palette);
+        return;
+    }
     memcpy(made_palette, H.palette, sizeof made_palette), memcpy(made_rgb, want, sizeof want);
     for (int i = 0; i < 256; i++) identity[i] = (uint8_t)i;
     for (int kind = 0; kind < KINDS; kind++) {
