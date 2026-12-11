@@ -173,11 +173,52 @@ static void test_flares_off_notes_and_draws_nothing(void)
     free(art);
 }
 
+/* the night moved the lamp's texels to an entry of their own: the colour they left (LAMP_COLOUR) is a road sign's or the road line's now, which are not the lamp's */
+static void test_a_colour_the_night_moved_out_is_not_a_lamps(void)
+{
+    enum { OWN = 201 };
+    uint8_t texels[TEX * TEX], usable[256], remapped[256] = { 0 }, before[W * H], after[W * H];
+    static uint8_t tunnel[MODERN_FOG_LEVELS][256];
+    TrackArt *art = make_art(texels);
+    for (int l = 0; l < MODERN_FOG_LEVELS; l++)
+        for (int c = 0; c < 256; c++) tunnel[l][c] = (uint8_t)(c / 2);
+    for (int y = 4; y <= 11; y++) memset(texels + y * TEX + 4, OWN, 8);   /* the fitting now in its own entry, as drive_light_lamps_night leaves it */
+    memcpy(art->palette + 3 * OWN, art->palette + 3 * LAMP_COLOUR, 3);
+    remapped[LAMP_COLOUR] = 1;
+    view_lamps_set_remapped(remapped);
+    ported_view_set_tunnel_lamps(&LAMP, 1);
+    view_lamps_make_tables(art, (const uint8_t (*)[256])tunnel);
+    for (int l = 0; l < MODERN_FOG_LEVELS; l++) {
+        CHECK_EQ_INT(view_lamps_table(0)[l][LAMP_COLOUR], tunnel[l][LAMP_COLOUR]);   /* a sign on the shared entry is darkened as the scene is */
+        CHECK_EQ_INT(view_lamps_table(0)[l][OWN], OWN);                              /* the lamp's own entry is not */
+    }
+    memset(usable, 1, sizeof usable);
+    palette_usable_set(usable);
+    view_lamps_set_flares(1);
+    view_lamps_frame_start();
+    view_lamps_note_full(&art->slots[0][0].bitmap, QUAD);
+    fill(before), fill(after);   /* what shows at the lamp's place is the shared colour: a sign, not the lamp */
+    QuadTarget t = { after, W, 0, 0, W, H };
+    view_lamps_draw(&t, art->palette);
+    CHECK_EQ_INT(differing(before, after, 0, W), 0);   /* no glint on it */
+    memset(after, BACK, sizeof after);
+    for (int y = 16; y <= 20; y++) memset(after + y * W + 16, OWN, 5);   /* the lamp's own pixels: the halo comes */
+    memcpy(before, after, sizeof before);
+    view_lamps_frame_start();
+    view_lamps_note_full(&art->slots[0][0].bitmap, QUAD);
+    view_lamps_draw(&t, art->palette);
+    CHECK(differing(before, after, 0, W) > 0);
+    view_lamps_set_remapped(NULL);
+    ported_view_set_tunnel_lamps(NULL, 0);
+    free(art);
+}
+
 int main(void)
 {
     test_lamp_list_and_lookup();
     test_tables_keep_the_lamps_colours();
     test_a_noted_lamp_gets_a_halo();
+    test_a_colour_the_night_moved_out_is_not_a_lamps();
     test_a_camera_quad_lamp_gets_a_halo();
     test_flares_off_notes_and_draws_nothing();
     return TEST_REPORT();

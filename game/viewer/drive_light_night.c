@@ -9,6 +9,7 @@
 #include "game/race/psx_lgs.h"
 #include "game/race/light_tint.h"
 #include "viewer/track_load.h"
+#include "game/viewer/view_lamps.h"
 #include "game/race/track_art.h"
 #include "game/race/tunnel_lamp_textures.h"
 #include "game/race/track_node_light.h"
@@ -225,6 +226,7 @@ void drive_light_lamps_night(TrackArt *art)
     const int street = street_entries() + window_entries();   /* the pool's last entries are the extras' */
     street_lamps_night(art);
     windows_night(art);
+    view_lamps_set_remapped(NULL);
     if (night_lamp_count <= 0 || lamp_pool_count - street <= 0 || art == NULL) return;
     uint8_t wanted[256] = { 0 }, colour[256], remap[256];
     int n = 0;
@@ -250,6 +252,9 @@ void drive_light_lamps_night(TrackArt *art)
         memcpy(art->palette + 3 * lamp_pool[k], art->palette + 3 * colour[k], 3);
         drive_palette_write(lamp_pool[k], art->palette + 3 * colour[k]);
     }
+    uint8_t moved[256] = { 0 };   /* the colours the lamps' texels left for entries of their own */
+    for (int k = 0; k < used; k++) moved[colour[k]] = 1;
+    view_lamps_set_remapped(moved);
     size_t texels = 0;   /* the lamp textures (every variant) draw the entries of their own: raw or through the tables, the tint leaves them alone */
     for (int i = 0; i < night_lamp_count; i++) {
         const int slot = night_lamp_spec[i].slot;

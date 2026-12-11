@@ -20,6 +20,9 @@ void view_lamps_frame_start(void);                           /* no halo noted ye
 void view_lamps_note(const FshEntry *texture, const int32_t uv[8], const int32_t screen[8]);   /* a lamp polygon drawn */
 void view_lamps_note_full(const FshEntry *texture, const int32_t screen[8]);
 void view_lamps_note_cam(const FshEntry *texture, const View *view, const int32_t uv[8], const int32_t *const cam[4]);   /* a lamp polygon drawn from camera space (Modern 3D's draw_camera): projected, then as view_lamps_note; none with a corner behind the near plane */
+/* night: the lamp colours (palette entries) the lamp textures' texels were moved out of to entries of their own (drive_light_lamps_night), NULL none: those entries stay with the
+ * road signs, the road paint and the rest of the scene, so they are no longer a lamp's (not exempt from the darkening, not read as a lamp's glint) */
+void view_lamps_set_remapped(const uint8_t remapped[256]);
 void view_lamps_textures(const TrackArt *art);               /* the textures and colours when the light's tables are not made */
 void view_lamps_make_tables(const TrackArt *art, const uint8_t (*tunnel_tables)[256]);
 void view_lamps_probe(const QuadTarget *t);   /* after a polygon's draw: keeps what it left at the lamps it noted, so view_lamps_draw knows what was drawn over them */
