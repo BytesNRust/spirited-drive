@@ -142,6 +142,9 @@ void drive_bumper_draw(const RaceState *race, uint8_t *pixels, int mirror);
 
 /* drive_run.c: the window's race, TNFS_RUN's headless one and the plain screenshot's */
 int drive_window(const Track *t, uint8_t *pixels);
+/* port (TNFS_FRAME_STATS=1): the setup's phase timing: begin where the race's setup starts, a phase after each part; a slow one is a log line */
+void drive_setup_begin(void);
+void drive_setup_phase(const char *name);
 int drive_run_screenshot(const Track *t, uint8_t *pixels, uint32_t ticks, const char *screenshot);
 /* the headless frames' width: TNFS_WIDE_WIDTH (dev) when set, else the screen format's */
 int drive_headless_width(void);

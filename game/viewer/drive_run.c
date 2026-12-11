@@ -2,6 +2,7 @@
  * race's messages. */
 #include "game/sys/port_log.h"
 #include "game/platform/vsync_plan.h"
+#include "game/platform/frame_stats.h"
 #include "viewer/track_viewer_cars.h"
 #include "viewer/drive_autopilot.h"
 #include "viewer/track_viewer.h"
@@ -702,6 +703,23 @@ static void run_wait_screen(void *ctx)
     if (r->headless_ticks == 0) present_drive(r->t, r->pixels);
 }
 
+/* port (TNFS_FRAME_STATS=1): where the race's setup spends its time; a phase over SETUP_PHASE_MS is a line in the log (frame_stats.h). Nothing without the stats. */
+static SetupStats setup_stats;
+
+void drive_setup_begin(void)
+{
+    const char *env = getenv("TNFS_FRAME_STATS");
+    setup_stats_begin(&setup_stats, env != NULL && env[0] == '1', platform_ticks_ms());
+}
+
+void drive_setup_phase(const char *name)
+{
+    char line[120];
+    if (setup_stats.on && setup_stats_phase(&setup_stats, name, platform_ticks_ms(), line, sizeof line) > 0) port_log("%s\n", line);
+}
+
+static void run_phase(void *ctx, const char *name) { (void)ctx, drive_setup_phase(name); }
+
 static const RaceRunOps *drive_run_ops(void);
 
 int drive_window(const Track *t, uint8_t *pixels)
@@ -721,12 +739,14 @@ int drive_window(const Track *t, uint8_t *pixels)
             drive_wide_size(platform_w);
         }
     }
+    drive_setup_phase("window");
     if (drive_audio_open(&drive_sim.race, drive_cars.data_root)) run_followed_sound_words();
     drive_audio_on_reopen(run_audio_reopened, NULL);   /* a device that appears during the race: its sound starts then */
     drive_menu = (DriveMenu){ &drive_sim.race, &drive_replay, &drive_hud, &drive_pause.keys, NULL, NULL, NULL, 0, 0,
                               drive_link_on ? &drive_link : NULL, 1 };
     if (drive_menu_open(&drive_menu, drive_cars.data_root))
         drive_pause.menu = drive_menu_run, drive_pause.menu_user = &drive_menu;
+    drive_setup_phase("sound device and race menu");
     RaceRunWords w = { 0 };
     w.queues = drive_input.queues;
     w.wait_ticks = drive_link_on ? link_wait_ticks : 0;
@@ -754,6 +774,8 @@ int drive_window(const Track *t, uint8_t *pixels)
     if (drive_link_on) drive_sim.service = run_service, drive_sim.service_user = &r, drive_sim.timer = &w.timer;
     drive_sim.wait_ticks = w.wait_ticks;
     platform_text_input(false);   /* port: no accent chooser over the held horn key (platform.h) */
+    ops.phase = run_phase;
+    drive_setup_phase("race words and lights");
     race_run(&ops, &drive_sim.race, &w);
     platform_text_input(true);
     drive_sim.service = NULL, drive_sim.service_user = NULL, drive_sim.timer = NULL;
@@ -820,7 +842,8 @@ static const RaceRunOps *drive_run_ops(void)
         run_none, run_last_grey, run_none, run_none, run_music_start, run_music_fill, run_none, run_clip, run_queue_reset, run_queue_prime,
         run_none,
         run_none, run_wait_screen, run_laps, run_tick, run_none, run_stand_in_start, run_frame, run_draw, run_forces_off, run_none, run_none,
-        run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_sound_end };
+        run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_sound_end,
+        NULL };
     return &ops;
 }
 

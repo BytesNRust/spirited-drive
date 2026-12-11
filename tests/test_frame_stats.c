@@ -78,5 +78,17 @@ int main(void)
     CHECK(frame_stats_format_slow(50000000, 300, 2, 1, 4000, slow, sizeof slow) > 0);
     CHECK(strcmp(slow, "slow frame: work 50 ms at node 300, lap 2, view 1, tick 4000") == 0);
     CHECK(frame_stats_format_slow(222400000, -1, 0, 5, 7, slow, sizeof slow) > 0 && strstr(slow, "work 222 ms at node -1, lap 0, view 5, tick 7") != NULL);
+    /* the race's setup phases (TNFS_FRAME_STATS=1): one line for each phase that took over SETUP_PHASE_MS, the time since the last mark; nothing when off */
+    SetupStats su;
+    char setup_line[120];
+    setup_stats_begin(&su, 1, 1000);
+    CHECK_EQ_INT(setup_stats_phase(&su, "look", 1005, setup_line, sizeof setup_line), 0);   /* 5 ms: not over */
+    CHECK(setup_stats_phase(&su, "track data", 1131, setup_line, sizeof setup_line) > 0);   /* 126 ms since the last mark, not since the begin */
+    CHECK(strcmp(setup_line, "race setup: track data 126 ms") == 0);
+    CHECK(setup_stats_phase(&su, "cars", 4231, setup_line, sizeof setup_line) > 0 && strcmp(setup_line, "race setup: cars 3100 ms") == 0);
+    setup_stats_begin(&su, 0, 0);
+    CHECK_EQ_INT(setup_stats_phase(&su, "sound", 9999, setup_line, sizeof setup_line), 0);   /* off: no line, no cost */
+    setup_stats_begin(&su, 1, 5000);
+    CHECK_EQ_INT(setup_stats_phase(&su, "wrapped clock", 4000, setup_line, sizeof setup_line), 0);   /* a clock that went back is no phase */
     return TEST_REPORT();
 }

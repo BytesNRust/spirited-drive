@@ -758,6 +758,7 @@ static void drive_look_fill(TrackFamInputs *look, const char *data_root, const c
 int track_viewer_drive(const char *data_root, const char *name, int model, int racers, int race_type, uint32_t ticks,
                        const char *screenshot)
 {
+    drive_setup_begin();
     car_pieces_follow();   /* port (dep59): the added cars of the mods in effect, before the car is checked or anything of the race reads them; never during one */
     drive_time_of_day = 1;
     early.done = 0;
@@ -777,9 +778,12 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
         const TrackPiece *const piece = track_registry_piece(track_traits_race_added(name));
         race_records_tracks_race_set(moon_forced ? stock_track_id(STOCK_TRACK_LUNAR) : piece != NULL ? piece->id : NULL);
     }
+    drive_setup_phase("look and records");
     int ok = ((model >= 0 && model < CAR_MODELS) || car_registry_is_added(model)) && racers >= 1 && racers <= RACE_PLAYERS && race_type <= 3 &&
              track_viewer_load(&t, data_root, name, &look);
+    drive_setup_phase("track data, textures and scenery");
     ok = ok && start_drive(&t, data_root, name, model, racers, race_type);
+    drive_setup_phase("cars and sim start");
     uint8_t *pixels = ok ? malloc(SCREEN_W * SCREEN_H) : NULL;
     ok = ok && pixels != NULL;
     if (ok && screenshot != NULL && getenv("TNFS_RUN") != NULL)
