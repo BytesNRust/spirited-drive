@@ -163,6 +163,33 @@ static void test_sky_palettes(void)
     CHECK_EQ_INT(screen[(H - 1) * W + 100], 2 + 12);
 }
 
+/* a lightning flash shows the sky through 16 palettes, again and again: the table of a palette seen before is the one made fresh for it (horizon_smooth_palette makes it without the keeping),
+ * the map the same, whatever order the levels come in and past more palettes than are kept */
+static void test_sky_flash_levels_are_kept(void)
+{
+    make_palette();
+    uint8_t decode[768], shown[768];
+    for (int i = 0; i < 256; i++) decode[3 * i] = (uint8_t)(i * 7), decode[3 * i + 1] = (uint8_t)(i * 3), decode[3 * i + 2] = (uint8_t)(255 - i);
+    static HorizonSmooth s, fresh;
+    static uint8_t first[25][HORIZON_SMOOTH_CELLS], first_map[25][256];
+    for (int pass = 0; pass < 3; pass++)
+        for (int n = 0; n < 25; n++) {
+            const int level = pass == 1 ? 24 - n : pass == 2 ? (n * 7) % 25 : n;   /* up, down, shuffled */
+            for (int i = 0; i < 768; i++) shown[i] = (uint8_t)(palette[i] + (255 - palette[i]) * level / 24);
+            horizon_smooth_sky(&s, decode, shown);
+            if (pass == 0) {
+                horizon_smooth_palette(&fresh, shown);
+                fresh.ready = 0;
+                CHECK(memcmp(s.nearest, fresh.nearest, sizeof s.nearest) == 0);
+                memcpy(first[level], s.nearest, sizeof s.nearest);
+                memcpy(first_map[level], s.map, 256);
+            } else {
+                CHECK(memcmp(s.nearest, first[level], sizeof s.nearest) == 0);
+                CHECK(memcmp(s.map, first_map[level], 256) == 0);
+            }
+        }
+}
+
 /* the band cache: any sequence of draws, the inputs changed one at a time (in place too: the same bitmap address with other
  * texels), comes out as the draws without the cache, on any of the bands' slots; and a repeated draw is a copy */
 static uint32_t lcg_state = 12345;
@@ -408,6 +435,7 @@ int main(void)
     test_uniform_kept();
     test_wrap_same_row();
     test_sky_palettes();
+    test_sky_flash_levels_are_kept();
     test_cache_exact();
     test_band_reference();
     test_span_flat_v();
