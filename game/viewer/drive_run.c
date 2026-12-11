@@ -1,6 +1,7 @@
 /* --drive's loop: race_run's calls on the sim (00455a5c), the window, TNFS_RUN's headless run, the screenshots and a link
  * race's messages. */
 #include "game/sys/port_log.h"
+#include "game/platform/vsync_plan.h"
 #include "viewer/track_viewer_cars.h"
 #include "viewer/drive_autopilot.h"
 #include "viewer/track_viewer.h"
@@ -56,7 +57,7 @@ static struct {
     DriveInterpPose prev, cur;
     uint32_t cur_ms;
     int on;
-    uint32_t next_frame_ms;
+    uint64_t next_frame_ns;      /* the timer path's clock (no vsync pacing): a slot every refresh period, not one period after the last present */
 } drive_interp;
 
 /* the race's steps a second (drive_clock.h: 3 base ticks of 90 Hz). A refresh of 30 is those steps drawn once each, no frame between them: a real cap of 30 fps. */
@@ -197,7 +198,7 @@ static void run_service(void *ctx)
     /* port: no step due: a frame between steps when one is due on the refresh rate */
     const int due = platform_race_frame_due();   /* port: with the vsync pacing, its answer; -1 without */
     if (drive_interp.on && platform_refresh_hz() > DRIVE_STEP_HZ && drive_interp.cur.valid && r->w->running
-        && (due >= 0 ? due : (int32_t)(now - drive_interp.next_frame_ms) >= 0))
+        && (due >= 0 ? due : vsync_frame_due(drive_interp.next_frame_ns, (uint64_t)now * 1000000u, platform_refresh_period_ns())))
         present_blended(r);
     else platform_sleep_ms(DRIVE_IDLE_MS);
 }
@@ -669,7 +670,8 @@ static void present_blended(DriveRun *r)
 {
     render_blended(r->t, r->pixels);
     present_drive(r->t, r->pixels);
-    drive_interp.next_frame_ms = platform_ticks_ms() + 1000u / (uint32_t)platform_refresh_hz();
+    /* the work and the present are inside the period: the next slot is one period after this one (resynced when more than a period behind) */
+    drive_interp.next_frame_ns = vsync_frame_clock(drive_interp.next_frame_ns, (uint64_t)platform_ticks_ms() * 1000000u, platform_refresh_period_ns());
 }
 
 static void run_draw(void *ctx)
