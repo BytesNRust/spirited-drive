@@ -36,6 +36,8 @@ The frame's pace: on Windows (and anywhere with `refresh_hz=auto`) the renderer'
 
 **`format=auto`:** the frame is 480 rows by the display's own shape (the nearest even width), from 640 columns (4:3) to 1152 (2.4 to 1, which covers the real 21:9 screens); a narrower display keeps 4:3 and a wider one (32:9) keeps bars at the sides. 1280x800 gives 768, 1920x1080 854, 3440x1440 1146, 3024x1964 740. It looks at the display the window is on (the primary one before there is a window), not at the window's size: resizing it changes nothing; after a move to another display it is taken at the next race or settings change. 854 when the display cannot be asked. The mode's default in Restored and Restomod; a format a file already has stays (the files hold only what differs from the mode's values, so a player who never picked one is on `auto`). Turning Full Screen on picks the fixed format nearest the display, unless the format is `auto`. The 640x480 menu art is never stretched: it stays centred, the sides dimmed. `TNFS_DESKTOP_SIZE=WxH` (development) pretends a display of that size.
 
+**`TNFS_NO_LIGHT_PRIME=1` (environment only, no key, no menu row):** the race's light tables are made inside the first frames, as before, instead of at the race's load. For comparing the two paths: the picture is the same byte for byte (`tests/light_prime_game.sh`); only the first frame's time differs.
+
 ### View and 3D
 
 | key | default | exe | range | menu | env | Stock / Restored / Restomod |
