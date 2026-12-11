@@ -12,7 +12,7 @@
 
 enum {
     MAX_BUTTON = 63, MAX_AXIS = 15, MAX_HAT = 7, MAX_HAT_MASK = 15,
-    DEADZONE_MAX = 50, ENDSTOP_MIN = 50, ENDSTOP_MAX = 100, SENSITIVITY_MIN = 50, SENSITIVITY_MAX = 200, STRENGTH_MAX = 100,
+    DEADZONE_MAX = 50, ENDSTOP_MIN = 50, ENDSTOP_MAX = 100, LINEARITY_MIN = 100, LINEARITY_MAX = 300, SENSITIVITY_MIN = 50, SENSITIVITY_MAX = 200, STRENGTH_MAX = 100,
     LINE_SIZE = 160, SOURCE_SIZE = 40, MAX_SCANCODE = 0x7f,
     /* SDL_Gamepad's numbers (SDL_GamepadButton / SDL_GamepadAxis) */
     PAD_SOUTH = 0, PAD_EAST = 1, PAD_WEST = 2, PAD_NORTH = 3, PAD_LEFT_SHOULDER = 9, PAD_RIGHT_SHOULDER = 10, PAD_DPAD_LEFT = 13,
@@ -39,7 +39,7 @@ const char *port_controls_key_name(PortKey key) { return key >= 0 && key < PKEY_
 
 PortControls port_controls_defaults(void)
 {
-    PortControls c = { .deadzone = 0, .sensitivity = 100, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100 };
+    PortControls c = { .deadzone = 0, .sensitivity = 100, .preset = PRESET_AUTO, .linearity = 100, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100 };
     c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, PAD_AXIS_LEFTX, 0, 0 };   /* the left stick's two halves: the same steering as its whole axis */
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, PAD_AXIS_LEFTX, 0, 0 };
     c.bind[ACT_STEER_LEFT][1] = (ControlSource){ SRC_BUTTON, PAD_DPAD_LEFT, 0, 0 };
@@ -187,6 +187,8 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
     }
     if (strcmp(key, "deadzone") == 0) apply_number(&c->deadzone, value, 0, DEADZONE_MAX);
     else if (strcmp(key, "sensitivity") == 0) apply_number(&c->sensitivity, value, SENSITIVITY_MIN, SENSITIVITY_MAX);
+    else if (strcmp(key, "preset") == 0) apply_number(&c->preset, value, PRESET_AUTO, PRESET_COUNT - 1);
+    else if (strcmp(key, "linearity") == 0) apply_number(&c->linearity, value, LINEARITY_MIN, LINEARITY_MAX);
     else if (strcmp(key, "endstop") == 0) apply_number(&c->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
     else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
@@ -311,8 +313,10 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
         if (m < 0 || (size_t)m >= size - used) return 0;
         used += (size_t)m;
     }
-    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\nffb_strength=%d\nrumble_strength=%d\n",
-                           c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->endstop >= ENDSTOP_MIN && c->endstop <= ENDSTOP_MAX ? c->endstop : ENDSTOP_MAX, c->ffb_strength, c->rumble_strength);
+    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\npreset=%d\nlinearity=%d\nffb_strength=%d\nrumble_strength=%d\n",
+                           c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->endstop >= ENDSTOP_MIN && c->endstop <= ENDSTOP_MAX ? c->endstop : ENDSTOP_MAX,
+                           c->preset >= PRESET_AUTO && c->preset < PRESET_COUNT ? c->preset : PRESET_AUTO,
+                           c->linearity >= LINEARITY_MIN && c->linearity <= LINEARITY_MAX ? c->linearity : LINEARITY_MIN, c->ffb_strength, c->rumble_strength);
     if (n < 0 || (size_t)n >= size - used) return 0;
     used += (size_t)n;
     if (c->pad_guid[0] != '\0') {   /* auto writes nothing: a controls.cfg of before stays as it was */

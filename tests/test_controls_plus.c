@@ -403,6 +403,51 @@ static void test_the_end_stop_row_steps_between_50_and_100(void)
     CHECK_EQ_INT(z.endstop, 95);
 }
 
+static void test_the_preset_row_cycles_auto_original_modern(void)
+{
+    PortControls c = port_controls_defaults();
+    char t[16];
+    controls_plus_tune_text(&c, TUNE_PRESET, t);
+    CHECK(strcmp(t, "Auto") == 0);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, -1), 0);   /* the bottom */
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, 1), 1);
+    controls_plus_tune_text(&c, TUNE_PRESET, t);
+    CHECK(strcmp(t, "Original") == 0);
+    CHECK_EQ_INT(c.preset, PRESET_ORIGINAL);
+    CHECK_EQ_INT(c.custom, 1);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, 1), 1);
+    controls_plus_tune_text(&c, TUNE_PRESET, t);
+    CHECK(strcmp(t, "Modern") == 0);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, 1), 0);   /* the top */
+    CHECK_EQ_INT(c.preset, PRESET_MODERN);
+    PortControls z;   /* zero-initialised is Auto too */
+    memset(&z, 0, sizeof z);
+    controls_plus_tune_text(&z, TUNE_PRESET, t);
+    CHECK(strcmp(t, "Auto") == 0);
+}
+
+static void test_the_linearity_row_steps_from_1_to_3_and_shows_the_exponent(void)
+{
+    PortControls c = port_controls_defaults();
+    char t[16];
+    controls_plus_tune_text(&c, TUNE_LINEARITY, t);
+    CHECK(strcmp(t, "1.00") == 0);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_LINEARITY, -1), 0);   /* 1.00 is the bottom: a linear stick */
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_LINEARITY, 1), 1);
+    controls_plus_tune_text(&c, TUNE_LINEARITY, t);
+    CHECK(strcmp(t, "1.05") == 0);
+    for (int i = 0; i < 100; i++) controls_plus_tune(&c, TUNE_LINEARITY, 1);
+    CHECK_EQ_INT(c.linearity, 300);
+    controls_plus_tune_text(&c, TUNE_LINEARITY, t);
+    CHECK(strcmp(t, "3.00") == 0);
+    PortControls z;   /* zero-initialised: linear, and the first step up is from it */
+    memset(&z, 0, sizeof z);
+    controls_plus_tune_text(&z, TUNE_LINEARITY, t);
+    CHECK(strcmp(t, "1.00") == 0);
+    controls_plus_tune(&z, TUNE_LINEARITY, 1);
+    CHECK_EQ_INT(z.linearity, 105);
+}
+
 static void test_enter_captures_a_stick_for_both_ways_of_steering(void)
 {
     /* Steer left is the first row: a stick pushed left binds its left half there and the right half to Steer right, over the default stick's */
@@ -618,9 +663,9 @@ static void test_the_rows_stay_in_their_band(void)
 static void test_the_tuning_page(void)
 {
     Run r = { .port = port_controls_defaults() };
-    /* Right turns to page 3; Right on Dead zone is 5 %, Down to Sensitivity, Left is 95 % */
+    /* Right turns to page 3; Down past the Preset, Right on Dead zone is 5 %, Down to Sensitivity, Left is 95 % */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, LEFT, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 5);
     CHECK_EQ_INT(r.port.sensitivity, 95);
     CHECK(shown(&r.fake, "Force feedback"));
@@ -686,9 +731,9 @@ static void test_defaults_restores_the_bindings(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20;
     r.port.custom = 1;
-    /* page 3, down to Defaults (row 3), Enter */
+    /* page 3, down to Defaults (row 6), Enter */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);   /* as without a controls.cfg: a wheel passes straight through again */
@@ -864,7 +909,7 @@ static void test_the_pad_defaults_leave_the_keyboard_alone(void)
     r.port.deadzone = 20;
     r.port.custom = 1;
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
@@ -1032,7 +1077,7 @@ static void test_the_idle_deadline_and_quit_are_done_for_the_whole_screen(void)
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     run(&r, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));   /* on a page, quit: Done, everything kept */
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
-    CHECK_EQ_INT(r.port.deadzone, 5);
+    CHECK_EQ_INT(r.port.preset, PRESET_ORIGINAL);
 }
 
 static void test_left_and_right_do_nothing_on_the_hub(void)
@@ -1180,7 +1225,7 @@ static void test_the_defaults_keep_the_device(void)
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     snprintf(t.port.pad_guid, sizeof t.port.pad_guid, "AA"), snprintf(t.port.pad_name, sizeof t.port.pad_name, "Xbox Wireless Controller");
     t.port.deadzone = 20, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }
@@ -1646,6 +1691,8 @@ int main(void)
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
     test_the_end_stop_row_steps_between_50_and_100();
+    test_the_preset_row_cycles_auto_original_modern();
+    test_the_linearity_row_steps_from_1_to_3_and_shows_the_exponent();
     test_enter_captures_a_stick_for_both_ways_of_steering();
     test_the_prompt_gives_way_to_a_long_label();
     test_escape_in_a_capture_assigns_nothing();

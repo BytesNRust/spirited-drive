@@ -61,23 +61,29 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars under the tuning rows: a label and a track of 12 high a pitch apart; the fill runs from the track's middle
  * (steering) or left end (a pedal) to the value */
-enum { BAR_TOP = 300, BAR_PITCH = 26, BAR_H = 14, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
+enum { BAR_TOP = 352, BAR_PITCH = 20, BAR_H = 12, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
-static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "End stop", "Force feedback" };
-static const int TUNE_MIN[TUNE_COUNT] = { 0, 50, 50, 0 };
-static const int TUNE_MAX[TUNE_COUNT] = { 50, 200, 100, 100 };
+static const char *const TUNE_LABEL[TUNE_COUNT] = { "Steering preset", "Dead zone", "Sensitivity", "End stop", "Linearity", "Force feedback" };
+static const char *const PRESET_NAME[PRESET_COUNT] = { "Auto", "Original", "Modern" };
+static const int TUNE_MIN[TUNE_COUNT] = { PRESET_AUTO, 0, 50, 50, 100, 0 };
+static const int TUNE_MAX[TUNE_COUNT] = { PRESET_COUNT - 1, 50, 200, 100, 300, 100 };
+static const int TUNE_STEP[TUNE_COUNT] = { 1, STEP, STEP, STEP, STEP, STEP };
+static const int TUNE_NEUTRAL[TUNE_COUNT] = { PRESET_AUTO, 0, 100, 100, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
 
 static int *tune_field(PortControls *c, int which)
 {
-    if (which == TUNE_ENDSTOP && (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP])) c->endstop = 100;   /* zero-initialised: the whole travel */
-    return which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity : which == TUNE_ENDSTOP ? &c->endstop : &c->ffb_strength;
+    int *v = which == TUNE_PRESET ? &c->preset : which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity
+             : which == TUNE_ENDSTOP ? &c->endstop : which == TUNE_LINEARITY ? &c->linearity : &c->ffb_strength;
+    if ((which == TUNE_ENDSTOP || which == TUNE_LINEARITY || which == TUNE_PRESET) && (*v < TUNE_MIN[which] || *v > TUNE_MAX[which])) *v = TUNE_NEUTRAL[which];   /* zero-initialised: the whole travel, a linear stick, the device's own preset */
+    return v;
 }
 
 static int tune_value(const PortControls *c, int which)
 {
-    return which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity
-           : which == TUNE_ENDSTOP ? (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP] ? 100 : c->endstop) : c->ffb_strength;
+    const int v = which == TUNE_PRESET ? c->preset : which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity
+                  : which == TUNE_ENDSTOP ? c->endstop : which == TUNE_LINEARITY ? c->linearity : c->ffb_strength;
+    return (which == TUNE_ENDSTOP || which == TUNE_LINEARITY || which == TUNE_PRESET) && (v < TUNE_MIN[which] || v > TUNE_MAX[which]) ? TUNE_NEUTRAL[which] : v;
 }
 
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
@@ -94,7 +100,7 @@ int controls_plus_tune(PortControls *c, int which, int direction)
     if (which < 0 || which >= TUNE_COUNT) return 0;
     int *v = tune_field(c, which);
     const int fine = which == TUNE_FORCE && (direction < 0 ? *v <= FORCE_FINE : *v < FORCE_FINE);   /* port: the force moves 1 % at a time below 20 % */
-    int next = *v + (direction < 0 ? -1 : 1) * (fine ? 1 : STEP);
+    int next = *v + (direction < 0 ? -1 : 1) * (fine ? 1 : TUNE_STEP[which]);
     if (next < TUNE_MIN[which]) next = TUNE_MIN[which];
     if (next > TUNE_MAX[which]) next = TUNE_MAX[which];
     const int moved = next != *v;
@@ -106,7 +112,11 @@ int controls_plus_tune(PortControls *c, int which, int direction)
 void controls_plus_tune_text(const PortControls *c, int which, char out[16])
 {
     out[0] = '\0';
-    if (which >= 0 && which < TUNE_COUNT) snprintf(out, 16, "%d%%", tune_value(c, which));
+    if (which < 0 || which >= TUNE_COUNT) return;
+    const int v = tune_value(c, which);
+    if (which == TUNE_PRESET) snprintf(out, 16, "%s", PRESET_NAME[v]);
+    else if (which == TUNE_LINEARITY) snprintf(out, 16, "%d.%02d", v / 100, v % 100);   /* the curve's exponent */
+    else snprintf(out, 16, "%d%%", v);
 }
 
 /* the page indicator's words: over the clean background on pages 2 and 3 (put back under them), plain on page 1, which is
@@ -318,7 +328,8 @@ static int hotkeys_changed(const PortControls *c)
 static int tuning_changed(const PortControls *c)
 {
     const PortControls d = port_controls_defaults();
-    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || tune_value(c, TUNE_ENDSTOP) != d.endstop || c->ffb_strength != d.ffb_strength;
+    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || tune_value(c, TUNE_ENDSTOP) != d.endstop || tune_value(c, TUNE_PRESET) != d.preset
+           || tune_value(c, TUNE_LINEARITY) != d.linearity || c->ffb_strength != d.ffb_strength;
 }
 
 static int hub_changed(const PortControls *c, int row)

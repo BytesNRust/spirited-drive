@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "game/sys/steer_curve.h"
+
 enum {
     AXIS_TOP = 0xffff, AXIS_MIDDLE = 0x8000, PEDAL_MAX = 0x7fff, PRESSED_FROM = 0x4000,
     STICK_MIN = -32768, STICK_MAX = 32767, FAR_REST = 16384, PERCENT = 100,
@@ -107,6 +109,12 @@ static int shaped(int s, int deadzone, int sensitivity, int endstop)
     return s < 0 ? -(int)mag : (int)mag;
 }
 
+/* the Modern preset's steering (steer_curve.h): chosen, or by default for a wheel; a gamepad's default is Original */
+static int modern(const PortControls *c, const RawPad *r)
+{
+    return c->preset == PRESET_MODERN || (c->preset == PRESET_AUTO && !r->gamepad);
+}
+
 /* a button or a hat's direction held: the steering's end, whatever the gain */
 static int held(const ControlSource *s, const RawPad *r)
 {
@@ -139,7 +147,8 @@ static int steering(const PortControls *c, const RawPad *r)
     const int left = pushed(c, ACT_STEER_LEFT, r), right = pushed(c, ACT_STEER_RIGHT, r);
     const int halves = (right >= PEDAL_MAX ? STICK_MAX : right) + (left >= PEDAL_MAX ? STICK_MIN : -left);   /* the left end is -32768, the right 32767 */
     if (abs(halves) > abs(s)) s = halves;
-    return AXIS_MIDDLE + clamp(shaped(s, c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
+    s = clamp(shaped(s, c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
+    return AXIS_MIDDLE + (modern(c, r) ? steer_curve(s, c->linearity) : s);
 }
 
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */
@@ -150,6 +159,7 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
     if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(axis_of(r, 0), 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
+    if (modern(c, r)) v.axis[0] = AXIS_MIDDLE + steer_curve(v.axis[0] - AXIS_MIDDLE, c->linearity);
     return v;
 }
 
