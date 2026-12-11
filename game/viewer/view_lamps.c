@@ -234,7 +234,9 @@ void view_lamps_draw(const QuadTarget *t, const uint8_t palette[768])
     static const int PERCENT[LAMP_FLARE_LEVELS] = { 30, 60, 100 };
     const uint8_t *const usable = palette_usable();
     const uint8_t *const emissive = palette_emissive();   /* at night the lamp's texels are in entries of their own (drive_light_lamps_night), emissive: they are the lamp too */
-    uint8_t maps[LAMPS_MAX][LAMP_FLARE_LEVELS][256];
+    /* the halos' colour maps of each lamp: made again only when what they are made from changed (the palette, the usable entries, the lamp's colours or glow) */
+    static uint8_t maps[LAMPS_MAX][LAMP_FLARE_LEVELS][256];
+    static struct { uint8_t palette[768], usable[256], exempt[256], entry; int valid; } made_from[LAMPS_MAX];
     int made[LAMPS_MAX] = { 0 };
     ShownFlare shown_next[TUNNEL_FLARES_MAX];
     int shown_next_count = 0;
@@ -277,6 +279,9 @@ void view_lamps_draw(const QuadTarget *t, const uint8_t palette[768])
         if (shown_next_count < TUNNEL_FLARES_MAX) shown_next[shown_next_count++] = (ShownFlare){ f->lamp, f->x, f->y, level, miss, vx, vy, id };
         if (trace) port_log("flare_trace: %d %d %d %d %d\n", trace_frame, f->x, f->y, level, id);   /* port (dev, env only): TNFS_LAMP_FLARE_TRACE=1 logs each halo drawn with the frame's number and strength, for the flicker test */
         if (!made[f->lamp]) {
+            made[f->lamp] = 1;
+            if (made_from[f->lamp].valid && made_from[f->lamp].entry == entry && memcmp(made_from[f->lamp].palette, palette, 768) == 0
+                && memcmp(made_from[f->lamp].usable, usable, 256) == 0 && memcmp(made_from[f->lamp].exempt, lamp_exempt_set[f->lamp], 256) == 0) goto maps_ready;
             for (int l = 0; l < LAMP_FLARE_LEVELS; l++)
                 for (int d = 0; d < 256; d++) {
                     int rgb[3];
@@ -286,8 +291,11 @@ void view_lamps_draw(const QuadTarget *t, const uint8_t palette[768])
                     }
                     maps[f->lamp][l][d] = lamp_exempt_set[f->lamp][d] || !usable[d] ? (uint8_t)d : (uint8_t)palette_nearest(palette, usable, rgb[0], rgb[1], rgb[2]);
                 }
-            made[f->lamp] = 1;
+            memcpy(made_from[f->lamp].palette, palette, 768), memcpy(made_from[f->lamp].usable, usable, 256);
+            memcpy(made_from[f->lamp].exempt, lamp_exempt_set[f->lamp], 256);
+            made_from[f->lamp].entry = entry, made_from[f->lamp].valid = 1;
         }
+    maps_ready:;
         const uint8_t *const map[LAMP_FLARE_LEVELS] = { maps[f->lamp][0], maps[f->lamp][1], maps[f->lamp][2] };
         lamp_halo_draw_pct(t->pixels, t->pitch, t->clip_left, t->clip_top, t->clip_right - 1, t->clip_bottom - 1, f->x, f->y,
                            lamp_flare_radius(f->size * f->size), level, map);
