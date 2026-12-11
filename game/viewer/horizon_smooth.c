@@ -1,6 +1,7 @@
 /* port: the flat horizon blended (horizon_smooth.h). */
 #include "viewer/horizon_smooth.h"
 
+#include "game/platform/frame_stats.h"
 #include "game/sys/bands.h"
 #include "game/sys/palette.h"
 #include <math.h>
@@ -74,7 +75,9 @@ void horizon_smooth_palette(HorizonSmooth *s, const uint8_t palette[768])
 {
     if (s->ready && memcmp(s->palette, palette, sizeof s->palette) == 0) return;
     memcpy(s->palette, palette, sizeof s->palette);
+    const uint64_t t0 = frame_stats_tables_now_ns();
     make_nearest(s->nearest, palette);
+    frame_stats_tables_note(TABLES_SKY, t0);
     for (int i = 0; i < 256; i++) s->map[i] = (uint8_t)i;
     s->ready = 1;
 }
@@ -97,8 +100,10 @@ static void nearest_for(uint8_t *nearest, const uint8_t target[768])
             memcpy(nearest, nearest_kept[k].nearest, HORIZON_SMOOTH_CELLS);
             return;
         }
+    const uint64_t t0 = frame_stats_tables_now_ns();
     make_nearest(nearest, target);
     searches++;
+    frame_stats_tables_note(TABLES_SKY, t0);
     memcpy(nearest_kept[nearest_next].target, target, 768), memcpy(nearest_kept[nearest_next].usable, usable, 256);
     memcpy(nearest_kept[nearest_next].nearest, nearest, HORIZON_SMOOTH_CELLS);
     nearest_kept[nearest_next].valid = 1;

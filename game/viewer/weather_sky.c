@@ -1,5 +1,6 @@
 #include "game/viewer/weather_sky.h"
 
+#include "game/platform/frame_stats.h"
 #include "game/race/weather.h"
 #include "game/sys/fixed_math.h"
 #include "game/sys/port_settings.h"
@@ -19,6 +20,7 @@ const WeatherTables *weather_tables_for(const TrackArt *art, int weather, int sn
     if (wt.made && wt.weather == weather && wt.snow == snow && wt.variant == variant && wt.sample == sample && wt.lift == lift && wt.dark == dark &&
         memcmp(wt.tint, tint, sizeof tint) == 0 && memcmp(wt.palette, art->palette, sizeof wt.palette) == 0)
         return &wt;
+    const uint64_t t0 = frame_stats_tables_now_ns();   /* (the weather tables are one of the palette-keyed caches: TNFS_FRAME_STATS counts a rebuild) */
     static uint8_t scratch[MODERN_FOG_LEVELS][256];
     uint8_t base[3], sky[3], rain[3];
     if (sample) modern_look_fog_colour_sampled(art, lift, base);
@@ -54,6 +56,7 @@ const WeatherTables *weather_tables_for(const TrackArt *art, int weather, int sn
     memcpy(wt.palette, art->palette, sizeof wt.palette);
     memcpy(wt.tint, tint, sizeof tint);
     wt.weather = weather, wt.snow = snow, wt.variant = variant, wt.sample = sample, wt.lift = lift, wt.dark = dark, wt.made = 1;
+    frame_stats_tables_note(TABLES_WEATHER, t0);
     return &wt;
 }
 

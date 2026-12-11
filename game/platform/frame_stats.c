@@ -145,7 +145,7 @@ void frame_stats_tables_take(FrameTables *out)
 
 int frame_stats_format_tables(const FrameTables *t, char *out, size_t cap)
 {
-    static const char *const NAME[TABLES_KINDS] = { "base", "tone", "lamp", "tunnel lamp", "textures" };
+    static const char *const NAME[TABLES_KINDS] = { "base", "tone", "lamp", "tunnel lamp", "textures", "weather", "sky smoothing" };
     uint32_t any = 0;
     for (int k = 0; k < TABLES_KINDS; k++) any += t->built[k];
     if (any == 0) return 0;
