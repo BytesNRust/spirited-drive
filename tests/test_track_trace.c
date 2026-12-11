@@ -263,9 +263,9 @@ static void test_problems_and_summary(void)
     CHECK_EQ_INT(rows[3].node, 5);
     char text[160];
     track_trace_problem_text(&rows[0], text, sizeof text);
-    CHECK(strcmp(text, "node 2: turns 17.0\xc2\xb0 (more than 16.5\xc2\xb0) and radius 20 m (under 20.9 m), can't be built") == 0);
+    CHECK(strcmp(text, "point 2: turns 17.0\xc2\xb0 (more than 16.5\xc2\xb0) and radius 20 m (under 20.9 m), can't be built") == 0);
     track_trace_problem_text(&rows[1], text, sizeof text);
-    CHECK(strcmp(text, "node 1: turns 9.4\xc2\xb0 (more than 8\xc2\xb0) and radius 37 m (under 43 m), may not look right") == 0);
+    CHECK(strcmp(text, "point 1: turns 9.4\xc2\xb0 (more than 8\xc2\xb0) and radius 37 m (under 43 m), may not look right") == 0);
     TraceProblem few[2];
     CHECK_EQ_INT(track_trace_problems(n, N, flags, few, 2), 4);   /* the total, though only 2 rows fit: the red one and the first amber */
     CHECK_EQ_INT(few[0].node, 2);
@@ -274,10 +274,10 @@ static void test_problems_and_summary(void)
     TraceSummaryLine lines[TRACE_SUMMARY_LINES];
     CHECK_EQ_INT(track_trace_summary(flags, N, lines), 4);
     CHECK(lines[0].red && lines[1].red && !lines[2].red && !lines[3].red);
-    CHECK(strcmp(lines[0].text, "1 node turns more than 16.5\xc2\xb0 per node: the track can't be built") == 0);
-    CHECK(strcmp(lines[1].text, "1 node is on a curve of radius under 20.9 m: the track can't be built") == 0);
-    CHECK(strcmp(lines[2].text, "3 nodes turn more than 8\xc2\xb0 per node: they may not look right in the game") == 0);
-    CHECK(strcmp(lines[3].text, "3 nodes are on a curve of radius under 43 m: they may not look right in the game") == 0);
+    CHECK(strcmp(lines[0].text, "1 point turns more than 16.5\xc2\xb0 per point: the track can't be built") == 0);
+    CHECK(strcmp(lines[1].text, "1 point is on a curve of radius under 20.9 m: the track can't be built") == 0);
+    CHECK(strcmp(lines[2].text, "3 points turn more than 8\xc2\xb0 per point: they may not look right in the game") == 0);
+    CHECK(strcmp(lines[3].text, "3 points are on a curve of radius under 43 m: they may not look right in the game") == 0);
 
     const double calm[N] = { 0, 1, 2, 3, 2, 1, 0 };    /* nothing breaks: no rows and no lines */
     nodes_turning(calm, N, n);
@@ -559,7 +559,7 @@ static void test_keys_width_limit(void)
     TraceSummaryLine lines[TRACE_SUMMARY_LINES];
     const int used = track_trace_summary(flags, count, lines);
     CHECK_EQ_INT(used, 1);
-    CHECK(!lines[0].red && lines[0].nodes == flagged && strstr(lines[0].text, "change width by more than 1.25 m per node") != NULL);
+    CHECK(!lines[0].red && lines[0].nodes == flagged && strstr(lines[0].text, "change width by more than 1.25 m per point") != NULL);
     free(flags);
     free(n);
 
@@ -577,7 +577,7 @@ static void test_keys_width_limit(void)
     track_trace_problem_text(&all, longest, sizeof longest);
     CHECK(strlen(longest) > 128 - 1 && strlen(longest) < TRACE_PROBLEM_TEXT - 1);
     CHECK(strstr(longest, "width changes 1.55 m (more than 1.25 m), may not look right") != NULL);
-    CHECK(strncmp(longest, "node 2396: turns 16.4", 21) == 0);
+    CHECK(strncmp(longest, "point 2396: turns 16.4", 21) == 0);
 }
 
 /* the ramp's steepest step: the smoothstep's slope is 1.5 times the average one, so a ramp of D bytes over L metres on 6.25 m nodes steps 1.5 x D x 6.25 / L
@@ -613,9 +613,9 @@ static void test_stage_too_short(void)
     CHECK_EQ_INT(least, RACE_STAGE_END + RACE_GRID_FRONT + 2);   /* the trace has one node more than the game's road */
     char text[300];
     CHECK(track_trace_stage_short(189, text, sizeof text));   /* a trace has 4 x segments + 1 nodes: dev3's road of 188 */
-    CHECK(strstr(text, "too short for a stage") != NULL && strstr(text, "188 nodes") != NULL && strstr(text, "214 nodes") != NULL);
+    CHECK(strstr(text, "too short for a stage") != NULL && strstr(text, "188 points") != NULL && strstr(text, "214 points") != NULL);
     CHECK(strstr(text, "1.13 km") != NULL && strstr(text, "1.29 km") != NULL);   /* 188 and 214 nodes of 6.03 m */
-    CHECK(strstr(text, "181 nodes") != NULL && strstr(text, "node 32") != NULL);
+    CHECK(strstr(text, "181 points") != NULL && strstr(text, "point 32") != NULL);
     CHECK(track_trace_stage_short(213, text, sizeof text) && !track_trace_stage_short(217, text, sizeof text));   /* the counts a trace can have either side */
     CHECK(track_trace_stage_short(least - 1, text, sizeof text));
     CHECK(!track_trace_stage_short(least, text, sizeof text) && text[0] == '\0');

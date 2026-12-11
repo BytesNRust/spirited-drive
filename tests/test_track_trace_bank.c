@@ -70,7 +70,7 @@ static void test_interpolates(void)
         const double want = s >= 240 ? -10 : s >= 120 ? 20 + (-10 - 20) * smooth((s - 120) / 120) : 20 * smooth(s / 120);
         if (fabs(n[k].bank - want) > 1e-6) {
             near = 0;
-            fprintf(stderr, "  node %d: bank %g, want %g\n", k, n[k].bank, want);
+            fprintf(stderr, "  point %d: bank %g, want %g\n", k, n[k].bank, want);
         }
     }
     CHECK(near);
@@ -185,16 +185,16 @@ static void test_bank_flags(void)
     CHECK(rows[0].node == 0 && rows[0].red && rows[0].bank == -36 && rows[3].node == 2 && !rows[3].red);
     char text[TRACE_PROBLEM_TEXT];
     track_trace_problem_text(&rows[0], text, sizeof text);
-    CHECK(strcmp(text, "node 0: banks 36.0\xc2\xb0 (more than 35\xc2\xb0), can't be built") == 0);
+    CHECK(strcmp(text, "point 0: banks 36.0\xc2\xb0 (more than 35\xc2\xb0), can't be built") == 0);
     if (strstr(text, "banks") == NULL || strstr(text, "35") == NULL) fprintf(stderr, "%s\n", text);
     track_trace_problem_text(&rows[4], text, sizeof text);
-    CHECK(strcmp(text, "node 3: banks 35.0\xc2\xb0 (more than 25\xc2\xb0), may not look right") == 0);
+    CHECK(strcmp(text, "point 3: banks 35.0\xc2\xb0 (more than 25\xc2\xb0), may not look right") == 0);
 
     TraceSummaryLine lines[TRACE_SUMMARY_LINES];
     const int used = track_trace_summary(flags, N, lines);
     CHECK_EQ_INT(used, 2);
-    CHECK(lines[0].red && strcmp(lines[0].text, "3 nodes bank more than 35\xc2\xb0: the track can't be built") == 0);
-    CHECK(!lines[1].red && strcmp(lines[1].text, "2 nodes bank more than 25\xc2\xb0: they may not look right in the game") == 0);
+    CHECK(lines[0].red && strcmp(lines[0].text, "3 points bank more than 35\xc2\xb0: the track can't be built") == 0);
+    CHECK(!lines[1].red && strcmp(lines[1].text, "2 points bank more than 25\xc2\xb0: they may not look right in the game") == 0);
     if (used != 2) fprintf(stderr, "  %d summary lines\n", used);
 }
 

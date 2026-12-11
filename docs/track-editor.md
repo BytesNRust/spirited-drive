@@ -94,9 +94,9 @@ a curve, select its stretch, remove it and add the new one.
 ## Limits
 
 The road is drawn through the control points as a Catmull-Rom curve, resampled to the CD's node spacing (about 6 m). Up to 8 degrees a node
-(a radius of 43 m) nothing is marked. Over that a node is drawn **amber**: the road is built, but the curve is tighter than almost all of the
-CD's (the CD has some of 16 degrees: Alpine 3), so check the terrain in the game; the AI brakes there. A node is drawn **red** when it turns more
-than 16.5 degrees from the node before (the CD's own most is 16.2), or the curve there is tighter than 20.9 m: Build refuses while any node is red. In a tight curve the
+(a radius of 43 m) nothing is marked. Over that a point is drawn **amber**: the road is built, but the curve is tighter than almost all of the
+CD's (the CD has some of 16 degrees: Alpine 3), so check the terrain in the game; the AI brakes there. A point is drawn **red** when it turns more
+than 16.5 degrees from the point before (the CD's own most is 16.2), or the curve there is tighter than 20.9 m: Build refuses while any point is red. In a tight curve the
 generator holds the terrain on the inside of the curve to 0.4 of its radius, as the CD does (`notes/dep59-editor-limits-vs-cd.md`); the outside is left as it is, except
 where an S's easing runs out (the CD cuts both sides, but its scenery hides the outer hole and the generic template has none). The cut starts and ends as a slope, at most a node
 length (6 m) of terrain edge from one node to the next, so an S bend has no step at its inflection. A
@@ -105,11 +105,11 @@ layout of `track new` does not turn the terrain and keeps its own limit of 8 deg
 How tight a curve is depends on how far apart its points are: two points close together make the curve turn within a short distance. Hover a red or amber
 stretch to see it; the fix is to space the points out or to smooth them.
 
-The **Limits** window (a tab beside Problems at the bottom) shows the node count against the 2397 a TRI holds (599 segments and the closing node), the
-length and, in red or amber, a line for each rule some node breaks ("2 nodes turn more than 16.5° per node: the track can't be built", "26 nodes turn
-more than 8° per node: they may not look right in the game"; the same for the radius). A rule no node breaks has no line. The **Problems** window lists
-the nodes themselves, one row each, red first and then by node number: "node 80: turns 9.4° (more than 8°) and radius 38 m (under 43 m), may
-not look right". A click on a row selects the nearest point and centres the Viewport on that node. With none it says "No problems". Both windows are
+The **Limits** window (a tab beside Problems at the bottom) shows the point count against the 2397 a TRI holds (599 segments and the closing point), the
+length and, in red or amber, a line for each rule some point breaks ("2 points turn more than 16.5° per point: the track can't be built", "26 points turn
+more than 8° per point: they may not look right in the game"; the same for the radius). A rule no point breaks has no line. The **Problems** window lists
+the points themselves, one row each, red first and then by point number: "point 80: turns 9.4° (more than 8°) and radius 38 m (under 43 m), may
+not look right". A click on a row selects the nearest point and centres the Viewport on that point. With none it says "No problems". Both windows are
 dockable like the others and their layout is kept.
 In the first layout (and after Window > Reset layout) the right column is as wide as all the Points columns need and the Road profile as wide as its labels and
 both sides' choices need, while the Viewport keeps the larger part (at 960x600 Limits gets the least). The Project window keeps each path on one line: a long one
@@ -251,10 +251,10 @@ The same word means the same thing on every screen and in every doc.
 
 One track unit is one metre (`TRACE_METRES_PER_UNIT` in `core/formats/track_trace.h` says where that comes from), and the editor writes every distance in metres.
 The Points table has a `width (m)` column (see Road keys) and two read-only columns beside x and z: `dist m`, the distance along the curve from the start to the point, and `turn`, the turn at the
-node nearest the point ("R 5.3°" to the right, "L 3.1°" to the left). Hovering a node in the Viewport shows its number, its distance from the start and its
-turn. The **Point** window (under Points) shows the selected node, picked by a click in the Viewport, in Points or in Problems: its number, x and z, the
-distance from the start, the turn, the distance to the node before and to the next one, and the limits it breaks. With none it says "Select a node".
-The distance between nodes is not the same on every road: the editor spaces them evenly along the curve and fits a whole number of segments (4 nodes
+point nearest the point ("R 5.3°" to the right, "L 3.1°" to the left). Hovering a point in the Viewport shows its number, its distance from the start and its
+turn. The **Point** window (under Points) shows the selected point, picked by a click in the Viewport, in Points or in Problems: its number, x and z, the
+distance from the start, the turn, the distance to the point before and to the next one, and the limits it breaks. With none it says "Select a point".
+The distance between points is not the same on every road: the editor spaces them evenly along the curve and fits a whole number of segments (4 points
 each) to its length, so it is about 6.03 m on a long road and can be a few per cent more or less on a short one (the CD's is about 6.0 m).
 The Point window does not show the height; the road's heights are the control points' and are set with the slope tool (grade or rise over a run of points). The bank is per road key (see Road keys: the bank).
 
@@ -271,9 +271,9 @@ A control point can set the road's width from there on: in the Points table, dra
 point. A point with no key shows the width it inherits, dimmed: from the Track window's width before the first key, and between two keys a smoothstep of the
 distance along the curve (3t²-2t³, so the road widens gently at both ends; its steepest slope is 1.5 times the average), and after the last key the last key's
 width holds. Right-click a key's cell and choose "Inherit again" to clear it. Inserting a point keeps the keys on their points, removing one drops its key. The
-Point window shows the node's effective width.
+Point window shows the point's effective width.
 
-Problems marks amber a node whose width changes by more than 1.25 m (5 bytes) from the node before: D metres over L metres of road on 6.25 m nodes (a 300 m road) steps 1.5 x D x 6.25 / L,
+Problems marks amber a point whose width changes by more than 1.25 m (5 bytes) from the point before: D metres over L metres of road on 6.25 m points (a 300 m road) steps 1.5 x D x 6.25 / L,
 so an 8 to 14 m ramp is right at the limit at 45 m of road (5.00 bytes), clean from about 45 m on and amber under it (at 40 m). A width clause on a node that is red for another reason is covered by "can't be built". In `trace.json` the keys are written only when there are some, with `"version": 2`:
 
 ```json

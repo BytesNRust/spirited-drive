@@ -309,7 +309,7 @@ int track_trace_nodes_keyed(const TracePoint *points, int count, double width, c
         exchange_fail(err, "the road is %d segments; the most is %d (about %g m)", segments, TRACK_GEN_MAX_SEGMENTS,
                       TRACE_METRES((double)TRACK_GEN_MAX_SEGMENTS * NODES_PER_SEGMENT * NODE_SPACING));
     } else if (length / (NODES_PER_SEGMENT * segments) < MIN_SPACING_UNITS) {
-        exchange_fail(err, "the road is too short: %g m for %d nodes", TRACE_METRES(length), count_nodes);
+        exchange_fail(err, "the road is too short: %g m for %d points", TRACE_METRES(length), count_nodes);
     } else {
         TrackGenNode *out = calloc((size_t)count_nodes, sizeof *out);   // zero sides: the template's (the keys set them below)
         if (out == NULL) {
@@ -635,8 +635,8 @@ int track_trace_stage_short(int node_count, char *out, size_t cap)
     const double node_km = TRACE_METRES(TRACK_GEN_NODE_LENGTH / 65536.0) / 1000.0;   /* the spacing, 16.16 */
     const int road = node_count > 0 ? node_count - 1 : 0, needs = track_trace_stage_min_nodes() - 1;
     if (cap > 0)   /* a cut text is still the reason: snprintf ends it within cap */
-        (void)snprintf(out, cap, "too short for a stage: %.2f km of road (%d nodes); a stage needs %.2f km (%d nodes): the race ends %d nodes (%.2f km) before the "
-                                 "road's last node, and the front row starts at node %d", road * node_km, road, needs * node_km, needs, RACE_STAGE_END,
+        (void)snprintf(out, cap, "too short for a stage: %.2f km of road (%d points); a stage needs %.2f km (%d points): the race ends %d points (%.2f km) before the "
+                                 "road's last point, and the front row starts at point %d", road * node_km, road, needs * node_km, needs, RACE_STAGE_END,
                        RACE_STAGE_END * node_km, RACE_GRID_FRONT);
     return 1;
 }
@@ -661,7 +661,7 @@ void track_trace_problem_text(const TraceProblem *p, char *out, size_t cap)
         snprintf(clauses[n++], sizeof clauses[0], "%s %.0f %% (more than %g %%)", p->grade >= 0 ? "climbs" : "descends", fabs(p->grade), TRACK_GEN_GRADE_MAX_PERCENT);
     if (p->flags & TRACE_FLAG_GRADE_WARN)
         snprintf(clauses[n++], sizeof clauses[0], "the slope changes %.1f" DEGREE " (more than %g" DEGREE ")", p->grade_change, TRACE_GRADE_CHANGE_WARN_DEG);
-    snprintf(out, cap, "node %d: ", p->node);
+    snprintf(out, cap, "point %d: ", p->node);
     for (int i = 0; i < n; ++i) {
         const size_t at = strlen(out);
         snprintf(out + at, cap > at ? cap - at : 0, "%s%s", i > 0 ? " and " : "", clauses[i]);
@@ -688,27 +688,27 @@ int track_trace_summary(const TraceFlags *flags, int count, TraceSummaryLine lin
         lines[used].red = RULES[r].red;
         lines[used].nodes = nodes;
         if (RULES[r].kind == RULE_TURN)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s turn%s more than %g" DEGREE " per node: %s", nodes, plural, nodes == 1 ? "s" : "",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s turn%s more than %g" DEGREE " per point: %s", nodes, plural, nodes == 1 ? "s" : "",
                      RULES[r].red ? TRACE_TURN_MAX_DEGREES : TRACE_TURN_WARN_DEGREES, verdict);
         else if (RULES[r].kind == RULE_RADIUS)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s %s on a curve of radius under %g m: %s", nodes, plural, nodes == 1 ? "is" : "are",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s %s on a curve of radius under %g m: %s", nodes, plural, nodes == 1 ? "is" : "are",
                      TRACE_METRES(RULES[r].red ? TRACE_RADIUS_MIN : TRACE_RADIUS_WARN), verdict);
         else if (RULES[r].kind == RULE_WIDTH)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s change%s width by more than %g m per node: %s", nodes, plural, nodes == 1 ? "s" : "",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s change%s width by more than %g m per point: %s", nodes, plural, nodes == 1 ? "s" : "",
                      TRACE_WIDTH_STEP_WARN_M, verdict);
         else if (RULES[r].kind == RULE_WALL)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s %s a barrier more than %g m from the centre: %s", nodes, plural, nodes == 1 ? "has" : "have",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s %s a barrier more than %g m from the centre: %s", nodes, plural, nodes == 1 ? "has" : "have",
                      TRACE_WALL_FAR_M, verdict);
         else if (RULES[r].kind == RULE_SIDE)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s move%s a shoulder or a barrier by more than %g m: %s", nodes, plural, nodes == 1 ? "s" : "",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s move%s a shoulder or a barrier by more than %g m: %s", nodes, plural, nodes == 1 ? "s" : "",
                      TRACE_SIDE_STEP_WARN_M, verdict);
         else if (RULES[r].kind == RULE_GRADE)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s climb or descend more than %g %%: %s", nodes, plural, TRACK_GEN_GRADE_MAX_PERCENT, verdict);
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s climb or descend more than %g %%: %s", nodes, plural, TRACK_GEN_GRADE_MAX_PERCENT, verdict);
         else if (RULES[r].kind == RULE_SLOPE)
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s change%s the slope by more than %g" DEGREE " per node: %s", nodes, plural, nodes == 1 ? "s" : "",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s change%s the slope by more than %g" DEGREE " per point: %s", nodes, plural, nodes == 1 ? "s" : "",
                      TRACE_GRADE_CHANGE_WARN_DEG, verdict);
         else
-            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d node%s bank%s more than %g" DEGREE ": %s", nodes, plural, nodes == 1 ? "s" : "",
+            snprintf(lines[used].text, TRACE_SUMMARY_TEXT, "%d point%s bank%s more than %g" DEGREE ": %s", nodes, plural, nodes == 1 ? "s" : "",
                      RULES[r].red ? TRACE_BANK_MAX_DEG : TRACE_BANK_WARN_DEG, verdict);
         ++used;
     }

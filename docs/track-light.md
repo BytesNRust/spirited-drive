@@ -69,7 +69,7 @@ instead of the original track's.) What the window has, top to bottom:
 
 * **Track** and the four moments **Dawn / Day / Dusk / Night**; changing the track with unsaved changes is refused ("Save or Revert before another track"). **View** (Bumper, Dash, Chase near/mid/far, High) and **HUD**
   are the photo's camera. **Photo at node**: the slider, **-10 -1 +1 +10** and a typed node.
-* **Test drive** (and **Stop test drive**) with the weather (Clear, Fog, Rain, Storm): the game in a window of its own on this track, moment and node, following every edit without Save. It is always Restomod 16:9 at
+* **Drive** (and **Stop drive**) with the weather (Clear, Fog, Rain, Storm): the game in a window of its own on this track, moment and node, following every edit without Save. It is always Restomod 16:9 at
   your own render scale (File > Settings of the game: 1, 2 or 3; 2 when you have not set one) with every effect on (lamp halos, soft shine, reflectors, headlight beams, sun_shadow, light effects), whatever the person's own settings say. It is the game's time trial (`--type 0`): your car alone, with no rivals, no police and no traffic. The drive plays no music: Studio starts it with `TNFS_MUSIC=0`, which sets the game's music setting off for that run only (your own files are not touched).
   On the nine stages (AL, CL, CY) the car is put at a node from 12 to the race's last node minus 3 (the game runs no car before node 12 or past its race's end, nodes − 181): a node outside is brought to the nearest one, and the status line says the node used. Circuits have no limit. The photo shows any node.
 * **Sun** (**Moon** at night): the compass and three sliders, **Direction**, **Height** and **Shadow strength** (100 = no shadow). The box to the left of each slider turns it on; unticked it shows
@@ -89,7 +89,7 @@ instead of the original track's.) What the window has, top to bottom:
   without asking: when a moment has the same line with another value a window asks **Replace** (changes those and adds the rest), **Skip** (only adds) or **Cancel**. A line that shares nodes with another of that moment
   is added all the same (the file's order is the order the game applies them in, so the result may not be what you expect: the detail says so). If the game's limits (64 lines a moment, 16 tones, 2048 lamps) would be passed at
   any moment, nothing is copied and the red line says which. The line beside Save says what was done, hour by hour in its hover, and the copied lines are tinted until the next change.
-* **Save** and **Revert** (the file as it was read or saved), and, for an original track, the **Tweak** panel's **Apply to game repo...** (it lists what would change in the game repo's `data/`, the light file and the changed mask PNGs, and writes only on Apply;
+* **Save** and **Revert** (the file as it was read or saved), and, for an original track, the **Tweak** panel's **Deliver > Game repo...** (it lists what would change in the game repo's `data/`, the light file and the changed mask PNGs, and writes only on Apply;
   the repo's folder is asked the first time and kept in File > Settings...; Save first).
 * **Light compare** (its own tab): **Off**, **Before** (the file on disk beside the edit) or **Four times** (dawn, day, dusk and night at the node).
 

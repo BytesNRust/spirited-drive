@@ -180,7 +180,7 @@ static void test_grade_limits(void)
         char text[TRACE_PROBLEM_TEXT];
         track_trace_problem_text(&problems[0], text, sizeof text);
         char want[32];
-        snprintf(want, sizeof want, "node %d: climbs", first_red);
+        snprintf(want, sizeof want, "point %d: climbs", first_red);
         CHECK(strstr(text, want) != NULL && strstr(text, "65") != NULL && strstr(text, ", can't be built") != NULL && strlen(text) + 1 < sizeof text);
         TraceSummaryLine lines[TRACE_SUMMARY_LINES];
         const int used = track_trace_summary(flags, count, lines);

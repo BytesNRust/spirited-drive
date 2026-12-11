@@ -86,7 +86,7 @@ static int parse_section(char *args, int line, const Section *prev, Section *out
         *eq = '\0';
         if (strcmp(token, "turn") == 0) {
             if (fabs(v) > MAX_TURN_DEGREES_PER_NODE * 4 * out->segments) {
-                exchange_fail(err, "line %d: turn=%g over %d segments is more than %g degrees per node", line, v, out->segments,
+                exchange_fail(err, "line %d: turn=%g over %d segments is more than %g degrees per point", line, v, out->segments,
                               MAX_TURN_DEGREES_PER_NODE);
                 return 0;
             }
@@ -422,17 +422,17 @@ static int check_sides(const TrackGenNode *n, int i, ExchangeError *err)
     for (int side = 0; side < 2; ++side) {
         const TrackGenSide *s = &n[i].side[side];
         const char *name = side == TRACK_GEN_LEFT ? "left" : "right";
-        if (!isfinite(s->shoulder) || !isfinite(s->barrier)) return exchange_fail(err, "node %d: a value of the %s side is not a finite number", i, name), 0;
+        if (!isfinite(s->shoulder) || !isfinite(s->barrier)) return exchange_fail(err, "point %d: a value of the %s side is not a finite number", i, name), 0;
         if ((s->has & TRACK_GEN_SIDE_SHOULDER) && (s->shoulder < 0 || s->shoulder > TRACK_GEN_SIDE_MAX))
-            return exchange_fail(err, "node %d: the %s shoulder is %g m, outside 0..%g m", i, name, s->shoulder / 8, TRACK_GEN_SIDE_MAX / 8), 0;
+            return exchange_fail(err, "point %d: the %s shoulder is %g m, outside 0..%g m", i, name, s->shoulder / 8, TRACK_GEN_SIDE_MAX / 8), 0;
         if ((s->has & TRACK_GEN_SIDE_BARRIER) && (s->barrier < 0 || s->barrier > TRACK_GEN_SIDE_MAX))
-            return exchange_fail(err, "node %d: the %s barrier is %g m from the road edge, outside 0..%g m", i, name, s->barrier / 8, TRACK_GEN_SIDE_MAX / 8), 0;
+            return exchange_fail(err, "point %d: the %s barrier is %g m from the road edge, outside 0..%g m", i, name, s->barrier / 8, TRACK_GEN_SIDE_MAX / 8), 0;
         if ((s->has & TRACK_GEN_SIDE_WALL) && s->wall != TRACK_GEN_WALL_HARD && s->wall != TRACK_GEN_WALL_SOFT)
-            return exchange_fail(err, "node %d: the %s barrier's kind %d is not hard (0) or soft (1)", i, name, s->wall), 0;
+            return exchange_fail(err, "point %d: the %s barrier's kind %d is not hard (0) or soft (1)", i, name, s->wall), 0;
     }
     const TrackGenFence *f = &n[i].fence;
     if ((f->has & TRACK_GEN_FENCE_SLOT) && (f->slot < 0 || f->slot >= TRACK_GEN_FENCE_SLOTS))
-        return exchange_fail(err, "node %d: the fence's picture %d is outside 0..%d", i, f->slot, TRACK_GEN_FENCE_SLOTS - 1), 0;
+        return exchange_fail(err, "point %d: the fence's picture %d is outside 0..%d", i, f->slot, TRACK_GEN_FENCE_SLOTS - 1), 0;
     return 1;
 }
 
@@ -442,17 +442,17 @@ static int check_lanes(const TrackGenNode *n, int i, int turned, ExchangeError *
 {
     const int lanes = n[i].lanes;
     if (lanes != 0 && lanes != TRACK_GEN_LANES_1_1 && lanes != TRACK_GEN_LANES_1_2 && lanes != TRACK_GEN_LANES_2_1)
-        return exchange_fail(err, "node %d: lanes 0x%02x is not 1+1 (0x11), 1+2 (0x12) or 2+1 (0x21)", i, (unsigned)lanes), 0;
+        return exchange_fail(err, "point %d: lanes 0x%02x is not 1+1 (0x11), 1+2 (0x12) or 2+1 (0x21)", i, (unsigned)lanes), 0;
     if (!isfinite(n[i].width_r) || n[i].width_r < 0 || n[i].width_r > 255)
-        return exchange_fail(err, "node %d: the right half width=%g is outside 0..255", i, n[i].width_r), 0;
+        return exchange_fail(err, "point %d: the right half width=%g is outside 0..255", i, n[i].width_r), 0;
     const int two = two_lane_side(&n[i]);
     if (two >= 0 && (two == TRACK_GEN_RIGHT ? right_half(&n[i]) : (int)lround(n[i].width)) < TRACK_GEN_LANE)
-        return exchange_fail(err, "node %d: lanes 0x%02x need the %s half at least a lane (%d), not %g", i, (unsigned)lanes, two == TRACK_GEN_RIGHT ? "right" : "left",
+        return exchange_fail(err, "point %d: lanes 0x%02x need the %s half at least a lane (%d), not %g", i, (unsigned)lanes, two == TRACK_GEN_RIGHT ? "right" : "left",
                              TRACK_GEN_LANE, two == TRACK_GEN_RIGHT ? (double)right_half(&n[i]) : n[i].width), 0;
-    if (lanes != 0 && !turned) return exchange_fail(err, "node %d: lanes are made on the turned rows only (the editor's)", i), 0;
+    if (lanes != 0 && !turned) return exchange_fail(err, "point %d: lanes are made on the turned rows only (the editor's)", i), 0;
     const int first = i - i % TRI_NODES_PER_SEGMENT;
     if (two_lane_side(&n[i]) != two_lane_side(&n[first]))
-        return exchange_fail(err, "node %d: its lanes differ from node %d's, the first of its segment (lanes change where a segment starts)", i, first), 0;
+        return exchange_fail(err, "point %d: its lanes differ from point %d's, the first of its segment (lanes change where a segment starts)", i, first), 0;
     return 1;
 }
 
@@ -460,17 +460,17 @@ static int check_lanes(const TrackGenNode *n, int i, int turned, ExchangeError *
 static int check_node(const TrackGenNode *n, int i, int turned, ExchangeError *err)
 {
     if (!isfinite(n[i].heading) || !isfinite(n[i].grade) || !isfinite(n[i].bank) || !isfinite(n[i].width))
-        return exchange_fail(err, "node %d: a value is not a finite number", i), 0;
+        return exchange_fail(err, "point %d: a value is not a finite number", i), 0;
     if (fabs(n[i].heading) > HEADING_MAX)   /* 14-bit units: a thousand turns is no heading, and lround of more is undefined */
-        return exchange_fail(err, "node %d: heading=%g is outside +-%d", i, n[i].heading, HEADING_MAX), 0;
+        return exchange_fail(err, "point %d: heading=%g is outside +-%d", i, n[i].heading, HEADING_MAX), 0;
     if (n[i].width < 0 || n[i].width > 255)   /* a byte: the CD's own templates start from 0 (CY1..3) to 123 (TR5), outside what a layout may ask for */
-        return exchange_fail(err, "node %d: width=%g is outside 0..255", i, n[i].width), 0;
-    if (fabs(n[i].grade) > MAX_GRADE_PERCENT) return exchange_fail(err, "node %d: grade=%g is outside +-%g", i, n[i].grade, MAX_GRADE_PERCENT), 0;
+        return exchange_fail(err, "point %d: width=%g is outside 0..255", i, n[i].width), 0;
+    if (fabs(n[i].grade) > MAX_GRADE_PERCENT) return exchange_fail(err, "point %d: grade=%g is outside +-%g", i, n[i].grade, MAX_GRADE_PERCENT), 0;
     const double bank_most = turned ? TRACK_GEN_BANK_MAX_DEGREES : MAX_BANK_DEGREES;
-    if (fabs(n[i].bank) > bank_most) return exchange_fail(err, "node %d: bank=%g is outside +-%g", i, n[i].bank, bank_most), 0;
+    if (fabs(n[i].bank) > bank_most) return exchange_fail(err, "point %d: bank=%g is outside +-%g", i, n[i].bank, bank_most), 0;
     for (int side = TRACK_GEN_LEFT; side <= TRACK_GEN_RIGHT; ++side)
         if (n[i].side[side].tarmac != 0 && n[i].side[side].tarmac != 1)
-            return exchange_fail(err, "node %d: the %s side's tarmac=%d is not 0 or 1", i, side == TRACK_GEN_LEFT ? "left" : "right", n[i].side[side].tarmac), 0;
+            return exchange_fail(err, "point %d: the %s side's tarmac=%d is not 0 or 1", i, side == TRACK_GEN_LEFT ? "left" : "right", n[i].side[side].tarmac), 0;
     if (!check_sides(n, i, err)) return 0;
     if (!check_lanes(n, i, turned, err)) return 0;
     if (i == 0) return 1;
@@ -480,11 +480,11 @@ static int check_node(const TrackGenNode *n, int i, int turned, ExchangeError *e
     const double degrees = turn * 360.0 / ANGLE_TURN;
     const double most = turned ? TRACK_GEN_TURN_MAX_DEGREES : MAX_TURN_DEGREES_PER_NODE;
     if (fabs(degrees) > most + 1e-6)
-        return exchange_fail(err, "node %d: it turns %g degrees from the node before, the most is %g", i, degrees, most), 0;
+        return exchange_fail(err, "point %d: it turns %g degrees from the point before, the most is %g", i, degrees, most), 0;
     const double dx = (double)n[i].position[0] - n[i - 1].position[0], dy = (double)n[i].position[1] - n[i - 1].position[1];
     const double dz = (double)n[i].position[2] - n[i - 1].position[2], step = sqrt(dx * dx + dy * dy + dz * dz);
     if (step < STEP_MIN || step > STEP_MAX)
-        return exchange_fail(err, "node %d: it is %g units from the node before, it must be 1..20", i, step / 65536), 0;
+        return exchange_fail(err, "point %d: it is %g units from the point before, it must be 1..20", i, step / 65536), 0;
     return 1;
 }
 
@@ -498,7 +498,7 @@ static int check_wall_bytes(const TrackGenNode *n, int count, const TriNode *tmp
             const long edge = clamp_byte(side == TRACK_GEN_RIGHT ? (double)(right_half(&n[i]) + (tmpl->right_verge - tmpl->left_verge)) : (double)lround(n[i].width));
             const long wall = edge + lround(n[i].side[side].barrier);
             if (wall > 255)
-                return exchange_fail(err, "node %d: the %s barrier is %g m from the centre, past the %g m a node holds", i, side == TRACK_GEN_LEFT ? "left" : "right",
+                return exchange_fail(err, "point %d: the %s barrier is %g m from the centre, past the %g m a point holds", i, side == TRACK_GEN_LEFT ? "left" : "right",
                                      (double)wall / 8.0, 255 / 8.0), 0;
         }
     return 1;
@@ -509,7 +509,7 @@ static int check_nodes(const TrackGenNode *shapes, int count, const uint8_t *tem
                        TriNode *model, ExchangeError *err)
 {
     if (shapes == NULL || count < 1 || (count - 1) % TRI_NODES_PER_SEGMENT != 0) {
-        exchange_fail(err, "a track has 4 nodes a segment and a closing one, not %d nodes", count);
+        exchange_fail(err, "a track has 4 points a segment and a closing one, not %d points", count);
         return 0;
     }
     const int segments = (count - 1) / TRI_NODES_PER_SEGMENT;
