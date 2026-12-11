@@ -505,8 +505,8 @@ static void check_explicit_errors(const uint8_t *tmpl, size_t tsize)
     enum { COUNT = 12 * 4 + 1 };
     static TrackGenNode n[COUNT + 8];
     static const struct { const char *name; const char *needle; } bad[] = {
-        { "count", "nodes" }, { "short", "8" }, { "long", "599" }, { "nan", "node 7" }, { "width", "node 5" }, { "grade", "node 6" },
-        { "bank", "node 9" }, { "turn", "node 20" }, { "still", "node 11" }, { "far", "node 13" }, { "heading", "node 3" },
+        { "count", "points" }, { "short", "8" }, { "long", "599" }, { "nan", "point 7" }, { "width", "point 5" }, { "grade", "point 6" },
+        { "bank", "point 9" }, { "turn", "point 20" }, { "still", "point 11" }, { "far", "point 13" }, { "heading", "point 3" },
     };
     for (size_t k = 0; k < sizeof bad / sizeof bad[0]; ++k) {
         int count = COUNT;
@@ -607,7 +607,7 @@ static void check_shoulder_surface(void)
     paved = NULL;
     n[7].side[TRACK_GEN_LEFT].tarmac = 2;   /* not 0 or 1: refused, the node named */
     CHECK(!track_generate_nodes(n, COUNT, tmpl, tsize, &paved, &paved_len, &err));
-    CHECK(paved == NULL && strstr(err.message, "node 7") != NULL);
+    CHECK(paved == NULL && strstr(err.message, "point 7") != NULL);
     free(plain);
     free(tmpl);
 }

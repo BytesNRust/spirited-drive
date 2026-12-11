@@ -255,8 +255,8 @@ static void test_side_flags(void)
     CHECK(fabs(rows[2].side_step - 17.0) < 1e-9);   /* 20 m to 3 m */
     char text[TRACE_PROBLEM_TEXT];
     track_trace_problem_text(&rows[0], text, sizeof text);
-    CHECK(strcmp(text, "node 0: a barrier 32.0 m from the centre (more than 31.875 m), can't be built") == 0);
-    if (strcmp(text, "node 0: a barrier 32.0 m from the centre (more than 31.875 m), can't be built") != 0) fprintf(stderr, "%s\n", text);
+    CHECK(strcmp(text, "point 0: a barrier 32.0 m from the centre (more than 31.875 m), can't be built") == 0);
+    if (strcmp(text, "point 0: a barrier 32.0 m from the centre (more than 31.875 m), can't be built") != 0) fprintf(stderr, "%s\n", text);
     track_trace_problem_text(&rows[2], text, sizeof text);
     CHECK(strstr(text, "a shoulder or barrier moves 17.00 m (more than 1.25 m), may not look right") != NULL);
     if (strstr(text, "moves 17.00 m") == NULL) fprintf(stderr, "%s\n", text);
@@ -265,11 +265,11 @@ static void test_side_flags(void)
     const int used = track_trace_summary(flags, N, lines);
     CHECK(used >= 2);
     CHECK(lines[0].red && lines[0].nodes == 2);
-    CHECK(strcmp(lines[0].text, "2 nodes have a barrier more than 31.875 m from the centre: the track can't be built") == 0);
+    CHECK(strcmp(lines[0].text, "2 points have a barrier more than 31.875 m from the centre: the track can't be built") == 0);
     if (used >= 2) {
         CHECK(!lines[used - 1].red && lines[used - 1].nodes == 1);
-        CHECK(strcmp(lines[used - 1].text, "1 node moves a shoulder or a barrier by more than 1.25 m: it may not look right in the game") == 0);
-        if (strcmp(lines[used - 1].text, "1 node moves a shoulder or a barrier by more than 1.25 m: it may not look right in the game") != 0)
+        CHECK(strcmp(lines[used - 1].text, "1 point moves a shoulder or a barrier by more than 1.25 m: it may not look right in the game") == 0);
+        if (strcmp(lines[used - 1].text, "1 point moves a shoulder or a barrier by more than 1.25 m: it may not look right in the game") != 0)
             fprintf(stderr, "%s\n", lines[used - 1].text);
     }
 }
