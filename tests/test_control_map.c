@@ -841,6 +841,65 @@ static void test_the_default_pedal_tuning_changes_nothing(void)
     CHECK_EQ_INT(control_map_apply(&zero, &r).axis[2], MIDDLE + 12345);
 }
 
+static PortControls calibrated_wheel(void)
+{
+    PortControls c = port_controls_defaults();
+    c.preset = PRESET_ORIGINAL;
+    c.cal_set = CAL_STEER | CAL_GAS | CAL_BRAKE;   /* cal_guid "" is the auto device, as pad_guid */
+    c.cal_steer[0] = 10000, c.cal_steer[1] = 30000, c.cal_steer[2] = 60000;
+    c.cal_gas[0] = 20000, c.cal_gas[1] = 60000;
+    c.cal_brake[0] = 50000, c.cal_brake[1] = 10000;
+    return c;
+}
+
+static int16_t raw_of(int unsigned_value) { return (int16_t)(unsigned_value - 32768); }
+
+static void test_a_calibrated_wheel_reaches_its_whole_range(void)
+{
+    const PortControls c = calibrated_wheel();
+    RawPad r = wheel(12, 4);
+    r.axis[0] = raw_of(30000);                       /* the measured middle */
+    r.axis[2] = raw_of(20000), r.axis[3] = raw_of(50000);
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.axis[0], MIDDLE);
+    CHECK_EQ_INT(v.axis[2], TOP);                    /* the pedals at their measured rest */
+    CHECK_EQ_INT(v.axis[3], TOP);
+    r.axis[0] = raw_of(10000);                       /* the measured ends: the whole lock */
+    r.axis[2] = raw_of(60000), r.axis[3] = raw_of(10000);
+    v = control_map_apply(&c, &r);
+    CHECK(v.axis[0] <= 1);
+    CHECK(v.axis[2] <= 2 && v.axis[3] <= 2);
+    r.axis[0] = raw_of(60000);
+    CHECK(control_map_apply(&c, &r).axis[0] >= TOP - 1);
+    r.axis[0] = raw_of(45000);                       /* half way from the middle to the right end */
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE + 16384)) < 4);
+    r.axis[2] = raw_of(40000), r.axis[3] = raw_of(30000);   /* half the pedals' travel */
+    v = control_map_apply(&c, &r);
+    CHECK(abs(v.axis[2] - 0x8000) < 4 && abs(v.axis[3] - 0x8000) < 4);
+    r.axis[0] = raw_of(0), r.axis[2] = raw_of(65535);       /* beyond the measure: held at the end */
+    v = control_map_apply(&c, &r);
+    CHECK(v.axis[0] <= 1 && v.axis[2] <= 2);
+}
+
+static void test_a_calibration_is_only_for_its_device_and_a_wheel(void)
+{
+    PortControls c = calibrated_wheel();
+    RawPad r = wheel(12, 4);
+    r.axis[0] = raw_of(60000);
+    snprintf(c.pad_guid, sizeof c.pad_guid, "%s", "0300aa");   /* another device is chosen */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + r.axis[0]);
+    c.pad_guid[0] = '\0';
+    PortControls plain = c;
+    plain.cal_set = 0;                                       /* not calibrated: as it came */
+    CHECK_EQ_INT(control_map_apply(&plain, &r).axis[0], MIDDLE + r.axis[0]);
+    c.cal_steer[0] = c.cal_steer[1] = c.cal_steer[2] = 5;     /* a measure that is no range is not used */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + r.axis[0]);
+    c = calibrated_wheel();
+    RawPad p = pad();
+    p.axis[LEFTX] = 20000;
+    CHECK_EQ_INT(control_map_apply(&c, &p).axis[0], control_map_apply(&plain, &p).axis[0]);   /* a gamepad's stick is not a wheel's */
+}
+
 int main(void)
 {
     test_force_strength_scales_the_games_level();
@@ -876,6 +935,8 @@ int main(void)
     test_a_bound_pedal_axis_is_shaped_too();
     test_a_pads_trigger_follows_the_preset();
     test_the_default_pedal_tuning_changes_nothing();
+    test_a_calibrated_wheel_reaches_its_whole_range();
+    test_a_calibration_is_only_for_its_device_and_a_wheel();
     test_virtual_keys();
     test_hotkeys_have_no_default_button();
     test_race_menu_and_pause_defaults();

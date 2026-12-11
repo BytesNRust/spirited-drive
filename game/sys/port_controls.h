@@ -68,6 +68,9 @@ typedef struct {
     int invert;      /* 0 or 1: the axis the other way, whatever the preset (a device fact); 0 */
 } PedalTune;
 
+/* a wheel's measured axes (the Calibrate screen), raw 0..65535: the steering's lowest, middle and highest, a pedal's released and floor values */
+enum { CAL_STEER = 1, CAL_GAS = 2, CAL_BRAKE = 4 };
+
 typedef struct {
     ControlSource bind[ACT_COUNT][2];   /* up to two sources an action (a stick and the d-pad) */
     int deadzone;                        /* 0..50 %; 0 */
@@ -79,6 +82,10 @@ typedef struct {
     int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
     int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
     PedalTune pedal[PEDAL_COUNT];        /* gas and brake: the axis sources' travel (a button or a hat stays all or nothing) */
+    int cal_set;                         /* CAL_ bits of the measures below that were taken; 0 none (nothing written, the axes as they came) */
+    int cal_steer[3];                    /* lowest < middle < highest */
+    int cal_gas[2], cal_brake[2];        /* released, floor: different, either way round */
+    char cal_guid[PAD_GUID_SIZE];        /* the device measured, as pad_guid ("" the auto one): the measures apply only while it is the chosen one */
     int custom;                          /* set by port_controls_load when a controls.cfg was read */
     int keys_custom;                     /* the keyboard's keys below are the player's: 0 leaves config.dat's (the exe's own
                                           * Controls page, port_controls_key_defaults) to the race */
@@ -91,7 +98,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, endstop, preset, linearity, speedsteer, ffb_strength, rumble_strength, gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, preset, linearity, speedsteer, ffb_strength, rumble_strength, gas_ and brake_ deadzone, endstop, linearity, invert, and cal_guid, cal_steer=min,mid,max, cal_gas=rest,floor, cal_brake=rest,floor; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);
