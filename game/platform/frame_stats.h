@@ -43,6 +43,28 @@ int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap);
  * 0 (nothing written) for a shorter one */
 enum { SLOW_FRAME_MS = 50 };
 int frame_stats_format_slow(uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap);
+/* the same with the limit given in milliseconds (the log's TNFS_SLOW_FRAME_MS, to see the frames under 50) */
+int frame_stats_format_slow_at(uint64_t limit_ms, uint64_t work_ns, int32_t node, int32_t lap, int32_t view, int32_t tick, char *out, size_t cap);
+/* the limit TNFS_SLOW_FRAME_MS sets (read once; SLOW_FRAME_MS when unset or not a number from 1 to 1000) */
+uint64_t frame_stats_slow_limit_ms(void);
+
+/* the light tables built inside a frame (the spikes of issue 417 are these): what the frame built, by kind, and what reset them. Counted only when TNFS_FRAME_STATS=1 (read at
+ * the first ask; frame_stats_tables_enable sets it by hand), so a normal run pays nothing */
+typedef enum { TABLES_BASE, TABLES_TONE, TABLES_LAMP, TABLES_TUNNEL_LAMP, TABLES_TEXTURES, TABLES_KINDS } TablesKind;
+typedef struct {
+    uint32_t built[TABLES_KINDS];    /* sets of tables made (one set: every fog level of a colour) */
+    uint64_t ns[TABLES_KINDS];       /* what they took */
+    char reset[48];                  /* why the base tables were made again this frame ("" none): the field that moved */
+} FrameTables;
+
+void frame_stats_tables_enable(int on);
+int frame_stats_tables_enabled(void);
+uint64_t frame_stats_tables_now_ns(void);                       /* a monotonic clock, 0 when the count is off */
+void frame_stats_tables_note(TablesKind kind, uint64_t begin_ns);   /* one set made since begin_ns (a frame_stats_tables_now_ns) */
+void frame_stats_tables_reset_note(const char *why);
+void frame_stats_tables_take(FrameTables *out);                 /* what this frame built, and the count starts again */
+/* "tables: base 1 (3.2 ms), tone 2 (4.0 ms), lamp 12 (24.1 ms), tunnel lamp 0 (0.0 ms), reset: palette" into out; 0 (nothing written) when the frame built none */
+int frame_stats_format_tables(const FrameTables *t, char *out, size_t cap);
 
 
 /* TNFS_FRAME_STATS=1: where the race's setup spends its time (the gap before the first race frame is no render work): a mark after each phase says the time since the

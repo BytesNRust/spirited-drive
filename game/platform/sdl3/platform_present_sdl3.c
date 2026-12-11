@@ -129,9 +129,14 @@ static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
     const uint64_t now = SDL_GetTicksNS();
     if (frame_stats.period_ns == frame_stats_period_ns && frame_begin_ns != 0 && frame_begin_ns <= entry_ns)
         frame_stats_work(&frame_stats, entry_ns - frame_begin_ns, swap_ns - entry_ns, now - swap_ns);
-    char slow[120];
-    if (frame_begin_ns != 0 && frame_begin_ns <= entry_ns && frame_stats_format_slow(entry_ns - frame_begin_ns, place_node, place_lap, place_view, place_tick, slow, sizeof slow) > 0)
-        port_log("platform: %s\n", slow);
+    char slow[120], built[220];
+    FrameTables tables;
+    frame_stats_tables_take(&tables);   /* every frame: a slow one names its own builds only */
+    if (frame_begin_ns != 0 && frame_begin_ns <= entry_ns
+        && frame_stats_format_slow_at(frame_stats_slow_limit_ms(), entry_ns - frame_begin_ns, place_node, place_lap, place_view, place_tick, slow, sizeof slow) > 0) {
+        if (frame_stats_format_tables(&tables, built, sizeof built) > 0) port_log("platform: %s; %s\n", slow, built);
+        else port_log("platform: %s\n", slow);
+    }
     frame_begin_ns = 0;
     if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns);
     else if (frame_stats_last_ns != 0) frame_stats_add(&frame_stats, now - frame_stats_last_ns);
