@@ -288,8 +288,8 @@ int app_light_drive(App *a)
 {
     LightUi *ui = &a->light;
     if (!ui->open || !ui->session.has_file) return set_error(a, "there is no light file to drive with: this track's light is made in code"), 0;
-    if (a->game[0] == '\0') return set_error(a, "the game's program is not known: the test drive is the game in a window"), 0;
-    if (a->export_src.cd[0] == '\0') return set_error(a, "the game's files (the CD data) are not known: the test drive needs them"), 0;
+    if (a->game[0] == '\0') return set_error(a, "the game's program is not known: the drive is the game in a window"), 0;
+    if (a->export_src.cd[0] == '\0') return set_error(a, "the game's files (the CD data) are not known: the drive needs them"), 0;
     if (ui->photo.state == LIGHT_PHOTO_RUNNING) light_photo_stop(&ui->photo);   /* one game at a time: the photo is made again after the drive */
     size_t size = 0;
     char *text = light_track_session_text(&ui->session, &size);
@@ -304,10 +304,10 @@ int app_light_drive(App *a)
     ui->drive_serial = ui->edit_serial;
     ui->error[0] = '\0';
     if (drive_node(ui) != (unsigned)ui->node)
-        snprintf(a->status, sizeof a->status, "test drive: %s, %s, node %u (the car runs only there: the photo's node %d is outside the race): the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
+        snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u (the car runs only there: the photo's node %d is outside the race): the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
                  light_ui_time_name(ui->time), drive_node(ui), ui->node);
     else
-        snprintf(a->status, sizeof a->status, "test drive: %s, %s, node %u: the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
+        snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u: the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
                  light_ui_time_name(ui->time), drive_node(ui));
     return 1;
 }
@@ -397,7 +397,7 @@ int app_light_poll(App *a, double now)
             set_error(a, ui->drive.why);
             ui->drive.why[0] = '\0';   /* said once */
         } else if (ui->drive.state == LIGHT_DRIVE_ENDED) {
-            snprintf(a->status, sizeof a->status, "test drive: the game's window was closed");
+            snprintf(a->status, sizeof a->status, "drive: the game's window was closed");
         }
         ui->photo_serial = ui->edit_serial - 1;   /* the photo is made again now that the game is free */
     }

@@ -86,7 +86,7 @@ int app_repo_data_choose(App *a, const char *dir)
         return snprintf(a->status, sizeof a->status, "game repo folder: could not keep %s in the settings file", data), 0;
     a->repo_arg[0] = '\0';   /* what is chosen here is the one repo from now on: --port-data no longer shadows it (Copy writes where Add originals reads) */
     app_repo_data_apply(a);
-    snprintf(a->status, sizeof a->status, "game repo folder: %s (Copy to game repo writes there; Add originals copies the light files from there)", data);
+    snprintf(a->status, sizeof a->status, "game repo folder: %s (Deliver > Game repo writes there; Add originals copies the light files from there)", data);
     return 1;
 }
 

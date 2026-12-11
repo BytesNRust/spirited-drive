@@ -70,7 +70,7 @@ int drive_session_edition_text(const DriveSession *s, char *out, size_t cap, cha
     for (int i = 0; i < s->tracks; ++i) put(e.track, &e.tracks, s->track[i]);
     for (int i = 0; i < s->tweaks; ++i) put(e.tweak, &e.tweaks, s->tweak[i]);
     const int n = edition_format(&e, out, cap);
-    if (n <= 0) return refuse(why, why_cap, "the edition of the test drive does not fit");
+    if (n <= 0) return refuse(why, why_cap, "the edition of the drive does not fit");
     return n;
 }
 

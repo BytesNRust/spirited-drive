@@ -31,7 +31,7 @@ void busy_text(const App *a, char *out, size_t cap)
         { app_sheet_busy(a) != 0, "Taking the sheet" },
         { app_sheet_busy(a) == 0 && app_race_busy(a) != 0, "The game is running" },
         { app_light_busy(a) != 0, "Taking the light photo" },
-        { app_light_drive_running(a) != 0, "Test drive running" },
+        { app_light_drive_running(a) != 0, "Drive running" },
     };
     size_t used = 0;
     out[0] = '\0';

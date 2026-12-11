@@ -21,14 +21,14 @@ echo "$out" | grep -q "^panel [0-9]*: Problems: open" || fail "step Gameplay: Pr
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps ui-click:step_Card,print-step,print-panels 2>&1)
 echo "$out" | grep -q '^step 0: Card \*$' || fail "Card is not the active step after its click: $out"
 for p in Project Track Viewport Problems Log Changes; do echo "$out" | grep -q "^panel [0-9]*: $p: open" || fail "step Card: $p is not open: $out"; done
-for p in Points Node Limits; do echo "$out" | grep -q "^panel [0-9]*: $p: closed" || fail "step Card: $p is not closed: $out"; done
+for p in Points Point Limits; do echo "$out" | grep -q "^panel [0-9]*: $p: closed" || fail "step Card: $p is not closed: $out"; done
 grep -q '^Step=track:Card$' "$work/u/track-editor.ini" || fail "the active step is not kept in the ini: $(cat "$work/u/track-editor.ini" 2>/dev/null)"
 
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps print-step 2>&1)
 echo "$out" | grep -q '^step 0: Card \*$' || fail "the active step was not read back from the ini: $out"
 
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps ui-click:step_Layout,print-panels 2>&1)
-for p in Points Node Viewport; do echo "$out" | grep -q "^panel [0-9]*: $p: open" || fail "step Layout: $p is not open: $out"; done
+for p in Points Point Viewport; do echo "$out" | grep -q "^panel [0-9]*: $p: open" || fail "step Layout: $p is not open: $out"; done
 for p in Project Track; do echo "$out" | grep -q "^panel [0-9]*: $p: closed" || fail "step Layout: $p is not closed: $out"; done
 
 # an own car: Card, Model, Look, Handling and the empty Sound; with the player's game files only

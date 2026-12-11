@@ -22,7 +22,7 @@ extern "C" {
 #include "shortcut_keys.h"
 }
 
-const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Node", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track",
+const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track",
                   *const PANEL_ROAD_KEY = "Road profile";   // the window's title, and the start of its header ("Road profile at point 3")
 
 namespace {
@@ -297,7 +297,7 @@ void limits_panel(App *a)
         limits_dock = ImGui::GetWindowDockID();
         const int nodes = app_node_count(a);
         char text[48];
-        snprintf(text, sizeof text, "%d / %d nodes", nodes, (int)TRACK_GEN_MAX_NODES);
+        snprintf(text, sizeof text, "%d / %d points", nodes, (int)TRACK_GEN_MAX_NODES);
         ImGui::ProgressBar((float)nodes / (float)TRACK_GEN_MAX_NODES, ImVec2(-FLT_MIN, 0), text);
         ImGui::Text("length %.0f m (%.2f km)", TRACE_METRES(a->length), TRACE_METRES(a->length) / 1000.0);
         const char *refusal = app_road_refusal(a);   // the road not made, or the generator refuses it: Build's words
@@ -340,7 +340,7 @@ static void project_problems(App *a)
     if (!any) {
         ImGui::TextDisabled("No problems");
         ImGui::SameLine();
-        help_marker("Problems lists what Check found: the car kit's findings, or a tweak's answer. Press Check in the bar under the menu to fill it.");
+        help_marker("Problems lists what Check found: the car project's findings, or a tweak's answer. Press Check in the bar under the menu to fill it.");
     }
 }
 
@@ -434,11 +434,11 @@ void node_panel(App *a)
         if (app_sel_count(a) > 1) {
             selection_summary(a);
         } else if (!a->road_made || n < 0 || n >= a->node_count) {
-            ImGui::TextDisabled("Select a node");
+            ImGui::TextDisabled("Select a point");
         } else {
             char turn[16];
             track_trace_turn_text(track_trace_signed_turn(a->nodes, n), turn, sizeof turn);
-            ImGui::Text("node %d of %d", n, a->node_count - 1);
+            ImGui::Text("point %d of %d", n, a->node_count - 1);
             ImGui::Text("x %.1f m   z %.1f m", TRACE_METRES(a->nodes[n].position[0] / 65536.0), TRACE_METRES(a->nodes[n].position[2] / 65536.0));
             ImGui::Text("distance from the start: %.1f m", a->node_dist != NULL ? a->node_dist[n] : 0.0);
             ImGui::Text("turn: %s", turn);
@@ -457,9 +457,9 @@ void node_panel(App *a)
             }
             ImGui::Text("shoulder surface: left %s, right %s", a->nodes[n].side[TRACK_GEN_LEFT].tarmac ? "asphalt" : "off-road",
                         a->nodes[n].side[TRACK_GEN_RIGHT].tarmac ? "asphalt" : "off-road");
-            ImGui::Text("to the previous node: %.2f m", track_trace_step(a->nodes, n));
-            if (n + 1 < a->node_count) ImGui::Text("to the next node: %.2f m", track_trace_step(a->nodes, n + 1));
-            else ImGui::TextDisabled("to the next node: -");
+            ImGui::Text("to the previous point: %.2f m", track_trace_step(a->nodes, n));
+            if (n + 1 < a->node_count) ImGui::Text("to the next point: %.2f m", track_trace_step(a->nodes, n + 1));
+            else ImGui::TextDisabled("to the next point: -");
             for (int i = 0; i < a->problem_count; ++i) {   // the limits it breaks, worded as in Problems
                 if (a->problems[i].node != n) continue;
                 char text[TRACE_PROBLEM_TEXT];
@@ -528,7 +528,7 @@ void project_panel(App *a)
     project_dock = ImGui::GetWindowDockID();   // also while it is a hidden tab
     if (open) {
         char line[160];
-        snprintf(line, sizeof line, "%s%s  stem %s", a->project.id, app_modified(a) ? " *" : "", a->project.stem);   // " *": unsaved changes, as the window's title and the car's name have it
+        snprintf(line, sizeof line, "%s%s  internal name %s", a->project.id, app_modified(a) ? " *" : "", a->project.stem);   // " *": unsaved changes, as the window's title and the car's name have it
         ImGui::TextUnformatted(line);
         project_line_keep(line);
         path_line("art ", a->project.art, false);

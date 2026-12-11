@@ -119,7 +119,7 @@ void app_slope_plan(App *a, SlopePlan *plan)
     }
     if (plan->amber > 0) {
         const size_t used = strlen(plan->text);
-        snprintf(plan->text + used, sizeof plan->text - used, ", %d amber node%s", plan->amber, plan->amber == 1 ? "" : "s");
+        snprintf(plan->text + used, sizeof plan->text - used, ", %d amber point%s", plan->amber, plan->amber == 1 ? "" : "s");
     }
     plan->ok = 1;
 }

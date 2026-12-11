@@ -185,7 +185,7 @@ void lights_header(App *a)
     if (ImGui::SmallButton("Reset##tint")) night_settings_reset_tint(&n);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The tint back to the neutral grey.");
     ImGui::SameLine();
-    help_marker("A quick look, not the track's real light: the car at night is its palette times this tint times the light. The real light of a track is Test drive's In-game photo (night).");
+    help_marker("A quick look, not the track's real light: the car at night is its palette times this tint times the light. The real light of a track is Drive's In-game photo (night).");
     ImGui::Checkbox("Headlights + side lights", reinterpret_cast<bool *>(&n.lights));
     ImGui::EndDisabled();
     if (!n.night && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Lights only glow in low light: choose Night.");
@@ -250,7 +250,7 @@ void dash_view(App *a, SDL_Renderer *ren)
         ImGui::SameLine();
     }
     help_marker("Four photos from the driver's seat, taken by the game with this project's masks: by day and at night (the gauges in the car's own colours), at 16:9 and 21:9, "
-                "on the Drive window's track. They take a few seconds each.\nThe wipers move in a Test drive, not in these.");
+                "on the Drive window's track. They take a few seconds each.\nThe wipers move in a drive, not in these.");
 
     if (dash_shown.serial != a->dash.serial) {
         dash_drop();

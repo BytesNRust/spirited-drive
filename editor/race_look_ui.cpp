@@ -45,6 +45,6 @@ void race_look_controls(RaceLook *look_in)
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    help_marker("Clear, Fog, Rain or Storm for Test drive, Race photo and Take dash photos. Rain and Storm turn the wipers on: in Test drive press the view key "
+    help_marker("Clear, Fog, Rain or Storm for Drive, Race photo and Take dash photos. Rain and Storm turn the wipers on: in Drive press the view key "
                 "until you are in the dash to watch the blades sweep (rain 1.8 s a cycle, storm 1.3 s). The wipers need 1280 x 960 or a wide format.");
 }

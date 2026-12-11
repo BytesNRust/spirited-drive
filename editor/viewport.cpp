@@ -334,7 +334,7 @@ void draw_tooltip(const Canvas &c, const App &a)
     char turn[16];
     track_trace_turn_text(track_trace_signed_turn(a.nodes, node), turn, sizeof turn);
     ImGui::BeginTooltip();
-    ImGui::Text("node %d: %.0f m from the start, turn %s", node, a.node_dist != NULL ? a.node_dist[node] : 0.0, turn);
+    ImGui::Text("point %d: %.0f m from the start, turn %s", node, a.node_dist != NULL ? a.node_dist[node] : 0.0, turn);
     const bool left = tarmac_side(a.nodes[node], TRACK_GEN_LEFT), right = tarmac_side(a.nodes[node], TRACK_GEN_RIGHT);
     if (left || right) ImGui::Text("shoulder: asphalt %s", left && right ? "both sides" : left ? "left" : "right");
     if (a.flags[node] & TRACE_FLAG_RED_BITS) {
@@ -355,15 +355,15 @@ void draw_tooltip(const Canvas &c, const App &a)
         if (a.flags[node] & (TRACE_FLAG_TURN_WARN | TRACE_FLAG_RADIUS_WARN))
             ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "very tight curve: check the terrain in the game, the AI brakes");
         if (a.flags[node] & TRACE_FLAG_WIDTH_WARN)
-            ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "width changes too fast (over %g m a node): lengthen the ramp", TRACE_WIDTH_STEP_WARN_M);
+            ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "width changes too fast (over %g m a point): lengthen the ramp", TRACE_WIDTH_STEP_WARN_M);
         if (a.flags[node] & TRACE_FLAG_SIDE_WARN)
-            ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "a shoulder or a barrier moves too fast (over %g m a node): spread it over more points",
+            ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "a shoulder or a barrier moves too fast (over %g m a point): spread it over more points",
                                TRACE_SIDE_STEP_WARN_M);
         if (a.flags[node] & TRACE_FLAG_BANK_WARN)
             ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "banks %.1f\xc2\xb0, over %g\xc2\xb0: check the edge and the car in the game", fabs(a.nodes[node].bank),
                                TRACE_BANK_WARN_DEG);
         if (a.flags[node] & TRACE_FLAG_GRADE_WARN)
-            ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "the slope changes over %g\xc2\xb0 a node: lengthen the vertical curve, or check it in the game", TRACE_GRADE_CHANGE_WARN_DEG);
+            ImGui::TextColored(ImVec4(1.0f, 0.69f, 0.13f, 1.0f), "the slope changes over %g\xc2\xb0 a point: lengthen the vertical curve, or check it in the game", TRACE_GRADE_CHANGE_WARN_DEG);
     }
     ImGui::EndTooltip();
 }

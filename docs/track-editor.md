@@ -53,7 +53,7 @@ has nothing red.
 
 With more than one point selected, the Points panel has a row «Rotate points [ 0.0° ] about point N»: drag or type an angle and the selected
 points turn about the first of them, clockwise as the view shows it (the view does not turn); the field goes back to 0 after each edit, and each
-edit is one undo step. The Node window shows how many are selected and how long the stretch is along the road. The Road profile shows each value
+edit is one undo step. The Point window shows how many are selected and how long the stretch is along the road. The Road profile shows each value
 the selected points share, or «Mixed», and is read-only until one point is selected. A group move that breaks a limit shows in Problems at once,
 as a single point's move does. The X and Z cells of the Points table still edit only their own row.
 
@@ -73,7 +73,7 @@ theirs; only a ramp running into the run from a key further out takes a new shap
 **Half a circuit**: build the first half from its start to the far side, both ends square to the axis the circuit is symmetric about (the first
 and last segments run straight across it). Select it all, Cmd+C, Cmd+V, then Mirror L/R and Reverse on the pasted run: the second half is the
 first's mirror image and ends exactly on the start. With ends that turn, it misses. Dragged within a few pixels of the start, the last point
-lands on it; the Node window (last point selected) and the drag's readout say how far the end is from the start, and near it what a circuit
+lands on it; the Point window (last point selected) and the drag's readout say how far the end is from the start, and near it what a circuit
 would need: the game takes 512 or 1024 nodes for one. The editor builds stages only: a closed circuit is not built yet.
 
 While a point is dragged, a readout by the cursor gives its distance from the point before, the turn there and the radius of that turn.
@@ -123,7 +123,7 @@ race reads too). A new project is born just long enough (see above): shortening 
 
 ## Status bar
 
-Along the bottom of every screen: the last message, what is running beside the window (with a spinner: a build, an install, a PSD conversion, a photo, a test drive), and, when the
+Along the bottom of every screen: the last message, what is running beside the window (with a spinner: a build, an install, a PSD conversion, a photo, a drive), and, when the
 window itself stopped answering for a quarter of a second or more, how long it took and what it was doing (the window cannot draw while it is busy, so this is said as soon as it is
 over). **Messages** lists the last 50 messages and stalls with their time of day.
 
@@ -182,7 +182,7 @@ copies, which the game does not read, are left out). The Masks window's **Show P
 game's source tree (`data/car_masks/<folder>/`): the way to change a game mask is to copy the files there. Everything made this way says "Made from the game's
 files: for your own use, do not share" and has `redistributable=0`. `--export-car FOLDER --into PARENT` does it before the first frame (headless).
 
-**Test drive and In-game photo** (the Drive window, for a project of one of the game's own cars: the eight from Edit tweak, and the traffic and police ones).
+**Drive and In-game photo** (the Drive window, for a project of one of the game's own cars: the eight from Edit tweak, and the traffic and police ones).
 Both run the game (the one Studio found; Locate game if it is not there) on a scratch player folder made for the run (`studio-race-XXXXXX` in the temporary folder,
 Restomod whole, its look keys written out, no extra liveries, removed when the run ends): the player's own folder and the installed game are never touched. The project's masks are
 in front of the game's own (`TNFS_CAR_MASKS=<project>/car_masks`, and `TNFS_DASH_MASKS` for a car you drive); the person's own `TNFS_*` variables are dropped.
@@ -193,7 +193,7 @@ time of day). **Look**, under the buttons and open (it folds by hand), has Refle
 for a photo, `--car N --type 0` for the window; N is the car's model for a photo, and the car menu's number for the window, whose race is
 Control Central's: the game turns that number into the model by its own table, 00426620). A traffic or police car is raced in a race with traffic (`--type 1`), which
 runs only on the City, Coastal and Alpine stages (the circuits are greyed for it; default Coastal 1); the player drives the Toyota Supra Turbo, and the window says so
-and where the tested car is: the window's traffic is the game's own draw, so a given traffic car is on the road in some races and not in others. **Test drive** opens the game's window; **Stop** ends it. **In-game photo** runs
+and where the tested car is: the window's traffic is the game's own draw, so a given traffic car is on the road in some races and not in others. **Drive** opens the game's window; **Stop** ends it. **In-game photo** runs
 the game headless and shows one frame in the window next to the masks (200 ticks in for a car you drive, 800 for a traffic car, 250 for the police car). For a
 traffic or police car the camera has to follow the slot the car has in the race (`TNFS_FOLLOW_CAR`): the traffic's models are drawn by the race's seed, so a
 probe run (1 tick) per seed reads the game's `race car: slot N is STEM` lines and Studio tries the game's own seed and then 24 more (`TNFS_DRIVE_SEED`) until the car
@@ -201,7 +201,7 @@ is in the draw; if none has it there is no photo, and the window says so. A traf
 the game to wait until the car has been on the road 64 ticks (`TNFS_FOLLOW_SETTLE`, past the 800); if it stays parked in a draw the next draw is tried (4 such draws at most), and the
 summary says the tick of the frame. The police car is put 15 nodes behind the player, chasing (`TNFS_POLICE_NEAR`), so its camera
 has it at any tick. Studio cannot see whether the car is on screen: look at the picture. A game older than this Studio does not log the slots: the photo says so, and
-Test drive still runs. The game's log (its output and its own `spirited-drive.log`) is in the window, errors red, the masks it took green; the game looks for every
+Drive still runs. The game's log (its output and its own `spirited-drive.log`) is in the window, errors red, the masks it took green; the game looks for every
 car's mask in the override first and says "cannot read" for the cars the project has none for: those lines are dim, they are expected. `--race-photo` takes the
 photo before the first frame (with `--night`, `--track STEM`, `--race-png FILE`), headless runs wait for it.
 
@@ -227,7 +227,7 @@ Textures whose PSD has no mask painted and no PNG (all of TR2, TR5 and TR7 at fi
 The **photo** of an original track shows its workspace's masks: the PNGs of `art-generated/track_masks` go in front of the game's own (`TNFS_TRACK_MASKS`, a copy in the photo's scratch folder), so a retouched PSD shows in the
 next photo (and in the comparison pictures).
 
-**Apply to game repo...** (the **Tweak** panel of an original track or car) needs the game repo's `data/`: File > Settings... (**Game repo** > Choose...; kept as `repo data<TAB><path to the repo>/data` in `workspace.txt`, beside the recent
+**Deliver > Game repo...** (the **Tweak** panel of an original track or car) needs the game repo's `data/`: File > Settings... (**Game repo** > Choose...; kept as `repo data<TAB><path to the repo>/data` in `workspace.txt`, beside the recent
 list), or `--port-data DIR` for one run; the first Apply asks for it. It lists what would change in that `data/` (each light file by lines, each mask PNG by texels gained and lost, compared as marks, each file marked same, changed or new) and, on **Apply**, writes the changed and new ones into
 `data/track_light` and `data/track_masks/<TRACK>/` (for a car, `car_masks`, `dash_masks` and the colors into `core/formats/car_paint.c`). A file the repo has changed by itself is listed apart: **Replace**, **Skip** or **Cancel**. It is all or nothing, and it never commits or pushes. `tools/track_mask_fill_psd.py <workspace>/tracks data/track_masks` is the one-time migration step for PSDs whose mask
 layer is empty: it fills the layer of the workspace copy from the PNG the game uses today (other layers byte for byte); `--steps check-originals` compares every original's generated PNGs with `data/track_masks`. Steps: `add-originals`, `tweak-list`, `tweak-open-row:NAME`, `tweak-make`, `tweak-status`, `tweak-check`, `tweak-apply:ID`, `settings-open`,
@@ -247,16 +247,16 @@ The same word means the same thing on every screen and in every doc.
 | Deliver | the top bar's menu: Zip, Install for testing and, when the game's data folder is known, Game repo... | Pack zip, Build + Install, Apply, Publish |
 | Drive | the top bar's way to try the project in the game | Test drive |
 
-## Metres and the Node window
+## Metres and the Point window
 
 One track unit is one metre (`TRACE_METRES_PER_UNIT` in `core/formats/track_trace.h` says where that comes from), and the editor writes every distance in metres.
 The Points table has a `width (m)` column (see Road keys) and two read-only columns beside x and z: `dist m`, the distance along the curve from the start to the point, and `turn`, the turn at the
 node nearest the point ("R 5.3°" to the right, "L 3.1°" to the left). Hovering a node in the Viewport shows its number, its distance from the start and its
-turn. The **Node** window (under Points) shows the selected node, picked by a click in the Viewport, in Points or in Problems: its number, x and z, the
+turn. The **Point** window (under Points) shows the selected node, picked by a click in the Viewport, in Points or in Problems: its number, x and z, the
 distance from the start, the turn, the distance to the node before and to the next one, and the limits it breaks. With none it says "Select a node".
 The distance between nodes is not the same on every road: the editor spaces them evenly along the curve and fits a whole number of segments (4 nodes
 each) to its length, so it is about 6.03 m on a long road and can be a few per cent more or less on a short one (the CD's is about 6.0 m).
-The Node window does not show the height; the road's heights are the control points' and are set with the slope tool (grade or rise over a run of points). The bank is per road key (see Road keys: the bank).
+The Point window does not show the height; the road's heights are the control points' and are set with the slope tool (grade or rise over a run of points). The bank is per road key (see Road keys: the bank).
 
 ## Road width: the Track window
 
@@ -271,7 +271,7 @@ A control point can set the road's width from there on: in the Points table, dra
 point. A point with no key shows the width it inherits, dimmed: from the Track window's width before the first key, and between two keys a smoothstep of the
 distance along the curve (3t²-2t³, so the road widens gently at both ends; its steepest slope is 1.5 times the average), and after the last key the last key's
 width holds. Right-click a key's cell and choose "Inherit again" to clear it. Inserting a point keeps the keys on their points, removing one drops its key. The
-Node window shows the node's effective width.
+Point window shows the node's effective width.
 
 Problems marks amber a node whose width changes by more than 1.25 m (5 bytes) from the node before: D metres over L metres of road on 6.25 m nodes (a 300 m road) steps 1.5 x D x 6.25 / L,
 so an 8 to 14 m ramp is right at the limit at 45 m of road (5.00 bytes), clean from about 45 m on and amber under it (at 40 m). A width clause on a node that is red for another reason is covered by "can't be built". In `trace.json` the keys are written only when there are some, with `"version": 2`:
@@ -283,12 +283,12 @@ so an 8 to 14 m ramp is right at the limit at 45 m of road (5.00 bytes), clean f
 
 ### Shoulder surface
 
-The **Road profile** window (beside Limits and Problems, so Node stays in sight; its header says "Road profile at point N") sets, for the selected point
+The **Road profile** window (beside Limits and Problems, so Point stays in sight; its header says "Road profile at point N") sets, for the selected point
 and each side (Left | Right), the shoulder's surface from there on: **Asphalt** (grips as the road does) or **Off-road** (the Track window's Verge material:
 the player's car loses grip; the rivals feel neither). A value the point inherits shows dimmed; right-click a set one and choose "Inherit again". (In
 `trace.json` and in the code Asphalt is `tarmac` and Off-road `verge`.) An asphalt shoulder is drawn with asphalt in the game (bank 4 of Studio's
 `GENERIC.FAM`, the TRI's shoulder band of each segment) and, in the Viewport, as an asphalt-grey line beside the road at its edge; a node's tip says
-"shoulder: asphalt left/right", and the Node window "shoulder surface: left asphalt, right off-road". **A side changes at a segment's start** (every 4 nodes, 25 m): the game's texture is per segment, so the grip (the node's
+"shoulder: asphalt left/right", and the Point window "shoulder surface: left asphalt, right off-road". **A side changes at a segment's start** (every 4 nodes, 25 m): the game's texture is per segment, so the grip (the node's
 surface) changes at the first node of the segment where the key's point falls, not at the point itself, and picture and grip always agree.
 
 When the project's art is not Studio's current generic copy (`art=` of another name, or a `GENERIC.FAM` the author edited) Problems says that an asphalt
@@ -304,7 +304,7 @@ per key are not read yet; their place is reserved in the key (`TRACE_KEY_*` bits
 The Points table's `bank (°)` column banks the road at a point, the same way as the width: drag or type a value (-60..60, a tenth of a degree; one pixel is
 0.25°) and the point has a key; a point with none shows, dimmed, the bank it inherits: level before the first key, a smoothstep of the distance along the
 curve between two keys, the last key's after it. Right-click "Inherit again (clear this bank)" clears it. Positive banks the road for a right-hand curve
-(the outside edge up), as the CD's tracks do; the Node window says "bank: R 30.0°" or "L ...", or "level".
+(the outside edge up), as the CD's tracks do; the Point window says "bank: R 30.0°" or "L ...", or "level".
 
 The limits (notes/dep59-banking-spike.md), in Problems, the Limits summary, the Viewport and the column's colour:
 
@@ -321,9 +321,9 @@ not read. A value that is not a number, or outside -60..60, refuses the file nam
   "keys": [ {"point": 1, "bank_deg": 0}, {"point": 2, "bank_deg": 30.0}, {"point": 4, "bank_deg": 0} ] }
 ```
 
-## Test drive: the Drive window
+## Drive: the Drive window
 
-The **Drive** window (a tab beside Limits and Problems) runs the game on the open track. **Test drive** builds the piece (as Build does), installs it into a
+The **Drive** window (a tab beside Limits and Problems) runs the game on the open track. **Drive** builds the piece (as Build does), installs it into a
 scratch player folder of its own (never yours: your player folder and its `mods/` are not touched), and starts the game in its window on the piece as a time
 trial. **Stop**, or closing the game's window, ends it; the scratch folder goes with it.
 
@@ -373,8 +373,8 @@ SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_RENDER_DRIVER=software timeout
 ```
 
 `--install --game ./build/native/tnfs --user SCRATCH` runs the game's installer into a scratch player folder; `--test-drive --game ./build/native/tnfs --cd original`
-runs Test drive (see Test drive). `--select N` selects control point N first
-(for a picture of the Node window). `--edit` adds a point first (something unsaved) and `--ask quit|new|open` asks for that action, to show the question
+runs Drive (see Drive). `--select N` selects control point N first
+(for a picture of the Point window). `--edit` adds a point first (something unsaved) and `--ask quit|new|open` asks for that action, to show the question
 of the unsaved changes.
 
 ## What is missing

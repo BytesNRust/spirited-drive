@@ -191,12 +191,12 @@ static int add_weather(RaceCommand *out, int weather)
 static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
     if (s->weather < 0 || s->weather >= RACE_WEATHERS) return refuse(why, why_cap, "the weather is 0 to %d", RACE_WEATHERS - 1);
-    if (s->game == NULL || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL || (s->car == NULL && s->car_piece == NULL)) return refuse(why, why_cap, "the test drive is not set up (no game files)");
+    if (s->game == NULL || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL || (s->car == NULL && s->car_piece == NULL)) return refuse(why, why_cap, "the drive is not set up (no game files)");
     if (s->piece != NULL && !car_race_piece_id_ok(s->piece)) return refuse(why, why_cap, "%s is not a piece's id", s->piece);
     if (s->car_piece != NULL && !car_race_piece_id_ok(s->car_piece)) return refuse(why, why_cap, "%s is not a piece's id", s->car_piece);
     if (s->piece == NULL && (s->track == NULL || car_race_track_find(s->track) < 0)) return refuse(why, why_cap, "%s is not a track of the list", s->track != NULL ? s->track : "no track");
     if (s->car_piece == NULL && (s->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(s->car->model) < 0)) return refuse(why, why_cap, "%s is not a car you drive", s->car->label);
-    if (s->photo_ticks > 0) return refuse(why, why_cap, "a test drive has no photo");
+    if (s->photo_ticks > 0) return refuse(why, why_cap, "a drive has no photo");
     int ok = add_arg(out, "%s", s->game) && add_arg(out, "--data") && add_arg(out, "%s", s->cd) && add_arg(out, "--user") && add_arg(out, "%s", s->user) &&
              add_arg(out, "--drive") && add_arg(out, "%s", s->piece != NULL ? s->piece : TRACKS[car_race_track_find(s->track)].stem) && add_arg(out, "--car");
     ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "0");
@@ -547,18 +547,18 @@ int car_race_player_whole(const char *user, char *why, size_t why_cap)
     static const char *const COPIED[] = { "config.dat", "controls.cfg" };   /* as they are: the exe's transmission and units, the pad's and keyboard's map */
     static const char *const MERGED[] = { "port.cfg", "restomod.cfg" };      /* the scratch's keys win (profile, window, the look); the player's other keys come along */
     if (player_dir[0] == '\0') {
-        fprintf(stderr, "test drive: no player folder known, the drive runs with the game's defaults\n");
+        fprintf(stderr, "drive: no player folder known, the drive runs with the game's defaults\n");
         return 1;
     }
     for (size_t i = 0; i < sizeof COPIED / sizeof COPIED[0]; i++) {
         char path[EXPORT_PATH + 32];
         const int there = snprintf(path, sizeof path, "%s/%s", player_dir, COPIED[i]) < (int)sizeof path && access(path, R_OK) == 0;
         if (!copy_player_file(user, COPIED[i], why, why_cap)) return 0;
-        fprintf(stderr, "test drive: player folder %s: %s %s\n", player_dir, COPIED[i], there ? "copied" : "not there");
+        fprintf(stderr, "drive: player folder %s: %s %s\n", player_dir, COPIED[i], there ? "copied" : "not there");
     }
     for (size_t i = 0; i < sizeof MERGED / sizeof MERGED[0]; i++) {
         if (!merge_player_file(user, MERGED[i], why, why_cap)) return 0;
-        fprintf(stderr, "test drive: player folder %s: %s merged\n", player_dir, MERGED[i]);
+        fprintf(stderr, "drive: player folder %s: %s merged\n", player_dir, MERGED[i]);
     }
     return 1;
 }
@@ -868,7 +868,7 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
                         const RaceLook *look, RaceJobState state, char *why, size_t why_cap)
 {
     if (!job_can_start(j, game, why, why_cap)) return 0;
-    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Test drive is for the cars Edit tweak opens");
+    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Drive is for the cars Edit tweak opens");
     if (mods == NULL && car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
     if (mods != NULL && (!car_race_piece_id_ok(track) || strlen(mods) >= EXPORT_PATH)) return refuse(why, why_cap, "%s is not an installed track's id", track);
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH || strlen(project) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
@@ -891,7 +891,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
     if (car == NULL || car->kind != EXPORT_DRIVABLE || car_race_menu_pick(car->model) < 0)
         return refuse(why, why_cap, "%s is not a car you drive", car != NULL ? car->label : "no car");
     if (piece == NULL || !car_race_piece_id_ok(piece)) return refuse(why, why_cap, "%s is not a piece's id", piece != NULL ? piece : "nothing");
-    if (zip == NULL) return refuse(why, why_cap, "the test drive is not set up");
+    if (zip == NULL) return refuse(why, why_cap, "the drive is not set up");
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
     if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
     snprintf(job->piece, sizeof job->piece, "%s", piece);
@@ -900,7 +900,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
     job->setup.car = car, job->setup.piece = job->piece, job->setup.weather = look != NULL ? look->weather : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
-    job_say(job, "Test drive of %s: you drive the %s, a time trial. A scratch player folder: installing the track.\n", piece, car->label);
+    job_say(job, "Drive of %s: you drive the %s, a time trial. A scratch player folder: installing the track.\n", piece, car->label);
     return 1;
 }
 
@@ -938,7 +938,7 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
         !install_job_start(&job->install, game, job->queue[0].zip, job->own[3], why, why_cap))
         return job_abandon(job);
-    job_say(job, "Test drive, %s: %s on %s, a time trial. A scratch player folder: installing %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, job->queue[0].id);
+    job_say(job, "Drive, %s: %s on %s, a time trial. A scratch player folder: installing %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, job->queue[0].id);
     return 1;
 }
 
@@ -947,11 +947,11 @@ static int start_tweaked(RaceJob *job, const char *game, const char *cd, const E
                          const char *zip, const char *tweak, RaceJobState state, char *why, size_t why_cap)
 {
     if (!job_can_start(job, game, why, why_cap)) return 0;
-    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Test drive is for the cars Export original car makes");
+    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Drive is for the cars Export original car makes");
     if (state != RACE_JOB_RACE && car->kind != EXPORT_DRIVABLE) return refuse(why, why_cap, "%s is not a car you drive: its tweak has no photo here", car->label);
     if (car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
     if (tweak == NULL || !car_race_piece_id_ok(tweak)) return refuse(why, why_cap, "%s is not a piece's id", tweak != NULL ? tweak : "nothing");
-    if (zip == NULL) return refuse(why, why_cap, "the test drive is not set up");
+    if (zip == NULL) return refuse(why, why_cap, "the drive is not set up");
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
     if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
     snprintf(job->queue[0].zip, sizeof job->queue[0].zip, "%s", zip), snprintf(job->queue[0].id, sizeof job->queue[0].id, "%s", tweak), job->queue[0].tweak = 1, job->queue_n = 1;
@@ -965,7 +965,7 @@ static int start_tweaked(RaceJob *job, const char *game, const char *cd, const E
         return job_abandon(job);
     char note[500];
     car_race_note(car, track, note, sizeof note);
-    if (state == RACE_JOB_RACE) job_say(job, "Test drive, %s, with its tweak %s. %s A scratch player folder: installing the tweak.\n", night ? "night" : "day", tweak, note);
+    if (state == RACE_JOB_RACE) job_say(job, "Drive, %s, with its tweak %s. %s A scratch player folder: installing the tweak.\n", night ? "night" : "day", tweak, note);
     else job_say(job, "In-game photo: %s on %s, %s, with its tweak %s. A scratch player folder: installing the tweak.\n", car->label, car_race_track_label(track), night ? "night" : "day", tweak);
     return 1;
 }
@@ -989,7 +989,7 @@ int car_race_start_race(RaceJob *job, const char *game, const char *cd, const ch
     if (ok) {
         char note[500];
         car_race_note(car, track, note, sizeof note);
-        job_say(job, "Test drive, %s. %s A scratch player folder.\n", night ? "night" : "day", note);
+        job_say(job, "Drive, %s. %s A scratch player folder.\n", night ? "night" : "day", note);
     }
     return ok;
 }
@@ -1000,7 +1000,7 @@ int car_race_start_race_mod(RaceJob *job, const char *game, const char *cd, cons
     if (mods_dir == NULL || mods_dir[0] == '\0') return refuse(why, why_cap, "the installed track has no folder");
     if (car != NULL && car->kind != EXPORT_DRIVABLE) return refuse(why, why_cap, "an installed track has no traffic here: choose a City, Coastal or Alpine stage for a traffic or police car");
     const int ok = start_common(job, game, cd, project, car, id, mods_dir, night, look, RACE_JOB_RACE, why, why_cap);
-    if (ok) job_say(job, "Test drive on the installed track %s, %s. A scratch player folder.\n", id, night ? "night" : "day");
+    if (ok) job_say(job, "Drive on the installed track %s, %s. A scratch player folder.\n", id, night ? "night" : "day");
     return ok;
 }
 
@@ -1088,7 +1088,7 @@ static void probe_done(RaceJob *j, const char *game_log)
 {
     if (j->run.exit_code != 0) { finish(j, 0, "The game ended with exit code %d while looking for the %s in the traffic. Its output is in the log.", j->run.exit_code, j->setup.car->label); return; }
     if (game_log == NULL || strstr(game_log, "race car: slot") == NULL) {   /* an older game: it does not say who is in which slot */
-        finish(j, 0, "No photo: this game does not say which car is in which slot of the traffic (it is older than this Studio). Test drive (the window) still runs.");
+        finish(j, 0, "No photo: this game does not say which car is in which slot of the traffic (it is older than this Studio). Drive (the window) still runs.");
         return;
     }
     const int slot = car_race_find_slot(game_log, j->setup.car->file);
@@ -1112,10 +1112,10 @@ static void next_draw(RaceJob *j, const char *why_not)
     if (j->setup.slot > 0) j->parked++;
     if (++j->probes > RACE_SEEDS || j->parked >= RACE_PARKED_DRAWS) {
         if (j->parked)
-            finish(j, 0, "No photo: in the %d draws of the traffic that had it, the %s stayed parked off the road until the frame. Test drive (the window) may still show it.",
+            finish(j, 0, "No photo: in the %d draws of the traffic that had it, the %s stayed parked off the road until the frame. Drive (the window) may still show it.",
                    j->parked, j->setup.car->label);
         else
-            finish(j, 0, "No photo: the %s was in none of %d draws of the traffic, so there is no tick where it is on screen. Test drive (the window) may still show it.",
+            finish(j, 0, "No photo: the %s was in none of %d draws of the traffic, so there is no tick where it is on screen. Drive (the window) may still show it.",
                    j->setup.car->label, j->probes);
         return;
     }
