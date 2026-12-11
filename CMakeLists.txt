@@ -2507,6 +2507,8 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_hill_race PROPERTIES TIMEOUT 300)
             add_test(NAME editor_drive_dialog COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_drive_dialog.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Studio M3 PR5: the Drive dialog's choice of an own track with a car of the game, kept per project
             set_tests_properties(editor_drive_dialog PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+            add_test(NAME editor_drive_classes COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_drive_classes.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Studio M3: an own car on a game's track, and an own track with an own car, against the real game
+            set_tests_properties(editor_drive_classes PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
             foreach(part a b)
                 add_test(NAME editor_e2e_car_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_e2e_car.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data ${part})
                 set_tests_properties(editor_e2e_car_${part} PROPERTIES TIMEOUT 300)
