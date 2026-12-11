@@ -41,5 +41,13 @@ if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
     echo "$out" | grep -q '^step [0-9]: Sound (empty)$' || fail "the car has no empty step Sound: $out"
 fi
 
+# a traffic car (masks only): the one step Look
+if [ -f "$repo/original/SIMDATA/CARFAMS/AXXESS.CFM" ] && [ -d "$repo/data/car_masks/axxess" ]; then
+    "$editor" --export-car AXXESS --into "$work/tcars" --cd "$repo/original" --port-data "$repo/data" --frames 1 --user "$work/ut" >"$work/log" 2>&1 || fail "export AXXESS: $(cat "$work/log")"
+    out=$("$editor" "$work/tcars/axxess" --port-data "$repo/data" --user "$work/ut2" --frames 6 --steps print-step 2>&1)
+    echo "$out" | grep -q '^step [0-9]: Look$' || fail "a traffic car has no step Look: $out"
+    for s in Card Model Handling Sound; do echo "$out" | grep -q "^step [0-9]: $s" && fail "a traffic car has the step $s: $out"; done
+fi
+
 [ "$failures" -eq 0 ] && echo "editor_project_steps: ok"
 exit "$failures"
