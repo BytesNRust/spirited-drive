@@ -54,6 +54,7 @@ static void check_same(const PortControls *a, const PortControls *b)
         }
     CHECK_EQ_INT(a->deadzone, b->deadzone);
     CHECK_EQ_INT(a->sensitivity, b->sensitivity);
+    CHECK_EQ_INT(a->endstop, b->endstop);
     CHECK_EQ_INT(a->ffb_strength, b->ffb_strength);
 }
 
@@ -83,6 +84,7 @@ static void test_defaults_are_todays_pad(void)
     check_source(d.bind[ACT_NITRO][0], SRC_BUTTON, 10);               /* RB: the face buttons are taken */
     check_source(d.bind[ACT_GAS][1], SRC_NONE, 0);
     CHECK_EQ_INT(d.deadzone, 0);
+    CHECK_EQ_INT(d.endstop, 100);
     CHECK_EQ_INT(d.sensitivity, 100);
     CHECK_EQ_INT(d.ffb_strength, 100);
     CHECK_EQ_INT(d.custom, 0);
@@ -99,7 +101,7 @@ static void test_round_trip(void)
     c.bind[ACT_HORN][0] = (ControlSource){ SRC_BUTTON, 31, 0, 0 };
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
-    c.deadzone = 25, c.sensitivity = 150, c.ffb_strength = 40;
+    c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.ffb_strength = 40;
     char text[2048];
     const size_t n = port_controls_format(&c, text, sizeof text);
     CHECK(n > 0 && n < sizeof text);
@@ -165,7 +167,7 @@ static void test_a_whole_steering_axis_loads_as_two_halves(void)
 
 static void test_bad_lines_keep_the_default(void)
 {
-    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nbrake=axis99\nsensitivity=10\nno equals sign\n"
+    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\nbrake=axis99\nsensitivity=10\nno equals sign\n"
                        "gear_up=hat0.3x\nffb_strength=101\nsteer=axis0@40000\nhorn=hat0.0\npause=hat0.16\ngear_down=button7,bogus\n";
     const PortControls bad = port_controls_parse(text, strlen(text)), want = port_controls_defaults();
     check_same(&bad, &want);

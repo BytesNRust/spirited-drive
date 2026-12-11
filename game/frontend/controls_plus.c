@@ -45,7 +45,7 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS = T
 enum { TUNE_PITCH = 28, ACTION_PITCH = 20 };
 /* each page's two groups: the rows in each, and their headers ("" none: the second group of page 3 is Defaults alone).
  * Indexed by page - KEYBOARD_PAGE. */
-static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 8, 6 }, { 3, 1 }, { ACT_COUNT - ACT_MIRROR, 1 } };
+static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 8, 6 }, { TUNE_COUNT, 1 }, { ACT_COUNT - ACT_MIRROR, 1 } };
 /* the actions' second group has no header of its own: with Look back it has five rows and a header's line would take the last row past y 402 (the buttons'
  * band starts at 405); the gap above it still sets it apart */
 static const char *const GROUP_HEADER[SETUP_PAGES][2] = { { "Driving", "Other" }, { "Driving", NULL },
@@ -64,18 +64,20 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 enum { BAR_TOP = 300, BAR_PITCH = 26, BAR_H = 14, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
-static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "Force feedback" };
-static const int TUNE_MIN[TUNE_COUNT] = { 0, 50, 0 };
-static const int TUNE_MAX[TUNE_COUNT] = { 50, 200, 100 };
+static const char *const TUNE_LABEL[TUNE_COUNT] = { "Dead zone", "Sensitivity", "End stop", "Force feedback" };
+static const int TUNE_MIN[TUNE_COUNT] = { 0, 50, 50, 0 };
+static const int TUNE_MAX[TUNE_COUNT] = { 50, 200, 100, 100 };
 
 static int *tune_field(PortControls *c, int which)
 {
-    return which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity : &c->ffb_strength;
+    if (which == TUNE_ENDSTOP && (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP])) c->endstop = 100;   /* zero-initialised: the whole travel */
+    return which == TUNE_DEADZONE ? &c->deadzone : which == TUNE_SENSITIVITY ? &c->sensitivity : which == TUNE_ENDSTOP ? &c->endstop : &c->ffb_strength;
 }
 
 static int tune_value(const PortControls *c, int which)
 {
-    return which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity : c->ffb_strength;
+    return which == TUNE_DEADZONE ? c->deadzone : which == TUNE_SENSITIVITY ? c->sensitivity
+           : which == TUNE_ENDSTOP ? (c->endstop < TUNE_MIN[TUNE_ENDSTOP] || c->endstop > TUNE_MAX[TUNE_ENDSTOP] ? 100 : c->endstop) : c->ffb_strength;
 }
 
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
@@ -315,7 +317,7 @@ static int hotkeys_changed(const PortControls *c)
 static int tuning_changed(const PortControls *c)
 {
     const PortControls d = port_controls_defaults();
-    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || c->ffb_strength != d.ffb_strength;
+    return c->deadzone != d.deadzone || c->sensitivity != d.sensitivity || tune_value(c, TUNE_ENDSTOP) != d.endstop || c->ffb_strength != d.ffb_strength;
 }
 
 static int hub_changed(const PortControls *c, int row)

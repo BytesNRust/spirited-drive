@@ -376,6 +376,24 @@ static void test_tuning_stays_in_range(void)
     CHECK(strcmp(t, "100%") == 0);
 }
 
+static void test_the_end_stop_row_steps_between_50_and_100(void)
+{
+    PortControls c = port_controls_defaults();
+    char t[16];
+    controls_plus_tune_text(&c, TUNE_ENDSTOP, t);
+    CHECK(strcmp(t, "100%") == 0);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_ENDSTOP, 1), 0);   /* the top: no step */
+    for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_ENDSTOP, -1);
+    CHECK_EQ_INT(c.endstop, 50);
+    CHECK_EQ_INT(c.custom, 1);
+    PortControls z;   /* zero-initialised: the whole travel, and the first step down is from it */
+    memset(&z, 0, sizeof z);
+    controls_plus_tune_text(&z, TUNE_ENDSTOP, t);
+    CHECK(strcmp(t, "100%") == 0);
+    controls_plus_tune(&z, TUNE_ENDSTOP, -1);
+    CHECK_EQ_INT(z.endstop, 95);
+}
+
 static void test_enter_captures_a_stick_for_both_ways_of_steering(void)
 {
     /* Steer left is the first row: a stick pushed left binds its left half there and the right half to Steer right, over the default stick's */
@@ -617,7 +635,7 @@ static void test_the_tuning_rows_clear_the_percent_sign(void)
         last = w->y;
         seen++;
     }
-    CHECK_EQ_INT(seen, 3);
+    CHECK_EQ_INT(seen, 4);
 }
 
 /* the background cover that goes under a row's smooth text (own_plus_text) starts a little above the letters: the next row's cover must not
@@ -661,7 +679,7 @@ static void test_defaults_restores_the_bindings(void)
     r.port.custom = 1;
     /* page 3, down to Defaults (row 3), Enter */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);   /* as without a controls.cfg: a wheel passes straight through again */
@@ -837,7 +855,7 @@ static void test_the_pad_defaults_leave_the_keyboard_alone(void)
     r.port.deadzone = 20;
     r.port.custom = 1;
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
@@ -1153,7 +1171,7 @@ static void test_the_defaults_keep_the_device(void)
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     snprintf(t.port.pad_guid, sizeof t.port.pad_guid, "AA"), snprintf(t.port.pad_name, sizeof t.port.pad_name, "Xbox Wireless Controller");
     t.port.deadzone = 20, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }
@@ -1618,6 +1636,7 @@ int main(void)
     test_the_input_bars_read_what_the_game_would();
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
+    test_the_end_stop_row_steps_between_50_and_100();
     test_enter_captures_a_stick_for_both_ways_of_steering();
     test_the_prompt_gives_way_to_a_long_label();
     test_escape_in_a_capture_assigns_nothing();
