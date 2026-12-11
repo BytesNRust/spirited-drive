@@ -148,9 +148,12 @@ to_controls="$to_options,$(click 80 285)"
 if grep -aq controls_hub "$bin"; then
     c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
     c_p1="$to_controls,$(wait_for controls_hub),$(click 100 200),$(wait_for controls_keyboard),$(park)"; c_p1_final=controls_keyboard
-    c_p2="$to_controls,$(wait_for controls_hub),$(click 100 256),$(wait_for controls_actions),$(park)"
-    c_p3="$to_controls,$(wait_for controls_hub),$(click 100 284),$(wait_for controls_tune),$(park)"
-    c_p4="$to_controls,$(wait_for controls_hub),$(click 100 312),$(wait_for controls_hotkeys),$(park)"   # Controller hotkeys (y 302)
+    # the hub's rows moved (Keyboard hotkeys joined after Keyboard keys, the Help section went): the build that names its row "Controller hotkeys" has the new rows, an older hub the old ones
+    # (Controller buttons y 228, tuning 256, Hotkey buttons 284), so menu_compare can walk the previous main as well
+    if grep -aq "Controller hotkeys" "$bin"; then y_p2=256 y_p3=284 y_p4=312 y_help=228; else y_p2=228 y_p3=256 y_p4=284 y_help=380; fi
+    c_p2="$to_controls,$(wait_for controls_hub),$(click 100 $y_p2),$(wait_for controls_actions),$(park)"
+    c_p3="$to_controls,$(wait_for controls_hub),$(click 100 $y_p3),$(wait_for controls_tune),$(park)"
+    c_p4="$to_controls,$(wait_for controls_hub),$(click 100 $y_p4),$(wait_for controls_hotkeys),$(park)"   # Controller hotkeys (y 302)
 else
     c_main="$to_controls,$(wait_for controls_keyboard)"; c_main_final=controls_keyboard
     c_p1=$c_main; c_p1_final=controls_keyboard
@@ -174,7 +177,7 @@ added-page)   [ -n "$MODS" ] && [ -n "$EDITION" ] || { echo "added-page needs MO
 options)      script="$to_options"; final=options ;;
 controls)     script=$c_main; final=$c_main_final ;;
 controls-p1)  script=$c_p1; final=$c_p1_final ;;
-controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 228),$(wait_for controls_help),$(park)"; final=controls_help ;;   # the help page, "Keyboard hotkeys", from the hub's row of that name (a build with the hub only)
+controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 ${y_help:-228}),$(wait_for controls_help),$(park)"; final=controls_help ;;   # the help page, "Keyboard hotkeys", from the hub's row of that name (a build with the hub only)
 controls-p2)  script=$c_p2; final=controls_actions ;;
 controls-p3)  script=$c_p3; final=controls_tune ;;
 controls-p4)  script=${c_p4:?controls-p4 needs a build with the hub}; final=controls_hotkeys ;;
