@@ -21,6 +21,9 @@ int port_profile_named(const char *name);
 /* `s` / `e` with the values of mode `p`'s table (the format Restored '96 and Restomod '26 take is Auto) */
 PortSettings port_profile_settings(Profile p, PortSettings s);
 PortExtras port_profile_extras(Profile p, PortExtras e);
+/* the logical cores the first-run render scale looks at (the platform tells it at start; 0, a tool or a test, leaves the mode's scale). With two or fewer, the mode's render scale starts at 1x (2x ran 13 fps on a 2010
+ * MacBook, 1x 35); a saved render_scale is the player's and wins, and the player can raise it. Fixed: a race never changes it. */
+void port_profile_set_cpus(int n);
 
 /* 1 when the player may change the setting of file key `key` in mode `p`: then its file's value counts. The machine's keys (profile, psx_dir) are never a mode's. */
 int port_profile_key_free(Profile p, const char *key);

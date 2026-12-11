@@ -483,8 +483,27 @@ static void test_updates_for_every_mode(void)
     CHECK(!port_profile_reset_keeping_updates(-1));
 }
 
+/* a machine with two logical cores or fewer starts at 1x whatever the mode's table says (2x was 13 fps on a 2010 MacBook, 1x 35); more cores keep the mode's scale;
+ * a player's saved render_scale still wins, and a higher choice is saved */
+static void test_low_cpu_starts_at_1x(void)
+{
+    const PortSettings base = port_settings_defaults();
+    port_profile_set_cpus(2);
+    CHECK_EQ_INT(port_profile_settings(PROFILE_RESTOMOD, base).render_scale, 1);
+    CHECK_EQ_INT(port_profile_settings(PROFILE_STOCK, base).render_scale, 1);
+    port_profile_set_cpus(1);
+    CHECK_EQ_INT(port_profile_settings(PROFILE_RESTOMOD, base).render_scale, 1);
+    port_profile_set_cpus(3);
+    CHECK_EQ_INT(port_profile_settings(PROFILE_RESTOMOD, base).render_scale, 2);
+    port_profile_set_cpus(8);
+    CHECK_EQ_INT(port_profile_settings(PROFILE_RESTOMOD, base).render_scale, 2);
+    CHECK_EQ_INT(port_profile_settings(PROFILE_RESTORED, base).render_scale, 1);
+    port_profile_set_cpus(0);   /* back to the machine's own */
+}
+
 int main(void)
 {
+    test_low_cpu_starts_at_1x();
     test_names_and_monitor();
     test_tables();
     test_free_keys();

@@ -181,13 +181,20 @@ long port_profile_differences(Profile p, const char *base, const char *now, cons
     return (long)n;
 }
 
+static int cpus_given;   /* 0: not told (a tool or a test): the mode's scale as it is */
+
+void port_profile_set_cpus(int n)
+{
+    cpus_given = n;
+}
+
 PortSettings port_profile_settings(Profile p, PortSettings s)
 {
     const Table *t = &TABLES[p >= 0 && p < PROFILE_COUNT ? p : PROFILE_STOCK];
     s.fullscreen = 1;   /* the three start full screen */
     s.format = t->widescreen ? SCREEN_AUTO : SCREEN_4_3;
     s.refresh_hz = t->refresh_hz, s.view_ultra = t->view_ultra, s.perspective = t->perspective, s.texture_filter = t->texture_filter, s.fog = t->fog;
-    s.f3_ultra = t->f3_ultra, s.render_scale = t->render_scale, s.light_effects = t->light_effects, s.car_soft_shadow = t->car_soft_shadow;
+    s.f3_ultra = t->f3_ultra, s.render_scale = cpus_given > 0 && cpus_given <= 2 ? 1 : t->render_scale, s.light_effects = t->light_effects, s.car_soft_shadow = t->car_soft_shadow;
     s.lamp_flares = t->lamp_flares, s.body_shine = t->body_shine, s.car_colours = t->car_colours, s.fog_sample = t->fog_sample, s.sky_fill = t->sky_fill;
     s.scale_integer = t->scale_integer;
     s.last_camera = t->last_camera, s.replay_no_ffb = t->replay_no_ffb;

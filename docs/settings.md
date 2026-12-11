@@ -27,7 +27,7 @@ An older `port.cfg` that still carries settings moves once at startup to the mod
 | `scale` | `fill` | `fill` | `fill`, `integer` | Graphics Detail: Scaling (free in every mode; the window counts real pixels on a retina display, so Whole is 3x/4x there, and spirited-drive.log has its sizes) | none | fill / fill / fill (`scale_integer`) |
 | `fullscreen` | 0 | 0 | 0, 1 | Graphics Detail: Full Screen | none | not set |
 | `fov_adjust` | 0 | 0 | -10..+20 (degrees added to the vertical field) | Graphics Detail: Field Of View | none | not set |
-| `render_scale` | 1 | 1 | 1, 2, 3 (the 3D drawn at that many times the frame's size) | Graphics Detail: Render Scale | `TNFS_RENDER_SCALE` | 1 / 1 / 2 |
+| `render_scale` | 1 | 1 | 1, 2, 3 (the 3D drawn at that many times the frame's size; a machine with two logical cores or fewer starts at 1 in every mode, 2x ran 13 fps on a 2010 MacBook; a saved value wins, and it can be raised) | Graphics Detail: Render Scale | `TNFS_RENDER_SCALE` | 1 / 1 / 2 |
 | `render_bands` | auto (-1) | 0 (off, the plain path) | `auto` (-1), or 0 (off) .. 8 threads; the menu offers Off, Auto, 2 and 4 | Graphics Detail: Render Threads | `TNFS_BANDS` (wins over the file) | not set |
 
 `refresh_hz=auto` draws at the rate of the display the window is on (59.94 and 143.98 Hz as they are), read again when the window moves to another display or the display's mode changes; 60 when the system tells none. It is drawn with the renderer's vsync on every system.
