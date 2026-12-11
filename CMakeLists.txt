@@ -2439,6 +2439,8 @@ if(NOT EMSCRIPTEN)
         endforeach()
         add_test(NAME lamp_strip_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lamp_strip_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(lamp_strip_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME light_prime_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_prime_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(light_prime_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME intro_pointer_hidden COMMAND sh ${CMAKE_SOURCE_DIR}/tests/intro_pointer_hidden.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the game's pointer is not on the intro's movies
         set_tests_properties(intro_pointer_hidden PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         foreach(part night day)   # the night and the day halves of the same script, side by side

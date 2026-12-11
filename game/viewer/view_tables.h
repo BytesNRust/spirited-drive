@@ -14,6 +14,7 @@ enum { LAMP_CACHE = 128, LAMP_BUCKETS = 5, LAMP_NEAR = 24, LAMP_KEY_STEPS = 16, 
 enum { POOL_CLASSES = 4 };   /* the lamp pool's classes 1..4 (track_node_light_tunnel_class 2..5): the warmth at class c is c / POOL_CLASSES */
 enum { STREET_BOARDS = 3 };
 
+void tone_lamp_tables_prime(int steps);
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]);
 int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]);   /* port (tunnel_lamps) */
 extern int lit_active;

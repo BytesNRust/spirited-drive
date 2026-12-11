@@ -116,3 +116,14 @@ void light_tables_prepare(const TrackArt *art)
     track_light_hook = light_hook;
     tables_made = 1;
 }
+
+void light_tables_prime(const TrackArt *art)
+{
+    if (light_effects == NULL || getenv("TNFS_NO_LIGHT_PRIME") != NULL) return;   /* (dev, env only: the lazy path, for tests/light_prime_game.sh's before / after pictures) */
+    void (*const hook)(const uint8_t corners[4]) = track_light_hook;
+    const int made = tables_made;
+    light_tables_prepare(art);
+    tone_lamp_tables_prime(LAMP_STEPS);
+    track_light_hook = hook;
+    tables_made = made;
+}
