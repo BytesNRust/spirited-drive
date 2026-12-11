@@ -86,7 +86,7 @@ static void test_defaults_are_todays_pad(void)
     CHECK_EQ_INT(d.deadzone, 0);
     CHECK_EQ_INT(d.endstop, 100);
     CHECK_EQ_INT(d.sensitivity, 100);
-    CHECK_EQ_INT(d.ffb_strength, 100);
+    CHECK_EQ_INT(d.ffb_strength, 30);   /* gentle by default: a wheel base at 100 % is too strong */
     CHECK_EQ_INT(d.custom, 0);
 }
 

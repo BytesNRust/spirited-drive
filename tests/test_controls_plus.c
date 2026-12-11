@@ -371,6 +371,15 @@ static void test_tuning_stays_in_range(void)
     CHECK_EQ_INT(c.sensitivity, 50);
     for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_FORCE, 1);
     CHECK_EQ_INT(c.ffb_strength, 100);
+    c.ffb_strength = 25;                                       /* 1 % steps below 20 %, 5 % from there */
+    controls_plus_tune(&c, TUNE_FORCE, -1); CHECK_EQ_INT(c.ffb_strength, 20);
+    controls_plus_tune(&c, TUNE_FORCE, -1); CHECK_EQ_INT(c.ffb_strength, 19);
+    for (int i = 0; i < 30; i++) controls_plus_tune(&c, TUNE_FORCE, -1);
+    CHECK_EQ_INT(c.ffb_strength, 0);
+    for (int i = 0; i < 20; i++) controls_plus_tune(&c, TUNE_FORCE, 1);
+    CHECK_EQ_INT(c.ffb_strength, 20);
+    controls_plus_tune(&c, TUNE_FORCE, 1); CHECK_EQ_INT(c.ffb_strength, 25);
+    c.ffb_strength = 100;
     char t[16];
     controls_plus_tune_text(&c, TUNE_FORCE, t);
     CHECK(strcmp(t, "100%") == 0);
