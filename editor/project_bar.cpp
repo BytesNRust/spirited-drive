@@ -1,6 +1,7 @@
 #include "project_bar.h"
 
 #include "help_marker.h"
+#include "panels.h"
 #include "step_nav.h"
 #include "ui_probe.h"
 
@@ -49,6 +50,25 @@ void tweak_items(App *a)
         app_tweak_apply_open(a);
 }
 
+// what the open project's check says now: the problems a track's road has now, the findings of a kit's last check; -1 when there is nothing to count yet
+int problem_total(const App *a, int *red)
+{
+    *red = 0;
+    if (a->kind == APP_KIND_TRACK) {
+        if (!a->road_made) return -1;
+        for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
+        return a->problem_count;
+    }
+    if (a->kind == APP_KIND_CAR && app_car_is_kit(a) && a->car_build.checked) {
+        *red = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
+        return (int)a->car_build.list.count;
+    }
+    return -1;
+}
+
+// Drive is for a track and a kit car of the workspace (the Drive dialog says the rest)
+bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
+
 }   // namespace
 
 void project_bar_draw(App *a)
@@ -70,6 +90,32 @@ void project_bar_draw(App *a)
             ui_probe("redo");
             ImGui::EndDisabled();
             why_disabled(app_can_redo(a) ? nullptr : redo_why);
+            ImGui::TextDisabled("|");
+
+            const bool modified = app_modified(a) != 0;
+            ImGui::BeginDisabled(!modified);
+            if (ImGui::SmallButton("Save")) app_save(a);
+            ui_probe("save");
+            ImGui::EndDisabled();
+            why_disabled(modified ? nullptr : "Nothing to save");
+            if (can_drive(a)) {
+                if (ImGui::SmallButton("Drive") || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_R, ImGuiInputFlags_RouteGlobal)) app_drive_open(a);
+                ui_probe("drive");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Drive this project in the game: pick the track and the car (Cmd+R)");
+            }
+            int red = 0;
+            const int total = problem_total(a, &red);
+            if (total >= 0) {   // the traffic light of Check: the count, red when one is a must-fix, amber for the rest; a click goes to Problems
+                const ImVec4 colour = red > 0 ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : total > 0 ? ImVec4(1.0f, 0.75f, 0.3f, 1.0f) : ImVec4(0.45f, 0.85f, 0.45f, 1.0f);
+                char label[40];
+                if (total == 0) snprintf(label, sizeof label, "No problems");
+                else snprintf(label, sizeof label, "%d problem%s", total, total == 1 ? "" : "s");
+                ImGui::PushStyleColor(ImGuiCol_Text, colour);
+                if (ImGui::SmallButton(label)) ImGui::SetWindowFocus(PANEL_PROBLEMS);
+                ImGui::PopStyleColor();
+                ui_probe("check_count");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("What Check found: click to see it in Problems");
+            }
             ImGui::TextDisabled("|");
 
             if (a->kind == APP_KIND_CAR && app_car_is_kit(a)) {   // the kit's check: what is wrong before a build
