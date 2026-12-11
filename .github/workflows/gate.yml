@@ -260,7 +260,9 @@ jobs:
           repo-token: ${{ secrets.CD_REPO_TOKEN }}
           workspace: 'true'
       # the tools the CD tests call: timeout (coreutils' gtimeout under that name only: the rest of macOS' own tools stay), rsvg-convert, and the flake's Pillow
+      # brew builds from source on Intel (no bottles any more): a stuck install fails in 30 min, not at the job limit (Nightly 48673909156: 3 h)
       - name: Install tools
+        timeout-minutes: 30
         run: |
           brew install --quiet ninja sdl3 ccache coreutils librsvg
           mkdir -p "${RUNNER_TEMP:?}/bin"
@@ -410,6 +412,7 @@ jobs:
           repo-token: ${{ secrets.CD_REPO_TOKEN }}
       # timeout is coreutils' gtimeout under that name only, as in the macOS test shards
       - name: Install tools
+        timeout-minutes: 30
         run: |
           brew install --quiet ninja sdl3 ccache coreutils
           mkdir -p "${RUNNER_TEMP:?}/bin"
@@ -417,6 +420,7 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       # what the menus' walks need besides: ImageMagick, rsvg-convert and the flake's Pillow
       - name: Install the menus' tools
+        timeout-minutes: 30
         if: needs.plan.outputs.full == 'true'
         run: |
           brew install --quiet imagemagick librsvg
