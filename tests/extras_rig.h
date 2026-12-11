@@ -25,7 +25,7 @@ enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIG
        PAGE_DOWN = 0x5100 };
 /* the player's hand in a key script, read where a key would be and answered as no key: AT(x, y) puts the pointer
  * there, CLICK has the left button down at the next poll (and up again after it), IDLE is a pass with nothing */
-enum { SCRIPT_AT = 0x40000000, SCRIPT_CLICK = 0x20000000, IDLE = 0x10000000 };
+enum { SCRIPT_AT = 0x40000000, SCRIPT_CLICK = 0x20000000, IDLE = 0x10000000, FREEZE = 0x08000000 };   /* FREEZE: the screen draws nothing more once this key is read (the page the key leaves is the page looked at) */
 #define AT(x, y) (SCRIPT_AT | ((x) << 12) | (y))
 #define CLICK SCRIPT_CLICK
 /* the game's text styles (text.h): 0 cream, 1 yellow, 2 red, 3 white */
@@ -77,6 +77,7 @@ typedef struct Fake {
     int header_first;
     int with_arrows;   /* the indicator's triangles drawn as masks (plus_arrow), not as "< 1/3 >" */
     int footer[4];     /* lit at the last draw: Done, the left triangle, the right one, Cancel */
+    int frozen;        /* the script's last key was read: what the screen draws after it (the hub it returns to on that Escape) is not the page the test looks at */
 } Fake;
 
 static inline int32_t f_key(void *ctx)
@@ -87,7 +88,11 @@ static inline int32_t f_key(void *ctx)
         if (f->held_left > 0) return f->held_left--, f->held_key;
     }
     if (f->hold > 0 && f->key_next >= f->key_count && f->gap < 30) return f->gap++, 0;
-    const int k = f->key_next < f->key_count ? f->keys[f->key_next++] : ESCAPE;
+    if (f->key_next >= f->key_count) f->frozen = 1;   /* the script is spent: the screen has drawn the last of what it did */
+    int k = f->key_next < f->key_count ? f->keys[f->key_next++] : ESCAPE;
+    if (k & FREEZE) f->frozen = 1, k &= ~FREEZE;
+    if (f->key_next >= f->key_count && k == ESCAPE) f->frozen = 1;   /* the script's own last Escape: the hub it returns to is not the page looked at */
+    if (f->hold > 0 && f->key_next >= f->key_count && k == ESCAPE && f->gap >= 30) f->gap = 0;   /* a hand lets go between two Escapes: one leaves a sub-screen, the next the hub */
     if (f->hold > 0 && !(k & (SCRIPT_AT | SCRIPT_CLICK | IDLE))) f->held_key = k, f->held_left = f->hold - 1;
     if (k & SCRIPT_AT) f->px = (k >> 12) & 0xfff, f->py = k & 0xfff;
     if (k == SCRIPT_CLICK) f->click = 1;
@@ -147,8 +152,6 @@ static inline void f_palette(void *ctx, uint8_t *rgb, int32_t first, int32_t cou
 static inline int32_t f_in_rect(void *ctx, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
 {
     Fake *f = ctx;
-    if (f->pointer_in_nav)
-        return x0 == EXTRAS_NAV_X0 && x1 == EXTRAS_NAV_X1 && y0 == EXTRAS_NAV_Y0 && y1 == EXTRAS_NAV_Y1;
     return x0 <= f->px && f->px <= x1 && y0 <= f->py && f->py <= y1;
 }
 /* The screen starts a redraw by putting the caller's picture up, so that is where the log of words begins again:
@@ -157,6 +160,7 @@ static inline void f_select(void *ctx, int32_t picture)
 {
     Fake *f = ctx;
     (void)picture;
+    if (f->frozen) return;
     f->drawn_count = 0;
     f->header_first = 1;
     f->smooth_draws = 0;
@@ -218,6 +222,7 @@ static inline void f_text(void *ctx, int32_t style, const char *text, int32_t x,
 {
     Fake *f = ctx;
     (void)x;
+    if (f->frozen) return;
     if (style == STYLE_YELLOW && f->lit_count < 256) f->lit_y[f->lit_count++] = y;
     if (f->drawn_count < 512) {
         snprintf(f->drawn[f->drawn_count], sizeof f->drawn[0], "%s", text);
@@ -251,6 +256,14 @@ static inline void f_header(void *ctx, const char *text, int32_t x, int32_t y, i
         f->header_first = 0;
         if (strcmp(f->first_header, text) != 0) f->lit_count = 0, snprintf(f->first_header, sizeof f->first_header, "%s", text);
     }
+    f_text(ctx, 2, text, x, y);
+}
+/* the subtitle op (a sub-screen's name): a new name is a new page, so the lit words of the last one are forgotten */
+static inline void f_subtitle(void *ctx, const char *text, int32_t x, int32_t y)
+{
+    Fake *f = ctx;
+    if (strcmp(f->first_header, text) != 0) f->lit_count = 0, snprintf(f->first_header, sizeof f->first_header, "%s", text);
+    f->titles++;
     f_text(ctx, 2, text, x, y);
 }
 /* the title op: recorded with the words, in red */
@@ -361,7 +374,7 @@ static inline void run_with(Rig *r, const int *keys, int count, void (*smooth)(v
         .key = f_key, .pointer_click = f_click, .pointer_off = f_void, .music = f_void,
         .plus_text = f_text, .plus_text_width = f_text_width, .plus_panel = f_panel,
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape,
-        .plus_text_smooth = smooth, .plus_title = f_title, .plus_header = f_header,
+        .plus_text_smooth = smooth, .plus_title = f_title, .plus_subtitle = f_subtitle, .plus_header = f_header,
         .extras_save = f_save, .ctx = &r->fake, .open_log_folder = f_open_log, .profile = r->profile, .reset_profile = f_reset,
         .open_repo = f_open_repo, .edition = r->edition, .host_game = r->host_game, .host = r->host,
         .usage_id = f_usage_id_there,
@@ -379,14 +392,25 @@ static inline int downs(int *keys, int n, int count)
     return n;
 }
 
-/* the flat list of rows splits into the three pages at ROW_FIRST_P2 and ROW_FIRST_P3 */
-static inline int page_of(int row) { return row < ROW_FIRST_P2 ? 0 : row < ROW_FIRST_P3 ? 1 : 2; }
-static inline int first_on(int page) { return page == 0 ? 0 : page == 1 ? ROW_FIRST_P2 : ROW_FIRST_P3; }
-/* a row's index on its own page */
-static inline int index_of(int row) { return row - first_on(page_of(row)); }
-/* how many rows its page shows */
-static inline int rows_of_page(int page) { return page == 0 ? ROWS_P1 : page == 1 ? ROWS_P2 : ROWS_P3; }
-static inline int rows_on(int row) { return rows_of_page(page_of(row)); }
+/* the rows are on five sub-screens (EXTRAS_SCREEN); a "page" here is a sub-screen. The three actions (log folder, Star us, Restore profile
+ * defaults) are on the hub: page_of is -1 for them */
+static inline int page_of(int row)
+{
+    for (int s = 0; s < EXTRAS_SCREENS; s++)
+        for (int i = 0; i < EXTRAS_SCREEN[s].count; i++)
+            if (EXTRAS_SCREEN[s].rows[i] == row) return s;
+    return -1;
+}
+/* a row's index on its own sub-screen */
+static inline int index_of(int row)
+{
+    const int s = page_of(row);
+    for (int i = 0; s >= 0 && i < EXTRAS_SCREEN[s].count; i++)
+        if (EXTRAS_SCREEN[s].rows[i] == row) return i;
+    return row == ROW_LOG_FOLDER ? EXTRAS_SCREENS : row == ROW_STAR ? EXTRAS_SCREENS + 1 : EXTRAS_SCREENS + 2;
+}
+static inline int rows_of_page(int page) { return EXTRAS_SCREEN[page].count; }
+static inline int rows_on(int row) { return page_of(row) < 0 ? EXTRAS_HUB_ROWS : rows_of_page(page_of(row)); }
 
 /* the DOWNs from a row to its page's Done, which is the row past the page's last switch */
 /* the rows a scenario holds (dimmed, with their reason): the keys go past them, so a walk's press counts leave them out. The rig's default is
@@ -426,35 +450,57 @@ static inline int free_on_page(int page)
 {
     int n = 0;
     hold_default();
-    for (int i = 0; i < rows_of_page(page); i++) n += !rig_held[first_on(page) + i];
+    for (int i = 0; i < rows_of_page(page); i++) n += !rig_held[EXTRAS_SCREEN[page].rows[i]];
     return n;
 }
-/* the presses from `row` down to its page's Done: one per free row after it, and one for Done */
+/* the hub's actions as hub indexes */
+static inline int hub_action_row(int index) { return index == EXTRAS_SCREENS ? ROW_LOG_FOLDER : index == EXTRAS_SCREENS + 1 ? ROW_STAR : ROW_RESET; }
+/* the presses from `row` down to its level's Done: one per free row after it, and one for Done (a hub action's level is the hub) */
 static inline int downs_to_done(int row)
 {
     int n = 1;
     hold_default();
-    for (int r = row + 1; r < first_on(page_of(row)) + rows_on(row); r++) n += !rig_held[r];
+    if (page_of(row) < 0) {
+        for (int i = index_of(row) + 1; i < EXTRAS_HUB_ROWS; i++) n += !rig_held[hub_action_row(i)];
+        return n;
+    }
+    for (int i = index_of(row) + 1; i < rows_on(row); i++) n += !rig_held[EXTRAS_SCREEN[page_of(row)].rows[i]];
     return n;
 }
-/* the presses from the page's first free row down to `row` (a free one) */
+/* the presses from the level's first free row down to `row` (a free one) */
 static inline int downs_to_free_row(int row)
 {
     int n = 0;
     hold_default();
-    for (int r = first_on(page_of(row)); r < row; r++) n += !rig_held[r];
+    if (page_of(row) < 0) {
+        for (int i = EXTRAS_SCREENS; i < index_of(row); i++) n += !rig_held[hub_action_row(i)];
+        return n + EXTRAS_SCREENS;
+    }
+    for (int i = 0; i < index_of(row); i++) n += !rig_held[EXTRAS_SCREEN[page_of(row)].rows[i]];
+    return n;
+}
+/* the presses that save: down to the row's own Done, Return (a sub-screen's Done goes back to the hub, on its row), down to the hub's Done. The
+ * caller's next key is the Return on the hub's Done. */
+static inline int finish_downs(int *keys, int n, int row)
+{
+    n = downs(keys, n, downs_to_done(row));
+    if (page_of(row) >= 0) {
+        keys[n++] = ENTER | FREEZE;
+        n = downs(keys, n, EXTRAS_HUB_ROWS - page_of(row));   /* the hub's rows have no held row but Restore profile defaults (a host game) */
+        if (rig_held[ROW_RESET]) n--;
+    }
     return n;
 }
 
-/* the keys from the screen's first row to `row`: the first DOWN brings the selection to the first row (the screen opens
- * with none), then PAGE_DOWN for each page before its own (the next page's first row); then DOWN to the row. Returns how many keys were written. */
+/* the keys from the screen's opening to `row`: the first DOWN brings the selection to the hub's first row (the screen opens with none), then
+ * DOWN to the row's sub-screen and Return opens it (its first free row is lit); then DOWN to the row. A hub action is DOWN to it. */
 static inline int keys_to_row(int *keys, int row)
 {
     int n = 0;
     keys[n++] = DOWN;
-    for (int page = 0; page < page_of(row); page++) {
-        keys[n++] = PAGE_DOWN;
-    }
+    if (page_of(row) < 0) return downs(keys, n, downs_to_free_row(row));
+    n = downs(keys, n, page_of(row));
+    keys[n++] = ENTER;
     return downs(keys, n, downs_to_free_row(row));
 }
 #endif

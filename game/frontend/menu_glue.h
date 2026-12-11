@@ -81,6 +81,8 @@ int32_t glue_plus_arrow_size(void *ctx, int32_t right, int32_t *w, int32_t *h);
 void own_panel_arrow(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y);
 /* the Graphics and EXTRAS screens' title, red and at the original screens' title size */
 void own_title_text(void *ctx, const char *text, int32_t x, int32_t y);
+/* a sub-screen's name under the title, in the title's red (the controls pages' too) */
+void cg_own_subtitle_text(void *ctx, const char *text, int32_t x, int32_t y);
 /* the EXTRAS screen's group headers, as the credits draw their sections' */
 void own_header_text(void *ctx, const char *text, int32_t x, int32_t y, int32_t width);
 void glue_save_box(char *name, uint8_t *config, uint8_t *game, int16_t lost_vegas);  /* 0042a680 */

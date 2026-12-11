@@ -1,21 +1,22 @@
-/* port: see extras_menu.h. Two pages of switches drawn with the game's text over the clean configuration background,
- * grouped under the four headers the owner named. Up / Down walk a page's rows, its Done, the page indicator and Cancel
- * (Cancel rounds back to the first row; Left / Right on the indicator turn the page, Return the next one);
- * Enter, Space, Left or Right change a switch (Unlock and Start step through their values); Left / Right
- * swap Done and Cancel, Right on Cancel turns to the next page and Left on Done back to the one before; a click on the
- * page indicator's left triangle turns back a page and on its right one on a page, and PageDown turns to the next,
- * round to the first. Done saves; Cancel and Escape put the input back.
+/* port: see extras_menu.h. Customize Game in two levels, as Controls Setup is: the main screen (the hub) lists five sub-screens, each
+ * a row with a triangle, and three actions; a sub-screen holds the switches of one purpose, drawn with the game's text over the clean
+ * configuration background. Which row is on which sub-screen is one table (EXTRAS_SCREEN), so the grouping is data.
+ *
+ * Keys: Up / Down walk a screen's rows, then its Done and Cancel, round to the first row. On the hub Return, Space or a click opens
+ * the sub-screen (or runs the action); on a sub-screen Return, Space, Left or Right change the switch (Unlock and Start step
+ * through their values) and Left / Right on Done and Cancel swap them. Escape on a sub-screen, and its Cancel, put its rows back as
+ * they were when it opened and return to the hub; its Done keeps them and returns. On the hub Done saves and leaves, Cancel and
+ * Escape leave with the input put back whole.
  *
  * port: the selection is the pointer's or the keys', never left over from the other. The screen opens with nothing
- * selected unless the pointer is on a row; while the pointer is on nothing (or on the page indicator) nothing is
- * selected, and a click acts on what is under the pointer alone. The first key with nothing selected brings the
- * selection to the page's first row and does nothing else, so a key never changes a row the player could not see. */
+ * selected unless the pointer is on a row; while the pointer is on nothing nothing is selected, and a click acts on what is under
+ * the pointer alone. The first key with nothing selected brings the selection to the first row and does nothing else, so a key
+ * never changes a row the player could not see. */
 #include "game/sys/usage_counts.h"
 #include "game/frontend/extras_menu.h"
 #include <string.h>
 #include "game/sys/extras_marks.h"
 #include "game/frontend/edition_rules.h"
-#include "game/frontend/page_arrows.h"
 #include "game/frontend/unlock_level.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
@@ -28,74 +29,47 @@ static const char *const TITLE = "Customize Game";   /* title case, as "Game Mod
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, DOWN = 0x5000,
        PAGE_DOWN = 0x5100 };
 enum { MOVED = 0x47, CHOSEN = 0x48, REST = 0x19, WIDE = 0x280, LEFT_BUTTON = 1 };
-/* port: the styles, as text.h's TextStyle: 0 cream, 1 yellow, 2 red. A header names its group and is never a row, so
- * it is always red; a row is yellow while the selection is on it and cream otherwise. */
+/* port: the styles, as text.h's TextStyle: 0 cream, 1 yellow, 2 red. A row is yellow while the selection is on it and cream otherwise. */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4 /* TEXT_DIM (text.h) */ };
 enum { LABEL_X = 16, VALUE_RIGHT = 600 };
-/* port: the one layout both pages share, which is what makes their headers sit in the same place. A page is a list of
- * lines -- one line per header, one per row -- and every line moves by the same pitch, so a header lands where a row
- * would have gone and both pages' headers line up whatever each page's rows are. The second header's line and
- * everything under it carry GROUP_GAP as well, which is the owner's "shorter than a row" on screen: a header takes
- * less height than a row, and the room it leaves reads as a gap rather than as another row.
- *
- * The pitch is 20, set when page 1 was fifteen lines (thirteen rows and two headers) and had
- * to fit between the title's band (config_bgnd.c's BANDS[0], bottom 95) and the background's own DONE/CANCEL (its
- * CORNERS, top 430). At 22 its last line would sit at 422 and end at 444, on the buttons; at 20 it sits at 394 and ends
- * at 414. Page 1 is eleven lines now (nine rows, two headers; dep56 took Mirror, Rally and Lost Vegas off) and keeps the
- * pitch, so its rows stay where the player knows them. ROW_TALL, the selection and hit height, is no taller than the pitch, so a selected row's band never reaches
- * the next row.
- *
- * The fallback panel runs that band, 96..422, so it never reaches the words it did not draw. */
-enum { ROW_TOP = 100, ROW_PITCH = 20, ROW_TALL = 20, GROUP_GAP = 14 };
+/* port: a sub-screen's rows go at the pitch the page had (20), from SCREEN_TOP: the title's band ends at 95 and the background's own
+ * DONE/CANCEL (its CORNERS) start at 430. ROW_TALL, the selection and hit height, is no taller than the pitch, so a selected row's band
+ * never reaches the next row. The fallback panel runs that band, 96..422. */
+enum { SCREEN_TOP = 112, ROW_PITCH = 20, ROW_TALL = 20 };
 enum { PANEL_X0 = 4, PANEL_Y0 = 96, PANEL_X1 = 635, PANEL_Y1 = 422 };
+/* the hub's rows at the Controls hub's pitch: the five sub-screens, then a gap, then the three actions. The triangle sits a little right of
+ * the values' edge (VALUE_RIGHT) as the Controls hub's does */
+enum { HUB_TOP = 108, HUB_PITCH = 24, HUB_ACTIONS_TOP = 252, HUB_ARROW_GAP = 4, LETTERS_MIDDLE = 13 /* graver18's capitals' middle in a line */ };
 /* port: the screen's own title where the originals' are: under the logo at the left, its letters' tops on Game
- * Mode's (y 65) -- config_bgnd.c patches the burnt-in one out of (0,60)-(124,94) */
-enum { TITLE_X = 8, TITLE_Y = 56 };
+ * Mode's (y 65) -- config_bgnd.c patches the burnt-in one out of (0,60)-(124,94). The sub-screen's name is the subtitle, as on the
+ * controls pages: on the title's line, to its right, ending at the rows' right edge */
+enum { TITLE_X = 8, TITLE_Y = 56, SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };
 enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_X0 = 0x143, BUTTONS_Y0 = 432,
        BUTTONS_Y1 = 476 };
 
+/* port: the row-to-screen table: which switch is on which sub-screen, in the order a screen shows them. Every row of extras_menu.h's list is
+ * here once, but the three actions (Open the log folder, Star us on GitHub, Restore profile defaults), which are the hub's own */
+const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
+    { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
+    { "Unlocks and mods", 4, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY } },
+    { "Driving", 4, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA } },
+    { "Race screen", 6, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX } },
+    { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
+};
+/* the hub's rows past the sub-screens: the actions, by their rows */
+static const int HUB_ACTION[EXTRAS_HUB_ACTIONS] = { ROW_LOG_FOLDER, ROW_STAR, ROW_RESET };
+static const char *const SCREEN_MARK[EXTRAS_SCREENS] = { "extras_cheats", "extras_unlocks", "extras_driving", "extras_race", "extras_misc" };
+/* what the usage counts say a visit opened: the hub and the first two sub-screens are what page 1 was, Driving and Race screen page 2,
+ * Miscellaneous page 3, so the counts keep their meaning */
+static const UsageScreen SCREEN_USAGE[EXTRAS_SCREENS] = { USAGE_SCREEN_CUSTOMIZE, USAGE_SCREEN_CUSTOMIZE, USAGE_SCREEN_CUSTOMIZE_2,
+                                                           USAGE_SCREEN_CUSTOMIZE_2, USAGE_SCREEN_CUSTOMIZE_3 };
 
-/* the two headers of each page, in the owner's words */
-static const char *const HEADERS[EXTRAS_PAGES][EXTRAS_GROUPS] = { { "Cheats", "Unlocks & mods" },
-                                                                 { "In-race options", NULL },
-                                                                 { "Miscellaneous", "Updates and statistics" } };   /* NULL: the page has one group */
-
-/* where each page's second group begins, as a row of that page: extras_menu.h's order already has each page's first
- * group first, so the second is the first row under its header (Warrior Rival Car on page 1, Start Screen on page 2) */
-static const int SECOND_GROUP[EXTRAS_PAGES] = { ROW_RIVAL - ROW_EXPLODE, ROWS_P2, ROW_STATISTICS - ROW_FIRST_P3 };   /* page 2 has no second group: it would begin past its last row */
-
-/* the first switch of each page, in extras_menu.h's flat list */
-static int first_of(int page) { return page == 0 ? ROW_EXPLODE : page == 1 ? ROW_FIRST_P2 : ROW_FIRST_P3; }
-/* how many switches a page shows, which is where its Done sits: Cancel is the one past it */
-static int rows_of(int page) { return page == 0 ? ROWS_P1 : page == 1 ? ROWS_P2 : ROWS_P3; }
-static int done_of(int page) { return rows_of(page); }
-static int cancel_of(int page) { return rows_of(page) + 1; }
-/* Unlock Level and Lunar Gravity are the rows on page 1 with three values rather than two */
-static int unlock_row(void) { return ROW_UNLOCK - ROW_EXPLODE; }
-static int gravity_row(void) { return ROW_LUNAR_GRAVITY - ROW_EXPLODE; }
-/* Dash box is the other with three values on page 2: Map, Gear lever, None */
-static int dash_box_row(void) { return ROW_DASH_BOX - ROW_FIRST_P2; }
-/* Speed units is the other, with its own values: mph (until chosen) and km/h. It sits
- * on page 2, the first row. */
-static int units_row(void) { return ROW_UNITS - ROW_FIRST_P2; }
-/* Difficulty is the last with three values on page 2: Easy, Original, Hard (the mode's file's difficulty 0, 1, 2) */
-static int difficulty_row(void) { return ROW_DIFFICULTY - ROW_FIRST_P2; }
-/* Open the log folder is an action row: no value, Return runs it */
-static int log_row(void) { return ROW_LOG_FOLDER - ROW_FIRST_P3; }
-/* Star us on GitHub too */
-static int star_row(void) { return ROW_STAR - ROW_FIRST_P3; }
-/* Restore profile defaults too */
-static int reset_row(void) { return ROW_RESET - ROW_FIRST_P3; }
-/* and New usage ID */
-static int new_id_row(void) { return ROW_USAGE_ID - ROW_FIRST_P3; }
-/* Updates and statistics, three values over two switches: 0 Off, 1 Only updates, 2 Usage data */
-static int statistics_row(void) { return ROW_STATISTICS - ROW_FIRST_P3; }
+/* Open the log folder, Star us and Restore profile defaults, New usage ID: the rows that run something and have no value to change */
+static int action_row(int row) { return row == ROW_LOG_FOLDER || row == ROW_STAR || row == ROW_RESET || row == ROW_USAGE_ID; }
 static int sharing_of(const PortExtras *e) { return e->usage_data ? 2 : e->update_check ? 1 : 0; }
-static int action_row(int row) { return row == log_row() || row == star_row() || row == reset_row() || row == new_id_row(); }
 static int shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
 
-/* port: the switches' words, in extras_menu.h's order, which is the owner's order: page 1 is the first ROWS_P1 of
- * them and page 2 the rest, so a group's rows are a range and a group's header is the one over it. */
+/* port: the switches' words, in extras_menu.h's order */
 static const char *const LABEL[EXTRAS_ROWS] = {
     "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity",
     "Warrior Rival Car", "Lunar Springs Track",
@@ -115,85 +89,83 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
-/* a switch's field, NULL for the rows with more than two values (Unlock, Start) */
-static int *flag_of(PortExtras *e, int page, int row)
+/* a switch's field, NULL for the rows with more than two values and the actions */
+static int *flag_of(PortExtras *e, int row)
 {
-    if (page == 0) {
-        int *const p1[ROWS_P1] = { &e->explode, &e->nitro, &e->turbo, &e->warrior, NULL /* Lunar Gravity: three values */,
-                                  &e->warrior_rival, &e->lunar_springs,
-                                  NULL /* Unlock Level */, &e->extra_liveries };
-        return p1[row];
+    switch (row) {
+    case ROW_EXPLODE: return &e->explode;
+    case ROW_NITRO: return &e->nitro;
+    case ROW_TURBO: return &e->turbo;
+    case ROW_WARRIOR: return &e->warrior;
+    case ROW_RIVAL: return &e->warrior_rival;
+    case ROW_LUNAR: return &e->lunar_springs;
+    case ROW_EXTRA_LIVERY: return &e->extra_liveries;
+    case ROW_ASSISTS: return &e->no_assists;
+    case ROW_BUMPER_MIRROR: return &e->bumper_mirror;
+    case ROW_BUMPER_RADAR: return &e->bumper_radar;
+    case ROW_REPLAY: return &e->replay_cameras;
+    case ROW_MARKERS: return &e->car_markers;
+    case ROW_STATS: return &e->stats_overlay;
+    case ROW_FOLLOW_CAMERA: return &e->follow_camera;
+    case ROW_MOVIES: return &e->no_movies;
+    case ROW_CARD_BADGES: return &e->card_badges;
+    case ROW_PAD_KEYBOARD: return &e->pad_keyboard;
+    default: return NULL;   /* Lunar Gravity, Unlock Level, Speed units, Dash box, Difficulty, Start Screen, Statistics: more values; the rest are actions */
     }
-    int *const p2[ROWS_P2] = { NULL /* Speed units */, &e->no_assists, &e->bumper_mirror, &e->bumper_radar,
-                               &e->replay_cameras, &e->car_markers, &e->stats_overlay, NULL /* Dash box */, &e->follow_camera, NULL /* Difficulty */ };
-    if (page == 1) return p2[row];
-    int *const p3[ROWS_P3] = { NULL /* Start Screen */, &e->no_movies, &e->card_badges, &e->pad_keyboard, NULL /* Open the log folder: an action */, NULL /* Star us: an action */,
-                               NULL /* Restore: an action */, NULL /* Statistics: three values */, NULL /* New usage ID: an action */ };
-    return p3[row];
 }
 
 /* port: Unlock Level 1 or more gives the Warrior, as the exe does (extras_apply.c's settle), whatever the switch says:
  * the row shows that, dimmed and with its reason, instead of a switch that goes back by itself */
-static int warrior_by_level(PortExtras *e, int16_t unlock, int page, int row)
-{
-    return page == 0 && unlock >= 1 && flag_of(e, page, row) == &e->warrior;
-}
+static int warrior_by_level(int16_t unlock, int row) { return unlock >= 1 && row == ROW_WARRIOR; }
 
 /* port: Lunar Springs Track is level 2's (the rally's): below it the row is dimmed, Off, with its reason */
-static int lunar_below_level(PortExtras *e, int16_t unlock, int page, int row)
-{
-    return page == 0 && unlock < 2 && flag_of(e, page, row) == &e->lunar_springs;
-}
+static int lunar_below_level(int16_t unlock, int row) { return unlock < 2 && row == ROW_LUNAR; }
 
 /* port (dep59 step 4): an edition of the player's own decides the unlocks itself (edition_rules.h): the level (2), the Warrior as the
  * player's car and as the rival (by cars=), and Lunar Springs Track without rusty are held, dimmed with the reason; 1 and the value in
  * `out` (NULL: only the answer). The level holds nothing there. */
-static int held_by_edition(const ExtrasMenuOps *o, int page, int row, char out[16])
+static int held_by_edition(const ExtrasMenuOps *o, int row, char out[16])
 {
     char scratch[16];
     char *const v = out != NULL ? out : scratch;
-    if (o->edition == NULL || page != 0) return 0;
+    if (o->edition == NULL) return 0;
     if (row == ROW_UNLOCK) return snprintf(v, 16, "%d (edition)", UNLOCK_LEVEL_EDITION), 1;
     if (row == ROW_WARRIOR || row == ROW_RIVAL) return snprintf(v, 16, "%s (edition)", edition_unlocks(o->edition).warrior ? "On" : "Off"), 1;
     if (row == ROW_LUNAR) return snprintf(v, 16, "%s", edition_lunar_springs(o->edition) ? "On (edition)" : "Off (no Lunar)"), 1;
     return 0;
 }
 
-static int fixed_by_level(PortExtras *e, int16_t unlock, int page, int row)
-{
-    return warrior_by_level(e, unlock, page, row) || lunar_below_level(e, unlock, page, row);
-}
+static int fixed_by_level(int16_t unlock, int row) { return warrior_by_level(unlock, row) || lunar_below_level(unlock, row); }
 
 /* held by the edition or, in the standard one, by the level */
-static int fixed_by_unlocks(const ExtrasMenuOps *o, PortExtras *e, int16_t unlock, int page, int row)
+static int fixed_by_unlocks(const ExtrasMenuOps *o, int16_t unlock, int row)
 {
-    return o->edition != NULL ? held_by_edition(o, page, row, NULL) : fixed_by_level(e, unlock, page, row);
+    return o->edition != NULL ? held_by_edition(o, row, NULL) : fixed_by_level(unlock, row);
 }
 
 /* port (modes): the mode does not leave the row free: dimmed, its value the mode's */
-static int fixed_by_mode(const ExtrasMenuOps *o, int page, int row)
+static int fixed_by_mode(const ExtrasMenuOps *o, int row)
 {
-    const char *const key = ROW_KEY[first_of(page) + row];
+    const char *const key = ROW_KEY[row];
     return key != NULL && !port_profile_key_free((Profile)o->profile, key);
 }
 
 /* port (online): the host decides the row (it wins over the mode, the edition and the level) */
-static int fixed_by_host(const ExtrasMenuOps *o, int page, int row)
+static int fixed_by_host(const ExtrasMenuOps *o, int row)
 {
     if (!o->host_game) return 0;
-    const char *const key = ROW_KEY[first_of(page) + row];
-    if (page == 0 && row == unlock_row()) return port_session_holds_key("unlock_level");
-    if (page == 2 && row == reset_row()) return 1;   /* it would empty the player's own saved file of the host's mode */
-    return key != NULL && port_session_holds_key(key);
+    if (row == ROW_UNLOCK) return port_session_holds_key("unlock_level");
+    if (row == ROW_RESET) return 1;   /* it would empty the player's own saved file of the host's mode */
+    return ROW_KEY[row] != NULL && port_session_holds_key(ROW_KEY[row]);
 }
 
 /* the host's value of a row it decides; "Host's" where its rules do not say (and when none came) */
-static void host_value(const ExtrasMenuOps *o, int page, int row, char out[16])
+static void host_value(const ExtrasMenuOps *o, int row, char out[16])
 {
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const GRAVITY[3] = { "Off", "Lunar", "All" };   /* LunarGravity's order, short: the value column */
     const SessionRules *const h = o->host;
-    const char *const key = ROW_KEY[first_of(page) + row] != NULL ? ROW_KEY[first_of(page) + row] : "";
+    const char *const key = ROW_KEY[row] != NULL ? ROW_KEY[row] : "";
     const int mark = strcmp(key, "explode") == 0 ? EXTRAS_MARK_EXPLODE : strcmp(key, "nitro") == 0 ? EXTRAS_MARK_NITRO : strcmp(key, "turbo") == 0 ? EXTRAS_MARK_TURBO : 0;
     if (h != NULL && mark != 0) snprintf(out, 16, "%s (host)", (h->cheats & mark) != 0 ? "On" : "Off");
     else if (h != NULL && strcmp(key, "lunar_gravity") == 0) snprintf(out, 16, "%s (host)", GRAVITY[(unsigned)h->lunar_gravity % 3]);
@@ -213,95 +185,92 @@ static StartScreen start_stepped(StartScreen now, int step)
     return START_ORDER[(at + step + 3) % 3];
 }
 
-static void value(PortExtras *e, int16_t unlock, int page, int row, char out[16])
+static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
     static const char *const DASH_BOX[3] = { "Map", "Gear lever", "Hidden" };
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
-    const int *const flag = flag_of(e, page, row);
+    const int *const flag = flag_of(e, row);
     /* port: the movies switch reads the other way round, "Intro video" On while the mode's file's no_movies is 0, so the
      * file keeps its meaning */
     const int on = flag != NULL && (flag == &e->no_movies ? !*flag : *flag);
-    if (warrior_by_level(e, unlock, page, row)) snprintf(out, 16, "On (level)");
-    else if (lunar_below_level(e, unlock, page, row)) snprintf(out, 16, "Off (level 2)");
+    if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
+    else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
-    else if (page == 1 && row == units_row()) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
-    else if (page == 0 && row == unlock_row()) snprintf(out, 16, "%d", unlock);
-    else if (page == 0 && row == gravity_row()) snprintf(out, 16, "%s", GRAVITY[(unsigned)e->lunar_gravity % 3]);
-    else if (page == 1 && row == dash_box_row()) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 3]);
-    else if (page == 1 && row == difficulty_row()) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
-    else if (page == 2 && action_row(row)) out[0] = '\0';
-    else if (page == 2 && row == statistics_row()) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
+    else if (row == ROW_UNITS) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
+    else if (row == ROW_UNLOCK) snprintf(out, 16, "%d", unlock);
+    else if (row == ROW_LUNAR_GRAVITY) snprintf(out, 16, "%s", GRAVITY[(unsigned)e->lunar_gravity % 3]);
+    else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 3]);
+    else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
+    else if (action_row(row)) out[0] = '\0';
+    else if (row == ROW_STATISTICS) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
-/* port (owner 2026-12-09): page 3's Miscellaneous is three groups, Start Screen / Intro video / Card badges / On-screen keyboard, then Open the log folder / Star us on
- * GitHub, then Restore profile defaults; "Updates and statistics" has a small line under each of its two rows (the one under Statistics, the one
+/* port (owner 2026-12-09): Miscellaneous has a small line under each of the two rows of Updates and statistics (the one under Statistics, the one
  * under New usage ID: the ID, or a warning). Each is a line of the pitch left blank: only room on the screen, never a row: Up / Down step over
- * them and the pointer finds no band there. -1: none. */
-enum { BLANKS = 4 };
-static const int BLANK_AFTER[EXTRAS_PAGES][BLANKS] = {
-    { -1, -1, -1, -1 }, { -1, -1, -1, -1 },
-    { ROW_PAD_KEYBOARD - ROW_FIRST_P3, ROW_STAR - ROW_FIRST_P3, ROW_STATISTICS - ROW_FIRST_P3, ROW_USAGE_ID - ROW_FIRST_P3 } };
-static int blanks_before(int page, int row)
-{
-    int n = 0;
-    for (int i = 0; i < BLANKS; i++)
-        if (BLANK_AFTER[page][i] >= 0 && row > BLANK_AFTER[page][i]) n++;
-    return n;
-}
-/* the header of a group sits on the line before its first row; the first group keeps line 0 for its header */
-static int header_line(int page, int group) { return group == 0 ? 0 : SECOND_GROUP[page] + 1 + blanks_before(page, SECOND_GROUP[page]); }
+ * them and the pointer finds no band there. */
+static int blank_after(int row) { return row == ROW_STATISTICS; }
 
-/* port: where a line of a page goes. Line 0 is the first group's header, and every line from the second header's own
- * line down carries the extra GROUP_GAP; a page with one header has none. */
-static int line_y(int page, int line)
-{
-    return ROW_TOP + line * ROW_PITCH + (HEADERS[page][1] != NULL && line >= header_line(page, 1) ? GROUP_GAP : 0);
-}
-
-static int line_of(int page, int row)
-{
-    return (row < SECOND_GROUP[page] ? row + 1 : row + 2) + blanks_before(page, row);
-}
-
-enum { NONE = -1, NAV_PREV = 100, NAV_NEXT = 101 };   /* port: no row selected; the page indicator's two triangles, stops between Done and Cancel */
-
-static int on_nav(int selected) { return selected == NAV_PREV || selected == NAV_NEXT; }
+enum { NONE = -1 };   /* port: no row selected */
 
 typedef struct Page {
-    int page;
-    int16_t selected;
+    int level;        /* 0 the hub, 1 a sub-screen */
+    int screen;       /* the sub-screen open at level 1, and the hub row it came from */
+    int16_t selected; /* a row of the level, or its Done or Cancel (done_of, cancel_of) */
     int redraw, armed;
     int released;     /* the buttons seen up since the last click */
     int palette_on;   /* the palette put on the display, once: it is the same one on every redraw */
     int32_t rest;
     int result;   /* 1 Done, 0 Cancel / Escape, -1 still running */
-    int nav_lit;  /* port: the page indicator's triangle the pointer is on (page_arrows.h), 0 none */
     int confirming;   /* port (modes): the Restore row asks for its second Return; moving off the row forgets it */
     PortExtras *e;   /* port: what a held row depends on, for held_row (the screen's own, set as it opens) */
-    const int16_t *unlock;
+    int16_t *unlock;
+    PortExtras snap;   /* the rows as the open sub-screen found them: its Cancel and Escape put them back */
+    int16_t snap_unlock;
 } Page;
+
+/* how many rows a level has, which is where its Done sits: Cancel is the one past it */
+static int count_of(const Page *p) { return p->level == 0 ? EXTRAS_HUB_ROWS : EXTRAS_SCREEN[p->screen].count; }
+static int done_of(const Page *p) { return count_of(p); }
+static int cancel_of(const Page *p) { return count_of(p) + 1; }
+/* the switch (or action) a row of the level stands for; -1 for a hub row that opens a sub-screen */
+static int row_of(const Page *p, int index)
+{
+    if (p->level == 1) return EXTRAS_SCREEN[p->screen].rows[index];
+    return index < EXTRAS_SCREENS ? -1 : HUB_ACTION[index - EXTRAS_SCREENS];
+}
+
+/* where a row of the level is drawn: a sub-screen's at the pitch with its blank lines, the hub's apart */
+static int y_of(const Page *p, int index)
+{
+    if (p->level == 0) return index < EXTRAS_SCREENS ? HUB_TOP + index * HUB_PITCH : HUB_ACTIONS_TOP + (index - EXTRAS_SCREENS) * HUB_PITCH;
+    int line = index;
+    for (int i = 0; i < index; i++) line += blank_after(EXTRAS_SCREEN[p->screen].rows[i]);
+    return SCREEN_TOP + line * ROW_PITCH;
+}
+static int tall_of(const Page *p) { return p->level == 0 ? HUB_PITCH : ROW_TALL; }
 
 /* port: a row that does nothing on Return or Left / Right: the host, the edition or level, or the mode holds it (it is drawn dimmed, with
  * its reason), or New usage ID has no ID to renew. The keys and the pointer go past it, so no row is lit that cannot change */
-static int held_row(const Page *p, const ExtrasMenuOps *o, int page, int row)
+static int held_row(const Page *p, const ExtrasMenuOps *o, int index)
 {
     char id[33];
-    const int no_id = page == 2 && row == new_id_row() && !(o->usage_id != NULL && o->usage_id(o->ctx, id));
-    return fixed_by_host(o, page, row) || fixed_by_unlocks(o, p->e, *p->unlock, page, row) || fixed_by_mode(o, page, row) || no_id;
+    const int row = row_of(p, index);
+    if (row < 0) return 0;
+    const int no_id = row == ROW_USAGE_ID && !(o->usage_id != NULL && o->usage_id(o->ctx, id));
+    return fixed_by_host(o, row) || fixed_by_unlocks(o, *p->unlock, row) || fixed_by_mode(o, row) || no_id;
 }
 
-/* the first row of `page` that is not held; Done when every one is */
-static int first_free(const Page *p, const ExtrasMenuOps *o, int page)
+/* the first row of the level that is not held; Done when every one is */
+static int first_free(const Page *p, const ExtrasMenuOps *o)
 {
-    int row = 0;
-    while (row < rows_of(page) && held_row(p, o, page, row)) row++;
-    return row;
+    int index = 0;
+    while (index < count_of(p) && held_row(p, o, index)) index++;
+    return index;
 }
-
 
 static void select_row(Page *p, int row, const ExtrasMenuOps *o)
 {
@@ -315,133 +284,135 @@ static void select_row(Page *p, int row, const ExtrasMenuOps *o)
 /* the keys take the pointer along to the row they select, so the pointer's band keeps it (as Options' move_to) */
 static void pointer_to(const Page *p, const ExtrasMenuOps *o)
 {
-    enum { HALF_ROW = ROW_TALL / 2, BUTTON_MID = (BUTTONS_Y0 + BUTTONS_Y1) / 2 };
-    if (on_nav(p->selected))   /* the triangle's half of the indicator's box */
-        o->pointer_move_to(o->ctx, p->selected == NAV_PREV ? (PAGE_NAV_X0 + PAGE_NAV_CENTRE) / 2 : (PAGE_NAV_CENTRE + PAGE_NAV_X1) / 2,
-                           (EXTRAS_NAV_Y0 + EXTRAS_NAV_Y1) / 2);
-    else if (p->selected == done_of(p->page)) o->pointer_move_to(o->ctx, DONE_X + 20, BUTTON_MID);
-    else if (p->selected == cancel_of(p->page)) o->pointer_move_to(o->ctx, CANCEL_RIGHT - 30, BUTTON_MID);
-    else o->pointer_move_to(o->ctx, LABEL_X + 40, line_y(p->page, line_of(p->page, p->selected)) + HALF_ROW);
+    enum { BUTTON_MID = (BUTTONS_Y0 + BUTTONS_Y1) / 2 };
+    if (p->selected == done_of(p)) o->pointer_move_to(o->ctx, DONE_X + 20, BUTTON_MID);
+    else if (p->selected == cancel_of(p)) o->pointer_move_to(o->ctx, CANCEL_RIGHT - 30, BUTTON_MID);
+    else o->pointer_move_to(o->ctx, LABEL_X + 40, y_of(p, p->selected) + tall_of(p) / 2);
 }
 
-/* the keys turn the page onto `row` and take the pointer there; a click on the indicator turns it with NONE, the
- * pointer left on the triangle it clicked */
-static void turn(Page *p, int page, int row, const ExtrasMenuOps *o)
+/* the level shown, in the headless walk's words (tools/menu_walk.sh waits for it) and the usage counts' */
+static void arrive(const Page *p)
 {
-    p->page = page;
-    if (row == 0) row = first_free(p, o, page);   /* port: the first row that can change, not a held one */
-    port_log("mark:screen=extras_p%d\n", page + 1);   /* port: the headless walk (tools/menu_walk.sh) waits for it */
-    p->selected = (int16_t)row;
+    port_log("mark:screen=%s\n", p->level == 0 ? "extras" : SCREEN_MARK[p->screen]);
+    port_usage_screen(p->level == 0 ? USAGE_SCREEN_CUSTOMIZE : SCREEN_USAGE[p->screen]);
+}
+
+/* a sub-screen opens: its rows as they are now are kept for its Cancel, and the first row that can change is selected under the pointer */
+static void open_screen(Page *p, int screen, const ExtrasMenuOps *o)
+{
+    p->snap = *p->e;
+    p->snap_unlock = *p->unlock;
+    p->level = 1;
+    p->screen = screen;
+    p->selected = (int16_t)first_free(p, o);
     p->confirming = 0;
     p->redraw = 1;
+    arrive(p);
     o->sound(o->ctx, CHOSEN);
-    if (row != NONE) pointer_to(p, o);
+    pointer_to(p, o);
 }
 
-/* port: the page indicator on this screen's text and triangles */
-static PageNavOps nav_ops(const ExtrasMenuOps *o)
+/* back to the hub, on the row that opened the sub-screen; `keep` 0 puts the sub-screen's rows back as they were when it opened */
+static void leave_screen(Page *p, int keep, const ExtrasMenuOps *o)
 {
-    const PageNavOps n = { o->ctx, o->plus_text_smooth != NULL ? o->plus_text_smooth : o->plus_text,
-                           o->plus_text_width, o->pointer_in_rect, o->plus_arrow_size, o->plus_arrow, o->plus_nav_text,
-                           o->plus_text_smooth != NULL };
-    return n;
+    if (!keep) *p->e = p->snap, *p->unlock = p->snap_unlock;
+    p->level = 0;
+    p->selected = (int16_t)p->screen;
+    p->confirming = 0;
+    p->redraw = 1;
+    arrive(p);
+    o->sound(o->ctx, CHOSEN);
+    pointer_to(p, o);
 }
 
-/* the row (or Done, or Cancel) under the pointer: the first band it is in; NONE on the page indicator or on nothing */
+/* the row (or Done, or Cancel) under the pointer: the first band it is in; NONE on nothing */
 static int row_at(const Page *p, const ExtrasMenuOps *o)
 {
-    if (o->pointer_in_rect(o->ctx, EXTRAS_NAV_X0, EXTRAS_NAV_X1, EXTRAS_NAV_Y0, EXTRAS_NAV_Y1)) return NONE;
-    for (int row = 0; row < rows_of(p->page); row++) {
-        const int top = line_y(p->page, line_of(p->page, row));
-        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + ROW_TALL)) return held_row(p, o, p->page, row) ? NONE : row;   /* port: a held row lights nothing */
+    for (int index = 0; index < count_of(p); index++) {
+        const int top = y_of(p, index);
+        if (o->pointer_in_rect(o->ctx, 0, WIDE, top, top + tall_of(p))) return held_row(p, o, index) ? NONE : index;   /* port: a held row lights nothing */
     }
-    if (o->pointer_in_rect(o->ctx, 0, DONE_X1, BUTTONS_Y0, BUTTONS_Y1)) return done_of(p->page);
-    if (o->pointer_in_rect(o->ctx, CANCEL_X0, WIDE, BUTTONS_Y0, BUTTONS_Y1)) return cancel_of(p->page);
+    if (o->pointer_in_rect(o->ctx, 0, DONE_X1, BUTTONS_Y0, BUTTONS_Y1)) return done_of(p);
+    if (o->pointer_in_rect(o->ctx, CANCEL_X0, WIDE, BUTTONS_Y0, BUTTONS_Y1)) return cancel_of(p);
     return NONE;
 }
 
-/* port: what is under the pointer is the selection, and nothing when it is on nothing: the page indicator lights
- * the triangle the pointer is on and leaves no row lit beside it. The keys take the pointer along (pointer_to), so
+/* port: what is under the pointer is the selection, and nothing when it is on nothing. The keys take the pointer along (pointer_to), so
  * the row they select is the one under it. */
-static void follow(Page *p, const ExtrasMenuOps *o)
-{
-    const PageNavOps nav = nav_ops(o);
-    const int lit = page_nav_lit(&nav, p->page, EXTRAS_PAGES);
-    if (lit != p->nav_lit) p->nav_lit = lit, p->redraw = 1;
-    const int at = row_at(p, o);
-    /* port: the keys' stops on the page indicator keep the pointer in its box without losing the selection */
-    if (at == NONE && on_nav(p->selected) && o->pointer_in_rect(o->ctx, EXTRAS_NAV_X0, EXTRAS_NAV_X1, EXTRAS_NAV_Y0, EXTRAS_NAV_Y1)) {
-        select_row(p, lit == 1 ? NAV_PREV : NAV_NEXT, o);   /* the triangle the pointer went to */
-        return;
-    }
-    select_row(p, at, o);
-}
+static void follow(Page *p, const ExtrasMenuOps *o) { select_row(p, row_at(p, o), o); }
 
-/* port: the first key with nothing selected: the page's first row, and the pointer on it */
+/* port: the first key with nothing selected: the first row, and the pointer on it */
 static void wake(Page *p, const ExtrasMenuOps *o)
 {
     o->pointer_off(o->ctx);
-    select_row(p, first_free(p, o, p->page), o);
+    select_row(p, first_free(p, o), o);
     pointer_to(p, o);
 }
 
 /* a switch row changed by `step` (+1 or -1): flags flip, Unlock and Start step through their three values */
 static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const ExtrasMenuOps *o)
 {
-    int *const flag = flag_of(e, p->page, p->selected);
-    if (p->page == 2 && action_row(p->selected)) return;   /* an action: only Return, Space or a click run it (choose) */
-    if (fixed_by_host(o, p->page, p->selected) || fixed_by_unlocks(o, e, *unlock, p->page, p->selected) || fixed_by_mode(o, p->page, p->selected)) {
+    const int row = row_of(p, p->selected);
+    int *const flag = flag_of(e, row);
+    if (action_row(row)) return;   /* an action: only Return, Space or a click run it (choose) */
+    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row)) {
         o->sound(o->ctx, MOVED);   /* the host, the level or the mode holds it: nothing to change */
         return;
     }
-    if (flag != NULL) {
-        *flag = !*flag;
-    } else if (p->page == 0 && p->selected == unlock_row()) {
-        *unlock = (int16_t)((*unlock + step + 3) % 3);
-    } else if (p->page == 0 && p->selected == gravity_row()) {
-        e->lunar_gravity = (e->lunar_gravity + step + 3) % 3;
-    } else if (p->page == 1 && p->selected == dash_box_row()) {
-        e->dash_box = (DashBox)((e->dash_box + step + 3) % 3);
-    } else if (p->page == 1 && p->selected == difficulty_row()) {
-        e->difficulty = (e->difficulty + step + 3) % 3;
-    } else if (p->page == 1 && p->selected == units_row()) {
-        e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
-    } else if (p->page == 2 && p->selected == statistics_row()) {
+    if (flag != NULL) *flag = !*flag;
+    else if (row == ROW_UNLOCK) *unlock = (int16_t)((*unlock + step + 3) % 3);
+    else if (row == ROW_LUNAR_GRAVITY) e->lunar_gravity = (e->lunar_gravity + step + 3) % 3;
+    else if (row == ROW_DASH_BOX) e->dash_box = (DashBox)((e->dash_box + step + 3) % 3);
+    else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
+    else if (row == ROW_UNITS) e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
+    else if (row == ROW_STATISTICS) {
         const int to = (sharing_of(e) + step + 3) % 3;
         e->update_check = to > 0, e->usage_data = to == 2;
-    } else {
-        e->start = start_stepped(e->start, step);
-    }
+    } else e->start = start_stepped(e->start, step);
     p->redraw = 1;
     o->sound(o->ctx, CHOSEN);
 }
 
-/* Space, Enter or the left button. A click acts on what is under the pointer and on nothing else: on a triangle of
- * the page indicator it turns the page that way, on nothing it does nothing. */
+/* a hub row chosen: a sub-screen opens, the log folder and the project's page open outside, Restore asks for its second Return */
+static void choose_hub(Page *p, PortExtras *e, int index, const ExtrasMenuOps *o)
+{
+    const int row = row_of(p, index);
+    if (row < 0) open_screen(p, index, o);
+    else if (row == ROW_LOG_FOLDER) {   /* port: the log folder opens in the file browser */
+        o->sound(o->ctx, CHOSEN);
+        if (o->open_log_folder != NULL) o->open_log_folder(o->ctx);
+    } else if (row == ROW_STAR) {   /* port: the project's page opens in the browser */
+        o->sound(o->ctx, CHOSEN);
+        if (o->open_repo != NULL) o->open_repo(o->ctx);
+    } else if (row == ROW_RESET && !fixed_by_host(o, row)) {   /* port (modes): on the second Return, since it forgets what was changed in this mode */
+        o->sound(o->ctx, CHOSEN);
+        if (p->confirming && o->reset_profile != NULL) o->reset_profile(o->ctx, e);
+        p->confirming = !p->confirming;
+        p->redraw = 1;
+    }
+}
+
+/* Space, Enter or the left button. A click acts on what is under the pointer and on nothing else. */
 static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const ExtrasMenuOps *o)
 {
     o->pointer_click(o->ctx);
-    const PageNavOps nav = nav_ops(o);
-    const int lit = page_nav_lit(&nav, p->page, EXTRAS_PAGES);
-    if (on_nav(p->selected) && !clicked) {   /* Return on a triangle the keys are on: the page that way, the keys left on it */
-        turn(p, (p->page + (p->selected == NAV_PREV ? EXTRAS_PAGES - 1 : 1)) % EXTRAS_PAGES, p->selected, o);
-        return;
-    }
-    if (lit != 0) {
-        turn(p, (p->page + (lit == 1 ? EXTRAS_PAGES - 1 : 1)) % EXTRAS_PAGES, NONE, o);
-        return;
-    }
     if (clicked) select_row(p, row_at(p, o), o);
     if (p->selected == NONE) {
         if (!clicked) wake(p, o);
-    } else if (p->selected == done_of(p->page)) {
-        o->sound(o->ctx, CHOSEN);
-        o->extras_save(o->ctx, e, *unlock);
-        p->result = 1;
-    } else if (p->selected == cancel_of(p->page)) {
-        o->sound(o->ctx, CHOSEN);
-        p->result = 0;
-    } else if (p->page == 2 && p->selected == new_id_row()) {   /* port: on the second Return, and only with an ID to leave behind */
+    } else if (p->selected == done_of(p)) {
+        if (p->level == 0) {
+            o->sound(o->ctx, CHOSEN);
+            o->extras_save(o->ctx, e, *unlock);
+            p->result = 1;
+        } else leave_screen(p, 1, o);
+    } else if (p->selected == cancel_of(p)) {
+        if (p->level == 0) {
+            o->sound(o->ctx, CHOSEN);
+            p->result = 0;
+        } else leave_screen(p, 0, o);
+    } else if (p->level == 0) {
+        choose_hub(p, e, p->selected, o);
+    } else if (row_of(p, p->selected) == ROW_USAGE_ID) {   /* port: on the second Return, and only with an ID to leave behind */
         char id[33];
         o->sound(o->ctx, CHOSEN);
         if (o->usage_id != NULL && o->usage_new_id != NULL && o->usage_id(o->ctx, id)) {
@@ -449,66 +420,39 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
             p->confirming = !p->confirming;
             p->redraw = 1;
         }
-    } else if (p->page == 2 && p->selected == log_row()) {   /* port: the log folder opens in the file browser */
-        o->sound(o->ctx, CHOSEN);
-        if (o->open_log_folder != NULL) o->open_log_folder(o->ctx);
-    } else if (p->page == 2 && p->selected == star_row()) {   /* port: the project's page opens in the browser */
-        o->sound(o->ctx, CHOSEN);
-        if (o->open_repo != NULL) o->open_repo(o->ctx);
-    } else if (p->page == 2 && p->selected == reset_row() && !fixed_by_host(o, p->page, p->selected)) {   /* port (modes): on the second Return, since it forgets what was changed in this mode */
-        o->sound(o->ctx, CHOSEN);
-        if (p->confirming && o->reset_profile != NULL) o->reset_profile(o->ctx, e);
-        p->confirming = !p->confirming;
-        p->redraw = 1;
     } else {
         change(p, e, unlock, 1, o);
     }
 }
 
-/* a key other than the choosing ones */
-/* the carousel's stops in order: switches 0..done-1, Done, the indicator's left triangle, its right one, Cancel; `selected` of a stop and back */
-static int stop_sel(const Page *p, int stop)
-{
-    const int done = done_of(p->page);
-    return stop == done + 1 ? NAV_PREV : stop == done + 2 ? NAV_NEXT : stop == done + 3 ? cancel_of(p->page) : stop;
-}
-static int stop_of(const Page *p, int sel)
-{
-    const int done = done_of(p->page);
-    return sel == NAV_PREV ? done + 1 : sel == NAV_NEXT ? done + 2 : sel == cancel_of(p->page) ? done + 3 : sel;
-}
-
 static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const ExtrasMenuOps *o)
 {
-    const int done = done_of(p->page), cancel = cancel_of(p->page);
-    if (k == ESCAPE) {
+    const int done = done_of(p), cancel = cancel_of(p);
+    if (k == ESCAPE) {   /* a sub-screen's Escape is its Cancel; the hub's leaves the visit */
         o->sound(o->ctx, CHOSEN);
-        p->result = 0;
+        if (p->level == 1) leave_screen(p, 0, o);
+        else p->result = 0;
     } else if (k == PAGE_DOWN) {
-        turn(p, (p->page + 1) % EXTRAS_PAGES, 0, o);
+        return;   /* there are no pages */
     } else if (p->selected == NONE) {
         if (k == UP || k == DOWN || k == LEFT || k == RIGHT) wake(p, o);
     } else if (k == UP || k == DOWN) {
         o->pointer_off(o->ctx);
-        /* port: a carousel (the menus' rule): Down runs the page's switches, then Done, then Cancel, then round to the first
-         * switch, and Up climbs back the same way. The exe's walk stopped at Done and left Cancel to Left / Right, which
-         * still move between the two buttons and across the pages. */
-        /* the stops: the rows 0..done-1, Done, the two triangles, Cancel (the triangles are not row numbers: Cancel is done + 1) */
-        const int stops = cancel + 3;
-        int to = stop_of(p, p->selected);
+        /* port: a carousel (the menus' rule): Down runs the rows, then Done, then Cancel, then round to the first row, and Up climbs back
+         * the same way. */
+        const int stops = cancel + 1;
+        int to = p->selected;
         to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
-        for (int tries = 0; tries < done && to < done && held_row(p, o, p->page, to); tries++)   /* port: past the held rows */
+        for (int tries = 0; tries < done && to < done && held_row(p, o, to); tries++)   /* port: past the held rows */
             to = k == DOWN ? (to + 1) % stops : (to + stops - 1) % stops;
-        select_row(p, stop_sel(p, to), o);
+        select_row(p, to, o);
         pointer_to(p, o);
-    } else if ((k == LEFT || k == RIGHT) && (p->selected >= done || on_nav(p->selected))) {
-        /* port (owner): along the bottom the arrows walk Done, the left triangle, the right one and Cancel, one lit at a time, and round
-         * from Cancel to Done (the pages turn with Return on a triangle, Page Down or a click) */
+    } else if ((k == LEFT || k == RIGHT) && p->selected >= done) {
+        /* port (owner): along the bottom the arrows swap Done and Cancel */
         o->pointer_off(o->ctx);
-        const int to = done + (stop_of(p, p->selected) - done + (k == RIGHT ? 1 : 3)) % 4;
-        select_row(p, stop_sel(p, to), o);
+        select_row(p, p->selected == done ? cancel : done, o);
         pointer_to(p, o);
-    } else if (k == LEFT || k == RIGHT) {
+    } else if ((k == LEFT || k == RIGHT) && p->level == 1) {
         change(p, e, unlock, k == RIGHT ? 1 : -1, o);
     }
 }
@@ -549,30 +493,34 @@ static void text_right(const ExtrasMenuOps *o, int lit, const char *word, int ri
     text(o, lit ? STYLE_YELLOW : STYLE_CREAM, word, right - o->plus_text_width(o->ctx, word), y);
 }
 
-/* the clean background is a picture of the screen, so it is blitted whole and the words go straight onto it, as on
- * the Graphics screen. Without it (no CD screens to compose it from) the caller's picture is behind, and a dark panel
- * keeps the words readable over it. */
-/* the page's headers and its rows: label at the left, value at the right, the selection lit */
+/* a small triangle to the right of a hub row that opens a sub-screen; ">" when the screen has no art for it */
+static void row_arrow(const ExtrasMenuOps *o, int lit, int y)
+{
+    int32_t w = 0, h = 0;
+    if (o->plus_arrow != NULL && o->plus_arrow_size != NULL && o->plus_arrow_size(o->ctx, 1, &w, &h))
+        o->plus_arrow(o->ctx, 1, lit, VALUE_RIGHT + HUB_ARROW_GAP, y + LETTERS_MIDDLE - h / 2);   /* level with the row's letters, not with its top */
+    else
+        text(o, lit ? STYLE_YELLOW : STYLE_CREAM, ">", VALUE_RIGHT + HUB_ARROW_GAP, y);
+}
+
+/* the level's rows: label at the left, value at the right (the hub's sub-screens a triangle), the selection lit */
 static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOps *o)
 {
-    /* the page's two headers: they name the group under them and are never the selection. Underlined across the
-     * rows, as the credits head and close off their sections */
-    for (int group = 0; group < EXTRAS_GROUPS; group++) {
-        if (HEADERS[p->page][group] == NULL) continue;
-        const int y = line_y(p->page, header_line(p->page, group));
-        if (o->plus_header != NULL) o->plus_header(o->ctx, HEADERS[p->page][group], LABEL_X, y, VALUE_RIGHT - LABEL_X);
-        else text(o, STYLE_RED, HEADERS[p->page][group], LABEL_X, y);
-    }
-    for (int row = 0; row < rows_of(p->page); row++) {
-        char v[16];
-        const int lit = p->selected == row;
-        const int hosts = fixed_by_host(o, p->page, row);
-        if (hosts) host_value(o, p->page, row, v);
-        else if (!held_by_edition(o, p->page, row, v)) value(e, unlock, p->page, row, v);
-        if (p->page == 2 && (row == reset_row() || row == new_id_row()) && lit && p->confirming) snprintf(v, sizeof v, o->pad_last != NULL && o->pad_last(o->ctx) ? "A again" : "Return again");
-        const int y = line_y(p->page, line_of(p->page, row));
-        const int held = held_row(p, o, p->page, row);
-        text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[first_of(p->page) + row], LABEL_X, y);
+    for (int index = 0; index < count_of(p); index++) {
+        char v[16] = "";
+        const int row = row_of(p, index);
+        const int lit = p->selected == index;
+        const int y = y_of(p, index);
+        if (row < 0) {   /* a sub-screen's row on the hub */
+            text(o, lit ? STYLE_YELLOW : STYLE_CREAM, EXTRAS_SCREEN[index].name, LABEL_X, y);
+            row_arrow(o, lit, y);
+            continue;
+        }
+        if (fixed_by_host(o, row)) host_value(o, row, v);
+        else if (!held_by_edition(o, row, v)) value(e, unlock, row, v);
+        if ((row == ROW_RESET || row == ROW_USAGE_ID) && lit && p->confirming) snprintf(v, sizeof v, o->pad_last != NULL && o->pad_last(o->ctx) ? "A again" : "Return again");
+        const int held = held_row(p, o, index);
+        text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[row], LABEL_X, y);
         if (held) text(o, lit ? STYLE_YELLOW : STYLE_DIM, v, VALUE_RIGHT - o->plus_text_width(o->ctx, v), y);
         else text_right(o, lit, v, VALUE_RIGHT, y);
     }
@@ -589,14 +537,18 @@ static void small_text(const ExtrasMenuOps *o, int32_t style, const char *word, 
 static void draw_usage(const Page *p, const PortExtras *e, const ExtrasMenuOps *o)
 {
     static const char *const SAYS[3] = { "Nothing is sent", "Checks for new versions, anonymous counts", "Also sessions and races, with a random ID" };
-    if (p->page != 2) return;
+    if (p->level != 1 || p->screen != SCREEN_MISC) return;
     char id[33] = "", line[48];
+    int control = 0, usage_id = 0;
+    for (int i = 0; i < count_of(p); i++) {
+        if (row_of(p, i) == ROW_STATISTICS) control = i;
+        if (row_of(p, i) == ROW_USAGE_ID) usage_id = i;
+    }
     const int has = o->usage_id != NULL && o->usage_id(o->ctx, id);
-    const int under_control = line_y(2, line_of(2, statistics_row()) + 1), under_id = line_y(2, line_of(2, new_id_row()) + 1);
-    small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, under_control);
+    small_text(o, STYLE_DIM, SAYS[sharing_of(e)], LABEL_X, y_of(p, control) + ROW_PITCH);
     if (has || e->usage_data) {
         snprintf(line, sizeof line, "Usage ID: %s", has ? id : "none yet");
-        text(o, STYLE_DIM, line, LABEL_X, under_id);
+        text(o, STYLE_DIM, line, LABEL_X, y_of(p, usage_id) + ROW_PITCH);
     }
 }
 
@@ -608,18 +560,21 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
     } else {
         o->plus_panel(o->ctx, NULL, PANEL_X0, PANEL_Y0, PANEL_X1, PANEL_Y1, 1);
     }
-    port_usage_screen((UsageScreen)(USAGE_SCREEN_CUSTOMIZE + p->page));
     draw_rows(p, e, unlock, o);
     draw_usage(p, e, o);
     /* the bottom row's Done and Cancel: the exe's Options look, both always drawn (lit when selected, dark
      * otherwise) the way Options' rows paint their labels. The art replaces the flat panel and the words. Names are
      * capitalised as OPTIONS.QFS ships them -- shape_bank_find uses memcmp, so the lowercase spellings miss. */
-    o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == done_of(p->page) ? "Donl" : "Dond"));
-    o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == cancel_of(p->page) ? "Canl" : "Cand"));
-    const PageNavOps nav = nav_ops(o);
-    page_nav_draw(&nav, p->page, EXTRAS_PAGES, p->selected == NAV_PREV ? 1 : p->selected == NAV_NEXT ? 2 : p->nav_lit);   /* the keys' triangle */
+    o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == done_of(p) ? "Donl" : "Dond"));
+    o->blit_own(o->ctx, o->shape(o->ctx, bank, p->selected == cancel_of(p) ? "Canl" : "Cand"));
     if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
     else text(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
+    if (p->level == 1) {   /* the sub-screen's name, on the title's line */
+        const char *const name = EXTRAS_SCREEN[p->screen].name;
+        const int x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, name);
+        if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, name, x, SUBTITLE_Y);
+        else text(o, STYLE_RED, name, x, SUBTITLE_Y);
+    }
     o->select_default(o->ctx);
     /* port: the palette that goes with the page, once, and only once the whole page is drawn -- palette_set fills the
      * screen's own palette and never the display, and Options does not fade the display out before it opens this one,
@@ -643,12 +598,14 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
 
 int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMenuOps *o)
 {
-    port_log("mark:screen=extras_p1\n");   /* port: the headless walk (tools/menu_walk.sh) waits for it */
     const PortExtras input = *e;
     const int16_t input_unlock = *unlock;
     /* port: nothing selected until the pointer is on a row or a key is pressed. Not released: the click that opened it
      * may still be down */
-    Page p = { 0, NONE, 1, 0, 0, 0, 0, -1, 0, 0, e, unlock };
+    static Page p;   /* the snapshot of a sub-screen's rows is a PortExtras: not on the stack, the web build's is 64 KB */
+    memset(&p, 0, sizeof p);
+    p.selected = NONE, p.redraw = 1, p.result = -1, p.e = e, p.unlock = unlock;
+    arrive(&p);
     static Bgnd bgnd;   /* 300 KB: not on the stack, the web build's is 64 KB */
     bgnd.ready = 0;
     background(&bgnd, o);
