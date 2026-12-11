@@ -30,7 +30,9 @@ void street_halo_boards(const FshEntry *const bitmaps[3], int count, const uint8
     if (was != street_count || memcmp(was_bitmap, street_bitmap, sizeof was_bitmap) != 0) halo_track_clear(&street_tracker);   /* another track's lamps (this is told every frame) */
 }
 
-void street_halo_frame_begin(void) { lamp_rects_reset(&street_rects), lamp_rects_reset(&lit_rects); }
+static int halos_on;   /* the frame's switch, read once in street_halo_frame_begin: the notes come for every polygon of the road, and a getenv each was a steady cost */
+
+void street_halo_frame_begin(void) { halos_on = port_lamp_halos(), lamp_rects_reset(&street_rects), lamp_rects_reset(&lit_rects); }
 
 static int street_board(const FshEntry *texture)
 {
@@ -48,7 +50,7 @@ static void street_push(int x0, int y0, int x1, int y1, int depth)
 /* the exe's mappers: the polygon's screen corners */
 void street_halo_note(const FshEntry *texture, const int32_t screen[8])
 {
-    if (!port_lamp_halos() || !street_board(texture)) return;
+    if (!halos_on || !street_board(texture)) return;
     int x0 = screen[0], y0 = screen[1], x1 = screen[0], y1 = screen[1];
     for (int k = 1; k < 4; k++) {
         x0 = screen[2 * k] < x0 ? screen[2 * k] : x0, x1 = screen[2 * k] > x1 ? screen[2 * k] : x1;
@@ -60,7 +62,7 @@ void street_halo_note(const FshEntry *texture, const int32_t screen[8])
 /* Modern 3D: the corners in camera space, projected as modern_road.c does; a board the near plane clips takes the whole view (it is that close) */
 void street_halo_note_cam(const FshEntry *texture, const View *view, const int32_t *const cam[4])
 {
-    if (!port_lamp_halos() || view == NULL || !street_board(texture)) return;
+    if (!halos_on || view == NULL || !street_board(texture)) return;
     const float focal = (float)view->focal_x;
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     int32_t nearest = cam[0][2];
@@ -82,7 +84,7 @@ void street_halo_note_cam(const FshEntry *texture, const View *view, const int32
 
 void street_halo_note_lit(const FshEntry *texture, const int32_t screen[8])
 {
-    if (!port_lamp_halos() || street_board(texture)) return;
+    if (!halos_on || street_board(texture)) return;
     int x0 = screen[0], y0 = screen[1], x1 = screen[0], y1 = screen[1];
     for (int k = 1; k < 4; k++) {
         x0 = screen[2 * k] < x0 ? screen[2 * k] : x0, x1 = screen[2 * k] > x1 ? screen[2 * k] : x1;
@@ -93,7 +95,7 @@ void street_halo_note_lit(const FshEntry *texture, const int32_t screen[8])
 
 void street_halo_note_lit_cam(const FshEntry *texture, const View *view, const int32_t *const cam[4])
 {
-    if (!port_lamp_halos() || view == NULL || street_board(texture)) return;
+    if (!halos_on || view == NULL || street_board(texture)) return;
     const float focal = (float)view->focal_x;
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     for (int i = 0; i < 4; i++) {
