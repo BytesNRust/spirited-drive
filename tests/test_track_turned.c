@@ -161,7 +161,7 @@ static void check_bank_limit(const uint8_t *tmpl, size_t tsize)
     CHECK(!track_generate_nodes(nodes, count, tmpl, tsize, &out, &len, &err) && strstr(err.message, "+-20") != NULL);   /* a layout's limit */
     nodes[9].bank = -35.5;
     CHECK(!track_generate_nodes_turned(nodes, count, tmpl, tsize, &out, &len, &err) && out == NULL);
-    CHECK(strstr(err.message, "node 9") != NULL && strstr(err.message, "+-35") != NULL);
+    CHECK(strstr(err.message, "point 9") != NULL && strstr(err.message, "+-35") != NULL);
     free(nodes);
     TrackGenNode *layout = NULL;
     CHECK(!track_layout_nodes("section 12 bank=21\n", 19, TRACK_TEMPLATE_HALF_WIDTH, &layout, &count, &err) && layout == NULL);   /* a layout's bank: still 20 */
@@ -189,7 +189,7 @@ static void check_check_is_the_generators(const uint8_t *tmpl, size_t tsize)
         memset(&err, 0, sizeof err), memset(&gen, 0, sizeof gen);
         CHECK(!track_generate_check_turned(nodes, count, tmpl, tsize, &err));
         CHECK(!track_generate_nodes_turned(nodes, count, tmpl, tsize, &out, &len, &gen) && out == NULL);
-        CHECK(strcmp(err.message, gen.message) == 0 && strstr(err.message, "node 2") != NULL);
+        CHECK(strcmp(err.message, gen.message) == 0 && strstr(err.message, "point 2") != NULL);
         nodes[at] = was;
     }
     CHECK(!track_generate_check_turned(nodes, 5, tmpl, tsize, &err));   /* one segment */

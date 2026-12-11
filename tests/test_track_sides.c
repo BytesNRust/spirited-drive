@@ -299,7 +299,7 @@ static void check_side_errors(const uint8_t *tmpl, size_t tsize)
         size_t len = 0;
         ExchangeError err = {0};
         CHECK(!track_generate_nodes_turned(n, COUNT, tmpl, tsize, &out, &len, &err));
-        CHECK(strstr(err.message, "node 7") != NULL && strstr(err.message, BAD[b].word) != NULL);
+        CHECK(strstr(err.message, "point 7") != NULL && strstr(err.message, BAD[b].word) != NULL);
         free(out);
     }
 }
@@ -328,7 +328,7 @@ static void check_wall_byte_per_side(const uint8_t *tmpl, size_t tsize)
             CHECK(built);
         } else {
             CHECK(!built);
-            CHECK(strstr(err.message, "node 7") != NULL && strstr(err.message, "right") != NULL && strstr(err.message, "centre") != NULL);
+            CHECK(strstr(err.message, "point 7") != NULL && strstr(err.message, "right") != NULL && strstr(err.message, "centre") != NULL);
             if (strstr(err.message, "right") == NULL) fprintf(stderr, "%s\n", err.message);
         }
         free(out);
