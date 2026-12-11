@@ -39,5 +39,20 @@ int main(void)
     CHECK_EQ_INT(joy_forces_pick(0, 0, 1), JOY_FORCES_RUMBLE);
     CHECK_EQ_INT(joy_forces_pick(0, 1, 0), JOY_FORCES_HAPTIC);
     CHECK_EQ_INT(joy_forces_pick(0, 0, 0), JOY_FORCES_NONE);
+    /* the auto pick's order: force feedback, then a wheel, then a gamepad over a plain joystick, then more axes; a tie keeps SDL's order */
+    int order[6];
+    const JoyRankKey fanatec[] = { { 0, 0, 0, 2 }, { 1, 0, 0, 6 } };   /* the same GUID twice: the dead entry first in SDL's list, the one with force feedback and axes second */
+    joy_rank_order(fanatec, 2, order);
+    CHECK(order[0] == 1 && order[1] == 0);
+    const JoyRankKey mixed[] = { { 0, 0, 0, 8 }, { 0, 0, 1, 6 }, { 0, 1, 0, 3 }, { 1, 0, 0, 2 } };   /* a joystick, a pad, a wheel with no force feedback, a stick with it */
+    joy_rank_order(mixed, 4, order);
+    CHECK(order[0] == 3 && order[1] == 2 && order[2] == 1 && order[3] == 0);
+    const JoyRankKey same[] = { { 0, 0, 1, 6 }, { 0, 0, 1, 6 }, { 0, 0, 1, 6 } };
+    joy_rank_order(same, 3, order);
+    CHECK(order[0] == 0 && order[1] == 1 && order[2] == 2);
+    const JoyRankKey wheel_pad[] = { { 0, 0, 1, 6 }, { 1, 1, 0, 3 } };   /* a pad plugged in beside a wheel: the wheel */
+    joy_rank_order(wheel_pad, 2, order);
+    CHECK(order[0] == 1 && order[1] == 0);
+    joy_rank_order(NULL, 0, order);
     return TEST_REPORT();
 }

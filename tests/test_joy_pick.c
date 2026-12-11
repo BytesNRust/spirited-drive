@@ -143,6 +143,51 @@ static void test_a_joystick_alone_is_still_used(void)
     settle(generation);
 }
 
+/* A wheel next to a pad: the wheel is the device to play with, listed first, and the pick moves to a wheel plugged in after the start; of two joysticks of one model the one with more axes is first. */
+static void test_a_wheel_is_picked_ahead_of_a_pad_and_a_late_one_takes_over(void)
+{
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID pad = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Beside Pad", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK(pad != 0);
+    settle(generation);
+    InputPad in = { 0, 0, 0 };
+    drive_joy_pad_read(&in);
+    CHECK(platform_joy_is_gamepad(drive_joy_state()->device));
+    generation = platform_joy_generation();
+    const SDL_JoystickID wheel = attach(SDL_JOYSTICK_TYPE_WHEEL, "Beside Wheel", 4, 12);
+    CHECK(wheel != 0);
+    settle(generation);
+    CHECK_EQ_INT(platform_joy_count(), 2);
+    CHECK(!platform_joy_is_gamepad(0));   /* the wheel is first though a pad is plugged in */
+    CHECK(platform_joy_is_gamepad(1));
+    drive_joy_pad_read(&in);
+    CHECK_EQ_INT(drive_joy_state()->device, 0);
+    CHECK(!platform_joy_is_gamepad(drive_joy_state()->device));
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(wheel);
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+    drive_joy_pad_read(&in);
+}
+
+static void test_of_two_joysticks_the_one_with_more_axes_is_first(void)
+{
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID dead = attach(SDL_JOYSTICK_TYPE_UNKNOWN, "Twin", 1, 4);   /* the entry with no steering, first in SDL's list */
+    const SDL_JoystickID live = attach(SDL_JOYSTICK_TYPE_UNKNOWN, "Twin Live", 6, 4);
+    CHECK(dead != 0 && live != 0);
+    settle(generation);
+    CHECK_EQ_INT(platform_joy_count(), 2);
+    uint32_t axes = 0;
+    CHECK(platform_joy_caps(0, NULL, 0, NULL, &axes));
+    CHECK_EQ_INT((int)axes, 0xf);   /* the one with 6 axes: all four of the game's */
+    CHECK_EQ_INT((int)platform_joy_id(0), (int)live);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(dead);
+    SDL_DetachVirtualJoystick(live);
+    settle(generation);
+}
+
 static void test_the_chosen_device_is_used_and_auto_goes_back(void)
 {
     unsigned generation = platform_joy_generation();
@@ -213,6 +258,8 @@ int main(void)
     test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_let_go();
     test_a_pad_plugged_in_while_in_the_menus_is_picked_there();
     test_a_joystick_alone_is_still_used();
+    test_a_wheel_is_picked_ahead_of_a_pad_and_a_late_one_takes_over();
+    test_of_two_joysticks_the_one_with_more_axes_is_first();
     test_the_chosen_device_is_used_and_auto_goes_back();
     SDL_Quit();
     return TEST_REPORT();

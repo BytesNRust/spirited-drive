@@ -16,4 +16,11 @@ typedef enum { JOY_FORCES_NONE, JOY_FORCES_HAPTIC, JOY_FORCES_RUMBLE } JoyForces
 
 JoyForces joy_forces_pick(int constant, int sine, int rumble);
 
+/* port: which device the game picks of several. The keys say what each is: force feedback (a constant force, as joy_forces_pick), SDL's wheel type, a gamepad, the number of axes. The order puts the
+ * best first: force feedback, then a wheel, then a gamepad over a plain joystick, then more axes; a tie keeps the order it came in. order[k] is the index of the k-th best. A wheel's driver that lists
+ * one model twice (one entry with the steering and the force, one without) gets the working one first. */
+typedef struct { int ffb, wheel, gamepad, axes; } JoyRankKey;
+
+void joy_rank_order(const JoyRankKey *keys, int n, int *order);
+
 #endif
