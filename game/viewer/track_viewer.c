@@ -40,6 +40,7 @@
 #include "viewer/drive_joy.h"
 #include "viewer/drive_smoke.h"
 #include "game/sys/port_log.h"
+#include "game/viewer/view_lamps.h"
 #include "game/viewer/replay_mode.h"
 #include "game/sys/shape_bank.h"
 #include "game/race/lunar_springs.h"
@@ -514,8 +515,10 @@ static void drive_start_hud(Track *t, const char *data_root, const char *stem)
     /* 00456a7c from 00455a5c (after the cars' load), its bank and 00456948 at 00447098's end */
     drive_smoke_setup(&drive_smoke, data_root, &drive_sim.race.trail);
     const DrivePaletteLate late = { &drive_smoke, drive_smoke_palette, drive_smoke_blend };
-    if (!drive_palette_build(&drive_sim.race, &t->fam, cars, drive_cars.carpal, &drive_hud, &late, &t->tint, t->art.palette))
+    if (!drive_palette_build(&drive_sim.race, &t->fam, cars, drive_cars.carpal, &drive_hud, &late, &t->tint, t->art.palette)) {
         port_log("track_viewer: the race palette was not built; the track's own is used\n");
+        view_lamps_set_remapped(NULL);   /* port: no colours moved, none of the last race's stay */
+    }
     else drive_light_lamps_night(&t->art);   /* port (night): the tunnel lamps' colours in entries of their own */
     if (getenv("TNFS_SCENERY_DUMP_NIGHT") != NULL) scenery_dump(t, getenv("TNFS_SCENERY_DUMP_NIGHT"));   /* port (dev): the boards as the night leaves them */
     if (drive_smoke.ready) ported_view_set_puffs(&drive_smoke.art, &drive_smoke.blend, drive_draw_rand, NULL, &drive_sim.race.trail);
