@@ -683,7 +683,7 @@ static void test_job(void)
     CHECK(!car_race_start_race_mod(&job, game, "/cd", project, p911, "my-track", "", 0, NULL, why, sizeof why) && strstr(why, "no folder") != NULL);
     CHECK(car_race_start_race_mod(&job, game, "/cd", project, p911, "my-track", "/u/mods/my-track", 1, NULL, why, sizeof why));
     run_job(&job);
-    CHECK(!car_race_busy(&job) && job.finished && strstr(job.log, "Test drive on the installed track my-track, night") != NULL && job.temp[0] == '\0' && !temps_left());
+    CHECK(!car_race_busy(&job) && job.finished && strstr(job.log, "Drive on the installed track my-track, night") != NULL && job.temp[0] == '\0' && !temps_left());
     /* a car you drive: one run, a photo, the scratch folder gone after */
     CHECK(car_race_start_photo(&job, game, "/cd", project, p911, "TR5", 1, NULL, why, sizeof why));
     CHECK(car_race_busy(&job) && !car_race_start_photo(&job, game, "/cd", project, p911, "TR5", 1, NULL, why, sizeof why) && strstr(why, "already") != NULL);
@@ -816,7 +816,7 @@ static void test_drive_job(void)
     car_race_stop(&job);
     run_job(&job);
     CHECK(!car_race_busy(&job) && job.ok && strstr(job.summary, "loop") != NULL && strstr(job.summary, "track 18") != NULL);
-    CHECK(strstr(job.log, "--drive loop") != NULL || strstr(job.log, "Test drive") != NULL);
+    CHECK(strstr(job.log, "--drive loop") != NULL || strstr(job.log, "Drive") != NULL);
     CHECK(!temps_left());
 
     setenv("FAKE_MODE", "half", 1);   /* a line the game is still writing ("track 1" of "track 18") is not taken */
@@ -911,7 +911,7 @@ static void test_drive_pieces_job(void)
     for (int i = 0; i < 4000 && (job.piece_track == 0 || job.car_piece_n == 0) && car_race_poll(&job); ++i) usleep(5000);
     CHECK_EQ_INT(job.piece_track, 18);
     CHECK_EQ_INT(job.car_piece_n, 9);
-    CHECK(strstr(job.log, "--drive loop") != NULL || strstr(job.log, "Test drive") != NULL);
+    CHECK(strstr(job.log, "--drive loop") != NULL || strstr(job.log, "Drive") != NULL);
     car_race_stop(&job);
     run_job(&job);
     CHECK(!car_race_busy(&job) && job.ok && strstr(job.summary, "car 9") != NULL && strstr(job.summary, "track 18") != NULL);

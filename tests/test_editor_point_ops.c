@@ -137,7 +137,7 @@ static void test_end_gap(void)
     CHECK(g.gap_m == 0);
     char text[160];
     pts_end_gap_text((EndGap){ 3.04, -90 }, 437, text, sizeof text);
-    CHECK(strcmp(text, "end: 3.0 m and L 90.0\xc2\xb0 from the start; a circuit needs 512 or 1024 nodes, this road has 437") == 0);
+    CHECK(strcmp(text, "end: 3.0 m and L 90.0\xc2\xb0 from the start; a circuit needs 512 or 1024 points, this road has 437") == 0);
     pts_end_gap_text((EndGap){ 300, 0.01 }, 437, text, sizeof text);   /* far off: the gap alone */
     CHECK(strcmp(text, "end: 300.0 m and - from the start") == 0);
     if (strcmp(text, "end: 300.0 m and - from the start") != 0) printf("text: '%s'\n", text);

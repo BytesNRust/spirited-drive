@@ -758,7 +758,7 @@ static void check_app_flow(void)
     a->trace.points[a->trace.count - 1].z -= 30.0;           /* shorter by a few nodes: too short, said with what it needs */
     a->dirty = 1;
     app_recompute(a);
-    CHECK(a->road_made && a->stage_short && strstr(a->stage_text, "too short for a stage") != NULL && strstr(a->stage_text, "214 nodes") != NULL);
+    CHECK(a->road_made && a->stage_short && strstr(a->stage_text, "too short for a stage") != NULL && strstr(a->stage_text, "214 points") != NULL);
     CHECK(!app_test_drive(a) && strstr(a->status, "too short for a stage") != NULL && !app_race_busy(a));   /* Test drive says the Problems' text, runs nothing */
     a->trace.points[a->trace.count - 1].z += 30.0;
     /* a point dragged near the next (owner flow): 17 m before it the nodes bunch up with no red node and the generator refuses the road;
@@ -771,7 +771,7 @@ static void check_app_flow(void)
     a->dirty = 1;
     app_recompute(a);
     const char *refusal = app_road_refusal(a);
-    CHECK(a->problem_count == 0 && refusal != NULL && strstr(refusal, "units from the node before") != NULL);
+    CHECK(a->problem_count == 0 && refusal != NULL && strstr(refusal, "units from the point before") != NULL);
     CHECK(!app_build(a) && strncmp(a->status, "build refused: ", 15) == 0);
     CHECK(refusal != NULL && strcmp(a->status + 15, refusal) == 0);
     a->trace.points[2].z = a->trace.points[3].z - 11.0;
@@ -780,7 +780,7 @@ static void check_app_flow(void)
     CHECK(app_road_refusal(a) == NULL && a->problem_count > 0 && a->problems[0].red);
     CHECK(!app_build(a) && strstr(a->status, "turns more than") != NULL);
     char node[16];
-    snprintf(node, sizeof node, "node %d ", a->problems[0].node);
+    snprintf(node, sizeof node, "point %d ", a->problems[0].node);
     CHECK(strstr(a->status, node) != NULL);   /* the row's node is the one Build names */
     a->trace.points[2].z = kept_z;
     a->dirty = 1;
