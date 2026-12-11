@@ -254,6 +254,10 @@ void platform_wait_vblank(void);
  * (platform_wait_vblank) is the player's; the menus' fades are not: counted in refreshes, a fade took twice as long at 30 and 2.4 times less at 144. */
 enum { PLATFORM_FRONTEND_HZ = 60 };
 void platform_wait_frontend_frame(void);
+/* port: a movie's pictures (15 a second, on the clock) with the vsync at the display's own rate, whatever the display is (144 Hz, 75 Hz: the 60 the menus ask is no whole step of
+ * them): a present waits for the vblank, so no picture tears. 1 on as the movie starts, 0 as it ends (the next wait for a frame asks its own rate again). The usual rules
+ * of the vsync (the switch, the driver, a refused interval) still decide whether it runs. */
+void platform_movie_pacing(int on);
 uint64_t platform_frontend_period_ns(void);
 
 /* Sound out: 16-bit stereo frames at `rate` Hz, pulled from `fill` on the

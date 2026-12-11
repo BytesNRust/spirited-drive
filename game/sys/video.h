@@ -30,6 +30,8 @@ void video_flip(void);                                                /* 004733e
 void video_wait_vblank(void);                                         /* 004735bc */
 
 void video_set_palette(int first, int count, const uint8_t *rgb);     /* 004763cc */
+/* port: the palette set without a present: the next flip shows the picture with it (a movie's key frame, whose picture and colours go out together) */
+void video_stage_palette(int first, int count, const uint8_t *rgb);
 void video_get_palette(uint8_t rgb[768]);                             /* 00476648 */
 void video_fade_in(int first, int count, const uint8_t *target);      /* 00463e7c */
 /* port: the same, `service` (when not NULL) called after each step: a screen that has music playing feeds it through its own fade */

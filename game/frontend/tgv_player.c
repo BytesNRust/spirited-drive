@@ -99,6 +99,7 @@ static int wait_until(uint32_t at)
     do {
         drive_audio_pump();
         if (stopped()) return 1;
+        if ((int32_t)(platform_ticks_ms() - at) < 0) platform_sleep_ms(1);   /* port: not a core at 100 % */
     } while ((int32_t)(platform_ticks_ms() - at) < 0);
     return 0;
 }
@@ -132,6 +133,7 @@ static int play(const uint8_t *file, size_t size, TgvState *s)
 {
     const uint32_t start = platform_ticks_ms();
     uint32_t pictures = 0;
+    platform_movie_pacing(1);
     const int wide = wide_width();
     uint8_t *picture = wide != 0 ? malloc((size_t)wide * VIDEO_HEIGHT) : NULL;
     uint8_t shade[256] = { 0 };
@@ -144,6 +146,7 @@ static int play(const uint8_t *file, size_t size, TgvState *s)
         if (wait_until(start + pictures * 1000u / PER_SECOND)) {
             video_set_wide_picture(NULL, 0);
             free(picture);
+            platform_movie_pacing(0);
             return 1;
         }
         pictures++;
@@ -154,11 +157,12 @@ static int play(const uint8_t *file, size_t size, TgvState *s)
             tgv_wide_compose(shape + TGV_SHAPE_HEADER, shape[4] | shape[5] << 8, shape[6] | shape[7] << 8, picture, wide, VIDEO_HEIGHT, shade, trim_left, trim_right);
             video_set_wide_picture(picture, wide);
         }
+        if (key) video_stage_palette(0, 256, s->palette);  /* 004424ac, before the flip: on the exe's VGA the colours came in the same retrace; here the flip would show the new picture with the last key frame's colours for a refresh */
         video_flip();
-        if (key) video_set_palette(0, 256, s->palette);  /* 004424ac: after the flip, the key frame's colours */
     }
     video_set_wide_picture(NULL, 0);
     free(picture);
+    platform_movie_pacing(0);
     return 0;
 }
 

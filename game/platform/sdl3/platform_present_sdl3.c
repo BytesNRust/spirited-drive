@@ -267,6 +267,14 @@ void platform_wait_vblank(void)
     if (wait_ns >= SDL_NS_PER_MS) platform_sleep_ms((uint32_t)(wait_ns / SDL_NS_PER_MS));
 }
 
+void platform_movie_pacing(int on)
+{
+    if (!on) return;
+    const double hz = sdl3_display_hz();
+    vsync_ask(hz >= 1.0 ? (int)(hz + 0.5) : PLATFORM_FRONTEND_HZ);   /* the display's own rate: interval 1 */
+    race_pacing = false;
+}
+
 uint64_t platform_frontend_period_ns(void)
 {
     return SDL_NS_PER_SECOND / PLATFORM_FRONTEND_HZ;

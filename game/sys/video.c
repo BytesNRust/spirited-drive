@@ -216,11 +216,16 @@ void video_wait_vblank(void)
     if (platform_take_redraw()) show();   /* port: a window exposed late (or restored, resized) gets the frame as it is now: a screen that holds without flipping never presents */
 }
 
-void video_set_palette(int first, int count, const uint8_t *rgb)
+void video_stage_palette(int first, int count, const uint8_t *rgb)
 {
     memcpy(palette + first * 3, rgb, (size_t)count * 3);
     shade_valid = 0;
     display_dark = !range_lit(0, PALETTE_COLORS);
+}
+
+void video_set_palette(int first, int count, const uint8_t *rgb)
+{
+    video_stage_palette(first, count, rgb);
     show();
 }
 
