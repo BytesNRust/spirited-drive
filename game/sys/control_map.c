@@ -12,7 +12,7 @@ enum {
     /* the gamepad's own buttons and axes (SDL_GamepadButton / SDL_GamepadAxis), for what is not bindable */
     PAD_BACK = 4, PAD_START = 6, PAD_LEFT_STICK = 7, PAD_RIGHT_STICK = 8, PAD_LEFT_SHOULDER = 9,
     PAD_RIGHT_SHOULDER = 10, PAD_DPAD_UP = 11, PAD_DPAD_DOWN = 12, PAD_AXIS_LEFTY = 1,
-    BUTTON_BITS = 4, FIRST_EXTRA_BIT = 4, EXTRA_PAD_BUTTONS = 6
+    SPEED_REFERENCE = 60 << 16, BUTTON_BITS = 4, FIRST_EXTRA_BIT = 4, EXTRA_PAD_BUTTONS = 6
 };
 
 /* the pad's buttons after the four actions, in XInput's WinMM order (platform_joy_sdl3.c's old PAD_ORDER from 4) */
@@ -109,6 +109,23 @@ static int shaped(int s, int deadzone, int sensitivity, int endstop)
     return s < 0 ? -(int)mag : (int)mag;
 }
 
+static int32_t car_speed;   /* port (control_map_set_speed) */
+
+void control_map_set_speed(int32_t speed)
+{
+    car_speed = speed;
+}
+
+/* the stick eased by speed: speedsteer % less at the reference speed (60 m/s in 16.16), in proportion below it, for a gamepad under Modern */
+static int eased(const PortControls *c, const RawPad *r, int s)
+{
+    if (!r->gamepad || c->speedsteer <= 0) return s;
+    const long long fast = car_speed < 0 ? -(long long)car_speed : car_speed;
+    const long long reached = fast >= SPEED_REFERENCE ? 1000 : fast * 1000 / SPEED_REFERENCE;
+    const int less = c->speedsteer > PERCENT ? PERCENT : c->speedsteer;
+    return (int)((long long)s * (100000 - less * reached) / 100000);
+}
+
 /* the Modern preset's steering (steer_curve.h): chosen, or by default for a wheel; a gamepad's default is Original */
 static int modern(const PortControls *c, const RawPad *r)
 {
@@ -148,7 +165,7 @@ static int steering(const PortControls *c, const RawPad *r)
     const int halves = (right >= PEDAL_MAX ? STICK_MAX : right) + (left >= PEDAL_MAX ? STICK_MIN : -left);   /* the left end is -32768, the right 32767 */
     if (abs(halves) > abs(s)) s = halves;
     s = clamp(shaped(s, c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
-    return AXIS_MIDDLE + (modern(c, r) ? steer_curve(s, c->linearity) : s);
+    return AXIS_MIDDLE + (modern(c, r) ? steer_curve(eased(c, r, s), c->linearity) : s);
 }
 
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */

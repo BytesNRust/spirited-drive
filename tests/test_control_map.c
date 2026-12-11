@@ -382,6 +382,41 @@ static void test_a_chosen_preset_is_kept_on_either_device(void)
     CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + 16384);
 }
 
+/* port (speed steering): under Modern a gamepad's stick counts for less the faster the car goes, by speedsteer % at the reference speed (60 m/s) and more; a wheel and Original are left as they are */
+static void test_speed_steering_eases_a_modern_pad(void)
+{
+    enum { REFERENCE = 60 << 16 };
+    PortControls c = port_controls_defaults();
+    c.preset = PRESET_MODERN, c.linearity = 100, c.speedsteer = 50;
+    RawPad r = pad();
+    r.axis[LEFTX] = 20000;
+    control_map_set_speed(0);
+    const int still = control_map_apply(&c, &r).axis[0];
+    CHECK_EQ_INT(still, MIDDLE + steer_curve(20000, 100));
+    control_map_set_speed(REFERENCE);
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(10000, 100));   /* half the stick at the reference speed */
+    control_map_set_speed(REFERENCE * 3);
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(10000, 100));   /* faster is no less */
+    control_map_set_speed(-REFERENCE);
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(10000, 100));   /* reversing counts by its size */
+    control_map_set_speed(REFERENCE / 2);
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(15000, 100));   /* half way there, a quarter off */
+    r.axis[LEFTX] = -20000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-15000, 100));
+    c.speedsteer = 0;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-20000, 100));
+    c.speedsteer = 100;                      /* all of it: no steering at the reference speed */
+    control_map_set_speed(REFERENCE);
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
+    c.speedsteer = 50, c.preset = PRESET_ORIGINAL;   /* Original: the stick as it was */
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE - 20000)) <= 1);
+    c.preset = PRESET_MODERN;
+    RawPad w = wheel(12, 4);                 /* a wheel is off */
+    w.axis[0] = 20000;
+    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + steer_curve(20000, 100));
+    control_map_set_speed(0);
+}
+
 /* port (pad-only play, slice 1): by default Start is the race menu's virtual key and Back / Select the pause's, and nothing else presses them */
 static void test_race_menu_and_pause_defaults(void)
 {
@@ -741,6 +776,7 @@ int main(void)
     test_the_original_preset_ignores_the_linearity();
     test_auto_is_modern_for_a_wheel_and_original_for_a_pad();
     test_a_chosen_preset_is_kept_on_either_device();
+    test_speed_steering_eases_a_modern_pad();
     test_virtual_keys();
     test_hotkeys_have_no_default_button();
     test_race_menu_and_pause_defaults();
