@@ -2,6 +2,7 @@
 
 #include "help_marker.h"
 #include "panels.h"
+#include "car_race.h"
 #include "ui.h"
 #include "ui_probe.h"
 
@@ -56,6 +57,11 @@ void steps_of(const App *a, Steps *out)
     } else if (a->kind == APP_KIND_CAR && !a->car.masks_only) {
         out->kind = "car";
         const bool tweak = app_tweak_active(a);
+        const ExportCar *original = app_car_is_original(a) ? car_race_original_of(&a->car) : nullptr;
+        if (original != nullptr && original->kind != EXPORT_DRIVABLE) {   // a traffic or police car: the game uses only its masks
+            out->add("Look", { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
+            return;
+        }
         out->add("Card", { PANEL_CAR, tweak ? PANEL_TWEAK : nullptr });
         out->add("Model", { PANEL_MODEL, PANEL_PREVIEW });
         out->add("Look", { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
