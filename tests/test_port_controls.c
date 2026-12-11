@@ -58,6 +58,12 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->preset, b->preset);
     CHECK_EQ_INT(a->linearity, b->linearity);
     CHECK_EQ_INT(a->speedsteer, b->speedsteer);
+    for (int k = 0; k < PEDAL_COUNT; k++) {
+        CHECK_EQ_INT(a->pedal[k].deadzone, b->pedal[k].deadzone);
+        CHECK_EQ_INT(a->pedal[k].endstop, b->pedal[k].endstop);
+        CHECK_EQ_INT(a->pedal[k].linearity, b->pedal[k].linearity);
+        CHECK_EQ_INT(a->pedal[k].invert, b->pedal[k].invert);
+    }
     CHECK_EQ_INT(a->ffb_strength, b->ffb_strength);
     CHECK_EQ_INT(a->rumble_strength, b->rumble_strength);
 }
@@ -92,6 +98,8 @@ static void test_defaults_are_todays_pad(void)
     CHECK_EQ_INT(d.preset, PRESET_AUTO);
     CHECK_EQ_INT(d.linearity, 100);
     CHECK_EQ_INT(d.speedsteer, 50);
+    for (int k = 0; k < PEDAL_COUNT; k++)   /* a pedal's own tuning starts as the identity: the whole travel, as it came */
+        CHECK(d.pedal[k].deadzone == 0 && d.pedal[k].endstop == 100 && d.pedal[k].linearity == 100 && d.pedal[k].invert == 0);
     CHECK_EQ_INT(d.sensitivity, 100);
     CHECK_EQ_INT(d.rumble_strength, 100);   /* a pad rumbles in full: the 30 % is the wheel's */
     CHECK_EQ_INT(d.ffb_strength, 30);   /* gentle by default: a wheel base at 100 % is too strong */
@@ -110,6 +118,8 @@ static void test_round_trip(void)
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
     c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.preset = PRESET_MODERN, c.linearity = 175, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
+    c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
+    c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
     const size_t n = port_controls_format(&c, text, sizeof text);
     CHECK(n > 0 && n < sizeof text);
@@ -192,7 +202,7 @@ static void test_a_whole_steering_axis_loads_as_two_halves(void)
 
 static void test_bad_lines_keep_the_default(void)
 {
-    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\npreset=3\nlinearity=99\nspeedsteer=101\nbrake=axis99\nsensitivity=10\nno equals sign\n"
+    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\npreset=3\nlinearity=99\nspeedsteer=101\ngas_deadzone=51\ngas_endstop=49\ngas_linearity=301\ngas_invert=2\nbrake_deadzone=-1\nbrake_endstop=x\nbrake=axis99\nsensitivity=10\nno equals sign\n"
                        "gear_up=hat0.3x\nffb_strength=101\nsteer=axis0@40000\nhorn=hat0.0\npause=hat0.16\ngear_down=button7,bogus\n";
     const PortControls bad = port_controls_parse(text, strlen(text)), want = port_controls_defaults();
     check_same(&bad, &want);
