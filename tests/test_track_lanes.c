@@ -158,7 +158,7 @@ static void faults(const uint8_t *tmpl, size_t tsize)
         TriParts parts;
         char why[256] = "";
         CHECK(!generate(n, tmpl, tsize, &out, &tri, &parts, why, sizeof why));
-        CHECK(strstr(why, "node 16") != NULL && strstr(why, BAD[b].word) != NULL);
+        CHECK(strstr(why, "point 16") != NULL && strstr(why, BAD[b].word) != NULL);
         if (strstr(why, BAD[b].word) == NULL) fprintf(stderr, "bad %zu: %s\n", b, why);
         free(out);
     }
@@ -175,27 +175,27 @@ static void more_faults(const uint8_t *tmpl, size_t tsize)
     straight(n, TRACK_GEN_LANES_1_2, 40, 80);
     n[17].lanes = 0, n[17].width_r = 0;   /* inside segment 4 */
     CHECK(!track_generate_nodes_turned(n, COUNT, tmpl, tsize, &out, &len, &err));
-    CHECK(strstr(err.message, "node 17") != NULL && strstr(err.message, "segment") != NULL);
+    CHECK(strstr(err.message, "point 17") != NULL && strstr(err.message, "segment") != NULL);
     free(out), out = NULL;
 
     straight(n, TRACK_GEN_LANES_1_2, 40, 32);
     CHECK(!track_generate_nodes_turned(n, COUNT, tmpl, tsize, &out, &len, &err));
-    CHECK(strstr(err.message, "node 16") != NULL && strstr(err.message, "right half at least a lane") != NULL);
+    CHECK(strstr(err.message, "point 16") != NULL && strstr(err.message, "right half at least a lane") != NULL);
     free(out), out = NULL;
     straight(n, TRACK_GEN_LANES_2_1, 32, 80);
     CHECK(!track_generate_nodes_turned(n, COUNT, tmpl, tsize, &out, &len, &err));
-    CHECK(strstr(err.message, "node 16") != NULL && strstr(err.message, "left half at least a lane") != NULL);
+    CHECK(strstr(err.message, "point 16") != NULL && strstr(err.message, "left half at least a lane") != NULL);
     free(out), out = NULL;
 
     straight(n, TRACK_GEN_LANES_1_2, 40, 80);
     CHECK(!track_generate_nodes(n, COUNT, tmpl, tsize, &out, &len, &err));
-    CHECK(strstr(err.message, "node 16") != NULL && strstr(err.message, "turned") != NULL);
+    CHECK(strstr(err.message, "point 16") != NULL && strstr(err.message, "turned") != NULL);
     free(out), out = NULL;
 
     straight(n, TRACK_GEN_LANES_1_2, 40, 100);   /* 100 + 160 = 260 on the right; the left's 40 + 160 would fit */
     for (int i = LANE_FROM; i < LANE_TO; ++i) n[i].side[TRACK_GEN_RIGHT].has = TRACK_GEN_SIDE_BARRIER, n[i].side[TRACK_GEN_RIGHT].barrier = 160;
     CHECK(!track_generate_nodes_turned(n, COUNT, tmpl, tsize, &out, &len, &err));
-    CHECK(strstr(err.message, "node 16") != NULL && strstr(err.message, "right barrier") != NULL);
+    CHECK(strstr(err.message, "point 16") != NULL && strstr(err.message, "right barrier") != NULL);
     if (strstr(err.message, "right barrier") == NULL) fprintf(stderr, "barrier: %s\n", err.message);
     free(out), out = NULL;
 }
@@ -277,7 +277,7 @@ static void shoulder_kept(const uint8_t *tmpl, size_t tsize)
                 const double shoulder = fabs(point_at(row, edge + 1) - point_at(row, edge)), terrain = fabs(point_at(row, edge + 2) - point_at(row, edge + 1));
                 CHECK(near(shoulder, 3.0) && near(terrain, 10.0));
                 CHECK_EQ_INT(node[2 + (side ? 0 : 1)] - node[side ? 0 : 1], 24);
-                if (!near(shoulder, 3.0) || !near(terrain, 10.0)) fprintf(stderr, "lanes %02x node %d side %d: shoulder %.2f, terrain %.2f\n", LANES[c], k, side, shoulder, terrain);
+                if (!near(shoulder, 3.0) || !near(terrain, 10.0)) fprintf(stderr, "lanes %02x point %d side %d: shoulder %.2f, terrain %.2f\n", LANES[c], k, side, shoulder, terrain);
             }
             const int half_byte = right ? node[1] : node[0];
             CHECK(near(fabs(point_at(row, right ? 1 : 6)), half_byte / 8.0));   /* the edge where the verge byte says */
