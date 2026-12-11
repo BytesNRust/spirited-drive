@@ -5,10 +5,12 @@
 . "$(dirname "$0")/editor_headless_common.sh"
 
 "$editor" "$work/p" --user "$work/u0" --frames 2 --save >"$work/log" 2>&1 || fail "New project: $(cat "$work/log")"
-"$editor" "$work/p" --user "$work/u1" --window 1280x800 --frames 2 --steps ui-rect:undo,ui-rect:redo,ui-rect:deliver,ui-tip:undo,ui-tip:redo >"$work/log" 2>&1 \
+"$editor" "$work/p" --user "$work/u1" --window 1280x800 --frames 2 --steps ui-rect:undo,ui-rect:redo,ui-rect:save,ui-rect:drive,ui-rect:check_count,ui-rect:deliver,ui-tip:undo,ui-tip:redo,ui-tip:save >"$work/log" 2>&1 \
     || fail "the bar is not on the track project: $(cat "$work/log")"
 grep -q "^ui tip: undo: Nothing to undo" "$work/log" || fail "Undo greyed with no reason: $(grep '^ui tip' "$work/log")"
 grep -q "^ui tip: redo: Nothing to redo" "$work/log" || fail "Redo greyed with no reason: $(grep '^ui tip' "$work/log")"
+
+grep -q "^ui tip: save: Nothing to save" "$work/log" || fail "Save greyed with no reason: $(grep '^ui tip' "$work/log")"
 
 "$editor" "$work/p" --user "$work/u2" --window 1280x800 --frames 2 --steps ui-click:deliver,ui-rect:track_build,ui-tip:track_install >"$work/log" 2>&1 \
     || fail "Deliver does not open with Zip and Install for testing: $(cat "$work/log")"
