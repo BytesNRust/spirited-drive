@@ -107,15 +107,20 @@ int main(void)
     frame_stats_tables_note(TABLES_LAMP, t0);
     frame_stats_tables_note(TABLES_LAMP, t0);
     frame_stats_tables_note(TABLES_TONE, t0);
+    frame_stats_tables_note(TABLES_WEATHER, t0);
+    frame_stats_tables_note(TABLES_SKY, t0);
+    frame_stats_tables_note(TABLES_SKY, t0);
     frame_stats_tables_reset_note("palette");
     frame_stats_tables_reset_note("tint");
     frame_stats_tables_take(&ft);
     CHECK_EQ_INT((int)ft.built[TABLES_LAMP], 2);
     CHECK_EQ_INT((int)ft.built[TABLES_TONE], 1);
     CHECK_EQ_INT((int)ft.built[TABLES_BASE], 0);
+    CHECK_EQ_INT((int)ft.built[TABLES_WEATHER], 1);
+    CHECK_EQ_INT((int)ft.built[TABLES_SKY], 2);
     CHECK(frame_stats_format_tables(&ft, tl, sizeof tl) > 0);
     CHECK(strstr(tl, "tables: base 0 (0.0 ms), tone 1 (") == tl);
-    CHECK(strstr(tl, "lamp 2 (") != NULL && strstr(tl, "tunnel lamp 0 (0.0 ms), textures 0 (0.0 ms)") != NULL && strstr(tl, ", reset: palette+tint") != NULL);
+    CHECK(strstr(tl, "lamp 2 (") != NULL && strstr(tl, "tunnel lamp 0 (0.0 ms), textures 0 (0.0 ms), weather 1 (") != NULL && strstr(tl, ", sky smoothing 2 (") != NULL && strstr(tl, ", reset: palette+tint") != NULL);
     frame_stats_tables_take(&ft);   /* the next frame starts empty */
     CHECK_EQ_INT(frame_stats_format_tables(&ft, tl, sizeof tl), 0);
     CHECK_EQ_INT((int)ft.built[TABLES_LAMP], 0);

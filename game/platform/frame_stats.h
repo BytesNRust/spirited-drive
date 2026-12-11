@@ -50,7 +50,7 @@ uint64_t frame_stats_slow_limit_ms(void);
 
 /* the light tables built inside a frame (the spikes of issue 417 are these): what the frame built, by kind, and what reset them. Counted only when TNFS_FRAME_STATS=1 (read at
  * the first ask; frame_stats_tables_enable sets it by hand), so a normal run pays nothing */
-typedef enum { TABLES_BASE, TABLES_TONE, TABLES_LAMP, TABLES_TUNNEL_LAMP, TABLES_TEXTURES, TABLES_KINDS } TablesKind;
+typedef enum { TABLES_BASE, TABLES_TONE, TABLES_LAMP, TABLES_TUNNEL_LAMP, TABLES_TEXTURES, TABLES_WEATHER, TABLES_SKY, TABLES_KINDS } TablesKind;
 typedef struct {
     uint32_t built[TABLES_KINDS];    /* sets of tables made (one set: every fog level of a colour) */
     uint64_t ns[TABLES_KINDS];       /* what they took */

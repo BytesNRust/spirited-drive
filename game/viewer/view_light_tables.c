@@ -3,6 +3,7 @@
 
 #include "game/platform/frame_stats.h"
 #include "game/sys/palette.h"
+#include "game/sys/port_log.h"
 #include "game/viewer/view_lamps.h"
 #include "game/viewer/weather_hooks.h"
 #include "viewer/drive_light.h"
@@ -92,6 +93,22 @@ static void light_tables_make(const TrackArt *art, const TrackNodeTunnelLook *lo
 }
 
 /* port (baked light): the tables of this frame's light (the lit, tunnel, pool, tone, lamp, street and window tables), made again only when the palette or the tint moved (a fade changes the palette), and the polygon hook set */
+/* TNFS_FRAME_STATS: which entries of the palette moved (the first and the last, the colours before and after, how many), so a `reset: palette` frame names whose colours they are */
+static void palette_change_log(const uint8_t before[768], const uint8_t after[768])
+{
+    int first = -1, last = -1, count = 0;
+    for (int i = 0; i < 256; i++)
+        if (memcmp(before + 3 * i, after + 3 * i, 3) != 0) {
+            if (first < 0) first = i;
+            last = i;
+            count++;
+        }
+    if (first < 0) return;
+    port_log("light: palette moved, %d entries, first %d (%d,%d,%d -> %d,%d,%d), last %d (%d,%d,%d -> %d,%d,%d)\n", count,
+             first, before[3 * first], before[3 * first + 1], before[3 * first + 2], after[3 * first], after[3 * first + 1], after[3 * first + 2],
+             last, before[3 * last], before[3 * last + 1], before[3 * last + 2], after[3 * last], after[3 * last + 1], after[3 * last + 2]);
+}
+
 void light_tables_prepare(const TrackArt *art)
 {
     float shown[3];
@@ -115,7 +132,10 @@ void light_tables_prepare(const TrackArt *art)
             if (!light_made.made) frame_stats_tables_reset_note("first");
             if (light_made.pool != has_pool) frame_stats_tables_reset_note("pool");
             if (light_made.tone_count != light_effects->tone_count || memcmp(light_made.tone, light_effects->tone, sizeof light_made.tone) != 0) frame_stats_tables_reset_note("tone");
-            if (memcmp(light_made.palette, art->palette, sizeof light_made.palette) != 0) frame_stats_tables_reset_note("palette");
+            if (memcmp(light_made.palette, art->palette, sizeof light_made.palette) != 0) {
+                frame_stats_tables_reset_note("palette");
+                if (light_made.made) palette_change_log(light_made.palette, art->palette);
+            }
             if (memcmp(light_made.tint, lit_tint, sizeof light_made.tint) != 0) frame_stats_tables_reset_note("tint");
             if (memcmp(&light_made.look, &look, sizeof look) != 0) frame_stats_tables_reset_note("look");
         }
