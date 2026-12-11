@@ -42,8 +42,8 @@ enum { PANEL_X0 = 4, PANEL_Y0 = 96, PANEL_X1 = 635, PANEL_Y1 = 422 };
 enum { HUB_TOP = 108, HUB_PITCH = 24, HUB_ACTIONS_TOP = 252, HUB_ARROW_GAP = 4, LETTERS_MIDDLE = 13 /* graver18's capitals' middle in a line */ };
 /* port: the screen's own title where the originals' are: under the logo at the left, its letters' tops on Game
  * Mode's (y 65) -- config_bgnd.c patches the burnt-in one out of (0,60)-(124,94). The sub-screen's name is the subtitle, as on the
- * controls pages: on the title's line, to its right, ending at the rows' right edge */
-enum { TITLE_X = 8, TITLE_Y = 56, SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };
+ * controls pages: on the line under the title, ending at the rows' right edge (the title, Customize Spirited Drive, is about 440 px wide, so beside it the subtitle would touch it) */
+enum { TITLE_X = 8, TITLE_Y = 56, SUBTITLE_RIGHT = 600, SUBTITLE_Y = 92 };
 enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_X0 = 0x143, BUTTONS_Y0 = 432,
        BUTTONS_Y1 = 476 };
 

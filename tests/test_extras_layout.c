@@ -70,7 +70,7 @@ static void test_a_screen_fits_between_the_title_and_the_buttons(void)
         keys[n++] = ESCAPE;
         setup(&r);
         run(&r, keys, n);
-        CHECK(y_in(&r.fake, EXTRAS_SCREEN[screen].name) < TITLE_BOTTOM + 40);   /* the subtitle is on the title's line */
+        CHECK(y_in(&r.fake, EXTRAS_SCREEN[screen].name) < TITLE_BOTTOM + 40);   /* the subtitle is under the title, right-aligned */
         CHECK(y_in(&r.fake, LAST[screen]) + LINE < BUTTONS_TOP);
     }
     Rig hub;
