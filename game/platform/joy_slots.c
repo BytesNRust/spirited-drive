@@ -21,3 +21,20 @@ JoyForces joy_forces_pick(int constant, int sine, int rumble)
     if (rumble) return JOY_FORCES_RUMBLE;
     return sine ? JOY_FORCES_HAPTIC : JOY_FORCES_NONE;
 }
+
+static int rank_before(const JoyRankKey *a, const JoyRankKey *b)
+{
+    if (a->ffb != b->ffb) return a->ffb > b->ffb;
+    if (a->wheel != b->wheel) return a->wheel > b->wheel;
+    if (a->gamepad != b->gamepad) return a->gamepad > b->gamepad;
+    return a->axes > b->axes;
+}
+
+void joy_rank_order(const JoyRankKey *keys, int n, int *order)
+{
+    for (int k = 0; k < n; k++) {   /* an insertion: stable, and the lists are a few devices */
+        int at = k;
+        while (at > 0 && rank_before(&keys[k], &keys[order[at - 1]])) order[at] = order[at - 1], at--;
+        order[at] = k;
+    }
+}

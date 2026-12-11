@@ -54,16 +54,47 @@ static bool rumble_off;                 /* _DisableForces on a rumbler: nothing 
 
 static unsigned generation;   /* counts the lists made again after a change (platform_joy_generation) */
 
-/* the sticks SDL knows of now: the gamepads first, then the others, each in SDL's order (an RGB controller, a wheel or a vJoy that SDL lists ahead of a pad is not the game's first device) */
+static bool start_haptic(void);
+
+/* what a device is, for the pick among several: looked at through a handle opened and let go again (no slot is touched), and written in the log, every one of them */
+static JoyRankKey probe(SDL_JoystickID id, bool full)
+{
+    JoyRankKey key = { 0, SDL_GetJoystickTypeForID(id) == SDL_JOYSTICK_TYPE_WHEEL, SDL_IsGamepad(id), 0 };
+    Uint32 features = 0;
+    int buttons = 0, hats = 0;
+    SDL_Joystick *j = SDL_OpenJoystick(id);
+    if (j != NULL) {
+        key.axes = SDL_GetNumJoystickAxes(j);
+        buttons = SDL_GetNumJoystickButtons(j);
+        hats = SDL_GetNumJoystickHats(j);
+        if (full && start_haptic() && SDL_IsJoystickHaptic(j)) {
+            SDL_Haptic *h = SDL_OpenHapticFromJoystick(j);
+            if (h != NULL) features = SDL_GetHapticFeatures(h), SDL_CloseHaptic(h);
+            key.ffb = (features & SDL_HAPTIC_CONSTANT) != 0;
+        }
+        SDL_CloseJoystick(j);
+    }
+    const char *const name = SDL_GetJoystickNameForID(id);
+    const char *const path = SDL_GetJoystickPathForID(id);
+    port_log("pad: seen %s (%04x:%04x), %s, %d axes, %d buttons, %d hats, haptic 0x%x, %s\n", name != NULL ? name : "?", (unsigned)SDL_GetJoystickVendorForID(id),
+             (unsigned)SDL_GetJoystickProductForID(id), key.wheel ? "wheel" : key.gamepad ? "gamepad" : "joystick", key.axes, buttons, hats, (unsigned)features, path != NULL ? path : "?");
+    return key;
+}
+
+/* the sticks SDL knows of now, the best first: force feedback, a wheel, a gamepad, more axes (joy_rank_order); with nothing to tell apart each in SDL's order (an RGB controller or a vJoy that
+ * SDL lists ahead of a pad is not the game's first device, and a wheel driver's dead second entry of the same name is not either) */
 static void enumerate(void)
 {
     int count = 0;
     SDL_JoystickID *list = SDL_GetJoysticks(&count);
     if (list != NULL) {
+        if (count > MAX_DEVICES) count = MAX_DEVICES;
+        JoyRankKey keys[MAX_DEVICES];
+        int order[MAX_DEVICES];
+        for (int k = 0; k < count; k++) keys[k] = probe(list[k], count > 1);
+        joy_rank_order(keys, count, order);
         devices = 0;
-        for (int pass = 0; pass < 2; pass++)
-            for (int k = 0; k < count && devices < MAX_DEVICES; k++)
-                if (SDL_IsGamepad(list[k]) == (pass == 0)) ids[devices++] = list[k];
+        for (int k = 0; k < count; k++) ids[devices++] = list[order[k]];
         SDL_free(list);
     }
 }

@@ -132,8 +132,8 @@ void drive_joy_start(int16_t *controls, int16_t german)
     pick(controls, german);
 }
 
-/* port: the pad is chosen again when the devices changed (a pad plugged in after the start, the picked one gone, a gamepad that came while a plain joystick was picked): joy_start's
- * first device, which the platform lists a gamepad first. A pad that is still the best one is left as it is, and with no device left nothing is redone: the controls the start
+/* port: the pad is chosen again when the devices changed (a pad plugged in after the start, the picked one gone, a better one that came while another was picked): joy_start's
+ * first device, which the platform lists the best first (force feedback, a wheel, a gamepad, more axes). A pad that is still the best one is left as it is, and with no device left nothing is redone: the controls the start
  * put back to the keys' when there was no pad are not its to put back again. */
 static void pick_now(void);
 
@@ -144,7 +144,7 @@ static void pick_again(void)
     seen_generation = now;
     const bool still = start.found && picked_id != 0 && platform_joy_id(start.device) == picked_id;
     const int chosen = chosen_place();
-    const bool kept = chosen >= 0 ? still && start.device == chosen : still && (platform_joy_is_gamepad(start.device) || !platform_joy_is_gamepad(0));
+    const bool kept = chosen >= 0 ? still && start.device == chosen : still && start.device == 0;
     if (kept || platform_joy_count() == 0) return;
     pick_now();
 }
