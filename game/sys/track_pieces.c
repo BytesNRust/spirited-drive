@@ -111,6 +111,15 @@ static int read_piece(const char *dir, ModInfo *card, TrackPiece *out, char *why
 }
 
 /* 1 when one of the `count` pieces of `taken` has id `id` */
+void track_pieces_print_of(const char *dir, uint8_t out[PIECE_PRINT_SIZE])
+{
+    ModInfo card;
+    TrackPiece piece;
+    char why[300];
+    if (read_piece(dir, &card, &piece, why, sizeof why)) memcpy(out, piece.print, PIECE_PRINT_SIZE);
+    else memset(out, 0, PIECE_PRINT_SIZE);
+}
+
 static int has_id(const TrackPiece *taken, int count, const char *id)
 {
     for (int i = 0; i < count; i++)

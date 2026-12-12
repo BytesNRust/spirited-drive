@@ -63,6 +63,10 @@ static int install_run(void *data)
                      info.name, info.version);
     else
         SDL_snprintf(job->message, sizeof job->message, "Installed %s %s.", info.name, info.version);
+    if (mod_store_rules_changed()) { /* in place of the last full stop */
+        const size_t n = SDL_strlen(job->message);
+        SDL_snprintf(job->message + n - 1, sizeof job->message - n + 1, ": its rules changed, new records start (the old ones are kept).");
+    }
     SDL_SetAtomicInt(&job->done, 1);
     return 0;
 }

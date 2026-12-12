@@ -6,11 +6,14 @@
 #include "formats/mod_install.h"
 #include "formats/zip.h"
 #include "game/platform/platform.h"
+#include "game/sys/car_pieces.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/mod_set.h"
+#include "game/sys/piece_print.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/track_pieces.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -289,12 +292,28 @@ int mod_store_check_no_cd(const char *zip_path, ModInfo *info_out, size_t *cd_fi
     return ok;
 }
 
+static int rules_changed;   /* by the last install */
+
+int mod_store_rules_changed(void) { return rules_changed; }
+
+/* the print of the car or track piece in the player's folder `rel`, none for another kind of mod */
+static void print_in(int type, const char *rel, uint8_t out[PIECE_PRINT_SIZE])
+{
+    char user[1024], dir[1024 + REL_MAX];
+    memset(out, 0, PIECE_PRINT_SIZE);
+    if (!platform_user_dir(user, sizeof user)) return;
+    snprintf(dir, sizeof dir, "%s%s", user, rel);
+    if (type == MOD_TYPE_CAR) car_pieces_print_of(dir, out);
+    else if (type == MOD_TYPE_TRACK) track_pieces_print_of(dir, out);
+}
+
 int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                               size_t why_cap)
 {
     if (info_out != NULL) memset(info_out, 0, sizeof *info_out);
     if (old_out != NULL && old_cap > 0) old_out[0] = '\0';
     if (outcome != NULL) *outcome = MOD_STORE_NEW;
+    rules_changed = 0;
     size_t size = 0;
     uint8_t *zip = NULL;
     ModCheck c;
@@ -310,6 +329,8 @@ int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old
     free(zip);
     const int changed = ok && p.kind == MOD_INSTALL_SAME && !same_files(&c, p.staging, p.target);   /* before the folder is moved away */
     const int update = ok && p.backup[0] != '\0';
+    uint8_t before[PIECE_PRINT_SIZE] = { 0 };
+    if (update) print_in(c.info.type, p.target, before);
     if (update) {
         ok = platform_user_mkdirs("mods_backup") && platform_user_rename(p.target, p.backup);
         if (!ok) refuse(why, why_cap, "%s cannot be moved to %s", p.target, p.backup);
@@ -320,7 +341,12 @@ int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old
     }
     if (planned && !platform_user_remove_tree(p.staging)) port_log("mods: %s could not be removed\n", p.staging);
     if (ok) {
-        if (update) trim_backups(c.info.id, MOD_BACKUPS_KEPT);
+        if (update) {
+            uint8_t after[PIECE_PRINT_SIZE];
+            print_in(c.info.type, p.target, after);
+            rules_changed = piece_print_changed(before, after);
+            trim_backups(c.info.id, MOD_BACKUPS_KEPT);
+        }
         folders_follow();
         if (info_out != NULL) *info_out = c.info;
         if (old_out != NULL && update) snprintf(old_out, old_cap, "%s", p.old_version);
