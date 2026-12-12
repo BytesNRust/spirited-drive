@@ -27,7 +27,6 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Gamepads in the car showcase.** The accept button did nothing in Car Setup or on the records screen, nor anywhere on the showcase of the Warrior or an added car; now it works. Car Setup has Done and Cancel, and a click on an empty spot inside it no longer closes it.
 - **Tunnel mouths in Restomod.** The car no longer brightens at the first point inside a tunnel's mouth.
 - **A black strip behind the start lights.** With some cars, the Diablo among them, the police flash could paint that strip blue or cream for the whole countdown. It stays black now.
-- **Full screen in the middle of a race.** Switching between full screen and window during a race broke the picture (lines, sky over the road) until you left the race. Now it stays whole.
 - **Smoother frames in rain and storms.** The tables for the sky, the fog, the road and the spray are made again in less time when a brake lamp lights, and a storm's lightning levels are made while the race loads, so the first flashes no longer cost a long frame. The pictures are the same.
 
 ## Always in the workshop
