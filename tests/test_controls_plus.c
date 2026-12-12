@@ -632,12 +632,12 @@ static void test_the_tuning_page_draws_the_bars_with_a_pad(void)
     Run r = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
     r.finish = 1;
     run(&r, KEYS(OPEN_TUNING, 0), PADS(idle()));
-    CHECK_EQ_INT(panels_of(&r.fake, PANEL_TRACK), 1);
+    CHECK_EQ_INT(panels_of(&r.fake, PANEL_SHADE), 1);
     CHECK_EQ_INT(panels_of(&r.fake, PANEL_FILL), 0);   /* nothing is pressed */
     CHECK_EQ_INT(panels_of(&r.fake, PANEL_MARK), 1);   /* steering's centre */
     CHECK(shown(&r.fake, "Steering"));
     for (int i = 0; i < r.fake.panels && i < 64; i++)
-        if (r.fake.panel[i].style == PANEL_TRACK) CHECK(r.fake.panel[i].y1 - r.fake.panel[i].y0 >= 24 && r.fake.panel[i].y1 <= 440);
+        if (r.fake.panel[i].style == PANEL_SHADE) CHECK(r.fake.panel[i].y1 - r.fake.panel[i].y0 >= 22 && r.fake.panel[i].y1 <= 440);
     Run m = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
     m.finish = 1;
     run(&m, KEYS(OPEN_PEDALS, 0, 0), PADS(idle(), with_axis(5, 32767)));
@@ -662,7 +662,7 @@ static void test_the_tuning_has_three_pages(void)
     run(&b, KEYS(OPEN_PEDALS, 0), PADS(idle()));
     CHECK(shown(&b.fake, "Gas dead zone"));
     CHECK(shown(&b.fake, "Brake end stop"));
-    CHECK_EQ_INT(panels_of(&b.fake, PANEL_TRACK), 2);
+    CHECK_EQ_INT(panels_of(&b.fake, PANEL_SHADE), 2);
     Run c = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
     c.finish = 1;
     run(&c, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
@@ -724,11 +724,63 @@ static void test_the_bars_show_travel_dead_zone_and_end_stop(void)
     Run a = { .port = c, .fake = { .last_frame = 1 } };
     a.finish = 1;
     run(&a, KEYS(OPEN_TUNING, 0, 0), PADS(idle(), half));
-    CHECK_EQ_INT(panels_of(&a.fake, PANEL_SHADE), 1);
+    CHECK_EQ_INT(panels_of(&a.fake, PANEL_DEAD), 1);
     CHECK_EQ_INT(panels_of(&a.fake, PANEL_MARK), 3);   /* the centre and an end stop each way */
     char game[16];
     snprintf(game, sizeof game, "game: %d%%", controls_plus_bar(&c, &half, BAR_STEER));
     CHECK(shown(&a.fake, game));
+}
+
+/* the steering reads -100 at full left, 0 at the centre and 100 at full right */
+static void test_full_lock_reads_one_hundred(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad right = with_axis(0, 32767), left = with_axis(0, -32768), rest = idle();
+    CHECK_EQ_INT(controls_plus_bar(&c, &right, BAR_STEER), 100);
+    CHECK_EQ_INT(controls_plus_travel(&c, &right, BAR_STEER), 100);
+    CHECK_EQ_INT(controls_plus_bar(&c, &left, BAR_STEER), -100);
+    CHECK_EQ_INT(controls_plus_bar(&c, &rest, BAR_STEER), 0);
+    RawPad pressed = with_axis(5, 32767);
+    CHECK_EQ_INT(controls_plus_bar(&c, &pressed, BAR_GAS), 100);   /* a trigger to the floor */
+    CHECK_EQ_INT(controls_plus_bar(&c, &rest, BAR_GAS), 0);
+}
+
+static const Text *drawn_as(const Fake *f, const char *text);
+
+/* the input test is a group of its own, well under Defaults; each slider has the Audio screen's outline around it, yellow while it has the focus,
+ * and its fill is as tall as its track */
+static void test_the_input_test_looks_like_the_audio_sliders(void)
+{
+    Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_TUNING_BARS, 0, 0), PADS(idle(), with_axis(0, 32767)));
+    CHECK_EQ_INT(panels_of(&a.fake, PANEL_FOCUS), 1);
+    CHECK_EQ_INT(panels_of(&a.fake, PANEL_OUTLINE), 0);
+    int track = -1, fill = -1, outline = -1;
+    for (int i = 0; i < a.fake.panels && i < 64; i++) {
+        if (a.fake.panel[i].style == PANEL_SHADE) track = i;   /* a plain shade, the fill's own size */
+        if (a.fake.panel[i].style == PANEL_FILL) fill = i;
+        if (a.fake.panel[i].style == PANEL_FOCUS) outline = i;
+    }
+    CHECK(track >= 0 && fill >= 0 && outline >= 0);
+    if (track >= 0 && fill >= 0 && outline >= 0) {
+        CHECK_EQ_INT(a.fake.panel[fill].y0, a.fake.panel[track].y0);
+        CHECK_EQ_INT(a.fake.panel[fill].y1, a.fake.panel[track].y1);
+        CHECK(a.fake.panel[track].y0 - a.fake.panel[outline].y0 >= 4 && a.fake.panel[outline].y1 - a.fake.panel[track].y1 >= 4);
+    }
+    const Text *const defaults = drawn_as(&a.fake, "Defaults");
+    const Text *header = NULL;
+    for (int i = 0; i < a.fake.drawn_count; i++)
+        if (strcmp(a.fake.drawn[i].text, "Input test: D-pad leaves") == 0) header = &a.fake.drawn[i];
+    CHECK(defaults != NULL && header != NULL);
+    if (defaults != NULL && header != NULL) CHECK(header->y - defaults->y >= 34);
+    Run b = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    b.finish = 1;
+    run(&b, KEYS(OPEN_PEDALS, 0), PADS(idle()));
+    CHECK_EQ_INT(panels_of(&b.fake, PANEL_OUTLINE), 2);
+    CHECK_EQ_INT(panels_of(&b.fake, PANEL_FOCUS), 0);
+    CHECK(shown(&b.fake, "Input test"));
+    for (int i = 0; i < b.fake.panels && i < 64; i++) CHECK(b.fake.panel[i].y1 <= 432);   /* above the page number */
 }
 
 static void test_the_clean_background_and_the_title(void)
@@ -2134,6 +2186,8 @@ int main(void)
     test_the_stick_moves_nothing_on_the_bars();
     test_the_feedback_test_pushes_both_ways();
     test_the_bars_show_travel_dead_zone_and_end_stop();
+    test_full_lock_reads_one_hundred();
+    test_the_input_test_looks_like_the_audio_sliders();
     test_the_clean_background_and_the_title();
     test_headers_and_labels_use_the_port_ops();
     test_the_rows_stay_in_their_band();
