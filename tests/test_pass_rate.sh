@@ -103,8 +103,8 @@ echo "11 2" > "$work/runs-queue.yml"
 run 20
 [ $rc -eq 2 ] || fail "a run with no date is status $rc, not 2"
 
-# --flaky: beta failed then passed in run 11's second attempt only, zeta (validate) never in one job; two more Queue runs make beta 3, kappa 1
-zip 12-1 "1_linux _ linux · sanitizers + CD · 2_8.txt=$(f 2 beta)|$(p 2 beta)|$(f 7 kappa)|$(p 7 kappa)"
+# --flaky: beta failed then passed in run 11's second attempt only, zeta (validate) never in one job; two more Queue runs make beta 3 runs, kappa 1 run (in two jobs of run 12: not listed)
+zip 12-1 "1_linux _ linux · sanitizers + CD · 2_8.txt=$(f 2 beta)|$(p 2 beta)|$(f 7 kappa)|$(p 7 kappa)" "3_linux _ linux · sanitizers + CD · 3_8.txt=$(f 7 kappa)|$(p 7 kappa)"   # kappa failed then passed in two jobs of run 12: one run
 zip 13-1 "1_linux _ linux · sanitizers + CD · 2_8.txt=$(f 2 beta)|$(p 2 beta)" "2_macos _ macos · tests + CD · 1_2.txt=$(f 2 beta)|$(p 2 beta)"
 printf '11 2 2026-12-08T09:00:00Z\n12 1 2026-12-07T09:00:00Z\n13 1 2026-12-06T09:00:00Z\n' > "$work/runs-queue.yml"
 echo "31 1 2026-12-06T12:00:00Z" > "$work/runs-validate.yml"
