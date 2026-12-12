@@ -65,6 +65,7 @@ typedef struct Fake {
     int chose_calls;
     int finish;              /* the script's end leaves the whole screen with Done (quit) instead of pressing Escape */
     int16_t quit;
+    int rest_from;           /* fixed_pointer: the key from which the resting mouse counts */
     int track_pointer;       /* the pointer is where the screen last moved it (pointer_move_to), or where px, py say with fixed_pointer: pointer_in_rect asks it (else it is nowhere) */
     int fixed_pointer;       /* the screen's pointer_move_to leaves px, py alone: a mouse that stays where it is */
     int32_t px, py;
@@ -111,6 +112,7 @@ static void f_move(void *ctx, int32_t x, int32_t y)
 static int32_t f_in_rect(void *ctx, int32_t a, int32_t b, int32_t c, int32_t d)
 {
     const Fake *f = ctx;
+    if (f->fixed_pointer && f->key_next < f->rest_from) return 0;   /* the mouse comes to rest only after the script has walked there */
     if (f->fixed_pointer && !f->in_page) return 0;   /* a mouse that rests on a page's row is not on the hub's */
     return f->track_pointer && f->px >= a && f->px < b && f->py >= c && f->py < d;
 }
@@ -808,6 +810,31 @@ static void test_each_pedal_slider_has_its_own_focus(void)
 }
 
 static const Text *drawn_as(const Fake *f, const char *text);
+
+/* the mouse over a pedal's slider gives it the focus, at its top edge and at its bottom one; the pointer the keys park on the bars is on the first */
+static void test_the_mouse_reaches_each_pedal_slider(void)
+{
+    int top[2] = { 0, 0 }, sliders = 0;
+    Run look = { .port = port_controls_defaults(), .fake = { .last_frame = 1, .track_pointer = 1 } };
+    look.finish = 1;
+    run(&look, KEYS(OPEN_PEDALS, UP, 0, UP, 0, UP, 0), PADS(idle()));
+    for (int i = 0; i < look.fake.panels && i < 64; i++)
+        if (look.fake.panel[i].style == PANEL_SLIDER && sliders < 2) top[sliders++] = look.fake.panel[i].y0;
+    CHECK_EQ_INT(sliders, 2);
+    CHECK(look.fake.py >= top[0] && look.fake.py < top[0] + 22);
+    for (int k = 0; k < 2; k++)
+        for (int edge = 0; edge < 2; edge++) {
+            const int walked = (int)(sizeof((const int[]){ OPEN_PEDALS }) / sizeof(int));
+            Run m = { .port = port_controls_defaults(), .fake = { .last_frame = 1, .track_pointer = 1, .fixed_pointer = 1, .px = 200, .rest_from = walked } };
+            m.fake.py = top[k] + (edge ? 21 : 0);
+            m.finish = 1;
+            run(&m, KEYS(OPEN_PEDALS, 0, 0, 0, 0), PADS(idle()));
+            int lit = -1;
+            for (int i = 0; i < m.fake.panels && i < 64; i++)
+                if (m.fake.panel[i].style == PANEL_FOCUS) lit = m.fake.panel[i].y0;
+            CHECK_EQ_INT(lit, top[k] - 9);
+        }
+}
 
 /* the input test is a group of its own, well under Defaults; each slider has the Audio screen's outline around it, yellow while it has the focus,
  * and its fill is as tall as its track */
@@ -2284,6 +2311,7 @@ int main(void)
     test_the_fill_moves_as_configured_and_stops_at_the_end_stop();
     test_the_pedal_sliders_do_not_touch();
     test_each_pedal_slider_has_its_own_focus();
+    test_the_mouse_reaches_each_pedal_slider();
     test_the_clean_background_and_the_title();
     test_headers_and_labels_use_the_port_ops();
     test_the_rows_stay_in_their_band();
