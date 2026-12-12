@@ -79,6 +79,8 @@ typedef struct {
     int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
     int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
     int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
+    int ffb_road;                        /* 0..100 %: the road's surface shake, on top of the strength; 100 */
+    int ffb_impacts;                     /* 0..100 %: the kicks (cars, walls, knocked scenery, a crash's shake, the gear's thump), on top of the strength; 100 */
     PedalTune pedal[PEDAL_COUNT];        /* gas and brake: the axis sources' travel (a button or a hat stays all or nothing) */
     int custom;                          /* set by port_controls_load when a controls.cfg was read */
     int keys_custom;                     /* the keyboard's keys below are the player's: 0 leaves config.dat's (the exe's own
@@ -92,7 +94,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, ffb_road, ffb_impacts, gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);

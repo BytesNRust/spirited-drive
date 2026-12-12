@@ -354,17 +354,17 @@ bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4])
 }
 
 /* the strength the forces are felt at: controls.cfg's, as platform_controls_set last left it */
-static Sint16 level_of(int percent)
+static Sint16 level_of(int percent, int group)
 {
-    const int p = control_map_force(percent < -PERCENT ? -PERCENT : percent > PERCENT ? PERCENT : percent,
-                                    bindings()->ffb_strength);
+    const int p = control_map_force(control_map_force(percent < -PERCENT ? -PERCENT : percent > PERCENT ? PERCENT : percent,
+                                                      bindings()->ffb_strength), group);
     return (Sint16)(p * LEVEL_MAX / PERCENT);
 }
 
-static Uint16 rumble_of(int percent)
+static Uint16 rumble_of(int percent, int group)
 {
-    const int p = control_map_force(percent < 0 ? 0 : percent > PERCENT ? PERCENT : percent,
-                                    bindings()->rumble_strength);   /* its own value: the 30 % default is a wheel's torque */
+    const int p = control_map_force(control_map_force(percent < 0 ? 0 : percent > PERCENT ? PERCENT : percent,
+                                                      bindings()->rumble_strength), group);   /* its own value: the 30 % default is a wheel's torque */
     return (Uint16)(p * RUMBLE_MAX / PERCENT);
 }
 
@@ -428,11 +428,12 @@ void platform_forces_jolt(int strength, int direction, int ms)
         e.constant.direction.type = SDL_HAPTIC_POLAR;
         e.constant.direction.dir[0] = direction * CENTI_DEGREES;
         e.constant.length = (Uint32)(ms > 0 ? ms : 0);
-        e.constant.level = level_of(strength);
+        e.constant.level = level_of(strength, bindings()->ffb_impacts);
         run_effect(&jolt_effect, &e);
         return;
     }
-    rumble(rumble_of(strength), rumble_of(strength), (Uint32)(ms > 0 ? ms : 0));
+    const Uint16 kick = rumble_of(strength, bindings()->ffb_impacts);
+    rumble(kick, kick, (Uint32)(ms > 0 ? ms : 0));
 }
 
 void platform_forces_buffeting(int level)
@@ -445,11 +446,11 @@ void platform_forces_buffeting(int level)
         e.periodic.direction.dir[0] = 1;
         e.periodic.length = SDL_HAPTIC_INFINITY;
         e.periodic.period = BUFFETING_PERIOD_MS;
-        e.periodic.magnitude = level_of(level);
+        e.periodic.magnitude = level_of(level, bindings()->ffb_impacts);
         run_effect(&buffeting_effect, &e);
         return;
     }
-    rumble_low = rumble_of(level);
+    rumble_low = rumble_of(level, bindings()->ffb_impacts);
     rumble(rumble_low, rumble_high, BUFFETING_RUMBLE_MS);
 }
 
@@ -465,11 +466,11 @@ void platform_forces_vibration(int axis, int a, int b, int c)
         e.periodic.direction.dir[axis] = 1;
         e.periodic.length = SDL_HAPTIC_INFINITY;
         e.periodic.period = (Uint16)(MS_PER_SECOND / (c > 0 ? c : 1));
-        e.periodic.magnitude = level_of(strength);
+        e.periodic.magnitude = level_of(strength, bindings()->ffb_road);
         run_effect(&vibration_effect[axis], &e);
         return;
     }
-    rumble_high = rumble_of(strength);
+    rumble_high = rumble_of(strength, bindings()->ffb_road);
     rumble(rumble_low, rumble_high, VIBRATION_RUMBLE_MS);
 }
 
@@ -495,7 +496,7 @@ void platform_forces_vector(int x, int y)
     e.constant.direction.dir[1] = y;
     e.constant.length = SDL_HAPTIC_INFINITY;
     const int big = SDL_abs(x) > SDL_abs(y) ? SDL_abs(x) : SDL_abs(y);
-    e.constant.level = level_of(big);
+    e.constant.level = level_of(big, PERCENT);   /* the steering force: the strength alone */
     run_effect(&vector_effect, &e);
 }
 

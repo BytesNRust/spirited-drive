@@ -44,7 +44,7 @@ typedef struct Fake {
     int pad_count, pad_next;
     int deadline_calls;      /* deadline_passed answers 1 from this many calls on (never when 0) */
     int deadline_next;
-    Text drawn[256];
+    Text drawn[512];
     int drawn_count;
     int panels;              /* plus_panel calls: none on the pages (no panel, no red frame) */
     struct { int x0, y0, x1, y1, style; } panel[64];   /* the first of them */
@@ -138,7 +138,7 @@ static int f_style_now;
 static int32_t f_x_now;
 static void f_record(Fake *f, int kind, const char *text, int32_t y)
 {
-    if (f->drawn_count >= 256) return;
+    if (f->drawn_count >= 512) return;
     Text *t = &f->drawn[f->drawn_count++];
     snprintf(t->text, sizeof t->text, "%s", text);
     t->kind = kind, t->x = f_x_now, t->y = y, t->style = f_style_now;
@@ -673,7 +673,7 @@ static void test_the_tuning_has_three_pages(void)
 static void test_the_three_tuning_pages_are_one_visit(void)
 {
     Run a = { .port = port_controls_defaults() };
-    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(a.port.pedal[PEDAL_GAS].deadzone, 5);
     CHECK_EQ_INT(a.port.ffb_strength, 25);
     Run b = { .port = port_controls_defaults() };
@@ -694,7 +694,7 @@ static void test_the_feedback_test_pushes_both_ways(void)
 {
     Run a = { .port = port_controls_defaults() };
     a.finish = 1;
-    run(&a, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    run(&a, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
     CHECK_EQ_INT(a.fake.nforces, 3);
     CHECK(a.fake.forces[0] == 0 && a.fake.forces[1] == 1 && a.fake.forces[2] == 2);
     CHECK_EQ_INT(a.fake.forces_ffb, 35);
@@ -702,7 +702,7 @@ static void test_the_feedback_test_pushes_both_ways(void)
     Run b = { .port = port_controls_defaults() };
     b.finish = 1;
     b.fake.forces_none = 1;
-    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
     CHECK_EQ_INT(b.fake.nforces, 1);
     CHECK(shown(&b.fake, "Not supported"));
 }
@@ -1557,17 +1557,17 @@ static void test_the_feedback_page_has_force_and_rumble(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     r.port.ffb_strength = 40, r.port.rumble_strength = 60;
-    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
+    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
     CHECK_EQ_INT(r.port.ffb_strength, 45);
     CHECK_EQ_INT(r.port.rumble_strength, 50);
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
+    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
     CHECK_EQ_INT(c.port.ffb_strength, 30);                     /* Cancel puts both back */
     CHECK_EQ_INT(c.port.rumble_strength, 100);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_strength = 70, d.port.rumble_strength = 20, d.port.deadzone = 15, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's own Defaults: only its own values */
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's own Defaults: only its own values */
     CHECK_EQ_INT(d.port.ffb_strength, 30);
     CHECK_EQ_INT(d.port.rumble_strength, 100);
     CHECK_EQ_INT(d.port.deadzone, 15);
@@ -1577,6 +1577,23 @@ static void test_the_feedback_page_has_force_and_rumble(void)
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK_EQ_INT(t.port.ffb_strength, 70);
     CHECK_EQ_INT(t.port.rumble_strength, 20);
+}
+
+/* Road and Impacts: two rows of their own, 5 % a step, reset by the page's Defaults */
+static void test_the_feedback_page_has_road_and_impacts(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&r, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    CHECK(shown(&r.fake, "Road effects"));
+    CHECK(shown(&r.fake, "Impacts"));
+    CHECK_EQ_INT(r.port.ffb_road, 95);
+    CHECK_EQ_INT(r.port.ffb_impacts, 90);
+    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
+    Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    d.port.ffb_road = 30, d.port.ffb_impacts = 0, d.port.custom = 1;
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    CHECK_EQ_INT(d.port.ffb_road, 100);
+    CHECK_EQ_INT(d.port.ffb_impacts, 100);
 }
 
 static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
@@ -2032,6 +2049,7 @@ int main(void)
     test_the_hub_is_two_groups();
     test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();
     test_the_feedback_page_has_force_and_rumble();
+    test_the_feedback_page_has_road_and_impacts();
     test_the_tuning_page_no_longer_lists_force();
     test_the_pedals_page_has_dead_zone_and_end_stop();
     test_keys_in_a_race_opens_the_help_page_and_done_goes_back();

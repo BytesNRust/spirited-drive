@@ -22,7 +22,7 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
 enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, PEDALS_PAGE = 4, FORCE_PAGE = 5, HOTKEY_PAGE = 6, HELP_PAGE = 7, SETUP_PAGES = 6 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the six after the hub (Controller tuning's three are TUNE, PEDALS and FORCE, the hotkey buttons the last) and the help page follows them */
-enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 4, FEEDBACK_ROWS = 3, TEST_ROW = 2, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
+enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 4, FEEDBACK_ROWS = 5, TEST_ROW = 4, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
 /* the hub's rows (Controls Setup, level 1), in two groups. Keyboard: its keys and the race's hotkeys. Controller: the device, Test (the last button or axis moved, live),
  * the three pages (each with its summary and a triangle). Then Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
@@ -70,17 +70,17 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 enum { BAR_TOP = 364, PEDAL_TOP = 350, BAR_PITCH = 46, BAR_H = 22, BAR_OUT = 8, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
-static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Gas dead zone", "Gas end stop", "Brake dead zone", "Brake end stop", "Force feedback", "Rumble" };
+static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Gas dead zone", "Gas end stop", "Brake dead zone", "Brake end stop", "Force feedback", "Rumble", "Road effects", "Impacts" };
 static const char *const CURVE_NAME[CURVE_COUNT] = { "Auto", "Linear", "Original", "Soft", "Very soft" };
-static const int TUNE_MIN[TUNE_ALL] = { 0, 50, 50, CURVE_AUTO, 0, 0, 50, 0, 50, 0, 0 };
-static const int TUNE_MAX[TUNE_ALL] = { 50, 200, 100, CURVE_COUNT - 1, 100, 50, 100, 50, 100, 100, 100 };
-static const int TUNE_STEP[TUNE_ALL] = { STEP, STEP, STEP, 1, STEP, STEP, STEP, STEP, STEP, STEP, STEP };
-static const int TUNE_NEUTRAL[TUNE_ALL] = { 0, 100, 100, CURVE_AUTO, 0, 0, 100, 0, 100, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
+static const int TUNE_MIN[TUNE_ALL] = { 0, 50, 50, CURVE_AUTO, 0, 0, 50, 0, 50, 0, 0, 0, 0 };
+static const int TUNE_MAX[TUNE_ALL] = { 50, 200, 100, CURVE_COUNT - 1, 100, 50, 100, 50, 100, 100, 100, 100, 100 };
+static const int TUNE_STEP[TUNE_ALL] = { STEP, STEP, STEP, 1, STEP, STEP, STEP, STEP, STEP, STEP, STEP, STEP, STEP };
+static const int TUNE_NEUTRAL[TUNE_ALL] = { 0, 100, 100, CURVE_AUTO, 0, 0, 100, 0, 100, 100, 100, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
 
 static int *tune_field(PortControls *c, int which)
 {
     int *const field[TUNE_ALL] = { &c->deadzone, &c->sensitivity, &c->endstop, &c->curve, &c->speedsteer, &c->pedal[PEDAL_GAS].deadzone, &c->pedal[PEDAL_GAS].endstop,
-                                   &c->pedal[PEDAL_BRAKE].deadzone, &c->pedal[PEDAL_BRAKE].endstop, &c->ffb_strength, &c->rumble_strength };
+                                   &c->pedal[PEDAL_BRAKE].deadzone, &c->pedal[PEDAL_BRAKE].endstop, &c->ffb_strength, &c->rumble_strength, &c->ffb_road, &c->ffb_impacts };
     int *const v = field[which];
     if ((which == TUNE_ENDSTOP || which == TUNE_CURVE || which == TUNE_GAS_ENDSTOP || which == TUNE_BRAKE_ENDSTOP) && (*v < TUNE_MIN[which] || *v > TUNE_MAX[which])) *v = TUNE_NEUTRAL[which];   /* zero-initialised: the whole travel, the device's own curve */
     return v;
@@ -382,7 +382,7 @@ static int pedals_changed(const PortControls *c)
 static int force_changed(const PortControls *c)
 {
     const PortControls d = port_controls_defaults();
-    return c->ffb_strength != d.ffb_strength || c->rumble_strength != d.rumble_strength;
+    return c->ffb_strength != d.ffb_strength || c->rumble_strength != d.rumble_strength || c->ffb_road != d.ffb_road || c->ffb_impacts != d.ffb_impacts;
 }
 
 static int hub_changed(const PortControls *c, int row)
@@ -899,7 +899,7 @@ static void page_defaults(Run *r, const ControlsMenuState *st)
     const PortControls d = port_controls_defaults();
     if (r->page == TUNE_PAGE) c->deadzone = d.deadzone, c->sensitivity = d.sensitivity, c->endstop = d.endstop, c->curve = d.curve, c->speedsteer = d.speedsteer;
     else if (r->page == PEDALS_PAGE) memcpy(c->pedal, d.pedal, sizeof c->pedal);
-    else c->ffb_strength = d.ffb_strength, c->rumble_strength = d.rumble_strength;
+    else c->ffb_strength = d.ffb_strength, c->rumble_strength = d.rumble_strength, c->ffb_road = d.ffb_road, c->ffb_impacts = d.ffb_impacts;
     if (!tuning_changed(c) && !pedals_changed(c) && !force_changed(c) && !buttons_changed(c) && !hotkeys_changed(c)) c->custom = 0;   /* nothing of the player's left: as without a controls.cfg */
     r->redraw = 1;
 }

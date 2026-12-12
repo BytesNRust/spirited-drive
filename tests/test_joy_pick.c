@@ -1,6 +1,7 @@
 /* Which pad the game plays with, over SDL's virtual joysticks: a gamepad is chosen ahead of a plain joystick that SDL lists first (an RGB controller, a
  * wheel, vJoy), and the choice is made again when devices come or go, so a pad plugged in after the start is played with and one unplugged is let go.
  *   test_joy_pick */
+#include "game/sys/port_controls.h"
 #include "game/viewer/drive_joy.h"
 #include "platform/platform.h"
 
@@ -27,11 +28,13 @@ static SDL_JoystickID attach(SDL_JoystickType type, const char *name, int axes, 
 }
 
 static int rumbles;   /* the pad's motors turned on */
+static int motor_low, motor_high;   /* what they were last set to */
 
 static bool SDLCALL on_rumble(void *userdata, Uint16 low, Uint16 high)
 {
     (void)userdata;
     if (low != 0 || high != 0) rumbles++;
+    motor_low = low, motor_high = high;
     return true;
 }
 
@@ -297,6 +300,43 @@ static void test_the_feedback_test_leaves_the_forces_as_the_game_had_them(void)
     settle(generation);
 }
 
+/* Road and Impacts: each scales its own effects on top of the strength, and Test feedback pushes whatever they say */
+static void test_road_and_impacts_scale_their_own_effects(void)
+{
+    enum { FULL = 0xffff, HALF = 0x7fff };
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID pad = attach_rumbling("Rumble Pad");
+    CHECK(pad != 0);
+    settle(generation);
+    const PortControls before = platform_controls_get();
+    PortControls c = port_controls_defaults();
+    c.ffb_road = 50;
+    platform_controls_set(&c);
+    CHECK(platform_forces_open(0));
+    platform_forces_jolt(100, 90, 100);                   /* a kick: in full */
+    CHECK_EQ_INT(motor_low, FULL);
+    platform_forces_vibration(0, 100, 100, 10);           /* the road: half */
+    CHECK_EQ_INT(motor_high, HALF);
+    c.ffb_road = 100, c.ffb_impacts = 50;
+    platform_controls_set(&c);
+    platform_forces_jolt(100, 90, 100);
+    CHECK_EQ_INT(motor_low, HALF);
+    platform_forces_buffeting(100);                       /* a crash's shake is a kick too */
+    CHECK_EQ_INT(motor_low, HALF);
+    platform_forces_vibration(0, 100, 100, 10);
+    CHECK_EQ_INT(motor_high, FULL);
+    platform_forces_close();
+    c.ffb_impacts = 0;
+    rumbles = 0;
+    CHECK_EQ_INT(drive_joy_forces_test(&c, 0), 1);
+    CHECK(rumbles > 0);
+    platform_forces_close();
+    platform_controls_set(&before);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -312,6 +352,7 @@ int main(void)
     test_of_two_joysticks_the_one_with_more_axes_is_first();
     test_the_chosen_device_is_used_and_auto_goes_back();
     test_the_feedback_test_leaves_the_forces_as_the_game_had_them();
+    test_road_and_impacts_scale_their_own_effects();
     SDL_Quit();
     return TEST_REPORT();
 }
