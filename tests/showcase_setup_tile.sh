@@ -29,6 +29,7 @@ player_page="$(click 180 200),$(wait_for screen=showcase)"   # the player's card
 rival_page="$(click 480 170),$(wait_for screen=showcase)"    # the opponent card: the rival's showcase
 over() { printf '300:MOUSE:135:130'; }                           # the pointer on the SETUP tile (VARIANT_LEFT..RIGHT 57..211, TOP..BOTTOM 97..160): the pointer is in both shots
 tile() { click 135 130; }
+blank() { click 320 283; }                               # in Restomod's open panel, between Done and Cancel; elsewhere a blank of the page
 # back PROFILE: to Control Central from the player's page. In Restomod the click opened the Car Setup panel: Escape closes it (mark:setup_panel=closed), a second Escape
 # the showcase; in Stock and Restored the one Escape closes the showcase. Control Central's mark (mark:car=) is logged on its first frame
 back() {
@@ -84,11 +85,12 @@ peek() {
 for profile in ${PROFILES:-restomod stock restored}; do
     case $profile in restomod | stock | restored) ;; *) fail "PROFILES: '$profile' is no profile"; continue ;; esac
     # one session: the player's page, back to Control Central, the rival's page
-    walk $profile "$player_page,$(over),$(shot pl_a),$(tile),$(shot pl_b),$(back $profile),$rival_page,$(over),$(shot rv_a),$(tile),$(shot rv_b)" ||
+    walk $profile "$player_page,$(over),$(shot pl_a),$(tile),$(shot pl_b),$(blank),$(shot pl_c),$(back $profile),$rival_page,$(over),$(shot rv_a),$(tile),$(shot rv_b)" ||
         { fail "$profile: the walk to the player's showcase and the rival's"; continue; }
     # the player's page: in Restomod the tile is there and a click on it opens the panel (the box changes); in Stock and Restored the screen is the original's: no tile, nothing opens
     if [ $profile = restomod ]; then
         differ pl_a pl_b || fail "$profile: a click on the SETUP tile of the player's page opened nothing"
+        differ pl_a pl_c || fail "$profile: a click on blank space inside the panel closed it"
     else
         differ pl_a pl_b && fail "$profile: a click where SETUP was opened a panel on the player's page (the original screen has no tile)"
     fi

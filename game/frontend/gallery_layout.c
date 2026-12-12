@@ -191,10 +191,15 @@ int gallery_setup_choice_step(int x)
 }
 
 /* the SETUP panel (open over the tile and General): its row's number and the side of the value a click at (x, y) is on, -1 for nothing */
+int gallery_setup_inside(int x, int y)
+{
+    return in_rect(x, y, GL_SETUP_X, GL_SETUP_Y, GL_SETUP_W, GL_SETUP_H);
+}
+
 int gallery_setup_hit(int x, int y, int *step)
 {
     *step = 0;
-    if (!in_rect(x, y, GL_SETUP_X, GL_SETUP_Y, GL_SETUP_W, GL_SETUP_H)) return -1;
+    if (!gallery_setup_inside(x, y)) return -1;
     for (int b = GALLERY_SETUP_DONE; b <= GALLERY_SETUP_CANCEL; b++)
         if (in_rect(x, y, gallery_setup_foot_x(b) - GL_SETUP_FOOT_W / 2, GL_SETUP_Y + GL_SETUP_FOOT + GL_SETUP_INK_MID - GL_SETUP_STEP / 2, GL_SETUP_FOOT_W, GL_SETUP_STEP)) return b;
     const int row = gallery_setup_row_at(y);
