@@ -68,7 +68,7 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars, the tuning pages' last group: a label, a track with the dead zone shaded and the end stop marked, a fill to where the stick or pedal is, and what
  * the game reads in words; the fill runs from the track's middle (steering) or left end (a pedal) */
-enum { BAR_TOP = 364, PEDAL_TOP = 350, BAR_PITCH = 46, BAR_H = 22, BAR_OUT = 9, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
+enum { BAR_TOP = 364, PEDAL_TOP = 350, BAR_PITCH = 46, BAR_H = 22, BAR_OUT = 8, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
 static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Gas dead zone", "Gas end stop", "Brake dead zone", "Brake end stop", "Force feedback", "Rumble" };
