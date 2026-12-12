@@ -46,8 +46,6 @@ typedef struct Fake {
     int deadline_next;
     Text drawn[256];
     int drawn_count;
-    int lever;               /* 1: the screen has the gear lever's art (plus_lever); 2: it cannot be read from the CD */
-    int levers, lever_x, lever_y;   /* plus_lever calls and where the knob was last put */
     int panels;              /* plus_panel calls: none on the pages (no panel, no red frame) */
     struct { int x0, y0, x1, y1, style; } panel[64];   /* the first of them */
     int composed;            /* plus_bgnd calls: the clean background is composed */
@@ -203,12 +201,6 @@ static void f_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32
     if (f->panels < 64) f->panel[f->panels].x0 = x0, f->panel[f->panels].y0 = y0, f->panel[f->panels].x1 = x1, f->panel[f->panels].y1 = y1, f->panel[f->panels].style = framed;
     f->panels++;
 }
-static int32_t f_lever(void *ctx, int32_t x, int32_t y)
-{
-    Fake *f = ctx;
-    f->levers++, f->lever_x = x, f->lever_y = y;
-    return f->lever == 1;
-}
 static int32_t f_bgnd(void *ctx, uint8_t pixels[CONTROLS_BGND_W * CONTROLS_BGND_H], uint8_t palette[768])
 {
     Fake *f = ctx;
@@ -302,7 +294,6 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
         .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
         .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces };
-    if (f->lever) o.plus_lever = f_lever;
     return o;
 }
 
@@ -327,7 +318,7 @@ static RawPad with_axis(int a, int v)
     return p;
 }
 
-typedef struct Run { int hide_look_back; int restomod; ControlsPageResult result; PortControls port; Fake fake; int three; int finish; int calibrate; } Run;
+typedef struct Run { int hide_look_back; int restomod; ControlsPageResult result; PortControls port; Fake fake; int three; int finish; } Run;
 
 static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int pad_count)
 {
@@ -335,7 +326,7 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
     int16_t buttons = 0;
     const int16_t pointer_active = 0, net_off = 1;
     const int32_t screen = 1;
-    ControlsPlus plus = { &r->port, r->three, r->hide_look_back, r->restomod, r->calibrate };
+    ControlsPlus plus = { &r->port, r->three, r->hide_look_back, r->restomod };
     int16_t controls[13] = { 0, 0, 0, /* config.dat's keys: Left, Right, Up, Down, A, Z, Space (handbrake), C (camera), H */
                              0x4b00, 0x4d00, 0x4800, 0x5000, 'A', 'Z', ' ', 'C', 'H' };
     const int16_t german = 0;
@@ -1264,7 +1255,7 @@ static void test_the_hub_opens_first(void)
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_CANCEL);                        /* Escape at the hub: the caller puts everything back */
 }
 
-/* the hub in two groups: the keyboard's two rows, the controller's six (Calibrate set apart from Test), Restore all defaults */
+/* the hub in two groups: the keyboard's two rows, the controller's five (the pages apart from Test), Restore all defaults; no Calibrate row */
 static const Text *row_between(const Fake *f, const char *text, int above, int below)
 {
     for (int i = 0; i < f->drawn_count; i++)
@@ -1274,8 +1265,9 @@ static const Text *row_between(const Fake *f, const char *text, int above, int b
 
 static void test_the_hub_is_two_groups(void)
 {
-    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1 };
+    Run r = { .port = port_controls_defaults(), .three = 1 };
     run(&r, KEYS(ESCAPE), PADS(idle()));
+    CHECK(!shown(&r.fake, "Calibrate"));
     int keyboard = -1, controller = -1;
     for (int i = 0; i < r.fake.drawn_count; i++) {
         if (r.fake.drawn[i].kind != HEADER) continue;
@@ -1284,14 +1276,14 @@ static void test_the_hub_is_two_groups(void)
     }
     CHECK(keyboard >= 96 && controller > keyboard);
     const Text *keys = row_between(&r.fake, "Assignments", keyboard, controller), *help = row_between(&r.fake, "Hotkeys", keyboard, controller);
-    const Text *device = row_between(&r.fake, "Device", controller, 420), *test = row_between(&r.fake, "Test", controller, 420), *cal = row_between(&r.fake, "Calibrate", controller, 420);
+    const Text *device = row_between(&r.fake, "Device", controller, 420), *test = row_between(&r.fake, "Test", controller, 420);
     const Text *buttons = row_between(&r.fake, "Assignments", controller, 420), *tune = row_between(&r.fake, "Tuning", controller, 420), *hot = row_between(&r.fake, "Hotkeys", controller, 420);
     const Text *all = row_between(&r.fake, "Restore all defaults", controller, 420);
-    CHECK(keys != NULL && help != NULL && device != NULL && test != NULL && cal != NULL && buttons != NULL && tune != NULL && hot != NULL && all != NULL);
-    if (keys == NULL || help == NULL || device == NULL || test == NULL || cal == NULL || buttons == NULL || tune == NULL || hot == NULL || all == NULL) return;
-    CHECK(keys->y < help->y && device->y < test->y && test->y < cal->y && cal->y < buttons->y && buttons->y < tune->y && tune->y < hot->y && hot->y < all->y);
+    CHECK(keys != NULL && help != NULL && device != NULL && test != NULL && buttons != NULL && tune != NULL && hot != NULL && all != NULL);
+    if (keys == NULL || help == NULL || device == NULL || test == NULL || buttons == NULL || tune == NULL || hot == NULL || all == NULL) return;
+    CHECK(keys->y < help->y && device->y < test->y && test->y < buttons->y && buttons->y < tune->y && tune->y < hot->y && hot->y < all->y);
     CHECK(controller - help->y >= 40);        /* the groups well apart */
-    CHECK(cal->y - test->y >= 32);            /* and Calibrate apart from the line that only reads */
+    CHECK(buttons->y - test->y >= 32);        /* and the pages apart from the line that only reads */
     CHECK(all->y - hot->y >= 48 && all->y + 21 <= 420);
 }
 
@@ -2034,212 +2026,8 @@ static void test_controller_buttons_has_a_defaults_row(void)
     }
 }
 
-
-/* ---- the Calibrate page (port: a wheel's measured axes); its hub row shows only with plus.calibrate_row ---- */
-#define OPEN_CALIBRATE DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-static RawPad wheel(int steer, int gas, int brake)
-{
-    RawPad p;
-    memset(&p, 0, sizeof p);
-    p.axes = 4, p.buttons = 16;
-    p.axis[0] = (int16_t)steer, p.axis[2] = (int16_t)gas, p.axis[3] = (int16_t)brake;
-    return p;
-}
-static RawPad wheel_button(int b)
-{
-    RawPad p = wheel(0, 32767, 32767);
-    p.button[b] = 1;
-    return p;
-}
-static void connected_wheel(Run *r)
-{
-    r->calibrate = 1, r->three = 1, r->finish = 1;
-    r->fake.ndevs = 1;
-    r->fake.devs[0].in_use = 1;
-    snprintf(r->fake.devs[0].guid, sizeof r->fake.devs[0].guid, "%s", "0300aabb");
-    snprintf(r->fake.devs[0].name, sizeof r->fake.devs[0].name, "%s", "Wheel");
-}
-/* rest, lock to lock with both pedals down, centred and released, a button press and release */
-#define SWEEP(b) wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000), wheel(0, 32767, 32767), wheel_button(b), wheel(0, 32767, 32767)
-#define ZEROS 0, 0, 0, 0, 0, 0, 0, 0
-
-static void test_the_calibrate_row_is_hidden_without_the_switch(void)
-{
-    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&r, KEYS(0), PADS(wheel(0, 32767, 32767)));
-    CHECK(!shown(&r.fake, "Calibrate"));
-}
-
-static void test_calibrate_is_dim_and_inert_on_a_gamepad(void)
-{
-    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1 };
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle()));
-    CHECK(shown(&r.fake, "Calibrate"));
-    CHECK(drawn_as(&r.fake, "Calibrate")->style == 4);   /* dim */
-    CHECK(!shown(&r.fake, "Turn the wheel lock to lock."));
-}
-
-/* the chosen wheel unplugged: the one read is another, and the measures and the choice are that one's */
-static void test_calibrate_with_the_chosen_wheel_absent_stores_for_the_one_in_use(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "%s", "0300gone");
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(SWEEP(3)));
-    CHECK(strcmp(r.port.cal_guid, "0300aabb") == 0);
-    CHECK(strcmp(r.port.pad_guid, "0300aabb") == 0);
-}
-
-static void test_calibrate_with_no_device_in_use_among_several_stores_nothing(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    r.fake.devs[0].in_use = 0;
-    add_device(&r, "0300ccdd", "Other", 0);
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(SWEEP(3)));
-    CHECK_EQ_INT(r.port.cal_set, 0);
-    CHECK(r.port.pad_guid[0] == '\0' && r.port.cal_guid[0] == '\0');
-}
-
-/* a gamepad's stick moves the knob of the CD's gear lever picture; nothing is measured */
-static void test_calibrate_on_a_gamepad_moves_the_lever_with_the_stick(void)
-{
-    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 1, .hub_pads = 1 } };
-    RawPad corner = with_axis(0, 32767);
-    corner.axis[1] = -32768;
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), corner));
-    CHECK(drawn_as(&r.fake, "Calibrate")->style != 4);
-    CHECK(!shown(&r.fake, "Turn the wheel lock to lock."));
-    CHECK(r.fake.levers > 0);
-    CHECK_EQ_INT(r.fake.lever_x, 365);
-    CHECK_EQ_INT(r.fake.lever_y, 128);
-    CHECK_EQ_INT(r.port.cal_set, 0);
-}
-
-static void test_a_gamepad_button_leaves_the_lever_and_stores_nothing(void)
-{
-    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 1, .hub_pads = 1 } };
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), with_button(0), idle()));
-    CHECK(shown(&r.fake, "Restore all defaults"));   /* back on the hub */
-    CHECK_EQ_INT(r.port.cal_set, 0);
-    CHECK(r.port.pad_guid[0] == '\0');
-}
-
-/* a wheel swept, then a gamepad in use: the wheel's measures are not the gamepad's */
-static void test_a_gamepad_taking_over_the_page_stores_nothing(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    r.fake.lever = 1;
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000),
-                                              wheel(0, 32767, 32767), idle(), idle(), with_button(0), idle()));
-    CHECK(shown(&r.fake, "Restore all defaults"));
-    CHECK_EQ_INT(r.port.cal_set, 0);
-    CHECK(r.port.pad_guid[0] == '\0' && r.port.cal_guid[0] == '\0');
-}
-
-static void test_a_gamepad_without_the_lever_picture_gets_one_line(void)
-{
-    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 2, .hub_pads = 1 } };
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle()));
-    CHECK(shown(&r.fake, "A gamepad needs no calibration."));
-    CHECK(!shown(&r.fake, "Turn the wheel lock to lock."));
-    CHECK(!shown(&r.fake, "Steering") && !shown(&r.fake, "No wheel connected"));
-}
-
-static void test_calibrate_stores_what_the_wheel_did_when_a_button_is_released(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(SWEEP(3)));
-    CHECK(shown(&r.fake, "Turn the wheel lock to lock."));
-    CHECK(shown(&r.fake, "Steering") && shown(&r.fake, "Throttle") && shown(&r.fake, "Brake"));
-    CHECK(panels_of(&r.fake, PANEL_TRACK) > 0 && panels_of(&r.fake, PANEL_FILL) > 0 && panels_of(&r.fake, PANEL_MARK) > 0);   /* the pedals' fills and marks show on the dark tracks */
-    CHECK_EQ_INT(r.port.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);
-    CHECK_EQ_INT(r.port.cal_steer[0], 12768);
-    CHECK_EQ_INT(r.port.cal_steer[1], 32768);
-    CHECK_EQ_INT(r.port.cal_steer[2], 52768);
-    CHECK_EQ_INT(r.port.cal_gas[0], 65535);
-    CHECK_EQ_INT(r.port.cal_gas[1], 0);
-    CHECK_EQ_INT(r.port.cal_brake[1], 22768);
-    CHECK(strcmp(r.port.cal_guid, "0300aabb") == 0 && strcmp(r.port.pad_guid, "0300aabb") == 0);   /* the device measured is the chosen one */
-    CHECK(strcmp(r.fake.chose_last, "0300aabb") == 0);
-    CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
-}
-
-static void test_escape_discards_the_calibration(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    run(&r, KEYS(OPEN_CALIBRATE, 0, 0, 0, 0, ESCAPE, 0), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000), wheel(0, 32767, 32767)));
-    CHECK_EQ_INT(r.port.cal_set, 0);
-    CHECK(r.port.pad_guid[0] == '\0');
-}
-
-static void test_done_by_enter_stores(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    run(&r, KEYS(OPEN_CALIBRATE, 0, 0, 0, 0, ENTER, 0), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000), wheel(0, 32767, 32767)));
-    CHECK_EQ_INT(r.port.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);
-}
-
-/* the wheel's cancel button arrives as Escape while it is held: it stores like any button */
-static void test_a_wheel_button_that_reads_as_escape_stores(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    run(&r, KEYS(OPEN_CALIBRATE, 0, 0, 0, 0, ESCAPE, 0, 0, 0), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000), wheel(0, 32767, 32767), wheel_button(1), wheel_button(1), wheel(0, 32767, 32767)));
-    CHECK_EQ_INT(r.port.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);
-}
-
-/* a button held since before the page opened (the one that opened it) ends nothing */
-static void test_a_button_held_on_entry_does_not_end_calibration(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    RawPad held = wheel(0, 32767, 32767);
-    held.button[0] = 1;
-    run(&r, KEYS(OPEN_CALIBRATE, ZEROS, ESCAPE, 0), PADS(wheel(0, 32767, 32767), held, held, held));
-    CHECK_EQ_INT(r.port.cal_set, 0);
-    CHECK(shown(&r.fake, "Turn the wheel lock to lock."));
-}
-
-static void test_the_arrows_do_not_move_to_cancel(void)
-{
-    Run r = { .port = port_controls_defaults() };
-    connected_wheel(&r);
-    run(&r, KEYS(OPEN_CALIBRATE, 0, 0, 0, 0, RIGHT, 0, ENTER, 0), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000), wheel(0, 32767, 32767)));
-    CHECK_EQ_INT(r.port.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);   /* Enter was Done still */
-}
-
-static void test_restore_all_clears_a_calibration_and_tuning_defaults_keep_it(void)
-{
-    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    r.port.cal_set = CAL_GAS, r.port.cal_gas[0] = 100, r.port.cal_gas[1] = 5000, r.port.deadzone = 15, r.port.custom = 1;
-    run(&r, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
-    CHECK_EQ_INT(r.port.deadzone, 0);
-    CHECK_EQ_INT(r.port.cal_set, CAL_GAS);
-    CHECK_EQ_INT(r.port.cal_gas[1], 5000);
-}
-
 int main(void)
 {
-    test_the_calibrate_row_is_hidden_without_the_switch();
-    test_calibrate_is_dim_and_inert_on_a_gamepad();
-    test_calibrate_with_the_chosen_wheel_absent_stores_for_the_one_in_use();
-    test_calibrate_with_no_device_in_use_among_several_stores_nothing();
-    test_calibrate_on_a_gamepad_moves_the_lever_with_the_stick();
-    test_a_gamepad_button_leaves_the_lever_and_stores_nothing();
-    test_a_gamepad_taking_over_the_page_stores_nothing();
-    test_a_gamepad_without_the_lever_picture_gets_one_line();
-    test_calibrate_stores_what_the_wheel_did_when_a_button_is_released();
-    test_escape_discards_the_calibration();
-    test_done_by_enter_stores();
-    test_a_wheel_button_that_reads_as_escape_stores();
-    test_a_button_held_on_entry_does_not_end_calibration();
-    test_the_arrows_do_not_move_to_cancel();
-    test_restore_all_clears_a_calibration_and_tuning_defaults_keep_it();
     test_the_hub_opens_first();
     test_the_hub_is_two_groups();
     test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();

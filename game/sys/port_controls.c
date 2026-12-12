@@ -141,21 +141,6 @@ static int parse_scancode(const char *value, int *out)
     return 1;
 }
 
-/* "a,b" or "a,b,c", 0..65535 each: three must rise (lowest < middle < highest), two must differ; 1 and taken when good */
-static int parse_measure(const char *value, int *out, int count)
-{
-    long v[3];
-    const char *at = value;
-    for (int i = 0; i < count; i++) {
-        if (i > 0 && *at++ != ',') return 0;
-        if (!parse_number(&at, 0, 65535, &v[i])) return 0;
-    }
-    if (*at != '\0') return 0;
-    if (count == 3 ? !(v[0] < v[1] && v[1] < v[2]) : v[0] == v[1]) return 0;
-    for (int i = 0; i < count; i++) out[i] = (int)v[i];
-    return 1;
-}
-
 static int apply_number(int *field, const char *value, long min, long max)   /* 1: the value was good and taken */
 {
     long n;
@@ -218,15 +203,6 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
         else if (strcmp(what, "linearity") == 0) apply_number(&t->linearity, value, LINEARITY_MIN, LINEARITY_MAX);
         else if (strcmp(what, "invert") == 0) apply_number(&t->invert, value, 0, 1);
     }
-    else if (strcmp(key, "cal_guid") == 0) {
-        size_t n = strlen(value);
-        int ok = n < PAD_GUID_SIZE;
-        for (size_t i = 0; ok && i < n; i++) ok = (value[i] >= '0' && value[i] <= '9') || (value[i] >= 'a' && value[i] <= 'f') || (value[i] >= 'A' && value[i] <= 'F');
-        if (ok) memcpy(c->cal_guid, value, n + 1);
-    }
-    else if (strcmp(key, "cal_steer") == 0) { if (parse_measure(value, c->cal_steer, 3)) c->cal_set |= CAL_STEER; }
-    else if (strcmp(key, "cal_gas") == 0) { if (parse_measure(value, c->cal_gas, 2)) c->cal_set |= CAL_GAS; }
-    else if (strcmp(key, "cal_brake") == 0) { if (parse_measure(value, c->cal_brake, 2)) c->cal_set |= CAL_BRAKE; }
     else if (strcmp(key, "endstop") == 0) apply_number(&c->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
     else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
@@ -377,23 +353,6 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
                                k == PEDAL_GAS ? "gas" : "brake", t->endstop >= ENDSTOP_MIN && t->endstop <= ENDSTOP_MAX ? t->endstop : ENDSTOP_MAX,
                                k == PEDAL_GAS ? "gas" : "brake", t->linearity >= LINEARITY_MIN && t->linearity <= LINEARITY_MAX ? t->linearity : LINEARITY_MIN,
                                k == PEDAL_GAS ? "gas" : "brake", t->invert == 1);
-        if (m < 0 || (size_t)m >= size - used) return 0;
-        used += (size_t)m;
-    }
-    if (c->cal_set != 0) {   /* only a calibrated wheel writes them: a file of before stays as it was */
-        int m = snprintf(out + used, size - used, "cal_guid=%s\n", c->cal_guid);
-        if (m < 0 || (size_t)m >= size - used) return 0;
-        used += (size_t)m;
-        if (c->cal_set & CAL_STEER) m = snprintf(out + used, size - used, "cal_steer=%d,%d,%d\n", c->cal_steer[0], c->cal_steer[1], c->cal_steer[2]);
-        else m = 0;
-        if (m < 0 || (size_t)m >= size - used) return 0;
-        used += (size_t)m;
-        if (c->cal_set & CAL_GAS) m = snprintf(out + used, size - used, "cal_gas=%d,%d\n", c->cal_gas[0], c->cal_gas[1]);
-        else m = 0;
-        if (m < 0 || (size_t)m >= size - used) return 0;
-        used += (size_t)m;
-        if (c->cal_set & CAL_BRAKE) m = snprintf(out + used, size - used, "cal_brake=%d,%d\n", c->cal_brake[0], c->cal_brake[1]);
-        else m = 0;
         if (m < 0 || (size_t)m >= size - used) return 0;
         used += (size_t)m;
     }

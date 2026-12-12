@@ -57,9 +57,6 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->endstop, b->endstop);
     CHECK_EQ_INT(a->curve, b->curve);
     CHECK_EQ_INT(a->speedsteer, b->speedsteer);
-    CHECK_EQ_INT(a->cal_set, b->cal_set);
-    CHECK(strcmp(a->cal_guid, b->cal_guid) == 0);
-    CHECK(memcmp(a->cal_steer, b->cal_steer, sizeof a->cal_steer) == 0 && memcmp(a->cal_gas, b->cal_gas, sizeof a->cal_gas) == 0 && memcmp(a->cal_brake, b->cal_brake, sizeof a->cal_brake) == 0);
     for (int k = 0; k < PEDAL_COUNT; k++) {
         CHECK_EQ_INT(a->pedal[k].deadzone, b->pedal[k].deadzone);
         CHECK_EQ_INT(a->pedal[k].endstop, b->pedal[k].endstop);
@@ -199,25 +196,6 @@ static void test_a_whole_steering_axis_loads_as_two_halves(void)
     const size_t n = port_controls_format(&c, out, sizeof out);
     const PortControls back = port_controls_parse(out, n);
     check_same(&back, &c);
-}
-
-static void test_a_calibration_round_trips_and_a_bad_one_is_ignored(void)
-{
-    PortControls c = port_controls_defaults();
-    c.cal_set = CAL_STEER | CAL_GAS | CAL_BRAKE;
-    snprintf(c.cal_guid, sizeof c.cal_guid, "%s", "0300c0f1d00400");
-    c.cal_steer[0] = 1000, c.cal_steer[1] = 33000, c.cal_steer[2] = 65000;
-    c.cal_gas[0] = 20000, c.cal_gas[1] = 60000;
-    c.cal_brake[0] = 61000, c.cal_brake[1] = 3000;   /* a pedal may run either way */
-    char text[4096];
-    const size_t n = port_controls_format(&c, text, sizeof text);
-    CHECK(n > 0);
-    const PortControls back = port_controls_parse(text, n);
-    check_same(&back, &c);
-    CHECK_EQ_INT(back.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);
-    const PortControls none = port_controls_defaults();   /* not calibrated: nothing written, as before */
-    char plain[4096];
-    CHECK(port_controls_format(&none, plain, sizeof plain) > 0 && strstr(plain, "cal_") == NULL);
 }
 
 /* port: a controls.cfg from before the steering curve: its preset and linearity lines become a curve */
@@ -516,7 +494,6 @@ int main(void)
     test_parse_text();
     test_rumble_strength_in_the_file();
     test_a_whole_steering_axis_loads_as_two_halves();
-    test_a_calibration_round_trips_and_a_bad_one_is_ignored();
     test_a_preset_of_before_becomes_a_curve();
     test_bad_lines_keep_the_default();
     test_empty_value_clears();

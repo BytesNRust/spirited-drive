@@ -19,7 +19,7 @@ enum { BAR_STEER, BAR_GAS, BAR_BRAKE, BAR_COUNT };
 /* what the game would read from `raw` through the bindings (dead zone and sensitivity applied): steering -100 (left)
  * to 100 (right), a pedal 0 (released) to 100 (down); 0 with no pad */
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar);
-/* the same with no tuning: the stick's or pedal's own travel through the bindings and the calibration */
+/* the same with no tuning: the stick's or pedal's own travel through the bindings */
 int controls_plus_travel(const PortControls *c, const RawPad *raw, int bar);
 
 /* a tuning value one step (5) up (1) or down (-1), kept within its range (no wrap); 1 when it moved */

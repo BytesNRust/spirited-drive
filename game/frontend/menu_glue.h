@@ -66,8 +66,6 @@ void glue_plus_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int3
  * EXTRAS screens. The second composes it into the caller's buffers, the first puts it on with its palette. */
 int32_t glue_own_bgnd(uint8_t pixels[640 * 480], uint8_t palette[768]);
 int32_t glue_own_bgnd_shape(void *ctx, const uint8_t pixels[640 * 480], const uint8_t palette[768]);
-/* the Calibrate page's gear lever (lever_art.h) with its knob's top left at (x, y), in that background's colours; 0 when it cannot be drawn */
-int32_t glue_own_lever(void *ctx, int32_t x, int32_t y);
 /* port (central_glue.c): the same draw as glue_plus_text, over the clean background the caller just composes -- the
  * Graphics screen's, and now the EXTRAS screen's. It puts that background back under the letters before writing them,
  * so a word the pointer moved past does not keep its old edges. */
