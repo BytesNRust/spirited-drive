@@ -29,8 +29,11 @@ void package_items(App *a, bool track)
     const bool building = track ? (app_install_busy(a) || car_race_installing(&a->race)) : (app_car_building(a) || app_install_busy(a));
     const char *zip_why = track ? "The game is installing a package: Zip waits for it to finish."
                                 : app_car_building(a) ? "The car is being built" : "The game is installing a package: Zip waits for it to finish.";
-    const char *zip_tip = track ? nullptr : "Make the car from this project's files: build/piece and build/<id>.zip (save what you changed first)";
-    if (deliver_item("Zip", track ? "track_build" : "build", !building, zip_why, zip_tip)) app_build(a);
+    const char *zip_tip = track ? nullptr : "A table of what the zip holds and where each file comes from, then Write zip: build/<id>.zip (save what you changed first)";
+    if (deliver_item("Zip", track ? "track_build" : "build", !building, zip_why, zip_tip)) {
+        if (track) app_build(a);
+        else app_zip_ask(a);   // a car's zip holds files made from the CD's: the table of them comes first
+    }
     const char *install_why = track ? (a->zip[0] == '\0' ? "Build first: Install puts the package Build makes in the game's player folder."
                                        : app_install_busy(a) ? "The game is already installing a package."
                                        : car_race_busy(&a->race) ? "A drive is running: Install waits for it to end." : nullptr)

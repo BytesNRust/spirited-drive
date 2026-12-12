@@ -18,7 +18,8 @@ static void *build_thread(void *arg)
     ExchangeError err;
     memset(&err, 0, sizeof err);
     const int checked = car_kit_check(job->kit, &job->list);   /* a build checks first: its findings do not stop it (a model that does not build says so, and the build then says why) */
-    const int ok = job->check ? checked || (exchange_fail(&err, "out of memory"), 0) : car_kit_build_dir(job->kit, 0, &err);
+    const int ok = job->check ? checked || (exchange_fail(&err, "out of memory"), 0) :
+        job->files_only ? car_kit_build_files(job->kit, &err) : car_kit_build_dir(job->kit, 0, &err);
     job->check_ok = checked;    pthread_mutex_lock(&job->lock);
     job->ok = ok;
     snprintf(job->why, sizeof job->why, "%s", ok ? "" : err.message);
@@ -27,7 +28,7 @@ static void *build_thread(void *arg)
     return NULL;
 }
 
-static int start(CarBuildJob *job, const char *kit, int check, char *why, size_t why_cap)
+static int start(CarBuildJob *job, const char *kit, int check, int files_only, char *why, size_t why_cap)
 {
     if (job->started) {
         snprintf(why, why_cap, "a build runs already");
@@ -43,6 +44,7 @@ static int start(CarBuildJob *job, const char *kit, int check, char *why, size_t
     }
     job->done = job->ok = 0;
     job->check = check;
+    job->files_only = files_only;
     car_check_free(&job->list);
     job->checked = job->check_ok = 0;
     job->why[0] = '\0';
@@ -59,12 +61,17 @@ static int start(CarBuildJob *job, const char *kit, int check, char *why, size_t
 
 int car_build_job_start(CarBuildJob *job, const char *kit, char *why, size_t why_cap)
 {
-    return start(job, kit, 0, why, why_cap);
+    return start(job, kit, 0, 0, why, why_cap);
+}
+
+int car_build_job_start_files(CarBuildJob *job, const char *kit, char *why, size_t why_cap)
+{
+    return start(job, kit, 0, 1, why, why_cap);
 }
 
 int car_build_job_start_check(CarBuildJob *job, const char *kit, char *why, size_t why_cap)
 {
-    return start(job, kit, 1, why, why_cap);
+    return start(job, kit, 1, 0, why, why_cap);
 }
 
 int car_build_job_busy(const CarBuildJob *job)

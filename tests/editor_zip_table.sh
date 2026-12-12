@@ -1,0 +1,42 @@
+#!/bin/sh
+# Deliver > Zip of a kit car, headless: the table of what the zip will hold (each file the player's own, the CD's as it is, or a CD file changed) comes up before any zip
+# is written, Write zip then writes it, and a CD file the CD does not have blocks it. Needs the player's game files (original/): skipped without them.
+# usage: editor_zip_table.sh EDITOR REPO
+. "$(dirname "$0")/editor_headless_common.sh"
+repo=$2
+[ -f "$repo/original/SIMDATA/CARFAMS/TSUPRA.CFM" ] || { echo "skip: no original/"; exit 77; }
+ws="$work/ws"
+mkdir -p "$ws"
+run() { "$editor" --workspace "$ws" --user "$work/u" --cd "${CD:-$repo/original}" --port-data "$repo/data" "$@"; }
+
+out=$(run --frames 10 --steps new-car:0 2>&1) || fail "New car: $out"
+kit="$ws/cars/car-supra"
+rm -f "$kit/build/"*.zip
+
+out=$(run --frames 10 "$kit" --steps zip-ask,print-zip 2>&1) || fail "Zip asked: $out"
+for f in SIMDATA/CARFAMS/CARSUPRA.CFM SIMDATA/CARFAMS/CARSUPRA.PDN SIMDATA/CARSPECS/CARSUPRA.PBS; do
+    echo "$out" | grep -qE "^zip file: $f (cd|patched) " || fail "$f is not named as the CD's: $(echo "$out" | grep '^zip')"
+done
+echo "$out" | grep -q '^zip file: card.png own ' || fail "card.png is not the player's own: $(echo "$out" | grep '^zip')"
+echo "$out" | grep -q '^zip file: mod.ini own ' || fail "mod.ini is not the player's own: $(echo "$out" | grep '^zip')"
+ls "$kit/build/"*.zip >/dev/null 2>&1 && fail "a zip was written before the table was accepted"
+[ -s "$kit/studio/cd_hashes.ini" ] || fail "the CD's hashes were not kept"
+
+out=$(run --frames 10 "$kit" --steps zip-ask,zip-write 2>&1) || fail "Write zip: $out"
+ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Write zip: $out"
+
+# the player's own path: Deliver > Zip brings the table up, its Write zip button writes the zip
+rm -f "$kit/build/"*.zip
+out=$(run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,zip-wait,ui-click:zip_write,zip-wait 2>&1) || fail "Deliver > Zip in the window: $out"
+ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip and Write zip: $out"
+
+# a CD without one of the files the car starts from: the table says so, no zip
+mkdir -p "$work/part" && cp -R "$repo/original/." "$work/part/" && rm "$work/part/SIMDATA/CARSPECS/TSUPRA.PBS"
+rm -f "$kit/build/"*.zip
+out=$(CD="$work/part" run --frames 10 "$kit" --steps zip-ask,print-zip,zip-write 2>&1) || fail "Zip with a CD that lacks a file: $out"
+echo "$out" | grep -q '^zip file: SIMDATA/CARSPECS/CARSUPRA.PBS missing ' || fail "the missing CD file is not named: $(echo "$out" | grep '^zip')"
+echo "$out" | grep -q '^zip-write: .*not on the CD' || fail "Write zip was not refused: $out"
+ls "$kit/build/"*.zip >/dev/null 2>&1 && fail "a zip was written with a CD file missing"
+
+[ "$failures" = 0 ] || exit 1
+echo "ok: the zip's table, Write zip and a CD that lacks a file"

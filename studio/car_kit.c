@@ -212,7 +212,7 @@ static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *
 }
 
 /* build/piece/ written again from `files` and zipped as build/<id>.zip (mod pack: validated, the installation's own check); for an original's stem only build/piece/ */
-static int write_build(const char *kit, const ModInfo *info, const FileSet *files, int verbose, ExchangeError *err)
+static int write_build(const char *kit, const ModInfo *info, const FileSet *files, int pack_it, int verbose, ExchangeError *err)
 {
     const int original = car_piece_stem_is_original(info->stem);   /* an exported original: its car file for the Preview, and no package (nothing to validate or install) */
     char dir[PATH_MAX], zip[PATH_MAX];
@@ -224,13 +224,14 @@ static int write_build(const char *kit, const ModInfo *info, const FileSet *file
         if (verbose) printf("built %s: the car's files only, an original car has no package\n", dir);
         return 1;
     }
+    if (!pack_it) return 1;
     char *pack[] = { "mod", "pack", dir, zip, "--force" };
     if (!mod_command(5, pack, err)) return 0;
     if (verbose) printf("built %s and %s\n", dir, zip);
     return 1;
 }
 
-int car_kit_build_dir(const char *kit, int verbose, ExchangeError *err)
+static int build_dir(const char *kit, int pack_it, int verbose, ExchangeError *err)
 {
     char obj[PATH_MAX], old[PATH_MAX];
     joined(obj, sizeof obj, kit, car_kit_path(CAR_KIT_SRC_NEAR_OBJ));
@@ -248,13 +249,23 @@ int car_kit_build_dir(const char *kit, int verbose, ExchangeError *err)
     memset(&built, 0, sizeof built);
     FileSet files;
     fileset_init(&files);
-    int ok = read_flat(kit, &flat, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, verbose, err);
+    int ok = read_flat(kit, &flat, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
     for (int l = 0; ok && verbose && l < CAR_KIT_LEVELS; ++l)
         if (built.bank_stats[l].reassigned > 0) printf("%s: %u pixels moved to the nearest palette colour\n", car_kit_path(l == 0 ? CAR_KIT_NEAR_BANK : CAR_KIT_FAR_BANK), built.bank_stats[l].reassigned);
     fileset_free(&files);
     car_kit_built_free(&built);
     car_kit_flat_free(&flat);
     return ok;
+}
+
+int car_kit_build_dir(const char *kit, int verbose, ExchangeError *err)
+{
+    return build_dir(kit, 1, verbose, err);
+}
+
+int car_kit_build_files(const char *kit, ExchangeError *err)
+{
+    return build_dir(kit, 0, 0, err);
 }
 
 int car_build_command(int argc, char **argv, ExchangeError *err)

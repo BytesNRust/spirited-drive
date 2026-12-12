@@ -16,6 +16,7 @@ typedef struct {
     int done;                  /* a build ran and was told by car_build_job_poll */
     int ok;
     int check;                 /* the job that ran or runs is the kit's check (studio/car_kit_check.h) alone; a build checks the kit first too */
+    int files_only;            /* a build that stops at build/piece: no zip (the table of Deliver > Zip comes first) */
     int check_ok;              /* the check of a build ran (out of memory is the only way it does not) */
     CarCheckList list;         /* the findings of the last check or build; checked says there are some to show, even none */
     int checked;
@@ -29,6 +30,8 @@ typedef struct {
 void car_build_job_init(CarBuildJob *job);
 /* starts the build of `kit`; 0 with `why` when one is running already or the thread could not start */
 int car_build_job_start(CarBuildJob *job, const char *kit, char *why, size_t why_cap);
+/* the same, without the zip (studio/car_kit.h car_kit_build_files) */
+int car_build_job_start_files(CarBuildJob *job, const char *kit, char *why, size_t why_cap);
 /* starts the check of `kit` in the same thread: the findings are in `list` when it ends; `ok` is 0 only when it could not run */
 int car_build_job_start_check(CarBuildJob *job, const char *kit, char *why, size_t why_cap);
 /* every frame: 1 while it runs; when it ends it is joined and `done`, `ok` and `why` are told once (the next call returns 0 and changes nothing) */

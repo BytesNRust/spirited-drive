@@ -252,6 +252,7 @@ int app_export_car(App *a, const char *parent)
 
 void app_free(App *a)
 {
+    app_zip_close(a);
     app_light_free(a);
     car_race_free(&a->race);
     sheet_free(&a->sheet);
@@ -522,7 +523,8 @@ int app_car_build_poll(App *a)
         else snprintf(a->status, sizeof a->status, "checked: %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         return 0;
     }
-    if (a->car_build.ok) {
+    if (a->car_build.files_only) app_zip_files_built(a);
+    else if (a->car_build.ok) {
         const size_t errors = car_check_count(&a->car_build.list, CAR_CHECK_ERROR), warnings = car_check_count(&a->car_build.list, CAR_CHECK_WARNING);
         snprintf(a->status, sizeof a->status, "built the car: build/piece and the zip are made again");
         if (errors + warnings > 0)
@@ -720,13 +722,13 @@ int app_car_is_original(const App *a)
 }
 
 /* Build on a kit: car build's work, in a thread; app_car_build_poll tells its end. The sources are read from disk, so what is not saved is saved first */
-static int build_car(App *a)
+static int build_car(App *a, int files_only)
 {
     char why[APP_MSG];
     if (car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "build: an original car is the game's own: it has no package to build (its car file is made for the Preview when it opens); Install does not take it either"), 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
     if (car_edit_modified(&a->edit)) return set_status(a, "build: mod.ini has changes that are not saved: save them first"), 0;
-    if (!car_build_job_start(&a->car_build, a->car.root, why, sizeof why)) {
+    if (!(files_only ? car_build_job_start_files : car_build_job_start)(&a->car_build, a->car.root, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "build: %s", why);
         return 0;
     }
@@ -744,10 +746,15 @@ int app_check(App *a)
     return 1;
 }
 
+int app_build_files(App *a)
+{
+    return car_kit_open(a) && build_car(a, 1);
+}
+
 int app_build(App *a)
 {
     char why[APP_MSG], zip[APP_PATH];
-    if (car_kit_open(a)) return build_car(a);
+    if (car_kit_open(a)) return build_car(a, 0);
     if (!track_open(a)) return 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
     if (!build_project(a->dir, &a->project, &a->trace, zip, sizeof zip, why, sizeof why)) {
