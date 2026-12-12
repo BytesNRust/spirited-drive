@@ -1095,6 +1095,7 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
         target_link_libraries(tnfs-launcher PRIVATE m)
     endif()
     target_compile_options(tnfs-launcher PRIVATE ${TNFS_WARNINGS})
+    target_compile_definitions(tnfs-launcher PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # installed.c: a development build takes ./original as the CD, as the game does
     if(NOT MSVC)
         target_compile_options(tnfs-launcher PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
     endif()
