@@ -303,7 +303,8 @@ static void pad_apply(uint32_t now)
 /* the full screen chord's press, as the system sends it: the event loop takes it as a player's */
 static void fullscreen_push(ScriptEvent *e)
 {
-    SDL_Event key = { 0 };
+    SDL_Event key;
+    SDL_zero(key);   /* the whole union: { 0 } leaves the other members' bytes as they were (GCC) */
     key.type = SDL_EVENT_KEY_DOWN, key.key.down = true;
 #if defined(__APPLE__)
     key.key.scancode = SDL_SCANCODE_F, key.key.mod = SDL_KMOD_LGUI | SDL_KMOD_LCTRL;
