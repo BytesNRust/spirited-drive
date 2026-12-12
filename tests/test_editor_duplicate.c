@@ -1,0 +1,146 @@
+/* A Library Duplicate (editor/duplicate.h): a track or a car kit copied beside itself under its own id (a car also under its own stem), without what the build and a Check or a
+ * test drive left; what cannot be duplicated is refused and nothing is left behind. */
+#include "duplicate.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int failures = 0;
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+
+static char root[512];
+
+static const char *at(const char *rel)
+{
+    static char path[8][1024];
+    static int i = 0;
+    i = (i + 1) % 8;
+    snprintf(path[i], sizeof path[i], "%s/%s", root, rel);
+    return path[i];
+}
+
+static void put(const char *rel, const char *text)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s", at(rel));
+    for (char *c = path + strlen(root) + 1; *c != '\0'; ++c)
+        if (*c == '/') *c = '\0', mkdir(path, 0700), *c = '/';
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) { perror(path); exit(1); }
+    fputs(text, f);
+    fclose(f);
+}
+
+static const char *text(const char *rel)
+{
+    static char t[2048];
+    t[0] = '\0';
+    FILE *f = fopen(at(rel), "rb");
+    if (f == NULL) return t;
+    t[fread(t, 1, sizeof t - 1, f)] = '\0';
+    fclose(f);
+    return t;
+}
+
+static int there(const char *rel)
+{
+    struct stat st;
+    return lstat(at(rel), &st) == 0;
+}
+
+static void a_track(void)
+{
+    const char *ini = "# a comment\nid=road-9\nname=Coast road\nstem=EDIT\nedge=sand\n";
+    put("tracks/road-9/project.ini", ini);
+    put("tracks/road-9/trace.json", "[1,2]");
+    put("tracks/road-9/art/GENERIC.FAM", "fam");
+    put("tracks/road-9/build/road-9.zip", "zip");
+    put("tracks/road-9/studio/check.ini", "problems=0\n");
+    put("tracks/road-9/studio/state.ini", "tested=1\n");
+    put("tracks/road-9/studio/origin.ini", "origin=clone\nbase=CL1\n");
+
+    char made[1024], why[200] = "";
+    CHECK(project_duplicate(at("tracks/road-9"), made, sizeof made, why, sizeof why));
+    CHECK(strcmp(made, at("tracks/road-9-copy")) == 0);
+    CHECK(strcmp(text("tracks/road-9-copy/project.ini"), "# a comment\nid=road-9-copy\nname=Coast road (copy)\nstem=EDIT\nedge=sand\n") == 0);
+    CHECK(strcmp(text("tracks/road-9-copy/trace.json"), "[1,2]") == 0);
+    CHECK(strcmp(text("tracks/road-9-copy/art/GENERIC.FAM"), "fam") == 0);
+    CHECK(there("tracks/road-9-copy/studio/origin.ini"));
+    CHECK(!there("tracks/road-9-copy/build"));
+    CHECK(!there("tracks/road-9-copy/studio/check.ini"));
+    CHECK(!there("tracks/road-9-copy/studio/state.ini"));
+    CHECK(strcmp(text("tracks/road-9/project.ini"), ini) == 0);
+
+    CHECK(project_duplicate(at("tracks/road-9"), made, sizeof made, why, sizeof why));
+    CHECK(strcmp(made, at("tracks/road-9-copy2")) == 0);
+    CHECK(strstr(text("tracks/road-9-copy2/project.ini"), "id=road-9-copy2\n") != NULL);
+}
+
+static void a_car_kit(void)
+{
+    put("cars/my-car/mod.ini", "id=my-car\nname=My car\ntype=car\nstem=MYCAR\nsound_from=viper\n");
+    put("cars/my-car/card.png", "png");
+    put("cars/my-car/model/near/bank/entries.tsv", "e");
+    put("cars/my-car/build/piece/mod.ini", "x");
+
+    char made[1024], why[200] = "";
+    CHECK(project_duplicate(at("cars/my-car"), made, sizeof made, why, sizeof why));
+    CHECK(strcmp(made, at("cars/my-car-copy")) == 0);
+    const char *ini = text("cars/my-car-copy/mod.ini");
+    CHECK(strstr(ini, "id=my-car-copy\n") != NULL);
+    CHECK(strstr(ini, "name=My car (copy)\n") != NULL);
+    CHECK(strstr(ini, "sound_from=viper\n") != NULL);
+    CHECK(strstr(ini, "stem=") != NULL && strstr(ini, "stem=MYCAR\n") == NULL);   /* two cars of one stem would be one car to the game */
+    CHECK(there("cars/my-car-copy/card.png"));
+    CHECK(there("cars/my-car-copy/model/near/bank/entries.tsv"));
+    CHECK(!there("cars/my-car-copy/build"));
+}
+
+/* the folder's name stays an id: cut to the 32 an id may be */
+static void a_long_id(void)
+{
+    put("tracks/a-very-long-track-name-of-31ch/project.ini", "id=a-very-long-track-name-of-31ch\n");
+    char made[1024], why[200] = "";
+    CHECK(project_duplicate(at("tracks/a-very-long-track-name-of-31ch"), made, sizeof made, why, sizeof why));
+    CHECK(strcmp(made, at("tracks/a-very-long-track-name-of-3-copy")) == 0);
+    CHECK(strstr(text("tracks/a-very-long-track-name-of-3-copy/project.ini"), "name=a-very-long-track-name-of-31ch (copy)\n") != NULL);
+}
+
+static void refused(void)
+{
+    char made[1024], why[200];
+    put("tracks/CL1/original.ini", "stem=CL1\n");   /* an original's track replaces it: a second one would replace it too */
+    put("tracks/CL1/project.ini", "id=cl1\n");
+    why[0] = '\0';
+    CHECK(!project_duplicate(at("tracks/CL1"), made, sizeof made, why, sizeof why));
+    CHECK(why[0] != '\0');
+    CHECK(!there("tracks/CL1-copy"));
+
+    put("cars/old-piece/mod.ini", "id=old-piece\nstem=OLD\n");
+    put("cars/old-piece/SIMDATA/CARFAMS/OLD.CFM", "c");   /* a piece, not a kit: its files carry the stem in their names */
+    why[0] = '\0';
+    CHECK(!project_duplicate(at("cars/old-piece"), made, sizeof made, why, sizeof why));
+    CHECK(why[0] != '\0');
+    CHECK(!there("cars/old-piece-copy"));
+
+    why[0] = '\0';
+    CHECK(!project_duplicate(at("cars/nothing"), made, sizeof made, why, sizeof why));
+    CHECK(why[0] != '\0');
+}
+
+int main(void)
+{
+    snprintf(root, sizeof root, "%s/sd-dup-XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
+    if (mkdtemp(root) == NULL) { perror("mkdtemp"); return 1; }
+    a_track();
+    a_car_kit();
+    a_long_id();
+    refused();
+    char rm[640];
+    snprintf(rm, sizeof rm, "rm -rf '%s'", root);
+    if (system(rm) != 0) fprintf(stderr, "left behind: %s\n", root);
+    return failures != 0;
+}

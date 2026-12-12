@@ -98,4 +98,18 @@ for car in plain broken; do
     grep -q "ui-rect:library_thumb_$car: no such widget drawn" "$work/log" || fail "$car: the run did not end at the missing picture: $(tail -3 "$work/log")"
 done
 
+# Duplicate copies a track or a car kit beside itself and the copy has its row; a Retouch has no Duplicate; what cannot be copied says why
+dup() { "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+dup "ui-click:library_row_$second,patience:10,ui-click:library_duplicate,patience:10,ui-rect:library_row_$second-copy" || fail "Duplicate of a track made no row: $(tail -3 "$work/log")"
+grep -q "^id=$second-copy" "$ws/tracks/$second-copy/project.ini" || fail "the copy does not carry its own id: $(cat "$ws/tracks/$second-copy/project.ini" 2>&1)"
+mkdir -p "$ws/cars/kitcar/model" "$ws/cars/piececar/SIMDATA"
+printf 'id=kitcar\nname=Kit car\ntype=car\nstem=KITCAR\n' >"$ws/cars/kitcar/mod.ini"
+printf 'id=piececar\nname=Piece car\ntype=car\nstem=PIECE\n' >"$ws/cars/piececar/mod.ini"
+dup "ui-click:library_row_kitcar,patience:10,ui-click:library_duplicate,patience:10,ui-rect:library_row_kitcar-copy" || fail "Duplicate of a car made no row: $(tail -3 "$work/log")"
+grep -q "^stem=KITCARCO" "$ws/cars/kitcar-copy/mod.ini" || fail "the copy has no stem of its own: $(cat "$ws/cars/kitcar-copy/mod.ini" 2>&1)"
+dup "ui-click:library_row_piececar,patience:10,ui-click:library_duplicate,patience:10,ui-rect:library_duplicate_why" || fail "a car that cannot be copied says nothing: $(tail -3 "$work/log")"
+[ -e "$ws/cars/piececar-copy" ] && fail "a refused Duplicate left a folder"
+dup "ui-click:library_row_retouched,patience:10,ui-rect:library_duplicate" && fail "a Retouch offers Duplicate"
+grep -q "ui-rect:library_duplicate: no such widget drawn" "$work/log" || fail "the Retouch's run did not end at the missing Duplicate: $(tail -3 "$work/log")"
+
 exit $failures
