@@ -33,6 +33,9 @@ grep -q 'own=0 car=0 own=0 .*tested=0' "$work/log" || fail "another pick still s
 studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-pick:1,0,0,0,drive-print || fail "Drive, pick back: $(cat "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 .*tested=1' "$work/log" || fail "picking the Tested build back lost the flag: $(grep '^drive choice' "$work/log")"
 
+studio "$track" --game "$work/gone" --cd "$orig" --frames 2 --steps drive-open,drive-pick:1,0,0,0,drive-start || true
+grep -q '^drive: Settings opened' "$work/log" || fail "a Drive with no game did not ask where it is: $(grep '^drive' "$work/log")"
+
 studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-start || true
 grep -q '^drive: drive: pick a track or a car of the workspace' "$work/log" || fail "two of the game's pieces were not refused: $(grep '^drive' "$work/log")"
 

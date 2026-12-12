@@ -47,6 +47,13 @@ int workspace_save_repo(const char *file, const char *repo);
 int workspace_load_developer(const char *file);
 int workspace_save_developer(const char *file, int on);
 
+/* The folders of the player's game copies ("source <key><TAB><path>", key tnfs, aw6 or nfs3; editor/sources.h): "" for none. The other saves keep them. 1 when written. */
+void workspace_load_source(const char *file, const char *key, char *out, size_t cap);
+int workspace_save_source(const char *file, const char *key, const char *path);
+/* The first start's question about the CD's folder was put aside ("cd put aside<TAB>1"). */
+int workspace_load_cd_aside(const char *file);
+int workspace_save_cd_aside(const char *file, int aside);
+
 /* The id a name makes (a mod's id: a-z, 0-9 and '-', up to `max` characters): lower case, every run of anything else one '-', none first or last. 0 when nothing is left. */
 int workspace_id_from_name(const char *name, char *id, size_t cap, size_t max);
 

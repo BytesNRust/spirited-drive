@@ -224,11 +224,6 @@ void app_race_stop(App *a)
     car_race_stop(&a->race);
 }
 
-void app_set_export_source(App *a, const ExportSource *src)
-{
-    a->export_src = *src;
-}
-
 int app_export_car(App *a, const char *parent)
 {
     char name[96], dir[APP_PATH], why[APP_MSG];
@@ -482,7 +477,11 @@ void app_carry_window(App *to, const App *from)
     to->developer = from->developer;   /* Settings' choice: it is the window's, not the project's */
     memcpy(to->game_tried, from->game_tried, sizeof to->game_tried);   /* what the game lookup found stays with the window, not with a project */
     memcpy(to->game_memo, from->game_memo, sizeof to->game_memo);
-    to->game_asked = from->game_asked;
+    memcpy(to->source, from->source, sizeof to->source);
+    memcpy(to->cd_auto, from->cd_auto, sizeof to->cd_auto);
+    to->cd_given = from->cd_given;
+    to->cd_found = from->cd_found;
+    to->cd_put_aside = from->cd_put_aside;
     to->export_src = from->export_src;   /* so does where the game's files are */
     to->export_pick = from->export_pick;
     to->tweak_list = from->tweak_list;   /* the main menu comes back on the list the tweak was opened from */
@@ -786,12 +785,6 @@ int app_game_found(const App *a)
     return game_there(a);
 }
 
-/* the file that says the first start's question was answered, beside the one that remembers the located game */
-static int asked_path(const App *a, char *out, size_t cap)
-{
-    return a->game_memo[0] != '\0' && snprintf(out, cap, "%s.asked", a->game_memo) < (int)cap;
-}
-
 /* the folder the memo files are in ("Spirited Drive Studio" in Documents) does not exist on a clean machine: made before the first write, or neither the located game nor the answer is kept and the question comes back at every start */
 static void memo_folder_make(const char *file)
 {
@@ -801,33 +794,10 @@ static void memo_folder_make(const char *file)
     if (slash != NULL && slash != dir) *slash = '\0', mkdir(dir, 0777);
 }
 
-static void game_asked_keep(App *a)
-{
-    char path[APP_PATH + 8];
-    a->game_asked = 1;
-    if (!asked_path(a, path, sizeof path)) return;
-    memo_folder_make(path);
-    FILE *f = fopen(path, "wb");
-    if (f != NULL) fputs("1\n", f), fclose(f);
-}
-
 void app_set_game_lookup(App *a, const char *tried, const char *memo)
 {
-    char path[APP_PATH + 8];
-    struct stat st;
     snprintf(a->game_tried, sizeof a->game_tried, "%s", tried != NULL ? tried : "");
     snprintf(a->game_memo, sizeof a->game_memo, "%s", memo != NULL ? memo : "");
-    if (asked_path(a, path, sizeof path) && stat(path, &st) == 0) a->game_asked = 1;
-}
-
-int app_game_offer(const App *a)
-{
-    return !game_there(a) && !a->game_asked;
-}
-
-void app_game_put_aside(App *a)
-{
-    game_asked_keep(a);
 }
 
 int app_set_game(App *a, const char *picked)
@@ -849,7 +819,6 @@ int app_set_game(App *a, const char *picked)
         FILE *m = fopen(a->game_memo, "wb");
         if (m != NULL) fprintf(m, "%s\n", program), fclose(m);
     }
-    game_asked_keep(a);   /* located: the first start's question has its answer */
     snprintf(a->status, sizeof a->status, "the game is %s", program);
     return 1;
 }

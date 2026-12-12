@@ -46,7 +46,7 @@ void light_shortcuts(App *a);   // Cmd+S saves the light file
 void start_screen(App *a);
 void tweak_list_view(App *a, float total);   // the main menu while Edit tweak is on: the cars or the tracks and Open (tweak_panel.cpp)
 void settings_popup(App *a);   // File > Settings: the game, the workspace and the game repo's data/ (settings_popup.cpp)
-void game_offer_row(App *a);   // the main menu's first-start question: where the game is, once
+void first_run_row(App *a);   // the main menu's first-start question: where the TNFS CD's files are, until answered
 void tweak_panel(App *a);   // the Tweak window of an original car or track: its folder, its files against the game repo, Check, Apply to game repo...
 void car_panel(App *a);
 void car_shortcuts(App *a);   // Cmd+S, Cmd+Z, Cmd+Shift+Z / Cmd+Y on a Mac; Ctrl elsewhere (command_keys.h)

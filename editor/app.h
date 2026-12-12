@@ -179,7 +179,11 @@ typedef struct {
     int photo_dialog;            /* the Car window's Add photo... asks main.c for a PNG file dialog; main.c takes it back to 0 */
     int backdrop_dialog;         /* the Model window's Choose... asks main.c for a PNG file dialog (the card photo's backdrop); main.c takes it back to 0 */
     int settings_dialog;         /* File > Settings is up */
-    int game_asked;              /* the first start's question about where the game is was answered (the game located, or Not now): never asked again */
+    char source[3][APP_PATH];    /* Settings > Sources: the kept folders, indexed as editor/sources.h (TNFS CD, AW6, NFS3); "" none */
+    char cd_auto[APP_PATH];      /* the CD folder found without the kept one: what Clear goes back to */
+    int cd_given;                /* --cd DIR: wins over the kept TNFS source */
+    int cd_found;                /* export_src.cd has the game's files (looked at when it is set, not every frame) */
+    int cd_put_aside;            /* the first start's question about the CD's folder was answered Not now (kept in the settings file) */
     int tweak_list;              /* the Edit tweak list is on the main menu: 0 no, 1 the cars, 2 the tracks */
     TweakRow tweak_row[TWEAK_ROWS];   /* its rows, cars then tracks (app_tweak_list_refresh) */
     int tweak_stale;             /* a Save happened: the Tweak panel makes the tweak again, once */
@@ -654,8 +658,10 @@ int app_check_game(App *a);
 void app_set_game_lookup(App *a, const char *tried, const char *memo);
 /* the user located the game: `picked` is its app or its program (game_find_program_of); 1 when it is a file, it is then the game and is remembered; 0 says why in the status */
 int app_set_game(App *a, const char *picked);
-int app_game_offer(const App *a);      /* the game is not found and the first start's question was not answered yet */
-void app_game_put_aside(App *a);       /* Not now: the question is not asked again (remembered beside the located game's file) */
+/* Settings > Sources: keeps the folder of source `which` ("" forgets it). The TNFS CD's is then where Studio reads the game's files from (unless --cd says), when it has them. */
+void app_source_set(App *a, int which, const char *dir);
+/* Not now on the first start's question about the CD: not asked again. */
+void app_cd_put_aside(App *a);
 /* 1 when the game's program is there */
 int app_game_found(const App *a);
 

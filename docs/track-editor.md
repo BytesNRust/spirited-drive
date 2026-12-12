@@ -136,9 +136,14 @@ Each kind keeps its own docked layout
 in the layout file.
 
 Inside a room, the **File** menu holds that room's actions only, New before Open: in Tracks New track..., Open track..., New track from an original..., Open recent (tracks);
-in Cars New car..., Open car..., Open recent (cars); **Settings...** in both (the game, the workspace and the game repo's folder); in both Save, **Main menu** (Cmd+W on a Mac, Ctrl+W elsewhere) and Quit. Main menu
+in Cars New car..., Open car..., Open recent (cars); **Settings...** in both (the game, the workspace, the sources and the game repo's folder); in both Save, **Main menu** (Cmd+W on a Mac, Ctrl+W elsewhere) and Quit. Main menu
 closes the project and goes back to the hub, asking once about unsaved changes; the recent list and the workspace stay. The workspace is chosen on the hub only (its File menu and the row at the top, which shows the whole path, cut in the middle when it is long, with all of it on hover). **Window** lists the room's panels, each a
 toggle: ticked when the panel is open, a click closes it or opens it again where it was (kept between runs; Reset layout opens them all).
+
+**Sources** (Settings) are the folders Studio reads from: **TNFS CD** (required to retouch or copy an original), **AW6** and **NFS3** (optional). The TNFS CD is
+judged by the game's own CD check and the message names a missing or different file; AW6 and NFS3 are only checked for being there until Import exists. They are
+kept in `workspace.txt`. `--cd DIR` wins over the kept TNFS CD folder. When the CD's files are not found, the first screen asks for that folder only
+(**Choose the CD folder...**, or **Not now**, which is remembered). Where the game is, is not asked at start: the first Drive opens Settings if it is not found.
 
 With a workspace set, New track asks only for a **name**: the id is made from it (lower case, a-z, 0-9 and '-'; shown, and you may type over it), the project is
 made in `<workspace>/tracks/<id>` and opened, and a folder that already exists is refused in words with nothing written. With no workspace the window's folder dialog

@@ -32,7 +32,7 @@ int app_test_drive(App *a)
     if (install_job_busy(&a->install)) return snprintf(a->status, sizeof a->status, "drive: an install is running: wait for it to end"), 0;
     app_recompute(a);   /* the road as it is now, not as the last frame had it */
     if (!road_drivable(a)) return 0;
-    if (!app_check_game(a)) return 0;   /* the status says where it was looked for and what to do, as Install's */
+    if (!app_check_game(a)) return a->settings_dialog = 1, 0;   /* the first Drive is when Studio asks where the game is: Settings, with why in the status */
     const ExportCar *car = car_race_menu_car(a->drive_pick);
     if (car == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
     if (!car_race_piece_id_ok(a->project.id)) return snprintf(a->status, sizeof a->status, "drive: the id %s has more than letters, digits, - and _", a->project.id), 0;
@@ -125,7 +125,7 @@ int app_drive_start(App *a)
     if (install_job_busy(&a->install) || app_install_busy(a)) return snprintf(a->status, sizeof a->status, "drive: an install is running: wait for it to end"), 0;
     if (a->drive.track[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a track"), 0;
     if (a->drive.car[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
-    if (!app_check_game(a)) return 0;
+    if (!app_check_game(a)) return a->settings_dialog = 1, 0;   /* the first Drive is when Studio asks where the game is: Settings, with why in the status */
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: the game's files were not found (start the editor with --cd DIR)"), 0;
     if (a->drive.track_own) {
         if (!own_zip(a, WORKSPACE_KIND_TRACK, a->drive.track, track_zip, sizeof track_zip, track_id, sizeof track_id)) return 0;
