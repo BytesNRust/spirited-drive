@@ -17,7 +17,7 @@ int app_new_car_named(App *a, const char *name, const char *id, const char *temp
     else {
         if (id == NULL || id[0] == '\0') id = workspace_id_from_name(name, made, sizeof made, MOD_INI_ID_MAX) ? made : "";
         if (snprintf(cars, sizeof cars, "%s/cars", a->workspace) >= (int)sizeof cars) snprintf(text, sizeof text, "the workspace's path is too long");
-        else if (!car_new_kit(a->export_src.cd, a->data_dir, cars, template_word, name, id, kit, sizeof kit, text, sizeof text)) {
+        else if (app_workspace_ready(a, text, sizeof text) && !car_new_kit(a->export_src.cd, a->data_dir, cars, template_word, name, id, kit, sizeof kit, text, sizeof text)) {
             if (text[0] == '\0') snprintf(text, sizeof text, "the car was not made");
         }
     }

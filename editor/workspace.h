@@ -23,6 +23,11 @@ typedef int (*WorkspacePresent)(const char *dir, int kind);
 /* The folder `dir` made ready: it must be a folder; cars/ and tracks/ are made in it when missing. 1 when it is; 0 with `why` set. */
 int workspace_prepare(const char *dir, char *why, size_t why_cap);
 
+/* The default workspace, used while the player has chosen none: "Spirited Drive Studio" in their documents folder `docs` (with or without a trailing slash). 0 and "" with no
+ * documents folder or when it does not fit. workspace_make makes that folder (its parent must be there) and prepares it: only the first project needs it on disk. */
+int workspace_default_dir(const char *docs, char *out, size_t cap);
+int workspace_make(const char *dir, char *why, size_t why_cap);
+
 /* The projects in cars/ and tracks/ of `dir`. */
 void workspace_scan(const char *dir, WorkspacePresent present, WorkspaceList *out);
 

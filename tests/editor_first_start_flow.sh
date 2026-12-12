@@ -25,6 +25,11 @@ t=$work/ws/tweaks/dviper-tweak
 grep -q 'same as the game' "$work/log" || fail "a tweak not changed yet is not the game's: $(grep '^tweak' "$work/log")"
 diff -rq "$repo/data" "$work/data" >/dev/null || fail "Open changed the game's data"
 
+# 2b. with no workspace chosen, the same Retouch makes it in the documents
+mkdir -p "$work/docs" "$work/prefs"
+TNFS_STUDIO_PREFS="$work/prefs" TNFS_STUDIO_DOCUMENTS="$work/docs" "$editor" --user "$work/u2" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --window 1280x800 --game "$work/none" --frames 4 --steps "$row" >"$work/log" 2>&1 || fail "Retouch with no workspace: $(tail -3 "$work/log")"
+[ -f "$work/docs/Spirited Drive Studio/tweaks/dviper-tweak/mod.ini" ] || fail "no tweak in the default workspace: $(ls -R "$work/docs" | head -5)"
+
 # 3. a mask changed from outside, as the picture editor would; Check, then Pack zip
 kit=$(ls -d "$work"/ws/cars/* | head -n 1)
 m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)

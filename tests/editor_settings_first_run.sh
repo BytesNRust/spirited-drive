@@ -45,5 +45,23 @@ run --game "$work/fake_game" --steps settings-open,ui-click:settings_game,ui-cli
 run --game "$work/fake_game" --steps print-menu
 grep -q '^file: Workspace | Open car... | Open track... | Settings... | Quit$' "$work/log" || fail "the hub's File menu: $(grep '^file' "$work/log")"
 for gone in "Game repo folder" "Export original car" "Open original track" "Copy to game repo"; do grep -q "$gone" "$work/log" && fail "the File menu still has $gone"; done
+# 6. no workspace chosen: it is Spirited Drive Studio in the documents, not made until the first project is; a chosen one wins and "No workspace" goes back
+rm -rf "${work:?}/prefs" && mkdir -p "$work/prefs" "$work/docs" "$work/other"
+def="$work/docs/Spirited Drive Studio"
+home() { TNFS_STUDIO_PREFS="$work/prefs" TNFS_STUDIO_DOCUMENTS="$work/docs" "$editor" --user "$work/u" --window 1280x800 --frames 12 --game "$work/fake_game" --cd "$work/cd" "$@" >"$work/log" 2>&1; }
+home --steps print-workspace || fail "default workspace: $(tail -3 "$work/log")"
+grep -qx "workspace: $def" "$work/log" || fail "the default: $(grep '^workspace' "$work/log")"
+[ ! -e "$def" ] || fail "the default folder was made before any project"
+home --steps new-track:3 || fail "a first track in the default workspace: $(tail -3 "$work/log")"
+[ -f "$def/tracks/road-3/project.ini" ] && [ -d "$def/cars" ] || fail "the first project did not make the workspace: $(ls -R "$work/docs" | head)"
+home --steps print-workspace || fail "the next session: $(tail -3 "$work/log")"
+grep -qx "workspace: $def" "$work/log" && grep -qx "tracks: road-3" "$work/log" || fail "the next session: $(grep -E '^(workspace|tracks)' "$work/log")"
+grep -q "Spirited Drive Studio" "$work/prefs/workspace.txt" 2>/dev/null && fail "the default was written as a choice: $(cat "$work/prefs/workspace.txt")"
+home --workspace "$work/other" --steps print-workspace,no-workspace,print-workspace || fail "a chosen workspace: $(tail -3 "$work/log")"
+[ "$(grep '^workspace:' "$work/log" | tr '\n' '|')" = "workspace: $work/other|workspace: $def|" ] || fail "chosen, then back to the default: $(grep '^workspace' "$work/log")"
+home --workspace "$work/other" --steps print-workspace || fail "choose again: $(tail -3 "$work/log")"
+rm -rf "${work:?}/other"
+home --steps print-workspace,status || fail "a kept workspace that is gone: $(tail -3 "$work/log")"
+grep -qx "workspace: $def" "$work/log" && grep -q "^status: workspace: .*other is not there" "$work/log" || fail "a gone folder: $(grep -E '^(workspace|status)' "$work/log")"
 [ "$failures" -eq 0 ] && echo "editor_settings_first_run: ok"
 exit "$failures"

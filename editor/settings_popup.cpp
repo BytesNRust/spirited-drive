@@ -181,7 +181,7 @@ void settings_popup(App *a)
     if (ImGui::SmallButton("Choose...##workspace")) app_workspace_pick(a);
     ui_probe("settings_workspace");
     ImGui::SameLine();
-    help_marker("One folder with your cars/, tracks/ and tweaks/ in it.");
+    help_marker("One folder with your cars/, tracks/ and tweaks/ in it.\nUntil you choose one it is Spirited Drive Studio in your Documents, made with your first project.");
     sources_rows(a, ImGui::IsWindowAppearing());
     ImGui::Separator();
     bool developer = app_developer(a) != 0;

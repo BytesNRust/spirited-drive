@@ -30,7 +30,7 @@ int app_tweak_make(App *a)
         car_project_dash_dir(&a->car, dash, sizeof dash);
         car_project_edit_dir(&a->car, psd, sizeof psd);
         const int colours = car->kind == EXPORT_DRIVABLE && !a->car.masks_only;
-        if (!tweak_make_car(dir, car, masks, dash, psd, a->edit.now.paints, colours ? a->edit.now.paint_count : 0, why, sizeof why))
+        if (!app_workspace_ready(a, why, sizeof why) || !tweak_make_car(dir, car, masks, dash, psd, a->edit.now.paints, colours ? a->edit.now.paint_count : 0, why, sizeof why))
             return snprintf(a->status, sizeof a->status, "tweak: %s", why), 0;
         return snprintf(a->status, sizeof a->status, "tweak: %s", dir), 1;
     }
@@ -43,7 +43,7 @@ int app_tweak_make(App *a)
     snprintf(light, sizeof light, "%s/light/track_light/%s.txt", a->original_dir, stem);
     snprintf(gen, sizeof gen, "%s/art-generated/track_masks", a->original_dir);
     snprintf(psd, sizeof psd, "%s/art-source/masks", a->original_dir);
-    if (!tweak_make_track(dir, stem, light, gen, psd, why, sizeof why)) return snprintf(a->status, sizeof a->status, "tweak: %s", why), 0;
+    if (!app_workspace_ready(a, why, sizeof why) || !tweak_make_track(dir, stem, light, gen, psd, why, sizeof why)) return snprintf(a->status, sizeof a->status, "tweak: %s", why), 0;
     return snprintf(a->status, sizeof a->status, "tweak: %s", dir), 1;
 }
 
@@ -204,6 +204,7 @@ int app_tweak_open_car(App *a, int index)
     const ExportCar *car = car_export_car(index);
     if (car == NULL) return 0;
     car_export_kit_folder(index, kit, sizeof kit);
+    if (!app_workspace_ready(a, why, sizeof why)) return snprintf(a->status, sizeof a->status, "%s", why), 0;
     if (a->workspace[0] == '\0' || !workspace_path(a->workspace, WORKSPACE_KIND_CAR, kit, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "choose a workspace first (File > Workspace)"), 0;
     if (!exists(dir) && !car_export_kit(&a->export_src, index, dir, why, sizeof why)) {   /* the project the tweak is made from, as the old Export original car made it */
         snprintf(a->open_error, sizeof a->open_error, "Could not open %s: %s", car->label, why);
@@ -221,6 +222,7 @@ int app_tweak_open_track(App *a, int index)
     char dir[APP_PATH], why[OT_WHY] = "";
     const char *stem = original_track_stem(index);
     if (stem == NULL) return 0;
+    if (!app_workspace_ready(a, why, sizeof why)) return snprintf(a->status, sizeof a->status, "%s", why), 0;
     if (a->workspace[0] == '\0' || !original_track_dir(a->workspace, stem, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "choose a workspace first (File > Workspace)"), 0;
     if (a->data_dir_ok) {   /* the track is made from the game's files when the workspace has none, and an older workspace's folder is brought up to date (what was edited is never touched) */
         OriginalAdd add = { 0 };

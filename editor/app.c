@@ -471,6 +471,7 @@ void app_carry_window(App *to, const App *from)
     to->recent = from->recent;
     memcpy(to->recent_file, from->recent_file, sizeof to->recent_file);
     memcpy(to->workspace, from->workspace, sizeof to->workspace);
+    memcpy(to->workspace_default, from->workspace_default, sizeof to->workspace_default);
     to->workspace_put_aside = from->workspace_put_aside;
     memcpy(to->workspace_file, from->workspace_file, sizeof to->workspace_file);
     to->workspace_list = from->workspace_list;
