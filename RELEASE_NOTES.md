@@ -27,6 +27,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **The videos look right.** A new picture no longer shows for one refresh with the colours of the last one (the garbage frames), a damaged frame keeps the last good picture on screen instead of an older one, videos are scaled smoothly to the window instead of in uneven blocks, and the picture is paced at your display's own refresh rate, with no tearing at 75 or 144 Hz. Menus and races are drawn as before.
 - **Gamepads in the car showcase.** The accept button did nothing in Car Setup or on the records screen, nor anywhere on the showcase of the Warrior or an added car; now it works. Car Setup has Done and Cancel, and a click on an empty spot inside it no longer closes it.
 - **Tunnel mouths in Restomod.** The car no longer brightens at the first point inside a tunnel's mouth.
+- **A black strip behind the start lights.** With some cars, the Diablo among them, the police flash could paint that strip blue or cream for the whole countdown. It stays black now.
 - **Smoother frames in rain and storms.** The tables for the sky, the fog, the road and the spray are made again in less time when a brake lamp lights, and a storm's lightning levels are made while the race loads, so the first flashes no longer cost a long frame. The pictures are the same.
 - **Newer mods say what is wrong.** A mod made for a newer mod format than the game reads is now refused with a message that tells you to update the game.
 
