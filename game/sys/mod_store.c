@@ -98,6 +98,26 @@ static void trim_backups(const char *id, int keep)
     platform_free_names(names);
 }
 
+static int newest_backup(const char *id, char *out, size_t cap);
+
+/* the time to name the next backup of `id` with: now, or the second after its newest one's. The names' dates say which left last (Previous
+ * version), and two in one second would order by their versions; a clock set back would put the new one among the old */
+static time_t backup_time(const char *id)
+{
+    const time_t now = time(NULL);
+    char rel[REL_MAX];
+    if (!newest_backup(id, rel, sizeof rel)) return now;
+    const size_t n = strlen(rel);
+    struct tm tm;
+    memset(&tm, 0, sizeof tm);
+    if (n < MOD_INSTALL_DATE || sscanf(rel + n - MOD_INSTALL_DATE, "%4d%2d%2d-%2d%2d%2d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour,
+                                      &tm.tm_min, &tm.tm_sec) != 6)
+        return now;
+    tm.tm_year -= 1900, tm.tm_mon -= 1, tm.tm_isdst = -1;
+    const time_t newest = mktime(&tm);
+    return newest >= now ? newest + 1 : now;
+}
+
 /* `rel` (an installed mod's folder, its card `card`) moved to a new backup of its own; its path in `out` */
 static int back_up(const char *rel, const ModInfo *card, char *out, size_t out_cap, char *why, size_t cap)
 {
@@ -105,7 +125,7 @@ static int back_up(const char *rel, const ModInfo *card, char *out, size_t out_c
     memset(&as_new, 0, sizeof as_new);
     as_new.info = *card;
     ModInstallPlan p;
-    const time_t now = time(NULL);
+    const time_t now = backup_time(card->id);
     for (int s = 0; s < 120; s++) {   /* a name of its own: two in one second take the next */
         char date[MOD_INSTALL_DATE + 1];
         date_of(now + s, date);
@@ -179,7 +199,7 @@ static int plan_for(const ModCheck *c, ModInfo *installed, int *has_card, ModIns
     const int there = platform_user_exists(target);
     if (there && !platform_user_is_dir(target)) return refuse(why, cap, "%s is not a folder: it is not replaced", target);
     *has_card = there && card_at(target, installed);
-    const time_t now = time(NULL);
+    const time_t now = backup_time(c->info.id);
     for (int s = 0; s < 120; s++) {
         char date[MOD_INSTALL_DATE + 1];
         date_of(now + s, date);

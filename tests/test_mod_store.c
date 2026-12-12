@@ -276,6 +276,25 @@ static void test_uninstall_and_restore(void)
     CHECK_EQ_INT(mod_store_used_in("../x"), 0);
 }
 
+/* Previous version brings back the folder that left last, also when two left within a second (their names then order by version) or when the
+ * clock went back since an older backup */
+static void test_the_last_one_out_comes_back(void)
+{
+    fresh();
+    CHECK(mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B one\n"), &got, old, sizeof old, why, sizeof why));
+    CHECK(mod_store_install(tweak_zip("b.zip", "twk", "0.2", "track TR1 B two\n"), &got, old, sizeof old, why, sizeof why));
+    CHECK(mod_store_restore("twk", why, sizeof why));   /* 0.1 back, 0.2 out */
+    CHECK(mod_store_uninstall("twk", why, sizeof why));   /* 0.1 out, the last */
+    CHECK(mod_store_restore("twk", why, sizeof why));
+    CHECK(file_is("mods/twk/track_light/TR1B.txt", "track TR1 B one\n"));
+    fresh();
+    write_at("mods_backup/twk-0.9-20370101-000000/mod.ini", "id=twk\nname=Test Tweak\nversion=0.9\n");
+    CHECK(mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B one\n"), &got, old, sizeof old, why, sizeof why));
+    CHECK(mod_store_uninstall("twk", why, sizeof why));
+    CHECK(mod_store_restore("twk", why, sizeof why));
+    CHECK(file_is("mods/twk/track_light/TR1B.txt", "track TR1 B one\n"));
+}
+
 /* the card under the name the game reads, whatever the zip spelt: listed by its exact name (a case-blind folder would find either) */
 static void test_the_card_lands_as_mod_ini(void)
 {
@@ -478,6 +497,7 @@ int main(int argc, char **argv)
     test_what_is_never_replaced();
     test_mods_not_a_folder();
     test_uninstall_and_restore();
+    test_the_last_one_out_comes_back();
     test_the_card_lands_as_mod_ini();
     test_a_card_of_another_id_is_left_alone();
     test_a_track_named_in_tracks_is_on();
