@@ -24,6 +24,7 @@ extern "C" {
 #include "physics_popup.h"
 #include "panels.h"
 #include "ui_probe.h"
+#include "ui_theme.h"
 #include "shortcut_keys.h"
 #include "command_keys.h"
 #include "edit_clipboard.h"
@@ -235,7 +236,7 @@ int ui_open(SDL_Window *win, SDL_Renderer *ren, const char *ini, char *why, size
         io.IniFilename = nullptr;
     }
     if (ini != nullptr && g_had_layout) ImGui::LoadIniSettingsFromDisk(g_ini);   // now, not at the first frame: the settings are the app's before it runs anything
-    ImGui::StyleColorsDark();
+    ui_theme_apply();
     ImGui::GetStyle().WindowMinSize = ImVec2(PANE_LEAST_PX, PANE_LEAST_PX);   // a splitter stops here: the Viewport and the Distance strip (and every dock) keep this much
     if (!ImGui_ImplSDL3_InitForSDLRenderer(win, ren)) {
         snprintf(why, why_cap, "ImGui: the SDL backend did not start");

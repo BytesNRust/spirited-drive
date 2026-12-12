@@ -11,7 +11,7 @@
 - `imgui/` — Dear ImGui v1.92.9b, **docking** branch, tag `v1.92.9b-docking` (ocornut/imgui), unmodified, fetched from
   `https://raw.githubusercontent.com/ocornut/imgui/v1.92.9b-docking/` (the core `imgui*.cpp/.h`, `imconfig.h`, `imstb_*.h`, `LICENSE.txt`) and
   its `backends/imgui_impl_sdl3.*` and `backends/imgui_impl_sdlrenderer3.*`. MIT (`LICENSES/MIT-imgui.txt`). Only the track editor
-  (`editor/`, option `TNFS_EDITOR`) links it, and it is the only C++ in the tree besides `editor/ui.cpp`. Do not move to another tag
+  (`editor/`, option `TNFS_EDITOR`) and Spirited Drive Manager (`launcher/`, option `TNFS_LAUNCHER`) link it; `editor/`, `ui_kit/` and `launcher/` are the only C++ in the tree. Do not move to another tag
   without running the editor's headless test (`tests/editor_headless_track.sh` and `tests/editor_headless_car.sh`); the docking branch is not the stable one.
 - `monocypher/` — Monocypher 4.0.2 by Loup Vaillant (`monocypher.c`, `monocypher.h`, `LICENCE.md`), unmodified, from the release tarball
   `https://github.com/LoupVaillant/Monocypher/archive/refs/tags/4.0.2.tar.gz` (sha256 `bc1ca30b1b2654e4e7daf2492c0d204200e55137f23fda6b7142fd7d523bd6b4`).
