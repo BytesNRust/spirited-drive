@@ -32,6 +32,16 @@ void app_workspace_keep(App *a, const char *file)
     if (a->workspace[0] != '\0' && !workspace_prepare(a->workspace, why, sizeof why)) a->workspace[0] = '\0';   /* the folder is gone: no workspace (the file keeps what it had) */
     workspace_scan(a->workspace, present, &a->workspace_list);
     workspace_load_repo(a->workspace_file, a->repo_cfg, sizeof a->repo_cfg);
+    const int dev = workspace_load_developer(a->workspace_file);
+    a->developer = dev >= 0 ? dev : a->repo_cfg[0] != '\0';   // never chosen: on for whoever already has a repo kept, so no one loses the action
+}
+
+int app_developer(const App *a) { return a->developer || a->repo_arg[0] != '\0'; }
+
+int app_developer_set(App *a, int on)
+{
+    a->developer = on ? 1 : 0;
+    return a->workspace_file[0] == '\0' || workspace_save_developer(a->workspace_file, a->developer);
 }
 
 const char *app_repo_data(const App *a)

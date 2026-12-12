@@ -79,6 +79,14 @@ void settings_popup(App *a)
     ui_probe("settings_workspace");
     ImGui::SameLine();
     help_marker("One folder with your cars/, tracks/ and tweaks/ in it.");
+    bool developer = app_developer(a) != 0;
+    ImGui::BeginDisabled(a->repo_arg[0] != '\0');   // a --port-data on the command line holds it on for the run
+    if (ImGui::Checkbox("Developer mode", &developer)) app_developer_set(a, developer);
+    ImGui::EndDisabled();
+    ui_probe("settings_developer");
+    ImGui::SameLine();
+    help_marker("For people who work on the game itself: shows the game repo's row here and Deliver > Game repo, which writes a tweak into the repo's data/. Off, Studio shows only what making a mod needs.");
+    if (developer) {
     value_line("Game repo", app_repo_data(a), "not set");
     ImGui::SameLine();
     if (ImGui::SmallButton("Choose...##repo")) app_repo_data_pick(a);
@@ -89,6 +97,7 @@ void settings_popup(App *a)
     ImGui::EndDisabled();
     ImGui::SameLine();
     help_marker("The game repo's data/ folder: where Deliver > Game repo writes a tweak (the colors go into core/formats/car_paint.c beside it). Nothing is committed. Apply asks for it the first time.");
+    }
     if (a->status[0] != '\0') {
         ImGui::Spacing();
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));

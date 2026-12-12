@@ -1551,6 +1551,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_original_track_flow_e PROPERTIES TIMEOUT 900)
         add_test(NAME editor_game_repo_enables COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_game_repo_enables.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri>)   # a Studio with no game data folder of its own: File > Game repo folder... enables Add originals and Open original track
         set_tests_properties(editor_game_repo_enables PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_developer_mode COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_developer_mode.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri>)   # developer mode: the Settings checkbox, kept in workspace.txt; the game repo row and Deliver > Game repo only with it
+        set_tests_properties(editor_developer_mode PROPERTIES TIMEOUT 300)
         add_test(NAME editor_settings_first_run COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_settings_first_run.sh $<TARGET_FILE:tnfs-track-editor>)   # Edit tweak step 3: the three doors, the first start's question about the game, File > Settings
         set_tests_properties(editor_settings_first_run PROPERTIES TIMEOUT 300)
         add_test(NAME editor_tilde_paths COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_tilde_paths.sh $<TARGET_FILE:tnfs-track-editor>)   # ~ and $HOME in the command line's folders; a missing folder is named
