@@ -3392,6 +3392,9 @@ if(NOT EMSCRIPTEN)
         # the top row after a change of view as the start lights go out: the redraw's labels reach the strip (no green left under the numbers)
         add_test(NAME hud_lights_view_change COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/hud_lights_view_change -P ${CMAKE_SOURCE_DIR}/tests/hud_lights_view_change.cmake)
         set_tests_properties(hud_lights_view_change PROPERTIES TIMEOUT 400 PROCESSORS 2)   # its two drives run side by side
+        # the strip behind the start lights stays black with the police flash's palette entries set aside (the Diablo's black is among the free ones)
+        add_test(NAME hud_lights_strip COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/hud_lights_strip -P ${CMAKE_SOURCE_DIR}/tests/hud_lights_strip.cmake)
+        set_tests_properties(hud_lights_strip PROPERTIES TIMEOUT 400)
         # the menus' music still playing in Control Central: the front end's bank freed on the way stops its own voices, not the music's stream
         add_test(NAME menu_music_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/menu_music_kept -P ${CMAKE_SOURCE_DIR}/tests/menu_music_kept.cmake)
         # dep65: Restomod's switches kept as the player's choice through Options and Lost Vegas, and the card saying what each track runs
@@ -3644,7 +3647,7 @@ if(CMAKE_C_FLAGS MATCHES "-fsanitize")
     set(TNFS_GAME_TEST_TIMEOUT 300)
 endif()
 foreach(name mods_overlay track_new track_piece_drive car_new model_build reference_mod two_tracks_reflectors trail_frame_skip rain_lamps_masked old_files_startup dev_data_default
-             rain_night_headlights hud_lights_view_change menu_music_kept variant_choice_kept shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places wipers)
+             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept variant_choice_kept shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places wipers)
     if(TEST ${name})
         set_tests_properties(${name} PROPERTIES TIMEOUT ${TNFS_GAME_TEST_TIMEOUT})
     endif()
