@@ -126,8 +126,8 @@ void calibrate_draw(const CalPage *p, const ControlsMenuOps *o, const uint8_t *p
     for (int pedal = 0; pedal < CAL_PAGE_PEDALS; pedal++) draw_pedal(p, o, palette, pedal);
 }
 
-/* Auto's device in use (or the only one) into `c`, so that the measures name a device */
-static void choose_in_use(PortControls *c, const ControlsMenuOps *o)
+/* the device the page read into `c` (the one in use, or the only one), whatever the choice was: a chosen wheel that is not plugged in gets no other's measures. 0: none can be told */
+static int choose_read_device(PortControls *c, const ControlsMenuOps *o)
 {
     ControlsDevice list[8];
     const int n = o->plus_devices != NULL ? (int)o->plus_devices(o->ctx, list, 8) : 0;
@@ -135,16 +135,17 @@ static void choose_in_use(PortControls *c, const ControlsMenuOps *o)
         if (list[i].in_use || n == 1) {
             snprintf(c->pad_guid, sizeof c->pad_guid, "%s", list[i].guid);
             snprintf(c->pad_name, sizeof c->pad_name, "%s", list[i].name);
-            return;
+            return 1;
         }
+    return 0;
 }
 
 void calibrate_store(const CalPage *p, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     PortControls next = *st->plus->port;
-    const int was_auto = next.pad_guid[0] == '\0';
-    if (was_auto) choose_in_use(&next, o);
+    if (!choose_read_device(&next, o)) return;
+    const int chose_another = strcmp(next.pad_guid, st->plus->port->pad_guid) != 0;
     if (cal_record_apply(&p->record, &next) == 0) return;   /* nothing measured: nothing changes, the device neither */
     *st->plus->port = next;
-    if (was_auto && next.pad_guid[0] != '\0' && o->plus_choose != NULL) o->plus_choose(o->ctx, next.pad_guid);
+    if (chose_another && o->plus_choose != NULL) o->plus_choose(o->ctx, next.pad_guid);
 }
