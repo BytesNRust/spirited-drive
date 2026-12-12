@@ -5,6 +5,8 @@
  * cancels, the idle deadline and the right button leave. */
 #include "game/frontend/controls_plus.h"
 
+#include "game/frontend/controls_calibrate.h"
+
 #include "game/frontend/page_arrows.h"
 
 #include <stdint.h>
@@ -19,15 +21,15 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 #define PROMPT_SHORT "Press a button or axis..."
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
-enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, HOTKEY_PAGE = 4, FORCE_PAGE = 5, HELP_PAGE = 6, SETUP_PAGES = 5, FORCE_ROWS = 2, PEDAL_ROWS = 4 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the four after the hub (the hotkey buttons the last) and the help page follows them */
+enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, HOTKEY_PAGE = 4, FORCE_PAGE = 5, HELP_PAGE = 6, SETUP_PAGES = 5, CALIBRATE_PAGE = 7, FORCE_ROWS = 2, PEDAL_ROWS = 4 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the four after the hub (the hotkey buttons the last) and the help page follows them */
 /* the hub's rows (Controls Setup, level 1): the device, Test (the last button or axis moved, live), the four pages (each with its summary and a triangle) and Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
-enum { HUB_DEVICE, HUB_TEST, HUB_KEYBOARD, HUB_HELP, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_FORCE, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
-static const int HUB_Y[HUB_ROWS] = { 116, 138, 190, 218, 246, 274, 302, 326, 356 };
+enum { HUB_DEVICE, HUB_TEST, HUB_CALIBRATE, HUB_KEYBOARD, HUB_HELP, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_FORCE, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
+static const int HUB_Y[HUB_ROWS] = { 116, 138, 160, 190, 218, 246, 274, 302, 326, 356 };
 /* the page each of the hub's page rows opens (0: not a page row) */
-static const int HUB_ROW_PAGE[HUB_ROWS] = { 0, 0, KEYBOARD_PAGE, HELP_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, FORCE_PAGE, 0 };
+static const int HUB_ROW_PAGE[HUB_ROWS] = { 0, 0, CALIBRATE_PAGE, KEYBOARD_PAGE, HELP_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, FORCE_PAGE, 0 };
 enum { HUB_TEST_Y = 138, HUB_HEADER_CONTROLLER_Y = 100, HUB_HEADER_SETUP_Y = 172, HUB_PITCH = 24, HUB_ARROW_GAP = 4,
-       HUB_FIXED_Y = 420, HUB_FIXED_NUM = 3, HUB_FIXED_DEN = 5, HUB_CENTRE = 320 };
+       HUB_CALIBRATE_SHIFT = 18, HUB_FIXED_Y = 420, HUB_FIXED_NUM = 3, HUB_FIXED_DEN = 5, HUB_CENTRE = 320 };
 static const char *const HUB_FIXED_LINE = "Keyboard still works with a controller selected";   /* a small white footnote above Done and Cancel, never a row */
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
@@ -183,7 +185,10 @@ typedef struct Run {
     int restomod;         /* ControlsPlus's: the mode, for the help page's keys */
     int key_defaults[PKEY_COUNT];   /* config.dat's keys (the exe's page 1), what the keyboard has until it is the player's */
     const char *notice;      /* a key refused in the capture, shown in the row */
+    int wheel;               /* the device now is one the Calibrate row can measure */
     int three;               /* kept for the callers' state; the hub is the first level either way */
+    int calibrate_row;       /* ControlsPlus's */
+    CalPage cal;             /* the Calibrate page's */
 } Run;
 
 /* the help page, "Keyboard hotkeys": the race's own keys (fixed; docs/keys.md has them all), read only. Restomod's are left out of the other modes, where they do nothing;
@@ -215,11 +220,17 @@ static int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? TUNE_
 static int bind_page(const Run *r) { return r->page == ACTION_PAGE || r->page == HOTKEY_PAGE; }
 static int bind_rows(const Run *r) { return r->page == HOTKEY_PAGE ? hotkey_rows() : action_rows(r); }
 
+/* a hub row on the screen (0 the first) as its HUB_ id and back: without the Calibrate row the ids after it are one up */
+static int hub_id(const Run *r, int row) { return !r->calibrate_row && row >= HUB_CALIBRATE ? row + 1 : row; }
+static int hub_row(const Run *r, int id) { return !r->calibrate_row && id > HUB_CALIBRATE ? id - 1 : id; }
+/* with the Calibrate row the rows below it, and the "Set up" header, are that much lower */
+static int hub_shift(const Run *r, int id) { return r->calibrate_row && id > HUB_CALIBRATE ? HUB_CALIBRATE_SHIFT : 0; }
+
 /* the rows before Done: the keyboard's keys and Defaults, the actions and Defaults, the tuning rows and Defaults */
 static int rows(const Run *r)
 {
-    if (r->page == HUB_PAGE) return HUB_ROWS;
-    if (r->page == HELP_PAGE) return 0;   /* read only: Done and Cancel are all there is to select */
+    if (r->page == HUB_PAGE) return HUB_ROWS - !r->calibrate_row;
+    if (r->page == HELP_PAGE || r->page == CALIBRATE_PAGE) return 0;   /* read only: Done and Cancel are all there is to select */
     return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : tune_rows(r) + 1;
 }
 static int done_row(const Run *r) { return rows(r); }
@@ -243,7 +254,7 @@ static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch
 
 static int row_y(const Run *r, int row)
 {
-    if (r->page == HUB_PAGE) return HUB_Y[row];
+    if (r->page == HUB_PAGE) return HUB_Y[hub_id(r, row)] + hub_shift(r, hub_id(r, row));
     const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
     const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
     const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
@@ -368,6 +379,8 @@ static void poll_test(Run *r, const ControlsMenuOps *o)
         if (have) r->test_rest = now, r->gamepad = now.gamepad;
     }
     r->pad_down = 0;
+    const int wheel = have && calibrate_wheel(&now);
+    if (wheel != r->wheel) r->wheel = wheel, r->redraw = 1;
     if (!have) return;
     for (int i = 0; i < now.buttons && i < (int)(sizeof now.button / sizeof now.button[0]); i++)
         if (now.button[i]) r->pad_down = 1;
@@ -454,18 +467,19 @@ static int hub_arrow_room(const ControlsMenuOps *o)
 
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const char *const LABEL[HUB_ROWS] = { "Device", "Test", "Keyboard keys", "Keyboard hotkeys", "Controller buttons", "Controller tuning", "Controller hotkeys", "Force feedback", "Restore all defaults" };
+    static const char *const LABEL[HUB_ROWS] = { "Device", "Test", "Calibrate", "Keyboard keys", "Keyboard hotkeys", "Controller buttons", "Controller tuning", "Controller hotkeys", "Force feedback", "Restore all defaults" };
     char value[64];
     if (o->plus_header != NULL) {
         o->plus_header(o->ctx, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y, VALUE_RIGHT - LABEL_X);
-        o->plus_header(o->ctx, "Set up", LABEL_X, HUB_HEADER_SETUP_Y, VALUE_RIGHT - LABEL_X);
+        o->plus_header(o->ctx, "Set up", LABEL_X, HUB_HEADER_SETUP_Y + hub_shift(r, HUB_ROWS), VALUE_RIGHT - LABEL_X);
     } else {
         words(o, STYLE_RED, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y);
-        words(o, STYLE_RED, "Set up", LABEL_X, HUB_HEADER_SETUP_Y);
+        words(o, STYLE_RED, "Set up", LABEL_X, HUB_HEADER_SETUP_Y + hub_shift(r, HUB_ROWS));
     }
-    for (int row = 0; row < HUB_ROWS; row++) {
-        const int lit = r->selected == row, y = HUB_Y[row];
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, LABEL[row], LABEL_X, y);
+    for (int shown = 0; shown < rows(r); shown++) {
+        const int row = hub_id(r, shown), lit = r->selected == shown, y = row_y(r, shown);
+        const int dim = row == HUB_CALIBRATE && !r->wheel;   /* only a wheel or pedals have anything to measure */
+        words(o, dim ? STYLE_DIM : lit ? STYLE_YELLOW : STYLE_CREAM, LABEL[row], LABEL_X, y);
         if (row == HUB_DEVICE) {
             const int good = device_text(st, o, value, sizeof value);
             if (!good) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* none connected, or the chosen one not there */
@@ -478,6 +492,8 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
                 control_map_source_name(&r->test_last, r->gamepad, value, sizeof value);
                 text_right(o, lit, value, VALUE_RIGHT, y);
             }
+        } else if (row == HUB_CALIBRATE) {
+            if (!dim) row_arrow(o, lit, y);
         } else if (row == HUB_HELP) {
             text_right(o, lit, "Default", VALUE_RIGHT - hub_arrow_room(o) + 12, y);   /* always Default: the race's keys are fixed */
             row_arrow(o, lit, y);   /* it opens the help page */
@@ -560,6 +576,8 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     const int page = r->page - KEYBOARD_PAGE;
     if (r->page == HUB_PAGE) {
         draw_hub(r, st, o);
+    } else if (r->page == CALIBRATE_PAGE) {
+        calibrate_draw(&r->cal, o, r->bgnd->palette);
     } else if (r->page == HELP_PAGE) {
         static const char HEADER_TEXT[] = "In a race: fixed keys";
         if (o->plus_header != NULL) o->plus_header(o->ctx, HEADER_TEXT, LABEL_X, HOTKEY_HEADER_Y, VALUE_RIGHT - LABEL_X);
@@ -580,7 +598,7 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
     else words(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
     if (r->page != HUB_PAGE && r->page != HELP_PAGE) {
-        const char *const device = SUBTITLE[r->page - KEYBOARD_PAGE];
+        const char *const device = r->page == CALIBRATE_PAGE ? SUBTITLE[ACTION_PAGE - KEYBOARD_PAGE] : SUBTITLE[r->page - KEYBOARD_PAGE];
         const int device_x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, device);
         if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, device, device_x, SUBTITLE_Y);
         else words(o, STYLE_YELLOW, device, device_x, SUBTITLE_Y);
@@ -716,7 +734,7 @@ static void clear_action(Run *r, int act, const ControlsMenuState *st)
 
 static void mark_page(int page)
 {
-    static const char *const NAME[HELP_PAGE + 1] = { "controls_hub", "controls_keyboard", "controls_actions", "controls_tune", "controls_hotkeys", "controls_force", "controls_help" };
+    static const char *const NAME[CALIBRATE_PAGE + 1] = { "controls_hub", "controls_keyboard", "controls_actions", "controls_tune", "controls_hotkeys", "controls_force", "controls_help", "controls_calibrate" };
     port_log("mark:screen=%s\n", NAME[page]);   /* port: the headless walk (tools/menu_walk.sh) waits for it */
 }
 
@@ -729,15 +747,17 @@ static void enter_page(Run *r, int page, const ControlsMenuState *st, const Cont
     r->selected = 0;
     r->redraw = 1;
     r->fade = 1;
+    if (page == CALIBRATE_PAGE) calibrate_start(&r->cal);
     move_to(r, 0, o);
 }
 
 /* back to the hub, on the row that opened the page; `keep` 0 puts the page's changes back (its Cancel) */
 static void leave_page(Run *r, int keep, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    int row = HUB_KEYBOARD;
+    int row = HUB_KEYBOARD;   /* a HUB_ id until the search is over */
     for (int i = 0; i < HUB_ROWS; i++)
         if (HUB_ROW_PAGE[i] == r->page) row = i;
+    row = hub_row(r, row);
     if (!keep) {
         const int moved = strcmp(st->plus->port->pad_guid, r->entry.pad_guid) != 0;   /* a capture another device won chose it */
         *st->plus->port = r->entry;
@@ -754,6 +774,7 @@ static void leave_page(Run *r, int keep, const ControlsMenuState *st, const Cont
 /* Done keeps and Cancel undoes, and either goes up a level: on a page to the hub, at the hub out of the screen (the caller puts everything back on Cancel) */
 static void done(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
+    if (r->page == CALIBRATE_PAGE) calibrate_store(&r->cal, st, o);
     if (r->page == HUB_PAGE) r->result = CONTROLS_PAGE_DONE;
     else leave_page(r, 1, st, o);
 }
@@ -787,10 +808,11 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         if (r->selected == done_row(r)) done(r, st, o);
         else if (r->selected == cancel_row(r)) cancel(r, st, o);
         else if (r->page == HUB_PAGE) {
-            if (r->selected == HUB_TEST) {}   /* only a line to read: nothing to choose */
-            else if (r->selected == HUB_RESTORE) restore_all(r, st);
-            else if (r->selected == HUB_DEVICE) step_device(r, 1, st, o);
-            else enter_page(r, HUB_ROW_PAGE[r->selected], st, o);
+            const int id = hub_id(r, r->selected);
+            if (id == HUB_TEST || (id == HUB_CALIBRATE && !r->wheel)) {}   /* only a line to read, or nothing to measure */
+            else if (id == HUB_RESTORE) restore_all(r, st);
+            else if (id == HUB_DEVICE) step_device(r, 1, st, o);
+            else enter_page(r, HUB_ROW_PAGE[id], st, o);
         } else if (r->page == KEYBOARD_PAGE && r->selected == key_rows(r)) {
             port_controls_reset_keys(st->plus->port);   /* config.dat's keys again */
             r->redraw = 1;
@@ -813,6 +835,11 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             PortControls defaults = port_controls_defaults();   /* custom 0: as without a controls.cfg */
             defaults.ffb_strength = st->plus->port->ffb_strength, defaults.rumble_strength = st->plus->port->rumble_strength;   /* the Force feedback page's are its own */
             memcpy(defaults.pedal, st->plus->port->pedal, sizeof defaults.pedal);
+            defaults.cal_set = st->plus->port->cal_set;   /* and the calibration: a fact of the device, not a tuning */
+            memcpy(defaults.cal_steer, st->plus->port->cal_steer, sizeof defaults.cal_steer);
+            memcpy(defaults.cal_gas, st->plus->port->cal_gas, sizeof defaults.cal_gas);
+            memcpy(defaults.cal_brake, st->plus->port->cal_brake, sizeof defaults.cal_brake);
+            memcpy(defaults.cal_guid, st->plus->port->cal_guid, sizeof defaults.cal_guid);
             memcpy(defaults.key, st->plus->port->key, sizeof defaults.key);   /* the keyboard's are its own page's */
             defaults.keys_custom = st->plus->port->keys_custom;
             memcpy(defaults.pad_guid, st->plus->port->pad_guid, sizeof defaults.pad_guid);   /* and the device choice */
@@ -839,6 +866,8 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
     if (k == ESCAPE) {
         o->sound(o->ctx, CHOSEN);
         cancel(r, st, o);
+    } else if (r->page == CALIBRATE_PAGE) {   /* the wheel's turns and pedals arrive as arrows: they move nothing here (the mouse reaches Cancel) */
+        return;
     } else if (r->page == HELP_PAGE && (k == UP || k == DOWN)) {   /* the help page: Done and Cancel are its only rows */
         o->pointer_off(o->ctx);
         select_row(r, r->selected == done_row(r) ? cancel_row(r) : done_row(r), o);
@@ -853,7 +882,7 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         o->pointer_off(o->ctx);
         select_row(r, r->selected == done_row(r) ? cancel_row(r) : done_row(r), o);
         move_to(r, r->selected, o);
-    } else if (r->page == HUB_PAGE && r->selected == HUB_DEVICE && (k == LEFT || k == RIGHT)) {
+    } else if (r->page == HUB_PAGE && hub_id(r, r->selected) == HUB_DEVICE && (k == LEFT || k == RIGHT)) {
         step_device(r, k == RIGHT ? 1 : -1, st, o);
     } else if (tune_page(r) && r->selected < tune_rows(r) && (k == LEFT || k == RIGHT)) {
         controls_plus_tune(st->plus->port, tune_id(r, r->selected), k == RIGHT ? 1 : -1);
@@ -881,10 +910,10 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
     /* not armed: the key that turned the page may still be down */
     Run r = { .page = HUB_PAGE, .redraw = 1, .released = *st->buttons == 0, .capturing = -1, .gamepad = 1,
               .result = -1, .bank = bank, .options = options, .bgnd = &bgnd,
-              .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0, .restomod = st->plus->restomod != 0 };
+              .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0, .restomod = st->plus->restomod != 0, .calibrate_row = st->plus->calibrate_row != 0 };
     snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
-    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.test_have = 1, r.test_rest = pad;
+    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.test_have = 1, r.test_rest = pad, r.wheel = calibrate_wheel(&pad);
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {
@@ -897,8 +926,17 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         if (*st->pointer_active) *st->buttons = (int16_t)o->pointer_buttons(o->ctx);
         if (*st->buttons == 0) r.released = 1;
         o->pointer_activate_if_moved(o->ctx);
-        const uint16_t k = (uint16_t)o->key(o->ctx);
-        if (r.page == HUB_PAGE) poll_test(&r, o);
+        uint16_t k = (uint16_t)o->key(o->ctx);
+        if (r.page == CALIBRATE_PAGE) {
+            if (calibrate_poll(&r.cal, o)) r.redraw = 1;
+            if (r.cal.pressed && (k == SPACE || k == ENTER || k == ESCAPE)) k = 0;   /* the wheel's own button, which also reads as a key */
+            if (r.cal.finished) {
+                o->sound(o->ctx, CHOSEN);
+                done(&r, st, o);
+                r.armed = 0, r.rest = 0;
+                k = 0;
+            }
+        } else if (r.page == HUB_PAGE) poll_test(&r, o);
         else if (r.page == TUNE_PAGE) poll_bars(&r, o, st);
         /* on Test the controller's accept and cancel (they arrive as Enter, Space and Escape, with a pad button held) only show on its line */
         if (r.page == HUB_PAGE && r.selected == HUB_TEST && r.pad_down && (k == SPACE || k == ENTER || k == ESCAPE)) {

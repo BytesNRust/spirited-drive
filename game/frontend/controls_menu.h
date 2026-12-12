@@ -116,6 +116,7 @@ typedef struct ControlsPlus {
                                  * 0 the exe's page first, four pages */
     int32_t hide_look_back;     /* port (modes): 1 no Look back row, on either page (it is the last of each, so no gap is left): the mode has no 360 camera to look back with */
     int32_t restomod;           /* port (modes): 1 in Restomod '26, 0 in Stock '96 and Restored '96; the help page's keys by mode (hide_look_back is the 360 camera's, not the mode's) */
+    int32_t calibrate_row;      /* port: 1 the hub has the Calibrate row (a wheel's measured axes, controls_calibrate.h) under Test; 0 while it is not for players */
 } ControlsPlus;
 
 /* the globals the screen reads, through pointers as the original reads memory */

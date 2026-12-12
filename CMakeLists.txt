@@ -296,6 +296,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/port_log.c
     game/sys/log_path.c
     game/frontend/controls_plus.c
+    game/frontend/controls_calibrate.c
     game/frontend/records_route.c
     game/frontend/records_glue.c
     game/frontend/records_import.c
