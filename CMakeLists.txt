@@ -1046,10 +1046,10 @@ if(NOT EMSCRIPTEN)
     target_compile_options(car_export_kits PRIVATE ${TNFS_WARNINGS})
 endif()
 
-option(TNFS_EDITOR "Build the track editor (tnfs-track-editor, Dear ImGui: the only C++ of the tree)" ON)
-if(NOT EMSCRIPTEN AND TNFS_EDITOR)
-    # The track editor (notes/dep59-track-editor-design.md, phase 1a): its own program over the core and SDL, never the game's code.
-    # Its interface is Dear ImGui (third_party/imgui, docking branch, MIT), compiled as C++ without our warnings: it is not our code.
+option(TNFS_EDITOR "Build the track editor (tnfs-track-editor, Dear ImGui)" ON)
+option(TNFS_LAUNCHER "Build Spirited Drive Manager (tnfs-launcher, Dear ImGui)" ${TNFS_EDITOR})
+if(NOT EMSCRIPTEN AND (TNFS_EDITOR OR TNFS_LAUNCHER))
+    # The programs beside the game that have a Dear ImGui interface (third_party/imgui, docking branch, MIT): compiled as C++ without our warnings, it is not our code.
     enable_language(CXX)
     if(CMAKE_C_FLAGS MATCHES "-fsanitize")   # the sanitizer job sets the C flags only: the C++ objects and the link must carry them too
         string(APPEND CMAKE_CXX_FLAGS " ${CMAKE_C_FLAGS}")
@@ -1057,7 +1057,6 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     find_package(SDL3 REQUIRED CONFIG)
-    find_package(Threads REQUIRED)   # the car build runs in its own thread (car_build_job.c), so the window is not held
     add_library(imgui STATIC
         third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
         third_party/imgui/imgui_impl_sdl3.cpp third_party/imgui/imgui_impl_sdlrenderer3.cpp)
@@ -1068,6 +1067,28 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     else()
         target_compile_options(imgui PRIVATE -w)
     endif()
+    # the style and the widgets Studio and the Manager share (ui_kit/): they look alike
+    add_library(tnfs_ui_kit STATIC ui_kit/ui_theme.cpp ui_kit/ui_probe.cpp ui_kit/help_marker.cpp ui_kit/table_fit.cpp ui_kit/text_elided.cpp ui_kit/path_elide.c)
+    target_include_directories(tnfs_ui_kit PUBLIC ui_kit)
+    target_link_libraries(tnfs_ui_kit PUBLIC imgui)
+    target_compile_options(tnfs_ui_kit PRIVATE ${TNFS_WARNINGS})
+    if(NOT MSVC)
+        target_compile_options(tnfs_ui_kit PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+    endif()
+endif()
+if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
+    # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
+    add_executable(tnfs-launcher launcher/main.c launcher/manager_window.cpp launcher/manager_ui.cpp editor/game_find.c editor/capture.c)
+    target_include_directories(tnfs-launcher PRIVATE launcher editor ${CMAKE_SOURCE_DIR}/game/sys)   # game_find.h, capture.h, game_name.h
+    target_link_libraries(tnfs-launcher PRIVATE tnfs_core SDL3::SDL3 tnfs_ui_kit imgui)
+    target_compile_options(tnfs-launcher PRIVATE ${TNFS_WARNINGS})
+    if(NOT MSVC)
+        target_compile_options(tnfs-launcher PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+    endif()
+endif()
+if(NOT EMSCRIPTEN AND TNFS_EDITOR)
+    # The track editor (notes/dep59-track-editor-design.md, phase 1a): its own program over the core and SDL, never the game's code.
+    find_package(Threads REQUIRED)   # the car build runs in its own thread (car_build_job.c), so the window is not held
     # The editor's sources that its program and several of its tests build: compiled once, linked by each (a static library gives a test only the objects it calls)
     add_library(tnfs_editor_core STATIC
         editor/app.c editor/app_card_watch.c editor/app_dash.c editor/app_drive.c editor/app_light.c editor/app_mask.c editor/app_original.c
@@ -1078,18 +1099,18 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/library.c editor/light_compare.c
         editor/light_drive.c editor/light_photo.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
-        editor/original_track_trace.c editor/path_elide.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c
+        editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c
         editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
         editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
         editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c
        )
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
-    target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools Threads::Threads)   # tnfs_core comes with tnfs_tools
+    target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
-    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/ui_probe.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/help_marker.cpp editor/text_elided.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp editor/table_fit.cpp)
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
-    target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core SDL3::SDL3 imgui Threads::Threads)
+    target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
     # the generic art a new project copies (editor/art/README.md): beside the program in a build tree, in Contents/Resources in the app (tools/package_macos.sh)
     add_custom_command(TARGET tnfs-track-editor POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM $<TARGET_FILE_DIR:tnfs-track-editor>/GENERIC.FAM)
     add_executable(test_editor_install tests/test_editor_install.c)   # the editor's install, without its window
@@ -1459,6 +1480,9 @@ if(NOT EMSCRIPTEN)
         add_executable(test_utf8_paths tests/test_utf8_paths.c "${CMAKE_BINARY_DIR}/generated/spirited.rc")
         target_compile_options(test_utf8_paths PRIVATE ${TNFS_WARNINGS})
         add_test(NAME utf8_paths COMMAND test_utf8_paths WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+    endif()
+    if(TARGET tnfs-launcher AND NOT WIN32)   # the test is a sh script
+        add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher>)
     endif()
     if(TARGET tnfs-track-editor AND NOT WIN32)   # the test is a sh script with python3
         add_test(NAME editor_install COMMAND test_editor_install)
@@ -3771,7 +3795,7 @@ foreach(t IN LISTS tnfs_all_tests)
         # a script: the program it starts (the build's own path or the target generator expression in its command)
         set(tnfs_game OFF)
         set(tnfs_editor OFF)
-        if(tnfs_text MATCHES "tnfs-track-editor|tnfs-studio")
+        if(tnfs_text MATCHES "tnfs-track-editor|tnfs-studio|tnfs-launcher")
             set(tnfs_editor ON)
         endif()
         if(tnfs_text MATCHES "[:/$<]tnfs[>;/]|[:;]tnfs[;>]|/tnfs$|tnfs;")

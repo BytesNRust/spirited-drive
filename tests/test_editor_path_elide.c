@@ -1,4 +1,4 @@
-/* A long path in one line (editor/path_elide.h): the start and the end kept, "..." in the middle; a short one as it is. */
+/* A long path in one line (ui_kit/path_elide.h): the start and the end kept, "..." in the middle; a short one as it is. */
 #include "path_elide.h"
 #include "test.h"
 

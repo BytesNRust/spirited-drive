@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The Manager's window: SDL, the renderer and ImGui around manager_ui.h, and what a test needs to click in it. */
+#ifndef TNFS_MANAGER_WINDOW_H
+#define TNFS_MANAGER_WINDOW_H
+
+#include <SDL3/SDL.h>
+
+#include "manager_ui.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* after SDL_Init. 1, or 0 with `why` */
+int manager_window_open(const char *title, char *why, size_t why_cap);
+void manager_window_close(void);
+
+/* gives ImGui the events waiting; 0 once the window was asked to close */
+int manager_window_events(void);
+/* lays out and draws one frame (not shown yet: a picture is read between this and present) */
+void manager_window_frame(Manager *m);
+void manager_window_present(void);
+SDL_Renderer *manager_window_renderer(void);
+
+/* the middle of the widget drawn under `name` in the last frame (ui_probe.h): 1, or 0 when there is none */
+int manager_window_find(const char *name, float *x, float *y);
+/* a mouse's event at x, y: the button pressed (1), let go (-1), or only moved there (0) */
+void manager_window_mouse(float x, float y, int button);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
