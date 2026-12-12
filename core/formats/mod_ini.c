@@ -46,6 +46,7 @@ static const Field FIELDS[] = {
     { "author", offsetof(ModInfo, author), sizeof ((ModInfo *)0)->author, KIND_TEXT },
     { "description", offsetof(ModInfo, description), sizeof ((ModInfo *)0)->description, KIND_TEXT },
     { "type", 0, sizeof "track", KIND_TYPE },
+    { "licence", offsetof(ModInfo, licence), sizeof ((ModInfo *)0)->licence, KIND_PLAIN },
     { "format", offsetof(ModInfo, format), 0, KIND_FORMAT },
     { "stem", offsetof(ModInfo, stem), sizeof ((ModInfo *)0)->stem, KIND_STEM },
     { "short_name", offsetof(ModInfo, short_name), sizeof ((ModInfo *)0)->short_name, KIND_PLAIN },
@@ -325,6 +326,19 @@ static int take_line(const char *line, const char *end, ModInfo *out, int seen[F
         return 1;
     }
     return 1;   /* a key of a later version */
+}
+
+const char *mod_ini_licence(int i)
+{
+    static const char *const LISTED[] = { "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later" };
+    return i >= 0 && i < (int)(sizeof LISTED / sizeof LISTED[0]) ? LISTED[i] : NULL;
+}
+
+int mod_ini_licence_listed(const char *licence)
+{
+    for (int i = 0; mod_ini_licence(i) != NULL; i++)
+        if (strcmp(mod_ini_licence(i), licence) == 0) return 1;
+    return 0;
 }
 
 int mod_ini_parse(const uint8_t *text, size_t size, ModInfo *out, char *why, size_t why_cap)
