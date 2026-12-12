@@ -38,9 +38,14 @@ cmp -s "$work/r/data/track_light/CY1.txt" "$repo/data/track_light/CY1.txt" || fa
 # Check: ok, then a stray folder for another track is found
 studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-check || fail "Check: $(tail -3 "$work/log")"
 grep -q '^check: ok' "$work/log" || fail "Check is not ok: $(grep check: "$work/log")"
+# the bar's Check button: the same answer, counted
+studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_check,print-check || fail "bar Check: $(tail -3 "$work/log")"
+grep -q '^check: No problems | green$' "$work/log" || fail "the bar does not say the tweak passed: $(grep check: "$work/log")"
 mkdir -p "$t/track_masks/AL1" && : >"$t/track_masks/AL1/slot_01.png"
 studio $opts --frames 4 --steps tweak-open-row:CY1,tweak-check && fail "Check passed with a folder for another track"
 grep -q 'another' "$work/log" || fail "Check does not say what is wrong: $(grep check: "$work/log")"
+studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_check,print-check || fail "bar Check on a bad tweak: $(tail -3 "$work/log")"
+grep -q '^check: 1 problem | red$' "$work/log" || fail "the bar does not count the tweak's failed Check: $(grep check: "$work/log")"
 rm -rf "$t/track_masks/AL1"
 # Apply by its button: the repo has the tweak's file; the panel then says everything is the game's
 studio $opts --frames 4 --steps tweak-open-row:CY1,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Apply: $(tail -3 "$work/log")"

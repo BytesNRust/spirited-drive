@@ -14,6 +14,7 @@ char g_scope[32] = "";
 int g_same_ids = -1;
 char g_why[200] = "";
 char g_project[160] = "";
+char g_check[64] = "";
 
 }   // namespace
 
@@ -77,3 +78,5 @@ void why_disabled_forget(void) { g_why[0] = '\0'; }
 const char *why_disabled_seen(void) { return g_why[0] != '\0' ? g_why : "none"; }
 void project_line_keep(const char *line) { snprintf(g_project, sizeof g_project, "%s", line); }
 const char *project_line_seen(void) { return g_project[0] != '\0' ? g_project : "not drawn"; }
+void check_line_keep(const char *line) { snprintf(g_check, sizeof g_check, "%s", line); }
+const char *check_line_seen(void) { return g_check[0] != '\0' ? g_check : "not drawn"; }

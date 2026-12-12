@@ -52,19 +52,26 @@ void tweak_items(App *a)
         app_tweak_apply_open(a);
 }
 
-// what the open project's check says now: the problems a track's road has now; for a car, the findings of its last check plus one when its tweak's check failed; -1 when there is nothing to count yet
+// what a track's Problems panel shows (panels.cpp): Build's refusal, a stage too short and the red rows are red; the other rows and notes amber
+int track_problem_total(const App *a, int *red)
+{
+    const int lines = (app_road_refusal(a) != nullptr) + a->stage_short;
+    char note[APP_MSG];
+    int notes = 0;
+    notes += app_tarmac_art_note(a, note, sizeof note) != 0;
+    notes += app_lane_width_note(a, note, sizeof note) != 0;
+    notes += app_barrier_custom_note(a, note, sizeof note) != 0;
+    *red = lines;
+    for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
+    return a->problem_count + lines + notes;
+}
+
+// what the open project's check says now: a track's problems are live; for a car or a track tweak, the findings of its last check plus one when its tweak's check failed; -1 when nothing was checked yet
 int problem_total(const App *a, int *red)
 {
     *red = 0;
-    if (a->kind == APP_KIND_TRACK) {
-        if (!a->road_made) return -1;
-        for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
-        int n = a->problem_count;
-        if (app_tweak_active(a) && a->tweak_report[0] != '\0' && strcmp(a->tweak_report, "ok") != 0) ++*red, ++n;
-        return n;
-    }
-    if (a->kind != APP_KIND_CAR) return -1;
-    const bool kit_checked = app_car_is_kit(a) && a->car_build.checked;
+    if (a->kind == APP_KIND_TRACK) return track_problem_total(a, red);
+    const bool kit_checked = a->kind == APP_KIND_CAR && app_car_is_kit(a) && a->car_build.checked;
     const bool tweak_checked = app_tweak_active(a) && a->tweak_report[0] != '\0';
     if (!kit_checked && !tweak_checked) return -1;
     int total = 0;
@@ -72,7 +79,7 @@ int problem_total(const App *a, int *red)
         *red = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
         total = (int)a->car_build.list.count;
     }
-    if (tweak_checked && strcmp(a->tweak_report, "ok") != 0) ++*red, ++total;   // the tweak's report says what failed (Tweak panel)
+    if (tweak_checked && strcmp(a->tweak_report, "ok") != 0) ++*red, ++total;   // the tweak's report says what failed (Problems panel)
     return total;
 }
 
@@ -127,6 +134,9 @@ void project_bar_draw(App *a)
                 else snprintf(label, sizeof label, "%d problem%s", total, total == 1 ? "" : "s");
                 const bool busy = car_check && (app_car_building(a) || app_install_busy(a));
                 ImGui::BeginDisabled(busy);
+                char seen[64];
+                snprintf(seen, sizeof seen, "%s | %s", label, total < 0 ? "plain" : red > 0 ? "red" : total > 0 ? "amber" : "green");
+                check_line_keep(seen);
                 ImGui::PushStyleColor(ImGuiCol_Text, colour);
                 if (ImGui::SmallButton(label)) {
                     if (car_check) {
