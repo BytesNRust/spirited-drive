@@ -45,7 +45,7 @@ void shortcuts(App *a)
     const double rotate_step = io.KeyShift ? ROTATE_KEY_STEP_SHIFT : ROTATE_KEY_STEP;   // [ and ]: the selected points rotate about the first
     if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) app_sel_rotate_by(a, -rotate_step);
     if (ImGui::IsKeyPressed(ImGuiKey_RightBracket)) app_sel_rotate_by(a, rotate_step);
-    if (ImGui::IsKeyPressed(ImGuiKey_B, false)) app_build(a);
+    if (ImGui::IsKeyPressed(ImGuiKey_B, false)) app_track_zip(a);
     if (ImGui::IsKeyPressed(ImGuiKey_U, false)) app_install(a);
     if (ImGui::IsKeyPressed(ImGuiKey_F, false)) interact_fit(a);
     if (ImGui::IsKeyPressed(ImGuiKey_Equal, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadAdd, false)) interact_zoom(a, cx, cy, VIEW_ZOOM_STEP);

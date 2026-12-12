@@ -394,7 +394,7 @@ static int at_once(App *a, const char *name, const double *arg)
         return check ? ok : 1;
     }
     if (strcmp(name, "tweak-shown") == 0) return printf("tweak shown: %s\n", a->tweak_st_ok ? a->tweak_st.summary : a->tweak_why), a->tweak_st_ok;   /* what the Tweak panel says now, with no refresh: what Save left there */
-    if (strcmp(name, "tweak-pack") == 0) return app_tweak_pack(a);   /* Pack zip: <tweak>/build/<id>.zip; the status says what went in */
+    if (strcmp(name, "tweak-pack") == 0) return app_tweak_zip(a);   /* Pack zip: <tweak>/build/<id>.zip; the status says what went in */
     if (strcmp(name, "fit-report") == 0) return table_fit_report(stdout), 1;   /* the Track light tables' columns as drawn: `fit TABLE COLUMN width W need N` a line (table_fit.h) */
     if (strcmp(name, "settings-open") == 0) return a->settings_dialog = 1, 1;   /* File > Settings..., the window up */
     if (strncmp(name, "source:", 7) == 0) {   /* source:KEY:DIR (short: the step holds 47 characters), Settings > Sources' Choose... on a folder ("" forgets it): the verdict on stdout */

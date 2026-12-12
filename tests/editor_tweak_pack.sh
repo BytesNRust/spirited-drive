@@ -28,6 +28,7 @@ grep -q '^tweak shown: same as the game' "$work/log" || fail "a tweak not change
 studio --frames 4 --steps tweak-open-row:CY1,sun:120,30,70,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_pack,status || fail "CY1 pack: $(tail -3 "$work/log")"
 grep -q '^status: pack zip: 1 file packed' "$work/log" || fail "Pack zip did not say what went in: $(grep status "$work/log")"
 [ -f "$zip" ] || fail "no zip at $zip"
+grep -q '^packed=cy1-tweak\.zip$' "$t/studio/check.ini" || fail "Zip of the tweak is not recorded for the Library: $(cat "$t/studio/check.ini" 2>&1)"
 [ "$(names "$zip")" = "mod.ini track_light/CY1.txt" ] || fail "the zip holds: $(names "$zip")"
 member "$zip" track_light/CY1.txt | grep -q '^  sun 120 30 70' || fail "the zip's light does not carry the new sun"
 member "$zip" track_light/CY1.txt | grep -q '^tunnel ' && fail "the zip's light carries the game's own tunnel fact"

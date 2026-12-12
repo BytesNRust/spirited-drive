@@ -60,6 +60,9 @@ cmp -s "$work/player/mods/car-supra/SIMDATA/CARFAMS/CARSUPRA.CFM" "$kit/build/pi
 rm -f "$kit/build/"*.zip
 out=$(run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,zip-wait,ui-click:zip_write,zip-wait 2>&1) || fail "Deliver > Zip in the window: $out"
 ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip and Write zip: $out"
+# the Library's record of it (Packed), there after the build that follows Write zip has run its check
+grep -q '^packed=car-supra-.*\.zip$' "$kit/studio/check.ini" || fail "Write zip is not recorded for the Library: $(cat "$kit/studio/check.ini" 2>&1)"
+grep -q '^problems=' "$kit/studio/check.ini" || fail "the check of the build after Write zip is not recorded: $(cat "$kit/studio/check.ini" 2>&1)"
 
 # each kind of "From" has its own "(?)", which says what the zip does with such a file
 out=$(run --window 1280x800 --frames 10 "$kit" --steps zip-ask,print-zip,ui-tip:zip_from_own,ui-tip:zip_from_cd,ui-tip:zip_from_patched 2>&1) || fail "the \"(?)\" of the table: $out"

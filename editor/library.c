@@ -76,7 +76,21 @@ int library_origin_save_clone(const char *dir, const char *base)
     return fclose(f) == 0;
 }
 
-int library_check_save(const char *dir, int problems, long now)
+/* what studio/check.ini holds: the last Check, and the zip last made to share */
+typedef struct {
+    char problems[32], time[32], packed[128], packed_hash[32], packed_time[32];
+} CheckRecord;
+
+static void record_read(const char *dir, CheckRecord *r)
+{
+    card_value(dir, "studio/check.ini", "problems", r->problems, sizeof r->problems);
+    card_value(dir, "studio/check.ini", "time", r->time, sizeof r->time);
+    card_value(dir, "studio/check.ini", "packed", r->packed, sizeof r->packed);
+    card_value(dir, "studio/check.ini", "packed_hash", r->packed_hash, sizeof r->packed_hash);
+    card_value(dir, "studio/check.ini", "packed_time", r->packed_time, sizeof r->packed_time);
+}
+
+static int record_write(const char *dir, const CheckRecord *r)
 {
     char path[LIBRARY_PATH + 64];
     snprintf(path, sizeof path, "%s/studio", dir);
@@ -84,8 +98,47 @@ int library_check_save(const char *dir, int problems, long now)
     snprintf(path, sizeof path, "%s/studio/check.ini", dir);
     FILE *f = fopen(path, "w");
     if (f == NULL) return 0;
-    fprintf(f, "problems=%d\ntime=%ld\n", problems, now);
+    if (r->problems[0] != '\0') fprintf(f, "problems=%s\ntime=%s\n", r->problems, r->time);
+    if (r->packed[0] != '\0') fprintf(f, "packed=%s\npacked_hash=%s\npacked_time=%s\n", r->packed, r->packed_hash, r->packed_time);
     return fclose(f) == 0;
+}
+
+static int zip_hash(const char *dir, const char *zip, uint32_t *hash)
+{
+    char path[LIBRARY_PATH + 160];
+    if (snprintf(path, sizeof path, "%s/build/%s", dir, zip) >= (int)sizeof path) return 0;
+    return drive_file_hash(path, hash);
+}
+
+int library_check_save(const char *dir, int problems, long now)
+{
+    CheckRecord r;
+    record_read(dir, &r);
+    snprintf(r.problems, sizeof r.problems, "%d", problems);
+    snprintf(r.time, sizeof r.time, "%ld", now);
+    return record_write(dir, &r);
+}
+
+int library_packed_save(const char *dir, const char *zip, long now)
+{
+    CheckRecord r;
+    uint32_t hash;
+    if (!zip_hash(dir, zip, &hash)) return 0;
+    record_read(dir, &r);
+    snprintf(r.packed, sizeof r.packed, "%s", zip);
+    snprintf(r.packed_hash, sizeof r.packed_hash, "%08x", (unsigned)hash);
+    snprintf(r.packed_time, sizeof r.packed_time, "%ld", now);
+    return record_write(dir, &r);
+}
+
+/* 1 when the zip last made to share is still that file and no file of the project is newer than it */
+static int packed_current(const char *dir)
+{
+    CheckRecord r;
+    uint32_t hash;
+    record_read(dir, &r);
+    if (r.packed[0] == '\0' || r.packed_time[0] == '\0' || !zip_hash(dir, r.packed, &hash)) return 0;
+    return hash == (uint32_t)strtoul(r.packed_hash, NULL, 16) && newest(dir, 0) <= atol(r.packed_time);
 }
 
 /* 1 when the last Check found nothing and no file of the project is newer than it */
@@ -104,6 +157,7 @@ int library_state(const char *dir)
     uint32_t hash;
     const char *slash = strrchr(dir, '/');
     snprintf(id, sizeof id, "%s", slash != NULL ? slash + 1 : dir);
+    if (packed_current(dir)) return LIBRARY_STATE_PACKED;
     snprintf(zip, sizeof zip, "%s/build/%s.zip", dir, id);
     if (drive_file_hash(zip, &hash) && drive_tested_is(dir, hash)) return LIBRARY_STATE_TESTED;
     return checked_clean(dir) ? LIBRARY_STATE_VALID : LIBRARY_STATE_DRAFT;
@@ -118,7 +172,7 @@ const char *library_origin_name(int origin)
 
 const char *library_state_name(int state)
 {
-    return state == LIBRARY_STATE_TESTED ? "Tested" : state == LIBRARY_STATE_VALID ? "Valid" : "Draft";
+    return state == LIBRARY_STATE_PACKED ? "Packed" : state == LIBRARY_STATE_TESTED ? "Tested" : state == LIBRARY_STATE_VALID ? "Valid" : "Draft";
 }
 
 static int by_order(const void *a, const void *b)
