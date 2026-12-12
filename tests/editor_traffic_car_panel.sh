@@ -22,6 +22,11 @@ for car in $cars; do
     studio "$kit" --port-data "$data" --steps ui-rect:check,patience:10,ui-click:add_color && fail "$car: Add color is still offered for a car with no colors"
     grep -q "ui-click:add_color: no such widget drawn" "$work/log" || fail "$car: the run did not end at the missing Add color: $(cat "$work/log")"
     studio "$kit" --port-data "$data" --steps ui-click:check || fail "$car: Check is gone: $(cat "$work/log")"
+    # one Check in the bar (the light/count the track has): the kit's check and the tweak's are the same button, no "Check tweak" beside it
+    studio "$kit" --port-data "$data" --steps ui-rect:check,ui-rect:check_count,ui-rect:tweak_check || fail "$car: the bar has no Check: $(cat "$work/log")"
+    rect() { awk -v n="$1" '$1 == "ui" && $2 == "rect:" && $3 == n { print $4, $5, $6, $7 }' "$work/log"; }
+    [ -n "$(rect check)" ] && [ "$(rect check)" = "$(rect check_count)" ] || fail "$car: Check and the count are not one button: $(grep '^ui rect' "$work/log")"
+    [ "$(rect check)" = "$(rect tweak_check)" ] || fail "$car: Check tweak is a second button: $(grep '^ui rect' "$work/log")"
     studio "$kit" --port-data "$data" --steps ui-click:deliver,ui-click:tweak_apply || fail "$car: Apply to game repo is gone: $(cat "$work/log")"
     # the click starts a race: the game's own log names the player's car (race-log fails when the game ends first), then Stop
     # --cd: the game needs the player's files, and with no --cd the editor looks for them from the folder the test is run in (ctest's is the build's: none there)

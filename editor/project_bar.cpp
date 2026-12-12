@@ -9,6 +9,7 @@
 #include "imgui_internal.h"   // BeginViewportSideBar
 
 #include <stdio.h>
+#include <string.h>
 
 namespace {
 
@@ -50,21 +51,32 @@ void tweak_items(App *a)
         app_tweak_apply_open(a);
 }
 
-// what the open project's check says now: the problems a track's road has now, the findings of a kit's last check; -1 when there is nothing to count yet
+// what the open project's check says now: the problems a track's road has now; for a car, the findings of its last check plus one when its tweak's check failed; -1 when there is nothing to count yet
 int problem_total(const App *a, int *red)
 {
     *red = 0;
     if (a->kind == APP_KIND_TRACK) {
         if (!a->road_made) return -1;
         for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
-        return a->problem_count;
+        int n = a->problem_count;
+        if (app_tweak_active(a) && a->tweak_report[0] != '\0' && strcmp(a->tweak_report, "ok") != 0) ++*red, ++n;
+        return n;
     }
-    if (a->kind == APP_KIND_CAR && app_car_is_kit(a) && a->car_build.checked) {
+    if (a->kind != APP_KIND_CAR) return -1;
+    const bool kit_checked = app_car_is_kit(a) && a->car_build.checked;
+    const bool tweak_checked = app_tweak_active(a) && a->tweak_report[0] != '\0';
+    if (!kit_checked && !tweak_checked) return -1;
+    int total = 0;
+    if (kit_checked) {
         *red = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
-        return (int)a->car_build.list.count;
+        total = (int)a->car_build.list.count;
     }
-    return -1;
+    if (tweak_checked && strcmp(a->tweak_report, "ok") != 0) ++*red, ++total;   // the tweak's report says what failed (Tweak panel)
+    return total;
 }
+
+// a car's Check: the kit's check (a kit or a traffic car) and the tweak's (the one that needs no game), run from the one button
+bool car_checkable(const App *a) { return app_tweak_active(a) || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
 // Drive is for a track and a kit car of the workspace (the Drive dialog says the rest)
 bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
@@ -105,33 +117,34 @@ void project_bar_draw(App *a)
             }
             int red = 0;
             const int total = problem_total(a, &red);
-            if (total >= 0) {   // the traffic light of Check: the count, red when one is a must-fix, amber for the rest; a click goes to Problems
-                const ImVec4 colour = red > 0 ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : total > 0 ? ImVec4(1.0f, 0.75f, 0.3f, 1.0f) : ImVec4(0.45f, 0.85f, 0.45f, 1.0f);
+            const bool car_check = car_checkable(a);
+            if (total >= 0 || car_check) {   // the one Check: its label is the traffic light (the count, red when one is a must-fix, amber for the rest, "Check" before anything was checked); a track's is live, a car's runs the checks
+                const ImVec4 colour = total < 0 ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : red > 0 ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : total > 0 ? ImVec4(1.0f, 0.75f, 0.3f, 1.0f) : ImVec4(0.45f, 0.85f, 0.45f, 1.0f);
                 char label[40];
-                if (total == 0) snprintf(label, sizeof label, "No problems");
+                if (total < 0) snprintf(label, sizeof label, "Check");
+                else if (total == 0) snprintf(label, sizeof label, "No problems");
                 else snprintf(label, sizeof label, "%d problem%s", total, total == 1 ? "" : "s");
+                const bool busy = car_check && (app_car_building(a) || app_install_busy(a));
+                ImGui::BeginDisabled(busy);
                 ImGui::PushStyleColor(ImGuiCol_Text, colour);
-                if (ImGui::SmallButton(label)) ImGui::SetWindowFocus(PANEL_PROBLEMS);
+                if (ImGui::SmallButton(label)) {
+                    if (car_check) {
+                        if (app_tweak_active(a)) app_tweak_check(a);
+                        if (app_car_is_kit(a)) app_check(a);
+                    }
+                    ImGui::SetWindowFocus(PANEL_PROBLEMS);
+                }
                 ImGui::PopStyleColor();
                 ui_probe("check_count");
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("What Check found: click to see it in Problems");
+                if (car_check) { if (a->kind == APP_KIND_CAR) ui_probe("check"); if (app_tweak_active(a)) ui_probe("tweak_check"); }
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                    if (!car_check) ImGui::SetTooltip("What Check found: click to see it in Problems");
+                    else if (busy) ImGui::SetTooltip("The car is being built or checked");
+                    else ImGui::SetTooltip("Check this project (the kit: model, wheels, masks; the tweak: make it again and look for what is wrong, no game needed); the findings are in Problems. Click to check again");
+                }
             }
             ImGui::TextDisabled("|");
-
-            if (a->kind == APP_KIND_CAR && app_car_is_kit(a)) {   // the kit's check: what is wrong before a build
-                const bool traffic = [&] { const ExportCar *c = app_car_is_original(a) ? car_race_original_of(&a->car) : nullptr; return c != nullptr && c->kind != EXPORT_DRIVABLE; }();
-                ImGui::BeginDisabled(app_car_building(a) || app_install_busy(a));
-                if (ImGui::SmallButton("Check")) app_check(a);
-                ui_probe("check");
-                ImGui::EndDisabled();
-                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                    ImGui::SetTooltip("%s", app_car_building(a) ? "The car is being built or checked" : traffic ? "Looks for what is wrong with this car's masks and model (nothing is built or installed); a list of findings appears below" : "What is wrong with this kit before a build: the model, its wheels, its masks (save what you changed first)");
-            }
-            if (app_tweak_active(a)) {
-                if (ImGui::SmallButton("Check tweak")) app_tweak_check(a);
-                ui_probe("tweak_check");
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Make the tweak again from the project and look for what is wrong with it (no game needed)");
-            }
 
             const bool package = a->kind == APP_KIND_TRACK || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
             if (package || app_tweak_active(a)) {
