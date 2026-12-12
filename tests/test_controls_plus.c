@@ -1673,6 +1673,28 @@ static void test_the_feedback_page_has_road_and_impacts(void)
     CHECK_EQ_INT(d.port.ffb_impacts, 100);
 }
 
+/* each pedal's response curve, Linear / Soft / Very soft as the steering's, on its own row under that pedal's end stop */
+static void test_each_pedal_has_its_curve(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&r, KEYS(OPEN_PEDALS), PADS(idle()));
+    CHECK(drawn_as(&r.fake, "Gas curve") != NULL && drawn_as(&r.fake, "Brake curve") != NULL);
+    CHECK(shown(&r.fake, "Linear"));
+    Run s = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&s, KEYS(OPEN_PEDALS, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].linearity, VERY_SOFT_AT);   /* it stops at the softest */
+    CHECK_EQ_INT(s.port.pedal[PEDAL_BRAKE].linearity, SOFT_AT);
+    CHECK_EQ_INT(s.port.custom, 1);
+    Run w = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    w.port.pedal[PEDAL_GAS].linearity = VERY_SOFT_AT, w.port.pedal[PEDAL_BRAKE].linearity = 150, w.port.custom = 1;
+    run(&w, KEYS(OPEN_PEDALS, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Enter goes round */
+    CHECK_EQ_INT(w.port.pedal[PEDAL_GAS].linearity, LINEAR_AT);
+    char text[16];
+    controls_plus_tune_text(&w.port, TUNE_BRAKE_CURVE, text);
+    CHECK(strcmp(text, "Soft") == 0);   /* a file's own number reads as the nearest name, and stays */
+    CHECK_EQ_INT(w.port.pedal[PEDAL_BRAKE].linearity, 150);
+}
+
 static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
@@ -1681,7 +1703,7 @@ static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
     CHECK(drawn_as(&r.fake, "Brake dead zone") != NULL && drawn_as(&r.fake, "Brake end stop") != NULL);
     Run s = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     s.port.pedal[PEDAL_BRAKE].deadzone = 10, s.port.pedal[PEDAL_GAS].linearity = 150;
-    run(&s, KEYS(OPEN_PEDALS, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* past Defaults and both pedals' sliders to Done */
+    run(&s, KEYS(OPEN_PEDALS, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* past Defaults and both pedals' sliders to Done */
     CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].deadzone, 5);           /* a dead zone steps up from 0 */
     CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].endstop, 95);           /* an end stop from the whole travel (0 counted as 100) down a step */
     CHECK_EQ_INT(s.port.pedal[PEDAL_BRAKE].deadzone, 15);
@@ -1689,7 +1711,7 @@ static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
     CHECK_EQ_INT(s.port.custom, 1);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.pedal[PEDAL_GAS].deadzone = 20, d.port.pedal[PEDAL_BRAKE].endstop = 70, d.port.pedal[PEDAL_BRAKE].invert = 1, d.port.deadzone = 15, d.port.custom = 1;
-    run(&d, KEYS(OPEN_PEDALS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's Defaults put the pedals back, not the steering; then the bars and Done */
+    run(&d, KEYS(OPEN_PEDALS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's Defaults put the pedals back, not the steering; then the bars and Done */
     CHECK_EQ_INT(d.port.pedal[PEDAL_GAS].deadzone, 0);
     CHECK_EQ_INT(d.port.pedal[PEDAL_BRAKE].invert, 0);
     CHECK(d.port.pedal[PEDAL_BRAKE].endstop == 100 || d.port.pedal[PEDAL_BRAKE].endstop == 0);
@@ -2128,6 +2150,7 @@ int main(void)
     test_the_feedback_page_has_force_and_rumble();
     test_the_feedback_page_has_road_and_impacts();
     test_the_tuning_page_no_longer_lists_force();
+    test_each_pedal_has_its_curve();
     test_the_pedals_page_has_dead_zone_and_end_stop();
     test_keys_in_a_race_opens_the_help_page_and_done_goes_back();
     test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed();
