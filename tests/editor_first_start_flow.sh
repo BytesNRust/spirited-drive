@@ -46,6 +46,7 @@ m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
 python3 -I "$here/mask_poke.py" "$m" 30 30 20 20 255
 run --game "$work/none" --frames 4 --steps "$row,ui-click:tweak_check,tweak-check" || fail "Check after the change: $(grep -E '^check|^tweak' "$work/log")"
 grep -q '^check: ok' "$work/log" || fail "Check: $(grep '^check' "$work/log")"
+cat "$work"/ws/tweaks/*/studio/check.ini 2>/dev/null | grep -q '^problems=0$' || fail "a clean tweak Check is not recorded for the Library"
 grep -q 'car_masks/DVIPER/.*changed' "$work/log" || fail "the changed mask is not listed: $(grep -A5 '^tweak dviper' "$work/log")"
 run --game "$work/none" --frames 4 --steps "$row,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_pack,status" || fail "Pack zip: $(tail -3 "$work/log")"
 grep -q '^status: pack zip: [0-9]* files\? packed' "$work/log" || fail "Pack zip did not say what went in: $(grep status "$work/log")"

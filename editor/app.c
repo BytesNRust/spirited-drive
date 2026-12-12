@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include "build.h"
+#include "library.h"
 #include "game_find.h"
 #include "car_export_kit.h"
 #include "formats/car_piece.h"
@@ -11,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static void set_status(App *a, const char *text)
 {
@@ -513,10 +515,17 @@ int app_car_building(const App *a)
     return car_build_job_busy(&a->car_build);
 }
 
+/* a track's check is live: what it shows is recorded when the track is opened or saved (library.h reads it: Valid) */
+static void record_track_check(const App *a)
+{
+    if (a->kind == APP_KIND_TRACK && a->road_made) library_check_save(a->dir, a->problem_count, (long)time(NULL));
+}
+
 int app_car_build_poll(App *a)
 {
     if (!car_build_job_busy(&a->car_build)) return 0;
     if (car_build_job_poll(&a->car_build)) return 1;
+    if (a->car_build.checked) library_check_save(a->car.root, (int)a->car_build.list.count, (long)time(NULL));   // a Build runs the check too
     if (a->car_build.check) {   // the kit's check ended: the findings are the panel's, the status is the totals
         const size_t errors = car_check_count(&a->car_build.list, CAR_CHECK_ERROR), warnings = car_check_count(&a->car_build.list, CAR_CHECK_WARNING);
         if (!a->car_build.ok) snprintf(a->status, sizeof a->status, "the check could not run: %s", a->car_build.why);
@@ -570,6 +579,7 @@ static int open_in(App *a, const char *dir, AppKind kind)
     free(next);
     a->fit_pending = 1;
     remember(a);
+    record_track_check(a);
     build_unbuilt_kit(a);
     return 1;
 }
@@ -659,6 +669,7 @@ static int app_save_inner(App *a);
 int app_save(App *a)
 {
     const int ok = app_save_inner(a);
+    if (ok) record_track_check(a);
     if (ok) a->tweak_stale = 1;   /* the Tweak panel makes the tweak again from what was just saved, once (app.c is linked by unit tests that have no tweak code) */
     return ok;
 }

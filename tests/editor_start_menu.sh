@@ -11,6 +11,8 @@ mkdir "$work/prefs"
 "$editor" "$work/proj" --frames 4 --save --steps title >"$work/log" 2>&1 || fail "open a project: $(cat "$work/log")"
 grep -q "^title: .*proj" "$work/log" || fail "the project given did not open: $(cat "$work/log")"
 grep -q "proj" "$work/prefs/recent.txt" || fail "the project is not in the recent list: $(cat "$work/prefs/recent.txt" 2>&1)"
+# a track's check is live: what it shows is recorded when the track is opened or saved, so the Library can call it Valid
+grep -q "^problems=[0-9]" "$work/proj/studio/check.ini" || fail "the track's problem count is not recorded for the Library: $(cat "$work/proj/studio/check.ini" 2>&1)"
 cp "$work/prefs/recent.txt" "$work/recent.before"
 
 # the next start, with nothing given: the main menu, not that project; the recent list as it was
