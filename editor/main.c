@@ -394,7 +394,7 @@ static void import_dialog_start(SDL_Window *win, const char *from, AppAction kin
 {
     if (g_dialog.lock == NULL) g_dialog.lock = SDL_CreateMutex();
     if (g_dialog.lock == NULL || g_dialog.open) return;
-    static const SDL_DialogFileFilter OBJ_FILES[] = { { "OBJ models", "obj" } };
+    static const SDL_DialogFileFilter OBJ_FILES[] = { { "OBJ models", "obj" } }, PICTURES[] = { { "PNG pictures", "png" } };
     char where[APP_PATH];
     snprintf(where, sizeof where, "%s", from);
     char *slash = strrchr(where, '/');
@@ -403,7 +403,7 @@ static void import_dialog_start(SDL_Window *win, const char *from, AppAction kin
     g_dialog.ready = 0;
     g_dialog.kind = kind;
     if (kind == APP_ACT_IMPORT_TEXTURES_PICK) SDL_ShowOpenFolderDialog(dialog_done, &g_dialog, win, where[0] != '\0' ? where : NULL, false);
-    else SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, OBJ_FILES, 1, where[0] != '\0' ? where : NULL, false);
+    else SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, kind == APP_ACT_IMPORT_PNG_PICK ? PICTURES : OBJ_FILES, 1, where[0] != '\0' ? where : NULL, false);
 }
 
 /* what to do with an action that is ready to go (confirmed, or nothing was unsaved); 1 to quit */
@@ -480,8 +480,9 @@ static void take_dialog(App *a)
         ui_card_backdrop_file(path);
         return;
     }
-    if (kind == APP_ACT_IMPORT_OBJ_PICK || kind == APP_ACT_IMPORT_LOW_PICK || kind == APP_ACT_IMPORT_TEXTURES_PICK) {   /* a path for Import a model's fields */
-        char *to = kind == APP_ACT_IMPORT_OBJ_PICK ? a->import_obj : kind == APP_ACT_IMPORT_LOW_PICK ? a->import_low : a->import_textures;
+    if (kind == APP_ACT_IMPORT_OBJ_PICK || kind == APP_ACT_IMPORT_LOW_PICK || kind == APP_ACT_IMPORT_TEXTURES_PICK ||
+        kind == APP_ACT_IMPORT_PNG_PICK) {   /* a path for the fields of Import a model and the texture windows */
+        char *to = kind == APP_ACT_IMPORT_OBJ_PICK ? a->import_obj : kind == APP_ACT_IMPORT_LOW_PICK ? a->import_low : kind == APP_ACT_IMPORT_PNG_PICK ? a->tex_png : a->import_textures;
         snprintf(to, sizeof a->import_obj, "%s", path);
         return;
     }
@@ -834,7 +835,7 @@ static int run(App *a, const Options *o)
             const int pick = a->import_dialog;
             a->import_dialog = 0;
             const char *from = pick == 1 ? a->import_obj : pick == 2 ? a->import_low : a->import_textures;
-            if (!headless) import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
+            if (!headless) import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : pick == 4 ? APP_ACT_IMPORT_PNG_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
         }
         if (a->photo_dialog) {   /* the Car window's Add photo... (a headless run has --add-photo) */
             a->photo_dialog = 0;

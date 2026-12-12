@@ -20,4 +20,15 @@ int car_model_import_can_undo(const char *kit);
 /* the kit's files as they were before the last import; 0 with `why` */
 int car_model_import_undo(const char *kit, char *why, size_t why_cap);
 
+/* Add texture and Resize (M6 PR3): car texture add / car resize on the kit's built piece, the banks, tables and Blender files made from it replacing the kit's. The car
+ * masks stay (the game scales them). Undo is car_model_import_undo, as for an import. */
+typedef struct {
+    int resize;          /* 0: a texture added (name, png); 1: a texture given another size (name, size and/or png) */
+    const char *name;    /* the bank entry's four characters */
+    const char *png;     /* the picture; NULL or "" for none (resize) */
+    const char *size;    /* "WxH", NULL or "" to take the picture's (resize) */
+    int far_model;       /* the far model's bank */
+} CarTextureChange;
+int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap);
+
 #endif

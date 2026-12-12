@@ -173,6 +173,10 @@ line says to raise Version in the Car tab (and to which).
 **Import a model** (Model window of a car kit): takes another shape from an OBJ with its MTL and textures (an optional far model and textures folder) and makes the
 kit's model from it, as `car import` does. It replaces the shape and textures and, unless **Keep size** is ticked, the body size; the car masks no longer fit and are
 removed, so paint them again in the Look step (Problems says so). Your own files beside the meshes stay. **Undo** brings everything back. The build runs after it.
+
+**Add texture... / Resize...** (Look step of a car kit, under the textures list): **Add texture...** puts a PNG in the near or far bank under a four-character name,
+fitted to the bank's palette; no face uses it until you assign it in Blender (the material `t<number>_name`). **Resize...** gives a texture another size, scaling the
+old picture or taking a new PNG. Both write the Blender files again (open them again and export the OBJ), build the car, and are taken back with **Undo**.
 The same folder on the command line opens as a track when it has a `project.ini`, as a car
 when it holds a car's `mod.ini`, else as a new track project.
 

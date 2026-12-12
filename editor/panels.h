@@ -71,6 +71,8 @@ void model_panel_big(bool on);   // the Model window floating large (Enlarge) or
 void model_panel_render_scale(int scale);   // the game's render scale 1..3 for this window (the car drawn on a frame 480 * scale lines tall, shown stretched)
 void model_panel_soft(bool on);   // the shine's soft mask edges on or off (the player's shine_soft by default)
 void model_panel_shine(bool on);   // the body shine on or off (on by default)   // an orbit for the next car opened (degrees, degrees, model units; dist 0 keeps the home distance)
+// a path's field and its Choose... (main.c's picker, `pick`: app.h import_dialog), in Import a model and the texture windows
+void path_field(App *a, const char *label, const char *hint, char *path, size_t cap, int pick, const char *probe);
 void mask_view_section(App *a, ImTextureID picture);   // in Masks: the list of masks with their state and the open mask over its texture
 void preview_panel(App *a, struct SDL_Renderer *ren);   // Preview: the textures as the race paints them, in a paint of the card's
 void preview_free(void);
