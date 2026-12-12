@@ -5,8 +5,8 @@
 # counts), and lists the tests that passed in less than PERCENT % of the jobs that ran them, the worst first:
 #   RATE %  PASSED/JOBS  MACHINE BUILD  TEST        (MACHINE: linux, macos, mac-intel or windows; BUILD: asan for the sanitizer jobs, release for the others)
 # A test that failed and then passed on ctest_retry_once.sh's retry counts as failed in that job. A Queue run's red can be its pull request's own.
-# --flaky [DAYS]: the runs created in the last DAYS days (default 7), and the tests that failed and then passed on the retry in 2 jobs or more,
-#   the most first (tests/ci/flaky.txt's input):   COUNT  MACHINE BUILD  TEST   (a test counted on two machines has a line for each)
+# --flaky [DAYS]: the runs created in the last DAYS days (default 7), and the tests that failed and then passed on the retry in 2 runs or more (jobs of one run count once),
+#   the most first (tests/ci/flaky.txt's input):   RUNS  MACHINE BUILD  TEST   (a test counted on two machines has a line for each)
 # --streak RUNS TEST...: for each TEST, per machine (its two builds together), its passes in a row in the newest run attempts that ran it (a
 #   failure in any of the attempt's jobs ends it):   STREAK  MACHINE  TEST; then "ready: TEST" for one with 5 or more on linux and macos (and on windows if it ran there); mac-intel is listed but holds nothing back (its signal run is weekly).
 # The logs are kept in PASS_RATE_CACHE (default ~/.cache/spirited-drive/pass-rate; a finished run's logs never change, so each is fetched once;
@@ -199,13 +199,13 @@ def rate(pct):
 
 
 def flaky(least):
-    counts = defaultdict(int)   # (machine build, test): jobs where it failed, then passed
-    for *_, path in attempts:
+    counts = defaultdict(set)   # (machine build, test): the runs where it failed, then passed (in any job: two jobs of one run are one run)
+    for *_, run, path in attempts:
         for key, seen in jobs_of(path):
             for test, results in seen.items():
                 if not results[0] and results[-1]:
-                    counts[(key, test)] += 1
-    hits = sorted(((-n, key, test) for (key, test), n in counts.items() if n >= least))
+                    counts[(key, test)].add(run)
+    hits = sorted(((-len(runs), key, test) for (key, test), runs in counts.items() if len(runs) >= least))
     for n, key, test in hits:
         print(f"{-n:3d}  {key}  {test}")
     if not hits:
