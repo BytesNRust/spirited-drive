@@ -264,6 +264,11 @@ static void setup_panel(const Target *t, const Page *p)
         fitted_main(value, c.name_x1 - c.name_x0, fits, sizeof fits);   /* an added car's own long name is cut; the CD's all fit */
         text_draw_smooth(fits, c.name_x0 + (c.name_x1 - c.name_x0 - text_width_scaled(fits, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN)) / 2, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
     }
+    for (int b = GALLERY_SETUP_DONE; b <= GALLERY_SETUP_CANCEL; b++) {
+        const char *const word = b == GALLERY_SETUP_DONE ? "Done" : "Cancel";
+        text_select(s->row == b ? TEXT_YELLOW : TEXT_CREAM);
+        text_draw_smooth(word, gallery_setup_foot_x(b) - text_width_scaled(word, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN) / 2, GL_SETUP_Y + GL_SETUP_FOOT, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
+    }
 }
 
 void added_gallery_draw_tiles(const Page *p, uint8_t *to, int tw, int th)

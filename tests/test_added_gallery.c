@@ -3,6 +3,7 @@
  * Transmission, ABS, Traction) Up and Down visit, Left and Right and Enter change, Escape closes before it leaves; Enter on Previous / Next /
  * Done, and Escape, say what to do. */
 #include "game/frontend/added_gallery.h"
+#include "game/frontend/gallery_layout.h"
 #include "test.h"
 
 #include <string.h>
@@ -65,12 +66,55 @@ static void check_rival_page(void)
     CHECK_EQ_INT(s.item, GALLERY_SETUP);
 }
 
+/* owner 2026-12-12: the pad's accept button gives Space: it takes the tile the keys are on as Enter does */
+static void test_space_takes_as_enter_does(void)
+{
+    CarPieceCard c;
+    memset(&c, 0, sizeof c);
+    c.skins = 1;
+    GalleryState s = { .item = GALLERY_SETUP };
+    added_gallery_input(&c, &s, 0x20);
+    CHECK_EQ_INT(s.setup, 1);
+    GalleryState n = { .item = GALLERY_NEXT };
+    CHECK_EQ_INT(added_gallery_input(&c, &n, 0x20), GALLERY_GO_NEXT);
+}
+
+/* owner 2026-12-12: the panel's foot is Done and Cancel: Done keeps what was changed, Cancel and Escape put it back as it was at the opening */
+static void test_the_panel_is_left_by_done_or_cancel(void)
+{
+    CarPieceCard c;
+    memset(&c, 0, sizeof c);
+    c.skins = 2;
+    const int leave[] = { GALLERY_SETUP_DONE, GALLERY_SETUP_CANCEL, -1 };   /* -1: Escape */
+    for (int i = 0; i < 3; i++) {
+        GalleryState s = { .item = GALLERY_SETUP };
+        added_gallery_input(&c, &s, GALLERY_KEY_ENTER);
+        CHECK_EQ_INT(s.row, SETUP_SKIN);
+        added_gallery_input(&c, &s, GALLERY_KEY_RIGHT);
+        added_gallery_input(&c, &s, GALLERY_KEY_DOWN);
+        added_gallery_input(&c, &s, GALLERY_KEY_RIGHT);
+        CHECK(s.skin == 1 && s.transmission == 1);
+        if (leave[i] < 0) added_gallery_input(&c, &s, GALLERY_KEY_ESCAPE);
+        else {
+            added_gallery_input(&c, &s, GALLERY_KEY_UP);
+            added_gallery_input(&c, &s, GALLERY_KEY_UP);   /* round from the first row to the foot */
+            CHECK_EQ_INT(s.row, GALLERY_SETUP_DONE);
+            if (leave[i] == GALLERY_SETUP_CANCEL) added_gallery_input(&c, &s, GALLERY_KEY_RIGHT);
+            CHECK_EQ_INT(s.row, leave[i]);
+            added_gallery_input(&c, &s, GALLERY_KEY_ENTER);
+        }
+        CHECK_EQ_INT(s.setup, 0);
+        CHECK_EQ_INT(s.skin, leave[i] == GALLERY_SETUP_DONE);
+        CHECK_EQ_INT(s.transmission, leave[i] == GALLERY_SETUP_DONE);
+    }
+}
+
 int main(void)
 {
     check_history_foot();
     check_rival_page();
     CarPieceCard c = card(3, 3, 1);
-    GalleryState s = { GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    GalleryState s = { GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     CHECK_EQ_INT(added_gallery_colour_on(&c, &s), 1);
     /* Enter on the tile opens the panel on Color (the first row that takes keys); Escape closes it, not the page */
     CHECK_EQ_INT(added_gallery_input(&c, &s, GALLERY_KEY_ENTER), GALLERY_STAY);
@@ -97,7 +141,10 @@ int main(void)
     CHECK_EQ_INT(added_gallery_colour_on(&c, &s), 0);
     CHECK_EQ_INT(added_gallery_setup_row_on(&c, &s, SETUP_COLOUR), 0);
     added_gallery_input(&c, &s, GALLERY_KEY_UP);
-    CHECK_EQ_INT(s.row, SETUP_TRACTION);                      /* round, past Color (off), from Skin up */
+    CHECK_EQ_INT(s.row, GALLERY_SETUP_DONE);                  /* past Color (off) from Skin up: round to the foot */
+    added_gallery_input(&c, &s, GALLERY_KEY_UP);
+    CHECK_EQ_INT(s.row, SETUP_TRACTION);
+    added_gallery_input(&c, &s, GALLERY_KEY_DOWN);
     added_gallery_input(&c, &s, GALLERY_KEY_DOWN);
     CHECK_EQ_INT(s.row, SETUP_SKIN);                          /* and down again: Color off, Skin is the first */
     added_gallery_input(&c, &s, GALLERY_KEY_RIGHT);
@@ -125,18 +172,18 @@ int main(void)
     s.traction = SETUP_NOT_OFFERED;
     CHECK_EQ_INT(added_gallery_setup_row_on(&c, &s, SETUP_TRACTION), 0);
     /* the keys do not leave while the panel is open (Done's Enter is nothing there) */
-    s = (GalleryState){ GALLERY_DONE, 0, 0, 0, 0, 0, 0, 1, SETUP_TRANSMISSION, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_DONE, 0, 0, 0, 0, 0, 0, 1, SETUP_TRANSMISSION, 0, 0, 0, 0, { 0 } };
     CHECK_EQ_INT(added_gallery_input(&c, &s, GALLERY_KEY_ENTER), GALLERY_STAY);
     CHECK_EQ_INT(s.transmission, 1);
 
     /* the tiles: Down from SETUP goes to RECORDS (one photo or none), or Photos (several); then History, the bottom row, round to SETUP */
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     const int ONE[] = { GALLERY_RECORDS, GALLERY_HISTORY, GALLERY_PREVIOUS, GALLERY_NEXT, GALLERY_DONE, GALLERY_SETUP };
     for (int i = 0; i < 6; i++) {
         added_gallery_input(&c, &s, GALLERY_KEY_DOWN);
         CHECK_EQ_INT(s.item, ONE[i]);
     }
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0 };   /* three photos */
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, { 0 } };   /* three photos */
     added_gallery_input(&c, &s, GALLERY_KEY_DOWN);
     CHECK_EQ_INT(s.item, GALLERY_PHOTOS);
     added_gallery_input(&c, &s, GALLERY_KEY_RIGHT);   /* Right and Left go round the photos */
@@ -159,18 +206,18 @@ int main(void)
     added_gallery_input(&c, &s, GALLERY_KEY_LEFT);
     CHECK_EQ_INT(s.scroll, 0);
     CHECK_EQ_INT(added_gallery_input(&c, &s, GALLERY_KEY_ENTER), GALLERY_STAY);   /* Enter on History takes nothing */
-    s = (GalleryState){ GALLERY_PHOTOS, 0, 0, 0, 7, 3, -4, 0, 0, 0, 0, 0, 0 };   /* a photo or scroll out of range is brought back */
+    s = (GalleryState){ GALLERY_PHOTOS, 0, 0, 0, 7, 3, -4, 0, 0, 0, 0, 0, 0, { 0 } };   /* a photo or scroll out of range is brought back */
     added_gallery_input(&c, &s, 0);
     CHECK_EQ_INT(s.photo, 0);
     CHECK_EQ_INT(s.scroll, 0);
-    s = (GalleryState){ GALLERY_COLOUR, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* the item that was Color's: SETUP now */
+    s = (GalleryState){ GALLERY_COLOUR, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };   /* the item that was Color's: SETUP now */
     added_gallery_input(&c, &s, 0);
     CHECK_EQ_INT(s.item, GALLERY_SETUP);
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     added_gallery_input(&c, &s, GALLERY_KEY_UP);
     CHECK_EQ_INT(s.item, GALLERY_DONE);   /* round */
 
-    s = (GalleryState){ GALLERY_PREVIOUS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* the bottom row: Left and Right between its three */
+    s = (GalleryState){ GALLERY_PREVIOUS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };   /* the bottom row: Left and Right between its three */
     added_gallery_input(&c, &s, GALLERY_KEY_RIGHT);
     CHECK_EQ_INT(s.item, GALLERY_NEXT);
     CHECK_EQ_INT(added_gallery_input(&c, &s, GALLERY_KEY_ENTER), GALLERY_GO_NEXT);
@@ -182,31 +229,31 @@ int main(void)
     CHECK_EQ_INT(added_gallery_input(&c, &s, GALLERY_KEY_ESCAPE), GALLERY_LEAVE);
 
     CarPieceCard bare = card(1, 0, 0);   /* no skins, no paints, no masks: the panel opens on Transmission, Skin and Color off */
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     added_gallery_input(&bare, &s, GALLERY_KEY_ENTER);
     CHECK_EQ_INT(s.row, SETUP_TRANSMISSION);
     CHECK_EQ_INT(added_gallery_colour_on(&bare, &s), 0);
     CarPieceCard masked = card(1, 0, 1);   /* masks but no paints: own colour only */
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 1, SETUP_COLOUR, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 1, SETUP_COLOUR, 0, 0, 0, 0, { 0 } };
     added_gallery_input(&masked, &s, GALLERY_KEY_RIGHT);
     CHECK_EQ_INT(s.paint, 0);
-    s = (GalleryState){ GALLERY_SETUP, 9, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* a state out of range (a piece that changed) is brought back */
+    s = (GalleryState){ GALLERY_SETUP, 9, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };   /* a state out of range (a piece that changed) is brought back */
     added_gallery_input(&c, &s, 0);
     CHECK(s.skin == 0 && s.paint == 0);
     /* dep59 section 8: a fixed look (the Warrior's): Color and Skin shown but never changed, the three settings open to the panel */
     CarPieceCard w = card(1, 1, 0);
-    GalleryState f = { GALLERY_SETUP, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    GalleryState f = { GALLERY_SETUP, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     added_gallery_input(&w, &f, GALLERY_KEY_ENTER);
     CHECK_EQ_INT(f.row, SETUP_TRANSMISSION);
     added_gallery_input(&w, &f, GALLERY_KEY_RIGHT);
     CHECK(f.skin == 0 && f.paint == 1 && f.transmission == 1);
     /* owner 2026-11-17: a page entered by the carousel's Next starts on Next, by its Previous on Previous; the first entry as it was */
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     added_gallery_enter(&s, 1);
     CHECK_EQ_INT(s.item, GALLERY_NEXT);
     added_gallery_enter(&s, -1);
     CHECK_EQ_INT(s.item, GALLERY_PREVIOUS);
-    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     added_gallery_enter(&s, 0);
     CHECK_EQ_INT(s.item, GALLERY_SETUP);
     /* the description's automatic scroll: 3 s at the top, a pixel row each 60 ms, 3 s at the end, then the top again; paused it waits */
@@ -239,5 +286,7 @@ int main(void)
     CHECK_EQ_INT(added_gallery_scroll_auto(&g, 40000, &line, 20, 30, 0), 1);
     CHECK_EQ_INT(line, 0);
     CHECK_EQ_INT(added_gallery_scroll_auto(&g, 60000, &line, 20, 30, 0), 0);
+    test_space_takes_as_enter_does();
+    test_the_panel_is_left_by_done_or_cancel();
     return TEST_REPORT();
 }

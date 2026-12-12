@@ -232,6 +232,7 @@ typedef struct {
     int transmission, abs, traction;
     int row;
     int colours_held;   /* a link game's host plays without car colours (net_setup.h) */
+    int colour;         /* the variant chosen as the panel opened */
 } Panel;
 
 static int row_on(const Panel *p, int row)
@@ -246,17 +247,18 @@ static int row_on(const Panel *p, int row)
 
 static int row_step(const Panel *p, int step)
 {
-    int row = p->row;
-    for (int i = 0; i < ROWS; i++) {
-        row = ((row + step) % ROWS + ROWS) % ROWS;
-        if (row_on(p, row)) return row;
-    }
-    return p->row;
+    unsigned on = 0;
+    for (int row = 0; row < ROWS; row++) on |= (unsigned)row_on(p, row) << row;
+    return gallery_setup_next(p->row, step, on);
 }
 
 /* the row's value stepped: Color's choice through the variants (the model's), a switch toggled */
 static void value_step(Panel *p, int step)
 {
+    if (p->row >= GALLERY_SETUP_ROWS) {   /* the foot: from one button to the other */
+        p->row = GALLERY_SETUP_DONE + GALLERY_SETUP_CANCEL - p->row;
+        return;
+    }
     if (!row_on(p, p->row)) return;
     switch (p->row) {
     case ROW_COLOUR: car_variant_step(showcase_variants, showcase_variant_count, p->model, step, 1); break;
@@ -266,6 +268,16 @@ static void value_step(Panel *p, int step)
     }
     menu_audio_sound(0x48);   /* Options' click: the sound of a row chosen (owner 2026-11-19) */
     if (p->row != ROW_COLOUR) cg_setup_put(p->transmission, p->abs, p->traction);   /* Options' settings kept at once */
+}
+
+/* Cancel: the colour and Options' settings as the panel found them */
+static void put_back(Panel *p, const Panel *opened)
+{
+    const int colour = car_variant_current(showcase_variants, showcase_variant_count, opened->model);
+    for (int i = colour; i != opened->colour; i += i < opened->colour ? 1 : -1)
+        car_variant_step(showcase_variants, showcase_variant_count, opened->model, i < opened->colour ? 1 : -1, 0);
+    if (p->transmission != opened->transmission || p->abs != opened->abs || p->traction != opened->traction)
+        cg_setup_put(opened->transmission, opened->abs, opened->traction);
 }
 
 static const char *variant_name(const Panel *p, int k) { return showcase_variant_name(p->model, k); }
@@ -327,6 +339,11 @@ static void panel_draw(const Panel *p, int frame)
         car_variant_draw(showcase_variants, showcase_variant_count, p->model, &canvas);
         text_draw_smooth(value, c.name_x0 + (c.name_x1 - c.name_x0 - text_width_scaled(value, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN)) / 2, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);   /* every name at the row's size: the span is the widest name's */
     }
+    for (int b = GALLERY_SETUP_DONE; b <= GALLERY_SETUP_CANCEL; b++) {
+        const char *const word = b == GALLERY_SETUP_DONE ? "Done" : "Cancel";
+        text_select(p->row == b ? TEXT_YELLOW : TEXT_CREAM);
+        text_draw_smooth(word, gallery_setup_foot_x(b) - text_width_scaled(word, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN) / 2, GL_SETUP_Y + GL_SETUP_FOOT, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
+    }
 }
 
 /* the picture on screen: as showcase.c's draw puts it, the pointer back on */
@@ -344,6 +361,9 @@ static int panel_hit(int x, int y, int *step)
 {
     *step = 0;
     if (x < GL_SETUP_X || x >= GL_SETUP_X + GL_SETUP_W) return -1;
+    const int foot = gallery_setup_hit(x, y, step);
+    if (foot >= GALLERY_SETUP_ROWS) return foot;
+    *step = 0;
     const int row = gallery_setup_row_at(y);
     if (row < 0 || row >= ROWS) return -1;
     *step = row != ROW_COLOUR ? 1 : gallery_setup_choice_step(x);
@@ -403,9 +423,11 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
     art_make(palette);
     if (!text_small_init()) port_log("showcase setup: the small font is not loaded\n");
     Panel p = { car, variant_model(car), car_variant_choices(showcase_variants, showcase_variant_count, variant_model(car)), 0, 0, 0, ROW_TRANSMISSION,
-                link != NULL && link->colours_held };
+                link != NULL && link->colours_held, 0 };
+    p.colour = car_variant_current(showcase_variants, showcase_variant_count, p.model);
     cg_setup_get_for(car, &p.transmission, &p.abs, &p.traction);   /* by the page's car, not the one the player had chosen (owner 2026-11-19) */
     p.row = row_on(&p, ROW_COLOUR) ? ROW_COLOUR : ROW_TRANSMISSION;
+    const Panel opened = p;
     const size_t bytes = (size_t)t.w * t.h;
     uint8_t *snap = malloc(bytes);
     if (snap == NULL) return;
@@ -417,6 +439,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
     int last_key = input_get_key(), last_buttons = pointer_read_buttons(), close = 0;   /* what opened it is still held: not a press */
     int last_x, last_y;
     pointer_position(&last_x, &last_y);
+    int keep = 0;   /* left by Done; else what was changed is put back */
     while (!close && !panel_taken) {
         const int key = input_get_key(), buttons = pointer_read_buttons();
         int press = key != last_key && key != 0 ? key : 0, changed = 0;
@@ -426,6 +449,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
                 pointer_position(&x, &y);
                 const int row = panel_hit(x, y, &step);
                 if (row < 0) close = 1;
+                else if (row >= GALLERY_SETUP_ROWS) close = 1, keep = row == GALLERY_SETUP_DONE;
                 else {
                     if (row_on(&p, row)) p.row = row, changed = 1;
                     if (step != 0) value_step(&p, step), changed = 1;
@@ -437,7 +461,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
         pointer_position(&hx, &hy);
         if (hx != last_x || hy != last_y) {   /* the pointer over a row that takes a key lights it and sounds as a tile lit does (owner dep83 F4) */
             const int row = panel_hit(hx, hy, &hstep);
-            if (row >= 0 && row != p.row && row_on(&p, row)) {
+            if (row >= 0 && row != p.row && (row >= GALLERY_SETUP_ROWS || row_on(&p, row))) {
                 p.row = row, changed = 1;
                 menu_audio_sound(MOVED_SOUND);
             }
@@ -448,13 +472,18 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
         case GALLERY_KEY_UP: p.row = row_step(&p, -1), changed = 1; break;
         case GALLERY_KEY_DOWN: p.row = row_step(&p, 1), changed = 1; break;
         case GALLERY_KEY_LEFT: value_step(&p, -1), changed = 1; break;
-        case GALLERY_KEY_RIGHT:
-        case GALLERY_KEY_ENTER: value_step(&p, 1), changed = 1; break;
+        case GALLERY_KEY_RIGHT: value_step(&p, 1), changed = 1; break;
+        case KEY_SPACE:   /* the pad's accept button */
+        case GALLERY_KEY_ENTER:
+            if (p.row >= GALLERY_SETUP_ROWS) close = 1, keep = p.row == GALLERY_SETUP_DONE;
+            else value_step(&p, 1), changed = 1;
+            break;
         default: break;
         }
         if (changed && !close) panel_redraw(&p, snap, bytes);
         wait_frame();
     }
+    if (!keep && !panel_taken) put_back(&p, &opened);
     shutter(&p, snap, bytes, 0);
     if (panel_taken) memcpy(t.to, snap, bytes);   /* taken away: gone at once, no shutter */
     present();

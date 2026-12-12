@@ -43,10 +43,12 @@ enum {
     GL_SETUP_COL2_X = GL_SETUP_LABEL_X + GL_SETUP_LABEL_COL_W + GL_SETUP_COL_GAP,   /* the second column, in the panel */
     GL_SETUP_W = GL_SETUP_COL2_X + GL_ARROW_W + GL_SETUP_CHOICE_GAP + GL_SETUP_PREVIEW_W + GL_SETUP_CHOICE_GAP + GL_SETUP_NAME_W +
                  GL_SETUP_CHOICE_GAP + GL_ARROW_W + GL_SETUP_LABEL_X,
-    GL_SETUP_X = (GL_W - GL_SETUP_W) / 2, GL_SETUP_Y = 100, GL_SETUP_H = 170, GL_SETUP_ROW0 = 44, GL_SETUP_STEP = 24,
+    GL_SETUP_X = (GL_W - GL_SETUP_W) / 2, GL_SETUP_Y = 100, GL_SETUP_H = 204, GL_SETUP_ROW0 = 44, GL_SETUP_STEP = 24,
     GL_SETUP_TITLE_NUM = 5, GL_SETUP_TITLE_DEN = 4,   /* the panel's title "CAR SETUP", red: the size of the CD page's baked "Car Showcase" (owner 2026-11-18), on the CD's pages and the added one's alike */
     GL_SETUP_INK_MID = 10,   /* a row's capitals' middle below the row's y ((5 + 16) / 2 in the main face at 7/8): a click's row band is centred there, on what the player sees (owner 2026-11-19) */
     GALLERY_SETUP_ROWS = 5,
+    /* the foot under the rows: Done and Cancel (owner 2026-12-12), as rows after the last one */
+    GALLERY_SETUP_DONE = GALLERY_SETUP_ROWS, GALLERY_SETUP_CANCEL, GL_SETUP_FOOT = 172, GL_SETUP_FOOT_W = 120, GL_SETUP_FOOT_APART = 140,
     GL_ARROW_ZONE = 30,   /* the width of the big photo's left and right zones, the arrows' places for a click */
     /* the bottom row (DONE, the arrows, "Next car") as the CD showcase pages have it, cut from their art (GalleryRow): rows GL_ROW_Y ..
      * + GL_ROW_H - 1, columns 0 .. GL_ROW_W - 1 (past them the 512TR's art has its swirl); their boxes are the showcase's (showcase.h) */
@@ -93,6 +95,10 @@ int gallery_setup_row_at(int y);
 /* what a click at (x, y) hits in the open SETUP panel: the row (SETUP_*) with *step -1 on the left half of the value column, 1 on the right half,
  * 0 on the label (the row alone); -1 outside the panel or between rows */
 int gallery_setup_hit(int x, int y, int *step);
+/* the middle of the foot's button (GALLERY_SETUP_DONE or _CANCEL) on the screen */
+int gallery_setup_foot_x(int button);
+/* the row `step` (1 down, -1 up) from `row` among the rows set in `on` (bit k row k) and the foot, which Down enters on Done */
+int gallery_setup_next(int row, int step, unsigned on);
 
 /* port (owner 2026-11-17): the bottom row of the CD showcase pages, cut from a car's bank (FRONTEND/SHOW/512TR.QFS: its background with
  * the unlit DONE, arrows and "Next car", and the lit shapes): the letters' and arrows' own pixels ("faces": light, cream or yellow) in
