@@ -6,6 +6,7 @@
 
 #include "formats/car_piece.h"
 #include "formats/mod_ini.h"
+#include "game/sys/piece_print.h"
 
 #include <stdint.h>
 
@@ -38,5 +39,8 @@ static inline int car_pieces_colour_on(const CarPieceCard *card, int skin)
 {
     return skin >= 0 && skin < card->skins && skin <= CAR_PIECE_SKINS_MAX && card->skin_masked[skin] != 0;
 }
+
+/* the print of the car piece in the folder `dir`, all zero when it holds none that may race (piece_print.h) */
+void car_pieces_print_of(const char *dir, uint8_t out[PIECE_PRINT_SIZE]);
 
 #endif

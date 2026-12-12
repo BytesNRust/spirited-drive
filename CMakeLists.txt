@@ -1514,7 +1514,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_editions COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_editions.sh $<TARGET_FILE:tnfs-launcher> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
-        add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher>)
+        add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})
     endif()
     if(TARGET tnfs-track-editor AND NOT WIN32)   # the test is a sh script with python3
         add_test(NAME editor_install COMMAND test_editor_install)

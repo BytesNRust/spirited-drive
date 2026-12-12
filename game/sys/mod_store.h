@@ -34,6 +34,8 @@ int mod_store_install(const char *zip_path, ModInfo *info_out, char *old_out, si
 /* what an install did: a mod that was not there; another version over it; the same version again with the same files (a reinstall); or the same
  * version again with other files (the author did not raise version=; checked on the files the zip has, a file only the folder had is not seen) */
 typedef enum { MOD_STORE_NEW, MOD_STORE_UPDATED, MOD_STORE_SAME, MOD_STORE_SAME_CHANGED } ModStoreOutcome;
+/* 1 when the last install updated a car or track whose rules changed with it: its records start anew, the old ones are kept (piece_print.h) */
+int mod_store_rules_changed(void);
 /* mod_store_install, and in `outcome` (NULL: not wanted) which of the four it was */
 /* 1 and the card in `info_out` when the zip at `zip_path` is a mod this game would install (made whole first when format 2, with the CD of
  * mod_store_set_cd); 0 with the reason in `why`. Nothing is written. */

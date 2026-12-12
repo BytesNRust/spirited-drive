@@ -3,9 +3,11 @@
 # Spirited Drive Manager's Installed page, headless: a zip dropped on the window is installed, the rows say the version, the editions that use the
 # mod and its backups, Remove asks first, Previous version brings the last backup back (of a removed mod too), a bad zip says why and a folder
 # the game cannot read is shown.
-# usage: manager_installed.sh <tnfs-launcher>
+# An update that changes how a track races says its records start anew (needs the CD's files in <repo>/original; left out without them).
+# usage: manager_installed.sh <tnfs-launcher> <repo>
 set -eu
 manager=$1
+repo=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
@@ -90,4 +92,31 @@ printf 'id=later\nname=Later\nversion=1\nformat=9\n' > "$player/mods/later/mod.i
 run
 rows_are "later||unreadable|used=0|backups=0 twk|0.1|ok|used=1|backups=1 cdmod|1|removed|used=0|backups=1 "
 grep -q '^why: later: .*format 9' "$work/out" || fail "the folder that cannot be read has no reason"
+
+# a track piece made of the CD's CY1 under its own stem: <file> <version> <card lines>
+piece_of() {
+    python3 -I -c '
+import sys, zipfile
+out, version, lines, simdata = sys.argv[1:]
+with zipfile.ZipFile(out, "w") as z:
+    z.writestr("mod.ini", "id=loop\nname=Loop\nversion=%s\ntype=track\nstem=LOOPRUN\n%s\n" % (version, lines))
+    for folder, end, mine in (("MISC", ".TRI", ".TRI"), ("MISC", "INFO", "INFO"), ("ETRACKFM", "_001.FAM", "_001.FAM"), ("GTRACKFM", "_001.FAM", "_001.FAM")):
+        z.write("%s/%s/CY1%s" % (simdata, folder, end), "SIMDATA/%s/LOOPRUN1%s" % (folder, mine))
+' "$1" "$2" "$3" "$repo/original/SIMDATA"
+}
+if [ -f "$repo/original/SIMDATA/MISC/CY1.TRI" ]; then
+    player="$work/player2"
+    rules=": its rules changed, new records start (the old ones are kept)."
+    piece_of "$work/loop1.zip" 1 "edge=grass"
+    piece_of "$work/loop2.zip" 2 "edge=gravel"
+    piece_of "$work/loop3.zip" 3 "edge=gravel"
+    run "drop:$work/loop1.zip"
+    has "install: Installed Loop 1."
+    run "drop:$work/loop2.zip"
+    has "install: Updated Loop from 1 to 2$rules"
+    run "drop:$work/loop3.zip"
+    has "install: Updated Loop from 2 to 3."
+else
+    echo "manager_installed: no CD in original/, the records notice not checked" >&2
+fi
 echo "ok"
