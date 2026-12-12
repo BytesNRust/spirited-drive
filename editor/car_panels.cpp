@@ -8,6 +8,7 @@
 #include "ui_probe.h"
 
 #include "imgui.h"
+#include "library_thumbs.h"
 
 extern "C" {
 #include "car_export.h"
@@ -96,6 +97,7 @@ static void library_refresh(App *a)
     library_sort_recent(g_library, g_library_n, recent, a->recent.count);
     snprintf(g_library_for, sizeof g_library_for, "%s", a->workspace);
     g_library_pick = -1;
+    library_thumbs_clear();
 }
 
 static bool library_shown(const LibraryRow &r)
@@ -186,7 +188,7 @@ static void origin_buttons(App *a)
     ui_probe("library_settings");
 }
 
-static void library_view(App *a, float total)
+static void library_view(App *a, SDL_Renderer *ren, float total)
 {
     if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0) library_refresh(a);   // the screen was away (a project was open) or the workspace changed
     g_library_seen = ImGui::GetFrameCount();
@@ -207,8 +209,10 @@ static void library_view(App *a, float total)
         return;
     }
     const float height = ImGui::GetContentRegionAvail().y > 260.0f ? 220.0f : 140.0f;
-    if (ImGui::BeginTable("library", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, ImVec2(total, height))) {
+    if (ImGui::BeginTable("library", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, ImVec2(total, height))) {
         ImGui::TableSetupScrollFreeze(0, 1);
+        const ImVec2 thumb(56.0f, 30.0f);   // the card's 309 x 166
+        ImGui::TableSetupColumn("##card", ImGuiTableColumnFlags_WidthFixed, thumb.x);
         ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 2.0f);
         ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthStretch, 0.7f);
         ImGui::TableSetupColumn("Origin", ImGuiTableColumnFlags_WidthStretch, 0.9f);
@@ -219,20 +223,32 @@ static void library_view(App *a, float total)
             if (!library_shown(r)) continue;
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
+            char probe[160];
+            if (const ImTextureID card = library_thumb(ren, i, r.dir)) {
+                ImGui::Image(card, thumb);
+                snprintf(probe, sizeof probe, "library_thumb_%s", r.id);
+                ui_probe(probe);
+            }
+            ImGui::TableNextColumn();
             ImGui::PushID(i);
-            if (ImGui::Selectable(r.name, g_library_pick == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+            ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.0f, 0.5f));
+            const bool clicked = ImGui::Selectable(r.name, g_library_pick == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick, ImVec2(0.0f, thumb.y));
+            ImGui::PopStyleVar();
+            if (clicked) {
                 g_library_pick = i;
                 if (ImGui::IsMouseDoubleClicked(0)) library_open(a, r);
             }
-            char probe[160];
             snprintf(probe, sizeof probe, "library_row_%s", r.id);
             ui_probe(probe);
             ImGui::PopID();
             ImGui::TableNextColumn();
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (thumb.y - ImGui::GetTextLineHeight()) / 2);
             ImGui::TextUnformatted(library_kind_name(r.kind));
             ImGui::TableNextColumn();
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (thumb.y - ImGui::GetTextLineHeight()) / 2);
             ImGui::TextUnformatted(library_origin_name(r.origin));
             ImGui::TableNextColumn();
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (thumb.y - ImGui::GetTextLineHeight()) / 2);
             ImGui::TextUnformatted(library_state_name(r.state));
         }
         ImGui::EndTable();
@@ -275,7 +291,7 @@ static void recent_list(App *a, int kind, float width)
     else if (ImGui::SmallButton(kind == RECENT_CAR ? "Clear recent cars" : "Clear recent tracks")) app_recent_clear(a, kind);
 }
 
-void start_screen(App *a)
+void start_screen(App *a, SDL_Renderer *ren)
 {
     const ImGuiViewport *vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->WorkPos);
@@ -295,7 +311,7 @@ void start_screen(App *a)
         workspace_row(a);
         ImGui::Dummy(ImVec2(0, 10));
         origin_buttons(a);
-        library_view(a, total);
+        library_view(a, ren, total);
         if (a->workspace[0] == '\0') {   // with a workspace the table above holds what was opened; without one the recent projects are all there is
             const float half = total / 2 - 16;
             ImGui::SeparatorText("Recent");

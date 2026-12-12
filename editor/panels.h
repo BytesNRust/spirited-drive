@@ -43,7 +43,7 @@ void track_masks_panel(App *a, ImTextureID picture);
 void light_shortcuts(App *a);   // Cmd+S saves the light file
 
 // the start screen (nothing open) and the open car's panels: its card, its textures, its masks
-void start_screen(App *a);
+void start_screen(App *a, struct SDL_Renderer *ren);   // ren: for the Library's card pictures
 void tweak_list_view(App *a, float total);   // the main menu while Edit tweak is on: the cars or the tracks and Open (tweak_panel.cpp)
 void settings_popup(App *a);   // File > Settings: the game, the workspace and the game repo's data/ (settings_popup.cpp)
 void first_run_row(App *a);   // the main menu's first-start question: where the TNFS CD's files are, until answered
