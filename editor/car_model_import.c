@@ -14,6 +14,7 @@
 
 #define UNDO_DIR "build/import-undo"   /* what the last import replaced, as it was; build/ is disposable */
 #define NEW_DIR "build/import-new"     /* the imported car as a kit, until its model is moved in */
+#define STAGE_DIR "build/import-undo-new"   /* what this import replaces, until it took: then it is UNDO_DIR */
 
 static void joined(char *out, size_t cap, const char *dir, const char *rel) { snprintf(out, cap, "%s/%s", dir, rel); }
 
@@ -109,22 +110,40 @@ static int import_piece(const char *piece, const char *kit, const char *cd, cons
     return car_import_command(argc, argv, err);
 }
 
+/* the car made in `made` moved into the kit. The files it replaces are copied aside first and become the Undo only once it took: a failure keeps the Undo before it,
+ * and one that cannot be put back keeps the copy too and says where */
+static int swap_in(const char *kit, const char *made, int with_pdn, ExchangeError *err)
+{
+    char stage[PATH_MAX], undo[PATH_MAX];
+    joined(stage, sizeof stage, kit, STAGE_DIR), joined(undo, sizeof undo, kit, UNDO_DIR);
+    ExchangeError left = { { 0 } };
+    if (!(remove_at(stage, err) && put_model(kit, stage, with_pdn, err))) {
+        remove_at(stage, &left);
+        return 0;
+    }
+    if (!put_model(made, kit, with_pdn, err)) {
+        if (put_model(stage, kit, 1, &left)) remove_at(stage, &left);
+        else {
+            const ExchangeError why = *err;
+            exchange_fail(err, "%.110s; the kit's files as they were are in its %s folder", why.message, STAGE_DIR);
+        }
+        return 0;
+    }
+    if (!remove_at(undo, err)) return 0;
+    if (rename(stage, undo) == 0) return 1;
+    exchange_fail(err, "cannot keep the Undo; the kit's files as they were are in its %s folder", STAGE_DIR);
+    return 0;
+}
+
 int car_model_import(const char *kit, const char *cd, const CarModelImport *in, char *why, size_t why_cap)
 {
-    char piece[PATH_MAX], made[PATH_MAX], undo[PATH_MAX];
-    joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR), joined(undo, sizeof undo, kit, UNDO_DIR);
+    char piece[PATH_MAX], made[PATH_MAX];
+    joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR);
     ExchangeError err = { { 0 } };
-    int ok = car_kit_build_files(kit, &err) && import_piece(piece, kit, cd, in, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
-             mark_imported(made, &err);
-    ok = ok && remove_at(undo, &err) && put_model(kit, undo, !in->keep_size, &err);
-    if (ok && !put_model(made, kit, !in->keep_size, &err)) {
-        ExchangeError back = { { 0 } };
-        put_model(undo, kit, 1, &back);
-        ok = 0;
-    }
+    const int ok = car_kit_build_files(kit, &err) && import_piece(piece, kit, cd, in, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
+                   mark_imported(made, &err) && swap_in(kit, made, !in->keep_size, &err);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
-    if (!ok) remove_at(undo, &left);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);
     return ok;
 }

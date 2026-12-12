@@ -117,6 +117,8 @@ static void imports(const char *cd, const char *port, const char *fixture)
     CHECK(car_model_import(kit, cd, &box, why, sizeof why));
     if (why[0] != '\0') fprintf(stderr, "why: %s\n", why);
     CHECK(car_model_import_can_undo(kit));
+    CHECK(!car_model_import(kit, cd, &missing, why, sizeof why) && car_model_import_can_undo(kit));   // a refusal keeps the Undo of the import before it
+    why[0] = '\0';
     CHECK(!same(near_obj, "art-source/mesh/near.obj") && !same(pdn, "specs/pdn.tsv"));
     CHECK(!in_kit("art-generated/car_masks"));   // the masks were for the old textures
     CHECK(says_paint_again());
@@ -132,6 +134,15 @@ static void imports(const char *cd, const char *port, const char *fixture)
     const CarModelImport kept = { obj, NULL, NULL, 1 };   // Keep size: the PDN stays
     CHECK(car_model_import(kit, cd, &kept, why, sizeof why));
     CHECK(same(pdn, "specs/pdn.tsv") && !same(near_obj, "art-source/mesh/near.obj"));
+
+    // a swap that fails and cannot be put back: the copy of the kit's files stays and the refusal says where (the kit's folder read-only: its model/ cannot be replaced)
+    CHECK(chmod(kit, 0500) == 0);
+    if (access(kit, W_OK) != 0) {   // not as root, who writes there anyway
+        CHECK(!car_model_import(kit, cd, &box, why, sizeof why) && strstr(why, "build/import-undo-new") != NULL);
+        CHECK(in_kit("build/import-undo-new/model/near/bank/entries.tsv"));
+        CHECK(car_model_import_can_undo(kit));   // the Undo of the import before it is as it was
+    }
+    CHECK(chmod(kit, 0755) == 0);
     free(near_obj.data), free(pdn.data), free(cfm.data);
 }
 
