@@ -20,6 +20,9 @@ grep -q "^ui tip: track_install: Build first" "$work/log" || fail "Install for t
 check_is() {   # check_is PROJECT WANT
     "$editor" "$work/$1" --user "$work/u-$1" --window 1280x800 --frames 4 --steps print-check >"$work/log" 2>&1 || fail "$1: $(cat "$work/log")"
     grep -q "^check: $2\$" "$work/log" || fail "$1: the bar's Check is not '$2': $(grep '^check:' "$work/log")"
+    n=${2%% *}
+    [ "$n" = No ] && n=0
+    grep -q "^problems=$n$" "$work/$1/studio/check.ini" || fail "$1: the Library's record is not the bar's $n: $(cat "$work/$1/studio/check.ini" 2>&1)"
 }
 trace() {   # trace PROJECT JSON
     mkdir "$work/$1" && printf '%s\n' "$2" >"$work/$1/trace.json"
