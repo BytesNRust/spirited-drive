@@ -7,7 +7,7 @@
 #include "game/frontend/controls_menu.h"
 
 /* the third page's rows, and the Force feedback page's */
-enum { TUNE_PRESET, TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_ENDSTOP, TUNE_LINEARITY, TUNE_SPEED, TUNE_COUNT, TUNE_FORCE = TUNE_COUNT, TUNE_RUMBLE, TUNE_ALL };   /* the tuning page's rows end at TUNE_COUNT; the Force feedback page has the two after them */
+enum { TUNE_PRESET, TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_ENDSTOP, TUNE_LINEARITY, TUNE_SPEED, TUNE_COUNT, TUNE_FORCE = TUNE_COUNT, TUNE_RUMBLE, TUNE_GAS_DEADZONE, TUNE_GAS_ENDSTOP, TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP, TUNE_ALL };   /* the tuning page's rows end at TUNE_COUNT; the Force feedback page has the two strengths and then the pedals' four after them */
 
 /* the page indicator at the bottom centre ("1/3 >", "< 2/3 >", "< 3/3"): a click on its left half turns back, on its
  * right half forward (pointer_in_rect's order) */

@@ -1264,17 +1264,17 @@ static void test_the_force_feedback_page_has_force_and_rumble(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     r.port.ffb_strength = 40, r.port.rumble_strength = 60;
-    run(&r, KEYS(OPEN_FORCE, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
+    run(&r, KEYS(OPEN_FORCE, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
     CHECK_EQ_INT(r.port.ffb_strength, 45);
     CHECK_EQ_INT(r.port.rumble_strength, 50);
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FORCE, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));
+    run(&c, KEYS(OPEN_FORCE, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));
     CHECK_EQ_INT(c.port.ffb_strength, 30);                     /* Cancel puts both back */
     CHECK_EQ_INT(c.port.rumble_strength, 100);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_strength = 70, d.port.rumble_strength = 20, d.port.deadzone = 15, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* the page's own Defaults: only its two values */
+    run(&d, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* the page's own Defaults: only its own values */
     CHECK_EQ_INT(d.port.ffb_strength, 30);
     CHECK_EQ_INT(d.port.rumble_strength, 100);
     CHECK_EQ_INT(d.port.deadzone, 15);
@@ -1284,6 +1284,38 @@ static void test_the_force_feedback_page_has_force_and_rumble(void)
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK_EQ_INT(t.port.ffb_strength, 70);
     CHECK_EQ_INT(t.port.rumble_strength, 20);
+}
+
+static void test_the_force_page_has_the_pedals_dead_zone_and_end_stop(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&r, KEYS(OPEN_FORCE), PADS(idle()));
+    CHECK(drawn_as(&r.fake, "Gas dead zone") != NULL && drawn_as(&r.fake, "Gas end stop") != NULL);
+    CHECK(drawn_as(&r.fake, "Brake dead zone") != NULL && drawn_as(&r.fake, "Brake end stop") != NULL);
+    Run s = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    s.port.pedal[PEDAL_BRAKE].deadzone = 10, s.port.pedal[PEDAL_GAS].linearity = 150;
+    run(&s, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));
+    CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].deadzone, 5);           /* a dead zone steps up from 0 */
+    CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].endstop, 95);           /* an end stop from the whole travel (0 counted as 100) down a step */
+    CHECK_EQ_INT(s.port.pedal[PEDAL_BRAKE].deadzone, 15);
+    CHECK_EQ_INT(s.port.pedal[PEDAL_BRAKE].endstop, 95);
+    CHECK_EQ_INT(s.port.custom, 1);
+    Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    d.port.pedal[PEDAL_GAS].deadzone = 20, d.port.pedal[PEDAL_BRAKE].endstop = 70, d.port.pedal[PEDAL_BRAKE].invert = 1, d.port.deadzone = 15, d.port.custom = 1;
+    run(&d, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* the page's Defaults put the pedals back, not the steering */
+    CHECK_EQ_INT(d.port.pedal[PEDAL_GAS].deadzone, 0);
+    CHECK_EQ_INT(d.port.pedal[PEDAL_BRAKE].invert, 0);
+    CHECK(d.port.pedal[PEDAL_BRAKE].endstop == 100 || d.port.pedal[PEDAL_BRAKE].endstop == 0);
+    CHECK_EQ_INT(d.port.deadzone, 15);
+    Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    t.port.pedal[PEDAL_GAS].deadzone = 20, t.port.deadzone = 15, t.port.custom = 1;
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's Defaults leave the pedals */
+    CHECK_EQ_INT(t.port.deadzone, 0);
+    CHECK_EQ_INT(t.port.pedal[PEDAL_GAS].deadzone, 20);
+    char text[16];
+    PortControls c = port_controls_defaults();
+    controls_plus_tune_text(&c, TUNE_GAS_ENDSTOP, text);
+    CHECK(strcmp(text, "100%") == 0);                              /* a zero-initialised end stop reads as the whole travel */
 }
 
 static void test_the_tuning_page_no_longer_lists_force(void)
@@ -1713,6 +1745,7 @@ int main(void)
     test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();
     test_the_force_feedback_page_has_force_and_rumble();
     test_the_tuning_page_no_longer_lists_force();
+    test_the_force_page_has_the_pedals_dead_zone_and_end_stop();
     test_keys_in_a_race_opens_the_help_page_and_done_goes_back();
     test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed();
     test_the_f7_row_is_in_every_mode_with_its_label_by_mode();
