@@ -750,6 +750,28 @@ static void test_the_buttons_and_hotkeys_rows_do_not_cut_each_other(void)
     check_rows_do_not_cut_the_row_above(&h);
 }
 
+static const Text *drawn_as(const Fake *f, const char *text);
+
+/* the keyboard's keys and the controller's buttons are the same list: the same names, order, places and group headers */
+static void test_the_keyboard_and_buttons_pages_match(void)
+{
+    static const char *const NAME[] = { "Steer left", "Steer right", "Accelerate", "Brake", "Gear up", "Gear down",
+                                        "Handbrake", "Horn", "Camera", "Nitro", "Look back", "Defaults" };
+    Run k = { .port = port_controls_defaults(), .three = 1 };
+    k.finish = 1;
+    run(&k, KEYS(OPEN_KEYBOARD, 0), PADS(idle()));
+    Run b = { .port = port_controls_defaults(), .three = 1 };
+    b.finish = 1;
+    run(&b, KEYS(OPEN_BUTTONS, 0), PADS(idle()));
+    for (size_t i = 0; i < sizeof NAME / sizeof NAME[0]; i++) {
+        const Text *const key = drawn_as(&k.fake, NAME[i]), *const pad = drawn_as(&b.fake, NAME[i]);
+        CHECK(key != NULL && pad != NULL);
+        if (key != NULL && pad != NULL) CHECK_EQ_INT(pad->y, key->y);
+    }
+    CHECK(!shown(&b.fake, "Pause") && !shown(&b.fake, "Race menu"));
+    CHECK(shown(&k.fake, "Driving") && shown(&b.fake, "Driving") && shown(&k.fake, "Other") && shown(&b.fake, "Other"));
+}
+
 static void test_defaults_restores_the_bindings(void)
 {
     Run r = { .port = port_controls_defaults() };
@@ -1349,14 +1371,10 @@ static void test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_li
     CHECK(keys != NULL && help != NULL && pads != NULL && keys->y < help->y && help->y < pads->y);   /* directly after Keyboard keys */
     CHECK(shown(&r.fake, "Controller hotkeys"));
     CHECK_EQ_INT(count_shown(&r.fake, "Default"), 6);              /* the six page rows read Default, the keyboard hotkeys' always */
-    const Text *line = drawn_as(&r.fake, "Keyboard still works with a controller selected");
-    CHECK(line != NULL);
-    if (line != NULL) {
-        CHECK_EQ_INT(line->style, STYLE_WHITE_TEXT);                  /* a footnote, not a row: white */
-        CHECK(line->y >= 400 && line->y > help->y);                   /* above Done and Cancel, below the rows */
-        const int w = (int)strlen(line->text) * char_width;
-        CHECK(line->x == (640 - w) / 2);                              /* centred */
-    }
+    CHECK(!shown(&r.fake, "Keyboard still works with a controller selected"));   /* no footnote */
+    const Text *force = drawn_as(&r.fake, "Force feedback"), *all = drawn_as(&r.fake, "Restore all defaults");
+    CHECK(force != NULL && all != NULL);
+    if (force != NULL && all != NULL) CHECK(all->y - force->y >= 2 * 24 && all->y + 21 <= 420);   /* set apart from the pages' rows by a blank row */
 }
 
 static void test_keys_in_a_race_opens_the_help_page_and_done_goes_back(void)
@@ -1364,7 +1382,7 @@ static void test_keys_in_a_race_opens_the_help_page_and_done_goes_back(void)
     Run r = { .port = port_controls_defaults(), .three = 1, .restomod = 1 };
     r.finish = 1;
     run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
-    CHECK(shown_as(&r.fake, "In a race: fixed keys", HEADER));
+    CHECK(shown_as(&r.fake, "In-race hotkeys", HEADER));
     CHECK(shown(&r.fake, "Sound on and off") && shown(&r.fake, "F5") && shown(&r.fake, "Pause") && shown(&r.fake, "Esc"));
     CHECK(shown(&r.fake, "Full screen") && shown(&r.fake, "Race menu"));
     CHECK(!shown(&r.fake, "Follow car 1 to 8") && !shown(&r.fake, "Alt+Ctrl+1-8"));   /* docs/keys.md has it, this page does not */
@@ -1433,7 +1451,7 @@ static void test_the_race_keys_are_right_aligned_and_clear_of_the_labels(void)
         run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
         int from = 0;
         for (int i = 0; i < r.fake.drawn_count; i++)
-            if (strcmp(r.fake.drawn[i].text, "In a race: fixed keys") == 0) from = i;
+            if (strcmp(r.fake.drawn[i].text, "In-race hotkeys") == 0) from = i;
         int rows = 0;
         for (int i = from; i < r.fake.drawn_count; i++) {
             const Text *k = &r.fake.drawn[i];
@@ -1458,7 +1476,7 @@ static void test_the_help_rows_stay_in_the_band(void)
     run(&t, KEYS(OPEN_HELP, 0), PADS(idle()));
     int from = 0;   /* the hub was drawn first: the page's words start at its header */
     for (int i = 0; i < t.fake.drawn_count; i++)
-        if (strcmp(t.fake.drawn[i].text, "In a race: fixed keys") == 0) from = i;
+        if (strcmp(t.fake.drawn[i].text, "In-race hotkeys") == 0) from = i;
     CHECK(from > 0);
     for (int i = from; i < t.fake.drawn_count; i++) {
         const Text *w = &t.fake.drawn[i];
@@ -1473,7 +1491,7 @@ static void test_keyboard_keys_is_one_page_again(void)
     r.finish = 1;
     run(&r, KEYS(OPEN_KEYBOARD, RIGHT, 0, LEFT, 0), PADS(idle()));
     CHECK(!shown(&r.fake, "< 1/2 >") && !shown(&r.fake, "< 2/2 >"));
-    CHECK(!shown(&r.fake, "In a race: fixed keys") && !shown(&r.fake, "Sound on and off"));   /* nothing of the race's keys here */
+    CHECK(!shown(&r.fake, "In-race hotkeys") && !shown(&r.fake, "Sound on and off"));   /* nothing of the race's keys here */
     CHECK(shown(&r.fake, "Steer left"));
 }
 
@@ -1642,7 +1660,8 @@ static void test_the_hotkey_page_binds_a_hotkey_and_the_hub_says_changed(void)
     CHECK_EQ_INT(r.port.bind[ACT_RADAR][0].index, 7);
     CHECK_EQ_INT(r.port.bind[ACT_MIRROR][0].kind, SRC_NONE);
     CHECK_EQ_INT(r.port.custom, 1);
-    CHECK(shown(&r.fake, "Rear-view mirror") && shown(&r.fake, "Police radar") && shown(&r.fake, "Dash map") && shown(&r.fake, "Race hotkeys"));
+    CHECK(shown(&r.fake, "Rear-view mirror") && shown(&r.fake, "Police radar") && shown(&r.fake, "Dash map") && shown(&r.fake, "In-race hotkeys"));
+    CHECK(shown(&r.fake, "Pause") && shown(&r.fake, "Race menu"));   /* the race's keys, not the car's */
     Run h = { .port = port_controls_defaults(), .three = 1 };
     h.port.bind[ACT_REPLAY][0] = (ControlSource){ SRC_BUTTON, 7, 0, 0 }, h.port.custom = 1;
     run(&h, KEYS(ESCAPE), PADS(idle()));
@@ -1659,7 +1678,7 @@ static void test_the_hotkey_page_defaults_and_cancel(void)
     int keys[80], n = 0;
     for (int i = 0; i < 6; i++) keys[n++] = DOWN, keys[n++] = 0;
     keys[n++] = ENTER, keys[n++] = 0;
-    for (int i = 0; i < ACT_COUNT - ACT_MIRROR; i++) keys[n++] = DOWN, keys[n++] = 0;
+    for (int i = 0; i < ACT_COUNT - ACT_MIRROR + 2; i++) keys[n++] = DOWN, keys[n++] = 0;   /* Pause and Race menu are here too */
     keys[n++] = ENTER, keys[n++] = 0;   /* Defaults, the row after the hotkeys */
     run(&d, keys, n, PADS(idle()));
     CHECK_EQ_INT(d.port.bind[ACT_DASH_MAP][0].kind, SRC_NONE);
@@ -1682,7 +1701,7 @@ static void test_the_hotkey_rows_stay_in_their_band(void)
     run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
     const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Previous car view"), *const defaults = drawn_as(&r.fake, "Defaults");
     CHECK(first != NULL && last != NULL && defaults != NULL);
-    if (first != NULL && last != NULL && defaults != NULL) CHECK(first->y >= 100 && last->y > first->y && defaults->y > last->y && defaults->y + 21 <= 405);
+    if (first != NULL && last != NULL && defaults != NULL) CHECK(first->y >= 100 && last->y > first->y && defaults->y > last->y && defaults->y + 21 <= 430);
 }
 
 static void test_the_tuning_page_has_a_gap_before_defaults(void)
@@ -1724,7 +1743,7 @@ static void test_controller_buttons_has_a_defaults_row(void)
         d.port.deadzone = 20, d.port.keys_custom = 1, d.port.key[PKEY_LEFT] = SC_Q, d.port.custom = 1;
         snprintf(d.port.pad_guid, sizeof d.port.pad_guid, "AA");
         int keys[80], n = 0;
-        const int rows = ACT_MIRROR - 1 - hide;
+        const int rows = ACT_MIRROR - 3 - hide;   /* not Analog steering, Pause or Race menu */
         for (int i = 0; i < 4; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the hub's Buttons row, with Test and Keyboard hotkeys before it */
         keys[n++] = ENTER, keys[n++] = 0;
         for (int i = 0; i < rows; i++) keys[n++] = DOWN, keys[n++] = 0;
@@ -2010,6 +2029,7 @@ int main(void)
     test_the_tuning_page();
     test_the_tuning_rows_clear_the_percent_sign();
     test_the_buttons_and_hotkeys_rows_do_not_cut_each_other();
+    test_the_keyboard_and_buttons_pages_match();
     test_defaults_restores_the_bindings();
     test_a_wheel_shows_its_own_numbers();
     test_no_panel_and_no_key_hint();
