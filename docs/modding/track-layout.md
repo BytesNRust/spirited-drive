@@ -34,3 +34,21 @@ SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy tnfs --user MYUSER --data original
 ```
 
 `--drive` takes the piece's `id`. To install it and put it in an edition, follow *Try your piece* in [../modding.md](../modding.md). `tests/track_new.sh` walks the pieces made from two templates, from the first node to the last.
+
+## A track kit
+
+A kit is the flat sources of a track piece made from one of the CD's point-to-point tracks, Alpine (`AL`), Coastal (`CL`) or City (`CY`), with all three stages. `core/formats/track_kit_paths.h` is the one place that spells its folders:
+
+- `stage<n>/road/`: the stage's `.TRI` as tables (road nodes, scenery placements, terrain).
+- `stage<n>/art/day-english/`, `day-german/`, `dusk/` (dawn and dusk), `mirror/`, `rally/`: the art banks, their pictures as PNG.
+- `stage<n>/info.txt`: the INFO file. `stage<n>/light.txt` and `masks/`: the port's light and light masks.
+- `base/<n>/`: the files the tables and pictures are laid over. Do not edit them.
+- `mod.ini`: the card of the piece; `studio/origin.ini`: the track the kit was made from.
+
+```
+tnfs-studio track kit --from CL --id my-road --stem MYROAD --out KIT
+tnfs-studio track build KIT
+```
+
+`track kit` writes into an empty folder. `track build` makes `KIT/build/piece/` (the piece as the game installs it) and `KIT/build/<id>.zip` from the kit alone. A table or picture you did not edit gives the CD's bytes again, under the new stem. A kit holds the CD's data: it is yours to work with, not to publish.
+

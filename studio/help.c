@@ -48,8 +48,21 @@ static const char *const HELP_SLOT_UNDO =
     "--all            undo every transaction, not only the last\n"
     "--force          undo even where a file changed since it was written\n";
 
+static const char *const HELP_TRACK_KIT =
+    "usage: tnfs-studio track kit --from AL|CL|CY --id ID --stem STEM --out DIR [--name TEXT] [--data DIR] [--port-data DIR]\n"
+    "       tnfs-studio track build KIT_DIR\n"
+    "--from BASE      the CD's track the kit is made from: AL (Alpine), CL (Coastal) or CY (City), its three stages\n"
+    "--id ID          the piece's id (a-z 0-9 and '-', not first)\n"
+    "--stem STEM      the piece's stem (1..7 of A-Z 0-9, not beginning with AL, CL, CY or TR); its stage 1 is STEM1\n"
+    "--out DIR        an empty or new folder for the kit: tables, pictures as PNG, mod.ini (its README.txt says which is which)\n"
+    "--name TEXT      the name the game shows (the id when not given)\n"
+    "--data DIR       the CD's folder (default original)\n"
+    "--port-data DIR  the folder with the port's light and masks (default data)\n"
+    "KIT_DIR          track build makes build/piece/ (the piece as the game installs it) and build/<id>.zip from the kit\n";
+
 static const char *const HELP_TRACK_NEW =
     "usage: tnfs-studio track new LAYOUT --template SLOT --out DIR [--stem NAME] [--data DIR] [--force]\n"
+    "       tnfs-studio track kit --from AL|CL|CY --id ID --stem STEM --out DIR | tnfs-studio track build KIT_DIR   (track kit --help)\n"
     "       tnfs-studio track new LAYOUT --template SLOT --piece --id ID --stem STEM --out DIR [--name TEXT]\n"
     "                             [--road asphalt|dirt] [--edge WORD] [--author TEXT] [--description TEXT] [--data DIR] [--force]\n"
     "       tnfs-studio track new LAYOUT --generic ART.FAM --piece --id ID --stem STEM --out DIR   (a track of our own template: no CD data)\n"
@@ -151,7 +164,8 @@ static const struct {
     { "unpack", HELP_UNPACK },      { "export", HELP_UNPACK },        { "pack", HELP_PACK },
     { "import", HELP_PACK },        { "validate", HELP_VALIDATE },    { "slot", HELP_SLOT },
     { "slot list", HELP_SLOT_LIST }, { "slot replace", HELP_SLOT_REPLACE }, { "slot undo", HELP_SLOT_UNDO },
-    { "track", HELP_TRACK_NEW },    { "track new", HELP_TRACK_NEW },  { "car", HELP_CAR },
+    { "track", HELP_TRACK_NEW },    { "track new", HELP_TRACK_NEW },  { "track kit", HELP_TRACK_KIT },  { "track build", HELP_TRACK_KIT },
+     { "car", HELP_CAR },
     { "car new", HELP_CAR_NEW },    { "car card", HELP_CAR_CARD },    { "car import", HELP_CAR_IMPORT },
     { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
