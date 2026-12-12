@@ -229,6 +229,10 @@ save or open) ask "Save the changes to <project> before quitting?" with **Save**
 the same before they go on (the folder is asked for after the answer). A save that fails keeps the question open with the reason. Build and Install
 use what is on screen, not the file, as before.
 
+## Sending a mod to the catalogue
+
+Not offered yet: the catalogue does not take submissions. With `TNFS_STUDIO_CATALOGUE=1`, **Deliver > Catalogue...** asks for a licence (CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0 or GPL-3.0-or-later), a description and up to three PNG pictures. It writes the licence and description into the mod's card (a track keeps them in `project.ini`), makes the zip as **Deliver > Zip** does, copies the pictures to `build/catalogue/` and opens the catalogue's issue form in the browser with its fields filled in. Studio uploads nothing: attach the zip and the pictures to the form. Save your changes first.
+
 ## Original tracks: light and reflective masks
 
 The game's 16 tracks are projects of the workspace, put there when their tweak is first opened (**Retouch an original...** > **Track** > **Open**, from the game's `data/`, found through File > Settings... or `--port-data DIR`, and `--art-dir DIR` for your

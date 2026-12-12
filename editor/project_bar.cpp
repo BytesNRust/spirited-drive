@@ -155,6 +155,10 @@ void project_bar_draw(App *a)
                 if (open) {
                     if (package) package_items(a, a->kind == APP_KIND_TRACK);
                     if (app_tweak_active(a)) tweak_items(a);
+                    if (app_catalogue_shown() &&
+                        deliver_item("Catalogue...", "catalogue", !app_car_building(a), "The car is being built: wait for it to finish.",
+                                     "Make the zip and open the mods catalogue's form, to share your mod"))
+                        app_catalogue_ask(a);
                     ImGui::EndMenu();
                 }
             }

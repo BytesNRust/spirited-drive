@@ -1,0 +1,49 @@
+#!/bin/sh
+# Deliver > Catalogue (M8 PR6), headless: for a new track, a kit car and an original's tweak, the window takes a licence, a description and a picture, the card keeps
+# them, the zip is made and the address of the catalogue's form is what the browser would open. Not offered without TNFS_STUDIO_CATALOGUE=1, nor with unsaved
+# changes. Needs the player's game files (original/): skipped without them.
+# usage: editor_catalogue.sh EDITOR REPO
+. "$(dirname "$0")/editor_headless_common.sh"
+repo=$2
+[ -f "$repo/original/SIMDATA/CARFAMS/TSUPRA.CFM" ] || { echo "skip: no original/"; exit 77; }
+ws="$work/ws"
+mkdir -p "$ws"
+printf '\211PNG\r\n\032\nx' > "$work/s.png"
+cd "$work" || exit 1   # a step holds 48 characters: the typed paths are short, from here
+export TNFS_STUDIO_CATALOGUE=1
+run() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --window 1280x800 "$@"; }
+open="ui-click:deliver,ui-click:catalogue"
+fill="$open,ui-click:catalogue_licence,ui-click:catalogue_licence_1,ui-click:catalogue_description,ui-text:Red dusk,ui-click:catalogue_shot_1,ui-text:s.png"
+form="open-url: https://github.com/BytesNRust/spirited-drive-catalogue/issues/new?template=submit.yml&title=%5B"
+url_of() { echo "$1" | grep -qF "$form$2%5D" || fail "$2: no form address: $1"; echo "$1" | grep -qF "&licence=CC-BY-4.0&description=Red%20dusk" || fail "$2: licence or description: $1"; }
+
+# a track: the licence and description live in project.ini, the zip's card has them
+out=$(run --frames 30 --steps "new-track:1,$fill,ui-click:catalogue_send,status" 2>&1) || fail "Track: $out"
+url_of "$out" track
+track=$(dirname "$(ls "$ws"/tracks/*/project.ini)")
+grep -qx 'licence=CC-BY-4.0' "$track/project.ini" || fail "project.ini has no licence"
+zip=$(ls "$track"/build/*.zip 2>/dev/null)
+[ -n "$zip" ] && unzip -p "$zip" mod.ini | grep -qx 'licence=CC-BY-4.0' || fail "the track's zip has no licence: $zip"
+cmp -s "$track/build/catalogue/shot-1.png" "$work/s.png" || fail "the track's picture is not beside the zip"
+
+# a kit car: Deliver > Zip's table comes first; the address when the zip is written, none when it is cancelled
+out=$(run --frames 10 --steps new-car:0 2>&1) || fail "New car: $out"
+kit="$ws/cars/car-supra"
+out=$(TNFS_STUDIO_CATALOGUE= run --frames 10 "$kit" --steps "$open" 2>&1) && fail "Catalogue is offered without TNFS_STUDIO_CATALOGUE"
+out=$(run --frames 30 "$kit" --steps "$open,ui-click:catalogue_send,status" 2>&1) && echo "$out" | grep -q '^open-url:' && fail "sent with no licence: $out"
+grep -q '^licence=' "$kit/mod.ini" && fail "the card has a licence nobody chose"
+out=$(run --frames 30 "$kit" --steps "$fill,ui-click:catalogue_send,zip-wait,ui-click:zip_cancel,status" 2>&1) || fail "Car, cancelled: $out"
+echo "$out" | grep -q '^open-url:' && fail "a cancelled zip opened the form: $out"
+out=$(run --frames 30 "$kit" --steps "$fill,ui-click:catalogue_send,zip-wait,zip-write,status" 2>&1) || fail "Car: $out"
+url_of "$out" car
+grep -qx 'licence=CC-BY-4.0' "$kit/mod.ini" || fail "the car's card has no licence"
+ls "$kit"/build/car-supra-*.zip >/dev/null 2>&1 || fail "no zip of the car to share"
+cmp -s "$kit/build/catalogue/shot-1.png" "$work/s.png" || fail "the car's picture is not beside the zip"
+
+# an original's tweak: unsaved changes are refused, then the tweak's card keeps the licence through the zip
+out=$(run --frames 30 --steps "tweak-open-row:CY1,sun:120,30,70,$open,status" 2>&1) || fail "Tweak, unsaved: $out"
+echo "$out" | grep -q 'catalogue: save your changes first' || fail "unsaved changes were not refused: $out"
+out=$(run --frames 30 --steps "tweak-open-row:CY1,sun:120,30,70,save,$fill,ui-click:catalogue_send,status" 2>&1) || fail "Tweak: $out"
+url_of "$out" tweak
+grep -qx 'licence=CC-BY-4.0' "$ws"/tweaks/*/mod.ini || fail "the tweak's card has no licence"
+[ "$failures" = 0 ] || exit 1

@@ -82,7 +82,7 @@ static int ini_value(const char *text, const char *key, char *out, size_t cap)
         const char *end = strchr(line, '\n');
         const size_t len = end != NULL ? (size_t)(end - line) : strlen(line);
         if (len > n && strncmp(line, key, n) == 0 && line[n] == '=') {
-            char buf[PROJECT_TEXT_MAX * 2];
+            char buf[MOD_INI_DESCRIPTION_MAX + PROJECT_TEXT_MAX];   /* the longest value: a description */
             const size_t take = len - n - 1 < sizeof buf - 1 ? len - n - 1 : sizeof buf - 1;
             memcpy(buf, line + n + 1, take);
             buf[take] = '\0';
@@ -174,6 +174,8 @@ static int parse_project(const char *text, Project *p, char *why, size_t why_cap
     }
     if (!ini_value(text, "name", p->name, sizeof p->name)) snprintf(p->name, sizeof p->name, "%s", p->id);
     ini_value(text, "author", p->author, sizeof p->author);
+    ini_value(text, "licence", p->licence, sizeof p->licence);
+    ini_value(text, "description", p->description, sizeof p->description);
     if (!ini_value(text, "stem", p->stem, sizeof p->stem)) snprintf(p->stem, sizeof p->stem, "EDIT");
     if (!track_piece_stem_ok(p->stem)) {
         snprintf(why, why_cap, "project.ini: stem '%s' must be 1..%d of A-Z and 0-9, not beginning AL, CL, CY or TR", p->stem, TRACK_PIECE_STEM_MAX);

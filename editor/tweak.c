@@ -79,6 +79,25 @@ static int write_text(const char *path, const char *text)
     return fsio_write_file(path, (const uint8_t *)text, strlen(text), 1, &err);
 }
 
+/* the card of a tweak made (again): its identity, then what the author wrote into the one there (by hand, or in Deliver > Catalogue) */
+static int write_card(const char *path, const char *id, const char *name)
+{
+    static const char *const KEPT[] = { "author", "description", "licence" };
+    ExchangeError err;
+    size_t size = 0;
+    uint8_t *old = fsio_read_file(path, &size, &err);
+    ModInfo info;
+    char why[160], text[LINE];
+    memset(&info, 0, sizeof info);
+    if (old == NULL || !mod_ini_parse(old, size, &info, why, sizeof why)) memset(&info, 0, sizeof info);
+    free(old);
+    const char *const value[] = { info.author, info.description, info.licence };
+    int n = snprintf(text, sizeof text, "id=%s\nname=%s tweak\nversion=1\ntype=tweak\n", id, name);
+    for (int i = 0; i < 3; i++)
+        if (value[i][0] != '\0' && n < (int)sizeof text) n += snprintf(text + n, sizeof text - (size_t)n, "%s=%s\n", KEPT[i], value[i]);
+    return n < (int)sizeof text && write_text(path, text);
+}
+
 static int folder_of(const char *dir, const char *sub, char *out, size_t cap)
 {
     return snprintf(out, cap, "%s/%s", dir, sub) < (int)cap;
@@ -95,8 +114,7 @@ int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir,
     char to[PATH], text[LINE], id[64];
     tweak_id(car->folder, id, sizeof id);
     if (!make_dir(dir)) return say(why, cap, "cannot make %s%s", dir, "");
-    snprintf(text, sizeof text, "id=%s\nname=%s tweak\nversion=1\ntype=tweak\n", id, car->label);
-    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
+    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_card(to, id, car->label)) return say(why, cap, "cannot write %s%s", to, "");
     if (!folder_of(dir, "car_masks", to, sizeof to) || snprintf(to + strlen(to), sizeof to - strlen(to), "/%s", car->folder) >= (int)sizeof to) return 0;
     if (!copy_files(masks_dir, to, ".png", why, cap)) return 0;
     if (car->kind == EXPORT_DRIVABLE && dash_dir != NULL) {
@@ -150,8 +168,7 @@ int tweak_make_track(const char *dir, const char *stem, const char *light_file, 
     char to[PATH], text[LINE], id[64];
     tweak_id(stem, id, sizeof id);
     if (!make_dir(dir)) return say(why, cap, "cannot make %s%s", dir, "");
-    snprintf(text, sizeof text, "id=%s\nname=%s tweak\nversion=1\ntype=tweak\n", id, stem);
-    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
+    if (!folder_of(dir, "mod.ini", to, sizeof to) || !write_card(to, id, stem)) return say(why, cap, "cannot write %s%s", to, "");
     if (light_file != NULL) {
         ExchangeError err;
         size_t size = 0;
