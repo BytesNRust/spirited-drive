@@ -112,6 +112,8 @@ typedef struct ControlsMenuOps {
     /* port: the Calibrate page's gear lever for a gamepad (lever_art.h): the CD's picture over the whole screen, the knob's top left at (x, y), in
      * the configuration background's colours; 0 when it is not there. NULL: the Calibrate row is for wheels only */
     int32_t (*plus_lever)(void *ctx, int32_t x, int32_t y);
+    /* Test feedback: step 0 opens the device's forces and pushes one way, 1 the other way, 2 lets the device go; at `c`'s strengths. 0 when the device has none */
+    int32_t (*plus_forces)(void *ctx, const PortControls *c, int32_t step);
 } ControlsMenuOps;
 
 /* port: the bindings the added pages edit */

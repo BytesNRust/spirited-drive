@@ -57,15 +57,17 @@ typedef struct { SourceKind kind; int index; int rest; int invert; } ControlSour
 
 enum { PAD_GUID_SIZE = 33, PAD_NAME_SIZE = 80 };
 
-enum { PRESET_AUTO, PRESET_ORIGINAL, PRESET_MODERN, PRESET_COUNT };
+/* how the stick's or wheel's steering reaches the car; Auto is Linear for a wheel and Original for a gamepad (control_map.h) */
+enum { CURVE_AUTO, CURVE_LINEAR, CURVE_ORIGINAL, CURVE_SOFT, CURVE_VERY_SOFT, CURVE_COUNT };
+enum { LINEAR_AT = 100, SOFT_AT = 180, VERY_SOFT_AT = 250 };   /* the named curves' linearity (steer_curve.h) */
 
 /* a pedal's own tuning (a wheel's pedal axis, a pad's trigger), as shares of its travel; a zero-initialised one is the identity (the whole travel as it came) */
 enum { PEDAL_GAS, PEDAL_BRAKE, PEDAL_COUNT };
 typedef struct {
     int deadzone;    /* 0..50 %: the start of the travel that does nothing (Modern only); 0 */
-    int endstop;     /* 50..100 %: the share of the travel that is the full push (Modern only); 100 (0 counts as 100) */
-    int linearity;   /* 100..300: the share raised to linearity / 100 (Modern only); 100 (0 counts as 100) */
-    int invert;      /* 0 or 1: the axis the other way, whatever the preset (a device fact); 0 */
+    int endstop;     /* 50..100 %: the share of the travel that is the full push ; 100 (0 counts as 100) */
+    int linearity;   /* 100..300: the share raised to linearity / 100 ; 100 (0 counts as 100) */
+    int invert;      /* 0 or 1: the axis the other way, whatever the curve (a device fact); 0 */
 } PedalTune;
 
 /* a wheel's measured axes (the Calibrate screen), raw 0..65535: the steering's lowest, middle and highest, a pedal's released and floor values */
@@ -75,9 +77,8 @@ typedef struct {
     ControlSource bind[ACT_COUNT][2];   /* up to two sources an action (a stick and the d-pad) */
     int deadzone;                        /* 0..50 %; 0 */
     int sensitivity;                     /* 50..200 %; 100 */
-    int preset;                          /* PRESET_AUTO, PRESET_ORIGINAL or PRESET_MODERN: how the stick's steering reaches the car; Auto is Modern for a wheel, Original for a gamepad (control_map.h) */
-    int linearity;                       /* 100..300: the Modern preset's curve, the stick's share raised to linearity / 100 (steer_curve.h); 100 (0 as zero-initialised counts as 100) */
-    int speedsteer;                      /* 0..100 %: under Modern a gamepad's stick counts for this much less at the reference speed (control_map_set_speed); 50, a wheel is not eased; 0 as zero-initialised is off */
+    int curve;                           /* CURVE_AUTO (0), CURVE_LINEAR, CURVE_ORIGINAL (as it came, onto the car's own curve), CURVE_SOFT or CURVE_VERY_SOFT */
+    int speedsteer;                      /* 0..100 %: the steering counts for this much less at the reference speed (control_map_set_speed); 0, off */
     int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
     int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
     int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
@@ -98,7 +99,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, endstop, preset, linearity, speedsteer, ffb_strength, rumble_strength, gas_ and brake_ deadzone, endstop, linearity, invert, and cal_guid, cal_steer=min,mid,max, cal_gas=rest,floor, cal_brake=rest,floor; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, gas_ and brake_ deadzone, endstop, linearity, invert, and cal_guid, cal_steer=min,mid,max, cal_gas=rest,floor, cal_brake=rest,floor; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);

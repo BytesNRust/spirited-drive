@@ -39,7 +39,7 @@ const char *port_controls_key_name(PortKey key) { return key >= 0 && key < PKEY_
 
 PortControls port_controls_defaults(void)
 {
-    PortControls c = { .deadzone = 0, .sensitivity = 100, .preset = PRESET_AUTO, .linearity = 100, .speedsteer = 50, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100,
+    PortControls c = { .deadzone = 0, .sensitivity = 100, .curve = CURVE_AUTO, .speedsteer = 0, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100,
                      .pedal = { { 0, 100, 100, 0 }, { 0, 100, 100, 0 } } };
     c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, PAD_AXIS_LEFTX, 0, 0 };   /* the left stick's two halves: the same steering as its whole axis */
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, PAD_AXIS_LEFTX, 0, 0 };
@@ -165,8 +165,11 @@ static int apply_number(int *field, const char *value, long min, long max)   /* 
     return 1;
 }
 
+enum { PRESET_ORIGINAL_OF_BEFORE = 1, PRESET_MODERN_OF_BEFORE = 2 };   /* `preset=` of a file from before the steering curve */
+
 /* which steering lines the text had (a line that did not parse counts for none) */
-typedef struct { int steer, left, right, ffb, rumble; } Seen;
+/* `curve`: the text had one; `preset` and `linearity`: the lines of a file from before it (-1 and 100 when it had none) */
+typedef struct { int steer, left, right, ffb, rumble, curve, preset, linearity; } Seen;
 
 static void apply(PortControls *c, int *plain, Seen *seen, const char *key, const char *value)
 {
@@ -203,8 +206,9 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
     }
     if (strcmp(key, "deadzone") == 0) apply_number(&c->deadzone, value, 0, DEADZONE_MAX);
     else if (strcmp(key, "sensitivity") == 0) apply_number(&c->sensitivity, value, SENSITIVITY_MIN, SENSITIVITY_MAX);
-    else if (strcmp(key, "preset") == 0) apply_number(&c->preset, value, PRESET_AUTO, PRESET_COUNT - 1);
-    else if (strcmp(key, "linearity") == 0) apply_number(&c->linearity, value, LINEARITY_MIN, LINEARITY_MAX);
+    else if (strcmp(key, "curve") == 0) seen->curve |= apply_number(&c->curve, value, CURVE_AUTO, CURVE_COUNT - 1);
+    else if (strcmp(key, "preset") == 0) apply_number(&seen->preset, value, 0, PRESET_MODERN_OF_BEFORE);
+    else if (strcmp(key, "linearity") == 0) apply_number(&seen->linearity, value, LINEARITY_MIN, LINEARITY_MAX);
     else if (strcmp(key, "speedsteer") == 0) apply_number(&c->speedsteer, value, 0, PERCENT_MAX);
     else if (strncmp(key, "gas_", 4) == 0 || strncmp(key, "brake_", 6) == 0) {
         PedalTune *t = &c->pedal[key[0] == 'g' ? PEDAL_GAS : PEDAL_BRAKE];
@@ -275,11 +279,23 @@ static void fold_steer(PortControls *c, const Seen *seen)
     if (c->bind[ACT_STEER][0].kind == SRC_NONE) c->bind[ACT_STEER][0] = c->bind[ACT_STEER][1], c->bind[ACT_STEER][1] = (ControlSource){ SRC_NONE, 0, 0, 0 };
 }
 
+/* a file from before the steering curve: its Modern preset is the named curve nearest its linearity (with its speed steering), its Original preset that curve; anything else is Auto.
+ * Speed steering only ever worked under Modern, so it is off for the others. */
+static void curve_of_before(PortControls *c, const Seen *seen)
+{
+    if (seen->preset == PRESET_MODERN_OF_BEFORE) {
+        c->curve = seen->linearity < (LINEAR_AT + SOFT_AT) / 2 ? CURVE_LINEAR : seen->linearity < (SOFT_AT + VERY_SOFT_AT) / 2 ? CURVE_SOFT : CURVE_VERY_SOFT;
+        return;
+    }
+    c->curve = seen->preset == PRESET_ORIGINAL_OF_BEFORE ? CURVE_ORIGINAL : CURVE_AUTO;
+    c->speedsteer = 0;
+}
+
 /* `plain`: the text said "custom=0" */
 static PortControls parse(const char *text, size_t size, int *plain)
 {
     PortControls c = port_controls_defaults();
-    Seen seen = { 0, 0, 0, 0, 0 };
+    Seen seen = { .preset = -1, .linearity = LINEARITY_MIN };
     size_t pos = 0;
     while (pos < size) {
         char line[LINE_SIZE];
@@ -298,6 +314,7 @@ static PortControls parse(const char *text, size_t size, int *plain)
         }
     }
     fold_steer(&c, &seen);
+    if (!seen.curve) curve_of_before(&c, &seen);
     if (!seen.rumble && seen.ffb) c.rumble_strength = c.ffb_strength;   /* a file from before the pad had its own value */
     if (c.pad_guid[0] == '\0') c.pad_name[0] = '\0';   /* a name without a GUID chooses nothing */
     return c;
@@ -347,10 +364,9 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
         if (m < 0 || (size_t)m >= size - used) return 0;
         used += (size_t)m;
     }
-    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\npreset=%d\nlinearity=%d\nspeedsteer=%d\nffb_strength=%d\nrumble_strength=%d\n",
+    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\ncurve=%d\nspeedsteer=%d\nffb_strength=%d\nrumble_strength=%d\n",
                            c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->endstop >= ENDSTOP_MIN && c->endstop <= ENDSTOP_MAX ? c->endstop : ENDSTOP_MAX,
-                           c->preset >= PRESET_AUTO && c->preset < PRESET_COUNT ? c->preset : PRESET_AUTO,
-                           c->linearity >= LINEARITY_MIN && c->linearity <= LINEARITY_MAX ? c->linearity : LINEARITY_MIN,
+                           c->curve >= CURVE_AUTO && c->curve < CURVE_COUNT ? c->curve : CURVE_AUTO,
                            c->speedsteer >= 0 && c->speedsteer <= PERCENT_MAX ? c->speedsteer : 0, c->ffb_strength, c->rumble_strength);
     if (n < 0 || (size_t)n >= size - used) return 0;
     used += (size_t)n;

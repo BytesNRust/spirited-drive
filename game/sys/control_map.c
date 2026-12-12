@@ -77,19 +77,16 @@ static int action_pressed(const PortControls *c, PortAction a, const RawPad *r)
     return pressed(&c->bind[a][0], r) || pressed(&c->bind[a][1], r);
 }
 
-/* a pedal's own tuning: the dead zone off the start of the travel, the end stop's share of it the full push, then the linearity curve (Modern only);
+/* a pedal's own tuning: the dead zone off the start of the travel, the end stop's share of it the full push, then the linearity curve;
  * a zero-initialised tuning is the identity. `a` is 0..PEDAL_MAX. */
-static int modern(const PortControls *c, const RawPad *r);
-
-static int pedal_plain(const PedalTune *t, int is_modern)
+static int pedal_plain(const PedalTune *t)
 {
-    return !t->invert && (!is_modern || (t->deadzone == 0 && (t->endstop == 0 || t->endstop == PERCENT) && (t->linearity == 0 || t->linearity == PERCENT)));
+    return !t->invert && t->deadzone == 0 && (t->endstop == 0 || t->endstop == PERCENT) && (t->linearity == 0 || t->linearity == PERCENT);
 }
 
-static int pedal_shaped(const PedalTune *t, int a, int is_modern)
+static int pedal_shaped(const PedalTune *t, int a)
 {
     if (t->invert) a = PEDAL_MAX - a;
-    if (!is_modern) return a;
     const long long dead = (long long)PEDAL_MAX * t->deadzone / PERCENT;
     if (a <= dead) return 0;
     const long long stop = t->endstop >= 50 && t->endstop < PERCENT ? (long long)PEDAL_MAX * t->endstop / PERCENT : PEDAL_MAX;
@@ -103,7 +100,7 @@ static int pedal_amount(const PortControls *c, int pedal, const ControlSource *s
 {
     const int a = amount(s, r);
     if (s->kind == SRC_BUTTON || s->kind == SRC_HAT) return a;
-    return pedal_shaped(&c->pedal[pedal], a, modern(c, r));
+    return pedal_shaped(&c->pedal[pedal], a);
 }
 
 static int pedal_of(const PortControls *c, PortAction a, const RawPad *r)
@@ -148,20 +145,28 @@ void control_map_set_speed(int32_t speed)
     car_speed = speed;
 }
 
-/* the stick eased by speed: speedsteer % less at the reference speed (60 m/s in 16.16), in proportion below it, for a gamepad under Modern */
-static int eased(const PortControls *c, const RawPad *r, int s)
+/* the steering eased by speed: speedsteer % less at the reference speed (60 m/s in 16.16), in proportion below it */
+static int eased(const PortControls *c, int s)
 {
-    if (!r->gamepad || c->speedsteer <= 0) return s;
+    if (c->speedsteer <= 0) return s;
     const long long fast = car_speed < 0 ? -(long long)car_speed : car_speed;
     const long long reached = fast >= SPEED_REFERENCE ? 1000 : fast * 1000 / SPEED_REFERENCE;
     const int less = c->speedsteer > PERCENT ? PERCENT : c->speedsteer;
     return (int)((long long)s * (100000 - less * reached) / 100000);
 }
 
-/* the Modern preset's steering (steer_curve.h): chosen, or by default for a wheel; a gamepad's default is Original */
-static int modern(const PortControls *c, const RawPad *r)
+/* the steering after its dead zone and end stop: eased by speed, then through the chosen curve. Original is the stick as it was (the car has its own curve);
+ * Auto is that for a gamepad and Linear for a wheel */
+static int curved(const PortControls *c, const RawPad *r, int s)
 {
-    return c->preset == PRESET_MODERN || (c->preset == PRESET_AUTO && !r->gamepad);
+    s = eased(c, s);
+    switch (c->curve) {
+    case CURVE_LINEAR: return steer_curve(s, LINEAR_AT);
+    case CURVE_SOFT: return steer_curve(s, SOFT_AT);
+    case CURVE_VERY_SOFT: return steer_curve(s, VERY_SOFT_AT);
+    case CURVE_ORIGINAL: return s;
+    default: return r->gamepad && !r->wheel ? s : steer_curve(s, LINEAR_AT);
+    }
 }
 
 /* a button or a hat's direction held: the steering's end, whatever the gain */
@@ -197,7 +202,7 @@ static int steering(const PortControls *c, const RawPad *r)
     const int halves = (right >= PEDAL_MAX ? STICK_MAX : right) + (left >= PEDAL_MAX ? STICK_MIN : -left);   /* the left end is -32768, the right 32767 */
     if (abs(halves) > abs(s)) s = halves;
     s = clamp(shaped(s, c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
-    return AXIS_MIDDLE + (modern(c, r) ? steer_curve(eased(c, r, s), c->linearity) : s);
+    return AXIS_MIDDLE + curved(c, r, s);
 }
 
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */
@@ -208,11 +213,11 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
     if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(axis_of(r, 0), 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
-    if (modern(c, r)) v.axis[0] = AXIS_MIDDLE + steer_curve(v.axis[0] - AXIS_MIDDLE, c->linearity);
+    v.axis[0] = AXIS_MIDDLE + curved(c, r, v.axis[0] - AXIS_MIDDLE);
     for (int k = 0; k < PEDAL_COUNT; k++) {   /* the pedals' own tuning, with none set they are as they came */
-        if (pedal_plain(&c->pedal[k], modern(c, r))) continue;
+        if (pedal_plain(&c->pedal[k])) continue;
         const int travel = clamp(STICK_MAX - axis_of(r, 2 + k), 0, 65535) * PEDAL_MAX / 65535;
-        v.axis[2 + k] = AXIS_TOP - 2 * pedal_shaped(&c->pedal[k], travel, modern(c, r));
+        v.axis[2 + k] = AXIS_TOP - 2 * pedal_shaped(&c->pedal[k], travel);
     }
     return v;
 }

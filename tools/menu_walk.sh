@@ -145,7 +145,7 @@ arrive=""   # the game's mark that says the walk is there, when it is not the ta
 # Controls Setup: a build with the hub (it names its mark controls_hub) opens the hub and the pages from its rows; the binary menu_compare walks as the previous
 # main has the three pages in a row (Keyboard, Game controller, Tune: the next-page click) and no hub, so the same target names walk it the old way. Probed in the
 # binary, never waited for: a wait on a mark that binary never logs would hang to STEP_TIMEOUT. Level-2 pages from the hub's rows. Each click's y is inside its row both with the Calibrate wheel row above (rows 18 lower) and without it, so that menu_compare walks a previous main too:
-# Keyboard keys (y 190 or 208), Keyboard hotkeys (218 or 236, the help page), Controller buttons (246 or 264), Controller tuning (274 or 292), Controller hotkeys (302 or 320), Force feedback (326 or 344).
+# Keyboard keys (y 190 or 208), Keyboard hotkeys (218 or 236, the help page), Controller buttons (246 or 264), Controller tuning (274 or 292), Controller hotkeys (302 or 320). Force feedback had a row of its own (326 or 344) before it became Controller tuning's third page (the page number's right half, next_page's click, turns the page).
 to_controls="$to_options,$(click 80 285)"
 if grep -aq controls_hub "$bin"; then
     c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
@@ -156,7 +156,10 @@ if grep -aq controls_hub "$bin"; then
     c_p2="$to_controls,$(wait_for controls_hub),$(click 100 $y_p2),$(wait_for controls_actions),$(park)"
     c_p3="$to_controls,$(wait_for controls_hub),$(click 100 $y_p3),$(wait_for controls_tune),$(park)"
     c_p4="$to_controls,$(wait_for controls_hub),$(click 100 $y_p4),$(wait_for controls_hotkeys),$(park)"   # Controller hotkeys
-    if grep -aq controls_force "$bin"; then c_force="$to_controls,$(wait_for controls_hub),$(click 100 345),$(wait_for controls_force),$(park)"; fi   # Force feedback, a build that names its page
+    if grep -aq controls_pedals "$bin"; then
+        c_pedals="$to_controls,$(wait_for controls_hub),$(click 100 $y_p3),$(wait_for controls_tune),$(next_page),$(wait_for controls_pedals),$(park)"
+        c_force="$to_controls,$(wait_for controls_hub),$(click 100 $y_p3),$(wait_for controls_tune),$(next_page),$(wait_for controls_pedals),$(next_page),$(wait_for controls_force),$(park)"
+    elif grep -aq controls_force "$bin"; then c_force="$to_controls,$(wait_for controls_hub),$(click 100 345),$(wait_for controls_force),$(park)"; fi   # Force feedback, a build with the row
 else
     c_main="$to_controls,$(wait_for controls_keyboard)"; c_main_final=controls_keyboard
     c_p1=$c_main; c_p1_final=controls_keyboard
@@ -184,6 +187,7 @@ controls-help) script="$to_controls,$(wait_for controls_hub),$(click 100 ${y_hel
 controls-p2)  script=$c_p2; final=controls_actions ;;
 controls-p3)  script=$c_p3; final=controls_tune ;;
 controls-p4)  script=${c_p4:?controls-p4 needs a build with the hub}; final=controls_hotkeys ;;
+controls-pedals) script=${c_pedals:?controls-pedals needs a build with the Pedals page}; final=controls_pedals ;;
 controls-force) script=${c_force:?controls-force needs a build with the Force feedback page}; final=controls_force ;;
 graphics)     script="$to_options,$(click 80 250),$(wait_for graphics)"; final=graphics ;;
 extras)       if grep -aq extras_cheats "$bin"; then script="$to_options,$(click 100 392),$(wait_for extras),$(park)"; final=extras

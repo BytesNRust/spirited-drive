@@ -117,6 +117,23 @@ static int32_t plus_devices(void *ctx, ControlsDevice *out, int32_t max)
     }
     return n;
 }
+/* Test feedback: the screen's strengths count, not the saved ones */
+static int32_t plus_forces(void *ctx, const PortControls *c, int32_t step)
+{
+    (void)ctx;
+    enum { FULL = 100, RIGHT_DEGREES = 90, LEFT_DEGREES = 270, PUSH_MS = 400 };
+    if (step == 2) {
+        platform_forces_close();
+        return 1;
+    }
+    const JoyStart *const start = drive_joy_state();
+    if (step == 0 && !platform_forces_open(start != NULL && start->found ? start->device : 0)) return 0;
+    const PortControls saved = platform_controls_get();
+    platform_controls_set(c);
+    platform_forces_jolt(FULL, step == 0 ? RIGHT_DEGREES : LEFT_DEGREES, PUSH_MS);
+    platform_controls_set(&saved);
+    return 1;
+}
 static void plus_choose(void *ctx, const char *guid) { (void)ctx; drive_joy_choose(guid); }
 /* the reading of the index-th device plus_devices lists (the places whose id is not 0, in order) */
 static int32_t plus_device_raw(void *ctx, int32_t index, RawPad *out)
@@ -168,7 +185,9 @@ void cg_controls(void *ctx, int32_t mode)
         plus_devices, plus_choose, plus_device_raw,
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled },
-        glue_own_lever };
+        glue_own_lever,
+        /* port: Test feedback */
+        plus_forces };
     controls_menu(&st, mode, &ops);
     controls_in();
 }
