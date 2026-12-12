@@ -40,11 +40,30 @@ top() { "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "ui-
 
 # Delete asks first; No keeps the project, Yes moves its folder to the trash (HOME is the test's own here)
 mkdir -p "$work/home/.Trash"
+unset XDG_DATA_HOME   # the Linux trash is under HOME then, so nothing here reaches the real one
 HOME="$work/home" "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps ui-click:library_row_road-9,patience:10,ui-click:library_delete,patience:10,ui-click:library_delete_no,patience:10,ui-rect:library_row_road-9 >"$work/log" 2>&1 || fail "Delete then Cancel: $(tail -3 "$work/log")"
 [ -d "$ws/tracks/road-9" ] || fail "Cancel deleted the project"
-HOME="$work/home" "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps ui-click:library_row_road-9,patience:10,ui-click:library_delete,patience:10,ui-click:library_delete_yes,patience:10,ui-rect:library_row_road-9 >"$work/log" 2>&1 && fail "the deleted project is still in the table"
+# a move the trash refuses (here: a home whose trash is a file) leaves the project in the table and in Recent
+"$editor" "$ws/tracks/road-9" --user "$work/u-lib" --workspace "$ws" --frames 4 --steps title >"$work/log" 2>&1 || fail "open road-9: $(cat "$work/log")"
+mkdir "$work/nohome"
+: >"$work/nohome/.Trash"
+: >"$work/nohome/.local"
+HOME="$work/nohome" "$editor" --user "$work/u-lib" --workspace "$(cd "$ws" && pwd -P)" --frames 6 --steps ui-click:library_row_road-9,patience:10,ui-click:library_delete,patience:10,ui-click:library_delete_yes,patience:10,ui-rect:library_row_road-9 >"$work/log" 2>&1 || fail "a refused Delete took the row away: $(tail -3 "$work/log")"
+[ -d "$ws/tracks/road-9" ] || fail "a refused Delete lost the folder"
+grep -q "tracks/road-9" "$work/prefs/recent.txt" || fail "a refused Delete took the project off Recent: $(cat "$work/prefs/recent.txt")"
+# deleted through a workspace reached by a symlink: Recent keeps real paths, and the entry still goes
+ln -s "$ws" "$work/ws-link"
+HOME="$work/home" "$editor" --user "$work/u-lib" --workspace "$work/ws-link" --frames 6 --steps ui-click:library_row_road-9,patience:10,ui-click:library_delete,patience:10,ui-click:library_delete_yes,patience:10,ui-rect:library_row_road-9 >"$work/log" 2>&1 && fail "the deleted project is still in the table"
 grep -q "ui-rect:library_row_road-9: no such widget drawn" "$work/log" || fail "the run after Delete did not end at the missing row: $(tail -3 "$work/log")"
 [ -d "$ws/tracks/road-9" ] && fail "Delete left the folder in the workspace"
 [ -n "$(find "$work/home" -path '*Trash*' -name project.ini)" ] || fail "the deleted project is not in the trash"
+grep -q "tracks/road-9" "$work/prefs/recent.txt" && fail "the deleted project is still in Recent: $(cat "$work/prefs/recent.txt")"
+
+# a Retouch row's edits are in its car or track project, which stays: the question says so, and only for a Retouch
+mkdir -p "$ws/tweaks/retouched"
+printf 'name=Retouched\n' >"$ws/tweaks/retouched/mod.ini"
+"$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps ui-click:library_row_retouched,patience:10,ui-click:library_delete,patience:10,ui-rect:library_delete_note >"$work/log" 2>&1 || fail "no word on what a Retouch's Delete leaves: $(tail -3 "$work/log")"
+"$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "ui-click:library_row_$second,patience:10,ui-click:library_delete,patience:10,ui-rect:library_delete_note" >"$work/log" 2>&1 && fail "a New project's Delete speaks of a Retouch"
+grep -q "ui-rect:library_delete_note: no such widget drawn" "$work/log" || fail "the New project's run did not end at the missing note: $(tail -3 "$work/log")"
 
 exit $failures

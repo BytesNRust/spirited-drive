@@ -24,8 +24,10 @@ extern "C" {
 
 #include <ctype.h>
 #include <float.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 const char *const PANEL_CAR = "Car", *const PANEL_MASKS = "Masks", *const PANEL_RACE = "Drive###Race";   // shown "Drive"; the ### id keeps it apart from the track editor's Drive, which shares the ini (ImGui keys a window's settings by the part after ###: a layout saved with the old "Race" window keeps this one in its dock, checked by hand with an ini the old build wrote)
@@ -131,6 +133,10 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     if (!ImGui::BeginPopupModal("Delete project", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     ImGui::Text("Move \"%s\" to the trash?", r.name);
     ImGui::TextDisabled("%s", r.dir);
+    if (r.origin == LIBRARY_ORIGIN_RETOUCH) {
+        ImGui::Text("Its edits are in its %s project, which stays: delete that row too to drop them.", r.kind == LIBRARY_KIND_CAR ? "car" : "track");
+        ui_probe("library_delete_note");
+    }
     ImGui::Spacing();
     const bool yes = ImGui::Button("Move to trash");
     ui_probe("library_delete_yes");
@@ -138,11 +144,13 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     const bool no = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     ui_probe("library_delete_no");
     if (yes) {
-        for (int i = a->recent.count - 1; i >= 0; --i)
-            if (strcmp(a->recent.dir[i], r.dir) == 0) app_recent_remove(a, i);
-        char why[200];
-        if (trash_move(r.dir, why, sizeof why)) snprintf(a->status, sizeof a->status, "%s is in the trash", r.name);
-        else snprintf(a->status, sizeof a->status, "%s was not deleted: %s", r.name, why);
+        char why[200], real[PATH_MAX];
+        if (realpath(r.dir, real) == nullptr) snprintf(real, sizeof real, "%s", r.dir);   // Recent keeps real paths; asked before the folder moves
+        if (trash_move(r.dir, why, sizeof why)) {
+            for (int i = a->recent.count - 1; i >= 0; --i)
+                if (strcmp(a->recent.dir[i], real) == 0) app_recent_remove(a, i);
+            snprintf(a->status, sizeof a->status, "%s is in the trash", r.name);
+        } else snprintf(a->status, sizeof a->status, "%s was not deleted: %s", r.name, why);
         g_library_for[0] = '\0';   // scanned again at the next frame
     }
     if (yes || no) ImGui::CloseCurrentPopup();
