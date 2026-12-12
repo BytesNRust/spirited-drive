@@ -1482,8 +1482,16 @@ if(NOT EMSCRIPTEN)
         target_compile_options(test_utf8_paths PRIVATE ${TNFS_WARNINGS})
         add_test(NAME utf8_paths COMMAND test_utf8_paths WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
     endif()
-    if(TARGET tnfs-launcher AND NOT WIN32)   # the test is a sh script
+    if(TARGET tnfs-launcher)   # Play without its window: the choice kept, the editions, the game started (the program stands in for it)
+        add_executable(test_manager_play tests/test_manager_play.c launcher/play.c)
+        target_include_directories(test_manager_play PRIVATE launcher tests)
+        target_link_libraries(test_manager_play PRIVATE tnfs_core SDL3::SDL3)
+        target_compile_options(test_manager_play PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME manager_play_flow COMMAND test_manager_play)
+    endif()
+    if(TARGET tnfs-launcher AND NOT WIN32)   # the tests are sh scripts
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher>)
+        add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
     endif()
     if(TARGET tnfs-track-editor AND NOT WIN32)   # the test is a sh script with python3
         add_test(NAME editor_install COMMAND test_editor_install)
