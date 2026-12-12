@@ -804,9 +804,9 @@ int app_model_import_undo(App *a)
         return 0;
     }
     a->model_import_seq = 0;
-    build_car(a, 0);
+    const int built = build_car(a, 0);
     app_car_reread(a);
-    set_status(a, "the imported model is taken back; building the car from the kit...");
+    if (built) set_status(a, "the imported model is taken back; building the car from the kit...");
     return 1;
 }
 
