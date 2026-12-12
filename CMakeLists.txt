@@ -155,6 +155,7 @@ add_library(tnfs_core STATIC
     core/formats/mod_check.c
     core/formats/light_points.c
     core/formats/mod_ini.c
+    core/formats/mod_expand.c
     core/formats/edition_ini.c
     core/formats/stock_content.c
     core/formats/mod_install.c
@@ -1438,7 +1439,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
             message(FATAL_ERROR "${studio_target} links tnfs_game: the Studio shares only the core with the game")
         endif()
         foreach(studio_source ${studio_sources})
-            if(studio_source MATCHES "^game/(viewer|race|sys|gfx|platform|frontend)/" AND NOT studio_source MATCHES "^game/sys/(data_check|data_manifest|exe_builds)[.]c$")   # (self-contained, core and libc only: the hash, and the check of the CD's files so that Settings > Sources gives the game's own verdict)
+            if(studio_source MATCHES "^game/(viewer|race|sys|gfx|platform|frontend)/" AND NOT studio_source MATCHES "^game/sys/(data_check|data_manifest|exe_builds)[.]c$")   # (self-contained, core and libc only: the check of the CD's files so that Settings > Sources gives the game's own verdict)
                 message(FATAL_ERROR "${studio_target} compiles ${studio_source}: the Studio shares only the core with the game")
             endif()
         endforeach()
@@ -1627,7 +1628,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tsv png fileset shpi_exchange table_exchange tri_exchange wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf update_check usage zip patch mod_ini mod_ini_set mod_check mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip)
+    foreach(name psd_mask qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tsv png fileset shpi_exchange table_exchange tri_exchange wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -2892,9 +2893,9 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_mod_store PRIVATE m)
     endif()
     target_compile_options(test_mod_store PRIVATE ${TNFS_WARNINGS})
-    add_test(NAME mod_store COMMAND test_mod_store)
+    add_test(NAME mod_store COMMAND test_mod_store $<TARGET_FILE:tnfs>)
     add_test(NAME mods_format COMMAND tnfs --user ${CMAKE_BINARY_DIR}/mods_format_user --mods-format)   # what Studio and a launcher ask a game binary
-    set_tests_properties(mods_format PROPERTIES PASS_REGULAR_EXPRESSION "(^|\n)1 1\n" TIMEOUT 60)
+    set_tests_properties(mods_format PROPERTIES PASS_REGULAR_EXPRESSION "(^|\n)1 2\n" TIMEOUT 60)
     add_executable(test_car_pieces tests/test_car_pieces.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_car_pieces PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)

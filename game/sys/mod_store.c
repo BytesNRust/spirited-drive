@@ -2,6 +2,7 @@
 #include "game/sys/mod_store.h"
 
 #include "formats/mod_check.h"
+#include "formats/mod_expand.h"
 #include "formats/mod_install.h"
 #include "formats/zip.h"
 #include "game/platform/platform.h"
@@ -207,6 +208,27 @@ static int same_files(const ModCheck *c, const char *staging, const char *target
     return 1;
 }
 
+static char cd_dir[1200];   /* "" = none */
+
+void mod_store_set_cd(const char *dir)
+{
+    if (snprintf(cd_dir, sizeof cd_dir, "%s", dir != NULL ? dir : "") >= (int)sizeof cd_dir) cd_dir[0] = '\0';
+}
+
+/* mod_expand's ModCdRead over the CD folder: a malloc'd copy of the file, or NULL */
+static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
+{
+    (void)ctx;
+    char full[1600];
+    if (snprintf(full, sizeof full, "%s/%s", cd_dir, path) >= (int)sizeof full) return NULL;
+    uint8_t *data = platform_read_data_file(full, size);   /* a mod in effect may have its own copy of the file */
+    if (data == NULL) return NULL;
+    uint8_t *copy = malloc(*size > 0 ? *size : 1);
+    if (copy != NULL) memcpy(copy, data, *size);
+    platform_free_file(data);
+    return copy;
+}
+
 int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                               size_t why_cap)
 {
@@ -216,6 +238,14 @@ int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old
     size_t size = 0;
     uint8_t *zip = read_zip(zip_path, &size, why, why_cap);
     if (zip == NULL) return 0;
+    uint8_t *made = NULL;   /* a format 2 mod: the zip with its CD files made and patched in */
+    size_t made_size = 0;
+    if (!mod_expand(zip, size, cd_dir[0] != '\0' ? cd_read : NULL, NULL, &made, &made_size, why, why_cap)) return free(zip), 0;
+    if (made != NULL) {
+        free(zip);
+        zip = made;
+        size = made_size;
+    }
     ModCheck c;
     if (!mod_check_zip(zip, size, &c, why, why_cap)) return free(zip), 0;
     ModInfo installed;

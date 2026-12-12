@@ -44,6 +44,7 @@
 #include "game/sys/art_cache.h"
 #include "game/sys/data_path.h"
 #include "game/sys/mod_commands.h"
+#include "game/sys/mod_store.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/data_root.h"
 #include "game/sys/game_name.h"
@@ -405,18 +406,25 @@ static int plays_the_game(const Options *opt)
 static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
 static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }   /* port: the same, with no ID */
 
-/* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
- * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
-static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, int new_install)
+/* port: where the CD's files are, without asking: the folder (in `out`) and which it is; `copy` gets the place of the player's own copy */
+static DataRootSource find_data_root(const Options *opt, char *copy, size_t copy_size, int *has_copy, char *out, size_t out_size)
 {
-    char copy[1024];
-    const int has_copy = first_run_user_copy(copy, sizeof copy);
+    *has_copy = first_run_user_copy(copy, copy_size);
 #ifdef TNFS_SOURCE_DIR
     const char *const dev = "original";   /* a development build, run from the repository */
 #else
     const char *const dev = NULL;
 #endif
-    const DataRootSource source = data_root_resolve(opt->data_explicit ? opt->data_root : NULL, has_copy ? copy : NULL, dev, out, out_size);
+    return data_root_resolve(opt->data_explicit ? opt->data_root : NULL, *has_copy ? copy : NULL, dev, out, out_size);
+}
+
+/* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
+ * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
+static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, int new_install)
+{
+    char copy[1024];
+    int has_copy = 0;
+    const DataRootSource source = find_data_root(opt, copy, sizeof copy, &has_copy, out, out_size);
     *kind = source == DATA_ROOT_EXPLICIT ? "the folder given with --data" : source == DATA_ROOT_USER_COPY ? "your copy of the CD" : "the development original/ folder";
     if (source != DATA_ROOT_NEEDS_SETUP) {
         *players_copy = source == DATA_ROOT_USER_COPY;
@@ -510,6 +518,9 @@ int main(int argc, char **argv)
     if (opt.update_check) return update_check_command();
     if (opt.install != NULL || opt.uninstall != NULL || opt.mods_list) {   /* port (dep59 step 2): the installed mods, no window nor game data */
         port_old_files_migrate();
+        char copy[1024], cd[1200];
+        int has_copy = 0;
+        if (opt.install != NULL && find_data_root(&opt, copy, sizeof copy, &has_copy, cd, sizeof cd) != DATA_ROOT_NEEDS_SETUP) mod_store_set_cd(cd);
         return opt.install != NULL ? mod_commands_install(opt.install) : opt.uninstall != NULL ? mod_commands_uninstall(opt.uninstall)
                                                                                                 : mod_commands_list();
     }
@@ -528,6 +539,7 @@ int main(int argc, char **argv)
         port_usage_start();                              /* port: a session that ended badly is told; this one is marked (only with consent) */
     }
     if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install)) return EXIT_FAILURE;
+    mod_store_set_cd(data_root);   /* port: an install from the game's menus takes a format 2 mod's CD files from here */
     if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
     opt.data_root = data_root;
     data_word = players_copy ? "gamedata" : opt.data_explicit ? "data" : "original";

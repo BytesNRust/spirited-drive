@@ -5,6 +5,7 @@
  * edition in use names; dropping the backups drops only that id's;
  * a folder whose card names another id is left alone; a card spelt MOD.INI lands as mod.ini; the tree changes nothing outside mods/
  * and mods_backup/. */
+#include "formats/sha256.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/mod_store.h"
 #include "game/sys/port_extras.h"
@@ -26,6 +27,7 @@ static char base[256], pref[300], cd[300], zips[300];
 static char why[256], old[32];
 static ModInfo got;   /* the card mod_store_install hands back */
 static uint8_t buf[1 << 16];
+static const char *game;   /* the tnfs binary, to run --install as a player does (argv[1]) */
 
 static void make_dirs(const char *path)
 {
@@ -378,8 +380,67 @@ static void test_long_paths(void)
     CHECK(!mod_store_paths_fit(&c, "/a/very/long/user/folder/for/the/player/on/windows/AppData/Roaming/Spirited Drive", folder, worst, text, sizeof text));
 }
 
-int main(void)
+/* a format 2 mod: the file its files.ini names is not in the zip, the player's CD gives it */
+static void test_a_format_2_mod_takes_its_files_from_the_cd(void)
 {
+    static const char LIGHT[] = "track TR1 B\n";
+    char path[700], hash[65], list[200];
+    snprintf(path, sizeof path, "%s/SIMDATA/MISC", cd);
+    make_dirs(path);
+    snprintf(path, sizeof path, "%s/SIMDATA/MISC/LIGHT.TXT", cd);
+    FILE *f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) fputs(LIGHT, f), fclose(f);
+    Sha256 s;
+    sha256_init(&s);
+    sha256_update(&s, LIGHT, strlen(LIGHT));
+    sha256_hex(&s, hash);
+    snprintf(list, sizeof list, "track_light/TR1B.txt = cd SIMDATA/MISC/light.txt %s\n", hash);   /* the CD in another case */
+    const ZbEntry e[] = { zb_text("mod.ini", "id=two\nname=Two\nversion=1\nformat=2\n"), zb_text("files.ini", list) };
+    const size_t size = zb_build(e, 2, buf, sizeof buf);
+    char zip[400];
+    snprintf(zip, sizeof zip, "%s/two.zip", zips);
+    f = fopen(zip, "wb");
+    CHECK(f != NULL && size > 0);
+    if (f != NULL) fwrite(buf, 1, size, f), fclose(f);
+
+    fresh();
+    mod_store_set_cd(NULL);
+    CHECK(!mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(strstr(why, "--data") != NULL && !exists("mods/two"));
+    mod_store_set_cd(cd);
+    CHECK(mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(file_is("mods/two/track_light/TR1B.txt", LIGHT) && file_is("mods/two/mod.ini", "id=two\nname=Two\nversion=1\nformat=2\n"));
+    CHECK(!exists("mods/two/files.ini") && !exists("mods/.staging/two"));
+    /* a mod in effect with its own copy of the CD's file, as when the install is from the game's menus: the CD's bytes are still the ones taken */
+    fresh();
+    char over[500];
+    snprintf(over, sizeof over, "%s/over/SIMDATA/MISC", base);
+    make_dirs(over);
+    snprintf(path, sizeof path, "%s/LIGHT.TXT", over);
+    f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) fputs("another mod's light\n", f), fclose(f);
+    snprintf(over, sizeof over, "%s/over", base);
+    const char *dirs[] = { over };
+    CHECK(platform_set_mods(cd, dirs, 1));
+    CHECK(mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(file_is("mods/two/track_light/TR1B.txt", LIGHT));
+    CHECK(platform_set_mods(cd, NULL, 0));
+    mod_store_set_cd(NULL);
+
+    if (game != NULL) {   /* the whole path: the command finds the CD by --data */
+        fresh();
+        char command[1600];
+        snprintf(command, sizeof command, "\"%s\" --user \"%s\" --data \"%s\" --install \"%s\"", game, pref, cd, zip);
+        CHECK_EQ_INT(system(command), 0);
+        CHECK(file_is("mods/two/track_light/TR1B.txt", LIGHT));
+    }
+}
+
+int main(int argc, char **argv)
+{
+    game = argc > 1 ? argv[1] : NULL;
     snprintf(base, sizeof base, "%s/tnfs_mod_store_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
     snprintf(pref, sizeof pref, "%s/pref", base);
     snprintf(cd, sizeof cd, "%s/cd", base);
@@ -388,6 +449,7 @@ int main(void)
     setenv("TNFS_PREF_DIR", pref, 1);
     CHECK(mod_set_start(cd, NULL));
     test_install_and_update();
+    test_a_format_2_mod_takes_its_files_from_the_cd();
     test_the_same_version_again_says_so();
     test_a_stopped_install_is_cleaned();
     test_what_is_never_replaced();
