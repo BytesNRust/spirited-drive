@@ -24,6 +24,8 @@ typedef enum { TRACK_ROAD_ASPHALT = 0, TRACK_ROAD_DIRT = 1 } TrackRoad;
 typedef enum {
     TRACK_EDGE_GRASS = 0, TRACK_EDGE_GRAVEL, TRACK_EDGE_SAND, TRACK_EDGE_SNOW, TRACK_EDGE_DIRT, TRACK_EDGE_WATER
 } TrackEdge;
+/* traits_from=: the CD's track an added one races as (studio M6); City, Coastal, Alpine are the race's tracks 0..2 */
+typedef enum { TRACK_BASE_NONE = 0, TRACK_BASE_CITY, TRACK_BASE_COASTAL, TRACK_BASE_ALPINE } TrackBase;
 enum { TRACK_TIME_DAWN = 1, TRACK_TIME_DAY = 2, TRACK_TIME_DUSK = 4, TRACK_TIME_NIGHT = 8 };   /* times= as a set of bits */
 
 /* what a good card says, in numbers: the defaults for a key not given are stage, 1 segment, asphalt, grass, day */
@@ -33,6 +35,7 @@ typedef struct {
     TrackRoad road;
     TrackEdge edge;
     int times;   /* TRACK_TIME_* */
+    TrackBase traits_from;
 } TrackPieceSpec;
 
 /* 1 when `stem` may name a piece's files: 1..TRACK_PIECE_STEM_MAX of A-Z 0-9, and not beginning with AL, CL, CY or TR (the CD's roots:

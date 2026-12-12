@@ -5,6 +5,7 @@
 
 #include <ctype.h>
 #include <stddef.h>
+#include <string.h>
 
 enum { VERTIGO_RIDGE = 6, BURNT_SIENNA = 5, TRANSTROPOLIS = 7, LOST_VEGAS = 8, LAST_STAGE = 2, ALPINE = 2, CITY = 0, THIRD_STAGE = 2 };
 
@@ -46,7 +47,7 @@ static TrackGround edge_ground(TrackEdge edge)
     }
 }
 
-TrackTraits track_traits_piece(const TrackPieceFields *fields)
+TrackTraits track_traits_piece(const TrackPieceFields *fields, int stage)
 {
     TrackTraits t = { 0 };
     t.kind = fields->kind;
@@ -55,6 +56,12 @@ TrackTraits track_traits_piece(const TrackPieceFields *fields)
     t.sound_gravel = fields->edge == TRACK_EDGE_GRAVEL;
     t.sound_water = fields->edge == TRACK_EDGE_WATER;
     t.rally_dust = fields->edge == TRACK_EDGE_SAND;
+    if (fields->base != TRACK_BASE_NONE) {   /* traits_from= (studio M6): the CD's track it races as: its traffic, its ground by stage, City 3's half side */
+        const int track = (int)fields->base - TRACK_BASE_CITY;
+        t.traffic = 1;
+        t.ground = stock_ground(track, stage);
+        t.city_half_side = track == CITY && stage == THIRD_STAGE;
+    }
     return t;
 }
 
@@ -66,7 +73,7 @@ int track_pick_race(int pick, int variant, const TrackPieceFields *piece, TrackR
     } else if (pick == TRACK_PICK_LUNAR && piece == NULL) {
         r.track = TRACK_RUSTY_SPRINGS, r.variant_r = 1, r.lunar = 1, r.traits = track_traits_stock(TRACK_RUSTY_SPRINGS, variant);
     } else if (pick >= TRACK_PICK_ADDED_FIRST && pick < TRACK_PICK_ADDED_FIRST + TRACK_PICK_ADDED_MAX && piece != NULL) {
-        r.track = pick, r.traits = track_traits_piece(piece);
+        r.track = pick, r.traits = track_traits_piece(piece, variant);
     } else {
         return 0;
     }
@@ -75,6 +82,13 @@ int track_pick_race(int pick, int variant, const TrackPieceFields *piece, TrackR
 }
 
 enum { STEM_CAP = 16 };
+
+/* the stage of the root a race loads an added track by (its stem and a digit, 1..3): the race's track_variant is 0 for added tracks */
+static int root_stage(const char *root)
+{
+    const size_t n = strlen(root);
+    return n > 0 && root[n - 1] >= '1' && root[n - 1] <= '3' ? root[n - 1] - '1' : 0;
+}
 
 static struct {
     char stem[STEM_CAP];   /* lower case; empty: none */
@@ -96,7 +110,7 @@ void track_traits_race_set(const char *stem, int pick, const TrackPieceFields *f
     size_t i = 0;
     for (; stem[i] != '\0' && i + 1 < STEM_CAP; i++) race_added.stem[i] = (char)tolower((unsigned char)stem[i]);
     race_added.stem[i] = '\0';
-    race_added.pick = pick, race_added.traits = track_traits_piece(fields);
+    race_added.pick = pick, race_added.traits = track_traits_piece(fields, root_stage(race_added.stem));
 }
 
 int track_traits_race_added(const char *stem)

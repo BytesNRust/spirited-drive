@@ -42,11 +42,12 @@ typedef struct {
     int no_time_of_day;      /* track_fam.c:35: Lost Vegas offers no time of day */
 } TrackTraits;
 
-/* an added track's own fields (mod.ini: kind=, road=, edge=; TrackPieceSpec's) */
+/* an added track's own fields (mod.ini: kind=, road=, edge=, traits_from=; TrackPieceSpec's) */
 typedef struct {
     TrackKind kind;
     TrackRoad road;
     TrackEdge edge;
+    TrackBase base;
 } TrackPieceFields;
 
 /* what the menu's pick races as */
@@ -59,13 +60,14 @@ typedef struct {
 
 /* a factory track's traits, from its number and variant (any number: what today's expressions give for it) */
 TrackTraits track_traits_stock(int track, int variant);
-/* an added track's traits: its kind, road and edge; no traffic, none of a factory track's tricks */
-TrackTraits track_traits_piece(const TrackPieceFields *fields);
+/* an added track's traits: its kind, road and edge; no traffic, none of a factory track's tricks. With a base (traits_from=): that track's
+ * traffic, its ground on stage STAGE (0..2) and, for City 3, its half-side models */
+TrackTraits track_traits_piece(const TrackPieceFields *fields, int stage);
 /* the race for the menu's pick (VARIANT the stage, 0..2): 1 and *out, or 0 for a pick that is none (11..15, past the added ones,
  * an added one without its PIECE, a factory one with one) */
 int track_pick_race(int pick, int variant, const TrackPieceFields *piece, TrackRace *out);
 
-/* the race's added track, as car_registry's race_set: STEM races as the added PICK with FIELDS' traits (T4, before the race on it);
+/* the race's added track, as car_registry's race_set: STEM (the root it loads: its stem and the stage's digit) races as the added PICK with FIELDS' traits (T4, before the race on it);
  * a NULL stem clears it. Stems are compared without case. */
 void track_traits_race_set(const char *stem, int pick, const TrackPieceFields *fields);
 /* the pick STEM races as when it is the race's added track; else 0 */

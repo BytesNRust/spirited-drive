@@ -60,6 +60,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     static const char *const KINDS[] = { "stage", "circuit", NULL };
     static const char *const ROADS[] = { "asphalt", "dirt", NULL };
     static const char *const EDGES[] = { "grass", "gravel", "sand", "snow", "dirt", "water", NULL };
+    static const char *const BASES[] = { "", "city", "coastal", "alpine", NULL };   /* TrackBase's order */
     const size_t fatal_before = report_fatal_count(r);
     memset(out, 0, sizeof *out);
     out->segments = 1, out->times = TRACK_TIME_DAY;
@@ -80,6 +81,9 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     const int edge = word_index(card->edge, EDGES, TRACK_EDGE_GRASS);
     if (edge < 0) report_add(r, "PIECE.EDGE", 0, "mod.ini: edge=%s is not grass, gravel, sand, snow, dirt or water", card->edge);
     else out->edge = (TrackEdge)edge;
+    const int base = word_index(card->traits_from, BASES, TRACK_BASE_NONE);
+    if (base < 0) report_add(r, "PIECE.TRAITS_FROM", 0, "mod.ini: traits_from=%s is not city, coastal or alpine", card->traits_from);
+    else out->traits_from = (TrackBase)base;
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     uint8_t tint[3];
@@ -183,6 +187,8 @@ int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileS
     }
     const uint8_t tail[4] = { (uint8_t)spec->kind, (uint8_t)spec->segments, (uint8_t)spec->road, (uint8_t)spec->edge };
     feed(ctx, tail, sizeof tail);
+    const uint8_t base = (uint8_t)spec->traits_from;
+    if (spec->traits_from != TRACK_BASE_NONE) feed(ctx, &base, sizeof base);   /* without the key, the print it always had */
     return 1;
 }
 
