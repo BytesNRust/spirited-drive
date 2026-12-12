@@ -39,7 +39,7 @@ void cg_plus_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32_
         return;
     }
     if (framed == PANEL_OUTLINE || framed == PANEL_FOCUS) {   /* a frame only, what is inside is left */
-        for (int32_t in = 0; in < 3; in++) ea_frame(x0 + in, y0 + in, x1 - in, y1 - in, ea_colour(framed == PANEL_FOCUS ? YELLOW : 0));
+        for (int32_t in = 0; in < 2; in++) ea_frame(x0 + in, y0 + in, x1 - in, y1 - in, ea_colour(framed == PANEL_FOCUS ? YELLOW : 0));
         return;
     }
     ea_shade_table(framed == PANEL_SLIDER ? SEE_THROUGH : DARK, rgb, shade_table);
