@@ -83,7 +83,7 @@ static void value_of(const char *ini, const char *key, char *out, size_t cap)
         }
 }
 
-/* the file again with the lines of these keys saying their new values (a key it did not have is added), everything else as it was */
+/* the file again with the lines of these keys saying their new values (a key it did not have is added), everything else as it was; a key said again is dropped, so each is written once and `cap` holds */
 static int rewrite(const char *path, const char *const *keys, const char *const *values, int n, char *why, size_t why_cap)
 {
     ExchangeError err = { { 0 } };
@@ -105,8 +105,8 @@ static int rewrite(const char *path, const char *const *keys, const char *const 
         const size_t whole = end != NULL ? (size_t)(end + 1 - line) : strlen(line);
         int k = 0;
         while (k < n && !(strncmp(line, keys[k], strlen(keys[k])) == 0 && line[strlen(keys[k])] == '=')) k++;
-        if (k < n) len += (size_t)snprintf(text + len, cap - len, "%s=%s\n", keys[k], values[k]), done |= 1u << k;
-        else memcpy(text + len, line, whole), len += whole;
+        if (k < n && !(done & (1u << k))) len += (size_t)snprintf(text + len, cap - len, "%s=%s\n", keys[k], values[k]), done |= 1u << k;
+        else if (k == n) memcpy(text + len, line, whole), len += whole;
         line += whole;
     }
     for (int k = 0; k < n; ++k)
