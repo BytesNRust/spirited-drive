@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { LINE = 3 * PROVENANCE_PATH + 100, NOTES = 200 };
+enum { LINE = 3 * PROVENANCE_PATH + 100, NOTES = FORMAT2_NOTES_MAX };
 
 /* 1 when the mod.ini line `p` .. `end` sets `key` */
 static int sets(const char *p, const char *end, const char *key)

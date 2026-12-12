@@ -267,6 +267,7 @@ static int at_once(App *a, const char *name, const double *arg)
             const ProvenanceRow *r = &a->zip_table.row[i];
             fprintf(stdout, "zip file: %s %s %zu %s\n", r->path, KIND[r->kind], r->size, r->cd_path[0] != '\0' ? r->cd_path : "-");
         }
+        fprintf(stdout, "zip version: %s\n", a->zip_version);
         return 1;
     }
     if (strcmp(name, "check") == 0) {   /* as the Check button, waited for: one line a finding, then the totals */

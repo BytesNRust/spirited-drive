@@ -1,6 +1,8 @@
 // Deliver > Zip of a kit car (app_zip.c): the table of what the zip will hold and where each file comes from, then Write zip or Cancel.
 #include "panels.h"
 
+#include "help_marker.h"
+
 #include "ui_probe.h"
 
 #include "imgui.h"
@@ -40,6 +42,16 @@ void zip_dialog(App *a)
         ImGui::EndTable();
     }
     if (a->zip_table.problems > 0) ImGui::TextUnformatted("No zip while a file is not on the CD: point Settings > Sources at a whole copy of the CD.");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+    ImGui::InputText("Version", a->zip_version, sizeof a->zip_version);
+    ui_probe("zip_version");
+    ImGui::SameLine();
+    help_marker("Write zip saves it in the car's card. A player who has an older version is offered this one as an update.");
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 28.0f);
+    ImGui::InputText("What is new", a->zip_notes, sizeof a->zip_notes);
+    ui_probe("zip_notes");
+    ImGui::SameLine();
+    help_marker("The release notes of the zip to share, in one line. Leave it empty for none.");
     ImGui::BeginDisabled(a->zip_table.problems > 0);
     const bool write = ImGui::Button("Write zip");
     ui_probe("zip_write");
@@ -47,7 +59,7 @@ void zip_dialog(App *a)
     ImGui::SameLine();
     const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     ui_probe("zip_cancel");
-    if (write || cancel) ImGui::CloseCurrentPopup();
+    if (write || cancel) ImGui::CloseCurrentPopup();   // a refused Write zip opens it again
     if (write) app_zip_write(a);
     else if (cancel) app_zip_close(a);
     ImGui::EndPopup();
