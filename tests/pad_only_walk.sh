@@ -40,11 +40,12 @@ s="$s,0:PAD:RIGHT,0:PAD:DOWN,0:PAD:DOWN,0:PAD:DOWN,0:PAD:A$(wf dialog=key 30),0:
 # Game Mode goes on in the same call: it takes keys again at its armed mark, then B and the box, Yes
 s="$s$(wf game_mode=armed 30),0:PAD:B$(wf yes_no 30),0:PAD:LEFT,0:PAD:A"
 
+# the name box's cursor and the race never still: a pad press there waits the cap, 3 s here (the screens themselves are gated by their marks)
 mkdir -p "$work/user"
 printf 'profile=restomod\n' >"$work/user/port.cfg"
 printf 'custom=1\nrace_menu=button6\nnext_car=button10\nprev_car=button9\n' >"$work/user/controls.cfg"
 (cd "$repo" && env SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy \
-    TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 \
+    TNFS_CLOCK_RATE=4 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_NO_SEND=1 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SETTLE_CAP_MS=3000 \
     TNFS_SHOT_DIR="$shots" TNFS_INPUT_SCRIPT="$s" timeout -k 5 300 "$exe" --data "$repo/original" --user "$work/user" >"$work/run.log" 2>&1)
 rc=$?
 log=$work/user/logs/spirited-drive.log
