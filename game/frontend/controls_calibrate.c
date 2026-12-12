@@ -1,6 +1,7 @@
 /* port: the Calibrate page; see controls_calibrate.h. The sliders are the screen's own darkened rectangles (plus_panel), framed for a track and a
  * handle, plain for a fill and a mark. */
 #include "game/frontend/controls_calibrate.h"
+#include "game/frontend/lever_art.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -18,7 +19,12 @@ static const char *const PEDAL_LABEL[CAL_PAGE_PEDALS] = { "Throttle", "Brake" };
 static const int PEDAL_AXIS[CAL_PAGE_PEDALS] = { 2, 3 };   /* as cal_record.c's */
 static const char *const INTRO[] = { "Turn the wheel lock to lock.", "Press each pedal to the floor.", "Centre the wheel, then press a button." };
 
-int calibrate_wheel(const RawPad *raw) { return !raw->gamepad && raw->axes > 0; }
+int calibrate_kind(const RawPad *raw, const ControlsMenuOps *o)
+{
+    if (raw->axes <= 0) return CAL_NONE;
+    if (!raw->gamepad) return CAL_WHEEL;
+    return o->plus_lever != NULL ? CAL_LEVER : CAL_NONE;
+}
 
 void calibrate_start(CalPage *p)
 {
@@ -29,12 +35,13 @@ void calibrate_start(CalPage *p)
 int calibrate_poll(CalPage *p, const ControlsMenuOps *o)
 {
     RawPad now;
-    const int have = o->pad_raw(o->ctx, &now) != 0 && calibrate_wheel(&now);
+    const int kind = o->pad_raw(o->ctx, &now) != 0 ? calibrate_kind(&now, o) : CAL_NONE, have = kind != CAL_NONE;
     const int changed = have != p->have || (have && memcmp(now.axis, p->now.axis, sizeof now.axis) != 0);
     p->have = have;
     if (!have) return changed;
     p->now = now;
-    cal_record_sample(&p->record, &now);
+    p->lever = kind == CAL_LEVER;
+    if (!p->lever) cal_record_sample(&p->record, &now);   /* a gamepad's axes need no measuring */
     int down = 0;
     for (int i = 0; i < RAW_MAX_BUTTONS; i++) {
         const uint8_t held = i < now.buttons && now.button[i];
@@ -114,16 +121,25 @@ static void draw_pedal(const CalPage *p, const ControlsMenuOps *o, const uint8_t
     centred(o, STYLE_CREAM, text, x, PEDAL_VALUE_Y);
 }
 
-void calibrate_draw(const CalPage *p, const ControlsMenuOps *o, const uint8_t *palette)
+/* the CD's gate over the whole screen, the knob where the left stick is */
+static int draw_lever(const CalPage *p, const ControlsMenuOps *o)
 {
+    const int x = p->have ? p->now.axis[0] * LEVER_REACH_X / 32767 : 0, y = p->have ? p->now.axis[1] * LEVER_REACH_Y / 32767 : 0;
+    return o->plus_lever(o->ctx, LEVER_HOME_X + x, LEVER_HOME_Y + y);
+}
+
+int calibrate_draw(const CalPage *p, const ControlsMenuOps *o, const uint8_t *palette)
+{
+    if (p->lever && o->plus_lever != NULL && draw_lever(p, o) != 0) return 1;
     for (int i = 0; i < (int)(sizeof INTRO / sizeof INTRO[0]); i++)
         words(o, STYLE_CREAM, INTRO[i], LABEL_X, TEXT_Y + i * TEXT_PITCH);
     if (!p->have || o->plus_panel == NULL) {
         centred(o, STYLE_RED, "No wheel connected", 320, PEDAL_Y0);
-        return;
+        return 0;
     }
     draw_steering(p, o, palette);
     for (int pedal = 0; pedal < CAL_PAGE_PEDALS; pedal++) draw_pedal(p, o, palette, pedal);
+    return 0;
 }
 
 /* the device the page read into `c` (the one in use, or the only one), whatever the choice was: a chosen wheel that is not plugged in gets no other's measures. 0: none can be told */
