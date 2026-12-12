@@ -27,9 +27,9 @@ and the rest is greyed out. Each addition below says which modes have it:
     down, so it is sharper (and slower) the higher it is.
   The pause menu's Graphics opens the same screen; the rows that need a new race say "(next race)".
   **Alt+Enter** (Windows, Linux) or **Cmd+Ctrl+F** (macOS) turns full screen on and off at any time, in every mode, in a menu or in a race; the choice is kept, as in Graphics. The format is left as it is (Graphics' Full screen row also takes the desktop's shape).
-- **Controls** (Options → Controls setup; gamepads and wheels work in every mode): page 1 is the original's. Pages 2-3 bind any action (steering, gas, brake,
-  gears, camera, handbrake, horn, pause, view, Nitro) to keys, pad buttons, triggers or axes. They also set the dead
-  zone, sensitivity and force feedback.
+- **Controls** (Options → Controls setup; gamepads and wheels work in every mode): it binds any action (steering, gas, brake, gears, camera, handbrake, horn,
+  pause, view, Nitro) to keys, pad buttons, triggers or axes. Controller tuning has three pages: Steering (dead zone, end stop, sensitivity, steering curve, speed sensitivity), Pedals (dead zone and
+  end stop of each) and Force feedback (strengths, and Test feedback, which pushes the wheel or rumbles the pad). The first two show what the game reads from the pad as you move it.
 - **Customize Spirited Drive** (Game Mode, or Options) is a hub of five screens, laid out like Controls setup: the title names the hub, a subtitle names the screen you are on, and there is no pager. Pick a screen with Up and Down and Return (or the mouse); on a screen, **Done** saves what you changed and goes back to the hub, and **Esc**, **Cancel** or the right mouse button undoes that screen's changes and goes back. On the hub **Done**, **Esc**, **Cancel** and the right button leave; what a screen saved stays. (In Stock and Restored only the rows named below are live; a screen with none, or one a host's game decides whole, is dimmed on the hub and does not open.)
   - **Cheats**: Explode, Nitro, Turbo, Warrior player car, Lunar Gravity (Restomod; Off, Lunar Springs only, or All Tracks);
   - **Unlocks and mods**: Warrior as a rival, Lunar Springs (Restomod only: the moon track of the PlayStation version, never released on PC and left hidden in the PC game's code and art; run as Rusty Springs' rally, from unlock level 2), unlock level, car colours (Restomod);

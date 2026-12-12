@@ -39,7 +39,7 @@ Escape, the function keys and P are kept by the game and cannot be given to a dr
 | Pause | Back / Select | Presses P. |
 | Horn | none | A button can be given to it: it presses the horn's key. |
 
-Dead zone 0 %, sensitivity 100 %, force feedback strength 100 %. All of it is set in Options → Controls setup and kept in `controls.cfg`.
+Dead zone 0 %, sensitivity 100 %, force feedback strength 30 %. All of it is set in Options → Controls setup and kept in `controls.cfg`.
 
 ## In a race
 
