@@ -244,7 +244,10 @@ static int row_of(const Page *p, int index)
 /* where a row of the level is drawn: a sub-screen's at the pitch with its blank lines, the hub's apart */
 static int y_of(const Page *p, int index)
 {
-    if (p->level == 0) return index < EXTRAS_SCREENS ? HUB_TOP + index * HUB_PITCH : HUB_ACTIONS_TOP + (index - EXTRAS_SCREENS) * HUB_PITCH;
+    if (p->level == 0 && index >= EXTRAS_SCREENS) {   /* Restore stands apart: a blank row above it, as Controls Setup's */
+        return HUB_ACTIONS_TOP + (index - EXTRAS_SCREENS + (HUB_ACTION[index - EXTRAS_SCREENS] == ROW_RESET)) * HUB_PITCH;
+    }
+    if (p->level == 0) return HUB_TOP + index * HUB_PITCH;
     int line = index;
     for (int i = 0; i < index; i++) line += blank_after(EXTRAS_SCREEN[p->screen].rows[i]);
     return SCREEN_TOP + line * ROW_PITCH;

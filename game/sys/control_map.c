@@ -126,7 +126,8 @@ static int steer_of(const ControlSource *s, const RawPad *r)
     return 0;
 }
 
-/* the dead zone taken off the travel (the end still reached, or the end stop's share of it), then the gain, kept in the stick's range */
+/* the dead zone taken off the travel (the end still reached, or the end stop's share of it), then the sensitivity: from 100 % a gain kept in the stick's range; below, only the centre
+ * is softened (k m + (1 - k) m^3 of the travel m), a full push staying full lock */
 static int shaped(int s, int deadzone, int sensitivity, int endstop)
 {
     const int end = s < 0 ? -STICK_MIN : STICK_MAX;
@@ -135,7 +136,9 @@ static int shaped(int s, int deadzone, int sensitivity, int endstop)
     if (mag <= dead) return 0;
     const long long stop = endstop >= 50 && endstop < PERCENT ? (long long)end * endstop / PERCENT : end;   /* the push that is the full steer; 0 or 100: the end */
     mag = stop > dead ? (mag - dead) * end / (stop - dead) : end;
-    mag = mag * sensitivity / PERCENT;
+    if (mag > end) mag = end;
+    if (sensitivity < PERCENT) mag = (sensitivity * mag + (PERCENT - sensitivity) * (mag * mag / end * mag / end)) / PERCENT;
+    else mag = mag * sensitivity / PERCENT;
     if (mag > end) mag = end;
     return s < 0 ? -(int)mag : (int)mag;
 }

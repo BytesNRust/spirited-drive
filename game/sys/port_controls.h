@@ -63,6 +63,7 @@ enum { LINEAR_AT = 100, SOFT_AT = 180, VERY_SOFT_AT = 250 };   /* the named curv
 
 /* a pedal's own tuning (a wheel's pedal axis, a pad's trigger), as shares of its travel; a zero-initialised one is the identity (the whole travel as it came) */
 enum { PEDAL_GAS, PEDAL_BRAKE, PEDAL_COUNT };
+enum { CONTROLS_END_OVER_DEAD = 10 };   /* an end stop is at least this far above its dead zone */
 typedef struct {
     int deadzone;    /* 0..50 %: the start of the travel that does nothing (Modern only); 0 */
     int endstop;     /* 50..100 %: the share of the travel that is the full push ; 100 (0 counts as 100) */
