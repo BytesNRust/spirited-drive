@@ -221,7 +221,7 @@ static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
     (void)ctx;
     char full[1600];
     if (snprintf(full, sizeof full, "%s/%s", cd_dir, path) >= (int)sizeof full) return NULL;
-    uint8_t *data = platform_read_file(full, size);
+    uint8_t *data = platform_read_data_file(full, size);   /* a mod in effect may have its own copy of the file */
     if (data == NULL) return NULL;
     uint8_t *copy = malloc(*size > 0 ? *size : 1);
     if (copy != NULL) memcpy(copy, data, *size);

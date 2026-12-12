@@ -412,6 +412,21 @@ static void test_a_format_2_mod_takes_its_files_from_the_cd(void)
     CHECK(mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
     CHECK(file_is("mods/two/track_light/TR1B.txt", LIGHT) && file_is("mods/two/mod.ini", "id=two\nname=Two\nversion=1\nformat=2\n"));
     CHECK(!exists("mods/two/files.ini") && !exists("mods/.staging/two"));
+    /* a mod in effect with its own copy of the CD's file, as when the install is from the game's menus: the CD's bytes are still the ones taken */
+    fresh();
+    char over[500];
+    snprintf(over, sizeof over, "%s/over/SIMDATA/MISC", base);
+    make_dirs(over);
+    snprintf(path, sizeof path, "%s/LIGHT.TXT", over);
+    f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) fputs("another mod's light\n", f), fclose(f);
+    snprintf(over, sizeof over, "%s/over", base);
+    const char *dirs[] = { over };
+    CHECK(platform_set_mods(cd, dirs, 1));
+    CHECK(mod_store_install(zip, &got, old, sizeof old, why, sizeof why));
+    CHECK(file_is("mods/two/track_light/TR1B.txt", LIGHT));
+    CHECK(platform_set_mods(cd, NULL, 0));
     mod_store_set_cd(NULL);
 
     if (game != NULL) {   /* the whole path: the command finds the CD by --data */
