@@ -26,6 +26,29 @@ static SDL_JoystickID attach(SDL_JoystickType type, const char *name, int axes, 
     return SDL_AttachVirtualJoystick(&d);
 }
 
+static int rumbles;   /* the pad's motors turned on */
+
+static bool SDLCALL on_rumble(void *userdata, Uint16 low, Uint16 high)
+{
+    (void)userdata;
+    if (low != 0 || high != 0) rumbles++;
+    return true;
+}
+
+static SDL_JoystickID attach_rumbling(const char *name)
+{
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = (Uint16)SDL_JOYSTICK_TYPE_GAMEPAD;
+    d.naxes = (Uint16)SDL_GAMEPAD_AXIS_COUNT;
+    d.nbuttons = (Uint16)SDL_GAMEPAD_BUTTON_COUNT;
+    d.name = name;
+    d.vendor_id = 0x1234;
+    d.product_id = 0x5678;
+    d.Rumble = on_rumble;
+    return SDL_AttachVirtualJoystick(&d);
+}
+
 /* SDL says a device came or went through its events: pumped until the game's list has moved (or given up) */
 static void settle(unsigned from)
 {
@@ -247,6 +270,33 @@ static void test_the_chosen_device_is_used_and_auto_goes_back(void)
     CHECK_EQ_INT(drive_joy_in_use(&now), 0);
 }
 
+/* Controls Setup's Test feedback: the forces the game opened at its start are still open for the race after it, on the same device */
+static void test_the_feedback_test_leaves_the_forces_as_the_game_had_them(void)
+{
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID pad = attach_rumbling("Rumble Pad");
+    CHECK(pad != 0);
+    settle(generation);
+    int16_t controls[13] = { 1, 1, 1 };
+    drive_joy_start(controls, 0);
+    InputPad in = { 0, 0, 0 };
+    drive_joy_pad_read(&in);
+    const PortControls c = platform_controls_get();
+    RaceState race;
+    memset(&race, 0, sizeof race);
+    drive_joy_install(&race);
+    CHECK_EQ_INT(race.effects, 1);
+    CHECK_EQ_INT(drive_joy_forces_test(&c, 0), 1);
+    CHECK_EQ_INT(drive_joy_forces_test(&c, 1), 1);
+    CHECK_EQ_INT(drive_joy_forces_test(&c, 2), 1);
+    rumbles = 0;
+    platform_forces_jolt(100, 90, 100);
+    CHECK(rumbles > 0);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -261,6 +311,7 @@ int main(void)
     test_a_wheel_is_picked_ahead_of_a_pad_and_a_late_one_takes_over();
     test_of_two_joysticks_the_one_with_more_axes_is_first();
     test_the_chosen_device_is_used_and_auto_goes_back();
+    test_the_feedback_test_leaves_the_forces_as_the_game_had_them();
     SDL_Quit();
     return TEST_REPORT();
 }

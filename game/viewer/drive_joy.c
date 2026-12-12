@@ -265,6 +265,22 @@ static void buffeting(void *user, int32_t level)
     if (!quiet()) platform_forces_buffeting(level);
 }
 
+int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
+{
+    enum { FULL = 100, RIGHT_DEGREES = 90, LEFT_DEGREES = 270, PUSH_MS = 400 };
+    if (step == 2) {
+        if (forces_open) forces_open = platform_forces_open(start.device);   /* the race takes them as open: nothing else opens them again */
+        else platform_forces_close();
+        return 1;
+    }
+    if (step == 0 && !platform_forces_open(start.found ? start.device : 0)) return 0;
+    const PortControls saved = platform_controls_get();
+    platform_controls_set(c);
+    platform_forces_jolt(FULL, step == 0 ? RIGHT_DEGREES : LEFT_DEGREES, PUSH_MS);
+    platform_controls_set(&saved);
+    return 1;
+}
+
 void drive_joy_install(RaceState *race)
 {
     quiet_race = race;

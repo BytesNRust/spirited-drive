@@ -7,6 +7,7 @@
 #include "game/race/input_read.h"
 #include "game/race/race_state.h"
 #include "game/sys/joy_start.h"
+#include "game/sys/port_controls.h"
 
 /* 0043c744 once (later calls do nothing): the first joystick, joyopt.cfg and
  * joystick.cfg from the config directory; without joystick.cfg (the
@@ -39,6 +40,10 @@ void drive_joy_menu(JoyState **j, int32_t *present, int32_t *device, const JoyOp
 
 /* 0043d598 into the race's pad (004fce54, 004fce58, 004fce68) */
 void drive_joy_pad_read(InputPad *pad);
+
+/* port: Controls Setup's Test feedback on the pad in use, with the strengths of c (the screen's, not the saved ones): step 0 opens the forces and pushes right, 1 pushes left, 2 ends and
+ * leaves the forces as the game had them. 0 when the pad has no forces. */
+int32_t drive_joy_forces_test(const PortControls *c, int32_t step);
 
 /* The race's force ops on the stick, and 0052b320 (race->effects) set when
  * it opened. */
