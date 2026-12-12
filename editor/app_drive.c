@@ -2,6 +2,8 @@
  * app.c is the session's. */
 #include "app.h"
 
+#include "format2.h"
+
 #include "build.h"
 
 #include <dirent.h>
@@ -54,7 +56,7 @@ static const char *project_dir(const App *a)
     return "";
 }
 
-/* the zip of a project's last build: the one .zip in <dir>/build; `id` gets its name without the extension. 0 when there is none (it was not built) */
+/* the zip of a project's last build: the .zip in <dir>/build that is not one to share (format2.h); `id` gets its name without the extension. 0 when there is none (it was not built) */
 static int last_zip(const char *dir, char *zip, size_t zip_cap, char *id, size_t id_cap)
 {
     char build[APP_PATH];
@@ -64,7 +66,7 @@ static int last_zip(const char *dir, char *zip, size_t zip_cap, char *id, size_t
     int found = 0;
     for (struct dirent *e; !found && (e = readdir(d)) != NULL;) {
         const size_t n = strlen(e->d_name);
-        if (n < 5 || strcmp(e->d_name + n - 4, ".zip") != 0 || n - 4 >= id_cap) continue;
+        if (n < 5 || strcmp(e->d_name + n - 4, ".zip") != 0 || n - 4 >= id_cap || format2_is_shared(build, e->d_name)) continue;
         if (snprintf(zip, zip_cap, "%s/%s", build, e->d_name) >= (int)zip_cap) continue;
         memcpy(id, e->d_name, n - 4), id[n - 4] = '\0';
         found = 1;

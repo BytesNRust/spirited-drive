@@ -1,14 +1,20 @@
 /* Deliver > Zip of a kit car (Studio M4): build/piece is made first, then each file is set against the CD car the kit started from (provenance.h) and the table is
- * shown; the zip is written only from there, and not while the CD lacks one of those files. The CD's hashes are kept in <kit>/studio/cd_hashes.ini. */
+ * shown; the zips are written only from there: build/<id>-<version>.zip to share (format2.h) and build/<id>.zip for Install and Drive,
+ * and none while the CD lacks one of those files. The CD's hashes are kept in <kit>/studio/cd_hashes.ini. */
 #include "app.h"
 
+#include "format2.h"
+
 #include "formats/car_piece.h"
+#include "formats/mod_check.h"
+#include "formats/mod_expand.h"
 #include "formats/slots.h"
 #include "studio/car_kit.h"
 #include "studio/car_new.h"
 #include "studio/fsio.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -23,6 +29,50 @@ static const char *base_stem(const App *a, char *kept, size_t cap)
     if (strcmp(from, "warrior") == 0) return slot_stems(SLOT_CAR)[WARRIOR_SLOT];
     const int model = from[0] != '\0' ? car_template_model(from) : -1;
     return model >= 0 ? slot_stems(SLOT_CAR)[model] : NULL;
+}
+
+/* mod_expand's ModCdRead over the CD folder `ctx` (any case) */
+static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
+{
+    char real[2 * APP_PATH];
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    return fsio_find_ci((const char *)ctx, path, real, sizeof real) ? fsio_read_file(real, size, &err) : NULL;
+}
+
+/* 1 when the game would install `zip` from this CD */
+static int installs(const App *a, const uint8_t *zip, size_t size, char *why, size_t why_cap)
+{
+    uint8_t *whole = NULL;
+    size_t whole_size = 0;
+    if (!mod_expand(zip, size, cd_read, (void *)a->export_src.cd, &whole, &whole_size, why, why_cap)) return 0;
+    ModCheck c;
+    const int ok = mod_check_zip(whole != NULL ? whole : zip, whole != NULL ? whole_size : size, &c, why, why_cap);
+    if (ok) mod_check_free(&c);
+    free(whole);
+    return ok;
+}
+
+/* the zip to share, build/<id>-<version>.zip: format 2, none of the CD's files in it; its name into a->zip_shared */
+static int write_shared(App *a, char *why, size_t why_cap)
+{
+    uint8_t *zip = NULL;
+    size_t size = 0;
+    if (!format2_zip(&a->zip_files, &a->zip_table, a->export_src.cd, NULL, NULL, &zip, &size, why, why_cap)) return 0;
+    char version[sizeof a->car.info.version];
+    snprintf(version, sizeof version, "%s", a->car.info.version);
+    for (char *p = version; *p != '\0'; ++p)
+        if (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-", *p) == NULL) *p = '_';
+    snprintf(a->zip_shared, sizeof a->zip_shared, "%s-%s.zip", a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem, version);
+    char path[2 * APP_PATH];
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    snprintf(path, sizeof path, "%s/build/%s", a->car.root, a->zip_shared);
+    int ok = installs(a, zip, size, why, why_cap);
+    if (ok && !fsio_write_atomic(path, zip, size, &err)) ok = (snprintf(why, why_cap, "%s", err.message), 0);
+    free(zip);
+    if (!ok) a->zip_shared[0] = '\0';
+    return ok;
 }
 
 void app_zip_close(App *a)
@@ -79,6 +129,10 @@ int app_zip_write(App *a)
             snprintf(a->status, sizeof a->status, "zip: %s is not on the CD (%d of the files this car starts from are missing): no zip", a->zip_table.row[i].cd_path, a->zip_table.problems);
             return 0;
         }
+    char why[APP_MSG];
+    a->zip_shared[0] = '\0';
+    const int ok = write_shared(a, why, sizeof why);
     app_zip_close(a);
-    return app_build(a);
+    if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
+    return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
 }
