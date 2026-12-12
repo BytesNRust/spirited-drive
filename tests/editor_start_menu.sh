@@ -55,4 +55,8 @@ wiz ui-click:origin_new,ui-click:wizard_cancel,patience:10,ui-rect:wizard_create
 grep -q "ui-rect:wizard_create: no such widget drawn" "$work/log" || fail "Cancel: the run did not end at the missing Create: $(tail -3 "$work/log")"
 [ -z "$(ls "$work/empty-ws/cars" "$work/empty-ws/tracks" 2>/dev/null | grep -v ':$')" ] || fail "the wizard made a project with no Create that could: $(ls -R "$work/empty-ws")"
 
+# with no workspace the two windows that need one offer to choose it (the menu bar is behind them)
+TNFS_STUDIO_PREFS="$work/prefs-nows" "$editor" --user "$work/u-nows" --frames 6 --steps ui-click:origin_new,patience:10,ui-rect:wizard_workspace >"$work/log" 2>&1 || fail "New project with no workspace offers none: $(tail -3 "$work/log")"
+TNFS_STUDIO_PREFS="$work/prefs-nows" "$editor" --user "$work/u-nows" --frames 6 --steps ui-click:door_tweak,patience:10,ui-rect:tweak_workspace >"$work/log" 2>&1 || fail "Retouch with no workspace offers none: $(tail -3 "$work/log")"
+
 exit $failures

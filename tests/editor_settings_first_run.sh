@@ -43,7 +43,7 @@ run --game "$work/fake_game" --port-data "$work/repo/data" --steps settings-open
 run --game "$work/fake_game" --steps settings-open,ui-click:settings_game,ui-click:settings_workspace,ui-click:settings_developer,ui-click:settings_repo,ui-click:settings_close || fail "Settings buttons: $(tail -3 "$work/log")"
 # 5. the File menu of every room has Settings and none of the old items; the hub has Workspace too
 run --game "$work/fake_game" --steps print-menu
-grep -q '^file: Workspace | Settings... | Quit$' "$work/log" || fail "the hub's File menu: $(grep '^file' "$work/log")"
+grep -q '^file: Workspace | Open car... | Open track... | Settings... | Quit$' "$work/log" || fail "the hub's File menu: $(grep '^file' "$work/log")"
 for gone in "Game repo folder" "Export original car" "Open original track" "Copy to game repo"; do grep -q "$gone" "$work/log" && fail "the File menu still has $gone"; done
 [ "$failures" -eq 0 ] && echo "editor_settings_first_run: ok"
 exit "$failures"

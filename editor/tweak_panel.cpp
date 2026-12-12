@@ -22,7 +22,7 @@ void tweak_list_view(App *a, float total)
 {
     if (a->tweak_rows == 0) app_tweak_list_refresh(a);
     ImGui::SetWindowFontScale(1.25f);
-    ImGui::TextUnformatted("Edit tweak");
+    ImGui::TextUnformatted("The game's cars and tracks");
     ImGui::SetWindowFontScale(1.0f);
     ImGui::SameLine();
     help_marker("A tweak changes one of the game's own cars or tracks: its masks, its colors, its light. It is a folder in the workspace's tweaks/; Open makes it the first time and opens the car or the track with its panels.\nNothing goes into the game until you press Deliver > Game repo.");
@@ -35,7 +35,12 @@ void tweak_list_view(App *a, float total)
     ImGui::SameLine(total - 90.0f);
     if (ImGui::Button("Main menu")) a->tweak_list = 0, a->tweak_pick = -1;
     ui_probe("tweak_main");
-    if (a->workspace[0] == '\0') ImGui::TextColored(WARN_TEXT, "Choose a workspace first: File > Workspace.");
+    if (a->workspace[0] == '\0') {
+        ImGui::TextColored(WARN_TEXT, "Choose a workspace first.");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Choose a workspace...")) app_workspace_pick(a);
+        ui_probe("tweak_workspace");
+    }
     const int first = cars ? 0 : EXPORT_CARS, last = cars ? EXPORT_CARS : a->tweak_rows;
     // the list is as tall as its rows (Open sits right under it); a long one scrolls inside what the window has left
     const ImGuiStyle &st = ImGui::GetStyle();

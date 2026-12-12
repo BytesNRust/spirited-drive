@@ -140,7 +140,11 @@ void new_project_popup(App *a)
     const bool folder_asked = c.act == WIZARD_NEW_TRACK && a->workspace[0] == '\0';
     const bool blocked = c.act == WIZARD_NOTHING || (a->workspace[0] == '\0' && !folder_asked);
     if (!folder_asked) name_rows(w);
-    if (a->workspace[0] == '\0') ImGui::TextColored(WARN_TEXT, folder_asked ? "No workspace: Create asks for the track's folder." : "Choose a workspace first: File > Workspace.");
+    if (a->workspace[0] == '\0') {
+        ImGui::TextColored(WARN_TEXT, folder_asked ? "No workspace: Create asks for the track's folder." : "Choose a workspace first.");
+        if (ImGui::Button("Choose a workspace...")) app_workspace_pick(a);
+        ui_probe("wizard_workspace");
+    }
     if (error_of(a, c.act)[0] != '\0') ImGui::TextColored(BAD_TEXT, "%s", error_of(a, c.act));
     ImGui::Spacing();
     ImGui::BeginDisabled(blocked);
