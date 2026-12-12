@@ -177,6 +177,9 @@ static int forced = -1;   /* port: the mode forced in memory (port_mode_force); 
 static int run_profile = -1;   /* port (--mode): the mode of this run alone; -1 port.cfg's */
 static char run_edition[EDITION_ID_MAX + 1];   /* port (--edition): the edition of this run alone; "" restomod.cfg's */
 
+/* the edition= the run's edition reads as: "original" is the standard one, which has none */
+static const char *run_edition_key(void) { return strcmp(run_edition, "original") == 0 ? "" : run_edition; }
+
 void port_settings_run_mode(int profile, const char *edition)
 {
     run_profile = profile >= 0 && profile < PROFILE_COUNT ? profile : -1;
@@ -186,7 +189,7 @@ void port_settings_run_mode(int profile, const char *edition)
 
 bool port_settings_run_edition_is(const char *id)
 {
-    if (run_edition[0] != '\0' && strcmp(id, run_edition) == 0) return true;
+    if (run_edition[0] != '\0' && strcmp(id, run_edition_key()) == 0) return true;
     if (run_edition[0] != '\0') {
         run_edition[0] = '\0';   /* another one: the player's own pick */
         port_settings_forget();   /* one restomod.cfg already holds is not written: what follows the settings is told here */
@@ -205,7 +208,7 @@ PortSettings port_settings_load(void)
         const PortSettings own = port_settings_of_profile(port_settings_own_profile());
         s.fullscreen = own.fullscreen, s.scale_integer = own.scale_integer;
     }
-    if (s.profile == PROFILE_RESTOMOD && run_edition[0] != '\0') snprintf(s.edition, sizeof s.edition, "%s", run_edition);
+    if (s.profile == PROFILE_RESTOMOD && run_edition[0] != '\0') snprintf(s.edition, sizeof s.edition, "%s", run_edition_key());
     return s;
 }
 

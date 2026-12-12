@@ -53,6 +53,17 @@ file(READ "${WORK}/user/logs/spirited-drive.log" text)
 expect("${text}" "profile: Restomod" "--edition alone")
 expect("${text}" "edition: alpha cannot be used" "--edition with nothing usable")
 
+run(rc text --mode restomod --edition original ${shot})   # the standard edition, over restomod.cfg's beta
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "--edition original: ${text}")
+endif()
+file(READ "${WORK}/user/logs/spirited-drive.log" text)
+expect("${text}" "profile: Restomod" "--edition original")
+string(FIND "${text}" "cannot be used" at)
+if(NOT at EQUAL -1)
+    message(FATAL_ERROR "--edition original used another edition: ${text}")
+endif()
+
 file(READ "${WORK}/user/port.cfg" port)
 file(READ "${WORK}/user/restomod.cfg" restomod)
 if(NOT port STREQUAL "profile=restored\n" OR NOT restomod STREQUAL "edition=beta\n")

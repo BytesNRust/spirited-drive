@@ -81,6 +81,21 @@ static void test_the_pick_of_the_files_own_edition_is_told(void)
     port_settings_run_mode(-1, NULL);
 }
 
+/* "original" (no edition's id) is the standard edition for one run, over the one restomod.cfg holds (the Manager's "Standard") */
+static void test_the_standard_edition_of_the_run(void)
+{
+    CHECK_EQ_INT(edition_set("alpha") >= 0, 1);
+    port_settings_run_mode(PROFILE_RESTOMOD, "original");
+    CHECK(strcmp(port_settings_load().edition, "") == 0);
+    save_as_loaded();
+    CHECK(file_has("restomod.cfg", "edition=alpha"));
+    CHECK_EQ_INT(edition_set(""), 0);   /* Done on what is shown: nothing to write */
+    CHECK(file_has("restomod.cfg", "edition=alpha"));
+    CHECK_EQ_INT(edition_set("gamma"), 1);
+    CHECK(file_has("restomod.cfg", "edition=gamma"));
+    port_settings_run_mode(-1, NULL);
+}
+
 static void test_the_players_mode_ends_it(void)
 {
     port_settings_run_mode(PROFILE_RESTOMOD, "beta");
@@ -100,6 +115,7 @@ int main(void)
     test_edition_of_the_run();
     test_the_pick_of_the_files_own_edition_is_told();
     test_the_players_mode_ends_it();
+    test_the_standard_edition_of_the_run();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
