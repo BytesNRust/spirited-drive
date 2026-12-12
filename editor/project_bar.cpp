@@ -55,20 +55,6 @@ void tweak_items(App *a)
         app_tweak_apply_open(a);
 }
 
-// what a track's Problems panel shows (panels.cpp): Build's refusal, a stage too short and the red rows are red; the other rows and notes amber
-int track_problem_total(const App *a, int *red)
-{
-    const int lines = (app_road_refusal(a) != nullptr) + a->stage_short;
-    char note[APP_MSG];
-    int notes = 0;
-    notes += app_tarmac_art_note(a, note, sizeof note) != 0;
-    notes += app_lane_width_note(a, note, sizeof note) != 0;
-    notes += app_barrier_custom_note(a, note, sizeof note) != 0;
-    *red = lines;
-    for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
-    return a->problem_count + lines + notes;
-}
-
 // what the open project's check says now: a track's problems are live; for a car or a track tweak, the findings of its last check plus one when its tweak's check failed; -1 when nothing was checked yet
 int problem_total(const App *a, int *red)
 {

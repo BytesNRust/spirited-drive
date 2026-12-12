@@ -556,6 +556,8 @@ void app_free(App *a);
  * generator's refusal of nodes that break no red limit. Problems shows it in red before Build. NULL when Build takes the road, or a red node
  * (which Build names first) stops it. After app_recompute. */
 const char *app_road_refusal(const App *a);
+/* how many rows a track's Problems panel has now (the bar's Check says it, the Library records it); `red` those Build refuses or that make no stage */
+int track_problem_total(const App *a, int *red);
 
 /* The window's title: "Spirited Drive Studio", then " \xe2\x80\x94 <project's id>" with a project open and " *" when it has unsaved changes (app_modified). */
 void app_title(const App *a, char *out, size_t cap);
