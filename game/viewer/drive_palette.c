@@ -210,6 +210,8 @@ static void hide_fitted(RacePalette *p)
 }
 
 /* port (emissive lamps): the entries the world, the dash, the cars' textures and their meshes' colours show, and those the race writes by itself */
+static int strip_black = -1;   /* the entry the HUD filled its strip with (drive_hud_start): no lamp may take it, though no texture draws with it */
+
 static void used_entries(const RacePalette *p, const RaceState *race, CarLoad *const cars[RACE_CARS], const Chunk *fam, const Chunk *terrain,
                          const uint8_t *track, const uint8_t *dash_bank, uint8_t used[RACE_PALETTE_COLOURS])
 {
@@ -226,6 +228,7 @@ static void used_entries(const RacePalette *p, const RaceState *race, CarLoad *c
     for (int i = 0; i < RACE_PALETTE_SLOTS; i++)
         if (p->slot_colours[i] != 0) used[p->slot_colours[i]] = 1;
     for (int e = LAMP_SCAN_LAST + 1; e < RACE_PALETTE_COLOURS; e++) used[e] = 1;   /* the HUD's, the police lights, the pointer, the see-through */
+    if (strip_black >= 0) used[strip_black] = 1;
 }
 
 /* port (emissive lamps): the shared entries the wanted lamps take, written once and out of every search. */
@@ -446,7 +449,7 @@ static void palette_finish(RacePalette *p, DriveHud *hud, const DrivePaletteLate
 }
 
 /* port: the lamps come after drive_hud_start and may take an entry the HUD draws with (the map's frame came out red): those colours move to the nearest left.
- * The strip's black stays: the world's own black is never free for a lamp. */
+ * The strip's black stays: the lamps never take its entry (used_entries). */
 static void keep_hud_colours(DriveHud *hud, const RacePalette *p, const uint8_t *at_hud)
 {
     uint32_t *const colour[] = { &hud->needle_colour, &hud->road_colour, &hud->frame_colour, &hud->mirror.enclosed_colour, &hud->mirror.property8_colour };
@@ -488,6 +491,7 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
     if (fitted) hide_fitted(&p);   /* the smoke's, the dash's and the mask's colours are the world's: not the slots the cars were given */
     if (late != NULL) late->run(late->ctx, &p);
     if (hud != NULL) drive_hud_start(hud, &p), hud->rgb = rgb;
+    strip_black = hud != NULL && hud->ready ? (int)(hud->strip_colour & 0xff) : -1;
     uint8_t at_hud[sizeof p.screen_rgbx];   /* port: the colours the HUD picked its entries by */
     memcpy(at_hud, p.screen_rgbx, sizeof at_hud);
     AfterBanks after = { late, &p };
