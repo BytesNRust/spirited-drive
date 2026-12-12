@@ -76,7 +76,7 @@ The game's own `config.dat` is kept as the original writes it. Spirited Drive ad
 the game's user folder is `Spirited Drive` in the OS's per-user data directory: `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows, `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path; settings, records and the log are all there, nothing under `~/.config`).
 
 `--mode stock|restored|restomod` starts that run in the mode named, and `--edition ID` starts it in Restomod with the edition
-`editions/ID.ini` (an ID that is not there is refused with the ones there are). Both are for that run alone: your own mode and edition
+`editions/ID.ini` (`--edition original` is the standard edition; an ID that is not there is refused with the ones there are). Both are for that run alone: your own mode and edition
 stay saved as they were, until you pick another in the game.
 
 `--user DIR` on the command line puts the game's user folder at `DIR` instead (a portable install). `--mods DIR`

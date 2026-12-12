@@ -219,6 +219,7 @@ static int parse_args(int argc, char **argv, Options *opt)
 static int edition_is_there(const char *id)
 {
     enum { LISTED = 64 };
+    if (strcmp(id, "original") == 0) return 1;   /* the standard edition: it has no file */
     if (edition_id_ok(id)) {
         char rel[EDITION_ID_MAX + 32];
         snprintf(rel, sizeof rel, "editions/%s.ini", id);
