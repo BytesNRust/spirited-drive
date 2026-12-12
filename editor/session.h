@@ -31,8 +31,8 @@ void recent_push(Recent *r, const char *dir, int kind);
 /* Takes entry `index` out of the list (the older ones move up); an index that is not in the list changes nothing. */
 void recent_remove(Recent *r, int index);
 
-/* Takes out every entry of `kind` (RECENT_TRACK or RECENT_CAR), the others keep their order. */
-void recent_clear(Recent *r, int kind);
+/* Takes out every entry of `kind` (RECENT_TRACK or RECENT_CAR) that is not inside the folder `keep_inside` (all of them with ""), the others keep their order. */
+void recent_clear(Recent *r, int kind, const char *keep_inside);
 
 /* 1 when `dir` is `folder` or lies below it, both read through their real paths when they exist (the list holds real paths, a workspace may be named through a link);
  * an empty `folder` holds everything. A name that only starts the same ("/ws-two" for "/ws") is not inside. */

@@ -462,7 +462,7 @@ void app_recent_remove(App *a, int index)
 
 void app_recent_clear(App *a, int kind)
 {
-    recent_clear(&a->recent, kind);
+    recent_clear(&a->recent, kind, a->workspace);
     if (a->recent_file[0] != '\0') recent_save(&a->recent, a->recent_file);
 }
 

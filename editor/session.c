@@ -56,10 +56,10 @@ void recent_remove(Recent *r, int index)
     --r->count;
 }
 
-void recent_clear(Recent *r, int kind)
+void recent_clear(Recent *r, int kind, const char *keep_inside)
 {
     for (int i = r->count - 1; i >= 0; --i)
-        if (r->kind[i] == kind) recent_remove(r, i);
+        if (r->kind[i] == kind && (keep_inside[0] == '\0' || !recent_inside(r->dir[i], keep_inside))) recent_remove(r, i);
 }
 
 int recent_inside(const char *dir, const char *folder)
