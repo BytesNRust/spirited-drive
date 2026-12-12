@@ -127,7 +127,7 @@ static void test_rows_are_drawn_without_a_smooth_op(void)
     CHECK(shown(&r.fake, "Open the log folder"));
 }
 
-/* port: Miscellaneous: the rows one pitch apart, a small line of the pitch under Statistics and one under New usage ID, never the selection:
+/* port: Miscellaneous: the rows one pitch apart, a blank line before Statistics, a small line of the pitch under it and one under New usage ID, never the selection:
  * Down from Statistics lands on New usage ID. The screen ends above DONE/CANCEL. */
 static void test_miscellaneous_has_the_statistics_lines(void)
 {
@@ -142,7 +142,8 @@ static void test_miscellaneous_has_the_statistics_lines(void)
     run(&r, keys, n);
     CHECK_EQ_INT(style_in(&r.fake, "Statistics"), STYLE_CREAM);
     static const char *const MISC[] = { "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Statistics" };
-    for (int i = 1; i < 5; i++) CHECK_EQ_INT(y_in(&r.fake, MISC[i]) - y_in(&r.fake, MISC[i - 1]), PITCH);
+    for (int i = 1; i < 4; i++) CHECK_EQ_INT(y_in(&r.fake, MISC[i]) - y_in(&r.fake, MISC[i - 1]), PITCH);
+    CHECK_EQ_INT(y_in(&r.fake, "Statistics") - y_in(&r.fake, "On-screen keyboard"), 2 * PITCH);   /* a blank line: two groups */
     CHECK_EQ_INT(y_in(&r.fake, "New usage ID") - y_in(&r.fake, "Statistics"), 2 * PITCH);   /* the line under Statistics */
     CHECK(y_in(&r.fake, "New usage ID") + 2 * PITCH <= BUTTONS_TOP);
 }

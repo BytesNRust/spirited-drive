@@ -71,7 +71,7 @@ static void test_page_two_switches_saved(void)
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 3);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.warrior, 1);
     CHECK_EQ_INT((int)r.fake.saved.start, START_GAME_MODE);
 }
@@ -110,7 +110,7 @@ static void test_warrior_row_is_fixed_by_the_level(void)
     r.unlock = 1;
     r.e.warrior = 0;
     run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.warrior, 0);                   /* the player's switch is untouched */
     CHECK(shown(&r.fake, "On (level)"));
     CHECK_EQ_INT(style_in(&r.fake, "On (level)"), STYLE_DIM);
@@ -206,7 +206,7 @@ static void test_second_livery_row_is_saved_on_done(void)
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.extra_liveries, 1);
     CHECK_EQ_INT(r.fake.saved.no_movies, 0);
 }
@@ -238,7 +238,12 @@ static void walk_page(Rig *r, int page)
         run(r, keys, n);
         return;
     }
-    n = downs(keys, n, page);
+    if (screen_held(page)) {                                /* a wholly held screen's row: the keys go round the hub past it */
+        n = downs(keys, n, EXTRAS_HUB_ROWS + 3);
+        run(r, keys, n);
+        return;
+    }
+    n = downs(keys, n, free_screens(0, page));
     keys[n++] = ENTER;                                      /* the sub-screen opens on its first free row */
     n = downs(keys, n, rows_of_page(page) + 3);
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
@@ -259,6 +264,9 @@ static void change_then_done(Rig *r, int row, int profile)
     run(r, keys, n);
 }
 
+/* what the host's rules carry: the keys go past it, and past the Cheats screen, which is all of it */
+static const int HOST_HOLDS[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_DIFFICULTY, ROW_UNLOCK, ROW_LUNAR, ROW_RESET };
+
 /* port (online): a guest in a host's game: the rows the host's rules carry are dimmed, show the host's value and do not change, whatever the mode; the rest stay the player's */
 static void check_host_holds(const SessionRules *host, int row, const char *shows)
 {
@@ -267,6 +275,7 @@ static void check_host_holds(const SessionRules *host, int row, const char *show
     r.unlock = 2;
     r.host_game = 1;
     r.host = host;
+    hold_rows(HOST_HOLDS, (int)(sizeof HOST_HOLDS / sizeof HOST_HOLDS[0]));
     walk_page(&r, page_of(row));
     CHECK(shown(&r.fake, shows));
     CHECK_EQ_INT(style_in(&r.fake, shows), STYLE_DIM);
@@ -281,21 +290,21 @@ static void test_a_hosts_game_holds_its_rows(void)
     host.lunar_gravity = LUNAR_GRAVITY_ALL;
     host.liveries = 1;
     host.difficulty = 1;
-    check_host_holds(&host, ROW_EXPLODE, "Off (host)");
-    check_host_holds(&host, ROW_NITRO, "On (host)");
-    check_host_holds(&host, ROW_TURBO, "Off (host)");
-    check_host_holds(&host, ROW_LUNAR_GRAVITY, "All (host)");
     check_host_holds(&host, ROW_EXTRA_LIVERY, "On (host)");
     check_host_holds(&host, ROW_DIFFICULTY, "Original (host)");
-    host.warrior = 1, host.warrior_sent = 1;
-    check_host_holds(&host, ROW_WARRIOR, "On (host)");   /* the Warrior is the host's, whatever the level or the guest's own switch */
-    host.warrior = 0;
-    check_host_holds(&host, ROW_WARRIOR, "Off (host)");
-    host.warrior_sent = 0;
-    check_host_holds(&host, ROW_WARRIOR, "Host's");   /* an older host says nothing */
     check_host_holds(&host, ROW_UNLOCK, "Host's");
     check_host_holds(&host, ROW_LUNAR, "Host's");
-    check_host_holds(NULL, ROW_NITRO, "Host's");   /* a host that sends no rules in the lobby */
+    check_host_holds(NULL, ROW_EXTRA_LIVERY, "Host's");   /* a host that sends no rules in the lobby */
+    {   /* every cheat is the host's: the Cheats screen is held on the hub */
+        const int keys[] = { ESCAPE };
+        Rig r;
+        setup(&r);
+        r.host_game = 1;
+        r.host = &host;
+        run(&r, keys, 1);
+        CHECK_EQ_INT(style_in(&r.fake, "Cheats"), STYLE_DIM);
+        CHECK_EQ_INT(style_in(&r.fake, "Host's"), STYLE_DIM);
+    }
     {   /* Restore would empty the player's own saved file of the host's mode: held too, and the keys go past it */
         Rig r;
         setup(&r);
@@ -306,7 +315,6 @@ static void test_a_hosts_game_holds_its_rows(void)
         CHECK_EQ_INT(r.fake.resets, 0);
     }
     static const int OWN[] = { ROW_RIVAL, ROW_ASSISTS, ROW_UNITS, ROW_BUMPER_MIRROR, ROW_DASH_BOX, ROW_MOVIES };
-    static const int HOST_HOLDS[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_DIFFICULTY, ROW_UNLOCK, ROW_LUNAR, ROW_RESET };
     for (size_t i = 0; i < sizeof OWN / sizeof OWN[0]; i++) {
         Rig r;
         int keys[48] = {0};
@@ -426,7 +434,7 @@ static void test_race_switch_rows_save_with_done(void)
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "Off"));
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.car_markers, 0);
     CHECK_EQ_INT(r.fake.saved.stats_overlay, 0);
     CHECK_EQ_INT(r.fake.saved.start, START_GAME_MODE);
@@ -466,7 +474,7 @@ static void test_speed_units_toggle_saves_kmh(void)
     setup(&r);
     run(&r, keys, n);
     CHECK(shown(&r.fake, "km/h"));
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.units, UNITS_KMH);
     CHECK_EQ_INT(r.fake.saved.start, START_GAME_MODE);   /* the rest of the screen is as it was */
 }
@@ -508,7 +516,7 @@ static void test_up_from_cancel_reaches_the_last_switch(void)
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.update_check, 0);
 }
 
@@ -549,7 +557,7 @@ static void test_unlock_steps_through_three_values(void)
     CHECK(n <= (int)(sizeof keys / sizeof keys[0]));
     setup(&r);
     run(&r, keys, n);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved_unlock, 2);
 }
 
@@ -581,7 +589,7 @@ static void test_lunar_row_is_saved_on_done(void)
     r.unlock = 2;
     run(&r, keys, n);
     CHECK_EQ_INT(r.e.lunar_springs, 1);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
 }
 
 /* Lunar Gravity, the Cheats' last row: Off, Lunar Springs, All Tracks and round; Left goes back; Done saves it */
@@ -597,7 +605,7 @@ static void test_gravity_steps_through_three_values(void)
         keys[n++] = ENTER;
         setup(&r);
         run(&r, keys, n);
-        CHECK_EQ_INT(r.fake.saves, 1);
+        CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
         CHECK_EQ_INT(r.fake.saved.lunar_gravity, presses % 3);
         CHECK(shown(&r.fake, WORDS[presses % 3]));
     }
@@ -630,7 +638,7 @@ static void test_lunar_row_waits_for_level_two(void)
         r.profile = PROFILE_RESTOMOD;
         r.unlock = (int16_t)level;
         run(&r, keys, n);
-        CHECK_EQ_INT(r.fake.saves, 1);
+        CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
         CHECK_EQ_INT(r.fake.saved.lunar_springs, 0);
         CHECK(shown(&r.fake, "Off (level 2)"));
         CHECK(!held_was_lit(&r.fake));
@@ -653,7 +661,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     run(&r, keys, n);
     CHECK_EQ_INT(r.e.follow_camera, 1);
     CHECK_EQ_INT(r.fake.saved.follow_camera, 1);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK(shown(&r.fake, "On"));
 
     Rig again;
@@ -708,7 +716,7 @@ static void test_card_badges_row_toggles_saves_and_escapes(void)
     run(&r, keys, n);
     CHECK_EQ_INT(r.e.card_badges, 0);
     CHECK_EQ_INT(r.fake.saved.card_badges, 0);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK(shown(&r.fake, "Card badges (track, car)"));
 
     Rig again;
@@ -952,12 +960,12 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&r.fake, "Level 0"));
     CHECK(shown(&r.fake, "mph, Original"));
     CHECK(shown(&r.fake, "1 of 5 on"));   /* the rival markers are on from the start */
-    CHECK(shown(&r.fake, "Updates"));
+    CHECK(!shown(&r.fake, "Updates"));   /* Miscellaneous says nothing: its triangle alone */
     Rig off;
     setup(&off);
     off.e.update_check = 0;
     run(&off, keys, 1);
-    CHECK(shown(&off.fake, "Updates off"));
+    CHECK(!shown(&off.fake, "Updates off"));
     CHECK(!shown(&r.fake, "Restomod only"));
 
     Rig on;
@@ -975,7 +983,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&on.fake, "Level 2"));
     CHECK(shown(&on.fake, "km/h, Hard"));
     CHECK(shown(&on.fake, "2 of 5 on"));
-    CHECK(shown(&on.fake, "Usage data"));
+    CHECK(!shown(&on.fake, "Usage data"));
 
     Rig one;
     setup(&one);
@@ -995,22 +1003,74 @@ static void test_stock_marks_its_held_screens_restomod_only(void)
     run(&r, keys, 1);
     CHECK(shown(&r.fake, "Restomod only"));
     CHECK(shown(&r.fake, "Level 2"));   /* Unlocks and mods keeps the Unlock Level, which no mode holds */
-    int open = 0;
-    for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {   /* every screen still opens, its held rows dimmed */
+}
+
+/* a click on the hub row of `screen`, then Escape: whether the sub-screen opened */
+static int opens_by_click(Rig *r, int screen)
+{
+    const int keys[] = { AT(20, 108 + screen * 24 + 5), CLICK, IDLE, IDLE };
+    run(r, keys, 4);
+    return strcmp(r->fake.first_header, EXTRAS_SCREEN[screen].name) == 0;
+}
+
+/* a screen with no row that can change is held on the hub: dimmed with its reason, no click opens it and the keys go past it */
+static void test_a_wholly_held_screen_is_held_on_the_hub(void)
+{
+    const int keys[] = { ESCAPE };
+    Rig r;
+    hold_stock(2, 0);
+    setup(&r);
+    r.profile = PROFILE_STOCK;
+    r.unlock = 2;
+    run(&r, keys, 1);
+    CHECK_EQ_INT(style_in(&r.fake, "Race screen"), STYLE_DIM);
+    CHECK_EQ_INT(style_in(&r.fake, "Restomod only"), STYLE_DIM);
+    CHECK_EQ_INT(style_in(&r.fake, "Cheats"), STYLE_CREAM);
+    for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {
         Rig s;
-        int k[8], n = 0;
         hold_stock(2, 0);
+        const int held = screen_held(screen);
         setup(&s);
         s.profile = PROFILE_STOCK;
         s.unlock = 2;
-        k[n++] = DOWN;
-        n = downs(k, n, screen);
-        k[n++] = ENTER;
-        k[n++] = ESCAPE;
-        run(&s, k, n);
-        open += shown(&s.fake, EXTRAS_SCREEN[screen].name);
+        CHECK_EQ_INT(opens_by_click(&s, screen), !held);
     }
-    CHECK_EQ_INT(open, EXTRAS_SCREENS);
+}
+
+/* the right button goes back, as on the other menus: a sub-screen's undoes its changes as its Cancel, the hub's leaves */
+static void test_the_right_button_goes_back(void)
+{
+    Rig r;
+    int keys[64];
+    int n = keys_to_row(keys, ROW_PAD_KEYBOARD);
+    keys[n++] = ENTER;                                  /* Off */
+    keys[n++] = RCLICK, keys[n++] = IDLE, keys[n++] = IDLE;
+    keys[n++] = RCLICK, keys[n++] = IDLE, keys[n++] = IDLE;
+    keys[n++] = SPACE;                                  /* the screen is gone: never read */
+    setup(&r);
+    r.e.pad_keyboard = 1;
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.e.pad_keyboard, 1);
+    CHECK_EQ_INT(r.fake.saves, 0);
+    CHECK_EQ_INT(r.fake.key_next, n - 1);   /* left on the second click's release, the last key unread */
+}
+
+/* a sub-screen's Done saves at once: however the hub is left after it, what was kept stays */
+static void test_a_sub_screens_done_saves(void)
+{
+    Rig r;
+    int keys[64];
+    int n = keys_to_row(keys, ROW_PAD_KEYBOARD);
+    keys[n++] = ENTER;                                  /* Off */
+    n = downs(keys, n, downs_to_done(ROW_PAD_KEYBOARD));
+    keys[n++] = ENTER;                                  /* the sub-screen's Done */
+    keys[n++] = ESCAPE;                                 /* the hub left by Escape */
+    setup(&r);
+    r.e.pad_keyboard = 1;
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saved.pad_keyboard, 0);
+    CHECK_EQ_INT(r.e.pad_keyboard, 0);
 }
 
 int main(void)
@@ -1056,5 +1116,8 @@ int main(void)
     test_a_hosts_game_holds_its_rows();
     test_the_hub_rows_have_summaries();
     test_stock_marks_its_held_screens_restomod_only();
+    test_a_wholly_held_screen_is_held_on_the_hub();
+    test_the_right_button_goes_back();
+    test_a_sub_screens_done_saves();
     return TEST_REPORT();
 }

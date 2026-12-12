@@ -25,9 +25,10 @@ enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIG
        PAGE_DOWN = 0x5100 };
 /* the player's hand in a key script, read where a key would be and answered as no key: AT(x, y) puts the pointer
  * there, CLICK has the left button down at the next poll (and up again after it), IDLE is a pass with nothing */
-enum { SCRIPT_AT = 0x40000000, SCRIPT_CLICK = 0x20000000, IDLE = 0x10000000, FREEZE = 0x08000000 };   /* FREEZE: the screen draws nothing more once this key is read (the page the key leaves is the page looked at) */
+enum { SCRIPT_AT = 0x40000000, SCRIPT_CLICK = 0x20000000, IDLE = 0x10000000, FREEZE = 0x08000000, SCRIPT_RCLICK = 0x04000000 };   /* FREEZE: the screen draws nothing more once this key is read (the page the key leaves is the page looked at) */
 #define AT(x, y) (SCRIPT_AT | ((x) << 12) | (y))
 #define CLICK SCRIPT_CLICK
+#define RCLICK SCRIPT_RCLICK   /* the right button down at the next poll, and up after it */
 /* the game's text styles (text.h): 0 cream, 1 yellow, 2 red, 3 white */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4 };
 
@@ -93,10 +94,11 @@ static inline int32_t f_key(void *ctx)
     if (k & FREEZE) f->frozen = 1, k &= ~FREEZE;
     if (f->key_next >= f->key_count && k == ESCAPE) f->frozen = 1;   /* the script's own last Escape: the hub it returns to is not the page looked at */
     if (f->hold > 0 && f->key_next >= f->key_count && k == ESCAPE && f->gap >= 30) f->gap = 0;   /* a hand lets go between two Escapes: one leaves a sub-screen, the next the hub */
-    if (f->hold > 0 && !(k & (SCRIPT_AT | SCRIPT_CLICK | IDLE))) f->held_key = k, f->held_left = f->hold - 1;
+    if (f->hold > 0 && !(k & (SCRIPT_AT | SCRIPT_CLICK | SCRIPT_RCLICK | IDLE))) f->held_key = k, f->held_left = f->hold - 1;
     if (k & SCRIPT_AT) f->px = (k >> 12) & 0xfff, f->py = k & 0xfff;
     if (k == SCRIPT_CLICK) f->click = 1;
-    return k & (SCRIPT_AT | SCRIPT_CLICK | IDLE) ? 0 : k;
+    if (k == SCRIPT_RCLICK) f->click = 2;
+    return k & (SCRIPT_AT | SCRIPT_CLICK | SCRIPT_RCLICK | IDLE) ? 0 : k;
 }
 static inline void f_styles(void *ctx)
 {
@@ -329,7 +331,7 @@ static inline int32_t y_in(const Fake *f, const char *text)
 enum { LINE = 20 };
 
 /* the pitch the rows are set at (extras_menu.c's ROW_PITCH): the spacing between two rows of a group */
-enum { PITCH = 20 };
+enum { PITCH = 24 };
 
 static inline void f_reset(void *ctx, PortExtras *e)
 {
@@ -453,6 +455,15 @@ static inline int free_on_page(int page)
     for (int i = 0; i < rows_of_page(page); i++) n += !rig_held[EXTRAS_SCREEN[page].rows[i]];
     return n;
 }
+/* a sub-screen with every row held is held on the hub */
+static inline int screen_held(int page) { return free_on_page(page) == 0; }
+/* the sub-screens from `from` to before `to` the keys stop on */
+static inline int free_screens(int from, int to)
+{
+    int n = 0;
+    for (int s = from; s < to; s++) n += !screen_held(s);
+    return n;
+}
 /* the hub's actions as hub indexes */
 static inline int hub_action_row(int index) { return index == EXTRAS_SCREENS ? ROW_LOG_FOLDER : index == EXTRAS_SCREENS + 1 ? ROW_STAR : ROW_RESET; }
 /* the presses from `row` down to its level's Done: one per free row after it, and one for Done (a hub action's level is the hub) */
@@ -474,7 +485,7 @@ static inline int downs_to_free_row(int row)
     hold_default();
     if (page_of(row) < 0) {
         for (int i = EXTRAS_SCREENS; i < index_of(row); i++) n += !rig_held[hub_action_row(i)];
-        return n + EXTRAS_SCREENS;
+        return n + free_screens(0, EXTRAS_SCREENS);
     }
     for (int i = 0; i < index_of(row); i++) n += !rig_held[EXTRAS_SCREEN[page_of(row)].rows[i]];
     return n;
@@ -486,8 +497,8 @@ static inline int finish_downs(int *keys, int n, int row)
     n = downs(keys, n, downs_to_done(row));
     if (page_of(row) >= 0) {
         keys[n++] = ENTER | FREEZE;
-        n = downs(keys, n, EXTRAS_HUB_ROWS - page_of(row));   /* the hub's rows have no held row but Restore profile defaults (a host game) */
-        if (rig_held[ROW_RESET]) n--;
+        /* from the screen's hub row down to Done: the screens after it, the actions (Restore profile defaults is held in a host game) and Done */
+        n = downs(keys, n, 1 + free_screens(page_of(row) + 1, EXTRAS_SCREENS) + (EXTRAS_HUB_ROWS - EXTRAS_SCREENS) - rig_held[ROW_RESET]);
     }
     return n;
 }
@@ -499,7 +510,7 @@ static inline int keys_to_row(int *keys, int row)
     int n = 0;
     keys[n++] = DOWN;
     if (page_of(row) < 0) return downs(keys, n, downs_to_free_row(row));
-    n = downs(keys, n, page_of(row));
+    n = downs(keys, n, free_screens(0, page_of(row)));
     keys[n++] = ENTER;
     return downs(keys, n, downs_to_free_row(row));
 }

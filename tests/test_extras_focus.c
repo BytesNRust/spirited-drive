@@ -4,9 +4,9 @@
  * row, Return opens it). Same rig (extras_rig.h). */
 #include "extras_rig.h"
 
-/* the places in the screen's 640x480: the hub's rows sit 24 apart from y 108 (Cheats), a sub-screen's 20 apart from y 112 (Explode), the buttons
+/* the places in the screen's 640x480: the hub's rows sit 24 apart from y 108 (Cheats), a sub-screen's 24 apart from y 112 (Explode), the buttons
  * share the band at the bottom, and the title band above the rows is on nothing */
-enum { ROW_X = 56, EXPLODE_Y = 122, NITRO_Y = 142, WARRIOR_Y = 182, HUB_CHEATS_Y = 118, HUB_DRIVING_Y = 166, BUTTONS_Y = 454, DONE_X = 60,
+enum { ROW_X = 56, EXPLODE_Y = 124, NITRO_Y = 148, WARRIOR_Y = 196, HUB_CHEATS_Y = 118, HUB_DRIVING_Y = 166, BUTTONS_Y = 454, DONE_X = 60,
        CANCEL_X = 560, NOWHERE_X = 600, NOWHERE_Y = 30 };
 
 /* the words drawn lit in the last frame */
@@ -97,7 +97,7 @@ static void test_a_click_acts_on_the_row_under_it(void)
     setup(&r);
     const int before = r.e.explode;
     run(&r, keys, 12);
-    CHECK_EQ_INT(r.fake.saves, 1);
+    CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.explode, !before);
 }
 
@@ -205,7 +205,7 @@ static void test_the_hub_buttons_are_on_the_up_down_carousel(void)
     CHECK_EQ_INT(hub_saves(0, 2, 0), 1);                      /* and Up again: Done */
 }
 
-/* a sub-screen's Done keeps its rows and goes back to the hub, its Cancel puts them back; neither saves */
+/* a sub-screen's Done keeps its rows, saves them and goes back to the hub; its Cancel puts them back and saves nothing */
 static void test_a_screens_buttons_go_back_to_the_hub(void)
 {
     for (int cancel = 0; cancel < 2; cancel++) {
@@ -220,8 +220,8 @@ static void test_a_screens_buttons_go_back_to_the_hub(void)
         setup(&r);
         const int before = r.e.explode;
         run(&r, keys, n);
-        CHECK_EQ_INT(r.fake.saves, 0);
-        CHECK_EQ_INT(r.e.explode, before);   /* the visit left the input as it came */
+        CHECK_EQ_INT(r.fake.saves, !cancel);
+        CHECK_EQ_INT(r.e.explode, cancel ? before : !before);   /* what Done saved stays, however the hub is left */
     }
     Rig kept;
     int keys[48];
@@ -234,7 +234,7 @@ static void test_a_screens_buttons_go_back_to_the_hub(void)
     setup(&kept);
     const int before = kept.e.explode;
     run(&kept, keys, n);
-    CHECK_EQ_INT(kept.fake.saves, 1);
+    CHECK_EQ_INT(kept.fake.saves, 2);
     CHECK_EQ_INT(kept.fake.saved.explode, !before);
 }
 
@@ -289,20 +289,17 @@ static void test_the_pointer_on_a_held_row_lights_nothing(void)
     CHECK_EQ_INT(style_in(&r.fake, "Warrior Player Car"), STYLE_DIM);
 }
 
-/* a sub-screen opens on its first row that can change: with a host's rules the cheats are the host's, so the selection is not on Explode mode (here every cheat is, so none is lit) */
+/* a sub-screen opens on its first row that can change: in Stock the mode holds Unlocks and mods' first two rows, so Unlock Level is lit */
 static void test_a_screen_opens_past_a_held_first_row(void)
 {
-    static SessionRules host;
     Rig r;
-    const int keys[] = { DOWN, ENTER, ESCAPE };
-    memset(&host, 0, sizeof host);
+    const int keys[] = { DOWN, DOWN, ENTER, ESCAPE };
     setup(&r);
-    r.host_game = 1;
-    r.host = &host;
-    run(&r, keys, 3);
-    CHECK_EQ_INT(style_in(&r.fake, "Explode mode"), STYLE_DIM);
+    r.profile = PROFILE_STOCK;
+    run(&r, keys, 4);
+    CHECK_EQ_INT(style_in(&r.fake, "Warrior Rival Car"), STYLE_DIM);
+    CHECK_EQ_INT(style_in(&r.fake, "Unlock Level"), STYLE_YELLOW);
     CHECK(!held_was_lit(&r.fake));
-    CHECK_EQ_INT(lit_words(&r.fake), 0);   /* every cheat is the host's: nothing on this screen can be lit */
 }
 
 /* back from a sub-screen the hub has the selection on the row that opened it (Controls' hub does), the pointer with it */
