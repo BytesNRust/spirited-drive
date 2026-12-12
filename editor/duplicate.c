@@ -210,12 +210,23 @@ int project_duplicate(const char *dir, char *made, size_t made_cap, char *why, s
     return copy_project(dir, parent, new_id, new_name, made, staging, NULL, why, why_cap);
 }
 
+/* what mod.ini's name= takes (formats/mod_ini.h): the game refuses a card whose name is longer or has a byte that is not printable ASCII */
+static int name_fits_card(const char *name)
+{
+    const size_t n = strlen(name);
+    if (n > MOD_INI_NAME_MAX) return 0;
+    for (size_t i = 0; i < n; i++)
+        if ((unsigned char)name[i] < 0x20 || (unsigned char)name[i] > 0x7e) return 0;
+    return 1;
+}
+
 int project_clone(const char *dir, const char *id, const char *name, char *made, size_t made_cap, char *why, size_t why_cap)
 {
     char parent[PATH_MAX], new_id[MOD_INI_ID_MAX + 1], staging[PATH_MAX], from_name[MOD_INI_ID_MAX + 1];
     const char *from;
     if (!copyable(dir, parent, sizeof parent, &from, why, why_cap)) return 0;
     if (name == NULL || name[strspn(name, " ")] == '\0') return refuse(why, why_cap, "give it a name", "");
+    if (!name_fits_card(name)) return refuse(why, why_cap, "the name takes up to 48 printable ASCII characters (no accents)", "");
     if (id == NULL || id[0] == '\0') id = workspace_id_from_name(name, from_name, sizeof from_name, MOD_INI_ID_MAX) ? from_name : "";
     if (!mod_ini_id_ok(id)) return refuse(why, why_cap, "the id may hold only a-z, 0-9 and '-' (not first)", "");
     snprintf(new_id, sizeof new_id, "%s", id);

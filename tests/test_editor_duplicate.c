@@ -169,6 +169,11 @@ static void cloned(void)
     CHECK(project_clone(at("tracks/mine"), "Not An Id", "Name", made, sizeof made, why, sizeof why) == 0 && why[0] != '\0');
     CHECK(project_clone(at("tracks/mine"), "fine", "  ", made, sizeof made, why, sizeof why) == 0 && strstr(why, "name") != NULL);
     CHECK(!there("tracks/fine") && !there("tracks/fine.making") && !there("tracks/Not An Id"));
+    /* a name the card cannot hold (the game refuses that mod.ini): over 48 characters, or not printable ASCII */
+    CHECK(project_clone(at("cars/kit"), "kit-long", "A name of fifty characters, which no card holds ok", made, sizeof made, why, sizeof why) == 0 && strstr(why, "48") != NULL);
+    CHECK(project_clone(at("cars/kit"), "kit-coupe", "Coup\xc3\xa9", made, sizeof made, why, sizeof why) == 0 && strstr(why, "ASCII") != NULL);
+    CHECK(project_clone(at("cars/kit"), "kit-tab", "Kit\ttwo", made, sizeof made, why, sizeof why) == 0 && strstr(why, "ASCII") != NULL);
+    CHECK(!there("cars/kit-long") && !there("cars/kit-coupe") && !there("cars/kit-tab") && !there("cars/kit-long.making"));
 }
 
 int main(void)
