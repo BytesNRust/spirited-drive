@@ -55,7 +55,7 @@ int main(void)
     make("cars/coastal"), write_file("cars/coastal/mod.ini", "name=Coastal Plus\nstem=CL1\n");
     make("cars/coastal/studio"), write_file("cars/coastal/body.txt", "x");
     make("tracks/hills"), write_file("tracks/hills/project.ini", "x\n");
-    make("tracks/ring"), write_file("tracks/ring/project.ini", "x\n"), write_file("tracks/ring/trace.json", "{}");
+    make("tracks/ring"), write_file("tracks/ring/project.ini", "x\n"), write_file("tracks/ring/trace.json", "{}"), make("tracks/ring/studio");
     make("tweaks/lap-tweak"), write_file("tweaks/lap-tweak/mod.ini", "type=tweak\n"), make("tweaks/lap-tweak/track_light");
     make("tweaks/dia-tweak"), write_file("tweaks/dia-tweak/mod.ini", "type=tweak\nname=Diablo\n"), make("tweaks/dia-tweak/car_masks");
     make("cars/empty");   /* not a project */
@@ -67,7 +67,12 @@ int main(void)
     const LibraryRow *c = find(rows, n, "coastal"), *h = find(rows, n, "hills"), *r = find(rows, n, "ring"), *l = find(rows, n, "lap-tweak"), *d = find(rows, n, "dia-tweak");
     CHECK(c && c->kind == LIBRARY_KIND_CAR && c->origin == LIBRARY_ORIGIN_CLONE && strcmp(c->name, "Coastal Plus") == 0, "a kit is a Clone, named by its card");
     CHECK(h && h->kind == LIBRARY_KIND_TRACK && h->origin == LIBRARY_ORIGIN_NEW && strcmp(h->name, "hills") == 0, "a plain track is New, named by its id");
-    CHECK(r && r->origin == LIBRARY_ORIGIN_CLONE, "a track that keeps its trace is a Clone");
+    CHECK(r && r->origin == LIBRARY_ORIGIN_NEW, "a track with a trace but no origin.ini is New (an empty new track has one too)");
+    CHECK(library_origin_save_clone(r->dir, "CY1"), "origin.ini written");
+    n = library_scan(g_root, rows, LIBRARY_MAX);
+    r = find(rows, n, "ring");
+    c = find(rows, n, "coastal");   /* the rows were scanned again: the pointers are to this scan */
+    CHECK(r && r->origin == LIBRARY_ORIGIN_CLONE, "a track made from an original says so: Clone");
     CHECK(l && l->kind == LIBRARY_KIND_TRACK && l->origin == LIBRARY_ORIGIN_RETOUCH, "a tweak with track light is a track's Retouch");
     CHECK(d && d->kind == LIBRARY_KIND_CAR && d->origin == LIBRARY_ORIGIN_RETOUCH && strcmp(d->name, "Diablo") == 0, "a tweak with car masks is a car's Retouch");
     CHECK(n == 5 && rows[0].kind == LIBRARY_KIND_CAR && strcmp(rows[0].id, "coastal") == 0 && strcmp(rows[1].id, "dia-tweak") == 0, "cars first, by name without regard to case: Coastal Plus, Diablo");

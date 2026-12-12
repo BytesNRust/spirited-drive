@@ -64,6 +64,18 @@ static long newest(const char *dir, int depth)
     return best;
 }
 
+int library_origin_save_clone(const char *dir, const char *base)
+{
+    char path[LIBRARY_PATH + 64];
+    snprintf(path, sizeof path, "%s/studio", dir);
+    mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/studio/origin.ini", dir);
+    FILE *f = fopen(path, "w");
+    if (f == NULL) return 0;
+    fprintf(f, "origin=clone\nbase=%s\n", base);
+    return fclose(f) == 0;
+}
+
 int library_check_save(const char *dir, int problems, long now)
 {
     char path[LIBRARY_PATH + 64];
@@ -131,10 +143,12 @@ static int make_row(const char *dir, const char *id, int group, LibraryRow *r)
         if (!exists(dir, "mod.ini")) return 0;
         r->kind = LIBRARY_KIND_CAR;
         r->origin = LIBRARY_ORIGIN_CLONE;
-    } else {   /* tracks/: one that follows an original's road keeps its trace */
+    } else {   /* tracks/: one made from an original's road says so in studio/origin.ini */
         if (!exists(dir, "project.ini") && !exists(dir, "original.ini")) return 0;
         r->kind = LIBRARY_KIND_TRACK;
-        r->origin = exists(dir, "trace.json") ? LIBRARY_ORIGIN_CLONE : LIBRARY_ORIGIN_NEW;
+        char origin[16];
+        card_value(dir, "studio/origin.ini", "origin", origin, sizeof origin);
+        r->origin = strcmp(origin, "clone") == 0 ? LIBRARY_ORIGIN_CLONE : LIBRARY_ORIGIN_NEW;
     }
     card_value(dir, "mod.ini", "name", r->name, sizeof r->name);
     if (r->name[0] == '\0') snprintf(r->name, sizeof r->name, "%s", id);

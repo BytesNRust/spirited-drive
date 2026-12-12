@@ -17,8 +17,11 @@ extern "C" {
 #include "car_photos.h"
 #include "formats/car_piece.h"
 #include "formats/car_paint.h"
+#include "library.h"
+#include "tweak.h"
 }
 
+#include <ctype.h>
 #include <float.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -76,18 +79,149 @@ static void workspace_row(App *a)
     if (ImGui::SmallButton("Change...")) app_workspace_pick(a);
 }
 
-// the projects of the workspace of one kind (0 cars, 1 tracks); a click opens one, by its own kind (the recent list knows only what was opened before)
-static void workspace_list(App *a, int kind, float width)
+// The Library: the projects of the workspace as one table (library.h), scanned when the start screen comes up and when the workspace changes. A tweak row's Open goes to the same
+// Edit tweak opening as the list's (app_tweak_open_row on the original it is a tweak of).
+static LibraryRow g_library[LIBRARY_MAX];
+static int g_library_n = 0, g_library_pick = -1, g_library_filter = 0, g_library_seen = -1000;
+static char g_library_search[64], g_library_for[APP_PATH];
+
+static void library_refresh(App *a)
 {
-    if (a->workspace[0] == '\0') return;
-    const int count = kind == 0 ? a->workspace_list.cars : a->workspace_list.tracks;
-    if (count == 0) muted_wrapped("none yet");
-    for (int i = 0; i < count; ++i) {
-        const char *name = kind == 0 ? a->workspace_list.car[i] : a->workspace_list.track[i];
-        char path[APP_PATH];
-        ImGui::PushID(kind * WORKSPACE_LIST + i);
-        if (ImGui::Selectable(name, false, 0, ImVec2(width, 0)) && app_workspace_item(a, kind, i, path, sizeof path)) app_ask(a, kind == 0 ? APP_ACT_OPEN_CAR_AT : APP_ACT_OPEN_AT, path);
-        ImGui::PopID();
+    g_library_n = a->workspace[0] != '\0' ? library_scan(a->workspace, g_library, LIBRARY_MAX) : 0;
+    snprintf(g_library_for, sizeof g_library_for, "%s", a->workspace);
+    g_library_pick = -1;
+}
+
+static bool library_shown(const LibraryRow &r)
+{
+    if (g_library_filter == 1 && r.kind != LIBRARY_KIND_CAR) return false;
+    if (g_library_filter == 2 && r.kind != LIBRARY_KIND_TRACK) return false;
+    if (g_library_search[0] == '\0') return true;
+    char hay[2 * LIBRARY_NAME], needle[sizeof g_library_search];
+    snprintf(hay, sizeof hay, "%s %s", r.name, r.id);
+    snprintf(needle, sizeof needle, "%s", g_library_search);
+    for (char *c = hay; *c != '\0'; ++c) *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
+    for (char *c = needle; *c != '\0'; ++c) *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
+    return strstr(hay, needle) != nullptr;
+}
+
+// opens a row by what it is: a car or a track by its folder, a tweak by the original it replaces
+static void library_open(App *a, const LibraryRow &r)
+{
+    if (r.origin != LIBRARY_ORIGIN_RETOUCH) {
+        app_ask(a, r.kind == LIBRARY_KIND_CAR ? APP_ACT_OPEN_CAR_AT : APP_ACT_OPEN_AT, r.dir);
+        return;
+    }
+    app_tweak_list_refresh(a);
+    for (int i = 0; i < a->tweak_rows; ++i) {
+        char id[96];
+        tweak_id(a->tweak_row[i].id, id, sizeof id);
+        if (a->tweak_row[i].has && strcmp(id, r.id) == 0 && app_tweak_open_row(a, i)) return;
+    }
+    snprintf(a->status, sizeof a->status, "%s: the game's files for this tweak are not found", r.id);
+}
+
+// the four ways to start a project (design §3): Retouch is Edit tweak's list, New offers today's three dialogs until the one wizard; Clone and Import come later
+static void origin_buttons(App *a)
+{
+    if (ImGui::Button("Retouch an original...")) {
+        a->tweak_list = 1;
+        a->tweak_pick = -1;
+        app_tweak_list_refresh(a);
+    }
+    ui_probe("door_tweak");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Change one of the game's own cars or tracks: its masks, its colors, its light. It replaces the original and never changes the race. Nothing goes into the game until you apply it to the game repo");
+    ImGui::SameLine();
+    ImGui::BeginDisabled();
+    ImGui::Button("Clone...");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a copy of an original that appears beside it");
+    ImGui::SameLine();
+    if (ImGui::Button("New...")) ImGui::OpenPopup("new project");
+    ui_probe("origin_new");
+    if (ImGui::BeginPopup("new project")) {
+        ImGui::BeginDisabled(a->workspace[0] == '\0');
+        if (ImGui::MenuItem("New car from a game car...")) app_ask(a, APP_ACT_NEW_CAR, "");
+        ui_probe("new_car");
+        ImGui::EndDisabled();
+        if (ImGui::MenuItem("New track...")) app_ask(a, APP_ACT_NEW, "");
+        ui_probe("new_track");
+        ImGui::BeginDisabled(a->workspace[0] == '\0');
+        if (ImGui::MenuItem("New track from an original...")) app_ask(a, APP_ACT_EXPORT_TRACK, "");
+        ui_probe("new_track_original");
+        ImGui::EndDisabled();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Open car...")) app_ask(a, APP_ACT_OPEN_CAR, "");
+        if (ImGui::MenuItem("Open track...")) app_ask(a, APP_ACT_OPEN, "");
+        ImGui::EndPopup();
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled();
+    ImGui::Button("Import...");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a car or a track from another game's files");
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Settings").x);
+    if (ImGui::SmallButton("Settings")) a->settings_dialog = 1;
+    ui_probe("library_settings");
+}
+
+static void library_view(App *a, float total)
+{
+    if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0) library_refresh(a);   // the screen was away (a project was open) or the workspace changed
+    g_library_seen = ImGui::GetFrameCount();
+    ImGui::SeparatorText("My projects");
+    if (a->workspace[0] == '\0') {
+        muted_wrapped("No workspace: choose one above.");
+        return;
+    }
+    ImGui::SetNextItemWidth(120.0f);
+    ImGui::Combo("##filter", &g_library_filter, "All\0Cars\0Tracks\0");
+    ui_probe("library_filter");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(200.0f);
+    ImGui::InputTextWithHint("##search", "search", g_library_search, sizeof g_library_search);
+    ui_probe("library_search");
+    if (g_library_n == 0) {
+        muted_wrapped("No projects yet.");
+        return;
+    }
+    const float height = ImGui::GetContentRegionAvail().y > 260.0f ? 220.0f : 140.0f;
+    if (ImGui::BeginTable("library", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, ImVec2(total, height))) {
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+        ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthStretch, 0.7f);
+        ImGui::TableSetupColumn("Origin", ImGuiTableColumnFlags_WidthStretch, 0.9f);
+        ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthStretch, 0.9f);
+        ImGui::TableHeadersRow();
+        for (int i = 0; i < g_library_n; ++i) {
+            const LibraryRow &r = g_library[i];
+            if (!library_shown(r)) continue;
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::PushID(i);
+            if (ImGui::Selectable(r.name, g_library_pick == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+                g_library_pick = i;
+                if (ImGui::IsMouseDoubleClicked(0)) library_open(a, r);
+            }
+            char probe[160];
+            snprintf(probe, sizeof probe, "library_row_%s", r.id);
+            ui_probe(probe);
+            ImGui::PopID();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(library_kind_name(r.kind));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(library_origin_name(r.origin));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(library_state_name(r.state));
+        }
+        ImGui::EndTable();
+    }
+    if (g_library_pick >= 0 && g_library_pick < g_library_n) {
+        const LibraryRow &r = g_library[g_library_pick];
+        if (ImGui::Button("Open")) library_open(a, r);
+        ui_probe("library_open");
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", r.dir);
     }
 }
 
@@ -145,69 +279,18 @@ void start_screen(App *a)
             ImGui::End();
             return;
         }
-        // three doors behind this one: Edit car mod, Edit track mod and Edit tweak, each with its own actions, what the workspace holds and what was opened lately
-        if (ImGui::BeginTable("rooms", 3, ImGuiTableFlags_SizingStretchSame, ImVec2(total, 0))) {
-            const float third = total / 3 - 16;
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();   // the same baseline in the columns
-            ImGui::SetWindowFontScale(1.25f);
-            ImGui::TextUnformatted("Edit car mod");
-            ImGui::SetWindowFontScale(1.0f);
-            ImGui::SameLine();
-            help_marker("A car of your own: a new one, or one you open.");
-            ImGui::BeginDisabled(a->workspace[0] == '\0');
-            if (ImGui::Button("New car...", ImVec2(third, 0))) app_ask(a, APP_ACT_NEW_CAR, "");
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Start a car as a copy of one of the eight you drive; it goes in the workspace's cars/ folder");
-            if (ImGui::Button("Open car...", ImVec2(third, 0))) app_ask(a, APP_ACT_OPEN_CAR, "");
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::SetWindowFontScale(1.25f);
-            ImGui::TextUnformatted("Edit track mod");
-            ImGui::SetWindowFontScale(1.0f);
-            ImGui::SameLine();
-            help_marker("A track of your own: a new one, or one you open.");
-            if (ImGui::Button("New track...", ImVec2(third, 0))) app_ask(a, APP_ACT_NEW, "");
-            if (ImGui::Button("Open track...", ImVec2(third, 0))) app_ask(a, APP_ACT_OPEN, "");
-            ImGui::BeginDisabled(a->workspace[0] == '\0');
-            if (ImGui::Button("New track from an original...", ImVec2(third, 0))) app_ask(a, APP_ACT_EXPORT_TRACK, "");
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Start a new track that follows the road of one of the CD's circuits; it goes in the workspace's tracks/ folder. It is your own track, not a tweak of the game's");
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::SetWindowFontScale(1.25f);
-            ImGui::TextUnformatted("Edit tweak");
-            ImGui::SetWindowFontScale(1.0f);
-            ImGui::SameLine();
-            help_marker("The game's own cars and tracks: change their masks, colors and light.");
-            if (ImGui::Button("Edit tweak...", ImVec2(third, 0))) {
-                a->tweak_list = 1;
-                a->tweak_pick = -1;
-                app_tweak_list_refresh(a);
-            }
-            ui_probe("door_tweak");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Change one of the game's own cars or tracks: its masks, its colors, its light. Nothing goes into the game until you apply it to the game repo");
-            ImGui::EndTable();
-        }
-        // what the workspace holds and what was opened lately: each heading once across both rooms, the lists in the columns of their room
-        const float half = total / 2 - 16;
-        if (a->workspace[0] != '\0') {
-            ImGui::SeparatorText("In the workspace");
-            if (ImGui::BeginTable("in the workspace", 2, ImGuiTableFlags_SizingStretchSame, ImVec2(total, 0))) {
+        origin_buttons(a);
+        library_view(a, total);
+        if (a->workspace[0] == '\0') {   // with a workspace the table above holds what was opened; without one the recent projects are all there is
+            const float half = total / 2 - 16;
+            ImGui::SeparatorText("Recent");
+            if (ImGui::BeginTable("recent", 2, ImGuiTableFlags_SizingStretchSame, ImVec2(total, 0))) {
                 ImGui::TableNextColumn();
-                workspace_list(a, 0, half);
+                recent_list(a, RECENT_CAR, half);
                 ImGui::TableNextColumn();
-                workspace_list(a, 1, half);
+                recent_list(a, RECENT_TRACK, half);
                 ImGui::EndTable();
             }
-        }
-        ImGui::SeparatorText("Recent");
-        if (ImGui::BeginTable("recent", 2, ImGuiTableFlags_SizingStretchSame, ImVec2(total, 0))) {
-            ImGui::TableNextColumn();
-            recent_list(a, RECENT_CAR, half);
-            ImGui::TableNextColumn();
-            recent_list(a, RECENT_TRACK, half);
-            ImGui::EndTable();
         }
         if (a->status[0] != '\0') {
             ImGui::Dummy(ImVec2(0, 10));
