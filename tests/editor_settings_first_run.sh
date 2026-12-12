@@ -31,6 +31,11 @@ grep -q "^source nfs3: gone | The folder is not there" "$work/log" || fail "the 
 src --steps sources || fail "the next session: $(tail -3 "$work/log")"
 grep -q "^sources: tnfs=cd aw6=aw6 nfs3=gone cd=cd found=1\$" "$work/log" || fail "the sources were not kept and used: $(grep '^sources' "$work/log")"
 src --steps "settings-open,patience:60,ui-rect:source_tnfs,ui-rect:source_nfs3,ui-click:settings_close" || fail "Settings draws no Sources: $(tail -3 "$work/log")"
+# 2c. a wrong folder is answered: under the first screen's question, and in Settings when another folder is the one in use
+rm -rf "${work:?}/prefs" && mkdir "$work/prefs"
+src --cd nocd --steps source:tnfs:aw6,patience:60,ui-rect:cd_why || fail "first run: a wrong CD folder got no answer: $(tail -3 "$work/log")"
+src --cd cd --steps source:tnfs:aw6,settings-open,patience:60,ui-rect:source_why,ui-rect:source_instead,sources || fail "Settings: a wrong CD folder got no answer: $(tail -3 "$work/log")"
+grep -q "^sources: tnfs=aw6 aw6= nfs3= cd=cd found=1\$" "$work/log" || fail "the folder in use changed: $(grep '^sources' "$work/log")"
 # 3. the three doors, each a button; Edit tweak opens the list
 run --game "$work/fake_game" --steps ui-click:door_tweak,ui-click:tweak_tab_car,ui-click:tweak_main || fail "Edit tweak, Car, Main menu: $(tail -3 "$work/log")"
 # 4. Settings: the game, the workspace and the game repo; Clear takes the repo away

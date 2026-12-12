@@ -74,6 +74,23 @@ void take_picked(App *a)
     SDL_SetAtomicInt(&g_picked.ready, 0);
 }
 
+// under a source's folder: the verdict, and what Studio does with the folder when the verdict does not say it
+void verdict_lines(const App *a, int which, const char *dir, const SourceCheck &c)
+{
+    ImGui::TextDisabled("%s", c.text);
+    ui_probe("source_why");
+    if (which != SOURCE_TNFS) return;
+    if (a->cd_found && strcmp(a->export_src.cd, dir) == 0) {
+        if (c.state == SOURCE_WRONG) ImGui::TextDisabled("Studio reads its files anyway.");
+        return;
+    }
+    if (c.state == SOURCE_OK || c.state == SOURCE_USABLE) ImGui::TextDisabled("Studio does not use it: %s.", a->cd_given ? "it was started with --cd" : "it has no SIMDATA/CARFAMS folder");
+    if (a->cd_found) {
+        ImGui::TextDisabled("Studio is using %s", a->export_src.cd);
+        ui_probe("source_instead");
+    }
+}
+
 // Settings > Sources: a row each, with the verdict under it. The check hashes files: made when the window opens and when a path changes, never per frame
 void sources_rows(App *a, bool opened)
 {
@@ -87,7 +104,7 @@ void sources_rows(App *a, bool opened)
     ImGui::SeparatorText("Sources");
     for (int i = 0; i < SOURCE_COUNT; ++i) {
         const char *path = a->source[i];
-        if (i == SOURCE_TNFS && a->cd_found) path = a->export_src.cd;   // the one in use: found by itself, or --cd
+        if (i == SOURCE_TNFS && path[0] == '\0' && a->cd_found) path = a->export_src.cd;   // none chosen: the one in use, found by itself or --cd
         value_line(source_title(i), path, i == SOURCE_TNFS ? "not set (required)" : "not set (optional)");
         ImGui::PushID(i);
         ImGui::SameLine();
@@ -107,7 +124,7 @@ void sources_rows(App *a, bool opened)
         if (path[0] == '\0') continue;
         ImGui::Indent(150.0f);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + VALUE_ROOM + 100.0f);
-        ImGui::TextDisabled("%s", check[i].text);
+        verdict_lines(a, i, path, check[i]);
         ImGui::PopTextWrapPos();
         ImGui::Unindent(150.0f);
     }
@@ -129,6 +146,17 @@ void first_run_row(App *a)
     ImGui::SameLine();
     if (ImGui::SmallButton("Not now")) app_cd_put_aside(a);
     ui_probe("cd_not_now");
+    const char *picked = a->source[SOURCE_TNFS];   // a folder chosen and still no CD: say why
+    if (picked[0] == '\0') return;
+    static SourceCheck why;
+    static char checked[APP_PATH];
+    if (strcmp(checked, picked) != 0) {
+        snprintf(checked, sizeof checked, "%s", picked);
+        source_check(SOURCE_TNFS, picked, &why);
+    }
+    ImGui::TextWrapped("%s: %s", picked, why.text);
+    ui_probe("cd_why");
+    if (why.state != SOURCE_WRONG) ImGui::TextWrapped("It has no SIMDATA/CARFAMS folder, so Studio cannot read it.");
 }
 
 void settings_popup(App *a)
