@@ -2,6 +2,8 @@
 """The Manager's catalogue downloads end to end against a server of this script's own on 127.0.0.1 (tests/test_catalogue_get.c built with
 TNFS_CATALOGUE_TEST writes what it serves).
 
+tests/test_catalogue_model.c runs under it too, with the zips of zips().
+
 usage: catalogue_get.py PROGRAM
 Standard library only. Nothing leaves this machine. Exit status is the program's."""
 import functools
@@ -12,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import zipfile
 
 
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -40,11 +43,22 @@ class Server(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def zips(folder):
+    """tag/tweak.zip and tag/newer.zip (the mod my-tweak, 1.0 and 2.0) and tag/junk.zip, which is no zip"""
+    for name, version in (("tweak.zip", "1.0"), ("newer.zip", "2.0")):
+        with zipfile.ZipFile(os.path.join(folder, name), "w") as z:
+            z.writestr("mod.ini", "id=my-tweak\nname=My tweak\nversion=%s\n" % version)
+            z.writestr("readme.txt", "hi\n")
+    with open(os.path.join(folder, "junk.zip"), "w") as f:
+        f.write("not a zip\n")
+
+
 def main(program):
     with tempfile.TemporaryDirectory() as root:
         serve, player = os.path.join(root, "serve"), os.path.join(root, "player")
         for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), player):
             os.makedirs(d)
+        zips(os.path.join(serve, "tag"))
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=serve))
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
