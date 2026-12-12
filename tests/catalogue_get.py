@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""The Manager's catalogue downloads end to end against a server of this script's own on 127.0.0.1 (tests/test_catalogue_get.c built with
+TNFS_CATALOGUE_TEST writes what it serves).
+
+usage: catalogue_get.py PROGRAM
+Standard library only. Nothing leaves this machine. Exit status is the program's."""
+import functools
+import http.server
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+
+class Server(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.startswith("/redirect/"):   # as a GitHub release asset does
+            self.send_response(302)
+            self.send_header("Location", "/tag/" + self.path[len("/redirect/"):])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif self.path.startswith("/endless/"):
+            self.send_response(200)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            try:
+                while True:
+                    self.wfile.write(b"x" * 4096)
+                    time.sleep(0.01)
+            except OSError:
+                pass
+        elif self.path.startswith("/silent/"):
+            time.sleep(20)
+        else:
+            super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+def main(program):
+    with tempfile.TemporaryDirectory() as root:
+        serve, player = os.path.join(root, "serve"), os.path.join(root, "player")
+        for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), player):
+            os.makedirs(d)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=serve))
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = "http://127.0.0.1:%d/" % server.server_address[1]
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+        return subprocess.run([program, base, serve, player], env=env, timeout=120).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
