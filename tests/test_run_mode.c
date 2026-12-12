@@ -1,6 +1,7 @@
 /* M5 (--mode, --edition): the mode and edition of one run (port_settings_run_mode), on a scratch player folder (TNFS_PREF_DIR). They are
  * read as the player's own, and neither port.cfg nor restomod.cfg gets them; what the player then picks in the game is written as always. */
 #include "game/sys/edition.h"
+#include "game/sys/port_follow.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 #include "platform/platform.h"
@@ -64,6 +65,22 @@ static void test_edition_of_the_run(void)
     CHECK(file_has("restomod.cfg", "edition=gamma"));
 }
 
+/* picking what restomod.cfg already holds writes nothing, and what follows the settings (the edition's mods) is still told */
+static void test_the_pick_of_the_files_own_edition_is_told(void)
+{
+    static const char *const OWN[] = { "gamma", "" };
+    for (int i = 0; i < 2; i++) {
+        CHECK(edition_set(OWN[i]) >= 0);
+        port_settings_run_mode(PROFILE_RESTOMOD, "alpha");
+        const uint32_t before = port_settings_generation();
+        CHECK_EQ_INT(edition_set(OWN[i]), 0);
+        CHECK(port_settings_generation() != before);
+        CHECK(strcmp(port_settings_load().edition, OWN[i]) == 0);
+    }
+    CHECK_EQ_INT(edition_set("gamma"), 1);
+    port_settings_run_mode(-1, NULL);
+}
+
 static void test_the_players_mode_ends_it(void)
 {
     port_settings_run_mode(PROFILE_RESTOMOD, "beta");
@@ -81,6 +98,7 @@ int main(void)
     setenv("TNFS_PREF_DIR", pref, 1);
     test_mode_of_the_run();
     test_edition_of_the_run();
+    test_the_pick_of_the_files_own_edition_is_told();
     test_the_players_mode_ends_it();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);

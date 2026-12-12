@@ -187,7 +187,10 @@ void port_settings_run_mode(int profile, const char *edition)
 bool port_settings_run_edition_is(const char *id)
 {
     if (run_edition[0] != '\0' && strcmp(id, run_edition) == 0) return true;
-    run_edition[0] = '\0';   /* another one: the player's own pick */
+    if (run_edition[0] != '\0') {
+        run_edition[0] = '\0';   /* another one: the player's own pick */
+        port_settings_forget();   /* one restomod.cfg already holds is not written: what follows the settings is told here */
+    }
     return false;
 }
 
