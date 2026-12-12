@@ -19,6 +19,9 @@ typedef struct ControlsDevice {
     int in_use;
 } ControlsDevice;
 
+/* how plus_panel draws its rectangle: darkened, darkened in a red frame, a slider's solid red fill, a slider's dark track outlined in black, a solid light mark */
+enum { PANEL_SHADE = 0, PANEL_FRAMED = 1, PANEL_FILL = 2, PANEL_TRACK = 3, PANEL_MARK = 4 };
+
 typedef struct ControlsMenuOps {
     int32_t (*picture_new)(void *ctx, int32_t w, int32_t h, int32_t flags);  /* 0047310c (cdecl) */
     void (*flush)(void *ctx);                                                /* 00464a30 */
@@ -72,7 +75,7 @@ typedef struct ControlsMenuOps {
     void (*plus_text)(void *ctx, int32_t style, const char *text, int32_t x, int32_t y);  /* style 0 cream, 1 yellow */
     int32_t (*plus_text_width)(void *ctx, const char *text);
     void (*plus_panel)(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32_t x1, int32_t y1,
-                       int32_t framed);  /* the rectangle darkened (rgb: the screen's palette), a red frame if framed */
+                       int32_t framed);  /* a PANEL_ kind (rgb: the screen's palette) */
     void (*plus_save)(void *ctx, const PortControls *controls);   /* controls.cfg, and the race's pad from now on */
     int32_t (*pad_raw)(void *ctx, RawPad *out);   /* the first pad or wheel as it is now; 0 when there is none */
     /* the page indicator's triangles (page_arrows.h): a mask's size, 0 when the CD gives none, and one drawn in a
