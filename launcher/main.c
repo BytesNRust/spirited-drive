@@ -5,7 +5,8 @@
  *
  * --user is the player folder, as in the game; --game the game's program (by default the tnfs beside the Manager, else where an installed game is).
  * For the tests, with no display: [--frames N] [--click WIDGET]... [--shot FILE.png]. The clicks are sent as a mouse's, in order; "page: NAME" is printed at the
- * start and after each, and the run ends after N frames and the last click. */
+ * start and after each, "game ended: N" or "game not started: why" for what Play did, and the run ends after N frames, the last click and the
+ * game Play started. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -83,6 +84,39 @@ static void game_program(const Options *o, char *out, size_t cap)
     if (!game_find(&finder, out, cap, NULL, 0)) out[0] = '\0';
 }
 
+/* the choice kept, without an edition that is gone */
+static void editions_read(Manager *m)
+{
+    m->edition_count = play_editions(m->player_folder, m->editions, MANAGER_EDITIONS);
+    for (int i = 0; i < m->edition_count; i++)
+        if (strcmp(m->choice.edition, m->editions[i].id) == 0) return;
+    m->choice.edition[0] = '\0';
+}
+
+/* starts the game Play asked for, and says how it ended */
+static void play_step(Manager *m, PlayRun *run, const char *user)
+{
+    if (m->play_asked) {
+        m->play_asked = 0;
+        m->message[0] = '\0';
+        const char *args[PLAY_ARGS_MAX];
+        char why[200];
+        play_args(m->game, user, &m->choice, args);
+        play_choice_save(m->player_folder, &m->choice);
+        m->running = play_start(run, args, why, sizeof why);
+        if (!m->running) {
+            snprintf(m->message, sizeof m->message, "The game could not be started: %s", why);
+            printf("game not started: %s\n", why);
+        }
+    } else if (m->running && !play_poll(run)) {
+        m->running = 0;
+        printf("game ended: %d\n", run->exit_code);
+        if (run->exit_code != 0)
+            snprintf(m->message, sizeof m->message, "The game ended with an error (code %d). See spirited-drive.log in the player folder.", run->exit_code);
+        editions_read(m);
+    }
+}
+
 int main(int argc, char **argv)
 {
     Options o = { 0 };
@@ -97,7 +131,13 @@ int main(int argc, char **argv)
     printf("player folder: %s\n", player);
     printf("game: %s\n", game[0] != '\0' ? game : "not found");
 
-    Manager m = { PAGE_PLAY, player, game };
+    static Manager m; /* the editions' list is large */
+    m.page = PAGE_PLAY;
+    m.player_folder = player;
+    m.game = game;
+    play_choice_load(player, &m.choice);
+    editions_read(&m);
+    PlayRun run = { 0 };
     char why[256] = "";
     if (!manager_window_open("Spirited Drive Manager", why, sizeof why)) {
         fprintf(stderr, "Spirited Drive Manager: %s\n", why);
@@ -109,6 +149,7 @@ int main(int argc, char **argv)
     float x = 0, y = 0;
     for (int frame = 0; manager_window_events(); frame++) {
         manager_window_frame(&m);
+        play_step(&m, &run, o.user);
         if (!scripted) {
             manager_window_present();
             continue;
@@ -132,7 +173,8 @@ int main(int argc, char **argv)
         } else if (phase >= 3) {
             if (++phase == 5) click++;
         }
-        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames;
+        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running;
+        if (m.running) SDL_Delay(1);
         if (done && o.shot != NULL && !capture_save_png(manager_window_renderer(), o.shot, why, sizeof why)) {
             fprintf(stderr, "Spirited Drive Manager: %s\n", why);
             status = 1;
@@ -140,6 +182,7 @@ int main(int argc, char **argv)
         manager_window_present();
         if (done) break;
     }
+    play_free(&run);
     manager_window_close();
     SDL_Quit();
     return status;

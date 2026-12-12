@@ -1079,7 +1079,7 @@ if(NOT EMSCRIPTEN AND (TNFS_EDITOR OR TNFS_LAUNCHER))
 endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
-    add_executable(tnfs-launcher launcher/main.c launcher/manager_window.cpp launcher/manager_ui.cpp editor/game_find.c editor/capture.c)
+    add_executable(tnfs-launcher launcher/main.c launcher/play.c launcher/manager_window.cpp launcher/manager_ui.cpp editor/game_find.c editor/capture.c)
     target_include_directories(tnfs-launcher PRIVATE launcher editor ${CMAKE_SOURCE_DIR}/game/sys)   # game_find.h, capture.h, game_name.h
     target_link_libraries(tnfs-launcher PRIVATE tnfs_core SDL3::SDL3 tnfs_ui_kit imgui)
     target_compile_options(tnfs-launcher PRIVATE ${TNFS_WARNINGS})

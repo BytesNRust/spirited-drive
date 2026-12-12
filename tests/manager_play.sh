@@ -1,0 +1,65 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Spirited Drive Manager's Play bar, headless: the mode and the edition are chosen with clicks, Play starts the game (a script that keeps its
+# arguments) with them, the choice is there the next time, an edition that is gone gives the standard one, and a game that fails says so.
+# usage: manager_play.sh <tnfs-launcher>
+set -eu
+manager=$1
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
+game="$work/a game"
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ ! -f "$work/args" ] || cat "$work/args" >&2; exit 1; }
+has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
+# run <clicks...>: the Manager with these clicks; the game's arguments, on one line, end up in $got ("" when it was not started)
+run() {
+    rm -f "$work/args"
+    clicks=
+    for w in "$@"; do clicks="$clicks --click $w"; done
+    # shellcheck disable=SC2086
+    "$manager" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    got=
+    [ ! -f "$work/args" ] || got=$(tr '\n' ' ' < "$work/args")
+}
+started() { [ "$got" = "--user $work/player $1 " ] || fail "the game got '$got', expected '$1'"; }
+stub() { printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit %s\n' "$work/args" "$1" > "$game"; chmod +x "$game"; }
+
+mkdir -p "$work/player/editions"
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
+stub 0
+
+run play
+started "--mode restomod --edition original"
+has "game ended: 0"
+
+run edition edition_alpha play
+started "--mode restomod --edition alpha"
+run play
+started "--mode restomod --edition alpha"
+
+run mode_stock play
+started "--mode stock"
+run mode_restored play
+started "--mode restored"
+# the edition is Restomod's: it is still there when Restomod is chosen again
+run mode_restomod play
+started "--mode restomod --edition alpha"
+
+run edition edition_original play
+started "--mode restomod --edition original"
+
+run edition edition_alpha play
+rm "$work/player/editions/alpha.ini"
+run play
+started "--mode restomod --edition original"
+
+stub 3
+run play
+has "game ended: 3"
+
+game="$work/no such game"
+run play
+grep -q '^game not started: .' "$work/out" || fail "a game that cannot start went unsaid"
+[ -z "$got" ] || fail "something was started"
+echo "ok"
