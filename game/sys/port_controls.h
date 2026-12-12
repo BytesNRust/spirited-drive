@@ -67,7 +67,7 @@ typedef struct {
     int deadzone;    /* 0..50 %: the start of the travel that does nothing (Modern only); 0 */
     int endstop;     /* 50..100 %: the share of the travel that is the full push ; 100 (0 counts as 100) */
     int linearity;   /* 100..300: the share raised to linearity / 100 ; 100 (0 counts as 100) */
-    int invert;      /* 0 or 1: the axis the other way, whatever the curve (a device fact); 0 */
+    int invert;      /* 0 or 1: a raw wheel pedal's axis the other way, whatever the curve (a device fact); a bound pedal counts from its binding's rest and ignores it; 0 */
 } PedalTune;
 
 /* a wheel's measured axes (the Calibrate screen), raw 0..65535: the steering's lowest, middle and highest, a pedal's released and floor values */

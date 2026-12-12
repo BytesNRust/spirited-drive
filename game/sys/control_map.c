@@ -100,7 +100,9 @@ static int pedal_amount(const PortControls *c, int pedal, const ControlSource *s
 {
     const int a = amount(s, r);
     if (s->kind == SRC_BUTTON || s->kind == SRC_HAT) return a;
-    return pedal_shaped(&c->pedal[pedal], a);
+    PedalTune t = c->pedal[pedal];
+    t.invert = 0;   /* a binding already counts from its own rest: inverted again, a released pedal read as floored (the raw wheel's pass-through inverts) */
+    return pedal_shaped(&t, a);
 }
 
 static int pedal_of(const PortControls *c, PortAction a, const RawPad *r)
