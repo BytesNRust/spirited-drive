@@ -1,0 +1,61 @@
+# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -P run_mode_flags.cmake
+# --mode and --edition at the real startup: the run is in the mode asked and port.cfg and restomod.cfg keep theirs; an edition that keeps
+# nothing usable falls back to the standard one with a line in the log; an edition that is not there is refused with the ones there are.
+include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}/user/editions" "${WORK}/pref")
+file(WRITE "${WORK}/user/port.cfg" "profile=restored\n")
+file(WRITE "${WORK}/user/restomod.cfg" "edition=beta\n")
+file(WRITE "${WORK}/user/editions/alpha.ini" "name=Alpha\ncars=no-such-car\ntracks=no-such-track\n")
+file(WRITE "${WORK}/user/editions/beta.ini" "name=Beta\ncars=no-such-car\ntracks=no-such-track\n")
+
+function(run out_rc out_text)
+    execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_FRAMES=1 TNFS_BANDS=0 TNFS_NO_SEND=1
+                            ${TNFS} --user ${WORK}/user ${ARGN}
+                    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 120)
+    set(${out_rc} "${rc}" PARENT_SCOPE)
+    set(${out_text} "${out}${err}" PARENT_SCOPE)
+endfunction()
+
+function(expect text needle what)
+    string(FIND "${text}" "${needle}" at)
+    if(at EQUAL -1)
+        message(FATAL_ERROR "${what}: no '${needle}' in: ${text}")
+    endif()
+endfunction()
+
+run(rc text --edition gamma)
+if(rc EQUAL 0)
+    message(FATAL_ERROR "an edition that is not there was taken")
+endif()
+expect("${text}" "no edition \"gamma\"" "unknown edition")
+expect("${text}" "alpha, beta" "unknown edition: the ones there are")
+foreach(bad "--mode;sport" "--mode;stock;--edition;alpha")
+    run(rc text ${bad})
+    if(rc EQUAL 0)
+        message(FATAL_ERROR "${bad}: status 0, it must fail")
+    endif()
+    expect("${text}" "usage: " "${bad}")
+endforeach()
+
+set(shot --data ${REPO}/original --track AL1 --screenshot ${WORK}/shot.ppm)
+run(rc text --mode stock ${shot})
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "--mode stock: ${text}")
+endif()
+file(READ "${WORK}/user/logs/spirited-drive.log" text)
+expect("${text}" "profile: Stock" "--mode stock")
+run(rc text --edition alpha ${shot})   # no --mode: an edition is Restomod's
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "--edition alpha: ${text}")
+endif()
+file(READ "${WORK}/user/logs/spirited-drive.log" text)
+expect("${text}" "profile: Restomod" "--edition alone")
+expect("${text}" "edition: alpha cannot be used" "--edition with nothing usable")
+
+file(READ "${WORK}/user/port.cfg" port)
+file(READ "${WORK}/user/restomod.cfg" restomod)
+if(NOT port STREQUAL "profile=restored\n" OR NOT restomod STREQUAL "edition=beta\n")
+    message(FATAL_ERROR "the flags wrote: port.cfg '${port}', restomod.cfg '${restomod}'")
+endif()
+file(REMOVE_RECURSE "${WORK}")

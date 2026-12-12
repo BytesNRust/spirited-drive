@@ -174,9 +174,26 @@ static bool names(const char *text, size_t size, const char *key)
 
 static int forced = -1;   /* port: the mode forced in memory (port_mode_force); -1 none */
 
-int port_settings_own_profile(void) { return machine_load().profile; }
+static int run_profile = -1;   /* port (--mode): the mode of this run alone; -1 port.cfg's */
+static char run_edition[EDITION_ID_MAX + 1];   /* port (--edition): the edition of this run alone; "" restomod.cfg's */
 
-int port_settings_profile(void) { return forced >= 0 ? forced : machine_load().profile; }
+void port_settings_run_mode(int profile, const char *edition)
+{
+    run_profile = profile >= 0 && profile < PROFILE_COUNT ? profile : -1;
+    snprintf(run_edition, sizeof run_edition, "%s", edition != NULL ? edition : "");
+    port_settings_forget();
+}
+
+bool port_settings_run_edition_is(const char *id)
+{
+    if (run_edition[0] != '\0' && strcmp(id, run_edition) == 0) return true;
+    run_edition[0] = '\0';   /* another one: the player's own pick */
+    return false;
+}
+
+int port_settings_own_profile(void) { return run_profile >= 0 ? run_profile : machine_load().profile; }
+
+int port_settings_profile(void) { return forced >= 0 ? forced : port_settings_own_profile(); }
 
 PortSettings port_settings_load(void)
 {
@@ -185,6 +202,7 @@ PortSettings port_settings_load(void)
         const PortSettings own = port_settings_of_profile(port_settings_own_profile());
         s.fullscreen = own.fullscreen, s.scale_integer = own.scale_integer;
     }
+    if (s.profile == PROFILE_RESTOMOD && run_edition[0] != '\0') snprintf(s.edition, sizeof s.edition, "%s", run_edition);
     return s;
 }
 
@@ -296,15 +314,25 @@ bool port_settings_save(const PortSettings *s)
         port_log("settings: not saved: these are the settings of %s, the mode is %s\n", port_profile_key((Profile)s->profile), port_profile_key((Profile)port_settings_profile()));
         return false;
     }
-    if (port_settings_profile() != machine.profile) return forced_save(s);
-    if ((!port_settings_profile_chosen() || strcmp(s->psx_dir, machine.psx_dir) != 0) && !port_machine_save(s->profile, s->psx_dir)) return false;
+    PortSettings out = *s;
+    if (out.profile == PROFILE_RESTOMOD && run_edition[0] != '\0' && port_settings_run_edition_is(out.edition)) {   /* the run's: the file keeps its own */
+        const PortSettings file = port_settings_of_profile(PROFILE_RESTOMOD);
+        memcpy(out.edition, file.edition, sizeof out.edition);
+    }
+    if (port_settings_profile() != port_settings_own_profile()) return forced_save(&out);
+    if (run_profile < 0) {
+        if ((!port_settings_profile_chosen() || strcmp(out.psx_dir, machine.psx_dir) != 0) && !port_machine_save(out.profile, out.psx_dir)) return false;
+    } else if (strcmp(out.psx_dir, machine.psx_dir) != 0 && !port_machine_save(machine.profile, out.psx_dir)) {   /* the run's mode is not the machine's */
+        return false;
+    }
     const PortExtras e = port_extras_load();
-    return port_mode_save(s, &e);
+    return port_mode_save(&out, &e);
 }
 
 bool port_profile_select(int p)
 {
     if (p < 0 || p >= PROFILE_COUNT) return false;
+    port_settings_run_mode(-1, NULL);   /* the player's own pick ends the run's */
     return port_machine_save(p, machine_load().psx_dir);
 }
 
