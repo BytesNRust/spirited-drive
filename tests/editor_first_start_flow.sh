@@ -30,6 +30,15 @@ mkdir -p "$work/docs" "$work/prefs"
 TNFS_STUDIO_PREFS="$work/prefs" TNFS_STUDIO_DOCUMENTS="$work/docs" "$editor" --user "$work/u2" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --window 1280x800 --game "$work/none" --frames 4 --steps "$row" >"$work/log" 2>&1 || fail "Retouch with no workspace: $(tail -3 "$work/log")"
 [ -f "$work/docs/Spirited Drive Studio/tweaks/dviper-tweak/mod.ini" ] || fail "no tweak in the default workspace: $(ls -R "$work/docs" | head -5)"
 
+# 2c. the real CD chosen as a source is the one read, in that session and in the next (a short relative link: a step is 47 characters)
+ln -s "$orig" "$work/o" && mkdir -p "$work/prefs2" || exit 1
+exe=$(cd "$(dirname "$editor")" && pwd)/$(basename "$editor")
+keep() { (cd "$work" && TNFS_STUDIO_PREFS="$work/prefs2" "$exe" --user "$work/u3" --window 1280x800 --game "$work/none" --frames 4 "$@" >"$work/log" 2>&1); }
+keep --steps source:tnfs:o,sources || fail "the CD as a source: $(tail -3 "$work/log")"
+grep -q "^sources: tnfs=o .* cd=o found=1\$" "$work/log" || fail "the real CD is not read: $(grep '^sources' "$work/log")"
+keep --steps sources || fail "the next session with the CD: $(tail -3 "$work/log")"
+grep -q "^sources: tnfs=o .* cd=o found=1\$" "$work/log" || fail "the kept CD is not read: $(grep '^sources' "$work/log")"
+
 # 3. a mask changed from outside, as the picture editor would; Check, then Pack zip
 kit=$(ls -d "$work"/ws/cars/* | head -n 1)
 m=$(ls -S "$kit/art-generated/car_masks"/*_mask.png 2>/dev/null | head -n 1)
