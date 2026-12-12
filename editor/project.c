@@ -4,7 +4,7 @@
 #include "formats/track_piece.h"
 #include "formats/track_trace_bank.h"
 #include "formats/track_trace_sides.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <ctype.h>
 #include <errno.h>

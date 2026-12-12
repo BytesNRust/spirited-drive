@@ -1,4 +1,4 @@
-/* port: SHA-256 (FIPS 180-4), for the first-run wizard's check of the CD's key files (data_check.h). */
+/* port: SHA-256 (FIPS 180-4), for the check of the CD's files (game/sys/data_check.h) and the patches of a mod (patch.h). */
 #ifndef TNFS_SHA256_H
 #define TNFS_SHA256_H
 

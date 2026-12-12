@@ -159,6 +159,8 @@ add_library(tnfs_core STATIC
     core/formats/stock_content.c
     core/formats/mod_install.c
     core/formats/pbs.c
+    core/formats/patch.c
+    core/formats/sha256.c
     core/formats/psx_bigf.c
     core/formats/pbs_fields.c
     core/formats/limits.c
@@ -547,7 +549,6 @@ add_library(tnfs_game_logic STATIC
     game/sys/mod_store.c
     game/sys/mod_commands.c
     game/sys/art_cache.c
-    game/sys/sha256.c
     game/sys/piece_print.c
     game/sys/data_check.c
     game/sys/exe_builds.c
@@ -1039,7 +1040,7 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_fsio PRIVATE ${TNFS_WARNINGS})
     add_test(NAME fsio COMMAND test_fsio)
     # dep100 item 6: the originals as kits (editor/car_export_kit.c), run by tools/migrate_originals.py; not shipped
-    add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c editor/track_mask_make_psd.c game/sys/sha256.c)
+    add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c editor/track_mask_make_psd.c)
     target_include_directories(car_export_kits PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_link_libraries(car_export_kits PRIVATE tnfs_tools tnfs_core)
     target_compile_options(car_export_kits PRIVATE ${TNFS_WARNINGS})
@@ -1082,12 +1083,12 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
         editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
         editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c
-        game/sys/sha256.c)
+       )
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
     add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/ui_probe.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/help_marker.cpp editor/text_elided.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp editor/table_fit.cpp)
-    target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})   # project.c's game/sys/sha256.h
+    target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core SDL3::SDL3 imgui Threads::Threads)
     # the generic art a new project copies (editor/art/README.md): beside the program in a build tree, in Contents/Resources in the app (tools/package_macos.sh)
     add_custom_command(TARGET tnfs-track-editor POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM $<TARGET_FILE_DIR:tnfs-track-editor>/GENERIC.FAM)
@@ -1142,7 +1143,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_sources PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_sources PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_sources PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_provenance tests/test_editor_provenance.c editor/provenance.c game/sys/sha256.c)   # each file of a mod's build: own, the CD's or patched (a CD of the test's own)
+    add_executable(test_editor_provenance tests/test_editor_provenance.c editor/provenance.c)   # each file of a mod's build: own, the CD's or patched (a CD of the test's own)
     target_include_directories(test_editor_provenance PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_provenance PRIVATE tnfs_tools tnfs_core)
     target_compile_options(test_editor_provenance PRIVATE ${TNFS_WARNINGS})
@@ -1437,7 +1438,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
             message(FATAL_ERROR "${studio_target} links tnfs_game: the Studio shares only the core with the game")
         endif()
         foreach(studio_source ${studio_sources})
-            if(studio_source MATCHES "^game/(viewer|race|sys|gfx|platform|frontend)/" AND NOT studio_source MATCHES "^game/sys/(sha256|data_check|data_manifest|exe_builds)[.]c$")   # (self-contained, core and libc only: the hash, and the check of the CD's files so that Settings > Sources gives the game's own verdict)
+            if(studio_source MATCHES "^game/(viewer|race|sys|gfx|platform|frontend)/" AND NOT studio_source MATCHES "^game/sys/(data_check|data_manifest|exe_builds)[.]c$")   # (self-contained, core and libc only: the hash, and the check of the CD's files so that Settings > Sources gives the game's own verdict)
                 message(FATAL_ERROR "${studio_target} compiles ${studio_source}: the Studio shares only the core with the game")
             endif()
         endforeach()
@@ -1626,7 +1627,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tsv png fileset shpi_exchange table_exchange tri_exchange wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf update_check usage zip mod_ini mod_ini_set mod_check mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip)
+    foreach(name psd_mask qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tsv png fileset shpi_exchange table_exchange tri_exchange wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf update_check usage zip patch mod_ini mod_ini_set mod_check mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})

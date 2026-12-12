@@ -2,7 +2,7 @@
 #include "game/sys/data_check.h"
 #include "game/sys/data_copy.h"
 #include "game/sys/data_root.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 #include "iso_build.h"
 #include "tests/test.h"
 #include "tests/test_tmp.h"

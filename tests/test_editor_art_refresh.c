@@ -1,7 +1,7 @@
 /* A project's copy of the generic art (editor/project.h project_art_refresh): the copy of an older Studio is replaced by the current one, silently, when it is
  * byte for byte one of the known old ones; one the author edited is left alone, with a note; an art= of another name is never looked at. */
 #include "project.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 #include "test.h"
 
 #include <stdio.h>

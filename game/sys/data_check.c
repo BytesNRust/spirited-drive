@@ -3,7 +3,7 @@
 
 #include "formats/path_case.h"
 #include "game/sys/exe_builds.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 #include "iso/iso9660.h"
 
 #include <dirent.h>
