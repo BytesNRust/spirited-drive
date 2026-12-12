@@ -7,6 +7,7 @@
 void help_marker(const char *text)
 {
     ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered()) why_disabled_keep(text);   // for the tests' ui-tip
     if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
     ImGui::BeginTooltip();
     ImGui::PushTextWrapPos(ImGui::CalcTextSize("0").x * HELP_LINE_CHARS);   // a line of at most HELP_LINE_CHARS characters

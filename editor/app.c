@@ -437,7 +437,7 @@ void app_ask(App *a, AppAction act, const char *path)
         set_status(a, "A race is running: wait for it to end, or press Stop");
         return;
     }
-    const int gives = act == APP_ACT_NEW_AT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT || act == APP_ACT_EXPORT_AT || act == APP_ACT_LIGHT_AT;
+    const int gives = act == APP_ACT_NEW_AT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT || act == APP_ACT_LIGHT_AT;
     const int answered = gives && a->discard_accepted;   /* the question was answered before the picker: Save or Discard stands for the open it gave */
     if (gives) a->discard_accepted = 0;
     if ((app_modified(a) || act == APP_ACT_QUIT) && !answered) {   /* leaving Studio is asked every time, the rest only with something unsaved */
@@ -456,7 +456,7 @@ void app_answer(App *a, int answer)
     if (answer == APP_ANSWER_SAVE || answer == APP_ANSWER_DISCARD) {
         a->go = a->confirm;
         memcpy(a->go_path, a->confirm_path, sizeof a->go_path);
-        a->discard_accepted = a->confirm == APP_ACT_NEW || a->confirm == APP_ACT_OPEN || a->confirm == APP_ACT_OPEN_CAR || a->confirm == APP_ACT_EXPORT_PICK
+        a->discard_accepted = a->confirm == APP_ACT_NEW || a->confirm == APP_ACT_OPEN || a->confirm == APP_ACT_OPEN_CAR
                               || a->confirm == APP_ACT_LIGHT_PICK;   /* a folder picker follows: the open it gives is not asked about again */
     }
     a->confirm = APP_ACT_NONE;

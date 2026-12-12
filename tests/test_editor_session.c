@@ -1054,9 +1054,9 @@ static void check_kinds(void)
     a->go = APP_ACT_NONE;
 
     /* an Open is asked once: Discard (or Save) carries through to the folder the picker gives, and is spent by that open */
-    const AppAction PICKS[4] = { APP_ACT_OPEN_CAR, APP_ACT_OPEN, APP_ACT_NEW, APP_ACT_EXPORT_PICK };
-    const AppAction GIVES[4] = { APP_ACT_OPEN_CAR_AT, APP_ACT_OPEN_AT, APP_ACT_NEW_AT, APP_ACT_EXPORT_AT };
-    for (int k = 0; k < 4; ++k) {
+    const AppAction PICKS[3] = { APP_ACT_OPEN_CAR, APP_ACT_OPEN, APP_ACT_NEW };
+    const AppAction GIVES[3] = { APP_ACT_OPEN_CAR_AT, APP_ACT_OPEN_AT, APP_ACT_NEW_AT };
+    for (int k = 0; k < 3; ++k) {
         app_ask(a, PICKS[k], "");
         CHECK_EQ_INT(a->confirm, PICKS[k]);
         app_answer(a, APP_ANSWER_DISCARD);
