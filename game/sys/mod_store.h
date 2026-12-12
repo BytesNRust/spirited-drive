@@ -56,6 +56,13 @@ typedef struct {
 } ModStoreEntry;
 /* the installed mods (folders of mods/ with a card), by id; how many (at most `cap`) */
 int mod_store_list(ModStoreEntry *out, int cap);
+typedef struct {
+    char id[MOD_INI_ID_MAX + 1];   /* the folder's name */
+    char why[160];                 /* for the player, in English */
+} ModStoreBroken;
+/* the folders of mods/ that mod_store_list leaves out (no card, one that does not read, such as a newer format, or one of another id), by id;
+ * how many (at most `cap`) */
+int mod_store_unreadable(ModStoreBroken *out, int cap);
 /* port (dep59 step 4b): the mods not installed that still have a backup (the CONTENT screen's "(removed)", which Previous version brings
  * back): each with its newest backup's card and how many backups it has, by id; how many (at most `cap`) */
 int mod_store_removed(ModStoreEntry *out, int cap);

@@ -380,6 +380,24 @@ static void test_long_paths(void)
     CHECK(!mod_store_paths_fit(&c, "/a/very/long/user/folder/for/the/player/on/windows/AppData/Roaming/Spirited Drive", folder, worst, text, sizeof text));
 }
 
+/* a folder of mods/ whose card does not read is not in mod_store_list; a launcher still has to show it, with why */
+static void test_the_unreadable_are_said(void)
+{
+    fresh();
+    CHECK(mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B one\n"), &got, old, sizeof old, why, sizeof why));
+    write_at("mods/newer/mod.ini", "id=newer\nname=Newer\nversion=1\nformat=9\n");
+    write_at("mods/bare/readme.txt", "no card\n");
+    write_at("mods/other/mod.ini", "id=twk\nname=Test\nversion=1\n");
+    write_at("mods/loose.txt", "a file, not a mod\n");
+    write_at("mods/Not An Id/mod.ini", "id=x\n");
+    static ModStoreBroken b[8];
+    CHECK_EQ_INT(mod_store_unreadable(b, 8), 3);   /* by id */
+    CHECK(strcmp(b[0].id, "bare") == 0 && strstr(b[0].why, "mod.ini") != NULL);
+    CHECK(strcmp(b[1].id, "newer") == 0 && strstr(b[1].why, "format 9") != NULL);
+    CHECK(strcmp(b[2].id, "other") == 0 && strstr(b[2].why, "twk") != NULL);
+    CHECK_EQ_INT(mod_store_unreadable(b, 1), 1);
+}
+
 /* a format 2 mod: the file its files.ini names is not in the zip, the player's CD gives it */
 static void test_a_format_2_mod_takes_its_files_from_the_cd(void)
 {
@@ -464,6 +482,7 @@ int main(int argc, char **argv)
     test_a_card_of_another_id_is_left_alone();
     test_a_track_named_in_tracks_is_on();
     test_the_tree_changes_only_mods();
+    test_the_unreadable_are_said();
     mod_set_stop();
     test_rmtree(base);
     test_long_paths();

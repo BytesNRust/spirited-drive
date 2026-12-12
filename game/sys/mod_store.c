@@ -424,6 +424,43 @@ int mod_store_list(ModStoreEntry *out, int cap)
     return n;
 }
 
+/* why the folder `rel`, named `id`, is not in mod_store_list: 0 when it is */
+static int unreadable(const char *rel, const char *id, char *why, size_t cap)
+{
+    char path[REL_MAX];
+    snprintf(path, sizeof path, "%s/mod.ini", rel);
+    size_t size = 0;
+    uint8_t *text = platform_user_read_file_at(path, &size);
+    if (text == NULL) {
+        refuse(why, cap, "it has no mod.ini");
+        return 1;
+    }
+    ModInfo card;
+    const int ok = mod_ini_parse(text, size, &card, why, cap);
+    platform_free_file(text);
+    if (!ok) return 1;
+    if (strcmp(card.id, id) == 0) return 0;
+    refuse(why, cap, "its mod.ini says it is %s", card.id);
+    return 1;
+}
+
+int mod_store_unreadable(ModStoreBroken *out, int cap)
+{
+    int count = 0, n = 0;
+    char **names = platform_user_list_dirs("mods", &count);
+    for (int k = 0; k < count && n < cap; k++) {   /* by id (the folders are sorted) */
+        const char *id = names[k];
+        if (!mod_ini_id_ok(id)) continue;
+        char rel[REL_MAX];
+        snprintf(rel, sizeof rel, "mods/%s", id);
+        if (!platform_user_is_dir(rel) || !unreadable(rel, id, out[n].why, sizeof out[n].why)) continue;
+        snprintf(out[n].id, sizeof out[n].id, "%s", id);
+        n++;
+    }
+    platform_free_names(names);
+    return n;
+}
+
 int mod_store_removed(ModStoreEntry *out, int cap)
 {
     int backups = 0, n = 0;
