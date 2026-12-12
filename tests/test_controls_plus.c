@@ -790,6 +790,23 @@ static void test_the_pedal_sliders_do_not_touch(void)
     if (n == 2) CHECK(b.fake.panel[frame[1]].y0 - b.fake.panel[frame[0]].y1 >= 6);
 }
 
+/* each pedal has its own focus: Up from the first row goes to Done, to the brake, then to the throttle */
+static void test_each_pedal_slider_has_its_own_focus(void)
+{
+    int lit_y[2] = { 0, 0 };
+    for (int k = 0; k < 2; k++) {
+        Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+        a.finish = 1;
+        if (k == 0) run(&a, KEYS(OPEN_PEDALS, UP, 0, UP, 0, UP, 0), PADS(idle()));
+        else run(&a, KEYS(OPEN_PEDALS, UP, 0, UP, 0), PADS(idle()));
+        CHECK_EQ_INT(panels_of(&a.fake, PANEL_FOCUS), 1);
+        CHECK_EQ_INT(panels_of(&a.fake, PANEL_OUTLINE), 1);
+        for (int i = 0; i < a.fake.panels && i < 64; i++)
+            if (a.fake.panel[i].style == PANEL_FOCUS) lit_y[k] = a.fake.panel[i].y0;
+    }
+    CHECK(lit_y[0] < lit_y[1]);   /* the throttle's is above the brake's */
+}
+
 static const Text *drawn_as(const Fake *f, const char *text);
 
 /* the input test is a group of its own, well under Defaults; each slider has the Audio screen's outline around it, yellow while it has the focus,
@@ -1519,7 +1536,7 @@ static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
     CHECK(drawn_as(&r.fake, "Brake dead zone") != NULL && drawn_as(&r.fake, "Brake end stop") != NULL);
     Run s = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     s.port.pedal[PEDAL_BRAKE].deadzone = 10, s.port.pedal[PEDAL_GAS].linearity = 150;
-    run(&s, KEYS(OPEN_PEDALS, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&s, KEYS(OPEN_PEDALS, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* past Defaults and both pedals' sliders to Done */
     CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].deadzone, 5);           /* a dead zone steps up from 0 */
     CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].endstop, 95);           /* an end stop from the whole travel (0 counted as 100) down a step */
     CHECK_EQ_INT(s.port.pedal[PEDAL_BRAKE].deadzone, 15);
@@ -2235,6 +2252,7 @@ int main(void)
     test_the_input_test_looks_like_the_audio_sliders();
     test_the_fill_moves_as_configured_and_stops_at_the_end_stop();
     test_the_pedal_sliders_do_not_touch();
+    test_each_pedal_slider_has_its_own_focus();
     test_the_clean_background_and_the_title();
     test_headers_and_labels_use_the_port_ops();
     test_the_rows_stay_in_their_band();
