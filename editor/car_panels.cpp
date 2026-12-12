@@ -18,6 +18,7 @@ extern "C" {
 #include "car_photos.h"
 #include "formats/car_piece.h"
 #include "formats/car_paint.h"
+#include "duplicate.h"
 #include "library.h"
 #include "tweak.h"
 #include "trash.h"
@@ -88,6 +89,7 @@ static void workspace_row(App *a)
 static LibraryRow g_library[LIBRARY_MAX];
 static int g_library_n = 0, g_library_pick = -1, g_library_filter = 0, g_library_seen = -1000;
 static char g_library_search[64], g_library_for[APP_PATH];
+static char g_library_why[200], g_library_copy[APP_PATH];   // why the chosen row was not duplicated; the copy to choose after the next scan
 
 static void library_refresh(App *a)
 {
@@ -97,6 +99,9 @@ static void library_refresh(App *a)
     library_sort_recent(g_library, g_library_n, recent, a->recent.count);
     snprintf(g_library_for, sizeof g_library_for, "%s", a->workspace);
     g_library_pick = -1;
+    for (int i = 0; i < g_library_n; ++i)
+        if (strcmp(g_library[i].dir, g_library_copy) == 0) g_library_pick = i;
+    g_library_copy[0] = g_library_why[0] = '\0';
     library_thumbs_clear();
 }
 
@@ -236,6 +241,7 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
             ImGui::PopStyleVar();
             if (clicked) {
                 g_library_pick = i;
+                g_library_why[0] = '\0';
                 if (ImGui::IsMouseDoubleClicked(0)) library_open(a, r);
             }
             snprintf(probe, sizeof probe, "library_row_%s", r.id);
@@ -258,10 +264,22 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
         if (ImGui::Button("Open")) library_open(a, r);
         ui_probe("library_open");
         ImGui::SameLine();
+        if (r.origin != LIBRARY_ORIGIN_RETOUCH) {   // a Retouch's files are its car's or track's: there is nothing of its own to copy
+            if (ImGui::Button("Duplicate")) {
+                if (project_duplicate(r.dir, g_library_copy, sizeof g_library_copy, g_library_why, sizeof g_library_why)) g_library_for[0] = '\0';
+                else g_library_copy[0] = '\0';
+            }
+            ui_probe("library_duplicate");
+            ImGui::SameLine();
+        }
         if (ImGui::Button("Delete...")) ImGui::OpenPopup("Delete project");
         ui_probe("library_delete");
         ImGui::SameLine();
         ImGui::TextDisabled("%s", r.dir);
+        if (g_library_why[0] != '\0') {
+            ImGui::TextWrapped("Not duplicated: %s", g_library_why);
+            ui_probe("library_duplicate_why");
+        }
         library_delete_popup(a, r);
     }
 }
