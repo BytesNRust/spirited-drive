@@ -144,15 +144,16 @@ steps_after=""   # set by the targets whose own steps go on after their mark (th
 arrive=""   # the game's mark that says the walk is there, when it is not the target's screen=: a WAIT of its own after the screen opens
 # Controls Setup: a build with the hub (it names its mark controls_hub) opens the hub and the pages from its rows; the binary menu_compare walks as the previous
 # main has the three pages in a row (Keyboard, Game controller, Tune: the next-page click) and no hub, so the same target names walk it the old way. Probed in the
-# binary, never waited for: a wait on a mark that binary never logs would hang to STEP_TIMEOUT. Level-2 pages from the hub's rows. Each click's y is inside its row both with the Calibrate wheel row above (rows 18 lower) and without it, so that menu_compare walks a previous main too:
-# Keyboard keys (y 190 or 208), Keyboard hotkeys (218 or 236, the help page), Controller buttons (246 or 264), Controller tuning (274 or 292), Controller hotkeys (302 or 320). Force feedback had a row of its own (326 or 344) before it became Controller tuning's third page (the page number's right half, next_page's click, turns the page).
+# binary, never waited for: a wait on a mark that binary never logs would hang to STEP_TIMEOUT. Level-2 pages from the hub's rows. The clicks' y go by the hub the binary has, so that menu_compare walks a previous main too.
 to_controls="$to_options,$(click 80 285)"
 if grep -aq controls_hub "$bin"; then
     c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
-    c_p1="$to_controls,$(wait_for controls_hub),$(click 100 208),$(wait_for controls_keyboard),$(park)"; c_p1_final=controls_keyboard
-    # the hub's rows moved (Keyboard hotkeys joined after Keyboard keys, the Help section went): the build that names its row "Controller hotkeys" has the new rows, an older hub the old ones
-    # (Controller buttons y 228, tuning 256, Hotkey buttons 284), so menu_compare can walk the previous main as well
-    if grep -aq "Controller hotkeys" "$bin"; then y_p2=265 y_p3=293 y_p4=321 y_help=238; else y_p2=228 y_p3=256 y_p4=284 y_help=380; fi
+    c_p1_final=controls_keyboard
+    # three hubs: today's in two groups (rows Assignments, Tuning, Hotkeys: probed by the old row's name being gone), the one before it ("Controller hotkeys" named) and an older one;
+    # the older two have their y inside the row both with the Calibrate wheel row above and without it
+    if ! grep -aq "Controller assignments" "$bin"; then y_p1=125 y_p2=291 y_p3=315 y_p4=339 y_help=149
+    elif grep -aq "Controller hotkeys" "$bin"; then y_p1=208 y_p2=265 y_p3=293 y_p4=321 y_help=238; else y_p1=208 y_p2=228 y_p3=256 y_p4=284 y_help=380; fi
+    c_p1="$to_controls,$(wait_for controls_hub),$(click 100 $y_p1),$(wait_for controls_keyboard),$(park)"
     c_p2="$to_controls,$(wait_for controls_hub),$(click 100 $y_p2),$(wait_for controls_actions),$(park)"
     c_p3="$to_controls,$(wait_for controls_hub),$(click 100 $y_p3),$(wait_for controls_tune),$(park)"
     c_p4="$to_controls,$(wait_for controls_hub),$(click 100 $y_p4),$(wait_for controls_hotkeys),$(park)"   # Controller hotkeys

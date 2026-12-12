@@ -24,14 +24,14 @@ enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
 enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, PEDALS_PAGE = 4, FORCE_PAGE = 5, HOTKEY_PAGE = 6, HELP_PAGE = 7, SETUP_PAGES = 6, CALIBRATE_PAGE = 8 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the six after the hub (Controller tuning's three are TUNE, PEDALS and FORCE, the hotkey buttons the last) and the help page follows them */
 enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 4, FEEDBACK_ROWS = 3, TEST_ROW = 2, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
-/* the hub's rows (Controls Setup, level 1): the device, Test (the last button or axis moved, live), the four pages (each with its summary and a triangle) and Restore all defaults.
+/* the hub's rows (Controls Setup, level 1), in two groups. Keyboard: its keys and the race's hotkeys. Controller: the device, Test (the last button or axis moved, live),
+ * Calibrate and the three pages (each with its summary and a triangle). Then Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
-enum { HUB_DEVICE, HUB_TEST, HUB_CALIBRATE, HUB_KEYBOARD, HUB_HELP, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
-static const int HUB_Y[HUB_ROWS] = { 116, 138, 160, 190, 218, 246, 274, 302, 350 };   /* Restore all defaults a blank row below the pages */
+enum { HUB_KEYBOARD, HUB_HELP, HUB_DEVICE, HUB_TEST, HUB_CALIBRATE, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
+static const int HUB_Y[HUB_ROWS] = { 116, 140, 200, 224, 258, 282, 306, 330, 378 };   /* Calibrate apart from Test; Restore all defaults a blank row below the pages */
 /* the page each of the hub's page rows opens (0: not a page row) */
-static const int HUB_ROW_PAGE[HUB_ROWS] = { 0, 0, CALIBRATE_PAGE, KEYBOARD_PAGE, HELP_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, 0 };
-enum { HUB_TEST_Y = 138, HUB_HEADER_CONTROLLER_Y = 100, HUB_HEADER_SETUP_Y = 172, HUB_PITCH = 24, HUB_ARROW_GAP = 4,
-       HUB_CALIBRATE_SHIFT = 18 };
+static const int HUB_ROW_PAGE[HUB_ROWS] = { KEYBOARD_PAGE, HELP_PAGE, 0, 0, CALIBRATE_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, 0 };
+enum { HUB_TEST_Y = 224, HUB_HEADER_KEYBOARD_Y = 100, HUB_HEADER_CONTROLLER_Y = 184, HUB_PITCH = 24, HUB_ARROW_GAP = 4 };
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
 static const char *const SUBTITLE[SETUP_PAGES] = { "Keyboard", "Game controller", "Game controller", "Game controller", "Game controller", "Game controller" };
@@ -242,7 +242,7 @@ static int bind_rows(const Run *r) { return r->page == HOTKEY_PAGE ? hotkey_rows
 static int hub_id(const Run *r, int row) { return !r->calibrate_row && row >= HUB_CALIBRATE ? row + 1 : row; }
 static int hub_row(const Run *r, int id) { return !r->calibrate_row && id > HUB_CALIBRATE ? id - 1 : id; }
 /* with the Calibrate row the rows below it, and the "Set up" header, are that much lower */
-static int hub_shift(const Run *r, int id) { return r->calibrate_row && id > HUB_CALIBRATE ? HUB_CALIBRATE_SHIFT : 0; }
+static int hub_shift(const Run *r, int id) { return !r->calibrate_row && id > HUB_CALIBRATE ? -HUB_PITCH : 0; }   /* the rows below close up */
 
 /* the rows before Done: the keyboard's keys and Defaults, the actions and Defaults, the tuning rows and Defaults */
 static int rows(const Run *r)
@@ -498,14 +498,14 @@ static int hub_arrow_room(const ControlsMenuOps *o)
 
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const char *const LABEL[HUB_ROWS] = { "Device", "Test", "Calibrate", "Keyboard assignments", "Keyboard hotkeys", "Controller assignments", "Controller tuning", "Controller hotkeys", "Restore all defaults" };
+    static const char *const LABEL[HUB_ROWS] = { "Assignments", "Hotkeys", "Device", "Test", "Calibrate", "Assignments", "Tuning", "Hotkeys", "Restore all defaults" };
     char value[64];
     if (o->plus_header != NULL) {
+        o->plus_header(o->ctx, "Keyboard", LABEL_X, HUB_HEADER_KEYBOARD_Y, VALUE_RIGHT - LABEL_X);
         o->plus_header(o->ctx, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y, VALUE_RIGHT - LABEL_X);
-        o->plus_header(o->ctx, "Set up", LABEL_X, HUB_HEADER_SETUP_Y + hub_shift(r, HUB_ROWS), VALUE_RIGHT - LABEL_X);
     } else {
+        words(o, STYLE_RED, "Keyboard", LABEL_X, HUB_HEADER_KEYBOARD_Y);
         words(o, STYLE_RED, "Controller", LABEL_X, HUB_HEADER_CONTROLLER_Y);
-        words(o, STYLE_RED, "Set up", LABEL_X, HUB_HEADER_SETUP_Y + hub_shift(r, HUB_ROWS));
     }
     for (int shown = 0; shown < rows(r); shown++) {
         const int row = hub_id(r, shown), lit = r->selected == shown, y = row_y(r, shown);
