@@ -1,6 +1,6 @@
 /* Export original car (dep59 car editor E1): a car of the game made into a project folder of the player's own, from the player's game files. Two kinds:
  *  - one of the eight cars you drive: a car project like `tnfs-studio car new` makes (mod.ini, SIMDATA/CARFAMS and CARSPECS, car_masks/<folder>/, dash_masks/),
- *    with the car's own stem and a card that says redistributable=0 and lists the catalogue colours;
+ *    with the car's own stem and a card that lists the catalogue colours;
  *  - a traffic car or the police car, which have no PBS and cannot be driven: a masks project (project.ini with kind=masks, original/<X>.CFM kept to look at,
  *    car_masks/<folder>/), made to adjust their masks.
  * The masks are copied from the game's data/car_masks/<folder>/ with the same names and the same bytes, so a project's folder is exactly what the game's holds. A car

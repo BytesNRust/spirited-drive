@@ -23,6 +23,7 @@ cd "$work/elsewhere" || exit 1
 "$bundled" "$work/docs/my-track" --frames 2 --build >"$work/log1" 2>&1 || fail "new project build: $(cat "$work/log1")"
 cmp -s "$fam" "$work/docs/my-track/GENERIC.FAM" || fail "the new project has no copy of the art"
 grep -q '^art=GENERIC.FAM$' "$work/docs/my-track/project.ini" || fail "project.ini does not name the project's own art: $(grep art= "$work/docs/my-track/project.ini")"
+! grep -q redistributable "$work/docs/my-track/project.ini" || fail "a new project still writes redistributable="
 [ -s "$work/docs/my-track/build/my-track.zip" ] || fail "no zip was built"
 grep -q "cannot read the art" "$work/log1" && fail "the build could not read the art"
 

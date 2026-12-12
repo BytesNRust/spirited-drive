@@ -435,7 +435,7 @@ static int copy_game_file(const ExportSource *src, const char *rel, const char *
     return ok;
 }
 
-/* the card of a drivable car: what `car new` writes for the car, with the catalogue's colours and redistributable=0, checked by the game's own parser */
+/* the card of a drivable car: what `car new` writes for the car, with the catalogue's colours, checked by the game's own parser */
 static int write_card(const ExportCar *car, const char *dir, const char *abs, const char *traction, char *why, size_t why_cap)
 {
     char id[48], name[96], paints[512] = "", texts[MOD_INI_MAX_SIZE], card[MOD_INI_MAX_SIZE];
@@ -459,7 +459,7 @@ static int write_card(const ExportCar *car, const char *dir, const char *abs, co
     const char *dash = car_piece_word_of_model(car->model);
     char dash_line[32] = "";
     if (dash != NULL) snprintf(dash_line, sizeof dash_line, "dash_from=%s\n", dash);
-    const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=car\nstem=%s\nshort_name=%s\nsound_from=%s\n%sabs=%s\ntraction=%s\nredistributable=0\n%s%s", id,
+    const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=car\nstem=%s\nshort_name=%s\nsound_from=%s\n%sabs=%s\ntraction=%s\n%s%s", id,
                            name, car->file, car->file, sound, dash_line, abs, traction, paints, texts);
     ModInfo info;
     char reason[160];
@@ -603,7 +603,7 @@ static int build_masks(const ExportSource *src, const ExportCar *car, const char
     char id[48], ini[2048];
     car_export_folder_name((int)(car - CARS), id, sizeof id);
     const int n = snprintf(ini, sizeof ini,
-                           "# %s\nid=%s\nname=%s masks\nkind=masks\nmasks=%s\ncfm=original/%s\nexport_sizes=%s\nredistributable=0\n", MADE_FROM, id, car->label, folder, cfm, sizes);
+                           "# %s\nid=%s\nname=%s masks\nkind=masks\nmasks=%s\ncfm=original/%s\nexport_sizes=%s\n", MADE_FROM, id, car->label, folder, cfm, sizes);
     if (n < 0 || (size_t)n >= sizeof ini) return fail(why, why_cap, "project.ini does not fit");
     return join(path, sizeof path, dir, "project.ini") && write_file(path, (const uint8_t *)ini, (size_t)n, why, why_cap);
 }

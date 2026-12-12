@@ -33,7 +33,7 @@ for f in "$work"/out/p911/art-generated/car_masks/*_mask.png; do
 done
 cmp -s "$work/out/p911/art-generated/dash_masks/dash_mask.png" "$data/dash_masks/P911/dash_mask.png" || fail "p911's dash mask is not data/'s"
 [ -f "$work/out/p911/specs/specs.tsv" ] && [ ! -e "$work/out/wagon/specs/specs.tsv" ] || fail "specs: the 911 has them, the wagon has none"
-grep -q '^stem=WAGON$' "$work/out/wagon/mod.ini" && grep -q '^redistributable=0$' "$work/out/wagon/mod.ini" || fail "the wagon's minimal card"
+grep -q '^stem=WAGON$' "$work/out/wagon/mod.ini" && ! grep -q redistributable "$work/out/wagon/mod.ini" || fail "the wagon's minimal card"
 for stem in wagon copmust; do   # no engine of the eight to take the sound from: the game's traffic sound, so the card shows no problem
     grep -q '^sound_from=warrior$' "$work/out/$stem/mod.ini" || fail "the $stem card has no sound_from=warrior"
 done

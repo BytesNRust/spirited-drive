@@ -177,18 +177,18 @@ copy of the game's files (`gamedata/` in the player folder: `--user`, else the s
 the game has no masks for (probe) or no files for is greyed, with the reason as its tooltip. After the car, a folder is asked for and the project is made in it,
 in a folder named for the car (`p911-original`, `wagon-masks`). It is made beside as `<folder>.exporting` and renamed when whole, so a failure leaves
 nothing, and a folder that is already there is refused (a second export of the same car into the same folder changes nothing).
-- **The eight cars you drive** (a normal car project, as `tnfs-studio car new` makes one, but with the car's own stem): `mod.ini` (`redistributable=0`, the
+- **The eight cars you drive** (a normal car project, as `tnfs-studio car new` makes one, but with the car's own stem): `mod.ini` (the
   catalogue's colors as `paints=`, ABS and traction control from the PBS, a description that says the files are the game's), `SIMDATA/CARFAMS/<STEM>.CFM` and
   `.PDN`, `SIMDATA/CARSPECS/<STEM>.PBS`, `car_masks/<folder>/` and `dash_masks/<STEM>/`. It opens with the card editable, as any car does. A game stem is
   not a mod stem the game takes (`mod_validate` refuses it), so this project is for looking and for the masks, not for Build.
 - **The twelve traffic cars and the police car** (a masks project; they have no PBS, so they cannot be driven): `project.ini` (`kind=masks`, `masks=<folder>`,
-  `cfm=original/<X>.CFM`, `export_sizes=<mask>:<W>x<H> ...`, `redistributable=0`), `original/<X>.CFM` (a copy kept to look at) and `car_masks/<folder>/`. It
+  `cfm=original/<X>.CFM`, `export_sizes=<mask>:<W>x<H> ...`), `original/<X>.CFM` (a copy kept to look at) and `car_masks/<folder>/`. It
   opens with the Car window (read only: what it is) and the Masks window only; there is no card and no Save.
 
 The masks are the game's `data/car_masks/<folder>/` copied as they are (same names, same bytes, so the same 8-bit grey PNGs and sizes; the old `*.before-*_mask.png`
 copies, which the game does not read, are left out). The Masks window's **Show PSD folder** shows the folder in the Finder, and says what it maps to in the
 game's source tree (`data/car_masks/<folder>/`): the way to change a game mask is to copy the files there. Everything made this way says "Made from the game's
-files: for your own use, do not share" and has `redistributable=0`. `--export-car FOLDER --into PARENT` does it before the first frame (headless).
+files: for your own use, do not share". `--export-car FOLDER --into PARENT` does it before the first frame (headless).
 
 **Drive and In-game photo** (the Drive window, for a project of one of the game's own cars: the eight from Edit tweak, and the traffic and police ones).
 Both run the game (the one Studio found; Locate game if it is not there) on a scratch player folder made for the run (`studio-race-XXXXXX` in the temporary folder,
