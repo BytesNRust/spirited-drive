@@ -167,7 +167,8 @@ void cg_controls(void *ctx, int32_t mode)
         /* port: the hub's Device row */
         plus_devices, plus_choose, plus_device_raw,
         /* port: the page indicator's count at the CD buttons' size */
-        { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled } };
+        { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled },
+        glue_own_lever };
     controls_menu(&st, mode, &ops);
     controls_in();
 }

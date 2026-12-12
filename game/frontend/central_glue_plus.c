@@ -1,4 +1,5 @@
 /* The Control Central glue's plus text and own panel: the port's text and dark panels over the original menus' art (central_glue.c's fifth part). */
+#include "game/frontend/lever_art.h"
 #include "game/frontend/ui_kit.h"
 #include "game/frontend/own_cover.h"
 #include "game/frontend/central_glue_private.h"
@@ -122,6 +123,33 @@ int32_t cg_own_bgnd_shape(void *ctx, const uint8_t pixels[640 * 480], const uint
     text_build_styles_from(own_palette);
     ea_blit_own(own_shape);
     (void)palette;
+    return 1;
+}
+
+/* the gear lever for the controls' Calibrate page: read once per palette (the CD's knob and gate in the colours showing), put together and
+ * blitted each time the stick moves */
+int32_t glue_own_lever(void *ctx, int32_t x, int32_t y)
+{
+    (void)ctx;
+    typedef struct Lever {
+        uint8_t palette[768], gate[LEVER_W * LEVER_H], knob[LEVER_KNOB * LEVER_KNOB], frame[LEVER_W * LEVER_H];
+        uint8_t shape[CONFIG_BGND_SHAPE_HEADER + LEVER_W * LEVER_H];
+    } Lever;
+    static Lever *lever;
+    own_follow();
+    if (own_shape == NULL) return 0;
+    if (lever == NULL || memcmp(lever->palette, own_palette, sizeof lever->palette) != 0) {
+        if (lever == NULL && (lever = malloc(sizeof *lever)) == NULL) return 0;
+        if (!lever_art_load(resource_load_art, own_palette, lever->gate, lever->knob)) {
+            free(lever);
+            lever = NULL;
+            return 0;
+        }
+        memcpy(lever->palette, own_palette, sizeof lever->palette);
+    }
+    lever_art_frame(lever->gate, lever->knob, x, y, lever->frame);
+    if (config_bgnd_shape(lever->frame, 0, 0, LEVER_W, LEVER_H, lever->shape) == 0) return 0;
+    ea_blit_own(lever->shape);
     return 1;
 }
 

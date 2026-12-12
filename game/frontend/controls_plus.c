@@ -185,7 +185,7 @@ typedef struct Run {
     int restomod;         /* ControlsPlus's: the mode, for the help page's keys */
     int key_defaults[PKEY_COUNT];   /* config.dat's keys (the exe's page 1), what the keyboard has until it is the player's */
     const char *notice;      /* a key refused in the capture, shown in the row */
-    int wheel;               /* the device now is one the Calibrate row can measure */
+    int cal_kind;            /* what the Calibrate page can show of the device now (controls_calibrate.h's CAL_*) */
     int three;               /* kept for the callers' state; the hub is the first level either way */
     int calibrate_row;       /* ControlsPlus's */
     CalPage cal;             /* the Calibrate page's */
@@ -379,8 +379,8 @@ static void poll_test(Run *r, const ControlsMenuOps *o)
         if (have) r->test_rest = now, r->gamepad = now.gamepad;
     }
     r->pad_down = 0;
-    const int wheel = have && calibrate_wheel(&now);
-    if (wheel != r->wheel) r->wheel = wheel, r->redraw = 1;
+    const int kind = have ? calibrate_kind(&now, o) : CAL_NONE;
+    if (kind != r->cal_kind) r->cal_kind = kind, r->redraw = 1;
     if (!have) return;
     for (int i = 0; i < now.buttons && i < (int)(sizeof now.button / sizeof now.button[0]); i++)
         if (now.button[i]) r->pad_down = 1;
@@ -478,7 +478,7 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
     for (int shown = 0; shown < rows(r); shown++) {
         const int row = hub_id(r, shown), lit = r->selected == shown, y = row_y(r, shown);
-        const int dim = row == HUB_CALIBRATE && !r->wheel;   /* only a wheel or pedals have anything to measure */
+        const int dim = row == HUB_CALIBRATE && r->cal_kind == CAL_NONE;   /* nothing to measure or to show */
         words(o, dim ? STYLE_DIM : lit ? STYLE_YELLOW : STYLE_CREAM, LABEL[row], LABEL_X, y);
         if (row == HUB_DEVICE) {
             const int good = device_text(st, o, value, sizeof value);
@@ -574,10 +574,11 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     if (clean) o->plus_bgnd_shape(o->ctx, r->bgnd->pixels, r->bgnd->palette);
     else o->blit_own(o->ctx, o->shape(o->ctx, r->bank, "bgnd"));
     const int page = r->page - KEYBOARD_PAGE;
+    int full = 0;   /* a picture over the whole screen, with its own title */
     if (r->page == HUB_PAGE) {
         draw_hub(r, st, o);
     } else if (r->page == CALIBRATE_PAGE) {
-        calibrate_draw(&r->cal, o, r->bgnd->palette);
+        full = calibrate_draw(&r->cal, o, r->bgnd->palette);
     } else if (r->page == HELP_PAGE) {
         static const char HEADER_TEXT[] = "In a race: fixed keys";
         if (o->plus_header != NULL) o->plus_header(o->ctx, HEADER_TEXT, LABEL_X, HOTKEY_HEADER_Y, VALUE_RIGHT - LABEL_X);
@@ -595,9 +596,11 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
         for (int row = 0; row < rows(r); row++) draw_row(r, st, o, row);
         if (r->page == TUNE_PAGE) draw_bars(r, o);
     }
-    if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
-    else words(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
-    if (r->page != HUB_PAGE && r->page != HELP_PAGE) {
+    if (!full) {
+        if (o->plus_title != NULL) o->plus_title(o->ctx, TITLE, TITLE_X, TITLE_Y);
+        else words(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
+    }
+    if (!full && r->page != HUB_PAGE && r->page != HELP_PAGE) {
         const char *const device = r->page == CALIBRATE_PAGE ? SUBTITLE[ACTION_PAGE - KEYBOARD_PAGE] : SUBTITLE[r->page - KEYBOARD_PAGE];
         const int device_x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, device);
         if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, device, device_x, SUBTITLE_Y);
@@ -747,7 +750,7 @@ static void enter_page(Run *r, int page, const ControlsMenuState *st, const Cont
     r->selected = 0;
     r->redraw = 1;
     r->fade = 1;
-    if (page == CALIBRATE_PAGE) calibrate_start(&r->cal);
+    if (page == CALIBRATE_PAGE) calibrate_start(&r->cal), r->cal.lever = r->cal_kind == CAL_LEVER;
     move_to(r, 0, o);
 }
 
@@ -809,7 +812,7 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         else if (r->selected == cancel_row(r)) cancel(r, st, o);
         else if (r->page == HUB_PAGE) {
             const int id = hub_id(r, r->selected);
-            if (id == HUB_TEST || (id == HUB_CALIBRATE && !r->wheel)) {}   /* only a line to read, or nothing to measure */
+            if (id == HUB_TEST || (id == HUB_CALIBRATE && r->cal_kind == CAL_NONE)) {}   /* only a line to read, or nothing to measure */
             else if (id == HUB_RESTORE) restore_all(r, st);
             else if (id == HUB_DEVICE) step_device(r, 1, st, o);
             else enter_page(r, HUB_ROW_PAGE[id], st, o);
@@ -913,7 +916,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
               .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0, .restomod = st->plus->restomod != 0, .calibrate_row = st->plus->calibrate_row != 0 };
     snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
-    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.test_have = 1, r.test_rest = pad, r.wheel = calibrate_wheel(&pad);
+    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.test_have = 1, r.test_rest = pad, r.cal_kind = calibrate_kind(&pad, o);
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {

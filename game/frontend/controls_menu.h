@@ -106,6 +106,9 @@ typedef struct ControlsMenuOps {
     int32_t (*plus_device_raw)(void *ctx, int32_t index, RawPad *out);
     /* port: the page indicator's count at the CD buttons' size (page_arrows.h); all NULL keeps it at 1/1 */
     PageNavText plus_nav_text;
+    /* port: the Calibrate page's gear lever for a gamepad (lever_art.h): the CD's picture over the whole screen, the knob's top left at (x, y), in
+     * the configuration background's colours; 0 when it is not there. NULL: the Calibrate row is for wheels only */
+    int32_t (*plus_lever)(void *ctx, int32_t x, int32_t y);
 } ControlsMenuOps;
 
 /* port: the bindings the added pages edit */

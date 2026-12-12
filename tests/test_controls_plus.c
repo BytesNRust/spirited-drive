@@ -45,6 +45,8 @@ typedef struct Fake {
     int deadline_next;
     Text drawn[256];
     int drawn_count;
+    int lever;               /* 1: the screen has the gear lever's art (plus_lever) */
+    int levers, lever_x, lever_y;   /* plus_lever calls and where the knob was last put */
     int panels;              /* plus_panel calls: none on the pages (no panel, no red frame) */
     int composed;            /* plus_bgnd calls: the clean background is composed */
     int put;                 /* plus_bgnd_shape calls: the clean background is put on the screen */
@@ -190,6 +192,12 @@ static void f_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32
     (void)rgb, (void)x0, (void)y0, (void)x1, (void)y1, (void)framed;
     f->panels++;
 }
+static int32_t f_lever(void *ctx, int32_t x, int32_t y)
+{
+    Fake *f = ctx;
+    f->levers++, f->lever_x = x, f->lever_y = y;
+    return 1;
+}
 static int32_t f_bgnd(void *ctx, uint8_t pixels[CONTROLS_BGND_W * CONTROLS_BGND_H], uint8_t palette[768])
 {
     Fake *f = ctx;
@@ -274,6 +282,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
         .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
         .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow };
+    if (f->lever) o.plus_lever = f_lever;
     return o;
 }
 
@@ -1806,6 +1815,30 @@ static void test_calibrate_with_no_device_in_use_among_several_stores_nothing(vo
     CHECK(r.port.pad_guid[0] == '\0' && r.port.cal_guid[0] == '\0');
 }
 
+/* a gamepad's stick moves the knob of the CD's gear lever picture; nothing is measured */
+static void test_calibrate_on_a_gamepad_moves_the_lever_with_the_stick(void)
+{
+    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 1, .hub_pads = 1 } };
+    RawPad corner = with_axis(0, 32767);
+    corner.axis[1] = -32768;
+    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), corner));
+    CHECK(drawn_as(&r.fake, "Calibrate")->style != 4);
+    CHECK(!shown(&r.fake, "Turn the wheel lock to lock."));
+    CHECK(r.fake.levers > 0);
+    CHECK_EQ_INT(r.fake.lever_x, 365);
+    CHECK_EQ_INT(r.fake.lever_y, 128);
+    CHECK_EQ_INT(r.port.cal_set, 0);
+}
+
+static void test_a_gamepad_button_leaves_the_lever_and_stores_nothing(void)
+{
+    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 1, .hub_pads = 1 } };
+    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), with_button(0), idle()));
+    CHECK(shown(&r.fake, "Keyboard keys"));   /* back on the hub */
+    CHECK_EQ_INT(r.port.cal_set, 0);
+    CHECK(r.port.pad_guid[0] == '\0');
+}
+
 static void test_calibrate_stores_what_the_wheel_did_when_a_button_is_released(void)
 {
     Run r = { .port = port_controls_defaults() };
@@ -1888,6 +1921,8 @@ int main(void)
     test_calibrate_is_dim_and_inert_on_a_gamepad();
     test_calibrate_with_the_chosen_wheel_absent_stores_for_the_one_in_use();
     test_calibrate_with_no_device_in_use_among_several_stores_nothing();
+    test_calibrate_on_a_gamepad_moves_the_lever_with_the_stick();
+    test_a_gamepad_button_leaves_the_lever_and_stores_nothing();
     test_calibrate_stores_what_the_wheel_did_when_a_button_is_released();
     test_escape_discards_the_calibration();
     test_done_by_enter_stores();
