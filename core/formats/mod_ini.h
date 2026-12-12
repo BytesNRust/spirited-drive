@@ -135,4 +135,7 @@ int mod_ini_licence_listed(const char *licence);
 /* 1 when `id` is a usable mod id (the rule above) */
 int mod_ini_id_ok(const char *id);
 
+/* 0 when the `n` bytes are not UTF-8, or hold a control character or a bidirectional mark: what a card's value (and the catalogue's) refuses. */
+int mod_ini_text_clean(const unsigned char *s, size_t n);
+
 #endif

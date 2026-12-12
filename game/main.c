@@ -15,8 +15,8 @@
  *                                          (--car takes a number, or in Restomod an added car's id: docs/modding.md)
  *   tnfs --replay FILE.RPL|FILE.RPX        play a replay back in the drive (development); a .RPX needs its added cars' mods
  *   tnfs --movie FILE.TGV                  play a TGV movie in the menus' window (development)
- *   tnfs [--user DIR] --install FILE.zip | --uninstall ID | --mods-list
- *                                          install, update or uninstall a mod, or list them (game/sys/mod_commands.h)
+ *   tnfs [--user DIR] --install FILE.zip | --check-mod FILE.zip | --uninstall ID | --mods-list
+ *                                          install, check, update or uninstall a mod, or list them (game/sys/mod_commands.h)
  *   tnfs --mods-format                     the mod formats this game reads, "MIN MAX" (formats/mod_ini.h) */
 #include "game/platform/sdl3/win_console.h"
 #include "game/frontend/fullscreen_toggle.h"
@@ -101,6 +101,7 @@ typedef struct {
     int net_host_count;
     const char *car_text;   /* --car as given: a number, or an added car's id (resolved after the mods start, resolve_car) */
     const char *install;     /* --install FILE.zip */
+    const char *check_mod;   /* --check-mod FILE.zip */
     const char *uninstall;   /* --uninstall ID */
     int mods_list;           /* --mods-list */
     int mods_format;         /* --mods-format */
@@ -118,7 +119,7 @@ typedef struct {
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
               "       %s [--data DIR] --movie FILE.TGV\n" \
-              "       %s [--user DIR] --install FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
+              "       %s [--user DIR] --install FILE.zip | --check-mod FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
               "       %s --update-check | --help\n"
 #define USAGE_NAMES(program) program, program, program, program, program, program, program
 
@@ -132,7 +133,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -162,6 +163,8 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->replay = argv[++i];
         } else if (strcmp(argv[i], "--install") == 0 && has_value) {
             opt->install = argv[++i];
+        } else if (strcmp(argv[i], "--check-mod") == 0 && has_value) {
+            opt->check_mod = argv[++i];
         } else if (strcmp(argv[i], "--uninstall") == 0 && has_value) {
             opt->uninstall = argv[++i];
         } else if (strcmp(argv[i], "--mods-list") == 0) {
@@ -543,18 +546,19 @@ int main(int argc, char **argv)
     port_settings_set_display_probe(platform_desktop_size);   /* the profiles' widescreen is the display's own shape */
     set_stats_sender();
     platform_set_user_dir(opt.user);   /* port: before the log opens in it */
-    port_log_set_command_run(opt.update_check || opt.install != NULL || opt.uninstall != NULL || opt.mods_list);   /* no window: the game's runs stay as they are */
+    port_log_set_command_run(opt.update_check || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list);   /* no window: the game's runs stay as they are */
     platform_open_log(opt.mods);   /* before anything can stop the run: the report of a run with no game data is in spirited-drive.log too */
     if (opt.mods != NULL && opt.user == NULL) {   /* port: a run with --mods but no --user writes to the player's own folder (settings, records, log): say which, so a test run does not surprise */
         char user[1200];
         if (platform_user_dir(user, sizeof user)) fprintf(stderr, "user folder: %s (--user DIR uses another)\n", user);
     }
     if (opt.update_check) return update_check_command();
-    if (opt.install != NULL || opt.uninstall != NULL || opt.mods_list) {   /* port (dep59 step 2): the installed mods, no window nor game data */
-        port_old_files_migrate();
+    if (opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list) {   /* port (dep59 step 2): the installed mods, no window nor game data */
+        if (opt.check_mod == NULL) port_old_files_migrate();
         char copy[1024], cd[1200];
         int has_copy = 0;
-        if (opt.install != NULL && find_data_root(&opt, copy, sizeof copy, &has_copy, cd, sizeof cd) != DATA_ROOT_NEEDS_SETUP) mod_store_set_cd(cd);
+        if ((opt.install != NULL || opt.check_mod != NULL) && find_data_root(&opt, copy, sizeof copy, &has_copy, cd, sizeof cd) != DATA_ROOT_NEEDS_SETUP) mod_store_set_cd(cd);
+        if (opt.check_mod != NULL) return mod_commands_check(opt.check_mod);
         return opt.install != NULL ? mod_commands_install(opt.install) : opt.uninstall != NULL ? mod_commands_uninstall(opt.uninstall)
                                                                                                 : mod_commands_list();
     }

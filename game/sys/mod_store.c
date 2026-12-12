@@ -229,6 +229,36 @@ static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
     return copy;
 }
 
+/* the zip at `path`, made whole when it is a format 2 one, and checked: 1 and `*zip` (free it) and `c` (mod_check_free it) */
+static int checked(const char *path, uint8_t **zip, size_t *size, ModCheck *c, char *why, size_t why_cap)
+{
+    *zip = read_zip(path, size, why, why_cap);
+    if (*zip == NULL) return 0;
+    uint8_t *made = NULL;   /* a format 2 mod: the zip with its CD files made and patched in */
+    size_t made_size = 0;
+    int ok = mod_expand(*zip, *size, cd_dir[0] != '\0' ? cd_read : NULL, NULL, &made, &made_size, why, why_cap);
+    if (ok && made != NULL) {
+        free(*zip);
+        *zip = made;
+        *size = made_size;
+    }
+    ok = ok && mod_check_zip(*zip, *size, c, why, why_cap);
+    if (!ok) free(*zip), *zip = NULL;
+    return ok;
+}
+
+int mod_store_check(const char *zip_path, ModInfo *info_out, char *why, size_t why_cap)
+{
+    size_t size = 0;
+    uint8_t *zip = NULL;
+    ModCheck c;
+    if (!checked(zip_path, &zip, &size, &c, why, why_cap)) return 0;
+    *info_out = c.info;
+    mod_check_free(&c);
+    free(zip);
+    return 1;
+}
+
 int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                               size_t why_cap)
 {
@@ -236,18 +266,9 @@ int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old
     if (old_out != NULL && old_cap > 0) old_out[0] = '\0';
     if (outcome != NULL) *outcome = MOD_STORE_NEW;
     size_t size = 0;
-    uint8_t *zip = read_zip(zip_path, &size, why, why_cap);
-    if (zip == NULL) return 0;
-    uint8_t *made = NULL;   /* a format 2 mod: the zip with its CD files made and patched in */
-    size_t made_size = 0;
-    if (!mod_expand(zip, size, cd_dir[0] != '\0' ? cd_read : NULL, NULL, &made, &made_size, why, why_cap)) return free(zip), 0;
-    if (made != NULL) {
-        free(zip);
-        zip = made;
-        size = made_size;
-    }
+    uint8_t *zip = NULL;
     ModCheck c;
-    if (!mod_check_zip(zip, size, &c, why, why_cap)) return free(zip), 0;
+    if (!checked(zip_path, &zip, &size, &c, why, why_cap)) return 0;
     ModInfo installed;
     int has_card = 0;
     ModInstallPlan p = { 0 };

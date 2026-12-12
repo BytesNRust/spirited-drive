@@ -35,6 +35,10 @@ int mod_store_install(const char *zip_path, ModInfo *info_out, char *old_out, si
  * version again with other files (the author did not raise version=; checked on the files the zip has, a file only the folder had is not seen) */
 typedef enum { MOD_STORE_NEW, MOD_STORE_UPDATED, MOD_STORE_SAME, MOD_STORE_SAME_CHANGED } ModStoreOutcome;
 /* mod_store_install, and in `outcome` (NULL: not wanted) which of the four it was */
+/* 1 and the card in `info_out` when the zip at `zip_path` is a mod this game would install (made whole first when format 2, with the CD of
+ * mod_store_set_cd); 0 with the reason in `why`. Nothing is written. */
+int mod_store_check(const char *zip_path, ModInfo *info_out, char *why, size_t why_cap);
+
 int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                               size_t why_cap);
 int mod_store_uninstall(const char *id, char *why, size_t why_cap);

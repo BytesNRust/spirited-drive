@@ -1,0 +1,82 @@
+# The catalogue's index
+
+The catalogue is a list of mods to download. It is two files: `index.txt`, the list, and `index.sig`, its signature. This page is their format; the game's reader is `core/catalogue/`.
+
+## `index.txt`
+
+A UTF-8 text file of up to 1 MB. Each line is `key=value` (spaces round both are trimmed; CR LF or LF), blank, a comment starting with `#`, or the opening of a section.
+
+The header comes first:
+
+| Key | Value |
+|---|---|
+| `format` | `1`, the format of this page |
+| `serial` | a whole number from 1, one more at each publish; a reader that has seen a higher one refuses the file |
+| `date` | the day of the publish, `YYYY-MM-DD` |
+
+Then one `[entry]` section per mod, up to 2000, each `id` once:
+
+| Key | Value |
+|---|---|
+| `id`, `name`, `version`, `author` | as in the zip's `mod.ini` ([mod format](mod-format.md)), with its limits |
+| `type` | `tweak`, `car` or `track` |
+| `format` | the zip's `format=`, 1 when not given. A game that reads less says the mod needs a newer one |
+| `licence` | the licence's identifier, up to 32 of `A-Z a-z 0-9 . _ - +`. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` and `GPL-3.0-or-later` |
+| `description` | optional, up to 400 bytes |
+| `requires_cd` | optional, `yes` or `no` (when not given): whether installing needs the files of the original CD |
+| `url` | the zip's download |
+| `size` | the zip's bytes, from 1 to 256 MB |
+| `sha256` | the zip's SHA-256, 64 lower-case hex digits |
+| `thumb_url`, `thumb_size`, `thumb_sha256` | optional, all three or none: a picture of up to 256 KB |
+
+And one `[withdrawn]` section per piece taken down, up to 500:
+
+| Key | Value |
+|---|---|
+| `id` | the mod's |
+| `sha256` | of the zip taken down |
+| `reason` | why, up to 200 bytes |
+
+A URL is up to 200 characters, starts with `https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/` and then holds exactly `<release tag>/<file name>`, each of `A-Z a-z 0-9 . _ -` and neither `.` nor `..`.
+
+A value holds no control character and no bidirectional mark. A key the reader does not know is left for a later version. A key given twice, an unknown section or a bad value refuses the whole file.
+
+```
+format=1
+serial=7
+date=2027-01-05
+
+[entry]
+id=coastal-plus
+name=Coastal Plus
+type=track
+version=1.0
+format=2
+author=BytesNRust
+licence=CC-BY-4.0
+description=The coast road, longer.
+requires_cd=yes
+url=https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/coastal-plus-1.0/coastal-plus-1.0.zip
+size=1234567
+sha256=abababababababababababababababababababababababababababababababab
+```
+
+## `index.sig`
+
+76 bytes:
+
+| Bytes | What |
+|---|---|
+| 4 | `SDS1` |
+| 8 | the key id: the first 8 bytes of the SHA-256 of the raw 32-byte public key |
+| 64 | the Ed25519 signature (RFC 8032, SHA-512) of the exact bytes of `index.txt` |
+
+The public keys are built into the program: the active one and a spare kept offline. A file whose signature does not check is not read.
+
+To sign with an Ed25519 key in `key.pem`:
+
+```
+openssl pkey -in key.pem -pubout -outform DER | tail -c 32 > key.pub
+openssl pkeyutl -sign -rawin -inkey key.pem -in index.txt -out raw.sig
+{ printf SDS1; openssl dgst -sha256 -binary key.pub | head -c 8; cat raw.sig; } > index.sig
+```

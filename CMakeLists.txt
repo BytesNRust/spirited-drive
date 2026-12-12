@@ -118,6 +118,10 @@ else()
     endif()
 endif()
 
+# the encrypted games' primitives and the Ed25519 of the catalogue's index, vendored unmodified (third_party/README.md): no warning flags of ours
+add_library(monocypher STATIC third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c)
+target_include_directories(monocypher PUBLIC third_party/monocypher)
+
 # Platform-independent game code: file formats today, recovered game logic later.
 add_library(tnfs_core STATIC
     core/formats/bnk.c
@@ -181,6 +185,8 @@ add_library(tnfs_core STATIC
     core/formats/tri.c
     core/update/update_check.c
     core/update/usage.c
+    core/catalogue/catalogue_index.c
+    core/catalogue/catalogue_sig.c
     core/iso/iso9660.c
     core/formats/tri_exchange.c
     core/formats/track_gen.c
@@ -244,6 +250,7 @@ add_library(tnfs_core STATIC
     core/formats/qfs_refpack.c
 )
 target_include_directories(tnfs_core PUBLIC core)
+target_link_libraries(tnfs_core PUBLIC monocypher)
 if(UNIX)
     target_link_libraries(tnfs_core PUBLIC m)   # track_gen
 endif()
@@ -777,9 +784,6 @@ if(NOT TNFS_RELEASE)
     target_compile_definitions(tnfs_game_logic PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # car_mask.c: the source tree's data/car_masks
 endif()
 target_link_libraries(tnfs_game_logic PUBLIC tnfs_core)
-add_library(monocypher STATIC third_party/monocypher/monocypher.c)   # the encrypted games' primitives, vendored unmodified (third_party/README.md): no warning flags of ours
-target_include_directories(tnfs_game_logic PUBLIC third_party/monocypher)
-target_link_libraries(tnfs_game_logic PUBLIC monocypher)
 target_sources(tnfs_game_logic PRIVATE game/exe/exe_tables_store.c)   # the exe's tables live here, filled at start-up (game/exe/exe_tables.h)
 target_compile_options(tnfs_game_logic PRIVATE ${TNFS_WARNINGS})
 # The recovered game code keeps the original's 32-bit wraparound arithmetic.
@@ -1691,6 +1695,13 @@ if(NOT EMSCRIPTEN)
     add_test(NAME release_assets COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_assets.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the release workflows and the Windows packer agree on the files one release offers
     add_test(NAME update_test_untagged COMMAND sh ${CMAKE_SOURCE_DIR}/tests/update_test_untagged.sh ${CMAKE_SOURCE_DIR})   # the update test jobs drop the tags at HEAD before configuring: main's tip is a tag after a release, which the guard refuses
     set_tests_properties(update_test_untagged PROPERTIES SKIP_RETURN_CODE 77)   # skips (77) only without git
+    foreach(name catalogue_index catalogue_sig)
+        add_executable(test_${name} tests/test_${name}.c)
+        target_link_libraries(test_${name} PRIVATE tnfs_core)
+        target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
+    endforeach()
+    add_test(NAME catalogue_index COMMAND test_catalogue_index)
+    add_test(NAME catalogue_sig COMMAND test_catalogue_sig ${CMAKE_SOURCE_DIR}/tests/catalogue)   # the index's signature, as openssl makes it
     add_executable(psd_masks_check tests/psd_masks_check.c)   # not a test: our PSDs against data/car_masks and data/dash_masks (psd_masks_check <art/tnfs-masks> <data>)
     target_link_libraries(psd_masks_check PRIVATE tnfs_core)
     target_compile_options(psd_masks_check PRIVATE ${TNFS_WARNINGS})
@@ -2970,6 +2981,9 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_mod_store PRIVATE ${TNFS_WARNINGS})
     add_test(NAME mod_store COMMAND test_mod_store $<TARGET_FILE:tnfs>)
+    if(NOT WIN32 AND NOT EMSCRIPTEN)
+        add_test(NAME check_mod COMMAND sh ${CMAKE_SOURCE_DIR}/tests/check_mod.sh $<TARGET_FILE:tnfs> ${Python3_EXECUTABLE})   # --check-mod, what the catalogue's intake runs
+    endif()
     add_test(NAME mods_format COMMAND tnfs --user ${CMAKE_BINARY_DIR}/mods_format_user --mods-format)   # what Studio and a launcher ask a game binary
     set_tests_properties(mods_format PROPERTIES PASS_REGULAR_EXPRESSION "(^|\n)1 2\n" TIMEOUT 60)
     add_executable(test_car_pieces tests/test_car_pieces.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
