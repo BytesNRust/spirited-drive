@@ -93,6 +93,7 @@ static uint8_t *arena_zeroed(size_t n)
 static SprayV4Stats stats;   /* the frame's, cleared by draw_frame */
 
 SprayV4 *spray_v4_state(void) { return &state; }
+const uint8_t *spray_v4_draw_table(int kind, int level) { return tables[kind][level]; }
 const SprayV4Stats *spray_v4_stats(void) { return &stats; }
 
 /* the sprite's column or row (0..SPRAY_V4_ART_SIZE - 1) at the unit-square coordinate u in -1..1 (nearest, on the texel centres: the dither hides the step), or -1 outside */
@@ -116,28 +117,32 @@ static int cell_lin(float u, int flip, int *frac)
     return c;
 }
 
+static int kinds_made;   /* by the last tables_set */
+
 static void tables_set(const uint8_t rgb[SPRAY_V4_KINDS][3])
 {
+    kinds_made = 0;
     uint8_t want[KINDS][3];
     memcpy(want, rgb, sizeof want[0] * SPRAY_V4_KINDS), memcpy(want[GLINT], rgb[SPRAY_V4_DUST], 3);
     if (tables_made && memcmp(made_palette, H.palette, sizeof made_palette) == 0 && memcmp(made_rgb, want, sizeof want) == 0) return;
-    uint8_t changed[256];   /* the same colours asked and only a few entries moved (a brake lamp's flip): the tables are patched, not searched again (same tables) */
+    uint8_t changed[256];   /* each kind on its own: a kind whose colour is the same and only a few entries moved (a brake lamp's flip) is patched, not searched again (same tables); the others are not touched */
     int moved = 0;
     for (int i = 0; i < 256; i++) moved += (changed[i] = memcmp(made_palette + 3 * i, H.palette + 3 * i, 3) != 0);
-    if (tables_made && memcmp(made_rgb, want, sizeof want) == 0 && moved <= 8) {
-        for (int kind = 0; kind < KINDS; kind++)
-            for (int k = 1; k <= LEVELS; k++) spray_tint_table_patch(H.palette, made_rgb[kind], k * 100 / LOOKS[kind].per, changed, tables[kind][k]);
-        memcpy(made_palette, H.palette, sizeof made_palette);
-        return;
-    }
-    memcpy(made_palette, H.palette, sizeof made_palette), memcpy(made_rgb, want, sizeof want);
     for (int i = 0; i < 256; i++) identity[i] = (uint8_t)i;
     for (int kind = 0; kind < KINDS; kind++) {
+        if (tables_made && moved <= 8 && memcmp(made_rgb[kind], want[kind], sizeof want[kind]) == 0) {
+            if (moved != 0)
+                for (int k = 1; k <= LEVELS; k++) spray_tint_table_patch(H.palette, made_rgb[kind], k * 100 / LOOKS[kind].per, changed, tables[kind][k]);
+            continue;
+        }
+        memcpy(made_rgb[kind], want[kind], sizeof want[kind]);
         memcpy(tables[kind][0], identity, 256);
         for (int k = 1; k <= LEVELS; k++) spray_tint_table(H.palette, made_rgb[kind], k * 100 / LOOKS[kind].per, tables[kind][k]);
         for (int i = 0; i < 256; i++) rows[kind][i] = tables[kind][0];
         for (int k = 0; k <= LEVELS; k++) rows[kind][k] = tables[kind][k];
+        kinds_made++;
     }
+    memcpy(made_palette, H.palette, sizeof made_palette);
     tables_made = 1;
 }
 
@@ -156,7 +161,7 @@ void spray_v4_draw_frame(const SprayV4Host *host, const uint8_t rgb[SPRAY_V4_KIN
     chunk_count = 0;
     budgets[active].last_cells = stats.cells;   /* the frame before's, whichever target it was for */
     active = host->mirror != 0;
-    stats = (SprayV4Stats){ 0 };
+    stats = (SprayV4Stats){ .tables_made = kinds_made };
     map_w = H.target->clip_right - H.target->clip_left, map_h = H.target->clip_bottom - H.target->clip_top;
     if (map_w <= 0 || map_h <= 0) { map_w = map_h = 0; return; }
     if ((size_t)map_h > row_cap || (size_t)map_w + 8 > now_cap) {
