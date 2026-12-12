@@ -61,6 +61,12 @@ rm -f "$kit/build/"*.zip
 out=$(run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,zip-wait,ui-click:zip_write,zip-wait 2>&1) || fail "Deliver > Zip in the window: $out"
 ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip and Write zip: $out"
 
+# each kind of "From" has its own "(?)", which says what the zip does with such a file
+out=$(run --window 1280x800 --frames 10 "$kit" --steps zip-ask,print-zip,ui-tip:zip_from_own,ui-tip:zip_from_cd,ui-tip:zip_from_patched 2>&1) || fail "the \"(?)\" of the table: $out"
+echo "$out" | grep -q '^ui tip: zip_from_own: Your own file' || fail "no help on a file of your own: $(echo "$out" | grep '^ui tip')"
+echo "$out" | grep -q '^ui tip: zip_from_cd: The CD.s file, unchanged' || fail "no help on a CD file as it is: $(echo "$out" | grep '^ui tip')"
+echo "$out" | grep -q '^ui tip: zip_from_patched: Made from the CD.s file' || fail "no help on a changed CD file: $(echo "$out" | grep '^ui tip')"
+
 # the version and the release notes, asked in the dialog: the card's version at first, the next one once that version has a zip to share
 rm -f "$kit/build/"*.zip
 was=$(sed -n 's/^version=//p' "$kit/mod.ini")
@@ -88,6 +94,8 @@ rm -f "$kit/build/"*.zip
 out=$(CD="$work/part" run --frames 10 "$kit" --steps zip-ask,print-zip,zip-write 2>&1) || fail "Zip with a CD that lacks a file: $out"
 echo "$out" | grep -q '^zip file: SIMDATA/CARSPECS/CARSUPRA.PBS missing ' || fail "the missing CD file is not named: $(echo "$out" | grep '^zip')"
 echo "$out" | grep -q '^zip-write: .*not on the CD' || fail "Write zip was not refused: $out"
+out=$(CD="$work/part" run --window 1280x800 --frames 10 "$kit" --steps zip-ask,ui-tip:zip_from_missing 2>&1) || fail "the \"(?)\" of a missing file: $out"
+echo "$out" | grep -q '^ui tip: zip_from_missing: The car starts from this file' || fail "no help on a missing CD file: $(echo "$out" | grep '^ui tip')"
 ls "$kit/build/"*.zip >/dev/null 2>&1 && fail "a zip was written with a CD file missing"
 
 [ "$failures" = 0 ] || exit 1

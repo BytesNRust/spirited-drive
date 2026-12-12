@@ -428,6 +428,8 @@ Three commands take you from "a car based on the Viper" to a zip the game instal
 - `validate` on a folder with a `mod.ini` reads the card (a card it cannot read is an error) and checks a car piece exactly as the game does before it lets the car race, plus what the race looks up in the model and the original executable's limits for the rest. On a `.zip` it makes the installation's own check first. `--port-only` turns errors into warnings, as for any file.
 - `mod pack` checks the folder as `validate` does and writes the zip only if it passes: `mod.ini` first, the rest by name, nothing compressed, so the same folder always gives the same zip. A file the game does not install (a `.docx`, an `.exe`) stops it and is named; what macOS and Windows add on their own (`.DS_Store`, `Thumbs.db`) is left out. An existing zip is kept unless `--force`.
 
+A car made this way starts as a copy of a car of the CD, so the zip of `mod pack` holds files of your CD: keep it for yourself. To share a car, use the Studio's Deliver > Zip, whose zip leaves the CD's bytes out ([what the Studio's zips hold](modding/mod-format.md#what-the-studios-zips-hold)).
+
 To race it before packing: `tnfs --mods mycar --drive TR1 --car my-car` in Restomod.
 
 To change the car, edit its files with `tnfs-studio unpack` and `tnfs-studio pack` (the textures as PNG, the specs and the PDN as text), then `validate` again. `pack` keeps the template's vertex, uv and polygon counts; a model of your own goes in with `car import` (Importing a model, below).

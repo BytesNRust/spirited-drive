@@ -72,8 +72,6 @@ typedef enum {
     APP_ACT_OPEN_AT,   /* the same for Open */
     APP_ACT_OPEN_CAR,  /* a car's folder is asked for (its kit's folder) */
     APP_ACT_OPEN_CAR_AT, /* the folder that dialog gave, in the path */
-    APP_ACT_EXPORT_PICK, /* a folder to make the exported car's project in is asked for (main.c's dialog); the car is a->export_pick */
-    APP_ACT_EXPORT_AT,   /* the folder that dialog gave, in the path: the project is made in it and opened */
     APP_ACT_OPEN_LIGHT,  /* the Track light window on the light folder a->light_dir */
     APP_ACT_LIGHT_PICK,  /* a light folder is asked for (main.c's dialog), from the Track light window's Choose... */
     APP_ACT_LIGHT_AT,    /* the folder that dialog gave, in the path: the window is on it (app_light_set_folder) */

@@ -217,7 +217,7 @@ void app_dialog_dir(const App *a, AppAction kind, char *out, size_t cap)
         snprintf(out, cap, "%s", a->workspace);
         return;
     }
-    const int car = kind == APP_ACT_OPEN_CAR || kind == APP_ACT_EXPORT_PICK;
+    const int car = kind == APP_ACT_OPEN_CAR;
     workspace_start_dir(kind == APP_ACT_WORKSPACE_PICK ? "" : a->workspace, car ? WORKSPACE_KIND_CAR : WORKSPACE_KIND_TRACK, a->dir, out, cap);
 }
 

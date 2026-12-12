@@ -78,7 +78,7 @@ typedef struct {
     const char *light_dir;   /* --light-dir DIR: the folder whose track_light/ the Track light window tunes (default: the source tree's data/) */
     const char *pick;        /* --pick FOLDER: the car chosen in the Export window before the first frame */
     const char *workspace;   /* --workspace DIR: the workspace folder (cars/ and tracks/ in it) for this run, kept like one chosen in the menu */
-    const char *export_car, *export_into, *cd, *port_data;   /* --export-car STEM --into DIR, --cd DIR, --port-data DIR: Export original car without the window's dialogs */
+    const char *export_car, *export_into, *cd, *port_data;   /* --export-car STEM --into DIR, --cd DIR, --port-data DIR: a kit of one of the game's cars made with no window */
     int convert_psd;          /* --convert-psd: Convert PSD before the first frame, waited for (a headless run); its exit status says how it ended */
     int photo_view;           /* --photo-view (with --race-photo): the photo's large window open for the --shot */
     int race_photo, night;    /* --race-photo: take the race photo before the first frame (a headless run waits for it); --night: the Night preset */
@@ -339,7 +339,7 @@ typedef struct {
     SDL_Mutex *lock;
     int open;                /* a dialog is on screen */
     int ready;               /* it was answered: `path` is the folder, "" when it was cancelled */
-    AppAction kind;          /* APP_ACT_NEW, APP_ACT_OPEN, APP_ACT_OPEN_CAR, APP_ACT_EXPORT_PICK, APP_ACT_LIGHT_PICK or APP_ACT_WORKSPACE_PICK (folders); APP_ACT_BACKDROP_PICK (a PNG file) */
+    AppAction kind;          /* APP_ACT_NEW, APP_ACT_OPEN, APP_ACT_OPEN_CAR, APP_ACT_LIGHT_PICK or APP_ACT_WORKSPACE_PICK (folders); APP_ACT_BACKDROP_PICK (a PNG file) */
     char path[APP_PATH];
 } Dialog;
 
@@ -400,8 +400,7 @@ static int run_go(SDL_Window *win, App *a)
     if (act == APP_ACT_NEW && a->workspace[0] != '\0') app_wizard_open(a, WIZARD_TRACK, 0);   /* a workspace: only a name is asked for */
     else if (act == APP_ACT_EXPORT_TRACK) app_wizard_open(a, WIZARD_TRACK, 1);   /* on the first original */
     else if (act == APP_ACT_NEW_CAR) app_wizard_open(a, WIZARD_CAR, 0);
-    else if (act == APP_ACT_NEW || act == APP_ACT_OPEN || act == APP_ACT_OPEN_CAR || act == APP_ACT_EXPORT_PICK || act == APP_ACT_LIGHT_PICK || act == APP_ACT_WORKSPACE_PICK || act == APP_ACT_REPO_PICK) dialog_start(win, a, act);
-    else if (act == APP_ACT_EXPORT_AT) app_export_car(a, path);
+    else if (act == APP_ACT_NEW || act == APP_ACT_OPEN || act == APP_ACT_OPEN_CAR || act == APP_ACT_LIGHT_PICK || act == APP_ACT_WORKSPACE_PICK || act == APP_ACT_REPO_PICK) dialog_start(win, a, act);
     else if (act == APP_ACT_RECENT) app_open_recent(a, path);
     else if (act == APP_ACT_OPEN_AT) app_open_project(a, path);
     else if (act == APP_ACT_OPEN_CAR_AT) app_open_car(a, path);
@@ -472,7 +471,7 @@ static void take_dialog(App *a)
         app_workspace_set(a, path);
         return;
     }
-    app_ask(a, kind == APP_ACT_NEW ? APP_ACT_NEW_AT : kind == APP_ACT_OPEN_CAR ? APP_ACT_OPEN_CAR_AT : kind == APP_ACT_EXPORT_PICK ? APP_ACT_EXPORT_AT
+    app_ask(a, kind == APP_ACT_NEW ? APP_ACT_NEW_AT : kind == APP_ACT_OPEN_CAR ? APP_ACT_OPEN_CAR_AT
                 : kind == APP_ACT_LIGHT_PICK ? APP_ACT_LIGHT_AT : APP_ACT_OPEN_AT, path);   /* through the same question: what is on screen may have changed while the dialog was up */
 }
 
@@ -536,7 +535,7 @@ static int run_requested(App *a, const Options *o)
     if (o->install) ok &= install_waited(a);
     if (o->save || o->build || o->install) fprintf(stdout, "%s\n", a->status);
     if (o->test_drive) ok &= test_drive(a, o);
-    if (o->export_car != NULL) {   /* Export original car, headless: the project is made in --into and opened */
+    if (o->export_car != NULL) {   /* --export-car: the kit is made in --into and opened */
         const int made = pick_car(a, o->export_car) && o->export_into != NULL && app_export_car(a, o->export_into);
         if (!made && a->status[0] == '\0') snprintf(a->status, sizeof a->status, "--export-car %s needs a car of the list and --into PARENT", o->export_car);
         fprintf(made ? stdout : stderr, "%s\n", a->status);
@@ -744,7 +743,7 @@ static int run(App *a, const Options *o)
     }
     if (o->edit) app_add_point(a);   /* and of the confirmation: something unsaved ... */
     if (o->pick != NULL && !pick_car(a, o->pick)) {
-        fprintf(stderr, "--pick %s: not a car Export original car knows\n", o->pick);
+        fprintf(stderr, "--pick %s: not one of the game's cars\n", o->pick);
         ui_close();
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);

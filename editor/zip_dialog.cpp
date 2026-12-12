@@ -9,6 +9,15 @@
 
 #include <stdio.h>
 
+// what the zip does with a file of each kind, and the name its "(?)" goes by in the tests
+static const char *const FROM_HELP[] = {
+    "Your own file. It goes into the zip as it is.",
+    "The CD's file, unchanged. The zip holds only its name and checksum: the player's own copy of the game gives the file at install.",
+    "Made from the CD's file. The zip holds only the differences, and the install applies them to the player's own copy of that file.",
+    "The car starts from this file and the CD in Settings > Sources does not have it, so no zip can be written.",
+};
+static const char *const FROM_PROBE[] = { "zip_from_own", "zip_from_cd", "zip_from_patched", "zip_from_missing" };
+
 static void from_cell(const ProvenanceRow &r)
 {
     if (r.kind == PROVENANCE_OWN) ImGui::TextUnformatted("Yours");
@@ -35,6 +44,9 @@ void zip_dialog(App *a)
             ImGui::TextUnformatted(r.path);
             ImGui::TableNextColumn();
             from_cell(r);
+            ImGui::SameLine();
+            help_marker(FROM_HELP[r.kind]);
+            ui_probe(FROM_PROBE[r.kind]);
             ImGui::TableNextColumn();
             if (r.size < 1024) ImGui::Text("%zu B", r.size);
             else ImGui::Text("%zu KB", (r.size + 512) / 1024);

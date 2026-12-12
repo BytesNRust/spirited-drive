@@ -947,7 +947,7 @@ static int start_tweaked(RaceJob *job, const char *game, const char *cd, const E
                          const char *zip, const char *tweak, RaceJobState state, char *why, size_t why_cap)
 {
     if (!job_can_start(job, game, why, why_cap)) return 0;
-    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Drive is for the cars Export original car makes");
+    if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: a tweak is driven on one of the game's cars");
     if (state != RACE_JOB_RACE && car->kind != EXPORT_DRIVABLE) return refuse(why, why_cap, "%s is not a car you drive: its tweak has no photo here", car->label);
     if (car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
     if (tweak == NULL || !car_race_piece_id_ok(tweak)) return refuse(why, why_cap, "%s is not a piece's id", tweak != NULL ? tweak : "nothing");
