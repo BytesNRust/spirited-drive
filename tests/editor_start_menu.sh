@@ -31,4 +31,20 @@ mkdir "$work/empty-ws"
 "$editor" --user "$work/u-lib2" --workspace "$work/empty-ws" --frames 6 --steps ui-rect:origin_new,ui-rect:library_row_road-9 >"$work/log" 2>&1 && fail "a row was drawn in an empty workspace"
 grep -q "ui-rect:library_row_road-9: no such widget drawn" "$work/log" || fail "the empty workspace's run did not end at the missing row: $(tail -3 "$work/log")"
 
+# the last opened is first in the table: with two tracks, opening the second by name puts it above road-9 (seen by the row's height)
+"$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps new-track:14 >"$work/log" 2>&1 || fail "a second track: $(cat "$work/log")"
+second=$(ls "$ws/tracks" | grep -v '^road-9$')
+"$editor" "$ws/tracks/$second" --user "$work/u-lib" --workspace "$ws" --frames 4 --steps title >"$work/log" 2>&1 || fail "open the second track: $(cat "$work/log")"
+top() { "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "ui-rect:library_row_$1" 2>/dev/null | sed -n 's/^ui rect: [^ ]* [^ ]* \([0-9]*\).*/\1/p'; }
+[ "$(top "$second")" -lt "$(top road-9)" ] || fail "the last opened is not first: $second at $(top "$second"), road-9 at $(top road-9)"
+
+# Delete asks first; No keeps the project, Yes moves its folder to the trash (HOME is the test's own here)
+mkdir -p "$work/home/.Trash"
+HOME="$work/home" "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps ui-click:library_row_road-9,patience:10,ui-click:library_delete,patience:10,ui-click:library_delete_no,patience:10,ui-rect:library_row_road-9 >"$work/log" 2>&1 || fail "Delete then Cancel: $(tail -3 "$work/log")"
+[ -d "$ws/tracks/road-9" ] || fail "Cancel deleted the project"
+HOME="$work/home" "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps ui-click:library_row_road-9,patience:10,ui-click:library_delete,patience:10,ui-click:library_delete_yes,patience:10,ui-rect:library_row_road-9 >"$work/log" 2>&1 && fail "the deleted project is still in the table"
+grep -q "ui-rect:library_row_road-9: no such widget drawn" "$work/log" || fail "the run after Delete did not end at the missing row: $(tail -3 "$work/log")"
+[ -d "$ws/tracks/road-9" ] && fail "Delete left the folder in the workspace"
+[ -n "$(find "$work/home" -path '*Trash*' -name project.ini)" ] || fail "the deleted project is not in the trash"
+
 exit $failures

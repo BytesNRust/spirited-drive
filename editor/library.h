@@ -25,6 +25,9 @@ typedef struct {
  * out. Returns how many. */
 int library_scan(const char *workspace, LibraryRow *rows, int cap);
 
+/* Puts the rows of the recently opened projects first, in the order of `recent` (their folders, the last opened first); the others keep theirs. */
+void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int count);
+
 /* Records the result of a Check (`problems` found, now): <dir>/studio/check.ini. 1 when written. */
 int library_check_save(const char *dir, int problems, long now);
 

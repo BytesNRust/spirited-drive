@@ -19,6 +19,7 @@ extern "C" {
 #include "formats/car_paint.h"
 #include "library.h"
 #include "tweak.h"
+#include "trash.h"
 }
 
 #include <ctype.h>
@@ -88,6 +89,9 @@ static char g_library_search[64], g_library_for[APP_PATH];
 static void library_refresh(App *a)
 {
     g_library_n = a->workspace[0] != '\0' ? library_scan(a->workspace, g_library, LIBRARY_MAX) : 0;
+    const char *recent[RECENT_MAX];
+    for (int i = 0; i < a->recent.count; ++i) recent[i] = a->recent.dir[i];
+    library_sort_recent(g_library, g_library_n, recent, a->recent.count);
     snprintf(g_library_for, sizeof g_library_for, "%s", a->workspace);
     g_library_pick = -1;
 }
@@ -119,6 +123,30 @@ static void library_open(App *a, const LibraryRow &r)
         if (a->tweak_row[i].has && strcmp(id, r.id) == 0 && app_tweak_open_row(a, i)) return;
     }
     snprintf(a->status, sizeof a->status, "%s: the game's files for this tweak are not found", r.id);
+}
+
+// Delete asks, then moves the project's folder to the system trash (trash.h); Escape or Cancel keeps it
+static void library_delete_popup(App *a, const LibraryRow &r)
+{
+    if (!ImGui::BeginPopupModal("Delete project", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    ImGui::Text("Move \"%s\" to the trash?", r.name);
+    ImGui::TextDisabled("%s", r.dir);
+    ImGui::Spacing();
+    const bool yes = ImGui::Button("Move to trash");
+    ui_probe("library_delete_yes");
+    ImGui::SameLine();
+    const bool no = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    ui_probe("library_delete_no");
+    if (yes) {
+        for (int i = a->recent.count - 1; i >= 0; --i)
+            if (strcmp(a->recent.dir[i], r.dir) == 0) app_recent_remove(a, i);
+        char why[200];
+        if (trash_move(r.dir, why, sizeof why)) snprintf(a->status, sizeof a->status, "%s is in the trash", r.name);
+        else snprintf(a->status, sizeof a->status, "%s was not deleted: %s", r.name, why);
+        g_library_for[0] = '\0';   // scanned again at the next frame
+    }
+    if (yes || no) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 // the four ways to start a project (design §3): Retouch is Edit tweak's list, New offers today's three dialogs until the one wizard; Clone and Import come later
@@ -221,7 +249,11 @@ static void library_view(App *a, float total)
         if (ImGui::Button("Open")) library_open(a, r);
         ui_probe("library_open");
         ImGui::SameLine();
+        if (ImGui::Button("Delete...")) ImGui::OpenPopup("Delete project");
+        ui_probe("library_delete");
+        ImGui::SameLine();
         ImGui::TextDisabled("%s", r.dir);
+        library_delete_popup(a, r);
     }
 }
 
