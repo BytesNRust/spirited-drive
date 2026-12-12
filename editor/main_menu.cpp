@@ -92,7 +92,9 @@ static void workspace_menu(App *a)
     if (!ImGui::BeginMenu("Workspace")) return;
     if (ImGui::MenuItem("Choose folder...")) app_workspace_pick(a);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("One folder with cars/ and tracks/ in it: Open and New start there, and the start screen lists what it holds");
-    if (ImGui::MenuItem("No workspace", nullptr, false, a->workspace[0] != '\0')) app_workspace_clear(a);
+    if (a->workspace_default[0] != '\0') {
+        if (ImGui::MenuItem("Use the default folder", nullptr, false, strcmp(a->workspace, a->workspace_default) != 0)) app_workspace_clear(a);
+    } else if (ImGui::MenuItem("No workspace", nullptr, false, a->workspace[0] != '\0')) app_workspace_clear(a);
     if (a->workspace[0] != '\0') {
         ImGui::Separator();
         ImGui::TextDisabled("%s", a->workspace);

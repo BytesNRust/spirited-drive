@@ -18,7 +18,7 @@ int app_export_original_track(App *a, const char *stem, const char *name, const 
     else {
         if (id == NULL || id[0] == '\0') id = workspace_id_from_name(name, made, sizeof made, MOD_INI_ID_MAX) ? made : "";
         if (snprintf(tracks, sizeof tracks, "%s/tracks", a->workspace) >= (int)sizeof tracks) snprintf(text, sizeof text, "the workspace's path is too long");
-        else if (!original_track_export(a->export_src.cd, stem, tracks, id, name, a->generic[0] != '\0' ? a->generic : NULL, dir, sizeof dir, text, sizeof text)) {
+        else if (app_workspace_ready(a, text, sizeof text) && !original_track_export(a->export_src.cd, stem, tracks, id, name, a->generic[0] != '\0' ? a->generic : NULL, dir, sizeof dir, text, sizeof text)) {
             if (text[0] == '\0') snprintf(text, sizeof text, "the track was not made");
         }
     }

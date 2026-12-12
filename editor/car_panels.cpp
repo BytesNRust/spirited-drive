@@ -267,12 +267,28 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
 }
 
 // the recent projects of one kind: those inside the workspace (all of them with none), each removable with a right click, and a button that clears the kind
+// a recent project outside the default workspace: the table above does not have it
+static bool recent_outside(const App *a, int i)
+{
+    return !recent_inside(a->recent.dir[i], a->workspace);
+}
+
+// whether the start screen still has its Recent lists: with no workspace they are all there is; with the default one, for what was opened elsewhere
+static bool recent_wanted(const App *a)
+{
+    if (a->workspace[0] == '\0') return true;
+    if (strcmp(a->workspace, a->workspace_default) != 0) return false;
+    for (int i = 0; i < a->recent.count; ++i)
+        if (recent_outside(a, i)) return true;
+    return false;
+}
+
 static void recent_list(App *a, int kind, float width)
 {
     int shown = 0;
     int remove = -1;
     for (int i = 0; i < a->recent.count; ++i) {
-        if (a->recent.kind[i] != kind || !recent_inside(a->recent.dir[i], a->workspace)) continue;
+        if (a->recent.kind[i] != kind || (a->workspace[0] != '\0' && !recent_outside(a, i))) continue;
         ++shown;
         const bool there = recent_present(a->recent.dir[i], a->recent.kind[i]);
         ImGui::PushID(1000 + i);
@@ -312,7 +328,7 @@ void start_screen(App *a, SDL_Renderer *ren)
         ImGui::Dummy(ImVec2(0, 10));
         origin_buttons(a);
         library_view(a, ren, total);
-        if (a->workspace[0] == '\0') {   // with a workspace the table above holds what was opened; without one the recent projects are all there is
+        if (recent_wanted(a)) {   // a chosen workspace's table above holds what was opened
             const float half = total / 2 - 16;
             ImGui::SeparatorText("Recent");
             if (ImGui::BeginTable("recent", 2, ImGuiTableFlags_SizingStretchSame, ImVec2(total, 0))) {

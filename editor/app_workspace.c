@@ -35,17 +35,32 @@ static void cd_apply(App *a)
     a->cd_found = has_game_files(a->export_src.cd);
 }
 
-static void keep(const App *a)
+static int is_default(const App *a)
 {
-    if (a->workspace_file[0] != '\0') (void)workspace_save(a->workspace_file, a->workspace, a->workspace_put_aside);
+    return a->workspace_default[0] != '\0' && strcmp(a->workspace, a->workspace_default) == 0;
 }
 
-void app_workspace_keep(App *a, const char *file)
+static void keep(const App *a)
 {
+    if (a->workspace_file[0] != '\0') (void)workspace_save(a->workspace_file, is_default(a) ? "" : a->workspace, a->workspace_put_aside);   /* the default is not a choice: not written */
+}
+
+int app_workspace_ready(App *a, char *why, size_t cap)
+{
+    return !is_default(a) || workspace_make(a->workspace, why, cap);
+}
+
+void app_workspace_keep(App *a, const char *file, const char *default_dir)
+{
+    snprintf(a->workspace_default, sizeof a->workspace_default, "%s", default_dir != NULL ? default_dir : "");
     snprintf(a->workspace_file, sizeof a->workspace_file, "%s", file != NULL ? file : "");
     workspace_load(a->workspace_file, a->workspace, sizeof a->workspace, &a->workspace_put_aside);
     char why[APP_MSG];
-    if (a->workspace[0] != '\0' && !workspace_prepare(a->workspace, why, sizeof why)) a->workspace[0] = '\0';   /* the folder is gone: no workspace (the file keeps what it had) */
+    if (a->workspace[0] != '\0' && !workspace_prepare(a->workspace, why, sizeof why)) {   /* the folder is gone: the default, and the file keeps what it had */
+        if (a->workspace_default[0] != '\0') snprintf(a->status, sizeof a->status, "workspace: %s is not there: using %s", a->workspace, a->workspace_default);
+        a->workspace[0] = '\0';
+    }
+    if (a->workspace[0] == '\0') snprintf(a->workspace, sizeof a->workspace, "%s", a->workspace_default);
     workspace_scan(a->workspace, present, &a->workspace_list);
     workspace_load_repo(a->workspace_file, a->repo_cfg, sizeof a->repo_cfg);
     const int dev = workspace_load_developer(a->workspace_file);
@@ -157,11 +172,12 @@ int app_workspace_set(App *a, const char *dir)
 
 void app_workspace_clear(App *a)
 {
-    a->workspace[0] = '\0';
+    snprintf(a->workspace, sizeof a->workspace, "%s", a->workspace_default);
     a->workspace_put_aside = 1;
-    memset(&a->workspace_list, 0, sizeof a->workspace_list);
+    workspace_scan(a->workspace, present, &a->workspace_list);
     keep(a);
-    snprintf(a->status, sizeof a->status, "no workspace: Open and New start where the system puts them");
+    if (a->workspace[0] != '\0') snprintf(a->status, sizeof a->status, "workspace: %s", a->workspace);
+    else snprintf(a->status, sizeof a->status, "no workspace: Open and New start where the system puts them");
 }
 
 void app_workspace_put_aside(App *a)
@@ -218,6 +234,7 @@ int app_new_track_named(App *a, const char *name, const char *id)
         else {
             struct stat st;
             if (stat(path, &st) == 0) snprintf(text, sizeof text, "\"%s\" already exists in the workspace's tracks: choose another name or id", id);
+            else (void)app_workspace_ready(a, text, sizeof text);
         }
     }
     if (text[0] != '\0') {

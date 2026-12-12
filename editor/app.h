@@ -314,6 +314,7 @@ typedef struct {
     Recent recent;               /* the project folders opened lately, newest first */
     char recent_file[APP_PATH];  /* where they are kept, "" when they are not */
     char workspace[APP_PATH];    /* the workspace folder (cars/ and tracks/ in it), "" for none */
+    char workspace_default[APP_PATH];   /* the one used while none is chosen (workspace_default_dir), "" with no documents folder; on disk only from the first project */
     int workspace_put_aside;     /* the offer to choose one was put aside: the start screen does not show it again */
     char workspace_file[APP_PATH]; /* where the choice is kept, "" when it is not */
     Wizard wizard;               /* the New project window (wizard.h): a car or a track, what it starts as, its name */
@@ -583,11 +584,13 @@ void app_keep_recent(App *a, const char *file);
 AppRoom app_room(const App *a);
 /* Closes the project and shows the main menu (nothing open); the window's own things stay (recent list, workspace, game lookup). The caller asked about unsaved changes first (app_ask APP_ACT_MAIN). 1 when it did. */
 int app_close_project(App *a);
-/* The workspace (workspace.h): the file keeps the choice between runs; a folder that is gone is no workspace. */
-void app_workspace_keep(App *a, const char *file);
+/* The workspace (workspace.h): the file keeps the choice between runs; with none chosen, or a chosen folder that is gone, it is `default_dir` ("" or NULL: none). */
+void app_workspace_keep(App *a, const char *file, const char *default_dir);
+/* Before a project is written into the workspace: the default one is made on disk. 1 when it can be written to; 0 with `why` set. */
+int app_workspace_ready(App *a, char *why, size_t cap);
 /* `dir` becomes the workspace: its cars/ and tracks/ are made when missing, what they hold is listed, the choice is kept. 1 when it did; 0 with the status saying why. */
 int app_workspace_set(App *a, const char *dir);
-/* No workspace, and the offer to choose one is put aside (File > Workspace > No workspace) */
+/* Back to the default workspace (File > Workspace > Use the default folder); with no default, no workspace, and the offer to choose one is put aside */
 void app_workspace_clear(App *a);
 /* the start screen's offer to choose a workspace is put aside */
 void app_workspace_put_aside(App *a);

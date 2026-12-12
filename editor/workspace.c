@@ -35,6 +35,23 @@ int workspace_prepare(const char *dir, char *why, size_t why_cap)
     return 1;
 }
 
+int workspace_default_dir(const char *docs, char *out, size_t cap)
+{
+    if (cap > 0) out[0] = '\0';
+    if (docs == NULL || docs[0] == '\0') return 0;
+    const size_t len = strlen(docs);
+    const int n = snprintf(out, cap, "%s%sSpirited Drive Studio", docs, docs[len - 1] == '/' ? "" : "/");
+    if (n > 0 && (size_t)n < cap) return 1;
+    if (cap > 0) out[0] = '\0';
+    return 0;
+}
+
+int workspace_make(const char *dir, char *why, size_t why_cap)
+{
+    if (dir != NULL && dir[0] != '\0' && mkdir(dir, 0777) != 0 && errno != EEXIST) return snprintf(why, why_cap, "cannot make %s", dir), 0;
+    return workspace_prepare(dir, why, why_cap);
+}
+
 static int by_name(const void *a, const void *b)
 {
     const int c = strcasecmp(a, b);

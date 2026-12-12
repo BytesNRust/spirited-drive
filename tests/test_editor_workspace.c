@@ -52,6 +52,21 @@ int main(void)
     CHECK(!workspace_prepare(sub, why, sizeof why), "a folder that does not exist is refused");
     CHECK(workspace_prepare(g_root, why, sizeof why), "prepare: %s", why);
     CHECK(workspace_prepare(g_root, why, sizeof why), "prepare twice: %s", why);
+    /* the default workspace: in the player's documents, made only when asked to */
+    char def[512], under[600];
+    CHECK(workspace_default_dir("/home/x/Documents/", def, sizeof def) && strcmp(def, "/home/x/Documents/Spirited Drive Studio") == 0, "default: %s", def);
+    CHECK(workspace_default_dir("/home/x/Documents", def, sizeof def) && strcmp(def, "/home/x/Documents/Spirited Drive Studio") == 0, "default without the slash: %s", def);
+    CHECK(!workspace_default_dir(NULL, def, sizeof def) && def[0] == '\0', "no documents folder, no default");
+    CHECK(!workspace_default_dir("", def, sizeof def), "no documents folder, no default");
+    CHECK(!workspace_default_dir("/home/x/Documents/", def, 12) && def[0] == '\0', "a default that does not fit");
+    snprintf(def, sizeof def, "%s/fresh", g_root);
+    CHECK(workspace_make(def, why, sizeof why), "make: %s", why);
+    CHECK(workspace_make(def, why, sizeof why), "make twice: %s", why);
+    snprintf(under, sizeof under, "%s/tracks", def);
+    struct stat made;
+    CHECK(stat(under, &made) == 0 && S_ISDIR(made.st_mode), "the folder was made with tracks/ in it");
+    snprintf(def, sizeof def, "%s/no/such/parent", g_root);
+    CHECK(!workspace_make(def, why, sizeof why) && why[0] != '\0', "a folder whose parent is not there: %s", why);
     CHECK(workspace_path(g_root, WORKSPACE_KIND_CAR, NULL, sub, sizeof sub) && strstr(sub, "/cars") != NULL, "cars path");
     struct stat st;
     CHECK(stat(sub, &st) == 0 && S_ISDIR(st.st_mode), "cars/ was made");

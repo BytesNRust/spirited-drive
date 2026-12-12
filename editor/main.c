@@ -288,12 +288,18 @@ static int path_has_dir(const char *dir, const char *sub)
 /* The game's program, when --game is not given: the one the user located, the app beside this one (the DMG's "Spirited Drive.app" next to
  * "Spirited Drive Studio.app", in the Applications folder or anywhere both were dragged), /Applications, ~/Applications, the app the system knows
  * by its bundle id, else ./tnfs as a build tree has it (game_find.h). `tried` gets every place; `memo` is the file the located game is kept in. */
+/* The player's documents folder, with a trailing slash; NULL when the system has none. TNFS_STUDIO_DOCUMENTS is a test's own: the real one is never written by a test. */
+static const char *documents_dir(void)
+{
+    static char own[GAME_FIND_PATH];
+    const char *given = getenv("TNFS_STUDIO_DOCUMENTS");
+    if (given != NULL && given[0] != '\0' && snprintf(own, sizeof own, "%s/", given) < (int)sizeof own) return own;
+    return SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+}
+
 static int default_game(char *out, size_t cap, char *tried, size_t tried_cap, char *memo, size_t memo_cap)
 {
-    const char *docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
-    char own_docs[GAME_FIND_PATH];
-    const char *given = getenv("TNFS_STUDIO_DOCUMENTS");   /* a test's own Documents folder : the real one is never written by a test */
-    if (given != NULL && given[0] != '\0' && snprintf(own_docs, sizeof own_docs, "%s/", given) < (int)sizeof own_docs) docs = own_docs;
+    const char *docs = documents_dir();
     memo[0] = '\0';
     char remembered[GAME_FIND_PATH] = "";
     if (docs != NULL && snprintf(memo, memo_cap, "%sSpirited Drive Studio/game.txt", docs) < (int)memo_cap) {
@@ -771,7 +777,10 @@ static int run(App *a, const Options *o)
         const char *pref = test_prefs != NULL && test_prefs[0] != '\0' && snprintf(own_prefs, sizeof own_prefs, "%s/", test_prefs) < (int)sizeof own_prefs ? own_prefs : SDL_GetPrefPath(NULL, "spirited-drive-studio");
         char file[APP_PATH];
         if (pref != NULL && snprintf(file, sizeof file, "%srecent.txt", pref) < (int)sizeof file) app_keep_recent(a, file);
-        if (pref != NULL && snprintf(file, sizeof file, "%sworkspace.txt", pref) < (int)sizeof file) app_workspace_keep(a, file);
+        char def[APP_PATH] = "";   /* a test's run with settings of its own has a default workspace only in a documents folder of its own */
+        const char *given = getenv("TNFS_STUDIO_DOCUMENTS");
+        if (test_prefs == NULL || test_prefs[0] == '\0' || (given != NULL && given[0] != '\0')) (void)workspace_default_dir(documents_dir(), def, sizeof def);
+        if (pref != NULL && snprintf(file, sizeof file, "%sworkspace.txt", pref) < (int)sizeof file) app_workspace_keep(a, file, def);
         app_repo_data_apply(a);   /* the repo kept in workspace.txt feeds the data folder: it is read just above, after main() applied the arguments (it used to be applied before, with nothing read yet) */
     }
     if (o->workspace != NULL && !app_workspace_set(a, o->workspace)) fprintf(stderr, "--workspace %s: %s\n", o->workspace, a->status);
