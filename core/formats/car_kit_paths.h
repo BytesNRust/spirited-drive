@@ -45,6 +45,7 @@ typedef enum {
     CAR_KIT_MESH_OBJ,       /* the Blender OBJ's name in a CarKitFlat's mesh set (the kit's places are above) */
     CAR_KIT_SRC_MESH_TO_KIT,/* the kit's top, from art-source/mesh: what an MTL's texture paths start with, then model/<near|far>/bank */
     CAR_KIT_MODEL,          /* the folder of both models, near and far */
+    CAR_KIT_GEN_IMPORTED,   /* art-generated/model/imported.txt: there after Import a model, so the check says to paint the masks again */
     CAR_KIT_PATHS
 } CarKitPath;
 

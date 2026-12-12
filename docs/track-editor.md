@@ -169,6 +169,10 @@ The textures (`modelo/c1`, and how many far ones) and their mask files are liste
 runs). The car window has no Save, Undo or Redo buttons: File > Save and Edit > Undo / Redo (and Cmd/Ctrl+S, Z) do them. Build (a kit) makes the car again from the kit's
 files; the old Rehacer, which ran a kit's own `rehacer.command`, is gone. When an Install ends and the game says the files changed but the version did not, the status
 line says to raise Version in the Car tab (and to which).
+
+**Import a model** (Model window of a car kit): takes another shape from an OBJ with its MTL and textures (an optional far model and textures folder) and makes the
+kit's model from it, as `car import` does. It replaces the shape and textures and, unless **Keep size** is ticked, the body size; the car masks no longer fit and are
+removed, so paint them again in the Look step (Problems says so). Your own files beside the meshes stay. **Undo** brings everything back. The build runs after it.
 The same folder on the command line opens as a track when it has a `project.ini`, as a car
 when it holds a car's `mod.ini`, else as a new track project.
 

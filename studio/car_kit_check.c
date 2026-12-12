@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 enum { CAR_MASK_PAINT_CLASS = 0 };
 
@@ -81,12 +82,20 @@ static int paints(const char *path)
     return found;
 }
 
+/* an imported model (editor/car_model_import.c) took the old textures' masks with it: said until a mask is there again */
+static int paint_again(const char *kit, CarCheckList *list)
+{
+    char marker[PATH_MAX];
+    joined(marker, sizeof marker, kit, car_kit_path(CAR_KIT_GEN_IMPORTED));
+    return access(marker, F_OK) != 0 || car_check_add(list, CAR_CHECK_WARNING, "the model was imported: its textures have no car mask, so the paints follow the family rules; paint them again (Look step)");
+}
+
 static int masks(const char *kit, CarCheckList *list)
 {
     char dir[PATH_MAX], bank[PATH_MAX];
     joined(dir, sizeof dir, kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS));
     DIR *d = opendir(dir);
-    if (d == NULL) return 1;   /* a kit with no masks: the family rules paint it */
+    if (d == NULL) return paint_again(kit, list);   /* a kit with no masks: the family rules paint it */
     int any = 0, painting = 0;
     for (struct dirent *e; (e = readdir(d)) != NULL;) {
         const size_t n = strlen(e->d_name);
@@ -104,6 +113,7 @@ static int masks(const char *kit, CarCheckList *list)
         if (!bank_has(bank, tex) && !car_check_add(list, CAR_CHECK_WARNING, "%s has no texture %s in the %s model: nothing goes under it", e->d_name, tex, far ? "far" : "near")) { closedir(d); return 0; }
     }
     closedir(d);
+    if (!any) return paint_again(kit, list);
     if (any && painting == 0) return car_check_add(list, CAR_CHECK_WARNING, "no mask has a texel that takes the car's paint: the paints will change nothing (a black texel of a mask paints)");
     return 1;
 }

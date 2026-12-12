@@ -4,6 +4,7 @@
 #ifndef TNFS_TRACK_EDITOR_CAR_BUILD_JOB_H
 #define TNFS_TRACK_EDITOR_CAR_BUILD_JOB_H
 
+#include "car_model_import.h"
 #include "formats/car_check.h"
 
 #include <pthread.h>
@@ -18,6 +19,10 @@ typedef struct {
     int check;                 /* the job that ran or runs is the kit's check (studio/car_kit_check.h) alone; a build checks the kit first too */
     int files_only;            /* a build that stops at build/piece: no zip (the table of Deliver > Zip comes first) */
     int check_ok;              /* the check of a build ran (out of memory is the only way it does not) */
+    int import;                /* the job imports a model (car_model_import.h) before it checks and builds */
+    int imported;              /* the import of that job took: it can be taken back even when the build then failed */
+    CarModelImport in;         /* what it imports: the strings are the ones below */
+    char obj[4096], low[4096], textures[4096], cd[4096];
     CarCheckList list;         /* the findings of the last check or build; checked says there are some to show, even none */
     int checked;
     char kit[4096];
@@ -34,6 +39,8 @@ int car_build_job_start(CarBuildJob *job, const char *kit, char *why, size_t why
 int car_build_job_start_files(CarBuildJob *job, const char *kit, char *why, size_t why_cap);
 /* starts the check of `kit` in the same thread: the findings are in `list` when it ends; `ok` is 0 only when it could not run */
 int car_build_job_start_check(CarBuildJob *job, const char *kit, char *why, size_t why_cap);
+/* Import a model (car_model_import.h, the game's files at `cd`), then the check and the build; `in` is copied */
+int car_build_job_start_import(CarBuildJob *job, const char *kit, const char *cd, const CarModelImport *in, char *why, size_t why_cap);
 /* every frame: 1 while it runs; when it ends it is joined and `done`, `ok` and `why` are told once (the next call returns 0 and changes nothing) */
 int car_build_job_poll(CarBuildJob *job);
 int car_build_job_busy(const CarBuildJob *job);

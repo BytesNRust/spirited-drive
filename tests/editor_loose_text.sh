@@ -7,7 +7,7 @@ set -u
 repo=$1
 files="car_panels.cpp preview_panel.cpp model_panel.cpp mask_panel.cpp changes_panel.cpp drive_panel.cpp light_panel.cpp light_track_panel.cpp light_compare_panel.cpp"
 # allowed: the project's notice (it must stay in view), the start screen's tagline, a dialog's question, a state that names what to do
-allow="do not share|Make cars and tracks for|Lost Vegas has no time of day|the game's own cars only|Every mask is the game's own|Choose a texture to see|already has a card.png|Regenerating replaces|Running: the game is loading"
+allow="do not share|Make cars and tracks for|Lost Vegas has no time of day|the game's own cars only|Every mask is the game's own|Choose a texture to see|already has a card.png|Regenerating replaces|This replaces the car.s shape|Running: the game is loading"
 found=""
 for f in $files; do
     hits=$(grep -nE '(TextWrapped|TextDisabled|TextUnformatted|muted_wrapped|muted)\("[^"%]*( [^" %]+){6,}"' "$repo/editor/$f" | grep -vE "$allow" || true)

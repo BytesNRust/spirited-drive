@@ -1100,7 +1100,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     add_library(tnfs_editor_core STATIC
         editor/app.c editor/app_card_watch.c editor/app_dash.c editor/app_drive.c editor/app_light.c editor/app_mask.c editor/app_original.c
         editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_slope.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
-        editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_new_kit.c editor/car_photos.c
+        editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/car_photos.c
         editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/library.c editor/light_compare.c
@@ -1277,6 +1277,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_car_new_kit PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_car_new_kit PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_new_kit PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_model_import tests/test_editor_model_import.c)   # Import a model: a car of another shape on a kit, and its Undo
+    target_include_directories(test_editor_model_import PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_model_import PRIVATE tnfs_editor_core)
+    target_compile_options(test_editor_model_import PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_car_physics_from tests/test_editor_car_physics_from.c)   # Physics from: the game car's performance rows copied into a kit, the kit's own rows kept
     target_include_directories(test_editor_car_physics_from PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_car_physics_from PRIVATE tnfs_editor_core)
@@ -1463,7 +1467,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
     # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
-    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_car_physics_from test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_track test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
+    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_track test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
         if(studio_libs MATCHES "tnfs_game")
@@ -1547,6 +1551,8 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_car_physics_from COMMAND test_editor_car_physics_from ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
         set_tests_properties(editor_car_physics_from PROPERTIES TIMEOUT 300)
         set_tests_properties(editor_car_new_kit PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_model_import COMMAND test_editor_model_import ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data ${CMAKE_SOURCE_DIR}/tests/car_import)
+        set_tests_properties(editor_model_import PROPERTIES TIMEOUT 300)
         add_test(NAME editor_original_track_export COMMAND test_editor_original_track_export ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(editor_original_track_export PROPERTIES TIMEOUT 300)
         add_test(NAME editor_mask_edit COMMAND test_editor_mask_edit ${CMAKE_SOURCE_DIR}/data ${CMAKE_SOURCE_DIR}/original)
@@ -1610,6 +1616,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_new_car PROPERTIES TIMEOUT 600)
         add_test(NAME editor_clone COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_clone.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_clone PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_model_import_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_model_import.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
+        set_tests_properties(editor_model_import_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_zip_table COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_zip_table.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)
         set_tests_properties(editor_zip_table PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         foreach(part a b c d)   # the Model window's flows in four parts side by side: enlarge and the switches, the pictures, the layouts and auto-rotate, the side view and colour changes

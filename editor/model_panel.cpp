@@ -430,6 +430,56 @@ void row_label(const char *text)
     ImGui::SameLine(ImGui::CalcTextSize("Camera").x + ImGui::GetStyle().ItemSpacing.x * 3.0f);
 }
 
+// one path of Import a model: the field and its Choose... (main.c's picker, `pick`: app.h import_dialog)
+void import_path(App *a, const char *label, const char *hint, char *path, size_t cap, int pick, const char *probe)
+{
+    ImGui::PushID(pick);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(ImGui::CalcTextSize("Textures folder").x + ImGui::GetStyle().ItemSpacing.x * 3.0f);
+    ImGui::SetNextItemWidth(360);
+    ImGui::InputTextWithHint("##path", hint, path, cap);
+    ui_probe(probe);
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        char typed[APP_PATH];
+        snprintf(typed, sizeof typed, "%s", path);
+        path_expand(typed, getenv("HOME"), path, cap);   // ~ and $HOME as typed
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Choose...")) a->import_dialog = pick;
+    ImGui::PopID();
+}
+
+// Import a model (car_model_import.h): a car of another shape on the open kit; the window says first what goes and asks
+void import_row(App *a)
+{
+    ImGui::BeginDisabled(app_car_building(a) != 0);
+    if (ImGui::Button("Import a model...")) ImGui::OpenPopup("Import a model");
+    ui_probe("model_import");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Put an OBJ of another shape on this car, in the place of its own model.");
+    if (!ImGui::BeginPopupModal("Import a model", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    import_path(a, "OBJ", "path of the car's .obj", a->import_obj, sizeof a->import_obj, 1, "import_obj");
+    import_path(a, "Far model", "optional: the low-detail .obj", a->import_low, sizeof a->import_low, 2, "import_low");
+    import_path(a, "Textures folder", "optional: the MTL's own folder", a->import_textures, sizeof a->import_textures, 3, "import_textures");
+    bool keep = a->import_keep_size != 0;
+    if (ImGui::Checkbox("Keep size", &keep)) a->import_keep_size = keep ? 1 : 0;
+    ui_probe("import_keep");
+    ImGui::SameLine();
+    help_marker("Unticked, the car's body size in its specs (the first three numbers of the PDN) is measured from the new model. Ticked, it stays as it is.");
+    ImGui::Separator();
+    ImGui::TextUnformatted("This replaces the car's shape and textures (art-source/mesh, model/), its body size unless Keep size is ticked,\n"
+                           "and removes the car masks, which no longer fit: paint them again. Undo brings them all back.");
+    ImGui::BeginDisabled(a->import_obj[0] == '\0');
+    if (ImGui::Button("Import") && app_model_import(a)) ImGui::CloseCurrentPopup();
+    ui_probe("import_ok");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+    ui_probe("import_cancel");
+    ImGui::EndPopup();
+}
+
 void toolbar(App *a)
 {
     row_label("Camera");
@@ -519,6 +569,10 @@ void toolbar(App *a)
 
     row_label("View");
     view_controls(a);
+    if (app_car_is_kit(a) && !app_car_is_original(a)) {   // on this row: a row of its own would shrink the picture
+        ImGui::SameLine();
+        import_row(a);
+    }
 
     row_label("Card");   // the backdrop and the card photo are the card's: with the View on the Model they are there, greyed, and say why
     const bool model_only = !g.card_view;

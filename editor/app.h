@@ -81,7 +81,10 @@ typedef enum {
     APP_ACT_NEW_CAR,    /* the New project window on a car is asked for, after the question about unsaved changes */
     APP_ACT_PHOTO_PICK, /* main.c's file dialog is on screen for a showcase photo (a->photo_dialog asks for it): the picture is copied into the car's folder when it comes back, so no question */
     APP_ACT_REPO_PICK,  /* the game repo folder is asked for (main.c's dialog); what it gives goes through app_repo_data_choose at once, no question about unsaved changes */
-    APP_ACT_BACKDROP_PICK /* main.c's file dialog is on screen for the card photo's backdrop picture (a->backdrop_dialog asks for it): nothing in the project changes, so no question */
+    APP_ACT_BACKDROP_PICK, /* main.c's file dialog is on screen for the card photo's backdrop picture (a->backdrop_dialog asks for it): nothing in the project changes, so no question */
+    APP_ACT_IMPORT_OBJ_PICK, /* main.c's picker is on screen for Import a model (a->import_dialog asks for it): the path goes into its field, nothing changes yet */
+    APP_ACT_IMPORT_LOW_PICK,
+    APP_ACT_IMPORT_TEXTURES_PICK
 } AppAction;
 
 /* the answers to "unsaved changes" */
@@ -181,6 +184,10 @@ typedef struct {
     int photo_dialog;            /* the Car window's Add photo... asks main.c for a PNG file dialog; main.c takes it back to 0 */
     int backdrop_dialog;         /* the Model window's Choose... asks main.c for a PNG file dialog (the card photo's backdrop); main.c takes it back to 0 */
     int settings_dialog;         /* File > Settings is up */
+    char import_obj[APP_PATH], import_low[APP_PATH], import_textures[APP_PATH];   /* the Model window's Import a model: its three paths ("" for none) */
+    int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
+    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder; main.c takes it back to 0 */
+    unsigned long model_import_seq;   /* the step number (edit_seq.h) of the import Undo would take back, 0 for none */
     char source[3][APP_PATH];    /* Settings > Sources: the kept folders, indexed as editor/sources.h (TNFS CD, AW6, NFS3); "" none */
     char cd_auto[APP_PATH];      /* the CD folder found without the kept one: what Clear goes back to */
     int cd_given;                /* --cd DIR: wins over the kept TNFS source */
@@ -706,6 +713,10 @@ int app_car_build_poll(App *a);
  * the findings when a->car_build.checked. 1 when it started */
 int app_check(App *a);
 int app_car_building(const App *a);
+/* Import a model (car_model_import.h) from a->import_* into the open kit, in the build's thread, then the check and the build; app_car_build_poll says its end. 1 when
+ * it started. Undo takes it back (app_model_import_undo), and builds again */
+int app_model_import(App *a);
+int app_model_import_undo(App *a);
 /* 1 when the open car is a kit in the current layout: the shape Build and Install are for (build_car: the build in a thread, then Install takes build/<id>.zip) */
 int app_car_is_kit(const App *a);
 /* the open car is one of the game's own (a kit of an original): Build and Install are off for it (the game has its package; look at it, retouch its masks, take a photo) */

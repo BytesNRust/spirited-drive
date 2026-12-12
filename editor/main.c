@@ -389,6 +389,23 @@ static void file_dialog_start(SDL_Window *win, const App *a, const char *from, A
     SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, PNG_FILES, 1, where[0] != '\0' ? where : NULL, false);
 }
 
+/* The picker of Import a model: an OBJ file, or the textures folder (`kind` says which), starting beside the path already chosen */
+static void import_dialog_start(SDL_Window *win, const char *from, AppAction kind)
+{
+    if (g_dialog.lock == NULL) g_dialog.lock = SDL_CreateMutex();
+    if (g_dialog.lock == NULL || g_dialog.open) return;
+    static const SDL_DialogFileFilter OBJ_FILES[] = { { "OBJ models", "obj" } };
+    char where[APP_PATH];
+    snprintf(where, sizeof where, "%s", from);
+    char *slash = strrchr(where, '/');
+    if (slash != NULL && slash != where) *slash = '\0';
+    g_dialog.open = 1;
+    g_dialog.ready = 0;
+    g_dialog.kind = kind;
+    if (kind == APP_ACT_IMPORT_TEXTURES_PICK) SDL_ShowOpenFolderDialog(dialog_done, &g_dialog, win, where[0] != '\0' ? where : NULL, false);
+    else SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, OBJ_FILES, 1, where[0] != '\0' ? where : NULL, false);
+}
+
 /* what to do with an action that is ready to go (confirmed, or nothing was unsaved); 1 to quit */
 static int run_go(SDL_Window *win, App *a)
 {
@@ -461,6 +478,11 @@ static void take_dialog(App *a)
     }
     if (kind == APP_ACT_BACKDROP_PICK) {   /* a picture for the card photo: nothing in the project changes, no question */
         ui_card_backdrop_file(path);
+        return;
+    }
+    if (kind == APP_ACT_IMPORT_OBJ_PICK || kind == APP_ACT_IMPORT_LOW_PICK || kind == APP_ACT_IMPORT_TEXTURES_PICK) {   /* a path for Import a model's fields */
+        char *to = kind == APP_ACT_IMPORT_OBJ_PICK ? a->import_obj : kind == APP_ACT_IMPORT_LOW_PICK ? a->import_low : a->import_textures;
+        snprintf(to, sizeof a->import_obj, "%s", path);
         return;
     }
     if (kind == APP_ACT_REPO_PICK) {   /* a setting, no project: no question */
@@ -807,6 +829,12 @@ static int run(App *a, const Options *o)
         if (a->backdrop_dialog) {   /* the Model window's Choose... (a headless run has the typed path and --card-backdrop) */
             a->backdrop_dialog = 0;
             if (!headless) file_dialog_start(win, a, ui_card_backdrop_path(), APP_ACT_BACKDROP_PICK);
+        }
+        if (a->import_dialog) {   /* Import a model's Choose... (a headless run types the paths) */
+            const int pick = a->import_dialog;
+            a->import_dialog = 0;
+            const char *from = pick == 1 ? a->import_obj : pick == 2 ? a->import_low : a->import_textures;
+            if (!headless) import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
         }
         if (a->photo_dialog) {   /* the Car window's Add photo... (a headless run has --add-photo) */
             a->photo_dialog = 0;
