@@ -185,7 +185,7 @@ static unsigned long card_undo(const App *a) { return car_edit_undo_seq(&a->edit
 int app_can_undo(const App *a)
 {
     if (a->kind == APP_KIND_TRACK) return track_undo_can_undo(&a->track_undo, &a->project, &a->trace);
-    return card_undo(a) != 0;
+    return card_undo(a) != 0 || a->model_import_seq != 0;
 }
 
 int app_can_redo(const App *a)
@@ -197,6 +197,7 @@ int app_can_redo(const App *a)
 int app_undo(App *a)
 {
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 0);
+    if (a->model_import_seq > card_undo(a)) return app_model_import_undo(a);   /* an imported model, newer than the card's last change */
     return car_edit_undo(&a->edit);
 }
 

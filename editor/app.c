@@ -1,4 +1,5 @@
 #include "app.h"
+#include "edit_seq.h"
 
 #include "build.h"
 #include "library.h"
@@ -548,7 +549,9 @@ int app_car_build_poll(App *a)
         else snprintf(a->status, sizeof a->status, "checked: %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         return 0;
     }
-    if (a->car_build.files_only) app_zip_files_built(a);
+    if (a->car_build.imported) a->model_import_seq = edit_seq_next();
+    if (a->car_build.import && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the model was not imported: %s", a->car_build.why);
+    else if (a->car_build.files_only) app_zip_files_built(a);
     else if (a->car_build.ok) {
         const size_t errors = car_check_count(&a->car_build.list, CAR_CHECK_ERROR), warnings = car_check_count(&a->car_build.list, CAR_CHECK_WARNING);
         snprintf(a->status, sizeof a->status, "built the car: build/piece and the zip are made again");
@@ -556,6 +559,7 @@ int app_car_build_poll(App *a)
             snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; the check found %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         if (!car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';
         if (a->zip_shared[0] != '\0') snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; to share: build/%s", a->zip_shared);
+        if (a->car_build.imported) snprintf(a->status, sizeof a->status, "imported the model: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
     }
     else snprintf(a->status, sizeof a->status, "the car could not be built: %s", a->car_build.why);
     a->zip_shared[0] = '\0';
@@ -771,6 +775,38 @@ int app_check(App *a)
     if (!car_kit_open(a)) return set_status(a, "check: this is not a car kit"), 0;
     if (!car_build_job_start_check(&a->car_build, a->car.root, why, sizeof why)) return snprintf(a->status, sizeof a->status, "check: %s", why), 0;
     set_status(a, "checking the kit...");
+    return 1;
+}
+
+int app_model_import(App *a)
+{
+    char why[APP_MSG];
+    if (!car_kit_open(a)) return set_status(a, "import: this is not a car kit"), 0;
+    if (car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "import: an original car is the game's own: import into a New car or a Clone of one"), 0;
+    if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "import: the game is installing the package: wait for it to end"), 0;
+    if (car_edit_modified(&a->edit)) return set_status(a, "import: mod.ini has changes that are not saved: save them first"), 0;
+    if (a->import_obj[0] == '\0') return set_status(a, "import: no OBJ chosen"), 0;
+    const CarModelImport in = { a->import_obj, a->import_low, a->import_textures, a->import_keep_size };
+    if (!car_build_job_start_import(&a->car_build, a->car.root, a->export_src.cd, &in, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "import: %s", why);
+        return 0;
+    }
+    set_status(a, "importing the model...");
+    return 1;
+}
+
+int app_model_import_undo(App *a)
+{
+    char why[APP_MSG];
+    if (car_build_job_busy(&a->car_build)) return set_status(a, "undo: wait for the build to end"), 0;
+    if (!car_model_import_undo(a->car.root, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "undo: %s", why);
+        return 0;
+    }
+    a->model_import_seq = 0;
+    build_car(a, 0);
+    app_car_reread(a);
+    set_status(a, "the imported model is taken back; building the car from the kit...");
     return 1;
 }
 

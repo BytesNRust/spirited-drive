@@ -41,6 +41,7 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_README] = "README.txt",
     [CAR_KIT_MESH_OBJ] = "mesh.blender.obj",
     [CAR_KIT_SRC_MESH_TO_KIT] = "../..",
+    [CAR_KIT_GEN_IMPORTED] = "art-generated/model/imported.txt",
 };
 
 const char *car_kit_path(CarKitPath which)
