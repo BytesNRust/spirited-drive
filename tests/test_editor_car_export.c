@@ -358,7 +358,7 @@ static void test_drivable(void)
     CHECK(!exists("out/p911-original/car_masks/P911/frnt.before-1603_mask.png") && !exists("out/p911-original/car_masks/P911/notes.txt"));
     same_file("game/data/dash_masks/P911/dash_mask.png", "out/p911-original/dash_masks/P911/dash_mask.png", "dash mask");
     CHECK(!exists("out/p911-original/project.ini"));   /* a normal car project: its card is mod.ini */
-    /* the card: what the game parses, redistributable=0, the car's own stem, the catalogue colours */
+    /* the card: what the game parses, the car's own stem, the catalogue colours */
     char card_path[1100];
     path_in(card_path, sizeof card_path, "out/p911-original/mod.ini");
     size_t n = 0;
@@ -376,7 +376,7 @@ static void test_drivable(void)
         CHECK(memcmp(info.paints[k].rgb, car_paint(2, k)->rgb, 3) == 0);
     }
     free(card);
-    CHECK(has_line("out/p911-original/mod.ini", "redistributable=0"));
+    CHECK(!has_substring("out/p911-original/mod.ini", "redistributable"));
     CHECK(has_substring("out/p911-original/mod.ini", "do not share"));
     /* it opens as a car project, its masks listed by the folder's own spelling */
     CarProject c;
@@ -414,7 +414,7 @@ static void check_masks_project(const char *rel_dir, const char *folder, const c
     CHECK(car_project_detect(dir, &c, why, sizeof why));
     CHECK(c.masks_only && strcmp(c.folder, folder) == 0 && strcmp(c.info.id, id) == 0 && c.has_masks_dir);
     snprintf(line, sizeof line, "%s/project.ini", rel_dir);
-    CHECK(has_line(line, "kind=masks") && has_line(line, "redistributable=0"));
+    CHECK(has_line(line, "kind=masks") && !has_substring(line, "redistributable"));
     snprintf(src, sizeof src, "masks=%s", folder);
     CHECK(has_line(line, src));
     snprintf(dst, sizeof dst, "%s/original/%s", rel_dir, cfm);
