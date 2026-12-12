@@ -125,17 +125,17 @@ static void test_refusals(void)
     CHECK_EQ_INT(mod_check_zip((const uint8_t *)"PK no", 5, &c, why, sizeof why), 0);
 }
 
-/* format 2's files (files.ini, patches/) on a game that reads format 1: the card's format is what it says, and without it they are files the game does not read */
+/* a newer format is what is said, whatever files come with it; and the files of format 2 (files.ini, patches/) are made whole before the check
+ * (mod_expand.h), so the check itself does not read them */
 static void test_a_newer_format_is_refused(void)
 {
     ModCheck c;
-    ZbEntry newer[] = { zb_text("mod.ini", "id=test-mod\nname=Test Mod\nversion=1.0\nformat=2\n"),
-                        zb_text("files.ini", "SIMDATA/MISC/CL1.TRI = cd SIMDATA/MISC/CL1.TRI 00\n"), zb_text("patches/a.sdp", "SDP1") };
-    CHECK_EQ_INT(check(newer, 3, &c), 0);
-    CHECK(strcmp(why, "This mod uses format 2; this game reads up to 1. Update the game.") == 0);
-    ZbEntry folder[] = { zb_text("My Mod/mod.ini", "id=test-mod\nname=Test Mod\nversion=1.0\nformat=2\n"), zb_text("My Mod/patches/a.sdp", "SDP1") };
+    ZbEntry newer[] = { zb_text("mod.ini", "id=test-mod\nname=Test Mod\nversion=1.0\nformat=3\n"), zb_text("later.bin", "x") };
+    CHECK_EQ_INT(check(newer, 2, &c), 0);
+    CHECK(strcmp(why, "This mod uses format 3; this game reads up to 2. Update the game.") == 0);
+    ZbEntry folder[] = { zb_text("My Mod/mod.ini", "id=test-mod\nname=Test Mod\nversion=1.0\nformat=3\n"), zb_text("My Mod/later/a.bin", "x") };
     CHECK_EQ_INT(check(folder, 2, &c), 0);
-    CHECK(strstr(why, "format 2") != NULL);
+    CHECK(strstr(why, "format 3") != NULL);
     ZbEntry unnamed[] = { zb_text("mod.ini", CARD), zb_text("files.ini", "x\n") };   /* a game without format= refuses these by their kind */
     CHECK_EQ_INT(check(unnamed, 2, &c), 0);
     CHECK(strstr(why, "files.ini") != NULL);

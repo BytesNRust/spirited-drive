@@ -13,6 +13,9 @@
 
 #include <stddef.h>
 
+/* The folder of the player's CD the game runs on, for the files a format 2 mod takes from it (mod_expand.h); NULL or "": none. Kept until the next call. */
+void mod_store_set_cd(const char *dir);
+
 /* Each returns 1, or 0 with the reason for the player in `why`. */
 /* installs or updates the mod in the zip at `zip_path`: its card in `info_out` (NULL: not wanted; cleared on a failure), and the version
  * it replaced in `old_out` ("" when new) */

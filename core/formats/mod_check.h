@@ -67,6 +67,10 @@ int mod_file_of_piece(int type, const char *stem, const char *rel);
  * its light (brightness, tone, lamps, tunnel_lamp, tunnel_tone, tunnel_look, sun, time, rows) is no such fact */
 int mod_track_light_changes_race(const char *text, size_t n);
 
+/* The folder that is the mod's root in the zip, with its '/': "" when the card is at the zip's root, else the one top folder that holds the card and
+ * everything else; 0 when there is neither. */
+int mod_zip_root(const ZipArchive *z, char root[ZIP_NAME_MAX + 1]);
+
 /* One entry to install: the zip entry's index and the path below the mod's folder ('/' between parts, no "." or ".."). */
 typedef struct {
     size_t index;

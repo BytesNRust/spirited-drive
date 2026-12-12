@@ -386,8 +386,10 @@ static void test_the_format_key(void)
     CHECK_EQ_INT(m.format, 1);
     CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat=1\n", &m, why), 1);
     CHECK_EQ_INT(m.format, 1);
-    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat = 2\r\n", &m, why), 0);
-    CHECK(strcmp(why, "This mod uses format 2; this game reads up to 1. Update the game.") == 0);
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat = 2\r\n", &m, why), 1);
+    CHECK_EQ_INT(m.format, 2);
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat=3\n", &m, why), 0);
+    CHECK(strcmp(why, "This mod uses format 3; this game reads up to 2. Update the game.") == 0);
     CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat=99\n", &m, why), 0);
     CHECK(strstr(why, "format 99") != NULL);
     /* a later format may change the card's other rules: its number is what is said */

@@ -47,7 +47,7 @@ enum {
 };
 
 /* the zip formats this build reads (mod.ini's format=, 1 when not given; docs/modding/mod-format.md) */
-enum { MOD_FORMAT_MIN = 1, MOD_FORMAT_MAX = 1 };
+enum { MOD_FORMAT_MIN = 1, MOD_FORMAT_MAX = 2 };
 
 typedef struct {
     char name[MOD_INI_PAINT_NAME_MAX + 1];
