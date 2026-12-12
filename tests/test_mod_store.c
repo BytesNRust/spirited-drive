@@ -433,6 +433,11 @@ static void test_a_format_2_mod_takes_its_files_from_the_cd(void)
         fresh();
         char command[1600];
         snprintf(command, sizeof command, "\"%s\" --user \"%s\" --data \"%s\" --install \"%s\"", game, pref, cd, zip);
+#ifdef _WIN32   /* cmd takes off the first and the last quote of a command that starts with one */
+        char wrapped[sizeof command + 2];
+        snprintf(wrapped, sizeof wrapped, "\"%s\"", command);
+        snprintf(command, sizeof command, "%s", wrapped);
+#endif
         CHECK_EQ_INT(system(command), 0);
         CHECK(file_is("mods/two/track_light/TR1B.txt", LIGHT));
     }
