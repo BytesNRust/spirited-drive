@@ -25,12 +25,11 @@ enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 
 /* the hub's rows (Controls Setup, level 1): the device, Test (the last button or axis moved, live), the four pages (each with its summary and a triangle) and Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
 enum { HUB_DEVICE, HUB_TEST, HUB_CALIBRATE, HUB_KEYBOARD, HUB_HELP, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_FORCE, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
-static const int HUB_Y[HUB_ROWS] = { 116, 138, 160, 190, 218, 246, 274, 302, 326, 356 };
+static const int HUB_Y[HUB_ROWS] = { 116, 138, 160, 190, 218, 246, 274, 302, 326, 376 };   /* Restore all defaults a blank row below the pages */
 /* the page each of the hub's page rows opens (0: not a page row) */
 static const int HUB_ROW_PAGE[HUB_ROWS] = { 0, 0, CALIBRATE_PAGE, KEYBOARD_PAGE, HELP_PAGE, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, FORCE_PAGE, 0 };
 enum { HUB_TEST_Y = 138, HUB_HEADER_CONTROLLER_Y = 100, HUB_HEADER_SETUP_Y = 172, HUB_PITCH = 24, HUB_ARROW_GAP = 4,
-       HUB_CALIBRATE_SHIFT = 18, HUB_FIXED_Y = 420, HUB_FIXED_NUM = 3, HUB_FIXED_DEN = 5, HUB_CENTRE = 320 };
-static const char *const HUB_FIXED_LINE = "Keyboard still works with a controller selected";   /* a small white footnote above Done and Cancel, never a row */
+       HUB_CALIBRATE_SHIFT = 18 };
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
 static const char *const SUBTITLE[SETUP_PAGES] = { "Keyboard", "Game controller", "Game controller", "Game controller", "Game controller" };
@@ -44,14 +43,18 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
  * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
  * would cut off at 21 apart. The page has only five lines, so it has the room. */
-enum { TUNE_PITCH = 28, ACTION_PITCH = 20 };
-/* each page's two groups: the rows in each, and their headers ("" none: the second group of page 3 is Defaults alone).
+enum { TUNE_PITCH = 28, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6 };
+/* the actions each bind page shows, in its order. The buttons page is the keyboard's list; Pause and the race menu are the race's keys, with the hotkeys */
+static const PortAction BUTTON_ROWS[] = { ACT_STEER_LEFT, ACT_STEER_RIGHT, ACT_GAS, ACT_BRAKE, ACT_GEAR_UP, ACT_GEAR_DOWN,
+                                          ACT_HANDBRAKE, ACT_HORN, ACT_CAMERA, ACT_NITRO, ACT_LOOK_BACK };   /* Look back last: it may be hidden */
+static const PortAction HOTKEY_ROWS[] = { ACT_MIRROR, ACT_RADAR, ACT_VIEW_DISTANCE, ACT_SOUND, ACT_MARKERS, ACT_HUD, ACT_TOP_ROW, ACT_REPLAY, ACT_STATS,
+                                          ACT_DASH_MAP, ACT_PAUSE, ACT_RACE_MENU, ACT_NEXT_CAR, ACT_PREV_CAR };
+enum { BUTTON_COUNT = sizeof BUTTON_ROWS / sizeof BUTTON_ROWS[0], HOTKEY_BINDS = sizeof HOTKEY_ROWS / sizeof HOTKEY_ROWS[0] };
+/* each page's two groups: the rows in each, and their headers (NULL none). The hotkeys page is one group, Defaults included.
  * Indexed by page - KEYBOARD_PAGE. */
-static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 8, 6 }, { TUNE_COUNT, 1 }, { ACT_COUNT - ACT_MIRROR, 1 }, { FORCE_ROWS, PEDAL_ROWS + 1 } };
-/* the actions' second group has no header of its own: with Look back it has five rows and a header's line would take the last row past y 402 (the buttons'
- * band starts at 405); the gap above it still sets it apart */
-static const char *const GROUP_HEADER[SETUP_PAGES][2] = { { "Driving", "Other" }, { "Driving", NULL },
-                                                          { "Tuning", NULL }, { "Race hotkeys", NULL }, { "Feedback strength", "Pedals" } };
+static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 6, 6 }, { TUNE_COUNT, 1 }, { HOTKEY_BINDS + 1, 0 }, { FORCE_ROWS, PEDAL_ROWS + 1 } };
+static const char *const GROUP_HEADER[SETUP_PAGES][2] = { { "Driving", "Other" }, { "Driving", "Other" },
+                                                          { "Tuning", NULL }, { "In-race hotkeys", NULL }, { "Feedback strength", "Pedals" } };
 /* Done and Cancel as the original's (00413aa0, 00463f80's calls) */
 enum { DONE_X = 50, CANCEL_X = 565, ITEMS_Y = 450 };
 
@@ -209,9 +212,9 @@ enum { HOTKEY_COUNT = sizeof HOTKEYS / sizeof HOTKEYS[0], HOTKEY_HEADER_Y = 100,
 /* the keyboard's keys shown: Look back is the last */
 static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
 /* the controller's actions shown, Defaults the row after them (Analog steering has no row: Steer left and right take a stick's halves) */
-static int action_rows(const Run *r) { return ACT_MIRROR - 1 - r->hide_look_back; }
-/* the controller hotkeys page: one row a hotkey (the actions after Look back), Defaults the row after them */
-static int hotkey_rows(void) { return ACT_COUNT - ACT_MIRROR; }
+static int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look_back; }
+/* the controller hotkeys page: one row a hotkey, Defaults the row after them */
+static int hotkey_rows(void) { return HOTKEY_BINDS; }
 /* the pages of value rows (the tuning page, the Force feedback page), how many rows each has before Defaults, and the tune id of a row */
 static int tune_page(const Run *r) { return r->page == TUNE_PAGE || r->page == FORCE_PAGE; }
 static int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? FORCE_ROWS + PEDAL_ROWS : TUNE_COUNT; }
@@ -234,8 +237,7 @@ static int rows(const Run *r)
     return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : tune_rows(r) + 1;
 }
 static int done_row(const Run *r) { return rows(r); }
-/* the actions' rows start at Steer left: Analog steering (ACT_STEER) has none, its stick is Steer left's and Steer right's halves */
-static PortAction act_of(const Run *r, int row) { return (PortAction)(r->page == HOTKEY_PAGE ? ACT_MIRROR + row : row + 1); }
+static PortAction act_of(const Run *r, int row) { return r->page == HOTKEY_PAGE ? HOTKEY_ROWS[row] : BUTTON_ROWS[row]; }
 static int cancel_row(const Run *r) { return rows(r) + 1; }
 
 /* the group a row is in, of the page's two */
@@ -248,8 +250,8 @@ static int group_line(int page, int group)
 }
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
-/* the actions page has fourteen lines with Race menu (and Defaults a blank row lower): one pitch closer, as Customize Spirited Drive's, keeps Defaults above the buttons */
-static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == ACTION_PAGE - KEYBOARD_PAGE || page == HOTKEY_PAGE - KEYBOARD_PAGE ? ACTION_PITCH : ROW_PITCH; }
+/* the hotkeys page has fifteen lines and Defaults under them: one closer, and a smaller gap before Defaults, keeps it above the buttons. The buttons page is the keyboard's */
+static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
 static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
 static int row_y(const Run *r, int row)
@@ -258,7 +260,7 @@ static int row_y(const Run *r, int row)
     const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
     const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
     const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
-    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && row == tune_rows(r)) ? DEFAULTS_GAP : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
+    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && row == tune_rows(r)) ? (r->page == HOTKEY_PAGE ? HOTKEY_DEFAULTS_GAP : DEFAULTS_GAP) : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
 }
 
 static int header_y(int page, int group) { return line_y(page, group_line(page, group), group); }
@@ -332,17 +334,24 @@ static void row_note(const ControlsMenuOps *o, const char *label, const char *no
 }
 
 /* the hub's summaries: a page's part of the controls is Default or Changed */
-static int buttons_changed(const PortControls *c)
+/* a hotkeys page action; any other is the buttons page's (Analog steering, with no row, too) */
+static int is_hotkey(int act)
 {
-    const PortControls d = port_controls_defaults();
-    return memcmp(c->bind, d.bind, ACT_MIRROR * sizeof c->bind[0]) != 0;
+    for (int i = 0; i < HOTKEY_BINDS; i++)
+        if ((int)HOTKEY_ROWS[i] == act) return 1;
+    return 0;
 }
 
-static int hotkeys_changed(const PortControls *c)
+static int binds_changed(const PortControls *c, int hotkeys)
 {
     const PortControls d = port_controls_defaults();
-    return memcmp(c->bind + ACT_MIRROR, d.bind + ACT_MIRROR, (ACT_COUNT - ACT_MIRROR) * sizeof c->bind[0]) != 0;
+    for (int a = 0; a < ACT_COUNT; a++)
+        if (is_hotkey(a) == hotkeys && memcmp(c->bind[a], d.bind[a], sizeof c->bind[a]) != 0) return 1;
+    return 0;
 }
+
+static int buttons_changed(const PortControls *c) { return binds_changed(c, 0); }
+static int hotkeys_changed(const PortControls *c) { return binds_changed(c, 1); }
 
 static int tuning_changed(const PortControls *c)
 {
@@ -503,11 +512,6 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             row_arrow(o, lit, y);
         }
     }
-    /* the fixed line: centred, white, small; at the size of the page indicator's count when the screen has that draw, else in the row's size */
-    const PageNavText *const small = &o->plus_nav_text;
-    if (small->clean != NULL && small->width != NULL)
-        small->clean(o->ctx, STYLE_WHITE, HUB_FIXED_LINE, HUB_CENTRE - small->width(o->ctx, HUB_FIXED_LINE, HUB_FIXED_NUM, HUB_FIXED_DEN) / 2, HUB_FIXED_Y, HUB_FIXED_NUM, HUB_FIXED_DEN);
-    else words(o, STYLE_WHITE, HUB_FIXED_LINE, HUB_CENTRE - o->plus_text_width(o->ctx, HUB_FIXED_LINE) / 2, HUB_FIXED_Y);
 }
 
 static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o, int row)
@@ -580,7 +584,7 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     } else if (r->page == CALIBRATE_PAGE) {
         full = calibrate_draw(&r->cal, o, r->bgnd->palette);
     } else if (r->page == HELP_PAGE) {
-        static const char HEADER_TEXT[] = "In a race: fixed keys";
+        static const char HEADER_TEXT[] = "In-race hotkeys";
         if (o->plus_header != NULL) o->plus_header(o->ctx, HEADER_TEXT, LABEL_X, HOTKEY_HEADER_Y, VALUE_RIGHT - LABEL_X);
         else words(o, STYLE_RED, HEADER_TEXT, LABEL_X, HOTKEY_HEADER_Y);
         int line = 0;
@@ -822,8 +826,9 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         } else if (r->page == KEYBOARD_PAGE) capture_key(r, (PortKey)r->selected, st, o);
         else if (bind_page(r) && r->selected == bind_rows(r)) {
             PortControls *const c = st->plus->port;   /* this page's bindings only: the tuning, the keyboard, the device and the other bindings' page are others' */
-            const int from = r->page == HOTKEY_PAGE ? ACT_MIRROR : 0, to = r->page == HOTKEY_PAGE ? ACT_COUNT : ACT_MIRROR;
-            memcpy(c->bind + from, port_controls_defaults().bind + from, (size_t)(to - from) * sizeof c->bind[0]);
+            const PortControls d = port_controls_defaults();   /* this page's actions only */
+            for (int a = 0; a < ACT_COUNT; a++)
+                if (is_hotkey(a) == (r->page == HOTKEY_PAGE)) memcpy(c->bind[a], d.bind[a], sizeof c->bind[a]);
             if (!tuning_changed(c) && !buttons_changed(c) && !hotkeys_changed(c) && !force_changed(c)) c->custom = 0;   /* nothing of the player's left: as without a controls.cfg */
             r->redraw = 1;
         } else if (bind_page(r)) capture(r, (int)act_of(r, r->selected), 0, st, o);
