@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "game/sys/port_log.h"
 
@@ -67,7 +68,7 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars, the tuning pages' last group: a label, a track with the dead zone shaded and the end stop marked, a fill to where the stick or pedal is, and what
  * the game reads in words; the fill runs from the track's middle (steering) or left end (a pedal) */
-enum { BAR_TOP = 364, BAR_PITCH = 35, BAR_H = 22, BAR_OUT = 6, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 446, BAR_HEADER_Y = BAR_TOP - 30 };   /* sliders as tall as the Audio screen's */
+enum { BAR_TOP = 364, PEDAL_TOP = 350, BAR_PITCH = 46, BAR_H = 22, BAR_OUT = 9, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
 static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Gas dead zone", "Gas end stop", "Brake dead zone", "Brake end stop", "Force feedback", "Rumble" };
@@ -581,30 +582,41 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
 }
 
+/* how far along its slider (0..100) a bar is filled: with the pad inside the dead zone, where the pad is; past it, what the game gets (out) laid between the dead zone and the end stop, where it stops */
+static int filled(int travel, int out, int dead, int end)
+{
+    travel = abs(travel), out = abs(out);
+    if (out == 0) return travel < dead ? travel : dead;
+    return dead + out * (end - dead) / 100;
+}
+
 /* the input test: its title, and a slider for the steering (filled from the centre) or one each for the pedals, as the Audio screen's */
 static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     const int lit = r->selected == bar_row(r);
     const char *const title = lit ? "Input test: D-pad leaves" : "Input test";
-    if (o->plus_header != NULL) o->plus_header(o->ctx, title, LABEL_X, BAR_HEADER_Y, VALUE_RIGHT - LABEL_X);
-    else words(o, STYLE_RED, title, LABEL_X, BAR_HEADER_Y);
+    const int32_t top = r->page == PEDALS_PAGE ? PEDAL_TOP : BAR_TOP;   /* two pedals start higher */
+    if (o->plus_header != NULL) o->plus_header(o->ctx, title, LABEL_X, top - BAR_HEADER_UP, VALUE_RIGHT - LABEL_X);
+    else words(o, STYLE_RED, title, LABEL_X, top - BAR_HEADER_UP);
     if (!r->bgnd->ready || !r->test_have || o->plus_panel == NULL) return;
     const PortControls *const c = st->plus->port;
     const uint8_t *const rgb = r->bgnd->palette;
     const int32_t mid = (BAR_X0 + BAR_X1) / 2, half = (BAR_X1 - BAR_X0) / 2, wide = BAR_X1 - BAR_X0;
     const int first = r->page == PEDALS_PAGE ? BAR_GAS : BAR_STEER, last = r->page == PEDALS_PAGE ? BAR_BRAKE : BAR_STEER;
     for (int b = first; b <= last; b++) {
-        const int32_t y = BAR_TOP + (b - first) * BAR_PITCH, bottom = y + BAR_H;
+        const int32_t y = top + (b - first) * BAR_PITCH, bottom = y + BAR_H;
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 1);
         o->plus_panel(o->ctx, rgb, BAR_X0 - BAR_OUT, y - BAR_OUT, BAR_X1 + BAR_OUT, bottom + BAR_OUT, lit ? PANEL_FOCUS : PANEL_OUTLINE);
-        o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X1, bottom, PANEL_SHADE);
-        const int v = r->travel[b];
-        const int32_t from = b == BAR_STEER ? (v < 0 ? mid + v * half / 100 : mid) : BAR_X0;
-        const int32_t to = b == BAR_STEER ? (v < 0 ? mid : mid + v * half / 100) : BAR_X0 + v * wide / 100;
-        if (to > from) o->plus_panel(o->ctx, rgb, from, y, to, bottom, PANEL_FILL);
+        o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X1, bottom, PANEL_SLIDER);
         const int pedal = b == BAR_BRAKE ? PEDAL_BRAKE : PEDAL_GAS;
         const int dead = tune_value(c, b == BAR_STEER ? TUNE_DEADZONE : pedal == PEDAL_GAS ? TUNE_GAS_DEADZONE : TUNE_BRAKE_DEADZONE);
         const int end = tune_value(c, b == BAR_STEER ? TUNE_ENDSTOP : pedal == PEDAL_GAS ? TUNE_GAS_ENDSTOP : TUNE_BRAKE_ENDSTOP);
+        const int at = filled(r->travel[b], r->bar[b], dead, end);
+        if (b == BAR_STEER) {
+            const int left = (r->bar[b] != 0 ? r->bar[b] : r->travel[b]) < 0;
+            if (at > 0) o->plus_panel(o->ctx, rgb, left ? mid - at * half / 100 : mid, y, left ? mid : mid + at * half / 100, bottom, PANEL_FILL);
+        } else if (at > 0)
+            o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X0 + at * wide / 100, bottom, PANEL_FILL);
         if (dead > 0) {   /* over the fill: what of it the game does not count */
             const int32_t l = b == BAR_STEER ? mid - dead * half / 100 : BAR_X0;
             const int32_t rt = b == BAR_STEER ? mid + dead * half / 100 : BAR_X0 + dead * wide / 100;
@@ -612,12 +624,12 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
         }
         if (b == BAR_STEER) o->plus_panel(o->ctx, rgb, mid - 1, y, mid + 1, bottom, PANEL_MARK);
         if (end < 100) {   /* taller than the slider */
-            const int32_t at = b == BAR_STEER ? mid + end * half / 100 : BAR_X0 + end * wide / 100;
-            o->plus_panel(o->ctx, rgb, at - 1, y - BAR_MARK_OUT, at + 1, bottom + BAR_MARK_OUT, PANEL_MARK);
-            if (b == BAR_STEER) o->plus_panel(o->ctx, rgb, 2 * mid - at - 1, y - BAR_MARK_OUT, 2 * mid - at + 1, bottom + BAR_MARK_OUT, PANEL_MARK);
+            const int32_t stop = b == BAR_STEER ? mid + end * half / 100 : BAR_X0 + end * wide / 100;
+            o->plus_panel(o->ctx, rgb, stop - 1, y - BAR_MARK_OUT, stop + 1, bottom + BAR_MARK_OUT, PANEL_MARK);
+            if (b == BAR_STEER) o->plus_panel(o->ctx, rgb, 2 * mid - stop - 1, y - BAR_MARK_OUT, 2 * mid - stop + 1, bottom + BAR_MARK_OUT, PANEL_MARK);
         }
         char game[16];
-        snprintf(game, sizeof game, "game: %d%%", r->bar[b]);
+        snprintf(game, sizeof game, "%d%%", r->bar[b]);
         text_right(o, 0, game, VALUE_RIGHT, y - 1);
     }
 }
