@@ -1101,7 +1101,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/library.c editor/light_compare.c
         editor/light_drive.c editor/light_photo.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
-        editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c
+        editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
         editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
@@ -1170,6 +1170,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_provenance PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_provenance PRIVATE tnfs_tools tnfs_core)
     target_compile_options(test_editor_provenance PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_format2 tests/test_editor_format2.c editor/format2.c editor/provenance.c)   # a kit car's format 2 zip: no byte of the CD in it, and the installer makes its files again
+    target_include_directories(test_editor_format2 PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_format2 PRIVATE tnfs_tools tnfs_core)
+    target_compile_options(test_editor_format2 PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_library tests/test_editor_library.c)   # the Library's rows: kind, origin and state of each project of the workspace
     target_link_libraries(test_editor_library PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_library PRIVATE editor tests)
@@ -1555,6 +1559,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_workspace COMMAND test_editor_workspace)
         add_test(NAME editor_sources COMMAND test_editor_sources)
         add_test(NAME editor_provenance COMMAND test_editor_provenance)
+        add_test(NAME editor_format2 COMMAND test_editor_format2)
         add_test(NAME editor_library COMMAND test_editor_library)
         add_test(NAME editor_trash COMMAND test_editor_trash)
         add_test(NAME editor_wizard COMMAND test_editor_wizard)
@@ -1597,7 +1602,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_car_two_originals PROPERTIES TIMEOUT 300)
         add_test(NAME editor_new_car COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_new_car.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_new_car PROPERTIES TIMEOUT 600)
-        add_test(NAME editor_zip_table COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_zip_table.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
+        add_test(NAME editor_zip_table COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_zip_table.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)
         set_tests_properties(editor_zip_table PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         foreach(part a b c d)   # the Model window's flows in four parts side by side: enlarge and the switches, the pictures, the layouts and auto-rotate, the side view and colour changes
             add_test(NAME editor_model_flow_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_model_flow.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} ${part})

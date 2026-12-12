@@ -1,9 +1,11 @@
 #!/bin/sh
 # Deliver > Zip of a kit car, headless: the table of what the zip will hold (each file the player's own, the CD's as it is, or a CD file changed) comes up before any zip
 # is written, Write zip then writes it, and a CD file the CD does not have blocks it. Needs the player's game files (original/): skipped without them.
-# usage: editor_zip_table.sh EDITOR REPO
+# The zip to share is build/<id>-<version>.zip, a format 2 one: none of the CD's files in it, and the game installs it from the same CD.
+# usage: editor_zip_table.sh EDITOR REPO GAME
 . "$(dirname "$0")/editor_headless_common.sh"
 repo=$2
+game=$3
 [ -f "$repo/original/SIMDATA/CARFAMS/TSUPRA.CFM" ] || { echo "skip: no original/"; exit 77; }
 ws="$work/ws"
 mkdir -p "$ws"
@@ -43,7 +45,16 @@ same_table "no record of the starting car"
 mv "$work/origin.ini" "$kit/studio/origin.ini"
 
 out=$(run --frames 10 "$kit" --steps zip-ask,zip-write 2>&1) || fail "Write zip: $out"
-ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Write zip: $out"
+shared=$(ls "$kit/build/"car-supra-*.zip 2>/dev/null)
+[ -n "$shared" ] || fail "no zip to share after Write zip: $out"
+[ -f "$kit/build/car-supra.zip" ] || fail "Write zip did not leave the package Install takes: $out"
+list=$(unzip -Z1 "$shared")
+echo "$list" | grep -qx 'files.ini' || fail "the zip to share has no files.ini: $list"
+echo "$list" | grep -qE '\.(CFM|PDN|PBS)$' && fail "the zip to share holds a car file made from the CD's: $list"
+unzip -p "$shared" mod.ini | grep -qx 'format=2' || fail "the zip to share is not format 2"
+mkdir -p "$work/player"
+"$game" --user "$work/player" --data "$repo/original" --install "$shared" >"$work/install.log" 2>&1 || fail "the game did not install the zip to share: $(cat "$work/install.log")"
+cmp -s "$work/player/mods/car-supra/SIMDATA/CARFAMS/CARSUPRA.CFM" "$kit/build/piece/SIMDATA/CARFAMS/CARSUPRA.CFM" || fail "the installed car file is not the built one"
 
 # the player's own path: Deliver > Zip brings the table up, its Write zip button writes the zip
 rm -f "$kit/build/"*.zip

@@ -4,7 +4,7 @@ A mod's zip says which format it is written in with `format=N` in its `mod.ini`.
 
     tnfs --mods-format          the lowest and highest format this game reads, on one line: "1 2"
 
-**This game reads formats 1 and 2.** The Studio writes format 1; its format 2 zips are still to come.
+**This game reads formats 1 and 2.** The Studio writes format 2 for the zip of a kit car (Deliver > Zip, `build/<id>-<version>.zip`) and format 1 for the rest.
 
 ## Format 1
 

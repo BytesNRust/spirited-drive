@@ -217,6 +217,7 @@ typedef struct {
     int drive_dialog;            /* the Drive dialog is up */
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made) or APP_ZIP_ASKING (the table is up) */
     FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
+    char zip_shared[128];        /* the name of the zip to share just written, said when the build that follows it ends; "" none */
     ProvenanceTable zip_table;
     char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */
     uint32_t drive_hash;         /* the hash of the own pieces' zips of that run (the track's and the car's), the builds that were driven */
