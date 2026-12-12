@@ -81,6 +81,15 @@ int manager_window_find(const char *name, float *x, float *y)
     return 1;
 }
 
+void manager_window_type(const char *text)
+{
+    SDL_Event ev = {};
+    ev.type = SDL_EVENT_TEXT_INPUT;
+    ev.text.windowID = SDL_GetWindowID(g_win);
+    ev.text.text = text;
+    SDL_PushEvent(&ev);
+}
+
 void manager_window_mouse(float x, float y, int button)
 {
     SDL_Event ev = {};

@@ -4,9 +4,9 @@
  *   tnfs-launcher [--user DIR] [--game PROGRAM]
  *
  * --user is the player folder, as in the game; --game the game's program (by default the tnfs beside the Manager, else where an installed game is).
- * For the tests, with no display: [--frames N] [--click WIDGET]... [--shot FILE.png]. The clicks are sent as a mouse's, in order; "page: NAME" is printed at the
- * start and after each, "game ended: N" or "game not started: why" for what Play did, and the run ends after N frames, the last click and the
- * game Play started. */
+ * For the tests, with no display: [--frames N] [--click WIDGET]... [--type TEXT]... [--shot FILE.png]. The clicks and the texts typed are sent as a mouse's and a
+ * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
+ * started: why" for what Play did, and the run ends after N frames, the last of them and the game Play started. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -17,6 +17,7 @@
 #include "capture.h"
 #include "game_find.h"
 #include "game_name.h"
+#include "platform/platform.h"
 #include "manager_window.h"
 
 enum { PATH_CAP = 1024, MOST_CLICKS = 32 };
@@ -24,6 +25,7 @@ enum { PATH_CAP = 1024, MOST_CLICKS = 32 };
 typedef struct {
     const char *user, *game, *shot;
     const char *clicks[MOST_CLICKS];
+    int typed[MOST_CLICKS];   /* 1: clicks[i] is text typed, not a widget's name */
     int click_count, frames;
 } Options;
 
@@ -36,6 +38,8 @@ static int options_read(int argc, char **argv, Options *o)
         else if (strcmp(argv[i], "--shot") == 0 && has_value) o->shot = argv[++i];
         else if (strcmp(argv[i], "--frames") == 0 && has_value) o->frames = atoi(argv[++i]);
         else if (strcmp(argv[i], "--click") == 0 && has_value && o->click_count < MOST_CLICKS) o->clicks[o->click_count++] = argv[++i];
+        else if (strcmp(argv[i], "--type") == 0 && has_value && o->click_count < MOST_CLICKS)
+            o->typed[o->click_count] = 1, o->clicks[o->click_count++] = argv[++i];
         else {
             fprintf(stderr, "usage: tnfs-launcher [--user DIR] [--game PROGRAM]\n");
             return 0;
@@ -131,10 +135,13 @@ int main(int argc, char **argv)
     printf("player folder: %s\n", player);
     printf("game: %s\n", game[0] != '\0' ? game : "not found");
 
+    if (player[0] != '\0') platform_set_user_dir(player);
+    static EditionsModel model;
     static Manager m; /* the editions' list is large */
-    m.page = PAGE_PLAY;
+    m.page = m.shown = PAGE_PLAY;
     m.player_folder = player;
     m.game = game;
+    m.model = &model;
     play_choice_load(player, &m.choice);
     editions_read(&m);
     PlayRun run = { 0 };
@@ -145,11 +152,12 @@ int main(int argc, char **argv)
         return 1;
     }
     const int scripted = o.frames > 0 || o.click_count > 0;
-    int status = 0, click = 0, phase = 0;
+    int status = 0, click = 0, phase = 0, listed = 0;   /* the Editions page's list the Play bar has */
     float x = 0, y = 0;
     for (int frame = 0; manager_window_events(); frame++) {
         manager_window_frame(&m);
         play_step(&m, &run, o.user);
+        if (model.revision != listed) listed = model.revision, editions_read(&m);
         if (!scripted) {
             manager_window_present();
             continue;
@@ -157,9 +165,13 @@ int main(int argc, char **argv)
         /* a click is three frames: the mouse there, the button down, the button up; then two frames for the page it opens */
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
+            if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
         }
-        if (frame >= 2 && click < o.click_count && phase == 0) {
+        if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
+            manager_window_type(o.clicks[click]);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0) {
             if (!manager_window_find(o.clicks[click], &x, &y)) {
                 fprintf(stderr, "Spirited Drive Manager: no widget '%s'\n", o.clicks[click]);
                 status = 1;

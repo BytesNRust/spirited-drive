@@ -1,0 +1,119 @@
+/* The Manager's Editions page without its drawing (launcher/editions_model.h), on a scratch player folder (TNFS_PREF_DIR): New, Duplicate,
+ * Rename and Delete; a car or a track switched and moved, saved at once; the rule of at least one car and one track; the standard edition
+ * changes nothing. */
+#include "game/sys/edition.h"
+#include "game/sys/edition_file.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
+#include "launcher/editions_model.h"
+#include "test.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static char base[256], pref[300];
+static EditionsModel m;
+
+static Edition saved(const char *id)
+{
+    Edition e;
+    char why[128];
+    memset(&e, 0, sizeof e);
+    CHECK(edition_load(id, &e, why, sizeof why));
+    return e;
+}
+
+static void test_the_standard_edition_is_first_and_locked(void)
+{
+    editions_model_load(&m);
+    CHECK_EQ_INT(m.count, 1);
+    CHECK_EQ_INT(m.selected, 0);
+    CHECK(m.list[0].id[0] == '\0');
+    CHECK(m.rows.locked);
+    CHECK_EQ_INT(m.rows.count, 9);   /* the eight cars and the Warrior */
+    CHECK_EQ_INT(editions_model_switch(&m, 0), 0);
+    CHECK_EQ_INT(editions_model_rename(&m, "Mine"), 0);
+    CHECK_EQ_INT(editions_model_delete(&m), 0);
+    CHECK(m.why[0] != '\0');
+}
+
+static void test_new_duplicate_rename_delete(void)
+{
+    CHECK_EQ_INT(editions_model_new(&m), 1);
+    CHECK_EQ_INT(m.count, 2);
+    CHECK_EQ_INT(m.selected, 1);
+    CHECK(strcmp(m.list[1].id, "edition") == 0);
+    CHECK_EQ_INT(editions_model_new(&m), 1);   /* a name of its own */
+    CHECK(strcmp(m.list[m.selected].name, "Edition 2") == 0);
+    CHECK_EQ_INT(editions_model_rename(&m, "Europa"), 1);
+    CHECK(strcmp(m.list[m.selected].name, "Europa") == 0);
+    CHECK(strcmp(saved("edition-2").name, "Europa") == 0);
+    CHECK_EQ_INT(editions_model_rename(&m, ""), 0);
+    CHECK(m.why[0] != '\0');
+    CHECK(strcmp(m.list[m.selected].name, "Europa") == 0);
+    CHECK_EQ_INT(editions_model_duplicate(&m), 1);
+    CHECK_EQ_INT(m.count, 4);
+    const char *const copy = m.list[m.selected].id;
+    CHECK(strcmp(copy, "edition-2") != 0 && saved(copy).cars == 8);
+    CHECK_EQ_INT(editions_model_delete(&m), 1);
+    CHECK_EQ_INT(m.count, 3);
+    CHECK(m.why[0] == '\0');
+}
+
+static void test_the_edition_in_use_goes_back_to_standard_when_deleted(void)
+{
+    editions_model_select(&m, 1);
+    CHECK_EQ_INT(edition_set(m.list[1].id), 1);
+    CHECK_EQ_INT(editions_model_delete(&m), 1);
+    CHECK(port_settings_of_profile(PROFILE_RESTOMOD).edition[0] == '\0');
+}
+
+static void test_cars_are_switched_and_moved_and_saved(void)
+{
+    CHECK_EQ_INT(editions_model_new(&m), 1);
+    char id[EDITION_ID_MAX + 1];
+    snprintf(id, sizeof id, "%s", m.list[m.selected].id);
+    char first[MOD_INI_ID_MAX + 1], second[MOD_INI_ID_MAX + 1];
+    snprintf(first, sizeof first, "%s", m.rows.row[0].id);
+    snprintf(second, sizeof second, "%s", m.rows.row[1].id);
+    CHECK_EQ_INT(editions_model_move(&m, 0, 1), 1);
+    CHECK(strcmp(saved(id).car[0], second) == 0 && strcmp(saved(id).car[1], first) == 0);
+    CHECK_EQ_INT(editions_model_switch(&m, 0), 1);
+    CHECK_EQ_INT(saved(id).cars, 7);
+    editions_model_tab(&m, CONTENT_TRACKS);
+    CHECK_EQ_INT(editions_model_switch(&m, 0), 1);
+    CHECK_EQ_INT(saved(id).tracks, 7);
+}
+
+static void test_one_car_and_one_track_stay(void)
+{
+    editions_model_tab(&m, CONTENT_CARS);
+    CHECK_EQ_INT(editions_model_switch_all(&m), 1);   /* not all are on: all on */
+    CHECK_EQ_INT(editions_model_switch_all(&m), 0);   /* all off: no car would be left */
+    CHECK(strstr(m.why, "car") != NULL);
+    CHECK_EQ_INT(saved(m.list[m.selected].id).cars, 9);
+    editions_model_tab(&m, CONTENT_TRACKS);
+    CHECK_EQ_INT(editions_model_switch_all(&m), 1);
+    CHECK_EQ_INT(editions_model_switch_all(&m), 0);
+    CHECK(strstr(m.why, "track") != NULL);
+}
+
+int main(void)
+{
+    snprintf(base, sizeof base, "%s/tnfs_editions_model_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
+    snprintf(pref, sizeof pref, "%s/pref", base);
+    mkdir(base, 0777), mkdir(pref, 0777);
+    setenv("TNFS_PREF_DIR", pref, 1);
+    test_the_standard_edition_is_first_and_locked();
+    test_new_duplicate_rename_delete();
+    test_the_edition_in_use_goes_back_to_standard_when_deleted();
+    test_cars_are_switched_and_moved_and_saved();
+    test_one_car_and_one_track_stay();
+    char cmd[400];
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
+    if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
+    return TEST_REPORT();
+}

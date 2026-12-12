@@ -3,6 +3,7 @@
 #ifndef TNFS_MANAGER_UI_H
 #define TNFS_MANAGER_UI_H
 
+#include "editions_model.h"
 #include "play.h"
 
 #ifdef __cplusplus
@@ -23,6 +24,8 @@ typedef struct {
     int running;                 /* the game Play started has not ended */
     int play_asked;              /* set by Play's button; the program starts the game */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
+    EditionsModel *model;        /* the Editions page's, read each time the page is opened */
+    ManagerPage shown;           /* the page of the last frame */
 } Manager;
 
 const char *manager_page_name(ManagerPage page);

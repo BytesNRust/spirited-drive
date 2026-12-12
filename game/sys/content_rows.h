@@ -17,6 +17,10 @@
 #include "formats/edition_ini.h"
 #include "formats/mod_ini.h"
 
+#ifdef __cplusplus
+extern "C" {   /* Spirited Drive Manager's Editions page draws these rows */
+#endif
+
 enum { CONTENT_CARS, CONTENT_TRACKS, CONTENT_TWEAKS, CONTENT_TABS };
 /* what a row is */
 enum { CONTENT_ROW_GAME, CONTENT_ROW_MOD, CONTENT_ROW_MISSING, CONTENT_ROW_REMOVED };
@@ -68,5 +72,9 @@ int content_rows_move(const Edition *in, Edition *out, int tab, const ContentRow
 
 /* CONTENT_RULES_OK, or the CONTENT_RULES_* bits of what `e` lacks (NULL, the standard edition, lacks nothing) */
 int content_rules_ok(const Edition *e, const ContentMods *mods);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
