@@ -2,6 +2,7 @@
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
 #include "workspace.h"
+#include "source_keys.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -98,11 +99,9 @@ void workspace_start_dir(const char *dir, int kind, const char *open_dir, char *
 }
 
 /* the whole file: a save reads it, changes its own line and writes all of them back, so one setting never loses another */
-enum { SOURCE_KEYS = 3 };
-static const char *const SOURCE_KEY[SOURCE_KEYS] = { "tnfs", "aw6", "nfs3" };
 
 typedef struct {
-    char dir[4096], repo[4096], source[SOURCE_KEYS][4096];
+    char dir[4096], repo[4096], source[SOURCE_COUNT][4096];
     int put_aside, cd_aside, developer;   /* developer: -1 never chosen */
 } Settings;
 
@@ -123,8 +122,8 @@ static void read_settings(const char *file, Settings *s)
         else if (strcmp(line, "developer\t0") == 0) s->developer = 0;
         else if (strncmp(line, "source ", 7) == 0) {
             const char *tab = strchr(line + 7, '\t');
-            for (int i = 0; tab != NULL && i < SOURCE_KEYS; ++i)
-                if (strlen(SOURCE_KEY[i]) == (size_t)(tab - line - 7) && strncmp(line + 7, SOURCE_KEY[i], strlen(SOURCE_KEY[i])) == 0) snprintf(s->source[i], sizeof s->source[i], "%s", tab + 1);
+            for (int i = 0; tab != NULL && i < SOURCE_COUNT; ++i)
+                if (strlen(source_key(i)) == (size_t)(tab - line - 7) && strncmp(line + 7, source_key(i), strlen(source_key(i))) == 0) snprintf(s->source[i], sizeof s->source[i], "%s", tab + 1);
         }
     }
     fclose(f);
@@ -143,8 +142,8 @@ static int write_settings(const char *file, const Settings *s)
     if (s->repo[0] != '\0') ok &= fprintf(f, "repo data\t%s\n", s->repo) > 0;
     if (s->developer >= 0) ok &= fprintf(f, "developer\t%d\n", s->developer) > 0;
     if (s->cd_aside) ok &= fprintf(f, "cd put aside\t1\n") > 0;
-    for (int i = 0; i < SOURCE_KEYS; ++i)
-        if (s->source[i][0] != '\0') ok &= fprintf(f, "source %s\t%s\n", SOURCE_KEY[i], s->source[i]) > 0;
+    for (int i = 0; i < SOURCE_COUNT; ++i)
+        if (s->source[i][0] != '\0') ok &= fprintf(f, "source %s\t%s\n", source_key(i), s->source[i]) > 0;
     ok &= fclose(f) == 0;
     if (ok) ok = rename(tmp, file) == 0;
     if (!ok) remove(tmp);
@@ -211,16 +210,16 @@ void workspace_load_source(const char *file, const char *key, char *out, size_t 
     Settings s;
     read_settings(file, &s);
     if (cap > 0) out[0] = '\0';
-    for (int i = 0; i < SOURCE_KEYS; ++i)
-        if (strcmp(key, SOURCE_KEY[i]) == 0) give(s.source[i], out, cap);
+    for (int i = 0; i < SOURCE_COUNT; ++i)
+        if (strcmp(key, source_key(i)) == 0) give(s.source[i], out, cap);
 }
 
 int workspace_save_source(const char *file, const char *key, const char *path)
 {
     Settings s;
     read_settings(file, &s);
-    for (int i = 0; i < SOURCE_KEYS; ++i)
-        if (strcmp(key, SOURCE_KEY[i]) == 0) {
+    for (int i = 0; i < SOURCE_COUNT; ++i)
+        if (strcmp(key, source_key(i)) == 0) {
             snprintf(s.source[i], sizeof s.source[i], "%s", path != NULL ? path : "");
             return write_settings(file, &s);
         }

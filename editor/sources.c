@@ -9,12 +9,6 @@
 
 #include "core/file_stat64.h"
 
-const char *source_key(int which)
-{
-    static const char *const KEY[SOURCE_COUNT] = { "tnfs", "aw6", "nfs3" };
-    return which >= 0 && which < SOURCE_COUNT ? KEY[which] : "";
-}
-
 const char *source_title(int which)
 {
     static const char *const TITLE[SOURCE_COUNT] = { "TNFS CD", "AW6", "NFS3" };

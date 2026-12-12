@@ -3,13 +3,12 @@
 
 #include "formats/mod_ini.h"
 #include "formats/path_case.h"
+#include "sources.h"
 #include "track_undo.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
-
-static const char *const SOURCE_KEYS[3] = { "tnfs", "aw6", "nfs3" };
 
 static int present(const char *dir, int kind)
 {
@@ -28,10 +27,18 @@ static int has_game_files(const char *dir)
     return dir[0] != '\0' && path_find_case(dir, "SIMDATA/CARFAMS", probe, sizeof probe);
 }
 
-/* where the game's files are read from: --cd, else the kept TNFS source when it has them, else what was found */
+/* a folder Settings does not call "Not the PC SE CD" (the game's own check: it hashes files, so when the source changes, never per frame) */
+static int is_the_cd(const char *dir)
+{
+    SourceCheck c;
+    source_check(SOURCE_TNFS, dir, &c);
+    return c.state == SOURCE_OK || c.state == SOURCE_USABLE;
+}
+
+/* where the game's files are read from: --cd, else the kept TNFS source when it is the CD and has them, else what was found */
 static void cd_apply(App *a)
 {
-    if (!a->cd_given) snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", has_game_files(a->source[0]) ? a->source[0] : a->cd_auto);
+    if (!a->cd_given) snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", has_game_files(a->source[0]) && is_the_cd(a->source[0]) ? a->source[0] : a->cd_auto);
     a->cd_found = has_game_files(a->export_src.cd);
 }
 
@@ -65,7 +72,7 @@ void app_workspace_keep(App *a, const char *file, const char *default_dir)
     workspace_load_repo(a->workspace_file, a->repo_cfg, sizeof a->repo_cfg);
     const int dev = workspace_load_developer(a->workspace_file);
     a->developer = dev >= 0 ? dev : a->repo_cfg[0] != '\0';   // never chosen: on for whoever already has a repo kept, so no one loses the action
-    for (int i = 0; i < 3; ++i) workspace_load_source(a->workspace_file, SOURCE_KEYS[i], a->source[i], sizeof a->source[i]);
+    for (int i = 0; i < SOURCE_COUNT; ++i) workspace_load_source(a->workspace_file, source_key(i), a->source[i], sizeof a->source[i]);
     a->cd_put_aside = workspace_load_cd_aside(a->workspace_file);
     if (a->source[0][0] != '\0') cd_apply(a);   /* the window reads this file after the places were found: the kept CD wins then */
 }
@@ -79,9 +86,9 @@ void app_set_export_source(App *a, const ExportSource *src)
 
 void app_source_set(App *a, int which, const char *dir)
 {
-    if (which < 0 || which >= 3) return;
+    if (which < 0 || which >= SOURCE_COUNT) return;
     snprintf(a->source[which], sizeof a->source[which], "%s", dir != NULL ? dir : "");
-    if (a->workspace_file[0] != '\0') (void)workspace_save_source(a->workspace_file, SOURCE_KEYS[which], a->source[which]);
+    if (a->workspace_file[0] != '\0') (void)workspace_save_source(a->workspace_file, source_key(which), a->source[which]);
     if (which == 0) cd_apply(a);
 }
 

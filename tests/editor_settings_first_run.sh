@@ -20,7 +20,7 @@ grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the next session
 # 2. CD files found: never asked
 run --game "$work/fake_game" --cd "$work/cd" --steps ui-rect:door_tweak,patience:60,ui-click:cd_not_now && fail "the CD is found and it was asked"
 grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the click on the question not asked failed for another reason: $(tail -3 "$work/log")"
-# 2b. a source chosen in Settings is judged, kept and used by the next session
+# 2b. a source chosen in Settings is judged and kept; a TNFS folder judged not the CD is not read, whatever folders it has
 rm -rf "${work:?}/prefs" && mkdir "$work/prefs"
 exe=$(cd "$(dirname "$editor")" && pwd)/$(basename "$editor")
 src() { (cd "$work" && TNFS_STUDIO_PREFS="$work/prefs" "$exe" --user "$work/u" --workspace "$work/ws" --window 1280x800 --frames 12 --game "$work/fake_game" "$@" >"$work/log" 2>&1); }   # short relative folders: a step is 47 characters
@@ -29,7 +29,8 @@ grep -q "^source tnfs: cd | Not the PC SE CD: NFS_WIN.EXE is not one Studio know
 grep -q "^source aw6: aw6 | The folder is there" "$work/log" || fail "the AW6 verdict: $(grep '^source' "$work/log")"
 grep -q "^source nfs3: gone | The folder is not there" "$work/log" || fail "the NFS3 verdict: $(grep '^source' "$work/log")"
 src --steps sources || fail "the next session: $(tail -3 "$work/log")"
-grep -q "^sources: tnfs=cd aw6=aw6 nfs3=gone cd=cd found=1\$" "$work/log" || fail "the sources were not kept and used: $(grep '^sources' "$work/log")"
+grep -q "^sources: tnfs=cd aw6=aw6 nfs3=gone cd=" "$work/log" || fail "the sources were not kept: $(grep '^sources' "$work/log")"
+grep -q "^sources: .* cd=cd " "$work/log" && fail "a folder that is not the CD is read: $(grep '^sources' "$work/log")"
 src --steps "settings-open,patience:60,ui-rect:source_tnfs,ui-rect:source_nfs3,ui-click:settings_close" || fail "Settings draws no Sources: $(tail -3 "$work/log")"
 # 2c. a wrong folder is answered: under the first screen's question, and in Settings when another folder is the one in use
 rm -rf "${work:?}/prefs" && mkdir "$work/prefs"
