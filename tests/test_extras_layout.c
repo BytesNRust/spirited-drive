@@ -14,7 +14,7 @@ static void test_the_hub_lists_its_rows_in_order(void)
         CHECK_EQ_INT(y_in(&r.fake, EXTRAS_SCREEN[i].name) - y_in(&r.fake, EXTRAS_SCREEN[i - 1].name), 24);
     CHECK(y_in(&r.fake, "Open the log folder") - y_in(&r.fake, EXTRAS_SCREEN[EXTRAS_SCREENS - 1].name) > 24);   /* the actions are apart */
     CHECK_EQ_INT(y_in(&r.fake, "Star us on GitHub") - y_in(&r.fake, "Open the log folder"), 24);
-    CHECK_EQ_INT(y_in(&r.fake, "Restore profile defaults") - y_in(&r.fake, "Star us on GitHub"), 24);
+    CHECK_EQ_INT(y_in(&r.fake, "Restore profile defaults") - y_in(&r.fake, "Star us on GitHub"), 48);   /* a blank row above Restore */
 }
 
 /* the rows' own words are not on the hub, and a sub-screen's name is its subtitle: its rows are the table's */

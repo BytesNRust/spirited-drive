@@ -92,6 +92,23 @@ static int tune_value(const PortControls *c, int which)
     return *tune_field(&copy, which);
 }
 
+/* a row's limits: an end stop stays CONTROLS_END_OVER_DEAD above its dead zone (at it, the pedal or stick is on or off) */
+static int tune_low(const PortControls *c, int which)
+{
+    const int dead = which == TUNE_ENDSTOP ? TUNE_DEADZONE : which == TUNE_GAS_ENDSTOP ? TUNE_GAS_DEADZONE : which == TUNE_BRAKE_ENDSTOP ? TUNE_BRAKE_DEADZONE : -1;
+    if (dead < 0) return TUNE_MIN[which];
+    const int floor = tune_value(c, dead) + CONTROLS_END_OVER_DEAD;
+    return floor > TUNE_MIN[which] ? floor : TUNE_MIN[which];
+}
+
+static int tune_high(const PortControls *c, int which)
+{
+    const int end = which == TUNE_DEADZONE ? TUNE_ENDSTOP : which == TUNE_GAS_DEADZONE ? TUNE_GAS_ENDSTOP : which == TUNE_BRAKE_DEADZONE ? TUNE_BRAKE_ENDSTOP : -1;
+    if (end < 0) return TUNE_MAX[which];
+    const int ceiling = tune_value(c, end) - CONTROLS_END_OVER_DEAD;
+    return ceiling < TUNE_MAX[which] ? ceiling : TUNE_MAX[which];
+}
+
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
 {
     if (c == NULL || raw == NULL || bar < 0 || bar >= BAR_COUNT) return 0;
@@ -116,8 +133,9 @@ int controls_plus_tune(PortControls *c, int which, int direction)
     int *v = tune_field(c, which);
     const int fine = which == TUNE_FORCE && (direction < 0 ? *v <= FORCE_FINE : *v < FORCE_FINE);   /* port: the force moves 1 % at a time below 20 % */
     int next = *v + (direction < 0 ? -1 : 1) * (fine ? 1 : TUNE_STEP[which]);
-    if (next < TUNE_MIN[which]) next = TUNE_MIN[which];
-    if (next > TUNE_MAX[which]) next = TUNE_MAX[which];
+    const int low = tune_low(c, which), high = tune_high(c, which);
+    if (next < low) next = low;
+    if (next > high) next = high;
     const int moved = next != *v;
     *v = next;
     if (moved) c->custom = 1;
@@ -276,7 +294,7 @@ static int header_y(int page, int group) { return line_y(page, group_line(page, 
 
 static void move_to(const Run *r, int row, const ControlsMenuOps *o)
 {
-    if (row == nav_row(r)) o->pointer_move_to(o->ctx, (CONTROLS_NAV_X0 + CONTROLS_NAV_X1) / 2, (CONTROLS_NAV_Y0 + CONTROLS_NAV_Y1) / 2);
+    if (row == nav_row(r)) o->pointer_move_to(o->ctx, (CONTROLS_NAV_X0 + 3 * CONTROLS_NAV_X1) / 4, (CONTROLS_NAV_Y0 + CONTROLS_NAV_Y1) / 2);   /* on the right arrow: the middle counts as the left one */
     else if (row >= done_row(r)) o->pointer_move_to(o->ctx, row == done_row(r) ? DONE_X : CANCEL_X, ITEMS_Y);
     else o->pointer_move_to(o->ctx, 200, row_y(r, row) + ROW_TALL / 2);
 }
@@ -570,12 +588,12 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
 }
 
-/* how far along its slider (0..100) a bar is filled: with the pad inside the dead zone, where the pad is; past it, what the game gets (out) laid between the dead zone and the end stop, where it stops */
-static int filled(int travel, int out, int dead, int end)
+/* how far along its slider (0..100) a bar is filled: what the game gets (out), the number beside it; with that 0, where the pad is inside the dead zone */
+static int filled(int travel, int out, int dead)
 {
     travel = abs(travel), out = abs(out);
     if (out == 0) return travel < dead ? travel : dead;
-    return dead + out * (end - dead) / 100;
+    return out;
 }
 
 /* the input test: its title, and a slider for the steering (filled from the centre) or one each for the pedals, as the Audio screen's */
@@ -600,17 +618,16 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
         const int pedal = b == BAR_BRAKE ? PEDAL_BRAKE : PEDAL_GAS;
         const int dead = tune_value(c, b == BAR_STEER ? TUNE_DEADZONE : pedal == PEDAL_GAS ? TUNE_GAS_DEADZONE : TUNE_BRAKE_DEADZONE);
         const int end = tune_value(c, b == BAR_STEER ? TUNE_ENDSTOP : pedal == PEDAL_GAS ? TUNE_GAS_ENDSTOP : TUNE_BRAKE_ENDSTOP);
-        const int at = filled(r->travel[b], r->bar[b], dead, end);
+        const int at = filled(r->travel[b], r->bar[b], dead);
+        const int32_t dead_left = b == BAR_STEER ? mid - dead * half / 100 : BAR_X0;
+        const int32_t dead_right = b == BAR_STEER ? mid + dead * half / 100 : BAR_X0 + dead * wide / 100;
+        if (dead > 0 && r->bar[b] != 0) o->plus_panel(o->ctx, rgb, dead_left, y, dead_right, bottom, PANEL_DEAD);   /* under the fill: all of it counts */
         if (b == BAR_STEER) {
             const int left = (r->bar[b] != 0 ? r->bar[b] : r->travel[b]) < 0;
             if (at > 0) o->plus_panel(o->ctx, rgb, left ? mid - at * half / 100 : mid, y, left ? mid : mid + at * half / 100, bottom, PANEL_FILL);
         } else if (at > 0)
             o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X0 + at * wide / 100, bottom, PANEL_FILL);
-        if (dead > 0) {   /* over the fill: what of it the game does not count */
-            const int32_t l = b == BAR_STEER ? mid - dead * half / 100 : BAR_X0;
-            const int32_t rt = b == BAR_STEER ? mid + dead * half / 100 : BAR_X0 + dead * wide / 100;
-            o->plus_panel(o->ctx, rgb, l, y, rt, bottom, PANEL_DEAD);
-        }
+        if (dead > 0 && r->bar[b] == 0) o->plus_panel(o->ctx, rgb, dead_left, y, dead_right, bottom, PANEL_DEAD);   /* over it: a drift the game does not count */
         if (b == BAR_STEER) o->plus_panel(o->ctx, rgb, mid - 1, y, mid + 1, bottom, PANEL_MARK);
         if (end < 100) {   /* taller than the slider */
             const int32_t stop = b == BAR_STEER ? mid + end * half / 100 : BAR_X0 + end * wide / 100;
@@ -726,6 +743,7 @@ static void capture(Run *r, int act, int add, const ControlsMenuState *st, const
         } else if (have && o->pad_raw(o->ctx, &now)) got = control_map_detect(&rest, &now, 0);
     }
     drain(o);
+    o->deadline_set(o->ctx, WAIT);   /* the screen's idle wait again: a capture's may have run out */
     r->capturing = -1;
     if (got.kind != SRC_NONE) {
         PortControls *c = st->plus->port;
@@ -774,6 +792,7 @@ static void capture_key(Run *r, PortKey key, const ControlsMenuState *st, const 
         }
     }
     drain(o);
+    o->deadline_set(o->ctx, WAIT);   /* the screen's idle wait again: a capture's may have run out */
     r->capturing = -1;
     r->notice = NULL;
     if (got != 0) {
@@ -888,6 +907,7 @@ static void test_forces(Run *r, const ControlsMenuState *st, const ControlsMenuO
         force_wait(o);
         o->plus_forces(o->ctx, st->plus->port, 2);
         drain(o);
+        o->deadline_set(o->ctx, WAIT);   /* the screen's idle wait again: the push's ran out */
     }
     r->redraw = 1;
 }
@@ -941,7 +961,7 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             test_forces(r, st, o);
         } else {   /* a tuning row: one step up, from the top back to the bottom */
             if (!controls_plus_tune(st->plus->port, tune_id(r, r->selected), 1)) {
-                *tune_field(st->plus->port, tune_id(r, r->selected)) = TUNE_MIN[tune_id(r, r->selected)];
+                *tune_field(st->plus->port, tune_id(r, r->selected)) = tune_low(st->plus->port, tune_id(r, r->selected));
                 st->plus->port->custom = 1;
             }
             r->redraw = 1;

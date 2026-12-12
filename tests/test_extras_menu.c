@@ -190,6 +190,12 @@ static void test_the_hub_lists_screens_and_actions(void)
     CHECK(shown(&r.fake, "Open the log folder"));
     CHECK(shown(&r.fake, "Star us on GitHub"));
     CHECK(shown(&r.fake, "Restore profile defaults"));
+    int star = 0, restore = 0;   /* Restore stands apart from the other actions, a blank row above it */
+    for (int i = 0; i < r.fake.drawn_count; i++) {
+        if (strcmp(r.fake.drawn[i], "Star us on GitHub") == 0) star = r.fake.y_of[i];
+        if (strcmp(r.fake.drawn[i], "Restore profile defaults") == 0) restore = r.fake.y_of[i];
+    }
+    CHECK_EQ_INT(restore - star, 48);
     CHECK(!shown(&r.fake, "< 1/3 >"));
     CHECK(!shown(&r.fake, "Explode mode"));
 }

@@ -269,6 +269,12 @@ static void curve_of_before(PortControls *c, const Seen *seen)
     c->speedsteer = 0;
 }
 
+/* an end stop at its dead zone would make the pedal or stick on or off */
+static void end_over_dead(int dead, int *end)
+{
+    if (*end >= ENDSTOP_MIN && *end < dead + CONTROLS_END_OVER_DEAD) *end = dead + CONTROLS_END_OVER_DEAD;
+}
+
 /* `plain`: the text said "custom=0" */
 static PortControls parse(const char *text, size_t size, int *plain)
 {
@@ -292,6 +298,8 @@ static PortControls parse(const char *text, size_t size, int *plain)
         }
     }
     fold_steer(&c, &seen);
+    end_over_dead(c.deadzone, &c.endstop);
+    for (int k = 0; k < PEDAL_COUNT; k++) end_over_dead(c.pedal[k].deadzone, &c.pedal[k].endstop);
     if (!seen.curve) curve_of_before(&c, &seen);
     if (!seen.rumble && seen.ffb) c.rumble_strength = c.ffb_strength;   /* a file from before the pad had its own value */
     if (c.pad_guid[0] == '\0') c.pad_name[0] = '\0';   /* a name without a GUID chooses nothing */

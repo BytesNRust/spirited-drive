@@ -238,6 +238,17 @@ static void test_bad_lines_keep_the_default(void)
     check_same(&empty, &want);
 }
 
+/* an end stop less than 10 above its dead zone is raised to it, the file's dead zone kept */
+static void test_an_end_stop_at_the_dead_zone_is_raised(void)
+{
+    static const char text[] = "deadzone=50\nendstop=50\ngas_deadzone=45\ngas_endstop=50\nbrake_deadzone=50\n";
+    const PortControls c = port_controls_parse(text, sizeof text - 1);
+    CHECK_EQ_INT(c.deadzone, 50);
+    CHECK_EQ_INT(c.endstop, 60);
+    CHECK_EQ_INT(c.pedal[PEDAL_GAS].endstop, 55);
+    CHECK_EQ_INT(c.pedal[PEDAL_BRAKE].endstop, 100);
+}
+
 /* port (pad-only play, slice 1): a controls.cfg of before has no race_menu line: the row loads Start; one that names it keeps the player's, and a cleared one stays cleared */
 static void test_race_menu_row_defaults_and_round_trips(void)
 {
@@ -505,6 +516,7 @@ int main(void)
     test_a_whole_steering_axis_loads_as_two_halves();
     test_a_preset_of_before_becomes_a_curve();
     test_bad_lines_keep_the_default();
+    test_an_end_stop_at_the_dead_zone_is_raised();
     test_empty_value_clears();
     test_load_save();
     test_a_file_can_say_the_pad_is_not_custom();

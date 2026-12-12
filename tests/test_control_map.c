@@ -178,7 +178,7 @@ static void test_half_axes_steer_in_proportion(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], 0);
     r = pad();
     r.axis[RIGHTX] = 20000;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + 10000);   /* half the gain */
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE + 13725)) <= 2);   /* softened: half of it plus half of its cube */
 }
 
 /* a pad with no controls.cfg steers with the stick's two halves and the d-pad, as it did with its one axis */
@@ -266,14 +266,33 @@ static void test_dead_zone_and_sensitivity_stay_in_range(void)
     c.deadzone = 50, c.sensitivity = 50;
     r.axis[LEFTX] = 10000;                   /* inside the dead zone */
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
-    r.axis[LEFTX] = 32767;                   /* the end of the travel, half the gain */
-    const int v = control_map_apply(&c, &r).axis[0];
-    CHECK(v > MIDDLE && v <= TOP);
+    r.axis[LEFTX] = 32767;                   /* the end of the travel: full lock all the same */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
     c.deadzone = 20, c.sensitivity = 100;    /* the drift of a worn stick is not a steer */
     r.axis[LEFTX] = 3000;
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
     r.axis[LEFTX] = 32767;                   /* and the full push is still the full steer */
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+}
+
+/* below 100 % the sensitivity softens the centre and a full push is still full lock; from 100 % up it is a gain */
+static void test_low_sensitivity_keeps_full_lock(void)
+{
+    PortControls c = port_controls_defaults();
+    c.sensitivity = 50;
+    RawPad r = pad();
+    r.axis[LEFTX] = 32767;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    r.axis[LEFTX] = -32768;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], 0);
+    r.axis[LEFTX] = 16384;                   /* half a push: half of 50 % plus half of its cube, 31.25 % */
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE + 10240)) <= 2);
+    c.deadzone = 20, c.endstop = 80;
+    r.axis[LEFTX] = 32767;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    c.deadzone = 0, c.endstop = 100, c.sensitivity = 100;
+    r.axis[LEFTX] = 16384;
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE + 16384)) <= 2);
 }
 
 /* the end stop: the part of the travel that is the full steer; 100 (or none) is today's */
@@ -864,6 +883,7 @@ int main(void)
     test_a_pushed_half_binds_the_other_side();
     test_sources_the_device_lacks_are_ignored();
     test_dead_zone_and_sensitivity_stay_in_range();
+    test_low_sensitivity_keeps_full_lock();
     test_the_end_stop_is_the_full_steer();
     test_the_end_stop_reaches_a_wheel_without_a_file();
     test_the_named_curves_steer_through_their_linearity();

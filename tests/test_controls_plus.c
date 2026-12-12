@@ -73,6 +73,8 @@ typedef struct Fake {
     int forces[8], nforces;  /* the steps plus_forces was asked for */
     int forces_ffb, forces_rumble;   /* the strengths they came with */
     int forcing;             /* a push is on */
+    int expired;             /* the deadline ran out: it stays so until it is set again */
+    int capture_times_out;   /* a capture's deadline runs out with nothing pressed */
     int last_frame;          /* count only the last frame's panels */
     int fades_out, fades_in; /* the palette's fades: the screen's opening, and (the other menus' way) each change of page */
 } Fake;
@@ -112,7 +114,7 @@ static int32_t f_in_rect(void *ctx, int32_t a, int32_t b, int32_t c, int32_t d)
     const Fake *f = ctx;
     if (f->fixed_pointer && f->key_next < f->rest_from) return 0;   /* the mouse comes to rest only after the script has walked there */
     if (f->fixed_pointer && !f->in_page) return 0;   /* a mouse that rests on a page's row is not on the hub's */
-    return f->track_pointer && f->px >= a && f->px < b && f->py >= c && f->py < d;
+    return f->track_pointer && f->px >= a && f->px <= b && f->py >= c && f->py <= d;   /* inclusive, as pointer_state_in_rect */
 }
 static const uint8_t *f_shape(void *ctx, int32_t bank, const char *tag)
 {
@@ -127,11 +129,17 @@ static void f_select(void *ctx, int32_t picture) { (void)ctx, (void)picture; }
 static void f_blit(void *ctx, const uint8_t *shape) { (void)ctx, (void)shape; }
 static int32_t f_picture(void *ctx, int32_t picture) { (void)ctx; return picture; }
 static void f_one(void *ctx, int32_t v) { (void)ctx, (void)v; }
+static void f_deadline_set(void *ctx, int32_t ticks)
+{
+    Fake *f = ctx;
+    f->expired = f->capture_times_out && ticks == 500;   /* CAPTURE_WAIT */
+}
 static int32_t f_deadline(void *ctx)
 {
     Fake *f = ctx;
     if (f->quit) return 1;   /* the script ended with finish: whatever waits stops waiting */
-    if (f->forcing) return 1;   /* a test push lasts no time here */
+    if (f->forcing) f->expired = 1;   /* a test push lasts no time here */
+    if (f->expired) return 1;
     return f->deadline_calls != 0 && ++f->deadline_next >= f->deadline_calls;
 }
 static int f_style_now;
@@ -285,7 +293,7 @@ static ControlsMenuOps make_ops(Fake *f)
     ControlsMenuOps o = {
         .pointer_move_to = f_move, .pointer_in_rect = f_in_rect, .select = f_select, .blit_own = f_blit,
         .shape = f_shape, .picture_shape = f_picture, .select_default = f_void, .flip = f_void,
-        .pointer_show = f_void, .deadline_set = f_one, .sound = f_one, .ticks = f_ticks, .pointer_buttons = f_zero,
+        .pointer_show = f_void, .deadline_set = f_deadline_set, .sound = f_one, .ticks = f_ticks, .pointer_buttons = f_zero,
         .pointer_activate_if_moved = f_void, .key = f_key, .pointer_click = f_void, .deadline_passed = f_deadline,
         .music = f_void, .pointer_off = f_void, .net_sync = f_void, .fade_in = f_fade_in, .fade_out = f_fade_out,
         .text_styles = f_void, .load_art = f_load, .free = f_one, .ctx = f, .plus_text = f_text,
@@ -707,6 +715,63 @@ static void test_the_feedback_test_pushes_both_ways(void)
     CHECK(shown(&b.fake, "Not supported"));
 }
 
+/* after the test the screen stays: its pushes' deadline is not the screen's idle one */
+static void test_the_screen_stays_after_the_feedback_test(void)
+{
+    Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, UP, 0, LEFT, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(a.fake.nforces, 3);
+    CHECK_EQ_INT(a.port.ffb_impacts, port_controls_defaults().ffb_impacts - 5);
+}
+
+/* the same when a capture waited in vain */
+static void test_the_screen_stays_after_a_capture_timed_out(void)
+{
+    Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1, .capture_times_out = 1 } };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_KEYBOARD, ENTER, 0, DOWN, 0, DOWN, 0), PADS(idle()));
+    CHECK(a.fake.key_next >= 8);   /* the screen read the keys after the capture */
+}
+
+/* Enter on the page indicator, the pointer parked where the keys leave it, goes to the next page; a mouse on the left triangle goes back */
+static void test_the_page_indicator_advances(void)
+{
+    Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1, .track_pointer = 1 } };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_TUNING_BARS, NEXT_PAGE, 0), PADS(idle()));
+    CHECK(shown(&a.fake, "Gas dead zone"));
+    const int walked = (int)(sizeof((const int[]){ OPEN_TUNING_BARS }) / sizeof(int));
+    for (int side = 0; side < 2; side++) {
+        Run m = { .port = port_controls_defaults(), .fake = { .last_frame = 1, .track_pointer = 1, .fixed_pointer = 1, .rest_from = walked, .px = side ? 345 : 290, .py = 450 } };
+        m.finish = 1;
+        run(&m, KEYS(OPEN_TUNING_BARS, ENTER, 0, 0), PADS(idle()));
+        CHECK(shown(&m.fake, side ? "Gas dead zone" : "Force feedback"));
+    }
+}
+
+/* the end stop keeps at least 10 above the dead zone: a dead zone at the end stop is on or off */
+static void test_the_end_stop_stays_above_the_dead_zone(void)
+{
+    static const struct { int dead, end; } PAIR[] = { { TUNE_DEADZONE, TUNE_ENDSTOP }, { TUNE_GAS_DEADZONE, TUNE_GAS_ENDSTOP }, { TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP } };
+    for (int k = 0; k < 3; k++) {
+        PortControls c = port_controls_defaults();
+        int *dead = k == 0 ? &c.deadzone : &c.pedal[k - 1].deadzone, *end = k == 0 ? &c.endstop : &c.pedal[k - 1].endstop;
+        for (int i = 0; i < 20; i++) controls_plus_tune(&c, PAIR[k].dead, 1);
+        for (int i = 0; i < 20; i++) controls_plus_tune(&c, PAIR[k].end, -1);
+        CHECK_EQ_INT(*dead, 50);
+        CHECK_EQ_INT(*end, 60);
+        *dead = 0, *end = 50;
+        for (int i = 0; i < 20; i++) controls_plus_tune(&c, PAIR[k].dead, 1);
+        CHECK_EQ_INT(*dead, 40);
+    }
+    Run a = { .port = port_controls_defaults() };   /* Enter on the end stop wraps to its floor */
+    a.port.deadzone = 50;
+    a.finish = 1;
+    run(&a, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(a.port.endstop, 60);
+}
+
 /* the bars show the pedal's or stick's own travel, the dead zone shaded and the end stop marked, with what the game reads in words */
 static void test_the_bars_show_travel_dead_zone_and_end_stop(void)
 {
@@ -758,16 +823,23 @@ static int filled_to(const PortControls *c, const char *keys_page, RawPad moved,
 }
 
 /* the fill follows the pad inside the dead zone, then what the game gets between the dead zone and the end stop, where it stops */
-static void test_the_fill_moves_as_configured_and_stops_at_the_end_stop(void)
+/* the fill follows the pad inside the dead zone, then is as long as what the game gets */
+static void test_the_fill_is_the_number_shown(void)
 {
     PortControls c = port_controls_defaults();
     c.deadzone = 20, c.endstop = 80, c.curve = CURVE_ORIGINAL;
     c.pedal[PEDAL_GAS].deadzone = 20, c.pedal[PEDAL_GAS].endstop = 80;
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 32767), 1) - 80) <= 1);
+    CHECK(abs(filled_to(&c, NULL, with_axis(0, 32767), 1) - 100) <= 1);
     CHECK(abs(filled_to(&c, NULL, with_axis(0, 3277), 1) - 10) <= 1);   /* a drift: seen, inside the dead zone */
-    CHECK(abs(filled_to(&c, "pedals", with_axis(5, 32767), 0) - 80) <= 1);
+    CHECK(abs(filled_to(&c, "pedals", with_axis(5, 32767), 0) - 100) <= 1);
     c.sensitivity = 200;
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 16384), 1) - 80) <= 1);   /* half a push is full steer: at the stop */
+    CHECK(abs(filled_to(&c, NULL, with_axis(0, 16384), 1) - 100) <= 1);   /* half a push is full steer */
+    c.sensitivity = 100;
+    for (int dead = 0; dead <= 20; dead += 20) {   /* the fill's length is the number shown */
+        c.deadzone = dead;
+        const RawPad half = with_axis(0, 16384);
+        CHECK(abs(filled_to(&c, NULL, half, 1) - abs(controls_plus_bar(&c, &half, BAR_STEER))) <= 1);
+    }
 }
 
 /* the two pedals are apart */
@@ -2114,7 +2186,11 @@ int main(void)
     test_the_bars_show_travel_dead_zone_and_end_stop();
     test_full_lock_reads_one_hundred();
     test_the_input_test_looks_like_the_audio_sliders();
-    test_the_fill_moves_as_configured_and_stops_at_the_end_stop();
+    test_the_fill_is_the_number_shown();
+    test_the_screen_stays_after_the_feedback_test();
+    test_the_screen_stays_after_a_capture_timed_out();
+    test_the_page_indicator_advances();
+    test_the_end_stop_stays_above_the_dead_zone();
     test_the_pedal_sliders_do_not_touch();
     test_each_pedal_slider_has_its_own_focus();
     test_the_mouse_reaches_each_pedal_slider();
