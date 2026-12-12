@@ -334,7 +334,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/central_invite.c
     game/frontend/central_select.c
     game/frontend/car_list.c
-    game/frontend/content_rows.c
+    game/sys/content_rows.c
     game/frontend/content_nav.c
     game/frontend/content_draw.c
     game/frontend/content_screen.c

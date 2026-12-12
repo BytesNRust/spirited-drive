@@ -1,7 +1,7 @@
-/* dep59 step 4b (T4): the CONTENT screen's rows (game/frontend/content_rows.h): per tab, an own edition's pieces in its order and on, then
+/* dep59 step 4b (T4): the CONTENT screen's rows (game/sys/content_rows.h): per tab, an own edition's pieces in its order and on, then
  * the stock pieces, the installed mods and the removed ones it does not name, off; the standard edition's stock pieces on and locked;
  * "missing" and "(removed)"; the All row's three states; the box, All and the arrows as new editions; at least one car and one track. */
-#include "game/frontend/content_rows.h"
+#include "game/sys/content_rows.h"
 #include "test.h"
 
 #include <stdio.h>

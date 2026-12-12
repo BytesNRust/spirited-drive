@@ -1,5 +1,5 @@
 /* See content_rows.h. */
-#include "game/frontend/content_rows.h"
+#include "game/sys/content_rows.h"
 
 #include "formats/stock_content.h"
 

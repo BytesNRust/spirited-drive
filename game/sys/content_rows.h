@@ -1,5 +1,5 @@
 /* port (dep59 step 4b, T4): the CONTENT screen's lists (notes/dep59-step4b-content-screen-plan.md; the design's "Pantalla CONTENT" and
- * "Reglas"), with no drawing and no files: the rows of a tab (Cars | Tracks | Tweaks) for the edition being edited, the All row's three
+ * "Reglas"), with no drawing and no files, so whatever edits editions shares them: the rows of a tab (Cars | Tracks | Tweaks) for the edition being edited, the All row's three
  * states, and the edits a row's box, the All row and the up / down arrows make to the edition.
  *   rows   an own edition's: first the pieces it names, in its order and switched on (a stock one "(game)", an installed mod with its
  *          version, an id that is neither "missing"); then the pieces it does not name, switched off: the stock ones in their order, the
