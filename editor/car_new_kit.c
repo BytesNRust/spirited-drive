@@ -4,6 +4,7 @@
 #include "formats/car_piece.h"
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
+#include "formats/slots.h"
 #include "studio/car_kit.h"
 #include "studio/car_new.h"
 #include "studio/fsio.h"
@@ -104,6 +105,7 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
     ExchangeError err = { { 0 } };
     int ok = run_car_new(cd, port, template_word, name, id, stem, piece, why, why_cap);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
+    ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
     if (!ok && why[0] == '\0') refuse(why, why_cap, "car kit", err.message);
     if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the kit", strerror(errno));
     fsio_remove_tree(piece);
