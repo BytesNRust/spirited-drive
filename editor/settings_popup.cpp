@@ -1,10 +1,14 @@
-// Edit tweak, step 3: where Studio is told about the game once. The first start offers the game's location before the doors (game_offer_row, put aside with Not now, remembered), and File > Settings
-// holds the three places afterwards: the game (to test drive and to find its files), the workspace, and the game repo's data/ (where Apply to game repo writes).
+// Where Studio is told about the player's files. The first start asks only for the TNFS CD's folder, and only when none was found (first_run_row, put aside with Not now, remembered); the game is asked
+// at the first Drive. File > Settings holds the places afterwards: the game, the workspace, the sources (the CD and the other games') and, in developer mode, the game repo's data/.
 #include "panels.h"
 
 #include "help_marker.h"
 #include "path_elide.h"
 #include "ui_probe.h"
+
+extern "C" {
+#include "sources.h"
+}
 
 #include <stdio.h>
 #include <string.h>
@@ -39,21 +43,92 @@ void value_line(const char *label, const char *value, const char *none)
     if (ImGui::IsItemHovered() && value[0] != '\0') ImGui::SetTooltip("%s", value);
 }
 
+// the folder dialog for a source: its answer may come on another thread, so it is left here and taken by the next frame
+struct Picked {
+    SDL_AtomicInt ready;
+    int which;
+    char dir[APP_PATH];
+} g_picked;
+
+void source_picked(void *userdata, const char *const *list, int)
+{
+    if (list == NULL || list[0] == NULL || SDL_GetAtomicInt(&g_picked.ready)) return;
+    g_picked.which = (int)(intptr_t)userdata;
+    snprintf(g_picked.dir, sizeof g_picked.dir, "%s", list[0]);
+    SDL_SetAtomicInt(&g_picked.ready, 1);
+}
+
+void choose_source(int which)
+{
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver != NULL && strcmp(driver, "dummy") == 0) return;   // a headless run has no one to answer
+    SDL_ShowOpenFolderDialog(source_picked, (void *)(intptr_t)which, NULL, NULL, false);
+}
+
+void take_picked(App *a)
+{
+    if (!SDL_GetAtomicInt(&g_picked.ready)) return;
+    SourceCheck c;
+    source_check(g_picked.which, g_picked.dir, &c);
+    app_source_set(a, g_picked.which, c.root[0] != '\0' ? c.root : g_picked.dir);
+    SDL_SetAtomicInt(&g_picked.ready, 0);
+}
+
+// Settings > Sources: a row each, with the verdict under it. The check hashes files: made when the window opens and when a path changes, never per frame
+void sources_rows(App *a, bool opened)
+{
+    static SourceCheck check[SOURCE_COUNT];
+    static char checked[SOURCE_COUNT][APP_PATH];
+    static const char *const HELP[SOURCE_COUNT] = {
+        "The folder with the files of your Need for Speed SE (PC) CD. Studio reads the original cars and tracks from it. Required to retouch or copy them.",
+        "Your copy of The Need for Speed III's AW6 tracks. Optional: kept for Import, which comes later.",
+        "Your copy of Need for Speed III. Optional: kept for Import, which comes later." };
+    take_picked(a);
+    ImGui::SeparatorText("Sources");
+    for (int i = 0; i < SOURCE_COUNT; ++i) {
+        const char *path = a->source[i];
+        if (i == SOURCE_TNFS && a->cd_found) path = a->export_src.cd;   // the one in use: found by itself, or --cd
+        value_line(source_title(i), path, i == SOURCE_TNFS ? "not set (required)" : "not set (optional)");
+        ImGui::PushID(i);
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Choose...")) choose_source(i);
+        ui_probe(i == SOURCE_TNFS ? "source_tnfs" : i == SOURCE_AW6 ? "source_aw6" : "source_nfs3");
+        ImGui::SameLine();
+        ImGui::BeginDisabled(a->source[i][0] == '\0');
+        if (ImGui::SmallButton("Clear")) app_source_set(a, i, "");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        help_marker(HELP[i]);
+        ImGui::PopID();
+        if (opened || strcmp(checked[i], path) != 0) {
+            snprintf(checked[i], sizeof checked[i], "%s", path);
+            source_check(i, path, &check[i]);
+        }
+        if (path[0] == '\0') continue;
+        ImGui::Indent(150.0f);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + VALUE_ROOM + 100.0f);
+        ImGui::TextDisabled("%s", check[i].text);
+        ImGui::PopTextWrapPos();
+        ImGui::Unindent(150.0f);
+    }
+}
+
 }   // namespace
 
-// the first start's question, above the doors: where the game is (once; Not now puts it aside for good)
-void game_offer_row(App *a)
+// the first start's question, above the doors: where the CD's files are (only while none are found; Not now puts it aside for good)
+void first_run_row(App *a)
 {
-    if (!app_game_offer(a)) return;
+    take_picked(a);
+    if (a->cd_found || a->cd_put_aside) return;
     ImGui::Dummy(ImVec2(0, 8));
-    ImGui::TextWrapped("Where is the game? Studio runs it for the drives and reads its files.");
-    if (ImGui::Button("Locate game...")) locate_game(a);
-    ui_probe("locate_game");
+    ImGui::TextWrapped("Where are the files of your Need for Speed SE CD? Studio reads the original cars and tracks from them.");
+    if (ImGui::Button("Choose the CD folder...")) choose_source(SOURCE_TNFS);
+    ui_probe("cd_choose");
     ImGui::SameLine();
-    help_marker("Pick Spirited Drive's app (or its program). It is asked once; you can change it later in File > Settings.");
+    help_marker("The folder with the CD's files (NFS_WIN.EXE, SIMDATA, FRONTEND). You can change it later in File > Settings.");
     ImGui::SameLine();
-    if (ImGui::SmallButton("Not now")) app_game_put_aside(a);
-    ui_probe("locate_not_now");
+    if (ImGui::SmallButton("Not now")) app_cd_put_aside(a);
+    ui_probe("cd_not_now");
 }
 
 void settings_popup(App *a)
@@ -79,6 +154,8 @@ void settings_popup(App *a)
     ui_probe("settings_workspace");
     ImGui::SameLine();
     help_marker("One folder with your cars/, tracks/ and tweaks/ in it.");
+    sources_rows(a, ImGui::IsWindowAppearing());
+    ImGui::Separator();
     bool developer = app_developer(a) != 0;
     ImGui::BeginDisabled(a->repo_arg[0] != '\0');   // a --port-data on the command line holds it on for the run
     if (ImGui::Checkbox("Developer mode", &developer)) app_developer_set(a, developer);

@@ -1,19 +1,36 @@
 #!/bin/sh
-# Edit tweak, step 3: the main menu has three doors (Edit car mod, Edit track mod, Edit tweak); the first start asks where the game is, once (Locate game... or Not now), and File > Settings holds
-# the game, the workspace and the game repo's folder afterwards. No game files needed.
+# Edit tweak, step 3: the main menu has three doors (Edit car mod, Edit track mod, Edit tweak); the first start asks only where the TNFS CD's files are, and only when none are found (Choose... or Not now,
+# remembered); the game is not asked there (the first Drive asks); File > Settings holds the game, the workspace, the sources and, in developer mode, the game repo's folder. No game files needed.
 # usage: editor_settings_first_run.sh EDITOR
 . "$(dirname "$0")/editor_headless_common.sh"
-mkdir -p "$work/ws" "$work/repo/data/car_masks" "$work/repo/data/track_light" || exit 1
+mkdir -p "$work/ws" "$work/repo/data/car_masks" "$work/repo/data/track_light" "$work/cd/SIMDATA/CARFAMS" "$work/aw6" "$work/prefs" "$work/nocd" || exit 1
 printf '#!/bin/sh\n' >"$work/fake_game" && chmod +x "$work/fake_game"
+printf 'not the exe\n' >"$work/cd/NFS_WIN.EXE"
 run() { "$editor" --user "$work/u" --workspace "$work/ws" --window 1280x800 --frames 12 "$@" >"$work/log" 2>&1; }
 
-# 1. the game is not found: the question is on the main menu; Not now answers it, and then it is gone
-run --game "$work/none" --steps ui-click:locate_not_now || fail "Not now was not on the first start: $(tail -3 "$work/log")"
-run --game "$work/none" --steps ui-click:locate_not_now,patience:60,ui-click:locate_not_now && fail "the question was still there after Not now"
-grep -q "locate_not_now: no such widget drawn" "$work/log" || fail "the second Not now failed for another reason: $(tail -3 "$work/log")"
-# 2. the game is found: the question is never shown
-run --game "$work/fake_game" --steps ui-rect:door_tweak,patience:60,ui-click:locate_not_now && fail "the game is found and the question was asked"
-grep -q "locate_not_now: no such widget drawn" "$work/log" || fail "the click on the question not asked failed for another reason: $(tail -3 "$work/log")"
+# 1. no CD files: the question is on the main menu (and not the game's); Not now answers it, and it stays answered in the next session
+run --game "$work/none" --cd "$work/nocd" --steps ui-click:cd_not_now || fail "no CD: the question is not there: $(tail -3 "$work/log")"
+run --game "$work/none" --cd "$work/nocd" --steps ui-click:cd_not_now,patience:60,ui-click:cd_not_now && fail "the question was still there after Not now"
+grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the second Not now failed for another reason: $(tail -3 "$work/log")"
+run --game "$work/none" --cd "$work/nocd" --steps ui-rect:door_tweak,patience:60,ui-click:locate_not_now && fail "the game is still asked on the first screen"
+keep() { TNFS_STUDIO_PREFS="$work/prefs" run --game "$work/none" --cd "$work/nocd" "$@"; }
+keep --steps ui-click:cd_not_now || fail "no CD, own prefs: $(tail -3 "$work/log")"
+keep --steps ui-rect:door_tweak,patience:60,ui-click:cd_not_now && fail "the next session asked again"
+grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the next session failed for another reason: $(tail -3 "$work/log")"
+# 2. CD files found: never asked
+run --game "$work/fake_game" --cd "$work/cd" --steps ui-rect:door_tweak,patience:60,ui-click:cd_not_now && fail "the CD is found and it was asked"
+grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the click on the question not asked failed for another reason: $(tail -3 "$work/log")"
+# 2b. a source chosen in Settings is judged, kept and used by the next session
+rm -rf "${work:?}/prefs" && mkdir "$work/prefs"
+exe=$(cd "$(dirname "$editor")" && pwd)/$(basename "$editor")
+src() { (cd "$work" && TNFS_STUDIO_PREFS="$work/prefs" "$exe" --user "$work/u" --workspace "$work/ws" --window 1280x800 --frames 12 --game "$work/fake_game" "$@" >"$work/log" 2>&1); }   # short relative folders: a step is 47 characters
+src --steps "source:tnfs:cd,source:aw6:aw6,source:nfs3:gone,sources" || fail "the sources: $(tail -3 "$work/log")"
+grep -q "^source tnfs: cd | Not the PC SE CD: NFS_WIN.EXE is not one Studio knows" "$work/log" || fail "the TNFS verdict: $(grep '^source' "$work/log")"
+grep -q "^source aw6: aw6 | The folder is there" "$work/log" || fail "the AW6 verdict: $(grep '^source' "$work/log")"
+grep -q "^source nfs3: gone | The folder is not there" "$work/log" || fail "the NFS3 verdict: $(grep '^source' "$work/log")"
+src --steps sources || fail "the next session: $(tail -3 "$work/log")"
+grep -q "^sources: tnfs=cd aw6=aw6 nfs3=gone cd=cd found=1\$" "$work/log" || fail "the sources were not kept and used: $(grep '^sources' "$work/log")"
+src --steps "settings-open,patience:60,ui-rect:source_tnfs,ui-rect:source_nfs3,ui-click:settings_close" || fail "Settings draws no Sources: $(tail -3 "$work/log")"
 # 3. the three doors, each a button; Edit tweak opens the list
 run --game "$work/fake_game" --steps ui-click:door_tweak,ui-click:tweak_tab_car,ui-click:tweak_main || fail "Edit tweak, Car, Main menu: $(tail -3 "$work/log")"
 # 4. Settings: the game, the workspace and the game repo; Clear takes the repo away

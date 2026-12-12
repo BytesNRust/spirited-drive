@@ -80,22 +80,40 @@ void workspace_start_dir(const char *dir, int kind, const char *open_dir, char *
     else out[0] = '\0';
 }
 
-void workspace_load(const char *file, char *dir, size_t cap, int *put_aside)
+/* the whole file: a save reads it, changes its own line and writes all of them back, so one setting never loses another */
+enum { SOURCE_KEYS = 3 };
+static const char *const SOURCE_KEY[SOURCE_KEYS] = { "tnfs", "aw6", "nfs3" };
+
+typedef struct {
+    char dir[4096], repo[4096], source[SOURCE_KEYS][4096];
+    int put_aside, cd_aside, developer;   /* developer: -1 never chosen */
+} Settings;
+
+static void read_settings(const char *file, Settings *s)
 {
-    dir[0] = '\0';
-    *put_aside = 0;
+    memset(s, 0, sizeof *s);
+    s->developer = -1;
     FILE *f = file != NULL && file[0] != '\0' ? fopen(file, "r") : NULL;
     if (f == NULL) return;
     char line[4096 + 16];
     while (fgets(line, sizeof line, f) != NULL) {
         line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "dir\t", 4) == 0 && strlen(line + 4) < cap) snprintf(dir, cap, "%s", line + 4);
-        else if (strcmp(line, "put aside\t1") == 0) *put_aside = 1;
+        if (strncmp(line, "dir\t", 4) == 0) snprintf(s->dir, sizeof s->dir, "%s", line + 4);
+        else if (strncmp(line, "repo data\t", 10) == 0) snprintf(s->repo, sizeof s->repo, "%s", line + 10);
+        else if (strcmp(line, "put aside\t1") == 0) s->put_aside = 1;
+        else if (strcmp(line, "cd put aside\t1") == 0) s->cd_aside = 1;
+        else if (strcmp(line, "developer\t1") == 0) s->developer = 1;
+        else if (strcmp(line, "developer\t0") == 0) s->developer = 0;
+        else if (strncmp(line, "source ", 7) == 0) {
+            const char *tab = strchr(line + 7, '\t');
+            for (int i = 0; tab != NULL && i < SOURCE_KEYS; ++i)
+                if (strlen(SOURCE_KEY[i]) == (size_t)(tab - line - 7) && strncmp(line + 7, SOURCE_KEY[i], strlen(SOURCE_KEY[i])) == 0) snprintf(s->source[i], sizeof s->source[i], "%s", tab + 1);
+        }
     }
     fclose(f);
 }
 
-static int write_settings(const char *file, const char *dir, int put_aside, const char *repo, int developer)
+static int write_settings(const char *file, const Settings *s)
 {
     if (file == NULL || file[0] == '\0') return 0;
     char tmp[4096 + 8];
@@ -103,66 +121,108 @@ static int write_settings(const char *file, const char *dir, int put_aside, cons
     FILE *f = fopen(tmp, "w");
     if (f == NULL) return 0;
     int ok = 1;
-    if (dir != NULL && dir[0] != '\0') ok &= fprintf(f, "dir\t%s\n", dir) > 0;
-    if (put_aside) ok &= fprintf(f, "put aside\t1\n") > 0;
-    if (repo != NULL && repo[0] != '\0') ok &= fprintf(f, "repo data\t%s\n", repo) > 0;
-    if (developer >= 0) ok &= fprintf(f, "developer\t%d\n", developer) > 0;
+    if (s->dir[0] != '\0') ok &= fprintf(f, "dir\t%s\n", s->dir) > 0;
+    if (s->put_aside) ok &= fprintf(f, "put aside\t1\n") > 0;
+    if (s->repo[0] != '\0') ok &= fprintf(f, "repo data\t%s\n", s->repo) > 0;
+    if (s->developer >= 0) ok &= fprintf(f, "developer\t%d\n", s->developer) > 0;
+    if (s->cd_aside) ok &= fprintf(f, "cd put aside\t1\n") > 0;
+    for (int i = 0; i < SOURCE_KEYS; ++i)
+        if (s->source[i][0] != '\0') ok &= fprintf(f, "source %s\t%s\n", SOURCE_KEY[i], s->source[i]) > 0;
     ok &= fclose(f) == 0;
     if (ok) ok = rename(tmp, file) == 0;
     if (!ok) remove(tmp);
     return ok;
 }
 
+/* a kept text into the caller's buffer: "" when it does not fit */
+static void give(const char *kept, char *out, size_t cap)
+{
+    if (cap == 0) return;
+    out[0] = '\0';
+    if (strlen(kept) < cap) snprintf(out, cap, "%s", kept);
+}
+
+void workspace_load(const char *file, char *dir, size_t cap, int *put_aside)
+{
+    Settings s;
+    read_settings(file, &s);
+    give(s.dir, dir, cap);
+    *put_aside = s.put_aside;
+}
+
 void workspace_load_repo(const char *file, char *repo, size_t cap)
 {
-    repo[0] = '\0';
-    FILE *f = file != NULL && file[0] != '\0' ? fopen(file, "r") : NULL;
-    if (f == NULL) return;
-    char line[4096 + 16];
-    while (fgets(line, sizeof line, f) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "repo data\t", 10) == 0 && strlen(line + 10) < cap) snprintf(repo, cap, "%s", line + 10);
-    }
-    fclose(f);
+    Settings s;
+    read_settings(file, &s);
+    give(s.repo, repo, cap);
 }
 
 int workspace_save(const char *file, const char *dir, int put_aside)
 {
-    char repo[4096];
-    workspace_load_repo(file, repo, sizeof repo);   // the repo's path is not this call's to change
-    return write_settings(file, dir, put_aside, repo, workspace_load_developer(file));
+    Settings s;
+    read_settings(file, &s);
+    snprintf(s.dir, sizeof s.dir, "%s", dir != NULL ? dir : "");
+    s.put_aside = put_aside;
+    return write_settings(file, &s);
 }
 
 int workspace_save_repo(const char *file, const char *repo)
 {
-    char dir[4096];
-    int put_aside = 0;
-    workspace_load(file, dir, sizeof dir, &put_aside);
-    return write_settings(file, dir, put_aside, repo, workspace_load_developer(file));
+    Settings s;
+    read_settings(file, &s);
+    snprintf(s.repo, sizeof s.repo, "%s", repo != NULL ? repo : "");
+    return write_settings(file, &s);
 }
 
 int workspace_load_developer(const char *file)
 {
-    int on = -1;
-    FILE *f = file != NULL && file[0] != '\0' ? fopen(file, "r") : NULL;
-    if (f == NULL) return on;
-    char line[4096 + 16];
-    while (fgets(line, sizeof line, f) != NULL) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (strcmp(line, "developer\t1") == 0) on = 1;
-        else if (strcmp(line, "developer\t0") == 0) on = 0;
-    }
-    fclose(f);
-    return on;
+    Settings s;
+    read_settings(file, &s);
+    return s.developer;
 }
 
 int workspace_save_developer(const char *file, int on)
 {
-    char dir[4096], repo[4096];
-    int put_aside = 0;
-    workspace_load(file, dir, sizeof dir, &put_aside);
-    workspace_load_repo(file, repo, sizeof repo);
-    return write_settings(file, dir, put_aside, repo, on ? 1 : 0);
+    Settings s;
+    read_settings(file, &s);
+    s.developer = on ? 1 : 0;
+    return write_settings(file, &s);
+}
+
+void workspace_load_source(const char *file, const char *key, char *out, size_t cap)
+{
+    Settings s;
+    read_settings(file, &s);
+    if (cap > 0) out[0] = '\0';
+    for (int i = 0; i < SOURCE_KEYS; ++i)
+        if (strcmp(key, SOURCE_KEY[i]) == 0) give(s.source[i], out, cap);
+}
+
+int workspace_save_source(const char *file, const char *key, const char *path)
+{
+    Settings s;
+    read_settings(file, &s);
+    for (int i = 0; i < SOURCE_KEYS; ++i)
+        if (strcmp(key, SOURCE_KEY[i]) == 0) {
+            snprintf(s.source[i], sizeof s.source[i], "%s", path != NULL ? path : "");
+            return write_settings(file, &s);
+        }
+    return 0;
+}
+
+int workspace_load_cd_aside(const char *file)
+{
+    Settings s;
+    read_settings(file, &s);
+    return s.cd_aside;
+}
+
+int workspace_save_cd_aside(const char *file, int aside)
+{
+    Settings s;
+    read_settings(file, &s);
+    s.cd_aside = aside ? 1 : 0;
+    return write_settings(file, &s);
 }
 
 int workspace_id_from_name(const char *name, char *id, size_t cap, size_t max)

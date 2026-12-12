@@ -2,11 +2,14 @@
 #include "app.h"
 
 #include "formats/mod_ini.h"
+#include "formats/path_case.h"
 #include "track_undo.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+
+static const char *const SOURCE_KEYS[3] = { "tnfs", "aw6", "nfs3" };
 
 static int present(const char *dir, int kind)
 {
@@ -17,6 +20,19 @@ static int present(const char *dir, int kind)
 void app_workspace_refresh(App *a)
 {
     workspace_scan(a->workspace, present, &a->workspace_list);
+}
+
+static int has_game_files(const char *dir)
+{
+    char probe[APP_PATH + 32];
+    return dir[0] != '\0' && path_find_case(dir, "SIMDATA/CARFAMS", probe, sizeof probe);
+}
+
+/* where the game's files are read from: --cd, else the kept TNFS source when it has them, else what was found */
+static void cd_apply(App *a)
+{
+    if (!a->cd_given) snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", has_game_files(a->source[0]) ? a->source[0] : a->cd_auto);
+    a->cd_found = has_game_files(a->export_src.cd);
 }
 
 static void keep(const App *a)
@@ -34,6 +50,30 @@ void app_workspace_keep(App *a, const char *file)
     workspace_load_repo(a->workspace_file, a->repo_cfg, sizeof a->repo_cfg);
     const int dev = workspace_load_developer(a->workspace_file);
     a->developer = dev >= 0 ? dev : a->repo_cfg[0] != '\0';   // never chosen: on for whoever already has a repo kept, so no one loses the action
+    for (int i = 0; i < 3; ++i) workspace_load_source(a->workspace_file, SOURCE_KEYS[i], a->source[i], sizeof a->source[i]);
+    a->cd_put_aside = workspace_load_cd_aside(a->workspace_file);
+    if (a->source[0][0] != '\0') cd_apply(a);   /* the window reads this file after the places were found: the kept CD wins then */
+}
+
+void app_set_export_source(App *a, const ExportSource *src)
+{
+    a->export_src = *src;
+    snprintf(a->cd_auto, sizeof a->cd_auto, "%s", src->cd);
+    cd_apply(a);
+}
+
+void app_source_set(App *a, int which, const char *dir)
+{
+    if (which < 0 || which >= 3) return;
+    snprintf(a->source[which], sizeof a->source[which], "%s", dir != NULL ? dir : "");
+    if (a->workspace_file[0] != '\0') (void)workspace_save_source(a->workspace_file, SOURCE_KEYS[which], a->source[which]);
+    if (which == 0) cd_apply(a);
+}
+
+void app_cd_put_aside(App *a)
+{
+    a->cd_put_aside = 1;
+    if (a->workspace_file[0] != '\0') (void)workspace_save_cd_aside(a->workspace_file, 1);
 }
 
 int app_developer(const App *a) { return a->developer || a->repo_arg[0] != '\0'; }

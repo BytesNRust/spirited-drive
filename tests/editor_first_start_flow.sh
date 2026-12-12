@@ -1,6 +1,5 @@
 #!/bin/sh
-# The first start, end to end (notes/primer-uso-studio-2026-11-24.md, point 6), on empty preferences and a temp workspace (never the owner's): the game's folder is asked once (Not now ends the question
-# and it does not come back), Edit tweak -> Car -> the Viper -> Open, a mask changed from outside, Check, Pack zip, the zip installed in the game and the race reads the changed mask. Needs the game's files.
+# The first start, end to end (notes/primer-uso-studio-2026-11-24.md, point 6), on empty preferences and a temp workspace (never the owner's): with the CD's files found nothing is asked, Edit tweak -> Car -> the Viper -> Open, a mask changed from outside, Check, Pack zip, the zip installed in the game and the race reads the changed mask. Needs the game's files.
 # usage: editor_first_start_flow.sh EDITOR ORIGINAL_DIR REPO TNFS
 . "$(dirname "$0")/editor_headless_common.sh"
 orig=$2
@@ -15,19 +14,9 @@ printf '#!/bin/sh\n' >"$work/none" && chmod +x "$work/none"
 run() { "$editor" --user "$work/u" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --workspace "$work/ws" --window 1280x800 "$@" >"$work/log" 2>&1; }
 row='ui-click:door_tweak,ui-click:tweak_tab_car,ui-click:tweak_row_Dodge Viper RT/10,ui-click:tweak_open'
 
-# 1. the game is not found: the question is on the main menu; Not now answers it, and it is gone (a second click has nothing to click)
-run --game "$work/gone" --frames 4 --steps ui-click:locate_not_now || fail "the first start did not ask for the game's folder: $(tail -3 "$work/log")"
-run --game "$work/gone" --frames 4 --steps ui-click:locate_not_now,patience:60,ui-click:locate_not_now && fail "the question was still there after Not now"
-grep -q "ui-click:locate_not_now: no such widget drawn" "$work/log" || fail "the second click did not end at a missing question: $(tail -3 "$work/log")"
-
-# 1b. no --game: the answer is kept in the Documents folder, which is empty on a clean machine; a second session on the same one does not ask (the search for the game is off, whatever is installed here)
-docs=$work/docs
-mkdir -p "$docs" "$work/cwd"
-ask() { exe=$(cd "$(dirname "$editor")" && pwd)/$(basename "$editor"); (cd "$work/cwd" && TNFS_STUDIO_GAME_SEARCH=off TNFS_STUDIO_DOCUMENTS="$docs" "$exe" --user "$work/u2" --cd "$orig" --art-dir "$work/art" --workspace "$work/ws" --window 1280x800 --frames 4 "$@" >"$work/log" 2>&1); }
-ask --steps ui-click:locate_not_now || fail "the first session did not ask for the game's folder: $(tail -3 "$work/log")"
-[ -f "$docs/Spirited Drive Studio/game.txt.asked" ] || fail "Not now left no mark in the Documents folder: $(find "$docs" | head -5)"
-ask --steps ui-rect:door_tweak,patience:60,ui-click:locate_not_now && fail "the second session asked for the game's folder again"
-grep -q "ui-click:locate_not_now: no such widget drawn" "$work/log" || fail "the second session did not end at a missing question: $(tail -3 "$work/log")"
+# 1. the CD files are found (--cd): nothing is asked on the main menu, not the game either (its first Drive asks)
+run --game "$work/gone" --frames 4 --steps ui-rect:door_tweak,patience:60,ui-click:cd_not_now && fail "the CD was asked for with its files found"
+grep -q "ui-click:cd_not_now: no such widget drawn" "$work/log" || fail "the click on the question not asked failed for another reason: $(tail -3 "$work/log")"
 
 # 2. Edit tweak -> Car -> the Viper -> Open: the tweak is made in the workspace, the game is not changed
 run --game "$work/none" --frames 4 --steps "$row,tweak-status" || fail "Open the Viper by the doors: $(tail -3 "$work/log")"
