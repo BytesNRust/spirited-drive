@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "installed.h"
+
+#include "game/sys/mod_store.h"
+
+const char *installed_state_key(int state)
+{
+    static const char *const KEYS[INSTALLED_STATES] = { "ok", "unreadable", "removed" };
+    return KEYS[state >= 0 && state < INSTALLED_STATES ? state : INSTALLED_UNREADABLE];
+}
+
+static void from_card(InstalledRow *row, const ModStoreEntry *e, int state)
+{
+    SDL_zerop(row);
+    SDL_strlcpy(row->id, e->info.id, sizeof row->id);
+    SDL_strlcpy(row->name, e->info.name, sizeof row->name);
+    SDL_strlcpy(row->version, e->info.version, sizeof row->version);
+    SDL_strlcpy(row->author, e->info.author, sizeof row->author);
+    row->state = state;
+    row->used = mod_store_used_in(row->id);
+    row->backups = e->backups;
+}
+
+int installed_list(InstalledRow *out, int cap)
+{
+    /* large: a card holds its text */
+    static ModStoreEntry entries[INSTALLED_MAX];
+    static ModStoreBroken broken[INSTALLED_MAX];
+    const int ok = mod_store_list(entries, INSTALLED_MAX), bad = mod_store_unreadable(broken, INSTALLED_MAX);
+    int n = 0;
+    for (int i = 0, j = 0; (i < ok || j < bad) && n < cap; n++) { /* both by id */
+        if (j >= bad || (i < ok && SDL_strcmp(entries[i].info.id, broken[j].id) < 0)) {
+            from_card(&out[n], &entries[i++], INSTALLED_OK);
+            continue;
+        }
+        SDL_zerop(&out[n]);
+        SDL_strlcpy(out[n].id, broken[j].id, sizeof out[n].id);
+        SDL_strlcpy(out[n].why, broken[j++].why, sizeof out[n].why);
+        out[n].state = INSTALLED_UNREADABLE;
+        out[n].used = mod_store_used_in(out[n].id);
+    }
+    const int removed = mod_store_removed(entries, INSTALLED_MAX);
+    for (int i = 0; i < removed && n < cap; i++) from_card(&out[n++], &entries[i], INSTALLED_REMOVED);
+    return n;
+}
+
+static int install_run(void *data)
+{
+    InstallJob *const job = (InstallJob *)data;
+    ModInfo info;
+    char old[MOD_INI_VERSION_MAX + 1], why[300];
+    ModStoreOutcome how;
+    if (!mod_store_install_outcome(job->path, &info, old, sizeof old, &how, why, sizeof why))
+        SDL_snprintf(job->message, sizeof job->message, "%s", why);
+    else if (how == MOD_STORE_UPDATED)
+        SDL_snprintf(job->message, sizeof job->message, "Updated %s from %s to %s.", info.name, old, info.version);
+    else if (how == MOD_STORE_SAME)
+        SDL_snprintf(job->message, sizeof job->message, "Reinstalled %s %s (same version).", info.name, info.version);
+    else if (how == MOD_STORE_SAME_CHANGED)
+        SDL_snprintf(job->message, sizeof job->message, "Reinstalled %s %s: its files changed but its version did not (raise version= in mod.ini).",
+                     info.name, info.version);
+    else
+        SDL_snprintf(job->message, sizeof job->message, "Installed %s %s.", info.name, info.version);
+    SDL_SetAtomicInt(&job->done, 1);
+    return 0;
+}
+
+int install_start(InstallJob *job, const char *path)
+{
+    if (job->thread != NULL) return 0;
+    SDL_strlcpy(job->path, path, sizeof job->path);
+    job->message[0] = '\0';
+    SDL_SetAtomicInt(&job->done, 0);
+    job->thread = SDL_CreateThread(install_run, "install", job);
+    if (job->thread == NULL) SDL_snprintf(job->message, sizeof job->message, "The install could not be started: %s", SDL_GetError());
+    return job->thread != NULL;
+}
+
+int install_poll(InstallJob *job)
+{
+    if (job->thread == NULL) return 0;
+    if (!SDL_GetAtomicInt(&job->done)) return 1;
+    install_wait(job);
+    return 0;
+}
+
+void install_wait(InstallJob *job)
+{
+    if (job->thread != NULL) SDL_WaitThread(job->thread, NULL);
+    job->thread = NULL;
+}

@@ -4,6 +4,7 @@
 #define TNFS_MANAGER_UI_H
 
 #include "editions_model.h"
+#include "installed.h"
 #include "play.h"
 
 #ifdef __cplusplus
@@ -26,13 +27,24 @@ typedef struct {
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */
+
+    InstalledRow rows[INSTALLED_MAX];
+    SDL_Texture *cards[INSTALLED_MAX];  /* each row's card.png, NULL when it has none */
+    int row_count;
+    int rows_stale;                     /* set to have the rows read again */
+    int installing;                     /* an install runs: nothing else is done to the mods, nor is the game started */
+    int pick_asked;                     /* Install's button; the program opens the system's file dialog */
+    char zip[INSTALL_PATH_MAX];         /* a zip to install: dropped on the window or picked; "" when none */
+    char remove_id[MOD_INI_ID_MAX + 1]; /* the mod Remove was confirmed for, "" when none */
+    char previous_id[MOD_INI_ID_MAX + 1]; /* the one Previous version was asked for */
+    char installed_message[INSTALL_MESSAGE_MAX]; /* what the last of these did, or why not */
 } Manager;
 
 const char *manager_page_name(ManagerPage page);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
  * page_installed and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * and play */
+ * and play; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no) and previous_<id> */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus
