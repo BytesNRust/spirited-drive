@@ -1109,7 +1109,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_slope.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/car_photos.c
         editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
-        editor/card_central.c editor/card_photo.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c
+        editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/library.c editor/light_compare.c
         editor/light_drive.c editor/light_photo.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
@@ -1122,7 +1122,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
-    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/sound_listen.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c editor/catalogue_panel.cpp editor/sound_listen.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
     # the generic art a new project copies (editor/art/README.md): beside the program in a build tree, in Contents/Resources in the app (tools/package_macos.sh)
@@ -1198,6 +1198,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_wizard PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_wizard PRIVATE editor tests)
     target_compile_options(test_editor_wizard PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_catalogue tests/test_editor_catalogue.c)   # Deliver > Catalogue: the form's address, the card's licence, the screenshots
+    target_link_libraries(test_editor_catalogue PRIVATE tnfs_editor_core)
+    target_include_directories(test_editor_catalogue PRIVATE editor tests)
+    target_compile_options(test_editor_catalogue PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_original_track tests/test_editor_original_track.c)   # an original track as a workspace project: add, never overwrite, publish
     target_link_libraries(test_editor_original_track PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_original_track PRIVATE editor tests)
@@ -1584,6 +1588,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_library COMMAND test_editor_library)
         add_test(NAME editor_trash COMMAND test_editor_trash)
         add_test(NAME editor_wizard COMMAND test_editor_wizard)
+        add_test(NAME editor_catalogue COMMAND test_editor_catalogue)
         add_test(NAME editor_original_track COMMAND test_editor_original_track)
         add_test(NAME editor_track_mask_make_psd COMMAND test_editor_track_mask_make_psd)
         add_test(NAME editor_track_masks COMMAND test_editor_track_masks)
@@ -1635,6 +1640,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_model_import_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_model_textures_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_model_textures.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_model_textures_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_catalogue_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_catalogue.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
+        set_tests_properties(editor_catalogue_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_zip_table COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_zip_table.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)
         set_tests_properties(editor_zip_table PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         foreach(part a b c d)   # the Model window's flows in four parts side by side: enlarge and the switches, the pictures, the layouts and auto-rotate, the side view and colour changes

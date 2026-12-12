@@ -148,11 +148,11 @@ int build_card(const Project *p, double length_m, uint8_t *text, size_t cap, siz
                  p->times[0] != '\0' ? "times=" : "", p->times, p->times[0] != '\0' ? "\n" : "",
                  length[0] != '\0' ? "length=" : "", length, length[0] != '\0' ? "\n" : "");
     if (head_len < 0 || head_len >= (int)sizeof head ||
-        !mod_ini_text_keys(p->author, "", texts, sizeof texts)) {
+        !mod_ini_text_keys(p->author, p->description, texts, sizeof texts)) {
         snprintf(why, why_cap, "the card does not fit mod.ini");
         return 0;
     }
-    const int n = snprintf((char *)text, cap, "%s%s", head, texts);
+    const int n = snprintf((char *)text, cap, "%s%s%s%s%s", head, texts, p->licence[0] != '\0' ? "licence=" : "", p->licence, p->licence[0] != '\0' ? "\n" : "");
     if (n < 0 || (size_t)n >= cap) {
         snprintf(why, why_cap, "the card does not fit mod.ini");
         return 0;

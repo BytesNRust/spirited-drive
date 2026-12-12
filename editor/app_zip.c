@@ -116,6 +116,7 @@ void app_zip_close(App *a)
 int app_zip_ask(App *a)
 {
     app_zip_close(a);
+    a->zip_written[0] = '\0';
     if (!app_build_files(a)) return 0;
     a->zip_ask = APP_ZIP_BUILDING;
     return 1;
@@ -168,6 +169,7 @@ int app_zip_write(App *a)
     const int ok = write_shared(a, why, sizeof why);
     app_zip_close(a);
     if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
+    snprintf(a->zip_written, sizeof a->zip_written, "%s", a->zip_shared);
     library_packed_save(a->car.root, a->zip_shared, (long)time(NULL));
     return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
 }

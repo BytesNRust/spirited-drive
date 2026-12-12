@@ -746,6 +746,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     confirm_popup(a);
     drive_dialog(a);
     zip_dialog(a);
+    catalogue_panel(a);
     wizard_popup(a);
     physics_popup(a);
     settings_popup(a);

@@ -477,6 +477,10 @@ static void take_dialog(App *a)
         app_add_photo(a, path);
         return;
     }
+    if (kind == APP_ACT_SHOT_PICK) {   /* a catalogue picture's path */
+        if (a->catalogue.picking > 0) snprintf(a->catalogue.shot[a->catalogue.picking - 1], sizeof a->catalogue.shot[0], "%s", path);
+        return;
+    }
     if (kind == APP_ACT_BACKDROP_PICK) {   /* a picture for the card photo: nothing in the project changes, no question */
         ui_card_backdrop_file(path);
         return;
@@ -841,6 +845,17 @@ static int run(App *a, const Options *o)
         if (a->photo_dialog) {   /* the Car window's Add photo... (a headless run has --add-photo) */
             a->photo_dialog = 0;
             if (!headless) file_dialog_start(win, a, "", APP_ACT_PHOTO_PICK);
+        }
+        if (a->catalogue.pick) {   /* a catalogue picture's Choose... (a headless run types the path) */
+            const int slot = a->catalogue.pick;
+            a->catalogue.pick = 0;
+            a->catalogue.picking = slot;
+            if (!headless) file_dialog_start(win, a, a->catalogue.shot[slot - 1], APP_ACT_SHOT_PICK);
+        }
+        if (a->open_url[0] != '\0') {   /* the catalogue's form */
+            if (headless) fprintf(stdout, "open-url: %s\n", a->open_url);
+            else if (!SDL_OpenURL(a->open_url)) snprintf(a->status, sizeof a->status, "cannot open the browser: %s", SDL_GetError());
+            a->open_url[0] = '\0';
         }
         if (a->reveal[0] != '\0') {   /* a folder or file to show in the Finder (the Masks window's and the Mask panel's buttons) */
             if (!headless) reveal(a);

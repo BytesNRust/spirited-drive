@@ -26,6 +26,7 @@ void project_panel(App *a);
 void track_panel(App *a);
 void gameplay_panel(App *a);   // the Gameplay step of a track: the card's keys
 void zip_dialog(App *a);     // Deliver > Zip of a kit car: the table of what the zip holds, Write zip and Cancel
+void catalogue_panel(App *a); // Deliver > Catalogue: the licence, description and pictures (catalogue_panel.cpp)
 void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car, each the game's or the workspace's, the look, Test drive
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
 ImGuiID panels_limits_dock(void);   // the dock node Limits is in (0 before it is drawn): the windows added since dock there as tabs

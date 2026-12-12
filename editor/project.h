@@ -29,6 +29,8 @@ typedef struct {
     char id[MOD_INI_ID_MAX + 1];
     char name[PROJECT_TEXT_MAX];
     char author[PROJECT_TEXT_MAX];
+    char licence[MOD_INI_LICENCE_MAX + 1];           /* for the card, "" for none: what Deliver > Catalogue asked */
+    char description[MOD_INI_DESCRIPTION_MAX + 1];   /* the same */
     char stem[9];                 /* the piece's stem: 1..7 of A-Z 0-9, not AL, CL, CY or TR first */
     char art[PROJECT_PATH_MAX];   /* the stage's art, a FAM file: relative to the project folder, or absolute; "" is refused by the build */
     char edge[8];                 /* the verge's material, one of PROJECT_EDGES: what the engine makes of the ground off the road (mod.ini's edge=) */

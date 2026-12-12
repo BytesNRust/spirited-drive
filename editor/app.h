@@ -5,6 +5,7 @@
 
 #include "car_build_job.h"
 #include "car_edit.h"
+#include "catalogue_submit.h"
 #include "mask_edit.h"
 #include "mask_tex.h"
 #include "provenance.h"
@@ -85,8 +86,20 @@ typedef enum {
     APP_ACT_IMPORT_OBJ_PICK, /* main.c's picker is on screen for Import a model (a->import_dialog asks for it): the path goes into its field, nothing changes yet */
     APP_ACT_IMPORT_LOW_PICK,
     APP_ACT_IMPORT_TEXTURES_PICK,
-    APP_ACT_IMPORT_PNG_PICK  /* and the PNG of «Add texture…» and «Resize…» */
+    APP_ACT_IMPORT_PNG_PICK, /* and the PNG of «Add texture…» and «Resize…» */
+    APP_ACT_SHOT_PICK /* main.c's file dialog is on screen for a catalogue picture (a->catalogue.pick asks for it) */
 } AppAction;
+
+/* Deliver > Catalogue's window (catalogue_panel.cpp) */
+typedef struct {
+    int open;                                        /* the window is up */
+    int licence;                                     /* mod_ini_licence's index, -1 while none is chosen */
+    char description[MOD_INI_DESCRIPTION_MAX + 1];
+    char shot[CATALOGUE_SHOTS][1024];                /* the pictures' paths, "" for none */
+    int pick, picking;                               /* a Choose... asks main.c for a PNG (1..CATALOGUE_SHOTS; main.c takes it back to 0) and whose dialog is up */
+    int pending, errors;                             /* a kit car's zip is being made: the window goes on when it is written; what Check found wrong */
+    char note[400];                                  /* why the last try did not finish */
+} CatalogueUi;
 
 /* the answers to "unsaved changes" */
 enum { APP_ANSWER_CANCEL = 0, APP_ANSWER_DISCARD = 1, APP_ANSWER_SAVE = 2 };
@@ -187,6 +200,8 @@ typedef struct {
     int settings_dialog;         /* File > Settings is up */
     char import_obj[APP_PATH], import_low[APP_PATH], import_textures[APP_PATH];   /* the Model window's Import a model: its three paths ("" for none) */
     int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
+    CatalogueUi catalogue;       /* Deliver > Catalogue (app_catalogue.c) */
+    char open_url[4096];         /* an address main.c opens in the browser and clears */
     int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG; main.c takes it back to 0 */
     char tex_name[8], tex_png[APP_PATH], tex_size[16];   /* the fields of «Add texture…» and «Resize…» (mask_panel.cpp) */
     int tex_far, tex_pick;       /* the far model's bank; the texture Resize changes (index into mask.tex) */
@@ -229,6 +244,7 @@ typedef struct {
     FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
     char zip_version[MOD_INI_VERSION_MAX + 1];      /* asked in the dialog: the card's, or the next one once that version has a zip to share; Write zip saves it in the card */
     char zip_notes[FORMAT2_NOTES_MAX + 1];   /* asked there too: the release notes of the zip to share, one line; "" none */
+    char zip_written[128];       /* the name of the zip Write zip made, "" until then; app_zip_ask clears it (the catalogue waits for it) */
     char zip_shared[128];        /* the name of the zip to share just written, said when the build that follows it ends; "" none */
     ProvenanceTable zip_table;
     char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */
@@ -710,6 +726,12 @@ int app_track_zip(App *a);                        /* Deliver > Zip of a track: a
 int app_build_files(App *a);
 /* Deliver > Zip of a kit car (app_zip.c): the files are built, then the table of where each comes from is up (APP_ZIP_ASKING) until it is written or closed */
 int app_zip_ask(App *a);
+/* Deliver > Catalogue (app_catalogue.c). shown: it is offered; ask: the window, filled from the card (refused with unsaved changes); send: the card written, the zip made
+ * and a->open_url set; poll: each frame, goes on once a kit car's zip is written. 0 with the reason in the status. */
+int app_catalogue_shown(void);
+int app_catalogue_ask(App *a);
+int app_catalogue_send(App *a);
+void app_catalogue_poll(App *a);
 void app_zip_files_built(App *a);
 int app_zip_write(App *a);   /* refused while a file of the table is not on the CD */
 void app_zip_close(App *a);
