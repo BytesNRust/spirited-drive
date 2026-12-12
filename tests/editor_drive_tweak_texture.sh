@@ -27,4 +27,23 @@ grep -q "^status: the game is running with the car's tweak" "$work/log" || fail 
 grep -q '^race log: race car: slot 0 is ' "$work/log" || fail "the game's log has no car of the race: $(grep '^race' "$work/log")"
 grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(grep '^race' "$work/log")"
 
+# the Sheet of a car you drive takes the tweak too: its photos are of the car as it was changed, not of the CD's car. The game is run through a wrapper that notes
+# each run's arguments and whether the mask variables reached it.
+rx="$work/ws/cars/mrx7"
+studio --export-car MRX7 --into "$work/ws/cars" --cd "$orig" --port-data "$data" --frames 1 || fail "Export original car MRX7: $(cat "$work/log")"
+python3 -I "$(dirname "$0")/mask_poke.py" "$rx/art-generated/car_masks/frnt_mask.png" 20 12 6 4 248 || fail "the outside change of the RX-7's mask"
+printf '#!/bin/sh\necho "$* CAR_MASKS=${TNFS_CAR_MASKS:-none}" >>"%s"\nexec "%s" "$@"\n' "$work/runs" "$tnfs" >"$work/wrapper"
+chmod +x "$work/wrapper"
+studio "$rx" --game "$work/wrapper" --cd "$orig" --port-data "$data" --frames 4 --steps sheet,print-sheet, || fail "Sheet: $(cat "$work/log")"
+grep -q "^sheet 2: Day=done Night=done$" "$work/log" || fail "the sheet's two photos: $(grep '^sheet' "$work/log")"
+grep -q -- "--install .*mrx7" "$work/runs" || fail "the sheet's photos did not install the car's tweak: $(cat "$work/runs")"
+[ "$(grep -c -- "--screenshot .* CAR_MASKS=none$" "$work/runs")" = 2 ] || fail "the sheet's photos took the mask variables instead of the tweak: $(grep -- '--screenshot' "$work/runs")"
+
+# a traffic car has no tweak photo: its Sheet takes the kit's masks as they are now (staged by the Studio), not the copy the last build left in the piece
+: >"$work/runs"
+studio "$car" --game "$work/wrapper" --cd "$orig" --port-data "$data" --frames 4 --steps sheet,print-sheet, || fail "Sheet of the Wagon: $(cat "$work/log")"
+grep -q "^sheet 2: Day=done Night=done$" "$work/log" || fail "the Wagon's two photos: $(grep '^sheet' "$work/log")"
+grep -q "CAR_MASKS=.*/masks/car_masks$" "$work/runs" || fail "the Wagon's sheet did not take the kit's masks: $(cat "$work/runs")"
+grep -q "CAR_MASKS=.*/build/piece/car_masks$" "$work/runs" && fail "the Wagon's sheet took the built piece's masks: $(cat "$work/runs")"
+
 exit "$failures"

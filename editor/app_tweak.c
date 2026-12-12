@@ -306,6 +306,9 @@ int app_race_drive(App *a)
 
 int app_tweak_photo_zip(App *a, int pack, char *zip, size_t cap)
 {
-    if (a->kind != APP_KIND_CAR || a->race_mod[0] != '\0' || !app_tweak_active(a) || (pack && !app_tweak_pack(a))) return 0;
+    if (a->kind != APP_KIND_CAR || !app_tweak_active(a)) return 0;
+    const ExportCar *const car = car_race_original_of(&a->car);
+    if (car == NULL || car->kind != EXPORT_DRIVABLE) return 0;   // a traffic or police car's tweak has no photo in the game: its photos take the kit's masks
+    if (pack && !app_tweak_pack(a)) return 0;
     return snprintf(zip, cap, "%s/tweaks/%s/build/%s.zip", a->workspace, a->tweak_id, a->tweak_id) < (int)cap;
 }
