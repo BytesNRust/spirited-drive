@@ -29,6 +29,16 @@ int mod_commands_install(const char *zip_path)
     return 0;
 }
 
+int mod_commands_check(const char *zip_path)
+{
+    static const char *const TYPES[] = { "tweak", "car", "track" };
+    char why[300];
+    ModInfo info;
+    if (!mod_store_check(zip_path, &info, why, sizeof why)) return failed(why);
+    printf("ok %s %s %s %d\n", info.id, info.version, info.type >= 0 && info.type <= 2 ? TYPES[info.type] : "?", info.format);
+    return 0;
+}
+
 int mod_commands_uninstall(const char *id)
 {
     char why[300];

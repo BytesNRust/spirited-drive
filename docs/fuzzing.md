@@ -24,6 +24,7 @@ libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer.
 | `zip` | `zip_open`, `zip_extract` on every entry | a mod's zip, before anything is installed |
 | `mod_ini` | `mod_ini_parse` | a mod's card (`mod.ini`) |
 | `edition_ini` | `edition_parse`, then `edition_format` and `edition_parse` again, which must give the same | a Restomod edition (`editions/<id>.ini`) |
+| `catalogue_index` | `catalogue_parse` | the catalogue's index (`index.txt`), which comes from the network |
 | `mod_check` | `mod_check_zip`, `mod_check_install_path` on every entry | the whole install check of a mod's zip |
 | `track_light` | `track_light_track_parse` | `data/track_light/<TRK>.txt` |
 | `terrain_rules` | `terrain_light_rules_parse` | a track's light rules |

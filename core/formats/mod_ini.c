@@ -109,7 +109,7 @@ static void trim(const char **s, const char **e)
 
 /* 0 when `s` is not UTF-8 (overlong forms and surrogates included), or holds what would change or hide what the player reads: a C0 or
  * C1 control, DEL, or a bidirectional mark (U+061C, U+200E-200F, U+202A-202E, U+2066-2069) */
-static int text_clean(const unsigned char *s, size_t n)
+int mod_ini_text_clean(const unsigned char *s, size_t n)
 {
     for (size_t i = 0; i < n;) {
         uint32_t c = s[i];
@@ -295,7 +295,7 @@ static int take_line(const char *line, const char *end, ModInfo *out, int seen[F
         if (seen[f]) return refuse(why, cap, "mod.ini: %s is given twice", FIELDS[f].key);
         const size_t bad = FIELDS[f].kind == KIND_PLAIN ? not_plain_at(vs, vlen) : 0;
         if (bad != 0) return refuse(why, cap, "mod.ini: %s has a byte that is not printable ASCII at %zu", FIELDS[f].key, bad);
-        if (!text_clean((const unsigned char *)vs, vlen))
+        if (!mod_ini_text_clean((const unsigned char *)vs, vlen))
             return refuse(why, cap, "mod.ini: %s is not UTF-8 text, or holds a control or direction character", FIELDS[f].key);
         if (vlen == 0) return refuse(why, cap, "mod.ini: %s is empty", FIELDS[f].key);
         seen[f] = 1;
@@ -509,7 +509,7 @@ int mod_ini_paints_parse(const char *value, ModPaint *paints, int *count, char *
     const char *vs = value, *ve = value + strlen(value);
     trim(&vs, &ve);
     if (vs == ve) return refuse(why, why_cap, "mod.ini: paints is empty");
-    if (!text_clean((const unsigned char *)vs, (size_t)(ve - vs)))
+    if (!mod_ini_text_clean((const unsigned char *)vs, (size_t)(ve - vs)))
         return refuse(why, why_cap, "mod.ini: paints is not UTF-8 text, or holds a control or direction character");
     ModInfo tmp;
     memset(&tmp, 0, sizeof tmp);

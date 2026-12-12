@@ -1,0 +1,37 @@
+# the signed test index: tests/test_catalogue_sig.c
+format=1
+serial=7
+date=2027-01-05
+
+[entry]
+id=coastal-plus
+name=Coastal Plus
+type=track
+version=1.0
+format=2
+author=BytesNRust
+licence=CC-BY-4.0
+description=The coast road, longer.
+requires_cd=yes
+url=https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/coastal-plus-1.0/coastal-plus-1.0.zip
+size=1234567
+sha256=abababababababababababababababababababababababababababababababab
+thumb_url=https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/coastal-plus-1.0/coastal-plus.png
+thumb_size=2048
+thumb_sha256=cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+
+[entry]
+id=plain-tweak
+name=Plain tweak
+type=tweak
+version=0.2
+author=Someone
+licence=CC0-1.0
+url=https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/plain-tweak-0.2/plain-tweak-0.2.zip
+size=100
+sha256=0101010101010101010101010101010101010101010101010101010101010101
+
+[withdrawn]
+id=old-mod
+sha256=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef
+reason=Holds files of the CD.
