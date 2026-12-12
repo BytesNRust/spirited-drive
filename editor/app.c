@@ -84,6 +84,27 @@ void app_begin(App *a, const char *game, const char *user, const char *generic_a
     a->light.photo.run.fd = -1;
 }
 
+// what a track's Problems panel shows (panels.cpp): Build's refusal, a stage too short and the red rows are red; the other rows and notes amber
+int track_problem_total(const App *a, int *red)
+{
+    const int lines = (app_road_refusal(a) != NULL) + a->stage_short;
+    char note[APP_MSG];
+    int notes = 0;
+    notes += app_tarmac_art_note(a, note, sizeof note) != 0;
+    notes += app_lane_width_note(a, note, sizeof note) != 0;
+    notes += app_barrier_custom_note(a, note, sizeof note) != 0;
+    *red = lines;
+    for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
+    return a->problem_count + lines + notes;
+}
+
+/* a track's check is live: what it shows is recorded when the track is opened or saved (library.h reads it: Valid) */
+static void record_track_check(const App *a)
+{
+    int red = 0;
+    if (a->kind == APP_KIND_TRACK) library_check_save(a->dir, track_problem_total(a, &red), (long)time(NULL));
+}
+
 int app_open(App *a, const char *dir, const char *game, const char *user, const char *generic_art)
 {
     app_begin(a, game, user, generic_art);
@@ -106,6 +127,7 @@ int app_open(App *a, const char *dir, const char *game, const char *user, const 
     app_recompute(a);
     view_fit(&a->view, a->trace.points, a->trace.count, 960, 600);
     set_status(a, "opened: arrows and keys are listed at the bottom");
+    record_track_check(a);
     return 1;
 }
 
@@ -515,12 +537,6 @@ int app_car_building(const App *a)
     return car_build_job_busy(&a->car_build);
 }
 
-/* a track's check is live: what it shows is recorded when the track is opened or saved (library.h reads it: Valid) */
-static void record_track_check(const App *a)
-{
-    if (a->kind == APP_KIND_TRACK && a->road_made) library_check_save(a->dir, a->problem_count, (long)time(NULL));
-}
-
 int app_car_build_poll(App *a)
 {
     if (!car_build_job_busy(&a->car_build)) return 0;
@@ -579,7 +595,6 @@ static int open_in(App *a, const char *dir, AppKind kind)
     free(next);
     a->fit_pending = 1;
     remember(a);
-    record_track_check(a);
     build_unbuilt_kit(a);
     return 1;
 }
