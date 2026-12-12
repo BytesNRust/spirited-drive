@@ -231,7 +231,9 @@ static int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? TUNE_
 static int is_test_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == TEST_ROW; }
 /* the pages with bars have them as a row after Defaults, the test area */
 static int has_bars(const Run *r) { return r->page == TUNE_PAGE || r->page == PEDALS_PAGE; }
-static int bar_row(const Run *r) { return has_bars(r) ? tune_rows(r) + 1 : -1; }
+static int bar_count(const Run *r) { return r->page == PEDALS_PAGE ? 2 : has_bars(r); }   /* a row each: the steering's, or the throttle's and the brake's */
+static int bar_row(const Run *r) { return has_bars(r) ? tune_rows(r) + 1 : -1; }   /* the first of them */
+static int on_bars(const Run *r, int row) { return has_bars(r) && row >= bar_row(r) && row < bar_row(r) + bar_count(r); }
 /* the pages whose rows are controller bindings, and how many */
 static int bind_page(const Run *r) { return r->page == ACTION_PAGE || r->page == HOTKEY_PAGE; }
 static int bind_rows(const Run *r) { return r->page == HOTKEY_PAGE ? hotkey_rows() : action_rows(r); }
@@ -247,7 +249,7 @@ static int rows(const Run *r)
 {
     if (r->page == HUB_PAGE) return HUB_ROWS - !r->calibrate_row;
     if (r->page == HELP_PAGE || r->page == CALIBRATE_PAGE) return 0;   /* read only: Done and Cancel are all there is to select */
-    return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : tune_rows(r) + 1 + has_bars(r);
+    return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : tune_rows(r) + 1 + bar_count(r);
 }
 static int done_row(const Run *r) { return rows(r); }
 static PortAction act_of(const Run *r, int row) { return r->page == HOTKEY_PAGE ? HOTKEY_ROWS[row] : BUTTON_ROWS[row]; }
@@ -272,7 +274,7 @@ static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch
 static int row_y(const Run *r, int row)
 {
     if (r->page == HUB_PAGE) return HUB_Y[hub_id(r, row)] + hub_shift(r, hub_id(r, row));
-    if (row == bar_row(r)) return BAR_TOP;
+    if (on_bars(r, row)) return (r->page == PEDALS_PAGE ? PEDAL_TOP : BAR_TOP) + (row - bar_row(r)) * BAR_PITCH;
     const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
     const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
     const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
@@ -566,7 +568,7 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         } else
             control_map_binding_text(st->plus->port, act, r->gamepad, value, sizeof value);
         text_right(o, lit, value, VALUE_RIGHT, y);
-    } else if (row == bar_row(r)) {
+    } else if (on_bars(r, row)) {
         return;   /* draw_bars' */
     } else if (is_test_row(r, row)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Test feedback", LABEL_X, y);
@@ -593,8 +595,8 @@ static int filled(int travel, int out, int dead, int end)
 /* the input test: its title, and a slider for the steering (filled from the centre) or one each for the pedals, as the Audio screen's */
 static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    const int lit = r->selected == bar_row(r);
-    const char *const title = lit ? "Input test: D-pad leaves" : "Input test";
+    const int any = on_bars(r, r->selected);
+    const char *const title = any ? "Input test: D-pad leaves" : "Input test";
     const int32_t top = r->page == PEDALS_PAGE ? PEDAL_TOP : BAR_TOP;   /* two pedals start higher */
     if (o->plus_header != NULL) o->plus_header(o->ctx, title, LABEL_X, top - BAR_HEADER_UP, VALUE_RIGHT - LABEL_X);
     else words(o, STYLE_RED, title, LABEL_X, top - BAR_HEADER_UP);
@@ -605,6 +607,7 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
     const int first = r->page == PEDALS_PAGE ? BAR_GAS : BAR_STEER, last = r->page == PEDALS_PAGE ? BAR_BRAKE : BAR_STEER;
     for (int b = first; b <= last; b++) {
         const int32_t y = top + (b - first) * BAR_PITCH, bottom = y + BAR_H;
+        const int lit = r->selected == bar_row(r) + (b - first);
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 1);
         o->plus_panel(o->ctx, rgb, BAR_X0 - BAR_OUT, y - BAR_OUT, BAR_X1 + BAR_OUT, bottom + BAR_OUT, lit ? PANEL_FOCUS : PANEL_OUTLINE);
         o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X1, bottom, PANEL_SLIDER);
@@ -955,7 +958,7 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         } else if (bind_page(r)) capture(r, (int)act_of(r, r->selected), 0, st, o);
         else if (r->selected == tune_rows(r)) {
             page_defaults(r, st);
-        } else if (r->selected == bar_row(r)) {   /* the test area: nothing to choose */
+        } else if (on_bars(r, r->selected)) {   /* the test area: nothing to choose */
         } else if (is_test_row(r, r->selected)) {
             test_forces(r, st, o);
         } else {   /* a tuning row: one step up, from the top back to the bottom */
@@ -985,7 +988,7 @@ static int stick_held(const ControlsMenuOps *o)
 static void step(Run *r, uint16_t k, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     const int on_item = r->selected >= done_row(r);
-    if (r->selected == bar_row(r) && k != ESCAPE && stick_held(o)) return;   /* the test area: the stick's arrows are what is being tested */
+    if (on_bars(r, r->selected) && k != ESCAPE && stick_held(o)) return;   /* the test area: the stick's arrows are what is being tested */
     if (k == ESCAPE) {
         o->sound(o->ctx, CHOSEN);
         cancel(r, st, o);
