@@ -126,7 +126,7 @@ static void installed_step(Manager *m, InstallJob *job)
         m->installing = install_start(job, m->zip);
         if (!m->installing) snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
         m->zip[0] = '\0';
-    } else if (m->installing && !install_poll(job)) {
+    } else if (job->thread != NULL && !install_poll(job)) {
         m->installing = 0;
         m->rows_stale = 1;
         snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
@@ -153,6 +153,32 @@ static void rows_print(const Manager *m)
         const InstalledRow *r = &m->rows[i];
         printf("row: %s|%s|%s|used=%d|backups=%d\n", r->id, r->version, installed_state_key(r->state), r->used, r->backups);
         if (r->state == INSTALLED_UNREADABLE) printf("why: %s: %s\n", r->id, r->why);
+    }
+}
+
+/* the Catalogue page's work; an install there holds the mods as the Installed page's does */
+static void catalogue_step(Manager *m, InstallJob *job)
+{
+    CatalogueRun *const r = m->catalogue;
+    const int shown = m->page == PAGE_CATALOGUE;
+    if (shown && !r->opened) m->cd_set = installed_find_cd(), m->rows_stale = 1;
+    if (catalogue_run_step(r, shown)) m->rows_stale = 1, m->cd_set = installed_find_cd();
+    m->installing = job->thread != NULL || catalogue_run_installing(r);
+}
+
+static void catalogue_print(const Manager *m)
+{
+    static const char *const STATES[] = { "install", "installed", "needs-newer", "needs-cd" };
+    const CatalogueRun *const r = m->catalogue;
+    static int at[CATALOGUE_ENTRIES_MAX];
+    if (!r->opened) return;
+    printf("catalogue: %s|%s\n", r->catalogue.date, r->status);
+    if (r->message[0] != '\0') printf("why: %s\n", r->message);
+    if (r->installed_message[0] != '\0') printf("catalogue install: %s\n", r->installed_message);
+    const int count = catalogue_model_list(&r->catalogue, &r->filter, at, CATALOGUE_ENTRIES_MAX);
+    for (int i = 0; i < count; i++) {
+        const CatalogueEntry *const e = &r->catalogue.entry[at[i]];
+        printf("entry: %s|%s|%s\n", e->id, STATES[catalogue_entry_state(m, e)], r->pictures[at[i]] != NULL ? "thumb" : "");
     }
 }
 
@@ -198,6 +224,9 @@ int main(int argc, char **argv)
     if (player[0] != '\0') platform_set_user_dir(player);
     static EditionsModel model;
     static Manager m; /* the editions' list is large */
+    static CatalogueRun catalogue;
+    catalogue_run_init(&catalogue, player);
+    m.catalogue = &catalogue;
     m.page = m.shown = PAGE_PLAY;
     m.player_folder = player;
     m.game = game;
@@ -214,7 +243,7 @@ int main(int argc, char **argv)
     }
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
-    int status = 0, click = 0, phase = 0, listed = 0;   /* the Editions page's list the Play bar has */
+    int status = 0, click = 0, phase = 0, quiet = 0, listed = 0;   /* the Editions page's list the Play bar has */
     float x = 0, y = 0;
     for (int frame = 0; manager_window_events(&m); frame++) {
         const ManagerPage before = m.page;
@@ -223,6 +252,7 @@ int main(int argc, char **argv)
         if (model.revision != listed) listed = model.revision, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         installed_step(&m, &job);
+        catalogue_step(&m, &job);
         if (!scripted) {
             manager_window_present();
             continue;
@@ -233,7 +263,12 @@ int main(int argc, char **argv)
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
         }
-        if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
+        /* a click waits for what the last one started, and for the frames a table takes to lay out what arrived */
+        quiet = catalogue_run_busy(&catalogue) || m.rows_stale ? 0 : quiet + 1;
+        const int waiting = catalogue.opened && quiet < 4;
+        if (frame >= 2 && click < o.click_count && phase == 0 && waiting) {
+            SDL_Delay(1);
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
             manager_window_type(o.clicks[click]);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && !m.installing && strncmp(o.clicks[click], "drop:", 5) == 0) {
@@ -253,9 +288,9 @@ int main(int argc, char **argv)
         } else if (phase >= 3) {
             if (++phase == 5) click++;
         }
-        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.zip[0] == '\0';
+        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.zip[0] == '\0' && !m.rows_stale && (!catalogue.opened || quiet >= 4);
         if (m.running || m.installing) SDL_Delay(1);
-        if (done) rows_print(&m);
+        if (done) rows_print(&m), catalogue_print(&m);
         if (done && o.shot != NULL && !capture_save_png(manager_window_renderer(), o.shot, why, sizeof why)) {
             fprintf(stderr, "Spirited Drive Manager: %s\n", why);
             status = 1;
@@ -263,6 +298,7 @@ int main(int argc, char **argv)
         manager_window_present();
         if (done) break;
     }
+    catalogue_run_quit(&catalogue);
     play_free(&run);
     install_wait(&job);
     manager_window_close();

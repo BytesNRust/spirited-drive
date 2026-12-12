@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Spirited Drive Manager's Catalogue page, headless, against a signed index on a server of this script's own on 127.0.0.1: nothing is asked
+before the page is opened, entries say what they need, the filters, Install (and over a mod installed by hand it asks), the thumbnail, the
+catalogue cached for offline use and a bad signature.
+
+usage: manager_catalogue.py TNFS_LAUNCHER_CATALOGUE CATALOGUE_SIGN
+(the launcher built with TNFS_CATALOGUE_PAGE and TNFS_CATALOGUE_TEST; tests/catalogue_sign.c)
+Standard library only. Nothing leaves this machine. Exit 0 when every case holds."""
+import functools
+import hashlib
+import http.server
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import zipfile
+import zlib
+
+PREFIX = "https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/"
+failures = []
+
+
+def check(ok, what, out=""):
+    if not ok:
+        failures.append(what)
+        print("FAIL: " + what + "\n" + out, file=sys.stderr)
+
+
+class Server(http.server.SimpleHTTPRequestHandler):
+    seen = []
+
+    def do_GET(self):
+        Server.seen.append(self.path)
+        super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+def png(width, height):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = (b"\0" + b"\x80\x40\x20" * width) * height
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def put(serve, name, data):
+    with open(os.path.join(serve, name), "wb") as f:
+        f.write(data)
+
+
+def mod_zip(serve, name, version):
+    path = os.path.join(serve, "tag", name)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("mod.ini", "id=my-tweak\nname=My tweak\nversion=%s\n" % version)
+        z.writestr("readme.txt", "hi\n")
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def entry(ident, name, kind, version, data, url, fmt=1, cd="no", thumb=None):
+    text = ("[entry]\nid=%s\nname=%s\ntype=%s\nversion=%s\nformat=%d\nauthor=Ann\nlicence=CC0-1.0\nrequires_cd=%s\nsize=%d\nsha256=%s\n"
+            "url=%s%s\n") % (ident, name, kind, version, fmt, cd, len(data), hashlib.sha256(data).hexdigest(), PREFIX, url)
+    if thumb:
+        text += "thumb_url=%s%s\nthumb_size=%d\nthumb_sha256=%s\n" % (PREFIX, thumb[0], len(thumb[1]), hashlib.sha256(thumb[1]).hexdigest())
+    return text
+
+
+def publish(serve, sign, serial, entries, spoil=False):
+    index = os.path.join(serve, "index", "index.txt")
+    with open(index, "w") as f:
+        f.write("format=1\nserial=%d\ndate=2026-12-13\n" % serial + "".join(entries))
+    key = subprocess.run([sign, index, index[:-3] + "sig"], check=True, capture_output=True, text=True).stdout.strip()
+    if spoil:
+        with open(index, "a") as f:
+            f.write("# changed after signing\n")
+    return key
+
+
+def main(manager, sign):
+    with tempfile.TemporaryDirectory() as root:
+        serve, player = os.path.join(root, "serve"), os.path.join(root, "player")
+        for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), player):
+            os.makedirs(d)
+        one, two = mod_zip(serve, "one.zip", "1.0"), mod_zip(serve, "two.zip", "2.0")
+        picture = png(64, 32)
+        put(serve, "tag/thumb.png", picture)
+        others = [entry("cd-car", "CD car", "car", "1", one, "tag/one.zip", cd="yes"),
+                  entry("future", "Future track", "track", "1", one, "tag/one.zip", fmt=9)]
+        first = [entry("my-tweak", "My tweak", "tweak", "1.0", one, "tag/one.zip", thumb=("tag/thumb.png", picture))] + others
+        key = publish(serve, sign, 3, first)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=serve))
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = "http://127.0.0.1:%d/" % server.server_address[1]
+
+        def run(*clicks, url=base, page="page_catalogue"):
+            env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+            env.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_CATALOGUE_BASE=url, TNFS_CATALOGUE_KEY=key)
+            args = [manager, "--user", player, "--game", os.path.join(root, "no game"), "--frames", "3"]
+            for c in ((page,) if page else ()) + clicks:
+                if c.startswith("type:"):
+                    args += ["--type", c[5:]]
+                else:
+                    args += ["--click", c]
+            # from a folder with no original/: the development build finds no CD
+            p = subprocess.run(args, env=env, capture_output=True, text=True, timeout=90, cwd=root)
+            out = p.stdout + p.stderr
+            check(p.returncode == 0, "the Manager ended with %d (%s)" % (p.returncode, clicks), out)
+            return out
+
+        def lines(out, head):
+            return [l[len(head):] for l in out.splitlines() if l.startswith(head)]
+
+        out = run(page=None)
+        check(Server.seen == [], "asked %s before the page was opened" % Server.seen, out)
+
+        out = run()
+        check(lines(out, "catalogue: ") == ["2026-12-13|ok"], "the catalogue line", out)
+        check(lines(out, "entry: ") == ["cd-car|needs-cd|", "future|needs-newer|", "my-tweak|install|thumb"], "the entries", out)
+
+        out = run("catalogue_search", "type:future")
+        check(lines(out, "entry: ") == ["future|needs-newer|"], "the search", out)
+        out = run("catalogue_type", "catalogue_type_car")
+        check(lines(out, "entry: ") == ["cd-car|needs-cd|"], "the type filter", out)
+
+        out = run("install_my-tweak")
+        check(lines(out, "catalogue install: ") == ["Installed My tweak 1.0."], "install", out)
+        check("my-tweak|installed|thumb" in lines(out, "entry: "), "installed is said", out)
+        check(os.path.isfile(os.path.join(player, "mods", "my-tweak", "mod.ini")), "no mod folder", out)
+
+        # the same id installed by hand, another version offered: asked first, and kept when the answer is no
+        second = [entry("my-tweak", "My tweak", "tweak", "2.0", two, "tag/two.zip")] + others
+        publish(serve, sign, 4, second)
+        os.remove(os.path.join(player, "catalogue.installed"))
+        out = run("install_my-tweak", "replace_no")
+        check(lines(out, "catalogue install: ") == [], "installed without a yes", out)
+        check("my-tweak|install|" in lines(out, "entry: "), "still offered", out)
+        out = run("install_my-tweak", "replace_yes")
+        check(lines(out, "catalogue install: ") == ["Installed My tweak 2.0."], "replace", out)
+
+        out = run(url="http://127.0.0.1:9/")
+        check(lines(out, "catalogue: ") == ["2026-12-13|offline"], "offline shows the cached one", out)
+        check(len(lines(out, "entry: ")) == 3, "offline entries", out)
+
+        publish(serve, sign, 5, first, spoil=True)
+        out = run()
+        check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and "could not be checked" in out, "a bad signature keeps the cached one", out)
+        os.remove(os.path.join(player, "catalogue.cache"))
+        out = run()
+        check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [], "a bad signature shows nothing", out)
+        server.shutdown()
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])))

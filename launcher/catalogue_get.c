@@ -128,7 +128,7 @@ static int download_path(const CatalogueSource *s, const char *name, char *path,
 static int download(const CatalogueSource *s, const char *url, uint32_t max, int seconds, const char *part, size_t *got, uint8_t digest[32],
                     char *why, size_t why_cap)
 {
-    static CatalogueCurl curl;
+    CatalogueCurl curl;   /* two threads download at once (the page's) */
     if (!catalogue_get_args(s, url, max, seconds, &curl)) return say(why, why_cap, "not an address of the catalogue"), 0;
     return run_curl(&curl, max, seconds, part, got, digest, why, why_cap);
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "manager_ui.h"
 
+#include "catalogue_page.h"
 #include "editions_page.h"
 #include "help_marker.h"
 #include "imgui.h"
@@ -11,8 +12,8 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Installed", "Settings" };
-const char *const PROBES[PAGE_COUNT] = { "page_play", "page_editions", "page_installed", "page_settings" };
+const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Installed", "Catalogue", "Settings" };
+const char *const PROBES[PAGE_COUNT] = { "page_play", "page_editions", "page_installed", "page_catalogue", "page_settings" };
 
 const float SIDEBAR_CHARS = 16.0f;
 
@@ -73,6 +74,9 @@ void sidebar(Manager *m)
 {
     ImGui::BeginChild("sidebar", ImVec2(ImGui::CalcTextSize("0").x * SIDEBAR_CHARS, 0), ImGuiChildFlags_Borders);
     for (int i = 0; i < PAGE_COUNT; ++i) {
+#ifndef TNFS_CATALOGUE_PAGE
+        if (i == PAGE_CATALOGUE) continue;   // off until the catalogue is published
+#endif
         if (ImGui::Selectable(NAMES[i], m->page == i)) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
     }
@@ -196,6 +200,8 @@ void page(Manager *m)
         path_line("Game: ", m->game);
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
+    } else if (m->page == PAGE_CATALOGUE) {
+        catalogue_page(m);
     } else {
         ImGui::TextDisabled("Nothing here yet.");
     }
@@ -205,6 +211,18 @@ void page(Manager *m)
 }   // namespace
 
 const char *manager_page_name(ManagerPage p) { return NAMES[p]; }
+
+int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
+{
+    for (int i = 0; i < m->row_count; ++i)
+        if (m->rows[i].state == INSTALLED_OK && SDL_strcmp(m->rows[i].id, e->id) == 0 && SDL_strcmp(m->rows[i].version, e->version) == 0)
+            return CATALOGUE_ENTRY_INSTALLED;
+    switch (catalogue_model_block(e, m->cd_set)) {
+    case CATALOGUE_NEEDS_NEWER_GAME: return CATALOGUE_ENTRY_NEWER_GAME;
+    case CATALOGUE_NEEDS_CD: return CATALOGUE_ENTRY_CD;
+    default: return CATALOGUE_ENTRY_INSTALL;
+    }
+}
 
 void manager_ui_frame(Manager *m)
 {
