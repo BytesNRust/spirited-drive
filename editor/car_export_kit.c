@@ -106,6 +106,7 @@ int car_export_kit(const ExportSource *src, int index, const char *kit, char *wh
              fsio_write_tree(piece, &out, 0, &err);
     if (!ok && why[0] == '\0') snprintf(why, why_cap, "%s", err.message);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
+    ok = ok && car_kit_save_base(tmp, car->file, &err);
     if (!ok && err.message[0] != '\0') snprintf(why, why_cap, "%s", err.message);
     ok = ok && (!car_export_drafts(src, index) || record_drafts(tmp, why, why_cap));
     if (ok && rename(tmp, kit) != 0) ok = bad(why, why_cap, "cannot make the kit", strerror(errno));

@@ -4,6 +4,7 @@
 
 #include "formats/car_piece.h"
 #include "formats/slots.h"
+#include "studio/car_kit.h"
 #include "studio/car_new.h"
 #include "studio/fsio.h"
 
@@ -13,9 +14,11 @@
 
 enum { WARRIOR_SLOT = 8 };
 
-/* the CD stem of the car the card says this one takes its sounds from, which is the one New car started the kit from; NULL for none */
-static const char *base_stem(const App *a)
+/* the CD stem of the car the kit started from: the kit's own record, else (a kit made before it was kept) the car the card takes its sounds from, which
+ * New car set to the same one; NULL for none */
+static const char *base_stem(const App *a, char *kept, size_t cap)
 {
+    if (car_kit_base(a->car.root, kept, cap)) return kept;
     const char *from = a->car.info.sound_from;
     if (strcmp(from, "warrior") == 0) return slot_stems(SLOT_CAR)[WARRIOR_SLOT];
     const int model = from[0] != '\0' ? car_template_model(from) : -1;
@@ -52,7 +55,8 @@ void app_zip_files_built(App *a)
     snprintf(cache, sizeof cache, "%s/studio/cd_hashes.ini", a->car.root);
     mkdir(studio, 0755);   /* there already for most projects */
     ProvenanceBase base[CAR_PIECE_FILES];
-    const char *from = base_stem(a);
+    char kept[MOD_INI_STEM_MAX + 1];
+    const char *from = base_stem(a, kept, sizeof kept);
     const int bases = from != NULL ? provenance_car_bases(a->car.info.stem, from, base) : 0;
     fileset_init(&a->zip_files);
     if (!fsio_read_tree(piece, &a->zip_files, &err) || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {

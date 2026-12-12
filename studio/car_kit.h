@@ -20,6 +20,11 @@ int car_kit_build_files(const char *kit, ExchangeError *err);
 /* the kit `kit` (an empty or new folder) laid out from the car piece `piece`, as car kit does it, without the talk */
 int car_kit_from_piece(const char *piece, const char *kit, ExchangeError *err);
 
+/* the game car the kit was made from, its CD stem ("TSUPRA"), written to and read from <kit>/studio/origin.ini (Studio's own file, never in the zip): what
+ * says which CD files a kit's are set against, since the card's sound_from is the author's to change. The read gives 0 for a kit with no record. */
+int car_kit_save_base(const char *kit, const char *base, ExchangeError *err);
+int car_kit_base(const char *kit, char *base, size_t cap);
+
 /* the CFM `kit`'s sources make, built the way car build does, without the piece around it (no card, PBS or PDN needed, nothing written): in *cfm, malloc'd. For
  * the migration of the originals (a traffic car has no PBS, so car build refuses it), which checks the CFM is the original's byte for byte. */
 int car_kit_cfm_of_dir(const char *kit, uint8_t **cfm, size_t *cfm_len, ExchangeError *err);

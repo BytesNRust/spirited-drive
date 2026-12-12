@@ -166,6 +166,32 @@ static int make_kit(const char *piece, const char *kit, ExchangeError *err)
     return ok;
 }
 
+int car_kit_save_base(const char *kit, const char *base, ExchangeError *err)
+{
+    char path[PATH_MAX], text[64];
+    joined(path, sizeof path, kit, "studio/origin.ini");
+    const int n = snprintf(text, sizeof text, "origin=clone\nbase=%s\n", base);
+    return fsio_write_file(path, (const uint8_t *)text, (size_t)n, 1, err);
+}
+
+int car_kit_base(const char *kit, char *base, size_t cap)
+{
+    char path[PATH_MAX], line[64];
+    joined(path, sizeof path, kit, "studio/origin.ini");
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return 0;
+    int found = 0;
+    while (!found && fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "base=", 5) != 0) continue;
+        const char *value = line + 5;
+        const size_t n = strcspn(value, "\r\n");
+        found = n > 0 && n <= MOD_INI_STEM_MAX && n < cap && strspn(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == n;   /* a stem, so it names no path */
+        if (found) memcpy(base, value, n), base[n] = '\0';
+    }
+    fclose(f);
+    return found;
+}
+
 int car_kit_from_piece(const char *piece, const char *kit, ExchangeError *err)
 {
     return make_kit(piece, kit, err);

@@ -22,6 +22,26 @@ echo "$out" | grep -q '^zip file: mod.ini own ' || fail "mod.ini is not the play
 ls "$kit/build/"*.zip >/dev/null 2>&1 && fail "a zip was written before the table was accepted"
 [ -s "$kit/studio/cd_hashes.ini" ] || fail "the CD's hashes were not kept"
 
+# the car the kit started from is written down by New car: "Sound from", which the author edits, does not change the table
+table=$(echo "$out" | grep '^zip file: SIMDATA')
+grep -qx 'base=TSUPRA' "$kit/studio/origin.ini" 2>/dev/null || fail "New car did not record the car the kit started from"
+same_table() {   # $1: what was changed
+    out=$(run --frames 10 "$kit" --steps zip-ask,print-zip 2>&1) || fail "Zip with $1: $out"
+    now=$(echo "$out" | grep '^zip file: SIMDATA')
+    [ "$now" = "$table" ] || fail "the table changed with $1: $now"
+}
+cp "$kit/mod.ini" "$work/mod.ini.was"
+sed 's/^sound_from=.*/sound_from=viper/' "$work/mod.ini.was" >"$kit/mod.ini"
+grep -qx 'sound_from=viper' "$kit/mod.ini" || fail "the card has no sound_from to change"
+same_table "Sound from set to the Viper"
+sed '/^sound_from=/d' "$work/mod.ini.was" >"$kit/mod.ini"
+same_table "Sound from empty"
+# a kit made before the record was kept: Sound from is what says it
+cp "$work/mod.ini.was" "$kit/mod.ini"
+mv "$kit/studio/origin.ini" "$work/origin.ini"
+same_table "no record of the starting car"
+mv "$work/origin.ini" "$kit/studio/origin.ini"
+
 out=$(run --frames 10 "$kit" --steps zip-ask,zip-write 2>&1) || fail "Write zip: $out"
 ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Write zip: $out"
 
