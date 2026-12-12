@@ -42,6 +42,11 @@ int workspace_save(const char *file, const char *dir, int put_aside);
 void workspace_load_repo(const char *file, char *repo, size_t cap);
 int workspace_save_repo(const char *file, const char *repo);
 
+/* Developer mode, the fourth kept setting ("developer<TAB>0|1"): -1 when the file does not say (never chosen), else 0 or 1. The other saves keep it; workspace_save_developer changes it
+ * and keeps theirs. 1 when written. */
+int workspace_load_developer(const char *file);
+int workspace_save_developer(const char *file, int on);
+
 /* The id a name makes (a mod's id: a-z, 0-9 and '-', up to `max` characters): lower case, every run of anything else one '-', none first or last. 0 when nothing is left. */
 int workspace_id_from_name(const char *name, char *id, size_t cap, size_t max);
 

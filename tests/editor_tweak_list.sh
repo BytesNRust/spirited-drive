@@ -80,7 +80,8 @@ cp "$work/r/data/track_light/CY1.txt" "$work/before.txt"
 studio $opts --frames 4 --steps tweak-open-row:CY1,sun:100,20,60,save,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm_cancel || fail "confirm, Cancel: $(tail -3 "$work/log")"
 cmp -s "$work/r/data/track_light/CY1.txt" "$work/before.txt" || fail "Cancel on the list wrote into the repo"
 # Apply with no repo set asks for the folder (the dialog itself is the system's) and writes nothing
-studio --frames 4 --light-dir "$work/r/data" --steps tweak-open-row:CY1,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,status || fail "Apply with no repo: $(tail -3 "$work/log")"
+mkdir -p "$work/devprefs" && printf 'developer\t1\n' > "$work/devprefs/workspace.txt"   # developer mode on (Settings): Deliver > Game repo is only there with it
+TNFS_STUDIO_PREFS="$work/devprefs/" studio --frames 4 --light-dir "$work/r/data" --steps tweak-open-row:CY1,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,status || fail "Apply with no repo: $(tail -3 "$work/log")"
 grep -q "^status: choose the game repo's folder, then Apply again" "$work/log" || fail "Apply with no repo did not ask for the folder: $(grep status "$work/log")"
 }
 cars_part() {

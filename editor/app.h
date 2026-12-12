@@ -142,6 +142,7 @@ typedef struct {
     MaskUi mask;                 /* the masks window's state (editor/mask_edit.h), when kind is APP_KIND_CAR */
     char repo_arg[APP_PATH];     /* --port-data DIR: the game repo's data/ for this run; wins over the kept setting */
     char repo_cfg[APP_PATH];     /* the kept setting ("repo data" in workspace.txt beside the recent list); "" for none */
+    int developer;               /* developer mode (the kept setting "developer" in workspace.txt; on at first load when a repo path is already kept): the game repo's row and Deliver > Game repo are shown only then; see app_developer */
     char data_dir[APP_PATH];     /* the game's data/ as a source tree has it (--port-data, --light-dir, the tree the program was built from): where the original tracks are added from and published to; "" for none (a packaged app) */
     int data_dir_ok;             /* data_dir is a folder that exists (checked when it is set, not every frame) */
     char art_dir[APP_PATH];      /* the owner's track mask PSDs, <TRACK>/<name>.psd (--art-dir, else art/tnfs-masks/tracks beside the source tree); "" for none */
@@ -440,6 +441,9 @@ void app_set_game_data(App *a, const char *data_dir, const char *art_dir);
 /* The game repo's data/ folder: where Copy to game repo writes (cars' mask PNGs, an original track's light files and mask PNGs). "" unless it was given, by --port-data (app_set_repo_arg) or by
  * the kept setting (app_repo_data_set, or "repo data<TAB><path>" in workspace.txt by hand): the copy action is hidden without it, there is no dialog and nothing on the hub. Never in a packaged app's bundle. */
 const char *app_repo_data(const App *a);
+/* Developer mode: the Settings checkbox, or a --port-data on the command line (the team's own scripts and a source-tree run). Hides the game repo's row in Settings and Deliver > Game repo while off. */
+int app_developer(const App *a);
+int app_developer_set(App *a, int on);   /* keeps it in the settings file; 1 when written (a headless run keeps no file: holds for the run) */
 void app_set_repo_arg(App *a, const char *dir);
 int app_repo_data_set(App *a, const char *dir_or_empty);   /* keeps it; 1 when written */
 int app_original_add_all(App *a);

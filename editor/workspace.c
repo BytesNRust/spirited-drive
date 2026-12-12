@@ -95,7 +95,7 @@ void workspace_load(const char *file, char *dir, size_t cap, int *put_aside)
     fclose(f);
 }
 
-static int write_settings(const char *file, const char *dir, int put_aside, const char *repo)
+static int write_settings(const char *file, const char *dir, int put_aside, const char *repo, int developer)
 {
     if (file == NULL || file[0] == '\0') return 0;
     char tmp[4096 + 8];
@@ -106,6 +106,7 @@ static int write_settings(const char *file, const char *dir, int put_aside, cons
     if (dir != NULL && dir[0] != '\0') ok &= fprintf(f, "dir\t%s\n", dir) > 0;
     if (put_aside) ok &= fprintf(f, "put aside\t1\n") > 0;
     if (repo != NULL && repo[0] != '\0') ok &= fprintf(f, "repo data\t%s\n", repo) > 0;
+    if (developer >= 0) ok &= fprintf(f, "developer\t%d\n", developer) > 0;
     ok &= fclose(f) == 0;
     if (ok) ok = rename(tmp, file) == 0;
     if (!ok) remove(tmp);
@@ -129,7 +130,7 @@ int workspace_save(const char *file, const char *dir, int put_aside)
 {
     char repo[4096];
     workspace_load_repo(file, repo, sizeof repo);   // the repo's path is not this call's to change
-    return write_settings(file, dir, put_aside, repo);
+    return write_settings(file, dir, put_aside, repo, workspace_load_developer(file));
 }
 
 int workspace_save_repo(const char *file, const char *repo)
@@ -137,7 +138,31 @@ int workspace_save_repo(const char *file, const char *repo)
     char dir[4096];
     int put_aside = 0;
     workspace_load(file, dir, sizeof dir, &put_aside);
-    return write_settings(file, dir, put_aside, repo);
+    return write_settings(file, dir, put_aside, repo, workspace_load_developer(file));
+}
+
+int workspace_load_developer(const char *file)
+{
+    int on = -1;
+    FILE *f = file != NULL && file[0] != '\0' ? fopen(file, "r") : NULL;
+    if (f == NULL) return on;
+    char line[4096 + 16];
+    while (fgets(line, sizeof line, f) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strcmp(line, "developer\t1") == 0) on = 1;
+        else if (strcmp(line, "developer\t0") == 0) on = 0;
+    }
+    fclose(f);
+    return on;
+}
+
+int workspace_save_developer(const char *file, int on)
+{
+    char dir[4096], repo[4096];
+    int put_aside = 0;
+    workspace_load(file, dir, sizeof dir, &put_aside);
+    workspace_load_repo(file, repo, sizeof repo);
+    return write_settings(file, dir, put_aside, repo, on ? 1 : 0);
 }
 
 int workspace_id_from_name(const char *name, char *id, size_t cap, size_t max)

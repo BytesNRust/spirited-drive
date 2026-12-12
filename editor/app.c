@@ -479,6 +479,7 @@ void app_carry_window(App *to, const App *from)
     to->workspace_put_aside = from->workspace_put_aside;
     memcpy(to->workspace_file, from->workspace_file, sizeof to->workspace_file);
     to->workspace_list = from->workspace_list;
+    to->developer = from->developer;   /* Settings' choice: it is the window's, not the project's */
     memcpy(to->game_tried, from->game_tried, sizeof to->game_tried);   /* what the game lookup found stays with the window, not with a project */
     memcpy(to->game_memo, from->game_memo, sizeof to->game_memo);
     to->game_asked = from->game_asked;

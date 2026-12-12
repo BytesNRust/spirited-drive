@@ -128,6 +128,22 @@ int main(void)
         CHECK(repo[0] == '\0' && strcmp(rdir, "/other") == 0, "cleared, the workspace stays");
     }
 
+    {   /* developer mode: a fourth setting, unset (-1) until chosen, kept by the other saves, and they keep it */
+        char dfile[512], drepo[512], ddir[512];
+        int daside = 0;
+        snprintf(dfile, sizeof dfile, "%s/developer-settings.txt", g_root);
+        CHECK(workspace_load_developer(dfile) == -1, "no file: developer mode is unset");
+        CHECK(workspace_save(dfile, "/w", 1) && workspace_load_developer(dfile) == -1, "a file without the line: unset");
+        CHECK(workspace_save_developer(dfile, 1) && workspace_load_developer(dfile) == 1, "on");
+        CHECK(workspace_save_repo(dfile, "/r/data") && workspace_save(dfile, "/x", 0) && workspace_load_developer(dfile) == 1, "the other saves keep it on");
+        workspace_load_repo(dfile, drepo, sizeof drepo);
+        workspace_load(dfile, ddir, sizeof ddir, &daside);
+        CHECK(strcmp(drepo, "/r/data") == 0 && strcmp(ddir, "/x") == 0, "and it keeps theirs: %s %s", drepo, ddir);
+        CHECK(workspace_save_developer(dfile, 0) && workspace_load_developer(dfile) == 0, "off is kept as off, not as unset");
+        workspace_load_repo(dfile, drepo, sizeof drepo);
+        CHECK(strcmp(drepo, "/r/data") == 0, "off keeps the repo path");
+    }
+
     if (g_fail != 0) return fprintf(stderr, "%d failed (scratch %s)\n", g_fail, g_root), 1;
     puts("workspace: ok");
     return 0;

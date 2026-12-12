@@ -18,7 +18,7 @@ grep -q "locate_not_now: no such widget drawn" "$work/log" || fail "the click on
 run --game "$work/fake_game" --steps ui-click:door_tweak,ui-click:tweak_tab_car,ui-click:tweak_main || fail "Edit tweak, Car, Main menu: $(tail -3 "$work/log")"
 # 4. Settings: the game, the workspace and the game repo; Clear takes the repo away
 run --game "$work/fake_game" --port-data "$work/repo/data" --steps settings-open,ui-click:settings_repo,ui-click:settings_close || fail "Settings: $(tail -3 "$work/log")"
-run --game "$work/fake_game" --steps settings-open,ui-click:settings_game,ui-click:settings_workspace,ui-click:settings_repo,ui-click:settings_close || fail "Settings buttons: $(tail -3 "$work/log")"
+run --game "$work/fake_game" --steps settings-open,ui-click:settings_game,ui-click:settings_workspace,ui-click:settings_developer,ui-click:settings_repo,ui-click:settings_close || fail "Settings buttons: $(tail -3 "$work/log")"
 # 5. the File menu of every room has Settings and none of the old items; the hub has Workspace too
 run --game "$work/fake_game" --steps print-menu
 grep -q '^file: Workspace | Settings... | Quit$' "$work/log" || fail "the hub's File menu: $(grep '^file' "$work/log")"
