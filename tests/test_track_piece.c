@@ -44,12 +44,22 @@ static void test_spec_defaults_and_values(void)
     CHECK_EQ_INT(s.road, TRACK_ROAD_ASPHALT);
     CHECK_EQ_INT(s.edge, TRACK_EDGE_GRASS);
     CHECK_EQ_INT(s.times, TRACK_TIME_DAY);
+    CHECK_EQ_INT(s.traits_from, TRACK_BASE_NONE);
     m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nkind=stage\nsegments=3\nroad=dirt\nedge=water\ntimes=dawn, day,night\n");
     CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
     CHECK_EQ_INT(s.segments, 3);
     CHECK_EQ_INT(s.road, TRACK_ROAD_DIRT);
     CHECK_EQ_INT(s.edge, TRACK_EDGE_WATER);
     CHECK_EQ_INT(s.times, TRACK_TIME_DAWN | TRACK_TIME_DAY | TRACK_TIME_NIGHT);
+    static const struct { const char *word; TrackBase base; } BASES[] = {
+        { "city", TRACK_BASE_CITY }, { "coastal", TRACK_BASE_COASTAL }, { "alpine", TRACK_BASE_ALPINE } };
+    for (size_t i = 0; i < sizeof BASES / sizeof BASES[0]; i++) {
+        char text[120];
+        snprintf(text, sizeof text, "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\ntraits_from=%s\n", BASES[i].word);
+        m = card_of(text);
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+        CHECK_EQ_INT(s.traits_from, BASES[i].base);
+    }
     CHECK_EQ_INT((int)report_fatal_count(&r), 0);
     report_free(&r);
 }
@@ -63,6 +73,7 @@ static void test_spec_refusals(void)
         { "segments=0\n", "PIECE.SEGMENTS", "segments=0" },
         { "segments=4\n", "PIECE.SEGMENTS", "segments=4" },
         { "segments=12\n", "PIECE.SEGMENTS", "segments=12" },
+        { "traits_from=rusty\n", "PIECE.TRAITS_FROM", "traits_from=rusty is not city, coastal or alpine" },
         { "road=gravel\n", "PIECE.ROAD", "road=gravel" },
         { "edge=lava\n", "PIECE.EDGE", "edge=lava" },
         { "times=day,day\n", "PIECE.TIMES", "times=day,day" },
@@ -158,6 +169,12 @@ static void test_check_stops_at_a_card_that_is_not_good(void)
     fileset_free(&set);
 }
 
+static void count_feed(void *ctx, const void *data, size_t size)
+{
+    (void)data;
+    *(size_t *)ctx += size;
+}
+
 static void test_fingerprint(void)
 {
     ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nsegments=2\n");
@@ -182,6 +199,15 @@ static void test_fingerprint(void)
     TrackPieceSpec times = s;
     times.times = TRACK_TIME_NIGHT;
     CHECK(track_piece_fingerprint(&times, "TURINI", &set) == a);   /* the hours do not change how it races */
+    TrackPieceSpec based = s;
+    based.traits_from = TRACK_BASE_COASTAL;
+    CHECK(track_piece_fingerprint(&based, "TURINI", &set) != a);   /* traffic and ground: it races differently */
+    size_t fed = 0;   /* a card without traits_from= feeds what it always did (the two TRIs and four bytes), so its print stays */
+    CHECK_EQ_INT(track_piece_stream(&s, "TURINI", &set, count_feed, &fed), 1);
+    CHECK_EQ_INT((int)fed, 2 * 8 + 4);
+    fed = 0;
+    CHECK_EQ_INT(track_piece_stream(&based, "TURINI", &set, count_feed, &fed), 1);
+    CHECK_EQ_INT((int)fed, 2 * 8 + 5);
     fileset_free(&set);
 
     FileSet other;   /* one byte of the first TRI changed */

@@ -3,14 +3,15 @@
 # results screens (--drive <id>), keeps its record in race_records_tracks2.dat by id and never in the original's file, is kept as Replay.rpx
 # with the track's block, which plays back with the piece as it was and, without it or with it changed, does not play and says why (the
 # text names the track's rules, not the cars').
-#   usage: track_piece.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: finish replay refusals stock; each part needs the ones before it)
+# A card with traits_from=coastal meets traffic and police in a head-to-head; one without it meets none.
+#   usage: track_piece.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: finish replay refusals stock traffic; replay to stock need the ones before them)
 set -u
 abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 tnfs=$(abs "$1")
 studio=$(abs "$2")
 orig=$(abs "$3")
 shift 3
-parts=${*:-finish replay refusals stock}
+parts=${*:-finish replay refusals stock traffic}
 repo=$(cd "$(dirname "$0")/.." && pwd)
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI in $orig"; exit 77; }
 work=$(mktemp -d)
@@ -114,9 +115,27 @@ part_stock() {
     echo "profile=restomod" > "$work/user/port.cfg"
 }
 
+part_traffic() {
+    # a head-to-head 600 ticks in, with and without traits_from=: the race's field as it was made
+    based=$work/based
+    cp -R "$piece" "$based"
+    chmod -R u+w "$based"
+    echo "traits_from=coastal" >> "$based/mod.ini"
+    for dir in "$based" "$piece"; do
+        TNFS_BANDS=0 timeout -k 5 120 "$tnfs" --data "$orig" --mods "$dir" --user "$work/user" --drive dune-run --car 5 --type 1 --node 600 \
+            --screenshot "$work/t.ppm" >/dev/null 2>"$work/err" || fail "traffic: the race with $dir ended badly: $(tail -3 "$work/err")"
+        field=$(log | grep "race field:" | tail -1)
+        if [ "$dir" = "$based" ]; then
+            echo "$field" | grep -q "police 1, traffic [1-9]" || fail "traffic: traits_from=coastal saw none: ${field:-no race field line}"
+        else
+            echo "$field" | grep -q "police 0, traffic 0" || fail "traffic: the piece without traits_from has: ${field:-no race field line}"
+        fi
+    done
+}
+
 for part in $parts; do
     case $part in
-    finish|replay|refusals|stock) "part_$part" ;;
+    finish|replay|refusals|stock|traffic) "part_$part" ;;
     *) echo "FAIL: no part $part" >&2; exit 2 ;;
     esac
 done

@@ -391,6 +391,7 @@ static void drive_start_world(const Track *t, const char *data_root, const char 
     /* port (dep55): the conditions the race's records are marked with (race_records.h) */
     race_records_conditions_set(race_records_conditions_of(port_weather(), drive_snow, field->port_rain_grip, port_light_effects() ? port_light_time() : race_records_original_time(drive_time_of_day),
                                                            field->port_difficulty.rivals, field->port_difficulty.police, field->port_difficulty.traffic));
+    port_log("race field: %d racers, police %d, traffic %d\n", field->racers, field->cops, field->traffic);
     race_records_lunar_set(field->port_lunar_gravity);   /* port (dep55): the moon's gravity is a cheat for the records */
     race_schedule_port_wrap = free_race;
     free_laps_set(free_race ? laps : 0);
@@ -846,7 +847,7 @@ static int play_replay(const char *data_root, const uint8_t *file, size_t size, 
     replay_of = &race, replay_file = file, replay_request = request;
     const TrackPiece *const piece = race.added_track != 0 ? track_registry_piece(race.added_track) : NULL;
     if (piece != NULL) {   /* port (dep59 step 5, T5): the stem races as the added track its block names, with its traits */
-        const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge };
+        const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge, piece->spec.traits_from };
         track_traits_race_set(race.stem, race.added_track, &fields);
     }
     replay_mode_begin(&race.conditions, race.snow, drive_menus_on);   /* port (replay mode): in the mode it was recorded in */

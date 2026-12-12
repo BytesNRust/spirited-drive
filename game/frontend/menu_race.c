@@ -72,7 +72,7 @@ static void run_race(const MenuRaceState *st, char *const *argv, const uint8_t *
         for (; piece->stem[n] != '\0' && n + 2 < sizeof root; n++) root[n] = (char)tolower((unsigned char)piece->stem[n]);
         root[n] = '\0';
         snprintf(argv[1], ARG, "%s%d", root, g16(st->game + RUN) + 1);
-        const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge };
+        const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge, piece->spec.traits_from };
         track_traits_race_set(argv[1], kept, &fields);   /* the race reads this piece's traits, by the root it is loaded as */
     } else if (circuit) snprintf(argv[1], ARG, "%s", STEM[stem_of(g16(st->game + TRACK_KEPT))]);
     else snprintf(argv[1], ARG, "%s%d", STEM[stem_of(kept)], g16(st->game + RUN) + 1);
