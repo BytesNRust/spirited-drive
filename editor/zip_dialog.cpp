@@ -1,0 +1,54 @@
+// Deliver > Zip of a kit car (app_zip.c): the table of what the zip will hold and where each file comes from, then Write zip or Cancel.
+#include "panels.h"
+
+#include "ui_probe.h"
+
+#include "imgui.h"
+
+#include <stdio.h>
+
+static void from_cell(const ProvenanceRow &r)
+{
+    if (r.kind == PROVENANCE_OWN) ImGui::TextUnformatted("Yours");
+    else if (r.kind == PROVENANCE_CD) ImGui::Text("The CD's %s, as it is", r.cd_path);
+    else if (r.kind == PROVENANCE_PATCHED) ImGui::Text("The CD's %s, changed", r.cd_path);
+    else ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.35f, 1.0f), "%s is not on the CD", r.cd_path);
+}
+
+void zip_dialog(App *a)
+{
+    static const char *const TITLE = "What the zip holds";
+    if (a->zip_ask == APP_ZIP_ASKING && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
+    if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    if (a->zip_ask != APP_ZIP_ASKING) ImGui::CloseCurrentPopup();
+    if (ImGui::BeginTable("zip_files", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit)) {
+        ImGui::TableSetupColumn("File");
+        ImGui::TableSetupColumn("From");
+        ImGui::TableSetupColumn("Size");
+        ImGui::TableHeadersRow();
+        for (size_t i = 0; i < a->zip_table.count; ++i) {
+            const ProvenanceRow &r = a->zip_table.row[i];
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(r.path);
+            ImGui::TableNextColumn();
+            from_cell(r);
+            ImGui::TableNextColumn();
+            if (r.size < 1024) ImGui::Text("%zu B", r.size);
+            else ImGui::Text("%zu KB", (r.size + 512) / 1024);
+        }
+        ImGui::EndTable();
+    }
+    if (a->zip_table.problems > 0) ImGui::TextUnformatted("No zip while a file is not on the CD: point Settings > Sources at a whole copy of the CD.");
+    ImGui::BeginDisabled(a->zip_table.problems > 0);
+    const bool write = ImGui::Button("Write zip");
+    ui_probe("zip_write");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    ui_probe("zip_cancel");
+    if (write || cancel) ImGui::CloseCurrentPopup();
+    if (write) app_zip_write(a);
+    else if (cancel) app_zip_close(a);
+    ImGui::EndPopup();
+}

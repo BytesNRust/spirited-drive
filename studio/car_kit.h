@@ -14,6 +14,8 @@
 /* car build, without the talk: build/piece/ and build/<id>.zip made again from the kit's sources (the Studio window's Build runs it in a thread). `verbose`
  * prints what car build prints. 0 with `err` filled on failure. */
 int car_kit_build_dir(const char *kit, int verbose, ExchangeError *err);
+/* the same without the zip: build/piece/ alone, for what the zip would hold to be looked at first */
+int car_kit_build_files(const char *kit, ExchangeError *err);
 
 /* the kit `kit` (an empty or new folder) laid out from the car piece `piece`, as car kit does it, without the talk */
 int car_kit_from_piece(const char *piece, const char *kit, ExchangeError *err);

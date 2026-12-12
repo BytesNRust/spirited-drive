@@ -7,6 +7,7 @@
 #include "car_edit.h"
 #include "mask_edit.h"
 #include "mask_tex.h"
+#include "provenance.h"
 #include "psd_stale.h"
 #include "original_track.h"
 #include "track_masks.h"
@@ -35,6 +36,7 @@ enum {
     APP_MSG = 320,
     APP_NEW_STEP = 40        /* units between a point and the one added after it */
 };
+enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING };
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
 /* The cockpit photos of the open car (app_dash.h): cell night * 2 + wide */
@@ -213,6 +215,9 @@ typedef struct {
     InstallJob install;          /* Install (U): the game's installer, run in the background (install_job.h) */
     DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
     int drive_dialog;            /* the Drive dialog is up */
+    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made) or APP_ZIP_ASKING (the table is up) */
+    FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
+    ProvenanceTable zip_table;
     char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */
     uint32_t drive_hash;         /* the hash of the own pieces' zips of that run (the track's and the car's), the builds that were driven */
     char drive_run_dir[APP_PATH]; /* the project the last Drive was started from, kept after it ends: the dialog shows that run's summary only under it */
@@ -674,6 +679,13 @@ void app_photos_dir(const App *a, char *out, size_t cap);
 /* 1 when the car's folder has a file called `name` */
 int app_photo_file_ok(const App *a, const char *name);
 int app_build(App *a);
+/* a kit's build/piece made again in the build's thread, without the zip (app_car_build_poll tells its end) */
+int app_build_files(App *a);
+/* Deliver > Zip of a kit car (app_zip.c): the files are built, then the table of where each comes from is up (APP_ZIP_ASKING) until it is written or closed */
+int app_zip_ask(App *a);
+void app_zip_files_built(App *a);
+int app_zip_write(App *a);   /* refused while a file of the table is not on the CD */
+void app_zip_close(App *a);
 /* Install starts the game's installer and returns (1 when it started): app_install_poll (every frame) says its end in the status, "installed into ..." or
  * "install failed: ..."; 1 while it runs. One at a time; no test drive and nothing opened while it runs. */
 int app_install(App *a);
