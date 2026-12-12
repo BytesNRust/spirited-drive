@@ -136,13 +136,15 @@ int32_t glue_own_lever(void *ctx, int32_t x, int32_t y)
         uint8_t shape[CONFIG_BGND_SHAPE_HEADER + LEVER_W * LEVER_H];
     } Lever;
     static Lever *lever;
+    static int unreadable;   /* a picture that could not be read is not read again at every redraw */
     own_follow();
-    if (own_shape == NULL) return 0;
+    if (own_shape == NULL || unreadable) return 0;
     if (lever == NULL || memcmp(lever->palette, own_palette, sizeof lever->palette) != 0) {
         if (lever == NULL && (lever = malloc(sizeof *lever)) == NULL) return 0;
         if (!lever_art_load(resource_load_art, own_palette, lever->gate, lever->knob)) {
             free(lever);
             lever = NULL;
+            unreadable = 1;
             return 0;
         }
         memcpy(lever->palette, own_palette, sizeof lever->palette);

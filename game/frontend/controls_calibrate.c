@@ -130,7 +130,11 @@ static int draw_lever(const CalPage *p, const ControlsMenuOps *o)
 
 int calibrate_draw(const CalPage *p, const ControlsMenuOps *o, const uint8_t *palette)
 {
-    if (p->lever && o->plus_lever != NULL && draw_lever(p, o) != 0) return 1;
+    if (p->lever) {
+        if (o->plus_lever != NULL && draw_lever(p, o) != 0) return 1;
+        centred(o, STYLE_CREAM, "A gamepad needs no calibration.", 320, PEDAL_Y0);   /* the CD's picture cannot be read */
+        return 0;
+    }
     for (int i = 0; i < (int)(sizeof INTRO / sizeof INTRO[0]); i++)
         words(o, STYLE_CREAM, INTRO[i], LABEL_X, TEXT_Y + i * TEXT_PITCH);
     if (!p->have || o->plus_panel == NULL) {
@@ -159,6 +163,7 @@ static int choose_read_device(PortControls *c, const ControlsMenuOps *o)
 void calibrate_store(const CalPage *p, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     PortControls next = *st->plus->port;
+    if (p->lever) return;   /* a gamepad in use by now: what a wheel did before it is not the gamepad's */
     if (!choose_read_device(&next, o)) return;
     const int chose_another = strcmp(next.pad_guid, st->plus->port->pad_guid) != 0;
     if (cal_record_apply(&p->record, &next) == 0) return;   /* nothing measured: nothing changes, the device neither */
