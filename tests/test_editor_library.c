@@ -1,0 +1,107 @@
+#define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
+#define _DEFAULT_SOURCE
+/* The Library's data (editor/library.h): the projects of cars/, tracks/ and tweaks/ read without opening them: kind, origin, state. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <utime.h>
+
+#include "drive_state.h"
+#include "library.h"
+
+static int g_fail;
+#define CHECK(c, ...) do { if (!(c)) { ++g_fail; fprintf(stderr, "FAIL line %d: ", __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+
+static char g_root[256];
+
+static void make(const char *rel)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", g_root, rel);
+    mkdir(path, 0777);
+}
+
+static void write_file(const char *rel, const char *text)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", g_root, rel);
+    FILE *f = fopen(path, "w");
+    if (f != NULL) fputs(text, f), fclose(f);
+}
+
+static void age(const char *rel, long t)
+{
+    char path[512];
+    struct utimbuf u = { t, t };
+    snprintf(path, sizeof path, "%s/%s", g_root, rel);
+    utime(path, &u);
+}
+
+static const LibraryRow *find(const LibraryRow *rows, int n, const char *id)
+{
+    for (int i = 0; i < n; ++i)
+        if (strcmp(rows[i].id, id) == 0) return &rows[i];
+    return NULL;
+}
+
+int main(void)
+{
+    snprintf(g_root, sizeof g_root, "/tmp/test_editor_library_%d", (int)getpid());
+    make("");
+    make("cars"), make("tracks"), make("tweaks");
+    make("cars/coastal"), write_file("cars/coastal/mod.ini", "name=Coastal Plus\nstem=CL1\n");
+    make("cars/coastal/studio"), write_file("cars/coastal/body.txt", "x");
+    make("tracks/hills"), write_file("tracks/hills/project.ini", "x\n");
+    make("tracks/ring"), write_file("tracks/ring/project.ini", "x\n"), write_file("tracks/ring/trace.json", "{}");
+    make("tweaks/lap-tweak"), write_file("tweaks/lap-tweak/mod.ini", "type=tweak\n"), make("tweaks/lap-tweak/track_light");
+    make("tweaks/dia-tweak"), write_file("tweaks/dia-tweak/mod.ini", "type=tweak\nname=Diablo\n"), make("tweaks/dia-tweak/car_masks");
+    make("cars/empty");   /* not a project */
+    make("tracks/notes"), write_file("tracks/notes/readme.txt", "x");
+
+    LibraryRow rows[LIBRARY_MAX];
+    int n = library_scan(g_root, rows, LIBRARY_MAX);
+    CHECK(n == 5, "five projects, the two stray folders left out: %d", n);
+    const LibraryRow *c = find(rows, n, "coastal"), *h = find(rows, n, "hills"), *r = find(rows, n, "ring"), *l = find(rows, n, "lap-tweak"), *d = find(rows, n, "dia-tweak");
+    CHECK(c && c->kind == LIBRARY_KIND_CAR && c->origin == LIBRARY_ORIGIN_CLONE && strcmp(c->name, "Coastal Plus") == 0, "a kit is a Clone, named by its card");
+    CHECK(h && h->kind == LIBRARY_KIND_TRACK && h->origin == LIBRARY_ORIGIN_NEW && strcmp(h->name, "hills") == 0, "a plain track is New, named by its id");
+    CHECK(r && r->origin == LIBRARY_ORIGIN_CLONE, "a track that keeps its trace is a Clone");
+    CHECK(l && l->kind == LIBRARY_KIND_TRACK && l->origin == LIBRARY_ORIGIN_RETOUCH, "a tweak with track light is a track's Retouch");
+    CHECK(d && d->kind == LIBRARY_KIND_CAR && d->origin == LIBRARY_ORIGIN_RETOUCH && strcmp(d->name, "Diablo") == 0, "a tweak with car masks is a car's Retouch");
+    CHECK(n == 5 && rows[0].kind == LIBRARY_KIND_CAR && strcmp(rows[0].id, "coastal") == 0 && strcmp(rows[1].id, "dia-tweak") == 0, "cars first, by name without regard to case: Coastal Plus, Diablo");
+    CHECK(c && c->state == LIBRARY_STATE_DRAFT, "never checked is Draft");
+    CHECK(library_scan(g_root, rows, 2) == 2, "the cap holds");
+    CHECK(library_scan("/nonexistent/workspace", rows, LIBRARY_MAX) == 0, "no workspace, no rows");
+
+    /* Valid: a clean Check, nothing newer */
+    age("cars/coastal/mod.ini", 1000), age("cars/coastal/body.txt", 1000), age("cars/coastal", 1000);
+    CHECK(library_check_save(c->dir, 0, 2000), "check.ini written");
+    CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "a clean Check and no newer file is Valid");
+    age("cars/coastal/body.txt", 3000);
+    CHECK(library_state(c->dir) == LIBRARY_STATE_DRAFT, "a file changed after the Check: Draft again");
+    age("cars/coastal/body.txt", 1000);
+    CHECK(library_check_save(c->dir, 3, 2000) && library_state(c->dir) == LIBRARY_STATE_DRAFT, "a Check with problems is Draft");
+    CHECK(library_check_save(c->dir, 0, 2000), "clean again");
+    write_file("cars/coastal/studio/other.txt", "x");
+    CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "Studio's own studio/ files do not undo Valid");
+
+    /* Tested: the zip in build/ is the one state.ini holds */
+    make("cars/coastal/build"), write_file("cars/coastal/build/coastal.zip", "zipbytes");
+    uint32_t hash = 0;
+    char zip[600];
+    snprintf(zip, sizeof zip, "%s/cars/coastal/build/coastal.zip", g_root);
+    CHECK(drive_file_hash(zip, &hash) && drive_tested_set(c->dir, hash), "tested recorded");
+    CHECK(library_state(c->dir) == LIBRARY_STATE_TESTED, "the driven build is the current one: Tested");
+    write_file("cars/coastal/build/coastal.zip", "other bytes");
+    CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "a new build was not driven: back to Valid");
+
+    CHECK(strcmp(library_kind_name(LIBRARY_KIND_TRACK), "Track") == 0 && strcmp(library_origin_name(LIBRARY_ORIGIN_CLONE), "Clone") == 0 && strcmp(library_state_name(LIBRARY_STATE_TESTED), "Tested") == 0, "the words");
+
+    char cmd[300];
+    snprintf(cmd, sizeof cmd, "rm -rf %s", g_root);
+    if (system(cmd) != 0) fprintf(stderr, "cleanup failed\n");
+    if (g_fail == 0) puts("test_editor_library: ok");
+    return g_fail != 0;
+}
