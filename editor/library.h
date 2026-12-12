@@ -1,0 +1,39 @@
+/* The Library's data (Studio M2, notes/studio-m2-plan-2026-12-12.md): one row per project of the workspace (cars/, tracks/, tweaks/): its kind, name, origin and state, read from the
+ * project's own files without opening it. Pure C; no window, no format change. Origin (glossary): Retouch = a tweak of an original (replaces it), Clone = a copy of an original that
+ * sits beside it (a car made from one of the eight, a track that follows an original's road), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
+ * changed since: <project>/studio/check.ini, Studio's own file, never in the zip), Tested (drive_state.h's state.ini holds the hash of the zip in build/). */
+#ifndef TNFS_EDITOR_LIBRARY_H
+#define TNFS_EDITOR_LIBRARY_H
+
+#include <stddef.h>
+
+enum { LIBRARY_KIND_CAR = 0, LIBRARY_KIND_TRACK = 1 };
+enum { LIBRARY_ORIGIN_NEW = 0, LIBRARY_ORIGIN_RETOUCH, LIBRARY_ORIGIN_CLONE };
+enum { LIBRARY_STATE_DRAFT = 0, LIBRARY_STATE_VALID, LIBRARY_STATE_TESTED };
+enum { LIBRARY_NAME = 96, LIBRARY_PATH = 1024, LIBRARY_MAX = 256 };
+
+typedef struct {
+    int kind;                  /* LIBRARY_KIND_* */
+    int origin;                /* LIBRARY_ORIGIN_* */
+    int state;                 /* LIBRARY_STATE_* */
+    char id[LIBRARY_NAME];     /* the folder's name */
+    char name[LIBRARY_NAME];   /* the card's name= when it has one, else the id */
+    char dir[LIBRARY_PATH];    /* the project's folder */
+} LibraryRow;
+
+/* The projects of <workspace>/cars, /tracks and /tweaks, sorted by kind then name without regard to case; at most `cap`. A folder that is none (no mod.ini, project.ini nor original.ini) is left
+ * out. Returns how many. */
+int library_scan(const char *workspace, LibraryRow *rows, int cap);
+
+/* Records the result of a Check (`problems` found, now): <dir>/studio/check.ini. 1 when written. */
+int library_check_save(const char *dir, int problems, long now);
+
+/* The state of the project in `dir` (see above); a project never checked or changed since its Check is Draft. */
+int library_state(const char *dir);
+
+/* "Car", "Track"; "New", "Retouch", "Clone"; "Draft", "Valid", "Tested" */
+const char *library_kind_name(int kind);
+const char *library_origin_name(int origin);
+const char *library_state_name(int state);
+
+#endif

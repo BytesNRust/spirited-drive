@@ -1114,6 +1114,9 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     add_executable(test_editor_workspace tests/test_editor_workspace.c editor/workspace.c)   # the workspace folder: cars/ and tracks/, what it lists, where a dialog starts
     target_include_directories(test_editor_workspace PRIVATE editor tests)
     target_compile_options(test_editor_workspace PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_library tests/test_editor_library.c editor/library.c editor/drive_state.c)   # the Library's rows: kind, origin and state of each project of the workspace
+    target_include_directories(test_editor_library PRIVATE editor tests)
+    target_compile_options(test_editor_library PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_original_track tests/test_editor_original_track.c editor/original_track.c)   # an original track as a workspace project: add, never overwrite, publish
     target_include_directories(test_editor_original_track PRIVATE editor tests)
     target_compile_options(test_editor_original_track PRIVATE ${TNFS_WARNINGS})
@@ -1461,6 +1464,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_selection COMMAND test_editor_selection)
         add_test(NAME editor_point_ops COMMAND test_editor_point_ops)
         add_test(NAME editor_workspace COMMAND test_editor_workspace)
+        add_test(NAME editor_library COMMAND test_editor_library)
         add_test(NAME editor_original_track COMMAND test_editor_original_track)
         add_test(NAME editor_track_mask_make_psd COMMAND test_editor_track_mask_make_psd)
         add_test(NAME editor_track_masks COMMAND test_editor_track_masks)
