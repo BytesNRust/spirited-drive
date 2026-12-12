@@ -266,7 +266,6 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
     }
 }
 
-// the recent projects of one kind: those inside the workspace (all of them with none), each removable with a right click, and a button that clears the kind
 // a recent project outside the default workspace: the table above does not have it
 static bool recent_outside(const App *a, int i)
 {
@@ -283,6 +282,8 @@ static bool recent_wanted(const App *a)
     return false;
 }
 
+// the recent projects of one kind that no table lists (all of them with no workspace, else those outside it), each removable with a right click, and a
+// button that forgets those shown
 static void recent_list(App *a, int kind, float width)
 {
     int shown = 0;

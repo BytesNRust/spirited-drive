@@ -42,13 +42,21 @@ static void check_recent_manage(void)
     recent_remove(&r, 7);                                    /* no such entry: nothing */
     recent_remove(&r, -1);
     CHECK_EQ_INT(r.count, 3);
-    recent_clear(&r, RECENT_CAR);                            /* the cars go, the track stays */
+    recent_clear(&r, RECENT_CAR, "");                        /* the cars go, the track stays */
     CHECK_EQ_INT(r.count, 1);
     CHECK(strcmp(r.dir[0], "/ws/tracks/t") == 0 && r.kind[0] == RECENT_TRACK);
-    recent_clear(&r, RECENT_CAR);
+    recent_clear(&r, RECENT_CAR, "");
     CHECK_EQ_INT(r.count, 1);
-    recent_clear(&r, RECENT_TRACK);
+    recent_clear(&r, RECENT_TRACK, "");
     CHECK_EQ_INT(r.count, 0);
+
+    /* with the default workspace the Recent lists show only what is outside it: Clear forgets just those */
+    recent_push(&r, "/ws/cars/a", RECENT_CAR);
+    recent_push(&r, "/other/cars/b", RECENT_CAR);
+    recent_push(&r, "/other/tracks/t", RECENT_TRACK);
+    recent_clear(&r, RECENT_CAR, "/ws");
+    CHECK_EQ_INT(r.count, 2);
+    CHECK(strcmp(r.dir[0], "/other/tracks/t") == 0 && strcmp(r.dir[1], "/ws/cars/a") == 0);
 
     CHECK(recent_inside("/ws/cars/a", "/ws"));
     CHECK(recent_inside("/ws/cars/a", "/ws/"));              /* a slash at the end of the workspace is the same folder */
