@@ -25,6 +25,8 @@ void car_envmap_unpack(int32_t packed, float uv[2]);
  * blend. The lightest level has no step above it. */
 #define CAR_ENVMAP_HARD_STEP 48.0f
 void car_envmap_hard(const uint8_t palette[768], const uint8_t tables[16][256], uint8_t hard[16][256]);
+/* the same for the entries `rows` names (1) only, the others kept; `rows` NULL: every entry */
+void car_envmap_hard_rows(const uint8_t palette[768], const uint8_t tables[16][256], const uint8_t rows[256], uint8_t hard[16][256]);
 
 /* the procedural image (port-made values) into `image` (CAR_ENVMAP_SIZE squared bytes): what the game uses when no car_envmap.png is found
  * (where a car_envmap.png is looked for, and when the image is made again, is the caller's) */

@@ -15,6 +15,13 @@ void shine_tables_make(const uint8_t palette[768], const uint8_t usable[256], co
     car_envmap_hard(palette, (const uint8_t(*)[256])t->glass, t->glass_hard);
 }
 
+void shine_tables_patch(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], const uint8_t rows[256], ShineTables *t)
+{
+    car_shine_tables_rows(palette, usable, emissive, rows, t->paint, t->glass);
+    car_envmap_hard_rows(palette, (const uint8_t(*)[256])t->paint, rows, t->paint_hard);
+    car_envmap_hard_rows(palette, (const uint8_t(*)[256])t->glass, rows, t->glass_hard);
+}
+
 EnvShine shine_tables_env(const ShineTables *t, const uint8_t *image)
 {
     return (EnvShine){ t->paint, t->glass, image, t->paint_hard, t->glass_hard };

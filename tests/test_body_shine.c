@@ -1,6 +1,8 @@
 /* port (body shine): the per-car state the drawing sets around a car's body (body_shine.h): the envmap made for the palette in use, the world's
  * up in the camera's space, and nothing at all while the flag is off. */
 #include "viewer/body_shine.h"
+#include "game/sys/palette.h"
+#include "raster/shine_pass.h"
 #include "test.h"
 
 #include <math.h>
@@ -75,8 +77,40 @@ static void test_any_level_is_the_envmap(void)
     body_shine_end();
 }
 
+/* port (stutter, the brake lamp's flip): a palette that differs from the last made one only in unusable entries gets the tables of a full make (made by the rows of the moved entries) */
+static void test_a_flip_of_unusable_entries_makes_the_same_tables(void)
+{
+    uint8_t c[768] = { 0 }, d[768], usable[256] = { 0 };
+    c[3 * 10] = 170, c[3 * 10 + 1] = 20, c[3 * 10 + 2] = 20;
+    c[3 * 11] = 225, c[3 * 11 + 1] = 70, c[3 * 11 + 2] = 60;
+    c[3 * 14] = 30, c[3 * 14 + 1] = 50, c[3 * 14 + 2] = 170;
+    c[3 * 15] = 90, c[3 * 15 + 1] = 120, c[3 * 15 + 2] = 230;
+    c[3 * 200] = 170, c[3 * 200 + 1] = 20, c[3 * 200 + 2] = 20;
+    memcpy(d, c, sizeof d);
+    d[3 * 200] = 30, d[3 * 200 + 1] = 50, d[3 * 200 + 2] = 170;   /* the lamp's entry */
+    usable[10] = usable[11] = usable[14] = usable[15] = 1;
+    palette_usable_set(usable);
+    body_shine_enable(4);
+    body_shine_begin(c, IDENTITY);
+    body_shine_end();
+    body_shine_begin(d, IDENTITY);
+    const EnvShine *got = body_shine_env();
+    ShineTables want;
+    shine_tables_make(d, palette_usable(), palette_emissive(), &want);
+    CHECK(got != NULL);
+    CHECK(memcmp(got->paint, want.paint, sizeof want.paint) == 0);
+    CHECK(memcmp(got->glass, want.glass, sizeof want.glass) == 0);
+    CHECK(memcmp(got->paint_hard, want.paint_hard, sizeof want.paint_hard) == 0);
+    CHECK(memcmp(got->glass_hard, want.glass_hard, sizeof want.glass_hard) == 0);
+    CHECK(got->paint[CAR_SHINE_LEVELS - 1][200] != 200);   /* the moved entry's row is made for the new colour */
+    body_shine_end();
+    memset(usable, 1, sizeof usable);
+    palette_usable_set(usable);   /* (back to every entry) */
+}
+
 int main(void)
 {
+    test_a_flip_of_unusable_entries_makes_the_same_tables();
     test_off_sets_nothing();
     test_on_makes_the_envmap_for_the_palette_and_keeps_it();
     test_the_worlds_up_in_the_cameras_space();

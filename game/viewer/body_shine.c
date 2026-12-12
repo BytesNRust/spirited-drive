@@ -5,6 +5,7 @@
 #include "game/race/car_shine.h"
 #include "game/sys/palette.h"
 #include "raster/shine_pass.h"
+#include "viewer/modern_road.h"
 #include "viewer/object_sink.h"
 
 #include <string.h>
@@ -14,7 +15,7 @@ enum { CACHED = 2 };
 static int enabled;
 
 typedef struct {
-    uint8_t palette[768];
+    uint8_t palette[768], usable[256], emissive[256];
     int valid;
     ShineTables tables;
     EnvShine env;
@@ -39,9 +40,17 @@ static Made *made_for(const uint8_t palette[768])
     for (int i = 0; i < CACHED; i++)
         if (made[i].valid && memcmp(made[i].palette, palette, 768) == 0) return &made[i];
     Made *m = &made[next_made];
+    const uint8_t *usable = palette_usable(), *emissive = palette_emissive();   /* the screen palette's usable and glowing entries */
+    uint8_t rows[256];
+    const Made *from = NULL;   /* the last one made: the brake lamp's flip moves unusable entries only, so its tables change in those entries' rows */
+    for (int i = 0; i < CACHED; i++)
+        if (made[i].valid && &made[i] != m && memcmp(made[i].emissive, emissive, 256) == 0 && modern_tables_patchable(made[i].palette, palette, made[i].usable, usable, rows)) from = &made[i];
     next_made = (next_made + 1) % CACHED;
-    memcpy(m->palette, palette, 768);
-    shine_tables_make(palette, palette_usable(), palette_emissive(), &m->tables);   /* the screen palette's usable and glowing entries */
+    if (from != NULL) {
+        memcpy(&m->tables, &from->tables, sizeof m->tables);
+        shine_tables_patch(palette, usable, emissive, rows, &m->tables);
+    } else shine_tables_make(palette, usable, emissive, &m->tables);
+    memcpy(m->palette, palette, 768), memcpy(m->usable, usable, 256), memcpy(m->emissive, emissive, 256);
     m->env = shine_tables_env(&m->tables, car_envmap_image());
     m->valid = 1;
     return m;

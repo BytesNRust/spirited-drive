@@ -90,8 +90,36 @@ static void test_a_black_bodys_dark_tones_take_the_lift(void)
     for (int l = 0; l < CAR_SHINE_LEVELS; l++) CHECK_EQ_INT(paint[l][TYRE], TYRE);
 }
 
+/* port (stutter, the brake lamp's flip): when only entries the searches cannot pick moved, the tables of the new palette are the old ones with the moved
+ * entries' rows made again: the same bytes as a full make */
+static void test_rows_patch_equals_a_full_make(void)
+{
+    enum { LAMP = 200 };
+    uint8_t before[768], after[768], usable[256] = { 0 }, emissive[256] = { 0 }, rows[256] = { 0 };
+    palette(before);
+    for (int e = RED; e <= BLACK; e++) usable[e] = 1;
+    set(before, LAMP, 170, 20, 20);
+    memcpy(after, before, sizeof after);
+    set(after, LAMP, 30, 50, 170);
+    rows[LAMP] = 1;
+    uint8_t paint[CAR_SHINE_LEVELS][256], glass[CAR_SHINE_LEVELS][256], hp[CAR_SHINE_LEVELS][256], hg[CAR_SHINE_LEVELS][256];
+    uint8_t want_paint[CAR_SHINE_LEVELS][256], want_glass[CAR_SHINE_LEVELS][256], want_hp[CAR_SHINE_LEVELS][256], want_hg[CAR_SHINE_LEVELS][256];
+    car_shine_tables(before, usable, emissive, paint, glass);
+    car_envmap_hard(before, (const uint8_t(*)[256])paint, hp), car_envmap_hard(before, (const uint8_t(*)[256])glass, hg);
+    car_shine_tables(after, usable, emissive, want_paint, want_glass);
+    car_envmap_hard(after, (const uint8_t(*)[256])want_paint, want_hp), car_envmap_hard(after, (const uint8_t(*)[256])want_glass, want_hg);
+    CHECK(memcmp(paint, want_paint, sizeof paint) != 0);   /* the moved entry's row is another one, so the test means something */
+    car_shine_tables_rows(after, usable, emissive, rows, paint, glass);
+    car_envmap_hard_rows(after, (const uint8_t(*)[256])paint, rows, hp), car_envmap_hard_rows(after, (const uint8_t(*)[256])glass, rows, hg);
+    CHECK(memcmp(paint, want_paint, sizeof paint) == 0);
+    CHECK(memcmp(glass, want_glass, sizeof glass) == 0);
+    CHECK(memcmp(hp, want_hp, sizeof hp) == 0);
+    CHECK(memcmp(hg, want_hg, sizeof hg) == 0);
+}
+
 int main(void)
 {
+    test_rows_patch_equals_a_full_make();
     test_emissive_entries_keep_their_colour();
     test_envmap_tables_lift_in_the_colours_own_family();
     test_a_saturated_colour_never_lifts_to_a_dull_tone_of_its_hue();
