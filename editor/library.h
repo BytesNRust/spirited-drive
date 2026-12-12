@@ -1,6 +1,6 @@
 /* The Library's data (Studio M2, notes/studio-m2-plan-2026-12-12.md): one row per project of the workspace (cars/, tracks/, tweaks/): its kind, name, origin and state, read from the
  * project's own files without opening it. Pure C; no window, no format change. Origin (glossary): Retouch = a tweak of an original (replaces it), Clone = a copy of an original that
- * sits beside it (a car made from one of the eight, a track that follows an original's road), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
+ * sits beside it (a car made from one of the eight, a track made from an original's road, which studio/origin.ini says), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
  * changed since: <project>/studio/check.ini, Studio's own file, never in the zip), Tested (drive_state.h's state.ini holds the hash of the zip in build/). */
 #ifndef TNFS_EDITOR_LIBRARY_H
 #define TNFS_EDITOR_LIBRARY_H
@@ -27,6 +27,10 @@ int library_scan(const char *workspace, LibraryRow *rows, int cap);
 
 /* Records the result of a Check (`problems` found, now): <dir>/studio/check.ini. 1 when written. */
 int library_check_save(const char *dir, int problems, long now);
+
+/* Records that a track project was made as a copy of an original's road (<dir>/studio/origin.ini, `base` the original's stem): the Library calls it a Clone. Nothing else says so: a track made
+ * from an original and one made empty are the same files. 1 when written. */
+int library_origin_save_clone(const char *dir, const char *base);
 
 /* The state of the project in `dir` (see above); a project never checked or changed since its Check is Draft. */
 int library_state(const char *dir);

@@ -2,6 +2,7 @@
 #include "app.h"
 
 #include "formats/mod_ini.h"
+#include "library.h"
 #include "original_track_trace.h"
 
 #include <stdio.h>
@@ -27,6 +28,7 @@ int app_export_original_track(App *a, const char *stem, const char *name, const 
         return 0;
     }
     a->export_track_error[0] = '\0';
+    library_origin_save_clone(dir, stem);   /* the Library calls this track a Clone: a copy of the original's road */
     app_workspace_refresh(a);
     return app_open_project(a, dir);
 }

@@ -23,6 +23,7 @@ echo "$out" | grep -q '^title: .*road-tr2' || fail "the exported track is not th
 for line in id=road-tr2 'name=Road TR2'; do
     grep -qx "$line" "$ws/tracks/road-tr2/project.ini" 2>/dev/null || fail "project.ini lacks $line"
 done
+grep -qx "origin=clone" "$ws/tracks/road-tr2/studio/origin.ini" 2>/dev/null || fail "the exported track does not say it is a Clone (the Library reads studio/origin.ini)"
 [ -s "$ws/tracks/road-tr2/trace.json" ] || fail "the track has no trace"
 [ -e "$ws/tracks/road-tr2.making" ] && fail "Export left its scratch folder: $(ls "$ws/tracks")"
 

@@ -130,9 +130,9 @@ over). **Messages** lists the last 50 messages and stalls with their time of day
 ## Start screen, cars, and projects: New, Open, recent, and unsaved changes
 
 Studio is **two rooms behind one hub**: Cars and Tracks (the Track light window is in Tracks). It has one project open, a car in the Cars room or a track in
-the Tracks room. Started with no folder given it shows the **main menu**, the hub, with three doors side by side: **Edit car mod** (New car..., Open car...), **Edit track mod** (New track..., Open track..., New track from an original...)
-and **Edit tweak** (Edit tweak...: the game's own cars and tracks, see below). Under each door are the projects of the workspace of that kind (if one is set) and **Recent** of that
-kind (up to eight in all; a folder that is gone is greyed). A start never reopens a project by itself: the last one is the first under Recent. Each kind keeps its own docked layout
+the Tracks room. Started with no folder given it shows the **main menu**, the Library: a row of buttons, **Retouch an original...** (the game's own cars and tracks, see below), **Clone...** and **Import...** (both greyed: they come later) and **New...** (New car from a game car..., New track..., New track from an original..., Open car..., Open track...);
+under them **My projects**, the table of the workspace's cars, tracks and tweaks (Name, Kind, Origin, State) with a filter and a search box; a click on a row and **Open** opens it. Without a workspace the **Recent** projects (up to eight; a folder that is gone is greyed) are shown instead. A start never reopens a project by itself.
+Each kind keeps its own docked layout
 in the layout file.
 
 Inside a room, the **File** menu holds that room's actions only, New before Open: in Tracks New track..., Open track..., New track from an original..., Open recent (tracks);
