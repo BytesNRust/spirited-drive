@@ -95,7 +95,7 @@ static void test_one_control_with_three_values(void)
     static const struct { int from, presses, check, usage; } STEPS[] = { { 1, 1, 1, 1 }, { 1, 2, 0, 0 }, { 1, 3, 1, 0 }, { 1, -1, 0, 0 }, { 0, 1, 1, 0 }, { 2, 1, 0, 0 } };
     for (size_t i = 0; i < sizeof STEPS / sizeof STEPS[0]; i++) {
         step_then_done(&r, STEPS[i].from, STEPS[i].presses, PROFILE_STOCK);   /* a mode that holds most rows leaves this one free */
-        CHECK_EQ_INT(r.fake.saves, 1);
+        CHECK_EQ_INT(r.fake.saves, 2);   /* the sub-screen's Done and the hub's */
         CHECK_EQ_INT(r.fake.saved.update_check, STEPS[i].check);
         CHECK_EQ_INT(r.fake.saved.usage_data, STEPS[i].usage);
     }
