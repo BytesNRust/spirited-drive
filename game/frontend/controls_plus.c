@@ -588,12 +588,11 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
 }
 
-/* how far along its slider (0..100) a bar is filled: what the game gets (out), the number beside it; with that 0, where the pad is inside the dead zone */
-static int filled(int travel, int out, int dead)
+/* how far along its slider (0..100) a bar is filled: where the stick or pedal is, up to the end stop, on the marks' scale; what the game gets is the number beside it */
+static int filled(int travel, int end)
 {
-    travel = abs(travel), out = abs(out);
-    if (out == 0) return travel < dead ? travel : dead;
-    return out;
+    travel = abs(travel);
+    return travel < end ? travel : end;
 }
 
 /* the input test: its title, and a slider for the steering (filled from the centre) or one each for the pedals, as the Audio screen's */
@@ -618,16 +617,17 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
         const int pedal = b == BAR_BRAKE ? PEDAL_BRAKE : PEDAL_GAS;
         const int dead = tune_value(c, b == BAR_STEER ? TUNE_DEADZONE : pedal == PEDAL_GAS ? TUNE_GAS_DEADZONE : TUNE_BRAKE_DEADZONE);
         const int end = tune_value(c, b == BAR_STEER ? TUNE_ENDSTOP : pedal == PEDAL_GAS ? TUNE_GAS_ENDSTOP : TUNE_BRAKE_ENDSTOP);
-        const int at = filled(r->travel[b], r->bar[b], dead);
-        const int32_t dead_left = b == BAR_STEER ? mid - dead * half / 100 : BAR_X0;
-        const int32_t dead_right = b == BAR_STEER ? mid + dead * half / 100 : BAR_X0 + dead * wide / 100;
-        if (dead > 0 && r->bar[b] != 0) o->plus_panel(o->ctx, rgb, dead_left, y, dead_right, bottom, PANEL_DEAD);   /* under the fill: all of it counts */
+        const int at = filled(r->travel[b], end);
         if (b == BAR_STEER) {
             const int left = (r->bar[b] != 0 ? r->bar[b] : r->travel[b]) < 0;
             if (at > 0) o->plus_panel(o->ctx, rgb, left ? mid - at * half / 100 : mid, y, left ? mid : mid + at * half / 100, bottom, PANEL_FILL);
         } else if (at > 0)
             o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X0 + at * wide / 100, bottom, PANEL_FILL);
-        if (dead > 0 && r->bar[b] == 0) o->plus_panel(o->ctx, rgb, dead_left, y, dead_right, bottom, PANEL_DEAD);   /* over it: a drift the game does not count */
+        if (dead > 0) {   /* over the fill: what of it the game does not count */
+            const int32_t l = b == BAR_STEER ? mid - dead * half / 100 : BAR_X0;
+            const int32_t rt = b == BAR_STEER ? mid + dead * half / 100 : BAR_X0 + dead * wide / 100;
+            o->plus_panel(o->ctx, rgb, l, y, rt, bottom, PANEL_DEAD);
+        }
         if (b == BAR_STEER) o->plus_panel(o->ctx, rgb, mid - 1, y, mid + 1, bottom, PANEL_MARK);
         if (end < 100) {   /* taller than the slider */
             const int32_t stop = b == BAR_STEER ? mid + end * half / 100 : BAR_X0 + end * wide / 100;
