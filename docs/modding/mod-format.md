@@ -2,9 +2,9 @@
 
 A mod's zip says which format it is written in with `format=N` in its `mod.ini`. Without the line it is format 1. The game reads the formats from 1 up to its own; a newer one is refused with `This mod uses format N; this game reads up to M. Update the game.` A game older than the `format=` line refuses a format 2 zip by the kind of its new files.
 
-    tnfs --mods-format          the lowest and highest format this game reads, on one line: "1 1"
+    tnfs --mods-format          the lowest and highest format this game reads, on one line: "1 2"
 
-**This game reads format 1.** Format 2 is described here ahead of the code that writes and installs it.
+**This game reads formats 1 and 2.** The Studio writes format 1; its format 2 zips are still to come.
 
 ## Format 1
 
@@ -18,7 +18,7 @@ Format 2 lets a mod that starts from files of the CD leave the CD's bytes out of
 * `files.ini` at the zip's root;
 * patch files under `patches/`.
 
-Files that are the mod's own are in the zip as in format 1 and are not listed in `files.ini`. The installer makes each listed file in its staging folder, then checks the whole folder as it checks a format 1 mod: the same kinds, rules and limits.
+Files that are the mod's own are in the zip as in format 1 and are not listed in `files.ini`. The installer makes each listed file first, then checks the whole mod as it checks a format 1 one: the same kinds, rules and limits (the mod with its files made is at most 256 MB).
 
 ### files.ini
 
@@ -33,7 +33,7 @@ One line per file the installed mod must hold that the zip does not carry as suc
 * `<CD path>` is relative to the CD's root, with `/`, never absolute and with no `..`.
 * Paths hold no spaces. Hashes are 64 lower-case hex digits.
 
-A CD that lacks a named file, or whose file has another hash, refuses the whole mod and names the file.
+The CD is the copy the game itself runs on (`--data DIR` names another). A CD that lacks a named file, or whose file has another hash, refuses the whole mod and names the file.
 
 ### Patch files (.sdp)
 

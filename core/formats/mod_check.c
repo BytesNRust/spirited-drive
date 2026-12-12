@@ -203,7 +203,7 @@ int mod_track_light_changes_race(const char *text, size_t n)
 
 /* the folder that is the mod's root: "" when the card is at the zip's root, else the one top folder that holds the card and everything
  * else (the litter apart); 0 when there is neither */
-static int find_root(const ZipArchive *z, char root[ZIP_NAME_MAX + 1])
+int mod_zip_root(const ZipArchive *z, char root[ZIP_NAME_MAX + 1])
 {
     char rel[ZIP_NAME_MAX + 1];
     root[0] = '\0';
@@ -461,7 +461,7 @@ int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, siz
     ZipArchive z;
     const ZipResult r = zip_open(zip, size, &z);
     if (r != ZIP_OK) return refuse(why, why_cap, "%s", zip_result_text(r));
-    if (!find_root(&z, out->root)) return zip_close(&z), refuse(why, why_cap, "the mod has no mod.ini at its root");
+    if (!mod_zip_root(&z, out->root)) return zip_close(&z), refuse(why, why_cap, "the mod has no mod.ini at its root");
     char (*rels)[ZIP_NAME_MAX + 1] = calloc(z.count > 0 ? z.count : 1, sizeof *rels);
     int *kinds = calloc(z.count > 0 ? z.count : 1, sizeof *kinds);
     out->entries = calloc(z.count > 0 ? z.count : 1, sizeof *out->entries);
