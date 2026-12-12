@@ -195,10 +195,29 @@ int gallery_setup_hit(int x, int y, int *step)
 {
     *step = 0;
     if (!in_rect(x, y, GL_SETUP_X, GL_SETUP_Y, GL_SETUP_W, GL_SETUP_H)) return -1;
+    for (int b = GALLERY_SETUP_DONE; b <= GALLERY_SETUP_CANCEL; b++)
+        if (in_rect(x, y, gallery_setup_foot_x(b) - GL_SETUP_FOOT_W / 2, GL_SETUP_Y + GL_SETUP_FOOT + GL_SETUP_INK_MID - GL_SETUP_STEP / 2, GL_SETUP_FOOT_W, GL_SETUP_STEP)) return b;
     const int row = gallery_setup_row_at(y);
     if (row < 0 || row >= GALLERY_SETUP_ROWS) return -1;
     if (row >= SETUP_TRANSMISSION) *step = 1;   /* a switch, as in Options: a click anywhere on its row changes it */
     else *step = gallery_setup_choice_step(x);
+    return row;
+}
+
+int gallery_setup_foot_x(int button)
+{
+    return GL_SETUP_X + GL_SETUP_W / 2 + (button == GALLERY_SETUP_DONE ? -GL_SETUP_FOOT_APART / 2 : GL_SETUP_FOOT_APART / 2);
+}
+
+int gallery_setup_next(int row, int step, unsigned on)
+{
+    enum { LINES = GALLERY_SETUP_ROWS + 1 };   /* the rows and the foot */
+    int line = row >= GALLERY_SETUP_ROWS ? GALLERY_SETUP_ROWS : row;
+    for (int i = 0; i < LINES; i++) {
+        line = ((line + step) % LINES + LINES) % LINES;
+        if (line == GALLERY_SETUP_ROWS) return GALLERY_SETUP_DONE;
+        if (on >> line & 1u) return line;
+    }
     return row;
 }
 

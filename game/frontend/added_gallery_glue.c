@@ -191,7 +191,7 @@ static void warrior_card(Page *p)
     snprintf(c->info.description, sizeof c->info.description, "%s", warrior_page_description(resource_german()));
     c->skins = 1;
     p->warrior = 1;
-    p->state = (GalleryState){ GALLERY_NEXT, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    p->state = (GalleryState){ .item = GALLERY_NEXT, .fixed = 1 };
     const int count = port_extras_load().extra_liveries != 0 ? car_paint_count(CAR_PAINT_WARRIOR) : 0;
     warrior_page_colours(c, &p->state, car_paint(CAR_PAINT_WARRIOR, 0), count, port_extras_car_paint(CAR_PAINT_WARRIOR));
 }
@@ -337,6 +337,7 @@ static int click_key(GalleryState *s)
         const int row = gallery_setup_hit(x, y, &step);
         if (row < 0) return GALLERY_KEY_ESCAPE;
         s->row = row;
+        if (row >= SETUP_ROWS) return GALLERY_KEY_ENTER;   /* Done, Cancel */
         return step < 0 ? GALLERY_KEY_LEFT : step > 0 ? GALLERY_KEY_RIGHT : 0;
     }
     const int item = gallery_hit(x, y, &step);
@@ -351,7 +352,7 @@ static int click_key(GalleryState *s)
 static void state_from_look(Page *p)
 {
     const CarLook l = car_looks_get(p->card.info.id);
-    p->state = (GalleryState){ GALLERY_SKIN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    p->state = (GalleryState){ .item = GALLERY_SKIN };
     for (int k = 1; k < p->card.skins; k++)
         if (strcmp(p->card.skin[k], l.skin) == 0) p->state.skin = k;
     for (int k = 0; k < p->card.info.paint_count; k++)
@@ -517,6 +518,7 @@ int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, int rival, const 
         page_still(&p);
         menu_audio_music_service();
         port_log("mark:screen=added_gallery\n");   /* port: the headless walk waits for it */
+        input_swallow_held();   /* the pad's accept that brought the page, still held, is not a press on it */
         const int result = run_page(&p);
         if (!p.warrior) look_keep(&p);
         else if (!p.state.fixed && !port_extras_set_car_paint(CAR_PAINT_WARRIOR, warrior_page_choice(p.state.paint))) port_log("added gallery: the Warrior's colour was not kept\n");

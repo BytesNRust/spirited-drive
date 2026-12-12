@@ -1,5 +1,6 @@
 /* See added_gallery.h. */
 #include "game/frontend/added_gallery.h"
+#include "game/frontend/gallery_layout.h"
 
 #include <stdio.h>
 
@@ -63,17 +64,18 @@ void added_gallery_history_foot(const char *author, const char *version, char *o
 /* the row `step` (1 down, -1 up) from `row` that takes keys, `row` itself when none does */
 static int row_step(const CarPieceCard *c, const GalleryState *s, int step)
 {
-    int row = s->row;
-    for (int i = 0; i < SETUP_ROWS; i++) {
-        row = round_step(row, SETUP_ROWS, step);
-        if (row_on(c, s, row)) return row;
-    }
-    return s->row;
+    unsigned on = 0;
+    for (int row = 0; row < SETUP_ROWS; row++) on |= (unsigned)row_on(c, s, row) << row;
+    return gallery_setup_next(s->row, step, on);
 }
 
 /* the panel's row stepped (1 right, -1 left) */
 static void setup_value_step(const CarPieceCard *c, GalleryState *s, int step)
 {
+    if (s->row >= SETUP_ROWS) {   /* the foot: from one button to the other */
+        s->row = GALLERY_SETUP_DONE + GALLERY_SETUP_CANCEL - s->row;
+        return;
+    }
     if (!row_on(c, s, s->row)) return;
     switch (s->row) {
     case SETUP_COLOUR: s->paint = round_step(s->paint, 1 + c->info.paint_count, step); break;
@@ -98,8 +100,19 @@ static void value_step(const CarPieceCard *c, GalleryState *s, int step)
 static void setup_open(const CarPieceCard *c, GalleryState *s)
 {
     s->setup = 1;
-    s->row = SETUP_ROWS - 1;
+    s->opened.skin = s->skin, s->opened.paint = s->paint;
+    s->opened.transmission = s->transmission, s->opened.abs = s->abs, s->opened.traction = s->traction;
+    s->row = GALLERY_SETUP_DONE;
     s->row = row_step(c, s, 1);
+}
+
+/* the panel closed, what was changed in it kept (`keep`) or put back */
+static void setup_close(GalleryState *s, int keep)
+{
+    s->setup = 0;
+    if (keep) return;
+    s->skin = s->opened.skin, s->paint = s->opened.paint;
+    s->transmission = s->opened.transmission, s->abs = s->opened.abs, s->traction = s->opened.traction;
 }
 
 void added_gallery_enter(GalleryState *s, int entry)
@@ -114,17 +127,21 @@ int added_gallery_input(const CarPieceCard *c, GalleryState *s, int key)
     if (s->paint < 0 || s->paint > c->info.paint_count) s->paint = 0;
     if (s->photos > 0 && (s->photo < 0 || s->photo >= s->photos)) s->photo = 0;
     if (s->scroll < 0) s->scroll = 0;
-    if (s->row < 0 || s->row >= SETUP_ROWS) s->row = 0;
+    if (s->row < 0 || s->row > GALLERY_SETUP_CANCEL) s->row = 0;
+    if (key == 0x20) key = GALLERY_KEY_ENTER;   /* Space, which the pad's accept button gives: as Enter */
     if (s->item < 0 || s->item >= GALLERY_ITEMS || s->item == GALLERY_COLOUR) s->item = GALLERY_SETUP;
     if (s->rival && s->item == GALLERY_SETUP) s->item = item_step(s, 1);   /* no SETUP tile to be on */
-    if (s->setup) {   /* the panel's: Escape closes it, not the page */
+    if (s->setup) {   /* the panel's: Escape is its Cancel, not the page's leaving */
         switch (key) {
-        case GALLERY_KEY_ESCAPE: s->setup = 0; break;
+        case GALLERY_KEY_ESCAPE: setup_close(s, 0); break;
         case GALLERY_KEY_UP: s->row = row_step(c, s, -1); break;
         case GALLERY_KEY_DOWN: s->row = row_step(c, s, 1); break;
         case GALLERY_KEY_LEFT: setup_value_step(c, s, -1); break;
-        case GALLERY_KEY_RIGHT:
-        case GALLERY_KEY_ENTER: setup_value_step(c, s, 1); break;
+        case GALLERY_KEY_RIGHT: setup_value_step(c, s, 1); break;
+        case GALLERY_KEY_ENTER:
+            if (s->row >= SETUP_ROWS) setup_close(s, s->row == GALLERY_SETUP_DONE);
+            else setup_value_step(c, s, 1);
+            break;
         default: break;
         }
         return GALLERY_STAY;

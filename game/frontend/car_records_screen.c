@@ -145,7 +145,7 @@ void car_records_screen(const char *id, const CarRecordsLook *look)
             else if (x <= DONE_RIGHT && y >= CAR_RECORDS_FOOT_TOP) done = 1;
         } else if (buttons != last_buttons && (buttons & POINTER_BUTTON_BACK)) done = 1;
         last_key = key, last_buttons = buttons;
-        if (press == GALLERY_KEY_ESCAPE || press == GALLERY_KEY_ENTER) done = 1;
+        if (press == GALLERY_KEY_ESCAPE || press == GALLERY_KEY_ENTER || press == KEY_SPACE) done = 1;   /* Space: the pad's accept button */
         else if (press == GALLERY_KEY_LEFT) car_records_view_step(v, -1), changed = 1, menu_audio_sound(SOUND_PAGE);
         else if (press == GALLERY_KEY_RIGHT) car_records_view_step(v, 1), changed = 1, menu_audio_sound(SOUND_PAGE);
         menu_audio_music_service();

@@ -26,7 +26,7 @@ static int follow(const CarPieceCard *c, const GalleryRunOps *o, GalleryState *s
     int step;
     if (s->setup) {
         const int row = gallery_setup_hit(x, y, &step);
-        if (row < 0 || row == s->row || !added_gallery_setup_row_on(c, s, row)) return 0;
+        if (row < 0 || row == s->row || (row < SETUP_ROWS && !added_gallery_setup_row_on(c, s, row))) return 0;
         s->row = row;
         o->moved(o->ctx);
         return 1;

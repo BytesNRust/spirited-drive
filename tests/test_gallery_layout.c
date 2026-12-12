@@ -321,6 +321,23 @@ static void test_shade_table(void)
     CHECK(lut[1] != lut[2]);
 }
 
+/* owner 2026-12-12: Done and Cancel under the rows: a click on either, and the keys' way round the rows and the foot */
+static void test_setup_foot(void)
+{
+    int step = 9;
+    const int y = GL_SETUP_Y + GL_SETUP_FOOT + GL_SETUP_INK_MID;
+    CHECK(GL_SETUP_FOOT + GL_SETUP_INK_MID + GL_SETUP_STEP / 2 <= GL_SETUP_H);
+    CHECK_EQ_INT(gallery_setup_hit(gallery_setup_foot_x(GALLERY_SETUP_DONE), y, &step), GALLERY_SETUP_DONE);
+    CHECK_EQ_INT(step, 0);
+    CHECK_EQ_INT(gallery_setup_hit(gallery_setup_foot_x(GALLERY_SETUP_CANCEL), y, &step), GALLERY_SETUP_CANCEL);
+    CHECK_EQ_INT(gallery_setup_hit(GL_SETUP_X + GL_SETUP_LABEL_X, y, &step), -1);
+    CHECK_EQ_INT(gallery_setup_next(0, 1, 0x1f), 1);
+    CHECK_EQ_INT(gallery_setup_next(4, 1, 0x1f), GALLERY_SETUP_DONE);
+    CHECK_EQ_INT(gallery_setup_next(GALLERY_SETUP_CANCEL, 1, 0x1f), 0);
+    CHECK_EQ_INT(gallery_setup_next(GALLERY_SETUP_DONE, -1, 0x0f), 3);   /* a panel of four rows */
+    CHECK_EQ_INT(gallery_setup_next(1, -1, 0x1e), GALLERY_SETUP_DONE);   /* the first row off: passed over */
+}
+
 int main(void)
 {
     test_shade_table();
@@ -331,5 +348,6 @@ int main(void)
     test_row_from_the_cd();
     test_hit();
     test_setup_hit();
+    test_setup_foot();
     return TEST_REPORT();
 }
