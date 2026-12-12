@@ -4,9 +4,11 @@
 #include "car_export_kit.h"
 #include "car_race.h"
 #include "tweak.h"
+#include "library.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <sys/stat.h>
 
 static int car_target(const App *a, char *dir, size_t cap, char *why, size_t why_cap)
@@ -181,7 +183,9 @@ int app_tweak_check(App *a)
     char dir[APP_PATH];
     if (!app_tweak_refresh(a)) return snprintf(a->tweak_report, sizeof a->tweak_report, "%s", a->tweak_why), 0;
     snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, a->tweak_id);
-    return tweak_check(dir, a->tweak_report, sizeof a->tweak_report) && tweak_check_masks(dir, a->tweak_report, sizeof a->tweak_report) && snprintf(a->tweak_report, sizeof a->tweak_report, "ok");
+    const int ok = tweak_check(dir, a->tweak_report, sizeof a->tweak_report) && tweak_check_masks(dir, a->tweak_report, sizeof a->tweak_report) && snprintf(a->tweak_report, sizeof a->tweak_report, "ok");
+    library_check_save(dir, ok ? 0 : 1, (long)time(NULL));   // after the tweak was made again: nothing in it is newer
+    return ok;
 }
 
 int app_tweak_pack(App *a)

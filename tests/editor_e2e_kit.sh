@@ -49,9 +49,11 @@ cmp -s "$work/preview-before.png" "$work/preview-after.png" && fail "the Preview
 # 4a. Check on a kit (the Check button): the 911 kit has no finding; a mask with no texture is a warning that the report lists
 studio "$kit" --steps check --frames 4 || fail "Check on the kit: $(cat "$work/log")"
 grep -q "^check: checked: 0 errors, 0 warnings" "$work/log" || fail "Check found something in a good kit: $(cat "$work/log")"
+grep -q "^problems=0$" "$kit/studio/check.ini" || fail "a clean Check is not recorded for the Library: $(cat "$kit/studio/check.ini" 2>&1)"
 cp "$mask" "$kit/art-generated/car_masks/zzzz_mask.png"
 studio "$kit" --steps check --frames 4 || fail "Check on a kit with a mask of no texture: $(cat "$work/log")"
 grep -q "^check warning: zzzz_mask.png has no texture zzzz" "$work/log" && grep -q "^check: checked: 0 errors, 1 warning" "$work/log" || fail "Check does not list the mask of no texture: $(cat "$work/log")"
+grep -q "^problems=1$" "$kit/studio/check.ini" || fail "a Check with a finding is not recorded: $(cat "$kit/studio/check.ini" 2>&1)"
 studio "$kit" --build --frames 2 || fail "Build of a kit with a mask of no texture: $(cat "$work/log")"
 grep -q "built the car: .*; the check found 0 errors, 1 warning" "$work/log" || fail "Build does not say what its check found: $(cat "$work/log")"
 python3 -c 'import os,sys; os.remove(sys.argv[1])' "$kit/art-generated/car_masks/zzzz_mask.png"
