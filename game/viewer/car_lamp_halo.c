@@ -8,6 +8,7 @@
 #include "game/sys/port_settings.h"
 #include "game/viewer/drive_lamps.h"
 #include "game/viewer/drive_light.h"
+#include "game/viewer/flare_map.h"
 #include "game/race/lamp_emissive.h"
 
 #include <stdint.h>
@@ -27,19 +28,13 @@ enum { BIG_REACH_HEADLIGHT = 180, BIG_REACH_POLICE = 260, FLARE_NEAR_Z = 64 };  
 /* a halo of `lamp`'s colour at (cx, cy), `radius` pixels: the pixels it covers go to the palette's entry nearest their colour plus the lamp's (the lamp's own colour stays) */
 static void flare_halo(const QuadTarget *t, const uint8_t palette[768], const FlareLamp *lamp, int cx, int cy, int radius)
 {
-    uint8_t member[256] = { 0 };
-    member[lamp->entry] = 1;
     const uint8_t *const usable = palette_usable();
     uint8_t maps[LAMP_FLARE_LEVELS][256];
-    for (int l = 0; l < LAMP_FLARE_LEVELS; l++)
-        for (int d = 0; d < 256; d++) {
-            int rgb[3];
-            for (int k = 0; k < 3; k++) {
-                rgb[k] = palette[3 * d + k] + palette[3 * lamp->entry + k] * lamp->percent[l] / 100;
-                if (rgb[k] > 255) rgb[k] = 255;
-            }
-            maps[l][d] = member[d] || !usable[d] ? (uint8_t)d : (uint8_t)palette_nearest(palette, usable, rgb[0], rgb[1], rgb[2]);
-        }
+    for (int l = 0; l < LAMP_FLARE_LEVELS; l++) {
+        int add[3];
+        for (int k = 0; k < 3; k++) add[k] = palette[3 * lamp->entry + k] * lamp->percent[l] / 100;
+        flare_map_get(palette, usable, lamp->entry, add, maps[l]);
+    }
     const uint8_t *const map[LAMP_FLARE_LEVELS] = { maps[0], maps[1], maps[2] };
     lamp_halo_draw(t->pixels, t->pitch, t->clip_left, t->clip_top, t->clip_right - 1, t->clip_bottom - 1, cx, cy, radius, map);
 }
