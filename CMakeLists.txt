@@ -1067,231 +1067,265 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     else()
         target_compile_options(imgui PRIVATE -w)
     endif()
-    add_executable(tnfs-track-editor game/sys/sha256.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/path_expand.c editor/idle.c editor/game_find.c editor/app_new_car.c editor/car_new_kit.c editor/wizard.c editor/wizard_popup.cpp editor/app_physics.c editor/car_physics_from.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_log.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/strip_panel.cpp editor/value_help.c editor/track_help.c editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip.c editor/light_strip_bar.cpp editor/ui_probe.cpp editor/light_track.c editor/light_track_copy.c editor/light_track_session.c editor/app_drive.c editor/drive_state.c editor/library.c editor/duplicate.c editor/library_thumbs.cpp editor/trash.c editor/track_undo.c editor/edit_seq.c editor/command_keys.cpp editor/help_marker.cpp editor/text_elided.cpp editor/app.c editor/app_photos.c editor/car_build_job.c editor/app_light.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/install_job.c editor/mask_changes.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/art.c editor/build.c editor/capture.c editor/interact.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/race_sheet.c editor/app_sheet.c editor/app_dash.c editor/psd_stale.c editor/proc_run.c editor/view.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/shortcut_keys.c editor/car_preview.c editor/night_view.c editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/model_view.c editor/window_fit.c editor/path_elide.c editor/selection.c editor/app_select.c editor/app_colour.c editor/point_ops.c editor/key_ops.c editor/app_points.c editor/app_slope.c editor/slope_block.c editor/slope_panel.cpp editor/arc_block.c editor/curve_panel.cpp editor/sheet_ui.cpp editor/model_scene.c editor/app_sides.c editor/workspace.c editor/sources.c editor/app_workspace.c editor/card_photo.c editor/card_central.c editor/card_backdrop.c editor/original_track.c editor/original_track_trace.c editor/app_export_track.c editor/app_original.c editor/app_track_masks.c editor/app_car_copy.c editor/colour_row_diff.c editor/car_table_rewrite.c editor/track_masks.c editor/track_mask_make_psd.c editor/track_tex.c editor/track_masks_panel.cpp editor/app_tweak.c editor/tweak.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp editor/table_fit.cpp)
+    # The editor's sources that its program and several of its tests build: compiled once, linked by each (a static library gives a test only the objects it calls)
+    add_library(tnfs_editor_core STATIC
+        editor/app.c editor/app_card_watch.c editor/app_dash.c editor/app_drive.c editor/app_light.c editor/app_mask.c editor/app_original.c
+        editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_slope.c editor/app_workspace.c editor/arc_block.c
+        editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_new_kit.c editor/car_photos.c
+        editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
+        editor/card_central.c editor/card_photo.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c
+        editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/library.c editor/light_compare.c
+        editor/light_drive.c editor/light_photo.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
+        editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
+        editor/original_track_trace.c editor/path_elide.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c
+        editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
+        editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
+        editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
+        editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c
+        game/sys/sha256.c)
+    target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
+    target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools Threads::Threads)   # tnfs_core comes with tnfs_tools
+    target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/ui_probe.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/help_marker.cpp editor/text_elided.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp editor/table_fit.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})   # project.c's game/sys/sha256.h
-    target_link_libraries(tnfs-track-editor PRIVATE tnfs_tools tnfs_core SDL3::SDL3 imgui Threads::Threads)
+    target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core SDL3::SDL3 imgui Threads::Threads)
     # the generic art a new project copies (editor/art/README.md): beside the program in a build tree, in Contents/Resources in the app (tools/package_macos.sh)
     add_custom_command(TARGET tnfs-track-editor POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM $<TARGET_FILE_DIR:tnfs-track-editor>/GENERIC.FAM)
-    add_executable(test_editor_install tests/test_editor_install.c editor/install_job.c editor/proc_run.c editor/build.c editor/project.c game/sys/sha256.c)   # the editor's install, without its window
+    add_executable(test_editor_install tests/test_editor_install.c)   # the editor's install, without its window
     target_include_directories(test_editor_install PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_install PRIVATE tnfs_core)
+    target_link_libraries(test_editor_install PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_install PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_game_find tests/test_editor_game_find.c editor/game_find.c)   # where Studio looks for the game, on any layout
+    add_executable(test_editor_game_find tests/test_editor_game_find.c)   # where Studio looks for the game, on any layout
+    target_link_libraries(test_editor_game_find PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_game_find PRIVATE editor tests)
     target_compile_options(test_editor_game_find PRIVATE ${TNFS_WARNINGS})
     add_executable(test_generic_art_shades tests/test_generic_art_shades.c)   # the bundled generic art keeps its lines' hue under a shadow
     target_link_libraries(test_generic_art_shades PRIVATE tnfs_core)
     target_compile_options(test_generic_art_shades PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_verge tests/test_editor_verge.c editor/project.c editor/build.c game/sys/sha256.c)   # a track project's verge material: edge= read, written, and in the build's card
+    add_executable(test_editor_verge tests/test_editor_verge.c)   # a track project's verge material: edge= read, written, and in the build's card
     target_include_directories(test_editor_verge PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_verge PRIVATE tnfs_core)
+    target_link_libraries(test_editor_verge PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_verge PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_track_help tests/test_editor_track_help.c editor/track_help.c editor/shortcut_keys.c)   # the one help of the track editor's interface: mouse and keys
+    add_executable(test_editor_track_help tests/test_editor_track_help.c)   # the one help of the track editor's interface: mouse and keys
     target_include_directories(test_editor_track_help PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_track_help PRIVATE tnfs_core)
+    target_link_libraries(test_editor_track_help PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_track_help PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_value_help tests/test_editor_value_help.c editor/value_help.c)   # every road value's row says what it is for (our feedback T9)
+    add_executable(test_editor_value_help tests/test_editor_value_help.c)   # every road value's row says what it is for (our feedback T9)
     target_include_directories(test_editor_value_help PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_value_help PRIVATE tnfs_core)
+    target_link_libraries(test_editor_value_help PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_value_help PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_path_elide tests/test_editor_path_elide.c editor/path_elide.c)   # a long path in one line, "..." in its middle
+    add_executable(test_editor_path_elide tests/test_editor_path_elide.c)   # a long path in one line, "..." in its middle
+    target_link_libraries(test_editor_path_elide PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_path_elide PRIVATE editor tests)
     target_compile_options(test_editor_path_elide PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_status_log tests/test_editor_status_log.c editor/status_log.c)   # the status bar's messages and the naming of a stall
+    add_executable(test_editor_status_log tests/test_editor_status_log.c)   # the status bar's messages and the naming of a stall
+    target_link_libraries(test_editor_status_log PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_status_log PRIVATE editor tests)
     target_compile_options(test_editor_status_log PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_idle tests/test_editor_idle.c editor/idle.c)   # the window at rest is drawn every half second, not every frame
+    add_executable(test_editor_idle tests/test_editor_idle.c)   # the window at rest is drawn every half second, not every frame
+    target_link_libraries(test_editor_idle PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_idle PRIVATE editor tests ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/core ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/game/sys)
     target_compile_options(test_editor_idle PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_selection tests/test_editor_selection.c editor/selection.c)   # dep87: the selected control points
+    add_executable(test_editor_selection tests/test_editor_selection.c)   # dep87: the selected control points
     target_include_directories(test_editor_selection PRIVATE editor tests)
-    target_link_libraries(test_editor_selection PRIVATE tnfs_core)
+    target_link_libraries(test_editor_selection PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_selection PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_point_ops tests/test_editor_point_ops.c editor/point_ops.c)   # dep87 1b: paste, mirror, reverse a run of points
+    add_executable(test_editor_point_ops tests/test_editor_point_ops.c)   # dep87 1b: paste, mirror, reverse a run of points
     target_include_directories(test_editor_point_ops PRIVATE editor tests)
-    target_link_libraries(test_editor_point_ops PRIVATE tnfs_core)
+    target_link_libraries(test_editor_point_ops PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_point_ops PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_workspace tests/test_editor_workspace.c editor/workspace.c)   # the workspace folder: cars/ and tracks/, what it lists, where a dialog starts
+    add_executable(test_editor_workspace tests/test_editor_workspace.c)   # the workspace folder: cars/ and tracks/, what it lists, where a dialog starts
+    target_link_libraries(test_editor_workspace PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_workspace PRIVATE editor tests)
     target_compile_options(test_editor_workspace PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_sources tests/test_editor_sources.c editor/sources.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c game/sys/sha256.c)   # Settings > Sources: the verdict on a folder (synthetic files), the kept paths
+    add_executable(test_editor_sources tests/test_editor_sources.c)   # Settings > Sources: the verdict on a folder (synthetic files), the kept paths
     target_include_directories(test_editor_sources PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_sources PRIVATE tnfs_core)
+    target_link_libraries(test_editor_sources PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_sources PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_library tests/test_editor_library.c editor/library.c editor/drive_state.c)   # the Library's rows: kind, origin and state of each project of the workspace
+    add_executable(test_editor_library tests/test_editor_library.c)   # the Library's rows: kind, origin and state of each project of the workspace
+    target_link_libraries(test_editor_library PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_library PRIVATE editor tests)
     target_compile_options(test_editor_library PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_trash tests/test_editor_trash.c editor/trash.c)   # a Library Delete: into the system trash, never removed
+    add_executable(test_editor_trash tests/test_editor_trash.c)   # a Library Delete: into the system trash, never removed
+    target_link_libraries(test_editor_trash PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_trash PRIVATE editor tests)
     target_compile_options(test_editor_trash PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_wizard tests/test_editor_wizard.c editor/wizard.c)   # the New project window's choices: which creator runs
+    add_executable(test_editor_wizard tests/test_editor_wizard.c)   # the New project window's choices: which creator runs
+    target_link_libraries(test_editor_wizard PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_wizard PRIVATE editor tests)
     target_compile_options(test_editor_wizard PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_original_track tests/test_editor_original_track.c editor/original_track.c)   # an original track as a workspace project: add, never overwrite, publish
+    add_executable(test_editor_original_track tests/test_editor_original_track.c)   # an original track as a workspace project: add, never overwrite, publish
+    target_link_libraries(test_editor_original_track PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_original_track PRIVATE editor tests)
     target_compile_options(test_editor_original_track PRIVATE ${TNFS_WARNINGS})
     add_executable(make_test_psd tests/make_test_psd.c)   # not a test: a 4 x 1 mask PSD for the shell flows
     target_include_directories(make_test_psd PRIVATE tests)
-    add_executable(test_editor_track_tex tests/test_editor_track_tex.c editor/track_tex.c)   # the textures of a CD track (needs the game files: registered only with original/)
+    add_executable(test_editor_track_tex tests/test_editor_track_tex.c)   # the textures of a CD track (needs the game files: registered only with original/)
     target_include_directories(test_editor_track_tex PRIVATE editor tests)
-    target_link_libraries(test_editor_track_tex PRIVATE tnfs_game)   # tnfs_core with it
+    target_link_libraries(test_editor_track_tex PRIVATE tnfs_editor_core tnfs_game)   # tnfs_core with it
     target_compile_options(test_editor_track_tex PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_track_mask_make_psd tests/test_editor_track_mask_make_psd.c editor/track_mask_make_psd.c)   # Create PSD: written in C, read back by the Studio's reader, never over a PSD that is there
+    add_executable(test_editor_track_mask_make_psd tests/test_editor_track_mask_make_psd.c)   # Create PSD: written in C, read back by the Studio's reader, never over a PSD that is there
     target_include_directories(test_editor_track_mask_make_psd PRIVATE editor tests)
-    target_link_libraries(test_editor_track_mask_make_psd PRIVATE tnfs_core)
+    target_link_libraries(test_editor_track_mask_make_psd PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_track_mask_make_psd PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_tweak_emptied_mask tests/test_editor_tweak_emptied_mask.c editor/tweak.c editor/car_table_rewrite.c editor/mask_changes.c editor/original_track.c editor/original_track_trace.c editor/track_masks.c editor/track_tex.c editor/car_export.c  studio/fsio.c editor/psd_manifest.c editor/mask_edit.c editor/project.c editor/edit_seq.c)   # Deliver > Game repo: a PSD emptied on purpose takes the repo's generated PNG away, a PSD that marks something leaves it
+    add_executable(test_editor_tweak_emptied_mask tests/test_editor_tweak_emptied_mask.c studio/fsio.c)   # Deliver > Game repo: a PSD emptied on purpose takes the repo's generated PNG away, a PSD that marks something leaves it
     target_include_directories(test_editor_tweak_emptied_mask PRIVATE editor tests)
-    target_link_libraries(test_editor_tweak_emptied_mask PRIVATE tnfs_game)
+    target_link_libraries(test_editor_tweak_emptied_mask PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_editor_tweak_emptied_mask PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_track_masks tests/test_editor_track_masks.c editor/track_masks.c editor/track_tex.c editor/original_track.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG
+    add_executable(test_editor_track_masks tests/test_editor_track_masks.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG
     target_include_directories(test_editor_track_masks PRIVATE editor tests)
-    target_link_libraries(test_editor_track_masks PRIVATE tnfs_game)   # tnfs_core with it
+    target_link_libraries(test_editor_track_masks PRIVATE tnfs_editor_core tnfs_game)   # tnfs_core with it
     target_compile_options(test_editor_track_masks PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_key_ops tests/test_editor_key_ops.c editor/key_ops.c editor/point_ops.c)   # dep87 1b: the profile keys of copy, paste, mirror, reverse
+    add_executable(test_editor_key_ops tests/test_editor_key_ops.c)   # dep87 1b: the profile keys of copy, paste, mirror, reverse
     target_include_directories(test_editor_key_ops PRIVATE editor tests)
-    target_link_libraries(test_editor_key_ops PRIVATE tnfs_core)
+    target_link_libraries(test_editor_key_ops PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_key_ops PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_key_scope tests/test_editor_key_scope.c editor/key_ops.c)   # dep87 part 2: an edit changes only what is selected
+    add_executable(test_editor_key_scope tests/test_editor_key_scope.c)   # dep87 part 2: an edit changes only what is selected
     target_include_directories(test_editor_key_scope PRIVATE editor tests)
-    target_link_libraries(test_editor_key_scope PRIVATE tnfs_core)
+    target_link_libraries(test_editor_key_scope PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_key_scope PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_arc_block tests/test_editor_arc_block.c editor/arc_block.c editor/point_ops.c)   # dep88: Add curve and Add straight's points
+    add_executable(test_editor_arc_block tests/test_editor_arc_block.c)   # dep88: Add curve and Add straight's points
     target_include_directories(test_editor_arc_block PRIVATE editor tests)
-    target_link_libraries(test_editor_arc_block PRIVATE tnfs_core)
+    target_link_libraries(test_editor_arc_block PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_arc_block PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_model_view tests/test_editor_model_view.c editor/model_view.c)   # the Model window's View choice and its Paint caption
+    add_executable(test_editor_model_view tests/test_editor_model_view.c)   # the Model window's View choice and its Paint caption
+    target_link_libraries(test_editor_model_view PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_model_view PRIVATE editor tests)
     target_compile_options(test_editor_model_view PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_colour_row_diff tests/test_colour_row_diff.c editor/colour_row_diff.c)   # Copy to game repo's line about a car's row of colors: the count, what changed, what was added or taken away
+    add_executable(test_colour_row_diff tests/test_colour_row_diff.c)   # Copy to game repo's line about a car's row of colors: the count, what changed, what was added or taken away
+    target_link_libraries(test_colour_row_diff PRIVATE tnfs_editor_core)
     target_include_directories(test_colour_row_diff PRIVATE editor tests)
     target_compile_options(test_colour_row_diff PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_psd_stale tests/test_editor_psd_stale.c editor/psd_stale.c)   # Check dash: a PSD newer than the PNG made from it
+    add_executable(test_editor_psd_stale tests/test_editor_psd_stale.c)   # Check dash: a PSD newer than the PNG made from it
+    target_link_libraries(test_editor_psd_stale PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_psd_stale PRIVATE editor tests)
     target_compile_options(test_editor_psd_stale PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_psd_manifest tests/test_editor_psd_manifest.c editor/psd_manifest.c game/sys/sha256.c)   # the hash of each generated mask PNG, for the warning on a hand-edited one
+    add_executable(test_editor_psd_manifest tests/test_editor_psd_manifest.c)   # the hash of each generated mask PNG, for the warning on a hand-edited one
+    target_link_libraries(test_editor_psd_manifest PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_psd_manifest PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_compile_options(test_editor_psd_manifest PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_race_sheet tests/test_editor_race_sheet.c editor/race_sheet.c editor/car_export.c)   # dep98: a sheet's cells, photos, grid, labels, PNG
+    add_executable(test_editor_race_sheet tests/test_editor_race_sheet.c)   # dep98: a sheet's cells, photos, grid, labels, PNG
     target_include_directories(test_editor_race_sheet PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_race_sheet PRIVATE tnfs_core)
+    target_link_libraries(test_editor_race_sheet PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_race_sheet PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_window_fit tests/test_editor_window_fit.c editor/window_fit.c)   # the size of Studio's window on a normal run
+    add_executable(test_editor_window_fit tests/test_editor_window_fit.c)   # the size of Studio's window on a normal run
+    target_link_libraries(test_editor_window_fit PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_window_fit PRIVATE editor tests)
     target_compile_options(test_editor_window_fit PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_art_refresh tests/test_editor_art_refresh.c editor/project.c game/sys/sha256.c)   # a project's copy of the generic art, refreshed when it is an older Studio's
+    add_executable(test_editor_art_refresh tests/test_editor_art_refresh.c)   # a project's copy of the generic art, refreshed when it is an older Studio's
     target_include_directories(test_editor_art_refresh PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_art_refresh PRIVATE tnfs_core)
+    target_link_libraries(test_editor_art_refresh PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_art_refresh PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_texture_file tests/test_editor_texture_file.c editor/texture_file.c)   # «Show texture file»: a texture's bank PNG in a car kit
+    add_executable(test_editor_texture_file tests/test_editor_texture_file.c)   # «Show texture file»: a texture's bank PNG in a car kit
     target_include_directories(test_editor_texture_file PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_texture_file PRIVATE tnfs_core)
+    target_link_libraries(test_editor_texture_file PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_texture_file PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_project tests/test_editor_car_project.c editor/car_project.c)   # a car project: the kit's root or its coche/, what is not a car
+    add_executable(test_editor_car_project tests/test_editor_car_project.c)   # a car project: the kit's root or its coche/, what is not a car
     target_include_directories(test_editor_car_project PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_project PRIVATE tnfs_core)
+    target_link_libraries(test_editor_car_project PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_project PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_edit tests/test_editor_car_edit.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c)   # a car's card edited: fields, colors, undo, problems, Save
+    add_executable(test_editor_car_edit tests/test_editor_car_edit.c)   # a car's card edited: fields, colors, undo, problems, Save
     target_include_directories(test_editor_car_edit PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_edit PRIVATE tnfs_core)
+    target_link_libraries(test_editor_car_edit PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_edit PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_export tests/test_editor_car_export.c editor/car_export.c editor/car_project.c)   # Export original car: each kind made from a fixture game folder, no game files
+    add_executable(test_editor_car_export tests/test_editor_car_export.c)   # Export original car: each kind made from a fixture game folder, no game files
     target_include_directories(test_editor_car_export PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_export PRIVATE tnfs_core)
+    target_link_libraries(test_editor_car_export PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_export PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_duplicate tests/test_editor_duplicate.c editor/duplicate.c editor/car_new_kit.c)   # a Library Duplicate: the copy's own id, name and stem
+    add_executable(test_editor_duplicate tests/test_editor_duplicate.c)   # a Library Duplicate: the copy's own id, name and stem
     target_include_directories(test_editor_duplicate PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_duplicate PRIVATE tnfs_tools tnfs_core)
+    target_link_libraries(test_editor_duplicate PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_duplicate PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_new_kit tests/test_editor_car_new_kit.c editor/car_new_kit.c)   # New car: the stem, the refusals, and with the game's files a kit made from a template
+    add_executable(test_editor_car_new_kit tests/test_editor_car_new_kit.c)   # New car: the stem, the refusals, and with the game's files a kit made from a template
     target_include_directories(test_editor_car_new_kit PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_new_kit PRIVATE tnfs_tools tnfs_core)
+    target_link_libraries(test_editor_car_new_kit PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_new_kit PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_physics_from tests/test_editor_car_physics_from.c editor/car_physics_from.c editor/car_new_kit.c)   # Physics from: the game car's performance rows copied into a kit, the kit's own rows kept
+    add_executable(test_editor_car_physics_from tests/test_editor_car_physics_from.c)   # Physics from: the game car's performance rows copied into a kit, the kit's own rows kept
     target_include_directories(test_editor_car_physics_from PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_physics_from PRIVATE tnfs_tools tnfs_core)
+    target_link_libraries(test_editor_car_physics_from PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_physics_from PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_original_track_export tests/test_editor_original_track_export.c editor/original_track_trace.c editor/project.c game/sys/sha256.c)   # Export original track: a CD track's road as a trace and as a new track project
+    add_executable(test_editor_original_track_export tests/test_editor_original_track_export.c)   # Export original track: a CD track's road as a trace and as a new track project
     target_include_directories(test_editor_original_track_export PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_original_track_export PRIVATE tnfs_core)
+    target_link_libraries(test_editor_original_track_export PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_original_track_export PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_drive_state tests/test_editor_drive_state.c editor/drive_state.c)   # Drive's kept choice and the Tested state of a project
+    add_executable(test_editor_drive_state tests/test_editor_drive_state.c)   # Drive's kept choice and the Tested state of a project
     target_include_directories(test_editor_drive_state PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_drive_state PRIVATE tnfs_core)
+    target_link_libraries(test_editor_drive_state PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_drive_state PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_drive_session tests/test_editor_drive_session.c editor/drive_session.c)   # Drive's session: the edition the scratch player folder gets and its line in restomod.cfg
+    add_executable(test_editor_drive_session tests/test_editor_drive_session.c)   # Drive's session: the edition the scratch player folder gets and its line in restomod.cfg
     target_include_directories(test_editor_drive_session PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_drive_session PRIVATE tnfs_core)
-    add_executable(test_editor_car_race tests/test_editor_car_race.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/car_export.c)   # Test in race / Race photo: the command and environment for each kind, the job against a fake game
+    target_link_libraries(test_editor_drive_session PRIVATE tnfs_editor_core)
+    add_executable(test_editor_car_race tests/test_editor_car_race.c)   # Test in race / Race photo: the command and environment for each kind, the job against a fake game
     target_include_directories(test_editor_car_race PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_race PRIVATE tnfs_core)
+    target_link_libraries(test_editor_car_race PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_race PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_light_photo tests/test_editor_light_photo.c editor/light_photo.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/car_export.c)   # Track light photo: the command and environment, the job against a fake game
+    add_executable(test_editor_light_photo tests/test_editor_light_photo.c)   # Track light photo: the command and environment, the job against a fake game
     target_include_directories(test_editor_light_photo PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_photo PRIVATE tnfs_core)
+    target_link_libraries(test_editor_light_photo PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_photo PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_light_drive tests/test_editor_light_drive.c editor/light_drive.c editor/light_photo.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/car_export.c)   # Track light test drive: the command and environment, the job against a fake game
+    add_executable(test_editor_light_drive tests/test_editor_light_drive.c)   # Track light test drive: the command and environment, the job against a fake game
     target_include_directories(test_editor_light_drive PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_drive PRIVATE tnfs_core)
+    target_link_libraries(test_editor_light_drive PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_drive PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_mask_edit tests/test_editor_mask_edit.c editor/mask_edit.c editor/edit_seq.c editor/mask_tex.c)   # the mask editor's model: pencil, fill, undo, Save, the repo's masks round trip
+    add_executable(test_editor_mask_edit tests/test_editor_mask_edit.c)   # the mask editor's model: pencil, fill, undo, Save, the repo's masks round trip
     target_include_directories(test_editor_mask_edit PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_mask_edit PRIVATE tnfs_core)
+    target_link_libraries(test_editor_mask_edit PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_mask_edit PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_preview tests/test_editor_car_preview.c editor/car_preview.c editor/mask_edit.c editor/edit_seq.c editor/mask_tex.c)   # the painted preview equals the game's own paint calls
+    add_executable(test_editor_car_preview tests/test_editor_car_preview.c)   # the painted preview equals the game's own paint calls
     target_include_directories(test_editor_car_preview PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_preview PRIVATE tnfs_core)
+    target_link_libraries(test_editor_car_preview PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_preview PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_model_scene tests/test_editor_model_scene.c editor/card_photo.c editor/card_backdrop.c editor/model_scene.c editor/car_preview.c editor/mask_edit.c editor/edit_seq.c editor/mask_tex.c)   # the Model window's car: the Preview's texels, palette and night
+    add_executable(test_editor_model_scene tests/test_editor_model_scene.c)   # the Model window's car: the Preview's texels, palette and night
     target_include_directories(test_editor_model_scene PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_model_scene PRIVATE tnfs_core)
+    target_link_libraries(test_editor_model_scene PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_model_scene PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_editor_model_scene PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME editor_model_scene COMMAND test_editor_model_scene)
-    add_executable(test_card_central tests/test_card_central.c editor/card_central.c editor/car_export.c)   # «As on the card»: Central's palette and the game's dither
+    add_executable(test_card_central tests/test_card_central.c)   # «As on the card»: Central's palette and the game's dither
     target_include_directories(test_card_central PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_card_central PRIVATE tnfs_core)
+    target_link_libraries(test_card_central PRIVATE tnfs_editor_core)
     target_compile_options(test_card_central PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_card_central PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME card_central COMMAND test_card_central)
-    add_executable(test_card_backdrop tests/test_card_backdrop.c editor/card_backdrop.c)   # the card photo's backdrop: plain, gradient, own picture
+    add_executable(test_card_backdrop tests/test_card_backdrop.c)   # the card photo's backdrop: plain, gradient, own picture
     target_include_directories(test_card_backdrop PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_card_backdrop PRIVATE tnfs_core)
+    target_link_libraries(test_card_backdrop PRIVATE tnfs_editor_core)
     target_compile_options(test_card_backdrop PRIVATE ${TNFS_WARNINGS})
     add_test(NAME card_backdrop COMMAND test_card_backdrop)
-    add_executable(test_car_photos tests/test_car_photos.c editor/car_photos.c)   # the showcase photos: list, safe name, copy, sweep
+    add_executable(test_car_photos tests/test_car_photos.c)   # the showcase photos: list, safe name, copy, sweep
     target_include_directories(test_car_photos PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_car_photos PRIVATE tnfs_core)
+    target_link_libraries(test_car_photos PRIVATE tnfs_editor_core)
     target_compile_options(test_car_photos PRIVATE ${TNFS_WARNINGS})
     add_test(NAME car_photos COMMAND test_car_photos)
-    add_executable(test_editor_night_view tests/test_editor_night_view.c editor/night_view.c)   # the night view's switches and the state they give
+    add_executable(test_editor_night_view tests/test_editor_night_view.c)   # the night view's switches and the state they give
     target_include_directories(test_editor_night_view PRIVATE editor tests)
-    target_link_libraries(test_editor_night_view PRIVATE tnfs_core)
+    target_link_libraries(test_editor_night_view PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_night_view PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_night_view COMMAND test_editor_night_view)
-    add_executable(test_editor_path_expand tests/test_editor_path_expand.c editor/path_expand.c)   # ~ and $HOME at the start of a path stand for the home folder
+    add_executable(test_editor_path_expand tests/test_editor_path_expand.c)   # ~ and $HOME at the start of a path stand for the home folder
+    target_link_libraries(test_editor_path_expand PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_path_expand PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_compile_options(test_editor_path_expand PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_path_expand COMMAND test_editor_path_expand)
-    add_executable(test_editor_mask_changes tests/test_editor_mask_changes.c editor/mask_changes.c editor/mask_edit.c editor/edit_seq.c)   # a project's masks against the game's: unchanged, changed, new, missing
+    add_executable(test_editor_mask_changes tests/test_editor_mask_changes.c)   # a project's masks against the game's: unchanged, changed, new, missing
     target_include_directories(test_editor_mask_changes PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_mask_changes PRIVATE tnfs_core)
+    target_link_libraries(test_editor_mask_changes PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_mask_changes PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_car_table tests/test_editor_car_table.c editor/car_table_rewrite.c)   # Copy to game repo's colors: a row of core/formats/car_paint.c rewritten, strictly
+    add_executable(test_editor_car_table tests/test_editor_car_table.c)   # Copy to game repo's colors: a row of core/formats/car_paint.c rewritten, strictly
     target_include_directories(test_editor_car_table PRIVATE editor tests ${CMAKE_SOURCE_DIR}/core ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_car_table PRIVATE tnfs_core)
+    target_link_libraries(test_editor_car_table PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_table PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_psd_convert tests/test_editor_psd_convert.c editor/psd_convert.c)   # Convert PSD with the C reader: a folder of PSDs into the mask PNGs
+    add_executable(test_editor_psd_convert tests/test_editor_psd_convert.c)   # Convert PSD with the C reader: a folder of PSDs into the mask PNGs
     target_include_directories(test_editor_psd_convert PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_psd_convert PRIVATE tnfs_core)
+    target_link_libraries(test_editor_psd_convert PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_psd_convert PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_psd_job tests/test_psd_job.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c game/sys/sha256.c)   # Convert PSD: the C reader runs in the background, copied into the project only when every PSD was read
+    add_executable(test_psd_job tests/test_psd_job.c)   # Convert PSD: the C reader runs in the background, copied into the project only when every PSD was read
     target_include_directories(test_psd_job PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_psd_job PRIVATE tnfs_core Threads::Threads)
+    target_link_libraries(test_psd_job PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_psd_job PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_shortcuts tests/test_editor_shortcuts.cpp editor/shortcut_keys.c editor/command_keys.cpp)   # the shortcuts' key: Cmd on a Mac, Ctrl elsewhere, in the menus and in ImGui
+    add_executable(test_editor_shortcuts tests/test_editor_shortcuts.cpp editor/command_keys.cpp)   # the shortcuts' key: Cmd on a Mac, Ctrl elsewhere, in the menus and in ImGui
     target_include_directories(test_editor_shortcuts PRIVATE editor tests)
-    target_link_libraries(test_editor_shortcuts PRIVATE imgui)
+    target_link_libraries(test_editor_shortcuts PRIVATE tnfs_editor_core imgui)
     target_compile_options(test_editor_shortcuts PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_edit_clipboard tests/test_editor_edit_clipboard.cpp editor/edit_clipboard.cpp)   # Edit > Cut, Copy, Paste, Select all on the text field the user was in (a context with no window)
     target_include_directories(test_editor_edit_clipboard PRIVATE editor tests)
@@ -1301,89 +1335,90 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_stretch_colours PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_stretch_colours PRIVATE imgui tnfs_core)
     target_compile_options(test_stretch_colours PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_race_look_table tests/test_race_look_table.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/car_export.c)   # Studio's Race look against the game's Restomod table (a game test: it links the game)
+    add_executable(test_race_look_table tests/test_race_look_table.c)   # Studio's Race look against the game's Restomod table (a game test: it links the game)
     target_include_directories(test_race_look_table PRIVATE editor tests game ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_race_look_table PRIVATE tnfs_game)
+    target_link_libraries(test_race_look_table PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_race_look_table PRIVATE ${TNFS_WARNINGS})
     add_test(NAME race_look_table COMMAND test_race_look_table)
-    add_executable(test_editor_track_undo tests/test_editor_track_undo.c editor/track_undo.c editor/project.c game/sys/sha256.c)   # a track project's undo, redo and unsaved state
+    add_executable(test_editor_track_undo tests/test_editor_track_undo.c)   # a track project's undo, redo and unsaved state
     target_include_directories(test_editor_track_undo PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_track_undo PRIVATE tnfs_core)
+    target_link_libraries(test_editor_track_undo PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_track_undo PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_mask_reload tests/test_editor_mask_reload.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # a mask changed on disk under an open car (W4)
+    add_executable(test_editor_mask_reload tests/test_editor_mask_reload.c)   # a mask changed on disk under an open car (W4)
     target_include_directories(test_editor_mask_reload PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_mask_reload PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_mask_reload PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_mask_reload PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_card_reload tests/test_editor_card_reload.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_card_watch.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the card and the car files changed on disk under an open car (W4)
+    add_executable(test_editor_card_reload tests/test_editor_card_reload.c)   # the card and the car files changed on disk under an open car (W4)
     target_include_directories(test_editor_card_reload PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_card_reload PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_card_reload PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_card_reload PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_session tests/test_editor_session.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the session: recent projects, unsaved changes, open and new
+    add_executable(test_editor_session tests/test_editor_session.c)   # the session: recent projects, unsaved changes, open and new
     target_include_directories(test_editor_session PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_session PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_session PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_session PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_light_flow tests/test_editor_light_flow.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the Track light window's flow at the App level: open, edit, photo of the working copy, Revert, Save, the refusals
+    add_executable(test_editor_light_flow tests/test_editor_light_flow.c)   # the Track light window's flow at the App level: open, edit, photo of the working copy, Revert, Save, the refusals
     target_include_directories(test_editor_light_flow PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_flow PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_light_flow PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_light_flow PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_light_compare tests/test_editor_light_compare.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the Track light window's flow at the App level: open, edit, photo of the working copy, Revert, Save, the refusals
+    add_executable(test_editor_light_compare tests/test_editor_light_compare.c)   # the Track light window's flow at the App level: open, edit, photo of the working copy, Revert, Save, the refusals
     target_include_directories(test_editor_light_compare PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_compare PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_light_compare PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_light_compare PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_heights tests/test_editor_heights.c editor/point_ops.c editor/app_select.c editor/app_slope.c editor/slope_block.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the road keys' lanes (step 4): trace.json and the editor
+    add_executable(test_editor_heights tests/test_editor_heights.c)   # the road keys' lanes (step 4): trace.json and the editor
     target_include_directories(test_editor_heights PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_heights PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_heights PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_heights PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_lanes tests/test_editor_lanes.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the road keys' lanes (step 4): trace.json and the editor
+    add_executable(test_editor_lanes tests/test_editor_lanes.c)   # the road keys' lanes (step 4): trace.json and the editor
     target_include_directories(test_editor_lanes PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_lanes PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_lanes PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_lanes PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_psd tests/test_editor_psd.c game/sys/sha256.c editor/game_find.c editor/mask_changes.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_card_watch.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c editor/app_dash.c editor/psd_stale.c)   # Convert PSD through the app: refusals, a conversion, a failure
+    add_executable(test_editor_psd tests/test_editor_psd.c)   # Convert PSD through the app: refusals, a conversion, a failure
     target_include_directories(test_editor_psd PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_psd PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_psd PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_psd PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_dash_check tests/test_editor_dash_check.c game/sys/sha256.c editor/game_find.c editor/mask_changes.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_card_watch.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/selection.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/app_dash.c editor/psd_stale.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # Check dash through the app: the warning, Convert PSD then the cockpit photo, a failure
+    add_executable(test_editor_dash_check tests/test_editor_dash_check.c)   # Check dash through the app: the warning, Convert PSD then the cockpit photo, a failure
     target_include_directories(test_editor_dash_check PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_dash_check PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_dash_check PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_dash_check PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_fence tests/test_editor_fence.c game/sys/sha256.c editor/game_find.c editor/app.c editor/app_photos.c editor/car_build_job.c editor/race_sheet.c editor/app_light.c editor/original_track_trace.c editor/original_track.c editor/app_original.c editor/app_workspace.c editor/sources.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c editor/wizard.c editor/workspace.c editor/light_track_session.c editor/light_track.c editor/light_strip.c editor/light_track_copy.c editor/light_photo.c editor/light_drive.c editor/light_compare.c editor/app_drive.c editor/drive_state.c editor/track_undo.c editor/app_sides.c editor/key_ops.c editor/night_view.c editor/app_mask.c editor/app_psd.c editor/psd_job.c editor/psd_convert.c editor/psd_manifest.c editor/app_card_watch.c editor/texture_file.c editor/mask_edit.c editor/mask_tex.c editor/build.c editor/project.c editor/session.c editor/selection.c editor/car_project.c editor/car_edit.c editor/car_photos.c editor/edit_seq.c editor/car_export.c editor/car_export_kit.c editor/car_race.c editor/drive_session.c editor/install_job.c editor/proc_run.c editor/view.c)   # the fence step: trace.json version 4 and the editor
+    add_executable(test_editor_fence tests/test_editor_fence.c)   # the fence step: trace.json version 4 and the editor
     target_include_directories(test_editor_fence PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_fence PRIVATE tnfs_tools tnfs_core Threads::Threads)
+    target_link_libraries(test_editor_fence PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_fence PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_view tests/test_editor_view.c editor/view.c)   # the top view's centring (dep95 step 7)
+    add_executable(test_editor_view tests/test_editor_view.c)   # the top view's centring (dep95 step 7)
     target_include_directories(test_editor_view PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_view PRIVATE tnfs_core)
+    target_link_libraries(test_editor_view PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_view PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_slope tests/test_editor_slope.c editor/slope_block.c)   # the slope tool's core (dep95 step 9)
+    add_executable(test_editor_slope tests/test_editor_slope.c)   # the slope tool's core (dep95 step 9)
+    target_link_libraries(test_editor_slope PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_slope PRIVATE editor tests)
     target_compile_options(test_editor_slope PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_light_track tests/test_editor_light_track.c editor/light_track.c)   # the Track light panel's model of the new one-file-a-track format: byte-for-byte round trip, the game's rules on every change
+    add_executable(test_editor_light_track tests/test_editor_light_track.c)   # the Track light panel's model of the new one-file-a-track format: byte-for-byte round trip, the game's rules on every change
     target_include_directories(test_editor_light_track PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_track PRIVATE tnfs_core)
+    target_link_libraries(test_editor_light_track PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_track PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_light_track COMMAND test_editor_light_track)
-    add_executable(test_editor_light_track_copy tests/test_editor_light_track_copy.c editor/light_track_copy.c editor/light_track.c editor/light_strip.c)   # Copy to... in the Track light panel: the plan and the apply of a line copied to other times
+    add_executable(test_editor_light_track_copy tests/test_editor_light_track_copy.c)   # Copy to... in the Track light panel: the plan and the apply of a line copied to other times
     target_include_directories(test_editor_light_track_copy PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_track_copy PRIVATE tnfs_core)
+    target_link_libraries(test_editor_light_track_copy PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_track_copy PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_light_track_copy COMMAND test_editor_light_track_copy)
-    add_executable(test_track_light_parity tests/test_track_light_parity.c editor/light_track.c)   # the Studio's model of a light file and the game's parser agree on the same text (the shared limits, the words, generated files); the game's test: the Studio links no game code
+    add_executable(test_track_light_parity tests/test_track_light_parity.c)   # the Studio's model of a light file and the game's parser agree on the same text (the shared limits, the words, generated files); the game's test: the Studio links no game code
     target_include_directories(test_track_light_parity PRIVATE tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_track_light_parity PRIVATE tnfs_game)   # tnfs_core with it
+    target_link_libraries(test_track_light_parity PRIVATE tnfs_editor_core tnfs_game)   # tnfs_core with it
     target_compile_options(test_track_light_parity PRIVATE ${TNFS_WARNINGS})
     add_test(NAME track_light_parity COMMAND test_track_light_parity)
-    add_executable(test_editor_light_strip tests/test_editor_light_strip.c editor/light_strip.c)   # the strip of a light line (the panel's 10-strip bar): words, masks, the bar's cells
+    add_executable(test_editor_light_strip tests/test_editor_light_strip.c)   # the strip of a light line (the panel's 10-strip bar): words, masks, the bar's cells
     target_include_directories(test_editor_light_strip PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_strip PRIVATE tnfs_core)   # light_strip.c reads the point list through core/formats/light_points.c
+    target_link_libraries(test_editor_light_strip PRIVATE tnfs_editor_core)   # light_strip.c reads the point list through core/formats/light_points.c
     target_compile_options(test_editor_light_strip PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_light_strip COMMAND test_editor_light_strip)
     add_executable(make_fake_tri tests/make_fake_tri.c)   # a synthetic TRI for the shell tests of the Track light window (the Studio reads the node count from the track's TRI)
     target_include_directories(make_fake_tri PRIVATE tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(make_fake_tri PRIVATE tnfs_core)
     target_compile_options(make_fake_tri PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_light_track_session tests/test_editor_light_track_session.c editor/light_track_session.c editor/light_track.c editor/original_track_trace.c editor/project.c game/sys/sha256.c)   # the Track light window's session on the one-file-a-track format; the TRI's node count against the old files' `nodes`
+    add_executable(test_editor_light_track_session tests/test_editor_light_track_session.c)   # the Track light window's session on the one-file-a-track format; the TRI's node count against the old files' `nodes`
     target_include_directories(test_editor_light_track_session PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_light_track_session PRIVATE tnfs_core)
+    target_link_libraries(test_editor_light_track_session PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_track_session PRIVATE ${TNFS_WARNINGS})
     if(EXISTS ${CMAKE_SOURCE_DIR}/original/SIMDATA/MISC/AL1.TRI)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/original)
