@@ -8,7 +8,7 @@
 
 /* Controller tuning's rows, page by page: Steering (up to TUNE_COUNT), Pedals, Feedback */
 enum { TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_ENDSTOP, TUNE_CURVE, TUNE_SPEED, TUNE_COUNT,
-       TUNE_GAS_DEADZONE = TUNE_COUNT, TUNE_GAS_ENDSTOP, TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP, TUNE_FORCE, TUNE_RUMBLE, TUNE_ROAD, TUNE_IMPACTS, TUNE_ALL };
+       TUNE_GAS_DEADZONE = TUNE_COUNT, TUNE_GAS_ENDSTOP, TUNE_GAS_CURVE, TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP, TUNE_BRAKE_CURVE, TUNE_FORCE, TUNE_RUMBLE, TUNE_ROAD, TUNE_IMPACTS, TUNE_ALL };
 
 /* the page indicator at the bottom centre ("1/3 >", "< 2/3 >", "< 3/3"): a click on its left half turns back, on its
  * right half forward (pointer_in_rect's order) */

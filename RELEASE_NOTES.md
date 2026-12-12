@@ -17,6 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.4
 
+- **A curve for each pedal.** The Pedals page of the controller tuning has Gas curve and Brake curve: Linear, Soft or Very soft, for finer control near the top of the pedal or trigger.
 - **Full screen in the middle of a race.** Switching between full screen and window during a race broke the picture (lines, sky over the road) until you left the race. Now it stays whole.
 - **Night races with many car lamps in view** run a little faster, most noticeably on older computers.
 - **Rally races with the spray effects** run more evenly when the road's colour changes.
