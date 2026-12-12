@@ -17,6 +17,7 @@ int edition_set(const char *id)
         port_log("edition: \"%.40s\" is not an edition's id: not changed\n", want);
         return -1;
     }
+    if (port_settings_run_edition_is(want)) return 0;   /* port (--edition): shown, picked again: nothing to write */
     PortSettings s = port_settings_of_profile(PROFILE_RESTOMOD);
     if (strcmp(s.edition, want) == 0) return 0;
     snprintf(s.edition, sizeof s.edition, "%s", want);

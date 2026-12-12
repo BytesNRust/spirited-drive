@@ -274,7 +274,12 @@ int port_settings_profile(void);
  * and port.cfg is not written. `holder` is named in the log. One at a time. */
 void port_mode_force(int p, const char *holder);
 void port_mode_force_end(void);
-/* The mode port.cfg names, whatever is forced. */
+/* port (--mode, --edition): the mode and edition of this run alone. They are read as the player's own and never written to port.cfg nor
+ * restomod.cfg; what the player then picks in the game is written as always and ends them. -1 and NULL: none. */
+void port_settings_run_mode(int profile, const char *edition);
+/* True when `id` is the run's edition, so picking it writes nothing; any other id ends the run's edition. */
+bool port_settings_run_edition_is(const char *id);
+/* The player's own mode, whatever is forced: port.cfg's, or the run's (--mode). */
 int port_settings_own_profile(void);
 /* true when port.cfg names a mode: the player has chosen one */
 bool port_settings_profile_chosen(void);

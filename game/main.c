@@ -39,6 +39,7 @@
 #include "game/frontend/tgv_player.h"
 #include "game/platform/first_run.h"
 #include "game/sys/dialog_text.h"
+#include "game/sys/edition_file.h"
 #include "core/update/update_check.h"
 #include "game/platform/update.h"
 #include "game/sys/art_cache.h"
@@ -106,10 +107,12 @@ typedef struct {
     int help;                /* --help, -h */
     uint8_t net_key[NET_INVITE_BYTES];   /* --net-key: this machine hosts an encrypted game with this invite key */
     int has_net_key, keyed_host;   /* --net-key given; a --net-host with a key given */
+    int mode;              /* --mode: 1 + the profile (port_profile.h), 0 not given; this run alone */
+    const char *edition;   /* --edition ID: Restomod with this edition, this run alone */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
-#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
+#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--mode stock|restored|restomod] [--edition ID] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --track NAME [--node N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
@@ -128,7 +131,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0 };
+                      0, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -138,6 +141,10 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->mods = argv[++i];
         } else if (strcmp(argv[i], "--user") == 0 && has_value) {
             opt->user = argv[++i];
+        } else if (strcmp(argv[i], "--mode") == 0 && has_value && port_profile_named(argv[i + 1]) >= 0) {
+            opt->mode = 1 + port_profile_named(argv[++i]);
+        } else if (strcmp(argv[i], "--edition") == 0 && has_value) {
+            opt->edition = argv[++i];
         } else if (strcmp(argv[i], "--german") == 0) {
             opt->german = 1;
         } else if (strcmp(argv[i], "--console") == 0) {
@@ -203,7 +210,33 @@ static int parse_args(int argc, char **argv, Options *opt)
             return bad_usage(argv[0]);
         }
     }
+    if (opt->edition != NULL && opt->mode != 0 && opt->mode != 1 + PROFILE_RESTOMOD) return bad_usage(argv[0]);   /* editions are Restomod's */
     return 1;
+}
+
+/* --edition: 1 when the player's folder has it; else 0, said with the ones it has */
+static int edition_is_there(const char *id)
+{
+    enum { LISTED = 64 };
+    if (edition_id_ok(id)) {
+        char rel[EDITION_ID_MAX + 32];
+        snprintf(rel, sizeof rel, "editions/%s.ini", id);
+        size_t size = 0;
+        uint8_t *data = platform_user_read_file_at(rel, &size);
+        if (data != NULL) {
+            platform_free_file(data);
+            return 1;
+        }
+    }
+    static char ids[LISTED][EDITION_ID_MAX + 1];
+    char list[LISTED * (EDITION_ID_MAX + 2)] = "";
+    const int n = edition_list(ids, LISTED);
+    for (int i = 0; i < n; i++) {
+        const size_t at = strlen(list);
+        snprintf(list + at, sizeof list - at, "%s%s", i != 0 ? ", " : "", ids[i]);
+    }
+    port_fatal("--edition: no edition \"%s\". Editions: %s\n", id, n != 0 ? list : "none");
+    return 0;
 }
 
 /* --movie: the window, the menus' sound and one movie (development) */
@@ -513,6 +546,7 @@ int main(int argc, char **argv)
         return opt.install != NULL ? mod_commands_install(opt.install) : opt.uninstall != NULL ? mod_commands_uninstall(opt.uninstall)
                                                                                                 : mod_commands_list();
     }
+    if (opt.edition != NULL && !edition_is_there(opt.edition)) return EXIT_FAILURE;   /* before any data is read or asked for */
     {   /* port: the pictures made from the CD's art are kept in <user folder>/cache/ (art_cache.h) */
         char cache[1100];
         if (platform_user_dir(cache, sizeof cache - 8)) art_cache_set_dir(strcat(cache, "cache/"));
@@ -529,6 +563,8 @@ int main(int argc, char **argv)
     }
     if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install)) return EXIT_FAILURE;
     if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
+    if (opt.mode != 0 || opt.edition != NULL)   /* after the wizard, whose choice of mode is the player's own and stays saved */
+        port_settings_run_mode(opt.mode != 0 ? opt.mode - 1 : PROFILE_RESTOMOD, opt.edition);
     opt.data_root = data_root;
     data_word = players_copy ? "gamedata" : opt.data_explicit ? "data" : "original";
     startup_note("data root");
