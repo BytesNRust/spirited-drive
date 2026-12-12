@@ -386,6 +386,25 @@ static int card_first(const ZipArchive *z, ModCheck *c, const int *kinds, char *
     return refuse(why, cap, "the mod has no mod.ini");
 }
 
+/* a card of a newer format is refused before the names are: its zip may hold files this game has no name for, and the player needs to
+ * hear "update" */
+static int format_ok(const ZipArchive *z, const ModCheck *c, char *why, size_t cap)
+{
+    for (size_t i = 0; i < z->count; i++) {
+        char rel[ZIP_NAME_MAX + 1];
+        if (!install_path(c, z->entries[i].name, rel, sizeof rel) || !is(rel, "mod.ini")) continue;
+        uint8_t *data = NULL;
+        size_t size = 0;
+        if (zip_extract(z, i, &data, &size) != ZIP_OK) return 1;   /* card_first says what is wrong with it */
+        ModInfo info;
+        char reason[256];
+        const int newer = !mod_ini_parse(data, size, &info, reason, sizeof reason) && info.format > MOD_FORMAT_MAX;
+        free(data);
+        return newer ? refuse(why, cap, "%s", reason) : 1;
+    }
+    return 1;
+}
+
 /* every file one its kind of piece may carry */
 static int rules_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAME_MAX + 1], const int *kinds, char *why, size_t cap)
 {
@@ -447,7 +466,7 @@ int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, siz
     int *kinds = calloc(z.count > 0 ? z.count : 1, sizeof *kinds);
     out->entries = calloc(z.count > 0 ? z.count : 1, sizeof *out->entries);
     int ok = rels != NULL && kinds != NULL && out->entries != NULL ? 1 : refuse(why, why_cap, "out of memory");
-    ok = ok && names_ok(&z, out, rels, kinds, why, why_cap) && card_first(&z, out, kinds, why, why_cap) &&
+    ok = ok && format_ok(&z, out, why, why_cap) && names_ok(&z, out, rels, kinds, why, why_cap) && card_first(&z, out, kinds, why, why_cap) &&
          rules_ok(&z, out, rels, kinds, why, why_cap) && pictures_ok(&z, out, rels, kinds, why, why_cap) &&
          contents_ok(&z, out, rels, kinds, why, why_cap) && piece_ok(&z, out, rels, kinds, why, why_cap);
     free(rels), free(kinds);

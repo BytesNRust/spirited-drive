@@ -31,6 +31,7 @@ handle the installed ones. None of them opens a window or needs the game data, a
     tnfs --uninstall ID         moves it to the backups: "uninstalled <id> (backup kept)"
     tnfs --mods-list            one line per installed mod: id, version, type, on (the edition in use names it) or off, name
                                 (tab-separated)
+    tnfs --mods-format          the mod formats this game reads, "MIN MAX": see [the mod format](modding/mod-format.md)
 
 `--user DIR` before them works on that player's folder. What happens:
 

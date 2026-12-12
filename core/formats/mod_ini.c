@@ -31,7 +31,7 @@ int mod_ini_id_ok(const char *id)
 
 /* what a value may hold: text; printable ASCII (drawn raw in the game's big face, GRAVER18); A-Z 0-9; a-z 0-9; a type's name; paints;
  * on or off (an int field, 1 for off) */
-enum { KIND_TEXT, KIND_PLAIN, KIND_STEM, KIND_WORD, KIND_TYPE, KIND_PAINTS, KIND_SWITCH, KIND_PHOTOS, KIND_PHOTO };
+enum { KIND_TEXT, KIND_PLAIN, KIND_STEM, KIND_WORD, KIND_TYPE, KIND_PAINTS, KIND_SWITCH, KIND_PHOTOS, KIND_PHOTO, KIND_FORMAT };
 
 typedef struct {
     const char *key;
@@ -46,6 +46,7 @@ static const Field FIELDS[] = {
     { "author", offsetof(ModInfo, author), sizeof ((ModInfo *)0)->author, KIND_TEXT },
     { "description", offsetof(ModInfo, description), sizeof ((ModInfo *)0)->description, KIND_TEXT },
     { "type", 0, sizeof "track", KIND_TYPE },
+    { "format", offsetof(ModInfo, format), 0, KIND_FORMAT },
     { "stem", offsetof(ModInfo, stem), sizeof ((ModInfo *)0)->stem, KIND_STEM },
     { "short_name", offsetof(ModInfo, short_name), sizeof ((ModInfo *)0)->short_name, KIND_PLAIN },
     { "sound_from", offsetof(ModInfo, sound_from), sizeof ((ModInfo *)0)->sound_from, KIND_WORD },
@@ -246,6 +247,40 @@ static int take_photos(const char *s, const char *e, ModInfo *out, char *why, si
     return 1;
 }
 
+/* the number `s` .. `e` says: 1..99999, digits only; 0 when it is no such number */
+static int format_number(const char *s, const char *e)
+{
+    int n = 0;
+    if (e == s || e - s > 5) return 0;
+    for (const char *p = s; p < e; p++) {
+        if (*p < '0' || *p > '9') return 0;
+        n = n * 10 + (*p - '0');
+    }
+    return n;
+}
+
+/* the format a line of `p` .. `end` asks for when it is newer than this game reads, else 0. It is looked for before the rest of the card:
+ * a newer format may write lines this one would refuse, and the player needs to hear "update", not one of those */
+static int newer_format(const char *p, const char *end)
+{
+    while (p < end) {
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        const char *s = p, *e = nl != NULL ? nl : end;
+        trim(&s, &e);
+        const char *eq = s < e && *s != '#' ? memchr(s, '=', (size_t)(e - s)) : NULL;
+        if (eq != NULL) {
+            const char *ks = s, *ke = eq, *vs = eq + 1, *ve = e;
+            trim(&ks, &ke), trim(&vs, &ve);
+            if (ke - ks == 6 && memcmp(ks, "format", 6) == 0) {
+                const int n = format_number(vs, ve);
+                if (n > MOD_FORMAT_MAX) return n;
+            }
+        }
+        p = nl != NULL ? nl + 1 : end;
+    }
+    return 0;
+}
+
 /* one `key=value` line into `out`; 0 with `why` set when it is refused */
 static int take_line(const char *line, const char *end, ModInfo *out, int seen[FIELD_COUNT], char *why, size_t cap)
 {
@@ -263,6 +298,10 @@ static int take_line(const char *line, const char *end, ModInfo *out, int seen[F
             return refuse(why, cap, "mod.ini: %s is not UTF-8 text, or holds a control or direction character", FIELDS[f].key);
         if (vlen == 0) return refuse(why, cap, "mod.ini: %s is empty", FIELDS[f].key);
         seen[f] = 1;
+        if (FIELDS[f].kind == KIND_FORMAT) {
+            out->format = format_number(vs, ve);
+            return out->format >= MOD_FORMAT_MIN ? 1 : refuse(why, cap, "mod.ini: format is not a whole number from 1");
+        }
         if (FIELDS[f].kind == KIND_PAINTS) return take_paints(vs, ve, out, why, cap);
         if (FIELDS[f].kind == KIND_PHOTOS) return take_photos(vs, ve, out, why, cap);
         if (FIELDS[f].kind == KIND_PHOTO) return take_photo_name(FIELDS[f].key, vs, ve, (char *)out + FIELDS[f].offset, why, cap);
@@ -297,6 +336,9 @@ int mod_ini_parse(const uint8_t *text, size_t size, ModInfo *out, char *why, siz
     if (memchr(text, '\0', size) != NULL) return refuse(why, why_cap, "mod.ini is not text");
     int seen[FIELD_COUNT] = { 0 };
     const char *p = (const char *)text, *end = p + size;
+    const int newer = newer_format(p, end);
+    if (newer > 0) return out->format = newer, refuse(why, why_cap, "This mod uses format %d; this game reads up to %d. Update the game.", newer, MOD_FORMAT_MAX);
+    out->format = 1;
     while (p < end) {
         const char *nl = memchr(p, '\n', (size_t)(end - p));
         const char *line_end = nl != NULL ? nl : end;
