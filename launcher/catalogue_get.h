@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The Manager's downloads from the catalogue (core/catalogue): the system's curl run with an argument vector (no shell), https only, its output
+ * written by us up to a cap, into <player>/mods/.downloads/. The signed index last read is kept as <player>/catalogue.cache, so the page works
+ * with no network; its serial refuses an older index. Every call blocks (the page runs them on a thread). */
+#ifndef TNFS_MANAGER_CATALOGUE_GET_H
+#define TNFS_MANAGER_CATALOGUE_GET_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "catalogue/catalogue_index.h"
+#include "catalogue/catalogue_sig.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    const char *player;                          /* the player folder */
+    const uint8_t (*keys)[CATALOGUE_KEY_SIZE];   /* catalogue_public_keys */
+    int key_count;
+    const char *base;                            /* TNFS_CATALOGUE_TEST builds only: the download URLs' own server, over http; else ignored */
+    int seconds;                                 /* a transfer's time cap; 0: 30 for the index, 900 for a file */
+} CatalogueSource;
+
+enum { CATALOGUE_CURL_ARGS = 24 };
+
+typedef struct {
+    const char *argv[CATALOGUE_CURL_ARGS];   /* NULL at the end */
+    char curl[300], url[CATALOGUE_URL_MAX + 256], size[16], time[16];
+} CatalogueCurl;
+
+/* the command that downloads `url` (to stdout), at most `max` bytes and `seconds`; 1, or 0 when there is no curl or `url` is not of the catalogue */
+int catalogue_get_args(const CatalogueSource *s, const char *url, uint32_t max, int seconds, CatalogueCurl *out);
+
+/* index.txt and index.sig downloaded, checked (signature, format, serial not below the cached one) and cached: 1 and `out` (catalogue_free it);
+ * 0 with the reason in `why`, the cache untouched. */
+int catalogue_get_fetch(const CatalogueSource *s, Catalogue *out, char *why, size_t why_cap);
+/* the cached index, checked again: 1 and `out`, or 0 with the reason */
+int catalogue_get_cached(const CatalogueSource *s, Catalogue *out, char *why, size_t why_cap);
+
+/* The file at `url` (an entry's zip or thumbnail) of exactly `size` bytes and `sha256`, in mods/.downloads/: 1 and its path in `path` (the caller
+ * deletes it), or 0 with the reason and nothing left. */
+int catalogue_get_file(const CatalogueSource *s, const char *url, uint32_t size, const uint8_t sha256[32], char *path, size_t path_cap,
+                       char *why, size_t why_cap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

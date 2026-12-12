@@ -61,6 +61,13 @@ size=1234567
 sha256=abababababababababababababababababababababababababababababababab
 ```
 
+## How the Manager reads it
+
+The index and its signature are the files `index.txt` and `index.sig` of the catalogue's release `index`. The Manager downloads them with the
+system's `curl` (https only, redirects included, with a size and a time cap), checks the signature, then the format and the `serial`, and keeps the
+pair as `catalogue.cache` in the player folder, so the catalogue can be shown with no network. The serial refused below is that cached file's.
+Each zip or thumbnail is downloaded to `mods/.downloads/` and must have the entry's `size` and `sha256`, or it is deleted.
+
 ## `index.sig`
 
 76 bytes:
