@@ -7,7 +7,7 @@
 # Test too: no other step builds the packages before a tag. GREEN means: a successful Checks run of that very hash with its linux, macos and windows jobs, and a successful Gate run of it, with its two pictures jobs (Linux and Intel Mac), in which
 # every job that ran took the CD data, every test job gave ctest's summary, each kind ran at least as many tests as tests/ci/test-counts.txt says, and no test was skipped but those in tests/ci/skipped-tests.txt ("linux name" / "macos name"); it says
 # whether macOS ran (linux) / (linux+macos). It never pushes to main: after GREEN, `git push origin HASH:refs/heads/main` (refused if main moved, then run this again).
-# usage: gate_candidate.sh [HASH]      (default HEAD). A push has no inputs: menus meant to differ are named in a commit of the batch, in a line "Expected-Menus: content".
+# usage: gate_candidate.sh [HASH]      (default HEAD). A push has no inputs: menus meant to differ are named in a commit of the batch, in a line "Expected-Menus: options".
 # Exit 0 GREEN, 1 RED, 2 nothing was run. GATE_WAIT_POLLS bounds the wait for the run's end (default 180, a poll a minute). GH (the gh command), GATE_POLL_SECONDS and
 # GATE_POLL_TRIES are for tests/gate_candidate.sh.
 set -u

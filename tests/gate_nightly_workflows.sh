@@ -196,7 +196,7 @@ for t in check_release_notes readme_wording profile_tables profile_tables_sabota
     grep -qE "add_test\(NAME $t " "$repo/CMakeLists.txt" || fail "the docs label names $t, which CMakeLists.txt does not register"
 done
 for f in $(cd "$repo" && for g in tests/*.sh tests/*.py; do grep -vE '^[[:space:]]*#' "$g" | grep -qE '(^|[^A-Za-z_.])(README\.md|RELEASE_NOTES\.md|docs/[A-Za-z0-9_.-]+\.md)' && echo "$g"; done); do   # a script that reads a docs file (not one that names it in a comment) is in the label
-    case $f in tests/gate_nightly*.sh | tests/check_release_notes.sh | tests/docs_modding.sh | tests/readme_wording.py | tests/profile_tables.py | tests/content_menus.sh | tests/mod_install.sh) ;; *) fail "$f names a docs file: add its test to the docs label (CMakeLists.txt) and to this check" ;; esac
+    case $f in tests/gate_nightly*.sh | tests/check_release_notes.sh | tests/docs_modding.sh | tests/readme_wording.py | tests/profile_tables.py | tests/mod_install.sh) ;; *) fail "$f names a docs file: add its test to the docs label (CMakeLists.txt) and to this check" ;; esac
 done
 has "$gate" "runner: \${{ fromJSON(needs.plan.outputs.runners) }}"
 has "$gate" "uses: ./.github/workflows/${wf_build_test}"

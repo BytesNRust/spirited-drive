@@ -9,15 +9,15 @@
 #   or, for a target named in EXPECTED (a change meant, e.g. EXPECTED=game-mode for a new layout we approve):   <target>: differs <N> px (expected) ...
 # then a summary line. Exit 0 every target the same (or its difference expected), 1 some differ, 3 some walk failed (a failure outranks a difference),
 # 2 bad arguments or no python3.
-#   TARGETS (default: the nine below, content the last; game-mode, central, showcase and the others of menu_walk.sh only when named here, e.g. TARGETS="game-mode central"; added-track needs MODS and EDITION in the environment, menu_walk.sh's: Control Central on an added track's card)   JOBS (default 2: walks running at once; each is one headless game)
+#   TARGETS (default: the eleven below; game-mode, central, showcase and the others of menu_walk.sh only when named here, e.g. TARGETS="game-mode central"; added-track needs MODS and EDITION in the environment, menu_walk.sh's: Control Central on an added track's card)   JOBS (default 2: walks running at once; each is one headless game)
 #   DATA, STEP_TIMEOUT, SETTLE, FORMAT: as menu_walk.sh (FORMAT=21:9 compares the menus as a 21:9 screen shows them)
-# pack_names (cd-setup-lit cd-setup-open added-setup cd-records-512 content-rows, after the nine, always run unless TARGETS names others): pictures of ONE game
+# pack_names (cd-setup-lit cd-setup-open added-setup cd-records-512, after the eleven, always run unless TARGETS names others): pictures of ONE game
 # session each (menu_walk.sh's pack target), so the showcase's Diablo page with SETUP lit and its Car Setup modal, the added car's gallery with its modal
-# the 512TR's RECORDS and CONTENT with the edition's cars cost two walks (one a binary) and not eight. The added car is a piece made here with tnfs-studio (STUDIO, default the one beside
+# the 512TR's RECORDS cost two walks (one a binary) and not eight. The added car is a piece made here with tnfs-studio (STUDIO, default the one beside
 # binB): without it added-setup is left out and the line says so. A picture a binary cannot make (cd-records-512 on a build from before RECORDS) is
 # "new in B", like any screen binA never opened.
-# The pictures are the walk's last frame (the pointer included), so a run of the same binary twice is "same". The nine targets take about 7 minutes
-# on the 4-thread dev machine with JOBS=2 (18 walks of 40 s; content's walk on a binary from before CONTENT ends at its 60 s step wait).
+# The pictures are the walk's last frame (the pointer included), so a run of the same binary twice is "same". The targets take about 7 minutes
+# on the 4-thread dev machine with JOBS=2 (walks of 40 s).
 # POSIX sh (it runs under MSYS2 too, where zsh is not installed).
 set -u
 set -f   # the word lists below are split, never globbed
@@ -31,9 +31,9 @@ command -v python3 >/dev/null 2>&1 || { echo "menu_compare.sh: python3 missing" 
 here=$(cd "$(dirname "$0")" && pwd -P)
 abs() { case $1 in /* | [A-Za-z]:/*) printf '%s\n' "$1" ;; *) printf '%s\n' "$PWD/$1" ;; esac; }
 bin_a=$(abs "$bin_a") bin_b=$(abs "$bin_b")
-pack_names="cd-setup-lit cd-setup-open added-setup cd-records-512 content-rows"
+pack_names="cd-setup-lit cd-setup-open added-setup cd-records-512"
 has() { case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }   # has "words" word
-targets=${TARGETS:-options controls controls-p2 controls-p3 graphics extras extras-cheats extras-unlocks extras-driving extras-race extras-misc content}
+targets=${TARGETS:-options controls controls-p2 controls-p3 graphics extras extras-cheats extras-unlocks extras-driving extras-race extras-misc}
 [ -z "${TARGETS:-}" ] && targets="$pack_names $targets"   # the pack's walks first: they are the longest, and start while the others fill the slots
 jobs_max=${JOBS:-2}
 mkdir -p "$out/A" "$out/B" "$out/diff" || exit 2

@@ -13,7 +13,6 @@
 
 void pointer_sync_from_os(void) {}
 void video_shutdown(void) {}
-unsigned platform_joy_shoulders(int device) { (void)device; return 0; }
 
 enum { ESC_SCANCODE = 0x01, HELD_ENTRIES = 30, SCRIPT_HOLD_MS = 100, SECOND_PRESS_MS = 4000, WAIT_MS = 15000 };
 

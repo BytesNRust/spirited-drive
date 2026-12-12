@@ -1,5 +1,9 @@
 # Menu UI kit (docs/ui-kit.md)
 
+**The CONTENT screen is retired** (editions and mods are managed in the Spirited Drive Manager): what this page says about CONTENT, `content_draw.c` and the
+`ui_kit_{selector,title,foot}_check.py` checks is the record of how the kit's rules were measured, not a screen of the game. `ui_foot_layout` and
+`ui_page_count_at` stay in the kit (`tests/test_ui_kit.c`) for the next screen that needs them.
+
 Approved by us (point 25 of the showcase review). Requested by us because the same mistakes kept coming back (pagers with a different font, misaligned arrows, label margins, titles of
 different sizes, headers with a border the original does not have). A measured catalogue, where each of our screens deviates, and the API of the module `game/frontend/ui_kit.c`, built step by step (one branch per
 element). **Status (reviewed 2026-12-03):** E1 (CONTENT title with the CD's letters, `1b551d73`), E3 (CONTENT footer with `ui_foot_layout`, `d4b5ec2f`, `8acc657e`), E4 (pager) and the car column of Best Times in yellow (E7, `433fcad0`) are done. E4: `ui_pager` / `ui_page_count`, `ui_kit_metrics.h`, `tests/test_ui_kit.c` and

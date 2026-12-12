@@ -15,7 +15,6 @@
 57.6 stock_screens_golden_stock
 66.9 car_card_menus_replays
 22.7 car_card_menus_names
-87.2 content_menus_own
 55.9 car_card_menus_cards
 58.4 car_card_menus_steps
 25.8 horizon_smooth
@@ -55,7 +54,6 @@
 14.9 track_light_fingerprint_TR
 7.2 car_piece_race_replay
 24.2 net_port_taken
-39.1 content_menus_standard
 39.8 track_menus_best_times
 115.0 fam_build_cd
 7.3 light_drive_setup_game
@@ -434,7 +432,6 @@
 0.1 tri_reverse
 0.1 weather_hooks
 0.1 bnk_cd
-0.1 content_backdrop
 0.1 dash_box
 0.2 drive_skin
 0.2 editor_arc_block
@@ -507,7 +504,6 @@
 0.1 car_repaint
 0.2 card_central
 0.1 config_persist
-0.1 edition_name_box
 0.1 editor_light_strip
 0.1 editor_psd_convert
 0.1 editor_psd_stale
@@ -637,9 +633,7 @@
 0.1 car_texture
 0.2 chase_slope
 0.1 close_boxes
-0.2 content_nav
 0.1 content_rows
-0.2 content_screen
 0.1 controls_plus
 0.1 credits_pages
 0.1 dialog_text
@@ -786,7 +780,6 @@
 0.1 cockpit_lights
 0.1 cockpit_frame_clip
 0.1 colour_row_diff
-0.1 content_preview
 0.1 dash_mask_psd
 0.1 draw_rands
 0.1 effect_scale

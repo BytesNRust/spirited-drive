@@ -7,7 +7,6 @@
 59.05 net_tiles_walk
 56.38 net_quit_host_close
 43.59 host_internet_walk
-43.56 content_menus_own
 42.93 stock_screens_golden_stock
 42.73 net_leave_central_client
 40.99 car_card_menus_replays
@@ -57,7 +56,6 @@
 19.43 lunar_menus_best_times
 19.36 replay_bare_game
 18.84 warrior_mirror_hires
-18.82 content_menus_standard
 18.08 tunnel_pool_lamps_game_AL1_day_in
 17.89 car_lit_all_game_TR1
 17.58 showcase_setup_tile_stock
@@ -325,7 +323,6 @@
 0.03 mod_check
 0.03 exe_tables_load
 0.03 dash_mask
-0.03 content_backdrop
 0.03 config_dat
 0.03 car_shine
 0.03 car_mask
@@ -395,7 +392,6 @@
 0.02 extras_layout
 0.02 extras_focus
 0.02 extras_background
-0.02 edition_name_box
 0.02 edition_ini
 0.02 drive
 0.02 config_name
@@ -707,10 +703,7 @@
 0.01 credits
 0.01 controls_plus
 0.01 control_map
-0.01 content_screen
 0.01 content_rows
-0.01 content_preview
-0.01 content_nav
 0.01 config_dat_cd
 0.01 cone_cells
 0.01 cockpit_lights

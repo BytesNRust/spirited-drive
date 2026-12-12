@@ -1,4 +1,4 @@
-/* A long TNFS_INPUT_SCRIPT is taken whole: a walk of more than 64 steps (content_menus' own part, its way in cut short with ELSE) lost
+/* A long TNFS_INPUT_SCRIPT is taken whole: a walk of more than 64 steps lost
  * its last ones without a word, its closing WAIT among them, and the game ran on until the test's timeout. 99 mouse moves, then a Down:
  * the Down is pressed. A script past the limits (steps or bytes) says so in the log as a bad item, which the walks fail on.
  * Usage: test_script_many [steps | bytes] (none: the long script is taken). */

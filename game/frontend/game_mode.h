@@ -86,9 +86,6 @@ typedef struct GameModeOps {
     /* port (dep59 step 4): the reason Multiplayer cannot be chosen (an edition of the player's own in use, edition_rules.h), NULL when it
      * can; asked at each draw and choice, the selector may have changed the edition. NULL: always open */
     const char *(*network_closed)(void *ctx);
-    /* port (dep59 step 4b, T7): Manage content's CONTENT screen, opened on the selector's choice `shown` (GAME_MODE_CHOICE_* indices: the
-     * modes, then the editions); the choice it closed on, -1 for none. NULL: the later version's banner */
-    int32_t (*manage)(void *ctx, int32_t shown);
     /* port (the reorder): the gallery's yellow arrow, right (1) or left (0), lit or not, with its top left at (x, y), for the selector. NULL:
      * the name between "<" and ">" */
     void (*arrow)(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y);
@@ -113,9 +110,8 @@ typedef struct GameModeState {
 
 /* 004376ac (all registers kept; the language the short 0052b31c): the menu
  * of control/gamemode.qfs, its art's words covered by the port's own rows
- * (L2b, dep59 step 4): Single Player and Multiplayer on top, the selector of
- * the modes and editions under them, "Manage content..." under it, Exit at
- * the bottom right; each row a rect of the pointer, Up / Down moving the
+ * (L2b, dep59 step 4): the selector of the modes and editions on top, then
+ * Single Player, Multiplayer and Exit; each row a rect of the pointer, Up / Down moving the
  * pointer to the next row, Enter, Space or the left button (on a row)
  * choosing once the keys rest (no key, or 0x19 ticks of one other than
  * those); Escape or the right button ask "Exit to system ?". Gives 0 to

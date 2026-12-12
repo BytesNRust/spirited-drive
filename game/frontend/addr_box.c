@@ -25,13 +25,13 @@ typedef struct {
     PadKbInput kb_in;
 } Box;
 
-static void centred(const ContentDialogOps *d, int32_t style, const char *t, int32_t y, int32_t num, int32_t den)
+static void centred(const DialogOps *d, int32_t style, const char *t, int32_t y, int32_t num, int32_t den)
 {
     d->text(d->ctx, style, t, DIALOG_CX - d->text_width(d->ctx, t, num, den) / 2, y, num, den);
 }
 
 /* the field's window: as many cells as fit between the frame's sides */
-static void view_of(const ContentDialogOps *d, AddrEntry *e, char *out, int *col)
+static void view_of(const DialogOps *d, AddrEntry *e, char *out, int *col)
 {
     for (int cols = MAX_COLS; cols >= MIN_COLS; cols--) {
         addr_entry_view(e, cols, out, col);
@@ -42,19 +42,19 @@ static void view_of(const ContentDialogOps *d, AddrEntry *e, char *out, int *col
 /* the pad keyboard on the dialog's own drawing */
 static void kb_panel(void *c, int x, int y, int w, int h)
 {
-    const ContentDialogOps *d = c;
+    const DialogOps *d = c;
     d->panel(d->ctx, x, y, x + w - 1, y + h - 1);
     d->frame(d->ctx, x, y, x + w - 1, y + h - 1, 0);
 }
 static void kb_cell(void *c, int x, int y, int w, int h, const char *glyph, int selected)
 {
-    const ContentDialogOps *d = c;
+    const DialogOps *d = c;
     if (selected) d->frame(d->ctx, x, y, x + w - 1, y + h - 1, 1);
     d->text(d->ctx, (selected ? DIALOG_YELLOW : DIALOG_CREAM) | DIALOG_PLAIN, glyph, x + (w - d->text_width(d->ctx, glyph, 1, 1)) / 2, y + 4, 1, 1);
 }
 static void kb_footer(void *c, const char *t, int cx, int y)
 {
-    const ContentDialogOps *d = c;
+    const DialogOps *d = c;
     /* smooth text (a PLAIN one ignores the size) at 5/6 of the size, smaller still when that is wider than the panel's text room (the small font runs wide) */
     int32_t num = 5;
     const int32_t w = d->text_width(d->ctx, t, 5, 6), room = PADKB_FOOT_MIN_W - 2 * PADKB_PANEL_PAD;
@@ -64,7 +64,7 @@ static void kb_footer(void *c, const char *t, int cx, int y)
 
 static void draw(const AddrBoxOps *o, Box *b)
 {
-    const ContentDialogOps *const d = o->draw;
+    const DialogOps *const d = o->draw;
     char view[MAX_COLS + 2], before[MAX_COLS + 2];
     int col = 0;
     d->backdrop(d->ctx, DIALOG_DARKEN);
