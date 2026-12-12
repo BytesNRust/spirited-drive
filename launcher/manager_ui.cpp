@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "manager_ui.h"
 
+#include "editions_page.h"
 #include "help_marker.h"
 #include "imgui.h"
 #include "text_elided.h"
@@ -84,12 +85,16 @@ void path_line(const char *label, const char *path)
     else ImGui::Text("%snot found", label);
 }
 
-void page(const Manager *m)
+void page(Manager *m)
 {
+    if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
+    m->shown = m->page;
     ImGui::BeginChild("page", ImVec2(0, 0));
     ImGui::TextUnformatted(manager_page_name(m->page));
     ImGui::Separator();
-    if (m->page == PAGE_SETTINGS) {
+    if (m->page == PAGE_EDITIONS) {
+        editions_page(m->model);
+    } else if (m->page == PAGE_SETTINGS) {
         path_line("Player folder: ", m->player_folder);
         path_line("Game: ", m->game);
     } else {

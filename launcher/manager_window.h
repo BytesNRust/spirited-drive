@@ -24,6 +24,8 @@ SDL_Renderer *manager_window_renderer(void);
 
 /* the middle of the widget drawn under `name` in the last frame (ui_probe.h): 1, or 0 when there is none */
 int manager_window_find(const char *name, float *x, float *y);
+/* `text` as typed on the keyboard; it must stay until the events are read */
+void manager_window_type(const char *text);
 /* a mouse's event at x, y: the button pressed (1), let go (-1), or only moved there (0) */
 void manager_window_mouse(float x, float y, int button);
 
