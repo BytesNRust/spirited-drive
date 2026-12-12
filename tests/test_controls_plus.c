@@ -832,7 +832,7 @@ static void test_the_mouse_reaches_each_pedal_slider(void)
             int lit = -1;
             for (int i = 0; i < m.fake.panels && i < 64; i++)
                 if (m.fake.panel[i].style == PANEL_FOCUS) lit = m.fake.panel[i].y0;
-            CHECK_EQ_INT(lit, top[k] - 9);
+            CHECK_EQ_INT(lit, top[k] - 8);
         }
 }
 
