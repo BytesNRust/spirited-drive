@@ -104,6 +104,15 @@ int main(void)
 
     CHECK(strcmp(library_kind_name(LIBRARY_KIND_TRACK), "Track") == 0 && strcmp(library_origin_name(LIBRARY_ORIGIN_CLONE), "Clone") == 0 && strcmp(library_state_name(LIBRARY_STATE_TESTED), "Tested") == 0, "the words");
 
+    /* the recently opened first, in that list's order (a path spelled another way counts too); the rest keep theirs */
+    n = library_scan(g_root, rows, LIBRARY_MAX);
+    char ring[600], hills[600];
+    snprintf(ring, sizeof ring, "%s/tracks/../tracks/ring", g_root);
+    snprintf(hills, sizeof hills, "%s/tracks/hills", g_root);
+    const char *recent[3] = { ring, "/nowhere/else", hills };
+    library_sort_recent(rows, n, recent, 3);
+    CHECK(strcmp(rows[0].id, "ring") == 0 && strcmp(rows[1].id, "hills") == 0 && strcmp(rows[2].id, "coastal") == 0 && strcmp(rows[3].id, "dia-tweak") == 0 && strcmp(rows[4].id, "lap-tweak") == 0,
+          "recent first: %s %s %s %s %s", rows[0].id, rows[1].id, rows[2].id, rows[3].id, rows[4].id);
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", g_root);
     if (system(cmd) != 0) fprintf(stderr, "cleanup failed\n");

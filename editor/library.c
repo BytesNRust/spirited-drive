@@ -129,6 +129,22 @@ static int by_order(const void *a, const void *b)
     return c != 0 ? c : strcmp(x->id, y->id);
 }
 
+void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int count)
+{
+    int placed = 0;
+    for (int i = 0; i < count && placed < n; ++i) {
+        struct stat want, have;
+        if (stat(recent[i], &want) != 0) continue;
+        for (int j = placed; j < n; ++j) {
+            if (stat(rows[j].dir, &have) != 0 || have.st_dev != want.st_dev || have.st_ino != want.st_ino) continue;   /* the same folder, however it is spelled */
+            const LibraryRow row = rows[j];
+            memmove(&rows[placed + 1], &rows[placed], (size_t)(j - placed) * sizeof *rows);
+            rows[placed++] = row;
+            break;
+        }
+    }
+}
+
 /* the row of `dir` under <workspace>/<group>; 0 when it is no project */
 static int make_row(const char *dir, const char *id, int group, LibraryRow *r)
 {
