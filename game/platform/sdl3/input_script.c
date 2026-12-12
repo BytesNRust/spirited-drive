@@ -30,7 +30,7 @@
  * has been read all that time with no gap over SCRIPT_READ_GAP_MS (the menus present only on a change and poll
  * the pointer while they wait, so that is a screen waiting for its input, however slow the build runs; a load
  * presents nothing either, but reads no pointer) or, on a screen that never stills (a movie, a blinking
- * cursor), after SCRIPT_SETTLE_CAP_MS. With TNFS_INPUT_KEYS_APART=1 a key the script has pressed before is pressed again only once the game has read it up (same cap): for a walk whose two presses
+ * cursor), after SCRIPT_SETTLE_CAP_MS (TNFS_INPUT_SETTLE_CAP_MS=N makes it N ms, for a walk through many such screens). With TNFS_INPUT_KEYS_APART=1 a key the script has pressed before is pressed again only once the game has read it up (same cap): for a walk whose two presses
  * must be two on any machine. Not the default: other walks' second ENTER relies on arriving before the next screen is up.
  * TNFS_INPUT_CLICK_HOLD_MS=N holds a CLICK down N ms instead of 100: for a screen that reads the button once a frame, on frames longer than that.
  * TNFS_INPUT_KEY_HOLD_MS=N holds the script's last key down N ms instead of 100: a player who keeps Escape or Enter down through the fade of the screen it leaves.
@@ -77,6 +77,7 @@ static bool keys_apart;   /* TNFS_INPUT_KEYS_APART: a key pressed again only onc
 static SDL_Joystick *script_pad;   /* the script's virtual gamepad (a PAD in the script), opened here to press its buttons */
 static const void *hold_event;   /* the script's last key: TNFS_INPUT_KEY_HOLD_MS holds this one only */
 static uint32_t key_hold_ms = SCRIPT_HOLD_MS;
+static uint32_t settle_cap_ms = SCRIPT_SETTLE_CAP_MS;   /* TNFS_INPUT_SETTLE_CAP_MS: the longest wait for a still screen */
 static uint32_t click_hold_ms = SCRIPT_HOLD_MS;   /* TNFS_INPUT_CLICK_HOLD_MS: how long a CLICK stays down */
 static bool script_shots;   /* a SHOT in the script */
 
@@ -356,6 +357,8 @@ void input_script_load(void)
     key_hold_ms = key_hold != NULL && SDL_atoi(key_hold) > 0 ? (uint32_t)SDL_atoi(key_hold) : SCRIPT_HOLD_MS;
     for (int i = 0; i < script_count; i++)
         if (script[i].scancode > 0) hold_event = &script[i];
+    const char *cap = SDL_getenv("TNFS_INPUT_SETTLE_CAP_MS");
+    settle_cap_ms = cap != NULL && SDL_atoi(cap) > 0 ? (uint32_t)SDL_atoi(cap) : SCRIPT_SETTLE_CAP_MS;
     const char *settle = SDL_getenv("TNFS_INPUT_SETTLE");
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
@@ -437,7 +440,7 @@ static void script_sequence(void)
         const bool still = now - last_present_ms >= settle_ms && now - reading_since_ms >= settle_ms &&
                            (e->scancode != -5 || now - script_last_ms >= settle_ms);
         /* a key no screen reads by its state (the key queue's screens) waits the cap and goes */
-        if (now < due || (((pointer && !still) || same_key_still_down(script_next)) && now < due + SCRIPT_SETTLE_CAP_MS)) return;
+        if (now < due || (((pointer && !still) || same_key_still_down(script_next)) && now < due + settle_cap_ms)) return;
         e->at_ms = now;
         if (e->scancode == -5) shot_take(e, script_next + 1);
         if (e->scancode == -4) {   /* WAIT: from now on (its own line first: it holds the text it waits for) */
