@@ -192,8 +192,10 @@ files: for your own use, do not share" and has `redistributable=0`. `--export-ca
 
 **Drive and In-game photo** (the Drive window, for a project of one of the game's own cars: the eight from Edit tweak, and the traffic and police ones).
 Both run the game (the one Studio found; Locate game if it is not there) on a scratch player folder made for the run (`studio-race-XXXXXX` in the temporary folder,
-Restomod whole, its look keys written out, no extra liveries, removed when the run ends): the player's own folder and the installed game are never touched. The project's masks are
-in front of the game's own (`TNFS_CAR_MASKS=<project>/car_masks`, and `TNFS_DASH_MASKS` for a car you drive); the person's own `TNFS_*` variables are dropped.
+Restomod whole, its look keys written out, no extra liveries, removed when the run ends): the player's own folder and the installed game are never touched. The window's **Drive**, and the
+photos (**In-game photo**, **Sheet** and the dash's) of a car you drive, pack the car's tweak and install it into that folder, so the game takes your masks and textures as a
+player's game would. The photos of a traffic or police car have no tweak: the project's masks are in front of the game's own (`TNFS_CAR_MASKS=<project>/car_masks`).
+The person's own `TNFS_*` variables are dropped.
 **Day** or **Night** (Night is `light_time=night` and `light_effects=1`), and a track from the list (default Rusty Springs, the night reference; Lost Vegas has no
 time of day). **Look**, under the buttons and open (it folds by hand), has Reflections, Car colours, Soft shadow and Texture filter (all on: Restomod's) and the resolution, 1280 x 960
 (render scale 2, the default; 1 on a machine with two logical cores or fewer) or 640 x 480; they are the session's, never saved in the project, and the header's title and the run's summary say what is off

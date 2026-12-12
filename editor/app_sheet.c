@@ -30,8 +30,10 @@ static int build_car(App *a, const ExportCar *car, char *why, size_t cap)
     const RaceTrack *t = car_race_track(a->race_track);
     if (car->kind != EXPORT_DRIVABLE && (t == NULL || !t->stage)) return snprintf(why, cap, "pick a stage track: a circuit has no traffic"), 0;
     sheet_init(&a->sheet, CAR_COLS);
-    sheet_add(&a->sheet, "Day", car, a->car.piece, track_stem(a), 0);
-    sheet_add(&a->sheet, "Night", car, a->car.piece, track_stem(a), 1);
+    RaceLook look;
+    const char *masks_of = app_race_look(a, car, &look);   /* as the in-game photo's: a kit's masks as they are now */
+    sheet_add(&a->sheet, "Day", car, masks_of, track_stem(a), 0);
+    sheet_add(&a->sheet, "Night", car, masks_of, track_stem(a), 1);
     return 1;
 }
 
@@ -72,6 +74,15 @@ static void take(App *a)
     a->sheet_serial++;
 }
 
+/* the photo of one cell: a car you drive goes in as its tweak, installed as a player's game would take it (the in-game photo's way); else the kit's masks */
+static int shoot(App *a, const SheetCell *c, char *why, size_t cap)
+{
+    char zip[APP_PATH + 80];
+    if (a->photo_zip != NULL && a->photo_zip(a, 1, zip, sizeof zip))
+        return car_race_start_photo_tweak(&a->race, a->game, a->export_src.cd, c->car, c->track, c->night, &a->race_look, zip, a->tweak_id, why, cap);
+    return car_race_start_photo(&a->race, a->game, a->export_src.cd, c->project, c->car, c->track, c->night, &a->race_look, why, cap);
+}
+
 int app_sheet_poll(App *a)
 {
     if (!a->sheet_active || car_race_busy(&a->race)) return a->sheet_active;
@@ -86,7 +97,7 @@ int app_sheet_poll(App *a)
         }
         const SheetCell *c = &a->sheet.cell[i];
         char why[APP_MSG];
-        if (car_race_start_photo(&a->race, a->game, a->export_src.cd, c->project, c->car, c->track, c->night, &a->race_look, why, sizeof why)) {
+        if (shoot(a, c, why, sizeof why)) {
             a->sheet_cur = i;
             snprintf(a->status, sizeof a->status, "sheet: photo %d of %d (%s)...", i + 1, a->sheet.count, c->label);
             return 1;
