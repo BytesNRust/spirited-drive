@@ -109,6 +109,18 @@ static void a_long_id(void)
     CHECK(strstr(text("tracks/a-very-long-track-name-of-3-copy/project.ini"), "name=a-very-long-track-name-of-31ch (copy)\n") != NULL);
 }
 
+/* a hand-edited ini that says a key many times: the copy says it once (the rewrite's buffer is sized for that) */
+static void repeated_keys(void)
+{
+    char ini[600] = "id=twice\n";
+    for (int i = 0; i < 40; ++i) strcat(ini, "name=a\n");
+    strcat(ini, "id=twice\nedge=sand\n");
+    put("tracks/twice/project.ini", ini);
+    char made[1024], why[200] = "";
+    CHECK(project_duplicate(at("tracks/twice"), made, sizeof made, why, sizeof why));
+    CHECK(strcmp(text("tracks/twice-copy/project.ini"), "id=twice-copy\nname=a (copy)\nedge=sand\n") == 0);
+}
+
 static void refused(void)
 {
     char made[1024], why[200];
@@ -138,6 +150,7 @@ int main(void)
     a_track();
     a_car_kit();
     a_long_id();
+    repeated_keys();
     refused();
     char rm[640];
     snprintf(rm, sizeof rm, "rm -rf '%s'", root);
