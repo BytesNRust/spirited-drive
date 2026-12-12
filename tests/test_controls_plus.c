@@ -823,20 +823,28 @@ static int filled_to(const PortControls *c, const char *keys_page, RawPad moved,
 }
 
 /* the fill follows the pad inside the dead zone, then what the game gets between the dead zone and the end stop, where it stops */
-/* the fill is where the stick or pedal is, on the marks' scale, up to the end stop: the sensitivity and the curve move the number alone */
-static void test_the_fill_is_where_the_pad_is(void)
+/* the fill follows the pad inside the dead zone, then is what the game gets laid between the dead zone and the end stop */
+static void test_the_fill_moves_as_configured_and_stops_at_the_end_stop(void)
 {
     PortControls c = port_controls_defaults();
     c.deadzone = 20, c.endstop = 80, c.curve = CURVE_ORIGINAL;
     c.pedal[PEDAL_GAS].deadzone = 20, c.pedal[PEDAL_GAS].endstop = 80;
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 32767), 1) - 80) <= 1);   /* at the stop */
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 3277), 1) - 10) <= 1);    /* a drift: seen, inside the dead zone */
+    CHECK(abs(filled_to(&c, NULL, with_axis(0, 32767), 1) - 80) <= 1);
+    CHECK(abs(filled_to(&c, NULL, with_axis(0, 3277), 1) - 10) <= 1);   /* a drift: seen, inside the dead zone */
     CHECK(abs(filled_to(&c, "pedals", with_axis(5, 32767), 0) - 80) <= 1);
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 16384), 1) - 50) <= 1);
-    c.sensitivity = 200, c.curve = CURVE_VERY_SOFT;
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 16384), 1) - 50) <= 1);
-    c.sensitivity = 50, c.deadzone = 0;
-    CHECK(abs(filled_to(&c, NULL, with_axis(0, 16384), 1) - 50) <= 1);
+    c.sensitivity = 200;
+    CHECK(abs(filled_to(&c, NULL, with_axis(0, 16384), 1) - 80) <= 1);   /* half a push is full steer: at the stop */
+    for (int sens = 50; sens <= 200; sens += 75)   /* a full push ends on the end stop's mark, whatever the sensitivity and curve */
+        for (int curve = CURVE_LINEAR; curve <= CURVE_VERY_SOFT; curve++) {
+            c.sensitivity = sens, c.curve = curve;
+            CHECK(abs(filled_to(&c, NULL, with_axis(0, 32767), 1) - 80) <= 1);
+        }
+    c.sensitivity = 100, c.curve = CURVE_ORIGINAL;   /* a part push moves with them */
+    const int plain = filled_to(&c, NULL, with_axis(0, 16384), 1);
+    c.sensitivity = 50;
+    CHECK(filled_to(&c, NULL, with_axis(0, 16384), 1) < plain);
+    c.sensitivity = 100, c.curve = CURVE_VERY_SOFT;
+    CHECK(filled_to(&c, NULL, with_axis(0, 16384), 1) < plain);
 }
 
 /* the two pedals are apart */
@@ -2183,7 +2191,7 @@ int main(void)
     test_the_bars_show_travel_dead_zone_and_end_stop();
     test_full_lock_reads_one_hundred();
     test_the_input_test_looks_like_the_audio_sliders();
-    test_the_fill_is_where_the_pad_is();
+    test_the_fill_moves_as_configured_and_stops_at_the_end_stop();
     test_the_screen_stays_after_the_feedback_test();
     test_the_screen_stays_after_a_capture_timed_out();
     test_the_page_indicator_advances();

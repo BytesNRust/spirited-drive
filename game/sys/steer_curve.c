@@ -90,5 +90,6 @@ int steer_curve(int s, int linearity)
         const double d = fabs(analog_steer_target(far) - want);
         if (d < gap) gap = d, best = far;
     }
+    if (best == LAST) return s < 0 ? STICK_MIN : STICK_MAX;   /* the full lock is the stick's end, not the least push that reaches it: the screens read 100 % */
     return steer_curve_push(s < 0 ? -best : best);
 }

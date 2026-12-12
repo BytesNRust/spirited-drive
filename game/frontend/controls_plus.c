@@ -588,11 +588,12 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
 }
 
-/* how far along its slider (0..100) a bar is filled: where the stick or pedal is, up to the end stop, on the marks' scale; what the game gets is the number beside it */
-static int filled(int travel, int end)
+/* how far along its slider (0..100) a bar is filled: with the pad inside the dead zone, where the pad is; past it, what the game gets (out) laid between the dead zone and the end stop, where it stops */
+static int filled(int travel, int out, int dead, int end)
 {
-    travel = abs(travel);
-    return travel < end ? travel : end;
+    travel = abs(travel), out = abs(out);
+    if (out == 0) return travel < dead ? travel : dead;
+    return dead + out * (end - dead) / 100;
 }
 
 /* the input test: its title, and a slider for the steering (filled from the centre) or one each for the pedals, as the Audio screen's */
@@ -617,7 +618,7 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
         const int pedal = b == BAR_BRAKE ? PEDAL_BRAKE : PEDAL_GAS;
         const int dead = tune_value(c, b == BAR_STEER ? TUNE_DEADZONE : pedal == PEDAL_GAS ? TUNE_GAS_DEADZONE : TUNE_BRAKE_DEADZONE);
         const int end = tune_value(c, b == BAR_STEER ? TUNE_ENDSTOP : pedal == PEDAL_GAS ? TUNE_GAS_ENDSTOP : TUNE_BRAKE_ENDSTOP);
-        const int at = filled(r->travel[b], end);
+        const int at = filled(r->travel[b], r->bar[b], dead, end);
         if (b == BAR_STEER) {
             const int left = (r->bar[b] != 0 ? r->bar[b] : r->travel[b]) < 0;
             if (at > 0) o->plus_panel(o->ctx, rgb, left ? mid - at * half / 100 : mid, y, left ? mid : mid + at * half / 100, bottom, PANEL_FILL);
