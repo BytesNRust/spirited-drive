@@ -78,4 +78,24 @@ grep -q "ui-rect:wizard_create: no such widget drawn" "$work/log" || fail "Cance
 TNFS_STUDIO_PREFS="$work/prefs-nows" "$editor" --user "$work/u-nows" --frames 6 --steps ui-click:origin_new,patience:10,ui-rect:wizard_workspace >"$work/log" 2>&1 || fail "New project with no workspace offers none: $(tail -3 "$work/log")"
 TNFS_STUDIO_PREFS="$work/prefs-nows" "$editor" --user "$work/u-nows" --frames 6 --steps ui-click:door_tweak,patience:10,ui-rect:tweak_workspace >"$work/log" 2>&1 || fail "Retouch with no workspace offers none: $(tail -3 "$work/log")"
 
+# a car with a card picture shows it in its row; a project with none, or with a file that is no picture, is a row without one
+thumbs="$work/thumb-ws"
+mkdir -p "$thumbs/cars/painted" "$thumbs/cars/plain" "$thumbs/cars/broken"
+for car in painted plain broken; do printf 'name=%s\n' "$car" >"$thumbs/cars/$car/mod.ini"; done
+python3 -I - "$thumbs/cars/painted/card.png" <<'PY'
+import struct, sys, zlib
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+w, h = 309, 166
+rows = b"".join(b"\0" + bytes((200, 40, 40, 255)) * w for _ in range(h))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+PY
+printf 'not a picture\n' >"$thumbs/cars/broken/card.png"
+thumb() { "$editor" --user "$work/u-thumb" --workspace "$thumbs" --frames 6 --steps "ui-rect:$1" >"$work/log" 2>&1; }
+thumb library_thumb_painted || fail "no picture in the row of a car with a card: $(tail -3 "$work/log")"
+for car in plain broken; do
+    thumb "library_row_$car" || fail "$car: no row: $(tail -3 "$work/log")"
+    thumb "library_thumb_$car" && fail "$car: a picture in its row"
+    grep -q "ui-rect:library_thumb_$car: no such widget drawn" "$work/log" || fail "$car: the run did not end at the missing picture: $(tail -3 "$work/log")"
+done
+
 exit $failures

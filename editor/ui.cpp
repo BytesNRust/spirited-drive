@@ -725,7 +725,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (panel_open(PANEL_LOG)) log_panel(a);
         }
     } else {
-        start_screen(a);
+        start_screen(a, ren);
     }
     if (reset) {
         uncollapse_panels(a);
