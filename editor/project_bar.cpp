@@ -141,7 +141,9 @@ void project_bar_draw(App *a)
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                     if (!car_check) ImGui::SetTooltip("What Check found: click to see it in Problems");
                     else if (busy) ImGui::SetTooltip("The car is being built or checked");
-                    else ImGui::SetTooltip("Check this project (the kit: model, wheels, masks; the tweak: make it again and look for what is wrong, no game needed); the findings are in Problems. Click to check again");
+                    else if (app_car_is_kit(a) && app_tweak_active(a)) ImGui::SetTooltip("Check this project (model, wheels, masks) and its tweak (make it again and look for what is wrong, no game needed); the findings are in Problems. Click to check again");
+                    else if (app_tweak_active(a)) ImGui::SetTooltip("Check the tweak: make it again and look for what is wrong (no game needed); the findings are in Problems. Click to check again");
+                    else ImGui::SetTooltip("Check this project (model, wheels, masks); the findings are in Problems. Click to check again");
                 }
             }
             ImGui::TextDisabled("|");
