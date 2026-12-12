@@ -18,8 +18,6 @@ extern "C" {
 #include "interact.h"
 }
 #include "help_marker.h"
-#include "new_car_popup.h"
-#include "export_track_popup.h"
 #include "perf.h"
 #include "physics_popup.h"
 #include "panels.h"

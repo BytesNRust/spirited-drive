@@ -19,8 +19,7 @@ extern "C" {
 #include "interact.h"
 }
 #include "help_marker.h"
-#include "new_car_popup.h"
-#include "export_track_popup.h"
+#include "wizard_popup.h"
 #include "perf.h"
 #include "physics_popup.h"
 #include "panels.h"
@@ -739,10 +738,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         (ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Right)))
         ImGui::SaveIniSettingsToDisk(g_ini);   // something in the layout changed (a drag of a panel, of a table's column border): written now that the mouse is let go, never every frame
     confirm_popup(a);
-    new_track_popup(a);
     drive_dialog(a);
-    new_car_popup(a);
-    export_track_popup(a);
+    wizard_popup(a);
     physics_popup(a);
     settings_popup(a);
     open_error_popup(a);

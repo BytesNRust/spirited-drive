@@ -1,0 +1,191 @@
+// See wizard_popup.h.
+#include "wizard_popup.h"
+
+extern "C" {
+#include "formats/car_piece.h"
+#include "original_track.h"
+#include "original_track_trace.h"
+}
+#include "formats/mod_ini.h"
+#include "help_marker.h"
+#include "imgui.h"
+#include "panels.h"
+#include "ui_probe.h"
+
+#include <stdio.h>
+
+namespace {
+
+const ImVec4 BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f), WARN_TEXT(0.95f, 0.78f, 0.35f, 1.0f);
+
+char g_why[OT_STEMS][160];   // why an original track cannot be a base ("" when it can), worked out when the window comes up
+
+void base_label(int type, int base, char *out, size_t cap)
+{
+    if (type == WIZARD_CAR) {
+        const char *word = car_piece_word_of_model(base);
+        snprintf(out, cap, "%s", word != nullptr ? word : "");
+    } else if (base == 0) {
+        snprintf(out, cap, "An empty track");
+    } else {
+        const char *stem = original_track_stem(base - 1);
+        snprintf(out, cap, "The road of %s", stem != nullptr ? stem : "");
+    }
+}
+
+// the originals a new project of this type can start as
+void originals_tab(App *a)
+{
+    Wizard *w = &a->wizard;
+    char label[64];
+    base_label(w->type, w->base[w->type], label, sizeof label);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Start as");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(220.0f);
+    if (ImGui::BeginCombo("##base", label)) {
+        for (int b = 0; b < wizard_bases(w->type); ++b) {
+            const char *why = w->type == WIZARD_TRACK && b > 0 ? g_why[b - 1] : "";
+            base_label(w->type, b, label, sizeof label);
+            ImGui::BeginDisabled(why[0] != '\0');
+            if (ImGui::Selectable(label, b == w->base[w->type])) w->base[w->type] = b;
+            char probe[32];
+            snprintf(probe, sizeof probe, "wizard_base_%d", b);
+            ui_probe(probe);
+            ImGui::EndDisabled();
+            if (why[0] != '\0' && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", why);
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("wizard_base");
+    ImGui::SameLine();
+    help_marker(w->type == WIZARD_CAR ? "The new car starts as a copy of this car: its model, specs (handling), sound, dash and masks. Change them afterwards in the car's windows."
+                                      : "An empty track, or a new one that follows a CD track's road: its bends, hills, width and banking, to a few centimetres. Its scenery, terrain and textures "
+                                        "are Studio's own generic ones, and the CD's light and masks stay with the original track. Tracks of more than 599 segments (the long ones) cannot be made.");
+}
+
+void base_tabs(App *a)
+{
+    if (!ImGui::BeginTabBar("##bases")) return;
+    if (ImGui::BeginTabItem("Originals")) {
+        originals_tab(a);
+        ImGui::EndTabItem();
+    }
+    ImGui::BeginDisabled();   // Clone (M6) and Import (M7) bring these two
+    if (ImGui::BeginTabItem("My projects")) ImGui::EndTabItem();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a copy of one of your own projects");
+    if (ImGui::BeginTabItem("Importable sources")) ImGui::EndTabItem();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: add a source in Settings");
+    ImGui::EndDisabled();
+    ImGui::EndTabBar();
+}
+
+void name_rows(Wizard *w)
+{
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Name");
+    ImGui::SameLine();
+    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+    if (ImGui::InputText("##name", w->name, sizeof w->name) && !w->id_typed) workspace_id_from_name(w->name, w->id, sizeof w->id, MOD_INI_ID_MAX);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Id  ");
+    ImGui::SameLine();
+    if (ImGui::InputText("##id", w->id, sizeof w->id)) w->id_typed = 1;
+    ImGui::SameLine();
+    help_marker(w->type == WIZARD_CAR ? "The id is the car's folder in the workspace's cars/. It is made from the name; type over it to choose another."
+                                      : "The id is the track's folder in the workspace's tracks/. It is made from the name; type over it to choose another.");
+}
+
+const char *error_of(const App *a, WizardAct act)
+{
+    return act == WIZARD_NEW_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : a->new_track_error;
+}
+
+// runs the creator of the choices made; 1 when the window is done (the creator opens the project, which may replace all of *a)
+int create_project(App *a, const WizardCreate &c)
+{
+    const Wizard w = a->wizard;   // a copy: opening the project made starts the App's state again
+    if (c.act == WIZARD_NEW_CAR) return app_new_car_named(a, w.name, w.id, car_piece_word_of_model(c.index));
+    if (c.act == WIZARD_TRACK_FROM_ORIGINAL) return app_export_original_track(a, original_track_stem(c.index), w.name, w.id);
+    if (c.act != WIZARD_NEW_TRACK) return 0;
+    if (a->workspace[0] != '\0') return app_new_track_named(a, w.name, w.id);
+    app_ask(a, APP_ACT_NEW, "");   // no workspace: the folder is asked for
+    return 1;
+}
+
+void new_project_popup(App *a)
+{
+    static const char *const NAME = "New project";
+    const bool want = a->wizard.open != 0 && a->confirm == APP_ACT_NONE && a->open_error[0] == '\0';
+    if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (!want) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    Wizard *w = &a->wizard;
+    if (ImGui::IsWindowAppearing())
+        for (int i = 0; i < OT_STEMS; ++i)
+            if (original_track_exportable(a->export_src.cd, original_track_stem(i), g_why[i], sizeof g_why[i])) g_why[i][0] = '\0';
+    if (ImGui::RadioButton("Car", w->type == WIZARD_CAR)) w->type = WIZARD_CAR;
+    ui_probe("wizard_car");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Track", w->type == WIZARD_TRACK)) w->type = WIZARD_TRACK;
+    ui_probe("wizard_track");
+    ImGui::SameLine();
+    help_marker("A new car or track of your own, which appears beside the game's. To change one of the game's own instead (it replaces the original), use Retouch an original.");
+    base_tabs(a);
+    const WizardCreate c = wizard_create(w);
+    const bool folder_asked = c.act == WIZARD_NEW_TRACK && a->workspace[0] == '\0';
+    const bool blocked = c.act == WIZARD_NOTHING || (a->workspace[0] == '\0' && !folder_asked);
+    if (!folder_asked) name_rows(w);
+    if (a->workspace[0] == '\0') ImGui::TextColored(WARN_TEXT, folder_asked ? "No workspace: Create asks for the track's folder." : "Choose a workspace first: File > Workspace.");
+    if (error_of(a, c.act)[0] != '\0') ImGui::TextColored(BAD_TEXT, "%s", error_of(a, c.act));
+    ImGui::Spacing();
+    ImGui::BeginDisabled(blocked);
+    bool create = ImGui::Button("Create");
+    ui_probe("wizard_create");
+    ImGui::EndDisabled();
+    if (!blocked && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) create = true;
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    ui_probe("wizard_cancel");
+    if (create && create_project(a, c)) a->wizard.open = 0;
+    if (cancel) a->wizard.open = 0;
+    if (!a->wizard.open) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+// Retouch: Edit tweak's list, as it is, in the wizard's window
+void retouch_popup(App *a)
+{
+    static const char *const NAME = "Retouch an original";
+    const bool want = a->tweak_list != 0 && a->kind == APP_KIND_NONE && !a->wizard.open && !a->settings_dialog && a->confirm == APP_ACT_NONE && a->open_error[0] == '\0';
+    if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    const ImVec2 room = ImGui::GetMainViewport()->WorkSize;
+    ImGui::SetNextWindowSize(ImVec2(room.x < 880.0f ? room.x - 40.0f : 840.0f, room.y - 40.0f), ImGuiCond_Appearing);
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_NoSavedSettings)) return;
+    if (!want) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    if (!a->data_dir_ok) first_run_row(a);   // the list needs the game's files
+    tweak_list_view(a, ImGui::GetContentRegionAvail().x);
+    if (a->status[0] != '\0') {
+        ImGui::Dummy(ImVec2(0, 10));
+        ImGui::TextWrapped("%s", a->status);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) a->tweak_list = 0, a->tweak_pick = -1;
+    if (a->tweak_list == 0) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+}   // namespace
+
+void wizard_popup(App *a)
+{
+    new_project_popup(a);
+    retouch_popup(a);
+}
