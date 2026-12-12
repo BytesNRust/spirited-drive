@@ -134,6 +134,7 @@ the Tracks room. Started with no folder given it shows the **main menu**, the Li
 under them **My projects**, the table of the workspace's cars, tracks and tweaks (Name, Kind, Origin, State) with a filter and a search box; the last opened come first. A click on a row offers **Open** and **Delete...**: Delete asks, then moves the project's folder to the system's trash (nothing is removed for good; a folder on another disk is left alone). Without a workspace the **Recent** projects (up to eight; a folder that is gone is greyed) are shown instead. A start never reopens a project by itself.
 **New project** is one window for every new car and track: **Car** or **Track**, what it **Starts as** (for a car one of the game's eight; for a track an empty one or the road of a CD track), its **Name** and **Id**, and **Create**.
 The **My projects** and **Importable sources** tabs are greyed: they come later. **Retouch an original...** opens a window with the list of the game's cars and tracks (Escape or **Main menu** closes it).
+A car or track folder anywhere on disk is opened with **File > Open car...** or **Open track...** on the main menu.
 Each kind keeps its own docked layout
 in the layout file.
 
