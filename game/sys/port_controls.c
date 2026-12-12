@@ -39,7 +39,7 @@ const char *port_controls_key_name(PortKey key) { return key >= 0 && key < PKEY_
 
 PortControls port_controls_defaults(void)
 {
-    PortControls c = { .deadzone = 0, .sensitivity = 100, .curve = CURVE_AUTO, .speedsteer = 0, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100,
+    PortControls c = { .deadzone = 0, .sensitivity = 100, .curve = CURVE_AUTO, .speedsteer = 0, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100, .ffb_road = 100, .ffb_impacts = 100,
                      .pedal = { { 0, 100, 100, 0 }, { 0, 100, 100, 0 } } };
     c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, PAD_AXIS_LEFTX, 0, 0 };   /* the left stick's two halves: the same steering as its whole axis */
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, PAD_AXIS_LEFTX, 0, 0 };
@@ -206,6 +206,8 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
     else if (strcmp(key, "endstop") == 0) apply_number(&c->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
     else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
+    else if (strcmp(key, "ffb_road") == 0) apply_number(&c->ffb_road, value, 0, STRENGTH_MAX);
+    else if (strcmp(key, "ffb_impacts") == 0) apply_number(&c->ffb_impacts, value, 0, STRENGTH_MAX);
 }
 
 /* a whole axis's two halves, one for each side of the steering: the axis, its rest and its inversion kept */
@@ -340,10 +342,10 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
         if (m < 0 || (size_t)m >= size - used) return 0;
         used += (size_t)m;
     }
-    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\ncurve=%d\nspeedsteer=%d\nffb_strength=%d\nrumble_strength=%d\n",
+    const int n = snprintf(out + used, size - used, "%sdeadzone=%d\nsensitivity=%d\nendstop=%d\ncurve=%d\nspeedsteer=%d\nffb_strength=%d\nrumble_strength=%d\nffb_road=%d\nffb_impacts=%d\n",
                            c->custom ? "" : "custom=0\n", c->deadzone, c->sensitivity, c->endstop >= ENDSTOP_MIN && c->endstop <= ENDSTOP_MAX ? c->endstop : ENDSTOP_MAX,
                            c->curve >= CURVE_AUTO && c->curve < CURVE_COUNT ? c->curve : CURVE_AUTO,
-                           c->speedsteer >= 0 && c->speedsteer <= PERCENT_MAX ? c->speedsteer : 0, c->ffb_strength, c->rumble_strength);
+                           c->speedsteer >= 0 && c->speedsteer <= PERCENT_MAX ? c->speedsteer : 0, c->ffb_strength, c->rumble_strength, c->ffb_road, c->ffb_impacts);
     if (n < 0 || (size_t)n >= size - used) return 0;
     used += (size_t)n;
     for (int k = 0; k < PEDAL_COUNT; k++) {

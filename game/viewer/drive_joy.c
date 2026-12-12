@@ -275,7 +275,9 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
     }
     if (step == 0 && !platform_forces_open(start.found ? start.device : 0)) return 0;
     const PortControls saved = platform_controls_get();
-    platform_controls_set(c);
+    PortControls push = *c;
+    push.ffb_impacts = FULL;   /* the push tries the strength, whatever the kicks are set to */
+    platform_controls_set(&push);
     platform_forces_jolt(FULL, step == 0 ? RIGHT_DEGREES : LEFT_DEGREES, PUSH_MS);
     platform_controls_set(&saved);
     return 1;

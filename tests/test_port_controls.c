@@ -65,6 +65,8 @@ static void check_same(const PortControls *a, const PortControls *b)
     }
     CHECK_EQ_INT(a->ffb_strength, b->ffb_strength);
     CHECK_EQ_INT(a->rumble_strength, b->rumble_strength);
+    CHECK_EQ_INT(a->ffb_road, b->ffb_road);
+    CHECK_EQ_INT(a->ffb_impacts, b->ffb_impacts);
 }
 
 static void check_source(ControlSource s, SourceKind kind, int index)
@@ -116,6 +118,7 @@ static void test_round_trip(void)
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
     c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.curve = CURVE_SOFT, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
+    c.ffb_road = 60, c.ffb_impacts = 20;
     c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
     c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
@@ -137,6 +140,12 @@ static void test_rumble_strength_in_the_file(void)
     const char *none = "deadzone=10\n";
     c = port_controls_parse(none, strlen(none));
     CHECK_EQ_INT(c.rumble_strength, 100);
+    CHECK_EQ_INT(c.ffb_road, 100);   /* a file from before the two effect groups: both in full */
+    CHECK_EQ_INT(c.ffb_impacts, 100);
+    const char *groups = "ffb_road=101\nffb_impacts=0\n";
+    c = port_controls_parse(groups, strlen(groups));
+    CHECK_EQ_INT(c.ffb_road, 100);
+    CHECK_EQ_INT(c.ffb_impacts, 0);
     const char *wild = "rumble_strength=300\n";
     c = port_controls_parse(wild, strlen(wild));
     CHECK_EQ_INT(c.rumble_strength, 100);
