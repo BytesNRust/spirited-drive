@@ -126,12 +126,12 @@ key() { printf '300:%s,%s' "$1" "$(wait_for "gallery=$2")"; }   # a key, and the
 
 part_cards() {
     # one session: car 16 and its card, car 16 as the rival and its card, its gallery (Red, then stripes), Done, Cancel
-    # the SETUP panel (Enter on the tile): Color's row steps to Red, Skin's to the stripes, Done closes the panel keeping them; again, Color one back and Escape puts Red back; then the
+    # the SETUP panel (Enter on the tile): Color's row steps to Red, Skin's to the stripes, Done closes the panel keeping them; again, a click between Done and Cancel does nothing, Color one back and Escape puts Red back; then the
     # tiles' and the bottom row's items: History, Previous, Next, Done
     gallery="$(click 180 200),$(wait_for screen=added_gallery),$(shot g0),300:ENTER,$(wait_for 'gallery=0 0 0'),$(shot g1a),$(key RIGHT '0 0 1'),$(shot g1b)"
     gallery="$gallery,$(key DOWN '0 0 1'),$(key RIGHT '0 1 1'),$(shot g2),$(key UP '0 1 1'),$(key UP '0 1 1'),300:ENTER,$(wait_for 'gallery=0 1 1'),$(shot g3)"
     # opened again: Color one back, then Escape (Cancel) puts Red back
-    gallery="$gallery,300:ENTER,$(wait_for 'gallery=0 1 1'),$(key LEFT '0 1 0'),$(key ESC '0 1 1'),$(key DOWN '7 1 1'),$(key DOWN '6 1 1'),$(key DOWN '2 1 1'),$(key DOWN '3 1 1')"
+    gallery="$gallery,300:ENTER,$(wait_for 'gallery=0 1 1'),$(click 320 283),$(key LEFT '0 1 0'),$(key ESC '0 1 1'),$(key DOWN '7 1 1'),$(key DOWN '6 1 1'),$(key DOWN '2 1 1'),$(key DOWN '3 1 1')"
     gallery="$gallery,$(key DOWN '4 1 1'),300:ENTER,$(wait_for car=16),$(click 571 453),$(wait_for screen=game_mode)"
     user_in restomod
     extra="TNFS_INPUT_KEYS_APART=1" walk "$piece" "$to_central,$car_16,$(shot a),$rival_16,$(shot r16),$gallery" || fail "Restomod: car 16, its rival card, its gallery, Done and Cancel"

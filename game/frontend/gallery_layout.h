@@ -97,6 +97,8 @@ int gallery_setup_row_at(int y);
 int gallery_setup_hit(int x, int y, int *step);
 /* the middle of the foot's button (GALLERY_SETUP_DONE or _CANCEL) on the screen */
 int gallery_setup_foot_x(int button);
+/* (x, y) is on the panel, rows or not: a click there that means nothing does nothing, one outside closes it */
+int gallery_setup_inside(int x, int y);
 /* the row `step` (1 down, -1 up) from `row` among the rows set in `on` (bit k row k) and the foot, which Down enters on Done */
 int gallery_setup_next(int row, int step, unsigned on);
 

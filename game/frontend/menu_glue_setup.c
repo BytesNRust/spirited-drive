@@ -448,7 +448,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
                 int x, y, step;
                 pointer_position(&x, &y);
                 const int row = panel_hit(x, y, &step);
-                if (row < 0) close = 1;
+                if (row < 0) close = !gallery_setup_inside(x, y);
                 else if (row >= GALLERY_SETUP_ROWS) close = 1, keep = row == GALLERY_SETUP_DONE;
                 else {
                     if (row_on(&p, row)) p.row = row, changed = 1;

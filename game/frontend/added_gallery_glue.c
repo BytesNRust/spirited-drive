@@ -335,7 +335,7 @@ static int click_key(GalleryState *s)
     pointer_position(&x, &y);
     if (s->setup) {
         const int row = gallery_setup_hit(x, y, &step);
-        if (row < 0) return GALLERY_KEY_ESCAPE;
+        if (row < 0) return gallery_setup_inside(x, y) ? 0 : GALLERY_KEY_ESCAPE;
         s->row = row;
         if (row >= SETUP_ROWS) return GALLERY_KEY_ENTER;   /* Done, Cancel */
         return step < 0 ? GALLERY_KEY_LEFT : step > 0 ? GALLERY_KEY_RIGHT : 0;

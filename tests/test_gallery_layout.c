@@ -331,6 +331,13 @@ static void test_setup_foot(void)
     CHECK_EQ_INT(step, 0);
     CHECK_EQ_INT(gallery_setup_hit(gallery_setup_foot_x(GALLERY_SETUP_CANCEL), y, &step), GALLERY_SETUP_CANCEL);
     CHECK_EQ_INT(gallery_setup_hit(GL_SETUP_X + GL_SETUP_LABEL_X, y, &step), -1);
+    /* between the buttons and on the title: no row, yet inside, so a click there is no way out */
+    CHECK_EQ_INT(gallery_setup_hit(GL_SETUP_X + GL_SETUP_W / 2, y, &step), -1);
+    CHECK(gallery_setup_inside(GL_SETUP_X + GL_SETUP_W / 2, y));
+    CHECK(gallery_setup_inside(GL_SETUP_X, GL_SETUP_Y));
+    CHECK(gallery_setup_inside(GL_SETUP_X + GL_SETUP_W - 1, GL_SETUP_Y + GL_SETUP_H - 1));
+    CHECK(!gallery_setup_inside(GL_SETUP_X - 1, y));
+    CHECK(!gallery_setup_inside(GL_SETUP_X, GL_SETUP_Y + GL_SETUP_H));
     CHECK_EQ_INT(gallery_setup_next(0, 1, 0x1f), 1);
     CHECK_EQ_INT(gallery_setup_next(4, 1, 0x1f), GALLERY_SETUP_DONE);
     CHECK_EQ_INT(gallery_setup_next(GALLERY_SETUP_CANCEL, 1, 0x1f), 0);
