@@ -17,7 +17,7 @@
 #ifndef TNFS_CONTENT_NAV_H
 #define TNFS_CONTENT_NAV_H
 
-#include "game/frontend/content_rows.h"
+#include "game/sys/content_rows.h"
 
 enum {
     CONTENT_TITLE_X = 8, CONTENT_TITLE_Y = 56,   /* the font's title line the CD-letter titles use (title_art.h TITLE_ART_FONT_X / _Y): its letters then stand at x 9, rows 66-83 */
