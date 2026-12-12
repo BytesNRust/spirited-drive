@@ -2,6 +2,7 @@
  * shown; the zips are written only from there: build/<id>-<version>.zip to share (format2.h) and build/<id>.zip for Install and Drive,
  * and none while the CD lacks one of those files. The CD's hashes are kept in <kit>/studio/cd_hashes.ini. */
 #include "app.h"
+#include "library.h"
 
 #include "format2.h"
 
@@ -17,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 enum { WARRIOR_SLOT = 8 };
 
@@ -166,5 +168,6 @@ int app_zip_write(App *a)
     const int ok = write_shared(a, why, sizeof why);
     app_zip_close(a);
     if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
+    library_packed_save(a->car.root, a->zip_shared, (long)time(NULL));
     return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
 }

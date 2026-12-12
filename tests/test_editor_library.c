@@ -102,6 +102,19 @@ int main(void)
     write_file("cars/coastal/build/coastal.zip", "other bytes");
     CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "a new build was not driven: back to Valid");
 
+    /* Packed: the zip made to share is still what the project holds; a later Check (the build after Write zip runs one) keeps the record */
+    age("cars/coastal/mod.ini", 1000), age("cars/coastal/body.txt", 1000), age("cars/coastal", 1000), age("cars/coastal/build", 1000);
+    CHECK(!library_packed_save(c->dir, "coastal-1.0.zip", 2500), "no zip, nothing to record");
+    write_file("cars/coastal/build/coastal-1.0.zip", "shared bytes");
+    CHECK(library_packed_save(c->dir, "coastal-1.0.zip", 2500) && library_state(c->dir) == LIBRARY_STATE_PACKED, "packed: %s", library_state_name(library_state(c->dir)));
+    CHECK(library_check_save(c->dir, 0, 3000) && library_state(c->dir) == LIBRARY_STATE_PACKED, "a later Check keeps Packed");
+    age("cars/coastal/body.txt", 2600);
+    CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "a file changed after the zip was made: not Packed");
+    age("cars/coastal/body.txt", 1000);
+    write_file("cars/coastal/build/coastal-1.0.zip", "other shared bytes");
+    CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "another zip under that name: not Packed");
+    CHECK(strcmp(library_state_name(LIBRARY_STATE_PACKED), "Packed") == 0, "the word");
+
     CHECK(strcmp(library_kind_name(LIBRARY_KIND_TRACK), "Track") == 0 && strcmp(library_origin_name(LIBRARY_ORIGIN_CLONE), "Clone") == 0 && strcmp(library_state_name(LIBRARY_STATE_TESTED), "Tested") == 0, "the words");
 
     /* the recently opened first, in that list's order (a path spelled another way counts too); the rest keep theirs */

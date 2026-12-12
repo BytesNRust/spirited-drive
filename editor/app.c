@@ -795,6 +795,14 @@ int app_build(App *a)
     return 1;
 }
 
+int app_track_zip(App *a)
+{
+    if (!app_build(a)) return 0;
+    const char *slash = strrchr(a->zip, '/');
+    library_packed_save(a->dir, slash != NULL ? slash + 1 : a->zip, (long)time(NULL));
+    return 1;
+}
+
 static int game_missing_status(App *a, const char *what)
 {
     snprintf(a->status, sizeof a->status, "%sthe game was not found: copy Spirited Drive and Spirited Drive Studio to Applications, pick it with Locate game, or start the editor with --game PATH (looked at %s)",

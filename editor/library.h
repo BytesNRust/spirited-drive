@@ -1,7 +1,8 @@
 /* The Library's data (Studio M2, notes/studio-m2-plan-2026-12-12.md): one row per project of the workspace (cars/, tracks/, tweaks/): its kind, name, origin and state, read from the
  * project's own files without opening it. Pure C; no window, no format change. Origin (glossary): Retouch = a tweak of an original (replaces it), Clone = a copy of an original that
  * sits beside it (a car made from one of the eight, a track made from an original's road, which studio/origin.ini says), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
- * changed since: <project>/studio/check.ini, Studio's own file, never in the zip), Tested (drive_state.h's state.ini holds the hash of the zip in build/). */
+ * changed since: <project>/studio/check.ini, Studio's own file, never in the zip), Tested (drive_state.h's state.ini holds the hash of the zip in build/),
+ * Packed (check.ini holds the hash of the zip last made to share, still there and newer than every file of the project). */
 #ifndef TNFS_EDITOR_LIBRARY_H
 #define TNFS_EDITOR_LIBRARY_H
 
@@ -9,7 +10,7 @@
 
 enum { LIBRARY_KIND_CAR = 0, LIBRARY_KIND_TRACK = 1 };
 enum { LIBRARY_ORIGIN_NEW = 0, LIBRARY_ORIGIN_RETOUCH, LIBRARY_ORIGIN_CLONE };
-enum { LIBRARY_STATE_DRAFT = 0, LIBRARY_STATE_VALID, LIBRARY_STATE_TESTED };
+enum { LIBRARY_STATE_DRAFT = 0, LIBRARY_STATE_VALID, LIBRARY_STATE_TESTED, LIBRARY_STATE_PACKED };
 enum { LIBRARY_NAME = 96, LIBRARY_PATH = 1024, LIBRARY_MAX = 256 };
 
 typedef struct {
@@ -30,6 +31,9 @@ void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int
 
 /* Records the result of a Check (`problems` found, now): <dir>/studio/check.ini. 1 when written. */
 int library_check_save(const char *dir, int problems, long now);
+
+/* Records that the zip `zip` (a file of <dir>/build/) was made to share, now: the Library says Packed while that file is the same and no file of the project is newer. 1 when written. */
+int library_packed_save(const char *dir, const char *zip, long now);
 
 /* Records that a track project was made as a copy of an original's road (<dir>/studio/origin.ini, `base` the original's stem): the Library calls it a Clone. Nothing else says so: a track made
  * from an original and one made empty are the same files. 1 when written. */

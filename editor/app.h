@@ -472,6 +472,7 @@ int app_tweak_open_car(App *a, int index);
 int app_tweak_open_track(App *a, int index);
 int app_tweak_active(const App *a);               /* what is open is one of the game's own cars or tracks: the Tweak panel is for it */
 int app_tweak_refresh(App *a);                    /* the tweak made again from the project, its fingerprints kept, its status read: 1 when a->tweak_st is it */
+int app_tweak_zip(App *a);                        /* Deliver > Zip of the tweak: app_tweak_pack, and the Library records the zip (Packed) */
 int app_tweak_pack(App *a);                       /* the zip of what differs from the game, <tweak>/build/<id>.zip; the status says what went in or why not */
 /* Test drive (not the In-game photo): the open original car with its tweak packed and installed into the scratch player folder, so the game takes it as a player's game would; any other run is app_race(a, 0) */
 int app_race_drive(App *a);
@@ -683,6 +684,7 @@ void app_photos_dir(const App *a, char *out, size_t cap);
 /* 1 when the car's folder has a file called `name` */
 int app_photo_file_ok(const App *a, const char *name);
 int app_build(App *a);
+int app_track_zip(App *a);                        /* Deliver > Zip of a track: app_build, and the Library records the zip (Packed) */
 /* a kit's build/piece made again in the build's thread, without the zip (app_car_build_poll tells its end) */
 int app_build_files(App *a);
 /* Deliver > Zip of a kit car (app_zip.c): the files are built, then the table of where each comes from is up (APP_ZIP_ASKING) until it is written or closed */

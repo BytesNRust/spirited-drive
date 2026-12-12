@@ -31,7 +31,7 @@ void package_items(App *a, bool track)
                                 : app_car_building(a) ? "The car is being built" : "The game is installing a package: Zip waits for it to finish.";
     const char *zip_tip = track ? nullptr : "A table of what the zip holds and where each file comes from, then Write zip: build/<id>.zip (save what you changed first)";
     if (deliver_item("Zip", track ? "track_build" : "build", !building, zip_why, zip_tip)) {
-        if (track) app_build(a);
+        if (track) app_track_zip(a);
         else app_zip_ask(a);   // a car's zip holds files made from the CD's: the table of them comes first
     }
     const char *install_why = track ? (a->zip[0] == '\0' ? "Build first: Install puts the package Build makes in the game's player folder."
@@ -47,7 +47,7 @@ void tweak_items(App *a)
 {
     if (deliver_item("Zip of the tweak", "tweak_pack", true, nullptr,
                      "Check, then zip what differs from the game into the tweak's build/ folder, to share. Body colors and a track's tunnel and snow facts go to the game repo only"))
-        app_tweak_pack(a);
+        app_tweak_zip(a);
     if (app_developer(a) &&   // developer mode only (Settings)
         deliver_item("Game repo...", "tweak_apply", true, nullptr,
                      app_repo_data(a)[0] == '\0' ? "Asks for the game repo's folder, once"

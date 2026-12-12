@@ -16,6 +16,10 @@ grep -q "^ui tip: save: Nothing to save" "$work/log" || fail "Save greyed with n
     || fail "Deliver does not open with Zip and Install for testing: $(cat "$work/log")"
 grep -q "^ui tip: track_install: Build first" "$work/log" || fail "Install for testing greyed with no reason: $(grep '^ui tip' "$work/log")"
 
+# Zip is recorded for the Library (Packed)
+"$editor" "$work/p" --user "$work/u3" --window 1280x800 --frames 4 --steps ui-click:deliver,ui-click:track_build >"$work/log" 2>&1 || fail "Deliver > Zip: $(cat "$work/log")"
+grep -q '^packed=p\.zip$' "$work/p/studio/check.ini" || fail "Zip is not recorded for the Library: $(cat "$work/p/studio/check.ini" 2>&1) $(cat "$work/log")"
+
 # the Check button says what Problems shows: a green new project; red for a road too short for a stage or one that cannot be made; amber for a note alone
 check_is() {   # check_is PROJECT WANT
     "$editor" "$work/$1" --user "$work/u-$1" --window 1280x800 --frames 4 --steps print-check >"$work/log" 2>&1 || fail "$1: $(cat "$work/log")"

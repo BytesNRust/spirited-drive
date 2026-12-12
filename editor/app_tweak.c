@@ -201,6 +201,16 @@ int app_tweak_pack(App *a)
     return ok;
 }
 
+int app_tweak_zip(App *a)
+{
+    if (!app_tweak_pack(a)) return 0;
+    char dir[APP_PATH], name[APP_PATH];
+    snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, a->tweak_id);
+    snprintf(name, sizeof name, "%s.zip", a->tweak_id);
+    library_packed_save(dir, name, (long)time(NULL));
+    return 1;
+}
+
 int app_tweak_open_car(App *a, int index)
 {
     a->photo_zip = photo_zip_of;
