@@ -3,6 +3,7 @@
 #ifndef TNFS_MANAGER_UI_H
 #define TNFS_MANAGER_UI_H
 
+#include "catalogue_run.h"
 #include "editions_model.h"
 #include "installed.h"
 #include "play.h"
@@ -11,7 +12,7 @@
 extern "C" {
 #endif
 
-typedef enum { PAGE_PLAY, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_SETTINGS, PAGE_COUNT } ManagerPage;
+typedef enum { PAGE_PLAY, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_SETTINGS, PAGE_COUNT } ManagerPage;
 
 enum { MANAGER_EDITIONS = 64, MANAGER_MESSAGE = 160 };
 
@@ -38,12 +39,19 @@ typedef struct {
     char remove_id[MOD_INI_ID_MAX + 1]; /* the mod Remove was confirmed for, "" when none */
     char previous_id[MOD_INI_ID_MAX + 1]; /* the one Previous version was asked for */
     char installed_message[INSTALL_MESSAGE_MAX]; /* what the last of these did, or why not */
+
+    CatalogueRun *catalogue;
+    int cd_set;   /* a CD was found: entries that require it can be installed */
 } Manager;
 
 const char *manager_page_name(ManagerPage page);
 
+/* what the Catalogue page says of an entry */
+enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER_GAME, CATALOGUE_ENTRY_CD };
+int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
+
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
- * page_installed and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
+ * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
  * and play; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no) and previous_<id> */
 void manager_ui_frame(Manager *m);
 

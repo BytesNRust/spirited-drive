@@ -47,6 +47,9 @@ typedef struct {
     char message[INSTALL_MESSAGE_MAX]; /* what it did, or why not, once it has ended */
 } InstallJob;
 
+/* the CD a format 2 mod takes files from, looked up and given to mod_store: 1 when there is one */
+int installed_find_cd(void);
+
 /* installs the zip at `path` on a thread; 1, or 0 with `message` set. Nothing is started while one runs. */
 int install_start(InstallJob *job, const char *path);
 /* 1 while it runs; once it has ended, `message` says how */
