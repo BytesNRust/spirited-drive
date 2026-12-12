@@ -45,7 +45,7 @@ typedef struct Fake {
     int deadline_next;
     Text drawn[256];
     int drawn_count;
-    int lever;               /* 1: the screen has the gear lever's art (plus_lever) */
+    int lever;               /* 1: the screen has the gear lever's art (plus_lever); 2: it cannot be read from the CD */
     int levers, lever_x, lever_y;   /* plus_lever calls and where the knob was last put */
     int panels;              /* plus_panel calls: none on the pages (no panel, no red frame) */
     int composed;            /* plus_bgnd calls: the clean background is composed */
@@ -196,7 +196,7 @@ static int32_t f_lever(void *ctx, int32_t x, int32_t y)
 {
     Fake *f = ctx;
     f->levers++, f->lever_x = x, f->lever_y = y;
-    return 1;
+    return f->lever == 1;
 }
 static int32_t f_bgnd(void *ctx, uint8_t pixels[CONTROLS_BGND_W * CONTROLS_BGND_H], uint8_t palette[768])
 {
@@ -1839,6 +1839,28 @@ static void test_a_gamepad_button_leaves_the_lever_and_stores_nothing(void)
     CHECK(r.port.pad_guid[0] == '\0');
 }
 
+/* a wheel swept, then a gamepad in use: the wheel's measures are not the gamepad's */
+static void test_a_gamepad_taking_over_the_page_stores_nothing(void)
+{
+    Run r = { .port = port_controls_defaults() };
+    connected_wheel(&r);
+    r.fake.lever = 1;
+    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000),
+                                              wheel(0, 32767, 32767), idle(), idle(), with_button(0), idle()));
+    CHECK(shown(&r.fake, "Keyboard keys"));
+    CHECK_EQ_INT(r.port.cal_set, 0);
+    CHECK(r.port.pad_guid[0] == '\0' && r.port.cal_guid[0] == '\0');
+}
+
+static void test_a_gamepad_without_the_lever_picture_gets_one_line(void)
+{
+    Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 2, .hub_pads = 1 } };
+    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle()));
+    CHECK(shown(&r.fake, "A gamepad needs no calibration."));
+    CHECK(!shown(&r.fake, "Turn the wheel lock to lock."));
+    CHECK(!shown(&r.fake, "Steering") && !shown(&r.fake, "No wheel connected"));
+}
+
 static void test_calibrate_stores_what_the_wheel_did_when_a_button_is_released(void)
 {
     Run r = { .port = port_controls_defaults() };
@@ -1923,6 +1945,8 @@ int main(void)
     test_calibrate_with_no_device_in_use_among_several_stores_nothing();
     test_calibrate_on_a_gamepad_moves_the_lever_with_the_stick();
     test_a_gamepad_button_leaves_the_lever_and_stores_nothing();
+    test_a_gamepad_taking_over_the_page_stores_nothing();
+    test_a_gamepad_without_the_lever_picture_gets_one_line();
     test_calibrate_stores_what_the_wheel_did_when_a_button_is_released();
     test_escape_discards_the_calibration();
     test_done_by_enter_stores();
