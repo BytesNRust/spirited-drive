@@ -3489,6 +3489,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(follow_car_settle PROPERTIES TIMEOUT 250)
         add_test(NAME live_mode_switch_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/live_mode_switch_race -P ${CMAKE_SOURCE_DIR}/tests/live_mode_switch_race.cmake)
         set_tests_properties(live_mode_switch_race PROPERTIES TIMEOUT 450)
+        add_test(NAME fullscreen_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/fullscreen_race -P ${CMAKE_SOURCE_DIR}/tests/fullscreen_race.cmake)
+        set_tests_properties(fullscreen_race PROPERTIES TIMEOUT 400)
         add_test(NAME mods_live_switch_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/mods_live_switch_race -P ${CMAKE_SOURCE_DIR}/tests/mods_live_switch_race.cmake)
         set_tests_properties(mods_live_switch_race PROPERTIES TIMEOUT 550)
         add_test(NAME mods_stock_ignored COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/mods_stock_ignored -P ${CMAKE_SOURCE_DIR}/tests/mods_stock_ignored.cmake)
@@ -3752,7 +3754,7 @@ set(TNFS_E2E_TESTS
     stats_funnel_data
     menu_music_kept
     variant_choice_kept
-    live_mode_switch_race
+    live_mode_switch_race fullscreen_race
     mods_live_switch_race
     boot_skip_chain_key boot_skip_chain_click)
 get_directory_property(tnfs_all_tests TESTS)

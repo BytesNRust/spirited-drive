@@ -163,7 +163,10 @@ void menu_glue_window_follows(const PortSettings *was)
 {
     const PortSettings now = port_settings_load();
     if (was->format != now.format || was->refresh_hz != now.refresh_hz || was->scale_integer != now.scale_integer || was->fullscreen != now.fullscreen) {
-        const PlatformConfig config = port_platform_config(NULL);
+        PlatformConfig config = port_platform_config(NULL);
+        /* full screen alone: the framebuffer keeps its size. The full screen key works in a race, whose render scale made it larger than the menus'. */
+        if (was->format == now.format && was->refresh_hz == now.refresh_hz && was->scale_integer == now.scale_integer)
+            platform_framebuffer_size(&config.width, &config.height);
         if (!platform_reconfigure(&config)) port_log("profile: the window keeps its old settings\n");
     }
 }

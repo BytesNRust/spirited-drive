@@ -50,11 +50,13 @@
  * written as TNFS_SHOT_DIR/name.ppm and the log says "input script: shot name"; a name is 1..15 of a-z 0-9 _ - (no path). A shot that cannot
  * be written stops the run with status 3, as a WAIT that times out does.
  * ms:DROP:name (port, dep59 step 4b): the file TNFS_DROP_DIR/name dropped on the window, as a player drags one there (platform.h's
- * platform_dropped_file); a name is 1..31 of a-z 0-9 _ - . and does not start with a dot (no path). */
+ * platform_dropped_file); a name is 1..31 of a-z 0-9 _ - . and does not start with a dot (no path).
+ * ms:FULLSCREEN (with TNFS_INPUT_SETTLE only; port, test harness): the system's full screen chord (Alt+Enter; Cmd+Ctrl+F on macOS) as a key event, so
+ * the toggle goes the whole way a player's does (platform_set_fullscreen_toggle). */
 enum { SCRIPT_MAX = 256, SCRIPT_TEXT_MAX = 8192, SCRIPT_HOLD_MS = 100, SCRIPT_SETTLE_CAP_MS = 12000, SCRIPT_READ_GAP_MS = 250 };
 typedef struct {
     uint32_t at_ms;
-    int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP, -8 PAD (x: SDL's gamepad button), -7 ELSE (x: the seconds, y: its key; the key's own event once pressed) */
+    int scancode;  /* set-1, 0 for mouse moves, -2 text, -3 clicks, -4 WAIT, -5 SHOT, -6 DROP, -8 PAD (x: SDL's gamepad button), -7 ELSE (x: the seconds, y: its key; the key's own event once pressed), -9 FULLSCREEN */
     int x, y;
     bool seen;     /* held until the game has read it at least once */
     bool queued;   /* text / editing code already pushed to the text queue */
@@ -298,6 +300,20 @@ static void pad_apply(uint32_t now)
     }
 }
 
+/* the full screen chord's press, as the system sends it: the event loop takes it as a player's */
+static void fullscreen_push(ScriptEvent *e)
+{
+    SDL_Event key = { 0 };
+    key.type = SDL_EVENT_KEY_DOWN, key.key.down = true;
+#if defined(__APPLE__)
+    key.key.scancode = SDL_SCANCODE_F, key.key.mod = SDL_KMOD_LGUI | SDL_KMOD_LCTRL;
+#else
+    key.key.scancode = SDL_SCANCODE_RETURN, key.key.mod = SDL_KMOD_LALT;
+#endif
+    if (!SDL_PushEvent(&key)) port_log("platform: the script's full screen key could not be sent: %s\n", SDL_GetError());
+    e->seen = true;
+}
+
 void input_script_load(void)
 {
     const char *text = SDL_getenv("TNFS_INPUT_SCRIPT");
@@ -329,6 +345,9 @@ void input_script_load(void)
             script[script_count++] = e;
         } else if (shot_item(item, &e)) {
             script_shots = true;
+            script[script_count++] = e;
+        } else if (SDL_sscanf(item, "%u:%15s", &e.at_ms, name) == 2 && SDL_strcmp(name, "FULLSCREEN") == 0) {
+            e.scancode = -9;
             script[script_count++] = e;
         } else if (SDL_sscanf(item, "%u:MOUSE:%d:%d", &e.at_ms, &e.x, &e.y) == 3) {
             script[script_count++] = e;
@@ -363,9 +382,9 @@ void input_script_load(void)
     settle_ms = settle != NULL ? (uint32_t)SDL_atoi(settle) : 0;
     if (settle_ms == 0) {
         for (int i = 0; i < script_count; i++)
-            if (script[i].scancode == -4 || script[i].scancode == -5 || script[i].scancode == -7 || script[i].scancode == -8)
+            if (script[i].scancode == -4 || script[i].scancode == -5 || script[i].scancode == -7 || script[i].scancode == -8 || script[i].scancode == -9)
                 port_log("platform: %s %s in TNFS_INPUT_SCRIPT needs TNFS_INPUT_SETTLE; it does nothing\n",
-                         script[i].scancode == -4 ? "WAIT" : script[i].scancode == -5 ? "SHOT" : script[i].scancode == -8 ? "PAD" : "ELSE", script[i].text);
+                         script[i].scancode == -4 ? "WAIT" : script[i].scancode == -5 ? "SHOT" : script[i].scancode == -8 ? "PAD" : script[i].scancode == -9 ? "FULLSCREEN" : "ELSE", script[i].text);
         return;
     }
     for (int i = 0; i < script_count; i++) script[i].delay = script[i].at_ms, script[i].at_ms = UINT32_MAX;
@@ -385,6 +404,7 @@ static bool script_done(const ScriptEvent *e, uint32_t now)
     if (e->scancode == -6) return e->queued;                  /* DROP: queued */
     if (e->scancode == -7) return port_log_watch_hit() != 0;  /* ELSE not needed: the WAIT's line came */
     if (e->scancode == -8) return e->seen;                    /* PAD: let go */
+    if (e->scancode == -9) return e->seen;                    /* FULLSCREEN: its key sent */
     if (e->scancode == -3 || e->scancode == -2) return e->seen || (e->scancode == -2 && e->queued);
     return now >= e->at_ms + hold_of(e) && (e->seen || e->keyed || e->queued);
 }
@@ -443,6 +463,7 @@ static void script_sequence(void)
         if (now < due || (((pointer && !still) || same_key_still_down(script_next)) && now < due + settle_cap_ms)) return;
         e->at_ms = now;
         if (e->scancode == -5) shot_take(e, script_next + 1);
+        if (e->scancode == -9) fullscreen_push(e);
         if (e->scancode == -4) {   /* WAIT: from now on (its own line first: it holds the text it waits for) */
             if (e->watched) port_log("input script: step %d: waiting (its watch armed with the event before)\n", script_next + 1);   /* no text: this line must not be the line the watch is for */
             else port_log("input script: step %d: waiting for %s\n", script_next + 1, e->text), port_log_watch(e->text);

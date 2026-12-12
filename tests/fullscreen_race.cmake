@@ -1,0 +1,41 @@
+# usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -P fullscreen_race.cmake
+# The full screen key in a race (Alt+Enter; Cmd+Ctrl+F on macOS), out and back in: the framebuffer keeps the race's size. Before, the change rebuilt it at the
+# menus' size while the race went on drawing at its render scale: a broken picture until the race was left.
+include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref")
+file(WRITE "${WORK}/user/port.cfg" "profile=restomod\nfullscreen=1\n")
+set(script "0:WAIT:mark:race_keys:120,300:FULLSCREEN,0:WAIT:window reconfigured:30,1000:FULLSCREEN,0:WAIT:window reconfigured:30,500:WAIT:mark:never:1")
+execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
+                        TNFS_DESKTOP_SIZE=1920x1080 TNFS_INPUT_SETTLE=300 "TNFS_INPUT_SCRIPT=${script}"
+                        ${TNFS} --data ${REPO}/original --mods ${WORK} --user ${WORK}/user --drive AL1 --type 0
+                RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE err TIMEOUT 300)
+if(NOT rc EQUAL 3)
+    message(FATAL_ERROR "expected status 3 (the script's end), got ${rc}: ${err}")
+endif()
+file(READ "${WORK}/user/logs/spirited-drive.log" log)
+string(FIND "${log}" "bad TNFS_INPUT_SCRIPT item" bad)
+if(NOT bad EQUAL -1)
+    message(FATAL_ERROR "the input script has an item the game does not take: ${err}")
+endif()
+# every reconfigure's framebuffer: the race's render scale first, then one per press of the key
+string(REGEX MATCHALL "platform: window reconfigured: [^\n]* for [0-9]+x[0-9]+" lines "${log}")
+list(LENGTH lines count)
+if(count LESS 3)
+    message(FATAL_ERROR "expected the race's reconfigure and one per press of the full screen key, got ${count}: ${lines}")
+endif()
+set(sizes "")
+foreach(line IN LISTS lines)
+    string(REGEX REPLACE ".* for " "" size "${line}")
+    list(APPEND sizes "${size}")
+endforeach()
+list(GET sizes 0 race)
+if(NOT race MATCHES "x960$")
+    message(FATAL_ERROR "the race did not take a render scale (${race}): the test would prove nothing")
+endif()
+foreach(size IN LISTS sizes)
+    if(NOT size STREQUAL race)
+        message(FATAL_ERROR "the full screen key changed the race's framebuffer: ${sizes}")
+    endif()
+endforeach()
+file(REMOVE_RECURSE "${WORK}")
