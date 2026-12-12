@@ -127,7 +127,7 @@ static int free_id(const char *parent, const char *id, char *new_id, size_t cap,
         int keep = (int)(MOD_INI_ID_MAX - strlen(tail));
         if ((int)strlen(id) < keep) keep = (int)strlen(id);
         while (keep > 0 && id[keep - 1] == '-') keep--;
-        snprintf(new_id, cap, "%.*s%s", keep, id, tail);
+        if (snprintf(new_id, cap, "%.*s%s", keep, id, tail) >= (int)cap) return 0;
         if (snprintf(made, made_cap, "%s/%s", parent, new_id) >= (int)made_cap || snprintf(staging, staging_cap, "%s.making", made) >= (int)staging_cap) return 0;
         struct stat st;
         if (lstat(made, &st) != 0 && lstat(staging, &st) != 0) return 1;
