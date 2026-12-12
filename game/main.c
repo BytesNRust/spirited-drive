@@ -16,11 +16,13 @@
  *   tnfs --replay FILE.RPL|FILE.RPX        play a replay back in the drive (development); a .RPX needs its added cars' mods
  *   tnfs --movie FILE.TGV                  play a TGV movie in the menus' window (development)
  *   tnfs [--user DIR] --install FILE.zip | --uninstall ID | --mods-list
- *                                          install, update or uninstall a mod, or list them (game/sys/mod_commands.h) */
+ *                                          install, update or uninstall a mod, or list them (game/sys/mod_commands.h)
+ *   tnfs --mods-format                     the mod formats this game reads, "MIN MAX" (formats/mod_ini.h) */
 #include "game/platform/sdl3/win_console.h"
 #include "game/frontend/fullscreen_toggle.h"
 #include "game/frontend/config.h"
 #include "game/race/car_registry.h"
+#include "formats/mod_ini.h"
 #include "game/sys/car_pieces.h"
 #include "game/sys/track_pieces.h"
 #include "game/sys/track_registry.h"
@@ -99,6 +101,7 @@ typedef struct {
     const char *install;     /* --install FILE.zip */
     const char *uninstall;   /* --uninstall ID */
     int mods_list;           /* --mods-list */
+    int mods_format;         /* --mods-format */
     int update_check;        /* --update-check */
     int help;                /* --help, -h */
     uint8_t net_key[NET_INVITE_BYTES];   /* --net-key: this machine hosts an encrypted game with this invite key */
@@ -111,7 +114,7 @@ typedef struct {
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
               "       %s [--data DIR] --movie FILE.TGV\n" \
-              "       %s [--user DIR] --install FILE.zip | --uninstall ID | --mods-list\n" \
+              "       %s [--user DIR] --install FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
               "       %s --update-check | --help\n"
 #define USAGE_NAMES(program) program, program, program, program, program, program, program
 
@@ -125,7 +128,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, 0, 0, 0, { 0 }, 0, 0 };
+                      0, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0 };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -155,6 +158,8 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->uninstall = argv[++i];
         } else if (strcmp(argv[i], "--mods-list") == 0) {
             opt->mods_list = 1;
+        } else if (strcmp(argv[i], "--mods-format") == 0) {
+            opt->mods_format = 1;
         } else if (strcmp(argv[i], "--update-check") == 0) {
             opt->update_check = 1;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -487,6 +492,10 @@ int main(int argc, char **argv)
     if (!parse_args(argc, argv, &opt)) return EXIT_FAILURE;
     if (opt.help) {   /* port: asked for, so no failure: nothing is opened or written */
         printf(USAGE, USAGE_NAMES(argv[0]));
+        return EXIT_SUCCESS;
+    }
+    if (opt.mods_format) {   /* port: for the Studio and for scripts: nothing is opened or written */
+        printf("%d %d\n", MOD_FORMAT_MIN, MOD_FORMAT_MAX);
         return EXIT_SUCCESS;
     }
     port_settings_set_display_probe(platform_desktop_size);   /* the profiles' widescreen is the display's own shape */

@@ -1,6 +1,7 @@
 /* A mod's card (dep59 n4): mod.ini at the root of its zip and of its folder. Lines `key=value` (spaces round both trimmed, CR LF or LF),
  * blank lines and lines starting with '#'. Keys: id (required; a-z, 0-9 and '-', not first; up to MOD_INI_ID_MAX; the folder's name, so
- * "legacy" is kept for the loose files moved there, and no name Windows keeps for a device: con, prn, aux, nul, com0-9, lpt0-9), name and version (required), author and description; a key the game does not know is
+ * "legacy" is kept for the loose files moved there, and no name Windows keeps for a device: con, prn, aux, nul, com0-9, lpt0-9), name and version (required), author and description, format (a whole number, 1 when not given: the zip's format,
+ * docs/modding/mod-format.md; a card of a newer one than this game reads is refused); a key the game does not know is
  * left for a later version, whatever it holds, and is never said back; a key twice is refused. Values are UTF-8 text kept as it is, with
  * no control character (C0, DEL, C1) and no bidirectional mark that could change what the player reads.
  * port (dep59): what the piece is (notes/dep59-content-model-design.md). type: tweak (also when not given), car or track. A car's keys:
@@ -45,6 +46,9 @@ enum {
     MOD_INI_PHOTO_NAME_MAX = 24
 };
 
+/* the zip formats this build reads (mod.ini's format=, 1 when not given; docs/modding/mod-format.md) */
+enum { MOD_FORMAT_MIN = 1, MOD_FORMAT_MAX = 1 };
+
 typedef struct {
     char name[MOD_INI_PAINT_NAME_MAX + 1];
     uint8_t rgb[3];
@@ -59,6 +63,7 @@ typedef struct {
     char author[MOD_INI_AUTHOR_MAX + 1];
     char description[MOD_INI_DESCRIPTION_MAX + 1];
     int type;   /* MOD_TYPE_* */
+    int format; /* format=, MOD_FORMAT_MIN..MOD_FORMAT_MAX */
     char stem[MOD_INI_STEM_MAX + 1];   /* "" when not given, as the ones below */
     char short_name[MOD_INI_SHORT_MAX + 1];
     char sound_from[MOD_INI_FROM_MAX + 1], ai_from[MOD_INI_FROM_MAX + 1], dash_from[MOD_INI_FROM_MAX + 1];
@@ -80,7 +85,8 @@ typedef struct {
     int card_name_off;   /* card_name=off: the game draws no name over card.png and rival.png (the picture shows its own); on by default */
 } ModInfo;
 
-/* 1 and `out` filled when the card is good; 0 with the reason in `why` (English, for the player) otherwise. */
+/* 1 and `out` filled when the card is good; 0 with the reason in `why` (English, for the player) otherwise. A card of a format newer than
+ * MOD_FORMAT_MAX is refused whatever else it says, with `out->format` set to it (0 after any other refusal). */
 int mod_ini_parse(const uint8_t *text, size_t size, ModInfo *out, char *why, size_t why_cap);
 
 /* port (dep59 showcase): 1 when `name` is a photo's file name (the rule above: photos=, photo_small=) */

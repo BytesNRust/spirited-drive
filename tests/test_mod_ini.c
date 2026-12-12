@@ -377,8 +377,34 @@ static void test_bom_and_utf16(void)
     CHECK(strstr(why, "UTF-16") != NULL);
 }
 
+/* format= (the mod's zip format, docs/modding/mod-format.md): 1 when not given; a newer one is refused in words that say what to do */
+static void test_the_format_key(void)
+{
+    ModInfo m;
+    char why[160];
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\n", &m, why), 1);
+    CHECK_EQ_INT(m.format, 1);
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat=1\n", &m, why), 1);
+    CHECK_EQ_INT(m.format, 1);
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat = 2\r\n", &m, why), 0);
+    CHECK(strcmp(why, "This mod uses format 2; this game reads up to 1. Update the game.") == 0);
+    CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nformat=99\n", &m, why), 0);
+    CHECK(strstr(why, "format 99") != NULL);
+    /* a later format may change the card's other rules: its number is what is said */
+    CHECK_EQ_INT(parse("format=3\nid=Not An Id\nno equals sign\n", &m, why), 0);
+    CHECK(strstr(why, "format 3") != NULL);
+    static const char *const BAD[] = { "format=two", "format=0", "format=-1", "format=1.5", "format=", "format=123456", "format=1\nformat=1" };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        char card[96];
+        snprintf(card, sizeof card, "id=a\nname=A\nversion=1\n%s\n", BAD[i]);
+        CHECK_EQ_INT(parse(card, &m, why), 0);
+        CHECK(strstr(why, "format") != NULL);
+    }
+}
+
 int main(void)
 {
+    test_the_format_key();
     test_the_identity_keys();
     test_bom_and_utf16();
     test_kept_keys_and_text_keys();

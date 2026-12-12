@@ -125,6 +125,25 @@ static void test_refusals(void)
     CHECK_EQ_INT(mod_check_zip((const uint8_t *)"PK no", 5, &c, why, sizeof why), 0);
 }
 
+/* format 2's files (files.ini, patches/) on a game that reads format 1: the card's format is what it says, and without it they are files the game does not read */
+static void test_a_newer_format_is_refused(void)
+{
+    ModCheck c;
+    ZbEntry newer[] = { zb_text("mod.ini", "id=test-mod\nname=Test Mod\nversion=1.0\nformat=2\n"),
+                        zb_text("files.ini", "SIMDATA/MISC/CL1.TRI = cd SIMDATA/MISC/CL1.TRI 00\n"), zb_text("patches/a.sdp", "SDP1") };
+    CHECK_EQ_INT(check(newer, 3, &c), 0);
+    CHECK(strcmp(why, "This mod uses format 2; this game reads up to 1. Update the game.") == 0);
+    ZbEntry folder[] = { zb_text("My Mod/mod.ini", "id=test-mod\nname=Test Mod\nversion=1.0\nformat=2\n"), zb_text("My Mod/patches/a.sdp", "SDP1") };
+    CHECK_EQ_INT(check(folder, 2, &c), 0);
+    CHECK(strstr(why, "format 2") != NULL);
+    ZbEntry unnamed[] = { zb_text("mod.ini", CARD), zb_text("files.ini", "x\n") };   /* a game without format= refuses these by their kind */
+    CHECK_EQ_INT(check(unnamed, 2, &c), 0);
+    CHECK(strstr(why, "files.ini") != NULL);
+    ZbEntry patch[] = { zb_text("mod.ini", CARD), zb_text("patches/a.sdp", "SDP1") };
+    CHECK_EQ_INT(check(patch, 2, &c), 0);
+    CHECK(strstr(why, "patches/a.sdp") != NULL);
+}
+
 static void test_kinds(void)
 {
     CHECK_EQ_INT(mod_file_kind("SIMDATA/MISC/TR1.TRI"), MOD_KIND_GAME);
@@ -429,6 +448,7 @@ int main(void)
     test_a_good_mod();
     test_the_zip_of_a_folder();
     test_refusals();
+    test_a_newer_format_is_refused();
     test_pictures_are_measured_before_they_are_read();
     test_picture_data_past_the_rows();
     test_game_files_only_where_the_cd_has_them();

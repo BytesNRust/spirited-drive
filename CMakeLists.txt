@@ -2850,6 +2850,8 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_mod_store PRIVATE ${TNFS_WARNINGS})
     add_test(NAME mod_store COMMAND test_mod_store)
+    add_test(NAME mods_format COMMAND tnfs --user ${CMAKE_BINARY_DIR}/mods_format_user --mods-format)   # what Studio and a launcher ask a game binary
+    set_tests_properties(mods_format PROPERTIES PASS_REGULAR_EXPRESSION "(^|\n)1 1\n" TIMEOUT 60)
     add_executable(test_car_pieces tests/test_car_pieces.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_car_pieces PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
