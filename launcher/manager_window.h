@@ -15,8 +15,14 @@ extern "C" {
 int manager_window_open(const char *title, char *why, size_t why_cap);
 void manager_window_close(void);
 
-/* gives ImGui the events waiting; 0 once the window was asked to close */
-int manager_window_events(void);
+/* gives ImGui the events waiting, and a zip dropped on the window to m->zip; 0 once the window was asked to close */
+int manager_window_events(Manager *m);
+/* the system's file dialog for a zip; the one picked goes to m->zip at a later manager_window_events */
+void manager_window_pick_zip(void);
+/* a file's drop, as the system's; `path` must outlive the event */
+void manager_window_drop(const char *path);
+/* the PNG at `path` as a picture to draw, or NULL; SDL_DestroyTexture when done with it */
+SDL_Texture *manager_window_picture(const char *path);
 /* lays out and draws one frame (not shown yet: a picture is read between this and present) */
 void manager_window_frame(Manager *m);
 void manager_window_present(void);

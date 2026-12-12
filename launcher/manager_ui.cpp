@@ -60,7 +60,7 @@ void play_bar(Manager *m)
     edition_combo(m);
     ImGui::SameLine();
     const bool no_game = m->game[0] == '\0';
-    ImGui::BeginDisabled(no_game || m->running);
+    ImGui::BeginDisabled(no_game || m->running || m->installing);
     if (ImGui::Button(m->running ? "Running" : "Play")) m->play_asked = 1;
     ui_probe("play");
     ImGui::EndDisabled();
@@ -77,6 +77,103 @@ void sidebar(Manager *m)
         ui_probe(PROBES[i]);
     }
     ImGui::EndChild();
+}
+
+const float CARD_WIDTH_CHARS = 12.0f;   // a car's card is 309 x 166
+const float CARD_ASPECT = 166.0f / 309.0f;
+
+// asks before a mod is removed; opened by its row's button
+void remove_dialog(Manager *m, const InstalledRow *row)
+{
+    if (!ImGui::BeginPopupModal("Remove mod", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ImGui::Text("Remove %s?", row->name);
+    if (row->used > 0) ImGui::Text(row->used == 1 ? "%d edition uses it and will skip it." : "%d editions use it and will skip it.", row->used);
+    ImGui::TextUnformatted("A backup is kept: Previous version brings it back.");
+    if (ImGui::Button("Remove")) {
+        SDL_strlcpy(m->remove_id, row->id, sizeof m->remove_id);
+        ImGui::CloseCurrentPopup();
+    }
+    ui_probe("remove_yes");
+    ImGui::SameLine();
+    if (ImGui::Button("Keep it")) ImGui::CloseCurrentPopup();
+    ui_probe("remove_no");
+    ImGui::EndPopup();
+}
+
+void row_actions(Manager *m, const InstalledRow *row)
+{
+    char probe[sizeof("previous_") + MOD_INI_ID_MAX];
+    ImGui::BeginDisabled(m->installing != 0);
+    if (row->state == INSTALLED_OK) {
+        if (ImGui::Button("Remove")) ImGui::OpenPopup("Remove mod");
+        SDL_snprintf(probe, sizeof probe, "remove_%s", row->id);
+        ui_probe(probe);
+        remove_dialog(m, row);
+        ImGui::SameLine();
+    }
+    if (row->backups > 0) {
+        if (ImGui::Button("Previous version")) SDL_strlcpy(m->previous_id, row->id, sizeof m->previous_id);
+        SDL_snprintf(probe, sizeof probe, "previous_%s", row->id);
+        ui_probe(probe);
+    }
+    ImGui::EndDisabled();
+}
+
+void installed_row(Manager *m, int i)
+{
+    const InstalledRow *row = &m->rows[i];
+    ImGui::PushID(row->id);
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    if (m->cards[i] != nullptr) {
+        const float w = ImGui::CalcTextSize("0").x * CARD_WIDTH_CHARS;
+        ImGui::Image(reinterpret_cast<ImTextureID>(m->cards[i]), ImVec2(w, w * CARD_ASPECT));
+    }
+    ImGui::TableNextColumn();
+    if (row->state == INSTALLED_UNREADABLE) ImGui::TextUnformatted(row->id);
+    else text_elided(row->name);
+    if (row->state == INSTALLED_REMOVED) ImGui::TextDisabled("(removed)");
+    ImGui::TableNextColumn();
+    ImGui::TextUnformatted(row->version);
+    ImGui::TableNextColumn();
+    text_elided(row->author);
+    ImGui::TableNextColumn();
+    if (row->state == INSTALLED_UNREADABLE) ImGui::TextWrapped("Cannot be read: %s", row->why);
+    else ImGui::TextUnformatted("OK");
+    ImGui::TableNextColumn();
+    if (row->used > 0) ImGui::Text(row->used == 1 ? "%d edition" : "%d editions", row->used);
+    else ImGui::TextDisabled("none");
+    ImGui::TableNextColumn();
+    row_actions(m, row);
+    ImGui::PopID();
+}
+
+void installed_page(Manager *m)
+{
+    ImGui::BeginDisabled(m->installing != 0);
+    if (ImGui::Button("Install a mod...")) m->pick_asked = 1;
+    ui_probe("install");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::TextDisabled(m->installing ? "Installing..." : "or drop its zip on this window");
+    if (m->installed_message[0] != '\0') ImGui::TextWrapped("%s", m->installed_message);
+    if (m->installing) return;   // the folders are being written: the rows come back when it ends
+    if (m->row_count == 0) {
+        ImGui::TextDisabled("No mods are installed.");
+        return;
+    }
+    if (!ImGui::BeginTable("mods", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) return;
+    ImGui::TableSetupColumn("Card", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+    ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Author", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("Format", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("Used in", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableHeadersRow();
+    for (int i = 0; i < m->row_count; ++i) installed_row(m, i);
+    ImGui::EndTable();
 }
 
 void path_line(const char *label, const char *path)
@@ -97,6 +194,8 @@ void page(Manager *m)
     } else if (m->page == PAGE_SETTINGS) {
         path_line("Player folder: ", m->player_folder);
         path_line("Game: ", m->game);
+    } else if (m->page == PAGE_INSTALLED) {
+        installed_page(m);
     } else {
         ImGui::TextDisabled("Nothing here yet.");
     }

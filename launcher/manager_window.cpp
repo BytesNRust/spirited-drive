@@ -12,6 +12,17 @@
 namespace {
 SDL_Window *g_win;
 SDL_Renderer *g_ren;
+
+// the dialog's answer may come on another thread: it is left here for the next events
+SDL_AtomicInt g_picked_ready;
+char g_picked[INSTALL_PATH_MAX];
+
+void SDLCALL zip_picked(void *, const char *const *files, int)
+{
+    if (files == nullptr || files[0] == nullptr || SDL_GetAtomicInt(&g_picked_ready)) return;
+    SDL_strlcpy(g_picked, files[0], sizeof g_picked);
+    SDL_SetAtomicInt(&g_picked_ready, 1);
+}
 }
 
 int manager_window_open(const char *title, char *why, size_t why_cap)
@@ -45,13 +56,41 @@ void manager_window_close(void)
     SDL_DestroyWindow(g_win);
 }
 
-int manager_window_events(void)
+void manager_window_pick_zip(void)
+{
+    static const SDL_DialogFileFilter FILTERS[] = { { "Mod (zip)", "zip" } };
+    SDL_ShowOpenFileDialog(zip_picked, nullptr, g_win, FILTERS, 1, nullptr, false);
+}
+
+void manager_window_drop(const char *path)
+{
+    SDL_Event ev = {};
+    ev.type = SDL_EVENT_DROP_FILE;
+    ev.drop.windowID = SDL_GetWindowID(g_win);
+    ev.drop.data = path;
+    SDL_PushEvent(&ev);
+}
+
+SDL_Texture *manager_window_picture(const char *path)
+{
+    SDL_Surface *const s = SDL_LoadPNG(path);
+    SDL_Texture *const t = s != nullptr ? SDL_CreateTextureFromSurface(g_ren, s) : nullptr;
+    SDL_DestroySurface(s);
+    return t;
+}
+
+int manager_window_events(Manager *m)
 {
     int open = 1;
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         ImGui_ImplSDL3_ProcessEvent(&ev);
+        if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && !m->installing) SDL_strlcpy(m->zip, ev.drop.data, sizeof m->zip);
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) open = 0;
+    }
+    if (SDL_GetAtomicInt(&g_picked_ready)) {
+        if (!m->installing) SDL_strlcpy(m->zip, g_picked, sizeof m->zip);
+        SDL_SetAtomicInt(&g_picked_ready, 0);
     }
     return open;
 }

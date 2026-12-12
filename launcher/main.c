@@ -6,7 +6,9 @@
  * --user is the player folder, as in the game; --game the game's program (by default the tnfs beside the Manager, else where an installed game is).
  * For the tests, with no display: [--frames N] [--click WIDGET]... [--type TEXT]... [--shot FILE.png]. The clicks and the texts typed are sent as a mouse's and a
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
- * started: why" for what Play did, and the run ends after N frames, the last of them and the game Play started. */
+ * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
+ * "row: id|version|state|used=N|backups=N" line per mod of the Installed page (and "why: id: ..." for one that cannot be read).
+ * A --click of "drop:FILE" drops FILE on the window. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -15,6 +17,7 @@
 #include <string.h>
 
 #include "capture.h"
+#include "game/sys/mod_store.h"
 #include "game_find.h"
 #include "game_name.h"
 #include "platform/platform.h"
@@ -97,6 +100,62 @@ static void editions_read(Manager *m)
     m->choice.edition[0] = '\0';
 }
 
+/* the Installed page's rows and their pictures, read again */
+static void rows_read(Manager *m)
+{
+    for (int i = 0; i < m->row_count; i++) SDL_DestroyTexture(m->cards[i]);
+    m->row_count = installed_list(m->rows, INSTALLED_MAX);
+    for (int i = 0; i < m->row_count; i++) {
+        char path[PATH_CAP + 64];
+        snprintf(path, sizeof path, "%s/mods/%s/card.png", m->player_folder, m->rows[i].id);
+        m->cards[i] = m->rows[i].state == INSTALLED_OK ? manager_window_picture(path) : NULL;
+    }
+    m->rows_stale = 0;
+}
+
+/* does what the Installed page asked for */
+static void installed_step(Manager *m, InstallJob *job)
+{
+    char why[300];
+    if (m->pick_asked) {
+        m->pick_asked = 0;
+        manager_window_pick_zip();
+    }
+    if (m->zip[0] != '\0' && !m->installing) {
+        m->installed_message[0] = '\0';
+        m->installing = install_start(job, m->zip);
+        if (!m->installing) snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
+        m->zip[0] = '\0';
+    } else if (m->installing && !install_poll(job)) {
+        m->installing = 0;
+        m->rows_stale = 1;
+        snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
+        printf("install: %s\n", job->message);
+    }
+    if (m->remove_id[0] != '\0') {
+        const int ok = mod_store_uninstall(m->remove_id, why, sizeof why);
+        snprintf(m->installed_message, sizeof m->installed_message, "%s%s", ok ? "Removed " : "", ok ? m->remove_id : why);
+        m->remove_id[0] = '\0';
+        m->rows_stale = 1;
+    }
+    if (m->previous_id[0] != '\0') {
+        const int ok = mod_store_restore(m->previous_id, why, sizeof why);
+        snprintf(m->installed_message, sizeof m->installed_message, "%s%s", ok ? "Previous version back: " : "", ok ? m->previous_id : why);
+        m->previous_id[0] = '\0';
+        m->rows_stale = 1;
+    }
+    if (m->rows_stale && !m->installing) rows_read(m);
+}
+
+static void rows_print(const Manager *m)
+{
+    for (int i = 0; i < m->row_count; i++) {
+        const InstalledRow *r = &m->rows[i];
+        printf("row: %s|%s|%s|used=%d|backups=%d\n", r->id, r->version, installed_state_key(r->state), r->used, r->backups);
+        if (r->state == INSTALLED_UNREADABLE) printf("why: %s: %s\n", r->id, r->why);
+    }
+}
+
 /* starts the game Play asked for, and says how it ended */
 static void play_step(Manager *m, PlayRun *run, const char *user)
 {
@@ -118,6 +177,7 @@ static void play_step(Manager *m, PlayRun *run, const char *user)
         if (run->exit_code != 0)
             snprintf(m->message, sizeof m->message, "The game ended with an error (code %d). See spirited-drive.log in the player folder.", run->exit_code);
         editions_read(m);
+        m->rows_stale = 1;
     }
 }
 
@@ -145,19 +205,24 @@ int main(int argc, char **argv)
     play_choice_load(player, &m.choice);
     editions_read(&m);
     PlayRun run = { 0 };
+    static InstallJob job;
     char why[256] = "";
     if (!manager_window_open("Spirited Drive Manager", why, sizeof why)) {
         fprintf(stderr, "Spirited Drive Manager: %s\n", why);
         SDL_Quit();
         return 1;
     }
+    rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
     int status = 0, click = 0, phase = 0, listed = 0;   /* the Editions page's list the Play bar has */
     float x = 0, y = 0;
-    for (int frame = 0; manager_window_events(); frame++) {
+    for (int frame = 0; manager_window_events(&m); frame++) {
+        const ManagerPage before = m.page;
         manager_window_frame(&m);
         play_step(&m, &run, o.user);
         if (model.revision != listed) listed = model.revision, editions_read(&m);
+        if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
+        installed_step(&m, &job);
         if (!scripted) {
             manager_window_present();
             continue;
@@ -170,6 +235,9 @@ int main(int argc, char **argv)
         }
         if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
             manager_window_type(o.clicks[click]);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && !m.installing && strncmp(o.clicks[click], "drop:", 5) == 0) {
+            manager_window_drop(o.clicks[click] + 5);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0) {
             if (!manager_window_find(o.clicks[click], &x, &y)) {
@@ -185,8 +253,9 @@ int main(int argc, char **argv)
         } else if (phase >= 3) {
             if (++phase == 5) click++;
         }
-        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running;
-        if (m.running) SDL_Delay(1);
+        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.zip[0] == '\0';
+        if (m.running || m.installing) SDL_Delay(1);
+        if (done) rows_print(&m);
         if (done && o.shot != NULL && !capture_save_png(manager_window_renderer(), o.shot, why, sizeof why)) {
             fprintf(stderr, "Spirited Drive Manager: %s\n", why);
             status = 1;
@@ -195,6 +264,7 @@ int main(int argc, char **argv)
         if (done) break;
     }
     play_free(&run);
+    install_wait(&job);
     manager_window_close();
     SDL_Quit();
     return status;

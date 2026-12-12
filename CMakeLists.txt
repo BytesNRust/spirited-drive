@@ -1087,7 +1087,7 @@ endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
-    add_executable(tnfs-launcher launcher/main.c launcher/play.c launcher/manager_window.cpp launcher/manager_ui.cpp launcher/editions_model.c launcher/editions_page.cpp
+    add_executable(tnfs-launcher launcher/main.c launcher/play.c launcher/installed.c launcher/manager_window.cpp launcher/manager_ui.cpp launcher/editions_model.c launcher/editions_page.cpp
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_include_directories(tnfs-launcher PRIVATE launcher editor ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/game/sys)
     target_link_libraries(tnfs-launcher PRIVATE tnfs_game SDL3::SDL3 tnfs_ui_kit imgui)
@@ -1513,6 +1513,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_editions COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_editions.sh $<TARGET_FILE:tnfs-launcher> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
+        add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher>)
     endif()
     if(TARGET tnfs-track-editor AND NOT WIN32)   # the test is a sh script with python3
         add_test(NAME editor_install COMMAND test_editor_install)
