@@ -549,8 +549,10 @@ int app_car_build_poll(App *a)
         else snprintf(a->status, sizeof a->status, "checked: %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         return 0;
     }
-    if (a->car_build.imported) a->model_import_seq = edit_seq_next();
-    if (a->car_build.import && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the model was not imported: %s", a->car_build.why);
+    const int texture = a->car_build.import && a->car_build.texture, resized = texture && a->car_build.change.resize;
+    if (a->car_build.imported) a->model_import_seq = edit_seq_next(), a->model_import_texture = texture;
+    if (texture && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the texture was not %s: %s", resized ? "resized" : "added", a->car_build.why);
+    else if (a->car_build.import && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the model was not imported: %s", a->car_build.why);
     else if (a->car_build.files_only) app_zip_files_built(a);
     else if (a->car_build.ok) {
         const size_t errors = car_check_count(&a->car_build.list, CAR_CHECK_ERROR), warnings = car_check_count(&a->car_build.list, CAR_CHECK_WARNING);
@@ -559,7 +561,10 @@ int app_car_build_poll(App *a)
             snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; the check found %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         if (!car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';
         if (a->zip_shared[0] != '\0') snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; to share: build/%s", a->zip_shared);
-        if (a->car_build.imported) snprintf(a->status, sizeof a->status, "imported the model: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
+        if (texture)
+            snprintf(a->status, sizeof a->status, "%s the texture %s: %zu error%s, %zu warning%s in Problems; export the OBJ from Blender again; Undo takes it back", resized ? "resized" : "added",
+                     a->car_build.name, errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
+        else if (a->car_build.imported) snprintf(a->status, sizeof a->status, "imported the model: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
     }
     else snprintf(a->status, sizeof a->status, "the car could not be built: %s", a->car_build.why);
     a->zip_shared[0] = '\0';
@@ -778,13 +783,20 @@ int app_check(App *a)
     return 1;
 }
 
+/* whether a change to the kit's model (Import a model, a texture) may start now; 0 with the status saying why */
+static int model_change_ready(App *a, const char *verb)
+{
+    if (!car_kit_open(a)) return snprintf(a->status, sizeof a->status, "%s: this is not a car kit", verb), 0;
+    if (car_piece_stem_is_original(a->car.info.stem)) return snprintf(a->status, sizeof a->status, "%s: an original car is the game's own: use a New car or a Clone of one", verb), 0;
+    if (app_install_busy(a) || car_race_installing(&a->race)) return snprintf(a->status, sizeof a->status, "%s: the game is installing the package: wait for it to end", verb), 0;
+    if (car_edit_modified(&a->edit)) return snprintf(a->status, sizeof a->status, "%s: mod.ini has changes that are not saved: save them first", verb), 0;
+    return 1;
+}
+
 int app_model_import(App *a)
 {
     char why[APP_MSG];
-    if (!car_kit_open(a)) return set_status(a, "import: this is not a car kit"), 0;
-    if (car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "import: an original car is the game's own: import into a New car or a Clone of one"), 0;
-    if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "import: the game is installing the package: wait for it to end"), 0;
-    if (car_edit_modified(&a->edit)) return set_status(a, "import: mod.ini has changes that are not saved: save them first"), 0;
+    if (!model_change_ready(a, "import")) return 0;
     if (a->import_obj[0] == '\0') return set_status(a, "import: no OBJ chosen"), 0;
     const CarModelImport in = { a->import_obj, a->import_low, a->import_textures, a->import_keep_size };
     if (!car_build_job_start_import(&a->car_build, a->car.root, a->export_src.cd, &in, why, sizeof why)) {
@@ -792,6 +804,24 @@ int app_model_import(App *a)
         return 0;
     }
     set_status(a, "importing the model...");
+    return 1;
+}
+
+int app_model_texture(App *a, int resize)
+{
+    char why[APP_MSG];
+    if (!model_change_ready(a, "texture")) return 0;
+    CarTextureChange c = { resize, a->tex_name, a->tex_png, a->tex_size, a->tex_far };
+    if (resize) {
+        if (a->tex_pick < 0 || a->tex_pick >= a->mask.tex_count) return set_status(a, "texture: none chosen"), 0;
+        c.name = a->mask.tex[a->tex_pick].name;
+        c.far_model = a->mask.tex[a->tex_pick].level != 0;
+    }
+    if (!car_build_job_start_texture(&a->car_build, a->car.root, &c, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "texture: %s", why);
+        return 0;
+    }
+    set_status(a, resize ? "resizing the texture..." : "adding the texture...");
     return 1;
 }
 
@@ -806,7 +836,7 @@ int app_model_import_undo(App *a)
     a->model_import_seq = 0;
     const int built = build_car(a, 0);
     app_car_reread(a);
-    if (built) set_status(a, "the imported model is taken back; building the car from the kit...");
+    if (built) set_status(a, a->model_import_texture ? "the texture change is taken back; building the car from the kit..." : "the imported model is taken back; building the car from the kit...");
     return 1;
 }
 

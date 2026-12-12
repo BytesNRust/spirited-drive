@@ -430,25 +430,6 @@ void row_label(const char *text)
     ImGui::SameLine(ImGui::CalcTextSize("Camera").x + ImGui::GetStyle().ItemSpacing.x * 3.0f);
 }
 
-// one path of Import a model: the field and its Choose... (main.c's picker, `pick`: app.h import_dialog)
-void import_path(App *a, const char *label, const char *hint, char *path, size_t cap, int pick, const char *probe)
-{
-    ImGui::PushID(pick);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    ImGui::SameLine(ImGui::CalcTextSize("Textures folder").x + ImGui::GetStyle().ItemSpacing.x * 3.0f);
-    ImGui::SetNextItemWidth(360);
-    ImGui::InputTextWithHint("##path", hint, path, cap);
-    ui_probe(probe);
-    if (ImGui::IsItemDeactivatedAfterEdit()) {
-        char typed[APP_PATH];
-        snprintf(typed, sizeof typed, "%s", path);
-        path_expand(typed, getenv("HOME"), path, cap);   // ~ and $HOME as typed
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Choose...")) a->import_dialog = pick;
-    ImGui::PopID();
-}
 
 // Import a model (car_model_import.h): a car of another shape on the open kit; the window says first what goes and asks
 void import_row(App *a)
@@ -459,9 +440,9 @@ void import_row(App *a)
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Put an OBJ of another shape on this car, in the place of its own model.");
     if (!ImGui::BeginPopupModal("Import a model", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
-    import_path(a, "OBJ", "path of the car's .obj", a->import_obj, sizeof a->import_obj, 1, "import_obj");
-    import_path(a, "Far model", "optional: the low-detail .obj", a->import_low, sizeof a->import_low, 2, "import_low");
-    import_path(a, "Textures folder", "optional: the MTL's own folder", a->import_textures, sizeof a->import_textures, 3, "import_textures");
+    path_field(a, "OBJ", "path of the car's .obj", a->import_obj, sizeof a->import_obj, 1, "import_obj");
+    path_field(a, "Far model", "optional: the low-detail .obj", a->import_low, sizeof a->import_low, 2, "import_low");
+    path_field(a, "Textures folder", "optional: the MTL's own folder", a->import_textures, sizeof a->import_textures, 3, "import_textures");
     bool keep = a->import_keep_size != 0;
     if (ImGui::Checkbox("Keep size", &keep)) a->import_keep_size = keep ? 1 : 0;
     ui_probe("import_keep");
@@ -598,6 +579,26 @@ void turn_and_zoom()
 }
 
 }   // namespace
+
+// one path of Import a model or of a texture window: the field and its Choose... (main.c's picker, `pick`: app.h import_dialog)
+void path_field(App *a, const char *label, const char *hint, char *path, size_t cap, int pick, const char *probe)
+{
+    ImGui::PushID(pick);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(ImGui::CalcTextSize("Textures folder").x + ImGui::GetStyle().ItemSpacing.x * 3.0f);
+    ImGui::SetNextItemWidth(360);
+    ImGui::InputTextWithHint("##path", hint, path, cap);
+    ui_probe(probe);
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        char typed[APP_PATH];
+        snprintf(typed, sizeof typed, "%s", path);
+        path_expand(typed, getenv("HOME"), path, cap);   // ~ and $HOME as typed
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Choose...")) a->import_dialog = pick;
+    ImGui::PopID();
+}
 
 void model_panel_big(bool on)
 {

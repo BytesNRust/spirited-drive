@@ -5,6 +5,8 @@
 #include "formats/exchange.h"
 #include "studio/car_import.h"
 #include "studio/car_kit.h"
+#include "studio/car_resize.h"
+#include "studio/car_texture.h"
 #include "studio/fsio.h"
 
 #include <limits.h>
@@ -135,6 +137,25 @@ static int swap_in(const char *kit, const char *made, int with_pdn, ExchangeErro
     return 0;
 }
 
+/* car texture add / car resize on the built piece */
+static int texture_piece(const char *piece, const CarTextureChange *c, ExchangeError *err)
+{
+    char p[PATH_MAX], name[32], png[PATH_MAX], size[32];
+    snprintf(p, sizeof p, "%s", piece), snprintf(name, sizeof name, "%s", c->name);
+    snprintf(png, sizeof png, "%s", c->png != NULL ? c->png : ""), snprintf(size, sizeof size, "%s", c->size != NULL ? c->size : "");
+    char *argv[12] = { "car", c->resize ? "resize" : "texture" };
+    int argc = 2;
+    if (!c->resize) argv[argc++] = "add";
+    argv[argc++] = p, argv[argc++] = name;
+    if (c->far_model) argv[argc++] = "--low";
+    if (!c->resize) argv[argc++] = png;
+    else {
+        if (size[0] != '\0') argv[argc++] = size;
+        if (png[0] != '\0') argv[argc++] = "--image", argv[argc++] = png;
+    }
+    return c->resize ? car_resize_command(argc, argv, err) : car_texture_command(argc, argv, err);
+}
+
 int car_model_import(const char *kit, const char *cd, const CarModelImport *in, char *why, size_t why_cap)
 {
     char piece[PATH_MAX], made[PATH_MAX];
@@ -165,6 +186,19 @@ int car_model_import_undo(const char *kit, char *why, size_t why_cap)
         return 0;
     }
     const int ok = put_model(undo, kit, 1, &err) && remove_at(undo, &err);
+    snprintf(why, why_cap, "%s", ok ? "" : err.message);
+    return ok;
+}
+
+int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap)
+{
+    char piece[PATH_MAX], made[PATH_MAX], marker[PATH_MAX];
+    joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR), joined(marker, sizeof marker, kit, car_kit_path(CAR_KIT_GEN_IMPORTED));
+    ExchangeError err = { { 0 } };
+    const int ok = car_kit_build_files(kit, &err) && texture_piece(piece, c, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
+                   (!fsio_exists(marker) || mark_imported(made, &err)) && swap_in(kit, made, 0, &err);   /* masks not painted again since an import stay said */
+    ExchangeError left = { { 0 } };
+    remove_at(made, &left);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);
     return ok;
 }

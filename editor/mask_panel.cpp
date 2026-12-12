@@ -2,6 +2,7 @@
 // editor (PSD or PNG); the view reloads when the file changes (app_card_watch).
 #include "help_marker.h"
 #include "panels.h"
+#include "ui_probe.h"
 
 #include <SDL3/SDL_keyboard.h>
 #include <math.h>
@@ -196,6 +197,86 @@ void canvas(App *a, ImTextureID tex, float height)
     ImGui::EndChild();
 }
 
+// «Add texture…» and «Resize…» under the list: a kit's own car only (an original's are the game's)
+void texture_windows(App *a)
+{
+    MaskUi &m = a->mask;
+    ImGui::BeginDisabled(app_car_building(a) != 0);
+    bool add = ImGui::Button("Add texture...");
+    ui_probe("tex_add");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Put a new texture in the car's bank, from a PNG.");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(m.tex_count == 0);
+    bool resize = ImGui::Button("Resize...");
+    ui_probe("tex_resize");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Give a texture of the car another size.");
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    if (add || resize) {
+        a->tex_name[0] = a->tex_png[0] = a->tex_size[0] = '\0';
+        a->tex_far = 0;
+        a->tex_pick = m.sel >= 0 ? m.sel : 0;
+        ImGui::OpenPopup(add ? "Add texture" : "Resize texture");
+    }
+    if (ImGui::BeginPopupModal("Add texture", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Name");
+        ImGui::SameLine(ImGui::CalcTextSize("Textures folder").x + ImGui::GetStyle().ItemSpacing.x * 3.0f);
+        ImGui::SetNextItemWidth(120);
+        ImGui::InputTextWithHint("##name", "four characters", a->tex_name, 5);
+        ui_probe("tex_add_name");
+        path_field(a, "PNG", "the picture", a->tex_png, sizeof a->tex_png, 4, "tex_add_png");
+        bool far_bank = a->tex_far != 0;
+        if (ImGui::Checkbox("Far model", &far_bank)) a->tex_far = far_bank ? 1 : 0;
+        ImGui::SameLine();
+        help_marker("The picture is fitted to the colours of the bank's palette. No face uses the new texture yet: it is the material t<number>_name in the Blender files, which are\n"
+                    "written again, so open them again in Blender, put it on faces and export the OBJ.");
+        ImGui::Separator();
+        ImGui::BeginDisabled(a->tex_name[0] == '\0' || a->tex_png[0] == '\0');
+        if (ImGui::Button("Add") && app_model_texture(a, 0)) ImGui::CloseCurrentPopup();
+        ui_probe("tex_add_ok");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Resize texture", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        const float field = ImGui::CalcTextSize("Textures folder").x + ImGui::GetStyle().ItemSpacing.x * 3.0f;
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Texture");
+        ImGui::SameLine(field);
+        ImGui::SetNextItemWidth(220);
+        char name[64] = "";
+        if (a->tex_pick >= 0 && a->tex_pick < m.tex_count)
+            snprintf(name, sizeof name, "%s%s  %dx%d", m.tex[a->tex_pick].name, m.tex[a->tex_pick].level == 0 ? "" : " (low)", m.tex[a->tex_pick].width, m.tex[a->tex_pick].height);
+        if (ImGui::BeginCombo("##texture", name)) {
+            for (int i = 0; i < m.tex_count; ++i) {
+                snprintf(name, sizeof name, "%s%s  %dx%d##%d", m.tex[i].name, m.tex[i].level == 0 ? "" : " (low)", m.tex[i].width, m.tex[i].height, i);
+                if (ImGui::Selectable(name, i == a->tex_pick)) a->tex_pick = i;
+                if (i == a->tex_pick) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Size");
+        ImGui::SameLine(field);
+        ImGui::SetNextItemWidth(120);
+        ImGui::InputTextWithHint("##size", "128x64", a->tex_size, sizeof a->tex_size);
+        ui_probe("tex_resize_size");
+        ImGui::SameLine();
+        help_marker("Without a size the new picture's own is taken; without a picture the old one is scaled. The Blender files are written again: open them again and export the OBJ.");
+        path_field(a, "New picture", "optional: a PNG", a->tex_png, sizeof a->tex_png, 4, "tex_resize_png");
+        ImGui::Separator();
+        ImGui::BeginDisabled(a->tex_size[0] == '\0' && a->tex_png[0] == '\0');
+        if (ImGui::Button("Resize") && app_model_texture(a, 1)) ImGui::CloseCurrentPopup();
+        ui_probe("tex_resize_ok");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
 }   // namespace
 
 // The Masks window's list of masks and, under it, the open mask over its texture. `tex` is the mask over its texture (made by the caller from mask_edit_compose),
@@ -204,6 +285,7 @@ void mask_view_section(App *a, ImTextureID tex)
 {
     MaskUi &m = a->mask;
     mask_list(a);
+    if (app_car_is_kit(a) && !app_car_is_original(a)) texture_windows(a);
     if (m.tex_count == 0) return;
     if (m.error[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", m.error);
     if (m.sel < 0) {
