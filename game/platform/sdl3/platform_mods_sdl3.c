@@ -260,6 +260,11 @@ uint8_t *platform_read_file(const char *path, size_t *size)
         uint8_t *mod = read_mod_file(path, size, &refused);
         if (mod != NULL || refused) return mod;
     }
+    return platform_read_data_file(path, size);
+}
+
+uint8_t *platform_read_data_file(const char *path, size_t *size)
+{
     uint8_t *data = SDL_LoadFile(path, size);
     char found[1600];
     if (data == NULL && path_spelled(path, found, sizeof found)) data = SDL_LoadFile(found, size);   /* in another case: the CD's files, a piece's folder */
