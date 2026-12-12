@@ -351,11 +351,6 @@ add_library(tnfs_game_logic STATIC
     game/frontend/central_select.c
     game/frontend/car_list.c
     game/sys/content_rows.c
-    game/frontend/content_nav.c
-    game/frontend/content_draw.c
-    game/frontend/content_screen.c
-    game/frontend/content_preview.c
-    game/frontend/content_backdrop.c
     game/frontend/track_list.c
     game/frontend/track_pick.c
     game/frontend/car_pick.c
@@ -363,7 +358,6 @@ add_library(tnfs_game_logic STATIC
     game/frontend/added_card.c
     game/frontend/added_card_glue.c
     game/frontend/text_wrap.c
-    game/frontend/edition_name_box.c
     game/frontend/added_gallery.c
     game/frontend/added_gallery_run.c
     game/frontend/car_records.c
@@ -848,7 +842,6 @@ add_executable(tnfs
     game/frontend/menu_glue.c
     game/frontend/menu_glue_dialogs.c
     game/frontend/menu_glue_extras.c
-    game/frontend/menu_glue_content.c
     game/frontend/menu_glue_network.c
     game/frontend/menu_glue_screens.c
     game/frontend/menu_glue_setup.c
@@ -1921,7 +1914,7 @@ if(NOT EMSCRIPTEN)
     target_link_libraries(test_png_inflate PRIVATE tnfs_core)
     target_compile_options(test_png_inflate PRIVATE ${TNFS_WARNINGS})
     add_test(NAME png_inflate COMMAND test_png_inflate ${CMAKE_SOURCE_DIR}/tests/png)
-foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_path net_input_checks large_file car_flat_paint first_profile dialog_text car_livery_unlamp track_light_mirror port_old_files car_registry car_lights ai_added car_list content_rows content_nav content_screen content_preview content_backdrop track_list track_pick car_looks picture_palette added_card text_wrap added_gallery gallery_layout mech_figures gallery_photo gallery_setup lunar_art lunar_card lunar_pause lunar_speech edition_name_box car_figures replay_label replay_bare replay_controls_pad race_keys_cycle replay_track car_registry_race car_registry_names car_registry_saves replay_cars band_textures single_rival palette race_settings config_dat sky_ring quad object_mappers flat palette_match music_reader net_udp net_udp_service replay_image tgv_frame win_movie port_settings port_settings_values port_settings_session screen_layout backdrop graphics_plus page_keys controls_plus port_controls control_map steer_curve port_extras extras_apply race_records race_records_added race_records_tracks records_import records_glue_load records_glue_import records_route track_select_plus extras_menu extras_background extras_layout extras_fade extras_focus options_extras track_near race_pause_resume_esc race_replay_esc race_replay_resume track_palette_repair race_music_stop mirror_and_rally graphics_polish fam_mirror config_bgnd object3d_mirror raster_golden car_scene object3d_both_sides object3d_close_houses race_keys_free text_soft graphics_own graphics_own_modes graphics_own_light f3_ultra title_art item_art page_arrows ui_kit pad_keyboard_input pad_keyboard_draw pad_keyboard port_log speed_units best_times best_times_pages start_keys race_forces results_marks standings_cheats lunar_springs lunar_gravity intro_path intro_skip intro_order race_horn_voice replay_sound_next_race replay_launch pad_and_keys joy_pad menu_song dash_box mirror_rows tall_target free_laps free_laps_guards second_livery car_variant car_paint car_repaint car_mask night_golden car_night night_tone car_mask_class car_mask_files track_mask car_stem car_paint_cfm car_black_paint car_colours car_paint_dash showcase_variants track_node_light tunnel_gradient_walls tunnel_lamp_textures remap_mode psx_lgs psx_sky psx_sky_bitmap weather track_select_screen car_shine car_envmap object3d_normals sky_stretch car_distance difficulty light_synth lamp_emissive drive_lamps headlight_pool street_lamp tunnel_lamps window_lights reflector reflect_pass street_halo halo_track weather_hooks spray_tint wiper finish_gate_light police_lights analog_pad rally_gravel rally_gravel_volume dash_mask dash_nose dash_color lamp_flare flare_map shade_fit thunder wet_roll splash rain_bus hush music_kept sound_bank car_bank_shape stream_header shape_bank race_menu_art rain_roll rain_cars wrong_way snow_roll weather_snow snow_fx snow_remap key_latch track_wall chase_slope data_path data_check terrain_light port_profile live_mode_switch unlock_level variant_switches tournament_variants title_press game_mode_profile exe_image exe_tables_menu exe_tables_config exe_tables_load file_url tach_dim wheel_front rain_spray spray_pace track_light_file track_light_track portal_faces session_rules race_net_wire race_net_drop port_icon_ours race_net_track race_net_reopen track_traits track_registry added_gallery_run showcase_carousel track_guards hud_map_scale added_best_art showcase_tint track_page piece_print replay_prints fam_image fam_spec fam_build car_records car_records_view car_load_assists track_template net_host_no_service net_protocol net_address net_address_saved join_form net_host_list addr_entry addr_box net_host_version shoulder_surface wall_distance hud_colours_keep lobby_rules net_tiles net_journey net_texts net_box net_tile_art net_return net_others car_tones warrior_page extras_usage usage_race input_tick_lost race_menu_release link_mode net_setup message_banner hud_cycle card_overlay net_udp_protected net_random net_seal net_seal_peers net_invite input_round_overrun net_room_wait join_connect join_screen central_invite net_udp_service_key host_port host_screen added_splits pause_map)
+foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_path net_input_checks large_file car_flat_paint first_profile dialog_text car_livery_unlamp track_light_mirror port_old_files car_registry car_lights ai_added car_list content_rows track_list track_pick car_looks picture_palette added_card text_wrap added_gallery gallery_layout mech_figures gallery_photo gallery_setup lunar_art lunar_card lunar_pause lunar_speech car_figures replay_label replay_bare replay_controls_pad race_keys_cycle replay_track car_registry_race car_registry_names car_registry_saves replay_cars band_textures single_rival palette race_settings config_dat sky_ring quad object_mappers flat palette_match music_reader net_udp net_udp_service replay_image tgv_frame win_movie port_settings port_settings_values port_settings_session screen_layout backdrop graphics_plus page_keys controls_plus port_controls control_map steer_curve port_extras extras_apply race_records race_records_added race_records_tracks records_import records_glue_load records_glue_import records_route track_select_plus extras_menu extras_background extras_layout extras_fade extras_focus options_extras track_near race_pause_resume_esc race_replay_esc race_replay_resume track_palette_repair race_music_stop mirror_and_rally graphics_polish fam_mirror config_bgnd object3d_mirror raster_golden car_scene object3d_both_sides object3d_close_houses race_keys_free text_soft graphics_own graphics_own_modes graphics_own_light f3_ultra title_art item_art page_arrows ui_kit pad_keyboard_input pad_keyboard_draw pad_keyboard port_log speed_units best_times best_times_pages start_keys race_forces results_marks standings_cheats lunar_springs lunar_gravity intro_path intro_skip intro_order race_horn_voice replay_sound_next_race replay_launch pad_and_keys joy_pad menu_song dash_box mirror_rows tall_target free_laps free_laps_guards second_livery car_variant car_paint car_repaint car_mask night_golden car_night night_tone car_mask_class car_mask_files track_mask car_stem car_paint_cfm car_black_paint car_colours car_paint_dash showcase_variants track_node_light tunnel_gradient_walls tunnel_lamp_textures remap_mode psx_lgs psx_sky psx_sky_bitmap weather track_select_screen car_shine car_envmap object3d_normals sky_stretch car_distance difficulty light_synth lamp_emissive drive_lamps headlight_pool street_lamp tunnel_lamps window_lights reflector reflect_pass street_halo halo_track weather_hooks spray_tint wiper finish_gate_light police_lights analog_pad rally_gravel rally_gravel_volume dash_mask dash_nose dash_color lamp_flare flare_map shade_fit thunder wet_roll splash rain_bus hush music_kept sound_bank car_bank_shape stream_header shape_bank race_menu_art rain_roll rain_cars wrong_way snow_roll weather_snow snow_fx snow_remap key_latch track_wall chase_slope data_path data_check terrain_light port_profile live_mode_switch unlock_level variant_switches tournament_variants title_press game_mode_profile exe_image exe_tables_menu exe_tables_config exe_tables_load file_url tach_dim wheel_front rain_spray spray_pace track_light_file track_light_track portal_faces session_rules race_net_wire race_net_drop port_icon_ours race_net_track race_net_reopen track_traits track_registry added_gallery_run showcase_carousel track_guards hud_map_scale added_best_art showcase_tint track_page piece_print replay_prints fam_image fam_spec fam_build car_records car_records_view car_load_assists track_template net_host_no_service net_protocol net_address net_address_saved join_form net_host_list addr_entry addr_box net_host_version shoulder_surface wall_distance hud_colours_keep lobby_rules net_tiles net_journey net_texts net_box net_tile_art net_return net_others car_tones warrior_page extras_usage usage_race input_tick_lost race_menu_release link_mode net_setup message_banner hud_cycle card_overlay net_udp_protected net_random net_seal net_seal_peers net_invite input_round_overrun net_room_wait join_connect join_screen central_invite net_udp_service_key host_port host_screen added_splits pause_map)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_game)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -2890,12 +2883,6 @@ if(NOT EMSCRIPTEN)
         # dep59 step 5 (T8): an added track's run to its finish, its record, its replay and the replay's refusals
         add_test(NAME track_piece_run COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_piece.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(track_piece_run PROPERTIES TIMEOUT 900)
-        # dep59 step 4b (T8): the CONTENT screen in the menus, one test per game session
-        foreach(part own standard)
-            add_test(NAME content_menus_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/content_menus.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio>
-                     ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data ${part})
-            set_tests_properties(content_menus_${part} PROPERTIES TIMEOUT 600)
-        endforeach()
         add_test(NAME car_own_behaviour COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_own_behaviour.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(car_own_behaviour PROPERTIES TIMEOUT 600)
         add_test(NAME track_new COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_new.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
@@ -3970,7 +3957,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     car_piece_race_replay car_piece_race_refusals car_piece_race_stock car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse
-    track_piece_run content_menus_own content_menus_standard car_own_behaviour track_new track_piece_drive track_piece_drive_names pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
+    track_piece_run car_own_behaviour track_new track_piece_drive track_piece_drive_names pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
     editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
     editor_e2e_cockpit editor_e2e_kit editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
@@ -4089,7 +4076,6 @@ set(TNFS_E2E_TESTS
     track_menus_reverse
     lunar_menus_race
     track_piece_run
-    content_menus_own
     editor_e2e_track_a editor_e2e_track_b
     editor_copy_originals_cars_a editor_copy_originals_cars_b editor_copy_originals_tracks_a editor_copy_originals_tracks_b
     editor_tweak_parity_cars_a editor_tweak_parity_cars_b editor_tweak_parity_cars_c editor_tweak_parity_cars_d editor_tweak_parity_tracks_a editor_tweak_parity_tracks_b

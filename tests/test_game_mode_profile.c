@@ -1,5 +1,5 @@
-/* Game Mode, L2b (game_mode.c; notes/dep59-step4-editions-plan.md, section 6; reordered by the 2026-11-17): the selector of the
- * modes and editions on top with its lines, then Single Player, Multiplayer and "Manage content", Exit at the bottom right, the version and the update notice at the
+/* Game Mode, L2b (game_mode.c; notes/dep59-step4-editions-plan.md, section 6; reordered by us 2026-11-17): the selector of the
+ * modes and editions on top with its lines, then Single Player, Multiplayer and Exit, the version and the update notice at the
  * bottom left. The cursor starts on Single Player; the selector's arrows show a choice and apply it once they rest (a short fade only when
  * the picture changes); a choice that cannot be used is shown and never applied. */
 #include "game/frontend/game_mode.h"
@@ -24,17 +24,16 @@ typedef struct Fake {
     int no_clock, fade_outs, fade_ins;
     uint32_t clock, ms_per_call;                  /* the fake clock: it advances with every ask for a key */
     int clicks;                                   /* a bit per menu turn with the left button down */
-    int exits_asked, names_asked, networks_asked, banners, manage_banner;
+    int exits_asked, names_asked, networks_asked, banners;
     const char *network_why;                      /* dep59 step 4: the reason Multiplayer is closed (an edition in use), NULL open */
     int network_banner, multi_style;
     int network_up, network_shut, opens_asked, unavailable;   /* the network there, its port not to be had */
     int timer_after_banner;                       /* the idle deadline set again after the last banner (0 when a banner came last) */
     int32_t result;                               /* game_mode_menu's, from run */
-    int manages, manage_shown, manage_answer;     /* T7: the CONTENT screen opened, on which choice, and the one it closed on */
     int said_customize;
     char last_title[64];
     Rect single, multi, title, manage, exit, version, notice;
-    int manage_style, exit_style, notice_hot, notice_plain, notice_last, version_hot, opens;
+    int exit_style, notice_hot, notice_plain, notice_last, version_hot, opens;
     int move_at, move_x, move_y;                  /* at that ask for a key (when not 0) the pointer moves there */
 } Fake;
 
@@ -85,17 +84,10 @@ static void f_banner(void *c, const char *t, int32_t n)
     (void)n;
     f->banners++;
     f->timer_after_banner = 0;
-    f->manage_banner += strcmp(t, "Editions are managed in a later version") == 0;
     f->network_banner += f->network_why != NULL && strcmp(t, f->network_why) == 0;
     f->unavailable += strcmp(t, "Network not available.") == 0;
 }
 static const char *f_network_closed(void *c) { return ((Fake *)c)->network_why; }
-static int32_t f_manage(void *c, int32_t shown)
-{
-    Fake *f = c;
-    f->manages++, f->manage_shown = shown;
-    return f->manage_answer;
-}
 static int32_t f_name(void *c, char *n) { (void)n; ((Fake *)c)->names_asked++; return 1; }
 static void f_fade_out(void *c, int32_t a, int32_t n) { (void)c, (void)a, (void)n; }
 static int32_t f_yes(void *c, const char *t)
@@ -114,7 +106,7 @@ static void f_text(void *c, int32_t style, const char *t, int32_t x, int32_t y)
     if (strncmp(t, "<  ", 3) == 0) note(&f->title, x, y, w), snprintf(f->last_title, sizeof f->last_title, "%s", t);
     else if (strcmp(t, "Single Player") == 0) note(&f->single, x, y, w);
     else if (strcmp(t, "Multiplayer") == 0) note(&f->multi, x, y, w), f->multi_style = style;
-    else if (strcmp(t, "Manage content") == 0) note(&f->manage, x, y, w), f->manage_style = style;
+    else if (strcmp(t, "Manage content") == 0) note(&f->manage, x, y, w);
     else if (strcmp(t, "Exit") == 0) note(&f->exit, x, y, w), f->exit_style = style;
     f->said_customize += strcmp(t, "Customize Spirited Drive") == 0;
 }
@@ -183,7 +175,6 @@ static int32_t run(Fake *f, const int *keys, int count)
         .plus_text = f_text, .plus_text_width = f_width, .extras_cover = f_cover, .choice = f_choice, .plus_text_scaled = f_text_scaled,
         .plus_text_width_scaled = f_width_scaled, .footer = f_footer, .open_notice = f_open, .network_closed = f_network_closed, .network_open = f_network_open };
     if (!f->no_clock) ops.clock_ms = f_clock, ops.fade_out_quick = f_quick_out, ops.fade_in_quick = f_quick_in;
-    if (f->manage_answer != 0) ops.manage = f_manage;   /* T7: with a CONTENT screen (0 in a rig: the banner of before) */
     return f->result = game_mode_menu(0, &st, &ops);
 }
 
@@ -197,10 +188,9 @@ static void rig(Fake *f, int x, int y, int pinned)
 
 /* the rows' centres (our reorder: the selector on top, the three options 50 apart under it, Exit at the foot; GAP is between
  * Manage content and Exit, on no row) */
-enum { ROW_CHOICE = 140, ROW_SINGLE = 215, ROW_MULTI = 265, ROW_EXIT = 315, EXIT_X = 320, GAP = 370,
-       ROW_MANAGE = 315, DOOR_ROW_EXIT = 449, DOOR_EXIT_X = 580 };   /* the last three: with the tests' door open (TNFS_CONTENT_DOOR=1), the screen as before the hiding */
+enum { ROW_CHOICE = 140, ROW_SINGLE = 215, ROW_MULTI = 265, ROW_EXIT = 315, EXIT_X = 320, GAP = 370 };
 
-/* Single Player first; Down runs Multiplayer, Exit, the selector and round (Manage content is hidden: 2026-11-25); Up from Single Player is the selector */
+/* Single Player first; Down runs Multiplayer, Exit, the selector and round Up from Single Player is the selector */
 static void test_the_order(void)
 {
     Fake f;
@@ -219,7 +209,7 @@ static void test_the_order(void)
     CHECK_EQ_INT(f.moved_y[1], ROW_CHOICE);
 }
 
-/* the selector on top with its lines, then Single Player, Multiplayer and Exit 50 apart, in one size and centred (no Manage content row), the version at
+/* the selector on top with its lines, then Single Player, Multiplayer and Exit 50 apart, in one size and centred, no Manage content row, the version at
  * the bottom left */
 static void test_the_layout(void)
 {
@@ -358,18 +348,15 @@ static void test_clicks_show_and_the_name_applies(void)
     CHECK_EQ_INT(f.last_apply, 3);
 }
 
-/* 2026-11-25: Manage content is hidden in all three modes and an edition; Exit sits in its place, the third big row, and leaves; nothing opens the CONTENT screen */
-static void test_manage_is_hidden(void)
+/* no Manage content in any of the three modes or an edition: Exit is the third big row and leaves */
+static void test_no_manage_content_row(void)
 {
     Fake f;
     const int enter[] = { ENTER };
     for (int in_use = 0; in_use <= 3; in_use++) {
         rig(&f, 320, ROW_EXIT, 1);
-        f.manage_answer = 4;   /* a CONTENT screen exists in the rig */
         f.in_use = in_use;
         CHECK_EQ_INT(run(&f, enter, 1), 1);   /* Return on the third row is Exit */
-        CHECK_EQ_INT(f.manages, 0);
-        CHECK_EQ_INT(f.manage_banner, 0);
         CHECK_EQ_INT(f.manage.set, 0);
         CHECK_EQ_INT(f.exit.set, 1);
         CHECK_EQ_INT(f.names_asked, 0);
@@ -385,7 +372,7 @@ static void test_multiplayer_in_an_edition(void)
     f.network_why = "Multiplayer needs the standard edition";
     run(&f, enter, 2);
     CHECK_EQ_INT(f.network_banner, 1);
-    CHECK(f.timer_after_banner);   /* as Manage's: the deadline set again after the banner */
+    CHECK(f.timer_after_banner);   /* the deadline set again after the banner */
     CHECK_EQ_INT(f.result, GAME_MODE_RESULT_LEAVE);   /* Escape's, not the demo's time out */
     CHECK_EQ_INT(f.networks_asked + f.names_asked, 0);
     CHECK_EQ_INT(f.multi_style, STYLE_DIM);
@@ -509,101 +496,13 @@ static void test_the_notice_lights_under_the_pointer(void)
     CHECK_EQ_INT(f.version_hot, 0);
 }
 
-/* the tests' door (TNFS_CONTENT_DOOR=1): Manage content is the third row again and Exit the bottom right, as before our 2026-11-25 hiding, so the CONTENT screen's
- * tests and walks still reach it; the same checks as then */
-/* Single Player first; Down runs Multiplayer, Manage, Exit, the selector and round; Up from Single Player is the selector */
-static void test_the_order_door(void)
-{
-    Fake f;
-    int keys[8], n = 0;
-    for (int i = 0; i < 5; i++) keys[n++] = DOWN;
-    rig(&f, 320, ROW_SINGLE, 0);
-    run(&f, keys, n);
-    CHECK_EQ_INT(f.moved_y[0], ROW_SINGLE);
-    CHECK_EQ_INT(f.moved_y[1], ROW_MULTI);
-    CHECK_EQ_INT(f.moved_y[2], ROW_MANAGE);
-    CHECK_EQ_INT(f.moved_y[3], DOOR_ROW_EXIT);
-    CHECK_EQ_INT(f.moved_y[4], ROW_CHOICE);
-    CHECK_EQ_INT(f.moved_y[5], ROW_SINGLE);
-    const int up[] = { UP };
-    rig(&f, 320, ROW_SINGLE, 0);
-    run(&f, up, 1);
-    CHECK_EQ_INT(f.moved_y[1], ROW_CHOICE);
-}
-
-/* the selector on top with its lines, then Single Player, Multiplayer and Manage content 50 apart, Exit at the bottom right clear of
- * the foot line, the version at the bottom left */
-static void test_the_layout_door(void)
-{
-    Fake f;
-    const int none[] = { ESCAPE };
-    rig(&f, 320, ROW_SINGLE, 0);
-    run(&f, none, 1);
-    CHECK(f.single.set && f.multi.set && f.title.set && f.manage.set && f.exit.set && f.version.set && f.notice.set);
-    CHECK(f.title.y < f.single.y && f.single.y < f.multi.y && f.multi.y < f.manage.y);
-    CHECK(f.title.y > 88);   /* under the title band */
-    /* the three options are one size (a big word's centre is 21 pixels below where it is drawn), 50 apart: text centres 215, 265, 315 */
-    CHECK_EQ_INT(f.single.y + 21, 215);
-    CHECK_EQ_INT(f.multi.y + 21, 265);
-    CHECK_EQ_INT(f.manage.y + 21, 315);
-    CHECK(f.manage.y + 42 < f.exit.y);
-    CHECK(f.exit.x + f.exit.w <= 640 - 14);   /* the right margin the version keeps on the left */
-    CHECK(f.exit.y > 400);
-    CHECK(f.exit.x > f.notice.x + f.notice.w);   /* clear of the foot line's notice */
-    CHECK_EQ_INT(f.version.x, 14);
-    CHECK_EQ_INT(f.said_customize, 0);
-    CHECK(strcmp(f.last_title, "<  Restomod '26  >") == 0);
-}
-
-/* Manage content: in Restomod (the standard or an edition) its notice; in Stock and Restored dimmed, and nothing */
-static void test_manage_door(void)
-{
-    Fake f;
-    const int enter[] = { ENTER, ESCAPE };
-    rig(&f, 320, ROW_MANAGE, 1);
-    run(&f, enter, 2);
-    CHECK_EQ_INT(f.manage_banner, 1);
-    CHECK(f.timer_after_banner);   /* the banner waited the deadline out: set again, the screen does not time out to the demo at once */
-    CHECK_EQ_INT(f.result, GAME_MODE_RESULT_LEAVE);
-    CHECK(f.manage_style != STYLE_DIM);
-    rig(&f, 320, ROW_MANAGE, 1);
-    f.in_use = 3;
-    run(&f, enter, 2);
-    CHECK_EQ_INT(f.manage_banner, 1);
-    rig(&f, 320, ROW_MANAGE, 1);
-    f.in_use = 0;
-    run(&f, enter, 2);
-    CHECK_EQ_INT(f.manage_banner, 0);
-    CHECK_EQ_INT(f.manage_style, STYLE_DIM);
-    CHECK_EQ_INT(f.names_asked, 0);
-}
-
-/* step 4b, T7: Manage content opens the CONTENT screen on the choice in use, and the choice it closes on is applied (the edition just
- * edited is the one in use); in Stock and Restored it stays dim and opens nothing */
-static void test_manage_opens_content_door(void)
-{
-    Fake f;
-    const int enter[] = { ENTER, ESCAPE };
-    rig(&f, 320, ROW_MANAGE, 1);
-    f.manage_answer = 4;   /* closed on the second edition */
-    run(&f, enter, 2);
-    CHECK_EQ_INT(f.manages, 1);
-    CHECK_EQ_INT(f.manage_shown, 2);   /* Restomod '26 in use */
-    CHECK_EQ_INT(f.manage_banner, 0);
-    CHECK_EQ_INT(f.last_apply, 4);
-    rig(&f, 320, ROW_MANAGE, 1);
-    f.manage_answer = 4, f.in_use = 0;   /* Stock: dim, nothing opened */
-    run(&f, enter, 2);
-    CHECK_EQ_INT(f.manages, 0);
-}
-
-static void test_the_door(void)
+/* M5: the CONTENT screen is retired (the Manager has the editions): the environment variable that brought its row back does nothing */
+static void test_the_old_door_is_gone(void)
 {
     setenv("TNFS_CONTENT_DOOR", "1", 1);
-    test_the_order_door();
-    test_the_layout_door();
-    test_manage_door();
-    test_manage_opens_content_door();
+    test_the_order();
+    test_the_layout();
+    test_no_manage_content_row();
     unsetenv("TNFS_CONTENT_DOOR");
 }
 
@@ -618,8 +517,8 @@ int main(void)
     test_leaving_the_row_applies();
     test_the_fade_only_when_the_picture_changes();
     test_clicks_show_and_the_name_applies();
-    test_manage_is_hidden();
-    test_the_door();
+    test_no_manage_content_row();
+    test_the_old_door_is_gone();
     test_multiplayer_in_an_edition();
     test_multiplayer_with_no_port();
     test_the_pointer_rects();

@@ -14,7 +14,7 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy 
 step=60
 wait_for() { printf '0:WAIT:mark:%s:%s' "$1" "$step"; }
 click() { printf '0:CLICK:%s:%s' "$1" "$2"; }   # no fixed wait: a click goes once the screen has been still, and reading the pointer, for TNFS_INPUT_SETTLE
-# the boot screen and the title are cut short by a Left sent only when the next mark has not come within 1 s (ELSE), as in content_menus: a key ends either hold
+# the boot screen and the title are cut short by a Left sent only when the next mark has not come within 1 s (ELSE): a key ends either hold
 to_central="0:ELSE:LEFT:1,$(wait_for movie=),300:ESC,$(wait_for screen=title),0:ELSE:LEFT:1,$(wait_for screen=game_mode)"
 to_central="$to_central,$(click 310 215),$(wait_for screen=name_box),300:TEXT:R,300:ENTER,$(wait_for screen=central)"
 player_page="$(click 180 200),$(wait_for screen=showcase)"

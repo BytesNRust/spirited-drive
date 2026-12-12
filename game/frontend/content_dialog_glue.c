@@ -1,6 +1,6 @@
-/* port (dep59 step 4b, T6): the CONTENT screen's dialogs drawn (content_dialog_glue.h): the screen darkened through a shade table of the
- * palette (ea_shade_table, as the additions' panels are), the panel darker still, its frame the yellow text's colour, the words in the
- * text styles, the name's field the name box's own (glue_text_field). The log marks the dialog for the walks (mark:dialog=...). */
+/* port: the address and field boxes drawn (content_dialog_glue.h): the screen darkened through a shade table of the palette
+ * (ea_shade_table, as the additions' panels are), the panel darker still, its frame the yellow text's colour, the words in the text
+ * styles. The log marks the dialog for the walks (mark:dialog=...). */
 #include "game/frontend/content_dialog_glue.h"
 
 #include "game/frontend/addr_box.h"
@@ -8,7 +8,6 @@
 #include "game/frontend/net_texts.h"
 #include "game/frontend/pad_keyboard_glue.h"
 #include "game/frontend/pad_keyboard_input.h"
-#include "game/frontend/edition_name_box.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/menu_glue.h"
 #include "game/platform/platform.h"
@@ -73,38 +72,7 @@ static void words(void *ctx, int32_t style, const char *text, int32_t x, int32_t
 
 static int32_t width(void *ctx, const char *text, int32_t num, int32_t den) { (void)ctx; return text_width_scaled(text, num, den); }
 
-/* the name box's field puts back the screen's picture (ea_screen) under it as it closes and blinks: for its run the picture is the
- * dialog as drawn, then the screen's own again (the screen under the dialog redraws from it) */
-static int32_t field(void *ctx, char *text, int32_t max, int32_t x, int32_t y)
-{
-    (void)ctx;
-    int32_t pw = 0, ph = 0;
-    int w, h;
-    uint8_t *picture = ea_picture_pixels(ea_screen(), &pw, &ph);
-    const uint8_t *screen = video_target(&w, &h);
-    const size_t size = (size_t)w * (size_t)h;
-    uint8_t *own = picture && pw == w && ph == h ? malloc(size) : NULL;
-    if (own) memcpy(own, picture, size), memcpy(picture, screen, size);
-    else port_log("content: the name's field draws over the screen's own picture\n");
-    const int32_t taken = glue_text_field(text, max, x, y);
-    if (own) memcpy(picture, own, size);
-    free(own);
-    return taken;
-}
-
 static void show(void *ctx) { (void)ctx, video_flip(), pointer_show(); }
-static int32_t key_now(void *ctx) { (void)ctx; return input_get_key(); }
-
-static int32_t pointer_at(void *ctx, int32_t *x, int32_t *y)
-{
-    (void)ctx;
-    int px, py;
-    const int32_t buttons = pointer_read_buttons();
-    pointer_position(&px, &py);
-    *x = px, *y = py;
-    return buttons & POINTER_BUTTON_SELECT;
-}
-
 /* the music is fed on every frame the dialog waits: video_wait_vblank does not (only the click wait does), so a port or IP box held it until it closed */
 static void wait_frame(void *ctx) { (void)ctx, menu_audio_music_service(), video_wait_vblank(); }
 
@@ -124,34 +92,15 @@ static void close_dialog(void *ctx)
     pointer_show();
 }
 
-static ContentDialogOps open_dialog(Dialog *d, const char *mark)
+static DialogOps open_dialog(Dialog *d, const char *mark)
 {
     uint8_t *screen = video_target(&d->w, &d->h);
     d->kept = malloc((size_t)d->w * (size_t)d->h);
     if (d->kept) memcpy(d->kept, screen, (size_t)d->w * (size_t)d->h);
-    else port_log("content: the screen under the dialog was not kept\n");
+    else port_log("dialog: the screen under the dialog was not kept\n");
     video_get_palette(d->rgb);
     port_log("mark:dialog=%s\n", mark);   /* port (test harness): the walks wait for it */
-    return (ContentDialogOps){ backdrop, panel, frame, words, width, field, show, key_now, pointer_at, wait_frame, close_dialog, d };
-}
-
-int32_t glue_content_install_prompt(const char *name, const char *version, const char *edition)
-{
-    Dialog d;
-    const ContentDialogOps o = open_dialog(&d, edition ? "install" : "installed");
-    const int32_t yes = content_install_prompt(&o, name, version, edition);
-    free(d.kept);
-    port_log("content: install of %s %s: %s\n", name ? name : "?", version ? version : "?", edition ? (yes ? "added" : "not added") : "noted");
-    return yes;
-}
-
-int32_t glue_edition_name_box(const char *title, char *name)
-{
-    Dialog d;
-    const ContentDialogOps o = open_dialog(&d, "name");
-    const int32_t taken = edition_name_box(&o, title, name);
-    free(d.kept);
-    return taken;
+    return (DialogOps){ backdrop, panel, frame, words, width, show, wait_frame, close_dialog, d };
 }
 
 /* the dialog reads the typed text: pumped first (as input_next_char does), then its next code */
@@ -186,7 +135,7 @@ static const AddrBoxPad PAD = { pad_active, pad_mask, pad_now, pad_legend };
 int32_t glue_address_box(const char *start, char out[NET_ADDRESS_TEXT])
 {
     Dialog d;
-    const ContentDialogOps o = open_dialog(&d, "address");
+    const DialogOps o = open_dialog(&d, "address");
     const int german = resource_german();
     const AddrBoxOps ops = { &o, typed, clipboard, net_text_of(NET_TEXT_ADDRESS_TITLE, german),
                              net_text_of(NET_TEXT_NOT_ADDRESS, german), net_text_of(NET_TEXT_NO_CLIPBOARD, german), NULL, NULL, &PAD, PADKB_ADDRESS };
@@ -200,7 +149,7 @@ int32_t glue_field_box(const char *mark, const char *title, const char *refused,
                        int (*take)(void *ctx, const char *text, size_t n, char out[NET_ADDRESS_TEXT]), void *ctx)
 {
     Dialog d;
-    const ContentDialogOps o = open_dialog(&d, mark);
+    const DialogOps o = open_dialog(&d, mark);
     char out[NET_ADDRESS_TEXT];
     const AddrBoxOps ops = { &o, typed, clipboard, title, refused, net_text_of(NET_TEXT_NO_CLIPBOARD, resource_german()), ctx, take, &PAD,
                              strcmp(mark, "key") == 0 ? PADKB_KEY : PADKB_ADDRESS };

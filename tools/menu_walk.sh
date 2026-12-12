@@ -5,7 +5,6 @@
 #            records (a stock car's RECORDS screen, page 1)  records-p2 (its page 2): a page 2 exists only with more than ten tracks, so with the stock tracks alone it fails (exit 3)
 #            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (the hub)  controls-p1 (Keyboard keys)  controls-help (In-race hotkeys, the help page)  controls-p2 (Controller buttons)  controls-p3 (Controller tuning)  controls-p4 (Hotkey buttons)
 #            graphics  extras (the hub)  extras-cheats  extras-unlocks  extras-driving  extras-race  extras-misc
-#            content (CONTENT, from Game Mode's "Manage content...": open in Restomod alone, so PROFILE defaults to restomod there; with KEYS they follow 2.5 s after the click, the pointer parked off the list: a WAIT on the screen mark armed after it came never ended, and KEYS never ran)
 #            added-page (the added track's own page, opened by its card's click; MODS and EDITION as added-track)
 #            added-track (Control Central on an added track's card, mark:card=16: MODS a track piece's folder and EDITION an edition of it alone, both required)
 #            track (the track screen)  best-times (Coastal, page 1/3)  best-times-p2  best-times-p3  best-circuit (Rusty Springs, 1/2)
@@ -27,7 +26,7 @@
 #         how menu_compare covers the screens the other targets cannot reach in the time a gate allows: SHOT steps of the input script, one picture
 #         each, saved as <outdir>/<name>.png: cd-setup-lit (the CD showcase page of the Diablo, the pointer on SETUP), cd-setup-open (its Car Setup
 #         modal open), added-setup (the added car's gallery with its modal open; only with MODS and EDITION naming a car piece, the edition's
-#         cars ending in it) cd-records-512 (the 512TR's RECORDS page, the second face of the Video tile) and content-rows (CONTENT, with the edition's cars when MODS and EDITION are given). <outdir>/pack.status says for each
+#         cars ending in it) and cd-records-512 (the 512TR's RECORDS page, the second face of the Video tile). <outdir>/pack.status says for each
 #         picture: "<name> ok", "<name> never" (the game never logged the screen the picture needs: a binary from before it; not a failure) or
 #         "<name> failed". Exit 0 every picture made, 6 the rest never possible for this binary, 3 a step timed out or a picture is missing.
 #
@@ -47,8 +46,8 @@
 # The picture is the page the game ended on: the walk checks that the last screen the game logged is the target's, and fails (exit 4) when it is not,
 # so a saved <target>.png is always that page.
 # exit: 0 reached and saved; 3 a step timed out; 4 the game went on past the target (the last screen logged is another); 5 every frame captured
-#       was one colour (a fade to black that never ended: no picture); 6 the content target on a binary that never opened CONTENT (one from
-#       before it: its "Manage content..." step timed out, bounded by STEP_TIMEOUT, or the game quit on that click, and no mark:screen=content was logged); 2 bad arguments, no binary
+#       was one colour (a fade to black that never ended: no picture); 6 a target on a binary from before that screen (no picture to compare);
+#       2 bad arguments, no binary
 # 6 also an extras-* sub-screen target on a binary from before Customize Spirited Drive's hub.
 # 1 anything else (the log is printed).
 bin=$1 out=$2 target=$3
@@ -170,9 +169,6 @@ else
 fi
 case $target in
 game-mode)    script="$to_game_mode${KEYS:+,$KEYS}"; final=game_mode; tail=${TAIL:-3} ;;
-content)      export TNFS_CONTENT_DOOR=1   # Game Mode hides Manage content (2026-11-25); the tests' door puts the row back (a binary from before ignores it)
-               old_row=",1500:CLICK:320:383"; grep -aq TNFS_CONTENT_DOOR "$bin" && old_row=""   # a binary with the door has the reordered Game Mode: the second click would come after the screen's mark, and its WAIT miss it
-               script="$to_game_mode,$(click 320 315)$old_row,${KEYS:+2500:MOUSE:560:420,$KEYS}${KEYS:-$(wait_for content)}"; final=content; PROFILE=${PROFILE:-restomod} ;;   # ROW[MANAGE]: y 315 in the reordered Game Mode, y 383 in the one before (menu_compare walks both; the click that misses lands on the selector or on nothing)
 central)      script="$to_central${KEYS:+,$KEYS}"; final=central; tail=${TAIL:-3} ;;
 showcase)     script="$to_central,$(click 180 200),$(wait_for showcase)"; final=showcase ;;
 records)      script="$to_central,$(click 180 200),$(wait_for showcase),1000:CLICK:$(( 430 + dx )):265,1500:CLICK:$(( 375 + dx )):265,$(wait_for car_records),$(park)"; final=car_records; tail=${TAIL:-3} ;;   # a stock car's RECORDS: the showcase's Video tile slid to its other face, then clicked
@@ -211,7 +207,7 @@ pack)         # the Diablo's page (a fresh player is on the 512TR: car 6; the Di
               # peeks (0.7 s after the page opens, about a second): the 3 s before RIGHT is for it to be over, whatever the machine's load.
               # The marks waited on are the ones every build has (mark:car=, screen=showcase, screen=added_gallery); only RECORDS' own
               # (screen=car_records) is new, with a short wait, and its picture is "never" for a binary that does not log it.
-              pack=1; export TNFS_CONTENT_DOOR=1; settle=${SETTLE:-1000}; PROFILE=${PROFILE:-restomod}; final=content; steps_after=1; tail=${TAIL:-0}
+              pack=1; settle=${SETTLE:-1000}; PROFILE=${PROFILE:-restomod}; final=car_records; steps_after=1; tail=${TAIL:-0}
               card="$(click 180 200)"   # the car's card opens its page (the settle before the click is what lets the card take it: 800 ms did not)
               car_next="$(click 319 197),0:WAIT:mark:car=:$step"; car_back="$(click 30 197),0:WAIT:mark:car=:$step"
               leave="500:ESC,500:ESC,0:WAIT:mark:car=:$step"
@@ -223,10 +219,7 @@ pack)         # the Diablo's page (a fresh player is on the 512TR: car 6; the Di
                   shots="$shots added-setup"
               else script="$script,$car_back"; fi
               script="$script,$card,$(wait_for showcase),300:MOUSE:$((380 + dx)):265,3000:RIGHT,1000:ENTER,0:WAIT:mark:screen=car_records:20,0:SHOT:cd-records-512"
-              # CONTENT last, from Game Mode (Control Central's Done is at (571, 453); Manage content is at y 315 in the reordered Game Mode; a build from before the reorder, where it is at 383, does not make this picture):
-              # with the edition and the piece it lists the edition's cars, which the plain content target does not
-              script="$script,$leave,$(click 571 453),$(wait_for game_mode),$(click 320 315),0:WAIT:mark:screen=content:20,0:SHOT:content-rows"
-              shots="$shots cd-records-512:screen=car_records content-rows:screen=content" ;;
+              shots="$shots cd-records-512:screen=car_records" ;;
 *) echo "unknown target: $target" >&2; exit 2 ;;
 esac
 
@@ -394,9 +387,6 @@ if [ $rc -eq 0 ]; then
         to_png "$work/cap/$last" "$out/$target.png" || { rc=1; echo "the frame did not convert to $out/$target.png" >&2; }
     elif [ -n "$(ls "$work/cap" 2>/dev/null)" ]; then rc=5; echo "menu_walk $target: $(cat "$work/pick.err"); no picture saved" >&2
     else rc=1; echo "reached mark:screen=$final but no frame was captured" >&2; fi
-fi
-if { [ $rc -eq 3 ] || [ $rc -eq 1 ]; } && [ "$final" = content ] && ! grep -q "^mark:screen=content" "$(walk_log)" 2>/dev/null; then
-    rc=6; echo "menu_walk content: this binary never opened CONTENT (one from before it?): no picture" >&2
 fi
 if [ $rc -ne 0 ]; then
     echo "menu_walk $target: failed (exit $rc); the game's last lines:" >&2

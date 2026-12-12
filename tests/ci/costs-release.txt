@@ -10,7 +10,6 @@
 42.9 host_internet_walk
 40.8 net_leave_central_client
 28.4 stock_screens_golden_stock
-40.6 content_menus_own
 36.1 car_card_menus_replays
 27.2 lunar_menus_race
 28.1 variant_choice_kept
@@ -61,7 +60,6 @@
 16.9 showcase_setup_tile_stock
 17.1 replay_bare_game
 17.1 showcase_setup_tile_restored
-16.9 content_menus_standard
 16.7 hud_cycle_walk
 10.1 editor_light_window_e
 5.1 editor_headless_track_b
@@ -438,11 +436,7 @@
 0.1 config_dat_cd
 0.1 config_name
 0.1 config_persist
-0.1 content_backdrop
-0.1 content_nav
-0.1 content_preview
 0.1 content_rows
-0.1 content_screen
 0.1 control_map
 0.1 controls_plus
 0.1 credits
@@ -473,7 +467,6 @@
 0.1 drive_slide
 0.1 edition_file
 0.1 edition_ini
-0.1 edition_name_box
 0.1 edition_rules
 0.1 edition_store
 0.3 editor_animated_panels

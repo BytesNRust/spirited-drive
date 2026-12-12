@@ -14,7 +14,6 @@
 void timer_set_deadline(int ticks) { (void)ticks; }
 int timer_deadline_passed(void) { return 1; }
 void video_shutdown(void) {}
-unsigned platform_joy_shoulders(int device) { return (void)device, 0; }
 
 static int drawn, at_x, at_y, shown;
 void video_set_overlay(const FshEntry *shape, int x, int y) { (void)shape, drawn++, at_x = x, at_y = y; }
