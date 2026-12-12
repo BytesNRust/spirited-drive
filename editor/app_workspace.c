@@ -221,10 +221,10 @@ void app_dialog_dir(const App *a, AppAction kind, char *out, size_t cap)
     workspace_start_dir(kind == APP_ACT_WORKSPACE_PICK ? "" : a->workspace, car ? WORKSPACE_KIND_CAR : WORKSPACE_KIND_TRACK, a->dir, out, cap);
 }
 
-void app_wizard_open(App *a, int type, int base)
+void app_wizard_open(App *a, int mode, int type, int base)
 {
-    wizard_start(&a->wizard, type, base);
-    a->new_car_error[0] = a->new_track_error[0] = a->export_track_error[0] = '\0';
+    wizard_start(&a->wizard, mode, type, base);
+    a->new_car_error[0] = a->new_track_error[0] = a->export_track_error[0] = a->clone_error[0] = '\0';
     a->tweak_list = 0, a->tweak_pick = -1;
 }
 

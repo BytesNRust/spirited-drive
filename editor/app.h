@@ -328,6 +328,7 @@ typedef struct {
     char new_track_error[APP_MSG];   /* why Create was refused, one per creator */
     char new_car_error[APP_MSG];
     char export_track_error[APP_MSG];
+    char clone_error[APP_MSG];
     int physics_dialog;          /* the Physics from question (what it overwrites) is up: Copy or Cancel */
     int physics_pick;            /* the car it names, 0..CAR_PHYSICS_WORDS-1 (editor/car_physics_from.h); meaningful once physics_chosen */
     int physics_chosen;          /* the row's car was picked: until then the row says «not set» and Copy... is off (nothing is the car's own value there) */
@@ -612,7 +613,9 @@ int app_workspace_item(const App *a, int kind, int i, char *out, size_t cap);
  * new_track_error and nothing written, when there is no workspace, the name or id is not usable, or that folder exists. */
 int app_new_track_named(App *a, const char *name, const char *id);
 /* The New project window up on `type` (WIZARD_CAR, WIZARD_TRACK) with `base` chosen (wizard.h), the creators' old errors cleared and Edit tweak's list put away. */
-void app_wizard_open(App *a, int type, int base);
+void app_wizard_open(App *a, int mode, int type, int base);
+/* Clone from My projects: the workspace's project `from` of `type` (WIZARD_CAR, WIZARD_TRACK) copied under `name` and `id` (made from the name when "") and opened; 0 with clone_error saying why not. */
+int app_clone_named(App *a, int type, const char *from, const char *name, const char *id);
 /* New car (dep102; app_new_car.c): a kit <workspace>/cars/<id> made from the car `template_word` (one of the eight you drive, viper, 911 ...) by car_new_kit, opened and listed. 1, or 0 with the
  * reason in new_car_error and the status and nothing written, when there is no workspace, the name or id is not usable, that folder exists, or the game's files are not found. A null `id` is made from the name. */
 int app_new_car_named(App *a, const char *name, const char *id, const char *template_word);

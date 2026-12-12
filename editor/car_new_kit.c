@@ -100,7 +100,7 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
         return refuse(why, why_cap, "the path is too long", kit);
     struct stat st;
     if (lstat(kit, &st) == 0) return refuse(why, why_cap, id, "is already in the workspace's cars: choose another name or id");
-    if (cd[0] == '\0' || !fsio_exists(cd)) return refuse(why, why_cap, "the game's files are not found", "New car copies one of its cars");
+    if (cd[0] == '\0' || !fsio_exists(cd)) return refuse(why, why_cap, "the game's files are not found", "a cloned car is copied from one of its cars");
     if (!car_new_stem(cars_dir, id, stem, sizeof stem)) return refuse(why, why_cap, "no stem is free for", id);
     ExchangeError err = { { 0 } };
     int ok = run_car_new(cd, port, template_word, name, id, stem, piece, why, why_cap);

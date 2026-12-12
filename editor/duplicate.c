@@ -11,6 +11,7 @@
 
 #include "car_new_kit.h"
 #include "formats/mod_ini.h"
+#include "workspace.h"
 #include "studio/fsio.h"
 
 #define NAME_TAIL " (copy)"
@@ -135,31 +136,56 @@ static int free_id(const char *parent, const char *id, char *new_id, size_t cap,
     return 0;
 }
 
-int project_duplicate(const char *dir, char *made, size_t made_cap, char *why, size_t why_cap)
+/* 1 when `dir` is a project that can be copied: its folder's name is its id, `parent` where it lies */
+static int copyable(const char *dir, char *parent, size_t parent_cap, const char **id, char *why, size_t why_cap)
 {
     why[0] = '\0';
-    const int track = has(dir, "project.ini");
     if (has(dir, "original.ini")) return refuse(why, why_cap, "this track replaces an original: a copy would replace it too", "");
-    if (!track && (!has(dir, "mod.ini") || !has(dir, "model") || has(dir, "SIMDATA") || has(dir, "car_masks")))
+    if (!has(dir, "project.ini") && (!has(dir, "mod.ini") || !has(dir, "model") || has(dir, "SIMDATA") || has(dir, "car_masks")))
         return refuse(why, why_cap, "only a track or a car kit can be duplicated", "");
     const char *slash = strrchr(dir, '/');
     if (slash == NULL || !mod_ini_id_ok(slash + 1)) return refuse(why, why_cap, "the folder's name is not an id", "");
-    char parent[PATH_MAX], new_id[MOD_INI_ID_MAX + 1], staging[PATH_MAX], ini[PATH_MAX], name[MOD_INI_NAME_MAX + 1], stem[MOD_INI_STEM_MAX + 1] = "";
-    snprintf(parent, sizeof parent, "%.*s", (int)(slash - dir), dir);
-    if (!free_id(parent, slash + 1, new_id, sizeof new_id, made, made_cap, staging, sizeof staging)) return refuse(why, why_cap, "no name is free for a copy of", slash + 1);
-    if (!track && !car_new_stem(parent, new_id, stem, sizeof stem)) return refuse(why, why_cap, "no stem is free for", new_id);
+    *id = slash + 1;
+    return snprintf(parent, parent_cap, "%.*s", (int)(slash - dir), dir) < (int)parent_cap ? 1 : refuse(why, why_cap, "the path is too long", "");
+}
 
+/* the card's name= of the project, "" when it has none */
+static int name_of(const char *dir, char *name, size_t cap, char *why, size_t why_cap)
+{
+    char ini[PATH_MAX];
     ExchangeError err = { { 0 } };
     size_t size = 0;
-    if (snprintf(ini, sizeof ini, "%s/%s", dir, track ? "project.ini" : "mod.ini") >= (int)sizeof ini) return refuse(why, why_cap, "the path is too long", "");
+    if (snprintf(ini, sizeof ini, "%s/%s", dir, has(dir, "project.ini") ? "project.ini" : "mod.ini") >= (int)sizeof ini) return refuse(why, why_cap, "the path is too long", "");
     uint8_t *source = fsio_read_file(ini, &size, &err);
     if (source == NULL) return refuse(why, why_cap, err.message, "");
     source[size] = '\0';
-    value_of((const char *)source, "name", name, sizeof name);
+    value_of((const char *)source, "name", name, cap);
     free(source);
-    char new_name[MOD_INI_NAME_MAX + 1];
-    snprintf(new_name, sizeof new_name, "%.*s" NAME_TAIL, (int)(MOD_INI_NAME_MAX - strlen(NAME_TAIL)), name[0] != '\0' ? name : slash + 1);
+    return 1;
+}
 
+/* <copy>/studio/origin.ini of a clone of the project `from` */
+static int record_clone(const char *copy, const char *from, char *why, size_t why_cap)
+{
+    char path[PATH_MAX], studio[PATH_MAX], text[3 * MOD_INI_ID_MAX + 64], base[64] = "";
+    if (snprintf(studio, sizeof studio, "%s/studio", copy) >= (int)sizeof studio || snprintf(path, sizeof path, "%s/origin.ini", studio) >= (int)sizeof path)
+        return refuse(why, why_cap, "the path is too long", "");
+    if (mkdir(studio, 0755) != 0 && errno != EEXIST) return refuse(why, why_cap, "cannot make the copy", strerror(errno));
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *had = fsio_read_file(path, &size, &err);
+    if (had != NULL) had[size] = '\0', value_of((const char *)had, "base", base, sizeof base), free(had);
+    const int n = snprintf(text, sizeof text, "origin=clone\nbase=%s\ncloned_from=%s\n", base[0] != '\0' ? base : from, from);
+    return fsio_write_atomic(path, (const uint8_t *)text, (size_t)n, &err) ? 1 : refuse(why, why_cap, err.message, "");
+}
+
+/* `dir` copied to `made` (through `staging`) with its own id, name and stem, and `cloned_from` recorded when given */
+static int copy_project(const char *dir, const char *parent, const char *new_id, const char *new_name, const char *made, const char *staging, const char *cloned_from, char *why,
+                        size_t why_cap)
+{
+    const int track = has(dir, "project.ini");
+    char ini[PATH_MAX], stem[MOD_INI_STEM_MAX + 1] = "";
+    if (!track && !car_new_stem(parent, new_id, stem, sizeof stem)) return refuse(why, why_cap, "no stem is free for", new_id);
     if (mkdir(staging, 0755) != 0) return refuse(why, why_cap, "cannot make the copy", strerror(errno));
     const char *const keys[] = { "id", "name", "stem" };
     const char *const values[] = { new_id, new_name, stem };
@@ -167,7 +193,35 @@ int project_duplicate(const char *dir, char *made, size_t made_cap, char *why, s
     if (!ok) refuse(why, why_cap, "cannot copy", strerror(errno));
     ok = ok && snprintf(ini, sizeof ini, "%s/%s", staging, track ? "project.ini" : "mod.ini") < (int)sizeof ini;
     ok = ok && rewrite(ini, keys, values, track ? 2 : 3, why, why_cap);
+    ok = ok && (cloned_from == NULL || record_clone(staging, cloned_from, why, why_cap));
     if (ok && rename(staging, made) != 0) ok = refuse(why, why_cap, "cannot make the copy", strerror(errno));
     if (!ok) fsio_remove_tree(staging);
     return ok;
+}
+
+int project_duplicate(const char *dir, char *made, size_t made_cap, char *why, size_t why_cap)
+{
+    char parent[PATH_MAX], new_id[MOD_INI_ID_MAX + 1], staging[PATH_MAX], name[MOD_INI_NAME_MAX + 1], new_name[MOD_INI_NAME_MAX + 1];
+    const char *id;
+    if (!copyable(dir, parent, sizeof parent, &id, why, why_cap)) return 0;
+    if (!free_id(parent, id, new_id, sizeof new_id, made, made_cap, staging, sizeof staging)) return refuse(why, why_cap, "no name is free for a copy of", id);
+    if (!name_of(dir, name, sizeof name, why, why_cap)) return 0;
+    snprintf(new_name, sizeof new_name, "%.*s" NAME_TAIL, (int)(MOD_INI_NAME_MAX - strlen(NAME_TAIL)), name[0] != '\0' ? name : id);
+    return copy_project(dir, parent, new_id, new_name, made, staging, NULL, why, why_cap);
+}
+
+int project_clone(const char *dir, const char *id, const char *name, char *made, size_t made_cap, char *why, size_t why_cap)
+{
+    char parent[PATH_MAX], new_id[MOD_INI_ID_MAX + 1], staging[PATH_MAX], from_name[MOD_INI_ID_MAX + 1];
+    const char *from;
+    if (!copyable(dir, parent, sizeof parent, &from, why, why_cap)) return 0;
+    if (name == NULL || name[strspn(name, " ")] == '\0') return refuse(why, why_cap, "give it a name", "");
+    if (id == NULL || id[0] == '\0') id = workspace_id_from_name(name, from_name, sizeof from_name, MOD_INI_ID_MAX) ? from_name : "";
+    if (!mod_ini_id_ok(id)) return refuse(why, why_cap, "the id may hold only a-z, 0-9 and '-' (not first)", "");
+    snprintf(new_id, sizeof new_id, "%s", id);
+    struct stat st;
+    if (snprintf(made, made_cap, "%s/%s", parent, new_id) >= (int)made_cap || snprintf(staging, sizeof staging, "%s.making", made) >= (int)sizeof staging)
+        return refuse(why, why_cap, "the path is too long", "");
+    if (lstat(made, &st) == 0 || lstat(staging, &st) == 0) return refuse(why, why_cap, "there is already a project called", new_id);
+    return copy_project(dir, parent, new_id, name, made, staging, from, why, why_cap);
 }

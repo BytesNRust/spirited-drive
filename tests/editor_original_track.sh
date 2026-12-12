@@ -66,7 +66,7 @@ out=$(run --frames 4 --steps open-original:3,repo-ask,print-original,print-menu 
 echo "$out" | grep -q "^original: $work/ws/tracks/CL1$" || fail "the original track is open: $out"
 echo "$out" | grep -q "^light: $work/ws/tracks/CL1/light$" || fail "the light folder is the track's own: $out"
 echo "$out" | grep -q '^track: CL1 time: B$' || fail "CL1 at day: $out"
-echo "$out" | grep -q '^file: New track... | Open track... | New track from an original... | Open recent | Settings... | Save | Main menu | Quit$' || fail "the room's File menu: $out"
+echo "$out" | grep -q '^file: New track... | Open track... | Clone a track... | Open recent | Settings... | Save | Main menu | Quit$' || fail "the room's File menu: $out"
 echo "$out" | grep -q '^preview: CL1:.*1 unchanged' || fail "an untouched track has nothing to publish: $out"
 
 # an edited light file: the preview names it, Copy writes it into data/ and nothing else

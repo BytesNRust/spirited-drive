@@ -164,7 +164,7 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     ImGui::EndPopup();
 }
 
-// the four ways to start a project (design §3): Retouch and New open the one wizard (wizard_popup.cpp); Clone and Import come later
+// the four ways to start a project (design §3): Retouch, Clone and New open the one wizard (wizard_popup.cpp); Import comes later
 static void origin_buttons(App *a)
 {
     if (ImGui::Button("Retouch an original...")) {
@@ -176,12 +176,11 @@ static void origin_buttons(App *a)
     ui_probe("door_tweak");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Change one of the game's own cars or tracks: its masks, its colors, its light. It replaces the original and never changes the race. Nothing goes into the game until you apply it to the game repo");
     ImGui::SameLine();
-    ImGui::BeginDisabled();
-    ImGui::Button("Clone...");
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a copy of an original that appears beside it");
+    if (ImGui::Button("Clone...")) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
+    ui_probe("origin_clone");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("A copy of one of the game's cars or tracks, or of one of your own, that appears beside it");
     ImGui::SameLine();
-    if (ImGui::Button("New...")) app_wizard_open(a, WIZARD_CAR, 0);
+    if (ImGui::Button("New...")) app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);
     ui_probe("origin_new");
     ImGui::SameLine();
     ImGui::BeginDisabled();
