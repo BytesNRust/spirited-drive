@@ -277,6 +277,7 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 | `times` | the times of day it takes | optional; some of `dawn`, `day`, `dusk`, `night`, each once |
 | `showcase_tint` | the tone of its page's background: the CD's sepia pages turned to this colour, each shade keeping its brightness | optional; `#RRGGBB` (hex digits, either case, nothing else); without it the page is sepia. `tnfs-studio mod pack` and the game refuse a value that is not `#RRGGBB` (`PIECE.TINT`) |
 | `author`, `description` | the maker's name and what the track is, shown on its page | optional; up to 48 and 400 characters of text, one line |
+| `licence` | the mod's licence, for sharing it | optional; up to 32 characters of printable ASCII. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` and `GPL-3.0-or-later` |
 | `card_name` | whether the game draws the track's name over its `card.png` | optional; `on` (the default) or `off`, for a card that shows its own name |
 
 `road=` does not change the grip: the game has one road surface, so `dirt` drives like `asphalt`. Today the key only enters the track's print (changing it starts the track's records anew); grip by zone is to come with the track editor.
@@ -358,6 +359,7 @@ In Restomod a mod can add a car beside the twelve of the original game: a folder
 |-----|------|------|
 | `id`, `name`, `version` | as every mod's | `id` is what `--car` takes |
 | `author`, `description` | the maker's name and what the car is, shown in its gallery | optional; up to 48 and 400 characters of text, one line; `tnfs-studio car new --author --description` writes them |
+| `licence` | the mod's licence, for sharing it | optional; as a track's |
 | `type` | `car` | required for a car |
 | `stem` | the name its three files go by (`MYCAR` above) | 1 to 8 of `A-Z 0-9`; not the stem of a car, traffic or police car of the CD, nor `M` and one (the CD's smaller rival models) |
 | `short_name` | what the results show | up to 8 characters of printable ASCII; the stem when not given |

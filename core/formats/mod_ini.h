@@ -1,6 +1,6 @@
 /* A mod's card (dep59 n4): mod.ini at the root of its zip and of its folder. Lines `key=value` (spaces round both trimmed, CR LF or LF),
  * blank lines and lines starting with '#'. Keys: id (required; a-z, 0-9 and '-', not first; up to MOD_INI_ID_MAX; the folder's name, so
- * "legacy" is kept for the loose files moved there, and no name Windows keeps for a device: con, prn, aux, nul, com0-9, lpt0-9), name and version (required), author and description, format (a whole number, 1 when not given: the zip's format,
+ * "legacy" is kept for the loose files moved there, and no name Windows keeps for a device: con, prn, aux, nul, com0-9, lpt0-9), name and version (required), author and description, licence (printable ASCII, up to 32: the mod's licence, mod_ini_licence), format (a whole number, 1 when not given: the zip's format,
  * docs/modding/mod-format.md; a card of a newer one than this game reads is refused); a key the game does not know is
  * left for a later version, whatever it holds, and is never said back; a key twice is refused. Values are UTF-8 text kept as it is, with
  * no control character (C0, DEL, C1) and no bidirectional mark that could change what the player reads.
@@ -43,7 +43,8 @@ enum {
     MOD_INI_CATEGORY_MAX = 16,
     MOD_INI_MAKE_MAX = 32,   /* make=, model= and country= (text, up to 32) */
     MOD_INI_PHOTOS_MAX = 8,
-    MOD_INI_PHOTO_NAME_MAX = 24
+    MOD_INI_PHOTO_NAME_MAX = 24,
+    MOD_INI_LICENCE_MAX = 32
 };
 
 /* the zip formats this build reads (mod.ini's format=, 1 when not given; docs/modding/mod-format.md) */
@@ -62,6 +63,7 @@ typedef struct {
     char version[MOD_INI_VERSION_MAX + 1];
     char author[MOD_INI_AUTHOR_MAX + 1];
     char description[MOD_INI_DESCRIPTION_MAX + 1];
+    char licence[MOD_INI_LICENCE_MAX + 1];   /* licence= as written; "" when not given */
     int type;   /* MOD_TYPE_* */
     int format; /* format=, MOD_FORMAT_MIN..MOD_FORMAT_MAX */
     char stem[MOD_INI_STEM_MAX + 1];   /* "" when not given, as the ones below */
@@ -124,6 +126,11 @@ int mod_ini_paints_format(const ModPaint *paints, int count, char *out, size_t c
 /* port (dep59 car editor 1c): the value of a paints= line (as it stands after the '=') into `paints` (room for MOD_INI_PAINTS_MAX) and `*count`;
  * the parser's own rules and words in `why`. parse(format(x)) == x. */
 int mod_ini_paints_parse(const char *value, ModPaint *paints, int *count, char *why, size_t why_cap);
+
+/* port (M8): the licences the catalogue takes, by their SPDX identifiers; mod_ini_licence(i) is the i-th, NULL past the last. A card may name any other (licence=
+ * is only kept, never refused for it): the list is what a shared mod needs */
+const char *mod_ini_licence(int i);
+int mod_ini_licence_listed(const char *licence);
 
 /* 1 when `id` is a usable mod id (the rule above) */
 int mod_ini_id_ok(const char *id);
