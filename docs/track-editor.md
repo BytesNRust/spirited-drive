@@ -130,8 +130,10 @@ over). **Messages** lists the last 50 messages and stalls with their time of day
 ## Start screen, cars, and projects: New, Open, recent, and unsaved changes
 
 Studio is **two rooms behind one hub**: Cars and Tracks (the Track light window is in Tracks). It has one project open, a car in the Cars room or a track in
-the Tracks room. Started with no folder given it shows the **main menu**, the Library: a row of buttons, **Retouch an original...** (the game's own cars and tracks, see below), **Clone...** and **Import...** (both greyed: they come later) and **New...** (New car from a game car..., New track..., New track from an original..., Open car..., Open track...);
+the Tracks room. Started with no folder given it shows the **main menu**, the Library: a row of buttons, **Retouch an original...** (the game's own cars and tracks, see below), **Clone...** and **Import...** (both greyed: they come later) and **New...** (the **New project** window, see below);
 under them **My projects**, the table of the workspace's cars, tracks and tweaks (Name, Kind, Origin, State) with a filter and a search box; the last opened come first. A click on a row offers **Open** and **Delete...**: Delete asks, then moves the project's folder to the system's trash (nothing is removed for good; a folder on another disk is left alone). Without a workspace the **Recent** projects (up to eight; a folder that is gone is greyed) are shown instead. A start never reopens a project by itself.
+**New project** is one window for every new car and track: **Car** or **Track**, what it **Starts as** (for a car one of the game's eight; for a track an empty one or the road of a CD track), its **Name** and **Id**, and **Create**.
+The **My projects** and **Importable sources** tabs are greyed: they come later. **Retouch an original...** opens a window with the list of the game's cars and tracks (Escape or **Main menu** closes it).
 Each kind keeps its own docked layout
 in the layout file.
 
@@ -217,9 +219,9 @@ use what is on screen, not the file, as before.
 
 ## Original tracks: light and reflective masks
 
-The game's 16 tracks are projects of the workspace, put there when their tweak is first opened (**Edit tweak...** > **Track** > **Open**, from the game's `data/`, found through File > Settings... or `--port-data DIR`, and `--art-dir DIR` for your
+The game's 16 tracks are projects of the workspace, put there when their tweak is first opened (**Retouch an original...** > **Track** > **Open**, from the game's `data/`, found through File > Settings... or `--port-data DIR`, and `--art-dir DIR` for your
 mask PSDs; headless, `--steps add-originals` or `tweak-open-row:<TRACK>`; an older workspace's folder is brought up to date by Open, what you edited is never touched). Each is `<workspace>/tracks/<TRACK>/`: `original.ini` (what marks it), `light/` (the track's light files, the layout the Track light window works on), `art-source/masks/` (the
-your mask PSDs, copied, never moved; backups with a second dot in the name are skipped) and `art-generated/track_masks/`. Nothing that is already there is overwritten. The **Track** tab of **Edit tweak** lists all 16.
+your mask PSDs, copied, never moved; backups with a second dot in the name are skipped) and `art-generated/track_masks/`. Nothing that is already there is overwritten. The **Track** tab of **Retouch an original** lists all 16.
 
 An original track opens in the Track light window on its own `light/` folder with the track fixed (its time of day still changes), and a **Track masks** panel beside the comparison: a row for each texture with a mask, its
 size, the texels it marks and its state, and the picked mask over the game's texture (read from the game's files; without them the mask is shown alone). Above the list: **Show PSD folder** and **Show masks folder** (in the Finder), **Update masks from PSD** (makes again the PNGs of the PSDs newer than them; a PNG edited by hand is asked about first: Replace / Keep / Cancel) and **Re-scan** (reads the folders again). Below it, **Changes from the game's masks** lists the PNGs that differ from the game repo's `data/track_masks` (when the repo's data/ is set), with **Copy list of changed files to clipboard**. The PSDs make the PNGs the game reads, in C (the rule of
