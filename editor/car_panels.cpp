@@ -149,12 +149,13 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     ImGui::EndPopup();
 }
 
-// the four ways to start a project (design §3): Retouch is Edit tweak's list, New offers today's three dialogs until the one wizard; Clone and Import come later
+// the four ways to start a project (design §3): Retouch and New open the one wizard (wizard_popup.cpp); Clone and Import come later
 static void origin_buttons(App *a)
 {
     if (ImGui::Button("Retouch an original...")) {
         a->tweak_list = 1;
         a->tweak_pick = -1;
+        a->wizard.open = 0;
         app_tweak_list_refresh(a);
     }
     ui_probe("door_tweak");
@@ -165,24 +166,8 @@ static void origin_buttons(App *a)
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a copy of an original that appears beside it");
     ImGui::SameLine();
-    if (ImGui::Button("New...")) ImGui::OpenPopup("new project");
+    if (ImGui::Button("New...")) app_wizard_open(a, WIZARD_CAR, 0);
     ui_probe("origin_new");
-    if (ImGui::BeginPopup("new project")) {
-        ImGui::BeginDisabled(a->workspace[0] == '\0');
-        if (ImGui::MenuItem("New car from a game car...")) app_ask(a, APP_ACT_NEW_CAR, "");
-        ui_probe("new_car");
-        ImGui::EndDisabled();
-        if (ImGui::MenuItem("New track...")) app_ask(a, APP_ACT_NEW, "");
-        ui_probe("new_track");
-        ImGui::BeginDisabled(a->workspace[0] == '\0');
-        if (ImGui::MenuItem("New track from an original...")) app_ask(a, APP_ACT_EXPORT_TRACK, "");
-        ui_probe("new_track_original");
-        ImGui::EndDisabled();
-        ImGui::Separator();
-        if (ImGui::MenuItem("Open car...")) app_ask(a, APP_ACT_OPEN_CAR, "");
-        if (ImGui::MenuItem("Open track...")) app_ask(a, APP_ACT_OPEN, "");
-        ImGui::EndPopup();
-    }
     ImGui::SameLine();
     ImGui::BeginDisabled();
     ImGui::Button("Import...");
@@ -298,19 +283,9 @@ void start_screen(App *a)
         ImGui::TextUnformatted("Spirited Drive Studio");
         ImGui::SetWindowFontScale(1.0f);
         muted_wrapped("Make cars and tracks for Spirited Drive.");
-        if (a->tweak_list == 0 || !a->data_dir_ok) first_run_row(a);   // the first start: where the CD's files are, before the doors (not over the Edit tweak list once the game's data/ is found)
+        if (a->tweak_list == 0) first_run_row(a);   // the first start: where the CD's files are, before the doors (with the Retouch window up it is that window's)
         workspace_row(a);
         ImGui::Dummy(ImVec2(0, 10));
-        if (a->tweak_list != 0) {   // Edit tweak: the game's own cars and tracks, in place of the doors
-            tweak_list_view(a, total);
-            if (a->status[0] != '\0') {
-                ImGui::Dummy(ImVec2(0, 10));
-                muted_wrapped("%s", a->status);
-            }
-            ImGui::EndGroup();
-            ImGui::End();
-            return;
-        }
         origin_buttons(a);
         library_view(a, total);
         if (a->workspace[0] == '\0') {   // with a workspace the table above holds what was opened; without one the recent projects are all there is

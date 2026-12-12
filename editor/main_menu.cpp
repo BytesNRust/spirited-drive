@@ -18,8 +18,6 @@ extern "C" {
 #include "interact.h"
 }
 #include "help_marker.h"
-#include "new_car_popup.h"
-#include "export_track_popup.h"
 #include "perf.h"
 #include "physics_popup.h"
 #include "panels.h"
@@ -172,38 +170,6 @@ void main_menu(App *a)
     }
     window_menu(a);
     ImGui::EndMainMenuBar();
-}
-
-// New track with a workspace: only a name is asked for; the id (the folder in <workspace>/tracks) is made from it, shown, and may be typed over; Create makes the track
-void new_track_popup(App *a)
-{
-    static const char *const NAME = "New track";
-    if (a->new_track_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
-    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
-    if (!a->new_track_dialog) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
-        return;
-    }
-    ImGui::TextUnformatted("Name");
-    ImGui::SameLine();
-    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    if (ImGui::InputText("##name", a->new_track_name, sizeof a->new_track_name) && !a->new_track_id_typed)
-        workspace_id_from_name(a->new_track_name, a->new_track_id, sizeof a->new_track_id, MOD_INI_ID_MAX);
-    ImGui::TextUnformatted("Id  ");
-    ImGui::SameLine();
-    if (ImGui::InputText("##id", a->new_track_id, sizeof a->new_track_id)) a->new_track_id_typed = 1;
-    ImGui::SameLine();
-    help_marker("The id is the track's folder in the workspace's tracks/. It is made from the name; type over it to choose another.");
-    if (a->new_track_error[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", a->new_track_error);
-    ImGui::Spacing();
-    const bool create = ImGui::Button("Create") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
-    ImGui::SameLine();
-    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-    if (create && app_new_track_named(a, a->new_track_name, a->new_track_id)) a->new_track_dialog = 0;
-    if (cancel) a->new_track_dialog = 0, a->new_track_error[0] = '\0';
-    if (!a->new_track_dialog) ImGui::CloseCurrentPopup();
-    ImGui::EndPopup();
 }
 
 // "Could not open <folder>": the reason an Open, New or recent gave (a->open_error), with OK; a car that is not one says what was looked at and what is missing

@@ -25,6 +25,7 @@
 #include "tweak.h"
 #include "view.h"
 #include "workspace.h"
+#include "wizard.h"
 
 #include <stdint.h>
 
@@ -75,8 +76,8 @@ typedef enum {
     APP_ACT_LIGHT_AT,    /* the folder that dialog gave, in the path: the window is on it (app_light_set_folder) */
     APP_ACT_MAIN,        /* back to the main menu (the hub): the project is closed (app_close_project), after the question about unsaved changes */
     APP_ACT_WORKSPACE_PICK, /* a workspace folder is asked for (main.c's dialog); the folder that dialog gives is the workspace at once (app_workspace_set), with no question about unsaved changes */
-    APP_ACT_EXPORT_TRACK,   /* the Export original track window (a->export_track_dialog) is asked for, after the question about unsaved changes */
-    APP_ACT_NEW_CAR,    /* the New car window (a->new_car_dialog) is asked for, after the question about unsaved changes */
+    APP_ACT_EXPORT_TRACK,   /* the New project window on a track that takes an original's road is asked for, after the question about unsaved changes */
+    APP_ACT_NEW_CAR,    /* the New project window on a car is asked for, after the question about unsaved changes */
     APP_ACT_PHOTO_PICK, /* main.c's file dialog is on screen for a showcase photo (a->photo_dialog asks for it): the picture is copied into the car's folder when it comes back, so no question */
     APP_ACT_REPO_PICK,  /* the game repo folder is asked for (main.c's dialog); what it gives goes through app_repo_data_choose at once, no question about unsaved changes */
     APP_ACT_BACKDROP_PICK /* main.c's file dialog is on screen for the card photo's backdrop picture (a->backdrop_dialog asks for it): nothing in the project changes, so no question */
@@ -315,23 +316,10 @@ typedef struct {
     char workspace[APP_PATH];    /* the workspace folder (cars/ and tracks/ in it), "" for none */
     int workspace_put_aside;     /* the offer to choose one was put aside: the start screen does not show it again */
     char workspace_file[APP_PATH]; /* where the choice is kept, "" when it is not */
-    int new_track_dialog;        /* the New track window (a workspace is set: only a name is asked for) is up */
-    char new_track_name[64];     /* what is typed in it, the id it makes, whether the id was typed over, and why Create was refused */
-    char new_track_id[40];
-    int new_track_id_typed;
-    char new_track_error[APP_MSG];
-    int new_car_dialog;          /* the New car window is up: a name, the id it makes (may be typed over), the car it starts as (0..7, the eight you drive) */
-    char new_car_name[64];
-    char new_car_id[40];
-    int new_car_id_typed;
-    int new_car_template;
-    char new_car_error[APP_MSG];   /* why Create was refused */
-    int export_track_dialog;     /* the Export original track window is up: a name, the id it makes (may be typed over), which original track (original_track_stem's index) */
-    char export_track_name[64];
-    char export_track_id[40];
-    int export_track_id_typed;
-    int export_track_pick;
-    char export_track_error[APP_MSG];   /* why Create was refused */
+    Wizard wizard;               /* the New project window (wizard.h): a car or a track, what it starts as, its name */
+    char new_track_error[APP_MSG];   /* why Create was refused, one per creator */
+    char new_car_error[APP_MSG];
+    char export_track_error[APP_MSG];
     int physics_dialog;          /* the Physics from question (what it overwrites) is up: Copy or Cancel */
     int physics_pick;            /* the car it names, 0..CAR_PHYSICS_WORDS-1 (editor/car_physics_from.h); meaningful once physics_chosen */
     int physics_chosen;          /* the row's car was picked: until then the row says «not set» and Copy... is off (nothing is the car's own value there) */
@@ -610,6 +598,8 @@ int app_workspace_item(const App *a, int kind, int i, char *out, size_t cap);
 /* New track with a workspace: the track `name` is made as <workspace>/tracks/<id> (`id` NULL or "" takes the one the name makes) and opened. 0, with the reason in the status and
  * new_track_error and nothing written, when there is no workspace, the name or id is not usable, or that folder exists. */
 int app_new_track_named(App *a, const char *name, const char *id);
+/* The New project window up on `type` (WIZARD_CAR, WIZARD_TRACK) with `base` chosen (wizard.h), the creators' old errors cleared and Edit tweak's list put away. */
+void app_wizard_open(App *a, int type, int base);
 /* New car (dep102; app_new_car.c): a kit <workspace>/cars/<id> made from the car `template_word` (one of the eight you drive, viper, 911 ...) by car_new_kit, opened and listed. 1, or 0 with the
  * reason in new_car_error and the status and nothing written, when there is no workspace, the name or id is not usable, that folder exists, or the game's files are not found. A null `id` is made from the name. */
 int app_new_car_named(App *a, const char *name, const char *id, const char *template_word);
