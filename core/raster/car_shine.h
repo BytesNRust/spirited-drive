@@ -18,6 +18,10 @@ int car_shine_same_family(const uint8_t a[3], const uint8_t b[3]);
 void car_shine_tables(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], uint8_t paint[CAR_SHINE_LEVELS][256],
                       uint8_t glass[CAR_SHINE_LEVELS][256]);
 
+/* car_shine_tables for the entries `rows` names (1) only, the other entries of paint and glass kept as they are (the palette moved only in unusable entries, so the other rows are what they were); `rows` NULL: every entry */
+void car_shine_tables_rows(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], const uint8_t rows[256],
+                           uint8_t paint[CAR_SHINE_LEVELS][256], uint8_t glass[CAR_SHINE_LEVELS][256]);
+
 /* the colour (8 bits a channel, as floats) the envmap asks for from `rgb` at the lift `t` (the level_t of its level: 0 .. 1; negative for a
  * shade): toward white and less saturated for a lift. car_colours wants the tones a saturated paint's lift asks for. */
 void car_envmap_want(const uint8_t rgb[3], float t, float want[3]);

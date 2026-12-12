@@ -21,6 +21,8 @@ typedef struct {
 /* car_shine_tables and car_envmap_hard of each for `palette`, picking only its `usable` entries and keeping its `emissive` ones */
 void shine_tables_make(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], ShineTables *t);
 /* the pass's tables and image (CAR_ENVMAP_SIZE squared bytes); both kept by pointer */
+/* `t`, made for another palette, made again for `palette` in the entries `rows` names (1) only: the same bytes as shine_tables_make when the palette differs from that one only in entries that are not `usable` (and `usable` and `emissive` are the same) */
+void shine_tables_patch(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], const uint8_t rows[256], ShineTables *t);
 EnvShine shine_tables_env(const ShineTables *t, const uint8_t *image);
 
 /* the world's up (0, 1, 0) taken to the camera's space by `camera_matrix` and made unit (the camera's own y when it has no length): the horizon

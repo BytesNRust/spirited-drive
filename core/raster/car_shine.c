@@ -88,11 +88,18 @@ static uint8_t nearest_entry(const uint8_t palette[768], const uint8_t usable[25
 void car_shine_tables(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], uint8_t paint[CAR_SHINE_LEVELS][256],
                       uint8_t glass[CAR_SHINE_LEVELS][256])
 {
+    car_shine_tables_rows(palette, usable, emissive, NULL, paint, glass);
+}
+
+void car_shine_tables_rows(const uint8_t palette[768], const uint8_t usable[256], const uint8_t emissive[256], const uint8_t rows[256],
+                           uint8_t paint[CAR_SHINE_LEVELS][256], uint8_t glass[CAR_SHINE_LEVELS][256])
+{
     Family fam[256];   /* an `emissive` entry glows whatever the light is: it stays as it is */
     for (int i = 0; i < MARKERS; i++) fam[i] = family(palette + 3 * i);
     for (int l = 0; l < CAR_SHINE_LEVELS; l++) {
         const float t = level_t(l);
         for (int i = 0; i < 256; i++) {
+            if (rows != NULL && !rows[i]) continue;
             paint[l][i] = glass[l][i] = (uint8_t)i;
             if (i >= MARKERS || l == CAR_SHINE_NEUTRAL || emissive[i]) continue;
             float want[3];
@@ -115,8 +122,14 @@ void car_shine_tables(const uint8_t palette[768], const uint8_t usable[256], con
 
 void car_envmap_hard(const uint8_t palette[768], const uint8_t tables[16][256], uint8_t hard[16][256])
 {
+    car_envmap_hard_rows(palette, tables, NULL, hard);
+}
+
+void car_envmap_hard_rows(const uint8_t palette[768], const uint8_t tables[16][256], const uint8_t rows[256], uint8_t hard[16][256])
+{
     for (int l = 0; l < CAR_SHINE_LEVELS; l++)
         for (int i = 0; i < 256; i++) {
+            if (rows != NULL && !rows[i]) continue;
             hard[l][i] = 0;
             if (l + 1 >= CAR_SHINE_LEVELS) continue;
             const uint8_t *a = palette + 3 * tables[l][i], *b = palette + 3 * tables[l + 1][i];
