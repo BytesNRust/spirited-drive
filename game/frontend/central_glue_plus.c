@@ -27,11 +27,16 @@ static void red_fill(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 
 void cg_plus_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t framed)
 {
-    enum { DARK = 0x1000, RED = 0xff0000, LIGHT = 0xf0e8d0, CORNERS = 4 };
+    enum { DARK = 0x1000, RED = 0xff0000, LIGHT = 0xf0e8d0, GREY = 0x8c847c, YELLOW = 0xf8c800, CORNERS = 4 };
     static uint8_t shade_table[256];  /* ea_shade_set keeps the pointer */
     (void)ctx;
     if (framed == PANEL_FILL) { red_fill(x0, y0, x1, y1); return; }
     if (framed == PANEL_MARK) { ea_fill(x0, y0, x1, y1, ea_colour(LIGHT)); return; }
+    if (framed == PANEL_DEAD) { ea_fill(x0, y0, x1, y1, ea_colour(GREY)); return; }
+    if (framed == PANEL_OUTLINE || framed == PANEL_FOCUS) {   /* a frame only, what is inside is left */
+        for (int32_t in = 0; in < 2; in++) ea_frame(x0 + in, y0 + in, x1 - in, y1 - in, ea_colour(framed == PANEL_FOCUS ? YELLOW : 0));
+        return;
+    }
     ea_shade_table(DARK, rgb, shade_table);
     ea_shade_set(shade_table);
     const int32_t corners[2 * CORNERS] = { x0, y0, x1, y0, x1, y1, x0, y1 };

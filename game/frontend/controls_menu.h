@@ -19,8 +19,9 @@ typedef struct ControlsDevice {
     int in_use;
 } ControlsDevice;
 
-/* how plus_panel draws its rectangle: darkened, darkened in a red frame, a slider's solid red fill, a slider's dark track outlined in black, a solid light mark */
-enum { PANEL_SHADE = 0, PANEL_FRAMED = 1, PANEL_FILL = 2, PANEL_TRACK = 3, PANEL_MARK = 4 };
+/* how plus_panel draws its rectangle: darkened, darkened in a red frame, a slider's solid red fill, a slider's dark track outlined in black, a solid light mark,
+ * a solid grey dead zone, and the frame around a slider (only its edge): black, or yellow while it has the focus */
+enum { PANEL_SHADE = 0, PANEL_FRAMED = 1, PANEL_FILL = 2, PANEL_TRACK = 3, PANEL_MARK = 4, PANEL_DEAD = 5, PANEL_OUTLINE = 6, PANEL_FOCUS = 7 };
 
 typedef struct ControlsMenuOps {
     int32_t (*picture_new)(void *ctx, int32_t w, int32_t h, int32_t flags);  /* 0047310c (cdecl) */
