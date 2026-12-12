@@ -68,9 +68,10 @@ printf 'name=Retouched\n' >"$ws/tweaks/retouched/mod.ini"
 "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "ui-click:library_row_$second,patience:10,ui-click:library_delete,patience:10,ui-rect:library_delete_note" >"$work/log" 2>&1 && fail "a New project's Delete speaks of a Retouch"
 grep -q "ui-rect:library_delete_note: no such widget drawn" "$work/log" || fail "the New project's run did not end at the missing note: $(tail -3 "$work/log")"
 
-# New... opens the one wizard: a car or a track, what it starts as; a Create with no name is refused and the window stays; Cancel closes it
+# New... and Clone... open the one wizard: New an empty track, Clone a car or a track and what it copies; a Create with no name is refused and the window stays; Cancel closes it
 wiz() { "$editor" --user "$work/u-wiz" --workspace "$work/empty-ws" --frames 6 --steps "$1" >"$work/log" 2>&1; }
-wiz ui-click:origin_new,patience:30,ui-rect:wizard_base || fail "New... opened no wizard: $(tail -3 "$work/log")"
+wiz ui-click:origin_new,patience:30,ui-rect:wizard_create || fail "New... opened no wizard: $(tail -3 "$work/log")"
+wiz ui-click:origin_clone,patience:30,ui-rect:wizard_base || fail "Clone... opened no wizard: $(tail -3 "$work/log")"
 wiz ui-click:origin_new,ui-click:wizard_track,ui-click:wizard_create,patience:10,ui-rect:wizard_create || fail "a track with no name: the wizard did not stay: $(tail -3 "$work/log")"
 wiz ui-click:origin_new,ui-click:wizard_cancel,patience:10,ui-rect:wizard_create && fail "Cancel left the wizard up"
 grep -q "ui-rect:wizard_create: no such widget drawn" "$work/log" || fail "Cancel: the run did not end at the missing Create: $(tail -3 "$work/log")"

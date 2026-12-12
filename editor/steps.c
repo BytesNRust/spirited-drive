@@ -324,7 +324,7 @@ static int at_once(App *a, const char *name, const double *arg)
     if (strncmp(name, "dblclick-road:", 14) == 0 || strncmp(name, "strip-dblclick:", 15) == 0 || strncmp(name, "shift-dblclick:", 15) == 0 || strncmp(name, "cmd-dblclick:", 13) == 0) return 2;   /* by_frames: the mouse goes in */
     if (strcmp(name, "new-track-open") == 0) {   /* File > New track with a workspace, the window up (for a picture): a headless run has no native dialog to follow */
         if (a->workspace[0] == '\0') return 0;
-        app_wizard_open(a, WIZARD_TRACK, 0);
+        app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);
         return 1;
     }
     if (strncmp(name, "new-track:", 10) == 0) {   /* new-track:K: File > New track with a workspace, the name "Road K" typed and Create pressed */
@@ -332,12 +332,12 @@ static int at_once(App *a, const char *name, const double *arg)
         snprintf(text, sizeof text, "Road %d", (int)arg[0]);
         return app_new_track_named(a, text, NULL);
     }
-    if (strcmp(name, "new-car-open") == 0) {   /* File > New car, the window up (for a picture) */
+    if (strcmp(name, "new-car-open") == 0) {   /* File > Clone a car, the window up (for a picture) */
         if (a->workspace[0] == '\0') return 0;
-        app_wizard_open(a, WIZARD_CAR, 0);
+        app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
         return 1;
     }
-    if (strncmp(name, "new-car:", 8) == 0) {   /* new-car:T: File > New car with a workspace, the name "Car <word>" typed, car T (0..7, the eight you drive) chosen and Create pressed */
+    if (strncmp(name, "new-car:", 8) == 0) {   /* new-car:T: File > Clone a car with a workspace, the name "Car <word>" typed, car T (0..7, the eight you drive) chosen and Create pressed */
         const char *word = car_piece_word_of_model((int)arg[0]);
         char text[48];
         if (word == NULL || (int)arg[0] > 7) return 0;
@@ -351,7 +351,7 @@ static int at_once(App *a, const char *name, const double *arg)
     }
     if (strcmp(name, "export-open") == 0) {   /* File > Export original track, the window up (for a picture) */
         if (a->workspace[0] == '\0') return 0;
-        app_wizard_open(a, WIZARD_TRACK, 1);
+        app_wizard_open(a, WIZARD_CLONE, WIZARD_TRACK, 0);
         return 1;
     }
     if (strncmp(name, "export-track:", 13) == 0) {   /* export-track:N: Export original track with a workspace, the name "Road <stem>" typed, the Nth original track (0..15) chosen and Create pressed */

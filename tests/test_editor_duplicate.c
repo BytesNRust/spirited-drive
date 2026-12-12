@@ -143,6 +143,34 @@ static void refused(void)
     CHECK(why[0] != '\0');
 }
 
+/* Clone from My projects: the name and id typed, the source recorded */
+static void cloned(void)
+{
+    char made[1024], why[256];
+    put("tracks/mine/project.ini", "id=mine\nname=Mine\nstem=EDIT\n");
+    put("tracks/mine/trace.json", "[1]");
+    CHECK(project_clone(at("tracks/mine"), "coast-two", "Coast two", made, sizeof made, why, sizeof why) == 1);
+    CHECK(there("tracks/coast-two/trace.json") && !there("tracks/coast-two.making"));
+    CHECK(strstr(text("tracks/coast-two/project.ini"), "id=coast-two\n") != NULL && strstr(text("tracks/coast-two/project.ini"), "name=Coast two\n") != NULL);
+    CHECK(strstr(text("tracks/coast-two/studio/origin.ini"), "origin=clone\n") != NULL && strstr(text("tracks/coast-two/studio/origin.ini"), "base=mine\n") != NULL);
+    CHECK(!there("tracks/mine/studio/origin.ini"));   /* the source is not written */
+
+    /* a car from a game car keeps the CD stem its files come from (the zip's provenance reads it) and says which project it was copied from */
+    put("cars/kit/mod.ini", "id=kit\nname=Kit\ntype=car\nstem=KIT\n");
+    put("cars/kit/model/near/a.obj", "o");
+    put("cars/kit/studio/origin.ini", "origin=clone\nbase=DVIPER\n");
+    CHECK(project_clone(at("cars/kit"), "kit-two", "Kit two", made, sizeof made, why, sizeof why) == 1);
+    CHECK(strstr(text("cars/kit-two/studio/origin.ini"), "base=DVIPER\n") != NULL && strstr(text("cars/kit-two/studio/origin.ini"), "base=kit\n") == NULL);
+    CHECK(strstr(text("cars/kit-two/studio/origin.ini"), "cloned_from=kit\n") != NULL);
+    CHECK(strstr(text("cars/kit-two/mod.ini"), "stem=KIT\n") == NULL && strstr(text("cars/kit-two/mod.ini"), "stem=") != NULL);
+
+    /* a name and an id are needed, the id must be free and be an id; a refusal leaves nothing */
+    CHECK(project_clone(at("tracks/mine"), "coast-two", "Again", made, sizeof made, why, sizeof why) == 0 && strstr(why, "already") != NULL);
+    CHECK(project_clone(at("tracks/mine"), "Not An Id", "Name", made, sizeof made, why, sizeof why) == 0 && why[0] != '\0');
+    CHECK(project_clone(at("tracks/mine"), "fine", "  ", made, sizeof made, why, sizeof why) == 0 && strstr(why, "name") != NULL);
+    CHECK(!there("tracks/fine") && !there("tracks/fine.making") && !there("tracks/Not An Id"));
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "%s/sd-dup-XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
@@ -152,6 +180,7 @@ int main(void)
     a_long_id();
     repeated_keys();
     refused();
+    cloned();
     char rm[640];
     snprintf(rm, sizeof rm, "rm -rf '%s'", root);
     if (system(rm) != 0) fprintf(stderr, "left behind: %s\n", root);

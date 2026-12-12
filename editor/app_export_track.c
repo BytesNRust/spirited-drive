@@ -12,7 +12,7 @@ int app_export_original_track(App *a, const char *stem, const char *name, const 
 {
     char made[MOD_INI_ID_MAX + 1], tracks[APP_PATH], dir[APP_PATH], text[APP_MSG];
     text[0] = '\0';
-    if (a->workspace[0] == '\0') snprintf(text, sizeof text, "no workspace: Export original track makes the track in the workspace's tracks/ folder");
+    if (a->workspace[0] == '\0') snprintf(text, sizeof text, "no workspace: the track is made in the workspace's tracks/ folder");
     else if (name == NULL || name[strspn(name, " ")] == '\0') snprintf(text, sizeof text, "give the track a name");
     else if (stem == NULL || stem[0] == '\0') snprintf(text, sizeof text, "choose the original track");
     else {

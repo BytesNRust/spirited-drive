@@ -39,10 +39,10 @@ enum FileItem { FILE_NEW_CAR, FILE_NEW_TRACK, FILE_OPEN_TRACK, FILE_EXPORT_TRACK
 static const char *file_label(FileItem item)
 {
     switch (item) {
-    case FILE_NEW_CAR: return "New car...";
+    case FILE_NEW_CAR: return "Clone a car...";
     case FILE_NEW_TRACK: return "New track...";
     case FILE_OPEN_TRACK: return "Open track...";
-    case FILE_EXPORT_TRACK: return "New track from an original...";
+    case FILE_EXPORT_TRACK: return "Clone a track...";
     case FILE_SETTINGS: return "Settings...";
     case FILE_OPEN_CAR: return "Open car...";
     case FILE_RECENT: return "Open recent";
@@ -229,8 +229,8 @@ void confirm_popup(App *a)
     } else {
         ++age;
         const char *then = a->confirm == APP_ACT_QUIT ? "quitting" : a->confirm == APP_ACT_NEW || a->confirm == APP_ACT_NEW_AT ? "starting a new track"
-                                                                                                                              : a->confirm == APP_ACT_NEW_CAR ? "starting a new car"
-                                                                                                                              : a->confirm == APP_ACT_EXPORT_TRACK ? "exporting an original track"
+                                                                                                                              : a->confirm == APP_ACT_NEW_CAR ? "cloning a car"
+                                                                                                                              : a->confirm == APP_ACT_EXPORT_TRACK ? "cloning a track"
                                                                                                                               : a->confirm == APP_ACT_LIGHT_AT ? "choosing another light folder"
                                                                                                                                                                : a->confirm == APP_ACT_MAIN ? "going to the main menu"
                                                                                                                                                                : "opening another project";

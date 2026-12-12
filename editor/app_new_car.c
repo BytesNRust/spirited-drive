@@ -12,7 +12,7 @@ int app_new_car_named(App *a, const char *name, const char *id, const char *temp
 {
     char made[MOD_INI_ID_MAX + 1], cars[APP_PATH], kit[APP_PATH], text[APP_MSG];
     text[0] = '\0';
-    if (a->workspace[0] == '\0') snprintf(text, sizeof text, "no workspace: New car makes the car in the workspace's cars/ folder");
+    if (a->workspace[0] == '\0') snprintf(text, sizeof text, "no workspace: the car is made in the workspace's cars/ folder");
     else if (name == NULL || name[strspn(name, " ")] == '\0') snprintf(text, sizeof text, "give the car a name");
     else {
         if (id == NULL || id[0] == '\0') id = workspace_id_from_name(name, made, sizeof made, MOD_INI_ID_MAX) ? made : "";

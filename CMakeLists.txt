@@ -1102,7 +1102,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_slope.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_new_kit.c editor/car_photos.c
         editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
-        editor/card_central.c editor/card_photo.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c
+        editor/card_central.c editor/card_photo.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/library.c editor/light_compare.c
         editor/light_drive.c editor/light_photo.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
@@ -1608,6 +1608,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_car_two_originals PROPERTIES TIMEOUT 300)
         add_test(NAME editor_new_car COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_new_car.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_new_car PROPERTIES TIMEOUT 600)
+        add_test(NAME editor_clone COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_clone.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
+        set_tests_properties(editor_clone PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_zip_table COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_zip_table.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)
         set_tests_properties(editor_zip_table PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         foreach(part a b c d)   # the Model window's flows in four parts side by side: enlarge and the switches, the pictures, the layouts and auto-rotate, the side view and colour changes

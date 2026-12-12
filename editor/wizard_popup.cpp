@@ -9,46 +9,52 @@ extern "C" {
 #include "formats/mod_ini.h"
 #include "help_marker.h"
 #include "imgui.h"
+extern "C" {
+#include "library.h"
+}
 #include "panels.h"
 #include "ui_probe.h"
 
 #include <stdio.h>
+#include <string.h>
 
 namespace {
 
 const ImVec4 BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f), WARN_TEXT(0.95f, 0.78f, 0.35f, 1.0f);
 
 char g_why[OT_STEMS][160];   // why an original track cannot be a base ("" when it can), worked out when the window comes up
+LibraryRow g_mine[LIBRARY_MAX];   // the workspace's projects, scanned when the window comes up
+int g_mine_n;
+char g_mine_from[APP_PATH];   // the workspace they were scanned in: another may be chosen with the window up
 
 void base_label(int type, int base, char *out, size_t cap)
 {
     if (type == WIZARD_CAR) {
         const char *word = car_piece_word_of_model(base);
         snprintf(out, cap, "%s", word != nullptr ? word : "");
-    } else if (base == 0) {
-        snprintf(out, cap, "An empty track");
     } else {
-        const char *stem = original_track_stem(base - 1);
+        const char *stem = original_track_stem(base);
         snprintf(out, cap, "The road of %s", stem != nullptr ? stem : "");
     }
 }
 
-// the originals a new project of this type can start as
+// the originals a clone can copy
 void originals_tab(App *a)
 {
     Wizard *w = &a->wizard;
     char label[64];
     base_label(w->type, w->base[w->type], label, sizeof label);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Start as");
+    ImGui::TextUnformatted("Copy  ");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(220.0f);
     if (ImGui::BeginCombo("##base", label)) {
         for (int b = 0; b < wizard_bases(w->type); ++b) {
-            const char *why = w->type == WIZARD_TRACK && b > 0 ? g_why[b - 1] : "";
+            const char *why = w->type == WIZARD_TRACK ? g_why[b] : "";
             base_label(w->type, b, label, sizeof label);
             ImGui::BeginDisabled(why[0] != '\0');
             if (ImGui::Selectable(label, b == w->base[w->type])) w->base[w->type] = b;
+            if (b == w->base[w->type]) ImGui::SetItemDefaultFocus();   // the list opens where the choice is
             char probe[32];
             snprintf(probe, sizeof probe, "wizard_base_%d", b);
             ui_probe(probe);
@@ -60,20 +66,75 @@ void originals_tab(App *a)
     ui_probe("wizard_base");
     ImGui::SameLine();
     help_marker(w->type == WIZARD_CAR ? "The new car starts as a copy of this car: its model, specs (handling), sound, dash and masks. Change them afterwards in the car's windows."
-                                      : "An empty track, or a new one that follows a CD track's road: its bends, hills, width and banking, to a few centimetres. Its scenery, terrain and textures "
-                                        "are Studio's own generic ones, and the CD's light and masks stay with the original track. Tracks of more than 599 segments (the long ones) cannot be made.");
+                                      : "A new track that follows this CD track's road.");
+    if (w->type != WIZARD_TRACK) return;
+    ImGui::RadioButton("Road only, Studio art", true);
+    ui_probe("wizard_road_only");
+    ImGui::SameLine();
+    help_marker("The CD track's bends, hills, width and banking, to a few centimetres. Its scenery, terrain and textures are Studio's own generic ones, and the CD's light and masks stay with "
+                "the original track. Tracks of more than 599 segments (the long ones) cannot be made.");
+    ImGui::SameLine();
+    ImGui::BeginDisabled();   // M6 PR6
+    ImGui::RadioButton("Whole track", false);
+    ui_probe("wizard_whole_track");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later");
+}
+
+// a project of this workspace that can be copied into one of `type`
+bool mine_of(const LibraryRow &r, int type)
+{
+    return r.kind == (type == WIZARD_CAR ? LIBRARY_KIND_CAR : LIBRARY_KIND_TRACK) && r.origin != LIBRARY_ORIGIN_RETOUCH;
+}
+
+void mine_tab(App *a)
+{
+    Wizard *w = &a->wizard;
+    char *chosen = w->mine[w->type];
+    const char *shown = "Choose...";
+    for (int i = 0; i < g_mine_n; ++i)
+        if (mine_of(g_mine[i], w->type) && strcmp(g_mine[i].id, chosen) == 0) shown = g_mine[i].name;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Copy  ");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(220.0f);
+    if (ImGui::BeginCombo("##mine", shown)) {
+        for (int i = 0; i < g_mine_n; ++i) {
+            const LibraryRow &r = g_mine[i];
+            if (!mine_of(r, w->type)) continue;
+            ImGui::PushID(r.dir);
+            if (ImGui::Selectable(r.name, strcmp(r.id, chosen) == 0)) snprintf(chosen, sizeof w->mine[0], "%s", r.id);
+            char probe[128];
+            snprintf(probe, sizeof probe, "wizard_mine_%s", r.id);
+            ui_probe(probe);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("wizard_mine");
+    ImGui::SameLine();
+    help_marker(w->type == WIZARD_CAR ? "A copy of one of your cars under a new name and id; the one you copy stays as it is. Only car kits can be copied."
+                                      : "A copy of one of your tracks under a new name and id; the one you copy stays as it is.");
 }
 
 void base_tabs(App *a)
 {
     if (!ImGui::BeginTabBar("##bases")) return;
-    if (ImGui::BeginTabItem("Originals")) {
+    const bool originals = ImGui::BeginTabItem("Originals");
+    ui_probe("wizard_tab_originals");
+    if (originals) {
+        a->wizard.tab = WIZARD_ORIGINALS;
         originals_tab(a);
         ImGui::EndTabItem();
     }
-    ImGui::BeginDisabled();   // Clone (M6) and Import (M7) bring these two
-    if (ImGui::BeginTabItem("My projects")) ImGui::EndTabItem();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a copy of one of your own projects");
+    const bool mine = ImGui::BeginTabItem("My projects");
+    ui_probe("wizard_tab_mine");
+    if (mine) {
+        a->wizard.tab = WIZARD_MINE;
+        mine_tab(a);
+        ImGui::EndTabItem();
+    }
+    ImGui::BeginDisabled();   // Import (M7) brings this one
     if (ImGui::BeginTabItem("Importable sources")) ImGui::EndTabItem();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: add a source in Settings");
     ImGui::EndDisabled();
@@ -87,6 +148,7 @@ void name_rows(Wizard *w)
     ImGui::SameLine();
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     if (ImGui::InputText("##name", w->name, sizeof w->name) && !w->id_typed) workspace_id_from_name(w->name, w->id, sizeof w->id, MOD_INI_ID_MAX);
+    ui_probe("wizard_name");
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Id  ");
     ImGui::SameLine();
@@ -98,7 +160,7 @@ void name_rows(Wizard *w)
 
 const char *error_of(const App *a, WizardAct act)
 {
-    return act == WIZARD_NEW_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : a->new_track_error;
+    return act == WIZARD_NEW_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : act == WIZARD_CLONE_MINE ? a->clone_error : a->new_track_error;
 }
 
 // runs the creator of the choices made; 1 when the window is done (the creator opens the project, which may replace all of *a)
@@ -107,6 +169,7 @@ int create_project(App *a, const WizardCreate &c)
     const Wizard w = a->wizard;   // a copy: opening the project made starts the App's state again
     if (c.act == WIZARD_NEW_CAR) return app_new_car_named(a, w.name, w.id, car_piece_word_of_model(c.index));
     if (c.act == WIZARD_TRACK_FROM_ORIGINAL) return app_export_original_track(a, original_track_stem(c.index), w.name, w.id);
+    if (c.act == WIZARD_CLONE_MINE) return app_clone_named(a, w.type, w.mine[w.type], w.name, w.id);
     if (c.act != WIZARD_NEW_TRACK) return 0;
     if (a->workspace[0] != '\0') return app_new_track_named(a, w.name, w.id);
     app_ask(a, APP_ACT_NEW, "");   // no workspace: the folder is asked for
@@ -115,7 +178,8 @@ int create_project(App *a, const WizardCreate &c)
 
 void new_project_popup(App *a)
 {
-    static const char *const NAME = "New project";
+    const bool clone = a->wizard.mode == WIZARD_CLONE;
+    const char *const NAME = clone ? "Clone###wizard" : "New project###wizard";
     const bool want = a->wizard.open != 0 && a->confirm == APP_ACT_NONE && a->open_error[0] == '\0';
     if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
@@ -125,17 +189,29 @@ void new_project_popup(App *a)
         return;
     }
     Wizard *w = &a->wizard;
-    if (ImGui::IsWindowAppearing())
+    if (ImGui::IsWindowAppearing()) {
         for (int i = 0; i < OT_STEMS; ++i)
             if (original_track_exportable(a->export_src.cd, original_track_stem(i), g_why[i], sizeof g_why[i])) g_why[i][0] = '\0';
+        // the track offered is one that can be copied
+        for (int i = 0; g_why[w->base[WIZARD_TRACK]][0] != '\0' && i < OT_STEMS; ++i)
+            if (g_why[i][0] == '\0') w->base[WIZARD_TRACK] = i;
+    }
+    if (ImGui::IsWindowAppearing() || strcmp(g_mine_from, a->workspace) != 0) {
+        snprintf(g_mine_from, sizeof g_mine_from, "%s", a->workspace);
+        g_mine_n = a->workspace[0] != '\0' ? library_scan(a->workspace, g_mine, LIBRARY_MAX) : 0;
+    }
+    ImGui::BeginDisabled(!clone);   // an empty car comes with M9
     if (ImGui::RadioButton("Car", w->type == WIZARD_CAR)) w->type = WIZARD_CAR;
     ui_probe("wizard_car");
+    ImGui::EndDisabled();
+    if (!clone && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: an empty car. To start from a car, use Clone");
     ImGui::SameLine();
     if (ImGui::RadioButton("Track", w->type == WIZARD_TRACK)) w->type = WIZARD_TRACK;
     ui_probe("wizard_track");
     ImGui::SameLine();
-    help_marker("A new car or track of your own, which appears beside the game's. To change one of the game's own instead (it replaces the original), use Retouch an original.");
-    base_tabs(a);
+    help_marker(clone ? "A copy of one of the game's cars or tracks, or of one of your own, which appears beside it. To change one of the game's own instead (it replaces the original), use Retouch an original."
+                      : "A new, empty track of your own, which appears beside the game's.");
+    if (clone) base_tabs(a);
     const WizardCreate c = wizard_create(w);
     const bool folder_asked = c.act == WIZARD_NEW_TRACK && a->workspace[0] == '\0';
     const bool blocked = c.act == WIZARD_NOTHING || (a->workspace[0] == '\0' && !folder_asked);

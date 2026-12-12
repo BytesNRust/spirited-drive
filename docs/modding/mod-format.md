@@ -12,7 +12,7 @@ A mod's zip says which format it is written in with `format=N` in its `mod.ini`.
 |-----|--------|-------|-----------|
 | `build/<id>-<version>.zip`, a kit car's (Deliver > Zip) | 2 | `mod.ini` (with `format=2`, the version and `notes=`), the files you made, `files.ini`, and a patch under `patches/` for each CD file you changed. No file of the CD | yes |
 | `build/<id>.zip`, a kit car's (written beside it, for Install and Drive) | 1 | the whole car, with the files built from your CD's | no: it holds the CD's bytes |
-| a track's or a tweak's `build/<id>.zip` | 1 | what the mod installs, as it is | a zip of your own work only |
+| a track's or a tweak's `build/<id>.zip` | 1 | what the mod installs, as it is | only if every file in it is your own work |
 
 Before writing a kit car's zip, the Studio shows what it will hold, one line per file of the mod:
 
