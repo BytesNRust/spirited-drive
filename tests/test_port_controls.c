@@ -55,8 +55,7 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->deadzone, b->deadzone);
     CHECK_EQ_INT(a->sensitivity, b->sensitivity);
     CHECK_EQ_INT(a->endstop, b->endstop);
-    CHECK_EQ_INT(a->preset, b->preset);
-    CHECK_EQ_INT(a->linearity, b->linearity);
+    CHECK_EQ_INT(a->curve, b->curve);
     CHECK_EQ_INT(a->speedsteer, b->speedsteer);
     CHECK_EQ_INT(a->cal_set, b->cal_set);
     CHECK(strcmp(a->cal_guid, b->cal_guid) == 0);
@@ -98,9 +97,8 @@ static void test_defaults_are_todays_pad(void)
     check_source(d.bind[ACT_GAS][1], SRC_NONE, 0);
     CHECK_EQ_INT(d.deadzone, 0);
     CHECK_EQ_INT(d.endstop, 100);
-    CHECK_EQ_INT(d.preset, PRESET_AUTO);
-    CHECK_EQ_INT(d.linearity, 100);
-    CHECK_EQ_INT(d.speedsteer, 50);
+    CHECK_EQ_INT(d.curve, CURVE_AUTO);
+    CHECK_EQ_INT(d.speedsteer, 0);
     for (int k = 0; k < PEDAL_COUNT; k++)   /* a pedal's own tuning starts as the identity: the whole travel, as it came */
         CHECK(d.pedal[k].deadzone == 0 && d.pedal[k].endstop == 100 && d.pedal[k].linearity == 100 && d.pedal[k].invert == 0);
     CHECK_EQ_INT(d.sensitivity, 100);
@@ -120,7 +118,7 @@ static void test_round_trip(void)
     c.bind[ACT_HORN][0] = (ControlSource){ SRC_BUTTON, 31, 0, 0 };
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
-    c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.preset = PRESET_MODERN, c.linearity = 175, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
+    c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.curve = CURVE_SOFT, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
     c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
     c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
@@ -222,9 +220,30 @@ static void test_a_calibration_round_trips_and_a_bad_one_is_ignored(void)
     CHECK(port_controls_format(&none, plain, sizeof plain) > 0 && strstr(plain, "cal_") == NULL);
 }
 
+/* port: a controls.cfg from before the steering curve: its preset and linearity lines become a curve */
+static void test_a_preset_of_before_becomes_a_curve(void)
+{
+    static const struct { const char *text; int curve, speed; } CASE[] = {
+        { "preset=2\nlinearity=100\nspeedsteer=30\n", CURVE_LINEAR, 30 },
+        { "preset=2\nlinearity=175\nspeedsteer=30\n", CURVE_SOFT, 30 },
+        { "speedsteer=40\nlinearity=230\npreset=2\n", CURVE_VERY_SOFT, 40 },
+        { "preset=2\n", CURVE_LINEAR, 0 },
+        { "preset=1\nlinearity=250\nspeedsteer=30\n", CURVE_ORIGINAL, 0 },
+        { "preset=0\nlinearity=250\nspeedsteer=50\n", CURVE_AUTO, 0 },
+        { "deadzone=5\n", CURVE_AUTO, 0 },
+        { "curve=0\nspeedsteer=30\n", CURVE_AUTO, 30 },          /* a file with its curve is read as written */
+        { "preset=2\nlinearity=250\ncurve=1\nspeedsteer=30\n", CURVE_LINEAR, 30 },
+    };
+    for (size_t k = 0; k < sizeof CASE / sizeof CASE[0]; k++) {
+        const PortControls c = port_controls_parse(CASE[k].text, strlen(CASE[k].text));
+        CHECK_EQ_INT(c.curve, CASE[k].curve);
+        CHECK_EQ_INT(c.speedsteer, CASE[k].speed);
+    }
+}
+
 static void test_bad_lines_keep_the_default(void)
 {
-    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\npreset=3\nlinearity=99\nspeedsteer=101\ncal_steer=1,2\ncal_steer=5,5,9\ncal_gas=7,7\ncal_brake=1,70000\ncal_guid=zz\ngas_deadzone=51\ngas_endstop=49\ngas_linearity=301\ngas_invert=2\nbrake_deadzone=-1\nbrake_endstop=x\nbrake=axis99\nsensitivity=10\nno equals sign\n"
+    const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\ncurve=5\nlinearity=99\nspeedsteer=101\ncal_steer=1,2\ncal_steer=5,5,9\ncal_gas=7,7\ncal_brake=1,70000\ncal_guid=zz\ngas_deadzone=51\ngas_endstop=49\ngas_linearity=301\ngas_invert=2\nbrake_deadzone=-1\nbrake_endstop=x\nbrake=axis99\nsensitivity=10\nno equals sign\n"
                        "gear_up=hat0.3x\nffb_strength=101\nsteer=axis0@40000\nhorn=hat0.0\npause=hat0.16\ngear_down=button7,bogus\n";
     const PortControls bad = port_controls_parse(text, strlen(text)), want = port_controls_defaults();
     check_same(&bad, &want);
@@ -498,6 +517,7 @@ int main(void)
     test_rumble_strength_in_the_file();
     test_a_whole_steering_axis_loads_as_two_halves();
     test_a_calibration_round_trips_and_a_bad_one_is_ignored();
+    test_a_preset_of_before_becomes_a_curve();
     test_bad_lines_keep_the_default();
     test_empty_value_clears();
     test_load_save();

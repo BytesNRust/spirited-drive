@@ -69,6 +69,11 @@ typedef struct Fake {
     int32_t px, py;
     int done_lit;            /* the last Done art asked for was the lit one (Donl) */
     int defaults_lit;        /* the last "Defaults" word was drawn lit (yellow) */
+    int forces_none;         /* the device has no force feedback and no rumble */
+    int forces[8], nforces;  /* the steps plus_forces was asked for */
+    int forces_ffb, forces_rumble;   /* the strengths they came with */
+    int forcing;             /* a push is on */
+    int last_frame;          /* count only the last frame's panels */
     int fades_out, fades_in; /* the palette's fades: the screen's opening, and (the other menus' way) each change of page */
 } Fake;
 
@@ -125,6 +130,7 @@ static int32_t f_deadline(void *ctx)
 {
     Fake *f = ctx;
     if (f->quit) return 1;   /* the script ended with finish: whatever waits stops waiting */
+    if (f->forcing) return 1;   /* a test push lasts no time here */
     return f->deadline_calls != 0 && ++f->deadline_next >= f->deadline_calls;
 }
 static int f_style_now;
@@ -213,6 +219,7 @@ static int32_t f_bgnd_shape(void *ctx, const uint8_t pixels[CONTROLS_BGND_W * CO
     Fake *f = ctx;
     (void)pixels, (void)palette;
     f->put++;
+    if (f->last_frame) f->panels = 0;   /* a new frame: the panels counted are the last one's */
     return 1;
 }
 static void f_fade_in(void *ctx, int32_t first, int32_t count, const uint8_t *rgb) { (void)first, (void)count, (void)rgb; ((Fake *)ctx)->fades_in++; }
@@ -253,6 +260,14 @@ static void f_choose(void *ctx, const char *guid)
     snprintf(f->chose_last, sizeof f->chose_last, "%s", guid);
     f->chose_calls++;
 }
+static int32_t f_forces(void *ctx, const PortControls *c, int32_t step)
+{
+    Fake *f = ctx;
+    if (f->nforces < 8) f->forces[f->nforces++] = step;
+    f->forces_ffb = c->ffb_strength, f->forces_rumble = c->rumble_strength;
+    f->forcing = step < 2 && !f->forces_none;
+    return !f->forces_none;
+}
 static void f_save(void *ctx, const PortControls *c) { (void)ctx, (void)c; }
 
 static int shown(const Fake *f, const char *text)
@@ -283,7 +298,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
         .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
-        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow };
+        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces };
     if (f->lever) o.plus_lever = f_lever;
     return o;
 }
@@ -335,16 +350,20 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 
 #define OPEN_KEYBOARD DOWN, 0, DOWN, 0, ENTER, 0
 #define OPEN_BUTTONS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_TUNING_BARS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* a tuning page opens on its bars when there is a pad */
+#define OPEN_TUNING OPEN_TUNING_BARS, DOWN, 0, DOWN, 0                            /* and Done, then the first row */
+#define TUNE_CANCEL UP, 0, LEFT, 0, ENTER, 0   /* on a tuning page: Done, then Left wraps to Cancel */
 #define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
 #define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
 /* back at the hub the selection is on the row that opened the page: Keyboard keys is the second row, Controller tuning the fifth; Done is after Restore, the last row */
-#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_FORCE DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* Force feedback is the row after Controller hotkeys: seven Downs from Device */
-#define HUB_DONE_FROM_FORCE DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+/* Controller tuning's three pages open on the bars; Down is Done, Right the page number between Done and Cancel: Enter there is the next page, and Down from it the first row */
+#define NEXT_PAGE DOWN, 0, RIGHT, 0, ENTER, 0
+#define OPEN_PEDALS OPEN_TUNING_BARS, NEXT_PAGE, DOWN, 0
+#define OPEN_FEEDBACK OPEN_TUNING_BARS, NEXT_PAGE, ENTER, 0, DOWN, 0
 #define OPEN_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, ENTER, 0
 
 
 /* the live bars: what the game would read from the pad now, as percentages */
@@ -416,63 +435,34 @@ static void test_the_end_stop_row_steps_between_50_and_100(void)
     CHECK_EQ_INT(z.endstop, 95);
 }
 
-static void test_the_preset_row_cycles_auto_original_modern(void)
+static void test_the_curve_row_cycles_the_named_curves(void)
 {
+    static const char *const NAME[] = { "Auto", "Linear", "Original", "Soft", "Very soft" };
     PortControls c = port_controls_defaults();
     char t[16];
-    controls_plus_tune_text(&c, TUNE_PRESET, t);
-    CHECK(strcmp(t, "Auto") == 0);
-    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, -1), 0);   /* the bottom */
-    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, 1), 1);
-    controls_plus_tune_text(&c, TUNE_PRESET, t);
-    CHECK(strcmp(t, "Original") == 0);
-    CHECK_EQ_INT(c.preset, PRESET_ORIGINAL);
-    CHECK_EQ_INT(c.custom, 1);
-    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, 1), 1);
-    controls_plus_tune_text(&c, TUNE_PRESET, t);
-    CHECK(strcmp(t, "Modern") == 0);
-    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_PRESET, 1), 0);   /* the top */
-    CHECK_EQ_INT(c.preset, PRESET_MODERN);
-    PortControls z;   /* zero-initialised is Auto too */
-    memset(&z, 0, sizeof z);
-    controls_plus_tune_text(&z, TUNE_PRESET, t);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_CURVE, -1), 0);   /* the bottom */
+    for (int k = 0; k < CURVE_COUNT; k++) {
+        controls_plus_tune_text(&c, TUNE_CURVE, t);
+        CHECK(strcmp(t, NAME[k]) == 0);
+        CHECK_EQ_INT(controls_plus_tune(&c, TUNE_CURVE, 1), k + 1 < CURVE_COUNT);
+    }
+    PortControls z = port_controls_defaults();
+    z.curve = 99;
+    controls_plus_tune_text(&z, TUNE_CURVE, t);
     CHECK(strcmp(t, "Auto") == 0);
 }
 
-static void test_the_linearity_row_steps_from_1_to_3_and_shows_the_exponent(void)
-{
-    PortControls c = port_controls_defaults();
-    char t[16];
-    controls_plus_tune_text(&c, TUNE_LINEARITY, t);
-    CHECK(strcmp(t, "1.00") == 0);
-    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_LINEARITY, -1), 0);   /* 1.00 is the bottom: a linear stick */
-    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_LINEARITY, 1), 1);
-    controls_plus_tune_text(&c, TUNE_LINEARITY, t);
-    CHECK(strcmp(t, "1.05") == 0);
-    for (int i = 0; i < 100; i++) controls_plus_tune(&c, TUNE_LINEARITY, 1);
-    CHECK_EQ_INT(c.linearity, 300);
-    controls_plus_tune_text(&c, TUNE_LINEARITY, t);
-    CHECK(strcmp(t, "3.00") == 0);
-    PortControls z;   /* zero-initialised: linear, and the first step up is from it */
-    memset(&z, 0, sizeof z);
-    controls_plus_tune_text(&z, TUNE_LINEARITY, t);
-    CHECK(strcmp(t, "1.00") == 0);
-    controls_plus_tune(&z, TUNE_LINEARITY, 1);
-    CHECK_EQ_INT(z.linearity, 105);
-}
-
-static void test_the_speed_steering_row_steps_between_0_and_100(void)
+static void test_the_speed_sensitivity_row_steps_between_0_and_100(void)
 {
     PortControls c = port_controls_defaults();
     char t[16];
     controls_plus_tune_text(&c, TUNE_SPEED, t);
-    CHECK(strcmp(t, "50%") == 0);
+    CHECK(strcmp(t, "0%") == 0);
     for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_SPEED, 1);
     CHECK_EQ_INT(c.speedsteer, 100);
     CHECK_EQ_INT(controls_plus_tune(&c, TUNE_SPEED, 1), 0);
     for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_SPEED, -1);
     CHECK_EQ_INT(c.speedsteer, 0);
-    CHECK_EQ_INT(c.custom, 1);
 }
 
 static void test_enter_captures_a_stick_for_both_ways_of_steering(void)
@@ -639,22 +629,106 @@ static int panels_of(const Fake *f, int style)
  * moved (a darkened fill could not be seen on the dark track) */
 static void test_the_tuning_page_draws_the_bars_with_a_pad(void)
 {
-    Run r = { .port = port_controls_defaults() };
+    Run r = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
     r.finish = 1;
     run(&r, KEYS(OPEN_TUNING, 0), PADS(idle()));
-    CHECK_EQ_INT(panels_of(&r.fake, PANEL_TRACK), BAR_COUNT);
+    CHECK_EQ_INT(panels_of(&r.fake, PANEL_TRACK), 1);
     CHECK_EQ_INT(panels_of(&r.fake, PANEL_FILL), 0);   /* nothing is pressed */
     CHECK_EQ_INT(panels_of(&r.fake, PANEL_MARK), 1);   /* steering's centre */
-    CHECK(shown(&r.fake, "Throttle"));
+    CHECK(shown(&r.fake, "Steering"));
     for (int i = 0; i < r.fake.panels && i < 64; i++)
         if (r.fake.panel[i].style == PANEL_TRACK) CHECK(r.fake.panel[i].y1 - r.fake.panel[i].y0 >= 24 && r.fake.panel[i].y1 <= 440);
-    Run m = { .port = port_controls_defaults() };
+    Run m = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
     m.finish = 1;
-    run(&m, KEYS(OPEN_TUNING, 0, 0), PADS(idle(), with_axis(5, 32767)));
+    run(&m, KEYS(OPEN_PEDALS, 0, 0), PADS(idle(), with_axis(5, 32767)));
     int full = 0;
     for (int i = 0; i < m.fake.panels && i < 64; i++)
         if (m.fake.panel[i].style == PANEL_FILL) full = m.fake.panel[i].x1 - m.fake.panel[i].x0;
-    CHECK(full >= 395);   /* the throttle's fill, the whole inside of the 410 wide slider */
+    CHECK(full >= 270);   /* the throttle's fill, the whole inside of the 290 wide slider */
+}
+
+/* Controller tuning is three pages with the page number between Done and Cancel */
+static void test_the_tuning_has_three_pages(void)
+{
+    Run a = { .port = port_controls_defaults() };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_TUNING, 0), PADS(idle()));
+    CHECK(shown(&a.fake, "Speed sensitivity (gamepad)"));
+    CHECK(shown(&a.fake, "Steering curve"));
+    CHECK(shown(&a.fake, "Auto (Original)"));
+    CHECK(!shown(&a.fake, "Gas dead zone"));
+    Run b = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    b.finish = 1;
+    run(&b, KEYS(OPEN_PEDALS, 0), PADS(idle()));
+    CHECK(shown(&b.fake, "Gas dead zone"));
+    CHECK(shown(&b.fake, "Brake end stop"));
+    CHECK_EQ_INT(panels_of(&b.fake, PANEL_TRACK), 2);
+    Run c = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    c.finish = 1;
+    run(&c, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
+    CHECK(shown(&c.fake, "Force feedback"));
+    CHECK(shown(&c.fake, "Test feedback"));
+    CHECK_EQ_INT(panels_of(&c.fake, PANEL_TRACK), 0);
+    Run d = { .port = port_controls_defaults() };
+    d.finish = 1;
+    run(&d, KEYS(OPEN_TUNING_BARS, NEXT_PAGE, ENTER, 0, ENTER, 0, 0), PADS(idle()));   /* round again */
+    CHECK(shown(&d.fake, "Steering curve"));
+}
+
+/* one visit: Cancel puts back what any of the three pages changed, Done keeps it */
+static void test_the_three_tuning_pages_are_one_visit(void)
+{
+    Run a = { .port = port_controls_defaults() };
+    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    CHECK_EQ_INT(a.port.pedal[PEDAL_GAS].deadzone, 5);
+    CHECK_EQ_INT(a.port.ffb_strength, 25);
+    Run b = { .port = port_controls_defaults() };
+    run(&b, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Up is Done, Right the page number, Right Cancel */
+    CHECK_EQ_INT(b.port.pedal[PEDAL_GAS].deadzone, 0);
+}
+
+/* the page opens on its bars, the test area: a gamepad's stick moves the bar and nothing else; the D-pad leaves it */
+static void test_the_stick_moves_nothing_on_the_bars(void)
+{
+    Run a = { .port = port_controls_defaults() };
+    run(&a, KEYS(OPEN_TUNING_BARS, DOWN, 0, RIGHT, 0, ESCAPE, 0, HUB_DONE_FROM_TUNING), PADS(idle(), with_axis(0, 32767)));
+    CHECK_EQ_INT(a.port.deadzone, 0);   /* the stick's Down stayed on the bar: its Right changed no row */
+}
+
+/* Test feedback: a push one way, then the other, then the device is let go, with the screen's own strengths */
+static void test_the_feedback_test_pushes_both_ways(void)
+{
+    Run a = { .port = port_controls_defaults() };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(a.fake.nforces, 3);
+    CHECK(a.fake.forces[0] == 0 && a.fake.forces[1] == 1 && a.fake.forces[2] == 2);
+    CHECK_EQ_INT(a.fake.forces_ffb, 35);
+    CHECK(!shown(&a.fake, "Not supported"));
+    Run b = { .port = port_controls_defaults() };
+    b.finish = 1;
+    b.fake.forces_none = 1;
+    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(b.fake.nforces, 1);
+    CHECK(shown(&b.fake, "Not supported"));
+}
+
+/* the bars show the pedal's or stick's own travel, the dead zone shaded and the end stop marked, with what the game reads in words */
+static void test_the_bars_show_travel_dead_zone_and_end_stop(void)
+{
+    PortControls c = port_controls_defaults();
+    c.deadzone = 20, c.endstop = 50, c.curve = CURVE_SOFT;
+    RawPad half = with_axis(0, 16384);
+    CHECK_EQ_INT(controls_plus_travel(&c, &half, BAR_STEER), 50);
+    CHECK(controls_plus_bar(&c, &half, BAR_STEER) != 50);
+    Run a = { .port = c, .fake = { .last_frame = 1 } };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_TUNING, 0, 0), PADS(idle(), half));
+    CHECK_EQ_INT(panels_of(&a.fake, PANEL_SHADE), 1);
+    CHECK_EQ_INT(panels_of(&a.fake, PANEL_MARK), 3);   /* the centre and an end stop each way */
+    char game[16];
+    snprintf(game, sizeof game, "game: %d%%", controls_plus_bar(&c, &half, BAR_STEER));
+    CHECK(shown(&a.fake, game));
 }
 
 static void test_the_clean_background_and_the_title(void)
@@ -680,7 +754,7 @@ static void test_headers_and_labels_use_the_port_ops(void)
     Run t = { .port = port_controls_defaults() };
     t.finish = 1;
     run(&t, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));
-    CHECK(shown_as(&t.fake, "Tuning", HEADER));
+    CHECK(shown_as(&t.fake, "Steering", HEADER));
     CHECK(shown_as(&t.fake, "Defaults", SMOOTH));
     CHECK(shown_as(&t.fake, "Dead zone", SMOOTH));
 }
@@ -705,12 +779,12 @@ static void test_the_rows_stay_in_their_band(void)
 static void test_the_tuning_page(void)
 {
     Run r = { .port = port_controls_defaults() };
-    /* Right turns to page 3; Down past the Preset, Right on Dead zone is 5 %, Down to Sensitivity, Left is 95 % */
+    /* Right on Dead zone is 5 %, Down to Sensitivity, Left is 95 % */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, LEFT, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 5);
     CHECK_EQ_INT(r.port.sensitivity, 95);
-    CHECK(shown(&r.fake, "Force feedback"));
+    CHECK(shown(&r.fake, "Speed sensitivity (gamepad)"));
 }
 
 /* graver18's '%' reaches y 5..21 of its line and the smooth draw keeps a shadow and the background's cover below that
@@ -721,7 +795,7 @@ static void test_the_tuning_rows_clear_the_percent_sign(void)
     enum { PERCENT_ROW = 28 };
     Run r = { .port = port_controls_defaults() };
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING_BARS), PADS(idle()));
     int last = -1, seen = 0;
     for (int i = 0; i < r.fake.drawn_count; i++) {
         const Text *w = &r.fake.drawn[i];
@@ -731,7 +805,7 @@ static void test_the_tuning_rows_clear_the_percent_sign(void)
         last = w->y;
         seen++;
     }
-    CHECK_EQ_INT(seen, 4);
+    CHECK_EQ_INT(seen, 5);   /* four rows and what the game reads */
 }
 
 /* the background cover that goes under a row's smooth text (own_plus_text) starts a little above the letters: the next row's cover must not
@@ -789,18 +863,24 @@ static void test_the_keyboard_and_buttons_pages_match(void)
     CHECK(shown(&k.fake, "Driving") && shown(&b.fake, "Driving") && shown(&k.fake, "Other") && shown(&b.fake, "Other"));
 }
 
-static void test_defaults_restores_the_bindings(void)
+/* a tuning page's Defaults are its own values: what is bound stays; with nothing else of the player's left, as without a controls.cfg */
+static void test_tuning_defaults_leave_the_bindings(void)
 {
     Run r = { .port = port_controls_defaults() };
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20;
     r.port.custom = 1;
-    /* page 3, down to Defaults (row 6), Enter */
+    /* five rows, then Defaults */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
-    CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
+    run(&r, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_BUTTON);
     CHECK_EQ_INT(r.port.deadzone, 0);
-    CHECK_EQ_INT(r.port.custom, 0);   /* as without a controls.cfg: a wheel passes straight through again */
+    CHECK_EQ_INT(r.port.custom, 1);
+    Run t = { .port = port_controls_defaults() };
+    t.port.deadzone = 20, t.port.custom = 1;
+    t.finish = 1;
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    CHECK_EQ_INT(t.port.custom, 0);   /* a wheel passes straight through again */
 }
 
 static void test_a_wheel_shows_its_own_numbers(void)
@@ -973,7 +1053,7 @@ static void test_the_pad_defaults_leave_the_keyboard_alone(void)
     r.port.deadzone = 20;
     r.port.custom = 1;
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
@@ -1033,7 +1113,7 @@ static void test_the_hub_opens_first(void)
     Run r = { .port = port_controls_defaults(), .three = 1 };
     run(&r, KEYS(ESCAPE), PADS(idle()));
     CHECK(shown(&r.fake, "Device") && shown(&r.fake, "Test"));
-    CHECK(shown(&r.fake, "Keyboard keys") && shown(&r.fake, "Controller buttons") && shown(&r.fake, "Controller tuning"));
+    CHECK(shown(&r.fake, "Keyboard assignments") && shown(&r.fake, "Controller assignments") && shown(&r.fake, "Controller tuning"));
     CHECK(shown(&r.fake, "Restore all defaults"));
     CHECK(shown_as(&r.fake, "Controller", HEADER) && shown_as(&r.fake, "Set up", HEADER));
     CHECK(shown_as(&r.fake, "Controls Setup", TITLE));
@@ -1046,13 +1126,13 @@ static void test_the_hub_says_default_or_changed(void)
 {
     Run d = { .port = port_controls_defaults(), .three = 1 };
     run(&d, KEYS(ESCAPE), PADS(idle()));
-    CHECK_EQ_INT(count_shown(&d.fake, "Default"), 6);
+    CHECK_EQ_INT(count_shown(&d.fake, "Default"), 5);
     CHECK_EQ_INT(count_shown(&d.fake, "Changed"), 0);
     Run t = { .port = port_controls_defaults(), .three = 1 };
     t.port.deadzone = 20, t.port.custom = 1;
     run(&t, KEYS(ESCAPE), PADS(idle()));
     CHECK_EQ_INT(count_shown(&t.fake, "Changed"), 1);   /* the tuning only */
-    CHECK_EQ_INT(count_shown(&t.fake, "Default"), 5);
+    CHECK_EQ_INT(count_shown(&t.fake, "Default"), 4);
     Run b = { .port = port_controls_defaults(), .three = 1 };
     b.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 }, b.port.custom = 1;
     run(&b, KEYS(ESCAPE), PADS(idle()));
@@ -1087,7 +1167,7 @@ static void test_each_row_opens_its_page(void)
     CHECK(shown(&b.fake, "Steer left"));
     Run t = { .port = port_controls_defaults(), .three = 1 };
     run(&t, KEYS(OPEN_TUNING, ESCAPE), PADS(idle()));
-    CHECK(shown(&t.fake, "Dead zone") && shown(&t.fake, "Force feedback"));
+    CHECK(shown(&t.fake, "Dead zone") && shown(&t.fake, "Speed sensitivity (gamepad)"));
 }
 
 /* Done keeps and Cancel undoes, and either goes up one level */
@@ -1098,14 +1178,14 @@ static void test_done_on_a_page_keeps_its_changes_and_goes_up(void)
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], 0);
-    CHECK_EQ_INT(count_shown(&r.fake, "Keyboard keys") >= 2, 1);   /* the hub was drawn again after the page */
+    CHECK_EQ_INT(count_shown(&r.fake, "Keyboard assignments") >= 2, 1);   /* the hub was drawn again after the page */
 }
 
 static void test_cancel_on_a_page_undoes_only_that_page(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.port.deadzone = 10, r.port.custom = 1;   /* made before the page opened: stays */
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, RIGHT, 0, CANCEL_ROW, HUB_DONE_FROM_TUNING), PADS(idle()));   /* 10 -> 20, Cancel, then Done at the hub */
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, RIGHT, 0, TUNE_CANCEL, HUB_DONE_FROM_TUNING), PADS(idle()));   /* 10 -> 20, Cancel, then Done at the hub */
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     CHECK_EQ_INT(r.port.deadzone, 10);
     Run e = { .port = port_controls_defaults(), .three = 1 };
@@ -1128,7 +1208,7 @@ static void test_restore_all_defaults(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20, r.port.custom = 1;
     r.port.keys_custom = 1, r.port.key[PKEY_LEFT] = 0x1e;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the ninth row: Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the eighth row: Restore all defaults */
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);
@@ -1141,7 +1221,7 @@ static void test_the_idle_deadline_and_quit_are_done_for_the_whole_screen(void)
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     run(&r, KEYS(OPEN_TUNING, RIGHT, 0), PADS(idle()));   /* on a page, quit: Done, everything kept */
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
-    CHECK_EQ_INT(r.port.preset, PRESET_ORIGINAL);
+    CHECK_EQ_INT(r.port.deadzone, 5);
 }
 
 static void test_left_and_right_do_nothing_on_the_hub(void)
@@ -1283,13 +1363,13 @@ static void test_the_defaults_keep_the_device(void)
     add_device(&r, "AA", "Xbox Wireless Controller", 1);
     snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "AA"), snprintf(r.port.pad_name, sizeof r.port.pad_name, "Xbox Wireless Controller");
     r.port.deadzone = 20, r.port.custom = 1;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK(strcmp(r.port.pad_guid, "AA") == 0 && strcmp(r.port.pad_name, "Xbox Wireless Controller") == 0);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     snprintf(t.port.pad_guid, sizeof t.port.pad_guid, "AA"), snprintf(t.port.pad_name, sizeof t.port.pad_name, "Xbox Wireless Controller");
     t.port.deadzone = 20, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }
@@ -1307,42 +1387,42 @@ static const Text *drawn_as(const Fake *f, const char *text)
     return w;
 }
 
-/* ---- the Force feedback page: Force and Rumble, off the tuning page ---- */
-static void test_the_force_feedback_page_has_force_and_rumble(void)
+/* ---- the Feedback page: Force and Rumble, off the steering page ---- */
+static void test_the_feedback_page_has_force_and_rumble(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     r.port.ffb_strength = 40, r.port.rumble_strength = 60;
-    run(&r, KEYS(OPEN_FORCE, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
+    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
     CHECK_EQ_INT(r.port.ffb_strength, 45);
     CHECK_EQ_INT(r.port.rumble_strength, 50);
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FORCE, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));
+    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
     CHECK_EQ_INT(c.port.ffb_strength, 30);                     /* Cancel puts both back */
     CHECK_EQ_INT(c.port.rumble_strength, 100);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_strength = 70, d.port.rumble_strength = 20, d.port.deadzone = 15, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* the page's own Defaults: only its own values */
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's own Defaults: only its own values */
     CHECK_EQ_INT(d.port.ffb_strength, 30);
     CHECK_EQ_INT(d.port.rumble_strength, 100);
     CHECK_EQ_INT(d.port.deadzone, 15);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     t.port.ffb_strength = 70, t.port.rumble_strength = 20, t.port.deadzone = 15, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's Defaults leave the force page's values */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the steering page's Defaults leave the feedback page's values */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK_EQ_INT(t.port.ffb_strength, 70);
     CHECK_EQ_INT(t.port.rumble_strength, 20);
 }
 
-static void test_the_force_page_has_the_pedals_dead_zone_and_end_stop(void)
+static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&r, KEYS(OPEN_FORCE), PADS(idle()));
+    run(&r, KEYS(OPEN_PEDALS), PADS(idle()));
     CHECK(drawn_as(&r.fake, "Gas dead zone") != NULL && drawn_as(&r.fake, "Gas end stop") != NULL);
     CHECK(drawn_as(&r.fake, "Brake dead zone") != NULL && drawn_as(&r.fake, "Brake end stop") != NULL);
     Run s = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     s.port.pedal[PEDAL_BRAKE].deadzone = 10, s.port.pedal[PEDAL_GAS].linearity = 150;
-    run(&s, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));
+    run(&s, KEYS(OPEN_PEDALS, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].deadzone, 5);           /* a dead zone steps up from 0 */
     CHECK_EQ_INT(s.port.pedal[PEDAL_GAS].endstop, 95);           /* an end stop from the whole travel (0 counted as 100) down a step */
     CHECK_EQ_INT(s.port.pedal[PEDAL_BRAKE].deadzone, 15);
@@ -1350,14 +1430,14 @@ static void test_the_force_page_has_the_pedals_dead_zone_and_end_stop(void)
     CHECK_EQ_INT(s.port.custom, 1);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.pedal[PEDAL_GAS].deadzone = 20, d.port.pedal[PEDAL_BRAKE].endstop = 70, d.port.pedal[PEDAL_BRAKE].invert = 1, d.port.deadzone = 15, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FORCE, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_FORCE), PADS(idle()));   /* the page's Defaults put the pedals back, not the steering */
+    run(&d, KEYS(OPEN_PEDALS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's Defaults put the pedals back, not the steering; then the bars and Done */
     CHECK_EQ_INT(d.port.pedal[PEDAL_GAS].deadzone, 0);
     CHECK_EQ_INT(d.port.pedal[PEDAL_BRAKE].invert, 0);
     CHECK(d.port.pedal[PEDAL_BRAKE].endstop == 100 || d.port.pedal[PEDAL_BRAKE].endstop == 0);
     CHECK_EQ_INT(d.port.deadzone, 15);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     t.port.pedal[PEDAL_GAS].deadzone = 20, t.port.deadzone = 15, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's Defaults leave the pedals */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the steering page's Defaults leave the pedals */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK_EQ_INT(t.port.pedal[PEDAL_GAS].deadzone, 20);
     char text[16];
@@ -1370,12 +1450,11 @@ static void test_the_tuning_page_no_longer_lists_force(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     run(&r, KEYS(OPEN_TUNING), PADS(idle()));
-    CHECK(drawn_as(&r.fake, "Rumble") == NULL);   /* the hub names Force feedback, not Rumble */
-    CHECK(drawn_as(&r.fake, "Speed steering") != NULL);
+    CHECK(drawn_as(&r.fake, "Rumble") == NULL);   /* Rumble is the feedback page's */
+    CHECK(drawn_as(&r.fake, "Speed sensitivity (gamepad)") != NULL);
     Run f = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&f, KEYS(OPEN_FORCE), PADS(idle()));
+    run(&f, KEYS(OPEN_FEEDBACK), PADS(idle()));
     CHECK(drawn_as(&f.fake, "Force feedback") != NULL && drawn_as(&f.fake, "Rumble") != NULL);
-    CHECK(drawn_as(&f.fake, "Dead zone") == NULL);
 }
 
 static void test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line(void)
@@ -1384,14 +1463,14 @@ static void test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_li
     run(&r, KEYS(ESCAPE), PADS(idle()));
     CHECK(!shown(&r.fake, "Help"));                                /* no Help section any more */
     CHECK(!shown(&r.fake, "In-race hotkeys") && !shown(&r.fake, "Hotkey buttons"));
-    const Text *keys = drawn_as(&r.fake, "Keyboard keys"), *help = drawn_as(&r.fake, "Keyboard hotkeys"), *pads = drawn_as(&r.fake, "Controller buttons");
+    const Text *keys = drawn_as(&r.fake, "Keyboard assignments"), *help = drawn_as(&r.fake, "Keyboard hotkeys"), *pads = drawn_as(&r.fake, "Controller assignments");
     CHECK(keys != NULL && help != NULL && pads != NULL && keys->y < help->y && help->y < pads->y);   /* directly after Keyboard keys */
     CHECK(shown(&r.fake, "Controller hotkeys"));
-    CHECK_EQ_INT(count_shown(&r.fake, "Default"), 6);              /* the six page rows read Default, the keyboard hotkeys' always */
+    CHECK_EQ_INT(count_shown(&r.fake, "Default"), 5);              /* the five page rows read Default, the keyboard hotkeys' always */
     CHECK(!shown(&r.fake, "Keyboard still works with a controller selected"));   /* no footnote */
-    const Text *force = drawn_as(&r.fake, "Force feedback"), *all = drawn_as(&r.fake, "Restore all defaults");
-    CHECK(force != NULL && all != NULL);
-    if (force != NULL && all != NULL) CHECK(all->y - force->y >= 2 * 24 && all->y + 21 <= 420);   /* set apart from the pages' rows by a blank row */
+    const Text *last = drawn_as(&r.fake, "Controller hotkeys"), *all = drawn_as(&r.fake, "Restore all defaults");
+    CHECK(last != NULL && all != NULL && drawn_as(&r.fake, "Force feedback") == NULL);   /* force feedback is Controller tuning's third page */
+    if (last != NULL && all != NULL) CHECK(all->y - last->y >= 2 * 24 && all->y + 21 <= 420);   /* set apart from the pages' rows by a blank row */
 }
 
 static void test_keys_in_a_race_opens_the_help_page_and_done_goes_back(void)
@@ -1657,9 +1736,9 @@ static void test_the_triangles_are_level_with_their_rows(void)
     enum { LETTERS_MIDDLE = 13 };
     Run r = { .port = port_controls_defaults(), .three = 1 };
     run(&r, KEYS(ESCAPE), PADS(idle()));
-    const char *const rows[] = { "Keyboard keys", "Keyboard hotkeys", "Controller buttons", "Controller tuning", "Controller hotkeys", "Force feedback" };
-    CHECK_EQ_INT(r.fake.arrows, 6);
-    for (int i = 0; i < 6 && i < r.fake.arrows; i++) {
+    const char *const rows[] = { "Keyboard assignments", "Keyboard hotkeys", "Controller assignments", "Controller tuning", "Controller hotkeys" };
+    CHECK_EQ_INT(r.fake.arrows, 5);
+    for (int i = 0; i < 5 && i < r.fake.arrows; i++) {
         const Text *w = drawn_as(&r.fake, rows[i]);
         CHECK(w != NULL);
         if (w != NULL) CHECK_EQ_INT(r.fake.arrow_y[i] + r.fake.arrow_h[i] / 2, w->y + LETTERS_MIDDLE);
@@ -1683,7 +1762,7 @@ static void test_the_hotkey_page_binds_a_hotkey_and_the_hub_says_changed(void)
     h.port.bind[ACT_REPLAY][0] = (ControlSource){ SRC_BUTTON, 7, 0, 0 }, h.port.custom = 1;
     run(&h, KEYS(ESCAPE), PADS(idle()));
     CHECK_EQ_INT(count_shown(&h.fake, "Changed"), 1);   /* the hotkey buttons only: Controller buttons stay Default */
-    CHECK_EQ_INT(count_shown(&h.fake, "Default"), 5);
+    CHECK_EQ_INT(count_shown(&h.fake, "Default"), 4);
 }
 
 static void test_the_hotkey_page_defaults_and_cancel(void)
@@ -1726,7 +1805,7 @@ static void test_the_tuning_page_has_a_gap_before_defaults(void)
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.finish = 1;
     run(&r, KEYS(OPEN_TUNING, 0), PADS(idle()));
-    const Text *last = drawn_as(&r.fake, "Speed steering"), *defaults = drawn_as(&r.fake, "Defaults");
+    const Text *last = drawn_as(&r.fake, "Speed sensitivity (gamepad)"), *defaults = drawn_as(&r.fake, "Defaults");
     CHECK(last != NULL && defaults != NULL);
     if (last != NULL && defaults != NULL) {
         CHECK(defaults->y - last->y >= 28 + 8 + 10);   /* the pitch, the group's gap and the blank row */
@@ -1870,7 +1949,7 @@ static void test_a_gamepad_button_leaves_the_lever_and_stores_nothing(void)
 {
     Run r = { .port = port_controls_defaults(), .calibrate = 1, .three = 1, .finish = 1, .fake = { .lever = 1, .hub_pads = 1 } };
     run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), idle(), with_button(0), idle()));
-    CHECK(shown(&r.fake, "Keyboard keys"));   /* back on the hub */
+    CHECK(shown(&r.fake, "Keyboard assignments"));   /* back on the hub */
     CHECK_EQ_INT(r.port.cal_set, 0);
     CHECK(r.port.pad_guid[0] == '\0');
 }
@@ -1883,7 +1962,7 @@ static void test_a_gamepad_taking_over_the_page_stores_nothing(void)
     r.fake.lever = 1;
     run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(wheel(0, 32767, 32767), wheel(0, 32767, 32767), wheel(-20000, 32767, 32767), wheel(20000, -32768, -10000),
                                               wheel(0, 32767, 32767), idle(), idle(), with_button(0), idle()));
-    CHECK(shown(&r.fake, "Keyboard keys"));
+    CHECK(shown(&r.fake, "Keyboard assignments"));
     CHECK_EQ_INT(r.port.cal_set, 0);
     CHECK(r.port.pad_guid[0] == '\0' && r.port.cal_guid[0] == '\0');
 }
@@ -1967,7 +2046,7 @@ static void test_restore_all_clears_a_calibration_and_tuning_defaults_keep_it(vo
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     r.port.cal_set = CAL_GAS, r.port.cal_gas[0] = 100, r.port.cal_gas[1] = 5000, r.port.deadzone = 15, r.port.custom = 1;
-    run(&r, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.cal_set, CAL_GAS);
     CHECK_EQ_INT(r.port.cal_gas[1], 5000);
@@ -1992,9 +2071,9 @@ int main(void)
     test_restore_all_clears_a_calibration_and_tuning_defaults_keep_it();
     test_the_hub_opens_first();
     test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();
-    test_the_force_feedback_page_has_force_and_rumble();
+    test_the_feedback_page_has_force_and_rumble();
     test_the_tuning_page_no_longer_lists_force();
-    test_the_force_page_has_the_pedals_dead_zone_and_end_stop();
+    test_the_pedals_page_has_dead_zone_and_end_stop();
     test_keys_in_a_race_opens_the_help_page_and_done_goes_back();
     test_the_help_page_rows_are_not_selectable_and_its_keys_are_dimmed();
     test_the_f7_row_is_in_every_mode_with_its_label_by_mode();
@@ -2030,9 +2109,8 @@ int main(void)
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
     test_the_end_stop_row_steps_between_50_and_100();
-    test_the_preset_row_cycles_auto_original_modern();
-    test_the_linearity_row_steps_from_1_to_3_and_shows_the_exponent();
-    test_the_speed_steering_row_steps_between_0_and_100();
+    test_the_curve_row_cycles_the_named_curves();
+    test_the_speed_sensitivity_row_steps_between_0_and_100();
     test_enter_captures_a_stick_for_both_ways_of_steering();
     test_the_prompt_gives_way_to_a_long_label();
     test_escape_in_a_capture_assigns_nothing();
@@ -2047,10 +2125,15 @@ int main(void)
     test_the_tuning_rows_clear_the_percent_sign();
     test_the_buttons_and_hotkeys_rows_do_not_cut_each_other();
     test_the_keyboard_and_buttons_pages_match();
-    test_defaults_restores_the_bindings();
+    test_tuning_defaults_leave_the_bindings();
     test_a_wheel_shows_its_own_numbers();
     test_no_panel_and_no_key_hint();
     test_the_tuning_page_draws_the_bars_with_a_pad();
+    test_the_tuning_has_three_pages();
+    test_the_three_tuning_pages_are_one_visit();
+    test_the_stick_moves_nothing_on_the_bars();
+    test_the_feedback_test_pushes_both_ways();
+    test_the_bars_show_travel_dead_zone_and_end_stop();
     test_the_clean_background_and_the_title();
     test_headers_and_labels_use_the_port_ops();
     test_the_rows_stay_in_their_band();

@@ -215,6 +215,7 @@ static void raw_of_gamepad(SDL_Gamepad *pad, RawPad *out)
 {
     SDL_zerop(out);
     out->gamepad = 1;
+    out->wheel = SDL_GetJoystickType(SDL_GetGamepadJoystick(pad)) == SDL_JOYSTICK_TYPE_WHEEL;
     out->buttons = SDL_GAMEPAD_BUTTON_COUNT < RAW_MAX_BUTTONS ? SDL_GAMEPAD_BUTTON_COUNT : RAW_MAX_BUTTONS;
     out->axes = SDL_GAMEPAD_AXIS_COUNT < RAW_MAX_AXES ? SDL_GAMEPAD_AXIS_COUNT : RAW_MAX_AXES;
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetGamepadButton(pad, (SDL_GamepadButton)k) ? 1 : 0;

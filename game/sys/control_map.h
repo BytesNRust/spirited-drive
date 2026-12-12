@@ -15,6 +15,7 @@ enum { RAW_MAX_BUTTONS = 32, RAW_MAX_AXES = 8, RAW_MAX_HATS = 2 };
  * SDL_GamepadAxis: the sticks -32768..32767, the triggers 0..32767) and not a joystick's own. */
 typedef struct {
     int gamepad;
+    int wheel;                               /* SDL calls the device a wheel, whether or not it maps it as a gamepad: Auto's curve */
     int buttons, axes, hats;                 /* how many of the arrays below the device has */
     uint8_t button[RAW_MAX_BUTTONS];
     int16_t axis[RAW_MAX_AXES];
@@ -63,8 +64,8 @@ const char *control_map_action_name(PortAction act);
  * clamped): 100 leaves it, 0 is nothing, 50 halves it; cut toward zero, never past 100 either way. */
 int control_map_force(int percent_game, int strength);
 
-/* port (speed steering): the player's car's speed (16.16 m/s, its local velocity) while the race reads the pad for it, 0 otherwise: under the Modern preset a
- * gamepad's stick counts for speedsteer % less at 60 m/s and more (a wheel is not eased). Set before the read and put back to 0 after it. */
+/* port (speed sensitivity): the player's car's speed (16.16 m/s, its local velocity) while the race reads the pad for it, 0 otherwise: the steering counts for
+ * speedsteer % less at 60 m/s and more, on any device and curve. Set before the read and put back to 0 after it. */
 void control_map_set_speed(int32_t speed);
 
 #endif

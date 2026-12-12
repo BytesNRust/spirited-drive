@@ -310,7 +310,7 @@ static void test_the_end_stop_is_the_full_steer(void)
 static void test_the_end_stop_reaches_a_wheel_without_a_file(void)
 {
     PortControls c = port_controls_defaults();   /* custom 0 */
-    c.endstop = 50, c.preset = PRESET_ORIGINAL;
+    c.endstop = 50, c.curve = CURVE_ORIGINAL;
     RawPad r = wheel(12, 4);
     r.axis[0] = 16384;
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
@@ -323,46 +323,36 @@ static void test_the_end_stop_reaches_a_wheel_without_a_file(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE - 500);
 }
 
-/* the Modern preset (steer_curve.h): the stick's steering onto the car's own steps through the linearity; Original is the stick as it was; Auto is Modern for a wheel and Original for a gamepad */
-static void test_the_modern_preset_steers_through_the_curve(void)
+/* the steering curve (steer_curve.h): Linear, Soft and Very soft put the stick onto the car's own steps; Original is the stick as it was; Auto is Linear for a wheel and Original for a gamepad */
+static void test_the_named_curves_steer_through_their_linearity(void)
 {
-    PortControls c = port_controls_defaults();
-    RawPad r = pad();
-    c.preset = PRESET_MODERN, c.linearity = 150;
-    for (int s = -32768; s <= 32767; s += 1013) {
-        r.axis[LEFTX] = s;
-        CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(s, 150));
+    static const struct { int curve, linearity; } NAMED[] = { { CURVE_LINEAR, 100 }, { CURVE_SOFT, 180 }, { CURVE_VERY_SOFT, 250 } };
+    for (int k = 0; k < 3; k++) {
+        PortControls c = port_controls_defaults();
+        c.curve = NAMED[k].curve;
+        RawPad r = pad();
+        for (int x = -32768; x <= 32767; x += 1013) {
+            r.axis[LEFTX] = (int16_t)x;
+            CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(x, NAMED[k].linearity));
+        }
+        c.deadzone = 20, c.endstop = 80;     /* the dead zone and the end stop come first, as they do for Original */
+        r.axis[LEFTX] = 3000;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
+        r.axis[LEFTX] = -32768;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-32768, NAMED[k].linearity));
     }
-    c.deadzone = 20;                         /* the dead zone and the end stop come first, as they do for Original */
-    c.endstop = 80;
-    r.axis[LEFTX] = 3000;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
-    r.axis[LEFTX] = 32767;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(32767, 150));
-    r.axis[LEFTX] = -32768;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-32768, 150));
 }
 
-static void test_the_original_preset_ignores_the_linearity(void)
+static void test_auto_is_linear_for_a_wheel_and_original_for_a_pad(void)
 {
     PortControls c = port_controls_defaults();
-    RawPad r = pad();
-    c.preset = PRESET_ORIGINAL, c.linearity = 250;
-    r.axis[LEFTX] = 16384;
-    const int plain = control_map_apply(&c, &r).axis[0];
-    CHECK(plain > MIDDLE + 15000 && plain < MIDDLE + 17000);
-    c.linearity = 100;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], plain);
-}
-
-static void test_auto_is_modern_for_a_wheel_and_original_for_a_pad(void)
-{
-    PortControls c = port_controls_defaults();
-    CHECK_EQ_INT(c.preset, PRESET_AUTO);
+    CHECK_EQ_INT(c.curve, CURVE_AUTO);
     RawPad p = pad();
     p.axis[LEFTX] = 16384;
     const int pad_plain = control_map_apply(&c, &p).axis[0];
     CHECK(pad_plain > MIDDLE + 15000 && pad_plain < MIDDLE + 17000);
+    p.wheel = 1;                             /* a wheel SDL also maps as a gamepad is still a wheel */
+    CHECK_EQ_INT(control_map_apply(&c, &p).axis[0], MIDDLE + steer_curve(16384, 100));
     RawPad w = wheel(12, 4);
     w.axis[0] = 16384;
     CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + steer_curve(16384, 100));   /* a wheel without a file */
@@ -371,28 +361,27 @@ static void test_auto_is_modern_for_a_wheel_and_original_for_a_pad(void)
     CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + steer_curve(16384, 100));
 }
 
-static void test_a_chosen_preset_is_kept_on_either_device(void)
+static void test_a_chosen_curve_is_kept_on_either_device(void)
 {
     PortControls c = port_controls_defaults();
     RawPad p = pad(), w = wheel(12, 4);
     p.axis[LEFTX] = 16384, w.axis[0] = 16384;
-    c.preset = PRESET_MODERN;
-    CHECK_EQ_INT(control_map_apply(&c, &p).axis[0], MIDDLE + steer_curve(16384, 100));
-    c.preset = PRESET_ORIGINAL;
+    c.curve = CURVE_SOFT;
+    CHECK_EQ_INT(control_map_apply(&c, &p).axis[0], MIDDLE + steer_curve(16384, 180));
+    c.curve = CURVE_ORIGINAL;
     CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + 16384);
 }
 
-/* port (speed steering): under Modern a gamepad's stick counts for less the faster the car goes, by speedsteer % at the reference speed (60 m/s) and more; a wheel and Original are left as they are */
-static void test_speed_steering_eases_a_modern_pad(void)
+/* port (speed sensitivity): the stick counts for less the faster the car goes, by speedsteer % at the reference speed (60 m/s) and more, on any device and curve */
+static void test_speed_sensitivity_eases_any_device_and_curve(void)
 {
     enum { REFERENCE = 60 << 16 };
     PortControls c = port_controls_defaults();
-    c.preset = PRESET_MODERN, c.linearity = 100, c.speedsteer = 50;
+    c.curve = CURVE_LINEAR, c.speedsteer = 50;
     RawPad r = pad();
     r.axis[LEFTX] = 20000;
     control_map_set_speed(0);
-    const int still = control_map_apply(&c, &r).axis[0];
-    CHECK_EQ_INT(still, MIDDLE + steer_curve(20000, 100));
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(20000, 100));
     control_map_set_speed(REFERENCE);
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(10000, 100));   /* half the stick at the reference speed */
     control_map_set_speed(REFERENCE * 3);
@@ -401,20 +390,16 @@ static void test_speed_steering_eases_a_modern_pad(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(10000, 100));   /* reversing counts by its size */
     control_map_set_speed(REFERENCE / 2);
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(15000, 100));   /* half way there, a quarter off */
-    r.axis[LEFTX] = -20000;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-15000, 100));
-    c.speedsteer = 0;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + steer_curve(-20000, 100));
     c.speedsteer = 100;                      /* all of it: no steering at the reference speed */
     control_map_set_speed(REFERENCE);
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE);
-    c.speedsteer = 50, c.preset = PRESET_ORIGINAL;   /* Original: the stick as it was */
-    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE - 20000)) <= 1);
-    c.preset = PRESET_MODERN;
-    RawPad w = wheel(12, 4);                 /* a wheel is off */
+    c.speedsteer = 50, c.curve = CURVE_ORIGINAL;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + 10000);
+    RawPad w = wheel(12, 4);
     w.axis[0] = 20000;
-    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + steer_curve(20000, 100));
+    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + 10000);                     /* a wheel without a file */
     control_map_set_speed(0);
+    CHECK_EQ_INT(control_map_apply(&c, &w).axis[0], MIDDLE + 20000);
 }
 
 /* port (pad-only play, slice 1): by default Start is the race menu's virtual key and Back / Select the pause's, and nothing else presses them */
@@ -497,7 +482,7 @@ static void test_look_back_is_a_virtual_key(void)
 static void test_a_wheel_without_a_file_passes_through(void)
 {
     PortControls c = port_controls_defaults();   /* custom 0 */
-    c.preset = PRESET_ORIGINAL;                /* the axes as they came (Auto steers a wheel through the Modern curve) */
+    c.curve = CURVE_ORIGINAL;                /* the axes as they came (Auto steers a wheel through the Modern curve) */
     RawPad r = wheel(12, 4);
     r.button[0] = 1, r.button[5] = 1, r.button[11] = 1;
     r.axis[0] = -500, r.axis[1] = 7, r.axis[2] = 32767, r.axis[3] = -32768;
@@ -528,7 +513,7 @@ static void test_a_wheel_with_a_file_keeps_its_other_buttons(void)
 static void test_invert_two_sources_and_thresholds(void)
 {
     PortControls c = port_controls_defaults();
-    c.custom = 1, c.preset = PRESET_ORIGINAL;
+    c.custom = 1, c.curve = CURVE_ORIGINAL;
     c.bind[ACT_STEER][0] = (ControlSource){ SRC_AXIS_FULL, 0, 0, 1 };      /* inverted */
     c.bind[ACT_STEER][1] = (ControlSource){ SRC_AXIS_FULL, 2, 0, 0 };      /* a second stick */
     c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_POS, 5, 0, 0 };
@@ -756,7 +741,7 @@ static int released_axis_at(int share_percent)
 static void test_a_wheel_pedal_dead_zone_end_stop_and_linearity(void)
 {
     PortControls c = port_controls_defaults();
-    c.preset = PRESET_MODERN;
+    c.curve = CURVE_LINEAR;
     c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 0 };
     RawPad r = wheel(12, 4);
     r.axis[2] = r.axis[3] = 32767;
@@ -776,25 +761,25 @@ static void test_a_wheel_pedal_dead_zone_end_stop_and_linearity(void)
     CHECK(abs(control_map_apply(&c, &r).axis[2] - (TOP - 2 * 8192)) < 16);
 }
 
-static void test_a_pedal_inversion_and_the_original_preset(void)
+static void test_a_pedals_tuning_applies_under_any_curve(void)
 {
     PortControls c = port_controls_defaults();
+    c.curve = CURVE_ORIGINAL;                                 /* the curve is the steering's: the pedals have their own */
     c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 1 };
-    c.preset = PRESET_ORIGINAL;                               /* dead zone, end stop and linearity are the Modern preset's; the direction is the device's */
     RawPad r = wheel(12, 4);
     r.axis[2] = -32768;                                       /* an inverted pedal rests at the bottom */
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
     r.axis[2] = 32767;
     CHECK(control_map_apply(&c, &r).axis[2] <= 2);
-    c.pedal[PEDAL_GAS].invert = 0;                            /* Original, not inverted: the axis as it came, whatever the others say */
-    r.axis[2] = (int16_t)released_axis_at(5);
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], MIDDLE + r.axis[2]);
+    c.pedal[PEDAL_GAS].invert = 0;
+    r.axis[2] = (int16_t)released_axis_at(5);                 /* inside the dead zone */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);
 }
 
 static void test_a_bound_pedal_axis_is_shaped_too(void)
 {
     PortControls c = port_controls_defaults();
-    c.custom = 1, c.preset = PRESET_MODERN;
+    c.custom = 1, c.curve = CURVE_LINEAR;
     c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 2, 32767, 0 };
     c.pedal[PEDAL_GAS] = (PedalTune){ 10, 80, 100, 0 };
     RawPad r = wheel(12, 4);
@@ -809,24 +794,20 @@ static void test_a_bound_pedal_axis_is_shaped_too(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP - 2 * 0x7fff);
 }
 
-static void test_a_pads_trigger_follows_the_preset(void)
+static void test_a_pads_trigger_is_shaped_too(void)
 {
     PortControls c = port_controls_defaults();
-    c.pedal[PEDAL_GAS] = (PedalTune){ 20, 100, 100, 0 };
     RawPad r = pad();
     r.axis[RIGHT_TRIGGER] = (int16_t)(32767 * 10 / 100);
-    c.preset = PRESET_ORIGINAL;
-    CHECK(control_map_apply(&c, &r).axis[2] < TOP);          /* as it came */
-    c.preset = PRESET_MODERN;
-    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);    /* inside the dead zone */
-    c.preset = PRESET_AUTO;                                   /* a pad's Auto is Original */
     CHECK(control_map_apply(&c, &r).axis[2] < TOP);
+    c.pedal[PEDAL_GAS] = (PedalTune){ 20, 100, 100, 0 };
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP);    /* inside the dead zone */
 }
 
 static void test_the_default_pedal_tuning_changes_nothing(void)
 {
     PortControls c = port_controls_defaults();
-    c.preset = PRESET_MODERN;
+    c.curve = CURVE_LINEAR;
     RawPad r = wheel(12, 4);
     for (int raw = -32768; raw <= 32767; raw += 4097) {
         r.axis[2] = r.axis[3] = (int16_t)raw;
@@ -836,7 +817,7 @@ static void test_the_default_pedal_tuning_changes_nothing(void)
     }
     PortControls zero;                                        /* a zero-initialised setup counts as the identity too */
     memset(&zero, 0, sizeof zero);
-    zero.preset = PRESET_MODERN;
+    zero.curve = CURVE_LINEAR;
     r.axis[2] = 12345;
     CHECK_EQ_INT(control_map_apply(&zero, &r).axis[2], MIDDLE + 12345);
 }
@@ -844,7 +825,7 @@ static void test_the_default_pedal_tuning_changes_nothing(void)
 static PortControls calibrated_wheel(void)
 {
     PortControls c = port_controls_defaults();
-    c.preset = PRESET_ORIGINAL;
+    c.curve = CURVE_ORIGINAL;
     c.cal_set = CAL_STEER | CAL_GAS | CAL_BRAKE;   /* cal_guid "" is the auto device, as pad_guid */
     c.cal_steer[0] = 10000, c.cal_steer[1] = 30000, c.cal_steer[2] = 60000;
     c.cal_gas[0] = 20000, c.cal_gas[1] = 60000;
@@ -925,15 +906,14 @@ int main(void)
     test_dead_zone_and_sensitivity_stay_in_range();
     test_the_end_stop_is_the_full_steer();
     test_the_end_stop_reaches_a_wheel_without_a_file();
-    test_the_modern_preset_steers_through_the_curve();
-    test_the_original_preset_ignores_the_linearity();
-    test_auto_is_modern_for_a_wheel_and_original_for_a_pad();
-    test_a_chosen_preset_is_kept_on_either_device();
-    test_speed_steering_eases_a_modern_pad();
+    test_the_named_curves_steer_through_their_linearity();
+    test_auto_is_linear_for_a_wheel_and_original_for_a_pad();
+    test_a_chosen_curve_is_kept_on_either_device();
+    test_speed_sensitivity_eases_any_device_and_curve();
     test_a_wheel_pedal_dead_zone_end_stop_and_linearity();
-    test_a_pedal_inversion_and_the_original_preset();
+    test_a_pedals_tuning_applies_under_any_curve();
     test_a_bound_pedal_axis_is_shaped_too();
-    test_a_pads_trigger_follows_the_preset();
+    test_a_pads_trigger_is_shaped_too();
     test_the_default_pedal_tuning_changes_nothing();
     test_a_calibrated_wheel_reaches_its_whole_range();
     test_a_calibration_is_only_for_its_device_and_a_wheel();

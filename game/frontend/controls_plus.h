@@ -6,8 +6,9 @@
 
 #include "game/frontend/controls_menu.h"
 
-/* the third page's rows, and the Force feedback page's */
-enum { TUNE_PRESET, TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_ENDSTOP, TUNE_LINEARITY, TUNE_SPEED, TUNE_COUNT, TUNE_FORCE = TUNE_COUNT, TUNE_RUMBLE, TUNE_GAS_DEADZONE, TUNE_GAS_ENDSTOP, TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP, TUNE_ALL };   /* the tuning page's rows end at TUNE_COUNT; the Force feedback page has the two strengths and then the pedals' four after them */
+/* Controller tuning's rows, page by page: Steering (up to TUNE_COUNT), Pedals, Feedback */
+enum { TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_ENDSTOP, TUNE_CURVE, TUNE_SPEED, TUNE_COUNT,
+       TUNE_GAS_DEADZONE = TUNE_COUNT, TUNE_GAS_ENDSTOP, TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP, TUNE_FORCE, TUNE_RUMBLE, TUNE_ALL };
 
 /* the page indicator at the bottom centre ("1/3 >", "< 2/3 >", "< 3/3"): a click on its left half turns back, on its
  * right half forward (pointer_in_rect's order) */
@@ -18,6 +19,8 @@ enum { BAR_STEER, BAR_GAS, BAR_BRAKE, BAR_COUNT };
 /* what the game would read from `raw` through the bindings (dead zone and sensitivity applied): steering -100 (left)
  * to 100 (right), a pedal 0 (released) to 100 (down); 0 with no pad */
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar);
+/* the same with no tuning: the stick's or pedal's own travel through the bindings and the calibration */
+int controls_plus_travel(const PortControls *c, const RawPad *raw, int bar);
 
 /* a tuning value one step (5) up (1) or down (-1), kept within its range (no wrap); 1 when it moved */
 int controls_plus_tune(PortControls *c, int which, int direction);
