@@ -1,3 +1,4 @@
+#include "studio/track_kit.h"
 #include "studio/track_new.h"
 
 #include "formats/mod_ini.h"
@@ -331,7 +332,8 @@ done:
 
 int track_command(int argc, char **argv, ExchangeError *err)
 {
-    if (argc < 2 || strcmp(argv[1], "new") != 0) { exchange_fail(err, "usage: tnfs-studio track new LAYOUT --template SLOT --out DIR"); return 0; }
+    if (argc >= 2 && (strcmp(argv[1], "kit") == 0 || strcmp(argv[1], "build") == 0)) return track_kit_command(argc, argv, err);
+    if (argc < 2 || strcmp(argv[1], "new") != 0) { exchange_fail(err, "usage: tnfs-studio track new LAYOUT --template SLOT --out DIR | tnfs-studio track kit --from AL|CL|CY ... | tnfs-studio track build KIT_DIR"); return 0; }
     Args a;
     return parse(argc, argv, &a, err) && track_new(&a, err);
 }

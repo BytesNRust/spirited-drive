@@ -1,0 +1,21 @@
+/* tnfs-studio track kit and track build: the flat sources of a track piece made from one of the three point-to-point tracks of the CD, and
+ * the piece made from them (formats/track_kit_paths.h).
+ *
+ *   tnfs-studio track kit --from AL|CL|CY --id ID --stem STEM --out DIR [--name NAME] [--data DIR] [--port-data DIR]
+ *   tnfs-studio track build KIT_DIR
+ *
+ * track kit lays each stage's road tables, INFO, art banks (as PNG), and the port's light, places and masks files out under the new stem,
+ * into a folder that has no files yet. track build makes build/piece/ (the piece as the game installs it) and build/<id>.zip from the kit
+ * alone, and writes nothing else. */
+#ifndef TNFS_STUDIO_TRACK_KIT_H
+#define TNFS_STUDIO_TRACK_KIT_H
+
+#include "formats/exchange.h"
+
+/* track build, without the talk. 0 with `err` filled on failure. */
+int track_kit_build_dir(const char *kit, ExchangeError *err);
+
+/* argv[0] is "track", argv[1] "kit" or "build". 0 with `err` filled on failure. */
+int track_kit_command(int argc, char **argv, ExchangeError *err);
+
+#endif

@@ -1,0 +1,266 @@
+/* See track_kit.h. */
+#include "studio/track_kit.h"
+
+#include "formats/mod_ini.h"
+#include "formats/resource_exchange.h"
+#include "formats/track_kit_paths.h"
+#include "formats/track_piece.h"
+#include "formats/validate.h"
+#include "studio/car_kit.h"
+#include "studio/fsio.h"
+#include "studio/mod_pack.h"
+
+#include <dirent.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define KIT_USAGE "usage: tnfs-studio track kit --from AL|CL|CY --id ID --stem STEM --out DIR [--name NAME] [--data DIR] [--port-data DIR]"
+#define BUILD_USAGE "usage: tnfs-studio track build KIT_DIR"
+
+/* the point-to-point tracks of the CD, and the word the card's traits_from says for each */
+static const struct { const char *stem, *traits; } BASES[] = { { "AL", "alpine" }, { "CL", "coastal" }, { "CY", "city" } };
+
+static const char README[] =
+    "A track kit: the sources of a track of your own, made from one of the CD's.\n"
+    "\n"
+    "stage<n>/road/       the road, the scenery and the terrain as tables (TSV)\n"
+    "stage<n>/art/        the art banks, their pictures as PNG\n"
+    "stage<n>/info.txt, light.txt, masks/   the track's text and the port's light and masks\n"
+    "base/                the files the tables and pictures are laid over: do not edit them\n"
+    "mod.ini              the card of the track\n"
+    "\n"
+    "tnfs-studio track build <this folder> makes build/piece/ and build/<id>.zip.\n";
+
+typedef struct {
+    const char *from, *id, *stem, *out, *name, *data, *port;
+} Args;
+
+static int has_files(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL) return 0;
+    int any = 0;
+    for (struct dirent *e; !any && (e = readdir(d)) != NULL;) any = strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0;
+    closedir(d);
+    return any;
+}
+
+/* the bytes of `path` into `set` as `name` */
+static int add_bytes(const char *path, FileSet *set, const char *name, ExchangeError *err)
+{
+    size_t size = 0;
+    uint8_t *data = fsio_read_file(path, &size, err);
+    if (data == NULL) return 0;
+    if (!fileset_add_owned(set, name, data, size)) { free(data); exchange_fail(err, "cannot add %s", name); return 0; }
+    return 1;
+}
+
+/* the PNGs of the folder `dir` into `set` under `prefix` (whatever else a file browser left there is not the track's) */
+static int add_pictures(const char *dir, FileSet *set, const char *prefix, ExchangeError *err)
+{
+    FileSet tree;
+    fileset_init(&tree);
+    int ok = fsio_read_tree(dir, &tree, err);
+    for (size_t i = 0; ok && i < tree.count; ++i) {
+        const size_t n = strlen(tree.file[i].name);
+        if (n <= 4 || strcasecmp(tree.file[i].name + n - 4, ".png") != 0) continue;
+        char name[PATH_MAX];
+        snprintf(name, sizeof name, "%s/%s", prefix, tree.file[i].name);
+        ok = fileset_add(set, name, tree.file[i].data, tree.file[i].size);
+        if (!ok) exchange_fail(err, "cannot add %s", name);
+    }
+    fileset_free(&tree);
+    return ok;
+}
+
+/* ---- track kit */
+
+/* one part of stage `n` (root `from`<n>) into the kit's files: its base file and its exchanged folder, or the copy */
+static int kit_part(const Args *a, const TrackKitPart *part, const char *from, int n, FileSet *out, ExchangeError *err)
+{
+    char root[16], rel[PATH_MAX], path[PATH_MAX], name[PATH_MAX];
+    snprintf(root, sizeof root, "%s%d", from, n);
+    snprintf(rel, sizeof rel, part->piece, root);
+    if (!fsio_find_ci(part->port ? a->port : a->data, rel, path, sizeof path)) {
+        if (part->needed) exchange_fail(err, "no %s in %s: give the CD's folder with --data DIR", rel, a->data);
+        return !part->needed;
+    }
+    snprintf(name, sizeof name, "stage%d/%s", n, part->kit);
+    if (part->tree) return add_pictures(path, out, name, err);
+    if (part->base == NULL) return add_bytes(path, out, name, err);
+    size_t size = 0;
+    uint8_t *data = fsio_read_file(path, &size, err);
+    if (data == NULL) return 0;
+    char base[PATH_MAX], prefix[PATH_MAX];
+    snprintf(base, sizeof base, "base/%d/%s", n, part->base);
+    snprintf(prefix, sizeof prefix, "%s/", name);
+    FileSet tables;
+    fileset_init(&tables);
+    int ok = resource_export(data, size, part->base, NULL, &tables, err);
+    if (ok && !(fileset_move_prefixed(out, &tables, prefix) && fileset_add(out, base, data, size))) { exchange_fail(err, "cannot lay %s out", rel); ok = 0; }
+    fileset_free(&tables);
+    free(data);
+    return ok;
+}
+
+/* how many stages the CD (or the folder given as it) has of `from` */
+static int stages_of(const char *data, const char *from)
+{
+    int n = 0;
+    while (n < TRACK_PIECE_SEGMENTS_MAX) {
+        char rel[64], path[PATH_MAX];
+        snprintf(rel, sizeof rel, "SIMDATA/MISC/%s%d.TRI", from, n + 1);
+        if (!fsio_find_ci(data, rel, path, sizeof path)) break;
+        ++n;
+    }
+    return n;
+}
+
+static int add_card(const Args *a, const char *stem, const char *traits, int stages, int dusk, FileSet *out, ExchangeError *err)
+{
+    const char *name = a->name != NULL ? a->name : a->id;
+    if (strpbrk(name, "\r\n") != NULL || strpbrk(a->id, "\r\n") != NULL) { exchange_fail(err, "the name and the id are one line each"); return 0; }
+    char card[MOD_INI_MAX_SIZE], why[160];
+    const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=stage\nsegments=%d\nroad=asphalt\nedge=grass\ntimes=%s\ntraits_from=%s\n",
+                           a->id, name, stem, stages, dusk ? "dawn,day,dusk" : "day", traits);
+    if (n < 0 || (size_t)n >= sizeof card) { exchange_fail(err, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE); return 0; }
+    ModInfo info;
+    if (!mod_ini_parse((const uint8_t *)card, (size_t)n, &info, why, sizeof why)) { exchange_fail(err, "mod.ini: %s", why); return 0; }
+    return fileset_add(out, TRACK_KIT_MOD_INI, (const uint8_t *)card, (size_t)n) &&
+           fileset_add(out, TRACK_KIT_README, (const uint8_t *)README, strlen(README));
+}
+
+static int make_kit(const Args *a, ExchangeError *err)
+{
+    const char *traits = NULL, *from = NULL;
+    for (size_t i = 0; i < sizeof BASES / sizeof BASES[0]; ++i)
+        if (strcasecmp(a->from, BASES[i].stem) == 0) from = BASES[i].stem, traits = BASES[i].traits;
+    if (from == NULL) { exchange_fail(err, "--from %s: a kit is made from AL, CL or CY, the CD's point-to-point tracks", a->from); return 0; }
+    char stem[TRACK_PIECE_STEM_MAX + 2] = "";
+    for (size_t i = 0; i < sizeof stem - 1 && a->stem[i] != '\0'; ++i) stem[i] = a->stem[i] >= 'a' && a->stem[i] <= 'z' ? (char)(a->stem[i] - 'a' + 'A') : a->stem[i];
+    if (strlen(a->stem) > TRACK_PIECE_STEM_MAX || !track_piece_stem_ok(stem)) {
+        exchange_fail(err, "--stem %s: 1..%d of A-Z 0-9, not beginning with AL, CL, CY or TR", a->stem, TRACK_PIECE_STEM_MAX);
+        return 0;
+    }
+    if (has_files(a->out)) { exchange_fail(err, "%s has files already: a kit is made into an empty folder", a->out); return 0; }
+    const int stages = stages_of(a->data, from);
+    if (stages == 0) { exchange_fail(err, "no SIMDATA/MISC/%s1.TRI in %s: give the CD's folder with --data DIR", from, a->data); return 0; }
+    FileSet out;
+    fileset_init(&out);
+    int ok = 1, dusk = 1;
+    for (int n = 1; ok && n <= stages; ++n) {
+        for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; ++p) ok = kit_part(a, &TRACK_KIT_PARTS[p], from, n, &out, err);
+        char base[64];
+        snprintf(base, sizeof base, "base/%d/%s", n, TRACK_KIT_PARTS[TRACK_KIT_DUSK].base);
+        dusk = dusk && fileset_find(&out, base) != NULL;
+    }
+    ok = ok && add_card(a, stem, traits, stages, dusk, &out, err) && fsio_write_tree(a->out, &out, 0, err) && car_kit_save_base(a->out, from, err);
+    if (ok) printf("track kit %s: %d stages of %s, %zu files; build it with tnfs-studio track build %s\n", a->out, stages, from, out.count, a->out);
+    fileset_free(&out);
+    return ok;
+}
+
+static int parse_kit(int argc, char **argv, Args *a, ExchangeError *err)
+{
+    memset(a, 0, sizeof *a);
+    a->data = "original", a->port = "data";
+    const struct { const char *flag; const char **value; } FLAGS[] = { { "--from", &a->from }, { "--id", &a->id },     { "--stem", &a->stem },
+                                                                       { "--out", &a->out },   { "--name", &a->name }, { "--data", &a->data },
+                                                                       { "--port-data", &a->port } };
+    for (int i = 2; i < argc; i += 2) {
+        size_t f = 0;
+        while (f < sizeof FLAGS / sizeof FLAGS[0] && strcmp(argv[i], FLAGS[f].flag) != 0) ++f;
+        if (f == sizeof FLAGS / sizeof FLAGS[0] || i + 1 >= argc) { exchange_fail(err, "%s: %s", argv[i], KIT_USAGE); return 0; }
+        *FLAGS[f].value = argv[i + 1];
+    }
+    if (a->from == NULL || a->id == NULL || a->stem == NULL || a->out == NULL) { exchange_fail(err, KIT_USAGE); return 0; }
+    return 1;
+}
+
+/* ---- track build */
+
+/* one part of stage `n` of the kit into the piece's files, under the root `stem`<n> */
+static int build_part(const char *kit, const TrackKitPart *part, const char *stem, int n, FileSet *out, ExchangeError *err)
+{
+    char root[16], rel[PATH_MAX], path[PATH_MAX], source[PATH_MAX];
+    snprintf(root, sizeof root, "%s%d", stem, n);
+    snprintf(rel, sizeof rel, part->piece, root);
+    snprintf(source, sizeof source, "stage%d/%s", n, part->kit);
+    if (!fsio_find_ci(kit, source, path, sizeof path)) {
+        if (part->needed) exchange_fail(err, "the kit has no %s", source);
+        return !part->needed;
+    }
+    if (part->tree) return add_pictures(path, out, rel, err);
+    if (part->base == NULL) return add_bytes(path, out, rel, err);
+    char base_rel[PATH_MAX], base_path[PATH_MAX];
+    snprintf(base_rel, sizeof base_rel, "base/%d/%s", n, part->base);
+    if (!fsio_find_ci(kit, base_rel, base_path, sizeof base_path)) { exchange_fail(err, "the kit has no %s", base_rel); return 0; }
+    size_t size = 0, len = 0;
+    uint8_t *base = fsio_read_file(base_path, &size, err), *made = NULL;
+    if (base == NULL) return 0;
+    FileSet tables;
+    fileset_init(&tables);
+    ImportStats stats;
+    int ok = fsio_read_tree(path, &tables, err) && resource_import(base, size, part->base, NULL, &tables, &made, &len, &stats, err);
+    if (ok && !fileset_add_owned(out, rel, made, len)) { free(made); exchange_fail(err, "cannot add %s", rel); ok = 0; }
+    if (ok && stats.reassigned > 0) printf("%s: %u pixels moved to the nearest palette colour\n", source, stats.reassigned);
+    fileset_free(&tables);
+    free(base);
+    return ok;
+}
+
+/* the kit's card: a track's, with a stem of its own */
+static int kit_card(const char *kit, ModInfo *info, TrackPieceSpec *spec, FileSet *out, ExchangeError *err)
+{
+    char path[PATH_MAX], why[160];
+    if (!fsio_find_ci(kit, TRACK_KIT_MOD_INI, path, sizeof path)) { exchange_fail(err, "%s is not a track kit: it has no mod.ini (tnfs-studio track kit makes one)", kit); return 0; }
+    if (!add_bytes(path, out, TRACK_KIT_MOD_INI, err)) return 0;
+    const SetFile *card = fileset_find(out, TRACK_KIT_MOD_INI);
+    if (!mod_ini_parse(card->data, card->size, info, why, sizeof why)) { exchange_fail(err, "%s: %s", path, why); return 0; }
+    Report r;
+    report_init(&r);
+    const int ok = track_piece_spec(info, spec, &r) && track_piece_stem_ok(info->stem);
+    if (!ok) {
+        char text[512];
+        report_text(&r, VALIDATE_COMPATIBLE, text, sizeof text);
+        exchange_fail(err, "%s is not a track's card with a stem of its own: %s", path, text);
+    }
+    report_free(&r);
+    return ok;
+}
+
+int track_kit_build_dir(const char *kit, ExchangeError *err)
+{
+    ModInfo info;
+    TrackPieceSpec spec;
+    FileSet out;
+    fileset_init(&out);
+    int ok = kit_card(kit, &info, &spec, &out, err);
+    for (int n = 1; ok && n <= spec.segments; ++n)
+        for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; ++p) ok = build_part(kit, &TRACK_KIT_PARTS[p], info.stem, n, &out, err);
+    char dir[PATH_MAX], zip[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s/%s", kit, TRACK_KIT_BUILD_PIECE);
+    snprintf(zip, sizeof zip, "%s/%s/%s.zip", kit, TRACK_KIT_BUILD, ok ? info.id : "");
+    if (ok && fsio_exists(dir) && !fsio_remove_tree(dir)) { exchange_fail(err, "cannot empty %s", dir); ok = 0; }
+    ok = ok && fsio_write_tree(dir, &out, 0, err);
+    if (ok) {
+        char *pack[] = { "mod", "pack", dir, zip, "--force" };
+        ok = mod_command(5, pack, err);
+    }
+    if (ok) printf("built %s and %s\n", dir, zip);
+    fileset_free(&out);
+    return ok;
+}
+
+int track_kit_command(int argc, char **argv, ExchangeError *err)
+{
+    if (argc >= 2 && strcmp(argv[1], "build") == 0) {
+        if (argc != 3) { exchange_fail(err, BUILD_USAGE); return 0; }
+        return track_kit_build_dir(argv[2], err);
+    }
+    Args a;
+    return parse_kit(argc, argv, &a, err) && make_kit(&a, err);
+}
