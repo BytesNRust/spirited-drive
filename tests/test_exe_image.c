@@ -5,7 +5,7 @@
 #include "game/sys/exe_builds.h"
 #include "game/exe/exe_tables.h"
 #include "game/sys/data_check.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 #include "tests/test.h"
 
 #include <stdio.h>

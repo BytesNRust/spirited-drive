@@ -1,6 +1,6 @@
 /* port: see track_light_fingerprint.h. */
 #include "game/race/track_light_fingerprint.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <string.h>
 

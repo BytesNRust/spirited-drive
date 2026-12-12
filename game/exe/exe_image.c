@@ -1,7 +1,7 @@
 #include "game/exe/exe_image.h"
 
 #include "game/sys/data_check.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <stdio.h>
 #include <string.h>

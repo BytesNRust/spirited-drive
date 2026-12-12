@@ -3,7 +3,7 @@
 #define TNFS_TESTS_EXE_TABLES_FAMILY_H
 
 #include "game/exe/exe_tables.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <stdio.h>
 #include <string.h>

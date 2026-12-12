@@ -1,7 +1,7 @@
 /* The manifest of generated masks: see psd_manifest.h. */
 #include "psd_manifest.h"
 
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <stdio.h>
 #include <stdlib.h>

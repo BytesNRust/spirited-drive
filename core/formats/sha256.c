@@ -1,5 +1,5 @@
 /* port: see sha256.h. */
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <string.h>
 

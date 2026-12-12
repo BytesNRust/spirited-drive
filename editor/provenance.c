@@ -1,7 +1,7 @@
 #include "provenance.h"
 
 #include "formats/car_piece.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 #include "studio/fsio.h"
 
 #include <limits.h>

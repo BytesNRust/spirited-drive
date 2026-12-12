@@ -5,7 +5,7 @@
 #ifndef TNFS_PIECE_PRINT_H
 #define TNFS_PIECE_PRINT_H
 
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 
 #include <stddef.h>
 #include <stdint.h>

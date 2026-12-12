@@ -1,7 +1,7 @@
 /* dep59 step 5 (records by id + print): the digest a piece's print is made with (sha256_digest, piece_print.h): the SHA-256 of a stream
  * of bytes behind a domain's name, so a track's and a car's prints never meet. */
 #include "game/sys/piece_print.h"
-#include "game/sys/sha256.h"
+#include "formats/sha256.h"
 #include "test.h"
 
 #include <string.h>
