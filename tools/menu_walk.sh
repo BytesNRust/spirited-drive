@@ -149,9 +149,10 @@ to_controls="$to_options,$(click 80 285)"
 if grep -aq controls_hub "$bin"; then
     c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
     c_p1_final=controls_keyboard
-    # three hubs: today's in two groups (rows Assignments, Tuning, Hotkeys: probed by the old row's name being gone), the one before it ("Controller hotkeys" named) and an older one;
-    # the older two have their y inside the row both with the Calibrate wheel row above and without it
-    if ! grep -aq "Controller assignments" "$bin"; then y_p1=125 y_p2=291 y_p3=315 y_p4=339 y_help=149
+    # four hubs: today's in two groups (rows Assignments, Tuning, Hotkeys: probed by the old row's name being gone), the same with a Calibrate row above them (its page's mark), the one
+    # before those ("Controller hotkeys" named) and an older one; the older two have their y inside the row both with the Calibrate wheel row above and without it
+    if ! grep -aq "Controller assignments" "$bin"; then y_p1=125 y_p2=267 y_p3=291 y_p4=315 y_help=149
+        if grep -aq controls_calibrate "$bin"; then y_p2=291 y_p3=315 y_p4=339; fi
     elif grep -aq "Controller hotkeys" "$bin"; then y_p1=208 y_p2=265 y_p3=293 y_p4=321 y_help=238; else y_p1=208 y_p2=228 y_p3=256 y_p4=284 y_help=380; fi
     c_p1="$to_controls,$(wait_for controls_hub),$(click 100 $y_p1),$(wait_for controls_keyboard),$(park)"
     c_p2="$to_controls,$(wait_for controls_hub),$(click 100 $y_p2),$(wait_for controls_actions),$(park)"

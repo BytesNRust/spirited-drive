@@ -110,9 +110,6 @@ typedef struct ControlsMenuOps {
     int32_t (*plus_device_raw)(void *ctx, int32_t index, RawPad *out);
     /* port: the page indicator's count at the CD buttons' size (page_arrows.h); all NULL keeps it at 1/1 */
     PageNavText plus_nav_text;
-    /* port: the Calibrate page's gear lever for a gamepad (lever_art.h): the CD's picture over the whole screen, the knob's top left at (x, y), in
-     * the configuration background's colours; 0 when it is not there. NULL: the Calibrate row is for wheels only */
-    int32_t (*plus_lever)(void *ctx, int32_t x, int32_t y);
     /* Test feedback: step 0 opens the device's forces and pushes one way, 1 the other way, 2 lets the device go; at `c`'s strengths. 0 when the device has none */
     int32_t (*plus_forces)(void *ctx, const PortControls *c, int32_t step);
 } ControlsMenuOps;
@@ -125,7 +122,6 @@ typedef struct ControlsPlus {
                                  * 0 the exe's page first, four pages */
     int32_t hide_look_back;     /* port (modes): 1 no Look back row, on either page (it is the last of each, so no gap is left): the mode has no 360 camera to look back with */
     int32_t restomod;           /* port (modes): 1 in Restomod '26, 0 in Stock '96 and Restored '96; the help page's keys by mode (hide_look_back is the 360 camera's, not the mode's) */
-    int32_t calibrate_row;      /* port: 1 the hub has the Calibrate row (a wheel's measured axes, controls_calibrate.h) under Test; 0 while it is not for players */
 } ControlsPlus;
 
 /* the globals the screen reads, through pointers as the original reads memory */

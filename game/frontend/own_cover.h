@@ -2,7 +2,7 @@
 /* The rectangle of clean background that own_plus_text puts back under a line of smooth text before drawing it.
  * graver18's letters reach y 5..21 of their line (the shadow a pixel more), so the cover starts 2 above the first
  * of them, not above the line: a cover that starts higher cuts the bottom off the row above it when the rows are
- * drawn top to bottom and less than the glyphs' reach apart (the Controller buttons and Race hotkeys pages, 20 apart). */
+ * drawn top to bottom and less than the glyphs' reach apart (the button assignments page is 21 apart, the hotkeys page 20). */
 #ifndef OWN_COVER_H
 #define OWN_COVER_H
 

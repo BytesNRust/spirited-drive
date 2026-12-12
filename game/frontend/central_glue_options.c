@@ -149,7 +149,7 @@ void cg_controls(void *ctx, int32_t mode)
     const int16_t german = (int16_t)resource_german();
     int32_t *const screen = ea_screen_slot();
     PortControls port = port_controls_load();
-    ControlsPlus plus = { &port, 1, port_settings_profile() != PROFILE_RESTOMOD, port_settings_profile() == PROFILE_RESTOMOD, 1 };   /* port: the three pages, the exe's left out (input_read.c reads the keys and the pad together) */
+    ControlsPlus plus = { &port, 1, port_settings_profile() != PROFILE_RESTOMOD, port_settings_profile() == PROFILE_RESTOMOD };   /* port: the three pages, the exe's left out (input_read.c reads the keys and the pad together) */
     controls_out();
     const ControlsMenuState st = { controls_kept, &german, &drive_joy_state()->present, &no_joystick_b, &no_calibration,
                                    pointer_active_word(), &cg_g.buttons, screen, &cg_g.inverse, cg_word_52b302(), &quit,
@@ -169,7 +169,6 @@ void cg_controls(void *ctx, int32_t mode)
         plus_devices, plus_choose, plus_device_raw,
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled },
-        glue_own_lever,
         /* port: Test feedback */
         plus_forces };
     controls_menu(&st, mode, &ops);
