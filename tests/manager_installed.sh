@@ -69,9 +69,25 @@ rows_are "twk|0.1|ok|used=1|backups=1 "
 run "drop:$work/newer.zip"
 grep -q '^install: .*format 9' "$work/out" || fail "a newer format went unsaid"
 
+# a format 2 mod takes files from the player's own copy of the CD (made by the game, <player folder>/gamedata)
+python3 -I - "$work/two2.zip" "$player/gamedata" <<'PY'
+import hashlib, os, sys, zipfile
+light = b"track TR1 B\n"
+os.makedirs(sys.argv[2] + "/SIMDATA/MISC")
+open(sys.argv[2] + "/NFS_WIN.EXE", "wb").write(b"stand-in")
+open(sys.argv[2] + "/.accepted", "w").write("accepted\n")
+open(sys.argv[2] + "/SIMDATA/MISC/LIGHT.TXT", "wb").write(light)
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("mod.ini", "id=cdmod\nname=From CD\nversion=1\nformat=2\n")
+    z.writestr("files.ini", "track_light/TR1B.txt = cd SIMDATA/MISC/light.txt %s\n" % hashlib.sha256(light).hexdigest())
+PY
+run "drop:$work/two2.zip"
+has "install: Installed From CD 1."
+run remove_cdmod remove_yes
+
 mkdir -p "$player/mods/later"
 printf 'id=later\nname=Later\nversion=1\nformat=9\n' > "$player/mods/later/mod.ini"
 run
-rows_are "later||unreadable|used=0|backups=0 twk|0.1|ok|used=1|backups=1 "
+rows_are "later||unreadable|used=0|backups=0 twk|0.1|ok|used=1|backups=1 cdmod|1|removed|used=0|backups=1 "
 grep -q '^why: later: .*format 9' "$work/out" || fail "the folder that cannot be read has no reason"
 echo "ok"

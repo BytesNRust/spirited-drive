@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "installed.h"
 
+#include "game/platform/platform.h"
+#include "game/sys/data_root.h"
 #include "game/sys/mod_store.h"
 
 const char *installed_state_key(int state)
@@ -65,9 +67,24 @@ static int install_run(void *data)
     return 0;
 }
 
+/* the CD a format 2 mod takes files from, the one the game would take with no --data: the player's own copy, else a development build's original/ */
+static void find_cd(void)
+{
+    char user[1024], copy[1100] = "", cd[1200];
+    if (platform_user_dir(user, sizeof user)) SDL_snprintf(copy, sizeof copy, "%sgamedata", user);
+#ifdef TNFS_SOURCE_DIR
+    const char *const dev = "original";
+#else
+    const char *const dev = NULL;
+#endif
+    data_root_resolve(NULL, copy[0] != '\0' ? copy : NULL, dev, cd, sizeof cd);
+    mod_store_set_cd(cd);
+}
+
 int install_start(InstallJob *job, const char *path)
 {
     if (job->thread != NULL) return 0;
+    find_cd(); /* each time: the game may have been set up since the Manager started */
     SDL_strlcpy(job->path, path, sizeof job->path);
     job->message[0] = '\0';
     SDL_SetAtomicInt(&job->done, 0);
