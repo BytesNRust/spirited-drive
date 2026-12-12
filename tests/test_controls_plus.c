@@ -1784,6 +1784,28 @@ static void test_calibrate_is_dim_and_inert_on_a_gamepad(void)
     CHECK(!shown(&r.fake, "Turn the wheel lock to lock."));
 }
 
+/* the chosen wheel unplugged: the one read is another, and the measures and the choice are that one's */
+static void test_calibrate_with_the_chosen_wheel_absent_stores_for_the_one_in_use(void)
+{
+    Run r = { .port = port_controls_defaults() };
+    connected_wheel(&r);
+    snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "%s", "0300gone");
+    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(SWEEP(3)));
+    CHECK(strcmp(r.port.cal_guid, "0300aabb") == 0);
+    CHECK(strcmp(r.port.pad_guid, "0300aabb") == 0);
+}
+
+static void test_calibrate_with_no_device_in_use_among_several_stores_nothing(void)
+{
+    Run r = { .port = port_controls_defaults() };
+    connected_wheel(&r);
+    r.fake.devs[0].in_use = 0;
+    add_device(&r, "0300ccdd", "Other", 0);
+    run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(SWEEP(3)));
+    CHECK_EQ_INT(r.port.cal_set, 0);
+    CHECK(r.port.pad_guid[0] == '\0' && r.port.cal_guid[0] == '\0');
+}
+
 static void test_calibrate_stores_what_the_wheel_did_when_a_button_is_released(void)
 {
     Run r = { .port = port_controls_defaults() };
@@ -1864,6 +1886,8 @@ int main(void)
 {
     test_the_calibrate_row_is_hidden_without_the_switch();
     test_calibrate_is_dim_and_inert_on_a_gamepad();
+    test_calibrate_with_the_chosen_wheel_absent_stores_for_the_one_in_use();
+    test_calibrate_with_no_device_in_use_among_several_stores_nothing();
     test_calibrate_stores_what_the_wheel_did_when_a_button_is_released();
     test_escape_discards_the_calibration();
     test_done_by_enter_stores();
