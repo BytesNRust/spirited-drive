@@ -17,16 +17,30 @@ void cg_plus_text(void *ctx, int32_t style_id, const char *text, int32_t x, int3
 }
 
 
+/* a slider's fill, the Audio screen's red: brighter at its top, darker at its foot */
+static void red_fill(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    enum { TOP = 0xf8, FOOT = 0x98 };
+    const int32_t rows = y1 - y0;
+    for (int32_t i = 0; i < rows; i++) ea_fill(x0, y0 + i, x1, y0 + i + 1, ea_colour((TOP - (TOP - FOOT) * i / rows) << 16));
+}
+
 void cg_plus_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t framed)
 {
-    enum { DARK = 0x1000, RED = 0xff0000, CORNERS = 4 };
+    enum { DARK = 0x1000, RED = 0xff0000, LIGHT = 0xf0e8d0, CORNERS = 4 };
     static uint8_t shade_table[256];  /* ea_shade_set keeps the pointer */
     (void)ctx;
+    if (framed == PANEL_FILL) { red_fill(x0, y0, x1, y1); return; }
+    if (framed == PANEL_MARK) { ea_fill(x0, y0, x1, y1, ea_colour(LIGHT)); return; }
     ea_shade_table(DARK, rgb, shade_table);
     ea_shade_set(shade_table);
     const int32_t corners[2 * CORNERS] = { x0, y0, x1, y0, x1, y1, x0, y1 };
     ea_shade_polygon(CORNERS, corners);
-    if (!framed) return;
+    if (framed == PANEL_TRACK) {   /* the Audio screen's sliders: a double black outline */
+        for (int32_t in = 0; in < 3; in += 2) ea_frame(x0 + in, y0 + in, x1 - in, y1 - in, ea_colour(0));
+        return;
+    }
+    if (framed != PANEL_FRAMED) return;
     ea_frame(x0 + 2, y0 + 2, x1 - 2, y1 - 2, ea_colour(RED));
     ea_frame(x0 + 3, y0 + 3, x1 - 3, y1 - 3, ea_colour(RED));
 }

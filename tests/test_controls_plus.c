@@ -48,6 +48,7 @@ typedef struct Fake {
     int lever;               /* 1: the screen has the gear lever's art (plus_lever); 2: it cannot be read from the CD */
     int levers, lever_x, lever_y;   /* plus_lever calls and where the knob was last put */
     int panels;              /* plus_panel calls: none on the pages (no panel, no red frame) */
+    struct { int x0, y0, x1, y1, style; } panel[64];   /* the first of them */
     int composed;            /* plus_bgnd calls: the clean background is composed */
     int put;                 /* plus_bgnd_shape calls: the clean background is put on the screen */
     int legacy_bgnd;         /* shape() calls for the controls' own "bgnd" art: none when the clean one is there */
@@ -189,7 +190,8 @@ static int32_t f_text_width(void *ctx, const char *text) { (void)ctx; return (in
 static void f_panel(void *ctx, const uint8_t *rgb, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t framed)
 {
     Fake *f = ctx;
-    (void)rgb, (void)x0, (void)y0, (void)x1, (void)y1, (void)framed;
+    (void)rgb;
+    if (f->panels < 64) f->panel[f->panels].x0 = x0, f->panel[f->panels].y0 = y0, f->panel[f->panels].x1 = x1, f->panel[f->panels].y1 = y1, f->panel[f->panels].style = framed;
     f->panels++;
 }
 static int32_t f_lever(void *ctx, int32_t x, int32_t y)
@@ -626,18 +628,33 @@ static void test_no_panel_and_no_key_hint(void)
     CHECK_EQ_INT(t.fake.panels, 0);   /* the tuning page's bars need a pad */
 }
 
-/* the tuning page shows a track for each bar, and a fill over it where the pad is moved */
+static int panels_of(const Fake *f, int style)
+{
+    int n = 0;
+    for (int i = 0; i < f->panels && i < 64; i++) n += f->panel[i].style == style;
+    return n;
+}
+
+/* the tuning page shows a slider for each bar (as tall as the Audio screen's), with its ends, steering's centre marked, and a solid fill over it where the pad is
+ * moved (a darkened fill could not be seen on the dark track) */
 static void test_the_tuning_page_draws_the_bars_with_a_pad(void)
 {
     Run r = { .port = port_controls_defaults() };
     r.finish = 1;
     run(&r, KEYS(OPEN_TUNING, 0), PADS(idle()));
-    CHECK_EQ_INT(r.fake.panels, BAR_COUNT);   /* the tracks alone: nothing is pressed */
+    CHECK_EQ_INT(panels_of(&r.fake, PANEL_TRACK), BAR_COUNT);
+    CHECK_EQ_INT(panels_of(&r.fake, PANEL_FILL), 0);   /* nothing is pressed */
+    CHECK_EQ_INT(panels_of(&r.fake, PANEL_MARK), 1);   /* steering's centre */
     CHECK(shown(&r.fake, "Throttle"));
+    for (int i = 0; i < r.fake.panels && i < 64; i++)
+        if (r.fake.panel[i].style == PANEL_TRACK) CHECK(r.fake.panel[i].y1 - r.fake.panel[i].y0 >= 24 && r.fake.panel[i].y1 <= 440);
     Run m = { .port = port_controls_defaults() };
     m.finish = 1;
     run(&m, KEYS(OPEN_TUNING, 0, 0), PADS(idle(), with_axis(5, 32767)));
-    CHECK(m.fake.panels > r.fake.panels);   /* the throttle's fill */
+    int full = 0;
+    for (int i = 0; i < m.fake.panels && i < 64; i++)
+        if (m.fake.panel[i].style == PANEL_FILL) full = m.fake.panel[i].x1 - m.fake.panel[i].x0;
+    CHECK(full >= 395);   /* the throttle's fill, the whole inside of the 410 wide slider */
 }
 
 static void test_the_clean_background_and_the_title(void)
@@ -1887,7 +1904,7 @@ static void test_calibrate_stores_what_the_wheel_did_when_a_button_is_released(v
     run(&r, KEYS(OPEN_CALIBRATE, ZEROS), PADS(SWEEP(3)));
     CHECK(shown(&r.fake, "Turn the wheel lock to lock."));
     CHECK(shown(&r.fake, "Steering") && shown(&r.fake, "Throttle") && shown(&r.fake, "Brake"));
-    CHECK(r.fake.panels > 0);
+    CHECK(panels_of(&r.fake, PANEL_TRACK) > 0 && panels_of(&r.fake, PANEL_FILL) > 0 && panels_of(&r.fake, PANEL_MARK) > 0);   /* the pedals' fills and marks show on the dark tracks */
     CHECK_EQ_INT(r.port.cal_set, CAL_STEER | CAL_GAS | CAL_BRAKE);
     CHECK_EQ_INT(r.port.cal_steer[0], 12768);
     CHECK_EQ_INT(r.port.cal_steer[1], 32768);

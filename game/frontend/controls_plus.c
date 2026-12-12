@@ -66,7 +66,7 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars under the tuning rows: a label and a track of 12 high a pitch apart; the fill runs from the track's middle
  * (steering) or left end (a pedal) to the value */
-enum { BAR_TOP = 352, BAR_PITCH = 20, BAR_H = 12, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };
+enum { BAR_TOP = 352, BAR_PITCH = 29, BAR_H = 24, BAR_INSET = 4, BAR_X0 = 190, BAR_X1 = VALUE_RIGHT };   /* sliders as tall as the Audio screen's */
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
 static const char *const TUNE_LABEL[TUNE_ALL] = { "Steering preset", "Dead zone", "Sensitivity", "End stop", "Linearity", "Speed steering", "Force feedback", "Rumble", "Gas dead zone", "Gas end stop", "Brake dead zone", "Brake end stop" };
@@ -559,15 +559,17 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
 static void draw_bars(const Run *r, const ControlsMenuOps *o)
 {
     if (!r->bgnd->ready || !r->test_have || o->plus_panel == NULL) return;
-    const int32_t mid = (BAR_X0 + BAR_X1) / 2, half = (BAR_X1 - BAR_X0) / 2;
+    const int32_t mid = (BAR_X0 + BAR_X1) / 2, half = (BAR_X1 - BAR_X0) / 2 - BAR_INSET;
     for (int b = 0; b < BAR_COUNT; b++) {
         const int32_t y = BAR_TOP + b * BAR_PITCH;
-        words(o, STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 2);
-        o->plus_panel(o->ctx, r->bgnd->palette, BAR_X0, y, BAR_X1, y + BAR_H, 1);
+        words(o, STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 1);
+        o->plus_panel(o->ctx, r->bgnd->palette, BAR_X0, y, BAR_X1, y + BAR_H, PANEL_TRACK);
         const int v = r->bar[b];
-        const int32_t from = b == BAR_STEER ? (v < 0 ? mid + v * half / 100 : mid) : BAR_X0 + 4;
-        const int32_t to = b == BAR_STEER ? (v < 0 ? mid : mid + v * half / 100) : BAR_X0 + 4 + v * (BAR_X1 - BAR_X0 - 8) / 100;
-        if (to > from) o->plus_panel(o->ctx, r->bgnd->palette, from, y + 4, to, y + BAR_H - 4, 0);
+        const int32_t left = BAR_X0 + BAR_INSET, wide = BAR_X1 - BAR_X0 - 2 * BAR_INSET;
+        const int32_t from = b == BAR_STEER ? (v < 0 ? mid + v * half / 100 : mid) : left;
+        const int32_t to = b == BAR_STEER ? (v < 0 ? mid : mid + v * half / 100) : left + v * wide / 100;
+        if (to > from) o->plus_panel(o->ctx, r->bgnd->palette, from, y + BAR_INSET, to, y + BAR_H - BAR_INSET, PANEL_FILL);
+        if (b == BAR_STEER) o->plus_panel(o->ctx, r->bgnd->palette, mid - 1, y + BAR_INSET, mid + 1, y + BAR_H - BAR_INSET, PANEL_MARK);
     }
 }
 

@@ -1,5 +1,5 @@
 /* port: the Calibrate page; see controls_calibrate.h. The sliders are the screen's own darkened rectangles (plus_panel), framed for a track and a
- * handle, plain for a fill and a mark. */
+ * handle; a slider's track, solid fill and mark have their own kinds. */
 #include "game/frontend/controls_calibrate.h"
 #include "game/frontend/lever_art.h"
 
@@ -87,15 +87,15 @@ static void draw_steering(const CalPage *p, const ControlsMenuOps *o, const uint
     const CalRecord *const r = &p->record;
     const int span = STEER_X1 - STEER_X0 - 2 * STEER_HANDLE;
     words(o, STYLE_CREAM, "Steering", LABEL_X, STEER_LABEL_Y);
-    o->plus_panel(o->ctx, palette, STEER_X0, STEER_Y0, STEER_X1, STEER_Y1, 1);
+    o->plus_panel(o->ctx, palette, STEER_X0, STEER_Y0, STEER_X1, STEER_Y1, PANEL_TRACK);
     if (r->samples == 0) return;
     const int ends[2] = { r->low[0], r->high[0] };
     for (int i = 0; i < 2; i++) {
         const int x = STEER_X0 + STEER_HANDLE + span * percent(ends[i]) / 100;
-        o->plus_panel(o->ctx, palette, x - 1, STEER_Y0 - 4, x + 1, STEER_Y1 + 4, 0);
+        o->plus_panel(o->ctx, palette, x - 1, STEER_Y0 - 4, x + 1, STEER_Y1 + 4, PANEL_MARK);
     }
     const int x = STEER_X0 + STEER_HANDLE + span * percent(r->now[0]) / 100;
-    o->plus_panel(o->ctx, palette, x - STEER_HANDLE, STEER_Y0 - STEER_HANDLE, x + STEER_HANDLE, STEER_Y1 + STEER_HANDLE, 1);
+    o->plus_panel(o->ctx, palette, x - STEER_HANDLE, STEER_Y0 - STEER_HANDLE, x + STEER_HANDLE, STEER_Y1 + STEER_HANDLE, PANEL_FRAMED);
     char text[24];
     range_text(r, 0, r->high[0] - r->low[0] >= CAL_MIN_LOCK, text);
     words(o, STYLE_CREAM, text, VALUE_RIGHT - o->plus_text_width(o->ctx, text), STEER_VALUE_Y);
@@ -107,14 +107,14 @@ static void draw_pedal(const CalPage *p, const ControlsMenuOps *o, const uint8_t
     const int k = pedal + 1, x = PEDAL_X[pedal], bottom = PEDAL_Y1 - FILL_PAD, span = PEDAL_Y1 - PEDAL_Y0 - 2 * FILL_PAD;
     if (r->axes <= PEDAL_AXIS[pedal]) return;
     centred(o, STYLE_CREAM, PEDAL_LABEL[pedal], x, PEDAL_LABEL_Y);
-    o->plus_panel(o->ctx, palette, x - PEDAL_HALF, PEDAL_Y0, x + PEDAL_HALF, PEDAL_Y1, 1);
+    o->plus_panel(o->ctx, palette, x - PEDAL_HALF, PEDAL_Y0, x + PEDAL_HALF, PEDAL_Y1, PANEL_TRACK);
     if (r->samples == 0) return;
     const int at = bottom - span * travel(r, k, r->now[k]) / 100;
-    if (at < bottom) o->plus_panel(o->ctx, palette, x - PEDAL_HALF + FILL_PAD, at, x + PEDAL_HALF - FILL_PAD, bottom, 0);
+    if (at < bottom) o->plus_panel(o->ctx, palette, x - PEDAL_HALF + FILL_PAD, at, x + PEDAL_HALF - FILL_PAD, bottom, PANEL_FILL);
     const int far = travel(r, k, r->high[k]) > travel(r, k, r->low[k]) ? r->high[k] : r->low[k];
     const int mark = bottom - span * travel(r, k, far) / 100;
-    o->plus_panel(o->ctx, palette, x - HANDLE_HALF, mark - 1, x + HANDLE_HALF, mark + 1, 0);
-    o->plus_panel(o->ctx, palette, x - HANDLE_HALF, at - HANDLE_TALL, x + HANDLE_HALF, at + HANDLE_TALL, 1);
+    o->plus_panel(o->ctx, palette, x - HANDLE_HALF, mark - 1, x + HANDLE_HALF, mark + 1, PANEL_MARK);
+    o->plus_panel(o->ctx, palette, x - HANDLE_HALF, at - HANDLE_TALL, x + HANDLE_HALF, at + HANDLE_TALL, PANEL_FRAMED);
     int found[2];
     char text[24];
     range_text(r, k, cal_record_pedal(r, pedal == 0 ? PEDAL_GAS : PEDAL_BRAKE, found), text);

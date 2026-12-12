@@ -275,6 +275,12 @@ void ea_frame(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour)
     flat_frame_rect(&t, x0, y0, x1, y1, (uint32_t)colour);
 }
 
+void ea_fill(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour)
+{
+    const QuadTarget t = quad_target();
+    flat_fill_rect(&t, x0, y0, x1 - x0, y1 - y0, (uint32_t)colour);
+}
+
 void ea_clip(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     pointer_range(x0, y0, x1, y1);
