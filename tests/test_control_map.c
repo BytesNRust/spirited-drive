@@ -794,6 +794,25 @@ static void test_a_bound_pedal_axis_is_shaped_too(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[2], TOP - 2 * 0x7fff);
 }
 
+/* `gas_invert` is a raw wheel pedal's fact: a binding already counts from its own rest, so there it changes nothing (released never reads as full gas) */
+static void test_invert_leaves_a_bound_pedal_alone(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1, c.curve = CURVE_LINEAR;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_POS, 2, 0, 0 };      /* a trigger: rest 0 */
+    c.bind[ACT_BRAKE][0] = (ControlSource){ SRC_AXIS_FULL, 3, 32767, 0 };   /* a wheel's pedal */
+    c.pedal[PEDAL_GAS].invert = c.pedal[PEDAL_BRAKE].invert = 1;
+    RawPad r = wheel(12, 4);
+    r.axis[2] = 0, r.axis[3] = 32767;                                   /* both released */
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.axis[2], TOP);
+    CHECK_EQ_INT(v.axis[3], TOP);
+    r.axis[2] = 32767, r.axis[3] = -32768;                              /* both floored */
+    v = control_map_apply(&c, &r);
+    CHECK(v.axis[2] <= 2);
+    CHECK(v.axis[3] <= 2);
+}
+
 static void test_a_pads_trigger_is_shaped_too(void)
 {
     PortControls c = port_controls_defaults();
@@ -914,6 +933,7 @@ int main(void)
     test_a_pedals_tuning_applies_under_any_curve();
     test_a_bound_pedal_axis_is_shaped_too();
     test_a_pads_trigger_is_shaped_too();
+    test_invert_leaves_a_bound_pedal_alone();
     test_the_default_pedal_tuning_changes_nothing();
     test_a_calibrated_wheel_reaches_its_whole_range();
     test_a_calibration_is_only_for_its_device_and_a_wheel();
