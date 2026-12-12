@@ -16,6 +16,7 @@
 #include "car_project.h"
 #include "car_race.h"
 #include "drive_state.h"
+#include "format2.h"
 #include "light_ui.h"
 #include "project.h"
 #include "psd_job.h"
@@ -217,6 +218,8 @@ typedef struct {
     int drive_dialog;            /* the Drive dialog is up */
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made) or APP_ZIP_ASKING (the table is up) */
     FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
+    char zip_version[MOD_INI_VERSION_MAX + 1];      /* asked in the dialog: the card's, or the next one once that version has a zip to share; Write zip saves it in the card */
+    char zip_notes[FORMAT2_NOTES_MAX + 1];   /* asked there too: the release notes of the zip to share, one line; "" none */
     char zip_shared[128];        /* the name of the zip to share just written, said when the build that follows it ends; "" none */
     ProvenanceTable zip_table;
     char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */

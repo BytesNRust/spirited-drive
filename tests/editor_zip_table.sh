@@ -61,6 +61,27 @@ rm -f "$kit/build/"*.zip
 out=$(run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,zip-wait,ui-click:zip_write,zip-wait 2>&1) || fail "Deliver > Zip in the window: $out"
 ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip and Write zip: $out"
 
+# the version and the release notes, asked in the dialog: the card's version at first, the next one once that version has a zip to share
+rm -f "$kit/build/"*.zip
+was=$(sed -n 's/^version=//p' "$kit/mod.ini")
+[ -n "$was" ] || fail "the kit's card has no version"
+out=$(run --frames 10 "$kit" --steps zip-ask,print-zip,zip-write 2>&1) || fail "first zip: $out"
+echo "$out" | grep -qx "zip version: $was" || fail "the first zip is not offered the card's version $was: $(echo "$out" | grep '^zip')"
+out=$(run --window 1280x800 --frames 10 "$kit" --steps zip-ask,print-zip,ui-at:zip_notes,0.5,ui-text:Louder\ exhaust,ui-click:zip_write,zip-wait 2>&1) || fail "second zip: $out"
+next=$(echo "$out" | sed -n 's/^zip version: //p')
+[ -n "$next" ] && [ "$next" != "$was" ] || fail "the second zip is not offered a next version after $was: $(echo "$out" | grep '^zip')"
+[ -f "$kit/build/car-supra-$next.zip" ] || fail "no car-supra-$next.zip: $(ls "$kit/build") $out"
+[ -f "$kit/build/car-supra-$was.zip" ] || fail "the zip of $was is gone"
+grep -qx "version=$next" "$kit/mod.ini" || fail "the card did not take version $next"
+unzip -p "$kit/build/car-supra-$next.zip" mod.ini >"$work/shared.ini"
+grep -qx "version=$next" "$work/shared.ini" || fail "the zip to share does not say version $next: $(cat "$work/shared.ini")"
+grep -qx 'notes=Louder exhaust' "$work/shared.ini" || fail "the zip to share does not have the notes: $(cat "$work/shared.ini")"
+unzip -p "$kit/build/car-supra.zip" mod.ini | grep -qx "version=$next" || fail "the package Install takes is not version $next"
+# a version of the author's own, typed over the offered one
+out=$(run --window 1280x800 --frames 10 "$kit" --steps zip-ask,ui-at:zip_version,0.5,key:BackSpace,key:BackSpace,key:BackSpace,key:BackSpace,key:BackSpace,key:BackSpace,key:BackSpace,key:BackSpace,ui-text:7.0,ui-click:zip_write,zip-wait 2>&1) || fail "typed version: $out"
+[ -f "$kit/build/car-supra-7.0.zip" ] || fail "no car-supra-7.0.zip: $(ls "$kit/build") $out"
+grep -qx 'version=7.0' "$kit/mod.ini" || fail "the card did not take the typed version"
+
 # a CD without one of the files the car starts from: the table says so, no zip
 mkdir -p "$work/part" && cp -R "$repo/original/." "$work/part/" && rm "$work/part/SIMDATA/CARSPECS/TSUPRA.PBS"
 rm -f "$kit/build/"*.zip

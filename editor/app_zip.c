@@ -53,17 +53,46 @@ static int installs(const App *a, const uint8_t *zip, size_t size, char *why, si
     return ok;
 }
 
+/* <id>-<version>.zip, the version as a file name takes it */
+static void shared_name(const App *a, const char *version, char *out, size_t cap)
+{
+    char safe[MOD_INI_VERSION_MAX + 1];
+    snprintf(safe, sizeof safe, "%s", version);
+    for (char *p = safe; *p != '\0'; ++p)
+        if (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-", *p) == NULL) *p = '_';
+    snprintf(out, cap, "%s-%s.zip", a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem, safe);
+}
+
+/* the version the dialog offers: the card's, or the first after it with no zip to share yet */
+static void offered_version(App *a)
+{
+    snprintf(a->zip_version, sizeof a->zip_version, "%s", a->edit.now.value[CE_VERSION]);
+    for (;;) {
+        char name[128], path[2 * APP_PATH], next[MOD_INI_VERSION_MAX + 1];
+        shared_name(a, a->zip_version, name, sizeof name);
+        snprintf(path, sizeof path, "%s/build/%s", a->car.root, name);
+        if (!fsio_exists(path) || !car_edit_version_next(a->zip_version, next, sizeof next)) return;
+        snprintf(a->zip_version, sizeof a->zip_version, "%s", next);
+    }
+}
+
+/* the dialog's version into the card, which the package of Install takes too: 0 with the card as it was and why in the status */
+static int keep_version(App *a)
+{
+    if (strcmp(a->zip_version, a->edit.now.value[CE_VERSION]) == 0) return 1;
+    if (!car_edit_set(&a->edit, CE_VERSION, a->zip_version)) return 1;
+    if (app_save(a)) return 1;
+    car_edit_undo(&a->edit);
+    return 0;
+}
+
 /* the zip to share, build/<id>-<version>.zip: format 2, none of the CD's files in it; its name into a->zip_shared */
 static int write_shared(App *a, char *why, size_t why_cap)
 {
     uint8_t *zip = NULL;
     size_t size = 0;
-    if (!format2_zip(&a->zip_files, &a->zip_table, a->export_src.cd, NULL, NULL, &zip, &size, why, why_cap)) return 0;
-    char version[sizeof a->car.info.version];
-    snprintf(version, sizeof version, "%s", a->car.info.version);
-    for (char *p = version; *p != '\0'; ++p)
-        if (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-", *p) == NULL) *p = '_';
-    snprintf(a->zip_shared, sizeof a->zip_shared, "%s-%s.zip", a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem, version);
+    if (!format2_zip(&a->zip_files, &a->zip_table, a->export_src.cd, a->zip_version, a->zip_notes, &zip, &size, why, why_cap)) return 0;
+    shared_name(a, a->zip_version, a->zip_shared, sizeof a->zip_shared);
     char path[2 * APP_PATH];
     ExchangeError err;
     memset(&err, 0, sizeof err);
@@ -115,6 +144,8 @@ void app_zip_files_built(App *a)
         return;
     }
     a->zip_ask = APP_ZIP_ASKING;
+    a->zip_notes[0] = '\0';
+    offered_version(a);
     snprintf(a->status, sizeof a->status, "zip: %zu files, %d not on the CD", a->zip_table.count, a->zip_table.problems);
 }
 
@@ -131,6 +162,7 @@ int app_zip_write(App *a)
         }
     char why[APP_MSG];
     a->zip_shared[0] = '\0';
+    if (!keep_version(a)) return 0;   /* the table stays up, the status says why */
     const int ok = write_shared(a, why, sizeof why);
     app_zip_close(a);
     if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;

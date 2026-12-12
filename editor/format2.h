@@ -5,6 +5,8 @@
 
 #include "provenance.h"
 
+enum { FORMAT2_NOTES_MAX = 200 };   /* the release notes, one line, in bytes */
+
 /* The zip of `files` (mod.ini among them), by the table `t` of those files against the CD at `cd`: malloc'd into `*zip`. mod.ini is written with format=2,
  * `version` in place of its own (NULL keeps it) and `notes` (NULL or "" for none). 1, or 0 with `why`. */
 int format2_zip(const FileSet *files, const ProvenanceTable *t, const char *cd, const char *version, const char *notes, uint8_t **zip, size_t *size, char *why,
