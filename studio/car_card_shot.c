@@ -51,11 +51,11 @@ static int copy_piece(const char *piece, const char *dir, ExchangeError *err)
     return ok;
 }
 
-/* the environment of the game's run: the caller's, then the dummy drivers and the view kind */
+/* the environment of the game's run: the caller's, then the dummy drivers, the view kind and the midday art */
 static char **run_environment(void)
 {
     static char *extra[] = { "SDL_VIDEO_DRIVER=dummy", "SDL_RENDER_DRIVER=software", "SDL_AUDIO_DRIVER=dummy", "SDL_AUDIODRIVER=dummy",
-                             "TNFS_VIEW=3" };
+                             "TNFS_VIEW=3", "TNFS_MIDDAY=1" };   /* MIDDAY: the art a race takes; --drive alone takes the morning/evening one and its orange sky */
     size_t n = 0;
     while (environ[n] != NULL) n++;
     char **env = calloc(n + sizeof extra / sizeof extra[0] + 1, sizeof *env);
