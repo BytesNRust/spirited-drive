@@ -602,6 +602,42 @@ static void times_boxes(App *a)
     snprintf(a->project.times, sizeof a->project.times, "%s", strcmp(list, "day") == 0 ? "" : list);
 }
 
+// port (studio P2): a yes/no key of the track's own, "" being what the ground and "races as" give it
+static void own_combo(const char *id, const char *probe, const char *yes_probe, const char *no_probe, char *value, size_t cap)
+{
+    static const char *const WORDS[] = { "", "yes", "no" }, *const NAMES[] = { "As above", "Yes", "No" };
+    const char *const probes[] = { "gp_own_as_above", yes_probe, no_probe };
+    gameplay_combo(id, probe, value, cap, WORDS, NAMES, probes, 3);
+}
+
+// the track's own traffic, police, verge, sounds and dust, over what the off-road ground and "races as" give; closed until one is set
+static void own_traits(App *a)
+{
+    Project *p = &a->project;
+    const bool set = p->traffic[0] != '\0' || p->police[0] != '\0' || p->ground[0] != '\0' || p->sound_gravel[0] != '\0' || p->sound_water[0] != '\0' || p->rally_dust[0] != '\0';
+    ImGui::Spacing();
+    ImGui::SetNextItemOpen(set, ImGuiCond_Appearing);
+    const bool open = ImGui::CollapsingHeader(a->trace.closed ? "Verge, sounds and dust" : "Traffic, verge, sounds and dust");
+    ui_probe("gp_own");
+    if (!open) return;
+    if (!a->trace.closed) {
+        gameplay_label("Traffic", "gp_traffic_help", "Traffic cars in a head-to-head. As above: what \"Races as\" gives (none without it).");
+        own_combo("##traffic", "gp_traffic", "gp_traffic_yes", "gp_traffic_no", p->traffic, sizeof p->traffic);
+        gameplay_label("Police", "gp_police_help", "The police car in a head-to-head. As above: what \"Races as\" gives (none without it).");
+        own_combo("##police", "gp_police", "gp_police_yes", "gp_police_no", p->police, sizeof p->police);
+    }
+    static const char *const GROUNDS[] = { "", "verge", "dirt", "sand", "grass" }, *const GROUND_NAMES[] = { "As above", "Verge", "Dirt", "Sand", "Grass" },
+                             *const GROUND_PROBES[] = { "gp_ground_as_above", "gp_ground_verge", "gp_ground_dirt", "gp_ground_sand", "gp_ground_grass" };
+    gameplay_label("Verge behaviour", "gp_ground_help", "How the ground beside the road behaves. As above: what the off-road ground and \"Races as\" give.");
+    gameplay_combo("##ground", "gp_ground", p->ground, sizeof p->ground, GROUNDS, GROUND_NAMES, GROUND_PROBES, 5);
+    gameplay_label("Gravel sound", "gp_gravel_help", "The sound of gravel off the road. As above: yes when the off-road ground is gravel.");
+    own_combo("##gravel", "gp_gravel", "gp_gravel_yes", "gp_gravel_no", p->sound_gravel, sizeof p->sound_gravel);
+    gameplay_label("Water sound", "gp_water_help", "The sound of water off the road. As above: yes when the off-road ground is water.");
+    own_combo("##water", "gp_water", "gp_water_yes", "gp_water_no", p->sound_water, sizeof p->sound_water);
+    gameplay_label("Rally dust", "gp_dust_help", "The dust of a rally track. As above: yes when the off-road ground is sand.");
+    own_combo("##dust", "gp_dust", "gp_dust_yes", "gp_dust_no", p->rally_dust, sizeof p->rally_dust);
+}
+
 void gameplay_panel(App *a)
 {
     if (ImGui::Begin(PANEL_GAMEPLAY)) {
@@ -634,6 +670,8 @@ void gameplay_panel(App *a)
                            "The CD's track it races as: traffic and police in a head-to-head, that track's verges stage by stage, and City 3's half-side models. None: no traffic.");
             gameplay_combo("##base", "gp_base", a->project.traits_from, sizeof a->project.traits_from, BASES, BASE_NAMES, BASE_PROBES, 4);
         }
+
+        own_traits(a);
 
         gameplay_label("Times of day", "gp_times_help", "The times of day it takes; with several, its page shows a Time of day row that steps through them.");
         times_boxes(a);

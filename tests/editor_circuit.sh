@@ -35,13 +35,14 @@ run "$ws/tracks/line" --steps ui-click:step_Gameplay,patience:5,ui-rect:gp_laps_
 # 4. The Layout step's Circuit box on a track of one's own: four points closed, built as a circuit; a circuit has no track it races as
 square="$ws/tracks/square"
 mkdir -p "$square"
-printf 'id=square\nname=Square\nauthor=\nstem=SQUARE\nart=\ntraits_from=city\n' > "$square/project.ini"
+printf 'id=square\nname=Square\nauthor=\nstem=SQUARE\nart=\ntraits_from=city\ntraffic=yes\npolice=yes\n' > "$square/project.ini"
 printf '{\n  "version": 2,\n  "width": 40.0,\n  "points": [\n    [0, 0],\n    [0, 400],\n    [400, 400],\n    [400, 0]\n  ]\n}\n' > "$square/trace.json"
 run "$square" --steps ui-click:step_Layout,patience:5,ui-click:circuit_toggle,patience:5,save || fail "the Circuit box: $(tail -3 "$work/log")"
 grep -q '"closed": 1' "$square/trace.json" || fail "the Circuit box did not close the road: $(cat "$square/trace.json")"
 run "$square" --build || fail "the closed square does not build: $(tail -3 "$work/log")"
 has "$square" kind=circuit "the closed square"
 card "$square" | grep -q '^traits_from=' && fail "a circuit's card says traits_from"
+card "$square" | grep -q '^traffic=\|^police=' && fail "a circuit's card says traffic or police"
 run "$square" --steps ui-click:step_Layout,patience:5,ui-click:circuit_toggle,patience:5,save || fail "the Circuit box again: $(tail -3 "$work/log")"
 grep -q '"closed"' "$square/trace.json" && fail "the Circuit box did not open the road again"
 

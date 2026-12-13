@@ -786,6 +786,26 @@ static void check_app_flow(void)
     CHECK(strcmp(a->project.traits_from, "coastal") == 0 && strcmp(a->project.times, "day,night") == 0 && strcmp(a->project.length, "9 mi") == 0);
     CHECK(!app_modified(a));
 
+    /* port (studio P2): the traits keys: each unsaved until Save, part of the records' print, kept by a reopened project */
+    struct {
+        char *value;
+        size_t cap;
+        const char *word;
+    } const own[] = { { a->project.traffic, sizeof a->project.traffic, "no" }, { a->project.police, sizeof a->project.police, "yes" },
+                      { a->project.ground, sizeof a->project.ground, "sand" }, { a->project.sound_gravel, sizeof a->project.sound_gravel, "yes" },
+                      { a->project.sound_water, sizeof a->project.sound_water, "no" }, { a->project.rally_dust, sizeof a->project.rally_dust, "yes" } };
+    for (size_t i = 0; i < sizeof own / sizeof own[0]; ++i) {
+        CHECK(own[i].value[0] == '\0' && !app_records_change(a));
+        snprintf(own[i].value, own[i].cap, "%s", own[i].word);
+        CHECK(app_modified(a) && app_records_change(a));
+        CHECK(app_save(a) && !app_modified(a) && !app_records_change(a));
+    }
+    CHECK(app_open_project(a, one) && !app_modified(a));
+    for (size_t i = 0; i < sizeof own / sizeof own[0]; ++i) CHECK(strcmp(own[i].value, own[i].word) == 0);
+    char refused[APP_MSG];
+    CHECK(!project_set_key(one, "traffic", "maybe", refused, sizeof refused) && strstr(refused, "yes or no") != NULL);
+    CHECK(!project_set_key(one, "ground", "snow", refused, sizeof refused) && strstr(refused, "verge, dirt, sand or grass") != NULL);
+
     /* Open wants a project; New wants none */
     CHECK(!app_open_project(a, two));                        /* no project.ini there yet */
     CHECK(strstr(a->status, "no project") != NULL);

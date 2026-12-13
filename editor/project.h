@@ -42,6 +42,9 @@ typedef struct {
     char times[MOD_INI_TIMES_MAX + 1];
     char length[MOD_INI_FIGURE_MAX + 1];
     char laps[8];                 /* a circuit's set of laps, short or long ("" is long); a stage's card never says it */
+    /* port (studio P2): the track's own traits, mod.ini's keys of the same names over what edge= and traits_from= give ("" not given): yes or no, ground= verge, dirt,
+     * sand or grass; a circuit's card never says traffic or police */
+    char traffic[8], police[8], ground[8], sound_gravel[8], sound_water[8], rally_dust[8];
 } Project;
 
 /* the engine's six verge words, in its order (core/formats/track_piece.c): project.ini's edge= is one of them, grass when it is not there */
@@ -102,7 +105,7 @@ int project_art_is_generic(const char *dir, const char *generic);
 /* Sets the edge= line of `dir`'s project.ini to `edge` (one of PROJECT_EDGES): the line is replaced where it is or added at the end, every other
  * byte of the file stays. 1 on success, 0 with `why` (an unknown word leaves the file as it is). */
 int project_set_edge(const char *dir, const char *edge, char *why, size_t why_cap);
-/* The same for a Gameplay key: "road", "traits_from", "times", "length" or "laps", with a value the piece takes (an empty one but for road is the key left unset).
+/* The same for a Gameplay key: "road", "traits_from", "times", "length", "laps", "traffic", "police", "ground", "sound_gravel", "sound_water" or "rally_dust", with a value the piece takes (an empty one but for road is the key left unset).
  * 1 on success, 0 with `why` for another key or a value the piece would refuse. */
 int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap);
 /* The same for a text of the card: "author", "licence" or "description", one line, "" for not given. 1 when written. */

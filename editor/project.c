@@ -148,6 +148,10 @@ static int gameplay_ok(const char *key, const char *value, char *why, size_t why
     else if (strcmp(key, "traits_from") == 0)
         takes = value[0] == '\0' || strcmp(value, "city") == 0 || strcmp(value, "coastal") == 0 || strcmp(value, "alpine") == 0 ? NULL : "city, coastal or alpine";
     else if (strcmp(key, "laps") == 0) takes = value[0] == '\0' || strcmp(value, "short") == 0 || strcmp(value, "long") == 0 ? NULL : "short or long";
+    else if (strcmp(key, "traffic") == 0 || strcmp(key, "police") == 0 || strcmp(key, "sound_gravel") == 0 || strcmp(key, "sound_water") == 0 || strcmp(key, "rally_dust") == 0)
+        takes = value[0] == '\0' || strcmp(value, "yes") == 0 || strcmp(value, "no") == 0 ? NULL : "yes or no";
+    else if (strcmp(key, "ground") == 0)
+        takes = value[0] == '\0' || strcmp(value, "verge") == 0 || strcmp(value, "dirt") == 0 || strcmp(value, "sand") == 0 || strcmp(value, "grass") == 0 ? NULL : "verge, dirt, sand or grass";
     else if (strcmp(key, "times") == 0) takes = times_ok(value) ? NULL : "some of dawn, day, dusk and night, each once";
     else if (strcmp(key, "length") == 0) takes = strlen(value) <= MOD_INI_FIGURE_MAX && strpbrk(value, "\r\n") == NULL ? NULL : "one line of up to 16 bytes";
     else takes = "a key of the Gameplay step";
@@ -195,7 +199,13 @@ static int parse_project(const char *text, Project *p, char *why, size_t why_cap
            parse_gameplay(text, "traits_from", "", p->traits_from, sizeof p->traits_from, why, why_cap) &&
            parse_gameplay(text, "times", "", p->times, sizeof p->times, why, why_cap) &&
            parse_gameplay(text, "length", "", p->length, sizeof p->length, why, why_cap) &&
-           parse_gameplay(text, "laps", "", p->laps, sizeof p->laps, why, why_cap);
+           parse_gameplay(text, "laps", "", p->laps, sizeof p->laps, why, why_cap) &&
+           parse_gameplay(text, "traffic", "", p->traffic, sizeof p->traffic, why, why_cap) &&
+           parse_gameplay(text, "police", "", p->police, sizeof p->police, why, why_cap) &&
+           parse_gameplay(text, "ground", "", p->ground, sizeof p->ground, why, why_cap) &&
+           parse_gameplay(text, "sound_gravel", "", p->sound_gravel, sizeof p->sound_gravel, why, why_cap) &&
+           parse_gameplay(text, "sound_water", "", p->sound_water, sizeof p->sound_water, why, why_cap) &&
+           parse_gameplay(text, "rally_dust", "", p->rally_dust, sizeof p->rally_dust, why, why_cap);
 }
 
 /* the numbers of the JSON array `[[x, z], ...]` after "points" (version 5: `[[x, z, h], ...]`, a pair there is height 0), into trace; 1 when well formed. A height is finite and
