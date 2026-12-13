@@ -46,6 +46,16 @@ int installed_list(InstalledRow *out, int cap)
     return n;
 }
 
+/* why the zip was refused, with its file name: a player may have dropped the wrong one of several */
+static void refused(InstallJob *job, const char *why)
+{
+    const char *name = job->path;
+    for (const char *p = job->path; *p != '\0'; p++)
+        if (*p == '/' || *p == '\\') name = p + 1;
+    if (SDL_strstr(why, name) != NULL) SDL_snprintf(job->message, sizeof job->message, "%s", why);
+    else SDL_snprintf(job->message, sizeof job->message, "%s: %s", name, why);
+}
+
 static int install_run(void *data)
 {
     InstallJob *const job = (InstallJob *)data;
@@ -53,7 +63,7 @@ static int install_run(void *data)
     char old[MOD_INI_VERSION_MAX + 1], why[300];
     ModStoreOutcome how;
     if (!mod_store_install_outcome(job->path, &info, old, sizeof old, &how, why, sizeof why))
-        SDL_snprintf(job->message, sizeof job->message, "%s", why);
+        refused(job, why);
     else if (how == MOD_STORE_UPDATED)
         SDL_snprintf(job->message, sizeof job->message, "Updated %s from %s to %s.", info.name, old, info.version);
     else if (how == MOD_STORE_SAME)

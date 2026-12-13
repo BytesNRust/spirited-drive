@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager's Installed page, headless: a zip dropped on the window is installed (and the page comes up), the rows say the version, the editions that use the
-# mod and its backups, Remove asks first, Previous version brings the last backup back (of a removed mod too), a bad zip says why and a folder
+# mod and its backups, Remove asks first, Previous version brings the last backup back (of a removed mod too), a bad zip is named and says why, and a folder
 # the game cannot read is shown.
 # An update that changes how a track races says its records start anew (needs the CD's files in <repo>/original; left out without them).
 # usage: manager_installed.sh <tnfs-launcher> <repo>
@@ -71,10 +71,10 @@ run previous_twk
 rows_are "twk|0.1|ok|used=1|backups=1 "
 
 run "drop:$work/bad.zip"
-grep -q '^install: .*not a zip' "$work/out" || fail "a file that is no zip went unsaid"
+grep -q '^install: bad\.zip: .*not a zip' "$work/out" || fail "a file that is no zip went unsaid, or went without its name"
 rows_are "twk|0.1|ok|used=1|backups=1 "
 run "drop:$work/newer.zip"
-grep -q '^install: .*format 9' "$work/out" || fail "a newer format went unsaid"
+grep -q '^install: newer\.zip: .*format 9' "$work/out" || fail "a newer format went unsaid"
 
 # a format 2 mod takes files from the player's own copy of the CD (made by the game, <player folder>/gamedata)
 python3 -I - "$work/two2.zip" "$player/gamedata" <<'PY'
