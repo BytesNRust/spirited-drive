@@ -22,6 +22,10 @@ int game_find(const GameFinder *f, char *out, size_t cap, char *tried, size_t tr
     if (f->remembered != NULL && f->remembered[0] != '\0' && look(f, f->remembered, out, cap, tried, tried_cap)) return 1;
     if (f->base != NULL && strstr(f->base, "/AppTranslocation/") == NULL) {
         if (snprintf(path, sizeof path, "%s../../../%s", f->base, GAME_FIND_APP_EXE) < (int)sizeof path && look(f, path, out, cap, tried, tried_cap)) return 1;
+        /* beside this program: the Linux and Windows folders that hold both */
+        static const char *const BESIDE[] = { "tnfs", "tnfs.exe", "Spirited Drive.exe" };
+        for (int i = 0; i < 3; i++)
+            if (snprintf(path, sizeof path, "%s%s", f->base, BESIDE[i]) < (int)sizeof path && look(f, path, out, cap, tried, tried_cap)) return 1;
     }
     if (snprintf(path, sizeof path, "/Applications/%s", GAME_FIND_APP_EXE) < (int)sizeof path && look(f, path, out, cap, tried, tried_cap)) return 1;
     if (f->home != NULL && snprintf(path, sizeof path, "%sApplications/%s", f->home, GAME_FIND_APP_EXE) < (int)sizeof path &&

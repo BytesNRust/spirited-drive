@@ -22,7 +22,8 @@ typedef struct {
 } GameFinder;
 
 /* The game's program: the remembered one, the app beside this Studio (<base>/../../../Spirited Drive.app, not when this Studio runs from an App
- * Translocation copy, where the neighbour is hidden), /Applications, ~/Applications, the app the system knows by its bundle id, and last ./tnfs as a
+ * Translocation copy, where the neighbour is hidden), tnfs, tnfs.exe or Spirited Drive.exe in <base> itself (not translocated either),
+ * /Applications, ~/Applications, the app the system knows by its bundle id, and last ./tnfs as a
  * build tree has it. 1 with the first that is a file in `out`; 0 when none is (`out` is then "./tnfs", the build tree's). `tried`, when not NULL,
  * gets every place looked at, ", "-separated. */
 int game_find(const GameFinder *f, char *out, size_t cap, char *tried, size_t tried_cap);
