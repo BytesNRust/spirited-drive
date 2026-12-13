@@ -373,6 +373,7 @@ int app_light_photo(App *a)
     }
     char why[LIGHT_PHOTO_WHY];
     set_masks(a);   /* an original track: the masks of its folder go in front of the game's */
+    ui->photo.nodes = ui->session.nodes;   /* the made rows of the Rows grid come back with the photo */
     const int ok = light_photo_start(&ui->photo, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), (unsigned)ui->node, ui->view, ui->hud, light_photo_view_ticks(ui->view), text, size,
                                      why, sizeof why);
     free(text);

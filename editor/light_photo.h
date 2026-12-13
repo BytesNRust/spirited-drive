@@ -69,6 +69,10 @@ typedef struct {
     char letter;
     unsigned node;
     int view, hud;
+    unsigned nodes;              /* set before light_photo_start: the track's node count, so the rows the game made are read after the run; 0 asks for none */
+    unsigned char *made[4];      /* those rows by time of day (A, B, C, N): nodes * LT_POINTS bytes, NULL before a photo of that time; light_photo_made_rows reads them */
+    unsigned made_nodes[4];
+    char made_track[4][8];
     char masks[EXPORT_PATH];     /* set before light_photo_start: a folder of this track's mask PNGs (flat, <name>.png) the photo shows instead of the game's own; "" for none */
     uint8_t *rgba;               /* DONE: the picture, w x h RGBA (malloc'd; the last good one stays through a later failure) */
     int w, h;
@@ -80,6 +84,8 @@ typedef struct {
  * files, and the game. A job that runs is stopped first. 1, or 0 with `why` (and the state FAILED). */
 int light_photo_start(LightPhotoJob *job, const char *game, const char *cd, const char *track, char letter, unsigned node, int view, int hud, int ticks,
                       const char *file_text, size_t file_size, char *why, size_t why_cap);
+/* the made rows (LT_POINTS values) of a node in the last photo of the time `letter` of `track`, NULL when there is none */
+const unsigned char *light_photo_made_rows(const LightPhotoJob *job, const char *track, char letter, unsigned node);
 /* every frame: takes the game's output and sees whether it ended. 1 while it runs; when it ends the state is DONE (the picture in `rgba`) or FAILED (`why`), and the
  * scratch folder is gone. */
 int light_photo_poll(LightPhotoJob *job);

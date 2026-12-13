@@ -10,6 +10,7 @@ typedef union {
     LightTrackBrightness b;
     LightTrackTone t;
     LightTrackLamp l;
+    LightTrackRows r;
 } Any;
 
 static const char *const TIME_NAME[LT_TIMES] = { "Dawn", "Day", "Dusk", "Night" };
@@ -32,12 +33,13 @@ static int clone(const LightTrack *f, LightTrack *out)
     return ok;
 }
 
-static int kind_ok(int kind) { return kind == LT_BRIGHTNESS || kind == LT_TONE || kind == LT_LAMP; }
+static int kind_ok(int kind) { return kind == LT_BRIGHTNESS || kind == LT_TONE || kind == LT_LAMP || kind == LT_ROWS; }
 
 static int get_any(const LightTrack *f, int kind, int time, int i, Any *a)
 {
     if (kind == LT_BRIGHTNESS) return light_track_get_brightness(f, time, i, &a->b);
     if (kind == LT_TONE) return light_track_get_tone(f, time, i, &a->t);
+    if (kind == LT_ROWS) return light_track_get_rows(f, time, i, &a->r);
     return light_track_get_lamp(f, time, i, &a->l);
 }
 
@@ -45,6 +47,7 @@ static int set_any(LightTrack *f, int kind, int time, int i, const Any *a, char 
 {
     if (kind == LT_BRIGHTNESS) return light_track_set_brightness(f, time, i, &a->b, why, cap);
     if (kind == LT_TONE) return light_track_set_tone(f, time, i, &a->t, why, cap);
+    if (kind == LT_ROWS) return light_track_set_rows(f, time, i, &a->r, why, cap);
     return light_track_set_lamp(f, time, i, &a->l, why, cap);
 }
 
@@ -54,6 +57,7 @@ static int same_key(int kind, const Any *a, const Any *b)
 {
     if (kind == LT_BRIGHTNESS) return a->b.from == b->b.from && a->b.to == b->b.to && a->b.mask == b->b.mask;
     if (kind == LT_TONE) return a->t.from == b->t.from && a->t.to == b->t.to && a->t.mask == b->t.mask;
+    if (kind == LT_ROWS) return a->r.from == b->r.from && a->r.to == b->r.to;
     return a->l.node == b->l.node && a->l.has_strip == b->l.has_strip && lamp_mask(&a->l) == lamp_mask(&b->l);
 }
 
@@ -61,6 +65,7 @@ static int same_value(int kind, const Any *a, const Any *b)
 {
     if (kind == LT_BRIGHTNESS) return a->b.percent == b->b.percent;
     if (kind == LT_TONE) return a->t.percent == b->t.percent && strcmp(a->t.colour, b->t.colour) == 0;
+    if (kind == LT_ROWS) return memcmp(a->r.value, b->r.value, sizeof a->r.value) == 0;
     return a->l.percent == b->l.percent && a->l.has_colour == b->l.has_colour && (!a->l.has_colour || strcmp(a->l.colour, b->l.colour) == 0) &&
            a->l.has_radius == b->l.has_radius && (!a->l.has_radius || a->l.radius == b->l.radius);
 }
@@ -70,12 +75,13 @@ static int overlaps(int kind, const Any *a, const Any *b)
 {
     if (kind == LT_BRIGHTNESS) return a->b.from <= b->b.to && b->b.from <= a->b.to && (a->b.mask & b->b.mask) != 0;
     if (kind == LT_TONE) return a->t.from <= b->t.to && b->t.from <= a->t.to;
+    if (kind == LT_ROWS) return a->r.from <= b->r.to && b->r.from <= a->r.to;
     return 0;
 }
 
 int light_track_copy_plan(const LightTrack *f, int kind, int from_time, int index, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
 {
-    if (!kind_ok(kind)) return fail(why, cap, "only Brightness, Tone and Lamps lines are copied");
+    if (!kind_ok(kind)) return fail(why, cap, "only Brightness, Tone, Lamps and rows lines are copied");
     if (from_time < 0 || from_time >= LT_TIMES) return fail(why, cap, "no such time");
     Any src;
     if (!get_any(f, kind, from_time, index, &src)) return fail(why, cap, "there is no such line");
@@ -144,6 +150,8 @@ int light_track_copy_key_text(const LightTrack *f, int kind, int time, int index
     if (kind == LT_LAMP) {
         strip_words(a.l.mask, a.l.has_strip, strip, sizeof strip);
         snprintf(out, cap, "node %u%s", a.l.node, strip);
+    } else if (kind == LT_ROWS) {
+        snprintf(out, cap, "%u..%u", a.r.from, a.r.to);
     } else {
         const unsigned from = kind == LT_BRIGHTNESS ? a.b.from : a.t.from, to = kind == LT_BRIGHTNESS ? a.b.to : a.t.to, mask = kind == LT_BRIGHTNESS ? a.b.mask : a.t.mask;
         strip_words(mask, 1, strip, sizeof strip);
@@ -159,7 +167,9 @@ int light_track_copy_value_text(const LightTrack *f, int kind, int time, int ind
     if (!kind_ok(kind) || !get_any(f, kind, time, index, &a)) return 0;
     if (kind == LT_BRIGHTNESS) snprintf(out, cap, "%u %%", a.b.percent);
     else if (kind == LT_TONE) snprintf(out, cap, "%s %u %%", a.t.colour, a.t.percent);
-    else {
+    else if (kind == LT_ROWS) {
+        for (int p = 0; p < LT_POINTS; p++) snprintf(out + strlen(out), cap - strlen(out), "%s%u", p > 0 ? " " : "", a.r.value[p]);
+    } else {
         snprintf(out, cap, "%u %%", a.l.percent);
         if (a.l.has_colour) snprintf(out + strlen(out), cap - strlen(out), " %s", a.l.colour);
         if (a.l.has_radius) snprintf(out + strlen(out), cap - strlen(out), " radius %u", a.l.radius);
@@ -173,6 +183,7 @@ int light_track_copy_key(const LightTrack *f, int kind, int time, int index, uns
     if (!kind_ok(kind) || !get_any(f, kind, time, index, &a)) return 0;
     if (kind == LT_BRIGHTNESS) key[0] = a.b.from, key[1] = a.b.to, key[2] = a.b.mask;
     else if (kind == LT_TONE) key[0] = a.t.from, key[1] = a.t.to, key[2] = a.t.mask;
+    else if (kind == LT_ROWS) key[0] = a.r.from, key[1] = a.r.to, key[2] = 0;
     else key[0] = a.l.node, key[1] = (unsigned)a.l.has_strip, key[2] = lamp_mask(&a.l);
     return 1;
 }

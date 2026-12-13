@@ -610,23 +610,11 @@ static int made_rows(const Tri *tri, const char *track, TrackNodeLight *out)
     return 1;
 }
 
-/* the track file's light (track_light_track.h): the rows the code makes, the file's `rows` over them, the file's facts as the places file's were. 0 when the code makes none. */
-static int made_from_track_file(const Tri *tri, const char *track, TrackLightFile *file, TrackNodeLight *made)
+/* the rows one line a node (`node N p0 .. p10 T`, T 1 inside a tunnel) into the file the variable names, overwritten at each load: TNFS_LIGHT_ROWS_DUMP the light of the run (tests/sun_shadow_game.sh),
+ * TNFS_LIGHT_ROWS_BEFORE the made rows before the track file's `rows` (Studio's Track light window; tests/light_rows_game.sh) */
+static void rows_dump(const TrackNodeLight *made, const char *var)
 {
-    if (!made_rows(tri, track, made) || made->nodes != file->light.nodes) return 0;
-    for (uint32_t n = 0; n < made->nodes; n++)
-        if (file->row_set[n]) memcpy(&made->data[(size_t)n * TRACK_NODE_LIGHT_POINTS], &file->light.data[(size_t)n * TRACK_NODE_LIGHT_POINTS], TRACK_NODE_LIGHT_POINTS);
-    made->tunnel = file->light.tunnel, file->light.tunnel = NULL;
-    made->snow = file->light.snow;
-    memcpy(made->snow_map, file->light.snow_map, sizeof made->snow_map);
-    made->from_places = 1;
-    return 1;
-}
-
-/* TNFS_LIGHT_ROWS_DUMP=<file>: the rows the game made, one line a node (`node N p0 .. p10 T`, T 1 inside a tunnel), overwritten at each load (tests/sun_shadow_game.sh) */
-static void rows_dump(const TrackNodeLight *made)
-{
-    const char *const path = getenv("TNFS_LIGHT_ROWS_DUMP");
+    const char *const path = getenv(var);
     if (path == NULL || path[0] == '\0' || made->data == NULL) return;
     FILE *const f = fopen(path, "wb");
     if (f == NULL) return;
@@ -636,6 +624,20 @@ static void rows_dump(const TrackNodeLight *made)
         fprintf(f, " %d\n", made->tunnel != NULL && made->tunnel[n] != 0);
     }
     fclose(f);
+}
+
+/* the track file's light (track_light_track.h): the rows the code makes, the file's `rows` over them, the file's facts as the places file's were. 0 when the code makes none. */
+static int made_from_track_file(const Tri *tri, const char *track, TrackLightFile *file, TrackNodeLight *made)
+{
+    if (!made_rows(tri, track, made) || made->nodes != file->light.nodes) return 0;
+    rows_dump(made, "TNFS_LIGHT_ROWS_BEFORE");
+    for (uint32_t n = 0; n < made->nodes; n++)
+        if (file->row_set[n]) memcpy(&made->data[(size_t)n * TRACK_NODE_LIGHT_POINTS], &file->light.data[(size_t)n * TRACK_NODE_LIGHT_POINTS], TRACK_NODE_LIGHT_POINTS);
+    made->tunnel = file->light.tunnel, file->light.tunnel = NULL;
+    made->snow = file->light.snow;
+    memcpy(made->snow_map, file->light.snow_map, sizeof made->snow_map);
+    made->from_places = 1;
+    return 1;
 }
 
 static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
@@ -689,7 +691,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
             fclose(f);
         }
     }
-    rows_dump(&made);
+    rows_dump(&made, "TNFS_LIGHT_ROWS_DUMP");
     track_light_file_free(&file);
     if (port_settings_profile() == PROFILE_RESTOMOD && getenv("TNFS_CAR_ROW") != NULL && atoi(getenv("TNFS_CAR_ROW")) != 0) made.car_row = 1;   /* port (cars read the row): the owner's drive on a light with no file, Restomod '26 only */
     *out = made;

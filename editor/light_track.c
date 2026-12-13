@@ -413,6 +413,7 @@ static int classify(LightTrack *f)
     if (fact == NULL) return 0;
     int cur = LT_TIME_FACTS, header = 0, has_time[LT_TIMES] = { 0 }, halls = 0;
     int looks = 0, brights = 0, tones = 0, lamps = 0, distinct_n = 0, zones = 0;
+    unsigned long long rows_written = 0;
     Distinct distinct[LT_MAX_DISTINCT_TONES];
     ZoneLook zl[LT_MAX_PER_TIME];
     int zn = 0, base_has_light = 0, base_has_colour = 0;
@@ -439,6 +440,7 @@ static int classify(LightTrack *f)
             if (cur != LT_TIME_FACTS) zone_slots(f, distinct_n, zl, zn, base_has_light, base_light, base_has_colour, base_cast);
             has_time[t] = 1, cur = t, ln->time = t, ln->kind = K_TIME;
             looks = brights = tones = lamps = distinct_n = zones = zn = base_has_light = base_has_colour = 0;
+            rows_written = 0;
             continue;
         }
         if (cur == LT_TIME_FACTS) {
@@ -506,7 +508,9 @@ static int classify(LightTrack *f)
             }
             if (why == NULL) ln->kind = LT_TONE;
         } else if (strcmp(key, "rows") == 0) {
-            why = p_rows(&w, f->nodes, NULL);
+            LightTrackRows r;
+            why = p_rows(&w, f->nodes, &r);
+            if (why == NULL && (rows_written += r.to - r.from + 1u) > (unsigned long long)LT_ROWS_WRITES * f->nodes) why = "the rows lines of a time write a node more than 64 times in all";
             if (why == NULL) ln->kind = LT_ROWS;
         } else if (strcmp(key, "tunnel") == 0 || strcmp(key, "snow") == 0 || strcmp(key, "snow_map") == 0) {
             why = "a fact after a time line";

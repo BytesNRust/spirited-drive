@@ -1,4 +1,4 @@
-/* The Track light panel's "Copy to..." (notes/diseno-copiar-entre-horas-2026-11-24): a Brightness, Tone or Lamp line of one time copied to other times, never over anything unasked.
+/* The Track light panel's "Copy to..." (notes/diseno-copiar-entre-horas-2026-11-24): a Brightness, Tone, Lamp or `rows` line of one time copied to other times, never over anything unasked.
  * Pure C over light_track.h: no window, no disk. A plan says what each destination time would do, and apply does it, all or nothing. */
 #ifndef TNFS_EDITOR_LIGHT_TRACK_COPY_H
 #define TNFS_EDITOR_LIGHT_TRACK_COPY_H
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-/* what a destination time does with the line. The line's key is brightness / tone: from, to and strip; lamp: node and strip (none is a key of its own); the rest is its value
+/* what a destination time does with the line. The line's key is brightness / tone: from, to and strip; lamp: node and strip (none is a key of its own); rows: from, to; the rest is its value
  * (percent, a tone's colour, a lamp's colour and radius). */
 enum {
     LT_COPY_NONE = 0,   /* not asked for (the source's own time, or a time left out) */
@@ -25,7 +25,7 @@ typedef struct {
 } LightTrackCopyTime;
 
 typedef struct {
-    int kind;        /* LT_BRIGHTNESS, LT_TONE or LT_LAMP */
+    int kind;        /* LT_BRIGHTNESS, LT_TONE, LT_LAMP or LT_ROWS */
     int from_time;   /* the source line's time and its index among the kind's lines there */
     int index;
     LightTrackCopyTime to[LT_TIMES];

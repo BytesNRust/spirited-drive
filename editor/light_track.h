@@ -33,6 +33,7 @@ enum {
 
 enum {   /* the game's limits (game/race/track_light_file.h) */
     LT_MAX_PER_TIME = 64,      /* tunnel_look, brightness, tone lines of a time; halls of the track; and the halls and the `tunnel_look A B` lines of a time together (the game's zones[]) */
+    LT_ROWS_WRITES = 64,       /* the `rows` lines of a time write each node of the track this many times in all (game/race/track_light_track.c) */
     LT_MAX_LAMPS = 2048,
     LT_MAX_LAMP_PERCENT = 1000,
     LT_MAX_LAMP_RADIUS = 64,
