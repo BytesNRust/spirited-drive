@@ -814,7 +814,10 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
         const ExportCar *car = car_race_original_of(&a->car);
         const bool busy = app_race_busy(a) || app_sheet_busy(a);
         const bool traffic = car != nullptr && car->kind != EXPORT_DRIVABLE;
-        if (car == nullptr) {
+        if (car == nullptr && app_car_is_kit(a)) {   // a kit car drives from the Drive window, with a track picked
+            if (ImGui::Button("Drive...")) app_drive_open(a);
+            ui_probe("race_drive_kit");
+        } else if (car == nullptr) {
             ImGui::TextDisabled("Drive: the game's own cars only");
             ImGui::SameLine();
             help_marker("Drive runs the game with this project's masks in front of its own, so it needs a project of one of the game's cars. "

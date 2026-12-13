@@ -2,6 +2,7 @@
 #include "panels.h"
 
 #include "help_marker.h"
+#include "ui_probe.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"   // MarkIniSettingsDirty: the car is kept with the editor's settings
@@ -179,6 +180,7 @@ void drive_dialog(App *a)
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Close")) a->drive_dialog = 0;
+    ui_probe("drive_close");
     if (a->status[0] != '\0' && strncmp(a->status, "drive:", 6) == 0) bad_text(a->status);
     ImGui::EndPopup();
 }
