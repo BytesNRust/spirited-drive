@@ -1621,6 +1621,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_car_panel_clicks PROPERTIES TIMEOUT 300)
         add_test(NAME editor_sound_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_sound_step.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)   # the car's Sound step: pick, save, Listen
         set_tests_properties(editor_sound_step PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_trace_light COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_trace_light.sh $<TARGET_FILE:tnfs-track-editor>)   # the Light step of an own track: the default file, a tunnel lamp saved, the built piece holds it
+        set_tests_properties(editor_trace_light PROPERTIES TIMEOUT 300)
         add_test(NAME editor_car_two_originals COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_two_originals.sh $<TARGET_FILE:tnfs-track-editor>)   # the Diablo and the NSX through Copy to game repo: colours, masks, dash masks, from fixture kits
         set_tests_properties(editor_car_two_originals PROPERTIES TIMEOUT 300)
         add_test(NAME editor_new_car COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_new_car.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})

@@ -424,7 +424,8 @@ int app_modified(const App *a)
 {
     if (a->kind == APP_KIND_CAR) return car_edit_modified(&a->edit);
     if (a->kind == APP_KIND_LIGHT) return light_track_session_dirty(&a->light.session);
-    return a->kind == APP_KIND_TRACK && track_undo_modified(&a->track_undo, &a->project, &a->trace);
+    if (a->kind != APP_KIND_TRACK) return 0;
+    return track_undo_modified(&a->track_undo, &a->project, &a->trace) || (app_light_here(a) && light_track_session_dirty(&a->light.session));
 }
 
 void app_ask(App *a, AppAction act, const char *path)
@@ -710,6 +711,7 @@ static int app_save_inner(App *a)
 {
     char why[APP_MSG];
     if (a->kind == APP_KIND_LIGHT) return app_light_save(a);
+    if (a->kind == APP_KIND_TRACK && app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;
     if (a->kind == APP_KIND_CAR && a->car.masks_only) return set_status(a, "a masks project has no card to save: paint the masks in your picture editor, on the PNG files in car_masks/"), 0;
     if (a->kind == APP_KIND_CAR) {   /* the card: only mod.ini, only the lines that changed */
         const int changed = car_edit_modified(&a->edit);
@@ -864,6 +866,7 @@ int app_build(App *a)
     if (car_kit_open(a)) return build_car(a, 0);
     if (!track_open(a)) return 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
+    if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;   /* the piece holds the light as the panel shows it */
     if (!build_project(a->dir, &a->project, &a->trace, zip, sizeof zip, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "build refused: %s", why);
         return 0;

@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L   /* mkdir, rename, fork */
 #include "build.h"
 
+#include "light_track.h"
+
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
 #include "formats/track_gen.h"
@@ -243,6 +245,29 @@ static int piece_files(const Project *p, const char *dir, const uint8_t *tri, si
     return ok;
 }
 
+/* the project's light file (the Light step), when there is one, into `set`; refused when a line of it does not fit the road of `nodes` nodes, which the game would ignore */
+static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSet *set, char *why, size_t why_cap)
+{
+    char path[PATH_LEN], name[TRACK_PIECE_PATH];
+    snprintf(name, sizeof name, "track_light/%s1.txt", p->stem);
+    snprintf(path, sizeof path, "%s/light/%s", dir, name);
+    size_t len = 0;
+    uint8_t *text = read_file(path, &len);
+    if (text == NULL) return 1;   /* no Light step yet: the game makes this track's light */
+    LightTrack light;
+    char bad[LT_WHY] = "";
+    int ok = light_track_parse((const char *)text, len, nodes, &light, bad, sizeof bad);
+    if (ok) {
+        const int line = light_track_first_bad(&light);
+        if (line != 0) snprintf(bad, sizeof bad, "line %d does not fit the road (%u nodes)", line, nodes), ok = 0;
+        light_track_free(&light);
+    }
+    if (!ok) snprintf(why, why_cap, "%s: %s", path, bad);
+    else if (!fileset_add(set, name, text, len)) snprintf(why, why_cap, "cannot add %s", name), ok = 0;
+    free(text);
+    return ok;
+}
+
 int build_project(const char *dir, const Project *p, const Trace *t, char *zip, size_t zip_cap, char *why, size_t why_cap)
 {
     TrackGenNode *nodes = NULL;
@@ -263,6 +288,7 @@ int build_project(const char *dir, const Project *p, const Trace *t, char *zip, 
     fileset_init(&set);
     if (ok) ok = piece_files(p, dir, tri, tri_len, &set, why, why_cap);
     free(tri);
+    if (ok) ok = piece_light(p, dir, (unsigned)count, &set, why, why_cap);
     uint8_t card[MOD_INI_MAX_SIZE];
     size_t card_len = 0;
     ModInfo info;

@@ -2,6 +2,7 @@
 #include "app.h"
 #include "original_track_trace.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -169,7 +170,7 @@ int app_light_select(App *a, int track, int time)
 {
     LightUi *ui = &a->light;
     ui->error[0] = '\0';
-    if (!ui->open || light_ui_track(track) == NULL || light_ui_time_letter(time) == '\0') {
+    if (!ui->open || (light_ui_track(track) == NULL && track != ui->track) || light_ui_time_letter(time) == '\0') {
         set_error(a, "no such track or time of day");
         return 0;
     }
@@ -387,7 +388,7 @@ int app_light_poll(App *a, double now)
 {
     LightUi *ui = &a->light;
     ui->now = now;
-    if (!ui->open) return 0;
+    if (!ui->open || a->kind != APP_KIND_LIGHT) return 0;   /* an own track's Light step has no photo: the track's Drive shows its light */
     if (ui->drive.state == LIGHT_DRIVE_RUNNING) {
         if (light_drive_poll(&ui->drive)) {
             drive_follow(a, now);
@@ -416,7 +417,58 @@ int app_light_poll(App *a, double now)
 int app_light_photo_due(const App *a)
 {
     const LightUi *ui = &a->light;
-    return ui->open && ui->session.has_file && ui->edit_serial != ui->photo_serial && ui->drive.state != LIGHT_DRIVE_RUNNING;
+    return a->kind == APP_KIND_LIGHT && ui->open && ui->session.has_file && ui->edit_serial != ui->photo_serial && ui->drive.state != LIGHT_DRIVE_RUNNING;
+}
+
+int app_light_here(const App *a)
+{
+    return a->light.open && (a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_TRACK);
+}
+
+/* the header and the four times with nothing set: the game's own made light, until something is */
+static int own_default(const char *path, const char *root, char *why, size_t cap)
+{
+    struct stat st;
+    if (stat(path, &st) == 0) return 1;
+    FILE *f = fopen(path, "wb");
+    const int ok = f != NULL && fprintf(f, "# tnfs track light 2\ntrack %s\n\ntime A\n\ntime B\n\ntime C\n\ntime N\n", root) > 0;
+    if (f == NULL || fclose(f) != 0 || !ok) return snprintf(why, cap, "cannot write %s: %s", path, strerror(errno)), 0;
+    return 1;
+}
+
+void app_light_own_sync(App *a)
+{
+    LightUi *ui = &a->light;
+    if (a->kind != APP_KIND_TRACK || a->dir[0] == '\0') return;
+    app_recompute(a);
+    if (!a->road_made) return;
+    const unsigned nodes = (unsigned)a->node_count;
+    if (ui->open && (ui->session.nodes == nodes || light_track_session_dirty(&ui->session))) return;
+    if (!ui->open && ui->own_tried == nodes + 1) return;
+    const int time = ui->open ? ui->time : 1, node = ui->node;
+    char why[APP_MSG] = "", folder[APP_PATH + 32], sub[APP_PATH + 64], path[APP_PATH + 96], root[16];
+    snprintf(root, sizeof root, "%.7s1", a->project.stem);   /* the piece's one stage (track_piece_paths) */
+    snprintf(folder, sizeof folder, "%s/light", a->dir);
+    snprintf(sub, sizeof sub, "%s/track_light", folder);
+    snprintf(path, sizeof path, "%s/%s.txt", sub, root);
+    LightTrackSession next;
+    int ok = (mkdir(folder, 0777) == 0 || errno == EEXIST) && (mkdir(sub, 0777) == 0 || errno == EEXIST);
+    if (!ok) snprintf(why, sizeof why, "cannot make %s: %s", sub, strerror(errno));
+    ok = ok && own_default(path, root, why, sizeof why) && light_track_session_open(&next, folder, root, nodes, why, sizeof why);
+    if (ui->open) light_track_session_close(&ui->session);
+    ui->open = 0;
+    ui->own_tried = nodes + 1;
+    if (!ok) {
+        set_error(a, why);
+        return;
+    }
+    ui->session = next;
+    ui->open = 1;
+    ui->own_tried = 0;
+    ui->track = -1;   /* none of the CD's */
+    ui->time = time;
+    ui->error[0] = '\0';
+    ui->node = (int)light_track_session_clamp_node(&ui->session, node);
 }
 
 void app_light_free(App *a)
@@ -486,7 +538,7 @@ int app_light_copy(App *a, int kind, int index, unsigned times, int mode)
     LightUi *ui = &a->light;
     LightTrackCopyPlan plan;
     char why[LT_WHY];
-    if (a->kind != APP_KIND_LIGHT || !ui->session.has_file) return set_error(a, "there is no light file open"), 0;
+    if (!app_light_here(a) || !ui->session.has_file) return set_error(a, "there is no light file open"), 0;
     if (!light_track_copy_plan(&ui->session.file, kind, ui->time, index, times, &plan, why, sizeof why)) return set_error(a, why), 0;
     int clash = 0;
     for (int t = 0; t < LT_TIMES; t++) clash += plan.to[t].action == LT_COPY_CLASH;

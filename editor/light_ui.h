@@ -52,6 +52,7 @@ typedef struct {
     int tunnel_show;             /* the Tunnels table's value: 0 Light %, 1 Lamps %, 2 Reach, 3 Colour, 4 Walls % (kept while Studio runs) */
     int resort;                  /* a line of the lists was edited: they are put in order when no field is being edited (light_track_sort), not while it is typed in */
     LightCompare compare;        /* part D: the Before picture or the four times of day beside the photo (light_compare.h) */
+    unsigned own_tried;          /* an own track's light that did not open: the road's node count + 1 then, so it is not read again every frame */
 } LightUi;
 
 #endif
