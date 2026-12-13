@@ -10,7 +10,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# the Gate's log prints no test output: a failure says why in "GATE-LOG: " lines (tools/ci_gate_notes.sh). This test reads nothing of the CD data.
+fail() { echo "FAIL: $*" >&2; printf '%s\n' "$*" | grep . | head -12 | sed 's/^/GATE-LOG: editor_bundle: /' >&2; failures=$((failures + 1)); }
 
 app="$work/Applications/Spirited Drive Studio.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/elsewhere" "$work/docs"
