@@ -30,6 +30,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/resource.h"
+#include "game/sys/reverse_track.h"
 #include "game/sys/text.h"
 #include "game/sys/track_registry.h"
 #include "game/sys/video.h"
@@ -242,6 +243,7 @@ static void rows(const Page *p)
     snprintf(laps, sizeof laps, "%d", track_page_laps_shown(&p->page));
     row_text(p, TP_LAPS, "Laps", laps, SWITCH_VALUE_X);
     row_text(p, TP_MIRROR, "Mirror", v->mirror ? "On" : "Off", SWITCH_VALUE_X);
+    row_text(p, TP_REVERSE, "Reverse", v->reverse ? "On" : "Off", SWITCH_VALUE_X);
     row_text(p, TP_RALLY, "Rally", v->rally ? "On" : "Off", SWITCH_VALUE_X);
     row_text(p, TP_WEATHER, "Weather", WEATHER_NAME[v->weather % WEATHER_COUNT], VALUE_X);
     char said[MOD_INI_FIGURE_MAX + 1];
@@ -350,7 +352,7 @@ static void run_flip(const Page *p)
     video_flip();
     pointer_show();
     const TrackPageValues *v = &p->page.v;
-    port_log("mark:tpage=%d %d%d%d%d\n", p->page.item, v->mirror, v->rally, v->light_time, v->weather);   /* port (test harness): a WAIT's text is < 32 */
+    port_log("mark:tpage=%d %d%d%d%d%d\n", p->page.item, v->mirror, v->rally, v->light_time, v->weather, v->reverse);   /* port (test harness): a WAIT's text is < 32 */
 }
 
 /* the keys and the pointer's button let go (or the frames gone) before the page closes: a press it acted on, still held, is not taken by
@@ -445,14 +447,16 @@ int cg_track_has_rally_art(const TrackPiece *t)
 /* the page's values from the pick as it is now */
 static void values_open(const TrackPiece *t, TrackPage *page)
 {
-    const TrackPageOffer offer = { t->spec.times, 0, port_light_effects(), 1, !cg_g.unlock_m, { 0 }, 0 };
-    TrackPageValues values = { cg_g.variant_m != 0, cg_g.variant_r != 0, port_light_time(), port_weather(), 0, 0 };
+    const TrackPageOffer offer = { t->spec.times, 0, port_light_effects(), 1, !cg_g.unlock_m, { 0 }, 0, 0 };
+    TrackPageValues values = { cg_g.variant_m != 0, cg_g.variant_r != 0, port_light_time(), port_weather(), 0, 0, 0 };
     TrackPageOffer with = offer;
     if (track_is_circuit(cg_g.track)) {   /* the CD's laps row; Restomod's own count, as on the track screen (dep55) */
         for (int c = 0; c < 3; c++) with.laps_counts[c] = free_laps_exe_laps(cg_g.track, c);
         with.laps_custom = port_records_unified();
         values.laps_choice = cg_settings_of().difficulty;
         values.laps = with.laps_custom ? port_settings_load().laps : 0;
+        with.reverse = cg_reverse_offered();   /* M9: the way round, as the track screen's row on the CD's circuits */
+        values.reverse = reverse_track_picked();
     }
     with.rally = cg_g.unlock_r && cg_track_has_rally_art(t);
     track_page_open(page, &with, &values);
@@ -480,7 +484,9 @@ static void values_keep(const TrackPage *page, const TrackPageValues *opened)
     s.variant_m = cg_g.variant_m, s.variant_r = cg_g.variant_r;
     if (has_laps) s.difficulty = v->laps_choice, s.laps = page->offer.laps_counts[(unsigned)v->laps_choice % 3u];
     cg_settings_put(&s);
-    cg_variant_choice_keep(kept_m, kept_r, NULL);
+    const int has_reverse = track_page_shown(page, TP_REVERSE), reverse = v->reverse;
+    if (has_reverse) reverse_track_pick(reverse);
+    cg_variant_choice_keep(kept_m, kept_r, has_reverse ? &reverse : NULL);
     cg_lunar_settle();
 }
 

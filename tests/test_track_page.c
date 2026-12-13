@@ -15,9 +15,9 @@ enum { UP = TRACK_PAGE_KEY_UP, DOWN = TRACK_PAGE_KEY_DOWN, LEFT = TRACK_PAGE_KEY
 
 static TrackPage page(int times, int rally, int light, int weather_row)
 {
-    const TrackPageOffer offer = { times, rally, light, weather_row, 0, { 0 }, 0 };
+    const TrackPageOffer offer = { times, rally, light, weather_row, 0, { 0 }, 0, 0 };
     TrackPage p;
-    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0 });
+    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
     return p;
 }
 
@@ -137,7 +137,7 @@ static void test_what_a_click_hits(void)
 /* M9: an added circuit's page has the Laps row over the switches: its card's three counts, in Restomod any other with Left and Right */
 static TrackPage circuit_page(int custom, int rally)
 {
-    const TrackPageOffer offer = { TRACK_TIME_DAY, rally, 1, 1, 0, { 2, 6, 12 }, custom };
+    const TrackPageOffer offer = { TRACK_TIME_DAY, rally, 1, 1, 0, { 2, 6, 12 }, custom, 0 };
     TrackPage p;
     track_page_open(&p, &offer, &(TrackPageValues){ .light_time = LIGHT_TIME_DAY, .weather = WEATHER_CLEAR, .laps_choice = 1 });
     return p;
@@ -177,6 +177,30 @@ static void test_the_laps_row(void)
     track_page_input(&p, ENTER);   /* Enter: the card's next count, the own one dropped */
     CHECK_EQ_INT(p.v.laps, 0);
     CHECK_EQ_INT(track_page_laps_shown(&p), 12);
+}
+
+/* M9: a circuit's page has the Reverse row between Mirror and Rally when the way round is offered */
+static void test_the_reverse_row(void)
+{
+    TrackPage p = circuit_page(0, 1);
+    CHECK(!track_page_shown(&p, TP_REVERSE));
+    const TrackPageOffer offer = { TRACK_TIME_DAY, 1, 1, 1, 0, { 2, 6, 12 }, 0, 1 };
+    track_page_open(&p, &offer, &(TrackPageValues){ .light_time = LIGHT_TIME_DAY, .weather = WEATHER_CLEAR });
+    CHECK(track_page_shown(&p, TP_REVERSE));
+    track_page_input(&p, DOWN);
+    track_page_input(&p, DOWN);
+    CHECK_EQ_INT(p.item, TP_REVERSE);
+    track_page_input(&p, RIGHT);
+    CHECK_EQ_INT(p.v.reverse, 1);
+    track_page_input(&p, ENTER);
+    CHECK_EQ_INT(p.v.reverse, 0);
+    track_page_input(&p, DOWN);
+    CHECK_EQ_INT(p.item, TP_RALLY);
+    CHECK_EQ_INT(track_page_row_y(&p, TP_RALLY), 316);
+    CHECK_EQ_INT(track_page_row_y(&p, TP_REVERSE), 292);
+    CHECK_EQ_INT(track_page_row_y(&p, TP_MIRROR), 268);
+    CHECK_EQ_INT(track_page_row_y(&p, TP_LAPS), 244);
+    CHECK_EQ_INT(track_page_hit(&p, 100, 294), TP_REVERSE);
 }
 
 /* the bottom row cut from the CD's art: the letters' own pixels in five looks, a shape's masked texels left as they were, drawn over a shadow */
@@ -231,9 +255,9 @@ static void test_the_description_scrolls(void)
 
 static void test_no_mirror_row_before_it_is_unlocked(void)
 {
-    const TrackPageOffer offer = { TRACK_TIME_DAY, 0, 1, 1, 1, { 0 }, 0 };
+    const TrackPageOffer offer = { TRACK_TIME_DAY, 0, 1, 1, 1, { 0 }, 0, 0 };
     TrackPage p;
-    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0 });
+    track_page_open(&p, &offer, &(TrackPageValues){ 0, 0, LIGHT_TIME_DAY, WEATHER_CLEAR, 0, 0, 0 });
     CHECK(!track_page_shown(&p, TP_MIRROR));
     CHECK_EQ_INT(p.item, TP_WEATHER);   /* the first row that is shown */
 }
@@ -299,6 +323,7 @@ int main(void)
 {
     test_the_rows_that_apply();
     test_the_laps_row();
+    test_the_reverse_row();
     test_the_values_the_keys_change();
     test_a_time_the_track_does_not_take_is_stepped_to_one_it_does();
     test_the_rows_and_the_bottom_row();

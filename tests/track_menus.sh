@@ -135,6 +135,27 @@ part_page() {
     [ -s "$work/pics/added-page.png" ] || fail "page: no picture of the added track's page"
 }
 
+# M9: a circuit piece's page offers Reverse; the race runs the other way round and keeps its record
+part_reverse() {
+    user_in
+    ring=$work/user/mods/ring-loop
+    mkdir -p "$ring/SIMDATA/MISC" "$ring/SIMDATA/ETRACKFM" "$ring/SIMDATA/GTRACKFM"
+    printf 'id=ring-loop\nname=Ring Loop\nversion=1\ntype=track\nstem=RING\nkind=circuit\nlaps=short\n' > "$ring/mod.ini"
+    cp "$orig/SIMDATA/MISC/TR1.TRI" "$ring/SIMDATA/MISC/RING1.TRI"
+    cp "$orig/SIMDATA/MISC/TR1INFO" "$ring/SIMDATA/MISC/RING1INFO"
+    cp "$orig/SIMDATA/ETRACKFM/TR1_001.FAM" "$ring/SIMDATA/ETRACKFM/RING1_001.FAM"
+    cp "$orig/SIMDATA/GTRACKFM/TR1_001.FAM" "$ring/SIMDATA/GTRACKFM/RING1_001.FAM"
+    printf 'name=Pieces\ncars=supra\ntracks=ring-loop\n' > "$work/user/editions/pieces.ini"
+    section page;    add "$to_game_mode,$single,$(wait_for card=16),$(click 400 320),$(wait_for screen=track_page)"
+    section reverse; add "300:DOWN,300:DOWN,$(wait_for 'tpage=9 '),300:RIGHT,$(wait_for 'tpage=9 00001'),$(click 65 457),$(wait_for card=16),$(click 56 453)"
+    section results; add "0:WAIT:mark:race_over:300,0:ELSE:ESC:3,$(wait_for results=circuit),300:ENTER,0:ELSE:ENTER:5,$(wait_for results=best_totals),300:ENTER,0:ELSE:ENTER:5,$(wait_for screen=after_race),300:ENTER"
+    extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8" walk || { fail "reverse: the walk did not end"; return; }
+    log | grep "^mark:card=16" | grep -q "REVERSE" || fail "reverse: Control Central's card does not say REVERSE"
+    log | grep -q "race conditions: .*reverse 1" || fail "reverse: the race did not run the other way round"
+    log | grep -q "^finish: 0=" || fail "reverse: the race did not finish"
+    grep -q "ring-loop" "$work/user/race_records_tracks2.dat" 2>/dev/null || fail "reverse: the record is not kept under ring-loop"
+}
+
 part_best_times() {
     user_in
     # the card's click opens the track's page, its BEST TIMES (the footer's right) the records by id
@@ -150,7 +171,7 @@ part_best_times() {
 
 for part in $parts; do
     case $part in
-    central|race|card|page|best_times) "part_$part" ;;
+    central|race|card|page|best_times|reverse) "part_$part" ;;
     *) echo "FAIL: no part $part" >&2; exit 2 ;;
     esac
 done
