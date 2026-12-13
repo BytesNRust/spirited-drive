@@ -93,6 +93,15 @@ int main(void)
     CHECK_EQ_INT(game_find(&f, out, sizeof out, tried, sizeof tried), 1);
     CHECK(strcmp(out, "/Applications/Spirited Drive.app/Contents/MacOS/tnfs") == 0);
 
+    /* beside this Studio's program, as the Linux and Windows test folders have it: before the installed places, whatever the working directory */
+    static const char *const BESIDE[] = { "/opt/sd-studio/tnfs", "/opt/sd-studio/tnfs.exe", "/opt/sd-studio/Spirited Drive.exe" };
+    for (int i = 0; i < 3; i++) {
+        lay(BESIDE[i], "/Applications/Spirited Drive.app/Contents/MacOS/tnfs");
+        f = finder("/opt/sd-studio/", "/home/p/", NULL);
+        CHECK_EQ_INT(game_find(&f, out, sizeof out, tried, sizeof tried), 1);
+        CHECK(strcmp(out, BESIDE[i]) == 0);
+    }
+
     /* a build tree: ./tnfs */
     lay("./tnfs", NULL);
     f = finder(NULL, NULL, NULL);

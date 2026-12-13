@@ -338,6 +338,28 @@ jobs:
           python3 tests/update_check_e2e.py live build/rel/tnfs
           python3 tests/update_check_e2e.py local build/rel/tnfs
 
+      # its own build dir: build/rel (the game's packages) stays without the editor
+      - name: Build Spirited Drive Studio and package it with the game
+        if: inputs.studio
+        run: |
+          cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=ON -DTNFS_LAUNCHER=OFF -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
+          set -o pipefail
+          cmake --build build/studio --target tnfs-track-editor 2>&1 | tee build-studio.log
+          if grep 'warning:' build-studio.log | sort -u | grep .; then
+            echo "the Studio build has compiler warnings" >&2
+            exit 1
+          fi
+          SDL_LICENSE="$RUNNER_TEMP/SDL/LICENSE.txt" tools/package_studio.sh build/rel/tnfs build/studio/tnfs-track-editor studio-dist ${{ github.sha }}
+
+      # a tar.gz inside: an artifact's zip loses the executable bit
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        if: inputs.studio
+        with:
+          name: spirited-drive-studio-linux-${{ github.sha }}
+          path: studio-dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
       - name: appimagetool and its runtime, from the cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
