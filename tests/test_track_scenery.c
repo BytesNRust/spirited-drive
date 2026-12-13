@@ -1,0 +1,136 @@
+#include "formats/track_gen.h"
+#include "formats/track_scenery.h"
+#include "formats/track_template.h"
+#include "formats/track_trace.h"
+#include "formats/tri.h"
+#include "test.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum { POINTS = 5, WIDTH = 40 };   /* a straight of 5 points 100 m apart, along +z (heading 0): right is +x */
+
+/* a tree of 64 x 128 px (4 x 8 m) and a post of 8 x 16 px (0.5 x 1 m) */
+static const TrackSceneryPicture PICTURES[] = { { 64, 128 }, { 8, 16 } };
+
+static uint8_t *straight_tri(size_t *len, int *nodes_count)
+{
+    TracePoint p[POINTS];
+    for (int i = 0; i < POINTS; ++i) p[i] = (TracePoint){ .x = 0, .z = 100.0 * i, .h = 0 };
+    TrackGenNode *nodes = NULL;
+    uint8_t *tmpl = NULL, *out = NULL;
+    size_t tmpl_len = 0;
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_trace_nodes(p, POINTS, WIDTH, &nodes, nodes_count, &err));
+    CHECK(track_template_generic(&tmpl, &tmpl_len, &err));
+    CHECK(track_generate_nodes_turned(nodes, *nodes_count, tmpl, tmpl_len, &out, len, &err));
+    free(tmpl);
+    free(nodes);
+    return out;
+}
+
+static void test_no_item_leaves_the_tri_as_it_was(void)
+{
+    size_t len = 0;
+    int count = 0;
+    uint8_t *tri = straight_tri(&len, &count), *copy = malloc(len);
+    memcpy(copy, tri, len);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_scenery_place(tri, len, NULL, 0, PICTURES, 2, &err));
+    CHECK_MEM(tri, copy, len);
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT(t.scenery_count, 0);
+    free(copy);
+    free(tri);
+}
+
+static void test_items_reach_the_tri_at_their_nodes(void)
+{
+    size_t len = 0;
+    int count = 0;
+    uint8_t *tri = straight_tri(&len, &count);
+    const TrackSceneryItem items[] = {
+        { .node = 3, .side_m = 8, .height_m = 0, .turn_deg = 0, .picture = 0 },
+        { .node = 10, .side_m = -6.5, .height_m = 2, .turn_deg = -90, .picture = 1 },
+    };
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_scenery_place(tri, len, items, 2, PICTURES, 2, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT(t.scenery_count, 2);
+    TriScenery s;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
+    CHECK_EQ_INT(s.node, 3);
+    CHECK_EQ_INT(s.descriptor, 0);
+    CHECK_EQ_INT(s.orientation, 0);
+    CHECK_EQ_INT(s.x, 8 * 256);
+    CHECK_EQ_INT(s.y, 0);
+    CHECK_EQ_INT(s.z, 0);
+    CHECK_EQ_INT(tri_scenery(&t, 1, &s), TRI_OK);
+    CHECK_EQ_INT(s.node, 10);
+    CHECK_EQ_INT(s.descriptor, 1);
+    CHECK_EQ_INT(s.orientation, 192);
+    CHECK_EQ_INT(s.x, -6.5 * 256);
+    CHECK_EQ_INT(s.y, 2 * 256);
+    /* the descriptor of picture i: a bitmap of the FAM's scenery texture i, its size in metres 16.16 */
+    TriDescriptor d;
+    CHECK_EQ_INT(tri_descriptor(&t, 1, &d), TRI_OK);
+    CHECK_EQ_INT(d.type, 4);
+    CHECK_EQ_INT(d.resource_id, 4);
+    CHECK_EQ_INT((uint32_t)(uint16_t)d.width << 16 | d.unknown_04, 0x8000);   /* 8 px = 0.5 m */
+    CHECK_EQ_INT((uint32_t)(uint16_t)d.height << 16 | d.unknown_0c, 0x10000);
+    CHECK_EQ_INT(tri_descriptor(&t, 0, &d), TRI_OK);
+    CHECK_EQ_INT((uint32_t)(uint16_t)d.width << 16 | d.unknown_04, 4 * 0x10000);
+    CHECK_EQ_INT((uint32_t)(uint16_t)d.height << 16 | d.unknown_0c, 8 * 0x10000);
+    free(tri);
+}
+
+static void refused(const TrackSceneryItem *items, int count, const char *word)
+{
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes), *copy = malloc(len);
+    memcpy(copy, tri, len);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(!track_scenery_place(tri, len, items, count, PICTURES, 2, &err));
+    CHECK(strstr(err.message, word) != NULL);
+    CHECK_MEM(tri, copy, len);
+    free(copy);
+    free(tri);
+}
+
+static void test_refusals(void)
+{
+    size_t len = 0;
+    int nodes = 0;
+    free(straight_tri(&len, &nodes));
+    const TrackSceneryItem good = { .node = 0, .side_m = 5, .picture = 0 };
+    TrackSceneryItem bad = good;
+    bad.node = nodes;
+    refused(&bad, 1, "node");
+    bad = good, bad.node = -1;
+    refused(&bad, 1, "node");
+    bad = good, bad.picture = 2;
+    refused(&bad, 1, "picture");
+    bad = good, bad.side_m = 100.5;
+    refused(&bad, 1, "side");
+    bad = good, bad.height_m = -51;
+    refused(&bad, 1, "height");
+    TrackSceneryItem *many = malloc((TRI_SCENERY_MAX + 1) * sizeof *many);
+    for (int i = 0; i <= TRI_SCENERY_MAX; ++i) many[i] = good;
+    refused(many, TRI_SCENERY_MAX + 1, "1000");
+    free(many);
+}
+
+int main(void)
+{
+    test_no_item_leaves_the_tri_as_it_was();
+    test_items_reach_the_tri_at_their_nodes();
+    test_refusals();
+    return TEST_REPORT();
+}
