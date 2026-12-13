@@ -1,6 +1,6 @@
 #!/bin/sh
 # Clone, headless, as the author does it: the start screen's Clone... window makes a car from one of the game's, a track from an original's road, and a copy of a project of one's own, under the
-# name typed, and opens it; a car has nothing to start New from yet and "Whole track" cannot be chosen. Needs the player's game files (original/): skipped without them.
+# name typed, and opens it; New > Car (the empty car) is editor_empty_car.sh's, and "Whole track" cannot be chosen. Needs the player's game files (original/): skipped without them.
 # usage: editor_clone.sh EDITOR REPO
 . "$(dirname "$0")/editor_headless_common.sh"
 repo=$2

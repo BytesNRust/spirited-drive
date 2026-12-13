@@ -1,0 +1,13 @@
+# index	name_hex	label	type	block_size	width	height	misc0	misc1	misc2	misc3	file	tail_hex	pos
+0	2150414c	_PAL	34	0	256	3	256	0	0	0	0000__PAL.bin		0
+1	746f7076	topv	123	0	128	64	0	0	0	0	0001_topv.png		1
+2	66726e74	frnt	123	0	64	32	0	0	0	0	0002_frnt.png		2
+3	626f7474	bott	123	0	64	32	0	0	0	0	0003_bott.png		3
+4	63697263	circ	123	0	8	8	0	0	0	0	0004_circ.png		4
+5	73686164	shad	123	0	4	4	0	0	0	0	0005_shad.png		5
+6	21787878	_xxx	34	0	256	3	256	0	0	0	0006__xxx.bin		6
+7	74797231	tyr1	123	0	40	40	0	0	0	0	0007_tyr1.png		7
+8	74797232	tyr2	123	0	40	40	0	0	0	0	0008_tyr2.png		8
+9	74797233	tyr3	123	0	40	40	0	0	0	0	0009_tyr3.png		9
+10	74797234	tyr4	123	0	40	40	0	0	0	0	0010_tyr4.png		10
+11	72736964	rsid	123	0	264	128	0	0	0	0	0011_rsid.png		11

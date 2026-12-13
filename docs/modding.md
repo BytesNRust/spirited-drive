@@ -435,6 +435,8 @@ Three commands take you from "a car based on the Viper" to a zip the game instal
 
 A car made this way starts as a copy of a car of the CD, so the zip of `mod pack` holds files of your CD: keep it for yourself. To share a car, use the Studio's Deliver > Zip, whose zip leaves the CD's bytes out ([what the Studio's zips hold](modding/mod-format.md#what-the-studios-zips-hold)).
 
+A car of your own from nothing: **New > Car** in the Studio copies `data/empty_car` (a box on wheels, made by `tools/gen_empty_car.py`), which holds no byte of the CD.
+
 To race it before packing: `tnfs --mods mycar --drive TR1 --car my-car` in Restomod.
 
 To change the car, edit its files with `tnfs-studio unpack` and `tnfs-studio pack` (the textures as PNG, the specs and the PDN as text), then `validate` again. `pack` keeps the template's vertex, uv and polygon counts; a model of your own goes in with `car import` (Importing a model, below).

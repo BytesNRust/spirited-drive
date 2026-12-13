@@ -1,0 +1,18 @@
+This folder is a car for Spirited Drive: its sources. Edit them, then Build (Studio) or `tnfs-studio car build` makes the car.
+
+  mod.ini, card.png       the car's card: its name, its slot, its picture
+  model/near/bank/        the near model's textures: one PNG each (paint them, RGB or on the palette). They stay here, at the kit's top, for now
+  model/far/bank/         the far model's textures
+  specs/specs.tsv         the car's physics (optional)
+  specs/pdn.tsv           its body size and AI (optional)
+  art-source/             what you edit with other programs: masks/ (a PSD a texture) and mesh/ (the OBJs)
+  art-source/mesh/        near.obj and far.obj: open them in Blender and export back over them. Each has its .mtl, whose textures are
+                          ../../model/near/bank (far: ../../model/far/bank); that path is not tested in Blender 3.6, so if a texture
+                          does not show, point Blender at model/near/bank by hand
+  art-generated/          what Studio writes: do not edit it
+  art-generated/model/near/mesh/, art-generated/model/far/mesh/   the mesh tables the OBJ does not carry
+  art-generated/car_masks/   the colour masks, grey: frnt_mask.png goes over the texture model/near/bank/NNNN_frnt.png (same
+                          size); a _lo mask over model/far/bank
+  art-generated/dash_masks/  dash_mask.png (and dash_color.png), the same way
+  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)
+  build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.

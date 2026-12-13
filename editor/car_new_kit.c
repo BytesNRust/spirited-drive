@@ -13,6 +13,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -89,10 +90,35 @@ static int run_car_new(const char *cd, const char *port, const char *template_wo
     return refuse(why, cap, "car new", err.message);
 }
 
+/* the empty car: <port>/empty_car as it is, its card under the new id, name and stem */
+static int copy_empty(const char *port, const char *name, const char *id, const char *stem, const char *out, char *why, size_t cap)
+{
+    char from[PATH], card[PATH];
+    if (snprintf(from, sizeof from, "%s/empty_car", port) >= (int)sizeof from || snprintf(card, sizeof card, "%s/mod.ini", out) >= (int)sizeof card)
+        return refuse(why, cap, "the path is too long", out);
+    ExchangeError err = { { 0 } };
+    FileSet set = { 0 };
+    int ok = port[0] != '\0' && fsio_exists(from) && fsio_read_tree(from, &set, &err) && fsio_write_tree(out, &set, 0, &err);
+    fileset_free(&set);
+    if (!ok) return refuse(why, cap, "the empty car (data/empty_car) is not found in the game's data folder", err.message);
+    const char *const set_keys[][2] = { { "id", id }, { "name", name[0] != '\0' ? name : id }, { "stem", stem }, { "short_name", stem } };
+    for (size_t k = 0; ok && k < sizeof set_keys / sizeof *set_keys; ++k) {
+        size_t size = 0, len = 0;
+        char text[MOD_INI_MAX_SIZE + 1];
+        uint8_t *now = fsio_read_file(card, &size, &err);
+        ok = now != NULL && mod_ini_set((const char *)now, size, set_keys[k][0], set_keys[k][1], text, sizeof text, &len, NULL, why, cap) &&
+             fsio_write_atomic(card, (const uint8_t *)text, len, &err);
+        free(now);
+    }
+    if (!ok && why[0] == '\0') refuse(why, cap, "mod.ini", err.message);
+    return ok;
+}
+
 int car_new_kit(const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *name, const char *id, char *kit, size_t kit_cap, char *why, size_t why_cap)
 {
     why[0] = '\0';
-    if (car_template_model(template_word) < 0) return refuse(why, why_cap, "not one of the eight cars you drive", template_word);
+    const int empty = strcmp(template_word, CAR_NEW_EMPTY) == 0;
+    if (!empty && car_template_model(template_word) < 0) return refuse(why, why_cap, "not one of the eight cars you drive", template_word);
     if (!mod_ini_id_ok(id)) return refuse(why, why_cap, "the id may hold only a-z, 0-9 and '-' (not first)", "");
     char stem[MOD_INI_STEM_MAX + 1], piece[PATH], tmp[PATH];
     if (snprintf(kit, kit_cap, "%s/%s", cars_dir, id) >= (int)kit_cap || snprintf(piece, sizeof piece, "%s.piece", kit) >= (int)sizeof piece ||
@@ -100,8 +126,14 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
         return refuse(why, why_cap, "the path is too long", kit);
     struct stat st;
     if (lstat(kit, &st) == 0) return refuse(why, why_cap, id, "is already in the workspace's cars: choose another name or id");
-    if (cd[0] == '\0' || !fsio_exists(cd)) return refuse(why, why_cap, "the game's files are not found", "a cloned car is copied from one of its cars");
+    if (!empty && (cd[0] == '\0' || !fsio_exists(cd))) return refuse(why, why_cap, "the game's files are not found", "a cloned car is copied from one of its cars");
     if (!car_new_stem(cars_dir, id, stem, sizeof stem)) return refuse(why, why_cap, "no stem is free for", id);
+    if (empty) {
+        int made = copy_empty(port, name, id, stem, tmp, why, why_cap);
+        if (made && rename(tmp, kit) != 0) made = refuse(why, why_cap, "cannot make the kit", strerror(errno));
+        if (!made) fsio_remove_tree(tmp);
+        return made;
+    }
     ExchangeError err = { { 0 } };
     int ok = run_car_new(cd, port, template_word, name, id, stem, piece, why, why_cap);
     ok = ok && car_kit_from_piece(piece, tmp, &err);

@@ -1,0 +1,4 @@
+# key	value: tag is the bank's bytes 12..15, lead_hex the bytes between its directory and its first entry, size_word its bytes 4..7 (auto: its length)
+tag	57524150
+lead_hex	
+size_word	auto

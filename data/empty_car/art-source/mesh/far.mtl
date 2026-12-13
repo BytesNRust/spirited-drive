@@ -1,0 +1,12 @@
+newmtl t0_frnt
+Kd 1 1 1
+map_Kd ../../model/far/bank/0001_frnt.png
+
+newmtl t1_rear
+Kd 1 1 1
+map_Kd ../../model/far/bank/0002_rear.png
+
+newmtl t2_side
+Kd 1 1 1
+map_Kd ../../model/far/bank/0003_side.png
+

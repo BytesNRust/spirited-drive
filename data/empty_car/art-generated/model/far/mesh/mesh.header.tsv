@@ -1,0 +1,6 @@
+# ORIP header words
+# offset	name	type	value...
+0x008	unknown_08	u32	700
+0x014	unknown_14	u32	20
+0x02c	name	bytes	5f454d5054594c0000000000
+0x064	unknown_64	u32	0
