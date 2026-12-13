@@ -159,12 +159,15 @@ void race_splits_start(RaceState *race)
 {
     RaceSplits *s = &race->splits;
     for (int32_t i = 0; i < race->finish_cars; i++) clear_record(race, i);
+    /* port (dep59): the CD's rows are for its own tracks; an added one (16..79) takes even fifths of its lap */
+    const int added = race->track >= TRACK_PICK_ADDED_FIRST;
     const int64_t template_row = ((int64_t)race->track * 3 + race->track_variant) * CHECKPOINT_ROW;
     for (int lap = 0; lap < RACE_SPLITS / SPLITS_A_LAP; lap++)
         for (int k = 0; k < SPLITS_A_LAP; k++)
-            s->checkpoints[lap * SPLITS_A_LAP + k] = table_word(template_row + 4 * k) + lap * race->loop_nodes;
+            s->checkpoints[lap * SPLITS_A_LAP + k] = lap * race->loop_nodes +
+                (added ? (int32_t)((int64_t)race->loop_nodes * (k + 1) / SPLITS_A_LAP) : table_word(template_row + 4 * k));
     s->passed = 0;
-    if (race->race_type != 0 || race->port_reverse) {   /* port: a reversed track has no rival times */
+    if (race->race_type != 0 || race->port_reverse || added) {   /* port: a reversed or added track has no rival times */
         s->rival_passed = 0;
         memset(s->rival_ticks, 0, sizeof s->rival_ticks);
     } else {
