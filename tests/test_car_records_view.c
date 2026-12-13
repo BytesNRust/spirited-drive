@@ -62,6 +62,24 @@ static void test_rows_and_pages(void)
     free(v);
 }
 
+/* owner 2026-12-13: Lunar Springs is written as the other tracks, not all in capitals (the font's lower case is its small capitals) */
+static void test_lunar_springs_is_written_as_the_other_tracks(void)
+{
+    race_records_added_reset(), race_records_tracks_reset();
+    TrackList l;
+    track_list_build(&l, NULL, 1, TRACK_LIST_LUNAR_ON);
+    CarRecordsView *v = malloc(sizeof *v);
+    CHECK(v != NULL);
+    car_records_view_make(v, "f40", &l);
+    int found = 0;
+    for (int i = 0; i < v->count; i++) {
+        CHECK(strcmp(v->row[i].name, "LUNAR SPRINGS") != 0);
+        if (strcmp(v->row[i].name, "Lunar Springs") == 0) found = 1;
+    }
+    CHECK(found);
+    free(v);
+}
+
 static void test_pages_go_round(void)
 {
     CarRecordsView v;
@@ -129,6 +147,7 @@ static void test_the_tint_is_limited(void)
 int main(void)
 {
     test_rows_and_pages();
+    test_lunar_springs_is_written_as_the_other_tracks();
     test_pages_go_round();
     test_the_column_heads_always_have_their_shadow();
     test_the_tint_is_limited();
