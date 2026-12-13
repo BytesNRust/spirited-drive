@@ -378,6 +378,8 @@ static char *open_project(const char *dir, FileSet *piece, char *card, size_t ca
     return NULL;
 }
 
+static int has_dusk_art(const FileSet *piece, const char *ini);
+
 int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap)
 {
     why[0] = '\0';
@@ -391,6 +393,7 @@ int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap
         out->clamped = atoi(value);
         ini_get(ini, "ring_gap_m", value, sizeof value);
         out->ring_gap_m = (uint32_t)strtoul(value, NULL, 10);
+        out->dusk = has_dusk_art(&piece, ini);
     }
     free(ini);
     fileset_free(&piece);
@@ -430,6 +433,90 @@ int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, siz
     }
     free(ini);
     fileset_free(&pack);
+    fileset_free(&piece);
+    return ok;
+}
+
+/* `text` without the spaces at its ends into `out`; 0 when it holds a control character (a line break would be another key) or more than `max` bytes */
+static int card_line(const char *text, size_t max, char *out, size_t cap)
+{
+    for (const unsigned char *c = (const unsigned char *)text; *c != '\0'; ++c)
+        if (*c < 0x20) return 0;
+    while (*text == ' ') ++text;
+    size_t n = strlen(text);
+    while (n > 0 && text[n - 1] == ' ') --n;
+    if (n > max || n >= cap) return 0;
+    memcpy(out, text, n);
+    out[n] = '\0';
+    return 1;
+}
+
+/* `times` ("dusk,day") in the order dawn, day, dusk; 0 when it is empty, holds another word or one twice, or dawn or dusk with no dusk art */
+static int card_times(const char *times, int dusk, char *out, size_t cap)
+{
+    static const char *const WORDS[3] = { "dawn", "day", "dusk" };
+    int on[3] = { 0 };
+    for (const char *word = times;; word += strcspn(word, ",") + 1) {
+        const size_t len = strcspn(word, ",");
+        int i = 0;
+        while (i < 3 && (strlen(WORDS[i]) != len || strncmp(word, WORDS[i], len) != 0)) ++i;
+        if (i == 3 || on[i] || (i != 1 && !dusk)) return 0;
+        on[i] = 1;
+        if (word[len] == '\0') break;
+    }
+    size_t n = 0;
+    out[0] = '\0';
+    for (int i = 0; i < 3; ++i)
+        if (on[i]) n += (size_t)snprintf(out + n, cap - n, "%s%s", n > 0 ? "," : "", WORDS[i]);
+    return 1;
+}
+
+static int has_dusk_art(const FileSet *piece, const char *ini)
+{
+    char stem[TRACK_PIECE_STEM_MAX + 1], root[16], name[TRACK_PIECE_PATH];
+    ini_get(ini, "stem", stem, sizeof stem);
+    snprintf(root, sizeof root, "%s1", stem);
+    snprintf(name, sizeof name, TRACK_KIT_PARTS[TRACK_KIT_DUSK].piece, root);
+    return fileset_find(piece, name) != NULL;
+}
+
+/* project.ini's text with `key`'s line holding `value` (a line added when there is none), into `out`; 0 when it does not fit */
+static int ini_set(const char *ini, const char *key, const char *value, char *out, size_t cap)
+{
+    const size_t k = strlen(key);
+    size_t n = 0;
+    int found = 0;
+    for (const char *line = ini; *line != '\0';) {
+        const size_t len = strcspn(line, "\n"), step = len + (line[len] == '\n');
+        const int mine = strncmp(line, key, k) == 0 && line[k] == '=';
+        const int m = mine ? snprintf(out + n, cap - n, "%s=%s\n", key, value) : snprintf(out + n, cap - n, "%.*s\n", (int)len, line);
+        if (m < 0 || (size_t)m >= cap - n) return 0;
+        n += (size_t)m, found |= mine, line += step;
+    }
+    if (found) return 1;
+    const int m = snprintf(out + n, cap - n, "%s=%s\n", key, value);
+    return m >= 0 && (size_t)m < cap - n;
+}
+
+int aw6_project_save(const char *dir, const char *name, const char *description, const char *times, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    char title[MOD_INI_NAME_MAX + 1], text[MOD_INI_DESCRIPTION_MAX + 1], when[MOD_INI_TIMES_MAX + 1], card[MOD_INI_MAX_SIZE], path[PATH_CAP];
+    char a[2048], b[2048], c[2048];
+    if (!card_line(name, MOD_INI_NAME_MAX, title, sizeof title) || title[0] == '\0') return refuse(why, why_cap, "the name is empty, too long or has a line break", "");
+    if (!card_line(description, MOD_INI_DESCRIPTION_MAX, text, sizeof text)) return refuse(why, why_cap, "the description is too long or has a line break", "");
+    FileSet piece;
+    fileset_init(&piece);
+    ModInfo info;
+    char *ini = open_project(dir, &piece, card, sizeof card, &info, why, why_cap);
+    int ok = ini != NULL;
+    if (ok && !(ok = card_times(times, has_dusk_art(&piece, ini), when, sizeof when))) refuse(why, why_cap, "the times of day are some of dawn, day and dusk; dawn and dusk need dusk art", "");
+    if (ok && !(ok = ini_set(ini, "name", title, a, sizeof a) && ini_set(a, "description", text, b, sizeof b) && ini_set(b, "times", when, c, sizeof c)))
+        refuse(why, why_cap, "project.ini is too long", "");
+    if (ok) ok = make_card(c, &piece, card, sizeof card, &info, why, why_cap);
+    ExchangeError err = { { 0 } };
+    if (ok && !(ok = snprintf(path, sizeof path, "%s/project.ini", dir) < (int)sizeof path && fsio_write_atomic(path, (const uint8_t *)c, strlen(c), &err))) refuse(why, why_cap, err.message, "");
+    free(ini);
     fileset_free(&piece);
     return ok;
 }

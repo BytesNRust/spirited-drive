@@ -455,6 +455,7 @@ int app_modified(const App *a)
 {
     if (a->kind == APP_KIND_CAR) return car_edit_modified(&a->edit);
     if (a->kind == APP_KIND_LIGHT) return light_track_session_dirty(&a->light.session);
+    if (a->kind == APP_KIND_IMPORT) return a->aw6_edited;
     if (a->kind == APP_KIND_KIT) return app_light_here(a) && light_track_session_dirty(&a->light.session);   /* its other files are written by the picture editor */
     if (a->kind != APP_KIND_TRACK) return 0;
     return track_undo_modified(&a->track_undo, &a->project, &a->trace) || (app_light_here(a) && light_track_session_dirty(&a->light.session));
@@ -765,6 +766,7 @@ static int app_save_inner(App *a)
 {
     char why[APP_MSG];
     if (a->kind == APP_KIND_LIGHT) return app_light_save(a);
+    if (a->kind == APP_KIND_IMPORT) return a->aw6_edited ? app_import_save(a) : (set_status(a, "nothing to save"), 1);
     if (a->kind == APP_KIND_KIT) return app_modified(a) ? app_light_save(a) : (set_status(a, "nothing to save"), 1);
     if (a->kind == APP_KIND_TRACK && app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;
     if (a->kind == APP_KIND_CAR && a->car.masks_only) return set_status(a, "a masks project has no card to save: paint the masks in your picture editor, on the PNG files in car_masks/"), 0;
