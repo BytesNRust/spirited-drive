@@ -23,6 +23,16 @@ void SDLCALL zip_picked(void *, const char *const *files, int)
     SDL_strlcpy(g_picked, files[0], sizeof g_picked);
     SDL_SetAtomicInt(&g_picked_ready, 1);
 }
+
+SDL_AtomicInt g_game_ready;
+char g_game[PLAY_GAME_MAX];
+
+void SDLCALL game_picked(void *, const char *const *files, int)
+{
+    if (files == nullptr || files[0] == nullptr || SDL_GetAtomicInt(&g_game_ready)) return;
+    SDL_strlcpy(g_game, files[0], sizeof g_game);
+    SDL_SetAtomicInt(&g_game_ready, 1);
+}
 }
 
 int manager_window_open(const char *title, char *why, size_t why_cap)
@@ -62,6 +72,16 @@ void manager_window_pick_zip(void)
     SDL_ShowOpenFileDialog(zip_picked, nullptr, g_win, FILTERS, 1, nullptr, false);
 }
 
+void manager_window_pick_game(void)
+{
+#ifdef _WIN32
+    static const SDL_DialogFileFilter FILTERS[] = { { "Program", "exe" } };
+    SDL_ShowOpenFileDialog(game_picked, nullptr, g_win, FILTERS, 1, nullptr, false);
+#else
+    SDL_ShowOpenFileDialog(game_picked, nullptr, g_win, nullptr, 0, nullptr, false);
+#endif
+}
+
 void manager_window_drop(const char *path)
 {
     SDL_Event ev = {};
@@ -91,6 +111,10 @@ int manager_window_events(Manager *m)
     if (SDL_GetAtomicInt(&g_picked_ready)) {
         if (!m->installing) SDL_strlcpy(m->zip, g_picked, sizeof m->zip);
         SDL_SetAtomicInt(&g_picked_ready, 0);
+    }
+    if (SDL_GetAtomicInt(&g_game_ready)) {
+        SDL_strlcpy(m->picked_game, g_game, sizeof m->picked_game);
+        SDL_SetAtomicInt(&g_game_ready, 0);
     }
     return open;
 }

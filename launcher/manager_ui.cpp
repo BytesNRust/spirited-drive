@@ -50,6 +50,14 @@ void edition_combo(Manager *m)
     if (m->choice.mode != PLAY_RESTOMOD) why_disabled("Editions are Restomod's.");
 }
 
+void choose_game_button(Manager *m, const char *probe)
+{
+    ImGui::BeginDisabled(m->running != 0);
+    if (ImGui::Button("Choose the game...")) m->game_asked = 1;
+    ui_probe(probe);
+    ImGui::EndDisabled();
+}
+
 void play_bar(Manager *m)
 {
     static const char *const MODE_PROBES[PLAY_MODES] = { "mode_stock", "mode_restored", "mode_restomod" };
@@ -65,7 +73,11 @@ void play_bar(Manager *m)
     if (ImGui::Button(m->running ? "Running" : "Play")) m->play_asked = 1;
     ui_probe("play");
     ImGui::EndDisabled();
-    if (no_game) why_disabled("The game was not found. Start the Manager with --game.");
+    if (no_game) {
+        why_disabled("The game was not found.");
+        ImGui::SameLine();
+        choose_game_button(m, "choose_game");
+    }
     if (m->message[0] != '\0') ImGui::TextWrapped("%s", m->message);
     ImGui::Separator();
 }
@@ -209,6 +221,7 @@ void page(Manager *m)
     } else if (m->page == PAGE_SETTINGS) {
         path_line("Player folder: ", m->player_folder);
         path_line("Game: ", m->game);
+        choose_game_button(m, "settings_choose_game");
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {

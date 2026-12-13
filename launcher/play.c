@@ -13,6 +13,7 @@ void play_choice_load(const char *player, PlayChoice *c)
 {
     c->mode = PLAY_RESTOMOD;
     c->edition[0] = '\0';
+    c->game[0] = '\0';
     char path[PATH_MAX_LEN];
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
     char *const text = (char *)SDL_LoadFile(path, NULL);
@@ -24,6 +25,8 @@ void play_choice_load(const char *player, PlayChoice *c)
                 if (SDL_strcmp(line + 5, MODE_KEY[m]) == 0) c->mode = m;
         } else if (SDL_strncmp(line, "edition=", 8) == 0 && edition_id_ok(line + 8)) {
             SDL_strlcpy(c->edition, line + 8, sizeof c->edition);
+        } else if (SDL_strncmp(line, "game=", 5) == 0) {
+            SDL_strlcpy(c->game, line + 5, sizeof c->game);
         }
     }
     SDL_free(text);
@@ -31,10 +34,10 @@ void play_choice_load(const char *player, PlayChoice *c)
 
 int play_choice_save(const char *player, const PlayChoice *c)
 {
-    char path[PATH_MAX_LEN], text[64 + EDITION_ID_MAX];
+    char path[PATH_MAX_LEN], text[64 + EDITION_ID_MAX + PLAY_GAME_MAX];
     SDL_CreateDirectory(player);
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
-    const int n = SDL_snprintf(text, sizeof text, "mode=%s\nedition=%s\n", play_mode_key(c->mode), c->edition);
+    const int n = SDL_snprintf(text, sizeof text, "mode=%s\nedition=%s\ngame=%s\n", play_mode_key(c->mode), c->edition, c->game);
     return SDL_SaveFile(path, text, (size_t)n);
 }
 

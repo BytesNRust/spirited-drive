@@ -31,11 +31,13 @@ static void test_choice(void)
     CHECK(strcmp(c.edition, "") == 0);
     c.mode = PLAY_STOCK;
     snprintf(c.edition, sizeof c.edition, "alpha");
+    snprintf(c.game, sizeof c.game, "/games/a b=c/tnfs");
     CHECK(play_choice_save(player, &c));
     PlayChoice read;
     play_choice_load(player, &read);
     CHECK_EQ_INT(read.mode, PLAY_STOCK);
     CHECK(strcmp(read.edition, "alpha") == 0);
+    CHECK(strcmp(read.game, "/games/a b=c/tnfs") == 0);
     write_file("not there yet/manager.ini", "mode=sport\nedition=../x\n");
     play_choice_load(player, &read);
     CHECK_EQ_INT(read.mode, PLAY_RESTOMOD);
@@ -76,7 +78,7 @@ static void check_args(const PlayChoice *c, const char *user, const char *expect
 
 static void test_args(void)
 {
-    PlayChoice c = { PLAY_STOCK, "alpha" };
+    PlayChoice c = { PLAY_STOCK, "alpha", "" };
     check_args(&c, NULL, "game|--mode|stock");
     c.mode = PLAY_RESTORED;
     check_args(&c, "p q", "game|--user|p q|--mode|restored");
@@ -91,7 +93,7 @@ static void test_run(const char *self)
     char out[600];
     snprintf(out, sizeof out, "%s", in_base("stub out"));
     CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_OUT", out, true));
-    const PlayChoice c = { PLAY_RESTOMOD, "alpha" };
+    const PlayChoice c = { PLAY_RESTOMOD, "alpha", "" };
     const char *args[PLAY_ARGS_MAX];
     play_args(self, "a folder", &c, args);
     PlayRun run = { 0 };

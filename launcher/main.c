@@ -3,12 +3,13 @@
  *
  *   tnfs-launcher [--user DIR] [--game PROGRAM]
  *
- * --user is the player folder, as in the game; --game the game's program (by default the tnfs beside the Manager, else where an installed game is).
+ * --user is the player folder, as in the game; --game the game's program (by default the one chosen with Choose the game, else the tnfs beside the
+ * Manager, else where an installed game is).
  * For the tests, with no display: [--frames N] [--click WIDGET]... [--type TEXT]... [--shot FILE.png]. The clicks and the texts typed are sent as a mouse's and a
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
  * "row: id|version|state|used=N|backups=N" line per mod of the Installed page (and "why: id: ..." for one that cannot be read).
- * A --click of "drop:FILE" drops FILE on the window, one of
+ * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -74,11 +75,16 @@ static int is_file(const char *path, void *ctx)
     return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE;
 }
 
-static void game_program(const Options *o, char *out, size_t cap)
+/* --game, else the program the player chose while it is there, else the one beside the Manager, else where an installed game is */
+static void game_program(const Options *o, const char *chosen, char *out, size_t cap)
 {
     out[0] = '\0';
     if (o->game != NULL) {
         snprintf(out, cap, "%s", o->game);
+        return;
+    }
+    if (chosen[0] != '\0' && is_file(chosen, NULL)) {
+        snprintf(out, cap, "%s", chosen);
         return;
     }
     const char *const base = SDL_GetBasePath();
@@ -240,6 +246,29 @@ static void play_step(Manager *m, PlayRun *run, const char *user)
     }
 }
 
+/* the Choose the game buttons: the file dialog, then what was picked there (an app folder gives its program), kept for the next start */
+static void game_step(Manager *m, char *game, size_t cap, int scripted)
+{
+    if (m->game_asked) {
+        m->game_asked = 0;
+        if (!scripted) manager_window_pick_game();
+    }
+    if (m->picked_game[0] == '\0') return;
+    char program[PLAY_GAME_MAX];
+    if (!game_find_program_of(m->picked_game, program, sizeof program)) SDL_strlcpy(program, m->picked_game, sizeof program);
+    if (is_file(program, NULL) && strlen(program) < cap) {
+        SDL_strlcpy(game, program, cap);
+        SDL_strlcpy(m->choice.game, program, sizeof m->choice.game);
+        play_choice_save(m->player_folder, &m->choice);
+        m->message[0] = '\0';
+        printf("game chosen: %s\n", game);
+    } else {
+        SDL_snprintf(m->message, sizeof m->message, "That is not the game's program: %s", m->picked_game);
+        printf("game not chosen: %s\n", m->picked_game);
+    }
+    m->picked_game[0] = '\0';
+}
+
 int main(int argc, char **argv)
 {
     Options o = { 0 };
@@ -250,9 +279,6 @@ int main(int argc, char **argv)
     }
     char player[PATH_CAP], game[PATH_CAP];
     player_folder(&o, player, sizeof player);
-    game_program(&o, game, sizeof game);
-    printf("player folder: %s\n", player);
-    printf("game: %s\n", game[0] != '\0' ? game : "not found");
 
     if (player[0] != '\0') platform_set_user_dir(player);
     static EditionsModel model;
@@ -269,6 +295,9 @@ int main(int argc, char **argv)
     m.game = game;
     m.model = &model;
     play_choice_load(player, &m.choice);
+    game_program(&o, m.choice.game, game, sizeof game);
+    printf("player folder: %s\n", player);
+    printf("game: %s\n", game[0] != '\0' ? game : "not found");
     editions_read(&m);
     PlayRun run = { 0 };
     static InstallJob job;
@@ -285,6 +314,7 @@ int main(int argc, char **argv)
     for (int frame = 0; manager_window_events(&m); frame++) {
         const ManagerPage before = m.page;
         manager_window_frame(&m);
+        game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user);
         if (model.revision != listed) listed = model.revision, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
@@ -310,6 +340,9 @@ int main(int argc, char **argv)
             SDL_Delay(1);
         } else if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
             manager_window_type(o.clicks[click]);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(o.clicks[click], "pick:", 5) == 0) {
+            SDL_strlcpy(m.picked_game, o.clicks[click] + 5, sizeof m.picked_game);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && !m.installing && strncmp(o.clicks[click], "drop:", 5) == 0) {
             manager_window_drop(o.clicks[click] + 5);

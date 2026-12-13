@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager's Play bar, headless: the mode and the edition are chosen with clicks, Play starts the game (a script that keeps its
-# arguments) with them, the choice is there the next time, an edition that is gone gives the standard one, and a game that fails says so.
+# arguments) with them, the choice is there the next time, an edition that is gone gives the standard one, a game that fails says so, and
+# a game not found can be chosen.
 # usage: manager_play.sh <tnfs-launcher>
 set -eu
 manager=$1
@@ -62,4 +63,24 @@ game="$work/no such game"
 run play
 grep -q '^game not started: .' "$work/out" || fail "a game that cannot start went unsaid"
 [ -z "$got" ] || fail "something was started"
+
+# with no game found, Choose the game asks for its program ("pick:PATH" answers the dialog); it is kept for the next start
+game="$work/chosen game"
+stub 0
+m() { rm -f "$work/args"; "$manager" --user "$work/player" --frames 3 "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
+m --game "" --click choose_game --click "pick:$game" --click play
+has "game: not found"
+has "game chosen: $game"
+[ -f "$work/args" ] || fail "Play did not start the chosen game"
+m --click page_settings
+has "game: $game"
+# Settings chooses another; an app folder gives the program inside it, and what is no file changes nothing
+mkdir -p "$work/Spirited Drive.app/Contents/MacOS"
+: > "$work/Spirited Drive.app/Contents/MacOS/tnfs"
+m --click page_settings --click settings_choose_game --click "pick:$work/Spirited Drive.app"
+has "game chosen: $work/Spirited Drive.app/Contents/MacOS/tnfs"
+m --click page_settings --click settings_choose_game --click "pick:$work/nothing here"
+has "game not chosen: $work/nothing here"
+m
+has "game: $work/Spirited Drive.app/Contents/MacOS/tnfs"
 echo "ok"
