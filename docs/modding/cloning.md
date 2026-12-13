@@ -1,0 +1,29 @@
+# Cloning a car or a track
+
+A clone is a new car or track, with its own id and name, that appears in the game **beside** the one it was made from. The original is not changed. (To change one of the game's own so that yours replaces it, use **Retouch an original...** instead.)
+
+In Spirited Drive Studio: **Clone...** on the main menu. `studio/origin.ini` in the new folder records what it was made from.
+
+## What you can clone
+
+| Choice | What you get | What you change in it |
+|---|---|---|
+| Car > Originals | a car kit from one of the game's eight cars: its model, specs, textures, masks and card; the dash is the original's, and the engine sound starts as the original's | the car's steps: model (also **Import a model...** for another shape), textures, specs, sound, card |
+| Track > Originals > **Road only, Studio art** | a track that follows the CD track's bends, hills, width and banking, to a few centimetres, with Studio's own scenery and textures. The longest tracks (more than 599 segments) cannot be made this way | the road and the card, in Studio |
+| Track > Originals > **Whole track** | a [track kit](track-layout.md#a-track-kit) with its road, scenery, pictures, light and masks: all three stages of Alpine, City or Coastal, or the one ring of a circuit (TR1 to TR7) as stage 1 | the pictures and tables, as files in the stage folders |
+| My projects | a copy of one of your own car kits or tracks under a new name and id | as the project you copied |
+
+A clone of a game car needs your copy of the CD. So does a clone of a game track.
+
+## Racing a track clone
+
+A whole clone of a point-to-point track says `traits_from=alpine`, `city` or `coastal` in its `mod.ini`, so it races as the track it came from: that track's traffic and police, its verges stage by stage and City's third stage's half-side models. You can write the same line in the card of any added stage track ([modding.md](../modding.md)); without it the track has no traffic. A circuit clone takes no `traits_from`: its card says `kind=circuit` and the laps (`laps=`) the CD races it with.
+
+## What goes in the zip
+
+| Clone | Zip to share | What is in it |
+|---|---|---|
+| A car kit, or a whole track | **Deliver > Zip**: `build/<id>-<version>.zip` (format 2) | the files you made, and for each CD file either its name and hash, or a patch with only your changes. No file of the CD |
+| Road only, Studio art | **Deliver > Zip**: `build/<id>.zip` | the track as Studio built it, with Studio's art and no file of the CD |
+
+`build/<id>.zip` of a car kit or a whole track is for Install and Drive on your own machine: it holds bytes of your CD, so do not share it. The player who installs a format 2 zip needs their own copy of the CD. Details: [what the Studio's zips hold](mod-format.md#what-the-studios-zips-hold).
