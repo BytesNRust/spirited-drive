@@ -79,7 +79,7 @@ void originals_tab(App *a)
                 : whole              ? "A new track that is a copy of this one, all of it."
                                      : "A new track that follows this CD track's road.");
     if (w->type != WIZARD_TRACK) return;
-    if (ImGui::RadioButton("Road only, Studio art", !whole)) w->whole = 0;
+    if (ImGui::RadioButton("Trace only, Studio art", !whole)) w->whole = 0;
     ui_probe("wizard_road_only");
     ImGui::SameLine();
     help_marker("The CD track's bends, hills, width and banking, to a few centimetres. Its scenery, terrain and textures are Studio's own generic ones, and the CD's light and masks stay with "

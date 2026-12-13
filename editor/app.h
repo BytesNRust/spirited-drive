@@ -13,6 +13,7 @@
 #include "psd_stale.h"
 #include "original_track.h"
 #include "kit_art.h"
+#include "kit_plan.h"
 #include "track_masks.h"
 #include "night_view.h"
 #include "car_export.h"
@@ -180,6 +181,8 @@ typedef struct {
         int w, h;
         unsigned serial;         /* one more for each new picture, so that the window makes its texture again */
     } kart;
+    KitPlan *kit_plan;           /* a whole track's plan view (kit_plan.h), made when the Card is first drawn; NULL until then */
+    View kit_view;               /* its own view: the track editor's is `view` */
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
@@ -723,6 +726,8 @@ int app_import_save(App *a);   /* the card and times as the panel shows them, in
 int app_kit_build(App *a);
 /* The pictures of the open whole track. show: scans bank `part` of stage `stage` (once, until another is shown or one is put back); 0 with the reason in the status.
  * pick: decodes picture `i` of it. revert: the picked one as the kit was made. open: asks main.c to open its file (a->open_file). */
+/* The open whole track's plan of stage `stage` (1..) into a->kit_plan, the view fitted to it. 0 with why in the status. */
+int app_kit_plan_show(App *a, int stage);
 int app_kit_art_show(App *a, int stage, int part);
 int app_kit_art_pick(App *a, int i);
 void app_kit_art_reread(App *a);   /* reads the bank on show again and picks the same picture */

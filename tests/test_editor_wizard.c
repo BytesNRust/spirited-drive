@@ -30,7 +30,7 @@ int main(void)
 
     /* a whole track: one of the three point-to-point tracks, all its stages */
     wizard_start(&w, WIZARD_CLONE, WIZARD_TRACK, 9);
-    CHECK(!w.whole, "Road only is offered first");
+    CHECK(!w.whole, "Trace only is offered first");
     w.whole = 1;
     w.track = 2;
     c = wizard_create(&w);

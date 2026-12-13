@@ -9,8 +9,8 @@ In Spirited Drive Studio: **Clone...** on the main menu. `studio/origin.ini` in 
 | Choice | What you get | What you change in it |
 |---|---|---|
 | Car > Originals | a car kit from one of the game's eight cars: its model, specs, textures, masks and card; the dash is the original's, and the engine sound starts as the original's | the car's steps: model (also **Import a model...** for another shape), textures, specs, sound, card |
-| Track > Originals > **Road only, Studio art** | a track that follows the CD track's bends, hills, width and banking, to a few centimetres, with Studio's own scenery and textures. The longest tracks (more than 599 segments) cannot be made this way | the road and the card, in Studio |
-| Track > Originals > **Whole track** | a [track kit](track-layout.md#a-track-kit) with its road, scenery, pictures, light and masks: all three stages of Alpine, City or Coastal, or the one ring of a circuit (TR1 to TR7) as stage 1 | the pictures and tables, as files in the stage folders |
+| Track > Originals > **Trace only, Studio art** | a track that follows the CD track's bends, hills, width and banking, to a few centimetres, with Studio's own scenery and textures. The longest tracks (more than 599 segments) cannot be made this way | the road and the card, in Studio |
+| Track > Originals > **Whole track** | a [track kit](track-layout.md#a-track-kit) with its road, scenery, pictures, light and masks: all three stages of Alpine, City or Coastal, or the one ring of a circuit (TR1 to TR7) as stage 1 | the pictures and tables, as files in the stage folders. Its **Card** shows each stage's road, terrain outline and scenery in a plan (read only: drag to move, wheel to zoom) |
 | My projects | a copy of one of your own car kits or tracks under a new name and id | as the project you copied |
 
 A clone of a game car needs your copy of the CD. So does a clone of a game track.
@@ -24,6 +24,6 @@ A whole clone of a point-to-point track says `traits_from=alpine`, `city` or `co
 | Clone | Zip to share | What is in it |
 |---|---|---|
 | A car kit, or a whole track | **Deliver > Zip**: `build/<id>-<version>.zip` (format 2) | the files you made, and for each CD file either its name and hash, or a patch with only your changes. No file of the CD |
-| Road only, Studio art | **Deliver > Zip**: `build/<id>.zip` | the track as Studio built it, with Studio's art and no file of the CD |
+| Trace only, Studio art | **Deliver > Zip**: `build/<id>.zip` | the track as Studio built it, with Studio's art and no file of the CD |
 
 `build/<id>.zip` of a car kit or a whole track is for Install and Drive on your own machine: it holds bytes of your CD, so do not share it. The player who installs a format 2 zip needs their own copy of the CD. Details: [what the Studio's zips hold](mod-format.md#what-the-studios-zips-hold).

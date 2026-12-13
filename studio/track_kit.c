@@ -274,6 +274,19 @@ static int kit_card(const char *kit, ModInfo *info, TrackPieceSpec *spec, FileSe
     return ok;
 }
 
+int track_kit_road(const char *kit, int stage, uint8_t **tri, size_t *size, ExchangeError *err)
+{
+    FileSet out;
+    fileset_init(&out);
+    int ok = build_part(kit, &TRACK_KIT_PARTS[0], "X", stage, &out, err) && out.count == 1;   /* "X": the name it would take in the piece */
+    if (ok) {
+        *tri = out.file[0].data, *size = out.file[0].size;
+        out.file[0].data = NULL;
+    }
+    fileset_free(&out);
+    return ok;
+}
+
 int track_kit_build_dir(const char *kit, ExchangeError *err)
 {
     ModInfo info;
