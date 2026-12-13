@@ -379,6 +379,7 @@ enum { DARK_AS_IS = 0, DARK_AS_UNLIT = 1, DARK_AS_UNLIT_NO_BEAM = 2 };
 
 static float time_mean = 1.0f;
 void track_node_light_set_time_mean(float mean) { time_mean = mean; }
+float track_node_light_time_mean(void) { return time_mean; }
 
 static uint8_t light_at_dark_as(const TrackNodeLight *light, uint32_t node, int point, const double *xz, int mode)
 {
