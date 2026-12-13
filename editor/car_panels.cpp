@@ -5,6 +5,7 @@
 #include "physics_popup.h"
 #include "path_elide.h"
 #include "sheet_ui.h"
+#include "sound_listen.h"
 #include "ui_probe.h"
 
 #include "imgui.h"
@@ -417,16 +418,30 @@ void word_row(App *a, int field, const char *none, const char *const *words, int
     ImGui::TableSetColumnIndex(1);
     const char *now = a->edit.now.value[field];
     ImGui::PushID(field);
-    ImGui::SetNextItemWidth(-FLT_MIN);
+    const bool sound = field == CE_SOUND_FROM;   // its row also has «Listen»
+    ImGui::SetNextItemWidth(sound ? -(ImGui::CalcTextSize("Listen").x + 2 * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x) : -FLT_MIN);
     if (bad != nullptr) ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.45f, 0.10f, 0.10f, 1.0f));
     if (ImGui::BeginCombo("##w", now[0] != '\0' ? now : none)) {
         if (none != nullptr && ImGui::Selectable(none, now[0] == '\0')) car_edit_set(&a->edit, field, "");
-        for (int i = 0; i < word_count; ++i)
+        for (int i = 0; i < word_count; ++i) {
             if (ImGui::Selectable(words[i], strcmp(now, words[i]) == 0)) car_edit_set(&a->edit, field, words[i]);
+            if (!sound) continue;
+            char probe[24];
+            snprintf(probe, sizeof probe, "sound_from_%s", words[i]);
+            ui_probe(probe);
+            if (strcmp(now, words[i]) == 0) ImGui::SetItemDefaultFocus();
+        }
         ImGui::EndCombo();
     }
-    if (field == CE_SOUND_FROM) ui_probe("sound_from_box");
+    if (sound) ui_probe("sound_from_box");
     if (bad != nullptr) ImGui::PopStyleColor();
+    if (sound) {
+        ImGui::SameLine();
+        ImGui::BeginDisabled(now[0] == '\0' || bad != nullptr || !a->cd_found);
+        if (ImGui::Button("Listen")) sound_listen_start(a, now);
+        ui_probe("listen_engine");
+        ImGui::EndDisabled();
+    }
     ImGui::PopID();
     if (bad != nullptr) problem_text(bad->text);
 }

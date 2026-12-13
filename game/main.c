@@ -29,6 +29,7 @@
 #include "game/frontend/boot_screen.h"
 #include "game/frontend/frontend.h"
 #include "game/frontend/join_glue.h"
+#include "game/viewer/engine_audition.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/net_address_saved.h"
@@ -112,6 +113,7 @@ typedef struct {
     int mode;              /* --mode: 1 + the profile (port_profile.h), 0 not given; this run alone */
     const char *edition;   /* --edition ID: Restomod with this edition, this run alone */
     int check_no_cd;         /* --check-mod --no-cd: against the table of the CD's files, for the catalogue's intake */
+    const char *engine_sound, *wav;   /* --engine-sound WORD --wav OUT.wav (engine_audition.h) */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
@@ -121,8 +123,9 @@ typedef struct {
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
               "       %s [--data DIR] --movie FILE.TGV\n" \
               "       %s [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
+              "       %s [--data DIR] --engine-sound WORD --wav OUT.wav\n" \
               "       %s --update-check | --help\n"
-#define USAGE_NAMES(program) program, program, program, program, program, program, program
+#define USAGE_NAMES(program) program, program, program, program, program, program, program, program
 
 /* returns 0 for a caller that goes on */
 static int bad_usage(const char *program)
@@ -134,7 +137,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0 };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -167,6 +170,10 @@ static int parse_args(int argc, char **argv, Options *opt)
         } else if (strcmp(argv[i], "--check-mod") == 0 && has_value) {
             if (strcmp(argv[i + 1], "--no-cd") == 0 && i + 2 < argc) opt->check_no_cd = 1, ++i;
             opt->check_mod = argv[++i];
+        } else if (strcmp(argv[i], "--engine-sound") == 0 && has_value) {
+            opt->engine_sound = argv[++i];
+        } else if (strcmp(argv[i], "--wav") == 0 && has_value) {
+            opt->wav = argv[++i];
         } else if (strcmp(argv[i], "--uninstall") == 0 && has_value) {
             opt->uninstall = argv[++i];
         } else if (strcmp(argv[i], "--mods-list") == 0) {
@@ -548,7 +555,7 @@ int main(int argc, char **argv)
     port_settings_set_display_probe(platform_desktop_size);   /* the profiles' widescreen is the display's own shape */
     set_stats_sender();
     platform_set_user_dir(opt.user);   /* port: before the log opens in it */
-    port_log_set_command_run(opt.update_check || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list);   /* no window: the game's runs stay as they are */
+    port_log_set_command_run(opt.update_check || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list || opt.engine_sound != NULL);   /* no window: the game's runs stay as they are */
     platform_open_log(opt.mods);   /* before anything can stop the run: the report of a run with no game data is in spirited-drive.log too */
     if (opt.mods != NULL && opt.user == NULL) {   /* port: a run with --mods but no --user writes to the player's own folder (settings, records, log): say which, so a test run does not surprise */
         char user[1200];
@@ -563,6 +570,16 @@ int main(int argc, char **argv)
         if (opt.check_mod != NULL) return opt.check_no_cd ? mod_commands_check_no_cd(opt.check_mod) : mod_commands_check(opt.check_mod);
         return opt.install != NULL ? mod_commands_install(opt.install) : opt.uninstall != NULL ? mod_commands_uninstall(opt.uninstall)
                                                                                                 : mod_commands_list();
+    }
+    if (opt.engine_sound != NULL) {   /* port: what Studio's Listen plays: the CD's banks mixed to a WAV, no window nor device */
+        char copy[1024], cd[1200];
+        int has_copy = 0;
+        if (opt.wav == NULL) return bad_usage(argv[0]);
+        if (find_data_root(&opt, copy, sizeof copy, &has_copy, cd, sizeof cd) == DATA_ROOT_NEEDS_SETUP) {
+            fprintf(stderr, "no game data: give --data DIR\n");
+            return EXIT_FAILURE;
+        }
+        return engine_audition_run(cd, opt.engine_sound, opt.wav);
     }
     if (opt.edition != NULL && !edition_is_there(opt.edition)) return EXIT_FAILURE;   /* before any data is read or asked for */
     {   /* port: the pictures made from the CD's art are kept in <user folder>/cache/ (art_cache.h) */

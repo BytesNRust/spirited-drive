@@ -281,4 +281,7 @@ void race_music_by_idle(const RaceMusicOps *ops, int16_t music, int32_t idle);
 void race_music_menu_pick(const RaceMusicOps *ops, int16_t music, int16_t *small, int32_t port_menu_song);
 void race_music_menu_by_idle(const RaceMusicOps *ops, int16_t music, int32_t idle, int32_t port_menu_song);
 
+/* port (Studio's Listen): the engine's voices (race_sound_start_voices) at `revs` (0..0x7f) with the throttle half down, heard from the driver's seat */
+void race_sound_audition(RaceState *race, int32_t revs);
+
 #endif

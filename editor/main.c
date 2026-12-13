@@ -30,6 +30,7 @@
 #include "steps.h"
 #include "ui.h"
 #include "window_fit.h"
+#include "sound_listen.h"
 
 #include <SDL3/SDL.h>
 
@@ -852,6 +853,7 @@ static int run(App *a, const Options *o)
         }
         uint64_t t = perf_begin();
         app_car_build_poll(a);
+        sound_listen_poll(a);
         app_install_poll(a);
         app_psd_poll(a);
         perf_end(PERF_POLL, t), t = perf_begin();
