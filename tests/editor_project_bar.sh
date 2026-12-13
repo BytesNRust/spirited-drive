@@ -14,7 +14,7 @@ grep -q "^ui tip: save: Nothing to save" "$work/log" || fail "Save greyed with n
 
 "$editor" "$work/p" --user "$work/u2" --window 1280x800 --frames 2 --steps ui-click:deliver,ui-rect:track_build,ui-tip:track_install >"$work/log" 2>&1 \
     || fail "Deliver does not open with Zip and Install for testing: $(cat "$work/log")"
-grep -q "^ui tip: track_install: Build first" "$work/log" || fail "Install for testing greyed with no reason: $(grep '^ui tip' "$work/log")"
+grep -q "^ui tip: track_install: Zip first" "$work/log" || fail "Install for testing greyed with no reason: $(grep '^ui tip' "$work/log")"
 
 # Zip is recorded for the Library (Packed)
 "$editor" "$work/p" --user "$work/u3" --window 1280x800 --frames 4 --steps ui-click:deliver,ui-click:track_build >"$work/log" 2>&1 || fail "Deliver > Zip: $(cat "$work/log")"

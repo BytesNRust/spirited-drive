@@ -80,7 +80,7 @@ tip() { sed -n "${1}p" "$work/tips"; }
 n=0
 for want in "points_insert: Select a point first" "points_remove: Select a point first" "points_insert: none" "points_remove: none" \
     "mirror_lr: Select a run of points without gaps" "mirror_fb: Select a run of points without gaps" "reverse: Select a run of points without gaps" \
-    "mirror_lr: none" "mirror_fb: none" "reverse: none" "track_install: Build first" "track_install: none" "track_build: none"; do
+    "mirror_lr: none" "mirror_fb: none" "reverse: none" "track_install: Zip first" "track_install: none" "track_build: none"; do
     n=$((n + 1))
     case "$(tip $n)" in "$want"*) ;; *) fail "ui-tip $n: wanted '$want', got '$(tip $n)'" ;; esac
 done

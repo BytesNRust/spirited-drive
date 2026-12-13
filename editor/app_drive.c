@@ -139,7 +139,7 @@ static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap
         snprintf(zip, zip_cap, "%s", a->zip), snprintf(id, id_cap, "%s", a->kit_info.id);
         return 1;
     }
-    if (!last_zip(dir, zip, zip_cap, id, id_cap)) return snprintf(a->status, sizeof a->status, "drive: %s has no build yet: open it and Build first", name), 0;
+    if (!last_zip(dir, zip, zip_cap, id, id_cap)) return snprintf(a->status, sizeof a->status, "drive: %s has no zip yet: open it and make one (Deliver > Zip)", name), 0;
     return 1;
 }
 
