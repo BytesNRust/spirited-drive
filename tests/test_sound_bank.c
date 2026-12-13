@@ -120,8 +120,29 @@ static void test_rate_past_the_buffer(void)
     for (int i = 0; i < 4; i++) (void)sound_mix_frames(&driver.mixer, out, 512);
 }
 
+/* port (piece 2): a car's own engine loop takes a registered sound's samples, whole and looped */
+static void test_own_loop(void)
+{
+    const SoundSample *s = registered(one_sound(2, 2, 2, -1, 1000, 40, 900, 4000));
+    CHECK(s != NULL);
+    static const uint8_t pcm[804] = { 0 };
+    const WavInfo info = { 11025, 8, 1, 800 };
+    CHECK(sound_bank_own_loop(&driver, 2, pcm, &info) == NULL);   /* no bank registered sound 2 */
+    CHECK(sound_bank_own_loop(&driver, 1, pcm, &info) == &bank);
+    CHECK(s->data == pcm);
+    CHECK_EQ_INT((int)s->rate, 11025);
+    CHECK_EQ_INT((int)s->sample_size, 1);
+    CHECK_EQ_INT((int)s->channels, 1);
+    CHECK_EQ_INT((int)s->compression, 0);
+    CHECK_EQ_INT((int)s->frames, 800);
+    CHECK_EQ_INT((int)s->loop_start, 0);
+    CHECK_EQ_INT((int)s->loop_frames, 800);
+    CHECK_EQ_INT((int)s->type, -1);   /* the channel it plays on stays the bank's */
+}
+
 int main(void)
 {
+    test_own_loop();
     test_rate_past_the_buffer();
     test_looped_block_cut();
     test_type_past_channels();

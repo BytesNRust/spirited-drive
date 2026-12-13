@@ -207,6 +207,8 @@ void race_sound_load_banks(RaceState *race, void (*load)(void *user, const char 
     if (other >= 0 && other < 12) load(user, opponent_banks[other]);
     load(user, track_traits_of(race->track, race->track_variant).sound_water ? "COLLSWMT.BNK" : "COLLSWWT.BNK");
     load(user, "NFS_FMmb.bnk");
+    if (race->sounds.engine_own != NULL)   /* port (piece 2): before any voice takes the bank's samples */
+        race->sounds.engine_own(race->sounds.user, race->entries[race_slot(race->player)].car, race->entries[race->player == 0 ? 1 : 0].car);
     race_sound_start_voices(race);
 }
 

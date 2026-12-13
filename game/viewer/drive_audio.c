@@ -10,6 +10,9 @@
 #include "game/audio/sound_queue.h"
 #include "game/audio/splash.h"
 #include "game/audio/thunder.h"
+#include "formats/car_piece.h"
+#include "formats/engine_wav.h"
+#include "game/race/car_registry.h"
 #include "game/audio/wet_roll.h"
 #include "game/sys/data_path.h"
 #include "game/race/race_music.h"
@@ -39,6 +42,9 @@ static SoundDriver driver;
 static SoundBank banks[RACE_SOUND_BANKS];
 static uint8_t *files[RACE_SOUND_BANKS];
 static size_t file_sizes[RACE_SOUND_BANKS];
+enum { OWN_SAMPLES = 2 };   /* port (piece 2): a bank holds at most an engine's two sounds of a car's own */
+static uint8_t *own[RACE_SOUND_BANKS][OWN_SAMPLES];
+static size_t own_sizes[RACE_SOUND_BANKS][OWN_SAMPLES];
 static const char *root;
 static int open_;
 static int mixing;           /* the driver set up: the device's thread mixes it */
@@ -471,6 +477,59 @@ void drive_audio_refresh_race(RaceState *race)
     race->unknown_52b30e = (int16_t)open_;
 }
 
+static uint8_t *read_engine(const char *dir, const char *name, WavInfo *info)
+{
+    char path[CAR_PIECE_DIR_MAX + 32];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    size_t size = 0;
+    uint8_t *file = platform_read_file(path, &size), *pcm = NULL;
+    if (file == NULL) return NULL;
+    const char *why = engine_wav_read(file, size, info, &pcm);
+    platform_free_file(file);
+    if (why != NULL) port_log("drive_audio: %s not used: %s\n", name, why);
+    return why == NULL ? pcm : NULL;
+}
+
+/* sound `number` made to play `pcm`, which its bank keeps from here on (freed here when no bank has the sound) */
+static void own_sound(int32_t number, uint8_t *pcm, const WavInfo *info)
+{
+    lock();
+    const SoundBank *bank = sound_bank_own_loop(&driver, number, pcm, info);
+    int kept = 0;
+    for (int i = 0; bank != NULL && i < RACE_SOUND_BANKS; i++)
+        for (int k = 0; bank == &banks[i] && !kept && k < OWN_SAMPLES; k++)
+            if (own[i][k] == NULL)
+                own[i][k] = pcm, own_sizes[i][k] = info->frames * (size_t)info->bits / 8 * (size_t)info->channels + ENGINE_WAV_PAD, kept = 1;
+    unlock();
+    if (!kept) free(pcm);
+}
+
+int drive_audio_engine_own(const char *dir, int rival)
+{
+    static const int32_t SOUNDS[2][OWN_SAMPLES] = { { 1, 2 }, { 0x43, 0x45 } };   /* the followed car's off and under load; the others' */
+    for (int k = 0; k < OWN_SAMPLES; k++) {
+        WavInfo info;
+        uint8_t *pcm = NULL;
+        if (!rival && k == 0) pcm = read_engine(dir, CAR_PIECE_ENGINE_OFF_WAV, &info);
+        if (pcm == NULL) pcm = read_engine(dir, CAR_PIECE_ENGINE_WAV, &info);
+        if (pcm == NULL) return 0;   /* engine.wav is the one that must be there */
+        own_sound(SOUNDS[rival != 0][k], pcm, &info);
+    }
+    return 1;
+}
+
+/* RaceSounds.engine_own: the added cars of a race that bring their own engine */
+static void engine_own(void *user, int32_t car, int32_t rival)
+{
+    (void)user;
+    const int32_t cars[2] = { car, rival };
+    for (int i = 0; i < 2; i++) {
+        const CarPiece *p = car_registry_piece(cars[i]);
+        if (p != NULL && p->dir[0] != '\0' && drive_audio_engine_own(p->dir, i))
+            port_log("drive_audio: %s's own engine (%s)\n", p->id, i ? "rival" : "player");
+    }
+}
+
 int drive_audio_open(RaceState *race, const char *data_root)
 {
     drive_audio_device_open(data_root);
@@ -481,6 +540,7 @@ int drive_audio_open(RaceState *race, const char *data_root)
     race->sounds.voice_pan = voice_pan;
     race->sounds.voice_stopped = voice_stopped;
     race->sounds.voice_stop = voice_stop;
+    race->sounds.engine_own = engine_own;
     return open_;
 }
 
@@ -538,8 +598,13 @@ static void bank_free(void *ctx, uint32_t file)
     const uint8_t *from = files[file], *to = from != NULL ? from + file_sizes[file] : NULL;
     for (uint32_t k = 0; from != NULL && k < SOUND_VOICES; k++) {
         const MixVoice *v = driver.mixer.voice[k];
-        if (v != NULL && v->on && v->data >= from && v->data < to) sound_voice_stop(&driver.mixer, k);
+        if (v == NULL || !v->on) continue;
+        int on_it = v->data >= from && v->data < to;
+        for (int i = 0; i < OWN_SAMPLES; i++)   /* port (piece 2): or on a loop of the car's own */
+            on_it = on_it || (own[file][i] != NULL && v->data >= own[file][i] && v->data < own[file][i] + own_sizes[file][i]);
+        if (on_it) sound_voice_stop(&driver.mixer, k);
     }
+    for (int i = 0; i < OWN_SAMPLES; i++) free(own[file][i]), own[file][i] = NULL, own_sizes[file][i] = 0;
     free(files[file]);
     files[file] = NULL, file_sizes[file] = 0;
     unlock();
@@ -625,6 +690,7 @@ int drive_audio_offline_open(RaceState *race, const char *data_root, const char 
     race->sounds.voice_pan = voice_pan;
     race->sounds.voice_stopped = voice_stopped;
     race->sounds.voice_stop = voice_stop;
+    race->sounds.engine_own = engine_own;
     return 1;
 }
 

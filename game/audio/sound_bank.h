@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "formats/wav.h"
 #include "game/audio/sound_driver.h"
 
 enum {
@@ -46,5 +47,9 @@ int32_t sound_bank_register(SoundDriver *d, SoundBank *bank, const uint8_t *file
  * cleared from the registry (whichever bank holds it now) and the entry
  * emptied: 0. */
 int32_t sound_bank_unregister(SoundDriver *d, int32_t slot);
+
+/* port (piece 2): the registered sound `number` made to play `pcm`, all of it in a loop (`info`'s; engine_wav_read's samples, with its
+ * zero bytes after), its record and channel kept. `pcm` must outlive the bank. The bank that holds the sound, NULL when none does */
+const SoundBank *sound_bank_own_loop(SoundDriver *d, int32_t number, const uint8_t *pcm, const WavInfo *info);
 
 #endif

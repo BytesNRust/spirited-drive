@@ -34,7 +34,7 @@ handle the installed ones. None of them opens a window or needs the game data, a
     tnfs --check-mod FILE.zip    says whether --install would take it, installing nothing
     tnfs --check-mod --no-cd FILE.zip    the same as far as it goes with no CD (modding/mod-format.md, "Checking with no CD")
     tnfs --mods-format          the mod formats this game reads, "MIN MAX": see [the mod format](modding/mod-format.md)
-    tnfs --engine-sound WORD --wav OUT.wav
+    tnfs --engine-sound WORD [--engine-own DIR] --wav OUT.wav
                                 the engine a car with sound_from=WORD has, at three revs, as a WAV made from your CD's files (--data DIR
                                 names the CD's folder); Studio's Listen
 
@@ -387,6 +387,8 @@ In Restomod a mod can add a car beside the twelve of the original game: a folder
 | `dash_from` | the original car whose cockpit it shows | optional, the same words; without it the car has no cockpit view, and the view key and the race's start go to the first view behind the car |
 | `abs`, `traction` | whether the car has ABS and traction control: `yes` or `no` each | optional; without one the car has what its PBS says (the words at 0x334 and 0x338, positive = has it). The game applies it in memory when the car loads, the PBS file is never changed; the Options and Car Setup menus offer the assist only where the car has it (`n/a` otherwise) and the race gives it only then. Any other value is refused by `tnfs-studio validate`; `car new` writes both, taken from the car it is made from |
 
+**Its own engine** (optional). Two WAV files beside `mod.ini` replace the sound of `sound_from`'s engine: `engine.wav`, the engine under load, and `engine_off.wav`, the engine off the throttle. Without `engine_off.wav`, `engine.wav` plays for both; `engine_off.wav` alone is refused. Each is a loop (its end runs into its start) recorded at mid revs: the game pitches it up and down with the revs. PCM WAV, 8 or 16 bits, mono or stereo, 8000 to 48000 Hz, 0.05 to 10 seconds. When the car is your rival, its `engine.wav` plays. `sound_from` is still required: the other sounds (gears, horn, crashes) stay that car's. To hear it without racing: `tnfs --engine-sound WORD --engine-own DIR --wav OUT.wav`, with `DIR` the piece's folder.
+
 `ai_from` is gone: a car with it is refused, with a line saying to use `ai_level` instead. An added car's brake lamps are always the standard red, whatever its `sound_from`.
 
 The car is checked before it may race, with the same checks `tnfs-studio` uses: the three files are there (in any case), each passes the original executable's limits, and the specs can run a race (the PBS checksum, a power above 0, `unknown_320` and `force_scale` not 0, and 1 to 58 torque points). One line in `spirited-drive.log` says what happened to each car piece: `car piece: my-car is car 16`, or `car piece: my-car refused: <why>`. A refused car, or one asked for in Stock or Restored, stops `--drive` with `--drive: no car my-car`; nothing else changes.
@@ -423,7 +425,7 @@ The labels of the General and Mechanical tiles are drawn in the menus' small fac
 
 `validate` and the game check the skins as they check the rest (`PIECE.SKIN`, `PIECE.PICTURE`): every file a texture the bank has, of its size; a mask a PNG no larger than 1024 a side; up to 256 files a skin.
 
-**What it does not do yet:** the added cars are not in the grid of a single race or a tournament, and Best Times does not show their tables; a car brings no engine sound, cockpit or dash paint of its own (`dash_from` borrows a stock car's cockpit); the original gallery's Previous and Next do not reach them.
+**What it does not do yet:** the added cars are not in the grid of a single race or a tournament, and Best Times does not show their tables; a car brings no gear sound, cockpit or dash paint of its own (`dash_from` borrows a stock car's cockpit); the original gallery's Previous and Next do not reach them.
 
 ### tnfs-studio at a glance
 
