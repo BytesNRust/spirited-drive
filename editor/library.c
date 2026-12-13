@@ -4,7 +4,9 @@
 #define _DEFAULT_SOURCE
 #include "library.h"
 #include "aw6_import.h"
+#include "car_export_kit.h"
 #include "track_kit_project.h"
+#include "tweak.h"
 
 #include "drive_state.h"
 
@@ -192,13 +194,36 @@ void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int
         struct stat want, have;
         if (stat(recent[i], &want) != 0) continue;
         for (int j = placed; j < n; ++j) {
-            if (stat(rows[j].dir, &have) != 0 || have.st_dev != want.st_dev || have.st_ino != want.st_ino) continue;   /* the same folder, however it is spelled */
+            const int own = stat(rows[j].dir, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino;   /* the same folder, however it is spelled */
+            const int its_copy = rows[j].edits[0] != '\0' && stat(rows[j].edits, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino;
+            if (!own && !its_copy) continue;
             const LibraryRow row = rows[j];
             memmove(&rows[placed + 1], &rows[placed], (size_t)(j - placed) * sizeof *rows);
             rows[placed++] = row;
             break;
         }
     }
+}
+
+/* the tweak that the working copy `id` under cars/ belongs to: the folder of one of the game's cars names it; "" otherwise */
+static void car_tweak(const char *id, char *tweak, size_t cap)
+{
+    tweak[0] = '\0';
+    for (int i = 0; car_export_car(i) != NULL; ++i) {
+        char kit[LIBRARY_NAME];
+        car_export_kit_folder(i, kit, sizeof kit);
+        if (strcmp(kit, id) == 0) tweak_id(car_export_car(i)->folder, tweak, cap);
+    }
+}
+
+/* 1 for the folders Studio works in while it makes a kit; a failed or interrupted run can leave one behind */
+static int passing(const char *id)
+{
+    static const char *const suffix[] = { ".piece", ".project", ".making", ".exporting" };
+    const size_t n = strlen(id);
+    for (size_t i = 0; i < sizeof suffix / sizeof suffix[0]; ++i)
+        if (n >= strlen(suffix[i]) && strcmp(id + n - strlen(suffix[i]), suffix[i]) == 0) return 1;
+    return 0;
 }
 
 /* the row of `dir` under <workspace>/<group>; 0 when it is no project */
@@ -211,21 +236,57 @@ static int make_row(const char *dir, const char *id, int group, LibraryRow *r)
         if (!exists(dir, "mod.ini")) return 0;
         r->origin = LIBRARY_ORIGIN_RETOUCH;
         r->kind = exists(dir, "track_light") || exists(dir, "track_masks") ? LIBRARY_KIND_TRACK : LIBRARY_KIND_CAR;
-    } else if (group == 0) {   /* cars/: a kit is always made from one of the game's cars, so a copy of an original */
+    } else if (group == 0) {   /* cars/: studio/origin.ini says how a kit was made; one without it is New */
         if (!exists(dir, "mod.ini")) return 0;
         r->kind = LIBRARY_KIND_CAR;
-        r->origin = LIBRARY_ORIGIN_CLONE;
+        char origin[16];
+        card_value(dir, "studio/origin.ini", "origin", origin, sizeof origin);
+        r->origin = strcmp(origin, "clone") == 0 ? LIBRARY_ORIGIN_CLONE : LIBRARY_ORIGIN_NEW;
+        r->copy = strcmp(origin, "retouch") == 0;
+        /* Studio 0.16 and older wrote origin=clone, or nothing, for a Retouch: the car's tweak beside it tells (fold_copies) */
+        car_tweak(id, r->edits, sizeof r->edits);
     } else {   /* tracks/: one made from an original's road says so in studio/origin.ini */
         if (!exists(dir, "project.ini") && !exists(dir, "original.ini") && !track_kit_present(dir)) return 0;
         r->kind = LIBRARY_KIND_TRACK;
         char origin[16];
         card_value(dir, "studio/origin.ini", "origin", origin, sizeof origin);
         r->origin = strcmp(origin, "clone") == 0 ? LIBRARY_ORIGIN_CLONE : aw6_project_present(dir) ? LIBRARY_ORIGIN_IMPORTED : LIBRARY_ORIGIN_NEW;
+        if (r->origin == LIBRARY_ORIGIN_NEW && exists(dir, "original.ini")) {   /* the copy a Retouch of an original track works in */
+            tweak_id(id, r->edits, sizeof r->edits);
+            r->copy = 1;
+        }
     }
     card_value(dir, "mod.ini", "name", r->name, sizeof r->name);
     if (r->name[0] == '\0') snprintf(r->name, sizeof r->name, "%s", id);
     r->state = library_state(dir);
     return 1;
+}
+
+/* A working copy (`edits` holds the id of its tweak until here) is part of that tweak's row: the row is given the folder and the copy's goes.
+ * Without the tweak's row, a folder that says it is a Retouch's (`copy`) shows as one, and any other stays what it is. Returns how many rows are left. */
+static int fold_copies(LibraryRow *rows, int n)
+{
+    int kept = 0;
+    for (int i = 0; i < n; ++i) {
+        LibraryRow *r = &rows[i], *of = NULL;
+        if (r->origin != LIBRARY_ORIGIN_RETOUCH && r->edits[0] != '\0')
+            for (int j = 0; j < n && of == NULL; ++j)
+                if (rows[j].origin == LIBRARY_ORIGIN_RETOUCH && !rows[j].copy && strcmp(rows[j].id, r->edits) == 0) of = &rows[j];
+        if (of != NULL) {
+            snprintf(of->edits, sizeof of->edits, "%s", r->dir);
+            r->origin = -1;   /* goes, once no later copy needs the rows in place */
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        LibraryRow *r = &rows[i];
+        if (r->origin < 0) continue;
+        if (r->origin != LIBRARY_ORIGIN_RETOUCH) {
+            r->edits[0] = '\0';
+            if (r->copy) r->origin = LIBRARY_ORIGIN_RETOUCH;
+        }
+        rows[kept++] = *r;
+    }
+    return kept;
 }
 
 int library_scan(const char *workspace, LibraryRow *rows, int cap)
@@ -240,12 +301,13 @@ int library_scan(const char *workspace, LibraryRow *rows, int cap)
         for (struct dirent *e; (e = readdir(d)) != NULL && n < cap;) {
             char dir[LIBRARY_PATH];
             struct stat st;
-            if (e->d_name[0] == '.' || snprintf(dir, sizeof dir, "%s/%s", base, e->d_name) >= (int)sizeof dir) continue;
+            if (e->d_name[0] == '.' || passing(e->d_name) || snprintf(dir, sizeof dir, "%s/%s", base, e->d_name) >= (int)sizeof dir) continue;
             if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
             if (make_row(dir, e->d_name, g, &rows[n])) ++n;
         }
         closedir(d);
     }
+    n = fold_copies(rows, n);
     qsort(rows, (size_t)n, sizeof *rows, by_order);
     return n;
 }

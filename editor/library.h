@@ -1,6 +1,6 @@
 /* The Library's data (Studio M2, notes/studio-m2-plan-2026-12-12.md): one row per project of the workspace (cars/, tracks/, tweaks/): its kind, name, origin and state, read from the
  * project's own files without opening it. Pure C; no window, no format change. Origin (glossary): Retouch = a tweak of an original (replaces it), Clone = a copy of an original that
- * sits beside it (a car made from one of the eight, a track made from an original's road, which studio/origin.ini says), Imported = a track made from another program's (project.ini source=aw6), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
+ * sits beside it (a car or a track whose studio/origin.ini says origin=clone), Imported = a track made from another program's (project.ini source=aw6), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
  * changed since: <project>/studio/check.ini, Studio's own file, never in the zip), Tested (drive_state.h's state.ini holds the hash of the zip in build/),
  * Packed (check.ini holds the hash of the zip last made to share, still there and newer than every file of the project). */
 #ifndef TNFS_EDITOR_LIBRARY_H
@@ -20,10 +20,12 @@ typedef struct {
     char id[LIBRARY_NAME];     /* the folder's name */
     char name[LIBRARY_NAME];   /* the card's name= when it has one, else the id */
     char dir[LIBRARY_PATH];    /* the project's folder */
+    char edits[LIBRARY_PATH];  /* a Retouch's working copy (cars/<kit>, tracks/<STEM>), "" when there is none */
+    int copy;                  /* 1: this row is a working copy whose tweak is not there: a Retouch, opened by its folder */
 } LibraryRow;
 
 /* The projects of <workspace>/cars, /tracks and /tweaks, sorted by kind then name without regard to case; at most `cap`. A folder that is none (no mod.ini, project.ini nor original.ini) is left
- * out. Returns how many. */
+ * out, and so are Studio's passing folders (*.piece, *.project, *.making, *.exporting). A Retouch's working copy is part of the tweak's row (`edits`) while that tweak is there. Returns how many. */
 int library_scan(const char *workspace, LibraryRow *rows, int cap);
 
 /* Puts the rows of the recently opened projects first, in the order of `recent` (their folders, the last opened first); the others keep theirs. */

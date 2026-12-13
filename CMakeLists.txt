@@ -1236,6 +1236,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_library PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_library PRIVATE editor tests)
     target_compile_options(test_editor_library PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_library_retouch tests/test_editor_library_retouch.c)   # the Library and a Retouch: one row for the tweak and its working copy
+    target_link_libraries(test_editor_library_retouch PRIVATE tnfs_editor_core)
+    target_include_directories(test_editor_library_retouch PRIVATE editor studio tests)
+    target_compile_options(test_editor_library_retouch PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_trash tests/test_editor_trash.c)   # a Library Delete: into the system trash, never removed
     target_link_libraries(test_editor_trash PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_trash PRIVATE editor tests)
@@ -1671,6 +1675,7 @@ if(NOT EMSCRIPTEN)
     add_test(NAME editor_project_steps COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_project_steps.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the project bar under the menu bar: Undo and Redo with their reasons, the Deliver menu
     add_test(NAME editor_scenery_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_scenery_window.sh $<TARGET_FILE:tnfs-track-editor>)   # the window's path of the objects beside the road
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
+        add_test(NAME editor_library_retouch_ui COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_retouch.sh $<TARGET_FILE:tnfs-track-editor>)   # one row for a Retouch and its working copy
         add_test(NAME editor_start_menu COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_start_menu.sh $<TARGET_FILE:tnfs-track-editor>)   # a start with no project shows the main menu, never the last project
         add_test(NAME editor_animated_panels COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_animated_panels.sh ${CMAKE_SOURCE_DIR})   # a panel drawn from the clock is named in app_animating
         add_test(NAME editor_selection COMMAND test_editor_selection)
@@ -1683,6 +1688,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_format2 COMMAND test_editor_format2)
         add_test(NAME track_kit_circuit_lib COMMAND test_track_kit_circuit)
         add_test(NAME editor_library COMMAND test_editor_library)
+        add_test(NAME editor_library_retouch COMMAND test_editor_library_retouch)
         add_test(NAME editor_trash COMMAND test_editor_trash)
         add_test(NAME editor_wizard COMMAND test_editor_wizard)
         add_test(NAME editor_import_wizard COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_wizard.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_editor_aw6_import> ${CMAKE_SOURCE_DIR})   # Import on My projects, over a synthetic disc and CD
@@ -1746,6 +1752,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_clone PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_library_open_retouch COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_open_retouch.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_library_open_retouch PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_kit_folders COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_folders.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
+        set_tests_properties(editor_kit_folders PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_clone_circuit COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_clone_circuit.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_clone_circuit PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_track_kit_circuit COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_kit_circuit.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/data)
