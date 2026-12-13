@@ -174,7 +174,7 @@ void scenery_panel(App *a, SDL_Renderer *ren)
             if (ImGui::Checkbox("Place by clicking", &place)) a->scenery_place = place;
             ui_probe("scenery_place");
             ImGui::SameLine();
-            help_marker("A click on the plan places the picture below at the nearest road point, as far to the side as you click. A click on an object chooses it. Side m is from the middle of the road, + to the right.");
+            help_marker("A click on the plan places the picture below at the nearest road point, as far to the side as you click. A click on an object chooses it, a drag moves it. Side m is from the middle of the road, + to the right.");
             ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
             picture_combo(ren, a, "##new", &a->scenery_picture);
             ui_probe("scenery_picture");

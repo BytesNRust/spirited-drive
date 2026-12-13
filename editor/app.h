@@ -451,6 +451,7 @@ void app_mask_close(App *a);
  * the chosen picture at that node and side; 0 when neither. The art's pictures are read once an art. */
 int app_scenery_click(App *a, double x, double z, double reach_m);
 int app_scenery_copy(App *a, int index);
+int app_scenery_move(App *a, int index, double x, double z);   /* to the road point nearest (x, z), as far to the side; 0 and unmoved when too far */
 void app_scenery_remove(App *a, int index);
 const struct TrackTexSet *app_scenery_art(App *a);   /* NULL when the art does not read */
 int app_scenery_pictures(App *a);                    /* the art's picture count, 0 without art */

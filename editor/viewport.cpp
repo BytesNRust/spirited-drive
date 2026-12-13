@@ -292,6 +292,7 @@ void handle_mouse(App *a, const ImVec2 &origin)
     static int collapse = -1;   // a plain click on a point of a larger set: the set becomes that point when the button is let go without a drag
     static double grab_x, grab_z;   // where the point was from the mouse when it was taken: the points keep that distance, they do not jump
     static bool panning;   // the left button went down with Option held: its drag pans, it takes no point and draws no box
+    static int object = -1;   // the object the left button took (or just placed), -1 when none; grab_x, grab_z are then its place from the mouse
     const ImGuiIO &io = ImGui::GetIO();
     const double mx = io.MousePos.x - origin.x, my = io.MousePos.y - origin.y;
     // Option held (the rectangle, not the item's hover: a key press makes the window take the pointer for a keyboard's until it moves)
@@ -300,7 +301,12 @@ void handle_mouse(App *a, const ImVec2 &origin)
     } else if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && placing(*a)) {
         double x, z;
         view_to_world(&a->view, mx, my, &x, &z);
-        app_scenery_click(a, x, z, SCENERY_PICK_PX / a->view.scale);
+        object = app_scenery_click(a, x, z, SCENERY_PICK_PX / a->view.scale) ? a->scenery_sel : -1;
+        if (object >= 0) {
+            double ox, oz;
+            scenery_position(a->nodes, a->node_count, &a->trace.scenery[object], &ox, &oz);
+            grab_x = ox - x, grab_z = oz - z;
+        }
         collapse = dragged = -1, g_box.on = false;
     } else if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
         const int pick = view_pick(&a->view, a->trace.points, a->trace.count, mx, my, INTERACT_PICK_REACH);
@@ -323,7 +329,12 @@ void handle_mouse(App *a, const ImVec2 &origin)
         panning = false;
         if (g_box.on) end_box(a, mx, my);
         if (collapse >= 0 && collapse < a->trace.count) app_sel_click(a, collapse, SEL_ONE);
-        collapse = dragged = -1;
+        collapse = dragged = object = -1;
+    }
+    if (object >= 0 && object < a->trace.scenery_count && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {   // a click that does not move leaves it
+        double x, z;
+        view_to_world(&a->view, mx, my, &x, &z);
+        app_scenery_move(a, object, x + grab_x, z + grab_z);
     }
     if (dragged >= a->trace.count || (dragged >= 0 && !sel_has(&a->sel, dragged))) dragged = -1;   // the point is gone or no longer selected
     if (dragged >= 0 && io.MouseDelta.x * io.MouseDelta.x + io.MouseDelta.y * io.MouseDelta.y > 0) {
