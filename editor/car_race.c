@@ -22,7 +22,9 @@
 
 #define CAR_PAINT_DIGITS 12   /* the game's CAR_PAINT_SLOTS (game/sys/port_extras.h): Studio links no game header */
 
+#ifndef environ   /* MinGW's is a macro of <stdlib.h> */
 extern char **environ;
+#endif
 
 static const RaceTrack TRACKS[] = {
     { "CY1", "City 1", 1 }, { "CY2", "City 2", 1 }, { "CY3", "City 3", 1 },

@@ -244,7 +244,7 @@ jobs:
         run: |
           cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=ON -DTNFS_LAUNCHER=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           set -o pipefail
-          cmake --build build/studio --target tnfs-track-editor 2>&1 | tee build-studio.log
+          cmake --build build/studio --target tnfs-track-editor -- -k 0 2>&1 | tee build-studio.log   # -k 0: every error of a run, not the first
           if grep 'warning:' build-studio.log | sort -u | grep .; then
             echo "the Studio build has compiler warnings" >&2
             exit 1

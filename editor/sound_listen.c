@@ -8,7 +8,9 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#ifndef environ   /* MinGW's is a macro of <stdlib.h> */
 extern char **environ;
+#endif
 
 static ProcRun run;
 static char wav[APP_PATH + 64], name[16];

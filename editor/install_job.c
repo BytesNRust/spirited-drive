@@ -7,7 +7,9 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#ifndef environ   /* MinGW's is a macro of <stdlib.h> */
 extern char **environ;
+#endif
 
 void install_job_init(InstallJob *job)
 {
