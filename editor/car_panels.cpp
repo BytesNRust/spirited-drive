@@ -168,7 +168,7 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     ImGui::EndPopup();
 }
 
-// the four ways to start a project (design §3): Retouch, Clone and New open the one wizard (wizard_popup.cpp); Import comes later
+// the four ways to start a project (design §3): Retouch, Clone and New open the one wizard (wizard_popup.cpp); Import has its own (import_popup.cpp)
 static void origin_buttons(App *a)
 {
     if (ImGui::Button("Retouch an original...")) {
@@ -187,10 +187,9 @@ static void origin_buttons(App *a)
     if (ImGui::Button("New...")) app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);
     ui_probe("origin_new");
     ImGui::SameLine();
-    ImGui::BeginDisabled();
-    ImGui::Button("Import...");
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: a car or a track from another game's files");
+    if (ImGui::Button("Import...")) a->import_tracks = 1;
+    ui_probe("origin_import");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Tracks from your own copy of Action Ware 6 (Settings > Sources)");
     ImGui::SameLine(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Settings").x);
     if (ImGui::SmallButton("Settings")) a->settings_dialog = 1;
     ui_probe("library_settings");
@@ -198,7 +197,7 @@ static void origin_buttons(App *a)
 
 static void library_view(App *a, SDL_Renderer *ren, float total)
 {
-    if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0) library_refresh(a);   // the screen was away (a project was open) or the workspace changed
+    if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
     g_library_seen = ImGui::GetFrameCount();
     ImGui::SeparatorText("My projects");
     if (a->workspace[0] == '\0') {

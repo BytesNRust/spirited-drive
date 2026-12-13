@@ -1,0 +1,24 @@
+#!/bin/sh
+# Import on My projects, as the player uses it: without an Action Ware 6 folder it says where to choose one; with it, the list, two rows ticked,
+# the report and the two projects in the workspace. Over a synthetic disc and CD.
+# usage: editor_import_wizard.sh EDITOR MAKER REPO
+. "$(dirname "$0")/editor_headless_common.sh"
+maker=$2
+repo=$3
+export TNFS_STUDIO_PREFS="$work/prefs"
+ws="$work/ws"
+mkdir -p "$ws" "$work/prefs" "$work/art"
+"$maker" --tree "$work" "$repo" || { echo "FAIL: no synthetic disc" >&2; exit 1; }
+cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here
+run() { HOME="$work/home" "$editor" --workspace "$ws" --game "$work/no-game" --user "$work/u" --cd "$work/cd" --port-data "$work/port" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+
+run "ui-click:origin_import,patience:10,ui-click:import_settings,patience:30,ui-click:settings_close" || fail "without a folder the window offers Settings: $(tail -3 "$work/log")"
+run "ui-click:origin_import,patience:10,ui-click:import_close" || fail "without a folder: $(tail -3 "$work/log")"
+# the rows are the scan's, by folder: tracks1/t01, tracks2/t02, t03 (no CD track), t04 (no base)
+run "source:aw6:aw6,ui-click:origin_import,patience:30,ui-click:import_row_0,ui-click:import_row_1,ui-click:import_go,patience:60,status,ui-click:import_close,patience:10,ui-click:library_row_pine-run,status" || fail "the import: $(tail -5 "$work/log")"
+grep -q "2 tracks imported" "$work/log" || fail "the status bar says what came in: $(grep -i track "$work/log" | tail -3)"
+[ -f "$ws/tracks/pine-run/project.ini" ] || fail "no project of the stage: $(ls "$ws/tracks" 2>&1)"
+[ "$(ls "$ws/tracks" | wc -l | tr -d ' ')" = 2 ] || fail "two projects expected: $(ls "$ws/tracks")"
+
+[ "$failures" = 0 ] && echo "editor_import_wizard: ok"
+[ "$failures" = 0 ]

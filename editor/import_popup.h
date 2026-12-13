@@ -1,0 +1,17 @@
+/* Import on My projects: the tracks of the player's Action Ware 6 folder (Settings > Sources), the ones ticked made into projects (aw6_list.h). */
+#ifndef TNFS_EDITOR_IMPORT_POPUP_H
+#define TNFS_EDITOR_IMPORT_POPUP_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "app.h"
+
+#ifdef __cplusplus
+}
+#endif
+
+void import_popup(App *a);
+
+#endif

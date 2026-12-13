@@ -19,6 +19,7 @@ extern "C" {
 #include "interact.h"
 }
 #include "help_marker.h"
+#include "import_popup.h"
 #include "wizard_popup.h"
 #include "perf.h"
 #include "physics_popup.h"
@@ -808,6 +809,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     zip_dialog(a);
     catalogue_panel(a);
     wizard_popup(a);
+    import_popup(a);
     physics_popup(a);
     settings_popup(a);
     open_error_popup(a);
