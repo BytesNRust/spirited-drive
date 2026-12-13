@@ -34,12 +34,12 @@ void package_items(App *a, bool track)
         if (track) app_track_zip(a);
         else app_zip_ask(a);   // a car's zip holds files made from the CD's: the table of them comes first
     }
-    const char *install_why = track ? (a->zip[0] == '\0' ? "Build first: Install puts the package Build makes in the game's player folder."
+    const char *install_why = track ? (a->zip[0] == '\0' ? "Zip first (Deliver > Zip): Install puts that zip in the game's player folder."
                                        : app_install_busy(a) ? "The game is already installing a package."
                                        : car_race_busy(&a->race) ? "A drive is running: Install waits for it to end." : nullptr)
                                     : (app_car_building(a) || app_install_busy(a)) ? (app_install_busy(a) ? "The game is installing the package" : "The car is being built") : nullptr;
     if (deliver_item("Install for testing", track ? "track_install" : "install", install_why == nullptr, install_why,
-                     track ? nullptr : "Install the last build in the game (Build first)"))
+                     track ? nullptr : "Install the last zip in the game (Zip first)"))
         app_install(a);
 }
 
