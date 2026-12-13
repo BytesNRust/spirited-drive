@@ -663,9 +663,9 @@ int main(int argc, char **argv)
         char root[16];
         if (!resolve_drive_track(opt.drive, &pick)) return EXIT_FAILURE;
         const TrackPiece *const piece = track_registry_is_added(pick) ? track_registry_piece(pick) : NULL;
-        if (piece != NULL) {   /* port (dep59 step 5, T4): an added track's first stage, as its root is loaded, with the piece's traits for the race */
-            snprintf(root, sizeof root, "%s1", piece->stem);
-            const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge, piece->spec.traits_from };
+        if (piece != NULL) {   /* port (dep59 step 5, T4): an added track's stage (the first, or TNFS_DRIVE_STAGE's), as its root is loaded, with the piece's traits for the race */
+            snprintf(root, sizeof root, "%s%d", piece->stem, drive_stage(piece) + 1);
+            const TrackPieceFields fields = track_piece_fields(&piece->spec);
             track_traits_race_set(root, pick, &fields);
         }
         ok = track_viewer_drive(opt.data_root, piece != NULL ? root : opt.drive, opt.car, opt.racers, opt.race_type, opt.entry, opt.screenshot);

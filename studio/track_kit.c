@@ -130,8 +130,10 @@ static int add_card(const Args *a, const char *stem, const char *from, const cha
     char last[32];   /* a stage races as its track, a circuit says its laps */
     if (track_kit_is_circuit(from)) snprintf(last, sizeof last, "laps=%s", track_kit_circuit_short(from) ? "short" : "long");
     else snprintf(last, sizeof last, "traits_from=%s", traits);
-    const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=%d\nroad=asphalt\nedge=grass\ntimes=%s\n%s\n",
-                           a->id, name, stem, track_kit_is_circuit(from) ? "circuit" : "stage", stages, dusk ? "dawn,day,dusk" : "day", last);
+    char looks[4] = "";
+    for (int i = 0; i < 3 && from[i] != '\0'; ++i) looks[i] = (char)tolower((unsigned char)from[i]);
+    const int n = snprintf(card, sizeof card, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=%d\nroad=asphalt\nedge=grass\ntimes=%s\n%s\nlooks_like=%s\n",
+                           a->id, name, stem, track_kit_is_circuit(from) ? "circuit" : "stage", stages, dusk ? "dawn,day,dusk" : "day", last, looks);
     if (n < 0 || (size_t)n >= sizeof card) { exchange_fail(err, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE); return 0; }
     ModInfo info;
     if (!mod_ini_parse((const uint8_t *)card, (size_t)n, &info, why, sizeof why)) { exchange_fail(err, "mod.ini: %s", why); return 0; }

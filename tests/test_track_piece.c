@@ -66,6 +66,26 @@ static void test_spec_defaults_and_values(void)
     report_free(&r);
 }
 
+/* looks_like=: the CD track a clone was made from, by whose name the game picks light, lamps and sky: looks only, never in the print */
+static void test_spec_looks_like(void)
+{
+    static const struct { const char *keys, *root; } GOOD[] = {
+        { "looks_like=al\n", "AL" }, { "looks_like=cl\n", "CL" }, { "looks_like=cy\n", "CY" },
+        { "kind=circuit\nlooks_like=tr1\n", "TR1" }, { "kind=circuit\nlooks_like=tr7\n", "TR7" } };
+    Report r;
+    report_init(&r);
+    for (size_t i = 0; i < sizeof GOOD / sizeof GOOD[0]; i++) {
+        char text[160];
+        snprintf(text, sizeof text, "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\n%s", GOOD[i].keys);
+        ModInfo m = card_of(text);
+        TrackPieceSpec s;
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+        CHECK(strcmp(s.looks_like, GOOD[i].root) == 0);
+    }
+    CHECK_EQ_INT((int)report_fatal_count(&r), 0);
+    report_free(&r);
+}
+
 static void test_spec_refusals(void)
 {
     static const struct { const char *keys, *id, *text; } BAD[] = {
@@ -79,6 +99,9 @@ static void test_spec_refusals(void)
         { "segments=4\n", "PIECE.SEGMENTS", "segments=4" },
         { "segments=12\n", "PIECE.SEGMENTS", "segments=12" },
         { "traits_from=rusty\n", "PIECE.TRAITS_FROM", "traits_from=rusty is not city, coastal or alpine" },
+        { "looks_like=tr8\n", "PIECE.LOOKS_LIKE", "looks_like=tr8" },
+        { "looks_like=tr1\n", "PIECE.LOOKS_LIKE", "a stage track looks like al, cl or cy" },
+        { "kind=circuit\nlooks_like=al\n", "PIECE.LOOKS_LIKE", "a circuit looks like tr1..tr7" },
         { "road=gravel\n", "PIECE.ROAD", "road=gravel" },
         { "edge=lava\n", "PIECE.EDGE", "edge=lava" },
         { "times=day,day\n", "PIECE.TIMES", "times=day,day" },
@@ -336,6 +359,7 @@ int main(void)
     test_a_bad_tint_is_refused();
     test_stems();
     test_spec_defaults_and_values();
+    test_spec_looks_like();
     test_spec_refusals();
     test_paths_and_ownership();
     test_check_looks_for_every_file();

@@ -72,6 +72,7 @@ static const Field FIELDS[] = {
     { "road", offsetof(ModInfo, road), sizeof ((ModInfo *)0)->road, KIND_WORD },
     { "edge", offsetof(ModInfo, edge), sizeof ((ModInfo *)0)->edge, KIND_WORD },
     { "traits_from", offsetof(ModInfo, traits_from), sizeof ((ModInfo *)0)->traits_from, KIND_WORD },
+    { "looks_like", offsetof(ModInfo, looks_like), sizeof ((ModInfo *)0)->looks_like, KIND_WORD },
     { "length", offsetof(ModInfo, length), sizeof ((ModInfo *)0)->length, KIND_TEXT },
     { "laps", offsetof(ModInfo, laps), sizeof ((ModInfo *)0)->laps, KIND_TEXT },
     { "times", offsetof(ModInfo, times), sizeof ((ModInfo *)0)->times, KIND_TEXT },
