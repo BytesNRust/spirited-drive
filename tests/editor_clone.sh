@@ -79,6 +79,8 @@ run2 "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-clic
 sed 's/^version=.*/version = 0.1/' "$kit/mod.ini" >"$work/card" && cp "$work/card" "$kit/mod.ini"
 run2 'open-ws:1,0,patience:30,zip-ask,zip-write,zip-ask,zip-write' || fail "Zip of a kit with a hand-written card: $(tail -5 "$work/log")"
 grep -qx "version=0.1.1" "$kit/mod.ini" || fail "a hand-written card did not take the version: $(grep version "$kit/mod.ini")"
+run2 'open-ws:1,0,patience:30,ui-click:deliver,patience:5,ui-tip:track_install' || fail "reopen of a built kit: $(tail -5 "$work/log")"
+grep -q '^ui tip: track_install: none' "$work/log" || fail "a built whole track reopened: Install for testing is greyed: $(grep '^ui tip' "$work/log")"
 rm "$kit/studio/origin.ini"
 run2 'open-ws:1,0,patience:30,zip-ask' && fail "a kit that does not say what it was made from got a zip to share: $(tail -3 "$work/log")"
 grep -q '^zip-ask: .*made from' "$work/log" || fail "the refusal does not say why: $(tail -3 "$work/log")"
