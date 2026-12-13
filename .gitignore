@@ -1,7 +1,7 @@
 # Copyrighted game binaries/data extracted from the user-owned ISO. Never commit.
 original/
 .cache/
-build/
+build*/
 reference/
 !tests/mods/reference/
 __pycache__/
