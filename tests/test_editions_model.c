@@ -101,6 +101,35 @@ static void test_one_car_and_one_track_stay(void)
     CHECK(strstr(m.why, "track") != NULL);
 }
 
+static void test_a_mod_is_added_to_an_edition(void)
+{
+    char path[400];
+    snprintf(path, sizeof path, "%s/mods", pref), mkdir(path, 0777);
+    snprintf(path, sizeof path, "%s/mods/twk", pref), mkdir(path, 0777);
+    snprintf(path, sizeof path, "%s/mods/twk/mod.ini", pref);
+    FILE *const f = fopen(path, "w");
+    CHECK(f != NULL);
+    if (f == NULL) return;
+    fputs("id=twk\nname=Night Lights\nversion=1\nformat=1\n", f);
+    fclose(f);
+    editions_model_load(&m);
+    const int before = m.count;
+    CHECK_EQ_INT(editions_model_add(&m, "", "twk"), 1);   /* "": a new edition */
+    CHECK_EQ_INT(m.count, before + 1);
+    CHECK_EQ_INT(m.tab, CONTENT_TWEAKS);
+    char id[EDITION_ID_MAX + 1];
+    snprintf(id, sizeof id, "%s", m.list[m.selected].id);
+    CHECK_EQ_INT(saved(id).tweaks, 1);
+    editions_model_select(&m, 0);
+    CHECK_EQ_INT(editions_model_add(&m, id, "twk"), 1);   /* already on: left as it is */
+    CHECK(strcmp(m.list[m.selected].id, id) == 0);
+    CHECK_EQ_INT(saved(id).tweaks, 1);
+    CHECK_EQ_INT(editions_model_add(&m, id, "nosuch"), 0);
+    CHECK(m.why[0] != '\0');
+    CHECK_EQ_INT(editions_model_add(&m, "gone", "twk"), 0);
+    CHECK(m.why[0] != '\0');
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_editions_model_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -112,6 +141,7 @@ int main(void)
     test_the_edition_in_use_goes_back_to_standard_when_deleted();
     test_cars_are_switched_and_moved_and_saved();
     test_one_car_and_one_track_stay();
+    test_a_mod_is_added_to_an_edition();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

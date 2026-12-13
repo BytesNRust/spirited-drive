@@ -48,6 +48,9 @@ int editions_model_delete(EditionsModel *m);
 int editions_model_switch(EditionsModel *m, int row);
 int editions_model_switch_all(EditionsModel *m);
 int editions_model_move(EditionsModel *m, int row, int step);
+/* the mod `mod_id` switched on in the edition `edition_id` ("": a new one), which is the one shown after, on the mod's tab; one that has it
+ * already is left as it is */
+int editions_model_add(EditionsModel *m, const char *edition_id, const char *mod_id);
 
 #ifdef __cplusplus
 }

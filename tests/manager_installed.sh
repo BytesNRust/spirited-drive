@@ -124,4 +124,23 @@ if [ -f "$repo/original/SIMDATA/MISC/CY1.TRI" ]; then
 else
     echo "manager_installed: no CD in original/, the records notice not checked" >&2
 fi
+
+# a mod just installed that no edition uses is off: the page offers to add it to one
+player="$work/player3"
+mkdir -p "$player"
+run "drop:$work/one.zip" add_to_edition add_new
+has "added: twk|edition"
+has "page: Editions"
+grep -q '^tweaks *=.*twk' "$player/editions/edition.ini" || fail "the new edition does not have the mod"
+player="$work/player4"
+mkdir -p "$player/editions"
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$player/editions/alpha.ini"
+run "drop:$work/one.zip" add_to_edition add_in_alpha
+has "added: twk|alpha"
+grep -q '^tweaks *=.*twk' "$player/editions/alpha.ini" || fail "the edition chosen does not have the mod"
+# one an edition uses already is not offered
+if "$manager" --user "$player" --game "$work/no game" --frames 3 --click "drop:$work/one.zip" --click add_to_edition > "$work/out" 2>&1; then
+    fail "a mod an edition uses was offered to be added"
+fi
+grep -q "no widget 'add_to_edition'" "$work/out" || fail "the run failed for another reason"
 echo "ok"

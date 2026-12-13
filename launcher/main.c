@@ -151,6 +151,7 @@ static void installed_step(Manager *m, InstallJob *job)
     if (m->zip[0] != '\0' && !m->installing) {
         m->installed_message[0] = '\0';
         m->page = PAGE_INSTALLED;   /* a zip dropped on another page: its answer is here */
+        m->fresh_id[0] = '\0';
         m->installing = install_start(job, m->zip);
         if (!m->installing) snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
         m->zip[0] = '\0';
@@ -158,6 +159,7 @@ static void installed_step(Manager *m, InstallJob *job)
         m->installing = 0;
         m->rows_stale = 1;
         snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
+        SDL_strlcpy(m->fresh_id, job->id, sizeof m->fresh_id);
         printf("install: %s\n", job->message);
     }
     if (m->remove_id[0] != '\0') {
@@ -278,6 +280,21 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
+/* Add to edition: the mod just installed is switched on there, and that edition is shown */
+static void add_step(Manager *m)
+{
+    if (!m->add_asked) return;
+    m->add_asked = 0;
+    if (editions_model_add(m->model, m->add_to, m->fresh_id)) {
+        printf("added: %s|%s\n", m->fresh_id, m->model->list[m->model->selected].id);
+        m->page = PAGE_EDITIONS;
+        m->fresh_id[0] = m->installed_message[0] = '\0';
+        m->rows_stale = 1;
+    } else {
+        SDL_snprintf(m->installed_message, sizeof m->installed_message, "%s", m->model->why);
+    }
+}
+
 int main(int argc, char **argv)
 {
     Options o = { 0 };
@@ -326,6 +343,7 @@ int main(int argc, char **argv)
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user);
         folder_step(&m, scripted);
+        add_step(&m);
         if (model.revision != listed) listed = model.revision, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         installed_step(&m, &job);
@@ -341,8 +359,8 @@ int main(int argc, char **argv)
             phase = 0;
         }
         /* a click waits for what the last one started, and for the frames a table takes to lay out what arrived */
-        quiet = catalogue_run_busy(&catalogue) || m.rows_stale ? 0 : quiet + 1;
-        const int waiting = (catalogue.opened || catalogue.catalogue.serial != 0) && quiet < 4;
+        quiet = catalogue_run_busy(&catalogue) || m.rows_stale || m.installing ? 0 : quiet + 1;
+        const int waiting = quiet < 2 || ((catalogue.opened || catalogue.catalogue.serial != 0) && quiet < 4);   /* 2: a frame drawn with what arrived */
         const char *widget = click < o.click_count ? o.clicks[click] : "";
         const int now = strncmp(widget, "now:", 4) == 0;   /* clicked without waiting, under what still runs */
         if (now) widget += 4;

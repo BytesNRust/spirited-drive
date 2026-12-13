@@ -42,6 +42,9 @@ typedef struct {
     char remove_id[MOD_INI_ID_MAX + 1]; /* the mod Remove was confirmed for, "" when none */
     char previous_id[MOD_INI_ID_MAX + 1]; /* the one Previous version was asked for */
     char installed_message[INSTALL_MESSAGE_MAX]; /* what the last of these did, or why not */
+    char fresh_id[MOD_INI_ID_MAX + 1];  /* the mod just installed, offered to an edition while none uses it; "" when none */
+    int add_asked;                      /* Add to edition was chosen: fresh_id goes to add_to */
+    char add_to[EDITION_ID_MAX + 1];    /* "": a new edition */
 
     CatalogueRun *catalogue;
     /* what the catalogue says of each row, read with the rows */
@@ -59,7 +62,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * play and, with no game, choose_game; Settings' settings_choose_game; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too) */
+ * play and, with no game, choose_game; Settings' settings_choose_game; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), and after an install add_to_edition (then add_new or add_in_<edition>) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus
