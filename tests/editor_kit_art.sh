@@ -53,5 +53,12 @@ done
 "$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a PSD beside the masks: $(cat "$work/log")"
 [ -z "$(find "$kit/build/piece" -name '*.psd')" ] || fail "a PSD went into the built piece"
 
+# the build makes every stage's PNGs from its PSDs, also a stage that is not on show (stage 1 is, after an open)
+mkdir -p "$kit/stage2/masks-psd" && "$unit" --paint-psd "$kit/stage2/masks-psd/scenery_00.psd" || fail "no painted PSD"
+rm -rf "$kit/build"
+run "build" || fail "the build with a PSD of stage 2: $(tail -5 "$work/log")"
+[ -f "$kit/stage2/masks/scenery_00.png" ] || fail "the build left stage 2's PSD without its PNG: $(grep '^build' "$work/log")"
+[ -f "$kit/build/piece/track_masks/MYROAD2/scenery_00.png" ] || fail "stage 2's mask is not in the piece: $(find "$kit/build/piece" -name '*.png' | grep -i mask | head)"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
