@@ -139,8 +139,10 @@ static void collect(const char *dir, int psd, TrackMasks *m)
 
 static void paths(const char *dir, const char *name, char *psd, char *png, size_t cap)
 {
-    snprintf(psd, cap, "%s/art-source/masks/%s.psd", dir, name);
-    snprintf(png, cap, "%s/art-generated/track_masks/%s.png", dir, name);
+    char src[1024], gen[1024];
+    track_masks_folders(dir, src, gen, sizeof src);
+    snprintf(psd, cap, "%s/%s.psd", src, name);
+    snprintf(png, cap, "%s/%s.png", gen, name);
 }
 
 static void judge(const char *dir, TrackMaskRow *r)
@@ -181,8 +183,7 @@ int track_masks_scan(const char *dir, const TrackTexInfo *tex, int tex_count, Tr
 {
     char src[1100], gen[1100];
     memset(out, 0, sizeof *out);
-    snprintf(src, sizeof src, "%s/art-source/masks", dir);
-    snprintf(gen, sizeof gen, "%s/art-generated/track_masks", dir);
+    track_masks_folders(dir, src, gen, sizeof src);
     if (!is_dir(src) && !is_dir(gen) && (tex == NULL || tex_count <= 0)) return say(why, why_cap, "%s has no art-source/masks or art-generated/track_masks", dir), 0;
     collect(src, 1, out);
     collect(gen, 0, out);
@@ -231,10 +232,12 @@ static int write_png(const char *dir, const char *name, char *why, size_t cap)
     const PngResult r = lamp ? png_write_rgba(px, m.w, m.h, &out, &len) : png_write_grey(px, m.w, m.h, &out, &len);
     free(px), free(m.marks);
     if (r != PNG_OK) return say(why, cap, "%s: cannot encode the PNG", name), 0;
-    char folder[1100];
-    snprintf(folder, sizeof folder, "%s/art-generated", dir);
+    char src[1100], folder[1100];
+    track_masks_folders(dir, src, folder, sizeof folder);
+    char *cut = strrchr(folder, '/');   /* art-generated first, where there is one (a kit's stage is there already) */
+    *cut = '\0';
     mkdir(folder, 0777);
-    snprintf(folder, sizeof folder, "%s/art-generated/track_masks", dir);
+    *cut = '/';
     mkdir(folder, 0777);
     snprintf(part, sizeof part, "%s.part", png);
     FILE *f = fopen(part, "wb");
@@ -249,7 +252,8 @@ double track_masks_newest_psd(const char *dir)
 {
     char src[1100];
     double newest = 0;
-    snprintf(src, sizeof src, "%s/art-source/masks", dir);
+    char gen[1100];
+    track_masks_folders(dir, src, gen, sizeof src);
     DIR *d = opendir(src);
     for (struct dirent *e = d != NULL ? readdir(d) : NULL; e != NULL; e = readdir(d)) {
         double t = 0;

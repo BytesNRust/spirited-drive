@@ -43,6 +43,10 @@ bool unpainted_row(const TrackMaskRow &r)
 }
 
 // one table row of texture i
+// the folders of the open masks as the panel names them: a whole track's stage has its own (track_masks_folders)
+const char *psd_folder(const App *a) { return a->kind == APP_KIND_KIT ? "masks-psd" : "art-source/masks"; }
+const char *png_folder(const App *a) { return a->kind == APP_KIND_KIT ? "masks" : "art-generated/track_masks"; }
+
 void mask_row(App *a, int i)
 {
     const TrackMaskRow &r = a->tmasks.row[i];
@@ -66,7 +70,7 @@ void mask_row(App *a, int i)
     ImGui::TextColored(state_colour(r.state), "%s", track_mask_state_text(r.state));
     if (r.note[0] != '\0' && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", r.note);
     else if (r.state == TM_NONE && ImGui::IsItemHovered())
-        ImGui::SetTooltip("This texture has no mask. To give it one, save a PSD named %s.psd in the track's art-source/masks folder, with a layer named mask where the shiny parts are painted;\nStudio makes the PNG from it by itself.", r.name);
+        ImGui::SetTooltip("This texture has no mask. To give it one, save a PSD named %s.psd in the track's %s folder, with a layer named mask where the shiny parts are painted;\nStudio makes the PNG from it by itself.", r.name, psd_folder(a));
 }
 
 // the buttons above the table, as the car's Masks tab has them: the two folders in the Finder, the PNGs made again from the PSDs (asking before replacing what was edited by hand), and a new scan
@@ -76,11 +80,11 @@ void actions(App *a)
     const int n_edited = app_track_masks_edited_names(a, edited, sizeof edited);
     if (ImGui::Button("Show PSD folder")) app_track_masks_reveal(a, 1);
     ui_probe("tmask_show_psd");
-    ImGui::SetItemTooltip("Shows the folder with the track's mask PSDs (art-source/masks) in the Finder. The PSDs are never written.");
+    ImGui::SetItemTooltip("Shows the folder with the track's mask PSDs (%s) in the Finder. The PSDs are never written.", psd_folder(a));
     ImGui::SameLine();
     if (ImGui::Button("Show masks folder")) app_track_masks_reveal(a, 0);
     ui_probe("tmask_show_png");
-    ImGui::SetItemTooltip("Shows the folder with the PNGs the game reads (art-generated/track_masks) in the Finder.");
+    ImGui::SetItemTooltip("Shows the folder with the PNGs the game reads (%s) in the Finder.", png_folder(a));
     ImGui::SameLine();
     const bool pending = a->tmasks.to_make > 0 || n_edited > 0;
     ImGui::BeginDisabled(!pending);
@@ -96,7 +100,7 @@ void actions(App *a)
     ImGui::SameLine();
     if (ImGui::Button("Re-scan")) app_track_masks_rescan(a);
     ui_probe("tmask_rescan");
-    ImGui::SetItemTooltip("Reads the folders again (after your picture editor wrote a file) and compares the masks with the game repo's.");
+    ImGui::SetItemTooltip("%s", a->kind == APP_KIND_KIT ? "Reads the folders again (after your picture editor wrote a file)." : "Reads the folders again (after your picture editor wrote a file) and compares the masks with the game repo's.");
     if (ImGui::BeginPopupModal("Replace edited masks?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
         if (n_edited == 0) ImGui::CloseCurrentPopup();   // nothing left to ask about
         ImGui::TextWrapped("%s edited by hand: %s.", n_edited == 1 ? "This mask is" : "These masks are", edited);
@@ -145,11 +149,30 @@ void track_masks_panel(App *a, ImTextureID picture)
         ImGui::End();
         return;
     }
+    if (a->kind == APP_KIND_KIT) {   // a whole track's masks are its stages'
+        const int stages = kit_art_stages(a->dir);
+        char now[16];
+        snprintf(now, sizeof now, "Stage %d", a->tmask_stage + 1);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+        if (ImGui::BeginCombo("##tmaskstage", now)) {
+            for (int i = 0; i < stages; ++i) {
+                char name[16];
+                snprintf(name, sizeof name, "Stage %d", i + 1);
+                if (ImGui::Selectable(name, i == a->tmask_stage)) app_track_masks_stage(a, i);
+            }
+            ImGui::EndCombo();
+        }
+        ui_probe("tmask_stage");
+    }
     const TrackMasks &m = a->tmasks;
     summary(m);
     ImGui::SameLine();
-    help_marker("The owner's PSDs (art-source/masks) make the PNGs the game reads (art-generated/track_masks), on their own when a PSD changes. A texture with a PNG and no PSD uses the PNG. "
-                "A PSD with nothing painted in its mask layer is not used. A PNG edited by hand is kept until you press Update this mask from its PSD. Click a row to see its mask over the texture.");
+    char help[640];
+    snprintf(help, sizeof help,
+             "The PSDs (%s) make the PNGs the game reads (%s), on their own when a PSD changes. A texture with a PNG and no PSD uses the PNG. "
+             "A PSD with nothing painted in its mask layer is not used. A PNG edited by hand is kept until you press Update this mask from its PSD. Click a row to see its mask over the texture.",
+             psd_folder(a), png_folder(a));
+    help_marker(help);
     actions(a);
     bool only = a->tmask_masked_only != 0;
     if (ImGui::Checkbox("With mask only", &only)) a->tmask_masked_only = only;
@@ -162,7 +185,7 @@ void track_masks_panel(App *a, ImTextureID picture)
         if (ImGui::Button("Create PSD")) app_track_mask_create_psd(a);
         ImGui::EndDisabled();
         ui_probe("tmask_create_psd");
-        ImGui::SetItemTooltip("Makes the layered PSD of the selected texture in art-source/masks: the texture on a locked layer and an empty mask layer over it, to paint what is reflective.\nOnly a texture with no PSD; a PSD that is already there is never replaced.");
+        ImGui::SetItemTooltip("Makes the layered PSD of the selected texture in %s: the texture on a locked layer and an empty mask layer over it, to paint what is reflective.\nOnly a texture with no PSD; a PSD that is already there is never replaced.", psd_folder(a));
     }
     if (a->tmask_note[0] != '\0') ImGui::TextWrapped("%s", a->tmask_note);
     if (m.count == 0) {

@@ -16,7 +16,11 @@
 #define TNFS_EDITOR_TRACK_MASKS_H
 
 #include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
 
+#include "formats/track_kit_paths.h"
 #include "original_track.h"
 #include "track_tex.h"
 
@@ -39,6 +43,23 @@ typedef struct {
     int to_make;                 /* NEW + STALE: what generate writes */
     int edited;                  /* EDITED: kept until Regenerate */
 } TrackMasks;
+
+/* Where the masks of `dir` live: its PSDs and the PNGs made from them. An original track's folder has art-source/masks and art-generated/track_masks; a stage of a whole track's kit
+ * (KIT/stage<n>, core/formats/track_kit_paths.h: named stage<n>, inside a folder that says what it was made from) has masks-psd and masks. Every function below takes either folder.
+ * Inline: the PSD writer (track_mask_make_psd.h) is linked on its own by the tools. */
+static inline void track_masks_folders(const char *dir, char *psd, char *png, size_t cap)
+{
+    const char *base = strrchr(dir, '/');
+    int kit = base != NULL && strncmp(base + 1, "stage", 5) == 0 && base[6] >= '1' && base[6] <= '9' && base[7] == '\0';
+    if (kit) {
+        char origin[1024];
+        struct stat st;
+        snprintf(origin, sizeof origin, "%.*s/studio/origin.ini", (int)(base - dir), dir);
+        kit = stat(origin, &st) == 0;
+    }
+    snprintf(psd, cap, "%s/%s", dir, kit ? TRACK_KIT_MASKS_PSD : "art-source/masks");
+    snprintf(png, cap, "%s/%s", dir, kit ? TRACK_KIT_MASKS : "art-generated/track_masks");
+}
 
 /* The rows of `dir` (an original track's folder): a row for every mask PSD (a backup, a name with a second dot, is not one) and every mask PNG, by name, and, when `tex` (NULL for none)
  * lists the track's textures, a TM_NONE row for each of them that has neither (the table lists every texture, masked or not). `tex` also gives the texture sizes. 1; 0 with `why` when the folder has neither art-source/masks nor art-generated/track_masks. */

@@ -1,5 +1,6 @@
 /* See track_mask_make_psd.h. */
 #include "track_mask_make_psd.h"
+#include "track_masks.h"
 
 #include <errno.h>
 #include <stdarg.h>
@@ -121,15 +122,17 @@ int track_mask_make_psd(const char *root, const char *name, const uint8_t *rgba,
     char dir[MP_PATH], dest[MP_PATH], tmp[MP_PATH];
     if (rgba == NULL || w <= 0 || h <= 0) return say(why, why_cap, "%s has no pixels to make a PSD from", name);
     if (name[0] == '\0' || strchr(name, '/') != NULL || strchr(name, '.') != NULL) return say(why, why_cap, "\"%s\" is not a texture name", name);
-    snprintf(dir, sizeof dir, "%s/art-source/masks", root);
+    char png[MP_PATH];
+    track_masks_folders(root, dir, png, sizeof dir);
+    const char *const shown = dir + strlen(root) + 1;   /* "art-source/masks", or a kit's "masks-psd" */
     snprintf(dest, sizeof dest, "%s/%s.psd", dir, name);
     snprintf(tmp, sizeof tmp, "%s/.%s.psd.part", dir, name);
-    if (access(dest, F_OK) == 0) return say(why, why_cap, "%s.psd is already in art-source/masks: Studio does not overwrite a PSD", name);
+    if (access(dest, F_OK) == 0) return say(why, why_cap, "%s.psd is already in %s: Studio does not overwrite a PSD", name, shown);
     size_t len = 0;
     uint8_t *bytes = track_mask_psd_bytes(rgba, w, h, &len);
     if (bytes == NULL) return say(why, why_cap, "the PSD of %s could not be made (%dx%d)", name, w, h);
     int ok = mkdirs(dir);
-    if (!ok) say(why, why_cap, "art-source/masks could not be made: %s", strerror(errno));
+    if (!ok) say(why, why_cap, "%s could not be made: %s", shown, strerror(errno));
     FILE *f = ok ? fopen(tmp, "wb") : NULL;
     if (ok && f == NULL) ok = say(why, why_cap, "%s could not be written: %s", name, strerror(errno));
     if (f != NULL) {
@@ -137,7 +140,7 @@ int track_mask_make_psd(const char *root, const char *name, const uint8_t *rgba,
         if (fclose(f) != 0 || !wrote) ok = say(why, why_cap, "%s.psd could not be written: %s", name, strerror(errno));
     }
     free(bytes);
-    if (ok && access(dest, F_OK) != 0 && rename(tmp, dest) != 0) ok = say(why, why_cap, "%s.psd could not be put in art-source/masks: %s", name, strerror(errno));
+    if (ok && access(dest, F_OK) != 0 && rename(tmp, dest) != 0) ok = say(why, why_cap, "%s.psd could not be put in %s: %s", name, shown, strerror(errno));
     if (!ok) unlink(tmp);
     else why[0] = '\0';
     return ok;
