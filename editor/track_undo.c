@@ -8,7 +8,7 @@
 /* A Trace is copied field by field below, its two arrays made again: a field added to it must be copied and compared here too (the points
  * and keys themselves are copied and compared byte for byte, so what is added to TracePoint or TraceKey needs nothing here). */
 #if UINTPTR_MAX == 0xffffffffffffffffu
-typedef char trace_fields_check[sizeof(Trace) == 40 ? 1 : -1];   /* points, count, width, keys, key_count, key_cap: a new field fails here */
+typedef char trace_fields_check[sizeof(Trace) == 48 ? 1 : -1];   /* points, count, width, keys, key_count, key_cap, closed: a new field fails here */
 #endif
 
 static void snap_free(TrackSnap *s)
@@ -24,6 +24,7 @@ static int snap_take(TrackSnap *to, const Project *project, const Trace *trace)
     to->project = *project;
     to->trace.count = trace->count;
     to->trace.width = trace->width;
+    to->trace.closed = trace->closed;
     to->trace.key_count = to->trace.key_cap = trace->key_count;
     const size_t points = sizeof *trace->points * (size_t)(trace->count > 0 ? trace->count : 0);
     const size_t keys = sizeof *trace->keys * (size_t)(trace->key_count > 0 ? trace->key_count : 0);
@@ -48,7 +49,7 @@ static int snap_is(const TrackSnap *s, const Project *project, const Trace *trac
 {
     const Trace *t = &s->trace;
     if (!project_same(&s->project, project) || t->count != trace->count || t->key_count != trace->key_count) return 0;
-    if (memcmp(&t->width, &trace->width, sizeof t->width) != 0) return 0;
+    if (memcmp(&t->width, &trace->width, sizeof t->width) != 0 || t->closed != trace->closed) return 0;
     if (t->count > 0 && memcmp(t->points, trace->points, sizeof *t->points * (size_t)t->count) != 0) return 0;
     return t->key_count == 0 || memcmp(t->keys, trace->keys, sizeof *t->keys * (size_t)t->key_count) == 0;
 }

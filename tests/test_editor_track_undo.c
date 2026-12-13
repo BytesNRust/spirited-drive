@@ -84,6 +84,10 @@ static void test_steps(void)
     CHECK(t.count == 6 && track_undo_can_redo(&u));
     t.points[0].x = 1;
     CHECK(track_undo_commit(&u, &p, &t) && !track_undo_can_redo(&u));
+    t.closed = 1;                              /* a circuit (M9): a change like any other */
+    CHECK(track_undo_modified(&u, &p, &t) && track_undo_commit(&u, &p, &t));
+    CHECK(track_undo_undo(&u, &p, &t) && t.closed == 0);
+    CHECK(track_undo_redo(&u, &p, &t) && t.closed == 1);
     track_undo_free(&u);
     drop(&t), drop(&first);
 }

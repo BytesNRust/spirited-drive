@@ -69,6 +69,31 @@ static void free_trace(Trace *t)
     free(t->keys);
 }
 
+/* a closed trace (M9 PR4): trace.json's "closed": 1 makes it version 6, and an open one is written as before */
+static void test_closed_round_trip(void)
+{
+    char dir[600], why[256] = "";
+    path_in(dir, sizeof dir, "closed");
+    mkdir(dir, 0755);
+    write_project(dir, 2, "[[0, 0], [0, 100], [100, 100]]");
+    Project project;
+    Trace trace = { 0 };
+    CHECK(project_open(dir, &project, &trace, why, sizeof why) && trace.closed == 0);
+    trace.closed = 1;
+    CHECK(project_save_trace(dir, &trace, why, sizeof why));
+    char path[700];
+    snprintf(path, sizeof path, "%s/trace.json", dir);
+    CHECK(strstr(read_file(path), "\"version\": 6") != NULL && strstr(read_file(path), "\"closed\": 1") != NULL);
+    free_trace(&trace);
+    memset(&trace, 0, sizeof trace);
+    CHECK(project_open(dir, &project, &trace, why, sizeof why) && trace.closed == 1 && trace.count == 3);
+    trace.closed = 0;
+    CHECK(project_save_trace(dir, &trace, why, sizeof why));
+    CHECK(strstr(read_file(path), "closed") == NULL && strstr(read_file(path), "\"version\": 2") != NULL);
+    free_trace(&trace);
+    cleanup_project(dir);
+}
+
 static void test_core_height_at(void)
 {
     // a flat run is flat (no overshoot), the ends are the points, two points are a line
@@ -123,7 +148,7 @@ static void test_reading(void)
     CHECK(!project_open(dir, &proj, &t, why, sizeof why) && strstr(why, "point 1") != NULL);
     write_project(dir, 5, "[[0, 0, 0], [0, 100, 1, 2], [0, 200, 0]]");
     CHECK(!project_open(dir, &proj, &t, why, sizeof why));   // four numbers
-    write_project(dir, 6, "[[0, 0], [0, 100], [0, 200]]");
+    write_project(dir, 7, "[[0, 0], [0, 100], [0, 200]]");
     CHECK(!project_open(dir, &proj, &t, why, sizeof why) && strstr(why, "newer") != NULL);
     cleanup_project(dir);
 }
@@ -294,6 +319,7 @@ int main(void)
 {
     snprintf(root, sizeof root, "/tmp/tnfs_heights_%d", (int)getpid());
     mkdir(root, 0777);
+    test_closed_round_trip();
     test_core_height_at();
     test_reading();
     test_point_ops_carry_heights();

@@ -172,6 +172,18 @@ int track_trace_segments(double length);
  * a point not finite or too far from the origin, two points on top of each other, or a road over TRACK_GEN_MAX_SEGMENTS segments. */
 int track_trace_nodes(const TracePoint *points, int count, double width, TrackGenNode **nodes, int *node_count, ExchangeError *err);
 
+/* A closed trace (M9): the points are a loop, the last one joined to the first, and the road is a ring whose node 0 is point 0, where the start line and the
+ * grid are. The ring's segments are a power of two (the game masks a circuit's nodes by its size), TRACE_RING_MIN_SEGMENTS..MAX, the nearest to
+ * length / (4 x the node spacing); 0 for a loop too short or too long for them. */
+enum { TRACE_RING_MIN_SEGMENTS = 32, TRACE_RING_MAX_SEGMENTS = 512 };
+int track_trace_ring_segments(double length);
+
+/* track_trace_nodes_keyed for a closed trace: heading, height, width, bank and what the keys hold go on round through node 0 (a value holds from its key to
+ * the next one, past the last point to the first). 4 x segments + 1 nodes, the last one node 0 again. Fails also for fewer than 3 points, a last point on top
+ * of point 0, or a loop outside the ring's lengths. */
+int track_trace_ring_nodes_keyed(const TracePoint *points, int count, double width, const TraceKey *keys, int key_count, TrackGenNode **nodes,
+                                 int *node_count, ExchangeError *err);
+
 /* The same with road keys: `width` (the byte) is the road's width at the start, a key with TRACE_KEY_WIDTH sets it at its point, and between two of them
  * (the start counting as one at point 0 when no key is there) the width is a smoothstep over the arc length, so the step from node to node stays small
  * (at most 1.5 times the average: D bytes over L metres on 6.25 m nodes steps 1.5 x D x 6.25 / L); after the last key it holds. With no keys it is

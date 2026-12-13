@@ -29,7 +29,7 @@ static Trace road(void)
     g_keys[3].point = 5, g_keys[3].has = TRACE_KEY_LANES, g_keys[3].lanes = TRACK_GEN_LANES_1_2;
     g_keys[4].point = 6, g_keys[4].has = TRACE_KEY_SIDE(TRACE_SIDE_FENCE, TRACK_GEN_LEFT), g_keys[4].side[TRACE_SIDE_FENCE][TRACK_GEN_LEFT] = 0;
     g_keys[5].point = 8, g_keys[5].has = TRACE_KEY_FENCE_HEIGHT, g_keys[5].fence_tall = 0;   /* low again */
-    return (Trace){ g_points, N, 40.0, g_keys, 6, 6 };
+    return (Trace){ g_points, N, 40.0, g_keys, 6, 6, 0 };
 }
 
 typedef struct {
@@ -41,7 +41,7 @@ typedef struct {
 static int made(Result *r, TracePoint *points, int n, TraceKey *keys, int count)
 {
     r->points = points, r->keys = keys;
-    const Trace t = { points, n, 40.0, keys, count, count };
+    const Trace t = { points, n, 40.0, keys, count, count, 0 };
     return points != NULL && key_state_make(&t, &r->st);
 }
 
