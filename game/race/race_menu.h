@@ -15,6 +15,9 @@ enum {
     RACE_MENU_NAME = 0x50                     /* the map file's name (the frame's 0x1260..0x12b0) */
 };
 
+/* port (added tracks): the name loaded for `port_map`'s picture */
+#define RACE_MENU_PORT_MAP "port:pause_map"
+
 /* Offsets of the words read in the settings block (00524df9 +) */
 enum {
     RACE_MENU_MUSIC = 0x6a,        /* 00524e63 */
@@ -83,6 +86,7 @@ typedef struct {
     int32_t unknown_4bafe0;
     int16_t port_player_quit;              /* port: the player confirmed "End game ?" */
     int16_t port_release;                  /* port: a player was stood in while this passive menu was open: it closes as if the stage came */
+    const RaceMenuMap *port_map;           /* port (added tracks, pause_map.h): an added track's map, its points in screen places; NULL: none */
 } RaceMenuWorld;
 
 /* 00487e10's two arguments */

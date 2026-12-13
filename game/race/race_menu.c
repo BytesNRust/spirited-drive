@@ -66,12 +66,16 @@ static const uint8_t *shape(const uint8_t *bank, const char *name)
 static void blit(Menu *m, const uint8_t *bank, const char *name) { m->ops->blit_own(m->ops->ctx, shape(bank, name)); }
 static void call(Menu *m, uint32_t address) { m->ops->call(m->ops->ctx, address); }
 
-/* The map's point `index` (the frame's 0x0: x / divisor, -y / divisor); tracks past 8 have none */
-static void map_point(int16_t track, int16_t variant, int16_t index, int16_t *x, int16_t *y)
+/* The map's point `index` (the frame's 0x0: x / divisor, -y / divisor); tracks past 8 have none of the original's */
+static void map_point(const RaceMenuWorld *w, int16_t index, int16_t *x, int16_t *y)
 {
     *x = *y = 0;
-    if (track < 0 || track >= RACE_MENU_TRACKS) return;
-    const RaceMenuMap *map = &race_menu_maps[track][track < 3 ? (variant == 0 ? 0 : variant == 1 ? 1 : 2) : 0];
+    const int16_t track = track_of(w), variant = variant_of(w);
+    const RaceMenuMap *map = w->port_map;   /* port (added tracks): their own map */
+    if (map == NULL) {
+        if (track < 0 || track >= RACE_MENU_TRACKS) return;
+        map = &race_menu_maps[track][track < 3 ? (variant == 0 ? 0 : variant == 1 ? 1 : 2) : 0];
+    }
     if (index < 0 || index >= map->count) return;
     *x = (int16_t)(map->points[index][0] / map->divisor);
     *y = (int16_t)(-map->points[index][1] / map->divisor);
@@ -90,7 +94,7 @@ static void place_cars(Menu *m)
         if (w->race_type == 1) index[1 - w->player] = (int16_t)(w->car_node[1 - w->player] / 4);
     }
     for (int k = 0; k < RACE_MENU_CARS; k++)
-        map_point(track_of(w), variant_of(w), index[k], &m->map_x[k], &m->map_y[k]);
+        map_point(w, index[k], &m->map_x[k], &m->map_y[k]);
 }
 
 static void pointer_to_item(Menu *m, int16_t item)
@@ -103,11 +107,12 @@ static void load_art(Menu *m)
 {
     const RaceMenuOps *o = m->ops;
     m->art = o->load(o->ctx, "check/pause.fsh");
-    m->map = m->name[0] != '\0' ? o->load(o->ctx, m->name) : NULL;   /* an added track has no map bank: the menu without a picture */
+    m->map = m->name[0] != '\0' ? o->load(o->ctx, m->name) : NULL;   /* no name: the menu without a picture */
 }
 
-/* the track has a map of the original's nine (an added track, 16 and up, has none) */
-static int has_map(const RaceMenuWorld *w) { const int16_t t = track_of(w); return t >= 0 && t < RACE_MENU_TRACKS; }
+/* the track is one of the original's nine (an added track, 16 and up, is not) */
+static int original_track(const RaceMenuWorld *w) { const int16_t t = track_of(w); return t >= 0 && t < RACE_MENU_TRACKS; }
+static int has_map(const RaceMenuWorld *w) { return original_track(w) || w->port_map != NULL; }
 
 static void art_palette(Menu *m)
 {
@@ -159,6 +164,8 @@ static void open_menu(Menu *m)
     const int16_t track = track_of(w);
     if (!has_map(w))
         m->name[0] = '\0';
+    else if (w->port_map != NULL)
+        snprintf(m->name, sizeof m->name, "%s", RACE_MENU_PORT_MAP);
     else if (track < 3)
         snprintf(m->name, sizeof m->name, "check/%s%d.qfs", race_menu_track_names[track], variant_of(w) + 1);
     else
@@ -188,9 +195,12 @@ static void marker(Menu *m, const char *name, int car)
 {
     const RaceMenuWorld *w = m->w;
     if (!has_map(w)) return;
-    const int at = track_of(w) * 3 + variant_of(w);
-    m->ops->blit_at(m->ops->ctx, shape(m->art, name), race_menu_x_offset[at] + m->map_x[car],
-                    race_menu_y_offset[at] + m->map_y[car]);
+    int32_t x = m->map_x[car], y = m->map_y[car];
+    if (w->port_map == NULL) {   /* port (added tracks): their points are screen places already */
+        const int at = track_of(w) * 3 + variant_of(w);
+        x += race_menu_x_offset[at], y += race_menu_y_offset[at];
+    }
+    m->ops->blit_at(m->ops->ctx, shape(m->art, name), x, y);
 }
 
 static void draw_markers(Menu *m)
