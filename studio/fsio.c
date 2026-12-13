@@ -150,7 +150,14 @@ int fsio_read_tree(const char *dir, FileSet *set, ExchangeError *err)
 const char *fsio_temp_dir(void)
 {
     const char *dir = getenv("TMPDIR");
-    return dir != NULL && dir[0] != '\0' ? dir : "/tmp";
+    if (dir != NULL && dir[0] != '\0') return dir;
+#ifdef _WIN32
+    dir = getenv("TEMP");   /* there is no /tmp */
+    if (dir != NULL && dir[0] != '\0') return dir;
+    return ".";
+#else
+    return "/tmp";
+#endif
 }
 
 int fsio_exists(const char *path)

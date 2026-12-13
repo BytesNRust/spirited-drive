@@ -630,12 +630,8 @@ int car_race_force_lines(const char *user, const char *forced, char *why, size_t
 
 int car_race_temp(char *temp, size_t temp_cap, char *user, size_t user_cap, char *why, size_t why_cap)
 {
-    const char *base = getenv("TMPDIR");
-#ifdef _WIN32
-    if (base == NULL || base[0] == '\0') base = getenv("TEMP");   /* there is no /tmp */
-#endif
     char path[EXPORT_PATH];
-    const int n = snprintf(path, sizeof path, "%s/studio-race-XXXXXX", base != NULL && base[0] != '\0' ? base : "/tmp");
+    const int n = snprintf(path, sizeof path, "%s/studio-race-XXXXXX", fsio_temp_dir());
     if (n < 0 || (size_t)n >= sizeof path || mkdtemp(path) == NULL) return refuse(why, why_cap, "cannot make a scratch folder: %s", strerror(errno));
     if (snprintf(temp, temp_cap, "%s", path) >= (int)temp_cap || snprintf(user, user_cap, "%s/user", path) >= (int)user_cap || mkdir(user, 0777) != 0) {
         const int err = errno;

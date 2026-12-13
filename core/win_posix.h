@@ -41,6 +41,18 @@ static inline char *strndup(const char *s, size_t n)
     return copy;
 }
 
+#ifdef TNFS_RENAME_REPLACES   /* Studio: a save renames over the file that is there, which Windows' rename() refuses */
+#include <stdio.h>
+__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);
+static inline int tnfs_rename_replacing(const char *from, const char *to)
+{
+    if (MoveFileExA(from, to, 1 | 8)) return 0;   /* MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH */
+    errno = EACCES;
+    return -1;
+}
+#define rename(from, to) tnfs_rename_replacing((from), (to))
+#endif
+
 static inline void *memmem(const void *hay, size_t hn, const void *needle, size_t nn)
 {
     if (nn == 0) return (void *)hay;

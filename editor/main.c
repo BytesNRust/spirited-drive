@@ -968,6 +968,9 @@ int main(int argc, char **argv)
 {
     Options o;
     if (!parse_args(argc, argv, &o)) return 2;
+#ifdef _WIN32
+    if (getenv("HOME") == NULL && getenv("USERPROFILE") != NULL) setenv("HOME", getenv("USERPROFILE"), 1);   /* "~" in a typed path */
+#endif
     char game[APP_PATH], tried[GAME_FIND_TRIED] = "", memo[APP_PATH] = "";
     if (o.game == NULL) {
         default_game(game, sizeof game, tried, sizeof tried, memo, sizeof memo);

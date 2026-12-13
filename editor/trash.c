@@ -12,6 +12,10 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 enum { TRASH_PATH = 2048, TRIES = 100 };
 
@@ -111,10 +115,20 @@ static int move_in(const char *dir, const char *name, const char *home, char *wh
 
 #else
 
+/* the Recycle Bin; where Windows has none for the disk, it asks before destroying anything */
 static int move_in(const char *dir, const char *name, const char *home, char *why, size_t why_cap)
 {
-    (void)dir, (void)name, (void)home;
-    snprintf(why, why_cap, "Studio has no trash on this system; delete it in the file manager");
+    (void)name, (void)home;
+    char from[TRASH_PATH + 1] = "";   /* a list of full paths, one more NUL at its end */
+    if (_fullpath(from, dir, TRASH_PATH - 1) == NULL) return failed(why, why_cap, ENAMETOOLONG);
+    from[strlen(from) + 1] = '\0';
+    SHFILEOPSTRUCTA op = { 0 };
+    op.wFunc = FO_DELETE;
+    op.pFrom = from;
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
+    const int code = SHFileOperationA(&op);
+    if (code == 0 && !op.fAnyOperationsAborted) return 1;
+    snprintf(why, why_cap, "Windows did not move it to the Recycle Bin (code %d)", code);
     return 0;
 }
 
@@ -124,10 +138,14 @@ int trash_move(const char *dir, char *why, size_t why_cap)
 {
     const char *home = getenv("HOME");
     struct stat st;
+#ifdef _WIN32
+    if (home == NULL) home = "";   /* the Recycle Bin is not found from it */
+#else
     if (home == NULL || home[0] == '\0') {
         snprintf(why, why_cap, "there is no trash to move it to (no home folder)");
         return 0;
     }
+#endif
     if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) {
         snprintf(why, why_cap, "the folder is not there");
         return 0;

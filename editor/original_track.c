@@ -413,8 +413,7 @@ int original_track_compare(const char *a, const char *b, char *report, size_t ca
 int original_track_acceptance(const char *dir, const char *stem, const char *data_dir, char *report, size_t cap, char *why, size_t why_cap)
 {
     char scratch[1024], tmpl[1024];
-    const char *base = getenv("TMPDIR");
-    snprintf(tmpl, sizeof tmpl, "%s/original_accept_XXXXXX", base != NULL && base[0] != '\0' ? base : "/tmp");
+    snprintf(tmpl, sizeof tmpl, "%s/original_accept_XXXXXX", fsio_temp_dir());
     snprintf(scratch, sizeof scratch, "%s", tmpl);
     if (mkdtemp(scratch) == NULL) return fail(why, why_cap, "cannot make a scratch folder: %s", tmpl), -1;
     OriginalAdd add = { 0 };
