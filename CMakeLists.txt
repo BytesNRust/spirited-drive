@@ -1151,6 +1151,9 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_install PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_install PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_install PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_proc_run tests/test_editor_proc_run.c editor/proc_run.c)   # the programs Studio runs, alone: no DLL of the editor's on Windows
+    target_include_directories(test_editor_proc_run PRIVATE editor tests)
+    target_compile_options(test_editor_proc_run PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_game_find tests/test_editor_game_find.c)   # where Studio looks for the game, on any layout
     target_link_libraries(test_editor_game_find PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_game_find PRIVATE editor tests)
@@ -1571,6 +1574,9 @@ if(NOT EMSCRIPTEN)
             add_test(NAME manager_catalogue COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/manager_catalogue.py $<TARGET_FILE:tnfs-launcher-catalogue>
                 $<TARGET_FILE:catalogue_sign>)
         endif()
+    endif()
+    if(TARGET test_editor_proc_run)   # a C program that starts itself: every system
+        add_test(NAME editor_proc_run COMMAND test_editor_proc_run)
     endif()
     if(TARGET tnfs-track-editor AND NOT WIN32)   # the test is a sh script with python3
         add_test(NAME editor_install COMMAND test_editor_install)
