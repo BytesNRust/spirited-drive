@@ -4,6 +4,7 @@
 #include "game/race/track_node_light.h"
 #include "game/viewer/tunnel_cells.h"
 #include "game/viewer/view_tables.h"
+#include "viewer/mouth_ratio.h"
 #include "viewer/view_shared.h"
 
 #include <math.h>
@@ -18,24 +19,6 @@ static int strip_point(const TrackNodeLight *light, uint32_t na, uint32_t nb, ui
     return -1;
 }
 
-/* the mean brightness (0..255) of a texture through the palette, kept for the last few textures asked */
-static float texture_lum(const FshEntry *t)
-{
-    static const FshEntry *seen[8];
-    static float lum[8];
-    static int next;
-    for (int i = 0; i < 8; i++)
-        if (seen[i] == t) return lum[i];
-    double sum = 0;
-    size_t n = 0;
-    for (size_t i = 0; t != NULL && t->payload != NULL && i < (size_t)t->width * (size_t)t->height; i++, n++) {
-        const uint8_t *const c = tone_palette + 3 * (size_t)t->payload[i];
-        sum += 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-    }
-    seen[next] = t, lum[next] = n > 0 ? (float)(sum / (double)n) : 255.0f, next = (next + 1) % 8;
-    return lum[(next + 7) % 8];
-}
-
 /* the gradient step (tone id) a node carries, 0 none */
 static int step_id(const TrackNodeLight *light, uint32_t node)
 {
@@ -43,6 +26,20 @@ static int step_id(const TrackNodeLight *light, uint32_t node)
     node = track_node_light_old_node(light, node) % light->nodes;   /* the slots are in the file's own direction */
     const int id = light->tone_id[node];
     return id > 0 && id <= light->tone_count && (light->tone[id - 1].look == 2 || light->tone[id - 1].look == 3) ? id : 0;
+}
+
+/* the light of a road corner on the tunnel's first node, for a polygon that carries the open road's texture and tables: the one at which it looks as the tunnel's own polygon does there (its texture and its
+ * step's look, the wall gain its tables give back), so the two meet with no step on any track. `light_here` is the node's own, `piece_id` and `at_id` the polygon's step and the node's */
+static int mouth_corner_light(const TrackNodeLight *light, int light_here, uint32_t at, uint32_t texture_node, uint32_t piece_node)
+{
+    double inside = 100.0, piece = 100.0;
+    float cast[3];
+    const float mean = track_node_light_time_mean();
+    if (!track_node_light_zone_look_blend(light, track_node_light_old_node(light, at), mean, &inside, cast) ||
+        !track_node_light_zone_look_blend(light, track_node_light_old_node(light, piece_node), mean, &piece, cast) || piece <= 0.0)
+        return light_here;
+    const double shown = (double)light_here * (double)track_node_light_wall_gain(light) * (double)mouth_ratio(NULL, at, texture_node) * inside / piece;
+    return shown < (double)light_here ? (int)(shown + 0.5) : light_here;
 }
 
 int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *texture, const int32_t uv[8], const int32_t *const cam[4], int transparent, const uint8_t corner[4])
@@ -86,12 +83,14 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
             const uint32_t at = S[along][k] ? to : from;
             const int point = T[along][k] ? pq : pp;
             int light_here = track_node_light_at_xz(light, at, point, piece.xz[k]);   /* at the corner's own place: the headlight pool's lift is in it (the polygon's corners carry it) */
-            /* a piece with an open end has the open road's surface unless its texture is already the tunnel's dark one, and a corner of it on the tunnel's first node must meet the tunnel's own surface there: the light at which the texture looks as bright as the tunnel's floor (TRACK_NODE_LIGHT_MOUTH_FLOOR over the texture's own brightness), not the tunnel's */
+            /* a piece with an open end has the open road's surface, and a corner of it on the tunnel's first node must meet the tunnel's own surface there */
             if (!in_tunnel && track_node_light_tunnel(light, at)) {
-                const float lum = texture_lum(texture);
-                const int road_cap = lum > (float)TRACK_NODE_LIGHT_MOUTH_FLOOR ? (int)(255.0f * (float)TRACK_NODE_LIGHT_MOUTH_FLOOR / lum) : 255;
-                const int cap = point == 0 || point == 1 || point == 6 ? road_cap : point == 2 || point == 7 ? TRACK_NODE_LIGHT_WALL : 255;
-                if (light_here > cap) light_here = cap;
+                if (point == 0 || point == 1 || point == 6) {
+                    const uint32_t open_node = at == to ? from : to;
+                    light_here = mouth_corner_light(light, light_here, at, from < to ? from : to, step_id(light, open_node) != 0 ? open_node : at);   /* the piece's texture is its first node's segment's: past a tunnel's far end that is still the tunnel's own */
+                } else if ((point == 2 || point == 7) && light_here > TRACK_NODE_LIGHT_WALL) {
+                    light_here = TRACK_NODE_LIGHT_WALL;
+                }
             }
             piece.dark[k] = (float)((255.0 - light_here) * (MODERN_FOG_LEVELS - 1) / 255.0);
         }
