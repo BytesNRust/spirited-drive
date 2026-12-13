@@ -106,7 +106,7 @@ static int run_width(void *ctx, const char *s, int len)
 }
 
 /* the banner holds one line (the exe's, 440 wide with its frame): a longer text is told in lines that fit, one banner after another
- * (owner 2026-11-18: «rules changed, new records start...» ran off both sides) */
+ * (2026-11-18: «rules changed, new records start...» ran off both sides) */
 static void told(void *ctx, const char *text)
 {
     enum { LINE_WIDTH = 400, LINES = 6 };

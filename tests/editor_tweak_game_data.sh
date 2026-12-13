@@ -1,5 +1,5 @@
 #!/bin/sh
-# Edit tweak > Track on an installed app: the 16 tracks open with no game repo set (the game's own data/ is found beside the game, as Export original car finds it, through a game path with ../ as the owner's
+# Edit tweak > Track on an installed app: the 16 tracks open with no game repo set (the game's own data/ is found beside the game, as Export original car finds it, through a game path with ../ as our
 # has), and with the repo kept in the settings file (workspace.txt, read when the editor starts) the repo's data/ is the one. Never the real settings: TNFS_STUDIO_PREFS is this run's folder. Needs the game's files.
 # usage: editor_tweak_game_data.sh EDITOR ORIGINAL_DIR REPO
 . "$(dirname "$0")/editor_headless_common.sh"
@@ -9,7 +9,7 @@ repo=$3
 mkdir -p "$work/ws" "$work/art" "$work/prefs" "$work/Studio.app/Contents/Resources" "$work/Game.app/Contents/MacOS" "$work/Game.app/Contents/Resources" "$work/norepo" || exit 1
 cp -R "$repo/data" "$work/Game.app/Contents/Resources/data"
 printf '#!/bin/sh\n' > "$work/Game.app/Contents/MacOS/tnfs" && chmod +x "$work/Game.app/Contents/MacOS/tnfs"
-shape="$work/Studio.app/Contents/Resources/../../../Game.app/Contents/MacOS/tnfs"   # the owner's: the game beside Studio, reached through ../
+shape="$work/Studio.app/Contents/Resources/../../../Game.app/Contents/MacOS/tnfs"   # our: the game beside Studio, reached through ../
 none="$work/nowhere"
 run() { TNFS_STUDIO_GAME_SEARCH=off "$editor" --cd "$orig" --art-dir "$work/art" --user "$work/u" --light-dir "$none" --window 1280x800 --frames 60 "$@" >"$work/log" 2>&1; }
 

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* port: see credits_relief.h. The thresholds were set on the owner's approved mockups (i030), from the PC SE CD's credits.fsh. */
+/* port: see credits_relief.h. The thresholds were set on our approved mockups (i030), from the PC SE CD's credits.fsh. */
 #include "game/frontend/credits_relief.h"
 
 #include <math.h>

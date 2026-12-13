@@ -1,6 +1,6 @@
 /* The originals as kits (dep100 item 6): car_export_kits CD_DIR DATA_DIR OUT_DIR exports every car Export original lists (the 20 with masks and the Warrior with
  * draft ones) and the Probe, which the game has no masks for, as a kit in the
- * current layout, OUT_DIR/<stem>/ (editor/car_export_kit.h). With ART_DIR (the owner's tnfs-masks, only read) each kit also gets the real PSDs in art-source/masks and
+ * current layout, OUT_DIR/<stem>/ (editor/car_export_kit.h). With ART_DIR (our tnfs-masks, only read) each kit also gets the real PSDs in art-source/masks and
  * the masks they make are checked against data/'s with the C reader (tools/car_migrate_art.c); the report is printed. Every body texture
  * with no PSD and no mask in the game's data gets a PSD with an empty mask layer over the texture (track_mask_make_psd.h), so each kit has one to paint every mask in. tools/migrate_originals.py (python, psd-tools) is the optional
  * cross-check. Exit 0 when every car was made and nothing failed. */

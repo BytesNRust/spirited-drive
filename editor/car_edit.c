@@ -465,7 +465,7 @@ int car_edit_set_by_text(CarEdit *e, const char *key_value)
     return 0;
 }
 
-/* ---- the version one step up (owner test R2) ---- */
+/* ---- the version one step up (our test R2) ---- */
 
 int car_edit_version_next(const char *version, char *out, size_t cap)
 {

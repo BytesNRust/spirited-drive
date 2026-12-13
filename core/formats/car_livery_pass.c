@@ -115,7 +115,7 @@ int car_livery_paint(uint8_t *cfm, size_t size, const CarLiveryPass *pass, const
 
 /* ----- flat polygons of the body (TEMPORARY, per car) ----- */
 
-/* the cars whose model draws a part of the body with a flat colour reference: stem in upper case, the reference's label. The owner will fix the model; this table is the exception until then. */
+/* the cars whose model draws a part of the body with a flat colour reference: stem in upper case, the reference's label. We will fix the model; this table is the exception until then. */
 static const struct { const char *stem, label[9]; } FLAT_BODY[] = {
     { "F512TR", "red" },   /* the rear strip: polygons 15 and 44 use the flat reference 28 (label "red", RGB 200 20 20) */
 };

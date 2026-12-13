@@ -5,7 +5,7 @@
 
 #include <string.h>
 
-/* port: the owner's active key and the spare, to be filled once the pair is made: until then no index is accepted */
+/* port: our active key and the spare, to be filled once the pair is made: until then no index is accepted */
 const uint8_t catalogue_public_keys[CATALOGUE_KEYS][CATALOGUE_KEY_SIZE] = { { 0 }, { 0 } };
 
 static int blank(const uint8_t key[CATALOGUE_KEY_SIZE])

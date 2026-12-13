@@ -154,7 +154,7 @@ int main(int argc, char **argv)
            "chase_steady %.2f %.2f, with chase_height %.2f %.2f\n",
            exe[0], exe[1], follow[0], follow[1], height[0], height[1], steady[0], steady[1], steady_height[0], steady_height[1]);
     /* the exe's chase moves the car a little too (its aim pitches a quarter more than the car); the follow camera's moves it
-     * more than twice as much across, and with chase_height more than three times as much up and down: the shake the owner saw */
+     * more than twice as much across, and with chase_height more than three times as much up and down: the shake we saw */
     CHECK(follow[0] > 2 * exe[0]);
     CHECK(height[1] > 3 * exe[1]);
     for (int k = 0; k < 2; k++) {                         /* chase_steady: as still as the exe's chase */

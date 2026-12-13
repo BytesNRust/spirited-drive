@@ -1,11 +1,11 @@
 /* port (dep59, Lunar Springs' own entry, notes/dep59-lunar-entry-plan.md L4): the track detail's art for Lunar Springs, which the CD does
- * not have (no MOONSEL / MOONBST), made from Rusty Springs' (RUSTSEL / RUSTBST, decompressed SHPI banks) as in the owner's approved
+ * not have (no MOONSEL / MOONBST), made from Rusty Springs' (RUSTSEL / RUSTBST, decompressed SHPI banks) as in our approved
  * design (notes/captures/lunar_sel_mock.png, lunar_bst_mock.png):
  *   - the picture in greys, but for the red the screen reads by (the map's racing line, Best Times' column heads), kept in boxes;
  *   - "RUSTY" of the title gone (its box filled in from its border, with the texture's grain) and "LUNAR" written with the CD's own
  *     letters and their shadow: L from Lost Vegas' title (LOSTSEL), u from "RUSTY", n and r from "SPRINGS", a from "RACEWAY";
  *   - on the track detail, the baked "Time of day" line gone (Lunar Springs is always by day), as Lost Vegas' art has none;
- *   - the title's letters (LUNAR SPRINGS RACEWAY) in the CD's red, the racing line's, shaded as their greys were (the owner's option A,
+ *   - the title's letters (LUNAR SPRINGS RACEWAY) in the CD's red, the racing line's, shaded as their greys were (our option A,
  *     2026-11-17, notes/captures/lunar_red_options.png): a letter is what stands brighter than its box filled in from the border, next to a letter's white;
  *   - the bank's other pictures (DONE, Best times, the arrows, lit and dim) in greys too, their lit yellow kept;
  *   - the palette: entry 0 and the pointer's 253..255 as they were, the colours kept, a ramp of the red (LUNAR_ART_RED_RAMP, each

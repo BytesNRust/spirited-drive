@@ -216,7 +216,7 @@ int main(void)
     why[0] = '\0';
     CHECK(added_track_card_bank(&wrong, NULL, palette, usable, &size, why, sizeof why) == NULL);
     CHECK(strstr(why, "309x166") != NULL && strstr(why, "208x127") != NULL);
-    {   /* the owner's comparison (2026-11-18): an added track's name sits where "Rusty Springs" does on Control Central: first column and base row */
+    {   /* our comparison (2026-11-18): an added track's name sits where "Rusty Springs" does on Control Central: first column and base row */
         static const uint8_t FULL[3 * 2] = { 15, 15, 15, 15, 15, 15 };
         const AddedCardName name = { FULL, 3, 2, 2 };
         uint8_t *card = added_track_card_rgba(NULL, &name, why, sizeof why);

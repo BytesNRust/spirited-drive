@@ -1,5 +1,5 @@
 /* The first yellow layer of the track masks: the lamps of the built-in table (game/race/tunnel_lamp_textures.c: CY1, CY2, CY3, TR3, TR4) drawn as YELLOW texels (255, 255, 0) in the mask of each lamp's
- * texture, data/track_masks/<TRACK>/slot_<NN>.png, so that the owner corrects the marks in the PSD rather than a table in the code (track_mask.h: a lamp is yellow, red stays reflective).
+ * texture, data/track_masks/<TRACK>/slot_<NN>.png, so that we correct the marks in the PSD rather than a table in the code (track_mask.h: a lamp is yellow, red stays reflective).
  * usage: track_lamp_marks <data dir with SIMDATA/ETRACKFM> <output dir (data/track_masks)> [track ...]
  * A mask that is already there is kept (its red and white) and the yellow laid over it; the rest is transparent. The yellow texels are those of the table's rectangle whose colour the table lets
  * stay bright (tunnel_lamp_texture_exempt): the marks hold no colour of the game and no pixel of it. */

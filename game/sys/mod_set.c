@@ -178,7 +178,7 @@ static bool serve(int index, const char *rel)
         return true;
     }
     if (rule == MOD_FILE_OK && !(p->type == MOD_TYPE_TWEAK && !p->cli)) return true;
-    if (rule == MOD_FILE_OK) {   /* an installed tweak acts on the original game only (owner 2026-11-24) */
+    if (rule == MOD_FILE_OK) {   /* an installed tweak acts on the original game only (2026-11-24) */
         for (int i = 0; i < set.now.count && i < MOD_SET_MAX; i++) {
             const Piece *q = &serving.pieces[i];
             if (i != index && (q->type == MOD_TYPE_CAR || q->type == MOD_TYPE_TRACK) && mod_file_of_piece(q->type, q->stem, rel)) {

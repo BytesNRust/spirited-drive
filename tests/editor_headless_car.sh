@@ -309,7 +309,7 @@ if want d && [ -d "$work/real/p911" ]; then
     "$editor" "$work/real/p911" --view night --lights head --night-tint 0.9,0.3,0.2 --preview-tex frnt --frames 20 --shot "$work/night-tint.png" >"$work/log" 2>&1 || fail "Preview at night with a tint: $(cat "$work/log")"
     cmp -s "$work/night-head.png" "$work/night-tint.png" && fail "the tint did not change the night picture"
 
-    # the exported-original flow, as the owner works it (a kit): open the export, change a mask from outside, then race it with the game's own car
+    # the exported-original flow, as we work it (a kit): open the export, change a mask from outside, then race it with the game's own car
     p911="$work/real/p911"
     m="$p911/art-generated/car_masks/frnt_mask.png"
     [ -f "$m" ] || fail "the exported 911 has no art-generated/car_masks/frnt_mask.png"

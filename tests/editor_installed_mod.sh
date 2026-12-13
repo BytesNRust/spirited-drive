@@ -1,5 +1,5 @@
 #!/bin/sh
-# Studio opens projects, not installed mods (owner 2026-11-24): a car and a track folder in the player's mods/ given on the command line are refused with
+# Studio opens projects, not installed mods (2026-11-24): a car and a track folder in the player's mods/ given on the command line are refused with
 # «installed mods are not edited here», the process ends with a failure, and not one file in them is written (no project.ini, trace.json) or changed; the same car folder copied into a workspace opens.
 # usage: editor_installed_mod.sh EDITOR REPO
 set -u

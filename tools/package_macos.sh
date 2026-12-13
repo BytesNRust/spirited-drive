@@ -9,7 +9,7 @@
 # the DMG has the game only) and generated/tnfs_version.c.
 # OUT_DIR receives "Spirited Drive.app", "Spirited Drive Studio.app" and Spirited-Drive-<version>-macos.dmg.
 # With GAME_ONLY=1 in the environment the DMG has the game only, whatever BUILD_DIR holds (the downloads are the game only: Studio is in progress and stays out;
-# Build Test's `studio` input turns it on for the owner's internal test apps). With REQUIRE_EDITOR=1 a missing editor binary is an error (only a Studio package asks for it).
+# Build Test's `studio` input turns it on for our internal test apps). With REQUIRE_EDITOR=1 a missing editor binary is an error (only a Studio package asks for it).
 # ICNS is the game's icon; without it, the source tree's data/icon/tnfs.icns (tools/spirited_icon.py makes it).
 # STUDIO_ICNS is Studio's: the file in the environment, else editor/icon/studio.icns (tools/studio_icon.py makes it), else ICNS.
 #

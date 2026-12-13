@@ -1,5 +1,5 @@
 #!/bin/sh
-# A card colour changed again and again (the colour box dragged, a hex number typed) does not read the car's files each time on the UI thread (owner, 2026-11-30: the colour picker
+# A card colour changed again and again (the colour box dragged, a hex number typed) does not read the car's files each time on the UI thread (2026-11-30: the colour picker
 # froze Studio; the project may be on a network or synced folder, where each open is slow). A Diablo exported from the game's files, with its first colour shown; tests/io_count.c
 # counts the main thread's opens in a run with one change and in a run with five. Then the card is saved and the colour is the last one set.
 # usage: editor_ui_io_paint.sh EDITOR IO_COUNT_DYLIB ORIGINAL DATA

@@ -55,7 +55,7 @@ void join_glue_foot_word(const char *word, int lit)
     int left = 0, right = 0;
     if (!text_ink_x_scaled(word, UI_ITEM_NUM, UI_ITEM_DEN, &left, &right)) left = 0;
     text_select(lit ? TEXT_YELLOW : TEXT_RED);   /* red, yellow with the focus: Control Central's RACE, the other screens' DONE */
-    text_draw_smooth_no_rim(word, FOOT_INK_X - left, FOOT_TEXT_Y, UI_ITEM_NUM, UI_ITEM_DEN);   /* no white rim (owner) */
+    text_draw_smooth_no_rim(word, FOOT_INK_X - left, FOOT_TEXT_Y, UI_ITEM_NUM, UI_ITEM_DEN);   /* no white rim */
 }
 
 static void field(JoinItem item, NetText label, const char *value, int dim, JoinItem focus)
@@ -109,7 +109,7 @@ static void said(Say say)
 static void draw_all(Glue *g, JoinItem focus, int internet)
 {
     char ip[JOIN_IP_MAX + 1], port[JOIN_PORT_MAX + 1], key[JOIN_KEY_MAX + 1], type[32];
-    int placeholder = 0;   /* the form's word for a value not typed yet: drawn cream all the same, as every value that can be edited (owner) */
+    int placeholder = 0;   /* the form's word for a value not typed yet: drawn cream all the same, as every value that can be edited */
     g->o->backdrop(g->o->ctx, focus == JOIN_ITEM_CANCEL);
     ea_select(ea_screen());
     const char *const kind = net_text_of(internet ? NET_TEXT_INTERNET : NET_TEXT_LAN, 0);

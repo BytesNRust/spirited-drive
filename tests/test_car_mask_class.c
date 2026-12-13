@@ -58,7 +58,7 @@ static void test_rules(void)
     CHECK(car_mask_class_rgba(255, 0, 0, 128) == CAR_MASK_BRAKE);
     CHECK(car_mask_class_rgba(0, 255, 255, 255) == CAR_MASK_REVERSE);   /* cyan before blue and green */
     CHECK(car_mask_class_rgba(255, 0, 255, 255) == CAR_MASK_BLACK);
-    CHECK(car_mask_class_rgba(0, 200, 0, 255) == CAR_MASK_BODY);        /* the owner's green: 192 */
+    CHECK(car_mask_class_rgba(0, 200, 0, 255) == CAR_MASK_BODY);        /* our green: 192 */
     CHECK(car_mask_class_rgba(0, 0, 200, 255) == CAR_MASK_SHINE);
     CHECK(car_mask_class_rgba(30, 30, 30, 255) == CAR_MASK_PAINT);      /* dark opaque is paint */
     CHECK(car_mask_class_rgba(200, 200, 200, 255) == CAR_MASK_MATTE);

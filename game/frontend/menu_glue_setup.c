@@ -1,6 +1,6 @@
 /* port (dep59 showcase, PR C): the SETUP tile and panel of the CD showcase pages (showcase.h ShowcasePlus), in the Color tile's place as the
  * CD's own tile. The CD pages' palette is the art's 256 colours, fixed: everything here is drawn in the nearest of them to the colour it
- * wants (owner 2026-11-18, style (c): no dither, the stone and the Supra's engine approximated to the page's palette). The panel is a modal
+ * wants (2026-11-18, style (c): no dither, the stone and the Supra's engine approximated to the page's palette). The panel is a modal
  * over General: Color (the car's variants), Transmission, ABS and Traction control, Options' own settings kept at once; it opens and closes
  * with the stone shutter of the CD's lists (added_gallery_setup.h) and its sound. The style (the tile's picture, the panel's ground, the
  * shutter) is made in art_make: one place to change it. */
@@ -133,7 +133,7 @@ static void setup_draw(void *ctx, int car, int lit, const uint8_t *palette)
     if (!target_get(&t)) return;
     art_make(palette);
     const int black = ea_colour(0x000000), yellow = ea_colour(YELLOW_RGB);
-    /* the photos' look, measured on the CD's own tiles (owner dep83): the shadow GL_SHADOW px right and down, black, the frame itself unchanged lit
+    /* the photos' look, measured on the CD's own tiles (dep83): the shadow GL_SHADOW px right and down, black, the frame itself unchanged lit
      * or not; it stops at the gap to General (its frame, which a lit General has yellow, is drawn before and not blacked out by it) */
     const int shadow_end = GL_GEN_Y - GL_FRAME - 1;
     const int shadow_bottom = VARIANT_BOTTOM + GL_SHADOW < shadow_end ? VARIANT_BOTTOM + GL_SHADOW : shadow_end;
@@ -266,7 +266,7 @@ static void value_step(Panel *p, int step)
     case ROW_ABS: p->abs ^= 1; break;
     default: p->traction ^= 1; break;
     }
-    menu_audio_sound(0x48);   /* Options' click: the sound of a row chosen (owner 2026-11-19) */
+    menu_audio_sound(0x48);   /* Options' click: the sound of a row chosen (2026-11-19) */
     if (p->row != ROW_COLOUR) cg_setup_put(p->transmission, p->abs, p->traction);   /* Options' settings kept at once */
 }
 
@@ -326,7 +326,7 @@ static void panel_draw(const Panel *p, int frame)
         text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_CREAM);
         text_draw_smooth(LABEL[row], GL_SETUP_X + GL_SETUP_LABEL_X, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
         text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_WHITE);
-        if (row != ROW_COLOUR || !on) {   /* a switch's value (or Color while it is off): at the right edge of the second column, as in Options (owner 2026-11-19) */
+        if (row != ROW_COLOUR || !on) {   /* a switch's value (or Color while it is off): at the right edge of the second column, as in Options (2026-11-19) */
             text_draw_smooth(value, c.right + GL_ARROW_W - text_width_scaled(value, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN), y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
             continue;
         }
@@ -425,7 +425,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
     Panel p = { car, variant_model(car), car_variant_choices(showcase_variants, showcase_variant_count, variant_model(car)), 0, 0, 0, ROW_TRANSMISSION,
                 link != NULL && link->colours_held, 0 };
     p.colour = car_variant_current(showcase_variants, showcase_variant_count, p.model);
-    cg_setup_get_for(car, &p.transmission, &p.abs, &p.traction);   /* by the page's car, not the one the player had chosen (owner 2026-11-19) */
+    cg_setup_get_for(car, &p.transmission, &p.abs, &p.traction);   /* by the page's car, not the one the player had chosen (2026-11-19) */
     p.row = row_on(&p, ROW_COLOUR) ? ROW_COLOUR : ROW_TRANSMISSION;
     const Panel opened = p;
     const size_t bytes = (size_t)t.w * t.h;
@@ -459,7 +459,7 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
         last_key = key, last_buttons = buttons;
         int hx, hy, hstep;
         pointer_position(&hx, &hy);
-        if (hx != last_x || hy != last_y) {   /* the pointer over a row that takes a key lights it and sounds as a tile lit does (owner dep83 F4) */
+        if (hx != last_x || hy != last_y) {   /* the pointer over a row that takes a key lights it and sounds as a tile lit does (dep83 F4) */
             const int row = panel_hit(hx, hy, &hstep);
             if (row >= 0 && row != p.row && (row >= GALLERY_SETUP_ROWS || row_on(&p, row))) {
                 p.row = row, changed = 1;

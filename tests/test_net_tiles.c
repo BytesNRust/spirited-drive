@@ -143,7 +143,7 @@ static void test_sideways_does_nothing_below(void)
     CHECK_EQ_INT(s.chosen[0], NET_TILE_WATCH);
 }
 
-/* owner 2026-12-05: Down on Cancel goes back to the tile Down first left; Up on Host or Join goes to Cancel */
+/* 2026-12-05: Down on Cancel goes back to the tile Down first left; Up on Host or Join goes to Cancel */
 static void test_down_on_cancel_wraps_to_the_tile_it_left(void)
 {
     SCRIPT(NONE, KEY(RIGHT), NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(DOWN), NONE, KEY(ENTER));

@@ -12,7 +12,7 @@
 #    Blender's exporter writes them (blender_like_tool: tests/blender_like.h; half the cars with their faces in material blocks), taken
 #    back with --raw --tables --keep-pdn; unpacked again, its meshes' OBJs and tables are the car's, and the CFM is byte-identical
 #    (fix/raw-import-banks: raw keeps the banks as they are). A vertex moved a metre up comes back 130 units up; that import has no
-#    --low, and the far model, its bank and the piece's _lo_mask.png stay. The owner's kit's command (car new of the 911, the
+#    --low, and the far model, its bank and the piece's _lo_mask.png stay. Our kit's command (car new of the 911, the
 #    mesh.blender.obj files copied unchanged, --low, --force) gives the CFM back byte for byte.
 # With a sanitizer build, no report.
 # usage: car_import.sh TNFS STUDIO FIXTURE_DIR ORIGINAL_DIR PORT_DATA_DIR BLENDER_LIKE_TOOL
@@ -149,7 +149,7 @@ done
 [ -n "$lo_masks" ] || fail "the Viper's piece has no _lo_mask.png to keep"
 [ "$(find "$b/piece" -name '*_lo_mask.png' | sort)" = "$lo_masks" ] || fail "the Viper imported without --low: its _lo_mask.png were removed"
 
-# the owner's kit's command, on a car new piece of the 911: the mesh.blender.obj files as unpack wrote them
+# our kit's command, on a car new piece of the 911: the mesh.blender.obj files as unpack wrote them
 k=$work/kit
 "$studio" car new --template 911 --id carrera-84 --stem C84 --out "$k/P" --data "$orig" --port-data "$port" >"$work/log" 2>&1 ||
     fail "car new of the kit's 911: $(cat "$work/log")"

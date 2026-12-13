@@ -1,4 +1,4 @@
-/* owner 2026-11-18: a car's records on a track as its RECORDS screen shows them (car_records.h): one key chosen from the car's tables, the
+/* 2026-11-18: a car's records on a track as its RECORDS screen shows them (car_records.h): one key chosen from the car's tables, the
  * standard one when it has a record there, else the best; the figures of that key, from the per-car store (stock tracks) and the tracks'
  * store (an added track, by its id). */
 #include "game/frontend/car_records.h"
@@ -111,7 +111,7 @@ static void test_an_added_track_is_read_by_its_id(void)
     CHECK_EQ_INT(r.found, 0);
 }
 
-/* owner 2026-11-19 (point 28): records made before the records by car (race_records.dat, the standard rows), copied into the cars' tables by the import */
+/* 2026-11-19 (point 28): records made before the records by car (race_records.dat, the standard rows), copied into the cars' tables by the import */
 static void set_car(RecordRow *r, int32_t car)
 {
     memcpy(r->row + RECORD_ROW_CAR, &car, 4), memcpy(r->row + RECORD_ROW_CAR_B, &car, 4);

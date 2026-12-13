@@ -218,7 +218,7 @@ static void card_words(const ContentOps *o, const ModInfo *m)
     }
 }
 
-/* a piece of the game itself (owner's note 5, 2026-11-17): the card says whose it is and what it is, as a mod's says its author and description */
+/* a piece of the game itself (our note 5, 2026-11-17): the card says whose it is and what it is, as a mod's says its author and description */
 static void game_words(const ContentOps *o, int tab)
 {
     static const char *const WHAT[CONTENT_TABS] = { "Original car from the 1996 game", "Original track from the 1996 game", "Original from the 1996 game" };
@@ -243,7 +243,7 @@ static void card(const ContentOps *o, const ContentPage *p)
     const ModInfo *m = card_mod(p, r);
     if (m != NULL) card_words(o, m);
     else if (r->kind == CONTENT_ROW_GAME) game_words(o, p->nav->tab);
-    /* a piece of the game is in the standard edition (Restomod) whatever the player's editions say: at least 1 (owner's note 10) */
+    /* a piece of the game is in the standard edition (Restomod) whatever the player's editions say: at least 1 (our note 10) */
     const int used = o->used_in(o->ctx, r->id) + (r->kind == CONTENT_ROW_GAME ? 1 : 0);
     snprintf(text, sizeof text, "Used in: %d edition%s", used, used == 1 ? "" : "s");
     note(o, CONTENT_CREAM, text, CONTENT_CARD_X0, CONTENT_CARD_USED_Y);

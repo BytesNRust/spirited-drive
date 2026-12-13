@@ -1,5 +1,5 @@
 // The Changes view of the Masks window (dep59 car editor): the masks of the open project against the game's own copy, read only (editor/mask_changes.h), and a button that puts the
-// list on the clipboard for the owner to paste.
+// list on the clipboard for us to paste.
 #include "panels.h"
 
 extern "C" {

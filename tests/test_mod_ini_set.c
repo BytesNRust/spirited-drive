@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* the owner's 911 kit card (art/tnfs-cars/911-carrera-84/coche/mod.ini): text only */
+/* our 911 kit card (art/tnfs-cars/911-carrera-84/coche/mod.ini): text only */
 static const char KIT[] =
     "id=carrera-84\nname=911 Carrera 3.2\nversion=0.2\ntype=car\nstem=C84\nshort_name=911 3.2\nyear=1984\npower=231 hp\nweight=1160 kg\n"
     "paints=Guards Red:c8102e,Grand Prix White:eeece2,Black:141414,Zermatt Silver:b8bcbe,Baltic Blue:1c3f7a\n"

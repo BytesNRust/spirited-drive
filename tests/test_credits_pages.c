@@ -1,4 +1,4 @@
-/* Our credits pages: the homage and ours, the words the owner approved (i030), where they stand, and that they fit. */
+/* Our credits pages: the homage and ours, the words we approved (i030), where they stand, and that they fit. */
 #include "game/frontend/credits_pages.h"
 #include "game/frontend/credits.h"
 #include "game/sys/game_name.h"
@@ -23,13 +23,13 @@ static void the_homage_is_the_owners_words(void)
     CHECK(strcmp(it[0].text, "They built it in 1996.") == 0 && it[0].kind == CREDITS_BIG && it[0].colour == CREDITS_YELLOW);
     CHECK(strcmp(it[1].text, "We kept it running.") == 0 && it[1].kind == CREDITS_BIG && it[1].colour == CREDITS_CREAM);
     CHECK(strcmp(it[2].text, "For the people at EA Canada") == 0);
-    CHECK(strcmp(it[3].text, "Pioneer Productions and EA Seattle") == 0);   /* i055: the owner's option A, four lines, no commas */
+    CHECK(strcmp(it[3].text, "Pioneer Productions and EA Seattle") == 0);   /* i055: our option A, four lines, no commas */
     CHECK(strcmp(it[4].text, "who made it") == 0);
     CHECK(strcmp(it[5].text, "and for everyone who still plays it") == 0);
     for (int i = 2; i < n; i++) CHECK(it[i].kind == CREDITS_LINE && it[i].y > it[i - 1].y);
     for (int i = 3; i < n; i++) CHECK_EQ_INT(it[i].y - it[i - 1].y, it[3].y - it[2].y);   /* evenly spaced */
     CHECK_EQ_INT(it[2].y + it[5].y, 2 * 310);   /* the block centred on y 310 */
-    CHECK(it[2].y - it[1].y >= 100);   /* the owner: clear room between the big lines and the dedication */
+    CHECK(it[2].y - it[1].y >= 100);   /* clear room between the big lines and the dedication */
 }
 
 static void ours_is_set_in_two_columns(void)
@@ -111,7 +111,7 @@ static void only_two_pages_and_everything_on_screen(void)
     }
 }
 
-/* the owner: our pages went by on their own in under a second each; they stay as the original five do (credits.h: 2000 ticks) and take the
+/* our pages went by on their own in under a second each; they stay as the original five do (credits.h: 2000 ticks) and take the
  * same keys and buttons: Space, Enter, the left button and the pad's first button the next page, Escape, the right button and the pad's second
  * leave */
 static void our_pages_stay_and_move_on_as_the_originals(void)

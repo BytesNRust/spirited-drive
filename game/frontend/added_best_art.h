@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* the CD's Best Times bank the made one starts from: the page's colour and texture. One place to change it (T7d: the owner's choice of a
+/* the CD's Best Times bank the made one starts from: the page's colour and texture. One place to change it (T7d: our choice of a
  * common patina or the nearest track's colour); its stage layout is Coastal's (best_times.h's added pick: the track word 1) */
 #define ADDED_BEST_BASE "coastbst"
 

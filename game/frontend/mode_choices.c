@@ -41,7 +41,7 @@ static void plural(char *out, size_t cap, int n, const char *one)
     snprintf(out, cap, "%d %s%s", n, one, n == 1 ? "" : "s");
 }
 
-/* "A Restomod '26 edition - N cars - M tracks" (the owner's separator, as the records' "NORMAL - CHEATS"), the pieces that are there counted */
+/* "A Restomod '26 edition - N cars - M tracks" (our separator, as the records' "NORMAL - CHEATS"), the pieces that are there counted */
 static void edition_line(const Edition *e, char *out, size_t cap)
 {
     int cars = 0, tracks = 0;

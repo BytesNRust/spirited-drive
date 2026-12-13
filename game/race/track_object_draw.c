@@ -206,7 +206,7 @@ static int is_rectangular_box(const int32_t *const c[6])
 
 /* port: the two walls and the roof the L lacks, from the camera-space points of its six corners (0..3 the front's, 4 and 5 the side's far edge): the far
  * corners of the other two walls are the front's left corners carried along the side (by the side's depth). Each wall seen from outside, so its texture runs the
- * right way round (the owner: mirrored from the first try, so the windows run on from the neighbouring face at the corner): the back's left is its far
+ * right way round (mirrored from the first try, so the windows run on from the neighbouring face at the corner): the back's left is its far
  * corner, the left wall's left is the front's edge. */
 static void close_box(TrackObjectDraw *d, const uint8_t *desc, int level, int32_t at)
 {

@@ -17,7 +17,7 @@ extern const float light_tint_night[3];
 void light_tint_scale(PsxLgs *lgs, const float mul[3], int contexts);
 
 /* port (the night's ceiling): the factor (at most 1) that brings the mean of `tint`'s channels down to `ceiling`; 1 when it is under it already. The the console version's nights
- * differ widely (TR2's orange dusk is as bright as the open roads' day), the port's all go dark (the owner's rule), the hue kept. */
+ * differ widely (TR2's orange dusk is as bright as the open roads' day), the port's all go dark (our rule), the hue kept. */
 float light_tint_night_ceiling_scale(const float tint[3], float ceiling);
 
 /* The ambient colour as a multiplier of each channel, 1.0 for 128; the mean of the start and end colours. */

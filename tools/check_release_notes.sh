@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # check_release_notes.sh [RELEASE_NOTES.md [TAG]]: a release must not go out with the draft's placeholders. Fails (exit 1) while the file still holds "DRAFT", "[X.Y.Z]", "[WIN]" or "[NOCHE"
-# (the markers a draft of the notes carries until the owner has written the real text), saying which and where. With the release's TAG (vMAJOR.MINOR.PATCH[-pre]) the notes must also
+# (the markers a draft of the notes carries until we have written the real text), saying which and where. With the release's TAG (vMAJOR.MINOR.PATCH[-pre]) the notes must also
 # be there and name that version (MAJOR.MINOR.PATCH, as a whole number): the last release's text does not go out under a new tag. Without a TAG a file that is not there passes with a
 # notice (the release workflow would then let GitHub generate the notes). Exit 2 for bad arguments.
 set -eu

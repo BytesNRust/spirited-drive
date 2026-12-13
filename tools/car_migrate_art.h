@@ -1,4 +1,4 @@
-/* The owner's PSDs into a migrated kit (dep100 item 6), in C with the PSD reader (formats/psd_mask.h), no python. */
+/* Our PSDs into a migrated kit (dep100 item 6), in C with the PSD reader (formats/psd_mask.h), no python. */
 #ifndef TNFS_TOOLS_CAR_MIGRATE_ART_H
 #define TNFS_TOOLS_CAR_MIGRATE_ART_H
 
@@ -17,7 +17,7 @@ typedef struct {
 } MigrateReport;
 
 /* Copies `art_root`/<stem>'s PSDs (names with no extra dot) into `kit`/art-source/masks and checks the masks they make against the kit's art-generated (the game's
- * data/ bytes): equal is fine; one of the owner's five changes (AXXESS frnt, frnt_lo, side, side_lo; ANSX dash, with its new dash_color) is written; the same
+ * data/ bytes): equal is fine; one of our five changes (AXXESS frnt, frnt_lo, side, side_lo; ANSX dash, with its new dash_color) is written; the same
  * picture in other bytes is kept as data/ has it; anything else is a failure in `r`. `art_root` is only read. */
 void migrate_art(const char *kit, const char *stem, const char *art_root, MigrateReport *r);
 

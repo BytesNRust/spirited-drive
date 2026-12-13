@@ -66,7 +66,7 @@ static int faces_camera(const Object3D *o)
 }
 
 
-/* port (plate_light): 1 when the model's nose (+z) is farther from the camera than its tail: the rear is what the camera sees, so a lit headlight-class texel in view is the rear plate's (the owner paints
+/* port (plate_light): 1 when the model's nose (+z) is farther from the camera than its tail: the rear is what the camera sees, so a lit headlight-class texel in view is the rear plate's (we paint
  * two or three in it), not a headlight: it shines as a texel and gives no halo. 0 when there is no depth to tell */
 static int faces_away(const Object3D *o)
 {

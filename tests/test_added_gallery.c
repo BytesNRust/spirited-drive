@@ -19,7 +19,7 @@ static CarPieceCard card(int skins, int paints, int own_masked)
     return c;
 }
 
-/* owner 2026-11-19: History's last line is only the version and the author */
+/* 2026-11-19: History's last line is only the version and the author */
 static void check_history_foot(void)
 {
     char out[64];
@@ -66,7 +66,7 @@ static void check_rival_page(void)
     CHECK_EQ_INT(s.item, GALLERY_SETUP);
 }
 
-/* owner 2026-12-12: the pad's accept button gives Space: it takes the tile the keys are on as Enter does */
+/* 2026-12-12: the pad's accept button gives Space: it takes the tile the keys are on as Enter does */
 static void test_space_takes_as_enter_does(void)
 {
     CarPieceCard c;
@@ -79,7 +79,7 @@ static void test_space_takes_as_enter_does(void)
     CHECK_EQ_INT(added_gallery_input(&c, &n, 0x20), GALLERY_GO_NEXT);
 }
 
-/* owner 2026-12-12: the panel's foot is Done and Cancel: Done keeps what was changed, Cancel and Escape put it back as it was at the opening */
+/* 2026-12-12: the panel's foot is Done and Cancel: Done keeps what was changed, Cancel and Escape put it back as it was at the opening */
 static void test_the_panel_is_left_by_done_or_cancel(void)
 {
     CarPieceCard c;
@@ -247,7 +247,7 @@ int main(void)
     CHECK_EQ_INT(f.row, SETUP_TRANSMISSION);
     added_gallery_input(&w, &f, GALLERY_KEY_RIGHT);
     CHECK(f.skin == 0 && f.paint == 1 && f.transmission == 1);
-    /* owner 2026-11-17: a page entered by the carousel's Next starts on Next, by its Previous on Previous; the first entry as it was */
+    /* 2026-11-17: a page entered by the carousel's Next starts on Next, by its Previous on Previous; the first entry as it was */
     s = (GalleryState){ GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
     added_gallery_enter(&s, 1);
     CHECK_EQ_INT(s.item, GALLERY_NEXT);

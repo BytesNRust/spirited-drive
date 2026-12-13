@@ -1,6 +1,6 @@
-/* port (gauge_light = 5, "Del coche"): the colours the owner painted for a dash's lit parts, in <root>/<CAR>/dash_color.png (data/dash_masks in the source tree), written by
+/* port (gauge_light = 5, "Del coche"): the colours we painted for a dash's lit parts, in <root>/<CAR>/dash_color.png (data/dash_masks in the source tree), written by
  * tools/dash_mask_from_psd.py from the PSD's optional "color" layer. An RGBA image of the dash's 640 x 480 layer: the colour of a pixel is the colour of the light there (one
- * per dial if the owner wants); a transparent pixel, or a black one, has none. The lit parts (the mask's, or the automatic ones) at a pixel with a colour take it; the others
+ * per dial if we want); a transparent pixel, or a black one, has none. The lit parts (the mask's, or the automatic ones) at a pixel with a colour take it; the others
  * take gauge_light 3's orange. The colours are folded into DASH_COLOUR_SLOTS flat ones (a lit palette each, drive_light_palette_lit_colour): a pixel goes to the slot of the
  * nearest colour, and a colour near an earlier one (SLOT_NEAR) shares its slot. */
 #ifndef TNFS_DASH_COLOR_H

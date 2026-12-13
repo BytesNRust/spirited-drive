@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Track light test drive plays with the player's own setup: the scratch folder is made as the Studio makes it (test_editor_light_drive --scratch <player> <scratch>) from a player folder whose config.dat
-# says manual gearbox (the words the menus' race takes: 0x97 is 0 for automatic), whose restomod.cfg says speeds in km/h and whose controls.cfg is the owner's pad (gear up X, gear down A, camera B,
+# says manual gearbox (the words the menus' race takes: 0x97 is 0 for automatic), whose restomod.cfg says speeds in km/h and whose controls.cfg is our pad (gear up X, gear down A, camera B,
 # handbrake Y); the real game's race (the Studio's own command: --drive TR1 --type 0, no frame) logs what it took: gearbox manual, speeds in km/h, and the controls it reads are the player's file.
 # A player folder with none of it drives automatic, in mph. The player's files are byte for byte as they were. Exit 77 (skipped) without the CD's data.
 # usage: tests/light_drive_setup_game.sh <tnfs binary> <original/ dir> <test_editor_light_drive binary>      (run from the repo's root)

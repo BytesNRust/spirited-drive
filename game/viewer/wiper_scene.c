@@ -9,7 +9,7 @@
 #include <string.h>
 
 /* port (wipers): where the blades are, for every dash and every screen width, as a tandem pair on the windscreen the frame shows (wiper_scene_frame_glass: at 21:9 the dash's sides are stretched to the
- * screen's edges, and the glass with them): the pivots either side of the steering wheel, a share of the frame's height each way (wiper_scene.h, the owner's marks; shares of the glass's width at the pair's row
+ * screen's edges, and the glass with them): the pivots either side of the steering wheel, a share of the frame's height each way (wiper_scene.h, our marks; shares of the glass's width at the pair's row
  * on a dash with no wheel), both pivots on the glass's bottom edge (the driver's behind
  * the wheel, which hides that blade's root and, at rest, the part of it behind the rim), both blades the same length, parked flat to the right of their pivot along the bottom edge's slope and sweeping together up to the
  * left. The glass is raked and seen from the left of its centre, so a blade turns in the glass's plane and the plane's axes put it on the screen: along the edge (u) as it is, up the glass (v) squashed by
@@ -150,7 +150,7 @@ void wiper_scene_measure(const uint8_t *map, int width, float wheel_x, WiperBlad
     const float ya = wiper_scene_windscreen_bottom(map, width, xa), yb = wiper_scene_windscreen_bottom(map, width, xb);
     const float slope = atan2f(ya - yb, (float)(xb - xa)), tn = tanf(slope);   /* the edge's, up to the right */
     const float spread = WIPER_PIVOT_SHARE * (float)SCREEN_H, len = WIPER_LEN_SHARE * (float)SCREEN_H;
-    const float lx = wheel_x >= 0.0f ? wheel_x - spread : (float)gl + WIPER_LEFT_SHARE * seen;   /* either side of the wheel, as the owner marked them */
+    const float lx = wheel_x >= 0.0f ? wheel_x - spread : (float)gl + WIPER_LEFT_SHARE * seen;   /* either side of the wheel, as we marked them */
     const float rx = wheel_x >= 0.0f ? wheel_x + spread : (float)gl + WIPER_RIGHT_SHARE * seen;
     const float ux = cosf(slope), uy = sinf(slope), vx = -sinf(slope) * WIPER_RAKE, vy = cosf(slope) * WIPER_RAKE;
     const WiperBlade pair[WIPER_BLADES] = {

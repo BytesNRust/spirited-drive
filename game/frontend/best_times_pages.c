@@ -255,7 +255,7 @@ static void record_row(const BestTimesInputs *in, const RecordRow *r, int32_t y,
     char text[TEXT];
     ops->text_select(ops->ctx, 1);   /* the words are measured in the row's font, as the conditions are */
     const ConditionsPen pen = { (void *)ops, cream_scaled, scaled_width, ink };
-    /* port (owner, 2026-11-16): its cheats as words in the conditions' style and size, ending CHEAT_GAP before the time; the name fits
+    /* port (2026-11-16): its cheats as words in the conditions' style and size, ending CHEAT_GAP before the time; the name fits
      * what is left of its column, CHEAT_GAP clear of them (the gap after the column is too narrow for the words at a readable size) */
     const int32_t words = record_cheat_draw_before(r->marks.cheats, TIME_X - CHEAT_GAP, y, 1, 2, &pen);
     const int32_t name_end = words - CHEAT_GAP < NAME_X + NAME_WIDTH ? words - CHEAT_GAP : NAME_X + NAME_WIDTH;

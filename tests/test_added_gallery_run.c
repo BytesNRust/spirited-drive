@@ -1,7 +1,7 @@
 /* port (dep59): an added car's gallery page run (game/frontend/added_gallery_run.h) over recording ops: the showcase's music serviced every
- * frame the page runs, the let-go wait at its end too (owner 2026-11-17: the gallery's music stopped on an added car's page); the page
+ * frame the page runs, the let-go wait at its end too (2026-11-17: the gallery's music stopped on an added car's page); the page
  * comes up as the showcase's does (both pictures cleared, the palette black, drawn, flipped, faded in) and goes out faded, whatever way
- * it is left (owner 2026-11-17: the fade between a stock and an added page was sometimes broken). */
+ * it is left (2026-11-17: the fade between a stock and an added page was sometimes broken). */
 #include "game/frontend/added_gallery_run.h"
 #include "game/frontend/gallery_layout.h"
 #include "game/sys/pointer.h"
@@ -116,7 +116,7 @@ static void test_the_fades(void)
     }
 }
 
-/* owner 2026-11-17: the item under the pointer lit as the showcase lights its own (the CD's boxes), each frame the pointer moves; the
+/* 2026-11-17: the item under the pointer lit as the showcase lights its own (the CD's boxes), each frame the pointer moves; the
  * keys' item kept while it stays */
 static void test_the_pointer_lights(void)
 {
@@ -180,7 +180,7 @@ static void test_the_description_scrolls(void)
     places = NULL, step_ms = 0, lines_in = 0;
 }
 
-/* owner 2026-11-18: a tile lit by the keys sounds as the CD's does, once for each */
+/* 2026-11-18: a tile lit by the keys sounds as the CD's does, once for each */
 static void test_a_lit_tile_sounds(void)
 {
     static const int KEYS[] = { 0, GALLERY_KEY_DOWN, 0, GALLERY_KEY_UP, 0, GALLERY_KEY_ESCAPE, 0, -1 };
@@ -209,10 +209,10 @@ static void test_the_settings_are_kept(void)
     CHECK_EQ_INT(shutters, 11);   /* the panel opened once and closed once */
     CHECK_EQ_INT(applied, 21);   /* first manual (1 + 1), then automatic (1 + 0) */
     CHECK_EQ_INT(s.transmission, 0);
-    CHECK_EQ_INT(chosens, 2);   /* each change of a value of the open panel gave Options' click (owner 2026-11-19); opening, moving and closing gave none */
+    CHECK_EQ_INT(chosens, 2);   /* each change of a value of the open panel gave Options' click (2026-11-19); opening, moving and closing gave none */
 }
 
-/* owner dep83 F4: with the SETUP panel open the pointer over a row that takes a key lights it (the yellow row) and sounds as a tile lit does; over
+/* dep83 F4: with the SETUP panel open the pointer over a row that takes a key lights it (the yellow row) and sounds as a tile lit does; over
  * a row that takes none (Color and Skin on a piece with neither) or outside the panel it lights nothing */
 static void test_the_pointer_lights_a_row(void)
 {

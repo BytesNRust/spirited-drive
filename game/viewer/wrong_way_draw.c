@@ -9,7 +9,7 @@
 enum {
     MAX_WIDTH = 3456, MAX_HEIGHT = 1440,   /* the widest frame drawn on (Auto's 1152 at 1440 rows), as race_stats_draw.c */
     BASE_ROWS = 480,                       /* the HUD's own frame: everything below is in its rows and grows with the frame's height */
-    SCALE_NUM = 1, SCALE_DEN = BASE_ROWS,  /* graver18 at its own size on a 480-row frame (capitals 15 rows), not enlarged (the owner, i196) */
+    SCALE_NUM = 1, SCALE_DEN = BASE_ROWS,  /* graver18 at its own size on a 480-row frame (capitals 15 rows), not enlarged (i196) */
     TOP_ROWS = 32 + 4,                     /* the HUD's top bar (times, speed) ends at row 32 of 480: the words 4 rows under it */
     WIDEST_NUM = 4, WIDEST_DEN = 5         /* the words at most four fifths of the frame's width */
 };

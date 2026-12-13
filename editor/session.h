@@ -44,7 +44,7 @@ int recent_save(const Recent *r, const char *file);
 /* 1 when `dir` still holds a track project (a project.ini in it). */
 int recent_is_project(const char *dir);
 
-/* 1 when `dir` is a mod installed in the player's folder (owner 2026-11-24): a folder with a mod.ini directly in a folder called mods or mods_backup, outside `workspace` (a workspace's own folders are never one; "" for none). Studio opens projects, not installed
+/* 1 when `dir` is a mod installed in the player's folder (2026-11-24): a folder with a mod.ini directly in a folder called mods or mods_backup, outside `workspace` (a workspace's own folders are never one; "" for none). Studio opens projects, not installed
  * mods; the name of the mod's folder goes to `id`. Nothing is written or changed. */
 int installed_mod_of(const char *dir, const char *workspace, char *id, size_t id_cap);
 /* the refusal's words for the mod `id` */

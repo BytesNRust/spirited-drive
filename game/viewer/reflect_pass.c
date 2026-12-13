@@ -83,7 +83,7 @@ int reflect_pass_add(const FshEntry *bitmap, const uint8_t *mask, int mw, int mh
     else reflector_mask_scale(mask, mw, mh, e.mask, bitmap->width, bitmap->height);
     size_t shining = 0;
     for (size_t i = 0; i < count; i++) shining += e.mask[i] != 0;
-    if (shining == 0) {   /* a mask with nothing in it (a texture the owner left blank): no second pass for it */
+    if (shining == 0) {   /* a mask with nothing in it (a texture we left blank): no second pass for it */
         free(e.mask), free(e.pixels);
         return 0;
     }

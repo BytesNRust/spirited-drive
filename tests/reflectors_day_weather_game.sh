@@ -1,5 +1,5 @@
 #!/bin/sh
-# The reflectors by day follow the weather (owner's rule 2026-11-24, view_light.c reflect_low_light + lamp_emissive.c reflect_by_day_ok): Cliffside's signs (data/track_masks/CL1), node 300, in
+# The reflectors by day follow the weather (our rule 2026-11-24, view_light.c reflect_low_light + lamp_emissive.c reflect_by_day_ok): Cliffside's signs (data/track_masks/CL1), node 300, in
 # the day's light with the player's lamps lit: in fog the marks shine (reflectors=1 has brighter texels than reflectors=0), in rain and in clear sun they do not; the road and dash at the screen's
 # foot are the same either way (no puddle of light by day). usage: tests/reflectors_day_weather_game.sh <tnfs binary> <original/ dir>   (run from the repo's root)  Exit 77 without the CD's data.
 set -u

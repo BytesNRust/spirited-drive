@@ -18,7 +18,7 @@ static int bank_palette(const uint8_t *coast, size_t size, uint8_t pal[768])
            fsh_palette_rgb(&e, pal) == FSH_OK;
 }
 
-/* the title's box blurred (owner 2026-11-18: as the cars' pages' strip is): the box and a margin round it to RGB by `pal`, a box blur within
+/* the title's box blurred (2026-11-18: as the cars' pages' strip is): the box and a margin round it to RGB by `pal`, a box blur within
  * them, the blurred pixels mixed with the page's own by their distance from the box (all of it inside, none at the margin's edge, so the band
  * has no edge of its own), each mapped back to the palette's nearest entry */
 static void blur_box(uint8_t *px, const uint8_t pal[768])

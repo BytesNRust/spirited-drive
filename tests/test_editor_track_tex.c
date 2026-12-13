@@ -1,6 +1,6 @@
 /* The textures of a CD track (editor/track_tex.h): needs the game's files. usage: test_editor_track_tex <cd dir> [<art root: <TRACK>/<name>.psd>]
  * AL1 has road slots and scenery boards in the order the masks name them; every texture reads as RGBA of its own size with colour 0xFF transparent; a missing track says so in words.
- * With the art root every PSD of the owner's must be the size of the texture it is named for (the mask is painted at native size). */
+ * With the art root every PSD of ours must be the size of the texture it is named for (the mask is painted at native size). */
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>

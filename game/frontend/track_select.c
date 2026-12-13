@@ -543,7 +543,7 @@ static void lost_vegas_step(TrackSelectPlus *plus, int from, int to)
     }
 }
 
-/* port (owner 2026-11-18): the track the step went on to when it is an added one, whose page Central opens (track_select_handoff) */
+/* port (2026-11-18): the track the step went on to when it is an added one, whose page Central opens (track_select_handoff) */
 static int handoff_track = -1;
 int track_select_handoff(void)
 {
@@ -570,7 +570,7 @@ static int act(const TrackSelectInputs *in, TrackSelectState *st, DialogPointer 
         track_list_build(&l, edition_of(in), in->lost_vegas, lunar_list(st));
         track_select_entry(entry, entry == STOCK_TRACK_LUNAR ? *st->plus->variant_m != 0 : variant_of(st), item == PREV ? -1 : 1, &l,
                            st->plus->unlock_m, st->plus->unlock_r, &to, &variant);
-        if (to >= TRACK_ADDED_FIRST) return hand_off(to);   /* port (owner 2026-11-18): the step went on to an added track: its page */
+        if (to >= TRACK_ADDED_FIRST) return hand_off(to);   /* port (2026-11-18): the step went on to an added track: its page */
         *st->plus->variant_m = variant == 1, *st->plus->variant_r = variant == 2 || to == STOCK_TRACK_LUNAR;
         if (st->plus->lunar != NULL) *st->plus->lunar = to == STOCK_TRACK_LUNAR;
         if (to == entry) {   /* the same entry: its art stays, the screen is drawn again */
@@ -586,7 +586,7 @@ static int act(const TrackSelectInputs *in, TrackSelectState *st, DialogPointer 
         track_list_build(&l, edition_of(in), in->lost_vegas, lunar_list(st));
         const int entry = entry_of(st);
         const int to = track_list_step(&l, (int16_t)entry, item == PREV ? -1 : 1);
-        if (to >= TRACK_ADDED_FIRST) return hand_off(to);   /* port (owner 2026-11-18): an added track has its own page */
+        if (to >= TRACK_ADDED_FIRST) return hand_off(to);   /* port (2026-11-18): an added track has its own page */
         const int to_track = to == STOCK_TRACK_LUNAR ? CIRCUIT : to;
         if (switches_on(st)) lost_vegas_step(st->plus, track, to_track);   /* port (dep56, dep65): it has neither; the choice comes back after it */
         if (st->plus != NULL && st->plus->lunar != NULL) {   /* port (dep59 Lunar L5): onto the moon its rally, off it the choice's */

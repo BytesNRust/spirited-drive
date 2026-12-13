@@ -37,14 +37,14 @@ void screen_layouts(int width, int strip, ViewLayout out[VIEW_LAYOUTS]);
 /* The cockpit art's scale (k = width / 640, 16.16) and the lines of the scaled 640x480 art cut at the top. */
 typedef struct { int32_t scale; int crop_top; } CockpitScale;
 CockpitScale screen_cockpit_scale(int width);
-/* The mirror inside the car on the wide frame: the art's scale less some (the owner's choice: the enlarged mirror took
+/* The mirror inside the car on the wide frame: the art's scale less some (our choice: the enlarged mirror took
  * too much of the windshield); 640 its own size. */
 enum { SCREEN_MIRROR_PERCENT = 85 };
 int32_t screen_mirror_scale(int width);
 
 /* Inside the car on a wide screen the 640 dash keeps its size: its middle DASH_MIDDLE columns either side of the
  * centre as they are, the rest stretched to the screen's edges, the whole DASH_DROP lines lower with the roof's first
- * line stretched over the lines above (the owner's choice: the field of the bumper's view, less road covered). */
+ * line stretched over the lines above (our choice: the field of the bumper's view, less road covered). */
 enum { DASH_MIDDLE = 192, DASH_DROP = 25 };
 /* The dash's column (0..639) that column x of a `width` screen shows; x itself at 640. */
 int screen_dash_x(int width, int x);

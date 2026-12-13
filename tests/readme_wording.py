@@ -10,13 +10,13 @@ MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Origina
         "very beta", "on macOS, Windows and Linux", "ran out of time", "Always in the workshop.", "not available to download yet", "Turn around: the world is all there.", "Look back", "A mirror where you need it",
         "the only way to see behind you was the mirror of the cockpit view",
         "local network (LAN)", "The Multiplayer screen has three tiles: host, join or watch a race.",
-        "What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).")   # network play as players are told it (owner, 2026-11-30); the privacy page (owner, 2026-12-02)
+        "What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).")   # network play as players are told it (2026-11-30); the privacy page (2026-12-02)
 
 
 NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Windows and Linux", "local network (LAN)")   # the release's notes: no DRAFT mark, the release guard refuses one
 
 
-NOT_ANNOUNCED = ("--net-host", "port forward", "forwarded port")   # advanced: docs/online.md only, never the README or the notes; joining over the internet by a typed address is announced since 0.15.0 (owner), so "over the internet" is allowed
+NOT_ANNOUNCED = ("--net-host", "port forward", "forwarded port")   # advanced: docs/online.md only, never the README or the notes; joining over the internet by a typed address is announced since 0.15.0, so "over the internet" is allowed
 
 
 ONLINE_MUST = ("--net-host", "not encrypted", "at your own risk", "only with people you trust", "close the forwarded port")   # internet play is never described without its warning
@@ -46,7 +46,7 @@ def problems(text, must=MUST, draft=True):
 
 
 def main(repo):
-    found = problems(open(f"{repo}/README.md", encoding="utf-8").read(), draft=False)   # the owner approved the announcement text (2026-11-29)
+    found = problems(open(f"{repo}/README.md", encoding="utf-8").read(), draft=False)   # we approved the announcement text (2026-11-29)
     found += [f"RELEASE_NOTES.md: {p}" for p in problems(open(f"{repo}/RELEASE_NOTES.md", encoding="utf-8").read(), NOTES_MUST, draft=False)]
     for name in ("README.md", "RELEASE_NOTES.md"):
         text = open(f"{repo}/{name}", encoding="utf-8").read().lower()

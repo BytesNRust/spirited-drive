@@ -146,7 +146,7 @@ static void test_a_dash_column_on_the_frame(void)
     CHECK_EQ_INT(screen_dash_x(WIDE, (int)wide), 326);
 }
 
-/* the owner's rule: the pivots either side of the steering wheel, the same distance each way (a share of the dash's height: the dash is drawn 1:1 at any width), on the glass's bottom edge,
+/* our rule: the pivots either side of the steering wheel, the same distance each way (a share of the dash's height: the dash is drawn 1:1 at any width), on the glass's bottom edge,
  * wherever the wheel is and at any width */
 static void test_the_pivots_flank_the_wheel(void)
 {

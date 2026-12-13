@@ -45,7 +45,7 @@ int mask_changes_compare_dash_first(const char *project, const char *game, MaskC
  * the missing ones (only the game has them) are left alone. 1, or 0 with `why` (the files before the failing one are written). */
 int mask_changes_publish(const char *project, const char *game, const MaskChanges *c, int *written, char *why, size_t why_cap);
 
-/* The list for the owner to paste: the folder, then a line for each changed, new and missing file (a changed one with its texel count and the classes that gained and lost texels),
+/* The list for us to paste: the folder, then a line for each changed, new and missing file (a changed one with its texel count and the classes that gained and lost texels),
  * and how many are unchanged. `folder` names the car's masks folder, "Wagon". */
 void mask_changes_text(const MaskChanges *c, const char *folder, char *out, size_t cap);
 

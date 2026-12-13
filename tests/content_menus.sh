@@ -22,7 +22,7 @@
 #             to add it to, no file in editions/); the same zip dropped again is told as a reinstall, not an update; New left with
 #             Escape makes no edition; Install... with no window picks nothing (the log says so) and the screen goes on; Done.
 # usage: content_menus.sh TNFS STUDIO ORIGINAL_DIR PORT_DATA_DIR [PART] (no PART: all of them, in turn). KEEP=1 keeps the scratch folder.
-# owner 2026-11-25: Game Mode hides Manage content; the tests' door (TNFS_CONTENT_DOOR=1, game_mode.c) puts the row back for this walk
+# 2026-11-25: Game Mode hides Manage content; the tests' door (TNFS_CONTENT_DOOR=1, game_mode.c) puts the row back for this walk
 export TNFS_CONTENT_DOOR=1
 set -u
 abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder

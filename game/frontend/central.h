@@ -17,7 +17,7 @@ enum {
 };
 
 /* The calls 00432ff4 makes (watcall unless marked cdecl). */
-enum { CARD_OF_CAR = 0, CARD_OF_TRACK = 2 };   /* port (owner 2026-12-06): the cards that have the badges' gradient: the player's and the track's */
+enum { CARD_OF_CAR = 0, CARD_OF_TRACK = 2 };   /* port (2026-12-06): the cards that have the badges' gradient: the player's and the track's */
 typedef struct ControlCentralOps {
     void (*wait)(void *ctx, int32_t v);                        /* 00475c14 (cdecl), always 0 */
     void (*palette_clear)(void *ctx, uint8_t *rgb);            /* 00463df0: eax (edx 0xd6, unused) */
@@ -122,26 +122,26 @@ typedef struct ControlCentralOps {
     /* port (dep59 step 3; section 8 the Warrior's page too): an added car's gallery (added_gallery.h) for `*car`, the Warrior in the list when `warrior`, from Control
      * Central's `palette`; its Previous and Next change `*car`. 1 (Next) or -1 (Previous) when they went to an original, whose own
      * gallery opens next; 0 back to Control Central. `entry`: the step the page was entered by (0 the first entry), whose item it
-     * starts on (owner 2026-11-17). The page leaves the showcase's music playing. NULL: an added car's card opens nothing. */
+     * starts on (2026-11-17). The page leaves the showcase's music playing. NULL: an added car's card opens nothing. */
     int32_t (*added_gallery)(void *ctx, int16_t *car, int warrior, int rival, const uint8_t palette[768], int entry);
-    /* port (dep59 section 4, the owner's carousel): the showcase (as `showcase`) whose Next and Previous leave it, the car kept: 1 Next,
+    /* port (dep59 section 4, our carousel): the showcase (as `showcase`) whose Next and Previous leave it, the car kept: 1 Next,
      * -1 Previous, 0 Done. NULL: no carousel, an original's Next and Previous go round the eight in the showcase as the original's do */
     int32_t (*showcase_carousel)(void *ctx, int rival, int entry);   /* `entry` as added_gallery's; `rival` 1: the opponent card's page, no SETUP tile */
     /* port (dep59 step 5, T7d): an added track's page (track_page.h) from Control Central's `palette`, opened by its card's click; the track
      * it ends on (Road/track's arrows) is the pick. The page leaves the showcase's music playing. NULL: the track screen's refusal. */
     int32_t (*track_page)(void *ctx, const uint8_t palette[768]);
-    /* port (owner 2026-11-23): the showcase (as `showcase`) of a RIVAL's page, opened by the opponent card: without the SETUP tile (SETUP is the player's car's). NULL: `showcase` */
+    /* port (2026-11-23): the showcase (as `showcase`) of a RIVAL's page, opened by the opponent card: without the SETUP tile (SETUP is the player's car's). NULL: `showcase` */
     void (*showcase_rival)(void *ctx);
     /* port (net_setup.h): a link game's car card for one of the eight: the SETUP panel over Control Central's `palette`. 1 it was opened
      * (the frame is drawn again); 0 not in this session, nothing happens, as the original. NULL: the same */
     int32_t (*net_setup)(void *ctx, int car, const uint8_t palette[768]);
-    /* port (owner 2026-12-05): Restomod's player car card (car_card_marks.h): badges over the card for what the player set on `car`, drawn small,
+    /* port (2026-12-05): Restomod's player car card (car_card_marks.h): badges over the card for what the player set on `car`, drawn small,
      * the last line's bottom at `bottom`, from `left`. NULL: the exe's card, nothing on it. */
     void (*car_marks)(void *ctx, int car, int32_t left, int32_t right, int32_t bottom);
-    /* port (owner 2026-12-06): Customize Spirited Drive's Card badges: 0 the track card's words and the car card's badges are not drawn (Restomod's, which
+    /* port (2026-12-06): Customize Spirited Drive's Card badges: 0 the track card's words and the car card's badges are not drawn (Restomod's, which
      * is the only mode that draws them). NULL: as on. */
     int32_t (*card_badges)(void *ctx);
-    /* port (owner 2026-12-06): Restomod's gradient strip (card_overlay.h) over the card at x, y, w x h as it was just drawn, as high as the badge
+    /* port (2026-12-06): Restomod's gradient strip (card_overlay.h) over the card at x, y, w x h as it was just drawn, as high as the badge
      * lines it shows. `kind` CARD_OF_CAR / CARD_OF_TRACK, `id` the car's or track's number. Returns the row the strip ends on (the row above the
      * baked title's capitals, which stand a row or two higher or lower on each picture), a negative number for the default one. NULL: none. */
     int32_t (*card_overlay)(void *ctx, int32_t x, int32_t y, int32_t w, int32_t h, int32_t kind, int32_t id);

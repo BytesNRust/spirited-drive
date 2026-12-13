@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: our own boot screen, the first thing the game shows (after the first run's setup), once a run, in every profile, before EA's movies or title
  * screen (intro.h's boot op): who presents it, the game's banner, what it is and whose game it is, over
- * a red relief in the style of TITLE.QFS (boot_relief.h), as the owner approved it (i030). The words and their places (this file's layout, pure) and the
+ * a red relief in the style of TITLE.QFS (boot_relief.h), as we approved it (i030). The words and their places (this file's layout, pure) and the
  * drawing (boot_screen_glue.c) are apart so the words can be tested. */
 #ifndef TNFS_BOOT_SCREEN_H
 #define TNFS_BOOT_SCREEN_H

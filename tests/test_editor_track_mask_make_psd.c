@@ -68,7 +68,7 @@ static void writes_once(const char *root)
     size_t a = 0;
     uint8_t *first = slurp(path, &a);
     CHECK(first != NULL && a > 100 && memcmp(first, "8BPS", 4) == 0);
-    // a second time, with another picture: refused in words, the PSD as it was (it may be the owner's painted one)
+    // a second time, with another picture: refused in words, the PSD as it was (it may be our painted one)
     uint8_t other[W * H * 4];
     memset(other, 200, sizeof other);
     CHECK(!track_mask_make_psd(root, "slot_04", other, W, H, why, sizeof why) && strstr(why, "already") != NULL);

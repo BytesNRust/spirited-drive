@@ -63,7 +63,7 @@ int main(void)
     /* the six words of the engine, in the engine's order (core/formats/track_piece.c) */
     CHECK(strcmp(PROJECT_EDGES[0], "grass") == 0 && strcmp(PROJECT_EDGES[5], "water") == 0 && PROJECT_EDGES[6] == NULL);
 
-    /* what each word does in the game (the owner could not tell what the Verge was for): every word has its line, it says what changes (grip, sound, dust),
+    /* what each word does in the game (we could not tell what the Verge was for): every word has its line, it says what changes (grip, sound, dust),
      * none of them promises a look (the picture is the art's), and an unknown word has none */
     for (int i = 0; PROJECT_EDGES[i] != NULL; ++i) {
         const char *help = project_edge_help(PROJECT_EDGES[i]);

@@ -21,7 +21,7 @@ static void the_time_wraps_with_the_timer(void)
     CHECK_EQ_INT(screen_hold_step(&h, 0x100, UP), HOLD_NEXT);
 }
 
-/* the owner's bug: a click went two pages, the button seen down again on the next page before its release was pumped */
+/* our bug: a click went two pages, the button seen down again on the next page before its release was pumped */
 static void a_button_held_from_before_counts_only_after_it_is_let_go(void)
 {
     ScreenHold h = screen_hold_start(0, 2000);

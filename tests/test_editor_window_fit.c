@@ -13,7 +13,7 @@ static void check(int usable_w, int usable_h, int want_w, int want_h)
 
 int main(void)
 {
-    check(1382, 875, 1280, 800);    /* the owner's MacBook Pro 13" (1440 x 900, Dock on the left): it fits */
+    check(1382, 875, 1280, 800);    /* our MacBook Pro 13" (1440 x 900, Dock on the left): it fits */
     check(2560, 1415, 1280, 800);   /* a big display: 1280 x 800 all the same */
     check(1440, 828, 1280, 800);    /* just: 800 and the 28 of the title bar */
     check(1280, 775, 1195, 747);    /* a 1280 x 800 Air, Dock at the bottom hidden: the height decides, 16:10 kept */

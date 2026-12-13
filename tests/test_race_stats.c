@@ -76,7 +76,7 @@ static void test_start_seeds_from_the_saved_value(void)
     CHECK_EQ_INT(s.on, 0);
 }
 
-/* F12 has no effect in Stock and Restored, which hold it (the overlay is Restomod's: owner 2026-11-24) */
+/* F12 has no effect in Stock and Restored, which hold it (the overlay is Restomod's: 2026-11-24) */
 static void test_stock_holds_the_key(void)
 {
     RaceStats s;

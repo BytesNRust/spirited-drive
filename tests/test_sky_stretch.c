@@ -246,7 +246,7 @@ static void test_quiet_column_does_not_carry_a_star_up(void)
     px[2 * W + 2] = 235;         /* and one two rows down in column 2: no stripe either way */
     SkyStretch s = { 0 };
     const FshEntry *loud = sky_stretch(&s, &art, 0x20000, 100, 100 - 40, SKY_FILL_COLUMN, grey);
-    CHECK(loud != &art && loud->payload[1] == 235);          /* what the owner sees: the stripe */
+    CHECK(loud != &art && loud->payload[1] == 235);          /* what we see: the stripe */
     const int added = (int)(loud->height) - (H - ABOVE) - ABOVE;
     const FshEntry *quiet = sky_stretch(&s, &art, 0x20000, 100, 100 - 40, SKY_FILL_COLUMN_QUIET, grey);
     CHECK(quiet != &art && added > 0);

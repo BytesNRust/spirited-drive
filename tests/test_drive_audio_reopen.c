@@ -1,4 +1,4 @@
-/* A sound device that is missing at the start and appears later: drive_audio opens it then, once for each device that appears, starting the mixer as at the start and calling the owner's hook
+/* A sound device that is missing at the start and appears later: drive_audio opens it then, once for each device that appears, starting the mixer as at the start and calling our hook
  * (a screen's or a race's: volumes, banks). The platform is a fake here: platform_audio_open fails until `device_present`, platform_audio_device_added reports the events a test makes. */
 #include "viewer/drive_audio.h"
 #include "platform/platform.h"

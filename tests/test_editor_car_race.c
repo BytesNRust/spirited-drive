@@ -139,7 +139,7 @@ static void test_command(void)
     CHECK(has_env(&c, "SDL_VIDEO_DRIVER=cocoa") && !has_env_key(&c, "TNFS_VIEW") && has_env(&c, "TNFS_CAR_MASKS=/p/proj/car_masks"));
     CHECK(has_env(&c, "TNFS_MIDDAY=1"));
     car_race_command_free(&c);
-    /* the 512TR (the owner's test, T1): menu number 6 in a window, model 4 for a photo */
+    /* the 512TR (our test, T1): menu number 6 in a window, model 4 for a photo */
     s = setup_of("F512TR", "TR5", 0, 0);
     CHECK(car_race_command(&s, base_env, &c, why, sizeof why) && arg_pair(&c, "--car", "6"));
     car_race_command_free(&c);
@@ -981,7 +981,7 @@ static void test_photo_tweak(void)
     car_race_free(&job);
 }
 
-/* The look's weather (owner 2026-12-01: rain in Test drive, to see the wipers on a dash): rain or a storm gives the game the weather and the wipers on, a photo and a
+/* The look's weather (2026-12-01: rain in Test drive, to see the wipers on a dash): rain or a storm gives the game the weather and the wipers on, a photo and a
  * window alike; fog the weather alone; clear neither, and the person's own TNFS_WEATHER never reaches the test. The look's summary names a weather that is not clear. */
 static void test_weather_command(void)
 {

@@ -9,8 +9,8 @@
 #include "game/sys/port_log.h"
 
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00, LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
-/* port (dep59 step 4, L2b; the owner's reorder of 2026-11-17): the rows, in the order Up / Down walk them: the selector of the modes and
- * editions on top, then Single Player, Multiplayer (the exe's Network) and Exit, three of one size (the owner's 2026-11-25: Manage content is hidden in
+/* port (dep59 step 4, L2b; our reorder of 2026-11-17): the rows, in the order Up / Down walk them: the selector of the modes and
+ * editions on top, then Single Player, Multiplayer (the exe's Network) and Exit, three of one size (2026-11-25: Manage content is hidden in
  * every mode and Exit takes its place). The tests' door, TNFS_CONTENT_DOOR=1 in the environment, brings the earlier screen back (Manage content the third row,
  * Exit at the bottom right) so the CONTENT screen's tests and walks still reach it; no menu or setting does;
  * all drawn in the game's text over the art's words. The screen opens on Single Player */
@@ -22,7 +22,7 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x1194, REST = 0x19, TOLD = 0x12c, WI
 typedef struct {
     int16_t x0, x1, y0, y1, cx, cy;
 } Row;
-/* port (the owner's reorder, notes/dep59-content-ux-review.md "Game Mode"): the selector under the title band (y 88) with its two lines,
+/* port (our reorder, notes/dep59-content-ux-review.md "Game Mode"): the selector under the title band (y 88) with its two lines,
  * then a column of the three options 50 pixels apart (text centres at y 215, 265 and 315), Exit at the foot. The rows touch: a click
  * between two takes one of them */
 static const Row ROW[ROWS] = {
@@ -36,7 +36,7 @@ static const Row ROW[ROWS] = {
 static const int16_t ART_Y[4] = { 0x91, 0xda, 0x122, 0x16f };
 /* the selector's thirds for the pointer: left of CHOICE_LEFT the previous choice, from CHOICE_RIGHT on the next, between them its name */
 enum { CHOICE_LEFT = 0xd5, CHOICE_RIGHT = 0x1ab };
-enum { LABEL_X = 320, TEXT_HALF_HEIGHT = 21, EXIT_RIGHT = 640 - 14, EXIT_TOP = 428, SMALL_NUM = UI_NOTE_NUM, SMALL_DEN = UI_NOTE_DEN };   /* LABEL_X: the screen's vertical centre, 640 / 2 (the art's words centred at 311; the owner's 2026-11-17: centred on the axis) */
+enum { LABEL_X = 320, TEXT_HALF_HEIGHT = 21, EXIT_RIGHT = 640 - 14, EXIT_TOP = 428, SMALL_NUM = UI_NOTE_NUM, SMALL_DEN = UI_NOTE_DEN };   /* LABEL_X: the screen's vertical centre, 640 / 2 (the art's words centred at 311; 2026-11-17: centred on the axis) */
 static const char MANAGE_WORDS[] = "Manage content";
 /* the selector's gallery arrows at fixed places, the name centred between them; the arrow's top under the title's */
 enum { ARROW_DY = 8, TITLE_DY = -32, LINE1_DY = 4, LINE2_DY = 22 };
@@ -44,7 +44,7 @@ static const char MANAGE_LATER[] = "Editions are managed in a later version";
 enum { TEXT_DIM_STYLE = 4 };   /* text.h's TEXT_DIM: what the mode does not let the player use */
 
 enum { FOOTER_CAP = 80, FOOTER_LINES = 2, FOOTER_X = 14, FOOTER_Y = 448, FOOTER_HEIGHT = 20, FOOTER_NUM = UI_NOTE_NUM, FOOTER_DEN = UI_NOTE_DEN };   /* the small subtitle size (3/5) of the profile's lines, 14 pixels in from the left and the bottom */
-/* port (dep59 step 4, the owner's): the update notice on the version's line, to its right after this much space at the line's scale */
+/* port (dep59 step 4): the update notice on the version's line, to its right after this much space at the line's scale */
 static const char FOOTER_GAP[] = "  ";
 
 typedef struct Menu {

@@ -1,5 +1,5 @@
 # usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DPRESS=<key or click>] -P boot_skip_chain.cmake   (no PRESS: both; CMake runs a test each, side by side)
-# One press per screen (the owner's report, 2026-11-13): a key or a click that stops EA's movie must not also close the title that follows it
+# One press per screen (our report, 2026-11-13): a key or a click that stops EA's movie must not also close the title that follows it
 # (title.c's fresh press). Each run presses once during the movie, then waits; the title must stay most of its own 500 ticks (before: about 60).
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 if(NOT DEFINED PRESS)

@@ -1,4 +1,4 @@
-/* The showcase photos of a car project (the owner's Car Showcase gallery): the pictures the card's `photos=` names, in order, each a PNG in the piece's root. Studio
+/* The showcase photos of a car project (our Car Showcase gallery): the pictures the card's `photos=` names, in order, each a PNG in the piece's root. Studio
  * lists them, copies a chosen picture into the piece under a safe name, and removes the files it made that the card no longer names. Pure C, no window. */
 #ifndef TNFS_TRACK_EDITOR_CAR_PHOTOS_H
 #define TNFS_TRACK_EDITOR_CAR_PHOTOS_H

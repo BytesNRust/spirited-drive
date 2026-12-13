@@ -25,12 +25,12 @@ enum {
      * History's text, and the place of Color (the CD's Color tile) */
     GL_PERF_X = 308, GL_PERF_Y = 79, GL_PERF_W = 221, GL_PERF_H = 123,
     GL_GEN_X = 135, GL_GEN_Y = 167, GL_GEN_W = 165, GL_GEN_H = 113,
-    GL_MECH_X = 84, GL_MECH_Y = 328, GL_MECH_W = 250, GL_MECH_H = 83,   /* Mechanical's (owner 2026-11-19: power, weight and their ratio over General's panel); the CD's page has its picture there */
+    GL_MECH_X = 84, GL_MECH_Y = 328, GL_MECH_W = 250, GL_MECH_H = 83,   /* Mechanical's (2026-11-19: power, weight and their ratio over General's panel); the CD's page has its picture there */
     GL_VID_X = 308, GL_VID_Y = 210, GL_VID_W = 135, GL_VID_H = 110,
     GL_HIST_X = 451, GL_HIST_Y = 247, GL_HIST_W = 163, GL_HIST_H = 118,
     GL_COL_X = 59, GL_COL_Y = 99, GL_COL_W = 151, GL_COL_H = 60,
     GL_ARROW_W = 9, GL_ARROW_H = 14, GL_ARROW_IN = 8,
-    /* the SETUP panel when it is open (a modal over the page's middle): two columns (owner 2026-11-19), the labels in the first, as wide as the widest
+    /* the SETUP panel when it is open (a modal over the page's middle): two columns (2026-11-19), the labels in the first, as wide as the widest
      * label, and in the second, after GL_SETUP_COL_GAP of air, the selectors and the values: a Color or Skin row is its left arrow, the preview box
      * next to it, the name in a span GL_SETUP_NAME_W wide and the right arrow; a switch's value begins at the second column. The widths come from
      * measuring the texts (the main face at the kit's item size), checked by tests/test_setup_choice.c: LABEL_COL_W is "Traction control", NAME_W the widest colour
@@ -44,10 +44,10 @@ enum {
     GL_SETUP_W = GL_SETUP_COL2_X + GL_ARROW_W + GL_SETUP_CHOICE_GAP + GL_SETUP_PREVIEW_W + GL_SETUP_CHOICE_GAP + GL_SETUP_NAME_W +
                  GL_SETUP_CHOICE_GAP + GL_ARROW_W + GL_SETUP_LABEL_X,
     GL_SETUP_X = (GL_W - GL_SETUP_W) / 2, GL_SETUP_Y = 100, GL_SETUP_H = 204, GL_SETUP_ROW0 = 44, GL_SETUP_STEP = 24,
-    GL_SETUP_TITLE_NUM = 5, GL_SETUP_TITLE_DEN = 4,   /* the panel's title "CAR SETUP", red: the size of the CD page's baked "Car Showcase" (owner 2026-11-18), on the CD's pages and the added one's alike */
-    GL_SETUP_INK_MID = 10,   /* a row's capitals' middle below the row's y ((5 + 16) / 2 in the main face at 7/8): a click's row band is centred there, on what the player sees (owner 2026-11-19) */
+    GL_SETUP_TITLE_NUM = 5, GL_SETUP_TITLE_DEN = 4,   /* the panel's title "CAR SETUP", red: the size of the CD page's baked "Car Showcase" (2026-11-18), on the CD's pages and the added one's alike */
+    GL_SETUP_INK_MID = 10,   /* a row's capitals' middle below the row's y ((5 + 16) / 2 in the main face at 7/8): a click's row band is centred there, on what the player sees (2026-11-19) */
     GALLERY_SETUP_ROWS = 5,
-    /* the foot under the rows: Done and Cancel (owner 2026-12-12), as rows after the last one */
+    /* the foot under the rows: Done and Cancel (2026-12-12), as rows after the last one */
     GALLERY_SETUP_DONE = GALLERY_SETUP_ROWS, GALLERY_SETUP_CANCEL, GL_SETUP_FOOT = 172, GL_SETUP_FOOT_W = 120, GL_SETUP_FOOT_APART = 140,
     GL_ARROW_ZONE = 30,   /* the width of the big photo's left and right zones, the arrows' places for a click */
     /* the bottom row (DONE, the arrows, "Next car") as the CD showcase pages have it, cut from their art (GalleryRow): rows GL_ROW_Y ..
@@ -81,7 +81,7 @@ void gallery_lean(const uint8_t *mask, int w, int h, int num, int den, uint8_t *
  * GALLERY_NEXT or GALLERY_DONE (step 0); -1 for nothing */
 int gallery_hit(int x, int y, int *step);
 
-/* port (owner 2026-11-19): where a Color or Skin row's parts are on the screen: the arrows' left x (`left`, `right`; `left` is also where a switch's value
+/* port (2026-11-19): where a Color or Skin row's parts are on the screen: the arrows' left x (`left`, `right`; `left` is also where a switch's value
  * begins), the preview box's left x, and the span [name_x0, name_x1) the name is centred in (between the box and the right arrow) */
 typedef struct {
     int left, right, preview, name_x0, name_x1;
@@ -102,7 +102,7 @@ int gallery_setup_inside(int x, int y);
 /* the row `step` (1 down, -1 up) from `row` among the rows set in `on` (bit k row k) and the foot, which Down enters on Done */
 int gallery_setup_next(int row, int step, unsigned on);
 
-/* port (owner 2026-11-17): the bottom row of the CD showcase pages, cut from a car's bank (FRONTEND/SHOW/512TR.QFS: its background with
+/* port (2026-11-17): the bottom row of the CD showcase pages, cut from a car's bank (FRONTEND/SHOW/512TR.QFS: its background with
  * the unlit DONE, arrows and "Next car", and the lit shapes): the letters' and arrows' own pixels ("faces": light, cream or yellow) in
  * four looks, plain and with DONE, Previous or Next lit; the page's own picture shows elsewhere, so the art's red is never drawn */
 typedef struct {

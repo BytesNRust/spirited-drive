@@ -103,7 +103,7 @@ static int tile_shift(const Show *s)
     return shift;
 }
 
-/* port: the arrows in the tile: a left one on the records, a right one on the video from the first time it is lit (owner 2026-11-19: not only once the peek has shown there is more) */
+/* port: the arrows in the tile: a left one on the records, a right one on the video from the first time it is lit (2026-11-19: not only once the peek has shown there is more) */
 static int tile_arrows(const Show *s)
 {
     return s->face ? 1 : 2;
@@ -385,7 +385,7 @@ static void animate(Show *s, const ShowcaseState *st, int32_t delta)
 int32_t showcase(ShowcaseState *st, const ShowcaseOps *o)
 {
     port_log("mark:screen=showcase\n");   /* port: the headless walk (tools/menu_walk.sh) waits for it */
-    /* port (dep59 section 4, owner 2026-11-17): a carousel page entered by a step starts on that step's item, so the player keeps paging
+    /* port (dep59 section 4, 2026-11-17): a carousel page entered by a step starts on that step's item, so the player keeps paging
      * without moving the pointer; the first entry (0) on the video as the game's. Done and Escape hand back 0 */
     const int16_t entry = st->leave_step != NULL ? *st->leave_step : 0;
     const int16_t first = entry > 0 ? NEXT : entry < 0 ? PREVIOUS : VIDEO;

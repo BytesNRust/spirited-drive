@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* dep59 (the owner's): the card dithered, Floyd-Steinberg in the palette's 8 bits a channel. A colour the palette has stays that entry
+/* dep59 (our): the card dithered, Floyd-Steinberg in the palette's 8 bits a channel. A colour the palette has stays that entry
  * everywhere; a grey between black and white comes out as a mix of the two whose mean is the grey; never an entry it may not use; a
  * colour outside what the entries reach does not run away (the error is kept within a channel's 0..255) */
 static void test_dither(void)

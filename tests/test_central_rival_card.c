@@ -130,7 +130,7 @@ static void test_an_added_car_card_opens_nothing(void)
     music_ends = 0;
     central_select(&r);   /* its own page, left with Done */
     CHECK(added_shown == 1 && shown == 0 && player_car == 16);
-    CHECK_EQ_INT(flag_calls, 0);   /* the car is the same: what the SETUP panel set stays (owner: it was reset on returning to Control Central) */
+    CHECK_EQ_INT(flag_calls, 0);   /* the car is the same: what the SETUP panel set stays (it was reset on returning to Control Central) */
     CHECK_EQ_INT(music_ends, 2);   /* Control Central's ended on opening; the page leaves the showcase's playing: ended after it */
     added_to = 2;          /* Next went round to an original: that car's gallery */
     music_ends = 0;
@@ -432,7 +432,7 @@ static void test_a_guests_card_picture_is_the_hosts_moon(void)
     lobby_rules_forget();
 }
 
-/* dep59 section 4 (the owner's carousel): in Restomod outside a tournament the player's card opens one carousel over the edition's lineup.
+/* dep59 section 4 (our carousel): in Restomod outside a tournament the player's card opens one carousel over the edition's lineup.
  * An original's showcase leaves on its Next / Previous (showcase_carousel), an added car's page hands back on an original (added_gallery),
  * and the next car in the edition's order (wrapping, the Warrior passed over: no page yet) opens; Done ends on the car shown, picked. In
  * a tournament, with no edition, or lost, the original's showcase as it was */
@@ -497,7 +497,7 @@ static void carousel(const char *cars, int16_t type, int16_t from, const int *s,
     opponent_out = rival;
 }
 
-/* port (dep120, owner 2026-11-30): in Restomod the Warrior's card opens its page with the standard edition too, and Next / Previous from the
+/* port (dep120, 2026-11-30): in Restomod the Warrior's card opens its page with the standard edition too, and Next / Previous from the
  * originals' showcases reach it once it is unlocked; Stock and Restored stay as they were */
 static void test_the_warriors_page_with_no_edition(void)
 {
@@ -558,11 +558,11 @@ static void test_the_carousel(void)
         CHECK_EQ_INT(player_car, 16);
         CHECK_EQ_INT(plain_calls, 0);
         CHECK(flag_calls > 0);   /* the car changed on the way: its own flags */
-        /* owner 2026-11-17: Control Central's music ended and the showcase's started once, on opening; the pages leave it playing (a
+        /* 2026-11-17: Control Central's music ended and the showcase's started once, on opening; the pages leave it playing (a
          * stock page after a stock or an added page is not silent) and the carousel ends it once, on Done */
         CHECK_EQ_INT(music_starts, 1);
         CHECK_EQ_INT(music_ends, 2);
-        /* owner 2026-11-17: each page entered by the step that led to it (its Next / Previous lit, the pointer not moved); the first as it was */
+        /* 2026-11-17: each page entered by the step that led to it (its Next / Previous lit, the pointer not moved); the first as it was */
         static const int want_entries[] = { 0, 1, 1, -1 };
         CHECK_EQ_INT(entry_count, 4);
         CHECK(memcmp(entries, want_entries, sizeof want_entries) == 0);
@@ -594,7 +594,7 @@ static void test_the_carousel(void)
         CHECK_EQ_INT(player_car, 7);
         CHECK_EQ_INT(plain_calls, 0);
     }
-    {   /* owner: the SETUP panel's ABS and traction control stay when the pages close on the same car (Done on the first page, or on one reached and left) */
+    {   /* the SETUP panel's ABS and traction control stay when the pages close on the same car (Done on the first page, or on one reached and left) */
         static const int s[] = { 0 };
         carousel("diablo,a,rx7", 1, 7, s, NULL);
         CHECK(seen_count == 1 && player_car == 7);
@@ -615,7 +615,7 @@ static void test_the_carousel(void)
     car_registry_clear();
 }
 
-/* owner (Warrior bugs, Restomod): the rival's card is the same as the player's, without SETUP. 1) The player's Warrior no longer shuts the rival's
+/* (Warrior bugs, Restomod): the rival's card is the same as the player's, without SETUP. 1) The player's Warrior no longer shuts the rival's
  * card; 2) a Warrior rival opens the Warrior's page; 3) Next / Previous from the rival's card go round the same lineup, the Warrior in it. Every
  * page and showcase asked for there is a rival's; the player's car and the rival's end as the pages leave them */
 static void rival_card(const char *cars, int16_t type, int16_t mine, int16_t theirs, const int *s, const int16_t *h)
@@ -768,7 +768,7 @@ static void test_the_rival_stays_a_car_the_race_can_use(void)
     car_registry_clear();
 }
 
-/* owner 2026-12-05 (Warrior rival, option A): the rival's Next / Previous round leaves the Warrior out whenever the rival cannot be the Warrior (the
+/* 2026-12-05 (Warrior rival, option A): the rival's Next / Previous round leaves the Warrior out whenever the rival cannot be the Warrior (the
  * Warrior Rival Car switch Off, a single race), so Done never silently drops a car stepped to; with the switch On it is in the round. The player's
  * card's round is unchanged: the Warrior is in it whatever the switch says */
 static void test_the_rival_round_leaves_out_a_warrior_it_cannot_keep(void)
@@ -798,7 +798,7 @@ static void test_the_rival_round_leaves_out_a_warrior_it_cannot_keep(void)
     warrior_on = 1;
 }
 
-/* owner 2026-12-06: the overlay (the badges' gradient strip) and the badges are part of the card's own draw: in each call that blits a card, the
+/* 2026-12-06: the overlay (the badges' gradient strip) and the badges are part of the card's own draw: in each call that blits a card, the
  * blit comes first, then the overlay once, then the badges, nothing else between and nothing drawn when the card was not (so no frame shows
  * a card without them, or them without it) */
 static char log_ev[32];

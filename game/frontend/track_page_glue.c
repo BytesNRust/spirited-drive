@@ -378,7 +378,7 @@ static int run_page(Page *p)
     run_draw(p);
     run_flip(p);
     video_fade_in(0, 256, p->palette);
-    menu_audio_track_music(BONUS_VOICE);   /* the voice of Lost Vegas's page, the bonus track's (owner 2026-11-18) */
+    menu_audio_track_music(BONUS_VOICE);   /* the voice of Lost Vegas's page, the bonus track's (2026-11-18) */
     menu_audio_track_play();
     int last_key = input_get_key(), last_buttons = -1, result = TRACK_PAGE_STAY, changed = 0, last_x = 0, last_y = 0, frame = 0;
     pointer_position(&last_x, &last_y);

@@ -500,7 +500,7 @@ static void test_the_table_line(void)
 }
 
 /* the band right of the logo: the line alone with its middle on the band's, never wider than its room to the right margin; the lap
- * times page as the segment's. port (owner, 2026-11-16): a cheats table's line says CHEATS, so no "(CHEATS)" over it */
+ * times page as the segment's. port (2026-11-16): a cheats table's line says CHEATS, so no "(CHEATS)" over it */
 static void test_the_line_is_in_the_logo_band(void)
 {
     static uint8_t slots[RECORDS_MARK_SLOTS];
@@ -702,7 +702,7 @@ static void test_restomod_results_show_record_conditions(void)
     row_conds = NULL;
 }
 
-/* port (owner, 2026-11-16): with the table line (Restomod) a row's cheats are words in the conditions' style, centred in the gap
+/* port (2026-11-16): with the table line (Restomod) a row's cheats are words in the conditions' style, centred in the gap
  * between the name and the time, not the letters; the Warrior's never. Without the line (Stock, Restored) the letters as before */
 static void test_the_cheats_are_words_with_the_line(void)
 {
@@ -769,7 +769,7 @@ static void test_added_track_shows_its_name(void)
     track_registry_clear();
 }
 
-/* dep59 Lunar (owner: the port's title font): while the race's records are Lunar's, the circuit's results, Best Times and lap times say
+/* dep59 Lunar (the port's title font): while the race's records are Lunar's, the circuit's results, Best Times and lap times say
  * "Lunar Springs Raceway" and do not draw Rusty's name art; any other race keeps the art and draws no title */
 static void test_lunar_springs_has_its_own_title(void)
 {

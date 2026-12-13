@@ -1,4 +1,4 @@
-/* port (dep59 step 3, the owner's): a picture put in the palette of the screen it is drawn on, as that screen's art is. In the core, so the game's menus (an added car's
+/* port (dep59 step 3): a picture put in the palette of the screen it is drawn on, as that screen's art is. In the core, so the game's menus (an added car's
  * card.png on Control Central) and the Studio («As on the card») run the same code. The screen's palette is never changed. */
 #ifndef TNFS_RASTER_PICTURE_PALETTE_H
 #define TNFS_RASTER_PICTURE_PALETTE_H

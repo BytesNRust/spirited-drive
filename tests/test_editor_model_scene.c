@@ -33,7 +33,7 @@ static char base[256];
 static int full_palette_box;
 
 /* the box of test_car_scene.c: 6 two-sided quads, the +x one textured with "side" (8 x 8); with `wheel` the other five with "tyr1", a texture with no
- * mask whose texels are all palette index 1 (as a wheel's are low indices: W1, the owner's 2026-11-20 test) */
+ * mask whose texels are all palette index 1 (as a wheel's are low indices: W1, 2026-11-20 test) */
 static uint8_t *make_cfm_of(size_t *len, int wheel)
 {
     static MeshVertex v[8];
@@ -458,7 +458,7 @@ static int commonest_blue_percent(void)
     return blues > 0 ? 100 * most / blues : 100;
 }
 
-/* the owner's flat blue Corvette (2026-11-29): its palette has no blue lighter than its paint's, and shine on drew the highlights as one colour.
+/* our flat blue Corvette (2026-11-29): its palette has no blue lighter than its paint's, and shine on drew the highlights as one colour.
  * Its textures fill the palette, so entries are merged: shine off gives every texel back (skipped without original/) */
 static void test_the_cds_corvette_shines(void)
 {
@@ -504,13 +504,13 @@ static void test_the_cds_corvette_shines(void)
 }
 
 /* the CD's 911 with the game's own masks of it (skipped without original/): the front at night shows its headlights, the rear its brake lights */
-/* The owner's police question (2026-11-23): the police car is not painted in the race, but its masks' shine (the green class) is drawn in the Model window as on the other cars: its body textures
+/* Our police question (2026-11-23): the police car is not painted in the race, but its masks' shine (the green class) is drawn in the Model window as on the other cars: its body textures
  * (frnt, rear, side, bott of the high bank) are registered with the shine on, and a mask's texels of the body class make a different picture shine on than off. */
 static void test_the_cds_police_shines(void)
 {
     char path[512], masks[512];
     snprintf(path, sizeof path, "%s/original/SIMDATA/CARFAMS/COPMUST.CFM", TNFS_SOURCE_DIR);
-    snprintf(masks, sizeof masks, "%s/tests/fixtures/car_masks/COPMUST", TNFS_SOURCE_DIR);   /* main's masks of cd627f90: this checks the code, not the owner's bott mask (all matte since 2026-11-25) */
+    snprintf(masks, sizeof masks, "%s/tests/fixtures/car_masks/COPMUST", TNFS_SOURCE_DIR);   /* main's masks of cd627f90: this checks the code, not our bott mask (all matte since 2026-11-25) */
     if (access(path, R_OK) != 0) return;
     PreviewIn in;
     memset(&in, 0, sizeof in);
@@ -575,7 +575,7 @@ static void test_the_cds_911(void)
     model_scene_close(m);
 }
 
-/* W1 (the owner's test, 2026-11-20): a texel of a texture with no mask (a wheel's) keeps its colour whatever lamps are lit. The box with its other five
+/* W1 (our test, 2026-11-20): a texel of a texture with no mask (a wheel's) keeps its colour whatever lamps are lit. The box with its other five
  * faces in "tyr1" (all index 1) changes, between every lamps state and the dark night, in the pixels the plain box changes in (its lamps), give or
  * take the faces' edges */
 static ModelScene *open_cfm(const char *name, int wheel, const char *masks)
@@ -626,7 +626,7 @@ static void test_a_texture_with_no_mask_keeps_its_colours(void)
     CarNightState dark;
     memset(&dark, 0, sizeof dark);
     dark.night = 1, dark.lit = 1, dark.light[0] = dark.light[1] = dark.light[2] = 0.4f;
-    const int states[5][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 }, { 1, 1, 1 }, { 0, 0, 1 } };   /* lights, brake, reverse: the owner's combinations */
+    const int states[5][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 }, { 1, 1, 1 }, { 0, 0, 1 } };   /* lights, brake, reverse: our combinations */
     for (int k = 0; k < 5; k++) {
         CarNightState s = dark;
         s.lights = states[k][0], s.brake = states[k][1], s.reverse = states[k][2];
@@ -639,7 +639,7 @@ static void test_a_texture_with_no_mask_keeps_its_colours(void)
     model_scene_close(plain), model_scene_close(wheel);
 }
 
-/* W2 (the owner's test, 2026-11-20): the texels of entry 0xfe (the brake lamp, phosphor green in the files) show what the race paints there (formats/car_brake_lamp.h):
+/* W2 (our test, 2026-11-20): the texels of entry 0xfe (the brake lamp, phosphor green in the files) show what the race paints there (formats/car_brake_lamp.h):
  * the lamp's unlit colour by day and at night, its lit one with the brake, never the file's green; in the Model and in the Preview alike */
 static int count_colour(const uint8_t *px, int n, int r, int g, int b)
 {
@@ -787,7 +787,7 @@ static void test_the_cds_brake_lamps(void)
     }
     closedir(d);
     fprintf(stderr, "W2: %d CD cars checked\n", cars);
-    CHECK(cars >= 28);   /* 30 with main's masks: the owner's (2026-11-25) for BMW and CRX cover their 1 and 2 stray 0xfe texels, so those two cars no longer count */
+    CHECK(cars >= 28);   /* 30 with main's masks: our (2026-11-25) for BMW and CRX cover their 1 and 2 stray 0xfe texels, so those two cars no longer count */
 }
 
 /* W6: «Use as card photo»: the Model's view at 309 x 166 over a plain backdrop, card.png RGBA with no transparency, written whole or not at all */

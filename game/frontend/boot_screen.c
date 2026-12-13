@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* port: see boot_screen.h. The places are the owner's approved mockup's (i030 out7): the house and PRESENTS where TITLE.QFS has ROAD&TRACK and
+/* port: see boot_screen.h. The places are our approved mockup's (i030 out7): the house and PRESENTS where TITLE.QFS has ROAD&TRACK and
  * PRESENTS, the banner where its NFS SE logo stands, the small print at the foot. */
 #include "game/frontend/boot_screen.h"
 #include "game/sys/game_name.h"

@@ -1,4 +1,4 @@
-/* The Model window's View choice and its caption (items 7 and 8 of the owner's review). The old Card view and As on the card boxes were two toggles that
+/* The Model window's View choice and its caption (items 7 and 8 of our review). The old Card view and As on the card boxes were two toggles that
  * sound the same: they are one choice, Model / Card / As the game draws it (the window still keeps the two flags, the steps and the card photo use them).
  * The caption under the picture names the colour the car is painted with. No window, no ImGui. */
 #ifndef TNFS_TRACK_EDITOR_MODEL_VIEW_H

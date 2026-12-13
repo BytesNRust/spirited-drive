@@ -73,7 +73,7 @@ void results_header_marks(const ResultsInputs *in, const ResultsOps *ops)
     if (line) ops->band_text(ops->ctx, in->marks->line, RESULTS_BAND_X, line_mid, RESULTS_BAND_ROOM);
 }
 
-/* port: a row's cheat letters at the marks' x, when the table shown is the one with cheats; port (owner, 2026-11-16): with the table line
+/* port: a row's cheat letters at the marks' x, when the table shown is the one with cheats; port (2026-11-16): with the table line
  * (Restomod) its words in the conditions' style instead, centred in the gap between the name and the time */
 void results_mark_slot(const ResultsInputs *in, int slot, int32_t y, const ResultsOps *ops)
 {

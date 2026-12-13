@@ -1,5 +1,5 @@
 /* port: the hand-made reflective masks of a track's textures. Night, or a dark tunnel: what is reflective (road signs, posts, the cat's eyes painted on the asphalt of some roads)
- * shines when the car's headlights reach it. The owner paints a mask per texture, as for the cars: one PNG the size of the texture, <root>/<TRACK>/slot_<NN>.png for a road texture
+ * shines when the car's headlights reach it. We paint a mask per texture, as for the cars: one PNG the size of the texture, <root>/<TRACK>/slot_<NN>.png for a road texture
  * slot (track_art.h: slot = id * 3 + letter, variant 0, the base size) and <root>/<TRACK>/scenery_<NN>.png for a scenery board (the signs and posts). White (red 128 or more) is
  * reflective; black and transparent are not. The mask can be any size (scaled by nearest neighbour to the texture's). A texture with no mask is not reflective. The masks hold no
  * colour and no pixel of the game. The files are looked up in $TNFS_TRACK_MASKS (a dev override: <dir of <TRACK>/<file>.png>), then <mod>/track_masks/, the program's data/track_masks/
@@ -44,7 +44,7 @@ int track_lamp_marks(const char *track, const TunnelLampTexture **out);
  * after the marks were read (the exe's mapping to the screen palette), and the colours read before named entries the lamp no longer shows. Nothing kept: nothing done. */
 void track_lamp_marks_refresh(void);
 
-/* The lamps of `track`: the marks' when it has any (they are the owner's drawing), else the built-in table's (tunnel_lamp_textures_for: unpainted tracks and mods keep what they had). */
+/* The lamps of `track`: the marks' when it has any (they are our drawing), else the built-in table's (tunnel_lamp_textures_for: unpainted tracks and mods keep what they had). */
 int track_lamps_for(const char *track, const TunnelLampTexture **out);
 
 #endif

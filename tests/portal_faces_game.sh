@@ -1,6 +1,6 @@
 #!/bin/sh
 # A tunnel's portal on both mouths (game/race/portal_faces.h): Transtropolis 3 run backwards from node 906, the camera before the circuit's reversed tunnel 916-947; its portal (the
-# model the CD puts at the other end) is there with TNFS_PORTAL_BOTH=1 and not by default (owner 2026-11-25: off everywhere until the faces are placed by hand), not even in a reversed race, nor with TNFS_PORTAL_BOTH=0; and a forward race (not reversed, no 360
+# model the CD puts at the other end) is there with TNFS_PORTAL_BOTH=1 and not by default (2026-11-25: off everywhere until the faces are placed by hand), not even in a reversed race, nor with TNFS_PORTAL_BOTH=0; and a forward race (not reversed, no 360
 # camera) is the same picture with the setting at its default as with it off.
 # usage: tests/portal_faces_game.sh <tnfs binary> <original/ dir>    Exit 77 (skipped) without the CD's data.
 set -u

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Owner's rule (2026-11-20): no loose explanatory text in the panels; the explanation is behind a (?) marker or a tooltip, and only state captions are on screen. A heuristic over the
+# Our rule (2026-11-20): no loose explanatory text in the panels; the explanation is behind a (?) marker or a tooltip, and only state captions are on screen. A heuristic over the
 # car panels and the Track light panels: a text call (TextWrapped, TextDisabled, TextUnformatted, muted, muted_wrapped) given a plain sentence of seven words or more, with no
 # number or name put into it, is an explanation, not a state. The few sentences that are a notice or an empty state are listed below, each with its reason.
 # usage: editor_loose_text.sh REPO

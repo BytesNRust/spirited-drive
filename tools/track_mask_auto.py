@@ -20,8 +20,8 @@ POST_WIDTH = 18    # a board this narrow or less is a post
 BORDER = 3         # the white frame of a green sign, in texels, is not reflective
 FACE_SHARE = 0.3   # a road sign's face (yellow or white) is at least this share of its head: a palm's crown, a tree, a bush are not signs
 
-# the textures worth a draft, by track: (road slots, scenery boards). The owner chose the tracks one at a time, and what the guess marks on the other boards (the vegetation) is no
-# business of his; a track with no list gets a draft of every texture (the vegetation still left out by the sign rule's face test).
+# the textures worth a draft, by track: (road slots, scenery boards). We chose the tracks one at a time, and what the guess marks on the other boards (the vegetation) is no
+# business of ours; a track with no list gets a draft of every texture (the vegetation still left out by the sign rule's face test).
 CANDIDATES = {
     "CL1": ({0, 1, 3, 4, 6, 7, 10}, {0, 1, 2, 3, 4, 5, 8, 11, 12, 13, 16, 18}),
     # the other tracks: the cat's-eye road slots (AL, CL) and the signs, posts and boards the guess marks, looked at one by one; the lattice masts (CY1 12, CY3 06 16, TR2 07 08) and the lamp posts

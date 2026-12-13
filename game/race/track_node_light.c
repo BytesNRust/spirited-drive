@@ -305,7 +305,7 @@ static uint8_t light_at(const TrackNodeLight *light, uint32_t node, int point)
     return light_at_rows(light, light != NULL ? light->data : NULL, node, point);
 }
 
-/* port (pool_brightness): the share (of 256) of the file's `brightness` retouches the headlights' pool keeps. The owner's rule: none, the pool lights as it would with no retouch at all (a real
+/* port (pool_brightness): the share (of 256) of the file's `brightness` retouches the headlights' pool keeps. Our rule: none, the pool lights as it would with no retouch at all (a real
  * headlight does not depend on the scene's brightness); a `tone` is not in the rows and acts as ever */
 enum { POOL_BRIGHTNESS_KEEP = 0 };
 

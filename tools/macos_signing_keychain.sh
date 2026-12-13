@@ -38,7 +38,7 @@ create)
 
     curl -fsSL --retry 3 -o "$work/g2.cer" "$G2_URL"
     echo "$G2_SHA256  $work/g2.cer" | shasum -a 256 -c - >/dev/null || { echo "Apple's G2 intermediate does not have the expected SHA-256" >&2; exit 1; }
-    # the owner's .p12 may already carry the intermediate: importing it again is "The specified item already exists in the keychain". It is imported only when
+    # our .p12 may already carry the intermediate: importing it again is "The specified item already exists in the keychain". It is imported only when
     # the keychain does not hold it (find-certificate -Z prints the SHA-256 and the SHA-1 of each certificate); every other import error still fails.
     g2_sha1=$(shasum -a 1 < "$work/g2.cer" | cut -d' ' -f1)
     if security find-certificate -a -Z "$KEYCHAIN" | grep -qiE "hash: ($G2_SHA256|$g2_sha1)\$"; then

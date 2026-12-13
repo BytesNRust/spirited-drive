@@ -160,7 +160,7 @@ static void test_the_quick_fades(void)
 static int serviced;
 static void count_service(void) { serviced++; }
 
-/* owner 2026-11-19: a screen with music playing feeds it through its fade: the serviced fade calls its hook once for each of its steps and ends lit */
+/* 2026-11-19: a screen with music playing feeds it through its fade: the serviced fade calls its hook once for each of its steps and ends lit */
 static void test_the_serviced_fade_calls_its_hook_each_step(void)
 {
     lit_palette();

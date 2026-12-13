@@ -1,4 +1,4 @@
-/* dep59 (the owner's v3b): the added car's gallery laid out like the Car Showcase (game/frontend/gallery_layout.h). The still part in
+/* dep59 (our v3b): the added car's gallery laid out like the Car Showcase (game/frontend/gallery_layout.h). The still part in
  * RGB: the band's patch mirrored, the picture framed with its shadow, the panels translucent, the rest the background as it is; quantised
  * with the picture's entries apart from the rest's; the title leant; the bottom row centred; the clicks' places. */
 #include "game/frontend/gallery_layout.h"
@@ -69,7 +69,7 @@ static void test_compose(void)
     for (int y = GL_PERF_Y; y < GL_PERF_Y + GL_PERF_H; y++)
         for (int x = GL_PERF_X; x < GL_PERF_X + GL_PERF_W; x++) same &= memcmp(at(rival, x, y), at(out, x, y), 3) == 0;
     CHECK(same);   /* the other tiles are as with SETUP */
-    /* the strip over the title line is blurred (owner 2026-11-18): its blue channel, a noisy xor in the test's background, varies less from
+    /* the strip over the title line is blurred (2026-11-18): its blue channel, a noisy xor in the test's background, varies less from
      * column to column than the background's, and the first row under it is the background as it is */
     int rough_in = 0, rough_out = 0;
     for (int y = 0; y < GL_BAND_H; y++)
@@ -95,7 +95,7 @@ static void test_compose(void)
     check_tile(GL_MECH_X, GL_MECH_Y, GL_MECH_W, GL_MECH_H, 0);
     CHECK(mixed(30, 360, 0, 0));
     CHECK(mixed(630, 470, 0, 0));
-    /* owner 2026-11-27: SETUP's tile (the Color place) leaves General's the gap the CD's tiles leave each other: the free rows or columns between two frames */
+    /* 2026-11-27: SETUP's tile (the Color place) leaves General's the gap the CD's tiles leave each other: the free rows or columns between two frames */
     const int cd_gap = (GL_VID_Y - GL_FRAME) - (GL_PERF_Y + GL_PERF_H + GL_FRAME);
     CHECK_EQ_INT(cd_gap, UI_TILE_GAP_SHOWCASE);   /* the kit's tile style: 4 on the Showcase */
     CHECK_EQ_INT(GL_FRAME, UI_TILE_FRAME);
@@ -151,7 +151,7 @@ static void test_lean(void)
     CHECK_EQ_INT(sum, 24);   /* nothing else */
 }
 
-/* owner 2026-11-17: the bottom row as the CD's showcase pages have it, cut from their art: the letters' and arrows' own pixels (cream,
+/* 2026-11-17: the bottom row as the CD's showcase pages have it, cut from their art: the letters' and arrows' own pixels (cream,
  * yellow), never the art's red or pink; a shape replaces what is under its rectangle; drawn over its shadow 2 px down and right */
 static void test_row_put_and_draw(void)
 {
@@ -321,7 +321,7 @@ static void test_shade_table(void)
     CHECK(lut[1] != lut[2]);
 }
 
-/* owner 2026-12-12: Done and Cancel under the rows: a click on either, and the keys' way round the rows and the foot */
+/* 2026-12-12: Done and Cancel under the rows: a click on either, and the keys' way round the rows and the foot */
 static void test_setup_foot(void)
 {
     int step = 9;

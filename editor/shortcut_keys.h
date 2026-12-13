@@ -1,4 +1,4 @@
-/* The Studio's shortcuts as the menus name them (owner test U1): the platform's command key, Cmd on macOS and Ctrl elsewhere. The keys themselves go
+/* The Studio's shortcuts as the menus name them (our test U1): the platform's command key, Cmd on macOS and Ctrl elsewhere. The keys themselves go
  * through Dear ImGui's ImGuiMod_Ctrl, which is Cmd on a Mac (io.ConfigMacOSXBehaviors swaps them; tests/test_editor_shortcuts.cpp). Pure C, no window. */
 #ifndef TNFS_TRACK_EDITOR_SHORTCUT_KEYS_H
 #define TNFS_TRACK_EDITOR_SHORTCUT_KEYS_H

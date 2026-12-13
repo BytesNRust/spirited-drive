@@ -35,7 +35,7 @@ extern "C" {
 // the first-run track layout's parts of the window (right column) and of the bottom (Road profile): at least the first, at most the second
 const float RIGHT_LEAST = 0.33f, RIGHT_MOST = 0.45f, PROFILE_LEAST = 0.5f, PROFILE_MOST = 0.7f;
 const float STRIP_PART = 0.46f;   // the Distance strip's share of the height under the Viewport (what is left of the centre after the bottom row) at most
-const float STRIP_DEFAULT_PX = 120.0f;   // the Distance strip's height on a first run (the owner drags its top border for more); the layout is kept in the ini
+const float STRIP_DEFAULT_PX = 120.0f;   // the Distance strip's height on a first run (we drag its top border for more); the layout is kept in the ini
 
 // the layout of a first run (no ini): the top view in the middle, the Distance strip as a row under it, then the limits and the problems (tabs), the project and the points to its right
 void default_layout(ImGuiID dock)

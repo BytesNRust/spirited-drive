@@ -1,4 +1,4 @@
-/* port (dep59 section 8, the owner's): a car's figures from its physics record (CARSPECS/<name>.PBS), for a gallery page that has no
+/* port (dep59 section 8): a car's figures from its physics record (CARSPECS/<name>.PBS), for a gallery page that has no
  * author's figures (the Warrior's). Weight: the record's word at 0x008, kilograms in 16.16. Power: the torque curve's peak of torque x
  * rpm / 7121 (newton metres and rpm to metric horsepower), point i standing for start + 200 i + 100 rpm as car_torque reads it, over the
  * points whose second word is the curve's own rpm label (start + 200 (i + 1)) and up to the revs the car changes up at (the highest of

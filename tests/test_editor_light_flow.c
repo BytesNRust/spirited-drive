@@ -1,4 +1,4 @@
-/* The Track light window's flow at the App level (dep98 step 2 part C, the owner's rule: a step without a flow test is a gap): open the mode on a light folder, pick CY1
+/* The Track light window's flow at the App level (dep98 step 2 part C, our rule: a step without a flow test is a gap): open the mode on a light folder, pick CY1
  * at night, add a brightness line, see the unsaved mark, the photo of the WORKING copy (a fake game records what it was given), Revert, Save into the folder, and the
  * refusals (a folder that is no light folder, a track or time change over unsaved edits, TR5 with no file, no game, a node out of the road). The folder is a temp copy of
  * repo light files, so it needs no CD data. With a game and the CD data given, the same loop runs against the real game too.
@@ -153,12 +153,12 @@ static void test_flow(void)
     // Revert: the file as loaded, no mark
     app_light_revert(a);
     CHECK(!app_modified(a) && light_track_count(&a->light.session.file, LT_TIME_N, LT_BRIGHTNESS) == brightness);
-    // edit again, Save: the file on disk has the line after every line the owner wrote, no other file changed
+    // edit again, Save: the file on disk has the line after every line we wrote, no other file changed
     CHECK(light_track_set_brightness(&a->light.session.file, LT_TIME_N, -1, &b, why, sizeof why));
     app_light_touch(a);
     CHECK(app_light_save(a) && !app_modified(a));
     disk = read_file(disk_file, &disk_size);
-    CHECK(disk != NULL && disk_size > before_size && memcmp(disk, before, before_size) == 0 && strstr(disk + before_size, "brightness 100 110 70") != NULL);   // the new line after every line the owner wrote
+    CHECK(disk != NULL && disk_size > before_size && memcmp(disk, before, before_size) == 0 && strstr(disk + before_size, "brightness 100 110 70") != NULL);   // the new line after every line we wrote
     free(disk);
     // the same line given a strip (as the panel's bar does), saved: the word is in the file, and a window opened on it again reads it
     const LightTrackBrightness safe = { 100, 110, 70, LT_STRIP_RIGHT };

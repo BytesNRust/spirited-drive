@@ -105,7 +105,7 @@ void car_shine_tables_rows(const uint8_t palette[768], const uint8_t usable[256]
             float want[3];
             car_envmap_want(palette + 3 * i, t, want);
             /* the same intensity for the paint and for the glass and lamps (class 128), each from its own colour. A partial lift stays in the
-             * colour's hue family (the pink blend the owner accepts); only the strongest cores may take any palette entry, so they reach
+             * colour's hue family (the pink blend we accept); only the strongest cores may take any palette entry, so they reach
              * near-white. A shade stays in the family. The trim and tyres under ENV_PAINT_MIN stay as they are. */
             const Family *like = (t > 0 && t >= ENV_NEAR_WHITE) ? NULL : &fam[i];
             if (fam[i].top >= ENV_PAINT_MIN) {

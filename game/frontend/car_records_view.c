@@ -135,7 +135,7 @@ static void row_draw(const CarRecordsRow *r, int y, int kmh)
 static void head_draw(void *ctx, const char *text, int x, int y, int num, int den)
 {
     const CarRecordsInk *const ink = ctx;
-    car_records_ink_text(ink, text, x, y, num, den, ink->red, CAR_RECORDS_HEAD_SHADOW);   /* flat red, no white edge, always with the dark shadow (owner 2026-11-20, dep83 F1) */
+    car_records_ink_text(ink, text, x, y, num, den, ink->red, CAR_RECORDS_HEAD_SHADOW);   /* flat red, no white edge, always with the dark shadow (2026-11-20, dep83 F1) */
 }
 
 void car_records_view_draw(const CarRecordsView *v, int kmh, const CarRecordsInk *ink)

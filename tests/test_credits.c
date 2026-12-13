@@ -1,5 +1,5 @@
 /* The credits' five pages (004166e0): one click is one page. The port reads the pointer's button before it pumps the events, and nothing pumps
- * them during a page's fades, so the click that left a page was read again, still down, as the next one began: two pages for one click (the owner's
+ * them during a page's fades, so the click that left a page was read again, still down, as the next one began: two pages for one click (our
  * bug). With the port's switch a page counts the buttons only once it has seen them up; without it, as the exe, they stay counted from page to page. */
 #include "game/frontend/credits.h"
 #include "test.h"

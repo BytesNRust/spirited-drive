@@ -256,7 +256,7 @@ static void test_the_conditions_block(void)
     CHECK(pen_drawn.y[0] + 5 >= ROW_MIDDLE - 1 && pen_drawn.y[0] + 6 <= ROW_MIDDLE + 1);
 }
 
-/* port (owner, 2026-11-16): a record's cheats as words, the Warrior never, two to a line */
+/* port (2026-11-16): a record's cheats as words, the Warrior never, two to a line */
 static void cheat_lines(int cheats, int words, const char *first, const char *second)
 {
     char a[16], b[16];

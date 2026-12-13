@@ -13,7 +13,7 @@ enum {
     DRIVE_DASH_KIND = 0,       /* the dash (in the car), whose radar is the dash's own */
     DRIVE_DASH_FLY_IN_KIND = 10,   /* and the fly-in that hands over to it */
     DRIVE_BUMPER_MARGIN = 6,   /* between the scoreboard or the screen's edge and the frame */
-    DRIVE_BUMPER_MIRROR_PERCENT = 150,   /* the mirror's picture against the mirror camera's own size (the owner's choice) */
+    DRIVE_BUMPER_MIRROR_PERCENT = 150,   /* the mirror's picture against the mirror camera's own size (our choice) */
     DRIVE_BUMPER_FRAME = 0     /* the frame's colour (black in the race's palettes) */
 };
 

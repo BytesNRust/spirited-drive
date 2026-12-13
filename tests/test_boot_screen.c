@@ -27,7 +27,7 @@ static void says_what_it_is_and_whose_it_is(void)
     CHECK(find(lines, n, "v0.9.0") != NULL);
 }
 
-/* the owner's mockup's places: the house at the top, the name in the banner's box, the rest below it, top to bottom */
+/* our mockup's places: the house at the top, the name in the banner's box, the rest below it, top to bottom */
 static void the_places_are_the_mockups(void)
 {
     BootLine lines[BOOT_LINES_MAX];
@@ -64,7 +64,7 @@ static void every_line_ends_and_fits(void)
     }
 }
 
-/* the owner: it went by too fast (a second); it stays five, and every key, the pointer's buttons and every button of a pad skip it */
+/* it went by too fast (a second); it stays five, and every key, the pointer's buttons and every button of a pad skip it */
 static void it_stays_five_seconds_and_anything_skips_it(void)
 {
     CHECK_EQ_INT(BOOT_HOLD_TICKS, 500);

@@ -170,7 +170,7 @@ static void host_value(const ExtrasMenuOps *o, int row, char out[16])
     else snprintf(out, 16, "Host's");
 }
 
-/* port (owner 2026-12-10): Start Screen's values go Single player, Multiplayer, Game Mode (the file's names are unchanged) */
+/* port (2026-12-10): Start Screen's values go Single player, Multiplayer, Game Mode (the file's names are unchanged) */
 static const StartScreen START_ORDER[3] = { START_CENTRAL, START_NETWORK, START_GAME_MODE };
 
 static StartScreen start_stepped(StartScreen now, int step)
@@ -204,8 +204,8 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else snprintf(out, 16, "%s", START[(unsigned)e->start % 3]);
 }
 
-/* port (owner 2026-12-09): Miscellaneous has a small line under each of the two rows of Updates and statistics (the one under Statistics, the one
- * under New usage ID: the ID, or a warning), and (owner 2026-12-12) a blank line under On-screen keyboard parts the two groups. Each is a line of
+/* port (2026-12-09): Miscellaneous has a small line under each of the two rows of Updates and statistics (the one under Statistics, the one
+ * under New usage ID: the ID, or a warning), and (2026-12-12) a blank line under On-screen keyboard parts the two groups. Each is a line of
  * the pitch left blank: only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. */
 static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_PAD_KEYBOARD; }
 
@@ -260,7 +260,7 @@ static int row_fixed(const ExtrasMenuOps *o, int16_t unlock, int row)
     return fixed_by_host(o, row) || fixed_by_unlocks(o, unlock, row) || fixed_by_mode(o, row);
 }
 
-/* port (owner 2026-12-12): a sub-screen with every row held is held on the hub: it does not open */
+/* port (2026-12-12): a sub-screen with every row held is held on the hub: it does not open */
 static int screen_held(const ExtrasMenuOps *o, int16_t unlock, int screen)
 {
     for (int i = 0; i < EXTRAS_SCREEN[screen].count; i++)
@@ -346,7 +346,7 @@ static void leave_screen(Page *p, int keep, const ExtrasMenuOps *o)
 {
     if (!keep) *p->e = p->snap, *p->unlock = p->snap_unlock;
     p->level = 0;
-    p->palette_on = 0;   /* port (owner 2026-12-13): the hub and its sub-screens change through black, as the menus do */
+    p->palette_on = 0;   /* port (2026-12-13): the hub and its sub-screens change through black, as the menus do */
     p->selected = (int16_t)p->screen;
     p->confirming = 0;
     p->redraw = 1;
@@ -434,7 +434,7 @@ static void choose(Page *p, PortExtras *e, int16_t *unlock, int clicked, const E
             o->sound(o->ctx, CHOSEN);
             o->extras_save(o->ctx, e, *unlock);
             p->result = 1;
-        } else {   /* port (owner 2026-12-12): saved at once, so that leaving the hub by Cancel or Escape keeps what was kept here */
+        } else {   /* port (2026-12-12): saved at once, so that leaving the hub by Cancel or Escape keeps what was kept here */
             leave_screen(p, 1, o);
             o->extras_save(o->ctx, e, *unlock);
             *p->kept = *e, *p->kept_unlock = *unlock;
@@ -482,7 +482,7 @@ static void step(Page *p, uint16_t k, PortExtras *e, int16_t *unlock, const Extr
         select_row(p, to, o);
         pointer_to(p, o);
     } else if ((k == LEFT || k == RIGHT) && p->selected >= done) {
-        /* port (owner): along the bottom the arrows swap Done and Cancel */
+        /* port: along the bottom the arrows swap Done and Cancel */
         o->pointer_off(o->ctx);
         select_row(p, p->selected == done ? cancel : done, o);
         pointer_to(p, o);
@@ -537,7 +537,7 @@ static void row_arrow(const ExtrasMenuOps *o, int lit, int y)
         text(o, lit ? STYLE_YELLOW : STYLE_CREAM, ">", VALUE_RIGHT + HUB_ARROW_GAP, y);
 }
 
-/* the hub row's one line on what is set on its screen (the values that are on); none for Miscellaneous (owner 2026-12-12) */
+/* the hub row's one line on what is set on its screen (the values that are on); none for Miscellaneous (2026-12-12) */
 static void summary(PortExtras *e, int16_t unlock, int screen, char out[24])
 {
     const ExtrasScreen *const sc = &EXTRAS_SCREEN[screen];

@@ -1,4 +1,4 @@
-/* port (dep59 showcase, owner 2026-11-19): what a car's RECORDS screen shows for each track, from the per-car store (race_records_added.h: the stock
+/* port (dep59 showcase, 2026-11-19): what a car's RECORDS screen shows for each track, from the per-car store (race_records_added.h: the stock
  * tracks 0..8) or the tracks' store (race_records_tracks.h: Lunar Springs and the added tracks, by id). Two figures, read as a magazine would give
  * them, from the normal layout without cheats only (the weather, the hour, the nitro are no key: any race counts):
  *   best:  a circuit's best lap, and where the car has none (the records made before the lap rows: the standard store keeps one lap for the whole track) the

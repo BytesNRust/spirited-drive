@@ -65,7 +65,7 @@ enum {
 
 typedef struct {
     const char *dir, *game, *user, *shot;
-    const char *psd_root;     /* --psd-root DIR: the folder of the owner's PSDs, one folder a car (Convert PSD) */
+    const char *psd_root;     /* --psd-root DIR: the folder of our PSDs, one folder a car (Convert PSD) */
     const char *wheels;       /* --wheels still|slow|fast: the Model window's Wheels before the first frame (a headless picture shows Slow's first frame) */
     int frames, save, build, install, select;   /* select: a control point to select before the first frame, -1 for none */
     int test_drive;           /* --test-drive: Test drive as the Drive window runs it, until the game's log says whether it took the track; then the game is stopped */
@@ -77,7 +77,7 @@ typedef struct {
     const char *light_compare;   /* --compare off|before|four: what the Track light window shows beside the photo (part D) */
     int light_hud;           /* --light-hud 0|1: the Track light photo with (1) or without (0) the game's HUD, -1 for none given */
     int light_view;          /* --light-view 0..5: the Track light window's photo camera (light_photo_view_name), -1 for none given */
-    const char *art_dir;     /* --art-dir DIR: the owner's track mask PSDs (<TRACK>/<name>.psd) that Add original tracks copies */
+    const char *art_dir;     /* --art-dir DIR: our track mask PSDs (<TRACK>/<name>.psd) that Add original tracks copies */
     const char *light_dir;   /* --light-dir DIR: the folder whose track_light/ the Track light window tunes (default: the source tree's data/) */
     const char *pick;        /* --pick FOLDER: the car chosen in the Export window before the first frame */
     const char *workspace;   /* --workspace DIR: the workspace folder (cars/ and tracks/ in it) for this run, kept like one chosen in the menu */

@@ -1,7 +1,7 @@
 /* port (wrong_way): the "WRONG WAY" warning's judgement. The car driving forwards (not in reverse, its own-frame forward speed above
  * WRONG_WAY_MIN_SPEED) with its nose more than a quarter turn from the road's heading at its node, not spinning, for WRONG_WAY_ON_MS, and the
  * warning is on; WRONG_WAY_OFF_MS of anything else and it is off. Reversing is manoeuvring: it never turns the warning on, whichever way the
- * nose points (the owner, 2026-11-11). Pure: no race, no drawing (viewer/wrong_way_draw.c draws it). Angles are the race's 24-bit ones
+ * nose points (2026-11-11). Pure: no race, no drawing (viewer/wrong_way_draw.c draws it). Angles are the race's 24-bit ones
  * (0x1000000 a turn), speeds 16.16 m/s, the yaw rate the car's (24-bit a second). */
 #ifndef TNFS_WRONG_WAY_H
 #define TNFS_WRONG_WAY_H

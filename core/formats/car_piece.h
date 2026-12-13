@@ -26,7 +26,7 @@ enum { CAR_PIECE_PBS_POWER = 0x03c, CAR_PIECE_PBS_TORQUE_POINTS = 0x088, CAR_PIE
 int car_piece_model_of_word(const char *word);
 /* the word of a race model 0..7, NULL otherwise */
 const char *car_piece_word_of_model(int model);
-/* port (owner 2026-11-19): the words of sound_from, the original whose engine sound an added car plays: the eight cars' words (the same models 0..7) and "warrior",
+/* port (2026-11-19): the words of sound_from, the original whose engine sound an added car plays: the eight cars' words (the same models 0..7) and "warrior",
  * race model 11, whose sound bank is the traffic car's (traffc.bnk); "traffic", the word it had before 2026-12-05, is still read. Only sound_from takes them: dash_from, the templates of `car new` and the pace keep
  * the eight (car_piece_model_of_word). -1 for any other word. */
 int car_piece_sound_model_of_word(const char *word);

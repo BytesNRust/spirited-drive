@@ -1,4 +1,4 @@
-/* The first start's profile window (game/sys/first_profile.h; owner 2026-11-25): Stock, Restored, Restomod from left to right, Restored '96 the one Return and Escape
+/* The first start's profile window (game/sys/first_profile.h; 2026-11-25): Stock, Restored, Restomod from left to right, Restored '96 the one Return and Escape
  * take, the text says Game Mode (not Options) and what each profile changes, and fits the buffer the window gives it. */
 #include "game/sys/first_profile.h"
 #include "test.h"

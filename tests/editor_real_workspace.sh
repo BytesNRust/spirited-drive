@@ -1,5 +1,5 @@
 #!/bin/sh
-# The owner's real migrated workspace (a backup copy of it, never the folder itself) through the flows of the originals, on a temporary copy, with a temporary data/ as the game repo:
+# Our real migrated workspace (a backup copy of it, never the folder itself) through the flows of the originals, on a temporary copy, with a temporary data/ as the game repo:
 #  - two original cars (ANSX, LDIABL): open the kit, an artist's PSD saved again (its mask layer painted), Studio converts it by itself, Copy to game repo lists the changes the kit
 #    already had before and exactly one more mask, the Preview shows the edit, Copy writes only the changed masks;
 #  - an original track (AL1): the workspace has the OLD light format (four files): opened as it is, the window has no light file (said); after Add originals the new file is there, the sun is
@@ -30,7 +30,7 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     cp -R "$data/car_masks/$folder" "$repo/data/car_masks/$folder"
     [ -d "$data/dash_masks/$up" ] && cp -R "$data/dash_masks/$up" "$repo/data/dash_masks/$up"
     cp "$repo_src/core/formats/car_paint.c" "$repo/core/formats/car_paint.c"
-    # the kit as it is, converted once (a run without steps), then what Copy lists already (the owner's own edits), and the Preview of the mask's texture
+    # the kit as it is, converted once (a run without steps), then what Copy lists already (our own edits), and the Preview of the mask's texture
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps psd-settle:5000 > "$work/$low.settle" 2>&1 || true   # it may have nothing to convert (psd-wait would sit out its 120 s)
     grep -q "^psd: settled" "$work/$low.settle" || fail "$low: the kit as migrated did not settle: $(tail -3 "$work/$low.settle")"
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 20 --steps repo-ask,print-publish > "$work/$low.before" 2>&1 || true

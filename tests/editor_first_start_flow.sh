@@ -1,5 +1,5 @@
 #!/bin/sh
-# The first start, end to end (notes/primer-uso-studio-2026-11-24.md, point 6), on empty preferences and a temp workspace (never the owner's): with the CD's files found nothing is asked, Edit tweak -> Car -> the Viper -> Open, a mask changed from outside, Check, Pack zip, the zip installed in the game and the race reads the changed mask. Needs the game's files.
+# The first start, end to end (notes/primer-uso-studio-2026-11-24.md, point 6), on empty preferences and a temp workspace (never ours): with the CD's files found nothing is asked, Edit tweak -> Car -> the Viper -> Open, a mask changed from outside, Check, Pack zip, the zip installed in the game and the race reads the changed mask. Needs the game's files.
 # usage: editor_first_start_flow.sh EDITOR ORIGINAL_DIR REPO TNFS
 . "$(dirname "$0")/editor_headless_common.sh"
 orig=$2

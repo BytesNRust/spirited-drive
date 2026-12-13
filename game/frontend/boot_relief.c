@@ -212,7 +212,7 @@ static int smooth_band(double *x, const double *weight, int low_r, int box_r, in
     return ok;
 }
 
-/* the owner's marks on out7: the top band (x < 350, y < 62) smoothed across with its vertical seams cross-faded; the title-rule band smoothed down with
+/* our marks on out7: the top band (x < 350, y < 62) smoothed across with its vertical seams cross-faded; the title-rule band smoothed down with
  * its horizontal seams cross-faded; the fill darker at the top and lighter under the banner */
 static int marks(Work *k)
 {

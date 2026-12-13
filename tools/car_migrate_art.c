@@ -14,7 +14,7 @@
 #include <string.h>
 #include <strings.h>
 
-/* the owner's changes since data/ was made: the PSD wins (owner OK 2026-11-21) */
+/* our changes since data/ was made: the PSD wins (owner OK 2026-11-21) */
 static int on_purpose(const char *stem, const char *name)
 {
     static const char *const AXXESS[] = { "frnt_mask.png", "frnt_lo_mask.png", "side_mask.png", "side_lo_mask.png" };

@@ -804,7 +804,7 @@ static void check_app_flow(void)
     CHECK(a->road_made && a->stage_short && strstr(a->stage_text, "too short for a stage") != NULL && strstr(a->stage_text, "214 points") != NULL);
     CHECK(!app_test_drive(a) && strstr(a->status, "too short for a stage") != NULL && !app_race_busy(a));   /* Test drive says the Problems' text, runs nothing */
     a->trace.points[a->trace.count - 1].z += 30.0;
-    /* a point dragged near the next (owner flow): 17 m before it the nodes bunch up with no red node and the generator refuses the road;
+    /* a point dragged near the next (our flow): 17 m before it the nodes bunch up with no red node and the generator refuses the road;
      * Problems has Build's words before Build. 11 m before it a node turns past the red limit: that is Problems' row, and Build names it */
     a->dirty = 1;
     app_recompute(a);
@@ -1443,7 +1443,7 @@ static void check_mask_app(void)
     free(a);
 }
 
-/* a track's undo and redo through the app (owner 2026-11-20), and the window's title with its unsaved mark: set by an edit, cleared by Save,
+/* a track's undo and redo through the app (2026-11-20), and the window's title with its unsaved mark: set by an edit, cleared by Save,
  * back after an undo past the save; an undo of a point added takes the road back with it */
 static void check_track_undo_title(void)
 {
@@ -1590,7 +1590,7 @@ static void check_kit_builds_on_open(void)
     if (system(cmd) != 0) fprintf(stderr, "could not clean up\n");
 }
 
-/* owner 2026-11-24: Studio opens projects, not installed mods: a folder with a mod.ini directly in mods/ or mods_backup/ of the player is refused by Open, Open car and the command line's folder, with the words, and
+/* 2026-11-24: Studio opens projects, not installed mods: a folder with a mod.ini directly in mods/ or mods_backup/ of the player is refused by Open, Open car and the command line's folder, with the words, and
  * nothing is written in it (no project.ini, trace.json); the same folder anywhere else, or one inside the workspace, is no installed mod */
 static void mod_put(const char *dir, const char *name, const char *text)
 {

@@ -35,7 +35,7 @@ int car_livery_black(uint8_t *cfm, size_t size, const CarLiveryPass *pass, const
 int car_livery_paint(uint8_t *cfm, size_t size, const CarLiveryPass *pass, const uint8_t rgb[3]);
 
 /* TEMPORARY, per car (Restomod, after the paint): a car whose model has flat polygons that belong to the body but carry no texture (the F512TR's rear strip: the original model draws it in a
- * fixed red) takes the paint's colour for them, so they follow the chosen paint. The model is the owner's to fix later; then this goes. The colour word of each such flat colour reference
+ * fixed red) takes the paint's colour for them, so they follow the chosen paint. The model is the ours to fix later; then this goes. The colour word of each such flat colour reference
  * (no texture name, the table's label) of both detail levels is set to `rgb`. Returns the references changed (0 for a car that has none). */
 int car_livery_flat_paint(uint8_t *cfm, size_t size, const CarLiveryPass *pass, const uint8_t rgb[3]);
 

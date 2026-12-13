@@ -303,7 +303,7 @@ static const TrackList *central_tracks(TrackList *l)
     return l;
 }
 
-/* port (owner 2026-11-18): every track the player has, for a car's RECORDS screen: the edition's, else the standard list (Lost Vegas when unlocked, Lunar
+/* port (2026-11-18): every track the player has, for a car's RECORDS screen: the edition's, else the standard list (Lost Vegas when unlocked, Lunar
  * Springs when offered) */
 void cg_records_tracks(TrackList *l)
 {
@@ -407,7 +407,7 @@ static void card_marks_log(const CardWords *w, int track)
     port_log("mark:card=%s\n", now);
 }
 
-/* port (owner 2026-12-06): Customize Spirited Drive's Card badges, read at each draw so a change shows at once */
+/* port (2026-12-06): Customize Spirited Drive's Card badges, read at each draw so a change shows at once */
 static int32_t card_badges_on(void *ctx)
 {
     (void)ctx;
@@ -430,7 +430,7 @@ static CardWords track_words_now(int *shown)
                          port_light_effects() ? (lunar ? LIGHT_TIME_DAY : c.light_time) : -1, c.laps);
 }
 
-/* owner 2026-12-06 (round 5): each side's strip is as high as that side's words, none when it has none */
+/* 2026-12-06 (round 5): each side's strip is as high as that side's words, none when it has none */
 void cg_track_card_sides(int *left, int *right)
 {
     int shown;
@@ -449,7 +449,7 @@ static void card_marks(void *ctx, int32_t left, int32_t right, int32_t bottom)
     if (!variant_switches_on()) return;
     const CardWords w = track_words_now(&shown);
     card_marks_log(&w, shown);
-    /* port (owner 2026-12-06): in the card's cream, on the gradient, each side's lines standing on `bottom` */
+    /* port (2026-12-06): in the card's cream, on the gradient, each side's lines standing on `bottom` */
     uint8_t scratch[768];
     (void)cg_card_palette(scratch);   /* the styles from the screen's palette, not the previous screen's */
     text_select(TEXT_CREAM);
@@ -711,7 +711,7 @@ static void track_select(void *ctx)
     track_pick_lunar_put(lunar);
     cg_lunar_settle();
     cg_variant_choice_keep(plus.kept_m, plus.kept_r, reverse_offered ? &reverse : NULL);   /* port (dep65): Restomod keeps them */
-    const int added_next = track_select_handoff();   /* port (owner 2026-11-18): Next / Previous went on to an added track: its page opens */
+    const int added_next = track_select_handoff();   /* port (2026-11-18): Next / Previous went on to an added track: its page opens */
     if (added_next >= 0) {
         RaceSettings s = cg_settings_of();
         s.track = added_next, s.variant_m = 0, s.variant_r = 0;
@@ -922,7 +922,7 @@ void cg_setup_get(int *transmission, int *abs, int *traction)
     *transmission = cg_opt[OPT_TRANSMISSION], *abs = cg_opt[OPT_ABS], *traction = cg_opt[OPT_TRACTION];
 }
 
-/* port (owner 2026-11-19): the same for the car whose page is shown, not the one the player had chosen when the page opened: ABS and traction control
+/* port (2026-11-19): the same for the car whose page is shown, not the one the player had chosen when the page opened: ABS and traction control
  * are "not offered" (2) or take a value by that car's own tables (race_settings_car_offers), as Options reads them for the car it is on; a car that
  * offers one the player's own does not starts it at Options' default (ABS on, traction control off) */
 void cg_setup_get_for(int car, int *transmission, int *abs, int *traction)
@@ -1012,7 +1012,7 @@ static void showcase(void *ctx)
     glue_showcase(&in);
 }
 
-/* port (owner 2026-11-23): the showcase of the rival's car (the opponent card's click): the same page without the SETUP tile, which is the player's car's */
+/* port (2026-11-23): the showcase of the rival's car (the opponent card's click): the same page without the SETUP tile, which is the player's car's */
 static void showcase_rival(void *ctx)
 {
     const ShowcaseGlue in = { &cg_g.player_car, &cg_g.race_type, &cg_g.track, pointer_active_word(), &cg_g.buttons, car_flags, ctx, NULL, 1 };

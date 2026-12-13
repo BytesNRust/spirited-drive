@@ -22,7 +22,7 @@ static void test_table(void)
     CHECK_EQ_INT(car_paint_count(-1), 0);
     CHECK_EQ_INT(car_paint_count(CAR_PAINT_MODELS), 0);
     CHECK(car_paint(-1, 0) == NULL);
-    /* dep120: the Warrior (model 11) has a row of its own: its purple, and no colours until the owner adds some (it never had a catalogue) */
+    /* dep120: the Warrior (model 11) has a row of its own: its purple, and no colours until we add some (it never had a catalogue) */
     static const uint8_t PURPLE[3] = { 0x58, 0x1c, 0x54 };
     CHECK(car_paint_default(CAR_PAINT_WARRIOR) != NULL && memcmp(car_paint_default(CAR_PAINT_WARRIOR), PURPLE, 3) == 0);
     CHECK(car_paint(CAR_PAINT_WARRIOR, car_paint_count(CAR_PAINT_WARRIOR)) == NULL);
@@ -260,13 +260,13 @@ static void replayed(void)
         CHECK_EQ_INT(car_paint_replayed(2 + car_paint_count(model), model, 0), 0);
         CHECK_EQ_INT(car_paint_replayed(2 + CAR_PAINT_MAX, model, 0), 0);
     }
-    CHECK_EQ_INT(car_paint_count(1), 8);   /* LDiabl: the owner's card of 8 colours (Copy to game repo wrote them); his Giallo Orion is the third */
+    CHECK_EQ_INT(car_paint_count(1), 8);   /* LDiabl: our card of 8 colours (Copy to game repo wrote them); our Giallo Orion is the third */
     CHECK(car_paint(1, 2) != NULL && strcmp(car_paint(1, 2)->name, "Giallo Orion") == 0);
-    CHECK_EQ_INT(CAR_PAINT_MAX, 8);   /* the owner's 8 colours: PAINT_CATALOGUE + 7 is the last id, one decimal digit of the Color box's `paint_K` */
+    CHECK_EQ_INT(CAR_PAINT_MAX, 8);   /* our 8 colours: PAINT_CATALOGUE + 7 is the last id, one decimal digit of the Color box's `paint_K` */
     CHECK(car_paint_replayed(2 + car_paint_count(3), 3, 1) == 0);   /* a catalogue paint the table no longer has */
 }
 
-/* owner 2026-12-09: the car's own colour has a name, shown on the card's badge and the Setup selector instead of "Default" */
+/* 2026-12-09: the car's own colour has a name, shown on the card's badge and the Setup selector instead of "Default" */
 static void default_names(void)
 {
     static const char *const NAMES[] = { "Renaissance Red", "Nero / Deep Black", "Aventurine Green", "Polo Green", "Rosso Corsa", "Cobalt Electric",
@@ -276,7 +276,7 @@ static void default_names(void)
     CHECK(car_paint_default_name(2 + 20) == NULL && car_paint_default_name(-1) == NULL);   /* a car with no row has no name */
 }
 
-/* owner 2026-12-09: an added car's own colour has no name in its files: a plain word for the colour of its swatch */
+/* 2026-12-09: an added car's own colour has no name in its files: a plain word for the colour of its swatch */
 static void rgb_words(void)
 {
     static const struct { uint8_t rgb[3]; const char *word; } CASES[] = {

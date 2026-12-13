@@ -1,4 +1,4 @@
-/* owner 2026-11-19: the MECHANICAL tile's figures (game/frontend/mech_figures.h): power= and weight= read as free text in either system, shown in the
+/* 2026-11-19: the MECHANICAL tile's figures (game/frontend/mech_figures.h): power= and weight= read as free text in either system, shown in the
  * player's units, and their ratio. */
 #include "game/frontend/mech_figures.h"
 #include "test.h"

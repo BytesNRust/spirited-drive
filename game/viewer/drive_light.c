@@ -693,7 +693,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
     }
     rows_dump(&made, "TNFS_LIGHT_ROWS_DUMP");
     track_light_file_free(&file);
-    if (port_settings_profile() == PROFILE_RESTOMOD && getenv("TNFS_CAR_ROW") != NULL && atoi(getenv("TNFS_CAR_ROW")) != 0) made.car_row = 1;   /* port (cars read the row): the owner's drive on a light with no file, Restomod '26 only */
+    if (port_settings_profile() == PROFILE_RESTOMOD && getenv("TNFS_CAR_ROW") != NULL && atoi(getenv("TNFS_CAR_ROW")) != 0) made.car_row = 1;   /* port (cars read the row): our drive on a light with no file, Restomod '26 only */
     *out = made;
     return 1;
 }

@@ -1,4 +1,4 @@
-/* Undo and redo of a track project (owner 2026-11-20: undo, redo and unsaved changes in both editors): whole-project snapshots, the
+/* Undo and redo of a track project (2026-11-20: undo, redo and unsaved changes in both editors): whole-project snapshots, the
  * trace (its points, road keys and objects, every field of them) and project.ini's fields. A step is taken when the project differs from the
  * last one taken (track_undo_commit, called when no field is being typed in and no point dragged: one step a drag, not one a frame).
  * The stacks hold TRACK_UNDO_MAX steps; the oldest falls off. The state as saved is kept too: the project is modified when it is not

@@ -105,7 +105,7 @@ int main(void)
     CHECK(original_track_add_all(ws, data, art, &again, why, sizeof why) && again.light_files == 0 && again.psds == 0 && again.kept == 16 + 2, "again: %d copied, %d kept", again.light_files + again.psds, again.kept);
     get("ws/tracks/AL1/light/track_light/AL1.txt", text, sizeof text);
     CHECK(strcmp(text, "edited\n") == 0, "the edited file is kept");
-    /* the PSD he painted, the mask PNG made from it and the card he changed are the owner's: Add originals again (the art folder's PSD differs) does not touch them */
+    /* the PSD we painted, the mask PNG made from it and the card we changed are ours: Add originals again (the art folder's PSD differs) does not touch them */
     char keep_psd[256], keep_mask[256], keep_card[256];
     get("ws/tracks/AL1/art-source/masks/scenery_00.psd", keep_psd, sizeof keep_psd);
     get("ws/tracks/AL1/art-generated/track_masks/scenery_00.png", keep_mask, sizeof keep_mask);

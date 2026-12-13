@@ -88,7 +88,7 @@ int main(int argc, char **argv)
     }
     text[0] = '#';
 
-    /* until the owner's pair is made, the game accepts no signature at all */
+    /* until our pair is made, the game accepts no signature at all */
     CHECK(!catalogue_verify(text, text_size, sig, sig_size, catalogue_public_keys, CATALOGUE_KEYS));
     return TEST_REPORT();
 }

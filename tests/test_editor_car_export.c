@@ -248,7 +248,7 @@ static void test_table(const char *repo_data)
             CHECK(c->model >= 0 && (c->model < 8 || c->model == 11) && !seen_model[c->model]);   /* the eight, then the Warrior (dep120) */
             CHECK((c->model == 11) == (i == 8));
             seen_model[c->model] = 1;
-            CHECK(c->model == 11 || car_paint_count(c->model) > 0);   /* the Warrior has only what the owner gives it */
+            CHECK(c->model == 11 || car_paint_count(c->model) > 0);   /* the Warrior has only what we give it */
         } else {
             CHECK_EQ_INT(c->model, -1);
         }
@@ -384,7 +384,7 @@ static void test_drivable(void)
     CHECK(!c.masks_only && strcmp(c.folder, "P911") == 0 && c.has_masks_dir && c.mask_count == 2);
     /* a second export into the same folder is refused, and changes nothing */
     write_text("out/p911-original/marker.txt", "mine");
-    /* what the owner edited in the kit (a longer card of colours, a PSD of his, a mask he painted) is as he left it: the refusal writes nothing, not even the files the export would make the same */
+    /* what we edited in the kit (a longer card of colours, a PSD or a mask we painted) is as we left it: the refusal writes nothing, not even the files the export would make the same */
     write_text("out/p911-original/mod.ini", "id=p911-original\nstem=P911\npaints=A:111111,B:222222,C:333333,D:444444,E:555555,F:666666,G:777777,H:888888\n");
     write_text("out/p911-original/side.psd", "my own psd");
     write_text("out/p911-original/car_masks/P911/frnt_mask.png", "my own mask");
@@ -531,7 +531,7 @@ static void test_the_warrior(void)
     CHECK(access(path, F_OK) == 0);
     snprintf(path, sizeof path, "%s/car_masks/Traffc/abox_mask.png", dir);
     CHECK(access(path, F_OK) == 0);
-    make_dirs("game/data/car_masks/Traffc");   /* once the owner's masks are in the game: copied, nothing drafted */
+    make_dirs("game/data/car_masks/Traffc");   /* once our masks are in the game: copied, nothing drafted */
     write_mask("game/data/car_masks/Traffc/rear_mask.png", 16, 8, 3);
     path_in(dir, sizeof dir, "warrior2");
     CHECK(car_export(&s, i, dir, why, sizeof why));

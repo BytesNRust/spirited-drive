@@ -1,6 +1,6 @@
 /* A car's model made from an OBJ and a donor car of the CD (dep59 tools B2; docs/modding/car-model.md, "Importing a model").
  *
- * The OBJ's objects say what they are, by name, case aside (the owner's decision 1): `wheel_fl`, `wheel_fr`, `wheel_rl`,
+ * The OBJ's objects say what they are, by name, case aside (our decision 1): `wheel_fl`, `wheel_fr`, `wheel_rl`,
  * `wheel_rr` the wheels (the front two the steered parts left_turn and right_turn, the tyre frames on all four); `inside*` and
  * `outside*` those groups, everything else `surface`; `smok` and `fl0`..`rr1` an object with no face whose first vertex is the
  * point; `lt_frnt`, `rt_frnt`, `lt_rear`, `rt_rear` an object whose first face is the light's polygon. A point or a light the OBJ

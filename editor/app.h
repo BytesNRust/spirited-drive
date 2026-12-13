@@ -169,7 +169,7 @@ typedef struct {
     int developer;               /* developer mode (the kept setting "developer" in workspace.txt; on at first load when a repo path is already kept): the game repo's row and Deliver > Game repo are shown only then; see app_developer */
     char data_dir[APP_PATH];     /* the game's data/ as a source tree has it (--port-data, --light-dir, the tree the program was built from): where the original tracks are added from and published to; "" for none (a packaged app) */
     int data_dir_ok;             /* data_dir is a folder that exists (checked when it is set, not every frame) */
-    char art_dir[APP_PATH];      /* the owner's track mask PSDs, <TRACK>/<name>.psd (--art-dir, else art/tnfs-masks/tracks beside the source tree); "" for none */
+    char art_dir[APP_PATH];      /* our track mask PSDs, <TRACK>/<name>.psd (--art-dir, else art/tnfs-masks/tracks beside the source tree); "" for none */
     char original_dir[APP_PATH]; /* the original track's folder the Track light window is on (<workspace>/tracks/<STEM>); "" for the plain window of a light folder */
     struct {                     /* the pictures of a whole track (kit_art.h): the bank on screen, scanned when it is picked, and the picked picture */
         int scanned, stage, part, sel;
@@ -245,8 +245,8 @@ typedef struct {
     char race_mod[64];           /* "": the track is race_track's; else the id of an installed track chosen in the Track picker (race_mods_scan over the player's folder) */
     int photo_view_open;         /* the In-game photo's large window (photo_view_panel) is asked for */
     RaceLook race_look;          /* the Race window's look switches (T6): the session's, never written to the car's project; all on by default */
-    PsdJob psd;                  /* Convert PSD: the owner's PSDs of this car turned into its masks, in the background (psd_job.h, app_psd.c) */
-    char psd_root[APP_PATH];     /* the folder of the owner's PSDs, one folder a car ("" for none): --psd-root, TNFS_PSD_ROOT, else art/tnfs-masks in the workspace */
+    PsdJob psd;                  /* Convert PSD: our PSDs of this car turned into its masks, in the background (psd_job.h, app_psd.c) */
+    char psd_root[APP_PATH];     /* the folder of our PSDs, one folder a car ("" for none): --psd-root, TNFS_PSD_ROOT, else art/tnfs-masks in the workspace */
     CarBuildJob car_build;       /* the kit built in a thread: when the car file is not there at Open, and by Build (car_build_job.h) */
     int model_wheels;            /* the Model window's Wheels: 0 Still, 1 Slow (the slow pair swapped at the game's rate), 2 Fast (the blur); the window's, not the project's */
     int model_auto_rotate;       /* the Model window's Auto-rotate box (the window keeps drawing at the frame rate while it is on: app_animating) */

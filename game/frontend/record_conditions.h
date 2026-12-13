@@ -16,7 +16,7 @@ typedef struct ConditionsPen {
     void (*ink)(void *ctx, const char *text, int32_t num, int32_t den, int32_t *top, int32_t *bottom);
 } ConditionsPen;
 
-/* the rows between the first line's letters and the second's, the same at every size (the owner's: the time's block and the speed's
+/* the rows between the first line's letters and the second's, the same at every size (our: the time's block and the speed's
  * smaller one spaced alike) */
 enum { RECORD_CONDITIONS_GAP = 2 };
 
@@ -26,7 +26,7 @@ void record_conditions_lines(RecordMarks m, char *first, char *second, int size)
  * apart, the block's letters centred on those of the row of full-size text drawn at `row_y` */
 void record_conditions_draw(RecordMarks m, int32_t right, int32_t row_y, int32_t num, int32_t den, const ConditionsPen *pen);
 
-/* port (owner, 2026-11-16): a Restomod record's cheats as words in the same small style, where the original drew their letters: NITRO,
+/* port (2026-11-16): a Restomod record's cheats as words in the same small style, where the original drew their letters: NITRO,
  * EXPLODE, TURBO and LUNAR, in that order (the Warrior never: the car's column says it). Two words to a line, so up to two lines
  * ("NITRO TURBO" / "LUNAR"). How many words; "" and "" for none */
 int record_cheat_lines(int cheats, char *first, char *second, int size);

@@ -348,7 +348,7 @@ int ratio_of_car(const Car *car, float out[3])
     return ratio_at_xz(car->node, xz, car->index, out);
 }
 
-static const float CANYON_SHADE_FACTOR = 0.70f;   /* port (canyon_shade): the owner's pick, 30 % darker */
+static const float CANYON_SHADE_FACTOR = 0.70f;   /* port (canyon_shade): our pick, 30 % darker */
 
 static int ratio_of(int32_t node, float out[3])
 {

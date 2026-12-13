@@ -346,7 +346,7 @@ static void test_switch_rows(void)
     switches = 0;
 }
 
-/* owner (dep75): Up and Down walk one item at a time through segments, Mirror, (Inverse), Rally, Laps/Time of day, Weather, Done;
+/* (dep75): Up and Down walk one item at a time through segments, Mirror, (Inverse), Rally, Laps/Time of day, Weather, Done;
  * the pagination and Cancel's Up leads to the Weather like Done's, and a stretch's Time of day goes to Rally and the segments last */
 enum { P_DONE = 0, P_PREV, P_NEXT, P_BEST, P_SEG1, P_SEG2, P_SEG3, P_LAPS, P_TIME, P_WEATHER, P_MIRROR, P_INVERSE, P_RALLY, P_COUNT };
 static const int32_t PLACE[P_COUNT][2] = { { 38, 455 }, { 231, 455 }, { 390, 455 }, { 568, 455 }, { 256, 275 }, { 256, 205 }, { 256, 119 }, { 80, 380 }, { 80, 404 }, { 80, 428 } };
@@ -428,7 +428,7 @@ static void test_an_edition_walks_its_tracks(void)
     edition_in = NULL;
 }
 
-/* port (dep59 step 5, T7c; owner 2026-11-18): an edition that lists an added track between City and Lost Vegas: this screen's tables are the
+/* port (dep59 step 5, T7c; 2026-11-18): an edition that lists an added track between City and Lost Vegas: this screen's tables are the
  * original's nine, so it cannot show 16..79: Next onto one ends the screen and says which (track_select_handoff) for Central to open its
  * page; Previous round to Lost Vegas stays here */
 static void test_the_arrows_hand_off_to_added_tracks(void)
@@ -572,7 +572,7 @@ static void test_locked_rows_do_not_turn(void)
     switches = 0;
 }
 
-/* owner 2026-11-24, the three profiles (captured: notes/mockups/variants-by-profile-2026-11-24): Stock and Restored (no switch rows) walk the variants as entries of their own, as the exe's screen does:
+/* 2026-11-24, the three profiles (captured: notes/mockups/variants-by-profile-2026-11-24): Stock and Restored (no switch rows) walk the variants as entries of their own, as the exe's screen does:
  * on Rusty with mirror and rally unlocked and the mirror on, Next goes to the rally entry of the same track, and the variant's name is written; Restomod (switch rows) steps to the next track keeping the
  * flags, and writes the rows' words */
 static void test_variants_by_profile(void)

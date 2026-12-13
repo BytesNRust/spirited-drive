@@ -301,7 +301,7 @@ static void test_recorded_is_the_direct_draw(void)
     free(rec);
 }
 
-/* W3 (the owner's test, 2026-11-20: thin light lines along the polygons' edges in Studio's Model with Shine on, not in the race): on the exe's path
+/* W3 (our test, 2026-11-20: thin light lines along the polygons' edges in Studio's Model with Shine on, not in the race): on the exe's path
  * the pass must shine exactly the pixels the exe's mapper drew for the same polygon. Each pixel it shines past them lies on a neighbour already
  * drawn and shined, which this shines a second time (a light seam); each it misses stays dark. Slanted quads and triangles at random, drawn by
  * the mapper itself (obj_draw_quad, obj_draw_triangle) */
