@@ -12,6 +12,7 @@ libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer.
 | `fsh` | `fsh_open`, `fsh_entry`, `fsh_palette_rgb` | the art archives (`.fsh`, unpacked `.qfs`) |
 | `chunk` | `chunk_open`, `chunk_child`, `mesh_open` and its records, `chunk_bitmaps` | cars (`.cfm`) and track art (`.fam`) |
 | `tri` | `tri_open` and its records, `tri_parts`, `tri_write` | tracks (`.tri`) |
+| `tri_upgrade` | `tri_upgrade` (Action Ware 6 track, TRI 0x10, to the CD's 0x11) | tracks (`.tri`) |
 | `bnk` | `bnk_open`, `bnk_sample`, `bnk_doc_read` and write | sound banks (`.bnk`) |
 | `wav` | `wav_read` | the sound exchange |
 | `png` | `png_read` (stb_image) | boot and logo art, the envmap, masks |

@@ -16,7 +16,7 @@ patterns() {
         qfs) echo "*.qfs" ;;
         fsh) echo "*.fsh" ;;
         chunk|doc) echo "*.cfm *.fam" ;;
-        tri) echo "*.tri" ;;
+        tri|tri_upgrade) echo "*.tri" ;;
         bnk) echo "*.bnk" ;;
         wav) echo "*.wav" ;;
         png) echo "*.png" ;;
