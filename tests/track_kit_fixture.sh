@@ -21,7 +21,7 @@ printf 'section 10\nsection 20 turn=90 grade=2\nsection 10\n' > "$work/t.trk"
 
 data="$work/cd"
 port="$work/port"
-mkdir -p "$data/SIMDATA/MISC" "$data/SIMDATA/ETRACKFM" "$data/SIMDATA/GTRACKFM" "$data/SIMDATA/NTRACKFM" "$port/track_light" "$port/track_masks/CL1"
+mkdir -p "$data/SIMDATA/MISC" "$data/SIMDATA/ETRACKFM" "$data/SIMDATA/GTRACKFM" "$data/SIMDATA/NTRACKFM" "$port/track_light" "$port/track" "$port/track_masks/CL1"
 for n in 1 2; do
     cp "$work/gen/SIMDATA/MISC/GENTEST1.TRI" "$data/SIMDATA/MISC/CL$n.TRI"
     cp "$work/gen/SIMDATA/MISC/GENTEST1INFO" "$data/SIMDATA/MISC/CL${n}INFO"
@@ -30,5 +30,6 @@ for n in 1 2; do
     cp "$work/art.fam" "$data/SIMDATA/NTRACKFM/CL${n}_T01.FAM"
 done
 printf '# tnfs track light 2\ntrack CL1\ntunnel 2 3\n' > "$port/track_light/CL1.txt"
+printf '# places\ntrack CL1\n' > "$port/track/CL1.txt"
 cp "$work/p.png" "$port/track_masks/CL1/scenery_00.png"
 
