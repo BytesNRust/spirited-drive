@@ -1,5 +1,5 @@
 /* A program run from Studio in the background (dep59 car editor E2): its output (both streams) kept for a log panel, polled every frame, stopped by SIGTERM to its
- * whole process group, its exit code told. POSIX only, no window. */
+ * whole process group (on Windows: its job), its exit code told. No window. */
 #ifndef TNFS_TRACK_EDITOR_PROC_RUN_H
 #define TNFS_TRACK_EDITOR_PROC_RUN_H
 
@@ -14,7 +14,10 @@ typedef struct {
     int exit_code;             /* its status; 128 + the signal when it was ended by one */
     int stopped;               /* Stop was asked for */
     pid_t pid;
-    int fd;                    /* the read end of its output, -1 when closed */
+    int fd;                    /* the read end of its output, -1 when closed (not used on Windows) */
+#ifdef _WIN32
+    void *process, *job, *pipe;   /* its handles while it runs; the job holds all it starts */
+#endif
     char *log;                 /* malloc'd, `log_len` bytes, NUL terminated: its output; the last PROC_LOG_MAX */
     size_t log_len;
     int log_cut;               /* the start of the output was dropped */

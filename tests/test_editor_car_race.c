@@ -1025,6 +1025,21 @@ static void test_weather_command(void)
     CHECK(strcmp(off, "Reflections off, Storm") == 0);
 }
 
+/* where there are no links (Windows) the kit's flat folder of masks is copied instead */
+static void test_copy_folder(void)
+{
+    char from[600], to[600], path[700];
+    snprintf(from, sizeof from, "%s/copy_from", base), snprintf(to, sizeof to, "%s/copy_to", base);
+    mkdir(from, 0777), mkdir(to, 0777);
+    snprintf(path, sizeof path, "%s/side_mask.png", from);
+    write_text_file(path, "not a png", 0644);
+    CHECK(car_race_copy_folder(from, to));
+    snprintf(path, sizeof path, "%s/side_mask.png", to);
+    struct stat st;
+    CHECK(lstat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 9);   /* a file of its own, not a link */
+    CHECK(!car_race_copy_folder("/no/such/folder", to));
+}
+
 int main(int argc, char **argv)
 {
     const int draws = argc > 1 && strcmp(argv[1], "draws") == 0;
@@ -1051,6 +1066,7 @@ int main(int argc, char **argv)
         test_original_of();
         test_job();
         test_kit_masks();
+        test_copy_folder();
         test_drive_command();
         test_drive_job();
         test_drive_pieces_command();

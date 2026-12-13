@@ -20,12 +20,6 @@ void install_job_init(InstallJob *job)
 int install_job_start(InstallJob *job, const char *game, const char *zip, const char *user_dir, char *why, size_t why_cap)
 {
     if (job->run.running) return snprintf(why, why_cap, "an install is running already"), 0;
-#if defined(_WIN32)
-    char command[1100];
-    install_command_text(game, zip, user_dir, command, sizeof command);
-    snprintf(why, why_cap, "install runs the game from a shell here: %s", command);
-    return 0;
-#else
     struct stat st;
     if (stat(game, &st) != 0 || !S_ISREG(st.st_mode)) return snprintf(why, why_cap, "no game program at %s", game), 0;
     char *argv[6];
@@ -38,7 +32,6 @@ int install_job_start(InstallJob *job, const char *game, const char *zip, const 
     job->done = job->ok = 0;
     job->why[0] = '\0';
     return proc_start(&job->run, argv, environ, NULL, why, why_cap);
-#endif
 }
 
 int install_job_poll(InstallJob *job)

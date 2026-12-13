@@ -175,6 +175,9 @@ int car_race_temp(char *temp, size_t temp_cap, char *user, size_t user_cap, char
 /* removes a scratch folder car_race_temp made (only a folder whose last part starts "studio-race-"; links are not followed); 1 when it is gone */
 int car_race_temp_remove(const char *temp);
 
+/* every file of the folder `from` written under `to` as a file of its own; 0 when one cannot be */
+int car_race_copy_folder(const char *from, const char *to);
+
 /* the slot a car has in the game's log ("race car: slot N is STEM", the stem in any case): N, or -1 when the log does not have it */
 int car_race_find_slot(const char *log, const char *stem);
 
