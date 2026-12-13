@@ -149,7 +149,8 @@ closes the project and goes back to the hub, asking once about unsaved changes; 
 toggle: ticked when the panel is open, a click closes it or opens it again where it was (kept between runs; Reset layout opens them all).
 
 **Sources** (Settings) are the folders Studio reads from: **TNFS CD** (required to retouch or copy an original), **AW6** and **NFS3** (optional). The TNFS CD is
-judged by the game's own CD check and the message names a missing or different file; AW6 and NFS3 are only checked for being there until Import exists. They are
+judged by the game's own CD check and the message names a missing or different file; an AW6 folder is judged by the tracks under its `tracks1` and `tracks2`, the
+message says how many were found and an empty folder is refused; NFS3 is only checked for being there until Import exists. They are
 kept in `workspace.txt`. `--cd DIR` wins over the kept TNFS CD folder. When the CD's files are not found, the first screen asks for that folder only
 (**Choose the CD folder...**, or **Not now**, which is remembered). Where the game is, is not asked at start: the first Drive opens Settings if it is not found.
 
