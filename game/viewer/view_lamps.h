@@ -16,6 +16,7 @@ int view_lamps_flares(void);
 int view_lamps_count(void);             /* the lamps the track file names */
 int view_lamps_of(const FshEntry *texture);                  /* the lamp `texture` is, or -1 */
 uint8_t (*view_lamps_table(int lamp))[256];            /* the lamp's darkening tables */
+const uint8_t (*view_lamps_table_over(int lamp, int tone, const uint8_t (*base)[256]))[256];   /* the same over a tunnel's own look's tables `base`; `tone` 0.. */
 void view_lamps_frame_start(void);                           /* no halo noted yet */
 void view_lamps_note(const FshEntry *texture, const int32_t uv[8], const int32_t screen[8]);   /* a lamp polygon drawn */
 void view_lamps_note_full(const FshEntry *texture, const int32_t screen[8]);
