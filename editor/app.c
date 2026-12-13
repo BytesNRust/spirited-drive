@@ -987,7 +987,7 @@ int app_set_game(App *a, const char *picked)
 {
     char program[APP_PATH];
     if (!game_find_program_of(picked, program, sizeof program)) {
-        snprintf(a->status, sizeof a->status, "locate game: %s is not Spirited Drive (pick its .app)", picked != NULL ? picked : "nothing");
+        snprintf(a->status, sizeof a->status, "locate game: %s is not Spirited Drive (pick the game's .app or program)", picked != NULL ? picked : "nothing");
         return 0;
     }
     FILE *f = fopen(program, "rb");

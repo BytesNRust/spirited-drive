@@ -314,7 +314,13 @@ static int default_game(char *out, size_t cap, char *tried, size_t tried_cap, ch
     }
     const char *search = getenv("TNFS_STUDIO_GAME_SEARCH");   /* "off": a test that needs the game not to be found, whatever is installed on the machine */
     if (search != NULL && strcmp(search, "off") == 0) return out[0] = '\0', snprintf(tried, tried_cap, "(the search is off: TNFS_STUDIO_GAME_SEARCH)"), 0;
-    GameFinder finder = { SDL_GetBasePath(), SDL_GetUserFolder(SDL_FOLDER_HOME), remembered, sdl_is_file, NULL, NULL };
+    GameFinder finder = { .base = SDL_GetBasePath(), .home = SDL_GetUserFolder(SDL_FOLDER_HOME), .remembered = remembered, .is_file = sdl_is_file };
+#if defined(_WIN32)
+    finder.local_appdata = getenv("LOCALAPPDATA");
+    finder.program_files = getenv("ProgramFiles");
+#elif defined(__linux__)
+    finder.deb = 1;
+#endif
 #if defined(__APPLE__)
     finder.by_bundle_id = mdfind_game;
 #endif
