@@ -1230,7 +1230,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_compile_options(test_track_kit_circuit PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_aw6_import tests/test_editor_aw6_import.c)   # the project made from an Action Ware 6 track, and its package
     target_include_directories(test_editor_aw6_import PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_link_libraries(test_editor_aw6_import PRIVATE tnfs_editor_core)
+    target_link_libraries(test_editor_aw6_import PRIVATE tnfs_editor_core tnfs_game_logic)
     target_compile_options(test_editor_aw6_import PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_library tests/test_editor_library.c)   # the Library's rows: kind, origin and state of each project of the workspace
     target_link_libraries(test_editor_library PRIVATE tnfs_editor_core)
