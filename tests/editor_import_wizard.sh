@@ -14,6 +14,11 @@ run() { HOME="$work/home" "$editor" --workspace "$ws" --game "$work/no-game" --u
 
 run "ui-click:origin_import,patience:10,ui-click:import_settings,patience:30,ui-click:settings_close" || fail "without a folder the window offers Settings: $(tail -3 "$work/log")"
 run "ui-click:origin_import,patience:10,ui-click:import_close" || fail "without a folder: $(tail -3 "$work/log")"
+# a long title is read whole: it wraps inside its column (taller than a short one's line) and does not run under the Author
+run "source:aw6:aw6,ui-click:origin_import,patience:30,ui-rect:import_title_0,ui-rect:import_title_1,ui-rect:import_author_1,ui-click:import_close" || fail "the titles: $(tail -5 "$work/log")"
+awk '$1 == "ui" && $2 == "rect:" { x[$3] = $4; w[$3] = $6; h[$3] = $7 }
+     END { exit !(("import_title_1" in x) && x["import_title_1"] + w["import_title_1"] <= x["import_author_1"] && h["import_title_1"] > h["import_title_0"]) }' "$work/log" ||
+    fail "the long title is cut: $(grep "ui rect" "$work/log")"
 # the rows are the scan's, by folder: tracks1/t01, tracks2/t02, t03 (no CD track), t04 (no base)
 run "source:aw6:aw6,ui-click:origin_import,patience:30,ui-click:import_row_0,ui-click:import_row_1,ui-click:import_go,patience:60,status,ui-click:import_close,patience:10,ui-click:library_row_pine-run,status" || fail "the import: $(tail -5 "$work/log")"
 grep -q "2 tracks imported" "$work/log" || fail "the status bar says what came in: $(grep -i track "$work/log" | tail -3)"
