@@ -189,7 +189,7 @@ static void run(const char *root)
     drive_lamps_frame(0, 1, 1, 0);
     CHECK_MEM(cfm, original, size);
 
-    /* two races in a row (the owner's crash): the first loads cars with lamps into slots 5 and 7 and ends, its car files are freed; the second has no car in
+    /* two races in a row (our crash): the first loads cars with lamps into slots 5 and 7 and ends, its car files are freed; the second has no car in
      * those slots, so nothing loads there, and arming reads each slot's texels from its file. With the files freed and the slots left alone that is a read of freed
      * memory: run this test under ASan with DRIVE_LAMPS_OLD_FREE=1 (free_drive as it was, no drive_lamps_clear_all) to see the heap-use-after-free. */
     uint8_t *race1 = malloc(size);

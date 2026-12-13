@@ -1,4 +1,4 @@
-/* The dash colours the owner paints (dash_color.h): a painted RGBA reads into slots (transparent and black have none, near colours share a slot, a far one gets its own),
+/* The dash colours we paint (dash_color.h): a painted RGBA reads into slots (transparent and black have none, near colours share a slot, a far one gets its own),
  * the slots hold at DASH_COLOUR_SLOTS, a size other than 640 x 480 is scaled by nearest neighbour, the lookup finds <root>/<CAR>/dash_color.png (as given or in
  * upper case), and what is not a PNG, or is absent, gives nothing (the game then lights with gauge_light 3's orange). */
 #include "formats/png.h"

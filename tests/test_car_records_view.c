@@ -1,4 +1,4 @@
-/* owner 2026-11-18: the RECORDS screen's table (car_records_view.h): one row for each track of the list with the car's record there, a few rows
+/* 2026-11-18: the RECORDS screen's table (car_records_view.h): one row for each track of the list with the car's record there, a few rows
  * to a page, the pages going round, the pager's halves. */
 #include "game/frontend/car_records_view.h"
 #include "game/platform/platform.h"
@@ -62,7 +62,7 @@ static void test_rows_and_pages(void)
     free(v);
 }
 
-/* owner 2026-12-13: Lunar Springs is written as the other tracks, not all in capitals (the font's lower case is its small capitals) */
+/* 2026-12-13: Lunar Springs is written as the other tracks, not all in capitals (the font's lower case is its small capitals) */
 static void test_lunar_springs_is_written_as_the_other_tracks(void)
 {
     race_records_added_reset(), race_records_tracks_reset();
@@ -95,7 +95,7 @@ static void test_pages_go_round(void)
     CHECK_EQ_INT(v.page, 1);
 }
 
-/* owner 2026-11-20 (dep83 F1): the red column heads always carry their shadow, on any page */
+/* 2026-11-20 (dep83 F1): the red column heads always carry their shadow, on any page */
 static void test_the_column_heads_always_have_their_shadow(void)
 {
     static const uint8_t palette[768] = { 0 };

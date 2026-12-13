@@ -1,4 +1,4 @@
-/* The track editor's one help for the whole interface (owner feedback T10): a "(?)" in the Viewport's corner, with the mouse and the keys. */
+/* The track editor's one help for the whole interface (our feedback T10): a "(?)" in the Viewport's corner, with the mouse and the keys. */
 #include "track_help.h"
 #include "test.h"
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Owner 2026-12-13: in the cockpit and the bumper views the car's lights stayed off in a tunnel (the player's car is not drawn in them, and its lamps were
+# 2026-12-13: in the cockpit and the bumper views the car's lights stayed off in a tunnel (the player's car is not drawn in them, and its lamps were
 # only lit as it was drawn). In every view the lamps light in Alpine's first tunnel (AL1 1596..1607) by day, and stay off on the open road.
 # usage: tests/tunnel_lamps_views_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u

@@ -1,4 +1,4 @@
-/* The reflective masks of an original track's folder (dep103 phase B): art-source/masks/<name>.psd (the owner's, Photoshop) generate art-generated/track_masks/<name>.png (what the game
+/* The reflective masks of an original track's folder (dep103 phase B): art-source/masks/<name>.psd (ours, Photoshop) generate art-generated/track_masks/<name>.png (what the game
  * reads), never the other way. <name> is "slot_NN" or "scenery_NN" (track_tex.h). One source per texture: a PSD, or, for a texture with no PSD, its PNG.
  *
  * States of a texture's mask:

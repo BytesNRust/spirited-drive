@@ -122,7 +122,7 @@ static void test_follow_reads_after_a_change(void)
     CHECK_EQ_INT(reads, 2);
 }
 
-/* spray v4 (Restomod's dust and spray): its switch and its emitter on the sim's ticks follow the mode, both ways (the owner's report: Stock, then Restomod, old dust) */
+/* spray v4 (Restomod's dust and spray): its switch and its emitter on the sim's ticks follow the mode, both ways (our report: Stock, then Restomod, old dust) */
 static void test_spray_v4_follows_the_mode(void)
 {
     port_profile_reset(PROFILE_STOCK), port_profile_reset(PROFILE_RESTOMOD);

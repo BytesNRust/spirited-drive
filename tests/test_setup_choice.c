@@ -1,4 +1,4 @@
-/* owner 2026-11-19, 2026-11-19 (the second answer): the SETUP panel in two columns. The labels in the first, as wide as the widest label; in the
+/* 2026-11-19, 2026-11-19 (the second answer): the SETUP panel in two columns. The labels in the first, as wide as the widest label; in the
  * second the selectors and values: on a Color or Skin row the box next to the left arrow, the name centred in a span as wide as the longest colour
  * name of the CD's cars, then the right arrow. The panel's width is their sum and it is centred with air at the sides. The geometry needs no data; the
  * widths (label column, name span, every colour name fitting at the row's own size) need the CD's font and are skipped without original/. */
@@ -85,7 +85,7 @@ static void measured(void)
             CHECK(w <= GL_SETUP_NAME_W);   /* every name of the CD's cars fits, at the row's size, between the box and the arrow */
         }
     CHECK(GL_SETUP_NAME_W - widest >= 0 && GL_SETUP_NAME_W - widest <= 8);   /* the span is the widest name's with a little air, not more */
-    /* a tile's label (owner 2026-11-19): black letters and no yellow when it is not the item; yellow letters, no shadow and no black when it is */
+    /* a tile's label (2026-11-19): black letters and no yellow when it is not the item; yellow letters, no shadow and no black when it is */
     {
         static uint8_t tile[160 * 64], palette[768], usable[256];
         for (int i = 0; i < 256; i++) palette[3 * i] = palette[3 * i + 1] = palette[3 * i + 2] = 60, usable[i] = 1;   /* a grey page, the black at 1, the yellow at 2 */
@@ -108,7 +108,7 @@ static void measured(void)
             CHECK(bottom - top + 1 >= 10 && bottom - top + 1 <= 11);
         }
     }
-    /* General's and Mechanical's values (owner 2026-11-19): one that fits is whole, a long one is cut with "...", none is a dash */
+    /* General's and Mechanical's values (2026-11-19): one that fits is whole, a long one is cut with "...", none is a dash */
     char fit[64];
     const int room = 80;
     added_gallery_figure_fit("Germany", room, fit, sizeof fit);

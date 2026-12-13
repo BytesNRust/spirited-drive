@@ -112,7 +112,7 @@ typedef enum { TRACE_SURFACE_INHERIT = 0, TRACE_SURFACE_VERGE, TRACE_SURFACE_TAR
 #define TRACE_BANK_INPUT_MAX_DEG 60.0
 #define TRACE_BANK_WARN_DEG 25.0
 #define TRACE_BANK_MAX_DEG TRACK_GEN_BANK_MAX_DEGREES
-/* The slope's angle may change at most this much from one node to the next before the road may not look right (amber, a warning only; the owner's, 2026-11-20: tuned later). */
+/* The slope's angle may change at most this much from one node to the next before the road may not look right (amber, a warning only; 2026-11-20: tuned later). */
 #define TRACE_GRADE_CHANGE_WARN_DEG 5.0
 
 /* The road's sides (step 3): per side ([TRACK_GEN_LEFT], [TRACK_GEN_RIGHT]) the shoulder's width and the wall's distance past the road edge in metres

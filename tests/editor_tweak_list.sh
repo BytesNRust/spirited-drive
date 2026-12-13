@@ -1,5 +1,5 @@
 #!/bin/sh
-# Edit tweak, step 2: the Edit tweak list and the Tweak panel, end to end, on copies (a temp workspace and a temp copy of the repo's data/; never the owner's workspace). Start screen -> Edit tweak ->
+# Edit tweak, step 2: the Edit tweak list and the Tweak panel, end to end, on copies (a temp workspace and a temp copy of the repo's data/; never our workspace). Start screen -> Edit tweak ->
 # Track -> CY1 -> Open -> change the sun, Save -> the tweak folder has track_light/CY1.txt -> Apply to game repo writes it; the repo's own change to a file asks Replace / Skip / Cancel; the same with a
 # traffic car (Wagon): its masks reach car_masks/Wagon and no color; an old workspace's car is turned into a tweak when opened, its folder untouched; the old buttons are gone from the menus.
 # PART=track (the list, CY1 and its Apply questions) or cars (Wagon, the Diablo, the old workspace, the menus) runs that one alone (ctest runs both side by side); unset, all.
@@ -127,10 +127,10 @@ grep -q '^tweak row: Jetta | traffic | - | from the old workspace' "$work/log" |
 [ -f "$work/old/ws/tweaks/jetta-tweak/mod.ini" ] || fail "opening the old workspace's Jetta made no tweak"
 diff -r "$work/old/cars" "$work/old/cars.before" >/dev/null 2>&1 || fail "opening the old workspace's car changed its folder"
 
-# dep120: the Warrior, which has the owner's masks in the game now: its tweak starts from them, and Apply leaves car_masks/Traffc as it is; no colour goes into the table
+# dep120: the Warrior, which has our masks in the game now: its tweak starts from them, and Apply leaves car_masks/Traffc as it is; no colour goes into the table
 [ -f "$work/r/data/car_masks/Traffc/side_mask.png" ] || fail "the repo copy has no Warrior masks before Apply"
 cp "$work/r/core/formats/car_paint.c" "$work/table.before"
-# dash masks of the owner's own (the game has no dash_masks/TRAFFC): listed and applied like the body's
+# dash masks of our own (the game has no dash_masks/TRAFFC): listed and applied like the body's
 studio $opts --frames 4 --steps tweak-open-row:Traffc || fail "Warrior open: $(tail -4 "$work/log")"
 mkdir -p "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC" && cp "$repo/data/dash_masks/P911/dash_mask.png" "$work/ws/tweaks/traffc-tweak/dash_masks/TRAFFC/" || fail "Warrior: no dash mask to add"
 studio $opts --frames 4 --steps tweak-open-row:Traffc,tweak-status,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_apply,ui-click:tweak_confirm,tweak-status || fail "Warrior apply: $(tail -4 "$work/log")"
@@ -139,7 +139,7 @@ cmp -s "$work/r/core/formats/car_paint.c" "$work/table.before" || fail "Warrior:
 cmp -s "$work/r/data/dash_masks/TRAFFC/dash_mask.png" "$repo/data/dash_masks/P911/dash_mask.png" || fail "Warrior: Apply wrote no dash_masks/TRAFFC: $(grep -E '^(status|check|tweak)' "$work/log")"
 grep -q '^tweak traffc-tweak: same as the game' "$work/log" || fail "after Apply the Warrior's tweak is not the game's: $(grep -A3 '^tweak ' "$work/log")"
 
-# ...and a color of the owner's: Add color (a tall window: it is below the fold in 960 x 600), Save, Apply writes it into the Warrior's row; taken off again, Save, Apply leaves the
+# ...and a color of ours: Add color (a tall window: it is below the fold in 960 x 600), Save, Apply writes it into the Warrior's row; taken off again, Save, Apply leaves the
 # table as it was (the row may have colors already: the new one is counted from what the card has; a full row has no room to try)
 studio $opts --frames 4 --steps tweak-open-row:Traffc,paint-print || fail "Warrior colors: $(tail -3 "$work/log")"
 have=$(grep '^paints:' "$work/log" | tr -cd '#' | wc -c | tr -d ' ')

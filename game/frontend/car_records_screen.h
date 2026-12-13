@@ -1,4 +1,4 @@
-/* port (dep59 showcase, owner 2026-11-19): a car's RECORDS screen, a screen of its own: the car's page background (its tone, its title band with the
+/* port (dep59 showcase, 2026-11-19): a car's RECORDS screen, a screen of its own: the car's page background (its tone, its title band with the
  * name), "Best Times" over the table of car_records_view.h in Best Times' rows and letters, the page selector (the standard arrows, the footer's big
  * letters) and DONE on one height at the foot. It fades in from black as the screens of the game do and out to black at DONE; the page it was opened
  * from draws itself again after. Run by the added car's page and by the CD's pages, each giving its palette and its background. */

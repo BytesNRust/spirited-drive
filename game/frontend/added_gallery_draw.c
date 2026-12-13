@@ -58,7 +58,7 @@ static void name(const Page *p)
             text_select(TEXT_WHITE);
             int top, bottom;
             text_ink_scaled(said, num, den, &top, &bottom);
-            text_draw_mask(leant, ow, h, GL_NAME_X, (GL_BAND_H - (bottom - top)) / 2 - top);   /* owner 2026-11-18: centred in the strip */
+            text_draw_mask(leant, ow, h, GL_NAME_X, (GL_BAND_H - (bottom - top)) / 2 - top);   /* 2026-11-18: centred in the strip */
         }
         free(mask), free(leant);
         return;
@@ -74,7 +74,7 @@ void added_gallery_draw_title(const Page *p)
     text_draw_smooth("Car Showcase", GL_HEADING_X, GL_HEADING_Y, GL_HEADING_NUM, GL_HEADING_DEN);
 }
 
-/* a tile's label at its foot, as the CD pages have it (owner 2026-11-18): black, nothing white about it; yellow-shadowed when the tile is the item */
+/* a tile's label at its foot, as the CD pages have it (2026-11-18): black, nothing white about it; yellow-shadowed when the tile is the item */
 static void label(const Target *t, const char *text, int x, int y, int h, int lit)
 {
     /* the letters' soft edges are mixed in the palette's entries, never in the SETUP panel's two previews: their colours change with the choice (Color,
@@ -99,7 +99,7 @@ static void fitted_main(const char *text, int width, char *out, int size)
     }
 }
 
-/* a tile row's label at the left of x0..x1 and its value at the right, both upright in the main face (owner 2026-11-19: the small face leans): both
+/* a tile row's label at the left of x0..x1 and its value at the right, both upright in the main face (2026-11-19: the small face leans): both
  * at FIGURE_NUM/FIGURE_DEN, 3/4, the CD's own row size (kit E9; 7/8, the panel's, would cut a country in General's 147 px), the label dim and the value cream;
  * a value that is not there is a dash */
 enum { FIGURE_NUM = 3, FIGURE_DEN = 4, FIGURE_DY = 0 };
@@ -110,7 +110,7 @@ static int figure_measure(void *ctx, const char *s)
     return text_width_scaled(s, FIGURE_NUM, FIGURE_DEN);
 }
 
-/* owner 2026-11-19: a value that does not fit `room` px is cut with "..." (the cards' names are), "" when not even that fits */
+/* 2026-11-19: a value that does not fit `room` px is cut with "..." (the cards' names are), "" when not even that fits */
 void added_gallery_figure_fit(const char *value, int room, char *out, int size)
 {
     added_card_name_fit(value[0] == 0 ? "-" : value, room, figure_measure, NULL, out, size);
@@ -133,7 +133,7 @@ static void general(const Page *p)
     for (int i = 0; i < 4; i++) figure_row(LABEL[i], value[i], GL_GEN_X + 6, GL_GEN_X + GL_GEN_W - 6, GL_GEN_Y + 6 + i * 20);
 }
 
-/* owner 2026-11-19: Mechanical's tile: the power, the weight and the weight per horsepower, in the player's units */
+/* 2026-11-19: Mechanical's tile: the power, the weight and the weight per horsepower, in the player's units */
 static void mechanical(const Page *p)
 {
     static const char *const LABEL[3] = { "Power", "Weight", "Weight/power" };
@@ -141,7 +141,7 @@ static void mechanical(const Page *p)
     for (int i = 0; i < 3; i++) figure_row(LABEL[i], value[i], GL_MECH_X + 6, GL_MECH_X + GL_MECH_W - 6, GL_MECH_Y + 5 + i * 19);
 }
 
-/* owner 2026-11-18: the History text in the main face at 3/4, scrolled a pixel row at a time */
+/* 2026-11-18: the History text in the main face at 3/4, scrolled a pixel row at a time */
 enum { HIST_NUM = 3, HIST_DEN = 4 };
 
 int added_gallery_history_line_px(void) { return text_line_height() * HIST_NUM / HIST_DEN; }
@@ -183,7 +183,7 @@ static void history(const Page *p, const Target *t)
     }
 }
 
-/* the SETUP tile closed: the Supra's engine in it (flat when it was not made), its word, lit when it is the item (no arrow: owner dep83 F2) */
+/* the SETUP tile closed: the Supra's engine in it (flat when it was not made), its word, lit when it is the item (no arrow: dep83 F2) */
 static void setup_tile(const Target *t, const Page *p)
 {
     const int lit = p->state.item == GALLERY_SETUP;
@@ -205,7 +205,7 @@ static void setup_value(const Page *p, int row, char *out, int size)
 {
     const GalleryState *s = &p->state;
     switch (row) {
-    case SETUP_COLOUR: text_words(s->paint == 0 ? own_colour_name(p) : p->card.info.paints[s->paint - 1].name, out, size); break;   /* owner 2026-12-09: never "Default" */
+    case SETUP_COLOUR: text_words(s->paint == 0 ? own_colour_name(p) : p->card.info.paints[s->paint - 1].name, out, size); break;   /* 2026-12-09: never "Default" */
     case SETUP_SKIN: text_words(s->skin == 0 ? "Default" : p->card.skin[s->skin], out, size); break;
     case SETUP_TRANSMISSION: snprintf(out, (size_t)size, "%s", s->transmission == 0 ? "Automatic" : "Manual"); break;   /* Options' words */
     case SETUP_ABS: snprintf(out, (size_t)size, "%s", s->abs == SETUP_NOT_OFFERED ? "n/a" : s->abs == 0 ? "On" : "Off"); break;
@@ -252,7 +252,7 @@ static void setup_panel(const Target *t, const Page *p)
         text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_CREAM);
         text_draw_smooth(LABEL[row], GL_SETUP_X + GL_SETUP_LABEL_X, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
         text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_WHITE);
-        if (!choice || !on) {   /* a switch's value (or a choice that is off): at the right edge of the second column, as in Options (owner 2026-11-19) */
+        if (!choice || !on) {   /* a switch's value (or a choice that is off): at the right edge of the second column, as in Options (2026-11-19) */
             fitted_main(value, c.right + GL_ARROW_W - c.left, fits, sizeof fits);
             text_draw_smooth(fits, c.right + GL_ARROW_W - text_width_scaled(fits, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN), y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
             continue;
@@ -320,7 +320,7 @@ static void put_lines(Page *p, const char *text, int width)
     }
 }
 
-/* owner 2026-11-19: no heading line (the name is on the page's top): the description, a blank line and "vX - by Author" */
+/* 2026-11-19: no heading line (the name is on the page's top): the description, a blank line and "vX - by Author" */
 void added_gallery_history_make(Page *p)
 {
     char author[64], version[32];

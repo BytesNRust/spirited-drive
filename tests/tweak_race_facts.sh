@@ -1,5 +1,5 @@
 #!/bin/sh
-# An installed tweak may not change a race through track_light/<TRACK>.txt (owner 2026-11-24): its tunnel and snow facts change the dry zones and the grip. Real binary and CD data, TR1 in the rain with
+# An installed tweak may not change a race through track_light/<TRACK>.txt (2026-11-24): its tunnel and snow facts change the dry zones and the grip. Real binary and CD data, TR1 in the rain with
 # rain_grip on, a one-lap race driven by the harness's autopilot, slot 0's car printed every 30 ticks:
 #   A  no tweak: the race as it is
 #   B  an edition with a tweak whose track_light/TR1.txt holds `tunnel 1 500`: the file is left out (said in the log), and the race is A's, tick for tick (the same trace, the same finish) and keeps its records

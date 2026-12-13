@@ -1,4 +1,4 @@
-// The Edit menu's Cut, Copy, Paste and Select all (editor/edit_clipboard.cpp, owner item 3): a click away from a text field takes the keyboard from it (as a click on
+// The Edit menu's Cut, Copy, Paste and Select all (editor/edit_clipboard.cpp, our item 3): a click away from a text field takes the keyboard from it (as a click on
 // the menu does), and the item still acts on that field's own selection: its text is copied, cut or replaced as Cmd+C, X, V (Ctrl elsewhere) would. No window: a context
 // fed the events the SDL backend sends, and a clipboard of its own.
 #include "edit_clipboard.h"

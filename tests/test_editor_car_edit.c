@@ -1,5 +1,5 @@
 /* The edits of a car's card (editor/car_edit.c): the model of the fields and colors, undo and redo, the problems by the game's rules, and Save, which writes only
- * the lines that changed. The fixture is the owner's 911 kit card. */
+ * the lines that changed. The fixture is our 911 kit card. */
 #include "car_edit.h"
 #include "test.h"
 
@@ -365,7 +365,7 @@ static void check_by_text(void)
     car_edit_free(e);
 }
 
-/* the version one step up, for the "raise Version" hint after an install (owner test R2): X.Y.(Z+1), missing parts as 0; nothing for a version that is not numbers */
+/* the version one step up, for the "raise Version" hint after an install (our test R2): X.Y.(Z+1), missing parts as 0; nothing for a version that is not numbers */
 static void check_version_next(void)
 {
     static const struct { const char *from, *to; } UP[] = {

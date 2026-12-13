@@ -254,7 +254,7 @@ static void car_open_tunnel(const TrackNodeLight *light, uint32_t at, uint32_t n
     const float tint = mean > 0.05f ? mean : 1.0f;
     for (int k = 0; k < 3; k++) out[k] = (float)(percent / 100.0) * cast[k] / tint * gap;
     /* the inner steps of a mouth start from the car's level on the last outer step (its row darkened by the share and the tunnel road's ratio), not from the open road's full light: the car
-     * went 0.49 -> 0.81 -> 0.24 on AL1 going in (the owner's dip at the mouth). The road and the walls are not changed: they carry the same ratio on both sides. */
+     * went 0.49 -> 0.81 -> 0.24 on AL1 going in (our dip at the mouth). The road and the walls are not changed: they carry the same ratio on both sides. */
     if (id > 0 && id <= light->tone_count && light->tone[id - 1].look == 2) {
         float outer[3];
         double look_percent;
@@ -299,7 +299,7 @@ static void car_tunnel_look(const TrackNodeLight *light, uint32_t node, int matc
         const int in_tunnel = light->tunnel[at % light->nodes] != 0;   /* only a tunnel's own darkness is "inside": the shade of the open road on the ramp is not, it must not lift the car above that road */
         const float inside = !in_tunnel || road >= 1.0f ? 0.0f : road <= cap ? 1.0f : (1.0f - road) / (1.0f - cap);   /* how far in the road's own darkening says the car is: the open road 0, a tunnel's 1 */
         /* port (car_tunnel_match): the world's tunnel tables take the look over the night's tint (track_node_light_tunnel_look), so the car takes the same gain; its share of the light is full light's (1.0), as
-         * far in as the road's own darkening says: the car reads as lit as it does outside, brighter than the walls' half light (owner's pick B, 2026-11-09) */
+         * far in as the road's own darkening says: the car reads as lit as it does outside, brighter than the walls' half light (our pick B, 2026-11-09) */
         const float gain = match >= 1 && mean > 0.05f ? 1.0f + (1.0f / mean - 1.0f) * inside : 1.0f;   /* in step with the road's darkening: no brighter than the open road outside the mouth */
         const float lifted = road * (1.0f + ((float)TRACK_NODE_LIGHT_FULL / (float)TRACK_NODE_LIGHT_TUNNEL_ROAD - 1.0f) * inside);
         const float share = !in_tunnel ? 1.0f : match >= 1 ? (lifted > 1.0f ? 1.0f : lifted) : road;   /* the lift stops at full light: a mouth node the rows leave lit (road 0.78) would take 1.18 and be brighter than the open road before it and the tunnel after it */

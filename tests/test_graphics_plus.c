@@ -216,7 +216,7 @@ static void test_fullscreen_takes_the_desktop_format(void)
     graphics_plus_step(&s, PLUS_FULLSCREEN, +1, SCREEN_21_9);
     CHECK_EQ_INT(s.fullscreen, 1);
     CHECK_EQ_INT(s.format, SCREEN_21_9);
-    graphics_plus_step(&s, PLUS_FORMAT, -1, SCREEN_21_9);   /* the owner may change it after */
+    graphics_plus_step(&s, PLUS_FORMAT, -1, SCREEN_21_9);   /* we may change it after */
     CHECK_EQ_INT(s.format, SCREEN_16_9);
     graphics_plus_step(&s, PLUS_FULLSCREEN, +1, SCREEN_21_9);
     CHECK_EQ_INT(s.fullscreen, 0);

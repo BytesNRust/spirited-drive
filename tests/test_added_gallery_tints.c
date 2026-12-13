@@ -37,7 +37,7 @@ static void test_the_warriors_page_is_tinted_purple(void)
     added_gallery_tints_make(&p);
     CHECK_EQ_INT(p.has_tint, 1);
     CHECK(is_purple(p.tint));
-    CHECK_EQ_INT(p.tint_percent, 82);   /* owner 2026-12-05: a bit darker (the tint keeps the sepia's brightness, so the page is dimmed by this) */
+    CHECK_EQ_INT(p.tint_percent, 82);   /* 2026-12-05: a bit darker (the tint keeps the sepia's brightness, so the page is dimmed by this) */
     /* with colours on offer the first of them is not purple (a catalogue colour): the Warrior's own purple tints it, not that one */
     memset(&p, 0, sizeof p);
     p.warrior = 1;

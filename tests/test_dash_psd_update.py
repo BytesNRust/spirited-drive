@@ -73,7 +73,7 @@ for y in range(RH):
 cx, cy, outer, inner = rebuild.fit_wheel(RW, RH, ring_differs, ring_blue)
 check("the rim's circle is found (the inner radius to a pixel)", (round(cx), round(cy), round(outer), abs(inner - 11) <= 1), (20, 22, 15, True))
 
-# ---- the PSD: a four layer file as the owner has it (dash, volante, mask, color), the mask and color painted
+# ---- the PSD: a four layer file as we have it (dash, volante, mask, color), the mask and color painted
 size = (640, 480)
 dash_rgb = Image.new("RGB", size, (10, 20, 30))
 guide_rgb = Image.new("RGB", size, (90, 90, 90))
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
     source = os.path.join(owner, "dash.psd")
     car_psd.write_psd(source, dash_rgb, keep, "dash", ("volante (guía)", guide_rgb, guide_a))
     psd = psd_edit.read_psd(source)
-    # a fourth layer, "color", painted by the owner: put it on top of the mask
+    # a fourth layer, "color", painted by us: put it on top of the mask
     colour = psd_edit.Layer((0, 0, 480, 640), [(-1, 2 + 640 * 480), (0, 2 + 640 * 480), (1, 2 + 640 * 480), (2, 2 + 640 * 480)], b"norm", 200, 0, 0,
                             struct.pack(">I", 0) + struct.pack(">I", 0) + car_psd.pascal("color", 4),
                             [struct.pack(">H", 0) + (b"\xff" if c == -1 else bytes([c * 40])) * (640 * 480) for c in (-1, 0, 1, 2)])
@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the dash layer has the new pixels", by["dash"].plane(0, 640, 480)[:3], bytes([200, 200, 200]))
     check("the guide stays hidden", by["volante (guía)"].hidden, True)
     check("nunca visible shows on the never pixels only", (by["nunca visible"].plane(-1, 640, 480)[5 * 640 + 5], by["nunca visible"].plane(-1, 640, 480)[0]), (255, 0))
-    # the output dir may not be the owner's
+    # the output dir may not be ours
     check("the owner's dir is refused as the output", dash_psd.update(tmp, os.path.join(tmp, "owner"), os.path.join(tmp, "owner")), 2)
 
 # ---- PackBits (what Photoshop writes): a row of 5 equal bytes and 3 literals

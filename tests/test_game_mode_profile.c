@@ -1,4 +1,4 @@
-/* Game Mode, L2b (game_mode.c; notes/dep59-step4-editions-plan.md, section 6; reordered by the owner 2026-11-17): the selector of the
+/* Game Mode, L2b (game_mode.c; notes/dep59-step4-editions-plan.md, section 6; reordered by the 2026-11-17): the selector of the
  * modes and editions on top with its lines, then Single Player, Multiplayer and "Manage content", Exit at the bottom right, the version and the update notice at the
  * bottom left. The cursor starts on Single Player; the selector's arrows show a choice and apply it once they rest (a short fade only when
  * the picture changes); a choice that cannot be used is shown and never applied. */
@@ -195,12 +195,12 @@ static void rig(Fake *f, int x, int y, int pinned)
     f->count = 5, f->in_use = 2, f->unusable = -1;   /* the three modes and two editions; Restomod '26 in use */
 }
 
-/* the rows' centres (the owner's reorder: the selector on top, the three options 50 apart under it, Exit at the foot; GAP is between
+/* the rows' centres (our reorder: the selector on top, the three options 50 apart under it, Exit at the foot; GAP is between
  * Manage content and Exit, on no row) */
 enum { ROW_CHOICE = 140, ROW_SINGLE = 215, ROW_MULTI = 265, ROW_EXIT = 315, EXIT_X = 320, GAP = 370,
        ROW_MANAGE = 315, DOOR_ROW_EXIT = 449, DOOR_EXIT_X = 580 };   /* the last three: with the tests' door open (TNFS_CONTENT_DOOR=1), the screen as before the hiding */
 
-/* Single Player first; Down runs Multiplayer, Exit, the selector and round (Manage content is hidden: the owner's 2026-11-25); Up from Single Player is the selector */
+/* Single Player first; Down runs Multiplayer, Exit, the selector and round (Manage content is hidden: 2026-11-25); Up from Single Player is the selector */
 static void test_the_order(void)
 {
     Fake f;
@@ -358,7 +358,7 @@ static void test_clicks_show_and_the_name_applies(void)
     CHECK_EQ_INT(f.last_apply, 3);
 }
 
-/* owner 2026-11-25: Manage content is hidden in all three modes and an edition; Exit sits in its place, the third big row, and leaves; nothing opens the CONTENT screen */
+/* 2026-11-25: Manage content is hidden in all three modes and an edition; Exit sits in its place, the third big row, and leaves; nothing opens the CONTENT screen */
 static void test_manage_is_hidden(void)
 {
     Fake f;
@@ -509,7 +509,7 @@ static void test_the_notice_lights_under_the_pointer(void)
     CHECK_EQ_INT(f.version_hot, 0);
 }
 
-/* the tests' door (TNFS_CONTENT_DOOR=1): Manage content is the third row again and Exit the bottom right, as before the owner's 2026-11-25 hiding, so the CONTENT screen's
+/* the tests' door (TNFS_CONTENT_DOOR=1): Manage content is the third row again and Exit the bottom right, as before our 2026-11-25 hiding, so the CONTENT screen's
  * tests and walks still reach it; the same checks as then */
 /* Single Player first; Down runs Multiplayer, Manage, Exit, the selector and round; Up from Single Player is the selector */
 static void test_the_order_door(void)

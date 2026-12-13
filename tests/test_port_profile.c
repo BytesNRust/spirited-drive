@@ -93,10 +93,10 @@ static void test_tables(void)
 {
     const PortSettings base = port_settings_defaults();
     PortSettings s = port_profile_settings(PROFILE_STOCK, base);
-    CHECK_EQ_INT(s.analog_pad, 1);   /* the owner: an axis-bound control is analog in all three, as the exe was with a joystick */
+    CHECK_EQ_INT(s.analog_pad, 1);   /* an axis-bound control is analog in all three, as the exe was with a joystick */
     CHECK_EQ_INT(s.format, SCREEN_4_3);
     CHECK_EQ_INT(s.refresh_hz, 30);   /* the exe's 30 steps a second, drawn once each */
-    CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (owner 2026-11-25) */
+    CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (2026-11-25) */
     CHECK_EQ_INT(s.last_camera + s.replay_no_ffb, 0);
     CHECK_EQ_INT(s.f3_ultra, 0);   /* the exe's three views */
     CHECK_EQ_INT(s.light_effects, 0);
@@ -107,26 +107,26 @@ static void test_tables(void)
     CHECK_EQ_INT(s.police_glow, 0);
     CHECK_EQ_INT(s.rain_tyre_roll, 0);     /* the exe's: no wet-tyre roll */
     CHECK_EQ_INT(s.snow_weather, 0);     /* the snow: only Restomod's */
-    CHECK_EQ_INT(s.reflectors, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.reflectors, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.handbrake_lamps, 0);   /* the exe's */
-    CHECK_EQ_INT(s.rally_spray, 0);   /* off in every profile until the owner approves it */
-    CHECK_EQ_INT(s.snow_fx, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.rally_spray, 0);   /* off in every profile until we approve it */
+    CHECK_EQ_INT(s.snow_fx, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.traffic_halo, 0);   /* Restomod's only */
     CHECK_EQ_INT(s.sun_shadow, 0);   /* Restomod's only */
     CHECK_EQ_INT(s.rally_dry_lamps, 0);   /* Restomod's only */
-    CHECK_EQ_INT(s.lamp_halos, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.lamp_halos, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.shine_soft, 0);   /* Restomod's only */
     CHECK_EQ_INT(s.wipers, 0);   /* Stock keeps the exe's */
-    CHECK_EQ_INT(s.weather_fog, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.weather_fog, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.spray_v4, 0);   /* the exe's, in Stock and Restored */
-    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels in every mode (owner 2026-12-09: a pad can always go back) */
+    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels in every mode (2026-12-09: a pad can always go back) */
     CHECK_EQ_INT(s.tunnel_lamps, 0);
     CHECK_EQ_INT(s.wrong_way, 0);   /* the exe's: no warning */
     s = port_profile_settings(PROFILE_RESTORED, base);
     CHECK_EQ_INT(s.analog_pad, 1);
     CHECK_EQ_INT(s.format, SCREEN_AUTO);   /* the display's own shape */
     CHECK_EQ_INT(s.refresh_hz, PORT_REFRESH_AUTO);
-    CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (owner 2026-11-25) */
+    CHECK_EQ_INT(s.scale_integer, 0);   /* Fill: the default of all three modes (2026-11-25) */
     CHECK_EQ_INT(s.last_camera + s.replay_no_ffb, 0);
     CHECK_EQ_INT(s.render_scale, 1);
     CHECK_EQ_INT(s.light_effects, 0);
@@ -138,19 +138,19 @@ static void test_tables(void)
     CHECK_EQ_INT(s.police_glow, 0);
     CHECK_EQ_INT(s.rain_tyre_roll, 0);     /* the exe's: no wet-tyre roll */
     CHECK_EQ_INT(s.snow_weather, 0);     /* the snow: only Restomod's */
-    CHECK_EQ_INT(s.reflectors, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.reflectors, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.handbrake_lamps, 0);   /* the exe's */
-    CHECK_EQ_INT(s.rally_spray, 0);   /* off in every profile until the owner approves it */
-    CHECK_EQ_INT(s.snow_fx, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.rally_spray, 0);   /* off in every profile until we approve it */
+    CHECK_EQ_INT(s.snow_fx, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.traffic_halo, 0);   /* Restomod's only */
     CHECK_EQ_INT(s.sun_shadow, 0);   /* Restomod's only */
     CHECK_EQ_INT(s.rally_dry_lamps, 0);   /* Restomod's only */
-    CHECK_EQ_INT(s.lamp_halos, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.lamp_halos, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.shine_soft, 0);   /* Restomod's only */
     CHECK_EQ_INT(s.wipers, 0);   /* Restored keeps the exe's */
-    CHECK_EQ_INT(s.weather_fog, 0);   /* off in every profile until the owner approves it */
+    CHECK_EQ_INT(s.weather_fog, 0);   /* off in every profile until we approve it */
     CHECK_EQ_INT(s.spray_v4, 0);   /* the exe's, in Stock and Restored */
-    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels in every mode (owner 2026-12-09: a pad can always go back) */
+    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels in every mode (2026-12-09: a pad can always go back) */
     CHECK_EQ_INT(s.tunnel_lamps, 0);
     CHECK_EQ_INT(s.wrong_way, 0);   /* the exe's: no warning */
     s = port_profile_settings(PROFILE_RESTOMOD, base);
@@ -170,34 +170,34 @@ static void test_tables(void)
     CHECK_EQ_INT(s.scale_integer, 0);   /* Fill */
     CHECK_EQ_INT(s.last_camera, 1);
     CHECK_EQ_INT(s.replay_no_ffb, 1);
-    CHECK_EQ_INT(s.rain_grip, 1);   /* the owner: less grip in the rain is Restomod's default */
-    CHECK_EQ_INT(s.gauge_light, 5);   /* the owner: the dash's own colours ("Car") are Restomod's default; orange where the car paints none */
-    CHECK_EQ_INT(s.traffic_halo, 1);      /* the owner: the traffic's lit headlights keep their halo at night, as the racers' do */
-    CHECK_EQ_INT(s.sun_shadow, 1);        /* the owner (2026-11-23): the sun's cast shadow on by default in Restomod, at every hour (the light file's `sun` line sets it) */
-    CHECK_EQ_INT(s.rally_dry_lamps, 1);   /* the owner (2026-11-06): no lamp reflections on a rally's dirt in the rain */
-    CHECK_EQ_INT(s.snow_fx, 1);           /* the owner (2026-11-08): "nieve bien" */
-    CHECK_EQ_INT(s.rain_v2, 1);   /* the owner: the lighter rain, the storm's thunder, the carriageway reflections */
+    CHECK_EQ_INT(s.rain_grip, 1);   /* less grip in the rain is Restomod's default */
+    CHECK_EQ_INT(s.gauge_light, 5);   /* the dash's own colours ("Car") are Restomod's default; orange where the car paints none */
+    CHECK_EQ_INT(s.traffic_halo, 1);      /* the traffic's lit headlights keep their halo at night, as the racers' do */
+    CHECK_EQ_INT(s.sun_shadow, 1);        /* (2026-11-23): the sun's cast shadow on by default in Restomod, at every hour (the light file's `sun` line sets it) */
+    CHECK_EQ_INT(s.rally_dry_lamps, 1);   /* (2026-11-06): no lamp reflections on a rally's dirt in the rain */
+    CHECK_EQ_INT(s.snow_fx, 1);           /* (2026-11-08): "nieve bien" */
+    CHECK_EQ_INT(s.rain_v2, 1);   /* the lighter rain, the storm's thunder, the carriageway reflections */
     CHECK_EQ_INT(s.rain_tyre_roll, 1);     /* the wet-tyre roll in the rain */
     CHECK_EQ_INT(s.snow_weather, 1);     /* the snow: only Restomod's */
-    CHECK_EQ_INT(s.reflectors, 1);   /* the owner: the shine is Restomod's default (Stock and Restored keep 0) */
+    CHECK_EQ_INT(s.reflectors, 1);   /* the shine is Restomod's default (Stock and Restored keep 0) */
     CHECK_EQ_INT(s.handbrake_lamps, 1);   /* Restomod: the handbrake never lights the brake lamps */
-    CHECK_EQ_INT(s.rally_spray, 1);   /* on in Restomod (owner 2026-11-08): every car throws the tinted trail in a rally */
-    CHECK_EQ_INT(s.lamp_halos, 1);   /* on in Restomod (owner 2026-11-08): the street lamps' halo; Stock and Restored keep 0 */
-    CHECK_EQ_INT(s.shine_soft, 1);   /* on in Restomod (owner 2026-11-23): the shine's soft edges; Stock and Restored keep 0 */
-    CHECK_EQ_INT(s.wipers, 1);   /* on in Restomod (owner 2026-11-08) */
-    CHECK_EQ_INT(s.spray_v4, 1);   /* on in Restomod (owner 2026-11-09, "bastante bien"): the generated spray; Stock and Restored keep 0 */
-    CHECK_EQ_INT(s.weather_fog, 1);   /* the whiter, denser snow fog and the denser storm fog, no dark mood over snow (owner 2026-11-09) */
-    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels (owner 2026-11-10) */
-    CHECK_EQ_INT(s.tunnel_lamps, 1);   /* on in Restomod, by day too (the owner's overnight rule 2026-11-10, a revert is the flag): the tunnels' lamps light their pools; Stock and Restored keep 0 */
-    CHECK_EQ_INT(s.wrong_way, 1);   /* on in Restomod, no menu row (the owner, 2026-11-11, i196) */
-    CHECK_EQ_INT(s.finish_gate_light, 1);   /* the owner: the gates are OK (the current tint, not the neutral one) */
-    CHECK_EQ_INT(s.city_lift, 1);   /* the owner: the new City night is Restomod's default */
-    CHECK_EQ_INT(s.rain_lamps, 1);   /* the lamps lit in rain, day included (the owner had it on and missed it on a fresh install, 2026-11-11) */
-    CHECK_EQ_INT(s.gauge_exterior, 1);   /* the gauges lit with the exterior lights (the owner's own setting, 2026-11-11) */
+    CHECK_EQ_INT(s.rally_spray, 1);   /* on in Restomod (2026-11-08): every car throws the tinted trail in a rally */
+    CHECK_EQ_INT(s.lamp_halos, 1);   /* on in Restomod (2026-11-08): the street lamps' halo; Stock and Restored keep 0 */
+    CHECK_EQ_INT(s.shine_soft, 1);   /* on in Restomod (2026-11-23): the shine's soft edges; Stock and Restored keep 0 */
+    CHECK_EQ_INT(s.wipers, 1);   /* on in Restomod (2026-11-08) */
+    CHECK_EQ_INT(s.spray_v4, 1);   /* on in Restomod (2026-11-09, "bastante bien"): the generated spray; Stock and Restored keep 0 */
+    CHECK_EQ_INT(s.weather_fog, 1);   /* the whiter, denser snow fog and the denser storm fog, no dark mood over snow (2026-11-09) */
+    CHECK_EQ_INT(s.menu_pad_cancel, 1);   /* B cancels (2026-11-10) */
+    CHECK_EQ_INT(s.tunnel_lamps, 1);   /* on in Restomod, by day too (our overnight rule 2026-11-10, a revert is the flag): the tunnels' lamps light their pools; Stock and Restored keep 0 */
+    CHECK_EQ_INT(s.wrong_way, 1);   /* on in Restomod, no menu row (2026-11-11, i196) */
+    CHECK_EQ_INT(s.finish_gate_light, 1);   /* the gates are OK (the current tint, not the neutral one) */
+    CHECK_EQ_INT(s.city_lift, 1);   /* the new City night is Restomod's default */
+    CHECK_EQ_INT(s.rain_lamps, 1);   /* the lamps lit in rain, day included (we had it on and missed it on a fresh install, 2026-11-11) */
+    CHECK_EQ_INT(s.gauge_exterior, 1);   /* the gauges lit with the exterior lights (our own setting, 2026-11-11) */
     CHECK_EQ_INT(s.sign_glow, 1);   /* the owner OKs the lit matrix sign */
     PortExtras e = port_profile_extras(PROFILE_STOCK, port_extras_defaults());
     CHECK_EQ_INT(e.movies_wide, 0);
-    CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).movies_wide, 1);   /* Restored's movies fill a wide screen, Stock's keep the 4:3 frame (owner 2026-11-26) */
+    CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).movies_wide, 1);   /* Restored's movies fill a wide screen, Stock's keep the 4:3 frame (2026-11-26) */
     CHECK_EQ_INT(port_profile_extras(PROFILE_RESTOMOD, port_extras_defaults()).movies_wide, 1);
     CHECK(!port_profile_key_free(PROFILE_RESTORED, "stats_overlay"));   /* the F12 stats overlay is Restomod's */
     CHECK(port_profile_key_free(PROFILE_RESTORED, "format"));
@@ -265,7 +265,7 @@ static void test_reading(void)
     port_settings_set_display_probe(probe);
     display_w = 3440, display_h = 1440;
     clear_files();
-    /* each display of the owner's table: Auto's columns; a fixed format keeps its own whatever the display */
+    /* each display of our table: Auto's columns; a fixed format keeps its own whatever the display */
     const struct { int w, h, columns; } screens[] = { { 1280, 800, 768 }, { 1920, 1080, 854 }, { 3440, 1440, 1146 }, { 3024, 1964, 740 }, { 1280, 1024, 640 }, { 5120, 1440, 1152 } };
     for (int i = 0; i < (int)(sizeof screens / sizeof screens[0]); i++) {
         display_w = screens[i].w, display_h = screens[i].h;
@@ -283,7 +283,7 @@ static void test_reading(void)
     CHECK_EQ_INT(port_settings_load().format, SCREEN_4_3);
     CHECK_EQ_INT(port_settings_load().fog, 0);
     CHECK_EQ_INT(port_settings_load().fullscreen, 0);
-    CHECK_EQ_INT(port_settings_load().scale_integer, 0);   /* Scaling defaults to Fill in Stock too (owner 2026-11-25) */
+    CHECK_EQ_INT(port_settings_load().scale_integer, 0);   /* Scaling defaults to Fill in Stock too (2026-11-25) */
     put_file("stock.cfg", "scale=integer\n");
     CHECK_EQ_INT(port_settings_load().scale_integer, 1);   /* a player's saved Whole stays */
     put_file("stock.cfg", "format=16:9\nfog=1\nfullscreen=0\nwarrior=1\ndifficulty=2\n");
@@ -308,7 +308,7 @@ static void test_reading(void)
     port_profile_set_cpus(0);
     put_file("port.cfg", "profile=restored\n");
     CHECK_EQ_INT(port_settings_load().fog, 0);
-    CHECK_EQ_INT(port_extras_load().stats_overlay, 0);   /* the F12 stats overlay is Restomod's: a Restored file is not believed (owner 2026-11-24) */
+    CHECK_EQ_INT(port_extras_load().stats_overlay, 0);   /* the F12 stats overlay is Restomod's: a Restored file is not believed (2026-11-24) */
     CHECK_EQ_INT(port_extras_load().lunar_gravity, 0);
     /* in Restomod the file rules, also what has no menu */
     put_file("port.cfg", "profile=restomod\npsx_dir=/second\n");

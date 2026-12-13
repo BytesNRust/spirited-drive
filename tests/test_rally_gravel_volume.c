@@ -1,6 +1,6 @@
 /* Rolling on rally gravel (rally_gravel_shoulder) plays the tyre sound at half the volume; a skid or the shoulder keeps the original.
  * What is asserted is the volume the mixer is handed, not the skid fed to race_sound_tyres: the front tyre's volume is skid * loudness / 128 but the rear's is the loudness alone,
- * so the skid floor halved only the front (the owner heard no change from the rear). */
+ * so the skid floor halved only the front (we heard no change from the rear). */
 #include "game/race/race_sound.h"
 #include "game/race/rally_gravel.h"
 #include "test.h"

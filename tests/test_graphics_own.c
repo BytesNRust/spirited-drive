@@ -1,17 +1,17 @@
-/* The port's own Graphics screen (graphics_own.c): the eleven rows in the owner's order over the clean configuration
+/* The port's own Graphics screen (graphics_own.c): the eleven rows in our order over the clean configuration
  * background, its own title, and Done/Cancel as Options has them. Driven through the fake ops with a key script, the
  * same rig test_graphics_plus.c uses.
  *
  * What is pinned here:
  *   - the row order and the exact labels, "Perspective Correction" not "Modern 3D";
  *   - every row's value text, including the view distance's fourth value "Ultra";
- *   - that each row writes into the settings the owner named (scale_integer, view_ultra, fov_adjust, format,
+ *   - that each row writes into the settings we named (scale_integer, view_ultra, fov_adjust, format,
  *     refresh_hz, fullscreen, and the three that moved in from EXTRAS);
  *   - Done saving, Cancel putting back, Escape putting back;
  *   - the clean background being asked for exactly once and then cached, and the title drawn at the top left. */
 #include "graphics_own_rig.h"
 
-/* 1: the ten labels, in the owner's order, and nothing called "Modern 3D" */
+/* 1: the ten labels, in our order, and nothing called "Modern 3D" */
 static void test_rows_in_order(void)
 {
     Rig r;
@@ -181,7 +181,7 @@ static void test_view_distance_cycles(void)
     CHECK_EQ_INT(r.f.saves, 1);   /* Done kept it, so the four steps are what set it */
 }
 
-/* 5: the rows write the settings the owner named, each one from its own row */
+/* 5: the rows write the settings we named, each one from its own row */
 static void test_values_write_settings(void)
 {
     /* Scaling (row 2) toggles scale_integer */
@@ -277,7 +277,7 @@ static void test_done_saves_cancel_restores(void)
     CHECK_EQ_INT(e.f.put_backs, 1);
 }
 
-/* 7: every row the owner named is reachable, and the walk wraps at both ends */
+/* 7: every row we named is reachable, and the walk wraps at both ends */
 static void test_down_walks_every_row(void)
 {
     /* down from the first reaches each row in turn */
@@ -596,7 +596,7 @@ static void test_render_threads_row_is_reachable(void)
     CHECK_EQ_INT(r.f.saves, 1);
 }
 
-/* the order the owner named: Distance Fog, Light Effects right after it, Scaling right after Full screen; and no
+/* the order we named: Distance Fog, Light Effects right after it, Scaling right after Full screen; and no
  * Time of day, Weather, console rows or page indicator */
 static void test_reorganised_screen(void)
 {

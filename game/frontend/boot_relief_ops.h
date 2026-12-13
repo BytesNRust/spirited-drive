@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: the image operations the boot screen's red relief is blended with (boot_relief.h), on w x h planes of doubles, row by row. Edges are
- * repeated (a box blur near the border averages the edge pixel again), as the reference the owner approved (i030 out7) was made. */
+ * repeated (a box blur near the border averages the edge pixel again), as the reference we approved (i030 out7) was made. */
 #ifndef TNFS_BOOT_RELIEF_OPS_H
 #define TNFS_BOOT_RELIEF_OPS_H
 

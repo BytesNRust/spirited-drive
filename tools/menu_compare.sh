@@ -6,7 +6,7 @@
 # For each target one line:   <target>: same   |   <target>: differs <N> px (diff: <outdir>/diff/<target>.png)   |   <target>: walk failed (A|B|A+B), see <outdir>/<A|B>/<target>.log
 #   |   <target>: new in B (menu_walk.sh's exit 6 from A: binA is from before that screen; B's picture kept, not compared, not a failure; a 6
 #       from B is a failure)
-#   or, for a target named in EXPECTED (a change meant, e.g. EXPECTED=game-mode for a new layout the owner approves):   <target>: differs <N> px (expected) ...
+#   or, for a target named in EXPECTED (a change meant, e.g. EXPECTED=game-mode for a new layout we approve):   <target>: differs <N> px (expected) ...
 # then a summary line. Exit 0 every target the same (or its difference expected), 1 some differ, 3 some walk failed (a failure outranks a difference),
 # 2 bad arguments or no python3.
 #   TARGETS (default: the nine below, content the last; game-mode, central, showcase and the others of menu_walk.sh only when named here, e.g. TARGETS="game-mode central"; added-track needs MODS and EDITION in the environment, menu_walk.sh's: Control Central on an added track's card)   JOBS (default 2: walks running at once; each is one headless game)

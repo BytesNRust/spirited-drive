@@ -76,7 +76,7 @@ static void test_page_two_switches_saved(void)
     CHECK_EQ_INT((int)r.fake.saved.start, START_GAME_MODE);
 }
 
-/* port (owner 2026-12-10): Start Screen's values are Single player, Multiplayer and Game Mode, in that order (the file's names stay central, network, game_mode) */
+/* port (2026-12-10): Start Screen's values are Single player, Multiplayer and Game Mode, in that order (the file's names stay central, network, game_mode) */
 static void test_start_screen_values(void)
 {
     static const struct { int rights; const char *word; StartScreen saved; } CASES[] = {
@@ -364,7 +364,7 @@ static void test_the_mode_holds_its_rows(void)
         setup(&was);
         CHECK(memcmp(&r.fake.saved, &was.e, sizeof was.e) != 0);
     }
-    Rig restored;   /* the F12 stats overlay is Restomod's: Restored holds it too (owner 2026-11-24): dimmed, no key stops on it, off */
+    Rig restored;   /* the F12 stats overlay is Restomod's: Restored holds it too (2026-11-24): dimmed, no key stops on it, off */
     setup(&restored);
     restored.profile = PROFILE_RESTORED;
     walk_page(&restored, page_of(ROW_STATS));
@@ -706,7 +706,7 @@ static void test_on_screen_keyboard_row_toggles_saves_and_escapes(void)
     CHECK_EQ_INT(esc.fake.saves, 0);
 }
 
-/* port (owner 2026-12-06): Card badges, Miscellaneous' third row: On to start with, Enter turns it off and Done saves it, another Enter on again;
+/* port (2026-12-06): Card badges, Miscellaneous' third row: On to start with, Enter turns it off and Done saves it, another Enter on again;
  * Escape puts it back; Stock and Restored hold it (their cards carry no badges) */
 static void test_card_badges_row_toggles_saves_and_escapes(void)
 {

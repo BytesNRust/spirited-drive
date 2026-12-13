@@ -110,7 +110,7 @@ static void test_check_and_copy(void)
 }
 
 #ifndef _WIN32   /* no links to make on Windows without a privilege: the test is for the systems that have them */
-/* the copy never follows a link to a folder (the owner's source had original/original -> original, a loop), copies a link to a file as the file, copes with read-only
+/* the copy never follows a link to a folder (our source had original/original -> original, a loop), copies a link to a file as the file, copes with read-only
  * files (the CD's are r--------) and says what failed: the path and the reason, not a guess about the disk */
 static void test_copy_links_and_read_only(void)
 {

@@ -1,7 +1,7 @@
 # usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -P hud_lights_view_change.cmake
 # The top row after a change of view just as the start lights go out. A change of view runs the full redraw (004218d0), which resets the HUD; the exe
 # draws its top row on the frame, so the redraw's labels cover the lights there. The port keeps the top row in its own strip: a change in the ticks
-# after the green lights left them in the strip under the numbers for the whole race (the owner's green boxes). The top rows after a change at that
+# after the green lights left them in the strip under the numbers for the whole race (our green boxes). The top rows after a change at that
 # moment must be the ones after a change a little later, once the labels were in.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")

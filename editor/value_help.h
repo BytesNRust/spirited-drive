@@ -1,4 +1,4 @@
-/* One line on what each road value of a key is for (owner feedback T9), shown on hover over its row's label in the profile strip and in Road profile. */
+/* One line on what each road value of a key is for (our feedback T9), shown on hover over its row's label in the profile strip and in Road profile. */
 #ifndef EDITOR_VALUE_HELP_H
 #define EDITOR_VALUE_HELP_H
 

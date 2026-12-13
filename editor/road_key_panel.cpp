@@ -78,7 +78,7 @@ float label_width()
     return widest + ImGui::GetStyle().ItemSpacing.x + ImGui::CalcTextSize("(?)").x;   // and each row's help mark
 }
 
-// a row's label and its (?): what the value is for (owner feedback T9: the rows did not say what they were for)
+// a row's label and its (?): what the value is for (our feedback T9: the rows did not say what they were for)
 void row_label(const char *label, unsigned bit)
 {
     ImGui::TextUnformatted(label);

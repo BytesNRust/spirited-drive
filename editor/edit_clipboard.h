@@ -1,4 +1,4 @@
-/* The Edit menu's Cut, Copy, Paste and Select all (owner 2026-11-21, item 3), for the text field the user was in. Dear ImGui's own text fields already take Cmd+X, C, V and A
+/* The Edit menu's Cut, Copy, Paste and Select all (2026-11-21, item 3), for the text field the user was in. Dear ImGui's own text fields already take Cmd+X, C, V and A
  * (Ctrl elsewhere); a click on the menu takes the keyboard from the field, so the menu cannot act on it directly. This remembers the text field that was active and its
  * selection (edit_clipboard_frame, every frame at the top of the menu bar), and an item given to edit_clipboard_do gives the field back to the user's last place: the field
  * is activated again, its selection is put back, and the very key chord the user would have typed is sent to it, so Cut, Copy and Paste are ImGui's own (the clipboard,

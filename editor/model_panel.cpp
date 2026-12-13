@@ -75,7 +75,7 @@ struct Model {
     float split_ratio = 0.4f;     // and its share of it
     int render_scale = 0;         // the game's render_scale for this window (1..3): 0 until the player's own is read; changing it never writes their options (model_view_render_size)
     int soft = -1;                // the shine's soft mask edges: -1 until the player's own choice is read (shine_soft), then 0 or 1
-    bool shine = true;            // the body shine, on: the owner checks the shine and matte masks with it
+    bool shine = true;            // the body shine, on: we check the shine and matte masks with it
     bool shines = false;          // the car has texels the shine reaches
     bool shine_asked = false;     // the box (or the command line) changed it: set when the window is next drawn
     char envmap[APP_PATH] = "";   // the kit's own car_envmap.png, when it has one

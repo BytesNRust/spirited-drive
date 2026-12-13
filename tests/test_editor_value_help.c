@@ -1,4 +1,4 @@
-/* Road profile's values (owner feedback T9): every row of the strip and of the Road profile tab says what it is for, in one line, on hover.
+/* Road profile's values (our feedback T9): every row of the strip and of the Road profile tab says what it is for, in one line, on hover.
  * road_value_help(bit) is that line; each of the key's bits has one, and none is empty or the same as another's. */
 #include "value_help.h"
 #include "formats/track_trace.h"

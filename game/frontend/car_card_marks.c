@@ -1,5 +1,4 @@
-/* port (owner 2026-12-05): Restomod's player car card's badges in Control Central, as the track card's words (card_marks.h): always all three (owner
- * 2026-12-09), in the small yellow text over the card's top left, "ABS: ON", "TC: OFF" (N/A when the car has none), and the colour: the colour
+/* port (2026-12-05): Restomod's player car card's badges in Control Central, as the track card's words (card_marks.h): always all three (2026-12-09), in the small yellow text over the card's top left, "ABS: ON", "TC: OFF" (N/A when the car has none), and the colour: the colour
  * selector's own box (the showcase's SETUP panel: 20x12, a black outline, the colour inside, a gap of 6) and the colour's name after it. */
 #include "game/frontend/card_marks.h"
 #include "game/frontend/central_glue_private.h"
@@ -37,13 +36,13 @@ static void swatch(int model, int x, int y)
     if (own != NULL) box_fill(NULL, canvas.x0, canvas.y0, canvas.x1, canvas.y1, own[0] << 16 | own[1] << 8 | own[2]);
 }
 
-/* owner 2026-12-09: the colour is always on the card, the car's own when none is chosen or on offer; only a car with neither a choice nor a colour of its own has none */
+/* 2026-12-09: the colour is always on the card, the car's own when none is chosen or on offer; only a car with neither a choice nor a colour of its own has none */
 static int colour_shown(int model)
 {
     return car_variant_choices(showcase_variants, showcase_variant_count, model) > 1 || car_paint_default(model) != NULL;
 }
 
-/* the row a badge line's text starts on so its letters' last row is `lines_below` lines above the lowest allowed one (owner 2026-12-06: the badges
+/* the row a badge line's text starts on so its letters' last row is `lines_below` lines above the lowest allowed one (2026-12-06: the badges
  * stand CARD_MARK_GAP rows above the band, the gradient's last row `floor_row`) */
 int cg_mark_line_y(int floor_row, int lines_below)
 {
@@ -76,7 +75,7 @@ static int badges(int car, int *model, int *chosen, char words[2][CARD_WORD_SIZE
     return car_card_words(abs, traction, words);
 }
 
-/* owner 2026-12-06 (round 5): the player's card has two rows, the colour's box and name taking both on the left, the words on the right; a side
+/* 2026-12-06 (round 5): the player's card has two rows, the colour's box and name taking both on the left, the words on the right; a side
  * with nothing to show has no gradient */
 void cg_car_card_sides(int car, int *left, int *right)
 {
@@ -95,7 +94,7 @@ void cg_car_marks(void *ctx, int car, int32_t left, int32_t right, int32_t floor
     uint8_t scratch[768];
     (void)cg_card_palette(scratch);   /* the styles from the screen's palette: a card is drawn before the fade, after another screen's */
     text_select(TEXT_CREAM);   /* the card's cream, on the gradient */
-    /* owner 2026-12-06: the colour's box and name on the left, ABS and TC in a column on the right (`right` is its last column) */
+    /* 2026-12-06: the colour's box and name on the left, ABS and TC in a column on the right (`right` is its last column) */
     int column = right + 1;   /* the column's left edge: the widest word's */
     for (int i = 0; i < count; i++) {
         const int x = cg_mark_x_right(words[i], right);

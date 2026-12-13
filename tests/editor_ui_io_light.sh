@@ -1,5 +1,5 @@
 #!/bin/sh
-# The UI thread does no file work per frame at rest in the Track light window either (owner rule 2026-11-22: the workspace may be on a network or synced folder): the window is open on a
+# The UI thread does no file work per frame at rest in the Track light window either (our rule 2026-11-22: the workspace may be on a network or synced folder): the window is open on a
 # track with the four-times comparison on, and idles; tests/io_count.c counts open / fopen, opendir and stat made by the main thread. A short run (20 frames) and a long one (120) differ
 # by what 100 frames at rest cost. The game is a stub that makes no picture: the photo and the comparison try once and settle.
 # usage: editor_ui_io_light.sh EDITOR MAKE_FAKE_TRI IO_COUNT_DYLIB

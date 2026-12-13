@@ -16,7 +16,7 @@
 /* the clean background's size, as config_bgnd.h's CONFIG_BGND_W and _H */
 enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
 
-/* port: the switches' list, by their old pages and the groups the owner named (EXTRAS_SCREEN below says where each is now):
+/* port: the switches' list, by their old pages and the groups we named (EXTRAS_SCREEN below says where each is now):
  *
  *   page 1  Cheats             Explode mode, Nitro mode, Turbo mode, Warrior Player Car,
  *                               Lunar Gravity (Lunar Springs / All Tracks / Off)
@@ -53,7 +53,7 @@ enum {
     ROW_FOLLOW_CAMERA,                             /* port: In-race options' 360 camera (port_extras.h's follow_camera) */
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_START, ROW_MOVIES,                                                                   /* Miscellaneous */
-    ROW_CARD_BADGES,                               /* port (owner 2026-12-06): Miscellaneous' Card badges: the track card's words and the car card's badges in Restomod's Control Central (port_extras.h's card_badges) */
+    ROW_CARD_BADGES,                               /* port (2026-12-06): Miscellaneous' Card badges: the track card's words and the car card's badges in Restomod's Control Central (port_extras.h's card_badges) */
     ROW_PAD_KEYBOARD,                              /* port: Miscellaneous' On-screen keyboard: the pad's keyboard under the name box, the chat and the address boxes (port_extras.h's pad_keyboard) */
     ROW_LOG_FOLDER,                                /* port: Miscellaneous', Open the log folder: an action row (ExtrasMenuOps.open_log_folder), for bug reports */
     ROW_STAR,                                      /* port: Star us on GitHub: an action row (ExtrasMenuOps.open_repo), the project's page in the browser */

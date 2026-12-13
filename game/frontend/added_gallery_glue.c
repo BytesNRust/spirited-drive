@@ -45,15 +45,15 @@
 #include <string.h>
 
 enum { SHUTTER_TICKS = 9 };
-#define TILE_BANK "supra.qfs"   /* owner 2026-11-18: the closed SETUP tile's background is the Supra's (one place to change it) */
+#define TILE_BANK "supra.qfs"   /* 2026-11-18: the closed SETUP tile's background is the Supra's (one place to change it) */
    /* vblanks a shutter frame stays (about 150 ms at 60 Hz) */
 
-/* port (dep59 section 8, the owner's): the Warrior's page. Its year as the owner gave it; its power and weight from its physics
+/* port (dep59 section 8): the Warrior's page. Its year as we gave it; its power and weight from its physics
  * (CARSPECS/TRAFFC.PBS, the race's car_model_names[11]); its one skin; its own dark purple (warrior_page.h), and (dep120, with Car colours on) the
- * colours the paint table has for it, none until the owner adds some; its photos from the CD's loading pictures (warrior_page.h), that card when one cannot be read */
+ * colours the paint table has for it, none until we add some; its photos from the CD's loading pictures (warrior_page.h), that card when one cannot be read */
 static const char WARRIOR_YEAR[] = "1994", WARRIOR_SPECS[] = "SIMDATA/CARSPECS/TRAFFC.PBS", WARRIOR_CARD[] = "control/war1.qfs";
 
-/* port (owner 2026-11-17): the bottom row as the CD showcase pages have it, cut from the 512TR's showcase art (any car's has it; the
+/* port (2026-11-17): the bottom row as the CD showcase pages have it, cut from the 512TR's showcase art (any car's has it; the
  * 512TR's has nothing else light in the row) once a gallery opens; `row_cut` 0 when it could not be read: no bottom row drawn */
 static const char ROW_BANK[] = "512tr.qfs";
 static GalleryRow row;
@@ -267,7 +267,7 @@ static void page_still(Page *p)
     if (big != NULL && small != NULL && bgnd != NULL && rgb != NULL && p->still != NULL) {
         int w = 0, h = 0;
         background_rgb(bgnd);
-        if (p->has_tint) showcase_tint_apply(bgnd, (size_t)GL_W * GL_H, p->tint), showcase_tint_dim(bgnd, (size_t)GL_W * GL_H, p->tint_percent);   /* owner 2026-11-18: the mod's first paint tints the sepia */
+        if (p->has_tint) showcase_tint_apply(bgnd, (size_t)GL_W * GL_H, p->tint), showcase_tint_dim(bgnd, (size_t)GL_W * GL_H, p->tint_percent);   /* 2026-11-18: the mod's first paint tints the sepia */
         const uint8_t *ground = bgnd + 3 * (size_t)GL_COL_Y * GL_W;
         uint8_t *src = big_rgb(p, p->state.photo, &w, &h);
         tile_picture(src, w, h, ground, big, GL_PERF_W, GL_PERF_H);
@@ -299,7 +299,7 @@ static void page_still(Page *p)
     free(file);
 }
 
-/* the bottom row as the CD showcase pages have it (owner 2026-11-17): DONE, Previous or Next lit when it is the item */
+/* the bottom row as the CD showcase pages have it (2026-11-17): DONE, Previous or Next lit when it is the item */
 static void bottom(const Page *p, uint8_t *to, int w, int h)
 {
     if (row_cut) gallery_row_draw(&row, gallery_row_look(p->state.item), to, w, h, p->row_map, BLACK);
@@ -410,7 +410,7 @@ static void run_flip(void *ctx, const GalleryState *s)
 static void run_fade_in(void *ctx)
 {
     const Page *p = ctx;
-    video_fade_in_serviced(0, 256, p->palette, menu_audio_music_service);   /* owner 2026-11-19: the showcase's music is fed through the fade, not only after it */
+    video_fade_in_serviced(0, 256, p->palette, menu_audio_music_service);   /* 2026-11-19: the showcase's music is fed through the fade, not only after it */
 }
 static void run_fade_out(void *ctx) { (void)ctx; video_fade_out(0, 256); }
 static int run_key(void *ctx) { (void)ctx; return input_get_key(); }
@@ -455,7 +455,7 @@ static void run_shutter(void *ctx, const GalleryState *s, int opening)
     p->moving = 0;
 }
 
-/* --- the RECORDS screen (owner 2026-11-18): the car's records on every track over the page, darkened --- */
+/* --- the RECORDS screen (2026-11-18): the car's records on every track over the page, darkened --- */
 
 /* the car's RECORDS screen (car_records_screen.h): a screen of its own on the page's palette and tone, the page drawn again after it */
 static void records_title(void *ctx) { added_gallery_draw_name(ctx); }
@@ -485,7 +485,7 @@ static int run_page(Page *p)
 int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, int rival, const uint8_t screen[768], int entry)
 {
     (void)ctx;
-    menu_audio_music_service();   /* owner 2026-11-19: the showcase's music has just been started: fed between the page's steps, not only in the loop at the end, so it sounds as on the CD's pages */
+    menu_audio_music_service();   /* 2026-11-19: the showcase's music has just been started: fed between the page's steps, not only in the loop at the end, so it sounds as on the CD's pages */
     if (!text_small_init()) port_log("added gallery: the small font is not loaded\n");
     row_load();
     menu_audio_music_service();
@@ -502,7 +502,7 @@ int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, int rival, const 
         else state_from_look(&p);
         p.state.rival = rival;   /* the opponent card's page: no SETUP tile */
         p.state.photos = photo_total(&p.card, p.warrior);
-        added_gallery_enter(&p.state, entry);   /* owner 2026-11-17: paging goes on from the item it was done by */
+        added_gallery_enter(&p.state, entry);   /* 2026-11-17: paging goes on from the item it was done by */
         if (resume_records) p.state.item = GALLERY_RECORDS, resume_records = 0;
         CarList l;
         Edition e;   /* port (dep59 step 4): the arrows' cars are the edition's */
@@ -522,7 +522,7 @@ int32_t cg_added_gallery(void *ctx, int16_t *car, int warrior, int rival, const 
         const int result = run_page(&p);
         if (!p.warrior) look_keep(&p);
         else if (!p.state.fixed && !port_extras_set_car_paint(CAR_PAINT_WARRIOR, warrior_page_choice(p.state.paint))) port_log("added gallery: the Warrior's colour was not kept\n");
-        if (result == GALLERY_OPEN_RECORDS) {   /* owner 2026-11-18: the car's records, then the page again on the same tile */
+        if (result == GALLERY_OPEN_RECORDS) {   /* 2026-11-18: the car's records, then the page again on the same tile */
             records_screen(&p);
             free(p.still), free(p.art);
             entry = 0, resume_records = 1;

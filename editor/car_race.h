@@ -57,7 +57,7 @@ const char *car_race_track_label(const char *stem);
 /* the ticks of a car's photo */
 int car_race_photo_ticks(const ExportCar *car);
 
-/* The tracks installed in the player's folder, for the Drive tab's Track picker (owner 2026-11-21, item 6): each <player>/mods/<id>/mod.ini of type=track. A test drive on
+/* The tracks installed in the player's folder, for the Drive tab's Track picker (2026-11-21, item 6): each <player>/mods/<id>/mod.ini of type=track. A test drive on
  * one runs the game with --mods of that folder and --drive <id> (car_race_start_race_mod). Read as the game reads a mod's card (formats/mod_ini.h); a folder with no
  * readable card, of another type, or whose card says another id than its folder's name is left out. */
 enum { RACE_MOD_TRACKS = 32 };
@@ -123,7 +123,7 @@ typedef struct {
     int paint_model;      /* the car's race model 0..11 whose paint is chosen (with `paint` > 0) */
     int paint;            /* the game's car_paint digit: 0 the project's own colours (nothing written), 2 + k the catalogue's paint k (Preview's colour) */
     int format;           /* the screen's shape (Preview's dash photos): 0 the profile's own, 1 16:9, 2 21:9 */
-    int weather;          /* 0 clear (the default), 1 fog, 2 rain, 3 storm: rain and storm turn the wipers on (the dash's blades, owner 2026-12-01) */
+    int weather;          /* 0 clear (the default), 1 fog, 2 rain, 3 storm: rain and storm turn the wipers on (the dash's blades, 2026-12-01) */
 } RaceLook;
 enum { RACE_WEATHERS = 4 };
 /* the look's weather as the Studio shows it ("Clear", "Fog", "Rain", "Storm"); NULL out of range */

@@ -1,5 +1,5 @@
 /* The paths of a car kit (dep85), relative to the kit's folder: the one place that spells them, so a rename is one edit. English only
- * (owner 2026-11-20). A kit is sources a user edits and build/, which car build writes and anything may delete:
+ * (2026-11-20). A kit is sources a user edits and build/, which car build writes and anything may delete:
  *
  *   mod.ini, card.png        the card
  *   model/near/bank/         the near model's textures: entries.tsv, bank.tsv, a PNG per bitmap, a .bin per palette (shpi_exchange.h)

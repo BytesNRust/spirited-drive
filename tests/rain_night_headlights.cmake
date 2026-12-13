@@ -5,7 +5,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 file(REMOVE_RECURSE "${WORK}")
 set(runs 1 2 3 4)
-# the night rain setup of an owner's settings, in Restomod's file (the lights, the rain, the street lamps), 21:9 at render scale 2: fewer keys did not show it
+# the night rain setup of our settings, in Restomod's file (the lights, the rain, the street lamps), 21:9 at render scale 2: fewer keys did not show it
 set(keys "format=21:9" "render_scale=2" "light_time=night" "weather=clear"
     "scale=fill"
     "fov_adjust=10"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # A fallback to run by hand, NOT a step of the push procedure (tools/gate_candidate.sh GREEN is what lets a batch reach main): for when GitHub cannot be used, or has no Intel
-# runner any more. On the very commit given, on the owner's Intel Mac:
+# runner any more. On the very commit given, on our Intel Mac:
 #   a clean build with no compiler warning (nix's clang, newer than the Gate's Intel runner's);
 #   editor_real_workspace_* (on the copy of the workspace that stays on the disk) and editor_ui_io(_light), on x86_64: the Gate runs them on Apple Silicon and, the first three, on
 #   Linux. Each must run and pass: ctest calls a skipped test a success, this does not;

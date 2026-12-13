@@ -40,7 +40,7 @@ const char *car_piece_word_of_model(int model)
 }
 
 enum { TRAFFIC_MODEL = 11 };   /* car_load.c's car_model_names[11], "Traffc": race_sound_engine.c's player_banks[11] is traffc.bnk */
-static const char SOUND_WARRIOR[] = "warrior";   /* the word since the owner's 2026-12-05: the Warrior is the traffic car, race model 11 */
+static const char SOUND_WARRIOR[] = "warrior";   /* the word since our 2026-12-05: the Warrior is the traffic car, race model 11 */
 static const char SOUND_TRAFFIC[] = "traffic";   /* the word before it: a mod that holds it still loads, and Studio writes `warrior` */
 
 int car_piece_sound_model_of_word(const char *word)

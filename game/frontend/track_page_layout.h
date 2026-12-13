@@ -12,8 +12,8 @@ enum {
     /* the band's patch: the band's texture from TPL_BAND_FROM_X, mirrored, over 0 .. TPL_BAND_W - 1 (the car page's, gallery_layout.h) */
     TPL_BAND_W = 285, TPL_BAND_H = 56, TPL_BAND_FROM_X = 300,
     /* the big box (the CD's page: x 308..610), its card on top, then the name, the author, the length and the description's window */
-    /* the owner's (2026-11-18): the CD's circuit page's box (Rusty: x 310..606 from y 85, under the title's line, so the title has its whole
-     * strip) taken down to the Weather row (y 432); measured on his captures of the Rusty and City pages */
+    /* our (2026-11-18): the CD's circuit page's box (Rusty: x 310..606 from y 85, under the title's line, so the title has its whole
+     * strip) taken down to the Weather row (y 432); measured on our captures of the Rusty and City pages */
     TPL_BOX_X0 = 310, TPL_BOX_Y0 = 85, TPL_BOX_X1 = 606, TPL_BOX_Y1 = 432, TPL_SHADOW = 6,
     TPL_CARD_W = 208, TPL_CARD_H = 127, TPL_CARD_X = TPL_BOX_X0 + (TPL_BOX_X1 - TPL_BOX_X0 + 1 - TPL_CARD_W) / 2, TPL_CARD_Y = TPL_BOX_Y0 + 11,
     TPL_TEXT_X = TPL_BOX_X0 + 16, TPL_TEXT_X1 = TPL_BOX_X1 - 16,

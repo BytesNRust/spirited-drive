@@ -110,7 +110,7 @@ static void test_car_does_not_rise_at_the_mouth_node(void)
     }
     for (int n = 23; n <= 40; n++) memset(data + n * TRACK_NODE_LIGHT_POINTS, 100, TRACK_NODE_LIGHT_POINTS);
     uint8_t off[N];
-    memset(off, 1, sizeof off);   /* lamps 0, as the owner's AL1: no alternation to rise and fall by the node's parity */
+    memset(off, 1, sizeof off);   /* lamps 0, as our AL1: no alternation to rise and fall by the node's parity */
     TrackNodeLight light = { 0 };
     uint8_t tone_id[N] = { 0 };
     uint16_t tone_mask[N];
@@ -139,7 +139,7 @@ static void open_tunnel_fixture(TrackNodeLight *light, uint8_t *tunnel, uint8_t 
     enum { N = 64 };
     memset(tunnel, 0, N), memset(tone_id, 0, N);
     memset(data, 255, (size_t)N * TRACK_NODE_LIGHT_POINTS);
-    memset(off, 1, N);   /* lamps 0, as the owner's AL1 */
+    memset(off, 1, N);   /* lamps 0, as our AL1 */
     for (int n = 0; n < N; n++) tone_mask[n] = (1u << TRACK_NODE_LIGHT_POINTS) - 1u;
     memset(tunnel + 20, 1, 21);   /* nodes 20..40 */
     for (int n = 0; n < 4; n++) memset(data + (size_t)(19 + n) * TRACK_NODE_LIGHT_POINTS, (int[]){ 200, 255, 230, 255 }[n], TRACK_NODE_LIGHT_POINTS);   /* the mouth's rows: the open road's, shaded */
@@ -759,7 +759,7 @@ static void test_car_dim_span(void)
 }
 
 /* the lamps' alternation (light under a lamp, shade between) is inside the tunnel only: the car's ramp outside a mouth falls (or rises, going out) without going up and down node to node, at both mouths,
- * whatever the level and the real lamps (the owner's AL3: lit tunnel, lamps 90 %) */
+ * whatever the level and the real lamps (our AL3: lit tunnel, lamps 90 %) */
 static void test_lamp_pattern_stays_inside(void)
 {
     enum { N = 64 };

@@ -192,7 +192,7 @@ static void test_the_standard_edition(void)
     CHECK(drawn_at("All", CONTENT_NAME_X, CONTENT_LIST_Y, CONTENT_DIM));
     CHECK(drawn_at("[-]", CONTENT_BOX_X, CONTENT_LIST_Y, CONTENT_DIM));   /* locked, it shows what it holds: the stock on, the mods off */
     CHECK(drawn_at("Acura NSX", CONTENT_NAME_X, CONTENT_LIST_Y + 2 * CONTENT_LINE, CONTENT_DIM));
-    CHECK(drawn("(game)") == NULL);   /* no version column (the owner's note 5): the card says what a piece of the game is */
+    CHECK(drawn("(game)") == NULL);   /* no version column (our note 5): the card says what a piece of the game is */
     const Drawn *status = drawn("Read only. Duplicate to edit.");   /* under the selector, grey */
     CHECK(status != NULL && status->style == CONTENT_DIM && status->y == CONTENT_STATUS_Y);
     /* the selected row is a stock car: its card says whose it is and what, counts the standard edition, and has no buttons that never apply */

@@ -1,5 +1,5 @@
 /* port (fresh press, title.c): the title screen takes a key or a button only once it was seen up there. The press that stopped EA's movie, still
- * held (or latched) as the title opens, leaves it its own time; a press made after it opened ends it. The owner's report: one press on EA's logo
+ * held (or latched) as the title opens, leaves it its own time; a press made after it opened ends it. Our report: one press on EA's logo
  * also skipped the title. */
 #include "game/frontend/title.h"
 #include "test.h"

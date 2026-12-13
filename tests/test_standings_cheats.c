@@ -1,6 +1,6 @@
 /* The standings screens after a race (00461540) with fake ops: the "(CHEATS)" banner is in the header band, right of the
  * Road & Track logo, on the segment's ranking and on the totals' standings of a race with cheats, and on neither of a
- * normal race. port (owner, 2026-11-16): with the table line (Restomod), which says CHEATS already, no banner. */
+ * normal race. port (2026-11-16): with the table line (Restomod), which says CHEATS already, no banner. */
 #include "game/frontend/standings.h"
 #include "game/sys/track_registry.h"
 #include "test.h"

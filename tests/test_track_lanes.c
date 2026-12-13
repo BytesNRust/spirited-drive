@@ -249,7 +249,7 @@ static void no_jump(const uint8_t *tmpl, size_t tsize)
     }
 }
 
-/* the owner's rule (2026-11-20): the extra lane is added to the road, nothing outside it is eaten. Along a whole 1+2 and 2+1 stretch with its tapers,
+/* our rule (2026-11-20): the extra lane is added to the road, nothing outside it is eaten. Along a whole 1+2 and 2+1 stretch with its tapers,
  * each side's shoulder (point 1 to point 2, where the game stands the fence) is 3 m and level as outside it, the barrier byte is 3 m past the edge's
  * byte, and the terrain beyond (point 3) keeps its 10 m from the shoulder's end */
 static void shoulder_kept(const uint8_t *tmpl, size_t tsize)

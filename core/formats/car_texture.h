@@ -1,4 +1,4 @@
-/* An author's PNG made a bitmap of a car's bank (dep59 tools B2; docs/modding/car-model.md, "A texture bank", and the owner's
+/* An author's PNG made a bitmap of a car's bank (dep59 tools B2; docs/modding/car-model.md, "A texture bank", and our
  * decision 2 of the B2 plan). The race fits the bank's own colours 0x00..0xF9 to the screen and gives 0xFA..0xFF meanings of its
  * own (0xFE the car's colour, 0xFF transparent), so an ordinary picture is fitted to 0x00..0xF9, with 0xFF where it is
  * transparent; the other special indexes come only from an indexed PNG drawn with the bank's own palette (as `unpack` writes

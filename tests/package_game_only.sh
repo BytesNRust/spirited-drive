@@ -1,5 +1,5 @@
 #!/bin/sh
-# The downloads are the game only (owner 2026-11-25): Studio is in progress and stays out. Three things are checked:
+# The downloads are the game only (2026-11-25): Studio is in progress and stays out. Three things are checked:
 #  - the workflows: Release builds with -DTNFS_EDITOR=OFF and packs with GAME_ONLY=1; Build Test has a `studio` input, off by default, that decides the editor's build and the package (and nothing else does);
 #  - tools/package_macos.sh honours GAME_ONLY=1 (the game only, whatever the build holds);
 #  - tools/check_dmg_contents.sh (the workflows run it on the DMG): a DMG with the game only passes with STUDIO 0 and fails with 1; one with Studio too passes with 1 and fails with 0; a stray file fails.

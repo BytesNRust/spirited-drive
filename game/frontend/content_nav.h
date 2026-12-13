@@ -1,6 +1,6 @@
-/* port (dep59 step 4b, T5): the CONTENT screen's places and its selection, with no drawing (content_screen.c draws it): the owner's
+/* port (dep59 step 4b, T5): the CONTENT screen's places and its selection, with no drawing (content_screen.c draws it): our
  * approved mock-up (mockups/content_sheet.png) in the game's 640x480 pixels, text y the words' tops.
- * (the owner's notes of 2026-11-17 and notes/dep59-content-ux-review.md changed the places below)
+ * (our notes of 2026-11-17 and notes/dep59-content-ux-review.md changed the places below)
  *   top     the title (Customize Spirited Drive's place) and, at the right, the selector of the editions: the gallery's two arrows and the name
  *           centred at x 403, y 70, and under it, in the standard edition only, the read-only line at y 88
  *   tabs    Cars | Tracks | Tweaks centred at x 90, 197 and 304, y 102, the chosen one yellow and underlined; a rule under them at y 126

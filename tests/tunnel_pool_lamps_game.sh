@@ -5,11 +5,11 @@
 #  (2) on the open road outside the mouth the pool never makes it lighter than the same node at lamps 100 % or than the farthest open node (+5 %);
 #      and that farthest node, which no tunnel lamps reach, is the same road at all four lamps values (within 5 % of their middle): it is the others' reference, so it has one of its own;
 #  (3) inside, at each node, the lamps 0 % -> 1 % step is no jump (within 10 % of the range) and 1 -> 50 -> 100 % no jump over 40 %.
-# (1) at night is printed as NOTE, not checked: with the pool on, a step inside the beam (AL1 nodes 0 -> 1, 42 % of the range even at lamps 100) is the tunnel floor's texture, accepted by the owner's rule (the pool wins);
+# (1) at night is printed as NOTE, not checked: with the pool on, a step inside the beam (AL1 nodes 0 -> 1, 42 % of the range even at lamps 100) is the tunnel floor's texture, accepted by our rule (the pool wins);
 # the outside ramp is not drawn at night with the pool.
 #  (4) by day, going in with the lamps at 0, 1 and 50 %, the road does not rise by more than 2 (of 255) from node -1 to node +2 (the beam comes into the tunnel gradually).
 #  (5) by day, going out with the lamps at 0, 1 and 50 %, the road at the tunnel's last node is not a dip (over 2 under both its neighbours): the beam fades out at the exit.
-# The tunnels' light files are main's of cd627f90 (tests/fixtures/track_light), so the test checks the code and not the owner's tuning of AL1 and AL3.
+# The tunnels' light files are main's of cd627f90 (tests/fixtures/track_light), so the test checks the code and not our tuning of AL1 and AL3.
 # ctest runs it in eight parts side by side, one track at one time of day at one mouth each (POOL_TRACK, POOL_TIME, POOL_MOUTH): every check compares shots of one track, time and mouth only (the lamps'
 # four values included). POOL_PARTS (ctest's list of the parts) must be exactly this script's tracks x times x mouths, so a case added here without its part fails. Without them it runs all.
 # usage: tests/tunnel_pool_lamps_game.sh <tnfs binary> <original/ dir> [contact sheet dir]      (run from the repo's root)  Exit 77 (skipped) without the CD's data.

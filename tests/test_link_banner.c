@@ -1,4 +1,4 @@
-/* port (owner 2026-11-23): the lost-link banner says "The host's track is not in this version" only in Restomod; Stock and Restored keep the original's "Connection Terminated"
+/* port (2026-11-23): the lost-link banner says "The host's track is not in this version" only in Restomod; Stock and Restored keep the original's "Connection Terminated"
  * (Verbindung abgebrochen), also after the game was left for the host's track. A plain lost link is the original's text in every mode. */
 #include "game/frontend/link_central.h"
 #include "game/sys/port_profile.h"

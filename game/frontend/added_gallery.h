@@ -13,7 +13,7 @@
 
 
 /* port (dep59 showcase, PR B): GALLERY_PHOTOS is the big photo's tile (Left and Right go round the photos), GALLERY_HISTORY the description's
- * (Left and Right scroll it), GALLERY_RECORDS Video's old tile (owner 2026-11-18: Enter or a click opens the car's RECORDS screen). They come after the old items so the old numbers stand (the walks' marks). */
+ * (Left and Right scroll it), GALLERY_RECORDS Video's old tile (2026-11-18: Enter or a click opens the car's RECORDS screen). They come after the old items so the old numbers stand (the walks' marks). */
 enum { GALLERY_SKIN, GALLERY_COLOUR, GALLERY_PREVIOUS, GALLERY_NEXT, GALLERY_DONE, GALLERY_PHOTOS, GALLERY_HISTORY, GALLERY_RECORDS, GALLERY_ITEMS };
 /* port (dep59 showcase, PR C): the SETUP tile is the item that was Skin's (GALLERY_SKIN, 0: a name the walks' marks keep); Color's item is no
  * longer visited, its choice is a row of the SETUP panel */
@@ -42,7 +42,7 @@ typedef struct {
     struct { int skin, paint, transmission, abs, traction; } opened;   /* the panel's values as it was opened: what Cancel puts back */
 } GalleryState;
 
-/* port (PR B, owner 2026-11-18): the description's automatic scroll, a pixel row at a time: it waits GALLERY_SCROLL_WAIT_MS at the top, then goes
+/* port (PR B, 2026-11-18): the description's automatic scroll, a pixel row at a time: it waits GALLERY_SCROLL_WAIT_MS at the top, then goes
  * a pixel row every GALLERY_SCROLL_MS_PER_PX, waits GALLERY_SCROLL_END_MS at the end and returns to the top; it stops while the pointer or the keys
  * are on it. By hand the keys and a wheel notch move it GALLERY_SCROLL_KEY_PX and GALLERY_SCROLL_WHEEL_PX rows */
 enum { GALLERY_SCROLL_WAIT_MS = 3000, GALLERY_SCROLL_MS_PER_PX = 60, GALLERY_SCROLL_END_MS = 3000, GALLERY_SCROLL_KEY_PX = 12,
@@ -61,7 +61,7 @@ int added_gallery_colour_on(const CarPieceCard *c, const GalleryState *s);
 /* 1 when the SETUP panel's row `row` takes keys (SETUP_*) */
 int added_gallery_setup_row_on(const CarPieceCard *c, const GalleryState *s, int row);
 
-/* port (owner 2026-11-19): the last line of the History text, "vX - by Author" (either alone when the other is empty; "" when both are): `out`, size bytes */
+/* port (2026-11-19): the last line of the History text, "vX - by Author" (either alone when the other is empty; "" when both are): `out`, size bytes */
 void added_gallery_history_foot(const char *author, const char *version, char *out, int size);
 /* the page entered by a step of the carousel (`entry` 1 Next, -1 Previous; 0 the first entry, from Control Central) */
 void added_gallery_enter(GalleryState *s, int entry);

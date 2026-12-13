@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* port: the boot screen's red relief (i030), as the owner approved it (out7 r5): TITLE.QFS's red relief with pieces of three installer screens
- * pasted over it (the owner's collage), the Diablo picture Control Central shows turned into relief in the top left, and the seams blended away. No EA
+/* port: the boot screen's red relief (i030), as we approved it (out7 r5): TITLE.QFS's red relief with pieces of three installer screens
+ * pasted over it (our collage), the Diablo picture Control Central shows turned into relief in the top left, and the seams blended away. No EA
  * pixels live in the repository: the pieces and the picture are taken from the player's CD at run time, and the region map (data/boot/boot_bg_map.png,
  * which source each pixel takes) is ours. The blend, pure, here; the reading in boot_screen_glue.c.
  * The blend: the luminance solved again with the gradients across a seam dropped (a screened Poisson solve), so each piece keeps its detail and the steps
- * between them go; where no source on the CD is clean (the installers' title rule, TITLE's logo, the zone the owner left) a fill: thin runs mirrored from
+ * between them go; where no source on the CD is clean (the installers' title rule, TITLE's logo, the zone we left) a fill: thin runs mirrored from
  * the rows above and below, the rest the edge's level with a calm grain; the picture embossed with the collage's light (top left); the colour from the
- * collage's own luminance -> colour table with each pixel's own tint, carried over the picture and the fill from their edge; then the owner's marks: the top
+ * collage's own luminance -> colour table with each pixel's own tint, carried over the picture and the fill from their edge; then our marks: the top
  * band smoothed across, the title-rule band smoothed down, the fill darker at the top and lighter under the banner. */
 #ifndef TNFS_BOOT_RELIEF_H
 #define TNFS_BOOT_RELIEF_H

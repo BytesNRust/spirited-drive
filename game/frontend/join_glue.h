@@ -1,4 +1,4 @@
-/* port (dep115; owner's redesign, notes/captures/join-redesign): the Join a race and Watch a race screen in the game (join_screen.h's
+/* port (dep115; our redesign, notes/captures/join-redesign): the Join a race and Watch a race screen in the game (join_screen.h's
  * rows drawn and run, join_form.h's values, join_connect.h's CONNECT). The Multiplayer screen's glue (menu_glue_network.c) gives it the
  * screen's picture and the games box. */
 #ifndef TNFS_JOIN_GLUE_H

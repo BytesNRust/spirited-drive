@@ -20,7 +20,7 @@ enum {
 };
 
 /* port (dep59 step 5, T7c): an added track's card, in the track's slot of Control Central: 208x127 at (341, 255) (the moon card's), its
- * name's capitals ending on row 120 from column 4 as "Rusty Springs" has them (measured on Control Central, 2026-11-18, the owner's
+ * name's capitals ending on row 120 from column 4 as "Rusty Springs" has them (measured on Control Central, 2026-11-18, our
  * comparison; ADDED_TRACK_NAME_X is the letters' box's first column, a D's stem one in); card.png (that size) or, without one, a flat card the game makes */
 enum { ADDED_TRACK_W = 208, ADDED_TRACK_H = 127, ADDED_TRACK_X = 341, ADDED_TRACK_Y = 255, ADDED_TRACK_NAME_BASE = 120, ADDED_TRACK_NAME_X = 3 };
 

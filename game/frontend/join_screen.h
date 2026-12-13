@@ -1,4 +1,4 @@
-/* port (dep115; owner's redesign, notes/captures/join-redesign): the Join a race and Watch a race screen (not an exe function). Under the
+/* port (dep115; our redesign, notes/captures/join-redesign): the Join a race and Watch a race screen (not an exe function). Under the
  * chosen tile, rows at a fixed step: CONNECTION TYPE < LAN/INTERNET >, HOST IP, PORT, KEY (INTERNET only), then SEARCH RACES (LAN only).
  * The foot: CONNECT at the left, where the other screens have DONE, CANCEL at the right, as on the tiles' screen; Left and Right walk it.
  * Nothing is searched until SEARCH RACES or CONNECT is chosen. */

@@ -40,7 +40,7 @@ int car_envmap_file(const char *path, uint8_t *image);
 uint8_t car_envmap_sample(const uint8_t *image, float u, float v);
 
 /* the intensities of the envmap, as the level's share of its range: the paint (mask 0) and the glass and lamps (mask 128) have one each. The
- * paint is the softer: at the glass's it read too glossy (the owner) */
+ * paint is the softer: at the glass's it read too glossy */
 #define CAR_ENVMAP_BODY_GAIN 0.65f
 #define CAR_ENVMAP_GLASS_GAIN 0.8f
 

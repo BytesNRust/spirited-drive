@@ -186,7 +186,7 @@ part_names() {
 }
 
 part_steps() {
-    # the Warrior's page's Color: with no colors of the owner's in the table its one look, fixed (1); with some, the car's own (0) until one is picked
+    # the Warrior's page's Color: with no colors of ours in the table its one look, fixed (1); with some, the car's own (0) until one is picked
     if grep -q '^    { "Traffc", 0,' "$(dirname "$0")/../core/formats/car_paint.c"; then w=1; else w=0; fi
     # Previous by a click on the bottom row's left arrow (x 250..259, y 447..461: over the showcase's own Previous, 200..260 x 430..480):
     # the Diablo's showcase, left by Escape only. The click taken again by the showcase would step it to the 512TR, and the WAIT for

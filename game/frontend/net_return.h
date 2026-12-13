@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 /* KICKED and EXIT go to Multiplayer too and say nothing (the screen has no text for them): a player put out of the lobby, and one who left on purpose
- * from Control Central (host or guest): the owner's three levels, Game Mode, Multiplayer, then Control Central or the lobby: a leaving goes one up */
+ * from Control Central (host or guest): our three levels, Game Mode, Multiplayer, then Control Central or the lobby: a leaving goes one up */
 typedef enum { NET_RETURN_NONE, NET_RETURN_LEFT, NET_RETURN_HOST_CLOSED, NET_RETURN_HOST_LOST, NET_RETURN_KICKED, NET_RETURN_EXIT } NetReturn;
 
 void net_return_forget(void);          /* a new try to join, or hosting: nothing of the game before */

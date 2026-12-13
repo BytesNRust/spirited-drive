@@ -1,5 +1,5 @@
 #!/bin/sh
-# The SETUP tile of the car showcase is Restomod's and the PLAYER's car's (owner 2026-11-23): in Restomod, on the page of the player's own car, it is there and a click on it opens the
+# The SETUP tile of the car showcase is Restomod's and the PLAYER's car's (2026-11-23): in Restomod, on the page of the player's own car, it is there and a click on it opens the
 # Car Setup panel; in Stock and Restored the screen is the original's (no tile); on the page of a rival (the opponent card's click in Control Central) it is not drawn and a click in its place opens nothing, the Color place as the original's.
 # The same goes for the RECORDS face of the Video tile (its peek is logged). Checked in Restomod, Stock and Restored, against the real binary and the CD data, by the walk's own SHOTs (the frame on screen once it is still) and marks.
 # usage: showcase_setup_tile.sh TNFS REPO ORIGINAL_DIR      PROFILES: the profiles to walk (all three when not given; CMake runs a test each, side by side)

@@ -1,5 +1,5 @@
 /* port (light_edit): the light editor's aim. While it is on, each polygon of the track drawn says whether it covers the aim point (the mouse pointer; the 3D view's centre until there is one); the last one that does is
- * the nearest (the painter's order), and the editor shows its texture as the mask file that names it (slot_NN, scenery_NN), so the owner can mark a lamp he sees. */
+ * the nearest (the painter's order), and the editor shows its texture as the mask file that names it (slot_NN, scenery_NN), so we can mark a lamp we see. */
 #ifndef TNFS_VIEW_PICK_H
 #define TNFS_VIEW_PICK_H
 

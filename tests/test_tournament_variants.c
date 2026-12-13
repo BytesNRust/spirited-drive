@@ -158,7 +158,7 @@ static void test_every_race_of_the_run(void)
     CHECK(strncmp(line, "NORMAL", 6) == 0);
 }
 
-/* the owner's: a tournament not on the base variants, race 1, saved; another tournament saved in a second slot and
+/* our case: a tournament not on the base variants, race 1, saved; another tournament saved in a second slot and
  * loaded; the first loaded again: its own variants, still fixed, on the races after and in the standings */
 static void test_saved_and_loaded_again(void)
 {

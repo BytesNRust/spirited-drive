@@ -8,7 +8,7 @@ bin=$1
 original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_gradient.XXXXXX")
-fix=tests/fixtures/track_light/AL1_main_cd627f90.txt   # main as of cd627f90: the test checks the code, not the owner's tuning of AL1
+fix=tests/fixtures/track_light/AL1_main_cd627f90.txt   # main as of cd627f90: the test checks the code, not our tuning of AL1
 mkdir -p "$work/user" "$work/cut/track_light" "$work/own/track_light"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 grep -q '^tunnel 1596 1607$' "$fix" || { echo "FAIL: AL1's first tunnel is not 1596 1607 in $fix"; exit 1; }

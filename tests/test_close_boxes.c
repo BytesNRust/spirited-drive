@@ -118,7 +118,7 @@ static void test_the_flag_closes_the_box(void)
     /* the far corners the walls share: the left wall's far top is the front's top-left carried by the side's depth */
     const int32_t far_top_left[3] = { cam[0][0] + (cam[4][0] - cam[1][0]), cam[0][1] + (cam[4][1] - cam[1][1]), cam[0][2] + (cam[4][2] - cam[1][2]) };
     const int32_t far_bottom_left[3] = { cam[3][0] + (cam[5][0] - cam[2][0]), cam[3][1] + (cam[5][1] - cam[2][1]), cam[3][2] + (cam[5][2] - cam[2][2]) };
-    CHECK(memcmp(c.cam[2][0], far_top_left, sizeof far_top_left) == 0);         /* the back, mirrored as the owner asked: its left is the far left corner */
+    CHECK(memcmp(c.cam[2][0], far_top_left, sizeof far_top_left) == 0);         /* the back, mirrored as we asked: its left is the far left corner */
     CHECK(memcmp(c.cam[2][1], cam[4], sizeof far_top_left) == 0);
     CHECK(memcmp(c.cam[2][2], cam[5], sizeof far_top_left) == 0);
     CHECK(memcmp(c.cam[2][3], far_bottom_left, sizeof far_top_left) == 0);

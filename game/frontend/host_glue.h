@@ -1,4 +1,4 @@
-/* port (dep115; owner's design, notes/captures/host-screen): the Host a race screen in the game (host_screen.h's rows drawn and run, each
+/* port (dep115; our design, notes/captures/host-screen): the Host a race screen in the game (host_screen.h's rows drawn and run, each
  * type's port from host_port.h, this machine's IP from the network). The Multiplayer screen's glue (menu_glue_network.c) gives it the
  * screen's picture and opens the race. */
 #ifndef TNFS_HOST_GLUE_H

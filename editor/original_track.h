@@ -1,7 +1,7 @@
 /* An original track of the game as a project of the workspace (dep103): <workspace>/tracks/<STEM>/ with
  *   original.ini                   kind=original-track and stem=<STEM> (what marks the folder; an own track has project.ini)
  *   light/track_light/<STEM>.txt                                  the light folder the Track light panels edit
- *   art-source/masks/<name>.psd    the owner's mask PSDs, copied (never moved) from the art folder
+ *   art-source/masks/<name>.psd    our mask PSDs, copied (never moved) from the art folder
  *   art-generated/track_masks/     written by Studio (phase B)
  * Adding copies from the game's data/ (and the art folder) and never overwrites a file that is there; publishing copies the light files back into data/ after a preview.
  * Pure C, POSIX files, no window. */
@@ -41,7 +41,7 @@ int original_track_add(const char *workspace, const char *stem, const char *data
 int original_track_add_all(const char *workspace, const char *data_dir, const char *psd_root, OriginalAdd *out, char *why, size_t cap);
 
 /* The acceptance check of a migration: folder `a` and folder `b` of the same track (one migrated, one made by hand through original_track_add) hold the same files with the same bytes,
- * except what is derived from the owner's PSDs: art-source/masks/ and art-generated/track_masks/. Returns how many files differ, are missing or are extra OUTSIDE those two; `report` gets
+ * except what is derived from our PSDs: art-source/masks/ and art-generated/track_masks/. Returns how many files differ, are missing or are extra OUTSIDE those two; `report` gets
  * one line for each (up to its size) and the totals "N files compared, M in the mask folders". */
 int original_track_compare(const char *a, const char *b, char *report, size_t cap);
 

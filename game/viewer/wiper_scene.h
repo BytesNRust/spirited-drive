@@ -11,13 +11,13 @@
  * view at the middle columns. `flags` is SCREEN_W * SCREEN_H bytes, `stack` SCREEN_W * SCREEN_H ints of work area. */
 void wiper_scene_glass_flags(const uint8_t *art, const uint8_t *mask, uint8_t *flags, int *stack);
 
-/* The shares of the glass the frame shows (its width at the pair's row, from the left pillar to the frame's right edge) where the pivots are and how long the blades are: the owner's sketch, measured on the
+/* The shares of the glass the frame shows (its width at the pair's row, from the left pillar to the frame's right edge) where the pivots are and how long the blades are: our sketch, measured on the
  * P911 at 21:9, so the pair keeps its place on the windscreen at any width: the driver's pivot a quarter of the way in, the other near two thirds. The blades' length is a share of the frame's height: the dash is drawn at the same size at every width (its
  * middle 1:1), so the blades are too, and a 4:3 view crops the right blade at the screen's edge as it crops the glass. */
 #define WIPER_LEFT_SHARE 0.243f
 #define WIPER_RIGHT_SHARE 0.634f
 #define WIPER_LEN_SHARE 0.535f
-/* The pivots' distance either side of the steering wheel's middle, a share of the frame's height (the dash is drawn 1:1 at every width): the owner's marks on the CZR1's glass, 2026-11-12, about 127 of the
+/* The pivots' distance either side of the steering wheel's middle, a share of the frame's height (the dash is drawn 1:1 at every width): our marks on the CZR1's glass, 2026-11-12, about 127 of the
  * dash's pixels each way. The shares of the glass above place the pair on a dash with no wheel. */
 #define WIPER_PIVOT_SHARE 0.265f
 

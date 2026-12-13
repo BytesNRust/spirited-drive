@@ -1,5 +1,5 @@
 #!/bin/sh
-# The UI thread does no file work per frame at rest (owner rule 2026-11-22: the workspace may be on a network or synced folder, where every open, stat and directory read is slow).
+# The UI thread does no file work per frame at rest (our rule 2026-11-22: the workspace may be on a network or synced folder, where every open, stat and directory read is slow).
 # The editor opens a kit with PSDs and masks and idles; tests/io_count.c (a dylib put in front of it with DYLD_INSERT_LIBRARIES, macOS) counts open / fopen, opendir and stat /
 # lstat / access made by the main thread. A short run (20 frames) and a long one (120) differ by what 100 frames at rest cost: only the once-a-second watches may show.
 # usage: editor_ui_io.sh EDITOR MAKE_TEST_PSD IO_COUNT_DYLIB

@@ -276,7 +276,7 @@ static void test_a_link_games_card_shows_what_will_be_raced(void)
     CHECK(c.reverse == 0 && c.weather == 2 && c.light_time == 0 && c.lunar == 0 && c.laps == 8);
 }
 
-/* owner 2026-12-09: the player car card always has both badges, "ABS: ON|OFF|N/A" and "TC: ON|OFF|N/A" (cg_setup_get_for's 0 on, 1 off, 2 not offered),
+/* 2026-12-09: the player car card always has both badges, "ABS: ON|OFF|N/A" and "TC: ON|OFF|N/A" (cg_setup_get_for's 0 on, 1 off, 2 not offered),
  * ABS first */
 static void test_the_car_card_words(void)
 {

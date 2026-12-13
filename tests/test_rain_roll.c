@@ -240,7 +240,7 @@ int main(void)
     licence_entry("rain_moving_out.wav");
     licence_entry("rain_moving_in.wav");
     licence_entry("rain_spray.wav");
-    own_recording("rain_spray.wav", "tools/rain_spray_from_passes.py");   /* dep66: the owner's recording of cars passing on a wet road */
+    own_recording("rain_spray.wav", "tools/rain_spray_from_passes.py");   /* dep66: our recording of cars passing on a wet road */
     for (int n = 1; n <= 7; n++) {
         char name[32];
         snprintf(name, sizeof name, "rain_puddle_%d.wav", n);

@@ -1,5 +1,5 @@
 /* The Studio's command keys, Save, Undo and Redo, on the platform's command key (Cmd on a Mac, Ctrl elsewhere: shortcut_keys.h), the same in
- * every editor. A plain letter is never one of them, so typing in a field cannot save (owner 2026-11-20). Dear ImGui, inside a window. */
+ * every editor. A plain letter is never one of them, so typing in a field cannot save (2026-11-20). Dear ImGui, inside a window. */
 #ifndef TNFS_TRACK_EDITOR_COMMAND_KEYS_H
 #define TNFS_TRACK_EDITOR_COMMAND_KEYS_H
 

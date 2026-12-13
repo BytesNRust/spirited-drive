@@ -160,7 +160,7 @@ def update_psd(source, target, dash_img, guide, never_a):
     if "dash" not in names:
         raise ValueError("%s has no layer named dash" % source)
     dash_planes = dict(zip((0, 1, 2), (band.tobytes() for band in dash_img.split())))
-    dash_planes[-1] = b"\xff" * (WIDTH * HEIGHT)   # in case the owner's dash layer has an alpha channel
+    dash_planes[-1] = b"\xff" * (WIDTH * HEIGHT)   # in case our dash layer has an alpha channel
     guide_rgb, guide_alpha = guide
     guide_planes = dict(zip((-1, 0, 1, 2), (guide_alpha.tobytes(),) + tuple(band.tobytes() for band in guide_rgb.split())))
     magenta, _ = solid(MAGENTA, never_a)

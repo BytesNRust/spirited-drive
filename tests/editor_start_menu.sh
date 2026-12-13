@@ -1,5 +1,5 @@
 #!/bin/sh
-# Studio with no project given starts at its main menu (owner, 2026-11-30), whatever was open last; what was open is still under Recent, and a project given on the command line
+# Studio with no project given starts at its main menu (2026-11-30), whatever was open last; what was open is still under Recent, and a project given on the command line
 # opens as before. Headless, with a settings folder of the test's own (TNFS_STUDIO_PREFS: where recent.txt is).
 # usage: editor_start_menu.sh EDITOR
 . "$(dirname "$0")/editor_headless_common.sh"

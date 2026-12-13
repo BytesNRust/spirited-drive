@@ -1,4 +1,4 @@
-/* port (owner 2026-12-06, round 5): Restomod's Control Central player and track cards get a strip of gradient where the badges stand, just above the
+/* port (2026-12-06, round 5): Restomod's Control Central player and track cards get a strip of gradient where the badges stand, just above the
  * title baked into the picture (which is left as the CD has it, nothing is written over it): from each side edge toward the card's centre, the
  * multiplayer tiles' dark grey at the edge fading out to see-through, blended over the picture, with a few rows of fade at the strip's top and
  * bottom so it has no hard edge. Each side's strip is as high as the badge lines that side shows, and is not drawn at all when it shows none. Painted into the screen's own picture right after the

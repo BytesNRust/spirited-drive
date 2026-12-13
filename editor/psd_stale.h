@@ -1,4 +1,4 @@
-/* Check dash (dep98): which of a car's masks are older than the owner's PSDs they come from, by file times (the rule of tools/masks_status.py): each
+/* Check dash (dep98): which of a car's masks are older than our PSDs they come from, by file times (the rule of tools/masks_status.py): each
  * <tex>.psd (and <tex>_lo.psd) of the PSD folder against the project's car_masks/<folder>/<tex>_mask.png, and dash.psd against the dash_masks/<car>/dash_mask.png.
  * A PNG that is missing or older than its PSD is stale; one copied after its PSD never is. A backup (a name with a second dot: dash.before-wipers.psd) is not a
  * PSD of the car. Names match without case. Read only. POSIX only, no window. */

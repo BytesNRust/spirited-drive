@@ -1,5 +1,5 @@
 #!/bin/sh
-# The macOS release is signed with the Developer ID and notarized (owner 2026-12-01). Checked here, with no Apple account and no network:
+# The macOS release is signed with the Developer ID and notarized (2026-12-01). Checked here, with no Apple account and no network:
 #  - release.yml: build-macos takes the environment "release" (the secrets); the keychain is made before packaging, the package is signed with the identity,
 #    the DMG is notarized after it, its checksum taken after stapling (stapling changes the DMG), the keychain and API key removed even after a failure;
 #  - package_macos.sh: hardened runtime and timestamp with SIGN_IDENTITY, ad hoc without it (Build Test and dev Macs);

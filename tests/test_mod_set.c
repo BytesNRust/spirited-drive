@@ -285,7 +285,7 @@ static void test_what_a_folder_may_serve(void)
     mod_set_stop();
 }
 
-/* owner 2026-11-24: an installed tweak acts on the original game only. What it carries for a piece of another mod (an added car or track) is left out with a line in the log; a track light file of its
+/* 2026-11-24: an installed tweak acts on the original game only. What it carries for a piece of another mod (an added car or track) is left out with a line in the log; a track light file of its
  * own with a tunnel, snow or snow_map line (they change the grip) is left out; its light (every other line) and the files of the original game are served as before */
 static void test_a_tweak_acts_on_the_original_game_only(void)
 {

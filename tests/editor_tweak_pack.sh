@@ -1,5 +1,5 @@
 #!/bin/sh
-# Edit tweak step 4: Pack zip and Check, on copies (a temp workspace and a temp copy of the repo's data/; never the owner's workspace). CY1: the sun changed -> Pack zip -> a zip with the light file only (its
+# Edit tweak step 4: Pack zip and Check, on copies (a temp workspace and a temp copy of the repo's data/; never our workspace). CY1: the sun changed -> Pack zip -> a zip with the light file only (its
 # tunnel facts, the game's own, left out), which the game installs and reads; a tunnel fact changed is refused naming the line; a car mask with a texel that is no class is named by Check and Pack; a body color
 # and a tweak with nothing changed make no zip; no studio/ in a zip. Needs the game's files (original/).
 # usage: editor_tweak_pack.sh EDITOR ORIGINAL_DIR REPO TNFS STUDIO

@@ -1,5 +1,5 @@
 /* port (dep59, Lunar Springs' own entry, notes/dep59-lunar-entry-plan.md L3): the track detail's speech for Lunar Springs, the CD's two
- * unused lines played as one, as the owner chose (2026-11-16): LUNARWEL.EAS ("Welcome to Lunar Springs!"), a pause of
+ * unused lines played as one, as we chose (2026-11-16): LUNARWEL.EAS ("Welcome to Lunar Springs!"), a pause of
  * LUNAR_SPEECH_GAP_MS and LUNARGOL.EAS ("While you are up here, see if you can find the golf pot!"). Joined in memory into one EACS
  * sample (the speech queue's kind: PCM, no compression); nothing is written to disk. No files here: the caller reads them. */
 #ifndef TNFS_LUNAR_SPEECH_H

@@ -192,7 +192,7 @@ static int slurp_file(const char *path, char *out, size_t cap)
 
 static void test_the_pad_of_the_player(void)
 {
-    const char *pad =   /* the owner's Controls Setup, page 2/3: gear up X, gear down A, camera B, handbrake Y (not the defaults) */
+    const char *pad =   /* our Controls Setup, page 2/3: gear up X, gear down A, camera B, handbrake Y (not the defaults) */
         "steer=\nsteer_left=axis0-\nsteer_right=axis0+\ngas=axis5+\nbrake=axis4+\ngear_up=button2\ngear_down=button0\ncamera=button1\n"
         "handbrake=button3\nhorn=hat0.4\npause=button7\nnitro=button5\nlook_back=button4\ndeadzone=17\nsensitivity=73\nffb_strength=60\n";
     dir_of("player");

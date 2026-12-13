@@ -1,7 +1,7 @@
-/* port (dep115; owner's design, notes/captures/host-screen): the Host a race screen (not an exe function), the Join a race screen's twin
+/* port (dep115; our design, notes/captures/host-screen): the Host a race screen (not an exe function), the Join a race screen's twin
  * (join_screen.h). Under the Host a race tile, at the Join screen's rows: CONNECTION TYPE < LAN/INTERNET >, HOST IP (this machine's,
  * shown, not edited), PORT. The foot: HOST RACE at the left, where Join puts CONNECT and the other screens DONE, CANCEL at the right
- * (owner's choice); Left and Right walk it. What goes wrong, and an internet race's hint, in the right column. */
+ * (our choice); Left and Right walk it. What goes wrong, and an internet race's hint, in the right column. */
 #ifndef TNFS_HOST_SCREEN_H
 #define TNFS_HOST_SCREEN_H
 

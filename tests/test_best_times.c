@@ -366,7 +366,7 @@ static RecordRow named_row(const char *name, int32_t time)
     return r;
 }
 
-/* E7 (owner): a row's car is in the same yellow as its name and time, also when the conditions' words (drawn in cream between them) were drawn */
+/* E7: a row's car is in the same yellow as its name and time, also when the conditions' words (drawn in cream between them) were drawn */
 static void test_the_car_is_as_yellow_as_the_row_after_the_conditions_words(void)
 {
     race_records_reset(), race_records_tracks_reset();
@@ -590,7 +590,7 @@ static void test_the_footer_keeps_the_exes_keys(void)
     CHECK(memcmp(&plus, &before, sizeof plus) == 0);
 }
 
-/* a row: its name, its cheats as words (port, owner 2026-11-16: LUNAR; the Warrior's never, its car says it), its conditions' words, its
+/* a row: its name, its cheats as words (port, 2026-11-16: LUNAR; the Warrior's never, its car says it), its conditions' words, its
  * car */
 static void test_a_row_shows_its_marks(void)
 {

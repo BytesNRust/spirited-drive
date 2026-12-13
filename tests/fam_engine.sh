@@ -1,7 +1,7 @@
 #!/bin/sh
 # A stage's art built from PNG textures (tnfs-studio fam build) is loaded by the game: a track piece of the CD's AL1 layout gets the
 # built FAM in both of its art folders, and the game drives it headless. `--mods` does not serve a loose FAM to --track (a changed
-# track is a piece: docs/modding.md), hence the piece. Not in ctest: the spec's textures are the owner's files, outside the repo.
+# track is a piece: docs/modding.md), hence the piece. Not in ctest: the spec's textures are our files, outside the repo.
 # usage: fam_engine.sh TNFS STUDIO ORIGINAL SPEC SHOT.ppm
 # Every run is headless and silent, with its player folder in the scratch directory (--user), never the real one.
 set -eu

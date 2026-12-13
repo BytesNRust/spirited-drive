@@ -299,7 +299,7 @@ static void test_day_tunnel_pool_stays_in_the_tunnel(void)
     CHECK_EQ_INT(track_node_light_at_xz(&no_pool, 4, 1, in_beam), TRACK_NODE_LIGHT_TUNNEL_ROAD);   /* with no pool at all (Stock, Restored): as ever */
 }
 
-/* the owner's AL3 bug: by day, lowering a tunnel's lamps to 0 % must never brighten its road: the lit tunnel's road (any lamps above 0) sits at TUNNEL_ROAD, and an unlit one, away from the beam, is no brighter */
+/* our AL3 bug: by day, lowering a tunnel's lamps to 0 % must never brighten its road: the lit tunnel's road (any lamps above 0) sits at TUNNEL_ROAD, and an unlit one, away from the beam, is no brighter */
 static void test_day_unlit_road_never_brighter_than_lit(void)
 {
     uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS], tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 };
@@ -323,7 +323,7 @@ static void test_day_unlit_road_never_brighter_than_lit(void)
     }
 }
 
-/* the owner's pick: by day the beam comes into a tunnel gradually, none at its first node (the road does not rise at the mouth where the beam starts), half at the second, full from the third,
+/* our pick: by day the beam comes into a tunnel gradually, none at its first node (the road does not rise at the mouth where the beam starts), half at the second, full from the third,
  * with the lamps at 0, 1 or 50 % alike, from both mouths; nothing outside the tunnel changes */
 static void test_day_beam_eases_in_at_the_mouth(void)
 {
@@ -395,7 +395,7 @@ static void test_day_beam_edge_in_short_tunnels(void)
     CHECK(full > 20);   /* the 5-node tunnel's middle node has the full beam */
 }
 
-/* the owner's second AL3 ask: by day the headlights' pool shows in a LIT tunnel too, fading as the lamps go up: full at 0 %, about half at 50 %, nothing at 100 %, and no jump between 1 % and 0 % */
+/* our second AL3 ask: by day the headlights' pool shows in a LIT tunnel too, fading as the lamps go up: full at 0 %, about half at 50 %, nothing at 100 %, and no jump between 1 % and 0 % */
 static void test_day_pool_fades_with_the_lamps(void)
 {
     enum { N = 3 };
@@ -650,7 +650,7 @@ static void test_the_gradient_darkens_the_open_road_before_the_mouth(void)
 
 /* at night the outer ramp is there too (the open road before an unlit mouth is not a cliff), and the headlight pool lifts over it as it does on any open road: where the beam is the road is as it would be with
  * no steps; away from the beam the ramp darkens it as without a pool */
-/* Known case (owner rule, tnfs-35 2026-11-25): inside the beam at night the open road is as without the gradient (within 5 %), so the step into the tunnel there is the tunnel floor's darker texture and
+/* Known case (our rule, tnfs-35 2026-11-25): inside the beam at night the open road is as without the gradient (within 5 %), so the step into the tunnel there is the tunnel floor's darker texture and
  * is accepted; the ramp's 40 % step is measured outside the beam (the dim pixels below) */
 static void test_the_pool_lifts_over_the_outer_ramp(void)
 {

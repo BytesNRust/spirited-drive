@@ -1,4 +1,4 @@
-/* port (owner 2026-12-06, round 5): the card overlay (card_overlay.h): a strip of gradient where the badges stand, dark grey at each side edge
+/* port (2026-12-06, round 5): the card overlay (card_overlay.h): a strip of gradient where the badges stand, dark grey at each side edge
  * fading to nothing toward the centre, feathered at its top and bottom, the title under it and everything outside the strip left alone. */
 #include "game/frontend/card_overlay.h"
 #include "test.h"
@@ -98,7 +98,7 @@ static void test_the_baked_title_is_found_where_the_picture_has_it(void)
         for (int i = 0; i < 5; i++) px[(CY + CH - 1 - 6 - r) * W + CX + 3 + i] = INK;
     CHECK_EQ_INT(card_overlay_find_below(px, W, H, pal, CX, CY, CW, CH, BELOW, &cap), 6);
     CHECK_EQ_INT(cap, 10);
-    /* owner 2026-12-09: the car card's badges stand on the same row whatever the picture's title: only the other cards follow it */
+    /* 2026-12-09: the car card's badges stand on the same row whatever the picture's title: only the other cards follow it */
     CHECK_EQ_INT(card_overlay_below_of(1, 1, px, W, H, pal, CX, CY, CW, CH, &cap), CARD_BELOW_CAR);
     CHECK_EQ_INT(cap, CARD_CAP_H);
     CHECK_EQ_INT(card_overlay_below_of(0, 1, px, W, H, pal, CX, CY, CW, CH, &cap), 6);

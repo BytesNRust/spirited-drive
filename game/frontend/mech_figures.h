@@ -1,4 +1,4 @@
-/* port (owner 2026-11-19): the MECHANICAL tile's figures of an added car: its power= and weight= (free text: "231 hp", "1210 kg", "2668 lb", "170 PS",
+/* port (2026-11-19): the MECHANICAL tile's figures of an added car: its power= and weight= (free text: "231 hp", "1210 kg", "2668 lb", "170 PS",
  * "1500") read as numbers, shown in the player's units (kg and kg/hp with km/h, lb and lb/hp with mph; the power always in hp) and their ratio. Pure:
  * no drawing, no fonts, no files. */
 #ifndef TNFS_MECH_FIGURES_H

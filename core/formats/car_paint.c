@@ -26,7 +26,7 @@ typedef struct {
 } CarPaints;
 
 /* by the race model (race_models.h's car_model_names): TSupra, LDiabl, P911, CZR1, F512TR, DVIPER, ANSX, MRX7; then the Warrior, which no catalogue
- * has: its row starts empty, for the colours the owner picks in Studio */
+ * has: its row starts empty, for the colours we pick in Studio */
 static const CarPaints TABLE[CAR_PAINT_ROWS] = {
     { "TSupra", 6, { 164, 24, 24 },
       { { "Super White", { 244, 244, 242 } }, { "Alpine Silver Metallic", { 169, 173, 178 } },
@@ -63,7 +63,7 @@ static const CarPaints TABLE[CAR_PAINT_ROWS] = {
       { { 0 } } },
 };
 
-/* the name of each row's own colour (owner 2026-12-09), in the table's order; kept apart so the Studio's table writer (car_table_rewrite.c) still reads the rows */
+/* the name of each row's own colour (2026-12-09), in the table's order; kept apart so the Studio's table writer (car_table_rewrite.c) still reads the rows */
 static const char *const OWN_NAMES[CAR_PAINT_ROWS] = { "Renaissance Red", "Nero / Deep Black", "Aventurine Green", "Polo Green", "Rosso Corsa", "Cobalt Electric", "Sebring Silver", "Competition Yellow", "Phantom Purple" };
 
 /* the table's row of a race model, -1 for one without */

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The owner's flow on an original car (his ANSX, 2026-11-23): the kit has the game's masks as PNGs but no manifest (the migration copied them in), he paints a PSD, and the PSD must win.
+# Our flow on an original car (our ANSX, 2026-11-23): the kit has the game's masks as PNGs but no manifest (the migration copied them in), we paint a PSD, and the PSD must win.
 #  1. a PNG that is the game's own picture and has no manifest line is not "edited by hand": Studio writes its hash down and Convert PSD (the automatic one) applies the newer PSD;
 #  2. a PNG that really was edited (not the game's picture, no manifest line) stays protected by Convert PSD, and says so in words;
 #  3. the one button (Update masks from PSD) then asks: Cancel changes nothing, Keep keeps the PNG, Replace replaces it (clicked by name through ui_probe); the PSD is never written.
@@ -11,7 +11,7 @@ runs=0
 studio() { runs=$((runs + 1)); t0=$SECONDS; "$editor" "$@" --user "$work/player$runs" >"$work/log" 2>&1; rc=$?; echo "editor_original_psd_newer: run $runs took $((SECONDS - t0))s" >&2; return $rc; }
 mkdir -p "$work/cars"
 
-# a kit as the migration left it: the game's masks, a PSD of the owner's saved after them, and no .generated.tsv
+# a kit as the migration left it: the game's masks, a PSD of ours saved after them, and no .generated.tsv
 kit_of() {   # kit_of NAME: a new ANSX kit in $work/cars/NAME with the rsid PSD painted after its PNG
     studio --export-car ANSX --into "$work/cars/$1" --cd "$orig" --port-data "$data" --frames 1 || { fail "Export original car for $1: $(cat "$work/log")"; return 1; }
     k=$(ls -d "$work/cars/$1"/*/ | head -n 1); k=${k%/}

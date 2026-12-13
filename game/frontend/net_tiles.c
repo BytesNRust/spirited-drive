@@ -66,7 +66,7 @@ static NetTile stepped(Screen *s, int32_t key)
     if (f == NET_TILE_WATCH && key == DOWN) return NET_TILE_CANCEL;
     if (f == NET_TILE_WATCH && key == UP) return s->above;
     if (f == NET_TILE_CANCEL && key == UP) return NET_TILE_WATCH;
-    if (f == NET_TILE_CANCEL && key == DOWN) return s->above;   /* port (owner 2026-12-05): Down wraps to the tile Down first left */
+    if (f == NET_TILE_CANCEL && key == DOWN) return s->above;   /* port (2026-12-05): Down wraps to the tile Down first left */
     if (top && key == UP) {   /* port: and Up from the top row to Cancel, from which Down comes back to this tile */
         s->above = f;
         return NET_TILE_CANCEL;

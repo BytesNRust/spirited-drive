@@ -282,7 +282,7 @@ static void test_track_fields(void)
     CHECK(strstr(why, "times") != NULL);
 }
 
-/* port (dep59 showcase, the owner 2026-11-17): category=, photos= (the big photos, in order, up to 8) and photo_small= */
+/* port (dep59 showcase, 2026-11-17): category=, photos= (the big photos, in order, up to 8) and photo_small= */
 static void test_the_showcase_keys(void)
 {
     ModInfo m;
@@ -320,7 +320,7 @@ static void test_the_showcase_keys(void)
     }
 }
 
-/* port (owner 2026-11-18): make=, model= and country= are read and kept, year= was already; empty when not given, refused when too long */
+/* port (2026-11-18): make=, model= and country= are read and kept, year= was already; empty when not given, refused when too long */
 static void test_the_identity_keys(void)
 {
     ModInfo m;

@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-enum { SETUP_FRAMES = 7, TILE_SRC_W = 152, TILE_SRC_H = 62, TILE_SRC_X = 82 + 51, TILE_SRC_Y = 326 + 3 };   /* a piece of the Mechanical picture (82,326 254x87; its black top 3 rows left out, owner 2026-11-19) in the bank's background, its top middle: the label "MECHANICAL" is baked in its foot */   /* opn1 .. opn7; the panel open is the eighth */
+enum { SETUP_FRAMES = 7, TILE_SRC_W = 152, TILE_SRC_H = 62, TILE_SRC_X = 82 + 51, TILE_SRC_Y = 326 + 3 };   /* a piece of the Mechanical picture (82,326 254x87; its black top 3 rows left out, 2026-11-19) in the bank's background, its top middle: the label "MECHANICAL" is baked in its foot */   /* opn1 .. opn7; the panel open is the eighth */
 
 typedef struct {
     int ok;                                              /* the art was read: else the panel is a flat fill and opens at once */
@@ -21,7 +21,7 @@ typedef struct {
 /* the art from the CD's file (`file`, `size`) for the page palette `pal` (8 bits a channel) with `usable` entries; 1 when it was all there */
 int added_gallery_setup_art(SetupArt *art, const uint8_t *file, size_t size, const uint8_t pal[768], const uint8_t usable[256]);
 
-/* the closed SETUP tile's picture (owner 2026-11-18: the Supra's engine, the Mechanical tile's place in the background of the bank of
+/* the closed SETUP tile's picture (2026-11-18: the Supra's engine, the Mechanical tile's place in the background of the bank of
  * FRONTEND/SHOW/SUPRA.QFS, 254 x 87) scaled to GL_COL_W x GL_COL_H, each pixel the page palette's nearest entry (`usable` as above); 1 when it was there */
 /* the RECORDS tile's picture: the chequered flag of FRONTEND/ART/WINNER.QFS (`file`, `size`), its upper part as RGB at the Video tile's size; 0 when the bank is not that */
 int added_gallery_flag_rgb(uint8_t out[GL_VID_W * GL_VID_H * 3], const uint8_t *file, size_t size);

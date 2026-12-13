@@ -175,7 +175,7 @@ static void showcase_start(CentralRun *r)
     r->st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
 }
 
-/* port (owner 2026-11-17): the showcase's music ended after the pages that leave it playing (an added car's, the Warrior's, the carousel's) */
+/* port (2026-11-17): the showcase's music ended after the pages that leave it playing (an added car's, the Warrior's, the carousel's) */
 static void showcase_music_end(CentralRun *r)
 {
     const ControlCentralOps *o = r->ops;
@@ -195,7 +195,7 @@ static void added_gallery(CentralRun *r)
     if (o->added_gallery(o->ctx, st->player_car, *st->warrior != 0, 0, r->palette, 0) && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {
         o->showcase(o->ctx);   /* the original's showcase ends the music itself */
     } else {
-        showcase_music_end(r);   /* the page leaves it playing (owner 2026-11-17) */
+        showcase_music_end(r);   /* the page leaves it playing (2026-11-17) */
     }
     o->showcase_after(o->ctx);
     if (*st->player_car != car_was) o->car_flags(o->ctx);   /* port: the car's own flags only when the car changed; the SETUP panel's choice stays on the same car */
@@ -213,7 +213,7 @@ static int warrior_lineup(const ControlCentralState *st)
     return restomod(st) && central_edition_of(st) == NULL && st->lost == 0 && st->warrior != NULL && *st->warrior != 0;
 }
 
-/* port (dep59 section 4): the owner's carousel, in Restomod outside a tournament and not lost (an edition in use, or the Warrior to reach), with
+/* port (dep59 section 4): our carousel, in Restomod outside a tournament and not lost (an edition in use, or the Warrior to reach), with
  * both pages' ops */
 static int carousel_on(const ControlCentralState *st, const ControlCentralOps *o)
 {
@@ -224,20 +224,20 @@ static int rival_allowed(const ControlCentralState *st, int16_t car);
 
 /* one carousel over the edition's lineup from the player's car: an original's showcase, which leaves on Next / Previous; an added car's
  * page or the Warrior's, which go round those pages themselves and hand back on an original; the next car in the edition's order after a
- * showcase. The car shown when Done is taken is the player's. `rival`: the opponent card's pages (owner, Warrior bugs): the same pages
+ * showcase. The car shown when Done is taken is the player's. `rival`: the opponent card's pages (Warrior bugs): the same pages
  * without the SETUP tile, which is the player's car's; the caller has put the rival in the player's car for them */
 static void carousel_pages(CentralRun *r, int rival)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
     /* the rival's round leaves the Warrior out when the rival cannot be the Warrior (the Warrior Rival Car switch Off, a single race): Done there would
-     * put the old rival back, so Next would step onto a car that is not kept (owner 2026-12-05). One opened on the Warrior keeps it, to step from */
+     * put the old rival back, so Next would step onto a car that is not kept (2026-12-05). One opened on the Warrior keeps it, to step from */
     const int warrior = st->warrior != NULL && *st->warrior != 0 && (!rival || rival_allowed(st, 11) || *st->player_car == 11);
     int16_t *const car = st->player_car;
     CarList l;
     car_list_build(&l, central_edition_of(st), warrior);
     showcase_start(r);
-    int entry = 0;   /* the step each page is entered by: its Next / Previous lit (owner 2026-11-17) */
+    int entry = 0;   /* the step each page is entered by: its Next / Previous lit (2026-11-17) */
     for (;;) {
         if (has_page(*car)) {
             entry = o->added_gallery(o->ctx, car, warrior, rival, r->palette, entry);
@@ -248,7 +248,7 @@ static void carousel_pages(CentralRun *r, int rival)
         if (entry == 0) break;
         *car = car_list_step_gallery(&l, *car, entry);
     }
-    showcase_music_end(r);   /* the pages leave the showcase's music playing from one to the next: it ends once, here (owner 2026-11-17) */
+    showcase_music_end(r);   /* the pages leave the showcase's music playing from one to the next: it ends once, here (2026-11-17) */
     o->showcase_after(o->ctx);
 }
 
@@ -348,7 +348,7 @@ static void car_item(CentralRun *r)
     }
 }
 
-/* port (owner 2026-11-18): the track pages are one loop over the CD's tracks and the added ones: the track screen (the CD's) and an added
+/* port (2026-11-18): the track pages are one loop over the CD's tracks and the added ones: the track screen (the CD's) and an added
  * track's page each leave on Next / Previous when the step lands on the other kind, and this opens the other's page */
 static void track_pages(CentralRun *r)
 {

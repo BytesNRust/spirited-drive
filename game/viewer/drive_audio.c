@@ -796,7 +796,7 @@ void drive_audio_music_play(const char *name)
 {
     if (name != music_asked) snprintf(music_asked, sizeof music_asked, "%s", name);
     port_log("mark:music play=%s\n", name), lock(), music_lost_told = 0, race_music_play(&music_ops, &music, name), unlock();
-    /* port (diagnostic): what could leave this one unheard (the owner's menu music, 2026-11-30) */
+    /* port (diagnostic): what could leave this one unheard (our menu music, 2026-11-30) */
     port_log("music: asked with setting=%d volume=%d sound=%d open=%d\n", (int)music.setting, (int)music.volume, (int)music.sound_on, (int)music.open);
 }
 /* the track asked for while there was no device (its play did nothing then), now that there is one */
@@ -807,7 +807,7 @@ static void music_late_start(void)
     drive_audio_music_play(music_asked);
 }
 void drive_audio_music_fill(void) { lock(), race_music_fill(&music_ops, &music), unlock(); }
-/* port (diagnostic): the music went quiet with no call that stops it (the owner's menus, 2026-11-13, not seen headless): logged once a play,
+/* port (diagnostic): the music went quiet with no call that stops it (our menus, 2026-11-13, not seen headless): logged once a play,
  * with the stream's state, its channel and the bytes queued, so the next log shows what took it */
 static void music_lost_check(void)
 {

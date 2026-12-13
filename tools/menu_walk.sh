@@ -170,7 +170,7 @@ else
 fi
 case $target in
 game-mode)    script="$to_game_mode${KEYS:+,$KEYS}"; final=game_mode; tail=${TAIL:-3} ;;
-content)      export TNFS_CONTENT_DOOR=1   # Game Mode hides Manage content (owner 2026-11-25); the tests' door puts the row back (a binary from before ignores it)
+content)      export TNFS_CONTENT_DOOR=1   # Game Mode hides Manage content (2026-11-25); the tests' door puts the row back (a binary from before ignores it)
                old_row=",1500:CLICK:320:383"; grep -aq TNFS_CONTENT_DOOR "$bin" && old_row=""   # a binary with the door has the reordered Game Mode: the second click would come after the screen's mark, and its WAIT miss it
                script="$to_game_mode,$(click 320 315)$old_row,${KEYS:+2500:MOUSE:560:420,$KEYS}${KEYS:-$(wait_for content)}"; final=content; PROFILE=${PROFILE:-restomod} ;;   # ROW[MANAGE]: y 315 in the reordered Game Mode, y 383 in the one before (menu_compare walks both; the click that misses lands on the selector or on nothing)
 central)      script="$to_central${KEYS:+,$KEYS}"; final=central; tail=${TAIL:-3} ;;

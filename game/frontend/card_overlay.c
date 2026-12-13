@@ -1,4 +1,4 @@
-/* port (owner 2026-12-06): see card_overlay.h. */
+/* port (2026-12-06): see card_overlay.h. */
 #include "game/frontend/card_overlay.h"
 
 #include "game/sys/palette.h"

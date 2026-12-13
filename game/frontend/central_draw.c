@@ -127,13 +127,13 @@ static uint8_t *moon_named(CentralRun *r, const uint8_t *moon)
 
 /* the card's top corners, the yellow 7 px in from the picture's edges on all three sides (the picture is 341..548 x 255..; the
  * small text's first column falls a pixel right of x, its last 5 px left of the given right end, its top 7 px under y) */
-/* port (owner 2026-12-06): Customize Spirited Drive's Card badges switch: the track card's words, the car card's badges and, with them, the whole redesign of the cards (off: the cards as Stock has them) */
+/* port (2026-12-06): Customize Spirited Drive's Card badges switch: the track card's words, the car card's badges and, with them, the whole redesign of the cards (off: the cards as Stock has them) */
 static int badges_on(const CentralRun *r)
 {
     return r->ops->card_badges == NULL || r->ops->card_badges(r->ops->ctx) != 0;
 }
 
-/* port (owner 2026-12-06): Restomod's player and track cards have the badges' gradient strip painted into the picture just drawn, in this same
+/* port (2026-12-06): Restomod's player and track cards have the badges' gradient strip painted into the picture just drawn, in this same
  * call, before anything flips: a card never shows without it, a frame early or late. Returns the row the strip ends on, where the badges stand. */
 static int overlay(CentralRun *r, int x, int y, int w, int h, int kind, int id)
 {
@@ -259,7 +259,7 @@ static void car_card(CentralRun *r)
     r->ops->blit(r->ops->ctx, shape(r, ART_CAR, "0000"));
 }
 
-/* port (owner 2026-12-05): Restomod's player card's badges, inside its top left corner (the card is 309x166 at 21,114), the way the track card's are */
+/* port (2026-12-05): Restomod's player card's badges, inside its top left corner (the card is 309x166 at 21,114), the way the track card's are */
 void central_car_art(CentralRun *r)
 {
     enum { X = 21, Y = 114, W = 309, H = 166, MARKS_LEFT = X + CARD_MARK_GAP, MARKS_RIGHT = X + W - 1 - CARD_MARK_GAP };

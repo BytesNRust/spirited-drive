@@ -18,8 +18,8 @@ static void let_go(const GalleryRunOps *o)
     }
 }
 
-/* port (owner 2026-11-17): the item under the pointer lit, as the showcase lights its own, each frame the pointer moves (a box the page does
- * not visit, a fixed page's or Color while it is off, is not); 1 when the item changed. With the SETUP panel open (owner dep83 F4) the pointer
+/* port (2026-11-17): the item under the pointer lit, as the showcase lights its own, each frame the pointer moves (a box the page does
+ * not visit, a fixed page's or Color while it is off, is not); 1 when the item changed. With the SETUP panel open (dep83 F4) the pointer
  * lights the row under it instead, a row that takes a key only, and sounds as a tile lit does; the tiles under the panel light nothing */
 static int follow(const CarPieceCard *c, const GalleryRunOps *o, GalleryState *s, int x, int y)
 {
@@ -54,7 +54,7 @@ static int description(const GalleryRunOps *o, GalleryState *s, GalleryScroll *s
 
 int added_gallery_run(const CarPieceCard *c, GalleryState *s, const GalleryRunOps *o)
 {
-    /* port (owner 2026-11-17): the page comes up as the showcase's does: both pictures cleared and the palette black before it is drawn,
+    /* port (2026-11-17): the page comes up as the showcase's does: both pictures cleared and the palette black before it is drawn,
      * then faded in, so neither the screen before it nor its own colours on that screen ever show for a frame */
     o->clear(o->ctx);
     o->black(o->ctx);
@@ -98,7 +98,7 @@ int added_gallery_run(const CarPieceCard *c, GalleryState *s, const GalleryRunOp
         changed |= description(o, s, &scroll, x, y);
         if (s->item != lit && !s->setup) o->moved(o->ctx);   /* as the CD's page sounds a tile lit */
         lit = s->item;
-        o->music(o->ctx);   /* port (owner 2026-11-17): the showcase's music plays on here, as on the showcase's own pages */
+        o->music(o->ctx);   /* port (2026-11-17): the showcase's music plays on here, as on the showcase's own pages */
         o->wait(o->ctx);
     }
     let_go(o);

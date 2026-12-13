@@ -1,4 +1,4 @@
-// The Studio's shortcuts use the platform's command key (owner test U1): Cmd on macOS, Ctrl elsewhere. The menus name that key (editor/shortcut_keys.c), and
+// The Studio's shortcuts use the platform's command key (our test U1): Cmd on macOS, Ctrl elsewhere. The menus name that key (editor/shortcut_keys.c), and
 // Dear ImGui, which the shortcuts go through, takes the same key: on a Mac the backend's Cmd arrives as ImGuiMod_Ctrl (io.ConfigMacOSXBehaviors swaps
 // them), so ImGuiMod_Ctrl | Z is Cmd+Z there and Ctrl+Z elsewhere. No window: a context fed the key events the SDL backend sends.
 #include "shortcut_keys.h"
@@ -102,7 +102,7 @@ static CommandKey command_of(bool cmd, bool shift, ImGuiKey key)
     return seen;
 }
 
-// Save, Undo and Redo of both editors: on the command key, never a plain letter (a track's Save was S alone; owner 2026-11-20)
+// Save, Undo and Redo of both editors: on the command key, never a plain letter (a track's Save was S alone; 2026-11-20)
 static void check_command_keys()
 {
     CHECK_EQ_INT(command_of(true, false, ImGuiKey_S), COMMAND_SAVE);

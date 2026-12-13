@@ -1,7 +1,7 @@
-/* port (dep59 section 4, the owner's carousel): the showcase in the carousel (ShowcaseState.leave_step). In the carousel the music is the
+/* port (dep59 section 4, our carousel): the showcase in the carousel (ShowcaseState.leave_step). In the carousel the music is the
  * carousel's: a page leaves it playing (Next, Previous or Done) and the carousel ends it once; the original's screen (no carousel) ends
  * it when it is left, as the game's. A page entered by a step starts on that step's item, Next or Previous, so the player keeps paging
- * without moving the pointer (owner 2026-11-17); the first entry starts on the video as the game's. Stubbed ops only. */
+ * without moving the pointer (2026-11-17); the first entry starts on the video as the game's. Stubbed ops only. */
 #include "game/frontend/showcase.h"
 #include "game/sys/port_log.h"
 #include "test.h"
@@ -114,7 +114,7 @@ static void test_entry_keeps_the_step(void)
     CHECK(px == 376 && py == 265);
 }
 
-/* owner 2026-11-19: the Video tile's second face on the CD's pages: its right arrow is there from the first time the tile is lit (not only after the
+/* 2026-11-19: the Video tile's second face on the CD's pages: its right arrow is there from the first time the tile is lit (not only after the
  * peek), and the peek, the slide that shows RECORDS once a page, starts about 0.7 s (70 ticks) after the page opens, not 2 s */
 static int total_ticks, first_lit_arrows, peek_at_ticks;
 

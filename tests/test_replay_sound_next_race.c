@@ -1,6 +1,6 @@
 /* A replay silences the race's sound while it is paused or wound (00443768), and leaving it there puts nothing back. The word it
  * sets outlives the race (race_sim.c keeps it), so every later race started its music and played its effects at volume 0 (the
- * owner, 2026-11-30). A race's start leaves the sound as F5 left it: off only when F5 turned it off. */
+ * 2026-11-30). A race's start leaves the sound as F5 left it: off only when F5 turned it off. */
 #include "game/race/race_replay_seek.h"
 #include "game/race/race_sound.h"
 #include "test.h"

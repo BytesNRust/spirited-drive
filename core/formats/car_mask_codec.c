@@ -15,7 +15,7 @@ static int class_of(const uint8_t c[3])
     const int pink = c[0] < c[2] ? c[0] : c[2];   /* the lesser of red and blue: a magenta has both well above green, and near each other */
     if (pink >= MAGENTA_FROM && c[1] * 2 <= pink && abs((int)c[0] - (int)c[2]) <= MAGENTA_APART) return CAR_MASK_BLACK;   /* the PSDs' magenta: a texel painted black */
     if (c[2] > c[0] && c[2] > c[1]) return CAR_MASK_SHINE;
-    if (c[1] > c[0] && c[1] > c[2]) return CAR_MASK_BODY;   /* the owner's convention in the PSDs: green is a body texel that keeps its colour */
+    if (c[1] > c[0] && c[1] > c[2]) return CAR_MASK_BODY;   /* our convention in the PSDs: green is a body texel that keeps its colour */
     const int top = c[0] > c[1] ? (c[0] > c[2] ? c[0] : c[2]) : (c[1] > c[2] ? c[1] : c[2]);
     const int low = c[0] < c[1] ? (c[0] < c[2] ? c[0] : c[2]) : (c[1] < c[2] ? c[1] : c[2]);
     if (top >= MATTE_FROM && top < BODY_UNTIL && top - low <= GREY_SPREAD) return CAR_MASK_BODY;   /* the grey 192 the tools write */

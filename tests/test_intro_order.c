@@ -1,4 +1,4 @@
-/* port: what the game shows first (the owner's order): our boot screen, then EA's movies (ea.tgv, an attract movie, title.tgv) or, with the
+/* port: what the game shows first (our order): our boot screen, then EA's movies (ea.tgv, an attract movie, title.tgv) or, with the
  * movies off, EA's title screen. The boot screen is shown on every path of the intro, so in every profile (Stock, Restored, Restomod: what they
  * change here is only whether the movies play), and only from the intro, which the game reaches after the first run's setup. Without the port's
  * boot op the intro is the exe's. */

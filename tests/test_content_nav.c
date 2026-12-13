@@ -273,7 +273,7 @@ static void test_the_clicks(void)
     CHECK_EQ_INT(a.kind, CONTENT_ACT_EDITION);
     CHECK_EQ_INT(a.arg, 1);
     CHECK_EQ_INT(content_nav_click(&n, &view, 400, CONTENT_SELECTOR_Y + 8).arg, -1);
-    a = content_nav_click(&n, &view, 363, CONTENT_SELECTOR_Y + 8);   /* the back arrow is drawn at x 363, left of the split rule (owner's note 1) */
+    a = content_nav_click(&n, &view, 363, CONTENT_SELECTOR_Y + 8);   /* the back arrow is drawn at x 363, left of the split rule (our note 1) */
     CHECK_EQ_INT(a.kind, CONTENT_ACT_EDITION);
     CHECK_EQ_INT(a.arg, -1);
     CHECK_EQ_INT(content_nav_click(&n, &view, 509, CONTENT_SELECTOR_Y + 8).arg, 1);   /* and the forward one at 509 */

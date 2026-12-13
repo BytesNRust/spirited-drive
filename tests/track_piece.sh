@@ -40,7 +40,7 @@ through() {
 }
 log() { grep -v "^input script" "$work/user/logs/spirited-drive.log" 2>/dev/null; }
 # The races' clock runs eight times faster (TNFS_CLOCK_RATE, the most the game takes): the same steps, an eighth of the wait. Escape comes on the replay's tick REPLAY_TICKS, not after seconds: the ticks replay_sync compares
-# are the ones the owner's 30 s before it gave (2026-11-25), whatever the clock's rate. TNFS_REPLAY_EXIT=1 ends the process at that Escape
+# are the ones our 30 s before it gave (2026-11-25), whatever the clock's rate. TNFS_REPLAY_EXIT=1 ends the process at that Escape
 REPLAY_TICKS=1800
 replay() {   # the replay file $1, the mods folder $2 (none: no --mods): the status; stderr in err, the trace in replay.out
     script="0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=$REPLAY_TICKS:120,300:ESC"

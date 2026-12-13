@@ -1,4 +1,4 @@
-/* The window at rest (owner's complaint 2026-11-23: 10-15 % CPU and fans on an Intel Mac with nothing happening; every frame was drawn and presented through Metal): the main loop asks
+/* The window at rest (our complaint 2026-11-23: 10-15 % CPU and fans on an Intel Mac with nothing happening; every frame was drawn and presented through Metal): the main loop asks
  * idle_draw each turn whether to draw and present. Drawing goes on at the frame rate while something moves: an event in the last IDLE_AFTER seconds, a job running, an animation. At
  * rest the window is drawn again only every IDLE_BEAT seconds (a result that arrived, a cursor that blinks), and the loop waits for an event instead of sleeping a frame. */
 #ifndef TNFS_TRACK_EDITOR_IDLE_H

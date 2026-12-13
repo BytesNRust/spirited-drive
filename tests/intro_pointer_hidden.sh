@@ -1,5 +1,5 @@
 #!/bin/sh
-# The game's own pointer is not on the screen during the intro's movies (owner 2026-11-25: visible over EA's movie with the mouse still): the boot screen drew it again after the intro had hidden it
+# The game's own pointer is not on the screen during the intro's movies (2026-11-25: visible over EA's movie with the mouse still): the boot screen drew it again after the intro had hidden it
 # (pointer_read_buttons draws when the pointer is not where it was last drawn: at the start it is not). The first movie of the intro (ESC on the boot screen starts it) is followed by `mark:pointer=0`.
 # usage: tests/intro_pointer_hidden.sh <tnfs binary> <original/ dir>      Exit 77 (skipped) without the CD's data.
 set -u

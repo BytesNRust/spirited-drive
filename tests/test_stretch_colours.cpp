@@ -1,4 +1,4 @@
-// Colour by's palettes (owner feedback T7): no class is drawn in a warm, saturated colour. Red reads as an error (Limits mode paints what Build refuses
+// Colour by's palettes (our feedback T7): no class is drawn in a warm, saturated colour. Red reads as an error (Limits mode paints what Build refuses
 // red) and yellow or orange as a warning, so a mode's classes use greys, blues, greens, teals and violets only.
 #include "stretch_colours.h"
 #include "test.h"

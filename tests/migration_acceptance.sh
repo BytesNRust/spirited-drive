@@ -1,7 +1,7 @@
 #!/bin/sh
 # The acceptance check of the migration of the original cars (dep100 item 6): three cars (the 911 you drive, the Wagon and the police car, a traffic car with no PBS)
 # are exported by hand from Studio, the way a person does it, and each is compared file by file with its migrated kit. They may differ ONLY in art-source/masks (the PSDs
-# of the owner, which a Studio export does not have); any other difference rejects the migration. build/ and studio/check.ini are left out: a Studio run makes them on opening (the build, and the record of the check
+# of ours, which a Studio export does not have); any other difference rejects the migration. build/ and studio/check.ini are left out: a Studio run makes them on opening (the build, and the record of the check
 # that build runs, with its time), they are disposable.
 # With REPORT the result is added to REPORT's file (MIGRATION-REPORT.md).
 # With MIGRATED_DIR "-" the migration is made first, in a scratch folder, by EXPORTER (car_export_kits; no art folder: no PSDs, so nothing may differ at all).

@@ -1,4 +1,4 @@
-/* port (dep59 showcase, owner 2026-11-18): the RECORDS screen of a car's page (Video's tile on the added car's page, a face of it on the CD's): a table of
+/* port (dep59 showcase, 2026-11-18): the RECORDS screen of a car's page (Video's tile on the added car's page, a face of it on the CD's): a table of
  * every track of the edition with that car's records there, a few to a page (car_records.h gives the figures of each). The screen is a
  * screen of its own, laid out as Best Times is (car_records_screen.h): this file holds the table (its rows, its pages) and how it is drawn. */
 #ifndef TNFS_CAR_RECORDS_VIEW_H
@@ -28,7 +28,7 @@ typedef struct {
     const uint8_t *palette;   /* the page's 768-byte palette: the letters' edges are mixed in it (the screen's own, the video's is black while the page is drawn) */
 } CarRecordsInk;
 
-/* owner point 27: the page's tint is a hue, never a loud colour. The tinted background (RGB, `pixels` of them) is limited to what the car's own page has:
+/* our point 27: the page's tint is a hue, never a loud colour. The tinted background (RGB, `pixels` of them) is limited to what the car's own page has:
  * its brightness (the mean of each pixel's greatest channel) to CAR_RECORDS_V_MAX percent, and each pixel's saturation to CAR_RECORDS_S_MAX percent.
  * The figures are the 512TR's original page (a mean brightness of 60% and a saturation of at most 80% over its background). Less than that is left as it is */
 enum { CAR_RECORDS_V_MAX = 58, CAR_RECORDS_S_MAX = 80 };

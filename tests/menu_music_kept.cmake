@@ -1,7 +1,7 @@
 # usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -P menu_music_kept.cmake
 # The menus' music from Game Mode through the name box to Control Central. The front end's sound bank is freed on the way, and the voices stopped
 # with it must be its own: the remembered effect handles are 0 when no effect played, and handle 0 can be the music's stream (the first handle the
-# driver hands out when the intro movies are off and nothing sounded before the music), so stopping them by handle cut the music (the owner's
+# driver hands out when the intro movies are off and nothing sounded before the music), so stopping them by handle cut the music (our
 # "mark:music lost" as Central opened). The music must still be playing a few seconds into Central.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 # Game Mode's Single, the name box left. The boot screen and the title are each cut by a LEFT pressed only when the next mark has not come 1 s on (ELSE):

@@ -135,7 +135,7 @@ static void check_model(void)
     CHECK_EQ_INT(e.undo_count, 2);
     mask_edit_undo(&e); mask_edit_undo(&e);
     /* a drag: each texel the pointer reaches shows at once, so every call of the stroke that changes a texel raises the version the picture is rebuilt by
-     * (the owner's drag drew nothing until the next click) */
+     * (our drag drew nothing until the next click) */
     mask_edit_stroke_begin(&e);
     unsigned seen = e.version;
     mask_edit_pencil(&e, 0, 2, 1, 224);
@@ -400,7 +400,7 @@ static void check_zoom(void)
     CHECK(mask_edit_zoom_scroll(1400.0f, 400.0f, 8.0f, 4.0f) == 600.0f);   /* and back */
     CHECK(mask_edit_zoom_scroll(0.0f, 400.0f, 4.0f, 2.0f) == 0.0f);   /* never before the drawing's start */
     CHECK(mask_edit_zoom_scroll(10.0f, 400.0f, 0.0f, 2.0f) == 0.0f);   /* no scale: no scroll */
-    /* the wheel: a notch is a step; a trackpad's small deltas a frame add up to one step a whole notch, not one a frame (the owner's two-finger zoom ran away) */
+    /* the wheel: a notch is a step; a trackpad's small deltas a frame add up to one step a whole notch, not one a frame (our two-finger zoom ran away) */
     float acc = 0.0f;
     CHECK_EQ_INT(mask_edit_wheel_steps(&acc, 1.0f), 1);
     CHECK_EQ_INT(mask_edit_wheel_steps(&acc, -1.0f), -1);

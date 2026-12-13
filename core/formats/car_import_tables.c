@@ -1,4 +1,4 @@
-/* The car importer's raw mode (formats/car_import.h; the owner's decision 4): the mesh from mesh_export's OBJ, its tables and its
+/* The car importer's raw mode (formats/car_import.h; our decision 4): the mesh from mesh_export's OBJ, its tables and its
  * lists.tsv, in the mesh's own frame and units. What the OBJ does not carry (flags, references, parts, groups, points, labels,
  * header) comes from the tables; a face of the OBJ is a row of polygons.tsv, in order. An OBJ that is not mesh_export's is the one
  * Blender exported from NAME.blender.obj (dep71): it is turned back on the tables' own NAME.obj first (formats/mesh_blender.h). */

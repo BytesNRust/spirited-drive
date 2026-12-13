@@ -1,5 +1,5 @@
 /* port: the Graphics screen, the port's own: one page over the configuration screens' clean background with no burnt-in
- * text, the game's own letters and its Done/Cancel, the twelve settings in the order the owner named them. Time of day
+ * text, the game's own letters and its Done/Cancel, the twelve settings in the order we named them. Time of day
  * and weather are not here: they are set on the track screen (port.cfg keeps light_time and weather). Not in the original:
  * the original's graphics_menu.c (00423d28) is kept as it is, and no longer on any path of the game -- both Options
  * and the race's pause menu open this screen. In the race (GraphicsPlus.race) the rows the next race reads are shown
@@ -11,7 +11,7 @@
 
 #include "game/frontend/graphics_menu.h"
 
-/* the twelve settings, in the owner's order, then the two buttons. DONE restarts from SETTINGS, as graphics_plus.h's
+/* the twelve settings, in our order, then the two buttons. DONE restarts from SETTINGS, as graphics_plus.h's
  * ROW_DONE does: without it the two buttons would start one row after the settings' count. A row's number is also its
  * place in the labels' table. LIGHT is "Light effects": light_effects and car_soft_shadow together. */
 enum { GRAPHICS_OWN_PERSPECTIVE, GRAPHICS_OWN_FILTER, GRAPHICS_OWN_VIEW, GRAPHICS_OWN_FOG, GRAPHICS_OWN_LIGHT,

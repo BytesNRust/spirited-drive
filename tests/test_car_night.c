@@ -81,7 +81,7 @@ static void test_reverse_by_day(void)
     CHECK(car_night_lamp_state(&s) == (LAMP_DAY | LAMP_REVERSING));
 }
 
-/* L1 (the owner's test): by day the brake lights light as in the race (car_lights.c writes the car's lamp entry with the lit row in any light), the head and position
+/* L1 (our test): by day the brake lights light as in the race (car_lights.c writes the car's lamp entry with the lit row in any light), the head and position
  * lights do not */
 static void test_brake_by_day(void)
 {

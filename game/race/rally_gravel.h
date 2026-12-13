@@ -29,7 +29,7 @@ int rally_gravel_kind(int dust, int variant_r, int lunar, int enabled, int snow)
 int32_t rally_gravel_level(int kind, int32_t level);
 
 /* The shoulder's scrape (the road noise's off-road branch) in a rally with the switch: the exe's level is 0x14 + twice the speed in metres a second, which
- * at a crawl is faint (24 of 127 at 2 m/s) and the owner could not hear it. A car that rolls gets RALLY_SHOULDER_FLOOR at least, in full from 3 m/s and in proportion below (a standing one none); a standing
+ * at a crawl is faint (24 of 127 at 2 m/s) and we could not hear it. A car that rolls gets RALLY_SHOULDER_FLOOR at least, in full from 3 m/s and in proportion below (a standing one none); a standing
  * one and a fast one keep the exe's level; RALLY_GRAVEL_OFF too. `speed` as car->speed (16.16). */
 enum { RALLY_SHOULDER_FLOOR = 0x70 };
 int32_t rally_gravel_shoulder_level(int kind, int32_t level, int32_t speed);

@@ -1,5 +1,5 @@
 /* The tyres' sound without a recording. 004c5f98 / 004c5f9c, which replace the tyre sound when not negative, are -1 in the exe's data; the port left them 0, and only a replay's
- * restore (the recorder's, at a race's first tick) set -1. A link race records nothing, so its tyres never sounded, host and guest alike (the owner, 2026-12-01).
+ * restore (the recorder's, at a race's first tick) set -1. A link race records nothing, so its tyres never sounded, host and guest alike (2026-12-01).
  *   test_race_tyre_sound SIMDATA_DIR */
 #include "formats/tri.h"
 #include "game/race/car_body.h"

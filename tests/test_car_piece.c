@@ -29,7 +29,7 @@ static void test_words(void)
     CHECK_EQ_INT(car_piece_model_of_word(""), -1);
     CHECK_EQ_INT(car_piece_model_of_word(NULL), -1);
     CHECK(car_piece_word_of_model(8) == NULL && car_piece_word_of_model(-1) == NULL);
-    /* the owner (2026-11-19): sound_from may also be "traffic", race model 11 (the traffic car's sound bank); no other key takes it */
+    /* (2026-11-19): sound_from may also be "traffic", race model 11 (the traffic car's sound bank); no other key takes it */
     for (int i = 0; i < 8; i++) {
         CHECK_EQ_INT(car_piece_sound_model_of_word(WORDS[i]), i);
         CHECK(car_piece_sound_word_of_model(i) != NULL && strcmp(car_piece_sound_word_of_model(i), WORDS[i]) == 0);
