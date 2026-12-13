@@ -32,6 +32,12 @@ const char *car_piece_word_of_model(int model);
 int car_piece_sound_model_of_word(const char *word);
 /* the word of a sound model: 0..7 as car_piece_word_of_model, 11 "warrior" (never "traffic": that one is only read), NULL for any other (8..10 are the exe's copies of the RX7 and the 911) */
 const char *car_piece_sound_word_of_model(int model);
+/* port (piece 2): a piece's own engine, both optional: the loop under load and the one off it (which needs the first; without it the first
+ * plays both). engine_wav.h says what they may be; sound_from stays, for the car's other sounds */
+#define CAR_PIECE_ENGINE_WAV "engine.wav"
+#define CAR_PIECE_ENGINE_OFF_WAV "engine_off.wav"
+/* 1 when `rel` is one of those two, by its name in lower case as the game reads it */
+int car_piece_engine_wav(const char *rel);
 /* port (dep78): 1 when `key` (mod.ini's abs= or traction=) is "", "yes" or "no" */
 int car_piece_assist_key_ok(const char *key);
 /* port (dep78): whether the car has the assist at `offset` of its PBS (CAR_PIECE_PBS_ABS, _TRACTION): `key`'s yes or no when given, else

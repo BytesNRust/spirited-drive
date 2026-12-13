@@ -1,5 +1,7 @@
 /* See car_piece.h. */
 #include "formats/car_piece.h"
+
+#include "formats/engine_wav.h"
 #include "formats/car_ai.h"
 
 #include "formats/mod_ini.h"
@@ -474,6 +476,28 @@ static void skins_ok(const FileSet *files, const SetFile *cfm, Report *r)
     free(unpacked);
 }
 
+int car_piece_engine_wav(const char *rel)
+{
+    return strcmp(rel, CAR_PIECE_ENGINE_WAV) == 0 || strcmp(rel, CAR_PIECE_ENGINE_OFF_WAV) == 0;
+}
+
+/* PIECE.SOUND: the piece's engine loops, those it has */
+static void engine_ok(const FileSet *files, Report *r)
+{
+    static const char *const NAMES[2] = { CAR_PIECE_ENGINE_WAV, CAR_PIECE_ENGINE_OFF_WAV };
+    const SetFile *wav[2];
+    for (int i = 0; i < 2; i++) {
+        wav[i] = fileset_find(files, NAMES[i]);
+        if (wav[i] == NULL) continue;
+        WavInfo info;
+        uint8_t *pcm = NULL;
+        const char *why = engine_wav_read(wav[i]->data, wav[i]->size, &info, &pcm);
+        if (why != NULL) report_add(r, "PIECE.SOUND", i, "%s: %s", NAMES[i], why);
+        free(pcm);
+    }
+    if (wav[1] != NULL && wav[0] == NULL) report_add(r, "PIECE.SOUND", 1, "%s needs %s", NAMES[1], NAMES[0]);
+}
+
 int car_piece_assist_key_ok(const char *key)
 {
     return key[0] == '\0' || strcmp(key, "yes") == 0 || strcmp(key, "no") == 0;
@@ -524,6 +548,7 @@ int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
     picture_ok(files, "rival.png", CAR_PIECE_RIVAL_W, CAR_PIECE_RIVAL_H, 0, "PIECE.PICTURE", r);
     picture_ok(files, "gallery.png", CAR_PIECE_GALLERY_W, CAR_PIECE_GALLERY_H, 0, "PIECE.PICTURE", r);
     photos_ok(card, files, r);
+    engine_ok(files, r);
     skins_ok(files, found[0] ? find_any_case(files, paths[0]) : NULL, r);
     return report_fatal_count(r) == fatal_before;
 }

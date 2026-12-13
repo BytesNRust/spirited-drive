@@ -113,7 +113,7 @@ typedef struct {
     int mode;              /* --mode: 1 + the profile (port_profile.h), 0 not given; this run alone */
     const char *edition;   /* --edition ID: Restomod with this edition, this run alone */
     int check_no_cd;         /* --check-mod --no-cd: against the table of the CD's files, for the catalogue's intake */
-    const char *engine_sound, *wav;   /* --engine-sound WORD --wav OUT.wav (engine_audition.h) */
+    const char *engine_sound, *engine_own, *wav;   /* --engine-sound WORD [--engine-own DIR] --wav OUT.wav (engine_audition.h) */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
@@ -123,7 +123,7 @@ typedef struct {
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
               "       %s [--data DIR] --movie FILE.TGV\n" \
               "       %s [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
-              "       %s [--data DIR] --engine-sound WORD --wav OUT.wav\n" \
+              "       %s [--data DIR] --engine-sound WORD [--engine-own DIR] --wav OUT.wav\n" \
               "       %s --update-check | --help\n"
 #define USAGE_NAMES(program) program, program, program, program, program, program, program, program
 
@@ -137,7 +137,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -172,6 +172,8 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->check_mod = argv[++i];
         } else if (strcmp(argv[i], "--engine-sound") == 0 && has_value) {
             opt->engine_sound = argv[++i];
+        } else if (strcmp(argv[i], "--engine-own") == 0 && has_value) {
+            opt->engine_own = argv[++i];
         } else if (strcmp(argv[i], "--wav") == 0 && has_value) {
             opt->wav = argv[++i];
         } else if (strcmp(argv[i], "--uninstall") == 0 && has_value) {
@@ -610,7 +612,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "no game data: give --data DIR\n");
             return EXIT_FAILURE;
         }
-        return engine_audition_run(cd, opt.engine_sound, opt.wav);
+        return engine_audition_run(cd, opt.engine_sound, opt.engine_own, opt.wav);
     }
     if (opt.edition != NULL && !edition_is_there(opt.edition)) return EXIT_FAILURE;   /* before any data is read or asked for */
     {   /* port: the pictures made from the CD's art are kept in <user folder>/cache/ (art_cache.h) */

@@ -149,6 +149,9 @@ typedef struct {
     /* 004acd66 (_Buffeting, cdecl level): the controls buffeted (0043d120
      * gives 0x50); NULL for none. */
     void (*buffeting)(void *user, int32_t level);
+    /* port (piece 2): the player's and the rival's cars (numbers), their engine banks just loaded and no voice started yet: an added car
+     * that brings its own engine loops takes them (drive_audio.c); NULL for none */
+    void (*engine_own)(void *user, int32_t car, int32_t rival);
 } RaceSounds;
 
 /* 0050a4cc + 8 * channel: the voice a sound channel plays and its sound. */

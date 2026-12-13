@@ -115,3 +115,22 @@ int32_t sound_bank_unregister(SoundDriver *d, int32_t slot)
     d->banks[slot] = NULL;
     return 0;
 }
+
+const SoundBank *sound_bank_own_loop(SoundDriver *d, int32_t number, const uint8_t *pcm, const WavInfo *info)
+{
+    if (number < 0 || number >= SOUND_BANK_SOUNDS || d->registry[number] == NULL) return NULL;
+    for (int slot = 0; slot < SOUND_BANK_SLOTS; slot++) {
+        const SoundBank *bank = d->banks[slot];
+        if (bank == NULL || d->registry[number] != &bank->sound[number]) continue;
+        SoundSample *s = d->registry[number]->sample;
+        s->rate = info->rate;
+        s->sample_size = info->bits == 16 ? SAMPLE_WIDE : 1;
+        s->channels = (uint8_t)info->channels;
+        s->compression = 0;
+        s->frames = s->loop_frames = (uint32_t)info->frames;
+        s->loop_start = 0;
+        s->data = pcm;
+        return bank;
+    }
+    return NULL;
+}

@@ -3,6 +3,7 @@
  * (PIECE.MODEL_NAME and the race car's CFM.REQUIRED_NAME), the indexes the polygons hold (PIECE.MODEL_INDEX), the polygons no group
  * draws (PIECE.MODEL_GROUPS, a warning) and a PDN body that does not match the model (PIECE.BODY_SIZE, a warning). */
 #include "formats/car_piece.h"
+#include "formats/wav.h"
 #include "formats/chunk.h"
 #include "formats/mesh.h"
 #include "formats/mod_ini.h"
@@ -189,6 +190,44 @@ static void minus_points(uint8_t *rec) { le32_put(rec + CAR_PIECE_PBS_TORQUE_POI
 static void unsealed(uint8_t *rec) { rec[0x100] ^= 0x5a; }
 
 static const char *const CFM = "SIMDATA/CARFAMS/TESTCAR.CFM", *const PDN = "SIMDATA/CARFAMS/TESTCAR.PDN", *const PBS = "SIMDATA/CARSPECS/TESTCAR.PBS";
+
+/* a WAV of `frames` silent frames at 8000 Hz into `set` under `name`; `junk`: bytes that are no WAV */
+static void add_wav(FileSet *set, const char *name, size_t frames, int junk)
+{
+    uint8_t *pcm = calloc(frames, 1), *wav = NULL;
+    size_t len = 0;
+    const WavInfo info = { 8000, 8, 1, frames };
+    CHECK_EQ_INT(wav_write(pcm, &info, &wav, &len), WAV_OK);
+    free(pcm);
+    if (junk) memcpy(wav, "junk", 4);
+    if (!fileset_add_owned(set, name, wav, len)) free(wav);
+}
+
+/* port (piece 2): a piece's own engine, engine.wav under load and engine_off.wav off it */
+static void test_engine_wavs(void)
+{
+    static const struct { const char *on, *off; size_t on_frames, off_frames; int on_junk, off_junk; const char *finding; } CASES[] = {
+        { "engine.wav", NULL, 800, 0, 0, 0, NULL },
+        { "engine.wav", "engine_off.wav", 800, 800, 0, 0, NULL },
+        { NULL, "engine_off.wav", 0, 800, 0, 0, "engine_off.wav needs engine.wav" },
+        { "engine.wav", NULL, 399, 0, 0, 0, "engine.wav: it is shorter" },
+        { "engine.wav", "engine_off.wav", 800, 800, 0, 1, "engine_off.wav: not a RIFF/WAVE" },
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        FileSet set;
+        if (!piece(&set, CFM, PDN, PBS, NULL)) return;
+        if (CASES[i].on != NULL) add_wav(&set, CASES[i].on, CASES[i].on_frames, CASES[i].on_junk);
+        if (CASES[i].off != NULL) add_wav(&set, CASES[i].off, CASES[i].off_frames, CASES[i].off_junk);
+        Report r;
+        report_init(&r);
+        const ModInfo m = card(GOOD);
+        CHECK_EQ_INT(car_piece_check(&m, &set, &r), CASES[i].finding == NULL);
+        if (CASES[i].finding != NULL && !has(&r, "PIECE.SOUND", CASES[i].finding)) fprintf(stderr, "engine case %zu: no PIECE.SOUND naming %s\n", i, CASES[i].finding);
+        CHECK(CASES[i].finding == NULL ? r.count == 0 : has(&r, "PIECE.SOUND", CASES[i].finding));
+        report_free(&r);
+        fileset_free(&set);
+    }
+}
 
 static void test_the_check(void)
 {
@@ -550,6 +589,7 @@ int main(void)
     test_stems();
     test_paths();
     test_the_check();
+    test_engine_wavs();
     test_the_model();
     test_the_pictures();
     test_the_photos();

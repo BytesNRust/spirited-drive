@@ -52,7 +52,7 @@ static void take_exact(FileSet *set, const char *dir, const char *rel)
     const int there = data_path_file_size(path, &size);
     if (there == 0) return;
     if (there < 0 || size > CAR_PIECE_PICTURE_BYTES_MAX) {
-        port_log("car piece: %s is not a picture's file of up to %d MB\n", path, CAR_PIECE_PICTURE_BYTES_MAX >> 20);
+        port_log("car piece: %s is not a file of up to %d MB\n", path, CAR_PIECE_PICTURE_BYTES_MAX >> 20);
         fileset_add(set, rel, (const uint8_t *)"", 0);
         return;
     }
@@ -191,6 +191,8 @@ static int read_piece(const char *dir, ModInfo *card, CarPiece *out, char *why, 
         for (int i = 0; i < CAR_PIECE_FILES; i++) take_file(&set, dir, paths[i]);
     }
     take_pictures(&set, dir, card);
+    take_exact(&set, dir, CAR_PIECE_ENGINE_WAV);       /* port (piece 2): its own engine loops, checked with the rest */
+    take_exact(&set, dir, CAR_PIECE_ENGINE_OFF_WAV);
     Report r;
     report_init(&r);
     int ok = car_piece_check(card, &set, &r);

@@ -429,6 +429,37 @@ static void test_photos_at_load(void)
     car_registry_clear();
 }
 
+/* piece 2: a mono 16-bit 22050 Hz WAV of `frames` frames, `name` in `dir` */
+static void write_wav(const char *dir, const char *name, uint32_t frames)
+{
+    const uint32_t data = frames * 2, rate = 22050;
+    uint8_t h[45] = "RIFF....WAVEfmt \x10\0\0\0\x01\0\x01\0........\x02\0\x10\0data....";
+    const uint32_t at[4] = { 4, 24, 28, 40 }, v[4] = { 36 + data, rate, rate * 2, data };
+    for (int i = 0; i < 4; i++)
+        for (int k = 0; k < 4; k++) h[at[i] + k] = (uint8_t)(v[i] >> (8 * k));
+    char path[1200];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return;
+    fwrite(h, 1, 44, f);
+    for (uint32_t i = 0; i < frames; i++) fputc(0, f), fputc(i % 100 < 50 ? 0x20 : 0xe0, f);
+    fclose(f);
+}
+
+/* piece 2: the piece's engine loops are checked as it loads */
+static void test_engine_at_load(void)
+{
+    char d[400];
+    CHECK(piece("engine", "engine-car", "ENGCAR", FROM, "", d));
+    write_wav(d, "engine_off.wav", 4000);
+    car_registry_clear();
+    CHECK_EQ_INT(load1(d, 1), 0);   /* off the throttle without the one under load */
+    write_wav(d, "engine.wav", 4000);
+    CHECK_EQ_INT(load1(d, 1), 1);
+    write_text(d, "engine.wav", "not a wav");
+    CHECK_EQ_INT(load1(d, 1), 0);
+}
+
 int main(void)
 {
     char probe[600];
@@ -452,6 +483,7 @@ int main(void)
     test_the_card();
     test_pictures_at_load();
     test_photos_at_load();
+    test_engine_at_load();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
