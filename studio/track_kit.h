@@ -13,9 +13,13 @@
 #include "formats/exchange.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 /* track build, without the talk. 0 with `err` filled on failure. */
 int track_kit_build_dir(const char *kit, ExchangeError *err);
+
+/* The TRI the build makes of stage `stage`'s road tables, for the caller to free. 0 with `err` filled. */
+int track_kit_road(const char *kit, int stage, uint8_t **tri, size_t *size, ExchangeError *err);
 
 /* argv[0] is "track", argv[1] "kit" or "build". 0 with `err` filled on failure. */
 int track_kit_command(int argc, char **argv, ExchangeError *err);

@@ -6,6 +6,8 @@
 #include "imgui.h"
 #include "ui_probe.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -79,6 +81,83 @@ void import_card(App *a)
     ui_probe("import_card");
 }
 
+const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255);
+
+// the view that shows the whole stage, with a margin
+void fit_plan(View *v, const KitPlan &p, int width, int height)
+{
+    double x0 = p.centre[0].x, x1 = x0, z0 = p.centre[0].z, z1 = z0;
+    for (int i = 0; i < p.nodes; ++i) {
+        for (const KitPlanPoint &q : { p.left[i], p.right[i] }) {
+            x0 = std::min(x0, q.x), x1 = std::max(x1, q.x), z0 = std::min(z0, q.z), z1 = std::max(z1, q.z);
+        }
+    }
+    v->cx = (x0 + x1) / 2, v->cz = (z0 + z1) / 2;
+    v->scale = std::min((width - 2 * VIEW_MARGIN) / std::max(x1 - x0, (double)VIEW_MIN_SPAN), (height - 2 * VIEW_MARGIN) / std::max(z1 - z0, (double)VIEW_MIN_SPAN));
+    v->scale = std::min(std::max(v->scale, (double)VIEW_SCALE_MIN), (double)VIEW_SCALE_MAX);
+}
+
+void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitPlanPoint *points, int count, bool closed, ImU32 colour, float width)
+{
+    static ImVec2 screen[TRI_NODE_CAPACITY];
+    for (int i = 0; i < count; ++i) {
+        double x, y;
+        view_to_screen(&v, points[i].x, points[i].z, &x, &y);
+        screen[i] = ImVec2(origin.x + (float)x, origin.y + (float)y);
+    }
+    list->AddPolyline(screen, count, colour, closed ? ImDrawFlags_Closed : ImDrawFlags_None, width);
+}
+
+// the stage's road from its nodes, the terrain's outline and the scenery: read only, drag to move, wheel to zoom
+void plan_view(App *a)
+{
+    const int stages = kit_art_stages(a->dir);
+    if (a->kit_plan == NULL) app_kit_plan_show(a, 1);
+    for (int i = 1; stages > 1 && i <= stages; ++i) {
+        char label[24], probe[32];
+        std::snprintf(label, sizeof label, "Stage %d", i);
+        std::snprintf(probe, sizeof probe, "kit_plan_stage%d", i);
+        if (i > 1) ImGui::SameLine();
+        if (ImGui::RadioButton(label, a->kit_plan != NULL && a->kit_plan->stage == i)) app_kit_plan_show(a, i);
+        ui_probe(probe);
+    }
+    const KitPlan *p = a->kit_plan;
+    if (p == NULL || p->nodes == 0) {
+        ImGui::TextDisabled("The road of this stage cannot be shown: the status bar says why.");
+        return;
+    }
+    const ImVec2 size = ImGui::GetContentRegionAvail(), origin = ImGui::GetCursorScreenPos();
+    if (size.x < 1 || size.y < 1) return;
+    View &v = a->kit_view;
+    ImGui::InvisibleButton("kit_plan", size);
+    ui_probe("kit_plan");
+    v.width = (int)size.x, v.height = (int)size.y;
+    if (v.scale <= 0) fit_plan(&v, *p, v.width, v.height);
+    const ImGuiIO &io = ImGui::GetIO();
+    if (ImGui::IsItemActive()) v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale;
+    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
+    if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
+        v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)VIEW_SCALE_MIN), (double)VIEW_SCALE_MAX);
+    ImDrawList *list = ImGui::GetWindowDrawList();
+    const ImVec2 end(origin.x + size.x, origin.y + size.y);
+    list->PushClipRect(origin, end, true);
+    list->AddRectFilled(origin, end, PLAN_BACKGROUND);
+    const float half = std::min(std::max((float)v.scale * 1.5f, 1.0f), 3.0f);   // a mark is small when the whole stage is in view: the road stays readable
+    for (int i = 0; i < p->marks; ++i) {
+        double x, y;
+        view_to_screen(&v, p->mark[i].x, p->mark[i].z, &x, &y);
+        const ImVec2 at(origin.x + (float)x, origin.y + (float)y);
+        list->AddRectFilled(ImVec2(at.x - half, at.y - half), ImVec2(at.x + half, at.y + half), PLAN_SCENERY);
+    }
+    plan_line(list, v, origin, p->left, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
+    plan_line(list, v, origin, p->right, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
+    plan_line(list, v, origin, p->centre, p->nodes, p->circuit != 0, PLAN_ROAD, 2);
+    char text[96];
+    std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Read only.", p->nodes, p->marks);
+    list->AddText(ImVec2(origin.x + 8, origin.y + 8), PLAN_EDGE, text);
+    list->PopClipRect();
+}
+
 }   // namespace
 
 void kit_panel(App *a)
@@ -100,6 +179,8 @@ void kit_panel(App *a)
                     "programs, then Drive or Deliver > Zip.");
         ImGui::TextDisabled("%s", a->dir);
         ui_probe("kit_card");
+        ImGui::Separator();
+        plan_view(a);
     }
     ImGui::End();
 }

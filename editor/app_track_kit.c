@@ -132,11 +132,25 @@ int app_kit_build(App *a)
         snprintf(a->status, sizeof a->status, "build refused: %s", err.message);
         return 0;
     }
+    if (a->kit_plan != NULL && a->kit_plan->nodes > 0) {   /* the road's tables may have been changed outside: read again, the view as it was */
+        char why[APP_MSG] = "";
+        kit_plan_load(a->dir, a->kit_plan->stage, a->kit_plan, why, sizeof why);
+    }
     if (!read_card(a, a->dir)) return 0;   /* the card the build took, should it have been edited outside since the open */
     snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
     app_drive_refresh(a);
     return 1;
+}
+
+int app_kit_plan_show(App *a, int stage)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL && (a->kit_plan = calloc(1, sizeof *a->kit_plan)) == NULL) return 0;
+    const int ok = kit_plan_load(a->dir, stage, a->kit_plan, why, sizeof why);
+    a->kit_view.scale = 0;   /* the window fits it when it draws */
+    if (!ok) snprintf(a->status, sizeof a->status, "plan: %s", why);
+    return ok;
 }
 
 int app_kit_art_show(App *a, int stage, int part)
