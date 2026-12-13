@@ -42,6 +42,7 @@ void light_compare_panel(App *a, const ImTextureID photos[LIGHT_COMPARE_SLOTS]);
 void light_photo_panel(App *a, ImTextureID photo);
 // an original track's masks (track_masks_panel.cpp): the rows and the picked mask over its texture (a texture of a->tmask_rgba, 0 for none)
 extern const char *const PANEL_TRACK_MASKS;
+extern const char *const PANEL_KIT;
 void track_masks_panel(App *a, ImTextureID picture);
 void light_shortcuts(App *a);   // Cmd+S saves the light file
 
@@ -52,6 +53,7 @@ void settings_popup(App *a);   // File > Settings: the game, the workspace and t
 void first_run_row(App *a);   // the main menu's first-start question: where the TNFS CD's files are, until answered
 void tweak_panel(App *a);   // the Tweak window of an original car or track: its folder, its files against the game repo, Check, Apply to game repo...
 void car_panel(App *a);
+void kit_panel(App *a);   // the Card of a whole track
 void car_shortcuts(App *a);   // Cmd+S, Cmd+Z, Cmd+Shift+Z / Cmd+Y on a Mac; Ctrl elsewhere (command_keys.h)
 void masks_panel(App *a, ImTextureID picture);   // Masks: the changes, Convert PSD, a row for each texture with its mask's state, and the picked mask over its texture (a texture of mask_edit_compose, 0 for none)
 void race_panel(App *a, ImTextureID photo, ImTextureID sheet);   // Test in race and Race photo, the picture (a texture, 0 for none) and the game's log

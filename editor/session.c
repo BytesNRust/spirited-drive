@@ -1,4 +1,5 @@
 #include "session.h"
+#include "track_kit_project.h"
 
 #include "car_project.h"
 
@@ -117,5 +118,5 @@ int installed_mod_of(const char *dir, const char *workspace, char *id, size_t id
 
 int recent_present(const char *dir, int kind)
 {
-    return kind == RECENT_CAR ? car_project_present(dir) : recent_is_project(dir);
+    return kind == RECENT_CAR ? car_project_present(dir) : recent_is_project(dir) || track_kit_present(dir);
 }

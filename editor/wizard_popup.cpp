@@ -44,13 +44,23 @@ void originals_tab(App *a)
 {
     Wizard *w = &a->wizard;
     char label[64];
-    base_label(w->type, w->base[w->type], label, sizeof label);
+    static const char *const WHOLE_NAMES[] = { "Alpine", "City", "Coastal" };
+    const bool whole = w->type == WIZARD_TRACK && w->whole != 0;
+    if (whole) snprintf(label, sizeof label, "%s", WHOLE_NAMES[w->track]);
+    else base_label(w->type, w->base[w->type], label, sizeof label);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Copy  ");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(220.0f);
     if (ImGui::BeginCombo("##base", label)) {
-        for (int b = 0; b < wizard_bases(w->type); ++b) {
+        for (int b = 0; whole && b < (int)(sizeof WHOLE_NAMES / sizeof WHOLE_NAMES[0]); ++b) {
+            if (ImGui::Selectable(WHOLE_NAMES[b], b == w->track)) w->track = b;
+            if (b == w->track) ImGui::SetItemDefaultFocus();
+            char probe[32];
+            snprintf(probe, sizeof probe, "wizard_base_%d", b);
+            ui_probe(probe);
+        }
+        for (int b = 0; !whole && b < wizard_bases(w->type); ++b) {
             const char *why = w->type == WIZARD_TRACK ? g_why[b] : "";
             base_label(w->type, b, label, sizeof label);
             ImGui::BeginDisabled(why[0] != '\0');
@@ -67,19 +77,19 @@ void originals_tab(App *a)
     ui_probe("wizard_base");
     ImGui::SameLine();
     help_marker(w->type == WIZARD_CAR ? "The new car starts as a copy of this car: its model, specs (handling), sound, dash and masks. Change them afterwards in the car's windows."
-                                      : "A new track that follows this CD track's road.");
+                : whole              ? "A new track that is a copy of this one, all its stages."
+                                     : "A new track that follows this CD track's road.");
     if (w->type != WIZARD_TRACK) return;
-    ImGui::RadioButton("Road only, Studio art", true);
+    if (ImGui::RadioButton("Road only, Studio art", !whole)) w->whole = 0;
     ui_probe("wizard_road_only");
     ImGui::SameLine();
     help_marker("The CD track's bends, hills, width and banking, to a few centimetres. Its scenery, terrain and textures are Studio's own generic ones, and the CD's light and masks stay with "
                 "the original track. Tracks of more than 599 segments (the long ones) cannot be made.");
     ImGui::SameLine();
-    ImGui::BeginDisabled();   // M6 PR6
-    ImGui::RadioButton("Whole track", false);
+    if (ImGui::RadioButton("Whole track", whole)) w->whole = 1;
     ui_probe("wizard_whole_track");
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later");
+    ImGui::SameLine();
+    help_marker("Every stage of Alpine, City or Coastal: road, scenery, pictures, light and masks, as files of your own. It races with that track's traffic. The circuits cannot be copied whole yet.");
 }
 
 // a project of this workspace that can be copied into one of `type`
@@ -161,7 +171,7 @@ void name_rows(Wizard *w)
 
 const char *error_of(const App *a, WizardAct act)
 {
-    return act == WIZARD_NEW_CAR || act == WIZARD_NEW_EMPTY_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : act == WIZARD_CLONE_MINE ? a->clone_error : a->new_track_error;
+    return act == WIZARD_NEW_CAR || act == WIZARD_NEW_EMPTY_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : act == WIZARD_TRACK_WHOLE ? a->kit_error : act == WIZARD_CLONE_MINE ? a->clone_error : a->new_track_error;
 }
 
 // runs the creator of the choices made; 1 when the window is done (the creator opens the project, which may replace all of *a)
@@ -170,6 +180,7 @@ int create_project(App *a, const WizardCreate &c)
     const Wizard w = a->wizard;   // a copy: opening the project made starts the App's state again
     if (c.act == WIZARD_NEW_CAR) return app_new_car_named(a, w.name, w.id, car_piece_word_of_model(c.index));
     if (c.act == WIZARD_NEW_EMPTY_CAR) return app_new_car_named(a, w.name, w.id, CAR_NEW_EMPTY);
+    if (c.act == WIZARD_TRACK_WHOLE) return app_new_track_kit(a, wizard_whole_from(c.index), w.name, w.id);
     if (c.act == WIZARD_TRACK_FROM_ORIGINAL) return app_export_original_track(a, original_track_stem(c.index), w.name, w.id);
     if (c.act == WIZARD_CLONE_MINE) return app_clone_named(a, w.type, w.mine[w.type], w.name, w.id);
     if (c.act != WIZARD_NEW_TRACK) return 0;

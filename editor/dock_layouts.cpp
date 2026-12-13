@@ -147,6 +147,20 @@ void masks_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderFinish(dock);
 }
 
+// the layout of a whole track: its card, under it the problems and the log
+void kit_layout(ImGuiID dock)
+{
+    ImGui::DockBuilderRemoveNode(dock);
+    ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
+    ImGuiID top = dock;
+    const ImGuiID below = ImGui::DockBuilderSplitNode(top, ImGuiDir_Down, 0.28f, nullptr, &top);
+    ImGui::DockBuilderDockWindow(PANEL_KIT, top);
+    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, below);
+    ImGui::DockBuilderDockWindow(PANEL_LOG, below);
+    ImGui::DockBuilderFinish(dock);
+}
+
 // 1 when a dock space has no layout yet: a lone leaf with nothing docked in it (a layout kept in the ini file is built before the first frame)
 bool dock_is_empty(ImGuiID dock)
 {

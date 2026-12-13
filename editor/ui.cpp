@@ -347,6 +347,11 @@ int mode_panels(const App *a, const char *out[], int cap)
         for (int i = 0; i < n && i < cap; ++i) out[i] = light[i];
         return cap < n ? cap : n;
     }
+    if (a->kind == APP_KIND_KIT) {
+        const char *const kit[] = { PANEL_KIT, PANEL_PROBLEMS, PANEL_LOG };
+        for (int i = 0; i < 3 && i < cap; ++i) out[i] = kit[i];
+        return cap < 3 ? cap : 3;
+    }
     if (a->kind != APP_KIND_CAR) return 0;
     const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
     int n = 0;
@@ -389,7 +394,7 @@ void front_tabs(const App *a)
 {
     const char *const track[] = { PANEL_LIMITS, PANEL_NODE }, *const car[] = { PANEL_PREVIEW, PANEL_CAR }, *const masks[] = { PANEL_MASKS, PANEL_PREVIEW };
     const char *const *names = a->kind == APP_KIND_TRACK ? track : a->car.masks_only ? masks : car;
-    if (a->kind == APP_KIND_NONE || a->kind == APP_KIND_LIGHT) return;   // the light window has no tabs
+    if (a->kind == APP_KIND_NONE || a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT) return;   // no tabs
     for (int i = 0; i < 2; ++i) ImGui::SetWindowFocus(names[i]);  
 }
 
@@ -701,6 +706,19 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_PREVIEW)) preview_panel(a, ren);
         perf_end(PERF_PREVIEW, perf);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
+        if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
+        if (panel_open(PANEL_LOG)) log_panel(a);
+    } else if (a->kind == APP_KIND_KIT) {   // a whole track: its card, under it the problems and the log
+        const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr("StudioKitDock"), ImGui::GetMainViewport());
+        static bool kit_laid_out;
+        if (step_nav_layout_due()) {
+            kit_laid_out = true;
+            step_nav_layout(a, dock);
+        } else if (!kit_laid_out || reset) {
+            kit_laid_out = true;
+            if (reset || dock_is_empty(dock)) kit_layout(dock);
+        }
+        if (panel_open(PANEL_KIT)) kit_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own

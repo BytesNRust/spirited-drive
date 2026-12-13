@@ -58,7 +58,7 @@ typedef struct {
     char dir[APP_PATH];          /* the project they are of */
 } DashPhotos;
 
-typedef enum { APP_KIND_NONE = 0, APP_KIND_TRACK, APP_KIND_CAR, APP_KIND_LIGHT } AppKind;
+typedef enum { APP_KIND_NONE = 0, APP_KIND_TRACK, APP_KIND_CAR, APP_KIND_LIGHT, APP_KIND_KIT } AppKind;
 /* Studio is two rooms behind one hub: Cars, Tracks (the Track light window is in Tracks), and the main menu with nothing open */
 typedef enum { APP_ROOM_HUB = 0, APP_ROOM_CARS, APP_ROOM_TRACKS } AppRoom;
 
@@ -151,6 +151,8 @@ enum { TWEAK_ROWS = EXPORT_CARS + OT_STEMS };
 typedef struct {
     AppKind kind;                /* what is open: the track fields below are read for APP_KIND_TRACK, `car` for APP_KIND_CAR */
     CarProject car;              /* the car project, when kind is APP_KIND_CAR */
+    ModInfo kit_info;            /* the card of the whole track, when kind is APP_KIND_KIT */
+    char kit_error[APP_MSG];     /* why the last whole clone was not made */
     unsigned opened;             /* a number of its own for each car opened (the same car again included): what is kept from the files of the one before is not this one's */
     int preview_paint;           /* the card's paint the Preview shows: an index of the card's paints, -1 for the car as its file has it */
     char preview_focus[5];       /* a texture the Preview scrolls to (--preview-tex NAME, for a headless picture); "" none */
@@ -655,6 +657,12 @@ int app_new_car_named(App *a, const char *name, const char *id, const char *temp
  * the game's TRI, the art Studio's own; opened and listed. 1, or 0 with the reason in export_track_error and the status and nothing written, when there is no workspace, the name or id is not usable, that folder
  * exists, the game's files are not found or the track is too long. A null `id` is made from the name. */
 int app_export_original_track(App *a, const char *stem, const char *name, const char *id);
+/* A whole clone of the CD track `from` (AL, CL or CY) as a track kit in the workspace, then opens it. 0 with kit_error filled. */
+int app_new_track_kit(App *a, const char *from, const char *name, const char *id);
+/* the kit at `dir` as the project of `a`, which has nothing open */
+int app_kit_into(App *a, const char *dir);
+/* builds the open kit's package */
+int app_kit_build(App *a);
 /* Physics from (dep102; app_physics.c): the physics of `word`'s car (car_physics_words) copied into the open car kit's specs/specs.tsv and specs/pdn.tsv, as car_physics_from does. Refused
  * in the status, and nothing written, when the open car is not a kit in the current layout, is one of the game's own, or the files are not there. 1 when copied (the status says how many rows). Build makes the car with them. */
 int app_physics_from(App *a, const char *word);

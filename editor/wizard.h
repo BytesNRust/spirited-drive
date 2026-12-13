@@ -13,6 +13,8 @@ typedef struct {
     int mode;                 /* WIZARD_NEW or WIZARD_CLONE */
     int tab;                  /* Clone: WIZARD_ORIGINALS or WIZARD_MINE */
     int type;                 /* WIZARD_CAR or WIZARD_TRACK */
+    int whole;                /* Clone of an original track: 1 copies the whole track, 0 its road only */
+    int track;                /* the whole track copied: 0 Alpine, 1 City, 2 Coastal (wizard_whole_from) */
     int base[WIZARD_TYPES];   /* which original each type copies, kept while the type is switched: a car 0..7 (the eight you drive); a track 0..15 (the road of that original) */
     char mine[WIZARD_TYPES][64];   /* the id of the project of yours each type copies; "" none chosen */
     char name[64];            /* what is typed, the id it makes, and whether the id was typed over */
@@ -20,14 +22,16 @@ typedef struct {
     int id_typed;
 } Wizard;
 
-typedef enum { WIZARD_NOTHING = 0, WIZARD_NEW_CAR, WIZARD_NEW_TRACK, WIZARD_TRACK_FROM_ORIGINAL, WIZARD_CLONE_MINE, WIZARD_NEW_EMPTY_CAR } WizardAct;
+typedef enum { WIZARD_NOTHING = 0, WIZARD_NEW_CAR, WIZARD_NEW_TRACK, WIZARD_TRACK_FROM_ORIGINAL, WIZARD_CLONE_MINE, WIZARD_NEW_EMPTY_CAR, WIZARD_TRACK_WHOLE } WizardAct;
 
 typedef struct {
     WizardAct act;
-    int index;        /* WIZARD_NEW_CAR: the game car; WIZARD_TRACK_FROM_ORIGINAL: the original's index (original_track_stem) */
+    int index;        /* WIZARD_NEW_CAR: the game car; WIZARD_TRACK_FROM_ORIGINAL: the original's index (original_track_stem); WIZARD_TRACK_WHOLE: wizard_whole_from's */
     const char *id;   /* WIZARD_CLONE_MINE: the project's id, in the Wizard given */
 } WizardCreate;
 
+/* the stem the whole track `index` is copied from (AL, CY, CL); NULL past the three */
+const char *wizard_whole_from(int index);
 /* how many originals a type has */
 int wizard_bases(int type);
 /* asks for the window in `mode` on `type` with original `base` chosen (the first when out of range), name, id and project empty */

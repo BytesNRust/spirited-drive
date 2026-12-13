@@ -58,12 +58,14 @@ int main(void)
     make("tracks/ring"), write_file("tracks/ring/project.ini", "x\n"), write_file("tracks/ring/trace.json", "{}"), make("tracks/ring/studio");
     make("tweaks/lap-tweak"), write_file("tweaks/lap-tweak/mod.ini", "type=tweak\n"), make("tweaks/lap-tweak/track_light");
     make("tweaks/dia-tweak"), write_file("tweaks/dia-tweak/mod.ini", "type=tweak\nname=Diablo\n"), make("tweaks/dia-tweak/car_masks");
+    make("tracks/whole"), make("tracks/whole/stage1"), make("tracks/whole/stage1/road"), make("tracks/whole/studio");
+    write_file("tracks/whole/mod.ini", "name=Whole coast\ntype=track\nstem=WCOAST\n"), write_file("tracks/whole/studio/origin.ini", "origin=clone\nbase=CL\n");
     make("cars/empty");   /* not a project */
     make("tracks/notes"), write_file("tracks/notes/readme.txt", "x");
 
     LibraryRow rows[LIBRARY_MAX];
     int n = library_scan(g_root, rows, LIBRARY_MAX);
-    CHECK(n == 5, "five projects, the two stray folders left out: %d", n);
+    CHECK(n == 6, "six projects, the two stray folders left out: %d", n);
     const LibraryRow *c = find(rows, n, "coastal"), *h = find(rows, n, "hills"), *r = find(rows, n, "ring"), *l = find(rows, n, "lap-tweak"), *d = find(rows, n, "dia-tweak");
     CHECK(c && c->kind == LIBRARY_KIND_CAR && c->origin == LIBRARY_ORIGIN_CLONE && strcmp(c->name, "Coastal Plus") == 0, "a kit is a Clone, named by its card");
     CHECK(h && h->kind == LIBRARY_KIND_TRACK && h->origin == LIBRARY_ORIGIN_NEW && strcmp(h->name, "hills") == 0, "a plain track is New, named by its id");
@@ -75,7 +77,9 @@ int main(void)
     CHECK(r && r->origin == LIBRARY_ORIGIN_CLONE, "a track made from an original says so: Clone");
     CHECK(l && l->kind == LIBRARY_KIND_TRACK && l->origin == LIBRARY_ORIGIN_RETOUCH, "a tweak with track light is a track's Retouch");
     CHECK(d && d->kind == LIBRARY_KIND_CAR && d->origin == LIBRARY_ORIGIN_RETOUCH && strcmp(d->name, "Diablo") == 0, "a tweak with car masks is a car's Retouch");
-    CHECK(n == 5 && rows[0].kind == LIBRARY_KIND_CAR && strcmp(rows[0].id, "coastal") == 0 && strcmp(rows[1].id, "dia-tweak") == 0, "cars first, by name without regard to case: Coastal Plus, Diablo");
+    CHECK(n == 6 && rows[0].kind == LIBRARY_KIND_CAR && strcmp(rows[0].id, "coastal") == 0 && strcmp(rows[1].id, "dia-tweak") == 0, "cars first, by name without regard to case: Coastal Plus, Diablo");
+    const LibraryRow *wt = find(rows, n, "whole");
+    CHECK(wt && wt->kind == LIBRARY_KIND_TRACK && wt->origin == LIBRARY_ORIGIN_CLONE && strcmp(wt->name, "Whole coast") == 0, "a track kit is a track's Clone");
     CHECK(c && c->state == LIBRARY_STATE_DRAFT, "never checked is Draft");
     CHECK(library_scan(g_root, rows, 2) == 2, "the cap holds");
     CHECK(library_scan("/nonexistent/workspace", rows, LIBRARY_MAX) == 0, "no workspace, no rows");

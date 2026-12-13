@@ -1,5 +1,6 @@
 /* See duplicate.h. */
 #include "duplicate.h"
+#include "track_kit_project.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -141,7 +142,7 @@ static int copyable(const char *dir, char *parent, size_t parent_cap, const char
 {
     why[0] = '\0';
     if (has(dir, "original.ini")) return refuse(why, why_cap, "this track replaces an original: a copy would replace it too", "");
-    if (!has(dir, "project.ini") && (!has(dir, "mod.ini") || !has(dir, "model") || has(dir, "SIMDATA") || has(dir, "car_masks")))
+    if (!has(dir, "project.ini") && !track_kit_present(dir) && (!has(dir, "mod.ini") || !has(dir, "model") || has(dir, "SIMDATA") || has(dir, "car_masks")))
         return refuse(why, why_cap, "only a track or a car kit can be duplicated", "");
     const char *slash = strrchr(dir, '/');
     if (slash == NULL || !mod_ini_id_ok(slash + 1)) return refuse(why, why_cap, "the folder's name is not an id", "");
@@ -183,9 +184,9 @@ static int record_clone(const char *copy, const char *from, char *why, size_t wh
 static int copy_project(const char *dir, const char *parent, const char *new_id, const char *new_name, const char *made, const char *staging, const char *cloned_from, char *why,
                         size_t why_cap)
 {
-    const int track = has(dir, "project.ini");
+    const int track = has(dir, "project.ini"), kit = track_kit_present(dir);
     char ini[PATH_MAX], stem[MOD_INI_STEM_MAX + 1] = "";
-    if (!track && !car_new_stem(parent, new_id, stem, sizeof stem)) return refuse(why, why_cap, "no stem is free for", new_id);
+    if (!track && !(kit ? track_kit_stem(parent, new_id, stem, sizeof stem) : car_new_stem(parent, new_id, stem, sizeof stem))) return refuse(why, why_cap, "no stem is free for", new_id);
     if (mkdir(staging, 0755) != 0) return refuse(why, why_cap, "cannot make the copy", strerror(errno));
     const char *const keys[] = { "id", "name", "stem" };
     const char *const values[] = { new_id, new_name, stem };
