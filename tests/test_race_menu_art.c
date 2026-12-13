@@ -22,14 +22,16 @@ static uint32_t surface_new(void *c, int32_t w, int32_t h) { (void)c, (void)w, (
 static void surface(void *c, uint32_t s) { (void)c, (void)s; }
 static void pointer_to(void *c, int16_t x, int16_t y) { (void)c, (void)x, (void)y; }
 static void music(void *c, const char *n) { (void)c, (void)n; }
-static uint8_t *load(void *c, const char *n) { (void)c, (void)n, loads++; return art; }
+static char last_load[RACE_MENU_NAME];
+static uint8_t *load(void *c, const char *n) { (void)c, loads++; snprintf(last_load, sizeof last_load, "%s", n); return art; }
 static uint32_t load_inventory(void *c, const char *n) { (void)c, (void)n; return 0; }
 static void unload(void *c, uint8_t *b) { (void)c, (void)b; }
 static void palette(void *c, uint8_t *to, const uint8_t *from, int16_t n) { (void)c, (void)n, memcpy(to, from, 16); }
 static void number(void *c, uint32_t a, int32_t v) { (void)c, (void)a, (void)v; }
 static int32_t inside(void *c, int16_t a, int16_t b, int16_t d, int16_t e) { (void)c, (void)a, (void)b, (void)d, (void)e; return 0; }
 static void blit_own(void *c, const uint8_t *s) { (void)c, blits += s != NULL; }
-static void blit_at(void *c, const uint8_t *s, int32_t x, int32_t y) { (void)c, (void)x, (void)y, blits += s != NULL; }
+static int32_t at_x, at_y, marks;
+static void blit_at(void *c, const uint8_t *s, int32_t x, int32_t y) { (void)c, at_x = x, at_y = y, marks++, blits += s != NULL; }
 static int32_t ticks(void *c) { (void)c; return 0; }
 static uint16_t key(void *c) { (void)c; return 0; }
 static int16_t ask(void *c, const char *q) { (void)c, (void)q; return 0; }
@@ -94,8 +96,34 @@ static void test_track_out_of_table(void)
     }
 }
 
+/* port: an added track with a map of its own (pause_map.h): loaded beside the art, the markers on its points and not on the nine's offsets */
+static void test_added_track_map(void)
+{
+    static const int16_t points[3][2] = { { 320, -30 }, { 330, -40 }, { 340, -50 } };
+    static const RaceMenuMap map = { points, 3, 1 };
+    static RaceMenuWorld w;
+    static uint8_t bank[0x40];
+    memset(bank, 0, sizeof bank);
+    memcpy(bank, "SHPI", 4), put32(bank + 4, sizeof bank), put32(bank + 8, 0), memcpy(bank + 12, "GIMX", 4);
+    art = bank;
+    race_menu_x_offset[0] = race_menu_y_offset[0] = 100;
+    memset(&w, 0, sizeof w);
+    put16(w.settings, RACE_MENU_TRACK, 16);
+    memcpy(w.saved, w.settings, RACE_MENU_SETTINGS);
+    w.dropped = 1, w.port_map = &map, w.car_node[0] = 9;
+    loads = marks = 0;
+    race_menu(&w, &OPS);
+    CHECK(loads >= 2);
+    CHECK(strcmp(last_load, RACE_MENU_PORT_MAP) == 0);
+    CHECK(marks > 0);
+    CHECK_EQ_INT(at_x, 340);
+    CHECK_EQ_INT(at_y, 50);
+    race_menu_x_offset[0] = race_menu_y_offset[0] = 0;
+}
+
 int main(void)
 {
+    test_added_track_map();
     test_track_out_of_table();
     test_no_art();
     test_art_without_palette();

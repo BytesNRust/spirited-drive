@@ -7,6 +7,7 @@
 #include "game/frontend/lunar_pause.h"
 #include "game/frontend/net_others.h"
 #include "game/frontend/net_return.h"
+#include "game/frontend/pause_map.h"
 #include "game/frontend/config.h"
 #include "game/frontend/config_dat.h"
 #include "game/frontend/ea_lib.h"
@@ -27,6 +28,7 @@
 #include "game/sys/shape_bank.h"
 #include "game/sys/text.h"
 #include "game/sys/timer.h"
+#include "game/sys/track_registry.h"
 #include "game/sys/video.h"
 
 #include <stdio.h>
@@ -47,6 +49,7 @@ typedef struct {
     uint32_t stood_in;          /* port: the players stood in when the menu opened (bit per player) */
     uint8_t *pause;             /* port (lunar_pause.h): the pause art as last loaded, its bytes; the map loaded after it is made grey on the moon */
     size_t pause_size;
+    const PauseMap *port_map;   /* port (added tracks): the map drawn from the TRI (pause_map.h); NULL: none */
 } MenuCtx;
 
 /* Ticks at TICK_HZ since *since (moved on by the ticks counted) */
@@ -204,6 +207,16 @@ static uint8_t *load(void *ctx, const char *name)
 {
     MenuCtx *c = ctx;
     size_t size = 0;
+    if (strcmp(name, RACE_MENU_PORT_MAP) == 0) {   /* port (added tracks): no file, the picture is drawn here */
+        uint8_t *map = NULL;
+        if (c->port_map == NULL || c->pause == NULL ||
+            !pause_map_bank(c->port_map, c->m->race->circuit, c->pause, c->pause_size, &map, &size)) {
+            port_log("drive_menu: the added track's map could not be drawn\n");
+            return NULL;
+        }
+        port_log("mark:pause_map\n");
+        return map;
+    }
     uint8_t *bank = resource_load_art(name, &size);
     if (bank != NULL && !shape_bank_valid(bank, size)) {
         port_log("drive_menu: %s is not a shape bank the game can read\n", name);
@@ -373,7 +386,7 @@ static void world_to_race(const DriveMenu *m, const RaceMenuWorld *w, const uint
 void drive_menu_run(void *menu)
 {
     DriveMenu *m = menu;
-    if (!m->ready || m->race->track < 0) return;  /* no map past track 8: 00447564 draws none, --drive opens none; port (dep59 step 5): an added track gets the pause menu with no map picture (race_menu.c) */
+    if (!m->ready || m->race->track < 0) return;  /* no map past track 8: 00447564 draws none, --drive opens none; port (added tracks): their map is drawn from the TRI (pause_map.h) */
     pointer_range(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);   /* port: the replay's controls may have had it over a wide screen's sides */
     /* 00524834, the screen the Yes / No box (00465f4c) grabs; the menu's own surface when there is no such picture */
     static uint8_t own[VIDEO_WIDTH * VIDEO_HEIGHT];
@@ -382,7 +395,11 @@ void drive_menu_run(void *menu)
     if (pixels == NULL || sw != VIDEO_WIDTH || sh != VIDEO_HEIGHT) pixels = own;
     RaceMenuWorld w = { 0 };
     world_from_race(m, &w);
-    MenuCtx c = { m, &w, pixels, platform_ticks_ms(), 0, 0, NULL, 0 };
+    static PauseMap added;
+    const PauseMap *port_map = NULL;
+    if (m->race->track >= TRACK_ADDED_FIRST && m->race->tri != NULL && pause_map_layout(&added, m->race->tri, m->race->mirrored))
+        port_map = &added, w.port_map = &added.map;
+    MenuCtx c = { m, &w, pixels, platform_ticks_ms(), 0, 0, NULL, 0, port_map };
     if (m->link != NULL) c.stood_in = stood_in_now(m->link);
     const RaceMenuOps ops = { &c, call, sounds, kept, fill, fade, set_palette, mode, clip, surface_free, surface_new,
                               select_surface, present, pointer_to, music, load, load_inventory, unload, palette, number,
