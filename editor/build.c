@@ -205,8 +205,6 @@ static int write_zip(const char *dir, const char *id, const FileSet *pack, char 
     return 1;
 }
 
-/* the piece's four files into `set`: the TRI made from the road, the INFO, and the stage's art (a FAM, read from `art`) as the two day
- * FAMs of the game's two languages */
 static void art_path(const Project *p, const char *dir, char *art, size_t cap)
 {
     if (p->art[0] == '/') snprintf(art, cap, "%s", p->art);
@@ -234,6 +232,8 @@ static int place_scenery(const Project *p, const char *dir, const Trace *t, uint
     return 0;
 }
 
+/* the piece's four files into `set`: the TRI made from the road, the INFO, and the stage's art (a FAM, read from `art`) as the two day
+ * FAMs of the game's two languages */
 static int piece_files(const Project *p, const char *dir, const uint8_t *tri, size_t tri_len, FileSet *set, char *why, size_t why_cap)
 {
     char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH], art[PATH_LEN];
