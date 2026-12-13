@@ -107,6 +107,7 @@ static void test_command(void)
     CHECK(has_env(&c, "HOME=/h") && has_env(&c, "PATH=/bin"));
     CHECK(!has_env(&c, "TNFS_CAR_MASKS=/elsewhere") && !has_env(&c, "TNFS_VIEW=1") && !has_env(&c, "SDL_VIDEO_DRIVER=cocoa"));   /* the person's own do not change the test */
     CHECK(!has_env_key(&c, "TNFS_FOLLOW_CAR") && !has_env_key(&c, "TNFS_DRIVE_SEED"));
+    CHECK(has_env(&c, "TNFS_MIDDAY=1"));   /* the sky and art of a race from the menus, not the orange morning a bare --drive takes */
     car_race_command_free(&c);
     /* the cockpit photo (dep98 item 2): the dash view (view kind 0) and the dash's gauge light, for a car you drive; the default keeps the follow view and the
      * profile's own gauge light, and a traffic or police car has no cockpit */
@@ -136,6 +137,7 @@ static void test_command(void)
     CHECK(arg_pair(&c, "--car", "0") && !has_arg(&c, "--node") && !has_arg(&c, "--screenshot"));
     CHECK(arg_pair(&c, "--type", "0") && !has_arg(&c, "--racers"));   /* T4: a time trial, the car alone (the window's race takes no --racers) */
     CHECK(has_env(&c, "SDL_VIDEO_DRIVER=cocoa") && !has_env_key(&c, "TNFS_VIEW") && has_env(&c, "TNFS_CAR_MASKS=/p/proj/car_masks"));
+    CHECK(has_env(&c, "TNFS_MIDDAY=1"));
     car_race_command_free(&c);
     /* the 512TR (the owner's test, T1): menu number 6 in a window, model 4 for a photo */
     s = setup_of("F512TR", "TR5", 0, 0);
@@ -781,7 +783,7 @@ static void test_drive_command(void)
     CHECK(car_race_command(&s, env, &c, why, sizeof why));
     CHECK(!has_arg(&c, "--mods") && arg_pair(&c, "--drive", "loop") && arg_pair(&c, "--car", "3") && arg_pair(&c, "--type", "0"));
     CHECK(arg_pair(&c, "--user", "/tmp/u") && arg_pair(&c, "--data", "/cd") && !has_arg(&c, "--racers") && !has_arg(&c, "--node"));
-    CHECK(!has_env_key(&c, "TNFS_") && has_env(&c, "HOME=/h"));   /* no masks of a car's project, and none of the person's TNFS_ */
+    CHECK(!has_env_key(&c, "TNFS_CAR_MASKS") && has_env(&c, "HOME=/h") && has_env(&c, "TNFS_MIDDAY=1"));   /* no masks of a car's project, and none of the person's TNFS_ */
     car_race_command_free(&c);   /* a command built again starts over: the words of the one before are let go */
     s.car = car_export_car(index_of("Wagon"));
     CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "drive") != NULL);   /* a traffic car is not driven */
@@ -854,7 +856,7 @@ static void test_drive_pieces_command(void)
     memset(&c, 0, sizeof c);
     s.game = "/g/tnfs", s.cd = "/cd", s.project = "/p/car", s.user = "/tmp/u", s.track = "TR1", s.car_piece = "mycar";
     CHECK(car_race_command(&s, env, &c, why, sizeof why));   /* an own car on an original track: --drive TR1 --car mycar, no --mods */
-    CHECK(arg_pair(&c, "--drive", "TR1") && arg_pair(&c, "--car", "mycar") && arg_pair(&c, "--type", "0") && !has_arg(&c, "--mods") && !has_env_key(&c, "TNFS_"));
+    CHECK(arg_pair(&c, "--drive", "TR1") && arg_pair(&c, "--car", "mycar") && arg_pair(&c, "--type", "0") && !has_arg(&c, "--mods") && !has_env_key(&c, "TNFS_CAR_MASKS") && has_env(&c, "TNFS_MIDDAY=1"));
     car_race_command_free(&c);
     s.piece = "loop";   /* both pieces: the track's id is the drive's, the car's id the car's */
     CHECK(car_race_command(&s, env, &c, why, sizeof why));
