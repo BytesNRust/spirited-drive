@@ -1,5 +1,6 @@
 /* The light editor's reload and lines, and the night's look drawn (drive_light.c's split): the lamps, windows and palettes of the frame. */
 #include "viewer/drive_light.h"
+#include "game/viewer/drive_light_edit_text.h"
 #include "viewer/class_overlay.h"
 #include "viewer/drive_palette.h"
 #include "viewer/ported_view.h"
@@ -66,7 +67,7 @@ int drive_light_edit_lines(uint32_t node, char lines[][96], int max)
     snprintf(lines[n++], 96, "LIGHT EDIT  %s%c  node %u of %u", made_track, light_letter, node, light.nodes);
     snprintf(lines[n++], 96, "%s", track_light_status);
     const uint8_t *row = &light.data[(size_t)node * TRACK_NODE_LIGHT_POINTS];
-    snprintf(lines[n++], 96, "row %u %u %u %u %u %u %u %u %u %u %u", row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9], row[10]);
+    drive_light_edit_row(row, lines[n++], 96);
     snprintf(lines[n++], 96, "tunnel %d  hall %d  dim car %d  canyon %d  pool %d  car pool %d", light.tunnel != NULL && light.tunnel[node], light.hall != NULL && light.hall[node],
              light.car_dim != NULL && light.car_dim[node], light.canyon != NULL && light.canyon[node], light.pool_class != NULL ? light.pool_class[node] : 0,
              light.car_pool != NULL ? light.car_pool[node] : 0);

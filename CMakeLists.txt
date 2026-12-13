@@ -771,6 +771,7 @@ add_library(tnfs_game_logic STATIC
     game/viewer/mouth_ratio.c
     game/viewer/drive_light_sky.c
     game/viewer/drive_light_night.c
+    game/viewer/drive_light_edit_text.c
     game/viewer/class_overlay.c
     game/viewer/class_cache.c
     game/sys/backdrop.c
@@ -2082,6 +2083,10 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_class_overlay PRIVATE tnfs_game)
     target_compile_options(test_class_overlay PRIVATE ${TNFS_WARNINGS})
     add_test(NAME class_overlay COMMAND test_class_overlay)
+    add_executable(test_drive_light_edit_text tests/test_drive_light_edit_text.c game/viewer/drive_light_edit_text.c)   # the light editor's words over the race
+    target_include_directories(test_drive_light_edit_text PRIVATE tests ${CMAKE_SOURCE_DIR})
+    target_compile_options(test_drive_light_edit_text PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME drive_light_edit_text COMMAND test_drive_light_edit_text)
     add_test(NAME light_files_marked COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_files_marked.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_files_marked)
     add_executable(test_drive_light_mouth tests/test_drive_light_mouth.c)
     target_include_directories(test_drive_light_mouth PRIVATE game tests)

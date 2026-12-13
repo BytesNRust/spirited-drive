@@ -1,6 +1,7 @@
 #include "viewer/mouth_ratio.h"
 #include "formats/night_tone.h"
 #include "viewer/drive_light.h"
+#include "game/viewer/drive_light_edit_text.h"
 #include "viewer/drive_light_private.h"
 #include "viewer/class_overlay.h"
 #include "viewer/drive_palette.h"
@@ -660,7 +661,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         free(file.light.data), file.light.data = NULL;   /* the file's `rows` were laid over the code's: its own array is not the light */
         memset(&file.light, 0, sizeof file.light);
         made.from_file = 1;
-        snprintf(track_light_status, sizeof track_light_status, "track light: file %s", path);
+        snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(1));
     } else {
         if (!make_light_code(tri, track, &made)) {
             track_light_file_free(&file);
@@ -668,7 +669,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         }
         warm_looks(&made);
         made_look_set(&made);
-        snprintf(track_light_status, sizeof track_light_status, "track light: made in code (no file for %s%c)", track, light_letter);
+        snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(0));
     }
     if (have) {
         track_light_apply(&file.tweaks, &made, port_light_effects() && light_letter == 'N', tri_is_circuit(tri));   /* a file's own retouches (the code's light has none); its `lamp` lines with track_light_lamp, at night only: the lamps do nothing in the dawn, day and dusk files */
