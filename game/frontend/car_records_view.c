@@ -37,7 +37,7 @@ void car_records_view_make(CarRecordsView *v, const char *car, const TrackList *
             text_words(piece->name, r->name, sizeof r->name);
             car_records_find(v->car, -1, piece->id, piece->spec.kind == TRACK_KIND_STAGE, &r->record);
         } else if (track == LUNAR) {
-            snprintf(r->name, sizeof r->name, "%s", "LUNAR SPRINGS");
+            text_words(stock_track_name(track), r->name, sizeof r->name);
             car_records_find(v->car, -1, "lunar", 0, &r->record);
         } else {
             const char *const name = stock_track_name(track);
