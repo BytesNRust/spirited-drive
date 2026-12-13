@@ -41,18 +41,22 @@ typedef struct {
     char installed_message[INSTALL_MESSAGE_MAX]; /* what the last of these did, or why not */
 
     CatalogueRun *catalogue;
+    /* what the catalogue says of each row, read with the rows */
+    int row_update[INSTALLED_MAX];                 /* the entry that would update it, -1: none */
+    const char *row_withdrawn[INSTALLED_MAX];      /* why it was withdrawn, NULL: it was not; the catalogue's string */
+    int updates;                                   /* rows with an update, shown on the sidebar */
     int cd_set;   /* a CD was found: entries that require it can be installed */
 } Manager;
 
 const char *manager_page_name(ManagerPage page);
 
 /* what the Catalogue page says of an entry */
-enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER_GAME, CATALOGUE_ENTRY_CD };
+enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER_GAME, CATALOGUE_ENTRY_CD, CATALOGUE_ENTRY_UPDATE };
 int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * and play; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no) and previous_<id> */
+ * and play; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

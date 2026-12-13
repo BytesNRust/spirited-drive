@@ -109,6 +109,20 @@ int catalogue_model_record(const char *player, const char *id, CatalogueRecord *
     return found;
 }
 
+int catalogue_model_status(const Catalogue *c, const char *id, const char *version, const CatalogueRecord *r, const char **reason)
+{
+    if (strcmp(r->version, version) != 0) return 0;   /* another since, not the catalogue's */
+    int status = 0;
+    for (size_t i = 0; i < c->entries; i++)
+        if (strcmp(c->entry[i].id, id) == 0 && memcmp(c->entry[i].sha256, r->sha256, sizeof r->sha256) != 0) status |= CATALOGUE_HAS_UPDATE;
+    for (size_t i = 0; i < c->withdrawals; i++)
+        if (strcmp(c->withdrawn[i].id, id) == 0 && memcmp(c->withdrawn[i].sha256, r->sha256, sizeof r->sha256) == 0) {
+            status |= CATALOGUE_IS_WITHDRAWN;
+            *reason = c->withdrawn[i].reason;
+        }
+    return status;
+}
+
 /* the file rewritten with the line of `id` replaced */
 static int record_keep(const char *player, const char *id, const char *version, const uint8_t sha256[32])
 {

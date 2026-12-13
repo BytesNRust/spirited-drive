@@ -60,6 +60,29 @@ static void list_checks(void)
     CHECK_EQ_INT(catalogue_model_block(&e[0], 0), CATALOGUE_NEEDS_NEWER_GAME);   /* said first: a CD would not help */
 }
 
+static void status_checks(void)
+{
+    static CatalogueEntry e[1];
+    static CatalogueWithdrawn w[1];
+    e[0] = entry("mid", "Middle", MOD_TYPE_CAR, "CC0-1.0", 0);
+    memset(e[0].sha256, 2, 32);
+    w[0] = (CatalogueWithdrawn){ "mid", { 0 }, "breaks saves" };
+    memset(w[0].sha256, 1, 32);
+    const Catalogue c = { .entry = e, .entries = 1, .withdrawn = w, .withdrawals = 1 };
+    CatalogueRecord r = { "1.0", { 0 } };
+    const char *reason = NULL;
+    memset(r.sha256, 2, 32);
+    CHECK_EQ_INT(catalogue_model_status(&c, "mid", "1.0", &r, &reason), 0);   /* the listed zip */
+    CHECK(reason == NULL);
+    memset(r.sha256, 3, 32);
+    CHECK_EQ_INT(catalogue_model_status(&c, "mid", "1.0", &r, &reason), CATALOGUE_HAS_UPDATE);
+    CHECK_EQ_INT(catalogue_model_status(&c, "mid", "0.9", &r, &reason), 0);   /* installed since by other means */
+    CHECK_EQ_INT(catalogue_model_status(&c, "other", "1.0", &r, &reason), 0);
+    memset(r.sha256, 1, 32);
+    CHECK_EQ_INT(catalogue_model_status(&c, "mid", "1.0", &r, &reason), CATALOGUE_HAS_UPDATE | CATALOGUE_IS_WITHDRAWN);
+    CHECK(reason != NULL && strcmp(reason, "breaks saves") == 0);
+}
+
 /* an entry for serve/tag/<file>, as the index would list it */
 static CatalogueEntry offered(const char *file, const char *version)
 {
@@ -145,6 +168,7 @@ int main(int argc, char **argv)
     base = argv[1], serve = argv[2], player = argv[3];
     platform_set_user_dir(player);
     list_checks();
+    status_checks();
     install_checks();
     return TEST_REPORT();
 }

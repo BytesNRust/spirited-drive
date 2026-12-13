@@ -101,6 +101,25 @@ static void editions_read(Manager *m)
 }
 
 /* the Installed page's rows and their pictures, read again */
+/* what the catalogue says of each installed mod it installed */
+static void rows_status(Manager *m)
+{
+    const CatalogueRun *const r = m->catalogue;
+    m->updates = 0;
+    for (int i = 0; i < m->row_count; i++) {
+        m->row_update[i] = -1;
+        m->row_withdrawn[i] = NULL;
+        CatalogueRecord record;
+        if (r->catalogue.serial == 0 || m->rows[i].state != INSTALLED_OK || !catalogue_model_record(r->player, m->rows[i].id, &record)) continue;
+        const char *reason = NULL;
+        const int status = catalogue_model_status(&r->catalogue, m->rows[i].id, m->rows[i].version, &record, &reason);
+        if (status & CATALOGUE_IS_WITHDRAWN) m->row_withdrawn[i] = reason;
+        for (size_t e = 0; (status & CATALOGUE_HAS_UPDATE) && e < r->catalogue.entries; e++)
+            if (strcmp(r->catalogue.entry[e].id, m->rows[i].id) == 0 && catalogue_model_block(&r->catalogue.entry[e], m->cd_set) == CATALOGUE_CAN_INSTALL)
+                m->row_update[i] = (int)e, m->updates++;
+    }
+}
+
 static void rows_read(Manager *m)
 {
     for (int i = 0; i < m->row_count; i++) SDL_DestroyTexture(m->cards[i]);
@@ -111,6 +130,7 @@ static void rows_read(Manager *m)
         m->cards[i] = m->rows[i].state == INSTALLED_OK ? manager_window_picture(path) : NULL;
     }
     m->rows_stale = 0;
+    rows_status(m);
 }
 
 /* does what the Installed page asked for */
@@ -153,7 +173,10 @@ static void rows_print(const Manager *m)
         const InstalledRow *r = &m->rows[i];
         printf("row: %s|%s|%s|used=%d|backups=%d\n", r->id, r->version, installed_state_key(r->state), r->used, r->backups);
         if (r->state == INSTALLED_UNREADABLE) printf("why: %s: %s\n", r->id, r->why);
+        if (m->row_update[i] >= 0) printf("update: %s\n", r->id);
+        if (m->row_withdrawn[i] != NULL) printf("withdrawn: %s|%s\n", r->id, m->row_withdrawn[i]);
     }
+    if (m->catalogue->catalogue.serial != 0) printf("updates: %d\n", m->updates);
 }
 
 /* the Catalogue page's work; an install there holds the mods as the Installed page's does */
@@ -161,14 +184,19 @@ static void catalogue_step(Manager *m, InstallJob *job)
 {
     CatalogueRun *const r = m->catalogue;
     const int shown = m->page == PAGE_CATALOGUE;
-    if (shown && !r->opened) m->cd_set = installed_find_cd(), m->rows_stale = 1;
-    if (catalogue_run_step(r, shown)) m->rows_stale = 1, m->cd_set = installed_find_cd();
+    if (shown && !r->opened) {
+        if (job->thread == NULL) m->cd_set = installed_find_cd();   /* not under an install that reads the store's CD folder */
+        m->rows_stale = 1;
+    }
+    const int installing = r->install != NULL;
+    if (catalogue_run_step(r, shown)) m->rows_stale = 1;
+    if (installing && r->install == NULL && r->asks < 0) SDL_strlcpy(m->installed_message, r->installed_message, sizeof m->installed_message);
     m->installing = job->thread != NULL || catalogue_run_installing(r);
 }
 
 static void catalogue_print(const Manager *m)
 {
-    static const char *const STATES[] = { "install", "installed", "needs-newer", "needs-cd" };
+    static const char *const STATES[] = { "install", "installed", "needs-newer", "needs-cd", "update" };
     const CatalogueRun *const r = m->catalogue;
     static int at[CATALOGUE_ENTRIES_MAX];
     if (!r->opened) return;
@@ -227,6 +255,10 @@ int main(int argc, char **argv)
     static CatalogueRun catalogue;
     catalogue_run_init(&catalogue, player);
     m.catalogue = &catalogue;
+#ifdef TNFS_CATALOGUE_PAGE
+    catalogue_run_cached(&catalogue);   /* updates and withdrawals are said without asking the network */
+    m.cd_set = installed_find_cd();
+#endif
     m.page = m.shown = PAGE_PLAY;
     m.player_folder = player;
     m.game = game;
@@ -265,7 +297,7 @@ int main(int argc, char **argv)
         }
         /* a click waits for what the last one started, and for the frames a table takes to lay out what arrived */
         quiet = catalogue_run_busy(&catalogue) || m.rows_stale ? 0 : quiet + 1;
-        const int waiting = catalogue.opened && quiet < 4;
+        const int waiting = (catalogue.opened || catalogue.catalogue.serial != 0) && quiet < 4;
         if (frame >= 2 && click < o.click_count && phase == 0 && waiting) {
             SDL_Delay(1);
         } else if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
@@ -288,7 +320,7 @@ int main(int argc, char **argv)
         } else if (phase >= 3) {
             if (++phase == 5) click++;
         }
-        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.zip[0] == '\0' && !m.rows_stale && (!catalogue.opened || quiet >= 4);
+        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.zip[0] == '\0' && !m.rows_stale && ((!catalogue.opened && catalogue.catalogue.serial == 0) || quiet >= 4);
         if (m.running || m.installing) SDL_Delay(1);
         if (done) rows_print(&m), catalogue_print(&m);
         if (done && o.shot != NULL && !capture_save_png(manager_window_renderer(), o.shot, why, sizeof why)) {

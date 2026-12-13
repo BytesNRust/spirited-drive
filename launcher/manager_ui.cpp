@@ -77,7 +77,10 @@ void sidebar(Manager *m)
 #ifndef TNFS_CATALOGUE_PAGE
         if (i == PAGE_CATALOGUE) continue;   // off until the catalogue is published
 #endif
-        if (ImGui::Selectable(NAMES[i], m->page == i)) m->page = static_cast<ManagerPage>(i);
+        char label[48];
+        if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)###%s", NAMES[i], m->updates, NAMES[i]);
+        else SDL_snprintf(label, sizeof label, "%s###%s", NAMES[i], NAMES[i]);
+        if (ImGui::Selectable(label, m->page == i)) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
     }
     ImGui::EndChild();
@@ -104,12 +107,19 @@ void remove_dialog(Manager *m, const InstalledRow *row)
     ImGui::EndPopup();
 }
 
-void row_actions(Manager *m, const InstalledRow *row)
+void row_actions(Manager *m, int at)
 {
+    const InstalledRow *row = &m->rows[at];
     char probe[sizeof("previous_") + MOD_INI_ID_MAX];
     ImGui::BeginDisabled(m->installing != 0);
     if (row->state == INSTALLED_OK) {
-        if (ImGui::Button("Remove")) ImGui::OpenPopup("Remove mod");
+        if (m->row_update[at] >= 0) {
+            if (ImGui::Button("Update")) m->catalogue->install_asked = m->row_update[at];
+            SDL_snprintf(probe, sizeof probe, "update_%s", row->id);
+            ui_probe(probe);
+            ImGui::SameLine();
+        }
+        if (ImGui::Button(m->row_withdrawn[at] != nullptr ? "Uninstall" : "Remove")) ImGui::OpenPopup("Remove mod");
         SDL_snprintf(probe, sizeof probe, "remove_%s", row->id);
         ui_probe(probe);
         remove_dialog(m, row);
@@ -143,12 +153,13 @@ void installed_row(Manager *m, int i)
     text_elided(row->author);
     ImGui::TableNextColumn();
     if (row->state == INSTALLED_UNREADABLE) ImGui::TextWrapped("Cannot be read: %s", row->why);
+    else if (m->row_withdrawn[i] != nullptr) ImGui::TextWrapped("Withdrawn from the catalogue: %s", m->row_withdrawn[i]);
     else ImGui::TextUnformatted("OK");
     ImGui::TableNextColumn();
     if (row->used > 0) ImGui::Text(row->used == 1 ? "%d edition" : "%d editions", row->used);
     else ImGui::TextDisabled("none");
     ImGui::TableNextColumn();
-    row_actions(m, row);
+    row_actions(m, i);
     ImGui::PopID();
 }
 
@@ -214,13 +225,16 @@ const char *manager_page_name(ManagerPage p) { return NAMES[p]; }
 
 int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
 {
-    for (int i = 0; i < m->row_count; ++i)
-        if (m->rows[i].state == INSTALLED_OK && SDL_strcmp(m->rows[i].id, e->id) == 0 && SDL_strcmp(m->rows[i].version, e->version) == 0)
-            return CATALOGUE_ENTRY_INSTALLED;
+    int update = 0;
+    for (int i = 0; i < m->row_count; ++i) {
+        if (m->rows[i].state != INSTALLED_OK || SDL_strcmp(m->rows[i].id, e->id) != 0) continue;
+        if (m->row_update[i] >= 0) update = 1;
+        else if (SDL_strcmp(m->rows[i].version, e->version) == 0) return CATALOGUE_ENTRY_INSTALLED;
+    }
     switch (catalogue_model_block(e, m->cd_set)) {
     case CATALOGUE_NEEDS_NEWER_GAME: return CATALOGUE_ENTRY_NEWER_GAME;
     case CATALOGUE_NEEDS_CD: return CATALOGUE_ENTRY_CD;
-    default: return CATALOGUE_ENTRY_INSTALL;
+    default: return update ? CATALOGUE_ENTRY_UPDATE : CATALOGUE_ENTRY_INSTALL;
     }
 }
 

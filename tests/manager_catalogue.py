@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spirited Drive Manager's Catalogue page, headless, against a signed index on a server of this script's own on 127.0.0.1: nothing is asked
 before the page is opened, entries say what they need, the filters, Install (and over a mod installed by hand it asks), the thumbnail, the
-catalogue cached for offline use and a bad signature.
+catalogue cached for offline use, a bad signature, Update when the listed zip changes and a withdrawn one.
 
 usage: manager_catalogue.py TNFS_LAUNCHER_CATALOGUE CATALOGUE_SIGN
 (the launcher built with TNFS_CATALOGUE_PAGE and TNFS_CATALOGUE_TEST; tests/catalogue_sign.c)
@@ -141,11 +141,39 @@ def main(manager, sign):
         out = run("install_my-tweak", "replace_yes")
         check(lines(out, "catalogue install: ") == ["Installed My tweak 2.0."], "replace", out)
 
+        # the zip listed differs from the one installed: Update, on both pages, counted; only the Catalogue page asks the server for the index
+        three = mod_zip(serve, "three.zip", "2.1")
+        third = [entry("my-tweak", "My tweak", "tweak", "2.1", three, "tag/three.zip")] + others
+        publish(serve, sign, 5, third)
+        out = run()
+        check("my-tweak|update|" in lines(out, "entry: "), "an update is said", out)
+        check(lines(out, "update: ") == ["my-tweak"] and lines(out, "updates: ") == ["1"], "the update is counted", out)
+        del Server.seen[:]
+        out = run(page="page_installed")
+        check(lines(out, "update: ") == ["my-tweak"], "the Installed page says it from the cached catalogue", out)
+        check(Server.seen == [], "the Installed page asked %s" % Server.seen, out)
+        out = run("update_my-tweak", page="page_installed")
+        check(lines(out, "update: ") == [] and lines(out, "updates: ") == ["0"], "updated from the Installed page", out)
+        check(any(l.endswith("|2.1") or "|2.1|" in l for l in out.splitlines()), "2.1 is not listed", out)
+
+        # the installed zip is withdrawn: said with its reason, removed only when asked
+        gone = "[withdrawn]\nid=my-tweak\nsha256=%s\nreason=breaks saves\n" % hashlib.sha256(three).hexdigest()
+        publish(serve, sign, 6, others + [gone])
+        out = run()
+        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the withdrawal is said", out)
+        out = run(page="page_installed")
+        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the Installed page says the withdrawal", out)
+        check(os.path.isfile(os.path.join(player, "mods", "my-tweak", "mod.ini")), "removed without being asked", out)
+        out = run("remove_my-tweak", "remove_yes", page="page_installed")
+        check(lines(out, "withdrawn: ") == [] and not os.path.exists(os.path.join(player, "mods", "my-tweak")), "uninstall", out)
+        publish(serve, sign, 7, third)
+        out = run()
+
         out = run(url="http://127.0.0.1:9/")
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"], "offline shows the cached one", out)
         check(len(lines(out, "entry: ")) == 3, "offline entries", out)
 
-        publish(serve, sign, 5, first, spoil=True)
+        publish(serve, sign, 8, first, spoil=True)
         out = run()
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and "could not be checked" in out, "a bad signature keeps the cached one", out)
         os.remove(os.path.join(player, "catalogue.cache"))
