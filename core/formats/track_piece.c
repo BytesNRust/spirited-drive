@@ -2,6 +2,7 @@
 #include "formats/track_piece.h"
 #include "formats/crc32.h"
 #include "formats/showcase_tint.h"
+#include "formats/tri.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -66,8 +67,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     out->segments = 1, out->times = TRACK_TIME_DAY;
     if (card->type != MOD_TYPE_TRACK) report_add(r, "PIECE.TYPE", card->type, "mod.ini: type is not track");
     const int kind = word_index(card->kind, KINDS, TRACK_KIND_STAGE);
-    if (kind < 0) report_add(r, "PIECE.KIND", 0, "mod.ini: kind=%s is not stage", card->kind);
-    else if (kind == TRACK_KIND_CIRCUIT) report_add(r, "PIECE.KIND", 1, "mod.ini: kind=circuit: this version adds A-to-B tracks only");
+    if (kind < 0) report_add(r, "PIECE.KIND", 0, "mod.ini: kind=%s is not stage or circuit", card->kind);
     else out->kind = (TrackKind)kind;
     if (card->segments[0] != '\0') {
         const int n = card->segments[0] - '0';
@@ -84,6 +84,14 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     const int base = word_index(card->traits_from, BASES, TRACK_BASE_NONE);
     if (base < 0) report_add(r, "PIECE.TRAITS_FROM", 0, "mod.ini: traits_from=%s is not city, coastal or alpine", card->traits_from);
     else out->traits_from = (TrackBase)base;
+    if (out->kind == TRACK_KIND_CIRCUIT) {
+        static const char *const LAPS[] = { "long", "short", NULL };   /* TrackLaps' order */
+        if (out->segments != 1) report_add(r, "PIECE.SEGMENTS", out->segments, "mod.ini: segments=%d: a circuit is one piece of road", out->segments);
+        if (out->traits_from != TRACK_BASE_NONE) report_add(r, "PIECE.TRAITS_FROM", 0, "mod.ini: traits_from=%s: a circuit takes no traits_from", card->traits_from);
+        const int laps = word_index(card->laps, LAPS, TRACK_LAPS_LONG);
+        if (laps < 0) report_add(r, "PIECE.LAPS", 0, "mod.ini: laps=%s is not short or long", card->laps);
+        else out->laps = (TrackLaps)laps;
+    }
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     uint8_t tint[3];
@@ -152,6 +160,17 @@ static const SetFile *find_any_case(const FileSet *files, const char *path)
     return f;
 }
 
+/* a circuit's road is a ring: the game goes round it by masking its nodes, so circuit_segments is its segment count, a power of two
+ * (track_gen.h's track_generate_ring). A file that does not open is validate_file's to say. */
+static void check_ring(const SetFile *f, const char *path, Report *r)
+{
+    Tri tri;
+    if (tri_open(&tri, f->data, f->size) != TRI_OK) return;
+    const unsigned n = tri.segment_count;
+    if (tri.circuit_segments != n || n == 0 || (n & (n - 1u)) != 0)
+        report_add(r, "PIECE.RING", tri.circuit_segments, "%s: not a closed circuit of 2^n segments (%u segments, ring of %u)", path, n, (unsigned)tri.circuit_segments);
+}
+
 int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec *spec, Report *r)
 {
     const size_t fatal_before = report_fatal_count(r);
@@ -171,6 +190,7 @@ int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec 
             const SetFile *f = find_any_case(files, paths[i]);
             if (f == NULL) report_add(r, "PIECE.FILE_MISSING", 0, "%s is not in the piece", paths[i]);
             else validate_file(f->data, f->size, paths[i], r);
+            if (f != NULL && i == 0 && spec->kind == TRACK_KIND_CIRCUIT) check_ring(f, paths[0], r);
         }
     }
     return report_fatal_count(r) == fatal_before;
@@ -189,6 +209,8 @@ int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileS
     feed(ctx, tail, sizeof tail);
     const uint8_t base = (uint8_t)spec->traits_from;
     if (spec->traits_from != TRACK_BASE_NONE) feed(ctx, &base, sizeof base);   /* without the key, the print it always had */
+    const uint8_t laps = (uint8_t)spec->laps;   /* a circuit's (never with traits_from, so the two bytes cannot be taken one for the other) */
+    if (spec->laps != TRACK_LAPS_LONG) feed(ctx, &laps, sizeof laps);
     return 1;
 }
 

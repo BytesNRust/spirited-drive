@@ -3,10 +3,12 @@
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
 #include "formats/track_piece.h"
+#include "formats/tri.h"
 #include "formats/validate.h"
 #include "test.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static ModInfo card_of(const char *text)
@@ -68,7 +70,10 @@ static void test_spec_refusals(void)
 {
     static const struct { const char *keys, *id, *text; } BAD[] = {
         { "type=car\n", "PIECE.TYPE", "not track" },
-        { "kind=circuit\n", "PIECE.KIND", "A-to-B tracks only" },
+        { "kind=circuit\nsegments=2\n", "PIECE.SEGMENTS", "a circuit is one piece of road" },
+        { "kind=circuit\nlaps=medium\n", "PIECE.LAPS", "laps=medium is not short or long" },
+        { "kind=circuit\nlaps=4,8,16\n", "PIECE.LAPS", "laps=4,8,16" },
+        { "kind=circuit\ntraits_from=city\n", "PIECE.TRAITS_FROM", "a circuit takes no traits_from" },
         { "kind=rally\n", "PIECE.KIND", "kind=rally" },
         { "segments=0\n", "PIECE.SEGMENTS", "segments=0" },
         { "segments=4\n", "PIECE.SEGMENTS", "segments=4" },
@@ -131,6 +136,95 @@ static void add_stages(FileSet *set, const char *stem, int segments, int skip_pa
     }
 }
 
+static void count_feed(void *ctx, const void *data, size_t size)
+{
+    (void)data;
+    *(size_t *)ctx += size;
+}
+
+static void test_spec_of_a_circuit(void)
+{
+    static const struct { const char *keys; TrackLaps laps; } GOOD[] = {
+        { "kind=circuit\n", TRACK_LAPS_LONG }, { "kind=circuit\nlaps=long\n", TRACK_LAPS_LONG },
+        { "kind=circuit\nlaps=short\nsegments=1\n", TRACK_LAPS_SHORT } };
+    for (size_t i = 0; i < sizeof GOOD / sizeof GOOD[0]; i++) {
+        char text[160];
+        snprintf(text, sizeof text, "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\n%s", GOOD[i].keys);
+        ModInfo m = card_of(text);
+        TrackPieceSpec s;
+        Report r;
+        report_init(&r);
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+        CHECK_EQ_INT(s.kind, TRACK_KIND_CIRCUIT);
+        CHECK_EQ_INT(s.laps, GOOD[i].laps);
+        report_free(&r);
+    }
+}
+
+/* a TRI of `segments` terrain strips that says it is a circuit of `circuit` of them (0: a stage); no CD files needed */
+static uint8_t *make_tri(uint16_t circuit, uint32_t segments, size_t *size)
+{
+    uint8_t *header = calloc(1, TRI_HEADER_SIZE), descriptors[TRI_DESCRIPTOR_SIZE] = { 0 };
+    uint8_t *scenery = calloc(1, TRI_SCENERY_MAX * TRI_SCENERY_SIZE), *terrain = calloc(segments, TRI_SEGMENT_SIZE);
+    header[0] = TRI_VERSION;
+    header[4] = (uint8_t)circuit, header[5] = (uint8_t)(circuit >> 8);
+    memset(scenery, 0xff, TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
+    for (uint32_t i = 0; i < segments; i++) {
+        uint8_t *seg = terrain + i * TRI_SEGMENT_SIZE;
+        memcpy(seg, "TRKD", 4);
+        const uint32_t length = TRI_SEGMENT_SIZE - 12;
+        seg[4] = (uint8_t)length, seg[5] = (uint8_t)(length >> 8);
+    }
+    const TriParts parts = { header, descriptors, 1, scenery, terrain, segments, NULL, 0 };
+    uint8_t *file = malloc(tri_write_size(&parts));
+    CHECK_EQ_INT(tri_write(&parts, file, tri_write_size(&parts), size), TRI_OK);
+    free(header), free(scenery), free(terrain);
+    return file;
+}
+
+/* what the check says of the ring rule for a circuit piece with this TRI (the other files are junk, refused on their own) */
+static int ring_refused(uint16_t circuit, uint32_t segments)
+{
+    ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nkind=circuit\n");
+    FileSet set;
+    Report r;
+    fileset_init(&set);
+    report_init(&r);
+    size_t size = 0;
+    uint8_t *tri = make_tri(circuit, segments, &size);
+    CHECK_EQ_INT(fileset_add(&set, "SIMDATA/MISC/TURINI1.TRI", tri, size), 1);
+    add_stages(&set, "TURINI", 1, 0);
+    track_piece_check(&m, &set, NULL, &r);
+    const int refused = has(&r, "PIECE.RING", "SIMDATA/MISC/TURINI1.TRI");
+    free(tri);
+    report_free(&r);
+    fileset_free(&set);
+    return refused;
+}
+
+static void test_a_circuit_is_a_ring(void)
+{
+    CHECK_EQ_INT(ring_refused(16, 16), 0);
+    CHECK_EQ_INT(ring_refused(0, 16), 1);    /* a stage's file called a circuit */
+    CHECK_EQ_INT(ring_refused(8, 16), 1);    /* a ring that does not close where the road ends */
+    CHECK_EQ_INT(ring_refused(12, 12), 1);   /* not a power of two: the game could not mask its nodes */
+}
+
+static void test_laps_in_the_fingerprint(void)
+{
+    FileSet set;
+    fileset_init(&set);
+    add_stages(&set, "TURINI", 1, -1);
+    TrackPieceSpec s = { .kind = TRACK_KIND_CIRCUIT, .segments = 1, .times = TRACK_TIME_DAY, .laps = TRACK_LAPS_LONG };
+    const uint32_t long_laps = track_piece_fingerprint(&s, "TURINI", &set);
+    size_t bytes = 0;
+    CHECK_EQ_INT(track_piece_stream(&s, "TURINI", &set, count_feed, &bytes), 1);
+    CHECK_EQ_INT((int)bytes, 8 + 4);   /* the default adds no byte */
+    s.laps = TRACK_LAPS_SHORT;
+    CHECK(track_piece_fingerprint(&s, "TURINI", &set) != long_laps);
+    fileset_free(&set);
+}
+
 static void test_check_looks_for_every_file(void)
 {
     ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nsegments=2\n");
@@ -157,7 +251,7 @@ static void test_check_looks_for_every_file(void)
 
 static void test_check_stops_at_a_card_that_is_not_good(void)
 {
-    ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=CYBER\nkind=circuit\n");
+    ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=CYBER\nkind=rally\n");
     FileSet set;
     Report r;
     fileset_init(&set);
@@ -167,12 +261,6 @@ static void test_check_stops_at_a_card_that_is_not_good(void)
     CHECK(!has(&r, "PIECE.FILE_MISSING", NULL));   /* no files looked for */
     report_free(&r);
     fileset_free(&set);
-}
-
-static void count_feed(void *ctx, const void *data, size_t size)
-{
-    (void)data;
-    *(size_t *)ctx += size;
 }
 
 static void test_fingerprint(void)
@@ -253,5 +341,8 @@ int main(void)
     test_check_looks_for_every_file();
     test_check_stops_at_a_card_that_is_not_good();
     test_fingerprint();
+    test_spec_of_a_circuit();
+    test_a_circuit_is_a_ring();
+    test_laps_in_the_fingerprint();
     return TEST_REPORT();
 }

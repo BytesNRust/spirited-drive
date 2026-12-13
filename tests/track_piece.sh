@@ -3,15 +3,16 @@
 # results screens (--drive <id>), keeps its record in race_records_tracks2.dat by id and never in the original's file, is kept as Replay.rpx
 # with the track's block, which plays back with the piece as it was and, without it or with it changed, does not play and says why (the
 # text names the track's rules, not the cars').
-# A card with traits_from=coastal meets traffic and police in a head-to-head; one without it meets none.
-#   usage: track_piece.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: finish replay refusals stock traffic; replay to stock need the ones before them)
+# A card with traits_from=coastal meets traffic and police in a head-to-head; one without it meets none. A circuit (kind=circuit, here the
+# CD's Rusty Springs under a stem of its own) starts on its grid, runs the laps chosen and ends on the circuit's results screen.
+#   usage: track_piece.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: finish replay refusals stock traffic circuit; replay to stock need the ones before them)
 set -u
 abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 tnfs=$(abs "$1")
 studio=$(abs "$2")
 orig=$(abs "$3")
 shift 3
-parts=${*:-finish replay refusals stock traffic}
+parts=${*:-finish replay refusals stock traffic circuit}
 repo=$(cd "$(dirname "$0")/.." && pwd)
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI in $orig"; exit 77; }
 work=$(mktemp -d)
@@ -133,9 +134,30 @@ part_traffic() {
     done
 }
 
+part_circuit() {
+    ring=$work/ring
+    mkdir -p "$ring/SIMDATA/MISC" "$ring/SIMDATA/ETRACKFM" "$ring/SIMDATA/GTRACKFM"
+    printf 'id=ring-loop\nname=Ring Loop\nversion=1\ntype=track\nstem=RING\nkind=circuit\nlaps=short\n' > "$ring/mod.ini"
+    cp "$orig/SIMDATA/MISC/TR1.TRI" "$ring/SIMDATA/MISC/RING1.TRI"
+    cp "$orig/SIMDATA/MISC/TR1INFO" "$ring/SIMDATA/MISC/RING1INFO"
+    cp "$orig/SIMDATA/ETRACKFM/TR1_001.FAM" "$ring/SIMDATA/ETRACKFM/RING1_001.FAM"
+    cp "$orig/SIMDATA/GTRACKFM/TR1_001.FAM" "$ring/SIMDATA/GTRACKFM/RING1_001.FAM"
+    TNFS_CLOCK_RATE=8 TNFS_AUTOPILOT=1 TNFS_LAPS=3 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
+        TNFS_INPUT_SCRIPT="0:WAIT:mark:spray_v4=1:120$(through circuit)" \
+        timeout -k 5 300 "$tnfs" --data "$orig" --mods "$ring" --user "$work/user" --drive ring-loop --car 5 --type 0 >"$work/ring.out" 2>"$work/err"
+    rc=$?
+    [ "$rc" -eq 0 ] || fail "circuit: the race ended with status $rc: $(tail -3 "$work/err")"
+    log | grep -q "free laps: 3 laps" || fail "circuit: the race did not take the 3 laps chosen"
+    log | grep -q "^finish: 0=" || fail "circuit: the race did not finish"
+    log | grep -q "mark:results=circuit" || fail "circuit: no circuit results screen"
+    # the grid is at node 0: thirty ticks in, the car is still beside it (the ring has 512 nodes)
+    node=$(sed -n 's/^trace 0 30: node \([0-9]*\) .*/\1/p' "$work/ring.out" | head -1)
+    { [ -n "$node" ] && { [ "$node" -lt 20 ] || [ "$node" -gt 492 ]; }; } || fail "circuit: not on the grid at tick 30: node ${node:-none}"
+}
+
 for part in $parts; do
     case $part in
-    finish|replay|refusals|stock|traffic) "part_$part" ;;
+    finish|replay|refusals|stock|traffic|circuit) "part_$part" ;;
     *) echo "FAIL: no part $part" >&2; exit 2 ;;
     esac
 done

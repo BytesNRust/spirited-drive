@@ -75,7 +75,6 @@ static int piece_ok(const TrackPiece *piece, int self, char *why, size_t why_cap
     if (!track_piece_stem_ok(piece->stem))
         return refuse(why, why_cap, "the stem \"%s\" is not 1 to %d of A-Z and 0-9, or begins like one of the CD's (AL, CL, CY, TR)", piece->stem, TRACK_PIECE_STEM_MAX);
     if (stem_added(piece->stem, self)) return refuse(why, why_cap, "the stem %s is another added track's", piece->stem);
-    if (piece->spec.kind != TRACK_KIND_STAGE) return refuse(why, why_cap, "this version adds A-to-B tracks only");
     if (piece->fingerprint == 0) return refuse(why, why_cap, "the piece has no fingerprint");
     return 0;
 }

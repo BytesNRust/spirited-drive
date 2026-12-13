@@ -1,6 +1,7 @@
 #include "game/sys/free_laps.h"
 
 #include "game/sys/port_settings.h"
+#include "game/sys/track_registry.h"
 
 #include <stdlib.h>
 
@@ -16,7 +17,10 @@ enum { FIRST_CIRCUIT = 3, FIRST_SHORT = 4, LAST_SHORT = 7, LAST_TRACK = 8 };
 int free_laps_exe_laps(int track, int choice)
 {
     static const int SHORT_TRACKS[3] = { 2, 6, 12 }, LONG_TRACKS[3] = { 4, 8, 16 };
-    if (track < FIRST_CIRCUIT || track > LAST_TRACK || choice < 0 || choice > 2) return 0;
+    if (choice < 0 || choice > 2) return 0;
+    const TrackPiece *added = track_registry_piece(track);   /* an added circuit's set is its card's */
+    if (added != NULL && added->spec.kind == TRACK_KIND_CIRCUIT) return (added->spec.laps == TRACK_LAPS_SHORT ? SHORT_TRACKS : LONG_TRACKS)[choice];
+    if (track < FIRST_CIRCUIT || track > LAST_TRACK) return 0;
     return (track >= FIRST_SHORT && track <= LAST_SHORT ? SHORT_TRACKS : LONG_TRACKS)[choice];
 }
 
