@@ -1,5 +1,5 @@
 /* port (dep59 step 5, T3): the rules of a track piece, a mod of type=track (notes/dep59-step5-tracks-design.md), one for the game and the studio.
- * Only A-to-B tracks (kind=stage) in this version. A piece's files are named by its stem and a stage's number, as the CD's are (CY1, CY2, CY3):
+ * An A-to-B track (kind=stage) or a circuit (kind=circuit: one stage whose TRI is a ring). A piece's files are named by its stem and a stage's number, as the CD's are (CY1, CY2, CY3):
  * stem TURINI with segments=2 has TURINI1 and TURINI2, each with SIMDATA/MISC/<R>.TRI, SIMDATA/MISC/<R>INFO and the day art
  * SIMDATA/ETRACKFM/<R>_001.FAM and SIMDATA/GTRACKFM/<R>_001.FAM (the language's folder: track_load.c). The dawn/dusk (_T01), mirror (_M01) and
  * rally (_R01) art of SIMDATA/NTRACKFM/ is optional. */
@@ -28,6 +28,9 @@ typedef enum {
 typedef enum { TRACK_BASE_NONE = 0, TRACK_BASE_CITY, TRACK_BASE_COASTAL, TRACK_BASE_ALPINE } TrackBase;
 enum { TRACK_TIME_DAWN = 1, TRACK_TIME_DAY = 2, TRACK_TIME_DUSK = 4, TRACK_TIME_NIGHT = 8 };   /* times= as a set of bits */
 
+/* laps= of a circuit: the CD's two sets of lap counts, short 2, 6 and 12, long 4, 8 and 16 */
+typedef enum { TRACK_LAPS_LONG = 0, TRACK_LAPS_SHORT } TrackLaps;
+
 /* what a good card says, in numbers: the defaults for a key not given are stage, 1 segment, asphalt, grass, day */
 typedef struct {
     TrackKind kind;
@@ -36,6 +39,7 @@ typedef struct {
     TrackEdge edge;
     int times;   /* TRACK_TIME_* */
     TrackBase traits_from;
+    TrackLaps laps;   /* a circuit's; long for a stage */
 } TrackPieceSpec;
 
 /* 1 when `stem` may name a piece's files: 1..TRACK_PIECE_STEM_MAX of A-Z 0-9, and not beginning with AL, CL, CY or TR (the CD's roots:
@@ -44,7 +48,7 @@ typedef struct {
 int track_piece_stem_ok(const char *stem);
 
 /* the card's keys into `out`; 1 when all are good. Findings go to `r` (PIECE.TYPE, PIECE.KIND, PIECE.SEGMENTS, PIECE.ROAD, PIECE.EDGE,
- * PIECE.TIMES, PIECE.STEM); kind=circuit is refused with "this version adds A-to-B tracks only" */
+ * PIECE.TIMES, PIECE.LAPS, PIECE.STEM). A circuit has segments=1, laps=short or long (long when not given) and no traits_from. */
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r);
 
 /* the files of stage `stage` (1..3) of the piece `stem`, as paths below the piece's root */
@@ -61,9 +65,9 @@ int track_piece_owns(const char *stem, const char *rel);
 int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec *spec, Report *r);
 
 /* the CRC-32 that decides how the piece races (a replay's check), never 0: the stages' TRI as on disk, in order, then kind, segments, road and
- * edge (one byte each). 0 when a stage's TRI is not in `files`. */
+ * edge (one byte each), then traits_from or a circuit's laps=short when given. 0 when a stage's TRI is not in `files`. */
 uint32_t track_piece_fingerprint(const TrackPieceSpec *spec, const char *stem, const FileSet *files);
-/* the bytes track_piece_fingerprint is made of, in order, each stage's TRI then the four spec bytes, handed to `feed` one run at a time (a
+/* the bytes track_piece_fingerprint is made of, in order, each stage's TRI then the spec bytes, handed to `feed` one run at a time (a
  * print of another kind, the SHA-256 one, is made of the same stream); 0 when a stage's TRI is not in `files` (then `feed` got some of it) */
 typedef void TrackPieceFeed(void *ctx, const void *data, size_t size);
 int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileSet *files, TrackPieceFeed *feed, void *ctx);

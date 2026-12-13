@@ -1,10 +1,12 @@
 /* Free laps (free_laps.h): the exe's lap counts, the setting from the environment, the running race's count. No game data. */
 #include "game/sys/free_laps.h"
+#include "game/sys/track_registry.h"
 #include "test.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 /* port.cfg is not there: the platform's user files are empty (the setting's own parse is test_port_settings's) */
@@ -38,6 +40,33 @@ static void test_choice(void)
     CHECK_EQ_INT(free_laps_choice(8, 16), 2);
     CHECK_EQ_INT(free_laps_choice(1, 4), -1);    /* a stage has no laps */
     CHECK_EQ_INT(free_laps_choice(3, 0), -1);
+}
+
+/* an added circuit has the set its card says (laps=, TrackPieceSpec); an added stage has none */
+static void test_added_circuit(void)
+{
+    static const struct { const char *id, *stem; TrackKind kind; TrackLaps laps; int counts[3]; } ADDED[] = {
+        { "ring", "RING", TRACK_KIND_CIRCUIT, TRACK_LAPS_SHORT, { 2, 6, 12 } },
+        { "oval", "OVAL", TRACK_KIND_CIRCUIT, TRACK_LAPS_LONG, { 4, 8, 16 } },
+        { "road", "ROAD", TRACK_KIND_STAGE, TRACK_LAPS_LONG, { 0, 0, 0 } } };
+    track_registry_clear();
+    for (size_t i = 0; i < sizeof ADDED / sizeof *ADDED; i++) {
+        static TrackPiece piece;
+        piece = (TrackPiece){ .spec = { .kind = ADDED[i].kind, .segments = 1, .laps = ADDED[i].laps }, .fingerprint = 1 };
+        snprintf(piece.id, sizeof piece.id, "%s", ADDED[i].id);
+        snprintf(piece.name, sizeof piece.name, "%s", ADDED[i].id);
+        snprintf(piece.stem, sizeof piece.stem, "%s", ADDED[i].stem);
+        char why[160];
+        const int track = track_registry_add(&piece, why, sizeof why);
+        CHECK(track >= TRACK_ADDED_FIRST);
+        for (int choice = 0; choice < 3; choice++) {
+            CHECK_EQ_INT(free_laps_exe_laps(track, choice), ADDED[i].counts[choice]);
+            if (ADDED[i].counts[choice] != 0) CHECK_EQ_INT(free_laps_choice(track, ADDED[i].counts[choice]), choice);
+        }
+        CHECK_EQ_INT(free_laps_exe_laps(track, 3), 0);
+    }
+    track_registry_clear();
+    CHECK_EQ_INT(free_laps_exe_laps(TRACK_ADDED_FIRST, 0), 0);   /* none registered */
 }
 
 static void test_environment(void)
@@ -88,6 +117,7 @@ int main(void)
 {
     test_exe_counts();
     test_choice();
+    test_added_circuit();
     test_environment();
     test_running_race();
     test_circuit_distance();

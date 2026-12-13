@@ -54,7 +54,7 @@ What a mod may carry depends on its `type` in `mod.ini`:
 |------|-----------|
 | `tweak` (or no `type`) | how the game looks and sounds: art, fonts, music, sounds, dashboards, car models (CFM), track scenery (FAM), the sky (`<TRACK>INFO`), `track_light/`, the masks, `car_envmap.png`. **Never** what changes a race: a track's `.TRI` and the rest of `SIMDATA/MISC` (but its INFO), `SIMDATA/CARSPECS/`, a car's `.PDN`, `track/<TRACK>.txt`. [modding/inventory.md](modding/inventory.md) §12 says why for each |
 | `car` | its own three files (its stem's CFM, PDN and PBS) and `car_masks/<STEM>/`, `dash_masks/<STEM>/`, and nothing else (see *Adding a car*) |
-| `track` | its stages' files: for each stage `<STEM>1`..`<STEM>3` its `.TRI`, `<STEM><n>INFO` and the day art `ETRACKFM/` and `GTRACKFM/` `<STEM><n>_001.FAM` (optional: `NTRACKFM/` `_T01`, `_M01`, `_R01`, and the port's `track/`, `track_light/` text and `track_masks/` PNG named by the same root), its `card.png` (208 x 127, *Adding a track*), and nothing else. A stem may not begin with AL, CL, CY or TR. This version adds A-to-B tracks only (`kind=stage`); it checks, installs and runs them in Restomod (*Try your piece*, below) |
+| `track` | its stages' files: for each stage `<STEM>1`..`<STEM>3` its `.TRI`, `<STEM><n>INFO` and the day art `ETRACKFM/` and `GTRACKFM/` `<STEM><n>_001.FAM` (optional: `NTRACKFM/` `_T01`, `_M01`, `_R01`, and the port's `track/`, `track_light/` text and `track_masks/` PNG named by the same root), its `card.png` (208 x 127, *Adding a track*), and nothing else. A stem may not begin with AL, CL, CY or TR. It is an A-to-B track (`kind=stage`) or a circuit (`kind=circuit`, one stage); the game checks, installs and runs it in Restomod (*Try your piece*, below) |
 
 Every type may also carry `mod.ini`, `preview.png` and a README or LICENSE. `GAMEDATA/` (the player's config, replays and saves) is never
 part of a mod. A folder in `mods/` that holds a file its type may not carry, put there by hand, still runs: that file is not given to the
@@ -262,7 +262,7 @@ Only CC0 or public-domain samples go in the repository, each with its source, au
 
 ## Adding a track (development)
 
-A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal and Alpine. `tnfs-studio track new LAYOUT --piece ...` makes one from a layout file ([modding/track-layout.md](modding/track-layout.md)) in one of two ways:
+A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal and Alpine, or a circuit like Rusty Springs. `tnfs-studio track new LAYOUT --piece ...` makes one from a layout file ([modding/track-layout.md](modding/track-layout.md)) in one of two ways:
 
     tnfs-studio track new LAYOUT --template SLOT --piece --id ID --stem STEM --out DIR --data original
     tnfs-studio track new LAYOUT --generic ART.FAM --piece --id ID --stem STEM --out DIR
@@ -274,10 +274,11 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 | Key | What it is | Rule |
 | --- | --- | --- |
 | `stem` | the name its stages' files go by (`<STEM>1`..`<STEM>3`) | 1 to 8 of `A-Z 0-9`; not a stem of the CD's tracks |
-| `kind` | the kind of track | `stage` (the default); `circuit` is refused: this version adds A-to-B tracks only |
-| `segments` | how many stages it has | 1, 2 or 3 (1 when not given) |
+| `kind` | the kind of track | `stage` (the default) or `circuit` |
+| `segments` | how many stages it has | 1, 2 or 3 (1 when not given); a circuit has 1 |
+| `laps` | a circuit's lap counts | `short` (2, 6 and 12) or `long` (4, 8 and 16, the default), the CD's two sets; a stage does not read it |
 | `road`, `edge` | its road and what lies beside it (`road` changes no grip today: see below) | `asphalt` or `dirt`; `grass`, `gravel`, `sand`, `snow`, `dirt` or `water` |
-| `traits_from` | the CD's track it races as | optional; `city`, `coastal` or `alpine`, any other word refused (`PIECE.TRAITS_FROM`): traffic and police in a head-to-head, that track's verges stage by stage (Alpine's third is dirt) and City's third stage's half-side models. Without it the track has no traffic |
+| `traits_from` | the CD's track it races as | optional; `city`, `coastal` or `alpine`, any other word refused (`PIECE.TRAITS_FROM`): traffic and police in a head-to-head, that track's verges stage by stage (Alpine's third is dirt) and City's third stage's half-side models. Without it the track has no traffic. A circuit takes none |
 | `length` | the length its page shows, as written (`14.2 km`) | optional, up to 16 bytes |
 | `times` | the times of day it takes | optional; some of `dawn`, `day`, `dusk`, `night`, each once |
 | `showcase_tint` | the tone of its page's background: the CD's sepia pages turned to this colour, each shade keeping its brightness | optional; `#RRGGBB` (hex digits, either case, nothing else); without it the page is sepia. `tnfs-studio mod pack` and the game refuse a value that is not `#RRGGBB` (`PIECE.TINT`) |
@@ -286,6 +287,8 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 | `card_name` | whether the game draws the track's name over its `card.png` | optional; `on` (the default) or `off`, for a card that shows its own name |
 
 `road=` does not change the grip: the game has one road surface, so `dirt` drives like `asphalt`. Today the key only enters the track's print (changing it starts the track's records anew); grip by zone is to come with the track editor.
+
+A circuit's `.TRI` is a closed ring: its `circuit_segments` equals its segment count, a power of two, and the road ends where it began (`PIECE.RING` otherwise). The grid and the start line are its first node.
 
 **What the keys do.** `edge` sets the ground beside the road, the sound of gravel and of water and the dust of sand. `times`: without it a track offers the day alone; with several, its page shows a *Time of day* row that steps through the hours it lists.
 
@@ -339,7 +342,7 @@ When it does not run: `--drive` for a piece that is not loaded stops with `--dri
 
 ### Records and reinstalling
 
-The records of a piece are kept under its `id` and its **print**, a SHA-256 of what decides how it races: for a track, each stage's `.TRI` and `kind`, `segments`, `road`, `edge` and, when given, `traits_from`; for a car, its `.PBS`, its `.PDN` and its computer driver's pace (`ai_level`, or the PDN's). The art, the sky (INFO), the card, `version=` and the rest of `mod.ini` are not in it. When a reinstall changes the print, the piece starts with records of its own and the old ones are kept, never deleted: CONTENT says `its rules changed, new records start (the old ones are kept)`; `tnfs --install` does not. A Replay.rpx ends with the prints of the added cars and the added track of its race (the 8 bytes `TNFSPRN1`, then 32 bytes for each of the 8 players and the track's); it does not play, and says why, when a piece has changed since or is not loaded.
+The records of a piece are kept under its `id` and its **print**, a SHA-256 of what decides how it races: for a track, each stage's `.TRI` and `kind`, `segments`, `road`, `edge` and, when given, `traits_from` or a circuit's `laps=short`; for a car, its `.PBS`, its `.PDN` and its computer driver's pace (`ai_level`, or the PDN's). The art, the sky (INFO), the card, `version=` and the rest of `mod.ini` are not in it. When a reinstall changes the print, the piece starts with records of its own and the old ones are kept, never deleted: CONTENT says `its rules changed, new records start (the old ones are kept)`; `tnfs --install` does not. A Replay.rpx ends with the prints of the added cars and the added track of its race (the 8 bytes `TNFSPRN1`, then 32 bytes for each of the 8 players and the track's); it does not play, and says why, when a piece has changed since or is not loaded.
 
 Reinstalling: raise `version=` in `mod.ini` before each `--install`, so that `updated novato-loop 0.1 -> 0.2` tells which one is in. With the same version the install replaces the folder all the same (the old one goes to `mods_backup/`) and says `reinstalled novato-loop 0.1 (same version)`, and, if its files changed, `its files changed but its version did not: raise version= in mod.ini`.
 

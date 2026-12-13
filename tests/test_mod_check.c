@@ -396,7 +396,7 @@ static void test_rules_in_the_zip(void)
     CHECK(strstr(why, "PIECE.STEM") != NULL);
     ZbEntry circuit[] = { zb_text("mod.ini", "id=a-track\nname=A Track\nversion=1\ntype=track\nstem=XTRK\nkind=circuit\n") };
     CHECK_EQ_INT(check(circuit, 1, &c), 0);
-    CHECK(strstr(why, "A-to-B tracks only") != NULL);
+    CHECK(strstr(why, "PIECE.FILE_MISSING") != NULL && strstr(why, "XTRK1.TRI") != NULL);   /* a circuit is looked into as a stage is */
     ZbEntry foreign[] = { zb_text("mod.ini", "id=a-track\nname=A Track\nversion=1\ntype=track\nstem=XTRK\n"), zb_text("SIMDATA/MISC/TR1.TRI", "x") };
     CHECK_EQ_INT(check(foreign, 2, &c), 0);
     CHECK(strstr(why, "TR1.TRI") != NULL && strstr(why, "not one of the files of the track XTRK") != NULL);

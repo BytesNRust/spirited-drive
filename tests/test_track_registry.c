@@ -65,9 +65,8 @@ static void test_refusals(void)
     CHECK_EQ_INT(add("", "OTHER", 7, why), -1);          /* no id */
     TrackPiece circuit = piece("ring", "RING", 7);
     circuit.spec.kind = TRACK_KIND_CIRCUIT;
-    CHECK_EQ_INT(track_registry_add(&circuit, why, sizeof why), -1);
-    CHECK(strstr(why, "A-to-B") != NULL);
-    CHECK_EQ_INT(track_registry_count(), 1);
+    CHECK_EQ_INT(track_registry_add(&circuit, why, sizeof why), 17);   /* a circuit is a track too (M9) */
+    CHECK_EQ_INT(track_registry_count(), 2);
 }
 
 static void test_numbers_are_kept_and_reused_for_new_tracks_only(void)
