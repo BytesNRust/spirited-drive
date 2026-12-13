@@ -29,6 +29,20 @@ int app_scenery_click(App *a, double x, double z, double reach_m)
     return 1;
 }
 
+int app_scenery_move(App *a, int index, double x, double z)
+{
+    if (a->kind != APP_KIND_TRACK || !a->road_made || index < 0 || index >= a->trace.scenery_count) return 0;
+    TrackSceneryItem *item = &a->trace.scenery[index];
+    int node;
+    double side_m;
+    if (!scenery_place_at(a->nodes, a->node_count, x, z, &node, &side_m)) return 0;
+    if (node == item->node && side_m == item->side_m) return 1;
+    item->node = node;
+    item->side_m = side_m;
+    a->dirty = 1;
+    return 1;
+}
+
 int app_scenery_copy(App *a, int index)
 {
     const int made = scenery_copy(&a->trace, index, a->node_count);

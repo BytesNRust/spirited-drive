@@ -189,6 +189,13 @@ static void test_app(const char *generic)
     a->status[0] = '\0';
     CHECK(!app_scenery_click(a, x + 300, z, 3));   /* too far from the road: nothing placed, and it says why */
     CHECK(a->trace.scenery_count == 1 && strstr(a->status, "100 m") != NULL);
+    /* dragged: it takes the nearest road point and the side; too far from the road it stays where it was */
+    const double x2 = a->nodes[40].position[0] / 65536.0, z2 = a->nodes[40].position[2] / 65536.0;
+    CHECK(app_scenery_move(a, 0, x2 - 7, z2));
+    CHECK(a->trace.scenery[0].node == 40 && a->trace.scenery[0].side_m == -7);
+    CHECK(!app_scenery_move(a, 0, x2 + 300, z2) && a->trace.scenery[0].node == 40 && a->trace.scenery[0].side_m == -7);
+    CHECK(!app_scenery_move(a, 5, x2, z2));
+    CHECK(app_scenery_move(a, 0, x + 9, z));
     CHECK(app_scenery_copy(a, 0));
     app_track_commit(a);
     CHECK(a->trace.scenery_count == 2 && a->scenery_sel == 1);

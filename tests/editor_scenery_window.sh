@@ -15,6 +15,16 @@ objects() { grep -o '"node"' "$work/p/trace.json" | wc -l | tr -d ' '; }
 "$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_place,plan-click:12,200,plan-click:-40,600,save" >"$work/log" 2>&1 || fail "placing: $(cat "$work/log")"
 [ "$(objects)" = 2 ] || fail "two clicks did not place two objects: $(cat "$work/p/trace.json")"
 
+# dragging an object moves it (the one near 12, 200 m is taken and dropped left of the road, further on: it keeps its place from the mouse, so about -31 m), one drag one step to undo
+first() { grep -o '"node": [0-9]*, "side_m": [-0-9.]*' "$work/p/trace.json" | head -n 1; }
+was=$(first)
+"$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_place,plan-drag:12,200,-30,400,save" >"$work/log" 2>&1 || fail "the drag: $(cat "$work/log")"
+[ "$(objects)" = 2 ] || fail "a drag placed or removed an object: $(cat "$work/p/trace.json")"
+case "$(first)" in *'"side_m": -3'[0-3]'.'*) ;; *) fail "the dragged object is not where it was dropped: $(first), was $was" ;; esac
+dropped=$(first)
+"$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_place,plan-drag:-30,400,12,200,undo,save" >"$work/log" 2>&1 || fail "the drag undone: $(cat "$work/log")"
+[ "$(first)" = "$dropped" ] || fail "one undo did not put the dragged object back: $(first), want $dropped"
+
 "$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_row0,ui-click:scenery_copy,save" >"$work/log" 2>&1 || fail "Copy: $(cat "$work/log")"
 [ "$(objects)" = 3 ] || fail "Copy did not add the third: $(cat "$work/p/trace.json")"
 
