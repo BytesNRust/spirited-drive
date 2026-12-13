@@ -313,11 +313,14 @@ static void turn_point(uint8_t *p, const TrackFrame *from, const TrackFrame *to,
 /* How far across the road, in the TRI's raw units (1/128 of a unit), the terrain of node i may reach on the inside of the curve: TRACK_GEN_TERRAIN_REACH
  * of the curve's radius there, the radius being a node length over the heading's turn into or out of the node (the larger). INFINITY on a straight.
  * `*inner` is that side's row side: 0 the right points (a right turn, the heading growing), 1 the left. */
-static double terrain_cap(const TrackGenNode *shapes, int i, int count, int *inner)
+static double terrain_cap(const TrackGenNode *shapes, int i, int count, int ring, int *inner)
 {
     double turn = 0, step = (double)TRACK_GEN_NODE_LENGTH / 65536.0;
     *inner = 0;
-    for (int k = i > 0 ? i - 1 : i; k <= i && k + 1 < count; ++k) {
+    const int loop = count - 1;   /* a ring: the node before 0 is the last one before the closing node, which is 0 again */
+    for (int at = i - 1; at <= i; ++at) {
+        const int k = ring && at < 0 ? loop - 1 : at;
+        if (k < 0 || k + 1 >= count) continue;
         double d = fmod(shapes[k + 1].heading - shapes[k].heading, ANGLE_TURN);
         if (d > ANGLE_TURN / 2) d -= ANGLE_TURN;
         if (d < -ANGLE_TURN / 2) d += ANGLE_TURN;
@@ -337,20 +340,27 @@ static double terrain_cap(const TrackGenNode *shapes, int i, int count, int *inn
  * road so it changes by at most one node length (TRACK_GEN_NODE_LENGTH, in raw units) from one row to the next. Without it the edge of the terrain
  * jumps wherever a cap starts, ends or changes side (the entry of a curve, an S's inflection); with it the cap runs out over the rows before and
  * after, as a slope. Malloc'd, `count` pairs; NULL when out of memory. */
-static double (*terrain_caps(const TrackGenNode *shapes, int count))[2]
+static double (*terrain_caps(const TrackGenNode *shapes, int count, int ring))[2]
 {
     double (*caps)[2] = malloc(sizeof *caps * (size_t)(count > 0 ? count : 1));
     if (caps == NULL) return NULL;
     const double slope = (double)TRACK_GEN_NODE_LENGTH / 65536.0 * 128.0;
     for (int i = 0; i < count; ++i) {
         int inner = 0;
-        const double cap = terrain_cap(shapes, i, count, &inner);
+        const double cap = terrain_cap(shapes, i, count, ring, &inner);
         caps[i][inner] = cap;
         caps[i][1 - inner] = INFINITY;
     }
     for (int side = 0; side < 2; ++side) {
-        for (int i = 1; i < count; ++i) caps[i][side] = fmin(caps[i][side], caps[i - 1][side] + slope);
-        for (int i = count - 2; i >= 0; --i) caps[i][side] = fmin(caps[i][side], caps[i + 1][side] + slope);
+        if (!ring) {
+            for (int i = 1; i < count; ++i) caps[i][side] = fmin(caps[i][side], caps[i - 1][side] + slope);
+            for (int i = count - 2; i >= 0; --i) caps[i][side] = fmin(caps[i][side], caps[i + 1][side] + slope);
+            continue;
+        }
+        const int loop = count - 1;   /* twice round each way, so a cap eases over node 0 as it does elsewhere */
+        for (int i = 1; i < 2 * loop; ++i) caps[i % loop][side] = fmin(caps[i % loop][side], caps[(i - 1) % loop][side] + slope);
+        for (int i = 2 * loop - 2; i >= 0; --i) caps[i % loop][side] = fmin(caps[i % loop][side], caps[(i + 1) % loop][side] + slope);
+        caps[loop][side] = caps[0][side];
     }
     return caps;
 }
@@ -505,7 +515,18 @@ static int check_wall_bytes(const TrackGenNode *n, int count, const TriNode *tmp
 }
 
 /* what generate_nodes refuses before it writes: the count, each node, the template and the walls' bytes; the template's parts in `tri`, `parts`, `model` */
-static int check_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, int turned, Tri *tri, TriParts *parts,
+/* a circuit: the game masks its nodes by the ring's size, a power of two, and the closing node is where node 0 is */
+static int check_ring(const TrackGenNode *shapes, int count, ExchangeError *err)
+{
+    const int segments = (count - 1) / TRI_NODES_PER_SEGMENT;
+    if ((segments & (segments - 1)) != 0) return exchange_fail(err, "a circuit has a power of two segments, not %d", segments), 0;
+    double gap = 0;
+    for (int k = 0; k < 3; ++k) gap = hypot(gap, ((double)shapes[count - 1].position[k] - shapes[0].position[k]) / 65536.0);
+    if (!(gap <= TRACK_GEN_RING_GAP)) return exchange_fail(err, "the circuit's ends are %.0f m apart: they must meet within %.0f m", gap, TRACK_GEN_RING_GAP), 0;
+    return 1;
+}
+
+static int check_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, int turned, int ring, Tri *tri, TriParts *parts,
                        TriNode *model, ExchangeError *err)
 {
     if (shapes == NULL || count < 1 || (count - 1) % TRI_NODES_PER_SEGMENT != 0) {
@@ -517,6 +538,7 @@ static int check_nodes(const TrackGenNode *shapes, int count, const uint8_t *tem
         exchange_fail(err, "a track of %d segments is outside %d..%d", segments, TRACK_GEN_MIN_SEGMENTS, TRACK_GEN_MAX_SEGMENTS);
         return 0;
     }
+    if (ring && !check_ring(shapes, count, err)) return 0;
     for (int i = 0; i < count; ++i)
         if (!check_node(shapes, i, turned, err)) return 0;
     if (tri_open(tri, template_tri, template_size) != TRI_OK || tri_parts(tri, parts) != TRI_OK || tri->segment_count < 1 ||
@@ -527,14 +549,14 @@ static int check_nodes(const TrackGenNode *shapes, int count, const uint8_t *tem
     return check_wall_bytes(shapes, count, model, err);
 }
 
-static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, int turned, uint8_t **out,
+static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, int turned, int ring, uint8_t **out,
                           size_t *out_len, ExchangeError *err)
 {
     *out = NULL;
     Tri tri;
     TriParts parts;
     TriNode model;
-    if (!check_nodes(shapes, count, template_tri, template_size, turned, &tri, &parts, &model, err)) return 0;
+    if (!check_nodes(shapes, count, template_tri, template_size, turned, ring, &tri, &parts, &model, err)) return 0;
     const int segments = (count - 1) / TRI_NODES_PER_SEGMENT, nodes = count - 1;
     uint8_t *header = calloc(1, TRI_HEADER_SIZE);
     uint8_t *scenery = malloc((size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
@@ -548,7 +570,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
     memcpy(header, template_tri, TRI_HEADER_SIZE);
     memset(header + NODES_OFFSET, 0, (size_t)NODE_SIZE * TRI_NODE_CAPACITY);
     memset(header + BRIGHTNESS_OFFSET, 0, (size_t)BRIGHTNESS_SIZE * TRI_SEGMENT_CAPACITY);
-    put_u16(header + 4, 0);                               /* a point-to-point stage */
+    put_u16(header + 4, ring ? (unsigned)segments : 0u);   /* circuit_segments: 0 = a point-to-point stage */
     const uint8_t *model_node = template_tri + NODES_OFFSET + NODE_SIZE;
     for (int i = 0; i <= nodes; ++i) write_node(header + NODES_OFFSET + NODE_SIZE * i, model_node, &shapes[i], shapes[i].position, &model);
     put_u16(header + 0x18, (unsigned)(header[NODES_OFFSET + 0x14] | header[NODES_OFFSET + 0x15] << 8));
@@ -569,7 +591,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
         }
         track_frame_of_node(&at, &model_frames[r]);
     }
-    double (*caps)[2] = turned ? terrain_caps(shapes, nodes + 1) : NULL;
+    double (*caps)[2] = turned ? terrain_caps(shapes, nodes + 1, ring) : NULL;
     if (turned && caps == NULL) {
         exchange_fail(err, "out of memory");
         free(header); free(scenery); free(terrain);
@@ -607,13 +629,13 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
 int track_generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
                          size_t *out_len, ExchangeError *err)
 {
-    return generate_nodes(shapes, count, template_tri, template_size, 0, out, out_len, err);
+    return generate_nodes(shapes, count, template_tri, template_size, 0, 0, out, out_len, err);
 }
 
 int track_generate_nodes_turned(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
                                 size_t *out_len, ExchangeError *err)
 {
-    return generate_nodes(shapes, count, template_tri, template_size, 1, out, out_len, err);
+    return generate_nodes(shapes, count, template_tri, template_size, 1, 0, out, out_len, err);
 }
 
 int track_generate_check_turned(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err)
@@ -621,7 +643,21 @@ int track_generate_check_turned(const TrackGenNode *shapes, int count, const uin
     Tri tri;
     TriParts parts;
     TriNode model;
-    return check_nodes(shapes, count, template_tri, template_size, 1, &tri, &parts, &model, err);
+    return check_nodes(shapes, count, template_tri, template_size, 1, 0, &tri, &parts, &model, err);
+}
+
+int track_generate_ring_turned(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
+                               size_t *out_len, ExchangeError *err)
+{
+    return generate_nodes(shapes, count, template_tri, template_size, 1, 1, out, out_len, err);
+}
+
+int track_generate_check_ring(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err)
+{
+    Tri tri;
+    TriParts parts;
+    TriNode model;
+    return check_nodes(shapes, count, template_tri, template_size, 1, 1, &tri, &parts, &model, err);
 }
 
 int track_generate(const char *layout, size_t layout_len, const uint8_t *template_tri, size_t template_size,

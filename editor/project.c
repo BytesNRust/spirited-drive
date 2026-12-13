@@ -281,6 +281,23 @@ static int parse_version(const char *text, int *version, char *why, size_t why_c
     return 1;
 }
 
+/* version 6's "closed": 0 or 1; a file without it is an open road */
+static int parse_closed(const char *text, int version, int *closed, char *why, size_t why_cap)
+{
+    *closed = 0;
+    const char *p = version >= 6 ? strstr(text, "\"closed\"") : NULL;
+    p = p != NULL ? strchr(p, ':') : NULL;
+    if (p == NULL) return 1;
+    char *end = NULL;
+    const double v = strtod(p + 1, &end);
+    if (end == p + 1 || (v != 0 && v != 1)) {
+        snprintf(why, why_cap, "trace.json: closed is 0 or 1");
+        return 0;
+    }
+    *closed = v == 1;
+    return 1;
+}
+
 /* a number after "name" inside the object text `obj`: 1 when there is one, 0 when the name is not there, -1 when its value is no number ("abc", null) */
 static int object_value(const char *obj, const char *name, double *value)
 {
@@ -556,8 +573,9 @@ int project_open(const char *dir, Project *out, Trace *trace, char *why, size_t 
     trace->count = 0;
     trace->keys = NULL;
     trace->key_count = trace->key_cap = 0;
+    trace->closed = 0;
     int version = 1;
-    const int ok = parse_version(json, &version, why, why_cap) && parse_width(json, &trace->width, why, why_cap) && parse_points(json, version, trace, why, why_cap) &&
+    const int ok = parse_version(json, &version, why, why_cap) && parse_width(json, &trace->width, why, why_cap) && parse_closed(json, version, &trace->closed, why, why_cap) && parse_points(json, version, trace, why, why_cap) &&
                    (version < 2 || parse_keys(json, version, trace, why, why_cap)) &&   // keys are version 2's: an older file with a "keys" array has none
                    (version >= 4 || old_barriers_custom(trace) || (snprintf(why, why_cap, "trace.json: out of memory"), 0));
     free(json);
@@ -756,7 +774,7 @@ int project_create(const char *dir, const char *id, const char *generic_art, cha
             return 0;
         }
         for (int i = 0; i < count; ++i) pts[i].z = i + 1 < count ? length * i / (count - 1) : length;   /* the last one exactly the length */
-        Trace straight = { pts, count, DEFAULT_WIDTH, NULL, 0, 0 };
+        Trace straight = { pts, count, DEFAULT_WIDTH, NULL, 0, 0, 0 };
         const int saved = project_save_trace(dir, &straight, why, why_cap);
         free(pts);
         return saved;
@@ -897,7 +915,8 @@ int project_save_trace(const char *dir, const Trace *trace, char *why, size_t wh
     for (int i = 0; i < trace->count; ++i)
         if (trace->points[i].h != 0) heights = 1;
     if (heights) version = 5;
-    text_add(&text, "{\n  \"version\": %d,\n  \"width\": %.1f,\n  \"points\": [\n", version, trace->width);
+    if (trace->closed) version = 6;
+    text_add(&text, "{\n  \"version\": %d,\n  \"width\": %.1f,\n%s  \"points\": [\n", version, trace->width, trace->closed ? "  \"closed\": 1,\n" : "");
     for (int i = 0; i < trace->count; ++i) {
         const char *comma = i + 1 < trace->count ? "," : "";
         if (heights) text_add(&text, "    [%.3f, %.3f, %.3f]%s\n", trace->points[i].x, trace->points[i].z, trace->points[i].h, comma);

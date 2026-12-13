@@ -1,0 +1,242 @@
+/* A closed trace (M9 PR4): the control points are a loop; the road is a ring whose start line and grid are node 0, with heading, height, width and bank
+ * continuous across it, and track_generate_ring_turned writes it as a circuit (circuit_segments == segment_count, a power of two). */
+#include "formats/track_gen.h"
+#include "formats/track_trace.h"
+#include "formats/tri.h"
+#include "formats/tri_reverse.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+enum { TSEGS = 20, DESCRIPTORS = 2, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, WIDTH = 40 };
+
+static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
+static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+
+/* a synthetic template (no CD files needed): a circuit header, one model node and TSEGS terrain strips */
+static uint8_t *template_tri(size_t *size)
+{
+    uint8_t *header = calloc(1, TRI_HEADER_SIZE);
+    uint8_t descriptors[DESCRIPTORS * TRI_DESCRIPTOR_SIZE];
+    uint8_t *scenery = calloc(1, SCENERY_AREA);
+    uint8_t terrain[TSEGS * TRI_SEGMENT_SIZE];
+    header[0] = TRI_VERSION;
+    put_i16(header + 4, 16);
+    put_u32(header + 0x16218, 1000);
+    uint8_t *node = header + 0x98C + 36;
+    node[0] = node[1] = WIDTH;
+    node[2] = node[3] = WIDTH + 24;
+    node[4] = 0x22; node[7] = 3;
+    for (int i = 0; i < DESCRIPTORS * TRI_DESCRIPTOR_SIZE; ++i) descriptors[i] = (uint8_t)(i * 3);
+    for (int i = 0; i < TRI_SCENERY_MAX; ++i) put_u32(scenery + 16 * i, 0xffffffffu);
+    memset(terrain, 0, sizeof terrain);
+    for (int s = 0; s < TSEGS; ++s) {
+        uint8_t *seg = terrain + s * TRI_SEGMENT_SIZE;
+        memcpy(seg, "TRKD", 4);
+        put_u32(seg + 4, TRI_SEGMENT_SIZE - 12);
+        seg[0x0d] = 0xff;
+        memset(seg + 0x0e, 0x21, 10);
+        for (int row = 0; row < 4; ++row) put_i16(seg + 0x18 + 66 * row + 6, WIDTH * 16);
+    }
+    const TriParts parts = { header, descriptors, DESCRIPTORS, scenery, terrain, TSEGS, NULL, 0 };
+    uint8_t *file = malloc(tri_write_size(&parts));
+    tri_write(&parts, file, tri_write_size(&parts), size);
+    free(header);
+    free(scenery);
+    return file;
+}
+
+static double unit(int32_t v) { return v / 65536.0; }
+
+/* points along a square of `side` units, `per` to a side, none repeated: the last is one step short of the first */
+static int square(double side, int per, TracePoint *p)
+{
+    const double step = side / per;
+    for (int i = 0; i < 4 * per; ++i) {
+        const int e = i / per;
+        const double d = step * (i % per);
+        p[i] = (TracePoint){ .x = e == 0 ? 0 : e == 1 ? d : e == 2 ? side : side - d, .z = e == 0 ? d : e == 1 ? side : e == 2 ? side - d : 0 };
+    }
+    return 4 * per;
+}
+
+static int oval(double rx, double rz, int n, double climb, TracePoint *p)
+{
+    for (int i = 0; i < n; ++i) {
+        const double a = 2 * M_PI * i / n;
+        p[i] = (TracePoint){ .x = rx - rx * cos(a), .z = rz * sin(a), .h = climb * sin(a) };
+    }
+    return n;
+}
+
+static int ring(const TracePoint *p, int n, const TraceKey *keys, int key_count, TrackGenNode **nodes, int *count, ExchangeError *err)
+{
+    memset(err, 0, sizeof *err);
+    return track_trace_ring_nodes_keyed(p, n, WIDTH, keys, key_count, nodes, count, err);
+}
+
+static double turn_between(double a, double b)
+{
+    double d = fmod(b - a, 16384.0);
+    if (d > 8192) d -= 16384;
+    if (d < -8192) d += 16384;
+    return d * 360.0 / 16384;
+}
+
+/* the nodes end where they began, and nothing jumps over node 0 */
+static void check_meets(const TrackGenNode *nodes, int count)
+{
+    const TrackGenNode *first = &nodes[0], *end = &nodes[count - 1], *last = &nodes[count - 2];
+    CHECK(fabs(unit(end->position[0] - first->position[0])) < 0.01);
+    CHECK(fabs(unit(end->position[1] - first->position[1])) < 1.0);
+    CHECK(fabs(unit(end->position[2] - first->position[2])) < 0.01);
+    CHECK(fabs(turn_between(end->heading, first->heading)) < 0.1);
+    CHECK(fabs(turn_between(last->heading, first->heading)) <= TRACK_GEN_TURN_MAX_DEGREES);
+    CHECK(fabs(last->width - first->width) <= 2.0);
+    CHECK(fabs(last->bank - first->bank) <= 1.0);
+    CHECK(fabs(last->grade - first->grade) <= 2.0);
+}
+
+static void check_tri(const TrackGenNode *nodes, int count)
+{
+    size_t size, out_len = 0;
+    uint8_t *template = template_tri(&size), *out = NULL;
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_generate_check_ring(nodes, count, template, size, &err));
+    if (err.message[0]) printf("%s (%d nodes)\n", err.message, count);
+    CHECK(track_generate_ring_turned(nodes, count, template, size, &out, &out_len, &err));
+    Tri tri;
+    CHECK(out != NULL && tri_open(&tri, out, out_len) == TRI_OK);
+    if (out != NULL) {
+        CHECK(tri_is_circuit(&tri));
+        CHECK_EQ_INT((int)tri.segment_count, (count - 1) / 4);
+        CHECK_EQ_INT((int)tri.circuit_segments, (int)tri.segment_count);
+        CHECK_EQ_INT((int)tri.ring_nodes, count - 1);
+        uint8_t *back = malloc(out_len);
+        CHECK(back != NULL && tri_reverse(out, out_len, back) == TRI_OK);
+        free(back);
+    }
+    free(out);
+    free(template);
+}
+
+static int power_of_two(int v) { return v > 0 && (v & (v - 1)) == 0; }
+
+static void test_square_and_oval_close(void)
+{
+    TracePoint p[64];
+    for (int shape = 0; shape < 2; ++shape) {
+        const int n = shape == 0 ? square(400, 2, p) : oval(300, 200, 24, 0, p);
+        TrackGenNode *nodes = NULL;
+        int count = 0;
+        ExchangeError err;
+        CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+        if (nodes == NULL) continue;
+        CHECK(power_of_two((count - 1) / 4));
+        CHECK(fabs(unit(nodes[0].position[0]) - p[0].x) < 0.01 && fabs(unit(nodes[0].position[2]) - p[0].z) < 0.01);   /* the start line is at point 0 */
+        check_meets(nodes, count);
+        check_tri(nodes, count);
+        free(nodes);
+    }
+}
+
+static void test_heights_meet(void)
+{
+    TracePoint p[24];
+    const int n = oval(300, 200, 24, 12, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    if (nodes == NULL) return;
+    check_meets(nodes, count);
+    check_tri(nodes, count);
+    free(nodes);
+}
+
+/* a width and a bank put on one point of the loop go on round it: nothing falls back to the start's values at node 0 */
+static void test_keys_go_round(void)
+{
+    TracePoint p[24];
+    const int n = oval(300, 200, 24, 0, p);
+    TraceKey keys[2] = { { .point = 6, .has = TRACE_KEY_WIDTH | TRACE_KEY_BANK, .width_m = 18, .bank_deg = 6 },
+                         { .point = 18, .has = TRACE_KEY_WIDTH | TRACE_KEY_BANK, .width_m = 8, .bank_deg = 0 } };
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, keys, 2, &nodes, &count, &err));
+    if (nodes == NULL) return;
+    check_meets(nodes, count);
+    CHECK(nodes[0].bank > 0.5 && nodes[0].bank < 5.5);   /* half way back from the last key to the first */
+    check_tri(nodes, count);
+    free(nodes);
+}
+
+static void test_ring_faults(void)
+{
+    TracePoint p[64];
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    int n = square(100, 2, p);   /* 400 m round: too short */
+    CHECK(!ring(p, n, NULL, 0, &nodes, &count, &err) && strstr(err.message, "circuit") != NULL && strstr(err.message, " m") != NULL);
+    n = square(400, 4, p);
+    p[n] = p[0];
+    CHECK(!ring(p, n + 1, NULL, 0, &nodes, &count, &err) && strstr(err.message, "on top of point 0") != NULL);
+
+    /* an open road handed to the ring writer is refused, saying how far apart its ends are */
+    const TracePoint straight[] = { { .x = 0, .z = 0 }, { .x = 0, .z = 768 } };
+    memset(&err, 0, sizeof err);
+    CHECK(track_trace_nodes(straight, 2, WIDTH, &nodes, &count, &err));
+    size_t size, out_len = 0;
+    uint8_t *template = template_tri(&size), *out = NULL;
+    CHECK(!track_generate_check_ring(nodes, count, template, size, &err));
+    CHECK(strstr(err.message, "768") != NULL && strstr(err.message, "apart") != NULL);
+    CHECK(!track_generate_ring_turned(nodes, count, template, size, &out, &out_len, &err) && out == NULL);
+    free(nodes);
+
+    /* and a ring whose segments are not a power of two: the game masks a circuit's nodes by its size */
+    n = oval(300, 200, 24, 0, p);
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    if (nodes != NULL) {
+        TrackGenNode *cut = malloc(sizeof *cut * (size_t)count);
+        const int fewer = count - 4;
+        memcpy(cut, nodes, sizeof *cut * (size_t)fewer);
+        cut[fewer - 1] = nodes[0];
+        memset(&err, 0, sizeof err);
+        CHECK(!track_generate_check_ring(cut, fewer, template, size, &err) && strstr(err.message, "power of two") != NULL);
+        free(cut);
+        free(nodes);
+    }
+    free(template);
+}
+
+static void test_ring_segments(void)
+{
+    const double node = 395000 / 65536.0;
+    CHECK_EQ_INT(track_trace_ring_segments(128 * 4 * node), 128);
+    CHECK_EQ_INT(track_trace_ring_segments(150 * 4 * node), 128);
+    CHECK_EQ_INT(track_trace_ring_segments(200 * 4 * node), 256);
+    CHECK_EQ_INT(track_trace_ring_segments(40 * 4 * node), 32);
+    CHECK_EQ_INT(track_trace_ring_segments(20 * 4 * node), 0);    /* too short */
+    CHECK_EQ_INT(track_trace_ring_segments(760 * 4 * node), 0);   /* too long */
+}
+
+int main(void)
+{
+    test_square_and_oval_close();
+    test_heights_meet();
+    test_keys_go_round();
+    test_ring_faults();
+    test_ring_segments();
+    return TEST_REPORT();
+}

@@ -119,6 +119,14 @@ int track_generate_nodes_turned(const TrackGenNode *nodes, int count, const uint
  * 1 when it would build these nodes. Cheap enough for every edit (the editor's Problems shows a refusal before Build). */
 int track_generate_check_turned(const TrackGenNode *nodes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err);
 
+/* A circuit (M9): track_generate_nodes_turned's road as a ring. The nodes are 4 x a power of two + 1, the last where node 0 is (within TRACK_GEN_RING_GAP,
+ * height included; refused otherwise, saying how far apart they are); circuit_segments is written as segment_count, and the terrain goes round through node 0.
+ * The start line and the grid are node 0's. */
+#define TRACK_GEN_RING_GAP 1.0   /* units (m) */
+int track_generate_ring_turned(const TrackGenNode *nodes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
+                               size_t *out_len, ExchangeError *err);
+int track_generate_check_ring(const TrackGenNode *nodes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err);
+
 /* 1 and *out (malloc'd, *out_len bytes) on success; 0 with err naming the layout line otherwise. */
 int track_generate(const char *layout, size_t layout_len, const uint8_t *template_tri, size_t template_size,
                    uint8_t **out, size_t *out_len, ExchangeError *err);

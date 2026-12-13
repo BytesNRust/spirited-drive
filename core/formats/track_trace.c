@@ -100,7 +100,7 @@ static int curve_make(const TracePoint *p, int count, Curve *c)
 /* the curve's parameter at arc length `at` (clamped to the curve), by the table */
 static double param_at(const Curve *c, double at)
 {
-    if (at <= 0) return c->u[0];
+    if (at <= c->s[0]) return c->u[0];   /* 0 but for a ring's table, whose arc lengths count from node 0 */
     if (at >= c->length) return c->u[c->n - 1];
     int lo = 0, hi = c->n - 1;
     while (hi - lo > 1) {
@@ -284,6 +284,55 @@ static void node_grades(TrackGenNode *nodes, int count)
     if (count > 1) nodes[count - 1].grade = nodes[count - 2].grade;
 }
 
+/* the stops of the width, after every key was checked: *width_keys is the keys the widths go by (a width key in a lane stretch is ignored). Both malloc'd. */
+static int stops_of_keys(const Curve *c, double width, const TraceKey *keys, int key_count, WidthStop **stops, int *stop_count, ExchangeError *err)
+{
+    *stops = malloc(sizeof **stops * (size_t)(key_count > 0 ? key_count + 1 : 1));
+    TraceKey *width_keys = trace_lanes_width_keys(keys, key_count, c->count);   /* step 4 */
+    int ok = 0;
+    if (*stops == NULL || width_keys == NULL)
+        exchange_fail(err, "out of memory");
+    else
+        ok = width_stops(c, width, width_keys, key_count, *stops, stop_count, err) && check_surface_keys(c->count, keys, key_count, err) &&
+             trace_sides_check(c->count, keys, key_count, err) && trace_bank_check(c->count, keys, key_count, err) && trace_lanes_check(keys, key_count, err) &&
+             trace_fence_check(keys, key_count, err);
+    free(width_keys);
+    return ok;
+}
+
+/* `count_nodes` nodes `step` apart along the curve from its arc length 0, the keys' values on them; malloc'd, NULL with err */
+static TrackGenNode *build_nodes(const Curve *c, const WidthStop *stops, int stop_count, const TraceKey *keys, int key_count, double step, int count_nodes,
+                                 ExchangeError *err)
+{
+    TrackGenNode *out = calloc((size_t)count_nodes, sizeof *out);   // zero sides: the template's (the keys set them below)
+    if (out == NULL) return exchange_fail(err, "out of memory"), NULL;
+    for (int k = 0; k < count_nodes; ++k) {
+        const double u = param_at(c, k * step);
+        double x, z;
+        eval(c, u, 0, &x, &z);
+        out[k].heading = heading_of(c, u);
+        out[k].bank = 0;
+        out[k].width = stop_count == 1 ? stops[0].w : width_at(stops, stop_count, k * step);   // one stop: that width as it is (the project's with no key), not a computed one
+        out[k].position[0] = (int32_t)lround(x * POSITION_ONE);
+        out[k].position[1] = (int32_t)lround(node_height(c, c->p, c->count, u) * POSITION_ONE);   /* the profile's height there (0 for a flat road) */
+        out[k].position[2] = (int32_t)lround(z * POSITION_ONE);
+    }
+    node_grades(out, count_nodes);
+    node_surfaces(c, keys, key_count, step, out, count_nodes);
+    double *point_s = malloc(sizeof *point_s * (size_t)c->count);   // the sides (step 3) along the arc length, from the keys
+    for (int i = 0; point_s != NULL && i < c->count; ++i) point_s[i] = c->s[i * SAMPLES_PER_SPAN];
+    if (point_s == NULL || !trace_sides_apply(point_s, keys, key_count, step, out, count_nodes, err) ||
+        !trace_fence_apply(point_s, keys, key_count, step, out, count_nodes) ||   /* after the sides: the barrier follows the shoulder */
+        !trace_bank_apply(point_s, keys, key_count, step, out, count_nodes, err) ||
+        !trace_lanes_apply(point_s, c->count, keys, key_count, step, out, count_nodes)) {
+        if (point_s == NULL || err->message[0] == '\0') exchange_fail(err, "out of memory");
+        free(out);
+        out = NULL;
+    }
+    free(point_s);
+    return out;
+}
+
 int track_trace_nodes_keyed(const TracePoint *points, int count, double width, const TraceKey *keys, int key_count, TrackGenNode **nodes,
                             int *node_count, ExchangeError *err)
 {
@@ -296,14 +345,9 @@ int track_trace_nodes_keyed(const TracePoint *points, int count, double width, c
     const int segments = track_trace_segments(length);
     const int count_nodes = NODES_PER_SEGMENT * segments + 1;
     int ok = 0;
-    WidthStop *stops = malloc(sizeof *stops * (size_t)(key_count > 0 ? key_count + 1 : 1));
-    TraceKey *width_keys = trace_lanes_width_keys(keys, key_count, c.count);   /* step 4: a width key in a lane stretch is ignored */
+    WidthStop *stops = NULL;
     int stop_count = 0;
-    if (stops == NULL || width_keys == NULL) {
-        exchange_fail(err, "out of memory");
-    } else if (!width_stops(&c, width, width_keys, key_count, stops, &stop_count, err) || !check_surface_keys(c.count, keys, key_count, err) ||
-               !trace_sides_check(c.count, keys, key_count, err) || !trace_bank_check(c.count, keys, key_count, err) ||
-               !trace_lanes_check(keys, key_count, err) || !trace_fence_check(keys, key_count, err)) {
+    if (!stops_of_keys(&c, width, keys, key_count, &stops, &stop_count, err)) {
         // err names the key
     } else if (segments > TRACK_GEN_MAX_SEGMENTS) {
         exchange_fail(err, "the road is %d segments; the most is %d (about %g m)", segments, TRACK_GEN_MAX_SEGMENTS,
@@ -311,43 +355,95 @@ int track_trace_nodes_keyed(const TracePoint *points, int count, double width, c
     } else if (length / (NODES_PER_SEGMENT * segments) < MIN_SPACING_UNITS) {
         exchange_fail(err, "the road is too short: %g m for %d points", TRACE_METRES(length), count_nodes);
     } else {
-        TrackGenNode *out = calloc((size_t)count_nodes, sizeof *out);   // zero sides: the template's (the keys set them below)
-        if (out == NULL) {
-            exchange_fail(err, "out of memory");
-        } else {
-            const double step = length / (NODES_PER_SEGMENT * segments);
-            for (int k = 0; k < count_nodes; ++k) {
-                const double u = param_at(&c, k * step);
-                double x, z;
-                eval(&c, u, 0, &x, &z);
-                out[k].heading = heading_of(&c, u);
-                out[k].bank = 0;
-                out[k].width = stop_count == 1 ? stops[0].w : width_at(stops, stop_count, k * step);   // one stop: that width as it is (the project's with no key), not a computed one
-                out[k].position[0] = (int32_t)lround(x * POSITION_ONE);
-                out[k].position[1] = (int32_t)lround(node_height(&c, points, count, u) * POSITION_ONE);   /* the profile's height there (0 for a flat road) */
-                out[k].position[2] = (int32_t)lround(z * POSITION_ONE);
-            }
-            node_grades(out, count_nodes);
-            node_surfaces(&c, keys, key_count, step, out, count_nodes);
-            double *point_s = malloc(sizeof *point_s * (size_t)c.count);   // the sides (step 3) along the arc length, from the keys
-            for (int i = 0; point_s != NULL && i < c.count; ++i) point_s[i] = c.s[i * SAMPLES_PER_SPAN];
-            if (point_s == NULL || !trace_sides_apply(point_s, keys, key_count, step, out, count_nodes, err) ||
-                !trace_fence_apply(point_s, keys, key_count, step, out, count_nodes) ||   /* after the sides: the barrier follows the shoulder */
-                !trace_bank_apply(point_s, keys, key_count, step, out, count_nodes, err) ||
-                !trace_lanes_apply(point_s, c.count, keys, key_count, step, out, count_nodes)) {
-                if (point_s == NULL || err->message[0] == '\0') exchange_fail(err, "out of memory");
-                free(out);
-            } else {
-                *nodes = out;
-                *node_count = count_nodes;
-                ok = 1;
-            }
-            free(point_s);
+        *nodes = build_nodes(&c, stops, stop_count, keys, key_count, length / (NODES_PER_SEGMENT * segments), count_nodes, err);
+        if (*nodes != NULL) {
+            *node_count = count_nodes;
+            ok = 1;
         }
     }
     free(stops);
-    free(width_keys);
     curve_free(&c);
+    return ok;
+}
+
+int track_trace_ring_segments(double length)
+{
+    const double segments = length / (NODES_PER_SEGMENT * NODE_SPACING);
+    if (!(segments >= TRACE_RING_MIN_SEGMENTS / sqrt(2) && segments <= TRACE_RING_MAX_SEGMENTS * sqrt(2))) return 0;
+    int best = TRACE_RING_MIN_SEGMENTS;
+    while (best < TRACE_RING_MAX_SEGMENTS && segments > best * sqrt(2)) best *= 2;
+    return best;
+}
+
+/* A ring is the middle lap of the loop driven three times round: the curve, the widths, the banks and what a key holds are then periodic, so nothing jumps
+ * at node 0. The road is made from a lap before node 0, which brings what eases node by node (the lanes) to its value there. */
+enum { RING_LAPS = 3 };
+
+int track_trace_ring_nodes_keyed(const TracePoint *points, int count, double width, const TraceKey *keys, int key_count, TrackGenNode **nodes,
+                                 int *node_count, ExchangeError *err)
+{
+    *nodes = NULL;
+    *node_count = 0;
+    if (!check_points(points, count, err)) return 0;
+    if (count < 3) return exchange_fail(err, "a circuit has 3 points or more, not %d", count), 0;
+    if (hypot(points[count - 1].x - points[0].x, points[count - 1].z - points[0].z) < TRACE_STEP_MIN)
+        return exchange_fail(err, "point %d is on top of point 0: a circuit closes by itself, take the last point out", count - 1), 0;
+    for (int k = 0; k < key_count; ++k)
+        if (keys[k].point < 0 || keys[k].point >= count)
+            return exchange_fail(err, "a road key is on point %d, and the trace has points 0..%d", keys[k].point, count - 1), 0;
+
+    TracePoint *loop = malloc(sizeof *loop * (size_t)(RING_LAPS * count));
+    TraceKey *loop_keys = malloc(sizeof *loop_keys * (size_t)(key_count > 0 ? RING_LAPS * key_count : 1));
+    if (loop == NULL || loop_keys == NULL) {
+        free(loop);
+        free(loop_keys);
+        return exchange_fail(err, "out of memory"), 0;
+    }
+    for (int lap = 0; lap < RING_LAPS; ++lap) {
+        memcpy(loop + lap * count, points, sizeof *points * (size_t)count);
+        for (int k = 0; k < key_count; ++k) {
+            loop_keys[lap * key_count + k] = keys[k];
+            loop_keys[lap * key_count + k].point += lap * count;
+        }
+    }
+    int ok = 0;
+    Curve c;
+    if (!curve_make(loop, RING_LAPS * count, &c)) {
+        exchange_fail(err, "out of memory");
+    } else {
+        const double start = c.s[count * SAMPLES_PER_SPAN];
+        const double length = c.s[2 * count * SAMPLES_PER_SPAN] - start;
+        const int segments = track_trace_ring_segments(length);
+        const int ring = NODES_PER_SEGMENT * segments, lead = ring, total = lead + ring + 2;   /* + 2: the closing node and the one its grade is taken to */
+        const double step = segments > 0 ? length / ring : 0;
+        const double origin = start - lead * step;
+        for (int i = 0; i < c.n; ++i) c.s[i] -= origin;
+        c.length = c.s[c.n - 1];
+        WidthStop *stops = NULL;
+        int stop_count = 0;
+        TrackGenNode *road = NULL;
+        if (segments == 0) {
+            exchange_fail(err, "a circuit of %.0f m: it must be %.0f..%.0f m round", TRACE_METRES(length),
+                          TRACE_METRES(TRACE_RING_MIN_SEGMENTS / sqrt(2) * NODES_PER_SEGMENT * NODE_SPACING),
+                          TRACE_METRES(TRACE_RING_MAX_SEGMENTS * sqrt(2) * NODES_PER_SEGMENT * NODE_SPACING));
+        } else if (stops_of_keys(&c, width, loop_keys, RING_LAPS * key_count, &stops, &stop_count, err) &&
+                   (road = build_nodes(&c, stops, stop_count, loop_keys, RING_LAPS * key_count, step, total, err)) != NULL) {
+            *nodes = malloc(sizeof **nodes * (size_t)(ring + 1));
+            if (*nodes == NULL) {
+                exchange_fail(err, "out of memory");
+            } else {
+                memcpy(*nodes, road + lead, sizeof **nodes * (size_t)(ring + 1));
+                (*nodes)[ring] = (*nodes)[0];   /* the closing node is node 0 again, to the bit */
+                *node_count = ring + 1;
+                ok = 1;
+            }
+        }
+        free(road);
+        free(stops);
+        curve_free(&c);
+    }
+    free(loop);
+    free(loop_keys);
     return ok;
 }
 
