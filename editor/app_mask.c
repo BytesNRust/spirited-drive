@@ -181,30 +181,46 @@ int app_mask_watch(App *a, double now)
 
 /* a car's history is the card's steps (edit_seq.h): Undo and Redo walk them */
 static unsigned long card_undo(const App *a) { return car_edit_undo_seq(&a->edit); }
+static unsigned long handling_undo(const App *a) { return a->handling != NULL ? car_handling_undo_seq(a->handling) : 0; }
+
+/* the step each of the two histories would redo now: none when the other has a newer change */
+static unsigned long card_redo(const App *a)
+{
+    const unsigned long s = car_edit_redo_seq(&a->edit);
+    return s > handling_undo(a) ? s : 0;
+}
+static unsigned long handling_redo(const App *a)
+{
+    const unsigned long s = a->handling != NULL ? car_handling_redo_seq(a->handling) : 0;
+    return s > card_undo(a) && s > a->model_import_seq ? s : 0;
+}
 
 int app_can_undo(const App *a)
 {
     if (a->kind == APP_KIND_TRACK) return track_undo_can_undo(&a->track_undo, &a->project, &a->trace);
-    return card_undo(a) != 0 || a->model_import_seq != 0;
+    return card_undo(a) != 0 || handling_undo(a) != 0 || a->model_import_seq != 0;
 }
 
 int app_can_redo(const App *a)
 {
     if (a->kind == APP_KIND_TRACK) return track_undo_can_redo(&a->track_undo);
-    return car_edit_redo_seq(&a->edit) != 0;
+    return card_redo(a) != 0 || handling_redo(a) != 0;
 }
 
 int app_undo(App *a)
 {
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 0);
-    if (a->model_import_seq > card_undo(a)) return app_model_import_undo(a);   /* an imported model, newer than the card's last change */
-    return car_edit_undo(&a->edit);
+    const unsigned long card = card_undo(a), handling = handling_undo(a);
+    if (a->model_import_seq > card && a->model_import_seq > handling) return app_model_import_undo(a);   /* an imported model, newer than the last change of the card and the handling */
+    return handling > card ? car_handling_undo(a->handling) : car_edit_undo(&a->edit);
 }
 
 int app_redo(App *a)
 {
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 1);
-    return car_edit_redo(&a->edit);
+    const unsigned long card = card_redo(a), handling = handling_redo(a);
+    if (handling != 0 && (card == 0 || handling < card)) return car_handling_redo(a->handling);
+    return card != 0 && car_edit_redo(&a->edit);
 }
 
 const char *app_mask_dash_state(const App *a)

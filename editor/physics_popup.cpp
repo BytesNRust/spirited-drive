@@ -52,8 +52,12 @@ void physics_row(App *a)
     ImGui::BeginDisabled(!app_car_is_kit(a) || car_piece_stem_is_original(a->car.info.stem));
     ImGui::SetNextItemWidth(-(copy_w + marker_w + 2 * st.ItemSpacing.x));
     if (ImGui::BeginCombo("##physics", physics_row_text(a, stem_word, sizeof stem_word))) {
-        for (int i = 0; i < n; ++i)
+        for (int i = 0; i < n; ++i) {
             if (ImGui::Selectable(words[i], a->physics_chosen && i == a->physics_pick)) a->physics_pick = i, a->physics_chosen = 1;
+            char probe[32];
+            snprintf(probe, sizeof probe, "physics_item%d", i);
+            ui_probe(probe);
+        }
         ImGui::EndCombo();
     }
     ui_probe("physics_box");

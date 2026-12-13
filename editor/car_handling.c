@@ -64,8 +64,8 @@ static const Setting SETTINGS[CH_COUNT] = {
     [CH_FRONT_BRAKE] = { "front_brake_share", 0, 0, K_SHARE, { CH_GROUP_DRIVE, "Braking to the front %", "The brake balance.", 0, 100, 0 } },
     [CH_MASS] = { "mass", 0, 0, K_INT, { CH_GROUP_BODY, "Weight", "Used with the weight's split and with the drag.", 10, 200, 0 } },
     [CH_DRAG] = { "drag", 0, 0, K_INT, { CH_GROUP_BODY, "Drag", "Air and rolling resistance.", 0, 100000, 0 } },
-    [CH_GRIP_FRONT] = { "grip_front", 0, 0, K_GRIP, { CH_GROUP_BODY, "Front grip %", "Scales the front tyres' grip table from what the car had when it was opened. The game has no springs or dampers.", 50, 150, 0 } },
-    [CH_GRIP_REAR] = { "grip_rear", 0, 0, K_GRIP, { CH_GROUP_BODY, "Rear grip %", "Scales the rear tyres' grip table from what the car had when it was opened. Arcade mode uses the front table for both.", 50, 150, 0 } },
+    [CH_GRIP_FRONT] = { "grip_front", 0, 0, K_GRIP, { CH_GROUP_BODY, "Front grip", "Scales the front tyres' grip table from what the car had when it was opened. The game has no springs or dampers.", 50, 150, 0 } },
+    [CH_GRIP_REAR] = { "grip_rear", 0, 0, K_GRIP, { CH_GROUP_BODY, "Rear grip", "Scales the rear tyres' grip table from what the car had when it was opened. Arcade mode uses the front table for both.", 50, 150, 0 } },
 };
 
 typedef struct {
@@ -145,6 +145,7 @@ static int splice(char **text, size_t *size, size_t at, size_t len, const char *
     memcpy(out, *text, at);
     memcpy(out + at, word, n);
     memcpy(out + at + n, *text + at + len, *size - at - len);
+    out[used] = '\0';   /* sscanf reads the cell as a string */
     free(*text);
     *text = out, *size = used;
     return 1;
@@ -319,9 +320,31 @@ static int commit(CarHandling *h, Snapshot next, char *why, size_t cap)
     return 1;
 }
 
+/* the file changed by something else (Physics from, a text editor) is taken as it is, and the steps made on the old text are dropped: they would write over it */
+static void follow_disk(CarHandling *h)
+{
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *bytes = fsio_read_file(h->path, &size, &err);
+    if (bytes == NULL || (size == h->now.size && memcmp(bytes, h->now.text, size) == 0)) {
+        free(bytes);
+        return;
+    }
+    char *text = copy((const char *)bytes, size);
+    free(bytes);
+    if (text == NULL) return;
+    free(h->now.text);
+    h->now.text = text, h->now.size = size;
+    h->now.grip[0] = grip_percent(text, size, h->opened, h->opened_size, "grip_front");
+    h->now.grip[1] = grip_percent(text, size, h->opened, h->opened_size, "grip_rear");
+    clear(h->undo, &h->undos);
+    clear(h->redo, &h->redos);
+}
+
 int car_handling_set(CarHandling *h, int id, double value, char *why, size_t why_cap)
 {
     why[0] = '\0';
+    follow_disk(h);
     const CarHandlingInfo *info = car_handling_info(id);
     double have;
     if (info == NULL || !car_handling_get(h, id, &have)) return snprintf(why, why_cap, "this car has no such setting"), 0;
@@ -347,6 +370,7 @@ static const struct { int group; const char *row; int from, to; } OWNED[] = {
 int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_t size, char *why, size_t why_cap)
 {
     why[0] = '\0';
+    follow_disk(h);
     Snapshot next = h->now;
     next.text = copy(h->now.text, h->now.size);
     if (next.text == NULL) return snprintf(why, why_cap, "out of memory"), 0;
@@ -372,6 +396,7 @@ int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_
 static int move(CarHandling *h, Snapshot *from, int *from_n, Snapshot *to, int *to_n)
 {
     char why[PATH + 64];
+    follow_disk(h);
     if (*from_n == 0 || !write_file(h->path, from[*from_n - 1].text, from[*from_n - 1].size, why, sizeof why)) return 0;
     Snapshot next = from[--*from_n], old = h->now;
     old.seq = next.seq;
