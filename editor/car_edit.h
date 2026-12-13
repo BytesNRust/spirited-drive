@@ -12,6 +12,7 @@
 /* the card's fields the author edits; the text of each is "" when the card does not give the key */
 enum {
     CE_VERSION, CE_YEAR, CE_POWER, CE_WEIGHT, CE_MAKE, CE_MODEL, CE_COUNTRY, CE_CATEGORY, CE_AUTHOR, CE_DESCRIPTION,
+    CE_LICENCE,       /* one of mod_ini_licence's words, or "" for not given */
     CE_ABS,           /* "yes", "no" or "" (the car's own file says) */
     CE_TRACTION,      /* the same */
     CE_SOUND_FROM,    /* the word of an original car: car_piece_word_of_model */

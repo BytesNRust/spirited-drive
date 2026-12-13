@@ -422,9 +422,17 @@ void word_row(App *a, int field, const char *none, const char *const *words, int
     ImGui::SetNextItemWidth(sound ? -(ImGui::CalcTextSize("Listen").x + 2 * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x) : -FLT_MIN);
     if (bad != nullptr) ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.45f, 0.10f, 0.10f, 1.0f));
     if (ImGui::BeginCombo("##w", now[0] != '\0' ? now : none)) {
-        if (none != nullptr && ImGui::Selectable(none, now[0] == '\0')) car_edit_set(&a->edit, field, "");
+        if (none != nullptr) {
+            if (ImGui::Selectable(none, now[0] == '\0')) car_edit_set(&a->edit, field, "");
+            if (field == CE_LICENCE) ui_probe("licence_none");
+        }
         for (int i = 0; i < word_count; ++i) {
             if (ImGui::Selectable(words[i], strcmp(now, words[i]) == 0)) car_edit_set(&a->edit, field, words[i]);
+            if (field == CE_LICENCE) {
+                char probe[24];
+                snprintf(probe, sizeof probe, "licence_%d", i);
+                ui_probe(probe);
+            }
             if (!sound) continue;
             char probe[24];
             snprintf(probe, sizeof probe, "sound_from_%s", words[i]);
@@ -434,6 +442,7 @@ void word_row(App *a, int field, const char *none, const char *const *words, int
         ImGui::EndCombo();
     }
     if (sound) ui_probe("sound_from_box");
+    if (field == CE_LICENCE) ui_probe("licence_box");
     if (bad != nullptr) ImGui::PopStyleColor();
     if (sound) {
         ImGui::SameLine();
@@ -676,6 +685,10 @@ void car_panel(App *a)
             const int fields[] = { CE_VERSION, CE_YEAR, CE_POWER, CE_WEIGHT, CE_MAKE, CE_MODEL, CE_COUNTRY, CE_CATEGORY, CE_AUTHOR, CE_DESCRIPTION };
             for (int f : fields)
                 if (!own_card || a->edit.now.value[f][0] != '\0') text_row(a, f, problems, count);   // the game's own card shows the lines it has: an empty box would look unfinished
+            const char *licences[8];
+            int licence_count = 0;
+            while (licence_count < 8 && mod_ini_licence(licence_count) != nullptr) licences[licence_count] = mod_ini_licence(licence_count), ++licence_count;
+            if (!own_card || a->edit.now.value[CE_LICENCE][0] != '\0') word_row(a, CE_LICENCE, "Not given", licences, licence_count, problems, count);
             word_row(a, CE_ABS, "Default (the car's own file)", YES_NO, 2, problems, count);
             word_row(a, CE_TRACTION, "Default (the car's own file)", YES_NO, 2, problems, count);
             const char *words[16];

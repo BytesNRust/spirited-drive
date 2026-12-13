@@ -27,6 +27,7 @@ static const FieldInfo FIELDS[CE_FIELDS] = {
     { "category", "Category", MOD_INI_CATEGORY_MAX },
     { "author", "Author", MOD_INI_AUTHOR_MAX },
     { "description", "Description", MOD_INI_DESCRIPTION_MAX },
+    { "licence", "Licence", MOD_INI_LICENCE_MAX },
     { "abs", "ABS", 0 },
     { "traction", "Traction control", 0 },
     { "sound_from", "Sound from", 0 },
@@ -105,6 +106,7 @@ static void fill_state(CarEditState *s, const ModInfo *m)
     snprintf(s->value[CE_CATEGORY], CE_VALUE_MAX, "%s", m->category);
     snprintf(s->value[CE_AUTHOR], CE_VALUE_MAX, "%s", m->author);
     snprintf(s->value[CE_DESCRIPTION], CE_VALUE_MAX, "%s", m->description);
+    snprintf(s->value[CE_LICENCE], CE_VALUE_MAX, "%s", m->licence);
     snprintf(s->value[CE_ABS], CE_VALUE_MAX, "%s", m->assist_abs);
     snprintf(s->value[CE_TRACTION], CE_VALUE_MAX, "%s", m->assist_traction);
     snprintf(s->value[CE_SOUND_FROM], CE_VALUE_MAX, "%s", m->sound_from);
