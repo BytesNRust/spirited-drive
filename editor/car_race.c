@@ -631,6 +631,9 @@ int car_race_force_lines(const char *user, const char *forced, char *why, size_t
 int car_race_temp(char *temp, size_t temp_cap, char *user, size_t user_cap, char *why, size_t why_cap)
 {
     const char *base = getenv("TMPDIR");
+#ifdef _WIN32
+    if (base == NULL || base[0] == '\0') base = getenv("TEMP");   /* there is no /tmp */
+#endif
     char path[EXPORT_PATH];
     const int n = snprintf(path, sizeof path, "%s/studio-race-XXXXXX", base != NULL && base[0] != '\0' ? base : "/tmp");
     if (n < 0 || (size_t)n >= sizeof path || mkdtemp(path) == NULL) return refuse(why, why_cap, "cannot make a scratch folder: %s", strerror(errno));
@@ -842,6 +845,26 @@ static int is_dir_at(const char *dir)
     return stat(dir, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+int car_race_copy_folder(const char *from, const char *to)
+{
+    FileSet set;
+    fileset_init(&set);
+    ExchangeError err;
+    const int ok = fsio_read_tree(from, &set, &err) && fsio_write_tree(to, &set, 1, &err);
+    fileset_free(&set);
+    return ok;
+}
+
+/* `from` seen as `to`: a link; where there are none (Windows), a copy */
+static int folder_give(const char *from, const char *to)
+{
+#ifdef _WIN32
+    return mkdir(to, 0777) == 0 && car_race_copy_folder(from, to);
+#else
+    return symlink(from, to) == 0;
+#endif
+}
+
 /* A kit keeps its masks flat in art-generated/car_masks and art-generated/dash_masks; the game reads TNFS_CAR_MASKS/<stem>/<tex>_mask.png (and the same for the dash).
  * For a project that is a kit (`project` has art-generated/car_masks): a folder in the job's scratch folder with that stem level, each stem a link to the kit's folder, and
  * the job's project becomes it, so the run sees the masks as they are now and the kit is never written. Any other project is left as it is. 0 with `why` when a link fails. */
@@ -855,7 +878,7 @@ static int stage_kit_masks(RaceJob *j, const ExportCar *car, const char *project
         if (snprintf(from, sizeof from, "%s/%s", project, car_kit_path(KINDS[k].source)) >= (int)sizeof from || !is_dir_at(from)) continue;
         if (snprintf(to, sizeof to, "%s/masks/%s", j->temp, KINDS[k].folder) >= (int)sizeof to || mkdir(to, 0777) != 0)
             return refuse(why, why_cap, "cannot make a folder for the masks: %s", strerror(errno));
-        if (snprintf(to, sizeof to, "%s/masks/%s/%s", j->temp, KINDS[k].folder, car->file) >= (int)sizeof to || symlink(from, to) != 0)
+        if (snprintf(to, sizeof to, "%s/masks/%s/%s", j->temp, KINDS[k].folder, car->file) >= (int)sizeof to || !folder_give(from, to))
             return refuse(why, why_cap, "cannot link the kit's masks: %s", strerror(errno));
     }
     snprintf(j->own[2], sizeof j->own[2], "%s/masks", j->temp);

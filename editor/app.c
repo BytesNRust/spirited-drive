@@ -957,15 +957,10 @@ static int game_missing_status(App *a, const char *what)
 /* the game's program can be opened (a file the player's system lets this one read; whether it runs is the exec's to say) */
 static int game_there(const App *a)
 {
-#if defined(_WIN32)
-    (void)a;   /* the editor does not run the game there: install_zip prints the command to run by hand, whatever --game says */
-    return 1;
-#else
     FILE *f = fopen(a->game, "rb");
     if (f == NULL) return 0;
     fclose(f);
     return 1;
-#endif
 }
 
 int app_game_found(const App *a)

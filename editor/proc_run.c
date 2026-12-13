@@ -5,7 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -24,26 +26,6 @@ static int refuse(char *why, size_t cap, const char *format, ...)
     }
     return 0;
 }
-
-#ifdef _WIN32   /* no way to run a program from Studio yet: it refuses with the reason, and nothing is ever running */
-
-int proc_start(ProcRun *p, char *const argv[], char *const envp[], const char *cwd, char *why, size_t why_cap)
-{
-    (void)p, (void)envp, (void)cwd;
-    return refuse(why, why_cap, "Studio cannot run %s on Windows yet", argv[0]);
-}
-
-int proc_poll(ProcRun *p) { (void)p; return 0; }
-void proc_stop(ProcRun *p) { (void)p; }
-
-void proc_free(ProcRun *p)
-{
-    free(p->log);
-    memset(p, 0, sizeof *p);
-    p->fd = -1;
-}
-
-#else
 
 static void log_add(ProcRun *p, const char *data, size_t n)
 {
@@ -65,6 +47,167 @@ static void log_add(ProcRun *p, const char *data, size_t n)
     p->log_len += n;
     p->log[p->log_len] = '\0';
 }
+
+#ifdef _WIN32
+
+/* one argument of a command line, quoted so that the program reads it back as it is (the C runtime's rules): backslashes count only before a quote */
+static size_t quote_word(char *out, const char *word)
+{
+    size_t n = 0, slashes = 0;
+    out[n++] = '"';
+    for (const char *c = word; *c != '\0'; ++c) {
+        if (*c == '"')
+            for (size_t i = 0; i < slashes + 1; ++i) out[n++] = '\\';
+        slashes = *c == '\\' ? slashes + 1 : 0;
+        out[n++] = *c;
+    }
+    for (size_t i = 0; i < slashes; ++i) out[n++] = '\\';
+    out[n++] = '"';
+    return n;
+}
+
+static char *command_line(char *const argv[])
+{
+    size_t cap = 1;
+    for (int i = 0; argv[i] != NULL; ++i) cap += 2 * strlen(argv[i]) + 3;
+    char *line = malloc(cap);
+    if (line == NULL) return NULL;
+    size_t n = 0;
+    for (int i = 0; argv[i] != NULL; ++i) {
+        if (i > 0) line[n++] = ' ';
+        n += quote_word(line + n, argv[i]);
+    }
+    line[n] = '\0';
+    return line;
+}
+
+/* "K=V" one after another, each with its NUL, and one more NUL at the end */
+static char *environment_block(char *const envp[])
+{
+    size_t cap = 2;
+    for (int i = 0; envp[i] != NULL; ++i) cap += strlen(envp[i]) + 1;
+    char *block = malloc(cap);
+    if (block == NULL) return NULL;
+    size_t n = 0;
+    for (int i = 0; envp[i] != NULL; ++i) {
+        const size_t len = strlen(envp[i]) + 1;
+        memcpy(block + n, envp[i], len);
+        n += len;
+    }
+    if (n == 0) block[n++] = '\0';
+    block[n] = '\0';
+    return block;
+}
+
+static void drain(ProcRun *p)
+{
+    char buf[4096];
+    for (int turns = 0; p->pipe != NULL && turns < 64; ++turns) {   /* bounded: a program that writes without end must not hold the frame */
+        DWORD waiting = 0, got = 0;
+        if (!PeekNamedPipe(p->pipe, NULL, 0, NULL, &waiting, NULL) || waiting == 0) break;
+        if (!ReadFile(p->pipe, buf, waiting < sizeof buf ? waiting : (DWORD)sizeof buf, &got, NULL) || got == 0) break;
+        log_add(p, buf, got);
+    }
+}
+
+static void close_all(ProcRun *p)
+{
+    if (p->pipe != NULL) CloseHandle(p->pipe);
+    if (p->process != NULL) CloseHandle(p->process);
+    if (p->job != NULL) CloseHandle(p->job);   /* ends what the program left behind (KILL_ON_JOB_CLOSE) */
+    p->pipe = p->process = p->job = NULL;
+}
+
+int proc_start(ProcRun *p, char *const argv[], char *const envp[], const char *cwd, char *why, size_t why_cap)
+{
+    char *log = malloc(PROC_LOG_MAX + 1), *line = command_line(argv), *block = environment_block(envp);
+    SECURITY_ATTRIBUTES inherit = { sizeof inherit, NULL, TRUE };
+    HANDLE read = NULL, write = NULL, job = CreateJobObjectA(NULL, NULL);
+    HANDLE nul = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, NULL);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
+    memset(&limits, 0, sizeof limits);
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    PROCESS_INFORMATION made;
+    int started = 0;
+    if (log != NULL && line != NULL && block != NULL && job != NULL && nul != INVALID_HANDLE_VALUE &&
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits) && CreatePipe(&read, &write, &inherit, 0) &&
+        SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0)) {   /* only the child's end is inherited */
+        STARTUPINFOA info;
+        memset(&info, 0, sizeof info);
+        info.cb = sizeof info;
+        info.dwFlags = STARTF_USESTDHANDLES;
+        info.hStdInput = nul;
+        info.hStdOutput = write;
+        info.hStdError = write;
+        /* suspended until it is in the job, so that nothing it starts can be outside it */
+        started = CreateProcessA(argv[0], line, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, block, cwd, &info, &made) != 0;
+        if (started && !AssignProcessToJobObject(job, made.hProcess)) {
+            TerminateProcess(made.hProcess, 1);
+            CloseHandle(made.hProcess);
+            CloseHandle(made.hThread);
+            started = 0;
+        }
+    }
+    const DWORD error = started ? 0 : GetLastError();
+    if (write != NULL) CloseHandle(write);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    free(line);
+    free(block);
+    if (!started) {
+        if (read != NULL) CloseHandle(read);
+        if (job != NULL) CloseHandle(job);
+        free(log);
+        return refuse(why, why_cap, "could not start %s: Windows error %lu", argv[0], (unsigned long)error);
+    }
+    ResumeThread(made.hThread);
+    CloseHandle(made.hThread);
+    free(p->log);
+    memset(p, 0, sizeof *p);
+    p->running = 1;
+    p->fd = -1;
+    p->pipe = read;
+    p->process = made.hProcess;
+    p->job = job;
+    p->log = log;
+    p->log[0] = '\0';
+    return 1;
+}
+
+int proc_poll(ProcRun *p)
+{
+    if (!p->running) return 0;
+    drain(p);
+    if (WaitForSingleObject(p->process, 0) != WAIT_OBJECT_0) return 1;
+    drain(p);
+    DWORD code = 1;
+    if (!GetExitCodeProcess(p->process, &code)) code = 1;
+    close_all(p);
+    p->running = 0;
+    p->finished = 1;
+    p->exit_code = (int)code;
+    return 0;
+}
+
+void proc_stop(ProcRun *p)
+{
+    if (!p->running) return;
+    p->stopped = 1;
+    TerminateJobObject(p->job, 128 + 15);   /* the status a stopped program has on the other systems (SIGTERM) */
+}
+
+void proc_free(ProcRun *p)
+{
+    if (p->running) {
+        TerminateJobObject(p->job, 1);
+        WaitForSingleObject(p->process, 5000);
+        close_all(p);
+    }
+    free(p->log);
+    memset(p, 0, sizeof *p);
+    p->fd = -1;
+}
+
+#else
 
 static void drain(ProcRun *p)
 {
