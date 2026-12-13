@@ -60,9 +60,9 @@ static int push(char **list, int *count, int cap, const char *format, ...)
     return 1;
 }
 
-static int check_setup(const char *track, char letter, int weather, char *why, size_t cap)
+static int check_setup(const char *track, int own, char letter, int weather, char *why, size_t cap)
 {
-    if (!stem_ok(track)) return refuse(why, cap, "%s is not a CD track's stem such as CY1 or TR7", track != NULL ? track : "(none)");
+    if (!own && !stem_ok(track)) return refuse(why, cap, "%s is not a CD track's stem such as CY1 or TR7", track != NULL ? track : "(none)");
     if (light_photo_time_word(letter) == NULL) return refuse(why, cap, "the time of day is A, B, C or N");
     if (light_drive_weather_word(weather) == NULL) return refuse(why, cap, "the weather is 0 to %d", LIGHT_DRIVE_WEATHERS - 1);
     return 1;
@@ -71,7 +71,11 @@ static int check_setup(const char *track, char letter, int weather, char *why, s
 unsigned light_drive_node(const char *track, unsigned nodes, unsigned node)
 {
     const int stage = track != NULL && (strncmp(track, "AL", 2) == 0 || strncmp(track, "CL", 2) == 0 || strncmp(track, "CY", 2) == 0);
-    if (!stage) return node;
+    return stage ? light_drive_stage_node(nodes, node) : node;
+}
+
+unsigned light_drive_stage_node(unsigned nodes, unsigned node)
+{
     const unsigned lo = 12;
     if (nodes <= RACE_STAGE_END + 3 + lo) return node;   /* a road too short for a stage's race has no raced part to keep to */
     const unsigned hi = nodes - RACE_STAGE_END - 3;
@@ -83,18 +87,20 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
     memset(out, 0, sizeof *out);
     if (s->game == NULL || s->game[0] == '\0' || s->cd == NULL || s->cd[0] == '\0' || s->user == NULL || s->user[0] == '\0' || s->mods == NULL || s->mods[0] == '\0')
         return refuse(why, why_cap, "the drive is not set up (the game, its files or the scratch folders are missing)");
-    if (!check_setup(s->track, s->letter, s->weather, why, why_cap)) return 0;
+    if (!check_setup(s->track, s->piece != NULL, s->letter, s->weather, why, why_cap)) return 0;
+    if (s->piece != NULL && !car_race_piece_id_ok(s->piece)) return refuse(why, why_cap, "%s is not a piece's id", s->piece);
     char **const a = out->argv, **const e = out->envp;
     int *const ac = &out->argc, *const ec = &out->envc;
     int ok = push(a, ac, RACE_ARGS, "%s", s->game) && push(a, ac, RACE_ARGS, "--data") && push(a, ac, RACE_ARGS, "%s", s->cd) && push(a, ac, RACE_ARGS, "--user") &&
              push(a, ac, RACE_ARGS, "%s", s->user) && push(a, ac, RACE_ARGS, "--mods") && push(a, ac, RACE_ARGS, "%s", s->mods) && push(a, ac, RACE_ARGS, "--drive") &&
-             push(a, ac, RACE_ARGS, "%s", s->track) &&
+             push(a, ac, RACE_ARGS, "%s", s->piece != NULL ? s->piece : s->track) &&
              push(a, ac, RACE_ARGS, "--type") && push(a, ac, RACE_ARGS, "0");   /* the game's time trial: the player alone, no rivals, no police, no traffic */
     for (char *const *v = base; ok && v != NULL && *v != NULL; ++v)
         if (strncmp(*v, "TNFS_", 5) != 0 && strncmp(*v, "SDL_", 4) != 0) ok = car_race_add_inherited(e, ec, RACE_ENVS, *v);
     // MIDDAY: the midday art, as the photo and a race take it; --drive alone takes the morning/evening art and its orange sky
     ok = ok && push(e, ec, RACE_ENVS, "TNFS_LIGHT_EDIT=1") && push(e, ec, RACE_ENVS, "TNFS_MUSIC=0") && push(e, ec, RACE_ENVS, "TNFS_MIDDAY=1") && push(e, ec, RACE_ENVS, "TNFS_WEATHER=%s", WORDS[s->weather]) && push(e, ec, RACE_ENVS, "TNFS_LIGHT_TIME=%s", light_photo_time_word(s->letter)) &&
          push(e, ec, RACE_ENVS, "TNFS_START_NODE=%u", s->node) && push(e, ec, RACE_ENVS, "TNFS_VIEW=%d", light_photo_view_kind(light_photo_view_clamp(s->view))) && (s->masks == NULL || s->masks[0] == '\0' || push(e, ec, RACE_ENVS, "TNFS_TRACK_MASKS=%s", s->masks)) &&
+         (s->piece == NULL || push(e, ec, RACE_ENVS, "TNFS_DRIVE_STAGE=%d", s->stage)) &&
          (s->window == NULL || s->window[0] == '\0' || push(e, ec, RACE_ENVS, "TNFS_WINDOW_POS=%s", s->window));
     if (ok) return 1;
     car_race_command_free(out);
@@ -164,7 +170,7 @@ static int install_ended(LightDriveJob *job, char *why, size_t why_cap)
     if (!job->install.ok) return refuse(why, why_cap, "the game did not install %s: %s", job->piece_id, job->install.why);
     DriveSession session;
     memset(&session, 0, sizeof session);
-    if (!drive_session_add_tweak(&session, job->piece_id, why, why_cap) || !drive_session_write(job->user, &session, why, why_cap)) return 0;
+    if (!(job->stage > 0 ? drive_session_add_track : drive_session_add_tweak)(&session, job->piece_id, why, why_cap) || !drive_session_write(job->user, &session, why, why_cap)) return 0;
     return proc_start(&job->run, job->command.argv, job->command.envp, NULL, why, why_cap);
 }
 
@@ -184,7 +190,7 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
         refuse(why, why_cap, "the game's program is not there: %s", game != NULL ? game : "(none)");
     } else if (job->piece_zip[0] != '\0' && !car_race_piece_id_ok(job->piece_id)) {
         refuse(why, why_cap, "%s is not a piece's id", job->piece_id);
-    } else if (check_setup(track, letter, weather, why, why_cap)) {
+    } else if (check_setup(track, job->stage > 0, letter, weather, why, why_cap)) {
         char user[EXPORT_PATH], path[EXPORT_PATH + 64];
         job->temp[0] = '\0';
         if (car_race_temp(job->temp, sizeof job->temp, user, sizeof user, why, why_cap)) {
@@ -195,7 +201,7 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
             if (snprintf(path, sizeof path, "%s/track_light", job->mods) >= (int)sizeof path || mkdir(job->mods, 0777) != 0 || mkdir(path, 0777) != 0 || !mods_file(job, light)) {
                 refuse(why, why_cap, "cannot make the scratch folders: %s", strerror(errno));
             } else {
-                LightDriveSetup s = { game, cd, user, job->mods, { 0 }, letter, node, weather, NULL, job->window, light_photo_view_pref() };
+                LightDriveSetup s = { game, cd, user, job->mods, { 0 }, letter, node, weather, NULL, job->window, light_photo_view_pref(), job->stage > 0 ? job->piece_id : NULL, job->stage };
                 snprintf(s.track, sizeof s.track, "%s", track);
                 ok = write_whole(light, file_text, file_size, why, why_cap);
                 char masks[EXPORT_PATH + 16];

@@ -334,6 +334,15 @@ static int resolve_drive_track(const char *name, int *track)
     return 1;   /* an added track: its menu number, which menu_race reads the piece by (stage 1 first) */
 }
 
+/* port: the stage of an added track that --drive races, 0 for its first: TNFS_DRIVE_STAGE=1..3 (Studio's Drive on the stage it shows); a number the
+ * piece does not have is the first */
+static int drive_stage(const TrackPiece *piece)
+{
+    const char *const at = getenv("TNFS_DRIVE_STAGE");
+    const int n = at != NULL ? atoi(at) : 1;
+    return piece != NULL && n >= 1 && n <= piece->spec.segments ? n - 1 : 0;
+}
+
 static int run_drive(const Options *opt)
 {
     enum { FULL_FIELD = 2 };
@@ -357,9 +366,10 @@ static int run_drive(const Options *opt)
     menu_audio_open();
     config_load();
     int variant_m = 0, variant_r = 0;
-    const int added = track_registry_is_added(track);   /* an id may end in m or r: no variants, and the stage is the first */
+    const int added = track_registry_is_added(track);   /* an id may end in m or r: no variants; the stage is the first, or TNFS_DRIVE_STAGE's */
+    const int stage = added ? drive_stage(track_registry_piece(track)) : 0;
     if (!added) drive_variants(opt->drive, &variant_m, &variant_r);
-    glue_drive_race(track, added ? 0 : race_sim_track_variant(opt->drive), opt->car,
+    glue_drive_race(track, added ? stage : race_sim_track_variant(opt->drive), opt->car,
                     opt->race_type >= 0 ? opt->race_type : FULL_FIELD, variant_m, variant_r);
 #ifdef TNFS_SOURCE_DIR   /* development builds only: TNFS_DRIVE_AGAIN=stock|restored|restomod races once more after that mode is made the one in use, as Game Mode's Yes does
                           * (port_profile_select): a change of mode with no restart, headless (tests/live_mode_switch_race.cmake) */
@@ -367,7 +377,7 @@ static int run_drive(const Options *opt)
     const int again_mode = again != NULL ? port_profile_named(again) : -1;
     if (again_mode >= 0 && port_profile_select(again_mode)) {
         port_log("mark:mode=%s\n", again);
-        glue_drive_race(track, added ? 0 : race_sim_track_variant(opt->drive), opt->car,
+        glue_drive_race(track, added ? stage : race_sim_track_variant(opt->drive), opt->car,
                         opt->race_type >= 0 ? opt->race_type : FULL_FIELD, variant_m, variant_r);
     }
 #endif

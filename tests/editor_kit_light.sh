@@ -39,5 +39,10 @@ grep -q '^ *sun 120 30 70' "$kit/stage1/light.txt" || fail "stage 1's file chang
 run "$open,sun:80,25,40,build" || fail "build with an unsaved light edit: $(tail -5 "$work/log")"
 grep -q '^ *sun 80 25 40' "$kit/build/piece/track_light/MYROAD1.txt" || fail "the built piece does not hold the light as the panel shows it: $(cat "$kit/build/piece/track_light/MYROAD1.txt" 2>&1)"
 
+# a stage that does not open (its light file is not one): the stage switch stays, so the other stage can be chosen again
+printf 'not a light file\n' > "$kit/stage2/light.txt"
+perl -e 'alarm 120; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$open,ui-click:kit_light_stage_2,patience:10,ui-click:kit_light_stage_1,patience:10,light-print" >"$work/log" 2>&1 || fail "back from a stage that does not open: $(tail -5 "$work/log")"
+grep -q '^light: MYROAD1 ' "$work/log" || fail "stage 1 was not opened again: $(grep '^light' "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok

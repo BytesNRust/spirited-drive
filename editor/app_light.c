@@ -285,6 +285,7 @@ int app_light_drive_running(const App *a)
 /* the node the test drive starts at: the photo's node, brought to where the game runs a car (light_drive_node) */
 static unsigned drive_node(const LightUi *ui)
 {
+    if (ui->stages > 1) return light_drive_stage_node(ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));   /* a whole track's stage */
     return light_drive_node(ui->session.track, ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));
 }
 
@@ -295,13 +296,23 @@ int app_light_drive(App *a)
     if (a->game[0] == '\0') return set_error(a, "the game's program is not known: the drive is the game in a window"), 0;
     if (a->export_src.cd[0] == '\0') return set_error(a, "the game's files (the CD data) are not known: the drive needs them"), 0;
     if (ui->photo.state == LIGHT_PHOTO_RUNNING) light_photo_stop(&ui->photo);   /* one game at a time: the photo is made again after the drive */
-    size_t size = 0;
-    char *text = light_track_session_text(&ui->session, &size);
-    if (text == NULL) return set_error(a, "out of memory"), 0;
+    const int kit = a->kind == APP_KIND_KIT;
+    /* a whole track is driven as the installed piece, built when the drive starts (the light is saved into it); a restart of a running drive keeps the piece */
+    if (kit && !app_light_drive_running(a) && !app_build(a)) {
+        char said[APP_MSG];
+        snprintf(said, sizeof said, "%s", a->status);
+        return set_error(a, said), 0;
+    }
+    snprintf(ui->drive.piece_zip, sizeof ui->drive.piece_zip, "%s", kit ? a->zip : "");
+    snprintf(ui->drive.piece_id, sizeof ui->drive.piece_id, "%s", kit ? a->kit_info.id : "");
+    ui->drive.stage = kit ? ui->stage + 1 : 0;
     char why[LIGHT_DRIVE_WHY];
     set_masks(a);
     snprintf(ui->drive.masks, sizeof ui->drive.masks, "%s", ui->photo.masks);
     snprintf(ui->drive.window, sizeof ui->drive.window, "%s", a->drive_window);
+    size_t size = 0;
+    char *text = light_track_session_drive_text(&ui->session, &size);
+    if (text == NULL) return set_error(a, "out of memory"), 0;
     const int ok = light_drive_start(&ui->drive, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), drive_node(ui), ui->weather, text, size, why, sizeof why);
     free(text);
     if (!ok) return set_error(a, why), 0;
@@ -345,7 +356,7 @@ static void drive_follow(App *a, double now)
     if (now - ui->drive_wrote < LIGHT_UI_DRIVE_WRITE) return;   // the edit stays due: the next frames after the pause write it
     ui->drive_wrote = now;
     size_t size = 0;
-    char *text = light_track_session_text(&ui->session, &size);
+    char *text = light_track_session_drive_text(&ui->session, &size);
     char why[LIGHT_DRIVE_WHY];
     if (text == NULL || !light_drive_update(&ui->drive, text, size, why, sizeof why)) set_error(a, text == NULL ? "out of memory" : why);
     else ui->drive_serial = ui->edit_serial;   // only a copy written has the edit: a failed write stays due for the next frames after the pause
@@ -392,7 +403,7 @@ int app_light_poll(App *a, double now)
 {
     LightUi *ui = &a->light;
     ui->now = now;
-    if (!ui->open || a->kind != APP_KIND_LIGHT) return 0;   /* an own track's Light step has no photo: the track's Drive shows its light */
+    if (!ui->open || (a->kind != APP_KIND_LIGHT && a->kind != APP_KIND_KIT)) return 0;   /* an own track's Light step has no photo: the track's Drive shows its light */
     if (ui->drive.state == LIGHT_DRIVE_RUNNING) {
         if (light_drive_poll(&ui->drive)) {
             drive_follow(a, now);
@@ -406,6 +417,7 @@ int app_light_poll(App *a, double now)
         }
         ui->photo_serial = ui->edit_serial - 1;   /* the photo is made again now that the game is free */
     }
+    if (a->kind == APP_KIND_KIT) return 0;   /* a whole track's Light step drives, it has no photo */
     if (ui->photo.state == LIGHT_PHOTO_RUNNING && light_photo_poll(&ui->photo)) return 1;
     if (ui->photo.state == LIGHT_PHOTO_FAILED && ui->photo.why[0] != '\0' && strcmp(ui->photo.why, "stopped") != 0) {
         set_error(a, ui->photo.why);
@@ -492,6 +504,7 @@ int app_light_kit_stage(App *a, int stage)
     if (ui->open) light_track_session_close(&ui->session);
     ui->open = 0;
     kit_open(a, stage, time, node);
+    changed(a);   /* a running drive goes to the new stage */
     return ui->open;
 }
 

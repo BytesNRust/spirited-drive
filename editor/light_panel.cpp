@@ -24,6 +24,21 @@ void bad_text(const char *text)
     ImGui::PopStyleColor();
 }
 
+/* a whole track's stages, one light file each; drawn too when the chosen one does not open, so another can be */
+void stage_radios(App *a)
+{
+    const LightUi &ui = a->light;
+    if (ui.stages <= 1) return;
+    for (int i = 0; i < ui.stages; ++i) {
+        if (i > 0 || ui.open) ImGui::SameLine();
+        char label[24], probe[24];
+        snprintf(label, sizeof label, "Stage %d##light", i + 1);
+        if (ImGui::RadioButton(label, ui.stage == i)) app_light_kit_stage(a, i);
+        snprintf(probe, sizeof probe, "kit_light_stage_%d", i + 1);
+        ui_probe(probe);
+    }
+}
+
 void picker(App *a)
 {
     LightUi &ui = a->light;
@@ -33,16 +48,7 @@ void picker(App *a)
     ImGui::SameLine();
     if (own) {
         ImGui::TextUnformatted(ui.session.track);
-        if (kit && ui.stages > 1) {
-            for (int i = 0; i < ui.stages; ++i) {
-                ImGui::SameLine();
-                char label[24], probe[24];
-                snprintf(label, sizeof label, "Stage %d##light", i + 1);
-                if (ImGui::RadioButton(label, ui.stage == i)) app_light_kit_stage(a, i);
-                snprintf(probe, sizeof probe, "kit_light_stage_%d", i + 1);
-                ui_probe(probe);
-            }
-        }
+        if (kit) stage_radios(a);
     } else if (a->original_dir[0] != '\0') {   // an original track's own window: the track is fixed, only the time changes
         ImGui::TextUnformatted(light_ui_track(ui.track));
     } else {
@@ -59,7 +65,7 @@ void picker(App *a)
         ui_probe("track_combo");
     }
     ImGui::SameLine();
-    help_marker(kit ? "This stage's light file, in the whole track's folder (stage<n>/light.txt). Build puts it in the package, and the game reads it in Restomod '26."
+    help_marker(kit ? "This stage's light file, in the whole track's folder (stage<n>/light.txt). Build puts it in the package, and the game reads it in Restomod '26; Drive shows this stage."
                 : own ? "This track's light file, in the project (light/track_light/): one file, a block for each time of day. Build puts it in the package, and the game reads it in Restomod '26; Drive shows it."
                 : a->original_dir[0] != '\0' ? "This original track's light file, in its folder in the workspace: one file, a block for each time of day. Changing the track asks for Save or Revert first. Publish to the game (File menu) copies them into the game's data/."
                                            : "The CD's tracks, as the game's files name them. Their light files are the repo's data/track_light, one per track, with a block for each time of day. Changing the track asks for "
@@ -210,6 +216,7 @@ void light_panel(App *a)
         if (!own) folder_row(a);
         if (!ui.open) {   // no folder yet: nothing to tune until one is chosen
             if (own && ui.error[0] != '\0') bad_text(ui.error);
+            if (a->kind == APP_KIND_KIT) stage_radios(a);
             ImGui::End();
             return;
         }
@@ -221,7 +228,7 @@ void light_panel(App *a)
         } else {
             node_row(a);
             file_buttons(a);
-            if (!own) drive_row(a);
+            if (!own || a->kind == APP_KIND_KIT) drive_row(a);   // a project's own track is driven from the project bar; a whole track from here, on the stage shown
             if (ui.error[0] != '\0') bad_text(ui.error);
             light_track_rows(a);   // the time's sun, the tunnels, the lamps and the retouches (light_track_panel.cpp)
         }
