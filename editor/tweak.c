@@ -146,7 +146,7 @@ typedef struct { char name[EMPTIED_MAX][48]; int count; } Emptied;
 static void emptied_scan(const char *psd_dir, Emptied *out)
 {
     out->count = 0;
-    DIR *d = opendir(psd_dir);
+    DIR *d = psd_dir != NULL ? opendir(psd_dir) : NULL;
     if (d == NULL) return;
     for (const struct dirent *e; (e = readdir(d)) != NULL && out->count < EMPTIED_MAX;) {
         const size_t n = strlen(e->d_name);
