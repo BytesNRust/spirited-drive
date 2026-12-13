@@ -96,13 +96,21 @@ void central_car_start(ControlCentralState *st)
 }
 
 /* port (dep59 step 4): the screen's start in an edition: a track it does not list becomes its first (track_list.h); the standard edition
- * leaves the track to the original's start */
+ * leaves an original's track to the original's start. An added track never stays where it is not offered: the standard edition lists none
+ * (one picked in an edition left since), and a link game's guests know the original's alone (race_net_track_ok) */
 void central_track_start(ControlCentralState *st)
 {
-    if (st->edition == NULL || st->edition->tracks == 0 || st->track == NULL) return;
-    TrackList l;
-    track_list_build(&l, st->edition, 0, TRACK_LIST_LUNAR_NEVER);
-    if (l.count > 0 && !track_list_has(&l, *st->track)) *st->track = l.track[0];
+    if (st->track == NULL) return;
+    if (st->edition != NULL && st->edition->tracks != 0) {
+        TrackList l;
+        track_list_build(&l, st->edition, 0, TRACK_LIST_LUNAR_NEVER);
+        if (st->lost != 0) track_list_stock_only(&l);
+        if (l.count > 0) {
+            if (!track_list_has(&l, *st->track)) *st->track = l.track[0];
+            return;
+        }
+    } else if (!track_registry_is_added(*st->track)) return;
+    if (track_registry_is_added(*st->track)) *st->track = 0;
 }
 
 /* the player's car one on: a tournament's class by track (0..2, 3..5, 6..7), else 0..7 and the Warrior */

@@ -3,6 +3,7 @@
  * car and the head to head rival; a single race, a tournament, a link game and the standard edition as they were. */
 #include "game/frontend/central_run.h"
 #include "game/race/car_registry.h"
+#include "game/sys/track_registry.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -156,7 +157,7 @@ static void test_edition_cars(void)
 }
 
 /* dep59 step 4 T8: the screen's start: a track the edition lists stays, one it does not becomes its first (the hidden track is never
- * listed); the standard edition leaves the track to the original's start */
+ * listed); the standard edition leaves the original's tracks to the original's start */
 static void test_edition_tracks_at_the_start(void)
 {
     ControlCentralState st = { 0 };
@@ -178,6 +179,46 @@ static void test_edition_tracks_at_the_start(void)
     track = 5;
     central_track_start(&st);
     CHECK_EQ_INT(track, 5);
+}
+
+static int16_t add_track(const char *id, const char *stem)
+{
+    TrackPiece p;
+    memset(&p, 0, sizeof p);
+    snprintf(p.id, sizeof p.id, "%s", id), snprintf(p.name, sizeof p.name, "%s", id), snprintf(p.stem, sizeof p.stem, "%s", stem);
+    p.spec.kind = TRACK_KIND_STAGE, p.spec.segments = 1, p.spec.times = TRACK_TIME_DAY, p.fingerprint = 7;
+    return (int16_t)track_registry_add(&p, NULL, 0);
+}
+
+/* an added track left picked (an edition's, then the standard one again, then Multiplayer) is never the start of a screen that does not
+ * offer it: the standard edition lists none, and a link game's guests know the original's nine alone (race_net_track_ok) */
+static void test_added_track_at_the_start(void)
+{
+    ControlCentralState st = { 0 };
+    track_registry_clear();
+    const int16_t added = add_track("alp-pass", "ZZA");
+    CHECK(added >= TRACK_ADDED_FIRST);
+    for (lost = 0; lost <= 1; lost++) {   /* a single player screen, then a link game's */
+        bind(&st);
+        memset(&edition, 0, sizeof edition);   /* the standard edition */
+        track = added;
+        central_track_start(&st);
+        CHECK_EQ_INT(track, 0);
+    }
+    edition.cars = 1, snprintf(edition.car[0], sizeof edition.car[0], "rx7");
+    edition.tracks = 2, snprintf(edition.track[0], sizeof edition.track[0], "alp-pass"), snprintf(edition.track[1], sizeof edition.track[1], "rusty");
+    lost = 0, bind(&st), track = added;   /* an edition's own track stays */
+    central_track_start(&st);
+    CHECK_EQ_INT(track, added);
+    lost = 1, bind(&st);   /* never in a link game: the first of the original's */
+    central_track_start(&st);
+    CHECK_EQ_INT(track, 3);
+    edition.tracks = 1, track = added;   /* an edition of added tracks alone */
+    central_track_start(&st);
+    CHECK_EQ_INT(track, 0);
+    lost = 0;
+    memset(&edition, 0, sizeof edition);
+    track_registry_clear();
 }
 
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
@@ -203,5 +244,6 @@ int main(void)
     CHECK_EQ_INT(down(0), 8);
     test_edition_cars();
     test_edition_tracks_at_the_start();
+    test_added_track_at_the_start();
     return TEST_REPORT();
 }
