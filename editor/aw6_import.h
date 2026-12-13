@@ -10,6 +10,7 @@
 #define TNFS_EDITOR_AW6_IMPORT_H
 
 #include "aw6_scan.h"
+#include "formats/mod_ini.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -32,6 +33,16 @@ typedef struct {
 /* Makes <tracks_dir>/<id> from the TRI `tri` of `entry`; a stage takes the entry's other stages of the same CD track too, and the CD's for those
  * it has not. `dir` gets the project's path. 0 with `why`, and nothing left, on failure. */
 int aw6_import(const Aw6From *from, const Aw6Entry *entry, int tri, const char *tracks_dir, char *dir, size_t dir_cap, Aw6Report *report, char *why, size_t why_cap);
+
+/* an imported project as Studio shows it: the card its package gets and what the conversion changed */
+typedef struct {
+    ModInfo card;
+    int clamped;
+    uint32_t ring_gap_m;
+} Aw6Project;
+
+/* Reads the project in `dir`; 0 with `why`. Nothing is written. */
+int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap);
 
 /* 1 when `dir` holds an imported project */
 int aw6_project_present(const char *dir);

@@ -51,7 +51,7 @@ int app_test_drive(App *a)
 /* the folder of the open project, the one studio/drive.ini and state.ini live in: "" with nothing open */
 static const char *project_dir(const App *a)
 {
-    if (a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT) return a->dir;
+    if (a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) return a->dir;
     if (a->kind == APP_KIND_CAR && app_car_is_kit(a)) return a->car.root;
     return "";
 }
@@ -115,7 +115,7 @@ static void pick_open_project(App *a)
 
 int app_drive_open(App *a)
 {
-    if (a->kind != APP_KIND_TRACK && a->kind != APP_KIND_KIT && !(a->kind == APP_KIND_CAR && app_car_is_kit(a))) return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
+    if (a->kind != APP_KIND_TRACK && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !(a->kind == APP_KIND_CAR && app_car_is_kit(a))) return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
     drive_choice_default(&a->drive);
     if (!drive_choice_load(project_dir(a), &a->drive)) pick_open_project(a);
     a->drive_dialog = 1;
@@ -134,7 +134,7 @@ static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap
         snprintf(zip, zip_cap, "%s", a->zip), snprintf(id, id_cap, "%s", a->project.id);
         return car_race_piece_id_ok(id) ? 1 : (snprintf(a->status, sizeof a->status, "drive: the id %s has more than letters, digits, - and _", id), 0);
     }
-    if (kind == WORKSPACE_KIND_TRACK && a->kind == APP_KIND_KIT && strcmp(dir, a->dir) == 0) {   /* the open whole track: built as its files are now */
+    if (kind == WORKSPACE_KIND_TRACK && (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) && strcmp(dir, a->dir) == 0) {   /* the open whole track: built as its files are now */
         if (!app_build(a)) return 0;
         snprintf(zip, zip_cap, "%s", a->zip), snprintf(id, id_cap, "%s", a->kit_info.id);
         return 1;

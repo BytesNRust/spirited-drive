@@ -3,6 +3,7 @@
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
 #include "library.h"
+#include "aw6_import.h"
 #include "track_kit_project.h"
 
 #include "drive_state.h"
@@ -168,7 +169,7 @@ const char *library_kind_name(int kind) { return kind == LIBRARY_KIND_TRACK ? "T
 
 const char *library_origin_name(int origin)
 {
-    return origin == LIBRARY_ORIGIN_RETOUCH ? "Retouch" : origin == LIBRARY_ORIGIN_CLONE ? "Clone" : "New";
+    return origin == LIBRARY_ORIGIN_RETOUCH ? "Retouch" : origin == LIBRARY_ORIGIN_CLONE ? "Clone" : origin == LIBRARY_ORIGIN_IMPORTED ? "Imported" : "New";
 }
 
 const char *library_state_name(int state)
@@ -219,7 +220,7 @@ static int make_row(const char *dir, const char *id, int group, LibraryRow *r)
         r->kind = LIBRARY_KIND_TRACK;
         char origin[16];
         card_value(dir, "studio/origin.ini", "origin", origin, sizeof origin);
-        r->origin = strcmp(origin, "clone") == 0 ? LIBRARY_ORIGIN_CLONE : LIBRARY_ORIGIN_NEW;
+        r->origin = strcmp(origin, "clone") == 0 ? LIBRARY_ORIGIN_CLONE : aw6_project_present(dir) ? LIBRARY_ORIGIN_IMPORTED : LIBRARY_ORIGIN_NEW;
     }
     card_value(dir, "mod.ini", "name", r->name, sizeof r->name);
     if (r->name[0] == '\0') snprintf(r->name, sizeof r->name, "%s", id);

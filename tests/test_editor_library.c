@@ -119,6 +119,11 @@ int main(void)
     CHECK(library_state(c->dir) == LIBRARY_STATE_VALID, "another zip under that name: not Packed");
     CHECK(strcmp(library_state_name(LIBRARY_STATE_PACKED), "Packed") == 0, "the word");
 
+    make("tracks/pine");
+    write_file("tracks/pine/project.ini", "source=aw6\nid=pine\n");
+    n = library_scan(g_root, rows, LIBRARY_MAX);
+    const LibraryRow *im = find(rows, n, "pine");
+    CHECK(im && im->kind == LIBRARY_KIND_TRACK && im->origin == LIBRARY_ORIGIN_IMPORTED && strcmp(library_origin_name(im->origin), "Imported") == 0, "an imported track says Imported");
     CHECK(strcmp(library_kind_name(LIBRARY_KIND_TRACK), "Track") == 0 && strcmp(library_origin_name(LIBRARY_ORIGIN_CLONE), "Clone") == 0 && strcmp(library_state_name(LIBRARY_STATE_TESTED), "Tested") == 0, "the words");
 
     /* the recently opened first, in that list's order (a path spelled another way counts too); the rest keep theirs */

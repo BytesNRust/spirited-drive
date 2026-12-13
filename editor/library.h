@@ -1,6 +1,6 @@
 /* The Library's data (Studio M2, notes/studio-m2-plan-2026-12-12.md): one row per project of the workspace (cars/, tracks/, tweaks/): its kind, name, origin and state, read from the
  * project's own files without opening it. Pure C; no window, no format change. Origin (glossary): Retouch = a tweak of an original (replaces it), Clone = a copy of an original that
- * sits beside it (a car made from one of the eight, a track made from an original's road, which studio/origin.ini says), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
+ * sits beside it (a car made from one of the eight, a track made from an original's road, which studio/origin.ini says), Imported = a track made from another program's (project.ini source=aw6), New = anything else. State: Draft, Valid (the last Check found no problem and nothing
  * changed since: <project>/studio/check.ini, Studio's own file, never in the zip), Tested (drive_state.h's state.ini holds the hash of the zip in build/),
  * Packed (check.ini holds the hash of the zip last made to share, still there and newer than every file of the project). */
 #ifndef TNFS_EDITOR_LIBRARY_H
@@ -9,7 +9,7 @@
 #include <stddef.h>
 
 enum { LIBRARY_KIND_CAR = 0, LIBRARY_KIND_TRACK = 1 };
-enum { LIBRARY_ORIGIN_NEW = 0, LIBRARY_ORIGIN_RETOUCH, LIBRARY_ORIGIN_CLONE };
+enum { LIBRARY_ORIGIN_NEW = 0, LIBRARY_ORIGIN_RETOUCH, LIBRARY_ORIGIN_CLONE, LIBRARY_ORIGIN_IMPORTED };
 enum { LIBRARY_STATE_DRAFT = 0, LIBRARY_STATE_VALID, LIBRARY_STATE_TESTED, LIBRARY_STATE_PACKED };
 enum { LIBRARY_NAME = 96, LIBRARY_PATH = 1024, LIBRARY_MAX = 256 };
 
@@ -42,7 +42,7 @@ int library_origin_save_clone(const char *dir, const char *base);
 /* The state of the project in `dir` (see above); a project never checked or changed since its Check is Draft. */
 int library_state(const char *dir);
 
-/* "Car", "Track"; "New", "Retouch", "Clone"; "Draft", "Valid", "Tested" */
+/* "Car", "Track"; "New", "Retouch", "Clone", "Imported"; "Draft", "Valid", "Tested" */
 const char *library_kind_name(int kind);
 const char *library_origin_name(int origin);
 const char *library_state_name(int state);

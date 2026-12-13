@@ -76,6 +76,10 @@ void steps_of(const App *a, Steps *out)
         if (tweak) out->add_off("Handling", "A tweak keeps the original car's handling.");
         else out->add("Handling", 1, 0, { PANEL_CAR });
         if (!tweak) out->add("Sound", 1, 0, { PANEL_CAR });
+    } else if (a->kind == APP_KIND_IMPORT) {
+        out->kind = "import";
+        out->add("Card", 1, 0, { PANEL_KIT });
+        out->add_off("Layout", "Imported roads are not editable yet.");
     } else if (a->kind == APP_KIND_KIT) {
         out->kind = "kit";
         out->add("Card", 1, 0, { PANEL_KIT });

@@ -94,7 +94,7 @@ void originals_tab(App *a)
 // a project of this workspace that can be copied into one of `type`
 bool mine_of(const LibraryRow &r, int type)
 {
-    return r.kind == (type == WIZARD_CAR ? LIBRARY_KIND_CAR : LIBRARY_KIND_TRACK) && r.origin != LIBRARY_ORIGIN_RETOUCH;
+    return r.kind == (type == WIZARD_CAR ? LIBRARY_KIND_CAR : LIBRARY_KIND_TRACK) && r.origin != LIBRARY_ORIGIN_RETOUCH && r.origin != LIBRARY_ORIGIN_IMPORTED;   // an import's road is sealed
 }
 
 void mine_tab(App *a)

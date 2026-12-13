@@ -59,7 +59,7 @@ typedef struct {
     char dir[APP_PATH];          /* the project they are of */
 } DashPhotos;
 
-typedef enum { APP_KIND_NONE = 0, APP_KIND_TRACK, APP_KIND_CAR, APP_KIND_LIGHT, APP_KIND_KIT } AppKind;
+typedef enum { APP_KIND_NONE = 0, APP_KIND_TRACK, APP_KIND_CAR, APP_KIND_LIGHT, APP_KIND_KIT, APP_KIND_IMPORT } AppKind;
 /* Studio is two rooms behind one hub: Cars, Tracks (the Track light window is in Tracks), and the main menu with nothing open */
 typedef enum { APP_ROOM_HUB = 0, APP_ROOM_CARS, APP_ROOM_TRACKS } AppRoom;
 
@@ -152,7 +152,9 @@ enum { TWEAK_ROWS = EXPORT_CARS + OT_STEMS };
 typedef struct {
     AppKind kind;                /* what is open: the track fields below are read for APP_KIND_TRACK, `car` for APP_KIND_CAR */
     CarProject car;              /* the car project, when kind is APP_KIND_CAR */
-    ModInfo kit_info;            /* the card of the whole track, when kind is APP_KIND_KIT */
+    ModInfo kit_info;            /* the card of the whole track, when kind is APP_KIND_KIT or APP_KIND_IMPORT */
+    int aw6_clamped;             /* when kind is APP_KIND_IMPORT: what the conversion changed (aw6_import.h) */
+    unsigned aw6_ring_gap_m;
     char kit_error[APP_MSG];     /* why the last whole clone was not made */
     unsigned opened;             /* a number of its own for each car opened (the same car again included): what is kept from the files of the one before is not this one's */
     int preview_paint;           /* the card's paint the Preview shows: an index of the card's paints, -1 for the car as its file has it */
@@ -696,6 +698,10 @@ int app_export_original_track(App *a, const char *stem, const char *name, const 
 int app_new_track_kit(App *a, const char *from, const char *name, const char *id);
 /* the kit at `dir` as the project of `a`, which has nothing open */
 int app_kit_into(App *a, const char *dir);
+
+/* An imported track (aw6_import.h): opened to look at, built, driven and installed; its road is not edited. */
+int app_import_into(App *a, const char *dir);
+int app_import_build(App *a);
 /* builds the open kit's package */
 int app_kit_build(App *a);
 /* The pictures of the open whole track. show: scans bank `part` of stage `stage` (once, until another is shown or one is put back); 0 with the reason in the status.

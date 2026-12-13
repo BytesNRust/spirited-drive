@@ -1,5 +1,6 @@
 /* See duplicate.h. */
 #include "duplicate.h"
+#include "aw6_import.h"
 #include "track_kit_project.h"
 
 #include <dirent.h>
@@ -142,6 +143,7 @@ static int copyable(const char *dir, char *parent, size_t parent_cap, const char
 {
     why[0] = '\0';
     if (has(dir, "original.ini")) return refuse(why, why_cap, "this track replaces an original: a copy would replace it too", "");
+    if (aw6_project_present(dir)) return refuse(why, why_cap, "an imported track cannot be duplicated: import it again", "");
     if (!has(dir, "project.ini") && !track_kit_present(dir) && (!has(dir, "mod.ini") || !has(dir, "model") || has(dir, "SIMDATA") || has(dir, "car_masks")))
         return refuse(why, why_cap, "only a track or a car kit can be duplicated", "");
     const char *slash = strrchr(dir, '/');

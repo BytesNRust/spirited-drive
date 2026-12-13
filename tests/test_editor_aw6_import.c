@@ -9,7 +9,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "app.h"
 #include "aw6_import.h"
+#include "duplicate.h"
 #include "formats/mod_ini.h"
 #include "formats/png.h"
 #include "formats/track_template.h"
@@ -150,6 +152,28 @@ static uint8_t *project_file(const char *dir, const char *rel, size_t *size)
     return bytes_of(path, size);
 }
 
+/* what the player does in Studio with the imported project: open it, look at its card and limits, build it; it has no road to edit */
+static void in_studio(const char *dir)
+{
+    static App a;
+    char why[600] = "", made[700];
+    app_begin(&a, "no-game", at("player"), NULL);
+    CHECK(app_open_project(&a, dir), "Studio opens it: %s", a.status);
+    CHECK(a.kind == APP_KIND_IMPORT, "as an imported track: %d", a.kind);
+    CHECK(strcmp(a.kit_info.name, "Pine Run") == 0 && strcmp(a.kit_info.stem, "AW001") == 0, "its card: '%s' '%s'", a.kit_info.name, a.kit_info.stem);
+    char path[700];
+    snprintf(path, sizeof path, "%s/trace.json", dir);
+    CHECK(access(path, F_OK) != 0, "opening it makes no trace.json");
+    CHECK(!app_modified(&a), "nothing to save");
+    CHECK(app_build(&a) && strstr(a.zip, "/build/pine-run.zip") != NULL, "Build: %s / %s", a.status, a.zip);
+    CHECK(app_drive_open(&a), "Drive opens: %s", a.status);
+    CHECK(!app_track_zip(&a) && strstr(a.status, "comes later") != NULL, "no zip to share yet, it holds the CD's files: %s", a.status);
+    CHECK(!app_new_project(&a, dir), "New refuses its folder");
+    CHECK(app_open_any(&a, dir, "no-game", at("player"), NULL) && a.kind == APP_KIND_IMPORT, "opened from the command line: %s", a.status);
+    CHECK(!project_duplicate(dir, made, sizeof made, why, sizeof why) && why[0] != '\0', "no copy of it: the piece's files hold its stem");
+    app_free(&a);
+}
+
 static void check_stage(const Aw6Scan *s, const char *cd)
 {
     char dir[700], why[300] = "";
@@ -199,6 +223,8 @@ static void check_stage(const Aw6Scan *s, const char *cd)
     free(kept), free(bytes);
     fileset_free(&set);
 
+    in_studio(dir);
+
     char again[700];
     CHECK(import(entry(s, "tracks1/t01"), cd, again, sizeof again, why, sizeof why), "a second import: %s", why);
     CHECK(strcmp(again, dir) != 0 && strcmp(ini(again, "stem"), "AW002") == 0, "another folder and stem: %s %s", again, ini(again, "stem"));
@@ -222,8 +248,29 @@ static void check_refusals(const Aw6Scan *s, const char *cd)
     CHECK(access(dir, F_OK) != 0, "and nothing is left: %s", dir);
 }
 
+/* for editor_import_race.sh: the synthetic disc in `workspace`, its stage and its circuit imported over a real CD; prints the projects' folders */
+static int pick(const char *cd, const char *port, const char *workspace)
+{
+    snprintf(g_root, sizeof g_root, "%s", workspace);
+    make_disc();
+    Aw6Scan s;
+    char why[600] = "", dir[700];
+    if (!aw6_scan(at("aw6"), AW6_MANIFEST, AW6_MANIFEST_COUNT, 1, &s, why, sizeof why)) return fprintf(stderr, "scan: %s\n", why), 1;
+    const Aw6From from = { at("aw6"), cd, port };
+    static const char *const FOLDER[] = { "tracks1/t01", "tracks2/t02" };
+    for (int i = 0; i < 2; ++i) {
+        Aw6Report report;
+        const Aw6Entry *e = entry(&s, FOLDER[i]);
+        if (e == NULL || !aw6_import(&from, e, 0, at("tracks"), dir, sizeof dir, &report, why, sizeof why)) return fprintf(stderr, "%s: %s\n", FOLDER[i], why), 1;
+        puts(dir);
+    }
+    aw6_scan_free(&s);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 5 && strcmp(argv[1], "--pick") == 0) return pick(argv[2], argv[3], argv[4]);
     const char *tmp = getenv("TMPDIR");
     snprintf(g_root, sizeof g_root, "%s/aw6-import-XXXXXX", tmp != NULL && tmp[0] != '\0' ? tmp : "/tmp");
     if (argc < 2 || mkdtemp(g_root) == NULL) return fprintf(stderr, "no scratch folder\n"), 1;
