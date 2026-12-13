@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Spirited Drive Manager's Installed page, headless: a zip dropped on the window is installed, the rows say the version, the editions that use the
+# Spirited Drive Manager's Installed page, headless: a zip dropped on the window is installed (and the page comes up), the rows say the version, the editions that use the
 # mod and its backups, Remove asks first, Previous version brings the last backup back (of a removed mod too), a bad zip says why and a folder
 # the game cannot read is shown.
 # An update that changes how a track races says its records start anew (needs the CD's files in <repo>/original; left out without them).
@@ -44,6 +44,11 @@ echo "not a zip" > "$work/bad.zip"
 
 run
 rows_are ""
+
+# a zip dropped on another page: the Installed page comes up, with what the install said
+"$manager" --user "$work/dropped" --game "$work/no game" --frames 3 --click "drop:$work/one.zip" > "$work/out" 2>&1 || fail "the Manager did not run (drop on Play)"
+[ "$(sed -n 's/^page: //p' "$work/out" | tail -n 1)" = Installed ] || fail "a zip dropped on Play did not show the Installed page"
+has "install: Installed Night Lights 0.1."
 
 run "drop:$work/one.zip"
 has "install: Installed Night Lights 0.1."
