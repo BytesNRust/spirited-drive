@@ -691,8 +691,7 @@ static int apply_inner(const char *dir, const char *repo_data, TweakApplied *out
         return 1;
     }
     char tmp[PATH];
-    const char *root = getenv("TMPDIR");
-    snprintf(tmp, sizeof tmp, "%s/tweak-skip-XXXXXX", root != NULL && root[0] != '\0' ? root : "/tmp");
+    snprintf(tmp, sizeof tmp, "%s/tweak-skip-XXXXXX", fsio_temp_dir());
     if (mkdtemp(tmp) == NULL) return say(why, cap, "cannot make a folder to apply from in %s%s", tmp, "");
     int ok = 1;
     static const char *const KEEP[] = { "studio/target.txt", "studio/paints.txt" };

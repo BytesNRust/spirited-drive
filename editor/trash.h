@@ -1,4 +1,4 @@
-/* A project the Library deletes goes to the user's trash, from where the system's file manager can bring it back: ~/.Trash on macOS, the freedesktop.org trash on Linux. Nothing is
+/* A project the Library deletes goes to the user's trash, from where the system's file manager can bring it back: ~/.Trash on macOS, the freedesktop.org trash on Linux, the Recycle Bin on Windows. Nothing is
  * ever removed: where there is no trash (or the folder is on another disk) the move is refused. */
 #ifndef TNFS_EDITOR_TRASH_H
 #define TNFS_EDITOR_TRASH_H

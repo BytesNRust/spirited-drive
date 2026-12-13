@@ -233,8 +233,7 @@ int tweak_pack(const char *dir, const char *base_data, const char *zip, int forc
     if (!tweak_check(dir, report, cap) || !tweak_check_masks(dir, report, cap)) return 0;
     if (!tweak_status(dir, base_data, &status, report, cap)) return 0;
     char tmp[PATH];
-    const char *root = getenv("TMPDIR");
-    snprintf(tmp, sizeof tmp, "%s/tweak-pack-XXXXXX", root != NULL && root[0] != '\0' ? root : "/tmp");
+    snprintf(tmp, sizeof tmp, "%s/tweak-pack-XXXXXX", fsio_temp_dir());
     if (mkdtemp(tmp) == NULL) return snprintf(report, cap, "cannot make a folder to pack from in %s", tmp), 0;
     int files = 0, colors = 0, ok = stage_file(dir, base_data, tmp, "mod.ini", report, cap);
     for (int i = 0; i < status.count && ok; ++i) {

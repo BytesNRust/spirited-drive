@@ -1,5 +1,6 @@
 /* Convert PSD in the background (psd_job.h). */
 #include "psd_job.h"
+#include "studio/fsio.h"
 
 #include "psd_convert.h"
 #include "psd_manifest.h"
@@ -339,8 +340,7 @@ int psd_job_start(PsdJob *job, const char *psd_dir, const char *folder, const ch
     snprintf(job->dash_dst, sizeof job->dash_dst, "%s", dash_dst);
     snprintf(job->manifest, sizeof job->manifest, "%s", manifest);
     job->force = force;
-    const char *tmp = getenv("TMPDIR");
-    if (snprintf(job->scratch, sizeof job->scratch, "%s/tnfs-psd-XXXXXX", tmp != NULL && tmp[0] != '\0' ? tmp : "/tmp") >= (int)sizeof job->scratch || mkdtemp(job->scratch) == NULL)
+    if (snprintf(job->scratch, sizeof job->scratch, "%s/tnfs-psd-XXXXXX", fsio_temp_dir()) >= (int)sizeof job->scratch || mkdtemp(job->scratch) == NULL)
         return job->scratch[0] = '\0', snprintf(why, why_cap, "no scratch folder for the conversion"), 0;
     job->running = 1;
     if (pthread_create(&job->thread, NULL, convert_thread, job) != 0) {
