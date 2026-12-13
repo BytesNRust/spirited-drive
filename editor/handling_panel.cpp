@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "ui_probe.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,7 @@ static void load(App *a)
     a->handling = car_handling_open(a->car.root, a->handling_why, sizeof a->handling_why);
     for (int id = 0; id < CH_COUNT; ++id)
         a->handling_ranged[id] = a->handling != nullptr && a->export_src.cd[0] != '\0' && car_handling_range(a->export_src.cd, id, &a->handling_range[id][0], &a->handling_range[id][1]);
+    a->handling_curve_n = a->handling != nullptr && a->export_src.cd[0] != '\0' ? car_handling_curve_range(a->export_src.cd, a->handling_curve_lo, a->handling_curve_hi, CAR_HANDLING_CURVE) : 0;
 }
 
 // the car the Physics from box names, as a group's starting point
@@ -51,6 +53,70 @@ static void reset_button(App *a, int group)
     ui_probe(probe);
     ImGui::EndDisabled();
     why_disabled(word == nullptr ? "Pick a car in Physics from first" : nullptr);
+}
+
+// after a write: the session's note about the replays, or why it was refused
+static void written(App *a, int changed, const char *why)
+{
+    if (changed) {
+        if (!a->handling_noticed) snprintf(a->status, sizeof a->status, "Handling changed: replays recorded with this car before will not play the same");
+        a->handling_noticed = 1;
+    } else if (why[0] != '\0')
+        snprintf(a->status, sizeof a->status, "Handling: %s", why);
+}
+
+// the torque curve: drawn over with the mouse, written when it is let go
+static void curve_plot(App *a)
+{
+    static int held[CAR_HANDLING_CURVE], last = -1, top_held = 0;
+    static bool drawing = false;
+    int torque[CAR_HANDLING_CURVE], start = 0;
+    const int n = car_handling_curve(a->handling, torque, CAR_HANDLING_CURVE, &start);
+    if (n < 2) return;
+    int most = 1;
+    for (int i = 0; i < n; ++i) most = torque[i] > most ? torque[i] : most;
+    for (int i = 0; i < a->handling_curve_n && i < n; ++i) most = a->handling_curve_hi[i] > most ? a->handling_curve_hi[i] : most;
+    const int top = drawing ? top_held : ((most * 6 / 5 + 49) / 50) * 50;   // it does not move while the mouse draws
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("Torque curve, %d to %d rpm, up to %d", start, start + (n - 1) * CAR_HANDLING_RPM_STEP, top);
+    ImGui::SameLine();
+    help_marker("The torque at every 200 rpm. Drag over the plot to draw it; Power scales the whole curve. The faint band is the eight cars of the game, amber points are outside it.");
+
+    const ImVec2 from = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, 140.0f);
+    ImGui::InvisibleButton("##curve", size);
+    ui_probe("handling_curve");
+    const ImVec2 to(from.x + size.x, from.y + size.y);
+    if (ImGui::IsItemActivated()) {
+        for (int i = 0; i < n; ++i) held[i] = torque[i];
+        drawing = true, last = -1, top_held = top;
+    }
+    if (drawing && ImGui::IsItemActive()) {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        const int i = (int)lroundf(clamp01((mouse.x - from.x) / size.x) * (float)(n - 1));
+        const int v = (int)lroundf((1.0f - clamp01((mouse.y - from.y) / size.y)) * (float)top);
+        const int was = last < 0 ? i : last, at_was = last < 0 ? v : held[last];
+        for (int k = was < i ? was : i; k <= (was < i ? i : was); ++k)   // a fast stroke skips points: they take the line between
+            held[k] = i == was ? v : at_was + (v - at_was) * (k - was) / (i - was);
+        last = i;
+    }
+    if (drawing && ImGui::IsItemDeactivated()) {
+        char why[APP_MSG];
+        written(a, car_handling_set_curve(a->handling, held, n, why, sizeof why), why);
+        drawing = false;
+    }
+
+    const int *shown = drawing ? held : torque;
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(from, to, ImGui::GetColorU32(ImGuiCol_FrameBg));
+    const auto at = [&](int i, int v) { return ImVec2(from.x + size.x * (float)i / (float)(n - 1), to.y - size.y * clamp01((float)v / (float)top)); };
+    for (int i = 0; i + 1 < a->handling_curve_n && i + 1 < n; ++i)
+        draw->AddQuadFilled(at(i, a->handling_curve_hi[i]), at(i + 1, a->handling_curve_hi[i + 1]), at(i + 1, a->handling_curve_lo[i + 1]), at(i, a->handling_curve_lo[i]), IM_COL32(120, 200, 255, 40));
+    for (int i = 0; i < n; ++i) {
+        const bool outside = i < a->handling_curve_n && (shown[i] < a->handling_curve_lo[i] || shown[i] > a->handling_curve_hi[i]);
+        if (i + 1 < n) draw->AddLine(at(i, shown[i]), at(i + 1, shown[i + 1]), IM_COL32(230, 230, 230, 255), 1.5f);
+        draw->AddCircleFilled(at(i, shown[i]), 2.5f, outside ? IM_COL32(255, 184, 51, 255) : IM_COL32(120, 200, 255, 255));
+    }
 }
 
 static void setting_row(App *a, int id)
@@ -83,11 +149,7 @@ static void setting_row(App *a, int id)
     if (ImGui::IsItemActive()) held = id, held_value = value;
     if (ImGui::IsItemDeactivatedAfterEdit()) {
         char why[APP_MSG];
-        if (car_handling_set(a->handling, id, value, why, sizeof why)) {
-            if (!a->handling_noticed) snprintf(a->status, sizeof a->status, "Handling changed: replays recorded with this car before will not play the same");
-            a->handling_noticed = 1;
-        } else if (why[0] != '\0')
-            snprintf(a->status, sizeof a->status, "Handling: %s", why);
+        written(a, car_handling_set(a->handling, id, value, why, sizeof why), why);
     }
     if (ImGui::IsItemDeactivated()) held = -1;
     if (ranged && info->max > info->min) {   // where the eight cars of the game are, faint over the slider
@@ -152,6 +214,7 @@ void handling_section(App *a)
         ui_probe(probe);
         if (open) {
             reset_button(a, group);
+            if (group == CH_GROUP_ENGINE) curve_plot(a);
             if (ImGui::BeginTable("settings", 2)) {
                 ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthFixed, 170);
                 ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);

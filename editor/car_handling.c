@@ -356,6 +356,83 @@ int car_handling_set(CarHandling *h, int id, double value, char *why, size_t why
     return commit(h, next, why, why_cap);
 }
 
+/* The curve is 8 bytes a point from 0x0b8: the first 30 are torque_curve's cells (torque, rpm), the rest go on in the bytes of pad_1a8, little-endian.
+ * Where point `i`'s torque is in pad_1a8's hex cell; 0 when the row is short */
+enum { CURVE_CELLS = 30 };
+
+static int curve_bytes(const char *text, size_t size, int i, size_t *at)
+{
+    size_t len;
+    const size_t skip = (size_t)(i - CURVE_CELLS) * 16;   /* 8 bytes, two hex digits each */
+    if (!find_cell(text, size, "pad_1a8", 0, at, &len) || len < skip + 8) return 0;
+    *at += skip;
+    return 1;
+}
+
+static int torque_at(const char *text, size_t size, int i, int *torque)
+{
+    if (i < CURVE_CELLS) {
+        long long v;
+        if (!number(text, size, "torque_curve", 2 * i, &v)) return 0;
+        *torque = (int)v;
+        return 1;
+    }
+    size_t at;
+    unsigned b[4];
+    if (!curve_bytes(text, size, i, &at) || sscanf(text + at, "%2x%2x%2x%2x", &b[0], &b[1], &b[2], &b[3]) != 4) return 0;
+    *torque = (int)(b[0] | b[1] << 8 | b[2] << 16 | (unsigned)b[3] << 24);
+    return 1;
+}
+
+/* the torques of a table's curve, how many: torque_points of them, 0 when the table has no whole curve */
+static int curve_of(const char *text, size_t size, int *torque, int max)
+{
+    long long points = 0;
+    if (!number(text, size, "torque_points", 0, &points) || points < 1 || points > CAR_HANDLING_CURVE || points > max) return 0;
+    for (int i = 0; i < points; ++i)
+        if (!torque_at(text, size, i, &torque[i])) return 0;
+    return (int)points;
+}
+
+static int put_curve(char **text, size_t *size, const int *torque, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (i < CURVE_CELLS) {
+            if (!put_number(text, size, "torque_curve", 2 * i, torque[i])) return 0;
+            continue;
+        }
+        size_t at;
+        char hex[9];
+        const unsigned v = (unsigned)torque[i];
+        if (!curve_bytes(*text, *size, i, &at)) return 0;
+        snprintf(hex, sizeof hex, "%02x%02x%02x%02x", v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24);
+        memcpy(*text + at, hex, 8);
+    }
+    return 1;
+}
+
+int car_handling_curve(const CarHandling *h, int *torque, int max, int *start_rpm)
+{
+    long long start = 1000;
+    number(h->now.text, h->now.size, "torque_start_rpm", 0, &start);
+    *start_rpm = (int)start;
+    return curve_of(h->now.text, h->now.size, torque, max);
+}
+
+int car_handling_set_curve(CarHandling *h, const int *torque, int count, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    follow_disk(h);
+    int have[CAR_HANDLING_CURVE], held[CAR_HANDLING_CURVE];
+    if (count != curve_of(h->now.text, h->now.size, have, CAR_HANDLING_CURVE) || count == 0) return snprintf(why, why_cap, "this car's torque curve has other points"), 0;
+    for (int i = 0; i < count; ++i) held[i] = torque[i] < 1 ? 1 : torque[i] > CAR_HANDLING_TORQUE_MAX ? CAR_HANDLING_TORQUE_MAX : torque[i];
+    Snapshot next = h->now;
+    next.text = copy(h->now.text, h->now.size);
+    if (next.text == NULL) return snprintf(why, why_cap, "out of memory"), 0;
+    if (!put_curve(&next.text, &next.size, held, count)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
+    return commit(h, next, why, why_cap);
+}
+
 /* the cells a group owns: every other one of its rows stays (shift_rpm's outer slots are not gears, gear_ratio's second is neutral) */
 static const struct { int group; const char *row; int from, to; } OWNED[] = {
     { CH_GROUP_ENGINE, "power", 0, 0 },        { CH_GROUP_ENGINE, "idle_rpm", 0, 0 },     { CH_GROUP_ENGINE, "rpm_fall", 0, 0 },
@@ -384,6 +461,12 @@ int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_
             free(word);
             if (!ok) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
         }
+    }
+    if (group == CH_GROUP_ENGINE) {   /* the curve's points stay as many: a shorter curve goes on flat */
+        int from[CAR_HANDLING_CURVE], now[CAR_HANDLING_CURVE];
+        const int m = curve_of(specs, size, from, CAR_HANDLING_CURVE), n = curve_of(next.text, next.size, now, CAR_HANDLING_CURVE);
+        for (int i = 0; m > 0 && i < n; ++i) now[i] = from[i < m ? i : m - 1];
+        if (m > 0 && !put_curve(&next.text, &next.size, now, n)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
     }
     if (group == CH_GROUP_BODY) {
         next.grip[0] = grip_percent(next.text, next.size, h->opened, h->opened_size, "grip_front");
@@ -457,4 +540,25 @@ int car_handling_range(const char *cd, int id, double *lo, double *hi)
         free(text);
     }
     return found;
+}
+
+int car_handling_curve_range(const char *cd, int *lo, int *hi, int max)
+{
+    const char *words[CAR_PHYSICS_WORDS];
+    const int n = car_physics_words(words, CAR_PHYSICS_WORDS);
+    int count = 0;
+    for (int m = 0; m < n && m < RACE_CARS; ++m) {
+        char why[300];
+        size_t size = 0;
+        char *text = car_physics_table(cd, car_physics_stem(words[m]), 0, &size, why, sizeof why);
+        int t[CAR_HANDLING_CURVE];
+        const int points = text != NULL ? curve_of(text, size, t, CAR_HANDLING_CURVE) : 0;
+        for (int i = 0; i < points && i < max; ++i) {
+            if (i >= count || t[i] < lo[i]) lo[i] = t[i];
+            if (i >= count || t[i] > hi[i]) hi[i] = t[i];
+        }
+        if (points > count) count = points < max ? points : max;
+        free(text);
+    }
+    return count;
 }
