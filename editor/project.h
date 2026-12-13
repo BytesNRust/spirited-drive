@@ -41,6 +41,7 @@ typedef struct {
     char traits_from[MOD_INI_FROM_MAX + 1];
     char times[MOD_INI_TIMES_MAX + 1];
     char length[MOD_INI_FIGURE_MAX + 1];
+    char laps[8];                 /* a circuit's set of laps, short or long ("" is long); a stage's card never says it */
 } Project;
 
 /* the engine's six verge words, in its order (core/formats/track_piece.c): project.ini's edge= is one of them, grass when it is not there */
@@ -84,6 +85,10 @@ int project_open(const char *dir, Project *out, Trace *trace, char *why, size_t 
  * is not readable, gets the copy and the line rewritten. Any other art= is left as it is. 1 on success, 0 with `why`. */
 int project_create(const char *dir, const char *id, const char *generic_art, char *why, size_t why_cap);
 
+/* A new circuit's road: trace.json in `dir` rewritten as a closed loop (a round one of 64 segments, the start at its first point, heading north).
+ * 1 on success, 0 with `why`. */
+int project_save_loop(const char *dir, char *why, size_t why_cap);
+
 /* The art of a project that kept the GENERIC.FAM of an older Studio (project_create copies it once): when the project's art= is GENERIC.FAM and that copy
  * is byte for byte one of `old` (SHA-256 in hex, NULL-ended: PROJECT_OLD_ARTS), it is replaced by `generic`, the one Studio carries now, and the note says so.
  * A copy that is neither the current one nor a known old one (the author edited it) is left alone and the note says that; an art= of another name is
@@ -97,7 +102,7 @@ int project_art_is_generic(const char *dir, const char *generic);
 /* Sets the edge= line of `dir`'s project.ini to `edge` (one of PROJECT_EDGES): the line is replaced where it is or added at the end, every other
  * byte of the file stays. 1 on success, 0 with `why` (an unknown word leaves the file as it is). */
 int project_set_edge(const char *dir, const char *edge, char *why, size_t why_cap);
-/* The same for a Gameplay key: "road", "traits_from", "times" or "length", with a value the piece takes (an empty one but for road is the key left unset).
+/* The same for a Gameplay key: "road", "traits_from", "times", "length" or "laps", with a value the piece takes (an empty one but for road is the key left unset).
  * 1 on success, 0 with `why` for another key or a value the piece would refuse. */
 int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap);
 /* project.ini's name= set (one line of text), every other line as it was. 1 when written. */

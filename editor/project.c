@@ -147,6 +147,7 @@ static int gameplay_ok(const char *key, const char *value, char *why, size_t why
     if (strcmp(key, "road") == 0) takes = strcmp(value, "asphalt") == 0 || strcmp(value, "dirt") == 0 ? NULL : "asphalt or dirt";
     else if (strcmp(key, "traits_from") == 0)
         takes = value[0] == '\0' || strcmp(value, "city") == 0 || strcmp(value, "coastal") == 0 || strcmp(value, "alpine") == 0 ? NULL : "city, coastal or alpine";
+    else if (strcmp(key, "laps") == 0) takes = value[0] == '\0' || strcmp(value, "short") == 0 || strcmp(value, "long") == 0 ? NULL : "short or long";
     else if (strcmp(key, "times") == 0) takes = times_ok(value) ? NULL : "some of dawn, day, dusk and night, each once";
     else if (strcmp(key, "length") == 0) takes = strlen(value) <= MOD_INI_FIGURE_MAX && strpbrk(value, "\r\n") == NULL ? NULL : "one line of up to 16 bytes";
     else takes = "a key of the Gameplay step";
@@ -193,7 +194,8 @@ static int parse_project(const char *text, Project *p, char *why, size_t why_cap
     return parse_gameplay(text, "road", "asphalt", p->road, sizeof p->road, why, why_cap) &&
            parse_gameplay(text, "traits_from", "", p->traits_from, sizeof p->traits_from, why, why_cap) &&
            parse_gameplay(text, "times", "", p->times, sizeof p->times, why, why_cap) &&
-           parse_gameplay(text, "length", "", p->length, sizeof p->length, why, why_cap);
+           parse_gameplay(text, "length", "", p->length, sizeof p->length, why, why_cap) &&
+           parse_gameplay(text, "laps", "", p->laps, sizeof p->laps, why, why_cap);
 }
 
 /* the numbers of the JSON array `[[x, z], ...]` after "points" (version 5: `[[x, z, h], ...]`, a pair there is height 0), into trace; 1 when well formed. A height is finite and
@@ -883,6 +885,21 @@ int project_create(const char *dir, const char *id, const char *generic_art, cha
         return saved;
     }
     return 1;
+}
+
+int project_save_loop(const char *dir, char *why, size_t why_cap)
+{
+    enum { LOOP_SEGMENTS = 64, LOOP_POINTS = 16 };
+    const double radius = TRACE_METRES(LOOP_SEGMENTS * 4 * (TRACK_GEN_NODE_LENGTH / 65536.0)) / (2 * acos(-1.0));
+    TracePoint pts[LOOP_POINTS];
+    memset(pts, 0, sizeof pts);
+    for (int i = 0; i < LOOP_POINTS; ++i) {
+        const double turn = 2 * acos(-1.0) * i / LOOP_POINTS;
+        pts[i].x = round(100 * radius * (1 - cos(turn))) / 100;
+        pts[i].z = round(100 * radius * sin(turn)) / 100;
+    }
+    Trace loop = { .points = pts, .count = LOOP_POINTS, .width = DEFAULT_WIDTH, .closed = 1 };
+    return project_save_trace(dir, &loop, why, why_cap);
 }
 
 int project_start_points(void)

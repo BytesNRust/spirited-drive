@@ -16,11 +16,11 @@ int build_project(const char *dir, const Project *p, const Trace *t, char *zip, 
 /* What Build refuses of the road's nodes, in its words: a node past a red limit (turn, radius, barrier, bank: Problems' red rows), then what
  * the generator itself refuses (too near or too far from the node before, a barrier past its byte, the node count: track_generate_check_turned).
  * 1 when Build takes them; 0 with `why`. The editor runs it on every recompute, so Problems shows a refusal before Build. */
-int build_road_check(const TrackGenNode *nodes, int count, char *why, size_t why_cap);
+int build_road_check(const TrackGenNode *nodes, int count, int circuit, char *why, size_t why_cap);
 
 /* The card (mod.ini) of the piece: its keys the generator writes, the project's edge= and the author line, checked by the game's own parser. 1 with
  * `text` (`*len` bytes) and the parse in `info`; 0 with `why`. */
-int build_card(const Project *p, double length_m, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap);
+int build_card(const Project *p, double length_m, int circuit, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap);
 
 /* Installs `zip` into the player folder `user_dir` the way the game's own installer does (`tnfs --user DIR --install ZIP`), by running the
  * game. 1 when it exits 0; 0 with `why` otherwise. */

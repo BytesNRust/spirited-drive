@@ -25,7 +25,7 @@ has nothing red.
 | File | What it holds |
 |------|---------------|
 | `project.ini` | `id`, `name`, `author`, `stem` (1..7 of A-Z 0-9, not AL/CL/CY/TR first), `art` (a FAM: relative to the project folder, or absolute), `redistributable` (the author's word on the art's licence), and the Gameplay step's `edge`, `road`, `traits_from`, `times` and `length` (see the Gameplay step) |
-| `trace.json` | `width` (the road's width byte, 8..120; the template's is 40, see Road width) and `points`, the control points as `[x, z]` in metres (one track unit is one metre), and optional `version` (2; 3 when a key has a bank or a side value) and `keys`, the road keys (see Road keys). A file with no `version` or `1` has no keys; a newer one is refused. `"closed": 1` (version 6) marks a circuit, the last point joined to the first; Studio's Build does not make circuits yet. `"scenery"` (version 7, written only when there are some) lists the objects beside the road: `node`, `side_m` (metres right of the middle, negative = left, at most 100), `height_m` (metres above the road, at most 50), `turn_deg` (degrees, 0 faces the drivers) and `picture` (the number of a scenery picture in the project's art, from 0), at most 1000. Build writes them into the track |
+| `trace.json` | `width` (the road's width byte, 8..120; the template's is 40, see Road width) and `points`, the control points as `[x, z]` in metres (one track unit is one metre), and optional `version` (2; 3 when a key has a bank or a side value) and `keys`, the road keys (see Road keys). A file with no `version` or `1` has no keys; a newer one is refused. `"closed": 1` (version 6) marks a circuit, the last point joined to the first (see Circuits). `"scenery"` (version 7, written only when there are some) lists the objects beside the road: `node`, `side_m` (metres right of the middle, negative = left, at most 100), `height_m` (metres above the road, at most 50), `turn_deg` (degrees, 0 faces the drivers) and `picture` (the number of a scenery picture in the project's art, from 0), at most 1000. Build writes them into the track |
 | `build/<id>.zip` | written by Build; the only thing the game installs |
 
 ## Keys
@@ -73,8 +73,12 @@ theirs; only a ramp running into the run from a key further out takes a new shap
 **Half a circuit**: build the first half from its start to the far side, both ends square to the axis the circuit is symmetric about (the first
 and last segments run straight across it). Select it all, Cmd+C, Cmd+V, then Mirror L/R and Reverse on the pasted run: the second half is the
 first's mirror image and ends exactly on the start. With ends that turn, it misses. Dragged within a few pixels of the start, the last point
-lands on it; the Point window (last point selected) and the drag's readout say how far the end is from the start, and near it what a circuit
-would need: the game takes 512 or 1024 nodes for one. The editor builds stages only: a closed circuit is not built yet.
+lands on it; the Point window (last point selected) and the drag's readout say how far the end is from the start.
+
+**Circuits**: **New...** asks for a **Stage** or a **Circuit**; a new circuit starts as a ring of 16 points. **Circuit** in the Points window closes
+the road of any track (the last point joins the first) or opens it again. A circuit is one stage with no track it races as; the Gameplay step's **Laps**
+chooses the CD's long set (4, 8 or 16) or short set (2, 6 or 12), and **Drive** races two laps. Build takes a ring of 32 to 512 segments (four nodes each),
+the nearest power of two to the length drawn.
 
 While a point is dragged, a readout by the cursor gives its distance from the point before, the turn there and the radius of that turn.
 
@@ -132,7 +136,7 @@ over). **Messages** lists the last 50 messages and stalls with their time of day
 Studio is **two rooms behind one hub**: Cars and Tracks (the Track light window is in Tracks). It has one project open, a car in the Cars room or a track in
 the Tracks room. Started with no folder given it shows the **main menu**, the Library: a row of buttons, **Retouch an original...** (the game's own cars and tracks, see below), **Clone...** (the **Clone** window, see below), **New...** (the **New project** window) and **Import...** (greyed: it comes later);
 under them **My projects**, the table of the workspace's cars, tracks and tweaks (Name, Kind, Origin, State; a car that has a card picture shows it in its row) with a filter and a search box; the last opened come first. State is **Valid** when the last Check found nothing and no file of the project changed since (a car kit: Check or Build; a tweak: Check; a track: what its Check shows when it is opened or saved), **Tested** after a test drive of the current package, **Packed** when **Zip** made the package to share and no file of the project changed since (it comes before Tested), else **Draft**. A click on a row offers **Open**, **Duplicate** and **Delete...**: Duplicate copies a track or a car kit beside itself as `<id>-copy` with its own id and name (a car with its own stem too), without its build or what a Check or a test drive recorded; a Retouch has no Duplicate, and a track that replaces an original or a car that is not a kit says why it is not copied. Delete asks, then moves the project's folder to the system's trash (nothing is removed for good; a folder on another disk is left alone). The **Recent** projects (up to eight; a folder that is gone is greyed) are shown too while the default folder is in use and you opened projects elsewhere. A start never reopens a project by itself.
-**New project** makes an empty track or an empty car (**Name**, **Id**, **Create**). The empty car is a plain box on wheels with textures and figures of its own (no byte of the CD, so no CD is needed to make it and its zip can be shared), to shape in Blender and paint. **Clone** makes a car or a track that appears beside what it was made from: under **Originals** a car from one of the game's eight, or a track that follows a CD track's road (**Road only, Studio art**;
+**New project** makes an empty track (a **Stage** or a **Circuit**) or an empty car (**Name**, **Id**, **Create**). The empty car is a plain box on wheels with textures and figures of its own (no byte of the CD, so no CD is needed to make it and its zip can be shared), to shape in Blender and paint. **Clone** makes a car or a track that appears beside what it was made from: under **Originals** a car from one of the game's eight, or a track that follows a CD track's road (**Road only, Studio art**;
 **Whole track** comes later); under **My projects** one of your own cars or tracks, copied under the name and id you give (`studio/origin.ini` in the copy says what it was cloned from).
 The **Importable sources** tab is greyed: it comes later. **Retouch an original...** opens a window with the list of the game's cars and tracks (Escape or **Main menu** closes it).
 A car or track folder anywhere on disk is opened with **File > Open car...** or **Open track...** on the main menu.
@@ -292,7 +296,7 @@ and the template's 40 is 10 m. The terrain rows move by the same amount, 16 raw 
 
 The step Gameplay has the keys of the piece's `mod.ini` that decide how it plays ([modding.md](modding.md#adding-a-track-development) says what each does): the road
 (asphalt or dirt), the off-road ground (`edge`), the track it races as (`traits_from`), the times of day and the length its page shows. Each has a "(?)". The kind is
-shown and not chosen: Studio builds a stage of one part. A length left empty is the length of the road drawn, to a tenth of a kilometre. Save writes what changed to
+shown, not chosen here (see Circuits): a stage of one part or a circuit; a circuit has **Laps** in place of "races as". A length left empty is the length of the road drawn, to a tenth of a kilometre. Save writes what changed to
 `project.ini`, Build puts it in the piece, and Undo takes it back. Road, off-road ground and "races as" are part of the track's print, so the step says, before they are
 saved, that an installed copy starts its records anew.
 

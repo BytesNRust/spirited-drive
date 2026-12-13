@@ -91,6 +91,7 @@ typedef struct {
     int tweaked;             /* the car's tweak is installed in the player folder (car_race_start_race_tweak): its masks come with it, so the run is given no TNFS_CAR_MASKS / TNFS_DASH_MASKS */
     const char *piece;       /* a track piece's id: Test drive of the track editor, a time trial on it (`project` unused; `track` unused too); NULL for a car's race */
     const char *car_piece;   /* a car piece's id: Test drive with the workspace's own car (--car <id>; `car` unused). With no `piece` the track is `track`, a stem of the game's list */
+    int laps;                /* a drive's TNFS_LAPS; 0 for the game's own choice (a stage, a track of the list) */
 } RaceSetup;
 
 typedef struct {

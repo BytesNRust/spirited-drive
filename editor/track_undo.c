@@ -47,7 +47,8 @@ static int project_same(const Project *a, const Project *b)
 {
     return strcmp(a->id, b->id) == 0 && strcmp(a->name, b->name) == 0 && strcmp(a->author, b->author) == 0 && strcmp(a->stem, b->stem) == 0
            && strcmp(a->art, b->art) == 0 && strcmp(a->edge, b->edge) == 0
-           && strcmp(a->road, b->road) == 0 && strcmp(a->traits_from, b->traits_from) == 0 && strcmp(a->times, b->times) == 0 && strcmp(a->length, b->length) == 0;
+           && strcmp(a->road, b->road) == 0 && strcmp(a->traits_from, b->traits_from) == 0 && strcmp(a->times, b->times) == 0 && strcmp(a->length, b->length) == 0
+           && strcmp(a->laps, b->laps) == 0;
 }
 
 static int item_same(const TrackSceneryItem *a, const TrackSceneryItem *b)
@@ -182,7 +183,9 @@ static int scenery_same(const Trace *a, const Trace *b)
 /* what changed from the project (bp, bt) to the project (ap, at), in the user's words */
 static void describe(const Project *bp, const Trace *bt, const Project *ap, const Trace *at, char *out, size_t cap)
 {
-    if (bt->count != at->count) {   /* points added or removed: the first place the two differ is the one (or the first of them) */
+    if (bt->closed != at->closed) {
+        snprintf(out, cap, "%s the road", at->closed ? "Close" : "Open");
+    } else if (bt->count != at->count) {   /* points added or removed: the first place the two differ is the one (or the first of them) */
         const int more = at->count > bt->count, n = more ? at->count - bt->count : bt->count - at->count, low = more ? bt->count : at->count;
         int at_i = 0;
         while (at_i < low && memcmp(&bt->points[at_i], &at->points[at_i], sizeof *bt->points) == 0) at_i++;
@@ -190,6 +193,7 @@ static void describe(const Project *bp, const Trace *bt, const Project *ap, cons
         else snprintf(out, cap, "%s %d points", more ? "Add" : "Remove", n);
         return;
     }
+    if (bt->closed != at->closed) return;
     int changed = 0, first = -1, heights_only = 1;
     for (int i = 0; i < bt->count; i++) {
         if (memcmp(&bt->points[i], &at->points[i], sizeof *bt->points) == 0) continue;

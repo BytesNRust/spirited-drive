@@ -102,18 +102,18 @@ int main(void)
     uint8_t card[2048];
     size_t len = 0;
     ModInfo info;
-    CHECK(build_card(&p, 0, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(build_card(&p, 0, 0, card, sizeof card, &len, &info, why, sizeof why));
     CHECK(strstr((const char *)card, "\nedge=sand\n") != NULL && strstr((const char *)card, "\nedge=grass\n") == NULL);
     snprintf(p.edge, sizeof p.edge, "lava");
-    CHECK(!build_card(&p, 0, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(!build_card(&p, 0, 0, card, sizeof card, &len, &info, why, sizeof why));
 
     /* the Gameplay step's keys: unset ones are left out (road says asphalt), the length falls back to the trace's */
     snprintf(p.edge, sizeof p.edge, "sand");
-    CHECK(build_card(&p, 1340, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(build_card(&p, 1340, 0, card, sizeof card, &len, &info, why, sizeof why));
     CHECK(strcmp(info.road, "asphalt") == 0 && info.traits_from[0] == '\0' && info.times[0] == '\0' && strcmp(info.length, "1.3 km") == 0);
     snprintf(p.road, sizeof p.road, "dirt"), snprintf(p.traits_from, sizeof p.traits_from, "city");
     snprintf(p.times, sizeof p.times, "day,night"), snprintf(p.length, sizeof p.length, "9 mi");
-    CHECK(build_card(&p, 1340, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(build_card(&p, 1340, 0, card, sizeof card, &len, &info, why, sizeof why));
     CHECK(strcmp(info.road, "dirt") == 0 && strcmp(info.traits_from, "city") == 0 && strcmp(info.times, "day,night") == 0 && strcmp(info.length, "9 mi") == 0);
 
     /* project.ini takes them, one line each, and refuses a word the piece would refuse */

@@ -20,6 +20,7 @@ typedef struct {
     char name[64];            /* what is typed, the id it makes, and whether the id was typed over */
     char id[40];
     int id_typed;
+    int circuit;      /* WIZARD_NEW_TRACK: a closed road, a circuit; else a stage */
 } Wizard;
 
 typedef enum { WIZARD_NOTHING = 0, WIZARD_NEW_CAR, WIZARD_NEW_TRACK, WIZARD_TRACK_FROM_ORIGINAL, WIZARD_CLONE_MINE, WIZARD_NEW_EMPTY_CAR, WIZARD_TRACK_WHOLE } WizardAct;

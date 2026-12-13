@@ -184,7 +184,12 @@ int create_project(App *a, const WizardCreate &c)
     if (c.act == WIZARD_TRACK_FROM_ORIGINAL) return app_export_original_track(a, original_track_stem(c.index), w.name, w.id);
     if (c.act == WIZARD_CLONE_MINE) return app_clone_named(a, w.type, w.mine[w.type], w.name, w.id);
     if (c.act != WIZARD_NEW_TRACK) return 0;
-    if (a->workspace[0] != '\0') return app_new_track_named(a, w.name, w.id);
+    a->new_circuit = w.circuit;
+    if (a->workspace[0] != '\0') {
+        const int made = app_new_track_named(a, w.name, w.id);
+        a->new_circuit = 0;   // a refusal leaves no choice behind for another New
+        return made;
+    }
     app_ask(a, APP_ACT_NEW, "");   // no workspace: the folder is asked for
     return 1;
 }
@@ -225,6 +230,15 @@ void new_project_popup(App *a)
     const WizardCreate c = wizard_create(w);
     const bool folder_asked = c.act == WIZARD_NEW_TRACK && a->workspace[0] == '\0';
     const bool blocked = c.act == WIZARD_NOTHING || (a->workspace[0] == '\0' && !folder_asked);
+    if (c.act == WIZARD_NEW_TRACK) {
+        if (ImGui::RadioButton("Stage", !w->circuit)) w->circuit = 0;
+        ui_probe("wizard_stage");
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Circuit", w->circuit != 0)) w->circuit = 1;
+        ui_probe("wizard_circuit");
+        ImGui::SameLine();
+        help_marker("A stage runs from A to B. A circuit is a loop raced over laps: it starts as a round road to reshape.");
+    }
     if (!folder_asked) name_rows(w);
     if (a->workspace[0] == '\0') {
         ImGui::TextColored(WARN_TEXT, folder_asked ? "No workspace: Create asks for the track's folder." : "Choose a workspace first.");

@@ -5,6 +5,8 @@
 #include "formats/car_paint.h"
 #include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
+#include "formats/mod_ini.h"
+#include "formats/zip.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -202,7 +204,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
     ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "0");
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
-    ok = ok && add_weather(out, s->weather);
+    ok = ok && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
@@ -884,6 +886,38 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     return 1;
 }
 
+enum { RACE_CIRCUIT_LAPS = 2 };   /* a Test drive of a circuit: the lap line is crossed once and the finish once */
+
+/* 1 when the track piece zipped in `path` is a circuit, by its card's kind= (the zip Studio built, so mod.ini is at its root) */
+static int zip_is_circuit(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    uint8_t *data = NULL;
+    long size = 0;
+    if (fseek(f, 0, SEEK_END) == 0 && (size = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0 && (data = malloc((size_t)size)) != NULL &&
+        fread(data, 1, (size_t)size, f) != (size_t)size)
+        free(data), data = NULL;
+    fclose(f);
+    ZipArchive z;
+    int circuit = 0;
+    if (data != NULL && zip_open(data, (size_t)size, &z) == ZIP_OK) {
+        for (size_t i = 0; i < z.count; ++i) {
+            uint8_t *text = NULL;
+            size_t len = 0;
+            ModInfo info;
+            char why[256];
+            if (strcmp(z.entries[i].name, "mod.ini") != 0 || zip_extract(&z, i, &text, &len) != ZIP_OK) continue;
+            circuit = mod_ini_parse(text, len, &info, why, sizeof why) && strcmp(info.kind, "circuit") == 0;
+            free(text);
+            break;
+        }
+        zip_close(&z);
+    }
+    free(data);
+    return circuit;
+}
+
 int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const char *zip, const char *piece, const ExportCar *car, const RaceLook *look,
                          char *why, size_t why_cap)
 {
@@ -898,6 +932,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
     job->drive = 1, job->queue_n = 1;
     snprintf(job->queue[0].zip, sizeof job->queue[0].zip, "%s", zip), snprintf(job->queue[0].id, sizeof job->queue[0].id, "%s", piece);
     job->setup.car = car, job->setup.piece = job->piece, job->setup.weather = look != NULL ? look->weather : 0;
+    job->setup.laps = zip_is_circuit(zip) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
     job_say(job, "Drive of %s: you drive the %s, a time trial. A scratch player folder: installing the track.\n", piece, car->label);
@@ -934,6 +969,7 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
         snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->car_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->car_id), job->queue_n++;
     }
     job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.weather = look != NULL ? look->weather : 0;
+    job->setup.laps = p->track_id != NULL && zip_is_circuit(p->track_zip) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
         !install_job_start(&job->install, game, job->queue[0].zip, job->own[3], why, why_cap))

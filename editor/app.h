@@ -354,6 +354,7 @@ typedef struct {
     int workspace_put_aside;     /* the offer to choose one was put aside: the start screen does not show it again */
     char workspace_file[APP_PATH]; /* where the choice is kept, "" when it is not */
     Wizard wizard;               /* the New project window (wizard.h): a car or a track, what it starts as, its name */
+    int new_circuit;             /* New project's Circuit was chosen: spent by app_new_project, or by app_pick_cancelled */
     char new_track_error[APP_MSG];   /* why Create was refused, one per creator */
     char new_car_error[APP_MSG];
     char export_track_error[APP_MSG];
