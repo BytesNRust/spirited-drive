@@ -27,6 +27,24 @@ static inline int setenv(const char *name, const char *value, int overwrite)
 
 static inline int unsetenv(const char *name) { return _putenv_s(name, ""); }   /* an empty value removes the variable */
 
+/* the XXXXXX become random characters and the folder is made; NULL when it cannot be */
+static inline char *mkdtemp(char *path)
+{
+    static const char SET[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+    const size_t n = strlen(path);
+    if (n < 6 || strcmp(path + n - 6, "XXXXXX") != 0) return errno = EINVAL, (char *)NULL;
+    for (int tries = 0; tries < 100; tries++) {
+        for (int i = 0; i < 6; i++) {
+            unsigned int r;
+            if (rand_s(&r) != 0) return NULL;
+            path[n - 6 + i] = SET[r % (sizeof SET - 1)];
+        }
+        if (_mkdir(path) == 0) return path;
+        if (errno != EEXIST) return NULL;
+    }
+    return NULL;
+}
+
 static inline int symlink(const char *target, const char *link) { (void)target; (void)link; errno = ENOSYS; return -1; }   /* no links */
 static inline int geteuid(void) { return 1000; }   /* never root */
 

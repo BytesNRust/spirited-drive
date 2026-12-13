@@ -556,7 +556,6 @@ int tweak_check(const char *dir, char *report, size_t cap)
 
 /* ---- the game's fingerprints and Apply that skips the repo's own changes ---- */
 
-#include <ftw.h>
 #include <unistd.h>
 
 enum { REL_MAX = 400 };
@@ -670,12 +669,6 @@ static void mark_own(const char *dir, const char *repo_data, TweakStatus *s)
     free(base);
 }
 
-static int remove_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
-{
-    (void)st, (void)flag, (void)ftw;
-    return remove(path);
-}
-
 static int copy_one(const char *from, const char *to)
 {
     ExchangeError err;
@@ -727,7 +720,7 @@ static int apply_inner(const char *dir, const char *repo_data, TweakApplied *out
     }
     if (!ok) say(why, cap, "cannot copy the tweak's files to apply them%s%s", "", "");
     else ok = tweak_apply(tmp, repo_data, out, why, cap);
-    nftw(tmp, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    fsio_remove_tree(tmp);
     if (ok) out->skipped = status.own;
     return ok;
 }

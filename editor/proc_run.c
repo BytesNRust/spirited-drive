@@ -1,14 +1,17 @@
 #include "proc_run.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifndef _WIN32
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 static int refuse(char *why, size_t cap, const char *format, ...) __attribute__((format(printf, 3, 4)));
 static int refuse(char *why, size_t cap, const char *format, ...)
@@ -21,6 +24,26 @@ static int refuse(char *why, size_t cap, const char *format, ...)
     }
     return 0;
 }
+
+#ifdef _WIN32   /* no way to run a program from Studio yet: it refuses with the reason, and nothing is ever running */
+
+int proc_start(ProcRun *p, char *const argv[], char *const envp[], const char *cwd, char *why, size_t why_cap)
+{
+    (void)p, (void)envp, (void)cwd;
+    return refuse(why, why_cap, "Studio cannot run %s on Windows yet", argv[0]);
+}
+
+int proc_poll(ProcRun *p) { (void)p; return 0; }
+void proc_stop(ProcRun *p) { (void)p; }
+
+void proc_free(ProcRun *p)
+{
+    free(p->log);
+    memset(p, 0, sizeof *p);
+    p->fd = -1;
+}
+
+#else
 
 static void log_add(ProcRun *p, const char *data, size_t n)
 {
@@ -136,3 +159,5 @@ void proc_free(ProcRun *p)
     memset(p, 0, sizeof *p);
     p->fd = -1;
 }
+
+#endif

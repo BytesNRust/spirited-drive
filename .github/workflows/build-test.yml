@@ -238,6 +238,27 @@ jobs:
           cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
           cmake -E tar tf *.zip | grep -E 'Spirited Drive\.exe|SDL3\.dll|data/car_masks' | head -5
 
+      # its own build dir: build/rel (the game's packages) stays without the editor. Not dist/: the installer and the sums take every zip there
+      - name: Build Spirited Drive Studio and package it with the game
+        if: inputs.studio
+        run: |
+          cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=ON -DTNFS_LAUNCHER=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          set -o pipefail
+          cmake --build build/studio --target tnfs-track-editor 2>&1 | tee build-studio.log
+          if grep 'warning:' build-studio.log | sort -u | grep .; then
+            echo "the Studio build has compiler warnings" >&2
+            exit 1
+          fi
+          tools/package_studio_windows.sh dist/*.zip build/studio/tnfs-track-editor.exe studio-dist ${{ github.sha }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        if: inputs.studio
+        with:
+          name: spirited-drive-studio-windows-${{ github.sha }}
+          path: studio-dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: The package runs by itself
         # a clean Windows has none of MSYS2's folders: unpack into a new folder and start the exe with only Windows' own on PATH
         # (--mods-list opens no window and exits); a DLL missing from the zip makes the load fail (exit 0xC0000135) here and not on the runner's PATH

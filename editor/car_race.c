@@ -7,11 +7,11 @@
 #include "formats/car_piece.h"
 #include "formats/mod_ini.h"
 #include "formats/zip.h"
+#include "studio/fsio.h"
 
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
-#include <ftw.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -640,19 +640,13 @@ int car_race_temp(char *temp, size_t temp_cap, char *user, size_t user_cap, char
     return 1;
 }
 
-static int remove_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
-{
-    (void)st, (void)flag, (void)ftw;
-    return remove(path);
-}
-
 int car_race_temp_remove(const char *temp)
 {
     const char *slash = temp != NULL ? strrchr(temp, '/') : NULL;
     if (slash == NULL || strncmp(slash + 1, "studio-race-", 12) != 0) return 0;   /* only what car_race_temp made */
     struct stat st;
     if (lstat(temp, &st) != 0 || !S_ISDIR(st.st_mode)) return lstat(temp, &st) != 0;
-    return nftw(temp, remove_entry, 16, FTW_DEPTH | FTW_PHYS) == 0;
+    return fsio_remove_tree(temp);
 }
 
 int car_race_find_slot(const char *log, const char *stem)
