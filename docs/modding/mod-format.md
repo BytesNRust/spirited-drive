@@ -4,17 +4,17 @@ A mod's zip says which format it is written in with `format=N` in its `mod.ini`.
 
     tnfs --mods-format          the lowest and highest format this game reads, on one line: "1 2"
 
-**This game reads formats 1 and 2.** The Studio writes format 2 for the zip of a kit car (Deliver > Zip, `build/<id>-<version>.zip`) and format 1 for the rest.
+**This game reads formats 1 and 2.** The Studio writes format 2 for the zip of a kit car or a whole track (Deliver > Zip, `build/<id>-<version>.zip`) and format 1 for the rest.
 
 ## What the Studio's zips hold
 
 | Zip | Format | Holds | To share? |
 |-----|--------|-------|-----------|
-| `build/<id>-<version>.zip`, a kit car's (Deliver > Zip) | 2 | `mod.ini` (with `format=2`, the version and `notes=`), the files you made, `files.ini`, and a patch under `patches/` for each CD file you changed. No file of the CD | yes |
-| `build/<id>.zip`, a kit car's (written beside it, for Install and Drive) | 1 | the whole car, with the files built from your CD's | no: it holds the CD's bytes |
-| a track's or a tweak's `build/<id>.zip` | 1 | what the mod installs, as it is | only if every file in it is your own work |
+| `build/<id>-<version>.zip`, a kit car's or a whole track's (Deliver > Zip) | 2 | `mod.ini` (with `format=2`, the version and `notes=`), the files you made, `files.ini`, and a patch under `patches/` for each CD file you changed. No file of the CD | yes |
+| `build/<id>.zip`, the same kit's (written beside it, for Install and Drive) | 1 | the whole car or track, with the files built from your CD's | no: it holds the CD's bytes |
+| another track's or a tweak's `build/<id>.zip` | 1 | what the mod installs, as it is | only if every file in it is your own work |
 
-Before writing a kit car's zip, the Studio shows what it will hold, one line per file of the mod:
+Before writing a kit's zip, the Studio shows what it will hold, one line per file of the mod:
 
 | From | What the zip carries for that file |
 |------|------------------------------------|
@@ -23,7 +23,7 @@ Before writing a kit car's zip, the Studio shows what it will hold, one line per
 | The CD's ..., changed | a `patch` line in `files.ini` and the patch: only the differences |
 | ... is not on the CD | nothing: no zip is written until Settings > Sources points at a CD that has the file |
 
-The CD file a car's file is set against is the one of the car the kit was started from (`studio/origin.ini`; a kit without it goes by `sound_from`).
+The CD file a car's file is set against is the one of the car the kit was started from (`studio/origin.ini`; a kit without it goes by `sound_from`). A whole track's file is set against the same stage's file of the track it was made from; the port's light, places and masks go in the zip as they are. When two folders hold a changed file of the same name, the patch takes the folder into its name.
 
 ## Format 1
 

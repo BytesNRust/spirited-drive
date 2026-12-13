@@ -1,5 +1,5 @@
-/* Deliver > Zip of a kit car (Studio M4): build/piece is made first, then each file is set against the CD car the kit started from (provenance.h) and the table is
- * shown; the zips are written only from there: build/<id>-<version>.zip to share (format2.h) and build/<id>.zip for Install and Drive,
+/* Deliver > Zip of a kit car or a whole track (Studio M4, M6): build/piece is made first, then each file is set against the CD's car or track the kit started from
+ * (provenance.h) and the table is shown; the zips are written only from there: build/<id>-<version>.zip to share (format2.h) and build/<id>.zip for Install and Drive,
  * and none while the CD lacks one of those files. The CD's hashes are kept in <kit>/studio/cd_hashes.ini. */
 #include "app.h"
 #include "library.h"
@@ -7,6 +7,7 @@
 #include "format2.h"
 
 #include "formats/car_piece.h"
+#include "formats/mod_ini.h"
 #include "formats/mod_check.h"
 #include "formats/mod_expand.h"
 #include "formats/slots.h"
@@ -32,6 +33,10 @@ static const char *base_stem(const App *a, char *kept, size_t cap)
     const int model = from[0] != '\0' ? car_template_model(from) : -1;
     return model >= 0 ? slot_stems(SLOT_CAR)[model] : NULL;
 }
+
+/* the open kit, a car's or a whole track's: its folder and its card's version */
+static const char *kit_root(const App *a) { return a->kind == APP_KIND_KIT ? a->dir : a->car.root; }
+static const char *card_version(const App *a) { return a->kind == APP_KIND_KIT ? a->kit_info.version : a->edit.now.value[CE_VERSION]; }
 
 /* mod_expand's ModCdRead over the CD folder `ctx` (any case) */
 static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
@@ -62,25 +67,53 @@ static void shared_name(const App *a, const char *version, char *out, size_t cap
     snprintf(safe, sizeof safe, "%s", version);
     for (char *p = safe; *p != '\0'; ++p)
         if (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-", *p) == NULL) *p = '_';
-    snprintf(out, cap, "%s-%s.zip", a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem, safe);
+    const char *id = a->kind == APP_KIND_KIT ? a->kit_info.id : a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem;
+    snprintf(out, cap, "%s-%s.zip", id, safe);
 }
 
 /* the version the dialog offers: the card's, or the first after it with no zip to share yet */
 static void offered_version(App *a)
 {
-    snprintf(a->zip_version, sizeof a->zip_version, "%s", a->edit.now.value[CE_VERSION]);
+    snprintf(a->zip_version, sizeof a->zip_version, "%s", card_version(a));
     for (;;) {
         char name[128], path[2 * APP_PATH], next[MOD_INI_VERSION_MAX + 1];
         shared_name(a, a->zip_version, name, sizeof name);
-        snprintf(path, sizeof path, "%s/build/%s", a->car.root, name);
+        snprintf(path, sizeof path, "%s/build/%s", kit_root(a), name);
         if (!fsio_exists(path) || !car_edit_version_next(a->zip_version, next, sizeof next)) return;
         snprintf(a->zip_version, sizeof a->zip_version, "%s", next);
     }
 }
 
+/* a whole track's mod.ini with its version= line saying a->zip_version */
+static int keep_kit_version(App *a)
+{
+    char path[2 * APP_PATH], text[MOD_INI_MAX_SIZE], why[160];
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    snprintf(path, sizeof path, "%s/mod.ini", a->dir);
+    size_t size = 0, n = 0;
+    uint8_t *card = fsio_read_file(path, &size, &err);
+    if (card == NULL) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
+    for (const char *p = (const char *)card, *const end = p + size; p < end && n < sizeof text;) {
+        const char *eol = memchr(p, '\n', (size_t)(end - p));
+        const char *next = eol != NULL ? eol + 1 : end;
+        if (next - p > 8 && memcmp(p, "version=", 8) == 0) n += (size_t)snprintf(text + n, sizeof text - n, "version=%s\n", a->zip_version);
+        else n += (size_t)snprintf(text + n, sizeof text - n, "%.*s", (int)(next - p), p);
+        p = next;
+    }
+    free(card);
+    ModInfo info;
+    if (n >= sizeof text || !mod_ini_parse((const uint8_t *)text, n, &info, why, sizeof why))
+        return snprintf(a->status, sizeof a->status, "mod.ini: %s", n >= sizeof text ? "the card does not fit" : why), 0;
+    if (!fsio_write_atomic(path, (const uint8_t *)text, n, &err)) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
+    a->kit_info = info;
+    return 1;
+}
+
 /* the dialog's version into the card, which the package of Install takes too: 0 with the card as it was and why in the status */
 static int keep_version(App *a)
 {
+    if (a->kind == APP_KIND_KIT) return strcmp(a->zip_version, a->kit_info.version) == 0 || keep_kit_version(a);
     if (strcmp(a->zip_version, a->edit.now.value[CE_VERSION]) == 0) return 1;
     if (!car_edit_set(&a->edit, CE_VERSION, a->zip_version)) return 1;
     if (app_save(a)) return 1;
@@ -98,7 +131,7 @@ static int write_shared(App *a, char *why, size_t why_cap)
     char path[2 * APP_PATH];
     ExchangeError err;
     memset(&err, 0, sizeof err);
-    snprintf(path, sizeof path, "%s/build/%s", a->car.root, a->zip_shared);
+    snprintf(path, sizeof path, "%s/build/%s", kit_root(a), a->zip_shared);
     int ok = installs(a, zip, size, why, why_cap);
     if (ok && !fsio_write_atomic(path, zip, size, &err)) ok = (snprintf(why, why_cap, "%s", err.message), 0);
     free(zip);
@@ -113,13 +146,44 @@ void app_zip_close(App *a)
     fileset_free(&a->zip_files);
 }
 
+/* the table of build/piece against the CD files `base` names, then the dialog's question */
+static int ask_table(App *a, const ProvenanceBase *base, int bases)
+{
+    char piece[APP_PATH], studio[APP_PATH], cache[APP_PATH], why[APP_MSG];
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    why[0] = '\0';
+    snprintf(piece, sizeof piece, "%s/build/piece", kit_root(a));
+    snprintf(studio, sizeof studio, "%s/studio", kit_root(a));
+    snprintf(cache, sizeof cache, "%s/studio/cd_hashes.ini", kit_root(a));
+    mkdir(studio, 0755);   /* there already for most projects */
+    fileset_init(&a->zip_files);
+    if (!fsio_read_tree(piece, &a->zip_files, &err) || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "zip: %s", err.message[0] != '\0' ? err.message : why);
+        app_zip_close(a);
+        return 0;
+    }
+    a->zip_ask = APP_ZIP_ASKING;
+    a->zip_notes[0] = '\0';
+    offered_version(a);
+    snprintf(a->status, sizeof a->status, "zip: %zu files, %d not on the CD", a->zip_table.count, a->zip_table.problems);
+    return 1;
+}
+
 int app_zip_ask(App *a)
 {
     app_zip_close(a);
     a->zip_written[0] = '\0';
-    if (!app_build_files(a)) return 0;
-    a->zip_ask = APP_ZIP_BUILDING;
-    return 1;
+    if (a->kind != APP_KIND_KIT) {
+        if (!app_build_files(a)) return 0;
+        a->zip_ask = APP_ZIP_BUILDING;
+        return 1;
+    }
+    if (!app_build(a)) return 0;   /* a whole track is built here and now */
+    ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
+    char from[MOD_INI_STEM_MAX + 1];
+    const int bases = car_kit_base(a->dir, from, sizeof from) ? provenance_track_bases(a->kit_info.stem, from, atoi(a->kit_info.segments), base) : 0;
+    return ask_table(a, base, bases);
 }
 
 void app_zip_files_built(App *a)
@@ -129,27 +193,10 @@ void app_zip_files_built(App *a)
         app_zip_close(a);
         return;
     }
-    char piece[APP_PATH], studio[APP_PATH], cache[APP_PATH], why[APP_MSG];
-    ExchangeError err;
-    memset(&err, 0, sizeof err);
-    snprintf(piece, sizeof piece, "%s/build/piece", a->car.root);
-    snprintf(studio, sizeof studio, "%s/studio", a->car.root);
-    snprintf(cache, sizeof cache, "%s/studio/cd_hashes.ini", a->car.root);
-    mkdir(studio, 0755);   /* there already for most projects */
     ProvenanceBase base[CAR_PIECE_FILES];
     char kept[MOD_INI_STEM_MAX + 1];
     const char *from = base_stem(a, kept, sizeof kept);
-    const int bases = from != NULL ? provenance_car_bases(a->car.info.stem, from, base) : 0;
-    fileset_init(&a->zip_files);
-    if (!fsio_read_tree(piece, &a->zip_files, &err) || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
-        snprintf(a->status, sizeof a->status, "zip: %s", err.message[0] != '\0' ? err.message : why);
-        app_zip_close(a);
-        return;
-    }
-    a->zip_ask = APP_ZIP_ASKING;
-    a->zip_notes[0] = '\0';
-    offered_version(a);
-    snprintf(a->status, sizeof a->status, "zip: %zu files, %d not on the CD", a->zip_table.count, a->zip_table.problems);
+    ask_table(a, base, from != NULL ? provenance_car_bases(a->car.info.stem, from, base) : 0);
 }
 
 int app_zip_write(App *a)
@@ -160,7 +207,7 @@ int app_zip_write(App *a)
     }
     for (size_t i = 0; i < a->zip_table.count; ++i)
         if (a->zip_table.row[i].kind == PROVENANCE_MISSING) {
-            snprintf(a->status, sizeof a->status, "zip: %s is not on the CD (%d of the files this car starts from are missing): no zip", a->zip_table.row[i].cd_path, a->zip_table.problems);
+            snprintf(a->status, sizeof a->status, "zip: %s is not on the CD (%d of the files it starts from are missing): no zip", a->zip_table.row[i].cd_path, a->zip_table.problems);
             return 0;
         }
     char why[APP_MSG];
@@ -170,6 +217,6 @@ int app_zip_write(App *a)
     app_zip_close(a);
     if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
     snprintf(a->zip_written, sizeof a->zip_written, "%s", a->zip_shared);
-    library_packed_save(a->car.root, a->zip_shared, (long)time(NULL));
+    library_packed_save(kit_root(a), a->zip_shared, (long)time(NULL));
     return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
 }

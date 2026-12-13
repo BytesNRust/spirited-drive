@@ -101,7 +101,7 @@ out=$(CD="$work/part" run --frames 10 "$kit" --steps zip-ask,print-zip,zip-write
 echo "$out" | grep -q '^zip file: SIMDATA/CARSPECS/CARSUPRA.PBS missing ' || fail "the missing CD file is not named: $(echo "$out" | grep '^zip')"
 echo "$out" | grep -q '^zip-write: .*not on the CD' || fail "Write zip was not refused: $out"
 out=$(CD="$work/part" run --window 1280x800 --frames 10 "$kit" --steps zip-ask,ui-tip:zip_from_missing 2>&1) || fail "the \"(?)\" of a missing file: $out"
-echo "$out" | grep -q '^ui tip: zip_from_missing: The car starts from this file' || fail "no help on a missing CD file: $(echo "$out" | grep '^ui tip')"
+echo "$out" | grep -q '^ui tip: zip_from_missing: It starts from this file' || fail "no help on a missing CD file: $(echo "$out" | grep '^ui tip')"
 ls "$kit/build/"*.zip >/dev/null 2>&1 && fail "a zip was written with a CD file missing"
 
 [ "$failures" = 0 ] || exit 1
