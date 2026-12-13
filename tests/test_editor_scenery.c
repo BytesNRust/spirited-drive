@@ -215,6 +215,7 @@ static void test_app(const char *generic)
     release(&t);
 
     /* a build with no art: the project's folder is never tried as the art file */
+    app_free(a);
     CHECK(app_open(a, "scenery-app", "./tnfs", "", generic));
     a->project.art[0] = '\0';
     a->scenery_art_path[0] = '\0';
