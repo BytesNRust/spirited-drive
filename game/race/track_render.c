@@ -148,6 +148,8 @@ void track_render_set_reach(TrackRender *r, int32_t segments)
     r->build.walk.max_objects = r->reach != 0 ? TRACK_WALK_MAX_OBJECTS * r->reach / TRACK_DRAW_SEGMENTS : 0;
     r->window.ahead = r->draw_segments + (WINDOW_AHEAD - TRACK_DRAW_SEGMENTS);
     r->window.behind = r->window.ahead + (WINDOW_BEHIND - WINDOW_AHEAD);
+    /* port: a short circuit is loaded whole (track_cache.c): again, the new distance may reach segments the slide never passed */
+    if (r->window.mask >= 0 && r->window.ahead >= r->window.ring / 2) r->window.head = WINDOW_HEAD;
 }
 
 /* Port guard: past a stage's last segment the header's table points past
