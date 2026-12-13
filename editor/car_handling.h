@@ -54,6 +54,15 @@ int car_handling_redo(CarHandling *h);
 unsigned long car_handling_undo_seq(const CarHandling *h);
 unsigned long car_handling_redo_seq(const CarHandling *h);
 
+/* The torque curve: a torque per 200 rpm from *start_rpm (the first word of each pair in torque_curve), torque_points of them; the rpm words are never written.
+ * 0 points when the car's file has none. */
+enum { CAR_HANDLING_CURVE = 58, CAR_HANDLING_TORQUE_MAX = 2000, CAR_HANDLING_RPM_STEP = 200 };
+int car_handling_curve(const CarHandling *h, int *torque, int max, int *start_rpm);
+/* All the points at once, one step; `count` is what car_handling_curve gave. Each held to 1..CAR_HANDLING_TORQUE_MAX. */
+int car_handling_set_curve(CarHandling *h, const int *torque, int count, char *why, size_t why_cap);
+/* Point by point, the smallest and largest torque of the eight cars of `cd`; how many points have one. */
+int car_handling_curve_range(const char *cd, int *lo, int *hi, int max);
+
 /* The smallest and largest the eight cars of the game's files `cd` show for a setting; 0 for none (percent settings have no range: each car counts from its own). */
 int car_handling_range(const char *cd, int id, double *lo, double *hi);
 

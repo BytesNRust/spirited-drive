@@ -22,6 +22,7 @@ static char root[512], kit[600];
 #define KEEP "# PBS\r\n0x024\tunknown_024\ti32\t9\r\n"
 #define RATIOS "0x068\tgear_ratio\ti32\t-131072\t201195\t196608\t131072\t98304\t81920\t65536\t-5\r\n"
 #define DRIVE "0x2b8\tdrive_ratio\ti32\t256\t260\t270\t280\t285\t-9\r\n"
+#define CURVE "0x0b8\ttorque_curve\ti32\t100\t1200\t120\t1400\t130\t1600\t110\t1800\t7\t9\r\n"
 #define SHIFT "0x288\tshift_rpm\ti32\t11\t12\t13\t7000\t7000\t7000\t7000\t99999999\t-8\t-9\t256\r\n"
 static const char SPECS[] = KEEP
     "0x018\tfront_drive_share\ti32\t0\r\n"
@@ -32,6 +33,9 @@ static const char SPECS[] = KEEP
     "0x058\tgear_limit\ti32\t7\r\n"
     RATIOS SHIFT DRIVE
     "0x0b0\tidle_rpm\ti32\t800\r\n"
+    "0x088\ttorque_points\ti32\t4\r\n"
+    "0x0b4\ttorque_start_rpm\ti32\t1000\r\n"
+    CURVE
     "0x354\tshift_ticks\ti32\t2\r\n"
     "0x358\trpm_fall\ti32\t300\r\n"
     "0x374\tgrip_front\tbytes\t64c8ff00\r\n"
@@ -163,6 +167,57 @@ static void undo_and_reset(void)
     snprintf(kit, sizeof kit, "%s/kit", root);
 }
 
+/* the torque curve: the first word of each pair, the rpm words and whatever is past torque_points kept as they were */
+static void curve(void)
+{
+    char why[300];
+    int t[CAR_HANDLING_CURVE], start = 0;
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK_EQ_INT(car_handling_curve(h, t, CAR_HANDLING_CURVE, &start), 4);
+    CHECK(start == 1000 && t[0] == 100 && t[1] == 120 && t[2] == 130 && t[3] == 110);
+    t[1] = 150, t[3] = 9000;
+    CHECK(car_handling_set_curve(h, t, 4, why, sizeof why));
+    CHECK(has("0x0b8\ttorque_curve\ti32\t100\t1200\t150\t1400\t130\t1600\t2000\t1800\t7\t9\r\n"));   // held to the most
+    CHECK(!car_handling_set_curve(h, t, 3, why, sizeof why) && why[0] != '\0');   // the points' count stays
+    CHECK(car_handling_undo(h) && file_is(SPECS));
+    CHECK(car_handling_redo(h) && has("\t150\t1400\t"));
+
+    static const char OTHER[] = "0x088\ttorque_points\ti32\t2\n0x0b8\ttorque_curve\ti32\t200\t1200\t220\t1400\n";
+    CHECK(car_handling_reset_group(h, CH_GROUP_ENGINE, OTHER, strlen(OTHER), why, sizeof why));
+    CHECK(has("0x0b8\ttorque_curve\ti32\t200\t1200\t220\t1400\t220\t1600\t220\t1800\t7\t9\r\n"));   // a shorter curve goes on flat
+    car_handling_free(h);
+
+    put("0x03c\tpower\ti32\t40000\n");
+    h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL && car_handling_curve(h, t, CAR_HANDLING_CURVE, &start) == 0);
+    car_handling_free(h);
+}
+
+/* past 30 points the curve goes on in pad_1a8, as little-endian bytes (the CD cars have 41..51 points) */
+static void long_curve(void)
+{
+    char why[300], text[4096];
+    int t[CAR_HANDLING_CURVE], start = 0;
+    size_t n = (size_t)snprintf(text, sizeof text, "0x088\ttorque_points\ti32\t32\n0x0b8\ttorque_curve\ti32");
+    for (int i = 0; i < 30; ++i) n += (size_t)snprintf(text + n, sizeof text - n, "\t%d\t%d", 100 + i, 1200 + 200 * i);
+    n += (size_t)snprintf(text + n, sizeof text - n, "\n0x1a8\tpad_1a8\tbytes\t2c010000201c0000" "2d010000e81c0000");   /* 300 at 7200, 301 at 7400 */
+    for (int i = 16; i < 224; ++i) n += (size_t)snprintf(text + n, sizeof text - n, "ab");
+    snprintf(text + n, sizeof text - n, "\n");
+    put(text);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK_EQ_INT(car_handling_curve(h, t, CAR_HANDLING_CURVE, &start), 32);
+    CHECK(t[0] == 100 && t[29] == 129 && t[30] == 300 && t[31] == 301);
+    t[29] = 500, t[31] = 999;
+    CHECK(car_handling_set_curve(h, t, 32, why, sizeof why));
+    CHECK(has("\tpad_1a8\tbytes\t2c010000201c0000e7030000e81c0000abab") && has("\t500\t7000\n"));
+    car_handling_free(h);
+}
+
 /* a file changed by something else (an editor of text, Physics from) is taken as it is: a later change keeps it, and the old steps do not write over it */
 static void changed_outside(void)
 {
@@ -216,6 +271,8 @@ int main(void)
     gears();
     undo_and_reset();
     changed_outside();
+    curve();
+    long_curve();
     range();
     return TEST_REPORT();
 }

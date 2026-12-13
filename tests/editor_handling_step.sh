@@ -16,6 +16,7 @@ specs=$kit/specs/specs.tsv
     printf '0x288\tshift_rpm\ti32\t11\t12\t13\t7000\t7000\t7000\t7000\t99999999\t-8\t-9\t256\n'
     printf '0x2b8\tdrive_ratio\ti32\t256\t260\t270\t280\t285\t-9\n'
     printf '0x0b0\tidle_rpm\ti32\t800\n'
+    printf '0x088\ttorque_points\ti32\t4\n0x0b4\ttorque_start_rpm\ti32\t1000\n0x0b8\ttorque_curve\ti32\t100\t1200\t120\t1400\t130\t1600\t110\t1800\t7\t9\n'
     printf '0x374\tgrip_front\tbytes\t64c8ff00\n0x574\tgrip_rear\tbytes\t0a141e28\n'
 } >"$specs"
 cp "$specs" "$work/specs.orig"
@@ -46,6 +47,16 @@ studio "ui-click:step_Handling,ui-at:handling_power,0.99,undo,redo" || fail "Red
 cp "$work/specs.orig" "$specs"
 studio "ui-click:step_Handling,ui-at:handling_power,0.99,undo,ui-click:step_Card,ui-click:card_Year,ui-text:1995,ui-click:card_Version,redo" || true
 cmp -s "$specs" "$work/specs.orig" || fail "Redo took a change older than the card's last: $(diff "$work/specs.orig" "$specs")"
+
+# the torque curve drawn over with the mouse: a level stroke makes every point the same height; only the torque words change, Undo takes the stroke back whole
+shows handling_curve
+cp "$work/specs.orig" "$specs"
+studio "ui-click:step_Handling,ui-span:handling_curve,0.01,0.99" || fail "the torque curve: $(tail -2 "$work/log")"
+[ "$(rows_changed)" = 1 ] || fail "more than the curve row changed: $(diff "$work/specs.orig" "$specs")"
+awk -F '\t' '$2 == "torque_curve" { exit !($4 == $6 && $6 == $8 && $8 == $10 && $4 > 0 && $5 == 1200 && $7 == 1400 && $9 == 1600 && $11 == 1800 && $12 == 7 && $13 == 9) }' "$specs" || fail "the stroke wrote $(grep torque_curve "$specs")"
+cp "$work/specs.orig" "$specs"
+studio "ui-click:step_Handling,ui-span:handling_curve,0.01,0.99,undo" || fail "Undo of a curve: $(tail -2 "$work/log")"
+cmp -s "$specs" "$work/specs.orig" || fail "Undo did not take the whole stroke back: $(diff "$work/specs.orig" "$specs")"
 
 # each gear's own shift point
 cp "$work/specs.orig" "$specs"

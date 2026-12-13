@@ -392,6 +392,8 @@ typedef struct {
     int handling_noticed;        /* the session's note about the replays was said */
     double handling_range[CH_COUNT][2];   /* the game's eight cars for each setting, where handling_ranged */
     char handling_ranged[CH_COUNT];
+    int handling_curve_lo[CAR_HANDLING_CURVE], handling_curve_hi[CAR_HANDLING_CURVE];   /* the eight cars' torque, point by point: handling_curve_n of them */
+    int handling_curve_n;
     int physics_chosen;          /* the row's car was picked: until then the row says «not set» and Copy... is off (nothing is the car's own value there) */
     WorkspaceList workspace_list;  /* the projects in it, scanned when it is set and when the window starts */
 
