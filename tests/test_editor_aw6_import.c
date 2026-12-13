@@ -89,6 +89,7 @@ static void make_cd(const char *repo)
         snprintf(rel, sizeof rel, "cd/SIMDATA/MISC/%sINFO", ROOTS[i]), puts_to(rel, info);
         snprintf(rel, sizeof rel, "cd/SIMDATA/ETRACKFM/%s_001.FAM", ROOTS[i]), put(rel, fam, fam_len);
         snprintf(rel, sizeof rel, "cd/SIMDATA/GTRACKFM/%s_001.FAM", ROOTS[i]), put(rel, fam, fam_len);
+        if (ROOTS[i][0] == 'A') snprintf(rel, sizeof rel, "cd/SIMDATA/NTRACKFM/%s_T01.FAM", ROOTS[i]), put(rel, fam, fam_len);   /* a dusk for the stages, none for the circuit */
     }
     free(tri);
     free(fam);
@@ -171,6 +172,32 @@ static void in_studio(const char *dir)
     CHECK(!app_new_project(&a, dir), "New refuses its folder");
     CHECK(app_open_any(&a, dir, "no-game", at("player"), NULL) && a.kind == APP_KIND_IMPORT, "opened from the command line: %s", a.status);
     CHECK(!project_duplicate(dir, made, sizeof made, why, sizeof why) && why[0] != '\0', "no copy of it: the piece's files hold its stem");
+
+    /* its name, description and times of day are edited in the Studio and saved */
+    CHECK(app_open_project(&a, dir), "opened again: %s", a.status);
+    CHECK(a.aw6_dusk == 1, "the CD has a dusk for it: %d", a.aw6_dusk);
+    snprintf(a.kit_info.name, sizeof a.kit_info.name, "Pine Run at night");
+    snprintf(a.kit_info.description, sizeof a.kit_info.description, "A note.");
+    snprintf(a.kit_info.times, sizeof a.kit_info.times, "dusk,day");
+    a.aw6_edited = 1;
+    CHECK(app_modified(&a), "something to save");
+    CHECK(app_save(&a) && !app_modified(&a), "saved: %s", a.status);
+    CHECK(strcmp(ini(dir, "name"), "Pine Run at night") == 0 && strcmp(ini(dir, "description"), "A note.") == 0, "project.ini: '%s' '%s'", ini(dir, "name"), ini(dir, "description"));
+    CHECK(strcmp(ini(dir, "times"), "day,dusk") == 0, "the times in their order: '%s'", ini(dir, "times"));
+    CHECK(strcmp(ini(dir, "source"), "aw6") == 0 && strcmp(ini(dir, "stem"), "AW001") == 0, "the rest stays: '%s' '%s'", ini(dir, "source"), ini(dir, "stem"));
+    CHECK(app_open_project(&a, dir) && strcmp(a.kit_info.name, "Pine Run at night") == 0, "read back: '%s'", a.kit_info.name);
+    CHECK(app_build(&a), "built with them: %s", a.status);
+    Aw6Project now;
+    CHECK(aw6_project_open(dir, &now, why, sizeof why) && strcmp(now.card.times, "day,dusk") == 0, "the card: %s", why);
+    /* an edit not saved is saved by Build */
+    snprintf(a.kit_info.name, sizeof a.kit_info.name, "Pine Run");
+    a.aw6_edited = 1;
+    CHECK(app_build(&a) && !app_modified(&a) && strcmp(ini(dir, "name"), "Pine Run") == 0, "Build saves first: %s", a.status);
+    /* what cannot be: nothing is written */
+    static const char *const BAD[][3] = { { "", "", "day" }, { "a\nb", "", "day" }, { "A", "x\ny", "day" }, { "A", "", "" }, { "A", "", "night" }, { "A", "", "noon" } };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; ++i)
+        CHECK(!aw6_project_save(dir, BAD[i][0], BAD[i][1], BAD[i][2], why, sizeof why) && why[0] != '\0', "refused %zu", i);
+    CHECK(strcmp(ini(dir, "name"), "Pine Run") == 0 && strcmp(ini(dir, "times"), "day,dusk") == 0, "unchanged: '%s' '%s'", ini(dir, "name"), ini(dir, "times"));
     app_free(&a);
 }
 
@@ -237,6 +264,8 @@ static void check_circuit(const Aw6Scan *s, const char *cd)
     CHECK(strcmp(ini(dir, "kind"), "circuit") == 0 && strcmp(ini(dir, "segments"), "1") == 0 && strcmp(ini(dir, "laps"), "short") == 0   /* TR3 is one of the CD's short ones */ && ini(dir, "traits_from")[0] == '\0',
           "a circuit: kind '%s' laps '%s'", ini(dir, "kind"), ini(dir, "laps"));
     CHECK(aw6_project_build(dir, zip, sizeof zip, why, sizeof why), "build it: %s", why);
+    CHECK(!aw6_project_save(dir, "Ring", "", "dusk", why, sizeof why) && strstr(why, "dusk art") != NULL, "no dusk without its art: %s", why);
+    CHECK(aw6_project_save(dir, "Ring", "", "day", why, sizeof why), "day alone: %s", why);
 }
 
 static void check_refusals(const Aw6Scan *s, const char *cd)
@@ -268,8 +297,27 @@ static int pick(const char *cd, const char *port, const char *workspace)
     return 0;
 }
 
+/* for editor_import_card.sh: the synthetic disc and CD in `workspace` and its stage imported; prints the project's folder */
+static int make_one(const char *workspace, const char *repo)
+{
+    snprintf(g_root, sizeof g_root, "%s", workspace);
+    make_cd(repo);
+    make_disc();
+    mkdir(at("ws"), 0777);
+    Aw6Scan s;
+    char why[600] = "", dir[700] = "", cd[700];
+    snprintf(cd, sizeof cd, "%s", at("cd"));
+    if (!aw6_scan(at("aw6"), AW6_MANIFEST, AW6_MANIFEST_COUNT, 1, &s, why, sizeof why)) return fprintf(stderr, "scan: %s\n", why), 1;
+    const Aw6Entry *e = entry(&s, "tracks1/t01");
+    if (e == NULL || !import(e, cd, dir, sizeof dir, why, sizeof why)) return fprintf(stderr, "import: %s\n", why), 1;
+    puts(dir);
+    aw6_scan_free(&s);
+    return g_fail != 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 4 && strcmp(argv[1], "--make") == 0) return make_one(argv[2], argv[3]);
     if (argc == 5 && strcmp(argv[1], "--pick") == 0) return pick(argv[2], argv[3], argv[4]);
     const char *tmp = getenv("TMPDIR");
     snprintf(g_root, sizeof g_root, "%s/aw6-import-XXXXXX", tmp != NULL && tmp[0] != '\0' ? tmp : "/tmp");

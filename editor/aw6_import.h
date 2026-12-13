@@ -39,10 +39,15 @@ typedef struct {
     ModInfo card;
     int clamped;
     uint32_t ring_gap_m;
+    int dusk;   /* the piece has dusk art: it may take dawn and dusk */
 } Aw6Project;
 
 /* Reads the project in `dir`; 0 with `why`. Nothing is written. */
 int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap);
+
+/* The card's name and description and the times of day (of dawn, day and dusk; dawn and dusk only where the piece has dusk art) into project.ini, the
+ * other lines kept. 0 with `why`, and nothing written. */
+int aw6_project_save(const char *dir, const char *name, const char *description, const char *times, char *why, size_t why_cap);
 
 /* 1 when `dir` holds an imported project */
 int aw6_project_present(const char *dir);

@@ -153,6 +153,7 @@ typedef struct {
     AppKind kind;                /* what is open: the track fields below are read for APP_KIND_TRACK, `car` for APP_KIND_CAR */
     CarProject car;              /* the car project, when kind is APP_KIND_CAR */
     ModInfo kit_info;            /* the card of the whole track, when kind is APP_KIND_KIT or APP_KIND_IMPORT */
+    int aw6_dusk, aw6_edited;   /* dawn and dusk may be picked; the card or times were changed and not saved */
     int aw6_clamped;             /* when kind is APP_KIND_IMPORT: what the conversion changed (aw6_import.h) */
     unsigned aw6_ring_gap_m;
     char kit_error[APP_MSG];     /* why the last whole clone was not made */
@@ -702,6 +703,7 @@ int app_kit_into(App *a, const char *dir);
 /* An imported track (aw6_import.h): opened to look at, built, driven and installed; its road is not edited. */
 int app_import_into(App *a, const char *dir);
 int app_import_build(App *a);
+int app_import_save(App *a);   /* the card and times as the panel shows them, into project.ini */
 /* builds the open kit's package */
 int app_kit_build(App *a);
 /* The pictures of the open whole track. show: scans bank `part` of stage `stage` (once, until another is shown or one is put back); 0 with the reason in the status.

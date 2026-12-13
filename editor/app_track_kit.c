@@ -74,14 +74,28 @@ int app_import_into(App *a, const char *dir)
     a->kind = APP_KIND_IMPORT;
     a->kit_info = p.card;
     a->aw6_clamped = p.clamped, a->aw6_ring_gap_m = p.ring_gap_m;
+    a->aw6_dusk = p.dusk, a->aw6_edited = 0;
     app_keep_built_zip(a, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "opened: an imported track; Drive builds it first");
+    return 1;
+}
+
+int app_import_save(App *a)
+{
+    char why[APP_MSG] = "";
+    if (!aw6_project_save(a->dir, a->kit_info.name, a->kit_info.description, a->kit_info.times, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "not saved: %s", why);
+        return 0;
+    }
+    a->aw6_edited = 0;
+    snprintf(a->status, sizeof a->status, "saved");
     return 1;
 }
 
 int app_import_build(App *a)
 {
     char why[APP_MSG] = "", zip[APP_PATH];
+    if (a->aw6_edited && !app_import_save(a)) return 0;   /* the package holds the card as the panel shows it */
     if (!aw6_project_build(a->dir, zip, sizeof zip, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "build refused: %s", why);
         return 0;
