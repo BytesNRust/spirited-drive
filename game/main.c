@@ -318,15 +318,36 @@ static int resolve_car(Options *opt)
     return 0;
 }
 
+/* NAME written as the CD names a track: al, cl or cy with its segment's digit or without, or tr1..tr7, then the variants' m and r */
+static int is_cd_track_name(const char *name)
+{
+    char low[8];
+    const size_t n = strlen(name);
+    if (n < 2 || n >= sizeof low) return 0;
+    for (size_t i = 0; i <= n; i++) low[i] = (char)tolower((unsigned char)name[i]);
+    const char *rest = low + 2;
+    if (strncmp(low, "tr", 2) == 0) {
+        if (*rest < '1' || *rest > '7') return 0;
+        rest++;
+    } else {
+        if (strncmp(low, "al", 2) != 0 && strncmp(low, "cl", 2) != 0 && strncmp(low, "cy", 2) != 0) return 0;
+        if (*rest >= '1' && *rest <= '3') rest++;
+    }
+    if (*rest == 'm') rest++;
+    if (*rest == 'r') rest++;
+    return *rest == '\0';
+}
+
 /* port (dep59 step 5): --drive NAME as one of the CD's tracks (its root, with its variants), as before, or the id of an added track of the mods
  * in effect (track_pieces.h), which is read from the registry and found by id. Its menu number in `track`; 0 with a fatal message when it is
  * neither. */
 static int resolve_drive_track(const char *name, int *track)
 {
-    *track = race_sim_track_index(name);
-    if (*track >= 0) return 1;
+    *track = race_sim_track_index(name);   /* reads the first letters only: "alpine-pass" is its AL */
+    if (*track >= 0 && is_cd_track_name(name)) return 1;
     track_pieces_follow();
-    *track = track_registry_find(name);
+    const int added = track_registry_find(name);
+    if (added >= 0) *track = added;
     if (*track < 0) {
         port_fatal("--drive: no track %s\n", name);
         return 0;
