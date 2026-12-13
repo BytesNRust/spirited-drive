@@ -36,6 +36,10 @@ static void folder_name(const char *dir, char *out, size_t cap)
 static void drop_road(App *a)
 {
     free(a->tmask_rgba);
+    kit_art_free(&a->kart.art);
+    free(a->kart.rgba);
+    a->kart.rgba = NULL;
+    a->kart.scanned = 0;
     free(a->nodes);
     free(a->flags);
     free(a->node_class);

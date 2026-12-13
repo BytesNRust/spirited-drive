@@ -348,9 +348,9 @@ int mode_panels(const App *a, const char *out[], int cap)
         return cap < n ? cap : n;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_PROBLEMS, PANEL_LOG };
-        for (int i = 0; i < 3 && i < cap; ++i) out[i] = kit[i];
-        return cap < 3 ? cap : 3;
+        const char *const kit[] = { PANEL_KIT, PANEL_KIT_ART, PANEL_PROBLEMS, PANEL_LOG };
+        for (int i = 0; i < 4 && i < cap; ++i) out[i] = kit[i];
+        return cap < 4 ? cap : 4;
     }
     if (a->kind != APP_KIND_CAR) return 0;
     const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
@@ -517,6 +517,25 @@ static ImTextureID track_mask_texture(SDL_Renderer *ren, const App *a)
         tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a->tmask_w, a->tmask_h);
         if (tex != nullptr) SDL_UpdateTexture(tex, nullptr, a->tmask_rgba, a->tmask_w * 4);
         serial = a->tmask_serial;
+    }
+    return reinterpret_cast<ImTextureID>(tex);
+}
+
+// a whole track's picked picture as a texture: made again when another is picked (a->kart.serial)
+static ImTextureID kit_art_texture(SDL_Renderer *ren, const App *a)
+{
+    static SDL_Texture *tex = nullptr;
+    static unsigned serial = 0;
+    if (a->kart.rgba == nullptr) {
+        if (tex != nullptr) SDL_DestroyTexture(tex), tex = nullptr;
+        serial = 0;
+        return 0;
+    }
+    if (tex == nullptr || serial != a->kart.serial) {
+        if (tex != nullptr) SDL_DestroyTexture(tex);
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, a->kart.w, a->kart.h);
+        if (tex != nullptr) SDL_UpdateTexture(tex, nullptr, a->kart.rgba, a->kart.w * 4), SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+        serial = a->kart.serial;
     }
     return reinterpret_cast<ImTextureID>(tex);
 }
@@ -719,6 +738,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (reset || dock_is_empty(dock)) kit_layout(dock);
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
+        if (panel_open(PANEL_KIT_ART)) kit_art_panel(a, kit_art_texture(ren, a));
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own

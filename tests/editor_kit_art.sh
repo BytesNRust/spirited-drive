@@ -1,0 +1,37 @@
+#!/bin/sh
+# The pictures of a whole track, with no CD (tests/track_kit_fixture.sh): editor/kit_art.h against a kit, then the window as the author
+# uses it, headless: the Look step lists the pictures, a painted one is marked, Open asks for its file, Revert puts it back.
+# usage: editor_kit_art.sh EDITOR STUDIO TEST_PROGRAM
+set -u
+editor=$1
+studio=$2
+unit=$3
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/tmp" && export TMPDIR="$work/tmp/"
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+. "$(dirname "$0")/track_kit_fixture.sh"
+
+kit="$work/ws/tracks/my-road"
+mkdir -p "$work/ws/tracks"
+"$studio" track kit --data "$data" --port-data "$port" --from CL --id my-road --stem MYROAD --name "My Road" --out "$kit" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit 1; }
+
+"$unit" "$kit" || fail "kit_art against the kit"
+
+run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+picture=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
+[ -n "$picture" ] || fail "the fixture kit has no picture"
+file="$kit/stage1/art/day-english/$picture"
+cp "$file" "$work/made.png"
+
+run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "the Look step: $(tail -5 "$work/log")"
+grep -q "^open file: .*/stage1/art/day-english/$picture\$" "$work/log" || fail "Open asked for no file: $(grep -i open "$work/log")"
+
+echo painted >>"$file"
+run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-rect:kit_art_changed,ui-click:kit_art_revert,patience:10" || fail "Revert: $(tail -5 "$work/log")"
+cmp -s "$file" "$work/made.png" || fail "Revert did not put the picture back"
+
+[ "$failures" = 0 ] || exit 1
+echo ok

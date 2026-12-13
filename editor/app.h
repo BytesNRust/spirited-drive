@@ -11,6 +11,7 @@
 #include "provenance.h"
 #include "psd_stale.h"
 #include "original_track.h"
+#include "kit_art.h"
 #include "track_masks.h"
 #include "night_view.h"
 #include "car_export.h"
@@ -168,6 +169,14 @@ typedef struct {
     int data_dir_ok;             /* data_dir is a folder that exists (checked when it is set, not every frame) */
     char art_dir[APP_PATH];      /* the owner's track mask PSDs, <TRACK>/<name>.psd (--art-dir, else art/tnfs-masks/tracks beside the source tree); "" for none */
     char original_dir[APP_PATH]; /* the original track's folder the Track light window is on (<workspace>/tracks/<STEM>); "" for the plain window of a light folder */
+    struct {                     /* the pictures of a whole track (kit_art.h): the bank on screen, scanned when it is picked, and the picked picture */
+        int scanned, stage, part, sel;
+        KitArt art;
+        uint8_t *rgba;           /* the picked picture, w x h; NULL for none */
+        int w, h;
+        unsigned serial;         /* one more for each new picture, so that the window makes its texture again */
+    } kart;
+    char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
     int tmask_masked_only;       /* the Masks table hides the textures that have no mask (its «With mask only» switch; 0 lists every texture) */
@@ -663,6 +672,12 @@ int app_new_track_kit(App *a, const char *from, const char *name, const char *id
 int app_kit_into(App *a, const char *dir);
 /* builds the open kit's package */
 int app_kit_build(App *a);
+/* The pictures of the open whole track. show: scans bank `part` of stage `stage` (once, until another is shown or one is put back); 0 with the reason in the status.
+ * pick: decodes picture `i` of it. revert: the picked one as the kit was made. open: asks main.c to open its file (a->open_file). */
+int app_kit_art_show(App *a, int stage, int part);
+int app_kit_art_pick(App *a, int i);
+int app_kit_art_revert(App *a);
+int app_kit_art_open(App *a);
 /* Physics from (dep102; app_physics.c): the physics of `word`'s car (car_physics_words) copied into the open car kit's specs/specs.tsv and specs/pdn.tsv, as car_physics_from does. Refused
  * in the status, and nothing written, when the open car is not a kit in the current layout, is one of the game's own, or the files are not there. 1 when copied (the status says how many rows). Build makes the car with them. */
 int app_physics_from(App *a, const char *word);

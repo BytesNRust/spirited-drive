@@ -1,0 +1,49 @@
+/* The pictures of a track kit (formats/track_kit_paths.h): the PNGs of one art bank of one stage, which of them differ from the track the
+ * kit was made from (base/<n>/), and putting one back. A picture is named by its path below the bank's folder. Reads and writes the kit
+ * only. */
+#ifndef TNFS_EDITOR_KIT_ART_H
+#define TNFS_EDITOR_KIT_ART_H
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { KIT_ART_NAME = 96, KIT_ART_BANKS = 8 };
+
+typedef struct {
+    char name[KIT_ART_NAME];
+    int changed;   /* its file is not the one the kit was made with (or is gone) */
+} KitPicture;
+
+typedef struct {
+    KitPicture *item;   /* by name */
+    int count, changed;
+} KitArt;
+
+/* The kit's stages: 1.. of them have a road. */
+int kit_art_stages(const char *kit);
+
+/* The banks stage `stage` (from 1) has, as indices of TRACK_KIT_PARTS, into `parts`; returns how many. */
+int kit_art_banks(const char *kit, int stage, int *parts, int cap);
+
+/* "Day (English)" and so on; "" for a part that is no art bank. */
+const char *kit_art_bank_name(int part);
+
+/* The pictures of bank `part` of stage `stage`. 0 with `why` filled, and `out` empty, on failure. */
+int kit_art_scan(const char *kit, int stage, int part, KitArt *out, char *why, size_t why_cap);
+
+/* The file of the picture `name`. 0 when it does not fit or `name` leaves the bank's folder. */
+int kit_art_path(const char *kit, int stage, int part, const char *name, char *out, size_t cap);
+
+/* Writes the picture `name` as the kit was made. 0 with `why` filled on failure. */
+int kit_art_revert(const char *kit, int stage, int part, const char *name, char *why, size_t why_cap);
+
+void kit_art_free(KitArt *art);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -42,6 +42,8 @@ void light_compare_panel(App *a, const ImTextureID photos[LIGHT_COMPARE_SLOTS]);
 void light_photo_panel(App *a, ImTextureID photo);
 // an original track's masks (track_masks_panel.cpp): the rows and the picked mask over its texture (a texture of a->tmask_rgba, 0 for none)
 extern const char *const PANEL_TRACK_MASKS;
+extern const char *const PANEL_KIT_ART;
+void kit_art_panel(App *a, ImTextureID picture);   // a whole track's pictures (kit_art_panel.cpp)
 extern const char *const PANEL_KIT;
 void track_masks_panel(App *a, ImTextureID picture);
 void light_shortcuts(App *a);   // Cmd+S saves the light file
