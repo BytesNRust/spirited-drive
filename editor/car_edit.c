@@ -257,6 +257,8 @@ int car_edit_undo(CarEdit *e)
     return 1;
 }
 
+void car_edit_drop_redo(CarEdit *e) { e->redo_count = 0; }
+
 int car_edit_redo(CarEdit *e)
 {
     if (e->redo_count == 0) return 0;

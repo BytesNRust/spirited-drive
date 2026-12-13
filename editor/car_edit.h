@@ -74,6 +74,7 @@ int car_edit_paint_rgb(CarEdit *e, int index, const uint8_t rgb[3]);
 
 int car_edit_undo(CarEdit *e);
 int car_edit_redo(CarEdit *e);
+void car_edit_drop_redo(CarEdit *e);
 int car_edit_can_undo(const CarEdit *e);
 int car_edit_can_redo(const CarEdit *e);
 /* the number (edit_seq.h) of the step Undo (Redo) would take, 0 for none */

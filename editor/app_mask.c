@@ -195,6 +195,15 @@ static unsigned long handling_redo(const App *a)
     return s > card_undo(a) && s > a->model_import_seq ? s : 0;
 }
 
+/* Undo goes newest first, so a change waiting to be redone is newer than the one undone now. An older one was undone before this one was made (a new change on the other
+ * history): its Redo is gone, or it would come back once this one is undone */
+static void drop_stale_redo(App *a, unsigned long undoing)
+{
+    const unsigned long card = car_edit_redo_seq(&a->edit), handling = a->handling != NULL ? car_handling_redo_seq(a->handling) : 0;
+    if (card != 0 && card < undoing) car_edit_drop_redo(&a->edit);
+    if (handling != 0 && handling < undoing) car_handling_drop_redo(a->handling);
+}
+
 int app_can_undo(const App *a)
 {
     if (a->kind == APP_KIND_TRACK) return track_undo_can_undo(&a->track_undo, &a->project, &a->trace);
@@ -210,7 +219,8 @@ int app_can_redo(const App *a)
 int app_undo(App *a)
 {
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 0);
-    const unsigned long card = card_undo(a), handling = handling_undo(a);
+    const unsigned long card = card_undo(a), handling = handling_undo(a), newest = card > handling ? card : handling;
+    drop_stale_redo(a, a->model_import_seq > newest ? a->model_import_seq : newest);
     if (a->model_import_seq > card && a->model_import_seq > handling) return app_model_import_undo(a);   /* an imported model, newer than the last change of the card and the handling */
     return handling > card ? car_handling_undo(a->handling) : car_edit_undo(&a->edit);
 }
