@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "formats/chunk.h"
 #include "formats/fsh.h"
@@ -22,6 +23,8 @@ struct TrackTexSet {
 
 static uint8_t *slurp(const char *path, size_t *size)
 {
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return NULL;   /* Linux opens a folder too, and ftell says LONG_MAX */
     FILE *f = fopen(path, "rb");
     if (f == NULL) return NULL;
     fseek(f, 0, SEEK_END);

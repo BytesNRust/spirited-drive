@@ -210,6 +210,14 @@ static void test_app(const char *generic)
     CHECK(t.scenery_count == 1);
     CHECK(build_project("scenery-app", &p, &t, zip, sizeof zip, why, sizeof why));
     release(&t);
+
+    /* a build with no art: the project's folder is never tried as the art file */
+    CHECK(app_open(a, "scenery-app", "./tnfs", "", generic));
+    a->project.art[0] = '\0';
+    a->scenery_art_path[0] = '\0';
+    CHECK(track_tex_open_fam("scenery-app", why, sizeof why) == NULL);   /* a folder is no art file */
+    CHECK_EQ_INT(app_scenery_pictures(a), 0);
+    CHECK(app_scenery_art(a) == NULL && a->scenery_art_path[0] == '\0');
     app_free(a);
     free(a);
 }
