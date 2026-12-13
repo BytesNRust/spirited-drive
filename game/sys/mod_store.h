@@ -65,6 +65,9 @@ typedef struct {
 /* the folders of mods/ that mod_store_list leaves out (no card, one that does not read, such as a newer format, or one of another id), by id;
  * how many (at most `cap`) */
 int mod_store_unreadable(ModStoreBroken *out, int cap);
+/* moves one of those out of mods/ to mods_unreadable/, whole (nothing is deleted); where to in `to`. 0 with the reason in `why`, a folder
+ * that reads among them */
+int mod_store_set_aside(const char *id, char *to, size_t to_cap, char *why, size_t why_cap);
 /* port (dep59 step 4b): the mods not installed that still have a backup (the CONTENT screen's "(removed)", which Previous version brings
  * back): each with its newest backup's card and how many backups it has, by id; how many (at most `cap`) */
 int mod_store_removed(ModStoreEntry *out, int cap);

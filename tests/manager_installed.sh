@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager's Installed page, headless: a zip dropped on the window is installed (and the page comes up), the rows say the version, the editions that use the
 # mod and its backups, Remove asks first, Previous version brings the last backup back (of a removed mod too), a bad zip is named and says why, and a folder
-# the game cannot read is shown.
+# the game cannot read is shown and can be moved aside.
 # An update that changes how a track races says its records start anew (needs the CD's files in <repo>/original; left out without them).
 # usage: manager_installed.sh <tnfs-launcher> <repo>
 set -eu
@@ -97,6 +97,14 @@ printf 'id=later\nname=Later\nversion=1\nformat=9\n' > "$player/mods/later/mod.i
 run
 rows_are "later||unreadable|used=0|backups=0 twk|0.1|ok|used=1|backups=1 cdmod|1|removed|used=0|backups=1 "
 grep -q '^why: later: .*format 9' "$work/out" || fail "the folder that cannot be read has no reason"
+
+# Remove works on it too: it is asked first, and the folder is moved aside, not deleted
+run remove_later remove_no
+[ -f "$player/mods/later/mod.ini" ] || fail "Keep it moved the folder"
+run remove_later remove_yes
+has "install: Moved later to mods_unreadable/later in the player folder."
+rows_are "twk|0.1|ok|used=1|backups=1 cdmod|1|removed|used=0|backups=1 "
+[ -f "$player/mods_unreadable/later/mod.ini" ] && [ ! -e "$player/mods/later" ] || fail "the folder was not moved aside"
 
 # a track piece made of the CD's CY1 under its own stem: <file> <version> <card lines>
 piece_of() {

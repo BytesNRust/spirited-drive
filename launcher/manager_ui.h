@@ -40,6 +40,7 @@ typedef struct {
     int pick_asked;                     /* Install's button; the program opens the system's file dialog */
     char zip[INSTALL_PATH_MAX];         /* a zip to install: dropped on the window or picked; "" when none */
     char remove_id[MOD_INI_ID_MAX + 1]; /* the mod Remove was confirmed for, "" when none */
+    char aside_id[MOD_INI_ID_MAX + 1];  /* the folder that cannot be read whose Remove was confirmed */
     char previous_id[MOD_INI_ID_MAX + 1]; /* the one Previous version was asked for */
     char installed_message[INSTALL_MESSAGE_MAX]; /* what the last of these did, or why not */
     char fresh_id[MOD_INI_ID_MAX + 1];  /* the mod just installed, offered to an edition while none uses it; "" when none */

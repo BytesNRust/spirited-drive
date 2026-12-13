@@ -507,6 +507,22 @@ int mod_store_unreadable(ModStoreBroken *out, int cap)
     return n;
 }
 
+int mod_store_set_aside(const char *id, char *to, size_t to_cap, char *why, size_t why_cap)
+{
+    if (!mod_ini_id_ok(id)) return refuse(why, why_cap, "\"%.40s\" is not a mod's id", id);
+    char from[REL_MAX], target[REL_MAX], reason[160];
+    snprintf(from, sizeof from, "mods/%s", id);
+    if (!platform_user_is_dir(from) || !unreadable(from, id, reason, sizeof reason))
+        return refuse(why, why_cap, "%s is not a mod folder that cannot be read", from);
+    snprintf(target, sizeof target, "mods_unreadable/%s", id);
+    for (int n = 2; n < 100 && platform_user_exists(target); n++) snprintf(target, sizeof target, "mods_unreadable/%s-%d", id, n);
+    if (!platform_user_mkdirs("mods_unreadable") || !platform_user_rename(from, target)) return refuse(why, why_cap, "%s cannot be moved to %s", from, target);
+    folders_follow();
+    port_log("mods: %s set aside in %s\n", id, target);
+    snprintf(to, to_cap, "%s", target);
+    return 1;
+}
+
 int mod_store_removed(ModStoreEntry *out, int cap)
 {
     int backups = 0, n = 0;

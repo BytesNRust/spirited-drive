@@ -417,6 +417,25 @@ static void test_the_unreadable_are_said(void)
     CHECK_EQ_INT(mod_store_unreadable(b, 1), 1);
 }
 
+/* Remove of a folder that does not read moves it out of mods/, whole, and into no backup (a backup with no card would hide the older ones) */
+static void test_an_unreadable_folder_is_set_aside(void)
+{
+    fresh();
+    CHECK(mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B one\n"), &got, old, sizeof old, why, sizeof why));
+    write_at("mods/newer/mod.ini", "id=newer\nname=Newer\nversion=1\nformat=9\n");
+    char to[200] = "";
+    CHECK(mod_store_set_aside("newer", to, sizeof to, why, sizeof why));
+    CHECK(strcmp(to, "mods_unreadable/newer") == 0 && exists("mods_unreadable/newer/mod.ini") && !exists("mods/newer"));
+    CHECK_EQ_INT(backups_of("newer"), 0);
+    write_at("mods/newer/readme.txt", "again, no card\n");   /* a second one of that name keeps the first */
+    CHECK(mod_store_set_aside("newer", to, sizeof to, why, sizeof why));
+    CHECK(strcmp(to, "mods_unreadable/newer-2") == 0 && exists("mods_unreadable/newer/mod.ini") && exists("mods_unreadable/newer-2/readme.txt"));
+    CHECK(!mod_store_set_aside("twk", to, sizeof to, why, sizeof why));   /* one that reads is Remove's business */
+    CHECK(exists("mods/twk/mod.ini"));
+    CHECK(!mod_store_set_aside("gone", to, sizeof to, why, sizeof why));
+    CHECK(!mod_store_set_aside("../x", to, sizeof to, why, sizeof why));
+}
+
 /* a format 2 mod: the file its files.ini names is not in the zip, the player's CD gives it */
 static void test_a_format_2_mod_takes_its_files_from_the_cd(void)
 {
@@ -503,6 +522,7 @@ int main(int argc, char **argv)
     test_a_track_named_in_tracks_is_on();
     test_the_tree_changes_only_mods();
     test_the_unreadable_are_said();
+    test_an_unreadable_folder_is_set_aside();
     mod_set_stop();
     test_rmtree(base);
     test_long_paths();
