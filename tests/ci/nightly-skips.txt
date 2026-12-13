@@ -13,6 +13,7 @@ linux-checks editor_catalogue_window
 linux-checks editor_clone
 linux-checks editor_clone_circuit
 linux-checks editor_library_open_retouch
+linux-checks editor_kit_folders
 linux-checks editor_light_photo_day
 linux-checks editor_model_import_window
 linux-checks editor_model_textures_window
@@ -29,6 +30,7 @@ macos-checks editor_catalogue_window
 macos-checks editor_clone
 macos-checks editor_clone_circuit
 macos-checks editor_library_open_retouch
+macos-checks editor_kit_folders
 macos-checks editor_light_photo_day
 macos-checks editor_model_import_window
 macos-checks editor_model_textures_window
