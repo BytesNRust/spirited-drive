@@ -682,6 +682,7 @@ int app_kit_build(App *a);
  * pick: decodes picture `i` of it. revert: the picked one as the kit was made. open: asks main.c to open its file (a->open_file). */
 int app_kit_art_show(App *a, int stage, int part);
 int app_kit_art_pick(App *a, int i);
+void app_kit_art_reread(App *a);   /* reads the bank on show again and picks the same picture */
 int app_kit_art_revert(App *a);
 int app_kit_art_open(App *a);
 /* Physics from (dep102; app_physics.c): the physics of `word`'s car (car_physics_words) copied into the open car kit's specs/specs.tsv and specs/pdn.tsv, as car_physics_from does. Refused

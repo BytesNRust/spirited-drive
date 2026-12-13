@@ -24,6 +24,9 @@ void pickers(App *a, int *stage, int *part)
         for (int n = 1; n <= stages; ++n) {
             snprintf(label, sizeof label, "Stage %d", n);
             if (ImGui::Selectable(label, n == *stage)) *stage = n;
+            char probe[32];
+            snprintf(probe, sizeof probe, "kit_art_stage_%d", n);
+            ui_probe(probe);
         }
         ImGui::EndCombo();
     }
@@ -95,7 +98,7 @@ void kit_art_panel(App *a, ImTextureID picture)
         pickers(a, &stage, &part);
         app_kit_art_show(a, stage, part);
         ImGui::SameLine();
-        if (ImGui::Button("Read again")) a->kart.scanned = 0;
+        if (ImGui::Button("Read again")) app_kit_art_reread(a);
         ui_probe("kit_art_reload");
         ImGui::SameLine();
         ImGui::Text("%d changed", a->kart.art.changed);

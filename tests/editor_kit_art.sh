@@ -33,5 +33,11 @@ echo painted >>"$file"
 run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-rect:kit_art_changed,ui-click:kit_art_revert,patience:10" || fail "Revert: $(tail -5 "$work/log")"
 cmp -s "$file" "$work/made.png" || fail "Revert did not put the picture back"
 
+# Read again keeps the place: the stage, the bank and the picture picked (the second picture of stage 2, then the file is asked for again)
+second=$(cd "$kit/stage2/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | sed -n 2p)
+[ -n "$second" ] || fail "the fixture kit has one picture only"
+run "ui-click:step_Look,patience:10,ui-click:kit_art_stage,patience:5,ui-click:kit_art_stage_2,patience:5,ui-click:kit_art_picture_1,patience:5,ui-click:kit_art_reload,patience:10,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "Read again: $(tail -5 "$work/log")"
+grep -q "^open file: .*/stage2/art/day-english/$second\$" "$work/log" || fail "Read again lost the place: $(grep -i 'open file' "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
