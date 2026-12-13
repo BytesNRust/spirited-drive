@@ -143,6 +143,9 @@ void draw_road(const Canvas &c, const App &a, const uint8_t *classes)
         for (int i = 1; i < a.trace.count; ++i)
             c.list->AddLine(to_screen(c, v, a.trace.points[i - 1].x, a.trace.points[i - 1].z),
                             to_screen(c, v, a.trace.points[i].x, a.trace.points[i].z), BAD, 2);
+        if (a.trace.closed && a.trace.count > 2)   // the loop's way back
+            c.list->AddLine(to_screen(c, v, a.trace.points[a.trace.count - 1].x, a.trace.points[a.trace.count - 1].z),
+                            to_screen(c, v, a.trace.points[0].x, a.trace.points[0].z), BAD, 2);
         return;
     }
     draw_tarmac(c, a);
@@ -233,7 +236,7 @@ void drag_readout(const App &a, int i)
         if (r.radius_m > 0) ImGui::Text("turn %s, radius %.0f m", turn, r.radius_m);
         else ImGui::Text("turn %s", turn);
     }
-    if (i == a.trace.count - 1 && a.trace.count >= 3) {
+    if (!a.trace.closed && i == a.trace.count - 1 && a.trace.count >= 3) {
         char gap[160];
         pts_end_gap_text(pts_end_gap(a.trace.points, a.trace.count), a.road_made ? a.node_count : 0, gap, sizeof gap);
         ImGui::TextUnformatted(gap);

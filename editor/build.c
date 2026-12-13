@@ -64,20 +64,21 @@ static int write_file(const char *path, const uint8_t *data, size_t size)
 }
 
 /* the road's nodes, refused while one breaks a limit: the nodes are malloc'd into *nodes (count in *count) */
-/* the generator's own refusal of the nodes (track_generate_check_turned on the generic template) */
-static int generator_takes(const TrackGenNode *nodes, int count, char *why, size_t why_cap)
+/* the generator's own refusal of the nodes (track_generate_check_turned, or _ring for a circuit, on the generic template) */
+static int generator_takes(const TrackGenNode *nodes, int count, int circuit, char *why, size_t why_cap)
 {
     ExchangeError err;
     memset(&err, 0, sizeof err);
     uint8_t *tmpl = NULL;
     size_t tmpl_len = 0;
-    const int ok = track_template_generic(&tmpl, &tmpl_len, &err) && track_generate_check_turned(nodes, count, tmpl, tmpl_len, &err);
+    const int ok = track_template_generic(&tmpl, &tmpl_len, &err) &&
+                   (circuit ? track_generate_check_ring : track_generate_check_turned)(nodes, count, tmpl, tmpl_len, &err);
     if (!ok) snprintf(why, why_cap, "%s", err.message);
     free(tmpl);
     return ok;
 }
 
-int build_road_check(const TrackGenNode *nodes, int count, char *why, size_t why_cap)
+int build_road_check(const TrackGenNode *nodes, int count, int circuit, char *why, size_t why_cap)
 {
     TraceFlags *flags = calloc((size_t)count, sizeof *flags);
     if (flags == NULL) {
@@ -105,7 +106,7 @@ int build_road_check(const TrackGenNode *nodes, int count, char *why, size_t why
         }
     }
     free(flags);
-    return ok && generator_takes(nodes, count, why, why_cap);
+    return ok && generator_takes(nodes, count, circuit, why, why_cap);
 }
 
 /* the road's nodes, refused while one breaks a limit: the nodes are malloc'd into *nodes (count in *count) */
@@ -117,18 +118,18 @@ static int road_nodes(const Trace *t, TrackGenNode **nodes, int *count, char *wh
         snprintf(why, why_cap, "width %g is outside %d..%d", t->width, PROJECT_WIDTH_MIN, PROJECT_WIDTH_MAX);
         return 0;
     }
-    if (!track_trace_nodes_keyed(t->points, t->count, t->width, t->keys, t->key_count, nodes, count, &err)) {
+    if (!(t->closed ? track_trace_ring_nodes_keyed : track_trace_nodes_keyed)(t->points, t->count, t->width, t->keys, t->key_count, nodes, count, &err)) {
         snprintf(why, why_cap, "%s", err.message);
         return 0;
     }
-    if (build_road_check(*nodes, *count, why, why_cap)) return 1;
+    if (build_road_check(*nodes, *count, t->closed, why, why_cap)) return 1;
     free(*nodes);
     *nodes = NULL;
     return 0;
 }
 
 /* the card of the piece, its keys the generator writes and the author line; 1 with `info` parsed */
-int build_card(const Project *p, double length_m, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap)
+int build_card(const Project *p, double length_m, int circuit, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap)
 {
     char head[MOD_INI_MAX_SIZE], texts[MOD_INI_MAX_SIZE];
     const char *name = p->name[0] != '\0' ? p->name : p->id;
@@ -142,9 +143,11 @@ int build_card(const Project *p, double length_m, uint8_t *text, size_t cap, siz
     if (p->length[0] != '\0') snprintf(length, sizeof length, "%s", p->length);
     else if (length_m > 0) snprintf(length, sizeof length, "%.1f km", length_m / 1000);
     else length[0] = '\0';
-    const int head_len = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=stage\nsegments=1\nroad=%s\nedge=%s\n%s%s%s%s%s%s%s%s%s",
-                 p->id, name, p->stem, p->road[0] != '\0' ? p->road : "asphalt", p->edge[0] != '\0' ? p->edge : "grass",
-                 p->traits_from[0] != '\0' ? "traits_from=" : "", p->traits_from, p->traits_from[0] != '\0' ? "\n" : "",
+    const int head_len = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=1\nroad=%s\nedge=%s\n%s%s%s%s%s%s%s%s%s%s%s%s",
+                 p->id, name, p->stem, circuit ? "circuit" : "stage", p->road[0] != '\0' ? p->road : "asphalt", p->edge[0] != '\0' ? p->edge : "grass",
+                 circuit ? "laps=" : "", circuit ? (p->laps[0] != '\0' ? p->laps : "long") : "", circuit ? "\n" : "",
+                 /* a circuit races as no track of the CD's: its card has no traits_from */
+                 !circuit && p->traits_from[0] != '\0' ? "traits_from=" : "", !circuit ? p->traits_from : "", !circuit && p->traits_from[0] != '\0' ? "\n" : "",
                  p->times[0] != '\0' ? "times=" : "", p->times, p->times[0] != '\0' ? "\n" : "",
                  length[0] != '\0' ? "length=" : "", length, length[0] != '\0' ? "\n" : "");
     if (head_len < 0 || head_len >= (int)sizeof head ||
@@ -306,9 +309,18 @@ int build_project(const char *dir, const Project *p, const Trace *t, char *zip, 
     int ok = track_template_generic(&tmpl, &tmpl_len, &err);
     uint8_t *tri = NULL;
     size_t tri_len = 0;
-    if (ok) ok = track_generate_nodes_turned(nodes, count, tmpl, tmpl_len, &tri, &tri_len, &err);
+    if (ok) ok = (t->closed ? track_generate_ring_turned : track_generate_nodes_turned)(nodes, count, tmpl, tmpl_len, &tri, &tri_len, &err);
     if (!ok) snprintf(why, why_cap, "%s", err.message);
     free(tmpl);
+    double length = track_trace_length(t->points, t->count);
+    if (t->closed) {   /* the loop, the way back to point 0 with it */
+        double *dist = calloc((size_t)count, sizeof *dist);
+        if (dist != NULL) {
+            track_trace_distances(nodes, count, dist);
+            length = dist[count - 1];
+            free(dist);
+        }
+    }
     free(nodes);
     if (ok) ok = place_scenery(p, dir, t, tri, tri_len, why, why_cap);
     FileSet set;
@@ -319,7 +331,7 @@ int build_project(const char *dir, const Project *p, const Trace *t, char *zip, 
     uint8_t card[MOD_INI_MAX_SIZE];
     size_t card_len = 0;
     ModInfo info;
-    if (ok) ok = build_card(p, track_trace_length(t->points, t->count), card, sizeof card, &card_len, &info, why, why_cap);
+    if (ok) ok = build_card(p, length, t->closed, card, sizeof card, &card_len, &info, why, why_cap);
     if (ok) {
         Report report;
         report_init(&report);

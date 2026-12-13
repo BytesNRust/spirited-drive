@@ -174,6 +174,12 @@ void points_panel(App *a)
         const int picked = app_sel_count(a);
         if (picked > 1) ImGui::TextDisabled("%d points, %d selected", a->trace.count, picked);
         else ImGui::TextDisabled("%d points", a->trace.count);
+        ImGui::SameLine();
+        bool circuit = a->trace.closed != 0;
+        if (ImGui::Checkbox("Circuit", &circuit)) a->trace.closed = circuit ? 1 : 0, a->dirty = 1;
+        ui_probe("circuit_toggle");
+        ImGui::SameLine();
+        help_marker("The road closes into a loop, the last point joined to the first, and is raced over laps. Off: a stage from the first point to the last.");
         if (picked > 1) rotate_row(a), group_row(a);
         // the table takes the rest of the panel, but never fewer than POINTS_MIN_ROWS rows
         const ImGuiStyle &st = ImGui::GetStyle();
@@ -475,7 +481,7 @@ void node_panel(App *a)
                 ImGui::PopStyleColor();
             }
         }
-        if (app_sel_count(a) == 1 && a->selected == a->trace.count - 1 && a->trace.count >= 3) {   // the last point: how far the end is from the start
+        if (!a->trace.closed && app_sel_count(a) == 1 && a->selected == a->trace.count - 1 && a->trace.count >= 3) {   // the last point: how far the end is from the start
             char gap[160];
             pts_end_gap_text(pts_end_gap(a->trace.points, a->trace.count), a->road_made ? a->node_count : 0, gap, sizeof gap);
             ImGui::TextWrapped("%s", gap);
@@ -579,9 +585,18 @@ static void times_boxes(App *a)
 void gameplay_panel(App *a)
 {
     if (ImGui::Begin(PANEL_GAMEPLAY)) {
-        ImGui::TextUnformatted("Kind: stage (A to B), 1 stage");
+        ImGui::TextUnformatted(a->trace.closed ? "Kind: circuit" : "Kind: stage (A to B), 1 stage");
         ImGui::SameLine();
-        help_marker("A track is a stage from A to B or a circuit; Studio builds stages of one part. The kind is chosen when the track is made.");
+        help_marker("A stage from A to B or a circuit raced over laps, chosen with the Circuit box of the Layout step. A stage is one part.");
+        if (a->trace.closed) {
+            gameplay_label("Laps", "gp_laps_help", "The lap counts the race menu offers: long 4, 8 or 16; short 2, 6 or 12.");
+            const bool brief = strcmp(a->project.laps, "short") == 0;
+            if (ImGui::RadioButton("Long", !brief)) a->project.laps[0] = '\0';
+            ui_probe("gp_laps_long");
+            ImGui::SameLine();
+            if (ImGui::RadioButton("Short", brief)) snprintf(a->project.laps, sizeof a->project.laps, "short");
+            ui_probe("gp_laps_short");
+        }
 
         static const char *const ROADS[] = { "asphalt", "dirt" }, *const ROAD_NAMES[] = { "Asphalt", "Dirt" }, *const ROAD_PROBES[] = { "gp_road_asphalt", "gp_road_dirt" };
         gameplay_label("Road", "gp_road_help", "What the road is. It changes no grip today: it only enters the track's records.");
@@ -594,16 +609,18 @@ void gameplay_panel(App *a)
 
         static const char *const BASES[] = { "", "city", "coastal", "alpine" }, *const BASE_NAMES[] = { "None", "City", "Coastal", "Alpine" },
                                  *const BASE_PROBES[] = { "gp_base_none", "gp_base_city", "gp_base_coastal", "gp_base_alpine" };
-        gameplay_label("Races as", "gp_base_help",
-                       "The CD's track it races as: traffic and police in a head-to-head, that track's verges stage by stage, and City 3's half-side models. None: no traffic.");
-        gameplay_combo("##base", "gp_base", a->project.traits_from, sizeof a->project.traits_from, BASES, BASE_NAMES, BASE_PROBES, 4);
+        if (!a->trace.closed) {   // a circuit races as no track of the CD's
+            gameplay_label("Races as", "gp_base_help",
+                           "The CD's track it races as: traffic and police in a head-to-head, that track's verges stage by stage, and City 3's half-side models. None: no traffic.");
+            gameplay_combo("##base", "gp_base", a->project.traits_from, sizeof a->project.traits_from, BASES, BASE_NAMES, BASE_PROBES, 4);
+        }
 
         gameplay_label("Times of day", "gp_times_help", "The times of day it takes; with several, its page shows a Time of day row that steps through them.");
         times_boxes(a);
 
         gameplay_label("Length", "gp_length_help", "The length its page shows, as written (14.2 km). Left empty, the length of the road you drew.");
         char drawn[32];
-        snprintf(drawn, sizeof drawn, "%.1f km", track_trace_length(a->trace.points, a->trace.count) / 1000);
+        snprintf(drawn, sizeof drawn, "%.1f km", a->length / 1000);
         ImGui::InputTextWithHint("##length", drawn, a->project.length, sizeof a->project.length);
         ui_probe("gp_length");
 

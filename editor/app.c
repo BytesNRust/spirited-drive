@@ -330,10 +330,12 @@ void app_recompute(App *a)
     a->dirty = 0;
     drop_road(a);
     a->length = track_trace_length(a->trace.points, a->trace.count);
+    a->stage_short = 0;
     ExchangeError err;
     memset(&err, 0, sizeof err);
     a->road_text[0] = a->build_text[0] = '\0';
-    if (!track_trace_nodes_keyed(a->trace.points, a->trace.count, a->trace.width, a->trace.keys, a->trace.key_count, &a->nodes, &a->node_count, &err)) {
+    if (!(a->trace.closed ? track_trace_ring_nodes_keyed : track_trace_nodes_keyed)(a->trace.points, a->trace.count, a->trace.width, a->trace.keys,
+                                                                                   a->trace.key_count, &a->nodes, &a->node_count, &err)) {
         snprintf(a->road_text, sizeof a->road_text, "%s", err.message);
         return;
     }
@@ -344,8 +346,8 @@ void app_recompute(App *a)
         return;
     }
     a->road_made = 1;
-    if (build_road_check(a->nodes, a->node_count, a->build_text, sizeof a->build_text)) a->build_text[0] = '\0';
-    a->stage_short = track_trace_stage_short(a->node_count, a->stage_text, sizeof a->stage_text);
+    if (build_road_check(a->nodes, a->node_count, a->trace.closed, a->build_text, sizeof a->build_text)) a->build_text[0] = '\0';
+    if (!a->trace.closed) a->stage_short = track_trace_stage_short(a->node_count, a->stage_text, sizeof a->stage_text);
     track_trace_flags(a->nodes, a->node_count, a->flags);
     a->node_dist = calloc((size_t)a->node_count, sizeof *a->node_dist);
     a->point_dist = calloc((size_t)a->trace.count, sizeof *a->point_dist);
@@ -356,6 +358,7 @@ void app_recompute(App *a)
     if (a->node_dist != NULL && a->point_dist != NULL && a->point_turn != NULL && a->point_width != NULL && a->point_sides != NULL && a->point_bank != NULL) {
         a->point_count = a->trace.count;
         track_trace_distances(a->nodes, a->node_count, a->node_dist);
+        if (a->trace.closed) a->length = a->node_dist[a->node_count - 1];   /* the loop, the way back to point 0 with it */
         track_trace_point_distances(a->trace.points, a->trace.count, a->point_dist);
         track_trace_point_widths(a->trace.points, a->trace.count, a->trace.width, a->trace.keys, a->trace.key_count, a->point_width);
         track_trace_point_sides(a->trace.points, a->trace.count, a->trace.keys, a->trace.key_count, a->point_sides);
@@ -481,6 +484,7 @@ void app_answer(App *a, int answer)
 void app_pick_cancelled(App *a)
 {
     a->discard_accepted = 0;
+    a->new_circuit = 0;
 }
 
 /* puts the open project first in the recent list, by its real path (a relative one or one with a slash at its end would be another entry, and
@@ -685,6 +689,17 @@ int app_new_project(App *a, const char *dir)
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
         return 0;
     }
+    const int circuit = a->new_circuit;
+    a->new_circuit = 0;
+    if (circuit) {   /* the loop written first: the open below keeps the files that are there */
+        char id[MOD_INI_ID_MAX + 1], why[APP_MSG];
+        folder_name(dir, id, sizeof id);
+        if (!project_create(dir, id, a->generic[0] != '\0' ? a->generic : NULL, why, sizeof why) || !project_save_loop(dir, why, sizeof why)) {
+            set_status(a, why);
+            snprintf(a->open_error, sizeof a->open_error, "%s", why);
+            return 0;
+        }
+    }
     return open_in(a, dir, APP_KIND_TRACK);
 }
 
@@ -755,7 +770,8 @@ static int app_save_inner(App *a)
     const struct {
         const char *key, *now, *was;
     } keys[] = { { "road", a->project.road, a->saved_project.road }, { "traits_from", a->project.traits_from, a->saved_project.traits_from },
-                 { "times", a->project.times, a->saved_project.times }, { "length", a->project.length, a->saved_project.length } };
+                 { "times", a->project.times, a->saved_project.times }, { "length", a->project.length, a->saved_project.length },
+                 { "laps", a->project.laps, a->saved_project.laps } };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         if (strcmp(keys[i].now, keys[i].was) != 0 && !project_set_key(a->dir, keys[i].key, keys[i].now, why, sizeof why)) {
             set_status(a, why);
