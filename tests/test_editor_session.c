@@ -247,9 +247,9 @@ static void check_keys_file(void)
     free(t.points);
     free(t.keys);
 
-    write_file(trace, "{\"version\": 7, \"width\": 40.0, \"points\": [[0, 0], [0, 100], [0, 200]]}\n");
+    write_file(trace, "{\"version\": 8, \"width\": 40.0, \"points\": [[0, 0], [0, 100], [0, 200]]}\n");
     CHECK(!project_open(dir, &proj, &t, why, sizeof why));   /* a newer file is refused, not read as if it were this one */
-    CHECK(strstr(why, "trace.json") != NULL && strstr(why, "version 7") != NULL && strstr(why, "newer") != NULL);
+    CHECK(strstr(why, "trace.json") != NULL && strstr(why, "version 8") != NULL && strstr(why, "newer") != NULL);
 
     write_file(trace, "{\"version\": 2, \"width\": 40.0, \"points\": [[0, 0], [0, 100], [0, 200]], \"keys\": [{\"point\": 3, \"width_m\": 9}]}\n");
     CHECK(!project_open(dir, &proj, &t, why, sizeof why));

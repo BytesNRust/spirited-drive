@@ -10,7 +10,8 @@
 enum {
     TRACK_SCENERY_PX_PER_M = 16,   /* a picture's size in the world: a 64 x 128 px tree is 4 x 8 m */
     TRACK_SCENERY_SIDE_MAX_M = 100,
-    TRACK_SCENERY_HEIGHT_MAX_M = 50
+    TRACK_SCENERY_HEIGHT_MAX_M = 50,
+    TRACK_SCENERY_PICTURES_MAX = 64   /* the road file's descriptors */
 };
 
 typedef struct {
