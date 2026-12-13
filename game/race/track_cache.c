@@ -48,24 +48,32 @@ static int32_t fold(int32_t d, int32_t ring)
     return d;
 }
 
+/* port: a circuit too short for the window (the Studio's 32 and 64 segments): `fold` never passes half the ring, and the head's distance has to reach
+ * `ahead`, so the slide keeps under half. The whole ring fits in the cache, so the first call loads all of it for the draw distance's sake */
+static int ring_is_short(const TrackCacheWindow *w)
+{
+    return w->mask >= 0 && w->ahead >= w->ring / 2;
+}
+
 /* 0043e300 */
 void track_cache_window(const TrackWindowOps *ops, TrackCacheWindow *w, int32_t segment)
 {
     const int unloaded = w->head == TRACK_WINDOW_UNLOADED;
+    const int32_t ahead = ring_is_short(w) ? w->ring / 2 - 1 : w->ahead;
     int32_t d = fold(x_sub(w->head, segment), w->ring);
-    int32_t from_back = x_sub(segment, x_sub(w->head, w->ahead));
+    int32_t from_back = x_sub(segment, x_sub(w->head, ahead));
     if (from_back < 1) from_back = x_sub(0, from_back);
     if (fold(from_back, w->ring) > w->behind) {
-        w->head = x_sub(x_add(w->ahead, segment), w->behind) & w->mask;
-        d = x_sub(w->ahead, w->behind);
+        w->head = x_sub(x_add(ahead, segment), w->behind) & w->mask;
+        d = x_sub(ahead, w->behind);
     }
-    while (d < w->ahead) {
+    while (d < ahead) {
         w->loading = x_add(w->head, 1) & w->mask;
         ops->load(ops->ctx, w->head);
         w->head = x_add(w->head, 1) & w->mask;
         d = fold(x_sub(w->head, segment), w->ring);
     }
-    while (d > w->ahead) {
+    while (d > ahead) {
         w->loading = x_sub(w->head, 1) & w->mask;
         ops->load(ops->ctx, x_sub(x_sub(w->head, 1), w->behind));
         w->head = x_sub(w->head, 1) & w->mask;
@@ -75,6 +83,8 @@ void track_cache_window(const TrackWindowOps *ops, TrackCacheWindow *w, int32_t 
      * far past `behind`, so the jump's own reset never runs): anywhere else they load a few segments at the back and none ahead, so the road ahead
      * is empty. The segments ahead of the camera and the ones the window keeps behind it (the mirror's) are loaded here, those the loops loaded again
      * with the same record; behind first, so that on a ring too short for both the road ahead is the one left. */
-    if (unloaded)
-        for (int32_t i = x_sub(w->ahead, w->behind); i < w->ahead; i++) ops->load(ops->ctx, x_add(segment, i));
+    if (unloaded && ring_is_short(w))
+        for (int32_t i = 0; i < w->ring; i++) ops->load(ops->ctx, i);
+    else if (unloaded)
+        for (int32_t i = x_sub(ahead, w->behind); i < ahead; i++) ops->load(ops->ctx, x_add(segment, i));
 }
