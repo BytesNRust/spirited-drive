@@ -1129,7 +1129,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
-        editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c
+        editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/library.c editor/light_compare.c
         editor/light_drive.c editor/light_photo.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
@@ -1228,6 +1228,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_track_kit_circuit PRIVATE editor tests game ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_track_kit_circuit PRIVATE tnfs_tools tnfs_core tnfs_game)
     target_compile_options(test_track_kit_circuit PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_aw6_import tests/test_editor_aw6_import.c)   # the project made from an Action Ware 6 track, and its package
+    target_include_directories(test_editor_aw6_import PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_aw6_import PRIVATE tnfs_editor_core)
+    target_compile_options(test_editor_aw6_import PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_library tests/test_editor_library.c)   # the Library's rows: kind, origin and state of each project of the workspace
     target_link_libraries(test_editor_library PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_library PRIVATE editor tests)
@@ -1668,6 +1672,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_workspace COMMAND test_editor_workspace)
         add_test(NAME editor_sources COMMAND test_editor_sources)
         add_test(NAME editor_aw6 COMMAND test_editor_aw6)
+        add_test(NAME editor_aw6_import COMMAND test_editor_aw6_import ${CMAKE_SOURCE_DIR})
         add_test(NAME editor_provenance COMMAND test_editor_provenance)
         add_test(NAME editor_format2 COMMAND test_editor_format2)
         add_test(NAME track_kit_circuit_lib COMMAND test_track_kit_circuit)

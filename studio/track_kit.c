@@ -60,7 +60,7 @@ static int add_bytes(const char *path, FileSet *set, const char *name, ExchangeE
 }
 
 /* the PNGs of the folder `dir` into `set` under `prefix` (whatever else a file browser left there is not the track's) */
-static int add_pictures(const char *dir, FileSet *set, const char *prefix, ExchangeError *err)
+int track_kit_add_pictures(const char *dir, FileSet *set, const char *prefix, ExchangeError *err)
 {
     FileSet tree;
     fileset_init(&tree);
@@ -90,7 +90,7 @@ static int kit_part(const Args *a, const TrackKitPart *part, const char *from, i
         return !part->needed;
     }
     snprintf(name, sizeof name, "stage%d/%s", n, part->kit);
-    if (part->tree) return add_pictures(path, out, name, err);
+    if (part->tree) return track_kit_add_pictures(path, out, name, err);
     if (part->base == NULL) return add_bytes(path, out, name, err);
     size_t size = 0;
     uint8_t *data = fsio_read_file(path, &size, err);
@@ -194,7 +194,7 @@ static int parse_kit(int argc, char **argv, Args *a, ExchangeError *err)
 /* ---- track build */
 
 /* the port's light and places texts with their "track <name>" line naming `root`: the game ignores a file that names another track */
-static int add_named_text(const char *path, FileSet *set, const char *name, const char *root, ExchangeError *err)
+int track_kit_add_named_text(const char *path, FileSet *set, const char *name, const char *root, ExchangeError *err)
 {
     size_t size = 0, at = 0;
     uint8_t *data = fsio_read_file(path, &size, err);
@@ -232,8 +232,8 @@ static int build_part(const char *kit, const TrackKitPart *part, const char *ste
         if (part->needed) exchange_fail(err, "the kit has no %s", source);
         return !part->needed;
     }
-    if (part->tree) return add_pictures(path, out, rel, err);
-    if (part->port) return add_named_text(path, out, rel, root, err);
+    if (part->tree) return track_kit_add_pictures(path, out, rel, err);
+    if (part->port) return track_kit_add_named_text(path, out, rel, root, err);
     if (part->base == NULL) return add_bytes(path, out, rel, err);
     char base_rel[PATH_MAX], base_path[PATH_MAX];
     snprintf(base_rel, sizeof base_rel, "base/%d/%s", n, part->base);

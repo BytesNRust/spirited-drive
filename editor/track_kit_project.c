@@ -56,7 +56,7 @@ static int says_stem(const char *path, const char *stem)
     return found;
 }
 
-static int stem_taken(const char *tracks_dir, const char *stem)
+int track_kit_stem_taken(const char *tracks_dir, const char *stem)
 {
     DIR *d = opendir(tracks_dir);
     if (d == NULL) return 0;
@@ -86,7 +86,7 @@ int track_kit_stem(const char *tracks_dir, const char *id, char *stem, size_t ca
     }
     char cand[TRACK_PIECE_STEM_MAX + 1];
     snprintf(cand, sizeof cand, "%s", base);
-    for (int k = 1; stem_taken(tracks_dir, cand); ++k) {
+    for (int k = 1; track_kit_stem_taken(tracks_dir, cand); ++k) {
         if (k > 99) return 0;
         snprintf(cand, sizeof cand, "%.*s%02d", TRACK_PIECE_STEM_MAX - 2, base, k);
     }

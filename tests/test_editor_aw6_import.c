@@ -1,0 +1,246 @@
+/* The project made from one Action Ware 6 track (editor/aw6_import.h) and the package built from it, over a synthetic disc and a synthetic CD:
+ * no byte of either. argv[1]: the repository, for editor/art/GENERIC.FAM. */
+#define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE
+#define _DEFAULT_SOURCE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "aw6_import.h"
+#include "formats/mod_ini.h"
+#include "formats/png.h"
+#include "formats/track_template.h"
+#include "formats/tri.h"
+#include "formats/zip.h"
+#include "old_tri.h"
+#include "studio/fsio.h"
+
+static int g_fail;
+#define CHECK(c, ...) do { if (!(c)) { ++g_fail; fprintf(stderr, "FAIL line %d: ", __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
+
+static char g_root[256];
+
+static const char *at(const char *rel)
+{
+    static char path[4][700];
+    static int n;
+    n = (n + 1) % 4;
+    snprintf(path[n], sizeof path[n], "%s/%s", g_root, rel);
+    return path[n];
+}
+
+/* `bytes` into `rel`, its folders made */
+static void put(const char *rel, const void *bytes, size_t size)
+{
+    char path[700];
+    snprintf(path, sizeof path, "%s", at(rel));
+    for (char *c = path + strlen(g_root) + 1; *c != '\0'; ++c)
+        if (*c == '/') *c = '\0', mkdir(path, 0777), *c = '/';
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return;
+    fwrite(bytes, 1, size, f);
+    fclose(f);
+}
+
+static void puts_to(const char *rel, const char *text) { put(rel, text, strlen(text)); }
+
+static uint8_t *bytes_of(const char *path, size_t *size)
+{
+    ExchangeError err = { { 0 } };
+    *size = 0;
+    return fsio_read_file(path, size, &err);
+}
+
+static void zip_files(const uint8_t *bytes, size_t n, FileSet *set)
+{
+    fileset_init(set);
+    ZipArchive z;
+    if (bytes == NULL || zip_open(bytes, n, &z) != ZIP_OK) { CHECK(0, "no zip"); return; }
+    for (size_t i = 0; i < z.count; ++i) {
+        uint8_t *data = NULL;
+        size_t size = 0;
+        CHECK(zip_extract(&z, i, &data, &size) == ZIP_OK && fileset_add_owned(set, z.entries[i].name, data, size), "unpack %s", z.entries[i].name);
+    }
+    zip_close(&z);
+}
+
+static void make_cd(const char *repo)
+{
+    uint8_t *tri = NULL;
+    size_t tri_len = 0, fam_len = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(track_template_generic(&tri, &tri_len, &err), "a CD-like TRI: %s", err.message);
+    char fam_path[700];
+    snprintf(fam_path, sizeof fam_path, "%s/editor/art/GENERIC.FAM", repo);
+    uint8_t *fam = bytes_of(fam_path, &fam_len);
+    CHECK(fam != NULL, "the art: %s", fam_path);
+    if (tri == NULL || fam == NULL) return;
+    char info[256] = "";
+    for (int i = 0; i < 29; ++i) strcat(info, i == 8 || i == 9 ? "12 20 31\n" : "0\n");
+    static const char *const ROOTS[] = { "AL1", "AL2", "AL3", "TR3" };
+    for (size_t i = 0; i < 4; ++i) {
+        char rel[96];
+        snprintf(rel, sizeof rel, "cd/SIMDATA/MISC/%s.TRI", ROOTS[i]), put(rel, tri, tri_len);
+        snprintf(rel, sizeof rel, "cd/SIMDATA/MISC/%sINFO", ROOTS[i]), puts_to(rel, info);
+        snprintf(rel, sizeof rel, "cd/SIMDATA/ETRACKFM/%s_001.FAM", ROOTS[i]), put(rel, fam, fam_len);
+        snprintf(rel, sizeof rel, "cd/SIMDATA/GTRACKFM/%s_001.FAM", ROOTS[i]), put(rel, fam, fam_len);
+    }
+    free(tri);
+    free(fam);
+    puts_to("port/track_light/AL1.txt", "# the port's\ntrack AL1\n");
+}
+
+static void make_disc(void)
+{
+    uint8_t *stage = build_old(64, 0), *ring = build_old(64, 64);
+    put("aw6/tracks1/t01/al1.tri", stage, old_size(64));
+    put("aw6/tracks1/t01/al2.tri", stage, old_size(64));
+    puts_to("aw6/tracks1/t01/readme.txt", "Pine Run\nby nobody\n");
+    put("aw6/tracks2/t02/tr3.tri", ring, old_size(64));
+    puts_to("aw6/tracks2/t03/cy1.tri", "not a track\n");
+    free(stage);
+    free(ring);
+}
+
+/* project.ini's `key`, "" when it has none */
+static const char *ini(const char *dir, const char *key)
+{
+    static char values[8][512];   /* one CHECK prints several */
+    static int next;
+    char *value = values[next = (next + 1) % 8];
+    char path[900], line[512];
+    value[0] = '\0';
+    snprintf(path, sizeof path, "%s/project.ini", dir);
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return value;
+    const size_t n = strlen(key);
+    while (fgets(line, sizeof line, f) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, key, n) == 0 && line[n] == '=') snprintf(value, sizeof values[0], "%s", line + n + 1);
+    }
+    fclose(f);
+    return value;
+}
+
+static const Aw6Entry *entry(const Aw6Scan *s, const char *folder)
+{
+    for (int i = 0; i < s->count; ++i)
+        if (strcmp(s->entry[i].folder, folder) == 0) return &s->entry[i];
+    CHECK(0, "no entry %s", folder);
+    return NULL;
+}
+
+static int import(const Aw6Entry *e, const char *cd, char *dir, size_t cap, char *why, size_t why_cap)
+{
+    char aw6[700], port[700], tracks[700];
+    snprintf(aw6, sizeof aw6, "%s", at("aw6")), snprintf(port, sizeof port, "%s", at("port")), snprintf(tracks, sizeof tracks, "%s", at("ws/tracks"));
+    const Aw6From from = { aw6, cd, port };
+    Aw6Report report;
+    return aw6_import(&from, e, 0, tracks, dir, cap, &report, why, why_cap);
+}
+
+/* the file of the project: `rel` below `dir` */
+static uint8_t *project_file(const char *dir, const char *rel, size_t *size)
+{
+    char path[900];
+    snprintf(path, sizeof path, "%s/%s", dir, rel);
+    return bytes_of(path, size);
+}
+
+static void check_stage(const Aw6Scan *s, const char *cd)
+{
+    char dir[700], why[300] = "";
+    CHECK(import(entry(s, "tracks1/t01"), cd, dir, sizeof dir, why, sizeof why), "import: %s", why);
+    if (dir[0] == '\0') return;
+    CHECK(aw6_project_present(dir), "an imported project: %s", dir);
+    CHECK(strstr(dir, "/pine-run") != NULL, "the id from the title: %s", dir);
+    CHECK(strcmp(ini(dir, "source"), "aw6") == 0 && strcmp(ini(dir, "stem"), "AW001") == 0, "source '%s' stem '%s'", ini(dir, "source"), ini(dir, "stem"));
+    CHECK(strcmp(ini(dir, "name"), "Pine Run") == 0, "name '%s'", ini(dir, "name"));
+    CHECK(strcmp(ini(dir, "author"), "Unknown author, Action Ware 6 (1996)") == 0, "author '%s'", ini(dir, "author"));
+    CHECK(strcmp(ini(dir, "kind"), "stage") == 0 && strcmp(ini(dir, "segments"), "3") == 0 && strcmp(ini(dir, "traits_from"), "alpine") == 0,
+          "kind '%s' segments '%s' traits '%s'", ini(dir, "kind"), ini(dir, "segments"), ini(dir, "traits_from"));
+    char path[900];
+    snprintf(path, sizeof path, "%s/trace.json", dir);
+    CHECK(access(path, F_OK) != 0, "sealed: no trace.json");
+
+    size_t n = 0, m = 0;
+    uint8_t *tri = project_file(dir, "piece/SIMDATA/MISC/AW0011.TRI", &n), *cd3 = bytes_of(at("cd/SIMDATA/MISC/AL3.TRI"), &m), *third = NULL;
+    Tri t;
+    CHECK(tri != NULL && tri_open(&t, tri, n) == TRI_OK && t.segment_count == 64, "stage 1 converted");
+    size_t k = 0;
+    third = project_file(dir, "piece/SIMDATA/MISC/AW0013.TRI", &k);
+    CHECK(third != NULL && cd3 != NULL && k == m && memcmp(third, cd3, m) == 0, "stage 3 from the CD");
+    free(third), free(cd3), free(tri);
+
+    uint8_t *light = project_file(dir, "piece/track_light/AW0011.txt", &n);
+    CHECK(light != NULL && n > 0 && strstr((char *)light, "track AW0011") != NULL, "the port's light under the new root");
+    free(light);
+    uint8_t *card = project_file(dir, "piece/card.png", &n);
+    PngImage img = { 0 };
+    CHECK(card != NULL && png_read(card, n, &img) == PNG_OK && img.width == 208 && img.height == 127, "the card picture: %ux%u", (unsigned)img.width, (unsigned)img.height);
+    png_free(img.pixels);
+    free(card);
+
+    char zip[900];
+    CHECK(aw6_project_build(dir, zip, sizeof zip, why, sizeof why), "build: %s", why);
+    uint8_t *bytes = bytes_of(zip, &n);
+    FileSet set;
+    zip_files(bytes, n, &set);
+    CHECK(set.count > 0 && strcmp(set.file[0].name, "mod.ini") == 0, "mod.ini first");
+    const SetFile *packed = fileset_find(&set, "SIMDATA/MISC/AW0011.TRI"), *readme = fileset_find(&set, "README.txt");
+    size_t kept_len = 0;
+    uint8_t *kept = project_file(dir, "piece/SIMDATA/MISC/AW0011.TRI", &kept_len);
+    CHECK(packed != NULL && kept != NULL && packed->size == kept_len && memcmp(packed->data, kept, kept_len) == 0, "the TRI as it is");
+    CHECK(readme != NULL && memmem(readme->data, readme->size, "by nobody", 9) != NULL, "the README");
+    CHECK(fileset_find(&set, "card.png") != NULL && fileset_find(&set, "track_light/AW0011.txt") != NULL, "card and light");
+    free(kept), free(bytes);
+    fileset_free(&set);
+
+    char again[700];
+    CHECK(import(entry(s, "tracks1/t01"), cd, again, sizeof again, why, sizeof why), "a second import: %s", why);
+    CHECK(strcmp(again, dir) != 0 && strcmp(ini(again, "stem"), "AW002") == 0, "another folder and stem: %s %s", again, ini(again, "stem"));
+}
+
+static void check_circuit(const Aw6Scan *s, const char *cd)
+{
+    char dir[700], why[300] = "", zip[900];
+    CHECK(import(entry(s, "tracks2/t02"), cd, dir, sizeof dir, why, sizeof why), "import a circuit: %s", why);
+    CHECK(strcmp(ini(dir, "kind"), "circuit") == 0 && strcmp(ini(dir, "segments"), "1") == 0 && strcmp(ini(dir, "laps"), "short") == 0   /* TR3 is one of the CD's short ones */ && ini(dir, "traits_from")[0] == '\0',
+          "a circuit: kind '%s' laps '%s'", ini(dir, "kind"), ini(dir, "laps"));
+    CHECK(aw6_project_build(dir, zip, sizeof zip, why, sizeof why), "build it: %s", why);
+}
+
+static void check_refusals(const Aw6Scan *s, const char *cd)
+{
+    char dir[700], why[300] = "";
+    CHECK(!import(entry(s, "tracks2/t03"), cd, dir, sizeof dir, why, sizeof why) && why[0] != '\0', "a file that is no track is refused: %s", why);
+    CHECK(access(dir, F_OK) != 0, "and nothing is left: %s", dir);
+    CHECK(!import(entry(s, "tracks1/t01"), at("empty"), dir, sizeof dir, why, sizeof why) && strstr(why, "AL1") != NULL, "without the CD's base: %s", why);
+    CHECK(access(dir, F_OK) != 0, "and nothing is left: %s", dir);
+}
+
+int main(int argc, char **argv)
+{
+    const char *tmp = getenv("TMPDIR");
+    snprintf(g_root, sizeof g_root, "%s/aw6-import-XXXXXX", tmp != NULL && tmp[0] != '\0' ? tmp : "/tmp");
+    if (argc < 2 || mkdtemp(g_root) == NULL) return fprintf(stderr, "no scratch folder\n"), 1;
+    make_cd(argv[1]);
+    make_disc();
+    mkdir(at("empty"), 0777);
+    mkdir(at("ws"), 0777);   /* the workspace: Studio makes it before an import */
+    char cd[700], why[160] = "";
+    snprintf(cd, sizeof cd, "%s", at("cd"));
+    Aw6Scan s;
+    CHECK(aw6_scan(at("aw6"), AW6_MANIFEST, AW6_MANIFEST_COUNT, 1, &s, why, sizeof why) && s.count == 3, "scan: %d %s", s.count, why);
+    if (g_fail == 0) {
+        check_stage(&s, cd);
+        check_circuit(&s, cd);
+        check_refusals(&s, cd);
+        aw6_scan_free(&s);
+    }
+    if (g_fail == 0) printf("ok\n"), fsio_remove_tree(g_root);
+    return g_fail != 0;
+}
