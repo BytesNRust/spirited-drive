@@ -7,13 +7,17 @@
 
 /* The original's records live in one block per track, nine tracks. An added track (menu number 16..79) and a stray number
  * (-1, 10..15) have none: a screen reads an empty block, a write is refused. */
-enum { RECORDS_BLOCK_TRACKS = 9, RECORDS_BLOCK_SIZE = 0xa6b };
+enum { RECORDS_BLOCK_TRACKS = 9, RECORDS_BLOCK_SIZE = 0xa6b, RECORDS_BLOCK_FIRST_CIRCUIT = 3 };
 
 static inline int records_block_known(int track) { return track >= 0 && track < RECORDS_BLOCK_TRACKS; }
 
 /* the block of a COPY of the image (records_route_shown's, the check's scratch) that holds `track`'s records: its own; an added track\'s table is its
- * own (race_records_tracks.h) and the copy holds it in the first stage\'s block, an added track being a stage track (T7g); -1 for a number with none */
-static inline int records_block_slot(int track) { return records_block_known(track) ? track : track_registry_is_added(track) ? 0 : -1; }
+ * own (race_records_tracks.h) and the copy holds it in the first stage\'s block, or, for an added circuit, the first circuit\'s; -1 for a number with none */
+static inline int records_block_slot(int track)
+{
+    if (records_block_known(track)) return track;
+    return !track_registry_is_added(track) ? -1 : track_is_circuit(track) ? RECORDS_BLOCK_FIRST_CIRCUIT : 0;
+}
 
 static inline const uint8_t *records_block_at(const uint8_t *image, int track)
 {

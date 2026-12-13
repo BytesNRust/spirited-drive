@@ -27,7 +27,7 @@ enum {
 };
 
 static int16_t g16(const uint8_t *at) { return (int16_t)(uint16_t)(at[0] | at[1] << 8); }
-static int is_stage(int track) { return track < RACE_RECORDS_FIRST_CIRCUIT || track_registry_is_added(track); }   /* an added track is a stage track (T7g) */
+static int is_stage(int track) { return !track_is_circuit(track); }
 
 int records_slot_totals(int track, int choice, int row)
 {
@@ -170,7 +170,7 @@ static int32_t check_table(RouteOp op, const uint8_t *image, const uint8_t *game
     const int track = g16(image + TRACK), slot = records_block_slot(track);
     if (slot < 0) return nothing(op);
     memcpy(scratch, image, sizeof scratch);
-    if (slot != track) scratch[TRACK] = 0, scratch[TRACK + 1] = 0;   /* the check reads the block by the word: the copy's first stage's, for an added track */
+    if (slot != track) scratch[TRACK] = (uint8_t)slot, scratch[TRACK + 1] = 0;   /* the check reads the block by the word: an added track's on the copy */
     uint8_t *const block = scratch + FIRST_BLOCK + BLOCK * slot;
     block_from(block, track, t, lap);
     scratch[DIFFICULTY] = 0, scratch[DIFFICULTY + 1] = 0;

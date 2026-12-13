@@ -29,6 +29,23 @@ static int times_count(const TrackPageOffer *offer)
     return n;
 }
 
+/* the rows from the top */
+static const int ROWS[] = { TP_LAPS, TP_MIRROR, TP_RALLY, TP_TIME, TP_WEATHER };
+enum { ROW_COUNT = sizeof ROWS / sizeof ROWS[0] };
+
+/* the item's place among the rows, -1 for the bottom row's */
+static int row_at(int item)
+{
+    for (int i = 0; i < ROW_COUNT; i++)
+        if (ROWS[i] == item) return i;
+    return -1;
+}
+
+int track_page_laps_shown(const TrackPage *p)
+{
+    return p->v.laps > 0 ? p->v.laps : p->offer.laps_counts[(unsigned)p->v.laps_choice % 3u];
+}
+
 int track_page_shown(const TrackPage *p, int item)
 {
     switch (item) {
@@ -36,7 +53,8 @@ int track_page_shown(const TrackPage *p, int item)
     case TP_RALLY: return p->offer.rally != 0;
     case TP_TIME: return p->offer.light_effects != 0 && times_count(&p->offer) > 1;
     case TP_WEATHER: return p->offer.weather != 0;
-    default: return item >= TP_DONE && item < TP_ITEMS;
+    case TP_LAPS: return p->offer.laps_counts[0] != 0;
+    default: return item >= TP_DONE && item <= TP_BEST;
     }
 }
 
@@ -53,27 +71,31 @@ void track_page_open(TrackPage *p, const TrackPageOffer *offer, const TrackPageV
     p->offer = *offer;
     p->v = *values;
     p->item = TP_DONE;
-    for (int i = TP_WEATHER; i >= TP_MIRROR; i--)
-        if (track_page_shown(p, i)) p->item = i;
+    for (int i = ROW_COUNT - 1; i >= 0; i--)
+        if (track_page_shown(p, ROWS[i])) p->item = ROWS[i];
 }
 
-/* the row `step` (1 down, -1 up) from the row `item`, DONE past the last and the first */
-static int row_step(const TrackPage *p, int item, int step)
+/* the row `step` (1 down, -1 up) from the place `at` among the rows, DONE past the last and the first */
+static int row_step(const TrackPage *p, int at, int step)
 {
-    for (int i = item + step; i >= TP_MIRROR && i <= TP_WEATHER; i += step)
-        if (track_page_shown(p, i)) return i;
+    for (int i = at + step; i >= 0 && i < ROW_COUNT; i += step)
+        if (track_page_shown(p, ROWS[i])) return ROWS[i];
     return TP_DONE;
 }
 
 /* the first row from the top (step 1) or the bottom (step -1) that is shown, DONE when none */
 static int row_edge(const TrackPage *p, int step)
 {
-    return row_step(p, step > 0 ? TP_MIRROR - 1 : TP_WEATHER + 1, step);
+    return row_step(p, step > 0 ? -1 : ROW_COUNT, step);
 }
 
 static void value_step(TrackPage *p, int step)
 {
     switch (p->item) {
+    case TP_LAPS:
+        if (p->offer.laps_custom) p->v.laps = track_select_laps_step(p->v.laps, step);
+        else p->v.laps_choice = (p->v.laps_choice + step + 3) % 3;
+        break;
     case TP_MIRROR: p->v.mirror = !p->v.mirror; break;
     case TP_RALLY: p->v.rally = !p->v.rally; break;
     case TP_TIME:
@@ -92,14 +114,14 @@ static void value_step(TrackPage *p, int step)
 
 int track_page_input(TrackPage *p, int key)
 {
-    const int on_row = p->item <= TP_WEATHER;
+    const int at = row_at(p->item), on_row = at >= 0;
     switch (key) {
     case TRACK_PAGE_KEY_ESCAPE: return TRACK_PAGE_CANCEL;
     case TRACK_PAGE_KEY_UP:
-        p->item = on_row ? row_step(p, p->item, -1) : row_edge(p, -1);
+        p->item = on_row ? row_step(p, at, -1) : row_edge(p, -1);
         break;
     case TRACK_PAGE_KEY_DOWN:
-        p->item = on_row ? row_step(p, p->item, 1) : row_edge(p, 1);
+        p->item = on_row ? row_step(p, at, 1) : row_edge(p, 1);
         break;
     case TRACK_PAGE_KEY_LEFT:
     case TRACK_PAGE_KEY_RIGHT: {
@@ -109,7 +131,8 @@ int track_page_input(TrackPage *p, int key)
         break;
     }
     case TRACK_PAGE_KEY_ENTER:
-        if (on_row) value_step(p, 1);
+        if (p->item == TP_LAPS) p->v.laps_choice = (p->v.laps_choice + 1) % 3, p->v.laps = 0;   /* the CD's row: the card's next count */
+        else if (on_row) value_step(p, 1);
         else if (p->item == TP_DONE) return TRACK_PAGE_LEAVE;
         else return p->item == TP_PREVIOUS ? TRACK_PAGE_GO_PREVIOUS : p->item == TP_NEXT ? TRACK_PAGE_GO_NEXT : TRACK_PAGE_BEST;
         break;
@@ -123,8 +146,10 @@ int track_page_row_y(const TrackPage *p, int item)
     if (!track_page_shown(p, item)) return -1;
     if (item == TP_TIME) return TIME_TEXT_Y;
     if (item == TP_WEATHER) return WEATHER_TEXT_Y;
-    const int below = item == TP_MIRROR && track_page_shown(p, TP_RALLY);
-    return SWITCH_LAST_Y - (below ? SWITCH_PITCH : 0);
+    int under = 0;   /* the switch rows shown below this one */
+    if (item == TP_LAPS) under += track_page_shown(p, TP_MIRROR);
+    if (item != TP_RALLY) under += track_page_shown(p, TP_RALLY);
+    return SWITCH_LAST_Y - under * SWITCH_PITCH;
 }
 
 int track_page_hit(const TrackPage *p, int x, int y)
@@ -139,7 +164,8 @@ int track_page_hit(const TrackPage *p, int x, int y)
     if (x > ROWS_X1) return -1;
     if (track_page_shown(p, TP_TIME) && y >= TIME_Y0 && y <= TIME_Y1) return TP_TIME;
     if (track_page_shown(p, TP_WEATHER) && y >= WEATHER_Y0 && y <= WEATHER_Y1) return TP_WEATHER;
-    for (int item = TP_MIRROR; item <= TP_RALLY; item++) {
+    for (int i = 0; ROWS[i] != TP_TIME; i++) {
+        const int item = ROWS[i];
         const int top = track_page_row_y(p, item);   /* (the switch rows' words are at the top of their boxes) */
         if (top >= 0 && y >= top && y < top + SWITCH_PITCH) return item;
     }

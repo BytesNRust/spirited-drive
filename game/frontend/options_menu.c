@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include "game/sys/port_log.h"
+#include "game/sys/track_registry.h"
 
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, DOWN = 0x5000,
        LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
@@ -201,7 +202,7 @@ static void settle(const Menu *m, const OptionsMenuState *st, const OptionsMenuO
         o->car_flags(o->ctx);
         *st->opponent = 10;
         *st->difficulty = 1;
-        *st->laps = *st->track >= 4 && *st->track <= 7 ? 6 : 8;
+        *st->laps = track_laps_short(*st->track) ? 6 : 8;
     } else if (*st->race_type == CIRCUIT) {
         if (*st->lost) *st->net_car = 8;
         else *st->opponent = 8;

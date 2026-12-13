@@ -140,6 +140,20 @@ static void test_laps(void)
     s.track = 8;
     track_changed(&s);
     CHECK_EQ_INT(s.laps, 16);
+    /* M9: an added circuit of laps=short */
+    TrackPiece piece;
+    memset(&piece, 0, sizeof piece);
+    snprintf(piece.id, sizeof piece.id, "oval"), snprintf(piece.name, sizeof piece.name, "oval"), snprintf(piece.stem, sizeof piece.stem, "ZZC");
+    piece.spec.kind = TRACK_KIND_CIRCUIT, piece.spec.segments = 1, piece.spec.times = TRACK_TIME_DAY, piece.spec.laps = TRACK_LAPS_SHORT, piece.fingerprint = 9;
+    track_registry_clear();
+    CHECK(track_registry_add(&piece, NULL, 0) == 16);
+    s.track = 16;
+    track_changed(&s);
+    CHECK_EQ_INT(s.laps, 12);   /* choice 2 still */
+    s.difficulty = 0;
+    track_changed(&s);
+    CHECK_EQ_INT(s.laps, 2);
+    track_registry_clear();
 }
 
 /* dep78: an added car offers what its piece says it has (abs_on, traction_on), in the menus' flags too; never a read past the tables of 12 */

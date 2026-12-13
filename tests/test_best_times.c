@@ -465,6 +465,35 @@ static void test_an_added_track_shows_its_own(void)
     track_registry_clear();
 }
 
+/* M9: an added circuit's Best Times are a circuit's: the lap set of its card, its totals by laps and its best lap, not segments */
+static void test_an_added_circuit_shows_its_laps(void)
+{
+    TrackPiece piece;
+    memset(&piece, 0, sizeof piece);
+    snprintf(piece.id, sizeof piece.id, "oval"), snprintf(piece.name, sizeof piece.name, "Oval"), snprintf(piece.stem, sizeof piece.stem, "ZZC");
+    piece.spec.kind = TRACK_KIND_CIRCUIT, piece.spec.segments = 1, piece.spec.times = TRACK_TIME_DAY, piece.spec.laps = TRACK_LAPS_SHORT, piece.fingerprint = 9;
+    track_registry_clear();
+    CHECK(track_registry_add(&piece, NULL, 0) == 16);
+    race_records_reset(), race_records_tracks_reset();
+    race_records_tracks_make("oval", 0, 0, 6, "viper", NULL)->totals[0] = named_row("OVALER", 61000);
+    *race_records_tracks_lap_make("oval", 0, 0, "viper", NULL) = named_row("LAPPER", 20000);
+    int added = 16;
+    run_added = &added;
+    BestTimesPlus plus;
+    best_times_pages_open(&plus, 1, 0, 0, 0, 1);
+    reset((int[]){ SHIFT_NOTHING }, 1);
+    (void)run(&plus, 1);
+    CHECK_EQ_INT(plus.laps, 6);
+    CHECK(was_drawn("OVALER"));
+    plus.page = 1;
+    reset((int[]){ SHIFT_NOTHING }, 1);
+    (void)run(&plus, 1);
+    CHECK(was_drawn("LAPPER"));
+    run_added = NULL;
+    race_records_reset(), race_records_tracks_reset();
+    track_registry_clear();
+}
+
 /* the strip names the table shown and the page; an empty table says so, the top speed's row too */
 static void test_the_strip_names_the_table(void)
 {
@@ -778,6 +807,7 @@ int main(void)
     test_the_car_is_as_yellow_as_the_row_after_the_conditions_words();
     test_lunar_draws_its_own_records();
     test_an_added_track_shows_its_own();
+    test_an_added_circuit_shows_its_laps();
     test_an_editions_arrows_walk_its_tracks();
     test_the_strip_names_the_table();
     test_tab_turns_the_page();

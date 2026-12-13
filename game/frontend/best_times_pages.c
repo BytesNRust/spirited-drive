@@ -5,6 +5,7 @@
 #include "game/frontend/records_route.h"
 #include "game/race/weather.h"
 #include "game/sys/free_laps.h"
+#include "game/sys/track_registry.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/race_records.h"
 #include "game/sys/race_records_merge.h"
@@ -15,7 +16,7 @@
 #include <string.h>
 
 enum {
-    TEXT = 0x50, ROWS = RACE_RECORDS_ROWS, ROW = RACE_RECORDS_ROW, FIRST_CIRCUIT = RACE_RECORDS_FIRST_CIRCUIT,
+    TEXT = 0x50, ROWS = RACE_RECORDS_ROWS, ROW = RACE_RECORDS_ROW,
     /* the exe's columns and rows (best_times.c), and the pages' own: the cheats in small words before the time (the name shortened to
      * clear them), the conditions in small words in the gap between the time and the car */
     NAME_X = 8, NAME_WIDTH = 0xd4, TIME_X = 0x118, COND_END = 0x1da, CAR_X = 0x1e0, SHIFT_X = 0x24e, CHEAT_GAP = 6,
@@ -32,7 +33,9 @@ enum {
 static const char *const PAGE_NAME[2][2] = { { "TOP 10", "BEST LAP" }, { "TOP 10", "SEGMENTS" } };   /* a circuit's, a stage's */
 static const char *const CAR[12] = { "RX-7", "NSX", "SUPRA", "911", "ZR-1", "VIPER", "512TR", "DIABLO", "PACK", "CLOCK", "CLASS", "WARRIOR" };
 
-static int is_stage(int track) { return track < FIRST_CIRCUIT; }
+/* the track whose kind and laps the pages show: the added one over Coastal's art, else `track` */
+static int shown_track(const BestTimesPlus *p, int track) { return p->added ? p->added : track; }
+static int is_stage(const BestTimesPlus *p, int track) { return !track_is_circuit(shown_track(p, track)); }
 static int32_t d32(const uint8_t *p) { return (int32_t)((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24); }
 static const char *car_name(int32_t car) { return car >= 0 && car < 12 ? CAR[car] : ""; }
 
@@ -45,14 +48,15 @@ void best_times_pages_open(BestTimesPlus *plus, int track, int layout, int cheat
     plus->page = 0;
     plus->focus = BEST_FOCUS_FOOTER;
     plus->own = NULL;   /* port (dep59 L6): the screen says which entry it is on as it draws */
+    plus->added = 0;
     best_times_pages_track(plus, track, laps, laps_choice);
 }
 
 void best_times_pages_track(BestTimesPlus *plus, int track, int free_laps, int laps_choice)
 {
-    plus->laps = is_stage(track) ? 0 : free_laps > 0 ? free_laps : free_laps_exe_laps(track, laps_choice);
+    plus->laps = is_stage(plus, track) ? 0 : free_laps > 0 ? free_laps : free_laps_exe_laps(shown_track(plus, track), laps_choice);
     if (plus->page >= best_times_pages_count(track)) plus->page = 0;
-    if (is_stage(track) && plus->focus == BEST_FOCUS_LAPS) plus->focus = BEST_FOCUS_PAGE;
+    if (is_stage(plus, track) && plus->focus == BEST_FOCUS_LAPS) plus->focus = BEST_FOCUS_PAGE;
 }
 
 /* port (dep59 L6): what the screens read for the table shown: Lunar's, joined over the cars (race_records_merge.h), or the stock track's */
@@ -70,7 +74,7 @@ static const RecordRow *shown_lap(const BestTimesPlus *p, int track)
 static int lap_counts(const BestTimesPlus *plus, int track, int out[RACE_RECORDS_LAPS_MAX])
 {
     int have[RACE_RECORDS_LAPS_MAX + 1] = { 0 }, tables[RACE_RECORDS_LAPS_MAX], n = 0;
-    for (int choice = 0; choice < 3; choice++) have[free_laps_exe_laps(track, choice)] = 1;
+    for (int choice = 0; choice < 3; choice++) have[free_laps_exe_laps(shown_track(plus, track), choice)] = 1;
     const int k = plus->own != NULL ? race_records_shown_track_laps(plus->own, plus->layout, plus->cheats, tables, RACE_RECORDS_LAPS_MAX)
                                     : race_records_shown_laps(track, plus->layout, plus->cheats, tables, RACE_RECORDS_LAPS_MAX);   /* port (dep59 step 4) */
     for (int i = 0; i < k; i++) have[tables[i]] = 1;
@@ -97,7 +101,7 @@ void best_times_pages_act(BestTimesPlus *plus, int track, int item)
     case BEST_PAGES_LAPS:
     case BEST_PAGES_LAPS_DOWN:
     case BEST_PAGES_LAPS_UP: {
-        if (is_stage(track)) break;
+        if (is_stage(plus, track)) break;
         int counts[RACE_RECORDS_LAPS_MAX], at = 0;
         const int n = lap_counts(plus, track, counts);
         for (int i = 0; i < n; i++)
@@ -120,7 +124,7 @@ void best_times_pages_step(BestTimesPlus *plus, int track, int dir)
 void best_times_pages_focus(BestTimesPlus *plus, int track, int dir)
 {
     plus->focus = round_step(plus->focus, dir, BEST_FOCUS_FOOTER + 1);
-    if (is_stage(track) && plus->focus == BEST_FOCUS_LAPS) plus->focus = round_step(plus->focus, dir, BEST_FOCUS_FOOTER + 1);
+    if (is_stage(plus, track) && plus->focus == BEST_FOCUS_LAPS) plus->focus = round_step(plus->focus, dir, BEST_FOCUS_FOOTER + 1);
 }
 
 /* a line of the strip: its text's y, its size, the room between its words */
@@ -182,7 +186,7 @@ static void header(const BestTimesPlus *p, int track, int lit, BestPagesHits *hi
     w[n++] = (Word){ p->cheats ? "CHEATS" : "NO CHEATS", BEST_PAGES_CHEATS, on_cheats || lit == BEST_PAGES_CHEATS };
     w[n++] = (Word){ ">", BEST_PAGES_CHEATS_UP, on_cheats || lit == BEST_PAGES_CHEATS_UP };
     w[n++] = (Word){ "-", -1, 0 };
-    if (is_stage(track)) {
+    if (is_stage(p, track)) {
         w[n++] = (Word){ "OPEN ROAD", -1, 0 };
     } else {
         snprintf(laps, sizeof laps, "%d LAP%s", p->laps, p->laps == 1 ? "" : "S");
@@ -204,7 +208,7 @@ static void page_selector(const BestTimesPlus *p, int track, int lit, BestPagesH
 {
     const int on = p->focus == BEST_FOCUS_PAGE;
     const Word w[3] = { { "<", BEST_PAGES_PAGE_DOWN, on || lit == BEST_PAGES_PAGE_DOWN },
-                        { PAGE_NAME[is_stage(track)][p->page], BEST_PAGES_PAGE, on || lit == BEST_PAGES_PAGE },
+                        { PAGE_NAME[is_stage(p, track)][p->page], BEST_PAGES_PAGE, on || lit == BEST_PAGES_PAGE },
                         { ">", BEST_PAGES_PAGE_UP, on || lit == BEST_PAGES_PAGE_UP } };
     const Line l = { PAGE_Y, STRIP_NUM, STRIP_DEN, ops->plus_scaled_width(ops->ctx, " ", STRIP_NUM, STRIP_DEN) };
     int x = PAGE_CENTRE_X - words_width(ops, w, 3, STRIP_NUM, STRIP_DEN) / 2;
@@ -315,7 +319,7 @@ void best_times_pages_draw(const BestTimesInputs *in, const BestTimesState *st, 
     const RecordTable *const t = shown_table(p, track);   /* port (dep59 step 4): an edition's cars'; L6: Lunar's */
     strip(st, track, lit, hits, ops);
     if (p->page == 0) page_totals(in, t, ops);
-    else if (is_stage(track)) page_segments(in, t, ops);
+    else if (is_stage(p, track)) page_segments(in, t, ops);
     else page_lap(in, shown_lap(p, track), ops);
     top_speed(in, t, ops);   /* the art's "Top speed" under every page */
 }

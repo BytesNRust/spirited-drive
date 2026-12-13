@@ -41,6 +41,10 @@ int track_registry_count(void);
 int track_registry_is_added(int track);
 /* an added track's piece; NULL for a number not registered */
 const TrackPiece *track_registry_piece(int track);
+/* 1 for a circuit (laps and reverse, no segments): the CD's and the port's entries from 3 up, and an added piece of kind=circuit */
+int track_is_circuit(int track);
+/* 1 for a circuit of the short lap set: the CD's 4..7, and an added circuit of laps=short */
+int track_laps_short(int track);
 /* the registered added tracks' numbers, lowest first, into `out` (up to `cap`); how many were put there */
 int track_registry_tracks(int16_t out[], int cap);
 /* the number of the track of id `id`, or -1 */

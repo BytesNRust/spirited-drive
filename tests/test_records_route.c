@@ -388,6 +388,38 @@ static void test_an_added_track_keeps_its_records(void)
     track_registry_clear();
 }
 
+/* M9: an added circuit keeps what a circuit keeps: a best lap and a total by its lap count, no segment; its table is shown in the first
+ * circuit's block of the copy */
+static void test_an_added_circuit_keeps_a_circuits_records(void)
+{
+    TrackPiece piece;
+    memset(&piece, 0, sizeof piece);
+    snprintf(piece.id, sizeof piece.id, "oval"), snprintf(piece.name, sizeof piece.name, "oval"), snprintf(piece.stem, sizeof piece.stem, "ZZC");
+    piece.spec.kind = TRACK_KIND_CIRCUIT, piece.spec.segments = 1, piece.spec.times = TRACK_TIME_DAY, piece.spec.laps = TRACK_LAPS_SHORT, piece.fingerprint = 9;
+    track_registry_clear();
+    CHECK(track_registry_add(&piece, NULL, 0) == 16);
+    unified(1);
+    static Race r;
+    static uint8_t shown[RECORD_CHECK_IMAGE], before[RECORD_CHECK_IMAGE];
+    uint8_t slots[RECORDS_MARK_SLOTS];
+    race_records_tracks_race_set("oval");
+    race(&r, 16, 5, 100, 99999, 500);
+    p16(r.game + 0x53a, 5), p16(r.game + 0x536, 5);
+    memcpy(before, r.image, sizeof before);
+    CHECK_EQ_INT(records_race_laps(r.image), 6);   /* choice 1 of the short set */
+    CHECK_EQ_INT(records_route((RaceKind){ 0, 0 }, ROUTE_SEGMENT, r.image, r.game, 0, NULL), 0);
+    CHECK_EQ_INT(records_route((RaceKind){ 0, 0 }, ROUTE_LAP, r.image, r.game, 0, NULL), 1);
+    CHECK_EQ_INT(records_route((RaceKind){ 0, 0 }, ROUTE_TOTALS, r.image, r.game, 0, TIMES), 0);
+    CHECK(race_records_tracks_find("oval", 0, 0, 6, "viper") != NULL);
+    CHECK(race_records_tracks_lap_find("oval", 0, 0, "viper") != NULL);
+    CHECK(memcmp(r.image, before, sizeof before) == 0);
+    records_route_shown((RaceKind){ 0, 0 }, r.image, shown, slots, NULL);
+    CHECK_EQ_INT(g32(shown + 0xb5 + 0xa6b * TR1 + 0xea + 0x1b), 500);
+    CHECK_EQ_INT(g32(shown + 0xb5 + 0xa6b * TR1 + 0x1b), 100);   /* the best lap where a circuit keeps it */
+    race_records_tracks_race_set(NULL);
+    track_registry_clear();
+}
+
 /* Restomod with the edition `id` in use (its file `ini`), or the standard edition ("") */
 static void edition_in_use(const char *id, const char *ini)
 {
@@ -744,6 +776,7 @@ int main(void)
     test_a_stock_car_keeps_its_rows_by_car_too();
     test_lunar_keeps_its_own_records();
     test_an_added_track_keeps_its_records();
+    test_an_added_circuit_keeps_a_circuits_records();
     test_an_edition_answers_its_own_place();
     test_every_layout_and_cheats_is_its_own_table();
     test_rows_keep_their_marks();

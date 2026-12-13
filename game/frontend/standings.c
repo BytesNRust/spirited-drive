@@ -45,8 +45,8 @@ static void draw_banner(const StandingsInputs *in, const StandingsOps *ops)
     if (in->line != NULL) ops->band_text(ops->ctx, in->line, RESULTS_BAND_X, line_mid, RESULTS_BAND_ROOM);
 }
 
-/* a stage track: City, Coastal, Alpine, and an added one (its menu number 16..79: a piece of the stage kind) */
-static int stage_track(int track) { return track < 3 || track_registry_is_added(track); }
+/* a stage track: City, Coastal, Alpine, and an added piece of the stage kind */
+static int stage_track(int track) { return !track_is_circuit(track); }
 
 static void draw_segment(const StandingsInputs *in, int32_t bank, int segment, const StandingsOps *ops)
 {

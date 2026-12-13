@@ -43,7 +43,7 @@ static int track_of(const MenuRaceState *st) { return g16(st->image + TRACK); }
 /* port (dep59 step 5, T4): an added track (a number from TRACK_ADDED_FIRST) is a stage track of its piece's segments, whose records the original's tables do not hold */
 static int added_of(int track) { return track >= TRACK_ADDED_FIRST && track_registry_is_added(track); }
 static int stem_of(int track) { return records_block_known(track) ? track : 0; }   /* the nine stems; run_race refuses a number past them */
-static int circuit_of(int track) { return track > 2 && !added_of(track); }
+static int circuit_of(int track) { return track_is_circuit(track); }
 static int segments_of(int track)
 {
     const TrackPiece *p = added_of(track) ? track_registry_piece(track) : NULL;

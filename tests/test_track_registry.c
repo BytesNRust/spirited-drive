@@ -119,8 +119,37 @@ static void test_the_most(void)
     CHECK_EQ_INT(track_registry_count(), TRACK_ADDED_MAX);
 }
 
+/* M9: a track is a circuit (laps, reverse, no segments) when it is one of the CD's from 3 up, a port entry, or an added piece of
+ * kind=circuit; the short lap set is the CD's 4..7 and an added circuit of laps=short */
+static void test_which_tracks_are_circuits(void)
+{
+    char why[160];
+    track_registry_clear();
+    CHECK_EQ_INT(add("dune", "ZZA", 7, why), 16);
+    TrackPiece p = piece("loop", "ZZB", 8);
+    p.spec.kind = TRACK_KIND_CIRCUIT;
+    CHECK_EQ_INT(track_registry_add(&p, why, sizeof why), 17);
+    p = piece("oval", "ZZC", 9);
+    p.spec.kind = TRACK_KIND_CIRCUIT, p.spec.laps = TRACK_LAPS_SHORT;
+    CHECK_EQ_INT(track_registry_add(&p, why, sizeof why), 18);
+    for (int t = 0; t < 3; t++) CHECK_EQ_INT(track_is_circuit(t), 0);
+    for (int t = 3; t < 16; t++) CHECK_EQ_INT(track_is_circuit(t), 1);
+    CHECK_EQ_INT(track_is_circuit(16), 0);
+    CHECK_EQ_INT(track_is_circuit(17), 1);
+    CHECK_EQ_INT(track_is_circuit(18), 1);
+    CHECK_EQ_INT(track_is_circuit(19), 0);   /* a number not registered */
+    CHECK_EQ_INT(track_is_circuit(-1), 0);
+    for (int t = 0; t < 16; t++) CHECK_EQ_INT(track_laps_short(t), t >= 4 && t <= 7);
+    CHECK_EQ_INT(track_laps_short(16), 0);
+    CHECK_EQ_INT(track_laps_short(17), 0);
+    CHECK_EQ_INT(track_laps_short(18), 1);
+    CHECK_EQ_INT(track_laps_short(19), 0);
+    track_registry_clear();
+}
+
 int main(void)
 {
+    test_which_tracks_are_circuits();
     test_add_and_look_up();
     test_refusals();
     test_numbers_are_kept_and_reused_for_new_tracks_only();

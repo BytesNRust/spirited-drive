@@ -179,6 +179,12 @@ static void test_an_added_track_names_itself(void)
     track_on = 4;   /* a circuit of the game: its laps, no name */
     run(1, 0);
     CHECK(!any_text("Dune Run") && any_text("1 Lap race"));
+    track_registry_clear();
+    piece.spec.kind = TRACK_KIND_CIRCUIT;   /* M9: an added circuit ranks by its laps */
+    CHECK(track_registry_add(&piece, NULL, 0) == 16);
+    track_on = 16;
+    run(1, 0);
+    CHECK(any_text("1 Lap race") && !any_text("SEGMENT 1"));
     track_on = 0;
     track_registry_clear();
 }
