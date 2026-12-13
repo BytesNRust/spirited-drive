@@ -30,8 +30,8 @@ void package_items(App *a, bool track)
     const char *zip_why = track ? "The game is installing a package: Zip waits for it to finish."
                                 : app_car_building(a) ? "The car is being built" : "The game is installing a package: Zip waits for it to finish.";
     const char *zip_tip = track ? nullptr : "A table of what the zip holds and where each file comes from, then Write zip: build/<id>.zip (save what you changed first)";
-    const bool imported = a->kind == APP_KIND_IMPORT;   // nothing to share yet; Install builds it
-    if (deliver_item("Zip", track ? "track_build" : "build", !building && !imported, imported ? "Sharing an imported track comes later: it holds the CD's files." : zip_why, zip_tip)) {
+    const bool imported = a->kind == APP_KIND_IMPORT;   // Zip and Install build it
+    if (deliver_item("Zip", track ? "track_build" : "build", !building, zip_why, imported ? "A table of what the zip holds and where each file comes from, then Write zip: none of the CD's files goes in it" : zip_tip)) {
         if (track) app_track_zip(a);
         else app_zip_ask(a);   // a car's zip holds files made from the CD's: the table of them comes first
     }

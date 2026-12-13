@@ -274,7 +274,8 @@ int aw6_import(const Aw6From *from, const Aw6Entry *entry, int chosen, const cha
         if (ring) snprintf(last, sizeof last, "laps=%s\n", track_kit_circuit_short(base) ? "short" : "long");
         else if (!circuit_base) snprintf(last, sizeof last, "traits_from=%s\n", traits);
         else last[0] = '\0';
-        const int len = snprintf(ini, sizeof ini, "source=aw6\nid=%s\nname=%s\nauthor=%s\ndescription=\nstem=%s\nkind=%s\nsegments=%d\n%stimes=%s\nclamped=%d\nring_gap_m=%u\n", id, title, author, stem,
+        const char *const track = circuit_base ? base : family;   /* what the zip's patches and lines start from (provenance.h) */
+        const int len = snprintf(ini, sizeof ini, "source=aw6\nbase=%s\nid=%s\nname=%s\nauthor=%s\ndescription=\nstem=%s\nkind=%s\nsegments=%d\n%stimes=%s\nclamped=%d\nring_gap_m=%u\n", track, id, title, author, stem,
                                  ring ? "circuit" : "stage", stages, last, dusk ? "dawn,day,dusk" : "day", report->clamped, (unsigned)report->ring_gap_m);
         FileSet out;
         fileset_init(&out);
@@ -360,7 +361,9 @@ static int make_card(const char *ini, const FileSet *piece, char *card, size_t c
     ini_get(ini, "description", description, sizeof description);
     const double metres = road_metres(piece, stem, atoi(segments));
     if (!mod_ini_text_keys(author, description, texts, sizeof texts)) return refuse(why, why_cap, "the card does not fit mod.ini", "");
-    const int m = snprintf(card + n, cap - n, "version=0.1\ntype=track\nroad=asphalt\nedge=grass\nlength=%.1f km\n%s", metres / 1000, texts);
+    char version[MOD_INI_VERSION_MAX + 1];
+    ini_get(ini, "version", version, sizeof version);
+    const int m = snprintf(card + n, cap - n, "version=%s\ntype=track\nroad=asphalt\nedge=grass\nlength=%.1f km\n%s", version[0] != '\0' ? version : "0.1", metres / 1000, texts);
     if (m < 0 || (size_t)m >= cap - n) return refuse(why, why_cap, "the card does not fit mod.ini", "");
     return mod_ini_parse((const uint8_t *)card, strlen(card), info, why, why_cap);
 }
@@ -400,18 +403,18 @@ int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap
     return ini != NULL;
 }
 
-int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, size_t why_cap)
+int aw6_project_files(const char *dir, FileSet *out, char *from, size_t from_cap, char *why, size_t why_cap)
 {
     why[0] = '\0';
-    char path[PATH_CAP], card[MOD_INI_MAX_SIZE];
-    ExchangeError err = { { 0 } };
-    FileSet piece, pack;
+    if (from_cap > 0) from[0] = '\0';
+    char card[MOD_INI_MAX_SIZE];
+    FileSet piece;
     fileset_init(&piece);
-    fileset_init(&pack);
     ModInfo info;
     char *ini = open_project(dir, &piece, card, sizeof card, &info, why, why_cap);
     int ok = ini != NULL;
     if (ok) {
+        ini_get(ini, "base", from, from_cap);
         Report report;
         report_init(&report);
         if (!track_piece_check(&info, &piece, NULL, &report)) {
@@ -421,19 +424,32 @@ int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, siz
         }
         report_free(&report);
     }
+    if (ok && !(ok = fileset_add(out, "mod.ini", (const uint8_t *)card, strlen(card)) && fileset_move_prefixed(out, &piece, ""))) refuse(why, why_cap, "cannot lay the piece out", "");
+    free(ini);
+    fileset_free(&piece);
+    return ok;
+}
+
+int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, size_t why_cap)
+{
+    char path[PATH_CAP], from[8];
+    ExchangeError err = { { 0 } };
+    FileSet pack;
+    fileset_init(&pack);
+    int ok = aw6_project_files(dir, &pack, from, sizeof from, why, why_cap);
     if (ok) {
-        ok = fileset_add(&pack, "mod.ini", (const uint8_t *)card, strlen(card)) && fileset_move_prefixed(&pack, &piece, "");
+        const SetFile *ini = fileset_find(&pack, "mod.ini");
+        ModInfo info;
+        ok = mod_ini_parse(ini->data, ini->size, &info, why, why_cap);
         size_t size = 0;
         uint8_t *bytes = ok ? zip_write_stored(&pack, &size) : NULL;
-        if (bytes == NULL) ok = refuse(why, why_cap, "the piece does not fit a zip", "");
+        if (ok && bytes == NULL) ok = refuse(why, why_cap, "the piece does not fit a zip", "");
         if (ok && (snprintf(path, sizeof path, "%s/build", dir) >= (int)sizeof path || (mkdir(path, 0755) != 0 && errno != EEXIST))) ok = refuse(why, why_cap, "cannot make", path);
         if (ok && snprintf(zip, zip_cap, "%s/build/%s.zip", dir, info.id) >= (int)zip_cap) ok = refuse(why, why_cap, "the path is too long", "");
         if (ok && !fsio_write_atomic(zip, bytes, size, &err)) ok = refuse(why, why_cap, err.message, "");
         free(bytes);
     }
-    free(ini);
     fileset_free(&pack);
-    fileset_free(&piece);
     return ok;
 }
 
@@ -516,6 +532,25 @@ int aw6_project_save(const char *dir, const char *name, const char *description,
     if (ok) ok = make_card(c, &piece, card, sizeof card, &info, why, why_cap);
     ExchangeError err = { { 0 } };
     if (ok && !(ok = snprintf(path, sizeof path, "%s/project.ini", dir) < (int)sizeof path && fsio_write_atomic(path, (const uint8_t *)c, strlen(c), &err))) refuse(why, why_cap, err.message, "");
+    free(ini);
+    fileset_free(&piece);
+    return ok;
+}
+
+int aw6_project_save_version(const char *dir, const char *version, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    char text[MOD_INI_VERSION_MAX + 1], card[MOD_INI_MAX_SIZE], path[PATH_CAP], with[2048];
+    if (!card_line(version, MOD_INI_VERSION_MAX, text, sizeof text) || text[0] == '\0') return refuse(why, why_cap, "the version is empty, too long or has a line break", "");
+    FileSet piece;
+    fileset_init(&piece);
+    ModInfo info;
+    char *ini = open_project(dir, &piece, card, sizeof card, &info, why, why_cap);
+    int ok = ini != NULL;
+    if (ok && !(ok = ini_set(ini, "version", text, with, sizeof with))) refuse(why, why_cap, "project.ini is too long", "");
+    if (ok) ok = make_card(with, &piece, card, sizeof card, &info, why, why_cap);
+    ExchangeError err = { { 0 } };
+    if (ok && !(ok = snprintf(path, sizeof path, "%s/project.ini", dir) < (int)sizeof path && fsio_write_atomic(path, (const uint8_t *)with, strlen(with), &err))) refuse(why, why_cap, err.message, "");
     free(ini);
     fileset_free(&piece);
     return ok;

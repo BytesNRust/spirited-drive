@@ -1,7 +1,7 @@
 /* A Studio project made from one track of the player's Action Ware 6 folder (aw6_scan.h): sealed, its road as the disc's author left it, converted to
  * the CD's TRI, over the CD track it is named after. The project is
  *
- *   project.ini   source=aw6, and the card's keys (id, name, author, description, stem, kind, segments, laps or traits_from, times)
+ *   project.ini   source=aw6, base (the CD track it is made over), and the card's keys (id, name, author, description, stem, kind, segments, laps or traits_from, times)
  *   piece/        the package's files, as the game installs them: they are packed as they are
  *   build/        the zip
  *
@@ -10,6 +10,7 @@
 #define TNFS_EDITOR_AW6_IMPORT_H
 
 #include "aw6_scan.h"
+#include "formats/exchange.h"
 #include "formats/mod_ini.h"
 
 #include <stddef.h>
@@ -51,6 +52,13 @@ int aw6_project_save(const char *dir, const char *name, const char *description,
 
 /* 1 when `dir` holds an imported project */
 int aw6_project_present(const char *dir);
+
+/* The package's files of the project in `dir` added to `out` (mod.ini made from project.ini, and piece/), checked the way the game checks a track piece;
+ * `from` gets the CD track they are made over ("AL", "TR3"; "" for a project made before it was recorded). 0 with `why`. */
+int aw6_project_files(const char *dir, FileSet *out, char *from, size_t from_cap, char *why, size_t why_cap);
+
+/* The card's version into project.ini, which the package takes from then on (0.1 until one is written). 0 with `why`, and nothing written. */
+int aw6_project_save_version(const char *dir, const char *version, char *why, size_t why_cap);
 
 /* <dir>/build/<id>.zip from project.ini and piece/, checked the way the game checks a track piece; `zip` gets its path. 0 with `why`. */
 int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, size_t why_cap);
