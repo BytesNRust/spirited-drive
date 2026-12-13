@@ -422,9 +422,11 @@ grep -q "installed fresh 0.1" "$work/log" && grep -q "installed into" "$work/log
 # the game is not where --game says: Install says so, and what to do, without running anything
 out=$("$editor" "$work/proj" --frames 2 --install --game "$work/no-such-game" --user "$work/u2" 2>&1) && fail "install with a game that is not there went"
 echo "$out" | grep -q "copy Spirited Drive and Spirited Drive Studio to Applications" || fail "no hint about the game's place: $out"
-# and with no --game at all, from a folder with no ./tnfs (skipped where the game really is in /Applications)
-if [ ! -x "/Applications/Spirited Drive.app/Contents/MacOS/tnfs" ] && [ ! -x "$(dirname "$editor")/../../../Spirited Drive.app/Contents/MacOS/tnfs" ]; then
-    out=$(cd "$work" && "$editor" "$work/proj" --frames 2 --install 2>&1) && fail "install with no game found went"
+# and with no --game at all, from a folder with no ./tnfs: a copy of the editor, since the Studio also looks for the game beside itself
+# (a build tree has tnfs there) (skipped where the game really is in /Applications)
+if [ ! -x "/Applications/Spirited Drive.app/Contents/MacOS/tnfs" ]; then
+    mkdir "$work/bare" && cp "$editor" "$work/bare/tnfs-track-editor"
+    out=$(cd "$work" && "$work/bare/tnfs-track-editor" "$work/proj" --frames 2 --install 2>&1) && fail "install with no game found went"
     echo "$out" | grep -q "Applications" || fail "no hint with no game found: $out"
 fi
 
