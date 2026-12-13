@@ -2,6 +2,7 @@
 #include "panels.h"
 #include "help_marker.h"
 #include "ui_probe.h"
+#include "handling_panel.h"
 #include "physics_popup.h"
 #include "path_elide.h"
 #include "sheet_ui.h"
@@ -731,6 +732,7 @@ void car_panel(App *a)
             photos_section(a, problems, count);
             ImGui::EndDisabled();
         }
+        if (handling_rows && !own_card && app_car_is_kit(a)) handling_section(a);
     }
     ImGui::End();
 }

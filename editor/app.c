@@ -310,6 +310,7 @@ void app_free(App *a)
     psd_job_free(&a->psd);
     car_build_job_free(&a->car_build);
     car_edit_free(&a->edit);
+    car_handling_free(a->handling);
     mask_edit_free(&a->mask.me);
     track_undo_free(&a->track_undo);
     track_tex_close(a->scenery_art);
@@ -548,6 +549,7 @@ void app_carry_window(App *to, const App *from)
     to->export_pick = from->export_pick;
     to->tweak_list = from->tweak_list;   /* the main menu comes back on the list the tweak was opened from */
     to->drive_pick = from->drive_pick;   /* the editor's setting, not the project's */
+    to->handling_noticed = from->handling_noticed;   /* said once a session */
     memcpy(to->light_dir, from->original_dir[0] != '\0' ? from->data_dir : from->light_dir, sizeof to->light_dir);   /* an original track's own light folder stays with it */
     memcpy(to->data_dir, from->data_dir, sizeof to->data_dir);
     memcpy(to->repo_arg, from->repo_arg, sizeof to->repo_arg);

@@ -3,6 +3,7 @@
 #ifndef TNFS_TRACK_EDITOR_APP_H
 #define TNFS_TRACK_EDITOR_APP_H
 
+#include "car_handling.h"
 #include "car_build_job.h"
 #include "car_edit.h"
 #include "catalogue_submit.h"
@@ -384,6 +385,13 @@ typedef struct {
     char clone_error[APP_MSG];
     int physics_dialog;          /* the Physics from question (what it overwrites) is up: Copy or Cancel */
     int physics_pick;            /* the car it names, 0..CAR_PHYSICS_WORDS-1 (editor/car_physics_from.h); meaningful once physics_chosen */
+    struct CarHandling *handling; /* the Handling step's editor (car_handling.h), opened when first drawn; freed with the project and after Physics from */
+    int handling_tried;          /* it was opened or refused (`handling_why`): not again every frame */
+    char handling_why[APP_MSG];
+    int handling_each_gear;      /* one shift point per gear instead of one for all */
+    int handling_noticed;        /* the session's note about the replays was said */
+    double handling_range[CH_COUNT][2];   /* the game's eight cars for each setting, where handling_ranged */
+    char handling_ranged[CH_COUNT];
     int physics_chosen;          /* the row's car was picked: until then the row says «not set» and Copy... is off (nothing is the car's own value there) */
     WorkspaceList workspace_list;  /* the projects in it, scanned when it is set and when the window starts */
 

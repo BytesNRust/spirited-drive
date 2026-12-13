@@ -163,6 +163,25 @@ static void undo_and_reset(void)
     snprintf(kit, sizeof kit, "%s/kit", root);
 }
 
+/* a file changed by something else (an editor of text, Physics from) is taken as it is: a later change keeps it, and the old steps do not write over it */
+static void changed_outside(void)
+{
+    char why[300];
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK(car_handling_set(h, CH_POWER, 150, why, sizeof why));
+    put("0x03c\tpower\ti32\t40000\n0x0b0\tidle_rpm\ti32\t800\n0x358\trpm_fall\ti32\t777\n");
+    CHECK(car_handling_set(h, CH_IDLE_RPM, 900, why, sizeof why));
+    CHECK(has("\trpm_fall\ti32\t777\n") && has("\tpower\ti32\t40000\n") && has("\tidle_rpm\ti32\t900\n"));
+    CHECK(car_handling_undo(h) && has("\tidle_rpm\ti32\t800\n") && has("\trpm_fall\ti32\t777\n"));
+    CHECK(!car_handling_undo(h));   // the step before the outside change is gone
+    put("0x03c\tpower\ti32\t12345\n");
+    CHECK(!car_handling_redo(h) && has("\tpower\ti32\t12345\n"));
+    car_handling_free(h);
+}
+
 /* a CD of the eight cars whose idle_rpm is 100 x (1 + its place) */
 static void range(void)
 {
@@ -196,6 +215,7 @@ int main(void)
     values();
     gears();
     undo_and_reset();
+    changed_outside();
     range();
     return TEST_REPORT();
 }
