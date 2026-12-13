@@ -250,6 +250,8 @@ jobs:
             exit 1
           fi
           tools/package_studio_windows.sh dist/*.zip build/studio/tnfs-track-editor.exe studio-dist ${{ github.sha }}
+          cmake --build build/studio --target test_editor_proc_run
+          ctest --test-dir build/studio -R '^editor_proc_run$' --output-on-failure --no-tests=error
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         if: inputs.studio
