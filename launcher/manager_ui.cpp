@@ -214,7 +214,9 @@ void page(Manager *m)
     } else if (m->page == PAGE_CATALOGUE) {
         catalogue_page(m);
     } else {
-        ImGui::TextDisabled("Nothing here yet.");
+        ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
+        ui_probe("play_hint");
+        ImGui::TextWrapped("To add cars or tracks, install them on Installed, then switch them on in an edition on Editions.");
     }
     ImGui::EndChild();
 }

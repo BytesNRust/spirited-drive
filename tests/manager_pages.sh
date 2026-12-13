@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Spirited Drive Manager, headless: it opens on Play, each row of the sidebar opens its page, and Settings shows the player folder (--user, as in the game)
+# Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the sidebar opens its page, and Settings shows the player folder (--user, as in the game)
 # and the game's program: --game, else the tnfs beside the Manager.
 # usage: manager_pages.sh <tnfs-launcher>
 set -eu
@@ -20,6 +20,9 @@ pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
 [ "$pages" = "Play Editions Installed Settings Play " ] || fail "the pages were: $pages"
 has "player folder: $work/player"
 has "game: $work/a game"
+
+# the first page tells a new player what to do
+"$manager" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
 
 # no --game: the program beside the Manager
 cp "$manager" "$work/beside/tnfs-launcher"
