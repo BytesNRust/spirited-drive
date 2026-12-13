@@ -24,6 +24,10 @@ grep -q '^packed=p\.zip$' "$work/p/studio/check.ini" || fail "Zip is not recorde
 "$editor" "$work/p" --user "$work/u4" --window 1280x800 --frames 4 --steps ui-click:deliver,ui-tip:track_install >"$work/log" 2>&1 || fail "reopen: $(cat "$work/log")"
 grep -q "^ui tip: track_install: none" "$work/log" || fail "a project with a zip reopened: Install for testing is greyed: $(grep '^ui tip' "$work/log")"
 
+# after Zip, a button shows the package in its folder
+"$editor" "$work/p" --user "$work/u5" --window 1280x800 --frames 4 --steps ui-click:deliver,ui-click:track_build,patience:10,ui-click:show_zip >"$work/log" 2>&1 || fail "no Show folder after Zip: $(cat "$work/log")"
+grep -q '^reveal: .*/p/build/p\.zip$' "$work/log" || fail "Show folder does not point at the package: $(grep '^reveal' "$work/log")"
+
 # the Check button says what Problems shows: a green new project; red for a road too short for a stage or one that cannot be made; amber for a note alone
 check_is() {   # check_is PROJECT WANT
     "$editor" "$work/$1" --user "$work/u-$1" --window 1280x800 --frames 4 --steps print-check >"$work/log" 2>&1 || fail "$1: $(cat "$work/log")"

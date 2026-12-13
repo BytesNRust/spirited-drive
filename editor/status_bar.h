@@ -18,7 +18,7 @@ void status_bar_work_end(void);
 /* a turn of the main loop ended after `seconds` of work (its pause not counted) */
 void status_bar_turn(const App *a, double seconds);
 /* draws the bar along the window's bottom: before the dock spaces, which take what it leaves */
-void status_bar_draw(const App *a);
+void status_bar_draw(App *a);
 /* the messages so far, newest first, drawn where the caller is (the Messages list and the Log panel) */
 void status_bar_messages_draw(void);
 /* for --steps print-bar and print-messages: the bar as last drawn, and the messages, newest first */
