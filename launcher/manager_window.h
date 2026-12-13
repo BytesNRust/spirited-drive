@@ -19,6 +19,8 @@ void manager_window_close(void);
 int manager_window_events(Manager *m);
 /* the system's file dialog for a zip; the one picked goes to m->zip at a later manager_window_events */
 void manager_window_pick_zip(void);
+/* the system's file dialog for the game's program; the one picked goes to m->picked_game at a later manager_window_events */
+void manager_window_pick_game(void);
 /* a file's drop, as the system's; `path` must outlive the event */
 void manager_window_drop(const char *path);
 /* the PNG at `path` as a picture to draw, or NULL; SDL_DestroyTexture when done with it */

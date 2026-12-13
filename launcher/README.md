@@ -1,6 +1,6 @@
 # launcher/: Spirited Drive Manager
 
-An optional window beside the game. Its binary is `tnfs-launcher`; the game still starts on its own, as before. The Play bar starts the game, Editions edits the editions, Installed manages the mods, and Settings shows the player folder and the game it found.
+An optional window beside the game. Its binary is `tnfs-launcher`; the game still starts on its own, as before. The Play bar starts the game, Editions edits the editions, Installed manages the mods, and Settings shows the player folder and the game it found; when none is found, Choose the game asks for its program (Settings can choose another).
 
 - **Editions:** New, Duplicate, Rename and Delete; each car, track and tweak switched on or off and put in order. The standard edition is locked, and an edition keeps at least one car and one track. They are the game's own files (`editions/` in the player folder), written by the game's code and saved at each change.
 

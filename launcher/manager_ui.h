@@ -24,6 +24,8 @@ typedef struct {
     PlayEdition editions[MANAGER_EDITIONS];
     int edition_count;
     int running;                 /* the game Play started has not ended */
+    int game_asked;              /* set by a Choose the game button; the program opens the system's file dialog */
+    char picked_game[PLAY_GAME_MAX]; /* what was picked there; "" when nothing new was */
     int play_asked;              /* set by Play's button; the program starts the game */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
@@ -56,7 +58,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * and play; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too) */
+ * play and, with no game, choose_game; Settings' settings_choose_game; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

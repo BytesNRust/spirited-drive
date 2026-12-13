@@ -17,12 +17,15 @@ extern "C" {
 /* the order of the game's modes (port_profile.h) */
 enum { PLAY_STOCK, PLAY_RESTORED, PLAY_RESTOMOD, PLAY_MODES };
 
+enum { PLAY_GAME_MAX = 1024 };
+
 /* what --mode takes: "stock", "restored", "restomod" */
 const char *play_mode_key(int mode);
 
 typedef struct {
     int mode;
     char edition[EDITION_ID_MAX + 1]; /* Restomod's; "" the standard one */
+    char game[PLAY_GAME_MAX];         /* the game's program the player chose; "" when none was */
 } PlayChoice;
 
 /* the last choice kept; Restomod and the standard edition when none was (or what was kept cannot be read) */
