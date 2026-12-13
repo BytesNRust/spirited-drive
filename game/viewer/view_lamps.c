@@ -1,6 +1,7 @@
 /* port (the tunnel lamps, tunnel_lamp_textures.h; lamp_flares): the lamp textures of the frame, their tables and the halos drawn round them, moved out of
  * ported_view.c. The state is the lamps the track file names, the bitmaps they are drawn on and the halos noted while the frame was drawn. */
 #include "game/viewer/view_lamps.h"
+#include "game/race/track_node_light.h"
 
 #include "game/gfx/quad.h"
 #include "game/gfx/raster_record.h"
@@ -19,6 +20,9 @@ static TunnelLampTexture lamp_spec[LAMPS_MAX];
 static int lamp_count;
 static const FshEntry *lamp_bitmap[LAMPS_MAX][LAMP_VARIANTS];
 static uint8_t lamp_tables[LAMPS_MAX][MODERN_FOG_LEVELS][256];
+/* the same over a tunnel's own look (view_tables.c), a tone's each, made when first drawn and dropped with the tables */
+static uint8_t zone_lamp_tables[TRACK_NODE_LIGHT_TONES][LAMPS_MAX][MODERN_FOG_LEVELS][256];
+static uint8_t zone_lamp_made[TRACK_NODE_LIGHT_TONES][LAMPS_MAX];
 
 void ported_view_set_tunnel_lamps(const TunnelLampTexture *lamps, int count)
 {
@@ -146,6 +150,7 @@ void view_lamps_textures(const TrackArt *art)
  * (cheap: a texture and 16 tables) */
 void view_lamps_make_tables(const TrackArt *art, const uint8_t (*tunnel_tables)[256])
 {
+    memset(zone_lamp_made, 0, sizeof zone_lamp_made);
     for (int i = 0; i < lamp_count; i++)   /* the lamp textures of this track, in each of their variants */
         for (int v = 0; v < LAMP_VARIANTS; v++) {
             const TrackTexture *t = lamp_spec[i].slot >= 0 && lamp_spec[i].slot < TRACK_TEXTURE_SLOTS && v < TRACK_TEXTURE_VARIANTS
@@ -310,4 +315,10 @@ void view_lamps_set_flares(int on) { flare_on = on != 0; }
 int view_lamps_flares(void) { return flare_on; }
 int view_lamps_count(void) { return lamp_count; }
 uint8_t (*view_lamps_table(int lamp))[256] { return lamp_tables[lamp]; }
+const uint8_t (*view_lamps_table_over(int lamp, int tone, const uint8_t (*base)[256]))[256]
+{
+    if (!zone_lamp_made[tone][lamp]) tunnel_lamp_texture_tables(lamp_exempt_set[lamp], base, MODERN_FOG_LEVELS, zone_lamp_tables[tone][lamp]);
+    zone_lamp_made[tone][lamp] = 1;
+    return (const uint8_t (*)[256])zone_lamp_tables[tone][lamp];
+}
 void view_lamps_frame_start(void) { tunnel_flare_count = 0, probed_count = 0, frame_open = 1; }
