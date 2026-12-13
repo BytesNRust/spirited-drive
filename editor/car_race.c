@@ -184,6 +184,9 @@ int car_race_piece_id_ok(const char *id)
     return 1;
 }
 
+/* the midday art, as a race from the menus takes it: a bare --drive takes the morning/evening art and its orange sky */
+static const char MIDDAY[] = "TNFS_MIDDAY=1";
+
 /* Test drive: the piece the run installed (--mods: the profile's mods are the scratch folder's, empty but for it), a time trial in the window with the menu's car */
 /* the look's weather for the game: none for clear; rain and the storm with the wipers on (the dash's blades sweep: what the rain is chosen to see) */
 static int add_weather(RaceCommand *out, int weather)
@@ -206,7 +209,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
     ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "0");
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
-    ok = ok && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
+    ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
@@ -256,7 +259,7 @@ int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, ch
     if (s->slot > 0) ok = ok && add_env(out, "TNFS_FOLLOW_CAR=%d", s->slot);
     if (s->slot > 0 && s->photo_ticks > 0 && s->car->kind == EXPORT_TRAFFIC) ok = ok && add_env(out, "TNFS_FOLLOW_SETTLE=%d", RACE_FOLLOW_SETTLE);   /* parked until the player nears */
     if (s->seed != 0) ok = ok && add_env(out, "TNFS_DRIVE_SEED=%u", (unsigned)s->seed);
-    ok = ok && add_weather(out, s->weather);
+    ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather);
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
