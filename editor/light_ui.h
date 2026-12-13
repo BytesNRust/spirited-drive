@@ -53,7 +53,8 @@ typedef struct {
     int rows_next;               /* the Rows grid: how many nodes "Copy to the next" writes (0 = the default, until it is shown) */
     int resort;                  /* a line of the lists was edited: they are put in order when no field is being edited (light_track_sort), not while it is typed in */
     LightCompare compare;        /* part D: the Before picture or the four times of day beside the photo (light_compare.h) */
-    unsigned own_tried;          /* an own track's light that did not open: the road's node count + 1 then, so it is not read again every frame */
+    unsigned own_tried;          /* an own track's light that did not open: the road's node count + 1 then (1 for a whole track's), so it is not read again every frame */
+    int stage, stages;           /* a whole track's: the stage whose light.txt is open (0 for stage 1) and how many there are, read when it is opened */
 } LightUi;
 
 #endif

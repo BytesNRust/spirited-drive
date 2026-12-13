@@ -93,6 +93,29 @@ static void edit_save(void)
     CHECK(!light_track_session_open(&s, dir, "CY2", 100, why, sizeof why) && strstr(why, "not of CY2") != NULL);
 }
 
+/* a whole-track kit's own light file: any folder, any name, and its `track` line (the CD track the stage was copied from) stays */
+static void one_file(void)
+{
+    char path[700], why[300];
+    LightTrackSession s;
+    snprintf(path, sizeof path, "%s/light.txt", root);
+    CHECK(!light_track_session_open_file(&s, path, "MYROAD1", 100, why, sizeof why) && strstr(why, "light.txt") != NULL);
+    write_file(path, FILE_TEXT);
+    CHECK(light_track_session_open_file(&s, path, "MYROAD1", 100, why, sizeof why) && s.has_file && strcmp(s.track, "MYROAD1") == 0);
+    char where[700];
+    light_track_session_path(&s, where, sizeof where);
+    CHECK(strcmp(where, path) == 0);
+    LightTrackSun sun = { 1, 1, 1, 100.0, 30.0, 80.0, 0, 0.0 };
+    CHECK(light_track_set_sun(&s.file, LT_TIME_A, &sun, why, sizeof why));
+    light_track_session_changed(&s);
+    CHECK(light_track_session_dirty(&s) && light_track_session_save(&s, why, sizeof why) && !light_track_session_dirty(&s));
+    size_t size = 0;
+    char *on_disk = slurp(path, &size);
+    CHECK(on_disk != NULL && strstr(on_disk, "sun 100 30 80") != NULL && strstr(on_disk, "track CY1") != NULL);
+    free(on_disk);
+    light_track_session_close(&s);
+}
+
 static void under_original_folder(void)
 {
     char dir[700], sub[800], why[300];
@@ -140,6 +163,7 @@ int main(int argc, char **argv)
     folder_rules();
     edit_save();
     under_original_folder();
+    one_file();
     if (argc > 2) nodes_of_the_tri(argv[1], argv[2]);
     nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     return TEST_REPORT();

@@ -234,7 +234,7 @@ void confirm_popup(App *a)
                                                                                                                               : a->confirm == APP_ACT_LIGHT_AT ? "choosing another light folder"
                                                                                                                                                                : a->confirm == APP_ACT_MAIN ? "going to the main menu"
                                                                                                                                                                : "opening another project";
-        ImGui::Text("Save the changes to \"%s\" before %s?", a->kind == APP_KIND_CAR ? a->car.info.id : a->kind == APP_KIND_LIGHT ? "the light file" : a->project.id, then);
+        ImGui::Text("Save the changes to \"%s\" before %s?", a->kind == APP_KIND_CAR ? a->car.info.id : a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT ? "the light file" : a->project.id, then);
         ImGui::Spacing();
         int answer = -1;
         if (ImGui::Button("Save")) answer = APP_ANSWER_SAVE;

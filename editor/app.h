@@ -616,6 +616,8 @@ int app_light_busy(const App *a);
 void app_light_free(App *a);
 /* 1 when the Track light panels have a file open: the Track light window, or an own track's Light step */
 int app_light_here(const App *a);
+/* A whole track's Light step shows another stage's light.txt (0 for stage 1); 0, with the reason shown, while the open one is unsaved. */
+int app_light_kit_stage(App *a, int stage);
 /* An own track's Light step: opens <project>/light/track_light/<STEM>1.txt (made with nothing set when it is not there) on the road as it is; again when the road's node
  * count changed and nothing is unsaved. Called while the step is drawn. */
 void app_light_own_sync(App *a);
