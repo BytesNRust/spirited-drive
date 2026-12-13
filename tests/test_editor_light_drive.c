@@ -194,6 +194,7 @@ static void test_photo_and_drive_same_light(void)
             CHECK(has(pc.envp, want) && has(dc.envp, want));
             CHECK(has(pc.envp, "TNFS_WEATHER=clear") && has(dc.envp, "TNFS_WEATHER=clear"));
             CHECK(strcmp(env_of(pc.envp, "TNFS_VIEW="), env_of(dc.envp, "TNFS_VIEW=")) == 0 && env_of(pc.envp, "TNFS_VIEW=")[0] != '\0');
+            CHECK(has(pc.envp, "TNFS_MIDDAY=1") && has(dc.envp, "TNFS_MIDDAY=1"));   /* the midday art, as a race takes it */
             CHECK(has(pc.envp, "TNFS_TRACK_MASKS=/masks") && has(dc.envp, "TNFS_TRACK_MASKS=/masks"));
             car_race_command_free(&pc), car_race_command_free(&dc);
             CHECK(car_race_user_files(pdir, LETTERS[l] == 'N', NULL, why, sizeof why) && car_race_force_light(pdir, why, sizeof why));
