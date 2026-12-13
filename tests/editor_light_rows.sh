@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Track light window's Rows grid: the rows the game made (the fake game's dump), a cell dragged writes the node's `rows` line, the node column moves the focus, Revert takes the line off,
+# The Track light window's Rows grid: the rows the game made (the fake game's dump), a cell dragged writes the node's `rows` line, the list is every node of the road with the photo's one in view, the node column moves the focus, Revert takes the line off,
 # "Copy to the next" writes one line over the following nodes and Copy to... takes a line to another time. No CD data and no real game: a fake TRI and a fake game, as editor_light_window.sh.
 # usage: editor_light_rows.sh EDITOR MAKE_FAKE_TRI
 set -u
@@ -25,8 +25,11 @@ chmod +x "$work/fake_game"
 export FAKE_PICTURE="$work/picture.ppm"
 printf 'P6\n1280 960\n255\n' > "$FAKE_PICTURE"
 head -c 3686400 /dev/zero | LC_ALL=C tr '\000' '\100' >> "$FAKE_PICTURE"
-studio() { "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --user "$work/u" --ask light --window 1280x1000 --frames 4 --steps "$1" > "$work/log" 2>&1; }
-start=light-idle:600,ui-click:time_B,ui-click:node_p10,light-idle:600
+studio_at() { "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --user "$work/u" --ask light --window "1280x$1" --frames 4 --steps "$2" > "$work/log" 2>&1; }
+studio() { studio_at 1000 "$1"; }
+# the Rows list is at the panel's foot: the wheel takes the panel down to it (and up again for what is at the top)
+down=ui-wheel:time_B,-100,light-idle:60 up=ui-wheel:rows_next,100,light-idle:60
+start=light-idle:600,ui-click:time_B,ui-click:node_p10,light-idle:600,$down
 lines() { grep '^rows line:' "$work/log"; }
 
 studio "$start,light-rows" || fail "the flow: $(tail -3 "$work/log")"
@@ -38,13 +41,35 @@ set -- $(lines | sed -n 1p | cut -d: -f2)
 [ "${1:-}" = 10 ] && [ "${2:-}" = 10 ] && [ "${6:-0}" -gt 13 ] && [ "${3:-}" = 10 ] && [ "${13:-}" = 20 ] || fail "a dragged cell did not write the node's line: $(lines)"
 [ "$(lines | wc -l | tr -d ' ')" = 1 ] || fail "Revert left a line, or the drag wrote more than one: $(lines)"
 
-# the node column moves the focus; the grid is the focus and three on each side, kept inside the road
-studio "$start,ui-click:rows13_node,light-rows,ui-click:node_m10,ui-click:node_m10,light-idle:600,ui-click:rows3_node,light-rows" || fail "the focus flow: $(tail -3 "$work/log")"
-[ "$(grep '^light rows:' "$work/log" | awk '{ print $4 }' | tr '\n' ' ')" = "13 3 " ] || fail "a click on a node did not move the focus: $(grep '^light rows' "$work/log")"
-studio "$start,ui-click:rows6_node,light-rows" && fail "a node four before the focus is in the grid"
+# the node column moves the focus
+studio "$start,ui-click:rows13_node,light-rows,light-idle:600,ui-click:rows11_node,light-rows" || fail "the focus flow: $(tail -3 "$work/log")"
+[ "$(grep '^light rows:' "$work/log" | awk '{ print $4 }' | tr '\n' ' ')" = "13 11 " ] || fail "a click on a node did not move the focus: $(grep '^light rows' "$work/log")"
+
+# the list is every node of the road: a cell of a node far from the photo's one is edited where it is, without moving the photo there
+studio "$start,ui-wheel:rows10_node,1000,light-idle:60,ui-span:rows0_c3,0.5,2.5,light-rows" || fail "editing the first node: $(tail -3 "$work/log")"
+grep -q '^light rows: node 10 ' "$work/log" || fail "editing a far node moved the photo: $(grep '^light rows' "$work/log")"
+lines | grep -q '^rows line: 0 0 ' || fail "the first node's cell was not written: $(lines)"
+studio "$start,ui-wheel:rows10_node,-1000,light-idle:60,ui-span:rows119_c3,0.5,2.5,light-rows" || fail "editing the last node: $(tail -3 "$work/log")"
+lines | grep -q '^rows line: 119 119 ' || fail "the last node's cell was not written: $(lines)"
+
+# the columns' names stay over the list as it scrolls
+studio "$start,ui-rect:rows_head,ui-wheel:rows10_node,-5,light-idle:60,ui-rect:rows_head" || fail "scrolling the list: $(tail -3 "$work/log")"
+[ "$(grep '^ui rect: rows_head' "$work/log" | uniq | wc -l | tr -d ' ')" = 1 ] || fail "the header scrolled away with the list: $(grep '^ui rect' "$work/log")"
+
+# the photo's node is in view when the window opens, and again when the panel moves the photo away from what is listed
+far=light-idle:600,ui-click:time_B,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,light-idle:600
+foot=$far,$down
+studio "$foot,ui-click:rows60_node,light-rows" || fail "the photo's node is not in view: $(tail -3 "$work/log")"
+studio "$foot,ui-click:rows0_node,light-rows" && fail "the list did not follow the photo's node: its first row is still in view"
+studio "$foot,ui-wheel:rows60_node,1000,light-idle:60,$up,ui-click:node_p10,light-idle:600,$down,ui-click:rows70_node,light-rows" || fail "the list did not follow the photo to node 70: $(tail -3 "$work/log")"
+
+# a taller window shows a taller list
+tall() { studio_at "$1" "$start,ui-rect:rows_table" || fail "the list of a 1280x$1 window: $(tail -3 "$work/log")"; sed -n 's/^ui rect: rows_table [0-9]* [0-9]* [0-9]* //p' "$work/log"; }
+short=$(tall 1000) high=$(tall 1400)
+[ "${high:-0}" -gt "$((${short:-0} + 200))" ] || fail "the list is not taller in a taller window: $short, then $high"
 
 # Copy to the next nodes, and Copy to... another time
-studio "$start,ui-span:rows10_c3,0.5,2.5,light-idle:600,ui-click:rows_next,light-rows,ui-click:rows10_copy,ui-click:rows10_copy_Night,ui-click:time_N,light-rows" || fail "the copy flow: $(tail -3 "$work/log")"
+studio "$start,ui-span:rows10_c3,0.5,2.5,light-idle:600,ui-click:rows_next,light-rows,ui-click:rows10_copy,ui-click:rows10_copy_Night,$up,ui-click:time_N,light-rows" || fail "the copy flow: $(tail -3 "$work/log")"
 lines | grep -q '^rows line: 11 13 10 ' || fail "Copy to the next did not write one line over the following three nodes: $(lines)"
 [ "$(lines | tail -n 1 | cut -d' ' -f3-4)" = "10 10" ] || fail "Copy to... did not take the node's line to Night: $(lines)"
 

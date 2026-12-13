@@ -756,7 +756,7 @@ void tone_rows(App *a)
 // the grid's columns are the points of the row as the strip bar draws them, left to right
 constexpr int ROW_ORDER[LT_POINTS] = { 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5 };
 constexpr const char *ROW_LABEL[LT_POINTS] = { "10", "9", "8", "7", "6", "C", "1", "2", "3", "4", "5" };
-constexpr int ROWS_EACH_SIDE = 3, ROWS_NEXT = 3;
+constexpr int ROWS_LEAST = 8, ROWS_NEXT = 3;
 
 // the values in force at a node: its `rows` line, else what the game made
 void row_values(const LightTrack &f, int time, unsigned node, const unsigned char *made, unsigned char out[LT_POINTS])
@@ -772,19 +772,24 @@ void rows_node(App *a, unsigned node, const char *made_track, char letter)
     LightTrack &f = file_of(a);
     const int time = time_of(a);
     const unsigned char *made = light_photo_made_rows(&a->light.photo, made_track, letter, node);
-    if (made == nullptr) return;
+    if (made == nullptr) {   // past what the photo's run dumped: the line keeps its place in the list
+        ImGui::TableNextRow(ImGuiTableRowFlags_None, ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().CellPadding.y);
+        ImGui::TableNextColumn();
+        ImGui::Text("%u", node);
+        return;
+    }
     char why[LT_WHY];
     const bool set = light_rows_line(&f, time, node) >= 0;
     unsigned char value[LT_POINTS];
     row_values(f, time, node, made, value);
     ImGui::TableNextRow();
-    if (node == static_cast<unsigned>(a->light.node)) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header, 0.5f));
+    if (node == static_cast<unsigned>(a->light.node)) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_HeaderActive, 0.6f));
     ImGui::PushID(static_cast<int>(node));
     { char scope[24]; snprintf(scope, sizeof scope, "rows%u", node); ui_probe_scope(scope); }
     ImGui::TableNextColumn();
     char label[16];
     snprintf(label, sizeof label, "%u", node);
-    if (ImGui::Selectable(label)) app_light_set_node(a, static_cast<long>(node));
+    if (ImGui::Selectable(label, node == static_cast<unsigned>(a->light.node))) app_light_set_node(a, static_cast<long>(node));
     ui_probe("node");
     for (int c = 0; c < LT_POINTS; ++c) {
         const int point = ROW_ORDER[c];
@@ -854,38 +859,66 @@ void rows_copy(App *a, unsigned node, const unsigned char *made)
     else refused(a, why);
 }
 
+// every node of the road in a list as tall as the panel has room for; only the rows in view are drawn
+void rows_list(App *a, const char *made_track, char letter)
+{
+    static FitColumn cols[LT_POINTS + 2];
+    cols[0] = { "Node", 34.0f };
+    for (int c = 0; c < LT_POINTS; ++c) cols[1 + c] = { ROW_LABEL[c], 24.0f };
+    cols[LT_POINTS + 1] = { "", 16.0f };
+    const ImGuiStyle &style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(1.0f, style.CellPadding.y));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.0f, style.FramePadding.y));
+    const float row_h = ImGui::GetFrameHeight() + 2.0f * style.CellPadding.y;
+    const float head_h = ImGui::GetTextLineHeight() + 2.0f * style.CellPadding.y;
+    const float around = head_h + style.ScrollbarSize + 2.0f;
+    const float under = ImGui::GetFrameHeightWithSpacing() + style.WindowPadding.y;   // Copy to the next
+    const float least = row_h * ROWS_LEAST + around;
+    // a panelful: scrolled to, the panel shows the whole list's frame, and a taller window shows more rows
+    float height = ImGui::GetWindowHeight() - ImGui::GetFrameHeightWithSpacing() - under;
+    if (height < least) height = least;
+    const unsigned last = last_node(a);
+    const float all = row_h * static_cast<float>(last + 1) + around;
+    if (height > all) height = all;
+    if (table_fit_begin("##rows", cols, LT_POINTS + 2, height, true)) {
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+        ui_probe("rows_head");   // the last column's header
+        const unsigned node = static_cast<unsigned>(a->light.node);
+        if (a->light.rows_at != a->light.node + 1) {   // the list opens, or the photo moved: its node in view, in the middle when it was not
+            const float view = height - around, top = row_h * static_cast<float>(node), scroll = ImGui::GetScrollY();
+            if (a->light.rows_at == 0 || top < scroll || top + row_h > scroll + view) ImGui::SetScrollY(top > (view - row_h) * 0.5f ? top - (view - row_h) * 0.5f : 0.0f);
+            a->light.rows_at = a->light.node + 1;
+        }
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(last + 1), row_h);
+        while (clipper.Step())
+        for (int n = clipper.DisplayStart; n < clipper.DisplayEnd; ++n) rows_node(a, static_cast<unsigned>(n), made_track, letter);
+        table_fit_end();
+        ui_probe("rows_table");
+    }
+    ImGui::PopStyleVar(2);
+}
+
 void rows_rows(App *a)
 {
     const bool open = section("Rows", light_track_count(&file_of(a), time_of(a), LT_ROWS), "lightrows");
     ImGui::SameLine();
     help_marker("Rows: the light of each point of the road, node by node, 0 to 255, as the game makes it (C is the centre point, then the points out to each side). Drag a value, or "
-                "double click to type it: the node then has a line of its own that replaces the made row. A value not as made is coloured; x takes the line off. The grid shows the node "
-                "in focus and three on each side; click a node's number to go to it.");
-    if (!open) return;
+                "double click to type it: the node then has a line of its own that replaces the made row. A value not as made is coloured; x takes the line off. The list has every node "
+                "of the road and opens at the photo's one, which is marked; any node is edited where it is. Click a node's number to move the photo there.");
+    if (!open) {
+        a->light.rows_at = 0;
+        return;
+    }
     const char letter = light_ui_time_letter(a->light.time);
     const char *track = a->light.session.track;
-    const unsigned node = static_cast<unsigned>(a->light.node), last = last_node(a);
-    const unsigned char *made = light_photo_made_rows(&a->light.photo, track, letter, node);
-    if (made == nullptr) {
+    const unsigned node = static_cast<unsigned>(a->light.node);
+    if (light_photo_made_rows(&a->light.photo, track, letter, node) == nullptr) {
         ImGui::TextDisabled("No photo of this time yet.");
         return;
     }
-    static FitColumn cols[LT_POINTS + 2];
-    cols[0] = { "Node", 34.0f };
-    for (int c = 0; c < LT_POINTS; ++c) cols[1 + c] = { ROW_LABEL[c], 24.0f };
-    cols[LT_POINTS + 1] = { "", 16.0f };
-    const unsigned from = node > ROWS_EACH_SIDE ? node - ROWS_EACH_SIDE : 0;
-    const unsigned to = last - node > ROWS_EACH_SIDE ? node + ROWS_EACH_SIDE : last;
-    const float row_h = ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().CellPadding.y;
-    const float height = row_h * static_cast<float>(to - from + 2) + ImGui::GetStyle().ScrollbarSize + 2.0f;
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(1.0f, ImGui::GetStyle().CellPadding.y));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.0f, ImGui::GetStyle().FramePadding.y));
-    if (table_fit_begin("##rows", cols, LT_POINTS + 2, height)) {
-        ImGui::TableHeadersRow();
-        for (unsigned n = from; n <= to; ++n) rows_node(a, n, track, letter);
-        table_fit_end();
-    }
-    ImGui::PopStyleVar(2);
+    rows_list(a, track, letter);
     rows_copy(a, static_cast<unsigned>(a->light.node), light_photo_made_rows(&a->light.photo, track, letter, static_cast<unsigned>(a->light.node)));
 }
 

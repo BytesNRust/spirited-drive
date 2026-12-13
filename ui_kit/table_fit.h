@@ -22,8 +22,8 @@ typedef struct {
 } FitColumn;
 
 /* BeginTable `id` with `count` columns (at most 16) that fill the panel, resizable, scrolling across when they do not fit. `height` as BeginTable's outer height. Same result as BeginTable: when
- * true, the caller draws the header row and the rows and ends it with table_fit_end(). */
-bool table_fit_begin(const char *id, const FitColumn *columns, int count, float height);
+ * true, the caller draws the header row and the rows and ends it with table_fit_end(). `scroll_down`: the table scrolls its rows itself, so a frozen header row stays over them. */
+bool table_fit_begin(const char *id, const FitColumn *columns, int count, float height, bool scroll_down = false);
 void table_fit_end();
 
 /* the width an item has in a cell: all of it (not -FLT_MIN, which a stretch column turns into a NaN size under UBSan) */

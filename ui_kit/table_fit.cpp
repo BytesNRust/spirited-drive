@@ -47,7 +47,7 @@ float table_fit_cell()
     return w > 1.0f ? w : 1.0f;
 }
 
-bool table_fit_begin(const char *id, const FitColumn *columns, int count, float height)
+bool table_fit_begin(const char *id, const FitColumn *columns, int count, float height, bool scroll_down)
 {
     if (count > FIT_COLUMNS) count = FIT_COLUMNS;
     const ImGuiStyle &style = ImGui::GetStyle();
@@ -63,7 +63,8 @@ bool table_fit_begin(const char *id, const FitColumn *columns, int count, float 
     const float least = sum + static_cast<float>(count) * (2.0f * style.CellPadding.x + 1.0f);   // the cells' padding and the borders are not in a column's width
     const float room = ImGui::GetContentRegionAvail().x - 1.0f;
     const float inner = room - 3.0f > least ? room - 3.0f : least;   // all of the panel's width, or what the columns need and the table scrolls across
-    if (!ImGui::BeginTable(id, count, ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollX, ImVec2(0.0f, height), inner)) return false;
+    const ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollX | (scroll_down ? ImGuiTableFlags_ScrollY : ImGuiTableFlags_None);
+    if (!ImGui::BeginTable(id, count, flags, ImVec2(0.0f, height), inner)) return false;
     for (int i = 0; i < count; ++i) ImGui::TableSetupColumn(columns[i].label, ImGuiTableColumnFlags_WidthStretch, g_need[i]);
     return true;
 }
