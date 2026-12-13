@@ -46,7 +46,7 @@ handle the installed ones. None of them opens a window or needs the game data, a
   stopped is cleaned the next time. A folder `mods/<id>/` with no `mod.ini` was put there by hand and is never replaced.
 * **An update** moves the installed folder to `<player folder>/mods_backup/<id>-<version>-<date>/` first. Uninstalling moves it there
   too: nothing is deleted except backups beyond the last 3 of each id.
-* Nothing is written outside `mods/` and `mods_backup/`, and no symbolic link is followed.
+* Nothing is written outside `mods/`, `mods_backup/` and `mods_unreadable/` (where Spirited Drive Manager's Remove moves a folder that cannot be read), and no symbolic link is followed.
 
 What a mod may carry depends on its `type` in `mod.ini`:
 

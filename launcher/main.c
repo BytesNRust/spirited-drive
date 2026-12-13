@@ -168,6 +168,16 @@ static void installed_step(Manager *m, InstallJob *job)
         m->remove_id[0] = '\0';
         m->rows_stale = 1;
     }
+    if (m->aside_id[0] != '\0') {
+        char to[MOD_INI_ID_MAX + 32];
+        if (mod_store_set_aside(m->aside_id, to, sizeof to, why, sizeof why))
+            snprintf(m->installed_message, sizeof m->installed_message, "Moved %s to %s in the player folder.", m->aside_id, to);
+        else
+            snprintf(m->installed_message, sizeof m->installed_message, "%s", why);
+        printf("install: %s\n", m->installed_message);
+        m->aside_id[0] = '\0';
+        m->rows_stale = 1;
+    }
     if (m->previous_id[0] != '\0') {
         const int ok = mod_store_restore(m->previous_id, why, sizeof why);
         snprintf(m->installed_message, sizeof m->installed_message, "%s%s", ok ? "Previous version back: " : "", ok ? m->previous_id : why);

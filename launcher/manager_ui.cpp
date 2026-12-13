@@ -105,11 +105,12 @@ const float CARD_ASPECT = 166.0f / 309.0f;
 void remove_dialog(Manager *m, const InstalledRow *row)
 {
     if (!ImGui::BeginPopupModal("Remove mod", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
-    ImGui::Text("Remove %s?", row->name);
+    const bool broken = row->state == INSTALLED_UNREADABLE;
+    ImGui::Text("Remove %s?", broken ? row->id : row->name);
     if (row->used > 0) ImGui::Text(row->used == 1 ? "%d edition uses it and will skip it." : "%d editions use it and will skip it.", row->used);
-    ImGui::TextUnformatted("A backup is kept: Previous version brings it back.");
+    ImGui::TextUnformatted(broken ? "Its folder is moved to mods_unreadable in the player folder. Nothing is deleted." : "A backup is kept: Previous version brings it back.");
     if (ImGui::Button("Remove")) {
-        SDL_strlcpy(m->remove_id, row->id, sizeof m->remove_id);
+        SDL_strlcpy(broken ? m->aside_id : m->remove_id, row->id, broken ? sizeof m->aside_id : sizeof m->remove_id);
         ImGui::CloseCurrentPopup();
     }
     ui_probe("remove_yes");
@@ -124,7 +125,7 @@ void row_actions(Manager *m, int at)
     const InstalledRow *row = &m->rows[at];
     char probe[sizeof("previous_") + MOD_INI_ID_MAX];
     ImGui::BeginDisabled(m->installing != 0);
-    if (row->state == INSTALLED_OK) {
+    if (row->state != INSTALLED_REMOVED) {
         if (m->row_update[at] >= 0) {
             if (ImGui::Button("Update")) m->catalogue->install_asked = m->row_update[at];
             SDL_snprintf(probe, sizeof probe, "update_%s", row->id);
