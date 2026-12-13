@@ -9,4 +9,8 @@
  * Contents/MacOS), or in the program's own folder (a build tree). 1 with `out` filled, 0 when there is none. */
 int art_generic_find(char *out, size_t cap);
 
+/* The folder beside the running program (as above) that holds the empty car New > Car copies, empty_car/ (editor/art/empty_car, tools/gen_empty_car.py):
+ * Studio's own, never the game's data/. 1 with `out` filled, 0 when there is none. */
+int art_empty_car_find(char *out, size_t cap);
+
 #endif
