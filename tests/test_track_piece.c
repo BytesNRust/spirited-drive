@@ -333,6 +333,73 @@ static void test_fingerprint(void)
     fileset_free(&other);
 }
 
+/* P2: the traits keys of an added track's card: yes/no words and the ground's; none given, none set */
+static void test_the_traits_keys(void)
+{
+    static const char HEAD[] = "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\n";
+    ModInfo m;
+    TrackPieceSpec s;
+    Report r;
+    char text[320], why[160];
+    snprintf(text, sizeof text, "%straffic=yes\npolice=no\nground=sand\nsound_gravel=no\nsound_water=yes\nrally_dust=no\n", HEAD);
+    CHECK_EQ_INT(mod_ini_parse((const uint8_t *)text, strlen(text), &m, why, sizeof why), 1);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+    CHECK_EQ_INT(s.keys.traffic, TRACK_KEY_YES);
+    CHECK_EQ_INT(s.keys.police, TRACK_KEY_NO);
+    CHECK_EQ_INT(s.keys.ground, TRACK_KEY_GROUND_SAND);
+    CHECK_EQ_INT(s.keys.sound_gravel, TRACK_KEY_NO);
+    CHECK_EQ_INT(s.keys.sound_water, TRACK_KEY_YES);
+    CHECK_EQ_INT(s.keys.rally_dust, TRACK_KEY_NO);
+    report_free(&r);
+    CHECK_EQ_INT(mod_ini_parse((const uint8_t *)HEAD, strlen(HEAD), &m, why, sizeof why), 1);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+    CHECK_EQ_INT(s.keys.traffic + s.keys.police + s.keys.ground + s.keys.sound_gravel + s.keys.sound_water + s.keys.rally_dust, 0);
+    report_free(&r);
+    static const struct { const char *lines, *says; } BAD[] = {
+        { "traffic=maybe\n", "traffic=maybe is not yes or no" },
+        { "police=1\n", "police=1 is not yes or no" },
+        { "ground=snow\n", "ground=snow is not verge, dirt, sand or grass" },
+        { "kind=circuit\ntraffic=yes\n", "a circuit takes no traffic" },
+        { "kind=circuit\npolice=yes\n", "a circuit takes no police" },
+    };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        snprintf(text, sizeof text, "%s%s", HEAD, BAD[i].lines);
+        CHECK_EQ_INT(mod_ini_parse((const uint8_t *)text, strlen(text), &m, why, sizeof why), 1);
+        report_init(&r);
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 0);
+        CHECK(has(&r, "PIECE.KEYS", BAD[i].says));
+        report_free(&r);
+    }
+}
+
+/* P2: each key set changes the print and feeds a tagged pair; none set, the print is the one it was */
+static void test_the_keys_in_the_print(void)
+{
+    TrackPieceSpec s = { .segments = 2 };
+    FileSet set;
+    fileset_init(&set);
+    add_stages(&set, "TURINI", 2, -1);
+    const uint32_t a = track_piece_fingerprint(&s, "TURINI", &set);
+    TrackPieceSpec k[6] = { s, s, s, s, s, s };
+    k[0].keys.traffic = TRACK_KEY_YES, k[1].keys.police = TRACK_KEY_YES, k[2].keys.ground = TRACK_KEY_GROUND_VERGE;
+    k[3].keys.sound_gravel = TRACK_KEY_YES, k[4].keys.sound_water = TRACK_KEY_YES, k[5].keys.rally_dust = TRACK_KEY_YES;
+    uint32_t prints[6];
+    for (int i = 0; i < 6; i++) {
+        size_t fed = 0;
+        CHECK_EQ_INT(track_piece_stream(&k[i], "TURINI", &set, count_feed, &fed), 1);
+        CHECK_EQ_INT((int)fed, 2 * 8 + 4 + 2);
+        prints[i] = track_piece_fingerprint(&k[i], "TURINI", &set);
+        CHECK(prints[i] != a);
+        for (int j = 0; j < i; j++) CHECK(prints[i] != prints[j]);   /* one key is not taken for another */
+    }
+    TrackPieceSpec no = s;
+    no.keys.traffic = TRACK_KEY_NO;
+    CHECK(track_piece_fingerprint(&no, "TURINI", &set) != prints[0]);
+    fileset_free(&set);
+}
+
 /* port (newcomer pains): a showcase_tint that is not #RRGGBB is a fatal PIECE.TINT, so the piece is refused before any file is looked at */
 static void test_a_bad_tint_is_refused(void)
 {
@@ -357,6 +424,8 @@ static void test_a_bad_tint_is_refused(void)
 int main(void)
 {
     test_a_bad_tint_is_refused();
+    test_the_traits_keys();
+    test_the_keys_in_the_print();
     test_stems();
     test_spec_defaults_and_values();
     test_spec_looks_like();

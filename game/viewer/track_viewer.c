@@ -274,7 +274,7 @@ static int drive_field_init(RaceField *field, const char *name, int racers, int 
     field->race_type = racers > 1 ? SINGLE_RACE : 0;
     if (race_type >= 0) {
         field->race_type = race_type;
-        race_field_counts(field, track_traits_of_stem(name).traffic, flags, drive_link_on);  /* 0052b312: no police in a link game */
+        race_field_counts(field, track_traits_of_stem(name).traffic, track_traits_of_stem(name).police, flags, drive_link_on);  /* 0052b312: no police in a link game */
         racers = field->racers;
     }
     field->seed = seed;

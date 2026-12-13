@@ -24,7 +24,7 @@ TrackTraits track_traits_stock(int track, int variant)
     t.kind = track > LAST_STAGE ? TRACK_KIND_CIRCUIT : TRACK_KIND_STAGE;
     t.ground = stock_ground(track, variant);
     t.road = TRACK_ROAD_ASPHALT;
-    t.traffic = track <= LAST_STAGE;
+    t.traffic = t.police = track <= LAST_STAGE;
     t.drag_strip = t.rally_dust = t.own_rally_tri = track == TRACK_RUSTY_SPRINGS;
     t.vertigo_drag = track == VERTIGO_RIDGE;
     t.city_half_side = track == CITY && variant == THIRD_STAGE;
@@ -48,6 +48,17 @@ static TrackGround edge_ground(TrackEdge edge)
     }
 }
 
+/* the card's own keys over edge= and traits_from= */
+static void apply_keys(TrackTraits *t, const TrackPieceKeys *k)
+{
+    if (k->traffic != TRACK_KEY_UNSET) t->traffic = k->traffic == TRACK_KEY_YES;
+    if (k->police != TRACK_KEY_UNSET) t->police = k->police == TRACK_KEY_YES;
+    if (k->ground != TRACK_KEY_UNSET) t->ground = (TrackGround)(k->ground - TRACK_KEY_GROUND_VERGE);
+    if (k->sound_gravel != TRACK_KEY_UNSET) t->sound_gravel = k->sound_gravel == TRACK_KEY_YES;
+    if (k->sound_water != TRACK_KEY_UNSET) t->sound_water = k->sound_water == TRACK_KEY_YES;
+    if (k->rally_dust != TRACK_KEY_UNSET) t->rally_dust = k->rally_dust == TRACK_KEY_YES;
+}
+
 TrackTraits track_traits_piece(const TrackPieceFields *fields, int stage)
 {
     TrackTraits t = { 0 };
@@ -59,10 +70,11 @@ TrackTraits track_traits_piece(const TrackPieceFields *fields, int stage)
     t.rally_dust = fields->edge == TRACK_EDGE_SAND;
     if (fields->base != TRACK_BASE_NONE) {   /* traits_from= (studio M6): the CD's track it races as: its traffic, its ground by stage, City 3's half side */
         const int track = (int)fields->base - TRACK_BASE_CITY;
-        t.traffic = 1;
+        t.traffic = t.police = 1;
         t.ground = stock_ground(track, stage);
         t.city_half_side = track == CITY && stage == THIRD_STAGE;
     }
+    apply_keys(&t, &fields->keys);
     return t;
 }
 
@@ -122,6 +134,7 @@ TrackPieceFields track_piece_fields(const TrackPieceSpec *spec)
 {
     TrackPieceFields f = { .kind = spec->kind, .road = spec->road, .edge = spec->edge, .base = spec->traits_from };
     memcpy(f.looks_like, spec->looks_like, sizeof f.looks_like);
+    f.keys = spec->keys;
     return f;
 }
 

@@ -112,16 +112,16 @@ int race_sim_track_variant(const char *stem)
     return track >= 0 && track < 3 && stem[2] >= '1' && stem[2] <= '3' ? stem[2] - '1' : 0;
 }
 
-void race_field_counts(RaceField *field, int traffic, uint32_t track_flags, int flag_52b312)
+void race_field_counts(RaceField *field, int traffic, int police, uint32_t track_flags, int flag_52b312)
 {
     field->cops = field->traffic = 0;
     if (field->race_type == 2 || field->race_type == 3) field->racers = RACE_PLAYERS;
     else if (field->race_type == 0) field->racers = 1;
     else {
         field->racers = 2;
-        if (!(track_flags & 4) && traffic) {
-            field->cops = flag_52b312 == 0;
-            field->traffic = 6;
+        if (!(track_flags & 4)) {
+            field->cops = police && flag_52b312 == 0;
+            field->traffic = traffic ? 6 : 0;
         }
     }
 }

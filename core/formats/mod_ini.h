@@ -15,7 +15,7 @@
  * card.png and rival.png (off for pictures that show their own).
  * port (dep59 step 5): a track's keys, read as written and judged by track_piece_check (notes/dep59-step5-tracks-design.md): stem (as a car's),
  * kind, segments, road and edge (a word, a-z 0-9, up to 8), length (text up to 16: "14.2 km"), laps ("4,8,16") and times ("dawn,day,dusk,night",
- * up to 32), traits_from (a word, as kind), looks_like (a word, as kind).
+ * up to 32), traits_from (a word, as kind), looks_like (a word, as kind), and traffic, police, ground, sound_gravel, sound_water and rally_dust (words).
  * port (dep59 showcase, 2026-11-17): a car's category (text up to 16, shown as written: "B"), photos, the big pictures of its showcase
  * page in order (up to MOD_INI_PHOTOS_MAX file names, a-z 0-9 '-' '_' '.', ending ".png", up to MOD_INI_PHOTO_NAME_MAX, none of the names the game
  * gives its own pictures: card, rival, gallery) and photo_small, the one small picture. The files are the car piece's to judge. */
@@ -79,6 +79,9 @@ typedef struct {
     char kind[MOD_INI_FROM_MAX + 1], segments[MOD_INI_FROM_MAX + 1], road[MOD_INI_FROM_MAX + 1], edge[MOD_INI_FROM_MAX + 1];
     char traits_from[MOD_INI_FROM_MAX + 1];
     char looks_like[MOD_INI_FROM_MAX + 1];   /* a track's: the CD track it looks like (track_piece.h) */
+    /* port (studio P2): a track's own traits keys, as written (words); "" when not given (track_piece_spec) */
+    char traffic[MOD_INI_FROM_MAX + 1], police[MOD_INI_FROM_MAX + 1], ground[MOD_INI_FROM_MAX + 1];
+    char sound_gravel[MOD_INI_FROM_MAX + 1], sound_water[MOD_INI_FROM_MAX + 1], rally_dust[MOD_INI_FROM_MAX + 1];
     char length[MOD_INI_FIGURE_MAX + 1], laps[MOD_INI_FIGURE_MAX + 1], times[MOD_INI_TIMES_MAX + 1];
     char category[MOD_INI_CATEGORY_MAX + 1];   /* "" when not given */
     char make[MOD_INI_MAKE_MAX + 1], model[MOD_INI_MAKE_MAX + 1], country[MOD_INI_MAKE_MAX + 1];   /* a car's make, model and country as written (2026-11-18: kept, not shown yet); "" when not given */

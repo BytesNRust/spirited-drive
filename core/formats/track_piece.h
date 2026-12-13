@@ -31,6 +31,14 @@ enum { TRACK_TIME_DAWN = 1, TRACK_TIME_DAY = 2, TRACK_TIME_DUSK = 4, TRACK_TIME_
 /* laps= of a circuit: the CD's two sets of lap counts, short 2, 6 and 12, long 4, 8 and 16 */
 typedef enum { TRACK_LAPS_LONG = 0, TRACK_LAPS_SHORT } TrackLaps;
 
+/* port (studio P2): the card's own traits keys, over what edge= and traits_from= give. 0 (TRACK_KEY_UNSET): not given. A yes/no key is
+ * TRACK_KEY_NO or TRACK_KEY_YES; ground= is a TRACK_KEY_GROUND_*, in the order of the game's TrackGround plus 1 */
+typedef struct {
+    uint8_t traffic, police, ground, sound_gravel, sound_water, rally_dust;
+} TrackPieceKeys;
+enum { TRACK_KEY_UNSET = 0, TRACK_KEY_NO = 1, TRACK_KEY_YES = 2 };
+enum { TRACK_KEY_GROUND_VERGE = 1, TRACK_KEY_GROUND_DIRT, TRACK_KEY_GROUND_SAND, TRACK_KEY_GROUND_GRASS };
+
 /* what a good card says, in numbers: the defaults for a key not given are stage, 1 segment, asphalt, grass, day */
 typedef struct {
     TrackKind kind;
@@ -41,6 +49,7 @@ typedef struct {
     TrackBase traits_from;
     TrackLaps laps;   /* a circuit's; long for a stage */
     char looks_like[4];   /* looks_like=, upper case: "AL", "CL" or "CY" (a stage), "TR1".."TR7" (a circuit), "" when not given. Looks only: not in the print */
+    TrackPieceKeys keys;
 } TrackPieceSpec;
 
 /* 1 when `stem` may name a piece's files: 1..TRACK_PIECE_STEM_MAX of A-Z 0-9, and not beginning with AL, CL, CY or TR (the CD's roots:
@@ -49,7 +58,7 @@ typedef struct {
 int track_piece_stem_ok(const char *stem);
 
 /* the card's keys into `out`; 1 when all are good. Findings go to `r` (PIECE.TYPE, PIECE.KIND, PIECE.SEGMENTS, PIECE.ROAD, PIECE.EDGE,
- * PIECE.TIMES, PIECE.LAPS, PIECE.LOOKS_LIKE, PIECE.STEM). A circuit has segments=1, laps=short or long (long when not given) and no traits_from. */
+ * PIECE.TIMES, PIECE.LAPS, PIECE.LOOKS_LIKE, PIECE.STEM, PIECE.KEYS). A circuit has segments=1, laps=short or long (long when not given) and no traits_from. */
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r);
 
 /* the files of stage `stage` (1..3) of the piece `stem`, as paths below the piece's root */
@@ -66,7 +75,7 @@ int track_piece_owns(const char *stem, const char *rel);
 int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec *spec, Report *r);
 
 /* the CRC-32 that decides how the piece races (a replay's check), never 0: the stages' TRI as on disk, in order, then kind, segments, road and
- * edge (one byte each), then traits_from or a circuit's laps=short when given. 0 when a stage's TRI is not in `files`. */
+ * edge (one byte each), then traits_from or a circuit's laps=short when given, then a (tag, value) pair for each traits key given. 0 when a stage's TRI is not in `files`. */
 uint32_t track_piece_fingerprint(const TrackPieceSpec *spec, const char *stem, const FileSet *files);
 /* the bytes track_piece_fingerprint is made of, in order, each stage's TRI then the spec bytes, handed to `feed` one run at a time (a
  * print of another kind, the SHA-256 one, is made of the same stream); 0 when a stage's TRI is not in `files` (then `feed` got some of it) */

@@ -30,7 +30,8 @@ typedef struct {
     TrackKind kind;          /* car_engine.c:87, ai_setup.c:99, race_splits.c:179, race_results.c:121 (the index above 2) */
     TrackGround ground;      /* race_state.c:38-53 */
     TrackRoad road;          /* an added track's road (the original has one road surface: it changes nothing yet) */
-    int traffic;             /* race_sim.c:120: police and traffic in a head-to-head (the stage tracks) */
+    int traffic;             /* race_sim.c:120: traffic in a head-to-head (the stage tracks) */
+    int police;              /* race_sim.c:120: police in a head-to-head (the stage tracks) */
     int drag_strip;          /* Rusty Springs' strip and its time trial: car_physics.c:269,489, car_load.c:51, race_sim.c:498, race_run.c:62, hud_keys.c:12 */
     int vertigo_drag;        /* car_physics.c:210: Vertigo Ridge's drag rule */
     int city_half_side;      /* model_draw.h:34: City's third stage's half-side models */
@@ -42,13 +43,14 @@ typedef struct {
     int no_time_of_day;      /* track_fam.c:35: Lost Vegas offers no time of day */
 } TrackTraits;
 
-/* an added track's own fields (mod.ini: kind=, road=, edge=, traits_from=; TrackPieceSpec's) */
+/* an added track's own fields (mod.ini: kind=, road=, edge=, traits_from= and the traits keys; TrackPieceSpec's) */
 typedef struct {
     TrackKind kind;
     TrackRoad road;
     TrackEdge edge;
     TrackBase base;
     char looks_like[4];   /* TrackPieceSpec's looks_like */
+    TrackPieceKeys keys;
 } TrackPieceFields;
 
 /* a piece's card as the race takes it */
@@ -65,7 +67,8 @@ typedef struct {
 /* a factory track's traits, from its number and variant (any number: what today's expressions give for it) */
 TrackTraits track_traits_stock(int track, int variant);
 /* an added track's traits: its kind, road and edge; no traffic, none of a factory track's tricks. With a base (traits_from=): that track's
- * traffic, its ground on stage STAGE (0..2) and, for City 3, its half-side models */
+ * traffic and police, its ground on stage STAGE (0..2) and, for City 3, its half-side models.
+ * The card's own keys come over all that. */
 TrackTraits track_traits_piece(const TrackPieceFields *fields, int stage);
 /* the race for the menu's pick (VARIANT the stage, 0..2): 1 and *out, or 0 for a pick that is none (11..15, past the added ones,
  * an added one without its PIECE, a factory one with one) */

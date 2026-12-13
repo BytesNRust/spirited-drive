@@ -29,6 +29,14 @@ run restomod --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 4
 [ "$(cksum < "$work/a.ppm")" != "$(cksum < "$work/b.ppm")" ] || fail "the frames at 200 and 400 are the same"
 run restomod --mods "$work/piece" --drive no-such-track --car 5 --racers 1 --node 200 --screenshot "$work/c.ppm" && fail "an unknown id raced"
 grep -q "no-such-track" "$work/err" || fail "the refusal does not name the id: $(cat "$work/err")"
+# P2: the card's own traits keys reach the race: police without traffic in a head-to-head (the piece has no traits_from, so neither by default)
+cp -R "$work/piece" "$work/keys"
+echo "police=yes" >> "$work/keys/mod.ini"
+run restomod --mods "$work/keys" --drive demo-stage --car 5 --type 1 --node 200 --screenshot "$work/e.ppm" || fail "the piece with police=yes did not race: $(tail -3 "$work/err")"
+grep -q "race field: 2 racers, police 1, traffic 0" "$work/user_restomod/logs/spirited-drive.log" || fail "police=yes: $(grep 'race field' "$work/user_restomod/logs/spirited-drive.log" | tail -1)"
+echo "traffic=yes" >> "$work/keys/mod.ini"
+run restomod --mods "$work/keys" --drive demo-stage --car 5 --type 1 --node 200 --screenshot "$work/f.ppm" || fail "the piece with traffic=yes did not race: $(tail -3 "$work/err")"
+grep -q "race field: 2 racers, police 1, traffic 6" "$work/user_restomod/logs/spirited-drive.log" || fail "traffic=yes: $(grep 'race field' "$work/user_restomod/logs/spirited-drive.log" | tail -1)"
 for profile in stock restored; do
     run "$profile" --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/d.ppm" && fail "$profile raced an added track"
 done
