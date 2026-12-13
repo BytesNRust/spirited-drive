@@ -685,6 +685,26 @@ static void cleanup_project(const char *dir)
     rmdir(dir);
 }
 
+/* New > Circuit on a folder that holds a road and no project.ini (no workspace: the folder is picked): the road is the player's, and it stays */
+static void check_new_circuit_keeps_road(void)
+{
+    static const char ROAD[] = "{\n  \"version\": 2,\n  \"width\": 40.0,\n  \"points\": [\n    [0, 0],\n    [0, 400],\n    [400, 400],\n    [400, 0]\n  ]\n}\n";
+    char dir[600], trace[700];
+    path_in(dir, sizeof dir, "kept");
+    mkdir(dir, 0777);
+    snprintf(trace, sizeof trace, "%s/trace.json", dir);
+    write_file(trace, ROAD);
+    App *a = calloc(1, sizeof *a);
+    CHECK(a != NULL);
+    if (a == NULL) return;
+    a->new_circuit = 1;
+    CHECK(app_new_project(a, dir));
+    CHECK(strcmp(read_file(trace), ROAD) == 0);
+    app_free(a);
+    free(a);
+    cleanup_project(dir);
+}
+
 static void check_app_flow(void)
 {
     char one[600], two[600], three[600];
@@ -1649,6 +1669,7 @@ int main(int argc, char **argv)
     check_surface_file();
     check_surface_app();
     check_app_flow();
+    check_new_circuit_keeps_road();
     check_recent_kinds();
     check_kinds();
     check_kit_builds_on_open();

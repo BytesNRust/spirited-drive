@@ -698,7 +698,11 @@ int app_new_project(App *a, const char *dir)
     if (circuit) {   /* the loop written first: the open below keeps the files that are there */
         char id[MOD_INI_ID_MAX + 1], why[APP_MSG];
         folder_name(dir, id, sizeof id);
-        if (!project_create(dir, id, a->generic[0] != '\0' ? a->generic : NULL, why, sizeof why) || !project_save_loop(dir, why, sizeof why)) {
+        char road[APP_PATH + 16];
+        snprintf(road, sizeof road, "%s/trace.json", dir);
+        struct stat st;
+        const int had_road = stat(road, &st) == 0;   /* a road already there stays, as a stage's does */
+        if (!project_create(dir, id, a->generic[0] != '\0' ? a->generic : NULL, why, sizeof why) || (!had_road && !project_save_loop(dir, why, sizeof why))) {
             set_status(a, why);
             snprintf(a->open_error, sizeof a->open_error, "%s", why);
             return 0;
