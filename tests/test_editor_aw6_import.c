@@ -20,6 +20,7 @@
 #include "formats/zip.h"
 #include "game/race/track_light_track.h"
 #include "old_tri.h"
+#include "formats/mod_expand.h"
 #include "studio/fsio.h"
 
 static int g_fail;
@@ -165,6 +166,87 @@ static uint8_t *project_file(const char *dir, const char *rel, size_t *size)
     return bytes_of(path, size);
 }
 
+/* mod_expand's reader over the synthetic CD */
+static uint8_t *cd_bytes(void *ctx, const char *path, size_t *size)
+{
+    (void)ctx;
+    char real[900];
+    return fsio_find_ci(at("cd"), path, real, sizeof real) ? bytes_of(real, size) : NULL;
+}
+
+static const ProvenanceRow *zip_row(const App *a, const char *path)
+{
+    for (size_t i = 0; i < a->zip_table.count; ++i)
+        if (strcmp(a->zip_table.row[i].path, path) == 0) return &a->zip_table.row[i];
+    return NULL;
+}
+
+/* Deliver > Zip of it: what is the CD's goes as a line or a patch, and installing the zip over that CD gives the project's files back */
+static void zip_it(App *a, const char *dir)
+{
+    snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", at("cd"));
+    CHECK(app_track_zip(a) && a->zip_ask == APP_ZIP_ASKING && a->zip_table.problems == 0, "the table: %s", a->status);
+    if (a->zip_ask != APP_ZIP_ASKING) return;
+    static const struct { const char *path; int kind; } WANT[] = {
+        { "SIMDATA/MISC/AW0011.TRI", PROVENANCE_PATCHED }, { "SIMDATA/MISC/AW0013.TRI", PROVENANCE_CD }, { "SIMDATA/MISC/AW0011INFO", PROVENANCE_CD },
+        { "SIMDATA/ETRACKFM/AW0011_001.FAM", PROVENANCE_CD }, { "card.png", PROVENANCE_OWN }, { "README.txt", PROVENANCE_OWN }, { "mod.ini", PROVENANCE_OWN } };
+    for (size_t i = 0; i < sizeof WANT / sizeof WANT[0]; ++i) {
+        const ProvenanceRow *r = zip_row(a, WANT[i].path);
+        CHECK(r != NULL && r->kind == WANT[i].kind, "%s: %d", WANT[i].path, r != NULL ? r->kind : -1);
+    }
+    snprintf(a->zip_version, sizeof a->zip_version, "1.0");
+    CHECK(app_zip_write(a), "written: %s", a->status);
+    CHECK(strcmp(ini(dir, "version"), "1.0") == 0 && strcmp(a->kit_info.version, "1.0") == 0, "the version is kept: '%s' '%s'", ini(dir, "version"), a->kit_info.version);
+    char path[900];
+    size_t size = 0;
+    snprintf(path, sizeof path, "%s/build/pine-run-1.0.zip", dir);
+    uint8_t *zip = bytes_of(path, &size);
+    FileSet shared, whole, piece, cd;
+    zip_files(zip, size, &shared);
+    CHECK(fileset_find(&shared, "files.ini") != NULL, "what comes from the CD is listed");
+    ExchangeError err = { { 0 } };
+    fileset_init(&cd), fileset_init(&piece);
+    CHECK(fsio_read_tree(at("cd"), &cd, &err), "the CD: %s", err.message);
+    snprintf(path, sizeof path, "%s/piece", dir);
+    CHECK(fsio_read_tree(path, &piece, &err), "the piece: %s", err.message);
+    const SetFile *tri = fileset_find(&piece, "SIMDATA/MISC/AW0011.TRI");
+    for (size_t i = 0; i < shared.count; ++i) {
+        const SetFile *f = &shared.file[i];
+        for (size_t k = 0; k < cd.count; ++k)
+            CHECK(f->size != cd.file[k].size || memcmp(f->data, cd.file[k].data, f->size) != 0, "%s is the CD's %s", f->name, cd.file[k].name);
+        CHECK(tri == NULL || f->size != tri->size || memcmp(f->data, tri->data, f->size) != 0, "%s is the whole converted road", f->name);
+    }
+    uint8_t *full = NULL;
+    size_t full_size = 0;
+    char why[600] = "";
+    CHECK(zip != NULL && mod_expand(zip, size, cd_bytes, NULL, &full, &full_size, why, sizeof why) && full != NULL, "it installs over that CD: %s", why);
+    zip_files(full, full_size, &whole);
+    for (size_t i = 0; i < piece.count; ++i) {
+        const SetFile *got = fileset_find(&whole, piece.file[i].name);
+        CHECK(got != NULL && got->size == piece.file[i].size && memcmp(got->data, piece.file[i].data, got->size) == 0, "%s comes back", piece.file[i].name);
+    }
+    free(full), free(zip);
+    fileset_free(&shared), fileset_free(&whole), fileset_free(&piece), fileset_free(&cd);
+
+    /* no base or no CD: no zip, never the CD's files packed as the player's own */
+    snprintf(path, sizeof path, "%s/project.ini", dir);
+    size_t n = 0;
+    uint8_t *kept = bytes_of(path, &n);
+    char *text = calloc(n + 1, 1), *line;
+    CHECK(kept != NULL && text != NULL, "project.ini");
+    if (kept == NULL || text == NULL) return;
+    memcpy(text, kept, n);
+    if ((line = strstr(text, "\nbase=")) != NULL) memmove(line + 1, strchr(line + 1, '\n') + 1, strlen(strchr(line + 1, '\n') + 1) + 1);
+    CHECK(line != NULL, "the project records its CD track: %s", text);
+    fsio_write_atomic(path, (const uint8_t *)text, strlen(text), &err);
+    CHECK(!app_track_zip(a) && a->zip_ask == APP_ZIP_NONE && strstr(a->status, "import it again") != NULL, "no base: %s", a->status);
+    fsio_write_atomic(path, kept, n, &err);
+    snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", at("nothing"));
+    CHECK(app_track_zip(a) && a->zip_table.problems > 0 && !app_zip_write(a) && strstr(a->status, "not on the CD") != NULL, "no CD: %s", a->status);
+    app_zip_close(a);
+    free(text), free(kept);
+}
+
 /* what the player does in Studio with the imported project: open it, look at its card and limits, build it; it has no road to edit */
 static void in_studio(const char *dir)
 {
@@ -180,7 +262,7 @@ static void in_studio(const char *dir)
     CHECK(!app_modified(&a), "nothing to save");
     CHECK(app_build(&a) && strstr(a.zip, "/build/pine-run.zip") != NULL, "Build: %s / %s", a.status, a.zip);
     CHECK(app_drive_open(&a), "Drive opens: %s", a.status);
-    CHECK(!app_track_zip(&a) && strstr(a.status, "comes later") != NULL, "no zip to share yet, it holds the CD's files: %s", a.status);
+    zip_it(&a, dir);
     CHECK(!app_new_project(&a, dir), "New refuses its folder");
     CHECK(app_open_any(&a, dir, "no-game", at("player"), NULL) && a.kind == APP_KIND_IMPORT, "opened from the command line: %s", a.status);
     CHECK(!project_duplicate(dir, made, sizeof made, why, sizeof why) && why[0] != '\0', "no copy of it: the piece's files hold its stem");

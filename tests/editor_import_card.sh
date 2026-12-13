@@ -31,4 +31,9 @@ out=$(run "ui-click:step_Card,ui-click:import_dusk,save,status")
 line "times=dusk"
 echo "$out" | grep -q 'not saved' || fail "a save with no time of day does not say so: $out"
 
+# Deliver > Zip: the table, Write zip, and the zip to share is in the project's build, at the version offered
+out=$("$editor" "$dir" --user "$work/u" --game no-game --cd "$work/disc/cd" --window 1440x900 --frames 4 --steps "ui-click:deliver,patience:5,ui-click:track_build,patience:60,ui-click:zip_write,patience:60,status" 2>&1)
+[ -f "$dir/build/$id-0.1.zip" ] || fail "no zip to share: $out"
+unzip -p "$dir/build/$id-0.1.zip" files.ini | grep -q '= patch ' || fail "the converted road is not a patch over the CD's: $out"
+
 exit $failures

@@ -3,6 +3,7 @@
  * and none while the CD lacks one of those files. The CD's hashes are kept in <kit>/studio/cd_hashes.ini. */
 #include "app.h"
 #include "library.h"
+#include "aw6_import.h"
 
 #include "format2.h"
 
@@ -35,8 +36,9 @@ static const char *base_stem(const App *a, char *kept, size_t cap)
 }
 
 /* the open kit, a car's or a whole track's: its folder and its card's version */
-static const char *kit_root(const App *a) { return a->kind == APP_KIND_KIT ? a->dir : a->car.root; }
-static const char *card_version(const App *a) { return a->kind == APP_KIND_KIT ? a->kit_info.version : a->edit.now.value[CE_VERSION]; }
+static int whole_track(const App *a) { return a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT; }
+static const char *kit_root(const App *a) { return whole_track(a) ? a->dir : a->car.root; }
+static const char *card_version(const App *a) { return whole_track(a) ? a->kit_info.version : a->edit.now.value[CE_VERSION]; }
 
 /* mod_expand's ModCdRead over the CD folder `ctx` (any case) */
 static uint8_t *cd_read(void *ctx, const char *path, size_t *size)
@@ -67,7 +69,7 @@ static void shared_name(const App *a, const char *version, char *out, size_t cap
     snprintf(safe, sizeof safe, "%s", version);
     for (char *p = safe; *p != '\0'; ++p)
         if (strchr("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-", *p) == NULL) *p = '_';
-    const char *id = a->kind == APP_KIND_KIT ? a->kit_info.id : a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem;
+    const char *id = whole_track(a) ? a->kit_info.id : a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem;
     snprintf(out, cap, "%s-%s.zip", id, safe);
 }
 
@@ -124,6 +126,13 @@ static int keep_kit_version(App *a)
 static int keep_version(App *a)
 {
     if (a->kind == APP_KIND_KIT) return strcmp(a->zip_version, a->kit_info.version) == 0 || keep_kit_version(a);
+    if (a->kind == APP_KIND_IMPORT) {
+        char why[APP_MSG];
+        if (strcmp(a->zip_version, a->kit_info.version) == 0) return 1;
+        if (!aw6_project_save_version(a->dir, a->zip_version, why, sizeof why)) return snprintf(a->status, sizeof a->status, "version: %s", why), 0;
+        snprintf(a->kit_info.version, sizeof a->kit_info.version, "%s", a->zip_version);
+        return 1;
+    }
     if (strcmp(a->zip_version, a->edit.now.value[CE_VERSION]) == 0) return 1;
     if (!car_edit_set(&a->edit, CE_VERSION, a->zip_version)) return 1;
     if (app_save(a)) return 1;
@@ -162,7 +171,7 @@ void app_zip_close(App *a)
     fileset_free(&a->zip_files);
 }
 
-/* the table of build/piece against the CD files `base` names, then the dialog's question */
+/* the table of a->zip_files (read from build/piece when it is empty) against the CD files `base` names, then the dialog's question */
 static int ask_table(App *a, const ProvenanceBase *base, int bases)
 {
     char piece[APP_PATH], studio[APP_PATH], cache[APP_PATH], why[APP_MSG];
@@ -173,8 +182,7 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
     snprintf(studio, sizeof studio, "%s/studio", kit_root(a));
     snprintf(cache, sizeof cache, "%s/studio/cd_hashes.ini", kit_root(a));
     mkdir(studio, 0755);   /* there already for most projects */
-    fileset_init(&a->zip_files);
-    if (!fsio_read_tree(piece, &a->zip_files, &err) || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
+    if ((a->zip_files.count == 0 && !fsio_read_tree(piece, &a->zip_files, &err)) || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "zip: %s", err.message[0] != '\0' ? err.message : why);
         app_zip_close(a);
         return 0;
@@ -190,6 +198,21 @@ int app_zip_ask(App *a)
 {
     app_zip_close(a);
     a->zip_written[0] = '\0';
+    if (a->kind == APP_KIND_IMPORT) {
+        if (!app_build(a)) return 0;   /* saves the card too */
+        char why[APP_MSG], track[8];
+        fileset_init(&a->zip_files);
+        if (!aw6_project_files(a->dir, &a->zip_files, track, sizeof track, why, sizeof why)) {
+            fileset_free(&a->zip_files);
+            return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
+        }
+        if (track[0] == '\0') {   /* every file would count as the player's own and the CD's would go in whole */
+            fileset_free(&a->zip_files);
+            return snprintf(a->status, sizeof a->status, "zip: this project does not say which of the game's tracks it was made over: import it again (no zip to share)"), 0;
+        }
+        ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
+        return ask_table(a, base, provenance_track_bases(a->kit_info.stem, track, TRACK_PIECE_SEGMENTS_MAX, base));
+    }
     if (a->kind != APP_KIND_KIT) {
         if (!app_build_files(a)) return 0;
         a->zip_ask = APP_ZIP_BUILDING;

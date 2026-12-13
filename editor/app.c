@@ -956,8 +956,7 @@ int app_build(App *a)
 
 int app_track_zip(App *a)
 {
-    if (a->kind == APP_KIND_IMPORT) return set_status(a, "sharing an imported track comes later: Drive and Install work"), 0;
-    if (a->kind == APP_KIND_KIT) return app_zip_ask(a);   /* made from the CD's files: the table of them comes first */
+    if (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) return app_zip_ask(a);   /* made from the CD's files: the table of them comes first */
     if (!app_build(a)) return 0;
     const char *slash = strrchr(a->zip, '/');
     library_packed_save(a->dir, slash != NULL ? slash + 1 : a->zip, (long)time(NULL));
@@ -1041,7 +1040,7 @@ int app_install(App *a)
             return set_status(a, "Zip first (Deliver > Zip): install takes that zip"), 0;
         }
     }
-    if (a->kind == APP_KIND_IMPORT && !app_build(a)) return 0;   /* it has no Zip to press first */
+    if (a->kind == APP_KIND_IMPORT && !app_build(a)) return 0;   /* Install needs no Zip first */
     if (a->zip[0] == '\0') {
         set_status(a, "Zip first (Deliver > Zip, or B): install takes that zip");
         return 0;
