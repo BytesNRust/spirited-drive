@@ -29,7 +29,8 @@ for base in AL CL CY; do
             [ -f "$was" ] || { fail "$base: the CD has no ${pair%%:*}"; continue; }
             cmp -s "$was" "$made" || fail "$base: ${pair#*:} is not the CD's ${pair%%:*}"
         done
-        [ ! -f "$port/track_light/$base$n.txt" ] || sed "s/^track $base$n\([[:space:]]\)*$/track MYROAD$n\1/" "$port/track_light/$base$n.txt" | cmp -s - "$b/track_light/MYROAD$n.txt" || fail "$base: the light of stage $n"
+        # CR aside: a Windows checkout has CRLF and MSYS sed drops the CR
+        [ ! -f "$port/track_light/$base$n.txt" ] || { { sed "s/^track $base$n\([[:space:]]\)*$/track MYROAD$n\1/" "$port/track_light/$base$n.txt" | tr -d '\r' >"$work/want"; } && tr -d '\r' <"$b/track_light/MYROAD$n.txt" | cmp -s "$work/want" -; } || fail "$base: the light of stage $n"
         for m in "$port/track_masks/$base$n"/*.png; do
             [ -f "$m" ] || continue
             cmp -s "$m" "$b/track_masks/MYROAD$n/${m##*/}" || fail "$base: the mask ${m##*/} of stage $n"
