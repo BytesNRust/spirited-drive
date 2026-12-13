@@ -43,6 +43,10 @@ size() { od -An -tu1 -j16 -N8 "$1" 2>/dev/null | tr -s ' \n' ' ' | awk '{ printf
 p="$work/p"
 "$studio" car new --template viper --id card-car --stem CARDCAR --out "$p" --data "$orig" --port-data "$port" >/dev/null 2>&1 || fail "car new"
 cp "$p/card.png" "$work/generic.png"
+# the game is asked for the midday art, as a race takes it (--drive alone takes the morning/evening art and its orange sky): a stand-in records what it was given
+printf '#!/bin/sh\nenv > "%s"\nexit 3\n' "$work/env" > "$work/stand-in" && chmod +x "$work/stand-in"
+"$studio" car card "$p" --tnfs "$work/stand-in" --data "$orig" >/dev/null 2>&1
+grep -qx "TNFS_MIDDAY=1" "$work/env" 2>/dev/null || fail "the game is not asked for the midday art: $(grep ^TNFS_ "$work/env" 2>/dev/null)"
 timeout -k 5 150 "$studio" car card "$p" --tnfs "$tnfs" --data "$orig" >"$work/log" 2>&1 || fail "car card: $(cat "$work/log")"
 grep -qE "ERROR: AddressSanitizer|runtime error:" "$work/log" && fail "car card: a sanitizer report"
 for pic in card.png:309x166 rival.png:284x117 gallery.png:320x200; do
