@@ -3723,6 +3723,8 @@ add_test(NAME package_game_only COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_gam
 set_tests_properties(package_game_only PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
 add_test(NAME package_studio COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_studio.sh ${CMAKE_SOURCE_DIR})
 set_tests_properties(package_studio PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
+add_test(NAME package_studio_windows COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_studio_windows.sh ${CMAKE_SOURCE_DIR})
+set_tests_properties(package_studio_windows PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 # the macOS release is signed with the Developer ID and notarized: the release workflow's steps, package_macos.sh's two signatures, notarize_macos.sh and the
 # signing keychain with made-up Apple tools (no account, no network; plutil: the notarize part is skipped where there is none)
 add_test(NAME macos_signing COMMAND sh ${CMAKE_SOURCE_DIR}/tests/macos_signing.sh ${CMAKE_SOURCE_DIR})

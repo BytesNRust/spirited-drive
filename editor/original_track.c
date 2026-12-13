@@ -4,11 +4,12 @@
 /* original_track.h: an original track as a workspace project. */
 #include "original_track.h"
 
+#include "studio/fsio.h"
+
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ftw.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -409,12 +410,6 @@ int original_track_compare(const char *a, const char *b, char *report, size_t ca
     return bad;
 }
 
-static int remove_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
-{
-    (void)st, (void)flag, (void)ftw;
-    return remove(path);
-}
-
 int original_track_acceptance(const char *dir, const char *stem, const char *data_dir, char *report, size_t cap, char *why, size_t why_cap)
 {
     char scratch[1024], tmpl[1024];
@@ -427,6 +422,6 @@ int original_track_acceptance(const char *dir, const char *stem, const char *dat
     int result = -1;
     if (original_track_add(scratch, stem, data_dir, NULL, &add, why, why_cap) && original_track_dir(scratch, stem, handmade, sizeof handmade))
         result = original_track_compare(dir, handmade, report, cap);
-    nftw(scratch, remove_entry, 8, FTW_DEPTH | FTW_PHYS);
+    fsio_remove_tree(scratch);
     return result;
 }

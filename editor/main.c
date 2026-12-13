@@ -42,10 +42,12 @@ void shine_draw_set_render_scale(int scale);
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#ifdef __APPLE__   /* Show in Finder runs `open -R` */
 #include <sys/wait.h>
 #include <spawn.h>
 
 extern char **environ;
+#endif
 
 enum {
     WINDOW_W = WINDOW_LEAST_W,   /* a headless run's window (--frames, --shot): the size the tests' pictures are of */
