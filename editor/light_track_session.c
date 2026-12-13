@@ -1,6 +1,7 @@
 /* The Track light window's session on the new light file (light_track_session.h). */
 #include "light_track_session.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -51,9 +52,15 @@ int light_track_session_check_folder(const char *dir, char *why, size_t cap)
     return 1;
 }
 
+/* a track's name as the game asks for its light: a CD stem (CY1) or an added piece's root, its stem and stage (up to 8 of A-Z and 0-9) ending in a digit */
 static int stem_ok(const char *track)
 {
-    return track != NULL && track[0] >= 'A' && track[0] <= 'Z' && track[1] >= 'A' && track[1] <= 'Z' && track[2] >= '0' && track[2] <= '9' && track[3] == '\0';
+    if (track == NULL) return 0;
+    const size_t n = strlen(track);
+    if (n < 2 || n > 8 || !isdigit((unsigned char)track[n - 1])) return 0;
+    for (size_t i = 0; i < n; ++i)
+        if (!isupper((unsigned char)track[i]) && !isdigit((unsigned char)track[i])) return 0;
+    return 1;
 }
 
 static char *read_all(const char *path, size_t *size)
@@ -82,7 +89,7 @@ int light_track_session_open(LightTrackSession *s, const char *dir, const char *
 {
     memset(s, 0, sizeof *s);
     if (!light_track_session_check_folder(dir, why, cap)) return 0;
-    if (!stem_ok(track)) return refuse(why, cap, "%s is not a CD track's stem such as CY1 or TR7", track != NULL ? track : "(none)");
+    if (!stem_ok(track)) return refuse(why, cap, "%s is not a track's stem such as CY1 or TR7", track != NULL ? track : "(none)");
     if (nodes == 0) return refuse(why, cap, "the track's node count is not known (is the game's folder set?)");
     if (snprintf(s->dir, sizeof s->dir, "%s", dir) >= (int)sizeof s->dir) return refuse(why, cap, "the light folder's path is too long");
     snprintf(s->track, sizeof s->track, "%s", track);

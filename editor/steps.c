@@ -466,7 +466,7 @@ static int at_once(App *a, const char *name, const double *arg)
         return dir != NULL && (app_repo_data_choose(a, dir), 1);
     }
     if (strcmp(name, "print-tunnels") == 0 || strncmp(name, "tunnel-lamps", 12) == 0) {   /* the Tunnels section of the Track light window: the track's tunnel facts with the time's look of each */
-        if (a->kind != APP_KIND_LIGHT || !a->light.session.has_file) return fprintf(stderr, "tunnels: no light file open\n"), 0;
+        if (!app_light_here(a) || !a->light.session.has_file) return fprintf(stderr, "tunnels: no light file open\n"), 0;
         LightTrack *f = &a->light.session.file;
         const int time = a->light.time, n = light_track_count(f, LT_TIME_FACTS, LT_TUNNEL), looks = light_track_count(f, time, LT_LOOK);
         if (strcmp(name, "print-tunnels") == 0) {
@@ -502,14 +502,14 @@ static int at_once(App *a, const char *name, const double *arg)
         return app_light_touch(a), 1;
     }
     if (strncmp(name, "sun:", 4) == 0) {   /* sun:AZ,EL,SH: the time's sun (direction and height in degrees, the shadow's strength in percent) */
-        if (a->kind != APP_KIND_LIGHT || !a->light.session.has_file) return fprintf(stderr, "sun: no light file open\n"), 0;
+        if (!app_light_here(a) || !a->light.session.has_file) return fprintf(stderr, "sun: no light file open\n"), 0;
         const LightTrackSun s = { 1, 1, 1, (double)arg[0], (double)arg[1], (double)arg[2], 0, 0.0 };
         char why[LT_WHY];
         if (!light_track_set_sun(&a->light.session.file, a->light.time, &s, why, sizeof why)) return fprintf(stderr, "sun: %s\n", why), 0;
         return app_light_touch(a), 1;
     }
     if (strcmp(name, "light-print") == 0) {   /* the open light file as the panel sees it: path, nodes, the time shown and what its block holds */
-        if (a->kind != APP_KIND_LIGHT) return fprintf(stderr, "light-print: no light window\n"), 0;
+        if (!app_light_here(a)) return fprintf(stderr, "light-print: no light window\n"), 0;
         const LightTrackSession *s = &a->light.session;
         if (!s->has_file) return fprintf(stdout, "light: %s no file\n", s->track), 1;
         const LightTrack *f = &s->file;

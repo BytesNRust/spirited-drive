@@ -27,9 +27,12 @@ void bad_text(const char *text)
 void picker(App *a)
 {
     LightUi &ui = a->light;
+    const bool own = a->kind == APP_KIND_TRACK;   // the project's own track: its name, no list of the CD's
     ImGui::TextUnformatted("Track");
     ImGui::SameLine();
-    if (a->original_dir[0] != '\0') {   // an original track's own window: the track is fixed, only the time changes
+    if (own) {
+        ImGui::TextUnformatted(ui.session.track);
+    } else if (a->original_dir[0] != '\0') {   // an original track's own window: the track is fixed, only the time changes
         ImGui::TextUnformatted(light_ui_track(ui.track));
     } else {
         ImGui::SetNextItemWidth(90.0f);
@@ -45,7 +48,8 @@ void picker(App *a)
         ui_probe("track_combo");
     }
     ImGui::SameLine();
-    help_marker(a->original_dir[0] != '\0' ? "This original track's light file, in its folder in the workspace: one file, a block for each time of day. Changing the track asks for Save or Revert first. Publish to the game (File menu) copies them into the game's data/."
+    help_marker(own ? "This track's light file, in the project (light/track_light/): one file, a block for each time of day. Build puts it in the package, and the game reads it in Restomod '26; Drive shows it."
+                : a->original_dir[0] != '\0' ? "This original track's light file, in its folder in the workspace: one file, a block for each time of day. Changing the track asks for Save or Revert first. Publish to the game (File menu) copies them into the game's data/."
                                            : "The CD's tracks, as the game's files name them. Their light files are the repo's data/track_light, one per track, with a block for each time of day. Changing the track asks for "
                                              "Save or Revert first.");
     for (int t = 0; t < LIGHT_UI_TIMES; ++t) {
@@ -55,6 +59,7 @@ void picker(App *a)
         snprintf(probe, sizeof probe, "time_%c", light_ui_time_letter(t));
         ui_probe(probe);
     }
+    if (own) return;   // no photo of an own track: its View and HUD choose nothing
     ImGui::TextUnformatted("View");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(130.0f);
@@ -81,9 +86,10 @@ void node_row(App *a)
 {
     LightUi &ui = a->light;
     const int last = ui.session.has_file ? static_cast<int>(ui.session.nodes) - 1 : 0;
-    ImGui::TextUnformatted("Photo at node");
+    const bool own = a->kind == APP_KIND_TRACK;
+    ImGui::TextUnformatted(own ? "At node" : "Photo at node");
     ImGui::SameLine();
-    help_marker("The road node the car is put at for the photo (the game's TNFS_START_NODE). The photo is the game run headless, a moment after each change.");
+    help_marker(own ? "The road node a line added here (brightness, tone, lamp) starts at." : "The road node the car is put at for the photo (the game's TNFS_START_NODE). The photo is the game run headless, a moment after each change.");
     int node = ui.node;
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::SliderInt("##lightnode", &node, 0, last > 0 ? last : 1)) app_light_set_node(a, node);
@@ -187,8 +193,10 @@ void light_panel(App *a)
 {
     LightUi &ui = a->light;
     if (ImGui::Begin(PANEL_LIGHT)) {
-        folder_row(a);
+        const bool own = a->kind == APP_KIND_TRACK;   // an own track's Light step: its file is the project's, no folder or track to choose, and Drive is the track's
+        if (!own) folder_row(a);
         if (!ui.open) {   // no folder yet: nothing to tune until one is chosen
+            if (own && ui.error[0] != '\0') bad_text(ui.error);
             ImGui::End();
             return;
         }
@@ -200,7 +208,7 @@ void light_panel(App *a)
         } else {
             node_row(a);
             file_buttons(a);
-            drive_row(a);
+            if (!own) drive_row(a);
             if (ui.error[0] != '\0') bad_text(ui.error);
             light_track_rows(a);   // the time's sun, the tunnels, the lamps and the retouches (light_track_panel.cpp)
         }

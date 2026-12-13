@@ -331,7 +331,7 @@ void ui_event(const SDL_Event *ev)
 
 namespace {
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -664,6 +664,10 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_STRIP)) strip_panel(a);
         if (panel_open(PANEL_NODE)) node_panel(a);
         if (panel_open(PANEL_ROAD_KEY)) road_key_window(a);
+        if (strcmp(step_nav_active(a), "Light") == 0 && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes the project's light file
+            app_light_own_sync(a);
+            light_panel(a);
+        }
         app_track_masks_load(a);   // the masks of an own track: scanned and made from the PSDs once per open, and again when a PSD is saved
         app_track_masks_poll(a);
         if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));

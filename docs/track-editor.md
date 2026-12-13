@@ -348,6 +348,12 @@ not read. A value that is not a number, or outside -60..60, refuses the file nam
   "keys": [ {"point": 1, "bank_deg": 0}, {"point": 2, "bank_deg": 30.0}, {"point": 4, "bank_deg": 0} ] }
 ```
 
+## Light: the Light step
+
+The bar's **Light** step opens the Track light window on the project's own file, `light/track_light/<NAME>1.txt` (`<NAME>` is the track's internal name, the format is
+[track-light.md](track-light.md)); the first open makes it from the game's defaults. Save writes it, with the project's Save too. Build puts it in the track's piece, so
+Drive and the race show it (Restomod). A build is refused when a line names a point the road no longer has; the message gives the line.
+
 ## Drive: the Drive window
 
 The **Drive** window (a tab beside Limits and Problems) runs the game on the open track. **Drive** builds the piece (as Build does), installs it into a

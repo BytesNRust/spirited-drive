@@ -563,6 +563,11 @@ void app_light_set_weather(App *a, int weather);
 int app_light_busy(const App *a);
 /* lets go of the window's session and photo (app_free) */
 void app_light_free(App *a);
+/* 1 when the Track light panels have a file open: the Track light window, or an own track's Light step */
+int app_light_here(const App *a);
+/* An own track's Light step: opens <project>/light/track_light/<STEM>1.txt (made with nothing set when it is not there) on the road as it is; again when the road's node
+ * count changed and nothing is unsaved. Called while the step is drawn. */
+void app_light_own_sync(App *a);
 /* what belongs to the window, not to what is open, moves to `to` from `from` when one kind replaces another: the recent list, the game lookup, where the game's files are, the settings */
 void app_carry_window(App *to, const App *from);
 
