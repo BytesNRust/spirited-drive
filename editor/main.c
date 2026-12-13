@@ -857,6 +857,12 @@ static int run(App *a, const Options *o)
             else if (!SDL_OpenURL(a->open_url)) snprintf(a->status, sizeof a->status, "cannot open the browser: %s", SDL_GetError());
             a->open_url[0] = '\0';
         }
+        if (a->open_file[0] != '\0') {   /* a picture, in the program the system has for it */
+            char url[APP_PATH * 3 + 8];
+            if (headless) fprintf(stdout, "open file: %s\n", a->open_file);
+            else if (!car_export_file_url(a->open_file, url, sizeof url) || !SDL_OpenURL(url)) snprintf(a->status, sizeof a->status, "cannot open %s: %s", a->open_file, SDL_GetError());
+            a->open_file[0] = '\0';
+        }
         if (a->reveal[0] != '\0') {   /* a folder or file to show in the Finder (the Masks window's and the Mask panel's buttons) */
             if (!headless) reveal(a);
             else fprintf(stdout, "reveal: %s\n", a->reveal);   /* what the button asked for, for the tests */

@@ -2,6 +2,8 @@
 #include "app.h"
 
 #include "formats/mod_ini.h"
+#include "formats/png.h"
+#include "studio/fsio.h"
 #include "studio/track_kit.h"
 #include "track_kit_project.h"
 
@@ -68,5 +70,77 @@ int app_kit_build(App *a)
     snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
     app_drive_refresh(a);
+    return 1;
+}
+
+int app_kit_art_show(App *a, int stage, int part)
+{
+    char why[200] = "";
+    if (a->kart.scanned && a->kart.stage == stage && a->kart.part == part) return 1;
+    kit_art_free(&a->kart.art);
+    png_free(a->kart.rgba);
+    a->kart.rgba = NULL;
+    a->kart.stage = stage, a->kart.part = part, a->kart.sel = -1, a->kart.scanned = 1;   /* scanned even when it fails: not again at each frame */
+    if (kit_art_scan(a->dir, stage, part, &a->kart.art, why, sizeof why)) return 1;
+    snprintf(a->status, sizeof a->status, "pictures: %s", why);
+    return 0;
+}
+
+/* The file's pixels as RGBA; NULL when it is no PNG. */
+static uint8_t *rgba_of(const char *path, int *w, int *h)
+{
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    PngImage img;
+    uint8_t *data = fsio_read_file(path, &size, &err), *out = NULL;
+    if (data != NULL && png_read(data, size, &img) == PNG_OK) {
+        const size_t n = (size_t)img.width * img.height;
+        out = img.indexed ? malloc(n * 4) : img.pixels;
+        for (size_t i = 0; img.indexed && out != NULL && i < n; ++i) memcpy(out + i * 4, img.palette + img.pixels[i] * 3, 3), out[i * 4 + 3] = 255;
+        if (img.indexed) png_free(img.pixels);
+        *w = (int)img.width, *h = (int)img.height;
+    }
+    free(data);
+    return out;
+}
+
+static int picked_path(App *a, char *path, size_t cap)
+{
+    return a->kart.sel >= 0 && a->kart.sel < a->kart.art.count && kit_art_path(a->dir, a->kart.stage, a->kart.part, a->kart.art.item[a->kart.sel].name, path, cap);
+}
+
+int app_kit_art_pick(App *a, int i)
+{
+    char path[APP_PATH];
+    a->kart.sel = i;
+    png_free(a->kart.rgba);
+    a->kart.rgba = NULL;
+    if (!picked_path(a, path, sizeof path)) return 0;
+    a->kart.rgba = rgba_of(path, &a->kart.w, &a->kart.h);
+    a->kart.serial++;
+    return a->kart.rgba != NULL;
+}
+
+int app_kit_art_revert(App *a)
+{
+    char why[200] = "";
+    const int i = a->kart.sel;
+    if (i < 0 || i >= a->kart.art.count) return 0;
+    if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, a->kart.art.item[i].name, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "revert: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "%s is the original's again", a->kart.art.item[i].name);
+    a->kart.art.changed -= a->kart.art.item[i].changed;
+    a->kart.art.item[i].changed = 0;
+    app_kit_art_pick(a, i);
+    return 1;
+}
+
+int app_kit_art_open(App *a)
+{
+    char path[APP_PATH];
+    if (!picked_path(a, path, sizeof path)) return 0;
+    snprintf(a->open_file, sizeof a->open_file, "%s", path);
     return 1;
 }

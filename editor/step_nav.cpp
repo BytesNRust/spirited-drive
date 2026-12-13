@@ -77,7 +77,7 @@ void steps_of(const App *a, Steps *out)
         out->kind = "kit";
         out->add("Card", 1, 0, { PANEL_KIT });
         out->add_off("Layout", "A whole copy keeps the original's road and scenery: edit its tables in the stage folders.");
-        out->add_empty("Look", "The pictures are PNG files in the stage folders (art/); edit them there.");
+        out->add("Look", 1, 0, { PANEL_KIT_ART });
         out->add_empty("Light", "The light is the light.txt of each stage folder.");
     } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') {
         out->kind = "light";

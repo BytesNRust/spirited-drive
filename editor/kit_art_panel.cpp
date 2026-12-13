@@ -1,0 +1,109 @@
+// The pictures of a whole track (kit_art.h): pick the stage and the bank, look at a picture, open it in the system's program for PNG, put
+// the original's back. A bank is read when it is picked, never at each frame; "Read again" sees what another program saved.
+#include "panels.h"
+
+#include "app.h"
+#include "help_marker.h"
+#include "imgui.h"
+#include "ui_probe.h"
+
+#include <cstdio>
+
+const char *const PANEL_KIT_ART = "Pictures";
+
+namespace {
+
+void pickers(App *a, int *stage, int *part)
+{
+    int parts[KIT_ART_BANKS];
+    const int stages = kit_art_stages(a->dir);
+    char label[32];
+    snprintf(label, sizeof label, "Stage %d", *stage);
+    ImGui::SetNextItemWidth(120);
+    if (ImGui::BeginCombo("##kit_art_stage", label)) {
+        for (int n = 1; n <= stages; ++n) {
+            snprintf(label, sizeof label, "Stage %d", n);
+            if (ImGui::Selectable(label, n == *stage)) *stage = n;
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("kit_art_stage");
+    ImGui::SameLine();
+    const int banks = kit_art_banks(a->dir, *stage, parts, KIT_ART_BANKS);
+    bool has = false;
+    for (int i = 0; i < banks; ++i) has = has || parts[i] == *part;
+    if (!has && banks > 0) *part = parts[0];
+    ImGui::SetNextItemWidth(180);
+    if (ImGui::BeginCombo("##kit_art_bank", kit_art_bank_name(*part))) {
+        for (int i = 0; i < banks; ++i)
+            if (ImGui::Selectable(kit_art_bank_name(parts[i]), parts[i] == *part)) *part = parts[i];
+        ImGui::EndCombo();
+    }
+    ui_probe("kit_art_bank");
+}
+
+void list(App *a)
+{
+    if (ImGui::BeginChild("##kit_art_list", ImVec2(260, 0), ImGuiChildFlags_Borders)) {
+        ImGuiListClipper clip;
+        clip.Begin(a->kart.art.count);
+        while (clip.Step())
+            for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
+                const KitPicture &p = a->kart.art.item[i];
+                char row[KIT_ART_NAME + 16], probe[32];
+                snprintf(row, sizeof row, "%s%s", p.name, p.changed ? "  (changed)" : "");
+                if (ImGui::Selectable(row, i == a->kart.sel)) app_kit_art_pick(a, i);
+                snprintf(probe, sizeof probe, "kit_art_picture_%d", i);
+                ui_probe(probe);
+                if (p.changed && i == a->kart.sel) ui_probe("kit_art_changed");
+            }
+    }
+    ImGui::EndChild();
+}
+
+void picked(App *a, ImTextureID picture)
+{
+    ImGui::BeginGroup();
+    const bool any = a->kart.sel >= 0;
+    ImGui::BeginDisabled(!any);
+    if (ImGui::Button("Open in external editor")) app_kit_art_open(a);
+    ui_probe("kit_art_open");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!any || !a->kart.art.item[a->kart.sel].changed);
+    if (ImGui::Button("Revert to the original")) app_kit_art_revert(a);
+    ui_probe("kit_art_revert");
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    if (picture != 0 && a->kart.w > 0 && a->kart.h > 0) {
+        const ImVec2 room = ImGui::GetContentRegionAvail();
+        float scale = room.x / static_cast<float>(a->kart.w);
+        if (room.y / static_cast<float>(a->kart.h) < scale) scale = room.y / static_cast<float>(a->kart.h);
+        if (scale > 4) scale = 4;
+        ImGui::Text("%d x %d", a->kart.w, a->kart.h);
+        ImGui::Image(picture, ImVec2(static_cast<float>(a->kart.w) * scale, static_cast<float>(a->kart.h) * scale));
+        ui_probe("kit_art_preview");
+    }
+    ImGui::EndGroup();
+}
+
+}   // namespace
+
+void kit_art_panel(App *a, ImTextureID picture)
+{
+    if (ImGui::Begin(PANEL_KIT_ART)) {
+        int stage = a->kart.scanned ? a->kart.stage : 1, part = a->kart.scanned ? a->kart.part : 0;
+        pickers(a, &stage, &part);
+        app_kit_art_show(a, stage, part);
+        ImGui::SameLine();
+        if (ImGui::Button("Read again")) a->kart.scanned = 0;
+        ui_probe("kit_art_reload");
+        ImGui::SameLine();
+        ImGui::Text("%d changed", a->kart.art.changed);
+        ImGui::SameLine();
+        help_marker("The pictures are PNG files in the project's stage folders. Keep their size and their colours: Drive and Deliver > Zip put them in the track.");
+        list(a);
+        ImGui::SameLine();
+        picked(a, picture);
+    }
+    ImGui::End();
+}
