@@ -15,6 +15,7 @@ extern "C" {
 #include "car_export.h"
 #include "command_keys.h"
 #include "car_race.h"
+#include "step_nav.h"
 #include "app_sheet.h"
 #include "car_photos.h"
 #include "formats/car_piece.h"
@@ -621,6 +622,20 @@ static void masks_project_facts(const App *a)
     }
 }
 
+// the Card, Handling and Sound steps each show their own rows; with no step chosen (or another one, from the Window menu) the panel shows them all
+enum CarView { VIEW_ALL, VIEW_CARD, VIEW_HANDLING, VIEW_SOUND };
+
+static CarView car_view(const App *a)
+{
+    const char *step = step_nav_active(a);
+    return strcmp(step, "Card") == 0 ? VIEW_CARD : strcmp(step, "Handling") == 0 ? VIEW_HANDLING : strcmp(step, "Sound") == 0 ? VIEW_SOUND : VIEW_ALL;
+}
+
+static CarView field_view(int field)
+{
+    return field == CE_ABS || field == CE_TRACTION ? VIEW_HANDLING : field == CE_SOUND_FROM ? VIEW_SOUND : VIEW_CARD;
+}
+
 void car_panel(App *a)
 {
     if (ImGui::Begin(PANEL_CAR)) {
@@ -670,6 +685,15 @@ void car_panel(App *a)
         }
         const CarEditProblem *card = problem_for(problems, count, CE_CARD);
         if (card != nullptr) problem_text(card->text);
+        const CarView view = car_view(a);
+        const bool card_rows = view == VIEW_ALL || view == VIEW_CARD, handling_rows = view == VIEW_ALL || view == VIEW_HANDLING, sound_rows = view == VIEW_ALL || view == VIEW_SOUND;
+        for (int i = 0; view != VIEW_ALL && i < count; ++i) {   // a problem in a row of another step still blocks Save: it is told here
+            if (problems[i].field == CE_CARD || field_view(problems[i].field) == view) continue;
+            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
+            ImGui::TextWrapped("%s: %s", car_edit_label(problems[i].field), problems[i].text);
+            ui_probe("hidden_problem");
+            ImGui::PopStyleColor();
+        }
         const bool own_card = app_car_is_original(a);   // the game's own car: its card is the game's, only the Colors go to the game repo
         if (own_card) {
             ImGui::TextUnformatted("Card: the game's own");
@@ -684,24 +708,30 @@ void car_panel(App *a)
             static const char *const YES_NO[] = { "yes", "no" };
             const int fields[] = { CE_VERSION, CE_YEAR, CE_POWER, CE_WEIGHT, CE_MAKE, CE_MODEL, CE_COUNTRY, CE_CATEGORY, CE_AUTHOR, CE_DESCRIPTION };
             for (int f : fields)
-                if (!own_card || a->edit.now.value[f][0] != '\0') text_row(a, f, problems, count);   // the game's own card shows the lines it has: an empty box would look unfinished
+                if (card_rows && (!own_card || a->edit.now.value[f][0] != '\0')) text_row(a, f, problems, count);   // the game's own card shows the lines it has: an empty box would look unfinished
             const char *licences[8];
             int licence_count = 0;
             while (licence_count < 8 && mod_ini_licence(licence_count) != nullptr) licences[licence_count] = mod_ini_licence(licence_count), ++licence_count;
-            if (!own_card || a->edit.now.value[CE_LICENCE][0] != '\0') word_row(a, CE_LICENCE, "Not given", licences, licence_count, problems, count);
-            word_row(a, CE_ABS, "Default (the car's own file)", YES_NO, 2, problems, count);
-            word_row(a, CE_TRACTION, "Default (the car's own file)", YES_NO, 2, problems, count);
-            const char *words[16];
-            const int word_count = car_edit_sound_words(words, 16);
-            word_row(a, CE_SOUND_FROM, nullptr, words, word_count, problems, count);
-            physics_row(a);
+            if (card_rows && (!own_card || a->edit.now.value[CE_LICENCE][0] != '\0')) word_row(a, CE_LICENCE, "Not given", licences, licence_count, problems, count);
+            if (handling_rows) {
+                word_row(a, CE_ABS, "Default (the car's own file)", YES_NO, 2, problems, count);
+                word_row(a, CE_TRACTION, "Default (the car's own file)", YES_NO, 2, problems, count);
+            }
+            if (sound_rows) {
+                const char *words[16];
+                const int word_count = car_edit_sound_words(words, 16);
+                word_row(a, CE_SOUND_FROM, nullptr, words, word_count, problems, count);
+            }
+            if (handling_rows) physics_row(a);
             ImGui::EndTable();
         }
         ImGui::EndDisabled();
-        colors_section(a, problems, count);
-        ImGui::BeginDisabled(own_card);
-        photos_section(a, problems, count);
-        ImGui::EndDisabled();
+        if (card_rows) {
+            colors_section(a, problems, count);
+            ImGui::BeginDisabled(own_card);
+            photos_section(a, problems, count);
+            ImGui::EndDisabled();
+        }
     }
     ImGui::End();
 }
