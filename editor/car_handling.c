@@ -2,26 +2,95 @@
 #include "car_handling.h"
 
 #include "car_physics_from.h"
+#include "edit_seq.h"
 #include "studio/fsio.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { RACE_CARS = 8, PATH = 1024 };
+enum { RACE_CARS = 8, PATH = 1024, STEPS = 64, GRIP_BYTES_MAX = 512 };
+
+/* how a setting reads its cell(s): a plain number, /65536, the same but negative in the file (reverse), /256, a share in percent, percent of the opened value, the gear count,
+ * every forward gear's shift point, one gear's, a grip table's scale in percent */
+typedef enum { K_INT, K_Q16, K_Q16_NEG, K_Q8, K_SHARE, K_PERCENT, K_GEARS, K_SHIFT_ALL, K_SHIFT, K_GRIP } Kind;
 
 typedef struct {
-    size_t at, len;       /* the value's cell in the text */
-    long long lo, hi;     /* what the row's type holds */
-    char type[8];
-} Cell;
+    const char *row;
+    int index;   /* the row's place; for K_SHIFT the gear, 0 based */
+    int gear;    /* the forward gear (1 based) a setting belongs to, 0 for none */
+    Kind kind;
+    CarHandlingInfo info;
+} Setting;
 
-/* the row types with a number: record_exchange.h's, without the byte rows */
-static const struct { const char *name; long long lo, hi; } TYPES[] = {
-    { "i32", INT32_MIN, INT32_MAX }, { "u32", 0, UINT32_MAX }, { "i16", INT16_MIN, INT16_MAX },
-    { "u16", 0, UINT16_MAX },        { "i8", INT8_MIN, INT8_MAX }, { "u8", 0, UINT8_MAX },
+#define REV "How fast the revs move. "
+#define RATIO "Forward gear ratio: the higher, the stronger and shorter the gear."
+#define DRIVE "A multiplier of this gear's drive force."
+#define UP "Revs at which the automatic box changes up from this gear. It changes down below 15/16 of the gear under it."
+
+static const Setting SETTINGS[CH_COUNT] = {
+    [CH_POWER] = { "power", 0, 0, K_PERCENT, { CH_GROUP_ENGINE, "Power", "Scales the torque curve, as a percentage of what the car had when it was opened. It multiplies with the car's mass, so it is not comparable between cars. The game changes it in arcade mode and with the automatic box.", 50, 200, 0 } },
+    [CH_IDLE_RPM] = { "idle_rpm", 0, 0, K_INT, { CH_GROUP_ENGINE, "Idle rpm", "The revs with the foot off.", 300, 3000, 0 } },
+    [CH_RPM_FALL] = { "rpm_fall", 0, 0, K_INT, { CH_GROUP_ENGINE, "Revs fall", REV "Revs lost per tick off the throttle.", 50, 2000, 0 } },
+    [CH_RPM_RISE] = { "rpm_rise", 0, 0, K_INT, { CH_GROUP_ENGINE, "Revs rise", REV "Revs gained in neutral per throttle step (in 256ths).", 50, 2000, 0 } },
+    [CH_RPM_DROP] = { "rpm_drop", 0, 0, K_INT, { CH_GROUP_ENGINE, "Revs drop", REV "Revs lost per tick above the target.", 50, 2000, 0 } },
+    [CH_RPM_CATCH_UP] = { "rpm_catch_up", 0, 0, K_INT, { CH_GROUP_ENGINE, "Revs catch up", REV "Revs gained per tick below the target.", 50, 2000, 0 } },
+    [CH_ENGINE_BRAKE] = { "engine_brake", 0, 0, K_INT, { CH_GROUP_ENGINE, "Engine braking", "How hard the engine slows the car off the throttle.", 0, 100, 0 } },
+    [CH_GEARS] = { "gear_limit", 0, 0, K_GEARS, { CH_GROUP_GEARBOX, "Forward gears", "5 or 6. A sixth gear starts a step above the fifth.", 5, 6, 0 } },
+    [CH_FINAL_DRIVE] = { "wheel_rpm", 0, 0, K_PERCENT, { CH_GROUP_GEARBOX, "Final drive", "Engine revs for the wheels' speed, as a percentage of what the car had when it was opened.", 50, 200, 0 } },
+    [CH_SHIFT_TICKS] = { "shift_ticks", 0, 0, K_INT, { CH_GROUP_GEARBOX, "Gear change time", "Ticks the throttle is cut for a change.", 1, 10, 0 } },
+    [CH_SHIFT_RPM] = { "shift_rpm", 0, 0, K_SHIFT_ALL, { CH_GROUP_GEARBOX, "Change up at", "Revs at which the automatic box changes up, all gears at once.", 2000, 15000, 0 } },
+    [CH_RATIO_R] = { "gear_ratio", 0, 0, K_Q16_NEG, { CH_GROUP_GEARBOX, "Reverse", "Reverse gear ratio.", 0.2, 6, 2 } },
+    [CH_RATIO_1] = { "gear_ratio", 2, 1, K_Q16, { CH_GROUP_GEARBOX, "1st", RATIO, 0.2, 6, 2 } },
+    [CH_RATIO_2] = { "gear_ratio", 3, 2, K_Q16, { CH_GROUP_GEARBOX, "2nd", RATIO, 0.2, 6, 2 } },
+    [CH_RATIO_3] = { "gear_ratio", 4, 3, K_Q16, { CH_GROUP_GEARBOX, "3rd", RATIO, 0.2, 6, 2 } },
+    [CH_RATIO_4] = { "gear_ratio", 5, 4, K_Q16, { CH_GROUP_GEARBOX, "4th", RATIO, 0.2, 6, 2 } },
+    [CH_RATIO_5] = { "gear_ratio", 6, 5, K_Q16, { CH_GROUP_GEARBOX, "5th", RATIO, 0.2, 6, 2 } },
+    [CH_RATIO_6] = { "gear_ratio", 7, 6, K_Q16, { CH_GROUP_GEARBOX, "6th", RATIO, 0.2, 6, 2 } },
+    [CH_DRIVE_1] = { "drive_ratio", 0, 1, K_Q8, { CH_GROUP_GEARBOX, "1st drive", DRIVE, 0.2, 2, 2 } },
+    [CH_DRIVE_2] = { "drive_ratio", 1, 2, K_Q8, { CH_GROUP_GEARBOX, "2nd drive", DRIVE, 0.2, 2, 2 } },
+    [CH_DRIVE_3] = { "drive_ratio", 2, 3, K_Q8, { CH_GROUP_GEARBOX, "3rd drive", DRIVE, 0.2, 2, 2 } },
+    [CH_DRIVE_4] = { "drive_ratio", 3, 4, K_Q8, { CH_GROUP_GEARBOX, "4th drive", DRIVE, 0.2, 2, 2 } },
+    [CH_DRIVE_5] = { "drive_ratio", 4, 5, K_Q8, { CH_GROUP_GEARBOX, "5th drive", DRIVE, 0.2, 2, 2 } },
+    [CH_DRIVE_6] = { "drive_ratio", 5, 6, K_Q8, { CH_GROUP_GEARBOX, "6th drive", DRIVE, 0.2, 2, 2 } },
+    [CH_SHIFT_1] = { "shift_rpm", 0, 2, K_SHIFT, { CH_GROUP_GEARBOX, "Up from 1st", UP, 2000, 15000, 0 } },
+    [CH_SHIFT_2] = { "shift_rpm", 1, 3, K_SHIFT, { CH_GROUP_GEARBOX, "Up from 2nd", UP, 2000, 15000, 0 } },
+    [CH_SHIFT_3] = { "shift_rpm", 2, 4, K_SHIFT, { CH_GROUP_GEARBOX, "Up from 3rd", UP, 2000, 15000, 0 } },
+    [CH_SHIFT_4] = { "shift_rpm", 3, 5, K_SHIFT, { CH_GROUP_GEARBOX, "Up from 4th", UP, 2000, 15000, 0 } },
+    [CH_SHIFT_5] = { "shift_rpm", 4, 6, K_SHIFT, { CH_GROUP_GEARBOX, "Up from 5th", UP, 2000, 15000, 0 } },
+    [CH_FRONT_DRIVE] = { "front_drive_share", 0, 0, K_SHARE, { CH_GROUP_DRIVE, "Drive to the front %", "0 is rear-wheel drive. 100 is front-wheel drive, which no car of the game has: untested.", 0, 100, 0 } },
+    [CH_FRONT_BRAKE] = { "front_brake_share", 0, 0, K_SHARE, { CH_GROUP_DRIVE, "Braking to the front %", "The brake balance.", 0, 100, 0 } },
+    [CH_MASS] = { "mass", 0, 0, K_INT, { CH_GROUP_BODY, "Weight", "Used with the weight's split and with the drag.", 10, 200, 0 } },
+    [CH_DRAG] = { "drag", 0, 0, K_INT, { CH_GROUP_BODY, "Drag", "Air and rolling resistance.", 0, 100000, 0 } },
+    [CH_GRIP_FRONT] = { "grip_front", 0, 0, K_GRIP, { CH_GROUP_BODY, "Front grip %", "Scales the front tyres' grip table from what the car had when it was opened. The game has no springs or dampers.", 50, 150, 0 } },
+    [CH_GRIP_REAR] = { "grip_rear", 0, 0, K_GRIP, { CH_GROUP_BODY, "Rear grip %", "Scales the rear tyres' grip table from what the car had when it was opened. Arcade mode uses the front table for both.", 50, 150, 0 } },
 };
+
+typedef struct {
+    char *text;
+    size_t size;
+    double grip[2];   /* the percent last asked for, front and rear: the table itself is held at 255 */
+    unsigned long seq;
+} Snapshot;
+
+struct CarHandling {
+    char path[PATH];
+    char *opened;
+    size_t opened_size;
+    Snapshot now;
+    Snapshot undo[STEPS], redo[STEPS];
+    int undos, redos;
+};
+
+const CarHandlingInfo *car_handling_info(int id) { return id >= 0 && id < CH_COUNT ? &SETTINGS[id].info : NULL; }
+
+const char *car_handling_group_name(int group)
+{
+    static const char *const NAMES[CH_GROUPS] = { "Engine", "Gearbox", "Drive and brakes", "Body and grip" };
+    return group >= 0 && group < CH_GROUPS ? NAMES[group] : "";
+}
 
 /* the end of the cell at `p`: the next tab, or `end` */
 static const char *cell_end(const char *p, const char *end)
@@ -30,35 +99,25 @@ static const char *cell_end(const char *p, const char *end)
     return t != NULL ? t : end;
 }
 
-/* the `index`th value of the row called `name`; 0 when there is no such row or place, or the row holds bytes */
-static int find_cell(const char *text, size_t size, const char *name, int index, Cell *out)
+/* the `index`th value cell of the row called `name` in `text`: its offset and length. A row is "offset, name, type, values...". */
+static int find_cell(const char *text, size_t size, const char *name, int index, size_t *at, size_t *len)
 {
     const char *end = text + size;
     for (const char *p = text; p < end;) {
         const char *nl = memchr(p, '\n', (size_t)(end - p));
         const char *stop = nl != NULL ? nl : end, *next = nl != NULL ? nl + 1 : end;
         while (stop > p && stop[-1] == '\r') --stop;
-        const char *off_end = *p != '#' ? cell_end(p, stop) : stop;
-        const char *cell = off_end < stop ? off_end + 1 : stop;
-        const char *name_end = cell_end(cell, stop);
-        if ((size_t)(name_end - cell) != strlen(name) || memcmp(cell, name, strlen(name)) != 0) {
+        const char *cell = *p != '#' ? cell_end(p, stop) : stop;
+        cell = cell < stop ? cell + 1 : stop;
+        if ((size_t)(cell_end(cell, stop) - cell) != strlen(name) || memcmp(cell, name, strlen(name)) != 0) {
             p = next;
             continue;
         }
-        const char *type = name_end < stop ? name_end + 1 : stop, *type_end = cell_end(type, stop);
-        size_t t = 0;
-        while (t < sizeof TYPES / sizeof TYPES[0] && (strlen(TYPES[t].name) != (size_t)(type_end - type) || memcmp(TYPES[t].name, type, (size_t)(type_end - type)) != 0)) ++t;
-        if (t == sizeof TYPES / sizeof TYPES[0] || index < 0) return 0;
-        const char *v = type_end;
-        for (int i = 0; i <= index; ++i) {
-            if (v >= stop) return 0;
+        const char *v = cell_end(cell, stop);                    /* the tab after the name */
+        v = v < stop ? cell_end(v + 1, stop) : stop;             /* the tab after the type */
+        for (int i = 0; v < stop; ++i) {
             const char *value = v + 1, *value_end = cell_end(value, stop);
-            if (i == index) {
-                out->at = (size_t)(value - text), out->len = (size_t)(value_end - value);
-                out->lo = TYPES[t].lo, out->hi = TYPES[t].hi;
-                snprintf(out->type, sizeof out->type, "%s", TYPES[t].name);
-                return out->len > 0;
-            }
+            if (i == index) return *at = (size_t)(value - text), *len = (size_t)(value_end - value), *len > 0;
             v = value_end;
         }
         return 0;
@@ -66,81 +125,306 @@ static int find_cell(const char *text, size_t size, const char *name, int index,
     return 0;
 }
 
-static int number(const char *text, const Cell *c, long long *value)
+static int number(const char *text, size_t size, const char *row, int index, long long *value)
 {
+    size_t at, len;
     char word[32], *end = NULL;
-    if (c->len >= sizeof word) return 0;
-    memcpy(word, text + c->at, c->len);
-    word[c->len] = '\0';
+    if (!find_cell(text, size, row, index, &at, &len) || len >= sizeof word) return 0;
+    memcpy(word, text + at, len);
+    word[len] = '\0';
     *value = strtoll(word, &end, 0);
     return *end == '\0';
 }
 
-static void table_path(char *out, size_t cap, const char *kit, int pdn) { snprintf(out, cap, "%s/specs/%s.tsv", kit, pdn ? "pdn" : "specs"); }
-
-int car_handling_get(const char *kit, int pdn, const char *name, int index, long long *value)
+/* `*text` with the cell at (at, len) made `word`; 0 on no memory */
+static int splice(char **text, size_t *size, size_t at, size_t len, const char *word)
 {
-    char path[PATH];
-    table_path(path, sizeof path, kit, pdn);
-    ExchangeError err = { { 0 } };
-    size_t size = 0;
-    char *text = (char *)fsio_read_file(path, &size, &err);
-    Cell c;
-    const int ok = text != NULL && find_cell(text, size, name, index, &c) && number(text, &c, value);
-    free(text);
+    const size_t n = strlen(word), used = *size - len + n;
+    char *out = malloc(used + 1);
+    if (out == NULL) return 0;
+    memcpy(out, *text, at);
+    memcpy(out + at, word, n);
+    memcpy(out + at + n, *text + at + len, *size - at - len);
+    free(*text);
+    *text = out, *size = used;
+    return 1;
+}
+
+static int put_number(char **text, size_t *size, const char *row, int index, long long value)
+{
+    size_t at, len;
+    char word[32];
+    snprintf(word, sizeof word, "%lld", value);
+    return find_cell(*text, *size, row, index, &at, &len) && splice(text, size, at, len, word);
+}
+
+/* the bytes of a grip table's hex cell, their count; 0 when it is not hex */
+static int grip_bytes(const char *text, size_t size, const char *row, uint8_t *out)
+{
+    size_t at, len;
+    if (!find_cell(text, size, row, 0, &at, &len) || len % 2 != 0 || len / 2 > GRIP_BYTES_MAX) return 0;
+    for (size_t i = 0; i < len / 2; ++i) {
+        unsigned v;
+        if (sscanf(text + at + 2 * i, "%2x", &v) != 1) return 0;
+        out[i] = (uint8_t)v;
+    }
+    return (int)(len / 2);
+}
+
+static double grip_percent(const char *now, size_t size, const char *opened, size_t opened_size, const char *row)
+{
+    uint8_t a[GRIP_BYTES_MAX], b[GRIP_BYTES_MAX];
+    const int n = grip_bytes(now, size, row, a), m = grip_bytes(opened, opened_size, row, b);
+    long sum = 0, was = 0;
+    for (int i = 0; i < n && i < m; ++i) sum += a[i], was += b[i];
+    return was > 0 ? floor(100.0 * (double)sum / (double)was + 0.5) : 100;
+}
+
+/* the forward gears: gear_limit is the top gear + 3 and the gears count from 0 */
+static int gear_count(const char *text, size_t size)
+{
+    long long limit;
+    return number(text, size, "gear_limit", 0, &limit) && limit >= 3 && limit <= 9 ? (int)limit - 2 : 0;
+}
+
+/* a setting of `text` in its own unit; `opened` is what the percents count from, `grip` the percents last asked for (NULL: from the tables) */
+static int read_setting(const char *text, size_t size, const char *opened, size_t opened_size, const double *grip, int id, double *value)
+{
+    if (id < 0 || id >= CH_COUNT) return 0;
+    const Setting *s = &SETTINGS[id];
+    if (s->gear > gear_count(text, size)) return 0;
+    long long v = 0, was = 0;
+    if (s->kind == K_GRIP) {
+        uint8_t bytes[GRIP_BYTES_MAX];
+        if (grip_bytes(text, size, s->row, bytes) == 0) return 0;
+        *value = grip != NULL ? grip[id == CH_GRIP_REAR] : grip_percent(text, size, opened, opened_size, s->row);
+        return 1;
+    }
+    const int index = s->kind == K_SHIFT ? 3 + s->index : s->kind == K_SHIFT_ALL ? 3 : s->index;   /* the forward gears' shift points start at slot 3 */
+    if (!number(text, size, s->row, index, &v)) return 0;
+    switch (s->kind) {
+    case K_Q16: *value = (double)v / 65536; return 1;
+    case K_Q16_NEG: *value = -(double)v / 65536; return 1;
+    case K_Q8: *value = (double)v / 256; return 1;
+    case K_SHARE: *value = 100.0 * (double)v / 65536; return 1;
+    case K_GEARS: *value = (double)v - 2; return 1;
+    case K_PERCENT:
+        if (!number(opened, opened_size, s->row, index, &was) || was == 0) return 0;
+        *value = 100.0 * (double)v / (double)was;
+        return 1;
+    default: *value = (double)v; return 1;
+    }
+}
+
+int car_handling_get(const CarHandling *h, int id, double *value) { return read_setting(h->now.text, h->now.size, h->opened, h->opened_size, h->now.grip, id, value); }
+
+static int scale_grip(const CarHandling *h, char **text, size_t *size, const char *row, double percent)
+{
+    uint8_t was[GRIP_BYTES_MAX];
+    const int n = grip_bytes(h->opened, h->opened_size, row, was);
+    size_t at, len;
+    if (n == 0 || !find_cell(*text, *size, row, 0, &at, &len)) return 0;
+    char hex[2 * GRIP_BYTES_MAX + 1];
+    for (int i = 0; i < n; ++i) {
+        const int v = (int)floor(was[i] * percent / 100 + 0.5);
+        snprintf(hex + 2 * i, 3, "%02x", v > 255 ? 255 : v);
+    }
+    return splice(text, size, at, len, hex);
+}
+
+/* a sixth gear's slots hold what the file had there, often junk: give them numbers that drive when they are not usable ones */
+static int seed_sixth(char **text, size_t *size)
+{
+    long long fifth = 0, sixth = 0, drive = 0, drive6 = 0, up = 0, up5 = 0;
+    int ok = 1;
+    if (number(*text, *size, "gear_ratio", 6, &fifth) && number(*text, *size, "gear_ratio", 7, &sixth) && (sixth <= 0 || sixth >= fifth))
+        ok = put_number(text, size, "gear_ratio", 7, (fifth * 85 + 50) / 100);
+    if (ok && number(*text, *size, "drive_ratio", 4, &drive) && number(*text, *size, "drive_ratio", 5, &drive6) && (drive6 < 100 || drive6 > 600)) ok = put_number(text, size, "drive_ratio", 5, drive);
+    if (ok && number(*text, *size, "shift_rpm", 6, &up) && number(*text, *size, "shift_rpm", 7, &up5) && (up5 < 1000 || up5 > 20000)) ok = put_number(text, size, "shift_rpm", 7, up);
     return ok;
 }
 
-/* `text` with the cell replaced by `value`, over `path` through "<path>.new" */
-static int replace(const char *path, const char *text, size_t size, const Cell *c, long long value, char *why, size_t cap)
+/* `value` into a copy of the text; 0 when the car has no such setting */
+static int write_setting(const CarHandling *h, char **text, size_t *size, double *grip, int id, double value)
 {
-    char word[32], tmp[PATH + 8];
-    const size_t n = (size_t)snprintf(word, sizeof word, "%lld", value), used = size - c->len + n;
-    char *out = malloc(used + 1);
-    if (out == NULL) return snprintf(why, cap, "out of memory"), 0;
-    memcpy(out, text, c->at);
-    memcpy(out + c->at, word, n);
-    memcpy(out + c->at + n, text + c->at + c->len, size - c->at - c->len);
+    const Setting *s = &SETTINGS[id];
+    double have;
+    if (!read_setting(*text, *size, h->opened, h->opened_size, grip, id, &have)) return 0;
+    long long raw = llround(value), was = 0;
+    switch (s->kind) {
+    case K_GRIP: grip[id == CH_GRIP_REAR] = value; return scale_grip(h, text, size, s->row, value);
+    case K_Q16: raw = llround(value * 65536); break;
+    case K_Q16_NEG: raw = -llround(value * 65536); break;
+    case K_Q8: raw = llround(value * 256); break;
+    case K_SHARE: raw = llround(value * 65536 / 100); break;
+    case K_GEARS: return put_number(text, size, s->row, 0, raw + 2) && (raw < 6 || seed_sixth(text, size));
+    case K_PERCENT:
+        if (!number(h->opened, h->opened_size, s->row, 0, &was)) return 0;
+        raw = llround((double)was * value / 100);
+        break;
+    case K_SHIFT: return put_number(text, size, s->row, 3 + s->index, raw);
+    case K_SHIFT_ALL:
+        for (int i = 0, n = gear_count(*text, *size); i < n - 1; ++i)   /* the top gear has nowhere to change up to */
+            if (!put_number(text, size, s->row, 3 + i, raw)) return 0;
+        return 1;
+    default: break;
+    }
+    return put_number(text, size, s->row, s->index, raw);
+}
+
+static char *copy(const char *text, size_t size)
+{
+    char *out = malloc(size + 1);
+    if (out != NULL) memcpy(out, text, size), out[size] = '\0';
+    return out;
+}
+
+/* the file, through "<path>.new" */
+static int write_file(const char *path, const char *text, size_t size, char *why, size_t cap)
+{
+    char tmp[PATH + 8];
     ExchangeError err = { { 0 } };
     snprintf(tmp, sizeof tmp, "%s.new", path);
-    int ok = fsio_write_file(tmp, (const uint8_t *)out, used, 1, &err);
-    free(out);
-    if (!ok) snprintf(why, cap, "cannot write: %s", err.message);
-    else if (rename(tmp, path) != 0) ok = 0, snprintf(why, cap, "cannot replace: %s", path);
-    if (!ok) remove(tmp);
-    return ok;
+    if (!fsio_write_file(tmp, (const uint8_t *)text, size, 1, &err)) return snprintf(why, cap, "cannot write: %s", err.message), 0;
+    if (rename(tmp, path) == 0) return 1;
+    remove(tmp);
+    return snprintf(why, cap, "cannot replace: %s", path), 0;
 }
 
-int car_handling_set(const char *kit, int pdn, const char *name, int index, long long value, char *why, size_t why_cap)
+static void clear(Snapshot *list, int *n)
+{
+    while (*n > 0) free(list[--*n].text);
+}
+
+static void push(Snapshot *list, int *n, Snapshot step)
+{
+    if (*n == STEPS) free(list[0].text), memmove(list, list + 1, (STEPS - 1) * sizeof *list), --*n;
+    list[(*n)++] = step;
+}
+
+/* `next` as what is on disk and on screen, the old one a step to undo; `next` is owned either way. 0 when nothing differs or the write fails */
+static int commit(CarHandling *h, Snapshot next, char *why, size_t cap)
+{
+    if (next.size == h->now.size && memcmp(next.text, h->now.text, next.size) == 0) {
+        h->now.grip[0] = next.grip[0], h->now.grip[1] = next.grip[1];
+        free(next.text);
+        return 0;
+    }
+    if (!write_file(h->path, next.text, next.size, why, cap)) return free(next.text), 0;
+    Snapshot old = h->now;
+    old.seq = edit_seq_next();
+    push(h->undo, &h->undos, old);
+    clear(h->redo, &h->redos);
+    h->now = next;
+    return 1;
+}
+
+int car_handling_set(CarHandling *h, int id, double value, char *why, size_t why_cap)
 {
     why[0] = '\0';
-    char path[PATH];
-    table_path(path, sizeof path, kit, pdn);
-    ExchangeError err = { { 0 } };
-    size_t size = 0;
-    char *text = (char *)fsio_read_file(path, &size, &err);
-    if (text == NULL) return snprintf(why, why_cap, "this kit has no such file (a kit without it keeps the game's own): %s", path), 0;
-    Cell c;
-    int ok = 0;
-    if (!find_cell(text, size, name, index, &c)) snprintf(why, why_cap, "%s has no number called %s there", pdn ? "pdn.tsv" : "specs.tsv", name);
-    else if (value < c.lo || value > c.hi) snprintf(why, why_cap, "%s is %s: %lld does not fit", name, c.type, value);
-    else ok = replace(path, text, size, &c, value, why, why_cap);
-    free(text);
-    return ok;
+    const CarHandlingInfo *info = car_handling_info(id);
+    double have;
+    if (info == NULL || !car_handling_get(h, id, &have)) return snprintf(why, why_cap, "this car has no such setting"), 0;
+    value = value < info->min ? info->min : value > info->max ? info->max : value;
+    Snapshot next = h->now;
+    next.text = copy(h->now.text, h->now.size);
+    if (next.text == NULL) return snprintf(why, why_cap, "out of memory"), 0;
+    if (!write_setting(h, &next.text, &next.size, next.grip, id, value)) return free(next.text), snprintf(why, why_cap, "%s cannot be written in this file", info->label), 0;
+    return commit(h, next, why, why_cap);
 }
 
-int car_handling_range(const char *cd, int pdn, const char *name, int index, long long *lo, long long *hi)
+/* the cells a group owns: every other one of its rows stays (shift_rpm's outer slots are not gears, gear_ratio's second is neutral) */
+static const struct { int group; const char *row; int from, to; } OWNED[] = {
+    { CH_GROUP_ENGINE, "power", 0, 0 },        { CH_GROUP_ENGINE, "idle_rpm", 0, 0 },     { CH_GROUP_ENGINE, "rpm_fall", 0, 0 },
+    { CH_GROUP_ENGINE, "rpm_rise", 0, 0 },     { CH_GROUP_ENGINE, "rpm_drop", 0, 0 },     { CH_GROUP_ENGINE, "rpm_catch_up", 0, 0 },
+    { CH_GROUP_ENGINE, "engine_brake", 0, 0 }, { CH_GROUP_GEARBOX, "gear_limit", 0, 0 },  { CH_GROUP_GEARBOX, "wheel_rpm", 0, 0 },
+    { CH_GROUP_GEARBOX, "shift_ticks", 0, 0 }, { CH_GROUP_GEARBOX, "shift_rpm", 3, 7 },   { CH_GROUP_GEARBOX, "gear_ratio", 0, 0 },
+    { CH_GROUP_GEARBOX, "gear_ratio", 2, 7 },  { CH_GROUP_GEARBOX, "drive_ratio", 0, 5 }, { CH_GROUP_DRIVE, "front_drive_share", 0, 0 },
+    { CH_GROUP_DRIVE, "front_brake_share", 0, 0 }, { CH_GROUP_BODY, "mass", 0, 0 },      { CH_GROUP_BODY, "drag", 0, 0 },
+    { CH_GROUP_BODY, "grip_front", 0, 0 },     { CH_GROUP_BODY, "grip_rear", 0, 0 },
+};
+
+int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_t size, char *why, size_t why_cap)
 {
+    why[0] = '\0';
+    Snapshot next = h->now;
+    next.text = copy(h->now.text, h->now.size);
+    if (next.text == NULL) return snprintf(why, why_cap, "out of memory"), 0;
+    for (size_t i = 0; i < sizeof OWNED / sizeof *OWNED; ++i) {
+        if (OWNED[i].group != group) continue;
+        for (int k = OWNED[i].from; k <= OWNED[i].to; ++k) {
+            size_t at, len, src, src_len;
+            if (!find_cell(specs, size, OWNED[i].row, k, &src, &src_len) || !find_cell(next.text, next.size, OWNED[i].row, k, &at, &len)) continue;
+            char *word = copy(specs + src, src_len);
+            const int ok = word != NULL && splice(&next.text, &next.size, at, len, word);
+            free(word);
+            if (!ok) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
+        }
+    }
+    if (group == CH_GROUP_BODY) {
+        next.grip[0] = grip_percent(next.text, next.size, h->opened, h->opened_size, "grip_front");
+        next.grip[1] = grip_percent(next.text, next.size, h->opened, h->opened_size, "grip_rear");
+    }
+    return commit(h, next, why, why_cap);
+}
+
+/* the top of `from` becomes what is on disk; what was goes to `to` under the same step's number */
+static int move(CarHandling *h, Snapshot *from, int *from_n, Snapshot *to, int *to_n)
+{
+    char why[PATH + 64];
+    if (*from_n == 0 || !write_file(h->path, from[*from_n - 1].text, from[*from_n - 1].size, why, sizeof why)) return 0;
+    Snapshot next = from[--*from_n], old = h->now;
+    old.seq = next.seq;
+    push(to, to_n, old);
+    h->now = next;
+    return 1;
+}
+
+int car_handling_undo(CarHandling *h) { return move(h, h->undo, &h->undos, h->redo, &h->redos); }
+int car_handling_redo(CarHandling *h) { return move(h, h->redo, &h->redos, h->undo, &h->undos); }
+unsigned long car_handling_undo_seq(const CarHandling *h) { return h->undos > 0 ? h->undo[h->undos - 1].seq : 0; }
+unsigned long car_handling_redo_seq(const CarHandling *h) { return h->redos > 0 ? h->redo[h->redos - 1].seq : 0; }
+
+CarHandling *car_handling_open(const char *kit, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    CarHandling *h = calloc(1, sizeof *h);
+    if (h == NULL) return snprintf(why, why_cap, "out of memory"), NULL;
+    snprintf(h->path, sizeof h->path, "%s/specs/specs.tsv", kit);
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *bytes = fsio_read_file(h->path, &size, &err);
+    if (bytes != NULL) {
+        h->opened = copy((const char *)bytes, size), h->now.text = copy((const char *)bytes, size);
+        h->opened_size = h->now.size = size;
+        h->now.grip[0] = h->now.grip[1] = 100;
+    }
+    free(bytes);
+    if (h->opened != NULL && h->now.text != NULL) return h;
+    snprintf(why, why_cap, "this kit has no specs/specs.tsv to edit (it keeps the game's own file)");
+    car_handling_free(h);
+    return NULL;
+}
+
+void car_handling_free(CarHandling *h)
+{
+    if (h == NULL) return;
+    clear(h->undo, &h->undos), clear(h->redo, &h->redos);
+    free(h->opened), free(h->now.text), free(h);
+}
+
+int car_handling_range(const char *cd, int id, double *lo, double *hi)
+{
+    if (id < 0 || id >= CH_COUNT || SETTINGS[id].kind == K_PERCENT || SETTINGS[id].kind == K_GRIP) return 0;   /* percents count from each car's own */
     const char *words[CAR_PHYSICS_WORDS];
     const int n = car_physics_words(words, CAR_PHYSICS_WORDS);
     int found = 0;
     for (int m = 0; m < n && m < RACE_CARS; ++m) {   /* the eight you drive: the Warrior, last, is a traffic car */
         char why[300];
         size_t size = 0;
-        char *text = car_physics_table(cd, car_physics_stem(words[m]), pdn, &size, why, sizeof why);
-        Cell c;
-        long long v;
-        if (text != NULL && find_cell(text, size, name, index, &c) && number(text, &c, &v)) {
+        char *text = car_physics_table(cd, car_physics_stem(words[m]), 0, &size, why, sizeof why);
+        double v;
+        if (text != NULL && read_setting(text, size, text, size, NULL, id, &v)) {
             if (!found || v < *lo) *lo = v;
             if (!found || v > *hi) *hi = v;
             found = 1;

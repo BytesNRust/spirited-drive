@@ -1,5 +1,5 @@
-/* The Handling step's values (editor/car_handling.c): one number of one row of a kit's specs TSVs read and written with every other byte of the file kept, and the CD cars'
- * range of a number, over made-up PBS files of the eight cars (no game data). */
+/* The Handling editor's model (editor/car_handling.c): the settings read and written in their own units, with every other row and byte kept, the gear count, the slots that are
+ * never written, the clamps, undo, the group reset and the CD cars' range over made-up PBS files (no game data). */
 #include "car_handling.h"
 
 #include "formats/car_piece.h"
@@ -9,6 +9,7 @@
 #include "test.h"
 #include "test_tmp.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,72 +17,164 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static char root[512];
+static char root[512], kit[600];
 
-static const char SPECS[] = "# PBS\r\n"
-                            "0x03c\tpower\ti32\t500\r\n"
-                            "0x068\tgear_ratio\ti32\t-10\t0\t30\t20\t15\t12\t10\t8\r\n"
-                            "0x374\tgrip_front\tbytes\t0102\r\n";
+#define KEEP "# PBS\r\n0x024\tunknown_024\ti32\t9\r\n"
+#define RATIOS "0x068\tgear_ratio\ti32\t-131072\t201195\t196608\t131072\t98304\t81920\t65536\t-5\r\n"
+#define DRIVE "0x2b8\tdrive_ratio\ti32\t256\t260\t270\t280\t285\t-9\r\n"
+#define SHIFT "0x288\tshift_rpm\ti32\t11\t12\t13\t7000\t7000\t7000\t7000\t99999999\t-8\t-9\t256\r\n"
+static const char SPECS[] = KEEP
+    "0x018\tfront_drive_share\ti32\t0\r\n"
+    "0x01c\tfront_brake_share\ti32\t45875\r\n"
+    "0x034\tdrag\ti32\t20000\r\n"
+    "0x03c\tpower\ti32\t40000\r\n"
+    "0x054\twheel_rpm\ti32\t8000000\r\n"
+    "0x058\tgear_limit\ti32\t7\r\n"
+    RATIOS SHIFT DRIVE
+    "0x0b0\tidle_rpm\ti32\t800\r\n"
+    "0x354\tshift_ticks\ti32\t2\r\n"
+    "0x358\trpm_fall\ti32\t300\r\n"
+    "0x374\tgrip_front\tbytes\t64c8ff00\r\n"
+    "0x574\tgrip_rear\tbytes\t0a141e28\r\n";
 
-static void put(const char *rel, const char *text)
+static void put(const char *text)
 {
     char path[900];
     ExchangeError err = { { 0 } };
-    snprintf(path, sizeof path, "%s/%s", root, rel);
+    snprintf(path, sizeof path, "%s/specs/specs.tsv", kit);
     CHECK(fsio_write_file(path, (const uint8_t *)text, strlen(text), 1, &err));
 }
 
-static int file_is(const char *rel, const char *text)
+/* the file holds `line` (a whole line) */
+static int has(const char *line)
 {
     char path[900];
     ExchangeError err = { { 0 } };
     size_t n = 0;
-    snprintf(path, sizeof path, "%s/%s", root, rel);
+    snprintf(path, sizeof path, "%s/specs/specs.tsv", kit);
+    char *got = (char *)fsio_read_file(path, &n, &err);
+    char *text = got != NULL ? malloc(n + 1) : NULL;
+    int found = 0;
+    if (text != NULL) {
+        memcpy(text, got, n), text[n] = '\0';
+        found = strstr(text, line) != NULL;
+    }
+    free(got), free(text);
+    return found;
+}
+
+static int file_is(const char *want)
+{
+    char path[900];
+    ExchangeError err = { { 0 } };
+    size_t n = 0;
+    snprintf(path, sizeof path, "%s/specs/specs.tsv", kit);
     uint8_t *got = fsio_read_file(path, &n, &err);
-    const int same = got != NULL && n == strlen(text) && memcmp(got, text, n) == 0;
+    const int same = got != NULL && n == strlen(want) && memcmp(got, want, n) == 0;
     free(got);
     return same;
 }
 
-static void get_and_set(void)
+static double val(const CarHandling *h, int id)
 {
-    char kit[600], why[300];
-    long long v = 0;
-    snprintf(kit, sizeof kit, "%s/kit", root);
-    put("kit/specs/specs.tsv", SPECS);
-    CHECK(car_handling_get(kit, 0, "power", 0, &v) && v == 500);
-    CHECK(car_handling_get(kit, 0, "gear_ratio", 0, &v) && v == -10);
-    CHECK(car_handling_get(kit, 0, "gear_ratio", 7, &v) && v == 8);
-    CHECK(!car_handling_get(kit, 0, "gear_ratio", 8, &v) && !car_handling_get(kit, 0, "no_such", 0, &v) && !car_handling_get(kit, 0, "grip_front", 0, &v));
-    CHECK(!car_handling_get(kit, 1, "power", 0, &v));   /* no pdn.tsv */
-
-    CHECK(car_handling_set(kit, 0, "gear_ratio", 2, 31, why, sizeof why));
-    CHECK(file_is("kit/specs/specs.tsv", "# PBS\r\n"
-                                         "0x03c\tpower\ti32\t500\r\n"
-                                         "0x068\tgear_ratio\ti32\t-10\t0\t31\t20\t15\t12\t10\t8\r\n"
-                                         "0x374\tgrip_front\tbytes\t0102\r\n"));
-    CHECK(car_handling_set(kit, 0, "power", 0, -7, why, sizeof why) && car_handling_get(kit, 0, "power", 0, &v) && v == -7);
-
-    put("kit/specs/specs.tsv", SPECS);
-    CHECK(!car_handling_set(kit, 0, "power", 0, 2147483648LL, why, sizeof why) && strstr(why, "i32") != NULL);
-    CHECK(!car_handling_set(kit, 0, "gear_ratio", 8, 1, why, sizeof why) && !car_handling_set(kit, 0, "no_such", 0, 1, why, sizeof why));
-    CHECK(!car_handling_set(kit, 0, "grip_front", 0, 1, why, sizeof why));
-    CHECK(!car_handling_set(kit, 1, "mass", 0, 1, why, sizeof why) && why[0] != '\0');
-    CHECK(file_is("kit/specs/specs.tsv", SPECS));   /* a refusal changed nothing */
+    double v = -12345;
+    CHECK(car_handling_get(h, id, &v));
+    return v;
 }
 
-/* a CD of the eight cars whose `power` is 100 x (1 + its place) */
+static int near(double a, double b) { return fabs(a - b) < 0.01; }
+
+static void values(void)
+{
+    char why[300];
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK(near(val(h, CH_POWER), 100) && near(val(h, CH_FINAL_DRIVE), 100));
+    CHECK(near(val(h, CH_GEARS), 5) && near(val(h, CH_RATIO_R), 2.0) && near(val(h, CH_RATIO_1), 3.0) && near(val(h, CH_RATIO_5), 1.0));
+    CHECK(near(val(h, CH_DRIVE_1), 256 / 256.0) && near(val(h, CH_SHIFT_RPM), 7000) && near(val(h, CH_SHIFT_4), 7000));
+    CHECK(near(val(h, CH_FRONT_BRAKE), 70) && near(val(h, CH_FRONT_DRIVE), 0) && near(val(h, CH_GRIP_FRONT), 100));
+    double v;
+    CHECK(!car_handling_get(h, CH_RATIO_6, &v) && !car_handling_get(h, CH_SHIFT_5, &v) && !car_handling_get(h, CH_RPM_RISE, &v));   // past the box; a row the file has not got
+    CHECK(!car_handling_set(h, CH_RATIO_6, 1.0, why, sizeof why) && file_is(SPECS));
+
+    CHECK(car_handling_set(h, CH_POWER, 150, why, sizeof why) && has("0x03c\tpower\ti32\t60000\r\n") && has(KEEP));
+    CHECK(car_handling_set(h, CH_POWER, 1000, why, sizeof why) && has("\tpower\ti32\t80000\r\n"));   // held to 200 %
+    CHECK(car_handling_set(h, CH_RATIO_1, 2.5, why, sizeof why) && has("\t-131072\t201195\t163840\t131072\t"));
+    CHECK(car_handling_set(h, CH_RATIO_R, 1.5, why, sizeof why) && has("\t-98304\t201195\t163840\t"));   // reverse stays negative
+    CHECK(car_handling_set(h, CH_FRONT_DRIVE, 150, why, sizeof why) && has("\tfront_drive_share\ti32\t65536\r\n"));
+    CHECK(car_handling_set(h, CH_FRONT_BRAKE, 50, why, sizeof why) && has("\tfront_brake_share\ti32\t32768\r\n"));
+    CHECK(!car_handling_set(h, CH_FRONT_BRAKE, 50, why, sizeof why));   // the same value
+    CHECK(car_handling_set(h, CH_SHIFT_RPM, 6000, why, sizeof why));
+    CHECK(has("\tshift_rpm\ti32\t11\t12\t13\t6000\t6000\t6000\t6000\t99999999\t-8\t-9\t256\r\n"));   // slots 0-2 and 8-10 kept
+    CHECK(car_handling_set(h, CH_SHIFT_2, 6500, why, sizeof why) && has("\t13\t6000\t6500\t6000\t6000\t99999999\t"));
+    CHECK(car_handling_set(h, CH_GRIP_FRONT, 150, why, sizeof why) && has("\tgrip_front\tbytes\t96ffff00\r\n") && near(val(h, CH_GRIP_FRONT), 150));
+    CHECK(car_handling_set(h, CH_GRIP_FRONT, 50, why, sizeof why) && has("\tgrip_front\tbytes\t32648000\r\n"));   // from the opened table, not from the last one
+    CHECK(has("\tgrip_rear\tbytes\t0a141e28\r\n"));
+    car_handling_free(h);
+}
+
+/* 5 gears to 6 and back: the junk of the sixth gear's slots is given numbers, and nothing else moves */
+static void gears(void)
+{
+    char why[300];
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK(car_handling_set(h, CH_GEARS, 6, why, sizeof why) && has("\tgear_limit\ti32\t8\r\n"));
+    CHECK(near(val(h, CH_RATIO_6), 0.85) && near(val(h, CH_DRIVE_6), 285 / 256.0) && near(val(h, CH_SHIFT_5), 7000));
+    CHECK(has("\t-131072\t201195\t196608\t131072\t98304\t81920\t65536\t55706\r\n"));
+    CHECK(has("\t13\t7000\t7000\t7000\t7000\t7000\t-8\t-9\t256\r\n"));
+    CHECK(has("\tdrive_ratio\ti32\t256\t260\t270\t280\t285\t285\r\n"));
+    CHECK(car_handling_set(h, CH_GEARS, 5, why, sizeof why) && has("\tgear_limit\ti32\t7\r\n"));
+    CHECK(has("\t65536\t55706\r\n"));   // kept
+    CHECK(car_handling_set(h, CH_GEARS, 3, why, sizeof why) == 0);   // already 5: the least
+    car_handling_free(h);
+}
+
+static void undo_and_reset(void)
+{
+    char why[300];
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK(car_handling_undo_seq(h) == 0 && !car_handling_undo(h));
+    CHECK(car_handling_set(h, CH_POWER, 150, why, sizeof why));
+    const unsigned long first = car_handling_undo_seq(h);
+    CHECK(car_handling_set(h, CH_MASS, 40, why, sizeof why) == 0);   // no mass row
+    CHECK(car_handling_set(h, CH_IDLE_RPM, 900, why, sizeof why) && car_handling_undo_seq(h) > first);
+    CHECK(car_handling_undo(h) && has("\tidle_rpm\ti32\t800\r\n") && has("\tpower\ti32\t60000\r\n"));
+    CHECK(car_handling_redo_seq(h) != 0);
+    CHECK(car_handling_undo(h) && file_is(SPECS));
+    CHECK(car_handling_redo(h) && has("\tpower\ti32\t60000\r\n"));
+    CHECK(car_handling_set(h, CH_IDLE_RPM, 950, why, sizeof why) && car_handling_redo_seq(h) == 0);
+
+    static const char OTHER[] = "0x03c\tpower\ti32\t50000\n0x0b0\tidle_rpm\ti32\t500\n0x354\tshift_ticks\ti32\t1\n";
+    CHECK(car_handling_reset_group(h, CH_GROUP_ENGINE, OTHER, strlen(OTHER), why, sizeof why));
+    CHECK(has("\tpower\ti32\t50000\r\n") && has("\tidle_rpm\ti32\t500\r\n") && has("\tshift_ticks\ti32\t2\r\n"));   // the gearbox's row is not the engine's
+    CHECK(car_handling_undo(h) && has("\tidle_rpm\ti32\t950\r\n"));
+    car_handling_free(h);
+
+    snprintf(kit, sizeof kit, "%s/nothing", root);
+    CHECK(car_handling_open(kit, why, sizeof why) == NULL && why[0] != '\0');
+    snprintf(kit, sizeof kit, "%s/kit", root);
+}
+
+/* a CD of the eight cars whose idle_rpm is 100 x (1 + its place) */
 static void range(void)
 {
     char cd[600];
-    long long lo = 0, hi = 0;
+    double lo = 0, hi = 0;
     snprintf(cd, sizeof cd, "%s/cd", root);
-    CHECK(!car_handling_range(cd, 0, "power", 0, &lo, &hi));
+    CHECK(!car_handling_range(cd, CH_IDLE_RPM, &lo, &hi));
     for (int m = 0; m < 8; ++m) {
         static uint8_t record[PBS_SIZE], file[4096];
         size_t len = 0;
         memset(record, 0, sizeof record);
-        record[0x3c] = (uint8_t)(100 * (m + 1)), record[0x3d] = (uint8_t)((100 * (m + 1)) >> 8);
+        record[0xb0] = (uint8_t)(100 * (m + 1)), record[0xb1] = (uint8_t)((100 * (m + 1)) >> 8);
         CHECK_EQ_INT(pbs_pack(record, file, sizeof file, &len), QFS_OK);
         char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], path[900];
         ExchangeError err = { { 0 } };
@@ -89,8 +182,8 @@ static void range(void)
         snprintf(path, sizeof path, "%s/%s", cd, paths[2]);
         CHECK(fsio_write_file(path, file, len, 1, &err));
     }
-    CHECK(car_handling_range(cd, 0, "power", 0, &lo, &hi) && lo == 100 && hi == 800);
-    CHECK(!car_handling_range(cd, 0, "no_such", 0, &lo, &hi));
+    CHECK(car_handling_range(cd, CH_IDLE_RPM, &lo, &hi) && near(lo, 100) && near(hi, 800));
+    CHECK(!car_handling_range(cd, CH_POWER, &lo, &hi));
 }
 
 int main(void)
@@ -99,7 +192,10 @@ int main(void)
     test_tmp_template(made, sizeof made, "tnfs_handling_XXXXXX");
     if (mkdtemp(made) == NULL) return perror("mkdtemp"), 1;
     snprintf(root, sizeof root, "%s", made);
-    get_and_set();
+    snprintf(kit, sizeof kit, "%s/kit", root);
+    values();
+    gears();
+    undo_and_reset();
     range();
     return TEST_REPORT();
 }
