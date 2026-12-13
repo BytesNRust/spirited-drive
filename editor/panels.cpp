@@ -91,6 +91,7 @@ static void bank_cell(App *a, int i, int *shown)
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::DragScalar("##b", ImGuiDataType_Double, &degrees, 0.25f, &lo, &hi, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
         a->selected = *shown = i;
+        a->scenery_sel = -1;
         app_set_point_bank(a, i, degrees);
     }
     ImGui::PopStyleColor();
@@ -224,12 +225,14 @@ void points_panel(App *a)
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     if (ImGui::DragScalar("##x", ImGuiDataType_Double, &p.x, 0.5f, &lo, &hi, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
                         a->selected = shown = i;
+                        a->scenery_sel = -1;
                         a->dirty = 1;
                     }
                     ImGui::TableSetColumnIndex(2);
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     if (ImGui::DragScalar("##z", ImGuiDataType_Double, &p.z, 0.5f, &lo, &hi, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
                         a->selected = shown = i;
+                        a->scenery_sel = -1;
                         a->dirty = 1;
                     }
                     // the point's height above the start (a tenth of a metre): dragging or typing sets it, as the profile in the Distance strip does
@@ -239,6 +242,7 @@ void points_panel(App *a)
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     if (ImGui::DragScalar("##h", ImGuiDataType_Double, &height, 0.1f, &h_lo, &h_hi, "%.1f", ImGuiSliderFlags_AlwaysClamp)) {
                         a->selected = shown = i;
+                        a->scenery_sel = -1;
                         app_set_point_height(a, i, height);
                     }
                     // the road's width at the point: the key's own, or (dimmed) what the keys before and after make it; typing or dragging sets a key, right-click clears it
@@ -256,6 +260,7 @@ void points_panel(App *a)
                     ImGui::BeginDisabled(by_lanes);
                     if (ImGui::DragScalar("##w", ImGuiDataType_Double, &metres, 0.25f, &road_lo, &road_hi, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
                         a->selected = shown = i;
+                        a->scenery_sel = -1;
                         app_set_point_width(a, i, metres);
                     }
                     ImGui::EndDisabled();

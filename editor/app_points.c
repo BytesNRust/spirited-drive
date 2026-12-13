@@ -34,6 +34,7 @@ static void take(App *a, TracePoint *points, int count, TraceKey *keys, int key_
     sel_click(&a->sel, s, SEL_ONE);
     sel_click(&a->sel, e, SEL_RANGE);
     a->selected = s;
+    a->scenery_sel = -1;
     a->dirty = 1;
     app_track_commit(a);   /* one step to undo */
 }
@@ -83,6 +84,7 @@ int app_select_all_points(App *a)
     sel_click(&a->sel, 0, SEL_ONE);
     sel_click(&a->sel, a->trace.count - 1, SEL_RANGE);
     a->selected = 0;
+    a->scenery_sel = -1;
     snprintf(a->status, sizeof a->status, "all %d points selected", a->trace.count);
     return 1;
 }

@@ -74,7 +74,7 @@ void app_begin(App *a, const char *game, const char *user, const char *generic_a
     snprintf(a->user, sizeof a->user, "%s", user);
     if (user[0] != '\0') car_race_set_player(user);   /* the interactive test drives show the game as this player set it up; a start without --user keeps the game's own folder main.c found (every project open, new or close begins again) */
     snprintf(a->generic, sizeof a->generic, "%s", generic_art != NULL ? generic_art : "");
-    a->selected = -1;
+    a->selected = a->scenery_sel = -1;
     sel_init(&a->sel);
     a->node = a->node_for = -1;
     a->race_look = car_race_look_default();
@@ -417,6 +417,7 @@ void app_select_node(App *a, int node)
         if (d < best_d) best_d = d, best = i;
     }
     a->selected = a->node_for = best;
+    a->scenery_sel = -1;
     a->node = node;
 }
 
@@ -1087,6 +1088,7 @@ static void put_points(App *a, TracePoint *points, int count, int selected)
     a->trace.points = points;
     a->trace.count = count;
     a->selected = selected;
+    a->scenery_sel = -1;   // a new point is what was chosen last
     a->dirty = 1;
 }
 

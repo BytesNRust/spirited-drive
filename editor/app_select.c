@@ -28,6 +28,7 @@ static void follow(App *a, int i)
 void app_sel_click(App *a, int i, SelClick how)
 {
     app_sel_sync(a);
+    a->scenery_sel = -1;   // what was chosen last is what Delete takes
     if (i < 0 || i >= a->trace.count) {
         if (how == SEL_ONE) app_sel_clear(a);
         return;
@@ -39,6 +40,7 @@ void app_sel_click(App *a, int i, SelClick how)
 void app_sel_box(App *a, double x0, double z0, double x1, double z1, int add)
 {
     app_sel_sync(a);
+    a->scenery_sel = -1;
     sel_box(&a->sel, a->trace.points, a->trace.count, x0, z0, x1, z1, add);
     follow(a, -1);
 }
