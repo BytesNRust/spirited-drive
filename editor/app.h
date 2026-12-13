@@ -320,7 +320,7 @@ typedef struct {
     char road_text[APP_MSG];     /* why the road is not made; "" when it is */
     char build_text[APP_MSG];    /* why Build would refuse the road made (build_road_check); "" when it takes it */
 
-    char saved_edge[8];          /* the verge material as it is in project.ini: app_modified compares with project.edge */
+    Project saved_project;       /* project.ini's keys as they are on disk: Save writes the ones `project` has changed */
     TrackUndo track_undo;        /* a track's undo and redo, and the project as its files have it: app_modified compares with that */
     AppAction confirm;           /* an action waiting for the answer to "unsaved changes" */
     char confirm_path[APP_PATH];
@@ -679,6 +679,8 @@ int app_set_game(App *a, const char *picked);
 void app_source_set(App *a, int which, const char *dir);
 /* Not now on the first start's question about the CD: not asked again. */
 void app_cd_put_aside(App *a);
+/* 1 while an unsaved road, off-road ground or "races as" would start the track's records anew on an installed copy: those keys are in the piece's print */
+int app_records_change(const App *a);
 /* 1 when the game's program is there */
 int app_game_found(const App *a);
 

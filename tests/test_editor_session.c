@@ -751,6 +751,21 @@ static void check_app_flow(void)
     CHECK(app_open_project(a, one));
     CHECK(strcmp(a->project.edge, "sand") == 0 && !app_modified(a));
 
+    /* the Gameplay step's keys: unsaved until Save, kept by a reopened project; road, ground and "races as" start the records anew, the times and length do not */
+    CHECK(strcmp(a->project.road, "asphalt") == 0 && a->project.traits_from[0] == '\0' && !app_records_change(a));
+    snprintf(a->project.times, sizeof a->project.times, "day,night");
+    snprintf(a->project.length, sizeof a->project.length, "9 mi");
+    CHECK(app_modified(a) && !app_records_change(a));
+    snprintf(a->project.road, sizeof a->project.road, "dirt");
+    CHECK(app_records_change(a));
+    snprintf(a->project.road, sizeof a->project.road, "asphalt");
+    snprintf(a->project.traits_from, sizeof a->project.traits_from, "coastal");
+    CHECK(app_records_change(a));
+    CHECK(app_save(a) && !app_modified(a) && !app_records_change(a));
+    CHECK(app_open_project(a, one));
+    CHECK(strcmp(a->project.traits_from, "coastal") == 0 && strcmp(a->project.times, "day,night") == 0 && strcmp(a->project.length, "9 mi") == 0);
+    CHECK(!app_modified(a));
+
     /* Open wants a project; New wants none */
     CHECK(!app_open_project(a, two));                        /* no project.ini there yet */
     CHECK(strstr(a->status, "no project") != NULL);
@@ -1444,6 +1459,10 @@ static void check_track_undo_title(void)
     app_track_commit(a);
     CHECK(!app_can_redo(a));                              /* a new edit: nothing to redo */
     CHECK(app_undo(a) && strcmp(a->project.edge, "grass") == 0);
+    snprintf(a->project.times, sizeof a->project.times, "night");
+    app_track_commit(a);
+    CHECK(app_undo(a) && a->project.times[0] == '\0');
+    CHECK(app_redo(a) && strcmp(a->project.times, "night") == 0);
     app_free(a);
     free(a);
     cleanup_project(dir);

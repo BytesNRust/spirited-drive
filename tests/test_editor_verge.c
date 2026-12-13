@@ -102,10 +102,33 @@ int main(void)
     uint8_t card[2048];
     size_t len = 0;
     ModInfo info;
-    CHECK(build_card(&p, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(build_card(&p, 0, card, sizeof card, &len, &info, why, sizeof why));
     CHECK(strstr((const char *)card, "\nedge=sand\n") != NULL && strstr((const char *)card, "\nedge=grass\n") == NULL);
     snprintf(p.edge, sizeof p.edge, "lava");
-    CHECK(!build_card(&p, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(!build_card(&p, 0, card, sizeof card, &len, &info, why, sizeof why));
+
+    /* the Gameplay step's keys: unset ones are left out (road says asphalt), the length falls back to the trace's */
+    snprintf(p.edge, sizeof p.edge, "sand");
+    CHECK(build_card(&p, 1340, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(strcmp(info.road, "asphalt") == 0 && info.traits_from[0] == '\0' && info.times[0] == '\0' && strcmp(info.length, "1.3 km") == 0);
+    snprintf(p.road, sizeof p.road, "dirt"), snprintf(p.traits_from, sizeof p.traits_from, "city");
+    snprintf(p.times, sizeof p.times, "day,night"), snprintf(p.length, sizeof p.length, "9 mi");
+    CHECK(build_card(&p, 1340, card, sizeof card, &len, &info, why, sizeof why));
+    CHECK(strcmp(info.road, "dirt") == 0 && strcmp(info.traits_from, "city") == 0 && strcmp(info.times, "day,night") == 0 && strcmp(info.length, "9 mi") == 0);
+
+    /* project.ini takes them, one line each, and refuses a word the piece would refuse */
+    put("project.ini", "id=t\nstem=EDIT\n");
+    CHECK(project_set_key(root, "road", "dirt", why, sizeof why));
+    CHECK(project_set_key(root, "traits_from", "alpine", why, sizeof why));
+    CHECK(project_set_key(root, "times", "dawn,dusk", why, sizeof why));
+    CHECK(project_set_key(root, "length", "9 mi", why, sizeof why));
+    get("project.ini", text, sizeof text);
+    CHECK(strcmp(text, "id=t\nstem=EDIT\nroad=dirt\ntraits_from=alpine\ntimes=dawn,dusk\nlength=9 mi\n") == 0);
+    CHECK(!project_set_key(root, "road", "ice", why, sizeof why));
+    CHECK(!project_set_key(root, "traits_from", "coast", why, sizeof why));
+    CHECK(!project_set_key(root, "times", "day,day", why, sizeof why));
+    CHECK(!project_set_key(root, "length", "seventeen letters", why, sizeof why));
+    CHECK(!project_set_key(root, "name", "x\ny", why, sizeof why));
 
     return TEST_REPORT();
 }

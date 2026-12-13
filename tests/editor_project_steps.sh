@@ -9,14 +9,15 @@
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps print-step 2>&1)
 for s in Card Layout Sides Look; do echo "$out" | grep -q "^step [0-9]: $s\$" || fail "the track has no step $s: $out"; done
 echo "$out" | grep -q ' \*$' && fail "a step is active before any click: $out"
-for s in Light Gameplay; do echo "$out" | grep -q "^step [0-9]: $s (empty)\$" || fail "the track has no empty step $s: $out"; done
+echo "$out" | grep -q "^step [0-9]: Light (empty)\$" || fail "the track has no empty step Light: $out"
+echo "$out" | grep -q "^step [0-9]: Gameplay\$" || fail "the track has no step Gameplay: $out"
 
 # an empty step says why in its "(?)"-tip, shows only the bottom row, and the active step moves to it
-out=$("$editor" "$work/p" --user "$work/u1" --window 1440x900 --frames 4 --steps ui-click:step_Gameplay,ui-tip:step_Gameplay,print-step,print-panels 2>&1)
-echo "$out" | grep -q '^ui tip: step_Gameplay: .*Coming' || fail "the empty step Gameplay says nothing: $out"
-echo "$out" | grep -q '^step [0-9]: Gameplay (empty) \*$' || fail "the empty step Gameplay cannot be chosen: $out"
-echo "$out" | grep -q "^panel [0-9]*: Points: closed" || fail "step Gameplay: Points is not closed: $out"
-echo "$out" | grep -q "^panel [0-9]*: Problems: open" || fail "step Gameplay: Problems is not open: $out"
+out=$("$editor" "$work/p" --user "$work/u1" --window 1440x900 --frames 4 --steps ui-click:step_Light,ui-tip:step_Light,print-step,print-panels 2>&1)
+echo "$out" | grep -q '^ui tip: step_Light: .*Light window' || fail "the empty step Light says nothing: $out"
+echo "$out" | grep -q '^step [0-9]: Light (empty) \*$' || fail "the empty step Light cannot be chosen: $out"
+echo "$out" | grep -q "^panel [0-9]*: Points: closed" || fail "step Light: Points is not closed: $out"
+echo "$out" | grep -q "^panel [0-9]*: Problems: open" || fail "step Light: Problems is not open: $out"
 
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps ui-click:step_Card,print-step,print-panels 2>&1)
 echo "$out" | grep -q '^step 0: Card \*$' || fail "Card is not the active step after its click: $out"

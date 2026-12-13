@@ -20,7 +20,7 @@ int build_road_check(const TrackGenNode *nodes, int count, char *why, size_t why
 
 /* The card (mod.ini) of the piece: its keys the generator writes, the project's edge= and the author line, checked by the game's own parser. 1 with
  * `text` (`*len` bytes) and the parse in `info`; 0 with `why`. */
-int build_card(const Project *p, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap);
+int build_card(const Project *p, double length_m, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap);
 
 /* Installs `zip` into the player folder `user_dir` the way the game's own installer does (`tnfs --user DIR --install ZIP`), by running the
  * game. 1 when it exits 0; 0 with `why` otherwise. */

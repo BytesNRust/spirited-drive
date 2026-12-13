@@ -32,6 +32,12 @@ typedef struct {
     char stem[9];                 /* the piece's stem: 1..7 of A-Z 0-9, not AL, CL, CY or TR first */
     char art[PROJECT_PATH_MAX];   /* the stage's art, a FAM file: relative to the project folder, or absolute; "" is refused by the build */
     char edge[8];                 /* the verge's material, one of PROJECT_EDGES: what the engine makes of the ground off the road (mod.ini's edge=) */
+    /* the Gameplay step's other keys, mod.ini's of the same names (docs/modding.md): road= is asphalt or dirt, traits_from= the CD's track it races as ("" none),
+     * times= the times of day it takes ("" the day alone), length= what its page shows ("" the trace's length) */
+    char road[8];
+    char traits_from[MOD_INI_FROM_MAX + 1];
+    char times[MOD_INI_TIMES_MAX + 1];
+    char length[MOD_INI_FIGURE_MAX + 1];
 } Project;
 
 /* the engine's six verge words, in its order (core/formats/track_piece.c): project.ini's edge= is one of them, grass when it is not there */
@@ -85,6 +91,9 @@ int project_art_is_generic(const char *dir, const char *generic);
 /* Sets the edge= line of `dir`'s project.ini to `edge` (one of PROJECT_EDGES): the line is replaced where it is or added at the end, every other
  * byte of the file stays. 1 on success, 0 with `why` (an unknown word leaves the file as it is). */
 int project_set_edge(const char *dir, const char *edge, char *why, size_t why_cap);
+/* The same for a Gameplay key: "road", "traits_from", "times" or "length", with a value the piece takes (an empty one but for road is the key left unset).
+ * 1 on success, 0 with `why` for another key or a value the piece would refuse. */
+int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap);
 /* project.ini's name= set (one line of text), every other line as it was. 1 when written. */
 int project_set_name(const char *dir, const char *name, char *why, size_t why_cap);
 

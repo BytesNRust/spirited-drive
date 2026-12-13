@@ -58,7 +58,7 @@ void steps_of(const App *a, Steps *out)
         out->add("Sides", 1, 1, { "Viewport", PANEL_LIMITS, PANEL_ROAD_KEY });
         out->add("Look", 1, 1, { "Viewport", PANEL_TRACK_MASKS });
         out->add_empty("Light", "The track's light will be set here. For now it is in the Light window of a tweak.");
-        out->add_empty("Gameplay", "Gameplay settings of the track (laps, traffic, rivals) will be set here. Coming.");
+        out->add("Gameplay", 1, 0, { PANEL_GAMEPLAY });
     } else if (a->kind == APP_KIND_CAR && !a->car.masks_only) {
         out->kind = "car";
         const bool tweak = app_tweak_active(a);
