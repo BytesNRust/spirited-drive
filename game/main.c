@@ -15,7 +15,7 @@
  *                                          (--car takes a number, or in Restomod an added car's id: docs/modding.md)
  *   tnfs --replay FILE.RPL|FILE.RPX        play a replay back in the drive (development); a .RPX needs its added cars' mods
  *   tnfs --movie FILE.TGV                  play a TGV movie in the menus' window (development)
- *   tnfs [--user DIR] --install FILE.zip | --check-mod FILE.zip | --uninstall ID | --mods-list
+ *   tnfs [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list
  *                                          install, check, update or uninstall a mod, or list them (game/sys/mod_commands.h)
  *   tnfs --mods-format                     the mod formats this game reads, "MIN MAX" (formats/mod_ini.h) */
 #include "game/platform/sdl3/win_console.h"
@@ -111,6 +111,7 @@ typedef struct {
     int has_net_key, keyed_host;   /* --net-key given; a --net-host with a key given */
     int mode;              /* --mode: 1 + the profile (port_profile.h), 0 not given; this run alone */
     const char *edition;   /* --edition ID: Restomod with this edition, this run alone */
+    int check_no_cd;         /* --check-mod --no-cd: against the table of the CD's files, for the catalogue's intake */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
@@ -119,7 +120,7 @@ typedef struct {
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
               "       %s [--data DIR] --movie FILE.TGV\n" \
-              "       %s [--user DIR] --install FILE.zip | --check-mod FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
+              "       %s [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
               "       %s --update-check | --help\n"
 #define USAGE_NAMES(program) program, program, program, program, program, program, program
 
@@ -133,7 +134,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0 };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -164,6 +165,7 @@ static int parse_args(int argc, char **argv, Options *opt)
         } else if (strcmp(argv[i], "--install") == 0 && has_value) {
             opt->install = argv[++i];
         } else if (strcmp(argv[i], "--check-mod") == 0 && has_value) {
+            if (strcmp(argv[i + 1], "--no-cd") == 0 && i + 2 < argc) opt->check_no_cd = 1, ++i;
             opt->check_mod = argv[++i];
         } else if (strcmp(argv[i], "--uninstall") == 0 && has_value) {
             opt->uninstall = argv[++i];
@@ -557,8 +559,8 @@ int main(int argc, char **argv)
         if (opt.check_mod == NULL) port_old_files_migrate();
         char copy[1024], cd[1200];
         int has_copy = 0;
-        if ((opt.install != NULL || opt.check_mod != NULL) && find_data_root(&opt, copy, sizeof copy, &has_copy, cd, sizeof cd) != DATA_ROOT_NEEDS_SETUP) mod_store_set_cd(cd);
-        if (opt.check_mod != NULL) return mod_commands_check(opt.check_mod);
+        if ((opt.install != NULL || (opt.check_mod != NULL && !opt.check_no_cd)) && find_data_root(&opt, copy, sizeof copy, &has_copy, cd, sizeof cd) != DATA_ROOT_NEEDS_SETUP) mod_store_set_cd(cd);
+        if (opt.check_mod != NULL) return opt.check_no_cd ? mod_commands_check_no_cd(opt.check_mod) : mod_commands_check(opt.check_mod);
         return opt.install != NULL ? mod_commands_install(opt.install) : opt.uninstall != NULL ? mod_commands_uninstall(opt.uninstall)
                                                                                                 : mod_commands_list();
     }

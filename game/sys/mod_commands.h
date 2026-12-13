@@ -9,6 +9,8 @@
 
 int mod_commands_install(const char *zip_path);
 int mod_commands_check(const char *zip_path);
+/* --check-mod --no-cd: "ok-no-cd <id> <version> <type> <format> <n>", n the files the mod takes from the CD (not 0: their check is still to come) */
+int mod_commands_check_no_cd(const char *zip_path);
 int mod_commands_uninstall(const char *id);
 int mod_commands_list(void);
 

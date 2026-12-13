@@ -160,6 +160,7 @@ add_library(tnfs_core STATIC
     core/formats/light_points.c
     core/formats/mod_ini.c
     core/formats/mod_expand.c
+    core/formats/cd_files.c
     core/formats/edition_ini.c
     core/formats/stock_content.c
     core/formats/mod_install.c
@@ -1688,12 +1689,14 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tsv png fileset shpi_exchange table_exchange tri_exchange wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip)
+    foreach(name psd_mask qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tsv png fileset shpi_exchange table_exchange tri_exchange wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
         add_test(NAME ${name} COMMAND test_${name})
     endforeach()
+    target_sources(test_mod_no_cd PRIVATE game/sys/data_manifest.c)   # the wizard's key files, against the table of the CD's files
+    target_include_directories(test_mod_no_cd PRIVATE ${CMAKE_SOURCE_DIR})
     add_test(NAME release_assets COMMAND sh ${CMAKE_SOURCE_DIR}/tests/release_assets.sh WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the release workflows and the Windows packer agree on the files one release offers
     add_test(NAME update_test_untagged COMMAND sh ${CMAKE_SOURCE_DIR}/tests/update_test_untagged.sh ${CMAKE_SOURCE_DIR})   # the update test jobs drop the tags at HEAD before configuring: main's tip is a tag after a release, which the guard refuses
     set_tests_properties(update_test_untagged PROPERTIES SKIP_RETURN_CODE 77)   # skips (77) only without git
@@ -3000,7 +3003,7 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_mod_store PRIVATE ${TNFS_WARNINGS})
     add_test(NAME mod_store COMMAND test_mod_store $<TARGET_FILE:tnfs>)
     if(NOT WIN32 AND NOT EMSCRIPTEN)
-        add_test(NAME check_mod COMMAND sh ${CMAKE_SOURCE_DIR}/tests/check_mod.sh $<TARGET_FILE:tnfs> ${Python3_EXECUTABLE})   # --check-mod, what the catalogue's intake runs
+        add_test(NAME check_mod COMMAND sh ${CMAKE_SOURCE_DIR}/tests/check_mod.sh $<TARGET_FILE:tnfs> ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/core/formats/cd_files.c)   # --check-mod, what the catalogue's intake runs
     endif()
     add_test(NAME mods_format COMMAND tnfs --user ${CMAKE_BINARY_DIR}/mods_format_user --mods-format)   # what Studio and a launcher ask a game binary
     set_tests_properties(mods_format PROPERTIES PASS_REGULAR_EXPRESSION "(^|\n)1 2\n" TIMEOUT 60)

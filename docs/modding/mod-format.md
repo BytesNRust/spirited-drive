@@ -77,6 +77,16 @@ Each operation starts with one byte:
 
 The operations write the target from its start, in order. A patch is refused when its base is not of the size and hash it names, when the target size is over the limit of a zip entry (64 MB), when an operation has no length, reads outside the base or writes past the target size, when it ends before END or goes on after it, and when what it wrote is not of the target's size and hash.
 
+### Checking with no CD
+
+`tnfs --check-mod --no-cd FILE.zip` is what the catalogue runs on a submitted zip, on a machine without the CD. It checks everything that needs no byte of the CD against a table of the CD's file names, sizes and SHA-256 built into the game (`core/formats/cd_files.c`, written by `tools/gen_cd_files.py`):
+
+* every `cd` or `patch` line names a file of that table with its hash, and a target the mod's kind of piece may carry;
+* every patch is well formed, names that file's size and hash as its base and makes a file within the limit; a file under `patches/` that no line names is refused;
+* the zip's own files pass the checks of the install.
+
+It prints `ok-no-cd <id> <version> <type> <format> <n>`, `n` being the files the mod takes from the CD. When `n` is not 0 the check of the whole mod, as `--check-mod` makes it with a CD, is still to come: a car or a track is only checked once its files are made. A format 1 zip gets the whole check.
+
 ### The mod's notes
 
 `notes=` in `mod.ini`, one line of text: what is new in this version.

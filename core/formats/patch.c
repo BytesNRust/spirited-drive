@@ -148,10 +148,10 @@ static int run(const uint8_t *base, size_t base_size, const uint8_t *ops, size_t
         const size_t len = get32(ops + at + args - 4);
         at += args;
         if (len == 0 || len > target_size - made) return 0;
-        const uint8_t *from;
+        const uint8_t *from = NULL;
         if (op == OP_COPY) {
             if (off > base_size || len > base_size - off) return 0;
-            from = base + off;
+            if (to != NULL) from = base + off;   /* a walk that writes nothing has no base */
         } else {
             if (len > ops_size - at) return 0;
             from = ops + at, at += len;
@@ -162,16 +162,34 @@ static int run(const uint8_t *base, size_t base_size, const uint8_t *ops, size_t
     return 0;   /* no END */
 }
 
+/* the header against a base of `base_size` bytes: 1 and what the patch makes in `target_size`, or 0 with `why`; the base's digest is the caller's to compare */
+static int header(const uint8_t *patch, size_t patch_size, size_t base_size, size_t *target_size, char *why, size_t why_cap)
+{
+    if (patch_size < HEADER || memcmp(patch, magic, sizeof magic) != 0) return fail(why, why_cap, "the patch is cut short or is not one");
+    if (get32(patch + BASE_SIZE) != base_size) return fail(why, why_cap, "the base is not the file the patch was made from");
+    *target_size = get32(patch + TARGET_SIZE);
+    if (*target_size > ZIP_MAX_FILE) return fail(why, why_cap, "the patch's file is too large");
+    return 1;
+}
+
+int patch_check(const uint8_t *patch, size_t patch_size, size_t base_size, const char *base_hex, size_t *target_size, char *why, size_t why_cap)
+{
+    if (!header(patch, patch_size, base_size, target_size, why, why_cap)) return 0;
+    char named[65];
+    for (int i = 0; i < 32; i++) snprintf(named + 2 * i, 3, "%02x", patch[BASE_HASH + i]);
+    if (strcmp(named, base_hex) != 0) return fail(why, why_cap, "the base is not the file the patch was made from");
+    if (!run(NULL, base_size, patch + HEADER, patch_size - HEADER, NULL, *target_size)) return fail(why, why_cap, "the patch is damaged");
+    return 1;
+}
+
 int patch_apply(const uint8_t *base, size_t base_size, const uint8_t *patch, size_t patch_size, uint8_t **out, size_t *out_size, char *why, size_t why_cap)
 {
     *out = NULL, *out_size = 0;
     if (base == NULL) base = nothing;
-    if (patch_size < HEADER || memcmp(patch, magic, sizeof magic) != 0) return fail(why, why_cap, "the patch is cut short or is not one");
+    size_t target_size = 0;
+    if (!header(patch, patch_size, base_size, &target_size, why, why_cap)) return 0;
 
     uint8_t hash[32];
-    if (get32(patch + BASE_SIZE) != base_size) return fail(why, why_cap, "the base is not the file the patch was made from");
-    const size_t target_size = get32(patch + TARGET_SIZE);
-    if (target_size > ZIP_MAX_FILE) return fail(why, why_cap, "the patch's file is too large");
     digest(base, base_size, hash);
     if (memcmp(hash, patch + BASE_HASH, sizeof hash) != 0) return fail(why, why_cap, "the base is not the file the patch was made from");
 

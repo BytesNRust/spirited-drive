@@ -29,13 +29,28 @@ int mod_commands_install(const char *zip_path)
     return 0;
 }
 
-int mod_commands_check(const char *zip_path)
+static const char *type_name(int type)
 {
     static const char *const TYPES[] = { "tweak", "car", "track" };
+    return type >= 0 && type <= 2 ? TYPES[type] : "?";
+}
+
+int mod_commands_check_no_cd(const char *zip_path)
+{
+    char why[300];
+    ModInfo info;
+    size_t cd_files = 0;
+    if (!mod_store_check_no_cd(zip_path, &info, &cd_files, why, sizeof why)) return failed(why);
+    printf("ok-no-cd %s %s %s %d %zu\n", info.id, info.version, type_name(info.type), info.format, cd_files);
+    return 0;
+}
+
+int mod_commands_check(const char *zip_path)
+{
     char why[300];
     ModInfo info;
     if (!mod_store_check(zip_path, &info, why, sizeof why)) return failed(why);
-    printf("ok %s %s %s %d\n", info.id, info.version, info.type >= 0 && info.type <= 2 ? TYPES[info.type] : "?", info.format);
+    printf("ok %s %s %s %d\n", info.id, info.version, type_name(info.type), info.format);
     return 0;
 }
 

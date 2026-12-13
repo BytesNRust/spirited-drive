@@ -32,6 +32,7 @@ handle the installed ones. None of them opens a window or needs the game data, a
     tnfs --mods-list            one line per installed mod: id, version, type, on (the edition in use names it) or off, name
                                 (tab-separated)
     tnfs --check-mod FILE.zip    says whether --install would take it, installing nothing
+    tnfs --check-mod --no-cd FILE.zip    the same as far as it goes with no CD (modding/mod-format.md, "Checking with no CD")
     tnfs --mods-format          the mod formats this game reads, "MIN MAX": see [the mod format](modding/mod-format.md)
 
 `--user DIR` before them works on that player's folder. What happens:
