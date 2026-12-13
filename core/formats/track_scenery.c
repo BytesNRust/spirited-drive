@@ -1,12 +1,16 @@
 #include "formats/track_scenery.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
+#include "formats/chunk.h"
+#include "formats/fam_build.h"
+#include "formats/fsh.h"
 #include "formats/track_frame.h"
 #include "formats/tri.h"
 
-enum { DESCRIPTOR_BITMAP = 4, UNITS_PER_M = 256 };
+enum { DESCRIPTOR_BITMAP = 4, UNITS_PER_M = 256, SCENERY_SLOTS_OFFSET = 0x16218 };   /* core/formats/tri.c */
 
 static void put_u16(uint8_t *p, unsigned v)
 {
@@ -18,7 +22,7 @@ static void put_u32(uint8_t *p, uint32_t v)
     put_u16(p, v & 0xffff), put_u16(p + 2, v >> 16);
 }
 
-static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, int picture_count, ExchangeError *err)
+static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count, ExchangeError *err)
 {
     if (count > TRI_SCENERY_MAX) return exchange_fail(err, "%d objects beside the road: a track holds at most %d", count, TRI_SCENERY_MAX), 0;
     if (count > 0 && (uint32_t)picture_count > t->descriptor_count)
@@ -27,7 +31,7 @@ static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, int
         const TrackSceneryItem *it = &items[i];
         if (it->node < 0 || (uint32_t)it->node >= t->node_count)
             return exchange_fail(err, "object %d: node %d is not on the road, which has nodes 0..%u", i, it->node, (unsigned)t->node_count - 1), 0;
-        if (it->picture < 0 || it->picture >= picture_count)
+        if (it->picture < 0 || it->picture >= picture_count || pictures[it->picture].width_px <= 0)
             return exchange_fail(err, "object %d: the stage art has no scenery picture %d (it has %d)", i, it->picture, picture_count), 0;
         if (!(fabs(it->side_m) <= TRACK_SCENERY_SIDE_MAX_M))
             return exchange_fail(err, "object %d: the side offset is at most %d m", i, TRACK_SCENERY_SIDE_MAX_M), 0;
@@ -37,13 +41,44 @@ static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, int
     return 1;
 }
 
+/* the size of the picture `name` of the bank `chunk`, or 0 x 0 */
+static TrackSceneryPicture size_of(const Chunk *chunk, const char *name)
+{
+    Fsh fsh;
+    uint32_t index;
+    FshEntry e;
+    if (chunk->kind != CHUNK_KIND_BITMAP || chunk_bitmaps(chunk, &fsh) != FSH_OK || fsh_find(&fsh, name, &index) != FSH_OK || fsh_entry(&fsh, index, &e) != FSH_OK)
+        return (TrackSceneryPicture){ 0, 0 };
+    return (TrackSceneryPicture){ e.width, e.height };
+}
+
+int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture *out, int cap)
+{
+    Chunk root, scenery, child;
+    if (chunk_open(&root, fam, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_SCENERY, &scenery) != CHUNK_OK || scenery.kind != CHUNK_KIND_HEADER) return 0;
+    const int one_bank = scenery.count == 1;   /* one bank holds them all as "0000", "0100", ... (game/race/track_art.c) */
+    const int most = one_bank ? TRACK_SCENERY_PICTURES_MAX : (int)scenery.count;
+    int count = 0;
+    for (int n = 0; n < most && n < cap; ++n) {
+        TrackSceneryPicture p = { 0, 0 };
+        if (chunk_child(&scenery, one_bank ? 0u : (uint32_t)n, &child) == CHUNK_OK) {
+            char name[8] = "0000";
+            if (one_bank) snprintf(name, sizeof name, "%02d00", n);
+            p = size_of(&child, name);
+        }
+        out[n] = p;
+        if (p.width_px > 0) count = n + 1;
+    }
+    return count;
+}
+
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
                         ExchangeError *err)
 {
     if (count <= 0) return 1;
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK) return exchange_fail(err, "the road's file does not read"), 0;
-    if (!items_fit(&t, items, count, picture_count, err)) return 0;
+    if (!items_fit(&t, items, count, pictures, picture_count, err)) return 0;
     for (int i = 0; i < picture_count; ++i) {
         uint8_t *d = tri + t.descriptors_offset + (size_t)i * TRI_DESCRIPTOR_SIZE;
         memset(d, 0, TRI_DESCRIPTOR_SIZE);
@@ -71,5 +106,6 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         for (int k = 0; k < 3; ++k) put_u16(slot + 0xa + 2 * k, (uint16_t)(int16_t)world[k]);
     }
     if (count < TRI_SCENERY_MAX) memset(slot, 0xff, 4);   /* the terminator */
+    put_u32(tri + SCENERY_SLOTS_OFFSET, TRI_SCENERY_MAX);   /* 0040d6a0 allocates a state per slot: a placement past them is written unchecked */
     return 1;
 }

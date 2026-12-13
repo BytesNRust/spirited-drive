@@ -19,3 +19,10 @@ terrain 10 letters=C fence fence_planks.png
 terrain 11 letters=C fence fence_rail.png
 terrain 12 letters=C fence fence_parapet.png
 horizon ../_generic-cc0/png/horizon_sky.png
+# scenery (M9): what an own track can stand beside its road, picture 0 up (make_scenery.py)
+scenery scenery_pine.png
+scenery scenery_oak.png
+scenery scenery_bush.png
+scenery scenery_rock.png
+scenery scenery_post.png
+scenery scenery_sign.png

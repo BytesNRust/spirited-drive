@@ -1,6 +1,6 @@
 # Studio's generic art
 
-`GENERIC.FAM` (551,908 bytes) is the stage art a new Studio project copies into its own folder (as `GENERIC.FAM`, `art=GENERIC.FAM` in project.ini), so the
+`GENERIC.FAM` (547,252 bytes) is the stage art a new Studio project copies into its own folder (as `GENERIC.FAM`, `art=GENERIC.FAM` in project.ini), so the
 project builds on any Mac with nothing of the source tree beside it. In the app it lives in `Spirited Drive Studio.app/Contents/Resources/`
 (tools/package_macos.sh); a build tree has it beside `tnfs-track-editor` (CMake copies it). The editor looks for it in `editor/art.c`.
 
@@ -19,6 +19,7 @@ from `generic_stage.txt` (here, with the paths of the art folder it was built in
 | terrain 10, 11, 12 the fence's pictures Planks, Rail, Parapet (the fence step, slots 32, 35, 38; `letters=C fence`: the CD's two fence sizes, 64x64 and 80x40) | 320x160 pictures (`make_fences.py`): three boards of Planks001 with see-through gaps and two posts; a steel guard rail, its beam and two posts, see-through between; a light limestone parapet with Rock035's grain under a lighter capstone row, opaque (lighter than the rock verge behind it) | Planks001, Rock035 (ambientCG, CC0 1.0); the rail and the shapes ours |
 | terrain 5 and 7..9 fillers | flat white | ours |
 | horizon | a flat vertical blue gradient, 256x64 | ours |
+| scenery 0..5 (M9) | what an own track stands beside its road: a pine, a round tree, a bush, a rock, a marker post, a bend chevron (`make_scenery.py`, the PNGs beside it), 16 pixels a metre | ours |
 
 ambientCG's licence: "All assets are released under the Creative Commons CC0 license, making them free to use without attribution - even in
 commercial circumstances." (checked 2026-11-18; the pages are https://ambientcg.com/view?id=Gravel001, Rock035, Grass005, Planks001, Asphalt010.)

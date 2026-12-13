@@ -62,6 +62,7 @@ static void test_items_reach_the_tri_at_their_nodes(void)
     Tri t;
     CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
     CHECK_EQ_INT(t.scenery_count, 2);
+    CHECK_EQ_INT(t.scenery_slots, TRI_SCENERY_MAX);   /* the race keeps a state per placement: the header says how many */
     TriScenery s;
     CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
     CHECK_EQ_INT(s.node, 3);

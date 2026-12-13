@@ -26,6 +26,9 @@ typedef struct {
     int width_px, height_px;
 } TrackSceneryPicture;
 
+/* The sizes of a stage art's (FAM's) scenery pictures into `out` (`cap` of them at most), 0 x 0 for one it lacks: how many there are, 0 for none. */
+int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture *out, int cap);
+
 /* Writes `count` items into a TRI that has no placements (the generator's): descriptor i is picture i. 0 with `err` and the TRI untouched when an item
  * or the pictures do not fit. */
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
