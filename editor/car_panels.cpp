@@ -151,7 +151,12 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     ui_probe("library_delete_no");
     if (yes) {
         char why[200], real[PATH_MAX];
-        if (realpath(r.dir, real) == nullptr) snprintf(real, sizeof real, "%s", r.dir);   // Recent keeps real paths; asked before the folder moves
+#ifdef _WIN32   // core/win_posix.h, which has realpath, is put in front of the C files only
+        const bool whole = _fullpath(real, r.dir, sizeof real) != nullptr;
+#else
+        const bool whole = realpath(r.dir, real) != nullptr;
+#endif
+        if (!whole) snprintf(real, sizeof real, "%s", r.dir);   // Recent keeps real paths; asked before the folder moves
         if (trash_move(r.dir, why, sizeof why)) {
             for (int i = a->recent.count - 1; i >= 0; --i)
                 if (strcmp(a->recent.dir[i], real) == 0) app_recent_remove(a, i);
