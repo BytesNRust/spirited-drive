@@ -689,10 +689,8 @@ void car_panel(App *a)
         const bool card_rows = view == VIEW_ALL || view == VIEW_CARD, handling_rows = view == VIEW_ALL || view == VIEW_HANDLING, sound_rows = view == VIEW_ALL || view == VIEW_SOUND;
         for (int i = 0; view != VIEW_ALL && i < count; ++i) {   // a problem in a row of another step still blocks Save: it is told here
             if (problems[i].field == CE_CARD || field_view(problems[i].field) == view) continue;
-            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-            ImGui::TextWrapped("%s: %s", car_edit_label(problems[i].field), problems[i].text);
+            problem_text(problems[i].text);   // the text starts with its row's name
             ui_probe("hidden_problem");
-            ImGui::PopStyleColor();
         }
         const bool own_card = app_car_is_original(a);   // the game's own car: its card is the game's, only the Colors go to the game repo
         if (own_card) {
