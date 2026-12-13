@@ -5,6 +5,7 @@
 #include "formats/track_trace_bank.h"
 #include "formats/track_trace_sides.h"
 #include "formats/sha256.h"
+#include "formats/tri.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -604,6 +605,54 @@ static int parse_keys(const char *text, int version, Trace *t, char *why, size_t
     }
 }
 
+/* version 7's "scenery": [{"node": 12, "side_m": 8, "height_m": 0, "turn_deg": 0, "picture": 0}, ...]; node and picture are needed, the rest are 0. The
+ * node is checked against the road when it is built */
+static int parse_scenery(const char *text, Trace *t, char *why, size_t why_cap)
+{
+    const char *p = strstr(text, "\"scenery\"");
+    p = p != NULL ? strchr(p, '[') : NULL;
+    if (p == NULL) return 1;
+    ++p;
+    static const char *const NAME[] = { "side_m", "height_m", "turn_deg" };
+    static const double MOST[] = { TRACK_SCENERY_SIDE_MAX_M, TRACK_SCENERY_HEIGHT_MAX_M, 360 };
+    for (;;) {
+        while (*p != '\0' && (isspace((unsigned char)*p) || *p == ',')) ++p;
+        if (*p == ']') return 1;
+        const char *close = *p == '{' ? strchr(p, '}') : NULL;
+        if (close == NULL || (size_t)(close - p) >= KEY_OBJECT_MAX || t->scenery_count == TRI_SCENERY_MAX) {
+            snprintf(why, why_cap, "trace.json: the scenery array holds at most %d {...} objects, and closes", TRI_SCENERY_MAX);
+            return 0;
+        }
+        char obj[KEY_OBJECT_MAX];
+        memcpy(obj, p, (size_t)(close - p));
+        obj[close - p] = '\0';
+        p = close + 1;
+        double node = -1, picture = -1, value[3] = { 0, 0, 0 };
+        if (!object_number(obj, "node", &node) || !(node >= 0 && node < TRI_NODE_CAPACITY) || node != floor(node)) {
+            snprintf(why, why_cap, "trace.json: scenery object %d needs a node, a whole number from 0", t->scenery_count);
+            return 0;
+        }
+        if (!object_number(obj, "picture", &picture) || !(picture >= 0 && picture < TRACK_SCENERY_PICTURES_MAX) || picture != floor(picture)) {
+            snprintf(why, why_cap, "trace.json: scenery object %d needs a picture, 0..%d", t->scenery_count, TRACK_SCENERY_PICTURES_MAX - 1);
+            return 0;
+        }
+        for (int i = 0; i < 3; ++i) {
+            const char *given = strstr(obj, NAME[i]);
+            if (given != NULL && (!object_number(obj, NAME[i], &value[i]) || !(fabs(value[i]) <= MOST[i]))) {
+                snprintf(why, why_cap, "trace.json: scenery object %d: %s is a number within %.0f", t->scenery_count, NAME[i], MOST[i]);
+                return 0;
+            }
+        }
+        TrackSceneryItem *more = realloc(t->scenery, sizeof *more * (size_t)(t->scenery_count + 1));
+        if (more == NULL) {
+            snprintf(why, why_cap, "trace.json: out of memory");
+            return 0;
+        }
+        t->scenery = more;
+        t->scenery[t->scenery_count++] = (TrackSceneryItem){ .node = (int)node, .side_m = value[0], .height_m = value[1], .turn_deg = value[2], .picture = (int)picture };
+    }
+}
+
 int project_open(const char *dir, Project *out, Trace *trace, char *why, size_t why_cap)
 {
     char path[PATH_MAX_LEN];
@@ -622,17 +671,22 @@ int project_open(const char *dir, Project *out, Trace *trace, char *why, size_t 
     trace->keys = NULL;
     trace->key_count = trace->key_cap = 0;
     trace->closed = 0;
+    trace->scenery = NULL;
+    trace->scenery_count = 0;
     int version = 1;
     const int ok = parse_version(json, &version, why, why_cap) && parse_width(json, &trace->width, why, why_cap) && parse_closed(json, version, &trace->closed, why, why_cap) && parse_points(json, version, trace, why, why_cap) &&
                    (version < 2 || parse_keys(json, version, trace, why, why_cap)) &&   // keys are version 2's: an older file with a "keys" array has none
+                   (version < 7 || parse_scenery(json, trace, why, why_cap)) &&
                    (version >= 4 || old_barriers_custom(trace) || (snprintf(why, why_cap, "trace.json: out of memory"), 0));
     free(json);
     if (!ok) {   // what was read before the fault goes with it
         free(trace->points);
         free(trace->keys);
+        free(trace->scenery);
         trace->points = NULL;
         trace->keys = NULL;
-        trace->count = trace->key_count = trace->key_cap = 0;
+        trace->scenery = NULL;
+        trace->count = trace->key_count = trace->key_cap = trace->scenery_count = 0;
     }
     return ok;
 }
@@ -822,7 +876,7 @@ int project_create(const char *dir, const char *id, const char *generic_art, cha
             return 0;
         }
         for (int i = 0; i < count; ++i) pts[i].z = i + 1 < count ? length * i / (count - 1) : length;   /* the last one exactly the length */
-        Trace straight = { pts, count, DEFAULT_WIDTH, NULL, 0, 0, 0 };
+        Trace straight = { .points = pts, .count = count, .width = DEFAULT_WIDTH };
         const int saved = project_save_trace(dir, &straight, why, why_cap);
         free(pts);
         return saved;
@@ -969,6 +1023,7 @@ int project_save_trace(const char *dir, const Trace *trace, char *why, size_t wh
         if (trace->points[i].h != 0) heights = 1;
     if (heights) version = 5;
     if (trace->closed) version = 6;
+    if (trace->scenery_count > 0) version = 7;
     text_add(&text, "{\n  \"version\": %d,\n  \"width\": %.1f,\n%s  \"points\": [\n", version, trace->width, trace->closed ? "  \"closed\": 1,\n" : "");
     for (int i = 0; i < trace->count; ++i) {
         const char *comma = i + 1 < trace->count ? "," : "";
@@ -976,7 +1031,7 @@ int project_save_trace(const char *dir, const Trace *trace, char *why, size_t wh
         else text_add(&text, "    [%.3f, %.3f]%s\n", trace->points[i].x, trace->points[i].z, comma);
     }
     if (trace->key_count == 0) {
-        text_add(&text, "  ]\n}\n");
+        text_add(&text, "  ]");
     } else {
         text_add(&text, "  ],\n  \"keys\": [\n");
         for (int i = 0; i < trace->key_count; ++i) {
@@ -984,8 +1039,18 @@ int project_save_trace(const char *dir, const Trace *trace, char *why, size_t wh
             key_fields(&text, &trace->keys[i]);
             text_add(&text, "}%s\n", i + 1 < trace->key_count ? "," : "");
         }
-        text_add(&text, "  ]\n}\n");
+        text_add(&text, "  ]");
     }
+    if (trace->scenery_count > 0) {
+        text_add(&text, ",\n  \"scenery\": [\n");
+        for (int i = 0; i < trace->scenery_count; ++i) {
+            const TrackSceneryItem *it = &trace->scenery[i];
+            text_add(&text, "    {\"node\": %d, \"side_m\": %.2f, \"height_m\": %.2f, \"turn_deg\": %.1f, \"picture\": %d}%s\n", it->node, it->side_m, it->height_m,
+                     it->turn_deg, it->picture, i + 1 < trace->scenery_count ? "," : "");
+        }
+        text_add(&text, "  ]");
+    }
+    text_add(&text, "\n}\n");
     if (text.failed) {   /* never a file cut short */
         free(text.data);
         snprintf(why, why_cap, "trace.json: out of memory");

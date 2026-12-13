@@ -28,7 +28,7 @@ static void make(Project *p, Trace *t)
 
 static void drop(Trace *t)
 {
-    free(t->points), free(t->keys);
+    free(t->points), free(t->keys), free(t->scenery);
     memset(t, 0, sizeof *t);
 }
 
@@ -270,8 +270,36 @@ static void test_labels(void)
     drop(&t);
 }
 
+/* the objects beside the road are part of the trace: a step each, taken back and put back */
+static void test_objects(void)
+{
+    Project p;
+    Trace t;
+    make(&p, &t);
+    TrackUndo u;
+    CHECK(track_undo_open(&u, &p, &t));
+    t.scenery = calloc(2, sizeof *t.scenery);
+    t.scenery[0].node = 4, t.scenery[0].side_m = 8;
+    t.scenery_count = 1;
+    CHECK(track_undo_modified(&u, &p, &t));
+    expect(&u, &p, &t, 0, "Add an object");
+    CHECK(track_undo_commit(&u, &p, &t));
+    t.scenery[0].side_m = -8;
+    expect(&u, &p, &t, 0, "Change an object");
+    CHECK(track_undo_commit(&u, &p, &t));
+    CHECK(track_undo_undo(&u, &p, &t));
+    CHECK(t.scenery_count == 1 && t.scenery[0].side_m == 8);
+    CHECK(track_undo_undo(&u, &p, &t));
+    CHECK(t.scenery_count == 0 && !track_undo_modified(&u, &p, &t));
+    CHECK(track_undo_redo(&u, &p, &t));
+    CHECK(t.scenery_count == 1 && t.scenery[0].node == 4);
+    track_undo_free(&u);
+    drop(&t);
+}
+
 int main(void)
 {
+    test_objects();
     test_steps();
     test_labels();
     test_every_byte();

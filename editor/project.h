@@ -8,6 +8,7 @@
 #define TNFS_TRACK_EDITOR_PROJECT_H
 
 #include "formats/mod_ini.h"
+#include "formats/track_scenery.h"
 #include "formats/track_trace.h"
 
 #include <stddef.h>
@@ -48,12 +49,13 @@ extern const char *const PROJECT_EDGES[];
 /* one line on what a verge word does in the game (grip, drag, sound, dust; the picture is the art's); NULL for a word that is not in PROJECT_EDGES */
 const char *project_edge_help(const char *edge);
 
-enum { PROJECT_TRACE_VERSION = 6 };   /* trace.json's newest version: 1 had the points and the width; 2 adds the road keys; 3 the keys' values past the width (the
+enum { PROJECT_TRACE_VERSION = 7 };   /* trace.json's newest version: 1 had the points and the width; 2 adds the road keys; 3 the keys' values past the width (the
                                        * shoulder surfaces of step 2b, the road's sides of step 3). A file of a newer version is refused. The writer writes the lowest
                                        * that holds what the trace has (2, or 3 with such a value).
                                        * 4: the fence step's (fence_height, fence_art, barrier_*_custom); a file before it reads its barrier keys as Custom from point 0
                                        * 5: heights, the points as [x, z, h] (dep95); a file with no height is still written as before
-                                       * 6: "closed": 1, a circuit (M9); an open trace is written as before */
+                                       * 6: "closed": 1, a circuit (M9); an open trace is written as before
+                                       * 7: "scenery", the objects beside the road (M9); written only with one */
 
 typedef struct {
     TracePoint *points;           /* malloc'd, `count` of them */
@@ -62,6 +64,8 @@ typedef struct {
     TraceKey *keys;               /* the road keys, ascending by point: malloc'd, `key_count` of them (NULL with none), room for `key_cap` */
     int key_count, key_cap;
     int closed;                   /* 1: a circuit, the last point joined to the first (track_trace_ring_nodes_keyed) */
+    TrackSceneryItem *scenery;    /* the objects beside the road: malloc'd, `scenery_count` of them (NULL with none) */
+    int scenery_count;
 } Trace;
 
 /* The road's width as the author sees it: the tarmac edge to edge in metres. The byte is the distance of each edge from the centre in 1/8 m, so the

@@ -295,10 +295,12 @@ void app_free(App *a)
     a->clip_points = NULL, a->clip_keys = NULL, a->clip_count = a->clip_key_count = 0;
     free(a->trace.points);
     free(a->trace.keys);
+    free(a->trace.scenery);
     drop_road(a);
     a->trace.points = NULL;
     a->trace.keys = NULL;
-    a->trace.count = a->trace.key_count = a->trace.key_cap = 0;
+    a->trace.scenery = NULL;
+    a->trace.count = a->trace.key_count = a->trace.key_cap = a->trace.scenery_count = 0;
 }
 
 /* the node nearest control point `i`: by its distance along the curve over the road's (equal, to a few centimetres) node spacing */
