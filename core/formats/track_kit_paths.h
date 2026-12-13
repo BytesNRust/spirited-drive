@@ -7,9 +7,33 @@
  *   build/               the build's: build/piece/ and build/<id>.zip
  *
  * A part with a base file is exchanged (formats/resource_exchange.h): its folder holds tables and PNGs, and the build lays them over the
- * base, so an unedited part gives the base's bytes. The others are copied as they are. */
+ * base, so an unedited part gives the base's bytes. The others are copied as they are.
+ *
+ * A circuit of the CD (TR1..TR7) is one ring: the kit has a stage1 alone, and the CD's files are TR<n> with no stage number after it. */
 #ifndef TNFS_TRACK_KIT_PATHS_H
 #define TNFS_TRACK_KIT_PATHS_H
+
+#include <stdio.h>
+#include <string.h>
+
+/* 1 for a circuit of the CD, "TR1".."TR7" */
+static inline int track_kit_is_circuit(const char *from)
+{
+    return from[0] == 'T' && from[1] == 'R' && from[2] >= '1' && from[2] <= '7' && from[3] == '\0';
+}
+
+/* the CD's lap set of that circuit (the game's track_laps_short): 1 the short one */
+static inline int track_kit_circuit_short(const char *from)
+{
+    return track_kit_is_circuit(from) && strchr("2367", from[2]) != NULL;
+}
+
+/* the root of the CD's files of stage `stage` of the track `from` */
+static inline void track_kit_cd_root(const char *from, int stage, char *out, size_t cap)
+{
+    if (track_kit_is_circuit(from)) snprintf(out, cap, "%.3s", from);
+    else snprintf(out, cap, "%.7s%d", from, stage);
+}
 
 typedef struct {
     const char *kit;     /* below stage<n>/: a folder (exchanged, or a tree of copies) or a file */

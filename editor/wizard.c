@@ -3,12 +3,19 @@
 
 #include <string.h>
 
-enum { GAME_CARS = 8, ORIGINAL_TRACKS = 16, WHOLE_TRACKS = 3 };
+enum { GAME_CARS = 8, ORIGINAL_TRACKS = 16, WHOLE_TRACKS = 10 };
 
 const char *wizard_whole_from(int index)
 {
-    static const char *const FROM[WHOLE_TRACKS] = { "AL", "CY", "CL" };
+    static const char *const FROM[WHOLE_TRACKS] = { "AL", "CY", "CL", "TR1", "TR2", "TR6", "TR3", "TR7", "TR4", "TR5" };
     return index >= 0 && index < WHOLE_TRACKS ? FROM[index] : NULL;
+}
+
+const char *wizard_whole_name(int index)
+{
+    static const char *const NAMES[WHOLE_TRACKS] = { "Alpine", "City", "Coastal", "Rusty Springs", "Autumn Valley", "Burnt Sienna", "Vertigo Ridge",
+                                                     "Transtropolis", "Lost Vegas", "Rusty Springs rally" };
+    return index >= 0 && index < WHOLE_TRACKS ? NAMES[index] : NULL;
 }
 
 int wizard_bases(int type)

@@ -14,7 +14,7 @@ typedef struct {
     int tab;                  /* Clone: WIZARD_ORIGINALS or WIZARD_MINE */
     int type;                 /* WIZARD_CAR or WIZARD_TRACK */
     int whole;                /* Clone of an original track: 1 copies the whole track, 0 its road only */
-    int track;                /* the whole track copied: 0 Alpine, 1 City, 2 Coastal (wizard_whole_from) */
+    int track;                /* the whole track copied: 0 Alpine, 1 City, 2 Coastal, 3..9 the circuits (wizard_whole_from, wizard_whole_name) */
     int base[WIZARD_TYPES];   /* which original each type copies, kept while the type is switched: a car 0..7 (the eight you drive); a track 0..15 (the road of that original) */
     char mine[WIZARD_TYPES][64];   /* the id of the project of yours each type copies; "" none chosen */
     char name[64];            /* what is typed, the id it makes, and whether the id was typed over */
@@ -31,8 +31,9 @@ typedef struct {
     const char *id;   /* WIZARD_CLONE_MINE: the project's id, in the Wizard given */
 } WizardCreate;
 
-/* the stem the whole track `index` is copied from (AL, CY, CL); NULL past the three */
+/* the stem the whole track `index` is copied from (AL, CY, CL, TR1..TR7) and its name in the game's menu; NULL past the ten */
 const char *wizard_whole_from(int index);
+const char *wizard_whole_name(int index);
 /* how many originals a type has */
 int wizard_bases(int type);
 /* asks for the window in `mode` on `type` with original `base` chosen (the first when out of range), name, id and project empty */

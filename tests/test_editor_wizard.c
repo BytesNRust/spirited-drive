@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "formats/stock_content.h"
 #include "wizard.h"
 
 static int g_fail;
@@ -35,8 +36,16 @@ int main(void)
     c = wizard_create(&w);
     CHECK(c.act == WIZARD_TRACK_WHOLE && c.index == 2, "the whole third track: act %d index %d", c.act, c.index);
     CHECK(strcmp(wizard_whole_from(0), "AL") == 0 && strcmp(wizard_whole_from(1), "CY") == 0 && strcmp(wizard_whole_from(2), "CL") == 0, "Alpine, City, Coastal");
-    CHECK(wizard_whole_from(3) == NULL && wizard_whole_from(-1) == NULL, "no fourth");
-    w.track = 3;
+    /* the circuits after them, in the order and by the names of the game's menu; TR5 is Rusty Springs' rally, a file of its own */
+    static const struct { const char *from; int track; } WHOLE[] = { { "AL", 2 }, { "CY", 0 }, { "CL", 1 }, { "TR1", 3 }, { "TR2", 4 }, { "TR6", 5 },
+                                                                     { "TR3", 6 }, { "TR7", 7 }, { "TR4", 8 } };
+    for (int i = 0; i < 9; i++)
+        CHECK(strcmp(wizard_whole_from(i), WHOLE[i].from) == 0 && strcmp(wizard_whole_name(i), stock_track_name(WHOLE[i].track)) == 0,
+              "%d: %s %s", i, wizard_whole_from(i), wizard_whole_name(i));
+    CHECK(strcmp(wizard_whole_from(9), "TR5") == 0 && strcmp(wizard_whole_name(9), "Rusty Springs rally") == 0, "the tenth");
+    CHECK(wizard_whole_name(10) == NULL, "no eleventh name");
+    CHECK(wizard_whole_from(10) == NULL && wizard_whole_from(-1) == NULL, "no eleventh");
+    w.track = 10;
     CHECK(wizard_create(&w).act == WIZARD_NOTHING, "a whole track out of range is none");
     w.type = WIZARD_CAR;
     CHECK(wizard_create(&w).act == WIZARD_NEW_CAR, "a car has no whole track");
