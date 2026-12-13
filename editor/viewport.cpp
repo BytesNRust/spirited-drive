@@ -475,8 +475,8 @@ void viewport_panel(App *a)
             if (a->slope.preview && app_slope_run(a, &run_first, &run_last)) draw_slope_run(c, *a, run_first, run_last);
             draw_road(c, *a, app_colour_classes(a));
             draw_reach(c, a);
-            draw_scenery(c, *a);
             draw_points(c, *a);
+            draw_scenery(c, *a);   // over the points' squares: an object by the road's edge stays in sight
             draw_box(c);
             draw_curve_preview(c, a);
             c.list->PopClipRect();
