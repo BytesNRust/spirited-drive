@@ -316,7 +316,12 @@ void limits_panel(App *a)
         }
         // a line per rule some node breaks, red first: the nodes themselves are in Problems
         for (int i = 0; a->road_made && i < a->summary_count; ++i)
-            ImGui::TextColored(a->summary[i].red ? BAD_TEXT : WARN_TEXT, "%s", a->summary[i].text);
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, a->summary[i].red ? BAD_TEXT : WARN_TEXT);
+            ImGui::TextWrapped("%s", a->summary[i].text);
+            ui_probe("limits_warning");
+            ImGui::PopStyleColor();
+        }
     }
     ImGui::End();
 }
