@@ -34,7 +34,8 @@ for pair in TR1:long TR2:short TR3:short TR4:long TR5:long TR6:short TR7:short; 
             [ ! -e "$made" ] || fail "$base: ${files#*:} is made from nothing"
         fi
     done
-    [ ! -f "$port/track_light/$base.txt" ] || sed "s/^track $base\([[:space:]]\)*$/track MYRING1\1/" "$port/track_light/$base.txt" | cmp -s - "$b/track_light/MYRING1.txt" || fail "$base: the light"
+    # CR aside: a Windows checkout has CRLF and MSYS sed drops the CR
+    [ ! -f "$port/track_light/$base.txt" ] || { { sed "s/^track $base\([[:space:]]\)*$/track MYRING1\1/" "$port/track_light/$base.txt" | tr -d '\r' >"$work/want"; } && tr -d '\r' <"$b/track_light/MYRING1.txt" | cmp -s "$work/want" -; } || fail "$base: the light"
     for m in "$port/track_masks/$base"/*.png; do
         [ -f "$m" ] || continue
         cmp -s "$m" "$b/track_masks/MYRING1/${m##*/}" || fail "$base: the mask ${m##*/}"
