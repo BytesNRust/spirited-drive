@@ -144,6 +144,7 @@ static void installed_step(Manager *m, InstallJob *job)
     }
     if (m->zip[0] != '\0' && !m->installing) {
         m->installed_message[0] = '\0';
+        m->page = PAGE_INSTALLED;   /* a zip dropped on another page: its answer is here */
         m->installing = install_start(job, m->zip);
         if (!m->installing) snprintf(m->installed_message, sizeof m->installed_message, "%s", job->message);
         m->zip[0] = '\0';
