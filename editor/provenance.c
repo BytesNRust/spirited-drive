@@ -109,6 +109,23 @@ int provenance_car_bases(const char *stem, const char *from, ProvenanceBase *out
     return CAR_PIECE_FILES;
 }
 
+int provenance_track_bases(const char *stem, const char *from, int stages, ProvenanceBase *out)
+{
+    int count = 0;
+    for (int stage = 1; stage <= stages && stage <= TRACK_PIECE_SEGMENTS_MAX; ++stage) {
+        char mine[16], theirs[16];
+        snprintf(mine, sizeof mine, "%.*s%d", TRACK_PIECE_STEM_MAX, stem, stage);
+        snprintf(theirs, sizeof theirs, "%.*s%d", TRACK_PIECE_STEM_MAX, from, stage);
+        for (int p = 0; p < TRACK_KIT_PART_COUNT; ++p) {
+            if (TRACK_KIT_PARTS[p].port) continue;   /* the port's own: they go in the zip */
+            snprintf(out[count].path, sizeof out[count].path, TRACK_KIT_PARTS[p].piece, mine);
+            snprintf(out[count].cd_path, sizeof out[count].cd_path, TRACK_KIT_PARTS[p].piece, theirs);
+            ++count;
+        }
+    }
+    return count;
+}
+
 int provenance_table(const FileSet *files, const ProvenanceBase *base, int bases, const char *cd, const char *cache, ProvenanceTable *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);
