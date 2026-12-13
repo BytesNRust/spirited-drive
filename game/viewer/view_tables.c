@@ -178,7 +178,7 @@ static uint8_t (*tone_get_unlit(int id))[256]
     if (light_effects == NULL || id < 0 || id >= light_effects->tone_count || !light_effects->tone[id].look) return NULL;
     uint8_t (*t)[256] = tone_tables[id][2];
     if (tone_made[id][2]) return t;
-    const float gain = (tone_mean > 0.05f ? 1.0f / tone_mean : 1.0f) / track_node_light_wall_gain(light_effects);   /* (the wall gain, and an open tunnel's step, are in the polygons' light) */
+    const float gain = tone_mean > 0.05f ? 1.0f / tone_mean : 1.0f;   /* the full light, as the default's unlit_tables: the wall gain, and an open tunnel's step, are in the polygons' light */
     const float grey[3] = { gain, gain, gain };
     const uint64_t t0 = frame_stats_tables_now_ns();
     modern_tunnel_tables(tone_palette, grey, light_effects->tone[id].cast, 0.0f, t);
