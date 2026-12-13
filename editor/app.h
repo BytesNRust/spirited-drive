@@ -377,6 +377,8 @@ void app_begin(App *a, const char *game, const char *user, const char *generic_a
  * else a new track project there (app_open). 1 with the app ready, 0 with status naming the fault. */
 int app_open_any(App *a, const char *dir, const char *game, const char *user, const char *generic_art);
 
+/* the zip Show folder reveals into `out`: an own track's package, a kit's or a whole track's zip to share of this session (their package holds the CD's files); 0 for none */
+int app_zip_to_show(const App *a, char *out, size_t cap);
 /* the package an earlier session built, <project>/build/<id>.zip, into a->zip, so Install for testing takes it without another build; "" when there is none */
 void app_keep_built_zip(App *a, const char *id);
 

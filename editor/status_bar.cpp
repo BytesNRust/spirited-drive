@@ -98,7 +98,7 @@ void status_bar_turn(const App *a, double seconds)
     status_log_turn(&log_, seconds, when);
 }
 
-void status_bar_draw(const App *a)
+void status_bar_draw(App *a)
 {
     status_log_status(&log_, a->status, static_cast<long long>(time(nullptr)));
     snprintf(shown_status, sizeof shown_status, "%s", a->status);
@@ -114,7 +114,10 @@ void status_bar_draw(const App *a)
                 ImGui::TextUnformatted(shown_busy);
                 ImGui::TextDisabled("|");
             }
-            const float button = ImGui::CalcTextSize("Messages").x + style.FramePadding.x * 2;
+            char zip[sizeof a->reveal];
+            const bool packed = app_zip_to_show(a, zip, sizeof zip);   // the zip to share: a button shows it in its folder
+            const float folder = packed ? ImGui::CalcTextSize("Show folder").x + style.FramePadding.x * 2 + style.ItemSpacing.x : 0.0f;
+            const float button = ImGui::CalcTextSize("Messages").x + style.FramePadding.x * 2 + folder;
             const float slow = shown_slow[0] != '\0' ? ImGui::CalcTextSize(shown_slow).x + style.ItemSpacing.x : 0.0f;
             float room = ImGui::GetContentRegionAvail().x - button - style.ItemSpacing.x * 2;
             const float slow_room = slow > room * 0.5f ? room * 0.5f : slow;
@@ -128,6 +131,11 @@ void status_bar_draw(const App *a)
                 ImGui::PopStyleColor();
             }
             ImGui::SetCursorPos(ImVec2(left.x + room + slow_room + style.ItemSpacing.x, left.y));
+            if (packed) {
+                if (ImGui::SmallButton("Show folder##zip")) snprintf(a->reveal, sizeof a->reveal, "%s", zip);
+                ui_probe("show_zip");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", zip);
+            }
             if (ImGui::SmallButton("Messages")) ImGui::OpenPopup("Messages");
             ui_probe("status_messages");
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("The messages so far, with the times the window stopped answering and what it was doing");

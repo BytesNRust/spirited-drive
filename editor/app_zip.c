@@ -149,6 +149,12 @@ static int write_shared(App *a, char *why, size_t why_cap)
     return ok;
 }
 
+int app_zip_to_show(const App *a, char *out, size_t cap)
+{
+    if (a->kind == APP_KIND_TRACK) return snprintf(out, cap, "%s", a->zip) > 0;   /* an own track's package is the zip to share too */
+    return a->zip_written[0] != '\0' && snprintf(out, cap, "%s/build/%s", kit_root(a), a->zip_written) < (int)cap;
+}
+
 void app_zip_close(App *a)
 {
     a->zip_ask = APP_ZIP_NONE;

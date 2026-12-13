@@ -63,6 +63,9 @@ cmp -s "$work/player/mods/car-supra/SIMDATA/CARFAMS/CARSUPRA.CFM" "$kit/build/pi
 rm -f "$kit/build/"*.zip
 out=$(run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,zip-wait,ui-click:zip_write,zip-wait 2>&1) || fail "Deliver > Zip in the window: $out"
 ls "$kit/build/"*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip and Write zip: $out"
+# then a button shows the package in its folder
+out=$(run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,zip-wait,ui-click:zip_write,zip-wait,patience:10,ui-click:show_zip 2>&1) || fail "no Show folder after a car's Zip: $out"
+echo "$out" | grep -q '^reveal: .*/build/car-supra-[0-9.]*\.zip$' || fail "Show folder does not point at the car's zip to share: $(echo "$out" | grep '^reveal')"
 # the Library's record of it (Packed), there after the build that follows Write zip has run its check
 grep -q '^packed=car-supra-.*\.zip$' "$kit/studio/check.ini" || fail "Write zip is not recorded for the Library: $(cat "$kit/studio/check.ini" 2>&1)"
 grep -q '^problems=' "$kit/studio/check.ini" || fail "the check of the build after Write zip is not recorded: $(cat "$kit/studio/check.ini" 2>&1)"
