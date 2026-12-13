@@ -30,7 +30,7 @@ static int times_count(const TrackPageOffer *offer)
 }
 
 /* the rows from the top */
-static const int ROWS[] = { TP_LAPS, TP_MIRROR, TP_RALLY, TP_TIME, TP_WEATHER };
+static const int ROWS[] = { TP_LAPS, TP_MIRROR, TP_REVERSE, TP_RALLY, TP_TIME, TP_WEATHER };
 enum { ROW_COUNT = sizeof ROWS / sizeof ROWS[0] };
 
 /* the item's place among the rows, -1 for the bottom row's */
@@ -50,6 +50,7 @@ int track_page_shown(const TrackPage *p, int item)
 {
     switch (item) {
     case TP_MIRROR: return p->offer.no_mirror == 0;
+    case TP_REVERSE: return p->offer.reverse != 0;
     case TP_RALLY: return p->offer.rally != 0;
     case TP_TIME: return p->offer.light_effects != 0 && times_count(&p->offer) > 1;
     case TP_WEATHER: return p->offer.weather != 0;
@@ -97,6 +98,7 @@ static void value_step(TrackPage *p, int step)
         else p->v.laps_choice = (p->v.laps_choice + step + 3) % 3;
         break;
     case TP_MIRROR: p->v.mirror = !p->v.mirror; break;
+    case TP_REVERSE: p->v.reverse = !p->v.reverse; break;
     case TP_RALLY: p->v.rally = !p->v.rally; break;
     case TP_TIME:
         for (int i = 0, t = p->v.light_time; i < 4; i++) {
@@ -147,8 +149,7 @@ int track_page_row_y(const TrackPage *p, int item)
     if (item == TP_TIME) return TIME_TEXT_Y;
     if (item == TP_WEATHER) return WEATHER_TEXT_Y;
     int under = 0;   /* the switch rows shown below this one */
-    if (item == TP_LAPS) under += track_page_shown(p, TP_MIRROR);
-    if (item != TP_RALLY) under += track_page_shown(p, TP_RALLY);
+    for (int i = row_at(item) + 1; ROWS[i] != TP_TIME; i++) under += track_page_shown(p, ROWS[i]);
     return SWITCH_LAST_Y - under * SWITCH_PITCH;
 }
 
