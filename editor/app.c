@@ -1003,11 +1003,11 @@ int app_install(App *a)
         if (car_build_job_busy(&a->car_build)) return set_status(a, "install: the car is being built: wait for it to end"), 0;
         if (!car_zip_path(a, a->zip, sizeof a->zip) || stat(a->zip, &st) != 0) {
             a->zip[0] = '\0';
-            return set_status(a, "build first: install takes the package the build makes"), 0;
+            return set_status(a, "Zip first (Deliver > Zip): install takes that zip"), 0;
         }
     }
     if (a->zip[0] == '\0') {
-        set_status(a, "build first (B): install takes the built package");
+        set_status(a, "Zip first (Deliver > Zip, or B): install takes that zip");
         return 0;
     }
     if (install_job_busy(&a->install)) return set_status(a, "install: one is running already"), 0;
