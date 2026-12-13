@@ -7,6 +7,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "aw6_scan.h"
 #include "core/file_stat64.h"
 
 const char *source_title(int which)
@@ -75,6 +76,20 @@ void source_check(int which, const char *dir, SourceCheck *out)
         return;
     }
     if (!folder_there(dir, out)) return;
+    if (which == SOURCE_AW6) {   /* counted, not hashed: Import does that */
+        Aw6Scan scan;
+        char why[160];
+        if (!aw6_scan(dir, AW6_MANIFEST, AW6_MANIFEST_COUNT, 0, &scan, why, sizeof why)) {
+            out->state = SOURCE_WRONG;
+            snprintf(out->text, sizeof out->text, "Not Action Ware 6: %s.", why);
+            return;
+        }
+        out->state = SOURCE_OK;
+        snprintf(out->root, sizeof out->root, "%s", dir);
+        snprintf(out->text, sizeof out->text, "Action Ware 6: %d track%s found. Import comes later.", scan.count, scan.count == 1 ? "" : "s");
+        aw6_scan_free(&scan);
+        return;
+    }
     out->state = SOURCE_UNCHECKED;
     snprintf(out->root, sizeof out->root, "%s", dir);
     snprintf(out->text, sizeof out->text, "The folder is there. Studio cannot check it yet (Import comes later).");
