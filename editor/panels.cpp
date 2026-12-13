@@ -410,7 +410,14 @@ void problems_panel(App *a)
             ImGui::TextWrapped("%s", scenery);
             ImGui::PopStyleColor();
         }
-        if (refusal == NULL && (!a->road_made || (a->problem_count == 0 && !a->stage_short)) && !art_line && !lanes_line && !custom_line && !scenery_line) ImGui::TextDisabled("No problems");
+        char on_road[APP_MSG];
+        const bool road_line = app_scenery_road_note(a, on_road, sizeof on_road);   // an object on the road: amber, built as asked
+        if (road_line) {
+            ImGui::PushStyleColor(ImGuiCol_Text, WARN_TEXT);
+            ImGui::TextWrapped("%s", on_road);
+            ImGui::PopStyleColor();
+        }
+        if (refusal == NULL && (!a->road_made || (a->problem_count == 0 && !a->stage_short)) && !art_line && !lanes_line && !custom_line && !scenery_line && !road_line) ImGui::TextDisabled("No problems");
         // red rows first, then amber, each by node (track_trace_problems); a click centres the Viewport on the node
         for (int i = 0; i < a->problem_count && i < PROBLEM_ROWS; ++i) {
             const TraceProblem &p = a->problems[i];

@@ -456,6 +456,7 @@ void app_scenery_remove(App *a, int index);
 const struct TrackTexSet *app_scenery_art(App *a);   /* NULL when the art does not read */
 int app_scenery_pictures(App *a);                    /* the art's picture count, 0 without art */
 int app_scenery_note(App *a, char *out, size_t cap); /* 1 with `out` when Build would refuse an object */
+int app_scenery_road_note(const App *a, char *out, size_t cap); /* 1 with `out` when an object stands on the road: a warning, Build takes it */
 int app_undo(App *a);
 int app_redo(App *a);
 int app_can_undo(const App *a);
@@ -633,7 +634,7 @@ void app_free(App *a);
  * (which Build names first) stops it. After app_recompute. */
 const char *app_road_refusal(const App *a);
 /* how many rows a track's Problems panel has now (the bar's Check says it, the Library records it); `red` those Build refuses or that make no stage */
-int track_problem_total(const App *a, int *red);
+int track_problem_total(App *a, int *red);
 
 /* The window's title: "Spirited Drive Studio", then " \xe2\x80\x94 <project's id>" with a project open and " *" when it has unsaved changes (app_modified). */
 void app_title(const App *a, char *out, size_t cap);
