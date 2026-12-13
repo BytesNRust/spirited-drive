@@ -120,6 +120,17 @@ int app_kit_art_pick(App *a, int i)
     return a->kart.rgba != NULL;
 }
 
+void app_kit_art_reread(App *a)
+{
+    char name[KIT_ART_NAME] = "";
+    if (!a->kart.scanned) return;
+    if (a->kart.sel >= 0 && a->kart.sel < a->kart.art.count) snprintf(name, sizeof name, "%s", a->kart.art.item[a->kart.sel].name);
+    a->kart.scanned = 0;
+    app_kit_art_show(a, a->kart.stage, a->kart.part);
+    for (int i = 0; name[0] != '\0' && i < a->kart.art.count; ++i)
+        if (strcmp(a->kart.art.item[i].name, name) == 0) app_kit_art_pick(a, i);
+}
+
 int app_kit_art_revert(App *a)
 {
     char why[200] = "";
