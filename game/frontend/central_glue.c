@@ -296,6 +296,7 @@ static const TrackList *central_tracks(TrackList *l)
     const int lunar = lunar_offered() ? TRACK_LIST_LUNAR_OFF : TRACK_LIST_LUNAR_NEVER;
     if (central_edition.tracks > 0) {
         track_list_build(l, &central_edition, 0, lunar);
+        if (menu_words.link_game != 0) track_list_stock_only(l);   /* port: the guests know the original's tracks alone */
         return l;
     }
     if (lunar == TRACK_LIST_LUNAR_NEVER) return NULL;
