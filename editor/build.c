@@ -207,6 +207,33 @@ static int write_zip(const char *dir, const char *id, const FileSet *pack, char 
 
 /* the piece's four files into `set`: the TRI made from the road, the INFO, and the stage's art (a FAM, read from `art`) as the two day
  * FAMs of the game's two languages */
+static void art_path(const Project *p, const char *dir, char *art, size_t cap)
+{
+    if (p->art[0] == '/') snprintf(art, cap, "%s", p->art);
+    else snprintf(art, cap, "%s/%s", dir, p->art);
+}
+
+/* the objects beside the road into the TRI, their pictures the art's */
+static int place_scenery(const Project *p, const char *dir, const Trace *t, uint8_t *tri, size_t tri_len, char *why, size_t why_cap)
+{
+    if (t->scenery_count == 0) return 1;
+    char art[PATH_LEN];
+    art_path(p, dir, art, sizeof art);
+    size_t art_len = 0;
+    uint8_t *fam = read_file(art, &art_len);
+    if (fam == NULL) {
+        snprintf(why, why_cap, "%s: cannot read the art", art);
+        return 0;
+    }
+    TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
+    const int count = track_scenery_pictures(fam, art_len, pictures, TRACK_SCENERY_PICTURES_MAX);
+    free(fam);
+    ExchangeError err = { { 0 } };
+    if (track_scenery_place(tri, tri_len, t->scenery, t->scenery_count, pictures, count, &err)) return 1;
+    snprintf(why, why_cap, "%s", err.message);
+    return 0;
+}
+
 static int piece_files(const Project *p, const char *dir, const uint8_t *tri, size_t tri_len, FileSet *set, char *why, size_t why_cap)
 {
     char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH], art[PATH_LEN];
@@ -215,8 +242,7 @@ static int piece_files(const Project *p, const char *dir, const uint8_t *tri, si
         snprintf(why, why_cap, "set art= in project.ini: a stage's FAM (a new project copies the editor's generic one as GENERIC.FAM; this editor has none beside it)");
         return 0;
     }
-    if (p->art[0] == '/') snprintf(art, sizeof art, "%s", p->art);
-    else snprintf(art, sizeof art, "%s/%s", dir, p->art);
+    art_path(p, dir, art, sizeof art);
     size_t art_len = 0;
     uint8_t *fam = read_file(art, &art_len);
     if (fam == NULL) {
@@ -284,6 +310,7 @@ int build_project(const char *dir, const Project *p, const Trace *t, char *zip, 
     if (!ok) snprintf(why, why_cap, "%s", err.message);
     free(tmpl);
     free(nodes);
+    if (ok) ok = place_scenery(p, dir, t, tri, tri_len, why, why_cap);
     FileSet set;
     fileset_init(&set);
     if (ok) ok = piece_files(p, dir, tri, tri_len, &set, why, why_cap);

@@ -1,4 +1,7 @@
 /* The objects beside an own track's road (M9): trace.json's "scenery" list, version 7. */
+#include "build.h"
+#include "formats/tri.h"
+#include "formats/zip.h"
 #include "project.h"
 #include "test.h"
 
@@ -47,7 +50,60 @@ static void open_fails(const char *scenery, const char *word)
     CHECK(strstr(why, word) != NULL);
 }
 
-int main(void)
+/* the road, its objects and Build, with the generic art: the zip's road file has them, standing at their nodes with the art's sizes */
+static void test_build(const char *generic)
+{
+    char why[512] = "", zip[1024] = "";
+    CHECK(project_create("scenery_build", "scenery-build", generic, why, sizeof why));
+    Project p;
+    Trace t;
+    CHECK(project_open("scenery_build", &p, &t, why, sizeof why));
+    free(t.scenery);
+    t.scenery = calloc(2, sizeof *t.scenery);
+    t.scenery[0] = (TrackSceneryItem){ .node = 20, .side_m = 9, .picture = 0 };   /* the pine, 64 x 128 px */
+    t.scenery[1] = (TrackSceneryItem){ .node = 30, .side_m = -7, .picture = 5 };   /* the sign, 32 x 32 px */
+    t.scenery_count = 2;
+    CHECK(project_save_trace("scenery_build", &t, why, sizeof why));
+    if (!build_project("scenery_build", &p, &t, zip, sizeof zip, why, sizeof why)) {
+        fprintf(stderr, "%s\n", why);
+        CHECK(0);
+    } else {
+        FILE *f = fopen(zip, "rb");
+        static uint8_t bytes[8 << 20];
+        const size_t size = f != NULL ? fread(bytes, 1, sizeof bytes, f) : 0;
+        if (f != NULL) fclose(f);
+        ZipArchive z;
+        CHECK_EQ_INT(zip_open(bytes, size, &z), ZIP_OK);
+        int roads = 0;
+        for (size_t i = 0; i < z.count; ++i) {
+            const size_t n = strlen(z.entries[i].name);
+            if (n < 4 || strcmp(z.entries[i].name + n - 4, ".TRI") != 0) continue;
+            ++roads;
+            uint8_t *tri = NULL;
+            size_t len = 0;
+            CHECK_EQ_INT(zip_extract(&z, i, &tri, &len), ZIP_OK);
+            Tri view;
+            CHECK_EQ_INT(tri_open(&view, tri, len), TRI_OK);
+            CHECK_EQ_INT(view.scenery_count, 2);
+            TriScenery s;
+            TriDescriptor d;
+            CHECK(tri_scenery(&view, 1, &s) == TRI_OK && s.node == 30 && s.descriptor == 5 && s.x == -7 * 256);
+            CHECK(tri_descriptor(&view, 0, &d) == TRI_OK && d.width == 4 && d.height == 8);
+            CHECK(tri_descriptor(&view, 5, &d) == TRI_OK && d.width == 2 && d.height == 2);
+            free(tri);
+        }
+        CHECK_EQ_INT(roads, 1);
+        zip_close(&z);
+    }
+    /* an object past the road, or a picture the art lacks, is said and not built */
+    t.scenery[0].node = 2399;
+    CHECK(!build_project("scenery_build", &p, &t, zip, sizeof zip, why, sizeof why) && strstr(why, "node") != NULL);
+    t.scenery[0].node = 20, t.scenery[0].picture = 40;
+    CHECK(!build_project("scenery_build", &p, &t, zip, sizeof zip, why, sizeof why) && strstr(why, "picture") != NULL);
+    release(&t);
+}
+
+int main(int argc, char **argv)
 {
     char why[256] = "";
     mkdir(DIR_NAME, 0777);
@@ -95,5 +151,7 @@ int main(void)
     open_fails("{\"node\": 2}", "picture");
     open_fails("{\"node\": 2, \"picture\": 64}", "picture");
     open_fails("{\"node\": 2, \"picture\": 0, \"side_m\": 101}", "side_m");
+    if (argc > 1) test_build(argv[1]);
+    else CHECK(0);
     return TEST_REPORT();
 }
