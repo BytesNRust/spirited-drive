@@ -1151,6 +1151,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_install PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_install PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_install PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_paths tests/test_editor_paths.c)   # saving over a file, the scratch folder, the trash: the same on every system
+    target_link_libraries(test_editor_paths PRIVATE tnfs_editor_core)
+    target_include_directories(test_editor_paths PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_compile_options(test_editor_paths PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_proc_run tests/test_editor_proc_run.c editor/proc_run.c)   # the programs Studio runs, alone: no DLL of the editor's on Windows
     target_include_directories(test_editor_proc_run PRIVATE editor tests)
     target_compile_options(test_editor_proc_run PRIVATE ${TNFS_WARNINGS})
@@ -1575,8 +1579,9 @@ if(NOT EMSCRIPTEN)
                 $<TARGET_FILE:catalogue_sign>)
         endif()
     endif()
-    if(TARGET test_editor_proc_run)   # a C program that starts itself: every system
+    if(TARGET test_editor_proc_run)   # C programs with no shell: every system
         add_test(NAME editor_proc_run COMMAND test_editor_proc_run)
+        add_test(NAME editor_paths COMMAND test_editor_paths WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
     endif()
     if(TARGET tnfs-track-editor AND NOT WIN32)   # the test is a sh script with python3
         add_test(NAME editor_install COMMAND test_editor_install)

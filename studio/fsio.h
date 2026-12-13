@@ -19,6 +19,9 @@ int fsio_write_tree(const char *dir, const FileSet *set, int force, ExchangeErro
 /* Reads every regular file below `dir` (symbolic links are skipped) into the set. */
 int fsio_read_tree(const char *dir, FileSet *set, ExchangeError *err);
 
+/* TMPDIR; without it the system's own folder for scratch work */
+const char *fsio_temp_dir(void);
+
 int fsio_exists(const char *path);
 
 /* Removes a file; 1 also when it was already gone. */
