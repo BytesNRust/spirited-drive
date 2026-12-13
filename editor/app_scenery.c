@@ -1,0 +1,80 @@
+/* The objects beside an own track's road, as the window edits them (M9). */
+#include "app.h"
+
+#include "scenery_ops.h"
+#include "track_tex.h"
+
+#include <stdio.h>
+#include <string.h>
+
+int app_scenery_click(App *a, double x, double z, double reach_m)
+{
+    if (a->kind != APP_KIND_TRACK || !a->road_made) return 0;
+    int near = -1;
+    double near_d = reach_m * reach_m;
+    for (int i = 0; i < a->trace.scenery_count; ++i) {
+        double sx, sz;
+        scenery_position(a->nodes, a->node_count, &a->trace.scenery[i], &sx, &sz);
+        const double d = (sx - x) * (sx - x) + (sz - z) * (sz - z);
+        if (d <= near_d) near = i, near_d = d;
+    }
+    if (near >= 0) return a->scenery_sel = near, 1;
+    TrackSceneryItem item = { 0 };
+    if (!scenery_place_at(a->nodes, a->node_count, x, z, &item.node, &item.side_m)) return 0;
+    item.picture = a->scenery_picture;
+    if (!scenery_add(&a->trace, &item)) return snprintf(a->status, sizeof a->status, "a track holds no more objects"), 0;
+    a->scenery_sel = a->trace.scenery_count - 1;
+    a->dirty = 1;
+    return 1;
+}
+
+int app_scenery_copy(App *a, int index)
+{
+    const int made = scenery_copy(&a->trace, index, a->node_count);
+    if (made < 0) return 0;
+    a->scenery_sel = made;
+    a->dirty = 1;
+    return 1;
+}
+
+void app_scenery_remove(App *a, int index)
+{
+    scenery_remove(&a->trace, index);
+    a->scenery_sel = -1;
+    a->dirty = 1;
+}
+
+const struct TrackTexSet *app_scenery_art(App *a)
+{
+    char path[sizeof a->scenery_art_path];
+    if (a->project.art[0] == '/') snprintf(path, sizeof path, "%s", a->project.art);
+    else snprintf(path, sizeof path, "%s/%s", a->dir, a->project.art);
+    if (strcmp(path, a->scenery_art_path) == 0) return a->scenery_art;   /* read once, a failure too */
+    snprintf(a->scenery_art_path, sizeof a->scenery_art_path, "%s", path);
+    track_tex_close(a->scenery_art);
+    a->scenery_art = track_tex_open_fam(path, NULL, 0);
+    a->scenery_picture_count = 0;
+    for (int i = 0; a->scenery_art != NULL && i < track_tex_count(a->scenery_art); ++i) {
+        int n;
+        if (sscanf(track_tex_info(a->scenery_art, i)->name, "scenery_%d", &n) == 1 && n + 1 > a->scenery_picture_count) a->scenery_picture_count = n + 1;
+    }
+    return a->scenery_art;
+}
+
+int app_scenery_pictures(App *a)
+{
+    app_scenery_art(a);
+    return a->scenery_picture_count;
+}
+
+int app_scenery_note(App *a, char *out, size_t cap)
+{
+    if (a->trace.scenery_count == 0 || !a->road_made) return 0;
+    const int pictures = app_scenery_pictures(a);
+    for (int i = 0; i < a->trace.scenery_count; ++i) {
+        const TrackSceneryItem *it = &a->trace.scenery[i];
+        if (it->node >= a->node_count) return snprintf(out, cap, "object %d is past the road's end: move it or remove it", i + 1), 1;
+        if (it->picture >= pictures) return snprintf(out, cap, "object %d: the track's art has no scenery picture %d", i + 1, it->picture + 1), 1;
+    }
+    return 0;
+}

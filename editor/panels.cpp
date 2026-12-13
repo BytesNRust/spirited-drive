@@ -24,7 +24,7 @@ extern "C" {
 #include "shortcut_keys.h"
 }
 
-const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay",
+const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay", *const PANEL_SCENERY = "Scenery",
                   *const PANEL_ROAD_KEY = "Road profile";   // the window's title, and the start of its header ("Road profile at point 3")
 
 namespace {
@@ -398,7 +398,14 @@ void problems_panel(App *a)
             ImGui::TextWrapped("%s", custom);
             ImGui::PopStyleColor();
         }
-        if (refusal == NULL && (!a->road_made || (a->problem_count == 0 && !a->stage_short)) && !art_line && !lanes_line && !custom_line) ImGui::TextDisabled("No problems");
+        char scenery[APP_MSG];
+        const bool scenery_line = app_scenery_note(a, scenery, sizeof scenery);   // an object Build would refuse
+        if (scenery_line) {
+            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
+            ImGui::TextWrapped("%s", scenery);
+            ImGui::PopStyleColor();
+        }
+        if (refusal == NULL && (!a->road_made || (a->problem_count == 0 && !a->stage_short)) && !art_line && !lanes_line && !custom_line && !scenery_line) ImGui::TextDisabled("No problems");
         // red rows first, then amber, each by node (track_trace_problems); a click centres the Viewport on the node
         for (int i = 0; i < a->problem_count && i < PROBLEM_ROWS; ++i) {
             const TraceProblem &p = a->problems[i];
@@ -668,6 +675,11 @@ static void card_fields(App *a)
         ui_probe(probe);
     }
     ImGui::EndCombo();
+}
+
+ImGuiID panels_project_dock(void)
+{
+    return project_dock;
 }
 
 void project_panel(App *a)

@@ -301,6 +301,13 @@ shown, not chosen here (see Circuits): a stage of one part or a circuit; a circu
 `project.ini`, Build puts it in the piece, and Undo takes it back. Road, off-road ground and "races as" are part of the track's print, so the step says, before they are
 saved, that an installed copy starts its records anew.
 
+## Edges and scenery: objects beside the road
+
+The step **Edges and scenery** shows the Scenery window, with Limits and Road profile below. **Place by clicking** makes a click on the plan place the chosen
+picture at the road point nearest the click, as far to the side as it was clicked (at most 100 m); a click on an object chooses it. The chosen object's picture,
+point, side, height and turn are edited below the list; **Copy** makes another a few points on, **Remove** takes it away. A track holds 1000 objects. The
+pictures are the scenery pictures of the project's art. An object past the road's end (after the road was shortened) is listed in Problems, and Build refuses it.
+
 ## Road keys: the width per point
 
 A control point can set the road's width from there on: in the Points table, drag its `width (m)` cell (2 to 30 m, one pixel is 0.25 m). That makes a **road key** on the
