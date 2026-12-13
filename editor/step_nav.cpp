@@ -72,7 +72,7 @@ void steps_of(const App *a, Steps *out)
         out->add("Look", 1, 2, { PANEL_MASKS, PANEL_RACE, PANEL_PREVIEW });
         if (tweak) out->add_off("Handling", "A tweak keeps the original car's handling.");
         else out->add("Handling", 1, 0, { PANEL_CAR });
-        if (!tweak) out->add_empty("Sound", "The car's sound will be set here. Coming.");
+        if (!tweak) out->add("Sound", 1, 0, { PANEL_CAR });
     } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') {
         out->kind = "light";
         out->add("Card", 1, 0, { PANEL_TWEAK });

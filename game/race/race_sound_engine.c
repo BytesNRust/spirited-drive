@@ -114,6 +114,31 @@ static void second_voice(RaceState *race, int32_t level, int32_t volume, int32_t
     }
 }
 
+/* The engine's two sounds at e->revs: the throttle's place on the curve `at` crossfades the off-load one (second_voice) and the on-load one, both `loud` and at `pan`. */
+static void engine_voices(RaceState *race, int32_t at, int32_t loud, int32_t volume, int32_t pan)
+{
+    const RaceEngineSound *e = &race->engine_sound;
+    const int32_t low = (int32_t)((uint32_t)ENGINE_CURVE[at] * (uint32_t)loud) >> 7;
+    const int32_t high = (int32_t)((uint32_t)ENGINE_CURVE[CURVE_TOP - at] * (uint32_t)loud) >> 7;
+    second_voice(race, low, volume, pan);
+    voice_volume(race, race->voices[ENGINE_VOICE].voice, scaled(race, high, volume));
+    voice_pitch(race, race->voices[ENGINE_VOICE].voice, e->revs);
+    voice_pan(race, race->voices[ENGINE_VOICE].voice, pan);
+}
+
+static int32_t engine_loud(int32_t revs, int32_t distance)
+{
+    return at_most((int32_t)((uint32_t)(revs + 0x14) * (uint32_t)(race_sound_loudness(distance) + 1)) / 128, LEVEL_MAX);
+}
+
+void race_sound_audition(RaceState *race, int32_t revs)
+{
+    if ((uint32_t)race->player >= RACE_PLAYERS) return;
+    race->unknown_4bc6f0 = 1;   /* the engine's second channel sounds */
+    race->engine_sound.revs = at_most(revs, LEVEL_MAX);
+    engine_voices(race, CURVE_TOP / 2, engine_loud(race->engine_sound.revs, 0), race->entries[race->player].sound_volume, race_sound_pan(0));
+}
+
 void race_sound_engine(RaceState *race, const Car *car, int32_t angle, int32_t distance, const CarSpecs *specs)
 {
     if ((uint32_t)race->player >= RACE_PLAYERS)
@@ -142,15 +167,9 @@ void race_sound_engine(RaceState *race, const Car *car, int32_t angle, int32_t d
     const int32_t at = e->throttle >> 1;
     if (at < 0 || at > CURVE_TOP)
         return;
-    const int32_t loud = at_most((int32_t)((uint32_t)(e->revs + 0x14) * (uint32_t)(race_sound_loudness(distance) + 1)) / 128,
-                                 LEVEL_MAX);
-    const int32_t low = (int32_t)((uint32_t)ENGINE_CURVE[at] * (uint32_t)loud) >> 7;
-    const int32_t high = (int32_t)((uint32_t)ENGINE_CURVE[CURVE_TOP - at] * (uint32_t)loud) >> 7;
+    const int32_t loud = engine_loud(e->revs, distance);
     const int32_t pan = race_sound_pan(entry->sound_mode == 2 ? 0 : angle);
-    second_voice(race, low, volume, pan);
-    voice_volume(race, race->voices[ENGINE_VOICE].voice, scaled(race, high, volume));
-    voice_pitch(race, race->voices[ENGINE_VOICE].voice, e->revs);
-    voice_pan(race, race->voices[ENGINE_VOICE].voice, pan);
+    engine_voices(race, at, loud, volume, pan);
     if (race->voices[EXTRA_VOICE].voice == -1)
         return;
     voice_volume(race, race->voices[EXTRA_VOICE].voice, scaled(race, loud, volume));

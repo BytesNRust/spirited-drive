@@ -34,6 +34,9 @@ handle the installed ones. None of them opens a window or needs the game data, a
     tnfs --check-mod FILE.zip    says whether --install would take it, installing nothing
     tnfs --check-mod --no-cd FILE.zip    the same as far as it goes with no CD (modding/mod-format.md, "Checking with no CD")
     tnfs --mods-format          the mod formats this game reads, "MIN MAX": see [the mod format](modding/mod-format.md)
+    tnfs --engine-sound WORD --wav OUT.wav
+                                the engine a car with sound_from=WORD has, at three revs, as a WAV made from your CD's files (--data DIR
+                                names the CD's folder); Studio's Listen
 
 `--user DIR` before them works on that player's folder. What happens:
 

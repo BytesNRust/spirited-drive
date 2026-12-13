@@ -898,6 +898,7 @@ add_executable(tnfs
     game/viewer/drive_hud.c
     game/viewer/drive_hud_mask.c
     game/viewer/drive_audio.c
+    game/viewer/engine_audition.c
     game/viewer/drive_mirror.c
     game/viewer/modern_road.c
     game/viewer/cone_cells.c
@@ -1120,7 +1121,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
-    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/sound_listen.c editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
     # the generic art a new project copies (editor/art/README.md): beside the program in a build tree, in Contents/Resources in the app (tools/package_macos.sh)
@@ -1615,6 +1616,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_headless_pace PROPERTIES TIMEOUT 120)
         add_test(NAME editor_car_panel_clicks COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_panel_clicks.sh $<TARGET_FILE:tnfs-track-editor>)   # the car panels clicked: a colour name typed, Up, Down, Add color, Remove, Copy to game repo and its window, on the Diablo and the NSX
         set_tests_properties(editor_car_panel_clicks PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_sound_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_sound_step.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)   # the car's Sound step: pick, save, Listen
+        set_tests_properties(editor_sound_step PROPERTIES TIMEOUT 300)
         add_test(NAME editor_car_two_originals COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_two_originals.sh $<TARGET_FILE:tnfs-track-editor>)   # the Diablo and the NSX through Copy to game repo: colours, masks, dash masks, from fixture kits
         set_tests_properties(editor_car_two_originals PROPERTIES TIMEOUT 300)
         add_test(NAME editor_new_car COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_new_car.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
@@ -3004,6 +3007,8 @@ if(NOT EMSCRIPTEN)
     add_test(NAME mod_store COMMAND test_mod_store $<TARGET_FILE:tnfs>)
     if(NOT WIN32 AND NOT EMSCRIPTEN)
         add_test(NAME check_mod COMMAND sh ${CMAKE_SOURCE_DIR}/tests/check_mod.sh $<TARGET_FILE:tnfs> ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/core/formats/cd_files.c)   # --check-mod, what the catalogue's intake runs
+        add_test(NAME engine_sound COMMAND sh ${CMAKE_SOURCE_DIR}/tests/engine_sound.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${Python3_EXECUTABLE})   # --engine-sound, what Studio's Listen plays
+        set_tests_properties(engine_sound PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
     endif()
     add_test(NAME mods_format COMMAND tnfs --user ${CMAKE_BINARY_DIR}/mods_format_user --mods-format)   # what Studio and a launcher ask a game binary
     set_tests_properties(mods_format PROPERTIES PASS_REGULAR_EXPRESSION "(^|\n)1 2\n" TIMEOUT 60)
