@@ -305,7 +305,7 @@ saved, that an installed copy starts its records anew.
 
 The step **Edges and scenery** shows the Scenery window, with Limits and Road profile below. **Place by clicking** makes a click on the plan place the chosen
 picture at the road point nearest the click, as far to the side as it was clicked (at most 100 m); a click on an object chooses it. The chosen object's picture,
-point, side, height and turn are edited below the list; **Copy** makes another a few points on, **Remove** takes it away. A track holds 1000 objects. The
+point, side, height and turn are edited below the list; **Copy** makes another a few points on, **Remove** (or Delete, or X) takes it away (the keys take what was chosen last: a road point chosen after the object is what goes). A track holds 1000 objects. The
 pictures are the scenery pictures of the project's art. An object past the road's end (after the road was shortened) is listed in Problems, and Build refuses it.
 
 ## Road keys: the width per point

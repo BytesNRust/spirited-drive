@@ -40,8 +40,11 @@ void shortcuts(App *a)
     const double cx = a->view.width / 2.0, cy = a->view.height / 2.0;
     if (ImGui::IsKeyPressed(ImGuiKey_N, false)) app_add_point(a);
     if (ImGui::IsKeyPressed(ImGuiKey_I, false)) app_insert_point(a);
-    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false)) app_remove_selection(a);
-    else if (ImGui::IsKeyPressed(ImGuiKey_X, false)) app_remove_selection(a);
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_X, false)) {
+        // with the Scenery panel on screen and an object chosen in it, the key takes the object, not the road's point
+        if (a->scenery_sel >= 0 && a->scenery_sel < a->trace.scenery_count && ImGui::GetFrameCount() - a->scenery_frame <= 1) app_scenery_remove(a, a->scenery_sel);
+        else app_remove_selection(a);
+    }
     const double rotate_step = io.KeyShift ? ROTATE_KEY_STEP_SHIFT : ROTATE_KEY_STEP;   // [ and ]: the selected points rotate about the first
     if (ImGui::IsKeyPressed(ImGuiKey_LeftBracket)) app_sel_rotate_by(a, -rotate_step);
     if (ImGui::IsKeyPressed(ImGuiKey_RightBracket)) app_sel_rotate_by(a, rotate_step);

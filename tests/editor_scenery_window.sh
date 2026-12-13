@@ -22,6 +22,32 @@ objects() { grep -o '"node"' "$work/p/trace.json" | wc -l | tr -d ' '; }
 [ "$(objects)" = 2 ] || fail "Remove did not take one: $(cat "$work/p/trace.json")"
 grep -q '^build: built ' "$work/log" || fail "Build of a track with objects: $(cat "$work/log")"
 
+# what was chosen last wins: a road point chosen after the object (the plan, the list, select all) is what the key takes, and so is a point chosen on a project
+# just opened, where no object was ever chosen
+npoints() { python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["points"]))' "$work/p/trace.json"; }
+cp "$work/p/trace.json" "$work/two-objects.json"
+for pick in "ui-click:scenery_row0,click:2" "ui-click:scenery_row0,row:2" "click:2"; do
+    cp "$work/two-objects.json" "$work/p/trace.json"
+    n=$(npoints)
+    "$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,$pick,key:Delete,save" >"$work/log" 2>&1 || fail "$pick: $(cat "$work/log")"
+    [ "$(objects)" = 2 ] || fail "$pick then Delete took an object, not the point: $(cat "$work/p/trace.json")"
+    [ "$(npoints)" = $((n - 1)) ] || fail "$pick then Delete did not take the point: $(cat "$work/p/trace.json")"
+done
+cp "$work/two-objects.json" "$work/p/trace.json"
+"$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_row0,select-all,key:Delete,save" >"$work/log" 2>&1 || fail "Select all: $(cat "$work/log")"
+[ "$(objects)" = 2 ] || fail "Select all then Delete took an object: $(cat "$work/p/trace.json")"
+cp "$work/two-objects.json" "$work/p/trace.json"
+
+# the Delete key with an object chosen takes the object, not a point of the road (X does what Delete does)
+points() { sed -n '/"points"/,/]/p' "$work/p/trace.json" | cksum; }
+before=$(points)
+for key in Delete X; do
+    n=$(objects)
+    "$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,click:2,ui-click:scenery_row0,key:$key,save" >"$work/log" 2>&1 || fail "key $key: $(cat "$work/log")"
+    [ "$(objects)" = $((n - 1)) ] || fail "key $key did not take the chosen object: $(cat "$work/p/trace.json")"
+    [ "$(points)" = "$before" ] || fail "key $key with an object chosen changed the road's points: $(cat "$work/p/trace.json")"
+done
+
 # an object on a road point is drawn over the point's square: the only object is chosen, so its dot (viewport.cpp SELECTED, no point selected) is in the picture
 python3 - "$work/p/trace.json" <<'PY'
 import json, sys
@@ -30,7 +56,7 @@ t["version"] = 7   # the objects' list is read from version 7
 t["scenery"] = [{"node": 0, "side_m": 0, "height_m": 0, "turn_deg": 0, "picture": 0}]
 json.dump(t, open(sys.argv[1], "w"))
 PY
-"$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step" --shot "$work/on.png" >"$work/log" 2>&1 || fail "the picture: $(cat "$work/log")"
+"$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_row0" --shot "$work/on.png" >"$work/log" 2>&1 || fail "the picture: $(cat "$work/log")"
 python3 -I - "$(dirname "$0")/../tools" "$work/on.png" <<'PY' || fail "the object on a road point is hidden under the point's square"
 import sys
 sys.path.insert(0, sys.argv[1])
