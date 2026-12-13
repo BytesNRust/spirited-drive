@@ -18,6 +18,7 @@ static void from_card(InstalledRow *row, const ModStoreEntry *e, int state)
     SDL_strlcpy(row->name, e->info.name, sizeof row->name);
     SDL_strlcpy(row->version, e->info.version, sizeof row->version);
     SDL_strlcpy(row->author, e->info.author, sizeof row->author);
+    SDL_strlcpy(row->licence, e->info.licence, sizeof row->licence);
     row->state = state;
     row->used = mod_store_used_in(row->id);
     row->backups = e->backups;

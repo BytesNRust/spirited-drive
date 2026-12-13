@@ -31,7 +31,7 @@ zip_of() {
     python3 -I -c '
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
-    z.writestr("mod.ini", "id=twk\nname=Night Lights\nauthor=Ann\nversion=%s\nformat=%s\n" % (sys.argv[2], sys.argv[3]))
+    z.writestr("mod.ini", "id=twk\nname=Night Lights\nauthor=Ann\nlicence=CC-BY-4.0\nversion=%s\nformat=%s\n" % (sys.argv[2], sys.argv[3]))
     z.writestr("track_light/TR1B.txt", "track TR1 B %s\n" % sys.argv[2])
 ' "$1" "$2" "${3:-1}"
 }
@@ -53,6 +53,7 @@ has "install: Installed Night Lights 0.1."
 run "drop:$work/one.zip"
 has "install: Installed Night Lights 0.1."
 rows_are "twk|0.1|ok|used=0|backups=0 "
+has "licence: twk: CC-BY-4.0"   # the card's licence, as the page shows it under the author
 
 mkdir -p "$player/editions"
 printf 'name=Alpha\ncars=viper\ntracks=alpine\ntweaks=twk\n' > "$player/editions/alpha.ini"
@@ -67,6 +68,7 @@ run remove_twk remove_no
 rows_are "twk|0.1|ok|used=1|backups=1 "
 run remove_twk remove_yes
 rows_are "twk|0.1|removed|used=1|backups=2 "
+has "licence: twk: CC-BY-4.0"
 run previous_twk
 rows_are "twk|0.1|ok|used=1|backups=1 "
 
