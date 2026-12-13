@@ -68,6 +68,10 @@ system's `curl` (https only, redirects included, with a size and a time cap), ch
 pair as `catalogue.cache` in the player folder, so the catalogue can be shown with no network. The serial refused below is that cached file's.
 Each zip or thumbnail is downloaded to `mods/.downloads/` and must have the entry's `size` and `sha256`, or it is deleted.
 
+The `sha256` of each mod installed from the catalogue is kept in `catalogue.installed` in the player folder. While that version stays installed:
+an entry of the same id with another `sha256` is offered as an update, and a `[withdrawn]` section with the same id and `sha256` shows its reason
+and an Uninstall button. Nothing is removed on its own. A mod installed by hand is matched to neither.
+
 ## `index.sig`
 
 76 bytes:

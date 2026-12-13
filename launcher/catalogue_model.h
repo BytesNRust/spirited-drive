@@ -33,6 +33,11 @@ typedef struct {
 /* 1 and `out` when `id` was installed from the catalogue */
 int catalogue_model_record(const char *player, const char *id, CatalogueRecord *out);
 
+enum { CATALOGUE_HAS_UPDATE = 1, CATALOGUE_IS_WITHDRAWN = 2 };
+/* what the catalogue says of an installed mod it installed (`r`, its version still the installed one): an entry of that id with another zip,
+ * and/or that very zip withdrawn, with the reason in `reason` (the catalogue's string; untouched otherwise) */
+int catalogue_model_status(const Catalogue *c, const char *id, const char *version, const CatalogueRecord *r, const char **reason);
+
 typedef enum {
     CATALOGUE_INSTALLED,
     CATALOGUE_ASKS,     /* a mod of that id is there that the catalogue did not install: call again with `replace` */

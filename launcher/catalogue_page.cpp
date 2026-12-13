@@ -71,10 +71,11 @@ void action(Manager *m, int at)
     case CATALOGUE_ENTRY_CD: ImGui::TextDisabled("Requires the CD"); return;
     default: break;
     }
+    const bool update = catalogue_entry_state(m, e) == CATALOGUE_ENTRY_UPDATE;
     char probe[sizeof("install_") + MOD_INI_ID_MAX];
     ImGui::BeginDisabled(m->installing != 0);
-    if (ImGui::Button("Install")) r->install_asked = at;
-    SDL_snprintf(probe, sizeof probe, "install_%s", e->id);
+    if (ImGui::Button(update ? "Update" : "Install")) r->install_asked = at;
+    SDL_snprintf(probe, sizeof probe, "%s_%s", update ? "update" : "install", e->id);
     ui_probe(probe);
     ImGui::EndDisabled();
 }
@@ -108,18 +109,21 @@ void entry_row(Manager *m, int at)
     ImGui::PopID();
 }
 
-void replace_dialog(CatalogueRun *r)
+void replace_dialog(Manager *m)
 {
+    CatalogueRun *const r = m->catalogue;
     if (r->asks < 0) return;
     if (!ImGui::IsPopupOpen("Replace mod")) ImGui::OpenPopup("Replace mod");
     if (!ImGui::BeginPopupModal("Replace mod", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     ImGui::Text("%s is already installed, not from the catalogue.", r->catalogue.entry[r->asks].name);
     ImGui::TextUnformatted("Replace it with the catalogue's? A backup is kept.");
+    ImGui::BeginDisabled(m->installing != 0);   // a zip dropped on the window meanwhile is being installed
     if (ImGui::Button("Replace")) {
         r->replace_yes = 1;
         ImGui::CloseCurrentPopup();
     }
     ui_probe("replace_yes");
+    ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Keep it")) {
         r->asks = -1;
@@ -142,7 +146,7 @@ void catalogue_page(Manager *m)
     if (r->message[0] != '\0') ImGui::TextWrapped("%s", r->message);
     if (r->installed_message[0] != '\0') ImGui::TextWrapped("%s", r->installed_message);
     if (r->install != nullptr) ImGui::TextDisabled("Installing...");
-    replace_dialog(r);
+    replace_dialog(m);
     if (r->catalogue.entries == 0) return;
     filters(r);
     static int at[CATALOGUE_ENTRIES_MAX];

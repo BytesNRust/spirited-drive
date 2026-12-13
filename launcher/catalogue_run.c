@@ -27,15 +27,22 @@ void catalogue_run_init(CatalogueRun *r, const char *player)
     SDL_strlcpy(r->status, "none", sizeof r->status);
 }
 
+void catalogue_run_cached(CatalogueRun *r)
+{
+    char why[300];
+    if (r->player[0] == '\0') return;
+    if (!catalogue_get_cached(&r->source, &r->catalogue, why, sizeof why)) memset(&r->catalogue, 0, sizeof r->catalogue);
+}
+
 static int SDLCALL fetch_run(void *data)
 {
     CatalogueRun *const r = data;
-    if (catalogue_get_fetch(&r->source, &r->catalogue, r->message, sizeof r->message)) {
+    if (catalogue_get_fetch(&r->source, &r->fetched, r->message, sizeof r->message)) {
         SDL_strlcpy(r->status, "ok", sizeof r->status);
         r->message[0] = '\0';
     } else {
         char why[300];
-        if (catalogue_get_cached(&r->source, &r->catalogue, why, sizeof why)) SDL_strlcpy(r->status, "offline", sizeof r->status);
+        if (catalogue_get_cached(&r->source, &r->fetched, why, sizeof why)) SDL_strlcpy(r->status, "offline", sizeof r->status);
     }
     SDL_SetAtomicInt(&r->fetch_done, 1);
     return 0;
@@ -128,9 +135,15 @@ int catalogue_run_step(CatalogueRun *r, int shown)
         r->opened = 1;
         r->fetch = SDL_CreateThread(fetch_run, "catalogue", r);
     }
-    if (r->fetch != NULL && SDL_GetAtomicInt(&r->fetch_done)) {
+    if (r->fetch != NULL && r->install == NULL && SDL_GetAtomicInt(&r->fetch_done)) {   /* an install reads the entry it was asked for */
         SDL_WaitThread(r->fetch, NULL);
         r->fetch = NULL;
+        catalogue_free(&r->catalogue);
+        r->catalogue = r->fetched;
+        memset(&r->fetched, 0, sizeof r->fetched);
+        r->install_asked = r->asks = -1;   /* positions in the old one */
+        r->replace_yes = 0;
+        installed = 1;
         r->thumbs = SDL_CreateThread(thumbs_run, "thumbnails", r);
     }
     if (r->thumbs != NULL) {
@@ -179,4 +192,5 @@ void catalogue_run_quit(CatalogueRun *r)
     if (r->install != NULL) SDL_WaitThread(r->install, NULL);
     r->fetch = r->thumbs = r->install = NULL;
     catalogue_free(&r->catalogue);
+    catalogue_free(&r->fetched);
 }
