@@ -52,6 +52,7 @@ int app_kit_into(App *a, const char *dir)
     if (!read_card(a, dir)) return 0;
     snprintf(a->dir, sizeof a->dir, "%s", dir);
     a->kind = APP_KIND_KIT;
+    app_keep_built_zip(a, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "opened: a whole track; Drive builds it first");
     return 1;
 }

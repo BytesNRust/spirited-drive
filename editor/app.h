@@ -376,6 +376,9 @@ void app_begin(App *a, const char *game, const char *user, const char *generic_a
  * else a new track project there (app_open). 1 with the app ready, 0 with status naming the fault. */
 int app_open_any(App *a, const char *dir, const char *game, const char *user, const char *generic_art);
 
+/* the package an earlier session built, <project>/build/<id>.zip, into a->zip, so Install for testing takes it without another build; "" when there is none */
+void app_keep_built_zip(App *a, const char *id);
+
 /* Opens the track project in `dir`, creating its files where they are missing (project_create: `generic_art` is the editor's GENERIC.FAM or NULL).
  * 1 with the app ready, 0 with status naming the fault. */
 int app_open(App *a, const char *dir, const char *game, const char *user, const char *generic_art);

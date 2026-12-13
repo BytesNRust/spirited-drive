@@ -100,6 +100,12 @@ int track_problem_total(const App *a, int *red)
     return a->problem_count + lines + notes;
 }
 
+void app_keep_built_zip(App *a, const char *id)
+{
+    struct stat st;
+    if (snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, id) >= (int)sizeof a->zip || stat(a->zip, &st) != 0) a->zip[0] = '\0';
+}
+
 /* a track's check is live: what it shows is recorded when the track is opened or saved (library.h reads it: Valid) */
 static void record_track_check(const App *a)
 {
@@ -129,6 +135,7 @@ int app_open(App *a, const char *dir, const char *game, const char *user, const 
     app_recompute(a);
     view_fit(&a->view, a->trace.points, a->trace.count, 960, 600);
     set_status(a, "opened: arrows and keys are listed at the bottom");
+    app_keep_built_zip(a, a->project.id);
     record_track_check(a);
     return 1;
 }
