@@ -130,7 +130,7 @@ static int differs(TrackUndo *u, const Trace *t)
 static void check_modified_trace(void)
 {
     TracePoint p[3] = { { .x = 0, .z = 0 }, { .x = 0, .z = 40 }, { .x = 5, .z = 80 } };
-    Trace t = { p, 3, 40.0, NULL, 0, 0, 0 };
+    Trace t = { p, 3, 40.0, NULL, 0, 0, 0, NULL, 0 };
     TrackUndo first;
     mark(&first, &t);
     CHECK(!differs(&first, &t));                             /* the same trace */

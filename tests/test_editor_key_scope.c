@@ -16,7 +16,7 @@ static TracePoint g_points[N];
 static Trace road(TraceKey *keys, int count)
 {
     for (int i = 0; i < N; ++i) g_points[i] = (TracePoint){ 0, 40.0 * i, 0 };
-    return (Trace){ g_points, N, 40.0, keys, count, count, 0 };
+    return (Trace){ g_points, N, 40.0, keys, count, count, 0, NULL, 0 };
 }
 
 static TraceKey lanes_key(int point, int lanes)
@@ -38,7 +38,7 @@ static TraceKey width_key(int point, double metres)
 /* t's keys replaced by the result: the state they make */
 static int state_of(const Trace *t, TraceKey *keys, int count, KeyState *st)
 {
-    const Trace r = { t->points, t->count, t->width, keys, count, count, t->closed };
+    const Trace r = { t->points, t->count, t->width, keys, count, count, t->closed, NULL, 0 };
     return key_state_make(&r, st);
 }
 

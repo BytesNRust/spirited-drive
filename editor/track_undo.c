@@ -5,15 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A Trace is copied field by field below, its two arrays made again: a field added to it must be copied and compared here too (the points
+/* A Trace is copied field by field below, its three arrays made again: a field added to it must be copied and compared here too (the points
  * and keys themselves are copied and compared byte for byte, so what is added to TracePoint or TraceKey needs nothing here). */
 #if UINTPTR_MAX == 0xffffffffffffffffu
-typedef char trace_fields_check[sizeof(Trace) == 48 ? 1 : -1];   /* points, count, width, keys, key_count, key_cap, closed: a new field fails here */
+typedef char trace_fields_check[sizeof(Trace) == 64 ? 1 : -1];   /* points, count, width, keys, key_count, key_cap, closed, scenery, scenery_count: a new field fails here */
 #endif
 
 static void snap_free(TrackSnap *s)
 {
-    free(s->trace.points), free(s->trace.keys);
+    free(s->trace.points), free(s->trace.keys), free(s->trace.scenery);
     memset(s, 0, sizeof *s);
 }
 
@@ -26,16 +26,20 @@ static int snap_take(TrackSnap *to, const Project *project, const Trace *trace)
     to->trace.width = trace->width;
     to->trace.closed = trace->closed;
     to->trace.key_count = to->trace.key_cap = trace->key_count;
+    to->trace.scenery_count = trace->scenery_count;
+    const size_t scenery = sizeof *trace->scenery * (size_t)(trace->scenery_count > 0 ? trace->scenery_count : 0);
     const size_t points = sizeof *trace->points * (size_t)(trace->count > 0 ? trace->count : 0);
     const size_t keys = sizeof *trace->keys * (size_t)(trace->key_count > 0 ? trace->key_count : 0);
     to->trace.points = points > 0 ? malloc(points) : NULL;
     to->trace.keys = keys > 0 ? malloc(keys) : NULL;
-    if ((points > 0 && to->trace.points == NULL) || (keys > 0 && to->trace.keys == NULL)) {
+    to->trace.scenery = scenery > 0 ? malloc(scenery) : NULL;
+    if ((points > 0 && to->trace.points == NULL) || (keys > 0 && to->trace.keys == NULL) || (scenery > 0 && to->trace.scenery == NULL)) {
         snap_free(to);
         return 0;
     }
     if (points > 0) memcpy(to->trace.points, trace->points, points);
     if (keys > 0) memcpy(to->trace.keys, trace->keys, keys);
+    if (scenery > 0) memcpy(to->trace.scenery, trace->scenery, scenery);
     return 1;
 }
 
@@ -46,10 +50,17 @@ static int project_same(const Project *a, const Project *b)
            && strcmp(a->road, b->road) == 0 && strcmp(a->traits_from, b->traits_from) == 0 && strcmp(a->times, b->times) == 0 && strcmp(a->length, b->length) == 0;
 }
 
+static int item_same(const TrackSceneryItem *a, const TrackSceneryItem *b)
+{
+    return a->node == b->node && a->picture == b->picture && a->side_m == b->side_m && a->height_m == b->height_m && a->turn_deg == b->turn_deg;
+}
+
 static int snap_is(const TrackSnap *s, const Project *project, const Trace *trace)
 {
     const Trace *t = &s->trace;
-    if (!project_same(&s->project, project) || t->count != trace->count || t->key_count != trace->key_count) return 0;
+    if (!project_same(&s->project, project) || t->count != trace->count || t->key_count != trace->key_count || t->scenery_count != trace->scenery_count) return 0;
+    for (int i = 0; i < t->scenery_count; ++i)   /* by field: an item has padding */
+        if (!item_same(&t->scenery[i], &trace->scenery[i])) return 0;
     if (memcmp(&t->width, &trace->width, sizeof t->width) != 0 || t->closed != trace->closed) return 0;
     if (t->count > 0 && memcmp(t->points, trace->points, sizeof *t->points * (size_t)t->count) != 0) return 0;
     return t->key_count == 0 || memcmp(t->keys, trace->keys, sizeof *t->keys * (size_t)t->key_count) == 0;
@@ -60,7 +71,7 @@ static int snap_put(const TrackSnap *s, Project *project, Trace *trace)
 {
     TrackSnap copy = { 0 };
     if (!snap_take(&copy, &s->project, &s->trace)) return 0;
-    free(trace->points), free(trace->keys);
+    free(trace->points), free(trace->keys), free(trace->scenery);
     *project = copy.project;
     *trace = copy.trace;
     return 1;
@@ -161,6 +172,13 @@ int track_undo_modified(const TrackUndo *u, const Project *project, const Trace 
     return u->open && !snap_is(&u->saved, project, trace);
 }
 
+static int scenery_same(const Trace *a, const Trace *b)
+{
+    for (int i = 0; i < a->scenery_count; ++i)
+        if (!item_same(&a->scenery[i], &b->scenery[i])) return 0;
+    return 1;
+}
+
 /* what changed from the project (bp, bt) to the project (ap, at), in the user's words */
 static void describe(const Project *bp, const Trace *bt, const Project *ap, const Trace *at, char *out, size_t cap)
 {
@@ -196,7 +214,12 @@ static void describe(const Project *bp, const Trace *bt, const Project *ap, cons
         }
         if (keys_changed == 1) snprintf(out, cap, "Change road profile at point %d", key_at);
         else snprintf(out, cap, "Change road profile at %d points", keys_changed);
-    } else if (strcmp(bp->name, ap->name) != 0) snprintf(out, cap, "Rename the project");
+    } else if (bt->scenery_count != at->scenery_count) {
+        const int n = at->scenery_count - bt->scenery_count;
+        if (n == 1 || n == -1) snprintf(out, cap, "%s an object", n > 0 ? "Add" : "Remove");
+        else snprintf(out, cap, "%s %d objects", n > 0 ? "Add" : "Remove", n > 0 ? n : -n);
+    } else if (!scenery_same(bt, at)) snprintf(out, cap, "Change an object");
+    else if (strcmp(bp->name, ap->name) != 0) snprintf(out, cap, "Rename the project");
     else if (strcmp(bp->edge, ap->edge) != 0) snprintf(out, cap, "Change the off-road ground");
     else snprintf(out, cap, "Change project settings");
 }
