@@ -9,6 +9,7 @@
 void row_prepare(void *ctx, Car *car, int pass);   /* a row's car, before it is drawn */
 void row_draw(void *ctx, Car *car, int pass);
 void draw_cars(void *user, int32_t node);   /* the cars on a node, the parked car's way */
+void player_lamps_update(void);   /* the player's car's lamps as the light at it is, each frame, drawn or not */
 void render_point(void *ctx, Car *car, int32_t camera[3], int32_t screen[2]);
 
 #endif
