@@ -50,6 +50,7 @@ static const char FAKE[] =
     "  none) exit 0;;\n"
     "  slow) sleep 30; exit 0;;\n"
     "esac\n"
+    "if [ -n \"$TNFS_LIGHT_ROWS_BEFORE\" ]; then printf 'node 0 1 2 3 4 5 6 7 8 9 10 11 0\\nnode 1 %s 0 0 0 0 0 0 0 0 0 0 1\\n' \"${#TNFS_LIGHT_TIME}\" > \"$TNFS_LIGHT_ROWS_BEFORE\"; fi\n"
     "case $TNFS_LIGHT_TIME in dawn) v=30;; day) v=200;; dusk) v=90;; night) v=5;; esac\n"
     "o=$(printf '%03o' $v)\n"
     "printf 'P6\\n1280 960\\n255\\n' > \"$shot\"\n"
@@ -296,6 +297,31 @@ static void test_masks(void)
     light_photo_free(&job);
 }
 
+/* the rows the game made (TNFS_LIGHT_ROWS_BEFORE, in the scratch folder) are kept by time of day after the run, for the track they were taken of; none are asked for without the node count */
+static void test_made_rows(void)
+{
+    LightPhotoJob job;
+    memset(&job, 0, sizeof job);
+    char why[LIGHT_PHOTO_WHY];
+    setenv("FAKE_MODE", "", 1);
+    CHECK(light_photo_start(&job, fake, dir, "CY1", 'N', 1, 0, 0, 4, NIGHT_FILE, strlen(NIGHT_FILE), why, sizeof why));
+    run_to_end(&job);
+    CHECK(job.state == LIGHT_PHOTO_DONE && light_photo_made_rows(&job, "CY1", 'N', 0) == NULL);
+    job.nodes = 2;
+    CHECK(light_photo_start(&job, fake, dir, "CY1", 'N', 1, 0, 0, 4, NIGHT_FILE, strlen(NIGHT_FILE), why, sizeof why));
+    run_to_end(&job);
+    const unsigned char *row = light_photo_made_rows(&job, "CY1", 'N', 0);
+    CHECK(row != NULL && row[0] == 1 && row[10] == 11);
+    row = light_photo_made_rows(&job, "CY1", 'N', 1);
+    CHECK(row != NULL && row[0] == 5 && row[1] == 0);   // "night"
+    CHECK(light_photo_made_rows(&job, "CY1", 'B', 0) == NULL && light_photo_made_rows(&job, "AL1", 'N', 0) == NULL && light_photo_made_rows(&job, "CY1", 'N', 2) == NULL);
+    CHECK(light_photo_start(&job, fake, dir, "CY1", 'B', 1, 0, 0, 4, NIGHT_FILE, strlen(NIGHT_FILE), why, sizeof why));
+    run_to_end(&job);
+    CHECK(light_photo_made_rows(&job, "CY1", 'B', 1) != NULL && light_photo_made_rows(&job, "CY1", 'N', 1) != NULL);   // each time keeps its own
+    light_photo_free(&job);
+    CHECK(light_photo_made_rows(&job, "CY1", 'N', 0) == NULL);
+}
+
 static void test_job_failures(void)
 {
     LightPhotoJob job;
@@ -374,6 +400,7 @@ int main(void)
     test_command_refusals();
     test_job_done();
     test_masks();
+    test_made_rows();
     test_job_failures();
     test_job_stop();
     unlink(fake);

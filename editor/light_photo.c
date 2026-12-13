@@ -1,5 +1,6 @@
 /* The Track light window's photo job (light_photo.h). */
 #include "light_photo.h"
+#include "light_rows.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -108,6 +109,30 @@ int light_photo_command(const LightPhotoSetup *s, char *const *base, RaceCommand
     return refuse(why, why_cap, "the command is too long");
 }
 
+static int time_index(char letter)
+{
+    const char *const at = letter != '\0' ? strchr("ABCN", letter) : NULL;
+    return at != NULL ? (int)(at - "ABCN") : -1;
+}
+
+/* the rows the game made, from the scratch folder, kept for the run's time of day; a dump that is not whole keeps the last one */
+static void keep_made_rows(LightPhotoJob *job)
+{
+    const int t = time_index(job->letter);
+    char path[EXPORT_PATH + 16];
+    if (t < 0 || job->nodes == 0 || job->temp[0] == '\0') return;
+    snprintf(path, sizeof path, "%s/rows.txt", job->temp);
+    unsigned char *const rows = malloc((size_t)job->nodes * LT_POINTS);
+    if (rows == NULL || !light_rows_read_dump(path, job->nodes, rows)) {
+        free(rows);
+        return;
+    }
+    free(job->made[t]);
+    job->made[t] = rows;
+    job->made_nodes[t] = job->nodes;
+    snprintf(job->made_track[t], sizeof job->made_track[t], "%s", job->track);
+}
+
 /* what ends a run: the process's words, its command and its scratch folder */
 static void finish(LightPhotoJob *job)
 {
@@ -205,6 +230,7 @@ int light_photo_start(LightPhotoJob *job, const char *game, const char *cd, cons
                     s.masks = masks;
                 }
                 ok = ok && car_race_user_files(user, letter == 'N', NULL, why, why_cap) && car_race_force_light(user, why, why_cap) && light_photo_command(&s, environ, &job->command, why, why_cap) &&
+                     (job->nodes == 0 || push(job->command.envp, &job->command.envc, RACE_ENVS, "TNFS_LIGHT_ROWS_BEFORE=%s/rows.txt", job->temp)) &&
                      proc_start(&job->run, job->command.argv, job->command.envp, NULL, why, why_cap);
             }
         }
@@ -245,9 +271,17 @@ int light_photo_poll(LightPhotoJob *job)
         job->h = h;
         ++job->serial;
         job->state = LIGHT_PHOTO_DONE;
+        keep_made_rows(job);
     }
     finish(job);
     return 0;
+}
+
+const unsigned char *light_photo_made_rows(const LightPhotoJob *job, const char *track, char letter, unsigned node)
+{
+    const int t = time_index(letter);
+    if (t < 0 || job->made[t] == NULL || node >= job->made_nodes[t] || strcmp(job->made_track[t], track) != 0) return NULL;
+    return job->made[t] + (size_t)node * LT_POINTS;
 }
 
 void light_photo_stop(LightPhotoJob *job)
@@ -263,5 +297,6 @@ void light_photo_free(LightPhotoJob *job)
     light_photo_stop(job);
     finish(job);
     free(job->rgba);
+    for (int t = 0; t < 4; ++t) free(job->made[t]);
     memset(job, 0, sizeof *job);
 }

@@ -8,7 +8,7 @@
 namespace {
 
 struct Entry { char name[48]; float x, y, w, h; int frame; };
-Entry g_table[160];
+Entry g_table[512];   // a window of grids marks a few hundred (the Track light window's Rows grid alone about 90)
 int g_count = 0;
 char g_scope[32] = "";
 int g_same_ids = -1;
