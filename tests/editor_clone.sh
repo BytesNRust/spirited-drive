@@ -55,6 +55,21 @@ run "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click
 grep -q '^step 0: Card' "$work/log" || fail "the kit's window has no Card step: $(grep '^step' "$work/log")"
 [ -f "$ws/tracks/alps/build/alps.zip" ] || fail "Zip made no build/alps.zip: $(tail -5 "$work/log")"
 
+# its Zip to share: the table first, then format 2 with none of the CD's files in it, and the version offered next is the one after
+rm -rf "${ws:?}/tracks/alps"
+zipping='ui-click:deliver,patience:5,ui-click:track_build,patience:60,print-zip,ui-click:zip_write,patience:60'
+run "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,$(typed 'Alps'),$zipping,$zipping" || fail "Zip of a kit to share: $(tail -5 "$work/log")"
+grep -q '^zip file: .* cd [0-9][0-9]* SIMDATA/' "$work/log" || fail "the table names no file of the CD: $(grep '^zip' "$work/log" | head -3)"
+for v in 0.1 0.1.1; do
+    shared="$ws/tracks/alps/build/alps-$v.zip"
+    [ -f "$shared" ] || { fail "no alps-$v.zip to share: $(tail -5 "$work/log")"; continue; }
+    unzip -l "$shared" | grep -q ' files\.ini$' || fail "alps-$v.zip lists no files of the CD"
+    unzip -l "$shared" | grep -qiE '\.(TRI|FAM|TRK)$' && fail "alps-$v.zip holds files of the CD: $(unzip -l "$shared" | grep -iE '\.(TRI|FAM|TRK)$' | head -3)"
+    unzip -p "$shared" mod.ini | grep -qx "version=$v" || fail "alps-$v.zip's card does not say $v"
+done
+grep -qx "version=0.1.1" "$ws/tracks/alps/mod.ini" || fail "the kit's card did not keep the version"
+[ -f "$ws/tracks/alps/build/alps.zip" ] || fail "no build/alps.zip for Install and Drive"
+
 # New has no car yet: its car choice does nothing; Clone's road-only copy is the only kind of track
 run "ui-click:origin_new,patience:10,ui-click:wizard_car,patience:5,ui-rect:wizard_base" && fail "New offers a game car"
 grep -q "ui-rect:wizard_base: no such widget drawn" "$work/log" || fail "New car: the run did not end at the missing base: $(tail -3 "$work/log")"

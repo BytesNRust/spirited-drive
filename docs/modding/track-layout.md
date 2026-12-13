@@ -52,5 +52,5 @@ tnfs-studio track build KIT
 
 `track kit` writes into an empty folder. `track build` makes `KIT/build/piece/` (the piece as the game installs it) and `KIT/build/<id>.zip` from the kit alone. A table or picture you did not edit gives the CD's bytes again, under the new stem. A kit holds the CD's data: it is yours to work with, not to publish.
 
-In Spirited Drive Studio, **Clone… > Track > Whole track** makes a kit of Alpine, City or Coastal in the workspace. Its window says what it is; Drive and Deliver > Zip build it. Its tables and pictures are edited as files, in the stage folders.
+In Spirited Drive Studio, **Clone… > Track > Whole track** makes a kit of Alpine, City or Coastal in the workspace. Its window says what it is; Drive builds it. Deliver > Zip builds it, shows what the zip to share will hold and writes `build/<id>-<version>.zip`, with none of the CD's files in it ([mod-format.md](mod-format.md)). Its tables and pictures are edited as files, in the stage folders.
 

@@ -890,6 +890,7 @@ int app_build(App *a)
 
 int app_track_zip(App *a)
 {
+    if (a->kind == APP_KIND_KIT) return app_zip_ask(a);   /* made from the CD's files: the table of them comes first */
     if (!app_build(a)) return 0;
     const char *slash = strrchr(a->zip, '/');
     library_packed_save(a->dir, slash != NULL ? slash + 1 : a->zip, (long)time(NULL));

@@ -1,4 +1,4 @@
-// Deliver > Zip of a kit car (app_zip.c): the table of what the zip will hold and where each file comes from, then Write zip or Cancel.
+// Deliver > Zip of a kit car or a whole track (app_zip.c): the table of what the zip will hold and where each file comes from, then Write zip or Cancel.
 #include "panels.h"
 
 #include "help_marker.h"
@@ -7,6 +7,7 @@
 
 #include "imgui.h"
 
+#include <float.h>
 #include <stdio.h>
 
 // what the zip does with a file of each kind, and the name its "(?)" goes by in the tests
@@ -14,7 +15,7 @@ static const char *const FROM_HELP[] = {
     "Your own file. It goes into the zip as it is.",
     "The CD's file, unchanged. The zip holds only its name and checksum: the player's own copy of the game gives the file at install.",
     "Made from the CD's file. The zip holds only the differences, and the install applies them to the player's own copy of that file.",
-    "The car starts from this file and the CD in Settings > Sources does not have it, so no zip can be written.",
+    "It starts from this file and the CD in Settings > Sources does not have it, so no zip can be written.",
 };
 static const char *const FROM_PROBE[] = { "zip_from_own", "zip_from_cd", "zip_from_patched", "zip_from_missing" };
 
@@ -30,8 +31,12 @@ void zip_dialog(App *a)
 {
     static const char *const TITLE = "What the zip holds";
     if (a->zip_ask == APP_ZIP_ASKING && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));   // a long list would push Write zip off the screen
     if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     if (a->zip_ask != APP_ZIP_ASKING) ImGui::CloseCurrentPopup();
+    // a whole track has more files than the screen has rows: the list scrolls, and Write zip stays in view
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, ImGui::GetMainViewport()->Size.y * 0.55f));
+    ImGui::BeginChild("zip_rows", ImVec2(0, 0), ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY);
     if (ImGui::BeginTable("zip_files", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit)) {
         ImGui::TableSetupColumn("File");
         ImGui::TableSetupColumn("From");
@@ -53,12 +58,13 @@ void zip_dialog(App *a)
         }
         ImGui::EndTable();
     }
+    ImGui::EndChild();
     if (a->zip_table.problems > 0) ImGui::TextUnformatted("No zip while a file is not on the CD: point Settings > Sources at a whole copy of the CD.");
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     ImGui::InputText("Version", a->zip_version, sizeof a->zip_version);
     ui_probe("zip_version");
     ImGui::SameLine();
-    help_marker("Write zip saves it in the car's card. A player who has an older version is offered this one as an update.");
+    help_marker("Write zip saves it in the card (mod.ini). A player who has an older version is offered this one as an update.");
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 28.0f);
     ImGui::InputText("What is new", a->zip_notes, sizeof a->zip_notes);
     ui_probe("zip_notes");
