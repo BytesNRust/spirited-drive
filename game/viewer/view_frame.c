@@ -12,6 +12,7 @@
 #include "game/viewer/weather_hooks.h"
 #include "viewer/drive_light.h"
 #include "viewer/sky_art_draw.h"
+#include "viewer/view_cars.h"
 #include "viewer/view_light.h"
 #include "viewer/view_spray.h"
 #include "viewer/view_tables.h"
@@ -52,6 +53,7 @@ void cars_stream_style(const Tri *tri, const TrackArt *art, const PortedCamera *
 /* The headlights' pools, the track's rows transformed for the camera, and the models' view of it. */
 void cars_transform(TrackCamera *cam, DrawContext *ctx, View *view)
 {
+    player_lamps_update();   /* port: before the pools, which the player's lit lamps make */
     headlights_update();   /* port (headlight_beams): the pools of the cars with their lights on, before the rows are built */
     if (headlights_relight_wanted()) track_render_relight(&render);   /* port (headlight_beams): the road's light with the pools of this frame */
     track_render_transform(&render, cam, ctx);

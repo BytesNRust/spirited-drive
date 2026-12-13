@@ -201,6 +201,15 @@ static void lamp_state(const Car *car)
                                  drive_light_night() && port_light_effects() ? 3 : weather_wet(weather) && port_rain_lamps() ? (drive_light_night() ? 1 : 2) : 0);   /* port (lamps at night): with the light effects a night keeps the lamps on */
 }
 
+/* port (emissive lamps): the player's car's lamps follow the light each frame, drawn or not: the cockpit and the bumper views draw no body of theirs, and
+ * their lamps (and the tunnel's pool they light) stayed off */
+void player_lamps_update(void)
+{
+    if (shadow_race == NULL) return;
+    const Car *const car = shadow_race->cars[race_slot(shadow_race->player)];
+    if (car != NULL) lamp_state(car);
+}
+
 /* 00458d4c(car, 0051c774, +0x391) */
 static unsigned body_draws;   /* port: the bodies drawn so far; a pass that drew none left no screen corners to flare from */
 static void render_body(void *ctx, Car *car, const int32_t matrix[9], const int32_t position[3])
