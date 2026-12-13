@@ -26,12 +26,17 @@ exe=$(cd "$(dirname "$editor")" && pwd)/$(basename "$editor")
 src() { (cd "$work" && TNFS_STUDIO_PREFS="$work/prefs" "$exe" --user "$work/u" --workspace "$work/ws" --window 1280x800 --frames 12 --game "$work/fake_game" "$@" >"$work/log" 2>&1); }   # short relative folders: a step is 47 characters
 src --steps "source:tnfs:cd,source:aw6:aw6,source:nfs3:gone,sources" || fail "the sources: $(tail -3 "$work/log")"
 grep -q "^source tnfs: cd | Not the PC SE CD: NFS_WIN.EXE is not one Studio knows" "$work/log" || fail "the TNFS verdict: $(grep '^source' "$work/log")"
-grep -q "^source aw6: aw6 | The folder is there" "$work/log" || fail "the AW6 verdict: $(grep '^source' "$work/log")"
+grep -q "^source aw6: aw6 | Not Action Ware 6: " "$work/log" || fail "the AW6 verdict: $(grep '^source' "$work/log")"
 grep -q "^source nfs3: gone | The folder is not there" "$work/log" || fail "the NFS3 verdict: $(grep '^source' "$work/log")"
 src --steps sources || fail "the next session: $(tail -3 "$work/log")"
 grep -q "^sources: tnfs=cd aw6=aw6 nfs3=gone cd=" "$work/log" || fail "the sources were not kept: $(grep '^sources' "$work/log")"
 grep -q "^sources: .* cd=cd " "$work/log" && fail "a folder that is not the CD is read: $(grep '^sources' "$work/log")"
 src --steps "settings-open,patience:60,ui-rect:source_tnfs,ui-rect:source_nfs3,ui-click:settings_close" || fail "Settings draws no Sources: $(tail -3 "$work/log")"
+# 2b'. an Action Ware 6 folder is judged by its tracks
+mkdir -p "$work/six/tracks1/t01" && printf 'art\n' >"$work/six/tracks1/t01/cy1.tri" || exit 1
+src --steps "source:aw6:six,sources" || fail "the AW6 folder: $(tail -3 "$work/log")"
+grep -q "^source aw6: six | Action Ware 6: 1 track found" "$work/log" || fail "the AW6 count: $(grep '^source' "$work/log")"
+src --steps "settings-open,patience:60,ui-rect:source_aw6,ui-click:settings_close" || fail "Settings with Action Ware 6: $(tail -3 "$work/log")"
 # 2c. a wrong folder is answered: under the first screen's question, and in Settings when another folder is the one in use
 rm -rf "${work:?}/prefs" && mkdir "$work/prefs"
 src --cd nocd --steps source:tnfs:aw6,patience:60,ui-rect:cd_why || fail "first run: a wrong CD folder got no answer: $(tail -3 "$work/log")"

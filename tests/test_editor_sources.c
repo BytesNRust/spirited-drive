@@ -69,7 +69,7 @@ int main(void)
     CHECK(c.state == SOURCE_WRONG && strstr(c.text, "NFS_WIN.EXE") != NULL, "another exe: %d %s", c.state, c.text);
 
     source_check(SOURCE_AW6, at("empty"), &c);
-    CHECK(c.state == SOURCE_UNCHECKED, "AW6 is only looked for: %s", c.text);
+    CHECK(c.state == SOURCE_WRONG, "an empty folder is not Action Ware 6 (the scan: test_editor_aw6.c): %s", c.text);
     source_check(SOURCE_NFS3, at("gone"), &c);
     CHECK(c.state == SOURCE_WRONG, "NFS3 gone: %s", c.text);
 
