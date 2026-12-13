@@ -3,8 +3,10 @@
 
 #include "formats/mod_ini.h"
 #include "formats/png.h"
+#include "kit_art.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
+#include "track_masks.h"
 #include "track_kit_project.h"
 
 #include <stdio.h>
@@ -59,9 +61,28 @@ int app_kit_into(App *a, const char *dir)
     return 1;
 }
 
+/* The PNGs of every stage's PSDs, also of the stages the panel is not showing; a PNG edited by hand stays. 0 with why in the status. */
+static int stage_masks(App *a)
+{
+    static TrackMasks m;   // big: not on the stack
+    for (int i = 1; i <= kit_art_stages(a->dir); ++i) {
+        char dir[APP_PATH], why[APP_MSG] = "";
+        int written = 0;
+        if (snprintf(dir, sizeof dir, "%s/stage%d", a->dir, i) >= (int)sizeof dir) continue;
+        if (!track_masks_scan(dir, NULL, 0, &m, why, sizeof why)) continue;   // the stage has no masks
+        if (!track_masks_generate(dir, &m, &written, why, sizeof why)) {
+            snprintf(a->status, sizeof a->status, "build refused: stage %d masks: %s", i, why);
+            return 0;
+        }
+        if (written > 0) a->tmasks_loaded = 0;   // the panel reads its folder again
+    }
+    return 1;
+}
+
 int app_kit_build(App *a)
 {
     ExchangeError err = { { 0 } };
+    if (!stage_masks(a)) return 0;
     if (!track_kit_build_dir(a->dir, &err)) {
         snprintf(a->status, sizeof a->status, "build refused: %s", err.message);
         return 0;

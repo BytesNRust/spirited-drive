@@ -1,9 +1,13 @@
 /* The pictures of a track kit (editor/kit_art.h): the banks of a stage, which pictures differ from the kit's base, and putting one back.
- * usage: test_editor_kit_art KIT   (a kit as tnfs-studio track kit made it: tests/editor_kit_art.sh) */
+ * usage: test_editor_kit_art KIT   (a kit as tnfs-studio track kit made it: tests/editor_kit_art.sh)
+ *        test_editor_kit_art --paint-psd FILE   (writes a mask PSD with one painted texel, for the script) */
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "kit_art.h"
+#include "psd_fixture.h"
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { ++g_fail; fprintf(stderr, "FAIL line %d: ", __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -18,8 +22,21 @@ static long size_of(const char *path)
     return n;
 }
 
+static int paint_psd(const char *path)
+{
+    static const uint8_t PAINT[16] = { 255, 255, 255, 255 };
+    FxLayer l[1] = { { "mask", NULL, 0, 0, 0, 4, 1, PAINT, 0, 1, 0 } };
+    FxBuf psd = fx_psd(4, 1, l, 1, 8, 3, 1);
+    FILE *f = fopen(path, "wb");
+    const int ok = f != NULL && fwrite(psd.p, 1, psd.n, f) == psd.n;
+    if (f != NULL) fclose(f);
+    free(psd.p);
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--paint-psd") == 0) return paint_psd(argv[2]);
     if (argc != 2) return fprintf(stderr, "usage: test_editor_kit_art KIT\n"), 2;
     const char *kit = argv[1];
     char why[200] = "", path[1024], other[1024];
