@@ -39,7 +39,10 @@ for n in 1 2; do
     for d in ETRACKFM GTRACKFM; do cmp -s "$work/art.fam" "$b/SIMDATA/$d/MYROAD${n}_001.FAM" || fail "stage $n: the $d art is not the track's"; done
     cmp -s "$work/art.fam" "$b/SIMDATA/NTRACKFM/MYROAD${n}_T01.FAM" || fail "stage $n: the dusk art is not the track's"
 done
-cmp -s "$port/track_light/CL1.txt" "$b/track_light/MYROAD1.txt" || fail "no light file under the new name"
+# the game takes a light or places file only when its "track" line names the track it loads (game/race/track_light_track.c)
+for f in track_light track; do
+    sed 's/^track CL1$/track MYROAD1/' "$port/$f/CL1.txt" | cmp -s - "$b/$f/MYROAD1.txt" || fail "$f/MYROAD1.txt does not name the new track: $(cat "$b/$f/MYROAD1.txt" 2>&1)"
+done
 cmp -s "$work/p.png" "$b/track_masks/MYROAD1/scenery_00.png" || fail "no mask under the new name"
 [ -z "$(find "$b" -name 'CL*')" ] || fail "a file keeps the CD's name: $(find "$b" -name 'CL*')"
 [ -f "$k/build/my-road.zip" ] || fail "no build/my-road.zip"

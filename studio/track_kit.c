@@ -193,6 +193,34 @@ static int parse_kit(int argc, char **argv, Args *a, ExchangeError *err)
 
 /* ---- track build */
 
+/* the port's light and places texts with their "track <name>" line naming `root`: the game ignores a file that names another track */
+static int add_named_text(const char *path, FileSet *set, const char *name, const char *root, ExchangeError *err)
+{
+    size_t size = 0, at = 0;
+    uint8_t *data = fsio_read_file(path, &size, err);
+    if (data == NULL) return 0;
+    while (at < size && !(at + 6 <= size && memcmp(data + at, "track", 5) == 0 && isspace(data[at + 5]))) {   /* the first line that begins with it */
+        while (at < size && data[at] != '\n') ++at;
+        ++at;
+    }
+    size_t from = at + 5, to;
+    while (from < size && (data[from] == ' ' || data[from] == '\t')) ++from;
+    for (to = from; to < size && !isspace(data[to]) && data[to] != '#'; ++to) {}
+    if (to <= from || to > size) from = to = size;   /* no such line: as it is */
+    const size_t named = from < size ? strlen(root) : 0, len = size - (to - from) + named;
+    uint8_t *made = malloc(len > 0 ? len : 1);
+    int ok = made != NULL;
+    if (ok) {
+        memcpy(made, data, from);
+        memcpy(made + from, root, named);
+        memcpy(made + from + named, data + to, size - to);
+        ok = fileset_add_owned(set, name, made, len);
+    }
+    if (!ok) { free(made); exchange_fail(err, "cannot add %s", name); }
+    free(data);
+    return ok;
+}
+
 /* one part of stage `n` of the kit into the piece's files, under the root `stem`<n> */
 static int build_part(const char *kit, const TrackKitPart *part, const char *stem, int n, FileSet *out, ExchangeError *err)
 {
@@ -205,6 +233,7 @@ static int build_part(const char *kit, const TrackKitPart *part, const char *ste
         return !part->needed;
     }
     if (part->tree) return add_pictures(path, out, rel, err);
+    if (part->port) return add_named_text(path, out, rel, root, err);
     if (part->base == NULL) return add_bytes(path, out, rel, err);
     char base_rel[PATH_MAX], base_path[PATH_MAX];
     snprintf(base_rel, sizeof base_rel, "base/%d/%s", n, part->base);
