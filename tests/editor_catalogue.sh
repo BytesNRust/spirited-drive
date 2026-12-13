@@ -25,6 +25,9 @@ grep -qx 'licence=CC-BY-4.0' "$track/project.ini" || fail "project.ini has no li
 zip=$(ls "$track"/build/*.zip 2>/dev/null)
 [ -n "$zip" ] && unzip -p "$zip" mod.ini | grep -qx 'licence=CC-BY-4.0' || fail "the track's zip has no licence: $zip"
 cmp -s "$track/build/catalogue/shot-1.png" "$work/s.png" || fail "the track's picture is not beside the zip"
+# what Send wrote in project.ini is saved: the window opens again straight after it
+out=$(run --frames 30 "$track" --steps "$fill,ui-click:catalogue_send,$open,status" 2>&1) || fail "Track, again: $out"
+echo "$out" | grep -q 'save your changes first' && fail "the track is unsaved right after sending: $out"
 
 # a kit car: Deliver > Zip's table comes first; the address when the zip is written, none when it is cancelled
 out=$(run --frames 10 --steps new-car:0 2>&1) || fail "New car: $out"

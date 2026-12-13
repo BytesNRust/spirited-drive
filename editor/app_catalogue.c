@@ -96,8 +96,13 @@ int app_catalogue_send(App *a)
     memset(&info, 0, sizeof info);
     if (a->kind == APP_KIND_TRACK && is_package(a)) {
         if (!catalogue_project_set(a->dir, licence, c->description, why, sizeof why)) return failed(a, why);
+        const int modified = app_modified(a);
         snprintf(a->project.licence, sizeof a->project.licence, "%s", licence);
         snprintf(a->project.description, sizeof a->project.description, "%s", c->description);
+        /* both are on disk now: saved, and so is the whole track when nothing else was waiting for Save */
+        snprintf(a->saved_project.licence, sizeof a->saved_project.licence, "%s", licence);
+        snprintf(a->saved_project.description, sizeof a->saved_project.description, "%s", c->description);
+        if (!modified) track_undo_saved(&a->track_undo, &a->project, &a->trace);
         if (!app_track_zip(a)) return snprintf(c->note, sizeof c->note, "%s", a->status), 0;
         snprintf(info.id, sizeof info.id, "%s", a->project.id);
         snprintf(info.name, sizeof info.name, "%s", a->project.name);
