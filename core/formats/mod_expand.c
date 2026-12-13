@@ -27,7 +27,12 @@ static int refuse(char *why, size_t cap, const char *format, ...)
 typedef struct {
     FileSet files;     /* the new zip's: what the mod holds, its root left out */
     FileSet patches;   /* the zip's patches/ and files.ini: what the making reads and the new zip leaves out */
-    uint64_t bytes;    /* of `files` */
+    uint64_t bytes;    /* of `files`, and with no CD of the files that would be made */
+    /* with no CD (mod_check_no_cd): the CD's files by name, the mod's card, the targets files.ini names and the patches it uses */
+    const CdFile *table;
+    int table_count;
+    const ModInfo *card;
+    FileSet named, used;
 } Making;
 
 /* whether the set has `name`, in any case */
@@ -84,6 +89,33 @@ static int plain_path(const char *path)
 
 static int hash_ok(const char *hex) { return strlen(hex) == 64 && strspn(hex, "0123456789abcdef") == 64; }
 
+/* a line of files.ini with no CD: the CD's file is one of the table's with that hash, the patch `p` (NULL: the file as it is) sound against it, and
+ * `target` a file the mod's kind of piece may carry */
+static int name_one(const char *target, const char *from, const char *hash, const SetFile *p, const char *patch, Making *m, char *why, size_t cap)
+{
+    const CdFile *f = NULL;
+    for (int i = 0; i < m->table_count && f == NULL; i++)
+        if (strcasecmp(m->table[i].path, from) == 0) f = &m->table[i];
+    if (f == NULL) return refuse(why, cap, "files.ini: %s is not a file of the CD", from);
+    if (strcmp(f->sha256, hash) != 0) return refuse(why, cap, "files.ini: the hash of %s is not the one of the CD's file", from);
+
+    size_t size = f->size;
+    if (p != NULL) {
+        char reason[128];
+        if (!patch_check(p->data, p->size, f->size, f->sha256, &size, reason, sizeof reason)) return refuse(why, cap, "%s: %s", patch, reason);
+        if (!has(&m->used, patch) && !fileset_add(&m->used, patch, (const uint8_t *)"", 0)) return refuse(why, cap, "out of memory");
+    }
+    m->bytes += size;
+    if (size > ZIP_MAX_FILE || m->bytes > ZIP_MAX_SIZE || m->files.count + m->named.count >= ZIP_MAX_ENTRIES)
+        return refuse(why, cap, "the mod is too large once its files are made");
+
+    if (mod_file_kind(target) < 0) return refuse(why, cap, "%s is not a file the game reads", target);
+    const ModFileRule rule = mod_file_rule(m->card->type, m->card->stem, target);
+    if (rule == MOD_FILE_RACE) return refuse(why, cap, "%s changes the race: a tweak cannot carry it", target);
+    if (rule != MOD_FILE_OK) return refuse(why, cap, "%s is not one of the files of %s", target, m->card->stem);
+    return fileset_add(&m->named, target, (const uint8_t *)"", 0) ? 1 : refuse(why, cap, "out of memory");
+}
+
 /* one line of files.ini, its words in `w`: the target made and kept */
 static int make_one(char *const w[], int words, Making *m, ModCdRead read, void *ctx, char *why, size_t cap)
 {
@@ -92,9 +124,10 @@ static int make_one(char *const w[], int words, Making *m, ModCdRead read, void 
     if ((!cd && !patched) || strcmp(w[1], "=") != 0 || !plain_path(target) || !plain_path(from) || !hash_ok(hash) || strcasecmp(target, "mod.ini") == 0 ||
         strcasecmp(target, "files.ini") == 0 || strncasecmp(target, "patches/", 8) == 0 || (patched && strncmp(patch, "patches/", 8) != 0))
         return refuse(why, cap, "files.ini: the line of %.80s is not as it should be", target);
-    if (has(&m->files, target)) return refuse(why, cap, "files.ini: %s is there twice", target);
+    if (has(&m->files, target) || has(&m->named, target)) return refuse(why, cap, "files.ini: %s is there twice", target);
     const SetFile *p = NULL;
     if (patched && (p = fileset_find(&m->patches, patch)) == NULL) return refuse(why, cap, "the mod has no %s", patch);
+    if (m->table != NULL) return name_one(target, from, hash, p, patch, m, why, cap);
     if (read == NULL)
         return refuse(why, cap, "this mod needs files of your CD, and none is set up: run the game once to set it up, or give --data DIR");
 
@@ -141,8 +174,8 @@ static int make_listed(char *text, Making *m, ModCdRead read, void *ctx, char *w
     return 1;
 }
 
-/* 1 when the card at the zip's root says format 2 */
-static int format_two(const ZipArchive *z, const char *root)
+/* 1 when the card at the zip's root says format 2, the card in `info` */
+static int format_two(const ZipArchive *z, const char *root, ModInfo *info)
 {
     char card[ZIP_NAME_MAX + 16], clean[ZIP_NAME_MAX + 1];
     snprintf(card, sizeof card, "%smod.ini", root);
@@ -151,13 +184,32 @@ static int format_two(const ZipArchive *z, const char *root)
         uint8_t *data = NULL;
         size_t size = 0;
         if (zip_extract(z, i, &data, &size) != ZIP_OK) return 0;
-        ModInfo info;
         char reason[256];
-        const int two = mod_ini_parse(data, size, &info, reason, sizeof reason) && info.format == 2;
+        const int two = mod_ini_parse(data, size, info, reason, sizeof reason) && info->format == 2;
         free(data);
         return two;
     }
     return 0;
+}
+
+/* files.ini among the zip's `patches`, NULL when it has none */
+static const SetFile *list_of(const FileSet *patches)
+{
+    for (size_t i = 0; i < patches->count; i++)
+        if (strcasecmp(patches->file[i].name, "files.ini") == 0) return &patches->file[i];
+    return NULL;
+}
+
+/* the files.ini `list` read, every line made (with a CD) or checked against the table (without) */
+static int do_listed(const SetFile *list, Making *m, ModCdRead read, void *ctx, char *why, size_t cap)
+{
+    if (list->size > MOD_TEXT_MAX || memchr(list->data, '\0', list->size) != NULL) return refuse(why, cap, "files.ini is not a text file of up to 1 MB");
+    char *text = malloc(list->size + 1);
+    if (text == NULL) return refuse(why, cap, "out of memory");
+    memcpy(text, list->data, list->size), text[list->size] = '\0';
+    const int ok = make_listed(text, m, read, ctx, why, cap);
+    free(text);
+    return ok;
 }
 
 int mod_expand(const uint8_t *zip, size_t size, ModCdRead read, void *ctx, uint8_t **out, size_t *out_size, char *why, size_t why_cap)
@@ -166,26 +218,62 @@ int mod_expand(const uint8_t *zip, size_t size, ModCdRead read, void *ctx, uint8
     ZipArchive z;
     if (zip_open(zip, size, &z) != ZIP_OK) return 1;   /* the check says what is wrong with it */
     char root[ZIP_NAME_MAX + 1];
-    if (!mod_zip_root(&z, root) || !format_two(&z, root)) return zip_close(&z), 1;
+    ModInfo card;
+    if (!mod_zip_root(&z, root) || !format_two(&z, root, &card)) return zip_close(&z), 1;
 
     Making m = { 0 };
-    fileset_init(&m.files), fileset_init(&m.patches);
+    fileset_init(&m.files), fileset_init(&m.patches), fileset_init(&m.named), fileset_init(&m.used);
     int ok = read_entries(&z, root, &m, why, why_cap);
     zip_close(&z);
-    const SetFile *list = NULL;
-    for (size_t i = 0; i < m.patches.count; i++)
-        if (strcasecmp(m.patches.file[i].name, "files.ini") == 0) list = &m.patches.file[i];
-    if (ok && list != NULL) {
-        char *text = malloc(list->size + 1);
-        if (text == NULL) ok = refuse(why, why_cap, "out of memory");
-        else if (list->size > MOD_TEXT_MAX || memchr(list->data, '\0', list->size) != NULL) ok = refuse(why, why_cap, "files.ini is not a text file of up to 1 MB");
-        else {
-            memcpy(text, list->data, list->size), text[list->size] = '\0';
-            ok = make_listed(text, &m, read, ctx, why, why_cap);
-        }
-        free(text);
+    const SetFile *list = ok ? list_of(&m.patches) : NULL;
+    if (list != NULL) {
+        ok = do_listed(list, &m, read, ctx, why, why_cap);
         if (ok && (*out = zip_write_stored(&m.files, out_size)) == NULL) ok = refuse(why, why_cap, "the mod is too large once its files are made");
     }
-    fileset_free(&m.files), fileset_free(&m.patches);
+    fileset_free(&m.files), fileset_free(&m.patches), fileset_free(&m.named), fileset_free(&m.used);
+    return ok;
+}
+
+/* the check of `zip`, its card in `info`; `whole` as mod_check_zip_part says */
+static int checked_card(const uint8_t *zip, size_t size, int whole, ModInfo *info, char *why, size_t why_cap)
+{
+    ModCheck c;
+    if (!(whole ? mod_check_zip(zip, size, &c, why, why_cap) : mod_check_zip_part(zip, size, &c, why, why_cap))) return 0;
+    *info = c.info;
+    mod_check_free(&c);
+    return 1;
+}
+
+int mod_check_no_cd(const uint8_t *zip, size_t size, const CdFile *table, int count, ModInfo *info, size_t *cd_files, char *why, size_t why_cap)
+{
+    memset(info, 0, sizeof *info);
+    *cd_files = 0;
+    ZipArchive z;
+    const ZipResult opened = zip_open(zip, size, &z);
+    if (opened != ZIP_OK) return refuse(why, why_cap, "%s", zip_result_text(opened));
+    char root[ZIP_NAME_MAX + 1];
+    ModInfo card;
+    if (!mod_zip_root(&z, root) || !format_two(&z, root, &card)) return zip_close(&z), checked_card(zip, size, 1, info, why, why_cap);
+
+    Making m = { .table = table, .table_count = count, .card = &card };
+    fileset_init(&m.files), fileset_init(&m.patches), fileset_init(&m.named), fileset_init(&m.used);
+    int ok = read_entries(&z, root, &m, why, why_cap);
+    zip_close(&z);
+    const SetFile *list = ok ? list_of(&m.patches) : NULL;
+    if (ok && list == NULL) ok = checked_card(zip, size, 1, info, why, why_cap);
+    if (list != NULL) {
+        ok = do_listed(list, &m, NULL, NULL, why, why_cap);
+        for (size_t i = 0; ok && i < m.patches.count; i++)   /* nothing may ride along unread */
+            if (&m.patches.file[i] != list && !has(&m.used, m.patches.file[i].name))
+                ok = refuse(why, why_cap, "%s is not named by files.ini", m.patches.file[i].name);
+        if (ok) {
+            size_t own_size = 0;
+            uint8_t *own = zip_write_stored(&m.files, &own_size);
+            ok = own != NULL ? checked_card(own, own_size, m.named.count == 0, info, why, why_cap) : refuse(why, why_cap, "out of memory");
+            free(own);
+        }
+        if (ok) *cd_files = m.named.count;
+    }
+    fileset_free(&m.files), fileset_free(&m.patches), fileset_free(&m.named), fileset_free(&m.used);
     return ok;
 }

@@ -52,6 +52,9 @@ list=$(unzip -Z1 "$shared")
 echo "$list" | grep -qx 'files.ini' || fail "the zip to share has no files.ini: $list"
 echo "$list" | grep -qE '\.(CFM|PDN|PBS)$' && fail "the zip to share holds a car file made from the CD's: $list"
 unzip -p "$shared" mod.ini | grep -qx 'format=2' || fail "the zip to share is not format 2"
+# the catalogue's intake takes it with no CD, and says how many of its files come from one
+intake=$("$game" --user "$work/intake" --data "$work/none" --check-mod --no-cd "$shared" 2>"$work/intake.log") || fail "the intake refuses the zip to share: $(cat "$work/intake.log")"
+echo "$intake" | grep -qE '^ok-no-cd car-supra [^ ]+ car 2 [1-9][0-9]*$' || fail "the intake says of the zip to share: $intake"
 mkdir -p "$work/player"
 "$game" --user "$work/player" --data "$repo/original" --install "$shared" >"$work/install.log" 2>&1 || fail "the game did not install the zip to share: $(cat "$work/install.log")"
 cmp -s "$work/player/mods/car-supra/SIMDATA/CARFAMS/CARSUPRA.CFM" "$kit/build/piece/SIMDATA/CARFAMS/CARSUPRA.CFM" || fail "the installed car file is not the built one"

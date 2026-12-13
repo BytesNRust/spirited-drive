@@ -90,6 +90,9 @@ typedef struct {
 /* 1 and `out` filled when the zip is a mod the game can install (mod_check_free it); 0 with the reason in `why` otherwise, and `out`
  * holds nothing to free. */
 int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, size_t why_cap);
+/* The same for a zip that holds only part of the mod's files, the rest being the CD's (mod_check_no_cd): the check of a car or a track as a whole is left
+ * out. */
+int mod_check_zip_part(const uint8_t *zip, size_t size, ModCheck *out, char *why, size_t why_cap);
 void mod_check_free(ModCheck *c);
 
 #endif

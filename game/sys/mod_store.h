@@ -38,6 +38,8 @@ typedef enum { MOD_STORE_NEW, MOD_STORE_UPDATED, MOD_STORE_SAME, MOD_STORE_SAME_
 /* 1 and the card in `info_out` when the zip at `zip_path` is a mod this game would install (made whole first when format 2, with the CD of
  * mod_store_set_cd); 0 with the reason in `why`. Nothing is written. */
 int mod_store_check(const char *zip_path, ModInfo *info_out, char *why, size_t why_cap);
+/* The check with no CD (mod_check_no_cd), against the table of the CD's files (cd_files.h); `cd_files` gets how many files the mod takes from it. */
+int mod_store_check_no_cd(const char *zip_path, ModInfo *info_out, size_t *cd_files, char *why, size_t why_cap);
 
 int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                               size_t why_cap);

@@ -259,6 +259,16 @@ int mod_store_check(const char *zip_path, ModInfo *info_out, char *why, size_t w
     return 1;
 }
 
+int mod_store_check_no_cd(const char *zip_path, ModInfo *info_out, size_t *cd_files, char *why, size_t why_cap)
+{
+    size_t size = 0;
+    uint8_t *zip = read_zip(zip_path, &size, why, why_cap);
+    if (zip == NULL) return 0;
+    const int ok = mod_check_no_cd(zip, size, CD_FILES, CD_FILES_COUNT, info_out, cd_files, why, why_cap);
+    free(zip);
+    return ok;
+}
+
 int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
                               size_t why_cap)
 {

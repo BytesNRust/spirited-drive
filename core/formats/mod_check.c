@@ -455,7 +455,8 @@ static int piece_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAM
     return ok;
 }
 
-int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, size_t why_cap)
+/* `whole`: the zip holds every file of the mod, so a car or a track is checked as the game checks it */
+static int check_zip(const uint8_t *zip, size_t size, int whole, ModCheck *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);
     ZipArchive z;
@@ -468,12 +469,16 @@ int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, siz
     int ok = rels != NULL && kinds != NULL && out->entries != NULL ? 1 : refuse(why, why_cap, "out of memory");
     ok = ok && format_ok(&z, out, why, why_cap) && names_ok(&z, out, rels, kinds, why, why_cap) && card_first(&z, out, kinds, why, why_cap) &&
          rules_ok(&z, out, rels, kinds, why, why_cap) && pictures_ok(&z, out, rels, kinds, why, why_cap) &&
-         contents_ok(&z, out, rels, kinds, why, why_cap) && piece_ok(&z, out, rels, kinds, why, why_cap);
+         contents_ok(&z, out, rels, kinds, why, why_cap) && (!whole || piece_ok(&z, out, rels, kinds, why, why_cap));
     free(rels), free(kinds);
     zip_close(&z);
     if (!ok) mod_check_free(out);
     return ok;
 }
+
+int mod_check_zip(const uint8_t *zip, size_t size, ModCheck *out, char *why, size_t why_cap) { return check_zip(zip, size, 1, out, why, why_cap); }
+
+int mod_check_zip_part(const uint8_t *zip, size_t size, ModCheck *out, char *why, size_t why_cap) { return check_zip(zip, size, 0, out, why, why_cap); }
 
 void mod_check_free(ModCheck *c)
 {
