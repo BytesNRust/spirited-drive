@@ -97,7 +97,7 @@ static void track_card(const char *dir)
     uint8_t text[MOD_INI_MAX_SIZE];
     size_t len = 0;
     ModInfo info;
-    CHECK(build_card(&p, text, sizeof text, &len, &info, why, sizeof why), "%s", why);
+    CHECK(build_card(&p, 0, text, sizeof text, &len, &info, why, sizeof why), "%s", why);
     CHECK(strcmp(info.licence, "CC0-1.0") == 0 && strcmp(info.description, said) == 0, "the card: licence '%s'", info.licence);
     free(t.points), free(t.keys);
     snprintf(path, sizeof path, "%s/project/project.ini", dir), remove(path);
