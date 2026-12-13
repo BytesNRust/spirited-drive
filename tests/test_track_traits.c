@@ -48,7 +48,7 @@ static void stock_matches_today(void)
 /* an added track: no factory track's trick, no traffic; its kind, ground and sounds from its mod.ini */
 static void piece(void)
 {
-    const TrackPieceFields stage_grass = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, "" };
+    const TrackPieceFields stage_grass = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, "", { 0 } };
     TrackTraits t = track_traits_piece(&stage_grass, 0);
     CHECK_EQ_INT(t.kind, TRACK_KIND_STAGE);
     CHECK_EQ_INT(t.ground, TRACK_GROUND_GRASS);
@@ -61,14 +61,14 @@ static void piece(void)
         { TRACK_EDGE_DIRT, TRACK_GROUND_DIRT, 0, 0, 0 },    { TRACK_EDGE_WATER, TRACK_GROUND_GRASS, 0, 1, 0 },
     };
     for (size_t i = 0; i < sizeof EDGES / sizeof EDGES[0]; i++) {
-        const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, EDGES[i].edge, TRACK_BASE_NONE, "" };
+        const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, EDGES[i].edge, TRACK_BASE_NONE, "", { 0 } };
         t = track_traits_piece(&f, 2);
         CHECK_EQ_INT(t.ground, EDGES[i].ground);
         CHECK_EQ_INT(t.sound_gravel, EDGES[i].gravel);
         CHECK_EQ_INT(t.sound_water, EDGES[i].water);
         CHECK_EQ_INT(t.rally_dust, EDGES[i].dust);
     }
-    const TrackPieceFields circuit = { TRACK_KIND_CIRCUIT, TRACK_ROAD_DIRT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, "" };
+    const TrackPieceFields circuit = { TRACK_KIND_CIRCUIT, TRACK_ROAD_DIRT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, "", { 0 } };
     t = track_traits_piece(&circuit, 0);
     CHECK_EQ_INT(t.kind, TRACK_KIND_CIRCUIT);
     CHECK_EQ_INT(t.road, TRACK_ROAD_DIRT);
@@ -81,7 +81,7 @@ static void bases(void)
     static const struct { TrackBase base; int track; } BASES[] = { { TRACK_BASE_CITY, 0 }, { TRACK_BASE_COASTAL, 1 }, { TRACK_BASE_ALPINE, 2 } };
     for (size_t i = 0; i < sizeof BASES / sizeof BASES[0]; i++)
         for (int stage = 0; stage < 3; stage++) {
-            const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRAVEL, BASES[i].base, "" };
+            const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRAVEL, BASES[i].base, "", { 0 } };
             const TrackTraits t = track_traits_piece(&f, stage);
             CHECK_EQ_INT(t.kind, TRACK_KIND_STAGE);
             CHECK_EQ_INT(t.traffic, 1);
@@ -90,6 +90,41 @@ static void bases(void)
             CHECK_EQ_INT(t.sound_gravel, 1);
             CHECK_EQ_INT(t.drag_strip + t.vertigo_drag + t.mirror_low_sky + t.own_rally_tri + t.no_time_of_day, 0);
         }
+}
+
+/* P2: the card's own keys over what edge and traits_from give: each alone, the rest as they were */
+static void keys(void)
+{
+    const TrackPieceFields plain = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, { 0 }, { 0 } };
+    TrackTraits t = track_traits_piece(&plain, 0);
+    CHECK_EQ_INT(t.police, 0);
+    TrackPieceFields f = plain;
+    f.keys.police = TRACK_KEY_YES;
+    t = track_traits_piece(&f, 0);
+    CHECK_EQ_INT(t.police, 1);
+    CHECK_EQ_INT(t.traffic, 0);
+    f = plain, f.keys.traffic = TRACK_KEY_YES;
+    t = track_traits_piece(&f, 0);
+    CHECK_EQ_INT(t.traffic, 1);
+    CHECK_EQ_INT(t.police, 0);
+    const TrackPieceFields city = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_CITY, { 0 }, { 0 } };
+    CHECK_EQ_INT(track_traits_piece(&city, 0).police, 1);
+    f = city, f.keys.police = TRACK_KEY_NO;
+    t = track_traits_piece(&f, 0);
+    CHECK_EQ_INT(t.police, 0);
+    CHECK_EQ_INT(t.traffic, 1);
+    f = city, f.keys.traffic = TRACK_KEY_NO;
+    CHECK_EQ_INT(track_traits_piece(&f, 0).traffic, 0);
+    f = city, f.keys.ground = TRACK_KEY_GROUND_SAND;
+    CHECK_EQ_INT(track_traits_piece(&f, 0).ground, TRACK_GROUND_SAND);
+    f = plain, f.keys.ground = TRACK_KEY_GROUND_VERGE;
+    CHECK_EQ_INT(track_traits_piece(&f, 0).ground, TRACK_GROUND_VERGE);
+    f = plain, f.keys.sound_gravel = TRACK_KEY_YES, f.keys.sound_water = TRACK_KEY_YES, f.keys.rally_dust = TRACK_KEY_YES;
+    t = track_traits_piece(&f, 0);
+    CHECK_EQ_INT(t.sound_gravel + t.sound_water + t.rally_dust, 3);
+    f = plain, f.edge = TRACK_EDGE_WATER, f.keys.sound_water = TRACK_KEY_NO;
+    CHECK_EQ_INT(track_traits_piece(&f, 0).sound_water, 0);
+    for (int track = -1; track <= 10; track++) CHECK_EQ_INT(track_traits_stock(track, 0).police, traffic_today(track));
 }
 
 /* the menu's pick to the race: factory 0..9 as they are, Lunar (10) as Rusty Springs in rally on the moon, added ones (16 on) as their own
@@ -113,14 +148,14 @@ static void picks(void)
     for (int pick = 11; pick < TRACK_PICK_ADDED_FIRST; pick++) CHECK(!track_pick_race(pick, 0, NULL, &r));
     CHECK(!track_pick_race(-1, 0, NULL, &r));
     CHECK(!track_pick_race(TRACK_PICK_ADDED_FIRST, 0, NULL, &r));   /* added, but no piece given */
-    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE, "" };
+    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE, "", { 0 } };
     CHECK(track_pick_race(TRACK_PICK_ADDED_FIRST + 2, 0, &sand, &r));
     CHECK_EQ_INT(r.track, TRACK_PICK_ADDED_FIRST + 2);
     CHECK_EQ_INT(r.traits.ground, TRACK_GROUND_SAND);
     CHECK_EQ_INT(r.traits.drag_strip, 0);   /* sand like Rusty Springs', none of its tricks */
     CHECK(!track_pick_race(TRACK_PICK_ADDED_FIRST + TRACK_PICK_ADDED_MAX, 0, &sand, &r));
     CHECK(!track_pick_race(5, 0, &sand, &r));   /* a factory pick takes no piece */
-    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_ALPINE, "" };
+    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_ALPINE, "", { 0 } };
     CHECK(track_pick_race(TRACK_PICK_ADDED_FIRST, 2, &alpine, &r));
     CHECK_EQ_INT(r.traits.ground, TRACK_GROUND_DIRT);
 }
@@ -141,7 +176,7 @@ static void race_reads(void)
         const TrackTraits a = track_traits_of_stem(STEMS[i].stem), b = track_traits_stock(STEMS[i].track, STEMS[i].variant);
         CHECK(memcmp(&a, &b, sizeof a) == 0);
     }
-    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE, "" };
+    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE, "", { 0 } };
     const TrackTraits want = track_traits_piece(&sand, 0);
     track_traits_race_set("turini", TRACK_PICK_ADDED_FIRST + 1, &sand);
     CHECK_EQ_INT(track_traits_race_added("TURINI"), TRACK_PICK_ADDED_FIRST + 1);
@@ -161,7 +196,7 @@ static void race_reads(void)
         CHECK(memcmp(&got, &none, sizeof got) == 0);
     }
     /* the race's stage is the digit at the end of the root it loads (an added track's race->track_variant is 0) */
-    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_ALPINE, "" };
+    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_ALPINE, "", { 0 } };
     static const struct { const char *root; int ground; } ROOTS[] = {
         { "turini1", TRACK_GROUND_VERGE }, { "turini2", TRACK_GROUND_VERGE }, { "turini3", TRACK_GROUND_DIRT } };
     for (size_t i = 0; i < sizeof ROOTS / sizeof ROOTS[0]; i++) {
@@ -202,6 +237,7 @@ int main(void)
     stock_matches_today();
     piece();
     bases();
+    keys();
     picks();
     return TEST_REPORT();
 }

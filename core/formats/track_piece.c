@@ -70,6 +70,32 @@ static void looks_like(const ModInfo *card, TrackPieceSpec *out, Report *r)
     for (size_t i = 0; card->looks_like[i] != '\0' && i + 1 < sizeof out->looks_like; i++) out->looks_like[i] = (char)toupper((unsigned char)card->looks_like[i]);
 }
 
+/* port (studio P2): the traits keys. A circuit races without traffic or police, as the CD's do. */
+static void keys_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
+{
+    static const char *const YES_NO[] = { "", "no", "yes", NULL };   /* TRACK_KEY_* */
+    static const char *const GROUNDS[] = { "", "verge", "dirt", "sand", "grass", NULL };   /* TRACK_KEY_GROUND_* */
+    const struct { const char *key, *value; uint8_t *into; } yes_no[] = {
+        { "traffic", card->traffic, &out->keys.traffic },
+        { "police", card->police, &out->keys.police },
+        { "sound_gravel", card->sound_gravel, &out->keys.sound_gravel },
+        { "sound_water", card->sound_water, &out->keys.sound_water },
+        { "rally_dust", card->rally_dust, &out->keys.rally_dust },
+    };
+    for (size_t i = 0; i < sizeof yes_no / sizeof yes_no[0]; i++) {
+        const int word = word_index(yes_no[i].value, YES_NO, TRACK_KEY_UNSET);
+        if (word < 0) report_add(r, "PIECE.KEYS", 0, "mod.ini: %s=%s is not yes or no", yes_no[i].key, yes_no[i].value);
+        else *yes_no[i].into = (uint8_t)word;
+    }
+    const int ground = word_index(card->ground, GROUNDS, TRACK_KEY_UNSET);
+    if (ground < 0) report_add(r, "PIECE.KEYS", 0, "mod.ini: ground=%s is not verge, dirt, sand or grass", card->ground);
+    else out->keys.ground = (uint8_t)ground;
+    if (out->kind == TRACK_KIND_CIRCUIT) {
+        if (card->traffic[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: traffic=%s: a circuit takes no traffic", card->traffic);
+        if (card->police[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: police=%s: a circuit takes no police", card->police);
+    }
+}
+
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
 {
     static const char *const KINDS[] = { "stage", "circuit", NULL };
@@ -109,6 +135,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     looks_like(card, out, r);
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
+    keys_of(card, out, r);
     uint8_t tint[3];
     if (card->showcase_tint[0] != '\0' && !showcase_tint_parse(card->showcase_tint, tint))
         report_add(r, "PIECE.TINT", 0, "mod.ini: showcase_tint=%s is not #RRGGBB (hex digits)", card->showcase_tint);
@@ -226,6 +253,12 @@ int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileS
     if (spec->traits_from != TRACK_BASE_NONE) feed(ctx, &base, sizeof base);   /* without the key, the print it always had */
     const uint8_t laps = (uint8_t)spec->laps;   /* a circuit's (never with traits_from, so the two bytes cannot be taken one for the other) */
     if (spec->laps != TRACK_LAPS_LONG) feed(ctx, &laps, sizeof laps);
+    /* port (studio P2): each traits key given as a tagged pair, so no optional byte is taken for another; none given, the print it always had */
+    const uint8_t keys[] = { spec->keys.traffic, spec->keys.police, spec->keys.ground, spec->keys.sound_gravel, spec->keys.sound_water, spec->keys.rally_dust };
+    for (size_t i = 0; i < sizeof keys; i++) {
+        const uint8_t pair[2] = { (uint8_t)(0x10 + i), keys[i] };
+        if (keys[i] != TRACK_KEY_UNSET) feed(ctx, pair, sizeof pair);
+    }
     return 1;
 }
 

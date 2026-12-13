@@ -71,6 +71,7 @@ const Limit limit_table[] = {
     { "PIECE.TINT", "a track piece's showcase_tint is #RRGGBB", 0, "port (dep59 step 5, T7d): track_piece_check", 1, 0 },
     { "PIECE.LOOKS_LIKE", "a track piece's looks_like is al, cl or cy for a stage track, tr1..tr7 for a circuit", 0, "port (studio clones): track_piece_check", 1, 0 },
     { "PIECE.TRAITS_FROM", "a track piece's traits_from is city, coastal or alpine, and a circuit has none", 0, "port (studio M6): track_piece_check", 1, 0 },
+    { "PIECE.KEYS", "a track piece's traffic, police, sound_gravel, sound_water and rally_dust are yes or no, its ground verge, dirt, sand or grass, and a circuit has no traffic or police", 0, "port (studio P2): track_piece_check", 1, 0 },
     { "PIECE.LAPS", "a circuit's laps are short (2, 6, 12) or long (4, 8, 16)", 0, "port (studio M9): track_piece_check, the CD's sets", 1, 0 },
     { "PIECE.RING", "a circuit's TRI is a ring: circuit_segments is its segment count, a power of two", 0, "port (studio M9): track_piece_check, 0043e4e0", 1, 0 },
     { "PIECE.MODEL_NAME", "a car piece's model has the exhaust point 'smok', the lights' labels lt_frnt rt_frnt lt_rear rt_rear and their points fl0 fl1 fr0 fr1 rl0 rl1 rr0 rr1 (else the race hangs)", 0, "00457d40 (car_model.c signals)", 1, 0 },
