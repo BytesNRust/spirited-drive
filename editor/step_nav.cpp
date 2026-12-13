@@ -55,7 +55,7 @@ void steps_of(const App *a, Steps *out)
         out->kind = "track";
         out->add("Card", 1, 2, { "Viewport", PANEL_PROJECT, PANEL_TRACK });
         out->add("Layout", 1, 2, { "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
-        out->add("Sides", 1, 1, { "Viewport", PANEL_LIMITS, PANEL_ROAD_KEY });
+        out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY, PANEL_LIMITS });
         out->add("Look", 1, 1, { "Viewport", PANEL_TRACK_MASKS });
         out->add("Light", 1, 1, { "Viewport", PANEL_LIGHT });
         out->add("Gameplay", 1, 0, { PANEL_GAMEPLAY });

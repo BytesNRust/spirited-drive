@@ -68,6 +68,7 @@ void default_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow(PANEL_TRACK, track);
     ImGui::DockBuilderDockWindow(PANEL_PROJECT, right);
     ImGui::DockBuilderDockWindow(PANEL_GAMEPLAY, right);   // a tab beside Project
+    ImGui::DockBuilderDockWindow(PANEL_SCENERY, right);
     node = ImGui::DockBuilderSplitNode(points, ImGuiDir_Down, 0.45f, nullptr, &points);
     ImGui::DockBuilderDockWindow(PANEL_POINTS, points);
     ImGui::DockBuilderDockWindow(PANEL_NODE, node);

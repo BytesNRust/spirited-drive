@@ -278,6 +278,13 @@ typedef struct {
     char sheet_saved[APP_PATH];  /* the PNG the last Save sheet wrote */
     char reveal[APP_PATH];       /* a folder the window is asked to show in the Finder, or a file to show selected in its folder (main.c does it and clears this) */
     Project project;
+    int scenery_sel;                   /* the chosen object beside the road, -1 none */
+    int scenery_picture;               /* the picture a click places */
+    int scenery_place;                 /* "Place by clicking" is ticked */
+    int scenery_frame;                 /* the last frame the Scenery panel was drawn (a click on the plan places only then) */
+    struct TrackTexSet *scenery_art;   /* the art's pictures, and whose they are */
+    char scenery_art_path[APP_PATH];
+    int scenery_picture_count;
     Trace trace;
     View view;
     float canvas_x, canvas_y;    /* where the Viewport's canvas starts in the window (viewport.cpp, every frame): --steps clicks a point there */
@@ -437,6 +444,15 @@ int app_mask_open(App *a, int index);
 int app_mask_open_by_name(App *a, const char *name);
 void app_mask_close(App *a);
 /* Undo and redo: a track's project (track_undo.h); a car's card edits (car_edit.h) */
+
+/* The objects beside an own track's road (M9; app_scenery.c). A click on the plan at (x, z) metres takes the object within `reach_m` of it, or places one of
+ * the chosen picture at that node and side; 0 when neither. The art's pictures are read once an art. */
+int app_scenery_click(App *a, double x, double z, double reach_m);
+int app_scenery_copy(App *a, int index);
+void app_scenery_remove(App *a, int index);
+const struct TrackTexSet *app_scenery_art(App *a);   /* NULL when the art does not read */
+int app_scenery_pictures(App *a);                    /* the art's picture count, 0 without art */
+int app_scenery_note(App *a, char *out, size_t cap); /* 1 with `out` when Build would refuse an object */
 int app_undo(App *a);
 int app_redo(App *a);
 int app_can_undo(const App *a);

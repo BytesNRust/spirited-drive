@@ -1,5 +1,5 @@
 #!/bin/sh
-# The step navigator in the bar under the menu, headless: an own track has the steps Card, Layout, Sides, Look, Light and Gameplay; none is active until one is clicked; a click shows that
+# The step navigator in the bar under the menu, headless: an own track has the steps Card, Layout, Edges and scenery, Look, Light and Gameplay; none is active until one is clicked; a click shows that
 # step's panels and the bottom row (Problems, Log, Changes) and closes the mode's other panels; the active step is kept in the ini and read back.
 # usage: editor_project_steps.sh EDITOR
 . "$(dirname "$0")/editor_headless_common.sh"
@@ -7,7 +7,7 @@
 "$editor" "$work/p" --user "$work/u0" --frames 2 --save >"$work/log" 2>&1 || fail "New project: $(cat "$work/log")"
 
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps print-step 2>&1)
-for s in Card Layout Sides Look Light Gameplay; do echo "$out" | grep -q "^step [0-9]: $s\$" || fail "the track has no step $s: $out"; done
+for s in Card Layout "Edges and scenery" Look Light Gameplay; do echo "$out" | grep -q "^step [0-9]: $s\$" || fail "the track has no step $s: $out"; done
 echo "$out" | grep -q ' \*$' && fail "a step is active before any click: $out"
 
 # a step shows its panels and the bottom row, and the active step moves to it

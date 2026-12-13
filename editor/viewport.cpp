@@ -1,6 +1,10 @@
 // The top view panel (viewport.h): world (x, z) to the panel's pixels is view.c's, the drawing is ImDrawList's, the verbs are interact.h's.
 #include "viewport.h"
 
+extern "C" {
+#include "scenery_ops.h"
+}
+
 #include "imgui.h"
 #include "stretch_colours.h"
 #include "help_marker.h"
@@ -38,6 +42,9 @@ const float BOX_MIN_PX = 4;       // a left drag on no point shorter than this i
 const double END_SNAP_PX = 8;     // the last point dragged this near point 0 lands on it (snap_end)
 const ImU32 PREVIEW_GREY = IM_COL32(200, 200, 200, 230), PREVIEW_TAIL = IM_COL32(150, 150, 150, 140);   // Add curve's preview (draw_curve_preview)
 const ImU32 PREVIEW_RED = IM_COL32(255, 90, 90, 255), PREVIEW_AMBER = IM_COL32(255, 176, 33, 255);
+const float SCENERY_RADIUS = 4;
+const double SCENERY_PICK_PX = 8;
+const ImU32 SCENERY = IM_COL32(90, 200, 90, 255);
 const ImU32 REACH = IM_COL32(80, 220, 200, 150);   // how far a Road profile value reaches (draw_reach)
 const ImU32 BOX_EDGE = IM_COL32(255, 220, 0, 200), BOX_FILL = IM_COL32(255, 220, 0, 32);
 
@@ -179,6 +186,22 @@ void draw_points(const Canvas &c, const App &a)
     }
 }
 
+// the objects beside the road, the chosen one in the selection's colour
+void draw_scenery(const Canvas &c, const App &a)
+{
+    for (int i = 0; a.road_made && i < a.trace.scenery_count; ++i) {
+        double x, z;
+        scenery_position(a.nodes, a.node_count, &a.trace.scenery[i], &x, &z);
+        c.list->AddCircleFilled(to_screen(c, a.view, x, z), SCENERY_RADIUS, a.scenery_sel == i ? SELECTED : SCENERY);
+    }
+}
+
+// whether a click on the plan places an object: the Scenery window is up and "Place by clicking" ticked
+bool placing(const App &a)
+{
+    return a.scenery_place && ImGui::GetFrameCount() - a.scenery_frame <= 1;
+}
+
 // the box being drawn, from its first corner to the mouse
 void draw_box(const Canvas &c)
 {
@@ -274,6 +297,11 @@ void handle_mouse(App *a, const ImVec2 &origin)
     // Option held (the rectangle, not the item's hover: a key press makes the window take the pointer for a keyboard's until it moves)
     if (io.KeyAlt && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax())) {
         panning = true, collapse = dragged = -1, g_box.on = false;
+    } else if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && placing(*a)) {
+        double x, z;
+        view_to_world(&a->view, mx, my, &x, &z);
+        app_scenery_click(a, x, z, SCENERY_PICK_PX / a->view.scale);
+        collapse = dragged = -1, g_box.on = false;
     } else if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
         const int pick = view_pick(&a->view, a->trace.points, a->trace.count, mx, my, INTERACT_PICK_REACH);
         const SelClick how = click_kind(io);
@@ -447,6 +475,7 @@ void viewport_panel(App *a)
             if (a->slope.preview && app_slope_run(a, &run_first, &run_last)) draw_slope_run(c, *a, run_first, run_last);
             draw_road(c, *a, app_colour_classes(a));
             draw_reach(c, a);
+            draw_scenery(c, *a);
             draw_points(c, *a);
             draw_box(c);
             draw_curve_preview(c, a);

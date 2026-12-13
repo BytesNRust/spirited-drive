@@ -19,11 +19,13 @@ void road_reach_hover(App *a, int point, unsigned mask);   // right after an ite
 void road_key_panel(App *a);   // the selected point's road key, each side (Left | Right): the Road profile window's content
 void road_key_window(App *a);   // the Road profile window (PANEL_ROAD_KEY), beside Limits and Problems
 void strip_panel(App *a);   // the Distance strip window (strip_panel.cpp): each road value's stretches along the road, a tab beside Limits
+ImGuiID panels_project_dock(void);
 void limits_panel(App *a);
 void problems_panel(App *a);
 void node_panel(App *a);
 void project_panel(App *a);
 void track_panel(App *a);
+void scenery_panel(App *a, SDL_Renderer *ren);   // the objects beside the road (scenery_panel.cpp)
 void gameplay_panel(App *a);   // the Gameplay step of a track: the card's keys
 void zip_dialog(App *a);     // Deliver > Zip of a kit car: the table of what the zip holds, Write zip and Cancel
 void catalogue_panel(App *a); // Deliver > Catalogue: the licence, description and pictures (catalogue_panel.cpp)
@@ -88,7 +90,7 @@ void changes_panel(App *a);
 void log_panel(App *a);   // the Log panel: Studio's messages and the game's log
 
 // the panels' names, as the dock layout places them
-extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_GAMEPLAY, *const PANEL_ROAD_KEY;
+extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_GAMEPLAY, *const PANEL_ROAD_KEY, *const PANEL_SCENERY;
 extern const char *const PANEL_MODEL, *const PANEL_DRIVE, *const PANEL_LIGHT, *const PANEL_LIGHT_PHOTO, *const PANEL_STRIP;
 extern const char *const PANEL_CAR, *const PANEL_MASKS, *const PANEL_RACE, *const PANEL_PREVIEW, *const PANEL_TWEAK;
 

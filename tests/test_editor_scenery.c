@@ -1,10 +1,14 @@
 /* The objects beside an own track's road (M9): trace.json's "scenery" list, version 7. */
 #include "build.h"
+#include "formats/track_frame.h"
 #include "formats/tri.h"
 #include "formats/zip.h"
 #include "project.h"
+#include "scenery_ops.h"
+#include "app.h"
 #include "test.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -103,6 +107,113 @@ static void test_build(const char *generic)
     release(&t);
 }
 
+/* a straight of nodes 5 m apart, from (0, 0) on the given 14-bit heading */
+static void straight(TrackGenNode *n, int count, int heading)
+{
+    TrackFrame frame;
+    track_frame_make(heading, 0, 0, &frame);
+    memset(n, 0, sizeof *n * (size_t)count);
+    for (int i = 0; i < count; ++i) {
+        const int32_t local[3] = { 0, 0, i * 5 * 65536 };
+        track_frame_to_world(&frame, local, n[i].position);
+        n[i].heading = heading;
+    }
+}
+
+/* a point of the plan is a node and a side of it, and back; right of the road is the game's right on any heading; a copy stands a little further on */
+static void test_ops(void)
+{
+    static TrackGenNode nodes[40];
+    for (int heading = 0; heading < 0x4000; heading += 0x0b00) {
+        straight(nodes, 40, heading);
+        TrackFrame frame;
+        track_frame_make(heading, 0, 0, &frame);
+        const int32_t local[3] = { 8 * 65536, 0, 50 * 65536 };   /* 8 m right of node 10 */
+        int32_t world[3];
+        track_frame_to_world(&frame, local, world);
+        int node = -1;
+        double side = 0;
+        CHECK(scenery_place_at(nodes, 40, world[0] / 65536.0, world[2] / 65536.0, &node, &side));
+        CHECK_EQ_INT(node, 10);
+        CHECK(fabs(side - 8) < 0.05);
+        const TrackSceneryItem item = { 10, 8, 0, 0, 0 };
+        double x = 0, z = 0;
+        scenery_position(nodes, 40, &item, &x, &z);
+        CHECK(fabs(x - world[0] / 65536.0) < 0.05 && fabs(z - world[2] / 65536.0) < 0.05);
+    }
+    straight(nodes, 40, 0);
+    int node = 0;
+    double side = 0;
+    CHECK(scenery_place_at(nodes, 40, -12.3, 50, &node, &side) && side == -12.5);   /* to the half metre */
+    CHECK(!scenery_place_at(nodes, 40, 150, 50, &node, &side));                    /* too far from the road */
+    CHECK(!scenery_place_at(nodes, 0, 0, 0, &node, &side));
+
+    Trace t;
+    memset(&t, 0, sizeof t);
+    const TrackSceneryItem a = { 3, 8, 0, 0, 1 }, b = { 39, -6, 1, 90, 2 };
+    CHECK(scenery_add(&t, &a) && scenery_add(&t, &b) && t.scenery_count == 2);
+    CHECK_EQ_INT(scenery_copy(&t, 0, 40), 2);   /* after the rest, a few nodes on */
+    CHECK(t.scenery_count == 3 && t.scenery[2].node > 3 && t.scenery[2].side_m == 8 && t.scenery[2].picture == 1);
+    const int last = scenery_copy(&t, 1, 40);   /* at the road's end the copy stays on the road */
+    CHECK(last == 3 && t.scenery[3].node == 39);
+    scenery_remove(&t, 0);
+    CHECK(t.scenery_count == 3 && t.scenery[0].node == 39);
+    scenery_remove(&t, 7);
+    CHECK_EQ_INT(t.scenery_count, 3);
+    while (t.scenery_count < 1000 && scenery_add(&t, &a)) {}
+    CHECK(!scenery_add(&t, &a) && scenery_copy(&t, 0, 40) < 0 && t.scenery_count == 1000);
+    release(&t);
+}
+
+/* the window's path: a click on the plan places an object, a click on it takes it again, undo takes it back, save and Build put it in the piece */
+static void test_app(const char *generic)
+{
+    char why[512] = "", zip[1024] = "";
+    remove("scenery-app/trace.json");   /* an earlier run's objects */
+    CHECK(project_create("scenery-app", "scenery-app", generic, why, sizeof why));
+    App *a = calloc(1, sizeof *a);
+    CHECK(a != NULL && app_open(a, "scenery-app", "./tnfs", "", generic));
+    if (a == NULL) return;
+    app_recompute(a);
+    CHECK(a->node_count > 100);
+    CHECK_EQ_INT(app_scenery_pictures(a), 6);
+    a->scenery_picture = 4;
+    const double x = a->nodes[20].position[0] / 65536.0, z = a->nodes[20].position[2] / 65536.0;
+    CHECK(app_scenery_click(a, x + 9, z, 3));
+    CHECK(a->trace.scenery_count == 1 && a->scenery_sel == 0);
+    if (a->trace.scenery_count == 1) CHECK(a->trace.scenery[0].node == 20 && a->trace.scenery[0].side_m == 9 && a->trace.scenery[0].picture == 4);
+    app_track_commit(a);
+    a->scenery_sel = -1;
+    CHECK(app_scenery_click(a, x + 10, z, 3));   /* near it: taken, not another one */
+    CHECK(a->trace.scenery_count == 1 && a->scenery_sel == 0);
+    CHECK(app_scenery_copy(a, 0));
+    app_track_commit(a);
+    CHECK(a->trace.scenery_count == 2 && a->scenery_sel == 1);
+    CHECK(app_undo(a) && a->trace.scenery_count == 1);
+    CHECK(app_redo(a) && a->trace.scenery_count == 2);
+    app_scenery_remove(a, 0);
+    CHECK(a->trace.scenery_count == 1 && a->scenery_sel == -1);
+
+    char note[APP_MSG];
+    CHECK(!app_scenery_note(a, note, sizeof note));
+    a->trace.scenery[0].node = a->node_count + 5;
+    CHECK(app_scenery_note(a, note, sizeof note) && strstr(note, "road") != NULL);
+    a->trace.scenery[0].node = 24;
+    a->trace.scenery[0].picture = 40;
+    CHECK(app_scenery_note(a, note, sizeof note) && strstr(note, "picture") != NULL);
+    a->trace.scenery[0].picture = 4;
+
+    CHECK(app_save(a));
+    Project p;
+    Trace t;
+    CHECK(project_open("scenery-app", &p, &t, why, sizeof why));
+    CHECK(t.scenery_count == 1);
+    CHECK(build_project("scenery-app", &p, &t, zip, sizeof zip, why, sizeof why));
+    release(&t);
+    app_free(a);
+    free(a);
+}
+
 int main(int argc, char **argv)
 {
     char why[256] = "";
@@ -151,7 +262,8 @@ int main(int argc, char **argv)
     open_fails("{\"node\": 2}", "picture");
     open_fails("{\"node\": 2, \"picture\": 64}", "picture");
     open_fails("{\"node\": 2, \"picture\": 0, \"side_m\": 101}", "side_m");
-    if (argc > 1) test_build(argv[1]);
+    test_ops();
+    if (argc > 1) test_build(argv[1]), test_app(argv[1]);
     else CHECK(0);
     return TEST_REPORT();
 }

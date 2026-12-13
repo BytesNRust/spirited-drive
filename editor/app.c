@@ -1,4 +1,5 @@
 #include "app.h"
+#include "track_tex.h"
 #include "edit_seq.h"
 #include "track_kit_project.h"
 
@@ -304,6 +305,7 @@ void app_free(App *a)
     car_edit_free(&a->edit);
     mask_edit_free(&a->mask.me);
     track_undo_free(&a->track_undo);
+    track_tex_close(a->scenery_art);
     sel_free(&a->sel);
     free(a->rotate_from);
     a->rotate_from = NULL, a->rotate_from_count = 0;

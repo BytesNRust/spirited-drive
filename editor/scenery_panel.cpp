@@ -1,0 +1,192 @@
+// The Scenery window (M9): the objects beside an own track's road. "Place by clicking" makes a click on the plan place one; the list and the chosen
+// object's values below it.
+#include "panels.h"
+#include "help_marker.h"
+#include "ui_probe.h"
+
+extern "C" {
+#include "formats/tri.h"
+#include "track_tex.h"
+}
+
+#include "imgui.h"
+
+#include <float.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+namespace {
+
+struct Thumb {
+    SDL_Texture *tex;
+    int w, h;   // the picture's pixels
+    bool tried;
+};
+Thumb g_thumb[TRACK_SCENERY_PICTURES_MAX];
+char g_thumbs_of[APP_PATH];   // the art they are of
+
+void thumbs_of(const App *a)
+{
+    if (strcmp(g_thumbs_of, a->scenery_art_path) == 0) return;
+    for (Thumb &t : g_thumb) {
+        SDL_DestroyTexture(t.tex);
+        t = Thumb{};
+    }
+    snprintf(g_thumbs_of, sizeof g_thumbs_of, "%s", a->scenery_art_path);
+}
+
+const Thumb &thumb(SDL_Renderer *ren, const TrackTexSet *art, int picture)
+{
+    Thumb &t = g_thumb[picture];
+    if (t.tried || art == nullptr) return t;
+    t.tried = true;
+    char name[TRACK_TEX_NAME];
+    snprintf(name, sizeof name, "scenery_%02d", picture);
+    uint8_t *rgba = nullptr;
+    int w = 0, h = 0;
+    if (!track_tex_rgba(art, name, &w, &h, &rgba)) return t;
+    t.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
+    if (t.tex != nullptr) {
+        SDL_UpdateTexture(t.tex, nullptr, rgba, w * 4);
+        SDL_SetTextureScaleMode(t.tex, SDL_SCALEMODE_NEAREST);
+        t.w = w, t.h = h;
+    }
+    free(rgba);
+    return t;
+}
+
+// a picture at `height` points, its size in the world as the tip
+void image(const Thumb &t, float height)
+{
+    if (t.tex == nullptr) {
+        ImGui::Dummy(ImVec2(height, height));
+        return;
+    }
+    ImGui::Image(reinterpret_cast<ImTextureID>(t.tex), ImVec2(height * (float)t.w / (float)t.h, height));
+    ImGui::SetItemTooltip("%.1f m wide, %.1f m tall", (double)t.w / TRACK_SCENERY_PX_PER_M, (double)t.h / TRACK_SCENERY_PX_PER_M);
+}
+
+// the picture's number and its miniature, as a combo; true when another was chosen
+bool picture_combo(SDL_Renderer *ren, App *a, const char *id, int *picture)
+{
+    const int count = app_scenery_pictures(a);
+    char label[24];
+    snprintf(label, sizeof label, "%d", *picture + 1);
+    bool changed = false;
+    if (ImGui::BeginCombo(id, label)) {
+        for (int i = 0; i < count && i < TRACK_SCENERY_PICTURES_MAX; ++i) {
+            ImGui::PushID(i);
+            snprintf(label, sizeof label, "%d", i + 1);
+            const float row = 2 * ImGui::GetTextLineHeight();
+            if (ImGui::Selectable(label, i == *picture, 0, ImVec2(0, row))) *picture = i, changed = true;
+            ImGui::SameLine(3 * ImGui::GetFontSize());
+            image(thumb(ren, app_scenery_art(a), i), row);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    return changed;
+}
+
+void list(App *a)
+{
+    const float row = ImGui::GetTextLineHeightWithSpacing();
+    if (!ImGui::BeginTable("##objects", 4, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV, ImVec2(0, 7 * row))) return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("Object");
+    ImGui::TableSetupColumn("Picture");
+    ImGui::TableSetupColumn("Point");
+    ImGui::TableSetupColumn("Side m");
+    ImGui::TableHeadersRow();
+    ImGuiListClipper clip;
+    clip.Begin(a->trace.scenery_count);
+    while (clip.Step()) {
+        for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
+            const TrackSceneryItem &it = a->trace.scenery[i];
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            char label[24];
+            snprintf(label, sizeof label, "%d", i + 1);
+            if (ImGui::Selectable(label, a->scenery_sel == i, ImGuiSelectableFlags_SpanAllColumns)) a->scenery_sel = i;
+            if (i == 0) ui_probe("scenery_row0");
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", it.picture + 1);
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", it.node);
+            ImGui::TableNextColumn();
+            ImGui::Text("%+.1f", it.side_m);
+        }
+    }
+    ImGui::EndTable();
+}
+
+bool number(const char *label, const char *probe, double *value, double most, double step)
+{
+    ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
+    const bool changed = ImGui::InputDouble(label, value, step, 0, "%.1f");
+    ui_probe(probe);
+    if (*value > most) *value = most;
+    if (*value < -most) *value = -most;
+    return changed;
+}
+
+void chosen(App *a, SDL_Renderer *ren)
+{
+    TrackSceneryItem &it = a->trace.scenery[a->scenery_sel];
+    bool changed = false;
+    ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
+    changed |= picture_combo(ren, a, "Picture", &it.picture);
+    ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
+    if (ImGui::InputInt("Point", &it.node, 1, 10)) {
+        changed = true;
+        if (it.node >= a->node_count) it.node = a->node_count - 1;
+        if (it.node < 0) it.node = 0;
+    }
+    ui_probe("scenery_node");
+    changed |= number("Side m", "scenery_side", &it.side_m, TRACK_SCENERY_SIDE_MAX_M, 0.5);
+    changed |= number("Height m", "scenery_height", &it.height_m, TRACK_SCENERY_HEIGHT_MAX_M, 0.5);
+    changed |= number("Turn", "scenery_turn", &it.turn_deg, 360, 15);
+    if (changed) a->dirty = 1;
+    const int i = a->scenery_sel;
+    if (ImGui::Button("Copy")) app_scenery_copy(a, i);
+    ui_probe("scenery_copy");
+    ImGui::SameLine();
+    if (ImGui::Button("Remove")) app_scenery_remove(a, i);
+    ui_probe("scenery_remove");
+}
+
+}   // namespace
+
+void scenery_panel(App *a, SDL_Renderer *ren)
+{
+    if (panels_project_dock() != 0) ImGui::SetNextWindowDockID(panels_project_dock(), ImGuiCond_FirstUseEver);   // a layout kept from before it: a tab beside Project
+    if (ImGui::Begin(PANEL_SCENERY, nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
+        a->scenery_frame = ImGui::GetFrameCount();
+        const int pictures = app_scenery_pictures(a);
+        thumbs_of(a);
+        if (a->scenery_sel >= a->trace.scenery_count) a->scenery_sel = -1;
+        if (a->scenery_picture >= pictures) a->scenery_picture = 0;
+        if (pictures == 0) {
+            ImGui::TextWrapped("The track's art has no scenery pictures.");
+        } else {
+            bool place = a->scenery_place != 0;
+            if (ImGui::Checkbox("Place by clicking", &place)) a->scenery_place = place;
+            ui_probe("scenery_place");
+            ImGui::SameLine();
+            help_marker("A click on the plan places the picture below at the nearest road point, as far to the side as you click. A click on an object chooses it. Side m is from the middle of the road, + to the right.");
+            ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
+            picture_combo(ren, a, "##new", &a->scenery_picture);
+            ui_probe("scenery_picture");
+            ImGui::SameLine();
+            image(thumb(ren, app_scenery_art(a), a->scenery_picture), 2 * ImGui::GetTextLineHeight());
+        }
+        ImGui::Text("%d / %d objects", a->trace.scenery_count, (int)TRI_SCENERY_MAX);
+        if (a->trace.scenery_count > 0) list(a);
+        if (a->scenery_sel >= 0 && a->scenery_sel < a->trace.scenery_count) {
+            ImGui::Separator();
+            chosen(a, ren);
+        }
+    }
+    ImGui::End();
+}
