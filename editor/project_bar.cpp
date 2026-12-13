@@ -57,7 +57,7 @@ void tweak_items(App *a)
 }
 
 // what the open project's check says now: a track's problems are live; for a car or a track tweak, the findings of its last check plus one when its tweak's check failed; -1 when nothing was checked yet
-int problem_total(const App *a, int *red)
+int problem_total(App *a, int *red)
 {
     *red = 0;
     if (a->kind == APP_KIND_TRACK) return track_problem_total(a, red);

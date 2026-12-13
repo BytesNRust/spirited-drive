@@ -4,6 +4,7 @@
 #include "scenery_ops.h"
 #include "track_tex.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -85,4 +86,25 @@ int app_scenery_note(App *a, char *out, size_t cap)
         if (it->picture >= pictures) return snprintf(out, cap, "object %d: the track's art has no scenery picture %d", i + 1, it->picture + 1), 1;
     }
     return 0;
+}
+
+int app_scenery_road_note(const App *a, char *out, size_t cap)
+{
+    if (!a->road_made) return 0;
+    int first = -1, on = 0;
+    double half_m = 0;
+    for (int i = 0; i < a->trace.scenery_count; ++i) {
+        const TrackSceneryItem *it = &a->trace.scenery[i];
+        if (it->node >= a->node_count) continue;   /* app_scenery_note says it */
+        const TrackGenNode *n = &a->nodes[it->node];
+        const double width = it->side_m > 0 && n->width_r > 0 ? n->width_r : n->width;   /* a lane stretch's halves differ */
+        if (fabs(it->side_m) >= width / (2 * TRACE_WIDTH_PER_METRE)) continue;
+        if (first < 0) first = i, half_m = width / (2 * TRACE_WIDTH_PER_METRE);
+        ++on;
+    }
+    if (on == 0) return 0;
+    char more[32] = "";
+    if (on > 1) snprintf(more, sizeof more, " (and %d more)", on - 1);
+    snprintf(out, cap, "object %d stands on the road%s: the road reaches %.1f m to that side", first + 1, more, half_m);
+    return 1;
 }

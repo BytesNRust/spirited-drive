@@ -93,7 +93,7 @@ void app_begin(App *a, const char *game, const char *user, const char *generic_a
 }
 
 // what a track's Problems panel shows (panels.cpp): Build's refusal, a stage too short and the red rows are red; the other rows and notes amber
-int track_problem_total(const App *a, int *red)
+int track_problem_total(App *a, int *red)
 {
     const int lines = (app_road_refusal(a) != NULL) + a->stage_short;
     char note[APP_MSG];
@@ -101,9 +101,11 @@ int track_problem_total(const App *a, int *red)
     notes += app_tarmac_art_note(a, note, sizeof note) != 0;
     notes += app_lane_width_note(a, note, sizeof note) != 0;
     notes += app_barrier_custom_note(a, note, sizeof note) != 0;
-    *red = lines;
+    notes += app_scenery_road_note(a, note, sizeof note) != 0;
+    const int refused = app_scenery_note(a, note, sizeof note) != 0;   /* an object Build refuses */
+    *red = lines + refused;
     for (int i = 0; i < a->problem_count; ++i) *red += a->problems[i].red;
-    return a->problem_count + lines + notes;
+    return a->problem_count + lines + notes + refused;
 }
 
 void app_keep_built_zip(App *a, const char *id)
@@ -113,7 +115,7 @@ void app_keep_built_zip(App *a, const char *id)
 }
 
 /* a track's check is live: what it shows is recorded when the track is opened or saved (library.h reads it: Valid) */
-static void record_track_check(const App *a)
+static void record_track_check(App *a)
 {
     int red = 0;
     if (a->kind == APP_KIND_TRACK) library_check_save(a->dir, track_problem_total(a, &red), (long)time(NULL));

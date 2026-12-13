@@ -206,6 +206,25 @@ static void test_app(const char *generic)
     CHECK(app_scenery_note(a, note, sizeof note) && strstr(note, "picture") != NULL);
     a->trace.scenery[0].picture = 4;
 
+    /* an object on the road itself (the road is 10 m: 5 to each side) is warned about, Build takes it; the Check button counts both */
+    int red = 0;
+    a->trace.scenery[0].side_m = 9;
+    CHECK(!app_scenery_road_note(a, note, sizeof note));
+    CHECK_EQ_INT(track_problem_total(a, &red), 0);
+    a->trace.scenery[0].side_m = -2;
+    CHECK(app_scenery_road_note(a, note, sizeof note) && strstr(note, "object 1") != NULL && strstr(note, "on the road") != NULL);
+    CHECK(strstr(note, "more") == NULL);
+    CHECK_EQ_INT(track_problem_total(a, &red), 1);
+    CHECK_EQ_INT(red, 0);
+    CHECK(app_scenery_copy(a, 0));
+    CHECK(app_scenery_road_note(a, note, sizeof note) && strstr(note, "1 more") != NULL);
+    app_scenery_remove(a, 1);
+    a->trace.scenery[0].side_m = 9;
+    a->trace.scenery[0].picture = 40;
+    CHECK_EQ_INT(track_problem_total(a, &red), 1);
+    CHECK_EQ_INT(red, 1);   /* Build refuses it */
+    a->trace.scenery[0].picture = 4;
+
     CHECK(app_save(a));
     Project p;
     Trace t;
