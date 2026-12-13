@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Makes data/empty_car/, the car kit that New > Car copies: a box with wheels, plain textures and numbers of our own, no byte of the CD.
+"""Makes editor/art/empty_car/, the car kit that New > Car copies: a box with wheels, plain textures and numbers of our own, no byte of the CD.
 
     gen_empty_car.py TNFS_STUDIO OUT_DIR
 

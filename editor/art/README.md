@@ -39,3 +39,9 @@ for the pictures alone has no dark yellow, so the yellow centre line went green 
 
 tests/test_generic_art_shades.c checks this FAM. A project's copy of an older GENERIC.FAM is replaced when it is byte for byte one Studio carried before
 (editor/project.c PROJECT_OLD_ARTS: add the SHA-256 of the file you retire there).
+
+## The empty car
+
+`empty_car/` is the car kit New > Car copies: a box on wheels, its textures and figures our own (`tools/gen_empty_car.py TNFS_STUDIO editor/art/empty_car`), no byte
+of the CD. It ships with Studio as GENERIC.FAM does (beside the program in a build tree, `Contents/Resources/empty_car` in the app), so it does not depend on the
+game's data folder.

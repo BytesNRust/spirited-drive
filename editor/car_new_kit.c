@@ -90,7 +90,7 @@ static int run_car_new(const char *cd, const char *port, const char *template_wo
     return refuse(why, cap, "car new", err.message);
 }
 
-/* the empty car: <port>/empty_car as it is, its card under the new id, name and stem */
+/* the empty car: <port>/empty_car (port: the folder art_empty_car_find() names) as it is, its card under the new id, name and stem */
 static int copy_empty(const char *port, const char *name, const char *id, const char *stem, const char *out, char *why, size_t cap)
 {
     char from[PATH], card[PATH];
@@ -100,7 +100,7 @@ static int copy_empty(const char *port, const char *name, const char *id, const 
     FileSet set = { 0 };
     int ok = port[0] != '\0' && fsio_exists(from) && fsio_read_tree(from, &set, &err) && fsio_write_tree(out, &set, 0, &err);
     fileset_free(&set);
-    if (!ok) return refuse(why, cap, "the empty car (data/empty_car) is not found in the game's data folder", err.message);
+    if (!ok) return refuse(why, cap, "the empty car is not found beside Studio: install Studio again", err.message);
     const char *const set_keys[][2] = { { "id", id }, { "name", name[0] != '\0' ? name : id }, { "stem", stem }, { "short_name", stem } };
     for (size_t k = 0; ok && k < sizeof set_keys / sizeof *set_keys; ++k) {
         size_t size = 0, len = 0;

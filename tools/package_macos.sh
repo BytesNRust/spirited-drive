@@ -119,6 +119,9 @@ pack_app() {
     if [ "$exe" = tnfs-track-editor ]; then   # the generic art a new project copies (editor/art/README.md): without it Studio's first build is refused
         [ -f "$SRC_DIR/editor/art/GENERIC.FAM" ] || { echo "editor/art/GENERIC.FAM is missing: Studio would ship without its generic art" >&2; exit 1; }
         cp "$SRC_DIR/editor/art/GENERIC.FAM" "$app/Contents/Resources/GENERIC.FAM"
+        # New > Car's empty car (editor/art/empty_car): only the files git tracks, as for data/
+        [ -f "$SRC_DIR/editor/art/empty_car/mod.ini" ] || { echo "editor/art/empty_car is missing: Studio's New > Car would not work" >&2; exit 1; }
+        (cd "$SRC_DIR/editor/art" && git ls-files -z -- empty_car | cpio -0 -pdm --quiet "$app/Contents/Resources")
         # Convert PSD (Masks window) runs these two scripts with the Mac's python3 (psd-tools and Pillow are the user's: the button says so)
         mkdir -p "$app/Contents/Resources/tools"
         for script in car_mask_from_psd.py dash_mask_from_psd.py; do

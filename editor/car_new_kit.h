@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 
-#define CAR_NEW_EMPTY "empty"   /* the template word of the empty car: data/empty_car (tools/gen_empty_car.py), no CD needed */
+#define CAR_NEW_EMPTY "empty"   /* the template word of the empty car: editor/art/empty_car (tools/gen_empty_car.py), shipped with Studio, no CD needed */
 
 /* The stem for car `id`: its letters and digits in upper case (up to 8), an X in front when that is a car of the game's or empty, and two digits when another kit in
  * `cars_dir` (the workspace's cars/) already has it. 1, or 0 when no stem is free. */
