@@ -1584,6 +1584,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_idle COMMAND test_editor_idle)
         add_test(NAME editor_status_log COMMAND test_editor_status_log)
         add_test(NAME editor_project_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_project_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the project bar under the menu bar: Undo and Redo with their reasons, the Deliver menu
+    add_test(NAME editor_limits_text COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_limits_text.sh $<TARGET_FILE:tnfs-track-editor>)   # the Limits panel's warnings wrap inside it
     add_test(NAME editor_gameplay_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_gameplay_step.sh $<TARGET_FILE:tnfs-track-editor>)   # the Gameplay step: its keys reach project.ini and the piece
     add_test(NAME editor_project_steps COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_project_steps.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the project bar under the menu bar: Undo and Redo with their reasons, the Deliver menu
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
