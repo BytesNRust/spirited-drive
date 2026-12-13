@@ -103,6 +103,13 @@ static void check_manifest(void)
     }
 }
 
+/* every track of the inventory is made over a CD track: a row without one cannot be imported */
+static void check_manifest_bases(void)
+{
+    for (int i = 0; i < AW6_MANIFEST_COUNT; ++i)
+        CHECK(AW6_MANIFEST[i].base[0] != '\0', "row %d (%s): no CD track", i, AW6_MANIFEST[i].title);
+}
+
 int main(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -110,6 +117,7 @@ int main(void)
     if (mkdtemp(g_root) == NULL) return fprintf(stderr, "no scratch folder\n"), 1;
     check_tree();
     check_manifest();
+    check_manifest_bases();
     if (g_fail == 0) printf("ok\n");
     return g_fail != 0;
 }

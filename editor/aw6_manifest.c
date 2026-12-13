@@ -94,7 +94,7 @@ const Aw6Known AW6_MANIFEST[] = {
     { "b233c7924df169033dd566269a8a54613d12b6634dcd206f469988c95e17c1dc", "Thunder Road", "", "CY1" },
     { "b2dfbbebbc6b326f5a1676182e6ce412a1595ed0dbb164448f9d0e7c55d67045", "Coaster (replaces City segment 1)", "Squeege", "CY1" },
     { "b56d0a1254fe1ddd865d24f76e2ae99208587994945830ff0d57e7d4a372e2f8", "", "", "AL2" },
-    { "b6f4ccafec958b768b33b47c791f5b2ac9f7c2b1ca250c5e70049f741a5a853b", "Fun City 2", "", "" },
+    { "b6f4ccafec958b768b33b47c791f5b2ac9f7c2b1ca250c5e70049f741a5a853b", "Fun City 2", "", "CY2" },
     { "b81b88ae113910807471b0cb68c620c62401860b877103d92c6efa7e5749dc72", "", "", "TR1" },
     { "b8a7b36bf6fe8b18c46d1ebd1adb0e42524fc060286588aafbea7354ea99b48f", "", "", "AL1" },
     { "ba0520e475b1c579c1e168d1fd833316ee88302f1e64c586dfd57e6f6a477346", "Fun Vegas", "", "TR4" },
