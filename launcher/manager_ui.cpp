@@ -220,6 +220,10 @@ void page(Manager *m)
         editions_page(m->model);
     } else if (m->page == PAGE_SETTINGS) {
         path_line("Player folder: ", m->player_folder);
+        ImGui::BeginDisabled(m->player_folder[0] == '\0');
+        if (ImGui::Button("Open player folder")) m->folder_asked = 1;
+        ui_probe("open_folder");
+        ImGui::EndDisabled();
         path_line("Game: ", m->game);
         choose_game_button(m, "settings_choose_game");
     } else if (m->page == PAGE_INSTALLED) {
