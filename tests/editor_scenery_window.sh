@@ -77,4 +77,33 @@ n = sum(1 for row in pic._rows for x in range(0, len(row), 3) if row[x:x + 3] ==
 print("pixels of the object's dot:", n)
 sys.exit(0 if n >= 20 else 1)
 PY
+# the list and the chosen object's Picture box show the picture itself: each place has something drawn in it, and another picture draws something else there
+for pic in 0 4; do
+    python3 -I -c 'import json, sys; t = json.load(open(sys.argv[1])); t["scenery"][0]["picture"] = int(sys.argv[2]); json.dump(t, open(sys.argv[1], "w"))' "$work/p/trace.json" "$pic"
+    "$editor" "$work/p" --user "$work/u" --window 1280x800 --frames 90 --steps "$step,ui-click:scenery_row0,layout-settled:30,ui-rect:scenery_list_picture,ui-rect:scenery_chosen_picture" --shot "$work/pic$pic.png" >"$work/pic$pic.log" 2>&1 || fail "picture $pic: $(cat "$work/pic$pic.log")"
+done
+python3 -I - "$(dirname "$0")/../tools" "$work" <<'PY' || fail "the object's picture is not shown in the list and in the Picture box"
+import sys
+sys.path.insert(0, sys.argv[1])
+from rgb_image import Image
+
+def crop(pic, name):
+    log = open(f"{sys.argv[2]}/pic{pic}.log").read()
+    line = next(l for l in log.splitlines() if l.startswith(f"ui rect: {name} "))
+    x, y, w, h = map(int, line.split()[3:7])
+    rows = Image.open(f"{sys.argv[2]}/pic{pic}.png").convert("RGB")._rows
+    return [bytes(row[x * 3:(x + w) * 3]) for row in rows[y:y + h]]
+
+bad = 0
+for name in ("scenery_list_picture", "scenery_chosen_picture"):
+    a, b = crop(0, name), crop(4, name)
+    for c in (a, b):
+        if len({r[i:i + 3] for r in c for i in range(0, len(r), 3)}) < 2:
+            print(name, "is empty")
+            bad = 1
+    if a == b:
+        print(name, "is the same for two pictures")
+        bad = 1
+sys.exit(bad)
+PY
 exit "$failures"

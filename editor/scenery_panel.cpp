@@ -89,7 +89,7 @@ bool picture_combo(SDL_Renderer *ren, App *a, const char *id, int *picture)
     return changed;
 }
 
-void list(App *a)
+void list(App *a, SDL_Renderer *ren)
 {
     const float row = ImGui::GetTextLineHeightWithSpacing();
     if (!ImGui::BeginTable("##objects", 4, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV, ImVec2(0, 7 * row))) return;
@@ -112,6 +112,9 @@ void list(App *a)
             if (i == 0) ui_probe("scenery_row0");
             ImGui::TableNextColumn();
             ImGui::Text("%d", it.picture + 1);
+            ImGui::SameLine();
+            image(thumb(ren, app_scenery_art(a), it.picture), ImGui::GetTextLineHeight());
+            if (i == 0) ui_probe("scenery_list_picture");
             ImGui::TableNextColumn();
             ImGui::Text("%d", it.node);
             ImGui::TableNextColumn();
@@ -137,6 +140,8 @@ void chosen(App *a, SDL_Renderer *ren)
     bool changed = false;
     ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
     changed |= picture_combo(ren, a, "Picture", &it.picture);
+    image(thumb(ren, app_scenery_art(a), it.picture), 3 * ImGui::GetTextLineHeight());
+    ui_probe("scenery_chosen_picture");
     ImGui::SetNextItemWidth(-7 * ImGui::GetFontSize());
     if (ImGui::InputInt("Point", &it.node, 1, 10)) {
         changed = true;
@@ -182,7 +187,7 @@ void scenery_panel(App *a, SDL_Renderer *ren)
             image(thumb(ren, app_scenery_art(a), a->scenery_picture), 2 * ImGui::GetTextLineHeight());
         }
         ImGui::Text("%d / %d objects", a->trace.scenery_count, (int)TRI_SCENERY_MAX);
-        if (a->trace.scenery_count > 0) list(a);
+        if (a->trace.scenery_count > 0) list(a, ren);
         if (a->scenery_sel >= 0 && a->scenery_sel < a->trace.scenery_count) {
             ImGui::Separator();
             chosen(a, ren);
