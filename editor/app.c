@@ -763,6 +763,10 @@ static int app_save_inner(App *a)
         return 1;
     }
     if (!track_open(a)) return 0;
+    if (a->project.name[strspn(a->project.name, " ")] == '\0') {   /* before anything is written: project.ini takes no empty name */
+        set_status(a, "the track needs a name: type one in the Name box on the Card step");
+        return 0;
+    }
     if (!project_save_trace(a->dir, &a->trace, why, sizeof why)) {
         set_status(a, why);
         return 0;
@@ -778,6 +782,19 @@ static int app_save_inner(App *a)
                  { "laps", a->project.laps, a->saved_project.laps } };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         if (strcmp(keys[i].now, keys[i].was) != 0 && !project_set_key(a->dir, keys[i].key, keys[i].now, why, sizeof why)) {
+            set_status(a, why);
+            return 0;
+        }
+    if (strcmp(a->project.name, a->saved_project.name) != 0 && !project_set_name(a->dir, a->project.name, why, sizeof why)) {
+        set_status(a, why);
+        return 0;
+    }
+    const struct {
+        const char *key, *now, *was;
+    } texts[] = { { "author", a->project.author, a->saved_project.author }, { "licence", a->project.licence, a->saved_project.licence },
+                  { "description", a->project.description, a->saved_project.description } };
+    for (size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i)
+        if (strcmp(texts[i].now, texts[i].was) != 0 && !project_set_text(a->dir, texts[i].key, texts[i].now, why, sizeof why)) {
             set_status(a, why);
             return 0;
         }

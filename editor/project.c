@@ -947,6 +947,15 @@ int project_set_key(const char *dir, const char *key, const char *value, char *w
     return gameplay_ok(key, value, why, why_cap) && set_line(dir, key, value, why, why_cap);
 }
 
+int project_set_text(const char *dir, const char *key, const char *value, char *why, size_t why_cap)
+{
+    if ((strcmp(key, "author") != 0 && strcmp(key, "licence") != 0 && strcmp(key, "description") != 0) || strpbrk(value, "\r\n") != NULL) {
+        snprintf(why, why_cap, "project.ini: %s must be one line of text", key);
+        return 0;
+    }
+    return set_line(dir, key, value, why, why_cap);
+}
+
 int project_set_name(const char *dir, const char *name, char *why, size_t why_cap)
 {
     if (name == NULL || name[0] == '\0' || strpbrk(name, "\r\n") != NULL) {

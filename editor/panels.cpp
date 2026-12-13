@@ -18,6 +18,7 @@ extern "C" {
 #include "app_points.h"
 #include "app_select.h"
 #include "point_ops.h"
+#include "formats/mod_ini.h"
 #include "formats/track_gen.h"
 #include "interact.h"
 #include "shortcut_keys.h"
@@ -635,6 +636,40 @@ void gameplay_panel(App *a)
     ImGui::End();
 }
 
+// mod.ini's name= is printable ASCII: nothing else gets into the box
+static int plain_text_only(ImGuiInputTextCallbackData *data)
+{
+    return data->EventChar < 0x20 || data->EventChar > 0x7e;
+}
+
+// the card of an own track (mod.ini's name, author, description and licence), saved with project.ini and written into the piece by Zip
+static void card_fields(App *a)
+{
+    Project *p = &a->project;
+    gameplay_label("Name", "card_name_help", "The name players see in the menus: plain letters, digits and signs (no accents).");
+    ImGui::InputText("##card_name", p->name, MOD_INI_NAME_MAX + 1, ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_CallbackCharFilter, plain_text_only);
+    ui_probe("card_name");
+    gameplay_label("Author", "card_author_help", "Your name or nickname, shown with the track.");
+    ImGui::InputText("##card_author", p->author, MOD_INI_AUTHOR_MAX + 1);
+    ui_probe("card_author");
+    gameplay_label("Description", "card_description_help", "A line or two about the track, shown with it in the catalogue.");
+    ImGui::InputText("##card_description", p->description, sizeof p->description);
+    ui_probe("card_description");
+    gameplay_label("Licence", "card_licence_help", "What others may do with your track. Left out, the card says nothing; sending to the catalogue asks for one.");
+    const bool open = ImGui::BeginCombo("##card_licence", p->licence[0] != '\0' ? p->licence : "Not given");
+    ui_probe("card_licence");
+    if (!open) return;
+    if (ImGui::Selectable("Not given", p->licence[0] == '\0')) p->licence[0] = '\0';
+    ui_probe("card_lic_none");
+    for (int i = 0; mod_ini_licence(i) != nullptr; ++i) {
+        char probe[24];
+        snprintf(probe, sizeof probe, "card_lic_%d", i);
+        if (ImGui::Selectable(mod_ini_licence(i), strcmp(p->licence, mod_ini_licence(i)) == 0)) snprintf(p->licence, sizeof p->licence, "%s", mod_ini_licence(i));
+        ui_probe(probe);
+    }
+    ImGui::EndCombo();
+}
+
 void project_panel(App *a)
 {
     const bool open = ImGui::Begin(PANEL_PROJECT);
@@ -646,6 +681,8 @@ void project_panel(App *a)
         project_line_keep(line);
         path_line("art ", a->project.art, false);
         path_line("", a->dir, false);
+        ImGui::Separator();
+        card_fields(a);
         ImGui::Separator();
         char save[32], save_keys[16];
         shortcut_label(save_keys, sizeof save_keys, SHORTCUT_MAC, "S");

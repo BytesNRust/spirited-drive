@@ -46,7 +46,7 @@ static int snap_take(TrackSnap *to, const Project *project, const Trace *trace)
 static int project_same(const Project *a, const Project *b)
 {
     return strcmp(a->id, b->id) == 0 && strcmp(a->name, b->name) == 0 && strcmp(a->author, b->author) == 0 && strcmp(a->stem, b->stem) == 0
-           && strcmp(a->art, b->art) == 0 && strcmp(a->edge, b->edge) == 0
+           && strcmp(a->licence, b->licence) == 0 && strcmp(a->description, b->description) == 0 && strcmp(a->art, b->art) == 0 && strcmp(a->edge, b->edge) == 0
            && strcmp(a->road, b->road) == 0 && strcmp(a->traits_from, b->traits_from) == 0 && strcmp(a->times, b->times) == 0 && strcmp(a->length, b->length) == 0
            && strcmp(a->laps, b->laps) == 0;
 }

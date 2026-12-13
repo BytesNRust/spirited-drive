@@ -105,6 +105,8 @@ int project_set_edge(const char *dir, const char *edge, char *why, size_t why_ca
 /* The same for a Gameplay key: "road", "traits_from", "times", "length" or "laps", with a value the piece takes (an empty one but for road is the key left unset).
  * 1 on success, 0 with `why` for another key or a value the piece would refuse. */
 int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap);
+/* The same for a text of the card: "author", "licence" or "description", one line, "" for not given. 1 when written. */
+int project_set_text(const char *dir, const char *key, const char *value, char *why, size_t why_cap);
 /* project.ini's name= set (one line of text), every other line as it was. 1 when written. */
 int project_set_name(const char *dir, const char *name, char *why, size_t why_cap);
 
