@@ -1,0 +1,41 @@
+#!/bin/sh
+# Drive from a whole track's Light step (the game's files needed): the panel's Drive installs the kit as a piece and runs the game on the stage shown, with the light as the panel holds it.
+# The game is a stand-in that hands the installer to the real one and runs the drive headless up to the race's first key wait; its log says which light file it read.
+# usage: editor_kit_drive.sh EDITOR TNFS ORIGINAL_DIR PORT_DATA STUDIO
+. "$(dirname "$0")/editor_headless_common.sh"
+tnfs=$2
+orig=$3
+data=$4
+studio_cli=$5
+[ -r "$orig/SIMDATA/CARFAMS/P911.CFM" ] && [ -r "$orig/SIMDATA/MISC/CL2.TRI" ] || { echo "skip: no game files in $orig"; exit 77; }
+
+kit="$work/ws/tracks/my-road"
+mkdir -p "$work/ws/tracks" "$work/pref"
+"$studio_cli" track kit --data "$orig" --port-data "$data" --from CL --id my-road --stem MYROAD --name "My Road" --out "$kit" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit "$failures"; }
+
+cat > "$work/standin" <<EOF
+#!/bin/sh
+for a in "\$@"; do [ "\$a" = --install ] && exec "$tnfs" "\$@"; done
+u=; prev=
+for a in "\$@"; do [ "\$prev" = --user ] && u=\$a; prev=\$a; done
+TNFS_PREF_DIR="$work/pref" SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 \\
+    TNFS_INPUT_SCRIPT=0:WAIT:mark:race_keys:90,0:WAIT:mark:never:1 "$tnfs" "\$@" >"$work/game.out" 2>&1
+cp "\$u/logs/spirited-drive.log" "$work/game.log"
+echo "stand-in: raced"
+exec sleep 300
+EOF
+chmod +x "$work/standin"
+
+drive() {   # STEPS
+    : > "$work/game.log"
+    perl -e 'alarm 250; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$orig" --port-data "$data" --game "$work/standin" --frames 6 \
+        --steps "ui-click:step_Light,patience:10,$1ui-click:drive,drive-ready:30000,print-drive,drive-stop" >"$work/log" 2>&1
+}
+
+# the sun is moved: a block with nothing set is the game's own made light and the game names no file
+drive "ui-click:kit_light_stage_2,patience:10,sun:90,45,60," || fail "Drive on stage 2: $(tail -15 "$work/log")"
+grep -q '^drive: running MYROAD2 ' "$work/log" || fail "the drive is not stage 2's: $(grep '^drive' "$work/log")"
+grep -qi 'track light: .*/mods/track_light/myroad2\.txt' "$work/game.log" || fail "the game did not race stage 2 with the panel's light: $(grep -i 'track light\|fatal\|no track' "$work/game.log" "$work/game.out")"
+
+[ "$failures" -eq 0 ] && echo "editor_kit_drive: ok"
+exit "$failures"

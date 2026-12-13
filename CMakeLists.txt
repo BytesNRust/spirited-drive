@@ -2898,6 +2898,8 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_import_race PROPERTIES TIMEOUT 300)
             add_test(NAME editor_e2e_kit COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_e2e_kit.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)
             set_tests_properties(editor_e2e_kit PROPERTIES TIMEOUT 300)
+            add_test(NAME editor_kit_drive COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_drive.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)   # Drive from a kit's Light step: the stage shown, raced by the real game
+            set_tests_properties(editor_kit_drive PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         endif()
         add_test(NAME car_new COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_new.sh $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs>)
         add_test(NAME car_card COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_card.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)

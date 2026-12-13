@@ -152,6 +152,28 @@ char *light_track_session_text(const LightTrackSession *s, size_t *size)
     return s->has_file ? light_track_format(&s->file, size) : NULL;
 }
 
+char *light_track_session_drive_text(const LightTrackSession *s, size_t *size)
+{
+    size_t n = 0;
+    char *const text = light_track_session_text(s, &n);
+    if (text == NULL) return NULL;
+    char *line = text;
+    while (line != NULL && !(strncmp(line, "track", 5) == 0 && (line[5] == ' ' || line[5] == '\t'))) line = strchr(line, '\n') != NULL ? strchr(line, '\n') + 1 : NULL;
+    if (line == NULL) {   /* no `track` line: as it is */
+        if (size != NULL) *size = n;
+        return text;
+    }
+    const size_t head = (size_t)(line - text), room = n + strlen(s->track) + 8;
+    const char *rest = line + strcspn(line, "\r\n#");
+    char *const out = malloc(room);
+    if (out != NULL) {
+        const int made = snprintf(out, room, "%.*strack %s%s", (int)head, text, s->track, rest);
+        if (size != NULL) *size = (size_t)made;
+    }
+    free(text);
+    return out;
+}
+
 void light_track_session_changed(LightTrackSession *s)
 {
     s->dirty_known = 0;

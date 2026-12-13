@@ -27,13 +27,15 @@ typedef struct {
     const char *cd;          /* the game's files (--data), only read */
     const char *user;        /* the scratch player folder (port.cfg and restomod.cfg are in it) */
     const char *mods;        /* the folder with track_light/ and track/: the working copies, which go first */
-    char track[8];           /* a CD track's stem: "CY1" */
+    char track[16];          /* a CD track's stem, "CY1", or an added track's stage root, "MYROAD2": the light file's name */
     char letter;             /* the time of day: 'A', 'B', 'C' or 'N' */
     unsigned node;           /* the road node the car starts at (TNFS_START_NODE) */
     int weather;             /* 0..LIGHT_DRIVE_WEATHERS-1 */
     const char *masks;       /* NULL for none, else a folder of <TRACK>/<name>.png in front of the game's own track masks (TNFS_TRACK_MASKS) */
     const char *window;      /* NULL or "" for the game's own place, else "X,Y": where its window opens (TNFS_WINDOW_POS), beside Studio */
     int view;                /* the preview's camera (light_photo.h's view 0..LIGHT_VIEWS-1): the game's chase camera the drive starts in (TNFS_VIEW), the person can change it */
+    const char *piece;       /* NULL for a CD track, else the installed added track's id the game drives (--drive) */
+    int stage;               /* that track's stage 1..3 (TNFS_DRIVE_STAGE); 0 for a CD track */
 } LightDriveSetup;
 
 /* The command line and environment of the drive in `out` (malloc'd words: car_race_command_free). `base` is the environment it starts from (NULL terminated, NULL for none): its
@@ -45,6 +47,8 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
  * (measured on the nine: the last start that runs is Y - 2, Y - 3 on CY3). A circuit (TR1..TR7) counts laps, not nodes, and a road too short for a stage's race has no raced part: `node` stays as it is. `nodes` is the road's node count. The photo
  * is not limited: it shows any node. */
 unsigned light_drive_node(const char *track, unsigned nodes, unsigned node);
+/* the same for a stage of any track, whatever its name */
+unsigned light_drive_stage_node(unsigned nodes, unsigned node);
 
 typedef enum { LIGHT_DRIVE_IDLE = 0, LIGHT_DRIVE_RUNNING, LIGHT_DRIVE_ENDED, LIGHT_DRIVE_FAILED } LightDriveState;
 
@@ -54,7 +58,8 @@ typedef struct {
     RaceCommand command;
     char temp[EXPORT_PATH];  /* the scratch folder while the run lasts, "" after */
     char mods[EXPORT_PATH + 16];
-    char track[8];
+    char track[16];
+    int stage;               /* set before light_drive_start: >0 for an added track's stage (piece_zip and piece_id are the track's, track its stage root); 0 otherwise */
     char letter;
     unsigned node;
     int weather;

@@ -133,7 +133,7 @@ static char *long_word(void)
 static void test_long_inherited_word(void)
 {
     char *const base[] = { "PATH=/usr/bin", long_word(), "KEEP_ME=yes", NULL };
-    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0 };
+    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0, NULL, 0 };
     snprintf(s.track, sizeof s.track, "CY1");
     RaceCommand c;
     char why[LIGHT_DRIVE_WHY] = "";
@@ -180,7 +180,7 @@ static void test_photo_and_drive_same_light(void)
         for (int l = 0; l < 4; ++l) {
             const unsigned node = 300u + (unsigned)t;
             LightPhotoSetup p = { "/g/tnfs", "/cd", pdir, "/m", { 0 }, LETTERS[l], node, 3, 0, 4, "/shot.ppm", "/masks" };
-            LightDriveSetup d = { "/g/tnfs", "/cd", ddir, "/m", { 0 }, LETTERS[l], node, 0, "/masks", NULL, 3 };
+            LightDriveSetup d = { "/g/tnfs", "/cd", ddir, "/m", { 0 }, LETTERS[l], node, 0, "/masks", NULL, 3, NULL, 0 };
             snprintf(p.track, sizeof p.track, "%s", TRACKS[t]), snprintf(d.track, sizeof d.track, "%s", TRACKS[t]);
             RaceCommand pc, dc;
             char why[LIGHT_DRIVE_WHY] = "";
@@ -212,7 +212,7 @@ static void test_photo_and_drive_same_light(void)
 static void test_command(void)
 {
     char *const base[] = { "PATH=/usr/bin", "TNFS_PERSON=1", "SDL_VIDEO_DRIVER=dummy", "KEEP_ME=yes", NULL };
-    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0 };
+    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", { 0 }, 'N', 1596, 2, NULL, NULL, 0, NULL, 0 };
     snprintf(s.track, sizeof s.track, "CY1");
     RaceCommand c;
     char why[LIGHT_DRIVE_WHY] = "";
@@ -248,6 +248,22 @@ static void test_command(void)
     CHECK(!light_drive_command(&s, NULL, &c, why, sizeof why) && strstr(why, "track") != NULL);
     s.mods = NULL, snprintf(s.track, sizeof s.track, "CY1");
     CHECK(!light_drive_command(&s, NULL, &c, why, sizeof why));
+}
+
+/* a whole track's stage (the Light step of a kit): the game drives the installed piece by its id, on that stage; the track is the stage's root, the light file's name */
+static void test_command_own_stage(void)
+{
+    LightDriveSetup s = { "/g/tnfs", "/cd", "/u", "/m", "MYROAD2", 'B', 40, 0, NULL, NULL, 0, "my-road", 2 };
+    RaceCommand c;
+    char why[LIGHT_DRIVE_WHY] = "";
+    CHECK(light_drive_command(&s, NULL, &c, why, sizeof why));
+    CHECK(has(c.argv, "--drive") && has(c.argv, "my-road") && !has(c.argv, "MYROAD2"));
+    CHECK(has(c.envp, "TNFS_DRIVE_STAGE=2") && has(c.envp, "TNFS_LIGHT_TIME=day"));
+    car_race_command_free(&c);
+    s.piece = "my road";
+    CHECK(!light_drive_command(&s, NULL, &c, why, sizeof why) && strstr(why, "id") != NULL);
+    CHECK_EQ_INT(light_drive_stage_node(2312, 0), 12);
+    CHECK_EQ_INT(light_drive_stage_node(100, 50), 50);
 }
 
 static void run_to_end(LightDriveJob *job)
@@ -423,6 +439,7 @@ int main(int argc, char **argv)
     test_drive_render_scale();
     test_photo_and_drive_same_light();
     test_command();
+    test_command_own_stage();
     test_long_inherited_word();
     test_job();
     test_piece();

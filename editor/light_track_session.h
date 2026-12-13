@@ -40,6 +40,9 @@ int light_track_session_check_folder(const char *dir, char *why, size_t cap);
 void light_track_session_path(const LightTrackSession *s, char *out, size_t cap);
 /* The working copy's bytes (malloc'd, NUL-terminated; NULL without a file or out of memory), as the jobs take them. */
 char *light_track_session_text(const LightTrackSession *s, size_t *size);
+/* the same with the `track` line naming the session's track: the game ignores a file that names another, and a whole track's light.txt names the CD's track it was made from
+ * (the build renames it in the piece). For the copy a running game reads. */
+char *light_track_session_drive_text(const LightTrackSession *s, size_t *size);
 /* 1 when the working copy is not what is on disk (the bytes differ). Asked every frame by the title and the Save button: the answer is kept until light_track_session_changed. */
 int light_track_session_dirty(const LightTrackSession *s);
 /* The working copy changed (an edit through light_track.h, a Revert): the kept answer of Dirty is dropped. */
