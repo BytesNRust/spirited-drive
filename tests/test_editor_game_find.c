@@ -42,7 +42,7 @@ static void lay(const char *a, const char *b)
 
 static GameFinder finder(const char *base, const char *home, const char *remembered)
 {
-    GameFinder f = { base, home, remembered, is_file, by_bundle, NULL };
+    GameFinder f = { .base = base, .home = home, .remembered = remembered, .is_file = is_file, .by_bundle_id = by_bundle };
     return f;
 }
 
@@ -102,6 +102,23 @@ int main(void)
         CHECK(strcmp(out, BESIDE[i]) == 0);
     }
 
+    /* where the Windows installer and the .deb put the game */
+    static const char *const INSTALLED[] = { "D:/player/AppData/Local/Programs/Spirited Drive/Spirited Drive.exe",
+                                             "C:/Program Files/Spirited Drive/Spirited Drive.exe", "/opt/spirited-drive/tnfs" };
+    for (int i = 0; i < 3; i++) {
+        lay(INSTALLED[i], "./tnfs");
+        f = finder("D:/sd-studio/", NULL, NULL);
+        f.local_appdata = "D:/player/AppData/Local";
+        f.program_files = "C:/Program Files";
+        f.deb = 1;
+        CHECK_EQ_INT(game_find(&f, out, sizeof out, tried, sizeof tried), 1);
+        CHECK(strcmp(out, INSTALLED[i]) == 0);
+    }
+    lay(NULL, NULL);   /* a system without them: not looked at */
+    f = finder(STUDIO_BASE, "/home/p/", NULL);
+    CHECK_EQ_INT(game_find(&f, out, sizeof out, tried, sizeof tried), 0);
+    CHECK(strstr(tried, "/opt/spirited-drive") == NULL && strstr(tried, "Program") == NULL);
+
     /* a build tree: ./tnfs */
     lay("./tnfs", NULL);
     f = finder(NULL, NULL, NULL);
@@ -124,6 +141,16 @@ int main(void)
     CHECK(strcmp(out, "/Applications/Spirited Drive.app/Contents/MacOS/tnfs") == 0);
     CHECK_EQ_INT(game_find_program_of("/x/Spirited Drive.app/Contents/MacOS/tnfs", out, sizeof out), 1);
     CHECK(strcmp(out, "/x/Spirited Drive.app/Contents/MacOS/tnfs") == 0);
+    /* Windows and Linux have no .app: the program itself is picked */
+    static const char *const PROGRAMS[] = { "D:\\player\\Spirited Drive\\Spirited Drive.exe", "D:\\sd\\tnfs.exe", "/opt/spirited-drive/tnfs",
+                                            "/usr/games/spirited-drive", "/home/p/Spirited-Drive-1.2.0-linux-x86_64.AppImage" };
+    for (int i = 0; i < 5; i++) {
+        out[0] = '\0';
+        CHECK_EQ_INT(game_find_program_of(PROGRAMS[i], out, sizeof out), 1);
+        CHECK(strcmp(out, PROGRAMS[i]) == 0);
+    }
+    CHECK_EQ_INT(game_find_program_of("/home/p/mytnfs", out, sizeof out), 0);
+    CHECK_EQ_INT(game_find_program_of("/home/p/Other.AppImage", out, sizeof out), 0);
     CHECK_EQ_INT(game_find_program_of("/Applications/Notes.txt", out, sizeof out), 0);
     CHECK_EQ_INT(game_find_program_of("", out, sizeof out), 0);
     CHECK_EQ_INT(game_find_program_of(NULL, out, sizeof out), 0);

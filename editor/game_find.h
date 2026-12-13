@@ -19,12 +19,15 @@ typedef struct {
     int (*is_file)(const char *path, void *ctx);                    /* a file at `path` */
     int (*by_bundle_id)(char *app, size_t cap, void *ctx);          /* the game's .app wherever the system knows it, 1 and `app` filled; NULL for none */
     void *ctx;
+    const char *local_appdata;   /* %LOCALAPPDATA%, where the Windows installer puts the game by default; NULL off Windows */
+    const char *program_files;   /* %ProgramFiles%; NULL off Windows */
+    int deb;                     /* 1 on Linux: /opt/spirited-drive, where the .deb puts the game */
 } GameFinder;
 
 /* The game's program: the remembered one, the app beside this Studio (<base>/../../../Spirited Drive.app, not when this Studio runs from an App
  * Translocation copy, where the neighbour is hidden), tnfs, tnfs.exe or Spirited Drive.exe in <base> itself (not translocated either),
- * /Applications, ~/Applications, the app the system knows by its bundle id, and last ./tnfs as a
- * build tree has it. 1 with the first that is a file in `out`; 0 when none is (`out` is then "./tnfs", the build tree's). `tried`, when not NULL,
+ * /Applications, ~/Applications, the app the system knows by its bundle id, the Windows installer's folder (%LOCALAPPDATA%\Programs, then
+ * %ProgramFiles%), the .deb's /opt/spirited-drive, and last ./tnfs as a build tree has it. 1 with the first that is a file in `out`; 0 when none is (`out` is then "./tnfs", the build tree's). `tried`, when not NULL,
  * gets every place looked at, ", "-separated. */
 int game_find(const GameFinder *f, char *out, size_t cap, char *tried, size_t tried_cap);
 
@@ -32,7 +35,8 @@ int game_find(const GameFinder *f, char *out, size_t cap, char *tried, size_t tr
 int game_find_is_app_program(const char *path);
 
 /* what the user picked in Locate game: an app folder ("…/Spirited Drive.app", with or without a final '/') turns into its program, a path that is
- * already the program stays; 0 for anything else (NULL, too long) */
+ * already the program stays, as does a program picked by its name (tnfs, tnfs.exe, Spirited Drive.exe, spirited-drive, Spirited-Drive*.AppImage);
+ * 0 for anything else (NULL, too long) */
 int game_find_program_of(const char *picked, char *out, size_t cap);
 
 #endif

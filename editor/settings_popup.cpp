@@ -27,7 +27,12 @@ void locate_game(App *a)
 {
     const char *driver = SDL_GetCurrentVideoDriver();
     if (driver != NULL && strcmp(driver, "dummy") == 0) return;   // a headless run has no one to answer the system's dialog: it would wait for ever
-    SDL_ShowOpenFileDialog(game_located, a, NULL, NULL, 0, "/Applications", false);   // its .app, or its program
+#if defined(__APPLE__)
+    const char *from = "/Applications";
+#else
+    const char *from = NULL;   // where the system's dialog starts
+#endif
+    SDL_ShowOpenFileDialog(game_located, a, NULL, NULL, 0, from, false);   // its .app, or its program
 }
 
 // one row: the label, the value (cut in the middle when it does not fit, the tooltip has it whole) and its buttons are the caller's
