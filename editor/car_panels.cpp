@@ -123,7 +123,7 @@ static bool library_shown(const LibraryRow &r)
 // opens a row by what it is: a car or a track by its folder, a tweak by the original it replaces
 static void library_open(App *a, const LibraryRow &r)
 {
-    if (r.origin != LIBRARY_ORIGIN_RETOUCH) {
+    if (r.origin != LIBRARY_ORIGIN_RETOUCH || r.copy) {
         app_ask(a, r.kind == LIBRARY_KIND_CAR ? APP_ACT_OPEN_CAR_AT : APP_ACT_OPEN_AT, r.dir);
         return;
     }
@@ -140,8 +140,8 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     if (!ImGui::BeginPopupModal("Delete project", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     ImGui::Text("Move \"%s\" to the trash?", r.name);
     ImGui::TextDisabled("%s", r.dir);
-    if (r.origin == LIBRARY_ORIGIN_RETOUCH) {
-        ImGui::Text("Its edits are in its %s project, which stays: delete that row too to drop them.", r.kind == LIBRARY_KIND_CAR ? "car" : "track");
+    if (r.origin == LIBRARY_ORIGIN_RETOUCH && !r.copy) {
+        ImGui::Text("Its edits are in its %s project, which stays and then shows as its own row: delete that row too to drop them.", r.kind == LIBRARY_KIND_CAR ? "car" : "track");
         ui_probe("library_delete_note");
     }
     ImGui::Spacing();

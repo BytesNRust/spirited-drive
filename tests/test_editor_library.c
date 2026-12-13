@@ -67,7 +67,7 @@ int main(void)
     int n = library_scan(g_root, rows, LIBRARY_MAX);
     CHECK(n == 6, "six projects, the two stray folders left out: %d", n);
     const LibraryRow *c = find(rows, n, "coastal"), *h = find(rows, n, "hills"), *r = find(rows, n, "ring"), *l = find(rows, n, "lap-tweak"), *d = find(rows, n, "dia-tweak");
-    CHECK(c && c->kind == LIBRARY_KIND_CAR && c->origin == LIBRARY_ORIGIN_CLONE && strcmp(c->name, "Coastal Plus") == 0, "a kit is a Clone, named by its card");
+    CHECK(c && c->kind == LIBRARY_KIND_CAR && c->origin == LIBRARY_ORIGIN_NEW && strcmp(c->name, "Coastal Plus") == 0, "a kit without origin.ini is New, named by its card");
     CHECK(h && h->kind == LIBRARY_KIND_TRACK && h->origin == LIBRARY_ORIGIN_NEW && strcmp(h->name, "hills") == 0, "a plain track is New, named by its id");
     CHECK(r && r->origin == LIBRARY_ORIGIN_NEW, "a track with a trace but no origin.ini is New (an empty new track has one too)");
     CHECK(library_origin_save_clone(r->dir, "CY1"), "origin.ini written");

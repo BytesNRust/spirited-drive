@@ -166,13 +166,17 @@ static int make_kit(const char *piece, const char *kit, ExchangeError *err)
     return ok;
 }
 
-int car_kit_save_base(const char *kit, const char *base, ExchangeError *err)
+static int save_origin(const char *kit, const char *origin, const char *base, ExchangeError *err)
 {
     char path[PATH_MAX], text[64];
     joined(path, sizeof path, kit, "studio/origin.ini");
-    const int n = snprintf(text, sizeof text, "origin=clone\nbase=%s\n", base);
+    const int n = snprintf(text, sizeof text, "origin=%s\nbase=%s\n", origin, base);
     return fsio_write_file(path, (const uint8_t *)text, (size_t)n, 1, err);
 }
+
+int car_kit_save_base(const char *kit, const char *base, ExchangeError *err) { return save_origin(kit, "clone", base, err); }
+
+int car_kit_save_retouch(const char *kit, const char *base, ExchangeError *err) { return save_origin(kit, "retouch", base, err); }
 
 int car_kit_base(const char *kit, char *base, size_t cap)
 {
