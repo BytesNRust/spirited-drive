@@ -348,9 +348,9 @@ int mode_panels(const App *a, const char *out[], int cap)
         return cap < n ? cap : n;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_PROBLEMS, PANEL_LOG };
-        for (int i = 0; i < 5 && i < cap; ++i) out[i] = kit[i];
-        return cap < 5 ? cap : 5;
+        const char *const kit[] = { PANEL_KIT, PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_PROBLEMS, PANEL_LOG };
+        for (int i = 0; i < 6 && i < cap; ++i) out[i] = kit[i];
+        return cap < 6 ? cap : 6;
     }
     if (a->kind != APP_KIND_CAR) return 0;
     const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
@@ -742,6 +742,10 @@ void ui_frame(SDL_Renderer *ren, App *a)
         app_track_masks_load(a);   // the masks of the stage on show: scanned and made from the PSDs once, and again when a PSD is saved
         app_track_masks_poll(a);
         if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
+        if (strcmp(step_nav_active(a), "Light") == 0 && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
+            app_light_own_sync(a);
+            light_panel(a);
+        }
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own

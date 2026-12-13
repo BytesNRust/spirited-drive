@@ -15,6 +15,7 @@ typedef struct {
     char dir[LIGHT_TRACK_SESSION_PATH];   /* the light folder: the one whose track_light/ is tuned */
     char track[16];
     unsigned nodes;
+    char file_path[LIGHT_TRACK_SESSION_PATH];   /* set by light_track_session_open_file: the file itself, outside a light folder (dir is "") */
     int has_file;                         /* 0 when the folder has no file for this track (TR5's light is made in code): nothing to edit or save */
     LightTrack file;                      /* the working copy; edit it with light_track_set_*; valid only with has_file */
     char *loaded;                         /* the file's bytes as read or last saved */
@@ -26,6 +27,10 @@ typedef struct {
 /* Opens <dir>/track_light/<TRACK>.txt for a track of `nodes` nodes. 1 when the folder is a light folder; with no file there, has_file is 0 and `why` says so. 0 with `why` when the
  * folder has no track_light/ or is under an `original/` folder, the track is not a name of A-Z and 0-9 ending in a digit, there are no nodes, or the file is not the light file of that track. */
 int light_track_session_open(LightTrackSession *s, const char *dir, const char *track, unsigned nodes, char *why, size_t cap);
+/* Opens the one file at `path`, under the name `track` (the photo's and the drive's), for a track of `nodes` nodes: a whole-track kit's stage keeps its light beside it, and
+ * its `track` line names the CD track it was copied from, so neither the folder rules nor that line are checked, and Save writes the file back where it is. 1, or 0 with `why`
+ * (no file there, or it is not a light file). */
+int light_track_session_open_file(LightTrackSession *s, const char *path, const char *track, unsigned nodes, char *why, size_t cap);
 void light_track_session_close(LightTrackSession *s);
 
 /* The folder's rules alone: 1 when `dir` is a light folder (has a track_light/, is not under original/), else 0 with `why`. */

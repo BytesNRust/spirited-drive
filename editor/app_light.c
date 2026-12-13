@@ -1,6 +1,9 @@
 /* The Track light window's side of the App (app.h, light_ui.h): the mode's session, the photo and its auto-refresh. */
 #include "app.h"
+#include "formats/tri.h"
+#include "kit_art.h"
 #include "original_track_trace.h"
+#include "studio/fsio.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -422,7 +425,7 @@ int app_light_photo_due(const App *a)
 
 int app_light_here(const App *a)
 {
-    return a->light.open && (a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_TRACK);
+    return a->light.open && (a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT);
 }
 
 /* the header and the four times with nothing set: the game's own made light, until something is */
@@ -436,9 +439,68 @@ static int own_default(const char *path, const char *root, char *why, size_t cap
     return 1;
 }
 
+/* the node count of a whole track's stage, from the road its build takes; 0 when it cannot be read */
+static unsigned kit_nodes(const char *path)
+{
+    size_t size = 0;
+    ExchangeError err = { { 0 } };
+    uint8_t *d = fsio_read_file(path, &size, &err);
+    Tri tri;
+    const unsigned nodes = d != NULL && tri_open(&tri, d, size) == TRI_OK ? tri.node_count : 0;
+    free(d);
+    return nodes;
+}
+
+/* A whole track's stage: its own light.txt beside the stage's tables, made with the game's own light if the stage has none. A failure is kept (own_tried). */
+static void kit_open(App *a, int stage, int time, int node)
+{
+    LightUi *ui = &a->light;
+    char why[APP_MSG] = "", file[APP_PATH + 32], road[APP_PATH + 32], root[16];
+    ui->stage = stage;
+    ui->stages = kit_art_stages(a->dir);
+    ui->own_tried = 1;
+    snprintf(root, sizeof root, "%.7s%d", a->kit_info.stem, stage + 1);
+    snprintf(file, sizeof file, "%s/stage%d/light.txt", a->dir, stage + 1);
+    snprintf(road, sizeof road, "%s/base/%d/road.tri", a->dir, stage + 1);
+    const unsigned nodes = kit_nodes(road);
+    if (nodes == 0) {
+        snprintf(why, sizeof why, "cannot read the road of stage %d: %s", stage + 1, road);
+        set_error(a, why);
+        return;
+    }
+    LightTrackSession next;
+    if (!own_default(file, root, why, sizeof why) || !light_track_session_open_file(&next, file, root, nodes, why, sizeof why)) {
+        set_error(a, why);
+        return;
+    }
+    ui->session = next;
+    ui->open = 1;
+    ui->own_tried = 0;
+    ui->track = -1;   /* none of the CD's */
+    ui->time = time;
+    ui->error[0] = '\0';
+    ui->node = (int)light_track_session_clamp_node(&ui->session, node);
+}
+
+int app_light_kit_stage(App *a, int stage)
+{
+    LightUi *ui = &a->light;
+    if (a->kind != APP_KIND_KIT || stage == ui->stage || stage < 0 || stage >= ui->stages) return 0;
+    if (ui->open && light_track_session_dirty(&ui->session)) return set_error(a, "the light has unsaved changes: Save or Revert before another stage"), 0;
+    const int time = ui->open ? ui->time : 1, node = ui->node;
+    if (ui->open) light_track_session_close(&ui->session);
+    ui->open = 0;
+    kit_open(a, stage, time, node);
+    return ui->open;
+}
+
 void app_light_own_sync(App *a)
 {
     LightUi *ui = &a->light;
+    if (a->kind == APP_KIND_KIT && a->dir[0] != '\0') {
+        if (!ui->open && ui->own_tried == 0) kit_open(a, ui->stage, 1, ui->node);   /* read once, not every frame */
+        return;
+    }
     if (a->kind != APP_KIND_TRACK || a->dir[0] == '\0') return;
     app_recompute(a);
     if (!a->road_made) return;

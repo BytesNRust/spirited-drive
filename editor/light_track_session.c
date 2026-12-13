@@ -82,7 +82,8 @@ static char *read_all(const char *path, size_t *size)
 void light_track_session_path(const LightTrackSession *s, char *out, size_t cap)
 {
     if (cap == 0) return;
-    if (!s->has_file || snprintf(out, cap, "%s/track_light/%s.txt", s->dir, s->track) >= (int)cap) out[0] = '\0';
+    const int n = !s->has_file ? -1 : s->file_path[0] != '\0' ? snprintf(out, cap, "%s", s->file_path) : snprintf(out, cap, "%s/track_light/%s.txt", s->dir, s->track);
+    if (n < 0 || n >= (int)cap) out[0] = '\0';
 }
 
 int light_track_session_open(LightTrackSession *s, const char *dir, const char *track, unsigned nodes, char *why, size_t cap)
@@ -112,6 +113,25 @@ int light_track_session_open(LightTrackSession *s, const char *dir, const char *
     if (strcmp(s->file.track, s->track) != 0) {
         refuse(why, cap, "%s is the light of %s, not of %s", path, s->file.track, s->track);
         light_track_free(&s->file);
+        free(s->loaded);
+        s->loaded = NULL;
+        return 0;
+    }
+    s->has_file = 1;
+    return 1;
+}
+
+int light_track_session_open_file(LightTrackSession *s, const char *path, const char *track, unsigned nodes, char *why, size_t cap)
+{
+    memset(s, 0, sizeof *s);
+    if (!stem_ok(track)) return refuse(why, cap, "%s is not a track's stem such as CY1 or TR7", track != NULL ? track : "(none)");
+    if (nodes == 0) return refuse(why, cap, "the track's node count is not known");
+    if (path == NULL || snprintf(s->file_path, sizeof s->file_path, "%s", path) >= (int)sizeof s->file_path) return refuse(why, cap, "the light file's path is too long");
+    snprintf(s->track, sizeof s->track, "%s", track);
+    s->nodes = nodes;
+    s->loaded = read_all(s->file_path, &s->loaded_size);
+    if (s->loaded == NULL) return refuse(why, cap, "cannot read %s: %s", path, strerror(errno));
+    if (!light_track_parse(s->loaded, s->loaded_size, nodes, &s->file, why, cap)) {
         free(s->loaded);
         s->loaded = NULL;
         return 0;
@@ -183,7 +203,7 @@ static int write_temp(const char *tmp, const char *text, size_t size, char *why,
 int light_track_session_save(LightTrackSession *s, char *why, size_t cap)
 {
     if (!s->has_file) return refuse(why, cap, "there is no file to save: this track's light is made in code");
-    if (!light_track_session_check_folder(s->dir, why, cap)) return 0;
+    if (s->file_path[0] == '\0' && !light_track_session_check_folder(s->dir, why, cap)) return 0;
     size_t size = 0;
     char *text = light_track_format(&s->file, &size);
     if (text == NULL) return refuse(why, cap, "out of memory");
