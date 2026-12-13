@@ -1,5 +1,6 @@
 #include "app.h"
 #include "edit_seq.h"
+#include "track_kit_project.h"
 
 #include "build.h"
 #include "library.h"
@@ -176,6 +177,10 @@ int app_open_any(App *a, const char *dir, const char *game, const char *user, co
         snprintf(a->status, sizeof a->status, INSTALLED_MOD_REFUSAL, mod);
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
         return 0;
+    }
+    if (track_kit_present(dir)) {
+        app_begin(a, game, user, generic_art);
+        return app_kit_into(a, dir);
     }
     if (!recent_is_project(dir) && car_project_present(dir)) {
         app_begin(a, game, user, generic_art);
@@ -401,7 +406,7 @@ void app_select_node(App *a, int node)
 
 void app_title(const App *a, char *out, size_t cap)
 {
-    const char *name = a->kind == APP_KIND_TRACK ? a->project.id : a->kind == APP_KIND_CAR ? (a->car.info.id[0] != '\0' ? a->car.info.id : a->car.folder) : a->kind == APP_KIND_LIGHT ? "Track light" : "";
+    const char *name = a->kind == APP_KIND_TRACK ? a->project.id : a->kind == APP_KIND_CAR ? (a->car.info.id[0] != '\0' ? a->car.info.id : a->car.folder) : a->kind == APP_KIND_LIGHT ? "Track light" : a->kind == APP_KIND_KIT ? a->kit_info.id : "";
     if (name[0] == '\0') snprintf(out, cap, "Spirited Drive Studio");
     else snprintf(out, cap, "Spirited Drive Studio \xe2\x80\x94 %s%s", name, app_modified(a) ? " *" : "");
 }
@@ -593,6 +598,9 @@ static int open_in(App *a, const char *dir, AppKind kind)
     if (kind == APP_KIND_CAR) {
         app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
         opened = car_into(next, dir);
+    } else if (track_kit_present(dir)) {
+        app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
+        opened = app_kit_into(next, dir);
     } else {
         opened = app_open(next, dir, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
     }
@@ -643,7 +651,7 @@ int app_open_project(App *a, const char *dir)
         return 0;
     }
     if (original_track_present(dir)) return app_open_original(a, dir);
-    if (!recent_is_project(dir)) {
+    if (!recent_is_project(dir) && !track_kit_present(dir)) {
         set_status(a, "that folder holds no project (no project.ini): use New to start one there");
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
         return 0;
@@ -665,7 +673,7 @@ int app_open_recent(App *a, const char *dir)
 
 int app_new_project(App *a, const char *dir)
 {
-    if (recent_is_project(dir)) {
+    if (recent_is_project(dir) || track_kit_present(dir)) {
         set_status(a, "that folder already holds a project: use Open");
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
         return 0;
@@ -866,9 +874,10 @@ int app_build(App *a)
 {
     char why[APP_MSG], zip[APP_PATH];
     if (car_kit_open(a)) return build_car(a, 0);
-    if (!track_open(a)) return 0;
+    if (a->kind != APP_KIND_KIT && !track_open(a)) return 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
     if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;   /* the piece holds the light as the panel shows it */
+    if (a->kind == APP_KIND_KIT) return app_kit_build(a);
     if (!build_project(a->dir, &a->project, &a->trace, zip, sizeof zip, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "build refused: %s", why);
         return 0;
@@ -959,7 +968,7 @@ int app_check_game(App *a)
 int app_install(App *a)
 {
     struct stat st;
-    if (!car_kit_open(a) && !track_open(a)) return 0;
+    if (!car_kit_open(a) && a->kind != APP_KIND_KIT && !track_open(a)) return 0;
     if (!game_there(a)) return game_missing_status(a, "install: ");
     if (car_kit_open(a) && car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "install: an original car is the game's own: it is not installed (look at it, retouch its masks, take a photo)"), 0;
     if (car_kit_open(a)) {   /* the kit's package is the one its last build made; it is there from an earlier session too */

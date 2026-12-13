@@ -27,6 +27,20 @@ int main(void)
     c = wizard_create(&w);
     CHECK(c.act == WIZARD_TRACK_FROM_ORIGINAL && c.index == 9, "the road of original 9: act %d index %d", c.act, c.index);
 
+    /* a whole track: one of the three point-to-point tracks, all its stages */
+    wizard_start(&w, WIZARD_CLONE, WIZARD_TRACK, 9);
+    CHECK(!w.whole, "Road only is offered first");
+    w.whole = 1;
+    w.track = 2;
+    c = wizard_create(&w);
+    CHECK(c.act == WIZARD_TRACK_WHOLE && c.index == 2, "the whole third track: act %d index %d", c.act, c.index);
+    CHECK(strcmp(wizard_whole_from(0), "AL") == 0 && strcmp(wizard_whole_from(1), "CY") == 0 && strcmp(wizard_whole_from(2), "CL") == 0, "Alpine, City, Coastal");
+    CHECK(wizard_whole_from(3) == NULL && wizard_whole_from(-1) == NULL, "no fourth");
+    w.track = 3;
+    CHECK(wizard_create(&w).act == WIZARD_NOTHING, "a whole track out of range is none");
+    w.type = WIZARD_CAR;
+    CHECK(wizard_create(&w).act == WIZARD_NEW_CAR, "a car has no whole track");
+
     /* New: an empty track or the empty car, whatever is chosen in the other mode */
     wizard_start(&w, WIZARD_NEW, WIZARD_TRACK, 0);
     CHECK(wizard_create(&w).act == WIZARD_NEW_TRACK, "New, track: an empty one");

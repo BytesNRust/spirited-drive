@@ -1,6 +1,6 @@
 #!/bin/sh
 # Clone, headless, as the author does it: the start screen's Clone... window makes a car from one of the game's, a track from an original's road, and a copy of a project of one's own, under the
-# name typed, and opens it; New > Car (the empty car) is editor_empty_car.sh's, and "Whole track" cannot be chosen. Needs the player's game files (original/): skipped without them.
+# name typed, and opens it; New > Car (the empty car) is editor_empty_car.sh's; a whole track is a kit of all its stages. Needs the player's game files (original/): skipped without them.
 # usage: editor_clone.sh EDITOR REPO
 . "$(dirname "$0")/editor_headless_common.sh"
 repo=$2
@@ -43,9 +43,20 @@ grep -qx 'base=TSUPRA' "$ws/cars/red-two/studio/origin.ini" 2>/dev/null || fail 
 # the same id again: refused in words, the window stays
 run "ui-click:origin_clone,patience:10,ui-click:wizard_tab_mine,patience:5,ui-click:wizard_mine,patience:5,ui-click:wizard_mine_red-one,patience:5,ui-click:wizard_name,patience:5,ui-text:Red two,patience:5,ui-click:wizard_create,patience:10,ui-rect:wizard_create" || fail "a taken id: the window did not stay: $(tail -3 "$work/log")"
 
+# a whole track (Coastal, the third of the three): a kit of all its stages, listed and opened, and its Zip builds it
+run "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,ui-click:wizard_base,patience:5,ui-click:wizard_base_2,patience:5,$(typed 'Whole coast')" || fail "Clone of a whole track: $(tail -3 "$work/log")"
+grep -q '^title: .*whole-coast' "$work/log" || fail "the whole clone is not the one open: $(tail -3 "$work/log")"
+for line in id=whole-coast 'name=Whole coast' stem=WHOLECO traits_from=coastal; do
+    grep -qx "$line" "$ws/tracks/whole-coast/mod.ini" 2>/dev/null || fail "the kit's mod.ini lacks $line: $(cat "$ws/tracks/whole-coast/mod.ini" 2>&1)"
+done
+grep -qx 'base=CL' "$ws/tracks/whole-coast/studio/origin.ini" 2>/dev/null || fail "the kit does not say what it was made from"
+[ -f "$ws/tracks/whole-coast/stage3/road/nodes.tsv" ] || fail "the kit has no third stage"
+run "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,$(typed 'Alps'),print-step,ui-click:deliver,patience:5,ui-click:track_build,patience:60" || fail "open and Zip of a kit: $(tail -5 "$work/log")"
+grep -q '^step 0: Card' "$work/log" || fail "the kit's window has no Card step: $(grep '^step' "$work/log")"
+[ -f "$ws/tracks/alps/build/alps.zip" ] || fail "Zip made no build/alps.zip: $(tail -5 "$work/log")"
+
 # New has no car yet: its car choice does nothing; Clone's road-only copy is the only kind of track
 run "ui-click:origin_new,patience:10,ui-click:wizard_car,patience:5,ui-rect:wizard_base" && fail "New offers a game car"
 grep -q "ui-rect:wizard_base: no such widget drawn" "$work/log" || fail "New car: the run did not end at the missing base: $(tail -3 "$work/log")"
-run "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,ui-rect:wizard_road_only" || fail "no road-only choice: $(tail -3 "$work/log")"
 
 exit $failures

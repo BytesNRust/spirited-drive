@@ -39,4 +39,16 @@ grep -q '^drive: Settings opened' "$work/log" || fail "a Drive with no game did 
 studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-start || true
 grep -q '^drive: drive: pick a track or a car of the workspace' "$work/log" || fail "two of the game's pieces were not refused: $(grep '^drive' "$work/log")"
 
+# a whole track (a kit): the wizard makes it, and Test drive builds it and gives the game the piece
+runs=$((runs + 1))
+mkdir -p "$work/ws2" || exit 1
+"$editor" --workspace "$work/ws2" --user "$work/player$runs" --cd "$orig" --port-data "$data" --game "$tnfs" --frames 6 \
+    --steps "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,ui-click:wizard_name,patience:5,ui-text:Alps,patience:5,ui-click:wizard_create,patience:30,drive-open,drive-pick:1,0,0,0,drive-start,drive-print,race-log,race-stop" >"$work/log" 2>&1 || fail "Drive of a whole track: $(tail -8 "$work/log")"
+grep '^drive: ' "$work/log" | grep -q -- "--drive alps" || fail "the command line takes the whole track: $(grep '^drive' "$work/log")"
+grep -q '^race end: .*The game took alps as track' "$work/log" || fail "the game did not take the whole track: $(grep '^race' "$work/log")"
+[ -f "$work/ws2/tracks/alps/build/alps.zip" ] || fail "Drive did not build the kit"
+# opened again from its folder, Deliver builds it and installs it for testing
+studio "$work/ws2/tracks/alps" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 6 \
+    --steps ui-click:deliver,patience:5,ui-click:track_build,patience:60,ui-click:deliver,patience:5,ui-click:track_install,poll-wait:30,status || fail "Install of a whole track: $(tail -8 "$work/log")"
+grep -q 'installed into ' "$work/log" || fail "the whole track was not installed: $(tail -3 "$work/log")"
 exit "$failures"

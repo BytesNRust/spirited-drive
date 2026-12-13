@@ -3,7 +3,13 @@
 
 #include <string.h>
 
-enum { GAME_CARS = 8, ORIGINAL_TRACKS = 16 };
+enum { GAME_CARS = 8, ORIGINAL_TRACKS = 16, WHOLE_TRACKS = 3 };
+
+const char *wizard_whole_from(int index)
+{
+    static const char *const FROM[WHOLE_TRACKS] = { "AL", "CY", "CL" };
+    return index >= 0 && index < WHOLE_TRACKS ? FROM[index] : NULL;
+}
 
 int wizard_bases(int type)
 {
@@ -29,6 +35,10 @@ WizardCreate wizard_create(const Wizard *w)
     }
     if (w->tab == WIZARD_MINE) {
         if (w->mine[w->type][0] != '\0') c.act = WIZARD_CLONE_MINE, c.id = w->mine[w->type];
+        return c;
+    }
+    if (w->type == WIZARD_TRACK && w->whole) {
+        if (wizard_whole_from(w->track) != NULL) c.act = WIZARD_TRACK_WHOLE, c.index = w->track;
         return c;
     }
     const int base = w->base[w->type];

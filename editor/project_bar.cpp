@@ -76,7 +76,7 @@ int problem_total(const App *a, int *red)
 bool car_checkable(const App *a) { return app_tweak_active(a) || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
 // Drive is for a track and a kit car of the workspace (the Drive dialog says the rest)
-bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
+bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
 }   // namespace
 
@@ -148,12 +148,12 @@ void project_bar_draw(App *a)
             }
             ImGui::TextDisabled("|");
 
-            const bool package = a->kind == APP_KIND_TRACK || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
+            const bool package = a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
             if (package || app_tweak_active(a)) {
                 const bool open = ImGui::BeginMenu("Deliver");
                 ui_probe("deliver");
                 if (open) {
-                    if (package) package_items(a, a->kind == APP_KIND_TRACK);
+                    if (package) package_items(a, a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT);
                     if (app_tweak_active(a)) tweak_items(a);
                     if (app_catalogue_shown() &&
                         deliver_item("Catalogue...", "catalogue", !app_car_building(a), "The car is being built: wait for it to finish.",

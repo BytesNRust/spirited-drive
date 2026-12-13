@@ -3,6 +3,7 @@
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
 #include "library.h"
+#include "track_kit_project.h"
 
 #include "drive_state.h"
 
@@ -214,7 +215,7 @@ static int make_row(const char *dir, const char *id, int group, LibraryRow *r)
         r->kind = LIBRARY_KIND_CAR;
         r->origin = LIBRARY_ORIGIN_CLONE;
     } else {   /* tracks/: one made from an original's road says so in studio/origin.ini */
-        if (!exists(dir, "project.ini") && !exists(dir, "original.ini")) return 0;
+        if (!exists(dir, "project.ini") && !exists(dir, "original.ini") && !track_kit_present(dir)) return 0;
         r->kind = LIBRARY_KIND_TRACK;
         char origin[16];
         card_value(dir, "studio/origin.ini", "origin", origin, sizeof origin);

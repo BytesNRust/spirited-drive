@@ -99,6 +99,24 @@ static void a_car_kit(void)
     CHECK(!there("cars/my-car-copy/build"));
 }
 
+static void a_track_kit(void)
+{
+    put("tracks/whole/mod.ini", "id=whole\nname=Whole coast\ntype=track\nstem=WHOLE\nkind=stage\n");
+    put("tracks/whole/stage1/road/nodes.tsv", "n");
+    put("tracks/whole/base/1/road.tri", "t");
+    put("tracks/whole/studio/origin.ini", "origin=clone\nbase=CL\n");
+    put("tracks/whole/build/whole.zip", "zip");
+
+    char made[1024], why[200] = "";
+    CHECK(project_duplicate(at("tracks/whole"), made, sizeof made, why, sizeof why));
+    CHECK(strcmp(made, at("tracks/whole-copy")) == 0);
+    const char *ini = text("tracks/whole-copy/mod.ini");
+    CHECK(strstr(ini, "id=whole-copy\n") != NULL && strstr(ini, "name=Whole coast (copy)\n") != NULL && strstr(ini, "kind=stage\n") != NULL);
+    CHECK(strstr(ini, "stem=WHOLEC") != NULL);   /* two tracks of one stem would be one track to the game */
+    CHECK(there("tracks/whole-copy/stage1/road/nodes.tsv") && there("tracks/whole-copy/base/1/road.tri"));
+    CHECK(!there("tracks/whole-copy/build"));
+}
+
 /* the folder's name stays an id: cut to the 32 an id may be */
 static void a_long_id(void)
 {
@@ -182,6 +200,7 @@ int main(void)
     if (mkdtemp(root) == NULL) { perror("mkdtemp"); return 1; }
     a_track();
     a_car_kit();
+    a_track_kit();
     a_long_id();
     repeated_keys();
     refused();
