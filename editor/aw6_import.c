@@ -114,12 +114,41 @@ static int add_converted(const Aw6From *from, const Aw6Entry *entry, const Aw6Tr
     return ok;
 }
 
+/* the port's light of a CD track for a stage whose road is the disc's: the lines that go by the CD road's nodes are left out, the sun and the snow stay */
+static int add_light_without_places(const char *path, FileSet *set, const char *name, const char *stem, ExchangeError *err)
+{
+    static const char *const BY_NODE[] = { "tunnel", "tunnel_gradient", "tunnel_look", "tunnel_lamp", "brightness", "tone", "lamp", "rows" };
+    FileSet one;
+    fileset_init(&one);
+    int ok = track_kit_add_named_text(path, &one, name, stem, err);
+    const SetFile *f = ok ? fileset_find(&one, name) : NULL;
+    uint8_t *kept = f != NULL ? malloc(f->size + 1) : NULL;
+    size_t n = 0;
+    for (size_t at = 0; kept != NULL && at < f->size;) {
+        const uint8_t *end = memchr(f->data + at, '\n', f->size - at);
+        const size_t len = end != NULL ? (size_t)(end - (f->data + at)) + 1 : f->size - at;
+        char line[64] = "", word[24] = "";
+        memcpy(line, f->data + at, len < sizeof line - 1 ? len : sizeof line - 1);
+        int by_node = 0;
+        if (sscanf(line, "%23s", word) == 1)
+            for (size_t i = 0; i < sizeof BY_NODE / sizeof BY_NODE[0]; ++i) by_node |= strcmp(word, BY_NODE[i]) == 0;
+        if (!by_node) memcpy(kept + n, f->data + at, len), n += len;
+        at += len;
+    }
+    ok = kept != NULL && fileset_add(set, name, kept, n);
+    if (!ok && err->message[0] == '\0') snprintf(err->message, sizeof err->message, "out of memory");
+    free(kept);
+    fileset_free(&one);
+    return ok;
+}
+
 /* one stage `n` of the piece `stem` into `set` (names as the piece's, "SIMDATA/..."), its road and art those of the CD track `root`; `dusk` is cleared when the CD has no dusk art */
 static int add_stage(const Aw6From *from, const Aw6Entry *entry, int chosen, const char *root, const char *stem, int n, FileSet *set, int *dusk, Aw6Report *report, char *why, size_t why_cap)
 {
     char piece_root[16];
     snprintf(piece_root, sizeof piece_root, "%s%d", stem, n);
     int has_dusk = 1;
+    const int disc_road = tri_of(entry, chosen, root) != NULL;
     for (int p = 0; p < TRACK_KIT_PART_COUNT; ++p) {
         const TrackKitPart *part = &TRACK_KIT_PARTS[p];
         char rel[PATH_CAP], name[PATH_CAP];
@@ -129,7 +158,9 @@ static int add_stage(const Aw6From *from, const Aw6Entry *entry, int chosen, con
             char path[PATH_CAP];
             ExchangeError err = { { 0 } };
             if (strcmp(part->kit, "places.txt") == 0 || !fsio_find_ci(from->port, rel, path, sizeof path)) continue;
-            const int added = part->tree ? track_kit_add_pictures(path, set, name, &err) : track_kit_add_named_text(path, set, name, piece_root, &err);
+            const int added = part->tree   ? track_kit_add_pictures(path, set, name, &err)
+                              : disc_road ? add_light_without_places(path, set, name, piece_root, &err)
+                                          : track_kit_add_named_text(path, set, name, piece_root, &err);
             if (!added) return refuse(why, why_cap, err.message, "");
             continue;
         }

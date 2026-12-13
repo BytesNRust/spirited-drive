@@ -18,6 +18,7 @@
 #include "formats/track_template.h"
 #include "formats/tri.h"
 #include "formats/zip.h"
+#include "game/race/track_light_track.h"
 #include "old_tri.h"
 #include "studio/fsio.h"
 
@@ -54,7 +55,10 @@ static uint8_t *bytes_of(const char *path, size_t *size)
 {
     ExchangeError err = { { 0 } };
     *size = 0;
-    return fsio_read_file(path, size, &err);
+    uint8_t *bytes = fsio_read_file(path, size, &err), *text = bytes != NULL ? realloc(bytes, *size + 1) : NULL;
+    if (text == NULL) return free(bytes), NULL;
+    text[*size] = 0;   /* the text files are searched as strings */
+    return text;
 }
 
 static void zip_files(const uint8_t *bytes, size_t n, FileSet *set)
@@ -94,7 +98,13 @@ static void make_cd(const char *repo)
     }
     free(tri);
     free(fam);
-    puts_to("port/track_light/AL1.txt", "# the port's\ntrack AL1\n");
+    /* node ranges of the CD's road: tunnels, brightness, lamps, tones; the sun and the snow are not by node */
+    static const char *const BY_NODE = "snow 1\ntunnel 3 9\n\ntime A\n  sun -28 - -\n  brightness 4 5 70\n  lamp 7 90\n  tone 1 2 ff0000:10\n\ntime B\n  brightness 1 2 40 road\n";
+    char light[400];
+    snprintf(light, sizeof light, "# the port's\ntrack AL1\n%s", BY_NODE);
+    puts_to("port/track_light/AL1.txt", light);
+    snprintf(light, sizeof light, "track AL3\n%s", BY_NODE);
+    puts_to("port/track_light/AL3.txt", light);
 }
 
 static void make_disc(void)
@@ -230,6 +240,13 @@ static void check_stage(const Aw6Scan *s, const char *cd)
 
     uint8_t *light = project_file(dir, "piece/track_light/AW0011.txt", &n);
     CHECK(light != NULL && n > 0 && strstr((char *)light, "track AW0011") != NULL, "the port's light under the new root");
+    /* stage 1's road is the disc's: the CD road's node ranges would fall anywhere on it */
+    static const char *const GONE[] = { "tunnel 3", "brightness", "lamp", "tone " };
+    for (size_t i = 0; light != NULL && i < 4; ++i) CHECK(strstr((char *)light, GONE[i]) == NULL, "stage 1 keeps the CD road's '%s': %s", GONE[i], (char *)light);
+    CHECK(light != NULL && strstr((char *)light, "sun -28") != NULL && strstr((char *)light, "snow 1") != NULL, "sun and snow stay: %s", (char *)light);
+    free(light);
+    light = project_file(dir, "piece/track_light/AW0013.txt", &n);   /* stage 3's road is the CD's: its lines still fit */
+    CHECK(light != NULL && strstr((char *)light, "tunnel 3 9") != NULL && strstr((char *)light, "lamp 7 90") != NULL, "a CD stage keeps its places: %s", light != NULL ? (char *)light : "");
     free(light);
     uint8_t *card = project_file(dir, "piece/card.png", &n);
     PngImage img = { 0 };
@@ -355,6 +372,42 @@ static int make_one(const char *workspace, const char *repo)
     return g_fail != 0;
 }
 
+/* the game reads what is left of each real light file of the port once the CD road's places are out: nothing by node, nothing that needed it */
+static void check_real_light(const Aw6Scan *s, const char *cd, const char *repo)
+{
+    static const char *const ROOTS[] = { "AL1", "AL2", "AL3", "CL1", "CL2", "CL3", "CY1", "CY2", "CY3", "TR1", "TR2", "TR3", "TR4", "TR5", "TR6", "TR7" };
+    for (size_t i = 0; i < sizeof ROOTS / sizeof ROOTS[0]; ++i) {
+        char path[900], header[16];
+        size_t len = 0;
+        snprintf(path, sizeof path, "%s/data/track_light/%s.txt", repo, ROOTS[i]);
+        char *text = (char *)bytes_of(path, &len);
+        snprintf(header, sizeof header, "\ntrack %s", ROOTS[i]);
+        char *at_header = text != NULL ? strstr(text, header) : NULL;
+        CHECK(at_header != NULL, "the real light of %s", ROOTS[i]);
+        if (at_header != NULL) {
+            memcpy(at_header, "\ntrack AL1", 10);   /* the same length: the disc's stage 1 takes it as AL1's */
+            put("port/track_light/AL1.txt", (const uint8_t *)text, len);
+            char dir[700], why[300] = "", rel[64];
+            CHECK(import(entry(s, "tracks1/t01"), cd, dir, sizeof dir, why, sizeof why), "import with %s's light: %s", ROOTS[i], why);
+            const char *stem = ini(dir, "stem");
+            char track[16];
+            snprintf(track, sizeof track, "%s1", stem);
+            snprintf(rel, sizeof rel, "piece/track_light/%s.txt", track);
+            size_t n = 0;
+            char *light = (char *)project_file(dir, rel, &n);
+            for (const char *letter = "ABC"; light != NULL && *letter != '\0'; ++letter) {
+                TrackLightFile file = { 0 };
+                int bad = 0;
+                const int ok = track_light_track_parse(light, n, track, *letter, 64 * TRI_NODES_PER_SEGMENT, &file, &bad);
+                CHECK(ok, "%s time %c: the game refuses line %d", ROOTS[i], *letter, bad);
+                if (ok) track_light_file_free(&file);
+            }
+            free(light);
+        }
+        free(text);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 4 && strcmp(argv[1], "--make") == 0) return make_one(argv[2], argv[3]);
@@ -381,6 +434,7 @@ int main(int argc, char **argv)
         check_stage(&s, cd);
         check_circuit(&s, cd);
         check_refusals(&s, cd);
+        check_real_light(&s, cd, argv[1]);
         check_list(cd);
         aw6_scan_free(&s);
     }
