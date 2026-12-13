@@ -1,5 +1,6 @@
 /* See app.h: whole clones of a CD track, kept as track kits (track_kit_project.h). */
 #include "app.h"
+#include "aw6_import.h"
 
 #include "formats/mod_ini.h"
 #include "formats/png.h"
@@ -58,6 +59,36 @@ int app_kit_into(App *a, const char *dir)
     a->kind = APP_KIND_KIT;
     app_keep_built_zip(a, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "opened: a whole track; Drive builds it first");
+    return 1;
+}
+
+int app_import_into(App *a, const char *dir)
+{
+    static Aw6Project p;   // big: not on the stack
+    char why[APP_MSG] = "";
+    if (!aw6_project_open(dir, &p, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "imported track: %s", why);
+        return 0;
+    }
+    snprintf(a->dir, sizeof a->dir, "%s", dir);
+    a->kind = APP_KIND_IMPORT;
+    a->kit_info = p.card;
+    a->aw6_clamped = p.clamped, a->aw6_ring_gap_m = p.ring_gap_m;
+    app_keep_built_zip(a, a->kit_info.id);
+    snprintf(a->status, sizeof a->status, "opened: an imported track; Drive builds it first");
+    return 1;
+}
+
+int app_import_build(App *a)
+{
+    char why[APP_MSG] = "", zip[APP_PATH];
+    if (!aw6_project_build(a->dir, zip, sizeof zip, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "build refused: %s", why);
+        return 0;
+    }
+    snprintf(a->zip, sizeof a->zip, "%s", zip);
+    snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
+    app_drive_refresh(a);
     return 1;
 }
 

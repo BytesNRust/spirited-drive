@@ -347,6 +347,11 @@ int mode_panels(const App *a, const char *out[], int cap)
         for (int i = 0; i < n && i < cap; ++i) out[i] = light[i];
         return cap < n ? cap : n;
     }
+    if (a->kind == APP_KIND_IMPORT) {
+        const char *const import[] = { PANEL_KIT, PANEL_PROBLEMS, PANEL_LOG };
+        for (int i = 0; i < 3 && i < cap; ++i) out[i] = import[i];
+        return cap < 3 ? cap : 3;
+    }
     if (a->kind == APP_KIND_KIT) {
         const char *const kit[] = { PANEL_KIT, PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_PROBLEMS, PANEL_LOG };
         for (int i = 0; i < 6 && i < cap; ++i) out[i] = kit[i];
@@ -394,7 +399,7 @@ void front_tabs(const App *a)
 {
     const char *const track[] = { PANEL_LIMITS, PANEL_NODE }, *const car[] = { PANEL_PREVIEW, PANEL_CAR }, *const masks[] = { PANEL_MASKS, PANEL_PREVIEW };
     const char *const *names = a->kind == APP_KIND_TRACK ? track : a->car.masks_only ? masks : car;
-    if (a->kind == APP_KIND_NONE || a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT) return;   // no tabs
+    if (a->kind == APP_KIND_NONE || a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) return;   // no tabs
     for (int i = 0; i < 2; ++i) ImGui::SetWindowFocus(names[i]);  
 }
 
@@ -734,7 +739,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
-    } else if (a->kind == APP_KIND_KIT) {   // a whole track: its card, under it the problems and the log
+    } else if (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) {   // a whole track or an imported one: its card, under it the problems and the log
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr("StudioKitDock"), ImGui::GetMainViewport());
         static bool kit_laid_out;
         if (step_nav_layout_due()) {
@@ -745,13 +750,15 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (reset || dock_is_empty(dock)) kit_layout(dock);
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
-        if (panel_open(PANEL_KIT_ART)) kit_art_panel(a, kit_art_texture(ren, a));
-        app_track_masks_load(a);   // the masks of the stage on show: scanned and made from the PSDs once, and again when a PSD is saved
-        app_track_masks_poll(a);
-        if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
-        if (strcmp(step_nav_active(a), "Light") == 0 && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
-            app_light_own_sync(a);
-            light_panel(a);
+        if (a->kind == APP_KIND_KIT) {   // an import's files are sealed: no pictures, masks or light to show
+            if (panel_open(PANEL_KIT_ART)) kit_art_panel(a, kit_art_texture(ren, a));
+            app_track_masks_load(a);   // the masks of the stage on show: scanned and made from the PSDs once, and again when a PSD is saved
+            app_track_masks_poll(a);
+            if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
+            if (strcmp(step_nav_active(a), "Light") == 0 && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
+                app_light_own_sync(a);
+                light_panel(a);
+            }
         }
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);

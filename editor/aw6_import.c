@@ -274,8 +274,8 @@ int aw6_import(const Aw6From *from, const Aw6Entry *entry, int chosen, const cha
         if (ring) snprintf(last, sizeof last, "laps=%s\n", track_kit_circuit_short(base) ? "short" : "long");
         else if (!circuit_base) snprintf(last, sizeof last, "traits_from=%s\n", traits);
         else last[0] = '\0';
-        const int len = snprintf(ini, sizeof ini, "source=aw6\nid=%s\nname=%s\nauthor=%s\ndescription=\nstem=%s\nkind=%s\nsegments=%d\n%stimes=%s\n", id, title, author, stem,
-                                 ring ? "circuit" : "stage", stages, last, dusk ? "dawn,day,dusk" : "day");
+        const int len = snprintf(ini, sizeof ini, "source=aw6\nid=%s\nname=%s\nauthor=%s\ndescription=\nstem=%s\nkind=%s\nsegments=%d\n%stimes=%s\nclamped=%d\nring_gap_m=%u\n", id, title, author, stem,
+                                 ring ? "circuit" : "stage", stages, last, dusk ? "dawn,day,dusk" : "day", report->clamped, (unsigned)report->ring_gap_m);
         FileSet out;
         fileset_init(&out);
         ExchangeError err = { { 0 } };
@@ -365,21 +365,49 @@ static int make_card(const char *ini, const FileSet *piece, char *card, size_t c
     return mod_ini_parse((const uint8_t *)card, strlen(card), info, why, why_cap);
 }
 
+/* project.ini's text (the caller frees) with the card made from it and the files of piece/ in `piece`; NULL with `why` */
+static char *open_project(const char *dir, FileSet *piece, char *card, size_t card_cap, ModInfo *info, char *why, size_t why_cap)
+{
+    char path[PATH_CAP];
+    ExchangeError err = { { 0 } };
+    char *ini = read_ini(dir);
+    if (ini == NULL) return refuse(why, why_cap, "cannot read", "project.ini"), NULL;
+    if (snprintf(path, sizeof path, "%s/piece", dir) >= (int)sizeof path || !fsio_read_tree(path, piece, &err)) refuse(why, why_cap, "cannot read the project's files", err.message);
+    else if (make_card(ini, piece, card, card_cap, info, why, why_cap)) return ini;
+    free(ini);
+    return NULL;
+}
+
+int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    memset(out, 0, sizeof *out);
+    char card[MOD_INI_MAX_SIZE], value[16];
+    FileSet piece;
+    fileset_init(&piece);
+    char *ini = open_project(dir, &piece, card, sizeof card, &out->card, why, why_cap);
+    if (ini != NULL) {
+        ini_get(ini, "clamped", value, sizeof value);
+        out->clamped = atoi(value);
+        ini_get(ini, "ring_gap_m", value, sizeof value);
+        out->ring_gap_m = (uint32_t)strtoul(value, NULL, 10);
+    }
+    free(ini);
+    fileset_free(&piece);
+    return ini != NULL;
+}
+
 int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, size_t why_cap)
 {
     why[0] = '\0';
-    char path[PATH_CAP], id[MOD_INI_ID_MAX + 1], card[MOD_INI_MAX_SIZE];
+    char path[PATH_CAP], card[MOD_INI_MAX_SIZE];
     ExchangeError err = { { 0 } };
     FileSet piece, pack;
     fileset_init(&piece);
     fileset_init(&pack);
-    char *ini = read_ini(dir);
-    if (ini == NULL) return refuse(why, why_cap, "cannot read", "project.ini");
-    ini_get(ini, "id", id, sizeof id);
     ModInfo info;
-    int ok = 0;
-    if (snprintf(path, sizeof path, "%s/piece", dir) >= (int)sizeof path || !fsio_read_tree(path, &piece, &err)) refuse(why, why_cap, "cannot read the project's files", err.message);
-    else ok = make_card(ini, &piece, card, sizeof card, &info, why, why_cap);
+    char *ini = open_project(dir, &piece, card, sizeof card, &info, why, why_cap);
+    int ok = ini != NULL;
     if (ok) {
         Report report;
         report_init(&report);
@@ -396,7 +424,7 @@ int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, siz
         uint8_t *bytes = ok ? zip_write_stored(&pack, &size) : NULL;
         if (bytes == NULL) ok = refuse(why, why_cap, "the piece does not fit a zip", "");
         if (ok && (snprintf(path, sizeof path, "%s/build", dir) >= (int)sizeof path || (mkdir(path, 0755) != 0 && errno != EEXIST))) ok = refuse(why, why_cap, "cannot make", path);
-        if (ok && snprintf(zip, zip_cap, "%s/build/%s.zip", dir, id) >= (int)zip_cap) ok = refuse(why, why_cap, "the path is too long", "");
+        if (ok && snprintf(zip, zip_cap, "%s/build/%s.zip", dir, info.id) >= (int)zip_cap) ok = refuse(why, why_cap, "the path is too long", "");
         if (ok && !fsio_write_atomic(zip, bytes, size, &err)) ok = refuse(why, why_cap, err.message, "");
         free(bytes);
     }

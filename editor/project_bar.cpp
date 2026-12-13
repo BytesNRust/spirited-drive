@@ -30,11 +30,12 @@ void package_items(App *a, bool track)
     const char *zip_why = track ? "The game is installing a package: Zip waits for it to finish."
                                 : app_car_building(a) ? "The car is being built" : "The game is installing a package: Zip waits for it to finish.";
     const char *zip_tip = track ? nullptr : "A table of what the zip holds and where each file comes from, then Write zip: build/<id>.zip (save what you changed first)";
-    if (deliver_item("Zip", track ? "track_build" : "build", !building, zip_why, zip_tip)) {
+    const bool imported = a->kind == APP_KIND_IMPORT;   // nothing to share yet; Install builds it
+    if (deliver_item("Zip", track ? "track_build" : "build", !building && !imported, imported ? "Sharing an imported track comes later: it holds the CD's files." : zip_why, zip_tip)) {
         if (track) app_track_zip(a);
         else app_zip_ask(a);   // a car's zip holds files made from the CD's: the table of them comes first
     }
-    const char *install_why = track ? (a->zip[0] == '\0' ? "Zip first (Deliver > Zip): Install puts that zip in the game's player folder."
+    const char *install_why = track ? (a->zip[0] == '\0' && !imported ? "Zip first (Deliver > Zip): Install puts that zip in the game's player folder."
                                        : app_install_busy(a) ? "The game is already installing a package."
                                        : car_race_busy(&a->race) ? "A drive is running: Install waits for it to end." : nullptr)
                                     : (app_car_building(a) || app_install_busy(a)) ? (app_install_busy(a) ? "The game is installing the package" : "The car is being built") : nullptr;
@@ -76,7 +77,7 @@ int problem_total(const App *a, int *red)
 bool car_checkable(const App *a) { return app_tweak_active(a) || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
 // Drive is for a track and a kit car of the workspace (the Drive dialog says the rest)
-bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
+bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
 }   // namespace
 
@@ -148,12 +149,12 @@ void project_bar_draw(App *a)
             }
             ImGui::TextDisabled("|");
 
-            const bool package = a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
+            const bool package = a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
             if (package || app_tweak_active(a)) {
                 const bool open = ImGui::BeginMenu("Deliver");
                 ui_probe("deliver");
                 if (open) {
-                    if (package) package_items(a, a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT);
+                    if (package) package_items(a, a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT);
                     if (app_tweak_active(a)) tweak_items(a);
                     if (app_catalogue_shown() &&
                         deliver_item("Catalogue...", "catalogue", !app_car_building(a), "The car is being built: wait for it to finish.",
