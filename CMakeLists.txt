@@ -1608,6 +1608,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_path_elide COMMAND test_editor_path_elide)
         add_test(NAME editor_idle COMMAND test_editor_idle)
         add_test(NAME editor_status_log COMMAND test_editor_status_log)
+        add_test(NAME editor_kit_look_drive COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_look_drive.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # a new car's Look step: its Drive panel opens the Drive window
         add_test(NAME editor_project_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_project_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the project bar under the menu bar: Undo and Redo with their reasons, the Deliver menu
     add_test(NAME editor_limits_text COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_limits_text.sh $<TARGET_FILE:tnfs-track-editor>)   # the Limits panel's warnings wrap inside it
     add_test(NAME editor_gameplay_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_gameplay_step.sh $<TARGET_FILE:tnfs-track-editor>)   # the Gameplay step: its keys reach project.ini and the piece
