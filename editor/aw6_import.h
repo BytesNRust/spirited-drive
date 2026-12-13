@@ -1,0 +1,46 @@
+/* A Studio project made from one track of the player's Action Ware 6 folder (aw6_scan.h): sealed, its road as the disc's author left it, converted to
+ * the CD's TRI, over the CD track it is named after. The project is
+ *
+ *   project.ini   source=aw6, and the card's keys (id, name, author, description, stem, kind, segments, laps or traits_from, times)
+ *   piece/        the package's files, as the game installs them: they are packed as they are
+ *   build/        the zip
+ *
+ * and no trace.json: the road cannot be edited. */
+#ifndef TNFS_EDITOR_AW6_IMPORT_H
+#define TNFS_EDITOR_AW6_IMPORT_H
+
+#include "aw6_scan.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* where an import reads: the Action Ware 6 folder, the CD's files and the port's data (its light and masks) */
+typedef struct {
+    const char *aw6, *cd, *port;
+} Aw6From;
+
+/* what the conversion left different from the disc's road */
+typedef struct {
+    int clamped;           /* terrain points moved to fit the CD's format */
+    uint32_t ring_gap_m;   /* a circuit that does not close by this many metres, 0 when it does */
+} Aw6Report;
+
+/* Makes <tracks_dir>/<id> from the TRI `tri` of `entry`; a stage takes the entry's other stages of the same CD track too, and the CD's for those
+ * it has not. `dir` gets the project's path. 0 with `why`, and nothing left, on failure. */
+int aw6_import(const Aw6From *from, const Aw6Entry *entry, int tri, const char *tracks_dir, char *dir, size_t dir_cap, Aw6Report *report, char *why, size_t why_cap);
+
+/* 1 when `dir` holds an imported project */
+int aw6_project_present(const char *dir);
+
+/* <dir>/build/<id>.zip from project.ini and piece/, checked the way the game checks a track piece; `zip` gets its path. 0 with `why`. */
+int aw6_project_build(const char *dir, char *zip, size_t zip_cap, char *why, size_t why_cap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

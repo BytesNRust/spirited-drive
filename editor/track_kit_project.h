@@ -12,6 +12,9 @@ extern "C" {
 /* 1 when `dir` holds a track kit: its card and the first stage's road */
 int track_kit_present(const char *dir);
 
+/* 1 when a project of `tracks_dir` (a kit's card or a project.ini) has this stem */
+int track_kit_stem_taken(const char *tracks_dir, const char *stem);
+
 /* The stem of a new track kit of `id`, one no project in `tracks_dir` has. 0 when none is free. */
 int track_kit_stem(const char *tracks_dir, const char *id, char *stem, size_t cap);
 

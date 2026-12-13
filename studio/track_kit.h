@@ -12,10 +12,18 @@
 
 #include "formats/exchange.h"
 
+#include <stddef.h>
+
 /* track build, without the talk. 0 with `err` filled on failure. */
 int track_kit_build_dir(const char *kit, ExchangeError *err);
 
 /* argv[0] is "track", argv[1] "kit" or "build". 0 with `err` filled on failure. */
 int track_kit_command(int argc, char **argv, ExchangeError *err);
+
+/* The PNGs of the folder `dir` into `set` under `prefix`/. 0 with `err`. */
+int track_kit_add_pictures(const char *dir, FileSet *set, const char *prefix, ExchangeError *err);
+
+/* A port text file of a track (light, places) into `set` as `name`, its "track <root>" line naming `root`: the game ignores one that names another. 0 with `err`. */
+int track_kit_add_named_text(const char *path, FileSet *set, const char *name, const char *root, ExchangeError *err);
 
 #endif
