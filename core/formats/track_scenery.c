@@ -1,0 +1,75 @@
+#include "formats/track_scenery.h"
+
+#include <math.h>
+#include <string.h>
+
+#include "formats/track_frame.h"
+#include "formats/tri.h"
+
+enum { DESCRIPTOR_BITMAP = 4, UNITS_PER_M = 256 };
+
+static void put_u16(uint8_t *p, unsigned v)
+{
+    p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8);
+}
+
+static void put_u32(uint8_t *p, uint32_t v)
+{
+    put_u16(p, v & 0xffff), put_u16(p + 2, v >> 16);
+}
+
+static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, int picture_count, ExchangeError *err)
+{
+    if (count > TRI_SCENERY_MAX) return exchange_fail(err, "%d objects beside the road: a track holds at most %d", count, TRI_SCENERY_MAX), 0;
+    if (count > 0 && (uint32_t)picture_count > t->descriptor_count)
+        return exchange_fail(err, "%d scenery pictures: the road's file holds %u", picture_count, (unsigned)t->descriptor_count), 0;
+    for (int i = 0; i < count; ++i) {
+        const TrackSceneryItem *it = &items[i];
+        if (it->node < 0 || (uint32_t)it->node >= t->node_count)
+            return exchange_fail(err, "object %d: node %d is not on the road, which has nodes 0..%u", i, it->node, (unsigned)t->node_count - 1), 0;
+        if (it->picture < 0 || it->picture >= picture_count)
+            return exchange_fail(err, "object %d: the stage art has no scenery picture %d (it has %d)", i, it->picture, picture_count), 0;
+        if (!(fabs(it->side_m) <= TRACK_SCENERY_SIDE_MAX_M))
+            return exchange_fail(err, "object %d: the side offset is at most %d m", i, TRACK_SCENERY_SIDE_MAX_M), 0;
+        if (!(fabs(it->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M))
+            return exchange_fail(err, "object %d: the height is at most %d m", i, TRACK_SCENERY_HEIGHT_MAX_M), 0;
+    }
+    return 1;
+}
+
+int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
+                        ExchangeError *err)
+{
+    if (count <= 0) return 1;
+    Tri t;
+    if (tri_open(&t, tri, size) != TRI_OK) return exchange_fail(err, "the road's file does not read"), 0;
+    if (!items_fit(&t, items, count, picture_count, err)) return 0;
+    for (int i = 0; i < picture_count; ++i) {
+        uint8_t *d = tri + t.descriptors_offset + (size_t)i * TRI_DESCRIPTOR_SIZE;
+        memset(d, 0, TRI_DESCRIPTOR_SIZE);
+        d[1] = DESCRIPTOR_BITMAP;
+        d[2] = (uint8_t)(i * 4);   /* resource_id / 4 is the scenery texture */
+        const uint32_t width = (uint32_t)pictures[i].width_px * (65536 / TRACK_SCENERY_PX_PER_M), height = (uint32_t)pictures[i].height_px * (65536 / TRACK_SCENERY_PX_PER_M);
+        put_u16(d + 4, width & 0xffff), put_u16(d + 6, width >> 16);
+        put_u16(d + 0xc, height & 0xffff), put_u16(d + 0xe, height >> 16);
+    }
+    uint8_t *slot = tri + t.scenery_offset;
+    for (int i = 0; i < count; ++i, slot += TRI_SCENERY_SIZE) {
+        TriNode node;
+        if (tri_node(&t, (uint32_t)items[i].node, &node) != TRI_OK) return exchange_fail(err, "object %d: node %d does not read", i, items[i].node), 0;
+        TrackFrame frame;
+        track_frame_of_node(&node, &frame);
+        const int32_t local[3] = { (int32_t)lround(items[i].side_m * UNITS_PER_M), (int32_t)lround(items[i].height_m * UNITS_PER_M), 0 };
+        int32_t world[3];
+        track_frame_to_world(&frame, local, world);
+        memset(slot, 0, TRI_SCENERY_SIZE);
+        put_u32(slot, (uint32_t)items[i].node);
+        slot[4] = (uint8_t)items[i].picture;
+        double turn = fmod(items[i].turn_deg, 360.0);
+        if (turn < 0) turn += 360.0;
+        slot[5] = (uint8_t)(lround(turn * 256.0 / 360.0) & 0xff);
+        for (int k = 0; k < 3; ++k) put_u16(slot + 0xa + 2 * k, (uint16_t)(int16_t)world[k]);
+    }
+    if (count < TRI_SCENERY_MAX) memset(slot, 0xff, 4);   /* the terminator */
+    return 1;
+}
