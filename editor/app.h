@@ -179,6 +179,7 @@ typedef struct {
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
+    int tmask_stage;             /* a whole track's: the stage on show, 0 for stage 1 */
     int tmask_masked_only;       /* the Masks table hides the textures that have no mask (its «With mask only» switch; 0 lists every texture) */
     int tmask_sel;               /* the row on show, -1 for none */
     uint8_t *tmask_rgba;         /* its picture, tmask_w x tmask_h: the track's texture with the mask over it (just the mask when the game's files are not found); NULL for none */
@@ -547,6 +548,7 @@ int app_track_masks_reveal(App *a, int psd);
 int app_track_masks_update(App *a, int replace_edited);
 int app_track_masks_edited_names(const App *a, char *out, size_t cap);
 int app_track_masks_rescan(App *a);
+void app_track_masks_stage(App *a, int stage);   /* a whole track's: shows stage `stage` (0 for stage 1), scanned at the next frame */
 int app_track_masks_changes_text(const App *a, char *out, size_t cap);
 /* Once a second, with the window's clock: a PSD saved again makes the PNGs again, the rows refresh and the photos are taken again with the new masks. 1 when it did. */
 int app_track_masks_poll(App *a);

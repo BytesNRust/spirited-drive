@@ -10,10 +10,11 @@
 #include "track_mask_make_psd.h"
 #include "track_tex.h"
 
-/* The art source of what is open (dep103's TrackArtSource): the folder whose light/, art-source/masks and art-generated/track_masks the panel works on, the track's stem, and where its textures
- * are read from. An original track (the Track light window) reads the CD's; an own track (the track editor) reads the project's own art FAM, art= of its project.ini. */
+/* The art source of what is open (dep103's TrackArtSource): the folder whose mask PSDs and PNGs the panel works on (track_masks_folders), the track's stem, and where its textures are read
+ * from. An original track (the Track light window) reads the CD's; an own track (the track editor) reads the project's own art FAM, art= of its project.ini; a whole track (a kit) reads the
+ * stage on show, over the kit's copy of its midday art. */
 typedef struct {
-    const char *root;
+    char root[APP_PATH];
     char stem[16];
     char fam[APP_PATH];   /* "" for an original track: its textures are the CD's */
 } ArtSource;
@@ -21,14 +22,19 @@ typedef struct {
 static int art_source(const App *a, ArtSource *out)
 {
     memset(out, 0, sizeof *out);
-    if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0' && original_track_stem_of(a->original_dir, out->stem, sizeof out->stem)) return out->root = a->original_dir, 1;
+    if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0' && original_track_stem_of(a->original_dir, out->stem, sizeof out->stem)) return snprintf(out->root, sizeof out->root, "%s", a->original_dir), 1;
+    if (a->kind == APP_KIND_KIT && a->dir[0] != '\0') {
+        snprintf(out->stem, sizeof out->stem, "%s", a->kit_info.stem);
+        snprintf(out->fam, sizeof out->fam, "%s/base/%d/day-english.fam", a->dir, a->tmask_stage + 1);
+        return snprintf(out->root, sizeof out->root, "%s/stage%d", a->dir, a->tmask_stage + 1), 1;
+    }
     if (a->kind != APP_KIND_TRACK || a->dir[0] == '\0') return 0;
     snprintf(out->stem, sizeof out->stem, "%s", a->project.stem);
     if (a->project.art[0] != '\0') {
         if (a->project.art[0] == '/') snprintf(out->fam, sizeof out->fam, "%s", a->project.art);
         else snprintf(out->fam, sizeof out->fam, "%s/%s", a->dir, a->project.art);
     }
-    return out->root = a->dir, 1;
+    return snprintf(out->root, sizeof out->root, "%s", a->dir), 1;
 }
 
 static int stem_of(const App *a, char *stem, size_t cap)
@@ -87,7 +93,7 @@ int app_track_masks_fam_opens(void)
 
 static const char *root_of(const App *a)
 {
-    ArtSource src;
+    static ArtSource src;
     return art_source(a, &src) ? src.root : "";
 }
 
@@ -106,7 +112,7 @@ static void changes_scan(App *a, const char *stem)
     char why[OT_WHY] = "";
     memset(&a->tmask_changes, 0, sizeof a->tmask_changes);
     a->tmask_changes_have = 0;
-    if (app_repo_data(a)[0] == '\0') return;
+    if (a->kind == APP_KIND_KIT || app_repo_data(a)[0] == '\0') return;   // a whole track's masks are its own, not the game's
     a->tmask_changes_have = track_masks_publish_plan(root_of(a), app_repo_data(a), stem, &a->tmask_changes, why, sizeof why);
     if (!a->tmask_changes_have) memset(&a->tmask_changes, 0, sizeof a->tmask_changes);
 }
@@ -233,19 +239,23 @@ int app_track_mask_create_psd(App *a)
     app_track_masks_refresh(a);
     for (int i = 0; i < a->tmasks.count; ++i)
         if (strcmp(a->tmasks.row[i].name, name) == 0) app_track_mask_select(a, i);
-    snprintf(a->status, sizeof a->status, "masks: %s.psd made in art-source/masks: paint its mask layer", name);
+    char psd[APP_PATH], png[APP_PATH];
+    const char *root = root_of(a);
+    track_masks_folders(root, psd, png, sizeof psd);
+    snprintf(a->status, sizeof a->status, "masks: %s.psd made in %s: paint its mask layer", name, psd + strlen(root) + 1);
     return 1;
 }
 
 int app_track_masks_reveal(App *a, int psd)
 {
-    char dir[APP_PATH];
+    char dir[APP_PATH], src[APP_PATH], gen[APP_PATH];
     struct stat st;
     const char *root = root_of(a);
     if (root[0] == '\0') return 0;
-    snprintf(dir, sizeof dir, psd ? "%s/art-source/masks" : "%s/art-generated/track_masks", root);
+    track_masks_folders(root, src, gen, sizeof src);
+    snprintf(dir, sizeof dir, "%s", psd ? src : gen);
     if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) {
-        snprintf(a->tmask_note, sizeof a->tmask_note, psd ? "There is no PSD folder yet: save a PSD named like the texture in art-source/masks of the track" : "There is no masks folder yet: it appears when a PNG is made");
+        snprintf(a->tmask_note, sizeof a->tmask_note, psd ? "There is no PSD folder yet: Create PSD makes it" : "There is no masks folder yet: it appears when a PNG is made");
         return 0;
     }
     snprintf(a->reveal, sizeof a->reveal, "%s", dir);
@@ -290,6 +300,14 @@ int app_track_masks_rescan(App *a)
     photos_again(a);
     snprintf(a->status, sizeof a->status, "masks: scanned again (%d texture%s)", a->tmasks.count, a->tmasks.count == 1 ? "" : "s");
     return 1;
+}
+
+void app_track_masks_stage(App *a, int stage)
+{
+    if (stage == a->tmask_stage) return;
+    drop_picture(a);
+    a->tmask_stage = stage;
+    a->tmasks_loaded = 0;
 }
 
 int app_track_masks_changes_text(const App *a, char *out, size_t cap)

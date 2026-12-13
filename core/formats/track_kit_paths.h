@@ -63,5 +63,7 @@ enum { TRACK_KIT_PART_COUNT = sizeof TRACK_KIT_PARTS / sizeof TRACK_KIT_PARTS[0]
 #define TRACK_KIT_README "README.txt"
 #define TRACK_KIT_BUILD "build"
 #define TRACK_KIT_BUILD_PIECE "build/piece"
+#define TRACK_KIT_MASKS "masks"           /* below stage<n>/: the PNGs the build takes (the "masks" part) */
+#define TRACK_KIT_MASKS_PSD "masks-psd"   /* below stage<n>/: the PSDs Studio makes them from; no part, never built */
 
 #endif

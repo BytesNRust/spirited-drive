@@ -39,5 +39,19 @@ second=$(cd "$kit/stage2/art/day-english" && find . -name '*.png' | sed 's|^\./|
 run "ui-click:step_Look,patience:10,ui-click:kit_art_stage,patience:5,ui-click:kit_art_stage_2,patience:5,ui-click:kit_art_picture_1,patience:5,ui-click:kit_art_reload,patience:10,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "Read again: $(tail -5 "$work/log")"
 grep -q "^open file: .*/stage2/art/day-english/$second\$" "$work/log" || fail "Read again lost the place: $(grep -i 'open file' "$work/log")"
 
+# the Look step's masks: the stage's own folder, listed over the kit's art; Create PSD writes beside them, not into the built folder
+run "ui-click:step_Look,patience:10,ui-focus:Track masks,patience:10,ui-rect:tmask_stage,ui-rect:tmask0_row" || fail "the masks of a whole track: $(tail -5 "$work/log")"
+[ -f "$kit/stage1/masks/scenery_00.png" ] || fail "the fixture kit has no mask"
+j=0; made=
+while [ $j -lt 3 ] && [ -z "$made" ]; do
+    run "ui-click:step_Look,patience:10,ui-focus:Track masks,patience:10,mask-select:$j,ui-click:tmask_create_psd,patience:5" || true
+    made=$(ls "$kit/stage1/masks-psd/"*.psd 2>/dev/null | head -1)
+    j=$((j + 1))
+done
+[ -n "$made" ] || fail "Create PSD made nothing in stage1/masks-psd: $(tail -5 "$work/log")"
+[ ! -d "$kit/stage1/art-source" ] || fail "an original track's folders appeared in a kit"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a PSD beside the masks: $(cat "$work/log")"
+[ -z "$(find "$kit/build/piece" -name '*.psd')" ] || fail "a PSD went into the built piece"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
