@@ -11,6 +11,7 @@
 
 #include "app.h"
 #include "aw6_import.h"
+#include "aw6_list.h"
 #include "duplicate.h"
 #include "formats/mod_ini.h"
 #include "formats/png.h"
@@ -104,6 +105,7 @@ static void make_disc(void)
     puts_to("aw6/tracks1/t01/readme.txt", "Pine Run\nby nobody\n");
     put("aw6/tracks2/t02/tr3.tri", ring, old_size(64));
     puts_to("aw6/tracks2/t03/cy1.tri", "not a track\n");
+    put("aw6/tracks2/t04/other.tri", stage, old_size(64));
     free(stage);
     free(ring);
 }
@@ -277,6 +279,44 @@ static void check_refusals(const Aw6Scan *s, const char *cd)
     CHECK(access(dir, F_OK) != 0, "and nothing is left: %s", dir);
 }
 
+static const Aw6Row *row_of(const Aw6List *l, const char *folder)
+{
+    for (int i = 0; i < l->count; ++i)
+        if (strcmp(l->scan.entry[l->row[i].entry].folder, folder) == 0) return &l->row[i];
+    CHECK(0, "no row of %s", folder);
+    return NULL;
+}
+
+/* what the Import window lists, and what ticking rows and importing them does */
+static void check_list(const char *cd)
+{
+    Aw6List l;
+    char why[160] = "";
+    CHECK(!aw6_list_open(at("empty"), cd, &l, why, sizeof why) && why[0] != '\0', "a folder with no tracks: %s", why);
+    CHECK(aw6_list_open(at("aw6"), cd, &l, why, sizeof why), "list: %s", why);
+    CHECK(l.count == 4, "a row an entry: %d", l.count);
+    const Aw6Row *pine = row_of(&l, "tracks1/t01"), *ring = row_of(&l, "tracks2/t02"), *city = row_of(&l, "tracks2/t03"), *other = row_of(&l, "tracks2/t04");
+    if (pine == NULL || ring == NULL || city == NULL || other == NULL) return;
+    CHECK(strcmp(pine->base, "AL1") == 0 && strcmp(pine->stages, "1, 2") == 0 && pine->state[0] == '\0', "stage: '%s' '%s' '%s'", pine->base, pine->stages, pine->state);
+    CHECK(strcmp(ring->base, "TR3") == 0 && ring->stages[0] == '\0' && ring->state[0] == '\0', "circuit: '%s' '%s' '%s'", ring->base, ring->stages, ring->state);
+    CHECK(strstr(city->state, "CY1") != NULL, "the CD has no such track: '%s'", city->state);
+    CHECK(strstr(other->state, "no CD track") != NULL, "no base: '%s'", other->state);
+
+    char aw6[700], port[700], tracks[700];
+    snprintf(aw6, sizeof aw6, "%s", at("aw6")), snprintf(port, sizeof port, "%s", at("port")), snprintf(tracks, sizeof tracks, "%s", at("listed/tracks"));
+    const Aw6From from = { aw6, cd, port };
+    mkdir(at("listed"), 0777);
+    CHECK(!aw6_list_import_next(&l, &from, tracks), "nothing ticked, nothing imported");
+    for (int i = 0; i < l.count; ++i) l.row[i].ticked = 1;
+    CHECK(aw6_list_waiting(&l) == 2, "a refused row is not imported: %d", aw6_list_waiting(&l));
+    int made = 0;
+    while (made < 5 && aw6_list_import_next(&l, &from, tracks)) ++made;
+    CHECK(made == 2 && aw6_list_waiting(&l) == 0, "both ready rows: %d", made);
+    CHECK(strncmp(pine->result, "imported", 8) == 0 && strncmp(ring->result, "imported", 8) == 0, "what was done: '%s' '%s'", pine->result, ring->result);
+    CHECK(access(at("listed/tracks/pine-run/project.ini"), F_OK) == 0, "the project");
+    aw6_list_free(&l);
+}
+
 /* for editor_import_race.sh: the synthetic disc in `workspace`, its stage and its circuit imported over a real CD; prints the projects' folders */
 static int pick(const char *cd, const char *port, const char *workspace)
 {
@@ -318,6 +358,13 @@ static int make_one(const char *workspace, const char *repo)
 int main(int argc, char **argv)
 {
     if (argc == 4 && strcmp(argv[1], "--make") == 0) return make_one(argv[2], argv[3]);
+    if (argc == 4 && strcmp(argv[1], "--tree") == 0) {   /* for editor_import_wizard.sh: the synthetic disc and CD in DIR */
+        snprintf(g_root, sizeof g_root, "%s", argv[2]);
+        make_cd(argv[3]);
+        make_disc();
+        puts_to("cd/SIMDATA/CARFAMS/none.txt", "");   /* what Studio takes for the game's files */
+        return g_fail != 0;
+    }
     if (argc == 5 && strcmp(argv[1], "--pick") == 0) return pick(argv[2], argv[3], argv[4]);
     const char *tmp = getenv("TMPDIR");
     snprintf(g_root, sizeof g_root, "%s/aw6-import-XXXXXX", tmp != NULL && tmp[0] != '\0' ? tmp : "/tmp");
@@ -329,11 +376,12 @@ int main(int argc, char **argv)
     char cd[700], why[160] = "";
     snprintf(cd, sizeof cd, "%s", at("cd"));
     Aw6Scan s;
-    CHECK(aw6_scan(at("aw6"), AW6_MANIFEST, AW6_MANIFEST_COUNT, 1, &s, why, sizeof why) && s.count == 3, "scan: %d %s", s.count, why);
+    CHECK(aw6_scan(at("aw6"), AW6_MANIFEST, AW6_MANIFEST_COUNT, 1, &s, why, sizeof why) && s.count == 4, "scan: %d %s", s.count, why);
     if (g_fail == 0) {
         check_stage(&s, cd);
         check_circuit(&s, cd);
         check_refusals(&s, cd);
+        check_list(cd);
         aw6_scan_free(&s);
     }
     if (g_fail == 0) printf("ok\n"), fsio_remove_tree(g_root);

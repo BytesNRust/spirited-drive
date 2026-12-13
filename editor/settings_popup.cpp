@@ -103,7 +103,7 @@ void sources_rows(App *a, bool opened)
     static char checked[SOURCE_COUNT][APP_PATH];
     static const char *const HELP[SOURCE_COUNT] = {
         "The folder with the files of your Need for Speed SE (PC) CD. Studio reads the original cars and tracks from it. Required to retouch or copy them.",
-        "Your copy of Action Ware 6 (1996): the folder with tracks1 and tracks2. Optional: Studio counts its tracks; Import comes later.",
+        "Your copy of Action Ware 6 (1996): the folder with tracks1 and tracks2. Optional: Import... in My projects makes projects from its tracks.",
         "Your copy of Need for Speed III. Optional: kept for Import, which comes later." };
     take_picked(a);
     ImGui::SeparatorText("Sources");

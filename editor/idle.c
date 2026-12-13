@@ -27,5 +27,5 @@ int headless_paused(int drawn, int hover_only)
 
 int app_animating(const App *a)
 {
-    return a->kind == APP_KIND_CAR && (a->model_auto_rotate || a->night.police || (a->model_wheels == 1 && !a->model_wheels_fixed));
+    return a->import_running || (a->kind == APP_KIND_CAR && (a->model_auto_rotate || a->night.police || (a->model_wheels == 1 && !a->model_wheels_fixed)));
 }

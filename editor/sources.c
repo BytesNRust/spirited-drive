@@ -86,7 +86,7 @@ void source_check(int which, const char *dir, SourceCheck *out)
         }
         out->state = SOURCE_OK;
         snprintf(out->root, sizeof out->root, "%s", dir);
-        snprintf(out->text, sizeof out->text, "Action Ware 6: %d track%s found. Import comes later.", scan.count, scan.count == 1 ? "" : "s");
+        snprintf(out->text, sizeof out->text, "Action Ware 6: %d track%s found. Import... in My projects brings them in.", scan.count, scan.count == 1 ? "" : "s");
         aw6_scan_free(&scan);
         return;
     }

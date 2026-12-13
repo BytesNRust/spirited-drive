@@ -213,6 +213,9 @@ typedef struct {
     int photo_dialog;            /* the Car window's Add photo... asks main.c for a PNG file dialog; main.c takes it back to 0 */
     int backdrop_dialog;         /* the Model window's Choose... asks main.c for a PNG file dialog (the card photo's backdrop); main.c takes it back to 0 */
     int settings_dialog;         /* File > Settings is up */
+    int import_tracks;           /* My projects > Import... is up (import_popup.cpp) */
+    int import_running;          /* ...and is importing the ticked rows, one a frame */
+    int library_stale;           /* projects were made under My projects: scanned again */
     char import_obj[APP_PATH], import_low[APP_PATH], import_textures[APP_PATH];   /* the Model window's Import a model: its three paths ("" for none) */
     int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
     CatalogueUi catalogue;       /* Deliver > Catalogue (app_catalogue.c) */
