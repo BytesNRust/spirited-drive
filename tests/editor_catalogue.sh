@@ -34,7 +34,8 @@ out=$(run --frames 30 "$kit" --steps "$open,ui-click:catalogue_send,status" 2>&1
 grep -q '^licence=' "$kit/mod.ini" && fail "the card has a licence nobody chose"
 out=$(run --frames 30 "$kit" --steps "$fill,ui-click:catalogue_send,zip-wait,ui-click:zip_cancel,status" 2>&1) || fail "Car, cancelled: $out"
 echo "$out" | grep -q '^open-url:' && fail "a cancelled zip opened the form: $out"
-out=$(run --frames 30 "$kit" --steps "$fill,ui-click:catalogue_send,zip-wait,zip-write,status" 2>&1) || fail "Car: $out"
+out=$(run --frames 30 "$kit" --steps "$fill,ui-click:catalogue_send,zip-wait,ui-click:zip_write,build-wait,poll-wait:1,status" 2>&1) || fail "Car: $out"
+echo "$out" | grep '^status' | tail -1 | grep -q 'catalogue: attach' || fail "the attach line did not stay after the zip build: $out"
 url_of "$out" car
 grep -qx 'licence=CC-BY-4.0' "$kit/mod.ini" || fail "the car's card has no licence"
 ls "$kit"/build/car-supra-*.zip >/dev/null 2>&1 || fail "no zip of the car to share"

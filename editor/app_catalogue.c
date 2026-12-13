@@ -132,8 +132,10 @@ void app_catalogue_poll(App *a)
         if (a->zip_ask == APP_ZIP_ASKING) c->errors = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
         return;
     }
+    if (app_car_building(a)) return;   /* Write zip builds the car too: its status comes first, or it would cover the line below */
     c->pending = 0;
     if (a->zip_written[0] == '\0') return;   /* cancelled, or no zip: the status says why */
+    if (!a->car_build.ok) return;   /* the build failed: the status keeps the reason */
     if (c->errors > 0) {
         snprintf(a->status, sizeof a->status, "catalogue: Check found %d errors (see Problems): fix them before sending", c->errors);
         return;

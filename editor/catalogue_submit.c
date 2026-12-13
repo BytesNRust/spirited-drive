@@ -1,11 +1,10 @@
 #include "catalogue_submit.h"
 
 #include "formats/mod_ini.h"
-#include <errno.h>
+#include "studio/fsio.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 static int say(char *why, size_t why_cap, const char *fmt, const char *arg)
 {
@@ -39,17 +38,12 @@ int catalogue_submit_url(const CatalogueSubmit *s, char *out, size_t cap)
     return ok;
 }
 
-/* `bytes` as `path`, through a file beside it: a failure leaves what was there */
+/* `bytes` as `path`, its folder made when missing; a failure leaves what was there */
 static int put_file(const char *path, const void *bytes, size_t size)
 {
-    char tmp[2100];
-    if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) return 0;
-    FILE *f = fopen(tmp, "wb");
-    int ok = f != NULL && fwrite(bytes, 1, size, f) == size;
-    if (f != NULL) ok &= fclose(f) == 0;
-    if (ok) ok = rename(tmp, path) == 0;
-    if (!ok) remove(tmp);
-    return ok;
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    return fsio_write_atomic(path, bytes, size, &err);
 }
 
 /* `description` ("" removes it) and `licence` set in the flat key=value file at `path`; `card`: what is written must be a mod.ini the game takes */
@@ -105,8 +99,6 @@ int catalogue_shots(const char *dir, const char *const shot[CATALOGUE_SHOTS], ch
     int ok = 1;
     for (int i = 0; ok && i < CATALOGUE_SHOTS; i++)
         if (shot[i][0] != '\0' && (bytes[i] = read_png(shot[i], &size[i])) == NULL) ok = say(why, why_cap, "%s is not a PNG of 10 MB or less", shot[i]);
-    if (ok && (snprintf(path, sizeof path, "%s/catalogue", dir) >= (int)sizeof path || (mkdir(path, 0777) != 0 && errno != EEXIST)))
-        ok = say(why, why_cap, "cannot make %s", path);
     for (int i = 1; ok && i <= CATALOGUE_SHOTS; i++) {
         snprintf(path, sizeof path, "%s/catalogue/shot-%d.png", dir, i);
         remove(path);
