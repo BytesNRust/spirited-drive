@@ -45,6 +45,7 @@ typedef struct {
     SDL_AtomicInt done;
     char path[INSTALL_PATH_MAX];
     char message[INSTALL_MESSAGE_MAX]; /* what it did, or why not, once it has ended */
+    char id[MOD_INI_ID_MAX + 1];       /* the mod it installed, "" when it did not */
 } InstallJob;
 
 /* the CD a format 2 mod takes files from, looked up and given to mod_store: 1 when there is one */

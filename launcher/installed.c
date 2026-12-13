@@ -62,7 +62,9 @@ static int install_run(void *data)
     ModInfo info;
     char old[MOD_INI_VERSION_MAX + 1], why[300];
     ModStoreOutcome how;
-    if (!mod_store_install_outcome(job->path, &info, old, sizeof old, &how, why, sizeof why))
+    const int ok = mod_store_install_outcome(job->path, &info, old, sizeof old, &how, why, sizeof why);
+    if (ok) SDL_strlcpy(job->id, info.id, sizeof job->id);
+    if (!ok)
         refused(job, why);
     else if (how == MOD_STORE_UPDATED)
         SDL_snprintf(job->message, sizeof job->message, "Updated %s from %s to %s.", info.name, old, info.version);
@@ -102,6 +104,7 @@ int install_start(InstallJob *job, const char *path)
     installed_find_cd(); /* each time: the game may have been set up since the Manager started */
     SDL_strlcpy(job->path, path, sizeof job->path);
     job->message[0] = '\0';
+    job->id[0] = '\0';
     SDL_SetAtomicInt(&job->done, 0);
     job->thread = SDL_CreateThread(install_run, "install", job);
     if (job->thread == NULL) SDL_snprintf(job->message, sizeof job->message, "The install could not be started: %s", SDL_GetError());

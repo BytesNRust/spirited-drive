@@ -175,6 +175,38 @@ void installed_row(Manager *m, int i)
     ImGui::PopID();
 }
 
+// a mod just installed that no edition uses does nothing yet: says so and offers the editions
+void add_offer(Manager *m)
+{
+    const InstalledRow *row = nullptr;
+    for (int i = 0; i < m->row_count; ++i)
+        if (m->rows[i].state == INSTALLED_OK && SDL_strcmp(m->rows[i].id, m->fresh_id) == 0) row = &m->rows[i];
+    if (row == nullptr || row->used > 0) return;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("It is off until you add it to an edition.");
+    ImGui::SameLine();
+    if (ImGui::Button("Add to edition...")) ImGui::OpenPopup("add_to");
+    ui_probe("add_to_edition");
+    if (!ImGui::BeginPopup("add_to")) return;
+    char probe[sizeof("add_in_") + EDITION_ID_MAX];
+    for (int i = 0; i < m->edition_count; ++i) {
+        SDL_snprintf(probe, sizeof probe, "add_in_%s", m->editions[i].id);
+        ImGui::PushID(probe);
+        if (ImGui::Selectable(m->editions[i].name)) {
+            SDL_strlcpy(m->add_to, m->editions[i].id, sizeof m->add_to);
+            m->add_asked = 1;
+        }
+        ui_probe(probe);
+        ImGui::PopID();
+    }
+    if (ImGui::Selectable("New edition")) {
+        m->add_to[0] = '\0';
+        m->add_asked = 1;
+    }
+    ui_probe("add_new");
+    ImGui::EndPopup();
+}
+
 void installed_page(Manager *m)
 {
     ImGui::BeginDisabled(m->installing != 0);
@@ -185,6 +217,7 @@ void installed_page(Manager *m)
     ImGui::TextDisabled(m->installing ? "Installing..." : "or drop its zip on this window");
     if (m->installed_message[0] != '\0') ImGui::TextWrapped("%s", m->installed_message);
     if (m->installing) return;   // the folders are being written: the rows come back when it ends
+    add_offer(m);
     if (m->row_count == 0) {
         ImGui::TextDisabled("No mods are installed.");
         return;

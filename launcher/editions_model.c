@@ -167,3 +167,24 @@ int editions_model_move(EditionsModel *m, int row, int step)
     if (m->selected == 0 || !content_rows_move(&m->edition, &out, m->tab, &m->rows, row, step)) return 0;
     return save(m, &out);
 }
+
+int editions_model_add(EditionsModel *m, const char *edition_id, const char *mod_id)
+{
+    editions_model_load(m);
+    if (edition_id[0] == '\0') {
+        if (!editions_model_new(m)) return 0;
+    } else {
+        int at = 1;
+        while (at < m->count && strcmp(m->list[at].id, edition_id) != 0) at++;
+        if (at >= m->count) return refuse(m, "That edition is not there any more");
+        editions_model_select(m, at);
+    }
+    for (int tab = 0; tab < CONTENT_TABS; tab++) {
+        editions_model_tab(m, tab);
+        for (int i = 0; i < m->rows.count; i++) {
+            const ContentRow *const r = &m->rows.row[i];
+            if (r->kind == CONTENT_ROW_MOD && strcmp(r->id, mod_id) == 0) return r->on || editions_model_switch(m, i);
+        }
+    }
+    return refuse(m, "That mod is not installed");
+}
