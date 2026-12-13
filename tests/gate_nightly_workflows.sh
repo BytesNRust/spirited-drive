@@ -79,6 +79,9 @@ for job in linux macos windows; do
     awk -v job="  $job:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: changes$/ { n = 1 } on && /^    if: .*!cancelled\(\) .*!\(needs\.changes\.result == .success. && needs\.changes\.outputs\.docs_only == .true.\)/ { i = 1 } END { exit !(n && i) }' "$chk" ||
         fail "${wf_checks}'s job $job does not skip on a docs-only change, or does not fail closed (!cancelled() and a changes that succeeded)"
 done
+# pr.yml's windows job builds Studio too (compile only, a build folder of its own, a warning fails): nothing else stops the Windows port from breaking
+awk '$0 == "  windows:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /cmake -S \. -B build\/studio .*-DTNFS_EDITOR=ON/ { a = 1 } on && /cmake --build build\/studio --target tnfs-track-editor/ { b = 1 } on && /grep .warning:. out\/build-studio\.log/ { c = 1 } END { exit !(a && b && c) }' "$chk" ||
+    fail "${wf_checks}'s job windows does not build Studio (tnfs-track-editor, TNFS_EDITOR=ON) failing on a warning"
 # mac · build: a pull request's Mac, build and warnings only (no tests, not required), skipped on docs-only; it must not run in the queue or on main
 awk '$0 == "  mac-build:" { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    name: mac · build$/ { a = 1 } on && /^    needs: changes$/ { b = 1 } on && /^    if: .*github\.event_name == .pull_request. .*docs_only/ { c = 1 } on && /ctest/ { d = 1 } END { exit !(a && b && c && !d) }' "$chk" ||
     fail "${wf_checks}'s job mac-build is not named 'mac · build', does not wait for changes, does not run on pull_request only and skip docs-only, or runs tests"

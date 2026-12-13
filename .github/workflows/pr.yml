@@ -10,13 +10,13 @@
 #   called by Candidate (linux_only)                  Linux: build and every test (candidate.yml calls Validate for Windows and macOS).
 # So a green pull request says nothing about macOS: Validate or the Nightly does, or a run by hand.
 #   linux    Ubuntu with the flake's own toolchain (nix develop), Release with Studio: every test; a compiler warning fails.
-#   windows  MSYS2 UCRT64 gcc: everything the Windows version builds, every test, the exe's smoke; a compiler warning fails (plan W1).
+#   windows  MSYS2 UCRT64 gcc: everything the Windows version builds, every test, the exe's smoke, then Studio compiles; a compiler warning fails (plan W1).
 #   macos    Apple Silicon (macos-15), Release with Studio (the editor, the default configuration): every test; a compiler warning fails (the Apple SDK's
 #            warnings, and GitHub's macOS has no `timeout`).
 # The rest (AddressSanitizer + UndefinedBehaviorSanitizer, Intel, and the game-only release configuration of the downloads) runs every night: nightly.yml.
 # A pull request that changes only docs or notes (*.md, docs/, notes/) still gets the three required jobs, skipped (job `changes`, tools/checks_docs_only.sh): a skipped job counts as passed for a required check, and a job that never started would hold the merge queue. By hand too (Actions > Checks > Run workflow).
 # The Windows job keeps going past a broken target (ninja -k 0) and runs ctest on all, so its summary lists everything that fails, not the first thing; the logs go up as an artifact.
-# Studio (the editor, TNFS_EDITOR) is built on Linux and macOS: it is not part of the Windows version. ccache keeps the objects between runs: Build cache (main.yml) saves the cache, every branch restores it.
+# Studio (the editor, TNFS_EDITOR) is built on Linux and macOS with every test; on Windows it only compiles, in a build folder of its own: it is not part of the Windows version. ccache keeps the objects between runs: Build cache (main.yml) saves the cache, every branch restores it.
 # ctest starts the longest tests first when it knows their times (build/Testing/Temporary/CTestCostData.txt); a fresh build folder does not, and the longest one
 # (editor_light_window) then started minutes in and set the job's length. So Linux and macOS keep that file from run to run: every run saves it, a branch restores
 # its own last one, or main's.
@@ -292,6 +292,16 @@ jobs:
         run: |
           sh tests/exe_smoke.sh build/tnfs.exe 2>&1 | tee out/smoke.log
           test "${PIPESTATUS[0]}" -eq 0
+      - name: Studio compiles (no package, no tests)
+        if: ${{ !cancelled() }}
+        run: |
+          cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_EDITOR=ON -DTNFS_LAUNCHER=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build/studio --target tnfs-track-editor -- -k 0 2>&1 | tee out/build-studio.log
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep 'warning:' out/build-studio.log | sort -u | grep .; then
+            echo "the Studio build has compiler warnings" >&2
+            exit 1
+          fi
       - name: What fails
         if: always()
         run: |
