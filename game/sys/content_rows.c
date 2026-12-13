@@ -89,7 +89,10 @@ static void named_rows(ContentRows *out, const Edition *e, int tab, const Conten
         if (hidden(tab, l[i])) continue;
         if (stock != NULL) r = add(out, l[i], stock, "", CONTENT_ROW_GAME, 1);
         else if (k >= 0) r = add(out, l[i], m->installed[k].name, m->installed[k].version, CONTENT_ROW_MOD, 1);
-        else if ((r = add(out, l[i], l[i], "", CONTENT_ROW_MISSING, 1)) != NULL) r->backup = removed_has(m, l[i]);
+        else {
+            const int gone = mod_find(m->removed, m->removed_count, tab, l[i]);   /* a removed mod keeps its name */
+            if ((r = add(out, l[i], gone >= 0 ? m->removed[gone].name : l[i], "", CONTENT_ROW_MISSING, 1)) != NULL) r->backup = removed_has(m, l[i]);
+        }
         if (r != NULL && k >= 0 && m->backups != NULL) r->backup = m->backups[k];
     }
 }
