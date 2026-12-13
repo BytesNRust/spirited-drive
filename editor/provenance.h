@@ -38,7 +38,7 @@ typedef struct {
 /* The bases of a car made from the CD car `from`, built under `stem`: its CFM, PDN and PBS. Writes CAR_PIECE_FILES entries and returns that number. */
 int provenance_car_bases(const char *stem, const char *from, ProvenanceBase *out);
 
-/* The bases of a track kit's build made from the CD track `from` ("AL", "CL" or "CY") under `stem`: each stage's files of the CD (not the port's).
+/* The bases of a track kit's build made from the CD track `from` ("AL", "CL", "CY" or a circuit, "TR1".."TR7": one stage) under `stem`: each stage's files of the CD (not the port's).
  * Writes at most PROVENANCE_TRACK_BASES_MAX entries and returns their number. */
 int provenance_track_bases(const char *stem, const char *from, int stages, ProvenanceBase *out);
 

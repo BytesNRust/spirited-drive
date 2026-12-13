@@ -37,7 +37,7 @@ SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy tnfs --user MYUSER --data original
 
 ## A track kit
 
-A kit is the flat sources of a track piece made from one of the CD's point-to-point tracks, Alpine (`AL`), Coastal (`CL`) or City (`CY`), with all three stages. `core/formats/track_kit_paths.h` is the one place that spells its folders:
+A kit is the flat sources of a track piece made from one of the CD's tracks: a point-to-point one, Alpine (`AL`), Coastal (`CL`) or City (`CY`), with all three stages, or a circuit (`TR1` to `TR7`), with its one ring as stage 1. A circuit's card says `kind=circuit` and the lap set the CD races it with, and takes no `traits_from`. `core/formats/track_kit_paths.h` is the one place that spells its folders:
 
 - `stage<n>/road/`: the stage's `.TRI` as tables (road nodes, scenery placements, terrain).
 - `stage<n>/art/day-english/`, `day-german/`, `dusk/` (dawn and dusk), `mirror/`, `rally/`: the art banks, their pictures as PNG.
@@ -52,5 +52,5 @@ tnfs-studio track build KIT
 
 `track kit` writes into an empty folder. `track build` makes `KIT/build/piece/` (the piece as the game installs it) and `KIT/build/<id>.zip` from the kit alone. A table or picture you did not edit gives the CD's bytes again, under the new stem. A kit holds the CD's data: it is yours to work with, not to publish.
 
-In Spirited Drive Studio, **Clone… > Track > Whole track** makes a kit of Alpine, City or Coastal in the workspace. Its window says what it is; Drive builds it. Deliver > Zip builds it, shows what the zip to share will hold and writes `build/<id>-<version>.zip`, with none of the CD's files in it ([mod-format.md](mod-format.md)). Its **Look** step lists the pictures of each stage and art bank, opens one in your picture program and puts the original's back; the tables are edited as files, in the stage folders.
+In Spirited Drive Studio, **Clone… > Track > Whole track** makes a kit of Alpine, City, Coastal or one of the circuits in the workspace. Its window says what it is; Drive builds it. Deliver > Zip builds it, shows what the zip to share will hold and writes `build/<id>-<version>.zip`, with none of the CD's files in it ([mod-format.md](mod-format.md)). Its **Look** step lists the pictures of each stage and art bank, opens one in your picture program and puts the original's back; the tables are edited as files, in the stage folders.
 

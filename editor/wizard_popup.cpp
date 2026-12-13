@@ -44,17 +44,16 @@ void originals_tab(App *a)
 {
     Wizard *w = &a->wizard;
     char label[64];
-    static const char *const WHOLE_NAMES[] = { "Alpine", "City", "Coastal" };
     const bool whole = w->type == WIZARD_TRACK && w->whole != 0;
-    if (whole) snprintf(label, sizeof label, "%s", WHOLE_NAMES[w->track]);
+    if (whole) snprintf(label, sizeof label, "%s", wizard_whole_name(w->track));
     else base_label(w->type, w->base[w->type], label, sizeof label);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Copy  ");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(220.0f);
     if (ImGui::BeginCombo("##base", label)) {
-        for (int b = 0; whole && b < (int)(sizeof WHOLE_NAMES / sizeof WHOLE_NAMES[0]); ++b) {
-            if (ImGui::Selectable(WHOLE_NAMES[b], b == w->track)) w->track = b;
+        for (int b = 0; whole && wizard_whole_name(b) != NULL; ++b) {
+            if (ImGui::Selectable(wizard_whole_name(b), b == w->track)) w->track = b;
             if (b == w->track) ImGui::SetItemDefaultFocus();
             char probe[32];
             snprintf(probe, sizeof probe, "wizard_base_%d", b);
@@ -77,7 +76,7 @@ void originals_tab(App *a)
     ui_probe("wizard_base");
     ImGui::SameLine();
     help_marker(w->type == WIZARD_CAR ? "The new car starts as a copy of this car: its model, specs (handling), sound, dash and masks. Change them afterwards in the car's windows."
-                : whole              ? "A new track that is a copy of this one, all its stages."
+                : whole              ? "A new track that is a copy of this one, all of it."
                                      : "A new track that follows this CD track's road.");
     if (w->type != WIZARD_TRACK) return;
     if (ImGui::RadioButton("Road only, Studio art", !whole)) w->whole = 0;
@@ -89,7 +88,7 @@ void originals_tab(App *a)
     if (ImGui::RadioButton("Whole track", whole)) w->whole = 1;
     ui_probe("wizard_whole_track");
     ImGui::SameLine();
-    help_marker("Every stage of Alpine, City or Coastal: road, scenery, pictures, light and masks, as files of your own. It races with that track's traffic. The circuits cannot be copied whole yet.");
+    help_marker("Every stage of Alpine, City or Coastal, or a whole circuit: road, scenery, pictures, light and masks, as files of your own. A stage races with that track's traffic; a circuit has none.");
 }
 
 // a project of this workspace that can be copied into one of `type`
