@@ -8,7 +8,8 @@
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
  * "row: id|version|state|used=N|backups=N" line per mod of the Installed page (and "why: id: ..." for one that cannot be read).
- * A --click of "drop:FILE" drops FILE on the window. */
+ * A --click of "drop:FILE" drops FILE on the window, one of
+ * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -189,7 +190,10 @@ static void catalogue_step(Manager *m, InstallJob *job)
         m->rows_stale = 1;
     }
     const int installing = r->install != NULL;
-    if (catalogue_run_step(r, shown)) m->rows_stale = 1;
+    if (catalogue_run_step(r, shown)) {
+        m->rows_stale = 1;
+        rows_status(m);   /* now: the next frame draws the rows, and what they held was in the catalogue just freed */
+    }
     if (installing && r->install == NULL && r->asks < 0) SDL_strlcpy(m->installed_message, r->installed_message, sizeof m->installed_message);
     m->installing = job->thread != NULL || catalogue_run_installing(r);
 }
@@ -298,7 +302,10 @@ int main(int argc, char **argv)
         /* a click waits for what the last one started, and for the frames a table takes to lay out what arrived */
         quiet = catalogue_run_busy(&catalogue) || m.rows_stale ? 0 : quiet + 1;
         const int waiting = (catalogue.opened || catalogue.catalogue.serial != 0) && quiet < 4;
-        if (frame >= 2 && click < o.click_count && phase == 0 && waiting) {
+        const char *widget = click < o.click_count ? o.clicks[click] : "";
+        const int now = strncmp(widget, "now:", 4) == 0;   /* clicked without waiting, under what still runs */
+        if (now) widget += 4;
+        if (frame >= 2 && click < o.click_count && phase == 0 && waiting && !now) {
             SDL_Delay(1);
         } else if (frame >= 2 && click < o.click_count && phase == 0 && o.typed[click]) {
             manager_window_type(o.clicks[click]);
@@ -307,8 +314,8 @@ int main(int argc, char **argv)
             manager_window_drop(o.clicks[click] + 5);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0) {
-            if (!manager_window_find(o.clicks[click], &x, &y)) {
-                fprintf(stderr, "Spirited Drive Manager: no widget '%s'\n", o.clicks[click]);
+            if (!manager_window_find(widget, &x, &y)) {
+                fprintf(stderr, "Spirited Drive Manager: no widget '%s'\n", widget);
                 status = 1;
                 break;
             }
