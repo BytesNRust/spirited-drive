@@ -4,11 +4,15 @@
 #define TNFS_EDITOR_PROVENANCE_H
 
 #include "formats/exchange.h"
+#include "formats/track_kit_paths.h"
+#include "formats/track_piece.h"
 
 #define PROVENANCE_PATH 200
 
 /* MISSING: the file has a base and the CD does not have it */
 enum { PROVENANCE_OWN, PROVENANCE_CD, PROVENANCE_PATCHED, PROVENANCE_MISSING };
+
+enum { PROVENANCE_TRACK_BASES_MAX = TRACK_PIECE_SEGMENTS_MAX * TRACK_KIT_PART_COUNT };
 
 /* the file `path` of the mod starts from the CD's `cd_path` (relative to the CD's root) */
 typedef struct {
@@ -33,6 +37,10 @@ typedef struct {
 
 /* The bases of a car made from the CD car `from`, built under `stem`: its CFM, PDN and PBS. Writes CAR_PIECE_FILES entries and returns that number. */
 int provenance_car_bases(const char *stem, const char *from, ProvenanceBase *out);
+
+/* The bases of a track kit's build made from the CD track `from` ("AL", "CL" or "CY") under `stem`: each stage's files of the CD (not the port's).
+ * Writes at most PROVENANCE_TRACK_BASES_MAX entries and returns their number. */
+int provenance_track_bases(const char *stem, const char *from, int stages, ProvenanceBase *out);
 
 /* The table of `files`, built from the CD at `cd`. The CD's hashes are kept in `cache` (NULL for none) and reused while the CD file keeps its size and time.
  * 0 with `why` on no memory; the caller frees the table. */

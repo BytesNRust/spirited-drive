@@ -52,7 +52,17 @@ static int card(const SetFile *ini, const char *version, const char *notes, File
     return ok;
 }
 
-/* the patch that makes `file` of the CD's file `row` names, added to `out` as patches/<its name>.sdp, whose path goes into `name` */
+/* patches/<the file's name>.sdp; when another folder's file has that name (a track's day art: ETRACKFM and GTRACKFM), its whole path with '_' */
+static void patch_name(const char *file, const FileSet *taken, char *name, size_t cap)
+{
+    const char *slash = strrchr(file, '/');
+    snprintf(name, cap, "patches/%s.sdp", slash != NULL ? slash + 1 : file);
+    if (fileset_find(taken, name) == NULL) return;
+    snprintf(name, cap, "patches/%s.sdp", file);
+    for (char *p = name + sizeof "patches/" - 1; (p = strchr(p, '/')) != NULL;) *p = '_';
+}
+
+/* the patch that makes `file` of the CD's file `row` names, added to `out`; its path there goes into `name` */
 static int patch_of(const SetFile *file, const ProvenanceRow *row, const char *cd, FileSet *out, char *name, size_t name_cap, char *why, size_t why_cap)
 {
     char path[1024];
@@ -62,8 +72,7 @@ static int patch_of(const SetFile *file, const ProvenanceRow *row, const char *c
     size_t base_size = 0, size = 0;
     uint8_t *base = fsio_read_file(path, &base_size, &err), *patch = NULL;
     if (base == NULL) return snprintf(why, why_cap, "%s cannot be read from the CD", row->cd_path), 0;
-    const char *slash = strrchr(file->name, '/');
-    snprintf(name, name_cap, "patches/%s.sdp", slash != NULL ? slash + 1 : file->name);
+    patch_name(file->name, out, name, name_cap);
     int ok = patch_make(base, base_size, file->data, file->size, &patch, &size, why, why_cap);
     if (ok && !fileset_add(out, name, patch, size)) ok = (snprintf(why, why_cap, "%s: two patches of one name", name), 0);
     free(patch);
