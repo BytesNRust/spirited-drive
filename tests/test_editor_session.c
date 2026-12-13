@@ -828,6 +828,8 @@ static void check_app_flow(void)
         chmod(slow, 0755);
         snprintf(a->game, sizeof a->game, "%s", slow);
         snprintf(a->user, sizeof a->user, "%s", user);
+        a->zip[0] = '\0';
+        CHECK(!app_install(a) && strstr(a->status, "Zip first (Deliver > Zip, or B)") != NULL);   /* key U with no zip: names what makes one */
         snprintf(a->zip, sizeof a->zip, "%s/build/two.zip", two);   /* as Build leaves it (this test has no art to build with; the fake installer does not read it) */
         CHECK(app_install(a) && app_install_busy(a) && strstr(a->status, "installing") != NULL);
         CHECK(!app_install(a) && strstr(a->status, "already") != NULL);   /* one at a time */
@@ -1551,7 +1553,7 @@ static void check_kit_builds_on_open(void)
     CHECK(!a->car.built && a->kind == APP_KIND_CAR);   /* the car stays open, with no car file */
     /* Build and Install on a kit: Install wants a package first; Build is refused with changes not saved, and says why it fails; a piece folder has no build */
     CHECK(app_car_is_kit(a));
-    CHECK(!app_install(a) && (strstr(a->status, "build first") != NULL || strstr(a->status, "game was not found") != NULL));
+    CHECK(!app_install(a) && (strstr(a->status, "Zip first (Deliver > Zip)") != NULL || strstr(a->status, "game was not found") != NULL));
     CHECK(car_edit_set(&a->edit, CE_YEAR, "1990") == 1 && !app_build(a) && strstr(a->status, "not saved") != NULL && !app_car_building(a));
     car_edit_undo(&a->edit);
     CHECK(app_build(a) && app_car_building(a));
