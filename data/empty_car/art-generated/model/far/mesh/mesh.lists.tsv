@@ -1,0 +1,3 @@
+# lists: kind	index	name	values (a part's vertices, a group's polygons, as the vertex map holds them)
+group	0	NON-SORT	
+group	1	surface	0 1 2 3 4

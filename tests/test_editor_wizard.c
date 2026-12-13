@@ -27,11 +27,11 @@ int main(void)
     c = wizard_create(&w);
     CHECK(c.act == WIZARD_TRACK_FROM_ORIGINAL && c.index == 9, "the road of original 9: act %d index %d", c.act, c.index);
 
-    /* New: an empty track; a car has no empty one yet, whatever is chosen in the other mode */
+    /* New: an empty track or the empty car, whatever is chosen in the other mode */
     wizard_start(&w, WIZARD_NEW, WIZARD_TRACK, 0);
     CHECK(wizard_create(&w).act == WIZARD_NEW_TRACK, "New, track: an empty one");
     w.type = WIZARD_CAR;
-    CHECK(wizard_create(&w).act == WIZARD_NOTHING, "New, car: nothing to start it with yet");
+    CHECK(wizard_create(&w).act == WIZARD_NEW_EMPTY_CAR, "New, car: the empty one");
 
     /* Clone, My projects: the project chosen, by its id; nothing chosen is no creator */
     for (int type = 0; type < WIZARD_TYPES; ++type) {

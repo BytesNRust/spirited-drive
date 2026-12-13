@@ -11,6 +11,7 @@ extern "C" {
 #include "imgui.h"
 extern "C" {
 #include "library.h"
+#include "car_new_kit.h"
 }
 #include "panels.h"
 #include "ui_probe.h"
@@ -160,7 +161,7 @@ void name_rows(Wizard *w)
 
 const char *error_of(const App *a, WizardAct act)
 {
-    return act == WIZARD_NEW_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : act == WIZARD_CLONE_MINE ? a->clone_error : a->new_track_error;
+    return act == WIZARD_NEW_CAR || act == WIZARD_NEW_EMPTY_CAR ? a->new_car_error : act == WIZARD_TRACK_FROM_ORIGINAL ? a->export_track_error : act == WIZARD_CLONE_MINE ? a->clone_error : a->new_track_error;
 }
 
 // runs the creator of the choices made; 1 when the window is done (the creator opens the project, which may replace all of *a)
@@ -168,6 +169,7 @@ int create_project(App *a, const WizardCreate &c)
 {
     const Wizard w = a->wizard;   // a copy: opening the project made starts the App's state again
     if (c.act == WIZARD_NEW_CAR) return app_new_car_named(a, w.name, w.id, car_piece_word_of_model(c.index));
+    if (c.act == WIZARD_NEW_EMPTY_CAR) return app_new_car_named(a, w.name, w.id, CAR_NEW_EMPTY);
     if (c.act == WIZARD_TRACK_FROM_ORIGINAL) return app_export_original_track(a, original_track_stem(c.index), w.name, w.id);
     if (c.act == WIZARD_CLONE_MINE) return app_clone_named(a, w.type, w.mine[w.type], w.name, w.id);
     if (c.act != WIZARD_NEW_TRACK) return 0;
@@ -200,17 +202,14 @@ void new_project_popup(App *a)
         snprintf(g_mine_from, sizeof g_mine_from, "%s", a->workspace);
         g_mine_n = a->workspace[0] != '\0' ? library_scan(a->workspace, g_mine, LIBRARY_MAX) : 0;
     }
-    ImGui::BeginDisabled(!clone);   // an empty car comes with M9
     if (ImGui::RadioButton("Car", w->type == WIZARD_CAR)) w->type = WIZARD_CAR;
     ui_probe("wizard_car");
-    ImGui::EndDisabled();
-    if (!clone && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Coming later: an empty car. To start from a car, use Clone");
     ImGui::SameLine();
     if (ImGui::RadioButton("Track", w->type == WIZARD_TRACK)) w->type = WIZARD_TRACK;
     ui_probe("wizard_track");
     ImGui::SameLine();
     help_marker(clone ? "A copy of one of the game's cars or tracks, or of one of your own, which appears beside it. To change one of the game's own instead (it replaces the original), use Retouch an original."
-                      : "A new, empty track of your own, which appears beside the game's.");
+                      : "A new car or track of your own, empty, which appears beside the game's. The empty car is a plain box on wheels to shape and paint.");
     if (clone) base_tabs(a);
     const WizardCreate c = wizard_create(w);
     const bool folder_asked = c.act == WIZARD_NEW_TRACK && a->workspace[0] == '\0';

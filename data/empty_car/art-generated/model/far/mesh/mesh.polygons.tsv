@@ -1,0 +1,7 @@
+# polygons: flags low 3 bits = corners; texture follows the OBJ's usemtl
+row	flags	unknown_1	texture	unknown_3	vertex_slot	uv_slot
+0	132	18	0	0	4	0
+1	132	18	1	0	12	8
+2	132	18	2	0	20	16
+3	132	18	2	0	28	24
+4	132	18	2	0	36	32

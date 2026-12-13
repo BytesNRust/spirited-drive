@@ -24,7 +24,7 @@ WizardCreate wizard_create(const Wizard *w)
     WizardCreate c = { WIZARD_NOTHING, 0, NULL };
     if (w->type < 0 || w->type >= WIZARD_TYPES) return c;
     if (w->mode == WIZARD_NEW) {
-        if (w->type == WIZARD_TRACK) c.act = WIZARD_NEW_TRACK;
+        c.act = w->type == WIZARD_TRACK ? WIZARD_NEW_TRACK : WIZARD_NEW_EMPTY_CAR;
         return c;
     }
     if (w->tab == WIZARD_MINE) {

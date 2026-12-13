@@ -6,12 +6,15 @@
 
 #include <stddef.h>
 
+#define CAR_NEW_EMPTY "empty"   /* the template word of the empty car: data/empty_car (tools/gen_empty_car.py), no CD needed */
+
 /* The stem for car `id`: its letters and digits in upper case (up to 8), an X in front when that is a car of the game's or empty, and two digits when another kit in
  * `cars_dir` (the workspace's cars/) already has it. 1, or 0 when no stem is free. */
 int car_new_stem(const char *cars_dir, const char *id, char *stem, size_t cap);
 
 /* Makes <cars_dir>/<id> from `template_word` (viper, 911 ... or a stem on the CD): `cd` is the game's files (SIMDATA/ under it), `port` the data folder with car_masks/
  * and dash_masks/. `name` is the card's name ("" for the id). The folder must not be there yet: the kit is made beside as "<id>.making" and renamed when whole.
+ * CAR_NEW_EMPTY copies <port>/empty_car instead and takes no `cd`.
  * 1 when made, `kit` the folder; 0 with `why` in words, nothing left behind. */
 int car_new_kit(const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *name, const char *id, char *kit, size_t kit_cap, char *why, size_t why_cap);
 

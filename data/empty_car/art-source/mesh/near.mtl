@@ -1,0 +1,51 @@
+newmtl t0_topv
+Kd 1 1 1
+map_Kd ../../model/near/bank/0001_topv.png
+
+newmtl t1_frnt
+Kd 1 1 1
+map_Kd ../../model/near/bank/0002_frnt.png
+
+newmtl t2_rsid
+Kd 1 1 1
+map_Kd ../../model/near/bank/0011_rsid.png
+
+newmtl t3_bott
+Kd 1 1 1
+map_Kd ../../model/near/bank/0003_bott.png
+
+newmtl t4_circ
+Kd 1 1 1
+map_Kd ../../model/near/bank/0004_circ.png
+
+newmtl t5_shad
+Kd 1 1 1
+map_Kd ../../model/near/bank/0005_shad.png
+
+newmtl t6_____
+Kd 1 1 1
+map_Kd ../../model/near/bank/0007_tyr1.png
+
+newmtl t7_____
+Kd 1 1 1
+map_Kd ../../model/near/bank/0007_tyr1.png
+
+newmtl t8__xxx
+Kd 1 1 1
+
+newmtl t9_tyr1
+Kd 1 1 1
+map_Kd ../../model/near/bank/0007_tyr1.png
+
+newmtl t10_tyr2
+Kd 1 1 1
+map_Kd ../../model/near/bank/0008_tyr2.png
+
+newmtl t11_tyr3
+Kd 1 1 1
+map_Kd ../../model/near/bank/0009_tyr3.png
+
+newmtl t12_tyr4
+Kd 1 1 1
+map_Kd ../../model/near/bank/0010_tyr4.png
+

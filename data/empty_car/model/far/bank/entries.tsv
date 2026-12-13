@@ -1,0 +1,5 @@
+# index	name_hex	label	type	block_size	width	height	misc0	misc1	misc2	misc3	file	tail_hex	pos
+0	2150414c	_PAL	34	0	256	3	256	0	0	0	0000__PAL.bin		0
+1	66726e74	frnt	123	0	64	32	0	0	0	0	0001_frnt.png		1
+2	72656172	rear	123	0	64	32	0	0	0	0	0002_rear.png		2
+3	73696465	side	123	0	128	32	0	0	0	0	0003_side.png		3

@@ -20,7 +20,7 @@ typedef struct {
     int id_typed;
 } Wizard;
 
-typedef enum { WIZARD_NOTHING = 0, WIZARD_NEW_CAR, WIZARD_NEW_TRACK, WIZARD_TRACK_FROM_ORIGINAL, WIZARD_CLONE_MINE } WizardAct;
+typedef enum { WIZARD_NOTHING = 0, WIZARD_NEW_CAR, WIZARD_NEW_TRACK, WIZARD_TRACK_FROM_ORIGINAL, WIZARD_CLONE_MINE, WIZARD_NEW_EMPTY_CAR } WizardAct;
 
 typedef struct {
     WizardAct act;
