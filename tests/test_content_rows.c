@@ -155,6 +155,7 @@ static void test_an_own_editions_rows(void)
     CHECK_EQ_INT(row_of(&r, "old-tweak")->kind, CONTENT_ROW_MISSING);
     CHECK_EQ_INT(row_of(&r, "old-tweak")->on, 1);
     CHECK_EQ_INT(row_of(&r, "old-tweak")->backup, 1);
+    CHECK_EQ_STR(row_of(&r, "old-tweak")->name, "Old Tweak");   /* the name the removed mod had, not its id */
     /* a mod of another type named in a list is not that list's piece */
     const Edition f = edition("night-ring,rx7", "porsche-993,city", "");
     content_rows_build(&r, &f, CONTENT_CARS, &mods);
