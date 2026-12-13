@@ -47,6 +47,9 @@ studio "ui-click:step_Handling,ui-at:handling_power,0.99,undo,redo" || fail "Red
 cp "$work/specs.orig" "$specs"
 studio "ui-click:step_Handling,ui-at:handling_power,0.99,undo,ui-click:step_Card,ui-click:card_Year,ui-text:1995,ui-click:card_Version,redo" || true
 cmp -s "$specs" "$work/specs.orig" || fail "Redo took a change older than the card's last: $(diff "$work/specs.orig" "$specs")"
+# nor does it come back when that newer card change is undone and redone: the slider's Redo is gone
+studio "ui-click:step_Handling,ui-at:handling_power,0.99,undo,ui-click:step_Card,ui-click:card_Year,ui-text:1995,ui-click:card_Version,undo,redo,redo" || true
+cmp -s "$specs" "$work/specs.orig" || fail "the slider's Redo came back after the card change was undone: $(diff "$work/specs.orig" "$specs")"
 
 # the torque curve drawn over with the mouse: a level stroke makes every point the same height; only the torque words change, Undo takes the stroke back whole
 shows handling_curve

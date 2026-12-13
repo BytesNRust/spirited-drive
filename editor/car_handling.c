@@ -490,6 +490,7 @@ static int move(CarHandling *h, Snapshot *from, int *from_n, Snapshot *to, int *
 
 int car_handling_undo(CarHandling *h) { return move(h, h->undo, &h->undos, h->redo, &h->redos); }
 int car_handling_redo(CarHandling *h) { return move(h, h->redo, &h->redos, h->undo, &h->undos); }
+void car_handling_drop_redo(CarHandling *h) { clear(h->redo, &h->redos); }
 unsigned long car_handling_undo_seq(const CarHandling *h) { return h->undos > 0 ? h->undo[h->undos - 1].seq : 0; }
 unsigned long car_handling_redo_seq(const CarHandling *h) { return h->redos > 0 ? h->redo[h->redos - 1].seq : 0; }
 

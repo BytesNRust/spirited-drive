@@ -50,6 +50,7 @@ int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_
 
 int car_handling_undo(CarHandling *h);
 int car_handling_redo(CarHandling *h);
+void car_handling_drop_redo(CarHandling *h);
 /* the number of the step Undo (Redo) would take, 0 for none */
 unsigned long car_handling_undo_seq(const CarHandling *h);
 unsigned long car_handling_redo_seq(const CarHandling *h);
