@@ -1,0 +1,21 @@
+#!/bin/sh
+# Open on a Retouch row of My projects opens its tweak, a car's and a track's (every one said the game's files were not found: the row's id was turned into a tweak id twice).
+# Needs the player's game files (original/): skipped without them.
+# usage: editor_library_open_retouch.sh EDITOR REPO
+. "$(dirname "$0")/editor_headless_common.sh"
+repo=$2
+[ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no original/"; exit 77; }
+export TNFS_STUDIO_PREFS="$work/prefs"
+ws="$work/ws"
+mkdir -p "$ws" "$work/prefs" "$work/art"
+run() { HOME="$work/home" "$editor" --workspace "$ws" --game "$work/no-game" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+
+run "ui-click:door_tweak,patience:10,ui-click:tweak_tab_car,ui-click:tweak_row_Dodge Viper RT/10,ui-click:tweak_open,patience:60,title" || fail "Retouch of a car: $(tail -3 "$work/log")"
+run "ui-click:door_tweak,patience:10,ui-click:tweak_tab_track,ui-click:tweak_row_AL1,ui-click:tweak_open,patience:60,title" || fail "Retouch of a track: $(tail -3 "$work/log")"
+for row in dviper al1; do
+    run "ui-click:library_row_$row-tweak,patience:10,ui-click:library_open,status,patience:60,title" || fail "Open of the $row Retouch's row: $(tail -3 "$work/log")"
+    grep -q "not found" "$work/log" && fail "Open of the $row Retouch's row: $(grep "not found" "$work/log")"
+    grep -q "tweak .*tweaks/$row-tweak" "$work/log" || fail "the $row Retouch did not open: $(tail -3 "$work/log")"
+done
+
+[ "$failures" = 0 ] && echo "editor_library_open_retouch: ok"

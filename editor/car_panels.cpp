@@ -22,7 +22,6 @@ extern "C" {
 #include "formats/car_paint.h"
 #include "duplicate.h"
 #include "library.h"
-#include "tweak.h"
 #include "trash.h"
 }
 
@@ -129,9 +128,7 @@ static void library_open(App *a, const LibraryRow &r)
     }
     app_tweak_list_refresh(a);
     for (int i = 0; i < a->tweak_rows; ++i) {
-        char id[96];
-        tweak_id(a->tweak_row[i].id, id, sizeof id);
-        if (a->tweak_row[i].has && strcmp(id, r.id) == 0 && app_tweak_open_row(a, i)) return;
+        if (a->tweak_row[i].has && strcmp(a->tweak_row[i].id, r.id) == 0 && app_tweak_open_row(a, i)) return;
     }
     snprintf(a->status, sizeof a->status, "%s: the game's files for this tweak are not found", r.id);
 }
