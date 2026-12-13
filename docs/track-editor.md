@@ -24,7 +24,7 @@ has nothing red.
 
 | File | What it holds |
 |------|---------------|
-| `project.ini` | `id`, `name`, `author`, `stem` (1..7 of A-Z 0-9, not AL/CL/CY/TR first), `art` (a FAM: relative to the project folder, or absolute), and the Gameplay step's `edge`, `road`, `traits_from`, `times`, `length` and, on a circuit, `laps` (see the Gameplay step) |
+| `project.ini` | `id`, `name`, `author`, `stem` (1..7 of A-Z 0-9, not AL/CL/CY/TR first), `art` (a FAM: relative to the project folder, or absolute), and the Gameplay step's `edge`, `road`, `traits_from`, `times`, `length` and, on a circuit, `laps`, and the traits keys `traffic`, `police`, `ground`, `sound_gravel`, `sound_water`, `rally_dust` (see the Gameplay step) |
 | `trace.json` | `width` (the road's width byte, 8..120; the template's is 40, see Road width) and `points`, the control points as `[x, z]` in metres (one track unit is one metre), and optional `version` (2; 3 when a key has a bank or a side value) and `keys`, the road keys (see Road keys). A file with no `version` or `1` has no keys; a newer one is refused. `"closed": 1` (version 6) marks a circuit, the last point joined to the first (see Circuits). `"scenery"` (version 7, written only when there are some) lists the objects beside the road: `node`, `side_m` (metres right of the middle, negative = left, at most 100), `height_m` (metres above the road, at most 50), `turn_deg` (degrees, 0 faces the drivers) and `picture` (the number of a scenery picture in the project's art, from 0), at most 1000. Build writes them into the track |
 | `build/<id>.zip` | written by Build; the only thing the game installs |
 
@@ -300,7 +300,9 @@ and the template's 40 is 10 m. The terrain rows move by the same amount, 16 raw 
 The step Gameplay has the keys of the piece's `mod.ini` that decide how it plays ([modding.md](modding.md#adding-a-track-development) says what each does): the road
 (asphalt or dirt), the off-road ground (`edge`), the track it races as (`traits_from`), the times of day and the length its page shows. Each has a "(?)". The kind is
 shown, not chosen here (see Circuits): a stage of one part or a circuit; a circuit has **Laps** in place of "races as". A length left empty is the length of the road drawn, to a tenth of a kilometre. Save writes what changed to
-`project.ini`, Build puts it in the piece, and Undo takes it back. Road, off-road ground and "races as" are part of the track's print, so the step says, before they are
+`project.ini`, Build puts it in the piece, and Undo takes it back. Under **Traffic, verge, sounds and dust** (closed until one is set) the track has its own values over what the off-road ground and "races as" give (`traffic`, `police`, `ground`, `sound_gravel`, `sound_water`, `rally_dust`); "As above" leaves a key out of the piece, and a circuit has no traffic or police.
+
+Road, off-road ground, "races as" and those keys are part of the track's print, so the step says, before they are
 saved, that an installed copy starts its records anew.
 
 ## Edges and scenery: objects beside the road

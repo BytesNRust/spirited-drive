@@ -753,7 +753,10 @@ static int track_open(App *a)
 int app_records_change(const App *a)
 {
     const Project *now = &a->project, *was = &a->saved_project;
-    return a->kind == APP_KIND_TRACK && (strcmp(now->road, was->road) != 0 || strcmp(now->edge, was->edge) != 0 || strcmp(now->traits_from, was->traits_from) != 0);
+    return a->kind == APP_KIND_TRACK && (strcmp(now->road, was->road) != 0 || strcmp(now->edge, was->edge) != 0 || strcmp(now->traits_from, was->traits_from) != 0 ||
+                                        strcmp(now->traffic, was->traffic) != 0 || strcmp(now->police, was->police) != 0 || strcmp(now->ground, was->ground) != 0 ||
+                                        strcmp(now->sound_gravel, was->sound_gravel) != 0 || strcmp(now->sound_water, was->sound_water) != 0 ||
+                                        strcmp(now->rally_dust, was->rally_dust) != 0);
 }
 
 static int app_save_inner(App *a);
@@ -804,7 +807,10 @@ static int app_save_inner(App *a)
         const char *key, *now, *was;
     } keys[] = { { "road", a->project.road, a->saved_project.road }, { "traits_from", a->project.traits_from, a->saved_project.traits_from },
                  { "times", a->project.times, a->saved_project.times }, { "length", a->project.length, a->saved_project.length },
-                 { "laps", a->project.laps, a->saved_project.laps } };
+                 { "laps", a->project.laps, a->saved_project.laps }, { "traffic", a->project.traffic, a->saved_project.traffic },
+                 { "police", a->project.police, a->saved_project.police }, { "ground", a->project.ground, a->saved_project.ground },
+                 { "sound_gravel", a->project.sound_gravel, a->saved_project.sound_gravel }, { "sound_water", a->project.sound_water, a->saved_project.sound_water },
+                 { "rally_dust", a->project.rally_dust, a->saved_project.rally_dust } };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         if (strcmp(keys[i].now, keys[i].was) != 0 && !project_set_key(a->dir, keys[i].key, keys[i].now, why, sizeof why)) {
             set_status(a, why);

@@ -23,6 +23,18 @@ echo "$card" | grep -q '^length=9' || fail "the piece's mod.ini lacks the length
 "$editor" "$work/plain" --user "$work/u2" --game no-game --frames 2 --save --steps build >"$work/log" 2>&1 || fail "a new project's build: $(cat "$work/log")"
 unzip -p "$work"/plain/build/plain.zip mod.ini | grep -q '^length=[0-9]*\.[0-9] km$' || fail "the piece has no length from the trace: $(unzip -p "$work"/plain/build/plain.zip mod.ini)"
 
+# the track's own traffic, police, verge, sounds and dust, in their section (closed until one is set)
+out=$(run ui-click:step_Gameplay,ui-rect:gp_police && echo SHOWN)
+echo "$out" | grep -q '^SHOWN$' && fail "the section is open with no key set: $out"
+out=$(run ui-click:step_Gameplay,ui-click:gp_own,ui-click:gp_traffic,ui-click:gp_traffic_no,ui-click:gp_police,ui-click:gp_police_yes,ui-click:gp_ground,ui-click:gp_ground_sand,ui-click:gp_gravel,ui-click:gp_gravel_yes,ui-click:gp_water,ui-click:gp_water_no,ui-click:gp_dust,ui-click:gp_dust_yes,ui-rect:gp_records_note,save,build)
+echo "$out" | grep -q '^build: built ' || fail "the own keys do not build: $out"
+card=$(unzip -p "$work"/loop/build/loop.zip mod.ini)
+for l in traffic=no police=yes ground=sand sound_gravel=yes sound_water=no rally_dust=yes; do
+    grep -q "^$l\$" "$work/loop/project.ini" || fail "project.ini lacks $l: $(cat "$work/loop/project.ini")"
+    echo "$card" | grep -q "^$l\$" || fail "the piece's mod.ini lacks $l: $card"
+done
+out=$(run ui-click:step_Gameplay,ui-rect:gp_police) || fail "the section of a track with a key set is not open: $out"
+
 out=$(run ui-click:step_Gameplay,ui-tip:gp_base_help)
 echo "$out" | grep -q '^ui tip: gp_base_help: .*traffic' || fail "the races-as key has no help: $out"
 

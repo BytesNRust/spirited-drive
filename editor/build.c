@@ -143,13 +143,21 @@ int build_card(const Project *p, double length_m, int circuit, uint8_t *text, si
     if (p->length[0] != '\0') snprintf(length, sizeof length, "%s", p->length);
     else if (length_m > 0) snprintf(length, sizeof length, "%.1f km", length_m / 1000);
     else length[0] = '\0';
-    const int head_len = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=1\nroad=%s\nedge=%s\n%s%s%s%s%s%s%s%s%s%s%s%s",
+    /* port (studio P2): the track's own traits keys, as project.ini has them; a circuit races without traffic or police */
+    const struct {
+        const char *key, *value;
+    } own[] = { { "traffic", circuit ? "" : p->traffic }, { "police", circuit ? "" : p->police }, { "ground", p->ground },
+                { "sound_gravel", p->sound_gravel }, { "sound_water", p->sound_water }, { "rally_dust", p->rally_dust } };
+    char keys[160] = "";
+    for (size_t i = 0, at = 0; i < sizeof own / sizeof own[0]; ++i)
+        if (own[i].value[0] != '\0') at += (size_t)snprintf(keys + at, sizeof keys - at, "%s=%s\n", own[i].key, own[i].value);
+    const int head_len = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=1\nroad=%s\nedge=%s\n%s%s%s%s%s%s%s%s%s%s%s%s%s",
                  p->id, name, p->stem, circuit ? "circuit" : "stage", p->road[0] != '\0' ? p->road : "asphalt", p->edge[0] != '\0' ? p->edge : "grass",
                  circuit ? "laps=" : "", circuit ? (p->laps[0] != '\0' ? p->laps : "long") : "", circuit ? "\n" : "",
                  /* a circuit races as no track of the CD's: its card has no traits_from */
                  !circuit && p->traits_from[0] != '\0' ? "traits_from=" : "", !circuit ? p->traits_from : "", !circuit && p->traits_from[0] != '\0' ? "\n" : "",
                  p->times[0] != '\0' ? "times=" : "", p->times, p->times[0] != '\0' ? "\n" : "",
-                 length[0] != '\0' ? "length=" : "", length, length[0] != '\0' ? "\n" : "");
+                 length[0] != '\0' ? "length=" : "", length, length[0] != '\0' ? "\n" : "", keys);
     if (head_len < 0 || head_len >= (int)sizeof head ||
         !mod_ini_text_keys(p->author, p->description, texts, sizeof texts)) {
         snprintf(why, why_cap, "the card does not fit mod.ini");
