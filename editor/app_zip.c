@@ -84,6 +84,15 @@ static void offered_version(App *a)
     }
 }
 
+/* 1 for the card's version line, spaced as a hand may have written it */
+static int is_version_line(const char *p, const char *end)
+{
+    while (p < end && (*p == ' ' || *p == '\t')) ++p;
+    if (end - p < 7 || memcmp(p, "version", 7) != 0) return 0;
+    for (p += 7; p < end && (*p == ' ' || *p == '\t'); ++p) {}
+    return p < end && *p == '=';
+}
+
 /* a whole track's mod.ini with its version= line saying a->zip_version */
 static int keep_kit_version(App *a)
 {
@@ -97,7 +106,7 @@ static int keep_kit_version(App *a)
     for (const char *p = (const char *)card, *const end = p + size; p < end && n < sizeof text;) {
         const char *eol = memchr(p, '\n', (size_t)(end - p));
         const char *next = eol != NULL ? eol + 1 : end;
-        if (next - p > 8 && memcmp(p, "version=", 8) == 0) n += (size_t)snprintf(text + n, sizeof text - n, "version=%s\n", a->zip_version);
+        if (is_version_line(p, next)) n += (size_t)snprintf(text + n, sizeof text - n, "version=%s\n", a->zip_version);
         else n += (size_t)snprintf(text + n, sizeof text - n, "%.*s", (int)(next - p), p);
         p = next;
     }
@@ -105,6 +114,7 @@ static int keep_kit_version(App *a)
     ModInfo info;
     if (n >= sizeof text || !mod_ini_parse((const uint8_t *)text, n, &info, why, sizeof why))
         return snprintf(a->status, sizeof a->status, "mod.ini: %s", n >= sizeof text ? "the card does not fit" : why), 0;
+    if (strcmp(info.version, a->zip_version) != 0) return snprintf(a->status, sizeof a->status, "mod.ini: it has no version= line to write %s in", a->zip_version), 0;
     if (!fsio_write_atomic(path, (const uint8_t *)text, n, &err)) return snprintf(a->status, sizeof a->status, "mod.ini: %s", err.message), 0;
     a->kit_info = info;
     return 1;
@@ -180,10 +190,12 @@ int app_zip_ask(App *a)
         return 1;
     }
     if (!app_build(a)) return 0;   /* a whole track is built here and now */
-    ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
+    /* without the track it was made from, every file would count as its own and the CD's would go in whole: no zip to share. Every stage a track can have gets its base, whatever the card's segments= says */
     char from[MOD_INI_STEM_MAX + 1];
-    const int bases = car_kit_base(a->dir, from, sizeof from) ? provenance_track_bases(a->kit_info.stem, from, atoi(a->kit_info.segments), base) : 0;
-    return ask_table(a, base, bases);
+    if (!car_kit_base(a->dir, from, sizeof from))
+        return snprintf(a->status, sizeof a->status, "zip: cannot tell which of the game's tracks this was made from (studio/origin.ini): no zip to share"), 0;
+    ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
+    return ask_table(a, base, provenance_track_bases(a->kit_info.stem, from, TRACK_PIECE_SEGMENTS_MAX, base));
 }
 
 void app_zip_files_built(App *a)

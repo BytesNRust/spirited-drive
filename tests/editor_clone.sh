@@ -64,11 +64,25 @@ for v in 0.1 0.1.1; do
     shared="$ws/tracks/alps/build/alps-$v.zip"
     [ -f "$shared" ] || { fail "no alps-$v.zip to share: $(tail -5 "$work/log")"; continue; }
     unzip -l "$shared" | grep -q ' files\.ini$' || fail "alps-$v.zip lists no files of the CD"
-    unzip -l "$shared" | grep -qiE '\.(TRI|FAM|TRK)$' && fail "alps-$v.zip holds files of the CD: $(unzip -l "$shared" | grep -iE '\.(TRI|FAM|TRK)$' | head -3)"
+    other=$(unzip -Z1 "$shared" | grep -vE '^(mod\.ini|files\.ini)$|^(patches|track_light|track_masks)/')
+    [ -z "$other" ] || fail "alps-$v.zip holds files of the CD: $(echo "$other" | head -3)"
     unzip -p "$shared" mod.ini | grep -qx "version=$v" || fail "alps-$v.zip's card does not say $v"
 done
 grep -qx "version=0.1.1" "$ws/tracks/alps/mod.ini" || fail "the kit's card did not keep the version"
 [ -f "$ws/tracks/alps/build/alps.zip" ] || fail "no build/alps.zip for Install and Drive"
+
+# a card written by hand ("version = 0.1") gets the version too; a kit that no longer says which of the game's tracks it was made from gets no zip to share (every file would count as its own, the CD's whole)
+mkdir "$work/ws2"
+kit="$work/ws2/tracks/alps"
+run2() { "$editor" --workspace "$work/ws2" --user "$work/u2" --cd "$repo/original" --port-data "$repo/data" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+run2 "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,$(typed 'Alps')" || fail "Clone for the refusals: $(tail -5 "$work/log")"
+sed 's/^version=.*/version = 0.1/' "$kit/mod.ini" >"$work/card" && cp "$work/card" "$kit/mod.ini"
+run2 'open-ws:1,0,patience:30,zip-ask,zip-write,zip-ask,zip-write' || fail "Zip of a kit with a hand-written card: $(tail -5 "$work/log")"
+grep -qx "version=0.1.1" "$kit/mod.ini" || fail "a hand-written card did not take the version: $(grep version "$kit/mod.ini")"
+rm "$kit/studio/origin.ini"
+run2 'open-ws:1,0,patience:30,zip-ask' && fail "a kit that does not say what it was made from got a zip to share: $(tail -3 "$work/log")"
+grep -q '^zip-ask: .*made from' "$work/log" || fail "the refusal does not say why: $(tail -3 "$work/log")"
+[ ! -f "$kit/build/alps-0.1.2.zip" ] || fail "a zip to share was written without knowing the CD's files"
 
 # New has no car yet: its car choice does nothing; Clone's road-only copy is the only kind of track
 run "ui-click:origin_new,patience:10,ui-click:wizard_car,patience:5,ui-rect:wizard_base" && fail "New offers a game car"

@@ -32,7 +32,8 @@ int app_new_track_kit(App *a, const char *from, const char *name, const char *id
     return app_open_project(a, dir);
 }
 
-int app_kit_into(App *a, const char *dir)
+/* dir/mod.ini into a->kit_info: 0 with why in the status */
+static int read_card(App *a, const char *dir)
 {
     char path[APP_PATH], why[160];
     size_t n = 0;
@@ -43,6 +44,12 @@ int app_kit_into(App *a, const char *dir)
         snprintf(a->status, sizeof a->status, "mod.ini: %s", f == NULL ? "cannot read it" : why);
         return 0;
     }
+    return 1;
+}
+
+int app_kit_into(App *a, const char *dir)
+{
+    if (!read_card(a, dir)) return 0;
     snprintf(a->dir, sizeof a->dir, "%s", dir);
     a->kind = APP_KIND_KIT;
     snprintf(a->status, sizeof a->status, "opened: a whole track; Drive builds it first");
@@ -56,6 +63,7 @@ int app_kit_build(App *a)
         snprintf(a->status, sizeof a->status, "build refused: %s", err.message);
         return 0;
     }
+    if (!read_card(a, a->dir)) return 0;   /* the card the build took, should it have been edited outside since the open */
     snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
     app_drive_refresh(a);
