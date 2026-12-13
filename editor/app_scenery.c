@@ -20,7 +20,8 @@ int app_scenery_click(App *a, double x, double z, double reach_m)
     }
     if (near >= 0) return a->scenery_sel = near, 1;
     TrackSceneryItem item = { 0 };
-    if (!scenery_place_at(a->nodes, a->node_count, x, z, &item.node, &item.side_m)) return 0;
+    if (!scenery_place_at(a->nodes, a->node_count, x, z, &item.node, &item.side_m))
+        return snprintf(a->status, sizeof a->status, "no object placed: an object goes at most %.0f m from the road", (double)TRACK_SCENERY_SIDE_MAX_M), 0;
     item.picture = a->scenery_picture;
     if (!scenery_add(&a->trace, &item)) return snprintf(a->status, sizeof a->status, "a track holds no more objects"), 0;
     a->scenery_sel = a->trace.scenery_count - 1;

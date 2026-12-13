@@ -186,6 +186,9 @@ static void test_app(const char *generic)
     a->scenery_sel = -1;
     CHECK(app_scenery_click(a, x + 10, z, 3));   /* near it: taken, not another one */
     CHECK(a->trace.scenery_count == 1 && a->scenery_sel == 0);
+    a->status[0] = '\0';
+    CHECK(!app_scenery_click(a, x + 300, z, 3));   /* too far from the road: nothing placed, and it says why */
+    CHECK(a->trace.scenery_count == 1 && strstr(a->status, "100 m") != NULL);
     CHECK(app_scenery_copy(a, 0));
     app_track_commit(a);
     CHECK(a->trace.scenery_count == 2 && a->scenery_sel == 1);
