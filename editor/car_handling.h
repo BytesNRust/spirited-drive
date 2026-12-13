@@ -1,5 +1,6 @@
-/* The Handling step's values: one number of one row of a car kit's specs/specs.tsv (pdn 0, the PBS performance record) or specs/pdn.tsv (pdn 1), and what the game's eight cars
- * hold in that place. A row is "offset, name, type, values..." (formats/record_exchange.h); `index` picks one value of an array row. Byte rows (the grip tables) have no number. */
+/* The Handling step's editor: the understood numbers of a car kit's specs/specs.tsv (the PBS performance record), each as a setting in the unit a person reads (percent, a gear's
+ * ratio, rpm). A change is written at once, row by row: every byte it does not own stays. The checksum is left (Build seals it). One change is one step to undo (edit_seq.h).
+ * Never written: the slots of shift_rpm outside the forward gears (the last one is the reverse gear's drive_ratio), and every row not listed here. */
 #ifndef TNFS_EDITOR_CAR_HANDLING_H
 #define TNFS_EDITOR_CAR_HANDLING_H
 
@@ -9,14 +10,52 @@
 extern "C" {
 #endif
 
-/* 1 with *value; 0 when the kit has no such file, row or place in the row. */
-int car_handling_get(const char *kit, int pdn, const char *name, int index, long long *value);
+typedef enum {
+    CH_POWER, CH_IDLE_RPM, CH_RPM_FALL, CH_RPM_RISE, CH_RPM_DROP, CH_RPM_CATCH_UP, CH_ENGINE_BRAKE,
+    CH_GEARS, CH_FINAL_DRIVE, CH_SHIFT_TICKS, CH_SHIFT_RPM,
+    CH_RATIO_R, CH_RATIO_1, CH_RATIO_2, CH_RATIO_3, CH_RATIO_4, CH_RATIO_5, CH_RATIO_6,
+    CH_DRIVE_1, CH_DRIVE_2, CH_DRIVE_3, CH_DRIVE_4, CH_DRIVE_5, CH_DRIVE_6,
+    CH_SHIFT_1, CH_SHIFT_2, CH_SHIFT_3, CH_SHIFT_4, CH_SHIFT_5,
+    CH_FRONT_DRIVE, CH_FRONT_BRAKE, CH_MASS, CH_DRAG, CH_GRIP_FRONT, CH_GRIP_REAR,
+    CH_COUNT
+} CarHandlingId;
 
-/* Writes `value` there and leaves every other byte of the file as it is. 0 with `why`, the file as it was, when there is no such place or the row's type cannot hold the value. */
-int car_handling_set(const char *kit, int pdn, const char *name, int index, long long value, char *why, size_t why_cap);
+typedef enum { CH_GROUP_ENGINE, CH_GROUP_GEARBOX, CH_GROUP_DRIVE, CH_GROUP_BODY, CH_GROUPS } CarHandlingGroup;
 
-/* The smallest and largest that place holds over the eight cars in the game's files `cd`. 0 when none of them has it. */
-int car_handling_range(const char *cd, int pdn, const char *name, int index, long long *lo, long long *hi);
+typedef struct {
+    CarHandlingGroup group;
+    const char *label;
+    const char *help;      /* the (?) */
+    double min, max;       /* what a value is held to */
+    int decimals;
+} CarHandlingInfo;
+
+const CarHandlingInfo *car_handling_info(int id);
+const char *car_handling_group_name(int group);
+
+typedef struct CarHandling CarHandling;
+
+/* The kit's specs/specs.tsv; the percent settings count from what it holds now. NULL with `why`. */
+CarHandling *car_handling_open(const char *kit, char *why, size_t why_cap);
+void car_handling_free(CarHandling *h);
+
+/* 1 with *value; 0 when the car has no such setting (a gear past its box, a row the file has not got). */
+int car_handling_get(const CarHandling *h, int id, double *value);
+
+/* Sets it, held to the info's min and max, and writes the file. 1 when the file changed; 0 when it was the same or refused (`why`, the file as it was). */
+int car_handling_set(CarHandling *h, int id, double value, char *why, size_t why_cap);
+
+/* Puts the rows of a group back as `specs` (another car's specs.tsv text) has them, one step. 1 when something changed. */
+int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_t size, char *why, size_t why_cap);
+
+int car_handling_undo(CarHandling *h);
+int car_handling_redo(CarHandling *h);
+/* the number of the step Undo (Redo) would take, 0 for none */
+unsigned long car_handling_undo_seq(const CarHandling *h);
+unsigned long car_handling_redo_seq(const CarHandling *h);
+
+/* The smallest and largest the eight cars of the game's files `cd` show for a setting; 0 for none (percent settings have no range: each car counts from its own). */
+int car_handling_range(const char *cd, int id, double *lo, double *hi);
 
 #ifdef __cplusplus
 }
