@@ -218,7 +218,7 @@ typedef struct Page {
     int redraw, armed;
     int released;     /* the buttons seen up since the last click */
     int back_down;    /* the right button is down: going back waits for it to come up */
-    int palette_on;   /* the palette put on the display, once: it is the same one on every redraw */
+    int palette_on;   /* the palette is on the display for the page shown; 0: the next draw goes there through black (the screen opening, a sub-screen's way in and back) */
     int32_t rest;
     int result;   /* 1 Done, 0 Cancel / Escape, -1 still running */
     int confirming;   /* port (modes): the Restore row asks for its second Return; moving off the row forgets it */
@@ -332,6 +332,7 @@ static void open_screen(Page *p, int screen, const ExtrasMenuOps *o)
     p->snap_unlock = *p->unlock;
     p->level = 1;
     p->screen = screen;
+    p->palette_on = 0;
     p->selected = (int16_t)first_free(p, o);
     p->confirming = 0;
     p->redraw = 1;
@@ -345,6 +346,7 @@ static void leave_screen(Page *p, int keep, const ExtrasMenuOps *o)
 {
     if (!keep) *p->e = p->snap, *p->unlock = p->snap_unlock;
     p->level = 0;
+    p->palette_on = 0;   /* port (owner 2026-12-13): the hub and its sub-screens change through black, as the menus do */
     p->selected = (int16_t)p->screen;
     p->confirming = 0;
     p->redraw = 1;
@@ -636,18 +638,19 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
         else text(o, STYLE_RED, name, x, SUBTITLE_Y);
     }
     o->select_default(o->ctx);
-    /* port: the palette that goes with the page, once, and only once the whole page is drawn -- palette_set fills the
+    /* port: the palette that goes with the page, and only once the whole page is drawn -- palette_set fills the
      * screen's own palette and never the display, and Options does not fade the display out before it opens this one,
      * so without this the page is drawn on black. Fading it in any earlier paints the menu that opened this screen in
      * this screen's palette for the frames between the two, and the Game Mode art comes out pale for a moment. */
     if (!p->palette_on && b->ready) {
-        /* the caller's picture out in its own palette, the page put up on the black display, then faded in: fade_in
+        /* the picture on the display (the caller's, or the page before this one) out in its own palette, the page put up on the black display, then faded in: fade_in
          * ramps whatever is showing, so before the flip it would ramp the caller's picture up again first */
         if (o->fade_out != NULL) o->fade_out(o->ctx, 0, 0x100);
         o->flip(o->ctx);
         o->fade_in(o->ctx, 0, 0x100, b->palette);
         /* the styles are a ramp matched to the palette on the display, so they can only be built now that it is on */
         o->text_styles(o->ctx);
+        o->ticks(o->ctx), p->rest = 0;   /* the fades' own time does not arm the keys again: a key still down is one press */
         p->palette_on = 1;
         p->redraw = 0;
         return;
