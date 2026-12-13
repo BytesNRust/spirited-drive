@@ -7,6 +7,7 @@
 #include "path_elide.h"
 
 #include "imgui.h"
+#include <algorithm>
 #include <SDL3/SDL.h>
 
 #include <float.h>
@@ -22,7 +23,7 @@ extern "C" {
 #include "shortcut_keys.h"
 }
 
-const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track",
+const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay",
                   *const PANEL_ROAD_KEY = "Road profile";   // the window's title, and the start of its header ("Road profile at point 3")
 
 namespace {
@@ -497,27 +498,117 @@ void track_panel(App *a)
             }
         }
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", PROJECT_ROAD_TIP);
-        // the verge's material, mod.ini's edge=: dirt is not offered, its third surface keeps the off-road flag of the race before (race_sim.c KEEP(surfaces)),
-        // so it drives differently by what was raced first; a project.ini that already says dirt keeps showing it
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Off-road ground");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(-(ImGui::CalcTextSize("(?)").x + ImGui::GetStyle().ItemSpacing.x));
-        if (ImGui::BeginCombo("##edge", a->project.edge)) {
-            for (int i = 0; PROJECT_EDGES[i] != NULL; ++i) {
-                const bool is_dirt = strcmp(PROJECT_EDGES[i], "dirt") == 0;
-                const bool current = strcmp(a->project.edge, PROJECT_EDGES[i]) == 0;
-                if (is_dirt && !current) continue;
-                if (ImGui::Selectable(PROJECT_EDGES[i], current) && !current) {
-                    snprintf(a->project.edge, sizeof a->project.edge, "%s", PROJECT_EDGES[i]);
-                }
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", project_edge_help(PROJECT_EDGES[i]));
+    }
+    ImGui::End();
+}
+
+// a row of the Gameplay step: its name, the "(?)" after it, the widget on the line under it
+static void gameplay_label(const char *label, const char *probe, const char *help)
+{
+    ImGui::Spacing();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine();
+    help_marker(help);
+    ui_probe(probe);
+    ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 24));   // a word or two: not the width of the window
+}
+
+// one of a few words for a key of the card: `words` as project.ini has them, `names` as the window shows them; `probes` name each choice for the tests
+static void gameplay_combo(const char *id, const char *probe, char *value, size_t cap, const char *const *words, const char *const *names, const char *const *probes, int count)
+{
+    int now = 0;
+    for (int i = 0; i < count; ++i)
+        if (strcmp(value, words[i]) == 0) now = i;
+    const bool open = ImGui::BeginCombo(id, names[now]);
+    ui_probe(probe);
+    if (!open) return;
+    for (int i = 0; i < count; ++i) {
+        if (ImGui::Selectable(names[i], i == now)) snprintf(value, cap, "%s", words[i]);
+        ui_probe(probes[i]);
+    }
+    ImGui::EndCombo();
+}
+
+// the verge's material, mod.ini's edge=: dirt is not offered, its third surface keeps the off-road flag of the race before (race_sim.c KEEP(surfaces)), so it drives
+// differently by what was raced first; a project.ini that already says dirt keeps showing it
+static void ground_combo(App *a)
+{
+    if (ImGui::BeginCombo("##edge", a->project.edge)) {
+        for (int i = 0; PROJECT_EDGES[i] != NULL; ++i) {
+            const bool is_dirt = strcmp(PROJECT_EDGES[i], "dirt") == 0;
+            const bool current = strcmp(a->project.edge, PROJECT_EDGES[i]) == 0;
+            if (is_dirt && !current) continue;
+            if (ImGui::Selectable(PROJECT_EDGES[i], current) && !current) {
+                snprintf(a->project.edge, sizeof a->project.edge, "%s", PROJECT_EDGES[i]);
             }
-            ImGui::EndCombo();
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", project_edge_help(PROJECT_EDGES[i]));
         }
+        ImGui::EndCombo();
+    }
+}
+
+static void times_boxes(App *a)
+{
+    static const char *const WORDS[4] = { "dawn", "day", "dusk", "night" };
+    static const char *const NAMES[4] = { "Dawn", "Day", "Dusk", "Night" };
+    static const char *const PROBES[4] = { "gp_time_dawn", "gp_time_day", "gp_time_dusk", "gp_time_night" };
+    const char *now = a->project.times[0] != '\0' ? a->project.times : "day";   // unset: the day alone
+    bool on[4];
+    for (int i = 0; i < 4; ++i) on[i] = strstr(now, WORDS[i]) != NULL;
+    bool changed = false;
+    for (int i = 0; i < 4; ++i) {
+        if (i > 0) ImGui::SameLine();
+        bool box = on[i];
+        if (ImGui::Checkbox(NAMES[i], &box)) on[i] = box, changed = true;
+        ui_probe(PROBES[i]);
+    }
+    if (!changed || !(on[0] || on[1] || on[2] || on[3])) return;   // one time of day at least
+    char list[sizeof a->project.times];
+    int n = 0;
+    list[0] = '\0';
+    for (int i = 0; i < 4; ++i)
+        if (on[i]) n += snprintf(list + n, sizeof list - (size_t)n, "%s%s", n > 0 ? "," : "", WORDS[i]);
+    snprintf(a->project.times, sizeof a->project.times, "%s", strcmp(list, "day") == 0 ? "" : list);
+}
+
+void gameplay_panel(App *a)
+{
+    if (ImGui::Begin(PANEL_GAMEPLAY)) {
+        ImGui::TextUnformatted("Kind: stage (A to B), 1 stage");
         ImGui::SameLine();
-        help_marker("What the car drives on off the road: its grip and drag, the sound (gravel, water) and the dust (sand). It does not change how the track looks: "
-                    "the picture is the track's art. Hover a choice for what it does.");
+        help_marker("A track is a stage from A to B or a circuit; Studio builds stages of one part. The kind is chosen when the track is made.");
+
+        static const char *const ROADS[] = { "asphalt", "dirt" }, *const ROAD_NAMES[] = { "Asphalt", "Dirt" }, *const ROAD_PROBES[] = { "gp_road_asphalt", "gp_road_dirt" };
+        gameplay_label("Road", "gp_road_help", "What the road is. It changes no grip today: it only enters the track's records.");
+        gameplay_combo("##road", "gp_road", a->project.road, sizeof a->project.road, ROADS, ROAD_NAMES, ROAD_PROBES, 2);
+
+        gameplay_label("Off-road ground", "gp_edge_help",
+                       "What the car drives on off the road: its grip and drag, the sound (gravel, water) and the dust (sand). It does not change how the track looks: "
+                       "the picture is the track's art. Hover a choice for what it does.");
+        ground_combo(a);
+
+        static const char *const BASES[] = { "", "city", "coastal", "alpine" }, *const BASE_NAMES[] = { "None", "City", "Coastal", "Alpine" },
+                                 *const BASE_PROBES[] = { "gp_base_none", "gp_base_city", "gp_base_coastal", "gp_base_alpine" };
+        gameplay_label("Races as", "gp_base_help",
+                       "The CD's track it races as: traffic and police in a head-to-head, that track's verges stage by stage, and City 3's half-side models. None: no traffic.");
+        gameplay_combo("##base", "gp_base", a->project.traits_from, sizeof a->project.traits_from, BASES, BASE_NAMES, BASE_PROBES, 4);
+
+        gameplay_label("Times of day", "gp_times_help", "The times of day it takes; with several, its page shows a Time of day row that steps through them.");
+        times_boxes(a);
+
+        gameplay_label("Length", "gp_length_help", "The length its page shows, as written (14.2 km). Left empty, the length of the road you drew.");
+        char drawn[32];
+        snprintf(drawn, sizeof drawn, "%.1f km", track_trace_length(a->trace.points, a->trace.count) / 1000);
+        ImGui::InputTextWithHint("##length", drawn, a->project.length, sizeof a->project.length);
+        ui_probe("gp_length");
+
+        if (app_records_change(a)) {
+            ImGui::Spacing();
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextUnformatted("Once saved, this starts the track's records anew on an installed copy (the old ones are kept).");
+            ImGui::PopTextWrapPos();
+            ui_probe("gp_records_note");
+        }
     }
     ImGui::End();
 }

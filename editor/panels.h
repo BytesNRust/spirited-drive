@@ -24,6 +24,7 @@ void problems_panel(App *a);
 void node_panel(App *a);
 void project_panel(App *a);
 void track_panel(App *a);
+void gameplay_panel(App *a);   // the Gameplay step of a track: the card's keys
 void zip_dialog(App *a);     // Deliver > Zip of a kit car: the table of what the zip holds, Write zip and Cancel
 void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car, each the game's or the workspace's, the look, Test drive
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
@@ -82,7 +83,7 @@ void changes_panel(App *a);
 void log_panel(App *a);   // the Log panel: Studio's messages and the game's log
 
 // the panels' names, as the dock layout places them
-extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_ROAD_KEY;
+extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_GAMEPLAY, *const PANEL_ROAD_KEY;
 extern const char *const PANEL_MODEL, *const PANEL_DRIVE, *const PANEL_LIGHT, *const PANEL_LIGHT_PHOTO, *const PANEL_STRIP;
 extern const char *const PANEL_CAR, *const PANEL_MASKS, *const PANEL_RACE, *const PANEL_PREVIEW, *const PANEL_TWEAK;
 

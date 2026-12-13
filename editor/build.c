@@ -126,7 +126,7 @@ static int road_nodes(const Trace *t, TrackGenNode **nodes, int *count, char *wh
 }
 
 /* the card of the piece, its keys the generator writes and the author line; 1 with `info` parsed */
-int build_card(const Project *p, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap)
+int build_card(const Project *p, double length_m, uint8_t *text, size_t cap, size_t *len, ModInfo *info, char *why, size_t why_cap)
 {
     char head[MOD_INI_MAX_SIZE], texts[MOD_INI_MAX_SIZE];
     const char *name = p->name[0] != '\0' ? p->name : p->id;
@@ -136,8 +136,16 @@ int build_card(const Project *p, uint8_t *text, size_t cap, size_t *len, ModInfo
         snprintf(why, why_cap, "edge=%s is not grass, gravel, sand, snow, dirt or water", p->edge);
         return 0;
     }
-    if (snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=stage\nsegments=1\nroad=asphalt\nedge=%s\n",
-                 p->id, name, p->stem, p->edge[0] != '\0' ? p->edge : "grass") >= (int)sizeof head ||
+    char length[32];
+    if (p->length[0] != '\0') snprintf(length, sizeof length, "%s", p->length);
+    else if (length_m > 0) snprintf(length, sizeof length, "%.1f km", length_m / 1000);
+    else length[0] = '\0';
+    const int head_len = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=stage\nsegments=1\nroad=%s\nedge=%s\n%s%s%s%s%s%s%s%s%s",
+                 p->id, name, p->stem, p->road[0] != '\0' ? p->road : "asphalt", p->edge[0] != '\0' ? p->edge : "grass",
+                 p->traits_from[0] != '\0' ? "traits_from=" : "", p->traits_from, p->traits_from[0] != '\0' ? "\n" : "",
+                 p->times[0] != '\0' ? "times=" : "", p->times, p->times[0] != '\0' ? "\n" : "",
+                 length[0] != '\0' ? "length=" : "", length, length[0] != '\0' ? "\n" : "");
+    if (head_len < 0 || head_len >= (int)sizeof head ||
         !mod_ini_text_keys(p->author, "", texts, sizeof texts)) {
         snprintf(why, why_cap, "the card does not fit mod.ini");
         return 0;
@@ -258,7 +266,7 @@ int build_project(const char *dir, const Project *p, const Trace *t, char *zip, 
     uint8_t card[MOD_INI_MAX_SIZE];
     size_t card_len = 0;
     ModInfo info;
-    if (ok) ok = build_card(p, card, sizeof card, &card_len, &info, why, why_cap);
+    if (ok) ok = build_card(p, track_trace_length(t->points, t->count), card, sizeof card, &card_len, &info, why, why_cap);
     if (ok) {
         Report report;
         report_init(&report);

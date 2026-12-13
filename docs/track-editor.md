@@ -24,7 +24,7 @@ has nothing red.
 
 | File | What it holds |
 |------|---------------|
-| `project.ini` | `id`, `name`, `author`, `stem` (1..7 of A-Z 0-9, not AL/CL/CY/TR first), `art` (a FAM: relative to the project folder, or absolute), `redistributable` (the author's word on the art's licence) |
+| `project.ini` | `id`, `name`, `author`, `stem` (1..7 of A-Z 0-9, not AL/CL/CY/TR first), `art` (a FAM: relative to the project folder, or absolute), `redistributable` (the author's word on the art's licence), and the Gameplay step's `edge`, `road`, `traits_from`, `times` and `length` (see the Gameplay step) |
 | `trace.json` | `width` (the road's width byte, 8..120; the template's is 40, see Road width) and `points`, the control points as `[x, z]` in metres (one track unit is one metre), and optional `version` (2; 3 when a key has a bank or a side value) and `keys`, the road keys (see Road keys). A file with no `version` or `1` has no keys; a newer one is refused. `"closed": 1` (version 6) marks a circuit, the last point joined to the first; Studio's Build does not make circuits yet |
 | `build/<id>.zip` | written by Build; the only thing the game installs |
 
@@ -283,6 +283,14 @@ The Track window (above Project in the first layout; a tab beside Project in a l
 the tarmac the surface changes and the walls start further out. In `trace.json` the width is still the node byte `width` (track_gen's byte 0 of every
 node): the distance of each edge from the centre in eighths of a metre (VERGE_UNIT 0x2000 in 16.16, game/race/car_walls.c), so metres = byte / 4
 and the template's 40 is 10 m. The terrain rows move by the same amount, 16 raw per byte (0.125 m).
+
+## The Gameplay step
+
+The step Gameplay has the keys of the piece's `mod.ini` that decide how it plays ([modding.md](modding.md#adding-a-track-development) says what each does): the road
+(asphalt or dirt), the off-road ground (`edge`), the track it races as (`traits_from`), the times of day and the length its page shows. Each has a "(?)". The kind is
+shown and not chosen: Studio builds a stage of one part. A length left empty is the length of the road drawn, to a tenth of a kilometre. Save writes what changed to
+`project.ini`, Build puts it in the piece, and Undo takes it back. Road, off-road ground and "races as" are part of the track's print, so the step says, before they are
+saved, that an installed copy starts its records anew.
 
 ## Road keys: the width per point
 

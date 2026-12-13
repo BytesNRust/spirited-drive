@@ -119,7 +119,7 @@ int app_open(App *a, const char *dir, const char *game, const char *user, const 
     if (project_art_refresh(dir, generic_art, PROJECT_OLD_ARTS, a->art_note, sizeof a->art_note)) fprintf(stderr, "%s (%s)\n", a->art_note, dir);
     a->art_generic = project_art_is_generic(dir, generic_art);
     a->kind = APP_KIND_TRACK;
-    snprintf(a->saved_edge, sizeof a->saved_edge, "%s", a->project.edge);
+    a->saved_project = a->project;
     if (!track_undo_open(&a->track_undo, &a->project, &a->trace)) {
         set_status(a, "out of memory for undo");
         return 0;
@@ -690,6 +690,12 @@ static int track_open(App *a)
     return 0;
 }
 
+int app_records_change(const App *a)
+{
+    const Project *now = &a->project, *was = &a->saved_project;
+    return a->kind == APP_KIND_TRACK && (strcmp(now->road, was->road) != 0 || strcmp(now->edge, was->edge) != 0 || strcmp(now->traits_from, was->traits_from) != 0);
+}
+
 static int app_save_inner(App *a);
 
 int app_save(App *a)
@@ -723,13 +729,20 @@ static int app_save_inner(App *a)
         set_status(a, why);
         return 0;
     }
-    if (strcmp(a->project.edge, a->saved_edge) != 0) {
-        if (!project_set_edge(a->dir, a->project.edge, why, sizeof why)) {
+    if (strcmp(a->project.edge, a->saved_project.edge) != 0 && !project_set_edge(a->dir, a->project.edge, why, sizeof why)) {
+        set_status(a, why);
+        return 0;
+    }
+    const struct {
+        const char *key, *now, *was;
+    } keys[] = { { "road", a->project.road, a->saved_project.road }, { "traits_from", a->project.traits_from, a->saved_project.traits_from },
+                 { "times", a->project.times, a->saved_project.times }, { "length", a->project.length, a->saved_project.length } };
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+        if (strcmp(keys[i].now, keys[i].was) != 0 && !project_set_key(a->dir, keys[i].key, keys[i].now, why, sizeof why)) {
             set_status(a, why);
             return 0;
         }
-        snprintf(a->saved_edge, sizeof a->saved_edge, "%s", a->project.edge);
-    }
+    a->saved_project = a->project;
     track_undo_saved(&a->track_undo, &a->project, &a->trace);
     set_status(a, "saved trace.json and project.ini");
     return 1;

@@ -331,7 +331,7 @@ void ui_event(const SDL_Event *ev)
 
 namespace {
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -654,6 +654,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open("Viewport")) viewport_panel(a);
         if (panel_open(PANEL_PROJECT)) project_panel(a);
         if (panel_open(PANEL_TRACK)) track_panel(a);
+        if (panel_open(PANEL_GAMEPLAY)) gameplay_panel(a);
         if (panel_open(PANEL_POINTS)) points_panel(a);
         if (panel_open(PANEL_LIMITS)) limits_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);

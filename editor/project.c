@@ -122,6 +122,49 @@ static int edge_ok(const char *word)
     return 0;
 }
 
+/* times=: some of dawn, day, dusk and night with commas, each once; "" too (the key unset) */
+static int times_ok(const char *text)
+{
+    static const char *const WORDS[] = { "dawn", "day", "dusk", "night" };
+    unsigned seen = 0;
+    for (const char *at = text; *at != '\0';) {
+        const size_t n = strcspn(at, ",");
+        unsigned bit = 0;
+        for (unsigned i = 0; i < 4; ++i)
+            if (strlen(WORDS[i]) == n && strncmp(at, WORDS[i], n) == 0) bit = 1u << i;
+        if (bit == 0 || (seen & bit) != 0 || (at[n] == ',' && at[n + 1] == '\0')) return 0;
+        seen |= bit;
+        at += n + (at[n] == ',' ? 1 : 0);
+    }
+    return 1;
+}
+
+/* a Gameplay key's value is one the piece takes; `why` says which are */
+static int gameplay_ok(const char *key, const char *value, char *why, size_t why_cap)
+{
+    const char *takes = NULL;
+    if (strcmp(key, "road") == 0) takes = strcmp(value, "asphalt") == 0 || strcmp(value, "dirt") == 0 ? NULL : "asphalt or dirt";
+    else if (strcmp(key, "traits_from") == 0)
+        takes = value[0] == '\0' || strcmp(value, "city") == 0 || strcmp(value, "coastal") == 0 || strcmp(value, "alpine") == 0 ? NULL : "city, coastal or alpine";
+    else if (strcmp(key, "times") == 0) takes = times_ok(value) ? NULL : "some of dawn, day, dusk and night, each once";
+    else if (strcmp(key, "length") == 0) takes = strlen(value) <= MOD_INI_FIGURE_MAX && strpbrk(value, "\r\n") == NULL ? NULL : "one line of up to 16 bytes";
+    else takes = "a key of the Gameplay step";
+    if (takes == NULL) return 1;
+    snprintf(why, why_cap, "project.ini: %s=%s is not %s", key, value, takes);
+    return 0;
+}
+
+/* the key's value into `out` (`cap` bytes), `fallback` when the line is not there; 0 with `why` when the piece would refuse it */
+static int parse_gameplay(const char *text, const char *key, const char *fallback, char *out, size_t cap, char *why, size_t why_cap)
+{
+    char value[PROJECT_TEXT_MAX];
+    snprintf(value, sizeof value, "%s", fallback);
+    ini_value(text, key, value, sizeof value);
+    if (!gameplay_ok(key, value, why, why_cap)) return 0;
+    snprintf(out, cap, "%.*s", (int)cap - 1, value);
+    return 1;
+}
+
 static int parse_project(const char *text, Project *p, char *why, size_t why_cap)
 {
     memset(p, 0, sizeof *p);
@@ -144,7 +187,10 @@ static int parse_project(const char *text, Project *p, char *why, size_t why_cap
         return 0;
     }
     snprintf(p->edge, sizeof p->edge, "%s", edge);
-    return 1;
+    return parse_gameplay(text, "road", "asphalt", p->road, sizeof p->road, why, why_cap) &&
+           parse_gameplay(text, "traits_from", "", p->traits_from, sizeof p->traits_from, why, why_cap) &&
+           parse_gameplay(text, "times", "", p->times, sizeof p->times, why, why_cap) &&
+           parse_gameplay(text, "length", "", p->length, sizeof p->length, why, why_cap);
 }
 
 /* the numbers of the JSON array `[[x, z], ...]` after "points" (version 5: `[[x, z, h], ...]`, a pair there is height 0), into trace; 1 when well formed. A height is finite and
@@ -820,6 +866,11 @@ int project_set_edge(const char *dir, const char *edge, char *why, size_t why_ca
         return 0;
     }
     return set_line(dir, "edge", edge, why, why_cap);
+}
+
+int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap)
+{
+    return gameplay_ok(key, value, why, why_cap) && set_line(dir, key, value, why, why_cap);
 }
 
 int project_set_name(const char *dir, const char *name, char *why, size_t why_cap)
