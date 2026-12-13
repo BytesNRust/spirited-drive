@@ -1,6 +1,7 @@
 /* port (the cars on the road): how a car is drawn in the view, taken out of ported_view.c: the soft shadow and the lamp lights on the car, the name tags, the body's parts, the lamps and flares, each row's cars.
  * ported_view.c sets the cars up and calls row_prepare, row_draw and draw_cars; what this file takes of the view is in view_shared.h. */
 
+#include "game/sys/port_log.h"
 #include "game/race/car_body_draw.h"
 #include "game/race/light_tint.h"
 #include "game/race/car_render.h"
@@ -201,13 +202,22 @@ static void lamp_state(const Car *car)
                                  drive_light_night() && port_light_effects() ? 3 : weather_wet(weather) && port_rain_lamps() ? (drive_light_night() ? 1 : 2) : 0);   /* port (lamps at night): with the light effects a night keeps the lamps on */
 }
 
+static const Car *lamps_stepped;   /* port: the car whose lamps player_lamps_update stepped this frame */
+
 /* port (emissive lamps): the player's car's lamps follow the light each frame, drawn or not: the cockpit and the bumper views draw no body of theirs, and
  * their lamps (and the tunnel's pool they light) stayed off */
 void player_lamps_update(void)
 {
+    lamps_stepped = NULL;
     if (shadow_race == NULL) return;
     const Car *const car = shadow_race->cars[race_slot(shadow_race->player)];
-    if (car != NULL) lamp_state(car);
+    if (car == NULL) return;
+    lamp_state(car);
+    lamps_stepped = car;
+    static int was_low;
+    const int low = drive_lamps_low(car->index);
+    if (low != was_low) port_log("lamps: player %s at tick %d\n", low ? "ON" : "OFF", (int)shadow_race->tick);   /* the same tick in every view */
+    was_low = low;
 }
 
 /* 00458d4c(car, 0051c774, +0x391) */
@@ -221,7 +231,7 @@ static void render_body(void *ctx, Car *car, const int32_t matrix[9], const int3
     const CarLightInputs in = { { race->stop_notice[0], race->stop_notice[1] },
                                 light_slots != NULL ? light_slots : NO_SLOT_COLOURS, race->finish_cars, race->tick,
                                 &flash_tick, &flash };
-    lamp_state(car);
+    if (car != lamps_stepped) lamp_state(car);   /* a car's lamps step once a frame: the player's already have (player_lamps_update) */
     body_draws++;
     if (car->index >= 0 && car->index < RACE_CARS) body_drawn_tick[car->index] = race->tick + 1;   /* port (headlight_beams): this car was drawn: its pool may light the road */
     b->part = 0;
