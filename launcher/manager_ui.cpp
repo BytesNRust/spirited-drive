@@ -164,6 +164,7 @@ void installed_row(Manager *m, int i)
     ImGui::TextUnformatted(row->version);
     ImGui::TableNextColumn();
     text_elided(row->author);
+    if (row->licence[0] != '\0') ImGui::TextDisabled("%s", row->licence);
     ImGui::TableNextColumn();
     if (row->state == INSTALLED_UNREADABLE) ImGui::TextWrapped("Cannot be read: %s", row->why);
     else if (m->row_withdrawn[i] != nullptr) ImGui::TextWrapped("Withdrawn from the catalogue: %s", m->row_withdrawn[i]);

@@ -8,7 +8,7 @@
  * For the tests, with no display: [--frames N] [--click WIDGET]... [--type TEXT]... [--shot FILE.png]. The clicks and the texts typed are sent as a mouse's and a
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
- * "row: id|version|state|used=N|backups=N" line per mod of the Installed page (and "why: id: ..." for one that cannot be read).
+ * "row: id|version|state|used=N|backups=N" line per mod of the Installed page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
  * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
@@ -192,6 +192,7 @@ static void rows_print(const Manager *m)
     for (int i = 0; i < m->row_count; i++) {
         const InstalledRow *r = &m->rows[i];
         printf("row: %s|%s|%s|used=%d|backups=%d\n", r->id, r->version, installed_state_key(r->state), r->used, r->backups);
+        if (r->licence[0] != '\0') printf("licence: %s: %s\n", r->id, r->licence);
         if (r->state == INSTALLED_UNREADABLE) printf("why: %s: %s\n", r->id, r->why);
         if (m->row_update[i] >= 0) printf("update: %s\n", r->id);
         if (m->row_withdrawn[i] != NULL) printf("withdrawn: %s|%s\n", r->id, m->row_withdrawn[i]);

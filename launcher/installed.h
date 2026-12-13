@@ -28,6 +28,7 @@ typedef struct {
     char name[MOD_INI_NAME_MAX + 1];
     char version[MOD_INI_VERSION_MAX + 1]; /* "" when unreadable, as name and author */
     char author[MOD_INI_AUTHOR_MAX + 1];
+    char licence[MOD_INI_LICENCE_MAX + 1]; /* the card's licence=; "" when not given */
     char why[160];
     int state;   /* INSTALLED_* */
     int used;    /* editions that name it */
