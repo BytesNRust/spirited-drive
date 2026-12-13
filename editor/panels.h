@@ -42,6 +42,9 @@ void light_track_rows(App *a);   // the Track light window's lists for the time 
 extern const char *const PANEL_LIGHT_COMPARE;
 void light_compare_panel(App *a, const ImTextureID photos[LIGHT_COMPARE_SLOTS]);
 void light_photo_panel(App *a, ImTextureID photo);
+// the band of the road's light under the photo (light_band_panel.cpp): 0 high and nothing drawn before a photo of the time shown
+float light_band_height(const App *a);
+void light_band_draw(App *a);
 // an original track's masks (track_masks_panel.cpp): the rows and the picked mask over its texture (a texture of a->tmask_rgba, 0 for none)
 extern const char *const PANEL_TRACK_MASKS;
 extern const char *const PANEL_KIT_ART;

@@ -1131,7 +1131,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/library.c editor/light_compare.c
-        editor/light_drive.c editor/light_photo.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
+        editor/light_band.c editor/light_drive.c editor/light_photo.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
@@ -1143,7 +1143,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_compile_definitions(tnfs_editor_core PUBLIC TNFS_RENAME_REPLACES)   # core/win_posix.h; its tests and Studio get it too
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
-    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_art_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_band_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_art_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
     if(WIN32)   # UTF-8 paths and arguments, as the game has them (game/sys/utf8.manifest)
@@ -1516,6 +1516,11 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_light_track_copy PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_track_copy PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_light_track_copy COMMAND test_editor_light_track_copy)
+    add_executable(test_editor_light_band tests/test_editor_light_band.c)   # the Track light window's band: the made rows with the file's rows and brightness lines, the view's zoom and pan
+    target_include_directories(test_editor_light_band PRIVATE editor tests game ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_light_band PRIVATE tnfs_editor_core)
+    target_compile_options(test_editor_light_band PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME editor_light_band COMMAND test_editor_light_band)
     add_executable(test_editor_light_rows tests/test_editor_light_rows.c)   # the Track light window's light rows: a cell's line, Revert, the game's budget of writes, Copy to..., the game's dump
     target_include_directories(test_editor_light_rows PRIVATE editor tests game ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_light_rows PRIVATE tnfs_editor_core)
@@ -1545,7 +1550,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
     # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
-    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_scenery test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_light_track test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
+    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_scenery test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_light_track test_editor_light_band test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
         if(studio_libs MATCHES "tnfs_game")
@@ -1789,6 +1794,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_light_tables PROPERTIES TIMEOUT 300)
         add_test(NAME editor_light_rows_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_light_rows.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri>)   # the Track light window's Rows grid: made rows, a dragged cell, focus, Revert, the copies
         set_tests_properties(editor_light_rows_window PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_light_band_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_light_band.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri>)   # the band under the photo: the cells are the light of the file, a click moves the photo
+        set_tests_properties(editor_light_band_window PROPERTIES TIMEOUT 300)
         add_test(NAME editor_original_track_flow_a COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_original_track.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:make_test_psd> $<TARGET_FILE:make_fake_tri> a)   # original tracks in a workspace, part a: add the 16, old workspace, open one, publish its light
         set_tests_properties(editor_original_track_flow_a PROPERTIES TIMEOUT 900)
         add_test(NAME editor_original_track_flow_b COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_original_track.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:make_test_psd> $<TARGET_FILE:make_fake_tri> b)   # part b: test drive and the 854 px layout

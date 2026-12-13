@@ -1,0 +1,197 @@
+// The light band under the Track light window's photo (light_band.h): the whole road, or a stretch of it, a cell per node and point, read only. Over it a ruler with the node numbers, the
+// tunnels (bars) and the lamps (dots); the photo's node is a line, and a click on a cell takes the photo there. Cells a `rows` or `brightness` line wrote are outlined.
+#include "panels.h"
+#include "help_marker.h"
+#include "ui_probe.h"
+
+extern "C" {
+#include "light_band.h"
+}
+
+#include "imgui.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <vector>
+
+namespace {
+
+constexpr int ROW_ORDER[LT_POINTS] = { 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5 };
+constexpr const char *ROW_LABEL[LT_POINTS] = { "10", "9", "8", "7", "6", "C", "1", "2", "3", "4", "5" };
+constexpr float ROW_H = 13.0f, RULER_H = 18.0f, LABEL_W = 22.0f;
+constexpr ImU32 ROWS_EDGE = IM_COL32(255, 191, 51, 255), BRIGHT_EDGE = IM_COL32(70, 170, 255, 255);
+
+struct Cells {
+    std::vector<unsigned char> out, marks;
+    const unsigned char *made;
+    unsigned serial, photo, nodes;
+    int time;
+};
+Cells g_cells;
+LightBandView g_view;
+char g_view_of[16];        // the track and road the view is of
+unsigned g_view_nodes;
+bool g_dragged;            // this press moved the band: letting go does not move the photo
+
+const unsigned char *made_of(const App *a, unsigned *nodes)
+{
+    const LightUi &ui = a->light;
+    if (!ui.open || !ui.session.has_file) return nullptr;
+    *nodes = ui.session.file.nodes;
+    if (*nodes == 0) return nullptr;
+    const char letter = light_ui_time_letter(ui.time);
+    if (light_photo_made_rows(&ui.photo, ui.session.track, letter, *nodes - 1) == nullptr) return nullptr;
+    return light_photo_made_rows(&ui.photo, ui.session.track, letter, 0);
+}
+
+// computed from what is in memory, again when the file, the photo, the time or the track changed
+const Cells &cells_of(const App *a, const unsigned char *made, unsigned nodes)
+{
+    Cells &c = g_cells;
+    const LightUi &ui = a->light;
+    if (c.made == made && c.serial == ui.edit_serial && c.photo == static_cast<unsigned>(ui.photo.serial) && c.nodes == nodes && c.time == ui.time) return c;
+    c.made = made, c.serial = ui.edit_serial, c.photo = static_cast<unsigned>(ui.photo.serial), c.nodes = nodes, c.time = ui.time;
+    c.out.resize(static_cast<size_t>(nodes) * LT_POINTS);
+    c.marks.resize(c.out.size());
+    light_band_cells(&ui.session.file, ui.time, made, nodes, c.out.data(), c.marks.data());
+    return c;
+}
+
+float node_x(float left, double node) { return left + static_cast<float>((node - g_view.first) * g_view.px); }
+
+void ruler(const App *a, ImDrawList *dl, ImVec2 at, float width, unsigned nodes)
+{
+    const LightTrack &f = a->light.session.file;
+    const float base = at.y + RULER_H;
+    const unsigned step = light_band_step(g_view.px, 40.0);
+    for (unsigned n = static_cast<unsigned>(g_view.first) / step * step; n < nodes && node_x(at.x, n) < at.x + width; n += step) {
+        const float x = node_x(at.x, n);
+        if (x < at.x) continue;
+        char label[16];
+        snprintf(label, sizeof label, "%u", n);
+        dl->AddText(ImVec2(x + 2, at.y), ImGui::GetColorU32(ImGuiCol_TextDisabled), label);
+        dl->AddLine(ImVec2(x, base - 5), ImVec2(x, base), ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    }
+    LightTrackTunnel t;
+    for (int i = 0; light_track_get_tunnel(&f, i, &t); ++i) {
+        const float x0 = node_x(at.x, t.from), x1 = node_x(at.x, t.to + 1.0);
+        if (x1 > at.x && x0 < at.x + width) dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, base - 4), ImVec2(x1 < at.x + width ? x1 : at.x + width, base - 1), IM_COL32(150, 110, 220, 255));
+    }
+    LightTrackLamp l;
+    for (int i = 0; light_track_get_lamp(&f, a->light.time, i, &l); ++i) {
+        const float x = node_x(at.x, l.node + 0.5);
+        if (x >= at.x && x < at.x + width) dl->AddCircleFilled(ImVec2(x, base - 7), 2.5f, IM_COL32(255, 230, 90, 255));
+    }
+}
+
+void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
+{
+    const unsigned nodes = c.nodes;
+    const unsigned first = static_cast<unsigned>(g_view.first);
+    for (int row = 0; row < LT_POINTS; ++row) {
+        const int point = ROW_ORDER[row];
+        const float y0 = at.y + row * ROW_H, y1 = y0 + ROW_H;
+        if (g_view.px >= 1.0) {   // a node wide enough to draw
+            for (unsigned n = first; n < nodes && node_x(at.x, n) < at.x + width; ++n) {
+                const int v = c.out[static_cast<size_t>(n) * LT_POINTS + point];
+                const float x0 = node_x(at.x, n), x1 = node_x(at.x, n + 1.0);
+                dl->AddRectFilled(ImVec2(x0 > at.x ? x0 : at.x, y0), ImVec2(x1 < at.x + width ? x1 : at.x + width, y1), IM_COL32(v, v, v, 255));
+            }
+        } else {   // several nodes a pixel: the one in the middle of each pixel, runs of one grey as one rectangle
+            int from = 0, shade = -1;
+            for (int x = 0; x <= static_cast<int>(width); ++x) {
+                const int v = x < static_cast<int>(width) ? c.out[static_cast<size_t>(light_band_node_at(&g_view, x + 0.5, nodes)) * LT_POINTS + point] : -1;
+                if (v == shade) continue;
+                if (shade >= 0) dl->AddRectFilled(ImVec2(at.x + from, y0), ImVec2(at.x + x, y1), IM_COL32(shade, shade, shade, 255));
+                from = x, shade = v;
+            }
+        }
+        for (unsigned n = first; n < nodes && node_x(at.x, n) < at.x + width;) {   // an outline round each run of nodes the same lines wrote
+            const int mark = c.marks[static_cast<size_t>(n) * LT_POINTS + point];
+            unsigned end = n + 1;
+            while (end < nodes && c.marks[static_cast<size_t>(end) * LT_POINTS + point] == mark) end++;
+            if (mark != 0 && node_x(at.x, end) > at.x) {
+                const float x0 = node_x(at.x, n), x1 = node_x(at.x, end);
+                dl->AddRect(ImVec2(x0 > at.x ? x0 : at.x, y0), ImVec2(x1 < at.x + width ? x1 : at.x + width, y1), (mark & LIGHT_BAND_ROWS) != 0 ? ROWS_EDGE : BRIGHT_EDGE);
+            }
+            n = end;
+        }
+        if (g_view.px < 20.0) continue;
+        for (unsigned n = first; n < nodes && node_x(at.x, n) < at.x + width; ++n) {
+            const int v = c.out[static_cast<size_t>(n) * LT_POINTS + point];
+            char label[8];
+            snprintf(label, sizeof label, "%d", v);
+            const float x = node_x(at.x, n) + (static_cast<float>(g_view.px) - ImGui::GetFont()->CalcTextSizeA(10.0f, 1000.0f, 0.0f, label).x) * 0.5f;
+            if (x >= at.x) dl->AddText(ImGui::GetFont(), 10.0f, ImVec2(x, y0 + 1.5f), v > 128 ? IM_COL32(0, 0, 0, 255) : IM_COL32(255, 255, 255, 255), label);
+        }
+    }
+}
+
+// the mouse over the cells: the wheel zooms about it, a drag moves along, a click takes the photo there, a tooltip says the cell
+void mouse(App *a, const Cells &c, ImVec2 at, float width)
+{
+    ImGuiIO &io = ImGui::GetIO();
+    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
+    const double x = io.MousePos.x - at.x;
+    if (ImGui::IsItemHovered()) {
+        if (io.MouseWheel != 0) light_band_zoom(&g_view, x, pow(1.25, io.MouseWheel), c.nodes, width);
+        const int row = static_cast<int>((io.MousePos.y - at.y) / ROW_H);
+        if (row >= 0 && row < LT_POINTS) {
+            const unsigned n = light_band_node_at(&g_view, x, c.nodes);
+            const size_t i = static_cast<size_t>(n) * LT_POINTS + ROW_ORDER[row];
+            ImGui::SetTooltip("node %u, point %s: %d (made %d)", n, ROW_LABEL[row], c.out[i], c.made[i]);
+        }
+    }
+    if (ImGui::IsItemActivated()) g_dragged = false;
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
+        g_dragged = true;
+    }
+    if (ImGui::IsItemDeactivated() && !g_dragged) app_light_set_node(a, static_cast<long>(light_band_node_at(&g_view, x, c.nodes)));
+}
+
+}   // namespace
+
+float light_band_height(const App *a)
+{
+    unsigned nodes = 0;
+    if (made_of(a, &nodes) == nullptr) return 0.0f;
+    return ImGui::GetFrameHeightWithSpacing() + RULER_H + LT_POINTS * ROW_H + 2.0f * ImGui::GetStyle().ItemSpacing.y;
+}
+
+void light_band_draw(App *a)
+{
+    unsigned nodes = 0;
+    const unsigned char *made = made_of(a, &nodes);
+    if (made == nullptr) return;
+    const Cells &c = cells_of(a, made, nodes);
+    const float width = ImGui::GetContentRegionAvail().x - LABEL_W;
+    if (width < 50.0f) return;
+    if (strcmp(g_view_of, a->light.session.track) != 0 || g_view_nodes != nodes) {
+        snprintf(g_view_of, sizeof g_view_of, "%s", a->light.session.track);
+        g_view_nodes = nodes;
+        light_band_whole(&g_view, nodes, width);
+    }
+    light_band_fit(&g_view, nodes, width);
+    if (ImGui::SmallButton("Whole track")) light_band_whole(&g_view, nodes, width);
+    ui_probe("light_band_whole");
+    ImGui::SameLine();
+    help_marker("The light of every point of the road along the track, as the track's file leaves it: the game's made rows, then the Rows and Brightness lines. An orange outline is a Rows line, a "
+                "blue one a Brightness line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
+                "a click puts the photo there.");
+
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    const ImVec2 top = ImGui::GetCursorScreenPos();
+    const ImVec2 at(top.x + LABEL_W, top.y + RULER_H);
+    for (int row = 0; row < LT_POINTS; ++row) dl->AddText(ImVec2(top.x, at.y + row * ROW_H), ImGui::GetColorU32(ImGuiCol_Text), ROW_LABEL[row]);
+    ruler(a, dl, ImVec2(at.x, top.y), width, nodes);
+    grid(c, dl, at, width);
+    const float cursor = node_x(at.x, a->light.node + 0.5);
+    if (cursor >= at.x && cursor < at.x + width) dl->AddLine(ImVec2(cursor, top.y), ImVec2(cursor, at.y + LT_POINTS * ROW_H), IM_COL32(255, 60, 60, 255), 1.5f);
+
+    ImGui::SetCursorScreenPos(at);
+    ImGui::InvisibleButton("##band", ImVec2(width, LT_POINTS * ROW_H));
+    ui_probe("light_band");
+    mouse(a, c, at, width);
+}

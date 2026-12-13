@@ -237,7 +237,8 @@ void light_photo_panel(App *a, ImTextureID photo)
         if (running) ImGui::TextDisabled("refreshing...");
         else if (ui.photo.rgba != nullptr) ImGui::TextDisabled("%s, node %d, %s", ui.session.track, ui.photo.node, light_ui_time_name(ui.time));
         if (ui.photo.rgba != nullptr && photo != 0) {   // the picture, as big as the window leaves room for; the last good one stays while the next is made
-            const ImVec2 room = ImGui::GetContentRegionAvail();
+            ImVec2 room = ImGui::GetContentRegionAvail();
+            room.y -= light_band_height(a);   // the band goes under the picture
             const float pw = static_cast<float>(ui.photo.w), ph = static_cast<float>(ui.photo.h);
             float w = room.x < pw ? room.x : pw;
             if (w * ph / pw > room.y) w = room.y * pw / ph;
@@ -246,6 +247,7 @@ void light_photo_panel(App *a, ImTextureID photo)
             ImGui::TextDisabled("no photo yet");
         }
         if (ui.open && ui.error[0] != '\0' && ui.photo.rgba == nullptr) bad_text(ui.error);   // with no folder the folder row says it
+        light_band_draw(a);
     }
     ImGui::End();
 }
