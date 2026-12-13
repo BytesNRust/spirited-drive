@@ -47,6 +47,13 @@ void app_scenery_remove(App *a, int index)
 const struct TrackTexSet *app_scenery_art(App *a)
 {
     char path[sizeof a->scenery_art_path];
+    if (a->project.art[0] == '\0') {   /* a build with no art: the project's folder is no art file */
+        track_tex_close(a->scenery_art);
+        a->scenery_art = NULL;
+        a->scenery_picture_count = 0;
+        a->scenery_art_path[0] = '\0';
+        return NULL;
+    }
     if (a->project.art[0] == '/') snprintf(path, sizeof path, "%s", a->project.art);
     else snprintf(path, sizeof path, "%s/%s", a->dir, a->project.art);
     if (strcmp(path, a->scenery_art_path) == 0) return a->scenery_art;   /* read once, a failure too */
