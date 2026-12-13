@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zipfile
 import zlib
 
@@ -30,9 +31,12 @@ def check(ok, what, out=""):
 
 class Server(http.server.SimpleHTTPRequestHandler):
     seen = []
+    late = 0.0   # seconds the index is held back
 
     def do_GET(self):
         Server.seen.append(self.path)
+        if Server.late and self.path.startswith("/index/"):
+            time.sleep(Server.late)
         super().do_GET()
 
     def log_message(self, *args):
@@ -163,6 +167,11 @@ def main(manager, sign):
         check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the withdrawal is said", out)
         out = run(page="page_installed")
         check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the Installed page says the withdrawal", out)
+        # the fetched index takes the cached one's place while the Installed page is up: its rows' reasons are the new one's
+        Server.late = 1.0
+        out = run("now:page_installed")
+        Server.late = 0.0
+        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the swap under the Installed page", out)
         check(os.path.isfile(os.path.join(player, "mods", "my-tweak", "mod.ini")), "removed without being asked", out)
         out = run("remove_my-tweak", "remove_yes", page="page_installed")
         check(lines(out, "withdrawn: ") == [] and not os.path.exists(os.path.join(player, "mods", "my-tweak")), "uninstall", out)
