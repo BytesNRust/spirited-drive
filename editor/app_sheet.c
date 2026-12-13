@@ -123,7 +123,11 @@ int app_sheet_save(App *a)
     const time_t now = time(NULL);
     struct tm tm;
     char stamp[32];
+#ifdef _WIN32
+    localtime_s(&tm, &now);
+#else
     localtime_r(&now, &tm);
+#endif
     strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tm);
     snprintf(path, sizeof path, "%s/sheet-%s.png", dir, stamp);
     if (!sheet_write_png(&a->sheet, path, why, sizeof why)) return say(a, why), 0;

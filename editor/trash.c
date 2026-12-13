@@ -15,12 +15,14 @@
 
 enum { TRASH_PATH = 2048, TRIES = 100 };
 
+#ifndef _WIN32   /* no trash there yet: nothing to name */
 /* "coastal", then "coastal 2", "coastal 3"... */
 static void numbered(const char *name, int i, char *out, size_t cap)
 {
     if (i == 1) snprintf(out, cap, "%s", name);
     else snprintf(out, cap, "%s %d", name, i);
 }
+#endif
 
 static int failed(char *why, size_t why_cap, int error)
 {
