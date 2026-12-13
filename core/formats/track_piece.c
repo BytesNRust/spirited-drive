@@ -56,6 +56,20 @@ static int times_of(const char *text, int *out)
     return 1;
 }
 
+/* looks_like= of a card into `out`: the CD track whose name the game picks the look by, one of the kind's own */
+static void looks_like(const ModInfo *card, TrackPieceSpec *out, Report *r)
+{
+    static const char *const STAGES[] = { "al", "cl", "cy", NULL };
+    static const char *const RINGS[] = { "tr1", "tr2", "tr3", "tr4", "tr5", "tr6", "tr7", NULL };
+    const int ring = out->kind == TRACK_KIND_CIRCUIT;
+    if (card->looks_like[0] == '\0') return;
+    if (word_index(card->looks_like, ring ? RINGS : STAGES, -1) < 0) {
+        report_add(r, "PIECE.LOOKS_LIKE", 0, "mod.ini: looks_like=%s: %s", card->looks_like, ring ? "a circuit looks like tr1..tr7" : "a stage track looks like al, cl or cy");
+        return;
+    }
+    for (size_t i = 0; card->looks_like[i] != '\0' && i + 1 < sizeof out->looks_like; i++) out->looks_like[i] = (char)toupper((unsigned char)card->looks_like[i]);
+}
+
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
 {
     static const char *const KINDS[] = { "stage", "circuit", NULL };
@@ -92,6 +106,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
         if (laps < 0) report_add(r, "PIECE.LAPS", 0, "mod.ini: laps=%s is not short or long", card->laps);
         else out->laps = (TrackLaps)laps;
     }
+    looks_like(card, out, r);
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     uint8_t tint[3];

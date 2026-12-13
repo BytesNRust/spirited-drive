@@ -1,4 +1,5 @@
 #include "game/race/track_mask.h"
+#include "game/race/track_traits.h"
 #include "game/race/tunnel_lamp_textures.h"
 #include "game/sys/data_path.h"
 #include "game/sys/port_log.h"
@@ -206,7 +207,7 @@ static int same_track(const char *a, const char *b)
 
 int track_lamp_marks(const char *track, const TunnelLampTexture **out)
 {
-    if (track == NULL || marked_count == 0 || !same_track(track, marked_track)) return 0;
+    if (track == NULL || marked_count == 0 || !same_track(track_look_of(track), track_look_of(marked_track))) return 0;   /* a clone's own marks, asked for by either name */
     if (out != NULL) *out = marked;
     return marked_count;
 }
@@ -214,5 +215,5 @@ int track_lamp_marks(const char *track, const TunnelLampTexture **out)
 int track_lamps_for(const char *track, const TunnelLampTexture **out)
 {
     const int n = track_lamp_marks(track, out);
-    return n > 0 ? n : tunnel_lamp_textures_for(track, out);
+    return n > 0 ? n : tunnel_lamp_textures_for(track_look_of(track), out);
 }

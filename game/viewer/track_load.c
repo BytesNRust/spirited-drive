@@ -5,6 +5,7 @@
 
 #include "race/fam_mirror.h"
 #include "race/lunar_springs.h"
+#include "game/race/track_traits.h"
 #include "game/race/track_mask.h"
 
 #include "sys/resource.h"
@@ -57,6 +58,7 @@ static void info_tint(void *ctx, int32_t red, int32_t green, int32_t blue, int32
 /* 0043a370 for the track `name` (its stem lower case as the frontend gives it), the time of day (004fa0ec), 640 x 480. */
 static void load_info_into(TrackInfo *info, RacePaletteTint *tint, const char *name, int time_of_day, const char *text, size_t size)
 {
+    name = track_look_of(name);   /* port (studio clones): the exe's built-in sky rows are keyed by the CD's stems */
     char stem[16] = { 0 };
     for (size_t i = 0; name[i] != '\0' && i + 1 < sizeof stem; i++) stem[i] = (char)tolower((unsigned char)name[i]);
     InfoFile f = { text, text + size, tint };

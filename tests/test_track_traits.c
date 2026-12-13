@@ -48,7 +48,7 @@ static void stock_matches_today(void)
 /* an added track: no factory track's trick, no traffic; its kind, ground and sounds from its mod.ini */
 static void piece(void)
 {
-    const TrackPieceFields stage_grass = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_NONE };
+    const TrackPieceFields stage_grass = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, "" };
     TrackTraits t = track_traits_piece(&stage_grass, 0);
     CHECK_EQ_INT(t.kind, TRACK_KIND_STAGE);
     CHECK_EQ_INT(t.ground, TRACK_GROUND_GRASS);
@@ -61,14 +61,14 @@ static void piece(void)
         { TRACK_EDGE_DIRT, TRACK_GROUND_DIRT, 0, 0, 0 },    { TRACK_EDGE_WATER, TRACK_GROUND_GRASS, 0, 1, 0 },
     };
     for (size_t i = 0; i < sizeof EDGES / sizeof EDGES[0]; i++) {
-        const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, EDGES[i].edge, TRACK_BASE_NONE };
+        const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, EDGES[i].edge, TRACK_BASE_NONE, "" };
         t = track_traits_piece(&f, 2);
         CHECK_EQ_INT(t.ground, EDGES[i].ground);
         CHECK_EQ_INT(t.sound_gravel, EDGES[i].gravel);
         CHECK_EQ_INT(t.sound_water, EDGES[i].water);
         CHECK_EQ_INT(t.rally_dust, EDGES[i].dust);
     }
-    const TrackPieceFields circuit = { TRACK_KIND_CIRCUIT, TRACK_ROAD_DIRT, TRACK_EDGE_GRASS, TRACK_BASE_NONE };
+    const TrackPieceFields circuit = { TRACK_KIND_CIRCUIT, TRACK_ROAD_DIRT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, "" };
     t = track_traits_piece(&circuit, 0);
     CHECK_EQ_INT(t.kind, TRACK_KIND_CIRCUIT);
     CHECK_EQ_INT(t.road, TRACK_ROAD_DIRT);
@@ -81,7 +81,7 @@ static void bases(void)
     static const struct { TrackBase base; int track; } BASES[] = { { TRACK_BASE_CITY, 0 }, { TRACK_BASE_COASTAL, 1 }, { TRACK_BASE_ALPINE, 2 } };
     for (size_t i = 0; i < sizeof BASES / sizeof BASES[0]; i++)
         for (int stage = 0; stage < 3; stage++) {
-            const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRAVEL, BASES[i].base };
+            const TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRAVEL, BASES[i].base, "" };
             const TrackTraits t = track_traits_piece(&f, stage);
             CHECK_EQ_INT(t.kind, TRACK_KIND_STAGE);
             CHECK_EQ_INT(t.traffic, 1);
@@ -113,14 +113,14 @@ static void picks(void)
     for (int pick = 11; pick < TRACK_PICK_ADDED_FIRST; pick++) CHECK(!track_pick_race(pick, 0, NULL, &r));
     CHECK(!track_pick_race(-1, 0, NULL, &r));
     CHECK(!track_pick_race(TRACK_PICK_ADDED_FIRST, 0, NULL, &r));   /* added, but no piece given */
-    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE };
+    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE, "" };
     CHECK(track_pick_race(TRACK_PICK_ADDED_FIRST + 2, 0, &sand, &r));
     CHECK_EQ_INT(r.track, TRACK_PICK_ADDED_FIRST + 2);
     CHECK_EQ_INT(r.traits.ground, TRACK_GROUND_SAND);
     CHECK_EQ_INT(r.traits.drag_strip, 0);   /* sand like Rusty Springs', none of its tricks */
     CHECK(!track_pick_race(TRACK_PICK_ADDED_FIRST + TRACK_PICK_ADDED_MAX, 0, &sand, &r));
     CHECK(!track_pick_race(5, 0, &sand, &r));   /* a factory pick takes no piece */
-    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_ALPINE };
+    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_ALPINE, "" };
     CHECK(track_pick_race(TRACK_PICK_ADDED_FIRST, 2, &alpine, &r));
     CHECK_EQ_INT(r.traits.ground, TRACK_GROUND_DIRT);
 }
@@ -141,7 +141,7 @@ static void race_reads(void)
         const TrackTraits a = track_traits_of_stem(STEMS[i].stem), b = track_traits_stock(STEMS[i].track, STEMS[i].variant);
         CHECK(memcmp(&a, &b, sizeof a) == 0);
     }
-    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE };
+    const TrackPieceFields sand = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_SAND, TRACK_BASE_NONE, "" };
     const TrackTraits want = track_traits_piece(&sand, 0);
     track_traits_race_set("turini", TRACK_PICK_ADDED_FIRST + 1, &sand);
     CHECK_EQ_INT(track_traits_race_added("TURINI"), TRACK_PICK_ADDED_FIRST + 1);
@@ -161,7 +161,7 @@ static void race_reads(void)
         CHECK(memcmp(&got, &none, sizeof got) == 0);
     }
     /* the race's stage is the digit at the end of the root it loads (an added track's race->track_variant is 0) */
-    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_ALPINE };
+    const TrackPieceFields alpine = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_ALPINE, "" };
     static const struct { const char *root; int ground; } ROOTS[] = {
         { "turini1", TRACK_GROUND_VERGE }, { "turini2", TRACK_GROUND_VERGE }, { "turini3", TRACK_GROUND_DIRT } };
     for (size_t i = 0; i < sizeof ROOTS / sizeof ROOTS[0]; i++) {
@@ -176,8 +176,28 @@ static void race_reads(void)
     CHECK(memcmp(&got, &unknown, sizeof got) == 0);
 }
 
+/* a clone's looks_like: the race's added root reads as the CD root it was made from, any other name as itself */
+static void looks(void)
+{
+    TrackPieceFields stage = { .looks_like = "CY" }, ring = { .kind = TRACK_KIND_CIRCUIT, .looks_like = "TR4" }, own = { 0 };
+    CHECK(strcmp(track_look_of("MYCY3"), "MYCY3") == 0);
+    track_traits_race_set("MYCY3", TRACK_PICK_ADDED_FIRST, &stage);
+    CHECK(strcmp(track_look_of("MYCY3"), "CY3") == 0);
+    CHECK(strcmp(track_look_of("mycy3"), "CY3") == 0);
+    CHECK(strcmp(track_look_of("CY1"), "CY1") == 0);
+    track_traits_race_set("MYTR41", TRACK_PICK_ADDED_FIRST, &ring);
+    CHECK(strcmp(track_look_of("MYTR41"), "TR4") == 0);
+    CHECK(strcmp(track_look_of("MYCY3"), "MYCY3") == 0);
+    track_traits_race_set("TURINI1", TRACK_PICK_ADDED_FIRST, &own);
+    CHECK(strcmp(track_look_of("TURINI1"), "TURINI1") == 0);
+    track_traits_race_set(NULL, 0, NULL);
+    CHECK(strcmp(track_look_of("MYTR41"), "MYTR41") == 0);
+    CHECK(track_look_of(NULL) == NULL);
+}
+
 int main(void)
 {
+    looks();
     race_reads();
     stock_matches_today();
     piece();

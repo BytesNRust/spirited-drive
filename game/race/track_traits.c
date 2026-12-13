@@ -3,6 +3,7 @@
 
 #include "game/race/race_sim.h"
 
+#include <stdio.h>
 #include <ctype.h>
 #include <stddef.h>
 #include <string.h>
@@ -94,6 +95,7 @@ static struct {
     char stem[STEM_CAP];   /* lower case; empty: none */
     int pick;
     TrackTraits traits;
+    char look[8];   /* the CD root the look is picked by, "" none (track_look_of) */
 } race_added;
 
 static int same_stem(const char *a, const char *b)
@@ -110,12 +112,27 @@ void track_traits_race_set(const char *stem, int pick, const TrackPieceFields *f
     size_t i = 0;
     for (; stem[i] != '\0' && i + 1 < STEM_CAP; i++) race_added.stem[i] = (char)tolower((unsigned char)stem[i]);
     race_added.stem[i] = '\0';
+    race_added.look[0] = '\0';
+    if (fields->looks_like[0] != '\0' && i > 0)
+        snprintf(race_added.look, sizeof race_added.look, fields->kind == TRACK_KIND_CIRCUIT ? "%s" : "%s%c", fields->looks_like, race_added.stem[i - 1]);
     race_added.pick = pick, race_added.traits = track_traits_piece(fields, root_stage(race_added.stem));
+}
+
+TrackPieceFields track_piece_fields(const TrackPieceSpec *spec)
+{
+    TrackPieceFields f = { .kind = spec->kind, .road = spec->road, .edge = spec->edge, .base = spec->traits_from };
+    memcpy(f.looks_like, spec->looks_like, sizeof f.looks_like);
+    return f;
 }
 
 int track_traits_race_added(const char *stem)
 {
     return race_added.stem[0] != '\0' && stem != NULL && same_stem(stem, race_added.stem) ? race_added.pick : 0;
+}
+
+const char *track_look_of(const char *stem)
+{
+    return race_added.look[0] != '\0' && track_traits_race_added(stem) != 0 ? race_added.look : stem;
 }
 
 TrackTraits track_traits_of(int track, int variant)

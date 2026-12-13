@@ -40,6 +40,7 @@ typedef struct {
     int times;   /* TRACK_TIME_* */
     TrackBase traits_from;
     TrackLaps laps;   /* a circuit's; long for a stage */
+    char looks_like[4];   /* looks_like=, upper case: "AL", "CL" or "CY" (a stage), "TR1".."TR7" (a circuit), "" when not given. Looks only: not in the print */
 } TrackPieceSpec;
 
 /* 1 when `stem` may name a piece's files: 1..TRACK_PIECE_STEM_MAX of A-Z 0-9, and not beginning with AL, CL, CY or TR (the CD's roots:
@@ -48,7 +49,7 @@ typedef struct {
 int track_piece_stem_ok(const char *stem);
 
 /* the card's keys into `out`; 1 when all are good. Findings go to `r` (PIECE.TYPE, PIECE.KIND, PIECE.SEGMENTS, PIECE.ROAD, PIECE.EDGE,
- * PIECE.TIMES, PIECE.LAPS, PIECE.STEM). A circuit has segments=1, laps=short or long (long when not given) and no traits_from. */
+ * PIECE.TIMES, PIECE.LAPS, PIECE.LOOKS_LIKE, PIECE.STEM). A circuit has segments=1, laps=short or long (long when not given) and no traits_from. */
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r);
 
 /* the files of stage `stage` (1..3) of the piece `stem`, as paths below the piece's root */

@@ -847,7 +847,7 @@ static int play_replay(const char *data_root, const uint8_t *file, size_t size, 
     replay_of = &race, replay_file = file, replay_request = request;
     const TrackPiece *const piece = race.added_track != 0 ? track_registry_piece(race.added_track) : NULL;
     if (piece != NULL) {   /* port (dep59 step 5, T5): the stem races as the added track its block names, with its traits */
-        const TrackPieceFields fields = { piece->spec.kind, piece->spec.road, piece->spec.edge, piece->spec.traits_from };
+        const TrackPieceFields fields = track_piece_fields(&piece->spec);
         track_traits_race_set(race.stem, race.added_track, &fields);
     }
     replay_mode_begin(&race.conditions, race.snow, drive_menus_on);   /* port (replay mode): in the mode it was recorded in */

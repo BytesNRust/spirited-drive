@@ -20,6 +20,7 @@
 #include "game/race/track_mask.h"
 #include "game/race/tunnel_lamps.h"
 #include "game/race/finish_gate_light.h"
+#include "game/race/track_traits.h"
 #include "game/race/window_lights.h"
 #include "game/race/terrain_light.h"
 #include "game/race/weather.h"
@@ -242,6 +243,7 @@ static void light_adopt(const TrackNodeLight *parsed, const char *track, const c
 
 void drive_light_load(int enabled, int time, const char *psx_dir, const char *track, uint32_t ring_nodes)
 {
+    track = track_look_of(track);   /* port (studio clones): all here is picked by the name, a clone's is its CD track's */
     reset_for_load(enabled, time, track);
     if (!enabled) return;
     const int have_dir = psx_dir != NULL && psx_dir[0] != '\0';   /* port: with no PS1 disc the light's own effects (pools, lamps, windows, the made light, fallback tints) still run */
@@ -391,6 +393,7 @@ static void made_sun_set(const TrackLightTweaks *tweaks, const TrackLightSun *fi
 
 static int make_light_code(const Tri *tri, const char *track, TrackNodeLight *out)
 {
+    track = track_look_of(track);   /* port (studio clones) */
     TrackNodeLight made = { 0 };
     static uint32_t lamp_nodes[MAX_LAMP_NODES];
     const size_t lamps = synth_time == LIGHT_SYNTH_NIGHT ? street_lamp_pool_nodes(tri, lamp_nodes) : 0;
@@ -679,7 +682,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
     }
     apply_rules_file(track, &made);
     add_tunnel_lamps(tri, track, &made, have ? &file.tweaks : NULL);   /* the file's tunnel_lamp lines (the tunnels' lamps: strength, colour, reach) */
-    if (!from_track && port_light_effects()) terrain_light_forest_apply(&made, track);   /* port (forest_dark): the made light's forest, here so the hash below holds it; a track file says its forest in its own lines */
+    if (!from_track && port_light_effects()) terrain_light_forest_apply(&made, track_look_of(track));   /* port (forest_dark): the made light's forest, here so the hash below holds it; a track file says its forest in its own lines */
     if (have) made.car_row = 1;   /* port (cars read the row): a track's file carries the car's darkening in its rows (canyon, parking, cavern), so the cars read them by lane */
     const char *const print = getenv("TNFS_LIGHT_FINGERPRINT");   /* a hash of the light made, appended to this file (tests/track_light_fingerprint.sh) */
     if (print != NULL && print[0] != '\0') {
@@ -727,6 +730,7 @@ void drive_light_set_art(const TrackArt *art) { mouth_ratio_set_art(art); }
 
 static void install_made(TrackNodeLight *made, const char *track, int tunnel_track)
 {
+    track = track_look_of(track);   /* port (studio clones) */
     if (made->from_file) track_node_light_mouth_darken(made, mouth_ratio, made);   /* a file's tunnels: the mouths meet the tunnel road's darker texture */
     if (city_night3 && made->data != NULL) {   /* port (city_lift 3): the open rows darkened to the CD's; a tunnel's own light stays */
         const int share = city_made_scale(track);
@@ -756,7 +760,7 @@ static int made_tunnel_track;
 void drive_light_load_synth(const Tri *tri, const char *track)
 {
     pool_cd_light(tri);
-    const int tunnel_track = synth_wanted && light_synth_track(track);
+    const int tunnel_track = synth_wanted && light_synth_track(track_look_of(track));
     if ((!tunnel_track && !made_wanted) || light.data != NULL || tri == NULL) return;
     TrackNodeLight made = { 0 };
     if (!make_light(tri, track, &made)) return;

@@ -48,7 +48,11 @@ typedef struct {
     TrackRoad road;
     TrackEdge edge;
     TrackBase base;
+    char looks_like[4];   /* TrackPieceSpec's looks_like */
 } TrackPieceFields;
+
+/* a piece's card as the race takes it */
+TrackPieceFields track_piece_fields(const TrackPieceSpec *spec);
 
 /* what the menu's pick races as */
 typedef struct {
@@ -72,6 +76,9 @@ int track_pick_race(int pick, int variant, const TrackPieceFields *piece, TrackR
 void track_traits_race_set(const char *stem, int pick, const TrackPieceFields *fields);
 /* the pick STEM races as when it is the race's added track; else 0 */
 int track_traits_race_added(const char *stem);
+/* the root the look is picked by (light, lamps, sky: what the port and the exe key by a track's name): for the race's added
+ * track with a looks_like, the CD's (a stage's with STEM's digit); else STEM itself. Valid until the next call of track_traits_race_set. */
+const char *track_look_of(const char *stem);
 /* what the race's sites read: the race's added track's traits for its pick, else a factory number's (track_traits_stock) */
 TrackTraits track_traits_of(int track, int variant);
 /* the same by the stem: the race's added track's, else the factory track's the stem names (race_sim_track_index and
