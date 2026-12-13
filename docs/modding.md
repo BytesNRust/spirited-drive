@@ -288,7 +288,7 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 
 `road=` does not change the grip: the game has one road surface, so `dirt` drives like `asphalt`. Today the key only enters the track's print (changing it starts the track's records anew); grip by zone is to come with the track editor.
 
-A circuit's `.TRI` is a closed ring: its `circuit_segments` equals its segment count, a power of two, and the road ends where it began (`PIECE.RING` otherwise). The grid and the start line are its first node.
+A circuit's `.TRI` is a closed ring: its `circuit_segments` equals its segment count, a power of two, and the road ends where it began (`PIECE.RING` otherwise). The grid and the start line are its first node. In Control Central a circuit's card says its laps, and its page has a Laps row: the CD's three counts of its set, or in Restomod a count of your own (1 to 99).
 
 **What the keys do.** `edge` sets the ground beside the road, the sound of gravel and of water and the dust of sand. `times`: without it a track offers the day alone; with several, its page shows a *Time of day* row that steps through the hours it lists.
 

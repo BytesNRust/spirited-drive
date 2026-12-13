@@ -178,6 +178,11 @@ static void draw(Screen *s, const BestTimesInputs *in, BestTimesState *st, Dialo
             ops->text_fit(ops->ctx, added->name, ADDED_NAME_X, ADDED_NAME_Y, ADDED_NAME_WIDTH);
         }
         if (st->plus) st->plus->own = own_of(in, st);   /* port (dep59 L6): this entry's records */
+        const int shown = added != NULL ? *in->added : 0;
+        if (st->plus && st->plus->added != shown) {   /* an added circuit's pages are a circuit's, at its lap set */
+            st->plus->added = shown;
+            best_times_pages_track(st->plus, track_of(st), port_laps(), g16(st->config, TRACK_SELECT_LAPS_CHOICE));
+        }
         if (st->plus) best_times_pages_draw(in, st, s->item >= PAGES ? s->item - PAGES : -1, &s->hits, ops);   /* port (dep55) */
         else draw_records(in, st, ops);
     }
@@ -246,7 +251,7 @@ static void change_track(Screen *s, const BestTimesInputs *in, BestTimesState *s
         ops->car_flags(ops->ctx);
     }
     set_laps(st);
-    if (st->plus) st->plus->own = NULL, best_times_pages_track(st->plus, track_of(st), port_laps(), g16(st->config, TRACK_SELECT_LAPS_CHOICE));   /* port (dep55); L6: off Lunar's entry */
+    if (st->plus) st->plus->own = NULL, st->plus->added = 0, best_times_pages_track(st->plus, track_of(st), port_laps(), g16(st->config, TRACK_SELECT_LAPS_CHOICE));   /* port (dep55); L6: off Lunar's entry */
     ops->fade_out(ops->ctx, 0, ALL);
     ops->pointer_hide(ops->ctx);
     ops->music_feed(ops->ctx);

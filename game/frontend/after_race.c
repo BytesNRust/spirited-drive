@@ -1,4 +1,5 @@
 #include "game/frontend/after_race.h"
+#include "game/sys/track_registry.h"
 #include "game/sys/port_log.h"
 
 #include <string.h>
@@ -199,7 +200,7 @@ static void replay(Menu *m, AfterRaceState *st, const AfterRaceOps *o)
 static void results(const AfterRaceState *st, const AfterRaceOps *o)
 {
     const int16_t type = st->race_type;
-    if (st->track > 2) {
+    if (track_is_circuit(st->track)) {
         if (*st->link) {
             if (type == 2) o->standings(o->ctx, 1);
             else if (type == 3) o->standings(o->ctx, 1), o->standings(o->ctx, 0);

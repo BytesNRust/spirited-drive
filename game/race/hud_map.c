@@ -25,7 +25,7 @@ static const int32_t REFERENCE_SPACING = 0x60000;   /* the CD's nodes' distance 
  * samples / all nodes): CY1 0x5fe2f / 0x5fec5, AL1 0x60093 / 0x60055, TR1 0x6096b / 0x60829, CL1 0x5ffba / 0x5ffff, AL2 0x5ffcb / 0x5fff0 */
 
 static int added_track(const HudMapInputs *in) { return in->track >= HUD_MAP_ADDED; }
-static int stage_track(const HudMapInputs *in) { return in->track < 3 || added_track(in); }
+static int stage_track(const HudMapInputs *in) { return in->track < 3 || (added_track(in) && in->node_mask == -1); }   /* an added circuit's nodes wrap */
 
 static uint32_t isqrt64(uint64_t v)
 {

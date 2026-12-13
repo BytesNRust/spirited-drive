@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include "game/sys/port_log.h"
+#include "game/sys/track_registry.h"
 
 const int16_t CENTRAL_X[CC_ITEMS] = { 482, 175, 444, 211, 45, 228, 400, 570, 0, 372, 560 };   /* port: INVITE... last */
 const int16_t CENTRAL_Y[CC_ITEMS] = { 158, 197, 318, 349, 454, 454, 454, 454, 0, 225, 42 };
@@ -39,7 +40,7 @@ void central_load(CentralRun *r)
 void central_laps(CentralRun *r)
 {
     ControlCentralState *st = r->st;
-    const int short_track = *st->track >= 4 && *st->track <= 7;
+    const int short_track = track_laps_short(*st->track);
     if (st->difficulty == 0) *st->laps = short_track ? 2 : 4;
     else if (st->difficulty == 1) *st->laps = short_track ? 6 : 8;
     else *st->laps = short_track ? 12 : 16;

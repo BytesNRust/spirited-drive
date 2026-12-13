@@ -31,10 +31,6 @@ void race_settings_car_flags(RaceSettings *s)
     s->car_flag_b = (b == 0) + 1;
 }
 
-static int short_track(int track)
-{
-    return track >= 4 && track <= 7;
-}
 
 void track_changed(RaceSettings *s)
 {
@@ -45,7 +41,7 @@ void track_changed(RaceSettings *s)
     }
     static const int LAPS[3][2] = { { 4, 2 }, { 8, 6 }, { 16, 12 } };
     const int level = s->difficulty < 0 ? 0 : s->difficulty > 2 ? 2 : s->difficulty;
-    s->laps = LAPS[level][short_track(s->track)];
+    s->laps = LAPS[level][track_laps_short(s->track)];
 }
 
 /* 00432974 */
@@ -79,7 +75,7 @@ void race_settings_type_changed(RaceSettings *s, Unlocks *u, FrontendSession *f)
         race_settings_car_flags(s);
         s->opponent = other ? s->other_car[f->other_index] : OPPONENT_TOURNAMENT;
         s->difficulty = 1;
-        s->laps = short_track(s->track) ? 6 : 8;
+        s->laps = track_laps_short(s->track) ? 6 : 8;
         break;
     default:
         break;

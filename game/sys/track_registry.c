@@ -110,3 +110,16 @@ int track_registry_remove(const char *id)
     memset(&pieces[track - TRACK_ADDED_FIRST], 0, sizeof pieces[0]);
     return 1;
 }
+
+int track_is_circuit(int track)
+{
+    if (track < TRACK_ADDED_FIRST) return track >= 3;
+    const TrackPiece *const p = track_registry_piece(track);
+    return p != NULL && p->spec.kind == TRACK_KIND_CIRCUIT;
+}
+
+int track_laps_short(int track)
+{
+    if (track < TRACK_ADDED_FIRST) return track >= 4 && track <= 7;
+    return track_is_circuit(track) && track_registry_piece(track)->spec.laps == TRACK_LAPS_SHORT;
+}

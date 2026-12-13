@@ -115,6 +115,7 @@ typedef struct BestTimesPlus {
     int page;                   /* 0 the ten best, 1 a circuit's best lap or a stage's segments */
     int focus;                  /* the row the keys are on: BEST_FOCUS_* */
     const char *own;            /* port (dep59 L6): the id of the track shown when its records are race_records_tracks2.dat's (Lunar's), else NULL */
+    int added;                  /* the menu number of the added track shown (an added circuit is a circuit on Coastal's art), else 0 */
 } BestTimesPlus;
 enum { BEST_FOCUS_LAYOUT = 0, BEST_FOCUS_CHEATS = 1, BEST_FOCUS_LAPS = 2, BEST_FOCUS_PAGE = 3, BEST_FOCUS_FOOTER = 4 };
 

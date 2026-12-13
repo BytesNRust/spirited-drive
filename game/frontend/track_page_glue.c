@@ -23,6 +23,7 @@
 #include "game/platform/platform.h"
 #include "game/race/weather.h"
 #include "game/sys/edition_file.h"
+#include "game/sys/free_laps.h"
 #include "game/sys/input.h"
 #include "game/sys/palette.h"
 #include "game/sys/pointer.h"
@@ -237,6 +238,9 @@ static void row_text(const Page *p, int item, const char *label, const char *val
 static void rows(const Page *p)
 {
     const TrackPageValues *v = &p->page.v;
+    char laps[8];
+    snprintf(laps, sizeof laps, "%d", track_page_laps_shown(&p->page));
+    row_text(p, TP_LAPS, "Laps", laps, SWITCH_VALUE_X);
     row_text(p, TP_MIRROR, "Mirror", v->mirror ? "On" : "Off", SWITCH_VALUE_X);
     row_text(p, TP_RALLY, "Rally", v->rally ? "On" : "Off", SWITCH_VALUE_X);
     row_text(p, TP_WEATHER, "Weather", WEATHER_NAME[v->weather % WEATHER_COUNT], VALUE_X);
@@ -441,9 +445,15 @@ int cg_track_has_rally_art(const TrackPiece *t)
 /* the page's values from the pick as it is now */
 static void values_open(const TrackPiece *t, TrackPage *page)
 {
-    const TrackPageOffer offer = { t->spec.times, 0, port_light_effects(), 1, !cg_g.unlock_m };
-    const TrackPageValues values = { cg_g.variant_m != 0, cg_g.variant_r != 0, port_light_time(), port_weather() };
+    const TrackPageOffer offer = { t->spec.times, 0, port_light_effects(), 1, !cg_g.unlock_m, { 0 }, 0 };
+    TrackPageValues values = { cg_g.variant_m != 0, cg_g.variant_r != 0, port_light_time(), port_weather(), 0, 0 };
     TrackPageOffer with = offer;
+    if (track_is_circuit(cg_g.track)) {   /* the CD's laps row; Restomod's own count, as on the track screen (dep55) */
+        for (int c = 0; c < 3; c++) with.laps_counts[c] = free_laps_exe_laps(cg_g.track, c);
+        with.laps_custom = port_records_unified();
+        values.laps_choice = cg_settings_of().difficulty;
+        values.laps = with.laps_custom ? port_settings_load().laps : 0;
+    }
     with.rally = cg_g.unlock_r && cg_track_has_rally_art(t);
     track_page_open(page, &with, &values);
 }
@@ -462,9 +472,13 @@ static void values_keep(const TrackPage *page, const TrackPageValues *opened)
     const int weather_changed = track_page_shown(page, TP_WEATHER) && v->weather != opened->weather;
     if (time_changed) saved.light_time = light_time;
     if (weather_changed) saved.weather = v->weather;
-    if ((time_changed || weather_changed) && !port_settings_save(&saved)) port_log("track page: port.cfg could not be saved\n");
+    const int has_laps = track_page_shown(page, TP_LAPS);
+    const int own_changed = has_laps && page->offer.laps_custom && v->laps != opened->laps;
+    if (own_changed) saved.laps = v->laps;
+    if ((time_changed || weather_changed || own_changed) && !port_settings_save(&saved)) port_log("track page: port.cfg could not be saved\n");
     RaceSettings s = cg_settings_of();
     s.variant_m = cg_g.variant_m, s.variant_r = cg_g.variant_r;
+    if (has_laps) s.difficulty = v->laps_choice, s.laps = page->offer.laps_counts[(unsigned)v->laps_choice % 3u];
     cg_settings_put(&s);
     cg_variant_choice_keep(kept_m, kept_r, NULL);
     cg_lunar_settle();

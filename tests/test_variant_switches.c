@@ -100,6 +100,20 @@ static void test_an_edition_walks_its_tracks(void)
     CHECK_EQ_INT(s.track, 0);
 }
 
+/* M9: an added circuit's card says its laps and REVERSE, an added stage's neither */
+static void test_an_added_circuits_card_words(void)
+{
+    TrackPiece piece;
+    memset(&piece, 0, sizeof piece);
+    snprintf(piece.id, sizeof piece.id, "oval"), snprintf(piece.name, sizeof piece.name, "oval"), snprintf(piece.stem, sizeof piece.stem, "ZZC");
+    piece.spec.kind = TRACK_KIND_CIRCUIT, piece.spec.segments = 1, piece.spec.times = TRACK_TIME_DAY, piece.fingerprint = 9;
+    track_registry_clear();
+    CHECK(track_registry_add(&piece, NULL, 0) == 16);
+    CardWords w = card_words_of(16, 0, 0, 0, 0, 0, 8);
+    CHECK(w.right_count == 1 && strcmp(w.right[0], "8 LAPS") == 0);
+    track_registry_clear();
+}
+
 static void test_the_card_words(void)
 {
     CardWords w = card_words_of(3, 1, 1, 1, 2, 3, 8);   /* Rusty Springs, every variant, rain, night */
@@ -304,6 +318,7 @@ int main(void)
     test_the_exe_order_is_kept();
     test_an_edition_walks_its_tracks();
     test_the_card_words();
+    test_an_added_circuits_card_words();
     test_the_choice_on_each_track();
     test_the_card_words_are_the_tracks();
     test_an_added_tracks_card_is_a_stages();
