@@ -498,6 +498,8 @@ int main(int argc, char **argv)
         make_cd(argv[3]);
         make_disc();
         puts_to("cd/SIMDATA/CARFAMS/none.txt", "");   /* what Studio takes for the game's files */
+        /* a title as long as a README may give, for the window's Title column */
+        puts_to("aw6/tracks2/t02/readme.txt", "Crazy City 1 (remake of City segment 1), the harbour way\nby nobody\n");
         return g_fail != 0;
     }
     if (argc == 5 && strcmp(argv[1], "--pick") == 0) return pick(argv[2], argv[3], argv[4]);

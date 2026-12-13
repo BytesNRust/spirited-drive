@@ -74,10 +74,14 @@ void rows(App *a)
         ImGui::EndDisabled();
         ImGui::PopID();
         ImGui::TableNextColumn();
-        ImGui::TextUnformatted(e.title);
+        ImGui::TextWrapped("%s", e.title);   // a long one takes two lines: read whole
+        snprintf(probe, sizeof probe, "import_title_%d", i);
+        ui_probe(probe);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s/%s", e.folder, e.tri[r.tri].file);
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(e.author);
+        snprintf(probe, sizeof probe, "import_author_%d", i);
+        ui_probe(probe);
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(r.base);
         ImGui::TableNextColumn();
