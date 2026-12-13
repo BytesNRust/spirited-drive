@@ -442,6 +442,12 @@ void ui_print_panels(const App *a)
         if (!listed) printf(" [%s]", w->Name);
     }
     printf("\n");
+    printf("front:");   // the panels whose content is on screen: a tab behind another is "drawn" above and not here
+    for (int i = 0; i < n; ++i) {
+        const ImGuiWindow *w = ImGui::FindWindowByName(names[i]);
+        if (w != nullptr && w->Active && (!w->DockIsActive || w->DockTabIsVisible)) printf(" [%s]", names[i]);
+    }
+    printf("\n");
     printf("widths:");   // each drawn panel's width in pixels, so a layout that squeezes one (the laptop's 854 px window) is a test failure
     for (int i = 0; i < n; ++i) {
         const ImGuiWindow *w = ImGui::FindWindowByName(names[i]);
@@ -782,6 +788,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (g_save_in == SAVE_AFTER_FRAMES) front_tabs(a);
         if (--g_save_in == 0 && g_ini[0] != '\0') ImGui::SaveIniSettingsToDisk(g_ini);
     }
+    step_nav_front();
     if (g_ini[0] != '\0' && ImGui::GetCurrentContext()->SettingsDirtyTimer > 0.0f &&
         (ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Right)))
         ImGui::SaveIniSettingsToDisk(g_ini);   // something in the layout changed (a drag of a panel, of a table's column border): written now that the mouse is let go, never every frame

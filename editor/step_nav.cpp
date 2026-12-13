@@ -25,6 +25,7 @@ struct Step {
     const char *why;      // what the "(?)" of an empty or off step says
     const char *panels[PANELS_MAX];   // null-ended: the first main_n in the middle (tabs), the next side_n stacked in a column to the right, the rest tabs beside the bottom row
     int main_n = 0, side_n = 0;
+    const char *front = nullptr;   // the panel whose tab shows when the step is chosen (null: the first of each node)
 };
 
 struct Steps {
@@ -37,6 +38,7 @@ struct Steps {
         s.name = name;
         s.state = STEP_NORMAL;
         s.why = "";
+        s.front = nullptr;
         int n = 0;
         for (const char *p : panels)
             if (p != nullptr && n < PANELS_MAX - 1) s.panels[n++] = p;   // null: a panel this project has not got (a tweak's, in a car that is not one)
@@ -56,6 +58,7 @@ void steps_of(const App *a, Steps *out)
         out->add("Card", 1, 2, { "Viewport", PANEL_PROJECT, PANEL_TRACK });
         out->add("Layout", 1, 2, { "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
         out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY, PANEL_LIMITS });
+        out->step[out->count - 1].front = PANEL_ROAD_KEY;   // the step that sets the road profile
         out->add("Look", 1, 1, { "Viewport", PANEL_TRACK_MASKS });
         out->add("Light", 1, 1, { "Viewport", PANEL_LIGHT });
         out->add("Gameplay", 1, 0, { PANEL_GAMEPLAY });
@@ -101,6 +104,8 @@ struct Kept {
 Kept kept[KINDS];
 int kept_n;
 bool layout_due;   // a step was chosen (or Window > Reset layout kept one): the next frame rebuilds the dock for it
+const char *front_panel;   // the step's front tab, chosen front_in frames after its dock is built (a new node has no tabs until then)
+int front_in;
 
 const char *kept_for(const char *kind)
 {
@@ -240,6 +245,8 @@ void step_nav_layout(const App *a, unsigned int dock)
     for (int i = 0; i < steps.count; ++i)
         if (strcmp(steps.step[i].name, active) == 0) st = &steps.step[i];
     if (st == nullptr) return;
+    front_panel = st->front;
+    front_in = front_panel != nullptr ? 3 : 0;
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
@@ -256,4 +263,12 @@ void step_nav_layout(const App *a, unsigned int dock)
     ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);
     ImGui::DockBuilderFinish(dock);
+}
+
+void step_nav_front(void)
+{
+    if (front_in == 0) return;
+    // a tab follows the focused window, one window a frame: the panel first, then the Viewport, so the keyboard stays with the road
+    if (--front_in == 1) ImGui::SetWindowFocus(front_panel);
+    else if (front_in == 0) ImGui::SetWindowFocus("Viewport");
 }

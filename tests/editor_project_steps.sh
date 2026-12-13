@@ -25,6 +25,11 @@ grep -q '^Step=track:Card$' "$work/u/track-editor.ini" || fail "the active step 
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps print-step 2>&1)
 echo "$out" | grep -q '^step 0: Card \*$' || fail "the active step was not read back from the ini: $out"
 
+# Edges and scenery is where the road profile is set: its tab is in front of the bottom row's, not behind Problems; the Viewport stays in front too
+out=$("$editor" "$work/p" --user "$work/u-edges" --window 1440x900 --frames 4 --steps "ui-click:step_Edges and scenery,layout-settled:30,print-panels" 2>&1)
+echo "$out" | grep -q '^front:.*\[Road profile\]' || fail "step Edges and scenery: Road profile is not the tab in front: $out"
+echo "$out" | grep -q '^front:.*\[Viewport\]' || fail "step Edges and scenery: the Viewport is not in front: $out"
+
 out=$("$editor" "$work/p" --user "$work/u" --window 1440x900 --frames 4 --steps ui-click:step_Layout,print-panels 2>&1)
 for p in Points Point Viewport; do echo "$out" | grep -q "^panel [0-9]*: $p: open" || fail "step Layout: $p is not open: $out"; done
 for p in Project Track; do echo "$out" | grep -q "^panel [0-9]*: $p: closed" || fail "step Layout: $p is not closed: $out"; done

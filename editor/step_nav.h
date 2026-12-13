@@ -1,4 +1,4 @@
-/* The step navigator: the steps of a project (Card, Layout, Sides, Look... for an own track; Card, Model, Look, Handling for a car), one button each in the bar under the
+/* The step navigator: the steps of a project (Card, Layout, Edges and scenery, Look... for an own track; Card, Model, Look, Handling for a car), one button each in the bar under the
  * menu. A step shows its panels (and the bottom row, Problems, Log and Changes, always) and closes the others of the mode; the Window menu still opens any panel. The
  * active step is kept in the ini beside the closed panels. A project that has not had a step clicked shows every panel, as before. */
 #ifndef TNFS_TRACK_EDITOR_STEP_NAV_H
@@ -29,6 +29,7 @@ const char *step_nav_ini_at(int index, char *out, int cap);
 }
 void step_nav_items(const App *a);   // the step buttons, in the menu bar being drawn
 void step_nav_layout(const App *a, unsigned int dock);   // the dock of the active step: main panels in the middle, side ones stacked right, the bottom row under them
+void step_nav_front(void);   // each frame, after the panels: the chosen step's front tab, once its dock is in
 #endif
 
 #endif
