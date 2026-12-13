@@ -27,6 +27,7 @@ typedef struct {
     int game_asked;              /* set by a Choose the game button; the program opens the system's file dialog */
     char picked_game[PLAY_GAME_MAX]; /* what was picked there; "" when nothing new was */
     int play_asked;              /* set by Play's button; the program starts the game */
+    int folder_asked;            /* Settings' button; the program opens the player folder */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */

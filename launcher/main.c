@@ -269,6 +269,15 @@ static void game_step(Manager *m, char *game, size_t cap, int scripted)
     m->picked_game[0] = '\0';
 }
 
+/* opens the player folder for the player; a scripted run only says which */
+static void folder_step(Manager *m, int scripted)
+{
+    if (!m->folder_asked) return;
+    m->folder_asked = 0;
+    if (scripted) printf("open folder: %s\n", m->player_folder);
+    else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
+}
+
 int main(int argc, char **argv)
 {
     Options o = { 0 };
@@ -316,6 +325,7 @@ int main(int argc, char **argv)
         manager_window_frame(&m);
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user);
+        folder_step(&m, scripted);
         if (model.revision != listed) listed = model.revision, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         installed_step(&m, &job);
