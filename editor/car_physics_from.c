@@ -113,8 +113,7 @@ static char *merge(const char *kit_text, size_t kit_size, const char *src_text, 
     return out;
 }
 
-/* the PBS (pdn 0) or the PDN (pdn 1) of `stem` in the game's files as the tsv text `car kit` writes; malloc'd, NULL with `why` */
-static char *game_table(const char *cd, const char *stem, int pdn, size_t *size, char *why, size_t cap)
+char *car_physics_table(const char *cd, const char *stem, int pdn, size_t *size, char *why, size_t cap)
 {
     char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], real[PATH];
     car_piece_paths(stem, paths);
@@ -173,7 +172,7 @@ int car_physics_from(const char *cd, const char *kit, const char *word, int *spe
     snprintf(kit_specs, sizeof kit_specs, "%s/specs/specs.tsv", kit), snprintf(kit_pdn, sizeof kit_pdn, "%s/specs/pdn.tsv", kit);
     size_t ks = 0, kp = 0, gs = 0, gp = 0, ms = 0, mp = 0;
     char *kit_s = read_text(kit_specs, &ks, why, why_cap), *kit_p = kit_s != NULL ? read_text(kit_pdn, &kp, why, why_cap) : NULL;
-    char *game_s = kit_p != NULL ? game_table(cd, stem, 0, &gs, why, why_cap) : NULL, *game_p = game_s != NULL ? game_table(cd, stem, 1, &gp, why, why_cap) : NULL;
+    char *game_s = kit_p != NULL ? car_physics_table(cd, stem, 0, &gs, why, why_cap) : NULL, *game_p = game_s != NULL ? car_physics_table(cd, stem, 1, &gp, why, why_cap) : NULL;
     char *new_s = game_p != NULL ? merge(kit_s, ks, game_s, gs, 0, &ms, specs_rows) : NULL, *new_p = new_s != NULL ? merge(kit_p, kp, game_p, gp, 1, &mp, pdn_rows) : NULL;
     int ok = new_p != NULL;
     if (game_p != NULL && !ok) refuse(why, why_cap, "out of memory", "");
