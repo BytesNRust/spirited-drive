@@ -10,8 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* each field's byte in the node record (formats/tri.h, TriNode) */
-static const int FIELD_AT[KIT_ROAD_FIELDS] = { 2, 3, 0, 1 };
+/* where each field is in the node record (formats/tri.h, TriNode): its byte, its lowest bit there and its width; the left side of a packed byte is its high half */
+static const struct { int at, shift, bits; } FIELD[KIT_ROAD_FIELDS] = {
+    { 2, 0, 8 }, { 3, 0, 8 }, { 0, 0, 8 }, { 1, 0, 8 }, { 4, 4, 4 }, { 4, 0, 4 }, { 5, 4, 4 }, { 5, 0, 4 }, { 6, 4, 4 }, { 6, 0, 4 }, { 7, 0, 8 },
+};
+
+int kit_road_max(KitRoadField field) { return (1 << FIELD[field].bits) - 1; }
+
+int kit_road_value(const uint8_t *node, KitRoadField field) { return node[FIELD[field].at] >> FIELD[field].shift & kit_road_max(field); }
 
 static void step_free(KitRoadStep *s)
 {
@@ -37,7 +43,10 @@ static uint8_t *edited_table(uint8_t *tri, size_t size, KitRoadField field, int 
 {
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK || (uint32_t)last >= t.node_count) { exchange_fail(err, "the road has no nodes %d to %d", first, last); return NULL; }
-    for (int i = first; i <= last; ++i) tri[TRI_NODES_OFFSET + i * TRI_NODE_SIZE + FIELD_AT[field]] = (uint8_t)value;
+    for (int i = first; i <= last; ++i) {
+        uint8_t *byte = &tri[TRI_NODES_OFFSET + i * TRI_NODE_SIZE + FIELD[field].at];
+        *byte = (uint8_t)((*byte & ~(kit_road_max(field) << FIELD[field].shift)) | value << FIELD[field].shift);
+    }
     FileSet tables;
     fileset_init(&tables);
     uint8_t *made = NULL;
@@ -54,7 +63,7 @@ int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int 
 {
     ExchangeError err = { { 0 } };
     char rel[64], path[PATH_MAX];
-    if (field < 0 || field >= KIT_ROAD_FIELDS || first < 0 || last < first || value < 0 || value > 255) {
+    if (field < 0 || field >= KIT_ROAD_FIELDS || first < 0 || last < first || value < 0 || value > kit_road_max(field)) {
         snprintf(why, cap, "nothing of the road is %d at nodes %d to %d", value, first, last);
         return 0;
     }

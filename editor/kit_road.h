@@ -11,7 +11,13 @@
 extern "C" {
 #endif
 
-typedef enum { KIT_ROAD_LEFT_WALL, KIT_ROAD_RIGHT_WALL, KIT_ROAD_LEFT_SHOULDER, KIT_ROAD_RIGHT_SHOULDER, KIT_ROAD_FIELDS } KitRoadField;
+/* the walls and shoulders are distances (KIT_ROAD_UNIT); lanes, the wall's kind and the ground past the shoulder are 0..15, a half of a byte for each side;
+ * the road property is a byte */
+typedef enum {
+    KIT_ROAD_LEFT_WALL, KIT_ROAD_RIGHT_WALL, KIT_ROAD_LEFT_SHOULDER, KIT_ROAD_RIGHT_SHOULDER,
+    KIT_ROAD_LEFT_LANES, KIT_ROAD_RIGHT_LANES, KIT_ROAD_LEFT_WALL_KIND, KIT_ROAD_RIGHT_WALL_KIND,
+    KIT_ROAD_LEFT_GROUND, KIT_ROAD_RIGHT_GROUND, KIT_ROAD_PROPERTY, KIT_ROAD_FIELDS
+} KitRoadField;
 
 #define KIT_ROAD_UNIT 0.125   /* metres in one step of a wall's or a shoulder's distance from the centre */
 
@@ -28,7 +34,10 @@ typedef struct {
     int count, at;   /* the steps kept, and how many of them are done (the rest wait for Redo) */
 } KitRoadHistory;
 
-/* Sets `field` of nodes first..last of stage `stage` to `value` (0..255). 1 done (a value they all have already makes no step), 0 with `why`. */
+int kit_road_max(KitRoadField field);                               /* the highest value the field holds */
+int kit_road_value(const uint8_t *node, KitRoadField field);       /* of a node record as the TRI has it (TRI_NODE_SIZE bytes) */
+
+/* Sets `field` of nodes first..last of stage `stage` to `value` (0..kit_road_max). 1 done (a value they all have already makes no step), 0 with `why`. */
 int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap);
 int kit_road_can(const KitRoadHistory *history, int redo);
 /* Takes the last edit back (redo: makes it again). 0 with `why` when there is none, or the table was changed outside since. */

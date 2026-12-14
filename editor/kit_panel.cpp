@@ -96,11 +96,34 @@ void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitP
     list->AddPolyline(screen, count, colour, closed ? ImDrawFlags_Closed : ImDrawFlags_None, width);
 }
 
-// the picked stretch of the road: its node numbers, and the walls and shoulders typed for all of it (shown: those of its first node)
+// a number for all the picked stretch, the first node's shown until one is typed: a distance in metres, or a whole number
+void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
+{
+    static float typed;
+    static ImGuiID editing;
+    const bool distance = f < KIT_ROAD_LEFT_LANES;
+    const double unit = distance ? KIT_ROAD_UNIT : 1;
+    ImGui::PushID(f);
+    float now = (float)(p.field[f][a->kit_from] * unit);
+    if (editing == ImGui::GetID("##v")) now = typed;
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputFloat("##v", &now, 0, 0, distance ? "%.3f" : "%.0f");
+    static const char *const PROBE[KIT_ROAD_FIELDS] = { "kit_road_left_wall", "kit_road_right_wall", "kit_road_left_shoulder", "kit_road_right_shoulder",
+                                                        "kit_road_left_lanes", "kit_road_right_lanes", "kit_road_left_kind", "kit_road_right_kind",
+                                                        "kit_road_left_ground", "kit_road_right_ground", "kit_road_property" };
+    ui_probe(PROBE[f]);
+    if (ImGui::IsItemActive()) editing = ImGui::GetID("##v"), typed = now;
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        app_kit_road_set(a, f, (int)std::lround(std::min(std::max((double)now, 0.0), kit_road_max(f) * unit) / unit));
+    if (ImGui::IsItemDeactivated()) editing = 0;
+    ImGui::PopID();
+}
+
+// the picked stretch of the road: its node numbers, and what is typed for all of it
 void stretch_rows(App *a, const KitPlan &p)
 {
-    static const char *const LABEL[KIT_ROAD_FIELDS] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)" };
-    static const char *const PROBE[KIT_ROAD_FIELDS] = { "kit_road_left_wall", "kit_road_right_wall", "kit_road_left_shoulder", "kit_road_right_shoulder" };
+    static const char *const LABEL[KIT_ROAD_FIELDS] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
+                                                        "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property" };
     const float width = ImGui::GetFontSize() * 5;
     ImGui::SetNextItemWidth(width);
     ImGui::InputInt("From node", &a->kit_from, 0, 0);
@@ -112,25 +135,15 @@ void stretch_rows(App *a, const KitPlan &p)
     ui_probe("kit_road_to");
     ImGui::SameLine();
     help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. What is typed below goes to every node of the stretch. A changed road "
-                "starts the track's records anew.");
+                "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
+                "5 an open wall, 7, 9, 12 and 13 closed in.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
     a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
     for (int f = 0; f < KIT_ROAD_FIELDS; ++f) {
-        static float typed[KIT_ROAD_FIELDS];
-        static ImGuiID editing;
-        ImGui::PushID(f);
-        float now = (float)(p.field[f][a->kit_from] * KIT_ROAD_UNIT);
-        if (editing == ImGui::GetID("##v")) now = typed[f];
-        if (f % 2 == 1) ImGui::SameLine();
-        ImGui::SetNextItemWidth(width);
-        ImGui::InputFloat("##v", &now, 0, 0, "%.3f");
-        ui_probe(PROBE[f]);
-        if (ImGui::IsItemActive()) editing = ImGui::GetID("##v"), typed[f] = now;
-        if (ImGui::IsItemDeactivatedAfterEdit()) app_kit_road_set(a, (KitRoadField)f, (int)std::lround(std::min(std::max((double)now, 0.0), 255 * KIT_ROAD_UNIT) / KIT_ROAD_UNIT));
-        if (ImGui::IsItemDeactivated()) editing = 0;
+        if (f % 4 != 0) ImGui::SameLine();
+        stretch_value(a, p, (KitRoadField)f, width);
         ImGui::SameLine();
         ImGui::TextUnformatted(LABEL[f]);
-        ImGui::PopID();
     }
 }
 
