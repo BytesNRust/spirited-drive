@@ -76,4 +76,9 @@ if [ -f "$art/CENTRAL.QFS" ]; then
 else
     echo "manager_details: no CD in original/, the CD's cards not checked" >&2
 fi
+# Add to edition: the page opens the mod's own tab with its sheet
+run page_installed use_night add_new
+grep -q '^added: night|' "$work/out" || fail "the tweak was not added"
+sheet_is "night|Night Lights|v1||used=1|card=none"
+
 echo "ok"

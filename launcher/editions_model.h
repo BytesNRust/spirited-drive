@@ -32,6 +32,7 @@ typedef struct {
     ModInfo installed[EDITIONS_MODS_MAX], removed[EDITIONS_MODS_MAX];
     int backups[EDITIONS_MODS_MAX];
     ContentMods mods;
+    int open_tab;   /* 1 + the tab the page is to open next (after an add), 0 none: its tab bar keeps its own otherwise */
 } EditionsModel;
 
 /* the editions and the mods of the player folder read (again); the edition shown is kept when it is still there */
