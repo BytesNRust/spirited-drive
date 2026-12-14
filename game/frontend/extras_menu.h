@@ -20,7 +20,7 @@ enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
  *
  *   page 1  Cheats             Explode mode, Nitro mode, Turbo mode, Warrior Player Car,
  *                               Lunar Gravity (Lunar Springs / All Tracks / Off)
- *            Unlocks & mods     Warrior Rival Car, Lunar Springs Track, Unlock Level, Car Colours
+ *            Unlocks & mods     Warrior Rival Car, Lunar Springs Track, Unlock Level, Car Colours, Body shine (Off / Soft / Full)
  *   page 2  In-race options    Speed units, No driving assists, Bumper view mirror, Exterior views police radar,
  *                               Replay cameras in race mode, Rival car markers (F6), 3D render stats (F12),
  *                               Dash box (Map / Gear lever / Hidden), 360 Camera,
@@ -46,7 +46,8 @@ enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
 enum {
     ROW_EXPLODE = 0, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY,                   /* Cheats */
     ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK,                                                        /* Unlocks & mods */
-    ROW_EXTRA_LIVERY,                                /* port: Unlocks & mods' last, the car colours: the console version liveries and the catalogue paints (port_extras.h) */
+    ROW_EXTRA_LIVERY,                                /* port: Unlocks & mods, the car colours: the console version liveries and the catalogue paints (port_extras.h) */
+    ROW_BODY_SHINE,                                  /* port: Unlocks & mods' last, Off / Soft / Full (port_extras.h's paint_shine) */
     ROW_UNITS, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS,   /* In-race options */
     ROW_STATS,                                     /* port: In-race options' last, the race's F12 switch */
     ROW_DASH_BOX,                                  /* port: In-race options' the dash's map box (port_extras.h) */

@@ -202,7 +202,10 @@ static void test_tables(void)
     CHECK(!port_profile_key_free(PROFILE_RESTORED, "stats_overlay"));   /* the F12 stats overlay is Restomod's */
     CHECK(port_profile_key_free(PROFILE_RESTORED, "format"));
     CHECK(port_profile_key_free(PROFILE_RESTOMOD, "stats_overlay"));
+    CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_OFF);   /* no body shine to set in Stock and Restored */
+    CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).paint_shine, PAINT_SHINE_OFF);
     e = port_profile_extras(PROFILE_RESTOMOD, e);
+    CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_FULL);
     CHECK_EQ_INT(e.extra_liveries, 1);
     CHECK_EQ_INT(e.rally_gravel, 1);
     CHECK_EQ_INT(e.bumper_mirror + e.bumper_radar + e.follow_camera, 3);
@@ -218,7 +221,7 @@ static void test_free_keys(void)
     static const char *const RESTORED[] = { "format", "refresh_hz", "render_bands" };
     static const char *const RESTOMOD[] = { "perspective", "texture_filter", "fog", "light_effects", "fov_adjust", "render_scale", "view_ultra", "weather", "light_time", "laps", "reverse", "car_paint", "extra_liveries",
                                             "lunar_springs", "lunar_gravity", "warrior_rival", "no_assists", "bumper_mirror", "bumper_radar", "replay_cameras", "car_markers", "dash_box", "follow_camera",
-                                            "difficulty", "start", "no_movies", "body_shine", "unlock_level", "stats_overlay" };
+                                            "difficulty", "start", "no_movies", "body_shine", "paint_shine", "unlock_level", "stats_overlay" };
     for (size_t i = 0; i < sizeof ALL / sizeof ALL[0]; i++)
         for (int p = 0; p < PROFILE_COUNT; p++) CHECK(port_profile_key_free((Profile)p, ALL[i]));
     for (size_t i = 0; i < sizeof RESTORED / sizeof RESTORED[0]; i++) {

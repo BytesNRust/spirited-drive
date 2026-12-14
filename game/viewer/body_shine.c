@@ -4,6 +4,7 @@
 #include "game/race/car_envmap.h"
 #include "game/race/car_shine.h"
 #include "game/sys/palette.h"
+#include "game/sys/port_extras.h"
 #include "raster/shine_pass.h"
 #include "viewer/modern_road.h"
 #include "viewer/object_sink.h"
@@ -13,6 +14,7 @@
 enum { CACHED = 2 };
 
 static int enabled;
+static float paint_cut;   /* Body shine: 0 Full */
 
 typedef struct {
     uint8_t palette[768], usable[256], emissive[256];
@@ -33,6 +35,8 @@ void body_shine_enable(int level)
 }
 
 int body_shine_enabled(void) { return enabled; }
+
+void body_shine_paint(int position) { paint_cut = position == PAINT_SHINE_OFF ? 1.0f : position == PAINT_SHINE_SOFT ? 0.5f : 0.0f; }
 
 /* the envmap for the palette in use, made or found: a palette met again keeps the tables it was made with */
 static Made *made_for(const uint8_t palette[768])
@@ -65,6 +69,7 @@ void body_shine_begin(const uint8_t palette[768], const int32_t camera_matrix[9]
         return;
     }
     Made *m = made_for(palette);
+    m->env.paint_cut = paint_cut;
     shine_world_up(camera_matrix, up_in_camera);
     object_sink_set_shine_up(up_in_camera);   /* the envmap's sphere map is looked up against the same up */
     current_env = &m->env;

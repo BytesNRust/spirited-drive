@@ -24,7 +24,7 @@ void shine_tables_patch(const uint8_t palette[768], const uint8_t usable[256], c
 
 EnvShine shine_tables_env(const ShineTables *t, const uint8_t *image)
 {
-    return (EnvShine){ t->paint, t->glass, image, t->paint_hard, t->glass_hard };
+    return (EnvShine){ .paint = t->paint, .glass = t->glass, .image = image, .paint_hard = t->paint_hard, .glass_hard = t->glass_hard };
 }
 
 void shine_world_up(const int32_t camera_matrix[9], float out[3])

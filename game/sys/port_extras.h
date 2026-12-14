@@ -24,6 +24,8 @@ typedef enum { LUNAR_GRAVITY_OFF = 0, LUNAR_GRAVITY_SPRINGS = 1, LUNAR_GRAVITY_A
 
 enum { CAR_PAINT_SLOTS = 12, PAINT_OWN = 0, PAINT_SECOND = 1, PAINT_CATALOGUE = 2 };   /* cars 0..11 (11 the Warrior) */
 
+enum { PAINT_SHINE_OFF, PAINT_SHINE_SOFT, PAINT_SHINE_FULL };
+
 typedef struct {
     int warrior, explode, nitro, turbo;   /* 0/1: CONCEPTCAR, ...; mirror, rally and Lost Vegas come from the unlock level
                                            * (unlock_level.h), as in the exe: an older file's mirror/rally/vegas keys are not read */
@@ -66,6 +68,8 @@ typedef struct {
                          * colour badges); Customize Spirited Drive's Card badges. On. Last, after update_check. */
     int pad_keyboard;   /* 0/1: the on-screen keyboard (the name box's, the chat's, the address boxes') opens when the last input was a pad's; Customize Spirited Drive's
                          * On-screen keyboard. On. Off: no keyboard shows, the typed keys and the pad's menu-button fallback work as before. Last, after card_badges. */
+    int paint_shine;    /* PAINT_SHINE_*: Customize Spirited Drive's Body shine, the envmap's strength on the cars' paint (body_shine 4); glass and lamps as they are.
+                         * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
 } PortExtras;
 
 /* the player's paint choice for `car` as the mode's file has it (PAINT_OWN for a car without a slot), and its write back: false

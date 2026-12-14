@@ -24,6 +24,7 @@ typedef struct {
     const uint8_t (*glass)[256];
     const uint8_t *image;
     const uint8_t (*paint_hard)[256], (*glass_hard)[256];   /* car_envmap_hard of each table: a step not to dither (may be NULL: none) */
+    float paint_cut;                                        /* how much of the paint's (and the body class's) move from the neutral level is taken off: 0 Full, 1 none (Body shine) */
 } EnvShine;
 
 /* port (soft edges): the player's shine_soft setting (0 off). TNFS_SHINE_SOFT=0/1 overrides it. */
