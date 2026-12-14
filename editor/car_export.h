@@ -31,6 +31,8 @@ typedef struct {
 
 /* the `index`-th car of the dialog (drivable first, then the traffic cars, then the police car); NULL past EXPORT_CARS */
 const ExportCar *car_export_car(int index);
+/* the colours the game lists for race model `model`, as mod.ini's paints= value ("" when it lists none); 1, or 0 with `why` */
+int car_export_paints(int model, char *value, size_t cap, char *why, size_t why_cap);
 
 /* The places to look, from the game's program (`game`, "<app>/Contents/MacOS/tnfs" or a build tree's ./tnfs), the player folder in use (`user`, "" for the
  * system's: then `pref`, ending in '/', NULL for none) and the two overrides (NULL for none). Each is the first candidate that holds what it should, else the
