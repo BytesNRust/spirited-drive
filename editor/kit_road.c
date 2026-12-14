@@ -96,7 +96,8 @@ void kit_road_profile(const Tri *tri, int node, KitRoadPoint out[KIT_ROAD_POINTS
     }
 }
 
-/* one edit of the road: a field set, or (field < 0) a terrain point raised */
+/* one edit of the road: a field set, a terrain point raised, or one smoothed along */
+enum { RAISE = -1, SMOOTH = -2 };
 typedef struct {
     int field, point, value;
 } Change;
@@ -124,12 +125,34 @@ static int change_node(uint8_t *tri, const Tri *t, int node, const Change *c)
 }
 
 /* the TRI `tri` with the change made, as the text of the changed table: what the step writes */
+static double height_of(const Tri *tri, int node, int point)
+{
+    KitRoadPoint row[KIT_ROAD_POINTS];
+    kit_road_profile(tri, node, row);
+    return row[point].height / KIT_ROAD_HEIGHT_UNIT;
+}
+
+static int change_stretch(uint8_t *tri, const Tri *t, int first, int last, const Change *c, ExchangeError *err)
+{
+    const int smooth = c->field == SMOOTH;
+    double before = smooth ? height_of(t, first, c->point) : 0;   /* of the node behind, as it was */
+    for (int i = first + smooth; i <= last - smooth; ++i) {
+        Change one = *c;
+        if (smooth) {
+            const double here = height_of(t, i, c->point);
+            one = (Change){ RAISE, c->point, (int)lround((before + here + height_of(t, i + 1, c->point)) / 3 - here) };
+            before = here;
+        }
+        if (!change_node(tri, t, i, &one)) return exchange_fail(err, "node %d's terrain cannot reach that height", i), 0;
+    }
+    return 1;
+}
+
 static uint8_t *edited_table(uint8_t *tri, size_t size, const Change *c, int first, int last, size_t *len, ExchangeError *err)
 {
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK || (uint32_t)last >= t.node_count) { exchange_fail(err, "the road has no nodes %d to %d", first, last); return NULL; }
-    for (int i = first; i <= last; ++i)
-        if (!change_node(tri, &t, i, c)) { exchange_fail(err, "node %d's terrain cannot reach that height", i); return NULL; }
+    if (!change_stretch(tri, &t, first, last, c, err)) return NULL;
     FileSet tables;
     fileset_init(&tables);
     uint8_t *made = NULL;
@@ -183,7 +206,17 @@ int kit_road_raise(const char *kit, int stage, int point, int first, int last, i
         snprintf(why, cap, "nothing of the terrain is point %d by %d at nodes %d to %d", point, steps, first, last);
         return 0;
     }
-    const Change change = { -1, point, steps };
+    const Change change = { RAISE, point, steps };
+    return apply(kit, stage, &change, first, last, history, why, cap);
+}
+
+int kit_road_smooth(const char *kit, int stage, int point, int first, int last, KitRoadHistory *history, char *why, size_t cap)
+{
+    if (point < 1 || point >= KIT_ROAD_POINTS || first < 0 || last < first + 2) {
+        snprintf(why, cap, "smoothing takes a terrain point over a stretch of 3 nodes or more");
+        return 0;
+    }
+    const Change change = { SMOOTH, point, 0 };
     return apply(kit, stage, &change, first, last, history, why, cap);
 }
 

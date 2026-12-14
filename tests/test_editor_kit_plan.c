@@ -295,6 +295,35 @@ static void a_terrain_point_is_raised_alone(const char *kit)
     kit_plan_free(&plan);
 }
 
+/* a bump is evened out over the stretch: each node between the ends takes the mean of itself and its neighbours; the ends and the other points stay */
+static void a_terrain_point_is_smoothed_along(const char *kit)
+{
+    static KitPlan plan;
+    static KitRoadHistory history;
+    char why[200] = "";
+    CHECK_EQ_INT(kit_road_raise(kit, 1, 3, 41, 41, 384, &history, why, sizeof why), 1);   /* 3 m */
+    CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+    double was[4], outer[4];
+    for (int i = 0; i < 4; ++i) was[i] = plan.profile[40 + i][3].height, outer[i] = plan.profile[40 + i][4].height;
+    size_t size = 0, n = 0;
+    uint8_t *before = road(kit, &size);
+    CHECK_EQ_INT(kit_road_smooth(kit, 1, 3, 40, 43, &history, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+    CHECK(near(plan.profile[40][3].height, was[0]) && near(plan.profile[43][3].height, was[3]));
+    for (int i = 1; i < 3; ++i) CHECK(fabs(plan.profile[40 + i][3].height - (was[i - 1] + was[i] + was[i + 1]) / 3) <= KIT_ROAD_HEIGHT_UNIT / 2);
+    for (int i = 0; i < 4; ++i) CHECK(near(plan.profile[40 + i][4].height, outer[i]));
+    CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);   /* one step for the whole stretch */
+    uint8_t *back = road(kit, &n);
+    CHECK(n == size && memcmp(back, before, size) == 0);
+    CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_road_smooth(kit, 1, 3, 40, 41, &history, why, sizeof why), 0);   /* nothing between two ends */
+    CHECK(strstr(why, "3 nodes") != NULL);
+    CHECK_EQ_INT(kit_road_can(&history, 0), 0);
+    free(before), free(back);
+    kit_road_history_free(&history);
+    kit_plan_free(&plan);
+}
+
 /* the plan, the picked stretch and the steps to take back belong to the project that is open: opening one again starts with none */
 static void opening_a_project_starts_over(const char *kit)
 {
@@ -346,5 +375,6 @@ int main(int argc, char **argv)
     a_segment_field_changes_its_segments_alone(argv[1]);
     a_strips_picture_is_set_by_name(argv[1]);
     a_terrain_point_is_raised_alone(argv[1]);
+    a_terrain_point_is_smoothed_along(argv[1]);
     return TEST_REPORT();
 }

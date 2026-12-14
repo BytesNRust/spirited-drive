@@ -64,6 +64,9 @@ void kit_road_profile(const Tri *tri, int node, KitRoadPoint out[KIT_ROAD_POINTS
 /* Raises (negative: lowers) point 1..10 of the rows of nodes first..last by `steps` of KIT_ROAD_HEIGHT_UNIT; the other points stay. 1 done, 0 with `why`. */
 int kit_road_raise(const char *kit, int stage, int point, int first, int last, int steps, KitRoadHistory *history, char *why, size_t cap);
 
+/* Evens point 1..10 out over nodes first..last (3 or more): each between the ends takes the mean height of itself and its two neighbours, as they were. */
+int kit_road_smooth(const char *kit, int stage, int point, int first, int last, KitRoadHistory *history, char *why, size_t cap);
+
 int kit_road_can(const KitRoadHistory *history, int redo);
 /* Takes the last edit back (redo: makes it again). 0 with `why` when there is none, or the table was changed outside since. */
 int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap);
