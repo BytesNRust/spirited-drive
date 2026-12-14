@@ -1128,7 +1128,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     # The editor's sources that its program and several of its tests build: compiled once, linked by each (a static library gives a test only the objects it calls)
     add_library(tnfs_editor_core STATIC
         editor/app.c editor/app_card_watch.c editor/app_dash.c editor/app_drive.c editor/app_light.c editor/app_mask.c editor/app_original.c
-        editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
+        editor/app_engine.c editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c

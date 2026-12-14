@@ -84,6 +84,7 @@ typedef enum {
     APP_ACT_EXPORT_TRACK,   /* the New project window on a track that takes an original's road is asked for, after the question about unsaved changes */
     APP_ACT_NEW_CAR,    /* the New project window on a car is asked for, after the question about unsaved changes */
     APP_ACT_PHOTO_PICK, /* main.c's file dialog is on screen for a showcase photo (a->photo_dialog asks for it): the picture is copied into the car's folder when it comes back, so no question */
+    APP_ACT_ENGINE_PICK, APP_ACT_ENGINE_OFF_PICK, /* the same for the car's engine sounds (a->engine_dialog asks: 1 under load, 2 off the throttle) */
     APP_ACT_REPO_PICK,  /* the game repo folder is asked for (main.c's dialog); what it gives goes through app_repo_data_choose at once, no question about unsaved changes */
     APP_ACT_BACKDROP_PICK, /* main.c's file dialog is on screen for the card photo's backdrop picture (a->backdrop_dialog asks for it): nothing in the project changes, so no question */
     APP_ACT_IMPORT_OBJ_PICK, /* main.c's picker is on screen for Import a model (a->import_dialog asks for it): the path goes into its field, nothing changes yet */
@@ -218,6 +219,7 @@ typedef struct {
     char photos_made[APP_PHOTOS_MADE][25];   /* the showcase photo files Studio copied into the car's folder (app_photos.c): the ones Save removes when the card stops naming them */
     int photos_made_n;
     int photo_dialog;            /* the Car window's Add photo... asks main.c for a PNG file dialog; main.c takes it back to 0 */
+    int engine_dialog;           /* the Sound step's Choose... asks main.c for a WAV file dialog (1 under load, 2 off the throttle); main.c takes it back to 0 */
     int backdrop_dialog;         /* the Model window's Choose... asks main.c for a PNG file dialog (the card photo's backdrop); main.c takes it back to 0 */
     int settings_dialog;         /* File > Settings is up */
     int import_tracks;           /* My projects > Import... is up (import_popup.cpp) */
@@ -795,6 +797,12 @@ int app_save(App *a);
  * name (size-checked: 100x60 to 1280x960) and names it last; 1, or 0 with the reason in a->status. Remove and Move (by -1 up, +1 down) change the list only. */
 int app_add_photo(App *a, const char *source);
 int app_photo_remove(App *a, int index);
+/* app_engine.c (piece 2): the car's engine.wav (`off` 0) and engine_off.wav (`off` 1): where, whether it is there, a chosen WAV checked and copied in (0: told in
+ * a->status), and removed (removing engine.wav removes both) */
+void app_engine_path(const App *a, int off, char *out, size_t cap);
+int app_engine_has(const App *a, int off);
+int app_engine_add(App *a, const char *source, int off);
+void app_engine_remove(App *a, int off);
 int app_photo_move(App *a, int index, int by);
 /* after a Save of the card: the files Studio made that the card does not name are removed */
 void app_photos_swept(App *a);

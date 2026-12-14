@@ -24,5 +24,34 @@ if [ -f "$src/original/SIMDATA/SOUNDBNK/VIPERSW.BNK" ] || [ -f "$src/original/SI
     [ "$(wc -c <"$kit/build/listen/viper.wav" 2>/dev/null || echo 0)" -gt 100000 ] || fail "Listen wrote no sound: $out"
 fi
 
+# piece 2: the car's own engine, under load and off the throttle: copied into the car's folder as Choose... does it (--engine-wav, --engine-off-wav)
+python3 - "$work" <<'P'
+import struct, sys, wave
+for name, hz in (("load.wav", 250), ("coast.wav", 125)):
+    w = wave.open(sys.argv[1] + "/" + name, "wb")
+    w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050)
+    w.writeframes(b"".join(struct.pack("<h", 12000 if i * hz * 2 // 22050 % 2 else -12000) for i in range(4410)))
+    w.close()
+P
+printf 'not a wav' >"$work/bad.wav"
+out=$(studio --engine-off-wav "$work/coast.wav") && fail "the off-throttle sound was taken with no engine under load: $out"
+[ ! -e "$kit/engine_off.wav" ] || fail "engine_off.wav was written with no engine.wav"
+out=$(studio --engine-wav "$work/bad.wav") && fail "a file that is no WAV was taken: $out"
+echo "$out" | grep -q "engine-wav" || fail "the refusal does not say which option: $out"
+[ ! -e "$kit/engine.wav" ] || fail "a refused file was written"
+out=$(studio --engine-wav "$work/load.wav" --engine-off-wav "$work/coast.wav") || fail "choosing the two sounds: $out"
+cmp -s "$work/load.wav" "$kit/engine.wav" && cmp -s "$work/coast.wav" "$kit/engine_off.wav" || fail "the car's folder has not the two sounds: $out"
+out=$(studio --steps ui-click:step_Sound,ui-click:engine_off_remove,status) || fail "Remove (off): $out"
+[ ! -e "$kit/engine_off.wav" ] && [ -f "$kit/engine.wav" ] || fail "Remove (off) removed the wrong file: $out"
+studio --engine-off-wav "$work/coast.wav" >/dev/null || fail "choosing the off sound again"
+if [ -f "$src/original/SIMDATA/SOUNDBNK/VIPERSW.BNK" ] || [ -f "$src/original/SIMDATA/SOUNDBNK/Vipersw.bnk" ]; then
+    cp "$kit/build/listen/viper.wav" "$work/stock.wav" 2>/dev/null
+    out=$(studio --cd "$src/original" --game "$game" --steps ui-click:step_Sound,ui-click:listen_engine,listen-wait,status) || fail "Listen with an own engine: $out"
+    echo "$out" | grep -q "^status: playing the viper engine" || fail "Listen with an own engine said: $out"
+    cmp -s "$work/stock.wav" "$kit/build/listen/viper.wav" && fail "Listen did not use the car's own engine"
+fi
+out=$(studio --steps ui-click:step_Sound,ui-click:engine_remove,status) || fail "Remove: $out"
+[ ! -e "$kit/engine.wav" ] && [ ! -e "$kit/engine_off.wav" ] || fail "Remove (under load) leaves a sound: $out"
+
 [ "$failures" = 0 ] && echo ok
 exit "$failures"

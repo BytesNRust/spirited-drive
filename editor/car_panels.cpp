@@ -512,6 +512,38 @@ void photos_section(App *a, const CarEditProblem *problems, int count)
     ImGui::PopID();
 }
 
+// the car's own engine (piece 2): two WAVs in its folder, in place of Sound from's engine; engine_off.wav only beside engine.wav
+void engine_section(App *a)
+{
+    ImGui::PushID("own_engine");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Own engine");
+    ImGui::SameLine();
+    help_marker("Optional. Loops of this car's engine, recorded at mid revs, pitched by the game with the revs: PCM WAV, 8000 to 48000 Hz, 1/20 to 10 seconds. "
+                "Choose... copies the file into the car's folder at once; Remove deletes that copy. Sound from still gives the other sounds. Listen plays the result.");
+    ImGui::Separator();
+    for (int off = 0; off < 2; ++off) {
+        const bool has = app_engine_has(a, off) != 0;
+        ImGui::PushID(off);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(off ? "Off the throttle" : "Under load");
+        ImGui::SameLine(ImGui::CalcTextSize("Off the throttle   ").x + ImGui::GetStyle().WindowPadding.x);
+        ImGui::TextDisabled("%s", has ? (off ? "engine_off.wav" : "engine.wav") : off ? "the sound under load" : "Sound from's");
+        ImGui::SameLine();
+        ImGui::BeginDisabled(off && !app_engine_has(a, 0));
+        if (ImGui::SmallButton("Choose...")) a->engine_dialog = off + 1;
+        ui_probe(off ? "engine_off_choose" : "engine_choose");
+        ImGui::EndDisabled();
+        if (has) {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Remove")) app_engine_remove(a, off);
+            ui_probe(off ? "engine_off_remove" : "engine_remove");
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+}
+
 void colors_section(App *a, const CarEditProblem *problems, int count)
 {
     CarEditState &s = a->edit.now;
@@ -726,6 +758,7 @@ void car_panel(App *a)
             ImGui::EndTable();
         }
         ImGui::EndDisabled();
+        if (sound_rows && !own_card) engine_section(a);
         if (card_rows) {
             colors_section(a, problems, count);
             ImGui::BeginDisabled(own_card);

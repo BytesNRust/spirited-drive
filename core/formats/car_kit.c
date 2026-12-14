@@ -71,6 +71,7 @@ const char *car_kit_readme(void)
            "                          size); a _lo mask over model/far/bank\n"
            "  art-generated/dash_masks/  dash_mask.png (and dash_color.png), the same way\n"
            "  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)\n"
+           "  engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)\n"
            "  build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.\n";
 }
 
