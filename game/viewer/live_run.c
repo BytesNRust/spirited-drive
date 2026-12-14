@@ -226,7 +226,7 @@ int live_run(Track *t, uint8_t *pixels)
     _setmode(0, _O_BINARY);
 #endif
     Live live = { .t = t, .pixels = pixels, .frame = shm.data, .node = -1 };
-    drive_wide_hide_hud();   /* the picture is of the track: no rev counter, map or start lights over it */
+    drive_wide_picture_only(LIVE_FRAME_W, LIVE_FRAME_H);   /* the picture is of the track: no HUD over it, the whole frame drawn, at a scale the shared block holds */
     drive_wide_size(port_screen_width(SCREEN_16_9));   /* the picture is 16:9, whatever the player's format */
     start_at_node(&drive_sim.race);
     /* the camera kind that fills the frame: the first ones leave a flat strip under the road for the car's dash */

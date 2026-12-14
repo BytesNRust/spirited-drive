@@ -123,6 +123,14 @@ static pid_t start(const char *game, const char *data, const char *user, const c
     return child;
 }
 
+/* some pixel of the bytes is not black */
+static int drawn(const uint8_t *rgb, size_t bytes)
+{
+    for (size_t i = 0; i < bytes; i++)
+        if (rgb[i] != 0) return 1;
+    return 0;
+}
+
 /* the pixels of a P6 file of w x h; NULL when it is not one */
 static uint8_t *screenshot(const char *path, int w, int h)
 {
@@ -136,6 +144,30 @@ static uint8_t *screenshot(const char *path, int w, int h)
     }
     fclose(f);
     return data;
+}
+
+/* the player's render scale 3 would be 2562 x 1440, over the shared frame's size: the view is drawn at 2 */
+static void big_scale(const char *game, const char *data, const char *user, const char *name, const LiveShm *shm)
+{
+    live_frame_init(shm->data);
+    CHECK_EQ_INT(setenv("TNFS_RENDER_SCALE", "3", 1), 0);
+    const pid_t child = start(game, data, user, name);
+    CHECK_EQ_INT(unsetenv("TNFS_RENDER_SCALE"), 0);
+    const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
+    uint8_t *const rgb = malloc(cap);
+    char line[512] = "";
+    uint32_t seen = 0;
+    int w = 0, h = 0;
+    CHECK(reply(line, sizeof line));
+    CHECK(strncmp(line, "live:frame ", 11) == 0);
+    CHECK_EQ_INT(live_frame_read(shm->data, &seen, rgb, cap, &w, &h), 1);
+    CHECK_EQ_INT(w, 1708);
+    command(LIVE_QUIT, NULL, 0);
+    close(to_game);
+    while (reply(line, sizeof line)) {}
+    fclose(from_game);
+    CHECK(waitpid(child, NULL, 0) == child);
+    free(rgb);
 }
 
 int main(int argc, char **argv)
@@ -174,7 +206,11 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(w * 480, h * 854);   /* 16:9, whatever the player's format says */
     uint8_t *const want = screenshot(shot, w, h);
     CHECK(want != NULL);
-    if (want != NULL) CHECK_MEM(first, want, (size_t)w * h * 3);
+    if (want != NULL) {   /* the race's window leaves rows for its HUD (under 32, and from 416): inside it the pictures are the same, and the live one is drawn above and below too */
+        const size_t row = (size_t)w * 3, scale = (size_t)h / 480;
+        CHECK_MEM(first + 32 * scale * row, want + 32 * scale * row, (416 - 32) * scale * row);
+        CHECK(drawn(first, row) && drawn(first + ((size_t)h - 1) * row, row));
+    }
     free(want);
 
     command(LIVE_CHASE, (const int32_t[2]){ NODE, 0 }, 2);
@@ -276,6 +312,8 @@ int main(int argc, char **argv)
     int status = -1;
     CHECK(waitpid(child, &status, 0) == child);
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    fclose(from_game);
+    big_scale(game, data, user, name, &shm);
     live_shm_close(&shm);
     free(rgb), free(first);
     return TEST_REPORT();

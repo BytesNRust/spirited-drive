@@ -34,6 +34,9 @@ int32_t screen_horizon_scale(int32_t scale, int width);
  * screen_menu_left(width); the mirror's row 12 and the unused rows stay as they are. `strip` 1 (Stock): the outside row keeps the exe's clip box too, the black strip under the view (0041e3f4). */
 void screen_layouts(int width, int strip, ViewLayout out[VIEW_LAYOUTS]);
 
+/* the outside row's clip box over the whole 480 lines, for a picture with no HUD (the Studio's live view): what was inside the old box is drawn as it was */
+void screen_layouts_fill(ViewLayout out[VIEW_LAYOUTS]);
+
 /* The cockpit art's scale (k = width / 640, 16.16) and the lines of the scaled 640x480 art cut at the top. */
 typedef struct { int32_t scale; int crop_top; } CockpitScale;
 CockpitScale screen_cockpit_scale(int width);

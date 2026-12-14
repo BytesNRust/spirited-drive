@@ -87,6 +87,13 @@ void screen_layouts(int width, int strip, ViewLayout out[VIEW_LAYOUTS])
     if (!strip) out[OUTSIDE_ROW].unknown_24 = OUTSIDE_HEIGHT;
 }
 
+void screen_layouts_fill(ViewLayout out[VIEW_LAYOUTS])
+{
+    ViewLayout *const l = &out[OUTSIDE_ROW];
+    l->y += l->top, l->top = 0;   /* the projection's centre stays where it was: only the clip box grows */
+    l->unknown_24 = SCREEN_HEIGHT;
+}
+
 CockpitScale screen_cockpit_scale(int width)
 {
     CockpitScale s;

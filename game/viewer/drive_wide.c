@@ -39,9 +39,9 @@ static int tinted_time(void) { return drive_light_time_tinted(); }   /* kept at 
  * It takes the wide path (the 3D in a buffer of its own under the 2D layer), where the 2D layer is left empty. Unset, nothing changes. */
 static uint8_t empty[SCREEN_W * SCREEN_H];   /* the 2D layer's copy that TNFS_NO_HUD draws instead of the frame */
 
-static int hud_hidden;
+static int hud_hidden, most_width, most_height;
 
-void drive_wide_hide_hud(void) { hud_hidden = 1; }
+void drive_wide_picture_only(int most_w, int most_h) { hud_hidden = 1, most_width = most_w, most_height = most_h; }
 
 int drive_wide_no_hud(void)
 {
@@ -882,6 +882,7 @@ void drive_wide_size(int width)
 {
     drive_wide.width = width;
     drive_wide.scale = scale_off ? 1 : port_render_scale();
+    while (hud_hidden && drive_wide.scale > 1 && (width * drive_wide.scale > most_width || SCREEN_H * drive_wide.scale > most_height)) drive_wide.scale--;
     log_render_setup();
     car_draw_set_distance_scale(car_distance_wanted() ? drive_wide.scale : 1);   /* port: cars drawn as far as the scale shows them */
     car_draw_follow_profile(port_settings_profile(), 0);   /* port: Restomod's cars are never the low model (no pop-in); Stock and Restored keep the exe's switch (the cut is set each frame) */
@@ -890,6 +891,7 @@ void drive_wide_size(int width)
     drive_wide.layer = NULL;
     if (!drive_wide_active() && !drive_hud_cycle_possible()) return;   /* port: Restomod's F7 may take the wide path mid-race: its buffers are there */
     screen_layouts(drive_wide.width > SCREEN_W ? drive_wide.width : SCREEN_W, port_settings_load().profile == PROFILE_STOCK, drive_wide.rows);
+    if (hud_hidden) screen_layouts_fill(drive_wide.rows);   /* port: no top bar to leave room for */
     const size_t out = (size_t)drive_wide.width * drive_wide.scale * SCREEN_H * drive_wide.scale;
     uint8_t *p = realloc(drive_wide.pixels, out);
     uint8_t *layer = drive_wide.scale > 1 ? malloc((size_t)drive_wide.width * SCREEN_H) : NULL;
