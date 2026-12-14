@@ -268,12 +268,12 @@ int32_t glue_back_to_network(void)
 /* port: the mode's file's `start`: the screen the front end opens on instead of Game Mode, what choosing it there does
  * (004376ac's choose) without showing Game Mode first. Network and Control Central go straight on when the
  * player's own config.dat was read (its name, 00524df0), else the name box comes first. Returns the front end's state (0 to race)
- * or -1 when Game Mode is to be shown (the default, or the choice was taken back: no network service, the name box
+ * or -1 when Game Mode is to be shown (the default, or the choice was taken back: an edition that closes Multiplayer, no network service, the name box
  * cancelled, the network screen's Back). */
 int32_t glue_start_screen(int start)
 {
     if (start != START_NETWORK && start != START_CENTRAL) return -1;
-    if (start == START_NETWORK && !menu_glue_network_found(NULL)) return -1;
+    if (start == START_NETWORK && (mode_network_closed(NULL) != NULL || !menu_glue_network_found(NULL))) return -1;
     /* the CD's and the defaults' name is "Player", not one the player saved: with no saved config.dat, the box comes */
     if ((!config_name_saved() || frontend_player_name[0] == '\0') && !name_asked_over_game_mode()) return -1;
     menu_words.mode_menu = 1;

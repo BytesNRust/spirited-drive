@@ -77,13 +77,14 @@ void central_opponent_down(CentralRun *r, int mouse)
 
 /* the screen's start sends the Warrior (11) back to car 0; port: not when the extra keeps it and it is on offer. port (dep59): an added
  * car (the standard edition offers none) back to car 0 too, the player's and the rival's. port (dep59 step 4): in an edition, a car it
- * does not list becomes its first, the player's and the head to head rival */
+ * does not list becomes its first, the player's and the head to head rival; a link game's never holds an added car */
 void central_car_start(ControlCentralState *st)
 {
     const Edition *e = central_edition_of(st);
     if (e != NULL) {
         CarList l;
         car_list_build(&l, e, 0);
+        if (st->lost != 0) car_list_stock_only(&l);
         const int16_t first = car_list_step(&l, -1, 1);   /* (no car is -1: the list's first, or 0 for none) */
         if (!car_list_has(&l, *st->player_car)) *st->player_car = first;
         if (st->opponent != NULL && st->race_type != NULL && *st->race_type == 1 && !car_list_has(&l, *st->opponent)) *st->opponent = first;
