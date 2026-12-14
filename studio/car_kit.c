@@ -265,7 +265,7 @@ static int write_build(const char *kit, const ModInfo *info, const FileSet *file
     return 1;
 }
 
-static int build_dir(const char *kit, int pack_it, int verbose, ExchangeError *err)
+static int build_dir(const char *kit, int pack_it, int verbose, uint32_t *moved, ExchangeError *err)
 {
     char obj[PATH_MAX], old[PATH_MAX];
     joined(obj, sizeof obj, kit, car_kit_path(CAR_KIT_SRC_NEAR_OBJ));
@@ -275,6 +275,7 @@ static int build_dir(const char *kit, int pack_it, int verbose, ExchangeError *e
         return 0;
     }
     if (!fsio_exists(obj)) { exchange_fail(err, "%s is not a car kit: it has no %s (tnfs-studio car kit makes one)", kit, car_kit_path(CAR_KIT_SRC_NEAR_OBJ)); return 0; }
+    if (moved != NULL) *moved = 0;
     ModInfo info;
     if (!car_piece_card(kit, &info, err)) return 0;
     CarKitFlat flat;
@@ -286,26 +287,27 @@ static int build_dir(const char *kit, int pack_it, int verbose, ExchangeError *e
     int ok = read_flat(kit, &flat, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
     for (int l = 0; ok && verbose && l < CAR_KIT_LEVELS; ++l)
         if (built.bank_stats[l].reassigned > 0) printf("%s: %u pixels moved to the nearest palette colour\n", car_kit_path(l == 0 ? CAR_KIT_NEAR_BANK : CAR_KIT_FAR_BANK), built.bank_stats[l].reassigned);
+    for (int l = 0; ok && moved != NULL && l < CAR_KIT_LEVELS; ++l) *moved += built.bank_stats[l].reassigned;
     fileset_free(&files);
     car_kit_built_free(&built);
     car_kit_flat_free(&flat);
     return ok;
 }
 
-int car_kit_build_dir(const char *kit, int verbose, ExchangeError *err)
+int car_kit_build_dir(const char *kit, int verbose, uint32_t *moved, ExchangeError *err)
 {
-    return build_dir(kit, 1, verbose, err);
+    return build_dir(kit, 1, verbose, moved, err);
 }
 
 int car_kit_build_files(const char *kit, ExchangeError *err)
 {
-    return build_dir(kit, 0, 0, err);
+    return build_dir(kit, 0, 0, NULL, err);
 }
 
 int car_build_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc != 3) { exchange_fail(err, "usage: tnfs-studio car build KIT_DIR"); return 0; }
-    return car_kit_build_dir(argv[2], 1, err);
+    return car_kit_build_dir(argv[2], 1, NULL, err);
 }
 
 int car_kit_cfm_of_dir(const char *kit, uint8_t **cfm, size_t *cfm_len, ExchangeError *err)

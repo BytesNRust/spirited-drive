@@ -58,6 +58,20 @@ studio "$kit" --build --frames 2 || fail "Build of a kit with a mask of no textu
 grep -q "built the car: .*; the check found 0 errors, 1 warning" "$work/log" || fail "Build does not say what its check found: $(cat "$work/log")"
 python3 -c 'import os,sys; os.remove(sys.argv[1])' "$kit/art-generated/car_masks/zzzz_mask.png"
 
+# 4a2. a texture painted in a colour the car's palette lacks: the Build takes the nearest one and says so; untouched textures say nothing
+grep -q "palette" "$work/log" && fail "Build of untouched textures speaks of the palette: $(cat "$work/log")"
+tex=$(ls "$kit"/model/near/bank/*_rsid.png 2>/dev/null | head -1)
+[ -n "$tex" ] || fail "the kit has no model/near/bank/*_rsid.png"
+cp "$tex" "$work/tex-before.png"
+python3 -c 'import sys,zlib,struct
+p=sys.argv[1]; w,h=struct.unpack(">II",open(p,"rb").read()[16:24])
+def ch(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d))
+raw=b"".join(b"\0"+bytes((0,220,40))*w for _ in range(h))
+open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+ch(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+ch(b"IDAT",zlib.compress(raw))+ch(b"IEND",b""))' "$tex" || fail "the texture was not repainted"
+studio "$kit" --build --frames 2 || fail "Build of a repainted kit: $(cat "$work/log")"
+grep -q "built the car: .*; [1-9][0-9]* pixels took the nearest colour of the car's palette" "$work/log" || fail "Build does not say its colours were changed: $(cat "$work/log")"
+cp "$work/tex-before.png" "$tex"
+
 # 4b. Use as card photo and Add photo on a kit: card.png is the KIT's (not build/piece's), the showcase pictures are in the kit's photos/; the next Build carries both
 cp "$kit/card.png" "$work/card-before.png"
 studio "$kit" --cd "$orig" --paint 3 --steps card-photo,status --frames 14 || fail "Use as card photo on a kit: $(cat "$work/log")"

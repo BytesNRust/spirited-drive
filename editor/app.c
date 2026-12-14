@@ -602,6 +602,8 @@ int app_car_build_poll(App *a)
     else if (a->car_build.ok) {
         const size_t errors = car_check_count(&a->car_build.list, CAR_CHECK_ERROR), warnings = car_check_count(&a->car_build.list, CAR_CHECK_WARNING);
         snprintf(a->status, sizeof a->status, "built the car: build/piece and the zip are made again");
+        if (a->car_build.moved > 0)
+            snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; %u pixels took the nearest colour of the car's palette", (unsigned)a->car_build.moved);
         if (errors + warnings > 0)
             snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; the check found %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         if (!car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';

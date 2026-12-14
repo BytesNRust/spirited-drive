@@ -9,6 +9,7 @@
 
 #include <pthread.h>
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct {
     pthread_t thread;
@@ -19,6 +20,7 @@ typedef struct {
     int check;                 /* the job that ran or runs is the kit's check (studio/car_kit_check.h) alone; a build checks the kit first too */
     int files_only;            /* a build that stops at build/piece: no zip (the table of Deliver > Zip comes first) */
     int check_ok;              /* the check of a build ran (out of memory is the only way it does not) */
+    uint32_t moved;            /* pixels of the textures that took the nearest colour of the car's palette, of a build */
     int import;                /* the job imports a model (car_model_import.h) before it checks and builds */
     int imported;              /* the import of that job took: it can be taken back even when the build then failed */
     CarModelImport in;         /* what it imports: the strings are the ones below */

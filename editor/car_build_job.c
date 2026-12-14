@@ -21,7 +21,7 @@ static void *build_thread(void *arg)
     if (job->import) job->imported = job->texture ? car_model_texture(job->kit, &job->change, why, sizeof why) : car_model_import(job->kit, job->cd, &job->in, why, sizeof why);
     const int checked = car_kit_check(job->kit, &job->list);   /* a build checks first: its findings do not stop it (a model that does not build says so, and the build then says why) */
     const int ok = job->import && !job->imported ? (exchange_fail(&err, "%s", why), 0) : job->check ? checked || (exchange_fail(&err, "out of memory"), 0) :
-        job->files_only ? car_kit_build_files(job->kit, &err) : car_kit_build_dir(job->kit, 0, &err);
+        job->files_only ? car_kit_build_files(job->kit, &err) : car_kit_build_dir(job->kit, 0, &job->moved, &err);
     job->check_ok = checked;    pthread_mutex_lock(&job->lock);
     job->ok = ok;
     snprintf(job->why, sizeof job->why, "%s", ok ? "" : err.message);

@@ -69,7 +69,7 @@ static int same(Saved was, const char *rel)
 static int builds(void)
 {
     ExchangeError err = { { 0 } };
-    const int ok = car_kit_build_dir(kit, 0, &err);
+    const int ok = car_kit_build_dir(kit, 0, NULL, &err);
     if (!ok) fprintf(stderr, "build: %s\n", err.message);
     return ok;
 }
