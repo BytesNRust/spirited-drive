@@ -9,7 +9,7 @@
 #define LIVE_WIRE_MAX (16u << 20)   /* a frame's length at most: well over a whole TRI */
 
 typedef enum {
-    LIVE_CAM = 1,   /* v: x, y, z (16.16 world), yaw, pitch, fov */
+    LIVE_CAM = 1,   /* v: x, y, z (16.16 world), yaw, pitch (24-bit angles, 0x1000000 a turn), fov (reserved: the view's own is used) */
     LIVE_CHASE,     /* v: node, lane offset (16.16 metres across the road from its middle, right positive) */
     LIVE_TRI,       /* data: the whole TRI */
     LIVE_SETTLE,
