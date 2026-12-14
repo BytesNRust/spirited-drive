@@ -253,6 +253,20 @@ static void refer(const char *table, int row, int id)
     free(text);
 }
 
+/* `bank.tsv`'s size word made a number, as on the CD's banks whose word stops short of their length; `*was` (to free) gets the file */
+static void short_word(const char *path, uint8_t **was, size_t *was_n)
+{
+    *was = read_all(path, was_n);
+    char *text = (char *)*was, *at = text != NULL ? strstr(text, "size_word\tauto") : NULL;
+    FILE *f = at != NULL ? fopen(path, "wb") : NULL;
+    CHECK(f != NULL, "no size_word in %s", path);
+    if (f != NULL) {
+        fwrite(text, 1, (size_t)(at - text), f);
+        fprintf(f, "size_word\t1%s", at + strlen("size_word\tauto"));
+        fclose(f);
+    }
+}
+
 /* "Add": a picture into every bank of the stage as a new scenery texture, a free descriptor made a board of it; Revert takes it out again.
  * `single`: the stage has one scenery bank (a circuit), which takes a new entry; otherwise each new texture is its own bank. */
 static void add(const char *kit, const char *red, int single)
@@ -271,6 +285,15 @@ static void add(const char *kit, const char *red, int single)
     uint8_t *descriptors = read_all(table, &table_n);
     int parts[KIT_ART_BANKS];
     const int banks = kit_art_banks(kit, 1, parts, KIT_ART_BANKS);
+    uint8_t *words[KIT_ART_BANKS][2] = { { NULL } };
+    size_t words_n[KIT_ART_BANKS][2] = { { 0 } };
+    for (int b = 0; b < banks; ++b)
+        for (int c = 0; c < (single ? 1 : 2); ++c) {
+            char bank[32], path[1024];
+            snprintf(bank, sizeof bank, "c1/c%d/bank.tsv", c);
+            CHECK(kit_art_path(kit, 1, parts[b], bank, path, sizeof path), "%s", bank);
+            short_word(path, &words[b][c], &words_n[b][c]);
+        }
     KitArt art;
     CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why), "scan: %s", why);
     const int before = art.count;
@@ -306,6 +329,13 @@ static void add(const char *kit, const char *red, int single)
     for (int b = 0; b < banks; ++b) {
         char path[1024];
         CHECK(kit_art_path(kit, 1, parts[b], name, path, sizeof path) && picture_is(path, 32, 32), "bank %d has it: %s", b, path);
+        char bank[32];
+        size_t bank_size = 0;
+        snprintf(bank, sizeof bank, "c1/c%d/bank.tsv", single ? 0 : id);
+        CHECK(kit_art_path(kit, 1, parts[b], bank, path, sizeof path), "%s", bank);
+        char *word = (char *)read_all(path, &bank_size);
+        CHECK(word != NULL && strstr(word, "size_word\tauto") != NULL, "a bank that grew takes its own length: %s", path);
+        free(word);
     }
     CHECK(kit_art_set(kit, 1, parts[0], name, NULL, 16, 24, why, sizeof why), "resize an added one: %s", why);
     char path[1024];
@@ -345,6 +375,14 @@ static void add(const char *kit, const char *red, int single)
     free(descriptors);
     snprintf(rel, sizeof rel, "stage1/art/dusk/%s", name);
     CHECK(!exists(kit, rel), "gone from every bank: %s", rel);
+    for (int b = 0; b < banks; ++b)
+        for (int c = 0; c < (single ? 1 : 2); ++c) {
+            char bank[32], path[1024];
+            snprintf(bank, sizeof bank, "c1/c%d/bank.tsv", c);
+            FILE *old = words[b][c] != NULL && kit_art_path(kit, 1, parts[b], bank, path, sizeof path) ? fopen(path, "wb") : NULL;
+            if (old != NULL) fwrite(words[b][c], 1, words_n[b][c], old), fclose(old);
+            free(words[b][c]);
+        }
     FILE *back = fopen(table, "wb");
     CHECK(back != NULL && kept != NULL && fwrite(kept, 1, kept_n, back) == kept_n, "%s as the fixture made it", table);
     if (back != NULL) fclose(back);
