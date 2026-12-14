@@ -186,10 +186,10 @@ static void test_applying_the_setting(void)
 static void test_setup_text(void)
 {
     char t[96];
-    bands_setup_text(t, sizeof t, 2, 4, 4);
-    CHECK(strcmp(t, "render: scale 2x, threads 4 (4 logical cpus)") == 0);
-    bands_setup_text(t, sizeof t, 1, 0, 8);
-    CHECK(strcmp(t, "render: scale 1x, threads off (8 logical cpus)") == 0);
+    bands_setup_text(t, sizeof t, 2, -1, 4, 4);
+    CHECK(strcmp(t, "render: scale 2x, threads 4 (setting auto, 4 logical cpus)") == 0);
+    bands_setup_text(t, sizeof t, 1, 0, 0, 8);
+    CHECK(strcmp(t, "render: scale 1x, threads off (setting 0, 8 logical cpus)") == 0);
 }
 
 int main(void)

@@ -869,16 +869,12 @@ static int car_distance_wanted(void)
     return !(v != NULL && v[0] == '0' && v[1] == '\0');
 }
 
-/* port: the log says how the race renders at its start and again when the scale or the threads change (the stats lines
- * alone cannot tell a 2x frame from a 1x one) */
+/* port: every race's log says how it renders (the stats lines alone cannot tell a 2x frame from a 1x one, nor say
+ * whether the render bands ran) */
 static void log_render_setup(void)
 {
-    static int last_scale, last_threads = -2;
-    const int threads = bands_threads();
-    if (drive_wide.scale == last_scale && threads == last_threads) return;
-    last_scale = drive_wide.scale, last_threads = threads;
     char text[96];
-    bands_setup_text(text, sizeof text, drive_wide.scale, threads, platform_cpu_count());
+    bands_setup_text(text, sizeof text, drive_wide.scale, port_settings_load().render_bands, bands_threads(), platform_cpu_count());
     port_log("%s\n", text);
 }
 

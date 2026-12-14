@@ -25,8 +25,9 @@ void bands_set_threads(int threads);
 int bands_resolve(int configured);
 /* Takes it as the threads the stages use. */
 void bands_apply(int configured);
-/* The log line of how a race renders: "render: scale 2x, threads 4 (4 logical cpus)", "threads off" when none. */
-int bands_setup_text(char *out, size_t cap, int scale, int threads, int cpus);
+/* The log line of how a race renders: "render: scale 2x, threads 4 (setting auto, 4 logical cpus)", "threads off" when
+ * none. setting is the player's render_bands (-1 auto). */
+int bands_setup_text(char *out, size_t cap, int scale, int setting, int threads, int cpus);
 
 /* Calls fn(ctx, top, bottom) over [top, bottom) split into bands on bands_threads() threads, or once over the whole
  * range when that is 0. Bands cover the range exactly, in no defined order; fn must write only its rows. */
