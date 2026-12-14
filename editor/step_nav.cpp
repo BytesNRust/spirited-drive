@@ -87,6 +87,7 @@ void steps_of(const App *a, Steps *out)
         out->add("Scenery", 1, 1, { PANEL_KIT, PANEL_SCENERY });
         out->add("Look", 3, 0, { PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_KIT_SKY });
         out->add("Light", 1, 0, { PANEL_LIGHT });
+        out->add("Gameplay", 1, 0, { PANEL_GAMEPLAY });
     } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') {
         out->kind = "light";
         out->add("Card", 1, 0, { PANEL_TWEAK });

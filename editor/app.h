@@ -738,6 +738,10 @@ int app_new_track_kit(App *a, const char *from, const char *name, const char *id
 /* the kit at `dir` as the project of `a`, which has nothing open */
 int app_kit_into(App *a, const char *dir);
 
+/* One key of the open whole track's mod.ini set (an empty value leaves it out), when the game takes the card with it: written at once, a->kit_info follows.
+ * 0 with why and the card as it was. */
+int app_kit_card_set(App *a, const char *key, const char *value, char *why, size_t why_cap);
+
 /* An imported track (aw6_import.h): opened to look at, built, driven and installed; its road is not edited. */
 int app_import_into(App *a, const char *dir);
 int app_import_build(App *a);

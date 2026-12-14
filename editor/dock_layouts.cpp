@@ -162,6 +162,7 @@ void kit_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow(PANEL_KIT_SKY, top);
     ImGui::DockBuilderDockWindow(PANEL_TRACK_MASKS, top);
     ImGui::DockBuilderDockWindow(PANEL_LIGHT, top);
+    ImGui::DockBuilderDockWindow(PANEL_GAMEPLAY, top);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, below);
     ImGui::DockBuilderDockWindow(PANEL_LOG, below);
     ImGui::DockBuilderFinish(dock);

@@ -4,6 +4,8 @@
 
 #include "formats/mod_ini.h"
 #include "formats/png.h"
+#include "formats/track_piece.h"
+#include "formats/validate.h"
 #include "kit_art.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
@@ -67,6 +69,31 @@ int app_kit_into(App *a, const char *dir)
     app_keep_built_zip(a, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "opened: a whole track; Drive builds it first");
     return 1;
+}
+
+int app_kit_card_set(App *a, const char *key, const char *value, char *why, size_t why_cap)
+{
+    char path[APP_PATH], text[MOD_INI_MAX_SIZE + 1];
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    size_t size = 0, len = 0;
+    uint8_t *card = snprintf(path, sizeof path, "%s/mod.ini", a->dir) < (int)sizeof path ? fsio_read_file(path, &size, &err) : NULL;
+    if (card == NULL) return snprintf(why, why_cap, "mod.ini: cannot read it"), 0;
+    int ok = mod_ini_set((const char *)card, size, key, value, text, sizeof text, &len, NULL, why, why_cap);
+    free(card);
+    ModInfo info;
+    if (ok) ok = mod_ini_parse((const uint8_t *)text, len, &info, why, why_cap);
+    if (ok) {   /* the game's own rules for a track's card */
+        TrackPieceSpec spec;
+        Report r;
+        report_init(&r);
+        ok = track_piece_spec(&info, &spec, &r);
+        if (!ok) snprintf(why, why_cap, "%s", r.count > 0 ? r.item[0].item : "the game refuses the card");
+        report_free(&r);
+    }
+    if (ok && !fsio_write_atomic(path, (const uint8_t *)text, len, &err)) ok = 0, snprintf(why, why_cap, "mod.ini: %s", err.message);
+    if (ok) a->kit_info = info;
+    return ok;
 }
 
 int app_import_into(App *a, const char *dir)
