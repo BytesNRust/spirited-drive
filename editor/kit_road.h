@@ -1,0 +1,42 @@
+/* Edits of a whole track's road along a stretch of nodes (a track kit, formats/track_kit_paths.h): they are written into the stage's road tables
+ * (stage<n>/road/nodes.tsv), so the build, Drive and the zip take them with no step of their own. Only the edited bytes of the TRI change. Undo and Redo keep
+ * the table's text as it was and as it became. Pure C. */
+#ifndef TNFS_EDITOR_KIT_ROAD_H
+#define TNFS_EDITOR_KIT_ROAD_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum { KIT_ROAD_LEFT_WALL, KIT_ROAD_RIGHT_WALL, KIT_ROAD_LEFT_SHOULDER, KIT_ROAD_RIGHT_SHOULDER, KIT_ROAD_FIELDS } KitRoadField;
+
+#define KIT_ROAD_UNIT 0.125   /* metres in one step of a wall's or a shoulder's distance from the centre */
+
+enum { KIT_ROAD_STEPS = 64 };   /* the edits kept to take back */
+
+typedef struct {
+    char *path;
+    uint8_t *before, *after;
+    size_t before_size, after_size;
+} KitRoadStep;
+
+typedef struct {
+    KitRoadStep step[KIT_ROAD_STEPS];
+    int count, at;   /* the steps kept, and how many of them are done (the rest wait for Redo) */
+} KitRoadHistory;
+
+/* Sets `field` of nodes first..last of stage `stage` to `value` (0..255). 1 done (a value they all have already makes no step), 0 with `why`. */
+int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap);
+int kit_road_can(const KitRoadHistory *history, int redo);
+/* Takes the last edit back (redo: makes it again). 0 with `why` when there is none, or the table was changed outside since. */
+int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap);
+void kit_road_history_free(KitRoadHistory *history);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

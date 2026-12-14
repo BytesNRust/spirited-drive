@@ -55,7 +55,9 @@ enum {
     TRI_HEADER_SIZE = 0x1621C,   /* bytes 0043e4e0 reads before the SJBO chunk */
     TRI_SEGMENT_SIZE = 288,
     TRI_DESCRIPTOR_SIZE = 16,
-    TRI_SCENERY_SIZE = 16
+    TRI_SCENERY_SIZE = 16,
+    TRI_NODES_OFFSET = 0x98C,    /* the node records in the file, TRI_NODE_SIZE bytes each */
+    TRI_NODE_SIZE = 36
 };
 
 typedef enum {

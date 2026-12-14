@@ -57,6 +57,10 @@ int app_kit_into(App *a, const char *dir)
     if (!read_card(a, dir)) return 0;
     snprintf(a->dir, sizeof a->dir, "%s", dir);
     a->kind = APP_KIND_KIT;
+    free(a->kit_plan);
+    a->kit_plan = NULL;
+    if (a->kit_road != NULL) kit_road_history_free(a->kit_road);
+    a->kit_from = a->kit_to = 0;
     app_keep_built_zip(a, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "opened: a whole track; Drive builds it first");
     return 1;
@@ -124,6 +128,40 @@ static int stage_masks(App *a)
     return 1;
 }
 
+/* the plan on show read again, the view as it was */
+static void plan_reread(App *a)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan != NULL && a->kit_plan->nodes > 0) kit_plan_load(a->dir, a->kit_plan->stage, a->kit_plan, why, sizeof why);
+}
+
+int app_kit_road_set(App *a, KitRoadField field, int value)
+{
+    static const char *const NAME[KIT_ROAD_FIELDS] = { "left wall", "right wall", "left shoulder", "right shoulder" };
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    if (!kit_road_set(a->dir, a->kit_plan->stage, field, a->kit_from, a->kit_to, value, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "nodes %d to %d: %s %.3f m; a changed road starts its records anew", a->kit_from, a->kit_to, NAME[field], value * KIT_ROAD_UNIT);
+    plan_reread(a);
+    return 1;
+}
+
+int app_kit_road_step(App *a, int redo)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_road == NULL || !kit_road_step(a->kit_road, redo, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why[0] != '\0' ? why : "nothing to take back");
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, redo ? "redone" : "undone");
+    plan_reread(a);
+    return 1;
+}
+
 int app_kit_build(App *a)
 {
     ExchangeError err = { { 0 } };
@@ -132,10 +170,7 @@ int app_kit_build(App *a)
         snprintf(a->status, sizeof a->status, "build refused: %s", err.message);
         return 0;
     }
-    if (a->kit_plan != NULL && a->kit_plan->nodes > 0) {   /* the road's tables may have been changed outside: read again, the view as it was */
-        char why[APP_MSG] = "";
-        kit_plan_load(a->dir, a->kit_plan->stage, a->kit_plan, why, sizeof why);
-    }
+    plan_reread(a);   /* the road's tables may have been changed outside */
     if (!read_card(a, a->dir)) return 0;   /* the card the build took, should it have been edited outside since the open */
     snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);

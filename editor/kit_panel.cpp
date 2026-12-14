@@ -81,22 +81,10 @@ void import_card(App *a)
     ui_probe("import_card");
 }
 
-const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255);
+const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255), PLAN_EDITED = IM_COL32(230, 150, 50, 255),
+            PLAN_PICKED = IM_COL32(80, 170, 255, 255);
 
 // the view that shows the whole stage, with a margin
-void fit_plan(View *v, const KitPlan &p, int width, int height)
-{
-    double x0 = p.centre[0].x, x1 = x0, z0 = p.centre[0].z, z1 = z0;
-    for (int i = 0; i < p.nodes; ++i) {
-        for (const KitPlanPoint &q : { p.left[i], p.right[i] }) {
-            x0 = std::min(x0, q.x), x1 = std::max(x1, q.x), z0 = std::min(z0, q.z), z1 = std::max(z1, q.z);
-        }
-    }
-    v->cx = (x0 + x1) / 2, v->cz = (z0 + z1) / 2;
-    v->scale = std::min((width - 2 * VIEW_MARGIN) / std::max(x1 - x0, (double)VIEW_MIN_SPAN), (height - 2 * VIEW_MARGIN) / std::max(z1 - z0, (double)VIEW_MIN_SPAN));
-    v->scale = std::min(std::max(v->scale, (double)VIEW_SCALE_MIN), (double)VIEW_SCALE_MAX);
-}
-
 void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitPlanPoint *points, int count, bool closed, ImU32 colour, float width)
 {
     static ImVec2 screen[TRI_NODE_CAPACITY];
@@ -106,6 +94,60 @@ void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitP
         screen[i] = ImVec2(origin.x + (float)x, origin.y + (float)y);
     }
     list->AddPolyline(screen, count, colour, closed ? ImDrawFlags_Closed : ImDrawFlags_None, width);
+}
+
+// the picked stretch of the road: its node numbers, and the walls and shoulders typed for all of it (shown: those of its first node)
+void stretch_rows(App *a, const KitPlan &p)
+{
+    static const char *const LABEL[KIT_ROAD_FIELDS] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)" };
+    static const char *const PROBE[KIT_ROAD_FIELDS] = { "kit_road_left_wall", "kit_road_right_wall", "kit_road_left_shoulder", "kit_road_right_shoulder" };
+    const float width = ImGui::GetFontSize() * 5;
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputInt("From node", &a->kit_from, 0, 0);
+    ui_probe("kit_road_from");
+    if (ImGui::IsItemDeactivatedAfterEdit()) a->kit_to = std::max(a->kit_to, a->kit_from);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputInt("to", &a->kit_to, 0, 0);
+    ui_probe("kit_road_to");
+    ImGui::SameLine();
+    help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. What is typed below goes to every node of the stretch. A changed road "
+                "starts the track's records anew.");
+    a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
+    a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
+    for (int f = 0; f < KIT_ROAD_FIELDS; ++f) {
+        static float typed[KIT_ROAD_FIELDS];
+        static ImGuiID editing;
+        ImGui::PushID(f);
+        float now = (float)(p.field[f][a->kit_from] * KIT_ROAD_UNIT);
+        if (editing == ImGui::GetID("##v")) now = typed[f];
+        if (f % 2 == 1) ImGui::SameLine();
+        ImGui::SetNextItemWidth(width);
+        ImGui::InputFloat("##v", &now, 0, 0, "%.3f");
+        ui_probe(PROBE[f]);
+        if (ImGui::IsItemActive()) editing = ImGui::GetID("##v"), typed[f] = now;
+        if (ImGui::IsItemDeactivatedAfterEdit()) app_kit_road_set(a, (KitRoadField)f, (int)std::lround(std::min(std::max((double)now, 0.0), 255 * KIT_ROAD_UNIT) / KIT_ROAD_UNIT));
+        if (ImGui::IsItemDeactivated()) editing = 0;
+        ImGui::SameLine();
+        ImGui::TextUnformatted(LABEL[f]);
+        ImGui::PopID();
+    }
+}
+
+// a click in the plan picks the nearest node within reach; with Shift the pick grows to it
+void pick_node(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImVec2 mouse, bool grow)
+{
+    int best = -1;
+    double reach = 12.0 * 12.0;
+    for (int i = 0; i < p.nodes; ++i) {
+        double x, y;
+        view_to_screen(&v, p.centre[i].x, p.centre[i].z, &x, &y);
+        const double dx = origin.x + x - mouse.x, dy = origin.y + y - mouse.y, d = dx * dx + dy * dy;
+        if (d <= reach) best = i, reach = d;
+    }
+    if (best < 0) return;
+    if (grow) a->kit_from = std::min(a->kit_from, best), a->kit_to = std::max(a->kit_to, best);
+    else a->kit_from = a->kit_to = best;
 }
 
 // the stage's road from its nodes, the terrain's outline and the scenery: read only, drag to move, wheel to zoom
@@ -126,18 +168,20 @@ void plan_view(App *a)
         ImGui::TextDisabled("The road of this stage cannot be shown: the status bar says why.");
         return;
     }
+    stretch_rows(a, *p);
     const ImVec2 size = ImGui::GetContentRegionAvail(), origin = ImGui::GetCursorScreenPos();
     if (size.x < 1 || size.y < 1) return;
     View &v = a->kit_view;
     ImGui::InvisibleButton("kit_plan", size);
     ui_probe("kit_plan");
     v.width = (int)size.x, v.height = (int)size.y;
-    if (v.scale <= 0) fit_plan(&v, *p, v.width, v.height);
+    if (v.scale <= 0) kit_plan_fit(p, &v, v.width, v.height);
     const ImGuiIO &io = ImGui::GetIO();
     if (ImGui::IsItemActive()) v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale;
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
-        v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)VIEW_SCALE_MIN), (double)VIEW_SCALE_MAX);
+        v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
+    if (ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     ImDrawList *list = ImGui::GetWindowDrawList();
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
     list->PushClipRect(origin, end, true);
@@ -152,8 +196,19 @@ void plan_view(App *a)
     plan_line(list, v, origin, p->left, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->right, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->centre, p->nodes, p->circuit != 0, PLAN_ROAD, 2);
+    for (int i = 0; i < p->nodes; ++i) {   // the edited stretches, then the picked one over them
+        const bool picked = i >= a->kit_from && i <= a->kit_to;
+        if (!picked && !p->changed[i]) continue;
+        double x0, y0, x1, y1;
+        const int next = i + 1 < p->nodes ? i + 1 : (p->circuit ? 0 : i);
+        view_to_screen(&v, p->centre[i].x, p->centre[i].z, &x0, &y0);
+        view_to_screen(&v, p->centre[next].x, p->centre[next].z, &x1, &y1);
+        const ImVec2 from(origin.x + (float)x0, origin.y + (float)y0), to(origin.x + (float)x1, origin.y + (float)y1);
+        list->AddLine(from, to, picked ? PLAN_PICKED : PLAN_EDITED, picked ? 5.0f : 3.0f);
+        if (picked && a->kit_from == a->kit_to) list->AddCircle(from, 6, PLAN_PICKED, 0, 2);
+    }
     char text[96];
-    std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Read only.", p->nodes, p->marks);
+    std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.", p->nodes, p->marks);
     list->AddText(ImVec2(origin.x + 8, origin.y + 8), PLAN_EDGE, text);
     list->PopClipRect();
 }

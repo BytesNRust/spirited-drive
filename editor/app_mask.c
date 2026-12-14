@@ -206,18 +206,21 @@ static void drop_stale_redo(App *a, unsigned long undoing)
 
 int app_can_undo(const App *a)
 {
+    if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 0);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_undo(&a->track_undo, &a->project, &a->trace);
     return card_undo(a) != 0 || handling_undo(a) != 0 || a->model_import_seq != 0;
 }
 
 int app_can_redo(const App *a)
 {
+    if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 1);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_redo(&a->track_undo);
     return card_redo(a) != 0 || handling_redo(a) != 0;
 }
 
 int app_undo(App *a)
 {
+    if (a->kind == APP_KIND_KIT) return app_kit_road_step(a, 0);
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 0);
     const unsigned long card = card_undo(a), handling = handling_undo(a), newest = card > handling ? card : handling;
     drop_stale_redo(a, a->model_import_seq > newest ? a->model_import_seq : newest);
@@ -227,6 +230,7 @@ int app_undo(App *a)
 
 int app_redo(App *a)
 {
+    if (a->kind == APP_KIND_KIT) return app_kit_road_step(a, 1);
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 1);
     const unsigned long card = card_redo(a), handling = handling_redo(a);
     if (handling != 0 && (card == 0 || handling < card)) return car_handling_redo(a->handling);

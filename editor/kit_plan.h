@@ -4,6 +4,8 @@
 #define TNFS_EDITOR_KIT_PLAN_H
 
 #include "formats/tri.h"
+#include "kit_road.h"
+#include "view.h"
 
 #include <stddef.h>
 
@@ -23,11 +25,18 @@ typedef struct {
     KitPlanPoint centre[TRI_NODE_CAPACITY];
     KitPlanPoint left[TRI_NODE_CAPACITY], right[TRI_NODE_CAPACITY];   /* the terrain rows' outermost points */
     KitPlanPoint mark[TRI_SCENERY_MAX];                              /* the scenery objects */
+    uint8_t field[KIT_ROAD_FIELDS][TRI_NODE_CAPACITY];               /* the walls and shoulders as the road's bytes (kit_road.h) */
+    uint8_t changed[TRI_NODE_CAPACITY];                              /* 1: one of them is not the base's */
 } KitPlan;
 
 /* Stage `stage` of the kit at `kit` into `out`. 0 with `why`, and `out` empty, when it does not build. */
 int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t cap);
 void kit_plan_free(KitPlan *plan);
+
+#define KIT_PLAN_SCALE_MIN 0.005   /* pixels a metre: a stage of the CD is over 11 km, far past what the editor's own tracks need (VIEW_SCALE_MIN) */
+
+/* `v` over the whole plan in a window of width x height pixels */
+void kit_plan_fit(const KitPlan *plan, View *v, int width, int height);
 
 #ifdef __cplusplus
 }

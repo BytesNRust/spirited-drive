@@ -7,8 +7,8 @@
 #include <string.h>
 
 enum {
-    NODES_OFFSET = 0x98C,
-    NODE_SIZE = 36,
+    NODES_OFFSET = TRI_NODES_OFFSET,
+    NODE_SIZE = TRI_NODE_SIZE,
     BRIGHTNESS_OFFSET = 0x15B0C,
     BRIGHTNESS_SIZE = 3
 };
