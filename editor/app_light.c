@@ -291,6 +291,9 @@ static unsigned game_node(const LightUi *ui, unsigned *built)
     return ui->stages > 1 ? kit_reshape_built_node(&ui->road, node, ui->session.file.nodes, built) : node;
 }
 
+/* the cuts and repeats that number the road the game runs, NULL for a track that is not a whole one */
+static const RoadReshapeList *built_road(const LightUi *ui) { return ui->stages > 1 ? &ui->road : NULL; }
+
 /* read when a drive or a photo starts, so that a cut made since the stage was opened counts */
 static void road_reread(App *a)
 {
@@ -331,9 +334,9 @@ int app_light_drive(App *a)
     snprintf(ui->drive.masks, sizeof ui->drive.masks, "%s", ui->photo.masks);
     snprintf(ui->drive.window, sizeof ui->drive.window, "%s", a->drive_window);
     size_t size = 0;
-    char *text = light_track_session_drive_text(&ui->session, &size);
-    if (text == NULL) return set_error(a, "out of memory"), 0;
     road_reread(a);
+    char *text = kit_reshape_built_text(built_road(ui), light_track_session_drive_text(&ui->session, &size), &size);
+    if (text == NULL) return set_error(a, "out of memory"), 0;
     const int ok = light_drive_start(&ui->drive, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), drive_node(a), ui->weather, text, size, why, sizeof why);
     free(text);
     if (!ok) return set_error(a, why), 0;
@@ -346,6 +349,10 @@ int app_light_drive(App *a)
     else
         snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u: the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
                  light_ui_time_name(ui->time), drive_node(a));
+    if (built_road(ui) != NULL && ui->road.splice_count > 0) {   /* the game cannot know the tables' numbers */
+        const size_t len = strlen(a->status);
+        snprintf(a->status + len, sizeof a->status - len, "; on a cut or lengthened road the copied line has the built road's nodes");
+    }
     return 1;
 }
 
@@ -378,7 +385,7 @@ static void drive_follow(App *a, double now)
     if (now - ui->drive_wrote < LIGHT_UI_DRIVE_WRITE) return;   // the edit stays due: the next frames after the pause write it
     ui->drive_wrote = now;
     size_t size = 0;
-    char *text = light_track_session_drive_text(&ui->session, &size);
+    char *text = kit_reshape_built_text(built_road(ui), light_track_session_drive_text(&ui->session, &size), &size);
     char why[LIGHT_DRIVE_WHY];
     if (text == NULL || !light_drive_update(&ui->drive, text, size, why, sizeof why)) set_error(a, text == NULL ? "out of memory" : why);
     else ui->drive_serial = ui->edit_serial;   // only a copy written has the edit: a failed write stays due for the next frames after the pause
@@ -402,7 +409,8 @@ int app_light_photo(App *a)
         return 0;
     }
     size_t size = 0;
-    char *text = light_track_session_text(&ui->session, &size);
+    road_reread(a);
+    char *text = kit_reshape_built_text(built_road(ui), light_track_session_text(&ui->session, &size), &size);
     if (text == NULL) {
         set_error(a, "out of memory");
         return 0;
@@ -410,7 +418,6 @@ int app_light_photo(App *a)
     char why[LIGHT_PHOTO_WHY];
     set_masks(a);   /* an original track: the masks of its folder go in front of the game's */
     ui->photo.nodes = ui->session.nodes;   /* the made rows of the Rows grid come back with the photo */
-    road_reread(a);
     unsigned built = 0;
     const int ok = light_photo_start(&ui->photo, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), game_node(ui, &built), ui->view, ui->hud, light_photo_view_ticks(ui->view), text, size,
                                      why, sizeof why);
@@ -452,6 +459,7 @@ int app_light_poll(App *a, double now)
     const int waiting = ui->photo.state == LIGHT_PHOTO_RUNNING || ui->edit_serial != ui->photo_serial || now - ui->edit_at < LIGHT_UI_SETTLE;
     set_masks(a);
     unsigned built = 0;
+    ui->compare.road = built_road(ui);
     return light_compare_poll(&ui->compare, &ui->session, ui->edit_serial, light_ui_time_letter(ui->time), (int)game_node(ui, &built), ui->view, ui->hud, a->game, a->export_src.cd, waiting);
 }
 

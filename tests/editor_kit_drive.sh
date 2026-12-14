@@ -21,6 +21,9 @@ for a in "\$@"; do [ "\$prev" = --user ] && u=\$a; prev=\$a; done
 TNFS_PREF_DIR="$work/pref" SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 \\
     TNFS_INPUT_SCRIPT=0:WAIT:mark:race_keys:90,0:WAIT:mark:never:1 "$tnfs" "\$@" >"$work/game.out" 2>&1
 cp "\$u/logs/spirited-drive.log" "$work/game.log"
+m=; prev=
+for a in "\$@"; do [ "\$prev" = --mods ] && m=\$a; prev=\$a; done
+cp "\$m"/track_light/*.txt "$work/light.seen"
 echo "stand-in: raced"
 exec sleep 300
 EOF
@@ -44,6 +47,10 @@ whole=$(node_of)
 printf 'first\tat\tlast\tdx\tdz\ncut\t100\t200\n' > "$kit/stage2/reshape.tsv"
 drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.5,sun:90,45,60," || fail "Drive with a cut: $(tail -15 "$work/log")"
 [ "$(node_of)" = "$((whole - 200))" ] || fail "node $whole behind a cut of 200 nodes is $((whole - 200)), the car was put at $(node_of)"
+
+# the light goes to the game numbered as the built road: a ranged line behind the cut arrives 200 nodes earlier (the panel's file keeps the tables' numbers)
+drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.5,light-bright:150," || fail "Drive with a ranged line: $(tail -15 "$work/log")"
+grep -q "^  brightness $((whole - 200)) $((whole - 150)) 150$" "$work/light.seen" || fail "a brightness at node $whole arrived as: $(grep brightness "$work/light.seen")"
 
 [ "$failures" -eq 0 ] && echo "editor_kit_drive: ok"
 exit "$failures"
