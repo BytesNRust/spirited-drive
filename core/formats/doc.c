@@ -32,6 +32,7 @@ struct DocNode {
     int container;
     Layout layout;
     int patch_size_word;
+    uint32_t size_short;   /* bytes the size word stops short of the length (some of the CD's banks: 1); kept when the length changes */
     uint8_t *head;
     size_t head_size;
     uint32_t count;
@@ -130,7 +131,9 @@ static DocResult parse_container(const uint8_t *data, size_t size, const Layout 
     }
     if (r == DOC_OK) {
         memcpy(n->head, data, n->head_size);
-        n->patch_size_word = layout->has_size_word && size >= SHPI_SIZE_AT + 4 && le_u32(data + SHPI_SIZE_AT) == size;
+        const uint32_t word = layout->has_size_word && size >= SHPI_SIZE_AT + 4 ? le_u32(data + SHPI_SIZE_AT) : 0;
+        n->patch_size_word = layout->has_size_word && word == size;
+        if (word > 0 && word < size && size - word < 4) n->size_short = (uint32_t)(size - word);
         for (uint32_t i = 0; i < count; ++i) {
             n->entry_block[i] = -1;
             if (offsets[i] == 0) continue;
@@ -257,7 +260,7 @@ DocResult doc_write(const DocNode *node, uint8_t *dst, size_t cap, size_t *writt
             put_u32(dst + node->layout.table_at + (size_t)i * node->layout.stride + node->layout.offset_at,
                     (uint32_t)start[node->entry_block[i]]);
         }
-        if (node->patch_size_word) put_u32(dst + SHPI_SIZE_AT, (uint32_t)total);
+        if (node->patch_size_word || node->size_short > 0) put_u32(dst + SHPI_SIZE_AT, (uint32_t)total - node->size_short);
         *written = total;
     }
     free(start);
