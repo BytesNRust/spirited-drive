@@ -99,8 +99,24 @@ static void view(void)
     CHECK_EQ_INT((int)light_band_step(0.01, 40), 1000);
 }
 
+// a brush of a few nodes on the whole of a long track is under a pixel wide: its frame is widened to be seen, inside the band
+static void test_footprint_frame(void)
+{
+    double a, b;
+    light_band_frame(100.0, 140.0, 5.0, 0.0, 383.0, &a, &b);
+    CHECK_EQ_INT((int)a, 100); CHECK_EQ_INT((int)b, 140);
+    light_band_frame(200.0, 200.5, 5.0, 0.0, 383.0, &a, &b);
+    CHECK_EQ_INT((int)(b - a + 0.5), 5);
+    CHECK_EQ_INT((int)(a + 0.5 * (b - a)), 200);
+    light_band_frame(-8.0, 0.2, 5.0, 0.0, 383.0, &a, &b);
+    CHECK_EQ_INT((int)a, 0); CHECK_EQ_INT((int)b, 5);
+    light_band_frame(382.8, 390.0, 5.0, 0.0, 383.0, &a, &b);
+    CHECK_EQ_INT((int)a, 378); CHECK_EQ_INT((int)b, 383);
+}
+
 int main(void)
 {
+    test_footprint_frame();
     cells();
     view();
     return TEST_REPORT();

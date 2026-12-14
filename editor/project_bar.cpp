@@ -87,9 +87,9 @@ void project_bar_draw(App *a)
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking;
     if (ImGui::BeginViewportSideBar("##project_bar", ImGui::GetMainViewport(), ImGuiDir_Up, ImGui::GetFrameHeight(), flags)) {
         if (ImGui::BeginMenuBar()) {
-            const bool no_undo = a->kind == APP_KIND_LIGHT;   // the Track light window's changes are not steps to take back: Save writes them
-            const char *undo_why = no_undo ? "This project has no undo" : "Nothing to undo";
-            const char *redo_why = no_undo ? "This project has no undo" : "Nothing to redo";
+            const bool light = a->kind == APP_KIND_LIGHT;   // the Track light window takes back brush strokes only, and has no redo
+            const char *undo_why = light ? "Nothing to undo: only the strokes of the brush on the light band are undone" : "Nothing to undo";
+            const char *redo_why = light ? "The brush has no redo" : "Nothing to redo";
             ImGui::BeginDisabled(!app_can_undo(a));
             if (ImGui::SmallButton("Undo")) app_undo(a);
             ui_probe("undo");

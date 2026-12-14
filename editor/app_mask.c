@@ -208,6 +208,7 @@ int app_can_undo(const App *a)
 {
     if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 0);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_undo(&a->track_undo, &a->project, &a->trace);
+    if (a->kind == APP_KIND_LIGHT) return a->light.open && a->light.session.undo.count > 0;
     return card_undo(a) != 0 || handling_undo(a) != 0 || a->model_import_seq != 0;
 }
 
@@ -215,6 +216,7 @@ int app_can_redo(const App *a)
 {
     if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 1);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_redo(&a->track_undo);
+    if (a->kind == APP_KIND_LIGHT) return 0;   /* the brush has no redo */
     return card_redo(a) != 0 || handling_redo(a) != 0;
 }
 
@@ -222,6 +224,7 @@ int app_undo(App *a)
 {
     if (a->kind == APP_KIND_KIT) return app_kit_road_step(a, 0);
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 0);
+    if (a->kind == APP_KIND_LIGHT) return app_light_undo(a);
     const unsigned long card = card_undo(a), handling = handling_undo(a), newest = card > handling ? card : handling;
     drop_stale_redo(a, a->model_import_seq > newest ? a->model_import_seq : newest);
     if (a->model_import_seq > card && a->model_import_seq > handling) return app_model_import_undo(a);   /* an imported model, newer than the last change of the card and the handling */

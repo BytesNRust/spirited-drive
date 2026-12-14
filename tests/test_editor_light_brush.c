@@ -164,8 +164,92 @@ static void paint_lines_written(void)
     light_track_free(&f);
 }
 
+static void footprint_is_what_a_dab_reaches(void)
+{
+    const LightBrush b = { LIGHT_BRUSH_LIGHTEN, 40, 0, 2, 1, 1 };
+    unsigned n0, n1;
+    int r0, r1;
+    light_brush_footprint(&b, 10, ROW_C, NODES, &n0, &n1, &r0, &r1);
+    CHECK(n0 == 8 && n1 == 12 && r0 == ROW_C - 1 && r1 == ROW_C + 1);
+    light_brush_footprint(&b, 1, 0, NODES, &n0, &n1, &r0, &r1);   /* clipped at the road's start and the first row */
+    CHECK(n0 == 0 && n1 == 3 && r0 == 0 && r1 == 1);
+    light_brush_footprint(&b, NODES - 1, LT_POINTS - 1, NODES, &n0, &n1, &r0, &r1);
+    CHECK(n0 == NODES - 3 && n1 == NODES - 1 && r0 == LT_POINTS - 2 && r1 == LT_POINTS - 1);
+}
+
+static char *bytes_of(const LightTrack *f)
+{
+    size_t n = 0;
+    return light_track_format(f, &n);
+}
+
+/* a whole stroke from `node0` to `node1` along the row C, written to the file and kept for undo, as the panel does it */
+static void stroke(LightTrack *f, LightUndo *u, const LightBrush *b, unsigned node0, unsigned node1)
+{
+    size_t size = 0;
+    char *before = light_track_format(f, &size);
+    LightStroke s;
+    CHECK(before != NULL && light_stroke_begin(&s, b, f, LT_TIME_B, made, NODES));
+    unsigned lo, hi;
+    for (unsigned n = node0; n <= node1; n++) {
+        if (!light_stroke_to(&s, n, ROW_C, &lo, &hi)) continue;
+        for (unsigned k = lo; k <= hi; k++) {
+            LightTrackPaint v = { k, { 0 } };
+            char why[LT_WHY];
+            light_stroke_offsets(&s, k, v.value);
+            CHECK(light_track_set_paint(f, LT_TIME_B, &v, 1, why, sizeof why));
+        }
+    }
+    light_undo_push(u, &s, LT_TIME_B, before, size, f);
+    light_stroke_end(&s);
+}
+
+static void undo_gives_the_file_back(void)
+{
+    LightTrack f;
+    parse(&f, "track CY1\ntime B\n  paint 5 0 0 0 0 0 0 0 0 30 0 0   # by hand\n  paint 6 9 0 0 0 0 0 0 0 0 0 0\n");
+    memset(made, 90, sizeof made);
+    char *const start = bytes_of(&f);
+    LightUndo u;
+    memset(&u, 0, sizeof u);
+    const LightBrush erase = { LIGHT_BRUSH_ERASE, 0, 0, 0, 5, 0 }, up = { LIGHT_BRUSH_LIGHTEN, 40, 0, 0, 0, 0 };
+    stroke(&f, &u, &erase, 20, 21);   /* nothing to erase there */
+    CHECK_EQ_INT(u.count, 0);
+    stroke(&f, &u, &erase, 5, 6);
+    char *const erased = bytes_of(&f);
+    stroke(&f, &u, &up, 10, 12);
+    CHECK_EQ_INT(u.count, 2);
+    char why[LT_WHY];
+    CHECK(light_undo_pop(&u, &f, why, sizeof why));   /* the newest first */
+    char *now = bytes_of(&f);
+    CHECK(strcmp(now, erased) == 0);
+    free(now);
+    CHECK(light_undo_pop(&u, &f, why, sizeof why));
+    now = bytes_of(&f);
+    CHECK(strcmp(now, start) == 0);   /* the comment and the order of the lines too */
+    free(now);
+    CHECK(!light_undo_pop(&u, &f, why, sizeof why));
+
+    /* a line edited after the stroke stays */
+    stroke(&f, &u, &up, 10, 12);
+    const LightTrackBrightness other = { 0, 3, 50, LT_ALL_POINTS };
+    CHECK(light_track_set_brightness(&f, LT_TIME_B, -1, &other, why, sizeof why));
+    CHECK(light_undo_pop(&u, &f, why, sizeof why));
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_BRIGHTNESS), 1);
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_PAINT), 2);
+
+    for (int i = 0; i < LIGHT_UNDO_MAX + 3; i++) stroke(&f, &u, i % 2 == 0 ? &up : &erase, 30, 30);   /* each changes the node */
+    CHECK_EQ_INT(u.count, LIGHT_UNDO_MAX);   /* the oldest go */
+    light_undo_clear(&u);
+    CHECK_EQ_INT(u.count, 0);
+    free(start), free(erased);
+    light_track_free(&f);
+}
+
 int main(void)
 {
+    footprint_is_what_a_dab_reaches();
+    undo_gives_the_file_back();
     flatten_one_column();
     flatten_counts_what_is_under();
     lighten_and_darken();

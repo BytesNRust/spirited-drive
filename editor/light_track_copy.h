@@ -20,12 +20,12 @@ enum {
 
 typedef struct {
     int action;     /* LT_COPY_* */
-    int clash;      /* LT_COPY_CLASH: the index of that line among the kind's lines of the time */
+    int clash;      /* LT_COPY_CLASH: the index of that line among the kind's lines of the time (LT_PAINT: how many nodes are painted differently) */
     int overlaps;   /* LT_COPY_ADD: the lines of that time (other keys) the new one shares nodes with, and points for a brightness: the file's order will matter for them */
 } LightTrackCopyTime;
 
 typedef struct {
-    int kind;        /* LT_BRIGHTNESS, LT_TONE, LT_LAMP or LT_ROWS */
+    int kind;        /* LT_BRIGHTNESS, LT_TONE, LT_LAMP, LT_ROWS or LT_PAINT */
     int from_time;   /* the source line's time and its index among the kind's lines there */
     int index;
     LightTrackCopyTime to[LT_TIMES];
@@ -34,7 +34,8 @@ typedef struct {
 typedef struct { int added, replaced, same, skipped; } LightTrackCopyResult;
 
 /* The plan for copying the `index`-th `kind` line of `from_time` to the times in `times` (bit t; the source's own time is left out). 1, or 0 with `why` (no such line, a bad kind).
- * Reads only: the file is not changed. */
+ * Reads only: the file is not changed. LT_PAINT is all the paint lines of `from_time` (`index` unused): a time CLASHes when a node of theirs is painted differently, and only the source's nodes are ever
+ * written (skipping leaves the differing ones, adds the rest). */
 int light_track_copy_plan(const LightTrack *f, int kind, int from_time, int index, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap);
 
 /* Does the plan: ADD adds the line (in its place by node), CLASH replaces the line when `replace` is 1 and leaves it when 0, SAME does nothing. All or nothing: when the game's rules would

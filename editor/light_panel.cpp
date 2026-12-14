@@ -262,5 +262,7 @@ void light_photo_panel(App *a, ImTextureID photo)
 
 void light_shortcuts(App *a)
 {
-    if (command_key(ImGui::GetIO().WantTextInput) == COMMAND_SAVE) app_save(a);
+    const int command = command_key(ImGui::GetIO().WantTextInput);
+    if (command == COMMAND_SAVE) app_save(a);
+    else if (command == COMMAND_UNDO && app_can_undo(a)) app_undo(a);
 }

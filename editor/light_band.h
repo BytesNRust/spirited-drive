@@ -32,6 +32,8 @@ void light_band_pan(LightBandView *v, double dx, unsigned nodes, double width);
 void light_band_fit(LightBandView *v, unsigned nodes, double width);
 /* the node drawn `at` pixels from the left edge */
 unsigned light_band_node_at(const LightBandView *v, double at, unsigned nodes);
+/* the frame over pixels `left`..`right`, widened about its middle to `min` so that it is seen, and kept within `lo`..`hi` */
+void light_band_frame(double left, double right, double min, double lo, double hi, double *a, double *b);
 /* the nodes between two numbers of the ruler: 1, 5, 10, 50, 100, 500 or 1000, the first that leaves `room` pixels between them */
 unsigned light_band_step(double px, double room);
 

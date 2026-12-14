@@ -633,6 +633,8 @@ void app_light_touch(App *a);
 int app_light_copy(App *a, int kind, int index, unsigned times, int mode);
 /* The window's answer to a waiting clash: 1 Replace, 2 Skip, 3 Cancel. */
 int app_light_copy_answer(App *a, int answer);
+/* takes back the last brush stroke on the light band; 1 when there was one */
+int app_light_undo(App *a);
 /* Revert and Save of the file (light_session.h); Save says why it refused in light.error and the status. */
 void app_light_revert(App *a);
 int app_light_save(App *a);

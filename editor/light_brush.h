@@ -33,5 +33,28 @@ int light_stroke_to(LightStroke *s, unsigned node, int row, unsigned *lo, unsign
 /* the offsets of a node's 11 points, by point */
 void light_stroke_offsets(const LightStroke *s, unsigned node, int out[LT_POINTS]);
 void light_stroke_end(LightStroke *s);
+/* the nodes and the band's rows a dab at `node` and `row` reaches, inside the road: n0..n1, r0..r1 */
+void light_brush_footprint(const LightBrush *b, unsigned node, int row, unsigned nodes, unsigned *n0, unsigned *n1, int *r0, int *r1);
+
+/* The strokes that can be undone, newest last; past LIGHT_UNDO_MAX the oldest goes. */
+enum { LIGHT_UNDO_MAX = 32 };
+typedef struct {
+    int time, n;              /* the moment painted and its nodes the stroke changed */
+    LightTrackPaint *was;     /* their offsets before it */
+    char *before, *after;     /* the file as text either side of the stroke */
+    size_t before_size;
+} LightUndoStroke;
+typedef struct {
+    LightUndoStroke stroke[LIGHT_UNDO_MAX];
+    int count;
+} LightUndo;
+
+/* Keeps the stroke `s` over `time`, whose lines are already in `file`; `before` is the file as light_track_format gave it when the stroke began, and is the history's from here (freed when the stroke
+ * changed nothing). */
+void light_undo_push(LightUndo *u, const LightStroke *s, int time, char *before, size_t before_size, const LightTrack *file);
+/* Takes the newest stroke out of `file`: the text it had before the stroke, byte for byte, when nothing else changed since, else the stroke's nodes back to their offsets. 1, or 0 with `why`
+ * (nothing to undo). */
+int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap);
+void light_undo_clear(LightUndo *u);
 
 #endif
