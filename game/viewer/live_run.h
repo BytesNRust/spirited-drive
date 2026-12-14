@@ -11,6 +11,6 @@
 void live_run_wanted(const char *shm_name);
 const char *live_run_name(void);
 /* runs until QUIT or stdin's end; 0 when it could not start or the channel broke */
-int live_run(const Track *t, uint8_t *pixels);
+int live_run(Track *t, uint8_t *pixels);
 
 #endif

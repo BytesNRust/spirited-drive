@@ -10,7 +10,7 @@
 
 typedef enum {
     LIVE_CAM = 1,   /* v: x, y, z (16.16 world), yaw, pitch, fov */
-    LIVE_CHASE,     /* v: node, lane offset */
+    LIVE_CHASE,     /* v: node, lane offset (16.16 metres across the road from its middle, right positive) */
     LIVE_TRI,       /* data: the whole TRI */
     LIVE_SETTLE,
     LIVE_LIGHT,     /* data: the track_light text */
