@@ -6,6 +6,7 @@ static int pick_on;
 static const TrackArt *pick_art;
 static int aim_x, aim_y, target_w, target_h;
 static const FshEntry *found;   /* the last texture drawn over the aim this frame, NULL none */
+static ViewPickId found_id;     /* and what of the track it was (view_pick_id_now as it was drawn) */
 static int pointer_x, pointer_y, pointer_w, pointer_h;   /* the mouse on the shown frame (pointer_w 0: none) */
 
 void view_pick_pointer(int x, int y, int width, int height)
@@ -13,11 +14,16 @@ void view_pick_pointer(int x, int y, int width, int height)
     pointer_x = x, pointer_y = y, pointer_w = width > 0 && height > 0 ? width : 0, pointer_h = height;
 }
 
-void view_pick_set(int on) { pick_on = on != 0; }
+void view_pick_set(int on)
+{
+    pick_on = view_pick_id_on = on != 0;
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_NONE, 0, 0, 0 };
+}
 
 void view_pick_frame_start(const View *view, const TrackArt *art, int width, int height)
 {
     found = NULL;
+    found_id = (ViewPickId){ VIEW_PICK_ID_NONE, 0, 0, 0 };
     pick_art = art;
     target_w = width, target_h = height;
     if (pointer_w > 0 && width > 0 && height > 0)
@@ -39,7 +45,7 @@ static int covers(const double sx[4], const double sy[4], double x, double y)
 
 static void note_at(const FshEntry *texture, const double sx[4], const double sy[4])
 {
-    if (covers(sx, sy, aim_x + 0.5, aim_y + 0.5)) found = texture;
+    if (covers(sx, sy, aim_x + 0.5, aim_y + 0.5)) found = texture, found_id = view_pick_id_now;
 }
 
 void view_pick_note(const FshEntry *texture, const int32_t screen[8])
@@ -90,4 +96,9 @@ ViewPickKind view_pick_found(int *slot, int *variant)
             return VIEW_PICK_SCENERY;
         }
     return VIEW_PICK_OTHER;
+}
+
+void view_pick_found_id(ViewPickId *id)
+{
+    *id = pick_on ? found_id : (ViewPickId){ VIEW_PICK_ID_NONE, 0, 0, 0 };
 }

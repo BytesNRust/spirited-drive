@@ -77,6 +77,7 @@ void track_far_draw(const TrackFarOps *ops, const TrackFarInputs *in, int32_t se
                 in->fence.camera[first + p->corner[3]][2] > 0) {
                 const FshEntry *t = ops->texture(ops->ctx, record[2 + track_wall_strip(p->strip)] * VARIANTS + uv->variant + level);
                 track_light_set(&in->fence, first, p->corner);
+                view_pick_id_road(&in->fence, first, p->corner, track_wall_strip(p->strip));
                 if (t != NULL && ops->full_camera != NULL) {
                     const int32_t *const cam[4] = { in->fence.camera[first + p->corner[0]], in->fence.camera[first + p->corner[1]],
                                                     in->fence.camera[first + p->corner[2]], in->fence.camera[first + p->corner[3]] };

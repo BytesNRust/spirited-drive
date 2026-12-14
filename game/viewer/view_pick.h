@@ -6,6 +6,7 @@
 #include "formats/fsh.h"
 #include "game/race/track_art.h"
 #include "game/race/view.h"
+#include "game/race/view_pick_id.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -29,5 +30,8 @@ static inline int view_pick_aim(int *x, int *y) { return view_pick_aim_on(x, y, 
 
 /* what the aim is on: a road slot (`slot`, `variant`), a scenery board (`slot` its number), another texture, or nothing */
 ViewPickKind view_pick_found(int *slot, int *variant);
+
+/* what the last polygon over the aim is on the track (view_pick_id.h): NONE for nothing, a car, the sky, or when off */
+void view_pick_found_id(ViewPickId *id);
 
 #endif

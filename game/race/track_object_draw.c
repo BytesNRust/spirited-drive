@@ -1,4 +1,5 @@
 #include "game/race/track_object_draw.h"
+#include "game/race/view_pick_id.h"
 
 #include "game/gfx/x86_int.h"
 #include "game/race/track_build.h"
@@ -275,6 +276,7 @@ void track_object_draw(TrackObjectDraw *d, int32_t band, int visible)
     const uint8_t *desc = w->descriptors + (uint32_t)record[4] * TRACK_WALK_RECORD_SIZE;
     const int32_t node = rd32(record);
     track_port_object_at = NULL;
+    if (view_pick_id_on) view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_OBJECT, node, 0, w->cursor };   /* port (live view) */
     if (desc[1] == MODEL) {
         const int32_t at = --w->vertex_cursor;
         const uint8_t *n = d->nodes + ((uint32_t)w->node & w->node_mask) * TRACK_BUILD_NODE_SIZE;
@@ -294,5 +296,6 @@ void track_object_draw(TrackObjectDraw *d, int32_t band, int visible)
         }
     }
     track_port_object_at = NULL;
+    if (view_pick_id_on) view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_NONE, 0, 0, 0 };
     previous_object(w, node);
 }

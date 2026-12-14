@@ -87,7 +87,8 @@ static int build_range(const TrackRender *r, int32_t first, int32_t last, int32_
     b->object_world = B.object_world, b->object_capacity = OBJECT_CAPACITY;
     b->walk = r->build.walk;
     B.lit = r->node_light != NULL;
-    if (B.lit) b->light = r->node_light, b->light_out = B.light_vertex, b->tunnel_out = B.tunnel_vertex, b->node_out = B.vertex_node, b->point_out = B.vertex_point;   /* the same light, per node, as the main pass's */
+    if (B.lit) b->light = r->node_light, b->light_out = B.light_vertex, b->tunnel_out = B.tunnel_vertex;   /* the same light, per node, as the main pass's */
+    b->node_out = B.vertex_node, b->point_out = B.vertex_point;
     track_objects_start(&b->walk, (int32_t)(b->segment_mask & (uint32_t)first));
     for (int32_t s = first; s <= last; s++)
     {
@@ -281,7 +282,7 @@ static void draw_cut_cell(const Pass *p, const FshEntry *t, const TrackUv *uv, c
  * the draws here that go straight to the sink (the cut cells, the subdivided road) have no glue to do it. Nothing without a light. */
 static TrackFenceInputs lit_inputs(void)
 {
-    return (TrackFenceInputs){ .world = (const int32_t (*)[3])B.world, .light = B.lit ? B.light_vertex : NULL, .light_now = B.light_now, .node = B.lit ? B.vertex_node : NULL, .tunnel = B.lit ? B.tunnel_vertex : NULL };
+    return (TrackFenceInputs){ .world = (const int32_t (*)[3])B.world, .light = B.lit ? B.light_vertex : NULL, .light_now = B.light_now, .node = B.vertex_node, .point = B.vertex_point, .tunnel = B.lit ? B.tunnel_vertex : NULL };
 }
 
 static void lit_on(void)
@@ -301,6 +302,7 @@ static void draw_polygon(Pass *p, const TrackSegmentEntry *e, const uint8_t *rec
 {
     const TrackFenceInputs in = lit_inputs();
     track_light_set(&in, e->first, poly->corner);
+    view_pick_id_road(&in, e->first, poly->corner, track_wall_strip(poly->strip));
     lit_on();
     polygon_body(p, e, record, poly, near_style, band);
     lit_off();
@@ -390,6 +392,7 @@ static void draw_rail(Pass *p, const int32_t pair[2], int32_t base, const TrackU
 {
     const TrackFenceInputs in = lit_inputs();
     track_light_set_points(&in, base + pair[0], base + pair[1]);
+    view_pick_id_fence(&in, base + pair[0]);
     lit_on();
     rail_body(p, pair, base, uv, level, texture, tall);
     lit_off();
