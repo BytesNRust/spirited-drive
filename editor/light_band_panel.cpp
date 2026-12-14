@@ -149,7 +149,7 @@ void paint_to(App *a, unsigned node, int row)
         light_stroke_offsets(&g_stroke, n, v[n - lo].value);
     }
     char why[LT_WHY] = "";
-    if (light_track_set_paint(&a->light.session.file, g_stroke_time, v.data(), static_cast<int>(v.size()), why, sizeof why)) app_light_touch(a);
+    if (light_track_set_paint(&a->light.session.file, g_stroke_time, v.data(), static_cast<int>(v.size()), why, sizeof why)) app_light_touch_kept(a);
     else snprintf(a->light.error, sizeof a->light.error, "%s", why);
 }
 

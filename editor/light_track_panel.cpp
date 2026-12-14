@@ -7,6 +7,7 @@
 #include "light_strip_bar.h"
 #include "table_fit.h"
 #include "ui_probe.h"
+#include <imgui_internal.h>   // GetActiveID
 #include "light_strip.h"
 extern "C" {
 #include "light_rows.h"
@@ -19,6 +20,14 @@ extern "C" {
 #include <string.h>
 
 namespace {
+
+// a change of the lists: the widget that made it names it, so the keys of one number and a slider's drag are one Undo
+void edited(App *a)
+{
+    a->light.gesture = ImGui::GetActiveID();
+    app_light_touch(a);
+    a->light.gesture = 0;
+}
 
 void refused(App *a, const char *why)
 {
@@ -190,10 +199,10 @@ void sun_rows(App *a)
     if (changed) {
         if (!s.has_azimuth && !s.has_elevation && !s.has_shadow) {   // everything auto again: the time has no sun line (the generator's own)
             if (existing && !light_track_remove(&f, time_of(a), LT_SUN, 0, why, sizeof why)) refused(a, why);
-            else if (existing) app_light_touch(a);
+            else if (existing) edited(a);
             return;
         }
-        if (light_track_set_sun(&f, time_of(a), &s, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_sun(&f, time_of(a), &s, why, sizeof why)) edited(a);
         else refused(a, why);
     }
 }
@@ -212,9 +221,9 @@ void put_look(App *a, int time, int index, const LightTrackLook &v)
     LightTrack &f = file_of(a);
     if (look_is_empty(v) && v.has_nodes) {
         if (index >= 0 && !light_track_remove(&f, time, LT_LOOK, index, why, sizeof why)) return refused(a, why);
-        return app_light_touch(a);
+        return edited(a);
     }
-    if (light_track_set_look(&f, time, index, &v, why, sizeof why)) app_light_touch(a);
+    if (light_track_set_look(&f, time, index, &v, why, sizeof why)) edited(a);
     else refused(a, why);
 }
 
@@ -309,14 +318,14 @@ void snow_map_rows(App *a)
         ui_probe(probe);
         ImGui::PopID();
         if (gone) {
-            if (light_track_remove(&f, LT_TIME_FACTS, LT_SNOW_MAP, i, why, sizeof why)) app_light_touch(a);
+            if (light_track_remove(&f, LT_TIME_FACTS, LT_SNOW_MAP, i, why, sizeof why)) edited(a);
             else refused(a, why);
             return;   // the rows moved up: draw them next frame
         }
         if (typed) {
             if (m.from >= LT_SNOW_SLOTS) m.from = LT_SNOW_SLOTS - 1;
             if (m.to >= LT_SNOW_SLOTS) m.to = LT_SNOW_SLOTS - 1;
-            if (light_track_set_snow_map(&f, i, &m, why, sizeof why)) app_light_touch(a);
+            if (light_track_set_snow_map(&f, i, &m, why, sizeof why)) edited(a);
             else refused(a, why);
         }
     }
@@ -410,7 +419,7 @@ void tunnel_rows(App *a)
             ui_probe_scope("");
             ImGui::PopID();
             if (tunnel_changed) {   // the nodes move with the looks of all four times, all or nothing
-                if (light_track_move_tunnel(&f, rows[r].tunnel, &t, why, sizeof why)) app_light_touch(a), a->light.resort = 1;
+                if (light_track_move_tunnel(&f, rows[r].tunnel, &t, why, sizeof why)) edited(a), a->light.resort = 1;
                 else refused(a, why);
             }
         }
@@ -420,7 +429,7 @@ void tunnel_rows(App *a)
     if (remove_row >= 0) {   // a tunnel and its looks of the four times, or a row that is only looks
         const LightTrackLookRow &r = rows[remove_row];
         const int ok = r.tunnel >= 0 ? light_track_remove_tunnel(&f, r.tunnel, why, sizeof why) : light_track_remove_looks(&f, r.from, r.to, why, sizeof why);
-        if (ok) app_light_touch(a);
+        if (ok) edited(a);
         else refused(a, why);
     }
     const bool add_tunnel = ImGui::Button("Add tunnel");
@@ -428,7 +437,7 @@ void tunnel_rows(App *a)
     if (add_tunnel) {
         const unsigned node = static_cast<unsigned>(a->light.node), last = last_node(a);
         const LightTrackTunnel t = { node, node + 50 < last ? node + 50 : last, 0, 0, 0 };
-        if (light_track_set_tunnel(&f, -1, &t, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_tunnel(&f, -1, &t, why, sizeof why)) edited(a);
         else refused(a, why);
     }
     ImGui::SameLine();
@@ -438,7 +447,7 @@ void tunnel_rows(App *a)
     const bool toggled = ImGui::Checkbox("Snow track", &white);
     ui_probe("snow_track");
     if (toggled) {
-        if (light_track_set_snow(&f, white ? 1 : 0, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_snow(&f, white ? 1 : 0, why, sizeof why)) edited(a);
         else refused(a, why);
     }
     ImGui::SameLine();
@@ -450,7 +459,7 @@ void tunnel_rows(App *a)
     ui_probe("add_snow_map");
     if (add) {
         const LightTrackSnowMap none = { 0, 0 };
-        if (light_track_set_snow_map(&f, -1, &none, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_snow_map(&f, -1, &none, why, sizeof why)) edited(a);
         else refused(a, why);
     }
     snow_map_rows(a);
@@ -460,7 +469,7 @@ void tunnel_rows(App *a)
 void remove_line(App *a, int kind, int i)
 {
     char why[LT_WHY];
-    if (light_track_remove(&file_of(a), time_of(a), kind, i, why, sizeof why)) app_light_touch(a);
+    if (light_track_remove(&file_of(a), time_of(a), kind, i, why, sizeof why)) edited(a);
     else refused(a, why);
 }
 
@@ -645,7 +654,7 @@ void lamp_rows(App *a)
                 ui_probe_scope("");
                 ImGui::PopID();
                 if (changed) {
-                    if (light_track_set_lamp(&f, time_of(a), i, &l, why, sizeof why)) { app_light_touch(a); a->light.resort = 1; }
+                    if (light_track_set_lamp(&f, time_of(a), i, &l, why, sizeof why)) { edited(a); a->light.resort = 1; }
                     else refused(a, why);
                 }
             }
@@ -661,7 +670,7 @@ void lamp_rows(App *a)
         memset(&l, 0, sizeof l);
         l.node = static_cast<unsigned>(a->light.node);
         l.percent = 100;
-        if (light_track_set_lamp(&f, time_of(a), -1, &l, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_lamp(&f, time_of(a), -1, &l, why, sizeof why)) edited(a);
         else refused(a, why);
     }
 }
@@ -709,7 +718,7 @@ void brightness_rows(App *a)
                 continue;
             }
             b.from = non_negative(v[0]), b.to = non_negative(v[1]), b.percent = non_negative(v[2]);
-            if (light_track_set_brightness(&f, time_of(a), i, &b, why, sizeof why)) { app_light_touch(a); a->light.resort = 1; }
+            if (light_track_set_brightness(&f, time_of(a), i, &b, why, sizeof why)) { edited(a); a->light.resort = 1; }
             else refused(a, why);
         }
     }
@@ -719,7 +728,7 @@ void brightness_rows(App *a)
     if (add_bright) {
         const unsigned node = static_cast<unsigned>(a->light.node), last = last_node(a);
         const LightTrackBrightness b = { node, node + 50 < last ? node + 50 : last, 100, LT_ALL_POINTS };
-        if (light_track_set_brightness(&f, time_of(a), -1, &b, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_brightness(&f, time_of(a), -1, &b, why, sizeof why)) edited(a);
         else refused(a, why);
     }
 }
@@ -766,7 +775,7 @@ void tone_rows(App *a)
                 continue;
             }
             t.from = non_negative(v[0]), t.to = non_negative(v[1]), t.percent = non_negative(v[2]);
-            if (light_track_set_tone(&f, time_of(a), i, &t, why, sizeof why)) { app_light_touch(a); a->light.resort = 1; }
+            if (light_track_set_tone(&f, time_of(a), i, &t, why, sizeof why)) { edited(a); a->light.resort = 1; }
             else refused(a, why);
         }
     }
@@ -779,7 +788,7 @@ void tone_rows(App *a)
         memset(&t, 0, sizeof t);
         t.from = node, t.to = node + 50 < last ? node + 50 : last, t.mask = LT_ALL_POINTS, t.percent = 50;
         snprintf(t.colour, sizeof t.colour, "ffe080");
-        if (light_track_set_tone(&f, time_of(a), -1, &t, why, sizeof why)) app_light_touch(a);
+        if (light_track_set_tone(&f, time_of(a), -1, &t, why, sizeof why)) edited(a);
         else refused(a, why);
     }
 }
@@ -842,13 +851,13 @@ void rows_node(App *a, unsigned node, const char *made_track, char letter)
         ui_probe(probe);
         ImGui::PopID();
         if (!changed) continue;
-        if (light_rows_set_value(&f, time, node, point, non_negative(v), made, why, sizeof why)) app_light_touch(a);
+        if (light_rows_set_value(&f, time, node, point, non_negative(v), made, why, sizeof why)) edited(a);
         else refused(a, why);
     }
     ImGui::TableNextColumn();
     if (set) {
         if (ImGui::SmallButton("x")) {
-            if (light_rows_revert(&f, time, node, why, sizeof why) >= 0) app_light_touch(a);
+            if (light_rows_revert(&f, time, node, why, sizeof why) >= 0) edited(a);
             else refused(a, why);
         }
         ImGui::SetItemTooltip("Revert: take off every rows line over this node");
@@ -888,7 +897,7 @@ void rows_copy(App *a, unsigned node, const unsigned char *made)
     r.to = more > last - node ? last : node + more;
     row_values(f, time, node, made, r.value);
     char why[LT_WHY];
-    if (light_track_set_rows(&f, time, -1, &r, why, sizeof why)) app_light_touch(a);
+    if (light_track_set_rows(&f, time, -1, &r, why, sizeof why)) edited(a);
     else refused(a, why);
 }
 
@@ -972,7 +981,7 @@ void put_in_order(App *a)
     int moved = 0;
     static const int KINDS[] = { LT_TUNNEL, LT_LAMP, LT_BRIGHTNESS, LT_TONE };
     for (const int kind : KINDS) { const int n = light_track_sort(&f, time_of(a), kind); moved += n > 0 ? n : 0; }
-    if (moved > 0) app_light_touch(a);
+    if (moved > 0) a->light.gesture = LIGHT_UNDO_JOIN, app_light_touch(a), a->light.gesture = 0;
 }
 
 // the sub-tabs are tight, so that the six with their counts fit the panel's width; the bar keeps the padding it began with
@@ -999,6 +1008,7 @@ static bool section_tab(App *a, const char *label, const char *probe, void (*row
 
 void light_track_rows(App *a)
 {
+    if (ImGui::GetActiveID() == 0) light_undo_seal(&a->light.session.undo);   // the same box clicked again later is another change
     bad_lines(a);
     const LightTrack &f = file_of(a);
     const struct { const char *name, *id; int count; void (*rows)(App *); } sections[] = {
