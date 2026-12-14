@@ -1,0 +1,153 @@
+/* The scenery of a whole track's stage (editor/kit_scenery.h) on a kit made of a fake road: untouched it saves the table's own bytes; added, moved,
+ * copied and removed records stay in node order (the game searches them by node) and come back from the built road; the table's caps are refused. */
+#include "kit_scenery.h"
+
+#include "fake_tri.h"
+#include "formats/tri.h"
+#include "formats/resource_exchange.h"
+#include "studio/fsio.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+enum { SEGMENTS = 8, NODES = SEGMENTS * 4 };
+
+/* a kit of one stage: base/1/road.tri, a straight road north with a node every 6 m, and its tables; `slots` the table's room */
+static void make_kit(const char *kit, unsigned slots)
+{
+    char path[512];
+    mkdir(kit, 0700);
+    snprintf(path, sizeof path, "%s/base", kit), mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/base/1", kit), mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/base/1/road.tri", kit);
+    fake_tri_write(path, SEGMENTS);
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *tri = fsio_read_file(path, &size, &err);
+    CHECK(tri != NULL);
+    for (int i = 0; i < NODES; ++i) {
+        uint8_t *n = tri + 0x98C + i * 36;
+        fake_tri_u32(n + 8, 0);
+        fake_tri_u32(n + 12, (uint32_t)(i * 65536));       /* climbing 1 m a node */
+        fake_tri_u32(n + 16, (uint32_t)(i * 6 * 65536));
+    }
+    fake_tri_u32(tri + 0x16218, slots);
+    CHECK(fsio_write_file(path, tri, size, 1, &err));
+    FileSet tables;
+    fileset_init(&tables);
+    CHECK(resource_export(tri, size, "road.tri", NULL, &tables, &err));
+    snprintf(path, sizeof path, "%s/stage1", kit), mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/stage1/road", kit), mkdir(path, 0700);
+    CHECK(fsio_write_tree(path, &tables, 1, &err));
+    fileset_free(&tables);
+    free(tri);
+}
+
+static uint8_t *table(const char *kit, size_t *size)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/stage1/road/scenery.tsv", kit);
+    ExchangeError err = { { 0 } };
+    return fsio_read_file(path, size, &err);
+}
+
+static int in_order(const KitScenery *s)
+{
+    KitSceneryItem a, b;
+    for (int i = 1; i < s->count; ++i) {
+        kit_scenery_item(s, i - 1, &a), kit_scenery_item(s, i, &b);
+        if (a.node > b.node) return 0;
+    }
+    return 1;
+}
+
+static void edits_round_trip(void)
+{
+    static KitScenery s;
+    char why[200] = "";
+    make_kit("kit_scenery_a", 1000);
+    size_t before_size = 0, after_size = 0;
+    uint8_t *before = table("kit_scenery_a", &before_size);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_a", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(s.count, 0);
+    CHECK_EQ_INT(kit_scenery_save(&s, why, sizeof why), 1);
+    uint8_t *after = table("kit_scenery_a", &after_size);
+    CHECK(before != NULL && after != NULL && before_size == after_size && memcmp(before, after, after_size) == 0);
+
+    CHECK_EQ_INT(kit_scenery_add(&s, 1, 8.0, 120.0, why, sizeof why), 0);    /* node 20 */
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, -9.0, 30.0, why, sizeof why), 0);    /* node 5: before it */
+    CHECK_EQ_INT(s.count, 2);
+    CHECK(in_order(&s));
+    KitSceneryItem it;
+    kit_scenery_item(&s, 0, &it);
+    CHECK_EQ_INT(it.node, 5);
+    CHECK_EQ_INT(it.descriptor, 0);
+    CHECK(fabs(it.x + 9.0) < 0.01 && fabs(it.z - 30.0) < 0.01);
+
+    CHECK_EQ_INT(kit_scenery_move(&s, 0, 5.0, 150.0, why, sizeof why), 1);   /* to node 25, past the other */
+    CHECK(in_order(&s));
+    kit_scenery_item(&s, 1, &it);
+    CHECK_EQ_INT(it.node, 25);
+    CHECK_EQ_INT(it.descriptor, 0);
+    CHECK(fabs(it.x - 5.0) < 0.01 && fabs(it.z - 150.0) < 0.01);
+    CHECK(fabs(it.height_m) < 0.01);   /* it stayed on the road as it climbed */
+
+    const int copy = kit_scenery_copy(&s, 0, why, sizeof why);
+    CHECK(copy >= 0);
+    CHECK_EQ_INT(s.count, 3);
+    CHECK(in_order(&s));
+    kit_scenery_item(&s, copy, &it);
+    CHECK_EQ_INT(it.descriptor, 1);
+    CHECK_EQ_INT(it.node, 20 + KIT_SCENERY_COPY_NODES);
+
+    CHECK_EQ_INT(kit_scenery_remove(&s, copy), 1);
+    CHECK_EQ_INT(s.count, 2);
+    CHECK_EQ_INT(kit_scenery_save(&s, why, sizeof why), 1);
+    static KitScenery read;
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_a", 1, &read, why, sizeof why), 1);   /* from the built road */
+    CHECK_EQ_INT(read.count, 2);
+    CHECK(memcmp(read.record, s.record, (size_t)s.count * TRI_SCENERY_SIZE) == 0);
+    kit_scenery_close(&read);
+    kit_scenery_close(&s);
+    free(before), free(after);
+}
+
+static void refusals(void)
+{
+    static KitScenery s;
+    char why[200] = "";
+    make_kit("kit_scenery_b", 1000);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_b", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_add(&s, 5, 8.0, 30.0, why, sizeof why), -1);
+    CHECK(strstr(why, "descriptor") != NULL);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 500.0, 30.0, why, sizeof why), -1);
+    CHECK(strstr(why, "road") != NULL);
+    for (int i = 0; i < KIT_SCENERY_MAX; ++i) CHECK(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why) >= 0);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why), -1);
+    CHECK(strstr(why, "999") != NULL);
+    CHECK_EQ_INT(kit_scenery_copy(&s, 0, why, sizeof why), -1);
+    CHECK_EQ_INT(s.count, KIT_SCENERY_MAX);
+    CHECK_EQ_INT(kit_scenery_save(&s, why, sizeof why), 1);
+    kit_scenery_close(&s);
+
+    make_kit("kit_scenery_c", 2);   /* a road whose table has room for two */
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_c", 1, &s, why, sizeof why), 1);
+    CHECK(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why) >= 0);
+    CHECK(kit_scenery_add(&s, 0, 8.0, 36.0, why, sizeof why) >= 0);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 42.0, why, sizeof why), -1);
+    CHECK(strstr(why, "2") != NULL);
+    kit_scenery_close(&s);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_c", 2, &s, why, sizeof why), 0);
+    CHECK(why[0] != '\0');
+}
+
+int main(void)
+{
+    edits_round_trip();
+    refusals();
+    return TEST_REPORT();
+}
