@@ -167,30 +167,36 @@ static int number(const char *row, size_t n, int col)
     return atoi(cell(row, n, col, text, sizeof text));
 }
 
-/* The scenery banks of the kit's folder: c1/c0, c1/c1... each with its table */
-static int scenery_banks(const char *kit, int stage, int part)
+/* A FAM's containers of picture banks, as the kit's folders */
+static const char TERRAIN[] = "c0", SCENERY[] = "c1";
+enum { ROAD_GROUPS = 48, LETTERS = 3 };   /* game/race/track_art.h: a road texture slot is 3 x group + letter */
+
+/* The banks of `container` in the kit's folder: c1/c0, c1/c1... each with its table */
+static int banks_in(const char *kit, int stage, int part, const char *container)
 {
     int n = 0;
     for (;; ++n) {
         char rel[64], path[1024];
-        snprintf(rel, sizeof rel, "c1/c%d/" SHPI_ENTRIES_FILE, n);
+        snprintf(rel, sizeof rel, "%s/c%d/" SHPI_ENTRIES_FILE, container, n);
         if (!kit_art_path(kit, stage, part, rel, path, sizeof path) || !fsio_exists(path)) return n;
     }
 }
 
-/* The pictures the kit's scenery banks list that the kit was not made with, one at a time: `bank` and `at` are the walk's place (start 0) */
-static int next_added(const char *kit, int stage, int part, const FileSet *made, int *bank, size_t *at, char name[KIT_ART_NAME])
+static int scenery_banks(const char *kit, int stage, int part) { return banks_in(kit, stage, part, SCENERY); }
+
+/* The pictures the banks of `container` list that the kit was not made with, one at a time: `bank` and `at` are the walk's place (start 0) */
+static int next_added(const char *kit, int stage, int part, const char *container, const FileSet *made, int *bank, size_t *at, char name[KIT_ART_NAME])
 {
-    for (const int banks = scenery_banks(kit, stage, part); *bank < banks; ++*bank, *at = 0) {
+    for (const int banks = banks_in(kit, stage, part, container); *bank < banks; ++*bank, *at = 0) {
         char rel[64], path[1024], file[KIT_ART_NAME];
-        snprintf(rel, sizeof rel, "c1/c%d/" SHPI_ENTRIES_FILE, *bank);
+        snprintf(rel, sizeof rel, "%s/c%d/" SHPI_ENTRIES_FILE, container, *bank);
         ExchangeError err = { { 0 } };
         size_t size = 0, n = 0;
         char *text = kit_art_path(kit, stage, part, rel, path, sizeof path) ? (char *)fsio_read_file(path, &size, &err) : NULL;
         const char *row;
         while (text != NULL && (row = next_row(text, size, at, &n)) != NULL) {
             cell(row, n, TSV_FILE, file, sizeof file);
-            if (!is_picture(file) || !fits(snprintf(name, KIT_ART_NAME, "c1/c%d/%s", *bank, file), KIT_ART_NAME)) continue;
+            if (!is_picture(file) || !fits(snprintf(name, KIT_ART_NAME, "%s/c%d/%s", container, *bank, file), KIT_ART_NAME)) continue;
             if (fileset_find(made, name) != NULL) continue;
             free(text);
             return 1;
@@ -202,12 +208,25 @@ static int next_added(const char *kit, int stage, int part, const FileSet *made,
 
 static int is_added(const char *kit, int stage, int part, const FileSet *made, const char *name)
 {
+    const char *const container = strncmp(name, TERRAIN, 2) == 0 ? TERRAIN : SCENERY;
     char other[KIT_ART_NAME];
     int bank = 0;
     size_t at = 0;
-    while (next_added(kit, stage, part, made, &bank, &at, other))
+    while (next_added(kit, stage, part, container, made, &bank, &at, other))
         if (strcmp(other, name) == 0) return 1;
     return 0;
+}
+
+static int count_added(const char *kit, int stage, int part, const FileSet *made)
+{
+    char name[KIT_ART_NAME];
+    int n = 0;
+    for (int c = 0; c < 2; ++c) {
+        int bank = 0;
+        size_t at = 0;
+        while (next_added(kit, stage, part, c == 0 ? TERRAIN : SCENERY, made, &bank, &at, name)) ++n;
+    }
+    return n;
 }
 
 int kit_art_scan(const char *kit, int stage, int part, KitArt *out, char *why, size_t why_cap)
@@ -216,9 +235,10 @@ int kit_art_scan(const char *kit, int stage, int part, KitArt *out, char *why, s
     memset(out, 0, sizeof *out);
     FileSet made;
     fileset_init(&made);
-    int ok = made_with(kit, stage, part, &made, &err);
+    int ok = made_with(kit, stage, part, &made, &err), room = 0;
     if (ok) {
-        out->item = calloc(made.count + KIT_ART_TEXTURES + 1, sizeof *out->item);
+        room = (int)made.count + count_added(kit, stage, part, &made);
+        out->item = calloc((size_t)room + 1, sizeof *out->item);
         if (out->item == NULL) exchange_fail(&err, "out of memory"), ok = 0;
     }
     for (size_t i = 0; ok && i < made.count; ++i) {
@@ -229,14 +249,16 @@ int kit_art_scan(const char *kit, int stage, int part, KitArt *out, char *why, s
         p->changed = differs(path, &made.file[i]);
         out->changed += p->changed;
     }
-    char added[KIT_ART_NAME];
-    int bank = 0;
-    size_t at = 0;
-    while (ok && out->count < (int)made.count + KIT_ART_TEXTURES && next_added(kit, stage, part, &made, &bank, &at, added)) {
-        KitPicture *p = &out->item[out->count++];
-        snprintf(p->name, sizeof p->name, "%s", added);
-        p->changed = p->added = 1;
-        ++out->changed;
+    for (int c = 0; c < 2; ++c) {
+        char added[KIT_ART_NAME];
+        int bank = 0;
+        size_t at = 0;
+        while (ok && out->count < room && next_added(kit, stage, part, c == 0 ? TERRAIN : SCENERY, &made, &bank, &at, added)) {
+            KitPicture *p = &out->item[out->count++];
+            snprintf(p->name, sizeof p->name, "%s", added);
+            p->changed = p->added = 1;
+            ++out->changed;
+        }
     }
     if (ok) qsort(out->item, (size_t)out->count, sizeof *out->item, by_name);
     else snprintf(why, why_cap, "%s", err.message);
@@ -423,7 +445,7 @@ static void added_ids(const char *kit, int stage, int part, const FileSet *made,
     char name[KIT_ART_NAME];
     int bank = 0;
     size_t at = 0;
-    while (next_added(kit, stage, part, made, &bank, &at, name)) {
+    while (next_added(kit, stage, part, SCENERY, made, &bank, &at, name)) {
         const char *file = strrchr(name, '_');   /* a single bank's entry NN00 is id NN; else the bank is the id */
         const int id = single ? (file != NULL ? atoi(file + 1) / 100 : -1) : bank;
         if (id >= 0 && id < KIT_ART_TEXTURES) used[id] = 1;
@@ -583,11 +605,11 @@ static int write_under(const char *kit, int stage, int part, const char *dir, co
 
 /* The bank grew, so its size word is its new length again: bank.tsv of c1/c<from>, written into `dir` with size_word auto
  * (a number there is a CD bank's word that stops short, and would no longer be inside the bank) */
-static int write_bank_auto(const char *kit, int stage, int part, int from_bank, const char *dir, ExchangeError *err)
+static int write_bank_auto(const char *kit, int stage, int part, const char *container, int from_bank, const char *dir, ExchangeError *err)
 {
     char path[1024], rel[32];
     size_t size = 0, i = 0, n = 0, out_n = 0;
-    snprintf(rel, sizeof rel, "c1/c%d/" SHPI_BANK_FILE, from_bank);
+    snprintf(rel, sizeof rel, "%s/c%d/" SHPI_BANK_FILE, container, from_bank);
     char *text = kit_art_path(kit, stage, part, rel, path, sizeof path) ? (char *)fsio_read_file(path, &size, err) : NULL, *out = NULL;
     const char *row;
     static const char AUTO[] = "size_word\tauto";
@@ -614,7 +636,7 @@ static int write_added(const char *kit, int stage, int part, int single, int fro
                 ok = write_under(kit, stage, part, a->dir, files.file[i].name, files.file[i].data, files.file[i].size, err);
         fileset_free(&files);
     }
-    return ok && write_bank_auto(kit, stage, part, single ? 0 : from_bank, a->dir, err)
+    return ok && write_bank_auto(kit, stage, part, SCENERY, single ? 0 : from_bank, a->dir, err)
         && write_under(kit, stage, part, a->dir, a->file, a->png, a->png_n, err)
         && write_under(kit, stage, part, a->dir, SHPI_ENTRIES_FILE, (const uint8_t *)a->table, a->table_n, err);
 }
@@ -789,6 +811,123 @@ static int remove_added(const char *kit, int stage, const FileSet *made, const c
     return ok;
 }
 
+/* 1 when a segment of the stage's road shows a texture of `group`: segments.tsv's fourth column is a slot a strip, in hex */
+static int road_shows(const char *kit, int stage, int group, int *shows, ExchangeError *err)
+{
+    char path[1024];
+    size_t size = 0, i = 0, n = 0;
+    *shows = 0;
+    if (!fits(snprintf(path, sizeof path, "%s/stage%d/road/segments.tsv", kit, stage), sizeof path)) {
+        exchange_fail(err, "the path is too long");
+        return 0;
+    }
+    char *text = (char *)fsio_read_file(path, &size, err);
+    const char *row;
+    while (text != NULL && !*shows && (row = next_row(text, size, &i, &n)) != NULL) {
+        char strips[64];
+        cell(row, n, 3, strips, sizeof strips);
+        for (size_t at = 0; strips[at] != '\0' && strips[at + 1] != '\0'; at += 2) {
+            const char byte[3] = { strips[at], strips[at + 1], '\0' };
+            *shows = *shows || (int)strtoul(byte, NULL, 16) / LETTERS == group;
+        }
+    }
+    free(text);
+    return text != NULL;
+}
+
+/* The added road texture that `name` is a picture of, out of every bank */
+static int remove_added_road(const char *kit, int stage, const char *name, ExchangeError *err)
+{
+    int parts[KIT_ART_BANKS], group = -1, shows = 0;
+    const int banks = kit_art_banks(kit, stage, parts, KIT_ART_BANKS);
+    if (sscanf(name, "c0/c%d/", &group) != 1 || banks == 0) {
+        exchange_fail(err, "%s is not an added picture", name);
+        return 0;
+    }
+    if (group != banks_in(kit, stage, parts[0], TERRAIN) - 1) {
+        exchange_fail(err, "take the textures added later out first");
+        return 0;
+    }
+    if (!road_shows(kit, stage, group, &shows, err)) return 0;
+    if (shows) {
+        exchange_fail(err, "the road shows texture %d: give those segments another first", group);
+        return 0;
+    }
+    int ok = 1;
+    for (int b = 0; ok && b < banks; ++b) {
+        char rel[32], path[1024];
+        snprintf(rel, sizeof rel, "c0/c%d", group);
+        ok = kit_art_path(kit, stage, parts[b], rel, path, sizeof path) && fsio_remove_tree(path);
+        if (!ok) exchange_fail(err, "%s cannot be taken out", rel);
+    }
+    return ok;
+}
+
+/* Bank c0/c<from> of `part` with every picture replaced by `source` in its own size and colours, as bank c0/c<group> in `out` */
+static int plan_road(const char *kit, int stage, int part, int from, const uint8_t *source, size_t source_n, FileSet *out, ExchangeError *err)
+{
+    char rel[32], dir[1024];
+    snprintf(rel, sizeof rel, "c0/c%d", from);
+    FileSet files;
+    fileset_init(&files);
+    int ok = kit_art_path(kit, stage, part, rel, dir, sizeof dir) && fsio_read_tree(dir, &files, err);
+    for (size_t i = 0; ok && i < files.count; ++i) {
+        const SetFile *file = &files.file[i];
+        if (!is_picture(file->name)) {
+            ok = fileset_add(out, file->name, file->data, file->size);
+            if (!ok) exchange_fail(err, "out of memory");
+            continue;
+        }
+        PngImage was = { 0 };
+        uint8_t *png = NULL;
+        size_t png_n = 0;
+        ok = png_read(file->data, file->size, &was) == PNG_OK && was.indexed;
+        if (!ok) exchange_fail(err, "%s/%s has no palette", rel, file->name);
+        ok = ok && fitted_png(source, source_n, was.palette, (int)was.width, (int)was.height, &png, &png_n, err);
+        if (ok) {
+            ok = fileset_add(out, file->name, png, png_n);
+            if (!ok) exchange_fail(err, "out of memory");
+        }
+        free(png);
+        png_free(was.pixels);
+    }
+    fileset_free(&files);
+    return ok;
+}
+
+int kit_art_add_road(const char *kit, int stage, const char *like, const char *png, int *id, char *why, size_t why_cap)
+{
+    ExchangeError err = { { 0 } };
+    int parts[KIT_ART_BANKS], from = -1;
+    const int banks = kit_art_banks(kit, stage, parts, KIT_ART_BANKS);
+    FileSet made[KIT_ART_BANKS];
+    for (int b = 0; b < KIT_ART_BANKS; ++b) fileset_init(&made[b]);
+    uint8_t *source = NULL;
+    size_t source_n = 0;
+    char path[1024];
+    const int count = banks > 0 ? banks_in(kit, stage, parts[0], TERRAIN) : 0;
+    int ok = sscanf(like, "c0/c%d/", &from) == 1 && from >= 0 && from < count && kit_art_path(kit, stage, parts[0], like, path, sizeof path) && fsio_exists(path);
+    if (!ok) exchange_fail(&err, "pick a picture of the road to make the new texture like");
+    if (ok && count == 1) exchange_fail(&err, "a circuit's one road bank takes no new texture"), ok = 0;
+    for (int b = 1; ok && b < banks; ++b)
+        if (banks_in(kit, stage, parts[b], TERRAIN) != count) exchange_fail(&err, "the banks of the stage have different road textures"), ok = 0;
+    if (ok && count >= ROAD_GROUPS) exchange_fail(&err, "the stage has the %d road textures the game holds", ROAD_GROUPS), ok = 0;
+    ok = ok && (source = fsio_read_file(png, &source_n, &err)) != NULL;
+    for (int b = 0; ok && b < banks; ++b) ok = plan_road(kit, stage, parts[b], from, source, source_n, &made[b], &err);
+    for (int b = 0; ok && b < banks; ++b) {
+        char dir[32];
+        snprintf(dir, sizeof dir, "c0/c%d", count);
+        for (size_t i = 0; ok && i < made[b].count; ++i)
+            ok = write_under(kit, stage, parts[b], dir, made[b].file[i].name, made[b].file[i].data, made[b].file[i].size, &err);
+        ok = ok && write_bank_auto(kit, stage, parts[b], TERRAIN, from, dir, &err);
+    }
+    if (ok) *id = count;
+    else snprintf(why, why_cap, "%s", err.message[0] != '\0' ? err.message : "cannot add the texture");
+    for (int b = 0; b < KIT_ART_BANKS; ++b) fileset_free(&made[b]);
+    free(source);
+    return ok;
+}
+
 int kit_art_revert(const char *kit, int stage, int part, const char *name, char *why, size_t why_cap)
 {
     ExchangeError err = { { 0 } };
@@ -798,7 +937,7 @@ int kit_art_revert(const char *kit, int stage, int part, const char *name, char 
     int ok = kit_art_path(kit, stage, part, name, path, sizeof path) && made_with(kit, stage, part, &made, &err);
     const SetFile *file = ok ? fileset_find(&made, name) : NULL;
     if (ok && file == NULL && is_added(kit, stage, part, &made, name)) {
-        ok = remove_added(kit, stage, &made, name, &err);
+        ok = strncmp(name, TERRAIN, 2) == 0 ? remove_added_road(kit, stage, name, &err) : remove_added(kit, stage, &made, name, &err);
         if (!ok) snprintf(why, why_cap, "%s", err.message);
         fileset_free(&made);
         return ok;

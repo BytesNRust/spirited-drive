@@ -8,6 +8,7 @@
 #include "ui_probe.h"
 
 #include <cstdio>
+#include <cstring>
 
 const char *const PANEL_KIT_ART = "Pictures";
 
@@ -79,6 +80,12 @@ void change(App *a)
     ImGui::SameLine();
     if (ImGui::Button("Add")) app_kit_art_add(a);
     ui_probe("kit_art_add");
+    ImGui::SameLine();
+    const bool road = a->kart.sel >= 0 && a->kart.sel < a->kart.art.count && strncmp(a->kart.art.item[a->kart.sel].name, "c0/", 3) == 0;
+    ImGui::BeginDisabled(!road);
+    if (ImGui::Button("Add road texture")) app_kit_art_add_road(a);
+    ui_probe("kit_art_add_road");
+    ImGui::EndDisabled();
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(a->kart.sel < 0);
@@ -99,6 +106,7 @@ void change(App *a)
     help_marker("Replace puts your PNG in at the picture's size; Resize changes the size, with your PNG when the box has one. The colours are the nearest of the picture's "
                 "palette, and Revert puts the original back. A PNG with no transparency loses the picture's see-through parts. "
                 "Add puts your PNG in as a new roadside picture in every bank of the stage, at its own size, with a new object kind that shows it; Revert takes it out. "
+                "Add road texture makes a new one in every bank like the road picture picked, at its sizes, for the road's texture fields to name; Revert takes out the last one added. "
                 "The game reads about 1.4 MB of a bank: the build refuses a larger one.");
 }
 
