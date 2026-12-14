@@ -223,25 +223,72 @@ static void art_path(const Project *p, const char *dir, char *art, size_t cap)
     else snprintf(art, cap, "%s/%s", dir, p->art);
 }
 
-/* the objects beside the road into the TRI, their pictures the art's */
-static int place_scenery(const Project *p, const char *dir, const Trace *t, uint8_t *tri, size_t tri_len, char *why, size_t why_cap)
+int build_scenery_pictures(const Project *p, const char *dir, TrackSceneryPicture *out, int cap, char *why, size_t why_cap)
 {
-    if (t->scenery_count == 0) return 1;
     char art[PATH_LEN];
     art_path(p, dir, art, sizeof art);
     size_t art_len = 0;
     uint8_t *fam = read_file(art, &art_len);
     if (fam == NULL) {
         snprintf(why, why_cap, "%s: cannot read the art", art);
-        return 0;
+        return -1;
     }
-    TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
-    const int count = track_scenery_pictures(fam, art_len, pictures, TRACK_SCENERY_PICTURES_MAX);
+    const int count = track_scenery_pictures(fam, art_len, out, cap);
     free(fam);
-    ExchangeError err = { { 0 } };
-    if (track_scenery_place(tri, tri_len, t->scenery, t->scenery_count, pictures, count, &err)) return 1;
+    return count;
+}
+
+/* build_road_tri, and the road's node count */
+static int road_tri(const Trace *t, const TrackSceneryPicture *pictures, int picture_count, uint8_t **tri, size_t *len, int *node_count, char *why, size_t why_cap)
+{
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    *tri = NULL;
+    *len = 0;
+    *node_count = 0;
+    if (!road_nodes(t, &nodes, &count, why, why_cap)) return 0;
+    size_t tmpl_len = 0;
+    uint8_t *tmpl = NULL;
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    int ok = track_template_generic(&tmpl, &tmpl_len, &err);
+    if (ok) ok = (t->closed ? track_generate_ring_turned : track_generate_nodes_turned)(nodes, count, tmpl, tmpl_len, tri, len, &err);
+    free(tmpl);
+    free(nodes);
+    if (ok && t->scenery_count > 0) ok = track_scenery_place(*tri, *len, t->scenery, t->scenery_count, pictures, picture_count, &err);
+    if (ok) {
+        *node_count = count;
+        return 1;
+    }
     snprintf(why, why_cap, "%s", err.message);
+    free(*tri);
+    *tri = NULL;
+    *len = 0;
     return 0;
+}
+
+int build_road_tri(const Trace *t, const TrackSceneryPicture *pictures, int picture_count, uint8_t **tri, size_t *len, char *why, size_t why_cap)
+{
+    int count;
+    return road_tri(t, pictures, picture_count, tri, len, &count, why, why_cap);
+}
+
+/* the circuit's length is the way round its loop, the way back to point 0 with it */
+static double road_length(const Trace *t)
+{
+    double length = track_trace_length(t->points, t->count);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    char why[1];
+    if (!t->closed || !road_nodes(t, &nodes, &count, why, sizeof why)) return length;
+    double *dist = calloc((size_t)count, sizeof *dist);
+    if (dist != NULL) {
+        track_trace_distances(nodes, count, dist);
+        length = dist[count - 1];
+        free(dist);
+    }
+    free(nodes);
+    return length;
 }
 
 /* the piece's four files into `set`: the TRI made from the road, the INFO, and the stage's art (a FAM, read from `art`) as the two day
@@ -308,30 +355,18 @@ static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSe
 
 int build_project(const char *dir, const Project *p, const Trace *t, char *zip, size_t zip_cap, char *why, size_t why_cap)
 {
-    TrackGenNode *nodes = NULL;
-    int count = 0;
-    if (!road_nodes(t, &nodes, &count, why, why_cap)) return 0;
-    size_t tmpl_len = 0;
-    uint8_t *tmpl = NULL;
-    ExchangeError err;
-    memset(&err, 0, sizeof err);
-    int ok = track_template_generic(&tmpl, &tmpl_len, &err);
+    TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
+    int picture_count = 0;
+    if (t->scenery_count > 0) {
+        picture_count = build_scenery_pictures(p, dir, pictures, TRACK_SCENERY_PICTURES_MAX, why, why_cap);
+        if (picture_count < 0) return 0;
+    }
     uint8_t *tri = NULL;
     size_t tri_len = 0;
-    if (ok) ok = (t->closed ? track_generate_ring_turned : track_generate_nodes_turned)(nodes, count, tmpl, tmpl_len, &tri, &tri_len, &err);
-    if (!ok) snprintf(why, why_cap, "%s", err.message);
-    free(tmpl);
-    double length = track_trace_length(t->points, t->count);
-    if (t->closed) {   /* the loop, the way back to point 0 with it */
-        double *dist = calloc((size_t)count, sizeof *dist);
-        if (dist != NULL) {
-            track_trace_distances(nodes, count, dist);
-            length = dist[count - 1];
-            free(dist);
-        }
-    }
-    free(nodes);
-    if (ok) ok = place_scenery(p, dir, t, tri, tri_len, why, why_cap);
+    int count = 0;
+    int ok = road_tri(t, pictures, picture_count, &tri, &tri_len, &count, why, why_cap);
+    if (!ok) return 0;
+    const double length = road_length(t);
     FileSet set;
     fileset_init(&set);
     if (ok) ok = piece_files(p, dir, tri, tri_len, &set, why, why_cap);

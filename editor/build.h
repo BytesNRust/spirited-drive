@@ -13,6 +13,12 @@
  * way the game checks a track piece. 1 with `zip` the path written; 0 with `why` naming the fault otherwise. */
 int build_project(const char *dir, const Project *p, const Trace *t, char *zip, size_t zip_cap, char *why, size_t why_cap);
 
+/* Build's road file (the TRI, its objects placed) in memory, with no file read or written: the live view makes it at each edit. The objects' pictures are
+ * the art's (build_scenery_pictures, read once). 1 with `tri` (malloc'd, `len` bytes); 0 with `why`. */
+int build_road_tri(const Trace *t, const TrackSceneryPicture *pictures, int picture_count, uint8_t **tri, size_t *len, char *why, size_t why_cap);
+/* the pictures of the project's art (read from its file): their count, up to `cap`; -1 with `why` */
+int build_scenery_pictures(const Project *p, const char *dir, TrackSceneryPicture *out, int cap, char *why, size_t why_cap);
+
 /* What Build refuses of the road's nodes, in its words: a node past a red limit (turn, radius, barrier, bank: Problems' red rows), then what
  * the generator itself refuses (too near or too far from the node before, a barrier past its byte, the node count: track_generate_check_turned).
  * 1 when Build takes them; 0 with `why`. The editor runs it on every recompute, so Problems shows a refusal before Build. */
