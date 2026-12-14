@@ -24,6 +24,11 @@ int kit_reshape_unsplice(const char *kit, int stage, int first, int last, KitRoa
 /* 1 when the splice's nodes (a cut's, or those a repeat copies) touch first..last */
 int kit_reshape_touches(const RoadSplice *splice, int first, int last);
 
+/* The stage's list, empty when there is none or it does not read (the build says why). */
+void kit_reshape_list(const char *kit, int stage, RoadReshapeList *list);
+/* Node `node` of the tables' road (`nodes` of them) on the road the game builds, `*built` nodes long: moved by the list's cuts and repeats, a cut one at the join. */
+unsigned kit_reshape_built_node(const RoadReshapeList *list, unsigned node, unsigned nodes, unsigned *built);
+
 /* The stage's list laid over `tri` (the road as its tables build it); the nodes keep their numbers: cut and inserted segments are not applied.
  * 1 done (`*reshaped` 1 when a node moved), 0 with `why`. */
 int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, RoadReshapeList *list, int *reshaped, char *why, size_t cap);

@@ -3,6 +3,7 @@
 #ifndef TNFS_EDITOR_LIGHT_UI_H
 #define TNFS_EDITOR_LIGHT_UI_H
 
+#include "formats/road_reshape.h"
 #include "light_compare.h"
 #include "light_drive.h"
 #include "light_photo.h"
@@ -29,6 +30,7 @@ typedef struct {
     int track;                   /* light_ui_track's index */
     int time;                    /* 0..3 */
     int node;                    /* the photo's node, within the road of the file */
+    RoadReshapeList road;        /* a whole track's stage: its cuts and repeats, which number the game's road otherwise (game_node) */
     int hud;                     /* 1: the game's HUD stays in the photo (light_photo_hud_pref) */
     int view;                    /* the photo's camera, 0..LIGHT_VIEWS-1 (light_photo.h): kept as light_photo_view_pref */
     unsigned edit_serial;        /* counts every change of what the photo shows: an edit, a Revert, a track or time or node */
