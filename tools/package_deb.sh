@@ -16,9 +16,22 @@ mkdir -p "$2"
 OUT_DIR=$(cd "$2" && pwd)
 SRC_DIR=$(cd "$(dirname "$0")/.." && pwd)
 EXE="$BUILD_DIR/tnfs"
+MANAGER="$BUILD_DIR/tnfs-launcher"
 VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
 : "${SDL_LICENSE:?set SDL_LICENSE to the LICENSE.txt of the SDL sources the program was built with}"
 [ -f "$EXE" ] || { echo "no tnfs in $BUILD_DIR" >&2; exit 1; }
+# Spirited Drive Manager goes in only when asked for (Build Test); the release does not ask
+PROGRAMS=tnfs
+DEPENDS="libc6 (>= 2.35)"
+COPYRIGHT_FILES="opt/spirited-drive/tnfs"
+COPYRIGHT_COMMENT="SDL 3 is linked into the program"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    [ -f "$MANAGER" ] || { echo "no tnfs-launcher in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
+    PROGRAMS="tnfs tnfs-launcher"
+    DEPENDS="libc6 (>= 2.35), libgcc-s1, libstdc++6"
+    COPYRIGHT_FILES="opt/spirited-drive/tnfs opt/spirited-drive/tnfs-launcher"
+    COPYRIGHT_COMMENT="SDL 3 is linked into the programs, and Dear ImGui (MIT, /usr/share/doc/spirited-drive/LICENSES/MIT-imgui.txt) into tnfs-launcher"
+fi
 [ -f "$VERSION_C" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
 [ -f "$SDL_LICENSE" ] || { echo "no SDL licence at $SDL_LICENSE" >&2; exit 1; }
 VERSION=$(sed -n 's/^const char tnfs_version\[\] = "\(.*\)";.*/\1/p' "$VERSION_C")
@@ -27,10 +40,13 @@ VERSION=$(sed -n 's/^const char tnfs_version\[\] = "\(.*\)";.*/\1/p' "$VERSION_C
 DEB_VERSION=$(printf '%s' "$VERSION" | sed 's/-/~/')
 MAINTAINER="Bytes & Rust <hi@bytesnrust.com>"
 
-if readelf -d "$EXE" | grep -q 'NEEDED.*libSDL3'; then
-    echo "$EXE wants a libSDL3.so from the system: build SDL3 with SDL_STATIC=ON SDL_SHARED=OFF" >&2
-    exit 1
-fi
+for name in $PROGRAMS; do
+    exe="$BUILD_DIR/$name"
+    if readelf -d "$exe" | grep -q 'NEEDED.*libSDL3'; then
+        echo "$exe wants a libSDL3.so from the system: build SDL3 with SDL_STATIC=ON SDL_SHARED=OFF" >&2
+        exit 1
+    fi
+done
 
 umask 022
 ROOT=$(mktemp -d "$OUT_DIR/deb.XXXXXX")
@@ -49,11 +65,18 @@ done
 [ -d "$APP/data/car_masks" ] || { echo "the package has no data/car_masks" >&2; exit 1; }
 # in /usr/games, where a game's command goes; absolute, as a link from /usr to /opt must be
 ln -s /opt/spirited-drive/tnfs "$ROOT/usr/games/spirited-drive"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+# the Manager, beside the game (it starts the tnfs there)
+install -m 755 "$MANAGER" "$APP/tnfs-launcher"
+strip --remove-section=.comment "$APP/tnfs-launcher"
+ln -s /opt/spirited-drive/tnfs-launcher "$ROOT/usr/games/spirited-drive-manager"
+fi
 
 for size in 16 32 48 64 128 256 512; do
     dir="$ROOT/usr/share/icons/hicolor/${size}x${size}/apps"
     mkdir -p "$dir"
     install -m 644 "$SRC_DIR/data/icon/spirited_$size.png" "$dir/spirited-drive.png"
+    [ "${WITH_MANAGER:-0}" != 1 ] || install -m 644 "$SRC_DIR/launcher/icon/manager_$size.png" "$dir/spirited-drive-manager.png"
 done
 
 cat > "$ROOT/usr/share/applications/spirited-drive.desktop" <<DESKTOP
@@ -68,6 +91,41 @@ Keywords=racing;driving;cars;
 Terminal=false
 StartupWMClass=tnfs
 DESKTOP
+
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+cat > "$ROOT/usr/share/applications/spirited-drive-manager.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Spirited Drive Manager
+Comment=Optional: start Spirited Drive in the mode you pick.
+Exec=/usr/games/spirited-drive-manager
+Icon=spirited-drive-manager
+Categories=Game;
+Terminal=false
+StartupWMClass=tnfs-launcher
+DESKTOP
+
+cat > "$ROOT/usr/share/man/man6/spirited-drive-manager.6" <<MANPAGE
+.TH SPIRITED-DRIVE-MANAGER 6 "" "Spirited Drive $VERSION"
+.SH NAME
+spirited-drive-manager \\- the optional manager of Spirited Drive
+.SH SYNOPSIS
+.B spirited-drive-manager
+[\\fB\\-\\-user\\fR \\fIfolder\\fR] [\\fB\\-\\-game\\fR \\fIprogram\\fR]
+.SH DESCRIPTION
+Starts the game in the mode you pick. The game does not need it.
+.SH OPTIONS
+.TP
+\\fB\\-\\-user\\fR \\fIfolder\\fR
+The player folder, as in the game.
+.TP
+\\fB\\-\\-game\\fR \\fIprogram\\fR
+The game's program, when it is not the one beside the manager.
+.SH SEE ALSO
+spirited\\-drive(6)
+MANPAGE
+gzip -9n "$ROOT/usr/share/man/man6/spirited-drive-manager.6"
+fi
 
 cat > "$ROOT/usr/share/man/man6/spirited-drive.6" <<MANPAGE
 .TH SPIRITED-DRIVE 6 "" "Spirited Drive $VERSION"
@@ -116,14 +174,18 @@ Copyright: 2026 Bytes & Rust and contributors
 License: CC-BY-SA-4.0
  Creative Commons Attribution-ShareAlike 4.0 International. The full text is at https://creativecommons.org/licenses/by-sa/4.0/legalcode
 
-Files: opt/spirited-drive/tnfs
-Comment: SDL 3 is linked into the program
+Files: $COPYRIGHT_FILES
+Comment: $COPYRIGHT_COMMENT
 Copyright: Sam Lantinga and the SDL contributors
 License: Zlib
 COPYRIGHT
     sed 's/[[:space:]]*$//; s/^$/./; s/^/ /' "$SDL_LICENSE"
 } > "$DOC/copyright"
 install -m 644 "$SRC_DIR/NOTICE.md" "$DOC/NOTICE.md"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+mkdir -p "$DOC/LICENSES"
+install -m 644 "$SRC_DIR/LICENSES/MIT-imgui.txt" "$DOC/LICENSES/MIT-imgui.txt"
+fi
 
 DATE=$(git -C "$SRC_DIR" log -1 --format=%cD)
 cat > "$DOC/changelog" <<CHANGELOG
@@ -150,7 +212,7 @@ Version: $DEB_VERSION
 Architecture: amd64
 Maintainer: $MAINTAINER
 Installed-Size: $SIZE
-Depends: libc6 (>= 2.35)
+Depends: $DEPENDS
 Recommends: zenity, curl
 Section: games
 Priority: optional

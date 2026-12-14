@@ -30,6 +30,9 @@ timeout -k 5 300 "$SETUP" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/LOG=$(cygpa
 rc=$?
 [ "$rc" -eq 0 ] || fail "the installer ended with status $rc"
 [ -f "$APP/Spirited Drive.exe" ] || fail "no Spirited Drive.exe in $APP"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    [ -f "$APP/Spirited Drive Manager.exe" ] || fail "no Spirited Drive Manager.exe in $APP"
+fi
 [ -f "$APP/SDL3.dll" ] || fail "no SDL3.dll in $APP"
 [ -d "$APP/data/car_masks" ] || fail "no data/car_masks in $APP"
 [ -f "$APP/unins000.exe" ] || fail "no uninstaller in $APP"
@@ -74,6 +77,7 @@ mkdir -p "$USER_DIR" && echo kept > "$USER_DIR/marker.txt"
 timeout -k 5 300 "$APP/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/LOG=$(cygpath -w "$WORK/uninstall.log")"
 for _ in $(seq 1 60); do [ -e "$APP/Spirited Drive.exe" ] || break; sleep 1; done   # the uninstaller's first process may return before its second one has finished
 [ ! -e "$APP/Spirited Drive.exe" ] || fail "the uninstaller left the program in $APP"
+[ ! -e "$APP/Spirited Drive Manager.exe" ] || fail "the uninstaller left the Manager in $APP"
 [ ! -e "$APP/data" ] || fail "the uninstaller left $APP/data"
 [ ! -e "$SHORTCUT" ] || fail "the uninstaller left the Start menu shortcut"
 [ -f "$USER_DIR/marker.txt" ] || fail "the uninstaller touched the player's folder: $USER_DIR/marker.txt is gone"

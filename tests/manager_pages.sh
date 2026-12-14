@@ -34,6 +34,11 @@ cp "$manager" "$work/beside/tnfs-launcher"
 "$work/beside/tnfs-launcher" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^game: .*/beside/tnfs$' "$work/out" || fail "the game beside the Manager was not found"
 
+# as the Windows package names them: the game beside the Manager is "Spirited Drive.exe"
+: > "$work/beside/Spirited Drive.exe"
+"$work/beside/tnfs-launcher" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^game: .*/beside/Spirited Drive\.exe$' "$work/out" || fail "the packaged game beside the Manager was not found"
+
 # a click on a widget that is not there fails the run
 if "$manager" --user "$work/player" --frames 3 --click page_nowhere > "$work/out" 2>&1; then fail "a click on nothing passed"; fi
 echo "ok"

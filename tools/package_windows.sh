@@ -1,11 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Packs a built tnfs.exe into a zip a player unpacks and runs: Spirited-Drive-<version>-windows-x64.zip. The program in it is called "Spirited Drive.exe" (the build's own name stays tnfs.exe).
+# Packs a built tnfs.exe (and Spirited Drive Manager, tnfs-launcher.exe) into a zip a player unpacks and runs: Spirited-Drive-<version>-windows-x64.zip. The program in it is called "Spirited Drive.exe" (the build's own name stays tnfs.exe).
 #
 #   tools/package_windows.sh BUILD_DIR OUT_DIR
 #
-# Run it in MSYS2's UCRT64 shell (the Windows job does). BUILD_DIR holds tnfs.exe (configure it with -DTNFS_RELEASE=ON) and
-# generated/tnfs_version.c. The zip holds one folder "Spirited Drive" with: Spirited Drive.exe, every DLL it needs from the UCRT64 tree
+# Run it in MSYS2's UCRT64 shell (the Windows job does). BUILD_DIR holds tnfs.exe and tnfs-launcher.exe (configure it with -DTNFS_RELEASE=ON) and
+# generated/tnfs_version.c. The zip holds one folder "Spirited Drive" with: Spirited Drive.exe, Spirited Drive Manager.exe, every DLL they need from the UCRT64 tree
 # (SDL3.dll and the compiler runtime: found with ldd, nothing guessed), our own data/ (only what git tracks, beside the exe where the
 # game reads it: SDL_GetBasePath), the licences (ours and those of the DLLs) and a short README. No game data: players bring their own CD.
 set -eu
@@ -16,7 +16,15 @@ mkdir -p "$2"
 OUT_DIR=$(cd "$2" && pwd)
 SRC_DIR=$(cd "$(dirname "$0")/.." && pwd)
 EXE="$BUILD_DIR/tnfs.exe"
+MANAGER="$BUILD_DIR/tnfs-launcher.exe"
 VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then   # Spirited Drive Manager goes in only when asked for (Build Test); the release does not ask
+    [ -f "$MANAGER" ] || { echo "no tnfs-launcher.exe in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
+else
+    MANAGER=""
+fi
+MANAGER_NOTE=""
+[ -z "$MANAGER" ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager.exe, in the same folder, is an optional second program, in its first version: it starts the game in the mode you pick. The game does not need it.")
 [ -f "$EXE" ] || { echo "no tnfs.exe in $BUILD_DIR" >&2; exit 1; }
 [ -f "$VERSION_C" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
 VERSION=$(sed -n 's/^const char tnfs_version\[\] = "\(.*\)";.*/\1/p' "$VERSION_C")
@@ -27,16 +35,19 @@ DIR="$STAGE/Spirited Drive"
 rm -rf "$STAGE"
 mkdir -p "$DIR"
 cp "$EXE" "$DIR/Spirited Drive.exe"
+[ -z "$MANAGER" ] || cp "$MANAGER" "$DIR/Spirited Drive Manager.exe"
 
-# the icon and the name are a resource (game/sys/spirited.rc.in): an exe built without it has the system's default icon, and a package of it is not shipped
-objdump -h "$EXE" | grep -q '\.rsrc' || { echo "$EXE has no resource section: the .rc was not compiled in (enable_language(RC)), so no Spirited Drive icon" >&2; exit 1; }
-# and the manifest that makes its C library calls take UTF-8 paths (game/sys/utf8.manifest): the XML is stored as text in the resource
-grep -aq 'activeCodePage' "$EXE" || { echo "$EXE carries no UTF-8 manifest: a user name outside the ANSI code page could not open its own folder" >&2; exit 1; }
-# the release is a GUI program (no console window beside the game): PE subsystem 2, not 3 (CMakeLists.txt, WIN32_EXECUTABLE with TNFS_RELEASE)
-objdump -p "$EXE" | grep -q '^Subsystem.*Windows GUI' || { echo "$EXE is a console program: Explorer would open a black console window beside the game (configure with -DTNFS_RELEASE=ON)" >&2; exit 1; }
+# the icon and the name are a resource (game/sys/spirited.rc.in, launcher/manager.rc.in): an exe built without it has the system's default icon, and a package of
+# it is not shipped. Each also carries the manifest that makes its C library calls take UTF-8 paths (game/sys/utf8.manifest: the XML is stored as text in the
+# resource) and, a release, is a GUI program (no console window beside it): PE subsystem 2, not 3 (CMakeLists.txt, WIN32_EXECUTABLE with TNFS_RELEASE)
+for exe in "$EXE" ${MANAGER:+"$MANAGER"}; do
+    objdump -h "$exe" | grep -q '\.rsrc' || { echo "$exe has no resource section: the .rc was not compiled in (enable_language(RC)), so no icon" >&2; exit 1; }
+    grep -aq 'activeCodePage' "$exe" || { echo "$exe carries no UTF-8 manifest: a user name outside the ANSI code page could not open its own folder" >&2; exit 1; }
+    objdump -p "$exe" | grep -q '^Subsystem.*Windows GUI' || { echo "$exe is a console program: Explorer would open a black console window beside it (configure with -DTNFS_RELEASE=ON)" >&2; exit 1; }
+done
 
-# the DLLs the exe loads that are not Windows' own: ldd lists them with their path in the UCRT64 tree (/ucrt64/bin); the system's live under /c/Windows
-ldd "$EXE" | awk '/=>/ {print $3}' | grep -i '/ucrt64/' | sort -u > "$STAGE/dlls.txt" || true
+# the DLLs the two programs load that are not Windows' own: ldd lists them with their path in the UCRT64 tree (/ucrt64/bin); the system's live under /c/Windows
+for exe in "$EXE" ${MANAGER:+"$MANAGER"}; do ldd "$exe"; done | awk '/=>/ {print $3}' | grep -i '/ucrt64/' | sort -u > "$STAGE/dlls.txt" || true
 grep -qi 'SDL3' "$STAGE/dlls.txt" || { echo "ldd shows no SDL3.dll for tnfs.exe" >&2; cat "$STAGE/dlls.txt" >&2; exit 1; }
 while IFS= read -r dll; do cp "$dll" "$DIR/"; done < "$STAGE/dlls.txt"
 
@@ -79,7 +90,7 @@ How to start
 
 Bring your own CD. Spirited Drive contains no game data: you need your own copy of The Need for Speed Special Edition for PC (1996).
 
-Three ways to play: Stock '96 (the 1996 game as it shipped), Restored '96 (the same game on a modern screen) and Restomod '26 (weather, four times of day, night lighting, cars that shine and more, all of it still 8-bit, palette-indexed art). Not sure? Take Restored '96. You can change it at any time on the Game Mode screen.
+Three ways to play: Stock '96 (the 1996 game as it shipped), Restored '96 (the same game on a modern screen) and Restomod '26 (weather, four times of day, night lighting, cars that shine and more, all of it still 8-bit, palette-indexed art). Not sure? Take Restored '96. You can change it at any time on the Game Mode screen.$MANAGER_NOTE
 
 Network races are very beta. Allow the game through the Windows firewall if it asks; the machines need UDP port 9495 open.
 

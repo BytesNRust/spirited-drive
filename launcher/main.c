@@ -3,7 +3,7 @@
  *
  *   tnfs-launcher [--user DIR] [--game PROGRAM]
  *
- * --user is the player folder, as in the game; --game the game's program (by default the one chosen with Choose the game, else the tnfs beside the
+ * --user is the player folder, as in the game; --game the game's program (by default the one chosen with Choose the game, else the game beside the
  * Manager, else where an installed game is).
  * For the tests, with no display: [--frames N] [--click WIDGET]... [--type TEXT]... [--shot FILE.png]. The clicks and the texts typed are sent as a mouse's and a
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
@@ -88,12 +88,10 @@ static void game_program(const Options *o, const char *chosen, char *out, size_t
         return;
     }
     const char *const base = SDL_GetBasePath();
-#ifdef _WIN32
-    const char *const beside = "tnfs.exe";
-#else
-    const char *const beside = "tnfs";
-#endif
-    if (base != NULL && snprintf(out, cap, "%s%s", base, beside) < (int)cap && is_file(out, NULL)) return;
+    /* the Windows package's name first (tools/package_windows.sh), then a build tree's */
+    static const char *const BESIDE[] = { "Spirited Drive.exe", "tnfs.exe", "tnfs" };
+    for (size_t i = 0; base != NULL && i < sizeof BESIDE / sizeof BESIDE[0]; i++)
+        if (snprintf(out, cap, "%s%s", base, BESIDE[i]) < (int)cap && is_file(out, NULL)) return;
     const GameFinder finder = { .base = base, .home = SDL_GetUserFolder(SDL_FOLDER_HOME), .is_file = is_file };
     if (!game_find(&finder, out, cap, NULL, 0)) out[0] = '\0';
 }

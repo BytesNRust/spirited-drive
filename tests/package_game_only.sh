@@ -1,5 +1,5 @@
 #!/bin/sh
-# The downloads are the game only (2026-11-25): Studio is in progress and stays out. Three things are checked:
+# The downloads are the game only, never Studio (2026-11-25; Studio is in progress and stays out), and for now not Spirited Drive Manager, which Build Test packs. Three things are checked:
 #  - the workflows: Release builds with -DTNFS_EDITOR=OFF and packs with GAME_ONLY=1; Build Test has a `studio` input, off by default, that decides the editor's build and the package (and nothing else does);
 #  - tools/package_macos.sh honours GAME_ONLY=1 (the game only, whatever the build holds);
 #  - tools/check_dmg_contents.sh (the workflows run it on the DMG): a DMG with the game only passes with STUDIO 0 and fails with 1; one with Studio too passes with 1 and fails with 0; a stray file fails.
@@ -24,6 +24,8 @@ grep -q 'TNFS_EDITOR=${{ inputs.studio' "$bt" || fail "Build Test's editor build
 grep -q 'GAME_ONLY=1' "$bt" || fail "Build Test does not package with GAME_ONLY=1 when studio is off"
 grep -q 'check_dmg_contents.sh' "$bt" || fail "Build Test does not check the DMG's contents"
 grep -q 'GAME_ONLY' "$pk" || fail "package_macos.sh does not know GAME_ONLY"
+grep -q 'pack_app "$MANAGER_NAME"' "$pk" || fail "package_macos.sh does not pack Spirited Drive Manager"
+[ "$(grep -c -- '--target tnfs-launcher' "$bt")" = 3 ] || fail "Build Test does not build the Manager on the three systems"
 grep -q 'NSLocalNetworkUsageDescription' "$pk" || fail "the app does not say why it reaches the local network"
 if ! command -v hdiutil > /dev/null 2>&1; then
     [ "$fails" = 0 ] && { echo "SKIPPED-PART: package_game_only: no hdiutil, the DMG part is skipped (the workflow checks are ok)"; exit 0; }
@@ -32,12 +34,17 @@ fi
 work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
 chk=$repo/tools/check_dmg_contents.sh
-mk() {   # NAME [extra entry]...: a DMG with the game, the Applications link and the extra entries
+mk() {   # NAME [extra entry]...: a DMG with the game, the Applications link and the extra entries (and the Manager in the one named manager)
     name=$1
     shift
     mkdir -p "$work/$name/Spirited Drive.app/Contents/MacOS"
     : > "$work/$name/Spirited Drive.app/Contents/MacOS/tnfs"
     chmod +x "$work/$name/Spirited Drive.app/Contents/MacOS/tnfs"
+    if [ "$name" = manager ]; then
+        mkdir -p "$work/$name/Spirited Drive Manager.app/Contents/MacOS"
+        : > "$work/$name/Spirited Drive Manager.app/Contents/MacOS/tnfs-launcher"
+        chmod +x "$work/$name/Spirited Drive Manager.app/Contents/MacOS/tnfs-launcher"
+    fi
     ln -s /Applications "$work/$name/Applications"
     for extra in "$@"; do mkdir -p "$work/$name/$extra"; done
     # makehybrid, not create: the checker only mounts and lists it, and create mounts a scratch volume and compresses (8-12 s each, and its attach
@@ -47,6 +54,10 @@ mk() {   # NAME [extra entry]...: a DMG with the game, the Applications link and
 mk game
 mk both "Spirited Drive Studio.app"
 mk stray "Notes"
+mk manager
+"$chk" "$work/manager.dmg" 0 1 > /dev/null 2>&1 || fail "a DMG with the Manager did not pass when it is asked for"
+"$chk" "$work/manager.dmg" 0 > /dev/null 2>&1 && fail "a DMG with the Manager passed as a download"
+"$chk" "$work/game.dmg" 0 1 > /dev/null 2>&1 && fail "a DMG without the Manager passed when it is asked for"
 "$chk" "$work/game.dmg" 0 > /dev/null 2>&1 || fail "a game-only DMG did not pass with STUDIO 0"
 "$chk" "$work/game.dmg" 1 > /dev/null 2>&1 && fail "a game-only DMG passed with STUDIO 1 (Studio is missing)"
 "$chk" "$work/both.dmg" 1 > /dev/null 2>&1 || fail "a DMG with Studio did not pass with STUDIO 1"

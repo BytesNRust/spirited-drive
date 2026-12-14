@@ -31,14 +31,20 @@ STUDIO_ICNS=${STUDIO_ICNS:-}
 [ -n "$STUDIO_ICNS" ] || { [ -f "$SRC_DIR/editor/icon/studio.icns" ] && STUDIO_ICNS="$SRC_DIR/editor/icon/studio.icns"; } || true
 [ -n "$STUDIO_ICNS" ] || STUDIO_ICNS=$ICNS
 
+MANAGER_ICNS=${MANAGER_ICNS:-$SRC_DIR/launcher/icon/manager.icns}
+[ -f "$MANAGER_ICNS" ] || MANAGER_ICNS=$ICNS
+
 APP_NAME="Spirited Drive"
+MANAGER_NAME="Spirited Drive Manager"
 STUDIO_NAME="Spirited Drive Studio"
 BUNDLE_ID="com.bytesnrust.spirited-drive"
 STUDIO_ID="com.bytesnrust.spirited-drive-studio"
+MANAGER_ID="com.bytesnrust.spirited-drive-manager"
 MIN_MACOS="11.0"
 
 BIN="$BUILD_DIR/tnfs"
 EDITOR_BIN="$BUILD_DIR/tnfs-track-editor"
+MANAGER_BIN="$BUILD_DIR/tnfs-launcher"
 VERSION_H="$BUILD_DIR/generated/tnfs_version.c"
 [ -x "$BIN" ] || { echo "no tnfs binary in $BUILD_DIR" >&2; exit 1; }
 [ -f "$VERSION_H" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
@@ -182,15 +188,25 @@ EOF
 pack_app "$APP_NAME" "$BUNDLE_ID" tnfs "$BIN" public.app-category.racing-games 1 "$ICNS"
 APP="$OUT_DIR/$APP_NAME.app"
 ARCHS=$(lipo -archs "$APP/Contents/MacOS/tnfs")
+sorted_archs() { lipo -archs "$1" | tr ' ' '\n' | sort | tr '\n' ' '; }
+
+# the Manager, a second app beside the game, only when asked for (Build Test; the release does not ask): optional, it starts the game found next to it (editor/game_find.c)
+MANAGER=""
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    [ -x "$MANAGER_BIN" ] || { echo "no tnfs-launcher in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
+    pack_app "$MANAGER_NAME" "$MANAGER_ID" tnfs-launcher "$MANAGER_BIN" public.app-category.utilities 0 "$MANAGER_ICNS"
+    MANAGER="$OUT_DIR/$MANAGER_NAME.app"
+    [ "$(sorted_archs "$MANAGER/Contents/MacOS/tnfs-launcher")" = "$(sorted_archs "$APP/Contents/MacOS/tnfs")" ] \
+        || { echo "the Manager's architectures differ from the game's ($ARCHS)" >&2; exit 1; }
+fi
 
 STUDIO=""
 if [ "${GAME_ONLY:-0}" = 1 ]; then
-    echo "GAME_ONLY=1: the DMG has the game only" >&2
+    echo "GAME_ONLY=1: no Studio in the DMG" >&2
 elif [ -x "$EDITOR_BIN" ]; then
     pack_app "$STUDIO_NAME" "$STUDIO_ID" tnfs-track-editor "$EDITOR_BIN" public.app-category.developer-tools 0 "$STUDIO_ICNS"
     STUDIO="$OUT_DIR/$STUDIO_NAME.app"
     # one set of architectures for both apps: a universal game with an arm64-only editor would ship a Studio that fails on an Intel Mac
-    sorted_archs() { lipo -archs "$1" | tr ' ' '\n' | sort | tr '\n' ' '; }
     [ "$(sorted_archs "$STUDIO/Contents/MacOS/tnfs-track-editor")" = "$(sorted_archs "$APP/Contents/MacOS/tnfs")" ] \
         || { echo "the editor's architectures differ from the game's ($ARCHS)" >&2; exit 1; }
 elif [ "${REQUIRE_EDITOR:-0}" = 1 ]; then
@@ -204,6 +220,7 @@ DMG="$OUT_DIR/Spirited-Drive-$VERSION-macos.dmg"
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 cp -R "$APP" "$STAGE/"
+[ -z "$MANAGER" ] || cp -R "$MANAGER" "$STAGE/"
 [ -z "$STUDIO" ] || cp -R "$STUDIO" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 sh "$SRC_DIR/tools/make_dmg.sh" "$APP_NAME $VERSION" "$STAGE" "$DMG"
@@ -213,5 +230,6 @@ if [ -n "$SIGN_IDENTITY" ]; then   # an ad hoc signature on a DMG means nothing 
 fi
 
 echo "app:  $APP ($ARCHS)"
+[ -z "$MANAGER" ] || echo "app:  $MANAGER ($ARCHS)"
 [ -z "$STUDIO" ] || echo "app:  $STUDIO ($ARCHS)"
 echo "dmg:  $DMG"
