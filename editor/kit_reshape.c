@@ -102,6 +102,12 @@ int kit_reshape_splice(const char *kit, int stage, int first, int last, int repe
         return 0;
     }
     const int from = first / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, count = last / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT + TRI_NODES_PER_SEGMENT - from;
+    for (int i = 0; i < list.splice_count; ++i)
+        if (kit_reshape_touches(&list.splice[i], from, from + count - 1)) {
+            snprintf(why, cap, "these nodes are already cut or repeated: press Take cut or repeat away first");
+            free(before);
+            return 0;
+        }
     list.splice[list.splice_count++] = repeat > 0 ? (RoadSplice){ from + count, count } : (RoadSplice){ from, -count };
     return keep(kit, stage, path, &list, before, len, history, why, cap);
 }
