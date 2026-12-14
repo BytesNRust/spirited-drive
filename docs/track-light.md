@@ -9,7 +9,8 @@ A line the game does not understand refuses the whole file, with its line number
 ## Grammar
 
 `#` starts a comment; blank lines and indentation mean nothing; a word is a word (`50left` is no line). The first line with a word is `track STEM`, the file's own track. Facts come before the first `time`; a fact after it is a bad
-line. A time appears at most once; a time with no block is the made light with no retouches. Node numbers are inclusive, 0 to the track's last node (the number of nodes is the track's, the file does not say it).
+line. A time appears at most once; a time with no block is the made light with no retouches.
+Where it does not rain or snow (and the road stays dry) is set by the `tunnel` lines: a file that has some is the only source of the roofed stretches, a file with none leaves the road's own tunnels and galleries. Node numbers are inclusive, 0 to the track's last node (the number of nodes is the track's, the file does not say it).
 
     track CY1
     tunnel 1064 1171            # a tunnel (the same at every time of day)
