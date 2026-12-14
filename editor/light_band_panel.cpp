@@ -1,11 +1,13 @@
-// The light band under the Track light window's photo (light_band.h): the whole road, or a stretch of it, a cell per node and point, read only. Over it a ruler with the node numbers, the
-// tunnels (bars) and the lamps (dots); the photo's node is a line, and a click on a cell takes the photo there. Cells a `rows` or `brightness` line wrote are outlined.
+// The light band under the Track light window's photo (light_band.h): the whole road, or a stretch of it, a cell per node and point. Over it a ruler with the node numbers, the tunnels (bars)
+// and the lamps (dots); the photo's node is a line, and with no tool picked a click on a cell takes the photo there. With one, a drag paints the cells (light_brush.h) into the file's `paint`
+// lines, and the right button drags the band along. Cells a `rows`, `brightness` or `paint` line wrote are outlined.
 #include "panels.h"
 #include "help_marker.h"
 #include "ui_probe.h"
 
 extern "C" {
 #include "light_band.h"
+#include "light_brush.h"
 }
 
 #include "imgui.h"
@@ -17,7 +19,6 @@ extern "C" {
 
 namespace {
 
-constexpr int ROW_ORDER[LT_POINTS] = { 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5 };
 constexpr const char *ROW_LABEL[LT_POINTS] = { "10", "9", "8", "7", "6", "C", "1", "2", "3", "4", "5" };
 constexpr float ROW_H = 13.0f, RULER_H = 18.0f, LABEL_W = 22.0f;
 constexpr ImU32 ROWS_EDGE = IM_COL32(255, 191, 51, 255), BRIGHT_EDGE = IM_COL32(70, 170, 255, 255), PAINT_EDGE = IM_COL32(90, 220, 110, 255);
@@ -33,6 +34,11 @@ LightBandView g_view;
 char g_view_of[16];        // the track and road the view is of
 unsigned g_view_nodes;
 bool g_dragged;            // this press moved the band: letting go does not move the photo
+
+LightBrush g_brush = { LIGHT_BRUSH_LIGHTEN, 32, 255, 2, 0, 1 };
+bool g_painting_on;        // a tool is picked: the left button paints
+LightStroke g_stroke;      // of the press that is going on; s.weight is null between presses
+int g_stroke_time;
 
 const unsigned char *made_of(const App *a, unsigned *nodes)
 {
@@ -90,7 +96,7 @@ void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
     const unsigned nodes = c.nodes;
     const unsigned first = static_cast<unsigned>(g_view.first);
     for (int row = 0; row < LT_POINTS; ++row) {
-        const int point = ROW_ORDER[row];
+        const int point = light_band_row_point[row];
         const float y0 = at.y + row * ROW_H, y1 = y0 + ROW_H;
         if (g_view.px >= 1.0) {   // a node wide enough to draw
             for (unsigned n = first; n < nodes && node_x(at.x, n) < at.x + width; ++n) {
@@ -128,7 +134,70 @@ void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
     }
 }
 
-// the mouse over the cells: the wheel zooms about it, a drag moves along, a click takes the photo there, a tooltip says the cell
+// the dab under the mouse, and the lines of the nodes it changed
+void paint_to(App *a, unsigned node, int row)
+{
+    unsigned lo, hi;
+    if (!light_stroke_to(&g_stroke, node, row, &lo, &hi)) return;
+    std::vector<LightTrackPaint> v(hi - lo + 1);
+    for (unsigned n = lo; n <= hi; n++) {
+        v[n - lo].node = n;
+        light_stroke_offsets(&g_stroke, n, v[n - lo].value);
+    }
+    char why[LT_WHY] = "";
+    if (light_track_set_paint(&a->light.session.file, g_stroke_time, v.data(), static_cast<int>(v.size()), why, sizeof why)) app_light_touch(a);
+    else snprintf(a->light.error, sizeof a->light.error, "%s", why);
+}
+
+// the tools, and the settings of the one picked
+void toolbar()
+{
+    static const struct { const char *label, *probe; } TOOLS[] = { { "Lighten", "light_brush_lighten" }, { "Darken", "light_brush_darken" }, { "Flatten", "light_brush_flatten" }, { "Erase", "light_brush_erase" } };
+    if (ImGui::RadioButton("Look", !g_painting_on)) g_painting_on = false;
+    ui_probe("light_brush_look");
+    for (int t = 0; t < 4; t++) {
+        ImGui::SameLine();
+        if (ImGui::RadioButton(TOOLS[t].label, g_painting_on && g_brush.tool == t)) g_painting_on = true, g_brush.tool = t;
+        ui_probe(TOOLS[t].probe);
+    }
+    if (!g_painting_on) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("a click takes the photo there; pick a tool to paint");
+        return;
+    }
+    // each slider says what it is inside itself, and they share the row: the photo's window is narrow
+    const bool value = g_brush.tool != LIGHT_BRUSH_ERASE, flat = g_brush.tool == LIGHT_BRUSH_FLATTEN;
+    const ImGuiStyle &st = ImGui::GetStyle();
+    const float soft_w = ImGui::GetFrameHeight() + st.ItemInnerSpacing.x + ImGui::CalcTextSize("Soft").x;
+    const float each = (ImGui::GetContentRegionAvail().x - soft_w - (value ? 3.0f : 2.0f) * st.ItemSpacing.x) / (value ? 3.0f : 2.0f);
+    const float w = each < ImGui::GetFontSize() * 9 ? each : ImGui::GetFontSize() * 9;
+    if (value) {
+        ImGui::SetNextItemWidth(w);
+        ImGui::SliderInt(flat ? "##value" : "##strength", flat ? &g_brush.value : &g_brush.strength, flat ? 0 : 1, 255, flat ? "to %d" : "strength %d", ImGuiSliderFlags_AlwaysClamp);
+        ui_probe(flat ? "light_brush_value" : "light_brush_strength");
+        ImGui::SameLine();
+    }
+    ImGui::SetNextItemWidth(w);
+    ImGui::SliderInt("##nodes", &g_brush.nodes, 0, 50, "\xc2\xb1%d nodes", ImGuiSliderFlags_AlwaysClamp);
+    ui_probe("light_brush_nodes");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(w);
+    ImGui::SliderInt("##points", &g_brush.points, 0, 5, "\xc2\xb1%d points", ImGuiSliderFlags_AlwaysClamp);
+    ui_probe("light_brush_points");
+    ImGui::SameLine();
+    bool soft = g_brush.soft != 0;
+    if (ImGui::Checkbox("Soft", &soft)) g_brush.soft = soft ? 1 : 0;
+    ui_probe("light_brush_soft");
+}
+
+int row_at(float y, float top)
+{
+    const int row = static_cast<int>((y - top) / ROW_H);
+    return row < 0 ? 0 : row >= LT_POINTS ? LT_POINTS - 1 : row;
+}
+
+// the mouse over the cells: the wheel zooms about it, a drag moves along, a click takes the photo there, a tooltip says the cell; with a tool picked the left button paints and the
+// other two move along
 void mouse(App *a, const Cells &c, ImVec2 at, float width)
 {
     ImGuiIO &io = ImGui::GetIO();
@@ -139,11 +208,25 @@ void mouse(App *a, const Cells &c, ImVec2 at, float width)
         const int row = static_cast<int>((io.MousePos.y - at.y) / ROW_H);
         if (row >= 0 && row < LT_POINTS) {
             const unsigned n = light_band_node_at(&g_view, x, c.nodes);
-            const size_t i = static_cast<size_t>(n) * LT_POINTS + ROW_ORDER[row];
+            const size_t i = static_cast<size_t>(n) * LT_POINTS + light_band_row_point[row];
             ImGui::SetTooltip("node %u, point %s: %d (made %d)", n, ROW_LABEL[row], c.out[i], c.made[i]);
         }
     }
-    if (ImGui::IsItemActivated()) g_dragged = false;
+    if (ImGui::IsItemActivated()) {
+        g_dragged = false;
+        light_stroke_end(&g_stroke);
+        unsigned nodes = 0;
+        const unsigned char *made = made_of(a, &nodes);
+        g_stroke_time = a->light.time;
+        if (g_painting_on && ImGui::IsMouseDown(ImGuiMouseButton_Left) && made != nullptr) light_stroke_begin(&g_stroke, &g_brush, &a->light.session.file, g_stroke_time, made, nodes);
+    }
+    if (g_painting_on) {
+        if (ImGui::IsItemActive() && g_stroke.weight != nullptr && g_stroke.nodes == c.nodes && g_stroke_time == a->light.time)
+            paint_to(a, light_band_node_at(&g_view, x, c.nodes), row_at(io.MousePos.y, at.y));
+        if (ImGui::IsItemActive() && (ImGui::IsMouseDragging(ImGuiMouseButton_Right) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle))) light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
+        if (ImGui::IsItemDeactivated()) light_stroke_end(&g_stroke);
+        return;
+    }
     if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
         light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
         g_dragged = true;
@@ -157,7 +240,7 @@ float light_band_height(const App *a)
 {
     unsigned nodes = 0;
     if (made_of(a, &nodes) == nullptr) return 0.0f;
-    return ImGui::GetFrameHeightWithSpacing() + RULER_H + LT_POINTS * ROW_H + 2.0f * ImGui::GetStyle().ItemSpacing.y;
+    return 2.0f * ImGui::GetFrameHeightWithSpacing() + RULER_H + LT_POINTS * ROW_H + 2.0f * ImGui::GetStyle().ItemSpacing.y;
 }
 
 void light_band_draw(App *a)
@@ -179,7 +262,11 @@ void light_band_draw(App *a)
     ImGui::SameLine();
     help_marker("The light of every point of the road along the track, as the track's file leaves it: the game's made rows, then the Rows, Brightness and paint lines. An orange outline is a Rows line, a "
                 "blue one a Brightness line, a green one a paint line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
-                "a click puts the photo there.");
+                "with no tool picked a click puts the photo there. With one, a drag paints: Lighten and Darken give a stroke "
+                "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
+                "along while a tool is picked. Save keeps the paint, Revert drops it.");
+
+    toolbar();
 
     ImDrawList *dl = ImGui::GetWindowDrawList();
     const ImVec2 top = ImGui::GetCursorScreenPos();
@@ -191,7 +278,7 @@ void light_band_draw(App *a)
     if (cursor >= at.x && cursor < at.x + width) dl->AddLine(ImVec2(cursor, top.y), ImVec2(cursor, at.y + LT_POINTS * ROW_H), IM_COL32(255, 60, 60, 255), 1.5f);
 
     ImGui::SetCursorScreenPos(at);
-    ImGui::InvisibleButton("##band", ImVec2(width, LT_POINTS * ROW_H));
+    ImGui::InvisibleButton("##band", ImVec2(width, LT_POINTS * ROW_H), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
     ui_probe("light_band");
     mouse(a, c, at, width);
 }

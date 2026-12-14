@@ -7,8 +7,13 @@
 
 enum { LIGHT_BAND_ROWS = 1, LIGHT_BAND_BRIGHTNESS = 2, LIGHT_BAND_PAINT = 4 };   /* the marks of a cell: which kind of line wrote it */
 
+/* the band's rows from the top, by point: 10 9 8 7 6 C 1 2 3 4 5, as the road from left to right */
+extern const int light_band_row_point[LT_POINTS];
+
 /* `made` is nodes * LT_POINTS bytes (light_photo_made_rows); `out` and `marks` are as big. */
 void light_band_cells(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks);
+/* the same without the paint lines: what the paint is added to */
+void light_band_base(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks);
 
 #define LIGHT_BAND_MAX_PX 48.0   /* the widest a node is drawn */
 

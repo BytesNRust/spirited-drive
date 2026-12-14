@@ -1077,3 +1077,114 @@ int light_track_remove(LightTrack *f, int time, int kind, int i, char *why, size
     free(work);
     return 1;
 }
+
+void light_track_paint_offsets(const LightTrack *f, int time, unsigned nodes, int *out)
+{
+    memset(out, 0, (size_t)nodes * LT_POINTS * sizeof *out);
+    for (int k = 0; k < f->count; k++) {
+        Words w;
+        LightTrackPaint v;
+        if (f->lines[k].kind != LT_PAINT || f->lines[k].time != time || !split(f->lines[k].text, &w) || p_paint(&w, f->nodes, &v) != NULL || v.node >= nodes) continue;
+        memcpy(out + (size_t)v.node * LT_POINTS, v.value, sizeof v.value);
+    }
+}
+
+static int painted(const LightTrackPaint *v)
+{
+    for (int p = 0; p < LT_POINTS; p++)
+        if (v->value[p] != 0) return 1;
+    return 0;
+}
+
+static char *paint_text(const LightTrack *f, int time, const char *old, const LightTrackPaint *v)
+{
+    char body[128];
+    snprintf(body, sizeof body, "paint %u", v->node);
+    for (int p = 0; p < LT_POINTS; p++) snprintf(body + strlen(body), sizeof body - strlen(body), " %d", v->value[p]);
+    return dress(f, time, old, body);
+}
+
+/* all the nodes in one pass over the file: a stroke writes hundreds of lines, and a change() each would copy the file as many times */
+int light_track_set_paint(LightTrack *f, int time, const LightTrackPaint *v, int n, char *why, size_t cap)
+{
+    if (!kind_ok(time, 0)) return fail(why, cap, "no such time");
+    for (int i = 0; i < n; i++) {
+        if (v[i].node >= f->nodes) return fail(why, cap, "the node of a paint line is inside the track");
+        for (int p = 0; p < LT_POINTS; p++)
+            if (v[i].value[p] < -255 || v[i].value[p] > 255) return fail(why, cap, "the offsets of a paint line are -255..255");
+    }
+    LightTrack *work = clone(f);
+    int *wanted = malloc((size_t)f->nodes * sizeof *wanted);   /* the entry of v for a node, -1 none */
+    int *line = malloc((size_t)f->nodes * sizeof *line);       /* the node's last paint line in the file, -1 none */
+    LightTrackLine *lines = NULL;
+    int ok = work != NULL && wanted != NULL && line != NULL;
+    for (unsigned k = 0; ok && k < f->nodes; k++) wanted[k] = line[k] = -1;
+    for (int i = 0; ok && i < n; i++) wanted[v[i].node] = i;
+    for (int k = 0; ok && k < work->count; k++) {
+        Words w;
+        LightTrackPaint old;
+        if (work->lines[k].kind != LT_PAINT || work->lines[k].time != time || !split(work->lines[k].text, &w) || p_paint(&w, work->nodes, &old) != NULL) continue;
+        line[old.node] = k;
+    }
+    int new_block = 0, at = ok ? insert_at(work, time, &new_block) : 0, added = 0, count = 0;
+    for (int i = 0; ok && i < n; i++)
+        if (wanted[v[i].node] == i && line[v[i].node] < 0 && painted(&v[i])) added++;
+    new_block = new_block && added > 0;
+    if (ok) ok = (lines = malloc((size_t)(work->count + added + 3) * sizeof *lines)) != NULL;
+    for (int k = 0; ok && k <= work->count; k++) {
+        if (k == at && added > 0) {
+            if (new_block) {
+                char head[16];
+                snprintf(head, sizeof head, "time %c", "ABCN"[time]);
+                char *blank = dress(work, time, NULL, ""), *title = dress(work, LT_TIME_FACTS, NULL, head);
+                if (blank != NULL && !work->crlf) blank[0] = '\0';
+                lines[count++] = (LightTrackLine){ blank, LT_OTHER, LT_TIME_FACTS, NULL };
+                lines[count++] = (LightTrackLine){ title, LT_OTHER, LT_TIME_FACTS, NULL };
+                ok = blank != NULL && title != NULL;
+            }
+            for (int i = 0; i < n; i++) {
+                if (wanted[v[i].node] != i || line[v[i].node] >= 0 || !painted(&v[i])) continue;
+                char *text = paint_text(work, time, NULL, &v[i]);
+                lines[count++] = (LightTrackLine){ text, LT_OTHER, LT_TIME_FACTS, NULL };
+                ok = ok && text != NULL;
+            }
+            if (at >= work->count) work->final_newline = 1;
+        }
+        if (k == work->count) break;
+        LightTrackLine old = work->lines[k];
+        work->lines[k].text = NULL;
+        Words w;
+        LightTrackPaint p;
+        const int mine = old.kind == LT_PAINT && old.time == time && split(old.text, &w) && p_paint(&w, work->nodes, &p) == NULL && wanted[p.node] >= 0;
+        if (mine) {
+            const LightTrackPaint *to = &v[wanted[p.node]];
+            char *text = line[p.node] == k && painted(to) ? paint_text(work, time, old.text, to) : NULL;
+            const int drop = line[p.node] != k || !painted(to);
+            free(old.text);
+            if (drop) continue;
+            old.text = text;
+            ok = ok && text != NULL;
+        }
+        lines[count++] = old;
+    }
+    if (ok) {
+        free(work->lines);
+        work->lines = lines, work->count = count, work->cap = work->count;
+        lines = NULL;
+        ok = classify(work) && bad_count(work) <= bad_count(f);
+    }
+    free(wanted), free(line);
+    if (!ok) {
+        if (lines != NULL) {
+            for (int k = 0; k < count; k++) free(lines[k].text);
+            free(lines);
+        }
+        if (work != NULL) light_track_free(work);
+        free(work);
+        return fail(why, cap, "the paint could not be written");
+    }
+    light_track_free(f);
+    *f = *work;
+    free(work);
+    return 1;
+}

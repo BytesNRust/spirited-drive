@@ -133,6 +133,10 @@ int light_track_set_rows(LightTrack *f, int time, int i, const LightTrackRows *v
  * 55 percent, 100 at night), so the panel can say it and a ticked part starts from it. Every has_* is 1; 0 for a time that does not exist. A test keeps it equal to the game's. */
 int light_track_sun_auto(int time, LightTrackSun *out);
 
+/* the paint of `n` nodes at once: each node's one line replaced, added, or removed when its offsets are all 0 */
+int light_track_set_paint(LightTrack *f, int time, const LightTrackPaint *v, int n, char *why, size_t cap);
+/* the offsets the time's paint lines leave, nodes * LT_POINTS of them, a node's last line winning */
+void light_track_paint_offsets(const LightTrack *f, int time, unsigned nodes, int *out);
 /* Drops the i-th line of an owned kind (nothing else moves). 1, or 0 when there is no such line or dropping it would leave a look outside the tunnels (`why`). */
 int light_track_remove(LightTrack *f, int time, int kind, int i, char *why, size_t cap);
 
