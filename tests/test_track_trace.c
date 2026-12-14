@@ -623,6 +623,14 @@ static void test_stage_too_short(void)
     char small[16];
     CHECK(track_trace_stage_short(100, small, sizeof small) && strlen(small) == sizeof small - 1);   /* cut short, still said */
 
+    /* port (P12): the card's own start and run_off move what a stage needs (track_piece.c's rule: a point past the front row and one before the finish) */
+    CHECK(!track_trace_stage_short_at(215 + 2, 0, 0, text, sizeof text));
+    CHECK(track_trace_stage_short_at(601, 500, 0, text, sizeof text) && strstr(text, "point 500") != NULL);
+    CHECK(!track_trace_stage_short_at(685, 500, 0, text, sizeof text) && text[0] == '\0');   /* 500 + 181 + 4 */
+    CHECK(track_trace_stage_short_at(684, 500, 0, text, sizeof text));
+    CHECK(!track_trace_stage_short_at(100, 32, 60, text, sizeof text));                        /* a short road with a short run-off */
+    CHECK(track_trace_stage_short_at(95, 32, 60, text, sizeof text) && strstr(text, "ends 60 points") != NULL);
+
     /* the shortest road that is a stage (a new project's straight): whole metres, the fewest whole segments whose nodes are enough */
     const double metres = track_trace_stage_min_length();
     CHECK(metres == floor(metres));

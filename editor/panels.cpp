@@ -638,6 +638,74 @@ static void own_traits(App *a)
     own_combo("##dust", "gp_dust", "gp_dust_yes", "gp_dust_no", p->rally_dust, sizeof p->rally_dust);
 }
 
+// why the value typed will not be saved, under its box
+static void key_refusal(const char *key, const char *value)
+{
+    char why[APP_MSG];
+    if (project_key_ok(key, value, why, sizeof why)) return;
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", why);
+    ImGui::PopTextWrapPos();
+}
+
+// port (P12): a stage's start and run-off (they move what a road needs, so the road is measured again)
+static void line_box(App *a, const char *key, const char *id, const char *probe, const char *hint, char *value, size_t cap)
+{
+    if (ImGui::InputTextWithHint(id, hint, value, cap, ImGuiInputTextFlags_CharsDecimal)) a->dirty = 1;
+    ui_probe(probe);
+    key_refusal(key, value);
+}
+
+// the four split points, a box each, kept as mod.ini's "20,40,60,80"; all empty is the key left out
+static void split_boxes(Project *p)
+{
+    static const char *const HINTS[4] = { "20", "40", "60", "80" }, *const IDS[4] = { "##split1", "##split2", "##split3", "##split4" },
+                             *const PROBES[4] = { "gp_split_1", "gp_split_2", "gp_split_3", "gp_split_4" };
+    char part[4][3] = { "", "", "", "" };
+    const char *c = p->splits;
+    for (int k = 0; k < 4 && *c != '\0'; ++k) {
+        const size_t n = strcspn(c, ",");
+        snprintf(part[k], sizeof part[k], "%.*s", (int)n, c);
+        c += c[n] == ',' ? n + 1 : n;
+    }
+    bool changed = false;
+    const float width = ImGui::GetFontSize() * 3.0f;
+    for (int k = 0; k < 4; ++k) {
+        if (k > 0) ImGui::SameLine();
+        ImGui::SetNextItemWidth(width);
+        changed |= ImGui::InputTextWithHint(IDS[k], HINTS[k], part[k], sizeof part[k], ImGuiInputTextFlags_CharsDecimal);
+        ui_probe(PROBES[k]);
+    }
+    if (changed) {
+        if (part[0][0] == '\0' && part[1][0] == '\0' && part[2][0] == '\0' && part[3][0] == '\0') p->splits[0] = '\0';
+        else snprintf(p->splits, sizeof p->splits, "%s,%s,%s,%s", part[0], part[1], part[2], part[3]);
+    }
+    key_refusal("splits", p->splits);
+}
+
+// port (P12): where the race starts and finishes and takes its split times; closed until one is set
+static void race_lines(App *a)
+{
+    Project *p = &a->project;
+    ImGui::Spacing();
+    ImGui::SetNextItemOpen(p->start[0] != '\0' || p->run_off[0] != '\0' || p->splits[0] != '\0', ImGuiCond_Appearing);
+    const bool open = ImGui::CollapsingHeader(a->trace.closed ? "Split points" : "Start, finish and split points");
+    ui_probe("gp_lines");
+    if (!open) return;
+    if (!a->trace.closed) {
+        gameplay_label("Start", "gp_start_help",
+                       "The road point of the grid's front row, from 32 (where the CD's tracks start, when left empty) to 2000. A point is 6 m of road.");
+        line_box(a, "start", "##start", "gp_start", "32", p->start, sizeof p->start);
+        gameplay_label("Road after the finish", "gp_run_off_help",
+                       "The road points left after the finish, from 60 to 2000; left empty, 181 (1.1 km), as the CD's tracks. A point is 6 m of road.");
+        line_box(a, "run_off", "##run_off", "gp_run_off", "181", p->run_off, sizeof p->run_off);
+    }
+    gameplay_label("Split points (%)", "gp_splits_help",
+                   "Where the four split times before the finish fall, in percent of what is raced (of the lap on a circuit), each above the one before. "
+                   "Left empty: 20, 40, 60, 80.");
+    split_boxes(p);
+}
+
 void gameplay_panel(App *a)
 {
     if (ImGui::Begin(PANEL_GAMEPLAY)) {
@@ -672,6 +740,7 @@ void gameplay_panel(App *a)
         }
 
         own_traits(a);
+        race_lines(a);
 
         gameplay_label("Times of day", "gp_times_help", "The times of day it takes; with several, its page shows a Time of day row that steps through them.");
         times_boxes(a);

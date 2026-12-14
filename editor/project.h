@@ -45,6 +45,9 @@ typedef struct {
     /* port (studio P2): the track's own traits, mod.ini's keys of the same names over what edge= and traits_from= give ("" not given): yes or no, ground= verge, dirt,
      * sand or grass; a circuit's card never says traffic or police */
     char traffic[8], police[8], ground[8], sound_gravel[8], sound_water[8], rally_dust[8];
+    /* port (P12): mod.ini's keys of the same names ("" not given): where a stage's grid stands and how much road follows its finish, in road points (a circuit's card
+     * says neither), and the four split points, "20,40,60,80" */
+    char start[8], run_off[8], splits[16];
 } Project;
 
 /* the engine's six verge words, in its order (core/formats/track_piece.c): project.ini's edge= is one of them, grass when it is not there */
@@ -105,8 +108,10 @@ int project_art_is_generic(const char *dir, const char *generic);
 /* Sets the edge= line of `dir`'s project.ini to `edge` (one of PROJECT_EDGES): the line is replaced where it is or added at the end, every other
  * byte of the file stays. 1 on success, 0 with `why` (an unknown word leaves the file as it is). */
 int project_set_edge(const char *dir, const char *edge, char *why, size_t why_cap);
-/* The same for a Gameplay key: "road", "traits_from", "times", "length", "laps", "traffic", "police", "ground", "sound_gravel", "sound_water" or "rally_dust", with a value the piece takes (an empty one but for road is the key left unset).
+/* The same for a Gameplay key: "road", "traits_from", "times", "length", "laps", "traffic", "police", "ground", "sound_gravel", "sound_water", "rally_dust", "start", "run_off" or "splits", with a value the piece takes (an empty one but for road is the key left unset).
  * 1 on success, 0 with `why` for another key or a value the piece would refuse. */
+/* 1 when a Gameplay key takes `value`, else 0 with `why` */
+int project_key_ok(const char *key, const char *value, char *why, size_t why_cap);
 int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap);
 /* The same for a text of the card: "author", "licence" or "description", one line, "" for not given. 1 when written. */
 int project_set_text(const char *dir, const char *key, const char *value, char *why, size_t why_cap);

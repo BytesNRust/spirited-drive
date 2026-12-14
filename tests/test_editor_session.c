@@ -806,6 +806,32 @@ static void check_app_flow(void)
     CHECK(!project_set_key(one, "traffic", "maybe", refused, sizeof refused) && strstr(refused, "yes or no") != NULL);
     CHECK(!project_set_key(one, "ground", "snow", refused, sizeof refused) && strstr(refused, "verge, dirt, sand or grass") != NULL);
 
+    /* port (P12): where the stage starts and finishes and its split points: unsaved until Save, part of the records' print, kept by a reopened project */
+    struct {
+        char *value;
+        size_t cap;
+        const char *word;
+    } const lines[] = { { a->project.start, sizeof a->project.start, "200" }, { a->project.run_off, sizeof a->project.run_off, "90" },
+                        { a->project.splits, sizeof a->project.splits, "10,30,50,90" } };
+    for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i) {
+        CHECK(lines[i].value[0] == '\0' && !app_records_change(a));
+        snprintf(lines[i].value, lines[i].cap, "%s", lines[i].word);
+        CHECK(app_modified(a) && app_records_change(a));
+        CHECK(app_save(a) && !app_modified(a) && !app_records_change(a));
+    }
+    CHECK(app_open_project(a, one) && !app_modified(a));
+    for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i) CHECK(strcmp(lines[i].value, lines[i].word) == 0);
+    /* a start past what the road holds: the editor says the road is too short, as for one under the CD's lines */
+    snprintf(a->project.start, sizeof a->project.start, "1900");
+    a->dirty = 1, app_recompute(a);
+    CHECK(a->stage_short && strstr(a->stage_text, "point 1900") != NULL);
+    snprintf(a->project.start, sizeof a->project.start, "200");
+    a->dirty = 1, app_recompute(a);
+    CHECK(!project_set_key(one, "start", "31", refused, sizeof refused) && strstr(refused, "32 to 2000") != NULL);
+    CHECK(!project_set_key(one, "run_off", "59", refused, sizeof refused) && strstr(refused, "60 to 2000") != NULL);
+    CHECK(!project_set_key(one, "splits", "20,20,60,80", refused, sizeof refused) && strstr(refused, "four rising") != NULL);
+    CHECK(!project_set_key(one, "splits", "20,40,60,", refused, sizeof refused));
+
     /* Open wants a project; New wants none */
     CHECK(!app_open_project(a, two));                        /* no project.ini there yet */
     CHECK(strstr(a->status, "no project") != NULL);
