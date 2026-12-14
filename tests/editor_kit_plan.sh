@@ -26,6 +26,10 @@ run "patience:5,ui-rect:kit_plan,kit-plan,ui-click:kit_plan_stage2,patience:5,ki
 grep -q "^kit plan: stage 1 nodes [1-9][0-9]* " "$work/log" || fail "no plan of stage 1: $(grep -i plan "$work/log")"
 grep -q "^kit plan: stage 2 nodes [1-9][0-9]* " "$work/log" || fail "the radio did not show stage 2: $(grep -i plan "$work/log")"
 
+# opened again, the saved window layout settles after the first frame: the plan still fits
+run "patience:5,kit-plan" || fail "the plan view, opened again: $(tail -5 "$work/log")"
+grep -q "^kit view: fitted" "$work/log" || fail "a plan nobody moved does not fit its window: $(grep -i 'kit view' "$work/log")"
+
 # a stretch picked by its node numbers, its left wall typed, then Undo
 run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,kit-road,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,kit-road,undo,patience:5,kit-road" ||
     fail "editing a stretch: $(tail -5 "$work/log")"

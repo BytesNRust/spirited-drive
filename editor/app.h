@@ -183,6 +183,7 @@ typedef struct {
     } kart;
     KitPlan *kit_plan;           /* a whole track's plan view (kit_plan.h), made when the Card is first drawn; NULL until then */
     View kit_view;               /* its own view: the track editor's is `view` */
+    int kit_view_moved;          /* dragged or zoomed: the window stops fitting it */
     KitRoadHistory *kit_road;    /* the road edits to take back, made with the first one (kit_road.h) */
     int kit_from, kit_to;        /* the picked stretch of the plan's road, nodes from and to */
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */

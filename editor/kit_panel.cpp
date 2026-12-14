@@ -174,13 +174,15 @@ void plan_view(App *a)
     View &v = a->kit_view;
     ImGui::InvisibleButton("kit_plan", size);
     ui_probe("kit_plan");
+    const bool resized = v.width != (int)size.x || v.height != (int)size.y;   // the saved layout settles after the first frame
     v.width = (int)size.x, v.height = (int)size.y;
-    if (v.scale <= 0) kit_plan_fit(p, &v, v.width, v.height);
+    if (v.scale <= 0 || (resized && !a->kit_view_moved)) kit_plan_fit(p, &v, v.width, v.height);
     const ImGuiIO &io = ImGui::GetIO();
-    if (ImGui::IsItemActive()) v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale;
+    if (ImGui::IsItemActive() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
+        v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale, a->kit_view_moved = 1;
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
-        v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
+        a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
     if (ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     ImDrawList *list = ImGui::GetWindowDrawList();
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
