@@ -57,7 +57,8 @@ size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap);
 double road_reshape_weight(const RoadReshape *edit, int node);
 
 /* The list's splices made on a TRI (after road_reshape_apply, which keeps the node count): a new TRI in *out (malloc'd, *out_size bytes); the
- * input's bytes when there is none. Nodes, terrain, speeds and scenery follow their base node (cut scenery is dropped, a copy brings none). Refused: a
+ * input's bytes when there is none. Nodes, terrain, speeds and scenery follow their base node (cut scenery is dropped, a repeated node's objects stand in
+ * the copy too, as far as the table's TRI_SCENERY_MAX records go: road_reshape_scenery_left). Refused: a
  * circuit (its ring is a power of two), parts of segments, a cut of the first segment or past the end, a copy of nodes before the start, stretches
  * that overlap, a road left under 8 or over 599 segments. 1; 0 with err naming the splice, *out NULL. */
 int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *list, uint8_t **out, size_t *out_size, ExchangeError *err);
@@ -67,8 +68,12 @@ int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *
  * segment): a speed set by hand stays. NULL: none is. 1; 0 with err naming the edit or the node, tri untouched. */
 int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, const uint8_t *base_speeds, RoadReshapeReport *report, ExchangeError *err);
 
+/* How many objects of the repeated stretches do not fit in the TRI's table (the CD's roads hold up to 998 of its 1000); 0 when the TRI cannot be read */
+int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshapeList *list);
+
 /* A built light or places file's node numbers moved to the spliced road's: a range (tunnel, canyon, car_dim, brightness, tone, rows, a ranged
- * tunnel_look) keeps the nodes left of it, a range, a lamp or a paint line all cut goes; every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
+ * tunnel_look) keeps the nodes left of it, a range, a lamp or a paint line all cut goes, a lamp or paint line of a repeated node
+ * is in the copy too; every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len);
 
 /* The index in the built road of the base node `node`: moved by the splices before it, -1 when it is cut (the pinned edits keep it). */

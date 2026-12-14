@@ -35,6 +35,7 @@ typedef struct {
     int splices;                                                     /* the list's cuts and repeats (in base nodes, as everything above is) */
     RoadSplice splice[ROAD_SPLICE_MAX];
     int built_nodes;                                                 /* the node count they make */
+    int scenery_left;                                                /* objects of the repeated stretches that did not fit the road's table */
     KitPlanPoint built[TRI_NODE_CAPACITY];                           /* splices: the road they make */
 } KitPlan;
 

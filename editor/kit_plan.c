@@ -92,6 +92,7 @@ static int spliced_road(const uint8_t *data, size_t size, const RoadReshapeList 
         return 0;
     }
     out->splices = list->splice_count;
+    out->scenery_left = road_reshape_scenery_left(data, size, list);
     memcpy(out->splice, list->splice, sizeof out->splice);
     out->built_nodes = (int)tri.node_count;
     for (int i = 0; i < out->built_nodes; ++i) {
@@ -150,7 +151,7 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
         snprintf(why, cap, "%s", err.message);
         return 0;
     }
-    out->reshaped = out->splices = out->built_nodes = 0;
+    out->reshaped = out->splices = out->built_nodes = out->scenery_left = 0;
     if (!reshape(kit, stage, data, size, out, why, cap)) {
         free(data);
         return 0;

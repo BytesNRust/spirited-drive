@@ -421,7 +421,8 @@ static void test_splice_straight(void)
     CHECK(tri != NULL);
     if (tri == NULL) return;
     mark_segments(tri, size);
-    put_scenery(tri, size, 0, 10, 100), put_scenery(tri, size, 1, 44, 200), put_scenery(tri, size, 2, 100, 300), put_scenery(tri, size, 3, NODES - 1, 400);
+    put_scenery(tri, size, 0, 10, 100), put_scenery(tri, size, 1, 34, 150), put_scenery(tri, size, 2, 44, 200), put_scenery(tri, size, 3, 100, 300);
+    put_scenery(tri, size, 4, NODES - 1, 400);
 
     RoadReshapeList list = { 0 };
     list.splice_count = 1;
@@ -438,11 +439,11 @@ static void test_splice_straight(void)
         }
         Tri t;
         CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
-        CHECK_EQ_INT((int)t.scenery_count, 3);   /* node 44's went with the cut */
+        CHECK_EQ_INT((int)t.scenery_count, 4);   /* node 44's went with the cut */
         CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 0)), 10);
-        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 1)), 88);
-        CHECK_EQ_INT(get_i16(scenery_of(out, out_size, 1) + 10), 300);
-        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 2)), 108);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 2)), 88);
+        CHECK_EQ_INT(get_i16(scenery_of(out, out_size, 2) + 10), 300);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 3)), 108);
     }
     free(out);
 
@@ -456,9 +457,23 @@ static void test_splice_straight(void)
         for (int i = 0; i <= 128; ++i) CHECK(fabs(metres(node_of(out, out_size, i).position.z) - i * SPACING) < 0.001);
         Tri t;
         CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
-        CHECK_EQ_INT((int)t.scenery_count, 4);   /* the copies bring none */
-        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 1)), 52);
-        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 3)), 128);
+        static const int at[] = { 10, 34, 42, 52, 108, 128 };   /* node 34 is in the repeated 32..39: its copy at 42, the records still in node order */
+        CHECK_EQ_INT((int)t.scenery_count, 6);
+        for (int i = 0; i < 6 && t.scenery_count == 6; ++i) CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, i)), at[i]);
+        CHECK_EQ_INT(get_i16(scenery_of(out, out_size, 2) + 10), 150);
+        CHECK_EQ_INT(road_reshape_scenery_left(tri, size, &list), 0);
+    }
+    free(out);
+
+    for (int i = 0; i < TRI_SCENERY_MAX; ++i) put_scenery(tri, size, i, 34, i);   /* a full table, as the CD's nearly are: no room for a copy */
+    out = splice(tri, size, &list, &out_size);
+    CHECK(out != NULL);
+    if (out != NULL) {
+        Tri t;
+        CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+        CHECK_EQ_INT((int)t.scenery_count, TRI_SCENERY_MAX);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, TRI_SCENERY_MAX - 1)), 34);
+        CHECK_EQ_INT(road_reshape_scenery_left(tri, size, &list), TRI_SCENERY_MAX);
     }
     free(out);
     free(tri);
@@ -584,6 +599,14 @@ static void test_splice_lines(void)
     char *got = road_reshape_remap(&list, text, sizeof text - 1, &len);
     CHECK(got != NULL);
     if (got != NULL && (len != sizeof want - 1 || memcmp(got, want, len) != 0)) { fprintf(stderr, "got:\n%.*s\n", (int)len, got); CHECK(0); }
+    free(got);
+
+    /* a lamp or paint line of the repeated stretch (32..39) is in the copy too (40..47), with the rest of its line */
+    static const char lit[] = "time A\n  lamp 36 150 ff2000 8\n  paint 36 1 2 3\n  lamp 40 90";
+    static const char both[] = "time A\n  lamp 36 150 ff2000 8\n  lamp 44 150 ff2000 8\n  paint 36 1 2 3\n  paint 44 1 2 3\n  lamp 48 90";
+    got = road_reshape_remap(&list, lit, sizeof lit - 1, &len);
+    CHECK(got != NULL);
+    if (got != NULL && (len != sizeof both - 1 || memcmp(got, both, len) != 0)) { fprintf(stderr, "got:\n%.*s\n", (int)len, got); CHECK(0); }
     free(got);
 }
 
