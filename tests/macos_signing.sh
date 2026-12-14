@@ -184,5 +184,24 @@ else
     echo "SKIPPED-PART: macos_signing: no plutil (not a Mac), the notarize part is left out; the workflow, package and keychain checks ran"
 fi
 
+# --- make_dmg.sh with a made-up hdiutil: "Resource busy" is tried again, and what hdiutil said reaches the log
+mkdir "$work/dbin"
+# fails the first $DMG_FAILS calls, leaving a partial image as the real one may; -quiet hides the error, as the real one does
+printf '#!/bin/sh\necho "hdiutil $*" >> "%s/dcalls"\nfor a in "$@"; do out=$a; done\ncase " $* " in *" -quiet "*) q=1 ;; *) q=0 ;; esac\n[ ! -e "$out" ] || { echo "hdiutil: create failed - File exists" >&2; exit 1; }\n: > "$out"\nif [ "$(grep -c . "%s/dcalls")" -le "$DMG_FAILS" ]; then [ "$q" = 1 ] || echo "hdiutil: create failed - Resource busy" >&2; exit 1; fi\n' "$work" "$work" > "$work/dbin/hdiutil"
+chmod +x "$work/dbin/hdiutil"
+mkdir "$work/stage"
+dmg() { rm -f "$work/dcalls" "$work/out.dmg"; env PATH="$work/dbin:$PATH" DMG_FAILS="$1" DMG_RETRY_WAIT=0 sh "$repo/tools/make_dmg.sh" "Spirited Drive 1.0" "$work/stage" "$work/out.dmg" > "$work/dout" 2>&1; }
+if dmg 2; then
+    [ "$(grep -c . "$work/dcalls")" = 3 ] || fail "hdiutil ran $(grep -c . "$work/dcalls") times, not 3"
+    grep -q 'Resource busy' "$work/dout" || fail "the hdiutil error does not reach the log"
+    grep -qF -- "create -volname Spirited Drive 1.0 -srcfolder $work/stage -format UDZO -fs HFS+ $work/out.dmg" "$work/dcalls" || fail "hdiutil's arguments changed: $(cat "$work/dcalls")"
+else
+    fail "a busy hdiutil that works on the third try failed the package: $(cat "$work/dout")"
+fi
+if dmg 9; then fail "an hdiutil that always fails passed"; else
+    [ "$(grep -c . "$work/dcalls")" = 3 ] || fail "hdiutil was not tried 3 times"
+fi
+grep -q 'make_dmg.sh" "$APP_NAME $VERSION" "$STAGE" "$DMG"' "$pk" || fail "package_macos.sh does not make the DMG with make_dmg.sh"
+
 [ "$fails" = 0 ] || exit 1
 echo "ok"
