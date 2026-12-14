@@ -26,7 +26,8 @@ typedef struct {
     KitPlanPoint left[TRI_NODE_CAPACITY], right[TRI_NODE_CAPACITY];   /* the terrain rows' outermost points */
     KitPlanPoint mark[TRI_SCENERY_MAX];                              /* the scenery objects */
     uint8_t field[KIT_ROAD_FIELDS][TRI_NODE_CAPACITY];               /* each field's value (kit_road.h) */
-    uint8_t changed[TRI_NODE_CAPACITY];                              /* 1: one of them is not the base's */
+    KitRoadPoint profile[TRI_NODE_CAPACITY][KIT_ROAD_POINTS];        /* the terrain's rows */
+    uint8_t changed[TRI_NODE_CAPACITY];                              /* 1: a field or the row is not the base's */
 } KitPlan;
 
 /* Stage `stage` of the kit at `kit` into `out`. 0 with `why`, and `out` empty, when it does not build. */

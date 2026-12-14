@@ -251,6 +251,50 @@ static void a_strips_picture_is_set_by_name(const char *kit)
     kit_plan_free(&plan);
 }
 
+/* a point of the terrain's row raised along a stretch: that point alone goes up (the next one out is stored from it, so it is stored lower by as much) */
+static void a_terrain_point_is_raised_alone(const char *kit)
+{
+    static KitPlan plan;
+    static KitRoadHistory history;
+    char why[200] = "";
+    static const int POINT[] = { 3, 5, 6, 10 };   /* right 3, right 5 (the last), left 1, left 5 (the last) */
+    for (size_t k = 0; k < sizeof POINT / sizeof POINT[0]; ++k) {
+        const int point = POINT[k], last = point == 5 || point == 10;
+        size_t size = 0, n = 0;
+        uint8_t *before = road(kit, &size);
+        Tri tri;
+        CHECK_EQ_INT(tri_open(&tri, before, size), TRI_OK);
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        const double height = plan.profile[41][point].height, side = plan.profile[41][point].side;
+        CHECK(point <= 5 ? side > 0 : side < 0);
+        double next = last ? 0 : plan.profile[41][point + 1].height;
+        CHECK_EQ_INT(kit_road_raise(kit, 1, point, 40, 43, 64, &history, why, sizeof why), 1);   /* half a metre */
+        uint8_t *now = road(kit, &n);
+        int bad = 0, moved = 0;
+        for (size_t i = 0; i < size && i < n; ++i) {
+            const long rel = (long)i - (long)(tri.terrain_offset + 10 * TRI_SEGMENT_SIZE + 0x18);
+            if (rel >= 0 && rel < 4 * 66 && (rel % 66 == 6 * point + 2 || (!last && rel % 66 == 6 * (point + 1) + 2))) { i++; moved++; continue; }
+            bad += now[i] != before[i];
+        }
+        CHECK_EQ_INT(bad, 0);
+        CHECK_EQ_INT(moved, last ? 4 : 8);
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        CHECK(near(plan.profile[41][point].height, height + 0.5));
+        if (!last) CHECK(near(plan.profile[41][point + 1].height, next));
+        CHECK(plan.changed[40] && !plan.changed[44] && !plan.changed[39]);
+        CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+        uint8_t *back = road(kit, &n);
+        CHECK(memcmp(back, before, size) == 0);
+        free(before), free(now), free(back);
+    }
+    CHECK_EQ_INT(kit_road_raise(kit, 1, 0, 40, 43, 64, &history, why, sizeof why), 0);    /* the middle is the road itself */
+    CHECK_EQ_INT(kit_road_raise(kit, 1, 11, 40, 43, 64, &history, why, sizeof why), 0);
+    CHECK_EQ_INT(kit_road_raise(kit, 1, 3, 40, 43, 40000, &history, why, sizeof why), 0);   /* past what a row holds */
+    CHECK_EQ_INT(kit_road_can(&history, 0), 0);
+    kit_road_history_free(&history);
+    kit_plan_free(&plan);
+}
+
 /* the plan, the picked stretch and the steps to take back belong to the project that is open: opening one again starts with none */
 static void opening_a_project_starts_over(const char *kit)
 {
@@ -301,5 +345,6 @@ int main(int argc, char **argv)
     a_packed_field_changes_its_half_alone(argv[1]);
     a_segment_field_changes_its_segments_alone(argv[1]);
     a_strips_picture_is_set_by_name(argv[1]);
+    a_terrain_point_is_raised_alone(argv[1]);
     return TEST_REPORT();
 }

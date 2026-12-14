@@ -34,6 +34,7 @@ static int read_tri(const Tri *tri, KitPlan *out)
         const TriRow *row = &segment.rows[i % TRI_NODES_PER_SEGMENT];
         out->centre[i] = point(node.position.x, node.position.z);
         for (int f = 0; f < KIT_ROAD_FIELDS; ++f) out->field[f][i] = (uint8_t)kit_road_value(tri, (int)i, (KitRoadField)f);
+        kit_road_profile(tri, (int)i, out->profile[i]);
         out->right[i] = outer(&node, &row->middle, row->right);
         out->left[i] = outer(&node, &row->middle, row->left);
     }
@@ -60,9 +61,13 @@ static void mark_changed(const char *kit, KitPlan *out)
     snprintf(rel, sizeof rel, "base/%d/road.tri", out->stage);
     uint8_t *data = fsio_find_ci(kit, rel, path, sizeof path) ? fsio_read_file(path, &size, &err) : NULL;
     if (data != NULL && tri_open(&base, data, size) == TRI_OK)
-        for (int i = 0; i < out->nodes && (uint32_t)i < base.node_count; ++i)
+        for (int i = 0; i < out->nodes && (uint32_t)i < base.node_count; ++i) {
+            KitRoadPoint was[KIT_ROAD_POINTS];
+            kit_road_profile(&base, i, was);
+            for (int k = 0; k < KIT_ROAD_POINTS; ++k) out->changed[i] |= out->profile[i][k].height != was[k].height;
             for (int f = 0; f < KIT_ROAD_FIELDS; ++f)
                 out->changed[i] |= out->field[f][i] != kit_road_value(&base, i, (KitRoadField)f);
+        }
     free(data);
 }
 

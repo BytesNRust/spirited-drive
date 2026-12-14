@@ -165,6 +165,63 @@ void texture_rows(App *a, const KitPlan &p, float width)
     }
 }
 
+// the ground across the road at the stretch's first node: a point picked in the drawing, raised for the whole stretch
+void terrain_rows(App *a, const KitPlan &p)
+{
+    const bool open = ImGui::CollapsingHeader("Terrain of the picked stretch");
+    ui_probe("kit_road_terrain");
+    if (!open) return;
+    if (a->kit_point < 1 || a->kit_point >= KIT_ROAD_POINTS) a->kit_point = 1;
+    const KitRoadPoint *point = p.profile[a->kit_from];
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 8), origin = ImGui::GetCursorScreenPos();
+    if (size.x < 1) return;
+    double reach = 1, low = point[0].height, high = point[0].height;
+    for (int i = 0; i < KIT_ROAD_POINTS; ++i)
+        reach = std::max(reach, std::fabs(point[i].side)), low = std::min(low, point[i].height), high = std::max(high, point[i].height);
+    const double middle = (low + high) / 2, tall = std::max(high - low, 4.0);   // flat ground stays flat
+    const float margin = 8;
+    ImVec2 at[KIT_ROAD_POINTS];
+    for (int i = 0; i < KIT_ROAD_POINTS; ++i)
+        at[i] = ImVec2(origin.x + size.x / 2 + (float)(point[i].side / reach) * (size.x / 2 - margin),
+                       origin.y + size.y / 2 - (float)((point[i].height - middle) / tall) * (size.y - 2 * margin));
+    ImGui::InvisibleButton("kit_terrain", size);
+    if (ImGui::IsItemClicked()) {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        double near = 0;
+        for (int i = 1; i < KIT_ROAD_POINTS; ++i) {
+            const double d = std::hypot(at[i].x - mouse.x, at[i].y - mouse.y);
+            if (i == 1 || d < near) near = d, a->kit_point = i;
+        }
+    }
+    ImDrawList *list = ImGui::GetWindowDrawList();
+    list->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), PLAN_BACKGROUND);
+    for (int side = 1; side <= 6; side += 5)
+        for (int i = side; i < side + 5; ++i) list->AddLine(at[i == side ? 0 : i - 1], at[i], PLAN_ROAD, 2);
+    for (int i = 0; i < KIT_ROAD_POINTS; ++i) {
+        list->AddCircleFilled(at[i], i == a->kit_point ? 6.0f : 3.0f, i == a->kit_point ? PLAN_PICKED : PLAN_EDGE);
+        if (i == 0) continue;
+        char probe[32];
+        std::snprintf(probe, sizeof probe, "kit_terrain_%s%d", i <= 5 ? "right" : "left", (i - 1) % 5 + 1);
+        ui_probe_rect(probe, at[i].x - 4, at[i].y - 4, 8, 8);
+    }
+    list->AddText(ImVec2(origin.x + 8, origin.y + 4), PLAN_EDGE, "Left");
+    list->AddText(ImVec2(origin.x + size.x - ImGui::CalcTextSize("Right").x - 8, origin.y + 4), PLAN_EDGE, "Right");
+    static float typed;
+    float by = typed;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
+    ImGui::InputFloat("##raise", &by, 0, 0, "%.2f");
+    ui_probe("kit_road_raise");   // the label apart: a probe's click goes to its middle
+    if (ImGui::IsItemActive()) typed = by;
+    if (ImGui::IsItemDeactivatedAfterEdit() && by != 0) app_kit_road_raise(a, by);
+    if (ImGui::IsItemDeactivated()) typed = 0;
+    ImGui::SameLine();
+    ImGui::Text("Raise by (m).  Point %s %d: %.1f m from the middle, %+.2f m from the road", a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1,
+                std::fabs(point[a->kit_point].side), point[a->kit_point].height - point[0].height);
+    ImGui::SameLine();
+    help_marker("The ground across the road at the stretch's first node, heights drawn larger than widths. A raise goes to the picked point of every node of the stretch; "
+                "the other points stay where they are. The car drives at the road's own height: a raised point under the road is picture only.");
+}
+
 // the picked stretch of the road: its node numbers, and what is typed for all of it
 void stretch_rows(App *a, const KitPlan &p)
 {
@@ -195,6 +252,7 @@ void stretch_rows(App *a, const KitPlan &p)
         ImGui::TextUnformatted(LABEL[f]);
     }
     texture_rows(a, p, width);
+    terrain_rows(a, p);
 }
 
 // a click in the plan picks the nearest node within reach; with Shift the pick grows to it
@@ -266,8 +324,10 @@ void plan_view(App *a)
     }
     const bool objects = std::strcmp(step_nav_active(a), "Scenery") == 0;
     if (!objects) stretch_rows(a, *p);
-    const ImVec2 size = ImGui::GetContentRegionAvail(), origin = ImGui::GetCursorScreenPos();
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImVec2 size = ImGui::GetContentRegionAvail();
     if (size.x < 1 || size.y < 1) return;
+    size.y = std::max(size.y, ImGui::GetFontSize() * 16);   // with the sections open the window scrolls; the plan stays usable
     View &v = a->kit_view;
     ImGui::InvisibleButton("kit_plan", size);
     ui_probe("kit_plan");

@@ -10,6 +10,7 @@
 #include "track_masks.h"
 #include "track_kit_project.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -158,6 +159,22 @@ int app_kit_road_set(App *a, KitRoadField field, int value)
     const int span = kit_road_span(field);   /* a segment's field reaches the whole segments the stretch touches */
     snprintf(a->status, sizeof a->status, "nodes %d to %d: %s %s; a changed road starts its records anew", a->kit_from / span * span, a->kit_to / span * span + span - 1,
              NAME[field], shown);
+    plan_reread(a);
+    return 1;
+}
+
+int app_kit_road_raise(App *a, double metres)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0 || a->kit_point < 1) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    const int steps = (int)lround(fmin(fmax(metres / KIT_ROAD_HEIGHT_UNIT, INT16_MIN), INT16_MAX));
+    if (!kit_road_raise(a->dir, a->kit_plan->stage, a->kit_point, a->kit_from, a->kit_to, steps, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "nodes %d to %d: terrain %s %d raised %.3f m; a changed road starts its records anew", a->kit_from, a->kit_to,
+             a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1, steps * KIT_ROAD_HEIGHT_UNIT);
     plan_reread(a);
     return 1;
 }

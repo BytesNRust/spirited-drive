@@ -187,6 +187,7 @@ typedef struct {
     int kit_view_moved;          /* dragged or zoomed: the window stops fitting it */
     KitRoadHistory *kit_road;    /* the road edits to take back, made with the first one (kit_road.h) */
     int kit_from, kit_to;        /* the picked stretch of the plan's road, nodes from and to */
+    int kit_point;               /* the terrain point picked in the cross section (kit_road.h), 0 until one is */
     KitScenery *kit_scenery;     /* the objects of the plan's stage (kit_scenery.h), made with the Scenery step; kit_scenery_stage 0 until read */
     int kit_scenery_stage, kit_sel, kit_place, kit_kind;   /* kit_sel the picked object (-1 none); a click places a new one of kit_kind */
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
@@ -736,6 +737,8 @@ int app_kit_build(App *a);
 int app_kit_plan_show(App *a, int stage);
 /* The picked stretch's `field` set to `value` (kit_road.h), the plan read again, the view as it was. 0 with why in the status. */
 int app_kit_road_set(App *a, KitRoadField field, int value);
+/* The same for the picked terrain point: raised (negative: lowered) by `metres` over the stretch. */
+int app_kit_road_raise(App *a, double metres);
 int app_kit_road_step(App *a, int redo);   /* Undo (redo: Redo) of those */
 /* The objects of the plan's stage, read again after any change; NULL with why in the status. */
 const KitScenery *app_kit_scenery(App *a);
