@@ -342,6 +342,13 @@ grep -q '^  lamp 80 60 left$' "$work/light/track_light/AL1.txt" || fail "the typ
 m1=$(grep '^light: ' "$work/lamps2" | sed -n 1p | sed 's/.* lamps \([0-9]*\) .*/\1/'); m2=$(grep '^light: ' "$work/lamps2" | sed -n 2p | sed 's/.* lamps \([0-9]*\) .*/\1/')
 [ "$((m1 - m2))" = 1 ] || fail "a lamp row's Remove did not take the lamp away: $m1 -> $m2"
 grep -q '^  lamp 80 60' "$work/light/track_light/AL1.txt" && fail "the removed lamp is still in the saved file"
+# the Snow box: a click and Save writes the fact before the first time, a second click takes it back (a copy of the file: fx_e starts from the other)
+mkdir -p "$work/light_snow/track_light" && cp "$work/light/track_light/AL1.txt" "$work/light_snow/track_light/"
+for on in 1 0; do
+    "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_snow" --ask light --window 1280x800 --frames 4 \
+        --steps ui-click:snow_track,ui-click:save > "$work/snow$on" 2>&1 || fail "the clicked Snow box: $(tail -3 "$work/snow$on")"
+    [ "$(sed -n '/^time /q;/^snow /p' "$work/light_snow/track_light/AL1.txt")" = "snow $on" ] || fail "Save did not write snow $on: $(head -8 "$work/light_snow/track_light/AL1.txt")"
+done
 left fx_e
 fixture fx_kind
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \

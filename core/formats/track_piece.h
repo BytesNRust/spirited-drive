@@ -69,6 +69,8 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r);
 
 /* the files of stage `stage` (1..3) of the piece `stem`, as paths below the piece's root */
 void track_piece_paths(const char *stem, int stage, char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH]);
+/* the light file of stage `stage`; optional, and its tunnel and snow lines are in the piece's print */
+void track_piece_light_path(const char *stem, int stage, char path[TRACK_PIECE_PATH]);
 
 /* 1 when `rel` (a cleaned path from the piece's root, any case) is one of the files a track piece of `stem` may carry besides its card: the
  * files of its stages 1..3, the optional art of NTRACKFM/<R>_T01|_M01|_R01.FAM, and the port's text files of track_light/ and track/ and
@@ -80,7 +82,7 @@ int track_piece_owns(const char *stem, const char *rel);
  * piece's files by their path below its root. `spec` may be NULL. */
 int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec *spec, Report *r);
 
-/* the CRC-32 that decides how the piece races (a replay's check), never 0: the stages' TRI as on disk, in order, then kind, segments, road and
+/* the CRC-32 that decides how the piece races (a replay's check), never 0: the stages' TRI as on disk, in order (each followed by the lines of its light file that change the grip, if any), then kind, segments, road and
  * edge (one byte each), then traits_from or a circuit's laps=short when given, then a (tag, value) pair for each traits key given, then start, run_off and splits the same way. 0 when a stage's TRI is not in `files`. */
 uint32_t track_piece_fingerprint(const TrackPieceSpec *spec, const char *stem, const FileSet *files);
 /* the bytes track_piece_fingerprint is made of, in order, each stage's TRI then the spec bytes, handed to `feed` one run at a time (a

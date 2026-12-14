@@ -77,6 +77,9 @@ static int read_piece(const char *dir, ModInfo *card, TrackPiece *out, char *why
             char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH];
             track_piece_paths(card->stem, stage, paths);
             for (int i = 0; i < TRACK_PIECE_FILES; i++) take_file(&set, dir, paths[i]);
+            char light[TRACK_PIECE_PATH];
+            track_piece_light_path(card->stem, stage, light);
+            take_file(&set, dir, light);   /* optional: its grip lines are in the print */
         }
     }
     report_init(&r);
