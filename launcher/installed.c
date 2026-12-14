@@ -85,16 +85,29 @@ static int install_run(void *data)
 }
 
 /* the CD a format 2 mod takes files from, the one the game would take with no --data: the player's own copy, else a development build's original/ */
-int installed_find_cd(void)
+static int cd_found(char *cd, size_t cap)
 {
-    char user[1024], copy[1100] = "", cd[1200];
+    char user[1024], copy[1100] = "";
     if (platform_user_dir(user, sizeof user)) SDL_snprintf(copy, sizeof copy, "%sgamedata", user);
 #ifdef TNFS_SOURCE_DIR
     const char *const dev = "original";
 #else
     const char *const dev = NULL;
 #endif
-    const int found = data_root_resolve(NULL, copy[0] != '\0' ? copy : NULL, dev, cd, sizeof cd) != DATA_ROOT_NEEDS_SETUP;
+    return data_root_resolve(NULL, copy[0] != '\0' ? copy : NULL, dev, cd, cap) != DATA_ROOT_NEEDS_SETUP;
+}
+
+int installed_cd_dir(char *out, size_t cap)
+{
+    const int found = cd_found(out, cap);
+    if (!found && cap > 0) out[0] = '\0';
+    return found;
+}
+
+int installed_find_cd(void)
+{
+    char cd[1200];
+    const int found = cd_found(cd, sizeof cd);
     mod_store_set_cd(cd);
     return found;
 }

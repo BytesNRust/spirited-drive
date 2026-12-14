@@ -8,6 +8,6 @@
 
 #include "editions_model.h"
 
-void editions_page(EditionsModel *m);
+void editions_page(EditionsModel *m, char picked[MOD_INI_ID_MAX + 1], const char *shown, float right);
 
 #endif

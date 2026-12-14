@@ -5,6 +5,8 @@
 #include "imgui.h"
 #include "ui_probe.h"
 
+#include <SDL3/SDL.h>
+
 #include <stdio.h>
 
 namespace {
@@ -94,7 +96,7 @@ void row_note(const ContentRow &r)
 }
 
 /* the rows are rebuilt by every change, so one change ends the frame's loop */
-void rows(EditionsModel *m)
+void rows(EditionsModel *m, char *picked, const char *shown)
 {
     if (m->rows.count == 0) {
         ImGui::TextDisabled("Nothing to choose here yet.");
@@ -132,6 +134,11 @@ void rows(EditionsModel *m)
             ui_probe(probe);
             ImGui::EndDisabled();
             ImGui::TableNextColumn();
+            if (ImGui::Selectable("##pick", SDL_strcmp(shown, r.id) == 0, ImGuiSelectableFlags_AllowOverlap, ImVec2(0, ImGui::GetFrameHeight())))
+                SDL_strlcpy(picked, r.id, MOD_INI_ID_MAX + 1);
+            snprintf(probe, sizeof probe, "pick%d", i);
+            ui_probe(probe);
+            ImGui::SameLine(0, 0);
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(r.name);
             ImGui::TableNextColumn();
@@ -156,17 +163,21 @@ void rows(EditionsModel *m)
     else if (moved >= 0) editions_model_move(m, moved, step);
 }
 
-void edition_content(EditionsModel *m)
+void edition_content(EditionsModel *m, char *picked, const char *shown, float right)
 {
-    ImGui::BeginChild("edition", ImVec2(0, 0));
-    if (m->selected == 0) ImGui::TextDisabled("The standard edition cannot be changed. Duplicate it to make your own.");
+    ImGui::BeginChild("edition", ImVec2(-right, 0));
+    if (m->selected == 0) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("The standard edition cannot be changed. Duplicate it to make your own.");
+        ImGui::PopStyleColor();
+    }
     if (ImGui::BeginTabBar("tabs")) {
         for (int tab = 0; tab < CONTENT_TABS; ++tab) {
             const bool open = ImGui::BeginTabItem(TAB_NAMES[tab]);
             ui_probe(TAB_PROBES[tab]);
             if (!open) continue;
             if (m->tab != tab) editions_model_tab(m, tab);
-            rows(m);
+            rows(m, picked, shown);
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -177,9 +188,9 @@ void edition_content(EditionsModel *m)
 
 }   // namespace
 
-void editions_page(EditionsModel *m)
+void editions_page(EditionsModel *m, char picked[MOD_INI_ID_MAX + 1], const char *shown, float right)
 {
     edition_list(m);
     ImGui::SameLine();
-    edition_content(m);
+    edition_content(m, picked, shown, right);
 }

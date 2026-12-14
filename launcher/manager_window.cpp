@@ -99,6 +99,14 @@ SDL_Texture *manager_window_picture(const char *path)
     return t;
 }
 
+SDL_Texture *manager_window_rgb(const uint8_t *rgb, int w, int h)
+{
+    SDL_Surface *const s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGB24, const_cast<uint8_t *>(rgb), w * 3);
+    SDL_Texture *const t = s != nullptr ? SDL_CreateTextureFromSurface(g_ren, s) : nullptr;
+    SDL_DestroySurface(s);
+    return t;
+}
+
 int manager_window_events(Manager *m)
 {
     int open = 1;

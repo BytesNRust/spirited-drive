@@ -154,6 +154,7 @@ static void rows_read(Manager *m)
     }
     m->rows_stale = 0;
     m->notice_stale = 1;
+    m->detail_stale = 1;
     rows_status(m);
 }
 
@@ -308,6 +309,37 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
+/* the piece the sheet says: the one clicked while the page has it, else the page's first; "" on the other pages */
+static const char *detail_wanted(const Manager *m)
+{
+    if (m->page == PAGE_INSTALLED) {
+        for (int i = 0; i < m->row_count; i++)
+            if (strcmp(m->rows[i].id, m->picked) == 0) return m->rows[i].id;
+        return m->row_count > 0 ? m->rows[0].id : "";
+    }
+    if (m->page != PAGE_EDITIONS) return "";
+    const ContentRows *const rows = &m->model->rows;
+    for (int i = 0; i < rows->count; i++)
+        if (strcmp(rows->row[i].id, m->picked) == 0) return rows->row[i].id;
+    return rows->count > 0 ? rows->row[0].id : "";
+}
+
+/* the sheet read again when another piece is picked, or the mods or editions changed; it reads files, so only then */
+static void detail_step(Manager *m, int scripted)
+{
+    const char *const id = detail_wanted(m);
+    if (id[0] == '\0' || m->installing || (!m->detail_stale && strcmp(id, m->detail.id) == 0)) return;
+    char cd[1200];
+    installed_cd_dir(cd, sizeof cd);
+    detail_load(&m->detail, id, m->player_folder, cd);
+    m->detail_stale = 0;
+    const DetailSheet *const d = &m->detail;
+    if (!scripted) return;
+    char card[32] = "none";
+    if (d->card != NULL) snprintf(card, sizeof card, "%dx%d", d->card_w, d->card_h);
+    printf("detail: %s|%s|%s|%s|used=%d|card=%s\n", d->id, d->name, d->by, d->description, d->used, card);
+}
+
 /* Add to edition: the chosen mod is switched on there, and that edition is shown */
 static void add_step(Manager *m)
 {
@@ -372,11 +404,12 @@ int main(int argc, char **argv)
         play_step(&m, &run, o.user);
         folder_step(&m, scripted);
         add_step(&m);
-        if (model.revision != listed) listed = model.revision, editions_read(&m);
+        if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         installed_step(&m, &job);
         catalogue_step(&m, &job);
         notice_read(&m);
+        detail_step(&m, scripted);
         if (!scripted) {
             manager_window_present();
             continue;
@@ -430,6 +463,7 @@ int main(int argc, char **argv)
         if (done) break;
     }
     catalogue_run_quit(&catalogue);
+    detail_clear(&m.detail);
     play_free(&run);
     install_wait(&job);
     manager_window_close();

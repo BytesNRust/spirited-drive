@@ -99,7 +99,35 @@ void sidebar(Manager *m)
     ImGui::EndChild();
 }
 
-const float CARD_WIDTH_CHARS = 12.0f;   // a car's card is 309 x 166
+const float DETAIL_CHARS = 32.0f;
+
+/* the panel's width, and the gap before it */
+float detail_width() { return ImGui::CalcTextSize("0").x * DETAIL_CHARS + ImGui::GetStyle().ItemSpacing.x; }
+
+/* the car or track picked: its picture, name, whose it is, what it is and the editions that have it */
+void detail_panel(const DetailSheet *d)
+{
+    ImGui::BeginChild("detail", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    if (d->id[0] != '\0') {
+        if (d->card != nullptr) {
+            const float w = ImGui::GetContentRegionAvail().x;
+            ImGui::Image(reinterpret_cast<ImTextureID>(d->card), ImVec2(w, w * static_cast<float>(d->card_h) / static_cast<float>(d->card_w)));
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.82f, 0.30f, 1.0f));
+        ImGui::TextWrapped("%s", d->name);
+        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", d->by);
+        ImGui::PopStyleColor();
+        ImGui::Separator();
+        ImGui::TextWrapped("%s", d->description);
+        ImGui::Spacing();
+        ImGui::Text("Used in: %d edition%s", d->used, d->used == 1 ? "" : "s");
+    }
+    ImGui::EndChild();
+}
+
+const float CARD_WIDTH_CHARS = 8.0f;    // a car's card is 309 x 166
 const float CARD_ASPECT = 166.0f / 309.0f;
 
 // the list "Add to edition..." opens: the editions and a new one; the choice asks main to switch `id` on there
@@ -191,6 +219,13 @@ void installed_row(Manager *m, int i)
         ImGui::Image(reinterpret_cast<ImTextureID>(m->cards[i]), ImVec2(w, w * CARD_ASPECT));
     }
     ImGui::TableNextColumn();
+    if (ImGui::Selectable("##show", SDL_strcmp(m->detail.id, row->id) == 0, ImGuiSelectableFlags_AllowOverlap,
+                          ImVec2(0, ImGui::GetTextLineHeight())))
+        SDL_strlcpy(m->picked, row->id, sizeof m->picked);
+    char probe[MOD_INI_ID_MAX + 8];
+    SDL_snprintf(probe, sizeof probe, "show_%s", row->id);
+    ui_probe(probe);
+    ImGui::SameLine(0, 0);
     if (row->state == INSTALLED_UNREADABLE) ImGui::TextUnformatted(row->id);
     else text_elided(row->name);
     if (row->state == INSTALLED_REMOVED) ImGui::TextDisabled("(removed)");
@@ -241,7 +276,8 @@ void installed_page(Manager *m)
         ImGui::TextDisabled("No mods are installed.");
         return;
     }
-    if (!ImGui::BeginTable("mods", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) return;
+    if (!ImGui::BeginTable("mods", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY,
+                           ImVec2(-detail_width(), 0))) return;
     ImGui::TableSetupColumn("Card", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed);
@@ -253,6 +289,8 @@ void installed_page(Manager *m)
     ImGui::TableHeadersRow();
     for (int i = 0; i < m->row_count; ++i) installed_row(m, i);
     ImGui::EndTable();
+    ImGui::SameLine();
+    detail_panel(&m->detail);
 }
 
 void path_line(const char *label, const char *path)
@@ -269,7 +307,9 @@ void page(Manager *m)
     ImGui::TextUnformatted(manager_page_name(m->page));
     ImGui::Separator();
     if (m->page == PAGE_EDITIONS) {
-        editions_page(m->model);
+        editions_page(m->model, m->picked, m->detail.id, detail_width());
+        ImGui::SameLine();
+        detail_panel(&m->detail);
     } else if (m->page == PAGE_SETTINGS) {
         path_line("Player folder: ", m->player_folder);
         ImGui::BeginDisabled(m->player_folder[0] == '\0');

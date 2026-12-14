@@ -4,6 +4,7 @@
 #define TNFS_MANAGER_UI_H
 
 #include "catalogue_run.h"
+#include "detail.h"
 #include "editions_model.h"
 #include "installed.h"
 #include "play.h"
@@ -56,6 +57,9 @@ typedef struct {
     int row_update[INSTALLED_MAX];                 /* the entry that would update it, -1: none */
     const char *row_withdrawn[INSTALLED_MAX];      /* why it was withdrawn, NULL: it was not; the catalogue's string */
     int updates;                                   /* rows with an update, shown on the sidebar */
+    char picked[MOD_INI_ID_MAX + 1];    /* the piece whose name was clicked, "" when none: the sheet's, while the page shown has it */
+    DetailSheet detail;                 /* the panel beside the Editions and Installed pages */
+    int detail_stale;                   /* set when mods or editions changed, to have the sheet read again */
     int cd_set;   /* a CD was found: entries that require it can be installed */
 } Manager;
 
@@ -67,7 +71,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * play and, with no game, choose_game; Settings' settings_choose_game; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>) */
+ * play and, with no game, choose_game; Settings' settings_choose_game; the Installed page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus
