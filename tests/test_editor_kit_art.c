@@ -389,6 +389,45 @@ static void add(const char *kit, const char *red, int single)
     free(kept);
 }
 
+/* A single bank where the second added picture gets a lower id than the first (the first took over a kind that named a texture the
+ * bank does not have): the rows stay numbered, so only the last added one goes first */
+static void lower_id(const char *kit, const char *red)
+{
+    char why[200] = "", table[1024];
+    snprintf(table, sizeof table, "%s/stage1/road/descriptors.tsv", kit);
+    size_t kept_n = 0;
+    uint8_t *kept = read_all(table, &kept_n);
+    int id = -1, kind = -1, second = -1, second_kind = -1;
+    CHECK(kit_art_add(kit, 1, red, 0, 0, &id, &kind, why, sizeof why), "add: %s", why);
+    int parts[KIT_ART_BANKS];
+    CHECK(kit_art_banks(kit, 1, parts, KIT_ART_BANKS) > 0, "banks");
+    KitArt art;
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why), "scan: %s", why);
+    char first[KIT_ART_NAME] = "", last[KIT_ART_NAME] = "";
+    const KitPicture *p = added_one(&art, "c1/c0/");
+    if (p != NULL) snprintf(first, sizeof first, "%s", p->name);
+    kit_art_free(&art);
+    CHECK(p != NULL && kit_art_revert(kit, 1, parts[0], first, why, sizeof why), "out again: %s", why);
+    refer(table, kind, id);
+    CHECK(kit_art_add(kit, 1, red, 0, 0, &id, &kind, why, sizeof why), "add: %s", why);
+    CHECK(kit_art_add(kit, 1, red, 0, 0, &second, &second_kind, why, sizeof why) && second < id, "a second one with a lower id: %d, the first %d %s", second, id, why);
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why), "scan: %s", why);
+    first[0] = '\0';
+    for (int i = 0; i < art.count; ++i)
+        if (art.item[i].added) snprintf(first[0] == '\0' ? first : last, KIT_ART_NAME, "%s", art.item[i].name);
+    kit_art_free(&art);
+    why[0] = '\0';
+    CHECK(!kit_art_revert(kit, 1, parts[0], first, why, sizeof why) && strstr(why, "later") != NULL, "not the last row: %s", why);
+    CHECK(kit_art_revert(kit, 1, parts[0], last, why, sizeof why), "the last added: %s", why);
+    CHECK(kit_art_revert(kit, 1, parts[0], first, why, sizeof why), "then the first: %s", why);
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why) && art.changed == 0, "as made: %d changed %s", art.changed, why);
+    kit_art_free(&art);
+    FILE *back = fopen(table, "wb");
+    CHECK(back != NULL && kept != NULL && fwrite(kept, 1, kept_n, back) == kept_n, "%s as it was", table);
+    if (back != NULL) fclose(back);
+    free(kept);
+}
+
 static int paint_psd(const char *path)
 {
     static const uint8_t PAINT[16] = { 255, 255, 255, 255 };
@@ -405,6 +444,7 @@ int main(int argc, char **argv)
 {
     if (argc == 5 && strcmp(argv[1], "--add") == 0) {
         add(argv[2], argv[3], strcmp(argv[4], "single") == 0);
+        if (strcmp(argv[4], "single") == 0) lower_id(argv[2], argv[3]);
         if (g_fail != 0) return fprintf(stderr, "%d failure(s)\n", g_fail), 1;
         return 0;
     }
