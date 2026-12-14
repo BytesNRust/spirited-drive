@@ -227,7 +227,6 @@ static void raw_of_gamepad(SDL_Gamepad *pad, RawPad *out)
 static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
 {
     SDL_zerop(out);
-    out->wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
     const int buttons = SDL_GetNumJoystickButtons(j), axes = SDL_GetNumJoystickAxes(j), hats = SDL_GetNumJoystickHats(j);
     out->buttons = buttons < RAW_MAX_BUTTONS ? buttons : RAW_MAX_BUTTONS;
     out->axes = axes < RAW_MAX_AXES ? axes : RAW_MAX_AXES;
