@@ -6,6 +6,7 @@
 
 #include "game/race/race_sim.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 enum {
@@ -26,17 +27,22 @@ typedef struct {
                                      * behind the blended eye (the newer's segment may begin past it), and the car rows
                                      * flagged on the step's first frame still match the frames after it */
     int32_t chase_kind, tick;
+    int followed;                   /* the slot of the car the camera follows, -1 none */
     int valid;
 } DriveInterpPose;
 
 void drive_interp_capture(DriveInterpPose *p, const RaceSim *sim);
-/* 1 when a and b are not one step of driving apart: a car or the eye moved more than the jumps above, another
- * camera kind, the race ticks not 1 or 2 apart (a replay's seek, the start), either pose not valid */
+/* 1 when a and b are not one step of driving apart for the view: the followed car or the eye moved more than the
+ * jumps above, another camera kind, the race ticks not 1 or 2 apart (a replay's seek, the start), either pose not
+ * valid. Another car's jump (traffic moved by the road, issue 417) is that car's alone: drive_interp_apply leaves it */
 int drive_interp_snap(const DriveInterpPose *a, const DriveInterpPose *b);
 /* The pose a + (b - a) * alpha into sim (alpha 0..DRIVE_INTERP_ONE; 24-bit angles the short way), what was there
  * kept in saved for drive_interp_restore */
 void drive_interp_apply(RaceSim *sim, const DriveInterpPose *a, const DriveInterpPose *b, int32_t alpha,
                         DriveInterpPose *saved);
+/* What of the step from a to b is not blended, for the log: why it snaps and which cars are left as b has them;
+ * its length, 0 when everything is blended */
+int drive_interp_why(const DriveInterpPose *a, const DriveInterpPose *b, char *out, size_t cap);
 void drive_interp_restore(RaceSim *sim, const DriveInterpPose *saved);
 /* elapsed / step as 16.16, held to 0..DRIVE_INTERP_ONE */
 int32_t drive_interp_alpha(uint64_t elapsed, uint64_t step);

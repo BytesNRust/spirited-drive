@@ -663,6 +663,19 @@ static void render_blended(const Track *t, uint8_t *pixels)
         const Car *player = drive_sim.race.cars[0];
         platform_frame_place(player != NULL ? player->node : -1, player != NULL ? player->lap : 0, drive_sim.race.chase.kind, drive_sim.race.tick);
     }
+    static int32_t noted_step;
+    if (drive_interp.on && drive_steps != noted_step && drive_sim.race.phase == 1) {   /* port (TNFS_FRAME_STATS): once a step */
+        noted_step = drive_steps;
+        char why[220], line[300];
+        const int n = drive_interp_why(&drive_interp.prev, &drive_interp.cur, why, sizeof why);
+        const int stopped = drive_frame.unknown_513e60 != 0 || drive_frame.restart != 0;
+        if (n > 0 || stopped) {
+            snprintf(line, sizeof line, "pose: %s%s%s; node %d, tick %d", n > 0 ? why : "", n > 0 && stopped ? "; " : "",
+                     stopped ? (drive_frame.restart != 0 ? "snapped: restart" : "snapped: 00513e60") : "",
+                     drive_sim.race.cars[0] != NULL ? (int)drive_sim.race.cars[0]->node : -1, (int)drive_sim.race.tick);
+            platform_frame_note(line);
+        }
+    }
     if (!drive_interp.on || drive_frame.unknown_513e60 != 0 || drive_frame.restart != 0
         || drive_interp_snap(&drive_interp.prev, &drive_interp.cur)) {
         platform_frame_pose(drive_steps * 1000, pose_even());

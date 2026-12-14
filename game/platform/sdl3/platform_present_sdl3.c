@@ -104,7 +104,7 @@ static int32_t pose_last_milli = -1;
 /* this frame's pose move (-1 none); whether the present before was a race frame's (else the gap is a menu's or a pause's); uneven frames seen in the window */
 static int32_t frame_moved_milli = -1, frame_even_milli;
 static bool last_present_was_race;
-static uint32_t uneven_count;
+static uint32_t uneven_count, note_count;
 /* a frame whose own work took SLOW_FRAME_MS or more is logged with its place in the race (the stutter of issue 417 is place-bound) */
 static int32_t place_node = -1, place_lap, place_view, place_tick;
 
@@ -128,6 +128,11 @@ void platform_frame_pose(int32_t pose_milli, int32_t even_milli)
         frame_moved_milli = moved, frame_even_milli = even_milli;
     }
     pose_last_milli = pose_milli;
+}
+
+void platform_frame_note(const char *line)
+{
+    if (frame_stats_period_ns != 0 && note_count++ < FRAME_UNEVEN_MAX) port_log("platform: %s\n", line);
 }
 
 static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
@@ -155,7 +160,7 @@ static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
     last_present_was_race = race_frame;
     frame_begin_ns = 0;
     frame_moved_milli = -1;
-    if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns), uneven_count = 0;
+    if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns), uneven_count = note_count = 0;
     else if (frame_stats_last_ns != 0) frame_stats_add(&frame_stats, now - frame_stats_last_ns);
     frame_stats_last_ns = now;
     if (frame_stats.count >= FRAME_STATS_EVERY) {
@@ -165,7 +170,7 @@ static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
         frame_stats_format_detail(&frame_stats, line, sizeof line);
         port_log("platform: detail: %s\n", line);
         if (uneven_count > FRAME_UNEVEN_MAX) port_log("platform: %u more uneven frames were not written\n", uneven_count - FRAME_UNEVEN_MAX);
-        uneven_count = 0;
+        uneven_count = note_count = 0;
         frame_stats_reset(&frame_stats, frame_stats_period_ns);
     }
 }

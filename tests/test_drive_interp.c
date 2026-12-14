@@ -51,6 +51,7 @@ int main(void)
     memset(&sim, 0, sizeof sim);
     for (int i = 0; i < RACE_CARS; i++) sim.race.cars[i] = &sim.slots[i].car;
     sim.count = 1;
+    sim.race.chase.car = sim.race.cars[0];   /* the camera follows it */
 
     DriveInterpPose a, b, saved;
     place(0x100000, 0xfff000, 0x100000, 5, 10);
@@ -114,7 +115,7 @@ int main(void)
 
     /* a normal step is not a jump */
     CHECK_EQ_INT(drive_interp_snap(&a, &b), 0);
-    /* the jumps: a car moved too far, the eye moved too far, another camera kind, ticks not consecutive, no pose */
+    /* the jumps: the followed car moved too far, the eye moved too far, another camera kind, ticks not consecutive, no pose */
     DriveInterpPose j = b;
     j.pos[0][0] = a.pos[0][0] + 0x200001;
     CHECK_EQ_INT(drive_interp_snap(&a, &j), 1);
@@ -129,6 +130,42 @@ int main(void)
     DriveInterpPose none = a;
     none.valid = 0;
     CHECK_EQ_INT(drive_interp_snap(&none, &b), 1);
+
+    /* issue 417: traffic moved by the road (ai_place_car) is that one car's jump, not the frame's: it stays where the newer step has it,
+     * the followed car, the others and the eye are blended. Only the followed car's jump shows the whole step as it is */
+    place(0x100000, 0, 0x100000, 5, 10);
+    sim.race.cars[1]->x = 0x100000, sim.race.cars[2]->x = 0x100000;
+    drive_interp_capture(&a, &sim);
+    place(0x180000, 0, 0x180000, 5, 11);
+    sim.race.cars[1]->x = 0x100000 + 240 * 0x10000, sim.race.cars[2]->x = 0x180000;
+    drive_interp_capture(&b, &sim);
+    CHECK_EQ_INT(drive_interp_snap(&a, &b), 0);
+    drive_interp_apply(&sim, &a, &b, 0x8000, &saved);
+    CHECK_EQ_INT(sim.race.cars[0]->x, 0x140000);
+    CHECK_EQ_INT(sim.race.cars[1]->x, 0x100000 + 240 * 0x10000);
+    CHECK_EQ_INT(sim.race.cars[2]->x, 0x140000);
+    CHECK_EQ_INT(sim.race.chase.position[0], 0x140000);
+    drive_interp_restore(&sim, &saved);
+    /* and the line for the log (TNFS_FRAME_STATS) names what was not blended */
+    char why[160];
+    CHECK(drive_interp_why(&a, &b, why, sizeof why) > 0);
+    CHECK(strcmp(why, "1 car not blended (car 1 jumped 240 m)") == 0);
+    j = b, j.present[2] = 0;
+    CHECK_EQ_INT(drive_interp_snap(&a, &j), 0);
+    CHECK(drive_interp_why(&a, &j, why, sizeof why) > 0);
+    CHECK(strcmp(why, "2 cars not blended (car 1 jumped 240 m, car 2 present changed)") == 0);
+    j = b, j.pos[0][0] = a.pos[0][0] + 40 * 0x10000;
+    CHECK_EQ_INT(drive_interp_snap(&a, &j), 1);
+    CHECK(drive_interp_why(&a, &j, why, sizeof why) > 0);
+    CHECK(strcmp(why, "snapped: followed car 0 jumped 40 m; 1 car not blended (car 1 jumped 240 m)") == 0);
+    j = a, j.tick = a.tick + 1, j.eye[0] = a.eye[0] + 0x400001;
+    CHECK(drive_interp_why(&a, &j, why, sizeof why) > 0);
+    CHECK(strcmp(why, "snapped: eye jumped 64 m") == 0);
+    j = a, j.tick = a.tick + 6;
+    CHECK(drive_interp_why(&a, &j, why, sizeof why) > 0);
+    CHECK(strcmp(why, "snapped: 6 ticks") == 0);
+    j = a, j.tick = a.tick + 1;
+    CHECK_EQ_INT(drive_interp_why(&a, &j, why, sizeof why), 0);
 
     /* alpha from the time since the step, held to 0..0x10000 */
     CHECK_EQ_INT(drive_interp_alpha(0, 1000), 0);

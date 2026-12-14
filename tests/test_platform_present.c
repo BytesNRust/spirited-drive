@@ -257,6 +257,21 @@ static void test_uneven_frames_are_logged(void)
     platform_shutdown();
 }
 
+static int notes;
+static void count_note(const char *line) { notes += strstr(line, "pose note") != NULL; }
+
+/* TNFS_FRAME_STATS=1: the race's lines about a pose it did not blend (issue 417) are capped as the uneven frames' are */
+static void test_frame_notes_are_capped(void)
+{
+    PlatformConfig config = { 320, 200, "test", 0, 0, 0 };
+    CHECK(platform_init(&config));
+    port_log_tap(count_note);
+    for (int i = 0; i < 100; i++) platform_frame_note("pose note");
+    port_log_tap(NULL);
+    CHECK(notes > 0 && notes <= 40);
+    platform_shutdown();
+}
+
 int main(void)
 {
     SDL_setenv_unsafe("TNFS_FRAME_STATS", "1", 1);   /* read once, at the first frame */
@@ -275,5 +290,6 @@ int main(void)
     test_key_lines_are_detail();
     test_movie_is_scaled_linear();
     test_uneven_frames_are_logged();
+    test_frame_notes_are_capped();
     return TEST_REPORT();
 }
