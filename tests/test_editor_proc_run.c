@@ -8,6 +8,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <process.h>
 #include <windows.h>
 static void nap(int ms) { Sleep((DWORD)ms); }
@@ -54,6 +56,18 @@ static int child(int argc, char **argv)
         printf("the last line\n");
         return 0;
     }
+    if (strcmp(what, "sum") == 0) {   /* reads its input to the end, slowly at first, and says what it got */
+#ifdef _WIN32
+        _setmode(0, _O_BINARY);
+#endif
+        nap(300);
+        unsigned long count = 0, sum = 0;
+        int c;
+        while ((c = getchar()) != EOF && c != '.') ++count, sum += (unsigned char)c;
+        printf("got %lu sum %lu\n", count, sum);
+        return 0;
+    }
+    if (strcmp(what, "gone") == 0) return 0;   /* leaves with its input unread */
     if (strcmp(what, "late") == 0) {   /* a grandchild that would leave a mark */
         nap(2000);
         FILE *f = fopen(MARKER, "w");
@@ -178,6 +192,50 @@ int main(int argc, char **argv)
     f = fopen(MARKER, "r");
     CHECK(f == NULL);
     if (f != NULL) fclose(f);
+    proc_free(&p);
+
+    /* what is written reaches its input, all of it and in order, without holding the caller when the program is slow to read */
+    char *sum[] = { (char *)self, "--child", "sum", NULL };
+    char why[256] = "";
+    CHECK(proc_start_input(&p, sum, environ, NULL, why, sizeof why));
+    enum { BIG = 1 << 20 };
+    unsigned char *big = malloc(BIG);
+    CHECK(big != NULL);
+    if (big == NULL) return TEST_REPORT();
+    unsigned long total = 0;
+    for (int i = 0; i < BIG; ++i) big[i] = (unsigned char)('0' + i % 7), total += big[i];
+    CHECK(proc_write(&p, big, BIG));
+    CHECK(proc_pending(&p) > 0);   /* more than a pipe holds */
+    CHECK(proc_write(&p, ".", 1));
+    for (int t = 0; t < 20000 && proc_poll(&p); t += 5) nap(5);
+    CHECK_EQ_INT(p.finished, 1);
+    char expected[64];
+    snprintf(expected, sizeof expected, "got %d sum %lu", (int)BIG, total);
+    CHECK(logged(&p, expected));
+    CHECK_EQ_INT((int)proc_pending(&p), 0);
+    CHECK(!proc_write(&p, "x", 1));   /* it has ended */
+    proc_free(&p);
+
+    /* a program that left with its input unread: the write is refused, the caller lives */
+    char *gone[] = { (char *)self, "--child", "gone", NULL };
+    CHECK(proc_start_input(&p, gone, environ, NULL, why, sizeof why));
+    nap(1000);
+    CHECK(!proc_write(&p, big, BIG));
+    wait_end(&p, 10000);
+    CHECK_EQ_INT(p.finished, 1);
+    proc_free(&p);
+    free(big);
+
+    /* one started with no input takes none */
+    CHECK(run(&p, "say", NULL, environ, NULL));
+    CHECK(!proc_write(&p, "x", 1));
+    wait_end(&p, 10000);
+    proc_free(&p);
+
+    /* the bytes ever logged are counted, past what the log keeps */
+    CHECK(run(&p, "much", NULL, environ, NULL));
+    wait_end(&p, 20000);
+    CHECK(p.log_total > PROC_LOG_MAX);
     proc_free(&p);
 
     return TEST_REPORT();
