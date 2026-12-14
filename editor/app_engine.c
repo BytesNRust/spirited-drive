@@ -38,6 +38,11 @@ int app_engine_has(const App *a, int which)
     return seen[which];
 }
 
+int app_act_picks_sound(AppAction kind)
+{
+    return kind >= APP_ACT_ENGINE_PICK && kind <= APP_ACT_SHIFT_PICK;
+}
+
 int app_engine_add(App *a, const char *source, int which)
 {
     const char *name = NAMES[which];

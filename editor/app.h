@@ -845,6 +845,8 @@ int app_photo_remove(App *a, int index);
 /* app_engine.c (pieces 2, 3): the car's own sounds, engine.wav, engine_off.wav and shift.wav (`which`): where, whether it is there, a chosen WAV checked and copied
  * in (0: told in a->status), and removed (removing engine.wav removes engine_off.wav too) */
 enum { APP_SOUND_ENGINE, APP_SOUND_ENGINE_OFF, APP_SOUND_SHIFT, APP_SOUNDS };
+/* true when the file dialog main.c opens for `kind` asks for a WAV: the car's own sounds */
+int app_act_picks_sound(AppAction kind);
 void app_engine_path(const App *a, int which, char *out, size_t cap);
 int app_engine_has(const App *a, int which);
 int app_engine_add(App *a, const char *source, int which);
