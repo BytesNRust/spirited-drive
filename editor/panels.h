@@ -48,6 +48,8 @@ void light_band_draw(App *a);
 // an original track's masks (track_masks_panel.cpp): the rows and the picked mask over its texture (a texture of a->tmask_rgba, 0 for none)
 extern const char *const PANEL_TRACK_MASKS;
 extern const char *const PANEL_KIT_ART;
+extern const char *const PANEL_KIT_SKY;
+void kit_sky_panel(App *a);   // a whole track's sky values (kit_sky_panel.cpp)
 void kit_art_panel(App *a, ImTextureID picture);   // a whole track's pictures (kit_art_panel.cpp)
 extern const char *const PANEL_KIT;
 void track_masks_panel(App *a, ImTextureID picture);

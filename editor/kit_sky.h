@@ -26,7 +26,7 @@ typedef enum {
     KIT_SKY_FIELDS
 } KitSkyField;
 
-enum { KIT_SKY_TEXT_MAX = 4096 };
+enum { KIT_SKY_TEXT_MAX = 4096, KIT_SKY_STAGES = 8 };
 
 typedef struct {
     char text[KIT_SKY_TEXT_MAX];   /* the file as read */

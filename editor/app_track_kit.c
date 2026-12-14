@@ -58,6 +58,7 @@ int app_kit_into(App *a, const char *dir)
     if (!read_card(a, dir)) return 0;
     snprintf(a->dir, sizeof a->dir, "%s", dir);
     a->kind = APP_KIND_KIT;
+    memset(&a->ksky, 0, sizeof a->ksky);
     free(a->kit_plan);
     a->kit_plan = NULL;
     if (a->kit_road != NULL) kit_road_history_free(a->kit_road);
@@ -335,6 +336,53 @@ int app_kit_plan_show(App *a, int stage)
     a->kit_view_moved = 0;
     if (!ok) snprintf(a->status, sizeof a->status, "plan: %s", why);
     return ok;
+}
+
+int app_kit_sky_show(App *a, int stage)
+{
+    char why[200] = "";
+    if (a->ksky.scanned && a->ksky.stage == stage) return a->ksky.ok;
+    a->ksky.stage = stage, a->ksky.scanned = 1;   /* scanned even when it fails: not again at each frame */
+    a->ksky.ok = kit_sky_read(a->dir, stage, &a->ksky.sky, why, sizeof why);
+    if (!a->ksky.ok) {
+        snprintf(a->status, sizeof a->status, "sky: %s", why);
+        return 0;
+    }
+    memcpy(a->ksky.edit, a->ksky.sky.value, sizeof a->ksky.edit);
+    if (stage >= 1 && stage <= KIT_SKY_STAGES && a->ksky.first_size[stage - 1] == 0) {
+        memcpy(a->ksky.first[stage - 1], a->ksky.sky.text, a->ksky.sky.size);
+        a->ksky.first_size[stage - 1] = a->ksky.sky.size;
+    }
+    return 1;
+}
+
+void app_kit_sky_reread(App *a) { a->ksky.scanned = 0; }
+
+int app_kit_sky_set(App *a, KitSkyField field, int value)
+{
+    char why[200] = "";
+    if (!kit_sky_set(a->dir, a->ksky.stage, field, value, &a->ksky.sky, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "sky: %s", why);
+        app_kit_sky_reread(a);
+        return 0;
+    }
+    memcpy(a->ksky.edit, a->ksky.sky.value, sizeof a->ksky.edit);
+    snprintf(a->status, sizeof a->status, "sky of stage %d saved", a->ksky.stage);
+    return 1;
+}
+
+int app_kit_sky_back(App *a)
+{
+    char why[200] = "";
+    const int i = a->ksky.stage - 1;
+    if (i < 0 || i >= KIT_SKY_STAGES || a->ksky.first_size[i] == 0) return 0;
+    if (!kit_sky_put_back(a->dir, a->ksky.stage, a->ksky.first[i], a->ksky.first_size[i], why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "sky: %s", why);
+        return 0;
+    }
+    app_kit_sky_reread(a);
+    snprintf(a->status, sizeof a->status, "sky of stage %d put back", a->ksky.stage);
+    return 1;
 }
 
 int app_kit_art_show(App *a, int stage, int part)
