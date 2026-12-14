@@ -174,7 +174,7 @@ Cmd+Z and Cmd+Shift+Z on a Mac, Ctrl+Z and Ctrl+Shift+Z elsewhere; every shortcu
 every other byte (comments, order, line ends) stays, and a Save with no change writes nothing. A card with unsaved changes asks before it is left, as a track does.
 The textures (`modelo/c1`, and how many far ones) and their mask files are listed in the Masks tab. `--set KEY=VALUE` sets a field before the first frame (headless
 runs). The car window has no Save, Undo or Redo buttons: File > Save and Edit > Undo / Redo (and Cmd/Ctrl+S, Z) do them. Build (a kit) makes the car again from the kit's
-files; the old Rehacer, which ran a kit's own `rehacer.command`, is gone. When an Install ends and the game says the files changed but the version did not, the status
+files; the old Rehacer, which ran a kit's own `rehacer.command`, is gone. Installing only makes a piece available: the game uses it in Restomod, once an edition lists it (Stock and Restored load no mods; [modding.md](modding.md), *Editions*), and the status line after an Install says so. When an Install ends and the game says the files changed but the version did not, the status
 line says to raise Version in the Car tab (and to which).
 
 **Import a model** (Model window of a car kit): takes another shape from an OBJ with its MTL and textures (an optional far model and textures folder) and makes the
