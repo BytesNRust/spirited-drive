@@ -229,8 +229,11 @@ int app_kit_reshape_splice(App *a, int repeat)
     }
     const int from = a->kit_from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, to = a->kit_to / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT + TRI_NODES_PER_SEGMENT - 1;
     plan_reread(a);
-    snprintf(a->status, sizeof a->status, "nodes %d to %d %s: the road has %d nodes (%d before); a changed road starts its records anew", from, to,
-             repeat > 0 ? "repeated" : repeat < 0 ? "cut" : "as before the cuts and repeats", a->kit_plan != NULL ? a->kit_plan->built_nodes : 0, before);
+    const int left = repeat > 0 && a->kit_plan != NULL ? a->kit_plan->scenery_left : 0;
+    char missed[96] = "";
+    if (left > 0) snprintf(missed, sizeof missed, "; %d objects of the repeated stretch did not fit (a road holds %d)", left, TRI_SCENERY_MAX);
+    snprintf(a->status, sizeof a->status, "nodes %d to %d %s: the road has %d nodes (%d before); a changed road starts its records anew%s", from, to,
+             repeat > 0 ? "repeated" : repeat < 0 ? "cut" : "as before the cuts and repeats", a->kit_plan != NULL ? a->kit_plan->built_nodes : 0, before, missed);
     return 1;
 }
 

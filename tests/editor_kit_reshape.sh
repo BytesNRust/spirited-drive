@@ -44,5 +44,11 @@ run "$short,patience:5,ui-click:kit_road_cut,status" || fail "Cut: $(tail -5 "$w
 grep -q '^cut	40	20' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "Cut wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
 "$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a cut stretch: $(tail -5 "$work/log")"
 
+# a road with its objects table nearly full (999 of 1000, all on node 45): the repeat says how many of the stretch's objects did not fit
+i=0; while [ $i -lt 999 ]; do printf '%s\t45\t0\t0\t00000000\t0\t0\t0\n' $i; i=$((i + 1)); done >>"$kit/stage1/road/scenery.tsv"
+rm -f "$kit/stage1/reshape.tsv"
+run "$short,patience:5,ui-click:kit_road_repeat,status" || fail "Repeat with a full table: $(tail -5 "$work/log")"
+grep -q '998 objects of the repeated stretch did not fit' "$work/log" || fail "the status does not say what did not fit: $(grep '^status' "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok

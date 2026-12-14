@@ -476,8 +476,14 @@ static int splices_ok(const RoadReshapeList *list, int count, ExchangeError *err
     return 1;
 }
 
-/* the nodes of the spliced road in order; moved_to[i] and turned[i] say where the input's node i went (-1: cut). The new road's node count. */
-static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, int *turned)
+/* where the copy an insert splice makes went: its first node, and the turn it got */
+typedef struct {
+    int first, turn;
+} Copy;
+
+/* the nodes of the spliced road in order; moved_to[i] and turned[i] say where the input's node i went (-1: cut), copy[e] where splice e's copy went.
+ * The new road's node count. */
+static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, int *turned, Copy *copy)
 {
     Move move = { 0, 0, 0, 0 };
     int j = 0;
@@ -486,6 +492,7 @@ static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, i
             const RoadSplice *c = &list->splice[e];
             if (c->at != i || c->nodes < 0) continue;
             move = composed(move, onto(s->tri, i - c->nodes, i, s->count));
+            copy[e] = (Copy){ j, move.turn };
             for (int from = i - c->nodes; from < i; ++from) put_node(s, from, j++, move);
         }
         int cut = 0;
@@ -504,22 +511,61 @@ static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, i
     return j - 1;
 }
 
-/* the scenery records (TRI_SCENERY_MAX of them in `out`, a copy of the input's) of the nodes that stay, at their new index, the -1 after them */
-static void splice_scenery(uint8_t *out, uint32_t records, int count, const int *moved_to, const int *turned)
+/* the splice that repeats node `node`, -1 none */
+static int repeating(const RoadReshapeList *list, int32_t node)
+{
+    for (int e = 0; e < list->splice_count; ++e) {
+        const RoadSplice *c = &list->splice[e];
+        if (c->nodes > 0 && node >= c->at - c->nodes && node < c->at) return e;
+    }
+    return -1;
+}
+
+/* a record at node `node`, turned with its node, put where its node's order is among the `kept` ones (the CD's records are in node order) */
+static void put_record(uint8_t *out, size_t kept, const uint8_t *record, int node, int turn)
+{
+    uint8_t r[TRI_SCENERY_SIZE];
+    memcpy(r, record, sizeof r);
+    put_i32(r, node);
+    if (turn != 0) rotate(r + 10, r + 14, turn);
+    size_t at = kept;
+    while (at > 0 && get_i32(out + (at - 1) * TRI_SCENERY_SIZE) > node) --at;
+    memmove(out + (at + 1) * TRI_SCENERY_SIZE, out + at * TRI_SCENERY_SIZE, (kept - at) * TRI_SCENERY_SIZE);
+    memcpy(out + at * TRI_SCENERY_SIZE, r, sizeof r);
+}
+
+/* the scenery records of the nodes that stay, at their new index, and of the repeated ones in their copy too while there is room, the -1 after
+ * them. `in` and `out` hold TRI_SCENERY_MAX records, `out` a copy of `in` on the way in. */
+static void splice_scenery(uint8_t *out, const uint8_t *in, uint32_t records, int count, const RoadReshapeList *list, const int *moved_to, const int *turned,
+                           const Copy *copy)
 {
     size_t kept = 0;
     for (uint32_t i = 0; i < records; ++i) {
-        uint8_t r[TRI_SCENERY_SIZE];
-        memcpy(r, out + (size_t)i * TRI_SCENERY_SIZE, sizeof r);
+        const uint8_t *r = in + (size_t)i * TRI_SCENERY_SIZE;
         const int32_t node = get_i32(r);
-        if (node >= 0 && node <= count) {
-            if (moved_to[node] < 0) continue;
-            put_i32(r, moved_to[node]);
-            if (turned[node] != 0) rotate(r + 10, r + 14, turned[node]);
-        }
-        memcpy(out + kept++ * TRI_SCENERY_SIZE, r, sizeof r);
+        if (node < 0 || node > count) memcpy(out + kept++ * TRI_SCENERY_SIZE, r, TRI_SCENERY_SIZE);
+        else if (moved_to[node] >= 0) put_record(out, kept++, r, moved_to[node], turned[node]);
+    }
+    for (uint32_t i = 0; i < records && kept < TRI_SCENERY_MAX; ++i) {
+        const uint8_t *r = in + (size_t)i * TRI_SCENERY_SIZE;
+        const int32_t node = get_i32(r);
+        const int e = node >= 0 ? repeating(list, node) : -1;
+        if (e >= 0) put_record(out, kept++, r, copy[e].first + node - (list->splice[e].at - list->splice[e].nodes), copy[e].turn);
     }
     if (kept < TRI_SCENERY_MAX) memset(out + kept * TRI_SCENERY_SIZE, 0xff, 4);
+}
+
+int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshapeList *list)
+{
+    Tri t;
+    if (tri_open(&t, tri, size) != TRI_OK) return 0;
+    long wanted = 0;
+    for (uint32_t i = 0; i < t.scenery_count; ++i) {
+        const int32_t node = get_i32(tri + t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE);
+        if (node < 0 || road_reshape_built_index(list, node) >= 0) ++wanted;
+        if (node >= 0 && repeating(list, node) >= 0) ++wanted;
+    }
+    return wanted > TRI_SCENERY_MAX ? (int)(wanted - TRI_SCENERY_MAX) : 0;
 }
 
 int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *list, uint8_t **out, size_t *out_size, ExchangeError *err)
@@ -550,9 +596,10 @@ int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *
         memset(header + TRI_NODES_OFFSET, 0, (size_t)TRI_NODE_CAPACITY * TRI_NODE_SIZE);
         memset(header + TRI_SPEEDS_OFFSET, 0, 3 * TRI_SEGMENT_CAPACITY);
         const Splicing s = { tri, parts.terrain, header, terrain, count };
-        const int nodes = walk(&s, list, moved_to, turned);
+        Copy copy[ROAD_SPLICE_MAX] = { { 0, 0 } };
+        const int nodes = walk(&s, list, moved_to, turned, copy);
         memcpy(scenery, parts.scenery, SCENERY_BYTES);
-        splice_scenery(scenery, t.scenery_count, count, moved_to, turned);
+        splice_scenery(scenery, parts.scenery, t.scenery_count, count, list, moved_to, turned, copy);
         parts.header = header;
         parts.scenery = scenery;
         parts.terrain = terrain;
@@ -609,8 +656,15 @@ static size_t remap_line(const RoadReshapeList *list, const char *line, const ch
     for (size_t i = 0; i < sizeof ranged / sizeof ranged[0]; ++i)
         if (is_word(key, key_end, ranged[i])) range = node_word(first, first_end, &a) && node_word(second, second_end, &b) && a <= b;
     if ((is_word(key, key_end, "lamp") || is_word(key, key_end, "paint")) && node_word(first, first_end, &a)) {   /* a line of one node: it goes with it */
-        const int node = road_reshape_built_index(list, a);
+        const int node = road_reshape_built_index(list, a), e = repeating(list, a);
         if (node < 0) return 0;
+        size_t wrote = 0;
+        if (e >= 0) {   /* the copy starts after the repeated stretch's last node */
+            const RoadSplice *c = &list->splice[e];
+            const int copied = road_reshape_built_index(list, c->at - 1) + 1 + a - (c->at - c->nodes);
+            wrote = (size_t)snprintf(out, cap, "%.*s%d%.*s\n", (int)(first - line), line, node, (int)(end - first_end), first_end);
+            return wrote + (size_t)snprintf(out + wrote, cap - wrote, "%.*s%d%.*s", (int)(first - line), line, copied, (int)(end - first_end), first_end);
+        }
         return (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(first - line), line, node, (int)(end - first_end), first_end);
     }
     if (!range) {
@@ -627,8 +681,8 @@ static size_t remap_line(const RoadReshapeList *list, const char *line, const ch
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len)
 {
     *out_len = 0;
-    const size_t cap = 2 * len + 64;
-    char *out = malloc(cap);   /* a node number grows by a few digits at most, and a line with one is longer than them */
+    const size_t cap = 4 * len + 64;
+    char *out = malloc(cap);   /* a node number grows by a few digits at most, a line with one is longer than them, and a lamp's or a paint line's is written twice at most */
     if (out == NULL) return NULL;
     size_t used = 0;
     for (size_t at = 0; at < len;) {
