@@ -1147,7 +1147,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/car_handling.c editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/kit_plan.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/library.c editor/light_compare.c
-        editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/live_client.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
+        editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/live_client.c editor/live_view.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
@@ -1423,6 +1423,12 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_live_client PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_live_client PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_live_client PRIVATE ${TNFS_WARNINGS})
+    if(NOT WIN32)
+        add_executable(test_editor_live_view tests/test_editor_live_view.c)   # the live view's session on a built project of its own
+        target_include_directories(test_editor_live_view PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+        target_link_libraries(test_editor_live_view PRIVATE tnfs_editor_core)
+        target_compile_options(test_editor_live_view PRIVATE ${TNFS_WARNINGS})
+    endif()
     add_executable(test_editor_light_drive tests/test_editor_light_drive.c)   # Track light test drive: the command and environment, the job against a fake game
     target_include_directories(test_editor_light_drive PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_light_drive PRIVATE tnfs_editor_core)
@@ -1700,6 +1706,11 @@ if(NOT EMSCRIPTEN)
         file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/tests/live_client)
         add_test(NAME editor_live_client COMMAND test_editor_live_client $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_BINARY_DIR}/tests/live_client)
         set_tests_properties(editor_live_client PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+        if(TARGET test_editor_live_view)
+            file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/tests/live_view)
+            add_test(NAME editor_live_view COMMAND test_editor_live_view $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM ${CMAKE_BINARY_DIR}/tests/live_view)
+            set_tests_properties(editor_live_view PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+        endif()
         add_test(NAME editor_light_drive COMMAND test_editor_light_drive)
         add_test(NAME editor_light_flow COMMAND test_editor_light_flow ${CMAKE_SOURCE_DIR})
         add_test(NAME editor_light_compare COMMAND test_editor_light_compare ${CMAKE_SOURCE_DIR})
