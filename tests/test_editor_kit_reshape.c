@@ -74,7 +74,11 @@ int main(int argc, char **argv)
     CHECK(moved.nodes == nodes && moved.built_nodes == nodes + 20 && moved.splices == 1);
     CHECK(!kit_reshape_splice(kit, 1, 50, 70, -1, &history, why, sizeof why));   /* over the repeated one */
     CHECK(strstr(why, "already cut or repeated") != NULL && strstr(why, "Take cut or repeat away") != NULL && strstr(list_text(kit), "cut\t") == NULL);
-    CHECK(!kit_reshape_splice(kit, 1, 42, 57, 1, &history, why, sizeof why));   /* Repeat pressed twice */
+    CHECK(kit_reshape_splice(kit, 1, 42, 57, 1, &history, why, sizeof why));   /* Repeat pressed again: one more copy */
+    CHECK(strstr(list_text(kit), "insert\t60\t20\ninsert\t60\t20\n") != NULL);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(moved.built_nodes == nodes + 40 && moved.splices == 2);
+    CHECK(!kit_reshape_splice(kit, 1, 46, 57, 1, &history, why, sizeof why));   /* part of a repeated stretch */
     CHECK(strstr(why, "already cut or repeated") != NULL);
     CHECK(kit_reshape_unsplice(kit, 1, 44, 44, &history, why, sizeof why));
     CHECK(strstr(list_text(kit), "insert\t") == NULL);

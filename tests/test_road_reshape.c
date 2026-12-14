@@ -628,6 +628,44 @@ static void test_splice_lines(void)
     free(got);
 }
 
+/* the same stretch repeated twice (Repeat pressed again): two copies one after the other, scenery, lamps and ranges in each */
+static void test_splice_twice(void)
+{
+    size_t size = 0, out_size = 0;
+    uint8_t *tri = road(SPACING, &size);
+    CHECK(tri != NULL);
+    if (tri == NULL) return;
+    mark_segments(tri, size);
+    put_scenery(tri, size, 0, 34, 150), put_scenery(tri, size, 1, 44, 200);
+    RoadReshapeList list = { 0 };
+    list.splice_count = 2;
+    list.splice[0] = list.splice[1] = (RoadSplice){ 40, 8 };
+    uint8_t *out = splice(tri, size, &list, &out_size);
+    CHECK(out != NULL);
+    if (out != NULL) {
+        int from[34];
+        for (int s = 0; s < 34; ++s) from[s] = s < 10 ? s : s < 12 ? s - 2 : s - 4;   /* 10, 11 and 12, 13 are copies of 8 and 9 */
+        check_segments_from(out, out_size, tri, size, from, 34, 1);
+        for (int i = 0; i <= 136; ++i) CHECK(fabs(metres(node_of(out, out_size, i).position.z) - i * SPACING) < 0.001);
+        Tri t;
+        CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+        static const int at[] = { 34, 42, 50, 60 };
+        CHECK_EQ_INT((int)t.scenery_count, 4);
+        for (int i = 0; i < 4 && t.scenery_count == 4; ++i) CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, i)), at[i]);
+        CHECK_EQ_INT(road_reshape_scenery_left(tri, size, &list), 0);
+    }
+    free(out);
+    free(tri);
+
+    static const char lines[] = "time A\n  lamp 36 150 ff2000 8\ntunnel 32 39 lit\nbrightness 20 60 50\ntunnel 36 60 lit";
+    static const char want[] = "time A\n  lamp 36 150 ff2000 8\n  lamp 44 150 ff2000 8\n  lamp 52 150 ff2000 8\ntunnel 32 55 lit\nbrightness 20 76 50\ntunnel 36 39 lit\ntunnel 44 47 lit\ntunnel 52 76 lit";
+    size_t len = 0;
+    char *got = road_reshape_remap(&list, lines, sizeof lines - 1, &len);
+    CHECK(got != NULL);
+    if (got != NULL && (len != sizeof want - 1 || memcmp(got, want, len) != 0)) { fprintf(stderr, "got:\n%.*s\n", (int)len, got); CHECK(0); }
+    free(got);
+}
+
 /* the CD's stages end in a closing node of zeros: a copy at the road's end joins the last real node, and the closing node stays zeros */
 static void test_splice_zero_closing_node(void)
 {
@@ -668,6 +706,7 @@ int main(void)
     test_splice_in_a_bend();
     test_splice_refusals();
     test_splice_lines();
+    test_splice_twice();
     test_splice_zero_closing_node();
     return TEST_REPORT();
 }
