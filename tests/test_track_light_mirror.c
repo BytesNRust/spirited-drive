@@ -58,7 +58,7 @@ static void test_the_nodes_and_lamps_mirror(void)
 
 static void test_the_retouches_and_rows_mirror(void)
 {
-    static const char T[] = "track TR3\ntime A\n  brightness 100 120 60 p2 p4\n  brightness 130 140 50 left\n  tone 200 210 ffe080:50\n  rows 5 6 1 2 3 4 5 6 7 8 9 10 11\n";
+    static const char T[] = "track TR3\ntime A\n  brightness 100 120 60 p2 p4\n  brightness 130 140 50 left\n  tone 200 210 ffe080:50\n  rows 5 6 1 2 3 4 5 6 7 8 9 10 11\n  paint 7 1 2 3 4 5 6 7 8 9 10 -11\n";
     TrackLightFile f;
     memset(&f, 0, sizeof f);
     int bad = -1;
@@ -73,6 +73,8 @@ static void test_the_retouches_and_rows_mirror(void)
     CHECK_EQ_INT(f.tweaks.tone_run_count, 1);
     CHECK(f.tweaks.tone_runs[0].from == 790 && f.tweaks.tone_runs[0].to == 800);
     CHECK(f.row_set != NULL && f.row_set[5] == 0 && f.row_set[995] == 1);
+    const int16_t *const painted = &f.tweaks.paint[(size_t)(NODES - 7) * TRACK_NODE_LIGHT_POINTS];   /* node 7 is the run's 993, its two chains swapped */
+    CHECK(painted[0] == 1 && painted[1] == 7 && painted[5] == -11 && painted[6] == 2 && painted[10] == 6 && f.tweaks.paint[7 * TRACK_NODE_LIGHT_POINTS + 1] == 0);
     const uint8_t *const row = &f.light.data[(size_t)995 * TRACK_NODE_LIGHT_POINTS];
     CHECK_EQ_INT(row[0], 1);    /* the middle point stays */
     CHECK_EQ_INT(row[1], 7);    /* the chains swap: point 1 is the file's point 6 */

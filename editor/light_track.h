@@ -28,6 +28,7 @@ enum {
     LT_TONE,        /* `tone FROM TO [STRIP] RRGGBB:PERCENT` */
     LT_ROWS,        /* `rows FROM TO p0..p10` */
     LT_SNOW_MAP,    /* fact `snow_map FROM TO` */
+    LT_PAINT,       /* `paint NODE o0..o10`, offsets -255..255 over the node's row after the brightness lines */
     LT_OWNED,       /* how many kinds the panel edits */
     LT_BAD = LT_OWNED   /* a line the game would refuse: kept as it is, listed, never rewritten */
 };
@@ -82,6 +83,7 @@ typedef struct {
     int has_walls; double walls;        /* the default look's walls word (no nodes): the walls' percent of the road's light, 50..400 */
 } LightTrackLook;
 typedef struct { unsigned node, percent; int has_colour; char colour[16]; int has_radius; unsigned radius; int has_strip; unsigned mask; } LightTrackLamp;   /* has_strip: the strip (the last word) the lamp stands over, mask its points (LT_ALL_POINTS is `all`); none: as before the strip existed */
+typedef struct { unsigned node; int value[LT_POINTS]; } LightTrackPaint;
 typedef struct { unsigned from, to, percent, mask; } LightTrackBrightness;   /* mask: the strip's points (LT_ALL_POINTS for the whole row) */
 typedef struct { unsigned from, to, mask, percent; char colour[8]; } LightTrackTone;   /* colour: six lower-case hex digits, percent 0..100 */
 typedef struct { unsigned from, to; unsigned char value[LT_POINTS]; } LightTrackRows;
@@ -110,6 +112,7 @@ int light_track_get_look(const LightTrack *f, int time, int i, LightTrackLook *o
 int light_track_colour_rgb(const char *text, float rgb[3]);
 int light_track_get_lamp(const LightTrack *f, int time, int i, LightTrackLamp *out);
 int light_track_get_brightness(const LightTrack *f, int time, int i, LightTrackBrightness *out);
+int light_track_get_paint(const LightTrack *f, int time, int i, LightTrackPaint *out);
 int light_track_get_tone(const LightTrack *f, int time, int i, LightTrackTone *out);
 int light_track_get_rows(const LightTrack *f, int time, int i, LightTrackRows *out);
 

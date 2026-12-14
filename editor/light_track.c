@@ -332,6 +332,22 @@ static const char *p_tone(const Words *w, unsigned nodes, LightTrackTone *out)
     return NULL;
 }
 
+static const char *p_paint(const Words *w, unsigned nodes, LightTrackPaint *out)
+{
+    LightTrackPaint v;
+    memset(&v, 0, sizeof v);
+    if (w->n != 2 + LT_POINTS || !number_u(w->w[1], &v.node)) return "paint NODE and 11 offsets";
+    if (v.node >= nodes) return "the node of a paint line is inside the track";
+    for (int p = 0; p < LT_POINTS; p++) {
+        const char *word = w->w[2 + p];
+        unsigned x;
+        if (word[0] == '+' || !number_u(word + (word[0] == '-'), &x) || x > 255) return "the offsets of a paint line are -255..255";
+        v.value[p] = word[0] == '-' ? -(int)x : (int)x;
+    }
+    if (out != NULL) *out = v;
+    return NULL;
+}
+
 static const char *p_rows(const Words *w, unsigned nodes, LightTrackRows *out)
 {
     LightTrackRows v;
@@ -519,6 +535,9 @@ static int classify(LightTrack *f)
             why = p_rows(&w, f->nodes, &r);
             if (why == NULL && (rows_written += r.to - r.from + 1u) > (unsigned long long)LT_ROWS_WRITES * f->nodes) why = "the rows lines of a time write a node more than 64 times in all";
             if (why == NULL) ln->kind = LT_ROWS;
+        } else if (strcmp(key, "paint") == 0) {
+            why = p_paint(&w, f->nodes, NULL);
+            if (why == NULL) ln->kind = LT_PAINT;
         } else if (strcmp(key, "tunnel") == 0 || strcmp(key, "snow") == 0 || strcmp(key, "snow_map") == 0) {
             why = "a fact after a time line";
         } else {
@@ -687,6 +706,12 @@ int light_track_get_brightness(const LightTrack *f, int time, int i, LightTrackB
 {
     Words w;
     return words_of(f, time, LT_BRIGHTNESS, i, &w) && p_brightness(&w, f->nodes, out) == NULL;
+}
+
+int light_track_get_paint(const LightTrack *f, int time, int i, LightTrackPaint *out)
+{
+    Words w;
+    return words_of(f, time, LT_PAINT, i, &w) && p_paint(&w, f->nodes, out) == NULL;
 }
 
 int light_track_get_tone(const LightTrack *f, int time, int i, LightTrackTone *out)

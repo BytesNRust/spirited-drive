@@ -38,6 +38,7 @@ Where it does not rain or snow (and the road stays dry) is set by the `tunnel` l
 | `brightness A B PERCENT [STRIP]` | the light of those nodes times PERCENT (0..1000) on the strip (the whole row when none). |
 | `tone A B [STRIP] RRGGBB:PERCENT` | a colour cast on the strip (exact: a polygon takes it when its four corners have it). 16 different tones a time at most. |
 | `rows A B p0..p10` | the hand override of the made rows of those nodes (11 values, 0..255). A time's `rows` lines may write each node of the track 64 times in all (a longer file is refused at the line that passes it). |
+| `paint NODE o0..o10` | the painted layer: offsets (-255..255) added to the 11 values of the node's row after `rows` and `brightness` (clamped to 0..255), so a point at 0 can be lifted and the made light (the sun) still moves underneath. One line a node; a later line of the same node replaces the earlier. |
 
 STRIP is `pA pB` (the points A..B of the row's 11, inclusive; `pA` alone is one point), a list in one word with commas and no spaces, `p1,p3,p7` (any points, in any order: the ones that are not a run), or a word: `right` = p1..p5, `left` = p6..p10, `road` = p0 p1 p6, `all` = p0..p10. Point 0 is the centre, 1..5 a chain to the right,
 6..10 one to the left.
@@ -46,7 +47,7 @@ A tunnel's `gradient N` (Studio: the Tunnels table's Gradient column) grades the
 meets in the middle. It acts on the tunnel's polygons (road, walls, ceiling) and on the car, not on the headlights' pool or the tunnel lamps; each step is a scene tone slot (16 slots a time with the `tone` lines and the zones' own
 looks: N steps for each distinct look; when they do not fit the tunnels keep the straight cut and the file is not refused). 0 is the straight cut of the earlier files. A hall (`lit`) has no gradient. Only Restomod, whose light it is, shows it.
 
-Order of application: the made rows (terrain, tunnels, the looks) -> `rows` -> `brightness` and `tone` in file order -> the `lamp`s lift the row. A car reads the row by its lane after `brightness` and `tone` and before the
+Order of application: the made rows (terrain, tunnels, the looks) -> `rows` -> `brightness` and `tone` in file order -> `paint` -> the `lamp`s lift the row. A car reads the row by its lane after `brightness`, `tone` and `paint` and before the
 lamps' lift. At most 64 `tunnel_look`, `brightness` and `tone` lines in a time and 2048 `lamp` lines.
 
 ## What decides what
@@ -97,7 +98,7 @@ instead of the original track's.) What the window has, top to bottom:
   moment; before one there is nothing to show. Drag a value (or double click to type it): the node gets a `rows` line of its own that replaces the made row, and the values not as made are coloured. **x** takes off every
   `rows` line over that node, a range as a whole. A click on a node's number moves the photo to it. **Copy to...** takes the node's line to another moment, and **Copy to the next [N] nodes** writes the node's values over the nodes
   after it as one line. `brightness` multiplies what the row holds, so a point made or set at 0 stays 0 whatever the percent: give it light here.
-* **The band under the photo**: the light of the whole road, a cell for each node and point (rows 10 9 8 7 6 C 1 2 3 4 5, nodes along), grey as the value the file leaves: the game's made rows of the last photo of that time, then the Rows lines, then the Brightness lines, in file order. Cells a Rows line wrote are outlined in orange, a Brightness line's in blue. The ruler above has the node numbers, the tunnels (bars) and the lamps (dots); tunnel looks, tones and lamps do not change the cells. The red line is the photo's node; a click on a cell takes the photo there. The wheel zooms about the mouse, a drag moves along, **Whole track** shows the whole road. It only shows: nothing is edited in it.
+* **The band under the photo**: the light of the whole road, a cell for each node and point (rows 10 9 8 7 6 C 1 2 3 4 5, nodes along), grey as the value the file leaves: the game's made rows of the last photo of that time, then the Rows lines, then the Brightness lines, in file order, then the paint lines. Cells a Rows line wrote are outlined in orange, a Brightness line's in blue, a paint line's in green. The ruler above has the node numbers, the tunnels (bars) and the lamps (dots); tunnel looks, tones and lamps do not change the cells. The red line is the photo's node; a click on a cell takes the photo there. The wheel zooms about the mouse, a drag moves along, **Whole track** shows the whole road. It only shows: nothing is edited in it.
 * **Save** and **Revert** (the file as it was read or saved), and, for an original track, the **Tweak** panel's **Deliver > Game repo...** (it lists what would change in the game repo's `data/`, the light file and the changed mask PNGs, and writes only on Apply;
   the repo's folder is asked the first time and kept in File > Settings...; Save first).
 * **Light compare** (its own tab): **Off**, **Before** (the file on disk beside the edit) or **Four times** (dawn, day, dusk and night at the node).

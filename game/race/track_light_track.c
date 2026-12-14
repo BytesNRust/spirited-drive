@@ -195,6 +195,27 @@ static int rows(const char *rest, uint32_t nodes, TrackLightFile *out, int activ
     return 1;
 }
 
+/* `paint N o0..o10`: the node's offsets (a later line of the node replaces them), kept when the line is of the time asked */
+static int paint(const char *rest, uint32_t nodes, TrackLightTweaks *tw, int active)
+{
+    char word[32], *end = NULL;
+    unsigned node;
+    int16_t value[TRACK_NODE_LIGHT_POINTS];
+    if (!next_word(&rest, word, sizeof word) || !number(word, &node) || node >= nodes) return 0;
+    for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) {
+        if (!next_word(&rest, word, sizeof word)) return 0;
+        const long v = strtol(word, &end, 10);
+        if (end == word || *end != '\0' || v < -TRACK_LIGHT_MAX_PAINT || v > TRACK_LIGHT_MAX_PAINT) return 0;
+        value[p] = (int16_t)v;
+    }
+    if (junk_follows(rest)) return 0;
+    if (!active) return 1;
+    if (tw->paint == NULL) tw->paint = calloc((size_t)nodes * TRACK_NODE_LIGHT_POINTS, sizeof *tw->paint);
+    if (tw->paint == NULL) return 0;
+    memcpy(&tw->paint[(size_t)node * TRACK_NODE_LIGHT_POINTS], value, sizeof value);
+    return 1;
+}
+
 /* `sun AZ EL SHADOW`, each part a number or `-` */
 static int sun(const char *rest, TrackLightSun *sun_out)
 {
@@ -342,6 +363,8 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
             good = tone(rest, nodes, cur);
         } else if (strcmp(key, "rows") == 0) {
             good = rows(rest, nodes, &file, active, &rows_written);
+        } else if (strcmp(key, "paint") == 0) {
+            good = paint(rest, nodes, cur, active);
         }
         if (!good) goto bad;
         if (!active) continue;

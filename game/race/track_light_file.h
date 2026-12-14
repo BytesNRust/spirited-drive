@@ -56,6 +56,7 @@ typedef struct {
     int lamp_count;
     TrackLightTunnelLamp tunnel_lamps[TRACK_LIGHT_MAX_TUNNEL_LAMPS];   /* tunnel_lamp: in file order */
     int tunnel_lamp_count;
+    int16_t *paint;                        /* the `paint` lines (track_light_track.h): nodes * TRACK_NODE_LIGHT_POINTS offsets added to the rows after the brightness lines (owned); NULL none */
     int sun_set;                           /* the `sun AZIMUTH ELEVATION SHADOW` line (one a time; a word may be `-`, the generator's own): bit 0 the azimuth, 1 the elevation, 2 the shadow are given */
     float sun_azimuth, sun_elevation;      /* degrees: the azimuth in the world's axes (0 toward +x of the track's units, 90 toward +z), the elevation over the horizon */
     float sun_reach;                       /* units, the fourth word (bit 3): how far the terrain shades a point from the sun; the generator's own when not given */
@@ -88,7 +89,9 @@ void track_light_file_free(TrackLightFile *file);
 int track_light_tweak_line(const char *line, uint32_t nodes, TrackLightTweaks *tweaks);
 int track_light_tweaks_finish(TrackLightTweaks *tweaks, int *bad_line);
 
-/* The tweaks over a made light: the brightness runs scale its rows, the tunnel looks are its warm_cast / warm_percent. With `lamps` (the port's track_light_lamp) the `lamp` lines are laid too, as
+enum { TRACK_LIGHT_MAX_PAINT = 255 };   /* a `paint` line's offsets are -255..255 */
+
+/* The tweaks over a made light: the brightness runs scale its rows, then the paint is added, the tunnel looks are its warm_cast / warm_percent. With `lamps` (the port's track_light_lamp) the `lamp` lines are laid too, as
  * the light's lamp list (sorted by node; their world place is set by track_node_light_lamps_place): the old pool classes the code made are dropped, a lamp is light. `ring` wraps a lamp's reach past the ends. */
 void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, int lamps, int ring);
 

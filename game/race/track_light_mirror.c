@@ -46,6 +46,17 @@ static int mirror_rows(TrackLightFile *file, uint32_t nodes)
         if (set != NULL) memcpy(file->row_set, set, nodes);
         free(data), free(set);
     }
+    if (file->tweaks.paint != NULL) {
+        int16_t *const paint = malloc((size_t)nodes * row * sizeof *paint);
+        if (paint == NULL) return 0;
+        for (uint32_t f = 0; f < nodes; f++) {
+            const uint32_t r = node_of(f, nodes);
+            paint[(size_t)r * row] = file->tweaks.paint[(size_t)f * row];
+            for (int p = 1; p < TRACK_NODE_LIGHT_POINTS; p++) paint[(size_t)r * row + (size_t)((p + 4) % 10 + 1)] = file->tweaks.paint[(size_t)f * row + (size_t)p];
+        }
+        memcpy(file->tweaks.paint, paint, (size_t)nodes * row * sizeof *paint);
+        free(paint);
+    }
     if (file->light.tunnel != NULL) {
         uint8_t *const marks = malloc(nodes);
         if (marks == NULL) return 0;
