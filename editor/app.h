@@ -91,6 +91,7 @@ typedef enum {
     APP_ACT_IMPORT_OBJ_PICK, /* main.c's picker is on screen for Import a model (a->import_dialog asks for it): the path goes into its field, nothing changes yet */
     APP_ACT_IMPORT_LOW_PICK,
     APP_ACT_IMPORT_TEXTURES_PICK,
+    APP_ACT_KIT_OBJ_PICK,    /* and the OBJ of the Scenery step's «Add the model» */
     APP_ACT_IMPORT_PNG_PICK, /* and the PNG of «Add texture…» and «Resize…» */
     APP_ACT_SHOT_PICK /* main.c's file dialog is on screen for a catalogue picture (a->catalogue.pick asks for it) */
 } AppAction;
@@ -192,6 +193,7 @@ typedef struct {
     int kit_point;               /* the terrain point picked in the cross section (kit_road.h), 0 until one is */
     KitScenery *kit_scenery;     /* the objects of the plan's stage (kit_scenery.h), made with the Scenery step; kit_scenery_stage 0 until read */
     int kit_scenery_stage, kit_sel, kit_place, kit_kind;   /* kit_sel the picked object (-1 none); a click places a new one of kit_kind */
+    char kit_obj[APP_PATH];       /* the Scenery step's model file */
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
@@ -234,7 +236,7 @@ typedef struct {
     int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
     CatalogueUi catalogue;       /* Deliver > Catalogue (app_catalogue.c) */
     char open_url[4096];         /* an address main.c opens in the browser and clears */
-    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG; main.c takes it back to 0 */
+    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Scenery step's OBJ; main.c takes it back to 0 */
     char tex_name[8], tex_png[APP_PATH], tex_size[16];   /* the fields of «Add texture…» and «Resize…» (mask_panel.cpp) */
     int tex_far, tex_pick;       /* the far model's bank; the texture Resize changes (index into mask.tex) */
     int model_import_texture;    /* the change Undo would take back is a texture, not a model */
@@ -749,6 +751,7 @@ const KitScenery *app_kit_scenery(App *a);
 void app_kit_scenery_select(App *a, int i, int centre);   /* centre: the plan goes to it */
 /* Each writes the stage's table at once, as a step of Undo. 0 with why in the status. */
 int app_kit_scenery_add(App *a, double x, double z);
+int app_kit_scenery_add_model(App *a);   /* a->kit_obj as a new kind, then the one to place */
 int app_kit_scenery_move(App *a, int i, double x, double z);
 int app_kit_scenery_copy(App *a, int i);
 int app_kit_scenery_remove(App *a, int i);

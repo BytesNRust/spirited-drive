@@ -258,6 +258,23 @@ int app_kit_scenery_add(App *a, double x, double z)
     return scenery_done(a, at >= 0, at, why);
 }
 
+int app_kit_scenery_add_model(App *a)
+{
+    char why[APP_MSG] = "";
+    if (scenery(a) == NULL) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    const int kind = kit_scenery_add_model(a->dir, a->kit_plan->stage, a->kit_obj, a->kit_road, why, sizeof why);
+    if (kind < 0) {
+        snprintf(a->status, sizeof a->status, "model: %s", why);
+        return 0;
+    }
+    plan_reread(a);
+    a->kit_kind = kind;
+    if (why[0] != '\0') snprintf(a->status, sizeof a->status, "%s", why);   /* added, but something to say: it may name a file */
+    else snprintf(a->status, sizeof a->status, "the model is kind %d: place it by clicking", kind);
+    return 1;
+}
+
 int app_kit_scenery_move(App *a, int i, double x, double z)
 {
     KitScenery *s = scenery(a);

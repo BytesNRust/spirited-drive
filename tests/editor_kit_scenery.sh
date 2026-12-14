@@ -54,5 +54,22 @@ run "ui-click:kit_object,ui-text:1,key:Return,patience:5,ui-click:kit_remove,pat
 run "kit-scenery" || fail "opening again: $(tail -5 "$work/log")"
 [ "$(field 1 count)" = "$count" ] || fail "the change was not on disk: $(line 1)"
 
+# a model of the author's own, added from the step: a kind no object uses shows it, it is placed like any other, and Undo takes both back
+mkdir "$work/model"
+cp "$work/p.png" "$work/model/wall.png"
+printf 'newmtl wall\nmap_Kd wall.png\n' > "$work/model/shed.mtl"
+printf 'mtllib shed.mtl\nv -1 0 0\nv 1 0 0\nv 1 2 0\nv -1 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl wall\nf 1/1 2/2 3/3 4/4\n' > "$work/model/shed.obj"
+cp "$kit/stage1/road/descriptors.tsv" "$work/descriptors.before"
+cd "$work" || exit 1
+run "ui-click:kit_object,ui-text:1,key:Return,patience:5,ui-click:kit_obj,ui-text:model/shed.obj,patience:5,ui-click:kit_add_model,patience:5,kit-scenery,ui-click:kit_place,ui-at:kit_plan,0.53,patience:5,kit-scenery,undo,patience:5,undo,patience:5,kit-scenery" ||
+    fail "adding a model: $(tail -5 "$work/log")"
+[ -f "$kit/stage1/objects/00.pair" ] || fail "no object kept in the kit: $(grep -i 'status\|objects' "$work/log")"
+brush=$(field 1 brush)
+[ "$brush" = 63 ] || fail "the new model is not the kind to place: $(line 1)"
+[ "$(field 2 count)" = $((count + 1)) ] || fail "the model was not placed: $(line 2)"
+[ "$(field 2 kind)" = "$brush" ] || fail "another kind was placed: $(line 2)"
+[ "$(field 3 count)" = "$count" ] || fail "Undo did not take the object back: $(line 3)"
+cmp -s "$kit/stage1/road/descriptors.tsv" "$work/descriptors.before" || fail "Undo did not take the new kind back"
+
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

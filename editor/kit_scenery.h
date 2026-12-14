@@ -1,7 +1,7 @@
 /* The scenery of a whole track's stage (a track kit, formats/track_kit_paths.h): the objects beside its road, as records of the road's own table
  * (stage<n>/road/scenery.tsv), so the build, Drive and the zip take them with no step of their own. The records are kept in node order (the game
  * searches them by node); only the ones touched change. The table has no more room than the CD's road: 999 records, fewer if the road says so.
- * The kinds are the road's 64 descriptors, not added to. Pure C. */
+ * The kinds are the road's 64 descriptors; a model of the author's own takes one no object uses. Pure C. */
 #ifndef TNFS_EDITOR_KIT_SCENERY_H
 #define TNFS_EDITOR_KIT_SCENERY_H
 
@@ -56,6 +56,10 @@ int kit_scenery_set(KitScenery *s, int i, int descriptor, int orientation, doubl
 int kit_scenery_save(KitScenery *s, char *why, size_t cap);
 /* Saves, and keeps the table as it was and as it became as a step of `history` (kit_road_step takes it back); none when nothing changed. */
 int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t cap);
+
+/* A model of the author's own (an OBJ and its pictures) as a new kind of stage `stage` (studio/track_kit_object.h), the road's table change kept as
+ * a step of `history`: the kind, or -1 with `why`. */
+int kit_scenery_add_model(const char *kit, int stage, const char *obj_path, KitRoadHistory *history, char *why, size_t cap);
 
 #ifdef __cplusplus
 }

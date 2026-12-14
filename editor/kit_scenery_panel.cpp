@@ -67,6 +67,22 @@ void picked(App *a, const KitScenery &s)
     ui_probe("kit_remove");
 }
 
+void add_model(App *a)
+{
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+    ImGui::InputText("##kit_obj", a->kit_obj, sizeof a->kit_obj);
+    ui_probe("kit_obj");
+    ImGui::SameLine();
+    if (ImGui::Button("Choose...")) a->import_dialog = 5;
+    ImGui::SameLine();
+    ImGui::BeginDisabled(a->kit_obj[0] == '\0');
+    if (ImGui::Button("Add the model")) app_kit_scenery_add_model(a);
+    ui_probe("kit_add_model");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    help_marker("An OBJ file, its MTL and PNG pictures beside it, in metres, up to 1000 polygons and 200 m across. A track takes 30 3D models, the CD's included.");
+}
+
 }   // namespace
 
 void kit_scenery_panel(App *a)
@@ -82,7 +98,7 @@ void kit_scenery_panel(App *a)
                         "A changed road starts the track's records anew.");
             ImGui::Text("%u kinds", (unsigned)s->view.descriptor_count);
             ImGui::SameLine();
-            help_marker("The kinds are the road's own boards and 3D models, by number; new ones cannot be added.");
+            help_marker("The kinds are the road's own boards and 3D models, by number. A model of your own takes a kind that no object uses.");
             bool place = a->kit_place != 0;
             if (ImGui::Checkbox("Place by clicking", &place)) a->kit_place = place;
             ui_probe("kit_place");
@@ -90,6 +106,7 @@ void kit_scenery_panel(App *a)
             if (number("New object's kind", "kit_new_kind", (float)a->kit_kind, &typed, "%.0f")) a->kit_kind = whole(typed, 0, (int)s->view.descriptor_count - 1);
             ImGui::SameLine();
             ImGui::Text("(%s)", kind_word(*s, a->kit_kind));
+            add_model(a);
             ImGui::Separator();
             picked(a, *s);
         }
