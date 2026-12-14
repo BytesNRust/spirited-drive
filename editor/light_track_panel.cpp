@@ -403,6 +403,19 @@ void tunnel_rows(App *a)
         if (light_track_set_tunnel(&f, -1, &t, why, sizeof why)) app_light_touch(a);
         else refused(a, why);
     }
+    ImGui::SameLine();
+    int snow = 0;
+    light_track_get_snow(&f, &snow);
+    bool white = snow != 0;
+    const bool toggled = ImGui::Checkbox("Snow track", &white);
+    ui_probe("snow_track");
+    if (toggled) {
+        if (light_track_set_snow(&f, white ? 1 : 0, why, sizeof why)) app_light_touch(a);
+        else refused(a, why);
+    }
+    ImGui::SameLine();
+    help_marker("A snow track can be raced on snow: a white, slippery road in bad weather. Tunnels and this box change how the track drives: on an added track, "
+                "a change to them starts its records anew (the old ones are kept).");
 }
 
 // drops the i-th line of a kind at the time shown; a refusal shows its reason

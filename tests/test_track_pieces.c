@@ -191,6 +191,15 @@ static void test_the_fingerprint(void)
     CHECK_MEM(track_registry_piece(16)->print, first_print, sizeof first_print);
     CHECK_EQ_INT(load1(dirt, 1), 1);
     CHECK(memcmp(track_registry_piece(16)->print, first_print, sizeof first_print) != 0);
+    /* its own tunnel lines change both, read from the piece's folder */
+    char tunnel[400], light_dir[500];
+    CHECK(piece("fp_tunnel", "print", "PRINT", 1, "", -1, tunnel));
+    snprintf(light_dir, sizeof light_dir, "%s/track_light", tunnel);
+    make_dirs(light_dir);
+    write_text(light_dir, "PRINT1.txt", "track PRINT1\ntunnel 40 60\n");
+    CHECK_EQ_INT(load1(tunnel, 1), 1);
+    CHECK(track_registry_piece(16)->fingerprint != first);
+    CHECK(memcmp(track_registry_piece(16)->print, first_print, sizeof first_print) != 0);
 }
 
 static void test_it_follows_the_mods(void)

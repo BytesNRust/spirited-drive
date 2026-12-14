@@ -193,6 +193,32 @@ void track_piece_paths(const char *stem, int stage, char paths[TRACK_PIECE_FILES
     snprintf(paths[3], TRACK_PIECE_PATH, "SIMDATA/GTRACKFM/%s%d_001.FAM", stem, stage);
 }
 
+void track_piece_light_path(const char *stem, int stage, char path[TRACK_PIECE_PATH]) { snprintf(path, TRACK_PIECE_PATH, "track_light/%s%d.txt", stem, stage); }
+
+/* the lines of a stage's light file that change the grip (mod_track_light_changes_race): one record each of a tag, the kind and the two numbers,
+ * low byte first. A `lit` hall, `snow 0`, a tunnel's gradient and the looks change nothing, so they are no record. */
+static void feed_light_facts(const SetFile *f, TrackPieceFeed *feed, void *ctx)
+{
+    for (size_t i = 0; f != NULL && i < f->size; i++) {
+        char line[128];
+        size_t n = 0;
+        for (; i < f->size && f->data[i] != '\n'; i++)
+            if (n + 1 < sizeof line) line[n++] = (char)f->data[i];
+        line[n] = '\0';
+        line[strcspn(line, "#")] = '\0';
+        char key[12] = "", extra[8] = "";
+        unsigned a = 0, b = 0;
+        const int got = sscanf(line, " %11s %u %u %7s", key, &a, &b, extra);
+        uint8_t kind = 0;
+        if (got >= 3 && strcmp(key, "tunnel") == 0 && strcmp(extra, "lit") != 0) kind = 1;
+        else if (got == 2 && strcmp(key, "snow") == 0 && a == 1) kind = 2;
+        else if (got == 3 && strcmp(key, "snow_map") == 0) kind = 3;
+        if (kind == 0) continue;
+        const uint8_t record[6] = { 0x30, kind, (uint8_t)a, (uint8_t)(a >> 8), (uint8_t)b, (uint8_t)(b >> 8) };
+        feed(ctx, record, sizeof record);
+    }
+}
+
 /* the length of `dir` (with its '/') when `rel` begins with it, any case; 0 otherwise */
 static size_t under(const char *rel, const char *dir)
 {
@@ -302,6 +328,9 @@ int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileS
         const SetFile *f = find_any_case(files, paths[0]);
         if (f == NULL) return 0;
         feed(ctx, f->data, f->size);
+        char light[TRACK_PIECE_PATH];
+        track_piece_light_path(stem, stage, light);
+        feed_light_facts(find_any_case(files, light), feed, ctx);
     }
     const uint8_t tail[4] = { (uint8_t)spec->kind, (uint8_t)spec->segments, (uint8_t)spec->road, (uint8_t)spec->edge };
     feed(ctx, tail, sizeof tail);

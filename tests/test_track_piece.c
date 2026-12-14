@@ -506,6 +506,47 @@ static void test_the_line_keys_in_the_print(void)
     fileset_free(&set);
 }
 
+/* the stream's size with `text` as stage 1's light file (NULL: none) and its print into *print */
+static size_t streamed_with_light(const char *path, const char *text, uint32_t *print)
+{
+    TrackPieceSpec s = { .segments = 1 };
+    FileSet set;
+    fileset_init(&set);
+    add_stages(&set, "TURINI", 1, -1);
+    if (text != NULL) CHECK_EQ_INT(fileset_add(&set, path, (const uint8_t *)text, strlen(text)), 1);
+    size_t fed = 0;
+    CHECK_EQ_INT(track_piece_stream(&s, "TURINI", &set, count_feed, &fed), 1);
+    *print = track_piece_fingerprint(&s, "TURINI", &set);
+    fileset_free(&set);
+    return fed;
+}
+
+/* The tunnel and snow lines of a stage's light file change the grip, so they are in the print; the looks of the light are not, and without
+ * those lines it is the one it was. */
+static void test_the_light_facts_in_the_print(void)
+{
+    static const char *const PATH = "track_light/TURINI1.txt";
+    uint32_t none, looks, tunnel, other, snow, lit, graded, map;
+    const size_t bare = streamed_with_light(PATH, NULL, &none);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\n# tunnel 1 2\ntime D\n  tunnel_look 45 1/0.6/0.2\n  lamp 3 1\nsnow_tone 1\n", &looks), (int)bare);
+    CHECK(looks == none);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\nsnow 0\ntunnel 40 60 lit\n", &lit), (int)bare);   /* neither changes the grip */
+    CHECK(lit == none);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\ntunnel 40 60\n", &tunnel), (int)bare + 6);
+    CHECK(tunnel != none);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\r\n  tunnel 40 60 gradient 3   # mouths\r\n", &graded), (int)bare + 6);
+    CHECK(graded == tunnel);   /* how the light falls over the mouths is a look */
+    streamed_with_light("TRACK_LIGHT/TURINI1.TXT", "tunnel 40 60\n", &graded);
+    CHECK(graded == tunnel);   /* any case, as the overlay takes it */
+    streamed_with_light(PATH, "tunnel 40 61\n", &other);
+    CHECK(other != tunnel);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "snow 1\n", &snow), (int)bare + 6);
+    CHECK(snow != none && snow != tunnel);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "snow 1\nsnow_map 3 7\n", &map), (int)bare + 12);
+    CHECK(map != snow);
+    CHECK_EQ_INT((int)streamed_with_light("track_light/OTHER1.txt", "tunnel 40 60\n", &other), (int)bare);
+}
+
 /* port (newcomer pains): a showcase_tint that is not #RRGGBB is a fatal PIECE.TINT, so the piece is refused before any file is looked at */
 static void test_a_bad_tint_is_refused(void)
 {
@@ -535,6 +576,7 @@ int main(void)
     test_the_line_keys();
     test_the_lines_fit_the_road();
     test_the_line_keys_in_the_print();
+    test_the_light_facts_in_the_print();
     test_stems();
     test_spec_defaults_and_values();
     test_spec_looks_like();
