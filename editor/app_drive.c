@@ -5,6 +5,9 @@
 #include "format2.h"
 
 #include "build.h"
+#include "kit_plan.h"
+#include "kit_reshape.h"
+#include "light_drive.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -143,7 +146,9 @@ static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap
     return 1;
 }
 
-int app_drive_start(App *a)
+/* the choice's pieces installed and driven. from_stage > 0 (Drive from here): the track is the open whole track, on that stage from node `from_node` of its built road; the
+ * choice is not kept and the run is no test of the build (Tested) */
+static int pieces_start(App *a, int from_stage, unsigned from_node)
 {
     char why[APP_MSG], track_zip[APP_PATH], track_id[64], car_zip[APP_PATH], car_id[64];
     DrivePieces p = { 0 };
@@ -151,11 +156,15 @@ int app_drive_start(App *a)
     if (dir[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
     if (car_race_busy(&a->race)) return snprintf(a->status, sizeof a->status, "drive: the game is running already"), 0;
     if (install_job_busy(&a->install) || app_install_busy(a)) return snprintf(a->status, sizeof a->status, "drive: an install is running: wait for it to end"), 0;
-    if (a->drive.track[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a track"), 0;
+    if (from_stage <= 0 && a->drive.track[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a track"), 0;
     if (a->drive.car[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;   /* the first Drive is when Studio asks where the game is: Settings, with why in the status */
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: the game's files were not found (start the editor with --cd DIR)"), 0;
-    if (a->drive.track_own) {
+    if (from_stage > 0) {
+        if (!app_build(a)) return 0;
+        snprintf(track_zip, sizeof track_zip, "%s", a->zip), snprintf(track_id, sizeof track_id, "%s", a->kit_info.id);
+        p.track_zip = track_zip, p.track_id = track_id, p.from_stage = from_stage, p.from_node = from_node;
+    } else if (a->drive.track_own) {
         if (!own_zip(a, WORKSPACE_KIND_TRACK, a->drive.track, track_zip, sizeof track_zip, track_id, sizeof track_id)) return 0;
         p.track_zip = track_zip, p.track_id = track_id;
     } else p.track_stem = a->drive.track;
@@ -163,15 +172,39 @@ int app_drive_start(App *a)
         if (!own_zip(a, WORKSPACE_KIND_CAR, a->drive.car, car_zip, sizeof car_zip, car_id, sizeof car_id)) return 0;
         p.car_zip = car_zip, p.car_id = car_id;
     } else if ((p.car = car_race_menu_car(atoi(a->drive.car))) == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
-    if (!a->drive.track_own && !a->drive.car_own) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own are a Test race"), 0;
+    if (from_stage <= 0 && !a->drive.track_own && !a->drive.car_own) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own are a Test race"), 0;
     p.night = a->drive.night;
-    drive_choice_save(dir, &a->drive);
+    if (from_stage <= 0) drive_choice_save(dir, &a->drive);
     if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "drive: %s", why), 0;
     /* the project the run was started from is Tested when it ends well: the hash of its own zips (the track's and the car's) */
     a->drive_state_dir[0] = '\0';
     snprintf(a->drive_run_dir, sizeof a->drive_run_dir, "%s", dir);
-    if (choice_hash(a, &a->drive_hash)) snprintf(a->drive_state_dir, sizeof a->drive_state_dir, "%s", dir);
+    if (from_stage <= 0 && choice_hash(a, &a->drive_hash)) snprintf(a->drive_state_dir, sizeof a->drive_state_dir, "%s", dir);
     snprintf(a->status, sizeof a->status, "drive: installing, then the game runs: close its window or Stop to end it");
+    return 1;
+}
+
+int app_drive_start(App *a)
+{
+    return pieces_start(a, 0, 0);
+}
+
+int app_kit_drive_here(App *a)
+{
+    const KitPlan *const plan = a->kit_plan;
+    if (a->kind != APP_KIND_KIT || plan == NULL || plan->nodes == 0) return snprintf(a->status, sizeof a->status, "drive: pick a stretch of the road first"), 0;
+    RoadReshapeList *const list = calloc(1, sizeof *list);
+    if (list == NULL) return snprintf(a->status, sizeof a->status, "drive: out of memory"), 0;
+    kit_reshape_list(a->dir, plan->stage, list);   /* the built road numbers its nodes anew after a cut or a repeat */
+    unsigned built = 0;
+    const unsigned node = kit_reshape_built_node(list, (unsigned)(a->kit_from < 0 ? 0 : a->kit_from), (unsigned)plan->nodes, &built);
+    free(list);
+    drive_choice_default(&a->drive);
+    drive_choice_load(a->dir, &a->drive);   /* the Drive dialog's car and time of day */
+    if (a->drive.car[0] == '\0') snprintf(a->drive.car, sizeof a->drive.car, "0"), a->drive.car_own = 0;   /* none kept: the game's first car, as the dialog starts */
+    const unsigned at = light_drive_kit_node(app_kit_circuit(a), built, node);
+    if (!pieces_start(a, plan->stage, at)) return 0;
+    snprintf(a->status, sizeof a->status, "drive: from node %u of stage %d: installing, then the game runs: close its window or Stop to end it", at, plan->stage);
     return 1;
 }
 

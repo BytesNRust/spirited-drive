@@ -210,6 +210,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
+    ok = ok && (s->from_stage <= 0 || (add_env(out, "TNFS_DRIVE_STAGE=%d", s->from_stage) && add_env(out, "TNFS_START_NODE=%u", s->from_node)));
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
@@ -986,6 +987,7 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
         job->queue[job->queue_n].car = 1;
         snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->car_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->car_id), job->queue_n++;
     }
+    job->setup.from_stage = p->from_stage, job->setup.from_node = p->from_node;
     job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.weather = look != NULL ? look->weather : 0;
     job->setup.laps = p->track_id != NULL && zip_is_circuit(p->track_zip) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;

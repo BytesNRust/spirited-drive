@@ -253,7 +253,7 @@ void stretch_rows(App *a, const KitPlan &p)
     ImGui::SameLine();
     help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. A stretch of 5 nodes or more has a round handle in its middle: "
                 "drag it to reshape the road; the stretch's ends stay where they are and no node is added. Repeat puts a second copy of the picked segments after them and Cut takes "
-                "them out: the road after them moves to the join. The plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
+                "them out: the road after them moves to the join. Drive from here runs a time trial from the stretch's first node, with the car of the Drive dialog. The plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
                 "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
                 "5 an open wall, 7, 9, 12 and 13 closed in.\n"
                 "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
@@ -265,6 +265,16 @@ void stretch_rows(App *a, const KitPlan &p)
     ImGui::SameLine();
     if (ImGui::Button("Cut stretch")) app_kit_reshape_splice(a, -1);
     ui_probe("kit_road_cut");
+    ImGui::SameLine();
+    if (car_race_busy(&a->race)) {
+        if (ImGui::Button("Stop drive")) app_race_stop(a);
+        ui_probe("kit_road_drive_stop");
+    } else {
+        ImGui::BeginDisabled(app_install_busy(a) != 0);
+        if (ImGui::Button("Drive from here")) app_kit_drive_here(a);
+        ui_probe("kit_road_drive");
+        ImGui::EndDisabled();
+    }
     bool spliced = false;
     for (int i = 0; i < p.splices; ++i) spliced = spliced || kit_reshape_touches(&p.splice[i], a->kit_from, a->kit_to) != 0;
     if (spliced) {

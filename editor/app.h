@@ -461,6 +461,9 @@ int app_drive_open(App *a);
 /* Test drive of a->drive: the workspace's own track and/or car with the game's, through car_race_start_pieces (the open project is built first when it is the track; a car is the zip
  * of its last build). 1 when it started, 0 with the status saying why. */
 int app_drive_start(App *a);
+/* The Card step's Drive from here: a time trial on the open whole track, the stage of the plan, from the picked stretch's first node (brought inside the race on a stage),
+ * with the Drive dialog's car. 0 with the status saying why. */
+int app_kit_drive_here(App *a);
 /* app_race_poll's hook: a Drive that ended well makes its project Tested (the hash of the zip it drove), one that failed forgets it */
 void app_drive_finished(App *a);
 /* 1 when the open project's last builds are the ones a Drive ended well on: the flag app_drive_refresh keeps, so it is free to ask every frame */
