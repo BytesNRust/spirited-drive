@@ -15,6 +15,7 @@ kit="$ws/cars/my-box"
 for line in id=my-box 'name=My box' sound_from=supra dash_from=supra type=car; do
     grep -qx "$line" "$kit/mod.ini" 2>/dev/null || fail "mod.ini lacks $line"
 done
+grep -q "^# paints=" "$kit/mod.ini" || fail "the empty car's card does not say how colours are added"
 grep -qx 'stem=XEMPTY' "$kit/mod.ini" && fail "the car keeps the placeholder stem"
 [ -e "$kit.making" ] && fail "New car left its scratch folder"
 

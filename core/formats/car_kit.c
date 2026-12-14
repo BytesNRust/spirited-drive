@@ -73,7 +73,11 @@ const char *car_kit_readme(void)
            "  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)\n"
            "  engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)\n"
            "  shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)\n"
-           "  build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.\n";
+           "  build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.\n"
+           "\n"
+           "Colours. The body textures are fitted to the donor car's palette: a colour painted into them becomes the nearest the palette has.\n"
+           "For a new colour, add it to mod.ini's paints= (Name:rrggbb, separated by commas): the race paints it where the colour masks\n"
+           "(art-generated/car_masks, from art-source/masks) mark paint, and the car's page offers it as a choice.\n";
 }
 
 void car_kit_flat_init(CarKitFlat *flat)

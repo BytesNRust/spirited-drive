@@ -454,12 +454,12 @@ int car_export_paints(int model, char *value, size_t cap, char *why, size_t why_
 /* the card of a drivable car: what `car new` writes for the car, with the catalogue's colours, checked by the game's own parser */
 static int write_card(const ExportCar *car, const char *dir, const char *abs, const char *traction, char *why, size_t why_cap)
 {
-    char id[48], name[96], paints[512] = "", texts[MOD_INI_MAX_SIZE], card[MOD_INI_MAX_SIZE];
+    char id[48], name[96], paints[1024] = "", texts[MOD_INI_MAX_SIZE], card[MOD_INI_MAX_SIZE];
     car_export_folder_name((int)(car - CARS), id, sizeof id);
     snprintf(name, sizeof name, "%s (original)", car->label);
     char value[480];
     if (!car_export_paints(car->model, value, sizeof value, why, why_cap)) return 0;
-    if (value[0] != '\0') snprintf(paints, sizeof paints, "paints=%s\n", value);
+    if (value[0] != '\0') snprintf(paints, sizeof paints, "%spaints=%s\n", CAR_PAINTS_NOTE, value);
     if (!mod_ini_text_keys(NULL, MADE_FROM, texts, sizeof texts)) return fail(why, why_cap, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
     const char *sound = car_piece_sound_word_of_model(car->model);   /* the Warrior's word is the traffic bank's; it has no word for a dashboard */
     const char *dash = car_piece_word_of_model(car->model);

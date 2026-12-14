@@ -108,6 +108,27 @@ static int set_card_key(const char *path, const char *key, const char *value, ch
     return ok;
 }
 
+/* CAR_PAINTS_NOTE above the card's paints= line */
+static int note_paints(const char *path, char *why, size_t cap)
+{
+    size_t size = 0;
+    ExchangeError err = { { 0 } };
+    uint8_t *now = fsio_read_file(path, &size, &err);
+    char text[MOD_INI_MAX_SIZE + 1];
+    int ok = now != NULL;
+    if (ok) {
+        snprintf(text, sizeof text, "%.*s", (int)size, (const char *)now);
+        const char *line = strstr(text, "\npaints=");
+        if (line != NULL) {
+            char noted[MOD_INI_MAX_SIZE + 1];
+            const int n = snprintf(noted, sizeof noted, "%.*s%s%s", (int)(line + 1 - text), text, CAR_PAINTS_NOTE, line + 1);
+            ok = n > 0 && (size_t)n < sizeof noted && fsio_write_atomic(path, (const uint8_t *)noted, (size_t)n, &err);
+        }
+    }
+    free(now);
+    return ok || refuse(why, cap, "mod.ini", err.message[0] != '\0' ? err.message : "no room for the colours' note");
+}
+
 /* the files of `from` (none: nothing to do) over those of `to` */
 static int copy_over(const char *from, const char *to, char *why, size_t cap)
 {
@@ -155,7 +176,7 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
     if (card_central_car_png(cd, car->file, &png, &png_len, no_card, sizeof no_card) && !fsio_write_file(to, png, png_len, 1, &png_err))
         return free(png), refuse(why, cap, "card.png", png_err.message);
     free(png);   /* no card of the CD's: the kit keeps the generic one, which Build says */
-    if (paints[0] != '\0' && !set_card_key(card, "paints", paints, why, cap)) return 0;
+    if (paints[0] != '\0' && (!set_card_key(card, "paints", paints, why, cap) || !note_paints(card, why, cap))) return 0;
     const struct { const char *from, *name; CarKitPath to; } copy[] = {
         { "car_masks", car->folder, CAR_KIT_GEN_CAR_MASKS },
         { "dash_masks", car->file, CAR_KIT_GEN_DASH_MASKS },
