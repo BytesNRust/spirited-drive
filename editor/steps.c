@@ -373,6 +373,9 @@ static int at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "kit-plan") == 0) {   /* the stage and nodes of the whole track's plan on show, for a test */
         const KitPlan *p = a->kit_plan;
         if (p == NULL || p->nodes == 0) return fprintf(stdout, "kit plan: none\n"), 1;
+        View fit = a->kit_view;
+        kit_plan_fit(p, &fit, fit.width, fit.height);
+        fprintf(stdout, "kit view: %s\n", fabs(fit.scale - a->kit_view.scale) < 1e-9 ? "fitted" : "not fitted");
         return fprintf(stdout, "kit plan: stage %d nodes %d first %.2f %.2f last %.2f %.2f marks %d\n", p->stage, p->nodes, p->centre[0].x, p->centre[0].z,
                        p->centre[p->nodes - 1].x, p->centre[p->nodes - 1].z, p->marks), 1;
     }
