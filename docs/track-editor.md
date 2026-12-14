@@ -372,6 +372,14 @@ not read. A value that is not a number, or outside -60..60, refuses the file nam
   "keys": [ {"point": 1, "bank_deg": 0}, {"point": 2, "bank_deg": 30.0}, {"point": 4, "bank_deg": 0} ] }
 ```
 
+## Sky: a whole track's Sky tab
+
+On the **Look** step of a **Whole track**, the **Sky** tab (beside Pictures and Track masks) edits the sky of one stage, picked with the stage switch: how far down the
+horizon picture sits and how tall it is, the 3D sky ring (on or off, its radius, height and offsets) and the midday tint (an added track races at midday). A value is
+saved in `stage<n>/info.txt` when its box is left, the comments and the other lines kept. **Put it back** returns the file to what it was when the tab first read it,
+**Read again** shows what another program saved. The two sky colours have no box: the game fills the sky from the horizon picture. The format is in
+[modding.md](modding.md), "The sky".
+
 ## Light: the Light step
 
 The bar's **Light** step opens the Track light window on the project's own file, `light/track_light/<NAME>1.txt` (`<NAME>` is the track's internal name, the format is

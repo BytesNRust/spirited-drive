@@ -15,6 +15,7 @@
 #include "kit_art.h"
 #include "kit_plan.h"
 #include "kit_scenery.h"
+#include "kit_sky.h"
 #include "track_masks.h"
 #include "night_view.h"
 #include "car_export.h"
@@ -185,6 +186,13 @@ typedef struct {
         unsigned serial;         /* one more for each new picture, so that the window makes its texture again */
         int new_w, new_h;        /* the size typed for Resize; the picked picture's on a pick */
     } kart;
+    struct {                     /* a whole track's sky (kit_sky.h): the stage on show, read when it is picked; first[] each stage's text as first read, for Put it back */
+        int scanned, stage, ok;
+        KitSky sky;
+        int edit[KIT_SKY_FIELDS];
+        char first[KIT_SKY_STAGES][KIT_SKY_TEXT_MAX];
+        size_t first_size[KIT_SKY_STAGES];
+    } ksky;
     KitPlan *kit_plan;           /* a whole track's plan view (kit_plan.h), made when the Card is first drawn; NULL until then */
     View kit_view;               /* its own view: the track editor's is `view` */
     int kit_view_moved;          /* dragged or zoomed: the window stops fitting it */
@@ -757,6 +765,10 @@ int app_kit_scenery_copy(App *a, int i);
 int app_kit_scenery_remove(App *a, int i);
 int app_kit_scenery_set(App *a, int i, int descriptor, int orientation, double height_m);
 int app_kit_art_show(App *a, int stage, int part);
+int app_kit_sky_show(App *a, int stage);   /* reads stage<stage>/info.txt into a->ksky once; 0 with why in the status */
+int app_kit_sky_set(App *a, KitSkyField field, int value);   /* written at once; 0 with why in the status */
+int app_kit_sky_back(App *a);              /* the stage's file as it was first read */
+void app_kit_sky_reread(App *a);
 int app_kit_art_pick(App *a, int i);
 void app_kit_art_reread(App *a);   /* reads the bank on show again and picks the same picture */
 int app_kit_art_revert(App *a);
