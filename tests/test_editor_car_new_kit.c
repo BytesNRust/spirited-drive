@@ -1,7 +1,9 @@
 /* New car (editor/car_new_kit.c): the stem of a new car, the refusals (each leaves nothing behind), and, with the game's files, a kit made from a template.
  * argv[1] is the game's files (original/), argv[2] the port's data/ (car_masks/, dash_masks/); without the CFM of the Viper the made-kit block is skipped. */
 #include "car_new_kit.h"
+#include "formats/car_kit_paths.h"
 #include "test.h"
+#include "tweak.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -41,6 +43,17 @@ static int file_has_line(const char *rel, const char *line)
         got[strcspn(got, "\r\n")] = '\0';
         found = strcmp(got, line) == 0;
     }
+    if (f != NULL) fclose(f);
+    return found;
+}
+
+static int file_has_text(const char *rel, const char *text)
+{
+    char p[800], got[600];
+    path_in(p, sizeof p, rel);
+    FILE *f = fopen(p, "r");
+    int found = 0;
+    while (f != NULL && !found && fgets(got, sizeof got, f) != NULL) found = strstr(got, text) != NULL;
     if (f != NULL) fclose(f);
     return found;
 }
@@ -107,6 +120,53 @@ static void made(const char *cd, const char *port)
     CHECK(!car_new_kit(cd, port, cars, "viper", "", "test-car", kit, sizeof kit, why, sizeof why) && strstr(why, "already") != NULL);   // the same id twice
 }
 
+static void put_text(const char *rel, const char *text)
+{
+    char p[800];
+    path_in(p, sizeof p, rel);
+    for (char *c = p + strlen(root) + 1; *c != '\0'; ++c)
+        if (*c == '/') *c = '\0', mkdir(p, 0755), *c = '/';
+    FILE *f = fopen(p, "wb");
+    if (f == NULL) return;
+    fputs(text, f);
+    fclose(f);
+}
+
+static int kit_holds(const char *kit_dir, const char *name, const char *line)
+{
+    char rel[900];
+    snprintf(rel, sizeof rel, "cars/clone-viper/%s/%s", kit_dir, name);
+    return file_has_line(rel, line);
+}
+
+/* A clone takes what Retouch changed on the donor (the tweak beside cars/): its colours, its masks and the PSDs they are made from */
+static void retouched(const char *cd, const char *port)
+{
+    char cars[800], kit[900], why[300], probe[900], id[64], rel[300];
+    snprintf(probe, sizeof probe, "%s/SIMDATA/CARFAMS/DVIPER.CFM", cd);
+    if (access(probe, R_OK) != 0) return;
+    path_in(cars, sizeof cars, "cars");
+    CHECK(car_new_kit(cd, port, cars, "viper", "", "plain-viper", kit, sizeof kit, why, sizeof why));
+    CHECK(file_has_text("cars/plain-viper/mod.ini", "paints="));   // no tweak: the colours the game lists for the Viper
+    CHECK(!file_has_text("cars/plain-viper/mod.ini", "Mint:00ff88"));
+
+    tweak_id("DVIPER", id, sizeof id);
+    snprintf(rel, sizeof rel, "tweaks/%s/studio/paints.txt", id);
+    put_text(rel, "Mint:00ff88\n");
+    snprintf(rel, sizeof rel, "tweaks/%s/car_masks/DVIPER/retouched.png", id);
+    put_text(rel, "car mask of the tweak\n");
+    snprintf(rel, sizeof rel, "tweaks/%s/dash_masks/DVIPER/retouched.png", id);
+    put_text(rel, "dash mask of the tweak\n");
+    snprintf(rel, sizeof rel, "tweaks/%s/studio/psd/retouched.psd", id);
+    put_text(rel, "psd of the tweak\n");
+
+    CHECK(car_new_kit(cd, port, cars, "viper", "", "clone-viper", kit, sizeof kit, why, sizeof why));
+    CHECK(file_has_line("cars/clone-viper/mod.ini", "paints=Mint:00ff88"));
+    CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_CAR_MASKS), "retouched.png", "car mask of the tweak"));
+    CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_DASH_MASKS), "retouched.png", "dash mask of the tweak"));
+    CHECK(kit_holds(car_kit_path(CAR_KIT_SRC_MASKS), "retouched.psd", "psd of the tweak"));
+}
+
 int main(int argc, char **argv)
 {
     const char *cd = argc > 1 ? argv[1] : "", *port = argc > 2 ? argv[2] : "";
@@ -115,6 +175,7 @@ int main(int argc, char **argv)
     stems();
     refusals(cd, port);
     made(cd, port);
+    retouched(cd, port);
     nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     return TEST_REPORT();
 }

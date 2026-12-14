@@ -1,6 +1,8 @@
 /* See car_new_kit.h. */
 #include "car_new_kit.h"
 
+#include "car_export.h"
+#include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
@@ -8,6 +10,7 @@
 #include "studio/car_kit.h"
 #include "studio/car_new.h"
 #include "studio/fsio.h"
+#include "tweak.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -90,6 +93,74 @@ static int run_car_new(const char *cd, const char *port, const char *template_wo
     return refuse(why, cap, "car new", err.message);
 }
 
+/* `key`=`value` in the card at `path` */
+static int set_card_key(const char *path, const char *key, const char *value, char *why, size_t cap)
+{
+    size_t size = 0, len = 0;
+    char text[MOD_INI_MAX_SIZE + 1];
+    ExchangeError err = { { 0 } };
+    uint8_t *now = fsio_read_file(path, &size, &err);
+    const int ok = now != NULL && mod_ini_set((const char *)now, size, key, value, text, sizeof text, &len, NULL, why, cap) &&
+                   fsio_write_atomic(path, (const uint8_t *)text, len, &err);
+    free(now);
+    if (!ok && why[0] == '\0') refuse(why, cap, "mod.ini", err.message);
+    return ok;
+}
+
+/* the files of `from` (none: nothing to do) over those of `to` */
+static int copy_over(const char *from, const char *to, char *why, size_t cap)
+{
+    if (!fsio_exists(from)) return 1;
+    ExchangeError err = { { 0 } };
+    FileSet set = { 0 };
+    const int ok = fsio_read_tree(from, &set, &err) && fsio_write_tree(to, &set, 1, &err);
+    fileset_free(&set);
+    return ok || refuse(why, cap, "the retouched files do not copy", err.message);
+}
+
+static const ExportCar *donor_of(int model)
+{
+    const ExportCar *car = NULL;
+    for (int i = 0; (car = car_export_car(i)) != NULL; ++i)
+        if (car->kind == EXPORT_DRIVABLE && car->model == model) return car;
+    return NULL;
+}
+
+/* A clone starts as the donor looks in this workspace: the colours the game lists for it, then what Retouch changed (tweaks/<car>, beside cars/) over the kit's colours, masks and PSDs */
+static int donor_look(const char *kit, const char *cars_dir, int model, char *why, size_t cap)
+{
+    const ExportCar *car = donor_of(model);
+    if (car == NULL) return refuse(why, cap, "no such car of the game's", "");
+    char id[64], tweak[PATH], from[PATH], to[PATH], card[PATH], paints[2048];
+    tweak_id(car->folder, id, sizeof id);
+    if (snprintf(tweak, sizeof tweak, "%s/../tweaks/%s", cars_dir, id) >= (int)sizeof tweak || snprintf(card, sizeof card, "%s/%s", kit, car_kit_path(CAR_KIT_MOD_INI)) >= (int)sizeof card)
+        return refuse(why, cap, "the path is too long", cars_dir);
+    if (!car_export_paints(model, paints, sizeof paints, why, cap)) return 0;
+    snprintf(from, sizeof from, "%s/studio/paints.txt", tweak);
+    if (fsio_exists(from)) {
+        size_t size = 0;
+        ExchangeError err = { { 0 } };
+        uint8_t *text = fsio_read_file(from, &size, &err);
+        if (text == NULL) return refuse(why, cap, "the retouched colours do not read", err.message);
+        snprintf(paints, sizeof paints, "%.*s", (int)size, (const char *)text);
+        paints[strcspn(paints, "\r\n")] = '\0';
+        free(text);
+    }
+    if (paints[0] != '\0' && !set_card_key(card, "paints", paints, why, cap)) return 0;
+    const struct { const char *from, *name; CarKitPath to; } copy[] = {
+        { "car_masks", car->folder, CAR_KIT_GEN_CAR_MASKS },
+        { "dash_masks", car->file, CAR_KIT_GEN_DASH_MASKS },
+        { "studio", "psd", CAR_KIT_SRC_MASKS },
+    };
+    int ok = 1;
+    for (size_t k = 0; ok && k < sizeof copy / sizeof *copy; ++k) {
+        snprintf(from, sizeof from, "%s/%s/%s", tweak, copy[k].from, copy[k].name);
+        snprintf(to, sizeof to, "%s/%s", kit, car_kit_path(copy[k].to));
+        ok = copy_over(from, to, why, cap);
+    }
+    return ok;
+}
+
 /* the empty car: <port>/empty_car (port: the folder art_empty_car_find() names) as it is, its card under the new id, name and stem */
 static int copy_empty(const char *port, const char *name, const char *id, const char *stem, const char *out, char *why, size_t cap)
 {
@@ -138,6 +209,7 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
     int ok = run_car_new(cd, port, template_word, name, id, stem, piece, why, why_cap);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
+    ok = ok && donor_look(tmp, cars_dir, car_template_model(template_word), why, why_cap);
     if (!ok && why[0] == '\0') refuse(why, why_cap, "car kit", err.message);
     if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the kit", strerror(errno));
     fsio_remove_tree(piece);

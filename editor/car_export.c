@@ -435,25 +435,31 @@ static int copy_game_file(const ExportSource *src, const char *rel, const char *
     return ok;
 }
 
+int car_export_paints(int model, char *value, size_t cap, char *why, size_t why_cap)
+{
+    ModPaint list[MOD_INI_PAINTS_MAX];
+    int count = 0;
+    for (int k = 0; k < car_paint_count(model) && count < MOD_INI_PAINTS_MAX; ++k) {
+        const CarPaint *p = car_paint(model, k);
+        snprintf(list[count].name, sizeof list[count].name, "%s", p->name);
+        memcpy(list[count].rgb, p->rgb, 3);
+        count++;
+    }
+    value[0] = '\0';
+    if (count == 0) return 1;
+    char reason[200];
+    return mod_ini_paints_format(list, count, value, cap, reason, sizeof reason) || fail(why, why_cap, "the catalogue colours: %s", reason);
+}
+
 /* the card of a drivable car: what `car new` writes for the car, with the catalogue's colours, checked by the game's own parser */
 static int write_card(const ExportCar *car, const char *dir, const char *abs, const char *traction, char *why, size_t why_cap)
 {
     char id[48], name[96], paints[512] = "", texts[MOD_INI_MAX_SIZE], card[MOD_INI_MAX_SIZE];
     car_export_folder_name((int)(car - CARS), id, sizeof id);
     snprintf(name, sizeof name, "%s (original)", car->label);
-    ModPaint list[MOD_INI_PAINTS_MAX];
-    int count = 0;
-    for (int k = 0; k < car_paint_count(car->model) && count < MOD_INI_PAINTS_MAX; ++k) {
-        const CarPaint *p = car_paint(car->model, k);
-        snprintf(list[count].name, sizeof list[count].name, "%s", p->name);
-        memcpy(list[count].rgb, p->rgb, 3);
-        count++;
-    }
-    if (count > 0) {
-        char value[480], reason[200];
-        if (!mod_ini_paints_format(list, count, value, sizeof value, reason, sizeof reason)) return fail(why, why_cap, "the catalogue colours: %s", reason);
-        snprintf(paints, sizeof paints, "paints=%s\n", value);
-    }
+    char value[480];
+    if (!car_export_paints(car->model, value, sizeof value, why, why_cap)) return 0;
+    if (value[0] != '\0') snprintf(paints, sizeof paints, "paints=%s\n", value);
     if (!mod_ini_text_keys(NULL, MADE_FROM, texts, sizeof texts)) return fail(why, why_cap, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
     const char *sound = car_piece_sound_word_of_model(car->model);   /* the Warrior's word is the traffic bank's; it has no word for a dashboard */
     const char *dash = car_piece_word_of_model(car->model);
