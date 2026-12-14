@@ -23,12 +23,12 @@ typedef struct {
 } RawPad;
 
 /* buttons: bit 0 gear up, 1 gear down, 2 camera, 3 handbrake, the rest as the original's pad had them; axis[0] the
- * steering, [1] the menus' vertical, [2] and [3] the pedals, each 0..0xffff (the steering 0x8000 at centre, a pedal
+ * steering, [1] the menus' vertical (a wheel's is its hat: its second axis is a pedal), [2] and [3] the pedals, each 0..0xffff (the steering 0x8000 at centre, a pedal
  * 0xffff released); keys: bit (1 << action) of ACT_HORN, ACT_PAUSE, ACT_RACE_MENU, ACT_NITRO, ACT_LOOK_BACK and the hotkeys' (ACT_MIRROR on) while their sources are down. */
 typedef struct { uint32_t buttons; int32_t axis[4]; uint32_t keys; } VirtualPad;
 
 /* Sources the device does not have (a number past its buttons or axes) are ignored. A wheel (not a gamepad) without
- * a controls.cfg (c->custom 0) passes its buttons and first four axes through as before. */
+ * a controls.cfg (c->custom 0) passes its buttons and first four axes through as before (but [1], as above). */
 VirtualPad control_map_apply(const PortControls *c, const RawPad *raw);
 
 /* Capture a binding by pressing it. rest: the device's photo when the capture began; now: the one now. The first

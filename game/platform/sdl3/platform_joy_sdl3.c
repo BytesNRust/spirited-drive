@@ -230,6 +230,7 @@ static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
     out->buttons = buttons < RAW_MAX_BUTTONS ? buttons : RAW_MAX_BUTTONS;
     out->axes = axes < RAW_MAX_AXES ? axes : RAW_MAX_AXES;
     out->hats = hats < RAW_MAX_HATS ? hats : RAW_MAX_HATS;
+    out->wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetJoystickButton(j, k) ? 1 : 0;
     for (int k = 0; k < out->axes; k++) out->axis[k] = SDL_GetJoystickAxis(j, k);
     for (int k = 0; k < out->hats; k++) out->hat[k] = SDL_GetJoystickHat(j, k);
