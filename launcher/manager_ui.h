@@ -29,6 +29,9 @@ typedef struct {
     int play_asked;              /* set by Play's button; the program starts the game */
     int folder_asked;            /* Settings' button; the program opens the player folder */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
+    char notice[MANAGER_MESSAGE];  /* why the chosen edition cannot be played, "" when it can */
+    char noticed[EDITION_ID_MAX + 1]; /* the edition `notice` was made for */
+    int notice_stale;              /* set when mods or editions changed, to have the notice made again */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */
 

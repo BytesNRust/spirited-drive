@@ -50,6 +50,24 @@ started "--mode restomod --edition alpha"
 run edition edition_original play
 started "--mode restomod --edition original"
 
+# an edition with no car (or no track) of it left: the game would play the standard one, and the Play bar says so before Play
+printf 'name=Ghost\ncars=gone-car\ntracks=alpine\n' > "$work/player/editions/ghost.ini"
+printf 'name=Void\ncars=viper\ntracks=gone-track\n' > "$work/player/editions/void.ini"
+run edition edition_ghost
+has "notice: Ghost has no car left: the game plays the standard edition."
+run edition edition_void play
+has "notice: Void has no track left: the game plays the standard edition."
+# the kept choice says so from the start
+run
+has "notice: Void has no track left: the game plays the standard edition."
+# the edition is Restomod's: nothing to say in the other modes
+run mode_stock play
+run
+! grep -q '^notice:' "$work/out" || fail "an edition was spoken of in Stock"
+run mode_restomod edition edition_alpha play
+run
+! grep -q '^notice:' "$work/out" || fail "an edition that can be played had a notice"
+
 run edition edition_alpha play
 rm "$work/player/editions/alpha.ini"
 run play
