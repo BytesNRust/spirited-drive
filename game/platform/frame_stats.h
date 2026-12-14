@@ -48,6 +48,19 @@ int frame_stats_format_slow_at(uint64_t limit_ms, uint64_t work_ns, int32_t node
 /* the limit TNFS_SLOW_FRAME_MS sets (read once; SLOW_FRAME_MS when unset or not a number from 1 to 1000) */
 uint64_t frame_stats_slow_limit_ms(void);
 
+/* one race frame that came uneven (under half or over one and a half periods after the last, or with the pose moved under half or over one and a half of its share), on
+ * a line of its own with where the time went, so a stutter the totals only count can be placed: "uneven frame: gap 33.40 ms (work 4.00, convert 1.00, present 2.00,
+ * rest 26.40), pose 0.50 of a step; node 300, lap 2, view 1, tick 4000". `rest` is the gap outside the three: the pacing's wait, the events, the sound, the physics
+ * step, or the system not running the game. moved_milli under 0: no pose. 0 (nothing written) for an even frame. At most FRAME_UNEVEN_MAX lines in FRAME_STATS_EVERY
+ * presents, so a run that is uneven throughout does not fill the log. */
+enum { FRAME_UNEVEN_MAX = 40 };
+typedef struct {
+    uint64_t period_ns, interval_ns, work_ns, convert_ns, block_ns;
+    int32_t moved_milli, even_milli;
+    int32_t node, lap, view, tick;
+} FrameUneven;
+int frame_stats_format_uneven(const FrameUneven *f, char *out, size_t cap);
+
 /* the light tables built inside a frame (the spikes of issue 417 are these): what the frame built, by kind, and what reset them. Counted only when TNFS_FRAME_STATS=1 (read at
  * the first ask; frame_stats_tables_enable sets it by hand), so a normal run pays nothing */
 typedef enum { TABLES_BASE, TABLES_TONE, TABLES_LAMP, TABLES_TUNNEL_LAMP, TABLES_TEXTURES, TABLES_WEATHER, TABLES_SKY, TABLES_KINDS } TablesKind;

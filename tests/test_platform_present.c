@@ -6,6 +6,7 @@
 #include "platform/sdl3/input_script.h"
 #include "test.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -223,8 +224,42 @@ static void test_movie_is_scaled_linear(void)
     platform_shutdown();
 }
 
+static int uneven_work, uneven_rest;
+static void count_uneven(const char *line)
+{
+    const char *at = strstr(line, "uneven frame: gap ");
+    double gap, work, convert, block, rest;
+    if (at == NULL || sscanf(at, "uneven frame: gap %lf ms (work %lf, convert %lf, present %lf, rest %lf)", &gap, &work, &convert, &block, &rest) != 5) return;
+    uneven_work += work >= 80.0;
+    uneven_rest += rest >= 80.0;
+}
+
+/* TNFS_FRAME_STATS=1: a race frame held up is logged on its own, and the line tells the game's work from a stall outside it */
+static void test_uneven_frames_are_logged(void)
+{
+    PlatformConfig config = { 320, 200, "test", 0, 0, 0 };
+    CHECK(platform_init(&config));
+    uint8_t *px = calloc(320 * 200, 1);
+    PlatformColor palette[256] = { { 0 } };
+    port_log_tap(count_uneven);
+    for (int frame = 0; frame < 8; frame++) {
+        (void)platform_race_frame_due();
+        if (frame == 5) SDL_Delay(100);   /* held up before its work began */
+        platform_frame_begin();
+        platform_frame_pose(frame * 500, 500);
+        if (frame == 3) SDL_Delay(100);   /* its own work took long */
+        platform_present(px, palette);
+    }
+    port_log_tap(NULL);
+    CHECK_EQ_INT(uneven_work, 1);
+    CHECK_EQ_INT(uneven_rest, 1);
+    free(px);
+    platform_shutdown();
+}
+
 int main(void)
 {
+    SDL_setenv_unsafe("TNFS_FRAME_STATS", "1", 1);   /* read once, at the first frame */
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
     unsetenv("TNFS_CAPTURE_DIR");
     /* render scale 1 and 2 of the 21:9 and 4:3 frames, odd sizes too; bands 0 and 4 */
@@ -239,5 +274,6 @@ int main(void)
     test_race_frames();
     test_key_lines_are_detail();
     test_movie_is_scaled_linear();
+    test_uneven_frames_are_logged();
     return TEST_REPORT();
 }
