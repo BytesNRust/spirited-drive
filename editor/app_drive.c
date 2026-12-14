@@ -202,7 +202,7 @@ int app_kit_drive_here(App *a)
     drive_choice_default(&a->drive);
     drive_choice_load(a->dir, &a->drive);   /* the Drive dialog's car and time of day */
     if (a->drive.car[0] == '\0') snprintf(a->drive.car, sizeof a->drive.car, "0"), a->drive.car_own = 0;   /* none kept: the game's first car, as the dialog starts */
-    const unsigned at = light_drive_kit_node(app_kit_circuit(a), built, node);
+    const unsigned at = light_drive_kit_node(app_kit_circuit(a), built, node, (unsigned)atoi(a->kit_info.run_off));
     if (!pieces_start(a, plan->stage, at)) return 0;
     snprintf(a->status, sizeof a->status, "drive: from node %u of stage %d: installing, then the game runs: close its window or Stop to end it", at, plan->stage);
     return 1;

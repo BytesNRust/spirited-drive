@@ -62,5 +62,13 @@ perl -e 'alarm 250; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "
 grep -q 'TNFS_START_NODE: the player car at node 200$' "$work/game.log" || fail "the car does not start at the stretch: $(grep -i 'START_NODE\|fatal\|track piece' "$work/game.log" "$work/game.out")"
 grep -qi 'myroad2' "$work/game.log" || fail "the drive is not stage 2's: $(grep -i 'track piece\|stage' "$work/game.log" | head -5)"
 
+# the card's run_off= (the race ends that many points before the road's end): a car asked for past the finish is put before it, 600 - 181 nodes earlier than with the CD's length
+rm -f "$kit/stage2/reshape.tsv"
+drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.99,sun:90,45,60," || fail "Drive at the end: $(tail -15 "$work/log")"
+last=$(node_of)
+printf 'run_off=600\n' >> "$kit/mod.ini"
+drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.99,sun:90,45,60," || fail "Drive at the end with run_off: $(tail -15 "$work/log")"
+[ "$(node_of)" = "$((last - 419))" ] || fail "with run_off=600 the car was put at $(node_of), not $((last - 419)) ($last with the CD's finish)"
+
 [ "$failures" -eq 0 ] && echo "editor_kit_drive: ok"
 exit "$failures"

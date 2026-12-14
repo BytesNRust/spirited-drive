@@ -47,10 +47,10 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
  * (measured on the nine: the last start that runs is Y - 2, Y - 3 on CY3). A circuit (TR1..TR7) counts laps, not nodes, and a road too short for a stage's race has no raced part: `node` stays as it is. `nodes` is the road's node count. The photo
  * is not limited: it shows any node. */
 unsigned light_drive_node(const char *track, unsigned nodes, unsigned node);
-/* the same for a stage of any track, whatever its name */
-unsigned light_drive_stage_node(unsigned nodes, unsigned node);
+/* the same for a stage of any track, whatever its name; `run_off` is its card's run_off= (the race ends that many nodes before the road's end), 0 the CD's RACE_STAGE_END */
+unsigned light_drive_stage_node(unsigned nodes, unsigned node, unsigned run_off);
 /* for a whole track's stage: that, but a circuit's roads count laps, so `node` stays */
-unsigned light_drive_kit_node(int circuit, unsigned nodes, unsigned node);
+unsigned light_drive_kit_node(int circuit, unsigned nodes, unsigned node, unsigned run_off);
 
 typedef enum { LIGHT_DRIVE_IDLE = 0, LIGHT_DRIVE_RUNNING, LIGHT_DRIVE_ENDED, LIGHT_DRIVE_FAILED } LightDriveState;
 
