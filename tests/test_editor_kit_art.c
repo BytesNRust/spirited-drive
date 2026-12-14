@@ -13,6 +13,7 @@
 #include "formats/png.h"
 #include "formats/resource_exchange.h"
 #include "kit_art.h"
+#include "kit_road.h"
 #include "psd_fixture.h"
 
 static int g_fail;
@@ -440,8 +441,88 @@ static int paint_psd(const char *path)
     return ok ? 0 : 1;
 }
 
+/* the pictures of stage 1's first bank below `folder`, the first one's name into `name`; returns how many, `added` how many of them are */
+static int pictures_in(const char *kit, int part, const char *folder, char *name, int *added)
+{
+    char why[200] = "";
+    KitArt art;
+    CHECK(kit_art_scan(kit, 1, part, &art, why, sizeof why), "scan: %s", why);
+    int n = 0;
+    *added = 0;
+    for (int i = 0; i < art.count; ++i)
+        if (strncmp(art.item[i].name, folder, strlen(folder)) == 0) {
+            if (n++ == 0 && name != NULL) snprintf(name, KIT_ART_NAME, "%s", art.item[i].name);
+            *added += art.item[i].added;
+        }
+    kit_art_free(&art);
+    return n;
+}
+
+/* "Add road texture": a new texture group, id 11 after the fixture's 11, in every bank of the stage: the picked group's pictures, at their
+ * sizes, from one PNG. The road can name it; it goes out again when no segment does. */
+static void add_road(const char *kit, const char *red)
+{
+    char why[200] = "", like[KIT_ART_NAME] = "", made[KIT_ART_NAME] = "", path[1024], from[1024];
+    int parts[KIT_ART_BANKS], added = 0, id = -1;
+    const int banks = kit_art_banks(kit, 1, parts, KIT_ART_BANKS);
+    const int group = pictures_in(kit, parts[0], "c0/c1/", like, &added);
+    CHECK(group > 0 && added == 0, "the fixture's group 1: %d pictures, %d added", group, added);
+
+    CHECK(!kit_art_add_road(kit, 1, "c1/c0/no.png", red, &id, why, sizeof why) && why[0] != '\0', "a scenery picture is no road texture");
+    CHECK(!kit_art_add_road(kit, 1, "c0/c40/no.png", red, &id, why, sizeof why), "a group the stage has not got");
+    snprintf(path, sizeof path, "%s/stage1/road/descriptors.tsv", kit);
+    CHECK(!kit_art_add_road(kit, 1, like, path, &id, why, sizeof why), "a file that is no PNG");
+    CHECK(pictures_in(kit, parts[0], "c0/c11/", NULL, &added) == 0, "a refusal writes nothing");
+
+    CHECK(kit_art_add_road(kit, 1, like, red, &id, why, sizeof why), "add: %s", why);
+    CHECK(id == 11, "the new group is %d", id);
+    for (int b = 0; b < banks; ++b) {
+        CHECK(pictures_in(kit, parts[b], "c0/c11/", made, &added) == group && added == group, "bank %d: %d new pictures of %d", parts[b], added, group);
+        CHECK(kit_art_path(kit, 1, parts[b], like, from, sizeof from) && kit_art_path(kit, 1, parts[b], made, path, sizeof path), "paths");
+        size_t n = 0, size = 0;
+        uint8_t *was = read_all(from, &size), *now = read_all(path, &n);
+        PngImage a = { 0 }, c = { 0 };
+        CHECK(was != NULL && now != NULL && png_read(was, size, &a) == PNG_OK && png_read(now, n, &c) == PNG_OK && c.indexed && a.width == c.width && a.height == c.height,
+              "%s: not the size of %s", made, like);
+        CHECK(n != size || memcmp(was, now, n) != 0, "%s: still the picture it was made like", made);
+        png_free(a.pixels), png_free(c.pixels);
+        free(was), free(now);
+    }
+
+    KitRoadHistory history = { 0 };
+    CHECK(kit_road_set(kit, 1, KIT_ROAD_TEXTURE, 0, 3, 11 * 3, &history, why, sizeof why), "the road takes 11A: %s", why);
+    CHECK(!kit_art_revert(kit, 1, parts[0], made, why, sizeof why) && strstr(why, "road") != NULL, "a texture the road shows stays: %s", why);
+    CHECK(kit_road_step(&history, 0, why, sizeof why), "undo: %s", why);
+    kit_road_history_free(&history);
+
+    int second = -1;
+    CHECK(kit_art_add_road(kit, 1, like, red, &second, why, sizeof why) && second == 12, "a second one: %d %s", second, why);
+    CHECK(!kit_art_revert(kit, 1, parts[0], made, why, sizeof why), "the one added before it waits");
+    CHECK(pictures_in(kit, parts[0], "c0/c12/", like, &added) == group, "the second");
+    CHECK(kit_art_revert(kit, 1, parts[0], like, why, sizeof why), "take the second out: %s", why);
+    CHECK(kit_art_revert(kit, 1, parts[0], made, why, sizeof why), "take the first out: %s", why);
+    for (int b = 0; b < banks; ++b) {
+        CHECK(pictures_in(kit, parts[b], "c0/c11/", NULL, &added) == 0, "bank %d keeps the group", parts[b]);
+        CHECK(kit_art_path(kit, 1, parts[b], "c0/c11", path, sizeof path) && size_of(path) < 0, "%s is left", path);
+    }
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 4 && strcmp(argv[1], "--add-road") == 0) {
+        add_road(argv[2], argv[3]);
+        if (g_fail != 0) return fprintf(stderr, "%d failure(s)\n", g_fail), 1;
+        return 0;
+    }
+    if (argc == 4 && strcmp(argv[1], "--keep-road") == 0) {   /* one road texture like stage 1's group 1, for the build */
+        char why[200] = "", like[KIT_ART_NAME] = "";
+        int parts[KIT_ART_BANKS], added = 0, id = -1;
+        kit_art_banks(argv[2], 1, parts, KIT_ART_BANKS);
+        if (pictures_in(argv[2], parts[0], "c0/c1/", like, &added) == 0 || !kit_art_add_road(argv[2], 1, like, argv[3], &id, why, sizeof why))
+            return fprintf(stderr, "add road: %s\n", why), 1;
+        printf("%s\n", like + strlen("c0/c1/"));
+        return 0;
+    }
     if (argc == 5 && strcmp(argv[1], "--add") == 0) {
         add(argv[2], argv[3], strcmp(argv[4], "single") == 0);
         if (strcmp(argv[4], "single") == 0) lower_id(argv[2], argv[3]);

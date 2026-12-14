@@ -23,6 +23,12 @@ cp "$work/p.png" "$work/red.png"
 png "$work/red.png" 200 0
 "$unit" "$kit" "$work/red.png" || fail "kit_art against the kit"
 "$unit" --add "$kit" "$work/red.png" many || fail "adding pictures to the kit"
+"$unit" --add-road "$kit" "$work/red.png" || fail "adding a road texture to the kit"
+# an added road texture reaches the built track
+cp -R "$kit" "$work/road-kit"
+made=$("$unit" --keep-road "$work/road-kit" "$work/red.png") || fail "keeping a road texture"
+"$studio" track build "$work/road-kit" >"$work/log" 2>&1 || fail "build with an added road texture: $(cat "$work/log")"
+"$unit" --size "$work/road-kit/build/piece/SIMDATA/ETRACKFM"/*1_001.FAM "c0/c11/$made" >/dev/null || fail "the built track has no c0/c11/$made"
 
 run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 picture=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
@@ -89,6 +95,12 @@ rm -rf "$kit/build"
 added=$(cd "$kit/stage1/art/day-english" && find c1/c2 -name '*.png' | head -1)
 built=$("$unit" --size "$kit/build/piece/SIMDATA/ETRACKFM/MYROAD1_001.FAM" "$added")
 [ "$built" = 32x32 ] || fail "the built track's added picture is $built, not 32x32"
+
+# Add road texture in the window: picture 0 is a road picture; the new group is picked, so Revert takes it out again
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add_road,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add road texture then Revert: $(tail -5 "$work/log")"
+[ ! -f "$kit/stage1/art/day-english/c0/c11/entries.tsv" ] || fail "the added road texture was not the picked one: $(grep -i 'picture\|texture\|revert' "$work/log" | tail -3)"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add_road,patience:10") || fail "Add road texture in the window: $(tail -5 "$work/log")"
+[ -f "$kit/stage1/art/day-english/c0/c11/entries.tsv" ] || fail "Add road texture made no bank: $(grep -i 'picture\|texture' "$work/log" | tail -3)"
 
 # a stage with one scenery bank, as a circuit's: the new picture is one more entry of it
 single="$work/one"

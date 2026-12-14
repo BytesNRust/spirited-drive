@@ -585,6 +585,30 @@ int app_kit_art_add(App *a)
     return 1;
 }
 
+int app_kit_art_add_road(App *a)
+{
+    char why[200] = "", like[KIT_ART_NAME];
+    int id = 0;
+    if (a->kart.sel < 0 || a->kart.sel >= a->kart.art.count) return 0;
+    snprintf(like, sizeof like, "%s", a->kart.art.item[a->kart.sel].name);
+    if (!kit_art_add_road(a->dir, a->kart.stage, like, a->tex_png, &id, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "add road texture: %s", why);
+        return 0;
+    }
+    a->kart.scanned = 0;
+    app_kit_art_show(a, a->kart.stage, a->kart.part);
+    plan_reread(a);
+    char folder[32];
+    snprintf(folder, sizeof folder, "c0/c%d/", id);
+    const char *file = strrchr(like, '/');   /* the new group's picture of the same letter and size */
+    for (int i = 0; file != NULL && i < a->kart.art.count; ++i) {
+        const char *name = a->kart.art.item[i].name;
+        if (strncmp(name, folder, strlen(folder)) == 0 && strcmp(name + strlen(folder) - 1, file) == 0) app_kit_art_pick(a, i);
+    }
+    snprintf(a->status, sizeof a->status, "added: road texture %d", id);
+    return 1;
+}
+
 int app_kit_art_open(App *a)
 {
     char path[APP_PATH];
