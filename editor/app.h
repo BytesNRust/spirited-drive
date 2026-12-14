@@ -159,6 +159,7 @@ typedef struct {
     AppKind kind;                /* what is open: the track fields below are read for APP_KIND_TRACK, `car` for APP_KIND_CAR */
     CarProject car;              /* the car project, when kind is APP_KIND_CAR */
     ModInfo kit_info;            /* the card of the whole track, when kind is APP_KIND_KIT or APP_KIND_IMPORT */
+    const char *kit_made_from;   /* the CD's track the open whole track was copied from (studio/origin.ini), NULL for none; read with the card */
     int aw6_dusk, aw6_edited;   /* dawn and dusk may be picked; the card or times were changed and not saved */
     int aw6_clamped;             /* when kind is APP_KIND_IMPORT: what the conversion changed (aw6_import.h) */
     unsigned aw6_ring_gap_m;

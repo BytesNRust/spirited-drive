@@ -18,6 +18,13 @@ const char *wizard_whole_name(int index)
     return index >= 0 && index < WHOLE_TRACKS ? NAMES[index] : NULL;
 }
 
+const char *wizard_whole_name_of(const char *from)
+{
+    for (int i = 0; from != NULL && i < WHOLE_TRACKS; i++)
+        if (strcmp(wizard_whole_from(i), from) == 0) return wizard_whole_name(i);
+    return NULL;
+}
+
 int wizard_bases(int type)
 {
     return type == WIZARD_CAR ? GAME_CARS : type == WIZARD_TRACK ? ORIGINAL_TRACKS : 0;

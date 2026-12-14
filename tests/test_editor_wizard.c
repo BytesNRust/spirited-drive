@@ -44,6 +44,9 @@ int main(void)
               "%d: %s %s", i, wizard_whole_from(i), wizard_whole_name(i));
     CHECK(strcmp(wizard_whole_from(9), "TR5") == 0 && strcmp(wizard_whole_name(9), "Rusty Springs rally") == 0, "the tenth");
     CHECK(wizard_whole_name(10) == NULL, "no eleventh name");
+    /* the card's "Made from" of a clone: the name of the CD's track its studio/origin.ini keeps, circuits too */
+    CHECK(strcmp(wizard_whole_name_of("TR1"), "Rusty Springs") == 0 && strcmp(wizard_whole_name_of("TR2"), "Autumn Valley") == 0 && strcmp(wizard_whole_name_of("CY"), "City") == 0, "a name by the base");
+    CHECK(wizard_whole_name_of("TR9") == NULL && wizard_whole_name_of("") == NULL && wizard_whole_name_of(NULL) == NULL, "none for no base");
     CHECK(wizard_whole_from(10) == NULL && wizard_whole_from(-1) == NULL, "no eleventh");
     w.track = 10;
     CHECK(wizard_create(&w).act == WIZARD_NOTHING, "a whole track out of range is none");
