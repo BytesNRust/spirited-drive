@@ -1,4 +1,5 @@
 /* The track light file, one a track (track_light_track.h): the facts, the time's block, the strips, the tunnel look and its lamps, the rows overrides, the sun, the bad lines. Made-up numbers, no game data. */
+#include "core/formats/road_reshape.h"
 #include "game/race/track_light_track.h"
 #include "test.h"
 #include "test_tmp.h"
@@ -397,6 +398,26 @@ static void test_the_rows_lines_have_a_budget(void)
 }
 
 /* a track's id is a stem, not a path: `../track_light/AL1` would read a file of data/ that is no track's light. The test makes its own data/ in a scratch folder and runs there */
+/* a repeated stretch's lights: the game reads the file as the Studio drives it, the copy lit as its original */
+static void test_a_repeated_stretch_is_lit_too(void)
+{
+    static const char base[] = "track CY1\ntunnel 2 5 lit\ntime A\n  tunnel_look 2 5 120\n  brightness 3 9 50\n";
+    RoadReshapeList list = { 0 };
+    list.splice_count = 1;
+    list.splice[0] = (RoadSplice){ 8, 4 };   /* 4..7 again before 8 */
+    size_t len = 0;
+    char *const text = road_reshape_remap(&list, base, sizeof base - 1, &len);
+    CHECK(text != NULL);
+    if (text == NULL) return;
+    TrackLightFile f = { 0 };
+    int bad = 0;
+    CHECK(track_light_track_parse(text, len, "CY1", 'A', NODES + 4, &f, &bad));
+    if (f.light.hall != NULL) CHECK(f.light.hall[4] && !f.light.hall[6] && f.light.hall[8] && f.light.hall[9] && !f.light.hall[10]);
+    CHECK(f.light.hall != NULL && f.tweaks.brightness_count == 1 && f.tweaks.brightness[0].from == 3 && f.tweaks.brightness[0].to == 13);
+    track_light_file_free(&f);
+    free(text);
+}
+
 static void test_a_track_id_is_not_a_path(void)
 {
     char cwd[1024], dir[256];
@@ -649,6 +670,7 @@ int main(void)
     test_the_sun_is_finite();
     test_a_long_word_after_a_line_is_refused();
     test_the_rows_lines_have_a_budget();
+    test_a_repeated_stretch_is_lit_too();
     test_a_track_id_is_not_a_path();
     test_a_look_in_its_forms();
     test_the_walls_word();

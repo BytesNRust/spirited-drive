@@ -608,6 +608,24 @@ static void test_splice_lines(void)
     CHECK(got != NULL);
     if (got != NULL && (len != sizeof both - 1 || memcmp(got, both, len) != 0)) { fprintf(stderr, "got:\n%.*s\n", (int)len, got); CHECK(0); }
     free(got);
+
+    /* a range over nodes of the repeated stretch is over the copy's too: joined where they touch, else a line each */
+    static const char spans[] = "tunnel 32 39 lit\ntunnel 20 35\r\ntunnel 36 60 lit\ntime A\n  tone 34 36 1\n  brightness 20 60 50\n  rows 30 33 1 2 3";
+    static const char spanned[] = "tunnel 32 47 lit\ntunnel 20 35\r\ntunnel 40 43\r\ntunnel 36 39 lit\ntunnel 44 68 lit\ntime A\n  tone 34 36 1\n  tone 42 44 1\n"
+                                  "  brightness 20 68 50\n  rows 30 33 1 2 3\n  rows 40 41 1 2 3";
+    got = road_reshape_remap(&list, spans, sizeof spans - 1, &len);
+    CHECK(got != NULL);
+    if (got != NULL && (len != sizeof spanned - 1 || memcmp(got, spanned, len) != 0)) { fprintf(stderr, "got:\n%.*s\n", (int)len, got); CHECK(0); }
+    free(got);
+
+    /* a time takes 64 lines of a kind: where the copies do not fit, no range is copied and the game still reads the file */
+    char full[64 * 32 + 16];
+    size_t n = (size_t)snprintf(full, sizeof full, "time A\n");
+    for (int i = 0; i < 64; ++i) n += (size_t)snprintf(full + n, sizeof full - n, "brightness 34 36 50\n");
+    got = road_reshape_remap(&list, full, n, &len);
+    CHECK(got != NULL);
+    if (got != NULL) CHECK(len == n && memcmp(got, full, n) == 0);
+    free(got);
 }
 
 /* the CD's stages end in a closing node of zeros: a copy at the road's end joins the last real node, and the closing node stays zeros */

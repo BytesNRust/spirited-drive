@@ -72,8 +72,8 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
 int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshapeList *list);
 
 /* A built light or places file's node numbers moved to the spliced road's: a range (tunnel, canyon, car_dim, brightness, tone, rows, a ranged
- * tunnel_look) keeps the nodes left of it, a range, a lamp or a paint line all cut goes, a lamp or paint line of a repeated node
- * is in the copy too; every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
+ * tunnel_look) keeps the nodes left of it, a range, a lamp or a paint line all cut goes; what lights a repeated node lights the copy too (a range
+ * as more lines where it cannot be one; no range is copied where the game's 64 lines of a kind would not hold them); every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len);
 
 /* The index in the built road of the base node `node`: moved by the splices before it, -1 when it is cut (the pinned edits keep it). */
