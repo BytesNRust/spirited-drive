@@ -71,20 +71,20 @@ static int check_setup(const char *track, int own, char letter, int weather, cha
 unsigned light_drive_node(const char *track, unsigned nodes, unsigned node)
 {
     const int stage = track != NULL && (strncmp(track, "AL", 2) == 0 || strncmp(track, "CL", 2) == 0 || strncmp(track, "CY", 2) == 0);
-    return stage ? light_drive_stage_node(nodes, node) : node;
+    return stage ? light_drive_stage_node(nodes, node, 0) : node;
 }
 
-unsigned light_drive_stage_node(unsigned nodes, unsigned node)
+unsigned light_drive_stage_node(unsigned nodes, unsigned node, unsigned run_off)
 {
-    const unsigned lo = 12;
-    if (nodes <= RACE_STAGE_END + 3 + lo) return node;   /* a road too short for a stage's race has no raced part to keep to */
-    const unsigned hi = nodes - RACE_STAGE_END - 3;
+    const unsigned lo = 12, end = run_off != 0 ? run_off : RACE_STAGE_END;
+    if (nodes <= end + 3 + lo) return node;   /* a road too short for a stage's race has no raced part to keep to */
+    const unsigned hi = nodes - end - 3;
     return node < lo ? lo : node > hi ? hi : node;
 }
 
-unsigned light_drive_kit_node(int circuit, unsigned nodes, unsigned node)
+unsigned light_drive_kit_node(int circuit, unsigned nodes, unsigned node, unsigned run_off)
 {
-    return circuit ? node : light_drive_stage_node(nodes, node);
+    return circuit ? node : light_drive_stage_node(nodes, node, run_off);
 }
 
 int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)

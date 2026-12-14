@@ -308,7 +308,7 @@ static unsigned drive_node(const App *a)
     if (ui->stages > 1) {   /* a whole track's stage */
         unsigned built = 0;
         const unsigned node = game_node(ui, &built);
-        return light_drive_kit_node(app_kit_circuit(a), built, node);
+        return light_drive_kit_node(app_kit_circuit(a), built, node, (unsigned)atoi(a->kit_info.run_off));
     }
     return light_drive_node(ui->session.track, ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));
 }

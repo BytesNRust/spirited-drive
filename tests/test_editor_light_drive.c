@@ -262,11 +262,17 @@ static void test_command_own_stage(void)
     car_race_command_free(&c);
     s.piece = "my road";
     CHECK(!light_drive_command(&s, NULL, &c, why, sizeof why) && strstr(why, "id") != NULL);
-    CHECK_EQ_INT(light_drive_stage_node(2312, 0), 12);
-    CHECK_EQ_INT(light_drive_stage_node(100, 50), 50);
-    CHECK_EQ_INT(light_drive_kit_node(0, 2312, 0), 12);
-    CHECK_EQ_INT(light_drive_kit_node(1, 2312, 0), 0);   /* a circuit's rally road counts laps: no node limit */
-    CHECK_EQ_INT(light_drive_kit_node(1, 2312, 2311), 2311);
+    CHECK_EQ_INT(light_drive_stage_node(2312, 0, 0), 12);
+    CHECK_EQ_INT(light_drive_stage_node(100, 50, 0), 50);
+    CHECK_EQ_INT(light_drive_kit_node(0, 2312, 0, 0), 12);
+    CHECK_EQ_INT(light_drive_kit_node(1, 2312, 0, 0), 0);   /* a circuit's rally road counts laps: no node limit */
+    CHECK_EQ_INT(light_drive_kit_node(1, 2312, 2311, 600), 2311);
+    /* an added stage's race ends its run_off= before the road's end (0: the CD's 181) */
+    CHECK_EQ_INT(light_drive_stage_node(2312, 2311, 0), 2312 - 181 - 3);
+    CHECK_EQ_INT(light_drive_stage_node(2312, 2311, 600), 2312 - 600 - 3);
+    CHECK_EQ_INT(light_drive_stage_node(2312, 2311, 60), 2312 - 60 - 3);
+    CHECK_EQ_INT(light_drive_kit_node(0, 2312, 2311, 600), 2312 - 600 - 3);
+    CHECK_EQ_INT(light_drive_stage_node(600, 500, 600), 500);   /* no raced part to keep to */
 }
 
 static void run_to_end(LightDriveJob *job)
