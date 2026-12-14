@@ -1135,7 +1135,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c
-        editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/kit_plan.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/library.c editor/light_compare.c
+        editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/kit_plan.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/library.c editor/light_compare.c
         editor/light_band.c editor/light_drive.c editor/light_photo.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c editor/format2.c
@@ -1249,6 +1249,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_trash PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_trash PRIVATE editor tests)
     target_compile_options(test_editor_trash PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_kit_reshape tests/test_editor_kit_reshape.c)   # a whole track's road reshaped from the plan (run by editor_kit_reshape.sh)
+    target_link_libraries(test_editor_kit_reshape PRIVATE tnfs_editor_core)
+    target_include_directories(test_editor_kit_reshape PRIVATE editor tests)
+    target_compile_options(test_editor_kit_reshape PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_track_kit tests/test_editor_track_kit.c)   # the Studio's track kit projects: detection and the new stem
     target_link_libraries(test_editor_track_kit PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_track_kit PRIVATE editor tests)
@@ -1736,6 +1740,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(track_kit_object PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_light COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_light.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(editor_kit_light PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_kit_reshape COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_reshape.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_editor_kit_reshape>)
+        set_tests_properties(editor_kit_reshape PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_original_track COMMAND test_editor_original_track)
         add_test(NAME editor_track_mask_make_psd COMMAND test_editor_track_mask_make_psd)
         add_test(NAME editor_track_masks COMMAND test_editor_track_masks)

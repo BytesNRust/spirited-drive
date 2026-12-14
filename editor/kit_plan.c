@@ -1,4 +1,5 @@
 #include "kit_plan.h"
+#include "kit_reshape.h"
 
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
@@ -64,11 +65,50 @@ static void mark_changed(const char *kit, KitPlan *out)
         for (int i = 0; i < out->nodes && (uint32_t)i < base.node_count; ++i) {
             KitRoadPoint was[KIT_ROAD_POINTS];
             kit_road_profile(&base, i, was);
+            out->changed[i] |= out->reshaped && hypot(out->centre[i].x - out->base[i].x, out->centre[i].z - out->base[i].z) > 0.01;
             for (int k = 0; k < KIT_ROAD_POINTS; ++k) out->changed[i] |= out->profile[i][k].height != was[k].height;
             for (int f = 0; f < KIT_ROAD_FIELDS; ++f)
                 out->changed[i] |= out->field[f][i] != kit_road_value(&base, i, (KitRoadField)f);
         }
     free(data);
+}
+
+static int heading_of(const uint8_t *tri, int node)
+{
+    const uint8_t *p = tri + TRI_NODES_OFFSET + (size_t)node * TRI_NODE_SIZE + 0x18;
+    return (p[0] | p[1] << 8) & 0x3fff;
+}
+
+/* the stage's reshape.tsv over the road in `data`, the places and headings before it kept in `out` */
+static int reshape(const char *kit, int stage, uint8_t *data, size_t size, KitPlan *out, char *why, size_t cap)
+{
+    Tri tri;
+    if (tri_open(&tri, data, size) != TRI_OK) return 1;   /* read_tri says it */
+    int was[TRI_NODE_CAPACITY];
+    const int count = (int)tri.node_count;
+    for (int i = 0; i < count; ++i) {
+        TriNode n;
+        tri_node(&tri, (uint32_t)i, &n);
+        out->base[i] = point(n.position.x, n.position.z);
+        was[i] = heading_of(data, i);
+    }
+    if (!kit_reshape_apply(kit, stage, data, size, &out->reshaped, why, cap)) return 0;
+    for (int i = 0; i < count; ++i) out->turn[i] = (double)(((heading_of(data, i) - was[i] + 0x6000) & 0x3fff) - 0x2000) / 0x4000 * 2 * 3.14159265358979323846;
+    return 1;
+}
+
+void kit_plan_to_base(const KitPlan *plan, double *x, double *z)
+{
+    if (!plan->reshaped || plan->nodes == 0) return;
+    int best = 0;
+    double reach = -1;
+    for (int i = 0; i < plan->nodes; ++i) {
+        const double d = hypot(plan->centre[i].x - *x, plan->centre[i].z - *z);
+        if (reach < 0 || d < reach) best = i, reach = d;
+    }
+    const double vx = *x - plan->centre[best].x, vz = *z - plan->centre[best].z, c = cos(plan->turn[best]), s = sin(plan->turn[best]);
+    *x = plan->base[best].x + vx * c - vz * s;
+    *z = plan->base[best].z + vx * s + vz * c;
 }
 
 int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t cap)
@@ -81,6 +121,11 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
     out->nodes = out->marks = out->circuit = 0;
     if (!track_kit_road(kit, stage, &data, &size, &err)) {
         snprintf(why, cap, "%s", err.message);
+        return 0;
+    }
+    out->reshaped = 0;
+    if (!reshape(kit, stage, data, size, out, why, cap)) {
+        free(data);
         return 0;
     }
     const int ok = tri_open(&tri, data, size) == TRI_OK && read_tri(&tri, out);

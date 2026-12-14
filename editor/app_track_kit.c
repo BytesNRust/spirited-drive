@@ -5,6 +5,7 @@
 #include "formats/mod_ini.h"
 #include "formats/png.h"
 #include "kit_art.h"
+#include "kit_reshape.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
 #include "track_masks.h"
@@ -164,6 +165,20 @@ int app_kit_road_set(App *a, KitRoadField field, int value)
     return 1;
 }
 
+int app_kit_reshape_drag(App *a, int first, int at, int last, double dx, double dz)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    if (!kit_reshape_drag(a->dir, a->kit_plan->stage, first, at, last, dx, dz, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "nodes %d to %d reshaped, node %d moved %.1f m; a changed road starts its records anew", first, last, at, hypot(dx, dz));
+    plan_reread(a);
+    return 1;
+}
+
 int app_kit_road_raise(App *a, double metres)
 {
     char why[APP_MSG] = "";
@@ -252,6 +267,7 @@ static int scenery_done(App *a, int ok, int sel, char *why)
 
 int app_kit_scenery_add(App *a, double x, double z)
 {
+    if (a->kit_plan != NULL) kit_plan_to_base(a->kit_plan, &x, &z);
     KitScenery *s = scenery(a);
     char why[APP_MSG] = "";
     if (s == NULL) return 0;
@@ -278,6 +294,7 @@ int app_kit_scenery_add_model(App *a)
 
 int app_kit_scenery_move(App *a, int i, double x, double z)
 {
+    if (a->kit_plan != NULL) kit_plan_to_base(a->kit_plan, &x, &z);
     KitScenery *s = scenery(a);
     char why[APP_MSG] = "";
     if (s == NULL) return 0;
