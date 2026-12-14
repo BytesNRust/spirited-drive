@@ -24,12 +24,18 @@ cp -R "$kit" "$work/unit-kit"
 run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 ${2:-} --steps "$1" >"$work/log" 2>&1; }
 run "patience:5,ui-rect:kit_plan,kit-plan,ui-click:kit_plan_stage2,patience:5,kit-plan" || fail "the plan view: $(tail -5 "$work/log")"
 grep -q "^kit plan: stage 1 nodes [1-9][0-9]* " "$work/log" || fail "no plan of stage 1: $(grep -i plan "$work/log")"
-grep -q "^kit plan: stage 1 .* tunnel 2 lamps 0$" "$work/log" || fail "the plan does not show the kit's tunnel: $(grep -i plan "$work/log")"
+grep -q "^kit plan: stage 1 .* tunnel 2 lamps 0 roof [0-9]*$" "$work/log" || fail "the plan does not show the kit's tunnel: $(grep -i plan "$work/log")"
 grep -q "^kit plan: stage 2 nodes [1-9][0-9]* " "$work/log" || fail "the radio did not show stage 2: $(grep -i plan "$work/log")"
 
 # opened again, the saved window layout settles after the first frame: the plan still fits
 run "patience:5,kit-plan" || fail "the plan view, opened again: $(tail -5 "$work/log")"
 grep -q "^kit view: fitted" "$work/log" || fail "a plan nobody moved does not fit its window: $(grep -i 'kit view' "$work/log")"
+
+# the road property's own roof shows in the plan beside the light file's tunnels: typed on a stretch, then Undo
+run "patience:5,kit-plan,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,ui-click:kit_road_property,ui-text:4,key:Return,patience:5,kit-plan,undo,patience:5,kit-plan" ||
+    fail "setting the roof: $(tail -5 "$work/log")"
+roofs=$(sed -n 's/^kit plan: stage 1 .* roof \([0-9]*\)$/\1/p' "$work/log" | tr '\n' ' ')
+echo "$roofs" | awk '{ exit !(NF == 3 && $2 == $1 + 11 && $3 == $1) }' || fail "the plan does not show the roofed stretch: '$roofs' $(grep -i '^kit plan' "$work/log")"
 
 # a stretch picked by its node numbers, its left wall typed, then Undo
 run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,kit-road,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,kit-road,undo,patience:5,kit-road" ||

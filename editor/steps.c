@@ -376,10 +376,10 @@ static int at_once(App *a, const char *name, const double *arg)
         View fit = a->kit_view;
         kit_plan_fit(p, &fit, fit.width, fit.height);
         fprintf(stdout, "kit view: %s\n", fabs(fit.scale - a->kit_view.scale) < 1e-9 ? "fitted" : "not fitted");
-        int tunnel = 0, lamps = 0;
-        for (int i = 0; i < p->nodes; ++i) tunnel += (p->light[i] & KIT_PLAN_TUNNEL) != 0, lamps += (p->light[i] & KIT_PLAN_LAMP) != 0;
-        return fprintf(stdout, "kit plan: stage %d nodes %d first %.2f %.2f last %.2f %.2f marks %d tunnel %d lamps %d\n", p->stage, p->nodes, p->centre[0].x, p->centre[0].z,
-                       p->centre[p->nodes - 1].x, p->centre[p->nodes - 1].z, p->marks, tunnel, lamps), 1;
+        int tunnel = 0, lamps = 0, roof = 0;
+        for (int i = 0; i < p->nodes; ++i) tunnel += (p->light[i] & KIT_PLAN_TUNNEL) != 0, lamps += (p->light[i] & KIT_PLAN_LAMP) != 0, roof += (p->light[i] & KIT_PLAN_ROOF) != 0;
+        return fprintf(stdout, "kit plan: stage %d nodes %d first %.2f %.2f last %.2f %.2f marks %d tunnel %d lamps %d roof %d\n", p->stage, p->nodes, p->centre[0].x, p->centre[0].z,
+                       p->centre[p->nodes - 1].x, p->centre[p->nodes - 1].z, p->marks, tunnel, lamps, roof), 1;
     }
     if (strcmp(name, "kit-road") == 0) {   /* the picked stretch, its first node's walls and shoulders, and how many nodes are not the base's, for a test */
         const KitPlan *p = a->kit_plan;

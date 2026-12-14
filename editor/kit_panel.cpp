@@ -90,6 +90,7 @@ void import_card(App *a)
 const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255), PLAN_EDITED = IM_COL32(230, 150, 50, 255),
             PLAN_PICKED = IM_COL32(80, 170, 255, 255), PLAN_CUT = IM_COL32(235, 80, 70, 255),
             PLAN_REPEATED = IM_COL32(190, 110, 255, 255), PLAN_BUILT = IM_COL32(120, 220, 120, 160), PLAN_TUNNEL = IM_COL32(60, 110, 170, 255),
+            PLAN_ROOF = IM_COL32(170, 120, 60, 255),
             PLAN_LAMP = IM_COL32(255, 220, 90, 255);
 
 // the view that shows the whole stage, with a margin
@@ -102,6 +103,16 @@ void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitP
         screen[i] = ImVec2(origin.x + (float)x, origin.y + (float)y);
     }
     list->AddPolyline(screen, count, colour, closed ? ImDrawFlags_Closed : ImDrawFlags_None, width);
+}
+
+// each run of nodes with `bit` of KitPlan::light as a wide band under the road's line
+void plan_band(ImDrawList *list, const View &v, const ImVec2 &origin, const KitPlan &p, int bit, ImU32 colour, float width)
+{
+    for (int i = 0, from = -1; i <= p.nodes; ++i) {
+        const bool in = i < p.nodes && (p.light[i] & bit) != 0;
+        if (in && from < 0) from = i;
+        if (!in && from >= 0) plan_line(list, v, origin, p.centre + from, std::min(i - from + 1, p.nodes - from), false, colour, width), from = -1;
+    }
 }
 
 // a number for all the picked stretch, the first node's shown until one is typed: a distance in metres, or a whole number
@@ -255,7 +266,7 @@ void stretch_rows(App *a, const KitPlan &p)
                 "drag it to reshape the road; the stretch's ends stay where they are and no node is added. Repeat puts a second copy of the picked segments after them and Cut takes "
                 "them out: the road after them moves to the join. Drive from here runs a time trial from the stretch's first node, with the car of the Drive dialog. The plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
                 "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
-                "5 an open wall, 7, 9, 12 and 13 closed in.\n"
+                "5 an open wall, 7, 9, 12 and 13 closed in. The plan marks a road's own roof in brown, a tunnel of the light file in blue.\n"
                 "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
                 "32 pictures. Speeds are the computer drivers'.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
@@ -434,11 +445,8 @@ void plan_view(App *a)
     }
     plan_line(list, v, origin, p->left, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->right, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
-    for (int i = 0, from = -1; i <= p->nodes; ++i) {   // each tunnel as a wide band under the road's line
-        const bool in = i < p->nodes && (p->light[i] & KIT_PLAN_TUNNEL) != 0;
-        if (in && from < 0) from = i;
-        if (!in && from >= 0) plan_line(list, v, origin, p->centre + from, std::min(i - from + 1, p->nodes - from), false, PLAN_TUNNEL, 9), from = -1;
-    }
+    plan_band(list, v, origin, *p, KIT_PLAN_ROOF, PLAN_ROOF, 15);   // wider: shows as an edge beside the light file's tunnel
+    plan_band(list, v, origin, *p, KIT_PLAN_TUNNEL, PLAN_TUNNEL, 9);
     plan_line(list, v, origin, p->centre, p->nodes, p->circuit != 0, PLAN_ROAD, 2);
     for (int i = 0; i < p->nodes; ++i) {
         if ((p->light[i] & KIT_PLAN_LAMP) == 0) continue;
