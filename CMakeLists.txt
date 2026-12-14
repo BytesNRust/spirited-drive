@@ -1141,7 +1141,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/car_handling.c editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/kit_plan.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/library.c editor/light_compare.c
-        editor/light_band.c editor/light_drive.c editor/light_photo.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
+        editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/point_ops.c editor/proc_run.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
@@ -1561,6 +1561,11 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_light_band PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_light_band PRIVATE ${TNFS_WARNINGS})
     add_test(NAME editor_light_band COMMAND test_editor_light_band)
+    add_executable(test_editor_light_brush tests/test_editor_light_brush.c)   # the brush on the light band: strokes over its cells and the `paint` lines they write
+    target_include_directories(test_editor_light_brush PRIVATE editor tests game ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_light_brush PRIVATE tnfs_editor_core)
+    target_compile_options(test_editor_light_brush PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME editor_light_brush COMMAND test_editor_light_brush)
     add_executable(test_editor_light_rows tests/test_editor_light_rows.c)   # the Track light window's light rows: a cell's line, Revert, the game's budget of writes, Copy to..., the game's dump
     target_include_directories(test_editor_light_rows PRIVATE editor tests game ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_light_rows PRIVATE tnfs_editor_core)
@@ -1590,7 +1595,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
     # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
-    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_scenery test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_light_track test_editor_light_band test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
+    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_scenery test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
         if(studio_libs MATCHES "tnfs_game")

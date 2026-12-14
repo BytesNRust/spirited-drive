@@ -1,9 +1,12 @@
 /* See light_band.h. */
 #include "light_band.h"
 
+#include <stdlib.h>
 #include <string.h>
 
-void light_band_cells(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks)
+const int light_band_row_point[LT_POINTS] = { 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5 };
+
+void light_band_base(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks)
 {
     const size_t cells = (size_t)nodes * LT_POINTS;
     memcpy(out, made, cells);
@@ -28,21 +31,22 @@ void light_band_cells(const LightTrack *f, int time, const unsigned char *made, 
                 marks[at] |= LIGHT_BAND_BRIGHTNESS;
             }
     }
-    enum { SEEN = 0x80 };   /* on a node's first mark: its paint line is taken */
-    const int painted = light_track_count(f, time, LT_PAINT);
-    for (int i = 0; i < painted; i++) {   /* a later line of a node replaces the earlier: from the last, a node painted once */
-        LightTrackPaint p;
-        if (!light_track_get_paint(f, time, painted - 1 - i, &p) || p.node >= nodes || (marks[(size_t)p.node * LT_POINTS] & SEEN) != 0) continue;
-        marks[(size_t)p.node * LT_POINTS] |= SEEN;
-        for (int k = 0; k < LT_POINTS; k++) {
-            const size_t at = (size_t)p.node * LT_POINTS + (size_t)k;
-            if (p.value[k] == 0) continue;
-            const int v = out[at] + p.value[k];
-            out[at] = (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
-            marks[at] |= LIGHT_BAND_PAINT;
-        }
+}
+
+void light_band_cells(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks)
+{
+    light_band_base(f, time, made, nodes, out, marks);
+    const size_t cells = (size_t)nodes * LT_POINTS;
+    int *paint = malloc(cells * sizeof *paint);
+    if (paint == NULL) return;
+    light_track_paint_offsets(f, time, nodes, paint);
+    for (size_t at = 0; at < cells; at++) {
+        if (paint[at] == 0) continue;
+        const int v = out[at] + paint[at];
+        out[at] = (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
+        marks[at] |= LIGHT_BAND_PAINT;
     }
-    for (unsigned n = 0; painted > 0 && n < nodes; n++) marks[(size_t)n * LT_POINTS] &= (unsigned char)~SEEN;
+    free(paint);
 }
 
 void light_band_fit(LightBandView *v, unsigned nodes, double width)

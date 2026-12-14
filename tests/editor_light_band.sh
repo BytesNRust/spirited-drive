@@ -52,5 +52,19 @@ studio "$start,ui-at:light_band,0.5,light-idle:600,light-rows" || fail "the clic
 node=$(grep '^light rows:' "$work/log" | awk '{ print $4 }')
 [ "${node:-0}" -ge 59 ] && [ "${node:-0}" -le 61 ] || fail "a click in the middle of the band did not take the photo there: node $node"
 
+# the brush: Flatten to 255 dragged along the middle row (point C), then Save: paint lines for the nodes under the drag alone, the difference from the light that was there
+cp "$work/light/track_light/AL1.txt" "$work/AL1.before"
+brush="$start,ui-click:light_brush_flatten,ui-at:light_brush_value,1.0,ui-span:light_band,0.25,0.75,light-idle:600"
+studio "$brush,ui-click:save,light-idle:600" || fail "the flatten stroke: $(tail -3 "$work/log")"
+file="$work/light/track_light/AL1.txt"
+grep -q '^  paint 60 195 0 0 0 0 0 0 0 0 0 0$' "$file" || fail "node 60 was not taken to 255 (made 60): $(grep -c '^  paint' "$file") paint lines"
+grep -q '^  paint 45 210 0 0 0 0 0 0 0 0 0 0$' "$file" || fail "node 45 was skipped by the drag"
+grep -q '^  paint 100 ' "$file" && fail "a node past the drag was painted"
+grep -q '^  paint 10 ' "$file" && fail "a node before the drag was painted"
+# Erase over the same cells takes every line out again
+studio "$start,ui-click:light_brush_erase,ui-span:light_band,0.2,0.8,light-idle:600,ui-click:save,light-idle:600" || fail "the erase stroke: $(tail -3 "$work/log")"
+grep -q '^  paint ' "$file" && fail "Erase left paint: $(grep -m3 '^  paint' "$file")"
+grep -q '^  brightness 0 19 200$' "$file" || fail "the other lines of the file did not stay"
+
 [ "$failures" -eq 0 ] && echo "editor_light_band_window: ok"
 exit "$failures"
