@@ -1,0 +1,173 @@
+#include "kit_scenery.h"
+
+#include "formats/tri_exchange.h"
+#include "formats/track_scenery.h"
+#include "studio/fsio.h"
+#include "studio/track_kit.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* a record's fields (tri_exchange.c's scenery table) */
+enum { AT_NODE = 0, AT_DESCRIPTOR = 4, AT_ORIENTATION = 5, AT_FLAGS = 6, FLAG_BYTES = 4, AT_X = 10, AT_Y = 12, AT_Z = 14, OFFSET_PER_M = 256 };
+
+static int get16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
+static void put16(uint8_t *p, int v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
+static int get_node(const uint8_t *r) { return (int)((uint32_t)r[0] | (uint32_t)r[1] << 8 | (uint32_t)r[2] << 16 | (uint32_t)r[3] << 24); }
+static void put_node(uint8_t *r, int v) { for (int i = 0; i < 4; ++i) r[AT_NODE + i] = (uint8_t)((uint32_t)v >> (8 * i)); }
+
+/* node `i`'s position, metres; a node past the road's end is its last */
+static void node_at(const KitScenery *s, int i, double *x, double *y, double *z)
+{
+    TriNode n = { 0 };
+    const int last = (int)s->view.node_count - 1;
+    tri_node(&s->view, (uint32_t)(i < 0 ? 0 : i > last ? last : i), &n);
+    *x = n.position.x / 65536.0, *y = n.position.y / 65536.0, *z = n.position.z / 65536.0;
+}
+
+int kit_scenery_item(const KitScenery *s, int i, KitSceneryItem *out)
+{
+    if (i < 0 || i >= s->count) return 0;
+    const uint8_t *r = s->record[i];
+    double x, y, z;
+    out->node = get_node(r), out->descriptor = r[AT_DESCRIPTOR], out->orientation = r[AT_ORIENTATION];
+    node_at(s, out->node, &x, &y, &z);
+    out->x = x + get16(r + AT_X) / (double)OFFSET_PER_M, out->z = z + get16(r + AT_Z) / (double)OFFSET_PER_M;
+    out->height_m = get16(r + AT_Y) / (double)OFFSET_PER_M;
+    return 1;
+}
+
+/* into the record: the node nearest (x, z) and the offset from it. 0 with `why` when that is too far from the road */
+static int place(const KitScenery *s, uint8_t *r, double x, double z, char *why, size_t cap)
+{
+    int best = -1;
+    double best_d = 0, bx = 0, bz = 0;
+    for (int i = 0; i < (int)s->view.node_count; ++i) {
+        double nx, ny, nz;
+        node_at(s, i, &nx, &ny, &nz);
+        const double d = (x - nx) * (x - nx) + (z - nz) * (z - nz);
+        if (best < 0 || d < best_d) best = i, best_d = d, bx = nx, bz = nz;
+    }
+    if (best < 0 || best_d > (double)TRACK_SCENERY_SIDE_MAX_M * TRACK_SCENERY_SIDE_MAX_M) {
+        snprintf(why, cap, "too far from the road: an object stands within %d m of it", TRACK_SCENERY_SIDE_MAX_M);
+        return 0;
+    }
+    put_node(r, best);
+    put16(r + AT_X, (int)lround((x - bx) * OFFSET_PER_M));
+    put16(r + AT_Z, (int)lround((z - bz) * OFFSET_PER_M));
+    return 1;
+}
+
+/* `r` into the list after the last record of its node or before it: its index */
+static int insert(KitScenery *s, const uint8_t *r)
+{
+    int at = 0;
+    while (at < s->count && get_node(s->record[at]) <= get_node(r)) ++at;
+    memmove(s->record[at + 1], s->record[at], (size_t)(s->count - at) * TRI_SCENERY_SIZE);
+    memcpy(s->record[at], r, TRI_SCENERY_SIZE);
+    ++s->count;
+    return at;
+}
+
+static int has_room(const KitScenery *s, char *why, size_t cap)
+{
+    if (s->count < s->room) return 1;
+    snprintf(why, cap, "the road's object table holds %d, and it is full", s->room);
+    return 0;
+}
+
+int kit_scenery_add(KitScenery *s, int descriptor, double x, double z, char *why, size_t cap)
+{
+    if (descriptor < 0 || (uint32_t)descriptor >= s->view.descriptor_count) {
+        snprintf(why, cap, "the road has no descriptor %d (it has %u)", descriptor, (unsigned)s->view.descriptor_count);
+        return -1;
+    }
+    if (!has_room(s, why, cap)) return -1;
+    uint8_t r[TRI_SCENERY_SIZE] = { 0 };
+    for (int i = 0; i < s->count; ++i)   /* the way the others of its kind stand, when there is one */
+        if (s->record[i][AT_DESCRIPTOR] == descriptor) {
+            memcpy(r + AT_ORIENTATION, s->record[i] + AT_ORIENTATION, 1 + FLAG_BYTES);
+            break;
+        }
+    r[AT_DESCRIPTOR] = (uint8_t)descriptor;
+    return place(s, r, x, z, why, cap) ? insert(s, r) : -1;
+}
+
+int kit_scenery_remove(KitScenery *s, int i)
+{
+    if (i < 0 || i >= s->count) return 0;
+    memmove(s->record[i], s->record[i + 1], (size_t)(s->count - i - 1) * TRI_SCENERY_SIZE);
+    --s->count;
+    return 1;
+}
+
+int kit_scenery_move(KitScenery *s, int i, double x, double z, char *why, size_t cap)
+{
+    if (i < 0 || i >= s->count) return -1;
+    uint8_t r[TRI_SCENERY_SIZE];
+    memcpy(r, s->record[i], sizeof r);
+    if (!place(s, r, x, z, why, cap)) return -1;
+    if (get_node(r) == get_node(s->record[i])) {
+        memcpy(s->record[i], r, sizeof r);
+        return i;
+    }
+    kit_scenery_remove(s, i);
+    return insert(s, r);
+}
+
+int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap)
+{
+    if (i < 0 || i >= s->count || !has_room(s, why, cap)) return -1;
+    uint8_t r[TRI_SCENERY_SIZE];
+    memcpy(r, s->record[i], sizeof r);
+    const int last = (int)s->view.node_count - 1, node = get_node(r) + KIT_SCENERY_COPY_NODES;
+    put_node(r, node > last ? last : node);
+    return insert(s, r);
+}
+
+void kit_scenery_close(KitScenery *s)
+{
+    free(s->tri);
+    s->tri = NULL, s->count = 0;
+}
+
+int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    char rel[64];
+    kit_scenery_close(s);
+    snprintf(rel, sizeof rel, "stage%d/road/scenery.tsv", stage);
+    if (!fsio_find_ci(kit, rel, s->path, sizeof s->path)) { snprintf(why, cap, "the project has no %s", rel); return 0; }
+    if (!track_kit_road(kit, stage, &s->tri, &s->size, &err)) { snprintf(why, cap, "%s", err.message); return 0; }
+    if (tri_open(&s->view, s->tri, s->size) != TRI_OK || s->view.scenery_count > KIT_SCENERY_MAX) {
+        snprintf(why, cap, "the road of stage %d cannot be read", stage);
+        kit_scenery_close(s);
+        return 0;
+    }
+    s->room = s->view.scenery_slots < KIT_SCENERY_MAX ? (int)s->view.scenery_slots : KIT_SCENERY_MAX;
+    s->count = (int)s->view.scenery_count;
+    memcpy(s->record, s->tri + s->view.scenery_offset, (size_t)s->count * TRI_SCENERY_SIZE);
+    return 1;
+}
+
+int kit_scenery_save(KitScenery *s, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    uint8_t *tri = malloc(s->size);
+    if (tri == NULL) { snprintf(why, cap, "out of memory"); return 0; }
+    memcpy(tri, s->tri, s->size);
+    uint8_t *list = tri + s->view.scenery_offset;   /* room for TRI_SCENERY_MAX records: the records, then the end's -1 */
+    memcpy(list, s->record, (size_t)s->count * TRI_SCENERY_SIZE);
+    memset(list + (size_t)s->count * TRI_SCENERY_SIZE, 0xff, 4);
+    FileSet tables;
+    fileset_init(&tables);
+    int ok = tri_export(tri, s->size, &tables, &err);
+    const SetFile *made = ok ? fileset_find(&tables, "scenery.tsv") : NULL;
+    ok = made != NULL && fsio_write_file(s->path, made->data, made->size, 1, &err);
+    if (!ok) snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "cannot write the objects' table");
+    fileset_free(&tables);
+    free(tri);
+    return ok;
+}
