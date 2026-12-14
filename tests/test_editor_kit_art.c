@@ -1,5 +1,7 @@
 /* The pictures of a track kit (editor/kit_art.h): the banks of a stage, which pictures differ from the kit's base, and putting one back.
  * usage: test_editor_kit_art KIT RED.png   (a kit as tnfs-studio track kit made it, and any other PNG: tests/editor_kit_art.sh)
+ *        test_editor_kit_art --add KIT RED.png single|many   (adds pictures and takes them out again; the stage's scenery banks)
+ *        test_editor_kit_art --keep KIT RED.png   (adds one picture and leaves it, printing its bank folder)
  *        test_editor_kit_art --oversize KIT   (stage 1's pictures at the largest size)
  *        test_editor_kit_art --size FAM NAME   (prints the size of a picture of a built FAM)
  *        test_editor_kit_art --paint-psd FILE   (writes a mask PSD with one painted texel, for the script) */
@@ -174,6 +176,181 @@ static void horizon(const char *kit, int part, const char *red)
     kit_art_free(&art);
 }
 
+static int exists(const char *kit, const char *rel)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", kit, rel);
+    return size_of(path) >= 0;
+}
+
+/* the named row of stage 1's descriptors.tsv: its type and resource_id */
+static int descriptor_is(const char *kit, int row, int type, int resource)
+{
+    char path[1024], want[32];
+    snprintf(path, sizeof path, "%s/stage1/road/descriptors.tsv", kit);
+    size_t n = 0;
+    char *text = (char *)read_all(path, &n);
+    int ok = 0;
+    snprintf(want, sizeof want, "%d\t0\t%d\t%d\t%d\t", row, type, resource, resource);
+    for (char *line = text != NULL ? strtok(text, "\n") : NULL; line != NULL; line = strtok(NULL, "\n"))
+        if (strncmp(line, want, strlen(want)) == 0) ok = 1;
+    free(text);
+    return ok;
+}
+
+static const KitPicture *added_one(const KitArt *art, const char *folder)
+{
+    for (int i = 0; i < art->count; ++i)
+        if (art->item[i].added && strncmp(art->item[i].name, folder, strlen(folder)) == 0) return &art->item[i];
+    return NULL;
+}
+
+/* 1 when an object of stage 1 is of kind `kind` (scenery.tsv: row, node, descriptor...) */
+static int placed(const char *kit, int kind)
+{
+    char path[1024], line[256];
+    snprintf(path, sizeof path, "%s/stage1/road/scenery.tsv", kit);
+    FILE *f = fopen(path, "r");
+    int found = 0, row = 0, node = 0, descriptor = 0;
+    while (f != NULL && fgets(line, sizeof line, f) != NULL)
+        if (line[0] != '#' && sscanf(line, "%d %d %d", &row, &node, &descriptor) == 3 && descriptor == kind) found = 1;
+    if (f != NULL) fclose(f);
+    return found;
+}
+
+/* The table's line that holds `what` taken out */
+static void strip(const char *table, const char *what)
+{
+    size_t n = 0;
+    char *text = (char *)read_all(table, &n), *at = text != NULL ? strstr(text, what) : NULL;
+    FILE *f = at != NULL ? fopen(table, "wb") : NULL;
+    CHECK(f != NULL, "no line with a palette in %s", table);
+    if (f != NULL) {
+        while (at > text && at[-1] != '\n') --at;
+        const char *end = strchr(at, '\n');
+        fwrite(text, 1, (size_t)(at - text), f);
+        if (end != NULL) fputs(end + 1, f);
+        fclose(f);
+    }
+    free(text);
+}
+
+/* Row `row` of the descriptors made a board of texture `id`, which no bank has */
+static void refer(const char *table, int row, int id)
+{
+    size_t n = 0;
+    char *text = (char *)read_all(table, &n), want[16];
+    snprintf(want, sizeof want, "\n%d\t", row);
+    char *at = text != NULL ? strstr(text, want) : NULL, *end = at != NULL ? strchr(at + 1, '\n') : NULL;
+    FILE *f = end != NULL ? fopen(table, "wb") : NULL;
+    CHECK(f != NULL, "row %d of %s", row, table);
+    if (f != NULL) {
+        fwrite(text, 1, (size_t)(at - text), f);
+        fprintf(f, "\n%d\t0\t4\t%d\t%d\t32768\t1\t32768\t1\t0\t3", row, id * 4, id * 4);
+        fputs(end, f);
+        fclose(f);
+    }
+    free(text);
+}
+
+/* "Add": a picture into every bank of the stage as a new scenery texture, a free descriptor made a board of it; Revert takes it out again.
+ * `single`: the stage has one scenery bank (a circuit), which takes a new entry; otherwise each new texture is its own bank. */
+static void add(const char *kit, const char *red, int single)
+{
+    char why[200] = "", table[1024], folder[32], rel[1024];
+    snprintf(table, sizeof table, "%s/stage1/road/descriptors.tsv", kit);
+    size_t kept_n = 0;
+    uint8_t *kept = read_all(table, &kept_n);
+    if (single) refer(table, 63, 1);
+    char bare[1024];   /* as some of the CD's mirror banks: the first one has no palette of its own */
+    snprintf(bare, sizeof bare, "%s/stage1/art/dusk/c1/c0/entries.tsv", kit);
+    size_t bare_n = 0;
+    uint8_t *first = read_all(bare, &bare_n);
+    if (!single) strip(bare, "\t2170616c\t");   /* as some of the CD's tracks: a kind shows a texture the bank has not got */
+    size_t table_n = 0;
+    uint8_t *descriptors = read_all(table, &table_n);
+    int parts[KIT_ART_BANKS];
+    const int banks = kit_art_banks(kit, 1, parts, KIT_ART_BANKS);
+    KitArt art;
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why), "scan: %s", why);
+    const int before = art.count;
+    kit_art_free(&art);
+
+    int id = -1, kind = -1;
+    why[0] = '\0';
+    CHECK(!kit_art_add(kit, 1, red, KIT_ART_SIDE + 1, 8, &id, &kind, why, sizeof why) && why[0] != '\0', "a side past the limit");
+    CHECK(!kit_art_add(kit, 1, table, 0, 0, &id, &kind, why, sizeof why), "a file that is no PNG");
+    CHECK(kit_art_add(kit, 1, red, 0, 0, &id, &kind, why, sizeof why), "add: %s", why);
+    CHECK(id == 2 && kind >= 0 && !placed(kit, kind), "texture %d, kind %d", id, kind);
+    CHECK(descriptor_is(kit, kind, 4, id * 4), "row %d is a board of texture %d", kind, id);
+    snprintf(folder, sizeof folder, "c1/c%d/", single ? 0 : id);
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why) && art.count == before + 1 && art.changed == 1, "one more picture: %d, was %d, changed %d %s",
+          art.count, before, art.changed, why);
+    const KitPicture *p = added_one(&art, folder);
+    CHECK(p != NULL, "it is listed as added, in %s", folder);
+    if (!single) {
+        char list[1024];
+        snprintf(list, sizeof list, "%s/stage1/art/dusk/c1/c%d/entries.tsv", kit, id);
+        size_t list_size = 0;
+        char *rows = (char *)read_all(list, &list_size);
+        CHECK(rows != NULL && strstr(rows, "\t2170616c\t") != NULL, "the new bank has a palette: %s", list);
+        free(rows);
+        FILE *again = fopen(bare, "wb");
+        CHECK(again != NULL && first != NULL && fwrite(first, 1, bare_n, again) == bare_n, "%s as it was", bare);
+        if (again != NULL) fclose(again);
+    }
+    free(first);
+    char name[KIT_ART_NAME] = "";
+    if (p != NULL) snprintf(name, sizeof name, "%s", p->name);
+    kit_art_free(&art);
+    for (int b = 0; b < banks; ++b) {
+        char path[1024];
+        CHECK(kit_art_path(kit, 1, parts[b], name, path, sizeof path) && picture_is(path, 32, 32), "bank %d has it: %s", b, path);
+    }
+    CHECK(kit_art_set(kit, 1, parts[0], name, NULL, 16, 24, why, sizeof why), "resize an added one: %s", why);
+    char path[1024];
+    CHECK(kit_art_path(kit, 1, parts[0], name, path, sizeof path) && picture_is(path, 16, 24) && row_is(path, 16, 24), "16 x 24");
+
+    int second = -1, second_kind = -1;
+    CHECK(kit_art_add(kit, 1, red, 8, 16, &second, &second_kind, why, sizeof why), "add a second: %s", why);
+    CHECK(second == id + 1 && second_kind != kind && second_kind >= 0 && !placed(kit, second_kind), "texture %d, kind %d", second, second_kind);
+    why[0] = '\0';
+    CHECK(!kit_art_revert(kit, 1, parts[0], name, why, sizeof why) && strstr(why, "later") != NULL, "the first may not go before the second: %s", why);
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why) && art.count == before + 2, "both listed: %s", why);
+    char newest[KIT_ART_NAME] = "";
+    for (int i = 0; i < art.count; ++i)
+        if (art.item[i].added && strcmp(art.item[i].name, name) != 0) snprintf(newest, sizeof newest, "%s", art.item[i].name);
+    kit_art_free(&art);
+    CHECK(kit_art_revert(kit, 1, parts[0], newest, why, sizeof why), "take the second out: %s", why);
+
+    /* an object of the new kind keeps the picture in */
+    snprintf(rel, sizeof rel, "%s/stage1/road/scenery.tsv", kit);
+    size_t list_n = 0;
+    uint8_t *list = read_all(rel, &list_n);
+    FILE *f = fopen(rel, "ab");
+    CHECK(f != NULL && list != NULL, "open %s", rel);
+    if (f != NULL) fprintf(f, "0\t4\t%d\t0\t0\t0\t0\t0\n", kind), fclose(f);
+    why[0] = '\0';
+    CHECK(!kit_art_revert(kit, 1, parts[0], name, why, sizeof why) && strstr(why, "object") != NULL, "an object uses it: %s", why);
+    f = fopen(rel, "wb");
+    if (f != NULL) fwrite(list, 1, list_n, f), fclose(f);
+    free(list);
+
+    CHECK(kit_art_revert(kit, 1, parts[0], name, why, sizeof why), "take it out: %s", why);
+    CHECK(kit_art_scan(kit, 1, parts[0], &art, why, sizeof why) && art.count == before && art.changed == 0, "as made: %d pictures, %d changed %s",
+          art.count, art.changed, why);
+    kit_art_free(&art);
+    CHECK(same_file(table, descriptors, table_n), "the descriptors are the kit's again");
+    if (!single) CHECK(!exists(kit, "stage1/art/day-english/c1/c2/entries.tsv"), "no bank left behind");
+    free(descriptors);
+    snprintf(rel, sizeof rel, "stage1/art/dusk/%s", name);
+    CHECK(!exists(kit, rel), "gone from every bank: %s", rel);
+    FILE *back = fopen(table, "wb");
+    CHECK(back != NULL && kept != NULL && fwrite(kept, 1, kept_n, back) == kept_n, "%s as the fixture made it", table);
+    if (back != NULL) fclose(back);
+    free(kept);
+}
+
 static int paint_psd(const char *path)
 {
     static const uint8_t PAINT[16] = { 255, 255, 255, 255 };
@@ -188,6 +365,18 @@ static int paint_psd(const char *path)
 
 int main(int argc, char **argv)
 {
+    if (argc == 5 && strcmp(argv[1], "--add") == 0) {
+        add(argv[2], argv[3], strcmp(argv[4], "single") == 0);
+        if (g_fail != 0) return fprintf(stderr, "%d failure(s)\n", g_fail), 1;
+        return 0;
+    }
+    if (argc == 4 && strcmp(argv[1], "--keep") == 0) {
+        char why[200] = "";
+        int id = -1, kind = -1;
+        if (!kit_art_add(argv[2], 1, argv[3], 40, 48, &id, &kind, why, sizeof why)) return fprintf(stderr, "add: %s\n", why), 1;
+        printf("%d\n", id);
+        return 0;
+    }
     if (argc == 3 && strcmp(argv[1], "--paint-psd") == 0) return paint_psd(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--size") == 0) return fam_size(argv[2], argv[3]);
     if (argc == 3 && strcmp(argv[1], "--oversize") == 0) return oversize(argv[2]);

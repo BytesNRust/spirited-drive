@@ -12,6 +12,7 @@ mkdir "$work/tmp" && export TMPDIR="$work/tmp/"
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+KIT_SCENERY="1 2"   # the stage has two scenery textures, a bank each
 . "$(dirname "$0")/track_kit_fixture.sh"
 
 kit="$work/ws/tracks/my-road"
@@ -21,6 +22,7 @@ mkdir -p "$work/ws/tracks"
 cp "$work/p.png" "$work/red.png"
 png "$work/red.png" 200 0
 "$unit" "$kit" "$work/red.png" || fail "kit_art against the kit"
+"$unit" --add "$kit" "$work/red.png" many || fail "adding pictures to the kit"
 
 run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 picture=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
@@ -75,6 +77,30 @@ run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-cli
 # from $work: a step holds 47 characters, too few for the whole path
 (cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in the window: $(tail -5 "$work/log")"
 cmp -s "$kit/stage1/art/day-english/$first" "$work/made1.png" && fail "Replace changed nothing"
+
+# Add picks the new picture, so Revert takes it out at once
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add then Revert: $(tail -5 "$work/log")"
+[ ! -f "$kit/stage1/art/day-english/c1/c2/entries.tsv" ] || fail "the added picture was not the picked one: $(grep -i 'picture\|texture\|revert' "$work/log" | tail -3)"
+# Add in the window, from $work: the picture becomes texture 2 at its own size, and the built track has it
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10") || fail "Add in the window: $(tail -5 "$work/log")"
+[ -f "$kit/stage1/art/day-english/c1/c2/entries.tsv" ] || fail "Add made no bank: $(grep -i 'picture\|texture' "$work/log" | tail -3)"
+rm -rf "$kit/build"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with an added picture: $(cat "$work/log")"
+added=$(cd "$kit/stage1/art/day-english" && find c1/c2 -name '*.png' | head -1)
+built=$("$unit" --size "$kit/build/piece/SIMDATA/ETRACKFM/MYROAD1_001.FAM" "$added")
+[ "$built" = 32x32 ] || fail "the built track's added picture is $built, not 32x32"
+
+# a stage with one scenery bank, as a circuit's: the new picture is one more entry of it
+single="$work/one"
+mkdir -p "$single/ws/tracks"
+( work="$single"; KIT_SCENERY=1; . "$(dirname "$0")/track_kit_fixture.sh"
+  "$studio" track kit --data "$data" --port-data "$port" --from CL --id one-road --stem ONEROAD --name "One Road" --out "$single/ws/tracks/one-road" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit 1; }
+  "$unit" --add "$single/ws/tracks/one-road" "$work/p.png" single || exit 1
+  "$unit" --keep "$single/ws/tracks/one-road" "$work/p.png" >/dev/null || exit 1
+  "$studio" track build "$single/ws/tracks/one-road" >"$work/log" 2>&1 || { fail "build of a single bank with an added entry: $(cat "$work/log")"; exit 1; }
+  built=$(cd "$single/ws/tracks/one-road/stage1/art/day-english" && "$unit" --size "$single/ws/tracks/one-road/build/piece/SIMDATA/ETRACKFM/ONEROAD1_001.FAM" "$(find c1/c0 -name '*0100.png' | head -1)")
+  [ "$built" = 40x48 ] || { fail "the single bank's added picture is $built, not 40x48"; exit 1; }
+) || fail "the single bank"
 
 "$unit" --oversize "$kit" || fail "no oversize bank"
 rm -rf "$kit/build"

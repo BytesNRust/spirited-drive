@@ -54,8 +54,11 @@ void list(App *a)
             for (int i = clip.DisplayStart; i < clip.DisplayEnd; ++i) {
                 const KitPicture &p = a->kart.art.item[i];
                 char row[KIT_ART_NAME + 16], probe[32];
-                snprintf(row, sizeof row, "%s%s", p.name, p.changed ? "  (changed)" : "");
-                if (ImGui::Selectable(row, i == a->kart.sel)) app_kit_art_pick(a, i);
+                snprintf(row, sizeof row, "%s%s", p.name, p.added ? "  (added)" : p.changed ? "  (changed)" : "");
+                if (ImGui::Selectable(row, i == a->kart.sel)) {
+                    if (i != a->kart.sel) a->tex_png[0] = '\0';   /* a PNG chosen for one picture does not go into another */
+                    app_kit_art_pick(a, i);
+                }
                 snprintf(probe, sizeof probe, "kit_art_picture_%d", i);
                 ui_probe(probe);
                 if (p.changed && i == a->kart.sel) ui_probe("kit_art_changed");
@@ -64,15 +67,21 @@ void list(App *a)
     ImGui::EndChild();
 }
 
-/* Replace and Resize: a PNG of the author's, or the picture that is there, at the size asked for */
+/* Replace, Resize and Add: a PNG of the author's, or the picture that is there, at the size asked for */
 void change(App *a)
 {
     path_field(a, "PNG", "a picture to put in", a->tex_png, sizeof a->tex_png, 4, "kit_art_replace_png");
     ImGui::BeginDisabled(a->tex_png[0] == '\0');
+    ImGui::BeginDisabled(a->kart.sel < 0);
     if (ImGui::Button("Replace")) app_kit_art_set(a, 1, 0, 0);
     ui_probe("kit_art_replace");
     ImGui::EndDisabled();
     ImGui::SameLine();
+    if (ImGui::Button("Add")) app_kit_art_add(a);
+    ui_probe("kit_art_add");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(a->kart.sel < 0);
     ImGui::SetNextItemWidth(60);
     ImGui::InputInt("##kit_art_w", &a->kart.new_w, 0, 0);
     ui_probe("kit_art_size_w");
@@ -85,9 +94,12 @@ void change(App *a)
     ImGui::SameLine();
     if (ImGui::Button("Resize")) app_kit_art_set(a, a->tex_png[0] != '\0', a->kart.new_w, a->kart.new_h);
     ui_probe("kit_art_resize");
+    ImGui::EndDisabled();
     ImGui::SameLine();
     help_marker("Replace puts your PNG in at the picture's size; Resize changes the size, with your PNG when the box has one. The colours are the nearest of the picture's "
-                "palette, and Revert puts the original back. The game reads about 1.4 MB of a bank: the build refuses a larger one.");
+                "palette, and Revert puts the original back. A PNG with no transparency loses the picture's see-through parts. "
+                "Add puts your PNG in as a new roadside picture in every bank of the stage, at its own size, with a new object kind that shows it; Revert takes it out. "
+                "The game reads about 1.4 MB of a bank: the build refuses a larger one.");
 }
 
 void picked(App *a, ImTextureID picture)
@@ -103,9 +115,7 @@ void picked(App *a, ImTextureID picture)
     ui_probe("kit_art_revert");
     ImGui::EndDisabled();
     ImGui::EndDisabled();
-    ImGui::BeginDisabled(!any);
     change(a);
-    ImGui::EndDisabled();
     if (picture != 0 && a->kart.w > 0 && a->kart.h > 0) {
         const ImVec2 room = ImGui::GetContentRegionAvail();
         float scale = room.x / static_cast<float>(a->kart.w);

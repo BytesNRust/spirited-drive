@@ -10,11 +10,13 @@
 extern "C" {
 #endif
 
-enum { KIT_ART_NAME = 96, KIT_ART_BANKS = 8, KIT_ART_SIDE = 256 };   /* SIDE: the longest a resized picture gets (the CD's longest is 230) */
+enum { KIT_ART_NAME = 96, KIT_ART_BANKS = 8, KIT_ART_SIDE = 256, KIT_ART_TEXTURES = 64 };
+/* SIDE: the longest a resized or added picture gets (some of the CD's are wider and keep their size); TEXTURES: the scenery textures the race holds */
 
 typedef struct {
     char name[KIT_ART_NAME];
     int changed;   /* its file is not the one the kit was made with (or is gone) */
+    int added;     /* kit_art_add's: the kit was not made with it */
 } KitPicture;
 
 typedef struct {
@@ -44,6 +46,12 @@ int kit_art_revert(const char *kit, int stage, int part, const char *name, char 
  * it has when both are 0. The colours are the nearest of the picture's palette; a changed size is written into the bank's entries.tsv,
  * and kit_art_revert puts both back. The horizon keeps its size (the race wraps it around the view once). 0 with `why` filled, and nothing written, on a refusal. */
 int kit_art_set(const char *kit, int stage, int part, const char *name, const char *png, int w, int h, char *why, size_t why_cap);
+
+/* A new scenery texture of the stage, in every one of its banks (the PNG `png` at `w` x `h`, or its own size when both are 0, in each
+ * bank's colours), and a descriptor no object uses made a flat board of it: `id` is the texture's, `kind` the descriptor's. Where the
+ * stage has one scenery bank (a circuit) it takes one more entry; otherwise each texture is a bank of its own. kit_art_revert takes an
+ * added picture out again, the last one first, when no object is of its kind. 0 with `why` filled, and nothing written, on a refusal. */
+int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *id, int *kind, char *why, size_t why_cap);
 
 void kit_art_free(KitArt *art);
 
