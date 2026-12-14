@@ -2,6 +2,9 @@
 #include "panels.h"
 
 #include "app.h"
+extern "C" {
+#include "formats/road_reshape.h"
+}
 #include "help_marker.h"
 #include "imgui.h"
 #include "step_nav.h"
@@ -244,7 +247,8 @@ void stretch_rows(App *a, const KitPlan &p)
     ImGui::InputInt("to", &a->kit_to, 0, 0);
     ui_probe("kit_road_to");
     ImGui::SameLine();
-    help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. What is typed below goes to every node of the stretch. A changed road "
+    help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. A stretch of 5 nodes or more has a round handle in its middle: "
+                "drag it to reshape the road; the stretch's ends stay where they are and no node is added. What is typed below goes to every node of the stretch. A changed road "
                 "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
                 "5 an open wall, 7, 9, 12 and 13 closed in.\n"
                 "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
@@ -310,6 +314,45 @@ bool scenery_mouse(App *a, const KitPlan &p, const View &v, ImVec2 origin)
     return holding;
 }
 
+// the round handle in the middle of a picked stretch of 5 nodes or more: dragged, the road between the stretch's ends follows it.
+// 1 while it is held, so that the drag does not move the view; the road it would make is drawn meanwhile
+bool reshape_handle(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDrawList *list)
+{
+    static bool held = false;
+    static double from_x, from_z;
+    const int first = a->kit_from, last = a->kit_to, at = (first + last) / 2;
+    if (last - first < 4 || last >= p.nodes) return held = false;
+    const ImGuiIO &io = ImGui::GetIO();
+    double x, z, hx, hy;
+    view_to_world(&v, io.MousePos.x - origin.x, io.MousePos.y - origin.y, &x, &z);
+    view_to_screen(&v, p.centre[at].x, p.centre[at].z, &hx, &hy);
+    const ImVec2 handle(origin.x + (float)hx, origin.y + (float)hy);
+    if (ImGui::IsItemActivated()) {
+        const float dx = handle.x - io.MousePos.x, dy = handle.y - io.MousePos.y;
+        held = dx * dx + dy * dy <= 8.0f * 8.0f;
+        from_x = x, from_z = z;
+    }
+    const bool dragged = held && io.MouseDragMaxDistanceSqr[0] >= 16;
+    if (held && ImGui::IsItemDeactivated()) {
+        held = false;
+        if (dragged) app_kit_reshape_drag(a, first, at, last, x - from_x, z - from_z);
+        return true;
+    }
+    const RoadReshape shown = { first, at, last, x - from_x, z - from_z };
+    ImVec2 before;
+    for (int i = first; dragged && i <= last; ++i) {
+        const double w = road_reshape_weight(&shown, i);
+        double sx, sy;
+        view_to_screen(&v, p.centre[i].x + w * shown.dx, p.centre[i].z + w * shown.dz, &sx, &sy);
+        const ImVec2 now(origin.x + (float)sx, origin.y + (float)sy);
+        if (i > first) list->AddLine(before, now, PLAN_PICKED, 2.0f);
+        before = now;
+    }
+    list->AddCircleFilled(dragged ? io.MousePos : handle, 5, PLAN_PICKED);
+    ui_probe_rect("kit_reshape_handle", handle.x - 4, handle.y - 4, 8, 8);
+    return held;
+}
+
 // the stage's road from its nodes, the terrain's outline and the scenery: drag to move, wheel to zoom
 void plan_view(App *a)
 {
@@ -341,17 +384,19 @@ void plan_view(App *a)
     v.width = (int)size.x, v.height = (int)size.y;
     if (v.scale <= 0 || (resized && !a->kit_view_moved)) kit_plan_fit(p, &v, v.width, v.height);
     const ImGuiIO &io = ImGui::GetIO();
-    const bool holding = objects && scenery_mouse(a, *p, v, origin);
-    if (ImGui::IsItemActive() && !holding && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
-        v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale, a->kit_view_moved = 1;
-    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
-    if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
-        a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
-    if (!objects && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     ImDrawList *list = ImGui::GetWindowDrawList();
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
     list->PushClipRect(origin, end, true);
     list->AddRectFilled(origin, end, PLAN_BACKGROUND);
+    const bool holding = objects && scenery_mouse(a, *p, v, origin);
+    static bool reshaping = false;
+    if (ImGui::IsItemActivated()) reshaping = false;
+    if (ImGui::IsItemActive() && !holding && !reshaping && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
+        v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale, a->kit_view_moved = 1;
+    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
+    if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
+        a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
+    if (!objects && !reshaping && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     const float half = std::min(std::max((float)v.scale * 1.5f, 1.0f), 3.0f);   // a mark is small when the whole stage is in view: the road stays readable
     for (int i = 0; i < p->marks; ++i) {
         double x, y;
@@ -381,6 +426,7 @@ void plan_view(App *a)
         ui_probe_rect("kit_mark", at.x - 8, at.y - 8, 16, 16);
         if (holding && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) list->AddCircleFilled(io.MousePos, 4, PLAN_PICKED);
     }
+    if (!objects) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
     char text[96];
     std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.", p->nodes, p->marks);
     list->AddText(ImVec2(origin.x + 8, origin.y + 8), PLAN_EDGE, text);

@@ -1,0 +1,69 @@
+// A whole track's road reshaped from the plan (editor/kit_reshape.h): a drag writes one line of stage1/reshape.tsv, the plan shows the moved road,
+// a place on it maps back to the base road's, a second drag of the same stretch adds to that line, a refused one writes nothing, Undo takes it back.
+// usage: test_editor_kit_reshape KIT
+#include "kit_plan.h"
+#include "kit_reshape.h"
+#include "test.h"
+#include <stdio.h>
+#include <string.h>
+
+#include "formats/road_reshape.h"
+
+#include <math.h>
+#include <stdlib.h>
+
+static KitPlan base, moved;
+static char text[4096], path[1024], why[320];
+
+static const char *list_text(const char *kit)
+{
+    snprintf(path, sizeof path, "%s/stage1/%s", kit, KIT_RESHAPE_FILE);
+    FILE *f = fopen(path, "rb");
+    text[0] = '\0';
+    if (f != NULL) {
+        text[fread(text, 1, sizeof text - 1, f)] = '\0';
+        fclose(f);
+    }
+    return text;
+}
+
+int main(int argc, char **argv)
+{
+    CHECK(argc == 2);
+    const char *kit = argc == 2 ? argv[1] : "";
+    KitRoadHistory history = { 0 };
+    CHECK(kit_plan_load(kit, 1, &base, why, sizeof why));
+    CHECK(!base.reshaped);
+
+    CHECK(kit_reshape_drag(kit, 1, 4, 24, 44, 6.0, 0.0, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "4\t24\t44\t6\t0\n") != NULL);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(moved.reshaped);
+    CHECK(fabs(moved.centre[24].x - base.centre[24].x - 6.0) < 0.01);
+    CHECK(fabs(moved.centre[4].x - base.centre[4].x) < 0.01 && fabs(moved.centre[44].x - base.centre[44].x) < 0.01);
+    CHECK(moved.changed[24] && !moved.changed[60]);
+
+    double x = moved.centre[24].x, z = moved.centre[24].z;
+    kit_plan_to_base(&moved, &x, &z);
+    CHECK(fabs(x - base.centre[24].x) < 0.01 && fabs(z - base.centre[24].z) < 0.01);
+    x = moved.centre[100].x + 3, z = moved.centre[100].z;
+    kit_plan_to_base(&moved, &x, &z);
+    CHECK(fabs(x - base.centre[100].x - 3) < 0.01 && fabs(z - base.centre[100].z) < 0.01);
+
+    CHECK(kit_reshape_drag(kit, 1, 4, 24, 44, 2.0, 0.0, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "4\t24\t44\t8\t0\n") != NULL && strstr(text, "\t6\t0\n") == NULL);
+
+    char *const before = strdup(list_text(kit));
+    CHECK(!kit_reshape_drag(kit, 1, 4, 24, 44, 400.0, 0.0, &history, why, sizeof why));
+    CHECK(why[0] != '\0' && strcmp(before, list_text(kit)) == 0);
+    CHECK(!kit_reshape_drag(kit, 1, 4, 5, 7, 1.0, 0.0, &history, why, sizeof why));
+    free(before);
+
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(strstr(list_text(kit), "4\t24\t44\t6\t0\n") != NULL);
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(fabs(moved.centre[24].x - base.centre[24].x) < 0.01);
+    kit_road_history_free(&history);
+    return TEST_REPORT();
+}

@@ -1,0 +1,36 @@
+#!/bin/sh
+# The road of a whole track reshaped in the plan, with no CD (tests/track_kit_fixture.sh): the module (test_editor_kit_reshape), then the Card step's
+# handle dragged with the mouse, built, and undone.
+# usage: editor_kit_reshape.sh EDITOR STUDIO UNIT_TEST
+set -u
+editor=$1
+studio=$2
+unit=$3
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/tmp" && export TMPDIR="$work/tmp/"
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+. "$(dirname "$0")/track_kit_fixture.sh"
+
+kit="$work/ws/tracks/my-road"
+mkdir -p "$work/ws/tracks"
+"$studio" track kit --data "$data" --port-data "$port" --from CL --id my-road --stem MYROAD --name "My Road" --out "$kit" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit 1; }
+"$unit" "$kit" >"$work/log" 2>&1 || fail "the module: $(cat "$work/log")"
+rm -f "$kit/stage1/reshape.tsv"
+
+run() { perl -e 'alarm 120; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --window 1280x800 --frames 6 --steps "$1" >"$work/log" 2>&1; }
+pick="ui-click:step_Card,patience:10,ui-at:kit_road_from,0.2,ui-text:4,key:Return,ui-click:kit_road_to,ui-text:44,key:Return"
+
+run "$pick,ui-span:kit_reshape_handle,0.5,1.75,status" || fail "the drag: $(tail -5 "$work/log")"
+grep -q '^4	24	44	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "the drag wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -q 'reshaped.*records anew' "$work/log" || fail "the status does not say what was done: $(grep '^status' "$work/log")"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with the reshaped road: $(tail -5 "$work/log")"
+
+rm -f "$kit/stage1/reshape.tsv"
+run "$pick,ui-span:kit_reshape_handle,0.5,1.75,undo,status" || fail "drag and Undo: $(tail -5 "$work/log")"
+grep -q '^4	24	44	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Undo did not take the drag back: $(cat "$kit/stage1/reshape.tsv")"
+
+[ "$failures" = 0 ] || exit 1
+echo ok

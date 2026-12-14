@@ -28,11 +28,17 @@ typedef struct {
     uint8_t field[KIT_ROAD_FIELDS][TRI_NODE_CAPACITY];               /* each field's value (kit_road.h) */
     KitRoadPoint profile[TRI_NODE_CAPACITY][KIT_ROAD_POINTS];        /* the terrain's rows */
     uint8_t changed[TRI_NODE_CAPACITY];                              /* 1: a field or the row is not the base's */
+    int reshaped;                                                    /* 1: the road is moved by the stage's reshape.tsv (kit_reshape.h) */
+    KitPlanPoint base[TRI_NODE_CAPACITY];                            /* reshaped: where each node is before the list moves it */
+    double turn[TRI_NODE_CAPACITY];                                  /* and how far the list turns it, radians */
 } KitPlan;
 
 /* Stage `stage` of the kit at `kit` into `out`. 0 with `why`, and `out` empty, when it does not build. */
 int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t cap);
 void kit_plan_free(KitPlan *plan);
+
+/* A place on the plan's road as a place of the road before it was reshaped, where the kit's tables (kit_scenery.h) put it. */
+void kit_plan_to_base(const KitPlan *plan, double *x, double *z);
 
 #define KIT_PLAN_SCALE_MIN 0.005   /* pixels a metre: a stage of the CD is over 11 km, far past what the editor's own tracks need (VIEW_SCALE_MIN) */
 
