@@ -45,7 +45,7 @@ static void rain_dot(uint8_t *pixels, int32_t pitch, const int32_t box[4], int32
 
 /* port (weather_zones): how much weather there is at a node, 0..16: none inside a closed zone (the light's tunnel nodes, track_node_light_weather_closed, alone when they are a places file's, Coastal's galleries among them; else Coastal's galleries, rain_cover, and the
  * road's own tunnels where there is no light), fading in over WEATHER_MOUTH_NODES nodes outside its mouths. The rain, the haze and the fog, the lightning and the lens drops follow it.
- * A hall is not a closed zone and a canyon is open air. */
+ * A hall is closed like a tunnel and a canyon is open air. */
 static int weather_closed_at(const uint8_t *tunnel, const uint8_t *cover, uint32_t node)
 {
     if (light_effects != NULL && light_effects->from_places && light_effects->tunnel != NULL) return track_node_light_weather_closed(light_effects, node);   /* port (tunnel_dry): a places file with `tunnel` lines is the only source of the closed zones */

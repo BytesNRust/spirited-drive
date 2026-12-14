@@ -576,10 +576,12 @@ static void test_the_light_facts_in_the_print(void)
     const size_t bare = streamed_with_light(PATH, NULL, &none);
     CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\n# tunnel 1 2\ntime D\n  tunnel_look 45 1/0.6/0.2\n  lamp 3 1\nsnow_tone 1\n", &looks), (int)bare);
     CHECK(looks == none);
-    CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\nsnow 0\ntunnel 40 60 lit\n", &lit), (int)bare);   /* neither changes the grip */
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\nsnow 0\n", &lit), (int)bare);   /* changes no grip */
     CHECK(lit == none);
     CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\ntunnel 40 60\n", &tunnel), (int)bare + 6);
     CHECK(tunnel != none);
+    CHECK_EQ_INT((int)streamed_with_light(PATH, "tunnel 40 60 lit\n", &lit), (int)bare + 6);   /* a lit hall is roofed: dry */
+    CHECK(lit != none && lit != tunnel);   /* a plain tunnel also takes the road's own roof away, a hall does not */
     CHECK_EQ_INT((int)streamed_with_light(PATH, "track TURINI1\r\n  tunnel 40 60 gradient 3   # mouths\r\n", &graded), (int)bare + 6);
     CHECK(graded == tunnel);   /* how the light falls over the mouths is a look */
     streamed_with_light("TRACK_LIGHT/TURINI1.TXT", "tunnel 40 60\n", &graded);
