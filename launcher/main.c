@@ -354,6 +354,7 @@ static void add_step(Manager *m)
     m->add_asked = 0;
     if (editions_model_add(m->model, m->add_to, m->add_id)) {
         printf("added: %s|%s\n", m->add_id, m->model->list[m->model->selected].id);
+        SDL_strlcpy(m->picked, m->add_id, sizeof m->picked);   /* its sheet, not the first row's */
         m->page = PAGE_EDITIONS;
         m->fresh_id[0] = m->installed_message[0] = '\0';
         m->rows_stale = 1;

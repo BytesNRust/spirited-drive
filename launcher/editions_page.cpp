@@ -173,14 +173,15 @@ void edition_content(EditionsModel *m, char *picked, const char *shown, float ri
     }
     if (ImGui::BeginTabBar("tabs")) {
         for (int tab = 0; tab < CONTENT_TABS; ++tab) {
-            const bool open = ImGui::BeginTabItem(TAB_NAMES[tab]);
+            const bool open = ImGui::BeginTabItem(TAB_NAMES[tab], nullptr, m->open_tab == tab + 1 ? ImGuiTabItemFlags_SetSelected : 0);
             ui_probe(TAB_PROBES[tab]);
             if (!open) continue;
-            if (m->tab != tab) editions_model_tab(m, tab);
+            if (m->open_tab == 0 && m->tab != tab) editions_model_tab(m, tab);
             rows(m, picked, shown);
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
+        m->open_tab = 0;   /* SetSelected takes effect on the next frame */
     }
     if (m->why[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", m->why);
     ImGui::EndChild();

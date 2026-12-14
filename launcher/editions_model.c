@@ -184,7 +184,9 @@ int editions_model_add(EditionsModel *m, const char *edition_id, const char *mod
         editions_model_tab(m, tab);
         for (int i = 0; i < m->rows.count; i++) {
             const ContentRow *const r = &m->rows.row[i];
-            if (r->kind == CONTENT_ROW_MOD && strcmp(r->id, mod_id) == 0) return r->on || editions_model_switch(m, i);
+            if (r->kind != CONTENT_ROW_MOD || strcmp(r->id, mod_id) != 0) continue;
+            m->open_tab = tab + 1;
+            return r->on || editions_model_switch(m, i);
         }
     }
     return refuse(m, "That mod is not installed");
