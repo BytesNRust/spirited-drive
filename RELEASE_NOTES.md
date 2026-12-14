@@ -17,7 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.5
 
-- **The Manager shows what you just added.** After "Add to edition...", it now opens that mod's tab (Tracks or Tweaks) with its sheet, not the first car of the Cars tab.
+- No changes in the game yet.
 
 ## Always in the workshop
 
