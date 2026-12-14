@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the sidebar opens its page, and Settings shows the player folder (--user, as in the game;
 # its button opens it) and the game's program: --game, else the tnfs beside the Manager.
-# usage: manager_pages.sh <tnfs-launcher>
+# It is drawn in the game's reds, not Dear ImGui's blue.
+# usage: manager_pages.sh <tnfs-launcher> <repo>
 set -eu
 manager=$1
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
@@ -20,6 +21,21 @@ pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
 [ "$pages" = "Play Editions Installed Settings Play " ] || fail "the pages were: $pages"
 has "player folder: $work/player"
 has "game: $work/a game"
+
+# the window the player sees: the game's red on it, no blue
+"$manager" --user "$work/player" --frames 3 --shot "$work/play.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture"
+python3 -I - "$2/tools" "$work/play.png" >> "$work/out" 2>&1 <<'EOF' || fail "the window is not drawn in the game's reds"
+import sys
+sys.path.insert(0, sys.argv[1])
+from rgb_image import Image
+pic = Image.open(sys.argv[2])
+w, h = pic.size
+pixels = [pic.getpixel((x, y)) for y in range(h) for x in range(w)]
+red = sum(1 for r, g, b in pixels if r > 80 and r > 2 * g and r > 2 * b)
+blue = sum(1 for r, g, b in pixels if b > 80 and b > r + 40)
+print("red pixels %d, blue pixels %d" % (red, blue))
+sys.exit(0 if red > 500 and blue == 0 else 1)
+EOF
 
 # the first page tells a new player what to do
 "$manager" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
