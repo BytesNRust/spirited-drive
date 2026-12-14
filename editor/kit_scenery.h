@@ -6,6 +6,7 @@
 #define TNFS_EDITOR_KIT_SCENERY_H
 
 #include "formats/tri.h"
+#include "kit_road.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -47,8 +48,12 @@ int kit_scenery_add(KitScenery *s, int descriptor, double x, double z, char *why
 int kit_scenery_move(KitScenery *s, int i, double x, double z, char *why, size_t cap);
 int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap);   /* as add: the copy's place, or -1 */
 int kit_scenery_remove(KitScenery *s, int i);
+/* Object `i`'s kind, turn (256 to the circle) and height over its node. 0 with `why`. */
+int kit_scenery_set(KitScenery *s, int i, int descriptor, int orientation, double height_m, char *why, size_t cap);
 /* Writes the stage's scenery.tsv. 0 with `why`. */
 int kit_scenery_save(KitScenery *s, char *why, size_t cap);
+/* Saves, and keeps the table as it was and as it became as a step of `history` (kit_road_step takes it back); none when nothing changed. */
+int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t cap);
 
 #ifdef __cplusplus
 }

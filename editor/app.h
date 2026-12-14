@@ -14,6 +14,7 @@
 #include "original_track.h"
 #include "kit_art.h"
 #include "kit_plan.h"
+#include "kit_scenery.h"
 #include "track_masks.h"
 #include "night_view.h"
 #include "car_export.h"
@@ -186,6 +187,8 @@ typedef struct {
     int kit_view_moved;          /* dragged or zoomed: the window stops fitting it */
     KitRoadHistory *kit_road;    /* the road edits to take back, made with the first one (kit_road.h) */
     int kit_from, kit_to;        /* the picked stretch of the plan's road, nodes from and to */
+    KitScenery *kit_scenery;     /* the objects of the plan's stage (kit_scenery.h), made with the Scenery step; kit_scenery_stage 0 until read */
+    int kit_scenery_stage, kit_sel, kit_place, kit_kind;   /* kit_sel the picked object (-1 none); a click places a new one of kit_kind */
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
@@ -734,6 +737,15 @@ int app_kit_plan_show(App *a, int stage);
 /* The picked stretch's `field` set to `value` (kit_road.h), the plan read again, the view as it was. 0 with why in the status. */
 int app_kit_road_set(App *a, KitRoadField field, int value);
 int app_kit_road_step(App *a, int redo);   /* Undo (redo: Redo) of those */
+/* The objects of the plan's stage, read again after any change; NULL with why in the status. */
+const KitScenery *app_kit_scenery(App *a);
+void app_kit_scenery_select(App *a, int i, int centre);   /* centre: the plan goes to it */
+/* Each writes the stage's table at once, as a step of Undo. 0 with why in the status. */
+int app_kit_scenery_add(App *a, double x, double z);
+int app_kit_scenery_move(App *a, int i, double x, double z);
+int app_kit_scenery_copy(App *a, int i);
+int app_kit_scenery_remove(App *a, int i);
+int app_kit_scenery_set(App *a, int i, int descriptor, int orientation, double height_m);
 int app_kit_art_show(App *a, int stage, int part);
 int app_kit_art_pick(App *a, int i);
 void app_kit_art_reread(App *a);   /* reads the bank on show again and picks the same picture */

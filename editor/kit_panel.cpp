@@ -4,6 +4,7 @@
 #include "app.h"
 #include "help_marker.h"
 #include "imgui.h"
+#include "step_nav.h"
 #include "ui_probe.h"
 
 #include <algorithm>
@@ -163,7 +164,40 @@ void pick_node(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImVec2 mo
     else a->kit_from = a->kit_to = best;
 }
 
-// the stage's road from its nodes, the terrain's outline and the scenery: read only, drag to move, wheel to zoom
+// the Scenery step's mouse in the plan: an object is picked by pressing on it and moves with a drag; a click elsewhere places one, when asked to.
+// 1 while an object is held, so that the drag does not move the view
+bool scenery_mouse(App *a, const KitPlan &p, const View &v, ImVec2 origin)
+{
+    static int held = -1;
+    static double off_x, off_z;   // from the pointer to the held object
+    const ImGuiIO &io = ImGui::GetIO();
+    double x, z;
+    view_to_world(&v, io.MousePos.x - origin.x, io.MousePos.y - origin.y, &x, &z);
+    if (ImGui::IsItemActivated()) {
+        held = -1;
+        double reach = 8.0 * 8.0;
+        for (int i = 0; i < p.marks; ++i) {
+            double sx, sy;
+            view_to_screen(&v, p.mark[i].x, p.mark[i].z, &sx, &sy);
+            const double dx = origin.x + sx - io.MousePos.x, dy = origin.y + sy - io.MousePos.y, d = dx * dx + dy * dy;
+            if (d <= reach) held = i, reach = d, off_x = p.mark[i].x - x, off_z = p.mark[i].z - z;
+        }
+        if (held >= 0) app_kit_scenery_select(a, held, 0);
+    }
+    const bool holding = held >= 0;
+    if (ImGui::IsItemDeactivated()) {
+        const bool click = io.MouseDragMaxDistanceSqr[0] < 16;
+        if (holding && !click) app_kit_scenery_move(a, held, x + off_x, z + off_z);
+        else if (!holding && click) {
+            if (a->kit_place) app_kit_scenery_add(a, x, z);
+            else a->kit_sel = -1;
+        }
+        held = -1;
+    }
+    return holding;
+}
+
+// the stage's road from its nodes, the terrain's outline and the scenery: drag to move, wheel to zoom
 void plan_view(App *a)
 {
     const int stages = kit_art_stages(a->dir);
@@ -181,7 +215,8 @@ void plan_view(App *a)
         ImGui::TextDisabled("The road of this stage cannot be shown: the status bar says why.");
         return;
     }
-    stretch_rows(a, *p);
+    const bool objects = std::strcmp(step_nav_active(a), "Scenery") == 0;
+    if (!objects) stretch_rows(a, *p);
     const ImVec2 size = ImGui::GetContentRegionAvail(), origin = ImGui::GetCursorScreenPos();
     if (size.x < 1 || size.y < 1) return;
     View &v = a->kit_view;
@@ -191,12 +226,13 @@ void plan_view(App *a)
     v.width = (int)size.x, v.height = (int)size.y;
     if (v.scale <= 0 || (resized && !a->kit_view_moved)) kit_plan_fit(p, &v, v.width, v.height);
     const ImGuiIO &io = ImGui::GetIO();
-    if (ImGui::IsItemActive() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
+    const bool holding = objects && scenery_mouse(a, *p, v, origin);
+    if (ImGui::IsItemActive() && !holding && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
         v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale, a->kit_view_moved = 1;
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
         a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
-    if (ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
+    if (!objects && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     ImDrawList *list = ImGui::GetWindowDrawList();
     const ImVec2 end(origin.x + size.x, origin.y + size.y);
     list->PushClipRect(origin, end, true);
@@ -212,7 +248,7 @@ void plan_view(App *a)
     plan_line(list, v, origin, p->right, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->centre, p->nodes, p->circuit != 0, PLAN_ROAD, 2);
     for (int i = 0; i < p->nodes; ++i) {   // the edited stretches, then the picked one over them
-        const bool picked = i >= a->kit_from && i <= a->kit_to;
+        const bool picked = !objects && i >= a->kit_from && i <= a->kit_to;
         if (!picked && !p->changed[i]) continue;
         double x0, y0, x1, y1;
         const int next = i + 1 < p->nodes ? i + 1 : (p->circuit ? 0 : i);
@@ -221,6 +257,14 @@ void plan_view(App *a)
         const ImVec2 from(origin.x + (float)x0, origin.y + (float)y0), to(origin.x + (float)x1, origin.y + (float)y1);
         list->AddLine(from, to, picked ? PLAN_PICKED : PLAN_EDITED, picked ? 5.0f : 3.0f);
         if (picked && a->kit_from == a->kit_to) list->AddCircle(from, 6, PLAN_PICKED, 0, 2);
+    }
+    if (objects && a->kit_sel >= 0 && a->kit_sel < p->marks) {
+        double x, y;
+        view_to_screen(&v, p->mark[a->kit_sel].x, p->mark[a->kit_sel].z, &x, &y);
+        const ImVec2 at(origin.x + (float)x, origin.y + (float)y);
+        list->AddCircle(at, 7, PLAN_PICKED, 0, 2);
+        ui_probe_rect("kit_mark", at.x - 8, at.y - 8, 16, 16);
+        if (holding && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) list->AddCircleFilled(io.MousePos, 4, PLAN_PICKED);
     }
     char text[96];
     std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.", p->nodes, p->marks);
@@ -239,17 +283,19 @@ void kit_panel(App *a)
             return;
         }
         const ModInfo &m = a->kit_info;
-        ImGui::Text("%s", m.name);
-        ImGui::Text("Id  %s", m.id);
-        ImGui::Text("Stem  %s", m.stem);
-        ImGui::Text("Made from  %s", base_name(m.traits_from));
-        ImGui::Text("Stages  %s", m.segments);
-        ImGui::SameLine();
-        help_marker("A whole copy of the track: every stage with its road, scenery, pictures, light and masks. They are files in the stage folders of the project; change them with your own "
-                    "programs, then Drive or Deliver > Zip.");
-        ImGui::TextDisabled("%s", a->dir);
-        ui_probe("kit_card");
-        ImGui::Separator();
+        if (std::strcmp(step_nav_active(a), "Scenery") != 0) {   // on the Scenery step the plan takes the window
+            ImGui::Text("%s", m.name);
+            ImGui::Text("Id  %s", m.id);
+            ImGui::Text("Stem  %s", m.stem);
+            ImGui::Text("Made from  %s", base_name(m.traits_from));
+            ImGui::Text("Stages  %s", m.segments);
+            ImGui::SameLine();
+            help_marker("A whole copy of the track: every stage with its road, scenery, pictures, light and masks. They are files in the stage folders of the project; change them with your own "
+                        "programs, then Drive or Deliver > Zip.");
+            ImGui::TextDisabled("%s", a->dir);
+            ui_probe("kit_card");
+            ImGui::Separator();
+        }
         plan_view(a);
     }
     ImGui::End();

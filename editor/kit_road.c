@@ -26,7 +26,7 @@ static void step_free(KitRoadStep *s)
 }
 
 /* a new step: what waited for Redo is gone, and the oldest goes when the list is full */
-static void remember(KitRoadHistory *h, KitRoadStep step)
+void kit_road_remember(KitRoadHistory *h, KitRoadStep step)
 {
     while (h->count > h->at) step_free(&h->step[--h->count]);
     if (h->count == KIT_ROAD_STEPS) {
@@ -84,7 +84,7 @@ int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int 
         step_free(&step);
         return 0;
     }
-    remember(history, step);
+    kit_road_remember(history, step);
     return 1;
 }
 
@@ -104,7 +104,7 @@ int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap)
     uint8_t *now = fsio_read_file(s->path, &size, &err);
     const int same = now != NULL && size == from_size && memcmp(now, from, size) == 0;
     free(now);
-    if (!same) { snprintf(why, cap, "the road's table was changed outside Studio: not overwritten"); return 0; }
+    if (!same) { snprintf(why, cap, "the table was changed outside Studio: not overwritten"); return 0; }
     if (!fsio_write_file(s->path, to, to_size, 1, &err)) { snprintf(why, cap, "%s", err.message); return 0; }
     history->at += redo ? 1 : -1;
     return 1;

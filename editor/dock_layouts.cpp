@@ -157,6 +157,7 @@ void kit_layout(ImGuiID dock)
     ImGuiID top = dock;
     const ImGuiID below = ImGui::DockBuilderSplitNode(top, ImGuiDir_Down, 0.28f, nullptr, &top);
     ImGui::DockBuilderDockWindow(PANEL_KIT, top);
+    ImGui::DockBuilderDockWindow(PANEL_SCENERY, top);
     ImGui::DockBuilderDockWindow(PANEL_KIT_ART, top);
     ImGui::DockBuilderDockWindow(PANEL_TRACK_MASKS, top);
     ImGui::DockBuilderDockWindow(PANEL_LIGHT, top);

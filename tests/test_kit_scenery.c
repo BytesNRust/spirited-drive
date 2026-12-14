@@ -145,8 +145,48 @@ static void refusals(void)
     CHECK(why[0] != '\0');
 }
 
+/* kind, turn and height of one object; each commit is a step of the road's history, taken back and made again byte for byte */
+static void set_and_undo(void)
+{
+    static KitScenery s;
+    static KitRoadHistory history;
+    char why[200] = "";
+    make_kit("kit_scenery_d", 1000);
+    size_t empty_size = 0, one_size = 0, now_size = 0;
+    uint8_t *empty = table("kit_scenery_d", &empty_size);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_d", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why), 0);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 1);
+    uint8_t *one = table("kit_scenery_d", &one_size);
+    CHECK_EQ_INT(kit_scenery_set(&s, 0, 1, 64, 2.5, why, sizeof why), 1);
+    KitSceneryItem it;
+    kit_scenery_item(&s, 0, &it);
+    CHECK_EQ_INT(it.descriptor, 1);
+    CHECK_EQ_INT(it.orientation, 64);
+    CHECK(fabs(it.height_m - 2.5) < 0.01 && fabs(it.x - 8.0) < 0.01);
+    CHECK_EQ_INT(kit_scenery_set(&s, 0, 9, 0, 0, why, sizeof why), 0);
+    CHECK(strstr(why, "descriptor") != NULL);
+    CHECK_EQ_INT(kit_scenery_set(&s, 0, 1, 0, 500, why, sizeof why), 0);
+    CHECK(strstr(why, "height") != NULL);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 1);
+    CHECK_EQ_INT(history.count, 2);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 1);   /* nothing changed: no step */
+    CHECK_EQ_INT(history.count, 2);
+    CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+    uint8_t *now = table("kit_scenery_d", &now_size);
+    CHECK(now != NULL && now_size == one_size && memcmp(now, one, now_size) == 0);
+    free(now);
+    CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+    now = table("kit_scenery_d", &now_size);
+    CHECK(now != NULL && now_size == empty_size && memcmp(now, empty, now_size) == 0);
+    free(now), free(one), free(empty);
+    kit_road_history_free(&history);
+    kit_scenery_close(&s);
+}
+
 int main(void)
 {
+    set_and_undo();
     edits_round_trip();
     refusals();
     return TEST_REPORT();
