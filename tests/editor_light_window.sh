@@ -349,6 +349,18 @@ for on in 1 0; do
         --steps ui-click:snow_track,ui-click:save > "$work/snow$on" 2>&1 || fail "the clicked Snow box: $(tail -3 "$work/snow$on")"
     [ "$(sed -n '/^time /q;/^snow /p' "$work/light_snow/track_light/AL1.txt")" = "snow $on" ] || fail "Save did not write snow $on: $(head -8 "$work/light_snow/track_light/AL1.txt")"
 done
+# Snow road textures (`snow_map`), under the Snow box: a row added, FROM and TO typed (a slot past 143 is kept at 143), Save writes the line before the first time; Remove and Save take it back
+snow_maps() { sed -n '/^time /q;/^snow_map /p' "$work/light_snow/track_light/AL1.txt"; }
+snow_flow() {
+    "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_snow" --ask light --window 1280x800 --frames 4 \
+        --steps "$1" > "$work/snowmap" 2>&1 || fail "the clicked snow textures flow $1: $(tail -3 "$work/snowmap")"
+}
+snow_flow ui-click:add_snow_map,ui-click:snowmap0_from,ui-text:3,key:Return,ui-click:snowmap0_to,ui-text:36,key:Return,ui-click:save
+[ "$(snow_maps)" = "snow_map 3 36" ] || fail "Save did not write the added snow_map line: $(head -8 "$work/light_snow/track_light/AL1.txt")"
+snow_flow ui-click:snowmap0_to,ui-text:900,key:Return,ui-click:save
+[ "$(snow_maps)" = "snow_map 3 143" ] || fail "a slot past 143 was not kept at 143: $(snow_maps)"
+snow_flow ui-click:snowmap0_remove,ui-click:save
+[ -z "$(snow_maps)" ] || fail "Remove left the snow_map line: $(snow_maps)"
 left fx_e
 fixture fx_kind
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \

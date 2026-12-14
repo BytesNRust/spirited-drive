@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { WORD = 48, MAX_WORDS = 20, K_TIME = LT_BAD + 1, K_TRACK, K_SNOW_MAP };   /* kinds the panel does not edit but the file model must know */
+enum { WORD = 48, MAX_WORDS = 20, K_TIME = LT_BAD + 1, K_TRACK };   /* kinds the panel does not edit but the file model must know */
 
 typedef struct { char w[MAX_WORDS][WORD]; int n; } Words;
 
@@ -189,6 +189,14 @@ static const char *p_snow(const Words *w, int *on)
 {
     if (w->n != 2 || (strcmp(w->w[1], "0") != 0 && strcmp(w->w[1], "1") != 0)) return "snow 0 or snow 1";
     if (on != NULL) *on = w->w[1][0] == '1';
+    return NULL;
+}
+
+static const char *p_snow_map(const Words *w, LightTrackSnowMap *out)
+{
+    LightTrackSnowMap v;
+    if (w->n != 3 || !number(w->w[1], &v.from) || !number(w->w[2], &v.to) || v.from >= LT_SNOW_SLOTS || v.to >= LT_SNOW_SLOTS) return "snow_map FROM TO (slots 0..143)";
+    if (out != NULL) *out = v;
     return NULL;
 }
 
@@ -456,9 +464,8 @@ static int classify(LightTrack *f)
                 why = p_snow(&w, NULL);
                 if (why == NULL) ln->kind = LT_SNOW;
             } else if (strcmp(key, "snow_map") == 0) {
-                unsigned a, b;
-                if (w.n != 3 || !number(w.w[1], &a) || !number(w.w[2], &b) || a >= LT_SNOW_SLOTS || b >= LT_SNOW_SLOTS) why = "snow_map FROM TO (slots 0..143)";
-                else ln->kind = K_SNOW_MAP;
+                why = p_snow_map(&w, NULL);
+                if (why == NULL) ln->kind = LT_SNOW_MAP;
             } else {
                 why = "only facts (tunnel, snow, snow_map) before the first time";
             }
@@ -650,6 +657,12 @@ int light_track_get_snow(const LightTrack *f, int *on)
 {
     Words w;
     return words_of(f, LT_TIME_FACTS, LT_SNOW, 0, &w) && p_snow(&w, on) == NULL;
+}
+
+int light_track_get_snow_map(const LightTrack *f, int i, LightTrackSnowMap *out)
+{
+    Words w;
+    return words_of(f, LT_TIME_FACTS, LT_SNOW_MAP, i, &w) && p_snow_map(&w, out) == NULL;
 }
 
 int light_track_get_sun(const LightTrack *f, int time, LightTrackSun *out)
@@ -855,6 +868,14 @@ int light_track_set_snow(LightTrack *f, int on, char *why, size_t cap)
     char body[16];
     snprintf(body, sizeof body, "snow %d", on != 0);
     return change(f, LT_TIME_FACTS, LT_SNOW, light_track_count(f, LT_TIME_FACTS, LT_SNOW) > 0 ? 0 : -1, body, why, cap);
+}
+
+int light_track_set_snow_map(LightTrack *f, int i, const LightTrackSnowMap *v, char *why, size_t cap)
+{
+    if (v->from >= LT_SNOW_SLOTS || v->to >= LT_SNOW_SLOTS) return fail(why, cap, "a texture slot is 0..143");
+    char body[32];
+    snprintf(body, sizeof body, "snow_map %u %u", v->from, v->to);
+    return change(f, LT_TIME_FACTS, LT_SNOW_MAP, i, body, why, cap);
 }
 
 static void put_real(char *body, size_t cap, double v, int has)

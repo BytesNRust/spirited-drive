@@ -603,6 +603,31 @@ static void walls_word(void)
     }
 }
 
+/* `snow_map FROM TO`: a fact like the others, read, set in place, added before the first time and removed; the other lines stay as they were */
+static void snow_maps(void)
+{
+    LightTrack f;
+    char why[LT_WHY];
+    CHECK(parse(CY1, NODES, &f));
+    LightTrackSnowMap m = { 9, 9 };
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_FACTS, LT_SNOW_MAP), 1);
+    CHECK(light_track_get_snow_map(&f, 0, &m) && m.from == 3 && m.to == 36);
+    m.to = 37;
+    CHECK(light_track_set_snow_map(&f, 0, &m, why, sizeof why));
+    m.from = 4, m.to = 38;
+    CHECK(light_track_set_snow_map(&f, -1, &m, why, sizeof why));
+    char *t = text_of(&f);
+    CHECK(strstr(t, "snow_map 3 37\nsnow_map 4 38\n\ntime A\n") != NULL);
+    free(t);
+    m.to = LT_SNOW_SLOTS;   /* past the last slot: refused, the file as it was */
+    CHECK(!light_track_set_snow_map(&f, 1, &m, why, sizeof why));
+    CHECK(light_track_get_snow_map(&f, 1, &m) && m.to == 38);
+    CHECK(light_track_remove(&f, LT_TIME_FACTS, LT_SNOW_MAP, 0, why, sizeof why));
+    CHECK(light_track_count(&f, LT_TIME_FACTS, LT_SNOW_MAP) == 1 && light_track_get_snow_map(&f, 0, &m) && m.from == 4);
+    CHECK(!light_track_get_snow_map(&f, 1, &m));
+    light_track_free(&f);
+}
+
 int main(int argc, char **argv)
 {
     sun_auto();
@@ -619,6 +644,7 @@ int main(int argc, char **argv)
     odd_files();
     long_comment();
     walls_word();
+    snow_maps();
 #ifndef _WIN32
     if (argc > 1) folder(argv[1]);
 #else

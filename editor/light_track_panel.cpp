@@ -290,6 +290,42 @@ void value_cells(App *a, const int look[LT_TIMES], bool nodes, unsigned from, un
     }
 }
 
+// The `snow_map` lines: in the snow a road texture slot is drawn as another. A row each, Remove first (reachable in a narrow panel).
+void snow_map_rows(App *a)
+{
+    LightTrack &f = file_of(a);
+    char why[LT_WHY], probe[32];
+    LightTrackSnowMap m;
+    for (int i = 0; light_track_get_snow_map(&f, i, &m); i++) {
+        ImGui::PushID(i);
+        const bool gone = ImGui::Button("Remove##snowmap");
+        snprintf(probe, sizeof probe, "snowmap%d_remove", i);
+        ui_probe(probe);
+        ImGui::SameLine();
+        bool typed = node_box("##snowmap_from", &m.from, 60.0f);
+        snprintf(probe, sizeof probe, "snowmap%d_from", i);
+        ui_probe(probe);
+        ImGui::SameLine();
+        ImGui::TextUnformatted("drawn as");
+        ImGui::SameLine();
+        typed = node_box("##snowmap_to", &m.to, 60.0f) || typed;
+        snprintf(probe, sizeof probe, "snowmap%d_to", i);
+        ui_probe(probe);
+        ImGui::PopID();
+        if (gone) {
+            if (light_track_remove(&f, LT_TIME_FACTS, LT_SNOW_MAP, i, why, sizeof why)) app_light_touch(a);
+            else refused(a, why);
+            return;   // the rows moved up: draw them next frame
+        }
+        if (typed) {
+            if (m.from >= LT_SNOW_SLOTS) m.from = LT_SNOW_SLOTS - 1;
+            if (m.to >= LT_SNOW_SLOTS) m.to = LT_SNOW_SLOTS - 1;
+            if (light_track_set_snow_map(&f, i, &m, why, sizeof why)) app_light_touch(a);
+            else refused(a, why);
+        }
+    }
+}
+
 void tunnel_rows(App *a)
 {
     LightTrack &f = file_of(a);
@@ -415,7 +451,17 @@ void tunnel_rows(App *a)
     }
     ImGui::SameLine();
     help_marker("A snow track can be raced on snow: a white, slippery road in bad weather. Tunnels and this box change how the track drives: on an added track, "
-                "a change to them starts its records anew (the old ones are kept).");
+                "a change to them starts its records anew (the old ones are kept). Add snow texture: in the snow, the road texture slot on the left of a row "
+                "is drawn with the pictures of the slot on the right (slots 0..143: segment type times 3, plus 0, 1 or 2 for its textures A, B, C).");
+    ImGui::SameLine();
+    const bool add = ImGui::Button("Add snow texture");
+    ui_probe("add_snow_map");
+    if (add) {
+        const LightTrackSnowMap none = { 0, 0 };
+        if (light_track_set_snow_map(&f, -1, &none, why, sizeof why)) app_light_touch(a);
+        else refused(a, why);
+    }
+    snow_map_rows(a);
 }
 
 // drops the i-th line of a kind at the time shown; a refusal shows its reason
