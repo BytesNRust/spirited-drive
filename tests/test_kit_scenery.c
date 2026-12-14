@@ -184,8 +184,43 @@ static void set_and_undo(void)
     kit_scenery_close(&s);
 }
 
+/* the table changed by another program while the step is open: nothing is written over it and no step is kept; a fresh read carries on from it */
+static void outside_change(void)
+{
+    static KitScenery s;
+    static KitRoadHistory history;
+    char why[200] = "", path[512];
+    make_kit("kit_scenery_e", 1000);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_e", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why), 0);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 60.0, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 1);   /* its own saves are not outside changes */
+
+    size_t size = 0, now_size = 0;
+    uint8_t *mine = table("kit_scenery_e", &size);
+    ExchangeError err = { { 0 } };
+    snprintf(path, sizeof path, "kit_scenery_e/stage1/road/scenery.tsv");
+    CHECK(fsio_write_file(path, mine, size - 1, 1, &err));   /* theirs: the file without its last byte */
+    CHECK_EQ_INT(kit_scenery_remove(&s, 0), 1);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 0);
+    CHECK(strstr(why, "outside") != NULL);
+    CHECK_EQ_INT(history.count, 2);
+    uint8_t *now = table("kit_scenery_e", &now_size);
+    CHECK(now != NULL && now_size == size - 1 && memcmp(now, mine, now_size) == 0);
+    free(now), free(mine);
+
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_e", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(s.count, 2);
+    CHECK_EQ_INT(kit_scenery_remove(&s, 0), 1);
+    CHECK_EQ_INT(kit_scenery_commit(&s, &history, why, sizeof why), 1);
+    kit_scenery_close(&s);
+    kit_road_history_free(&history);
+}
+
 int main(void)
 {
+    outside_change();
     set_and_undo();
     edits_round_trip();
     refusals();
