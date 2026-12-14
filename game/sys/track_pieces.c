@@ -6,6 +6,7 @@
 #include "formats/showcase_tint.h"
 #include "formats/track_piece.h"
 #include "formats/validate.h"
+#include "game/sys/data_path.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/piece_print.h"
 #include "game/sys/port_log.h"
@@ -30,6 +31,7 @@ static void take_file(FileSet *set, const char *dir, const char *rel)
             name[i] = (char)(c == 0 ? rel[i] : c == 1 ? toupper((unsigned char)rel[i]) : tolower((unsigned char)rel[i]));
         name[i] = '\0';
         snprintf(path, sizeof path, "%s/%s", dir, name);
+        if (!data_path_exists(path)) continue;   /* a spelling that is not there, or an optional file (the light's): no "cannot read" line */
         size_t size = 0;
         uint8_t *data = platform_read_file(path, &size);
         if (data == NULL) continue;

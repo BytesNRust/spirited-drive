@@ -2,6 +2,7 @@
  * whose files pass track_piece_check is a track, in Restomod only; one that does not is refused with one log line, and a folder of another type,
  * or with no mod.ini, is passed over. A reload keeps the numbers of the tracks that stay; track_pieces_follow loads again only when the mods in
  * effect changed (mod_set_generation). The pieces are copies of the CD's City 1 and 2 (skipped without the CD, as test_car_pieces). */
+#include "game/sys/port_log.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/track_pieces.h"
@@ -105,6 +106,23 @@ static void test_one_piece(void)
     CHECK(u != NULL && u->tinted && u->tint[0] == 0x33 && u->tint[1] == 0x66 && u->tint[2] == 0x99);
     CHECK(piece("c", "bad-tint", "BADTINT", 1, "showcase_tint=blue\n", -1, b));
     CHECK_EQ_INT(load1(b, 1), 0);   /* a tint that is not #RRGGBB: the piece is passed over */
+    track_registry_clear();
+}
+
+static int unread;
+static void count_unread(const char *line) { unread += strstr(line, "cannot read") != NULL; }
+
+/* the light file is a piece's to have or not: looking for it says nothing */
+static void test_no_light_file_is_quiet(void)
+{
+    char d[400];
+    CHECK(piece("quiet", "quiet", "QUIET", 2, "", -1, d));
+    track_registry_clear();
+    unread = 0;
+    port_log_tap(count_unread);
+    CHECK_EQ_INT(load1(d, 1), 1);
+    port_log_tap(NULL);
+    CHECK_EQ_INT(unread, 0);
     track_registry_clear();
 }
 
@@ -277,6 +295,7 @@ int main(void)
     setenv("TNFS_PREF_DIR", pref, 1);
     test_one_piece();
     test_refused_and_passed_over();
+    test_no_light_file_is_quiet();
     test_numbers_stay_across_reloads();
     test_the_fingerprint();
     test_a_circuits_rally_road();
