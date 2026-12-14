@@ -66,6 +66,7 @@ static void test_the_facts_and_a_time(void)
     CHECK_EQ_INT(bad, 0);
     CHECK(f.light.tunnel != NULL && f.light.tunnel[1064] == 1 && f.light.tunnel[1171] == 1 && f.light.tunnel[1063] == 0 && f.light.tunnel[1172] == 0);
     CHECK(f.light.tunnel[1] == 0);   /* a hall is not a tunnel flag: it is a lit zone of every time */
+    CHECK(f.light.hall != NULL && f.light.hall[1] == 1 && f.light.hall[62] == 1 && f.light.hall[63] == 0 && f.light.hall[1064] == 0);   /* and a roof, which the wet grip takes */
     CHECK_EQ_INT(f.light.snow, 1);
     CHECK_EQ_INT(f.light.snow_map[3], 5);
     CHECK(f.light.from_places);

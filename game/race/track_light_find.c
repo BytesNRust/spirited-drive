@@ -63,6 +63,8 @@ int track_light_track_places(const char *track, uint32_t nodes, TrackNodeLight *
     if (out == NULL || !track_light_track_load(track, 'B', nodes, &file, path, sizeof path)) return 0;   /* the facts are the same at every time: any block's read has them */
     free(out->tunnel);
     out->tunnel = file.light.tunnel, file.light.tunnel = NULL;
+    free(out->hall);
+    out->hall = file.light.hall, file.light.hall = NULL;
     out->snow = file.light.snow;
     memcpy(out->snow_map, file.light.snow_map, sizeof out->snow_map);
     out->from_places = 1;

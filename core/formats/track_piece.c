@@ -196,7 +196,7 @@ void track_piece_paths(const char *stem, int stage, char paths[TRACK_PIECE_FILES
 void track_piece_light_path(const char *stem, int stage, char path[TRACK_PIECE_PATH]) { snprintf(path, TRACK_PIECE_PATH, "track_light/%s%d.txt", stem, stage); }
 
 /* the lines of a stage's light file that change the grip (mod_track_light_changes_race): one record each of a tag, the kind and the two numbers,
- * low byte first. A `lit` hall, `snow 0`, a tunnel's gradient and the looks change nothing, so they are no record. */
+ * low byte first. A `lit` hall is a kind of its own: it is roofed but leaves the road's cover. `snow 0`, a tunnel's gradient and the looks change nothing, so they are no record. */
 static void feed_light_facts(const SetFile *f, TrackPieceFeed *feed, void *ctx)
 {
     for (size_t i = 0; f != NULL && i < f->size; i++) {
@@ -210,7 +210,7 @@ static void feed_light_facts(const SetFile *f, TrackPieceFeed *feed, void *ctx)
         unsigned a = 0, b = 0;
         const int got = sscanf(line, " %11s %u %u %7s", key, &a, &b, extra);
         uint8_t kind = 0;
-        if (got >= 3 && strcmp(key, "tunnel") == 0 && strcmp(extra, "lit") != 0) kind = 1;
+        if (got >= 3 && strcmp(key, "tunnel") == 0) kind = strcmp(extra, "lit") == 0 ? 4 : 1;
         else if (got == 2 && strcmp(key, "snow") == 0 && a == 1) kind = 2;
         else if (got == 3 && strcmp(key, "snow_map") == 0) kind = 3;
         if (kind == 0) continue;

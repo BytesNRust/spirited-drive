@@ -373,6 +373,11 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
     if (!header) { line_no = 0; goto bad; }
     if (!track_light_tweaks_finish(&file.tweaks, &line_no)) goto bad;
     if (tunnel_facts) file.light.tunnel = places.tunnel, places.tunnel = NULL;   /* a track with no tunnel has none: the rows decide, as with no places file's `present tunnel` */
+    if (hall_count > 0) {   /* the halls are roofed: the wet grip takes them from here, the light from the zones */
+        file.light.hall = calloc(nodes, 1);
+        if (file.light.hall == NULL) goto bad;
+        for (int h = 0; h < hall_count; h++) memset(file.light.hall + halls[h][0], 1, (size_t)(halls[h][1] - halls[h][0] + 1));
+    }
     file.light.snow = places.snow;
     memcpy(file.light.snow_map, places.snow_map, sizeof file.light.snow_map);
     file.light.from_places = 1;

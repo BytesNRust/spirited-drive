@@ -134,6 +134,42 @@ static void test_places_without_tunnel_lines(void)
     free(without);
 }
 
+/* a lit hall has a roof as a tunnel has: dry, over the road's own cover when the file has no plain `tunnel` line and over the file's tunnels when it has */
+static void test_halls_are_roofed(void)
+{
+    uint8_t property[NODES];
+    ring_property(property);
+    TrackNodeLight places = { 0 };
+    places.nodes = NODES;
+    places.from_places = 1;
+    places.hall = calloc(NODES, 1);
+    CHECK(places.hall != NULL);
+    if (places.hall == NULL) return;
+    memset(places.hall + 200, 1, 20);
+    uint8_t *open = wet_zones_make(&places, property, NODES, 1);
+    CHECK(open != NULL);
+    if (open != NULL) {
+        CHECK_EQ_INT(open[210], 0);
+        CHECK_EQ_INT(open[(TUNNEL_FROM + TUNNEL_TO) / 2], 0);   /* the road's tunnel stays */
+        CHECK_EQ_INT(open[60], 16);
+    }
+    free(open);
+    places.tunnel = calloc(NODES, 1);
+    CHECK(places.tunnel != NULL);
+    if (places.tunnel != NULL) {
+        memset(places.tunnel + 30, 1, 11);
+        open = wet_zones_make(&places, property, NODES, 1);
+        CHECK(open != NULL);
+        if (open != NULL) {
+            CHECK_EQ_INT(open[210], 0);
+            CHECK_EQ_INT(open[35], 0);
+            CHECK_EQ_INT(open[(TUNNEL_FROM + TUNNEL_TO) / 2], 16);
+        }
+        free(open);
+    }
+    track_node_light_free(&places);
+}
+
 static void test_short_run_is_not_a_tunnel(void)
 {
     uint8_t property[NODES] = { 0 };
@@ -205,6 +241,7 @@ int main(void)
     test_places_decide();
     test_galleries_and_places();
     test_places_without_tunnel_lines();
+    test_halls_are_roofed();
     test_short_run_is_not_a_tunnel();
     test_no_data();
     test_wet_grip_blend();

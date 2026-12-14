@@ -12,7 +12,7 @@ uint8_t *wet_zones_make(const TrackNodeLight *places, const uint8_t *property, u
     } else {
         light_synth_rain_cover(property, count, ring, cover);   /* else the road's own roofed runs, tunnels and galleries */
         light_synth_tunnels(property, count, ring, closed);
-        for (uint32_t i = 0; i < count; i++) closed[i] = (uint8_t)(closed[i] == LIGHT_SYNTH_FLAG_TUNNEL || cover[i] != 0);
+        for (uint32_t i = 0; i < count; i++) closed[i] = (uint8_t)(closed[i] == LIGHT_SYNTH_FLAG_TUNNEL || cover[i] != 0 || track_node_light_weather_closed(places, i) != 0);   /* and the file's halls */
     }
     weather_open_nodes(closed, count, open);
     free(closed);
