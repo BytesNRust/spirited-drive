@@ -1,4 +1,5 @@
 #include "formats/road_reshape.h"
+#include "formats/track_gen.h"
 #include "formats/tri.h"
 
 #include <math.h>
@@ -30,9 +31,21 @@ static void put_i16(uint8_t *p, int v)
 static int32_t get_i32(const uint8_t *p) { return (int32_t)(p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24); }
 static void put_i32(uint8_t *p, int32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)((uint32_t)v >> (8 * i)); }
 
+/* "<node>\t<nodes>" of a cut or an insert line, added to the list's splices; 0 when it does not read or there is no room */
+static int parse_splice(const char *rest, int cut, RoadReshapeList *list)
+{
+    int at = 0, nodes = 0, used = 0;
+    if (list->splice_count == ROAD_SPLICE_MAX || sscanf(rest, "%d\t%d%n", &at, &nodes, &used) != 2 || rest[used] != '\0' || at < 0 || nodes <= 0 ||
+        nodes > TRI_NODE_CAPACITY)
+        return 0;
+    list->splice[list->splice_count++] = (RoadSplice){ at, cut ? -nodes : nodes };
+    return 1;
+}
+
 int road_reshape_parse(const char *text, size_t len, RoadReshapeList *list, ExchangeError *err)
 {
     list->count = 0;
+    list->splice_count = 0;
     int headed = 0, line = 0;
     for (size_t at = 0; at < len;) {
         ++line;
@@ -49,6 +62,14 @@ int road_reshape_parse(const char *text, size_t len, RoadReshapeList *list, Exch
         if (!headed) {
             if (strcmp(one, HEADER) != 0) { exchange_fail(err, "%s line %d: the columns are first, at, last, dx, dz", KIT_RESHAPE_FILE, line); return 0; }
             headed = 1;
+            continue;
+        }
+        const int cut = strncmp(one, "cut\t", 4) == 0;
+        if (cut || strncmp(one, "insert\t", 7) == 0) {
+            if (!parse_splice(one + (cut ? 4 : 7), cut, list)) {
+                exchange_fail(err, "%s line %d: %s, a node and a number of nodes, %d at most", KIT_RESHAPE_FILE, line, cut ? "cut" : "insert", ROAD_SPLICE_MAX);
+                return 0;
+            }
             continue;
         }
         if (list->count == ROAD_RESHAPE_MAX) { exchange_fail(err, "%s line %d: %d edits at most", KIT_RESHAPE_FILE, line, ROAD_RESHAPE_MAX); return 0; }
@@ -69,9 +90,14 @@ size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap)
     size_t at = 0;
     for (int i = 0; used >= 0 && (size_t)used < cap - at; ++i) {
         at += (size_t)used;
-        if (i == list->count) return at;
-        const RoadReshape *e = &list->edit[i];
-        used = snprintf(out + at, cap - at, "%d\t%d\t%d\t%.9g\t%.9g\n", e->first, e->at, e->last, e->dx, e->dz);
+        if (i == list->count + list->splice_count) return at;
+        if (i < list->count) {
+            const RoadReshape *e = &list->edit[i];
+            used = snprintf(out + at, cap - at, "%d\t%d\t%d\t%.9g\t%.9g\n", e->first, e->at, e->last, e->dx, e->dz);
+        } else {
+            const RoadSplice *c = &list->splice[i - list->count];
+            used = snprintf(out + at, cap - at, "%s\t%d\t%d\n", c->nodes < 0 ? "cut" : "insert", c->at, abs(c->nodes));
+        }
     }
     return 0;
 }
@@ -85,8 +111,13 @@ double road_reshape_weight(const RoadReshape *edit, int node)
 
 int road_reshape_built_index(const RoadReshapeList *list, int node)
 {
-    (void)list;
-    return node;
+    int by = 0;
+    for (int i = 0; i < list->splice_count; ++i) {
+        const RoadSplice *c = &list->splice[i];
+        if (c->nodes < 0 && node >= c->at && node < c->at - c->nodes) return -1;
+        if (node >= c->at) by += c->nodes;
+    }
+    return node + by;
 }
 
 /* A node before and after: its place in metres, its heading in 14-bit units. */
@@ -349,4 +380,258 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
     free(made);
     free(n);
     return ok;
+}
+
+/* A rigid move of the road: turned by `turn` (14-bit) about the world's origin, then shifted (16.16 units). */
+typedef struct {
+    int turn;
+    double x, y, z;
+} Move;
+
+static void turned_about(int turn, double *x, double *z)
+{
+    const double c = cos(radians(turn)), s = sin(radians(turn)), vx = *x, vz = *z;
+    *x = vx * c + vz * s;
+    *z = vz * c - vx * s;
+}
+
+/* the move that takes node `from` onto node `to`'s place and heading */
+static Move onto(const uint8_t *tri, int from, int to)
+{
+    const uint8_t *a = tri + TRI_NODES_OFFSET + (size_t)from * TRI_NODE_SIZE, *b = tri + TRI_NODES_OFFSET + (size_t)to * TRI_NODE_SIZE;
+    const int turn = wrapped(get_i16(b + 0x18) - get_i16(a + 0x18));
+    double x = get_i32(a + 8), z = get_i32(a + 16);
+    turned_about(turn, &x, &z);
+    return (Move){ turn, get_i32(b + 8) - x, (double)get_i32(b + 12) - get_i32(a + 12), get_i32(b + 16) - z };
+}
+
+/* `outer` after `inner` */
+static Move composed(Move outer, Move inner)
+{
+    double x = inner.x, z = inner.z;
+    turned_about(outer.turn, &x, &z);
+    return (Move){ wrapped(outer.turn + inner.turn), x + outer.x, inner.y + outer.y, z + outer.z };
+}
+
+/* the spliced road being written: its nodes, speeds and terrain, from the input's */
+typedef struct {
+    const uint8_t *tri, *terrain_in;
+    uint8_t *header, *terrain;
+    int count;   /* the input's nodes, and its closing node */
+} Splicing;
+
+/* the input's node `i`, moved, as node `j`: with the node that starts a segment go the segment's chunk and speeds, each row turned with its node */
+static void put_node(const Splicing *s, int i, int j, Move move)
+{
+    uint8_t *node = s->header + TRI_NODES_OFFSET + (size_t)j * TRI_NODE_SIZE;
+    memcpy(node, s->tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE, TRI_NODE_SIZE);
+    double x = get_i32(node + 8), z = get_i32(node + 16);
+    turned_about(move.turn, &x, &z);
+    put_i32(node + 8, (int32_t)llround(x + move.x));
+    put_i32(node + 12, (int32_t)llround(get_i32(node + 12) + move.y));
+    put_i32(node + 16, (int32_t)llround(z + move.z));
+    if (move.turn != 0) {
+        put_i16(node + 0x18, (get_i16(node + 0x18) + move.turn) & (ANGLE_TURN - 1));
+        rotate(node + 0x1c, node + 0x20, move.turn);
+    }
+    if (i == s->count) return;
+    uint8_t *chunk = s->terrain + (size_t)(j / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE;
+    if (j % TRI_NODES_PER_SEGMENT == 0) {
+        memcpy(chunk, s->terrain_in + (size_t)(i / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE, TRI_SEGMENT_SIZE);
+        memcpy(s->header + TRI_SPEEDS_OFFSET + 3 * (size_t)(j / TRI_NODES_PER_SEGMENT), s->tri + TRI_SPEEDS_OFFSET + 3 * (size_t)(i / TRI_NODES_PER_SEGMENT), 3);
+    }
+    uint8_t *row = chunk + ROW_BASE + ROW_SIZE * (j % TRI_NODES_PER_SEGMENT);
+    for (int p = 0; p < ROW_POINTS && move.turn != 0; ++p) rotate(row + 6 * p, row + 6 * p + 4, move.turn);
+}
+
+/* 1 when every splice is whole segments within the road, none over another, and the road left keeps a track's length */
+static int splices_ok(const RoadReshapeList *list, int count, ExchangeError *err)
+{
+    int nodes = count;
+    for (int i = 0; i < list->splice_count; ++i) {
+        const RoadSplice *c = &list->splice[i];
+        const int n = abs(c->nodes), low = c->nodes < 0 ? c->at : c->at - n;
+        if (n == 0 || n % TRI_NODES_PER_SEGMENT != 0 || c->at % TRI_NODES_PER_SEGMENT != 0)
+            return exchange_fail(err, "reshape.tsv: node %d, %d nodes: cuts and inserts are whole segments, multiples of 4", c->at, n), 0;
+        if (c->nodes < 0 && c->at < TRI_NODES_PER_SEGMENT) return exchange_fail(err, "reshape.tsv: the first segment cannot be cut"), 0;
+        if (c->at > count || (c->nodes < 0 && c->at + n > count)) return exchange_fail(err, "reshape.tsv: node %d: the road ends at node %d", c->at, count), 0;
+        if (low < 0) return exchange_fail(err, "reshape.tsv: there are no %d nodes to repeat before node %d", n, c->at), 0;
+        for (int e = 0; e < i; ++e) {
+            const RoadSplice *o = &list->splice[e];
+            const int other = o->nodes < 0 ? o->at : o->at - o->nodes;
+            if (low < other + abs(o->nodes) && other < low + n) return exchange_fail(err, "reshape.tsv: the stretches at nodes %d and %d overlap", o->at, c->at), 0;
+        }
+        nodes += c->nodes;
+    }
+    const int segments = nodes / TRI_NODES_PER_SEGMENT;
+    if (segments < TRACK_GEN_MIN_SEGMENTS || segments > TRACK_GEN_MAX_SEGMENTS)
+        return exchange_fail(err, "reshape.tsv: the road would have %d segments (%d to %d)", segments, TRACK_GEN_MIN_SEGMENTS, TRACK_GEN_MAX_SEGMENTS), 0;
+    return 1;
+}
+
+/* the nodes of the spliced road in order; moved_to[i] and turned[i] say where the input's node i went (-1: cut). The new road's node count. */
+static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, int *turned)
+{
+    Move move = { 0, 0, 0, 0 };
+    int j = 0;
+    for (int i = 0; i <= s->count; ++i) {
+        for (int e = 0; e < list->splice_count; ++e) {   /* a copy goes in before a cut at the same node */
+            const RoadSplice *c = &list->splice[e];
+            if (c->at != i || c->nodes < 0) continue;
+            move = composed(move, onto(s->tri, i - c->nodes, i));
+            for (int from = i - c->nodes; from < i; ++from) put_node(s, from, j++, move);
+        }
+        int cut = 0;
+        for (int e = 0; e < list->splice_count; ++e)
+            if (list->splice[e].at == i && list->splice[e].nodes < 0) cut = -list->splice[e].nodes;
+        if (cut > 0) {
+            move = composed(move, onto(s->tri, i + cut, i));
+            for (int gone = i; gone < i + cut; ++gone) moved_to[gone] = -1;
+            i += cut - 1;
+            continue;
+        }
+        moved_to[i] = j;
+        turned[i] = move.turn;
+        put_node(s, i, j++, move);
+    }
+    return j - 1;
+}
+
+/* the scenery records (TRI_SCENERY_MAX of them in `out`, a copy of the input's) of the nodes that stay, at their new index, the -1 after them */
+static void splice_scenery(uint8_t *out, uint32_t records, int count, const int *moved_to, const int *turned)
+{
+    size_t kept = 0;
+    for (uint32_t i = 0; i < records; ++i) {
+        uint8_t r[TRI_SCENERY_SIZE];
+        memcpy(r, out + (size_t)i * TRI_SCENERY_SIZE, sizeof r);
+        const int32_t node = get_i32(r);
+        if (node >= 0 && node <= count) {
+            if (moved_to[node] < 0) continue;
+            put_i32(r, moved_to[node]);
+            if (turned[node] != 0) rotate(r + 10, r + 14, turned[node]);
+        }
+        memcpy(out + kept++ * TRI_SCENERY_SIZE, r, sizeof r);
+    }
+    if (kept < TRI_SCENERY_MAX) memset(out + kept * TRI_SCENERY_SIZE, 0xff, 4);
+}
+
+int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *list, uint8_t **out, size_t *out_size, ExchangeError *err)
+{
+    *out = NULL;
+    *out_size = 0;
+    if (list->splice_count == 0) {
+        if ((*out = malloc(size)) == NULL) return exchange_fail(err, "out of memory"), 0;
+        memcpy(*out, tri, size);
+        *out_size = size;
+        return 1;
+    }
+    Tri t;
+    TriParts parts;
+    if (tri_open(&t, tri, size) != TRI_OK || tri_parts(&t, &parts) != TRI_OK) return exchange_fail(err, "reshape.tsv: the road is not a TRI"), 0;
+    if (tri_is_circuit(&t)) return exchange_fail(err, "reshape.tsv: a circuit's road cannot be cut or lengthened (its ring is a power of two segments)"), 0;
+    const int count = (int)t.node_count;
+    if (!splices_ok(list, count, err)) return 0;
+
+    enum { SCENERY_BYTES = TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
+    uint8_t *header = malloc(TRI_HEADER_SIZE), *scenery = malloc(SCENERY_BYTES);
+    uint8_t *terrain = malloc((size_t)TRI_SEGMENT_CAPACITY * TRI_SEGMENT_SIZE);
+    int *moved_to = malloc(2 * ((size_t)count + 1) * sizeof *moved_to);
+    int ok = header != NULL && scenery != NULL && terrain != NULL && moved_to != NULL;
+    if (ok) {
+        int *turned = moved_to + count + 1;
+        memcpy(header, parts.header, TRI_HEADER_SIZE);
+        memset(header + TRI_NODES_OFFSET, 0, (size_t)TRI_NODE_CAPACITY * TRI_NODE_SIZE);
+        memset(header + TRI_SPEEDS_OFFSET, 0, 3 * TRI_SEGMENT_CAPACITY);
+        const Splicing s = { tri, parts.terrain, header, terrain, count };
+        const int nodes = walk(&s, list, moved_to, turned);
+        memcpy(scenery, parts.scenery, SCENERY_BYTES);
+        splice_scenery(scenery, t.scenery_count, count, moved_to, turned);
+        parts.header = header;
+        parts.scenery = scenery;
+        parts.terrain = terrain;
+        parts.segment_count = (uint32_t)(nodes / TRI_NODES_PER_SEGMENT);
+        const size_t cap = tri_write_size(&parts);
+        *out = malloc(cap);
+        ok = *out != NULL && tri_write(&parts, *out, cap, out_size) == TRI_OK;
+    }
+    if (!ok) {
+        free(*out);
+        *out = NULL;
+        exchange_fail(err, "reshape.tsv: cannot write the road");
+    }
+    free(header), free(scenery), free(terrain), free(moved_to);
+    return ok;
+}
+
+/* the next word of [*at, end): its start and, in *stop, its end; end when the line has no more */
+static const char *word_at(const char **at, const char *end, const char **stop)
+{
+    const char *p = *at;
+    while (p < end && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
+    const char *q = p;
+    while (q < end && *q != ' ' && *q != '\t' && *q != '\r') ++q;
+    *at = *stop = q;
+    return p;
+}
+
+/* 1 for a node number: digits, fewer than the six of a colour */
+static int node_word(const char *word, const char *stop, int *node)
+{
+    if (word == stop || stop - word > 5) return 0;
+    *node = 0;
+    for (const char *p = word; p < stop; ++p) {
+        if (*p < '0' || *p > '9') return 0;
+        *node = 10 * *node + (*p - '0');
+    }
+    return 1;
+}
+
+static int is_word(const char *word, const char *stop, const char *name)
+{
+    return (size_t)(stop - word) == strlen(name) && memcmp(word, name, strlen(name)) == 0;
+}
+
+/* One line [line, end) of a light or places file into `out` (`cap` bytes), its nodes moved; the bytes written, 0 for a line that goes */
+static size_t remap_line(const RoadReshapeList *list, const char *line, const char *end, char *out, size_t cap)
+{
+    static const char *const ranged[] = { "tunnel", "canyon", "car_dim", "brightness", "tone", "rows", "tunnel_look" };
+    const char *at = line, *stop, *key = word_at(&at, end, &stop), *key_end = stop;
+    const char *first = word_at(&at, end, &stop), *first_end = stop;
+    const char *second = word_at(&at, end, &stop), *second_end = stop;
+    int a = 0, b = 0, range = 0;
+    for (size_t i = 0; i < sizeof ranged / sizeof ranged[0]; ++i)
+        if (is_word(key, key_end, ranged[i])) range = node_word(first, first_end, &a) && node_word(second, second_end, &b) && a <= b;
+    if (is_word(key, key_end, "lamp") && node_word(first, first_end, &a)) {
+        const int node = road_reshape_built_index(list, a);
+        if (node < 0) return 0;
+        return (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(first - line), line, node, (int)(end - first_end), first_end);
+    }
+    if (!range) {
+        memcpy(out, line, (size_t)(end - line));
+        return (size_t)(end - line);
+    }
+    while (a <= b && road_reshape_built_index(list, a) < 0) ++a;
+    while (b >= a && road_reshape_built_index(list, b) < 0) --b;
+    if (a > b) return 0;
+    return (size_t)snprintf(out, cap, "%.*s%d%.*s%d%.*s", (int)(first - line), line, road_reshape_built_index(list, a), (int)(second - first_end), first_end,
+                           road_reshape_built_index(list, b), (int)(end - second_end), second_end);
+}
+
+char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len)
+{
+    *out_len = 0;
+    const size_t cap = 2 * len + 64;
+    char *out = malloc(cap);   /* a node number grows by a few digits at most, and a line with one is longer than them */
+    if (out == NULL) return NULL;
+    size_t used = 0;
+    for (size_t at = 0; at < len;) {
+        size_t end = at;
+        while (end < len && text[end] != '\n') ++end;
+        const size_t wrote = remap_line(list, text + at, text + end, out + used, cap - used);
+        used += wrote;
+        if (end < len && (wrote > 0 || end == at)) out[used++] = '\n';
+        at = end + 1;
+    }
+    *out_len = used;
+    return out;
 }

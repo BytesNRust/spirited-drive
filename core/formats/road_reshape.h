@@ -3,7 +3,10 @@
  *
  * A track kit keeps its list of such edits (stage<n>/reshape.tsv, KIT_RESHAPE_FILE) over its base road; the build applies it last. An edit names
  * nodes by their base index. A node's scenery, terrain row and light follow it: scenery and rows are turned with the road's heading (they are
- * stored in world axes), light and places are keyed by node index, which road_reshape_built_index keeps.
+ * stored in world axes), light and places are keyed by node index.
+ *
+ * The same list may cut or repeat whole segments (RoadSplice, road_reshape_splice), which changes the node count: road_reshape_built_index says
+ * where a base node went and road_reshape_remap moves the light and places lines with it.
  *
  * Refused (the input untouched) when a moved part of the road is worse than the input's and past a limit: nodes 4 to 10 m apart, a turn of at most
  * 16.5 degrees a node, a radius of at least 20.9 m, the road's edge and shoulder within half the radius. On the inside of a curve the terrain past
@@ -17,16 +20,24 @@
 #include <stdint.h>
 
 #define KIT_RESHAPE_FILE "reshape.tsv"
-enum { ROAD_RESHAPE_MAX = 64 };
+enum { ROAD_RESHAPE_MAX = 64, ROAD_SPLICE_MAX = 32 };
 
 typedef struct {
     int first, at, last;   /* base node indices, first < at < last, at least 2 apart */
     double dx, dz;         /* metres, the world's x and z at node `at` */
 } RoadReshape;
 
+/* Whole segments inserted or cut, in base node indices: nodes > 0, a copy of the `nodes` nodes before `at` goes in before `at` (the stretch is
+ * repeated); nodes < 0, the -nodes nodes from `at` are cut. The road after it moves as one rigid piece onto the join. */
+typedef struct {
+    int at, nodes;
+} RoadSplice;
+
 typedef struct {
     int count;
     RoadReshape edit[ROAD_RESHAPE_MAX];
+    int splice_count;
+    RoadSplice splice[ROAD_SPLICE_MAX];
 } RoadReshapeList;
 
 typedef struct {
@@ -45,12 +56,22 @@ size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap);
 /* How far node `node` follows the edit's move: 1 at `at`, 0 from the stretch's ends outward, flat at all three. */
 double road_reshape_weight(const RoadReshape *edit, int node);
 
+/* The list's splices made on a TRI (after road_reshape_apply, which keeps the node count): a new TRI in *out (malloc'd, *out_size bytes); the
+ * input's bytes when there is none. Nodes, terrain, speeds and scenery follow their base node (cut scenery is dropped, a copy brings none). Refused: a
+ * circuit (its ring is a power of two), parts of segments, a cut of the first segment or past the end, a copy of nodes before the start, stretches
+ * that overlap, a road left under 8 or over 599 segments. 1; 0 with err naming the splice, *out NULL. */
+int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *list, uint8_t **out, size_t *out_size, ExchangeError *err);
+
 /* The list applied to the TRI in place. A segment on a curve the list closed gets its computer drivers' speed (the first byte of its three at
  * 0x15b0c) lowered to the pace the CD's tracks give a curve of that radius, unless it differs from base_speeds, the base road's table at TRI_SPEEDS_OFFSET (3 bytes a
  * segment): a speed set by hand stays. NULL: none is. 1; 0 with err naming the edit or the node, tri untouched. */
 int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, const uint8_t *base_speeds, RoadReshapeReport *report, ExchangeError *err);
 
-/* The index in the built road of the base node `node`: itself, while every edit keeps the node count. */
+/* A built light or places file's node numbers moved to the spliced road's: a range (tunnel, canyon, car_dim, brightness, tone, rows, a ranged
+ * tunnel_look) keeps the nodes left of it, a range or a lamp all cut goes; every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
+char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len);
+
+/* The index in the built road of the base node `node`: moved by the splices before it, -1 when it is cut (the pinned edits keep it). */
 int road_reshape_built_index(const RoadReshapeList *list, int node);
 
 #endif

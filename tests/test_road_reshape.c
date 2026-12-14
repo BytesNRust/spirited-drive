@@ -13,11 +13,13 @@ enum { SEGMENTS = 30, NODES = SEGMENTS * 4 + 1, ROW_BASE = 0x18, ROW = 66 };
 #define SPACING 6.0
 
 static int get_i16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
+static uint32_t fake_read_u32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
 
-static uint8_t *road(double spacing, size_t *size)   /* the template goes through a file in the test's folder */
+static uint8_t *road_of(int segments, double spacing, size_t *size)   /* the template goes through a file in the test's folder */
 {
+    const int count = segments * 4 + 1;
     const char *path = "road_reshape_template.tri";
     if (!fake_tri_write(path, SEGMENTS)) return NULL;
     FILE *f = fopen(path, "rb");
@@ -25,18 +27,20 @@ static uint8_t *road(double spacing, size_t *size)   /* the template goes throug
     const size_t n = f != NULL && tmpl != NULL ? fread(tmpl, 1, 1 << 20, f) : 0;
     if (f != NULL) fclose(f);
     remove(path);
-    static TrackGenNode nodes[NODES];
+    static TrackGenNode nodes[TRACK_GEN_MAX_NODES];
     memset(nodes, 0, sizeof nodes);
-    for (int i = 0; i < NODES; ++i) {
+    for (int i = 0; i < count; ++i) {
         nodes[i].width = 40;
         nodes[i].position[2] = (int32_t)lround(i * spacing * 65536.0);
     }
     uint8_t *out = NULL;
     ExchangeError err = { { 0 } };
-    if (!track_generate_nodes(nodes, NODES, tmpl, n, &out, size, &err)) fprintf(stderr, "%s\n", err.message);
+    if (!track_generate_nodes(nodes, count, tmpl, n, &out, size, &err)) fprintf(stderr, "%s\n", err.message);
     free(tmpl);
     return out;
 }
+
+static uint8_t *road(double spacing, size_t *size) { return road_of(SEGMENTS, spacing, size); }
 
 static uint8_t *row_of(uint8_t *tri, size_t size, int node)
 {
@@ -85,7 +89,7 @@ static void test_stays_and_follows(void)
 
     RoadReshapeReport report;
     ExchangeError err;
-    RoadReshapeList list = { 0, { { 0 } } };
+    RoadReshapeList list = { 0 };
     CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 1);
     CHECK_MEM(tri, base, size);
     CHECK_EQ_INT(report.moved, 0);
@@ -150,7 +154,7 @@ static void test_limits(void)
     memcpy(tri, base, size);
     RoadReshapeReport report;
     ExchangeError err;
-    RoadReshapeList list = { 1, { { 40, 44, 48, 20.0, 0.0 } } };   /* 20 m aside over 4 nodes */
+    RoadReshapeList list = { 1, { { 40, 44, 48, 20.0, 0.0 } }, 0, { { 0, 0 } } };   /* 20 m aside over 4 nodes */
     CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 0);
     CHECK(strstr(err.message, "node ") != NULL);
     CHECK_MEM(tri, base, size);
@@ -198,7 +202,7 @@ static void test_terrain_inside(void)
     memcpy(tri, base, size);
     RoadReshapeReport report;
     ExchangeError err;
-    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0 } } };
+    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0 } }, 0, { { 0, 0 } } };
     CHECK_EQ_INT(apply(tri, size, &list, &report, &err), 1);
     CHECK(report.tighter_node > 30 && report.tighter_node < 70);
     int held = 0;
@@ -264,7 +268,7 @@ static void test_speeds_on_closed_curves(void)
     uint8_t made[3 * SEGMENTS];
     RoadReshapeReport report;
     ExchangeError err;
-    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0 } } };
+    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0 } }, 0, { { 0, 0 } } };
     memcpy(tri, base, size);
     memset(&err, 0, sizeof err);
     CHECK_EQ_INT(road_reshape_apply(tri, size, &list, base + SPEEDS, &report, &err), 1);
@@ -308,7 +312,7 @@ static void test_speeds_on_closed_curves(void)
 
     /* a gentle bend changes no speed; a refused list none either */
     memcpy(tri, base, size);
-    const RoadReshapeList gentle = { 1, { { 30, 60, 90, 8.0, 0.0 } } };
+    const RoadReshapeList gentle = { 1, { { 30, 60, 90, 8.0, 0.0 } }, 0, { { 0, 0 } } };
     CHECK_EQ_INT(road_reshape_apply(tri, size, &gentle, base + SPEEDS, &report, &err), 1);
     CHECK_MEM(tri + SPEEDS, base + SPEEDS, 3 * SEGMENTS);
     CHECK_EQ_INT(report.slowed, 0);
@@ -318,7 +322,7 @@ static void test_speeds_on_closed_curves(void)
 
 static void test_text(void)
 {
-    RoadReshapeList list = { 2, { { 30, 60, 90, 8.5, -2.25 }, { 100, 104, 110, 0.0, 3.0 } } }, got;
+    RoadReshapeList list = { 2, { { 30, 60, 90, 8.5, -2.25 }, { 100, 104, 110, 0.0, 3.0 } }, 0, { { 0, 0 } } }, got;
     ExchangeError err = { { 0 } };
     char text[512];
     const size_t len = road_reshape_format(&list, text, sizeof text);
@@ -337,6 +341,252 @@ static void test_text(void)
     CHECK_EQ_INT(road_reshape_built_index(&list, 75), 75);
 }
 
+/* segment s of the base carries s in its first texture byte and its speed byte, so a spliced road says where each of its segments came from */
+static void mark_segments(uint8_t *tri, size_t size)
+{
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, size), TRI_OK);
+    for (uint32_t s = 0; s < t.segment_count; ++s) {
+        tri[t.terrain_offset + (size_t)s * TRI_SEGMENT_SIZE + 0x0e] = (uint8_t)s;
+        tri[TRI_SPEEDS_OFFSET + 3 * s] = (uint8_t)(s + 1);
+    }
+}
+
+static void put_scenery(uint8_t *tri, size_t size, int i, int node, int x)
+{
+    uint8_t *s = scenery_of(tri, size, i);
+    put_u32(s, (uint32_t)node), s[4] = 1, put_i16(s + 10, x), put_i16(s + 12, 100), put_i16(s + 14, 0);
+}
+
+/* the segments of `out` are those of the base in `from`, in order (their texture mark, their speed, the rows' bytes when `rows_too`) */
+static void check_segments_from(const uint8_t *out, size_t out_size, const uint8_t *base, size_t size, const int *from, int count, int rows_too)
+{
+    Tri t, b;
+    CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+    CHECK_EQ_INT(tri_open(&b, base, size), TRI_OK);
+    CHECK_EQ_INT((int)t.segment_count, count);
+    if ((int)t.segment_count != count) return;
+    for (int s = 0; s < count; ++s) {
+        const uint8_t *got = out + t.terrain_offset + (size_t)s * TRI_SEGMENT_SIZE;
+        const uint8_t *was = base + b.terrain_offset + (size_t)from[s] * TRI_SEGMENT_SIZE;
+        CHECK_EQ_INT(got[0x0e], from[s]);
+        CHECK_EQ_INT(out[TRI_SPEEDS_OFFSET + 3 * s], from[s] + 1);
+        if (rows_too) CHECK_MEM(got, was, TRI_SEGMENT_SIZE);
+    }
+    CHECK_EQ_INT(out[TRI_SPEEDS_OFFSET + 3 * count], 0);
+}
+
+static uint8_t *splice(const uint8_t *tri, size_t size, const RoadReshapeList *list, size_t *out_size)
+{
+    uint8_t *out = NULL;
+    ExchangeError err = { { 0 } };
+    *out_size = 0;
+    if (!road_reshape_splice(tri, size, list, &out, out_size, &err)) fprintf(stderr, "%s\n", err.message);
+    return out;
+}
+
+static void test_splice_text_and_index(void)
+{
+    static const char text[] = "first\tat\tlast\tdx\tdz\ncut\t80\t12\ninsert\t40\t8\n10\t25\t40\t3\t0\n";
+    RoadReshapeList list, got;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(road_reshape_parse(text, sizeof text - 1, &list, &err), 1);
+    CHECK_EQ_INT(list.count, 1);
+    CHECK_EQ_INT(list.splice_count, 2);
+    CHECK(list.splice[0].at == 80 && list.splice[0].nodes == -12 && list.splice[1].at == 40 && list.splice[1].nodes == 8);
+    char again[512];
+    const size_t len = road_reshape_format(&list, again, sizeof again);
+    CHECK(len > 0);
+    CHECK_EQ_INT(road_reshape_parse(again, len, &got, &err), 1);
+    CHECK(got.count == 1 && got.splice_count == 2 && got.splice[0].nodes == -12 && got.splice[1].at == 40 && got.splice[1].nodes == 8);
+    static const char *const bad[] = { "first\tat\tlast\tdx\tdz\ncut\t80\n", "first\tat\tlast\tdx\tdz\ninsert\t40\t-8\n",
+                                       "first\tat\tlast\tdx\tdz\ncut\t80\t8\t1\n", "cut\t80\t8\n" };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) CHECK_EQ_INT(road_reshape_parse(bad[i], strlen(bad[i]), &got, &err), 0);
+
+    CHECK_EQ_INT(road_reshape_built_index(&list, 0), 0);
+    CHECK_EQ_INT(road_reshape_built_index(&list, 39), 39);
+    CHECK_EQ_INT(road_reshape_built_index(&list, 40), 48);   /* the copy of 32..39 goes in before 40 */
+    CHECK_EQ_INT(road_reshape_built_index(&list, 79), 87);
+    CHECK_EQ_INT(road_reshape_built_index(&list, 80), -1);
+    CHECK_EQ_INT(road_reshape_built_index(&list, 91), -1);
+    CHECK_EQ_INT(road_reshape_built_index(&list, 92), 88);
+    CHECK_EQ_INT(road_reshape_built_index(&list, 120), 116);
+}
+
+/* cut and insert on a straight road: the road closes up or grows by whole segments, each node 6 m on, the scenery follows its node */
+static void test_splice_straight(void)
+{
+    size_t size = 0, out_size = 0;
+    uint8_t *tri = road(SPACING, &size);
+    CHECK(tri != NULL);
+    if (tri == NULL) return;
+    mark_segments(tri, size);
+    put_scenery(tri, size, 0, 10, 100), put_scenery(tri, size, 1, 44, 200), put_scenery(tri, size, 2, 100, 300), put_scenery(tri, size, 3, NODES - 1, 400);
+
+    RoadReshapeList list = { 0 };
+    list.splice_count = 1;
+    list.splice[0] = (RoadSplice){ 40, -12 };
+    uint8_t *out = splice(tri, size, &list, &out_size);
+    CHECK(out != NULL);
+    if (out != NULL) {
+        int from[27];
+        for (int s = 0; s < 27; ++s) from[s] = s < 10 ? s : s + 3;
+        check_segments_from(out, out_size, tri, size, from, 27, 1);
+        for (int i = 0; i <= 108; ++i) {
+            const TriNode n = node_of(out, out_size, i);
+            CHECK(fabs(metres(n.position.z) - i * SPACING) < 0.001 && fabs(metres(n.position.x)) < 0.001 && n.orientation == 0);
+        }
+        Tri t;
+        CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+        CHECK_EQ_INT((int)t.scenery_count, 3);   /* node 44's went with the cut */
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 0)), 10);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 1)), 88);
+        CHECK_EQ_INT(get_i16(scenery_of(out, out_size, 1) + 10), 300);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 2)), 108);
+    }
+    free(out);
+
+    list.splice[0] = (RoadSplice){ 40, 8 };
+    out = splice(tri, size, &list, &out_size);
+    CHECK(out != NULL);
+    if (out != NULL) {
+        int from[32];
+        for (int s = 0; s < 32; ++s) from[s] = s < 10 ? s : s - 2;   /* 10 and 11 are copies of 8 and 9 */
+        check_segments_from(out, out_size, tri, size, from, 32, 1);
+        for (int i = 0; i <= 128; ++i) CHECK(fabs(metres(node_of(out, out_size, i).position.z) - i * SPACING) < 0.001);
+        Tri t;
+        CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+        CHECK_EQ_INT((int)t.scenery_count, 4);   /* the copies bring none */
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 1)), 52);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 3)), 128);
+    }
+    free(out);
+    free(tri);
+}
+
+/* in a bend: the road after a splice is moved as one rigid piece onto the join, so each node keeps its base neighbour's distance and turn, its rows and
+ * scenery turned with it */
+static void check_rigid(const uint8_t *out, size_t out_size, const uint8_t *base, size_t size, const int *source, int count)
+{
+    for (int j = 1; j <= count; ++j) {
+        const int i = source[j], before = source[j - 1];
+        const TriNode a = node_of(out, out_size, j - 1), b = node_of(out, out_size, j);
+        /* the base step that ends where this one does: i-1 to i (at a cut's join, the step into the cut's first node) */
+        const int step = before == i - 1 ? i : before + 1;
+        const TriNode c = node_of(base, size, step - 1), d = node_of(base, size, step);
+        const double apart = hypot(metres(b.position.x - a.position.x), metres(b.position.z - a.position.z));
+        const double was = hypot(metres(d.position.x - c.position.x), metres(d.position.z - c.position.z));
+        CHECK(fabs(apart - was) < 0.002);
+        CHECK(abs((b.position.y - a.position.y) - (d.position.y - c.position.y)) <= 1);
+        CHECK(abs(((b.orientation - a.orientation - (d.orientation - c.orientation)) + 0x6000) % 0x4000 - 0x2000) <= 1);
+        }
+    for (int j = 0; j < count; ++j) {
+        const int i = source[j];
+        if (i < 0) continue;
+        const TriNode n = node_of(out, out_size, j), b = node_of(base, size, i);
+        const int turn = (n.orientation - b.orientation) & 0x3fff;
+        const uint8_t *got = row_of((uint8_t *)out, out_size, j), *was = row_of((uint8_t *)base, size, i);
+        const double c = cos(radians(turn)), s = sin(radians(turn));
+        const int x = get_i16(was + 6), z = get_i16(was + 10);
+        CHECK(fabs(get_i16(got + 6) - (x * c + z * s)) <= 1.0 && fabs(get_i16(got + 10) - (z * c - x * s)) <= 1.0);
+        CHECK(fabs(n.z_orientation - (b.z_orientation * c + b.x_orientation * s)) <= 1.0);
+    }
+}
+
+static void test_splice_in_a_bend(void)
+{
+    size_t size = 0, out_size = 0;
+    uint8_t *tri = road(SPACING, &size);
+    CHECK(tri != NULL);
+    if (tri == NULL) return;
+    for (int i = 0; i <= 120; ++i) put_u32(tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + 12, (uint32_t)(i * i * 500));   /* a climb, steeper and steeper */
+    const RoadReshapeList bend = { 1, { { 30, 60, 90, 25.0, 0.0 } }, 0, { { 0, 0 } } };
+    RoadReshapeReport report;
+    ExchangeError err;
+    CHECK_EQ_INT(apply(tri, size, &bend, &report, &err), 1);
+
+    RoadReshapeList list = { 0 };
+    list.splice_count = 2;
+    list.splice[0] = (RoadSplice){ 48, -8 };
+    list.splice[1] = (RoadSplice){ 80, 12 };
+    uint8_t *out = splice(tri, size, &list, &out_size);
+    CHECK(out != NULL);
+    if (out != NULL) {
+        int source[125], j = 0;
+        for (int i = 0; i < 48; ++i) source[j++] = i;
+        for (int i = 56; i < 80; ++i) source[j++] = i;
+        for (int i = 68; i < 80; ++i) source[j++] = i;
+        for (int i = 80; i <= 120; ++i) source[j++] = i;
+        CHECK_EQ_INT(j, 125);
+        Tri t;
+        CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+        CHECK_EQ_INT((int)t.node_count, 124);
+        check_rigid(out, out_size, tri, size, source, 124);
+        /* the cut's join: the node after it stands where the first cut node stood, heading as it did */
+        const TriNode got = node_of(out, out_size, 48), was = node_of(tri, size, 48);
+        CHECK(abs(got.position.x - was.position.x) < 100 && abs(got.position.z - was.position.z) < 100 && got.orientation == was.orientation);
+    }
+    free(out);
+    free(tri);
+}
+
+static void refused(const uint8_t *tri, size_t size, RoadSplice a, RoadSplice b, const char *why)
+{
+    RoadReshapeList list = { 0 };
+    list.splice_count = b.nodes != 0 ? 2 : 1;
+    list.splice[0] = a, list.splice[1] = b;
+    uint8_t *out = NULL;
+    size_t out_size = 0;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(road_reshape_splice(tri, size, &list, &out, &out_size, &err), 0);
+    CHECK(out == NULL);
+    if (strstr(err.message, why) == NULL) { fprintf(stderr, "want \"%s\", got \"%s\"\n", why, err.message); CHECK(0); }
+    free(out);
+}
+
+static void test_splice_refusals(void)
+{
+    size_t size = 0, long_size = 0;
+    uint8_t *tri = road(SPACING, &size), *big = road_of(310, SPACING, &long_size);
+    CHECK(tri != NULL && big != NULL);
+    if (tri != NULL && big != NULL) {
+        const RoadSplice none = { 0, 0 };
+        refused(tri, size, (RoadSplice){ 42, -8 }, none, "whole segments");
+        refused(tri, size, (RoadSplice){ 40, 6 }, none, "whole segments");
+        refused(tri, size, (RoadSplice){ 0, -8 }, none, "first segment");
+        refused(tri, size, (RoadSplice){ 116, -8 }, none, "ends at node 120");
+        refused(tri, size, (RoadSplice){ 8, 12 }, none, "before node 8");
+        refused(tri, size, (RoadSplice){ 124, 8 }, none, "ends at node 120");
+        refused(tri, size, (RoadSplice){ 40, -12 }, (RoadSplice){ 56, 8 }, "overlap");
+        refused(tri, size, (RoadSplice){ 8, -92 }, none, "segments");
+        refused(big, long_size, (RoadSplice){ 1240, 1160 }, none, "segments");
+        tri[4] = 16;   /* a circuit: its ring is a power of two */
+        refused(tri, size, (RoadSplice){ 40, -8 }, none, "circuit");
+    }
+    free(tri);
+    free(big);
+}
+
+/* the node numbers of a built light or places file follow the splices; a line all cut goes, the rest of a line stays as written */
+static void test_splice_lines(void)
+{
+    RoadReshapeList list = { 0 };
+    list.splice_count = 2;
+    list.splice[0] = (RoadSplice){ 80, -12 };
+    list.splice[1] = (RoadSplice){ 40, 8 };
+    static const char text[] = "# tunnel 40 96\ntrack MYROAD1\ntunnel 32 96 lit\r\nsnow 1\nsnow_map 40 80\ntime A\n  sun 150 20 55\n  tunnel_look 90 ff0000\n"
+                               "  tunnel_look 40 96 120\n  lamp 40 150\n  lamp 84 150 ff2000 8\n  brightness 80 90 50\n  tone 0 8 1\n  rows 88 100 1 2 3\n"
+                               "canyon 84 120\npresent 40 80\ncar_dim 92 116";
+    static const char want[] = "# tunnel 40 96\ntrack MYROAD1\ntunnel 32 92 lit\r\nsnow 1\nsnow_map 40 80\ntime A\n  sun 150 20 55\n  tunnel_look 90 ff0000\n"
+                               "  tunnel_look 48 92 120\n  lamp 48 150\n  tone 0 8 1\n  rows 88 96 1 2 3\n"
+                               "canyon 88 116\npresent 40 80\ncar_dim 88 112";
+    size_t len = 0;
+    char *got = road_reshape_remap(&list, text, sizeof text - 1, &len);
+    CHECK(got != NULL);
+    if (got != NULL && (len != sizeof want - 1 || memcmp(got, want, len) != 0)) { fprintf(stderr, "got:\n%.*s\n", (int)len, got); CHECK(0); }
+    free(got);
+}
+
 int main(void)
 {
     test_stays_and_follows();
@@ -344,5 +594,10 @@ int main(void)
     test_terrain_inside();
     test_speeds_on_closed_curves();
     test_text();
+    test_splice_text_and_index();
+    test_splice_straight();
+    test_splice_in_a_bend();
+    test_splice_refusals();
+    test_splice_lines();
     return TEST_REPORT();
 }
