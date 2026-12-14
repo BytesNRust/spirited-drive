@@ -284,6 +284,9 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 | `traffic`, `police` | traffic cars, and the police car, in a head-to-head | optional; `yes` or `no`, any other word refused (`PIECE.KEYS`). A circuit takes neither. Not given: none, or what `traits_from` gives |
 | `ground` | how the ground beside the road behaves | optional; `verge`, `dirt`, `sand` or `grass` (`PIECE.KEYS`). Not given: what `edge` or `traits_from` gives |
 | `sound_gravel`, `sound_water`, `rally_dust` | the sound of gravel and of water, and the dust of a rally track | optional; `yes` or `no` (`PIECE.KEYS`). Not given: what `edge` gives |
+| `start` | where a stage's grid stands: the road point of its front row | optional; 32 (the CD's, when not given) to 2000 (`PIECE.KEYS`). A circuit takes none. The times of the splits are cut from there on |
+| `run_off` | the road left after a stage's finish, in points | optional; 60 to 2000, 181 (the CD's) when not given (`PIECE.KEYS`). A circuit takes none. Every stage must keep road between `start` and the finish |
+| `splits` | where the four split times before the finish fall | optional; four rising percentages from 1 to 99 of what is raced (of the lap on a circuit), as `20,40,60,80`, which is what you get without it (`PIECE.KEYS`) |
 | `length` | the length its page shows, as written (`14.2 km`) | optional, up to 16 bytes |
 | `times` | the times of day it takes | optional; some of `dawn`, `day`, `dusk`, `night`, each once |
 | `showcase_tint` | the tone of its page's background: the CD's sepia pages turned to this colour, each shade keeping its brightness | optional; `#RRGGBB` (hex digits, either case, nothing else); without it the page is sepia. `tnfs-studio mod pack` and the game refuse a value that is not `#RRGGBB` (`PIECE.TINT`) |

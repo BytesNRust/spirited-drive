@@ -155,17 +155,27 @@ static void rival_from_stage_record(RaceState *race, RaceSplits *s)
     if (off < CHECKPOINT_SNAP) s->checkpoints[4] = race->loop_nodes;
 }
 
+/* port (dep59, P12): split K of an added track's lap: the card's splits= in percent of what is raced, else even fifths; the last is the finish */
+static int32_t added_split(const TrackTraits *traits, int32_t from, int32_t end, int k)
+{
+    const int64_t raced = end - from;
+    if (k < SPLITS_A_LAP - 1 && traits->splits[0] != 0) return from + (int32_t)(raced * traits->splits[k] / 100);
+    return from + (int32_t)(raced * (k + 1) / SPLITS_A_LAP);
+}
+
 void race_splits_start(RaceState *race)
 {
     RaceSplits *s = &race->splits;
     for (int32_t i = 0; i < race->finish_cars; i++) clear_record(race, i);
     /* port (dep59): the CD's rows are for its own tracks; an added one (16..79) takes even fifths of its lap */
     const int added = race->track >= TRACK_PICK_ADDED_FIRST;
+    const TrackTraits traits = track_traits_of(race->track, race->track_variant);
+    const int32_t from = traits.start;   /* port (P12): a moved start is where the raced part, and so its fifths, begin */
     const int64_t template_row = ((int64_t)race->track * 3 + race->track_variant) * CHECKPOINT_ROW;
     for (int lap = 0; lap < RACE_SPLITS / SPLITS_A_LAP; lap++)
         for (int k = 0; k < SPLITS_A_LAP; k++)
             s->checkpoints[lap * SPLITS_A_LAP + k] = lap * race->loop_nodes +
-                (added ? (int32_t)((int64_t)race->loop_nodes * (k + 1) / SPLITS_A_LAP) : table_word(template_row + 4 * k));
+                (added ? added_split(&traits, from, race->loop_nodes, k) : table_word(template_row + 4 * k));
     s->passed = 0;
     if (race->race_type != 0 || race->port_reverse || added) {   /* port: a reversed or added track has no rival times */
         s->rival_passed = 0;

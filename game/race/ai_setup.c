@@ -90,25 +90,42 @@ void ai_use_game_profiles(RaceState *race)
     race->driver_profile_count = AI_DRIVER_PROFILES;
 }
 
+int32_t ai_grid_moved(const RaceState *race)
+{
+    const int start = track_traits_of(race->track, race->track_variant).start;
+    return start != 0 ? start - GRID_FRONT : 0;
+}
+
 void ai_grid_place(Car *car, RaceState *race)
 {
-    const TriNode lanes = ai_grid_node(race, GRID_LANE_NODE);
+    const int32_t moved = ai_grid_moved(race);
+    const TriNode lanes = ai_grid_node(race, GRID_LANE_NODE + moved);
     const int32_t gap = ai_lane_width(race, lanes.flags[0] & 0xf, lanes.right_verge) << 8;
     const int32_t place = (uint32_t)car->player < RACE_PLAYERS ? race->grid[car->player] : 0;  /* port guard */
-    car->node = GRID_FRONT - (race->racers > PAIRED_RACERS ? place * 2 : place / 2 * 4);
+    car->node = GRID_FRONT + moved - (race->racers > PAIRED_RACERS ? place * 2 : place / 2 * 4);
     car->x = -gap / 2 + place % 2 * gap;
     if (track_traits_of(race->track, race->track_variant).kind == TRACK_KIND_CIRCUIT) {   /* the cars take the node's x and heading */
         const TriNode at = race_node(race, car->node);
         car->x += at.position.x;
         car->yaw = (int32_t)((uint32_t)(int32_t)at.orientation << 10);
     }
-    const TriNode narrow = ai_grid_node(race, GRID_NARROW_NODE);
+    const TriNode narrow = ai_grid_node(race, GRID_NARROW_NODE + moved);
     if (narrow.flags[0] >> 4 == 2 && (narrow.flags[0] & 0xf) == 1 && place % 2 == 0) car->x -= gap;
     car->lateral = 0;
     car->z = race_node(race, car->node).position.z;
     /* port (reverse): the exe starts a car at y 0 and lets the first tick settle it on the road, which is above 0 on every forward start; a reversed
      * start can lie below 0 (Vertigo Ridge's is at -7), and the car fell onto it from y 0. It starts at the road's own height. */
     if (race->port_reverse) car->y = race_node(race, car->node).position.y;
+    /* port (P12): a moved grid stands where the road may head anywhere and lie at any height: the lane goes across by the road's own
+     * axis (as ai_snap_to_road), the car heads with it and starts on it */
+    if (moved != 0) {
+        const TriNode at = race_node(race, car->node);
+        const int32_t side = car->x >> 8;
+        car->x = at.position.x + side * (at.z_orientation * 2 >> 8);
+        car->y = at.position.y + side * (at.slant_b * 2 >> 8);
+        car->z = at.position.z + side * (at.x_orientation * 2 >> 8);
+        car->yaw = (int32_t)((uint32_t)(int32_t)at.orientation << 10);
+    }
 }
 
 void ai_default_params(int32_t params[107])

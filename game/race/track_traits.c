@@ -57,6 +57,8 @@ static void apply_keys(TrackTraits *t, const TrackPieceKeys *k)
     if (k->sound_gravel != TRACK_KEY_UNSET) t->sound_gravel = k->sound_gravel == TRACK_KEY_YES;
     if (k->sound_water != TRACK_KEY_UNSET) t->sound_water = k->sound_water == TRACK_KEY_YES;
     if (k->rally_dust != TRACK_KEY_UNSET) t->rally_dust = k->rally_dust == TRACK_KEY_YES;
+    t->start = k->start, t->run_off = k->run_off;
+    for (int i = 0; i < 4; i++) t->splits[i] = k->splits[i];
 }
 
 TrackTraits track_traits_piece(const TrackPieceFields *fields, int stage)

@@ -41,6 +41,8 @@ typedef struct {
     int rally_dust;          /* rally_gravel.c:15: the rally's dust (regolith on the moon) rather than compact gravel */
     int own_rally_tri;       /* track_fam.c:12,16,37: the rally is another TRI, not an _R FAM; no time of day in rally */
     int no_time_of_day;      /* track_fam.c:35: Lost Vegas offers no time of day */
+    int start, run_off;      /* an added stage's start= and run_off= (0: the CD's, core/formats/race_stage.h): ai_setup.c, ai_lanes.c, race_sim.c */
+    int splits[4];           /* an added track's splits= (0: even fifths): race_splits.c */
 } TrackTraits;
 
 /* an added track's own fields (mod.ini: kind=, road=, edge=, traits_from= and the traits keys; TrackPieceSpec's) */

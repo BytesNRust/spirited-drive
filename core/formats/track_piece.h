@@ -35,7 +35,13 @@ typedef enum { TRACK_LAPS_LONG = 0, TRACK_LAPS_SHORT } TrackLaps;
  * TRACK_KEY_NO or TRACK_KEY_YES; ground= is a TRACK_KEY_GROUND_*, in the order of the game's TrackGround plus 1 */
 typedef struct {
     uint8_t traffic, police, ground, sound_gravel, sound_water, rally_dust;
+    /* port (P12), 0 when not given: the point of the front row of a stage's grid, the points a stage's race stops short of its road's last, and where
+     * the four split times before the finish fall, in percent of what is raced */
+    uint16_t start, run_off;
+    uint8_t splits[4];
 } TrackPieceKeys;
+/* port (P12): start= runs from the CD's front row (race_stage.h) and run_off= from TRACK_PIECE_RUN_OFF_MIN, both up to TRACK_PIECE_POINT_MAX */
+enum { TRACK_PIECE_RUN_OFF_MIN = 60, TRACK_PIECE_POINT_MAX = 2000 };
 enum { TRACK_KEY_UNSET = 0, TRACK_KEY_NO = 1, TRACK_KEY_YES = 2 };
 enum { TRACK_KEY_GROUND_VERGE = 1, TRACK_KEY_GROUND_DIRT, TRACK_KEY_GROUND_SAND, TRACK_KEY_GROUND_GRASS };
 
@@ -75,7 +81,7 @@ int track_piece_owns(const char *stem, const char *rel);
 int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec *spec, Report *r);
 
 /* the CRC-32 that decides how the piece races (a replay's check), never 0: the stages' TRI as on disk, in order, then kind, segments, road and
- * edge (one byte each), then traits_from or a circuit's laps=short when given, then a (tag, value) pair for each traits key given. 0 when a stage's TRI is not in `files`. */
+ * edge (one byte each), then traits_from or a circuit's laps=short when given, then a (tag, value) pair for each traits key given, then start, run_off and splits the same way. 0 when a stage's TRI is not in `files`. */
 uint32_t track_piece_fingerprint(const TrackPieceSpec *spec, const char *stem, const FileSet *files);
 /* the bytes track_piece_fingerprint is made of, in order, each stage's TRI then the spec bytes, handed to `feed` one run at a time (a
  * print of another kind, the SHA-256 one, is made of the same stream); 0 when a stage's TRI is not in `files` (then `feed` got some of it) */

@@ -1,4 +1,5 @@
 /* See track_piece.h. */
+#include "formats/race_stage.h"
 #include "formats/track_piece.h"
 #include "formats/crc32.h"
 #include "formats/showcase_tint.h"
@@ -70,6 +71,47 @@ static void looks_like(const ModInfo *card, TrackPieceSpec *out, Report *r)
     for (size_t i = 0; card->looks_like[i] != '\0' && i + 1 < sizeof out->looks_like; i++) out->looks_like[i] = (char)toupper((unsigned char)card->looks_like[i]);
 }
 
+/* `text` as digits alone, from `min` to `max`, into *out: 1, else 0; *end is left where the digits stop */
+static int number_at(const char *text, const char **end, long min, long max, long *out)
+{
+    long n = 0;
+    const char *c = text;
+    while (*c >= '0' && *c <= '9' && n <= max) n = n * 10 + (*c++ - '0');
+    *end = c;
+    *out = n;
+    return c != text && n >= min && n <= max;
+}
+
+/* port (P12): where a stage starts and finishes, and where a track's split times fall */
+static void lines_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
+{
+    const struct { const char *key, *value, *what; long min; uint16_t *into; } points[] = {
+        { "start", card->start, "a point", RACE_GRID_FRONT, &out->keys.start },
+        { "run_off", card->run_off, "a number of points", TRACK_PIECE_RUN_OFF_MIN, &out->keys.run_off },
+    };
+    const char *end;
+    long n;
+    for (size_t i = 0; i < sizeof points / sizeof points[0]; i++) {
+        if (points[i].value[0] == '\0') continue;
+        if (out->kind == TRACK_KIND_CIRCUIT)
+            report_add(r, "PIECE.KEYS", 0, "mod.ini: %s=%s: a circuit takes no %s", points[i].key, points[i].value, points[i].key);
+        else if (!number_at(points[i].value, &end, points[i].min, TRACK_PIECE_POINT_MAX, &n) || *end != '\0')
+            report_add(r, "PIECE.KEYS", 0, "mod.ini: %s=%s is not %s from %ld to %d", points[i].key, points[i].value, points[i].what, points[i].min, TRACK_PIECE_POINT_MAX);
+        else *points[i].into = (uint16_t)n;
+    }
+    if (card->splits[0] == '\0') return;
+    uint8_t splits[4];
+    const char *c = card->splits;
+    long above = 0;
+    int good = 1;
+    for (int k = 0; k < 4 && good; k++) {
+        good = number_at(c, &end, above + 1, 99, &n) && *end == (k < 3 ? ',' : '\0');
+        if (good) splits[k] = (uint8_t)n, above = n, c = end + 1;
+    }
+    if (!good) report_add(r, "PIECE.KEYS", 0, "mod.ini: splits=%s is not four percentages from 1 to 99, each above the one before (20,40,60,80)", card->splits);
+    else memcpy(out->keys.splits, splits, sizeof splits);
+}
+
 /* port (studio P2): the traits keys. A circuit races without traffic or police, as the CD's do. */
 static void keys_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
 {
@@ -136,6 +178,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     keys_of(card, out, r);
+    lines_of(card, out, r);
     uint8_t tint[3];
     if (card->showcase_tint[0] != '\0' && !showcase_tint_parse(card->showcase_tint, tint))
         report_add(r, "PIECE.TINT", 0, "mod.ini: showcase_tint=%s is not #RRGGBB (hex digits)", card->showcase_tint);
@@ -213,6 +256,18 @@ static void check_ring(const SetFile *f, const char *path, Report *r)
         report_add(r, "PIECE.RING", tri.circuit_segments, "%s: not a closed circuit of 2^n segments (%u segments, ring of %u)", path, n, (unsigned)tri.circuit_segments);
 }
 
+/* port (P12): a stage whose card moves its start or its finish must still have road between them */
+static void check_lines(const SetFile *f, const char *path, const TrackPieceKeys *keys, Report *r)
+{
+    Tri tri;
+    if (tri_open(&tri, f->data, f->size) != TRI_OK) return;
+    const long points = (long)tri.segment_count * 4;
+    const long front = keys->start != 0 ? keys->start : RACE_GRID_FRONT, tail = keys->run_off != 0 ? keys->run_off : RACE_STAGE_END;
+    if (front + 2 >= points - tail)
+        report_add(r, "PIECE.KEYS", points, "mod.ini: start and run_off leave %s no road to race: %ld points, the front row at %ld and the finish %ld before the last", path, points,
+                   front, tail);
+}
+
 int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec *spec, Report *r)
 {
     const size_t fatal_before = report_fatal_count(r);
@@ -233,6 +288,7 @@ int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec 
             if (f == NULL) report_add(r, "PIECE.FILE_MISSING", 0, "%s is not in the piece", paths[i]);
             else validate_file(f->data, f->size, paths[i], r);
             if (f != NULL && i == 0 && spec->kind == TRACK_KIND_CIRCUIT) check_ring(f, paths[0], r);
+            if (f != NULL && i == 0 && (spec->keys.start != 0 || spec->keys.run_off != 0)) check_lines(f, paths[0], &spec->keys, r);
         }
     }
     return report_fatal_count(r) == fatal_before;
@@ -259,6 +315,14 @@ int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileS
         const uint8_t pair[2] = { (uint8_t)(0x10 + i), keys[i] };
         if (keys[i] != TRACK_KEY_UNSET) feed(ctx, pair, sizeof pair);
     }
+    /* port (P12): the lines likewise, tags of their own, the points low byte first */
+    const uint16_t points[] = { spec->keys.start, spec->keys.run_off };
+    for (size_t i = 0; i < sizeof points / sizeof points[0]; i++) {
+        const uint8_t at[3] = { (uint8_t)(0x20 + i), (uint8_t)points[i], (uint8_t)(points[i] >> 8) };
+        if (points[i] != 0) feed(ctx, at, sizeof at);
+    }
+    const uint8_t splits[5] = { 0x22, spec->keys.splits[0], spec->keys.splits[1], spec->keys.splits[2], spec->keys.splits[3] };
+    if (spec->keys.splits[0] != 0) feed(ctx, splits, sizeof splits);
     return 1;
 }
 
