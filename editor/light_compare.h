@@ -5,6 +5,7 @@
 #ifndef TNFS_EDITOR_LIGHT_COMPARE_H
 #define TNFS_EDITOR_LIGHT_COMPARE_H
 
+#include "formats/road_reshape.h"
 #include "light_photo.h"
 #include "light_track_session.h"
 
@@ -19,6 +20,7 @@ typedef struct {
     uint64_t started[LIGHT_COMPARE_SLOTS];     /* the key the job in flight was started for */
     int running;                               /* the slot whose game runs, -1 for none */
     int missing[LIGHT_COMPARE_SLOTS];          /* 1: the light folder has no file for that slot's time (a picture cannot be made) */
+    const RoadReshapeList *road;        /* the cuts and repeats of a whole track's stage (kit_reshape_built_text), NULL none */
     uint64_t settled;                          /* the state (what light_compare_poll was given) every picture was last found current for: while it is the same nothing is formatted or hashed */
     char why[LIGHT_PHOTO_WHY];                 /* the last refusal or failure, "" for none */
     char masks[EXPORT_PATH];   /* the track's mask PNGs of the workspace (flat) the pictures show in front of the game's own; "" for none (set by the App) */

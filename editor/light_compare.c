@@ -1,6 +1,8 @@
 /* The Track light window's comparison pictures (light_compare.h). */
 #include "light_compare.h"
 
+#include "kit_reshape.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,10 +58,10 @@ static char *slot_text(const LightCompare *c, const LightTrackSession *s, char t
         *size = s->loaded_size;
         char *copy = malloc(s->loaded_size + 1);
         if (copy != NULL) memcpy(copy, s->loaded, s->loaded_size + 1);
-        return copy;
+        return kit_reshape_built_text(c->road, copy, size);
     }
     *letter = light_compare_letter(slot);
-    return light_track_session_text(s, size);
+    return kit_reshape_built_text(c->road, light_track_session_text(s, size), size);
 }
 
 static void say(LightCompare *c, const char *why)

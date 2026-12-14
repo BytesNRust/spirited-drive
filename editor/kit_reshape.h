@@ -37,4 +37,8 @@ int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, Roa
 }
 #endif
 
+/* A light file's text numbered as the built road: the panel holds the tables' node numbers, the game reads the road's (road_reshape_remap). Takes `text` (malloc'd) and gives the one to send, `*size` with it;
+ * a NULL list or one with no cut or repeat gives `text` back, NULL out of memory. */
+char *kit_reshape_built_text(const RoadReshapeList *list, char *text, size_t *size);
+
 #endif

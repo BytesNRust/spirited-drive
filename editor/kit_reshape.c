@@ -164,3 +164,14 @@ unsigned kit_reshape_built_node(const RoadReshapeList *list, unsigned node, unsi
     }
     return *built > 0 ? *built - 1 : 0;   /* everything from it on is cut */
 }
+
+char *kit_reshape_built_text(const RoadReshapeList *list, char *text, size_t *size)
+{
+    if (text == NULL || list == NULL || list->splice_count == 0) return text;
+    size_t len = 0;
+    char *const built = road_reshape_remap(list, text, *size, &len);
+    free(text);
+    if (built == NULL) return NULL;
+    *size = len;
+    return built;
+}
