@@ -1,0 +1,108 @@
+#include "kit_road.h"
+
+#include "formats/tri.h"
+#include "formats/tri_exchange.h"
+#include "studio/fsio.h"
+#include "studio/track_kit.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* each field's byte in the node record (formats/tri.h, TriNode) */
+static const int FIELD_AT[KIT_ROAD_FIELDS] = { 2, 3, 0, 1 };
+
+static void step_free(KitRoadStep *s)
+{
+    free(s->path), free(s->before), free(s->after);
+    memset(s, 0, sizeof *s);
+}
+
+/* a new step: what waited for Redo is gone, and the oldest goes when the list is full */
+static void remember(KitRoadHistory *h, KitRoadStep step)
+{
+    while (h->count > h->at) step_free(&h->step[--h->count]);
+    if (h->count == KIT_ROAD_STEPS) {
+        step_free(&h->step[0]);
+        memmove(&h->step[0], &h->step[1], (size_t)(--h->count) * sizeof h->step[0]);
+        h->step[h->count] = (KitRoadStep){ 0 };
+    }
+    h->step[h->count++] = step;
+    h->at = h->count;
+}
+
+/* the TRI `tri` with the field set, as the text of its nodes table: what the step writes */
+static uint8_t *edited_table(uint8_t *tri, size_t size, KitRoadField field, int first, int last, int value, size_t *len, ExchangeError *err)
+{
+    Tri t;
+    if (tri_open(&t, tri, size) != TRI_OK || (uint32_t)last >= t.node_count) { exchange_fail(err, "the road has no nodes %d to %d", first, last); return NULL; }
+    for (int i = first; i <= last; ++i) tri[TRI_NODES_OFFSET + i * TRI_NODE_SIZE + FIELD_AT[field]] = (uint8_t)value;
+    FileSet tables;
+    fileset_init(&tables);
+    uint8_t *made = NULL;
+    if (tri_export(tri, size, &tables, err)) {
+        const SetFile *nodes = fileset_find(&tables, "nodes.tsv");
+        if (nodes != NULL && (made = malloc(nodes->size)) != NULL) memcpy(made, nodes->data, *len = nodes->size);
+        else exchange_fail(err, "cannot make the nodes table");
+    }
+    fileset_free(&tables);
+    return made;
+}
+
+int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    char rel[64], path[PATH_MAX];
+    if (field < 0 || field >= KIT_ROAD_FIELDS || first < 0 || last < first || value < 0 || value > 255) {
+        snprintf(why, cap, "nothing of the road is %d at nodes %d to %d", value, first, last);
+        return 0;
+    }
+    snprintf(rel, sizeof rel, "stage%d/road/nodes.tsv", stage);
+    if (!fsio_find_ci(kit, rel, path, sizeof path)) { snprintf(why, cap, "the project has no %s", rel); return 0; }
+    KitRoadStep step = { 0 };
+    uint8_t *tri = NULL;
+    size_t size = 0;
+    if ((step.before = fsio_read_file(path, &step.before_size, &err)) != NULL && track_kit_road(kit, stage, &tri, &size, &err))
+        step.after = edited_table(tri, size, field, first, last, value, &step.after_size, &err);
+    free(tri);
+    if (step.after != NULL && step.after_size == step.before_size && memcmp(step.after, step.before, step.after_size) == 0) {
+        step_free(&step);
+        return 1;
+    }
+    if (step.after == NULL || (step.path = strdup(path)) == NULL || !fsio_write_file(path, step.after, step.after_size, 1, &err)) {
+        snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "out of memory");
+        step_free(&step);
+        return 0;
+    }
+    remember(history, step);
+    return 1;
+}
+
+int kit_road_can(const KitRoadHistory *history, int redo)
+{
+    return redo ? history->at < history->count : history->at > 0;
+}
+
+int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap)
+{
+    if (!kit_road_can(history, redo)) { snprintf(why, cap, "nothing to %s", redo ? "redo" : "undo"); return 0; }
+    const KitRoadStep *s = &history->step[redo ? history->at : history->at - 1];
+    const uint8_t *from = redo ? s->before : s->after, *to = redo ? s->after : s->before;
+    const size_t from_size = redo ? s->before_size : s->after_size, to_size = redo ? s->after_size : s->before_size;
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *now = fsio_read_file(s->path, &size, &err);
+    const int same = now != NULL && size == from_size && memcmp(now, from, size) == 0;
+    free(now);
+    if (!same) { snprintf(why, cap, "the road's table was changed outside Studio: not overwritten"); return 0; }
+    if (!fsio_write_file(s->path, to, to_size, 1, &err)) { snprintf(why, cap, "%s", err.message); return 0; }
+    history->at += redo ? 1 : -1;
+    return 1;
+}
+
+void kit_road_history_free(KitRoadHistory *history)
+{
+    while (history->count > 0) step_free(&history->step[--history->count]);
+    history->at = 0;
+}

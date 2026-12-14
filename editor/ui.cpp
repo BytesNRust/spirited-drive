@@ -741,6 +741,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
     } else if (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) {   // a whole track or an imported one: its card, under it the problems and the log
+        if (a->confirm == APP_ACT_NONE && a->kind == APP_KIND_KIT) car_shortcuts(a);   // the road's edits
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr("StudioKitDock"), ImGui::GetMainViewport());
         static bool kit_laid_out;
         if (step_nav_layout_due()) {

@@ -1,8 +1,11 @@
 /* The plan of a whole track's stage (editor/kit_plan.h) against the CD's TRI the kit was made from: every node, the terrain rows' outline and the scenery.
  * usage: test_editor_kit_plan KIT CD (run by editor_kit_plan.sh) */
+#include "app.h"
 #include "kit_plan.h"
+#include "kit_road.h"
 
 #include "formats/tri.h"
+#include "studio/track_kit.h"
 #include "race/track_geometry.h"
 #include "race/track_objects.h"
 #include "test.h"
@@ -10,6 +13,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static uint8_t *slurp(const char *path, size_t *size)
 {
@@ -61,6 +65,106 @@ static void stage_equals_the_tri(const char *kit, const char *cd, int stage)
     free(file);
 }
 
+static uint8_t *road(const char *kit, size_t *size)
+{
+    ExchangeError err = { { 0 } };
+    uint8_t *data = NULL;
+    CHECK_EQ_INT(track_kit_road(kit, 1, &data, size, &err), 1);
+    return data;
+}
+
+/* the bytes of `now` that differ from `before` are exactly field `at` (its offset in the node record) of nodes first..last, each now `value` */
+static void only_these_differ(const uint8_t *before, const uint8_t *now, size_t size, int at, int first, int last, int value)
+{
+    int bad = 0;
+    for (size_t i = 0; i < size; ++i) {
+        const long rel = (long)i - TRI_NODES_OFFSET;
+        const int inside = rel >= 0 && rel % TRI_NODE_SIZE == at && rel / TRI_NODE_SIZE >= first && rel / TRI_NODE_SIZE <= last;
+        bad += inside ? now[i] != value : now[i] != before[i];
+    }
+    CHECK_EQ_INT(bad, 0);
+}
+
+static void a_stretch_of_the_road_is_edited(const char *kit)
+{
+    static KitPlan plan;
+    static KitRoadHistory history;
+    char why[200] = "";
+    size_t size = 0, n = 0;
+    uint8_t *before = road(kit, &size);
+    CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+    CHECK_EQ_INT(plan.field[KIT_ROAD_LEFT_WALL][10], before[TRI_NODES_OFFSET + 10 * TRI_NODE_SIZE + 2]);
+    CHECK_EQ_INT(plan.changed[10], 0);
+    const int value = plan.field[KIT_ROAD_LEFT_WALL][10] ^ 1;
+
+    CHECK_EQ_INT(kit_road_can(&history, 0), 0);
+    CHECK_EQ_INT(kit_road_set(kit, 1, KIT_ROAD_LEFT_WALL, 10, 20, value, &history, why, sizeof why), 1);
+    uint8_t *edited = road(kit, &n);
+    CHECK_EQ_INT((int)n, (int)size);
+    only_these_differ(before, edited, size, 2, 10, 20, value);
+    CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+    CHECK_EQ_INT(plan.field[KIT_ROAD_LEFT_WALL][20], value);
+    CHECK(plan.changed[10] && plan.changed[20] && !plan.changed[9] && !plan.changed[21]);
+
+    CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+    uint8_t *undone = road(kit, &n);
+    CHECK(memcmp(undone, before, size) == 0);
+    CHECK_EQ_INT(kit_road_can(&history, 1), 1);
+    CHECK_EQ_INT(kit_road_step(&history, 1, why, sizeof why), 1);
+    uint8_t *redone = road(kit, &n);
+    CHECK(memcmp(redone, edited, size) == 0);
+
+    /* a table changed outside Studio is not overwritten by Undo */
+    char path[1100];
+    snprintf(path, sizeof path, "%s/stage1/road/nodes.tsv", kit);
+    FILE *f = fopen(path, "ab");
+    CHECK(f != NULL && fputs("# mine\n", f) >= 0 && fclose(f) == 0);
+    why[0] = '\0';
+    CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 0);
+    CHECK(why[0] != '\0');
+
+    CHECK_EQ_INT(kit_road_set(kit, 1, KIT_ROAD_LEFT_WALL, 20, 10, value, &history, why, sizeof why), 0);
+    CHECK_EQ_INT(kit_road_set(kit, 1, KIT_ROAD_LEFT_WALL, 0, 100000, value, &history, why, sizeof why), 0);
+    CHECK_EQ_INT(kit_road_set(kit, 1, KIT_ROAD_LEFT_WALL, 0, 1, 256, &history, why, sizeof why), 0);
+    kit_road_history_free(&history);
+    kit_plan_free(&plan);
+    free(before), free(edited), free(undone), free(redone);
+}
+
+/* the plan, the picked stretch and the steps to take back belong to the project that is open: opening one again starts with none */
+static void opening_a_project_starts_over(const char *kit)
+{
+    static App app;
+    CHECK_EQ_INT(app_kit_into(&app, kit), 1);
+    CHECK_EQ_INT(app_kit_plan_show(&app, 2), 1);
+    app.kit_from = 3, app.kit_to = 5;
+    CHECK_EQ_INT(app_kit_road_set(&app, KIT_ROAD_RIGHT_SHOULDER, app.kit_plan->field[KIT_ROAD_RIGHT_SHOULDER][3] ^ 1), 1);
+    CHECK_EQ_INT(app.kit_plan->changed[5], 1);
+    CHECK_EQ_INT(app_can_undo(&app), 1);
+    CHECK_EQ_INT(app_undo(&app), 1);
+    CHECK_EQ_INT(app.kit_plan->changed[5], 0);
+    CHECK_EQ_INT(app_can_redo(&app), 1);
+    CHECK_EQ_INT(app_kit_into(&app, kit), 1);
+    CHECK(app.kit_plan == NULL);
+    CHECK_EQ_INT(app.kit_to, 0);
+    CHECK_EQ_INT(app_can_undo(&app) || app_can_redo(&app), 0);
+    app_free(&app);
+}
+
+/* a stage of the CD is over 11 km long: the fit holds all of it even in a low window */
+static void a_long_stage_fits_the_window(void)
+{
+    static KitPlan plan;
+    plan.nodes = 2;
+    plan.left[1].z = plan.right[1].z = plan.centre[1].z = 12000;
+    View v = { 0 };
+    kit_plan_fit(&plan, &v, 1200, 280);
+    double x, top, bottom;
+    view_to_screen(&v, 0, 12000, &x, &top);
+    view_to_screen(&v, 0, 0, &x, &bottom);
+    CHECK(top >= 0 && bottom <= 280 && bottom - top > 100);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3) return 2;
@@ -71,5 +175,8 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(kit_plan_load(argv[1], 3, &plan, why, sizeof why), 0);
     CHECK(why[0] != '\0');
     CHECK_EQ_INT(plan.nodes, 0);
+    a_stretch_of_the_road_is_edited(argv[1]);
+    opening_a_project_starts_over(argv[1]);
+    a_long_stage_fits_the_window();
     return TEST_REPORT();
 }

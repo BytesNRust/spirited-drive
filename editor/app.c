@@ -43,6 +43,9 @@ static void drop_road(App *a)
     a->kart.rgba = NULL;
     free(a->kit_plan);
     a->kit_plan = NULL;
+    if (a->kit_road != NULL) kit_road_history_free(a->kit_road);
+    free(a->kit_road);
+    a->kit_road = NULL;
     a->kart.scanned = 0;
     free(a->nodes);
     free(a->flags);

@@ -18,12 +18,21 @@ kit="$work/ws/tracks/my-road"
 mkdir -p "$work/ws/tracks"
 "$studio" track kit --data "$data" --port-data "$port" --from CL --id my-road --stem MYROAD --name "My Road" --out "$kit" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit 1; }
 
-"$unit" "$kit" "$data" || fail "kit_plan against the CD's TRI"
+cp -R "$kit" "$work/unit-kit"
+"$unit" "$work/unit-kit" "$data" || fail "kit_plan against the CD's TRI"
 
 run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 run "patience:5,ui-rect:kit_plan,kit-plan,ui-click:kit_plan_stage2,patience:5,kit-plan" || fail "the plan view: $(tail -5 "$work/log")"
 grep -q "^kit plan: stage 1 nodes [1-9][0-9]* " "$work/log" || fail "no plan of stage 1: $(grep -i plan "$work/log")"
 grep -q "^kit plan: stage 2 nodes [1-9][0-9]* " "$work/log" || fail "the radio did not show stage 2: $(grep -i plan "$work/log")"
+
+# a stretch picked by its node numbers, its left wall typed, then Undo
+run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,kit-road,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,patience:5,kit-road,undo,patience:5,kit-road" ||
+    fail "editing a stretch: $(tail -5 "$work/log")"
+[ "$(grep -c '^kit road: from 10 to 20 ' "$work/log")" -eq 3 ] || fail "the stretch was not picked: $(grep -i 'kit road' "$work/log")"
+grep '^kit road:' "$work/log" | sed -n 1p | grep -q 'changed 0$' || fail "an untouched road reads as changed: $(grep 'kit road' "$work/log")"
+grep '^kit road:' "$work/log" | sed -n 2p | grep -q 'left-wall 9.500 .*changed 11$' || fail "the typed wall did not reach the stretch: $(grep 'kit road' "$work/log")"
+grep '^kit road:' "$work/log" | sed -n 3p | grep -q 'changed 0$' || fail "Undo did not take it back: $(grep 'kit road' "$work/log")"
 
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"
