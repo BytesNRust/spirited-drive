@@ -20,7 +20,7 @@ namespace {
 constexpr int ROW_ORDER[LT_POINTS] = { 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5 };
 constexpr const char *ROW_LABEL[LT_POINTS] = { "10", "9", "8", "7", "6", "C", "1", "2", "3", "4", "5" };
 constexpr float ROW_H = 13.0f, RULER_H = 18.0f, LABEL_W = 22.0f;
-constexpr ImU32 ROWS_EDGE = IM_COL32(255, 191, 51, 255), BRIGHT_EDGE = IM_COL32(70, 170, 255, 255);
+constexpr ImU32 ROWS_EDGE = IM_COL32(255, 191, 51, 255), BRIGHT_EDGE = IM_COL32(70, 170, 255, 255), PAINT_EDGE = IM_COL32(90, 220, 110, 255);
 
 struct Cells {
     std::vector<unsigned char> out, marks;
@@ -113,7 +113,7 @@ void grid(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
             while (end < nodes && c.marks[static_cast<size_t>(end) * LT_POINTS + point] == mark) end++;
             if (mark != 0 && node_x(at.x, end) > at.x) {
                 const float x0 = node_x(at.x, n), x1 = node_x(at.x, end);
-                dl->AddRect(ImVec2(x0 > at.x ? x0 : at.x, y0), ImVec2(x1 < at.x + width ? x1 : at.x + width, y1), (mark & LIGHT_BAND_ROWS) != 0 ? ROWS_EDGE : BRIGHT_EDGE);
+                dl->AddRect(ImVec2(x0 > at.x ? x0 : at.x, y0), ImVec2(x1 < at.x + width ? x1 : at.x + width, y1), (mark & LIGHT_BAND_PAINT) != 0 ? PAINT_EDGE : (mark & LIGHT_BAND_ROWS) != 0 ? ROWS_EDGE : BRIGHT_EDGE);
             }
             n = end;
         }
@@ -177,8 +177,8 @@ void light_band_draw(App *a)
     if (ImGui::SmallButton("Whole track")) light_band_whole(&g_view, nodes, width);
     ui_probe("light_band_whole");
     ImGui::SameLine();
-    help_marker("The light of every point of the road along the track, as the track's file leaves it: the game's made rows, then the Rows and Brightness lines. An orange outline is a Rows line, a "
-                "blue one a Brightness line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
+    help_marker("The light of every point of the road along the track, as the track's file leaves it: the game's made rows, then the Rows, Brightness and paint lines. An orange outline is a Rows line, a "
+                "blue one a Brightness line, a green one a paint line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
                 "a click puts the photo there.");
 
     ImDrawList *dl = ImGui::GetWindowDrawList();

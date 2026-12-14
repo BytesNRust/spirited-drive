@@ -461,6 +461,7 @@ void track_light_file_free(TrackLightFile *file)
 {
     if (file == NULL) return;
     free(file->row_set);
+    free(file->tweaks.paint);
     track_node_light_free(&file->light);
     memset(file, 0, sizeof *file);
 }
@@ -509,7 +510,7 @@ static void apply_lamps(const TrackLightTweaks *tweaks, TrackNodeLight *light, i
 void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, int lamps, int ring)
 {
     if (tweaks == NULL || light == NULL) return;
-    if (tweaks->brightness_count > 0 && light->data != NULL && light->nodes > 0) {   /* port (pool_brightness): the rows before the retouches, for the headlights' pool */
+    if ((tweaks->brightness_count > 0 || tweaks->paint != NULL) && light->data != NULL && light->nodes > 0) {   /* port (pool_brightness): the rows before the retouches, for the headlights' pool */
         free(light->data_plain);
         light->data_plain = malloc((size_t)light->nodes * TRACK_NODE_LIGHT_POINTS);
         if (light->data_plain != NULL) memcpy(light->data_plain, light->data, (size_t)light->nodes * TRACK_NODE_LIGHT_POINTS);
@@ -532,6 +533,10 @@ void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, in
                     }
                 }
         }
+    for (size_t i = 0; tweaks->paint != NULL && light->data != NULL && i < (size_t)light->nodes * TRACK_NODE_LIGHT_POINTS; i++) {
+        const int v = light->data[i] + tweaks->paint[i];
+        light->data[i] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+    }
     int zone_looks = 0;
     for (int i = 0; i < tweaks->zone_count; i++) zone_looks += tweaks->zones[i].tone >= 0;
     zone_looks += tweaks->step_count;

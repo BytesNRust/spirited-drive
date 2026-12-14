@@ -1,11 +1,11 @@
-/* The light band of the Track light window: the light of every node's 11 points as the track's light file leaves the game's made rows (its `rows` lines, then its `brightness` lines, in file
+/* The light band of the Track light window: the light of every node's 11 points as the track's light file leaves the game's made rows (its `rows` lines, then its `brightness` lines, then its `paint` offsets, in file
  * order, as the game applies them; not the tunnel looks, tones or lamps), and the view over it: which node is at the left edge and how wide a node is. Pure C, no window. */
 #ifndef TNFS_EDITOR_LIGHT_BAND_H
 #define TNFS_EDITOR_LIGHT_BAND_H
 
 #include "light_track.h"
 
-enum { LIGHT_BAND_ROWS = 1, LIGHT_BAND_BRIGHTNESS = 2 };   /* the marks of a cell: which kind of line wrote it */
+enum { LIGHT_BAND_ROWS = 1, LIGHT_BAND_BRIGHTNESS = 2, LIGHT_BAND_PAINT = 4 };   /* the marks of a cell: which kind of line wrote it */
 
 /* `made` is nodes * LT_POINTS bytes (light_photo_made_rows); `out` and `marks` are as big. */
 void light_band_cells(const LightTrack *f, int time, const unsigned char *made, unsigned nodes, unsigned char *out, unsigned char *marks);

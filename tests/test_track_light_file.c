@@ -560,8 +560,41 @@ static void test_tunnel_lamp_lines(void)
     CHECK(!parse_old(text, (size_t)n, &f, &bad) && bad == 3 + TRACK_LIGHT_MAX_TUNNEL_LAMPS);
 }
 
+/* `paint N o0..o10`: the painted layer of a time, offsets over the node's row after its brightness lines; a point the light left at 0 can be lifted */
+static void test_paint_lines(void)
+{
+    const char *text = "track AL1\ntime A\n  paint 4 9 9 9 9 9 9 9 9 9 9 9\ntime B\n  brightness 3 3 50\n  paint 3 10 -10 300 0 0 0 0 0 0 0 0\n  paint 3 10 -10 255 -255 0 0 0 0 0 0 1\n  paint 5 0 0 0 0 0 0 0 0 -255 0 0\n";
+    TrackLightFile f = { 0 };
+    int bad = 0;
+    CHECK(!track_light_track_parse(text, strlen(text), "AL1", 'B', NODES, &f, &bad) && bad == 6);   /* 300 is past the most */
+    const char *good = "track AL1\ntime A\n  paint 4 9 9 9 9 9 9 9 9 9 9 9\ntime B\n  brightness 3 3 50\n  paint 3 -1 0 0 0 0 0 0 0 0 0 0\n  paint 3 10 -10 255 -255 0 0 0 0 0 0 1\n  paint 5 0 0 0 0 0 0 0 0 -255 0 0\n";
+    CHECK(track_light_track_parse(good, strlen(good), "AL1", 'B', NODES, &f, &bad));
+    TrackNodeLight l = { 0 };
+    l.nodes = NODES;
+    l.data = malloc((size_t)NODES * TRACK_NODE_LIGHT_POINTS);
+    memset(l.data, 100, (size_t)NODES * TRACK_NODE_LIGHT_POINTS);
+    l.data[5 * TRACK_NODE_LIGHT_POINTS + 8] = 0;
+    track_light_apply(&f.tweaks, &l, 0, 0);
+    const uint8_t *const three = &l.data[3 * TRACK_NODE_LIGHT_POINTS];
+    CHECK(three[0] == 60 && three[1] == 40 && three[2] == 255 && three[3] == 0 && three[4] == 50 && three[10] == 51);   /* the later line of a node; over the 50 % */
+    CHECK(l.data[5 * TRACK_NODE_LIGHT_POINTS + 8] == 0 && l.data[4 * TRACK_NODE_LIGHT_POINTS] == 100);   /* node 4 is painted at dawn only */
+    CHECK(l.data_plain != NULL && l.data_plain[3 * TRACK_NODE_LIGHT_POINTS] == 100);
+    track_node_light_free(&l);
+    track_light_file_free(&f);
+    static const char *const BAD[] = { "paint 40 0 0 0 0 0 0 0 0 0 0 0", "paint 3 0 0 0 0 0 0 0 0 0 0", "paint 3 0 0 0 0 0 0 0 0 0 0 0 0", "paint 3 -256 0 0 0 0 0 0 0 0 0 0",
+                                       "paint 3 x 0 0 0 0 0 0 0 0 0 0" };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        char t[256];
+        snprintf(t, sizeof t, "track AL1\ntime B\n%s\n", BAD[i]);
+        CHECK(!track_light_track_parse(t, strlen(t), "AL1", 'B', NODES, &f, &bad) && bad == 3);
+        snprintf(t, sizeof t, "track AL1\ntime A\n%s\n", BAD[i]);   /* another time's line is checked too */
+        CHECK(!track_light_track_parse(t, strlen(t), "AL1", 'B', NODES, &f, &bad) && bad == 3);
+    }
+}
+
 int main(void)
 {
+    test_paint_lines();
     test_weather_closed_zones();
     test_the_tunnel_lines();
     test_the_sun_line();

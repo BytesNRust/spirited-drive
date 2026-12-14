@@ -1,5 +1,5 @@
 #!/bin/sh
-# A file's `rows` line in the game and the two dumps Studio reads (drive_light.c): AL1 at dusk with `rows 1590 1595` of 200 in the underpass. TNFS_LIGHT_ROWS_BEFORE has the rows the game made, without
+# A file's `rows` and `paint` lines in the game and the two dumps Studio reads (drive_light.c): AL1 at dusk with `rows 1590 1595` of 200 in the underpass. TNFS_LIGHT_ROWS_BEFORE has the rows the game made, without
 # the file's own `rows` lines (dark at the outer points there); TNFS_LIGHT_ROWS_DUMP has the light of the run, where the line's nodes are lit at every point.
 # usage: tests/light_rows_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
@@ -9,7 +9,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_rows.XXXXXX")
 mkdir -p "$work/user" "$work/mods/track_light"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
-awk '{ print } $1 == "time" && $2 == "C" { print "  rows 1590 1595 200 200 200 200 200 200 200 200 200 200 200" }' data/track_light/AL1.txt > "$work/mods/track_light/AL1.txt"
+awk '{ print } $1 == "time" && $2 == "C" { print "  rows 1590 1595 200 200 200 200 200 200 200 200 200 200 200"; print "  paint 1600 255 255 255 255 255 255 255 255 255 255 255" }' data/track_light/AL1.txt > "$work/mods/track_light/AL1.txt"
 TNFS_LIGHT_TIME=dusk TNFS_WEATHER=clear TNFS_LIGHT_ROWS_DUMP="$work/after" TNFS_LIGHT_ROWS_BEFORE="$work/before" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
   timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --mods "$work/mods" --drive AL1 --node 30 --screenshot "$work/s.ppm" > /dev/null 2>&1
 points() {   # file node: its eleven values
@@ -24,6 +24,7 @@ for n in 1590 1592 1595; do
 done
 dark=0
 for n in 1596 1600 1605; do case " $(points before $n) " in *" 0 "*) dark=1 ;; esac; done
+[ "$(points after 1600)" = "255 255 255 255 255 255 255 255 255 255 255" ] || { echo "FAIL: node 1600's paint did not reach the light: $(points after 1600) (made: $(points before 1600))"; status=1; }
 [ $dark = 1 ] || { echo "FAIL: the made rows of the underpass are not dark anywhere: is this the right place?"; status=1; }
 [ $status -eq 0 ] && echo "light_rows_game: ok"
 find "$work" -delete

@@ -17,6 +17,12 @@ static const char FILE_TEXT[] =
     "  rows 5 5 200 200 200 200 200 200 200 200 200 200 200\n"         /* the later rows line wins */
     "  brightness 5 7 300 right\n"                                      /* over the first one: p1..p5, clamped to 255 */
     "  brightness 30 30 0 p0\n"
+    "  paint 30 0 0 -200 0 0 0 0 0 0 0 0\n"
+    "  paint 8 50 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 8 0 0 0 0 0 0 0 0 0 0 0\n"                               /* the later line of a node replaces it, a 0 too */                           /* the painted layer: added after the brightness lines, clamped */
+    "  paint 0 10 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 5 0 7 0 0 0 0 0 0 0 0 255\n"
+    "  paint 40 0 0 0 0 0 0 0 0 0 0 0\n"                              /* a node past the track: a bad line, not painted */
     "time N\n"
     "  brightness 0 39 10\n";
 
@@ -34,8 +40,9 @@ static void cells(void)
     light_band_cells(&f, LT_TIME_B, made, NODES, out, marks);
     CHECK_EQ_INT(at(20, 0), 90);
     CHECK_EQ_INT(mark(20, 0), 0);
-    CHECK_EQ_INT(at(0, 0), 45);
-    CHECK_EQ_INT(mark(0, 0), LIGHT_BAND_BRIGHTNESS);
+    CHECK_EQ_INT(at(0, 0), 55);
+    CHECK_EQ_INT(mark(0, 0), LIGHT_BAND_BRIGHTNESS | LIGHT_BAND_PAINT);
+    CHECK_EQ_INT(mark(0, 1), LIGHT_BAND_BRIGHTNESS);   /* a 0 offset paints nothing */
     CHECK_EQ_INT(at(4, 2), 51);   /* 102 * 50 / 100 */
     CHECK_EQ_INT(mark(4, 2), LIGHT_BAND_ROWS | LIGHT_BAND_BRIGHTNESS);
     CHECK_EQ_INT(at(6, 0), 50);
@@ -45,6 +52,13 @@ static void cells(void)
     CHECK_EQ_INT(at(7, 5), 135);  /* 90 / 2 * 3 */
     CHECK_EQ_INT(at(30, 0), 0);
     CHECK_EQ_INT(at(30, 1), 90);
+    CHECK_EQ_INT(at(30, 2), 0);    /* 90 - 200 */
+    CHECK_EQ_INT(mark(30, 2), LIGHT_BAND_PAINT);
+    CHECK_EQ_INT(at(5, 10), 255);  /* + 255 */
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_PAINT), 5);
+    CHECK_EQ_INT(at(8, 0), 45);
+    CHECK_EQ_INT(mark(8, 0), LIGHT_BAND_BRIGHTNESS);
+    CHECK_EQ_INT(light_track_count(&f, LT_TIME_B, LT_BAD), 1);
     CHECK_EQ_INT(mark(30, 1), 0);
     light_band_cells(&f, LT_TIME_A, made, NODES, out, marks);   /* a time with no block: the made rows */
     CHECK(memcmp(out, made, sizeof out) == 0);
