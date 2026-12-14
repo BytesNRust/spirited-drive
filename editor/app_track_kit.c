@@ -8,10 +8,12 @@
 #include "formats/validate.h"
 #include "kit_art.h"
 #include "kit_reshape.h"
+#include "studio/car_kit.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
 #include "track_masks.h"
 #include "track_kit_project.h"
+#include "wizard.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -53,6 +55,8 @@ static int read_card(App *a, const char *dir)
         snprintf(a->status, sizeof a->status, "mod.ini: %s", f == NULL ? "cannot read it" : why);
         return 0;
     }
+    char from[MOD_INI_STEM_MAX + 1];
+    a->kit_made_from = car_kit_base(dir, from, sizeof from) ? wizard_whole_name_of(from) : NULL;
     return 1;
 }
 

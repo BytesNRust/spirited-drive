@@ -34,6 +34,7 @@ typedef struct {
 /* the stem the whole track `index` is copied from (AL, CY, CL, TR1..TR7) and its name in the game's menu; NULL past the ten */
 const char *wizard_whole_from(int index);
 const char *wizard_whole_name(int index);
+const char *wizard_whole_name_of(const char *from);   /* the name of the whole track `from` (wizard_whole_from's), NULL for none */
 /* how many originals a type has */
 int wizard_bases(int type);
 /* asks for the window in `mode` on `type` with original `base` chosen (the first when out of range), name, id and project empty */

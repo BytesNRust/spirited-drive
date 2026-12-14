@@ -504,7 +504,7 @@ void kit_panel(App *a)
             ImGui::Text("%s", m.name);
             ImGui::Text("Id  %s", m.id);
             ImGui::Text("Stem  %s", m.stem);
-            ImGui::Text("Made from  %s", base_name(m.traits_from));
+            ImGui::Text("Made from  %s", a->kit_made_from != nullptr ? a->kit_made_from : base_name(m.traits_from));
             ImGui::Text("Stages  %s", m.segments);
             ImGui::SameLine();
             help_marker("A whole copy of the track: every stage with its road, scenery, pictures, light and masks. They are files in the stage folders of the project; change them with your own "
