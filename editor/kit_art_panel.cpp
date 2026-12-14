@@ -64,6 +64,32 @@ void list(App *a)
     ImGui::EndChild();
 }
 
+/* Replace and Resize: a PNG of the author's, or the picture that is there, at the size asked for */
+void change(App *a)
+{
+    path_field(a, "PNG", "a picture to put in", a->tex_png, sizeof a->tex_png, 4, "kit_art_replace_png");
+    ImGui::BeginDisabled(a->tex_png[0] == '\0');
+    if (ImGui::Button("Replace")) app_kit_art_set(a, 1, 0, 0);
+    ui_probe("kit_art_replace");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(60);
+    ImGui::InputInt("##kit_art_w", &a->kart.new_w, 0, 0);
+    ui_probe("kit_art_size_w");
+    ImGui::SameLine();
+    ImGui::TextUnformatted("x");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(60);
+    ImGui::InputInt("##kit_art_h", &a->kart.new_h, 0, 0);
+    ui_probe("kit_art_size_h");
+    ImGui::SameLine();
+    if (ImGui::Button("Resize")) app_kit_art_set(a, a->tex_png[0] != '\0', a->kart.new_w, a->kart.new_h);
+    ui_probe("kit_art_resize");
+    ImGui::SameLine();
+    help_marker("Replace puts your PNG in at the picture's size; Resize changes the size, with your PNG when the box has one. The colours are the nearest of the picture's "
+                "palette, and Revert puts the original back. The game reads about 1.4 MB of a bank: the build refuses a larger one.");
+}
+
 void picked(App *a, ImTextureID picture)
 {
     ImGui::BeginGroup();
@@ -76,6 +102,9 @@ void picked(App *a, ImTextureID picture)
     if (ImGui::Button("Revert to the original")) app_kit_art_revert(a);
     ui_probe("kit_art_revert");
     ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(!any);
+    change(a);
     ImGui::EndDisabled();
     if (picture != 0 && a->kart.w > 0 && a->kart.h > 0) {
         const ImVec2 room = ImGui::GetContentRegionAvail();
@@ -103,7 +132,8 @@ void kit_art_panel(App *a, ImTextureID picture)
         ImGui::SameLine();
         ImGui::Text("%d changed", a->kart.art.changed);
         ImGui::SameLine();
-        help_marker("The pictures are PNG files in the project's stage folders. Keep their size and their colours: Drive and Deliver > Zip put them in the track.");
+        help_marker("The pictures are PNG files in the project's stage folders, one bank for each time of day and variant. Keep their colours; change a size with Resize, not by painting: "
+                    "Drive and Deliver > Zip put them in the track.");
         list(a);
         ImGui::SameLine();
         picked(a, picture);

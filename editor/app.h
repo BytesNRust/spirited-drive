@@ -182,6 +182,7 @@ typedef struct {
         uint8_t *rgba;           /* the picked picture, w x h; NULL for none */
         int w, h;
         unsigned serial;         /* one more for each new picture, so that the window makes its texture again */
+        int new_w, new_h;        /* the size typed for Resize; the picked picture's on a pick */
     } kart;
     KitPlan *kit_plan;           /* a whole track's plan view (kit_plan.h), made when the Card is first drawn; NULL until then */
     View kit_view;               /* its own view: the track editor's is `view` */
@@ -756,6 +757,8 @@ int app_kit_art_show(App *a, int stage, int part);
 int app_kit_art_pick(App *a, int i);
 void app_kit_art_reread(App *a);   /* reads the bank on show again and picks the same picture */
 int app_kit_art_revert(App *a);
+/* Puts a->tex_png into the picked picture (NULL scales the one there: png 0) at w x h, 0 0 for its own size; kit_art_set. */
+int app_kit_art_set(App *a, int png, int w, int h);
 int app_kit_art_open(App *a);
 /* Physics from (dep102; app_physics.c): the physics of `word`'s car (car_physics_words) copied into the open car kit's specs/specs.tsv and specs/pdn.tsv, as car_physics_from does. Refused
  * in the status, and nothing written, when the open car is not a kit in the current layout, is one of the game's own, or the files are not there. 1 when copied (the status says how many rows). Build makes the car with them. */
