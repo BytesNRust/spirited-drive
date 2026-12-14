@@ -51,4 +51,5 @@ grep -q '^race end: .*The game took alps as track' "$work/log" || fail "the game
 studio "$work/ws2/tracks/alps" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 6 \
     --steps ui-click:deliver,patience:5,ui-click:track_build,patience:60,ui-click:zip_write,patience:60,ui-click:deliver,patience:5,ui-click:track_install,poll-wait:30,status || fail "Install of a whole track: $(tail -8 "$work/log")"
 grep -q 'installed into ' "$work/log" || fail "the whole track was not installed: $(tail -3 "$work/log")"
+grep -q 'installed into .*edition.*Restomod' "$work/log" || fail "Install does not say what turns the track on: $(tail -3 "$work/log")"
 exit "$failures"

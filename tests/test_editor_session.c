@@ -903,6 +903,7 @@ static void check_app_flow(void)
         CHECK(!app_build(a) && strstr(a->status, "installing") != NULL);   /* nor a Build: the installer reads the zip */
         for (int i = 0; i < 1000 && app_install_poll(a); ++i) usleep(10000);
         CHECK(!app_install_busy(a) && strstr(a->status, "installed into") != NULL);
+        CHECK(strstr(a->status, "Restomod") != NULL && strstr(a->status, "edition") != NULL);   /* installing alone turns nothing on: the author is told what does */
         snprintf(made, sizeof made, "%s/mods/two", user);
         struct stat st;
         CHECK(stat(made, &st) == 0);

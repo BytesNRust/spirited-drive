@@ -1086,6 +1086,9 @@ int app_install_poll(App *a)
             if (car_edit_version_next(a->edit.now.value[CE_VERSION], next, sizeof next))
                 snprintf(a->status + n, sizeof a->status - n, "; the game says the files changed but the version did not: raise Version in the Car tab to %s", next);
             else snprintf(a->status + n, sizeof a->status - n, "; the game says the files changed but the version did not: raise Version in the Car tab");
+        } else {   /* installing only makes a piece available (docs/modding.md, Editions) */
+            const size_t n = strlen(a->status);
+            snprintf(a->status + n, sizeof a->status - n, "; off until an edition lists it, Restomod only (Stock and Restored load no mods)");
         }
     } else {
         snprintf(a->status, sizeof a->status, "install failed: %s", a->install.why);
