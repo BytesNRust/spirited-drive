@@ -179,6 +179,24 @@ int app_kit_reshape_drag(App *a, int first, int at, int last, double dx, double 
     return 1;
 }
 
+int app_kit_reshape_splice(App *a, int repeat)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    const int stage = a->kit_plan->stage, before = a->kit_plan->built_nodes;
+    if (!(repeat != 0 ? kit_reshape_splice(a->dir, stage, a->kit_from, a->kit_to, repeat, a->kit_road, why, sizeof why)
+                      : kit_reshape_unsplice(a->dir, stage, a->kit_from, a->kit_to, a->kit_road, why, sizeof why))) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    const int from = a->kit_from / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, to = a->kit_to / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT + TRI_NODES_PER_SEGMENT - 1;
+    plan_reread(a);
+    snprintf(a->status, sizeof a->status, "nodes %d to %d %s: the road has %d nodes (%d before); a changed road starts its records anew", from, to,
+             repeat > 0 ? "repeated" : repeat < 0 ? "cut" : "as before the cuts and repeats", a->kit_plan != NULL ? a->kit_plan->built_nodes : 0, before);
+    return 1;
+}
+
 int app_kit_road_raise(App *a, double metres)
 {
     char why[APP_MSG] = "";

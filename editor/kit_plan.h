@@ -3,6 +3,7 @@
 #ifndef TNFS_EDITOR_KIT_PLAN_H
 #define TNFS_EDITOR_KIT_PLAN_H
 
+#include "formats/road_reshape.h"
 #include "formats/tri.h"
 #include "kit_road.h"
 #include "view.h"
@@ -31,6 +32,10 @@ typedef struct {
     int reshaped;                                                    /* 1: the road is moved by the stage's reshape.tsv (kit_reshape.h) */
     KitPlanPoint base[TRI_NODE_CAPACITY];                            /* reshaped: where each node is before the list moves it */
     double turn[TRI_NODE_CAPACITY];                                  /* and how far the list turns it, radians */
+    int splices;                                                     /* the list's cuts and repeats (in base nodes, as everything above is) */
+    RoadSplice splice[ROAD_SPLICE_MAX];
+    int built_nodes;                                                 /* the node count they make */
+    KitPlanPoint built[TRI_NODE_CAPACITY];                           /* splices: the road they make */
 } KitPlan;
 
 /* Stage `stage` of the kit at `kit` into `out`. 0 with `why`, and `out` empty, when it does not build. */

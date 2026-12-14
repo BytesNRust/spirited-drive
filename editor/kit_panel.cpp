@@ -4,6 +4,7 @@
 #include "app.h"
 extern "C" {
 #include "formats/road_reshape.h"
+#include "kit_reshape.h"
 }
 #include "help_marker.h"
 #include "imgui.h"
@@ -13,6 +14,7 @@ extern "C" {
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 const char *const PANEL_KIT = "Whole track";
@@ -86,7 +88,8 @@ void import_card(App *a)
 }
 
 const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255), PLAN_EDITED = IM_COL32(230, 150, 50, 255),
-            PLAN_PICKED = IM_COL32(80, 170, 255, 255);
+            PLAN_PICKED = IM_COL32(80, 170, 255, 255), PLAN_CUT = IM_COL32(235, 80, 70, 255),
+            PLAN_REPEATED = IM_COL32(190, 110, 255, 255), PLAN_BUILT = IM_COL32(120, 220, 120, 160);
 
 // the view that shows the whole stage, with a margin
 void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitPlanPoint *points, int count, bool closed, ImU32 colour, float width)
@@ -248,13 +251,27 @@ void stretch_rows(App *a, const KitPlan &p)
     ui_probe("kit_road_to");
     ImGui::SameLine();
     help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. A stretch of 5 nodes or more has a round handle in its middle: "
-                "drag it to reshape the road; the stretch's ends stay where they are and no node is added. What is typed below goes to every node of the stretch. A changed road "
+                "drag it to reshape the road; the stretch's ends stay where they are and no node is added. Repeat puts a second copy of the picked segments after them and Cut takes "
+                "them out: the road after them moves to the join. The plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
                 "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
                 "5 an open wall, 7, 9, 12 and 13 closed in.\n"
                 "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
                 "32 pictures. Speeds are the computer drivers'.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
     a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
+    if (ImGui::Button("Repeat stretch")) app_kit_reshape_splice(a, 1);
+    ui_probe("kit_road_repeat");
+    ImGui::SameLine();
+    if (ImGui::Button("Cut stretch")) app_kit_reshape_splice(a, -1);
+    ui_probe("kit_road_cut");
+    bool spliced = false;
+    for (int i = 0; i < p.splices; ++i) spliced = spliced || kit_reshape_touches(&p.splice[i], a->kit_from, a->kit_to) != 0;
+    if (spliced) {
+        ImGui::SameLine();
+        if (ImGui::Button("Take cut or repeat away")) app_kit_reshape_splice(a, 0);
+        ui_probe("kit_road_unsplice");
+    }
+    if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
     for (int f = 0; f < KIT_ROAD_TEXTURE; ++f) {
         if (f % 4 != 0) ImGui::SameLine();
         stretch_value(a, p, (KitRoadField)f, width);
@@ -407,6 +424,12 @@ void plan_view(App *a)
     plan_line(list, v, origin, p->left, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->right, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->centre, p->nodes, p->circuit != 0, PLAN_ROAD, 2);
+    if (p->splices > 0) plan_line(list, v, origin, p->built, p->built_nodes, false, PLAN_BUILT, 1);
+    for (int s = 0; s < p->splices; ++s) {   // a cut's nodes, or those a repeat copies
+        const RoadSplice &c = p->splice[s];
+        const int from = c.nodes < 0 ? c.at : c.at - c.nodes, count = std::abs(c.nodes);
+        plan_line(list, v, origin, p->centre + from, std::min(count + 1, p->nodes - from), false, c.nodes < 0 ? PLAN_CUT : PLAN_REPEATED, 4);
+    }
     for (int i = 0; i < p->nodes; ++i) {   // the edited stretches, then the picked one over them
         const bool picked = !objects && i >= a->kit_from && i <= a->kit_to;
         if (!picked && !p->changed[i]) continue;

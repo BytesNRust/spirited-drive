@@ -4,6 +4,7 @@
 #define TNFS_EDITOR_KIT_RESHAPE_H
 
 #include "kit_road.h"
+#include "formats/road_reshape.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -16,9 +17,16 @@ extern "C" {
  * `why` and the file as it was: the road would be too tight or uneven, or the list is full. */
 int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, double dx, double dz, KitRoadHistory *history, char *why, size_t cap);
 
+/* The whole segments first..last touches, repeated (`repeat` > 0: a second copy of them follows) or cut (< 0). 1 done, 0 with `why`. */
+int kit_reshape_splice(const char *kit, int stage, int first, int last, int repeat, KitRoadHistory *history, char *why, size_t cap);
+/* The cuts and repeats that touch nodes first..last taken off the list. 1 done, 0 with `why` when there is none. */
+int kit_reshape_unsplice(const char *kit, int stage, int first, int last, KitRoadHistory *history, char *why, size_t cap);
+/* 1 when the splice's nodes (a cut's, or those a repeat copies) touch first..last */
+int kit_reshape_touches(const RoadSplice *splice, int first, int last);
+
 /* The stage's list laid over `tri` (the road as its tables build it); the nodes keep their numbers: cut and inserted segments are not applied.
  * 1 done (`*reshaped` 1 when a node moved), 0 with `why`. */
-int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, int *reshaped, char *why, size_t cap);
+int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, RoadReshapeList *list, int *reshaped, char *why, size_t cap);
 
 #ifdef __cplusplus
 }

@@ -751,6 +751,8 @@ int app_kit_plan_show(App *a, int stage);
 /* The picked stretch's `field` set to `value` (kit_road.h), the plan read again, the view as it was. 0 with why in the status. */
 /* The plan's handle dragged: the stretch first..last with node `at` moved by (dx, dz) metres (kit_reshape.h), one step for Undo. 1 done, 0 and the status says why. */
 int app_kit_reshape_drag(App *a, int first, int at, int last, double dx, double dz);
+/* The whole segments the picked stretch touches repeated (repeat > 0) or cut (< 0), or those cuts and repeats taken away (0): kit_reshape.h. */
+int app_kit_reshape_splice(App *a, int repeat);
 int app_kit_road_set(App *a, KitRoadField field, int value);
 /* The same for the picked terrain point: raised (negative: lowered) by `metres` over the stretch. */
 int app_kit_road_raise(App *a, double metres);
