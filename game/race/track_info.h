@@ -50,6 +50,7 @@ typedef struct {
     int32_t use_file;           /* 004bb090: 1 as the exe starts, never written */
     int32_t time_of_day;        /* 004fa0ec: 0..2 */
     int32_t screen_mode;        /* 00512018: 0 scales the ring's offset and height by 200 / 480 */
+    int32_t port_own_sky;       /* port (studio): 1 reads the file at midday too (an added track with an edited INFO); 0 is the exe */
 } TrackInfoInputs;
 
 /* 0043a370 (watcall stem). The name "%s%sInfo" (misc dir, stem) opened;

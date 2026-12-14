@@ -166,7 +166,7 @@ static void read_info(const char *text, size_t len, int time_of_day, Reading *r,
     memset(info, 0, sizeof *info);
     r->p = text, r->end = text + len;
     const TrackInfoOps ops = { r, reading_open, reading_gets, reading_close, reading_tint };
-    const TrackInfoInputs in = { "ZZ1", "", 1, time_of_day, 1 };   /* the file's values, the full-size screen: nothing scaled */
+    const TrackInfoInputs in = { "ZZ1", "", 1, time_of_day, 1, 0 };   /* the file's values, the full-size screen: nothing scaled */
     track_info_load(&ops, &in, info);
 }
 

@@ -87,7 +87,7 @@ static void test_info(void)
     for (size_t s = 0; s < sizeof STEMS / sizeof *STEMS; s++)
         for (int tod = 0; tod < 3; tod++) {
             TrackInfoOps ops = { &seen, info_open, info_gets, info_close, info_tint };
-            TrackInfoInputs in = { STEMS[s], "", 0, tod, 1 };
+            TrackInfoInputs in = { STEMS[s], "", 0, tod, 1, 0 };
             TrackInfo info;
             memset(&info, 0, sizeof info);
             track_info_load(&ops, &in, &info);
