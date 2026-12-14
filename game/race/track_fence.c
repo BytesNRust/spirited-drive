@@ -8,6 +8,9 @@ enum {
 };
 
 /* 0044a2b4 */
+int view_pick_id_on;
+ViewPickId view_pick_id_now;
+
 void track_fence_draw(const TrackFenceOps *ops, const TrackFenceInputs *in, const uint8_t pair[2], int32_t base,
                       const TrackUv *uv, int32_t variant, int32_t texture, int tall)
 {
@@ -24,6 +27,7 @@ void track_fence_draw(const TrackFenceOps *ops, const TrackFenceInputs *in, cons
     const FshEntry *t = ops->texture(ops->ctx, x_add(x_add(uv->variant, variant), x_shl(texture, 3)));
     if (t == NULL) return;
     track_light_set_points(in, a, b);
+    view_pick_id_fence(in, a);
     const int32_t *const corners[4] = { cam_tb, cam_ta, in->camera[a], in->camera[b] };
     if (uv->variant == 0) {
         ops->subdivide(ops->ctx, t, uv->u_level, uv->u_cell, corners, screen, in->near);

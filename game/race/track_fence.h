@@ -9,6 +9,7 @@
 #include "game/race/track_node_light.h"
 #include "game/race/track_draw.h"
 #include "game/race/track_tables.h"
+#include "game/race/view_pick_id.h"
 
 #include <stdint.h>
 
@@ -42,7 +43,25 @@ typedef struct {
     uint8_t *light_now;          /* port: 6 bytes: the corners of the polygon about to be drawn, then 1 (the draw reads them), then 1 if all are in a tunnel */
     const uint8_t *tunnel;       /* port: 1 for each point of the vertices in a tunnel's row, parallel to `light`; NULL none */
     const uint32_t *node;        /* port (headlight_cone): the node of each point, parallel to `world`; NULL none */
+    const uint8_t *point;        /* port (live view): and its place in the node's row, 0 the centre, 1-5 one side, 6-10 the other; NULL none */
 } TrackFenceInputs;
+
+/* port (live view): the polygon about to be drawn is road or terrain of the strip `strip` (view_pick_id.h); its node is that of the row it starts on, the corner built first */
+static inline void view_pick_id_road(const TrackFenceInputs *in, int32_t first, const uint8_t corner[4], int strip)
+{
+    if (!view_pick_id_on || in->node == NULL) return;
+    int32_t low = first + corner[0];
+    for (int k = 1; k < 4; k++)
+        if (first + corner[k] < low) low = first + corner[k];
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_ROAD, (int32_t)in->node[low], strip, 0 };
+}
+
+/* the same for a fence standing on the point `a` of a row and the one next to it */
+static inline void view_pick_id_fence(const TrackFenceInputs *in, int32_t a)
+{
+    if (!view_pick_id_on || in->node == NULL || in->point == NULL) return;
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_FENCE, (int32_t)in->node[a], in->point[a], 0 };
+}
 
 /* port (baked light): the corners of the polygon about to be drawn (`corner`: its four vertices' offsets from `first`) in
  * light_now for the glue to hand to the sink, and cleared after it. Nothing without light. */
@@ -94,6 +113,7 @@ static inline void track_light_clear(const TrackFenceInputs *in)
 {
     if (in->light_now != NULL) in->light_now[4] = 0;
     track_light_xz_ok = 0;
+    if (view_pick_id_on) view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_NONE, 0, 0, 0 };
 }
 
 /* 0044a2b4 (watcall pair, -, base, uv; variant, texture, tall; ret 0xc):

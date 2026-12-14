@@ -114,8 +114,40 @@ static void test_the_aim_is_the_pointer(void)
     view_pick_set(0);
 }
 
+/* the aim keeps the id of the polygon it kept: what was current as the last one over it was drawn */
+static void test_the_id_goes_with_the_last_polygon(void)
+{
+    reset_art();
+    const View v = view_at(32, 32);
+    view_pick_set(1);
+    view_pick_frame_start(&v, &art, 64, 64);
+    ViewPickId id;
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_ROAD, 7, 2, 0 };
+    view_pick_note(&art.slots[38][0].bitmap, AROUND);
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_FENCE, 9, 5, 0 };
+    view_pick_note(&art.slots[38][0].bitmap, BESIDE);   /* not over the aim */
+    view_pick_found_id(&id);
+    CHECK_EQ_INT(id.kind, VIEW_PICK_ID_ROAD);
+    CHECK_EQ_INT(id.node, 7);
+    CHECK_EQ_INT(id.column, 2);
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_NONE, 0, 0, 0 };
+    view_pick_note(&art.slots[38][0].bitmap, AROUND);   /* a car over it: nothing of the track */
+    view_pick_found_id(&id);
+    CHECK_EQ_INT(id.kind, VIEW_PICK_ID_NONE);
+    view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_OBJECT, 3, 0, 4 };
+    view_pick_note(&art.scenery[5].bitmap, AROUND);
+    view_pick_frame_start(&v, &art, 64, 64);   /* a new frame: nothing yet */
+    view_pick_found_id(&id);
+    CHECK_EQ_INT(id.kind, VIEW_PICK_ID_NONE);
+    view_pick_note(&art.scenery[5].bitmap, AROUND);
+    view_pick_set(0);
+    view_pick_found_id(&id);
+    CHECK_EQ_INT(id.kind, VIEW_PICK_ID_NONE);
+}
+
 int main(void)
 {
+    test_the_id_goes_with_the_last_polygon();
     test_the_aim_is_the_pointer();
     test_off_finds_nothing();
     test_the_last_polygon_over_the_aim_wins();
