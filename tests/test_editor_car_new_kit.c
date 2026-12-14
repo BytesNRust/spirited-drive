@@ -213,6 +213,7 @@ static void retouched(const char *cd, const char *port)
 
     CHECK(car_new_kit(cd, port, cars, "viper", "", "clone-viper", kit, sizeof kit, why, sizeof why));
     CHECK(file_has_line("cars/clone-viper/mod.ini", "paints=Mint:00ff88"));
+    CHECK(file_has_text("cars/clone-viper/mod.ini", "# A new colour is a new entry of paints="));   // said above the line the clone's own colours replaced
     CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_CAR_MASKS), "retouched.png", "car mask of the tweak"));
     CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_DASH_MASKS), "retouched.png", "dash mask of the tweak"));
     CHECK(kit_holds(car_kit_path(CAR_KIT_SRC_MASKS), "retouched.psd", "psd of the tweak"));

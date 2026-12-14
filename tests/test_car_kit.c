@@ -41,6 +41,7 @@ static void check_readme(void)
 {
     const char *text = car_kit_readme();
     CHECK(text != NULL && strstr(text, "disposable") != NULL && strstr(text, "_mask.png goes over the texture") != NULL);
+    CHECK(text != NULL && strstr(text, "fitted to the donor car's palette") != NULL && strstr(text, "paints=") != NULL);   /* how a new colour is made */
     static const CarKitPath EDITED[] = { CAR_KIT_MOD_INI, CAR_KIT_CARD, CAR_KIT_SRC_MESH, CAR_KIT_NEAR_MESH, CAR_KIT_NEAR_BANK, CAR_KIT_FAR_MESH,
                                          CAR_KIT_FAR_BANK, CAR_KIT_SPECS, CAR_KIT_PDN, CAR_KIT_GEN_CAR_MASKS, CAR_KIT_GEN_DASH_MASKS, CAR_KIT_PHOTOS, CAR_KIT_BUILD };
     for (size_t i = 0; text != NULL && i < sizeof EDITED / sizeof EDITED[0]; ++i) CHECK(strstr(text, car_kit_path(EDITED[i])) != NULL);

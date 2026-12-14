@@ -18,3 +18,7 @@ This folder is a car for Spirited Drive: its sources. Edit them, then Build (Stu
   engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)
   shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)
   build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.
+
+Colours. The body textures are fitted to the donor car's palette: a colour painted into them becomes the nearest the palette has.
+For a new colour, add it to mod.ini's paints= (Name:rrggbb, separated by commas): the race paints it where the colour masks
+(art-generated/car_masks, from art-source/masks) mark paint, and the car's page offers it as a choice.

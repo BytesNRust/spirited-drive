@@ -33,6 +33,10 @@ typedef struct {
 const ExportCar *car_export_car(int index);
 /* the colours the game lists for race model `model`, as mod.ini's paints= value ("" when it lists none); 1, or 0 with `why` */
 int car_export_paints(int model, char *value, size_t cap, char *why, size_t why_cap);
+/* the comment lines a car card says above its paints=: how a new colour is made */
+#define CAR_PAINTS_NOTE                                                                                                  \
+    "# The body textures are fitted to the donor car's palette: painting a new colour into them does not give it.\n"       \
+    "# A new colour is a new entry of paints= (Name:rrggbb, separated by commas), painted where the colour masks say.\n"
 
 /* The places to look, from the game's program (`game`, "<app>/Contents/MacOS/tnfs" or a build tree's ./tnfs), the player folder in use (`user`, "" for the
  * system's: then `pref`, ending in '/', NULL for none) and the two overrides (NULL for none). Each is the first candidate that holds what it should, else the
