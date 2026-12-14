@@ -26,6 +26,8 @@ typedef struct {
 
 /* The kit's stages: 1.. of them have a road. */
 int kit_art_stages(const char *kit);
+/* What the panels call the kit's road `stage`: "Stage 2"; a circuit's two are "Road" and "Rally road" (Rusty Springs' second). */
+void kit_art_stage_name(int circuit, int stage, char *out, size_t cap);
 
 /* The banks stage `stage` (from 1) has, as indices of TRACK_KIT_PARTS, into `parts`; returns how many. */
 int kit_art_banks(const char *kit, int stage, int *parts, int cap);

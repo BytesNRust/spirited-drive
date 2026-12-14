@@ -1,6 +1,8 @@
 /* See kit_art.h. */
 #include "kit_art.h"
 
+#include "formats/track_piece.h"
+
 #include "formats/car_resize.h"
 #include "formats/car_texture.h"
 #include "formats/fsh.h"
@@ -37,6 +39,12 @@ int kit_art_stages(const char *kit)
     int n = 0;
     while (fits(snprintf(path, sizeof path, "%s/stage%d/road", kit, n + 1), sizeof path) && is_dir(path)) ++n;
     return n;
+}
+
+void kit_art_stage_name(int circuit, int stage, char *out, size_t cap)
+{
+    if (circuit) snprintf(out, cap, "%s", stage == TRACK_PIECE_RALLY_STAGE ? "Rally road" : "Road");
+    else snprintf(out, cap, "Stage %d", stage);
 }
 
 int kit_art_banks(const char *kit, int stage, int *parts, int cap)

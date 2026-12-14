@@ -283,9 +283,10 @@ int app_light_drive_running(const App *a)
 }
 
 /* the node the test drive starts at: the photo's node, brought to where the game runs a car (light_drive_node) */
-static unsigned drive_node(const LightUi *ui)
+static unsigned drive_node(const App *a)
 {
-    if (ui->stages > 1) return light_drive_stage_node(ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));   /* a whole track's stage */
+    const LightUi *const ui = &a->light;
+    if (ui->stages > 1) return light_drive_kit_node(app_kit_circuit(a), ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));   /* a whole track's stage */
     return light_drive_node(ui->session.track, ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));
 }
 
@@ -313,17 +314,17 @@ int app_light_drive(App *a)
     size_t size = 0;
     char *text = light_track_session_drive_text(&ui->session, &size);
     if (text == NULL) return set_error(a, "out of memory"), 0;
-    const int ok = light_drive_start(&ui->drive, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), drive_node(ui), ui->weather, text, size, why, sizeof why);
+    const int ok = light_drive_start(&ui->drive, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), drive_node(a), ui->weather, text, size, why, sizeof why);
     free(text);
     if (!ok) return set_error(a, why), 0;
     ui->drive_serial = ui->edit_serial;
     ui->error[0] = '\0';
-    if (drive_node(ui) != (unsigned)ui->node)
+    if (drive_node(a) != (unsigned)ui->node)
         snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u (the car runs only there: the photo's node %d is outside the race): the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
-                 light_ui_time_name(ui->time), drive_node(ui), ui->node);
+                 light_ui_time_name(ui->time), drive_node(a), ui->node);
     else
         snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u: the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
-                 light_ui_time_name(ui->time), drive_node(ui));
+                 light_ui_time_name(ui->time), drive_node(a));
     return 1;
 }
 
@@ -347,7 +348,7 @@ static void drive_follow(App *a, double now)
     LightUi *ui = &a->light;
     const LightDriveJob *d = &ui->drive;
     if (ui->edit_serial == ui->drive_serial) return;
-    const int moved = strcmp(d->track, ui->session.track) != 0 || d->letter != light_ui_time_letter(ui->time) || d->node != drive_node(ui) || d->weather != ui->weather;
+    const int moved = strcmp(d->track, ui->session.track) != 0 || d->letter != light_ui_time_letter(ui->time) || d->node != drive_node(a) || d->weather != ui->weather;
     if (moved && now - ui->edit_at < LIGHT_UI_SETTLE) return;
     if (moved) {
         app_light_drive(a);

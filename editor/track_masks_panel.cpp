@@ -152,12 +152,12 @@ void track_masks_panel(App *a, ImTextureID picture)
     if (a->kind == APP_KIND_KIT) {   // a whole track's masks are its stages'
         const int stages = kit_art_stages(a->dir);
         char now[16];
-        snprintf(now, sizeof now, "Stage %d", a->tmask_stage + 1);
+        kit_art_stage_name(app_kit_circuit(a), a->tmask_stage + 1, now, sizeof now);
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
         if (ImGui::BeginCombo("##tmaskstage", now)) {
             for (int i = 0; i < stages; ++i) {
                 char name[16];
-                snprintf(name, sizeof name, "Stage %d", i + 1);
+                kit_art_stage_name(app_kit_circuit(a), i + 1, name, sizeof name);
                 if (ImGui::Selectable(name, i == a->tmask_stage)) app_track_masks_stage(a, i);
             }
             ImGui::EndCombo();

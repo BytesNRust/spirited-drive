@@ -56,6 +56,16 @@ static int read_card(App *a, const char *dir)
     return 1;
 }
 
+int app_kit_circuit(const App *a)
+{
+    TrackPieceSpec spec;
+    Report r;
+    report_init(&r);
+    const int ok = track_piece_spec(&a->kit_info, &spec, &r);
+    report_free(&r);
+    return ok && spec.kind == TRACK_KIND_CIRCUIT;
+}
+
 int app_kit_into(App *a, const char *dir)
 {
     if (!read_card(a, dir)) return 0;

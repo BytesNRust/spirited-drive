@@ -49,6 +49,8 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
 unsigned light_drive_node(const char *track, unsigned nodes, unsigned node);
 /* the same for a stage of any track, whatever its name */
 unsigned light_drive_stage_node(unsigned nodes, unsigned node);
+/* for a whole track's stage: that, but a circuit's roads count laps, so `node` stays */
+unsigned light_drive_kit_node(int circuit, unsigned nodes, unsigned node);
 
 typedef enum { LIGHT_DRIVE_IDLE = 0, LIGHT_DRIVE_RUNNING, LIGHT_DRIVE_ENDED, LIGHT_DRIVE_FAILED } LightDriveState;
 

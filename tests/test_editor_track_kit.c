@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "kit_art.h"
 #include "track_kit_project.h"
 
 static int g_fail;
@@ -73,8 +74,21 @@ static void gameplay_keys(void)
     CHECK(app_kit_card_set(&a, "splits", "25,35,55,75", why, sizeof why) && card_has("splits=25,35,55,75\n"), "a circuit takes splits: %s", why);
 }
 
+/* a circuit's kit with a rally road calls its two roads by what they are; a stage track's are its stages */
+static void test_stage_names(void)
+{
+    char name[16];
+    kit_art_stage_name(1, 1, name, sizeof name);
+    CHECK(strcmp(name, "Road") == 0, "the circuit road");
+    kit_art_stage_name(1, 2, name, sizeof name);
+    CHECK(strcmp(name, "Rally road") == 0, "its second road");
+    kit_art_stage_name(0, 2, name, sizeof name);
+    CHECK(strcmp(name, "Stage 2") == 0, "a stage");
+}
+
 int main(void)
 {
+    test_stage_names();
     snprintf(g_root, sizeof g_root, "/tmp/test_editor_track_kit_%d", (int)getpid());
     mkdir(g_root, 0700);
 

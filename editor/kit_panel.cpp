@@ -377,7 +377,7 @@ void plan_view(App *a)
     if (a->kit_plan == NULL) app_kit_plan_show(a, 1);
     for (int i = 1; stages > 1 && i <= stages; ++i) {
         char label[24], probe[32];
-        std::snprintf(label, sizeof label, "Stage %d", i);
+        kit_art_stage_name(app_kit_circuit(a), i, label, sizeof label);
         std::snprintf(probe, sizeof probe, "kit_plan_stage%d", i);
         if (i > 1) ImGui::SameLine();
         if (ImGui::RadioButton(label, a->kit_plan != NULL && a->kit_plan->stage == i)) app_kit_plan_show(a, i);

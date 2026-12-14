@@ -82,6 +82,11 @@ unsigned light_drive_stage_node(unsigned nodes, unsigned node)
     return node < lo ? lo : node > hi ? hi : node;
 }
 
+unsigned light_drive_kit_node(int circuit, unsigned nodes, unsigned node)
+{
+    return circuit ? node : light_drive_stage_node(nodes, node);
+}
+
 int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);

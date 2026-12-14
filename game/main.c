@@ -357,13 +357,14 @@ static int resolve_drive_track(const char *name, int *track)
     return 1;   /* an added track: its menu number, which menu_race reads the piece by (stage 1 first) */
 }
 
-/* port: the stage of an added track that --drive races, 0 for its first: TNFS_DRIVE_STAGE=1..3 (Studio's Drive on the stage it shows); a number the
- * piece does not have is the first */
+/* port: the stage of an added track that --drive races, 0 for its first: TNFS_DRIVE_STAGE=1..3 (Studio's Drive on the stage it shows; 2 on a circuit
+ * with a rally road is that road); a number the piece does not have is the first */
 static int drive_stage(const TrackPiece *piece)
 {
     const char *const at = getenv("TNFS_DRIVE_STAGE");
     const int n = at != NULL ? atoi(at) : 1;
-    return piece != NULL && n >= 1 && n <= piece->spec.segments ? n - 1 : 0;
+    const int roads = piece == NULL ? 0 : piece->spec.rally_road ? TRACK_PIECE_RALLY_STAGE : piece->spec.segments;
+    return n >= 1 && n <= roads ? n - 1 : 0;
 }
 
 static int run_drive(const Options *opt)
