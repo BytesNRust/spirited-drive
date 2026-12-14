@@ -55,6 +55,12 @@ grep -q '^detail: city|City|Original - Electronic Arts|Original track from the 1
 run page_editions pick9
 sheet_is "kart|Kart|v1.2 - by Ann|A small fast kart.|used=1|card=309x166"
 
+# a tab with no piece: no sheet of the car seen before
+mv "$player/mods/night" "$work/night"
+run page_editions tab_tweaks
+sheet_is ""
+mv "$work/night" "$player/mods/night"
+
 # with the player's CD, the game's own pieces show their card
 art="$repo/original/FRONTEND/ART/CONTROL"
 if [ -f "$art/CENTRAL.QFS" ]; then
