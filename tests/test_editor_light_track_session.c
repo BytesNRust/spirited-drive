@@ -31,8 +31,8 @@ static char *slurp(const char *path, size_t *size)
 {
     FILE *f = fopen(path, "rb");
     if (f == NULL) return NULL;
-    char *text = calloc(1, 1 << 16);
-    *size = text != NULL ? fread(text, 1, (1 << 16) - 1, f) : 0;
+    char *text = calloc(1, LT_MAX_FILE_BYTES);   // the whole file: the tracks' files are over 64 KB
+    *size = text != NULL ? fread(text, 1, LT_MAX_FILE_BYTES - 1, f) : 0;
     fclose(f);
     return text;
 }

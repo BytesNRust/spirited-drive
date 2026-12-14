@@ -1,6 +1,7 @@
 #!/bin/sh
 # The portal does not outshine the rock beside it: Alpine's second stage (AL3, day, clear), the outside camera at node 1077 with the tunnel that starts at 1080 ahead: the portal's lintel is at most 1.25 times
 # as bright as the mean of the two rock walls beside it (the road's light at the mouth is ramped down by the gradient's outer steps; without them the lintel was 1.6 to 2.3 times the walls).
+# The light is tests/fixtures/track_light/AL3.txt, not data/: the owner tunes that file, and this measures the game.
 # usage: tests/portal_wall_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1
@@ -10,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_portal_wall.XXXXXX")
 mkdir -p "$work/user"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 TNFS_VIEW=1 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_NO_HUD=1 TNFS_START_NODE=1077 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
-  timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive AL3 --car 3 --racers 1 --node 3 --screenshot "$work/a.ppm" > /dev/null 2>&1
+  timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --mods tests/fixtures --drive AL3 --car 3 --racers 1 --node 3 --screenshot "$work/a.ppm" > /dev/null 2>&1
 res=$(python3 -I - "$work/a.ppm" << 'PY'
 import sys
 try:
