@@ -24,6 +24,7 @@
 #include "drive_state.h"
 #include "format2.h"
 #include "light_ui.h"
+#include "live_view.h"
 #include "project.h"
 #include "psd_job.h"
 #include "selection.h"
@@ -269,6 +270,14 @@ typedef struct {
     int tweak_own_dialog;        /* the Replace / Skip / Cancel question about the repo's own changes is up */
     int export_pick;             /* the car chosen in it (car_export_car's index), -1 for none */
     RaceJob race;                /* Test in race / Race photo of the open original car (car_race.h), running or last run */
+    LiveView live;               /* the Live view of the open track (app_live.c) */
+    char live_dir[APP_PATH];     /* the project it was started on */
+    unsigned long long live_road;   /* the trace it was last told, hashed */
+    int live_node;               /* the node its camera follows, -1 none told yet */
+    unsigned live_frames;        /* the game's frames seen */
+    int live_picture;            /* the window shows a picture of the running game */
+    TrackSceneryPicture live_art[TRACK_SCENERY_PICTURES_MAX];   /* the art's pictures, read at the start: none is read while editing */
+    int live_art_count;
     int race_night;              /* the preset: 0 Day, 1 Night */
     int race_track;              /* the track chosen (car_race_track's index) */
     char race_mod[64];           /* "": the track is race_track's; else the id of an installed track chosen in the Track picker (race_mods_scan over the player's folder) */
@@ -462,6 +471,11 @@ int app_drive_open(App *a);
 /* Test drive of a->drive: the workspace's own track and/or car with the game's, through car_race_start_pieces (the open project is built first when it is the track; a car is the zip
  * of its last build). 1 when it started, 0 with the status saying why. */
 int app_drive_start(App *a);
+/* The Live view (live_view.h) of the open track: the project built and the session started (0 with the status saying why); polled every frame with the trace as it is (1 while
+ * something is on its way, so the window goes on drawing); ended when stopped or the project is closed. No file is written while it runs. */
+int app_live_start(App *a);
+int app_live_poll(App *a, double now);
+void app_live_stop(App *a);
 /* The Card step's Drive from here: a time trial on the open whole track, the stage of the plan, from the picked stretch's first node (brought inside the race on a stage),
  * with the Drive dialog's car. 0 with the status saying why. */
 int app_kit_drive_here(App *a);

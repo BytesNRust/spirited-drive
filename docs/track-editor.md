@@ -413,6 +413,10 @@ trial. **Stop**, or closing the game's window, ends it; the scratch folder goes 
 Headless: `--test-drive` does the same and waits (60 s at most) for the game's line on the piece, prints it, then stops the game. `--race-off` and
 `--race-scale` set the look, as for `--race-photo`; `--cd DIR` names the game's files.
 
+## Live view: the track in the game while you edit it
+
+The **Live view** tab beside the top view (a track project) shows the game's picture of the open track. **Start** builds the track, installs it in a scratch player folder and runs the game with no window of its own; the picture follows the selected point. A change to the road shows as you make it (at most every 50 ms while you drag); the light is made again when you let go, or after 0.3 s without a change, and "light updating" says it is still the old one. **Stop**, closing the tab from the Window menu or opening another project ends the game and removes the scratch folder. If the game ends by itself the tab says why, with the last lines it wrote, and offers **Restart**. No file is written while it runs. It needs the game's files, as Test drive does.
+
 ## Preview
 
 The **Preview** window (a tab beside Masks and Drive) shows each texture of the car file as the race has it: the game's own code (the fixed black of the masks, then the paint) runs on a copy of the car file with this project's masks in front of the game's, and an unsaved mask edit counts as if it were saved. Pick the paint from the card's `paints=` (a car you drive; a traffic or police car has none: the race does not paint it). It updates by itself when a mask is edited or saved, a paint or its colour changes, (not while a pencil stroke is going).

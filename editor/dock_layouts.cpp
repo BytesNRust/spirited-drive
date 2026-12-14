@@ -56,6 +56,7 @@ void default_layout(ImGuiID dock)
     const ImGuiID strip = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, strip_part, nullptr, &centre);   // the Distance strip: a row of its own under the view, as wide as it
     points = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
     ImGui::DockBuilderDockWindow("Viewport", centre);
+    ImGui::DockBuilderDockWindow(PANEL_LIVE, centre);   // a tab beside the top view: the game's picture needs its room
     ImGui::DockBuilderDockWindow(PANEL_LIMITS, bottom);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);   // its own tab beside Limits
     ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);

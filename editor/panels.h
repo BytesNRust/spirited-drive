@@ -31,6 +31,7 @@ void zip_dialog(App *a);     // Deliver > Zip of a kit car: the table of what th
 void catalogue_panel(App *a); // Deliver > Catalogue: the licence, description and pictures (catalogue_panel.cpp)
 void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car, each the game's or the workspace's, the look, Test drive
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
+void live_view_panel(App *a, SDL_Renderer *ren);   // the game's picture of the open track as it is edited
 ImGuiID panels_limits_dock(void);   // the dock node Limits is in (0 before it is drawn): the windows added since dock there as tabs
 void race_look_controls(RaceLook *look);   // the race look's switches and resolution, under a folded "Look" header (race_look_ui.cpp): the Race and Drive windows'
 
@@ -97,7 +98,7 @@ void log_panel(App *a);   // the Log panel: Studio's messages and the game's log
 
 // the panels' names, as the dock layout places them
 extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_GAMEPLAY, *const PANEL_ROAD_KEY, *const PANEL_SCENERY;
-extern const char *const PANEL_MODEL, *const PANEL_DRIVE, *const PANEL_LIGHT, *const PANEL_LIGHT_PHOTO, *const PANEL_STRIP;
+extern const char *const PANEL_MODEL, *const PANEL_DRIVE, *const PANEL_LIGHT, *const PANEL_LIGHT_PHOTO, *const PANEL_STRIP, *const PANEL_LIVE;
 extern const char *const PANEL_CAR, *const PANEL_MASKS, *const PANEL_RACE, *const PANEL_PREVIEW, *const PANEL_TWEAK;
 
 #endif

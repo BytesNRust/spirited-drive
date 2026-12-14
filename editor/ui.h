@@ -41,6 +41,8 @@ void ui_window_default(int w, int h);
  * mode's panels go back to its first-run dock (a track's, a car's or a masks project's; the other modes' layouts are kept), uncollapsed, and the layout file
  * is rewritten with it. */
 void ui_reset_layout(void);
+
+enum { UI_PANELS_MAX = 32 };   /* more windows than one kind of project lists: a list cut short leaves a window the steps cannot hide */
 /* the mode's panels as the Window menu lists them (up to `cap`); how many */
 int ui_mode_panels(const App *a, const char *out[], int cap);
 /* a panel opened or closed as the Window menu does (the step navigator's) */

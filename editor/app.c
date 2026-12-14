@@ -311,6 +311,7 @@ int app_export_car(App *a, const char *parent)
 
 void app_free(App *a)
 {
+    app_live_stop(a);
     app_zip_close(a);
     app_light_free(a);
     car_race_free(&a->race);
