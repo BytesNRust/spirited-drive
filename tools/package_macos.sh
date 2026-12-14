@@ -206,8 +206,7 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -R "$APP" "$STAGE/"
 [ -z "$STUDIO" ] || cp -R "$STUDIO" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-rm -f "$DMG"
-hdiutil create -quiet -volname "$APP_NAME $VERSION" -srcfolder "$STAGE" -format UDZO -fs HFS+ "$DMG"
+sh "$SRC_DIR/tools/make_dmg.sh" "$APP_NAME $VERSION" "$STAGE" "$DMG"
 if [ -n "$SIGN_IDENTITY" ]; then   # an ad hoc signature on a DMG means nothing to Gatekeeper: only a Developer ID one is put on it
     signed_with_id "$DMG"
     codesign --verify --strict "$DMG"
