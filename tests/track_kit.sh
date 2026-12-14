@@ -50,6 +50,24 @@ cp "$k/build/my-road.zip" "$work/first.zip"
 "$studio" track build "$k" >"$work/log" 2>&1 || fail "second build: $(cat "$work/log")"
 cmp -s "$work/first.zip" "$k/build/my-road.zip" || fail "a second build gives another zip"
 
+# 2b. a reshaped stretch (stage<n>/reshape.tsv, formats/road_reshape.h) is laid over the built road; the tables stay; a list that does not read
+# or fit refuses the build; with the list gone the road is the base's again
+cp "$k/stage2/road/nodes.tsv" "$work/nodes.was"
+printf 'first\tat\tlast\tdx\tdz\n10\t25\t40\t3\t0\n' > "$k/stage2/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build with a reshaped stretch: $(cat "$work/log")"
+cmp -s "$data/SIMDATA/MISC/CL2.TRI" "$b/SIMDATA/MISC/MYROAD2.TRI" && fail "the reshaped stretch did not reach the TRI"
+cmp -s "$data/SIMDATA/MISC/CL1.TRI" "$b/SIMDATA/MISC/MYROAD1.TRI" || fail "stage 1 changed with stage 2's list"
+cmp -s "$work/nodes.was" "$k/stage2/road/nodes.tsv" || fail "the build changed the kit's table"
+printf 'first\tat\tlast\tdx\tdz\n10\t12\t14\t50\t0\n' > "$k/stage2/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 && fail "a stretch past the limits was built"
+grep -q 'stage2/reshape.tsv.*node ' "$work/log" || fail "the refusal does not name the file and the node: $(cat "$work/log")"
+printf 'nonsense\n' > "$k/stage2/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 && fail "a list that does not read was built"
+grep -q 'reshape.tsv line 1' "$work/log" || fail "the refusal does not name the line: $(cat "$work/log")"
+rm "$k/stage2/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build with the list gone: $(cat "$work/log")"
+cmp -s "$work/first.zip" "$k/build/my-road.zip" || fail "with the list gone the build is not the first one"
+
 # 3. edits
 bank="$k/stage1/art/day-english"
 picture=$(cd "$bank" && find . -name '*.png' | LC_ALL=C sort | head -1)
