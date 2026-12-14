@@ -51,7 +51,7 @@ void fields(App *a)
     ImGui::SeparatorText("Horizon");
     number(a, KIT_SKY_HORIZON_OFFSET, "Lower by", "kit_sky_horizon");
     ImGui::SameLine();
-    help_marker("Bigger values put the horizon picture further down, negative ones higher.");
+    help_marker("Only when the horizon is drawn as a 3D sky ring (below). Bigger values put the horizon picture further down, negative ones higher.");
     number(a, KIT_SKY_HORIZON_HEIGHT, "Picture height", "kit_sky_height");
 
     ImGui::SeparatorText("3D sky ring");
@@ -68,7 +68,7 @@ void fields(App *a)
     ImGui::TableNextColumn();
     ImGui::SeparatorText("Midday tint");
     ImGui::SameLine();
-    help_marker("An added track races at midday, so these are the tint it gets. 256 256 256, saturation 0 and brightness 256 leave the pictures as they are.");
+    help_marker("An added track races at midday, so these are the tint it gets. It colours the cars and the instruments; the road, scenery and sky keep their own colours. 256 256 256, saturation 0 and brightness 256 change nothing.");
     number(a, KIT_SKY_RED, "Red", "kit_sky_red");
     number(a, KIT_SKY_GREEN, "Green", "kit_sky_green");
     number(a, KIT_SKY_BLUE, "Blue", "kit_sky_blue");
