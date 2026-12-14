@@ -4,6 +4,7 @@
 #include "game/frontend/controls_plus.h"
 #include "game/frontend/own_cover.h"
 #include "test.h"
+#include "game/sys/control_map.h"
 
 #include "game/platform/platform.h"
 #include "game/race/input_read.h"
@@ -1690,7 +1691,13 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));
     CHECK_EQ_INT(c.port.ffb_invert, 0);
-    CHECK_EQ_INT(c.port.custom, 1);
+    /* a wheel SDL does not handle as a gamepad, with no bindings of its own, is read as before: its pedals stay on their axes */
+    CHECK_EQ_INT(c.port.custom, 0);
+    RawPad pedals = wheel;
+    pedals.axes = 6, pedals.axis[2] = 20000, pedals.axis[3] = -20000;
+    const PortControls untouched = port_controls_defaults();
+    const VirtualPad was = control_map_apply(&untouched, &pedals), is = control_map_apply(&c.port, &pedals);
+    CHECK(memcmp(was.axis, is.axis, sizeof was.axis) == 0);
     Run e = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     run(&e, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(e.port.ffb_invert, 1);
