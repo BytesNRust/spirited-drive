@@ -587,6 +587,34 @@ static void test_splice_lines(void)
     free(got);
 }
 
+/* the CD's stages end in a closing node of zeros: a copy at the road's end joins the last real node, and the closing node stays zeros */
+static void test_splice_zero_closing_node(void)
+{
+    size_t size = 0, out_size = 0;
+    uint8_t *tri = road(SPACING, &size);
+    CHECK(tri != NULL);
+    if (tri == NULL) return;
+    static const uint8_t zeros[TRI_NODE_SIZE];
+    memset(tri + TRI_NODES_OFFSET + (size_t)(NODES - 1) * TRI_NODE_SIZE, 0, TRI_NODE_SIZE);
+    static const RoadSplice cases[] = { { NODES - 1, 8 }, { 40, 8 }, { 40, -12 }, { NODES - 1 - 12, -12 } };
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        RoadReshapeList list = { 0 };
+        list.splice_count = 1;
+        list.splice[0] = cases[c];
+        uint8_t *out = splice(tri, size, &list, &out_size);
+        CHECK(out != NULL);
+        if (out == NULL) continue;
+        const int nodes = NODES - 1 + cases[c].nodes;
+        for (int i = 0; i < nodes; ++i) {
+            const TriNode n = node_of(out, out_size, i);
+            CHECK(fabs(metres(n.position.z) - i * SPACING) < 0.001 && fabs(metres(n.position.x)) < 0.001 && n.orientation == 0);
+        }
+        CHECK_MEM(out + TRI_NODES_OFFSET + (size_t)nodes * TRI_NODE_SIZE, zeros, TRI_NODE_SIZE);
+        free(out);
+    }
+    free(tri);
+}
+
 int main(void)
 {
     test_stays_and_follows();
@@ -599,5 +627,6 @@ int main(void)
     test_splice_in_a_bend();
     test_splice_refusals();
     test_splice_lines();
+    test_splice_zero_closing_node();
     return TEST_REPORT();
 }
