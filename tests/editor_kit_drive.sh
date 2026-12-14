@@ -53,11 +53,11 @@ drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.5,sun:90,45,60
 drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.5,light-bright:150," || fail "Drive with a ranged line: $(tail -15 "$work/log")"
 grep -q "^  brightness $((whole - 200)) $((whole - 150)) 150$" "$work/light.seen" || fail "a brightness at node $whole arrived as: $(grep brightness "$work/light.seen")"
 
-# Card step, Drive from here: a time trial with the choice's car on the stage of the plan, from the picked stretch's first node. Node 400 behind the cut
+# Card step, Drive from here: a time trial with the choice's car on the stage of the plan, from the picked stretch's first node (its road fields edited first, so an edited road races). Node 400 behind the cut
 # of 200 nodes is the built road's node 200
 : > "$work/game.log"
 perl -e 'alarm 250; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$orig" --port-data "$data" --game "$work/standin" --frames 6 \
-    --steps "ui-click:step_Card,patience:10,ui-click:kit_plan_stage2,patience:10,ui-at:kit_road_from,0.2,ui-text:400,key:Return,patience:5,ui-click:kit_road_drive,drive-wait:30000" >"$work/log" 2>&1 \
+    --steps "ui-click:step_Card,patience:10,ui-click:kit_plan_stage2,patience:10,ui-at:kit_road_from,0.2,ui-text:400,key:Return,patience:5,ui-click:kit_road_left_wall,ui-text:9.5,key:Return,ui-click:kit_road_property,ui-text:4,key:Return,patience:5,ui-click:kit_road_drive,drive-wait:30000" >"$work/log" 2>&1 \
     || fail "Drive from here: $(tail -15 "$work/log")"
 grep -q 'TNFS_START_NODE: the player car at node 200$' "$work/game.log" || fail "the car does not start at the stretch: $(grep -i 'START_NODE\|fatal\|track piece' "$work/game.log" "$work/game.out")"
 grep -qi 'myroad2' "$work/game.log" || fail "the drive is not stage 2's: $(grep -i 'track piece\|stage' "$work/game.log" | head -5)"

@@ -1,6 +1,7 @@
 #include "kit_plan.h"
 #include "kit_reshape.h"
 
+#include "game/race/light_synth.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
 
@@ -157,6 +158,13 @@ static void mark_lights(const char *kit, int stage, const char *name, KitPlan *o
     fclose(f);
 }
 
+/* the road property's roof, by the rule the light synthesis reads it with: the tunnel bit and not the open one beside it */
+static void mark_roofs(KitPlan *out)
+{
+    for (int i = 0; i < out->nodes; ++i)
+        if ((out->field[KIT_ROAD_PROPERTY][i] & (LIGHT_SYNTH_PROPERTY_TUNNEL | LIGHT_SYNTH_PROPERTY_OPEN)) == LIGHT_SYNTH_PROPERTY_TUNNEL) out->light[i] |= KIT_PLAN_ROOF;
+}
+
 int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t cap)
 {
     ExchangeError err = { { 0 } };
@@ -179,6 +187,7 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
     memset(out->light, 0, sizeof out->light);
     mark_lights(kit, stage, "light.txt", out);
     mark_lights(kit, stage, "places.txt", out);
+    mark_roofs(out);
     free(data);
     if (ok) mark_changed(kit, out);
     return ok;
