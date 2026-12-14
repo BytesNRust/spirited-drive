@@ -116,6 +116,35 @@ static void test_a_clone(void)
     CHECK(own.height_far == EDITED_HEIGHT << 16);
     CHECK(stock.height_far != EDITED_HEIGHT << 16);
 
+    /* only the edited value changes: the CD files do not hold what the game shows at midday, so the rest stays the track's own */
+    TrackInfo expected = stock;
+    expected.height_far = EDITED_HEIGHT << 16;
+    CHECK(same_sky(&own, &expected));
+
+    /* a tint edit reaches the colours the race is shown with, and no other value */
+    char tinted[INFO_MAX];
+    const size_t n2 = with_value((const char *)al1_info, al1_info_size, "#RGB TIME OF DAY VALUES", "100", tinted);
+    CHECK(n2 > 0 && write_file("MISC/TURINI1INFO", tinted, n2));
+    const TrackInfo changed = sky_of("TURINI1", "AL");
+    int differing = 0;
+    for (int g = 0; g < 3; g++)
+        for (int k = 0; k < 5; k++) differing += changed.time_of_day[k][g] != stock.time_of_day[k][g];
+    CHECK(differing <= 1);
+    CHECK(changed.ring_y_offset == stock.ring_y_offset && changed.colour_top == stock.colour_top);
+    CHECK(write_file("MISC/TURINI1INFO", edited, size));
+
+    /* the last value (it turns the ring on): a stage's sky stays off at midday, as the exe has it */
+    char ringed[INFO_MAX];
+    memcpy(ringed, al1_info, al1_info_size);
+    size_t last = al1_info_size;
+    while (last > 0 && ringed[last - 1] != '0' && ringed[last - 1] != '1') last--;
+    CHECK(last > 0);
+    ringed[last - 1] = '1';
+    CHECK(write_file("MISC/TURINI1INFO", ringed, al1_info_size));
+    const TrackInfo on = sky_of("TURINI1", "AL");
+    CHECK(on.ring == 1 && on.final_flag == 1 && on.sky_flag == stock.sky_flag);
+    CHECK(write_file("MISC/TURINI1INFO", edited, size));
+
     /* the CD's own track still takes its built-in row at midday, whatever its file says */
     CHECK(write_file("MISC/AL1INFO", edited, size));
     const TrackInfo cd = sky_of("AL1", NULL);
