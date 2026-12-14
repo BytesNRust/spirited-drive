@@ -385,9 +385,19 @@ int app_kit_art_revert(App *a)
     char why[200] = "";
     const int i = a->kart.sel;
     if (i < 0 || i >= a->kart.art.count) return 0;
-    if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, a->kart.art.item[i].name, why, sizeof why)) {
+    const int added = a->kart.art.item[i].added;
+    char name[KIT_ART_NAME];
+    snprintf(name, sizeof name, "%s", a->kart.art.item[i].name);
+    if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, name, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "revert: %s", why);
         return 0;
+    }
+    if (added) {   /* it is gone from the list: read the bank again */
+        a->kart.scanned = 0;
+        app_kit_art_show(a, a->kart.stage, a->kart.part);
+        plan_reread(a);
+        snprintf(a->status, sizeof a->status, "%s is taken out", name);
+        return 1;
     }
     snprintf(a->status, sizeof a->status, "%s is the original's again", a->kart.art.item[i].name);
     a->kart.art.changed -= a->kart.art.item[i].changed;
@@ -409,6 +419,29 @@ int app_kit_art_set(App *a, int png, int w, int h)
     }
     app_kit_art_reread(a);
     snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
+    return 1;
+}
+
+int app_kit_art_add(App *a)
+{
+    char why[200] = "";
+    int id = 0, kind = 0;
+    if (!kit_art_add(a->dir, a->kart.stage, a->tex_png, 0, 0, &id, &kind, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "add: %s", why);
+        return 0;
+    }
+    a->kart.scanned = 0;
+    app_kit_art_show(a, a->kart.stage, a->kart.part);
+    plan_reread(a);
+    char folder[32], end[32];   /* a bank of its own (c1/c<id>/...), or an entry NN00 of the one bank */
+    snprintf(folder, sizeof folder, "c1/c%d/", id);
+    snprintf(end, sizeof end, "_%02d00.png", id);
+    for (int i = 0; i < a->kart.art.count; ++i) {
+        const KitPicture *p = &a->kart.art.item[i];
+        const size_t n = strlen(p->name), e = strlen(end);
+        if (p->added && (strncmp(p->name, folder, strlen(folder)) == 0 || (n > e && strcmp(p->name + n - e, end) == 0))) app_kit_art_pick(a, i);
+    }
+    snprintf(a->status, sizeof a->status, "added: texture %d, object kind %d", id, kind);
     return 1;
 }
 

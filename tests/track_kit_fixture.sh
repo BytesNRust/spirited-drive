@@ -14,7 +14,7 @@ PY
 }
 
 png "$work/p.png" - - || { echo "skip: no python3"; exit 77; }
-{ i=0; while [ $i -lt 10 ]; do echo "terrain $i letters=A p.png"; i=$((i + 1)); done; echo "terrain 10 letters=C p.png"; echo "horizon p.png"; } > "$work/art.txt"
+{ i=0; while [ $i -lt 10 ]; do echo "terrain $i letters=A p.png"; i=$((i + 1)); done; echo "terrain 10 letters=C p.png"; for n in ${KIT_SCENERY:-}; do echo "scenery p.png"; done; echo "horizon p.png"; } > "$work/art.txt"
 "$studio" fam build "$work/art.txt" --out "$work/art.fam" >"$work/log" 2>&1 || { fail "fam build: $(cat "$work/log")"; exit 1; }
 printf 'section 10\nsection 20 turn=90 grade=2\nsection 10\n' > "$work/t.trk"
 "$studio" track new "$work/t.trk" --generic "$work/art.fam" --piece --id gen-test --stem GENTEST --out "$work/gen" >"$work/log" 2>&1 || { fail "track new: $(cat "$work/log")"; exit 1; }
