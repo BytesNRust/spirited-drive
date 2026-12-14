@@ -573,6 +573,25 @@ static int write_under(const char *kit, int stage, int part, const char *dir, co
     return 0;
 }
 
+/* The bank grew, so its size word is its new length again: bank.tsv of c1/c<from>, written into `dir` with size_word auto
+ * (a number there is a CD bank's word that stops short, and would no longer be inside the bank) */
+static int write_bank_auto(const char *kit, int stage, int part, int from_bank, const char *dir, ExchangeError *err)
+{
+    char path[1024], rel[32];
+    size_t size = 0, i = 0, n = 0, out_n = 0;
+    snprintf(rel, sizeof rel, "c1/c%d/" SHPI_BANK_FILE, from_bank);
+    char *text = kit_art_path(kit, stage, part, rel, path, sizeof path) ? (char *)fsio_read_file(path, &size, err) : NULL, *out = NULL;
+    const char *row;
+    static const char AUTO[] = "size_word\tauto";
+    while (text != NULL && out == NULL && (row = next_row(text, size, &i, &n)) != NULL)
+        if (n > 10 && strncmp(row, "size_word\t", 10) == 0) out = spliced(text, size, (size_t)(row - text), n, AUTO, sizeof AUTO - 1, &out_n);
+    if (text != NULL && out == NULL) exchange_fail(err, "%s has no size_word", path);
+    const int ok = out != NULL && write_under(kit, stage, part, dir, SHPI_BANK_FILE, (const uint8_t *)out, out_n, err);
+    free(out);
+    free(text);
+    return ok;
+}
+
 static int write_added(const char *kit, int stage, int part, int single, int from_bank, const Added *a, ExchangeError *err)
 {
     int ok = 1;
@@ -587,7 +606,8 @@ static int write_added(const char *kit, int stage, int part, int single, int fro
                 ok = write_under(kit, stage, part, a->dir, files.file[i].name, files.file[i].data, files.file[i].size, err);
         fileset_free(&files);
     }
-    return ok && write_under(kit, stage, part, a->dir, a->file, a->png, a->png_n, err)
+    return ok && write_bank_auto(kit, stage, part, single ? 0 : from_bank, a->dir, err)
+        && write_under(kit, stage, part, a->dir, a->file, a->png, a->png_n, err)
         && write_under(kit, stage, part, a->dir, SHPI_ENTRIES_FILE, (const uint8_t *)a->table, a->table_n, err);
 }
 
