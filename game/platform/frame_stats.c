@@ -52,6 +52,20 @@ void frame_stats_pose(FrameStats *s, int32_t moved_milli, int32_t even_milli)
     else if (moved_milli * 2 > even_milli * 3) s->pose_fast++;
 }
 
+int frame_stats_format_uneven(const FrameUneven *f, char *out, size_t cap)
+{
+    const uint64_t twice = f->interval_ns * 2, inside = f->work_ns + f->convert_ns + f->block_ns;
+    const int off_beat = twice < f->period_ns || twice >= 3 * f->period_ns;
+    const int off_pose = f->moved_milli >= 0 && (f->moved_milli * 2 < f->even_milli || f->moved_milli * 2 > f->even_milli * 3);
+    if (!off_beat && !off_pose) return 0;
+    const double ms = 1e-6;
+    char pose[32] = "no pose";
+    if (f->moved_milli >= 0) snprintf(pose, sizeof pose, "pose %.2f of a step", f->moved_milli / 1000.0);
+    return snprintf(out, cap, "uneven frame: gap %.2f ms (work %.2f, convert %.2f, present %.2f, rest %.2f), %s; node %d, lap %d, view %d, tick %d", (double)f->interval_ns * ms,
+                    (double)f->work_ns * ms, (double)f->convert_ns * ms, (double)f->block_ns * ms, f->interval_ns > inside ? (double)(f->interval_ns - inside) * ms : 0.0,
+                    pose, (int)f->node, (int)f->lap, (int)f->view, (int)f->tick);
+}
+
 int frame_stats_format_detail(const FrameStats *s, char *out, size_t cap)
 {
     const double ms = 1e-6, n = s->work_n > 0 ? (double)s->work_n : 1.0;

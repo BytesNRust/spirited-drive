@@ -125,5 +125,25 @@ int main(void)
     CHECK_EQ_INT(frame_stats_format_tables(&ft, tl, sizeof tl), 0);
     CHECK_EQ_INT((int)ft.built[TABLES_LAMP], 0);
     frame_stats_tables_enable(0);
+
+    /* one race frame that came uneven: its own line, saying where the time went */
+    char u[240];
+    FrameUneven f = { .period_ns = p, .interval_ns = p, .work_ns = 4000000, .convert_ns = 1000000, .block_ns = 2000000,
+                      .moved_milli = 500, .even_milli = 500, .node = 300, .lap = 2, .view = 1, .tick = 4000 };
+    CHECK_EQ_INT(frame_stats_format_uneven(&f, u, sizeof u), 0);   /* on the beat, the pose moved its share */
+    f.interval_ns = 33400000;
+    CHECK(frame_stats_format_uneven(&f, u, sizeof u) > 0);
+    CHECK(strcmp(u, "uneven frame: gap 33.40 ms (work 4.00, convert 1.00, present 2.00, rest 26.40), pose 0.50 of a step; node 300, lap 2, view 1, tick 4000") == 0);
+    f.interval_ns = p / 4;   /* two presents together */
+    CHECK(frame_stats_format_uneven(&f, u, sizeof u) > 0);
+    CHECK(strstr(u, "rest 0.00)") != NULL);
+    f.interval_ns = p;
+    f.moved_milli = 0;       /* on time, but the same picture again */
+    CHECK(frame_stats_format_uneven(&f, u, sizeof u) > 0);
+    CHECK(strstr(u, "pose 0.00 of a step") != NULL);
+    f.moved_milli = 1000;    /* on time, but a jump */
+    CHECK(frame_stats_format_uneven(&f, u, sizeof u) > 0);
+    f.moved_milli = -1;      /* no pose to set against (the first frame, a restart) */
+    CHECK_EQ_INT(frame_stats_format_uneven(&f, u, sizeof u), 0);
     return TEST_REPORT();
 }

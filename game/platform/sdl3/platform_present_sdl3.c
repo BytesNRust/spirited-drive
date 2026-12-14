@@ -101,6 +101,10 @@ static void frame_stats_note(uint64_t period_ns)
 /* the race's frame, for the detail line: when its own work began (platform_frame_begin) and where its pose was (platform_frame_pose), against the frame before */
 static uint64_t frame_begin_ns;
 static int32_t pose_last_milli = -1;
+/* this frame's pose move (-1 none); whether the present before was a race frame's (else the gap is a menu's or a pause's); uneven frames seen in the window */
+static int32_t frame_moved_milli = -1, frame_even_milli;
+static bool last_present_was_race;
+static uint32_t uneven_count;
 /* a frame whose own work took SLOW_FRAME_MS or more is logged with its place in the race (the stutter of issue 417 is place-bound) */
 static int32_t place_node = -1, place_lap, place_view, place_tick;
 
@@ -119,7 +123,10 @@ void platform_frame_pose(int32_t pose_milli, int32_t even_milli)
 {
     if (frame_stats_period_ns == 0) return;
     const int32_t moved = pose_milli - pose_last_milli;
-    if (pose_last_milli >= 0 && moved >= 0 && moved <= 3000) frame_stats_pose(&frame_stats, moved, even_milli);   /* a jump of the whole race (a restart, a seek) is no frame's */
+    if (pose_last_milli >= 0 && moved >= 0 && moved <= 3000) {   /* a jump of the whole race (a restart, a seek) is no frame's */
+        frame_stats_pose(&frame_stats, moved, even_milli);
+        frame_moved_milli = moved, frame_even_milli = even_milli;
+    }
     pose_last_milli = pose_milli;
 }
 
@@ -137,8 +144,18 @@ static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
         if (frame_stats_format_tables(&tables, built, sizeof built) > 0) port_log("platform: %s; %s\n", slow, built);
         else port_log("platform: %s\n", slow);
     }
+    const bool race_frame = frame_begin_ns != 0 && frame_begin_ns <= entry_ns;
+    if (race_frame && last_present_was_race && frame_stats.period_ns == frame_stats_period_ns && frame_stats_last_ns != 0) {
+        const FrameUneven u = { .period_ns = frame_stats_period_ns, .interval_ns = now - frame_stats_last_ns, .work_ns = entry_ns - frame_begin_ns,
+                                .convert_ns = swap_ns - entry_ns, .block_ns = now - swap_ns, .moved_milli = frame_moved_milli, .even_milli = frame_even_milli,
+                                .node = place_node, .lap = place_lap, .view = place_view, .tick = place_tick };
+        char uneven[240];
+        if (frame_stats_format_uneven(&u, uneven, sizeof uneven) > 0 && uneven_count++ < FRAME_UNEVEN_MAX) port_log("platform: %s\n", uneven);
+    }
+    last_present_was_race = race_frame;
     frame_begin_ns = 0;
-    if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns);
+    frame_moved_milli = -1;
+    if (frame_stats.period_ns != frame_stats_period_ns) frame_stats_reset(&frame_stats, frame_stats_period_ns), uneven_count = 0;
     else if (frame_stats_last_ns != 0) frame_stats_add(&frame_stats, now - frame_stats_last_ns);
     frame_stats_last_ns = now;
     if (frame_stats.count >= FRAME_STATS_EVERY) {
@@ -147,6 +164,8 @@ static void frame_stats_present(uint64_t entry_ns, uint64_t swap_ns)
         port_log("platform: %s\n", line);
         frame_stats_format_detail(&frame_stats, line, sizeof line);
         port_log("platform: detail: %s\n", line);
+        if (uneven_count > FRAME_UNEVEN_MAX) port_log("platform: %u more uneven frames were not written\n", uneven_count - FRAME_UNEVEN_MAX);
+        uneven_count = 0;
         frame_stats_reset(&frame_stats, frame_stats_period_ns);
     }
 }
