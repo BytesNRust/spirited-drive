@@ -21,6 +21,10 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Full screen in the middle of a race.** Switching between full screen and window during a race broke the picture (lines, sky over the road) until you left the race. Now it stays whole.
 - **Night races with many car lamps in view** run a little faster, most noticeably on older computers.
 - **Rally races with the spray effects** run more evenly when the road's colour changes.
+- **Restomod track lighting adjusted on City, Coastal and Alpine.** Tunnels and the road around them were retouched.
+- **Tunnel mouths.** In Restomod the road before a tunnel is no longer darker than the road inside, the steps of light at a mouth match the walls beside them, and a tunnel with its own light keeps it.
+- **Headlights in tunnels** now also come on in the cockpit and bumper views.
+- **Wheel and pedals in the menus.** A pedal resting part way no longer leaves the pause menu deaf to clicks and Enter, and the wheel's hat moves through the menus.
 
 ## Always in the workshop
 
