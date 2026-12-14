@@ -8,7 +8,9 @@
 #include "library.h"
 #include "game_find.h"
 #include "car_export_kit.h"
+#include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
+#include "studio/car_card.h"
 
 #include <sys/stat.h>
 #include <limits.h>
@@ -606,6 +608,9 @@ int app_car_build_poll(App *a)
             snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; %u pixels took the nearest colour of the car's palette", (unsigned)a->car_build.moved);
         if (errors + warnings > 0)
             snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; the check found %zu error%s, %zu warning%s", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
+        char card[APP_PATH + 16];
+        snprintf(card, sizeof card, "%s/%s", a->car.root, car_kit_path(CAR_KIT_CARD));
+        if (car_card_is_generic(card)) snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; card.png is still the generic card");
         if (!car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';
         if (a->zip_shared[0] != '\0') snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; to share: build/%s", a->zip_shared);
         if (texture)

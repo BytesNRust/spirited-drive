@@ -23,6 +23,8 @@ enum { CAR_CARD_W = 309, CAR_CARD_H = 166 };
 
 /* the generic card, as PNG bytes (malloc'd); 0 with `err` filled */
 int car_card_generic_png(uint8_t **png, size_t *len, ExchangeError *err);
+/* 1 when the file at `path` is that generic card, byte for byte */
+int car_card_is_generic(const char *path);
 /* PIECE_DIR/card.png from its mod.ini's name; an existing one only with `force`. 0 with `err` filled */
 int car_card_generic(const char *piece_dir, int force, ExchangeError *err);
 typedef struct {

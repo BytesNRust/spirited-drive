@@ -212,6 +212,25 @@ static void test_stored_switch(void)
     free(file);
 }
 
+/* a text chunk marks a picture: it is there to be read, the pixels are the same, another value or a damaged file says no */
+static void test_text_mark(void)
+{
+    const uint8_t rgba[16] = { 1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255 };
+    uint8_t *png = NULL;
+    size_t len = 0;
+    CHECK(png_write_rgba(rgba, 2, 2, &png, &len) == PNG_OK);
+    CHECK(!png_has_text(png, len, "Source", "here"));
+    const size_t before = len;
+    CHECK(png_add_text(&png, &len, "Source", "here") == PNG_OK && len > before);
+    CHECK(png_has_text(png, len, "Source", "here"));
+    CHECK(!png_has_text(png, len, "Source", "her") && !png_has_text(png, len, "Sourc", "here"));
+    CHECK(!png_has_text(png, len - 20, "Source", "here") && !png_has_text(png, 10, "Source", "here"));
+    PngImage img;
+    CHECK(png_read(png, len, &img) == PNG_OK && img.width == 2 && memcmp(img.pixels, rgba, sizeof rgba) == 0);
+    png_free(img.pixels);
+    png_free(png);
+}
+
 int main(void)
 {
     test_indexed();
@@ -221,5 +240,6 @@ int main(void)
     test_corrupt();
     test_compressed();
     test_stored_switch();
+    test_text_mark();
     return TEST_REPORT();
 }

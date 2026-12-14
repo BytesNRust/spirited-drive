@@ -72,6 +72,15 @@ studio "$kit" --build --frames 2 || fail "Build of a repainted kit: $(cat "$work
 grep -q "built the car: .*; [1-9][0-9]* pixels took the nearest colour of the car's palette" "$work/log" || fail "Build does not say its colours were changed: $(cat "$work/log")"
 cp "$work/tex-before.png" "$tex"
 
+# 4a3. Build says it while the card is still the generic one `car new` writes, and not once the car has a picture of its own
+cp "$kit/card.png" "$work/card-own.png"
+"$studio_cli" car card "$kit" --generic --force >"$work/log" 2>&1 || fail "car card --generic on the kit: $(cat "$work/log")"
+studio "$kit" --build --frames 2 || fail "Build with the generic card: $(cat "$work/log")"
+grep -q "built the car: .*; card.png is still the generic card" "$work/log" || fail "Build does not say the card is the generic one: $(cat "$work/log")"
+cp "$work/card-own.png" "$kit/card.png"
+studio "$kit" --build --frames 2 || fail "Build with the car's own card: $(cat "$work/log")"
+grep -q "generic card" "$work/log" && fail "Build calls the car's own card generic: $(cat "$work/log")"
+
 # 4b. Use as card photo and Add photo on a kit: card.png is the KIT's (not build/piece's), the showcase pictures are in the kit's photos/; the next Build carries both
 cp "$kit/card.png" "$work/card-before.png"
 studio "$kit" --cd "$orig" --paint 3 --steps card-photo,status --frames 14 || fail "Use as card photo on a kit: $(cat "$work/log")"

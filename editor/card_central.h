@@ -21,4 +21,11 @@ void card_central_as_drawn(const uint8_t *rgba, int w, int h, const uint8_t pale
 }
 #endif
 
+/* 1 when the PNG carries the mark card_central_car_png puts in it: the CD's photo, not to be shared */
+int card_central_is_cd_photo(const uint8_t *png, size_t len);
+
+/* the CD's Control Central card of the game's car `stem` as a PNG (309 x 166, malloc'd), the name painted on it under a dark band: the card a
+ * clone of that car starts with (the game draws the new car's name on the band). 0 with `why` */
+int card_central_car_png(const char *cd, const char *stem, uint8_t **png, size_t *len, char *why, size_t why_cap);
+
 #endif
