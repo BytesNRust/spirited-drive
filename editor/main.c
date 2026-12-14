@@ -508,6 +508,10 @@ static void take_dialog(App *a)
         snprintf(to, sizeof a->import_obj, "%s", path);
         return;
     }
+    if (kind == APP_ACT_KIT_OBJ_PICK) {   /* the path for the Scenery step's field */
+        snprintf(a->kit_obj, sizeof a->kit_obj, "%s", path);
+        return;
+    }
     if (kind == APP_ACT_REPO_PICK) {   /* a setting, no project: no question */
         app_repo_data_choose(a, path);
         return;
@@ -866,8 +870,8 @@ static int run(App *a, const Options *o)
         if (a->import_dialog) {   /* Import a model's Choose... (a headless run types the paths) */
             const int pick = a->import_dialog;
             a->import_dialog = 0;
-            const char *from = pick == 1 ? a->import_obj : pick == 2 ? a->import_low : a->import_textures;
-            if (!headless) import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : pick == 4 ? APP_ACT_IMPORT_PNG_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
+            const char *from = pick == 1 ? a->import_obj : pick == 2 ? a->import_low : pick == 5 ? a->kit_obj : a->import_textures;
+            if (!headless) import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : pick == 4 ? APP_ACT_IMPORT_PNG_PICK : pick == 5 ? APP_ACT_KIT_OBJ_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
         }
         if (a->photo_dialog) {   /* the Car window's Add photo... (a headless run has --add-photo) */
             a->photo_dialog = 0;

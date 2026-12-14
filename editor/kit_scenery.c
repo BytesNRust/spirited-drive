@@ -4,6 +4,7 @@
 #include "formats/track_scenery.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
+#include "studio/track_kit_object.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -222,4 +223,24 @@ int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t
     }
     free(step.path), free(step.before), free(step.after);
     return ok;
+}
+
+int kit_scenery_add_model(const char *kit, int stage, const char *obj_path, KitRoadHistory *history, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    KitRoadStep step = { 0 };
+    char rel[64], path[4096];
+    int kind = -1;
+    snprintf(rel, sizeof rel, "stage%d/road/descriptors.tsv", stage);
+    if (!fsio_find_ci(kit, rel, path, sizeof path)) { snprintf(why, cap, "the project has no %s", rel); return -1; }
+    step.before = fsio_read_file(path, &step.before_size, &err);
+    if (step.before != NULL) kind = track_kit_add_object(kit, stage, obj_path, &err);
+    if (kind >= 0) step.after = fsio_read_file(path, &step.after_size, &err), step.path = strdup(path);
+    if (kind >= 0 && step.after != NULL && step.path != NULL) {
+        kit_road_remember(history, step);
+        return kind;
+    }
+    snprintf(why, cap, "%s%s", kind >= 0 ? "added, with no undo: " : "", err.message);
+    free(step.path), free(step.before), free(step.after);
+    return kind;
 }

@@ -59,6 +59,11 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(first.flags, 0);
     CHECK_EQ_INT(first.resource_id, 0);
     CHECK_EQ_INT(first.resource2_id, 0);
+    char table[4096];
+    snprintf(table, sizeof table, "%s/stage1/road/descriptors.tsv", kit);
+    size_t before_size = 0;
+    uint8_t *before = fsio_read_file(table, &before_size, &err);
+    CHECK(before != NULL);
     /* a second object takes a descriptor and a number of its own */
     const int b = track_kit_add_object(kit, 1, obj, &err);
     CHECK(b >= 0 && b != a && descriptor_of(kit, 1, b, &second, &used));
@@ -69,6 +74,12 @@ int main(int argc, char **argv)
     CHECK(strstr(err.message, "gone.mtl") != NULL);
     CHECK_EQ_INT(track_kit_add_object(kit, 3, obj, &err), -1);
 
+    /* the second one taken back (the table as it was): the next takes its number, and no unshown object is left behind */
+    CHECK(before != NULL && fsio_write_file(table, before, before_size, 1, &err));
+    free(before);
+    const int c = track_kit_add_object(kit, 1, obj, &err);
+    CHECK(c >= 0 && descriptor_of(kit, 1, c, &second, &used));
+    CHECK_EQ_INT(second.resource_id, 1);
     CHECK(track_kit_build_dir(kit, &err));
     CHECK_EQ_INT(built_objects(kit, 1), 2);
     CHECK_EQ_INT(built_objects(kit, 2), 0);

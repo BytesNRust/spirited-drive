@@ -406,8 +406,8 @@ static int at_once(App *a, const char *name, const double *arg)
         if (s == NULL) return fprintf(stdout, "kit scenery: none\n"), 1;
         KitSceneryItem it = { 0 };
         const int sel = kit_scenery_item(s, a->kit_sel, &it) ? a->kit_sel + 1 : 0;
-        return fprintf(stdout, "kit scenery: stage %d count %d room %d sel %d node %d kind %d turn %.1f height %.2f at %.2f %.2f\n", a->kit_scenery_stage, s->count, s->room, sel,
-                       it.node, it.descriptor, it.orientation * 360.0 / 256.0, it.height_m, it.x, it.z), 1;
+        return fprintf(stdout, "kit scenery: stage %d count %d room %d sel %d node %d kind %d turn %.1f height %.2f brush %d at %.2f %.2f\n", a->kit_scenery_stage, s->count, s->room, sel,
+                       it.node, it.descriptor, it.orientation * 360.0 / 256.0, it.height_m, a->kit_kind, it.x, it.z), 1;
     }
     if (strcmp(name, "export-open") == 0) {   /* File > Export original track, the window up (for a picture) */
         if (a->workspace[0] == '\0') return 0;
