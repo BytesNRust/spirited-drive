@@ -68,6 +68,27 @@ rm "$k/stage2/reshape.tsv"
 "$studio" track build "$k" >"$work/log" 2>&1 || fail "build with the list gone: $(cat "$work/log")"
 cmp -s "$work/first.zip" "$k/build/my-road.zip" || fail "with the list gone the build is not the first one"
 
+# 2c. a curve the stretch closes slows the computer drivers there (the speed byte at 0x15b0c of each segment); a speed set by hand stays
+fast="$work/fast"
+cp -R "$k" "$fast"
+segments=$(grep -c "^[0-9]" "$fast/stage2/road/brightness.tsv")
+i=0
+while [ $i -lt $segments ]; do
+    printf 'Z' | dd of="$fast/base/2/road.tri" bs=1 seek=$((88844 + 3 * i)) conv=notrunc 2>/dev/null   # 'Z' is 90 m/s
+    i=$((i + 1))
+done
+table() { awk -F'\t' -v OFS='\t' -v speed="$1" '/^[0-9]/ { $2 = speed } 1' "$fast/stage2/road/brightness.tsv" > "$work/speeds" && cp "$work/speeds" "$fast/stage2/road/brightness.tsv"; }
+speeds() { od -An -v -tu1 -j 88844 -N $((3 * segments)) "$fast/build/piece/SIMDATA/MISC/MYROAD2.TRI" | tr -s ' ' '\n' | grep . | awk 'NR % 3 == 1' | sort -n | tr '\n' ' '; }
+table 90
+printf 'first\tat\tlast\tdx\tdz\n10\t25\t40\t12\t0\n' > "$fast/stage2/reshape.tsv"
+"$studio" track build "$fast" >"$work/log" 2>&1 || fail "build with a closed curve: $(cat "$work/log")"
+grep -q 'stage2/reshape.tsv.*computer drivers.*lowered' "$work/log" || fail "nothing says the speed was lowered: $(cat "$work/log")"
+case "$(speeds)" in "90 "*) fail "no speed was lowered: $(speeds)" ;; esac
+table 88
+"$studio" track build "$fast" >"$work/log" 2>&1 || fail "build with a speed set by hand: $(cat "$work/log")"
+grep -q 'stage2/reshape.tsv.*set by hand' "$work/log" || fail "nothing says the hand-set speed stays: $(cat "$work/log")"
+case "$(speeds)" in "88 "*) ;; *) fail "a speed set by hand changed: $(speeds)" ;; esac
+
 # 3. edits
 bank="$k/stage1/art/day-english"
 picture=$(cd "$bank" && find . -name '*.png' | LC_ALL=C sort | head -1)

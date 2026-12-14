@@ -225,10 +225,55 @@ static void turn_rows(uint8_t *rows, const Node *n, int count)
     }
 }
 
-int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, RoadReshapeReport *report, ExchangeError *err)
+/* The speed the CD's tracks give a curve of `radius` metres, m/s: between the medians of their segments' first byte by radius. */
+static double curve_pace(double radius)
+{
+    static const double at[][2] = { { RADIUS_MIN, 30 }, { 50, 36 }, { 100, 42 }, { 150, 45 }, { 250, 48 }, { TIGHTER_RADIUS, 57 } };
+    enum { POINTS = sizeof at / sizeof at[0] };
+    if (radius <= at[0][0]) return at[0][1];
+    for (int i = 1; i < POINTS; ++i)
+        if (radius < at[i][0]) return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (radius - at[i - 1][0]) / (at[i][0] - at[i - 1][0]);
+    return at[POINTS - 1][1];
+}
+
+/* the radius of the curve at node i when the edit closed it, INFINITY otherwise */
+static double closed_radius(const Node *n, int i, int count)
+{
+    const double radius = radius_at(n, i, count, 1, NULL);
+    return radius < TIGHTER_RADIUS && radius < 0.9 * radius_at(n, i, count, 0, NULL) ? radius : INFINITY;
+}
+
+/* the segments on closed curves take the curve's pace, those with a speed set by hand keep it */
+static void slow_curves(uint8_t *speeds, const Node *n, int count, const uint8_t *base_speeds, RoadReshapeReport *report)
+{
+    for (int first = 0; first < count; first += TRI_NODES_PER_SEGMENT) {
+        const int segment = first / TRI_NODES_PER_SEGMENT;
+        double radius = INFINITY;
+        int node = -1;
+        for (int i = first; i < first + TRI_NODES_PER_SEGMENT && i < count; ++i) {
+            const double r = closed_radius(n, i, count);
+            if (r >= radius) continue;
+            radius = r;
+            if (node < 0) node = i;
+        }
+        if (node < 0) continue;
+        const int pace = (int)lround(curve_pace(radius)), old = speeds[3 * segment];
+        if (pace >= old) continue;
+        if (base_speeds != NULL && base_speeds[3 * segment] != old) {
+            if (report->kept_node < 0) report->kept_node = node;
+            continue;
+        }
+        speeds[3 * segment] = (uint8_t)pace;
+        ++report->slowed;
+    }
+}
+
+int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, const uint8_t *base_speeds, RoadReshapeReport *report, ExchangeError *err)
 {
     report->moved = 0;
     report->tighter_node = -1;
+    report->slowed = 0;
+    report->kept_node = -1;
     if (list->count == 0) return 1;
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK) { exchange_fail(err, "reshape.tsv: the road is not a TRI"); return 0; }
@@ -288,9 +333,9 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, R
     if (ok) {
         for (int i = 0; i < count; ++i) {
             if (!n[i].moved || report->tighter_node >= 0) continue;
-            const double radius = radius_at(n, i, count, 1, NULL);
-            if (radius < TIGHTER_RADIUS && radius < 0.9 * radius_at(n, i, count, 0, NULL)) report->tighter_node = i;
+            if (closed_radius(n, i, count) < INFINITY) report->tighter_node = i;
         }
+        slow_curves(made + TRI_SPEEDS_OFFSET, n, count, base_speeds, report);
         turn_rows(made + t.terrain_offset, n, count);
         for (uint32_t i = 0; i < t.scenery_count; ++i) {
             uint8_t *s = made + t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE;
