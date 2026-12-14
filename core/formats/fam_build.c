@@ -118,6 +118,7 @@ static int table_build(const Blob *child, size_t n, Blob *out, ExchangeError *er
     memcpy(b, "wwww", 4), put32(b + 4, (uint32_t)n);
     size_t at = TABLE_HEAD + TABLE_ENTRY * n;
     for (size_t i = 0; i < n; i++) {
+        if (child[i].len == 0) continue;   /* absent: offset 0 */
         put32(b + TABLE_HEAD + TABLE_ENTRY * i, (uint32_t)at);
         memcpy(b + at, child[i].data, child[i].len);
         at += padded(child[i].len);
@@ -267,7 +268,18 @@ static int scenery_table(const FamSource *src, const uint8_t palette6[FAM_PALETT
     return ok;
 }
 
-/* the root's four children, in chunk.h's order; the objects are an empty table */
+static int objects_table(const FamSource *src, Blob *out, ExchangeError *err)
+{
+    if (src->objects == NULL) return table_build(NULL, 0, out, err);
+    Chunk table;
+    if (chunk_open(&table, src->objects, src->objects_size) != CHUNK_OK || table.kind != CHUNK_KIND_HEADER)
+        return exchange_fail(err, "the scenery objects are no table of a FAM"), 0;
+    if ((out->data = malloc(src->objects_size)) == NULL) return exchange_fail(err, "out of memory"), 0;
+    memcpy(out->data, src->objects, out->len = src->objects_size);
+    return 1;
+}
+
+/* the root's four children, in chunk.h's order */
 static int root_children(const FamSource *src, Terrain *t, Blob child[FAM_CHILDREN], ExchangeError *err)
 {
     uint8_t palette6[FAM_PALETTE_BYTES];
@@ -277,7 +289,7 @@ static int root_children(const FamSource *src, Terrain *t, Blob child[FAM_CHILDR
     return terrain_table(t, src->terrain_count, palette6, &child[FAM_CHILD_TERRAIN], err)
         && scenery_table(src, palette6, &child[FAM_CHILD_SCENERY], err)
         && picture_bank("horz", src->horizon, palette6, &child[FAM_CHILD_HORIZON], err)
-        && table_build(child, 0, &child[FAM_CHILD_OBJECTS], err);
+        && objects_table(src, &child[FAM_CHILD_OBJECTS], err);
 }
 
 static int file_of(const FamSource *src, Terrain *t, uint8_t **out, size_t *out_len, ExchangeError *err)
@@ -312,5 +324,49 @@ int fam_build(const FamSource *src, uint8_t **out, size_t *out_len, ExchangeErro
     }
     ok = ok && file_of(src, t, out, out_len, err);
     terrain_free(t, src->terrain_count);
+    return ok;
+}
+
+static int is_object(const uint8_t *pair, size_t len)
+{
+    Chunk c, mesh, bank;
+    return chunk_open(&c, pair, len) == CHUNK_OK && c.kind == CHUNK_KIND_HEADER && c.count == 2 && chunk_child(&c, 0, &mesh) == CHUNK_OK &&
+           mesh.kind == CHUNK_KIND_MESH && chunk_child(&c, 1, &bank) == CHUNK_OK && bank.kind == CHUNK_KIND_BITMAP;
+}
+
+/* a Blob that only looks at the chunk's bytes: not to be freed */
+static Blob view(const Chunk *c)
+{
+    return (Blob){ (uint8_t *)c->data, c->kind == CHUNK_KIND_ABSENT ? 0 : c->size };
+}
+
+int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t pair_len, uint8_t **out, size_t *out_len, ExchangeError *err)
+{
+    *out = NULL, *out_len = 0;
+    Chunk root, objects, one;
+    Blob child[FAM_CHILDREN], object[64];
+    if (chunk_open(&root, fam, len) != CHUNK_OK || root.kind != CHUNK_KIND_HEADER || root.count != FAM_CHILDREN ||
+        chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || objects.kind != CHUNK_KIND_HEADER)
+        return exchange_fail(err, "not a track's art file (FAM)"), 0;
+    if (!is_object(pair, pair_len)) return exchange_fail(err, "not a scenery object: a mesh (ORIP) and its bitmaps (SHPI)"), 0;
+    const size_t most = limit_of("FAM.OBJECTS");
+    if (objects.count >= most || objects.count >= sizeof object / sizeof object[0])
+        return exchange_fail(err, "the track already has %u scenery objects: the game holds at most %zu", objects.count, most), 0;
+    for (uint32_t i = 0; i < objects.count; i++) {
+        if (chunk_child(&objects, i, &one) != CHUNK_OK) return exchange_fail(err, "scenery object %u cannot be read", i), 0;
+        object[i] = view(&one);
+    }
+    object[objects.count] = (Blob){ (uint8_t *)pair, pair_len };
+    for (uint32_t i = 0; i < FAM_CHILD_OBJECTS; i++) {
+        if (chunk_child(&root, i, &one) != CHUNK_OK) return exchange_fail(err, "not a track's art file (FAM)"), 0;
+        child[i] = view(&one);
+    }
+    Blob table = { NULL, 0 }, made = { NULL, 0 };
+    if (!table_build(object, objects.count + 1u, &table, err)) return 0;
+    child[FAM_CHILD_OBJECTS] = table;
+    const int ok = table_build(child, FAM_CHILDREN, &made, err) && check_size(made.len, err);
+    blob_free(&table);
+    if (ok) *out = made.data, *out_len = made.len;
+    else blob_free(&made);
     return ok;
 }
