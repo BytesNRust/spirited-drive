@@ -153,6 +153,30 @@ if "$manager" --user "$player" --game "$work/no game" --frames 3 --click "drop:$
     fail "a mod an edition uses was offered to be added"
 fi
 grep -q "no widget 'add_to_edition'" "$work/out" || fail "the run failed for another reason"
+# and on any later run, a mod that no edition uses is offered on its row, whenever it was installed
+player="$work/player6"
+mkdir -p "$player/editions"
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$player/editions/alpha.ini"
+run "drop:$work/one.zip"
+run use_twk add_in_alpha
+has "added: twk|alpha"
+grep -q '^tweaks *=.*twk' "$player/editions/alpha.ini" || fail "the edition chosen on the row does not have the mod"
+player="$work/player7"
+mkdir -p "$player"
+run "drop:$work/one.zip"
+run use_twk add_new
+has "added: twk|edition"
+has "page: Editions"
+# used by one now: the row does not offer it
+if "$manager" --user "$player" --game "$work/no game" --frames 3 --click page_installed --click use_twk > "$work/out" 2>&1; then
+    fail "the row of a mod an edition uses offered to add it"
+fi
+grep -q "no widget 'use_twk'" "$work/out" || fail "the run failed for another reason"
+# nor does a removed one, which only comes back by Previous version
+run remove_twk remove_yes
+if "$manager" --user "$player" --game "$work/no game" --frames 3 --click page_installed --click use_twk > "$work/out" 2>&1; then
+    fail "the row of a removed mod offered to add it"
+fi
 # removing the one car of the chosen edition says so at once; bringing it back takes the word away
 player="$work/player5"
 mkdir -p "$player/mods/kart" "$player/editions"
