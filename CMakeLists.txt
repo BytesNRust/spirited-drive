@@ -2816,7 +2816,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME reflectors_dawn_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/reflectors_dawn_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(reflectors_dawn_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME tunnel_lamps_views_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_lamps_views_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # the car's lamps light in a tunnel in the cockpit and bumper views too
-        set_tests_properties(tunnel_lamps_views_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+        set_tests_properties(tunnel_lamps_views_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 2)   # two lanes of drives side by side
         if(TARGET test_editor_light_drive)
         add_test(NAME light_drive_results_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_drive_results_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original $<TARGET_FILE:test_editor_light_drive> WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(light_drive_results_game PROPERTIES TIMEOUT 700 SKIP_RETURN_CODE 77)
