@@ -1,4 +1,4 @@
-**Spirited Drive** 0.16.4.
+**Spirited Drive** 0.16.5.
 
 ## Install
 
@@ -6,26 +6,18 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.4-macos.dmg` |
-| Windows 10 or 11, 64-bit | `Spirited-Drive-0.16.4-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
-| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.16.4-linux-amd64.deb` |
-| Other Linux distributions, 64-bit | `Spirited-Drive-0.16.4-linux-x86_64.AppImage` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.5-macos.dmg` |
+| Windows 10 or 11, 64-bit | `Spirited-Drive-0.16.5-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
+| Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.16.5-linux-amd64.deb` |
+| Other Linux distributions, 64-bit | `Spirited-Drive-0.16.5-linux-x86_64.AppImage` |
 
 On the first start, point the game at your CD, a folder with its files, or an ISO image of your own disc. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.16.4
+## New in 0.16.5
 
-- **A curve for each pedal.** The Pedals page of the controller tuning has Gas curve and Brake curve: Linear, Soft or Very soft, for finer control near the top of the pedal or trigger.
-- **Full screen in the middle of a race.** Switching between full screen and window during a race broke the picture (lines, sky over the road) until you left the race. Now it stays whole.
-- **Night races with many car lamps in view** run a little faster, most noticeably on older computers.
-- **Rally races with the spray effects** run more evenly when the road's colour changes.
-- **Restomod track lighting adjusted on City, Coastal and Alpine.** Tunnels and the road around them were retouched.
-- **Tunnel mouths.** In Restomod the road before a tunnel is no longer darker than the road inside, the steps of light at a mouth match the walls beside them, and a tunnel with its own light keeps it.
-- **Headlights in tunnels** now also come on in the cockpit and bumper views.
-- **Wheel and pedals in the menus.** A pedal resting part way no longer leaves the pause menu deaf to clicks and Enter, and the wheel's hat moves through the menus.
-- **Invert FFB.** Controls Setup, Force feedback page: new "Invert FFB" row for wheels whose forces push the wrong way; it is On for wheels by default.
+- **The Manager shows what you just added.** After "Add to edition...", it now opens that mod's tab (Tracks or Tweaks) with its sheet, not the first car of the Cars tab.
 
 ## Always in the workshop
 
