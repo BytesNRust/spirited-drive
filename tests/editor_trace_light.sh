@@ -29,7 +29,8 @@ piece_light >/dev/null && fail "the piece holds a light file that was never made
 grep -q 'Light (empty)' "$work/log" && fail "the Light step is still empty: $(grep '^step ' "$work/log")"
 grep -q "^light: OWN1 nodes [0-9]* time B" "$work/log" || fail "the panel is not on the project's own file: $(cat "$work/log")"
 [ -f "$file" ] || fail "no default light file was made"
-[ "$(sed -n '2p' "$file")" = "track OWN1" ] || fail "the default file is not OWN1's: $(cat "$file")"
+[ "$(sed -n '2p' "$file")" = "# tunnel looks: percent of the open road (light_tunnel_scale.py)" ] || fail "a new light file has no scale mark: $(cat "$file")"
+[ "$(sed -n '3p' "$file")" = "track OWN1" ] || fail "the default file is not OWN1's: $(cat "$file")"
 grep -Eq '^(tunnel|snow|  )' "$file" && fail "the default file is not neutral: $(cat "$file")"
 
 # a tunnel added, its lamps set, saved: the project's file has them, and Build puts the same bytes in the piece
@@ -41,7 +42,7 @@ piece_light >"$work/in_piece.txt" || fail "the piece holds no light file"
 cmp -s "$work/in_piece.txt" "$file" || fail "the piece's light file is not the project's: $(cat "$work/in_piece.txt")"
 
 # a light file the road no longer fits (a node past its end) stops the build and says so
-printf 'tunnel 9000 9005\n' >> "$file.new"; { head -2 "$file"; cat "$file.new"; tail -n +3 "$file"; } > "$work/long.txt"; rm "$file.new"; cp "$work/long.txt" "$file"
+printf 'tunnel 9000 9005\n' >> "$file.new"; { head -3 "$file"; cat "$file.new"; tail -n +4 "$file"; } > "$work/long.txt"; rm "$file.new"; cp "$work/long.txt" "$file"
 "$editor" "$work/own" --frames 4 --build >"$work/log" 2>&1 && fail "a light file past the road's end was built"
 grep -q 'OWN1.txt' "$work/log" || fail "the refusal does not name the light file: $(cat "$work/log")"
 

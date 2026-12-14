@@ -157,6 +157,28 @@ int main(void)
     CHECK(strcmp(text, "edited\n") == 0, "data/ has the edited file");
     CHECK(original_track_publish(dir, data, &written, why, sizeof why) && written == 0, "a second publish writes nothing");
 
+    {   /* a copy from before the tunnel light scale (no mark, a look with a light) must not be written over a marked file of the game */
+        const char *const game = "# tnfs track light 2\n" ORIGINAL_LIGHT_SCALE_MARK "\ntrack AL1\ntime B\n  tunnel_look 40 lamps 0\n";
+        const char *const old = "# tnfs track light 2\ntrack AL1\ntime B\n  tunnel_look 10 20 102 1/0.68/0.28\n";
+        const char *const mine = "ws/tracks/AL1/light/track_light/AL1.txt";
+        put("data/track_light/AL1.txt", game);
+        put(mine, old);
+        CHECK(!original_track_publish(dir, data, &written, why, sizeof why) && written == 0, "an old copy is refused");
+        CHECK(strstr(why, "AL1.txt") != NULL && strstr(why, "tunnel") != NULL && strstr(why, "light_tunnel_scale.py") != NULL, "and says why and what to do: %s", why);
+        get("data/track_light/AL1.txt", text, sizeof text);
+        CHECK(strcmp(text, game) == 0, "the game's file is as it was: %s", text);
+        put(mine, "# tnfs track light 2\r\n" ORIGINAL_LIGHT_SCALE_MARK "\r\ntrack AL1\r\ntime B\r\n  tunnel_look 40\r\n");
+        CHECK(original_track_publish(dir, data, &written, why, sizeof why) && written == 1, "a marked copy goes: %s", why);
+        put("data/track_light/AL1.txt", game);
+        put(mine, "# tnfs track light 2\ntrack AL1\ntime B\n  tunnel_look lamps 0\n  tunnel_look 10 20 ff2000:50\n  sun 150 50 55 # tunnel_look 90\n");
+        CHECK(original_track_publish(dir, data, &written, why, sizeof why) && written == 1, "no look with a light: nothing the scale could change: %s", why);
+        put("data/track_light/AL1.txt", "a game's file from before the mark\n");
+        put(mine, old);
+        CHECK(original_track_publish(dir, data, &written, why, sizeof why) && written == 1, "the game's own file unmarked: not the port's to judge: %s", why);
+        put("data/track_light/AL1.txt", "edited\n");
+        put(mine, "edited\n");
+    }
+
     /* a track whose data/ file is gone is new */
     path_of(gone, sizeof gone, "data/track_light/AL1.txt");
     unlink(gone);

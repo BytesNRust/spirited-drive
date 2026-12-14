@@ -55,6 +55,17 @@ studio --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_check,ui-click:deliv
 grep -q '^status: pack zip: not made: .*tunnel 1000 1100' "$work/log" || fail "a changed tunnel fact was not refused by its line: $(grep status "$work/log")"
 [ ! -e "$zip" ] || fail "a zip was made with a changed fact"
 
+# a copy from before the tunnel light scale (its mark line gone): neither the zip nor the game repo takes it, and the status says why
+sed -i.bak '/light_tunnel_scale/d' "$light" && rm -f "$light.bak"
+sed -i.bak 's/^tunnel 1000 1100$/tunnel 1064 1171/' "$light" && rm -f "$light.bak"
+studio --frames 4 --steps tweak-open-row:CY1,ui-click:tweak_check,ui-click:deliver,ui-click:tweak_pack,status || fail "old copy: $(tail -3 "$work/log")"
+grep -q '^status: pack zip: not made: .*old copy' "$work/log" || fail "Pack zip took a light file on the old scale: $(grep status "$work/log")"
+[ ! -e "$zip" ] || fail "a zip was made from an old copy"
+before=$(cksum < "$work/data/track_light/CY1.txt")
+studio --frames 4 --steps tweak-apply:cy1-tweak   # the step fails: the run ends there
+grep -q 'apply to game repo: .*old copy' "$work/log" || fail "Apply took a light file on the old scale: $(tail -3 "$work/log")"
+[ "$(cksum < "$work/data/track_light/CY1.txt")" = "$before" ] || fail "Apply wrote the old copy over the game's light file"
+
 # a car mask with a texel that is no class: Check and Pack name it
 studio --frames 4 --steps tweak-open-row:Wagon,tweak-status || fail "Wagon open: $(tail -3 "$work/log")"
 kit=$(ls -d "$work"/ws/cars/* | head -n 1)

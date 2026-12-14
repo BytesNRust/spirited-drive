@@ -3,6 +3,7 @@
 #include "formats/tri.h"
 #include "kit_art.h"
 #include "kit_reshape.h"
+#include "original_track.h"
 #include "original_track_trace.h"
 #include "studio/fsio.h"
 
@@ -480,7 +481,7 @@ static int own_default(const char *path, const char *root, char *why, size_t cap
     struct stat st;
     if (stat(path, &st) == 0) return 1;
     FILE *f = fopen(path, "wb");
-    const int ok = f != NULL && fprintf(f, "# tnfs track light 2\ntrack %s\n\ntime A\n\ntime B\n\ntime C\n\ntime N\n", root) > 0;
+    const int ok = f != NULL && fprintf(f, "# tnfs track light 2\n" ORIGINAL_LIGHT_SCALE_MARK "\ntrack %s\n\ntime A\n\ntime B\n\ntime C\n\ntime N\n", root) > 0;
     if (f == NULL || fclose(f) != 0 || !ok) return snprintf(why, cap, "cannot write %s: %s", path, strerror(errno)), 0;
     return 1;
 }

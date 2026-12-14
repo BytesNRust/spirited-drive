@@ -33,6 +33,7 @@ grep -q '^light: MYROAD1 .*(unsaved)' "$work/log" || fail "an unsaved edit must 
 
 run "$open,ui-click:kit_light_stage_2,patience:10,light-print,sun:90,45,60,save" || fail "stage 2: $(tail -5 "$work/log")"
 grep -q '^light: MYROAD2 ' "$work/log" || fail "stage 2 is not shown: $(grep '^light' "$work/log")"
+grep -qx '# tunnel looks: percent of the open road (light_tunnel_scale.py)' "$kit/stage2/light.txt" || fail "a new light file has no scale mark: $(cat "$kit/stage2/light.txt")"
 grep -q '^ *sun 90 45 60' "$kit/stage2/light.txt" || fail "stage 2's file was not saved: $(cat "$kit/stage2/light.txt" 2>&1)"
 grep -q '^ *sun 120 30 70' "$kit/stage1/light.txt" || fail "stage 1's file changed with stage 2's: $(cat "$kit/stage1/light.txt")"
 
