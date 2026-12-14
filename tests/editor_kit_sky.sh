@@ -43,5 +43,10 @@ cp "$kit/stage1/info.txt" "$work/before.txt"
 run "$open,ui-click:kit_sky_horizon,key:Cmd+A,ui-text:7,key:Tab,patience:5,ui-click:kit_sky_back,patience:5" || fail "Put it back: $(tail -5 "$work/log")"
 cmp -s "$kit/stage1/info.txt" "$work/before.txt" || fail "Put it back did not restore the file"
 
+# every panel of a whole track is in the Window menu, the last one too
+run print-panels || fail "the panels: $(tail -5 "$work/log")"
+grep -q "^panel [0-9]*: Log:" "$work/log" || fail "the Log panel is not listed: $(grep '^panel\|^unlisted' "$work/log")"
+grep -q "^unlisted:$" "$work/log" || fail "a panel is drawn but not listed: $(grep '^unlisted' "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok

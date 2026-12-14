@@ -355,8 +355,9 @@ int mode_panels(const App *a, const char *out[], int cap)
     }
     if (a->kind == APP_KIND_KIT) {
         const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_PROBLEMS, PANEL_LOG };
-        for (int i = 0; i < 7 && i < cap; ++i) out[i] = kit[i];
-        return cap < 7 ? cap : 7;
+        const int n = (int)(sizeof kit / sizeof kit[0]);
+        for (int i = 0; i < n && i < cap; ++i) out[i] = kit[i];
+        return n < cap ? n : cap;
     }
     if (a->kind != APP_KIND_CAR) return 0;
     const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
