@@ -64,6 +64,26 @@ int main(int argc, char **argv)
     CHECK(kit_road_step(&history, 0, why, sizeof why));
     CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
     CHECK(fabs(moved.centre[24].x - base.centre[24].x) < 0.01);
+
+    /* whole segments: nodes 42 to 57 picked are segments 10 to 14, nodes 40 to 59 */
+    CHECK(kit_plan_load(kit, 1, &base, why, sizeof why));
+    const int nodes = base.nodes;
+    CHECK(kit_reshape_splice(kit, 1, 42, 57, 1, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "insert\t60\t20\n") != NULL);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(moved.nodes == nodes && moved.built_nodes == nodes + 20 && moved.splices == 1);
+    CHECK(!kit_reshape_splice(kit, 1, 50, 70, -1, &history, why, sizeof why));   /* over the repeated one */
+    CHECK(why[0] != '\0' && strstr(list_text(kit), "cut\t") == NULL);
+    CHECK(kit_reshape_unsplice(kit, 1, 44, 44, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "insert\t") == NULL);
+    CHECK(!kit_reshape_unsplice(kit, 1, 44, 44, &history, why, sizeof why));
+    CHECK(kit_reshape_splice(kit, 1, 42, 57, -1, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "cut\t40\t20\n") != NULL);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(moved.built_nodes == nodes - 20);
+    CHECK(!kit_reshape_splice(kit, 1, 0, 3, -1, &history, why, sizeof why));   /* the first segment stays */
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(strstr(list_text(kit), "cut\t") == NULL);
     kit_road_history_free(&history);
     return TEST_REPORT();
 }

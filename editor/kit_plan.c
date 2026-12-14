@@ -79,6 +79,30 @@ static int heading_of(const uint8_t *tri, int node)
     return (p[0] | p[1] << 8) & 0x3fff;
 }
 
+/* the road the list's cuts and repeats make of the one in `data` */
+static int spliced_road(const uint8_t *data, size_t size, const RoadReshapeList *list, KitPlan *out, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    uint8_t *spliced = NULL;
+    size_t spliced_size = 0;
+    Tri tri;
+    if (!road_reshape_splice(data, size, list, &spliced, &spliced_size, &err) || tri_open(&tri, spliced, spliced_size) != TRI_OK) {
+        snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "the cut road does not read");
+        free(spliced);
+        return 0;
+    }
+    out->splices = list->splice_count;
+    memcpy(out->splice, list->splice, sizeof out->splice);
+    out->built_nodes = (int)tri.node_count;
+    for (int i = 0; i < out->built_nodes; ++i) {
+        TriNode n;
+        tri_node(&tri, (uint32_t)i, &n);
+        out->built[i] = point(n.position.x, n.position.z);
+    }
+    free(spliced);
+    return 1;
+}
+
 /* the stage's reshape.tsv over the road in `data`, the places and headings before it kept in `out` */
 static int reshape(const char *kit, int stage, uint8_t *data, size_t size, KitPlan *out, char *why, size_t cap)
 {
@@ -92,7 +116,10 @@ static int reshape(const char *kit, int stage, uint8_t *data, size_t size, KitPl
         out->base[i] = point(n.position.x, n.position.z);
         was[i] = heading_of(data, i);
     }
-    if (!kit_reshape_apply(kit, stage, data, size, &out->reshaped, why, cap)) return 0;
+    RoadReshapeList list;
+    if (!kit_reshape_apply(kit, stage, data, size, &list, &out->reshaped, why, cap)) return 0;
+    out->built_nodes = count;
+    if (list.splice_count > 0 && !spliced_road(data, size, &list, out, why, cap)) return 0;
     for (int i = 0; i < count; ++i) out->turn[i] = (double)(((heading_of(data, i) - was[i] + 0x6000) & 0x3fff) - 0x2000) / 0x4000 * 2 * 3.14159265358979323846;
     return 1;
 }
@@ -123,7 +150,7 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
         snprintf(why, cap, "%s", err.message);
         return 0;
     }
-    out->reshaped = 0;
+    out->reshaped = out->splices = out->built_nodes = 0;
     if (!reshape(kit, stage, data, size, out, why, cap)) {
         free(data);
         return 0;

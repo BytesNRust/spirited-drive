@@ -32,5 +32,17 @@ rm -f "$kit/stage1/reshape.tsv"
 run "$pick,ui-span:kit_reshape_handle,0.5,1.75,undo,status" || fail "drag and Undo: $(tail -5 "$work/log")"
 grep -q '^4	24	44	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Undo did not take the drag back: $(cat "$kit/stage1/reshape.tsv")"
 
+short="ui-click:step_Card,patience:10,ui-at:kit_road_from,0.2,ui-text:40,key:Return,ui-click:kit_road_to,ui-text:59,key:Return"
+rm -f "$kit/stage1/reshape.tsv"
+run "$short,patience:5,ui-click:kit_road_repeat,status" || fail "Repeat: $(tail -5 "$work/log")"
+grep -q '^insert	60	20' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "Repeat wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -q 'repeated.*records anew' "$work/log" || fail "the status does not say what was done: $(grep '^status' "$work/log")"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a repeated stretch: $(tail -5 "$work/log")"
+run "$short,patience:5,ui-click:kit_road_unsplice,status" || fail "taking the repeat away: $(tail -5 "$work/log")"
+grep -q '^insert	' "$kit/stage1/reshape.tsv" && fail "the repeat stayed: $(cat "$kit/stage1/reshape.tsv")"
+run "$short,patience:5,ui-click:kit_road_cut,status" || fail "Cut: $(tail -5 "$work/log")"
+grep -q '^cut	40	20' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "Cut wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a cut stretch: $(tail -5 "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
