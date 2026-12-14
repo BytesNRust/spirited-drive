@@ -39,8 +39,13 @@ static int tinted_time(void) { return drive_light_time_tinted(); }   /* kept at 
  * It takes the wide path (the 3D in a buffer of its own under the 2D layer), where the 2D layer is left empty. Unset, nothing changes. */
 static uint8_t empty[SCREEN_W * SCREEN_H];   /* the 2D layer's copy that TNFS_NO_HUD draws instead of the frame */
 
+static int hud_hidden;
+
+void drive_wide_hide_hud(void) { hud_hidden = 1; }
+
 int drive_wide_no_hud(void)
 {
+    if (hud_hidden) return 1;
     const char *v = getenv("TNFS_NO_HUD");
     return v != NULL && v[0] == '1' && v[1] == '\0';
 }

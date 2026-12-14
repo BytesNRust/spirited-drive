@@ -1,4 +1,4 @@
-/* port (live view): `tnfs --live` driven through its pipe as Studio drives it, on a CD track: the first frame is the headless screenshot's, the camera
+/* port (live view): `tnfs --live` driven through its pipe as Studio drives it, on a CD track: the first frame is the headless screenshot's without the HUD, the camera
  * moves to a node, the aim names the road there, and it leaves when asked. POSIX (fork and pipes); Windows' build only compiles the game. */
 #include "formats/tri.h"
 #include "live/live_frame.h"
@@ -155,7 +155,7 @@ int main(int argc, char **argv)
     char user[1024], shot[1024], run[4096], name[32], line[512];
     snprintf(user, sizeof user, "%s/user", work);
     snprintf(shot, sizeof shot, "%s/shot.ppm", work);
-    snprintf(run, sizeof run, "mkdir -p '%s' && '%s' --data '%s' --user '%s' --drive AL1 --screenshot '%s' > /dev/null", user, game, data, user, shot);
+    snprintf(run, sizeof run, "mkdir -p '%s' && TNFS_NO_HUD=1 '%s' --data '%s' --user '%s' --drive AL1 --screenshot '%s' > /dev/null", user, game, data, user, shot);
     CHECK_EQ_INT(system(run), 0);
     snprintf(name, sizeof name, "tnfs-live-t%d", (int)getpid());
     LiveShm shm;
