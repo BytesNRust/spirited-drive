@@ -30,8 +30,8 @@ static const RaceTrack TRACKS[] = {
     { "CY1", "City 1", 1 }, { "CY2", "City 2", 1 }, { "CY3", "City 3", 1 },
     { "CL1", "Coastal 1", 1 }, { "CL2", "Coastal 2", 1 }, { "CL3", "Coastal 3", 1 },
     { "AL1", "Alpine 1", 1 }, { "AL2", "Alpine 2", 1 }, { "AL3", "Alpine 3", 1 },
-    { "TR5", "Rusty Springs", 0 }, { "TR1", "TR1", 0 }, { "TR2", "Burnt Sienna", 0 }, { "TR6", "Vertigo Ridge", 0 },
-    { "TR3", "Transtropolis", 0 }, { "TR7", "Lost Vegas (no night)", 0 }, { "TR4", "TR4", 0 },
+    { "TR5", "Rusty Springs rally", 0 }, { "TR1", "Rusty Springs", 0 }, { "TR2", "Autumn Valley", 0 }, { "TR6", "Burnt Sienna", 0 },
+    { "TR3", "Vertigo Ridge", 0 }, { "TR7", "Transtropolis", 0 }, { "TR4", "Lost Vegas (no night)", 0 },
 };
 enum { TRACK_COUNT = sizeof TRACKS / sizeof TRACKS[0] };
 
