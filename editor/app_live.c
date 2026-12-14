@@ -2,6 +2,7 @@
 #include "app.h"
 #include "build.h"
 #include "car_race.h"
+#include "game/race/view_pick_id.h"
 #include "game/sys/port_settings.h"
 
 #include <stdio.h>
@@ -52,8 +53,13 @@ int app_live_start(App *a)
 void app_live_stop(App *a)
 {
     live_view_stop(&a->live);
-    a->live_frames = 0;
+    a->live_frames = a->live_asked = a->live_picked = 0;
     a->live_picture = 0;
+}
+
+void app_live_pick(App *a, int x, int y)
+{
+    if (a->live.state == LIVE_VIEW_RUNNING && live_client_pick(&a->live.client, x, y)) ++a->live_asked;
 }
 
 int app_live_poll(App *a, double now)
@@ -74,10 +80,14 @@ int app_live_poll(App *a, double now)
     const unsigned frames = a->live.client.frames;
     live_view_poll(&a->live, now);
     if (a->live.state == LIVE_VIEW_RUNNING) {
+        if (a->live.client.picks != a->live_picked) {   /* the answer to a click: the road, a fence or an object, all on a node; sky and ground past them select nothing */
+            a->live_picked = a->live.client.picks;
+            if (a->live.client.pick_kind != VIEW_PICK_ID_NONE) app_select_node(a, a->live.client.pick_node);
+        }
         const int node = a->road_made && a->node >= 0 ? a->node : 0;
         if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node;
     }
     const int fresh = a->live.client.frames != frames || a->live.client.frames != a->live_frames;
     a->live_frames = a->live.client.frames;
-    return a->live.state == LIVE_VIEW_INSTALLING || a->live.waiting || a->live.stale || fresh;
+    return a->live.state == LIVE_VIEW_INSTALLING || a->live.waiting || a->live.stale || a->live_asked != a->live_picked || fresh;
 }

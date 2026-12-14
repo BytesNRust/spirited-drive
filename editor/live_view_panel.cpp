@@ -18,6 +18,7 @@ namespace {
 
 const ImVec4 BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f);
 const int LOG_TAIL = 8;   // lines of the game's output shown when it failed
+const float CLICK_SQR = 16.0f;   // a press that moved less than 4 pixels is a click
 
 SDL_Texture *texture;
 int texture_w, texture_h;
@@ -62,7 +63,7 @@ void live_view_panel(App *a, SDL_Renderer *ren)
             ui_probe("live_stop");
         }
         ImGui::SameLine();
-        help_marker("The game draws the open track here, from behind the selected point. Changes show as you make them; the light is made again when you let go.");
+        help_marker("The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Changes show as you make them; the light is made again when you let go.");
         if (a->live.state == LIVE_VIEW_INSTALLING) ImGui::TextUnformatted("Installing the track...");
         if (a->live.state == LIVE_VIEW_FAILED) {
             ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
@@ -80,6 +81,12 @@ void live_view_panel(App *a, SDL_Renderer *ren)
             if (a->live_picture && texture != nullptr && room.x > 0 && room.y > 0) {
                 const float fit_w = room.x / (float)texture_w, fit_h = room.y / (float)texture_h, scale = fit_w < fit_h ? fit_w : fit_h;
                 ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture_w * scale, (float)texture_h * scale));
+                ui_probe("live_picture");
+                // a click, not a drag: what is drawn there is selected
+                if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) && ImGui::GetIO().MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < CLICK_SQR) {
+                    const ImVec2 at = ImGui::GetMousePos(), from = ImGui::GetItemRectMin();
+                    app_live_pick(a, (int)((at.x - from.x) / scale), (int)((at.y - from.y) / scale));
+                }
             } else {
                 ImGui::TextUnformatted("Loading the track...");
             }
