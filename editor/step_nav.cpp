@@ -56,7 +56,8 @@ void steps_of(const App *a, Steps *out)
     if (a->kind == APP_KIND_TRACK) {
         out->kind = "track";
         out->add("Card", 1, 2, { "Viewport", PANEL_PROJECT, PANEL_TRACK });
-        out->add("Layout", 1, 2, { "Viewport", PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
+        out->add("Layout", 2, 2, { "Viewport", PANEL_LIVE, PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
+        out->step[out->count - 1].front = "Viewport";
         out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY, PANEL_LIMITS });
         out->step[out->count - 1].front = PANEL_ROAD_KEY;   // the step that sets the road profile
         out->add("Look", 1, 1, { "Viewport", PANEL_TRACK_MASKS });
@@ -157,8 +158,8 @@ int step_nav_select(const App *a, const char *name)
     for (int i = 0; i < steps.count; ++i) {
         if (strcmp(steps.step[i].name, name) != 0) continue;
         if (steps.step[i].state == STEP_OFF) return 0;
-        const char *listed[16];
-        const int n = ui_mode_panels(a, listed, 16);
+        const char *listed[UI_PANELS_MAX];
+        const int n = ui_mode_panels(a, listed, UI_PANELS_MAX);
         for (int k = 0; k < n; ++k) {
             bool shown = always(listed[k]);
             for (int p = 0; !shown && steps.step[i].panels[p] != nullptr; ++p) shown = strcmp(steps.step[i].panels[p], listed[k]) == 0;

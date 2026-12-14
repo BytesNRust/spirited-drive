@@ -1,0 +1,89 @@
+// The track's Live view window (panels.h): the game's picture of the open track (live_view.h), behind the selected point, changed as the track is.
+#include "panels.h"
+
+#include "help_marker.h"
+#include "ui_probe.h"
+
+#include "live/live_frame.h"
+
+#include "imgui.h"
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+const char *const PANEL_LIVE = "Live view";
+
+namespace {
+
+const ImVec4 BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f);
+const int LOG_TAIL = 8;   // lines of the game's output shown when it failed
+
+SDL_Texture *texture;
+int texture_w, texture_h;
+
+void log_tail(const char *log)
+{
+    if (log == nullptr || log[0] == '\0') return;
+    const char *at = log + strlen(log);
+    for (int lines = 0; at > log && lines <= LOG_TAIL; --at)
+        if (at[-1] == '\n' && ++lines > LOG_TAIL) break;
+    ImGui::TextWrapped("%s", at);
+}
+
+// the game's newest frame into the texture
+void take_frame(App *a, SDL_Renderer *ren)
+{
+    static uint8_t *rgb;
+    const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
+    if (rgb == nullptr) rgb = static_cast<uint8_t *>(malloc(cap));
+    int w = 0, h = 0;
+    if (rgb == nullptr || !live_client_frame(&a->live.client, rgb, cap, &w, &h)) return;
+    if (texture == nullptr || w != texture_w || h != texture_h) {
+        if (texture != nullptr) SDL_DestroyTexture(texture);
+        texture = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, w, h);
+        texture_w = w, texture_h = h;
+    }
+    if (texture != nullptr && SDL_UpdateTexture(texture, nullptr, rgb, w * 3)) a->live_picture = 1;
+}
+
+}   // namespace
+
+void live_view_panel(App *a, SDL_Renderer *ren)
+{
+    live_view_hold(&a->live, ImGui::IsMouseDown(ImGuiMouseButton_Left));   // a drag: the light waits for the release
+    if (ImGui::Begin(PANEL_LIVE)) {
+        const bool up = a->live.state == LIVE_VIEW_INSTALLING || a->live.state == LIVE_VIEW_RUNNING;
+        if (!up) {
+            if (ImGui::Button(a->live.state == LIVE_VIEW_FAILED ? "Restart" : "Start")) app_live_start(a);
+            ui_probe("live_start");
+        } else {
+            if (ImGui::Button("Stop")) app_live_stop(a);
+            ui_probe("live_stop");
+        }
+        ImGui::SameLine();
+        help_marker("The game draws the open track here, from behind the selected point. Changes show as you make them; the light is made again when you let go.");
+        if (a->live.state == LIVE_VIEW_INSTALLING) ImGui::TextUnformatted("Installing the track...");
+        if (a->live.state == LIVE_VIEW_FAILED) {
+            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
+            ImGui::TextWrapped("%s", a->live.why);
+            ImGui::PopStyleColor();
+            log_tail(a->live.client.run.log != nullptr ? a->live.client.run.log : a->live.install.run.log);
+        }
+        if (a->live.state == LIVE_VIEW_RUNNING) {
+            take_frame(a, ren);
+            if (a->live.stale) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("light updating");
+            }
+            const ImVec2 room = ImGui::GetContentRegionAvail();
+            if (a->live_picture && texture != nullptr && room.x > 0 && room.y > 0) {
+                const float fit_w = room.x / (float)texture_w, fit_h = room.y / (float)texture_h, scale = fit_w < fit_h ? fit_w : fit_h;
+                ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture_w * scale, (float)texture_h * scale));
+            } else {
+                ImGui::TextUnformatted("Loading the track...");
+            }
+        }
+    }
+    ImGui::End();
+}

@@ -332,7 +332,7 @@ void ui_event(const SDL_Event *ev)
 
 namespace {
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -378,8 +378,8 @@ void window_menu(const App *a)
     shortcut_label(keys, sizeof keys, SHORTCUT_MAC, "Shift+L");
     if (ImGui::MenuItem("Reset layout", keys)) ui_reset_layout();
     ImGui::Separator();
-    const char *names[16];
-    const int n = mode_panels(a, names, 16);
+    const char *names[UI_PANELS_MAX];
+    const int n = mode_panels(a, names, UI_PANELS_MAX);
     for (int i = 0; i < n; ++i)
         if (ImGui::MenuItem(names[i], nullptr, panel_open(names[i]))) panel_set_open(names[i], !panel_open(names[i]));
     ImGui::EndMenu();
@@ -390,8 +390,8 @@ namespace {
 // Reset layout's last step, in the frame its countdown ends: the mode's panels uncollapsed (DockBuilderDockWindow has docked the floating ones)
 void uncollapse_panels(const App *a)
 {
-    const char *names[16];
-    const int n = mode_panels(a, names, 16);
+    const char *names[UI_PANELS_MAX];
+    const int n = mode_panels(a, names, UI_PANELS_MAX);
     for (int i = 0; i < n; ++i) ImGui::SetWindowCollapsed(names[i], false);
 }
 
@@ -413,8 +413,8 @@ void ui_panel_set_open(const char *name, int open) { panel_set_open(name, open !
 
 int ui_panel_toggle(const App *a, int index)
 {
-    const char *names[16];
-    const int n = mode_panels(a, names, 16);
+    const char *names[UI_PANELS_MAX];
+    const int n = mode_panels(a, names, UI_PANELS_MAX);
     if (index < 0 || index >= n) return 0;
     panel_set_open(names[index], !panel_open(names[index]));
     return 1;
@@ -434,8 +434,8 @@ void ui_print_edit_menu(void)
 
 void ui_print_panels(const App *a)
 {
-    const char *names[16];
-    const int n = mode_panels(a, names, 16);
+    const char *names[UI_PANELS_MAX];
+    const int n = mode_panels(a, names, UI_PANELS_MAX);
     for (int i = 0; i < n; ++i) {
         const ImGuiWindow *w = ImGui::FindWindowByName(names[i]);
         printf("panel %d: %s: %s, %s, %s\n", i, names[i], panel_open(names[i]) ? "open" : "closed", w != nullptr && w->Active ? "drawn" : "not drawn", w != nullptr && w->DockId != 0 ? "docked" : "floating");
@@ -699,6 +699,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_LOG)) log_panel(a);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
         if (panel_open(PANEL_DRIVE)) drive_panel(a);
+        if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
+        else app_live_stop(a);   // closed from the Window menu: the game ends
         if (panel_open(PANEL_STRIP)) strip_panel(a);
         if (panel_open(PANEL_NODE)) node_panel(a);
         if (panel_open(PANEL_ROAD_KEY)) road_key_window(a);
