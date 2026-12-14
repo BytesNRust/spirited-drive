@@ -663,7 +663,7 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         return 0;
     }
     if (have) {
-        free(file.light.data), file.light.data = NULL;   /* the file's `rows` were laid over the code's: its own array is not the light */
+        track_node_light_free(&file.light);   /* the file's `rows` were laid over the code's: its own arrays (rows, lit halls) are not the light */
         memset(&file.light, 0, sizeof file.light);
         made.from_file = 1;
         snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(1));
