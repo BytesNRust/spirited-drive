@@ -324,7 +324,7 @@ static void check_stage(const Aw6Scan *s, const char *cd)
     CHECK(light != NULL && n > 0 && strstr((char *)light, "track AW0011") != NULL, "the port's light under the new root");
     /* stage 1's road is the disc's: the CD road's node ranges would fall anywhere on it */
     static const char *const GONE[] = { "tunnel 3", "brightness", "lamp", "paint ", "tone " };
-    for (size_t i = 0; light != NULL && i < 4; ++i) CHECK(strstr((char *)light, GONE[i]) == NULL, "stage 1 keeps the CD road's '%s': %s", GONE[i], (char *)light);
+    for (size_t i = 0; light != NULL && i < sizeof GONE / sizeof GONE[0]; ++i) CHECK(strstr((char *)light, GONE[i]) == NULL, "stage 1 keeps the CD road's '%s': %s", GONE[i], (char *)light);
     CHECK(light != NULL && strstr((char *)light, "sun -28") != NULL && strstr((char *)light, "snow 1") != NULL, "sun and snow stay: %s", (char *)light);
     free(light);
     light = project_file(dir, "piece/track_light/AW0013.txt", &n);   /* stage 3's road is the CD's: its lines still fit */
