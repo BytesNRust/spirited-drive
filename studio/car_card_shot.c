@@ -135,14 +135,7 @@ static int may_write(const CarCardShot *s, const char *file, ExchangeError *err)
     char path[PATH_MAX];
     snprintf(path, sizeof path, "%s/%s", s->piece, file);
     if (s->force || !fsio_exists(path)) return 1;
-    if (strcmp(file, "card.png") == 0) {
-        size_t have_len = 0, generic_len = 0;
-        uint8_t *have = fsio_read_file(path, &have_len, err), *generic = NULL;
-        const int same = have != NULL && car_card_generic_png(&generic, &generic_len, err) && have_len == generic_len &&
-                         memcmp(have, generic, have_len) == 0;
-        free(have), free(generic);
-        if (same) return 1;
-    }
+    if (strcmp(file, "card.png") == 0 && car_card_is_generic(path)) return 1;
     exchange_fail(err, "%s already exists: --force to replace it", path);
     return 0;
 }

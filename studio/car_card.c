@@ -31,6 +31,16 @@ int car_card_generic_png(uint8_t **png, size_t *len, ExchangeError *err)
     return 1;
 }
 
+int car_card_is_generic(const char *path)
+{
+    size_t have_len = 0, generic_len = 0;
+    ExchangeError err = { { 0 } };
+    uint8_t *have = fsio_read_file(path, &have_len, &err), *generic = NULL;
+    const int same = have != NULL && car_card_generic_png(&generic, &generic_len, &err) && have_len == generic_len && memcmp(have, generic, have_len) == 0;
+    free(have), free(generic);
+    return same;
+}
+
 int car_card_read_info(const char *piece_dir, ModInfo *info, ExchangeError *err)
 {
     char path[PATH_MAX], why[160];

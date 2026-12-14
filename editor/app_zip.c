@@ -6,8 +6,10 @@
 #include "aw6_import.h"
 
 #include "format2.h"
+#include "card_central.h"
 
 #include "formats/car_piece.h"
+#include "studio/car_card.h"
 #include "formats/mod_ini.h"
 #include "formats/mod_check.h"
 #include "formats/mod_expand.h"
@@ -171,6 +173,24 @@ void app_zip_close(App *a)
     fileset_free(&a->zip_files);
 }
 
+/* A clone's card.png is its donor's Control Central photo (card_central.h), which is the CD's and says so in the file: what is shared carries the generic card in its place. The kit
+ * and build/ keep it. 1 when it was swapped; a picture the author made has no such mark and stays. */
+static int share_no_cd_card(FileSet *files)
+{
+    uint8_t *generic = NULL;
+    size_t generic_len = 0;
+    ExchangeError err = { { 0 } };
+    for (size_t i = 0; i < files->count; ++i) {
+        SetFile *f = &files->file[i];
+        if (strcmp(f->name, "card.png") != 0 || !card_central_is_cd_photo(f->data, f->size)) continue;
+        if (!car_card_generic_png(&generic, &generic_len, &err)) return 0;
+        free(f->data);
+        f->data = generic, f->size = generic_len;
+        return 1;
+    }
+    return 0;
+}
+
 /* the table of a->zip_files (read from build/piece when it is empty) against the CD files `base` names, then the dialog's question */
 static int ask_table(App *a, const ProvenanceBase *base, int bases)
 {
@@ -182,7 +202,9 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
     snprintf(studio, sizeof studio, "%s/studio", kit_root(a));
     snprintf(cache, sizeof cache, "%s/studio/cd_hashes.ini", kit_root(a));
     mkdir(studio, 0755);   /* there already for most projects */
-    if ((a->zip_files.count == 0 && !fsio_read_tree(piece, &a->zip_files, &err)) || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
+    int swapped = 0;
+    if (a->zip_files.count == 0 && fsio_read_tree(piece, &a->zip_files, &err)) swapped = share_no_cd_card(&a->zip_files);
+    if (a->zip_files.count == 0 || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "zip: %s", err.message[0] != '\0' ? err.message : why);
         app_zip_close(a);
         return 0;
@@ -190,7 +212,8 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
     a->zip_ask = APP_ZIP_ASKING;
     a->zip_notes[0] = '\0';
     offered_version(a);
-    snprintf(a->status, sizeof a->status, "zip: %zu files, %d not on the CD", a->zip_table.count, a->zip_table.problems);
+    snprintf(a->status, sizeof a->status, "zip: %zu files, %d not on the CD%s", a->zip_table.count, a->zip_table.problems,
+             swapped ? "; card.png is the CD's photo: the zip to share gets the generic card" : "");
     return 1;
 }
 

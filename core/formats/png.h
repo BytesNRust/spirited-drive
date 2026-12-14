@@ -38,6 +38,11 @@ PngResult png_write_rgba_fast(const uint8_t *rgba, uint32_t width, uint32_t heig
 /* Tests only: 1 makes every writer above store instead of compress (the same pixels, a bigger file) until 0; the round trip of every
  * game file writes some 15000 pictures, and packing them is 70 % of its time. Not for threads: set it before writing. */
 void png_set_stored(int on);
+/* A tEXt chunk "key\0value" put before IEND of the PNG this module wrote (*png is reallocated): a mark that stays with the picture through a copy or a
+ * repack and goes when an image editor saves another. */
+PngResult png_add_text(uint8_t **png, size_t *len, const char *key, const char *value);
+/* 1 when the file has that tEXt chunk, key and value exactly */
+int png_has_text(const uint8_t *data, size_t len, const char *key, const char *value);
 PngResult png_read(const uint8_t *data, size_t len, PngImage *image);
 /* The width and height the PNG's header (IHDR, its first chunk) says, read without unpacking anything: what a reader that must bound the
  * pixels asks before png_read. PNG_ERR_FORMAT when there is no such header. */

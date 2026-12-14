@@ -1,7 +1,9 @@
 /* New car (editor/car_new_kit.c): the stem of a new car, the refusals (each leaves nothing behind), and, with the game's files, a kit made from a template.
  * argv[1] is the game's files (original/), argv[2] the port's data/ (car_masks/, dash_masks/); without the CFM of the Viper the made-kit block is skipped. */
 #include "car_new_kit.h"
+#include "card_central.h"
 #include "formats/car_kit_paths.h"
+#include "formats/png.h"
 #include "test.h"
 #include "tweak.h"
 
@@ -139,6 +141,54 @@ static int kit_holds(const char *kit_dir, const char *name, const char *line)
     return file_has_line(rel, line);
 }
 
+/* 1 when row `y` of the RGBA picture is one colour all across */
+static int flat_row(const PngImage *img, uint32_t y)
+{
+    for (uint32_t x = 1; x < img->width; ++x)
+        if (memcmp(img->pixels + 4 * (y * img->width + x), img->pixels + 4 * (y * img->width), 3) != 0) return 0;
+    return 1;
+}
+
+/* A clone's Control Central card is the donor's, its painted name under a dark band (the game draws the new car's name there) */
+static void card_picture(const char *kit_rel)
+{
+    char p[800], rel[900];
+    snprintf(rel, sizeof rel, "%s/%s", kit_rel, car_kit_path(CAR_KIT_CARD));
+    path_in(p, sizeof p, rel);
+    static uint8_t data[1 << 20];
+    FILE *f = fopen(p, "rb");
+    const size_t size = f != NULL ? fread(data, 1, sizeof data, f) : 0;
+    if (f != NULL) fclose(f);
+    PngImage img;
+    memset(&img, 0, sizeof img);
+    CHECK(card_central_is_cd_photo(data, size));
+    CHECK(png_read(data, size, &img) == PNG_OK && !img.indexed && img.width == 309 && img.height == 166);
+    if (img.pixels == NULL || img.indexed || img.width != 309 || img.height != 166) return;
+    int band = 1;
+    for (uint32_t y = 148; y < 166; ++y) band = band && flat_row(&img, y) && img.pixels[4 * 309 * y] < 40;
+    CHECK(band);
+    CHECK(!flat_row(&img, 80) && !flat_row(&img, 140));   // the photo, not a plain ground
+    png_free(img.pixels);
+}
+
+/* every car a clone can start from has its card (the 911's is a column wider than the rest) */
+static void every_card(const char *cd)
+{
+    static const char *const STEMS[] = { "TSUPRA", "LDIABL", "P911", "CZR1", "F512TR", "DVIPER", "ANSX", "MRX7" };
+    char probe[900], why[200];
+    snprintf(probe, sizeof probe, "%s/FRONTEND/ART/CONTROL/VIP1.QFS", cd);
+    if (access(probe, R_OK) != 0) return;
+    for (size_t i = 0; i < sizeof STEMS / sizeof *STEMS; ++i) {
+        uint8_t *png = NULL;
+        size_t len = 0;
+        why[0] = '\0';
+        const int ok = card_central_car_png(cd, STEMS[i], &png, &len, why, sizeof why);
+        CHECK(ok);
+        if (!ok) fprintf(stderr, "%s: %s\n", STEMS[i], why);
+        free(png);
+    }
+}
+
 /* A clone takes what Retouch changed on the donor (the tweak beside cars/): its colours, its masks and the PSDs they are made from */
 static void retouched(const char *cd, const char *port)
 {
@@ -149,6 +199,7 @@ static void retouched(const char *cd, const char *port)
     CHECK(car_new_kit(cd, port, cars, "viper", "", "plain-viper", kit, sizeof kit, why, sizeof why));
     CHECK(file_has_text("cars/plain-viper/mod.ini", "paints="));   // no tweak: the colours the game lists for the Viper
     CHECK(!file_has_text("cars/plain-viper/mod.ini", "Mint:00ff88"));
+    card_picture("cars/plain-viper");
 
     tweak_id("DVIPER", id, sizeof id);
     snprintf(rel, sizeof rel, "tweaks/%s/studio/paints.txt", id);
@@ -175,6 +226,7 @@ int main(int argc, char **argv)
     stems();
     refusals(cd, port);
     made(cd, port);
+    every_card(cd);
     retouched(cd, port);
     nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     return TEST_REPORT();

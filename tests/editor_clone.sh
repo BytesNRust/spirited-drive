@@ -18,6 +18,32 @@ for line in id=red-one 'name=Red one' sound_from=supra type=car; do
 done
 grep -qx "base=TSUPRA" "$ws/cars/red-one/studio/origin.ini" 2>/dev/null || fail "the car does not say what it was made from"
 
+# its card is the donor's photo, which is the CD's: the zip to share carries the generic card in its place, and says so
+cp "$ws/cars/red-one/card.png" "$work/donor-card.png"
+run "ui-click:origin_clone,patience:10,$(typed 'Red zip'),zip-ask,zip-write,patience:10" || fail "Zip of a cloned car: $(tail -5 "$work/log")"
+shared=$(/bin/ls "$ws"/cars/red-zip/build/red-zip-*.zip 2>/dev/null | head -1)
+[ -n "$shared" ] || fail "no zip to share: $(tail -5 "$work/log")"
+unzip -p "$shared" card.png >"$work/shared-card.png" || fail "the zip to share has no card.png"
+cmp -s "$work/shared-card.png" "$ws/cars/red-zip/card.png" && fail "the zip to share carries the CD's photo"
+[ "$(wc -c <"$work/shared-card.png")" -lt 4000 ] || fail "the zip to share's card is not the generic one"
+grep -q "zip-ask: .*generic card" "$work/log" || fail "no word that the zip's card is the generic one: $(grep '^zip' "$work/log")"
+cmp -s "$ws/cars/red-zip/card.png" "$work/donor-card.png" || fail "the kit's own card was changed"
+# the same photo in other bytes (another copy of the CD, an older card writer): still the CD's, still kept out
+python3 -c 'import sys,zlib,struct
+p=sys.argv[1]; d=open(p,"rb").read(); out=d[:8]; idat=b""; at=8
+def ch(t,b): return struct.pack(">I",len(b))+t+b+struct.pack(">I",zlib.crc32(t+b))
+while at<len(d):
+    n=struct.unpack(">I",d[at:at+4])[0]; t=d[at+4:at+8]; b=d[at+8:at+8+n]; at+=12+n
+    if t==b"IDAT": idat+=b; continue
+    if t==b"IEND": out+=ch(b"IDAT",zlib.compress(zlib.decompress(idat),1))
+    out+=ch(t,b)
+open(p,"wb").write(out)' "$ws/cars/red-zip/card.png" || fail "the card was not packed again"
+cmp -s "$ws/cars/red-zip/card.png" "$work/donor-card.png" && fail "the card packed again has the same bytes"
+"$editor" "$ws/cars/red-zip" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --frames 6 --steps 'patience:30,zip-ask,zip-write,patience:10' >"$work/log" 2>&1 || fail "Zip of the repacked card: $(tail -5 "$work/log")"
+shared=$(/bin/ls -t "$ws"/cars/red-zip/build/red-zip-*.zip | head -1)
+unzip -p "$shared" card.png >"$work/shared-card.png" || fail "the zip to share has no card.png"
+[ "$(wc -c <"$work/shared-card.png")" -lt 4000 ] || fail "the CD's photo in other bytes got into the zip to share"
+
 # a track as the window offers it: the first original that can be copied (the open roads before TR1 are too long)
 run "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,$(typed 'First')" || fail "Clone with the offered original: $(tail -3 "$work/log")"
 grep -qx "base=TR1" "$ws/tracks/first/studio/origin.ini" 2>/dev/null || fail "the offered original cannot be copied: $(cat "$ws/tracks/first/studio/origin.ini" 2>&1)"

@@ -167,6 +167,35 @@ static PngResult write_image(const uint8_t *pixels, uint32_t w, uint32_t h, int 
     return PNG_OK;
 }
 
+PngResult png_add_text(uint8_t **png, size_t *len, const char *key, const char *value)
+{
+    const size_t k = strlen(key), v = strlen(value), n = k + 1 + v;
+    if (*len < 8 + 25 + 12) return PNG_ERR_FORMAT;   /* IEND is the last 12 bytes */
+    uint8_t *text = malloc(n + 1), *grown = text != NULL ? realloc(*png, *len + 12 + n) : NULL;
+    if (grown == NULL) return free(text), PNG_ERR_MEMORY;
+    memcpy(text, key, k + 1);
+    memcpy(text + k + 1, value, v);
+    chunk(chunk(grown + *len - 12, "tEXt", text, n), "IEND", NULL, 0);
+    free(text);
+    *png = grown;
+    *len += 12 + n;
+    return PNG_OK;
+}
+
+int png_has_text(const uint8_t *data, size_t len, const char *key, const char *value)
+{
+    const size_t k = strlen(key), v = strlen(value);
+    if (data == NULL || len < 8 || memcmp(data, signature, 8) != 0) return 0;
+    for (size_t at = 8; len - at >= 12;) {
+        const uint32_t n = get_be32(data + at);
+        if (n > len - at - 12) return 0;
+        const uint8_t *body = data + at + 8;
+        if (memcmp(data + at + 4, "tEXt", 4) == 0 && n == k + 1 + v && memcmp(body, key, k + 1) == 0 && memcmp(body + k + 1, value, v) == 0) return 1;
+        at += 12 + (size_t)n;
+    }
+    return 0;
+}
+
 PngResult png_write_indexed(const uint8_t *indices, uint32_t width, uint32_t height, const uint8_t palette[768],
                             uint8_t **out, size_t *out_len)
 {

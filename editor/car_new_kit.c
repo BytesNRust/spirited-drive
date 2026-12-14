@@ -2,6 +2,7 @@
 #include "car_new_kit.h"
 
 #include "car_export.h"
+#include "card_central.h"
 #include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
 #include "formats/exchange.h"
@@ -126,8 +127,8 @@ static const ExportCar *donor_of(int model)
     return NULL;
 }
 
-/* A clone starts as the donor looks in this workspace: the colours the game lists for it, then what Retouch changed (tweaks/<car>, beside cars/) over the kit's colours, masks and PSDs */
-static int donor_look(const char *kit, const char *cars_dir, int model, char *why, size_t cap)
+/* A clone starts as the donor looks in this workspace: its Control Central card, the colours the game lists for it, then what Retouch changed (tweaks/<car>, beside cars/) over the kit's colours, masks and PSDs */
+static int donor_look(const char *kit, const char *cd, const char *cars_dir, int model, char *why, size_t cap)
 {
     const ExportCar *car = donor_of(model);
     if (car == NULL) return refuse(why, cap, "no such car of the game's", "");
@@ -146,6 +147,14 @@ static int donor_look(const char *kit, const char *cars_dir, int model, char *wh
         paints[strcspn(paints, "\r\n")] = '\0';
         free(text);
     }
+    uint8_t *png = NULL;
+    size_t png_len = 0;
+    ExchangeError png_err = { { 0 } };
+    char no_card[160];
+    snprintf(to, sizeof to, "%s/%s", kit, car_kit_path(CAR_KIT_CARD));
+    if (card_central_car_png(cd, car->file, &png, &png_len, no_card, sizeof no_card) && !fsio_write_file(to, png, png_len, 1, &png_err))
+        return free(png), refuse(why, cap, "card.png", png_err.message);
+    free(png);   /* no card of the CD's: the kit keeps the generic one, which Build says */
     if (paints[0] != '\0' && !set_card_key(card, "paints", paints, why, cap)) return 0;
     const struct { const char *from, *name; CarKitPath to; } copy[] = {
         { "car_masks", car->folder, CAR_KIT_GEN_CAR_MASKS },
@@ -209,7 +218,7 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
     int ok = run_car_new(cd, port, template_word, name, id, stem, piece, why, why_cap);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
-    ok = ok && donor_look(tmp, cars_dir, car_template_model(template_word), why, why_cap);
+    ok = ok && donor_look(tmp, cd, cars_dir, car_template_model(template_word), why, why_cap);
     if (!ok && why[0] == '\0') refuse(why, why_cap, "car kit", err.message);
     if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the kit", strerror(errno));
     fsio_remove_tree(piece);
