@@ -127,8 +127,8 @@ static void test_own_loop(void)
     CHECK(s != NULL);
     static const uint8_t pcm[804] = { 0 };
     const WavInfo info = { 11025, 8, 1, 800 };
-    CHECK(sound_bank_own_loop(&driver, 2, pcm, &info) == NULL);   /* no bank registered sound 2 */
-    CHECK(sound_bank_own_loop(&driver, 1, pcm, &info) == &bank);
+    CHECK(sound_bank_own(&driver, 2, pcm, &info, 1) == NULL);   /* no bank registered sound 2 */
+    CHECK(sound_bank_own(&driver, 1, pcm, &info, 1) == &bank);
     CHECK(s->data == pcm);
     CHECK_EQ_INT((int)s->rate, 11025);
     CHECK_EQ_INT((int)s->sample_size, 1);
@@ -140,8 +140,21 @@ static void test_own_loop(void)
     CHECK_EQ_INT((int)s->type, -1);   /* the channel it plays on stays the bank's */
 }
 
+/* a car's own gear click: played once */
+static void test_own_once(void)
+{
+    const SoundSample *s = registered(one_sound(2, 2, 0, -1, 1000, 40, 900, 4000));
+    CHECK(s != NULL);
+    static const uint8_t pcm[804] = { 0 };
+    const WavInfo info = { 11025, 8, 1, 800 };
+    CHECK(sound_bank_own(&driver, 1, pcm, &info, 0) == &bank);
+    CHECK_EQ_INT((int)s->frames, 800);
+    CHECK_EQ_INT((int)s->loop_frames, 0);
+}
+
 int main(void)
 {
+    test_own_once();
     test_own_loop();
     test_rate_past_the_buffer();
     test_looped_block_cut();

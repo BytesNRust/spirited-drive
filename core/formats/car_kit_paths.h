@@ -14,6 +14,7 @@
  *                            dash_color.png, the same way) and .generated.tsv (a hash a generated PNG, for the warning on a hand-edited one; the
  *                            build ignores it). The textures stay in model/near/bank and model/far/bank at the kit's top until art-source/textures/ takes them
  *   engine.wav, engine_off.wav   the car's own engine loops (optional); the build puts them in the piece
+ *   shift.wav                    its own gear change click (optional), likewise
  *   photos/                  the showcase's pictures, <name>.png, named by mod.ini's photos= and photo_small=; the build puts them in the piece
  *   build/                   disposable: build/piece/ (the mod as the game installs it: mod.ini, card.png, SIMDATA/, car_masks/<STEM>/,
  *                            dash_masks/<STEM>/, the photos) and build/<id>.zip */

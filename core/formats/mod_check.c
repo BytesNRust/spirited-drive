@@ -113,7 +113,7 @@ ModFileKind mod_file_kind(const char *rel)
     if (p.count == 3 && is(p.first, "skins") && car_piece_picture(rel)) return MOD_KIND_PNG;   /* a car piece's skin (dep59 step 3) */
     if (p.count == 1) {
         if (is(rel, "mod.ini")) return MOD_KIND_CARD;
-        if (car_piece_engine_wav(rel)) return MOD_KIND_WAV;   /* port (piece 2): a car piece's own engine */
+        if (car_piece_sound_wav(rel)) return MOD_KIND_WAV;   /* port (piece 2): a car piece's own sounds */
         if (is(rel, "car_envmap.png") || is(rel, "preview.png") || car_piece_picture(rel)) return MOD_KIND_PNG;   /* a car's pictures: dep59 step 3 */
         static const char *const DOCS[] = { "README", "README.txt", "README.md", "LICENSE", "LICENSE.txt", "LICENSE.md" };
         for (size_t i = 0; i < sizeof DOCS / sizeof DOCS[0]; i++)
@@ -165,11 +165,11 @@ ModFileRule mod_file_rule(int type, const char *stem, const char *rel)
         for (int i = 0; i < CAR_PIECE_FILES; i++)
             if (is(rel, paths[i])) return MOD_FILE_OK;
         if (kind == MOD_KIND_PNG && car_piece_picture(rel)) return MOD_FILE_OK;   /* port (dep59 step 3): its pictures and skins */
-        if (car_piece_engine_wav(rel)) return MOD_FILE_OK;
+        if (car_piece_sound_wav(rel)) return MOD_FILE_OK;
         const int mask = kind == MOD_KIND_PNG && (in_stem_folder(rel, &p, "car_masks", stem) || in_stem_folder(rel, &p, "dash_masks", stem));
         return mask ? MOD_FILE_OK : MOD_FILE_FOREIGN;
     }
-    if (kind < 0 || (kind == MOD_KIND_PNG && car_piece_picture(rel)) || car_piece_engine_wav(rel)) return MOD_FILE_FOREIGN;   /* a car's own: no tweak brings one */
+    if (kind < 0 || (kind == MOD_KIND_PNG && car_piece_picture(rel)) || car_piece_sound_wav(rel)) return MOD_FILE_FOREIGN;   /* a car's own: no tweak brings one */
     return changes_the_race(rel, &p) ? MOD_FILE_RACE : MOD_FILE_OK;
 }
 
@@ -437,7 +437,7 @@ static int piece_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_NAM
     int ok = 1;
     for (size_t i = 0; i < z->count && ok; i++) {
         const int picture = type == MOD_TYPE_CAR && kinds[i] == MOD_KIND_PNG && car_piece_picture(rels[i]);
-        const int engine = type == MOD_TYPE_CAR && kinds[i] == MOD_KIND_WAV && car_piece_engine_wav(rels[i]);
+        const int engine = type == MOD_TYPE_CAR && kinds[i] == MOD_KIND_WAV && car_piece_sound_wav(rels[i]);
         if (kinds[i] != MOD_KIND_GAME && !picture && !engine) continue;   /* its files, a car's pictures and engine loops */
         uint8_t *data = NULL;
         size_t size = 0;

@@ -512,32 +512,38 @@ void photos_section(App *a, const CarEditProblem *problems, int count)
     ImGui::PopID();
 }
 
-// the car's own engine (piece 2): two WAVs in its folder, in place of Sound from's engine; engine_off.wav only beside engine.wav
+// the car's own sounds (pieces 2, 3): WAVs in its folder, in place of Sound from's engine and gear change; engine_off.wav only beside engine.wav
 void engine_section(App *a)
 {
+    static const struct { const char *label, *file, *without, *choose, *remove; } ROWS[APP_SOUNDS] = {
+        { "Under load", "engine.wav", "Sound from's", "engine_choose", "engine_remove" },
+        { "Off the throttle", "engine_off.wav", "the sound under load", "engine_off_choose", "engine_off_remove" },
+        { "Gear change", "shift.wav", "Sound from's", "shift_choose", "shift_remove" },
+    };
     ImGui::PushID("own_engine");
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Own engine");
+    ImGui::TextUnformatted("Own sounds");
     ImGui::SameLine();
-    help_marker("Optional. Loops of this car's engine, recorded at mid revs, pitched by the game with the revs: PCM WAV, 8000 to 48000 Hz, 1/20 to 10 seconds. "
-                "Choose... copies the file into the car's folder at once; Remove deletes that copy. Sound from still gives the other sounds. Listen plays the result.");
+    help_marker("Optional. Under load and off the throttle: loops of this car's engine, recorded at mid revs, pitched by the game with the revs. Gear change: its click, "
+                "played once, heard from the driver's seat. PCM WAV, 8000 to 48000 Hz, 1/20 to 10 seconds. Choose... copies the file into the car's folder at once; "
+                "Remove deletes that copy. Sound from still gives the other sounds. Listen plays the engine.");
     ImGui::Separator();
-    for (int off = 0; off < 2; ++off) {
-        const bool has = app_engine_has(a, off) != 0;
-        ImGui::PushID(off);
+    for (int k = 0; k < APP_SOUNDS; ++k) {
+        const bool has = app_engine_has(a, k) != 0;
+        ImGui::PushID(k);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(off ? "Off the throttle" : "Under load");
+        ImGui::TextUnformatted(ROWS[k].label);
         ImGui::SameLine(ImGui::CalcTextSize("Off the throttle   ").x + ImGui::GetStyle().WindowPadding.x);
-        ImGui::TextDisabled("%s", has ? (off ? "engine_off.wav" : "engine.wav") : off ? "the sound under load" : "Sound from's");
+        ImGui::TextDisabled("%s", has ? ROWS[k].file : ROWS[k].without);
         ImGui::SameLine();
-        ImGui::BeginDisabled(off && !app_engine_has(a, 0));
-        if (ImGui::SmallButton("Choose...")) a->engine_dialog = off + 1;
-        ui_probe(off ? "engine_off_choose" : "engine_choose");
+        ImGui::BeginDisabled(k == APP_SOUND_ENGINE_OFF && !app_engine_has(a, APP_SOUND_ENGINE));
+        if (ImGui::SmallButton("Choose...")) a->engine_dialog = k + 1;
+        ui_probe(ROWS[k].choose);
         ImGui::EndDisabled();
         if (has) {
             ImGui::SameLine();
-            if (ImGui::SmallButton("Remove")) app_engine_remove(a, off);
-            ui_probe(off ? "engine_off_remove" : "engine_remove");
+            if (ImGui::SmallButton("Remove")) app_engine_remove(a, k);
+            ui_probe(ROWS[k].remove);
         }
         ImGui::PopID();
     }

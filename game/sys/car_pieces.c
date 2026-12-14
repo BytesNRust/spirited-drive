@@ -193,6 +193,7 @@ static int read_piece(const char *dir, ModInfo *card, CarPiece *out, char *why, 
     take_pictures(&set, dir, card);
     take_exact(&set, dir, CAR_PIECE_ENGINE_WAV);       /* port (piece 2): its own engine loops, checked with the rest */
     take_exact(&set, dir, CAR_PIECE_ENGINE_OFF_WAV);
+    take_exact(&set, dir, CAR_PIECE_SHIFT_WAV);
     Report r;
     report_init(&r);
     int ok = car_piece_check(card, &set, &r);

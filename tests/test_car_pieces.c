@@ -458,6 +458,11 @@ static void test_engine_at_load(void)
     CHECK_EQ_INT(load1(d, 1), 1);
     write_text(d, "engine.wav", "not a wav");
     CHECK_EQ_INT(load1(d, 1), 0);
+    write_wav(d, "engine.wav", 4000);
+    write_text(d, "shift.wav", "not a wav");
+    CHECK_EQ_INT(load1(d, 1), 0);
+    write_wav(d, "shift.wav", 4000);
+    CHECK_EQ_INT(load1(d, 1), 1);
 }
 
 int main(void)

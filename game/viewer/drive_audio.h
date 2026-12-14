@@ -58,6 +58,8 @@ void drive_audio_load(void *user, const char *name);
  * in place of the loaded banks' engine samples: the followed car's when `rival` is 0 (sounds 1 and 2), else the other cars'
  * (0x43, 0x45: engine.wav both). 1 when engine.wav was read, else 0 (nothing is changed); the samples are freed with their bank */
 int drive_audio_engine_own(const char *dir, int rival);
+/* port (piece 3): the folder's shift.wav in place of the loaded bank's gear change sample (0x20), played once; 1 when it was read */
+int drive_audio_shift_own(const char *dir);
 
 /* race_sound_end's ops: 0048edfc and the file freed */
 const RaceSoundBankOps *drive_audio_bank_ops(void);

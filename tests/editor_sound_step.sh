@@ -53,5 +53,13 @@ fi
 out=$(studio --steps ui-click:step_Sound,ui-click:engine_remove,status) || fail "Remove: $out"
 [ ! -e "$kit/engine.wav" ] && [ ! -e "$kit/engine_off.wav" ] || fail "Remove (under load) leaves a sound: $out"
 
+# piece 3: the car's own gear click, apart from the engine's sounds (--shift-wav)
+out=$(studio --shift-wav "$work/bad.wav") && fail "a file that is no WAV was taken as the gear click: $out"
+echo "$out" | grep -q "shift-wav" || fail "the refusal does not say which option: $out"
+out=$(studio --shift-wav "$work/load.wav") || fail "choosing the gear click: $out"
+cmp -s "$work/load.wav" "$kit/shift.wav" || fail "the car's folder has not the gear click: $out"
+out=$(studio --steps ui-click:step_Sound,ui-click:shift_remove,status) || fail "Remove (shift): $out"
+[ ! -e "$kit/shift.wav" ] || fail "Remove leaves the gear click: $out"
+
 [ "$failures" = 0 ] && echo ok
 exit "$failures"

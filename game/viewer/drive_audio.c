@@ -42,7 +42,7 @@ static SoundDriver driver;
 static SoundBank banks[RACE_SOUND_BANKS];
 static uint8_t *files[RACE_SOUND_BANKS];
 static size_t file_sizes[RACE_SOUND_BANKS];
-enum { OWN_SAMPLES = 2 };   /* port (piece 2): a bank holds at most an engine's two sounds of a car's own */
+enum { OWN_SAMPLES = 3 };   /* port (piece 2): a bank holds at most a car's own engine's two sounds and gear click */
 static uint8_t *own[RACE_SOUND_BANKS][OWN_SAMPLES];
 static size_t own_sizes[RACE_SOUND_BANKS][OWN_SAMPLES];
 static const char *root;
@@ -491,10 +491,10 @@ static uint8_t *read_engine(const char *dir, const char *name, WavInfo *info)
 }
 
 /* sound `number` made to play `pcm`, which its bank keeps from here on (freed here when no bank has the sound) */
-static void own_sound(int32_t number, uint8_t *pcm, const WavInfo *info)
+static void own_sound(int32_t number, uint8_t *pcm, const WavInfo *info, int loop)
 {
     lock();
-    const SoundBank *bank = sound_bank_own_loop(&driver, number, pcm, info);
+    const SoundBank *bank = sound_bank_own(&driver, number, pcm, info, loop);
     int kept = 0;
     for (int i = 0; bank != NULL && i < RACE_SOUND_BANKS; i++)
         for (int k = 0; bank == &banks[i] && !kept && k < OWN_SAMPLES; k++)
@@ -506,27 +506,38 @@ static void own_sound(int32_t number, uint8_t *pcm, const WavInfo *info)
 
 int drive_audio_engine_own(const char *dir, int rival)
 {
-    static const int32_t SOUNDS[2][OWN_SAMPLES] = { { 1, 2 }, { 0x43, 0x45 } };   /* the followed car's off and under load; the others' */
-    for (int k = 0; k < OWN_SAMPLES; k++) {
+    static const int32_t SOUNDS[2][2] = { { 1, 2 }, { 0x43, 0x45 } };   /* the followed car's off and under load; the others' */
+    for (int k = 0; k < 2; k++) {
         WavInfo info;
         uint8_t *pcm = NULL;
         if (!rival && k == 0) pcm = read_engine(dir, CAR_PIECE_ENGINE_OFF_WAV, &info);
         if (pcm == NULL) pcm = read_engine(dir, CAR_PIECE_ENGINE_WAV, &info);
         if (pcm == NULL) return 0;   /* engine.wav is the one that must be there */
-        own_sound(SOUNDS[rival != 0][k], pcm, &info);
+        own_sound(SOUNDS[rival != 0][k], pcm, &info, 1);
     }
     return 1;
 }
 
-/* RaceSounds.engine_own: the added cars of a race that bring their own engine */
+int drive_audio_shift_own(const char *dir)
+{
+    enum { SHIFT_SOUND = 0x20 };   /* the followed car's gear change, heard from the driver's seat (car_physics.c gear_display, race_sound_pick_any) */
+    WavInfo info;
+    uint8_t *pcm = read_engine(dir, CAR_PIECE_SHIFT_WAV, &info);
+    if (pcm == NULL) return 0;
+    own_sound(SHIFT_SOUND, pcm, &info, 0);
+    return 1;
+}
+
+/* RaceSounds.engine_own: the added cars of a race that bring their own engine, the followed one its gear click too */
 static void engine_own(void *user, int32_t car, int32_t rival)
 {
     (void)user;
     const int32_t cars[2] = { car, rival };
     for (int i = 0; i < 2; i++) {
         const CarPiece *p = car_registry_piece(cars[i]);
-        if (p != NULL && p->dir[0] != '\0' && drive_audio_engine_own(p->dir, i))
-            port_log("drive_audio: %s's own engine (%s)\n", p->id, i ? "rival" : "player");
+        if (p == NULL || p->dir[0] == '\0') continue;
+        if (drive_audio_engine_own(p->dir, i)) port_log("drive_audio: %s's own engine (%s)\n", p->id, i ? "rival" : "player");
+        if (i == 0 && drive_audio_shift_own(p->dir)) port_log("drive_audio: %s's own gear click\n", p->id);
     }
 }
 
