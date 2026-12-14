@@ -433,3 +433,18 @@ int control_map_force(int percent_game, int strength)
     const int p = percent_game * k / 100;
     return p < -100 ? -100 : p > 100 ? 100 : p;
 }
+
+int control_map_ffb_inverted(const PortControls *c, int wheel)
+{
+    return c->ffb_invert < 0 ? wheel != 0 : c->ffb_invert != 0;
+}
+
+int control_map_ffb_x(const PortControls *c, int wheel, int x)
+{
+    return control_map_ffb_inverted(c, wheel) ? -x : x;
+}
+
+int control_map_ffb_degrees(const PortControls *c, int wheel, int degrees)
+{
+    return control_map_ffb_inverted(c, wheel) ? (360 - degrees % 360) % 360 : degrees;
+}

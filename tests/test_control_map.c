@@ -894,6 +894,22 @@ static void test_the_default_pedal_tuning_changes_nothing(void)
     CHECK_EQ_INT(control_map_apply(&zero, &r).axis[2], MIDDLE + 12345);
 }
 
+/* #549: a wheel's directional forces run mirrored unless the player says otherwise; a pad's stay as they were */
+static void test_a_wheels_forces_are_mirrored_by_default(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK_EQ_INT(control_map_ffb_x(&c, 1, 40), -40);
+    CHECK_EQ_INT(control_map_ffb_x(&c, 0, 40), 40);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 1, 90), 270);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 1, 0), 0);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 0, 90), 90);
+    c.ffb_invert = 0;
+    CHECK_EQ_INT(control_map_ffb_x(&c, 1, 40), 40);
+    c.ffb_invert = 1;
+    CHECK_EQ_INT(control_map_ffb_x(&c, 0, 40), -40);
+    CHECK_EQ_INT(control_map_ffb_degrees(&c, 0, 270), 90);
+}
+
 int main(void)
 {
     test_force_strength_scales_the_games_level();
@@ -939,5 +955,6 @@ int main(void)
     test_look_back_is_a_virtual_key();
     test_a_wheel_without_a_file_passes_through();
     test_a_wheel_with_a_file_keeps_its_other_buttons();
+    test_a_wheels_forces_are_mirrored_by_default();
     return TEST_REPORT();
 }

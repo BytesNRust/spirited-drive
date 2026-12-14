@@ -47,6 +47,7 @@ static int devices;
 /* the force-feedback device: a haptic one, else a joystick that rumbles */
 static SDL_Haptic *haptic;
 static SDL_Joystick *rumbler;
+static int forces_wheel;                /* the forces are on a wheel: what ffb_invert's auto goes by */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
 static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
 static Uint16 rumble_low, rumble_high;  /* what the buffeting and the vibrations rumble with while they run */
@@ -226,6 +227,7 @@ static void raw_of_gamepad(SDL_Gamepad *pad, RawPad *out)
 static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
 {
     SDL_zerop(out);
+    out->wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
     const int buttons = SDL_GetNumJoystickButtons(j), axes = SDL_GetNumJoystickAxes(j), hats = SDL_GetNumJoystickHats(j);
     out->buttons = buttons < RAW_MAX_BUTTONS ? buttons : RAW_MAX_BUTTONS;
     out->axes = axes < RAW_MAX_AXES ? axes : RAW_MAX_AXES;
@@ -388,6 +390,7 @@ bool platform_forces_open(int device)
     platform_forces_close();
     SDL_Joystick *j = device_of(device);
     if (j == NULL) return false;
+    forces_wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
     if (start_haptic() && SDL_IsJoystickHaptic(j)) {
         haptic = SDL_OpenHapticFromJoystick(j);
         if (haptic == NULL) port_log("pad: force feedback not opened: %s\n", SDL_GetError());
@@ -419,7 +422,7 @@ void platform_forces_jolt(int strength, int direction, int ms)
         SDL_zero(e);
         e.constant.type = SDL_HAPTIC_CONSTANT;
         e.constant.direction.type = SDL_HAPTIC_POLAR;
-        e.constant.direction.dir[0] = direction * CENTI_DEGREES;
+        e.constant.direction.dir[0] = control_map_ffb_degrees(bindings(), forces_wheel, direction) * CENTI_DEGREES;
         e.constant.length = (Uint32)(ms > 0 ? ms : 0);
         e.constant.level = level_of(strength, bindings()->ffb_impacts);
         run_effect(&jolt_effect, &e);
@@ -485,7 +488,7 @@ void platform_forces_vector(int x, int y)
     SDL_zero(e);
     e.constant.type = SDL_HAPTIC_CONSTANT;
     e.constant.direction.type = SDL_HAPTIC_CARTESIAN;
-    e.constant.direction.dir[0] = x;
+    e.constant.direction.dir[0] = control_map_ffb_x(bindings(), forces_wheel, x);
     e.constant.direction.dir[1] = y;
     e.constant.length = SDL_HAPTIC_INFINITY;
     const int big = SDL_abs(x) > SDL_abs(y) ? SDL_abs(x) : SDL_abs(y);

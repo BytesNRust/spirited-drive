@@ -22,7 +22,7 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
 enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, PEDALS_PAGE = 4, FORCE_PAGE = 5, HOTKEY_PAGE = 6, HELP_PAGE = 7, SETUP_PAGES = 6 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the six after the hub (Controller tuning's three are TUNE, PEDALS and FORCE, the hotkey buttons the last) and the help page follows them */
-enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 6, FEEDBACK_ROWS = 5, TEST_ROW = 4, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
+enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 6, FEEDBACK_ROWS = 6, INVERT_ROW = 4, TEST_ROW = 5, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
 /* the hub's rows (Controls Setup, level 1), in two groups. Keyboard: its keys and the race's hotkeys. Controller: the device, Test (the last button or axis moved, live),
  * the three pages (each with its summary and a triangle). Then Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
@@ -255,6 +255,21 @@ static int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? FEEDBACK_ROW
 static int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? TUNE_FORCE + row : r->page == PEDALS_PAGE ? TUNE_GAS_DEADZONE + row : row; }
 /* the Feedback page's last row: not a value, the test */
 static int is_test_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == TEST_ROW; }
+/* the Feedback page's row for the forces' direction: On or Off, not a tune value */
+static int is_invert_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == INVERT_ROW; }
+static int wheel_now(const ControlsMenuOps *o)
+{
+    RawPad now;
+    return o->pad_raw(o->ctx, &now) != 0 && now.wheel;
+}
+/* auto becomes the other of what it gives this device */
+static void toggle_invert(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
+{
+    PortControls *const c = st->plus->port;
+    c->ffb_invert = !control_map_ffb_inverted(c, wheel_now(o));
+    c->custom = 1;
+    r->redraw = 1;
+}
 /* the pages with bars have them as a row after Defaults, the test area */
 static int has_bars(const Run *r) { return r->page == TUNE_PAGE || r->page == PEDALS_PAGE; }
 static int bar_count(const Run *r) { return r->page == PEDALS_PAGE ? 2 : has_bars(r); }   /* a row each: the steering's, or the throttle's and the brake's */
@@ -412,7 +427,7 @@ static int pedals_changed(const PortControls *c)
 static int force_changed(const PortControls *c)
 {
     const PortControls d = port_controls_defaults();
-    return c->ffb_strength != d.ffb_strength || c->rumble_strength != d.rumble_strength || c->ffb_road != d.ffb_road || c->ffb_impacts != d.ffb_impacts;
+    return c->ffb_strength != d.ffb_strength || c->rumble_strength != d.rumble_strength || c->ffb_road != d.ffb_road || c->ffb_impacts != d.ffb_impacts || c->ffb_invert != d.ffb_invert;
 }
 
 static int hub_changed(const PortControls *c, int row)
@@ -589,6 +604,9 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     } else if (is_test_row(r, row)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Test feedback", LABEL_X, y);
         if (r->notice != NULL) words(o, STYLE_RED, r->notice, VALUE_RIGHT - o->plus_text_width(o->ctx, r->notice), y);
+    } else if (is_invert_row(r, row)) {
+        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Invert FFB", LABEL_X, y);
+        text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(o)) ? "On" : "Off", VALUE_RIGHT, y);
     } else if (row < tune_rows(r)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[tune_id(r, row)], LABEL_X, y);
         controls_plus_tune_text(st->plus->port, tune_id(r, row), value);
@@ -932,7 +950,7 @@ static void page_defaults(Run *r, const ControlsMenuState *st)
     const PortControls d = port_controls_defaults();
     if (r->page == TUNE_PAGE) c->deadzone = d.deadzone, c->sensitivity = d.sensitivity, c->endstop = d.endstop, c->curve = d.curve, c->speedsteer = d.speedsteer;
     else if (r->page == PEDALS_PAGE) memcpy(c->pedal, d.pedal, sizeof c->pedal);
-    else c->ffb_strength = d.ffb_strength, c->rumble_strength = d.rumble_strength, c->ffb_road = d.ffb_road, c->ffb_impacts = d.ffb_impacts;
+    else c->ffb_strength = d.ffb_strength, c->rumble_strength = d.rumble_strength, c->ffb_road = d.ffb_road, c->ffb_impacts = d.ffb_impacts, c->ffb_invert = d.ffb_invert;
     if (!tuning_changed(c) && !pedals_changed(c) && !force_changed(c) && !buttons_changed(c) && !hotkeys_changed(c)) c->custom = 0;   /* nothing of the player's left: as without a controls.cfg */
     r->redraw = 1;
 }
@@ -972,6 +990,8 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         } else if (on_bars(r, r->selected)) {   /* the test area: nothing to choose */
         } else if (is_test_row(r, r->selected)) {
             test_forces(r, st, o);
+        } else if (is_invert_row(r, r->selected)) {
+            toggle_invert(r, st, o);
         } else {   /* a tuning row: one step up, from the top back to the bottom */
             if (!controls_plus_tune(st->plus->port, tune_id(r, r->selected), 1)) {
                 *tune_field(st->plus->port, tune_id(r, r->selected)) = tune_low(st->plus->port, tune_id(r, r->selected));
@@ -1025,6 +1045,9 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         move_to(r, r->selected, o);
     } else if (r->page == HUB_PAGE && r->selected == HUB_DEVICE && (k == LEFT || k == RIGHT)) {
         step_device(r, k == RIGHT ? 1 : -1, st, o);
+    } else if (is_invert_row(r, r->selected) && (k == LEFT || k == RIGHT)) {
+        toggle_invert(r, st, o);
+        o->sound(o->ctx, CHOSEN);
     } else if (tune_page(r) && r->selected < tune_rows(r) && !is_test_row(r, r->selected) && (k == LEFT || k == RIGHT)) {
         controls_plus_tune(st->plus->port, tune_id(r, r->selected), k == RIGHT ? 1 : -1);
         o->sound(o->ctx, CHOSEN);

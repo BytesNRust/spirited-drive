@@ -63,6 +63,10 @@ const char *control_map_action_name(PortAction act);
 /* port: a force the game asks for, in percent (-100..100, or 0..100 for a rumble), scaled to `strength` percent (0..100,
  * clamped): 100 leaves it, 0 is nothing, 50 halves it; cut toward zero, never past 100 either way. */
 int control_map_force(int percent_game, int strength);
+/* ffb_invert for this device: a wheel's forces run the other way unless the player said so. The x of a force vector, and a kick's polar degrees, as sent. */
+int control_map_ffb_inverted(const PortControls *c, int wheel);
+int control_map_ffb_x(const PortControls *c, int wheel, int x);
+int control_map_ffb_degrees(const PortControls *c, int wheel, int degrees);
 
 /* port (speed sensitivity): the player's car's speed (16.16 m/s, its local velocity) while the race reads the pad for it, 0 otherwise: the steering counts for
  * speedsteer % less at 60 m/s and more, on any device and curve. Set before the read and put back to 0 after it. */
