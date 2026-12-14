@@ -260,11 +260,13 @@ void stretch_rows(App *a, const KitPlan &p)
                 "32 pictures. Speeds are the computer drivers'.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
     a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
+    ImGui::BeginDisabled(p.circuit != 0);   // a circuit's ring is a power of two segments
     if (ImGui::Button("Repeat stretch")) app_kit_reshape_splice(a, 1);
     ui_probe("kit_road_repeat");
     ImGui::SameLine();
     if (ImGui::Button("Cut stretch")) app_kit_reshape_splice(a, -1);
     ui_probe("kit_road_cut");
+    ImGui::EndDisabled();
     ImGui::SameLine();
     if (car_race_busy(&a->race)) {
         if (ImGui::Button("Stop drive")) app_race_stop(a);
@@ -282,6 +284,7 @@ void stretch_rows(App *a, const KitPlan &p)
         if (ImGui::Button("Take cut or repeat away")) app_kit_reshape_splice(a, 0);
         ui_probe("kit_road_unsplice");
     }
+    if (p.circuit != 0) ImGui::TextDisabled("A circuit's road cannot be cut or lengthened.");
     if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
     for (int f = 0; f < KIT_ROAD_TEXTURE; ++f) {
         if (f % 4 != 0) ImGui::SameLine();
