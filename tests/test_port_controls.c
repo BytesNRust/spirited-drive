@@ -506,6 +506,22 @@ static void test_the_chosen_pad(void)
     CHECK(n2.pad_guid[0] == '\0' && n2.pad_name[0] == '\0');
 }
 
+static void test_the_forces_inversion_is_auto_unless_said(void)
+{
+    char text[4096];
+    PortControls c = port_controls_defaults();
+    CHECK_EQ_INT(c.ffb_invert, -1);
+    CHECK(port_controls_format(&c, text, sizeof text) > 0);
+    CHECK(strstr(text, "ffb_invert") == NULL);   /* auto writes nothing */
+    for (int v = 0; v < 2; v++) {
+        c.ffb_invert = v;
+        const size_t n = port_controls_format(&c, text, sizeof text);
+        CHECK_EQ_INT(port_controls_parse(text, n).ffb_invert, v);
+    }
+    const char *bad = "ffb_invert=2\n";
+    CHECK_EQ_INT(port_controls_parse(bad, strlen(bad)).ffb_invert, -1);
+}
+
 int main(void)
 {
     test_defaults_are_todays_pad();
@@ -527,5 +543,6 @@ int main(void)
     test_look_back_key();
     test_nitro_key();
     test_the_chosen_pad();
+    test_the_forces_inversion_is_auto_unless_said();
     return TEST_REPORT();
 }

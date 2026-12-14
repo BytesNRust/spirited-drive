@@ -39,7 +39,7 @@ const char *port_controls_key_name(PortKey key) { return key >= 0 && key < PKEY_
 
 PortControls port_controls_defaults(void)
 {
-    PortControls c = { .deadzone = 0, .sensitivity = 100, .curve = CURVE_AUTO, .speedsteer = 0, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100, .ffb_road = 100, .ffb_impacts = 100,
+    PortControls c = { .deadzone = 0, .sensitivity = 100, .curve = CURVE_AUTO, .speedsteer = 0, .endstop = 100, .ffb_strength = 30, .rumble_strength = 100, .ffb_road = 100, .ffb_impacts = 100, .ffb_invert = -1,
                      .pedal = { { 0, 100, 100, 0 }, { 0, 100, 100, 0 } } };
     c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, PAD_AXIS_LEFTX, 0, 0 };   /* the left stick's two halves: the same steering as its whole axis */
     c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, PAD_AXIS_LEFTX, 0, 0 };
@@ -208,6 +208,7 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
     else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "ffb_road") == 0) apply_number(&c->ffb_road, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "ffb_impacts") == 0) apply_number(&c->ffb_impacts, value, 0, STRENGTH_MAX);
+    else if (strcmp(key, "ffb_invert") == 0) apply_number(&c->ffb_invert, value, 0, 1);
 }
 
 /* a whole axis's two halves, one for each side of the steering: the axis, its rest and its inversion kept */
@@ -356,6 +357,11 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
                            c->speedsteer >= 0 && c->speedsteer <= PERCENT_MAX ? c->speedsteer : 0, c->ffb_strength, c->rumble_strength, c->ffb_road, c->ffb_impacts);
     if (n < 0 || (size_t)n >= size - used) return 0;
     used += (size_t)n;
+    if (c->ffb_invert >= 0) {   /* auto writes nothing */
+        const int m = snprintf(out + used, size - used, "ffb_invert=%d\n", c->ffb_invert != 0);
+        if (m < 0 || (size_t)m >= size - used) return 0;
+        used += (size_t)m;
+    }
     for (int k = 0; k < PEDAL_COUNT; k++) {
         const PedalTune *t = &c->pedal[k];
         const int m = snprintf(out + used, size - used, "%s_deadzone=%d\n%s_endstop=%d\n%s_linearity=%d\n%s_invert=%d\n",
