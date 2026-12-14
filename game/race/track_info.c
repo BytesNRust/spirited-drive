@@ -190,7 +190,7 @@ void track_info_load(const TrackInfoOps *ops, const TrackInfoInputs *in, TrackIn
     char name[2 * LINE_MAX];
     snprintf(name, sizeof name, "%s%sInfo", in->misc_dir, in->stem);
     const int32_t file = ops->open(ops->ctx, name);
-    if (in->use_file != 0 && file != 0 && in->time_of_day != 1) {
+    if (in->use_file != 0 && file != 0 && (in->time_of_day != 1 || in->port_own_sky != 0)) {
         from_file(ops, file, info);
     } else {
         ops->close(ops->ctx, file);
@@ -238,7 +238,7 @@ int track_info_parse(TrackInfo *info, const char *text, size_t size)
     TextFile f = { text, text + size };
     if (size == 0) return 0;
     const TrackInfoOps ops = { &f, text_open, text_gets, text_close, text_tint };
-    const TrackInfoInputs in = { "?", "", 1, 0, 1 };
+    const TrackInfoInputs in = { "?", "", 1, 0, 1, 0 };
     track_info_load(&ops, &in, info);
     return 1;
 }

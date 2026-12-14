@@ -948,6 +948,7 @@ add_executable(tnfs
     game/viewer/ported_viewport.c
     game/viewer/raster.c
     game/viewer/track_load.c
+    game/viewer/track_sky.c
     game/viewer/ppm_write.c
     game/viewer/scenery_dump.c
     game/viewer/track_fly.c
@@ -3530,6 +3531,10 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_added_lines PRIVATE tnfs_game)
         target_compile_options(test_added_lines PRIVATE ${TNFS_WARNINGS})
         add_test(NAME added_lines COMMAND test_added_lines "${CMAKE_SOURCE_DIR}/original/SIMDATA")
+        add_executable(test_added_sky tests/test_added_sky.c game/viewer/track_sky.c)   # its platform_read_file is the test's own
+        target_link_libraries(test_added_sky PRIVATE tnfs_game)
+        target_compile_options(test_added_sky PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME added_sky COMMAND test_added_sky "${CMAKE_SOURCE_DIR}/original/SIMDATA")
         add_executable(test_replay_cheats_sim tests/test_replay_cheats_sim.c)
         target_link_libraries(test_replay_cheats_sim PRIVATE tnfs_game)
         target_compile_options(test_replay_cheats_sim PRIVATE ${TNFS_WARNINGS})

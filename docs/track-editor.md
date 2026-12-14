@@ -435,7 +435,7 @@ of the unsaved changes.
 
 ## What is missing
 
-- The INFO is generic: lines 9 and 10 (the sky colours) are a plain blue and the other lines zero. Not checked against the game's sky.
+- The INFO is generic: lines 9 and 10 (the sky colours) are a plain blue and the other lines zero. Not checked against the game's sky. It differs from the template's, so the game reads it at midday like any edited INFO.
 - The width and the bank are per road key (see Road keys); the heights are per control point (the slope tool).
 - The install was not run end to end in this version: it invokes the game's `--install`, which needs a built game.
 - The 3D free-flight view and scenery editing are later phases.

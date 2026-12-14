@@ -2,6 +2,7 @@
  * a car parked ahead. */
 #include "viewer/track_load.h"
 #include "game/viewer/scenery_dump.h"
+#include "game/viewer/track_sky.h"
 
 #include "race/fam_mirror.h"
 #include "race/lunar_springs.h"
@@ -23,56 +24,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* 0043a370's file: the INFO text read whole (the port's name, not "%s%sInfo"). */
-typedef struct {
-    const char *p, *end;
-    RacePaletteTint *tint;
-} InfoFile;
-
-static int32_t info_open(void *ctx, const char *name) { (void)name; return ((InfoFile *)ctx)->p < ((InfoFile *)ctx)->end; }
-static void info_close(void *ctx, int32_t file) { (void)ctx, (void)file; }
-
-static int info_gets(void *ctx, char *line, int32_t size, int32_t file)
-{
-    (void)file;
-    InfoFile *f = ctx;
-    if (f->p >= f->end) return 0;
-    int32_t n = 0;
-    while (f->p < f->end && n + 1 < size) {
-        const char c = *f->p++;
-        line[n++] = c;
-        if (c == '\n') break;
-    }
-    line[n] = '\0';
-    return 1;
-}
-
-static void info_tint(void *ctx, int32_t red, int32_t green, int32_t blue, int32_t saturation, int32_t brightness)
-{
-    static RacePalette scratch;  /* 004471ac on the tint's words alone */
-    race_palette_set_tint(&scratch, red, green, blue, saturation, brightness);
-    *((InfoFile *)ctx)->tint = scratch.tint;
-}
-
-/* 0043a370 for the track `name` (its stem lower case as the frontend gives it), the time of day (004fa0ec), 640 x 480. */
-static void load_info_into(TrackInfo *info, RacePaletteTint *tint, const char *name, int time_of_day, const char *text, size_t size)
-{
-    name = track_look_of(name);   /* port (studio clones): the exe's built-in sky rows are keyed by the CD's stems */
-    char stem[16] = { 0 };
-    for (size_t i = 0; name[i] != '\0' && i + 1 < sizeof stem; i++) stem[i] = (char)tolower((unsigned char)name[i]);
-    InfoFile f = { text, text + size, tint };
-    *tint = (RacePaletteTint){ 0x10000, 0x100, 0, 0x100, 0x100 };
-    const TrackInfoOps ops = { &f, info_open, info_gets, info_close, info_tint };
-    const TrackInfoInputs in = { stem, "", 1, time_of_day, 1 };
-    memset(info, 0, sizeof *info);
-    track_info_load(&ops, &in, info);
-}
-
-static void load_info(Track *t, const char *name, int time_of_day, const char *text, size_t size)
-{
-    load_info_into(&t->info, &t->tint, name, time_of_day, text, size);
-}
 
 uint8_t *track_viewer_read_any(const char *data_root, const char *dir, const char *name, const char *const *suffixes,
                          size_t *size)
@@ -272,13 +223,7 @@ int track_viewer_load(Track *t, const char *data_root, const char *name, const T
         const int found = track_masks_set_race(stem, &t->art, look->variant_r != 0);   /* a rally's road is gravel, dirt or snow: no cat's eyes, the signs and posts stay */
         if (found > 0) port_log_detail("track_viewer: %s: %d reflective masks\n", stem, found);
     }
-    char info_path[512];
-    size_t info_size = 0;
-    snprintf(info_path, sizeof info_path, "%s/SIMDATA/MISC/%sINFO", data_root, name);
-    uint8_t *info_text = platform_read_file(info_path, &info_size);
-    if (info_text == NULL) port_log("track_viewer: no %s, the built-in sky settings\n", info_path);
-    load_info(t, name, look->time_of_day, (const char *)info_text, info_text != NULL ? info_size : 0);
-    platform_free_file(info_text);
+    track_sky_load(&t->info, &t->tint, data_root, name, look->time_of_day);
     t->objects = calloc(t->tri.scenery_count + 1u, sizeof *t->objects);
     if (t->objects == NULL) return 0;
     Chunk objects, pair;
@@ -314,13 +259,8 @@ int track_viewer_pc_sky(const char *data_root, const char *name, TrackInfo *info
         if (chunk_child(&root, FAM_CHILD_HORIZON, &sky_bank) == CHUNK_OK && sky_bank.kind == CHUNK_KIND_BITMAP && chunk_bitmaps(&sky_bank, &fsh) == FSH_OK &&
             fsh_find(&fsh, "!pal", &index) == FSH_OK && fsh_entry(&fsh, index, &pal) == FSH_OK)
             fsh_palette_rgb(&pal, palette);
-        char info_path[512];
-        size_t info_size = 0;
-        snprintf(info_path, sizeof info_path, "%s/SIMDATA/MISC/%sINFO", data_root, name);
-        uint8_t *text = platform_read_file(info_path, &info_size);
         RacePaletteTint tint;
-        load_info_into(info, &tint, name, 0, (const char *)text, text != NULL ? info_size : 0);
-        platform_free_file(text);
+        track_sky_load(info, &tint, data_root, name, 0);
         /* the time's tint is the colours' as the race shows them (004471dc on 6-bit colours) */
         static RacePalette tinting;
         tinting.tint = tint, tinting.tint_ready = 1;
