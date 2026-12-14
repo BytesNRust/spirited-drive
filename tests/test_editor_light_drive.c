@@ -264,6 +264,9 @@ static void test_command_own_stage(void)
     CHECK(!light_drive_command(&s, NULL, &c, why, sizeof why) && strstr(why, "id") != NULL);
     CHECK_EQ_INT(light_drive_stage_node(2312, 0), 12);
     CHECK_EQ_INT(light_drive_stage_node(100, 50), 50);
+    CHECK_EQ_INT(light_drive_kit_node(0, 2312, 0), 12);
+    CHECK_EQ_INT(light_drive_kit_node(1, 2312, 0), 0);   /* a circuit's rally road counts laps: no node limit */
+    CHECK_EQ_INT(light_drive_kit_node(1, 2312, 2311), 2311);
 }
 
 static void run_to_end(LightDriveJob *job)

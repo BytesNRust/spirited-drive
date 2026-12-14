@@ -151,6 +151,7 @@ void cg_drive(void *ctx, int32_t argc, char *const *argv)
     if (stem != name) memcpy(name, stem, 4);
     const TrackPiece *const piece = track_registry_is_added(cg_g.track) ? track_registry_piece(cg_g.track) : NULL;
     if (piece != NULL && piece->spec.rally_road) {   /* port (studio P7): an added circuit's rally races its second road, as Rusty Springs' */
+        if (cg_g.variant == TRACK_PIECE_RALLY_STAGE - 1) cg_g.variant_r = 1;   /* that road picked as the stage (--drive, Studio's Drive): its race is a rally */
         rally_piece_root(name, 1, cg_g.variant_m, cg_g.variant_r, cg_g.variant_m != 0 && cg_g.variant_r != 0);
         const TrackPieceFields fields = track_piece_fields(&piece->spec);
         track_traits_race_set(name, cg_g.track, &fields);

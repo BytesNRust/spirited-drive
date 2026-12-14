@@ -28,11 +28,11 @@ int stage_picker(App *a, int stage)
 {
     const int stages = kit_art_stages(a->dir);
     char label[32], probe[32];
-    snprintf(label, sizeof label, "Stage %d", stage);
+    kit_art_stage_name(app_kit_circuit(a), stage, label, sizeof label);
     ImGui::SetNextItemWidth(120);
     if (ImGui::BeginCombo("##kit_sky_stage", label)) {
         for (int n = 1; n <= stages && n <= KIT_SKY_STAGES; ++n) {
-            snprintf(label, sizeof label, "Stage %d", n);
+            kit_art_stage_name(app_kit_circuit(a), n, label, sizeof label);
             if (ImGui::Selectable(label, n == stage)) stage = n;
             snprintf(probe, sizeof probe, "kit_sky_stage_%d", n);
             ui_probe(probe);

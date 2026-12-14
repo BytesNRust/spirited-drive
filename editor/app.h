@@ -737,6 +737,7 @@ int app_export_original_track(App *a, const char *stem, const char *name, const 
 int app_new_track_kit(App *a, const char *from, const char *name, const char *id);
 /* the kit at `dir` as the project of `a`, which has nothing open */
 int app_kit_into(App *a, const char *dir);
+int app_kit_circuit(const App *a);   /* 1 when the open whole track is a circuit (its card's kind): its second road is the rally's */
 
 /* One key of the open whole track's mod.ini set (an empty value leaves it out), when the game takes the card with it: written at once, a->kit_info follows.
  * 0 with why and the card as it was. */

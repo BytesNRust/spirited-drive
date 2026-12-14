@@ -31,8 +31,9 @@ void stage_radios(App *a)
     if (ui.stages <= 1) return;
     for (int i = 0; i < ui.stages; ++i) {
         if (i > 0 || ui.open) ImGui::SameLine();
-        char label[24], probe[24];
-        snprintf(label, sizeof label, "Stage %d##light", i + 1);
+        char name[16], label[24], probe[24];
+        kit_art_stage_name(app_kit_circuit(a), i + 1, name, sizeof name);
+        snprintf(label, sizeof label, "%s##light", name);
         if (ImGui::RadioButton(label, ui.stage == i)) app_light_kit_stage(a, i);
         snprintf(probe, sizeof probe, "kit_light_stage_%d", i + 1);
         ui_probe(probe);

@@ -61,5 +61,13 @@ grep -qi 'fam .*/MYRING2_001.FAM' "$work/user-rally/logs/spirited-drive.log" || 
 
 grep -q 'rally art, ' "$work/user-rally/logs/spirited-drive.log" && fail "TR1: the second road is the rally's own: its far road is as the CD has it"
 
+# Studio's Drive on the rally road (TNFS_DRIVE_STAGE=2), with the player's Rally switch off: the second road is raced, as a rally
+mkdir -p "$work/user-road2" && printf 'profile=restomod\nvariant_rally=0\n' > "$work/user-road2/port.cfg"
+TNFS_DRIVE_STAGE=2 TNFS_PREF_DIR="$work/pref" TNFS_VERBOSE=1 TNFS_TRACE_FAM=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT="0:WAIT:mark:race_keys:90,0:WAIT:mark:never:1" \
+    timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/rally" --user "$work/user-road2" --drive my-ring >"$work/out" 2>"$work/err"
+rc=$?
+[ "$rc" -eq 3 ] || fail "TR1: the drive of the second road ended $rc: $(tail -3 "$work/err")"
+grep -qi 'fam .*/MYRING2_001.FAM (m=0 r=1' "$work/user-road2/logs/spirited-drive.log" || fail "TR1: Drive on stage 2 did not race the second road as a rally: $(grep 'fam ' "$work/user-road2/logs/spirited-drive.log" | head -3)"
+
 [ "$failures" -eq 0 ] && echo "track_kit_circuit_cd: ok"
 exit $((failures != 0))
