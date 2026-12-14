@@ -112,6 +112,28 @@ static void test_galleries_and_places(void)
     track_node_light_free(&places);
 }
 
+/* a places file with no `tunnel` lines (only `snow`, or nothing) says nothing about roofs: the road's own cover stays, as with no file. The track's print holds the tunnel lines and the road,
+ * so what is dry must follow from those two */
+static void test_places_without_tunnel_lines(void)
+{
+    uint8_t property[NODES];
+    ring_property(property);
+    for (int i = 180; i < 180 + 30; i++) property[i] = 7;   /* and a gallery */
+    TrackNodeLight places = { 0 };
+    places.nodes = NODES;
+    places.from_places = 1;
+    places.snow = 1;
+    uint8_t *with = wet_zones_make(&places, property, NODES, 1), *without = wet_zones_make(NULL, property, NODES, 1);
+    CHECK(with != NULL && without != NULL);
+    if (with != NULL && without != NULL) {
+        CHECK_EQ_INT(with[(TUNNEL_FROM + TUNNEL_TO) / 2], 0);
+        CHECK_EQ_INT(with[195], 0);
+        CHECK(memcmp(with, without, NODES) == 0);
+    }
+    free(with);
+    free(without);
+}
+
 static void test_short_run_is_not_a_tunnel(void)
 {
     uint8_t property[NODES] = { 0 };
@@ -182,6 +204,7 @@ int main(void)
     test_open_by_distance();
     test_places_decide();
     test_galleries_and_places();
+    test_places_without_tunnel_lines();
     test_short_run_is_not_a_tunnel();
     test_no_data();
     test_wet_grip_blend();

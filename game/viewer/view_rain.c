@@ -48,7 +48,7 @@ static void rain_dot(uint8_t *pixels, int32_t pitch, const int32_t box[4], int32
  * A hall is not a closed zone and a canyon is open air. */
 static int weather_closed_at(const uint8_t *tunnel, const uint8_t *cover, uint32_t node)
 {
-    if (light_effects != NULL && light_effects->from_places) return track_node_light_weather_closed(light_effects, node);   /* port (tunnel_dry): a places file is the only source of the closed zones */
+    if (light_effects != NULL && light_effects->from_places && light_effects->tunnel != NULL) return track_node_light_weather_closed(light_effects, node);   /* port (tunnel_dry): a places file with `tunnel` lines is the only source of the closed zones */
     if (cover != NULL && cover[node]) return 1;
     if (light_effects != NULL) return track_node_light_weather_closed(light_effects, node);
     return tunnel != NULL && tunnel[node] == LIGHT_SYNTH_FLAG_TUNNEL;
