@@ -739,6 +739,7 @@ int app_kit_plan_show(App *a, int stage);
 int app_kit_road_set(App *a, KitRoadField field, int value);
 /* The same for the picked terrain point: raised (negative: lowered) by `metres` over the stretch. */
 int app_kit_road_raise(App *a, double metres);
+int app_kit_road_smooth(App *a);   /* the picked terrain point evened out over the stretch (kit_road.h) */
 int app_kit_road_step(App *a, int redo);   /* Undo (redo: Redo) of those */
 /* The objects of the plan's stage, read again after any change; NULL with why in the status. */
 const KitScenery *app_kit_scenery(App *a);

@@ -61,5 +61,12 @@ echo "$heights" | awk '{ exit !(NF == 3 && $2 - $1 > 1.99 && $2 - $1 < 2.01 && $
 marked=$(sed -n 's/^kit road: .* changed \([0-9]*\)$/\1/p' "$work/log" | tr '\n' ' ')
 echo "$marked" | awk '{ exit !(NF == 3 && $2 == $1 + 4 && $3 == $1) }' || fail "the raised stretch is not marked: '$marked'"
 
+# a bump of one node smoothed along the stretch around it: the mean of itself and its two neighbours; Undo
+pick81='ui-at:kit_road_from,0.2,ui-text:81,key:Return'
+run "patience:5,$pick81,ui-click:kit_road_to,ui-text:81,key:Return,ui-click:kit_road_terrain,patience:5,ui-click:kit_terrain_right3,patience:5,kit-road,ui-click:kit_road_raise,ui-text:3,key:Return,patience:5,kit-road,ui-at:kit_road_from,0.2,ui-text:80,key:Return,ui-click:kit_road_to,ui-text:83,key:Return,ui-click:kit_road_smooth,patience:5,$pick81,patience:5,kit-road,undo,patience:5,kit-road" "--window 1280x800" ||
+    fail "smoothing a terrain point: $(tail -5 "$work/log")"
+heights=$(sed -n 's/^kit road: .* terrain right 3 \([-0-9.]*\) .*/\1/p' "$work/log" | tr '\n' ' ')
+echo "$heights" | awk '{ exit !(NF == 4 && $3 - $1 > 0.99 && $3 - $1 < 1.01 && $4 == $2) }' || fail "the bump was not smoothed and back: '$heights' $(grep -i 'road' "$work/log" | cut -c1-80)"
+
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

@@ -179,6 +179,21 @@ int app_kit_road_raise(App *a, double metres)
     return 1;
 }
 
+int app_kit_road_smooth(App *a)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0 || a->kit_point < 1) return 0;
+    if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
+    if (!kit_road_smooth(a->dir, a->kit_plan->stage, a->kit_point, a->kit_from, a->kit_to, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "nodes %d to %d: terrain %s %d smoothed; a changed road starts its records anew", a->kit_from, a->kit_to,
+             a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1);
+    plan_reread(a);
+    return 1;
+}
+
 int app_kit_road_step(App *a, int redo)
 {
     char why[APP_MSG] = "";

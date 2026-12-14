@@ -215,11 +215,17 @@ void terrain_rows(App *a, const KitPlan &p)
     if (ImGui::IsItemDeactivatedAfterEdit() && by != 0) app_kit_road_raise(a, by);
     if (ImGui::IsItemDeactivated()) typed = 0;
     ImGui::SameLine();
-    ImGui::Text("Raise by (m).  Point %s %d: %.1f m from the middle, %+.2f m from the road", a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1,
+    ImGui::TextUnformatted("Raise by (m)");
+    ImGui::SameLine();
+    const bool smooth = ImGui::Button("Smooth along");
+    ui_probe("kit_road_smooth");
+    if (smooth) app_kit_road_smooth(a);
+    ImGui::SameLine();
+    ImGui::Text("Point %s %d: %.1f m from the middle, %+.2f m from the road", a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1,
                 std::fabs(point[a->kit_point].side), point[a->kit_point].height - point[0].height);
     ImGui::SameLine();
     help_marker("The ground across the road at the stretch's first node, heights drawn larger than widths. A raise goes to the picked point of every node of the stretch; "
-                "the other points stay where they are. The car drives at the road's own height: a raised point under the road is picture only.");
+                "the other points stay where they are. Smooth along evens the picked point out over the stretch (3 nodes or more, the ends stay): each node takes the mean of itself and its neighbours, again with each click. The car drives at the road's own height: a raised point under the road is picture only.");
 }
 
 // the picked stretch of the road: its node numbers, and what is typed for all of it
