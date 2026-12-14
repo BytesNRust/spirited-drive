@@ -9,11 +9,14 @@
 #ifndef TNFS_STUDIO_CAR_KIT_H
 #define TNFS_STUDIO_CAR_KIT_H
 
+#include <stdint.h>
+
 #include "formats/exchange.h"
 
 /* car build, without the talk: build/piece/ and build/<id>.zip made again from the kit's sources (the Studio window's Build runs it in a thread). `verbose`
- * prints what car build prints. 0 with `err` filled on failure. */
-int car_kit_build_dir(const char *kit, int verbose, ExchangeError *err);
+ * prints what car build prints. `moved` (NULL: not asked) gets how many pixels of the textures took the nearest colour of the car's palette. 0 with `err`
+ * filled on failure. */
+int car_kit_build_dir(const char *kit, int verbose, uint32_t *moved, ExchangeError *err);
 /* the same without the zip: build/piece/ alone, for what the zip would hold to be looked at first */
 int car_kit_build_files(const char *kit, ExchangeError *err);
 
