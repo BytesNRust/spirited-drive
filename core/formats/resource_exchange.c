@@ -285,6 +285,48 @@ typedef struct {
     SeenList seen;
 } ImportCtx;
 
+/* the entries a bank's table of pictures lists; 0 when there is none */
+static uint32_t listed(const FileSet *in)
+{
+    const SetFile *table = fileset_find(in, "entries.tsv");
+    uint32_t n = 0;
+    if (table == NULL) return 0;
+    TsvReader r;
+    TsvRow row;
+    tsv_reader_init(&r, table->data, table->size);
+    while (tsv_next(&r, &row) == TSV_OK) ++n;
+    tsv_reader_free(&r);
+    return n;
+}
+
+/* banks added past a container of banks: folders c<count>, c<count + 1>... with a table of pictures */
+static int tree_append(DocNode *node, const char *path, ImportCtx *ctx, ExchangeError *err)
+{
+    DocNode *first = NULL;
+    size_t n = 0;
+    if (doc_entry_count(node) == 0 || doc_entry(node, 0, &first) != DOC_OK || first == NULL || doc_is_container(first)) return 1;
+    const uint8_t *b = doc_bytes(first, &n);
+    if (n < 4 || memcmp(b, "SHPI", 4) != 0) return 1;
+    for (;;) {
+        char prefix[310];
+        snprintf(prefix, sizeof prefix, path[0] ? "%s/c%u/" : "%s" "c%u/", path, doc_entry_count(node));
+        FileSet sub;
+        fileset_init(&sub);
+        if (!fileset_copy_stripped(&sub, ctx->in, prefix)) { fileset_free(&sub); exchange_fail(err, "out of memory"); return 0; }
+        if (fileset_find(&sub, "entries.tsv") == NULL) { fileset_free(&sub); return 1; }
+        uint8_t *bytes = NULL;
+        size_t len = 0;
+        ImportStats s;
+        const int ok = shpi_from_flat(&sub, ctx->palette, &bytes, &len, &s, err);
+        fileset_free(&sub);
+        if (!ok) return 0;
+        const DocResult r = doc_append(node, bytes, len);
+        free(bytes);
+        if (r != DOC_OK) { exchange_fail(err, "%s: cannot add a bank: %s", path, doc_result_str(r)); return 0; }
+        ctx->stats->pixels += s.pixels, ctx->stats->reassigned += s.reassigned;
+    }
+}
+
 static int tree_import(DocNode *node, const char *path, ImportCtx *ctx, ExchangeError *err)
 {
     for (uint32_t i = 0; i < doc_entry_count(node); ++i) {
@@ -318,7 +360,9 @@ static int tree_import(DocNode *node, const char *path, ImportCtx *ctx, Exchange
             }
         } else if (n >= 4 && memcmp(b, "SHPI", 4) == 0) {
             ImportStats s;
-            ok = shpi_import(b, n, ctx->palette, &sub, &bytes, &len, &s, err);
+            /* more rows than the bank has: pictures were added, the bank is made from its tables */
+            ok = listed(&sub) > le_u32(b + 8) ? shpi_from_flat(&sub, ctx->palette, &bytes, &len, &s, err)
+                                              : shpi_import(b, n, ctx->palette, &sub, &bytes, &len, &s, err);
             if (ok) { ctx->stats->pixels += s.pixels; ctx->stats->reassigned += s.reassigned; }
         } else {
             const SetFile *raw = fileset_find(&sub, "raw.bin");
@@ -332,7 +376,7 @@ static int tree_import(DocNode *node, const char *path, ImportCtx *ctx, Exchange
         free(bytes);
         if (r != DOC_OK) { exchange_fail(err, "%s: cannot replace the data: %s", child_path, doc_result_str(r)); return 0; }
     }
-    return 1;
+    return tree_append(node, path, ctx, err);
 }
 
 /* ------------------------------------------------------------------ files */

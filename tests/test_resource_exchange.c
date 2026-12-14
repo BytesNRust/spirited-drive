@@ -154,7 +154,73 @@ static void test_tree(void)
     CHECK(out != NULL && memcmp(out + 24 + sizeof shpi, "longer raw data", 15) == 0);
     free(out);
     fileset_free(&raw);
+
     fileset_free(&files);
+}
+
+/* wwww [SHPI(1 bitmap, !pal), raw bytes]: a picture appended to the bank, and a bank appended to the tree (a folder past the last child),
+ * as a track kit's "Add" does */
+static void test_tree_add(void)
+{
+    enum { SHPI = 16 + 2 * 8 + 16 + 4 + 16 + 768, TREE = 8 + 2 * 4 + SHPI + 6 };
+    static uint8_t tree[TREE];
+    uint8_t *shpi = tree + 16;
+    memcpy(tree, "wwww", 4);
+    put_u32(tree + 4, 2);
+    put_u32(tree + 8, 16);
+    put_u32(tree + 12, 16 + SHPI);
+    memcpy(shpi, "SHPI", 4);
+    put_u32(shpi + 4, SHPI);
+    put_u32(shpi + 8, 2);
+    memcpy(shpi + 12, "GIMX", 4);
+    memcpy(shpi + 16, "tex0", 4);
+    put_u32(shpi + 20, 32);
+    memcpy(shpi + 24, "!pal", 4);
+    put_u32(shpi + 28, 32 + 20);
+    shpi[32] = 0x7b, shpi[36] = 2, shpi[38] = 2;
+    shpi[52] = 0x22, shpi[57] = 1, shpi[58] = 3;
+    for (int i = 0; i < 768; ++i) shpi[68 + i] = (uint8_t)(i % 64);
+    memcpy(tree + 16 + SHPI, "rawbit", 6);
+
+    FileSet files, more, back;
+    fileset_init(&files), fileset_init(&more), fileset_init(&back);
+    ExchangeError err = {{0}};
+    ImportStats stats;
+    uint8_t *out = NULL;
+    size_t out_len = 0;
+    CHECK(resource_export(tree, sizeof tree, "x.fam", NULL, &files, &err));
+    const SetFile *table = fileset_find(&files, "c0/entries.tsv"), *bank = fileset_find(&files, "c0/bank.tsv"),
+                  *png = fileset_find(&files, "c0/0000_tex0.png"), *pal = fileset_find(&files, "c0/0001__pal.bin");
+    CHECK(table != NULL && bank != NULL && png != NULL && pal != NULL);
+    if (table == NULL || bank == NULL || png == NULL || pal == NULL) return;
+    char rows[2048], added[1024];
+    CHECK(table->size < 1000);
+    memcpy(rows, table->data, table->size), rows[table->size] = '\0';
+    const char *row = strstr(rows, "\n0\t");
+    CHECK(row != NULL);
+    const char *end = strchr(row + 1, '\n');
+    snprintf(added, sizeof added, "2\t74657831\ttex1%.*s\n", (int)(end - strchr(strchr(row + 3, '\t') + 1, '\t')), strchr(strchr(row + 3, '\t') + 1, '\t'));
+    char *name = strstr(added, "0000_tex0.png"), *pos = strrchr(added, '\t');
+    CHECK(name != NULL && pos != NULL);
+    memcpy(name, "0002_tex1.png", 13);
+    strcpy(pos, "\t2\n");
+    strcat(rows, added);
+    for (size_t i = 0; i < files.count; ++i)
+        if (strcmp(files.file[i].name, "c0/entries.tsv") != 0) fileset_add(&more, files.file[i].name, files.file[i].data, files.file[i].size);
+    fileset_add(&more, "c0/entries.tsv", (const uint8_t *)rows, strlen(rows));
+    fileset_add(&more, "c0/0002_tex1.png", png->data, png->size);
+    fileset_add(&more, "c2/entries.tsv", table->data, table->size);
+    fileset_add(&more, "c2/bank.tsv", bank->data, bank->size);
+    fileset_add(&more, "c2/0000_tex0.png", png->data, png->size);
+    fileset_add(&more, "c2/0001__pal.bin", pal->data, pal->size);
+    CHECK(resource_import(tree, sizeof tree, "x.fam", NULL, &more, &out, &out_len, &stats, &err));
+    if (out == NULL) fprintf(stderr, "%s\n", err.message);
+    else CHECK(resource_export(out, out_len, "x.fam", NULL, &back, &err));
+    CHECK(fileset_find(&back, "c0/0002_tex1.png") != NULL && fileset_find(&back, "c2/0000_tex0.png") != NULL);
+    const SetFile *kept = fileset_find(&back, "c1/raw.bin");
+    CHECK(kept != NULL && kept->size >= 6 && memcmp(kept->data, "rawbit", 6) == 0);
+    free(out);
+    fileset_free(&back), fileset_free(&more), fileset_free(&files);
 }
 
 static int read_all(const char *path, uint8_t **buf, size_t *size)
@@ -240,6 +306,7 @@ int main(int argc, char **argv)
 {
     test_pbs_packed();
     test_tree();
+    test_tree_add();
     png_set_stored(1);   /* the game files' pictures are stored, not packed (70 % of the time); the tests above packed theirs */
     for (int a = 1; a < argc; ++a) check_file(argv[a]);
     if (argc > 1) {
