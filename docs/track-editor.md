@@ -309,6 +309,11 @@ CD's do. A start or a finish that leaves no road between them is the same "too s
 Road, off-road ground, "races as", those keys and the start, finish and split points are part of the track's print, so the step says, before they are
 saved, that an installed copy starts its records anew.
 
+A **Whole track** has the step too, with the lines of the race: **Start** and **Road after the finish** (`start`, `run_off`; a circuit has neither) and the four
+**Split points** (`splits`). A box is written into the kit's `mod.ini` when you leave it, on every stage of the kit, and an empty one leaves the key out; a value the
+game refuses is said under the boxes and not kept. There is no Undo for them. A road left with no race between start and finish is refused by Build. Like the other
+keys that change how the track plays, they start an installed copy's records anew.
+
 ## Edges and scenery: objects beside the road
 
 The step **Edges and scenery** shows the Scenery window, with Limits and Road profile below. **Place by clicking** makes a click on the plan place the chosen

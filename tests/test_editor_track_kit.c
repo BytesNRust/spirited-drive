@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "app.h"
 #include "track_kit_project.h"
 
 static int g_fail;
@@ -41,6 +42,37 @@ static void stem_is(const char *id, const char *want)
     CHECK(ok && strcmp(stem, want) == 0, "%s: %d \"%s\", wanted %s", id, ok, stem, want);
 }
 
+static int card_has(const char *line)
+{
+    char text[2048] = "";
+    FILE *f = fopen(at("tracks/lines/mod.ini"), "r");
+    if (f != NULL) text[fread(text, 1, sizeof text - 1, f)] = '\0', fclose(f);
+    return strstr(text, line) != NULL;
+}
+
+/* the Gameplay step of a whole track: a key is written into the kit's mod.ini when the game takes it, refused with why when it does not */
+static void gameplay_keys(void)
+{
+    static App a;   /* big: not on the stack */
+    char why[APP_MSG];
+    put("tracks/lines/mod.ini", "# my card\nid=lines\nname=Lines\nversion=1\ntype=track\nstem=LINES\nkind=stage\nsegments=2\nroad=asphalt\nedge=grass\n");
+    snprintf(a.dir, sizeof a.dir, "%s", at("tracks/lines"));
+    a.kind = APP_KIND_KIT;
+    CHECK(app_kit_card_set(&a, "start", "40", why, sizeof why) && card_has("\nstart=40\n") && strcmp(a.kit_info.start, "40") == 0, "start: %s", why);
+    CHECK(app_kit_card_set(&a, "run_off", "90", why, sizeof why) && card_has("\nrun_off=90\n"), "run_off: %s", why);
+    CHECK(app_kit_card_set(&a, "splits", "10,30,50,90", why, sizeof why) && card_has("\nsplits=10,30,50,90\n"), "splits: %s", why);
+    CHECK(card_has("# my card\n"), "the card's other lines stay");
+    why[0] = '\0';
+    CHECK(!app_kit_card_set(&a, "start", "10", why, sizeof why) && strstr(why, "start=10") != NULL && card_has("\nstart=40\n"), "a start before the CD's front row is not written: %s", why);
+    CHECK(!app_kit_card_set(&a, "splits", "50,40,60,80", why, sizeof why) && strstr(why, "splits") != NULL && card_has("\nsplits=10,30,50,90\n"), "splits that fall are not written: %s", why);
+    CHECK(app_kit_card_set(&a, "start", "", why, sizeof why) && !card_has("start=") && a.kit_info.start[0] == '\0', "an empty value leaves the key out: %s", why);
+
+    put("tracks/lines/mod.ini", "id=lines\nname=Lines\nversion=1\ntype=track\nstem=LINES\nkind=circuit\nsegments=1\nroad=asphalt\nedge=grass\n");
+    why[0] = '\0';
+    CHECK(!app_kit_card_set(&a, "start", "40", why, sizeof why) && strstr(why, "circuit") != NULL && !card_has("start="), "a circuit takes no start: %s", why);
+    CHECK(app_kit_card_set(&a, "splits", "25,35,55,75", why, sizeof why) && card_has("splits=25,35,55,75\n"), "a circuit takes splits: %s", why);
+}
+
 int main(void)
 {
     snprintf(g_root, sizeof g_root, "/tmp/test_editor_track_kit_%d", (int)getpid());
@@ -59,6 +91,8 @@ int main(void)
     put("tracks/kit/stage1/road/nodes.tsv", "n");
     CHECK(track_kit_present(at("tracks/kit")), "a card and a stage's road are a kit");
     CHECK(!track_kit_present(at("tracks/one")) && !track_kit_present(at("nowhere")), "not these");
+
+    gameplay_keys();
 
     char cmd[600];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_root);

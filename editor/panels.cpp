@@ -656,30 +656,65 @@ static void line_box(App *a, const char *key, const char *id, const char *probe,
     key_refusal(key, value);
 }
 
-// the four split points, a box each, kept as mod.ini's "20,40,60,80"; all empty is the key left out
-static void split_boxes(Project *p)
+// the lines of the race, the same for a drawn track and a whole one (`more` ends the start's help)
+static void start_label(const char *probe, const char *more)
 {
-    static const char *const HINTS[4] = { "20", "40", "60", "80" }, *const IDS[4] = { "##split1", "##split2", "##split3", "##split4" },
-                             *const PROBES[4] = { "gp_split_1", "gp_split_2", "gp_split_3", "gp_split_4" };
-    char part[4][3] = { "", "", "", "" };
-    const char *c = p->splits;
-    for (int k = 0; k < 4 && *c != '\0'; ++k) {
-        const size_t n = strcspn(c, ",");
-        snprintf(part[k], sizeof part[k], "%.*s", (int)n, c);
-        c += c[n] == ',' ? n + 1 : n;
+    char help[240];
+    snprintf(help, sizeof help, "The road point of the grid's front row, from 32 (where the CD's tracks start, when left empty) to 2000%s. A point is 6 m of road.", more);
+    gameplay_label("Start", probe, help);
+}
+
+static void run_off_label(const char *probe)
+{
+    gameplay_label("Road after the finish", probe, "The road points left after the finish, from 60 to 2000; left empty, 181 (1.1 km), as the CD's tracks. A point is 6 m of road.");
+}
+
+static void splits_label(const char *probe)
+{
+    gameplay_label("Split points (%)", probe,
+                   "Where the four split times before the finish fall, in percent of what is raced (of the lap on a circuit), each above the one before. "
+                   "Left empty: 20, 40, 60, 80.");
+}
+
+// mod.ini's "20,40,60,80" as four boxes' texts
+static void split_parts(const char *list, char part[4][3])
+{
+    for (int k = 0; k < 4; ++k) {
+        const size_t n = strcspn(list, ",");
+        snprintf(part[k], 3, "%.*s", (int)n, list);
+        list += list[n] == ',' ? n + 1 : n;
     }
+}
+
+// and back: all four empty is the key left out
+static void split_join(const char part[4][3], char *out, size_t cap)
+{
+    if (part[0][0] == '\0' && part[1][0] == '\0' && part[2][0] == '\0' && part[3][0] == '\0') out[0] = '\0';
+    else snprintf(out, cap, "%s,%s,%s,%s", part[0], part[1], part[2], part[3]);
+}
+
+// a box for each split point; true when one changed this frame, `left` when an edited one was left
+static bool split_row(const char *const *ids, const char *const *probes, char part[4][3], bool *left)
+{
+    static const char *const HINTS[4] = { "20", "40", "60", "80" };
     bool changed = false;
-    const float width = ImGui::GetFontSize() * 3.0f;
     for (int k = 0; k < 4; ++k) {
         if (k > 0) ImGui::SameLine();
-        ImGui::SetNextItemWidth(width);
-        changed |= ImGui::InputTextWithHint(IDS[k], HINTS[k], part[k], sizeof part[k], ImGuiInputTextFlags_CharsDecimal);
-        ui_probe(PROBES[k]);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 3.0f);
+        changed |= ImGui::InputTextWithHint(ids[k], HINTS[k], part[k], 3, ImGuiInputTextFlags_CharsDecimal);
+        ui_probe(probes[k]);
+        if (left != nullptr) *left |= ImGui::IsItemDeactivatedAfterEdit();
     }
-    if (changed) {
-        if (part[0][0] == '\0' && part[1][0] == '\0' && part[2][0] == '\0' && part[3][0] == '\0') p->splits[0] = '\0';
-        else snprintf(p->splits, sizeof p->splits, "%s,%s,%s,%s", part[0], part[1], part[2], part[3]);
-    }
+    return changed;
+}
+
+// the four split points of a drawn track, kept as mod.ini's list
+static void split_boxes(Project *p)
+{
+    static const char *const IDS[4] = { "##split1", "##split2", "##split3", "##split4" }, *const PROBES[4] = { "gp_split_1", "gp_split_2", "gp_split_3", "gp_split_4" };
+    char part[4][3];
+    split_parts(p->splits, part);
+    if (split_row(IDS, PROBES, part, nullptr)) split_join(part, p->splits, sizeof p->splits);
     key_refusal("splits", p->splits);
 }
 
@@ -693,22 +728,99 @@ static void race_lines(App *a)
     ui_probe("gp_lines");
     if (!open) return;
     if (!a->trace.closed) {
-        gameplay_label("Start", "gp_start_help",
-                       "The road point of the grid's front row, from 32 (where the CD's tracks start, when left empty) to 2000. A point is 6 m of road.");
+        start_label("gp_start_help", "");
         line_box(a, "start", "##start", "gp_start", "32", p->start, sizeof p->start);
-        gameplay_label("Road after the finish", "gp_run_off_help",
-                       "The road points left after the finish, from 60 to 2000; left empty, 181 (1.1 km), as the CD's tracks. A point is 6 m of road.");
+        run_off_label("gp_run_off_help");
         line_box(a, "run_off", "##run_off", "gp_run_off", "181", p->run_off, sizeof p->run_off);
     }
-    gameplay_label("Split points (%)", "gp_splits_help",
-                   "Where the four split times before the finish fall, in percent of what is raced (of the lap on a circuit), each above the one before. "
-                   "Left empty: 20, 40, 60, 80.");
+    splits_label("gp_splits_help");
     split_boxes(p);
+}
+
+// the lines boxes of a whole track: typed here, written into the kit's mod.ini when the box is left, what the game refuses said under them and not kept
+namespace {
+struct KitLines {
+    char dir[sizeof App::dir] = "";
+    char start[8] = "", run_off[8] = "", split[4][3] = { "", "", "", "" };
+    char why[APP_MSG] = "";
+    char seen[64] = "";   // the card's three keys as the boxes were last read from it
+
+    static void keys_of(const ModInfo &m, char *out, size_t cap) { snprintf(out, cap, "%s|%s|%s", m.start, m.run_off, m.splits); }
+    bool stale(const App *a) const
+    {
+        char now[sizeof seen];
+        keys_of(a->kit_info, now, sizeof now);
+        return strcmp(dir, a->dir) != 0 || strcmp(seen, now) != 0;
+    }
+
+    void load(const App *a)
+    {
+        const ModInfo &m = a->kit_info;
+        snprintf(dir, sizeof dir, "%s", a->dir);
+        snprintf(start, sizeof start, "%s", m.start);
+        snprintf(run_off, sizeof run_off, "%s", m.run_off);
+        split_parts(m.splits, split);
+        why[0] = '\0';
+        keys_of(m, seen, sizeof seen);
+    }
+};
+}
+
+static bool kit_line_box(const char *id, const char *probe, const char *hint, char *value, size_t cap)
+{
+    ImGui::InputTextWithHint(id, hint, value, cap, ImGuiInputTextFlags_CharsDecimal);
+    ui_probe(probe);
+    return ImGui::IsItemDeactivatedAfterEdit();
+}
+
+// port (P12): a whole track's Gameplay step: where its stages start and finish and where the split times fall
+static void kit_gameplay(App *a)
+{
+    static KitLines lines;
+    if (lines.stale(a)) lines.load(a);
+    const bool circuit = strcmp(a->kit_info.kind, "circuit") == 0;
+    const char *key = nullptr;
+    char value[24] = "";
+    if (!circuit) {
+        start_label("kit_gp_start_help", ", on every stage");
+        if (kit_line_box("##kit_start", "kit_gp_start", "32", lines.start, sizeof lines.start)) key = "start", snprintf(value, sizeof value, "%s", lines.start);
+        run_off_label("kit_gp_run_off_help");
+        if (kit_line_box("##kit_run_off", "kit_gp_run_off", "181", lines.run_off, sizeof lines.run_off)) key = "run_off", snprintf(value, sizeof value, "%s", lines.run_off);
+    }
+    splits_label("kit_gp_splits_help");
+    static const char *const IDS[4] = { "##kit_split1", "##kit_split2", "##kit_split3", "##kit_split4" },
+                             *const PROBES[4] = { "kit_gp_split_1", "kit_gp_split_2", "kit_gp_split_3", "kit_gp_split_4" };
+    bool split_done = false;
+    split_row(IDS, PROBES, lines.split, &split_done);
+    if (split_done) {
+        key = "splits";
+        split_join(lines.split, value, sizeof value);
+    }
+    // a box left with others still empty: nothing to write yet (four percentages or none)
+    int filled = 0;
+    for (const char *part : lines.split) filled += part[0] != '\0';
+    const bool partial = filled > 0 && filled < 4;
+    if (partial) ImGui::TextDisabled("Kept once all four are filled, or all empty.");
+    if (key != nullptr && !(partial && strcmp(key, "splits") == 0)) {
+        if (app_kit_card_set(a, key, value, lines.why, sizeof lines.why)) lines.why[0] = '\0';
+    }
+    if (lines.why[0] != '\0') {
+        ImGui::Spacing();
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Not kept: %s", lines.why);
+        ImGui::PopTextWrapPos();
+        ui_probe("kit_gp_refused");
+    }
 }
 
 void gameplay_panel(App *a)
 {
     if (ImGui::Begin(PANEL_GAMEPLAY)) {
+        if (a->kind == APP_KIND_KIT) {
+            kit_gameplay(a);
+            ImGui::End();
+            return;
+        }
         ImGui::TextUnformatted(a->trace.closed ? "Kind: circuit" : "Kind: stage (A to B), 1 stage");
         ImGui::SameLine();
         help_marker("A stage from A to B or a circuit raced over laps, chosen with the Circuit box of the Layout step. A stage is one part.");
