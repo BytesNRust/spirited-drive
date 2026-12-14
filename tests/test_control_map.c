@@ -561,6 +561,40 @@ static void test_a_wheel_with_a_file_keeps_the_second_axis(void)
     CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE + 7);
 }
 
+/* A wheel's second axis is often a pedal that rests at an end: the menus read it as up or down held all the time, which starves their clicks and Enter (#549).
+ * A wheel's menu vertical is its hat instead; a two-axis one keeps the axis, which is the race's pedals. */
+static void test_a_wheels_menu_vertical_is_its_hat(void)
+{
+    PortControls c = port_controls_defaults();
+    for (int custom = 0; custom < 2; custom++) {
+        c.custom = custom;
+        RawPad r = wheel(12, 4);
+        r.wheel = 1, r.hats = 1;
+        r.axis[1] = -32768;                              /* the pedal at rest */
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE);
+        r.hat[0] = 1;                                    /* up */
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], 0);
+        r.hat[0] = 4;                                    /* down */
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], TOP);
+        r.hats = 0;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE);
+        r.axes = 2;
+        r.axis[1] = 7;
+        CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE + 7);
+    }
+}
+
+/* the same for a stick SDL does not call a wheel whose second axis is bound to a pedal */
+static void test_a_pedal_axis_is_not_the_menus_vertical(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 1, -32768, 0 };
+    RawPad r = wheel(12, 4);
+    r.axis[1] = -32768;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[1], MIDDLE);
+}
+
 static void test_detect_a_wheel_pedal_resting_at_an_end(void)
 {
     RawPad rest = wheel(12, 4), now = wheel(12, 4);
@@ -875,6 +909,8 @@ int main(void)
     test_swap_gives_the_taker_what_the_action_gave_up();
     test_invert_two_sources_and_thresholds();
     test_a_wheel_with_a_file_keeps_the_second_axis();
+    test_a_wheels_menu_vertical_is_its_hat();
+    test_a_pedal_axis_is_not_the_menus_vertical();
     test_defaults_are_the_pad_as_it_was();
     test_defaults_buttons();
     test_a_wheel_pedal_resting_at_an_end();

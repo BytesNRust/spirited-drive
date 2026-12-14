@@ -14,7 +14,7 @@ enum {
     /* the gamepad's own buttons and axes (SDL_GamepadButton / SDL_GamepadAxis), for what is not bindable */
     PAD_BACK = 4, PAD_START = 6, PAD_LEFT_STICK = 7, PAD_RIGHT_STICK = 8, PAD_LEFT_SHOULDER = 9,
     PAD_RIGHT_SHOULDER = 10, PAD_DPAD_UP = 11, PAD_DPAD_DOWN = 12, PAD_AXIS_LEFTY = 1,
-    SPEED_REFERENCE = 60 << 16, BUTTON_BITS = 4, FIRST_EXTRA_BIT = 4, EXTRA_PAD_BUTTONS = 6
+    SPEED_REFERENCE = 60 << 16, HAT_UP = 1, HAT_DOWN = 4, BUTTON_BITS = 4, FIRST_EXTRA_BIT = 4, EXTRA_PAD_BUTTONS = 6
 };
 
 /* the pad's buttons after the four actions, in XInput's WinMM order (platform_joy_sdl3.c's old PAD_ORDER from 4) */
@@ -210,6 +210,25 @@ static int steering(const PortControls *c, const RawPad *r)
     return AXIS_MIDDLE + curved(c, r, s);
 }
 
+static int is_axis(const ControlSource *s)
+{
+    return s->kind == SRC_AXIS_POS || s->kind == SRC_AXIS_NEG || s->kind == SRC_AXIS_FULL;
+}
+
+/* The menus' vertical from a stick or wheel's own numbers. A wheel's second axis, or one a pedal is bound to, rests at an end: read as the stick's y it is up or down
+ * held for good, which starves the menus' clicks (#549). Its hat is read instead. With two axes the second is the race's pedals (0043d598), kept as it came. */
+static int32_t menu_vertical(const PortControls *c, const RawPad *r)
+{
+    int pedal = r->wheel;
+    for (int k = 0; k < 2; k++) {
+        const ControlSource *const gas = &c->bind[ACT_GAS][k], *const brake = &c->bind[ACT_BRAKE][k];
+        if ((is_axis(gas) && gas->index == PAD_AXIS_LEFTY) || (is_axis(brake) && brake->index == PAD_AXIS_LEFTY)) pedal = 1;
+    }
+    if (!pedal || r->axes <= 2) return AXIS_MIDDLE + axis_of(r, PAD_AXIS_LEFTY);
+    const int hat = r->hats > 0 ? r->hat[0] : 0;
+    return hat & HAT_UP ? 0 : hat & HAT_DOWN ? AXIS_TOP : AXIS_MIDDLE;
+}
+
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */
 static VirtualPad pass_through(const PortControls *c, const RawPad *r)
 {
@@ -217,6 +236,7 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
     for (int k = 0; k < r->buttons && k < RAW_MAX_BUTTONS; k++)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
+    v.axis[1] = menu_vertical(c, r);
     if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(axis_of(r, 0), 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
     v.axis[0] = AXIS_MIDDLE + curved(c, r, v.axis[0] - AXIS_MIDDLE);
     for (int k = 0; k < PEDAL_COUNT; k++) {   /* the pedals' own tuning, with none set they are as they came */
@@ -242,7 +262,7 @@ VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
     } else {
         for (int k = FIRST_EXTRA_BIT; k < raw->buttons && k < RAW_MAX_BUTTONS; k++)
             if (raw->button[k]) v.buttons |= 1u << k;
-        v.axis[1] = AXIS_MIDDLE + axis_of(raw, 1);
+        v.axis[1] = menu_vertical(c, raw);
     }
     v.axis[0] = steering(c, raw);
     v.axis[2] = pedal_of(c, ACT_GAS, raw);
@@ -310,11 +330,6 @@ PortControls control_map_assign(const PortControls *c, PortAction act, int slot,
     for (int a = 0; a < ACT_COUNT; a++)   /* the slots compact to the first */
         if (out.bind[a][0].kind == SRC_NONE) out.bind[a][0] = out.bind[a][1], out.bind[a][1] = (ControlSource){ SRC_NONE, 0, 0, 0 };
     return out;
-}
-
-static int is_axis(const ControlSource *s)
-{
-    return s->kind == SRC_AXIS_POS || s->kind == SRC_AXIS_NEG || s->kind == SRC_AXIS_FULL;
 }
 
 PortControls control_map_swap(const PortControls *c, PortAction act, int slot, ControlSource src, ControlSource old)

@@ -337,6 +337,37 @@ static void test_road_and_impacts_scale_their_own_effects(void)
     settle(generation);
 }
 
+/* #549: a wheel whose second axis is a pedal resting at an end read as up held in every menu, so the pause menu's clicks never activated. Through SDL's virtual
+ * wheel as the game reads it: the menu's vertical rests in the middle and follows the hat. */
+static void test_a_wheels_resting_pedal_is_not_a_held_menu_direction(void)
+{
+    enum { AXES = 4, BUTTONS = 12 };
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = (Uint16)SDL_JOYSTICK_TYPE_WHEEL;
+    d.naxes = AXES, d.nbuttons = BUTTONS, d.nhats = 1;
+    d.name = "Test Wheel Pedals";
+    d.vendor_id = 0x1234, d.product_id = 0x0549;
+    const unsigned before = platform_joy_generation();
+    const SDL_JoystickID wheel = SDL_AttachVirtualJoystick(&d);
+    CHECK(wheel != 0);
+    settle(before);
+    SDL_Joystick *const handle = SDL_OpenJoystick(wheel);
+    CHECK(handle != NULL);
+    CHECK(SDL_SetJoystickVirtualAxis(handle, 1, -32768));
+    uint32_t buttons = 0;
+    int32_t axis[4] = { 0 };
+    CHECK(platform_joy_read(0, &buttons, axis));
+    CHECK_EQ_INT(axis[1], 0x8000);
+    CHECK(SDL_SetJoystickVirtualHat(handle, 0, SDL_HAT_UP));
+    CHECK(platform_joy_read(0, &buttons, axis));
+    CHECK_EQ_INT(axis[1], 0);
+    SDL_CloseJoystick(handle);
+    const unsigned attached = platform_joy_generation();
+    SDL_DetachVirtualJoystick(wheel);
+    settle(attached);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -353,6 +384,7 @@ int main(void)
     test_the_chosen_device_is_used_and_auto_goes_back();
     test_the_feedback_test_leaves_the_forces_as_the_game_had_them();
     test_road_and_impacts_scale_their_own_effects();
+    test_a_wheels_resting_pedal_is_not_a_held_menu_direction();
     SDL_Quit();
     return TEST_REPORT();
 }
