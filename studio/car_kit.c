@@ -142,7 +142,8 @@ static int piece_extras(const char *piece, const ModInfo *info, FileSet *out, Ex
         if (name[0] != '\0' && fileset_find(out, rel) == NULL) ok = add_file(piece, name, out, rel, 0, err);
     }
     ok = ok && add_file(piece, CAR_PIECE_ENGINE_WAV, out, CAR_PIECE_ENGINE_WAV, 0, err) &&   /* port (piece 2): its own engine, at the kit's top */
-         add_file(piece, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err);
+         add_file(piece, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
+         add_file(piece, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);   /* and its gear click */
     const char *readme = car_kit_readme();
     return ok && fileset_add(out, car_kit_path(CAR_KIT_README), (const uint8_t *)readme, strlen(readme));
 }
@@ -241,7 +242,8 @@ static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *
     snprintf(prefix, sizeof prefix, "dash_masks/%s/", info->stem);
     ok = ok && add_tree(kit, car_kit_path(CAR_KIT_GEN_DASH_MASKS), out, prefix, err);
     ok = ok && add_file(kit, CAR_PIECE_ENGINE_WAV, out, CAR_PIECE_ENGINE_WAV, 0, err) &&
-         add_file(kit, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err);
+         add_file(kit, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
+         add_file(kit, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);
     return ok && add_tree(kit, car_kit_path(CAR_KIT_PHOTOS), out, "", err);
 }
 

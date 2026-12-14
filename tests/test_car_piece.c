@@ -212,6 +212,8 @@ static void test_engine_wavs(void)
         { NULL, "engine_off.wav", 0, 800, 0, 0, "engine_off.wav needs engine.wav" },
         { "engine.wav", NULL, 399, 0, 0, 0, "engine.wav: it is shorter" },
         { "engine.wav", "engine_off.wav", 800, 800, 0, 1, "engine_off.wav: not a RIFF/WAVE" },
+        { "shift.wav", NULL, 800, 0, 0, 0, NULL },   /* the gear click needs no engine */
+        { "shift.wav", NULL, 800, 0, 1, 0, "shift.wav: not a RIFF/WAVE" },
     };
     for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         FileSet set;

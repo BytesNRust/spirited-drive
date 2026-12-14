@@ -356,7 +356,7 @@ static void test_rules(void)
         CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", PICTURES[i]), MOD_FILE_OK);
         CHECK_EQ_INT(mod_file_rule(MOD_TYPE_TWEAK, "", PICTURES[i]), MOD_FILE_FOREIGN);
     }
-    static const char *const ENGINES[] = { "engine.wav", "engine_off.wav" };   /* port (piece 2): a car piece's own engine */
+    static const char *const ENGINES[] = { "engine.wav", "engine_off.wav", "shift.wav" };   /* port (piece 2): a car piece's own engine and gear click */
     for (size_t i = 0; i < sizeof ENGINES / sizeof ENGINES[0]; i++) {
         CHECK_EQ_INT(mod_file_kind(ENGINES[i]), MOD_KIND_WAV);
         CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", ENGINES[i]), MOD_FILE_OK);
@@ -453,6 +453,9 @@ static void test_rules_in_the_zip(void)
         ZbEntry engine[] = { car[0], car[1], car[2], car[3], car[4], raw("engine.wav", shortw, sizeof shortw) };
         CHECK_EQ_INT(check(engine, 6, &c), 0);
         CHECK(strstr(why, "PIECE.SOUND") != NULL && strstr(why, "engine.wav") != NULL);
+        engine[5] = raw("shift.wav", shortw, sizeof shortw);
+        CHECK_EQ_INT(check(engine, 6, &c), 0);
+        CHECK(strstr(why, "PIECE.SOUND") != NULL && strstr(why, "shift.wav") != NULL);
         free(card_png), free(topv_png), free(zzzz_png);
         ZbEntry foreign[] = { zb_text("mod.ini", CAR_CARD), raw("SIMDATA/CARFAMS/TESTCAR.CFM", cfm, cfm_n), raw("SIMDATA/CARFAMS/TESTCAR.PDN", pdn, pdn_n),
                               raw("SIMDATA/CARSPECS/TESTCAR.PBS", pbs, pbs_n), raw("SIMDATA/CARSPECS/CZR1.PBS", other, other_n) };

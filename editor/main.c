@@ -73,7 +73,7 @@ typedef struct {
     int set_count;
     const char *add_photo[8];   /* --add-photo FILE.png (up to 8): a showcase photo added to the open car before the first frame, as Add photo... does */
     int add_photo_count;
-    const char *engine_wav, *engine_off_wav;   /* --engine-wav, --engine-off-wav FILE.wav: the car's engine sounds, as Choose... does */
+    const char *sound_wav[APP_SOUNDS];   /* --engine-wav, --engine-off-wav, --shift-wav FILE.wav: the car's own sounds, as Choose... does */
     const char *light_pick;  /* --light TRACK:TIME:NODE (CY1:N:70): the Track light window's first track, time of day (A, B, C or N) and photo node, for a headless picture or flow */
     const char *light_compare;   /* --compare off|before|four: what the Track light window shows beside the photo (part D) */
     int light_hud;           /* --light-hud 0|1: the Track light photo with (1) or without (0) the game's HUD, -1 for none given */
@@ -117,7 +117,7 @@ static int usage(void)
                     "[--install] [--select N] [--edit] [--set KEY=VALUE] [--ask quit|new|open|opencar] [--shot OUT.png]\n"
                     "       [--export-car FOLDER [--into PARENT]] [--cd DIR] [--port-data DIR] [--workspace DIR] [--pick FOLDER] [--convert-psd] [--psd-root DIR] [--race-photo [--photo-view] [--night] [--track STEM] [--race-png OUT.png] [--race-off reflections,car_colours,soft_shadow,texture_filter] [--race-scale 1|2] [--race-view follow|cockpit] [--gauge-light 0..5]]\n"
                     "       [--mask NAME] [--paint N] [--view day|night] [--lights head,side,brake,reverse,police] [--night-light PERCENT] [--night-tint R,G,B] [--preview-tex NAME] [--changes] [--card-backdrop FILE.png] [--add-photo FILE.png]...\n"
-                    "       [--engine-wav FILE.wav] [--engine-off-wav FILE.wav]\n"
+                    "       [--engine-wav FILE.wav] [--engine-off-wav FILE.wav] [--shift-wav FILE.wav]\n"
                     "       [--test-drive [--race-off ...] [--race-scale 1|2] [--race-weather clear|fog|rain|storm]] [--wheels still|slow|fast] [--window WxH] [--reset-layout] [--light-dir DIR] [--art-dir DIR] [--ask light [--light TRACK:TIME:NODE] [--light-view 0..5] [--light-hud 0|1] [--compare off|before|four]] [--steps STEP,...]\n");
     return 0;
 }
@@ -183,8 +183,9 @@ static int parse_args(int argc, char **argv, Options *o)
         else if (strcmp(argv[i], "--orbit") == 0 && has_value) o->orbit = argv[++i];
         else if (strcmp(argv[i], "--big") == 0) o->big = 1;
         else if (strcmp(argv[i], "--render-scale") == 0 && has_value) o->render_scale = atoi(argv[++i]);
-        else if (strcmp(argv[i], "--engine-wav") == 0 && has_value) o->engine_wav = argv[++i];
-        else if (strcmp(argv[i], "--engine-off-wav") == 0 && has_value) o->engine_off_wav = argv[++i];
+        else if (strcmp(argv[i], "--engine-wav") == 0 && has_value) o->sound_wav[APP_SOUND_ENGINE] = argv[++i];
+        else if (strcmp(argv[i], "--engine-off-wav") == 0 && has_value) o->sound_wav[APP_SOUND_ENGINE_OFF] = argv[++i];
+        else if (strcmp(argv[i], "--shift-wav") == 0 && has_value) o->sound_wav[APP_SOUND_SHIFT] = argv[++i];
         else if (strcmp(argv[i], "--add-photo") == 0 && has_value && o->add_photo_count < 8) o->add_photo[o->add_photo_count++] = argv[++i];
         else if (strcmp(argv[i], "--card-backdrop") == 0 && has_value) o->card_backdrop = argv[++i];
         else if (strcmp(argv[i], "--shine") == 0 && has_value) o->shine = argv[++i];
@@ -490,8 +491,8 @@ static void take_dialog(App *a)
         app_add_photo(a, path);
         return;
     }
-    if (kind == APP_ACT_ENGINE_PICK || kind == APP_ACT_ENGINE_OFF_PICK) {   /* an engine sound: copied into the car's folder */
-        app_engine_add(a, path, kind == APP_ACT_ENGINE_OFF_PICK);
+    if (kind >= APP_ACT_ENGINE_PICK && kind <= APP_ACT_SHIFT_PICK) {   /* a sound of the car's own: copied into its folder */
+        app_engine_add(a, path, (int)(kind - APP_ACT_ENGINE_PICK));
         return;
     }
     if (kind == APP_ACT_SHOT_PICK) {   /* a catalogue picture's path */
@@ -780,10 +781,10 @@ static int run(App *a, const Options *o)
             return 0;   /* a run that did not go */
         }
     }
-    for (int off = 0; off < 2; ++off) {   /* the engine sounds, as Choose... does it: under load first */
-        const char *from = off ? o->engine_off_wav : o->engine_wav;
-        if (from == NULL || app_engine_add(a, from, off)) continue;
-        fprintf(stderr, "%s %s: %s\n", off ? "--engine-off-wav" : "--engine-wav", from, a->status);
+    for (int k = 0; k < APP_SOUNDS; ++k) {   /* the car's own sounds, as Choose... does it: under load first */
+        static const char *const OPTION[APP_SOUNDS] = { "--engine-wav", "--engine-off-wav", "--shift-wav" };
+        if (o->sound_wav[k] == NULL || app_engine_add(a, o->sound_wav[k], k)) continue;
+        fprintf(stderr, "%s %s: %s\n", OPTION[k], o->sound_wav[k], a->status);
         ui_close();
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);
@@ -878,7 +879,7 @@ static int run(App *a, const Options *o)
             if (!headless) file_dialog_start(win, a, "", APP_ACT_PHOTO_PICK);
         }
         if (a->engine_dialog) {   /* the Sound step's Choose... (a headless run has --engine-wav) */
-            const AppAction pick = a->engine_dialog == 2 ? APP_ACT_ENGINE_OFF_PICK : APP_ACT_ENGINE_PICK;
+            const AppAction pick = (AppAction)(APP_ACT_ENGINE_PICK + a->engine_dialog - 1);
             a->engine_dialog = 0;
             if (!headless) file_dialog_start(win, a, "", pick);
         }

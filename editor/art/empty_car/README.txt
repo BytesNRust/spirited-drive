@@ -16,4 +16,5 @@ This folder is a car for Spirited Drive: its sources. Edit them, then Build (Stu
   art-generated/dash_masks/  dash_mask.png (and dash_color.png), the same way
   photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)
   engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)
+  shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)
   build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.

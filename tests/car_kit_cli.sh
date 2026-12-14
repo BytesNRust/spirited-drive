@@ -29,7 +29,7 @@ mkdir -p "$p/car_masks/KITCAR" "$p/dash_masks/KITCAR" && cp "$p/card.png" "$p/ca
 
 python3 - "$p" <<'P'   # piece 2: its own engine loops, to see them go into the kit and back into the build
 import struct, sys, wave
-for name, hz in (("engine.wav", 250), ("engine_off.wav", 125)):
+for name, hz in (("engine.wav", 250), ("engine_off.wav", 125), ("shift.wav", 500)):
     w = wave.open(sys.argv[1] + "/" + name, "wb")
     w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050)
     w.writeframes(b"".join(struct.pack("<h", 8000 if i * hz * 2 // 22050 % 2 else -8000) for i in range(4410)))
@@ -43,7 +43,7 @@ for f in README.txt mod.ini card.png art-source/mesh/near.obj art-source/mesh/ne
          art-source/mesh/far.obj art-generated/model/far/mesh/mesh.polygons.tsv model/far/bank/bank.tsv specs/specs.tsv specs/pdn.tsv art-generated/car_masks/note.png art-generated/dash_masks/dash_mask.png; do
     [ -f "$k/$f" ] || fail "the kit has no $f"
 done
-for f in engine.wav engine_off.wav; do cmp -s "$p/$f" "$k/$f" || fail "the kit has not the piece's $f"; done
+for f in engine.wav engine_off.wav shift.wav; do cmp -s "$p/$f" "$k/$f" || fail "the kit has not the piece's $f"; done
 [ ! -e "$k/art-generated/car_masks/KITCAR" ] || fail "the kit's masks keep the stem level"
 [ ! -e "$k/car_masks" ] && [ ! -e "$k/dash_masks" ] || fail "the kit has masks at its top: they are generated, under art-generated/"
 [ ! -e "$k/model/near/mesh" ] && [ ! -e "$k/model/far/mesh" ] || fail "the kit has a mesh folder under model/: the OBJ is art-source/mesh/, the tables art-generated/model/"
@@ -66,7 +66,7 @@ for f in SIMDATA/CARSPECS/KITCAR.PBS SIMDATA/CARFAMS/KITCAR.PDN; do
     diff -r "$work/was-$(basename "$f")" "$work/now-$(basename "$f")" >/dev/null || fail "$f's record is not the piece's"
 done
 [ -f "$b/car_masks/KITCAR/note.png" ] && [ -f "$b/dash_masks/KITCAR/dash_mask.png" ] || fail "the build has no car_masks/KITCAR/note.png and dash_masks/KITCAR/dash_mask.png"
-for f in engine.wav engine_off.wav; do cmp -s "$p/$f" "$b/$f" || fail "the build has not the kit's $f"; done
+for f in engine.wav engine_off.wav shift.wav; do cmp -s "$p/$f" "$b/$f" || fail "the build has not the kit's $f"; done
 [ ! -e "$b/art-generated" ] && [ ! -e "$b/art-source" ] || fail "the build carries the kit's art folders"
 cmp -s "$p/card.png" "$b/card.png" && cmp -s "$p/mod.ini" "$b/mod.ini" || fail "the card is not copied as it is"
 ls "$k"/build/*.zip >/dev/null 2>&1 || fail "no zip in build/"

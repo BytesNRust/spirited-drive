@@ -36,8 +36,9 @@ const char *car_piece_sound_word_of_model(int model);
  * plays both). engine_wav.h says what they may be; sound_from stays, for the car's other sounds */
 #define CAR_PIECE_ENGINE_WAV "engine.wav"
 #define CAR_PIECE_ENGINE_OFF_WAV "engine_off.wav"
+#define CAR_PIECE_SHIFT_WAV "shift.wav"   /* piece 3: its gear change click, in place of the engine bank's (played once) */
 /* 1 when `rel` is one of those two, by its name in lower case as the game reads it */
-int car_piece_engine_wav(const char *rel);
+int car_piece_sound_wav(const char *rel);
 /* port (dep78): 1 when `key` (mod.ini's abs= or traction=) is "", "yes" or "no" */
 int car_piece_assist_key_ok(const char *key);
 /* port (dep78): whether the car has the assist at `offset` of its PBS (CAR_PIECE_PBS_ABS, _TRACTION): `key`'s yes or no when given, else
