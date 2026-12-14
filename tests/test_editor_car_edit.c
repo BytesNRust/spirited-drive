@@ -1,5 +1,6 @@
 /* The edits of a car's card (editor/car_edit.c): the model of the fields and colors, undo and redo, the problems by the game's rules, and Save, which writes only
  * the lines that changed. The fixture is our 911 kit card. */
+#include "app.h"
 #include "car_edit.h"
 #include "test.h"
 
@@ -418,6 +419,14 @@ static void check_photos(void)
     car_edit_free(e);
 }
 
+/* the file dialog main.c opens: a WAV one for each of the car's own sounds (Gear change's Choose... asked for a PNG) */
+static void test_sound_picks_ask_for_wav(void)
+{
+    for (int k = 0; k < APP_SOUNDS; ++k) CHECK(app_act_picks_sound((AppAction)(APP_ACT_ENGINE_PICK + k)));
+    CHECK(!app_act_picks_sound(APP_ACT_PHOTO_PICK));
+    CHECK(!app_act_picks_sound(APP_ACT_REPO_PICK));
+}
+
 int main(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -439,5 +448,6 @@ int main(void)
     check_photos();
     remove(path);
     rmdir(dir);
+    test_sound_picks_ask_for_wav();
     return TEST_REPORT();
 }

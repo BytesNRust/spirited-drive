@@ -400,8 +400,7 @@ static void file_dialog_start(SDL_Window *win, const App *a, const char *from, A
     g_dialog.open = 1;
     g_dialog.ready = 0;
     g_dialog.kind = kind;
-    const int wav = kind == APP_ACT_ENGINE_PICK || kind == APP_ACT_ENGINE_OFF_PICK;
-    SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, wav ? WAV_FILES : PNG_FILES, 1, where[0] != '\0' ? where : NULL, false);
+    SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, app_act_picks_sound(kind) ? WAV_FILES : PNG_FILES, 1, where[0] != '\0' ? where : NULL, false);
 }
 
 /* The picker of Import a model: an OBJ file, or the textures folder (`kind` says which), starting beside the path already chosen */
@@ -491,7 +490,7 @@ static void take_dialog(App *a)
         app_add_photo(a, path);
         return;
     }
-    if (kind >= APP_ACT_ENGINE_PICK && kind <= APP_ACT_SHIFT_PICK) {   /* a sound of the car's own: copied into its folder */
+    if (app_act_picks_sound(kind)) {   /* a sound of the car's own: copied into its folder */
         app_engine_add(a, path, (int)(kind - APP_ACT_ENGINE_PICK));
         return;
     }
