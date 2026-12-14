@@ -260,7 +260,7 @@ grep -q "^  sun 120 30 70$" "$work/light/track_light/AL1.txt" || fail "Save did 
 # the Save button; the file has the lines, a new window reads them again, the Remove button takes a line away and Save writes that too
 cp "$work/light/track_light/AL1.txt" "$work/ui_before.txt"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-at:azimuth_slider,0.25,ui-click:tab_brightness,ui-click:add_brightness,ui-click:brightness0_Right,ui-at:brightness0_bar,0.682,ui-at:brightness0_bar,0.864,ui-click:tab_tone,ui-click:add_tone,ui-click:tone0_Left,light-print,ui-click:save,light-print > "$work/ui" 2>&1 ||
+    --steps ui-at:azimuth_slider,0.25,ui-click:tab_brightness,ui-click:add_brightness,ui-click:brightness0_strip,ui-click:brightness0_Right,ui-at:brightness0_bar,0.682,ui-at:brightness0_bar,0.864,key:Escape,ui-click:tab_tone,ui-click:add_tone,ui-click:tone0_Left,light-print,ui-click:save,light-print > "$work/ui" 2>&1 ||
     fail "the clicked flow: $(tail -3 "$work/ui")"
 grep -q "^light: AL1 nodes 120 time B (unsaved) .*brightness 1 tones 1 " "$work/ui" || fail "the clicks did not make the lines: $(grep '^light:' "$work/ui")"
 [ "$(grep '^light:' "$work/ui" | tail -1 | grep -c unsaved)" = 0 ] || fail "the Save button left the unsaved mark: $(grep '^light:' "$work/ui")"
@@ -375,6 +375,13 @@ cmp -s "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt" && fail "t
 cp "$work/undo_before.txt" "$work/light_undo/track_light/AL1.txt"
 undo_flow "$edits,ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:14,key:Return,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,ui-click:save"
 cmp -s "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt" || fail "five Undos did not take back five changes: $(cat "$work/light_undo/track_light/AL1.txt")"
+# a Brightness line takes one row (the strip behind a button), and Add is above the lines, where a track with many of them does not push it out of the window
+mkdir -p "$work/light_rows1/track_light"
+{ printf '# tnfs track light 2\ntrack AL1\n\ntime B\n'; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "  brightness $n $n 50"; done; } > "$work/light_rows1/track_light/AL1.txt"
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_rows1" --ask light --window 1280x800 --frames 4 \
+    --steps ui-click:tab_brightness,ui-rect:add_brightness,ui-rect:brightness0_remove,ui-rect:brightness1_remove > "$work/brows" 2>&1 || fail "the Brightness rows: $(tail -3 "$work/brows")"
+awk '$1 == "ui" && $3 == "add_brightness" { add = $5 } $1 == "ui" && $3 == "brightness0_remove" { r0 = $5 } $1 == "ui" && $3 == "brightness1_remove" { r1 = $5 }
+     END { exit !(add && r0 && r1 && add < r0 && r1 - r0 > 0 && r1 - r0 <= 32) }' "$work/brows" || fail "Add is not above the lines, or a line takes more than a row: $(grep '^ui rect' "$work/brows")"
 left fx_e
 fixture fx_kind
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \

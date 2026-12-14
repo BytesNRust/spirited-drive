@@ -530,9 +530,11 @@ void copy_tint(const App *a, int kind, int index, ImVec2 top)
 
 // the "Copy to..." button of a row and its menu: the other times, each with a mark (nothing: the line would be added; "has it": the same line is there; "differs": the same key with another value), then
 // All others. The marks are worked out while the menu is open, in memory.
-void copy_menu(App *a, int kind, int index)
+void copy_menu(App *a, int kind, int index, const char *title = "Copy to...")
 {
-    if (ImGui::SmallButton("Copy to...")) ImGui::OpenPopup("##copyto");
+    char button[32];
+    snprintf(button, sizeof button, "%s###copybutton", title);
+    if (ImGui::SmallButton(button)) ImGui::OpenPopup("##copyto");
     ui_probe("copy");
     if (!ImGui::BeginPopup("##copyto")) return;
     LightTrackCopyPlan plan;
@@ -677,6 +679,22 @@ void lamp_rows(App *a)
 
 // ---- Retouches ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+// a line's strip on one button, its bar in a popup under it: the list's lines take one row each
+bool strip_button(unsigned *mask)
+{
+    char text[48];
+    if (!light_strip_text(*mask, text, sizeof text)) snprintf(text, sizeof text, "none");
+    char label[64];
+    snprintf(label, sizeof label, "%s###stripbutton", text);
+    if (ImGui::Button(label, ImVec2(52.0f, 0.0f))) ImGui::OpenPopup("##strippop");
+    ui_probe("strip");
+    ImGui::SetNextWindowSize(ImVec2(300.0f, 0.0f));
+    if (!ImGui::BeginPopup("##strippop")) return false;
+    const bool changed = light_strip_bar("##strip", mask);
+    ImGui::EndPopup();
+    return changed;
+}
+
 void brightness_rows(App *a)
 {
     LightTrack &f = file_of(a);
@@ -685,6 +703,14 @@ void brightness_rows(App *a)
     help_marker("Brightness: from node, to node, percent. The light of those nodes is multiplied by the percent (100 is as it is), over the strip of the row you pick: All, Left, Right, "
                 "Road, or points dragged on the bar (C is the centre point, then the ten points out to each side). Light is kept per point and blended, so the edges of one strip "
                 "are soft. A later line over the same nodes is applied after an earlier one.");
+    const bool add_bright = ImGui::Button("Add brightness");
+    ui_probe("add_brightness");
+    if (add_bright) {
+        const unsigned node = static_cast<unsigned>(a->light.node), last = last_node(a);
+        const LightTrackBrightness b = { node, node + 50 < last ? node + 50 : last, 100, LT_ALL_POINTS };
+        if (light_track_set_brightness(&f, time_of(a), -1, &b, why, sizeof why)) edited(a);
+        else refused(a, why);
+    }
     int remove = -1;
     for (int i = 0; i < count; ++i) {
         LightTrackBrightness b;
@@ -694,23 +720,24 @@ void brightness_rows(App *a)
         ImGui::PushID(i);
         const ImVec2 row_top = ImGui::GetCursorScreenPos();
         { char scope[24]; snprintf(scope, sizeof scope, "%s%d", "brightness", i); ui_probe_scope(scope); }
-        ImGui::SetNextItemWidth(70.0f);
+        ImGui::SetNextItemWidth(38.0f);
         changed = ImGui::InputInt("##from", &v[0], 0, 0) || changed;
+        ui_probe("from");
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(70.0f);
+        ImGui::SetNextItemWidth(38.0f);
         changed = ImGui::InputInt("##to", &v[1], 0, 0) || changed;
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(70.0f);
+        ImGui::SetNextItemWidth(32.0f);
         changed = ImGui::InputInt("##pct", &v[2], 0, 0) || changed;
         ImGui::SameLine();
-        if (ImGui::Button("Remove")) remove = i;
+        changed = strip_button(&b.mask) || changed;
+        ImGui::SameLine();
+        if (ImGui::SmallButton("x")) remove = i;
         ui_probe("remove");
         ImGui::SameLine();
-        copy_menu(a, LT_BRIGHTNESS, i);
-        changed = light_strip_bar("##strip", &b.mask) || changed;
+        copy_menu(a, LT_BRIGHTNESS, i, "Copy");
         ui_probe_scope("");
         copy_tint(a, LT_BRIGHTNESS, i, row_top);
-        ImGui::Separator();
         ImGui::PopID();
         if (changed) {
             if (b.mask == 0) {   // nothing picked: the strip stays the old one until a point is
@@ -723,14 +750,6 @@ void brightness_rows(App *a)
         }
     }
     if (remove >= 0) remove_line(a, LT_BRIGHTNESS, remove);
-    const bool add_bright = ImGui::Button("Add brightness");
-    ui_probe("add_brightness");
-    if (add_bright) {
-        const unsigned node = static_cast<unsigned>(a->light.node), last = last_node(a);
-        const LightTrackBrightness b = { node, node + 50 < last ? node + 50 : last, 100, LT_ALL_POINTS };
-        if (light_track_set_brightness(&f, time_of(a), -1, &b, why, sizeof why)) edited(a);
-        else refused(a, why);
-    }
 }
 
 void tone_rows(App *a)
