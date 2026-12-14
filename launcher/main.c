@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "capture.h"
+#include "game/sys/edition_file.h"
 #include "game/sys/mod_store.h"
 #include "game_find.h"
 #include "game_name.h"
@@ -96,9 +97,26 @@ static void game_program(const Options *o, const char *chosen, char *out, size_t
     if (!game_find(&finder, out, cap, NULL, 0)) out[0] = '\0';
 }
 
+/* port: the game plays the standard edition when the chosen one has no car or no track left (edition_active): the Play bar says so before Play.
+ * It reads the player folder, so only when the choice, the mods or the editions changed */
+static void notice_read(Manager *m)
+{
+    if (!m->notice_stale && strcmp(m->noticed, m->choice.edition) == 0) return;
+    m->notice_stale = 0;
+    SDL_strlcpy(m->noticed, m->choice.edition, sizeof m->noticed);
+    m->notice[0] = '\0';
+    Edition e;
+    char why[200];
+    if (m->noticed[0] == '\0' || !edition_load(m->noticed, &e, why, sizeof why) || edition_usable(&e, why, sizeof why)) return;
+    int cars = 0;
+    for (int i = 0; i < e.cars; i++) cars += edition_car_present(e.car[i]);
+    SDL_snprintf(m->notice, sizeof m->notice, "%s has no %s left: the game plays the standard edition.", e.name, cars == 0 ? "car" : "track");
+}
+
 /* the choice kept, without an edition that is gone */
 static void editions_read(Manager *m)
 {
+    m->notice_stale = 1;
     m->edition_count = play_editions(m->player_folder, m->editions, MANAGER_EDITIONS);
     for (int i = 0; i < m->edition_count; i++)
         if (strcmp(m->choice.edition, m->editions[i].id) == 0) return;
@@ -135,6 +153,7 @@ static void rows_read(Manager *m)
         m->cards[i] = m->rows[i].state == INSTALLED_OK ? manager_window_picture(path) : NULL;
     }
     m->rows_stale = 0;
+    m->notice_stale = 1;
     rows_status(m);
 }
 
@@ -357,6 +376,7 @@ int main(int argc, char **argv)
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         installed_step(&m, &job);
         catalogue_step(&m, &job);
+        notice_read(&m);
         if (!scripted) {
             manager_window_present();
             continue;
@@ -364,6 +384,7 @@ int main(int argc, char **argv)
         /* a click is three frames: the mouse there, the button down, the button up; then two frames for the page it opens */
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
+            if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
         }

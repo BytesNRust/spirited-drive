@@ -78,6 +78,7 @@ void play_bar(Manager *m)
         ImGui::SameLine();
         choose_game_button(m, "choose_game");
     }
+    if (m->choice.mode == PLAY_RESTOMOD && m->notice[0] != '\0') ImGui::TextWrapped("%s", m->notice);
     if (m->message[0] != '\0') ImGui::TextWrapped("%s", m->message);
     ImGui::Separator();
 }
