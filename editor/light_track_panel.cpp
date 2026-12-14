@@ -231,10 +231,10 @@ bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const f
         ImGui::TextDisabled("--");
         return false;
     }
-    if (which == 0) return optional_number("##value", &v.has_light, &v.light, "%g", table_fit_cell());
-    if (which == 1) return optional_number("##value", &v.has_lamps, &v.lamps, "%g", table_fit_cell());
+    if (which == 0) return optional_number("##value", &v.has_light, &v.light, light_track_cell_format(v.light), table_fit_cell());
+    if (which == 1) return optional_number("##value", &v.has_lamps, &v.lamps, light_track_cell_format(v.lamps), table_fit_cell());
     if (which == 2) return optional_number("##value", &v.has_reach, &v.reach, "%g", table_fit_cell());
-    if (which == 4) return optional_number("##value", &v.has_walls, &v.walls, "%g", table_fit_cell());
+    if (which == 4) return optional_number("##value", &v.has_walls, &v.walls, light_track_cell_format(v.walls), table_fit_cell());
     bool changed = false;
     float rgb[3] = { inherited[0], inherited[1], inherited[2] };
     if (v.has_colour) light_track_colour_rgb(v.colour, rgb);   // its own, whatever form the file wrote (RRGGBB or r/g/b, with a strength)

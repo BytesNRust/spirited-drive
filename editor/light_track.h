@@ -110,6 +110,8 @@ int light_track_get_sun(const LightTrack *f, int time, LightTrackSun *out);
 int light_track_get_look(const LightTrack *f, int time, int i, LightTrackLook *out);
 /* a look's colour text (RRGGBB or r/g/b, then :strength) as the factors on each channel the game applies; 0 when it is neither */
 int light_track_colour_rgb(const char *text, float rgb[3]);
+/* the format a tunnel table's cell shows a percent with (Light %, Lamps %, Walls %): whole numbers alone, else one decimal; the cells are narrow and the file keeps what it had */
+const char *light_track_cell_format(double value);
 int light_track_get_lamp(const LightTrack *f, int time, int i, LightTrackLamp *out);
 int light_track_get_brightness(const LightTrack *f, int time, int i, LightTrackBrightness *out);
 int light_track_get_paint(const LightTrack *f, int time, int i, LightTrackPaint *out);

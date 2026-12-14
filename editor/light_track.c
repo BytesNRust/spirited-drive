@@ -5,6 +5,7 @@
 #include "formats/light_points.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1187,4 +1188,9 @@ int light_track_set_paint(LightTrack *f, int time, const LightTrackPaint *v, int
     *f = *work;
     free(work);
     return 1;
+}
+
+const char *light_track_cell_format(double value)
+{
+    return fabs(value - floor(value + 0.5)) < 0.05 ? "%.0f" : "%.1f";
 }

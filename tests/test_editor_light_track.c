@@ -628,6 +628,17 @@ static void snow_maps(void)
     light_track_free(&f);
 }
 
+// the tunnel table's cells are narrow: a percent the Studio shows has one decimal at most, or the scaled files' 23.5294 is cut mid-number
+static void cell_numbers(void)
+{
+    static const struct { double v; const char *text; } T[] = { { 33.0065, "33" }, { 49.0196, "49" }, { 23.5294, "23.5" }, { 30.8824, "30.9" }, { 100, "100" }, { 1000, "1000" }, { 0, "0" } };
+    for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) {
+        char text[24];
+        snprintf(text, sizeof text, light_track_cell_format(T[i].v), T[i].v);
+        CHECK(strcmp(text, T[i].text) == 0);
+    }
+}
+
 int main(int argc, char **argv)
 {
     sun_auto();
@@ -645,6 +656,7 @@ int main(int argc, char **argv)
     long_comment();
     walls_word();
     snow_maps();
+    cell_numbers();
 #ifndef _WIN32
     if (argc > 1) folder(argv[1]);
 #else
