@@ -1,5 +1,6 @@
 /* port (live view): `tnfs --live` driven through its pipe as Studio drives it, on a CD track: the first frame is the headless screenshot's, the camera
  * moves to a node, the aim names the road there, and it leaves when asked. POSIX (fork and pipes); Windows' build only compiles the game. */
+#include "formats/tri.h"
 #include "live/live_frame.h"
 #include "live/live_shm.h"
 #include "live/live_wire.h"
@@ -31,12 +32,78 @@ static void command(uint8_t type, const int32_t *v, int n)
     CHECK(write(to_game, wire, 5 + (size_t)n * 4) == (ssize_t)(5 + n * 4));
 }
 
+static void command_data(uint8_t type, const uint8_t *data, size_t size)
+{
+    uint8_t head[5];
+    put32(head, (uint32_t)size + 1);
+    head[4] = type;
+    CHECK(write(to_game, head, 5) == 5);
+    for (size_t at = 0; at < size;) {
+        const ssize_t n = write(to_game, data + at, size - at);
+        CHECK(n > 0);
+        if (n <= 0) return;
+        at += (size_t)n;
+    }
+}
+
 /* the next reply line (the game's log goes to the same pipe: passed over); 0 at its end */
 static int reply(char *line, int cap)
 {
     while (fgets(line, cap, from_game) != NULL)
         if (strncmp(line, "live:", 5) == 0) return 1;
     return 0;
+}
+
+static uint8_t *read_all(const char *path, size_t *size)
+{
+    FILE *const f = fopen(path, "rb");
+    if (f == NULL) return NULL;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    rewind(f);
+    uint8_t *data = n > 0 ? malloc((size_t)n) : NULL;
+    if (data != NULL && fread(data, 1, (size_t)n, f) != (size_t)n) free(data), data = NULL;
+    fclose(f);
+    *size = (size_t)n;
+    return data;
+}
+
+/* the ground of the segments ahead of NODE raised: the right and left points next to the road */
+static void raise_ground(uint8_t *tri_bytes, size_t size)
+{
+    Tri tri;
+    CHECK_EQ_INT(tri_open(&tri, tri_bytes, size), TRI_OK);
+    for (uint32_t seg = NODE / 4 + 2; seg < NODE / 4 + 14 && seg < tri.segment_count; seg++)
+        for (int row = 0; row < 4; row++)
+            for (int side = 0; side < 2; side++) {
+                uint8_t *const y = tri_bytes + tri.terrain_offset + (size_t)seg * TRI_SEGMENT_SIZE + 0x18 + (size_t)row * 66 + 6 + (size_t)side * 30 + 6 + 2;
+                const int16_t raised = (int16_t)((int16_t)(y[0] | y[1] << 8) + 0x400);
+                y[0] = (uint8_t)raised, y[1] = (uint8_t)(raised >> 8);
+            }
+}
+
+/* the file with its last segment cut off (a different node count) */
+static uint8_t *shorter(const uint8_t *tri_bytes, size_t size, size_t *out_size)
+{
+    Tri tri;
+    TriParts parts;
+    if (tri_open(&tri, tri_bytes, size) != TRI_OK || tri_parts(&tri, &parts) != TRI_OK) return NULL;
+    parts.segment_count--;
+    const size_t cap = tri_write_size(&parts);
+    uint8_t *const out = malloc(cap);
+    if (out != NULL && tri_write(&parts, out, cap, out_size) != TRI_OK) return free(out), NULL;
+    return out;
+}
+
+/* one command and its frame, read into rgb */
+static void frame_of(uint8_t type, const int32_t *v, int n, const uint8_t *data, size_t size, const LiveShm *shm, uint32_t *seen, uint8_t *rgb, size_t cap, int *w, int *h)
+{
+    char line[512];
+    if (data != NULL) command_data(type, data, size);
+    else command(type, v, n);
+    CHECK(reply(line, sizeof line));
+    CHECK(strncmp(line, "live:frame ", 11) == 0);
+    CHECK_EQ_INT(live_frame_read(shm->data, seen, rgb, cap, w, h), 1);
 }
 
 static pid_t start(const char *game, const char *data, const char *user, const char *shm)
@@ -121,6 +188,54 @@ int main(int argc, char **argv)
     while (reply(line, sizeof line) && sscanf(line, "live:pick %d %d %d %d", &kind, &node, &column, &object) != 4) {}
     CHECK_EQ_INT(kind, 1);
     CHECK(node >= NODE - 10 && node <= NODE + 40);
+
+    /* rgb is node NODE's view from here on: A */
+    uint8_t *const other = malloc(cap);
+    const size_t bytes = (size_t)w * h * 3;
+    frame_of(LIVE_CHASE, (const int32_t[2]){ NODE, 0 }, 2, NULL, 0, &shm, &seen, other, cap, &w, &h);
+    CHECK_MEM(other, rgb, bytes);
+    /* a lane to the right of the middle */
+    frame_of(LIVE_CHASE, (const int32_t[2]){ NODE, 3 << 16 }, 2, NULL, 0, &shm, &seen, other, cap, &w, &h);
+    CHECK(memcmp(other, rgb, bytes) != 0);
+    /* a node before the start is the start */
+    uint8_t *const start_view = malloc(cap);
+    frame_of(LIVE_CHASE, (const int32_t[2]){ 0, 0 }, 2, NULL, 0, &shm, &seen, start_view, cap, &w, &h);
+    frame_of(LIVE_CHASE, (const int32_t[2]){ -5, 0 }, 2, NULL, 0, &shm, &seen, other, cap, &w, &h);
+    CHECK_MEM(other, start_view, bytes);
+    frame_of(LIVE_CHASE, (const int32_t[2]){ NODE, 0 }, 2, NULL, 0, &shm, &seen, other, cap, &w, &h);
+    CHECK_MEM(other, rgb, bytes);
+
+    /* a new track: the picture follows it, and the old one brings A back */
+    char tri_path[1024];
+    snprintf(tri_path, sizeof tri_path, "%s/SIMDATA/MISC/AL1.TRI", data);
+    size_t tri_size = 0;
+    uint8_t *const tri_bytes = read_all(tri_path, &tri_size), *const edited = read_all(tri_path, &tri_size);
+    CHECK(tri_bytes != NULL && edited != NULL);
+    if (tri_bytes != NULL && edited != NULL) {
+        raise_ground(edited, tri_size);
+        frame_of(LIVE_TRI, NULL, 0, edited, tri_size, &shm, &seen, other, cap, &w, &h);
+        CHECK(memcmp(other, rgb, bytes) != 0);
+        frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, &shm, &seen, other, cap, &w, &h);
+        CHECK(memcmp(other, rgb, bytes) != 0);
+        frame_of(LIVE_TRI, NULL, 0, tri_bytes, tri_size, &shm, &seen, other, cap, &w, &h);
+        frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, &shm, &seen, other, cap, &w, &h);
+        CHECK_MEM(other, rgb, bytes);
+        /* a track one segment shorter: no read past the old light */
+        size_t short_size = 0;
+        uint8_t *const cut = shorter(tri_bytes, tri_size, &short_size);
+        CHECK(cut != NULL);
+        if (cut != NULL) {
+            frame_of(LIVE_TRI, NULL, 0, cut, short_size, &shm, &seen, other, cap, &w, &h);
+            frame_of(LIVE_SETTLE, NULL, 0, NULL, 0, &shm, &seen, other, cap, &w, &h);
+            frame_of(LIVE_TRI, NULL, 0, tri_bytes, tri_size, &shm, &seen, other, cap, &w, &h);
+        }
+        free(cut);
+    }
+    /* what is no track is refused and the view goes on */
+    command_data(LIVE_TRI, (const uint8_t *)"not a track", 11);
+    CHECK(reply(line, sizeof line));
+    CHECK(strncmp(line, "live:error tri", 14) == 0);
+    free(tri_bytes), free(edited), free(other), free(start_view);
 
     command(LIVE_QUIT, NULL, 0);
     close(to_game);
