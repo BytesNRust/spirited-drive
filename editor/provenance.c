@@ -109,21 +109,29 @@ int provenance_car_bases(const char *stem, const char *from, ProvenanceBase *out
     return CAR_PIECE_FILES;
 }
 
+/* the bases of the road `from`/`stage` of the CD that the piece holds as its stage `as` */
+static int road_bases(const char *stem, const char *from, int stage, int as, ProvenanceBase *out)
+{
+    int count = 0;
+    char mine[16], theirs[16];
+    snprintf(mine, sizeof mine, "%.*s%d", TRACK_PIECE_STEM_MAX, stem, as);
+    track_kit_cd_root(from, stage, theirs, sizeof theirs);
+    for (int p = 0; p < TRACK_KIT_PART_COUNT; ++p) {
+        if (TRACK_KIT_PARTS[p].port) continue;   /* the port's own: they go in the zip */
+        snprintf(out[count].path, sizeof out[count].path, TRACK_KIT_PARTS[p].piece, mine);
+        snprintf(out[count].cd_path, sizeof out[count].cd_path, TRACK_KIT_PARTS[p].piece, theirs);
+        ++count;
+    }
+    return count;
+}
+
 int provenance_track_bases(const char *stem, const char *from, int stages, ProvenanceBase *out)
 {
     int count = 0;
     if (track_kit_is_circuit(from)) stages = 1;
-    for (int stage = 1; stage <= stages && stage <= TRACK_PIECE_SEGMENTS_MAX; ++stage) {
-        char mine[16], theirs[16];
-        snprintf(mine, sizeof mine, "%.*s%d", TRACK_PIECE_STEM_MAX, stem, stage);
-        track_kit_cd_root(from, stage, theirs, sizeof theirs);
-        for (int p = 0; p < TRACK_KIT_PART_COUNT; ++p) {
-            if (TRACK_KIT_PARTS[p].port) continue;   /* the port's own: they go in the zip */
-            snprintf(out[count].path, sizeof out[count].path, TRACK_KIT_PARTS[p].piece, mine);
-            snprintf(out[count].cd_path, sizeof out[count].cd_path, TRACK_KIT_PARTS[p].piece, theirs);
-            ++count;
-        }
-    }
+    for (int stage = 1; stage <= stages && stage <= TRACK_PIECE_SEGMENTS_MAX; ++stage) count += road_bases(stem, from, stage, stage, out + count);
+    const char *const rally = track_kit_rally_road(from);
+    if (rally != NULL) count += road_bases(stem, rally, TRACK_PIECE_RALLY_STAGE, TRACK_PIECE_RALLY_STAGE, out + count);
     return count;
 }
 

@@ -8,13 +8,15 @@ void track_fam_name(const TrackFamInputs *in, int32_t number, char *out, size_t 
     /* port: with both variants on, the rally's "r" is the art the race runs on (the geometry is the mirror's,
      * read from 004fbad8); the exe never reaches its "r" branch, so it stays behind the flag. */
     const int rally_first = in->port_both_variants != 0 && in->variant_m != 0 && in->variant_r != 0;
+    /* port (studio P7): an added circuit's rally road has a number only by its stem */
+    const int own_rally_tri = track_traits_of(in->track, 0).own_rally_tri || (track_traits_race_added(in->stem) && track_traits_of_stem(in->stem).own_rally_tri);
     if (in->time_of_day != 1)
         snprintf(out, size, "%s/%s_T%.2d.fam", in->dir, in->stem, (int)number);
-    else if (in->variant_r != 0 && !track_traits_of(in->track, 0).own_rally_tri && (rally_first || in->variant_m == 0))
+    else if (in->variant_r != 0 && !own_rally_tri && (rally_first || in->variant_m == 0))
         snprintf(out, size, "%s/%s_R%.2d.fam", in->dir, in->stem, (int)number);
     else if (in->variant_m != 0)
         snprintf(out, size, "%s/%s_M%.2d.fam", in->dir, in->stem, (int)number);
-    else if (in->variant_r != 0 && !track_traits_of(in->track, 0).own_rally_tri)
+    else if (in->variant_r != 0 && !own_rally_tri)
         snprintf(out, size, "%s/%s_R%.2d.fam", in->dir, in->stem, (int)number);
     else
         snprintf(out, size, "%s/%s_%.3d.fam", in->dir_midday, in->stem, (int)number);

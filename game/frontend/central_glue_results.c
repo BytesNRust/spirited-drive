@@ -6,6 +6,7 @@
 #include "game/sys/text.h"
 #include "game/frontend/usage_race.h"
 #include "game/race/car_registry.h"
+#include "game/race/track_traits.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_usage.h"
 #include "game/sys/track_registry.h"
@@ -148,6 +149,12 @@ void cg_drive(void *ctx, int32_t argc, char *const *argv)
      * (variant_rule.h) */
     const char *const stem = rally_track_stem(name, cg_g.variant_m, cg_g.variant_r, cg_g.variant_m != 0 && cg_g.variant_r != 0);
     if (stem != name) memcpy(name, stem, 4);
+    const TrackPiece *const piece = track_registry_is_added(cg_g.track) ? track_registry_piece(cg_g.track) : NULL;
+    if (piece != NULL && piece->spec.rally_road) {   /* port (studio P7): an added circuit's rally races its second road, as Rusty Springs' */
+        rally_piece_root(name, 1, cg_g.variant_m, cg_g.variant_r, cg_g.variant_m != 0 && cg_g.variant_r != 0);
+        const TrackPieceFields fields = track_piece_fields(&piece->spec);
+        track_traits_race_set(name, cg_g.track, &fields);
+    }
     port_log("race: gearbox %s, anti-lock %s, traction %s, speeds in %s\n", cg_image_short(0x97) == 0 ? "automatic" : "manual", cg_image_short(0x99) == 0 ? "on" : "off", cg_image_short(0x8f) == 0 ? "on" : "off", resource_kmh() ? "km/h" : "mph");   /* what the race takes of the saved setup (the Studio's test drive says so in its log) */
     const TrackViewerMenus menus = { cg_image_short(0x97) == 0, cg_image_short(0x99) == 0, cg_image_short(0x8f) == 0, cg_g.laps,
                                      race_head_to_head_model((int16_t)cg_g.opponent), cg_image_short(0x73), cg_image_short(0x75), cg_image_short(0x79),

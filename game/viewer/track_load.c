@@ -185,7 +185,8 @@ int track_viewer_load(Track *t, const char *data_root, const char *name, const T
         platform_free_file(mirror);
         platform_free_file(day);
     }
-    if (look->variant_r && (look->track != LUNAR_TRACK_RUSTY || moon)) {
+    const int own_rally_road = track_traits_race_added(name) && track_traits_of_stem(name).own_rally_tri;   /* port (studio P7): a clone's, as TR5 */
+    if (look->variant_r && ((look->track != LUNAR_TRACK_RUSTY && !own_rally_road) || moon)) {
         /* port: the rally art's far road its near one (fam_mirror.h); the moon's without the start's gantry */
         const int far = fam_rally_far(t->fam_file, fam_size);
         if (moon)

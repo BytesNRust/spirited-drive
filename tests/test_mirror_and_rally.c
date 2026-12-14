@@ -5,6 +5,7 @@
  * records and the track select's entries still follow the original. */
 #include "game/frontend/variant_rule.h"
 #include "game/race/track_fam.h"
+#include "game/race/track_traits.h"
 #include "game/sys/port_extras.h"
 #include "test.h"
 
@@ -84,6 +85,35 @@ static void fam_track_three_has_no_rally_art(void)
     CHECK(strstr(name, "_001.fam") != NULL);
 }
 
+/* port (studio P7): an added circuit's rally road (its stage 2) holds no "r" art either, as TR5: the race's root reads the day art */
+static void fam_an_added_rally_road_has_no_rally_art(void)
+{
+    const TrackPieceFields ring = { .kind = TRACK_KIND_CIRCUIT, .looks_like = "TR1" };
+    TrackFamInputs in = { .time_of_day = 1, .variant_r = 1, .track = -1, .stem = "turini2", .dir = "n", .dir_midday = "e" };
+    char name[TRACK_FAM_NAME];
+    track_traits_race_set("turini2", TRACK_PICK_ADDED_FIRST, &ring);
+    track_fam_name(&in, 1, name, sizeof name);
+    CHECK(strstr(name, "turini2_001.fam") != NULL);
+    track_traits_race_set("turini1", TRACK_PICK_ADDED_FIRST, &ring);   /* its own road keeps looking for the rally's art */
+    in.stem = "turini1";
+    track_fam_name(&in, 1, name, sizeof name);
+    CHECK(strstr(name, "turini1_R01.fam") != NULL);
+    track_traits_race_set(NULL, 0, NULL);
+}
+
+/* port (studio P7): the root an added track's rally races: stage 2's when the piece has a rally road */
+static void a_clone_with_a_rally_road_races_it(void)
+{
+    static const struct { int has_road, m, r, combine; const char *want; } CASES[] = {
+        { 1, 0, 1, 0, "TURINI2" }, { 1, 1, 1, 1, "TURINI2" }, { 1, 1, 1, 0, "TURINI1" }, { 1, 0, 0, 0, "TURINI1" },
+        { 0, 0, 1, 0, "TURINI1" } };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        char root[] = "TURINI1";
+        rally_piece_root(root, CASES[i].has_road, CASES[i].m, CASES[i].r, CASES[i].combine);
+        CHECK(strcmp(root, CASES[i].want) == 0);
+    }
+}
+
 /* ----- central_draw.c / central_glue.c: the thumbnail and the TR1 -> TR5 remap ----- */
 
 /* Which of the two variants' thumbnail banks the track art takes: the exe gives "m" 10 and "r" 19, and 10 when
@@ -122,5 +152,7 @@ int main(void)
     /* ----- central_draw.c / central_glue.c ----- */
     thumbnail_base_prefers_rally_when_combined();
     rally_on_tr1_runs_tr5();
+    fam_an_added_rally_road_has_no_rally_art();
+    a_clone_with_a_rally_road_races_it();
     return TEST_REPORT();
 }

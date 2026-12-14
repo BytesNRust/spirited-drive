@@ -73,7 +73,8 @@ static int read_piece(const char *dir, ModInfo *card, TrackPiece *out, char *why
     FileSet set;
     fileset_init(&set);
     if (track_piece_stem_ok(card->stem)) {
-        for (int stage = 1; stage <= spec.segments; stage++) {
+        const int stages = spec.kind == TRACK_KIND_CIRCUIT ? TRACK_PIECE_RALLY_STAGE : spec.segments;   /* a circuit's rally road, if it has one */
+        for (int stage = 1; stage <= stages; stage++) {
             char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH];
             track_piece_paths(card->stem, stage, paths);
             for (int i = 0; i < TRACK_PIECE_FILES; i++) take_file(&set, dir, paths[i]);

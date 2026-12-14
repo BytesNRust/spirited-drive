@@ -1,4 +1,5 @@
 /* port: see track_traits.h. */
+#include "formats/track_kit_paths.h"
 #include "game/race/track_traits.h"
 
 #include "game/race/race_sim.h"
@@ -130,6 +131,13 @@ void track_traits_race_set(const char *stem, int pick, const TrackPieceFields *f
     if (fields->looks_like[0] != '\0' && i > 0)
         snprintf(race_added.look, sizeof race_added.look, fields->kind == TRACK_KIND_CIRCUIT ? "%s" : "%s%c", fields->looks_like, race_added.stem[i - 1]);
     race_added.pick = pick, race_added.traits = track_traits_piece(fields, root_stage(race_added.stem));
+    if (fields->kind == TRACK_KIND_CIRCUIT && root_stage(race_added.stem) == TRACK_PIECE_RALLY_STAGE - 1) {
+        /* port (studio P7): the circuit's rally road, as Rusty Springs' TR5: a road of its own, and the CD's dust unless the card says no */
+        race_added.traits.own_rally_tri = 1;
+        if (fields->keys.rally_dust == TRACK_KEY_UNSET) race_added.traits.rally_dust = 1;
+        const char *const cd = track_kit_rally_road(fields->looks_like);   /* and its look is that road's */
+        if (cd != NULL) snprintf(race_added.look, sizeof race_added.look, "%s", cd);
+    }
 }
 
 TrackPieceFields track_piece_fields(const TrackPieceSpec *spec)

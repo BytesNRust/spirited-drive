@@ -50,5 +50,16 @@ timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/my-ring" --user "$wor
 [ -s "$work/a.ppm" ] || fail "no frame from the built track"
 grep -q "track piece: my-ring is track" "$work/user/logs/spirited-drive.log" || fail "the log does not say my-ring is a track piece"
 
+# the built TR1's rally, from the menus' race with the player's Rally switch on, races its second road (TR5's)
+mkdir -p "$work/mods/rally" "$work/user-rally" "$work/pref" && printf 'profile=restomod\nvariant_rally=1\n' > "$work/user-rally/port.cfg"
+( cd "$work/mods/rally" && unzip -q "$work/TR1/build/my-ring.zip" ) || fail "TR1: the zip does not unpack"
+TNFS_PREF_DIR="$work/pref" TNFS_VERBOSE=1 TNFS_TRACE_FAM=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT="0:WAIT:mark:race_keys:90,0:WAIT:mark:never:1" \
+    timeout -k 5 180 "$tnfs" --data "$orig" --mods "$work/mods/rally" --user "$work/user-rally" --drive my-ring >"$work/out" 2>"$work/err"
+rc=$?
+[ "$rc" -eq 3 ] || fail "TR1: the rally drive ended $rc, not at the script's end: $(tail -3 "$work/err")"
+grep -qi 'fam .*/MYRING2_001.FAM' "$work/user-rally/logs/spirited-drive.log" || fail "TR1: the rally did not read the second road's art: $(grep 'fam ' "$work/user-rally/logs/spirited-drive.log" | head -3)"
+
+grep -q 'rally art, ' "$work/user-rally/logs/spirited-drive.log" && fail "TR1: the second road is the rally's own: its far road is as the CD has it"
+
 [ "$failures" -eq 0 ] && echo "track_kit_circuit_cd: ok"
 exit $((failures != 0))

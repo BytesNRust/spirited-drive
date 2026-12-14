@@ -282,6 +282,18 @@ static void check_ring(const SetFile *f, const char *path, Report *r)
         report_add(r, "PIECE.RING", tri.circuit_segments, "%s: not a closed circuit of 2^n segments (%u segments, ring of %u)", path, n, (unsigned)tri.circuit_segments);
 }
 
+/* port (studio P7): a circuit whose files hold a second stage's TRI carries a rally road */
+static uint8_t has_rally_road(const TrackPieceSpec *spec, const char *stem, const FileSet *files)
+{
+    char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH];
+    if (spec->kind != TRACK_KIND_CIRCUIT) return 0;
+    track_piece_paths(stem, TRACK_PIECE_RALLY_STAGE, paths);
+    return find_any_case(files, paths[0]) != NULL;
+}
+
+/* the roads of the piece's files: its stages, or a circuit's one and its rally road */
+static int stages_with(const TrackPieceSpec *spec, int rally_road) { return rally_road ? TRACK_PIECE_RALLY_STAGE : spec->segments; }
+
 /* port (P12): a stage whose card moves its start or its finish must still have road between them */
 static void check_lines(const SetFile *f, const char *path, const TrackPieceKeys *keys, Report *r)
 {
@@ -306,14 +318,15 @@ int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec 
         return 0;   /* no files to look for */
     }
     if (report_fatal_count(r) != fatal_before) return 0;   /* a card that is not good has no stages to look in */
-    for (int stage = 1; stage <= spec->segments; stage++) {
+    spec->rally_road = has_rally_road(spec, card->stem, files);
+    for (int stage = 1; stage <= stages_with(spec, spec->rally_road); stage++) {
         char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH];
         track_piece_paths(card->stem, stage, paths);
         for (int i = 0; i < TRACK_PIECE_FILES; i++) {
             const SetFile *f = find_any_case(files, paths[i]);
             if (f == NULL) report_add(r, "PIECE.FILE_MISSING", 0, "%s is not in the piece", paths[i]);
             else validate_file(f->data, f->size, paths[i], r);
-            if (f != NULL && i == 0 && spec->kind == TRACK_KIND_CIRCUIT) check_ring(f, paths[0], r);
+            if (f != NULL && i == 0 && spec->kind == TRACK_KIND_CIRCUIT) check_ring(f, paths[i], r);
             if (f != NULL && i == 0 && (spec->keys.start != 0 || spec->keys.run_off != 0)) check_lines(f, paths[0], &spec->keys, r);
         }
     }
@@ -322,7 +335,7 @@ int track_piece_check(const ModInfo *card, const FileSet *files, TrackPieceSpec 
 
 int track_piece_stream(const TrackPieceSpec *spec, const char *stem, const FileSet *files, TrackPieceFeed *feed, void *ctx)
 {
-    for (int stage = 1; stage <= spec->segments; stage++) {
+    for (int stage = 1; stage <= stages_with(spec, has_rally_road(spec, stem, files)); stage++) {
         char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH];
         track_piece_paths(stem, stage, paths);
         const SetFile *f = find_any_case(files, paths[0]);
