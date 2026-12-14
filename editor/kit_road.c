@@ -5,6 +5,7 @@
 #include "studio/track_kit.h"
 
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,42 +73,86 @@ void kit_road_remember(KitRoadHistory *h, KitRoadStep step)
     h->at = h->count;
 }
 
-/* the TRI `tri` with the field set, as the text of the field's table: what the step writes */
-static uint8_t *edited_table(uint8_t *tri, size_t size, KitRoadField field, int first, int last, int value, size_t *len, ExchangeError *err)
+enum { ROWS_AT = 0x18, ROW_SIZE = 66, POINT_SIZE = 6, POINT_HEIGHT = 2 };   /* formats/tri.h, TriSegment: a row a node, 11 points of x, y, z */
+
+/* the file offset of the node's row */
+static size_t row_at(const Tri *tri, int node)
+{
+    return tri->terrain_offset + (size_t)(node / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROWS_AT + (size_t)(node % TRI_NODES_PER_SEGMENT) * ROW_SIZE;
+}
+
+static int get16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
+
+void kit_road_profile(const Tri *tri, int node, KitRoadPoint out[KIT_ROAD_POINTS])
+{
+    const uint8_t *row = tri->data + row_at(tri, node);
+    double x = 0, z = 0, height = get16(row + POINT_HEIGHT) * KIT_ROAD_HEIGHT_UNIT;
+    out[0] = (KitRoadPoint){ 0, height };
+    for (int point = 1; point < KIT_ROAD_POINTS; ++point) {   /* each is stored from the one before, the first of a side from the middle */
+        if (point == 6) x = 0, z = 0, height = out[0].height;
+        const uint8_t *p = row + point * POINT_SIZE;
+        x += get16(p), z += get16(p + 4), height += get16(p + POINT_HEIGHT) * KIT_ROAD_HEIGHT_UNIT;
+        out[point] = (KitRoadPoint){ (point < 6 ? 1 : -1) * hypot(x, z) * KIT_ROAD_HEIGHT_UNIT, height };
+    }
+}
+
+/* one edit of the road: a field set, or (field < 0) a terrain point raised */
+typedef struct {
+    int field, point, value;
+} Change;
+
+static const char *changed_table(const Change *c) { return TABLE[c->field < 0 ? SEGMENTS : FIELD[c->field].table]; }
+
+static int add16(uint8_t *p, int add)
+{
+    const int v = get16(p) + add;
+    if (v < INT16_MIN || v > INT16_MAX) return 0;
+    p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8);
+    return 1;
+}
+
+static int change_node(uint8_t *tri, const Tri *t, int node, const Change *c)
+{
+    if (c->field >= 0) {
+        uint8_t *byte = &tri[field_at(t, node, (KitRoadField)c->field)];
+        *byte = (uint8_t)((*byte & ~(mask((KitRoadField)c->field) << FIELD[c->field].shift)) | c->value << FIELD[c->field].shift);
+        return 1;
+    }
+    uint8_t *height = tri + row_at(t, node) + c->point * POINT_SIZE + POINT_HEIGHT;
+    if (!add16(height, c->value)) return 0;
+    return c->point % 5 == 0 || add16(height + POINT_SIZE, -c->value);   /* the next one out is stored from this one: it stays where it was */
+}
+
+/* the TRI `tri` with the change made, as the text of the changed table: what the step writes */
+static uint8_t *edited_table(uint8_t *tri, size_t size, const Change *c, int first, int last, size_t *len, ExchangeError *err)
 {
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK || (uint32_t)last >= t.node_count) { exchange_fail(err, "the road has no nodes %d to %d", first, last); return NULL; }
-    for (int i = first; i <= last; ++i) {
-        uint8_t *byte = &tri[field_at(&t, i, field)];
-        *byte = (uint8_t)((*byte & ~(mask(field) << FIELD[field].shift)) | value << FIELD[field].shift);
-    }
+    for (int i = first; i <= last; ++i)
+        if (!change_node(tri, &t, i, c)) { exchange_fail(err, "node %d's terrain cannot reach that height", i); return NULL; }
     FileSet tables;
     fileset_init(&tables);
     uint8_t *made = NULL;
     if (tri_export(tri, size, &tables, err)) {
-        const SetFile *table = fileset_find(&tables, TABLE[FIELD[field].table]);
+        const SetFile *table = fileset_find(&tables, changed_table(c));
         if (table != NULL && (made = malloc(table->size)) != NULL) memcpy(made, table->data, *len = table->size);
-        else exchange_fail(err, "cannot make %s", TABLE[FIELD[field].table]);
+        else exchange_fail(err, "cannot make %s", changed_table(c));
     }
     fileset_free(&tables);
     return made;
 }
 
-int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap)
+static int apply(const char *kit, int stage, const Change *c, int first, int last, KitRoadHistory *history, char *why, size_t cap)
 {
     ExchangeError err = { { 0 } };
     char rel[64], path[PATH_MAX];
-    if (field < 0 || field >= KIT_ROAD_FIELDS || first < 0 || last < first || value < 0 || value > kit_road_max(field)) {
-        snprintf(why, cap, "nothing of the road is %d at nodes %d to %d", value, first, last);
-        return 0;
-    }
-    snprintf(rel, sizeof rel, "stage%d/road/%s", stage, TABLE[FIELD[field].table]);
+    snprintf(rel, sizeof rel, "stage%d/road/%s", stage, changed_table(c));
     if (!fsio_find_ci(kit, rel, path, sizeof path)) { snprintf(why, cap, "the project has no %s", rel); return 0; }
     KitRoadStep step = { 0 };
     uint8_t *tri = NULL;
     size_t size = 0;
     if ((step.before = fsio_read_file(path, &step.before_size, &err)) != NULL && track_kit_road(kit, stage, &tri, &size, &err))
-        step.after = edited_table(tri, size, field, first, last, value, &step.after_size, &err);
+        step.after = edited_table(tri, size, c, first, last, &step.after_size, &err);
     free(tri);
     if (step.after != NULL && step.after_size == step.before_size && memcmp(step.after, step.before, step.after_size) == 0) {
         step_free(&step);
@@ -120,6 +165,26 @@ int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int 
     }
     kit_road_remember(history, step);
     return 1;
+}
+
+int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap)
+{
+    if (field < 0 || field >= KIT_ROAD_FIELDS || first < 0 || last < first || value < 0 || value > kit_road_max(field)) {
+        snprintf(why, cap, "nothing of the road is %d at nodes %d to %d", value, first, last);
+        return 0;
+    }
+    const Change change = { (int)field, 0, value };
+    return apply(kit, stage, &change, first, last, history, why, cap);
+}
+
+int kit_road_raise(const char *kit, int stage, int point, int first, int last, int steps, KitRoadHistory *history, char *why, size_t cap)
+{
+    if (point < 1 || point >= KIT_ROAD_POINTS || first < 0 || last < first || steps < INT16_MIN || steps > INT16_MAX) {
+        snprintf(why, cap, "nothing of the terrain is point %d by %d at nodes %d to %d", point, steps, first, last);
+        return 0;
+    }
+    const Change change = { -1, point, steps };
+    return apply(kit, stage, &change, first, last, history, why, cap);
 }
 
 int kit_road_can(const KitRoadHistory *history, int redo)

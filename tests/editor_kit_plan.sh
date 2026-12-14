@@ -21,7 +21,7 @@ mkdir -p "$work/ws/tracks"
 cp -R "$kit" "$work/unit-kit"
 "$unit" "$work/unit-kit" "$data" || fail "kit_plan against the CD's TRI"
 
-run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 ${2:-} --steps "$1" >"$work/log" 2>&1; }
 run "patience:5,ui-rect:kit_plan,kit-plan,ui-click:kit_plan_stage2,patience:5,kit-plan" || fail "the plan view: $(tail -5 "$work/log")"
 grep -q "^kit plan: stage 1 nodes [1-9][0-9]* " "$work/log" || fail "no plan of stage 1: $(grep -i plan "$work/log")"
 grep -q "^kit plan: stage 2 nodes [1-9][0-9]* " "$work/log" || fail "the radio did not show stage 2: $(grep -i plan "$work/log")"
@@ -52,6 +52,14 @@ grep -q '^kit road: from 42 to 45 .*speed 99 .*changed 19$' "$work/log" || fail 
 run "patience:5,ui-at:kit_road_from,0.2,ui-text:60,key:Return,ui-click:kit_road_to,ui-text:63,key:Return,ui-click:kit_road_textures,patience:5,ui-click:kit_road_texture_right2,ui-text:2b,key:Return,patience:5,kit-road" ||
     fail "setting a strip's picture: $(tail -5 "$work/log")"
 grep -q '^kit road: from 60 to 63 .*textures [0-9]*[ABC] 2B ' "$work/log" || fail "the typed picture did not reach the strip: $(grep -i 'kit road' "$work/log")"
+
+# the terrain's cross section: a point picked in it, raised for the stretch, Undo
+run "patience:5,ui-at:kit_road_from,0.2,ui-text:80,key:Return,ui-click:kit_road_to,ui-text:83,key:Return,ui-click:kit_road_terrain,patience:5,ui-click:kit_terrain_right3,patience:5,kit-road,ui-click:kit_road_raise,ui-text:2,key:Return,patience:5,kit-road,undo,patience:5,kit-road" "--window 1280x800" ||
+    fail "raising a terrain point: $(tail -5 "$work/log")"
+heights=$(sed -n 's/^kit road: .* terrain right 3 \([-0-9.]*\) .*/\1/p' "$work/log" | tr '\n' ' ')
+echo "$heights" | awk '{ exit !(NF == 3 && $2 - $1 > 1.99 && $2 - $1 < 2.01 && $3 == $1) }' || fail "the point did not go up 2 m and back: '$heights' $(grep -i 'road' "$work/log")"
+marked=$(sed -n 's/^kit road: .* changed \([0-9]*\)$/\1/p' "$work/log" | tr '\n' ' ')
+echo "$marked" | awk '{ exit !(NF == 3 && $2 == $1 + 4 && $3 == $1) }' || fail "the raised stretch is not marked: '$marked'"
 
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

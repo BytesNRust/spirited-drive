@@ -51,6 +51,19 @@ int kit_road_texture_value(const char *name);                        /* -1 when 
 
 /* Sets `field` of nodes first..last of stage `stage` to `value` (0..kit_road_max). 1 done (a value they all have already makes no step), 0 with `why`. */
 int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap);
+/* The terrain's row at a node: the road's middle and 5 points to each side, the game's own order (0 middle, 1..5 right, 6..10 left, outward). Metres:
+ * `side` from the middle (left negative), `height` over the node. */
+enum { KIT_ROAD_POINTS = 11 };
+#define KIT_ROAD_HEIGHT_UNIT (1.0 / 128.0)   /* metres in one step of a row's height */
+
+typedef struct {
+    double side, height;
+} KitRoadPoint;
+
+void kit_road_profile(const Tri *tri, int node, KitRoadPoint out[KIT_ROAD_POINTS]);
+/* Raises (negative: lowers) point 1..10 of the rows of nodes first..last by `steps` of KIT_ROAD_HEIGHT_UNIT; the other points stay. 1 done, 0 with `why`. */
+int kit_road_raise(const char *kit, int stage, int point, int first, int last, int steps, KitRoadHistory *history, char *why, size_t cap);
+
 int kit_road_can(const KitRoadHistory *history, int redo);
 /* Takes the last edit back (redo: makes it again). 0 with `why` when there is none, or the table was changed outside since. */
 int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap);

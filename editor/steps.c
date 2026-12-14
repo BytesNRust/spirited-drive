@@ -384,7 +384,10 @@ static int at_once(App *a, const char *name, const double *arg)
         if (p == NULL || p->nodes == 0) return fprintf(stdout, "kit road: none\n"), 1;
         int changed = 0;
         for (int i = 0; i < p->nodes; ++i) changed += p->changed[i];
-        fprintf(stdout, "kit road: from %d to %d left-wall %.3f right-wall %.3f left-shoulder %.3f right-shoulder %.3f lanes %d %d kind %d %d ground %d %d property %d fence %d %d %d %d speed %d %d %d textures", a->kit_from, a->kit_to,
+        fprintf(stdout, "kit road: from %d to %d", a->kit_from, a->kit_to);
+        if (a->kit_point > 0)
+            fprintf(stdout, " terrain %s %d %.3f", a->kit_point <= 5 ? "right" : "left", (a->kit_point - 1) % 5 + 1, p->profile[a->kit_from][a->kit_point].height);
+        fprintf(stdout, " left-wall %.3f right-wall %.3f left-shoulder %.3f right-shoulder %.3f lanes %d %d kind %d %d ground %d %d property %d fence %d %d %d %d speed %d %d %d textures",
                        p->field[KIT_ROAD_LEFT_WALL][a->kit_from] * KIT_ROAD_UNIT, p->field[KIT_ROAD_RIGHT_WALL][a->kit_from] * KIT_ROAD_UNIT,
                        p->field[KIT_ROAD_LEFT_SHOULDER][a->kit_from] * KIT_ROAD_UNIT, p->field[KIT_ROAD_RIGHT_SHOULDER][a->kit_from] * KIT_ROAD_UNIT, p->field[KIT_ROAD_LEFT_LANES][a->kit_from],
                        p->field[KIT_ROAD_RIGHT_LANES][a->kit_from], p->field[KIT_ROAD_LEFT_WALL_KIND][a->kit_from], p->field[KIT_ROAD_RIGHT_WALL_KIND][a->kit_from],
