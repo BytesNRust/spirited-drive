@@ -259,6 +259,34 @@ static int build_part(const char *kit, const TrackKitPart *part, const char *ste
     return ok;
 }
 
+/* the list's cuts and inserts (formats/road_reshape.h) made on the built road; the light and places files built beside it, keyed by node, follow */
+static int splice_road(SetFile *road, const RoadReshapeList *list, const char *root, FileSet *out, ExchangeError *err)
+{
+    if (list->splice_count == 0) return 1;
+    uint8_t *made = NULL;
+    size_t made_size = 0;
+    if (!road_reshape_splice(road->data, road->size, list, &made, &made_size, err)) return 0;
+    free(road->data);
+    road->data = made;
+    road->size = made_size;
+    for (int part = 0; part < TRACK_KIT_PART_COUNT; ++part) {
+        if (!TRACK_KIT_PARTS[part].port || TRACK_KIT_PARTS[part].tree) continue;
+        char rel[PATH_MAX];
+        snprintf(rel, sizeof rel, TRACK_KIT_PARTS[part].piece, root);
+        for (size_t i = 0; i < out->count; ++i) {
+            SetFile *file = &out->file[i];
+            if (strcmp(file->name, rel) != 0) continue;
+            size_t len = 0;
+            char *text = road_reshape_remap(list, (const char *)file->data, file->size, &len);
+            if (text == NULL) return exchange_fail(err, "out of memory"), 0;
+            free(file->data);
+            file->data = (uint8_t *)text;
+            file->size = len;
+        }
+    }
+    return 1;
+}
+
 /* stage n's reshaped stretches (formats/road_reshape.h), laid over the road just built. The kit's tables, and so track_kit_road, keep the base's
  * nodes: the list is the edit. A kit with no list is left as it is. */
 static int reshape_road(const char *kit, const char *stem, int n, FileSet *out, ExchangeError *err)
@@ -289,7 +317,7 @@ static int reshape_road(const char *kit, const char *stem, int n, FileSet *out, 
         return 0;
     }
     const int ok = road != NULL && road_reshape_parse((const char *)text, len, &list, &why) &&
-                   road_reshape_apply(road->data, road->size, &list, base + TRI_SPEEDS_OFFSET, &report, &why);
+                   road_reshape_apply(road->data, road->size, &list, base + TRI_SPEEDS_OFFSET, &report, &why) && splice_road(road, &list, root, out, &why);
     free(text);
     free(base);
     if (!ok) { exchange_fail(err, "stage%d/%s", n, why.message); return 0; }

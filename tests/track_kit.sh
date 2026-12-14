@@ -89,6 +89,27 @@ table 88
 grep -q 'stage2/reshape.tsv.*set by hand' "$work/log" || fail "nothing says the hand-set speed stays: $(cat "$work/log")"
 case "$(speeds)" in "88 "*) ;; *) fail "a speed set by hand changed: $(speeds)" ;; esac
 
+# 2d. cut and inserted segments (reshape.tsv): the built road is shorter or longer, and the light file's and places file's nodes follow it
+cp "$k/stage1/light.txt" "$work/light.was"
+printf '# tnfs track light 2\ntrack CL1\ntunnel 40 80\ntime A\n  lamp 20 150\n  lamp 90 150\n' > "$k/stage1/light.txt"
+nodes_of() { od -An -tu2 -j 6 -N 2 "$1" | tr -d ' '; }
+had=$(nodes_of "$data/SIMDATA/MISC/CL1.TRI")
+printf 'first\tat\tlast\tdx\tdz\ncut\t16\t8\n' > "$k/stage1/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build with a cut: $(cat "$work/log")"
+[ "$(nodes_of "$b/SIMDATA/MISC/MYROAD1.TRI")" = $((had - 2)) ] || fail "the cut left $(nodes_of "$b/SIMDATA/MISC/MYROAD1.TRI") segments of $had"
+grep -q '^tunnel 32 72$' "$b/track_light/MYROAD1.txt" && grep -q '^  lamp 82 150$' "$b/track_light/MYROAD1.txt" && ! grep -q '^  lamp 20 ' "$b/track_light/MYROAD1.txt" \
+    || fail "the light file's nodes did not follow the cut: $(cat "$b/track_light/MYROAD1.txt")"
+printf 'first\tat\tlast\tdx\tdz\ninsert\t16\t8\n' > "$k/stage1/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build with an insert: $(cat "$work/log")"
+[ "$(nodes_of "$b/SIMDATA/MISC/MYROAD1.TRI")" = $((had + 2)) ] || fail "the insert left $(nodes_of "$b/SIMDATA/MISC/MYROAD1.TRI") segments"
+grep -q '^tunnel 48 88$' "$b/track_light/MYROAD1.txt" || fail "the tunnel did not follow the insert: $(cat "$b/track_light/MYROAD1.txt")"
+printf 'first\tat\tlast\tdx\tdz\ncut\t18\t8\n' > "$k/stage1/reshape.tsv"
+"$studio" track build "$k" >"$work/log" 2>&1 && fail "a cut of part of a segment was built"
+grep -q 'stage1/reshape.tsv.*whole segments' "$work/log" || fail "no reason for the refused cut: $(cat "$work/log")"
+rm -f "$k/stage1/reshape.tsv"; cp "$work/light.was" "$k/stage1/light.txt"
+"$studio" track build "$k" >"$work/log" 2>&1 || fail "build after the splices: $(cat "$work/log")"
+cmp -s "$data/SIMDATA/MISC/CL1.TRI" "$b/SIMDATA/MISC/MYROAD1.TRI" || fail "without the list the road is not the base's"
+
 # 3. edits
 bank="$k/stage1/art/day-english"
 picture=$(cd "$bank" && find . -name '*.png' | LC_ALL=C sort | head -1)
