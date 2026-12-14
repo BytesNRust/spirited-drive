@@ -44,6 +44,8 @@ typedef struct {
     int width, height;   /* the last frame's */
 } Live;
 
+enum { LIVE_CAMERA_KIND = 2 };
+
 /* the view drawn as the headless screenshot draws it, into the shared frame */
 static int draw(Live *live)
 {
@@ -227,6 +229,8 @@ int live_run(Track *t, uint8_t *pixels)
     drive_wide_hide_hud();   /* the picture is of the track: no rev counter, map or start lights over it */
     drive_wide_size(port_screen_width(SCREEN_16_9));   /* the picture is 16:9, whatever the player's format */
     start_at_node(&drive_sim.race);
+    /* the camera kind that fills the frame: the first ones leave a flat strip under the road for the car's dash */
+    race_chase_follow(&drive_sim.race, &drive_sim.race.chase, drive_sim.race.cars[0], LIVE_CAMERA_KIND);
     live.follow_camera = drive_sim.race.port_follow_camera, live.follow_ring = drive_sim.race.port_follow_ring;
     live.start = drive_sim.race.chase;
     memcpy(live.rows, drive_sim.race.chase_kinds, sizeof live.rows);
