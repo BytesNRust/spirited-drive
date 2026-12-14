@@ -7,6 +7,7 @@
 #include "live/live_shm.h"
 #include "live/live_wire.h"
 #include "sys/port_log.h"
+#include "sys/port_settings.h"
 #include "viewer/drive_light.h"
 #include "viewer/drive_session.h"
 #include "viewer/ported_view.h"
@@ -224,7 +225,7 @@ int live_run(Track *t, uint8_t *pixels)
 #endif
     Live live = { .t = t, .pixels = pixels, .frame = shm.data, .node = -1 };
     drive_wide_hide_hud();   /* the picture is of the track: no rev counter, map or start lights over it */
-    drive_wide_size(drive_headless_width());
+    drive_wide_size(port_screen_width(SCREEN_16_9));   /* the picture is 16:9, whatever the player's format */
     start_at_node(&drive_sim.race);
     live.follow_camera = drive_sim.race.port_follow_camera, live.follow_ring = drive_sim.race.port_follow_ring;
     live.start = drive_sim.race.chase;
