@@ -1,8 +1,10 @@
 /* Edits of a whole track's road along a stretch of nodes (a track kit, formats/track_kit_paths.h): they are written into the stage's road tables
- * (stage<n>/road/nodes.tsv), so the build, Drive and the zip take them with no step of their own. Only the edited bytes of the TRI change. Undo and Redo keep
+ * (stage<n>/road/nodes.tsv, segments.tsv, brightness.tsv), so the build, Drive and the zip take them with no step of their own. Only the edited bytes of the TRI change. Undo and Redo keep
  * the table's text as it was and as it became. Pure C. */
 #ifndef TNFS_EDITOR_KIT_ROAD_H
 #define TNFS_EDITOR_KIT_ROAD_H
+
+#include "formats/tri.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -12,11 +14,14 @@ extern "C" {
 #endif
 
 /* the walls and shoulders are distances (KIT_ROAD_UNIT); lanes, the wall's kind and the ground past the shoulder are 0..15, a half of a byte for each side;
- * the road property is a byte */
+ * the road property is a byte. The fence (1 bits, its picture 0..31) and the computer drivers' speeds (bytes, m/s) are of a segment: TRI_NODES_PER_SEGMENT
+ * nodes have one value */
 typedef enum {
     KIT_ROAD_LEFT_WALL, KIT_ROAD_RIGHT_WALL, KIT_ROAD_LEFT_SHOULDER, KIT_ROAD_RIGHT_SHOULDER,
     KIT_ROAD_LEFT_LANES, KIT_ROAD_RIGHT_LANES, KIT_ROAD_LEFT_WALL_KIND, KIT_ROAD_RIGHT_WALL_KIND,
-    KIT_ROAD_LEFT_GROUND, KIT_ROAD_RIGHT_GROUND, KIT_ROAD_PROPERTY, KIT_ROAD_FIELDS
+    KIT_ROAD_LEFT_GROUND, KIT_ROAD_RIGHT_GROUND, KIT_ROAD_PROPERTY,
+    KIT_ROAD_LEFT_FENCE, KIT_ROAD_RIGHT_FENCE, KIT_ROAD_LOW_FENCE, KIT_ROAD_FENCE_PICTURE, KIT_ROAD_SPEED_LIMIT, KIT_ROAD_CHASE_SPEED, KIT_ROAD_SPEED_CAP,
+    KIT_ROAD_FIELDS
 } KitRoadField;
 
 #define KIT_ROAD_UNIT 0.125   /* metres in one step of a wall's or a shoulder's distance from the centre */
@@ -35,7 +40,8 @@ typedef struct {
 } KitRoadHistory;
 
 int kit_road_max(KitRoadField field);                               /* the highest value the field holds */
-int kit_road_value(const uint8_t *node, KitRoadField field);       /* of a node record as the TRI has it (TRI_NODE_SIZE bytes) */
+int kit_road_span(KitRoadField field);                              /* the nodes that share one value: 1, or TRI_NODES_PER_SEGMENT */
+int kit_road_value(const Tri *tri, int node, KitRoadField field);
 
 /* Sets `field` of nodes first..last of stage `stage` to `value` (0..kit_road_max). 1 done (a value they all have already makes no step), 0 with `why`. */
 int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap);

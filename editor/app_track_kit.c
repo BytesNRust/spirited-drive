@@ -140,7 +140,8 @@ static void plan_reread(App *a)
 int app_kit_road_set(App *a, KitRoadField field, int value)
 {
     static const char *const NAME[KIT_ROAD_FIELDS] = { "left wall", "right wall", "left shoulder", "right shoulder", "left lanes", "right lanes", "left wall kind",
-                                                        "right wall kind", "left ground", "right ground", "road property" };
+                                                        "right wall kind", "left ground", "right ground", "road property", "left fence", "right fence", "low fence",
+                                                        "fence picture", "computer speed limit", "police chase speed", "computer speed cap" };
     char why[APP_MSG] = "";
     if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return 0;
     if (a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) return 0;
@@ -151,7 +152,9 @@ int app_kit_road_set(App *a, KitRoadField field, int value)
     char shown[24];
     if (field < KIT_ROAD_LEFT_LANES) snprintf(shown, sizeof shown, "%.3f m", value * KIT_ROAD_UNIT);
     else snprintf(shown, sizeof shown, "%d", value);
-    snprintf(a->status, sizeof a->status, "nodes %d to %d: %s %s; a changed road starts its records anew", a->kit_from, a->kit_to, NAME[field], shown);
+    const int span = kit_road_span(field);   /* a segment's field reaches the whole segments the stretch touches */
+    snprintf(a->status, sizeof a->status, "nodes %d to %d: %s %s; a changed road starts its records anew", a->kit_from / span * span, a->kit_to / span * span + span - 1,
+             NAME[field], shown);
     plan_reread(a);
     return 1;
 }
