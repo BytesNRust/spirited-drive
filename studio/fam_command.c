@@ -17,13 +17,6 @@ typedef struct {
     int force;
 } Args;
 
-/* a picture read from a PNG: its RGBA pixels, owned (png_free when from_png, free otherwise) */
-typedef struct {
-    FamPicture pic;
-    uint8_t *buf;
-    int from_png;
-} Loaded;
-
 static int parse(int argc, char **argv, Args *a, ExchangeError *err)
 {
     memset(a, 0, sizeof *a);
@@ -72,7 +65,7 @@ static uint8_t *expand_indexed(const PngImage *img)
     return rgba;
 }
 
-static int load_picture(const char *path, Loaded *out, ExchangeError *err)
+int fam_picture_load(const char *path, FamPictureFile *out, ExchangeError *err)
 {
     size_t size = 0;
     uint8_t *file = fsio_read_file(path, &size, err);
@@ -93,7 +86,7 @@ static int load_picture(const char *path, Loaded *out, ExchangeError *err)
     return 1;
 }
 
-static void loaded_free(Loaded *l)
+void fam_picture_free(FamPictureFile *l)
 {
     if (l->from_png) png_free(l->buf);
     else free(l->buf);
@@ -102,7 +95,7 @@ static void loaded_free(Loaded *l)
 
 /* the pictures of the spec, in its order: each kind's pictures in their own array */
 typedef struct {
-    Loaded *item;
+    FamPictureFile *item;
     FamPicture *terrain, *scenery;
     unsigned *letters;   /* a terrain bank's letters */
     unsigned char *fence;   /* 1: a fence's bank */
@@ -112,7 +105,7 @@ typedef struct {
 
 static void pictures_free(Pictures *p)
 {
-    for (size_t i = 0; i < p->loaded; i++) loaded_free(&p->item[i]);
+    for (size_t i = 0; i < p->loaded; i++) fam_picture_free(&p->item[i]);
     free(p->item);
     free(p->terrain);
     free(p->letters);
@@ -141,7 +134,7 @@ static int load_all(const char *spec, const FamSpec *s, Pictures *p, ExchangeErr
     for (size_t i = 0; i < s->count; i++) {
         char path[FAM_PATH];
         resolve(spec, s->item[i].path, path);
-        if (!load_picture(path, &p->item[p->loaded], err)) return 0;
+        if (!fam_picture_load(path, &p->item[p->loaded], err)) return 0;
         p->loaded++;
         place(p, &s->item[i]);
     }

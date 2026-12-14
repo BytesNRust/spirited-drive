@@ -1,5 +1,6 @@
 /* See track_kit.h. */
 #include "studio/track_kit.h"
+#include "studio/track_kit_object.h"
 
 #include "formats/mod_ini.h"
 #include "formats/resource_exchange.h"
@@ -246,7 +247,8 @@ static int build_part(const char *kit, const TrackKitPart *part, const char *ste
     FileSet tables;
     fileset_init(&tables);
     ImportStats stats;
-    int ok = fsio_read_tree(path, &tables, err) && resource_import(base, size, part->base, NULL, &tables, &made, &len, &stats, err);
+    int ok = fsio_read_tree(path, &tables, err) && resource_import(base, size, part->base, NULL, &tables, &made, &len, &stats, err) &&
+             (strncmp(part->kit, "art/", 4) != 0 || track_kit_objects_into(kit, n, &made, &len, err));
     if (ok && !fileset_add_owned(out, rel, made, len)) { free(made); exchange_fail(err, "cannot add %s", rel); ok = 0; }
     if (ok && stats.reassigned > 0) printf("%s: %u pixels moved to the nearest palette colour\n", source, stats.reassigned);
     fileset_free(&tables);
