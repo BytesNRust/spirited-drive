@@ -255,6 +255,57 @@ static void rel_of(char *out, size_t cap, const char *stem)
     snprintf(out, cap, "track_light/%s.txt", stem);
 }
 
+static int has_mark(const char *text)
+{
+    const size_t n = strlen(ORIGINAL_LIGHT_SCALE_MARK);
+    for (const char *p = text; p != NULL; p = strchr(p, '\n'), p = p != NULL ? p + 1 : NULL)
+        if (strncmp(p, ORIGINAL_LIGHT_SCALE_MARK, n) == 0 && strchr("\r\n", p[n]) != NULL) return 1;   /* the NUL too */
+    return 0;
+}
+
+/* a tunnel_look line with a light: after the word and the two node numbers when it has them, a plain number (a colour has a '/' or is six hex digits) */
+static int look_has_light(const char *line)
+{
+    char word[5][32];
+    const int n = sscanf(line, " %31[^ \t\r\n#] %31[^ \t\r\n#] %31[^ \t\r\n#] %31[^ \t\r\n#]", word[0], word[1], word[2], word[3]);
+    if (n < 2 || strcmp(word[0], "tunnel_look") != 0) return 0;
+    const int nodes = n > 2 && strspn(word[1], "0123456789") == strlen(word[1]) && strspn(word[2], "0123456789") == strlen(word[2]);
+    const int at = nodes ? 3 : 1;
+    if (at >= n) return 0;
+    const char *const w = word[at];
+    const size_t digits = strspn(w, "0123456789.");
+    return digits > 0 && w[digits] == '\0' && !(strlen(w) == 6 && strchr(w, '.') == NULL);
+}
+
+/* the file as a string (NULL when it cannot be read) */
+static char *slurp_text(const char *path)
+{
+    size_t len = 0;
+    unsigned char *data = slurp(path, &len);
+    char *text = data != NULL ? realloc(data, len + 1) : NULL;
+    if (text == NULL) free(data);
+    else text[len] = '\0';
+    return text;
+}
+
+static const char *base_name(const char *path)
+{
+    const char *const slash = strrchr(path, '/');
+    return slash != NULL ? slash + 1 : path;
+}
+
+int original_track_light_old_copy(const char *light_file, const char *game_file, char *why, size_t cap)
+{
+    char *mine = slurp_text(light_file), *game = slurp_text(game_file);
+    int old = 0;
+    if (mine != NULL && game != NULL && !has_mark(mine) && has_mark(game))
+        for (const char *p = mine; p != NULL && !old; p = strchr(p, '\n'), p = p != NULL ? p + 1 : NULL) old = look_has_light(p);
+    free(mine), free(game);
+    if (old && why != NULL && cap > 0)   /* the reason before the path: a long path must not cut it off the status line */
+        snprintf(why, cap, "old copy of a light file (before the tunnel light scale, tunnels 2.55x too bright), %s: convert it with tools/light_tunnel_scale.py or copy the game's file over it", base_name(light_file));
+    return old;
+}
+
 int original_track_light_plan(const char *light_file, const char *stem, const char *data_dir, OriginalPublish *out, char *why, size_t cap)
 {
     memset(out, 0, sizeof *out);
@@ -293,6 +344,9 @@ int original_track_light_publish(const char *light_file, const char *stem, const
     if (!original_track_light_plan(light_file, stem, data_dir, &plan, why, cap)) return 0;
     for (int i = 0; i < plan.count; ++i) {
         if (plan.item[i].state == OT_SAME) continue;
+        char game[1100];
+        snprintf(game, sizeof game, "%s/%s", data_dir, plan.item[i].file);
+        if (original_track_light_old_copy(light_file, game, why, cap)) return 0;
         char mine[1100], theirs[1100], parent[1100];
         snprintf(mine, sizeof mine, "%s", light_file);
         snprintf(theirs, sizeof theirs, "%s/%s", data_dir, plan.item[i].file);

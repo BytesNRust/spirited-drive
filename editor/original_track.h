@@ -69,6 +69,13 @@ int original_track_publish_plan(const char *dir, const char *data_dir, OriginalP
 /* Copies the files of the plan that are changed or new into data/. `written` gets how many. 1, or 0 with `why` (the files before the failing one are written). */
 int original_track_publish(const char *dir, const char *data_dir, int *written, char *why, size_t cap);
 
+/* the line of a light file whose tunnel looks are percent of the open road (tools/light_tunnel_scale.py, which converts an older file) */
+#define ORIGINAL_LIGHT_SCALE_MARK "# tunnel looks: percent of the open road (light_tunnel_scale.py)"
+
+/* 1 and why: `light_file` is an old copy that must not take the game's place: it has no mark, a tunnel_look with a light (on the old scale it is 2.55x too bright today) and `game_file` has the mark.
+ * 0 otherwise (also when either cannot be read). */
+int original_track_light_old_copy(const char *light_file, const char *game_file, char *why, size_t cap);
+
 /* The same for one light file anywhere (the tweak folder's track_light/<STEM>.txt): the project functions above are these with the project's own file */
 int original_track_light_plan(const char *light_file, const char *stem, const char *data_dir, OriginalPublish *out, char *why, size_t cap);
 int original_track_light_publish(const char *light_file, const char *stem, const char *data_dir, int *written, char *why, size_t cap);

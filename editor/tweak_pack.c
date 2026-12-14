@@ -1,6 +1,8 @@
 /* Pack zip of a tweak (tweak.h): Check, then the files that differ from the game, in a temporary folder, through `mod pack`. */
 #include "tweak.h"
 
+#include "original_track.h"
+
 #include "formats/exchange.h"
 #include "formats/mod_check.h"
 #include "formats/png.h"
@@ -189,6 +191,9 @@ static int stage_light(const char *dir, const char *base_data, const char *tmp, 
     char from[PATH], to[PATH], line[160];
     snprintf(from, sizeof from, "%s/%s", dir, rel);
     snprintf(to, sizeof to, "%s/%s", tmp, rel);
+    char game[PATH], old[PATH * 3];
+    snprintf(game, sizeof game, "%s/%s", base_data, rel);
+    if (original_track_light_old_copy(from, game, old, sizeof old)) return snprintf(report, cap, "%s", old), 0;
     char *mine = read_all(from), *theirs, *mine_facts = NULL, *mine_rest = NULL, *their_facts = NULL, *their_rest = NULL;
     snprintf(from, sizeof from, "%s/%s", base_data, rel);
     theirs = read_all(from);
