@@ -1,0 +1,50 @@
+/* Studio's end of the live view of a track: it runs `tnfs --live` (game/viewer/live_run.h), writes the commands to its input (core/live/live_wire.h),
+ * reads its replies from its output and its frames from the shared memory (core/live/live_frame.h). Nothing here waits for the game but the stop. */
+#ifndef TNFS_TRACK_EDITOR_LIVE_CLIENT_H
+#define TNFS_TRACK_EDITOR_LIVE_CLIENT_H
+
+#include "live/live_shm.h"
+#include "proc_run.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    const char *game;   /* the game's program */
+    const char *data;   /* the game's files (--data), only read */
+    const char *user;   /* a player folder of its own */
+    const char *mods;   /* NULL for none */
+    const char *stem;   /* the track: "AL1" */
+} LiveClientSetup;
+
+typedef struct {
+    ProcRun run;           /* running, exit_code and the game's log */
+    LiveShm shm;
+    size_t seen;           /* of run.log_total: what has been read for replies */
+    char line[160];
+    size_t line_len;
+    uint32_t frame_seen;   /* live_frame_read's */
+    unsigned frames;       /* frames told so far */
+    unsigned picks;        /* picks answered so far; the last one's: */
+    int pick_kind, pick_node, pick_column, pick_object;   /* game/race/view_pick_id.h: ViewPickId's fields */
+    unsigned refused;      /* tracks the game could not read */
+} LiveClient;
+
+/* `c` all zero or stopped. `base` is the environment it starts from (NULL terminated, NULL for none): its TNFS_* and SDL_* are dropped. 1, or 0 with `why`. */
+int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base, char *why, size_t why_cap);
+/* takes its replies: 1 while it runs */
+int live_client_poll(LiveClient *c);
+/* 1 with a frame not taken yet copied into rgb (cap bytes, 3 a pixel, rows top down) */
+int live_client_frame(LiveClient *c, uint8_t *rgb, size_t cap, int *w, int *h);
+/* the commands: 0 when the game takes no more. Positions are 16.16 metres, angles 0x1000000 a turn, the lane offset right positive. */
+int live_client_chase(LiveClient *c, int32_t node, int32_t lane);
+int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);
+int live_client_tri(LiveClient *c, const void *tri, size_t size);   /* the whole TRI */
+int live_client_settle(LiveClient *c);                              /* make the light again */
+int live_client_pick(LiveClient *c, int x, int y);                  /* what is under the frame's pixel */
+/* 1 while the game has not taken all that was written: hold the next TRI back */
+int live_client_busy(const LiveClient *c);
+/* asks it to leave, waits two seconds at most, ends it, frees all; `c` is ready for a start */
+void live_client_stop(LiveClient *c);
+
+#endif
