@@ -70,7 +70,7 @@ typedef struct {
  * (+2..+0x4e). 0050a5ba = 1, unlock (004f815c read anew). Port guard: a slot
  * outside 0..7 stores nothing (the original writes around the arrays). */
 void race_net_on_settings(const RaceNetSettingsInOps *ops, RaceNetSettingsIn *s, uint32_t link, const uint8_t *data);
-/* port guard: a car word from the network: an original (0..11) or an added car's number, else 0 */
+/* port guard: a car word from the network: an original (0..11), else 0 (an added car's number names another car, or none, here) */
 int16_t race_net_car_word(int16_t car);
 
 typedef struct {

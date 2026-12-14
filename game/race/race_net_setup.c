@@ -52,7 +52,7 @@ void race_net_send_setup_trailer(const RaceNetSetupSendOps *ops, uint8_t *setup,
 
 /* Each of the humans' names (their record +2) to the menu's, 8 at most and each within its record (port guards) */
 /* port guard: the race copies its entries from these records (RaceEntry, from +2): every name ends within its field (the names go on to the results
- * and the record tables), and every car is a number a car can have (race_net_car_word), else car 0 */
+ * and the record tables), and every car is one a word from the network may name (race_net_car_word), else car 0 */
 static void clean_records(uint8_t *records)
 {
     for (int i = 0; i < RACE_NET_PLAYERS; i++) {

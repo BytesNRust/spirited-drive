@@ -2,7 +2,6 @@
 #include "game/race/race_net.h"
 #include "game/race/race_net_words.h"
 #include "game/race/car_load.h"
-#include "game/race/car_registry.h"
 
 #include "game/gfx/x86_int.h"
 
@@ -16,10 +15,10 @@ void race_net_on_stand_ins(const RaceNetStandInOps *ops, RaceNetStandIns *s, uin
         if (state_word(s->block, 2 + 2 * i) != 0) s->records[i].finish = RACE_NET_GONE_FINISH;
 }
 
-/* port guard: a slot's car is an original or an added one (car_registry.h), else car 0 */
+/* port guard: a slot's car is an original, else car 0: an added car's number (car_registry.h) names a car of the sender's machine alone */
 int16_t race_net_car_word(int16_t car)
 {
-    return (car >= 0 && car < CAR_MODELS) || (car >= CAR_ADDED_FIRST && car < CAR_ADDED_FIRST + CAR_ADDED_MAX) ? car : 0;
+    return car >= 0 && car < CAR_MODELS ? car : 0;
 }
 
 void race_net_on_state(const RaceNetLockOps *ops, RaceNetStateIn *s, const uint8_t *data)

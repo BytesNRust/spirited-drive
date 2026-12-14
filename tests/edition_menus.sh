@@ -130,6 +130,12 @@ part_menus() {
     segment 4 | values car | tr ' ' '\n' | grep -qx 11 || fail "standard: the car arrow did not go on from the diablo to the Warrior"
     segment 4 | grep -q "^mark:race_type=no_tournament$" && fail "standard: the standard edition stepped over Tournament"
     grep -q "^edition=." "$work/user/restomod.cfg" 2>/dev/null && fail "standard: restomod.cfg keeps an edition: $(cat "$work/user/restomod.cfg")"
+    # a mode file that starts on Multiplayer does not go past an edition either: Game Mode shows, with no name box
+    user_in restomod "$trio"
+    printf 'start=network\n' >> "$work/user/restomod.cfg"
+    section start;    add "$to_game_mode"
+    walk "$nomods" || fail "start: start=network in an edition did not stop at Game Mode"
+    log | grep -q "^mark:screen=network$" && fail "start: start=network in an edition opened Multiplayer"
 }
 
 part_modes() {

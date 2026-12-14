@@ -20,6 +20,14 @@ void car_list_build(CarList *out, const Edition *e, int warrior)
     }
 }
 
+void car_list_stock_only(CarList *l)
+{
+    int kept = 0;
+    for (int i = 0; i < l->count; i++)
+        if (l->car[i] < CAR_ADDED_FIRST) l->car[kept++] = l->car[i];
+    l->count = kept;
+}
+
 int car_list_has(const CarList *l, int16_t car)
 {
     for (int i = 0; i < l->count; i++)

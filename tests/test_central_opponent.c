@@ -224,6 +224,26 @@ static void test_added_track_at_the_start(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
+/* a link game's guests have their own added cars, under numbers that need not match: no screen starts on one, whatever the edition */
+static void test_added_car_at_the_start_of_a_link_game(void)
+{
+    ControlCentralState st = { 0 };
+    car_registry_clear();
+    add("a", "A1"), add("b", "B1");   /* 16 and 17 */
+    edition_of((const char *const[]){ "a", "nsx", "b" }, 3);
+    race_type = 1, lost = 1, player_car = 17, opponent = 16;
+    bind(&st);
+    central_car_start(&st);
+    CHECK_EQ_INT(player_car, 1);
+    CHECK_EQ_INT(opponent, 1);
+    edition_of((const char *const[]){ "a" }, 1);   /* added cars alone: car 0 */
+    player_car = 16, opponent = 3;
+    central_car_start(&st);
+    CHECK_EQ_INT(player_car, 0);
+    lost = 0;
+    car_registry_clear();
+}
+
 int main(void)
 {
     rival = 0;
@@ -245,5 +265,6 @@ int main(void)
     test_edition_cars();
     test_edition_tracks_at_the_start();
     test_added_track_at_the_start();
+    test_added_car_at_the_start_of_a_link_game();
     return TEST_REPORT();
 }

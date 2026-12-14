@@ -633,10 +633,11 @@ static void test_settings_difficulty_laps(void)
     }
 }
 
-/* each slot's car: an original (0..11) or an added one; anything else is car 0, in the host's settings and in a guest's choice */
+/* each slot's car: an original (0..11), else car 0, in the host's settings and in a guest's choice. An added car's number (16..79) says
+ * nothing of which car it is on another machine */
 static void test_slot_cars(void)
 {
-    static const int sent_car[8] = { 5, 11, 16, 79, 12, 80, -1, 0x7fff }, taken[8] = { 5, 11, 16, 79, 0, 0, 0, 0 };
+    static const int sent_car[8] = { 5, 11, 16, 79, 12, 80, -1, 0x7fff }, taken[8] = { 5, 11, 0, 0, 0, 0, 0, 0 };
     const RaceNetSyncOps ops = { NULL, no_op, no_lock, no_lock, no_op, no_send, no_op };
     uint8_t state[RACE_NET_STATE] = { 0 }, in[RACE_NET_STATE] = { 0 }, settings[RACE_NET_SETTINGS] = { 0 };
     int16_t cars[9] = { 0 }, others[8] = { 0 };
@@ -730,10 +731,10 @@ static int32_t link_goes(void *ctx)
     return 0;
 }
 
-/* the setup's records: a car is an original or an added one's number, else car 0 */
+/* the setup's records: a car is an original, else car 0 (an added car's number too) */
 static void test_setup_cars(void)
 {
-    static const int32_t sent_car[8] = { 11, 16, 79, 80, 12, -1, 0x10005, 0x7fffffff }, taken[8] = { 11, 16, 79, 0, 0, 0, 0, 0 };
+    static const int32_t sent_car[8] = { 11, 16, 79, 80, 12, -1, 0x10005, 0x7fffffff }, taken[8] = { 11, 0, 0, 0, 0, 0, 0, 0 };
     for (int leaving = 0; leaving < 2; leaving++) {
         uint8_t *records = filled(8 * RACE_NET_INFO, 0), *names = filled(8 * RACE_NET_MENU_NAME, 0);
         for (int i = 0; i < 8; i++) memcpy(records + i * RACE_NET_INFO + 2 + offsetof(RaceEntry, car), &sent_car[i], 4);

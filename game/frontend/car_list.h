@@ -19,6 +19,8 @@ typedef struct {
 
 /* the menus' cars: `e` NULL the standard edition's (0..7, then 11 when `warrior`); else the edition's (`warrior` not read) */
 void car_list_build(CarList *out, const Edition *e, int warrior);
+/* the added cars taken out (a link game: each machine numbers its own) */
+void car_list_stock_only(CarList *l);
 /* 1 when `car` is in the list */
 int car_list_has(const CarList *l, int16_t car);
 /* the car `step` (1 on, -1 back) from `car` round the list; a car not in it gives the list's first */
