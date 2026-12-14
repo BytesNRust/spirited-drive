@@ -1,5 +1,6 @@
 /* The race's results (race_results.h). */
 #include "game/race/car_registry.h"
+#include "game/race/ai_setup.h"
 #include "game/race/track_traits.h"
 #include "game/race/race_results.h"
 
@@ -178,7 +179,8 @@ void race_results_end(RaceState *race)
         f = (int16_t)(f | race->unknown_4f82a0[k]);
         memcpy(race->game_state + FLAGS_AT + 2 * k, &f, sizeof f);
     }
-    const int32_t mark = race->loop_nodes * LENGTH_MARK / 10;
+    const int32_t moved = ai_grid_moved(race);   /* port (P12): the road behind a moved grid is not raced */
+    const int32_t mark = (race->loop_nodes - moved) * LENGTH_MARK / 10;
     const int64_t record = (int64_t)sizeof(PlayerRecord);
     for (int32_t i = 0; i < race->finish_humans && i < RACE_PLAYERS; i++) {  /* port guard: 8 cars */
         set_player_word(race, i * record + 0x1c8, mark);
@@ -186,13 +188,13 @@ void race_results_end(RaceState *race)
     }
     if (race->finish_humans < race->finish_cars) {
         /* port (free laps): the product outgrows int32 in a long race (many laps); the exe's wraps */
-        const int64_t run64 = (int64_t)race->loop_nodes * race->laps * race->tick - FINISH_OFFSET;
+        const int64_t run64 = (int64_t)(race->loop_nodes - moved) * race->laps * race->tick - FINISH_OFFSET;
         const int32_t run = race->port_free_laps ? (int32_t)(run64 > INT32_MAX ? INT32_MAX : run64)
-                                                  : race->loop_nodes * race->laps * race->tick - FINISH_OFFSET;
+                                                  : (race->loop_nodes - moved) * race->laps * race->tick - FINISH_OFFSET;
         for (int32_t i = race->finish_humans; i < race->finish_cars && i < RACE_PLAYERS; i++) {
             const Car *car = race->cars[i];
             if (player_word(race, i * record + 0x1c4) == 0) {
-                const int32_t got = (car->lap - 1) * race->loop_nodes + car->node + 1;
+                const int32_t got = (car->lap - 1) * race->loop_nodes + car->node + 1 - moved;
                 /* port guard: the original divides by zero (or overflows) there */
                 const int32_t finish = got == 0 || (got == -1 && run == INT32_MIN) ? 0 : run / got;
                 set_player_word(race, i * record + 0x1c4, finish);

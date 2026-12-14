@@ -5,6 +5,7 @@
 #include "formats/path_case.h"
 #include "formats/tri.h"
 #include "game/race/car_load.h"
+#include "game/race/race_results.h"
 #include "game/race/race_sim.h"
 #include "game/race/track_traits.h"
 #include "tests/test.h"
@@ -80,6 +81,52 @@ static void cars_on_the_road_at(int32_t node)
     CHECK(apart > LANES_APART || apart < -LANES_APART);   /* one in each lane */
 }
 
+enum { COPS_SPOT = 1, BEST_ODDS_SPOT = 0x19, SPOT_AT = 0x1A, FINISH_TICK = 6000, AT_NODE = 1500, FINISH_AT = 0x1c4, MARK_AT = 0x1c8 };
+
+/* the TRI's police spots: none but the two given, each with the odds that always put the car there */
+static void police_spots(uint8_t *file, const Tri *tri, int32_t a, int32_t b)
+{
+    for (uint32_t i = 0; i < tri->node_count; i++) file[TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + SPOT_AT] &= (uint8_t)~COPS_SPOT;
+    file[TRI_NODES_OFFSET + (size_t)a * TRI_NODE_SIZE + SPOT_AT] = BEST_ODDS_SPOT;
+    file[TRI_NODES_OFFSET + (size_t)b * TRI_NODE_SIZE + SPOT_AT] = BEST_ODDS_SPOT;
+}
+
+/* a moved grid looks for the police's spot from where it stands, as the CD's does from its own: not on the road left out behind it */
+static void test_the_police_wait_ahead_of_the_grid(const Tri *tri, const CarSpecs *specs, RaceField *field)
+{
+    TrackPieceKeys keys = { 0 };
+    keys.start = START;
+    field->cops = 1;
+    start_with(tri, specs, field, &keys);
+    const Car *cop = sim.race.cars[RACERS];
+    CHECK(cop != NULL);
+    if (cop != NULL) CHECK(cop->node >= START + 18 && cop->node <= START + 22);
+    field->cops = 0;
+}
+
+static int32_t record_word(int car, int at)
+{
+    int32_t v;
+    memcpy(&v, (const uint8_t *)sim.race.players + (size_t)car * sizeof(PlayerRecord) + (size_t)at, sizeof v);
+    return v;
+}
+
+/* the average speed is over the road raced, and so is the time guessed for a car still on it */
+static void test_the_results_leave_out_the_road_behind(const Tri *tri, const CarSpecs *specs, RaceField *field, int32_t road, int32_t start)
+{
+    TrackPieceKeys keys = { 0 };
+    keys.start = (uint16_t)start;
+    start_with(tri, specs, field, &keys);
+    const int32_t moved = start != 0 ? start - 32 : 0, loop = road - 181, raced = loop - moved;
+    sim.race.tick = FINISH_TICK;
+    sim.race.finish_humans = 1, sim.race.finish_cars = 2;
+    sim.race.cars[1]->lap = 1, sim.race.cars[1]->node = AT_NODE;
+    race_results_end(&sim.race);
+    CHECK_EQ_INT(record_word(0, MARK_AT), raced * 0x30 / 10);
+    CHECK_EQ_INT(record_word(1, MARK_AT), raced * 0x30 / 10);
+    CHECK_EQ_INT(record_word(1, FINISH_AT), (raced * FINISH_TICK - 300) / (AT_NODE + 1 - moved));
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -111,6 +158,11 @@ int main(int argc, char **argv)
         field.pdns[i] = &pdns[i];
     }
     const int32_t road = (int32_t)tri.segment_count * 4;
+
+    test_the_results_leave_out_the_road_behind(&tri, &specs, &field, road, 0);
+    test_the_results_leave_out_the_road_behind(&tri, &specs, &field, road, START);
+    police_spots(file, &tri, START - 200, START + 20);
+    test_the_police_wait_ahead_of_the_grid(&tri, &specs, &field);
 
     TrackPieceKeys keys = { 0 };
     start_with(&tri, &specs, &field, &keys);
