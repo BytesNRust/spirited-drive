@@ -27,9 +27,7 @@ printf 'P6\n1280 960\n255\n' > "$FAKE_PICTURE"
 head -c 3686400 /dev/zero | LC_ALL=C tr '\000' '\100' >> "$FAKE_PICTURE"
 studio_at() { "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --user "$work/u" --ask light --window "1280x$1" --frames 4 --steps "$2" > "$work/log" 2>&1; }
 studio() { studio_at 1000 "$1"; }
-# the Rows list is at the panel's foot: the wheel takes the panel down to it (and up again for what is at the top)
-down=ui-wheel:time_B,-100,light-idle:60 up=ui-wheel:rows_next,100,light-idle:60
-start=light-idle:600,ui-click:time_B,ui-click:node_p10,light-idle:600,$down
+start=light-idle:600,ui-click:time_B,ui-click:tab_rows,ui-click:node_p10,light-idle:600
 lines() { grep '^rows line:' "$work/log"; }
 
 studio "$start,light-rows" || fail "the flow: $(tail -3 "$work/log")"
@@ -57,11 +55,11 @@ studio "$start,ui-rect:rows_head,ui-wheel:rows10_node,-5,light-idle:60,ui-rect:r
 [ "$(grep '^ui rect: rows_head' "$work/log" | uniq | wc -l | tr -d ' ')" = 1 ] || fail "the header scrolled away with the list: $(grep '^ui rect' "$work/log")"
 
 # the photo's node is in view when the window opens, and again when the panel moves the photo away from what is listed
-far=light-idle:600,ui-click:time_B,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,light-idle:600
-foot=$far,$down
+far=light-idle:600,ui-click:time_B,ui-click:tab_rows,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,ui-click:node_p10,light-idle:600
+foot=$far
 studio "$foot,ui-click:rows60_node,light-rows" || fail "the photo's node is not in view: $(tail -3 "$work/log")"
 studio "$foot,ui-click:rows0_node,light-rows" && fail "the list did not follow the photo's node: its first row is still in view"
-studio "$foot,ui-wheel:rows60_node,1000,light-idle:60,$up,ui-click:node_p10,light-idle:600,$down,ui-click:rows70_node,light-rows" || fail "the list did not follow the photo to node 70: $(tail -3 "$work/log")"
+studio "$foot,ui-wheel:rows60_node,1000,light-idle:60,ui-click:node_p10,light-idle:600,ui-click:rows70_node,light-rows" || fail "the list did not follow the photo to node 70: $(tail -3 "$work/log")"
 
 # a taller window shows a taller list
 tall() { studio_at "$1" "$start,ui-rect:rows_table" || fail "the list of a 1280x$1 window: $(tail -3 "$work/log")"; sed -n 's/^ui rect: rows_table [0-9]* [0-9]* [0-9]* //p' "$work/log"; }
@@ -69,7 +67,7 @@ short=$(tall 1000) high=$(tall 1400)
 [ "${high:-0}" -gt "$((${short:-0} + 200))" ] || fail "the list is not taller in a taller window: $short, then $high"
 
 # Copy to the next nodes, and Copy to... another time
-studio "$start,ui-span:rows10_c3,0.5,2.5,light-idle:600,ui-click:rows_next,light-rows,ui-click:rows10_copy,ui-click:rows10_copy_Night,$up,ui-click:time_N,light-rows" || fail "the copy flow: $(tail -3 "$work/log")"
+studio "$start,ui-span:rows10_c3,0.5,2.5,light-idle:600,ui-click:rows_next,light-rows,ui-click:rows10_copy,ui-click:rows10_copy_Night,ui-click:time_N,light-rows" || fail "the copy flow: $(tail -3 "$work/log")"
 lines | grep -q '^rows line: 11 13 10 ' || fail "Copy to the next did not write one line over the following three nodes: $(lines)"
 [ "$(lines | tail -n 1 | cut -d' ' -f3-4)" = "10 10" ] || fail "Copy to... did not take the node's line to Night: $(lines)"
 
