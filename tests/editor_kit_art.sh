@@ -18,13 +18,16 @@ kit="$work/ws/tracks/my-road"
 mkdir -p "$work/ws/tracks"
 "$studio" track kit --data "$data" --port-data "$port" --from CL --id my-road --stem MYROAD --name "My Road" --out "$kit" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit 1; }
 
-"$unit" "$kit" || fail "kit_art against the kit"
+cp "$work/p.png" "$work/red.png"
+png "$work/red.png" 200 0
+"$unit" "$kit" "$work/red.png" || fail "kit_art against the kit"
 
 run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 picture=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
 [ -n "$picture" ] || fail "the fixture kit has no picture"
 file="$kit/stage1/art/day-english/$picture"
 cp "$file" "$work/made.png"
+cp "$file" "$work/made1.png"
 
 run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "the Look step: $(tail -5 "$work/log")"
 grep -q "^open file: .*/stage1/art/day-english/$picture\$" "$work/log" || fail "Open asked for no file: $(grep -i open "$work/log")"
@@ -59,6 +62,24 @@ rm -rf "$kit/build"
 run "build" || fail "the build with a PSD of stage 2: $(tail -5 "$work/log")"
 [ -f "$kit/stage2/masks/scenery_00.png" ] || fail "the build left stage 2's PSD without its PNG: $(grep '^build' "$work/log")"
 [ -f "$kit/build/piece/track_masks/MYROAD2/scenery_00.png" ] || fail "stage 2's mask is not in the piece: $(find "$kit/build/piece" -name '*.png' | grep -i mask | head)"
+
+# a resized picture reaches the built track, and a bank too big for the game's buffer is refused at the build
+"$unit" "$kit" "$work/red.png" >/dev/null || fail "the kit after the runs"
+first=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
+run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_size_w,key:Cmd+A,ui-text:64,key:Tab,ui-click:kit_art_size_h,key:Cmd+A,ui-text:48,key:Tab,ui-click:kit_art_resize,patience:10" || fail "Resize in the window: $(tail -5 "$work/log")"
+rm -rf "$kit/build"
+"$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a resized picture: $(cat "$work/log")"
+built=$("$unit" --size "$kit/build/piece/SIMDATA/ETRACKFM/MYROAD1_001.FAM" "$first")
+[ "$built" = 64x48 ] || fail "the built track's picture is $built, not 64x48"
+run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_revert,patience:10" || fail "Revert after Resize: $(tail -5 "$work/log")"
+# from $work: a step holds 47 characters, too few for the whole path
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in the window: $(tail -5 "$work/log")"
+cmp -s "$kit/stage1/art/day-english/$first" "$work/made1.png" && fail "Replace changed nothing"
+
+"$unit" --oversize "$kit" || fail "no oversize bank"
+rm -rf "$kit/build"
+"$studio" track build "$kit" >"$work/log" 2>&1 && fail "a bank past the game's buffer was built"
+grep -q "FAM" "$work/log" || fail "the refusal names no file: $(tail -3 "$work/log")"
 
 [ "$failures" = 0 ] || exit 1
 echo ok

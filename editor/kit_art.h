@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-enum { KIT_ART_NAME = 96, KIT_ART_BANKS = 8 };
+enum { KIT_ART_NAME = 96, KIT_ART_BANKS = 8, KIT_ART_SIDE = 256 };   /* SIDE: the longest a resized picture gets (the CD's longest is 230) */
 
 typedef struct {
     char name[KIT_ART_NAME];
@@ -39,6 +39,11 @@ int kit_art_path(const char *kit, int stage, int part, const char *name, char *o
 
 /* Writes the picture `name` as the kit was made. 0 with `why` filled on failure. */
 int kit_art_revert(const char *kit, int stage, int part, const char *name, char *why, size_t why_cap);
+
+/* Puts a picture in (`png`: a PNG file of any size and colours, or NULL to scale the picture that is there) at `w` x `h`, or at the size
+ * it has when both are 0. The colours are the nearest of the picture's palette; a changed size is written into the bank's entries.tsv,
+ * and kit_art_revert puts both back. The horizon keeps its size (the race wraps it around the view once). 0 with `why` filled, and nothing written, on a refusal. */
+int kit_art_set(const char *kit, int stage, int part, const char *name, const char *png, int w, int h, char *why, size_t why_cap);
 
 void kit_art_free(KitArt *art);
 
