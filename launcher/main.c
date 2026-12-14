@@ -328,7 +328,14 @@ static const char *detail_wanted(const Manager *m)
 static void detail_step(Manager *m, int scripted)
 {
     const char *const id = detail_wanted(m);
-    if (id[0] == '\0' || m->installing || (!m->detail_stale && strcmp(id, m->detail.id) == 0)) return;
+    if (m->installing) return;
+    if (id[0] == '\0') {   /* nothing to show: the sheet of the piece seen before goes */
+        if (m->detail.id[0] == '\0') return;
+        detail_clear(&m->detail);
+        if (scripted) printf("detail: \n");
+        return;
+    }
+    if (!m->detail_stale && strcmp(id, m->detail.id) == 0) return;
     char cd[1200];
     installed_cd_dir(cd, sizeof cd);
     detail_load(&m->detail, id, m->player_folder, cd);
