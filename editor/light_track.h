@@ -18,7 +18,7 @@ enum {
 };
 
 enum {
-    LT_OTHER = 0,   /* blank, comment, `track`, `time`, `snow_map` */
+    LT_OTHER = 0,   /* blank, comment, `track`, `time` */
     LT_TUNNEL,      /* fact `tunnel FROM TO [lit]` */
     LT_SNOW,        /* fact `snow 0|1` */
     LT_SUN,         /* `sun AZ EL SHADOW [REACH]` */
@@ -27,6 +27,7 @@ enum {
     LT_BRIGHTNESS,  /* `brightness FROM TO PERCENT [STRIP]` */
     LT_TONE,        /* `tone FROM TO [STRIP] RRGGBB:PERCENT` */
     LT_ROWS,        /* `rows FROM TO p0..p10` */
+    LT_SNOW_MAP,    /* fact `snow_map FROM TO` */
     LT_OWNED,       /* how many kinds the panel edits */
     LT_BAD = LT_OWNED   /* a line the game would refuse: kept as it is, listed, never rewritten */
 };
@@ -84,6 +85,7 @@ typedef struct { unsigned node, percent; int has_colour; char colour[16]; int ha
 typedef struct { unsigned from, to, percent, mask; } LightTrackBrightness;   /* mask: the strip's points (LT_ALL_POINTS for the whole row) */
 typedef struct { unsigned from, to, mask, percent; char colour[8]; } LightTrackTone;   /* colour: six lower-case hex digits, percent 0..100 */
 typedef struct { unsigned from, to; unsigned char value[LT_POINTS]; } LightTrackRows;
+typedef struct { unsigned from, to; } LightTrackSnowMap;   /* texture slots below LT_SNOW_SLOTS: in the snow, slot `from` is drawn as slot `to` */
 
 /* Reads a file's text for a track of `nodes` nodes. 1, or 0 with `why` (no `track STEM` first, no nodes). A line the game would refuse does not fail the read: it is listed. */
 int light_track_parse(const char *text, size_t size, unsigned nodes, LightTrack *out, char *why, size_t cap);
@@ -101,6 +103,7 @@ int light_track_has_time(const LightTrack *f, int time);
 /* The i-th (from 0) line of a kind as values: 1, or 0 when there is no such line. The facts take no time. */
 int light_track_get_tunnel(const LightTrack *f, int i, LightTrackTunnel *out);
 int light_track_get_snow(const LightTrack *f, int *on);
+int light_track_get_snow_map(const LightTrack *f, int i, LightTrackSnowMap *out);
 int light_track_get_sun(const LightTrack *f, int time, LightTrackSun *out);
 int light_track_get_look(const LightTrack *f, int time, int i, LightTrackLook *out);
 /* a look's colour text (RRGGBB or r/g/b, then :strength) as the factors on each channel the game applies; 0 when it is neither */
@@ -115,6 +118,7 @@ int light_track_get_rows(const LightTrack *f, int time, int i, LightTrackRows *o
  * points); the file is then as it was. */
 int light_track_set_tunnel(LightTrack *f, int i, const LightTrackTunnel *v, char *why, size_t cap);
 int light_track_set_snow(LightTrack *f, int on, char *why, size_t cap);
+int light_track_set_snow_map(LightTrack *f, int i, const LightTrackSnowMap *v, char *why, size_t cap);
 int light_track_set_sun(LightTrack *f, int time, const LightTrackSun *v, char *why, size_t cap);
 int light_track_set_look(LightTrack *f, int time, int i, const LightTrackLook *v, char *why, size_t cap);
 int light_track_set_lamp(LightTrack *f, int time, int i, const LightTrackLamp *v, char *why, size_t cap);
